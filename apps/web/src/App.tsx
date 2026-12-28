@@ -4,7 +4,7 @@ import { OnBotDevice } from "@/components/organisms/app-frame/OnBotDevice";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 import { ChevronLeft, Menu } from "./icons";
 import { WindowPresence, WindowStylesAtStart } from "@/components/molecules/Window";
-import { useKeptValuesAhead } from "@/state/server-data/kept-values";
+import { useKeptValues } from "@/state/server-data/kept-values";
 import { useOpenWaitsAhead } from "@/state/server-data/open-waits";
 import { openBot, StoreProvider, useStore, type Bot } from "@/state/store";
 
@@ -114,7 +114,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   useInboxLoader(needsYouVersion(state.bots, state.notifications));
   useWarmChatImages(state.bots);
   useOpenWaitsAhead();
-  useKeptValuesAhead();
+  useKeptValues();
   const { capabilities } = useDesktopCapabilities();
   const captionChrome = useCaptionChrome();
   const unreadCount = state.bots.filter((bot) => !bot.hidden && botShowsUnread(bot)).length;

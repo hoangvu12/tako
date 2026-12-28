@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { PointKeyId, PointShortcutState } from "../../../../../desktop/point/point-shortcut.mjs";
 import { t } from "@/lib/i18n";
 import { Switch } from "@/components/atoms/Switch";
-import { SettingRow } from "@/components/molecules/SettingsPrimitives";
+import { ItemRow } from "@/components/molecules/Row";
 import { Dropdown } from "@/components/molecules/Dropdown";
 
 export function PointSettingsRows() {
@@ -23,11 +23,11 @@ export function PointSettingsRows() {
   const key = state.keys.find(({ id }) => id === state.key)?.label ?? "";
   return (
     <>
-      <SettingRow icon="window-pointer-arrow" title={t("settings.point.title")} subtitle={t("settings.point.subtitle", { key })}
-        message={failed ? <div role="alert" className="text-danger">{t("settings.talk.failed")}</div> : null}>
+      <ItemRow icon="window-pointer-arrow" title={t("settings.point.title")} hint={t("settings.point.subtitle", { key })}
+        message={failed && <span role="alert" className="text-danger">{t("settings.talk.failed")}</span>}>
         <Switch checked={state.enabled} disabled={busy} aria-label={t("settings.point.title")} onCheckedChange={(enabled) => change({ enabled })} />
-      </SettingRow>
-      <SettingRow icon="keyboard" title={t("settings.s2.talk.key")} subtitle={state.enabled && state.taken ? t("settings.point.taken") : undefined}>
+      </ItemRow>
+      <ItemRow icon="keyboard" title={t("settings.s2.talk.key")} hint={state.enabled && state.taken ? t("settings.point.taken") : undefined}>
         <Dropdown
           data-settings-select="point-key"
           value={state.key}
@@ -36,7 +36,7 @@ export function PointSettingsRows() {
           options={state.keys.map(({ id, label }) => ({ value: id, label }))}
           onValueChange={(key) => change({ key })}
         />
-      </SettingRow>
+      </ItemRow>
     </>
   );
 }

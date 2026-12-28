@@ -17,13 +17,15 @@ import { useAutomationActions } from "./actions";
 import { BareTextArea } from "@/components/atoms/BareField";
 import { Pressable } from "@/components/atoms/Pressable";
 import { Button } from "@/components/atoms/Button";
-import { rowCls } from "@/components/molecules/rows";
+import { LoadFailed } from "@/components/molecules/LoadFailed";
+import { rowCls } from "@/components/molecules/Row";
 import type { MenuRow } from "@/components/molecules/Menu";
 import { RoutineSettings } from "./RoutineSettings";
 import { WebhookSettings } from "./WebhookSettings";
-import { Surface } from "@/components/molecules/RoutineRows";
 import type { RoutineDraft } from "./routine-drafts";
 import { useRowSaves, type ShownRoutine } from "./routine-saves";
+import { Rows } from "@/components/molecules/RowGroup";
+import { Problem } from "@/components/molecules/Problem";
 
 type Actions = ReturnType<typeof useAutomationActions>;
 const RECENT_RUNS = 3;
@@ -63,7 +65,7 @@ export function RoutineBody({ bot, shown, draft, actions, onMoved, onOpenRun }: 
   const { dispatch } = useStore();
   const { automation, routine, webhook } = shown;
   const saves = useRowSaves();
-  const { value } = useRoutineCost(routine?.id);
+  const { value, failed, askAgain } = useRoutineCost(routine?.id);
 
   useEffect(() => {
     for (const run of automation.runs) if (isRoutineProblemRun(run) && !run.seenAt) dispatch({ type: "markRoutineRunSeen", runId: run.id });
@@ -85,6 +87,7 @@ export function RoutineBody({ bot, shown, draft, actions, onMoved, onOpenRun }: 
       <Attention shown={shown} warning={value && forecastWarning(value)} openRun={openRun} actions={actions}
         slower={slower && <Button size="row" data-routine-action="less-often" onClick={() => void saves.routine("slower", automation.id, { schedule: slower })}>{t("routines.lessOften")}</Button>}
         slowerError={saves.errors.slower} />
+      {!value && failed && <Rows look="page" className="mt-4"><LoadFailed askAgain={askAgain}>{t("routines.cost.loadFailed")}</LoadFailed></Rows>}
       <Words draft={draft} error={saves.errors.words} onSave={saveWords} onCancel={() => { saves.fail("words", undefined); draft.drop(); }} />
       {routine && <RoutineSettings bot={bot} shown={{ automation, routine }} saves={saves} actions={actions} />}
       {webhook && <WebhookSettings bot={bot} webhook={webhook} saves={saves} actions={actions} onMoved={onMoved} />}
@@ -120,22 +123,22 @@ function Attention({ shown: { automation, routine }, warning, slower, slowerErro
   ].filter(({ text }) => text);
   if (!notes.length) return null;
   return (
-    <Surface data-routine-card="attention" className="bg-warning/10 [--row-gap:12px]">
+    <Rows look="page" data-routine-card="attention" className="mt-4 bg-warning/10 [--row-gap:12px]">
       {notes.map(({ text, action }) => (
         <div key={text} role="status" className={cn(rowCls, "in-[.tako-mobile]:bg-[color-mix(in_srgb,var(--color-warning)_12%,var(--color-menu))]!")}>
           <AlertTriangle size={18} aria-hidden="true" className="shrink-0 text-warning" />
-          <span className="min-w-0 flex-1 text-pretty wrap-anywhere text-[13px] font-medium leading-[18px] text-ink in-[.tako-mobile]:text-[15px]">{text}</span>
+          <span className="min-w-0 flex-1 text-pretty wrap-anywhere text-label font-medium text-ink in-[.tako-mobile]:text-[15px]">{text}</span>
           {action}
         </div>
       ))}
-    </Surface>
+    </Rows>
   );
 }
 
 function Words({ draft, error, onSave, onCancel }: { draft: RoutineDraft; error?: string; onSave: () => Promise<void>; onCancel: () => void }) {
   return (
-    <Surface data-routine-card="words" className={cn("py-0 focus-within:inset-ring focus-within:inset-ring-ink/25", draft.isChanged && "inset-ring inset-ring-ink/25")}>
-      <div className="content-center px-3.5 py-3">
+    <Rows look="page" data-routine-card="words" className={cn("mt-4 py-0 focus-within:inset-ring focus-within:inset-ring-ink/25", draft.isChanged && "inset-ring inset-ring-ink/25")}>
+      <div className="min-h-(--row-min) content-center px-(--row-x) py-3">
         <BareTextArea
           rows={1}
           aria-label={t("routines.inline.what")}
@@ -144,17 +147,17 @@ function Words({ draft, error, onSave, onCancel }: { draft: RoutineDraft; error?
           onValueChange={(prompt) => draft.change({ prompt })}
           submitsWith="mod+enter"
           onSubmit={() => { if (draft.isChanged && !draft.isSaving) void onSave(); }}
-          className="text-[14px] leading-[21px]"
+          className="text-body leading-[21px]"
         />
         {draft.isChanged && (
           <div className="mt-2.5 flex items-center justify-end gap-2">
-            {error && <p role="alert" className="m-0 min-w-0 flex-1 text-[12px] leading-4 text-danger">{error}</p>}
+            <Problem at="inline" className="min-w-0 flex-1">{error}</Problem>
             <Button size="row" onClick={onCancel} disabled={draft.isSaving}>{t("common.cancel")}</Button>
             <Button size="row" look="primary" data-routine-action="save" onClick={() => void onSave()} busy={draft.isSaving}>{t("common.save")}</Button>
           </div>
         )}
       </div>
-    </Surface>
+    </Rows>
   );
 }
 
@@ -162,14 +165,14 @@ const spent = ({ usd, tokens }: UsagePeriod) => (usd > 0 ? formatCost(usd) : tok
 
 function Heading({ children, end }: { children: ReactNode; end?: ReactNode }) {
   return (
-    <div className="mb-2 mt-6 flex justify-between gap-3 px-3.5 text-[12px] leading-4 text-ink-tertiary in-[.tako-mobile]:px-4 in-[.tako-mobile]:text-[14px] in-[.tako-mobile]:leading-5">
+    <div className="mb-2 mt-6 flex justify-between gap-3 px-3.5 text-small text-ink-tertiary in-[.tako-mobile]:px-4 in-[.tako-mobile]:text-body">
       <h3 className="m-0 text-[length:inherit] font-normal leading-[inherit]">{children}</h3>
       <span className="tabular-nums">{end}</span>
     </div>
   );
 }
 
-const quietRowCls = cn(rowCls, "text-[13px] leading-[18px] text-ink-secondary in-[.tako-mobile]:text-[15px]");
+const quietRowCls = cn(rowCls, "text-label text-ink-secondary in-[.tako-mobile]:text-[15px]");
 
 function Runs({ runs, usage }: { runs: readonly RoutineRun[]; usage?: { week: UsagePeriod; month: UsagePeriod } }) {
   const [all, setAll] = useState(false);
@@ -181,21 +184,21 @@ function Runs({ runs, usage }: { runs: readonly RoutineRun[]; usage?: { week: Us
       <Heading end={<>{week && <span data-routine-usage="">{t("routines.usage.inWeek", { amount: week })}</span>}{month && <span className="@max-[420px]:hidden">{week && " · "}{t("routines.usage.inMonth", { amount: month })}</span>}</>}>
         {t("automations.panel.recent")}
       </Heading>
-      <Surface className="mt-0 [--row-min:40px]">
+      <Rows look="page" className="[--row-min:40px]">
         {past.length === 0 && <div className={quietRowCls}>{t("automations.panel.noRuns")}</div>}
         {past.length > 0 && <ul className="contents">{(all ? past : past.slice(0, RECENT_RUNS)).map((run) => <Run key={run.id} run={run} />)}</ul>}
         {!all && past.length > RECENT_RUNS && <Pressable look="row" data-routine-action="all-runs" onClick={() => setAll(true)} className={quietRowCls}>{t("routines.runs.all", { count: past.length })}</Pressable>}
-      </Surface>
+      </Rows>
     </section>
   );
 }
 
 const lineCls = cn(
   rowCls,
-  "grid w-full grid-cols-[minmax(0,1fr)_auto_44px] gap-x-4 text-start text-[13px] leading-[18px] text-ink @max-[420px]:grid-cols-[minmax(0,1fr)_auto] @max-[420px]:gap-y-0",
+  "grid w-full grid-cols-[minmax(0,1fr)_auto_44px] gap-x-4 text-start text-label text-ink @max-[420px]:grid-cols-[minmax(0,1fr)_auto] @max-[420px]:gap-y-0",
   "in-[.tako-mobile]:text-[16px] in-[.tako-mobile]:leading-[22px]",
 );
-const whenCls = "tabular-nums text-ink-tertiary @max-[420px]:col-start-1 @max-[420px]:row-start-2 @max-[420px]:text-[12px] @max-[420px]:leading-4 in-[.tako-mobile]:text-[14px]! in-[.tako-mobile]:leading-5!";
+const whenCls = "tabular-nums text-ink-tertiary @max-[420px]:col-start-1 @max-[420px]:row-start-2 @max-[420px]:text-small in-[.tako-mobile]:text-[14px]! in-[.tako-mobile]:leading-5!";
 
 function Run({ run }: { run: RoutineRun }) {
   const { when, at, failed, text, detail } = pastRunLine(run);
@@ -216,7 +219,7 @@ function Deliveries({ webhookId }: { webhookId: string }) {
   return (
     <section data-webhook-deliveries="">
       <Heading>{t("automations.panel.deliveries")}</Heading>
-      <Surface className="mt-0 [--row-min:40px]">
+      <Rows look="page" className="[--row-min:40px]">
         {deliveries.length === 0 && <div className={quietRowCls}>{t("automations.panel.noDeliveries")}</div>}
         {deliveries.map((delivery) => (
           <div key={delivery.id} data-webhook-delivery={delivery.ok ? "ok" : "refused"} className={lineCls}>
@@ -224,7 +227,7 @@ function Deliveries({ webhookId }: { webhookId: string }) {
             <span className={whenCls}>{upperFirst(lastWhen(delivery.at))}</span>
           </div>
         ))}
-      </Surface>
+      </Rows>
     </section>
   );
 }

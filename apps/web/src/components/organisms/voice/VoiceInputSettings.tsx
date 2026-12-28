@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { CircleAlert } from "@/icons";
+import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { modelsPageHere, openSettings } from "@/lib/open-settings";
 import { putConfig } from "@/lib/sealed-send";
@@ -14,11 +15,13 @@ import { phoneApp } from "@/lib/store-app";
 import { useStore, type Bot, type ConfigStatus, type InstanceInfo } from "@/state/store";
 import { Button } from "@/components/atoms/Button";
 import { useDesktopCapabilities } from "@/components/organisms/app-frame/DesktopCapabilities";
-import { SwitchRow, useSubPage } from "@/components/molecules/ListRows";
+import { SwitchRow } from "@/components/molecules/ControlRows";
+import { useSubPage } from "@/components/molecules/sub-page";
 import { ModelOrAutomatic } from "@/components/organisms/model-picker/ModelOrAutomatic";
 import { OpenSystemSettings } from "@/components/organisms/permissions/OpenSystemSettings";
-import { SettingRow, SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
+import { ItemRow, rowValueCls } from "@/components/molecules/Row";
 import { Dropdown } from "@/components/molecules/Dropdown";
+import { Card } from "@/components/molecules/RowGroup";
 import { IdleRow, VoiceHome, voiceSubPage } from "@/components/organisms/voice/choose/VoicePages";
 
 type ReadAloudService = Exclude<NonNullable<NonNullable<ConfigStatus["tts"]>["provider"]>, "system">;
@@ -99,15 +102,15 @@ function MicrophoneRow({ device }: { device: VoiceDevice }) {
       : state === "denied" && phoneSettings ? <Button size="row" onClick={() => void phoneSettings().catch(() => {})}>{t("settings.voice.mic.openSettings")}</Button>
         : null;
   return (
-    <SettingRow title={t("settings.voice.mic")} subtitle={state === "denied" ? t("settings.voice.mic.deniedHint") : undefined}>
+    <ItemRow title={t("settings.voice.mic")} hint={state === "denied" ? t("settings.voice.mic.deniedHint") : undefined}>
       <span className="flex flex-wrap items-center justify-end gap-2">
-        <span data-voice-mic={state} data-panel-value="" className="flex items-center gap-1 text-[13px] leading-[18px] text-ink-secondary">
+        <span data-voice-mic={state} data-panel-value="" className={cn(rowValueCls, "flex items-center gap-1")}>
           {state === "denied" && <CircleAlert size={13} aria-hidden="true" className="text-danger" />}
           {t(`settings.voice.mic.${state}`)}
         </span>
         {action}
       </span>
-    </SettingRow>
+    </ItemRow>
   );
 }
 
@@ -139,19 +142,19 @@ function TestRow({ prefs, device, serverListens }: { prefs: VoicePrefs; device: 
   };
 
   return (
-    <SettingRow
+    <ItemRow
       title={t("settings.voice.test")}
-      subtitle={t("settings.voice.testHint")}
+      hint={t("settings.voice.testHint")}
       message={(listening || result) && (
         <p role="status" data-voice-test-result={listening ? "listening" : result?.ok ? "ok" : "failed"}
-          className={`flex gap-1.5 text-[13px] leading-[18px] ${result && !result.ok ? "text-danger" : "text-ink-secondary"} [overflow-wrap:anywhere]`}>
+          className={`flex gap-1.5 text-label ${result && !result.ok ? "text-danger" : "text-ink-secondary"} [overflow-wrap:anywhere]`}>
           {result && !result.ok && <CircleAlert size={13} aria-hidden="true" className="mt-0.5 shrink-0" />}
           <span>{listening ? t("settings.voice.testListening") : result?.text}</span>
         </p>
       )}
     >
       <Button size="row" data-voice-test="" busy={listening} busyLabel={t("settings.voice.testListening")} onClick={() => void run()}>{t("settings.voice.testStart")}</Button>
-    </SettingRow>
+    </ItemRow>
   );
 }
 
@@ -170,7 +173,7 @@ function CleanupRows({ prefs }: { prefs: VoicePrefs }) {
         onChange={() => void setVoicePrefs((current) => ({ cleanup: { ...current.cleanup, on: !current.cleanup.on } }))}
       />
       {on && (isAnyAiReady ? (
-        <SettingRow title={t("settings.voice.cleanupModel")}>
+        <ItemRow title={t("settings.voice.cleanupModel")}>
           <ModelOrAutomatic
             picked={model ? { instanceId, model } : null}
             isOffered={canTidy}
@@ -178,11 +181,11 @@ function CleanupRows({ prefs }: { prefs: VoicePrefs }) {
             label={t("settings.voice.cleanupModel")}
             onPick={(picked) => setVoicePrefs({ cleanup: { on: true, instanceId: picked?.instanceId ?? "", model: picked?.model ?? "" } })}
           />
-        </SettingRow>
+        </ItemRow>
       ) : (
-        <SettingRow title={t("settings.voice.cleanupModel")} subtitle={t(canOpenModels ? "settings.voice.cleanupNone" : "settings.voice.cleanupNoneElsewhere")}>
+        <ItemRow title={t("settings.voice.cleanupModel")} hint={t(canOpenModels ? "settings.voice.cleanupNone" : "settings.voice.cleanupNoneElsewhere")}>
           {canOpenModels && <Button size="row" onClick={() => dispatch(openSettings("models"))}>{t("settings.voice.cleanupOpenModels")}</Button>}
-        </SettingRow>
+        </ItemRow>
       ))}
     </>
   );
@@ -204,7 +207,7 @@ function ReadAloudRows() {
         onChange={() => forAll({ speakReplies: !reads })} />
       <SwitchRow data-panel-row="voice-notes" title={t("voice.notes")} hint={t("voice.settings.read.notesHint")} checked={notes} disabled={!bots.length}
         onChange={() => forAll({ voiceNotes: !notes })} />
-      <SettingRow title={t("voice.settings.read.with")}>
+      <ItemRow title={t("voice.settings.read.with")}>
         <Dropdown
           data-settings-select="voice-read-with"
           label={t("voice.settings.read.with")}
@@ -212,7 +215,7 @@ function ReadAloudRows() {
           options={service && services.some((option) => option.value === service) ? services : [{ value: service ?? "", label: service === "system" ? t("voice.macBuiltIn") : t("voice.use.none"), disabled: true }, ...services]}
           onValueChange={(provider) => void putConfig({ tts: { provider } }).then((config) => dispatch({ type: "configStatus", config }))}
         />
-      </SettingRow>
+      </ItemRow>
     </>
   );
 }
@@ -229,29 +232,21 @@ function VoiceMainPage() {
     <VoiceHome>
       {!phoneApp() && (
         <>
-          <SettingsGroup label={t("settings.voice.mic")} block="voice-microphone">
-            <SettingsRows>
-              <MicrophoneRow device={device} />
-              <TestRow prefs={prefs} device={device} serverListens={serverListens} />
-            </SettingsRows>
-          </SettingsGroup>
-          <SettingsGroup block="voice-cleanup">
-            <SettingsRows>
-              <CleanupRows prefs={prefs} />
-            </SettingsRows>
-          </SettingsGroup>
+          <Card label={t("settings.voice.mic")} data-settings-block="voice-microphone">
+            <MicrophoneRow device={device} />
+            <TestRow prefs={prefs} device={device} serverListens={serverListens} />
+          </Card>
+          <Card data-settings-block="voice-cleanup">
+            <CleanupRows prefs={prefs} />
+          </Card>
         </>
       )}
-      <SettingsGroup block="voice-calls">
-        <SettingsRows>
-          <IdleRow />
-        </SettingsRows>
-      </SettingsGroup>
-      <SettingsGroup label={t("voice.settings.read.title")} block="voice-read-aloud">
-        <SettingsRows>
-          <ReadAloudRows />
-        </SettingsRows>
-      </SettingsGroup>
+      <Card data-settings-block="voice-calls">
+        <IdleRow />
+      </Card>
+      <Card label={t("voice.settings.read.title")} data-settings-block="voice-read-aloud">
+        <ReadAloudRows />
+      </Card>
     </VoiceHome>
   );
 }

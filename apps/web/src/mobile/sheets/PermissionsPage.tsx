@@ -53,7 +53,7 @@ export function PermissionsPage({ onClose }: { onClose: () => void }) {
   const [picking, setPicking] = useState<Picking | null>(null);
   const back = useCallback(() => setPicking(null), []);
   useEffect(() => (picking ? closesOnBack(back) : undefined), [picking, back]);
-  const { save, message } = useConfigSave("permissionMode.error");
+  const { save, error } = useConfigSave("permissionMode.error");
   const saved = state.config?.permissions;
   const mode = permissionModeOf(saved?.mode);
   const checkingModel = saved?.checkingModel ?? null;
@@ -65,13 +65,13 @@ export function PermissionsPage({ onClose }: { onClose: () => void }) {
     <Sheet open onClose={onClose} back={picking ? back : undefined} title={title}>
       <div data-phone-permissions={computer ? "computer" : typeof picking === "string" ? picking : "page"} className="flex flex-col pb-6">
         {picking === "mode" && (
-          <SettingsSection card hint={message ?? undefined}>
+          <SettingsSection card hint={error ? <span role="alert" className="text-danger">{error}</span> : undefined}>
             {modeOptions().map((option) => <Choice key={option.value} label={option.label} hint={option.hint} picked={option.value === mode} onPick={() => void save({ permissions: { mode: option.value } })} />)}
           </SettingsSection>
         )}
         {computer && <ComputerChoices device={computer} />}
         {!picking && <>
-          <SettingsSection card title={t("permissionMode.group")} hint={message ?? undefined}>
+          <SettingsSection card title={t("permissionMode.group")} hint={error ? <span role="alert" className="text-danger">{error}</span> : undefined}>
             <SettingsRow label={t("permissionMode.title")} detail={t(`permissionMode.${mode}.hint`)} value={t(`permissionMode.${mode}`)} onClick={() => setPicking("mode")} />
             <ModelOrAutomatic
               picked={checkingModel}

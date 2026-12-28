@@ -15,7 +15,7 @@ import { KeyCheckNote } from "@/components/organisms/keys/KeyCheckNote";
 import { keyCheckView, type KeyCheckView } from "@/components/organisms/keys/key-check-view";
 import { useServerKeyCheck } from "@/components/organisms/keys/key-save";
 import { askConfirm } from "@/components/molecules/ConfirmDialog";
-import { fieldRowCls, ItemRow, rowCls } from "@/components/molecules/ListRows";
+import { fieldRowCls, ItemRow, rowCls, rowHintCls } from "@/components/molecules/Row";
 import { Dropdown } from "@/components/molecules/Dropdown";
 import { fieldLabelCls } from "@/components/molecules/GrokDialog";
 import { friendlyError } from "@/lib/plain-error";
@@ -131,7 +131,7 @@ export function OtherOpenAiCompatServers() {
   return (
     <div data-api-keys-other className="flex flex-col gap-0.5">
       <div className={cn(rowCls, "flex-col items-stretch justify-center gap-0")}>
-        <p data-row-hint="" className="m-0 text-[12px] leading-4 text-ink-secondary">{t("apiInstances.subtitle")}</p>
+        <p data-row-hint="" className={cn(rowHintCls, "m-0")}>{t("apiInstances.subtitle")}</p>
       </div>
       {servers.map((server) => (
         <ItemRow key={server.instanceId} title={server.displayName} hint={server.url}>

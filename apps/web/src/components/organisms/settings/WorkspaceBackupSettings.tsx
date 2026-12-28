@@ -5,15 +5,16 @@ import { useBackups, type CheckedBackup, type MadeBackup } from "@/state/server-
 import { useOtherDevice } from "@/lib/other-device";
 import { t } from "@/lib/i18n";
 import { collectWorkspaceClientState, WORKSPACE_RESTORE_MARKER } from "@/lib/workspace-backup-client";
-import { Card as RowsCard, CardLabel, FormDialog, FormField, ItemRow, NavRow, NoteRow, rowCls } from "@/components/molecules/ListRows";
-import { NotRefreshed } from "@/components/molecules/NotRefreshed";
+import { Card as RowsCard, CardLabel } from "@/components/molecules/RowGroup";
+import { FormDialog, FormField } from "@/components/molecules/FormDialog";
+import { ItemRow, NavRow, NoteRow, rowCls } from "@/components/molecules/Row";
 import { Button } from "@/components/atoms/Button";
 import { TextField } from "@/components/atoms/TextField";
-import { LoadFailedRow } from "@/components/molecules/LoadFailedRow";
 import { WorkspaceBackupRestartNotice } from "./WorkspaceBackupRecovery";
 import { formatBytes } from "@/lib/format-bytes";
 import { friendlyError } from "@/lib/plain-error";
 import { savedHere } from "@/lib/saved";
+import { LoadFailed, NotRefreshed } from "@/components/molecules/LoadFailed";
 
 const validPassword = (value: string) => value.length >= 12 && value.length <= 1024;
 
@@ -128,7 +129,7 @@ export function WorkspaceBackupSettings() {
   const exportReady = validPassword(exportPassword) && exportPassword === confirmPassword;
   const closeImport = () => { importRun.current += 1; setFile(null); setUploadedId(null); setPreview(null); setConfirmation(""); setImportPassword(""); setError(null); };
   return <>
-    {status.value?.pendingRestore ? <RowsCard data-settings-block="workspace-backup"><div className="px-2 py-1.5 text-[13px] leading-[18px]"><WorkspaceBackupRestartNotice /></div></RowsCard> : <>
+    {status.value?.pendingRestore ? <RowsCard data-settings-block="workspace-backup"><div className="px-2 py-1.5 text-label"><WorkspaceBackupRestartNotice /></div></RowsCard> : <>
       <RowsCard data-settings-block="workspace-backup">
         <ItemRow title={t("settings.w6c.backup.exportTitle")} hint={t("settings.w6c.backup.exportHint")}>
           <Button size="row" disabled={disabled} onClick={() => { setError(null); setExportOpen(true); }}>{t("backup.export")}</Button>
@@ -141,7 +142,7 @@ export function WorkspaceBackupSettings() {
         </ItemRow>
         {status.value?.busy && busy === null && <NoteRow>{t("backup.serverBusy")}</NoteRow>}
         {status.failed && (status.value ? <div className={rowCls}><NotRefreshed of={status} /></div>
-          : <LoadFailedRow text={friendlyError(status.whyFailed)} onRetry={() => void status.askAgain()} />)}
+          : <LoadFailed askAgain={status.askAgain}>{friendlyError(status.whyFailed)}</LoadFailed>)}
         {error && !exportOpen && !file && <NoteRow tone="danger">{error}</NoteRow>}
       </RowsCard>
       <WindowPresence>{exportOpen && <FormDialog key="backup-export" data-panel-modal="backup-export" title={t("backup.export")} description={t("backup.passwordHint")}

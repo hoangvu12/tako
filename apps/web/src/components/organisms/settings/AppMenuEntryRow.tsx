@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { t } from "@/lib/i18n";
 import { Switch } from "@/components/atoms/Switch";
-import { SettingRow } from "@/components/molecules/SettingsPrimitives";
+import { ItemRow } from "@/components/molecules/Row";
 
 type AppMenuEntry = { available: boolean; on: boolean };
 
@@ -19,8 +19,8 @@ export function AppMenuEntryRow() {
     setFailed(false);
     return bridge.set(on).then(setState, () => setFailed(true));
   };
-  return <SettingRow icon="laptop" title={t("settings.appMenuEntry.title")} subtitle={t("settings.appMenuEntry.subtitle")}
-    message={failed ? <span role="alert" className="text-danger">{t("settings.appMenuEntry.failed")}</span> : undefined}>
+  return <ItemRow icon="laptop" title={t("settings.appMenuEntry.title")} hint={t("settings.appMenuEntry.subtitle")}
+    error={failed && t("settings.appMenuEntry.failed")}>
     <Switch checked={state.on} aria-label={t("settings.appMenuEntry.title")} onCheckedChange={set} />
-  </SettingRow>;
+  </ItemRow>;
 }

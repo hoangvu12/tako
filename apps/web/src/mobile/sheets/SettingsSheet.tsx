@@ -18,8 +18,7 @@ import { haptic, setHapticsEnabled, useHapticsEnabled } from "../haptics";
 import { readTextSize, setTextSize, subscribeTextSize, TEXT_SIZES } from "../text-scale";
 import { dur, ease } from "../motion";
 import { WorkingDots } from "@/components/atoms/tako/WorkingIndicator";
-import { SubPageContext, type SubPage } from "@/components/molecules/ListRows";
-import { SIMPLE_BUTTONS } from "@/components/molecules/SettingsPrimitives";
+import { SubPageContext, type SubPage } from "@/components/molecules/sub-page";
 import { VoiceInputSettings } from "@/components/organisms/voice/VoiceInputSettings";
 import { servicePage } from "@/components/organisms/voice/choose/VoicePages";
 import { usePlatform } from "../platform";
@@ -42,6 +41,9 @@ import { AdvancedPage } from "./AdvancedPage";
 import { PermissionsPage } from "./PermissionsPage";
 import type { SheetPageProps } from "./registry";
 import type { MobileConnectionRecord } from "../../../../../packages/shared/mobile-link";
+import { KeptChoices, KeptValuesUnread } from "@/components/organisms/settings/KeptRows";
+import { UnderRow } from "@/components/molecules/Row";
+import { PanelSections } from "@/components/molecules/RowGroup";
 
 
 export type PhoneIdentity = { kind: "computer"; name: string } | { kind: "none" };
@@ -265,8 +267,8 @@ function VoicePage({ onClose, onHold }: { onClose: () => void; onHold: (holds: b
   const nav = { at: pages.at(-1)?.id, stack: pages, back, open: (id: string, title: string, inPlaceOfThisPage = false) => whenMayLeave(() => setPages([...pages.slice(0, inPlaceOfThisPage ? -1 : undefined).filter((page) => page.id !== id), { id, title }])) };
   return (
     <Sheet open onClose={() => whenMayLeave(onClose)} back={onSubPage ? back : undefined} title={pages.at(-1)?.title ?? t("settings.voice.title")}>
-      <div data-settings-look="simple" data-phone-voice-page="" data-no-swipe={holds ? "" : undefined} className={`flex flex-col gap-6 px-4 pt-2 ${SIMPLE_BUTTONS}`}>
-        <SubPageContext.Provider value={nav}><VoiceInputSettings /></SubPageContext.Provider>
+      <div data-settings-look="simple" data-phone-voice-page="" data-no-swipe={holds ? "" : undefined} className="px-4 pt-2">
+        <UnderRow.Provider value={KeptChoices}><SubPageContext.Provider value={nav}><PanelSections className="gap-6"><VoiceInputSettings />{!onSubPage && <KeptValuesUnread />}</PanelSections></SubPageContext.Provider></UnderRow.Provider>
       </div>
     </Sheet>
   );

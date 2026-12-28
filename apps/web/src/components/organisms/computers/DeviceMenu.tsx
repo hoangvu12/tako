@@ -8,9 +8,11 @@ import { useHome } from "@/state/server-data/home";
 import { useStore, type Bot } from "@/state/store";
 import type { WireDevice } from "../../../../../../packages/shared/device-link";
 import { TextArea } from "@/components/atoms/TextArea";
-import { FormDialog, FormField, NoteRow, SelectRow, SwitchRow } from "@/components/molecules/ListRows";
-import { SettingsGroup, SIMPLE_CARD } from "@/components/molecules/SettingsPrimitives";
-import { LoadFailedRow } from "@/components/molecules/LoadFailedRow";
+import { FormDialog, FormField } from "@/components/molecules/FormDialog";
+import { NoteRow } from "@/components/molecules/Row";
+import { SelectRow, SwitchRow } from "@/components/molecules/ControlRows";
+import { Card } from "@/components/molecules/RowGroup";
+import { LoadFailed } from "@/components/molecules/LoadFailed";
 
 const NEW_DEVICE_THREAD_EVENT = "tako:new-device-thread";
 
@@ -32,15 +34,13 @@ export function NewBotDevice({ device, disabled, onChange }: { device: string | 
   const pick = (deviceId: string) => onChange(deviceId === here.id ? undefined : deviceId);
   const onHome = device === home?.id;
   return (
-    <SettingsGroup label={t("deviceMenu.device")} block="device">
-      <div className={SIMPLE_CARD}>
-        <DeviceRow devices={devices} value={device ?? here.id} disabled={disabled} onChange={pick} />
-        {home && !home.self && (
-          <SwitchRow data-panel-row="always-on" title={t("deviceMenu.alwaysOn")} checked={onHome} disabled={disabled || !home.online} onChange={() => pick(onHome ? here.id : home.id)}
-            hint={home.online ? t("deviceMenu.alwaysOnHint", { name: home.name }) : notOnline(home)} />
-        )}
-      </div>
-    </SettingsGroup>
+    <Card label={t("deviceMenu.device")} data-settings-block="device">
+      <DeviceRow devices={devices} value={device ?? here.id} disabled={disabled} onChange={pick} />
+      {home && !home.self && (
+        <SwitchRow data-panel-row="always-on" title={t("deviceMenu.alwaysOn")} checked={onHome} disabled={disabled || !home.online} onChange={() => pick(onHome ? here.id : home.id)}
+          hint={home.online ? t("deviceMenu.alwaysOnHint", { name: home.name }) : notOnline(home)} />
+      )}
+    </Card>
   );
 }
 
@@ -96,7 +96,7 @@ function NewDeviceThreadForm({ bot, onClose }: { bot: Bot; onClose: () => void }
     <FormDialog data-panel-modal="device-thread" title={t("deviceMenu.newThreadTitle", { name: bot.name })} saveLabel={t("deviceMenu.start")} busy={starting}
       canSave={Boolean(device) && (!elsewhere || Boolean(message.trim()))} error={error ?? undefined} onSave={start} onClose={onClose}>
       {device ? <DeviceRow devices={devices} value={device.id} disabled={starting} onChange={setPicked} />
-        : listed.failed ? <LoadFailedRow text={t("common.loadFailed")} onRetry={() => void listed.askAgain()} />
+        : listed.failed ? <LoadFailed askAgain={listed.askAgain} />
           : waitsWith && <DeviceRow devices={[waitsWith]} value={waitsWith.id} disabled onChange={setPicked} />}
       {elsewhere && (
         <>

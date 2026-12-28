@@ -3,7 +3,7 @@ import type { ComponentType } from "react";
 import { t } from "@/lib/i18n";
 import { useMainBot } from "@/lib/main-bot";
 import { useStore, type Bot } from "@/state/store";
-import { Gone } from "@/components/molecules/Gone";
+import { Gone } from "@/components/molecules/EmptyNote";
 
 export function MainBotTab({ Page }: { Page: ComponentType<{ bot: Bot }> }) {
   const { state } = useStore();

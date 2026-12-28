@@ -13,13 +13,13 @@ import { Button } from "@/components/atoms/Button";
 import { IconButton } from "@/components/atoms/IconButton";
 import { FileKindIcon } from "@/components/atoms/icons/FileKindIcon";
 import { shortAge } from "@/components/organisms/bot-panel/LibraryTab";
-import { LabelAction } from "@/components/molecules/rows";
 import { htmlPreviewDocument } from "@/components/organisms/attachments/HtmlFilePreview";
 import { Menu, menuGroups, MenuTrigger } from "@/components/molecules/Menu";
 import { parseSheet, sheetCsv } from "../../../../../../packages/shared/documents";
 import { documentShapeLine, downloadDocument, glyphName, type DocumentWithContent } from "./document-data";
 import { documentEdits, type Draft } from "./document-edits";
 import { SheetGrid } from "./SheetGrid";
+import { NotRefreshed } from "@/components/molecules/LoadFailed";
 
 const ChatMarkdown = lazy(() => import("@/components/organisms/chat/ChatMarkdown").then((module) => ({ default: module.ChatMarkdown })));
 
@@ -216,7 +216,7 @@ function OpenDocument({ bot, id, name: knownName, keepEditsFor, onTitle }: Opene
             <p className="min-w-0 truncate text-[12px] leading-[18px] text-ink-tertiary">
               {documentShapeLine(doc)} · {author} · {shortAge(doc.updatedAt, Date.now())}
             </p>
-            {failed && !editing && <LabelAction onClick={() => void askAgain()}>{t("common.notRefreshed")}</LabelAction>}
+            {!editing && <NotRefreshed of={{ failed, askAgain }} />}
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">

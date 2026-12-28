@@ -12,7 +12,7 @@ export function InboxCaption({ message }: { message: Message }) {
   const item = message.inbox;
   if (!item) return null;
   return (
-    <div data-inbox-line={item.kind} className="-mb-2 flex min-w-0 items-center gap-1.5 pl-0.5 text-[11px] text-ink-tertiary">
+    <div data-inbox-line={item.kind} className="-mb-2 flex min-w-0 items-center gap-1.5 pl-0.5 text-note text-ink-tertiary">
       <InboxSender from={item.from} />
       <span className="truncate font-medium text-ink-secondary">{t("inbox.from", { name: item.from.name })}</span>
     </div>

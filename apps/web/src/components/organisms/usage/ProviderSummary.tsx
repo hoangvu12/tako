@@ -6,7 +6,7 @@ import { formatPlanSpend } from "@/lib/plan-spend";
 import { useUsageDisplay, type UsageDisplay } from "@/lib/usage-display";
 import { Meter } from "@/components/atoms/Meter";
 import { useRelativeNow } from "@/components/organisms/sidebar/SidebarThreadRow";
-import { Card as RowsCard } from "@/components/molecules/ListRows";
+import { Card as RowsCard } from "@/components/molecules/RowGroup";
 import { ProviderMark } from "@/components/atoms/icons/ProviderIcons";
 
 const DRIVER_MARK: Record<EngineLimit["driver"], string> = {

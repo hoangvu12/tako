@@ -8,10 +8,15 @@ import { useStore, type Bot } from "@/state/store";
 import { ENGINES_WITH_SKILL_SWITCH, usesEngineSkills } from "../../../../../../packages/shared/app-skills";
 import { TextField } from "@/components/atoms/TextField";
 import type { useBotSettingsDerived } from "@/components/organisms/bot-panel/useBotSettingsDerived";
-import { Card, FormDialog, FormField, LabelAction, NavRow, NoteRow, OpenRow, SwitchRow, useSubPage } from "@/components/molecules/ListRows";
+import { Card } from "@/components/molecules/RowGroup";
+import { FormDialog, FormField } from "@/components/molecules/FormDialog";
+import { NavRow, NoteRow, OpenRow } from "@/components/molecules/Row";
+import { SwitchRow } from "@/components/molecules/ControlRows";
+import { useSubPage } from "@/components/molecules/sub-page";
 import { Switch } from "@/components/atoms/Switch";
-import { FailureOr, UntilLoaded, SkillHint, Waiting } from "./parts";
+import { FailureOr, SkillHint } from "./parts";
 import { SkillPage } from "./SkillPage";
+import { NotRefreshed, UntilLoaded, Waiting } from "@/components/molecules/LoadFailed";
 
 export function SkillsPane({ bot, derived }: { bot: Bot; derived: ReturnType<typeof useBotSettingsDerived> }) {
   const { at } = useSubPage();
@@ -26,7 +31,7 @@ export function SkillsPane({ bot, derived }: { bot: Bot; derived: ReturnType<typ
   if (at) {
     const skill = value?.skills.find((one) => !one.project && one.name === at);
     if (skill) return <SkillPage key={at} bot={bot} skill={skill} saves={saves} />;
-    return <Card>{value ? <NoteRow>{t("appSkills.notThere")}</NoteRow> : <UntilLoaded failed={failed} askAgain={askAgain} />}</Card>;
+    return <Card>{value ? <NoteRow>{t("appSkills.notThere")}</NoteRow> : <UntilLoaded of={{ failed, askAgain }} failure={t("appSkills.loadFailed")} />}</Card>;
   }
   if (!state.instances.length) return <Card><Waiting /></Card>;
   const own = value?.skills.filter((skill) => !skill.project) ?? [], project = value?.skills.filter((skill) => skill.project) ?? [];
@@ -38,9 +43,9 @@ export function SkillsPane({ bot, derived }: { bot: Bot; derived: ReturnType<typ
             checked={isEngineSwitchOn} onChange={() => derived.patch({ engineSkills: !isEngineSwitchOn })} />
         </Card>
       )}
-      <Card label={t("appSkills.own")} action={value && failed && <LabelAction onClick={() => void askAgain()}>{t("common.notRefreshed")}</LabelAction>}>
+      <Card label={t("appSkills.own")} action={<NotRefreshed of={{ value, failed, askAgain }} />}>
         <NavRow drill={false} title={t("appSkills.link.row")} onClick={() => setAdding(true)} />
-        {!value && <UntilLoaded failed={failed} askAgain={askAgain} />}
+        {!value && <UntilLoaded of={{ failed, askAgain }} failure={t("appSkills.loadFailed")} />}
         {value && !own.length && <NoteRow>{t("appSkills.own.none")}</NoteRow>}
         {own.map((skill) => <OwnSkillRow key={skill.name} skill={skill} saves={saves} />)}
       </Card>

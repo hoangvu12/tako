@@ -4,6 +4,7 @@ import { formatCost } from "@/lib/usage-trace";
 import { useCap } from "@/state/server-data/usage";
 import { Button } from "@/components/atoms/Button";
 import { TextField } from "@/components/atoms/TextField";
+import { Problem } from "@/components/molecules/Problem";
 
 export function SpendCap({ kind, id, capUsd }: {
   kind: "bot" | "routine";
@@ -43,7 +44,7 @@ export function SpendCap({ kind, id, capUsd }: {
         </span>
       </div>
       <p className="m-0 text-small text-ink-secondary">{t(kind === "bot" ? "usage.cap.botHint" : "usage.cap.routineHint")}</p>
-      {error && <p role="alert" className="m-0 text-small text-danger">{error}</p>}
+      <Problem at="inline">{error}</Problem>
     </form>
   );
 }

@@ -4,7 +4,7 @@ import { AnimatePresence } from "motion/react";
 import { Button } from "../../apps/web/src/components/atoms/Button";
 import { ConfirmDialog } from "../../apps/web/src/components/molecules/ConfirmDialog";
 import { Dropdown } from "../../apps/web/src/components/molecules/Dropdown";
-import { FormDialog } from "../../apps/web/src/components/molecules/ListRows";
+import { FormDialog } from "../../apps/web/src/components/molecules/FormDialog";
 import { Menu, MenuTrigger } from "../../apps/web/src/components/molecules/Menu";
 import { Popover } from "../../apps/web/src/components/molecules/Popover";
 import { say, Toasts } from "../../apps/web/src/components/molecules/Toasts";

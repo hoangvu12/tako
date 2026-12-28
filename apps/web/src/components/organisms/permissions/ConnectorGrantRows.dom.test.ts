@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import type { Bot } from "@/state/store";
 import type { AppActionListing } from "../../../../../../packages/shared/connected-apps";
 import { forgetAnswers } from "@/state/server-data/kept-answers";
-import { SubPageContext } from "@/components/molecules/ListRows";
+import { SubPageContext } from "@/components/molecules/sub-page";
 import { ConnectorGrantPage, ConnectorGrantRows } from "./ConnectorGrantRows";
 
 const api = vi.hoisted(() => vi.fn());

@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { Badge } from "@/components/atoms/Badge";
 import { Button } from "@/components/atoms/Button";
-import { rowCls, rowEndCls, RowText } from "@/components/molecules/ListRows";
+import { rowCls, rowEndCls, RowText } from "@/components/molecules/Row";
 import { secondLine, Warning } from "@/components/organisms/voice/choose/ModelRow";
 import { ServiceLogo } from "@/components/organisms/voice/choose/ServiceLogo";
 import { serviceName, type KeyedServiceId, type ServiceId } from "@/components/organisms/voice/choose/services";
@@ -73,14 +73,14 @@ export function PartRow({ part, subtitle, warning, tag, joins = true, children }
 
 export function PartValue({ mark, name }: { mark?: ReactNode; name: string }) {
   return (
-    <span data-voice-part-value="" className="flex min-w-0 items-center gap-1.5 text-[13px] leading-[18px] tracking-[0.015em] text-ink">
+    <span data-voice-part-value="" className="flex min-w-0 items-center gap-1.5 text-label tracking-[0.015em] text-ink">
       {mark && <span className="flex size-4 shrink-0 items-center justify-center">{mark}</span>}
       <span title={name} className="min-w-0 truncate">{name}</span>
     </span>
   );
 }
 
-export const PartSize = ({ children }: { children: string }) => <span data-voice-part-size="" className="shrink-0 text-[13px] leading-[18px] tabular-nums text-ink-secondary">{children}</span>;
+export const PartSize = ({ children }: { children: string }) => <span data-voice-part-size="" className="shrink-0 text-label tabular-nums text-ink-secondary">{children}</span>;
 
 export type AddKey = (service: KeyedServiceId) => void;
 
@@ -114,7 +114,7 @@ export function LiveRows({ service, warning, children }: { service: string; warn
       <div data-voice-live-model="" className="flex shrink-0 items-center pe-[var(--row-x,8px)] max-sm:flex-col max-sm:items-stretch max-sm:pe-0">
         <span aria-hidden="true" className="my-[26px] w-3 self-stretch rounded-e-[8px] border border-s-0 border-ink/25 max-sm:hidden" />
         <span aria-hidden="true" className="h-px w-3 bg-ink/25 max-sm:hidden" />
-        <span className="list-row flex min-w-0 items-center gap-2 ps-1.5 max-sm:min-h-[52px] max-sm:justify-end max-sm:px-[var(--row-x,8px)] max-sm:py-[var(--row-y,6px)]">{children}</span>
+        <span className="list-row flex min-w-0 items-center gap-2 ps-1.5 max-sm:min-h-[52px] max-sm:justify-end max-sm:rounded-(--row-radius,8px) max-sm:bg-(--row-fill,transparent) max-sm:px-[var(--row-x,8px)] max-sm:py-[var(--row-y,6px)]">{children}</span>
       </div>
     </div>
   );

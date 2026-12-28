@@ -5,9 +5,10 @@ import { useStore, type Bot } from "@/state/store";
 import { Pressable } from "@/components/atoms/Pressable";
 import { BotAvatar } from "@/components/atoms/Avatar";
 import { ChildThreads, type SwitcherMenu } from "@/components/organisms/chat/ChildThreads";
-import { Card } from "@/components/molecules/ListRows";
+import { Card } from "@/components/molecules/RowGroup";
 import { stampClock, threadUpdatedLabel, useRelativeNow } from "@/components/organisms/sidebar/SidebarThreadRow";
 import { HEADING } from "@/components/molecules/popup-look";
+import { smallRowsCls } from "@/components/molecules/Row";
 
 const FACE = 16;
 
@@ -53,5 +54,5 @@ export function BotDmRows({ bot, menu }: { bot: Bot; menu?: SwitcherMenu }) {
 export function BotDmsCard({ bot }: { bot: Bot }) {
   const { state } = useStore();
   if (!botDms(state.bots, bot.id).length) return null;
-  return <Card label={t("chats.withBots")} anchor="bot-dms"><BotDmRows bot={bot} /></Card>;
+  return <Card label={t("chats.withBots")} anchor="bot-dms"><div className={smallRowsCls}><BotDmRows bot={bot} /></div></Card>;
 }

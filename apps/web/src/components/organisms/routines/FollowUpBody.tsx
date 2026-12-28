@@ -9,7 +9,8 @@ import { botOpensTo, openBotThread } from "@/state/thread-navigation";
 import type { WaitsFor } from "../../../../../../packages/shared/waits";
 import { Button } from "@/components/atoms/Button";
 import { OffWhileOffline } from "@/components/organisms/app-frame/OfflineDevice";
-import { Row, Surface } from "@/components/molecules/RoutineRows";
+import { Rows } from "@/components/molecules/RowGroup";
+import { ItemRow } from "@/components/molecules/Row";
 
 function waitsForText(waitsFor: WaitsFor): string | null {
   switch (waitsFor.kind) {
@@ -44,26 +45,26 @@ export function FollowUpBody({ bot, item, onOpenChat }: { bot: Bot; item: WaitFo
   };
   return (
     <>
-      <Surface data-routine-card="follow-up">
-        <Row name="when" label={t("routines.inline.when")} error={error} stacks>
+      <Rows look="page" data-routine-card="follow-up" className="mt-4">
+        <ItemRow data-routine-row="when" title={t("routines.inline.when")} error={error}>
           <span className="min-w-0">{followUpWhen(item)}</span>
           <OffWhileOffline>
             <Button size="row" data-follow-up-action="cancel" aria-label={t("botPanel.followUp.cancel", { name: item.name })} busy={cancelling} onClick={cancel}>{t("common.cancel")}</Button>
           </OffWhileOffline>
-        </Row>
-        {waits && <Row name="waits-for" label={t("followUp.waitsFor")} stacks><span className="min-w-0 wrap-anywhere">{waits}</span></Row>}
-        <Row name="chat" label={t("followUp.setIn")}>
+        </ItemRow>
+        {waits && <ItemRow data-routine-row="waits-for" title={t("followUp.waitsFor")}><span className="min-w-0 wrap-anywhere">{waits}</span></ItemRow>}
+        <ItemRow data-routine-row="chat" title={t("followUp.setIn")}>
           <span dir="auto" className="min-w-0 truncate">{conversationLabel({ main: botOpensTo(bot) === threadId, title: task?.title ?? "" })}</span>
           <Button size="row" data-follow-up-action="open-chat" onClick={openChat}>{t("followUp.openChat")}</Button>
-        </Row>
-      </Surface>
+        </ItemRow>
+      </Rows>
       {followUp && (
-        <Surface data-routine-card="then">
-          <div className="px-3.5 py-2 in-[.tako-mobile]:px-4">
-            <h3 className="m-0 text-[13px] font-medium leading-[18px] text-ink in-[.tako-mobile]:text-[15px]">{t("followUp.then")}</h3>
-            <p dir="auto" className="m-0 mt-1 whitespace-pre-wrap wrap-anywhere text-[14px] leading-[21px] text-ink-secondary in-[.tako-mobile]:text-[16px]">{followUp}</p>
+        <Rows look="page" data-routine-card="then" className="mt-4">
+          <div className="px-3.5 py-2 in-[.tako-mobile]:px-4 in-[.tako-mobile]:py-3">
+            <h3 className="m-0 text-label font-medium text-ink in-[.tako-mobile]:text-[15px]">{t("followUp.then")}</h3>
+            <p dir="auto" className="m-0 mt-1 whitespace-pre-wrap wrap-anywhere text-body leading-[21px] text-ink-secondary in-[.tako-mobile]:text-[16px]">{followUp}</p>
           </div>
-        </Surface>
+        </Rows>
       )}
     </>
   );

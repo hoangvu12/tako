@@ -1,15 +1,10 @@
-import { Button } from "@/components/atoms/Button";
-import { t } from "@/lib/i18n";
-import { SettingRow, SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
+import { LoadFailed } from "@/components/molecules/LoadFailed";
+import { Card } from "@/components/molecules/RowGroup";
 
-export function VoiceNotRead({ block, onTryAgain }: { block: string; onTryAgain(): void }) {
+export function VoiceNotRead({ block, onTryAgain }: { block: string; onTryAgain(): Promise<unknown> }) {
   return (
-    <SettingsGroup block={block}>
-      <SettingsRows>
-        <SettingRow title={t("common.loadFailed")}>
-          <Button size="row" data-voice-read-everything-again="" onClick={onTryAgain}>{t("common.tryAgain")}</Button>
-        </SettingRow>
-      </SettingsRows>
-    </SettingsGroup>
+    <Card data-settings-block={block}>
+      <LoadFailed askAgain={onTryAgain} />
+    </Card>
   );
 }

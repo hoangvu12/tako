@@ -14,7 +14,7 @@ export function InboxActive({ view }: { view: InboxView | null }) {
   if (entries.length === 0) return null;
   return (
     <section data-inbox-active aria-label={t("attention.active")} className="border-t border-transparent px-1.5 py-1.5">
-      <div className="px-2 py-0.5 text-[12px] font-medium text-ink-secondary">{t("attention.active")}</div>
+      <div className="px-2 py-0.5 text-small font-medium text-ink-secondary">{t("attention.active")}</div>
       <AttentionThreadRows inset entries={entries} onJump={(entry) => dispatch({ type: "switchTask", botId: entry.botId, threadId: entry.task.threadId })} />
     </section>
   );

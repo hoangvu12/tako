@@ -10,7 +10,7 @@ import { requestNotificationPermission } from "@/lib/notify";
 import { chooseSound, chosenSound, play, UI_SOUND_NAMES, type UiSoundName } from "@/lib/ui-sounds";
 import type { LocaleKey } from "@/locales";
 import { Switch } from "@/components/atoms/Switch";
-import { SettingRow } from "@/components/molecules/SettingsPrimitives";
+import { ItemRow } from "@/components/molecules/Row";
 import { Dropdown } from "@/components/molecules/Dropdown";
 
 export function NotificationRows() {
@@ -59,10 +59,10 @@ export function DeviceNotificationsRow({ permission, onPermission }: { permissio
   };
 
   return (
-    <SettingRow
+    <ItemRow
       icon="bell"
       title={t("settings.deviceNotifications.title")}
-      subtitle={t(blocked ? "settings.deviceNotifications.blocked" : "settings.deviceNotifications.hint")}
+      hint={t(blocked ? "settings.deviceNotifications.blocked" : "settings.deviceNotifications.hint")}
     >
       <Switch
         checked={permission === "granted" && enabled}
@@ -70,7 +70,7 @@ export function DeviceNotificationsRow({ permission, onPermission }: { permissio
         aria-label={t("settings.deviceNotifications.title")}
         onCheckedChange={() => void toggle()}
       />
-    </SettingRow>
+    </ItemRow>
   );
 }
 
@@ -88,7 +88,7 @@ function NotificationSoundRow({ silenced }: { silenced: boolean }) {
   const enabled = useNotificationSounds();
   const [sound, setSound] = useState<UiSoundName>(chosenSound);
   return (
-    <SettingRow icon="volume" title={t("settings.notificationSound.title")} subtitle={silenced ? t("settings.notificationSound.needsNotifications") : undefined}>
+    <ItemRow icon="volume" title={t("settings.notificationSound.title")} hint={silenced ? t("settings.notificationSound.needsNotifications") : undefined}>
       <Dropdown
         value={enabled ? sound : NO_SOUND}
         disabled={silenced}
@@ -103,6 +103,6 @@ function NotificationSoundRow({ silenced }: { silenced: boolean }) {
           play(name);
         }}
       />
-    </SettingRow>
+    </ItemRow>
   );
 }

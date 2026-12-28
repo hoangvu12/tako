@@ -139,7 +139,7 @@ describe("disconnecting a provider", () => {
 
 describe("a provider's own page in Settings", () => {
   it("goes back to the list, once, when its provider is disconnected under it", async () => {
-    const { SubPageContext } = await import("@/components/molecules/ListRows");
+    const { SubPageContext } = await import("@/components/molecules/sub-page");
     const { EnginesSettings } = await import("./EnginesSettings");
     const back = vi.fn();
     const page = () => createElement(SubPageContext.Provider, { value: { at: "engine:claude", open: () => {}, back: () => back() } }, createElement(EnginesSettings));
@@ -151,7 +151,7 @@ describe("a provider's own page in Settings", () => {
   });
 
   it("opens a newly added Antigravity account's page and starts Google sign-in right away", async () => {
-    const { SubPageContext } = await import("@/components/molecules/ListRows");
+    const { SubPageContext } = await import("@/components/molecules/sub-page");
     const { EnginesSettings } = await import("./EnginesSettings");
     const primary = {
       instanceId: "antigravity", driverKind: "antigravityAgent", displayName: "Antigravity", cliDefault: "agy",

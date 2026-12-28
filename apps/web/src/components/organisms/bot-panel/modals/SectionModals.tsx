@@ -10,7 +10,11 @@ import { TextField } from "@/components/atoms/TextField";
 import { TextArea } from "@/components/atoms/TextArea";
 import type { useBotSettingsDerived } from "@/components/organisms/bot-panel/useBotSettingsDerived";
 import { showDefaultBot } from "@/components/organisms/sidebar/DefaultBotControls";
-import { Card, FormDialog, FormField, NavRow, SheetPane, SwitchRow } from "@/components/molecules/ListRows";
+import { Card } from "@/components/molecules/RowGroup";
+import { FormDialog, FormField } from "@/components/molecules/FormDialog";
+import { NavRow } from "@/components/molecules/Row";
+import { SheetPane } from "@/components/molecules/SheetPane";
+import { SwitchRow } from "@/components/molecules/ControlRows";
 import { PermissionsSheet } from "@/components/organisms/permissions/PermissionsSheet";
 import { ToolsSheet } from "./ToolsSheet";
 

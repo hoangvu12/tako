@@ -7,8 +7,7 @@ import { Badge } from "@/components/atoms/Badge";
 import { BareField } from "@/components/atoms/BareField";
 import { Button } from "@/components/atoms/Button";
 import { TextField } from "@/components/atoms/TextField";
-import { rowCls } from "@/components/molecules/ListRows";
-import { SettingRow } from "@/components/molecules/SettingsPrimitives";
+import { ItemRow, rowCls } from "@/components/molecules/Row";
 import { Warning } from "@/components/organisms/voice/choose/ModelRow";
 
 export function PresetName({ name, startsFocused, onRename }: { name: string; startsFocused: boolean; onRename(name: string): Promise<void> }) {
@@ -24,9 +23,9 @@ export function PresetName({ name, startsFocused, onRename }: { name: string; st
   }, [open]);
   if (draft === null) {
     return (
-      <SettingRow title={t("voice.presets.name")} subtitle={name}>
+      <ItemRow title={t("voice.presets.name")} hint={name}>
         <Button ref={renameButton} size="row" autoFocus={startsFocused} data-voice-preset-rename="" onClick={() => { setProblem(null); setDraft(name); }}>{t("voice.presets.rename")}</Button>
-      </SettingRow>
+      </ItemRow>
     );
   }
   const typed = draft.trim();
@@ -50,7 +49,7 @@ export function PresetName({ name, startsFocused, onRename }: { name: string; st
         onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); setDraft(null); } }} className="min-w-0 flex-1" />
       <Button type="submit" look="primary" disabled={!typed} busy={saving}>{t("common.save")}</Button>
       <Button disabled={saving} onClick={() => setDraft(null)}>{t("common.cancel")}</Button>
-      {problem && <p className="m-0 basis-full text-[13px] leading-[18px]"><Warning>{problem}</Warning></p>}
+      {problem && <p className="m-0 basis-full text-label"><Warning>{problem}</Warning></p>}
     </form>
   );
 }
@@ -100,16 +99,16 @@ export function UnsavedHead({ mark, name, line, isNew, triesToLeave, saving, pro
         <div className="flex min-w-0 items-center gap-2 max-sm:flex-wrap">
           <UnsavedName name={name} isNew={isNew} saving={saving} onName={onName} className="-ms-[9px] text-body phone-typing:text-title max-sm:ms-0 max-sm:min-w-full" />
         </div>
-        <p className="m-0 mt-0.5 text-[13px] leading-[18px] text-ink-secondary">{line}</p>
+        <p className="m-0 mt-0.5 text-label text-ink-secondary">{line}</p>
       </div>
       <div className="ms-auto flex shrink-0 flex-wrap items-center justify-end gap-2">
-        <span className="relative text-[13px] leading-[18px]">
+        <span className="relative text-label">
           <span aria-hidden="true" className="invisible flex items-start gap-1.5"><span className="w-[13px] shrink-0" />{t("voice.presets.saveOrDiscard")}</span>
           {triedToLeave && <span key={triesToLeave} data-voice-save-first="" className="absolute inset-0"><Warning>{t("voice.presets.saveOrDiscard")}</Warning></span>}
         </span>
         <SaveOrDiscard named={named} saving={saving} onDiscard={onDiscard} />
       </div>
-      {problem && <p className="m-0 basis-full text-[13px] leading-[18px]"><Warning>{problem}</Warning></p>}
+      {problem && <p className="m-0 basis-full text-label"><Warning>{problem}</Warning></p>}
     </form>
   );
 }

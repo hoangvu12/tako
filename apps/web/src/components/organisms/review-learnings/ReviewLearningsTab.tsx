@@ -5,7 +5,7 @@ import { t } from "@/lib/i18n";
 import { useBotMemory, useMemorySaves } from "@/state/server-data/bot-memory";
 import { useStore } from "@/state/store";
 import { ReviewLearningsPage } from "./ReviewLearningsPage";
-import { Gone } from "@/components/molecules/Gone";
+import { Gone } from "@/components/molecules/EmptyNote";
 import type { TabOf } from "@/components/organisms/right-side/tab-kinds";
 
 export function ReviewLearningsTab({ tab }: { tab: TabOf<"review"> }) {

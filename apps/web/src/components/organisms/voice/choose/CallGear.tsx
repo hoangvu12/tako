@@ -11,8 +11,8 @@ import { anotherVoiceSpeaks, BotSpeed, languageOptions, ReadVoicesAgain, useBotV
 import { serviceName } from "./services";
 import { VoiceGrid } from "./VoiceGrid";
 
-const LINE = "flex h-9 items-center gap-3 px-1 text-[13px] leading-[18px]";
-const NOTE = "m-0 px-1 text-[12px] leading-4 text-ink-secondary";
+const LINE = "flex h-9 items-center gap-3 px-1 text-label";
+const NOTE = "m-0 px-1 text-small text-ink-secondary";
 const NEXT_CALL_ROOM = 20;
 const WHO_SPEAKS_ROOM = 36;
 const GRID_AND_NOTES_HEIGHT = 276;
@@ -33,7 +33,7 @@ export function CallGear({ bot, link }: { bot: Bot; link: CallLink }) {
         <BotSpeed bot={bot} voice={voice} onChange={(speed) => link.change({ speed })} className="min-w-0 flex-1" />
       </div>
       {typeof own === "string" && (
-        <div role="status" style={{ height: gridHeight }} className="flex flex-col items-center justify-center gap-2 text-[13px] leading-[18px] text-ink-secondary">
+        <div role="status" style={{ height: gridHeight }} className="flex flex-col items-center justify-center gap-2 text-label text-ink-secondary">
           {voiceHint(voice)}
           {own === "failed" && <ReadVoicesAgain onPress={voice.readAgain} />}
         </div>

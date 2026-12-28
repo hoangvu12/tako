@@ -4,13 +4,14 @@ import { VOICE_LANGUAGES } from "../../../../../../../packages/shared/voice-chat
 import { LONGEST_WORD_TO_KNOW, MOST_WORDS_TO_KNOW, type PauseStep, type VoiceServiceStatus } from "../../../../../../../packages/shared/voice-services";
 import { X } from "@/icons";
 import { t } from "@/lib/i18n";
-import { SettingRow, SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
+import { ItemRow } from "@/components/molecules/Row";
 import { Dropdown } from "@/components/molecules/Dropdown";
 import { BareField } from "@/components/atoms/BareField";
 import { Button } from "@/components/atoms/Button";
 import { IconButton } from "@/components/atoms/IconButton";
 import { SteadyLabel } from "@/components/atoms/SteadyLabel";
 import { secondLine } from "./ModelRow";
+import { Card } from "@/components/molecules/RowGroup";
 import { serviceName, useVoiceSettings, type CallChoice, type ServiceId } from "./services";
 
 const PAUSES = [["eager", "voice.every.pause.short"], ["normal", "voice.every.pause.normal"], ["patient", "voice.every.pause.long"]] as const satisfies ReadonlyArray<readonly [PauseStep, string]>;
@@ -61,8 +62,8 @@ function WordsRow({ words, note, onSave }: { words: readonly string[]; note: str
       : limit === "long" ? secondLine(t("voice.every.words.long", { count: LONGEST_WORD_TO_KNOW }), true)
         : secondLine(t("voice.every.words.how"));
   return (
-    <SettingRow title={title} subtitle={hint} message={open && (
-      <div data-voice-words-box="" className="flex min-h-[68px] cursor-text flex-wrap content-start gap-1.5 rounded-[10px] bg-app p-1.5 text-[13px] leading-[18px] tracking-[0.015em] shadow-[inset_0_0_0_1px_var(--color-edge)] focus-within:shadow-[inset_0_0_0_1.5px_var(--color-focus)]"
+    <ItemRow title={title} hint={hint} message={open && (
+      <div data-voice-words-box="" className="flex min-h-[68px] cursor-text flex-wrap content-start gap-1.5 rounded-field bg-app p-1.5 text-label tracking-[0.015em] shadow-[inset_0_0_0_1px_var(--color-edge)] focus-within:shadow-[inset_0_0_0_1.5px_var(--color-focus)]"
         onClick={(event) => event.currentTarget.querySelector("input")?.focus()}>
         {shown.map((word) => (
           <span key={word} data-voice-word={word} className="inline-flex h-6 max-w-full items-center gap-1 overflow-hidden rounded-full bg-ink/8 ps-2.5 text-ink">
@@ -76,14 +77,14 @@ function WordsRow({ words, note, onSave }: { words: readonly string[]; note: str
           className="h-6 min-w-[96px] flex-1 px-1" />
       </div>
     )}>
-      {shown.length > 0 && <span data-voice-words-count="" className="text-[13px] leading-[18px] tabular-nums text-ink-secondary">{t(shown.length === 1 ? "voice.every.words.one" : "voice.every.words.count", { count: shown.length })}</span>}
+      {shown.length > 0 && <span data-voice-words-count="" className="text-label tabular-nums text-ink-secondary">{t(shown.length === 1 ? "voice.every.words.one" : "voice.every.words.count", { count: shown.length })}</span>}
       <Button size="row" data-voice-words-edit="" aria-expanded={open}
         onClick={() => { if (!open) setOpen(true); else if (take(typed, true)) setOpen(false); }}>
         <SteadyLabel words={[t("voice.every.words.edit"), t("voice.every.words.add"), t("common.done")]}>
           {open ? t("common.done") : shown.length ? t("voice.every.words.edit") : t("voice.every.words.add")}
         </SteadyLabel>
       </Button>
-    </SettingRow>
+    </ItemRow>
   );
 }
 
@@ -101,18 +102,16 @@ export function ForEveryService({ services, callsUse }: { services: readonly Voi
   const withItsNote = (hint: string, note: string | null) => (note ? `${hint} ${note}` : hint);
   const languages = [{ value: "auto", label: t("voice.use.automatic") }, ...VOICE_LANGUAGES.filter(([code]) => code !== "auto").map(([code, name]) => ({ value: code as string, label: name as string }))];
   return (
-    <SettingsGroup label={t("voice.every.title")} block="voice-every">
-      <SettingsRows>
-        <SettingRow title={t("settings.voice.language")} subtitle={secondLine(t("settings.voice.languageHint"))}>
-          <Dropdown data-settings-select="voice-language" label={t("settings.voice.language")} value={voice?.language ?? "auto"}
-            options={languages} onValueChange={(language) => void save({ language })} />
-        </SettingRow>
-        <SettingRow title={t("voice.every.pause")} subtitle={secondLine(withItsNote(t("voice.every.pauseHint"), noEffectOnCalls(calls?.pause)))}>
-          <Dropdown data-settings-select="voice-pause" label={t("voice.every.pause")} value={voice?.pause ?? "normal"}
-            options={PAUSES.map(([value, label]) => ({ value, label: t(label) }))} onValueChange={(pause) => void save({ pause })} />
-        </SettingRow>
-        <WordsRow words={words} note={withItsNote(t("voice.every.wordsHint"), wordsInCalls && noEffectOnDictation ? t("voice.every.noEffect.both") : wordsInCalls ?? noEffectOnDictation)} onSave={(next) => save({ words: next })} />
-      </SettingsRows>
-    </SettingsGroup>
+    <Card label={t("voice.every.title")} data-settings-block="voice-every">
+      <ItemRow title={t("settings.voice.language")} hint={secondLine(t("settings.voice.languageHint"))}>
+        <Dropdown data-settings-select="voice-language" label={t("settings.voice.language")} value={voice?.language ?? "auto"}
+          options={languages} onValueChange={(language) => void save({ language })} />
+      </ItemRow>
+      <ItemRow title={t("voice.every.pause")} hint={secondLine(withItsNote(t("voice.every.pauseHint"), noEffectOnCalls(calls?.pause)))}>
+        <Dropdown data-settings-select="voice-pause" label={t("voice.every.pause")} value={voice?.pause ?? "normal"}
+          options={PAUSES.map(([value, label]) => ({ value, label: t(label) }))} onValueChange={(pause) => void save({ pause })} />
+      </ItemRow>
+      <WordsRow words={words} note={withItsNote(t("voice.every.wordsHint"), wordsInCalls && noEffectOnDictation ? t("voice.every.noEffect.both") : wordsInCalls ?? noEffectOnDictation)} onSave={(next) => save({ words: next })} />
+    </Card>
   );
 }

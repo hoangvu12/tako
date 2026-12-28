@@ -13,8 +13,8 @@ import { Icon } from "@/components/atoms/icons/Icon";
 import { PickerPill } from "@/components/atoms/PickerPill";
 import { Progress } from "@/components/atoms/Progress";
 import { FoldingList, FoldingRow } from "@/components/molecules/FoldingList";
-import { rowCls, rowEndCls, RowText, useSubPage } from "@/components/molecules/ListRows";
-import { SettingRow } from "@/components/molecules/SettingsPrimitives";
+import { ItemRow, RowText, rowCls, rowEndCls } from "@/components/molecules/Row";
+import { useSubPage } from "@/components/molecules/sub-page";
 import { Popover } from "@/components/molecules/Popover";
 import { POPUP_EDGE, POPUP_GAP } from "@/components/molecules/popup";
 import { secondLine, Warning } from "../choose/ModelRow";
@@ -356,7 +356,7 @@ export interface ForDictation { followsCalls?: FollowsCalls; thisPhone?: ThisPho
 
 export function DictationRowShell({ besideALiveVoice, hint, warning, children }: { besideALiveVoice: boolean; hint: ReactNode; warning?: string; children: ReactNode }) {
   if (besideALiveVoice) return <PartRow part="hears" joins={false} warning={warning} subtitle={hint}>{children}</PartRow>;
-  return <SettingRow title={partTitle("hears")} subtitle={warning ? <Warning>{warning}</Warning> : hint}>{children}</SettingRow>;
+  return <ItemRow title={partTitle("hears")} hint={warning ? <Warning>{warning}</Warning> : hint}>{children}</ItemRow>;
 }
 
 export function ListedPartRow({ part, preset: asThePageReadIt, offers: asThePageReadThem, onAddKey, onPick, dictation }: { part: ListedPart; preset: MixOnTheWire; offers: readonly Offer[]; onAddKey?: AddKey; onPick?: (pick: PartPick) => void; dictation?: ForDictation }) {

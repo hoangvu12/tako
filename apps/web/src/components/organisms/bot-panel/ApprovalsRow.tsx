@@ -3,7 +3,7 @@ import { t } from "@/lib/i18n";
 import { useStore, type Bot } from "@/state/store";
 import { TriangleAlert } from "@/icons";
 import { BOT_APPROVALS, botApprovalsOf, turnModeOf, type BotApprovals } from "../../../../../../packages/shared/permissions";
-import { rowCls, RowText } from "@/components/molecules/ListRows";
+import { rowCls, RowText } from "@/components/molecules/Row";
 import { Dropdown } from "@/components/molecules/Dropdown";
 
 const WORDS = { settings: "botPanel.approvals.settings", "read-only": "botPanel.approvals.readOnly" } as const;

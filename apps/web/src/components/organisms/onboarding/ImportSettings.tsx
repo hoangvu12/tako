@@ -11,7 +11,7 @@ import { useStore } from "@/state/store";
 import { useStoreRef } from "@/state/store-ref";
 import { BringIn, useBringChoice } from "./BringIn";
 import { Button } from "@/components/atoms/Button";
-import { PageIntro } from "@/components/molecules/SettingsPrimitives";
+import { PageIntro } from "@/components/molecules/PageHead";
 
 const NONE: readonly LocalFind[] = [];
 

@@ -118,7 +118,7 @@ try {
       programLine: document.querySelector("[data-voice-program-line]")?.textContent ?? null,
       warnsInHears: Boolean(document.querySelector('[data-voice-part="hears"] [role="alert"]')),
       head: (() => {
-        const buttons = document.querySelector('[data-voice-use="calls"] [data-voice-use-buttons]'), card = document.querySelector('[data-settings-block="voice-use-calls"] [data-settings-rows]');
+        const buttons = document.querySelector('[data-voice-use="calls"] [data-voice-use-buttons]'), card = document.querySelector('[data-settings-block="voice-use-calls"] [data-rows]');
         if (!buttons || !card) return null;
         const edge = card.getBoundingClientRect(), last = buttons.lastElementChild.getBoundingClientRect();
         return {
@@ -131,7 +131,7 @@ try {
       list: [...document.querySelectorAll("[data-voice-part-list-open]:not([data-closed]) [data-voice-part-list-row]")].map((row) => row.textContent),
       files: [...document.querySelectorAll("[data-voice-file]")].map((file) => file.textContent),
       total: document.querySelector("[data-voice-files-total]")?.textContent ?? null,
-      filesCardStartsAt: (() => { const card = document.querySelector('[data-settings-block="voice-files"] [data-settings-rows]'); return card ? Math.round((card.getBoundingClientRect().top + scrollY) * 2) / 2 : null; })(),
+      filesCardStartsAt: (() => { const card = document.querySelector('[data-settings-block="voice-files"] [data-rows]'); return card ? Math.round((card.getBoundingClientRect().top + scrollY) * 2) / 2 : null; })(),
       voiceFiles: document.querySelector('[data-settings-block="voice-files"]')?.textContent ?? null,
       opener: document.querySelector("[data-voice-files-open]")?.textContent ?? null,
       sideways: document.documentElement.scrollWidth > innerWidth,

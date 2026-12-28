@@ -8,11 +8,11 @@ import { BotAvatar } from "@/components/atoms/Avatar";
 import { Button } from "@/components/atoms/Button";
 import { archivableChief } from "./bot-archive";
 import { ConfirmDialog } from "@/components/molecules/ConfirmDialog";
-import { rowCls, RowText } from "@/components/molecules/ListRows";
-import { SIMPLE_CARD, SettingsGroup, SettingsLook } from "@/components/molecules/SettingsPrimitives";
+import { rowCls, RowText, rowValueCls } from "@/components/molecules/Row";
 import { Dialog } from "@/components/molecules/Dialog";
 import { useSteadyRows } from "@/lib/use-steady-rows";
 import { friendlyError } from "@/lib/plain-error";
+import { Card, SettingsLook } from "@/components/molecules/RowGroup";
 import type { SaveAnswer } from "@/lib/model-for-all";
 
 export type BotConfirmKind = "archive" | "delete";
@@ -93,7 +93,7 @@ export function ArchivedBotRow({
     <div className={rowCls}>
       <BotAvatar bot={bot} state="happy" size={24} animated={false} />
       <RowText title={bot.name} hint={bot.title || t("sidebar.archived.botFallback")} />
-      {restored ? <span role="status" data-panel-value="" className="shrink-0 text-[13px] leading-[18px]">{t("sidebar.archived.restoredHere")}</span> : (
+      {restored ? <span role="status" data-panel-value="" className={rowValueCls}>{t("sidebar.archived.restoredHere")}</span> : (
         <div className="flex shrink-0 items-center gap-2">
           <Button size="row" busy={restoring} disabled={disabled || deleting} onClick={onRestore}>{t("sidebar.archived.restore")}</Button>
           <Button size="row" busy={deleting} disabled={disabled} aria-label={t("sidebar.archived.deleteAria", { name: bot.name })} onClick={onDelete}>{t("common.delete")}</Button>
@@ -193,27 +193,25 @@ export function ArchivedBotsPanel({
       onClose={onClose}
     >
       <SettingsLook>
-        <SettingsGroup label={t("sidebar.archived.count", { count: bots.length })} actions={bots.length > 0 && (
+        <Card label={t("sidebar.archived.count", { count: bots.length })} action={bots.length > 0 && (
           <div className="flex gap-2">
             {bots.length > 1 && <Button size="row" busy={restoringAll} disabled={locked} onClick={() => void restoreAll()}>{t("sidebar.archived.restoreAll")}</Button>}
             <Button size="row" disabled={locked} onClick={() => setPendingDelete("all")}>{t("sidebar.archived.deleteAll")}</Button>
           </div>
         )}>
-          <div data-settings-rows="" className={SIMPLE_CARD}>
-            {rows.map((bot) => (
-              <ArchivedBotRow
-                key={bot.id}
-                bot={bot}
-                restored={restoredIds.has(bot.id)}
-                restoring={busyId === bot.id}
-                deleting={Boolean(state.deletingBots[bot.id])}
-                disabled={locked}
-                onRestore={() => void restore(bot)}
-                onDelete={() => setPendingDelete(bot)}
-              />
-            ))}
-          </div>
-        </SettingsGroup>
+          {rows.map((bot) => (
+            <ArchivedBotRow
+              key={bot.id}
+              bot={bot}
+              restored={restoredIds.has(bot.id)}
+              restoring={busyId === bot.id}
+              deleting={Boolean(state.deletingBots[bot.id])}
+              disabled={locked}
+              onRestore={() => void restore(bot)}
+              onDelete={() => setPendingDelete(bot)}
+            />
+          ))}
+        </Card>
         {error && <p role="alert" className="m-0 px-2.5 text-[13px] leading-[18px] text-danger drawer:px-1">{error}</p>}
       </SettingsLook>
       <ConfirmDialog

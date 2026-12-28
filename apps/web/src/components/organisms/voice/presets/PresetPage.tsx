@@ -11,8 +11,8 @@ import { settingsAsSavedNow, useAgentInUse, useVoiceReadsThatFailed } from "@/st
 import { VoiceNotRead } from "@/components/organisms/voice/choose/VoiceNotRead";
 import { useStore } from "@/state/store";
 import { Button } from "@/components/atoms/Button";
-import { useSubPage } from "@/components/molecules/ListRows";
-import { SettingRow, SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
+import { useSubPage } from "@/components/molecules/sub-page";
+import { ItemRow } from "@/components/molecules/Row";
 import { ModelRow, secondLine, Warning } from "@/components/organisms/voice/choose/ModelRow";
 import { ElevenLabsCalls, KeyGroup, PageHead, TAKO_AGENT_NAME, UseGroup, whyNot } from "@/components/organisms/voice/choose/ServiceGroups";
 import { ServiceLogo, ServiceTile } from "@/components/organisms/voice/choose/ServiceLogo";
@@ -32,6 +32,7 @@ import { downloadOf, nameOf, partsLine, serviceOf } from "./presets";
 import { usePresetChanges, usePresetsAsSavedNow, type PresetsRead } from "./preset-calls";
 import { SpeaksRow } from "./SpeaksRow";
 import { ThinksPicker } from "./ThinksPicker";
+import { Card } from "@/components/molecules/RowGroup";
 import { aiPickedToThink, SignIn, ThinksRow, whyNothingThinks } from "./ThinksRow";
 
 type Keyed = VoiceServiceStatus & { id: KeyedServiceId };
@@ -62,7 +63,7 @@ function LiveVoiceRows({ preset, live, picksItsModel }: { preset: WirePreset; li
 
 export interface Changes { part(part: ListedPart, pick: PartPick): void; thinks(thinks: Thinks): void }
 
-const OWN_PRESET_MARK = <span className="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-ink/[0.06] text-ink-secondary"><SlidersHorizontal size={22} aria-hidden="true" /></span>;
+const OWN_PRESET_MARK = <span className="flex size-10 shrink-0 items-center justify-center rounded-field bg-ink/[0.06] text-ink-secondary"><SlidersHorizontal size={22} aria-hidden="true" /></span>;
 
 function changeableRow(part: ListedPart, mix: MixOnTheWire, offers: VoiceParts, changes: Changes, onAddKey: AddKey | undefined): ReactNode {
   return <ListedPartRow key={part} part={part} preset={mix} offers={offers[part]} onPick={(pick) => changes.part(part, pick)} onAddKey={onAddKey} />;
@@ -188,9 +189,7 @@ function UnsavedPreset({ draft, presets, offers, services }: { draft: Draft; pre
         line={madeFrom ? t("voice.presets.madeFrom", { preset: nameOf(madeFrom) }) : t("voice.presets.yourPreset")} triesToLeave={draft.triesToLeave} saving={saving} problem={problem}
         onName={nameDraft} onSave={() => void saveIt()} onDiscard={() => { dropDraft(); if (draft.from === NEW_PRESET) back(); }} />
       <div inert={saving} className="contents">
-        <SettingsGroup label={t("voice.presets.theCall")} block="voice-preset-unsaved">
-          <SettingsRows><CalmUntilInUse.Provider value>{changeableRows({ ...shown, needs: needsToSay }, offers, changes, setKeyFor, { thinksWas: draft.thinksWas })}</CalmUntilInUse.Provider></SettingsRows>
-        </SettingsGroup>
+        <Card label={t("voice.presets.theCall")} data-settings-block="voice-preset-unsaved"><CalmUntilInUse.Provider value>{changeableRows({ ...shown, needs: needsToSay }, offers, changes, setKeyFor, { thinksWas: draft.thinksWas })}</CalmUntilInUse.Provider></Card>
       </div>
       {keyToAdd && <KeyGroup key={keyToAdd.id} service={keyToAdd} agentStays={false} startsFocused onItsWay={keyIsOnItsWay(keyToAdd.id)} />}
     </>
@@ -267,9 +266,7 @@ export function PresetPage({ id }: { id: string }) {
   const keyToAdd = keyBoxOf(keyFor, preset, services);
   const isLive = "live" in preset.parts;
   const dictationGroup = isLive && (
-    <SettingsGroup label={t("voice.services.dictation")} block="voice-live-dictation">
-      <SettingsRows><DictationHears presets={presets} besideALiveVoice /></SettingsRows>
-    </SettingsGroup>
+    <Card label={t("voice.services.dictation")} data-settings-block="voice-live-dictation"><DictationHears presets={presets} besideALiveVoice /></Card>
   );
   const otherCallService = services.find((one) => one.id !== id && one.id !== "local" && one.calls && one.configured);
   const fallback: CallChoice | null = otherCallService ? otherCallService.id as CallChoice : presets.builtIn.some((one) => one.id === "computer" && one.needs.length === 0) ? "local" : null;
@@ -286,7 +283,7 @@ export function PresetPage({ id }: { id: string }) {
       {service && <KeyGroup service={service} agentStays={agent !== null && agent.takoAgent} onItsWay={keyIsOnItsWay(service.id)} />}
       {agentsWanted && (agent || agentNotRead)
         ? agent ? <ElevenLabsCalls state={agent} own={ownAgents} onReadOwnAgain={readOwnAgentsAgain} takesCalls={inUse || (presetInUse !== undefined && runsOnElevenLabs(presetInUse))} partRows={rows} fallback={fallback} />
-          : <VoiceNotRead block="voice-agent-unread" onTryAgain={() => void readAgentAgain()} />
+          : <VoiceNotRead block="voice-agent-unread" onTryAgain={readAgentAgain} />
         : (
           <>
             <UseGroup inUse={inUse} worksNow={!cannotBeUsedYet} action={t("voice.settings.useForCalls")} actions={actions} busy={busy}
@@ -298,14 +295,12 @@ export function PresetPage({ id }: { id: string }) {
           </>
         )}
       {!builtIn && (
-        <SettingsGroup label={t("voice.presets.thisPreset")} block="voice-preset-own">
-          <SettingsRows>
-            <PresetName name={preset.name ?? ""} startsFocused={openedBySaving} onRename={async (name) => { await rename(id, name); readAgain(); }} />
-            <SettingRow title={t("voice.presets.delete")} subtitle={t("voice.presets.deleteHint")} message={deleteTrouble && <Warning>{deleteTrouble}</Warning>}>
-              <Button size="row" data-voice-preset-delete="" disabled={busy} onClick={() => void deleteIt()}>{t("common.delete")}</Button>
-            </SettingRow>
-          </SettingsRows>
-        </SettingsGroup>
+        <Card label={t("voice.presets.thisPreset")} data-settings-block="voice-preset-own">
+          <PresetName name={preset.name ?? ""} startsFocused={openedBySaving} onRename={async (name) => { await rename(id, name); readAgain(); }} />
+          <ItemRow title={t("voice.presets.delete")} hint={t("voice.presets.deleteHint")} message={deleteTrouble && <Warning>{deleteTrouble}</Warning>}>
+            <Button size="row" data-voice-preset-delete="" disabled={busy} onClick={() => void deleteIt()}>{t("common.delete")}</Button>
+          </ItemRow>
+        </Card>
       )}
     </CalmUntilInUse.Provider>
   );

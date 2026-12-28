@@ -16,6 +16,7 @@ import { InDrawer } from "@/components/molecules/Window";
 import type { LoginFieldsInput } from "@/state/server-data/logins";
 import { friendlyError } from "@/lib/plain-error";
 import { WhoCanUse } from "./WhoCanUse";
+import { Problem } from "@/components/molecules/Problem";
 
 // Security: the browser is asked not to fill or remember these fields, what was typed is dropped once saved, and a
 // saved password is never shown.
@@ -106,7 +107,7 @@ export function LoginForm({
           <LockKeyhole size={11} aria-hidden="true" className="mt-[3px] shrink-0" /> {t("logins.private")}
         </p>
       )}
-      {error && <p role="alert" className="m-0 px-2.5 text-small text-danger drawer:px-4 drawer:text-[14px] drawer:leading-5">{error}</p>}
+      <Problem>{error}</Problem>
       <div className={cn("flex flex-wrap justify-end gap-2", DRAWER_STUCK_ACTIONS)}>
         {remove && <div className="me-auto max-sm:order-last max-sm:basis-full drawer:contents">{remove}</div>}
         {onCancel && (

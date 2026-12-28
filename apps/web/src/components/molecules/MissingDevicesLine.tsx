@@ -2,7 +2,7 @@ import { cn } from "@/lib/cn";
 import { missingDevicesText } from "@/lib/missing-devices";
 import type { DeviceName } from "../../../../../packages/shared/device-link";
 import { CloudOff } from "@/icons";
-import { rowCls } from "./ListRows";
+import { rowCls } from "./Row";
 
 export function MissingDevicesLine({ devices, className }: { devices: readonly DeviceName[] | undefined; className?: string }) {
   if (!devices?.length) return null;

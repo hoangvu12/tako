@@ -14,7 +14,9 @@ import { Ellipsis, Pencil, Trash2 } from "@/icons";
 import { Pressable } from "@/components/atoms/Pressable";
 import { Button } from "@/components/atoms/Button";
 import { IconButton } from "@/components/atoms/IconButton";
-import { Card, NoteRow, PanelEmpty } from "@/components/molecules/rows";
+import { Card } from "@/components/molecules/RowGroup";
+import { NoteRow } from "@/components/molecules/Row";
+import { EmptyNote } from "@/components/molecules/EmptyNote";
 import { kindOf } from "@/components/organisms/right-side/tab-kinds";
 import { Menu, MenuTrigger } from "@/components/molecules/Menu";
 import { threadUpdatedLabel, useRelativeNow } from "@/components/organisms/sidebar/SidebarThreadRow";
@@ -55,7 +57,7 @@ export function DesignsTab({ bot }: { bot: Bot }) {
               <Button size="row" className="mx-2 mb-1 self-start" onClick={() => void askAgain()}>{t("common.tryAgain")}</Button>
             </Card>
           )}
-          {shows === "empty" && <PanelEmpty data-panel-empty="designs" tako={{ look: "glasses" }} title={t("design.list.empty")}>{t("design.list.emptyHint", { name: bot.name })}</PanelEmpty>}
+          {shows === "empty" && <EmptyNote data-panel-empty="designs" tako={{ look: "glasses" }} title={t("design.list.empty")}>{t("design.list.emptyHint", { name: bot.name })}</EmptyNote>}
           {designs && designs.length > 0 && (
             <Designs botId={bot.id} designs={designs} onOpen={open} onRename={setRenaming} onDelete={setDeleting} />
           )}

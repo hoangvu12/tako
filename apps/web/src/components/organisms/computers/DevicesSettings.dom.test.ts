@@ -8,7 +8,7 @@ import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { BotEditorStore, initialState, type Bot } from "@/state/store";
 import type { WireDevice } from "../../../../../../packages/shared/device-link";
 import { DevicePage } from "./DevicesSettings";
-import { SubPageContext } from "@/components/molecules/ListRows";
+import { SubPageContext } from "@/components/molecules/sub-page";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

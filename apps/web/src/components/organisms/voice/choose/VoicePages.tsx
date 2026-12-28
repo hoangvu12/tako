@@ -10,8 +10,8 @@ import { friendlyError } from "@/lib/plain-error";
 import { useStore } from "@/state/store";
 import { Pressable } from "@/components/atoms/Pressable";
 import { TextField } from "@/components/atoms/TextField";
-import { rowCls, RowText, useSubPage, type SubPage } from "@/components/molecules/ListRows";
-import { SettingRow, SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
+import { ItemRow, rowArrowCls, rowCls, RowText } from "@/components/molecules/Row";
+import { useSubPage, type SubPage } from "@/components/molecules/sub-page";
 import { Dropdown } from "@/components/molecules/Dropdown";
 import { DictationHears } from "../presets/DictationHears";
 import { KeepsRoomForWarnings } from "../presets/PartRow";
@@ -28,6 +28,7 @@ import {
 } from "./services";
 import { phoneApp } from "@/lib/store-app";
 import { useAgentInUse, useSavedPresets, useVoiceReadsThatFailed, useVoiceServiceList } from "@/state/server-data/voice";
+import { Card } from "@/components/molecules/RowGroup";
 import { VoiceNotRead } from "./VoiceNotRead";
 
 const SERVICE_PAGE = "voice-service:";
@@ -41,7 +42,7 @@ function ServiceRow({ id, hint, value, onOpen }: { id: ServiceId; hint: string; 
       <ServiceTile id={id} />
       <RowText title={serviceName(id)} hint={hint} />
       {value && <span className={cn("flex shrink-0 items-center gap-1.5", QUIET_NOTE)}>{value}</span>}
-      <ChevronRight size={14} aria-hidden="true" className="-me-0.5 shrink-0 text-ink-tertiary rtl:-scale-x-100" />
+      <ChevronRight size={14} aria-hidden="true" className={cn(rowArrowCls, "rtl:-scale-x-100")} />
     </Pressable>
   );
 }
@@ -77,14 +78,12 @@ export function VoiceHome({ children }: { children: ReactNode }) {
   return (
     <>
       <PresetList presets={presets} troubleInUse={troubleInUse} onOpen={toService} />
-      <SettingsGroup label={t("voice.services.dictation")} block="voice-dictation-use">
-        <SettingsRows>
-          <DictationHears presets={presets} besideALiveVoice={false} />
-          {hearOnly.map((service) => (
-            <ServiceRow key={service.id} id={service.id} hint={serves(service)} value={<Done>{t("voice.key.added")}</Done>} onOpen={() => toService(service.id)} />
-          ))}
-        </SettingsRows>
-      </SettingsGroup>
+      <Card label={t("voice.services.dictation")} data-settings-block="voice-dictation-use">
+        <DictationHears presets={presets} besideALiveVoice={false} />
+        {hearOnly.map((service) => (
+          <ServiceRow key={service.id} id={service.id} hint={serves(service)} value={<Done>{t("voice.key.added")}</Done>} onOpen={() => toService(service.id)} />
+        ))}
+      </Card>
       {!phoneApp() && <VoiceFilesOnThisComputer />}
       <ForEveryService services={services} callsUse={callsUse} />
       {children}
@@ -104,25 +103,23 @@ function OwnServerAddress() {
     catch (cause) { setProblem(friendlyError(cause)); }
   };
   const field = (name: keyof typeof draft, label: string, placeholder: string) => (
-    <SettingRow title={label}>
+    <ItemRow title={label}>
       <TextField aria-label={label} dir="ltr" autoComplete="off" autoCapitalize="off" spellCheck={false} value={draft[name]} placeholder={placeholder}
         onValueChange={(typed) => setDraft({ ...draft, [name]: typed.trim() })} onBlur={() => void commit()} onEnter={() => void commit()} className="w-[280px] max-w-full" />
-    </SettingRow>
+    </ItemRow>
   );
   return (
-    <SettingsGroup label={t("voice.settings.ownServer.title")} block="voice-own-server" footnote={problem && <span role="alert" className="text-danger">{problem}</span>}>
-      <SettingsRows>
-        {field("ownServerUrl", t("voice.settings.ownServer.address"), "https://example.com/v1")}
-        {field("ownServerModel", t("voice.settings.ownServer.model"), "whisper-1")}
-      </SettingsRows>
-    </SettingsGroup>
+    <Card label={t("voice.settings.ownServer.title")} data-settings-block="voice-own-server" footnote={problem && <span role="alert" className="text-danger">{problem}</span>}>
+      {field("ownServerUrl", t("voice.settings.ownServer.address"), "https://example.com/v1")}
+      {field("ownServerModel", t("voice.settings.ownServer.model"), "whisper-1")}
+    </Card>
   );
 }
 
 function HearingServicePage({ id }: { id: KeyedServiceId }) {
   const { value, failed, askAgain } = useVoiceServiceList();
   const service = value?.services.find((one) => one.id === id);
-  if (!value && failed) return <VoiceNotRead block="voice-service-unread" onTryAgain={() => void askAgain()} />;
+  if (!value && failed) return <VoiceNotRead block="voice-service-unread" onTryAgain={askAgain} />;
   if (!service) return null;
   return (
     <>
@@ -148,10 +145,10 @@ export function IdleRow() {
   if (!voice) return null;
   const minutes = IDLE_MINUTES.includes(voice.idleMinutes as (typeof IDLE_MINUTES)[number]) ? IDLE_MINUTES : [...IDLE_MINUTES, voice.idleMinutes].sort((one, two) => one - two);
   return (
-    <SettingRow title={t("voice.settings.idle")}>
+    <ItemRow title={t("voice.settings.idle")}>
       <Dropdown data-settings-select="voice-idle" label={t("voice.settings.idle")} value={String(voice.idleMinutes)}
         options={minutes.map((count) => ({ value: String(count), label: t(count === 1 ? "voice.settings.idle.minute" : "voice.settings.idle.minutes", { count: String(count) }) }))}
         onValueChange={(minutes) => void save({ idleMinutes: Number(minutes) })} />
-    </SettingRow>
+    </ItemRow>
   );
 }

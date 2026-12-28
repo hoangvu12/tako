@@ -62,16 +62,16 @@ export function RoutineRunCard({
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <h3 className="truncate text-[14px] font-semibold text-ink">{run.routineName}</h3>
-            <span aria-live="polite" className={cn("inline-flex items-center gap-1 text-[12px] font-semibold", copy.tone)}>
+            <h3 className="truncate text-body font-semibold text-ink">{run.routineName}</h3>
+            <span aria-live="polite" className={cn("inline-flex items-center gap-1 text-small font-semibold", copy.tone)}>
               {statusLabel}
             </span>
           </div>
-          <time dateTime={new Date(run.scheduledFor ?? message.at).toISOString()} className="mt-0.5 block text-[12px] text-ink-secondary">
+          <time dateTime={new Date(run.scheduledFor ?? message.at).toISOString()} className="mt-0.5 block text-small text-ink-secondary">
             {routineDateTime(run.scheduledFor ?? message.at)}
           </time>
-          {detail && <p className="mt-1.5 text-[13px] leading-relaxed text-ink-secondary">{detail}</p>}
-          {run.status === "completed" && run.summary && run.summary.length > DETAIL_LIMIT && <details className="mt-2 text-[12px] text-ink-secondary">
+          {detail && <p className="mt-1.5 text-label leading-relaxed text-ink-secondary">{detail}</p>}
+          {run.status === "completed" && run.summary && run.summary.length > DETAIL_LIMIT && <details className="mt-2 text-small text-ink-secondary">
             <summary className="cursor-pointer font-medium text-ink-secondary hover:text-ink">{t("routines.results.showReport")}</summary>
             <p className="mt-2 whitespace-pre-wrap leading-relaxed">{run.summary}</p>
           </details>}

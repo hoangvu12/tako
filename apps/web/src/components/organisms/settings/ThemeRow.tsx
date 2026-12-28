@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { t, tOptional } from "@/lib/i18n";
 import { SKINS, THEME_SKINS, applySkinChoice, readSkinChoice, subscribeSkin, type SkinChoice } from "@/lib/skins";
-import { SettingRow } from "@/components/molecules/SettingsPrimitives";
+import { ItemRow } from "@/components/molecules/Row";
 import { Dropdown } from "@/components/molecules/Dropdown";
 
 const THEMES = [
@@ -46,7 +46,7 @@ export const themeOptions = () => [
 export function ThemeRow() {
   const choice = useSkinChoice();
   return (
-    <SettingRow icon="moon" title={t("settings.theme.title")} subtitle={tOptional("settings.docs.theme.hint")}>
+    <ItemRow icon="moon" title={t("settings.theme.title")} hint={tOptional("settings.docs.theme.hint")}>
       <Dropdown
         data-settings-select="theme"
         value={choice}
@@ -57,6 +57,6 @@ export function ThemeRow() {
           if (next) applySkinChoice(next);
         }}
       />
-    </SettingRow>
+    </ItemRow>
   );
 }

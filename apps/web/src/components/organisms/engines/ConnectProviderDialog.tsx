@@ -14,7 +14,7 @@ import { keyCheckView, type KeyCheckView } from "@/components/organisms/keys/key
 import { KeyCheckNote } from "@/components/organisms/keys/KeyCheckNote";
 import { cleanKey } from "@/components/organisms/keys/key-save";
 import { keyedInApiKeys } from "@/components/organisms/keys/key-catalog";
-import { FormDialog, FormField } from "@/components/molecules/ListRows";
+import { FormDialog, FormField } from "@/components/molecules/FormDialog";
 import { DisconnectProvider } from "./EnginesSettings";
 import { engineReady } from "./EngineLibrary";
 import { connectsInApp } from "@/components/organisms/onboarding/connect-flow";

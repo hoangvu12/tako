@@ -286,7 +286,7 @@ try {
           const m = box(model), first = box(rows[0]), last = box(rows[2]), words = Math.max(...rows.map((row) => box(row.querySelector("[data-row-hint]")).right));
           return { rightOfTheWords: m.left - words, fromTheMiddle: (m.top + m.bottom) / 2 - (first.top + last.bottom) / 2, belowTheRows: m.top - last.bottom };
         })(),
-        outsideItsCard: [...document.querySelectorAll("[data-voice-live-model]")].filter((el) => { const card = el.closest("[data-settings-rows]").getBoundingClientRect(), r = el.getBoundingClientRect(); return r.right > card.right + 1 || r.bottom > card.bottom + 1; }).length,
+        outsideItsCard: [...document.querySelectorAll("[data-voice-live-model]")].filter((el) => { const card = el.closest("[data-rows]").getBoundingClientRect(), r = el.getBoundingClientRect(); return r.right > card.right + 1 || r.bottom > card.bottom + 1; }).length,
       };
     })())`;
     const save = async (name: string) => {
@@ -490,7 +490,7 @@ try {
         head: document.querySelector('[data-settings-block="voice-use-calls"] [data-settings-group-head]')?.textContent ?? null,
         parts: [...document.querySelectorAll("[data-voice-part]")].map((row) => row.textContent),
         program: document.querySelector("[data-voice-program-line]")?.textContent ?? null,
-        warnings: document.querySelectorAll('[data-settings-block="voice-use-calls"] [data-settings-rows] [role="alert"]').length,
+        warnings: document.querySelectorAll('[data-settings-block="voice-use-calls"] [data-rows] [role="alert"]').length,
         buttons: [...document.querySelectorAll('[data-settings-block="voice-use-calls"] button[data-button-look]')].map((one) => one.textContent.trim()),
       })`;
       const shown = async (name: string, files: NonNullable<Scene["files"]>, inUse: boolean, removed: readonly string[] = []) => {

@@ -27,7 +27,7 @@ export function TriggerCard({ card, threadId }: { card: OptionCardData; threadId
     if (!card.undone && ref.kind === "schedule" && state.routinesLoadState === "loading") return null;
     const unread = device?.offline || state.routinesMissing.some(({ id }) => id === device?.id);
     return (
-      <div data-trigger-card={ref.id} className="flex w-full max-w-[840px] items-center gap-2 text-[13px] text-ink-tertiary">
+      <div data-trigger-card={ref.id} className="flex w-full max-w-[840px] items-center gap-2 text-label text-ink-tertiary">
         {card.undone ? <Undo2 size={13} /> : <Zap size={13} />}
         <span>{card.undone ? t("automations.card.removed") : unread ? fallbackName : `${t("automations.card.gone")} · ${fallbackName}`}</span>
       </div>
@@ -60,14 +60,14 @@ export function TriggerCard({ card, threadId }: { card: OptionCardData; threadId
   const open = () => dispatch({ type: "openRoutine", routineId: automation.id, botId: automation.botId });
 
   return (
-    <section data-trigger-card={automation.id} data-automation-status={status.state} aria-label={sentence} className="w-full max-w-[640px] rounded-xl border border-transparent bg-card px-3.5 py-2.5 text-[13px]">
+    <section data-trigger-card={automation.id} data-automation-status={status.state} aria-label={sentence} className="w-full max-w-[640px] rounded-xl border border-transparent bg-card px-3.5 py-2.5 text-label">
       <div className="flex items-start gap-2">
         <Zap size={14} className={cn("mt-0.5 shrink-0", status.state === "needs-you" ? "text-warning" : automation.enabled ? "text-accent" : "text-ink-tertiary")} />
         <Pressable onClick={open} className="min-w-0 text-start font-medium leading-snug text-ink ready:hover:text-accent-text">
           {t("automations.card.setUp", { sentence })}
         </Pressable>
       </div>
-      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 pl-[22px] text-[12px]">
+      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 pl-[22px] text-small">
         <span className={cn("min-w-0 flex-1 basis-48 truncate", status.state === "needs-you" ? "text-warning" : "text-ink-secondary")} title={line}>{line}</span>
         <span className="flex shrink-0 items-center gap-0.5 text-ink-secondary">
           {status.state !== "done" && <><TextButton size="small" disabled={Boolean(actions.busy)} onClick={() => void actions.toggle(automation)}>{automation.enabled ? t("automations.pause") : t("automations.resume")}</TextButton><span aria-hidden="true">·</span></>}
@@ -76,7 +76,7 @@ export function TriggerCard({ card, threadId }: { card: OptionCardData; threadId
           {threadId && card.requestId && <><span aria-hidden="true">·</span><TextButton size="small" look="accent" onClick={undo} busy={undoing}>{t("automations.card.undo")}</TextButton></>}
         </span>
       </div>
-      {(error || actions.error) && <div role="alert" className="mt-1 pl-[22px] text-[12px] text-warning">{error ?? actions.error}</div>}
+      {(error || actions.error) && <div role="alert" className="mt-1 pl-[22px] text-small text-warning">{error ?? actions.error}</div>}
     </section>
   );
 }

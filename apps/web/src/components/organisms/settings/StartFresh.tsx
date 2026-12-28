@@ -11,8 +11,9 @@ import { TextField } from "@/components/atoms/TextField";
 import { Dialog } from "@/components/molecules/Dialog";
 import { RUNNING_WORDS } from "@/components/molecules/drawer-look";
 import { fieldLabelCls } from "@/components/molecules/GrokDialog";
-import { SettingsLook, SIMPLE_CARD } from "@/components/molecules/SettingsPrimitives";
+import { rowsCls, SettingsLook } from "@/components/molecules/RowGroup";
 import type { StartFreshBridge } from "./StartFreshHost";
+import { Problem } from "@/components/molecules/Problem";
 
 const HINT = cn("m-0 tracking-[0.015em]", RUNNING_WORDS);
 
@@ -40,15 +41,15 @@ function StepMark({ status }: { status: StartFreshStep["status"] }) {
 
 function Steps({ steps }: { steps: StartFreshStep[] }) {
   return (
-    <ul className={cn(SIMPLE_CARD, "m-0 list-none")} aria-live="polite">
+    <ul className={cn(rowsCls, "m-0 list-none")} aria-live="polite">
       {steps.map((step) => {
         const hint = stepHint(step);
         return (
           <li key={step.id} data-start-fresh-step={step.id} data-status={step.status} className="flex items-start gap-2.5 rounded-lg px-2 py-1.5">
             <span className="mt-px flex"><StepMark status={step.status} /></span>
             <span className="flex min-w-0 flex-col">
-              <span className="truncate text-[13px] leading-[18px] tracking-[0.015em] text-ink">{stepTitle(step)}</span>
-              {hint && <span className={cn("text-[13px] leading-[18px] tracking-[0.015em]", step.status === "failed" ? "text-danger" : "text-ink-secondary")}>{hint}</span>}
+              <span className="truncate text-label tracking-[0.015em] text-ink">{stepTitle(step)}</span>
+              {hint && <span className={cn("text-label tracking-[0.015em]", step.status === "failed" ? "text-danger" : "text-ink-secondary")}>{hint}</span>}
             </span>
           </li>
         );
@@ -115,14 +116,14 @@ export function StartFreshDialog({ bridge, onClose }: { bridge: StartFreshBridge
       <SettingsLook>
         {phase === "idle" ? (
           <>
-            <p id="start-fresh-warning" className="m-0 flex items-start gap-2 px-2.5 text-[13px] leading-[18px] tracking-[0.015em] text-danger drawer:px-1">
+            <p id="start-fresh-warning" className="m-0 flex items-start gap-2 px-2.5 text-label tracking-[0.015em] text-danger drawer:px-1">
               <span className="mt-px flex shrink-0"><Icon name="exclamation-circle" size={16} /></span>
               {t("startFresh.warning")}
             </p>
             <div className="flex flex-col gap-1.5">
               <p className={HINT}>{t("startFresh.lead")}</p>
-              <div className={cn(SIMPLE_CARD, "px-2.5 py-2.5 drawer:px-4")}>
-                <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-[13px] leading-[18px] tracking-[0.015em] text-ink marker:text-ink/40">
+              <div className={cn(rowsCls, "px-2.5 py-2.5 drawer:px-4")}>
+                <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-label tracking-[0.015em] text-ink marker:text-ink/40">
                   <li>{t("startFresh.list.bots")}</li>
                   <li>{t("startFresh.list.local")}</li>
                 </ul>
@@ -142,7 +143,7 @@ export function StartFreshDialog({ bridge, onClose }: { bridge: StartFreshBridge
             {view && <Steps steps={view.steps} />}
           </>
         )}
-        {error && <p role="alert" className="m-0 px-2.5 text-[13px] leading-[18px] text-danger drawer:px-1">{error}</p>}
+        <Problem at="words">{error}</Problem>
       </SettingsLook>
     </Dialog>
   );

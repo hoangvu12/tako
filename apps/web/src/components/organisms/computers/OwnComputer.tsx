@@ -9,7 +9,8 @@ import { AsleepMascot, COMPUTER_FRAME_CLASS, COMPUTER_SCREEN_ASPECT, COMPUTER_WA
 import { queueComputerWake } from "./computer-wake-queue";
 import { computerLingering, LingeringScreen } from "./computer-linger";
 import { NoComputerHere } from "./NoComputerHere";
-import { Card, NoteRow } from "@/components/molecules/rows";
+import { Card } from "@/components/molecules/RowGroup";
+import { NoteRow } from "@/components/molecules/Row";
 import { TabBoundary } from "@/components/molecules/TabBoundary";
 import "./computer-tab.css";
 

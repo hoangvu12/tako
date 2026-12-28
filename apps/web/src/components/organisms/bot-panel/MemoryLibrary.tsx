@@ -12,10 +12,11 @@ import { Checkbox } from "@/components/atoms/Checkbox";
 import { Button } from "@/components/atoms/Button";
 import { useAskOnBotDevice } from "@/components/organisms/app-frame/AskConfirm";
 import { Icon } from "@/components/atoms/icons/Icon";
-import { Card, NoteRow, rowCls } from "@/components/molecules/ListRows";
+import { Card, groupHeadCls } from "@/components/molecules/RowGroup";
+import { NoteRow, rowCls, rowHintCls, rowTitleCls } from "@/components/molecules/Row";
 import { SearchField } from "@/components/molecules/SearchField";
-import { MemoryReadError } from "@/components/molecules/rows";
 import { type MemoryLibraryState } from "./use-memory-library";
+import { LoadFailed } from "@/components/molecules/LoadFailed";
 
 const LABEL_MAX = 60;
 const FACT_MAX_CHARS = 1_000;
@@ -98,7 +99,7 @@ function Sentence({ fact, day }: { fact: LibraryFactView; day: string }) {
   const stop = (toggle: () => void) => (event: { stopPropagation(): void }) => { event.stopPropagation(); toggle(); };
   return (
     <div className={cn(textCls, "min-w-0 flex-1")}>
-      <div ref={words} data-selectable="" data-row-title="" className={cn("relative text-pretty text-ink [overflow-wrap:anywhere] max-sm:font-normal!", !open && "line-clamp-4")}>
+      <div ref={words} data-selectable="" data-row-title="" className={cn(rowTitleCls, "relative text-pretty wrap-anywhere max-sm:font-normal!", !open && "line-clamp-4")}>
         {fact.text}
         {long && !open && (
           <Pressable data-memory-more="" onClick={stop(() => setOpen(true))} className="absolute end-0 bottom-0 bg-[linear-gradient(90deg,transparent,var(--color-composer)_24px)] ps-7 text-ink-secondary ready:hover:text-ink rtl:bg-[linear-gradient(270deg,transparent,var(--color-composer)_24px)] max-sm:bg-[linear-gradient(90deg,transparent,var(--color-menu)_24px)] max-sm:rtl:bg-[linear-gradient(270deg,transparent,var(--color-menu)_24px)]">
@@ -107,7 +108,7 @@ function Sentence({ fact, day }: { fact: LibraryFactView; day: string }) {
         )}
       </div>
       {long && open && <TextButton data-memory-less="" onClick={stop(() => setOpen(false))} className="-ms-1.5">{t("botPanel.memories.less")}</TextButton>}
-      <div data-row-hint="" className="text-ink-secondary">{day}</div>
+      <div data-row-hint="" className={rowHintCls}>{day}</div>
     </div>
   );
 }
@@ -195,7 +196,7 @@ export function MemoryList({ bot, library, place }: { bot: Bot; library: MemoryL
   return (
     <section data-memory-list={place} aria-label={t("botPanel.memories.title")} className="flex flex-col gap-2.5">
       <div className={cn(textCls, "flex min-h-[18px] items-center justify-between gap-4 ps-3.5 pe-0.5 text-ink-secondary max-sm:px-4")}>
-        <h3 data-memory-heading="" data-settings-heading="" aria-live="polite" className="m-0 min-w-0 truncate text-[13px] font-normal leading-[18px] tabular-nums">{heading}</h3>
+        <h3 data-memory-heading="" data-settings-heading="" aria-live="polite" className={cn(groupHeadCls, "m-0 min-w-0 truncate tabular-nums")}>{heading}</h3>
         <div className="-me-1.5 flex shrink-0 items-center gap-1.5">
           {picked ? (
             <>
@@ -220,7 +221,7 @@ export function MemoryList({ bot, library, place }: { bot: Bot; library: MemoryL
           </Card>
         )}
         {!view ? (
-          <Card className="mt-0">{readFailed ? <MemoryReadError readAgain={askAgain} /> : <WaitingMemory />}</Card>
+          <Card className="mt-0">{readFailed ? <LoadFailed askAgain={askAgain}>{t("botPanel.memories.readFailed")}</LoadFailed> : <WaitingMemory />}</Card>
         ) : rows.length === 0 ? (
           <Card data-memory-none="" className="mt-0">
             <div className={cn(rowCls, textCls, "justify-between text-ink-secondary")}>

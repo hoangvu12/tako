@@ -13,6 +13,7 @@ import { Button } from "@/components/atoms/Button";
 import { Dialog } from "@/components/molecules/Dialog";
 import { listCardCls, rowHintCls, rowTitleCls } from "@/components/molecules/GrokDialog";
 import { SearchField } from "@/components/molecules/SearchField";
+import { Problem } from "@/components/molecules/Problem";
 
 const ROWS_IN_VIEW = 7;
 
@@ -56,7 +57,7 @@ function ChooseMainBot({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       data-panel-modal="replace-main-bot"
       footer={<>
-        {failed && <p role="alert" className="m-0 me-auto ps-2.5 text-label text-danger drawer:order-last drawer:ps-1 drawer:text-lead">{t("mainBot.failed")}</p>}
+        {failed && <Problem at="words" className="me-auto drawer:order-last">{t("mainBot.failed")}</Problem>}
         <Button className="drawer:hidden" onClick={onClose}>{t("common.cancel")}</Button>
         <Button look="primary" disabled={!choice} busy={saving} onClick={() => void confirm()}>{t("mainBot.confirm")}</Button>
       </>}

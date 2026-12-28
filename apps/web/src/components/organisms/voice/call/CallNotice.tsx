@@ -48,7 +48,7 @@ function Notice({ bot, seat, foldingAway, nameShape, className, style, warns, te
     <CallShape seat={seat} nameShape={nameShape} foldingAway={foldingAway} className={className} style={style} role="status" shapeClassName={seat === "dock" ? "min-h-[52px] w-full flex-wrap justify-end gap-1.5 rounded-[26px] p-1.5" : "min-h-14 flex-wrap justify-end gap-1.5 rounded-[28px] p-2"} {...marks}>
       <CallFace bot={bot} size={40} />
       {warns && <TriangleAlert size={16} fill="currentColor" className="ml-1 shrink-0 text-warning" />}
-      <span className={cn("min-w-0 flex-[1_1_120px] whitespace-normal pl-1 pr-1.5 text-[13px] leading-[18px] text-ink", !warns && "relative top-[0.5px]", detail !== undefined && "max-sm:basis-[200px]")}>{text}{detail !== undefined && <span data-call-notice-detail="" className="block min-h-[18px] tabular-nums text-ink-secondary">{detail}</span>}</span>
+      <span className={cn("min-w-0 flex-[1_1_120px] whitespace-normal pl-1 pr-1.5 text-label text-ink", !warns && "relative top-[0.5px]", detail !== undefined && "max-sm:basis-[200px]")}>{text}{detail !== undefined && <span data-call-notice-detail="" className="block min-h-[18px] tabular-nums text-ink-secondary">{detail}</span>}</span>
       <div data-call-notice-buttons="" className="flex min-w-0 items-center gap-1.5">
         {fix && <Button look="primary" size="card" icon={fix.icon} onClick={fix.run} className="min-w-0 shrink">{fix.label}</Button>}
         {last}

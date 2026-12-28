@@ -179,6 +179,12 @@ describe("the keys page", () => {
     expect(dialog("openai")).toBeNull();
   });
 
+  it("says in its window what the OpenAI key does under OpenAI voice", () => {
+    page();
+    openDialog("openaiVoice");
+    expect(document.querySelector("[role=dialog]")!.textContent).toContain("Listens and speaks with the key under OpenAI");
+  });
+
   it("keeps a pasted key the provider refuses out of settings, and says what to do under the field", async () => {
     fx.api.mockImplementation(async () => ({ ok: false, reason: "rejected", status: 401, result: "wrong_key" }));
     page();

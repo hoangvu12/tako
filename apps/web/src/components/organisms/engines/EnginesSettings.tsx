@@ -19,16 +19,19 @@ import { TextButton } from "@/components/atoms/TextButton";
 import { Button } from "@/components/atoms/Button";
 import { ConfirmDialog } from "@/components/molecules/ConfirmDialog";
 import { Dropdown } from "@/components/molecules/Dropdown";
-import { Card, FormDialog, FormField, ItemRow, LabelAction, NavRow, NoteRow, useSubPage } from "@/components/molecules/ListRows";
+import { Card } from "@/components/molecules/RowGroup";
+import { FormDialog, FormField } from "@/components/molecules/FormDialog";
+import { ItemRow, NavRow, NoteRow } from "@/components/molecules/Row";
+import { useSubPage } from "@/components/molecules/sub-page";
 import { useSteadyRows } from "@/lib/use-steady-rows";
 import { InstanceProviderMark } from "@/components/atoms/icons/ProviderIcons";
 import { friendlyError } from "@/lib/plain-error";
-import { LoadFailedRow } from "@/components/molecules/LoadFailedRow";
 import { useOtherDevice } from "@/lib/other-device";
 import { useAiAppActions, useHiddenAiRemovals, useHiddenAis, useProgramsFound, type HiddenAi, type ProgramTest } from "@/state/server-data/ai-apps";
 import { AiCards, aiCardTiles } from "@/components/organisms/onboarding/AiCards";
 import { connectedCards, readConnectedCache } from "@/components/organisms/onboarding/ai-connected-cache";
 import type { AiTileId } from "@/components/organisms/onboarding/funnel";
+import { LoadFailed, NotRefreshed } from "@/components/molecules/LoadFailed";
 
 function CustomPicker({ instance, cliDefault, onClose, onSaved }: {
   instance: InstanceInfo;
@@ -452,7 +455,7 @@ function EnginePages({ rows, isReady, renderEngine }: {
       )}
       {(cards.length > leaveOut.size || others.length > 0) && (
         <Card label={t("onboarding.meet.connectAi")} data-settings-block="connect-ai">
-          {cards.length > leaveOut.size && <div className="p-2"><AiCards tested={null} leaveOut={leaveOut} onManage={openEngine} /></div>}
+          {cards.length > leaveOut.size && <div className="p-2 max-sm:px-4 max-sm:py-3"><AiCards tested={null} leaveOut={leaveOut} onManage={openEngine} /></div>}
           {others.length > 0 && <NavRow data-panel-page="more-engines" title={moreTitle} hint={t("settings.simple.ai.more.hint", { names: someOthers })} onClick={() => open("more-engines", moreTitle)} />}
         </Card>
       )}
@@ -475,7 +478,7 @@ export function HiddenEngines({ onReconnected }: { onReconnected?: (ids: Readonl
   const rows = useSteadyRows(value?.instances ?? [], (entry) => entry.instanceId, back);
   useEffect(() => { onReconnected?.(back); }, [onReconnected, back]);
   useEffect(() => () => onReconnected?.(NONE), [onReconnected]);
-  if (rows.length === 0) return failed ? <Card><LoadFailedRow text={t("engines.disconnected.failed")} onRetry={() => void askAgain()} /></Card> : null;
+  if (rows.length === 0) return failed ? <Card><LoadFailed askAgain={askAgain}>{t("engines.disconnected.failed")}</LoadFailed></Card> : null;
   const unhide = (instanceId: string) => {
     setBusy({ id: instanceId, doing: "reconnecting" });
     setError(null);
@@ -497,7 +500,7 @@ export function HiddenEngines({ onReconnected }: { onReconnected?: (ids: Readonl
   const problem = error ?? rows.map((entry) => notRemoved(entry.instanceId)).find(Boolean);
   return (
     <div data-hidden-engines="" className="contents"><Card label={t("engines.disconnected.title", { count: String(rows.filter((entry) => !back.has(entry.instanceId)).length) })} footnote={t("engines.disconnected.hint")}
-      action={failed && <LabelAction onClick={() => void askAgain()}>{t("common.notRefreshed")}</LabelAction>}>
+      action={<NotRefreshed of={{ failed, askAgain }} />}>
       {rows.map((entry) => back.has(entry.instanceId) ? <ItemRow key={entry.instanceId} title={entry.displayName} value={<span role="status">{t("chat.line.reconnected")}</span>} /> : (
         <ItemRow key={entry.instanceId} title={entry.displayName}>
           <div className="flex items-center gap-2">

@@ -5,7 +5,8 @@ import { useStore } from "@/state/store";
 import { useDeviceApi } from "@/lib/other-device";
 import { useDesktopCapabilities } from "@/components/organisms/app-frame/DesktopCapabilities";
 import { Switch } from "@/components/atoms/Switch";
-import { SettingRow, SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
+import { ItemRow } from "@/components/molecules/Row";
+import { Card } from "@/components/molecules/RowGroup";
 import { useConfigSave } from "./AppSettingsRows";
 
 function BuiltInBrowserRow() {
@@ -15,19 +16,19 @@ function BuiltInBrowserRow() {
   const desktopBrowser = browserAvailable(state.config);
   const browserInstallable = state.config?.browserEngine?.installable === true;
   const browserBlockedOnWindows = capabilities.host.platform === "win32" && !desktopBrowser && !browserInstallable;
-  const { save, message } = useConfigSave("settings.experimental.error", useDeviceApi());
+  const { save, error } = useConfigSave("settings.experimental.error", useDeviceApi());
 
   return (
-    <SettingRow
+    <ItemRow
       title={t("settings.experimental.browser")}
-      subtitle={desktopBrowser
+      hint={desktopBrowser
         ? t("settings.w6a.browser.hint")
         : browserBlockedOnWindows
           ? t("settings.w6a.browser.windows")
           : state.config?.browserEngine?.kind === "unavailable" && browserInstallable
             ? t("settings.w6a.browser.notInstalled")
             : browserUnavailableReason(state.config)}
-      message={message}
+      error={error}
     >
       <Switch
         checked={browser}
@@ -35,42 +36,38 @@ function BuiltInBrowserRow() {
         disabled={!browser && !desktopBrowser && !browserInstallable}
         onCheckedChange={(on) => save({ features: { browser: on } })}
       />
-    </SettingRow>
+    </ItemRow>
   );
 }
 
-/** Self-hosted servers only, for the owner: browserEngine.egress.localNetwork lets bots' browsers open this server's
- * own sites and its local network. Tako's own ports, cloud metadata and link-local addresses stay closed. */
 export function ServerSitesRow() {
   const { state } = useStore();
   const owner = useOwnerOrAdmin();
   const on = state.config?.browserEngine?.serverSites;
-  const { save, message } = useConfigSave("settings.experimental.error", useDeviceApi());
+  const { save, error } = useConfigSave("settings.experimental.error", useDeviceApi());
   if (on === undefined || owner !== true || !builtInBrowserEnabled(state.config)) return null;
 
   return (
-    <SettingRow
+    <ItemRow
       title={t("settings.browser.serverSites")}
-      subtitle={t("settings.w6a.browser.serverSitesDetail")}
-      message={message}
+      hint={t("settings.w6a.browser.serverSitesDetail")}
+      error={error}
     >
       <Switch
         checked={on}
         aria-label={t("settings.browser.serverSites")}
         onCheckedChange={(localNetwork) => save({ browserEngine: { egress: { localNetwork } } })}
       />
-    </SettingRow>
+    </ItemRow>
   );
 }
 
 export function BrowserGroup() {
   if (!builtInBrowserOffered(useStore().state.config)) return null;
   return (
-    <SettingsGroup label={t("settings.grok.group.browser")} block="browser">
-      <SettingsRows>
-        <BuiltInBrowserRow />
-        <ServerSitesRow />
-      </SettingsRows>
-    </SettingsGroup>
+    <Card label={t("settings.grok.group.browser")} data-settings-block="browser">
+      <BuiltInBrowserRow />
+      <ServerSitesRow />
+    </Card>
   );
 }

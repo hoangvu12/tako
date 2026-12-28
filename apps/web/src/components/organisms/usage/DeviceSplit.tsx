@@ -3,7 +3,7 @@ import { partAge, unheardDevices } from "@/lib/device-parts";
 import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
 import type { DeviceName, MissingDevices } from "../../../../../../packages/shared/device-link";
-import { rowCls } from "@/components/molecules/ListRows";
+import { rowCls } from "@/components/molecules/Row";
 import { useRelativeNow } from "@/components/organisms/sidebar/SidebarThreadRow";
 
 type Part = DeviceName & { amount: string };
@@ -26,12 +26,12 @@ export function DeviceSplit({ total, devices = [], heard }: { total: string; dev
   const rows = [...others, ...without(heard.notAskedYet, t("common.checking")), ...without(heard.missingDevices, "-")].sort((a, b) => a.name.localeCompare(b.name));
   return (
     <>
-      <li data-usage-total="" className={cn(rowCls, "justify-between text-[13px] leading-[18px] text-ink")}>
+      <li data-usage-total="" className={cn(rowCls, "justify-between text-label text-ink")}>
         <span>{t("usage.devices.total")}</span>
         <span className="tabular-nums">{total}</span>
       </li>
       {[...(own ? [own] : []), ...rows].map((device) => (
-        <li key={device.id} data-usage-device={device.id} className={cn(rowCls, "justify-between ps-[calc(var(--row-x,8px)+12px)] text-[13px] leading-[18px] text-ink-secondary")}>
+        <li key={device.id} data-usage-device={device.id} className={cn(rowCls, "justify-between ps-[calc(var(--row-x,8px)+12px)] text-label text-ink-secondary")}>
           <span className="min-w-0 truncate" title={device.name}>{device.name}</span>
           <span className="flex-1 whitespace-nowrap text-end tabular-nums">{device.amount}</span>
         </li>

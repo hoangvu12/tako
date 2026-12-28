@@ -2,7 +2,7 @@
 import { act, createElement, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it } from "vite-plus/test";
-import { WipeStack } from "./ListRows";
+import { WipeStack } from "./WipeStack";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root | null = null;

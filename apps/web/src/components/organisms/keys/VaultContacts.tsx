@@ -16,8 +16,11 @@ import { Button } from "@/components/atoms/Button";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { askConfirm } from "@/components/molecules/ConfirmDialog";
 import { KeptVersions } from "@/components/organisms/settings/KeptRows";
-import { Card, FormDialog, FormField, LabelAction, NavRow, NoteRow, rowCls } from "@/components/molecules/ListRows";
+import { Card, LabelAction } from "@/components/molecules/RowGroup";
+import { FormDialog, FormField } from "@/components/molecules/FormDialog";
+import { NavRow, NoteRow } from "@/components/molecules/Row";
 import { fieldLabelCls } from "@/components/molecules/GrokDialog";
+import { NotRefreshed, UntilLoaded } from "@/components/molecules/LoadFailed";
 
 const LIST_OF: Record<ContactField, "emails" | "phones" | "addresses"> = { email: "emails", phone: "phones", address: "addresses" };
 
@@ -160,11 +163,11 @@ export function VaultContacts({ isListAboveWaiting = false }: { isListAboveWaiti
     <>
       <Card data-settings-block="vault-contacts" label={t("settings.vault.contacts.title")}
         action={<span className="flex items-center gap-3">
-          {failed && <LabelAction data-panel-action="retry-contacts" onClick={() => void askAgain()}>{t(value ? "common.notRefreshed" : "common.tryAgain")}</LabelAction>}
+          <NotRefreshed of={{ value, failed, askAgain }} />
           <LabelAction data-panel-action="add-contact" onClick={() => edit("new")}>{t("settings.vault.contacts.add")}</LabelAction>
         </span>}
         footnote={(value || failed) && t("settings.vault.contacts.footnote")}>
-        {!value && (failed ? <NoteRow tone="warn">{t("settings.vault.contacts.loadError")}</NoteRow> : <div aria-busy="true" className={cn(rowCls, "min-h-12")} />)}
+        {!value && <UntilLoaded of={{ failed, askAgain }} failure={t("settings.vault.contacts.loadError")} lines={2} />}
         {value && !contacts.length && <NoteRow>{t("settings.vault.contacts.empty")}</NoteRow>}
         {contacts.map((contact) => (
           <Fragment key={contact.id}>

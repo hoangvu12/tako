@@ -1,19 +1,17 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { usePresence } from "motion/react";
 import { DialogDescription, DialogTitle } from "@ui-sdk/react/dialog";
-import { IconButton } from "@/components/atoms/IconButton";
-import { Icon } from "@/components/atoms/icons/Icon";
 import { useOff } from "@/components/atoms/off";
 import { OffReason, StaysOff } from "./StaysOff";
 import { cn } from "@/lib/cn";
-import { t } from "@/lib/i18n";
 import { phoneApp } from "@/lib/store-app";
 import { plainDialogText } from "@/lib/system-dialog";
 import { sheetsUp, useChrome } from "@/mobile/chrome";
 import { Sheet } from "@/mobile/Sheet";
 import { SheetPush } from "@/mobile/SheetPush";
 import { InDrawer, Window, type WindowProps } from "./Window";
-import { DRAWER_ACTIONS, DRAWER_CLOSE, RUNNING_WORDS } from "./drawer-look";
+import { DRAWER_ACTIONS, RUNNING_WORDS } from "./drawer-look";
+import { WindowClose } from "./WindowClose";
 import "@/styles/settings.css";
 
 const PHONE_SHEET_LEAVES_MS = 420;
@@ -91,9 +89,7 @@ function FramedWindow({ title, description, art, banner, leading, actions, alway
           <DialogTitle className={cn("m-0 w-full min-w-0 truncate pt-1.5 text-lead font-medium text-ink drawer:pt-0 drawer:text-title drawer:font-semibold", !leading && "ps-2.5 drawer:ps-1")}>{title}</DialogTitle>
         </div>
         {actions && <div className="flex min-h-8 shrink-0 items-center gap-1">{actions}</div>}
-        <IconButton label={t("common.close")} look={banner ? "floating" : "quiet"} disabled={!dismissible} onClick={onClose} className={cn(banner && "absolute end-3 top-3", DRAWER_CLOSE)}>
-          <Icon name="close" size={16} />
-        </IconButton>
+        <WindowClose look={banner ? "floating" : "quiet"} disabled={!dismissible} onClick={onClose} className={cn(banner && "absolute end-3 top-3")} />
       </header>
       <div className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-6 pt-2 [--row-x:10px] [scrollbar-width:none]", "drawer:px-4 drawer:pt-0.5 drawer:[--row-x:16px]", hasFooter ? "pb-2" : "pb-4 drawer:pb-(--window-end)")}>
         {description && <DialogDescription className={cn("m-0 mb-3 text-pretty drawer:mb-4", RUNNING_WORDS)}>{description}</DialogDescription>}

@@ -11,8 +11,8 @@ import { Button } from "@/components/atoms/Button";
 import { appLogo } from "@/components/organisms/connect-apps/logos";
 import { ServiceTile } from "@/components/atoms/icons/ServiceIcon";
 import { Dropdown } from "@/components/molecules/Dropdown";
-import { Row } from "@/components/molecules/RoutineRows";
 import type { RowSaves } from "./routine-saves";
+import { ItemRow } from "@/components/molecules/Row";
 
 const STARTS: Record<RoutineStarts, LocaleKey> = {
   now: "routines.event.starts.now", minute: "routines.event.starts.minute", "minute-or-now": "routines.event.starts.minute", waits: "routines.event.starts.waits",
@@ -32,7 +32,7 @@ export function EventRows({ routine, event, saves }: { routine: Routine; event: 
   return (
     <>
       {event.shown?.map((setting) => <Setting key={setting.label} routine={routine} event={event} setting={setting} saves={saves} />)}
-      {event.filter && <Row name="event-filter" label={t("routines.event.filter")}><span className="min-w-0 wrap-anywhere text-end">{event.filter}</span></Row>}
+      {event.filter && <ItemRow data-routine-row="event-filter" title={t("routines.event.filter")}><span className="min-w-0 wrap-anywhere text-end">{event.filter}</span></ItemRow>}
       {routine.starts && <Starts starts={routine.starts} saves={saves} />}
     </>
   );
@@ -47,11 +47,11 @@ function Starts({ starts, saves }: { starts: RoutineStarts; saves: RowSaves }) {
     setBusy(false);
   };
   return (
-    <Row name="starts" label={t("routines.event.starts")} error={saves.errors.starts} hint={allowAt && starts !== "now" ? t("settings.instant.allow") : undefined}>
+    <ItemRow data-routine-row="starts" title={t("routines.event.starts")} error={saves.errors.starts} hint={allowAt && starts !== "now" ? t("settings.instant.allow") : undefined}>
       {t(STARTS[starts])}
       {starts !== "now" && allowAt ? <Button size="row" onClick={() => void openExternalLink(allowAt)}>{t("settings.instant.openTailscale")}</Button>
         : (starts === "minute-or-now" || starts === "waits") && <Button size="row" busy={busy} onClick={() => void makeInstant()}>{t("routines.event.makeInstant")}</Button>}
-    </Row>
+    </ItemRow>
   );
 }
 
@@ -61,7 +61,7 @@ function Setting({ routine, event, setting, saves }: { routine: Routine; event: 
   const { label, value, field } = setting, row = `event-${field ?? label}`;
   const [isLooking, setIsLooking] = useState(false);
   const { value: choices, failed, askAgain } = useEventChoices(isLooking && field ? { routineId: routine.id, field, event } : null);
-  if (!field) return <Row name={row} label={label}><span className="min-w-0 wrap-anywhere text-end">{value}</span></Row>;
+  if (!field) return <ItemRow data-routine-row={row} title={label}><span className="min-w-0 wrap-anywhere text-end">{value}</span></ItemRow>;
   const look = () => {
     setIsLooking(true);
     if (failed) void askAgain();
@@ -73,11 +73,11 @@ function Setting({ routine, event, setting, saves }: { routine: Routine; event: 
       shown: event.shown!.map((one) => (one === setting ? { ...one, value: choice.label } : one)) } } });
   };
   return (
-    <Row name={row} label={label} error={saves.errors[row]}>
+    <ItemRow data-routine-row={row} title={label} error={saves.errors[row] ?? (failed && t("common.loadFailed"))}>
       <span className="contents" onPointerEnter={look} onFocus={look}>
         <Dropdown label={label} value={value} onValueChange={pick}
           options={[...new Set([value, ...(choices ?? []).map((one) => one.label)])].map((one) => ({ value: one, label: one }))} />
       </span>
-    </Row>
+    </ItemRow>
   );
 }

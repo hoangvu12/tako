@@ -10,8 +10,9 @@ import { InboxRowItem } from "./InboxRow";
 import { matchesSearch, nextAfter } from "./inbox-answer";
 import { listedRows } from "./inbox-view";
 import { useInboxActions } from "./use-inbox-actions";
-import { Button } from "@/components/atoms/Button";
 import { BareField } from "@/components/atoms/BareField";
+import { PageNotLoaded } from "@/components/molecules/LoadFailed";
+import { EmptyNote } from "@/components/molecules/EmptyNote";
 
 export function InboxPanel() {
   const view = useInboxView();
@@ -70,7 +71,7 @@ export function InboxPanel() {
             {view === null && !unsupported
               ? <InboxNotRead failed={readFailed} />
               : rows.length === 0
-              ? <p className="px-4 py-8 text-center text-[13px] text-ink-secondary">{t(query.trim() && listedRows(view).length ? "inbox.noMatch" : "inbox.empty")}</p>
+              ? <EmptyNote className="py-8">{t(query.trim() && listedRows(view).length ? "inbox.noMatch" : "inbox.empty")}</EmptyNote>
               : rows.map((row) => <InboxRowItem key={row.id} row={row} now={now} onOpen={open} onAction={run} />)}
           </div>
           {!query.trim() && <InboxActive view={view} />}
@@ -81,12 +82,5 @@ export function InboxPanel() {
 }
 
 function InboxNotRead({ failed }: { failed: boolean }) {
-  const [trying, setTrying] = useState(false);
-  if (!failed) return <p role="status" className="px-4 py-8 text-center text-[13px] text-ink-secondary">{t("inbox.loading")}</p>;
-  return (
-    <div role="alert" className="flex flex-col items-center gap-2.5 px-4 py-8 text-center">
-      <p className="m-0 text-[13px] text-ink-secondary">{t("inbox.loadFailed")}</p>
-      <Button busy={trying} onClick={() => { setTrying(true); void refreshInbox().finally(() => setTrying(false)); }}>{t("common.tryAgain")}</Button>
-    </div>
-  );
+  return failed ? <PageNotLoaded className="py-8" askAgain={refreshInbox}>{t("inbox.loadFailed")}</PageNotLoaded> : <EmptyNote role="status" className="py-8">{t("inbox.loading")}</EmptyNote>;
 }

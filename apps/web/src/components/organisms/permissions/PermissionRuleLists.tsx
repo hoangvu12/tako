@@ -10,8 +10,9 @@ import { TextField } from "@/components/atoms/TextField";
 import { Pressable } from "@/components/atoms/Pressable";
 import { IconButton } from "@/components/atoms/IconButton";
 import { Icon } from "@/components/atoms/icons/Icon";
-import { rowCls } from "@/components/molecules/ListRows";
-import { SettingsGroup } from "@/components/molecules/SettingsPrimitives";
+import { RowSection, Rows } from "@/components/molecules/RowGroup";
+import { rowCls, rowTitleCls } from "@/components/molecules/Row";
+import { Problem } from "@/components/molecules/Problem";
 
 const textCls = "text-label tracking-[0.015em]";
 const REVEALED = "opacity-0 transition-opacity duration-[120ms] group-hover/row:opacity-100 group-focus-within/row:opacity-100 touch:opacity-100";
@@ -19,7 +20,7 @@ const REVEALED = "opacity-0 transition-opacity duration-[120ms] group-hover/row:
 export interface RuleEditing {
   rules: PermissionRules;
   saving: boolean;
-  message: ReactNode;
+  failed: string;
   add(list: RuleList, rule: string): Promise<void>;
   change(list: RuleList, from: string, to: string): Promise<void>;
   remove(list: RuleList, rule: string): Promise<void>;
@@ -45,7 +46,7 @@ export function useRuleEditing(): RuleEditing {
   };
   return {
     rules: rulesOf(config?.permissions?.rules), saving,
-    message: failed ? <p role="alert" className="text-danger">{failed}</p> : null,
+    failed,
     add: (list, rule) => send("POST", { list, rule }),
     change: (list, from, to) => send("PATCH", { list, from, to }),
     remove: (list, rule) => send("PATCH", { list, from: rule, to: "" }),
@@ -86,10 +87,10 @@ function RuleListCard({ list, title, mark, editing, startWith }: { list: RuleLis
   const full = listIsFull(rules);
   const close = () => setOpen(null);
   return (
-    <section data-permission-rules={list} aria-label={title} className="flex flex-col rounded-menu border-[0.5px] border-transparent bg-composer p-1 [--row-min:40px]">
+    <section data-permission-rules={list} aria-label={title}><Rows className="sm:[--row-min:40px]">
       <div className={cn(rowCls, "gap-2")}>
         {mark}
-        <h4 data-row-title="" className={cn(textCls, "font-normal text-ink")}>{title}</h4>
+        <h4 data-row-title="" className={rowTitleCls}>{title}</h4>
       </div>
       {rules.map((rule) => open && "rule" in open && open.rule === rule
         ? <RuleField key={rule} start={rule} saving={editing.saving} onCancel={close} onSave={(to) => void editing.change(list, rule, to).then(close)} />
@@ -109,7 +110,7 @@ function RuleListCard({ list, title, mark, editing, startWith }: { list: RuleLis
         {t("permissionMode.rules.add")}
       </Pressable>
       {full && <p role="note" className={cn(rowCls, textCls, "text-ink-secondary")}>{t("permRules.full")}</p>}
-    </section>
+    </Rows></section>
   );
 }
 
@@ -118,12 +119,12 @@ export function RuleLists({ resting = false }: { resting?: boolean }) {
   const [asked] = useState(() => ruleToEdit(false));
   useEffect(() => { ruleToEdit(true); }, []);
   return (
-    <SettingsGroup label={t("permissionMode.rules")} hint={t("permRules.covers")} block="permission-rules">
+    <RowSection label={t("permissionMode.rules")} hint={t("permRules.covers")} data-settings-block="permission-rules">
       <div className={cn("flex flex-col gap-2.5", resting && "opacity-50")}>
         <RuleListCard list="askFirst" title={t("permissionMode.rules.askFirst")} editing={editing} mark={<RuleMark className="bg-warning"><Icon name="pause" size={8} variant="filled" /></RuleMark>} />
         <RuleListCard list="neverAsk" title={t("permissionMode.rules.neverAsk")} editing={editing} startWith={asked?.rule} mark={<RuleMark className="bg-success"><Icon name="check" size={9} /></RuleMark>} />
-        {editing.message}
+        <Problem at="inline">{editing.failed}</Problem>
       </div>
-    </SettingsGroup>
+    </RowSection>
   );
 }

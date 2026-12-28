@@ -142,7 +142,7 @@ export function VoiceNoteBubble({ attachment }: { attachment: VoiceNoteAttachmen
         <BareSlider label={t("chat.voiceNote.seek")} max={duration ?? 1} step={0.1} value={Math.min(time, duration ?? 0)} valueText={clock} disabled={!duration} onValueChange={seek} className="min-w-0 flex-1">
           <span className="block h-8 w-full"><Waveform bars={bars} progress={progress} /></span>
         </BareSlider>
-        <span className="shrink-0 text-[13px] leading-[18px] tabular-nums text-ink-secondary">
+        <span className="shrink-0 text-label tabular-nums text-ink-secondary">
           {clock(playing || time > 0 ? time : duration ?? 0)}
         </span>
         {transcript ? (
@@ -154,7 +154,7 @@ export function VoiceNoteBubble({ attachment }: { attachment: VoiceNoteAttachmen
       {transcript && transcriptOpen && (
         <>
           <span aria-hidden="true" className="h-px w-full bg-ink/[0.08]" />
-          <p className="whitespace-pre-wrap px-3 py-1 pb-2.5 text-[14px] leading-5 text-ink/[0.48]">{transcript}</p>
+          <p className="whitespace-pre-wrap px-3 py-1 pb-2.5 text-body text-ink/[0.48]">{transcript}</p>
         </>
       )}
     </div>

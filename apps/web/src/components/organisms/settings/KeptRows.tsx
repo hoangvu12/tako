@@ -3,8 +3,10 @@ import { useId } from "react";
 import { lastWhen } from "@/lib/automations";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { useKeptAnswer, useKeptChoices, useKeptVersions } from "@/state/server-data/kept-values";
-import { rowCls, rowEndCls, RowMark } from "@/components/molecules/ListRows";
+import { useKeptAnswer, useKeptChoices, useKeptValues, useKeptVersions } from "@/state/server-data/kept-values";
+import { LoadFailed } from "@/components/molecules/LoadFailed";
+import { rowCls, rowEndCls, RowMark } from "@/components/molecules/Row";
+import { Rows } from "@/components/molecules/RowGroup";
 import { Button } from "@/components/atoms/Button";
 
 interface Kept { ids: readonly string[]; from: string; at: number; value?: string; ownKey?: boolean }
@@ -22,7 +24,7 @@ function KeptRow({ label, underMark, insideRow, ...kept }: Kept & { label?: stri
   return (
     <div data-kept-value="" className={cn(rowCls, "flex-wrap", insideRow && "min-h-0! px-0! pt-1! pb-0!")}>
       {underMark && <RowMark>{null}</RowMark>}
-      <span id={id} role={problem ? "alert" : undefined} className={cn("line-clamp-2 min-w-0 flex-1 text-[13px] leading-[18px] tracking-[0.015em] wrap-break-word max-sm:basis-36", problem ? "text-danger" : "text-ink-secondary")}>
+      <span id={id} role={problem ? "alert" : undefined} className={cn("line-clamp-2 min-w-0 flex-1 text-label tracking-[0.015em] wrap-break-word max-sm:basis-36", problem ? "text-danger" : "text-ink-secondary")}>
         {problem ?? [label, keptWords(kept)].filter(Boolean).join(" · ")}
       </span>
       <div className={cn(rowEndCls, insideRow && "gap-x-2!")}>
@@ -39,6 +41,11 @@ export function KeptChoices({ title, underMark }: { title: string; underMark: bo
 
 export function KeptChoicesOf({ titles }: { titles: readonly string[] }) {
   return useKeptChoices().filter((choice) => titles.includes(choice.label)).map((choice) => <KeptRow key={choice.ids[0]} {...choice} underMark />);
+}
+
+export function KeptValuesUnread() {
+  const { value, failed, askAgain } = useKeptValues();
+  return !value && failed && <Rows><LoadFailed askAgain={askAgain}>{t("kept.loadFailed")}</LoadFailed></Rows>;
 }
 
 export function KeptVersions({ of, entry, insideRow }: { of: "contact" | "mailbox" | "key"; entry: string; insideRow?: boolean }) {

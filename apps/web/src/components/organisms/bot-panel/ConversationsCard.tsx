@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { hasChildThreads } from "@/lib/child-threads"; import { botConversations, CONVERSATION_SEARCH_FROM, filterConversations, setMainConversation } from "@/lib/bot-conversations";
+import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { usePhoneLayout } from "@/lib/use-media-query";
 import { useStore, type Bot } from "@/state/store";
@@ -8,7 +9,8 @@ import { openBotThread } from "@/state/thread-navigation";
 import { useAskOnBotDevice } from "@/components/organisms/app-frame/AskConfirm";
 import { confirmConversationDelete, ConversationRows } from "@/components/organisms/chat/ConversationRows";
 import { SearchField } from "@/components/molecules/SearchField";
-import { Card, LabelAction } from "@/components/molecules/rows";
+import { Card, LabelAction } from "@/components/molecules/RowGroup";
+import { smallRowsCls } from "@/components/molecules/Row";
 
 const SHOWN = 5;
 
@@ -56,7 +58,7 @@ export function ConversationsCard({ bot }: { bot: Bot }) {
         </div>
       )}
       {needle && listed.length === 0 && <p className="px-2 py-2 text-[13px] text-ink-secondary">{t("botPanel.ui.taskNoMatch", { query: needle })}</p>}
-      <div role="list" aria-label={t("botPanel.conversations.title")} className="flex flex-col gap-0.5">
+      <div role="list" aria-label={t("botPanel.conversations.title")} className={cn("flex flex-col gap-0.5", smallRowsCls)}>
         <ConversationRows
           kind="list"
           botId={bot.id}

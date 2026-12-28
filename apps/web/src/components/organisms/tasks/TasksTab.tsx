@@ -6,19 +6,18 @@ import { useTrackedTasks } from "@/state/server-data/tracked-tasks";
 import { useStore } from "@/state/store";
 import { ChevronRight } from "@/icons";
 import { Pressable } from "@/components/atoms/Pressable";
-import { Button } from "@/components/atoms/Button";
-import { NoteRow } from "@/components/molecules/rows";
 import { MissingDevicesLine } from "@/components/molecules/MissingDevicesLine";
-import { Gone } from "@/components/molecules/Gone";
+import { Gone } from "@/components/molecules/EmptyNote";
 import { useRelativeNow } from "@/components/organisms/sidebar/SidebarThreadRow";
 import { JobRow } from "./JobRow";
+import { PageNotLoaded } from "@/components/molecules/LoadFailed";
 
 const GROUP_NAME = { review: "tasks.review", started: "tasks.started", queued: "tasks.queued" } as const;
-const HEADING = "m-0 mb-2 px-3 text-[13px] font-medium leading-[18px] text-ink-secondary";
+const HEADING = "m-0 mb-2 px-3 text-label font-medium text-ink-secondary";
 
 function Rows({ jobs, now, labelledBy }: { jobs: readonly Job[]; now: number; labelledBy: string }) {
   return (
-    <ul aria-labelledby={labelledBy} className="m-0 flex list-none flex-col rounded-[14px] border-[0.5px] border-edge bg-composer p-1">
+    <ul aria-labelledby={labelledBy} className="m-0 flex list-none flex-col rounded-window border-[0.5px] border-edge bg-composer p-1">
       {jobs.map((job) => <JobRow key={`${job.task.botId} ${job.task.key}`} job={job} now={now} />)}
     </ul>
   );
@@ -59,10 +58,7 @@ export function TasksTab(): ReactNode {
   const { value, failed, askAgain } = useTrackedTasks();
   const now = useRelativeNow();
   if (!value) return failed && (
-    <div className="m-auto flex flex-col items-center gap-2 px-6">
-      <NoteRow tone="danger">{t("tasks.loadFailed")}</NoteRow>
-      <Button onClick={() => void askAgain()}>{t("chat.retry")}</Button>
-    </div>
+    <PageNotLoaded className="m-auto" askAgain={askAgain}>{t("tasks.loadFailed")}</PageNotLoaded>
   );
   const { tasks, missing } = value;
   const jobs = jobsOf(state.bots, tasks);

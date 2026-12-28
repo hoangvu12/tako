@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import type { CardSealKey } from "../../../../../../packages/shared/saved-secrets";
 import { control, press, says, settled, type, until } from "@/components/organisms/skills/testing/skills-screen";
 import { BotEditorStore, initialState, type AppState } from "@/state/store";
-import { KeyRow } from "./KeyRow";
+import { KeyField } from "./KeyField";
 
 const SERVER_SEALER: string = "../../../../../server/card-seal.ts";
 const { createCardSealer } = await import(/* @vite-ignore */ SERVER_SEALER) as { createCardSealer(): { publicKey(): CardSealKey } };
@@ -19,7 +19,7 @@ let root: Root, asked: string[], answers: Array<{ body: object; status?: number 
 
 function open(id: "anthropic" | "opencodeGo", config: object = {}): void {
   const value = { state: { ...initialState, config, instances: [] } as unknown as AppState, dispatch: () => {}, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
-  flushSync(() => root.render(createElement(BotEditorStore, { value, children: createElement(KeyRow, { id }) })));
+  flushSync(() => root.render(createElement(BotEditorStore, { value, children: createElement(KeyField, { id }) })));
 }
 async function enterKey(): Promise<void> {
   const field = document.querySelector<HTMLInputElement>("input")!;
@@ -54,7 +54,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-describe("a key saved in Settings → API keys", () => {
+describe("a key saved in its field", () => {
   it("tests a key before saving it", async () => {
     answers = [{ body: { ok: true, check: "models", result: "works" } }, { body: SAVED }];
     open("anthropic");

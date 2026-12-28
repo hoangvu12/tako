@@ -142,7 +142,7 @@ export function CallBar({ bot, call, seat, foldingAway, nameShape, bubbleStyle, 
                 ? <span className="call-slide shrink-0" role="status" aria-label={t("call.live.connecting")} />
                 : <span className="flex shrink-0 text-ink"><VoiceCallWave source={sound} height={28} botColor={botColorOf(bot)} onFrame={onFrame} /></span>}
             </div>
-            {showsClock && <span data-call-clock="" className="flex h-6 shrink-0 items-center rounded-full bg-ink/[0.07] px-2 text-[12px] leading-4 tabular-nums text-ink-secondary">{clock ?? "0:00"}</span>}
+            {showsClock && <span data-call-clock="" className="flex h-6 shrink-0 items-center rounded-full bg-ink/[0.07] px-2 text-small tabular-nums text-ink-secondary">{clock ?? "0:00"}</span>}
           </div>
           <IconButton label={t("call.gear.title")} look={rest} size={size} aria-expanded={open.gear} onClick={() => toggle("gear")}><Settings size={icon} /></IconButton>
           <IconButton label={t("call.transcript")} look={rest} size={size} aria-expanded={open.words} onClick={() => toggle("words")}><MessageSquare size={icon} /></IconButton>
@@ -161,7 +161,7 @@ function CallTray({ open, seat, label, className, children }: { open: boolean; s
   if (!motion.shown) return null;
   return (
     <div role="group" aria-label={label} data-call-tray=""
-      className={cn("call-tray absolute z-10 w-[412px] max-w-[calc(100vw-32px)] whitespace-normal rounded-[22px] text-ink", seat === "dock" ? "bottom-full right-0 mb-1.5" : "left-1/2 top-full mt-1.5 -translate-x-1/2", className, motion.className)} {...motion.exitProps}>
+      className={cn("call-tray absolute z-10 w-[412px] max-w-[calc(100vw-32px)] whitespace-normal rounded-tile text-ink", seat === "dock" ? "bottom-full right-0 mb-1.5" : "left-1/2 top-full mt-1.5 -translate-x-1/2", className, motion.className)} {...motion.exitProps}>
       {children}
     </div>
   );

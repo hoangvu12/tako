@@ -9,7 +9,7 @@ import { maskKey } from "@/lib/composer-secret";
 import { vaultSecretName } from "../../../../../../packages/shared/vault-ref";
 import type { FollowUp } from "../../../../../../packages/shared/follow-up";
 import { Notice } from "@/components/molecules/Notice";
-import { FormField } from "@/components/molecules/ListRows";
+import { FormField } from "@/components/molecules/FormDialog";
 import { Dialog } from "@/components/molecules/Dialog";
 import { fieldLabelCls } from "@/components/molecules/GrokDialog";
 import type { KeyGate } from "./use-key-gate";

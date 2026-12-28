@@ -31,7 +31,7 @@ import { ConfirmDialog } from "../../apps/web/src/components/molecules/ConfirmDi
 import { Dialog } from "../../apps/web/src/components/molecules/Dialog";
 import { RichTable } from "../../apps/web/src/components/molecules/RichTable";
 import { Dropdown, type DropdownOption } from "../../apps/web/src/components/molecules/Dropdown";
-import { FormDialog } from "../../apps/web/src/components/molecules/ListRows";
+import { FormDialog } from "../../apps/web/src/components/molecules/FormDialog";
 import { FoldingList, FoldingRow } from "../../apps/web/src/components/molecules/FoldingList";
 import { Menu, MenuContextTrigger, menuGroups, MenuTrigger } from "../../apps/web/src/components/molecules/Menu";
 import { Notice } from "../../apps/web/src/components/molecules/Notice";
@@ -45,6 +45,8 @@ import { botButtonStyle } from "../../apps/web/src/lib/bot-button";
 import { cn } from "../../apps/web/src/lib/cn";
 import { setLocale } from "../../apps/web/src/lib/i18n";
 import { applySkin, SKINS } from "../../apps/web/src/lib/skins";
+import { EmptyAndFailed, RowsAndCards } from "./design-system-rows";
+import { FINGER, Group, Line, type Column } from "./design-system-page";
 import "../../apps/web/src/font-faces.css";
 import "../../apps/web/src/styles.css";
 import "../../apps/web/src/styles/overlays.css";
@@ -53,10 +55,6 @@ import "../../apps/web/src/styles/motion.css";
 setLocale("en");
 applySkin(SKINS.find((one) => one.id === new URLSearchParams(location.search).get("skin"))?.id ?? "grok");
 
-type Forced = "hover" | "active" | "focus";
-interface Column { caption: string; forced?: Forced; off?: boolean; busy?: boolean; chosen?: boolean }
-
-const FINGER = matchMedia("(hover: none), (pointer: coarse)").matches;
 const withoutHoverForAFinger = (columns: Column[]) => columns.filter((column) => !FINGER || column.forced !== "hover");
 
 const PRESS_COLUMNS = withoutHoverForAFinger([
@@ -67,31 +65,6 @@ const CHOICE_COLUMNS = withoutHoverForAFinger([
   { caption: "No" }, { caption: "Yes", chosen: true }, { caption: "Hover", chosen: true, forced: "hover" },
   { caption: "Keyboard", chosen: true, forced: "focus" }, { caption: "Off, no", off: true }, { caption: "Off, yes", off: true, chosen: true },
 ]);
-
-function Group({ title, columns, children }: { title: string; columns?: Column[]; children: ReactNode }) {
-  return (
-    <section aria-label={title} className="flex min-w-0 flex-col gap-4">
-      <div className="grid grid-cols-1 items-baseline md:grid-cols-[120px_1fr]">
-        <h2 className="whitespace-nowrap text-lead font-medium">{title}</h2>
-        {columns && (
-          <div className="hidden grid-cols-6 md:grid">
-            {columns.map((column) => <span key={column.caption} className="text-small text-ink-tertiary">{column.caption}</span>)}
-          </div>
-        )}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function Line({ name, children, className, nameAtTop }: { name: string; children: ReactNode; className?: string; nameAtTop?: boolean }) {
-  return (
-    <div className="grid grid-cols-1 gap-x-0 gap-y-2 md:grid-cols-[120px_1fr] md:items-center">
-      <span className={cn("text-label text-ink-secondary", nameAtTop && "md:self-start md:leading-[26px]")}>{name}</span>
-      <div data-line={name} className={cn("flex min-w-0 flex-wrap items-center gap-3", className)}>{children}</div>
-    </div>
-  );
-}
 
 function StateLine({ name, columns, children }: { name: string; columns: Column[]; children: (column: Column) => ReactNode }) {
   return (
@@ -229,9 +202,9 @@ function TextButtons({ allBusy }: { allBusy: boolean }) {
   );
 }
 
-function Rows() {
+function PressedRows() {
   return (
-    <Group title="Rows" columns={PRESS_COLUMNS}>
+    <Group title="Pressed rows" columns={PRESS_COLUMNS}>
       <StateLine name="Row" columns={PRESS_COLUMNS}>
         {(column) => (
           <Pressable look="row" disabled={column.off} className="-ms-2 flex min-h-8 items-center rounded-square px-2 text-label touch:min-h-11">
@@ -634,9 +607,11 @@ function Page() {
       <div data-sheet="" className="mx-auto flex max-w-[1400px] flex-col gap-10 px-5 py-10 md:px-10">
         <h1 className="text-heading font-medium">Tako’s controls</h1>
         <div className="grid grid-cols-1 gap-x-12 gap-y-12 xl:grid-cols-[55fr_45fr]">
-          <div className="flex min-w-0 flex-col gap-12"><Buttons allBusy={allBusy} /><IconButtons allBusy={allBusy} /><TextButtons allBusy={allBusy} /><Rows /><Marks /></div>
+          <div className="flex min-w-0 flex-col gap-12"><Buttons allBusy={allBusy} /><IconButtons allBusy={allBusy} /><TextButtons allBusy={allBusy} /><PressedRows /><Marks /></div>
           <div className="flex min-w-0 flex-col gap-12"><Choices /><Strips /><Fields /><CardFields /><Amounts /></div>
         </div>
+        <RowsAndCards />
+        <EmptyAndFailed />
         <Notices allBusy={allBusy} />
         <Popups />
         <Windows />

@@ -17,7 +17,9 @@ import { ChatGptPlanStatus } from "./ChatGptPlanStatus";
 import { EngineCard } from "./EngineLibrary";
 import { CommandRow, EngineSetup, EngineUpdateNotice, EngineWarningNotice } from "./EngineSetup";
 import { Menu, menuGroups, MenuTrigger } from "@/components/molecules/Menu";
-import { Card as RowsCard, FormDialog, FormField, NavRow, RowMark, rowCls } from "@/components/molecules/ListRows";
+import { Card as RowsCard } from "@/components/molecules/RowGroup";
+import { FormDialog, FormField } from "@/components/molecules/FormDialog";
+import { NavRow, rowCls, rowHintLineCls, RowMark, rowTitleCls } from "@/components/molecules/Row";
 import { friendlyError } from "@/lib/plain-error";
 
 export type AccountGroup = "claude" | "chatgpt";
@@ -169,8 +171,8 @@ function AccountRow({ group, instance, signingIn, onSignIn, onSignInDone }: {
       <div className="flex min-w-0 items-center gap-[var(--row-gap,8px)]">
         <RowMark><StatusDot tone={state === "signedIn" ? "success" : state === "signedOut" ? "warning" : "off"} /></RowMark>
         <div className="min-w-0 flex-1">
-          <div data-row-title="" className="truncate text-[13px] leading-[18px] text-ink" title={instance.displayName}>{instance.displayName}</div>
-          <div data-row-hint="" className="truncate text-[12px] leading-4 text-ink-secondary" title={detail}>{detail}</div>
+          <div data-row-title="" className={cn(rowTitleCls, "truncate")} title={instance.displayName}>{instance.displayName}</div>
+          <div data-row-hint="" className={rowHintLineCls} title={detail}>{detail}</div>
         </div>
         {state !== "signedIn" && state !== "unavailable" && !signingIn && (
           <Button size="row" look={state === "signedOut" ? "primary" : "secondary"} onClick={onSignIn}>

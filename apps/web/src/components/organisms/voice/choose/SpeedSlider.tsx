@@ -54,7 +54,7 @@ export function SpeedSlider({ choice, speed, color, label, onChange, className }
 }) {
   const scale = speedScale(choice, speed);
   return (
-    <div data-speed-slider="" className={cn("grid grid-cols-[minmax(0,1fr)_minmax(52px,max-content)] items-center gap-x-2.5 text-[13px] leading-[18px]", className)}>
+    <div data-speed-slider="" className={cn("grid grid-cols-[minmax(0,1fr)_minmax(52px,max-content)] items-center gap-x-2.5 text-label", className)}>
       <Slider min={scale.minPosition} max={scale.maxPosition} step={scale.positionStep} value={scale.position} dots={scale.dots} tint={color}
         label={label} valueText={scale.label} onValueChange={(position) => onChange(scale.speedAt(position))} />
       <span data-speed-value="" className="grid justify-items-end whitespace-nowrap tabular-nums text-ink">

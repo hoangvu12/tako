@@ -5,19 +5,17 @@ import { useDevices } from "@/state/server-data/devices";
 import type { WireDevice } from "../../../../../../packages/shared/device-link";
 import { StatusDot } from "@/components/atoms/StatusDot";
 import { Button } from "@/components/atoms/Button";
-import { LabelAction } from "@/components/molecules/ListRows";
-import { ListNotRefreshed, UntilListed } from "@/components/molecules/UntilListed";
-import { SettingRow, SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
+import { Card } from "@/components/molecules/RowGroup";
+import { ItemRow } from "@/components/molecules/Row";
 import { Dropdown } from "@/components/molecules/Dropdown";
+import { NotRefreshed, UntilLoaded } from "@/components/molecules/LoadFailed";
 
 export function ComputersGroup() {
   const listed = useDevices();
   return (
-    <SettingsGroup label={t("permissionComputers.title")} hint={t("permissionComputers.hint")} block="permission-computers" actions={<ListNotRefreshed of={listed} />}>
-      <SettingsRows>
-        {listed.value ? listed.value.devices.map((device) => <ComputerRow key={device.id} device={device} />) : <UntilListed of={listed} />}
-      </SettingsRows>
-    </SettingsGroup>
+    <Card label={t("permissionComputers.title")} hint={t("permissionComputers.hint")} data-settings-block="permission-computers" className="[--row-gap:8px]" action={<NotRefreshed of={listed} />}>
+      {listed.value ? listed.value.devices.map((device) => <ComputerRow key={device.id} device={device} />) : <UntilLoaded of={listed} lines={2} />}
+    </Card>
   );
 }
 
@@ -25,7 +23,7 @@ function ComputerRow({ device }: { device: WireDevice }) {
   const { value: view, failed, askAgain, change, notChanged } = useComputerChoice(device);
   const again = () => void askAgain();
   const state = notChanged ? <span role="alert" className="text-danger">{notChanged}</span>
-    : failed ? (view ? <LabelAction onClick={again}>{t("common.notRefreshed")}</LabelAction> : t("common.loadFailed"))
+    : failed ? (view ? <NotRefreshed of={{ failed, askAgain: again }} /> : t("common.loadFailed"))
       : (
         <span className="flex items-center gap-1.5">
           <StatusDot tone={device.online ? "success" : "off"} />
@@ -33,7 +31,7 @@ function ComputerRow({ device }: { device: WireDevice }) {
         </span>
       );
   return (
-    <SettingRow icon="display" narrowIcon title={device.name} subtitle={state}>
+    <ItemRow icon="display" title={device.name} hint={state}>
       {view?.may && (
         <Dropdown
           value={view.may}
@@ -45,6 +43,6 @@ function ComputerRow({ device }: { device: WireDevice }) {
         />
       )}
       {!view && failed && <Button size="row" onClick={again}>{t("common.tryAgain")}</Button>}
-    </SettingRow>
+    </ItemRow>
   );
 }

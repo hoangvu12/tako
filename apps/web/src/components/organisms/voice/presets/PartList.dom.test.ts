@@ -9,7 +9,7 @@ import { setLocale } from "@/lib/i18n";
 import type { ConfigStatus } from "@/state/config-status";
 import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { StoreProvider, useStore } from "@/state/store";
-import { SubPageContext } from "@/components/molecules/ListRows";
+import { SubPageContext } from "@/components/molecules/sub-page";
 import { voiceSubPage } from "../choose/VoicePages";
 import type { MixOnTheWire } from "./HearsRow";
 import { ListedPartRow } from "./PartList";

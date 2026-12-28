@@ -8,11 +8,15 @@ import { BareTextArea } from "@/components/atoms/BareField";
 import { Button } from "@/components/atoms/Button";
 import { askToCloseUnsaved, useAskBeforeLosing } from "@/components/molecules/ask-unsaved";
 import { askConfirm } from "@/components/molecules/ConfirmDialog";
-import { Card, LabelAction, NavRow, NoteRow, rowCls, SwitchRow, useSubPage } from "@/components/molecules/ListRows";
-import { FailureOr, fileLabel, INSTRUCTIONS_FILE, UntilLoaded, Warnings } from "./parts";
+import { Card, LabelAction } from "@/components/molecules/RowGroup";
+import { NavRow, NoteRow, rowCls } from "@/components/molecules/Row";
+import { SwitchRow } from "@/components/molecules/ControlRows";
+import { useSubPage } from "@/components/molecules/sub-page";
+import { FailureOr, fileLabel, INSTRUCTIONS_FILE, Warnings } from "./parts";
 import { changesPageOf } from "./SkillChangesPage";
+import { NotRefreshed, UntilLoaded } from "@/components/molecules/LoadFailed";
 
-const textCls = "m-0 min-w-0 flex-1 whitespace-pre-wrap font-mono text-[12px] leading-[18px] text-ink [overflow-wrap:anywhere]";
+const textCls = "m-0 min-w-0 flex-1 whitespace-pre-wrap font-mono text-small leading-[18px] text-ink [overflow-wrap:anywhere]";
 
 const ownFolderFirst = <File extends { path: string }>(files: File[]) => files.toSorted((a, b) => Number(a.path.includes("/")) - Number(b.path.includes("/")));
 
@@ -45,7 +49,7 @@ export function SkillPage({ bot, skill, saves }: { bot: Bot; skill: BotSkill; sa
         ))
         : (
           <Card label={t("appSkills.instructions")}>
-            <div className="min-h-60 max-sm:bg-menu">{value ? <NoteRow>{t("appSkills.unreadable")}</NoteRow> : <UntilLoaded failed={failed} askAgain={askAgain} />}</div>
+            <div className="min-h-60 max-sm:bg-menu">{value ? <NoteRow>{t("appSkills.unreadable")}</NoteRow> : <UntilLoaded of={{ failed, askAgain }} failure={t("appSkills.loadFailed")} />}</div>
           </Card>
         )}
     </>
@@ -70,7 +74,7 @@ function FileCard({ skill, file: { path, content }, saves, isNewest, askAgain }:
   }
 
   return (
-    <Card label={label} action={askAgain ? <LabelAction onClick={() => void askAgain()}>{t("common.notRefreshed")}</LabelAction>
+    <Card label={label} action={askAgain ? <NotRefreshed of={{ failed: true, askAgain }} />
       : draft === null && <LabelAction aria-label={t("appSkills.editNamed", { name: label })} disabled={!isNewest} onClick={() => setDraft({ from: content, text: content })}>{t("appSkills.edit")}</LabelAction>}>
       <div className={cn("max-sm:bg-menu", path === INSTRUCTIONS_FILE && "min-h-60")}>
         <div className={rowCls}>
@@ -79,7 +83,7 @@ function FileCard({ skill, file: { path, content }, saves, isNewest, askAgain }:
         </div>
         {draft !== null && (
           <div className="flex items-center justify-end gap-2 p-1 ps-[var(--row-x,8px)]">
-            {problem && <p role="alert" className="min-w-0 flex-1 text-[13px] leading-[18px] text-danger [overflow-wrap:anywhere]">{problem}</p>}
+            {problem && <p role="alert" className="min-w-0 flex-1 text-label text-danger [overflow-wrap:anywhere]">{problem}</p>}
             <Button size="row" disabled={busy} onClick={() => setDraft(null)}>{t("common.cancel")}</Button>
             <Button look="primary" size="row" busy={busy} disabled={isOutdated || !isNewest || !draft.text.trim() || draft.text === content}
               onClick={() => void save(draft)}>{t("common.save")}</Button>

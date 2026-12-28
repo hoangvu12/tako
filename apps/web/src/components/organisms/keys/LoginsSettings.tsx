@@ -1,42 +1,36 @@
-import { useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { WindowPresence } from "@/components/molecules/Window";
 import { TabList, TabPanel, Tabs } from "@/components/atoms/Tabs";
-import { Spinner } from "@/components/atoms/Spinner";
-import { PasswordField } from "@/components/atoms/PasswordField";
-import { Checkbox } from "@/components/atoms/Checkbox";
-import { ChoiceLabel } from "@/components/atoms/ChoiceLabel";
 import { Button } from "@/components/atoms/Button";
-import { EmptyNote } from "@/components/molecules/TakoPicture";
-
-import type { LoginBots, LoginSummary, OnePasswordStatus, OnePasswordVault } from "../../../../../../packages/shared/logins";
+import { EmptyNote } from "@/components/molecules/EmptyNote";
+import type { LoginBots, LoginSummary, OnePasswordStatus } from "../../../../../../packages/shared/logins";
 import { activeLocale, t } from "@/lib/i18n";
-import { onePasswordSummary } from "@/lib/one-password-summary";
 import { localizedRelativeTime } from "@/lib/relative-time";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
-import { useLoginRemovals, useLogins, useLoginSaves, useOnePasswordSaves } from "@/state/server-data/logins";
+import { useLoginRemovals, useLogins, useLoginSaves } from "@/state/server-data/logins";
 import type { Removals } from "@/state/server-data/removals";
 import { useSavedSecrets, useSecretRemovals } from "@/state/server-data/saved-secrets";
 import { useStore } from "@/state/store";
 import { AddLoginDialog, ExactHostChoice } from "./AddLoginDialog";
-import { askConfirm } from "@/components/molecules/ConfirmDialog";
 import { LoginBotPicker, LoginForm } from "./LoginForm";
 import { SavedSecretDialog } from "./SavedSecretsSettings";
 import type { SavedSecretSummary } from "../../../../../../packages/shared/saved-secrets";
-import { ItemRow, LabelAction, NavRow, NoteRow, OpenRow, rowCls, SwitchRow } from "@/components/molecules/ListRows";
-import { Card, SettingsGroup, SettingsRows, SIMPLE_CARD } from "@/components/molecules/SettingsPrimitives";
+import { NoteRow, OpenRow } from "@/components/molecules/Row";
+import { Card, groupNoteCls, Rows } from "@/components/molecules/RowGroup";
+import { SwitchRow } from "@/components/molecules/ControlRows";
 import { Dialog } from "@/components/molecules/Dialog";
-import { fieldLabelCls } from "@/components/molecules/GrokDialog";
-import { DRAWER_STUCK_ACTIONS } from "@/components/molecules/drawer-look";
 import { SearchField } from "@/components/molecules/SearchField";
 import { SteadyLabel } from "@/components/atoms/SteadyLabel";
-import { Dropdown } from "@/components/molecules/Dropdown";
 import { Menu, MenuTrigger } from "@/components/molecules/Menu";
 import { cn } from "@/lib/cn";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { siteIconUrl } from "@/lib/site-icon";
-import { friendlyError } from "@/lib/plain-error";
 import { useRelativeNow } from "@/components/organisms/sidebar/SidebarThreadRow";
-import { useSpot } from "@/components/organisms/settings/settings-spot";
+import { useSpot } from "@/components/molecules/settings-spot";
+import { NotRefreshed, LoadFailed, Waiting } from "@/components/molecules/LoadFailed";
+import { OnePasswordConnection } from "./OnePassword";
+import { useVaultCopyPlaces, VaultCopyDialog } from "./VaultCopy";
+import { Problem } from "@/components/molecules/Problem";
 
 // Security: a row never shows the password, which no route returns.
 
@@ -104,7 +98,7 @@ function SiteTile({ site }: { site: string }) {
   const [missing, setMissing] = useState<string | null>(null);
   const shown = loaded === site;
   return (
-    <span aria-hidden="true" className={cn("relative flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-md border-[0.5px] border-transparent text-[12px] font-medium uppercase text-ink-secondary", !shown && "bg-ink/[0.04]")}>
+    <span aria-hidden="true" className={cn("relative flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-md border-[0.5px] border-transparent text-small font-medium uppercase text-ink-secondary", !shown && "bg-ink/[0.04]")}>
       {!shown && site.replace(/^www\./, "").charAt(0)}
       {icon && missing !== site && (
         <img src={icon} alt="" width={16} height={16} draggable={false} decoding="async" onLoad={() => setLoaded(site)} onError={() => setMissing(site)}
@@ -149,7 +143,7 @@ export function LoginsSettings() {
   }
 
   if (!isAllowed) {
-    return <Card subtitle={t("settings.logins.adminOnly")} />;
+    return <Card><NoteRow>{t("settings.logins.adminOnly")}</NoteRow></Card>;
   }
 
   const botNames = (value: LoginBots) => {
@@ -194,7 +188,7 @@ export function LoginsSettings() {
   const isWaiting = missing.some(({ failed }) => !failed);
   const isNotRefreshed = missing.length === 0 && lists.some(({ failed }) => failed);
   const nothing = missing.length === 0 && logins.length + secrets.length === 0;
-  const askAgain = () => { for (const list of lists) if (list.failed) void list.askAgain(); };
+  const askAgain = () => Promise.all(lists.filter(({ failed }) => failed).map((list) => list.askAgain()));
   const secretHint = (secret: SavedSecretSummary) => [botNames(secret.bots),
     secret.lastUsedAt ? t("settings.logins.used", { when: localizedRelativeTime(secret.lastUsedAt, activeLocale(), now) }) : t("settings.logins.neverUsed")].join(" · ");
 
@@ -216,9 +210,9 @@ export function LoginsSettings() {
           </div>
         </div>
         <TabPanel value={tab} className="flex flex-col gap-1.5">{nothing ? <EmptyNote tako={{ look: "shades" }} title={t("settings.docs.vault.empty")}>{t("settings.docs.vault.emptyBody")}</EmptyNote> : <>
-          <div data-settings-rows="" className={SIMPLE_CARD}>
-            {isWaiting ? <div aria-busy="true" className={cn(rowCls, "min-h-12")} /> : <>
-              {missing.length > 0 && <ItemRow title={t(loginList.value ? "settings.secrets.loadError" : "settings.logins.loadError")}><Button size="row" onClick={askAgain}>{t("common.tryAgain")}</Button></ItemRow>}
+          <Rows>
+            {isWaiting ? <Waiting lines={2} /> : <>
+              {missing.length > 0 && <LoadFailed askAgain={askAgain}>{t(loginList.value ? "settings.secrets.loadError" : "settings.logins.loadError")}</LoadFailed>}
               {missing.length === 0 && shown.length + shownSecrets.length === 0 && <NoteRow>{words ? t("settings.vault.noMatch") : t("settings.vault.noneHere")}</NoteRow>}
               {!!shown.length && (
                 <ul className="flex flex-col" data-logins-list>
@@ -248,10 +242,10 @@ export function LoginsSettings() {
                 </ul>
               )}
             </>}
-          </div>
-          {!isWaiting && <div className="grid px-2 *:[grid-area:1/1]">
-            <p data-settings-footnote="" className={cn("m-0 text-[12px] leading-4 text-ink/[0.56]", isNotRefreshed && "invisible")}>{t("settings.vault.footnote")}</p>
-            {isNotRefreshed && <div className="px-1.5"><LabelAction onClick={askAgain}>{t("common.notRefreshed")}</LabelAction></div>}
+          </Rows>
+          {!isWaiting && <div className="grid max-sm:pt-1 *:[grid-area:1/1]">
+            <p data-settings-footnote="" className={cn(groupNoteCls, isNotRefreshed && "invisible")}>{t("settings.vault.footnote")}</p>
+            {isNotRefreshed && <div className="ps-[calc(var(--group-words-x)-6px)]"><NotRefreshed of={{ failed: true, askAgain }} /></div>}
           </div>}
         </>}</TabPanel>
         </Tabs>
@@ -277,7 +271,7 @@ export function LoginsSettings() {
             <ExactHostChoice checked={editExact} onChange={setEditExact}
               label={t("settings.logins.exactHostFor", { hosts: editingLogin.hosts.join(", "), site: editingLogin.site })} />
             <LoginBotPicker key={editingLogin.id} value={editBots} onChange={setEditBots} bots={bots} />
-            {loginRemovals.failed(editingLogin.id) && <p role="alert" className="m-0 px-2.5 text-[12px] leading-4 text-danger drawer:px-4 drawer:text-[14px] drawer:leading-5">{loginRemovals.failed(editingLogin.id)}</p>}
+            <Problem>{loginRemovals.failed(editingLogin.id)}</Problem>
           </LoginForm>
         </Dialog>
       )}</WindowPresence>
@@ -295,232 +289,8 @@ export function LoginsSettings() {
   );
 }
 
-type VaultCopyPlace = { key: string; kind: string; label: string };
-
-function useVaultCopyPlaces(allowed: boolean): VaultCopyPlace[] | null {
-  const [places, setPlaces] = useState<VaultCopyPlace[] | null>(null);
-  useEffect(() => {
-    const bridge = window.takoDesktop?.vaultCopy;
-    if (!allowed || !bridge) return;
-    let alive = true;
-    bridge.places().then((answer) => { if (alive) setPlaces(answer.places); }, () => { if (alive) setPlaces([]); });
-    return () => { alive = false; };
-  }, [allowed]);
-  return places;
-}
-
-function VaultCopyDialog({
-  places, logins, secrets, onePassword, onClose,
-}: {
-  places: VaultCopyPlace[];
-  logins: LoginSummary[];
-  secrets: SavedSecretSummary[];
-  onePassword: boolean;
-  onClose: () => void;
-}) {
-  const [dest, setDest] = useState(places[0]!.key);
-  const [pickedLogins, setPickedLogins] = useState<ReadonlySet<string>>(() => new Set());
-  const [pickedSecrets, setPickedSecrets] = useState<ReadonlySet<string>>(() => new Set());
-  const [pickedOnePassword, setPickedOnePassword] = useState(false);
-  const [botsThere, setBotsThere] = useState<ReadonlyArray<{ id: string; name: string }>>([]);
-  const [forBots, setForBots] = useState<LoginBots>([]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<string | null>(null);
-  useEffect(() => {
-    const bridge = window.takoDesktop?.vaultCopy;
-    if (!bridge) return;
-    let alive = true;
-    setBotsThere([]);
-    setForBots([]);
-    bridge.bots(dest).then((answer) => { if (alive) setBotsThere(answer); }, () => {});
-    return () => { alive = false; };
-  }, [dest]);
-  const picked = pickedLogins.size + pickedSecrets.size + (pickedOnePassword ? 1 : 0);
-  const toggle = (set: ReadonlySet<string>, id: string, on: boolean) => {
-    const next = new Set(set);
-    if (on) next.add(id); else next.delete(id);
-    return next;
-  };
-
-  const run = async () => {
-    const bridge = window.takoDesktop?.vaultCopy;
-    if (!bridge || !picked) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const result = await bridge.run({
-        dest,
-        logins: [...pickedLogins],
-        secrets: [...pickedSecrets],
-        secretLabels: secrets.filter((secret) => pickedSecrets.has(secret.id)).map((secret) => secret.label),
-        onePassword: pickedOnePassword,
-        bots: forBots,
-      });
-      const place = places.find((entry) => entry.key === dest)?.label ?? "";
-      if (!result.kept.length) setError(result.failed[0]?.error ?? t("settings.vault.copyNone"));
-      else if (result.failed.length) setDone(t("settings.vault.copyPartial", { kept: String(result.kept.length), place, failed: String(result.failed.length) }));
-      else setDone(t("settings.vault.copyDone", { count: String(result.kept.length), place }));
-    } catch (cause) {
-      setError(friendlyError(cause, t("settings.vault.copyNone")));
-    }
-    setBusy(false);
-  };
-
-  return (
-    <Dialog data-panel-modal="vault-copy" title={t("settings.vault.copyTitle")} description={t("settings.vault.copyHint")} onClose={onClose}>
-      <div className="flex flex-col gap-4" data-vault-copy-dialog="">
-        <div className="flex flex-col gap-1.5">
-          <span className={fieldLabelCls}>{t("settings.vault.copyWhere")}</span>
-          <Dropdown look="field" label={t("settings.vault.copyWhere")} value={dest} options={places.map(({ key, label }) => ({ value: key, label }))} onValueChange={setDest} disabled={busy || !!done} data-vault-copy-dest="" />
-        </div>
-        <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0" disabled={busy || !!done} data-vault-copy-items="">
-          <legend className={cn(fieldLabelCls, "mb-1")}>{t("settings.vault.copyItems")}</legend>
-          <div className={cn("flex flex-col gap-1.5 touch:gap-0", logins.length + secrets.length > 7 && "max-h-56 overflow-y-auto")}>
-            {logins.map((login) => (
-              <ChoiceLabel key={login.id} className="px-2.5" box={<Checkbox disabled={busy || !!done} checked={pickedLogins.has(login.id)} onCheckedChange={(isPicked) => setPickedLogins(toggle(pickedLogins, login.id, isPicked))} />}>
-                <span className="min-w-0 truncate" dir="ltr">{login.site}</span>
-                <span className="min-w-0 truncate text-ink-secondary" dir="auto">{login.username || t("settings.logins.noUsername")}</span>
-              </ChoiceLabel>
-            ))}
-            {secrets.map((secret) => (
-              <ChoiceLabel key={secret.id} className="px-2.5" box={<Checkbox disabled={busy || !!done} checked={pickedSecrets.has(secret.id)} onCheckedChange={(isPicked) => setPickedSecrets(toggle(pickedSecrets, secret.id, isPicked))} />}>
-                <span className="min-w-0 truncate">{secret.label}</span>
-              </ChoiceLabel>
-            ))}
-            {onePassword && (
-              <ChoiceLabel className="px-2.5" box={<Checkbox disabled={busy || !!done} checked={pickedOnePassword} onCheckedChange={setPickedOnePassword} />}>
-                <span>{t("settings.vault.copyOnePassword")}</span>
-              </ChoiceLabel>
-            )}
-          </div>
-        </fieldset>
-        {botsThere.length > 0 && <div data-settings-card="" className="px-2.5 drawer:overflow-hidden drawer:rounded-[16px] drawer:px-0"><LoginBotPicker value={forBots} onChange={setForBots} bots={botsThere} disabled={busy || !!done} /></div>}
-        {error && <p role="alert" className="m-0 px-2.5 text-[12px] leading-4 text-danger drawer:px-4 drawer:text-[14px] drawer:leading-5">{error}</p>}
-        {done && <p role="status" className="m-0 px-2.5 text-[12px] leading-4 text-ink-secondary" data-vault-copy-done="">{done}</p>}
-        <div className={cn("flex justify-end gap-2", DRAWER_STUCK_ACTIONS)}>
-            <Button className={cn(!done && "drawer:hidden")} onClick={onClose}>{done ? t("common.done") : t("common.cancel")}</Button>
-          {!done && (
-              <Button look="primary" busy={busy} busyLabel={t("settings.vault.copying")} disabled={!picked} data-vault-copy-run="" onClick={() => void run()}>
-                {error ? t("common.tryAgain") : t("settings.vault.copyAction")}
-              </Button>
-          )}
-        </div>
-      </div>
-    </Dialog>
-  );
-}
-
 function signInHostsLine(login: LoginSummary): string | null {
   if (login.exactHost) return t("settings.logins.onlyOn", { hosts: login.hosts.join(", ") });
   const elsewhere = login.hosts.filter((host) => host !== login.site);
   return elsewhere.length ? t("settings.logins.signsInOn", { hosts: elsewhere.join(", ") }) : null;
-}
-
-function VaultAccess({ vault, bots, botNames, disabled }: {
-  vault: OnePasswordVault;
-  bots: ReadonlyArray<{ id: string; name: string }>;
-  botNames: (value: LoginBots) => string;
-  disabled: boolean;
-}) {
-  const { grant } = useOnePasswordSaves();
-  const [editing, setEditing] = useState(false);
-  const [value, setValue] = useState<LoginBots>(vault.bots);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const save = async () => {
-    setBusy(true);
-    setError(null);
-    try { await grant(vault.id, value); setEditing(false); }
-    catch (cause) { setError(friendlyError(cause, t("settings.logins.onePassword.error"))); }
-    setBusy(false);
-  };
-  return (
-    <li className="flex flex-col" data-vault={vault.title}>
-      <NavRow title={vault.title} hint={t(vault.items === 1 ? "settings.logins.onePassword.vaultUse.one" : "settings.logins.onePassword.vaultUse", { count: String(vault.items), who: botNames(vault.bots) })}
-        disabled={disabled || busy} aria-expanded={editing} aria-label={t("settings.logins.onePassword.changeVault", { vault: vault.title })}
-        onClick={() => { setValue(vault.bots); setEditing(!editing); }} />
-      {editing && (
-        <div className="flex flex-col gap-2 px-2 pb-2 pt-1">
-          <LoginBotPicker value={value} onChange={setValue} bots={bots} disabled={busy} />
-          {error && <p role="alert" className="text-[12px] text-danger">{error}</p>}
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button disabled={busy} onClick={() => setEditing(false)}>{t("logins.cancel")}</Button>
-            <Button look="primary" busy={busy} onClick={() => void save()}>{t("settings.logins.saveChange")}</Button>
-          </div>
-        </div>
-      )}
-    </li>
-  );
-}
-
-function OnePasswordConnection({ status, disabled, bots, botNames, openNonce }: {
-  openNonce: number;
-  status: OnePasswordStatus;
-  disabled: boolean;
-  bots: ReadonlyArray<{ id: string; name: string }>;
-  botNames: (value: LoginBots) => string;
-}) {
-  const { connect, refresh, disconnect } = useOnePasswordSaves();
-  const [token, setToken] = useState("");
-  const [busy, setBusy] = useState<"connect" | "refresh" | "disconnect" | null>(null);
-  const [connecting, setConnecting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [seenNonce, setSeenNonce] = useState(openNonce);
-  if (openNonce !== seenNonce) { setSeenNonce(openNonce); setToken(""); setError(null); setConnecting(true); }
-  const run = async (kind: NonNullable<typeof busy>, work: () => Promise<void>) => {
-    if (busy) return;
-    setBusy(kind);
-    setError(null);
-    try { await work(); if (kind === "connect") { setToken(""); setConnecting(false); } }
-    catch (cause) { setError(friendlyError(cause, t("settings.logins.onePassword.error"))); }
-    setBusy(null);
-  };
-  const askToDisconnect = async () => {
-    const sure = await askConfirm({
-      title: t("settings.logins.onePassword.disconnectTitle"),
-      body: t("settings.logins.onePassword.disconnectBody"),
-      confirmLabel: t("settings.logins.onePassword.disconnect"),
-    });
-    if (sure) await run("disconnect", disconnect);
-  };
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (token.trim()) void run("connect", () => connect(token));
-  };
-  const tokenDialog = <WindowPresence>{connecting && (
-    <Dialog data-panel-modal="onepassword" title={t("settings.logins.onePassword.title")} description={t("settings.w6c.logins.onePasswordGuide")} onClose={() => setConnecting(false)}>
-      <form className="flex flex-col gap-3 drawer:gap-4" onSubmit={submit}>
-          <PasswordField name="onePasswordToken" showLabel={t("automations.address.revealSecret")} autoComplete="off" spellCheck={false} maxLength={8192} value={token} data-autofocus
-            onValueChange={setToken} disabled={disabled || busy !== null}
-            aria-label={t("settings.logins.onePassword.token")} placeholder={t("settings.logins.onePassword.token")} />
-        {error && <p role="alert" className="m-0 px-2.5 text-[12px] leading-4 text-danger drawer:px-4 drawer:text-[14px] drawer:leading-5">{error}</p>}
-        <div className={cn("flex justify-end gap-2", DRAWER_STUCK_ACTIONS)}>
-            <Button className="drawer:hidden" onClick={() => setConnecting(false)}>{t("common.cancel")}</Button>
-            <Button look="primary" busy={busy === "connect"} type="submit" disabled={disabled || busy !== null || !token.trim()}>{t("settings.logins.onePassword.connect")}</Button>
-        </div>
-      </form>
-    </Dialog>
-  )}</WindowPresence>;
-  if (!status.connected) return tokenDialog;
-  return (
-    <SettingsGroup label={t("settings.logins.onePassword.title")} block="onepassword">
-      <section aria-label={t("settings.logins.onePassword.title")} data-onepassword>
-        <SettingsRows>
-          <ItemRow title={t("settings.logins.onePassword.title")}
-            hint={onePasswordSummary(status)} />
-          {status.error && <NoteRow tone="danger">{status.error}</NoteRow>}
-          {!!status.vaults?.length && (
-            <ul className="flex flex-col" aria-label={t("settings.logins.onePassword.vaults")}>
-              {status.vaults.map((vault) => <VaultAccess key={vault.id} vault={vault} bots={bots} botNames={botNames} disabled={disabled} />)}
-            </ul>
-          )}
-          <NavRow drill={false} disabled={disabled || busy !== null} title={t("settings.logins.onePassword.refresh")}
-            value={busy === "refresh" ? <Spinner /> : undefined} onClick={() => void run("refresh", refresh)} />
-          <NavRow drill={false} disabled={disabled || busy !== null} title={t("settings.logins.onePassword.disconnect")} onClick={() => void askToDisconnect()} />
-        </SettingsRows>
-        {error && !connecting && <p role="alert" className="mt-2 px-3.5 text-[12px] leading-4 text-danger">{error}</p>}
-      </section>
-    </SettingsGroup>
-  );
 }

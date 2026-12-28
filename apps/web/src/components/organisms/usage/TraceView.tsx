@@ -1,5 +1,4 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { X } from "@/icons";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { friendlyError } from "@/lib/plain-error";
@@ -7,11 +6,10 @@ import { traceRootTitle } from "@/lib/usage-trace";
 import { ApiError } from "@/state/api";
 import { useRun } from "@/state/server-data/usage";
 import { Button } from "@/components/atoms/Button";
-import { NotRefreshed } from "@/components/molecules/NotRefreshed";
-import { IconButton } from "@/components/atoms/IconButton";
-import { DRAWER_CLOSE } from "@/components/molecules/drawer-look";
+import { WindowClose } from "@/components/molecules/WindowClose";
 import { Window } from "@/components/molecules/Window";
 import { LiveBadge, StatStrip, totalsComing, TraceFrame, TraceWaterfall } from "./TraceWaterfall";
+import { NotRefreshed } from "@/components/molecules/LoadFailed";
 
 function useSecondHand(isTicking: boolean, setBy: unknown): number {
   const [now, setNow] = useState(() => Date.now());
@@ -59,7 +57,7 @@ export function TraceDialog({ id, at, onClose }: { id: string; at?: number; onCl
   return (
     <Window size="fit" aria-label={t("trace.title")} onClose={onClose} className="w-[calc(100%-32px)] bg-card drawer:w-full drawer:bg-(--window-page)">
       <div className={cn("min-h-0 overflow-y-auto overscroll-contain drawer:pb-(--window-end)", ONE_SURFACE_IN_A_DRAWER)}>
-        <TraceView id={id} at={at} actions={<IconButton data-autofocus="" label={t("trace.close")} onClick={onClose} className={DRAWER_CLOSE}><X size={16} /></IconButton>} />
+        <TraceView id={id} at={at} actions={<WindowClose data-autofocus="" label={t("trace.close")} onClick={onClose} />} />
       </div>
     </Window>
   );

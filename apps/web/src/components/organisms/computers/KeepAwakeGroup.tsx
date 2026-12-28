@@ -3,7 +3,9 @@ import { useEffect, useState } from "react";
 import { companionBridge } from "@/lib/companion-bridge";
 import { t } from "@/lib/i18n";
 import { useRoutineWake } from "@/lib/routine-sleep";
-import { Card, NoteRow, SwitchRow } from "@/components/molecules/ListRows";
+import { Card } from "@/components/molecules/RowGroup";
+import { NoteRow } from "@/components/molecules/Row";
+import { SwitchRow } from "@/components/molecules/ControlRows";
 import type { CompanionState } from "@/components/organisms/phone-setup/PhoneSetupFlow";
 import { sleepDeviceWord } from "@/components/organisms/routines/RoutineSleepCard";
 

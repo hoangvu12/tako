@@ -11,7 +11,7 @@ import { publishLiveFrame } from "@/lib/live-events";
 import type { ConfigStatus } from "@/state/config-status";
 import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { StoreProvider, useStore } from "@/state/store";
-import { SubPageContext } from "@/components/molecules/ListRows";
+import { SubPageContext } from "@/components/molecules/sub-page";
 import { VoiceHome, voiceSubPage } from "@/components/organisms/voice/choose/VoicePages";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

@@ -2,13 +2,14 @@ import { openExternalLink } from "@/lib/app-links";
 import { t } from "@/lib/i18n";
 import { useInstantEvents, useInstantEventsSwitch } from "@/state/server-data/instant-events";
 import { Button } from "@/components/atoms/Button";
-import { NoteRow, RowText, rowCls, SwitchRow } from "@/components/molecules/ListRows";
-import { UntilListed } from "@/components/molecules/UntilListed";
+import { NoteRow, RowText, rowCls } from "@/components/molecules/Row";
+import { SwitchRow } from "@/components/molecules/ControlRows";
+import { LoadFailed } from "@/components/molecules/LoadFailed";
 
 export function InstantEventsRows({ homeName }: { homeName: string }) {
   const listed = useInstantEvents(), { turn, notTurned } = useInstantEventsSwitch();
   const { value: view, failed } = listed;
-  if (!view && failed) return <UntilListed of={listed} />;
+  if (!view && failed) return <LoadFailed askAgain={listed.askAgain} />;
   return (
     <>
       <SwitchRow data-panel-row="instant-events" title={t("settings.instant.title")} hint={notTurned ? <span role="alert" className="text-danger">{notTurned}</span> : t("settings.instant.hint")}

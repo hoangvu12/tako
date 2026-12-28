@@ -3,7 +3,7 @@ import { feel, prefersReducedMotion, springKeyframes } from "./motion";
 const OWN_PRESS = ".mobile-press, [data-long-press], [data-composer-send], [data-voice-mic], [data-composer-stop], [data-composer-plus], [role='slider'], [role='switch'], input, textarea, select";
 const OWN_RIPPLE = ".mobile-press, .mobile-row, [role='menuitem'], [role='menuitemradio'], [role='option'], [data-tour='composer'] button, [role='slider'], input, textarea, select";
 const TAPPABLE = "button, a[href], [role='button'], [role='menuitem'], [role='option'], [role='tab'], [role='radio'], [role='switch'], label[for], summary";
-const CARD_CONTAINER = "[data-settings-card], [data-panel-card-surface], [data-settings-rows]";
+const CARD_CONTAINER = "[data-settings-card], [data-rows]";
 const CARD_ROW = "button, a[href], [data-select-row]";
 const CARD_NO_HIGHLIGHT = "[data-segmented], [data-no-press], input, textarea, select";
 /** Matches UIKit UITableView delaysContentTouches (~90ms) and scroll cancellation slop. */

@@ -11,10 +11,15 @@ import { MESSENGER_LABELS, MESSENGER_PLATFORMS, type MessengerPlatform, type Mes
 import { Button } from "@/components/atoms/Button";
 import { PasswordField } from "@/components/atoms/PasswordField";
 import { useAskOnBotDevice } from "@/components/organisms/app-frame/AskConfirm";
-import { Card, CopyRow, fieldRowCls, FormDialog, ItemRow, LabelAction, NavRow, NoteRow, SheetPane, useSubPage } from "@/components/molecules/ListRows";
+import { Card } from "@/components/molecules/RowGroup";
+import { CopyRow, ItemRow, NavRow, NoteRow, fieldRowCls } from "@/components/molecules/Row";
+import { FormDialog } from "@/components/molecules/FormDialog";
+import { SheetPane } from "@/components/molecules/SheetPane";
+import { useSubPage } from "@/components/molecules/sub-page";
 import { fieldLabelCls } from "@/components/molecules/GrokDialog";
 import { SteadyLabel } from "@/components/atoms/SteadyLabel";
 import { stateLine } from "@/components/organisms/bot-panel/chat-app-state";
+import { NotRefreshed } from "@/components/molecules/LoadFailed";
 
 const MAKE_A_BOT: Record<MessengerPlatform, string> = {
   telegram: "https://t.me/BotFather",
@@ -37,7 +42,7 @@ function ChatApps({ bot, only }: { bot: Bot; only?: MessengerPlatform }) {
   const { value, failed, askAgain } = useChatApps(bot.id);
   const wanted = only ?? at;
   const opened = value?.platforms.find((app) => app.platform === wanted);
-  const notRefreshed = value && failed && <LabelAction onClick={() => void askAgain()}>{t("common.notRefreshed")}</LabelAction>;
+  const notRefreshed = value && failed && <NotRefreshed of={{ failed, askAgain }} />;
   if (opened) return <ChatApp key={opened.platform} bot={bot} app={opened} notRefreshed={notRefreshed} />;
   const notLoaded = !value && failed;
   return (

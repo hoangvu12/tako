@@ -1,13 +1,13 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
-import { SettingRow } from "./SettingsPrimitives";
+import { ItemRow } from "./Row";
 
-describe("settings primitives", () => {
+describe("a row", () => {
   it("lays out a labeled setting and keeps its status outside the control column", () => {
-    const html = renderToStaticMarkup(createElement(SettingRow, {
+    const html = renderToStaticMarkup(createElement(ItemRow, {
       title: "Language",
-      subtitle: "Choose your app language.",
+      hint: "Choose your app language.",
       children: createElement("select", { "aria-label": "App language" }, createElement("option", null, "English")),
       message: createElement("p", { role: "alert" }, "Could not save"),
     }));

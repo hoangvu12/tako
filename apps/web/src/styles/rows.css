@@ -1,0 +1,116 @@
+@utility rows-in-settings {
+  --row-x: 10px;
+  --row-y: 9px;
+  --row-min: 48px;
+  --row-gap: 16px;
+  --row-radius: 10px;
+  --row-quiet: color-mix(in srgb, var(--color-ink) 56%, transparent);
+  --row-tracking: -0.08px;
+  --row-title-weight: var(--font-weight-normal, 425);
+  --row-hint-size: 12px;
+  --row-hint-line: 16px;
+  --group-pad: 4px;
+  --group-gap: 2px;
+  --group-radius: 14px;
+  --group-border: 0;
+  --group-fill: color-mix(in srgb, var(--color-ink) 2.75%, transparent);
+  --group-words-x: 14px;
+  --group-head-gap: 8px;
+  --group-head-size: 12px;
+  --group-head-line: 16px;
+  --group-head-color: color-mix(in srgb, var(--color-ink) 56%, transparent);
+  --group-note-gap: 6px;
+  --group-note-color: color-mix(in srgb, var(--color-ink) 56%, transparent);
+}
+
+@utility rows-on-page {
+  --row-x: 14px;
+  --row-min: 44px;
+  --row-radius: 0px;
+  --row-title-weight: 500;
+  --row-hint-size: 12px;
+  --row-hint-line: 16px;
+  --group-pad: 4px 0;
+  --group-radius: 14px;
+  --group-border: 0;
+  --group-fill: color-mix(in srgb, var(--color-ink) 4%, transparent);
+}
+
+@utility rows-on-phone {
+  --row-x: 16px;
+  --row-y: 12px;
+  --row-min: 52px;
+  --row-gap: 16px;
+  --row-radius: 4px;
+  --row-fill: var(--color-menu);
+  --row-hover: var(--color-menu);
+  --row-press: color-mix(in srgb, var(--color-ink) 4%, var(--color-menu));
+  --row-title-size: 16px;
+  --row-title-line: 22px;
+  --row-title-weight: 500;
+  --row-hint-size: 14px;
+  --row-hint-line: 20px;
+  --row-value-size: 15px;
+  --row-value-line: 20px;
+  --row-arrow-pull: 8px;
+  --group-pad: 0;
+  --group-gap: 2px;
+  --group-radius: 16px;
+  --group-border: 0;
+  --group-fill: transparent;
+  --group-overflow: clip;
+  --group-words-x: 16px;
+  --group-head-gap: 8px;
+  --group-head-size: 14px;
+  --group-head-line: 20px;
+  --group-head-weight: 600;
+  --group-head-color: color-mix(in srgb, var(--color-ink) 60%, transparent);
+  --group-note-gap: 10px;
+  --group-note-size: 14px;
+  --group-note-line: 20px;
+  --group-note-color: color-mix(in srgb, var(--color-ink) 56%, transparent);
+}
+
+@utility rows-wrap-hints {
+  --row-hint-space: normal;
+  --row-hint-overflow: visible;
+}
+
+[data-settings-look="simple"], .settings-look { @apply rows-wrap-hints; }
+.settings-look { @apply rows-in-settings; }
+@layer components { [data-rows="page"] { @apply rows-on-page rows-wrap-hints; } }
+@media (min-width: 640px) { [data-settings-sheet] .settings-look > .settings-pane { --row-x: 6px; --group-words-x: 10px; } }
+.tako-mobile, .tako-mobile :is(.settings-look, [data-rows="page"]) { @apply rows-on-phone rows-wrap-hints; }
+@media (max-width: 767.98px) { .side-panel { @apply rows-on-phone rows-wrap-hints; } }
+@media (max-width: 639.98px) { .settings-look { @apply rows-on-phone; --group-head-gap: 6px; } }
+
+.ca-servers {
+  @apply rows-on-page rows-wrap-hints;
+  --row-y: 7px;
+  --row-min: var(--ca-row);
+  --row-gap: 12px;
+  --group-fill: var(--ca-card);
+  --group-words-x: 14px;
+  --group-head-gap: 8px;
+  --group-head-size: 12px;
+  --group-head-line: 16px;
+  --group-head-color: var(--color-ink-tertiary);
+}
+.ca-dialog[data-compact] .ca-servers {
+  --row-x: 16px;
+  --row-title-size: 16px;
+  --row-title-line: 22px;
+  --row-hint-size: 14px;
+  --row-hint-line: 20px;
+  --group-radius: 16px;
+  --group-words-x: 16px;
+  --group-head-size: 14px;
+  --group-head-line: 20px;
+  --group-note-size: 14px;
+  --group-note-line: 20px;
+}
+
+[data-rows] > :is(ol, ul, div):not(.contents, .list-row):has(> .list-row, > li > .list-row) { display: flex; flex-direction: column; gap: var(--group-gap, 0px); }
+[data-rows] > :not(.contents, .list-row, :has(.list-row)) { background-color: var(--row-fill, transparent); }
+.settings-look .list-row { transition: none; }
+html[data-mobile-app] .list-row:is(button, a):enabled:active { background-color: var(--row-press); }

@@ -5,7 +5,6 @@ import { dismissResponse, type CardResponse } from "@/lib/card-answer";
 
 export const listedRows = (view: InboxView | null): InboxRow[] => (view?.rows ?? []).filter((row) => row.tab !== "done").sort((a, b) => b.at - a.at);
 
-/** Who a line is from, and for whom when a bot was working for another. */
 export function senderLabel(row: Pick<InboxRow, "from" | "workingFor">): string {
   const name = row.from.name;
   return row.workingFor ? t("inbox.workingFor", { name, other: row.workingFor.name }) : name;

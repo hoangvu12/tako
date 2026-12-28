@@ -10,11 +10,13 @@ import { BotEditorStore, useStore, type Bot } from "@/state/store";
 import { useBotSettingsDerived } from "./useBotSettingsDerived";
 import { PanelModal } from "@/components/organisms/bot-panel/modals/PanelModals";
 import { sheetLabel, type SheetPage } from "@/components/organisms/bot-panel/modals/panel-modal";
-import { rowCls, RowText, SheetInSettings, useSubPage, type SubPage } from "@/components/molecules/ListRows";
+import { RowText, rowCls } from "@/components/molecules/Row";
+import { SheetInSettings } from "@/components/molecules/SheetPane";
+import { useSubPage, type SubPage } from "@/components/molecules/sub-page";
 import { MESSENGER_LABELS } from "../../../../../../packages/shared/messengers";
 import { ModelPicker } from "@/components/organisms/model-picker/ModelPicker";
-import { SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
-import { LoadFailedRow } from "@/components/molecules/LoadFailedRow";
+import { Card } from "@/components/molecules/RowGroup";
+import { LoadFailed } from "@/components/molecules/LoadFailed";
 
 export function targetPages(target: SettingsBotTarget, bot: Bot): SubPage[] {
   const page = { id: `bot:${target.row}`, title: sheetLabel(target.row, bot) };
@@ -32,11 +34,9 @@ export function BotsPane({ bot, onDone }: { bot: Bot; onDone: () => void }) {
 
 export function BotDefaultsRows() {
   return (
-    <SettingsGroup label={t("settings.advanced.bots.defaults")} block="bot-defaults">
-      <SettingsRows>
-        <NewBotModelRow />
-      </SettingsRows>
-    </SettingsGroup>
+    <Card label={t("settings.advanced.bots.defaults")} data-settings-block="bot-defaults">
+      <NewBotModelRow />
+    </Card>
   );
 }
 
@@ -54,7 +54,7 @@ const DEFAULTS_ID = "new-bot-defaults";
 function NewBotModelRow() {
   const parent = useStore();
   const { selection, failed, askAgain, notSaved, pick } = useNewBotModel();
-  if (!selection) return failed ? <LoadFailedRow text={t("settings.newBotModel.loadFailed")} onRetry={() => void askAgain()} /> : (
+  if (!selection) return failed ? <LoadFailed askAgain={askAgain}>{t("settings.newBotModel.loadFailed")}</LoadFailed> : (
     <div className={rowCls} aria-busy="true">
       <RowText title={t("settings.newBotModel.title")} />
       <span className="h-7" />

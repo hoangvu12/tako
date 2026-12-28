@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { cn } from "@/lib/cn";
 import { WindowPresence } from "@/components/molecules/Window";
 import { importFirst, previousOpenAt } from "@/lib/import-first";
 import { ChevronRight } from "@/icons";
@@ -52,8 +53,11 @@ import { ProviderSummary } from "@/components/organisms/usage/ProviderSummary";
 import { UsageDisplayRow } from "@/components/organisms/usage/UsageDisplayRow";
 import { UsageGraph } from "@/components/organisms/usage/UsageGraph";
 import { ProfileDialog } from "./ProfileSettings";
-import { SettingRow, SettingsFold, SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
-import { Card as RowsCard, ItemRow, NavRow, NoteRow, SwitchRow, useSubPage } from "@/components/molecules/ListRows";
+import { FoldSection } from "@/components/molecules/Fold";
+import { Card as RowsCard, Rows } from "@/components/molecules/RowGroup";
+import { ItemRow, NavRow, NoteRow, rowArrowCls, rowCls, RowText, RowValue } from "@/components/molecules/Row";
+import { SwitchRow } from "@/components/molecules/ControlRows";
+import { useSubPage } from "@/components/molecules/sub-page";
 import { SegmentedControl } from "@/components/atoms/SegmentedControl";
 import { personFace, ProfileFace, profileInitials } from "@/components/organisms/sidebar/person-face";
 import { useServerUpdateItem } from "@/components/organisms/sidebar/use-server-update-item";
@@ -86,14 +90,11 @@ export function AccountRows() {
   const email = profile?.email?.trim() ?? "";
   return (
     <>
-      <Pressable look="row" data-settings-account="" data-settings-open="profile" onClick={() => setEditing(true)} className="flex min-w-0 items-center gap-2.5 rounded-lg">
+      <Pressable look="row" data-settings-account="" data-settings-open="profile" onClick={() => setEditing(true)} className={cn(rowCls, "gap-x-3")}>
         <ProfileFace face={personFace(profile)} initials={profileInitials(profile)} size={28} />
-        <div className="min-w-0 flex-1 text-start">
-          <div data-row-title="" className="truncate text-[13px] leading-[18px] text-ink">{name || t("settings.simple.account.noName")}</div>
-          {email && <div data-row-hint="" className="truncate text-[12px] leading-4 text-ink-secondary">{email}</div>}
-        </div>
-        <span data-panel-value="" className="shrink-0 text-[13px] leading-[18px] text-ink-secondary">{t(name ? "settings.simple.account.edit" : "settings.simple.account.add")}</span>
-        <ChevronRight size={14} aria-hidden="true" className="-mr-0.5 shrink-0 text-ink-tertiary rtl:-scale-x-100" />
+        <RowText title={name || t("settings.simple.account.noName")} hint={email} />
+        <RowValue value={t(name ? "settings.simple.account.edit" : "settings.simple.account.add")} />
+        <ChevronRight size={14} aria-hidden="true" className={cn(rowArrowCls, "rtl:-scale-x-100")} />
       </Pressable>
       <KeptChoicesOf titles={[t("settings.profile.nameLabel"), t("phone.signIn.email"), t("settings.profile.forBots"), t("settings.profile.avatar.choose")]} />
       <WindowPresence>{editing && <ProfileDialog key="profile" onClose={() => setEditing(false)} />}</WindowPresence>
@@ -104,14 +105,14 @@ export function AccountRows() {
 export function AccentRow() {
   const bot = useColorUserBubbles();
   return (
-    <SettingRow icon="palette" title={t("settings.accent.title")} subtitle={tOptional("settings.docs.accent.hint")}>
+    <ItemRow icon="palette" title={t("settings.accent.title")} hint={tOptional("settings.docs.accent.hint")}>
       <SegmentedControl
         value={bot ? "bot" : "neutral"}
         label={t("settings.accent.title")}
         options={[{ value: "bot", label: t("settings.accent.bot") }, { value: "neutral", label: t("settings.accent.neutral") }]}
         onValueChange={(accent) => setColorUserBubbles(accent === "bot")}
       />
-    </SettingRow>
+    </ItemRow>
   );
 }
 
@@ -128,53 +129,39 @@ export function GeneralPane() {
   if (at === "import") return <AdminOnly><ImportSettings /></AdminOnly>;
   const lead = importFirst({ completedAt: state.config?.onboarding?.completedAt, lastOpenAt: previousOpenAt(), bots: botCount });
   const bring = (
-    <SettingsGroup label={tPreferred("settings.docs.bring", "settings.section.import")} block="import">
-      <SettingsRows><ImportRow /></SettingsRows>
-    </SettingsGroup>
+    <RowsCard label={tPreferred("settings.docs.bring", "settings.section.import")} data-settings-block="import"><ImportRow /></RowsCard>
   );
   return (
     <>
       {lead && bring}
-      <SettingsGroup label={tPreferred("settings.docs.you", "settings.group.account")} block="general">
-        <SettingsRows>
-          <AccountRows />
-        </SettingsRows>
-      </SettingsGroup>
-      <SettingsGroup label={tPreferred("settings.docs.look", "settings.section.appearance")} block="appearance">
-        <SettingsRows>
-          <ThemeRow />
-          <DressUpRow />
-          <AccentRow />
-          <LanguageRow />
-          <BotOrderRow />
-          <NeedsYouTopRow />
-          <AmbientRows />
-        </SettingsRows>
-      </SettingsGroup>
-      <SettingsGroup label={t("settings.docs.botsBehave")} block="bots-behave">
-        <SettingsRows>
-          <TalkingStyleRow />
-          <QuickUpdatesRow />
-          <CompactIdleChatsRow />
-        </SettingsRows>
-      </SettingsGroup>
-      <SettingsGroup label={tPreferred("settings.docs.typing", "settings.simple.group.system")} block="system">
-        <SettingsRows>
-          <TalkShortcutRow />
-          <PointSettingsRows />
-          <SendKeyRow />
-          <FollowUpRow />
-        </SettingsRows>
-      </SettingsGroup>
-      <SettingsGroup label={tPreferred("settings.docs.notifications", "notifications.title")} block="notifications">
-        <SettingsRows><NotificationRows /></SettingsRows>
-      </SettingsGroup>
-      <SettingsGroup label={t("rail.thisComputer")} block="this-computer">
-        <SettingsRows>
-          <OpenAtLoginRow />
-          <AppMenuEntryRow />
-        </SettingsRows>
-      </SettingsGroup>
+      <RowsCard label={tPreferred("settings.docs.you", "settings.group.account")} data-settings-block="general">
+        <AccountRows />
+      </RowsCard>
+      <RowsCard label={tPreferred("settings.docs.look", "settings.section.appearance")} data-settings-block="appearance">
+        <ThemeRow />
+        <DressUpRow />
+        <AccentRow />
+        <LanguageRow />
+        <BotOrderRow />
+        <NeedsYouTopRow />
+        <AmbientRows />
+      </RowsCard>
+      <RowsCard label={t("settings.docs.botsBehave")} data-settings-block="bots-behave">
+        <TalkingStyleRow />
+        <QuickUpdatesRow />
+        <CompactIdleChatsRow />
+      </RowsCard>
+      <RowsCard label={tPreferred("settings.docs.typing", "settings.simple.group.system")} data-settings-block="system">
+        <TalkShortcutRow />
+        <PointSettingsRows />
+        <SendKeyRow />
+        <FollowUpRow />
+      </RowsCard>
+      <RowsCard label={tPreferred("settings.docs.notifications", "notifications.title")} data-settings-block="notifications"><NotificationRows /></RowsCard>
+      <RowsCard label={t("rail.thisComputer")} data-settings-block="this-computer">
+        <OpenAtLoginRow />
+        <AppMenuEntryRow />
+      </RowsCard>
       {!lead && bring}
     </>
   );
@@ -183,9 +170,9 @@ export function GeneralPane() {
 function ImportRow() {
   const sub = useSubPage();
   return (
-    <SettingRow icon="box" title={t("settings.import.rowTitle")} subtitle={t("settings.import.rowHint")}>
+    <ItemRow icon="box" title={t("settings.import.rowTitle")} hint={t("settings.import.rowHint")}>
       <Button size="row" data-panel-page="import" onClick={() => sub.open("import", t("settings.import.rowTitle"))}>{t("settings.w6c.import.start")}</Button>
-    </SettingRow>
+    </ItemRow>
   );
 }
 
@@ -208,13 +195,13 @@ export function ComputerPane({ remoteAccess }: { remoteAccess: RemoteAccessCards
       <DevicesGroup />
       <HomeGroup />
       <ComputersGroup />
-      <SettingsFold title={t("settings.docs.advanced")} hint={t("settings.docs.advancedHint")} open={more} onToggle={() => setMore(!more)}>
-        <SettingsRows>
+      <FoldSection title={t("settings.docs.advanced")} hint={t("settings.docs.advancedHint")} open={more} onToggle={() => setMore(!more)}>
+        <Rows>
           <PageRow page="elsewhere" title={t("settings.simple.computer.browser")} hint={t("settings.hint.browser")} />
-        </SettingsRows>
+        </Rows>
         <KeepAwakeGroup phones={phoneAppEnabled()} />
         <BrowserGroup />
-      </SettingsFold>
+      </FoldSection>
     </>
   );
 }
@@ -257,12 +244,10 @@ export function WhatsNewRow() {
 export function UpdatesPane() {
   return (
     <>
-      <SettingsGroup label={t("settings.grok.group.version")} block="updates">
-        <SettingsRows>
-          <AppVersionRow fallback={<ServerUpdatesRow />} />
-          <WhatsNewRow />
-        </SettingsRows>
-      </SettingsGroup>
+      <RowsCard label={t("settings.grok.group.version")} data-settings-block="updates">
+        <AppVersionRow fallback={<ServerUpdatesRow />} />
+        <WhatsNewRow />
+      </RowsCard>
       <HelpGroup />
     </>
   );
@@ -320,11 +305,9 @@ function AppsPage() {
         <NavRow data-settings-open="apps" title={t("settings.advanced.apps.connected.title")} hint={t("settings.hint.apps")} onClick={() => dispatch({ type: "togglePlugins", open: true, surface: "apps" })} />
         <PageRow page="mcp" title={t("settings.advanced.apps.mcp")} hint={t("settings.hint.mcp")} />
       </RowsCard>
-      <SettingsGroup label={t("settings.apps.learning")} block="builder">
-        <div data-settings-block="experimental" className="contents">
-          <ExperimentalFeaturesRow />
-        </div>
-      </SettingsGroup>
+      <div data-settings-block="experimental" className="contents">
+        <RowsCard label={t("settings.apps.learning")} data-settings-block="builder"><ExperimentalFeaturesRow /></RowsCard>
+      </div>
     </>
   );
 }

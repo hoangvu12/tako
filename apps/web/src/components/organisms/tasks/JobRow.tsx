@@ -21,7 +21,7 @@ const MARK: Record<Exclude<JobState, "review">, { Icon: GlyphIcon; className: st
   done: { Icon: CheckCircle2, className: "text-ink-tertiary" },
   canceled: { Icon: XCircle, className: "text-ink-tertiary" },
 };
-const MARK_SLOT = "flex h-full w-11 shrink-0 items-center justify-center rounded-[10px]";
+const MARK_SLOT = "flex h-full w-11 shrink-0 items-center justify-center rounded-field";
 
 function leadOf({ state, task }: Job): string | undefined {
   switch (state) {
@@ -67,18 +67,18 @@ export function JobRow({ job, now }: { job: Job; now: number }) {
   const lead = leadOf(job);
   const detail = label?.trim() || task.firstLine || (lead ? "" : threadUpdatedLabel(task.updatedAt, now));
   return (
-    <li data-job={state} className="group/job flex h-[60px] items-center rounded-[10px] hover:bg-ink/[0.05]">
+    <li data-job={state} className="group/job flex h-[60px] items-center rounded-field hover:bg-ink/[0.05]">
       {state === "review" ? <FinishMark job={job} /> : <Mark state={state} />}
-      <Pressable onClick={() => openJob(job)} className="-ms-3 flex h-full min-w-0 flex-1 items-center gap-3 rounded-[10px] px-3 text-start">
+      <Pressable onClick={() => openJob(job)} className="-ms-3 flex h-full min-w-0 flex-1 items-center gap-3 rounded-field px-3 text-start">
         <span className="min-w-0 flex-1">
-          <span dir="auto" className="block truncate text-[14px] font-medium leading-5 text-ink">{task.title}</span>
-          <span dir="auto" className="block truncate text-[13px] leading-[18px] text-ink-secondary">
+          <span dir="auto" className="block truncate text-body font-medium text-ink">{task.title}</span>
+          <span dir="auto" className="block truncate text-label text-ink-secondary">
             {lead && <span className={cn(state === "needs-ok" && "text-warning")}>{lead}</span>}
             {lead && detail && " · "}
             {detail}
           </span>
         </span>
-        <span className="flex max-w-[35%] shrink-0 items-center gap-2 text-[13px] leading-[18px] text-ink-secondary">
+        <span className="flex max-w-[35%] shrink-0 items-center gap-2 text-label text-ink-secondary">
           <BotAvatar bot={bot} state="idle" size={20} animated={false} />
           <span dir="auto" className="min-w-0 truncate">{bot.name}</span>
         </span>

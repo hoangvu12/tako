@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Bot, Bug, ChartColumn, Hourglass, Layers, ListChecks, SlidersHorizontal, SquareTerminal, Sparkles, Square, Timer } from "../../icons";
 import { t } from "@/lib/i18n";
+import { Fold } from "@/components/molecules/Fold";
 import { useAdvancedSwitches } from "@/components/organisms/settings/AdvancedSettings";
 import type { AdvancedFeatureKey } from "../../../../../packages/shared/advanced-features";
 import { Sheet } from "../Sheet";
@@ -28,9 +29,9 @@ export function AdvancedPage({ onClose }: { onClose: () => void }) {
         {groups.map((group) => group.id === "developer" ? (
           <SettingsSection key={group.id} card>
             <SettingsRow icon={<SquareTerminal />} label={group.label} expanded={developerOpen} onClick={() => setDeveloperOpen(!developerOpen)} />
-            <div className="settings-fold -mt-[2px] bg-transparent!" data-open={developerOpen ? "" : undefined} inert={!developerOpen}>
-              <div><div className="flex flex-col gap-[2px] pt-[2px] *:bg-menu">{switches(group)}</div></div>
-            </div>
+            <Fold open={developerOpen} keepMounted className="-mt-[2px] bg-transparent!">
+              <div className="flex flex-col gap-[2px] pt-[2px] *:bg-menu">{switches(group)}</div>
+            </Fold>
           </SettingsSection>
         ) : <SettingsSection key={group.id} card title={group.label}>{switches(group)}</SettingsSection>)}
       </div>

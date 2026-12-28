@@ -10,14 +10,15 @@ import { useStore, type Bot } from "@/state/store";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { InstanceProviderMark } from "@/components/atoms/icons/ProviderIcons";
 import type { useBotSettingsDerived } from "@/components/organisms/bot-panel/useBotSettingsDerived";
-import { Card, NavRow, NoteRow, rowCls, RowMark, SheetPane } from "@/components/molecules/ListRows";
+import { Card } from "@/components/molecules/RowGroup";
+import { NavRow, NoteRow, rowCls, RowMark, rowTitleCls, rowValueCls } from "@/components/molecules/Row";
+import { SheetPane } from "@/components/molecules/SheetPane";
 import { IconButton } from "@/components/atoms/IconButton";
 import { BackupChooser, MAX_BACKUPS, modelKey, type Backup } from "@/components/organisms/bot-panel/BackupAis";
 import { LimitModeCard } from "@/components/organisms/bot-panel/SettingsPage";
 
 const addRowCls = cn(rowCls, "w-full cursor-pointer text-left outline-none hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus aria-expanded:bg-ink/[0.035] disabled:cursor-default");
-const nameCls = "min-w-0 flex-1 truncate text-[13px] leading-[18px] tracking-[0.015em] text-ink";
-const providerCls = "min-w-0 max-w-[45%] shrink-0 truncate text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary";
+const nameCls = cn(rowTitleCls, "min-w-0 flex-1 truncate");
 
 export function BackupsModal({ bot, derived }: {
   bot: Bot;
@@ -56,7 +57,7 @@ export function BackupsModal({ bot, derived }: {
         <div data-backup-main title={t("botPanel.backups.hint", { name: bot.name })} className={rowCls}>
           {mark(main.instance)}
           <span data-row-title="" className={nameCls}>{main.short}</span>
-          {main.instance && <span data-panel-value="" className={providerCls}>{main.instance.displayName}</span>}
+          {main.instance && <span data-panel-value="" className={rowValueCls}>{main.instance.displayName}</span>}
         </div>
       </Card>
 
@@ -86,8 +87,8 @@ export function BackupsModal({ bot, derived }: {
                     {mark(instance)}
                     <span data-row-title="" className={nameCls}>{short}</span>
                     {instance
-                      ? <span data-panel-value="" className={providerCls}>{instance.displayName}</span>
-                      : <span className="shrink-0 text-[12px] text-warning">{t("botPanel.ui.modelSimpleUnavailable")}</span>}
+                      ? <span data-panel-value="" className={rowValueCls}>{instance.displayName}</span>
+                      : <span className="shrink-0 text-small text-warning">{t("botPanel.ui.modelSimpleUnavailable")}</span>}
                   </BackupChooser>
                   <span className="relative flex shrink-0 items-center">
                     {chain.length > 1 && (

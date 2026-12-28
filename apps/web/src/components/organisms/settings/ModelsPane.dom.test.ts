@@ -8,7 +8,7 @@ import { publishLiveFrame } from "@/lib/live-events";
 import { useNewBotModel, type NewBotModel } from "@/state/server-data/bot-defaults";
 import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { BotEditorStore, initialState, type InstanceInfo } from "@/state/store";
-import { SubPageContext } from "@/components/molecules/ListRows";
+import { SubPageContext } from "@/components/molecules/sub-page";
 import { ModelsPane } from "./SettingsPanes";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

@@ -14,8 +14,8 @@ import { TextField } from "@/components/atoms/TextField";
 import { hoverGaze } from "@/components/atoms/tako/mascot-engine";
 import { BodyGrid, LookGrid } from "@/components/organisms/bot-panel/LookGrid";
 import { NewBotDevice } from "@/components/organisms/computers/DeviceMenu";
-import { SIMPLE_CARD, SettingsGroup, SettingsLook } from "@/components/molecules/SettingsPrimitives";
 import { Dialog } from "@/components/molecules/Dialog";
+import { Card, SettingsLook } from "@/components/molecules/RowGroup";
 import { WindowPresence } from "@/components/molecules/Window";
 
 export { openCreateBot };
@@ -57,9 +57,9 @@ function CreateBotForm({ section, onClose }: { section?: string; onClose: () => 
   const { value: defaults, isNewest } = useBotDefaults();
   const canCreate = name.trim().length > 0 && !pending && !creating;
   useEffect(() => {
+    const isTakenOverByTheBotLimit = !pending && creating && started.current;
     if (pending) started.current = true;
-    // settled with neither answer: a plan's bot limit refused it and its popup took over
-    else if (creating && started.current) onClose();
+    else if (isTakenOverByTheBotLimit) onClose();
   }, [pending, creating, onClose]);
 
   const lookAt = (target: HTMLElement) => {
@@ -114,37 +114,31 @@ function CreateBotForm({ section, onClose }: { section?: string; onClose: () => 
           onEnter={create}
         />
         {sameName && <p role="status" data-create-bot-same-name className="-mt-3 mb-0 px-2.5 text-[12px] leading-4 text-ink-secondary drawer:px-4">{t("createBot.sameName", { name: sameName, next: takeImportName(name, new Set(state.bots.map((bot) => bot.name.toLowerCase())), 80) })}</p>}
-        <SettingsGroup label={t("botPanel.avatar.colour")}>
-          <div className={SIMPLE_CARD}>
-            <div role="group" aria-label={t("botPanel.avatar.colors")} className="flex max-w-[232px] flex-wrap items-center justify-center gap-2 self-center py-2" onPointerLeave={rest} onBlur={rest}>
-              {PICKER_COLORS.map((swatch) => (
-                <Pressable
-                  key={swatch}
-                  aria-label={t("botPanel.avatar.colorNamed", { color: t(TAKO_COLOR_LABEL[swatch]) })}
-                  aria-pressed={swatch === color}
-                  onClick={() => pickColor(swatch)}
-                  {...watch}
-                  className="flex size-8 items-center justify-center rounded-full"
-                >
-                  <span
-                    className="block size-6 rounded-[50%]"
-                    style={{ background: colorSwatch(swatch), boxShadow: swatch === color ? "0 0 0 3px var(--color-composer), 0 0 0 4px color-mix(in srgb, var(--color-ink) 24%, transparent)" : undefined }}
-                  />
-                </Pressable>
-              ))}
-            </div>
+        <Card label={t("botPanel.avatar.colour")}>
+          <div role="group" aria-label={t("botPanel.avatar.colors")} className="flex max-w-[232px] flex-wrap items-center justify-center gap-2 self-center py-2" onPointerLeave={rest} onBlur={rest}>
+            {PICKER_COLORS.map((swatch) => (
+              <Pressable
+                key={swatch}
+                aria-label={t("botPanel.avatar.colorNamed", { color: t(TAKO_COLOR_LABEL[swatch]) })}
+                aria-pressed={swatch === color}
+                onClick={() => pickColor(swatch)}
+                {...watch}
+                className="flex size-8 items-center justify-center rounded-full"
+              >
+                <span
+                  className="block size-6 rounded-[50%]"
+                  style={{ background: colorSwatch(swatch), boxShadow: swatch === color ? "0 0 0 3px var(--color-composer), 0 0 0 4px color-mix(in srgb, var(--color-ink) 24%, transparent)" : undefined }}
+                />
+              </Pressable>
+            ))}
           </div>
-        </SettingsGroup>
-        <SettingsGroup label={t("botPanel.avatar.body")}>
-          <div className={SIMPLE_CARD}>
-            <BodyGrid color={color} selected={bodyId} onPick={pickBody} onPointerLeave={rest} onBlur={rest} {...watch} />
-          </div>
-        </SettingsGroup>
-        <SettingsGroup label={t("botPanel.avatar.item")}>
-          <div className={SIMPLE_CARD}>
-            <LookGrid color={color} selected={lookId} onPick={pickLook} onPointerLeave={rest} onBlur={rest} {...watch} />
-          </div>
-        </SettingsGroup>
+        </Card>
+        <Card label={t("botPanel.avatar.body")}>
+          <BodyGrid color={color} selected={bodyId} onPick={pickBody} onPointerLeave={rest} onBlur={rest} {...watch} />
+        </Card>
+        <Card label={t("botPanel.avatar.item")}>
+          <LookGrid color={color} selected={lookId} onPick={pickLook} onPointerLeave={rest} onBlur={rest} {...watch} />
+        </Card>
         <NewBotDevice device={device} disabled={creating} onChange={setDevice} />
         {error && <p role="alert" data-create-bot-error="" className="sticky -bottom-2 z-1 m-0 -mb-2 bg-app px-2.5 pb-2 pt-1 text-[13px] leading-[18px] text-danger drawer:bg-(--window-page) drawer:px-4">{error}</p>}
       </SettingsLook>

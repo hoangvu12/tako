@@ -46,8 +46,8 @@ const CUT_OFF = `[...document.querySelectorAll("[data-sheet], [data-sheet] *")].
   return !el.closest("[aria-hidden]") && el.clientWidth > 1 && (el.matches("[data-sheet]") || /hidden|clip/.test(style.overflowX)) && el.scrollWidth > el.clientWidth + 1;
 }).map((el) => el.getAttribute("aria-label") ?? el.textContent ?? el.tagName)`;
 const HARD_TO_TOUCH = `[...document.querySelectorAll("[data-sheet] :is(button, [data-stop-slider])")].filter((el) => {
-  const reach = (side) => Math.max((el.closest("label") ?? el).getBoundingClientRect()[side], parseFloat(getComputedStyle(el, "::before")[side]) || 0);
-  return reach("height") < 43.5;
+  const reach = (side) => Math.max((el.closest("label") ?? el).getBoundingClientRect()[side], ...["::before", "::after"].map((reaching) => parseFloat(getComputedStyle(el, reaching)[side]) || 0));
+  return el.checkVisibility() && reach("height") < 43.5;
 }).map((el) => el.getAttribute("aria-label") ?? el.textContent ?? el.dataset.stopSlider)`;
 const UNMARKED_FOCUS = `[...document.querySelectorAll("[data-forced=focus] button")].filter((el) => getComputedStyle(el).outlineStyle === "none").map((el) => el.getAttribute("aria-label") ?? el.textContent)`;
 const FAINTER_THAN_HOVER = `[...document.querySelectorAll("[data-line]")].filter((line) => {

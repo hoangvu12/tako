@@ -46,16 +46,16 @@ export function InboxRowItem({ row, now, onOpen, onAction }: {
         <span className="min-w-0 flex-1 space-y-px">
           <span className="flex items-baseline gap-1.5">
             <span data-inbox-from className="min-w-0 shrink truncate font-semibold">{sender}</span>
-            {place && <span data-inbox-place className="min-w-0 flex-1 truncate text-[12px] font-normal text-ink-tertiary">{place}</span>}
-            <span className="ms-auto shrink-0 ps-1 text-[11px] font-normal tabular-nums text-ink-tertiary group-focus-within:invisible group-hover:invisible">{threadUpdatedLabel(row.at, now)}</span>
+            {place && <span data-inbox-place className="min-w-0 flex-1 truncate text-small font-normal text-ink-tertiary">{place}</span>}
+            <span className="ms-auto shrink-0 ps-1 text-note font-normal tabular-nums text-ink-tertiary group-focus-within:invisible group-hover:invisible">{threadUpdatedLabel(row.at, now)}</span>
           </span>
-          <span data-inbox-subject className={cn("block truncate text-[13px] font-semibold", unreadish ? "text-ink" : "text-ink-secondary")}>{headline}</span>
+          <span data-inbox-subject className={cn("block truncate text-label font-semibold", unreadish ? "text-ink" : "text-ink-secondary")}>{headline}</span>
           {choices ? (
-            <span data-inbox-choices className="flex min-w-0 items-center gap-1.5 text-[12px] font-normal text-ink-secondary">
+            <span data-inbox-choices className="flex min-w-0 items-center gap-1.5 text-small font-normal text-ink-secondary">
               <Split size={12} aria-hidden="true" className="shrink-0 rotate-180 text-warning" />
               <span className="min-w-0 truncate">{choices}</span>
             </span>
-          ) : snippet && <span className="block truncate text-[12px] font-normal text-ink-tertiary">{snippet}</span>}
+          ) : snippet && <span className="block truncate text-small font-normal text-ink-tertiary">{snippet}</span>}
         </span>
       </Pressable>
       <span className="absolute right-1.5 top-1.5 hidden items-center gap-0.5 rounded-md bg-raised group-focus-within:flex group-hover:flex">

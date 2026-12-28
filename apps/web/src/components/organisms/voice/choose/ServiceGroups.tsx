@@ -12,18 +12,18 @@ import { Button } from "@/components/atoms/Button";
 import { RadioGroup, RadioMark, RadioRow } from "@/components/atoms/Radio";
 import { TextButton } from "@/components/atoms/TextButton";
 import { askConfirm } from "@/components/molecules/ConfirmDialog";
-import { rowCls } from "@/components/molecules/ListRows";
+import { rowCls } from "@/components/molecules/Row";
 import { usePresetChanges } from "@/components/organisms/voice/presets/preset-calls";
-import { SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
 import { SteadyLabel } from "@/components/atoms/SteadyLabel";
 import { GetKeyLink, KeyForm, SavedKey, useKeyEntry } from "@/components/organisms/keys/KeyBox";
 import { CutOnDesktop, Warning } from "./ModelRow";
+import { Card, RowSection, Rows } from "@/components/molecules/RowGroup";
 import {
   choiceOf, removeServiceKey, removeTakoAgent, serviceName, stopTakingCalls,
   takeCallsWith, takeCallsWithChosenAgent, useVoiceSettings, type AgentChoice, type CallChoice, type KeyedServiceId, type OwnAgents,
 } from "./services";
 
-export const QUIET_NOTE = "text-[13px] leading-[18px] text-ink-secondary";
+export const QUIET_NOTE = "text-label text-ink-secondary";
 const ELEVENLABS_AGENTS = "https://elevenlabs.io/app/agents";
 
 export const Done = ({ children }: { children: ReactNode }) => <><CircleCheck size={13} fill="currentColor" aria-hidden="true" className="text-success" />{children}</>;
@@ -33,7 +33,7 @@ export function PageHead({ id, mark, title, line }: { id: string; mark: ReactNod
     <div data-voice-page={id} className="flex items-center gap-3.5 px-3">
       {mark}
       <div className="min-w-0">
-        <h3 title={title} className="m-0 truncate text-[17px] font-medium leading-6 text-ink">{title}</h3>
+        <h3 title={title} className="m-0 truncate text-title font-medium leading-6 text-ink">{title}</h3>
         <p className={cn("m-0", QUIET_NOTE)}>{line}</p>
       </div>
     </div>
@@ -55,29 +55,27 @@ export function KeyGroup({ service, agentStays, startsFocused = false, onItsWay 
   if (editing) keyWasTypedHere.current = true;
   if (!service.configured) leadWasShownHere.current = true;
   return (
-    <SettingsGroup label={t("voice.settings.key")} block="voice-key" actions={leadWasShownHere.current && <span className={QUIET_NOTE}>{t("voice.services.lead")}</span>}
+    <Card label={t("voice.settings.key")} data-settings-block="voice-key" action={leadWasShownHere.current && <span className={QUIET_NOTE}>{t("voice.services.lead")}</span>}
       footnote={keyWasTypedHere.current && (
-        <span className="flex min-h-5 flex-wrap content-start items-center gap-x-2 text-[13px] leading-[18px] max-sm:min-h-[42px]">
-          {entry.problem && <span role="alert" className="flex items-center gap-1.5 text-danger"><CircleAlert size={13} fill="currentColor" aria-hidden="true" />{entry.problem}</span>}
-          {(!entry.problem || entry.refusedByService) && <GetKeyLink id={service.id} />}
-        </span>
+      <span className="flex min-h-5 flex-wrap content-start items-center gap-x-2 text-label max-sm:min-h-[42px]">
+        {entry.problem && <span role="alert" className="flex items-center gap-1.5 text-danger"><CircleAlert size={13} fill="currentColor" aria-hidden="true" />{entry.problem}</span>}
+        {(!entry.problem || entry.refusedByService) && <GetKeyLink id={service.id} />}
+      </span>
       )}>
-      <SettingsRows>
-        <div className={cn(rowCls, "min-h-[52px]")}>
-          {editing ? (
-            <KeyForm id={service.id} entry={entry} action={t("voice.key.save")} busyAction={t("voice.key.checking")} autoFocus={replacing || startsFocused}>
-              {replacing && <Button size="card" onClick={() => setReplacing(false)}>{t("voice.key.cancel")}</Button>}
-            </KeyForm>
-          ) : (
-            <>
-              <SavedKey last4={service.last4} className={cn("flex-1 ps-0.5", keyWasTypedHere.current && "min-h-9 touch:min-h-11")} />
-              <Button size="row" data-voice-key-replace="" onClick={() => setReplacing(true)}>{t("settings.voice.keyReplace")}</Button>
-              <Button size="row" data-voice-key-remove="" onClick={() => void remove()}>{t("settings.voice.keyRemove")}</Button>
-            </>
-          )}
-        </div>
-      </SettingsRows>
-    </SettingsGroup>
+      <div className={cn(rowCls, "min-h-[52px]")}>
+        {editing ? (
+          <KeyForm id={service.id} entry={entry} action={t("voice.key.save")} busyAction={t("voice.key.checking")} autoFocus={replacing || startsFocused}>
+            {replacing && <Button size="card" onClick={() => setReplacing(false)}>{t("voice.key.cancel")}</Button>}
+          </KeyForm>
+        ) : (
+          <>
+            <SavedKey last4={service.last4} className={cn("flex-1 ps-0.5", keyWasTypedHere.current && "min-h-9 touch:min-h-11")} />
+            <Button size="row" data-voice-key-replace="" onClick={() => setReplacing(true)}>{t("settings.voice.keyReplace")}</Button>
+            <Button size="row" data-voice-key-remove="" onClick={() => void remove()}>{t("settings.voice.keyRemove")}</Button>
+          </>
+        )}
+      </div>
+    </Card>
   );
 }
 
@@ -103,8 +101,8 @@ export function UseGroup({ inUse, worksNow = true, action, actions, busy, blocke
   const SIZE = cn("tabular-nums", QUIET_NOTE), SAID = cn("flex items-center gap-1.5", QUIET_NOTE);
   const roomFor = (word: string) => <span data-word={word} className="before:content-[attr(data-word)]" />;
   return (
-    <SettingsGroup label={t("voice.presets.theCall")} block="voice-use-calls" footnote={footnote}
-      actions={(
+    <RowSection label={t("voice.presets.theCall")} data-settings-block="voice-use-calls" footnote={footnote}
+      action={(
         <span data-voice-use="calls" data-in-use={shownInUse ? "" : undefined} className="ms-auto flex min-h-8 min-w-0 flex-wrap items-center justify-end gap-2">
           <span className="grid min-w-0 justify-items-end">
             <span className={LAYER}>
@@ -122,8 +120,8 @@ export function UseGroup({ inUse, worksNow = true, action, actions, busy, blocke
           </Button>
         </span>
       )}>
-      {rows.length > 0 && <SettingsRows>{rows}</SettingsRows>}
-    </SettingsGroup>
+      {rows.length > 0 && <Rows>{rows}</Rows>}
+    </RowSection>
   );
 }
 
@@ -238,7 +236,7 @@ export function ElevenLabsCalls({ state, own, onReadOwnAgain, takesCalls, partRo
       <div key={agentKey(agent)} data-voice-agent={agentKey(agent)} className={cn(rowCls, "relative min-h-[40px] gap-x-3 hover:bg-ink/[0.035] max-sm:flex-wrap")}>
         <RadioMark chosen={on} />
         <RadioRow value={agentKey(agent)} onClick={() => { if (on) pick(agent); }} className="min-w-0 flex-1 after:absolute after:inset-0 after:rounded-[inherit]">
-          <span className="block text-[13px] leading-[18px] tracking-[0.015em] text-ink">{title}</span>
+          <span className="block text-label tracking-[0.015em] text-ink">{title}</span>
           {sub && <span className={cn("block", QUIET_NOTE)}>{sub}</span>}
         </RadioRow>
         {end && <span className="relative shrink-0 max-sm:basis-full max-sm:ps-7">{end}</span>}
@@ -252,18 +250,18 @@ export function ElevenLabsCalls({ state, own, onReadOwnAgain, takesCalls, partRo
         onAct={() => void change(picked, () => turnCallsOn(picked))} onStop={() => void change(picked, stopTakingCalls)}
         rows={partRows}
         footnote={<span className="block min-h-[2lh]">{failing ? <Warning>{phoneApp() ? failing : <CutOnDesktop text={failing} lines={2} />}</Warning> : whereTheModelsAreSet}</span>} />
-      <SettingsGroup label={t("voice.settings.agent.title")} block="voice-agent" actions={<span className={QUIET_NOTE}>{t("voice.settings.agent.never")}</span>}
+      <RowSection label={t("voice.settings.agent.title")} data-settings-block="voice-agent" action={<span className={QUIET_NOTE}>{t("voice.settings.agent.never")}</span>}
         footnote={own && ("trouble" in own
           ? <span role="alert">{whyNot({ ok: false, reason: own.trouble }, TAKO_AGENT_NAME)} <TextButton look="accent" size="inline" onClick={onReadOwnAgain}>{t("common.tryAgain")}</TextButton></span>
           : yours.length === 0 && t("voice.settings.agent.noneOfYours"))}>
         <RadioGroup label={t("voice.settings.agent.title")} chooses="on-press" value={agentKey(picked)} disabled={busy} onValueChange={(key) => pick(choices.find((choice) => agentKey(choice) === key)!)} className="contents">
-          <SettingsRows>
+          <Rows>
             {radio(TAKO, t("voice.settings.agent.tako"), t(takoThere ? "voice.settings.agent.takoAdded" : "voice.settings.agent.takoHint"),
               takoThere && <Button size="row" data-voice-agent-remove="" disabled={busy} onClick={() => void removeTako()}>{t("voice.settings.agent.remove")}</Button>)}
             {yours.map((agent) => radio({ whose: "own", id: agent.id }, agent.name))}
-          </SettingsRows>
+          </Rows>
         </RadioGroup>
-      </SettingsGroup>
+      </RowSection>
     </>
   );
 }

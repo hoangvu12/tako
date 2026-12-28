@@ -7,13 +7,14 @@ import { activeLocale, t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { Button } from "@/components/atoms/Button";
 import { Pressable } from "@/components/atoms/Pressable";
-import { rowCls, RowText, useSubPage } from "@/components/molecules/ListRows";
-import { SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
+import { rowArrowCls, rowCls, RowText } from "@/components/molecules/Row";
+import { useSubPage } from "@/components/molecules/sub-page";
 import { Warning } from "@/components/organisms/voice/choose/ModelRow";
 import { PageHead, QUIET_NOTE } from "@/components/organisms/voice/choose/ServiceGroups";
 import { downloadSize, removeLocalVoice, removeModel, useLocalVoice, useModelsOnThisComputer, useVoiceSettings, type ModelOnThisComputer } from "@/components/organisms/voice/choose/services";
 import { languagesIn } from "./hearing-languages";
 import { rememberItWasRemoved } from "./part-list";
+import { Card } from "@/components/molecules/RowGroup";
 import { useVoicePresets } from "./presets";
 
 export const VOICE_FILES = "voice-files";
@@ -34,15 +35,13 @@ export function VoiceFilesOnThisComputer() {
   const { models, total } = useVoiceFiles();
   const count = models.length === 0 ? t("voice.files.none") : models.length === 1 ? t("voice.files.countOne", { size: downloadSize(total) }) : t("voice.files.count", { count: String(models.length), size: downloadSize(total) });
   return (
-    <SettingsGroup label={t("voice.local.name")} block="voice-files-open">
-      <SettingsRows>
-        <Pressable look="row" data-voice-files-open="" onClick={() => open(VOICE_FILES, t("settings.voice.title"))} className={cn(rowCls, "gap-x-3")}>
-          <span className={TILE}><HardDrive size={15} aria-hidden="true" /></span>
-          <RowText title={t("voice.settings.local.files")} hint={count} />
-          <ChevronRight size={14} aria-hidden="true" className="-me-0.5 shrink-0 text-ink-tertiary rtl:-scale-x-100" />
-        </Pressable>
-      </SettingsRows>
-    </SettingsGroup>
+    <Card label={t("voice.local.name")} data-settings-block="voice-files-open">
+      <Pressable look="row" data-voice-files-open="" onClick={() => open(VOICE_FILES, t("settings.voice.title"))} className={cn(rowCls, "gap-x-3")}>
+        <span className={TILE}><HardDrive size={15} aria-hidden="true" /></span>
+        <RowText title={t("voice.settings.local.files")} hint={count} />
+        <ChevronRight size={14} aria-hidden="true" className={cn(rowArrowCls, "rtl:-scale-x-100")} />
+      </Pressable>
+    </Card>
   );
 }
 
@@ -80,32 +79,30 @@ export function VoiceFilesPage() {
   };
   return (
     <>
-      <PageHead id={VOICE_FILES} mark={<span className="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-ink/[0.06] text-ink-secondary"><HardDrive size={20} aria-hidden="true" /></span>}
+      <PageHead id={VOICE_FILES} mark={<span className="flex size-10 shrink-0 items-center justify-center rounded-field bg-ink/[0.06] text-ink-secondary"><HardDrive size={20} aria-hidden="true" /></span>}
         title={t("voice.settings.local.files")} line={t("voice.files.line")} />
-      <SettingsGroup label={t("voice.local.downloaded")} block="voice-files" footnote={refusal ? <Warning>{refusal}</Warning> : total > 0 ? t("voice.files.note") : undefined}
-        actions={<span className={cn("flex min-h-[18px] shrink-0 items-center tabular-nums", QUIET_NOTE)}>{total > 0 && <span data-voice-files-total="">{t("voice.files.total", { size: downloadSize(total) })}</span>}</span>}>
-        <SettingsRows>
-          {models.map((model) => {
-            const size = downloadSize(bytesHere(model)), part = t(model.part === "hear" ? "voice.files.hears" : "voice.files.speaks", { size }), use = usedBy(model);
-            return (
-              <div key={model.id} data-voice-file={model.id} className={cn(rowCls, "gap-x-3")}>
-                <span className={TILE}>{model.part === "hear" ? <Mic size={15} aria-hidden="true" /> : <AudioLines size={15} aria-hidden="true" />}</span>
-                <RowText title={isOneOfSeveralFiles(model) ? t("voice.files.modelLanguage", { model: model.name, language: languagesIn(model, activeLocale()) }) : model.name}
-                  hint={use ? t("voice.files.partAndUse", { part, use }) : part} />
-                <Button size="row" data-voice-file-remove="" onClick={() => void remove(async () => { await removeModel(model.id); rememberItWasRemoved(model.id); })}>{t("voice.local.remove")}</Button>
-              </div>
-            );
-          })}
-          {program > 0 && (
-            <div data-voice-file="program" className={cn(rowCls, "gap-x-3")}>
-              <span className={TILE}><HardDrive size={15} aria-hidden="true" /></span>
-              <RowText title={t("voice.files.program")} hint={models.length > 0 ? t("voice.files.programNeeded", { size: downloadSize(program) }) : downloadSize(program)} />
-              {models.length === 0 && <Button size="row" data-voice-file-remove="" onClick={() => void remove(removeLocalVoice)}>{t("voice.local.remove")}</Button>}
+      <Card label={t("voice.local.downloaded")} data-settings-block="voice-files" footnote={refusal ? <Warning>{refusal}</Warning> : total > 0 ? t("voice.files.note") : undefined}
+        action={<span className={cn("flex min-h-[18px] shrink-0 items-center tabular-nums", QUIET_NOTE)}>{total > 0 && <span data-voice-files-total="">{t("voice.files.total", { size: downloadSize(total) })}</span>}</span>}>
+        {models.map((model) => {
+          const size = downloadSize(bytesHere(model)), part = t(model.part === "hear" ? "voice.files.hears" : "voice.files.speaks", { size }), use = usedBy(model);
+          return (
+            <div key={model.id} data-voice-file={model.id} className={cn(rowCls, "gap-x-3")}>
+              <span className={TILE}>{model.part === "hear" ? <Mic size={15} aria-hidden="true" /> : <AudioLines size={15} aria-hidden="true" />}</span>
+              <RowText title={isOneOfSeveralFiles(model) ? t("voice.files.modelLanguage", { model: model.name, language: languagesIn(model, activeLocale()) }) : model.name}
+                hint={use ? t("voice.files.partAndUse", { part, use }) : part} />
+              <Button size="row" data-voice-file-remove="" onClick={() => void remove(async () => { await removeModel(model.id); rememberItWasRemoved(model.id); })}>{t("voice.local.remove")}</Button>
             </div>
-          )}
-          {total === 0 && <p className={cn(rowCls, "m-0", QUIET_NOTE)}>{t("voice.files.none")}</p>}
-        </SettingsRows>
-      </SettingsGroup>
+          );
+        })}
+        {program > 0 && (
+          <div data-voice-file="program" className={cn(rowCls, "gap-x-3")}>
+            <span className={TILE}><HardDrive size={15} aria-hidden="true" /></span>
+            <RowText title={t("voice.files.program")} hint={models.length > 0 ? t("voice.files.programNeeded", { size: downloadSize(program) }) : downloadSize(program)} />
+            {models.length === 0 && <Button size="row" data-voice-file-remove="" onClick={() => void remove(removeLocalVoice)}>{t("voice.local.remove")}</Button>}
+          </div>
+        )}
+        {total === 0 && <p className={cn(rowCls, "m-0", QUIET_NOTE)}>{t("voice.files.none")}</p>}
+      </Card>
     </>
   );
 }

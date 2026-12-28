@@ -15,7 +15,9 @@ import { FilesPage } from "@/components/organisms/documents/FilesSection";
 import { useOpenDocument } from "@/components/organisms/documents/document-data";
 import { DocumentPage } from "@/components/organisms/documents/DocumentPage";
 import type { SimplePageId } from "./page-registry";
-import { Card, NoteRow, CheckRow, rowCls } from "@/components/molecules/rows";
+import { Card } from "@/components/molecules/RowGroup";
+import { NoteRow, rowCls } from "@/components/molecules/Row";
+import { CheckRow } from "@/components/molecules/ControlRows";
 import { MemoryList } from "./MemoryLibrary";
 import { useMemoryLibrary } from "./use-memory-library";
 

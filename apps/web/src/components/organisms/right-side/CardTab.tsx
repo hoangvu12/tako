@@ -5,7 +5,7 @@ import { useStore } from "@/state/store";
 import { Button } from "@/components/atoms/Button";
 import { ChatCardDetail } from "@/components/organisms/found-cards";
 import { useSendAsPerson } from "@/components/organisms/found-cards/use-send-as-person";
-import { Gone } from "@/components/molecules/Gone";
+import { Gone } from "@/components/molecules/EmptyNote";
 import type { TabOf } from "./tab-kinds";
 
 export function CardTab({ tab: { botId, threadId, messageId, itemId } }: { tab: TabOf<"card"> }) {

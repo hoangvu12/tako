@@ -3,7 +3,7 @@ import { useStore } from "@/state/store";
 import { activeLocale, t } from "@/lib/i18n";
 import { BotAvatar } from "@/components/atoms/Avatar";
 import { Switch } from "@/components/atoms/Switch";
-import { SettingRow } from "@/components/molecules/SettingsPrimitives";
+import { ItemRow } from "@/components/molecules/Row";
 import { Dropdown } from "@/components/molecules/Dropdown";
 import { ISLAND_SIZES, notchOf } from "../../../../../desktop/ambient-geometry.mjs";
 import { MOOD_EMOJI, moodOf } from "@/ambient/mood";
@@ -33,17 +33,17 @@ export function AmbientRows() {
     setState({ ...state, ...next });
     void bridge.set(next).then(setState, () => { setFailed(true); void bridge.prefs().then(setState, () => {}); });
   };
-  const problem = failed ? <div role="alert" className="text-danger">{t("settings.ambient.failed")}</div> : null;
+  const problem = failed && t("settings.ambient.failed");
   const island = state.platform === "darwin";
   const builtInScreen = state.displays.some((display) => display.internal);
   return (
     <>
-      {island && <SettingRow icon="laptop" title={t("settings.ambient.island.title")} subtitle={t("settings.ambient.island.subtitle")} message={problem}>
+      {island && <ItemRow icon="laptop" title={t("settings.ambient.island.title")} hint={t("settings.ambient.island.subtitle")} message={problem && <span role="alert" className="text-danger">{problem}</span>}>
         <Switch checked={state.island} aria-label={t("settings.ambient.island.title")} onCheckedChange={(on) => change({ island: on })} />
-      </SettingRow>}
+      </ItemRow>}
       {island && state.island && (
         <>
-          <SettingRow title={t("settings.ambient.size.title")} subtitle={t("settings.ambient.size.subtitle")}>
+          <ItemRow title={t("settings.ambient.size.title")} hint={t("settings.ambient.size.subtitle")}>
             <Dropdown
               data-settings-select="island-size"
               value={state.size}
@@ -51,15 +51,15 @@ export function AmbientRows() {
               options={SIZES.map((size) => ({ value: size, label: t(`settings.ambient.size.${size}`) }))}
               onValueChange={(size) => change({ size })}
             />
-          </SettingRow>
+          </ItemRow>
           <IslandPreviews size={state.size} />
         </>
       )}
-      <SettingRow icon="sparkle" title={t("settings.ambient.dock.title")} subtitle={t("settings.ambient.dock.subtitle")} message={island ? null : problem}>
+      <ItemRow icon="sparkle" title={t("settings.ambient.dock.title")} hint={t("settings.ambient.dock.subtitle")} message={!island && problem && <span role="alert" className="text-danger">{problem}</span>}>
         <Switch checked={state.dock} aria-label={t("settings.ambient.dock.title")} onCheckedChange={(on) => change({ dock: on })} />
-      </SettingRow>
+      </ItemRow>
       {(state.island || state.dock) && state.displays.length > 1 && (
-        <SettingRow title={t("settings.ambient.display.title")} subtitle={t(island ? "settings.ambient.display.subtitle" : "settings.ambient.display.dock")}>
+        <ItemRow title={t("settings.ambient.display.title")} hint={t(island ? "settings.ambient.display.subtitle" : "settings.ambient.display.dock")}>
           <Dropdown
             data-settings-select="ambient-display"
             value={state.display === "built-in" && !builtInScreen ? "main" : state.display}
@@ -67,7 +67,7 @@ export function AmbientRows() {
             options={DISPLAYS.filter((display) => display !== "built-in" || builtInScreen).map((display) => ({ value: display, label: t(`settings.ambient.display.${display}`) }))}
             onValueChange={(display) => change({ display })}
           />
-        </SettingRow>
+        </ItemRow>
       )}
     </>
   );
@@ -85,7 +85,7 @@ function IslandPreviews({ size }: { size: Size }) {
   const pill = { width: Math.round(s.pill * k), height: Math.round(s.pillHeight * k) };
   const mark = bot ? <BotAvatar bot={bot} size={tile} animated={false} trackPointer={false} /> : <span style={{ width: tile }} />;
   const face = <span aria-hidden className="leading-none" style={{ fontSize: Math.round(tile * 0.9) }}>{emoji}</span>;
-  const frame = "relative h-[84px] overflow-hidden rounded-[10px] border-[0.5px] border-transparent bg-inset";
+  const frame = "relative h-[84px] overflow-hidden rounded-field border-[0.5px] border-transparent bg-inset";
   return (
     <div data-ambient-preview="" aria-hidden className="grid grid-cols-2 gap-3 px-2 pt-1 pb-2.5 max-sm:grid-cols-1">
       <figure className="m-0 flex flex-col items-center gap-2">
@@ -93,16 +93,16 @@ function IslandPreviews({ size }: { size: Size }) {
           <div className="absolute left-1/2 top-0 -translate-x-1/2" style={{ width: notch.width, height: notch.height }}>
             <span className="absolute top-0 -left-2 size-2 bg-[radial-gradient(circle_farthest-side_at_0_100%,transparent_96%,#000_100%)]" />
             <span className="absolute top-0 -right-2 size-2 bg-[radial-gradient(circle_farthest-side_at_100%_100%,transparent_96%,#000_100%)]" />
-            <div className="flex size-full items-center justify-between rounded-b-[10px] bg-black px-2">{mark}{face}</div>
+            <div className="flex size-full items-center justify-between rounded-b-field bg-black px-2">{mark}{face}</div>
           </div>
         </div>
-        <figcaption className="text-[12px] leading-4 text-ink-secondary">{t("settings.ambient.preview.builtIn")}</figcaption>
+        <figcaption className="text-small text-ink-secondary">{t("settings.ambient.preview.builtIn")}</figcaption>
       </figure>
       <figure className="m-0 flex flex-col items-center gap-2">
         <div className={`${frame} w-full`}>
           <div className="absolute left-1/2 top-2 flex -translate-x-1/2 items-center justify-between rounded-full bg-black" style={{ width: pill.width, height: pill.height, paddingInline: Math.round((pill.height - tile) / 2) + 2 }}>{mark}{face}</div>
         </div>
-        <figcaption className="text-[12px] leading-4 text-ink-secondary">{t("settings.ambient.preview.external")}</figcaption>
+        <figcaption className="text-small text-ink-secondary">{t("settings.ambient.preview.external")}</figcaption>
       </figure>
     </div>
   );

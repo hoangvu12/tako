@@ -7,11 +7,14 @@ import { useScreenShared } from "@/state/server-data/screen-sharing";
 import type { WireDevice } from "../../../../../../packages/shared/device-link";
 import { TextField } from "@/components/atoms/TextField";
 import { BrowserGroup } from "@/components/organisms/settings/BrowserSettingsRows";
-import { FormDialog, FormField, NavRow, NoteRow, SwitchRow, useSubPage } from "@/components/molecules/ListRows";
+import { FormDialog, FormField } from "@/components/molecules/FormDialog";
+import { NavRow, NoteRow } from "@/components/molecules/Row";
+import { SwitchRow } from "@/components/molecules/ControlRows";
+import { useSubPage } from "@/components/molecules/sub-page";
 import { OnBotDevice } from "@/components/organisms/app-frame/OnBotDevice";
-import { SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
-import { ListNotRefreshed, UntilListed } from "@/components/molecules/UntilListed";
+import { Card, RowSection, Rows } from "@/components/molecules/RowGroup";
 import { Laptop } from "@/icons";
+import { NotRefreshed, UntilLoaded } from "@/components/molecules/LoadFailed";
 
 const PAGE = "device:";
 export const deviceOnPage = (page: string | undefined) => (page?.startsWith(PAGE) ? page.slice(PAGE.length) : undefined);
@@ -24,16 +27,14 @@ export function DevicesGroup() {
   const { open } = useSubPage();
   const listed = useDevices(), view = listed.value;
   return (
-    <SettingsGroup label={t("settings.devices.title")} hint={t("settings.devices.hint")} block="devices" actions={<ListNotRefreshed of={listed} />}>
-      <SettingsRows>
-        {!view && <UntilListed of={listed} />}
-        {view?.devices.map((device) => (
-          <NavRow key={device.id} data-device-row={device.id} icon={Laptop} title={device.name} hint={statusOf(device)}
-            value={device.alwaysOn ? t("settings.devices.alwaysOn") : undefined} onClick={() => open(`${PAGE}${device.id}`, device.name)} />
-        ))}
-        {view?.tailnet === false && <NoteRow>{t("settings.devices.noTailscale")}</NoteRow>}
-      </SettingsRows>
-    </SettingsGroup>
+    <Card label={t("settings.devices.title")} hint={t("settings.devices.hint")} data-settings-block="devices" action={<NotRefreshed of={listed} />}>
+      {!view && <UntilLoaded of={listed} lines={2} />}
+      {view?.devices.map((device) => (
+        <NavRow key={device.id} data-device-row={device.id} icon={Laptop} title={device.name} hint={statusOf(device)}
+          value={device.alwaysOn ? t("settings.devices.alwaysOn") : undefined} onClick={() => open(`${PAGE}${device.id}`, device.name)} />
+      ))}
+      {view?.tailnet === false && <NoteRow>{t("settings.devices.noTailscale")}</NoteRow>}
+    </Card>
   );
 }
 
@@ -41,9 +42,9 @@ export function DevicePage({ deviceId }: { deviceId: string }) {
   const { open } = useSubPage();
   const listed = useDevices(), saves = useDeviceSaves(deviceId);
   const device = listed.value?.devices.find(({ id }) => id === deviceId);
-  if (!listed.value) return <SettingsGroup block="device"><SettingsRows><UntilListed of={listed} /></SettingsRows></SettingsGroup>;
+  if (!listed.value) return <Card data-settings-block="device"><UntilLoaded of={listed} lines={2} /></Card>;
   if (!device) return null;
-  if (!device.online) return <SettingsGroup block="device"><SettingsRows><NoteRow>{statusOf(device)}</NoteRow></SettingsRows></SettingsGroup>;
+  if (!device.online) return <Card data-settings-block="device"><NoteRow>{statusOf(device)}</NoteRow></Card>;
 
   return (
     <>
@@ -63,18 +64,18 @@ function DeviceSettings({ device, saves, onRenamed }: {
   const [naming, setNaming] = useState(false);
   const { alwaysOnFailed } = saves;
   return (
-    <SettingsGroup block="device">
-      <SettingsRows>
+    <RowSection data-settings-block="device">
+      <Rows>
         <NavRow data-panel-row="device-name" title={t("settings.devices.name")} value={device.name} onClick={() => setNaming(true)} />
         <SwitchRow data-panel-row="device-always-on" title={t("settings.devices.alwaysOn")} hint={alwaysOnFailed ? <span role="alert" className="text-danger">{saveError(alwaysOnFailed)}</span> : t("settings.devices.alwaysOnHint")}
           checked={device.alwaysOn} onChange={() => void saves.setAlwaysOn(!device.alwaysOn)} />
         {device.platform === "win32" && <ShareScreenRow device={device} />}
-      </SettingsRows>
+      </Rows>
       <WindowPresence>{naming && (
         <NameDialog key="name" name={device.name} failed={saves.notRenamed} onClose={() => setNaming(false)}
           save={async (name) => { const isSaved = await saves.rename(name); if (isSaved) onRenamed(name); return isSaved; }} />
       )}</WindowPresence>
-    </SettingsGroup>
+    </RowSection>
   );
 }
 

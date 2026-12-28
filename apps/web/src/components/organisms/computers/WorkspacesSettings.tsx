@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { removePlace, usePlaces, type RailPlace } from "@/lib/places";
 import { canAddOwnServer, pageIsOnThisComputer } from "@/lib/place-setup";
@@ -7,9 +8,9 @@ import { Button } from "@/components/atoms/Button";
 import { Pressable } from "@/components/atoms/Pressable";
 import { askConfirm } from "@/components/molecules/ConfirmDialog";
 import { useWorkspacePlace } from "@/components/organisms/sidebar/DesktopWorkspaceSwitcher";
-import { NavRow, NoteRow } from "@/components/molecules/ListRows";
+import { NavRow, NoteRow, RowIcon, RowText, rowCls } from "@/components/molecules/Row";
+import { Card } from "@/components/molecules/RowGroup";
 import { Icon, type IconName } from "@/components/atoms/icons/Icon";
-import { SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
 
 export function kindWord(kind: RailPlace["kind"]): string {
   if (kind === "computer") return window.takoDesktop?.platform === "darwin" ? t("settings.docs.ws.thisMac") : t("settings.docs.ws.thisComputer");
@@ -32,20 +33,15 @@ function WorkspaceRow({ place, onOpen, onRemove, busy }: { place: RailPlace; onO
   const title = placeTitle(place.name, kind);
   const body = (
     <>
-      <span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center">
-        <Icon name={KIND_ICON[place.kind]} size={15} className="text-ink-secondary" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span data-row-title="" className="block truncate text-label text-ink" title={title === place.name ? undefined : place.name}>{title}</span>
-        {title !== kind && <span data-row-hint="" className="block truncate text-small text-ink-secondary">{kind}</span>}
-      </span>
+      <RowIcon icon={KIND_ICON[place.kind]} />
+      <RowText title={<span title={title === place.name ? undefined : place.name}>{title}</span>} hint={title !== kind && kind} />
     </>
   );
   const status = current
     ? <span data-workspace-current="" className="flex h-7 shrink-0 items-center gap-1 text-label text-ink-secondary max-sm:text-lead"><Icon name="check" size={12} />{t("connectedWorkspaces.current")}</span>
     : <span aria-hidden="true" className="flex h-7 shrink-0 items-center rounded-full bg-fill px-3 text-label text-ink max-sm:text-lead">{t("connectedWorkspaces.switch")}</span>;
   return (
-    <div data-workspace={place.kind} className="relative flex min-h-12 min-w-0 items-center gap-4 px-2.5 py-[9px]">
+    <div data-workspace={place.kind} className={cn(rowCls, "relative")}>
       {current
         ? <div className="flex min-w-0 flex-1 items-center gap-4" aria-current="true">{body}</div>
         : <Pressable disabled={busy} onClick={onOpen} aria-label={t("settings.s2.servers.switchTo", { name: title })}
@@ -97,15 +93,13 @@ export function WorkspacesGroup({ onAdd }: { onAdd: () => void }) {
   };
 
   return (
-    <SettingsGroup label={t("settings.docs.ws.title")} hint={places.length > 1 && t("settings.docs.ws.hint")} block="workspaces">
-      <SettingsRows>
-        {places.map((place) => (
-          <WorkspaceRow key={place.id} place={place} busy={busy} onOpen={() => open(place)}
-            onRemove={place.forget ? () => void remove(place) : undefined} />
-        ))}
-        {canAddOwnServer() && <NavRow data-settings-open="add-workspace" icon={Plus} title={t("settings.docs.ws.add")} hint={t("settings.docs.ws.addHint")} onClick={onAdd} />}
-        {(error || here.error) && <NoteRow tone="danger">{error || here.error}</NoteRow>}
-      </SettingsRows>
-    </SettingsGroup>
+    <Card label={t("settings.docs.ws.title")} hint={places.length > 1 && t("settings.docs.ws.hint")} data-settings-block="workspaces">
+      {places.map((place) => (
+        <WorkspaceRow key={place.id} place={place} busy={busy} onOpen={() => open(place)}
+          onRemove={place.forget ? () => void remove(place) : undefined} />
+      ))}
+      {canAddOwnServer() && <NavRow data-settings-open="add-workspace" icon={Plus} title={t("settings.docs.ws.add")} hint={t("settings.docs.ws.addHint")} onClick={onAdd} />}
+      {(error || here.error) && <NoteRow tone="danger">{error || here.error}</NoteRow>}
+    </Card>
   );
 }

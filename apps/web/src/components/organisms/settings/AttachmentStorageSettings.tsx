@@ -4,10 +4,9 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useAttachmentStorage, useClearAttachments } from "@/state/server-data/storage";
 import { Button } from "@/components/atoms/Button";
-import { NotRefreshed } from "@/components/molecules/NotRefreshed";
-import { SettingRow } from "@/components/molecules/SettingsPrimitives";
-import { LoadFailedRow } from "@/components/molecules/LoadFailedRow";
+import { ItemRow } from "@/components/molecules/Row";
 import { friendlyError } from "@/lib/plain-error";
+import { LoadFailed, NotRefreshed } from "@/components/molecules/LoadFailed";
 
 const size = (bytes: number) => bytes === 0 || bytes >= 1024 * 1024 ? `${Math.round(bytes / (1024 * 1024))} MB` : `${Math.ceil(bytes / 1024)} KB`;
 
@@ -17,7 +16,7 @@ export function AttachmentStorageSettings() {
   const [confirming, setConfirming] = useState(false);
   const [result, setResult] = useState<{ kind: "success" | "error"; message: string } | null>(null);
 
-  if (!usage && storage.failed) return <LoadFailedRow text={t("common.loadFailed")} onRetry={() => void storage.askAgain()} />;
+  if (!usage && storage.failed) return <LoadFailed askAgain={storage.askAgain} />;
 
   const clear = async () => {
     setResult(null);
@@ -30,9 +29,9 @@ export function AttachmentStorageSettings() {
   };
 
   return (
-    <SettingRow
+    <ItemRow
       title={usage ? t("settings.attachments.used", { used: size(usage.usedBytes), max: size(usage.maxBytes) }) : t("common.checking")}
-      subtitle={confirming ? `${t("settings.attachments.stays")} ${t("settings.attachments.confirmText")}` : t("settings.attachments.help")}
+      hint={confirming ? `${t("settings.attachments.stays")} ${t("settings.attachments.confirmText")}` : t("settings.attachments.help")}
       message={result && <span role={result.kind === "error" ? "alert" : "status"} className={cn("block", result.kind === "error" ? "text-danger" : "text-ink-secondary")}>
         {result.message}
       </span>}
@@ -44,6 +43,6 @@ export function AttachmentStorageSettings() {
           <Button size="row" look="danger" busy={isClearing} busyLabel={t("settings.attachments.clearing")} onClick={() => void clear()}>{t("settings.attachments.confirm")}</Button>
         </> : <Button size="row" disabled={!usage} onClick={() => { setResult(null); setConfirming(true); }}>{t("settings.attachments.clear")}</Button>}
       </div>
-    </SettingRow>
+    </ItemRow>
   );
 }

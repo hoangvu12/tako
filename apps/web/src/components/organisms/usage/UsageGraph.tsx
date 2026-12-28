@@ -15,9 +15,8 @@ import { useDailyUsage } from "@/state/server-data/usage";
 import { useStore, type Bot } from "@/state/store";
 import { BotAvatar } from "@/components/atoms/Avatar";
 import { DevicesHeard } from "@/components/organisms/computers/DevicesHeard";
-import { NotRefreshed } from "@/components/molecules/NotRefreshed";
-import { Card as RowsCard } from "@/components/molecules/ListRows";
-import { LoadFailedRow } from "@/components/molecules/LoadFailedRow";
+import { Card as RowsCard } from "@/components/molecules/RowGroup";
+import { LoadFailed, NotRefreshed } from "@/components/molecules/LoadFailed";
 
 const DAYS = 14;
 const H = 168;
@@ -67,7 +66,7 @@ function SeriesMark({ bot, color }: { bot: Bot | undefined; color: string }) {
 }
 
 const legendCls = "m-0 mt-2 flex min-h-5 list-none flex-wrap gap-x-4 gap-y-1.5 p-0 pb-1";
-const legendItemCls = "flex min-w-0 items-center gap-1.5 text-[12px] leading-4 text-ink-secondary";
+const legendItemCls = "flex min-w-0 items-center gap-1.5 text-small text-ink-secondary";
 const legendNameCls = "max-w-[10rem] truncate";
 const nameOf = (one: DailyUsageSeries) => (one.botId ? one.name : t("usage.graph.other", { count: String(one.bots ?? 0) }));
 
@@ -101,7 +100,7 @@ export function UsageGraph() {
   const amount = (value: number) => (report?.basis === "tokens" ? formatTokens(Math.round(value)) : formatCost(value));
   const action = (
     <>
-      {report && report.total > 0 && <><DevicesHeard of={report} /><span className="-my-px shrink-0 tabular-nums text-ink-secondary">{t("usage.graph.total", { amount: amount(report.total) })}</span></>}
+      {report && report.total > 0 && <><DevicesHeard of={report} /><span className="-my-px shrink-0 tabular-nums text-(length:--row-value-size,13px)/(--row-value-line,18px) text-ink-secondary">{t("usage.graph.total", { amount: amount(report.total) })}</span></>}
       <NotRefreshed of={daily} />
     </>
   );
@@ -109,7 +108,7 @@ export function UsageGraph() {
   if (!report && daily.failed) {
     return (
       <RowsCard label={t("usage.graph.title")} data-settings-block="usage-graph">
-        <LoadFailedRow text={t("usage.graph.failed")} onRetry={() => void daily.askAgain()} />
+        <LoadFailed askAgain={daily.askAgain}>{t("usage.graph.failed")}</LoadFailed>
       </RowsCard>
     );
   }
@@ -170,11 +169,11 @@ export function UsageGraph() {
             {ticks.map((tick) => (
               <g key={tick}>
                 <line x1={PAD.left} x2={w - PAD.right} y1={y(tick)} y2={y(tick)} className="stroke-ink/[0.07]" strokeDasharray={tick === 0 ? undefined : "2 3"} />
-                {!empty && <text x={PAD.left - 8} y={y(tick)} dy="0.32em" textAnchor="end" className="fill-ink-tertiary text-[11px] tabular-nums">{tickLabel(tick)}</text>}
+                {!empty && <text x={PAD.left - 8} y={y(tick)} dy="0.32em" textAnchor="end" className="fill-ink-tertiary text-note tabular-nums">{tickLabel(tick)}</text>}
               </g>
             ))}
             {days.map((day, i) => (i % every === 0 || i === days.length - 1) && (i === days.length - 1 || days.length - 1 - i >= every) ? (
-              <text key={day} x={x(i)} y={H - 6} textAnchor={i === 0 ? "start" : i === days.length - 1 ? "end" : "middle"} className="fill-ink-tertiary text-[11px]">
+              <text key={day} x={x(i)} y={H - 6} textAnchor={i === 0 ? "start" : i === days.length - 1 ? "end" : "middle"} className="fill-ink-tertiary text-note">
                 {i === days.length - 1 ? t("usage.graph.today") : shortDay(day)}
               </text>
             ) : null)}
@@ -200,13 +199,13 @@ export function UsageGraph() {
             )}
           </svg>
           {empty && (
-            <p className="pointer-events-none absolute inset-x-0 top-1/2 m-0 -translate-y-1/2 px-6 text-center text-[13px] leading-[18px] text-ink-secondary">{nothing}</p>
+            <p className="pointer-events-none absolute inset-x-0 top-1/2 m-0 -translate-y-1/2 px-6 text-center text-label text-ink-secondary">{nothing}</p>
           )}
           <p className="sr-only" aria-live="polite">
             {at !== null ? `${longDay(days[at]!)}: ${t("usage.graph.dayTotal", { amount: amount(report.totals[at] ?? 0) })}. ${shown.map(({ one }) => `${nameOf(one)} ${amount(one.values[at] ?? 0)}`).join(", ")}` : ""}
           </p>
           {at !== null && (
-            <div aria-hidden="true" data-usage-tip="" className="pointer-events-none absolute top-0 z-10 rounded-[10px] bg-menu px-2.5 py-2 text-[12px] leading-4 shadow-[0_10px_28px_-10px_rgb(0_0_0/0.28)]"
+            <div aria-hidden="true" data-usage-tip="" className="pointer-events-none absolute top-0 z-10 rounded-field bg-menu px-2.5 py-2 text-small shadow-[0_10px_28px_-10px_rgb(0_0_0/0.28)]"
               style={{ left: tipLeft, width: tipW }}>
               <div className="flex items-baseline justify-between gap-2">
                 <span className="text-ink-secondary">{longDay(days[at]!)}</span>

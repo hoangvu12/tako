@@ -28,7 +28,6 @@ export function tregVerdict(result: { ok?: unknown; balanceUsd?: unknown; messag
 
 export interface KeyCheck { ok: boolean; text: string; answer: KeyCheckAnswer }
 
-/** Tests the saved key, or `draft`'s key before it is saved (sealed for this server, never kept). */
 export async function checkKey(provider: TestableProvider, draft?: { key: string; url?: string; model?: string }, request = api): Promise<KeyCheck> {
   const extra = { ...(draft?.url ? { url: draft.url } : {}), ...(draft?.model ? { model: draft.model } : {}) };
   const answer = draft?.key

@@ -5,7 +5,7 @@ import { nextRename } from "@/lib/rename";
 import { useDesignSaves } from "@/state/server-data/designs";
 import type { DesignSummary } from "../../../../../../packages/shared/design/design";
 import { TextField } from "@/components/atoms/TextField";
-import { FormDialog, FormField } from "@/components/molecules/ListRows";
+import { FormDialog, FormField } from "@/components/molecules/FormDialog";
 import { ConfirmDialog } from "@/components/molecules/ConfirmDialog";
 
 const IDLE = { busy: false, error: "" };

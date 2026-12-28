@@ -567,7 +567,7 @@ describe("the Library", () => {
   it("sits on top of the Advanced tab as a Library section, Grok's centred empty line until the bot makes something, with no View all", () => {
     const rendered = librarySection(makeBot());
     expect(rendered.html).toContain('data-panel-card="library"');
-    expect(rendered.html).not.toContain("data-panel-card-surface");
+    expect(rendered.html).not.toContain("data-rows");
     expect(rendered.html).toContain(">Pages, files, and apps this bot makes in this conversation show up here. For one from an earlier conversation, ask Scout or search with Ctrl+K.<");
     expect(has(rendered, "data-panel-page", "library")).toBe(false);
   });

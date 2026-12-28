@@ -4,7 +4,7 @@ import type { LocaleKey } from "@/locales";
 import { CornerDownRight } from "@/icons";
 import { Button } from "@/components/atoms/Button";
 import { askConfirm } from "@/components/molecules/ConfirmDialog";
-import { ItemRow } from "@/components/molecules/ListRows";
+import { ItemRow } from "@/components/molecules/Row";
 import { cn } from "@/lib/cn";
 
 type StateWord = "inUse" | "running" | "restarting" | "removing" | "stopped" | "paused" | "attention";

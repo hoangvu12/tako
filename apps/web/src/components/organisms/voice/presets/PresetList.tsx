@@ -7,14 +7,14 @@ import { t } from "@/lib/i18n";
 import { phoneApp } from "@/lib/store-app";
 import { Badge } from "@/components/atoms/Badge";
 import { Pressable } from "@/components/atoms/Pressable";
-import { rowCls, RowText } from "@/components/molecules/ListRows";
-import { SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
+import { rowArrowCls, rowCls, RowText } from "@/components/molecules/Row";
 import { ServiceTile } from "@/components/organisms/voice/choose/ServiceLogo";
 import { Warning } from "@/components/organisms/voice/choose/ModelRow";
 import { NEW_PRESET, startNewPreset } from "./draft";
+import { Card } from "@/components/molecules/RowGroup";
 import { downloadOf, hasItsKey, nameOf, partsLine, serviceOf } from "./presets";
 
-const NOTE = "text-[13px] leading-[18px] text-ink-secondary";
+const NOTE = "text-label text-ink-secondary";
 const ROW = cn(rowCls, "gap-x-3");
 
 function State({ done, children }: { done?: boolean; children: ReactNode }) {
@@ -30,7 +30,7 @@ const InUse = () => <State done>{t("voice.use.title")}</State>;
 
 const TextThenState = ({ children }: { children: ReactNode }) => <span className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 max-sm:grid-cols-1 max-sm:gap-y-1">{children}</span>;
 
-const Arrow = () => <ChevronRight size={14} aria-hidden="true" className="-me-0.5 shrink-0 text-ink-tertiary rtl:-scale-x-100" />;
+const Arrow = () => <ChevronRight size={14} aria-hidden="true" className={cn(rowArrowCls, "rtl:-scale-x-100")} />;
 
 const secondLineOf = (preset: WirePreset, trouble: string | null) => (trouble
   ? <span className="flex flex-wrap items-center gap-x-2 max-sm:flex-col max-sm:items-start"><span className="min-w-0">{partsLine(preset)}</span><span data-preset-trouble="" className="shrink-0"><Warning>{trouble}</Warning></span></span>
@@ -82,21 +82,17 @@ export function PresetList({ presets, troubleInUse, onOpen }: { presets: VoicePr
   const noneInUse = presets.inUse === null && <span data-voice-none-in-use="">{t("voice.presets.noneInUse")}</span>;
   return (
     <>
-      <SettingsGroup label={t("voice.services.calls")} block="voice-presets" {...(phoneApp() ? { footnote: <>{lead} {noneInUse}</> } : { actions: <span className={NOTE}>{lead}</span>, footnote: noneInUse })}>
-        <SettingsRows>
-          {presets.builtIn.map((preset) => <BuiltInRow key={preset.id} preset={preset} inUse={presets.inUse === preset.id} trouble={troubleOf(preset)} onOpen={() => onOpen(serviceOf(preset))} />)}
-        </SettingsRows>
-      </SettingsGroup>
-      <SettingsGroup label={t("voice.presets.yours")} block="voice-presets-own">
-        <SettingsRows>
-          {presets.own.map((preset) => <OwnRow key={preset.id} preset={preset} inUse={presets.inUse === preset.id} trouble={troubleOf(preset)} onOpen={() => onOpen(preset.id)} />)}
-          <Pressable look="row" data-voice-new-preset="" onClick={() => { onOpen(NEW_PRESET); startNewPreset(presets); }} className={ROW}>
-            <span className="flex size-[30px] shrink-0 items-center justify-center rounded-lg border border-dashed border-ink/25 text-ink-secondary"><Plus size={16} aria-hidden="true" /></span>
-            <RowText title={t("voice.presets.new")} hint={t("voice.presets.newHint")} />
-            <Arrow />
-          </Pressable>
-        </SettingsRows>
-      </SettingsGroup>
+      <Card label={t("voice.services.calls")} data-settings-block="voice-presets" {...(phoneApp() ? { footnote: <>{lead} {noneInUse}</> } : { action: <span className={NOTE}>{lead}</span>, footnote: noneInUse })}>
+        {presets.builtIn.map((preset) => <BuiltInRow key={preset.id} preset={preset} inUse={presets.inUse === preset.id} trouble={troubleOf(preset)} onOpen={() => onOpen(serviceOf(preset))} />)}
+      </Card>
+      <Card label={t("voice.presets.yours")} data-settings-block="voice-presets-own">
+        {presets.own.map((preset) => <OwnRow key={preset.id} preset={preset} inUse={presets.inUse === preset.id} trouble={troubleOf(preset)} onOpen={() => onOpen(preset.id)} />)}
+        <Pressable look="row" data-voice-new-preset="" onClick={() => { onOpen(NEW_PRESET); startNewPreset(presets); }} className={ROW}>
+          <span className="flex size-[30px] shrink-0 items-center justify-center rounded-lg border border-dashed border-ink/25 text-ink-secondary"><Plus size={16} aria-hidden="true" /></span>
+          <RowText title={t("voice.presets.new")} hint={t("voice.presets.newHint")} />
+          <Arrow />
+        </Pressable>
+      </Card>
     </>
   );
 }

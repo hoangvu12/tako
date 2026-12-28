@@ -8,13 +8,14 @@ import type { LocaleKey } from "@/locales";
 import { isProfileEmail, PROFILE_EMAIL_MAX, PROFILE_NAME_MAX } from "../../../../../../packages/shared/person-profile";
 import { Camera } from "@/icons";
 import { askConfirm } from "@/components/molecules/ConfirmDialog";
-import { FormDialog, FormField } from "@/components/molecules/ListRows";
+import { FormDialog, FormField } from "@/components/molecules/FormDialog";
 import { FramedPicture, PhotoStep } from "@/components/molecules/PhotoStep";
 import { openProfilePhoto, storeProfilePhoto, UNTOUCHED_FRAMING, type ProfilePhoto } from "@/components/molecules/profile-photo";
 import { personFace, ProfileFace, profileInitials } from "@/components/organisms/sidebar/person-face";
 import { TextArea } from "@/components/atoms/TextArea";
 import { TextButton } from "@/components/atoms/TextButton";
 import { TextField } from "@/components/atoms/TextField";
+import { Problem } from "@/components/molecules/Problem";
 
 const ABOUT_ME_MAX = 24_000;
 const FACE_SIZE = 96;
@@ -45,7 +46,7 @@ function PhotoPicker({ saved, chosen, onPick, onRemove, problem }: {
       {(chosen || saved?.avatarUrl) && (
         <TextButton size="small" onClick={onRemove}>{t("settings.profile.avatar.remove")}</TextButton>
       )}
-      {problem && <p role="alert" className="m-0 text-center text-[12px] leading-4 text-danger">{t(problem)}</p>}
+      {problem && <Problem at="inline" className="text-center">{t(problem)}</Problem>}
     </div>
   );
 }
@@ -149,7 +150,7 @@ export function useProfileForm(onClose: () => void): ProfileForm {
               onValueChange={(email) => edit("email", email)} onBlur={() => setEmailLeft(true)}
               wrong={emailInvalid} aria-describedby={emailInvalid ? emailErrorId : undefined} placeholder="you@example.com" />
           </FormField>
-          {emailInvalid && <p id={emailErrorId} role="alert" className="m-0 px-2.5 text-[12px] leading-4 text-danger">{t("settings.profile.emailShape")}</p>}
+          {emailInvalid && <Problem id={emailErrorId}>{t("settings.profile.emailShape")}</Problem>}
         </div>
         <FormField label={t("settings.profile.forBots")}>
           <TextArea grows rows={6} maxRows={12} maxLength={ABOUT_ME_MAX} value={shown("aboutMe")} onValueChange={(aboutMe) => edit("aboutMe", aboutMe)} placeholder={t("settings.profile.forBots.example")} />

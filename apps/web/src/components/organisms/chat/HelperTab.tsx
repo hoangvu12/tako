@@ -8,7 +8,7 @@ import { useWindowInFront } from "@/state/thread-in-view";
 import { ChatView } from "./ChatView";
 import { OnBotDevice } from "@/components/organisms/app-frame/OnBotDevice";
 import { PreferThreadsOf } from "./ThreadRefs";
-import { Gone } from "@/components/molecules/Gone";
+import { Gone } from "@/components/molecules/EmptyNote";
 import { tabId, type TabOf } from "@/components/organisms/right-side/tab-kinds";
 
 export function HelperTab({ tab }: { tab: TabOf<"helper"> }) {

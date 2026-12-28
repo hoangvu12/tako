@@ -14,10 +14,14 @@ import { useAskForRoutines } from "@/state/server-data/routines";
 import { useStore, type Bot } from "@/state/store";
 import { useAutomationActions } from "./actions";
 import { Pressable } from "@/components/atoms/Pressable";
-import { Button } from "@/components/atoms/Button";
-import { BotSwitch, Card, NoteRow, PanelEmpty, rowCls, RowText } from "@/components/molecules/rows";
+import { Card } from "@/components/molecules/RowGroup";
+import { NoteRow, RowText, rowCls } from "@/components/molecules/Row";
+import { EmptyNote } from "@/components/molecules/EmptyNote";
 import { MissingDevicesLine } from "@/components/molecules/MissingDevicesLine";
 import { OffWhileOffline } from "@/components/organisms/app-frame/OfflineDevice";
+import { BotSwitch } from "@/components/molecules/BotSwitch";
+import { Problem } from "@/components/molecules/Problem";
+import { PageNotLoaded } from "@/components/molecules/LoadFailed";
 
 let lastFocusActedOn = 0;
 
@@ -68,7 +72,7 @@ export function BotRoutines({ bot, label = true }: { bot: Bot; label?: boolean }
           ? <RoutinesLoadFailed readFollowUps={readFollowUps} />
           : state.routinesLoadState === "ready"
             ? bot.deviceOffline ? null : missing.length ? <Card><MissingDevicesLine devices={missing} /></Card> : <Card label={heading} anchor="routines"><NoteRow>{t("botPanel.routines.none", { name: bot.name })}</NoteRow></Card>
-            : <PanelEmpty data-panel-empty="routines-loading">{t("botPanel.routines.loading")}</PanelEmpty>}
+            : <EmptyNote data-panel-empty="routines-loading">{t("botPanel.routines.loading")}</EmptyNote>}
         {page}
       </>
     );
@@ -120,23 +124,15 @@ function FollowUpRow({ item, color, onOpen }: { item: FollowUp; color: Bot["colo
           <BotSwitch color={color} checked aria-label={t("botPanel.followUp.cancel", { name: item.name })} onClick={cancel} className="relative z-[1]" />
         </OffWhileOffline>
       </div>
-      {error && <p role="alert" className="m-0 px-[var(--row-x,8px)] pb-1.5 text-[12px] leading-4 text-danger">{error}</p>}
+      <Problem at="row">{error}</Problem>
     </div>
   );
 }
 
 function RoutinesLoadFailed({ readFollowUps }: { readFollowUps: () => Promise<void> }) {
   const { ask } = useAskForRoutines();
-  const [trying, setTrying] = useState(false);
-  const retry = () => {
-    setTrying(true);
-    void Promise.all([ask(), readFollowUps()]).finally(() => setTrying(false));
-  };
   return (
-    <div role="alert" data-panel-empty="routines-error" className="flex flex-col items-center gap-2.5 px-4 py-4">
-      <p className="text-pretty text-center text-[13px] leading-[18px] tracking-[0.015em] text-ink/[0.56]">{t("botPanel.routines.loadError")}</p>
-      <Button size="row" busy={trying} onClick={retry}>{t("botPanel.routines.retry")}</Button>
-    </div>
+    <PageNotLoaded data-panel-empty="routines-error" askAgain={() => Promise.all([ask(), readFollowUps()])}>{t("botPanel.routines.loadError")}</PageNotLoaded>
   );
 }
 
@@ -162,7 +158,7 @@ function AutomationRow({ bot, automation, onOpen }: { bot: Bot; automation: Auto
           />
         </OffWhileOffline>
       </div>
-      {actions.error && <p role="alert" className="m-0 px-[var(--row-x,8px)] pb-1.5 text-[12px] leading-4 text-danger">{actions.error}</p>}
+      <Problem at="row">{actions.error}</Problem>
     </div>
   );
 }

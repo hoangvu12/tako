@@ -82,7 +82,7 @@ export function KeyForm({ id, entry, action, busyAction, autoFocus, buttonSize =
   children?: ReactNode;
 }) {
   const field = useId();
-  const label = t("voice.key.paste", { service: serviceName(id) });
+  const label = id === "own-server" ? t("voice.settings.key") : t("voice.key.paste", { service: serviceName(id) });
   return (
     <form data-voice-key={id} className={cn("flex min-h-9 w-full min-w-0 items-center gap-2", className)} onSubmit={(event) => { event.preventDefault(); if (entry.draft.trim()) entry.submit(); else document.getElementById(field)?.focus(); }}>
       <label htmlFor={field} className={cn(FIELD, fieldClassName, entry.refusedByService ? "bg-danger-wash" : "bg-field")}>

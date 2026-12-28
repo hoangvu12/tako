@@ -5,7 +5,7 @@ import { TriangleAlert } from "@/icons/index";
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
 import { Button } from "@/components/atoms/Button";
-import { SettingRow } from "@/components/molecules/SettingsPrimitives";
+import { ItemRow } from "@/components/molecules/Row";
 import { Dropdown, type DropdownOption } from "@/components/molecules/Dropdown";
 import { useModels, useVoiceSettings } from "./services";
 
@@ -70,7 +70,7 @@ export function ModelRow({ id, use, title: titleOnThePage, mark, row }: { id: Vo
   const [reading, setReading] = useState(false);
   const words = WORDS[use === "answering" && ONE_MODEL_HEARS_AND_SPEAKS[id] ? "whole" : use];
   const title = titleOnThePage ?? t(words.title);
-  const shown = row ?? (({ subtitle, children }: ModelRowParts) => <SettingRow title={title} subtitle={subtitle}>{children}</SettingRow>);
+  const shown = row ?? (({ subtitle, children }: ModelRowParts) => <ItemRow title={title} hint={subtitle}>{children}</ItemRow>);
   const readAgain = async () => {
     setReading(true);
     await askAgain();
@@ -82,7 +82,7 @@ export function ModelRow({ id, use, title: titleOnThePage, mark, row }: { id: Vo
   if ("setInAgent" in list) {
     return shown({
       subtitle: secondLine(t(words.hint)),
-      children: <span data-voice-model-set-in="" className="text-[13px] leading-[18px] text-ink-secondary">{t("voice.models.setIn", { agent: list.setInAgent.name })}</span>,
+      children: <span data-voice-model-set-in="" className="text-label text-ink-secondary">{t("voice.models.setIn", { agent: list.setInAgent.name })}</span>,
     });
   }
   const { models, inUse, dropped } = rowWith(list, voice?.models[id]?.[use]);

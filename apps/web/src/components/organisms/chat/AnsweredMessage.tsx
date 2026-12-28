@@ -1,9 +1,9 @@
-import { useQuotedMessage } from "@/state/server-data/quoted-messages";
+import { useQuotedMessage, type Quoted } from "@/state/server-data/quoted-messages";
 import type { Message } from "@/state/store";
 import { useChatRows } from "./chat-rows-context";
 import { ReplyQuote } from "./ReplyQuote";
 
-type Answered = Message | "coming" | undefined;
+type Answered = Quoted | undefined;
 
 export function useAnsweredMessage(threadId: string, message: Message, loaded: Message | undefined): Answered {
   const quoted = useQuotedMessage(threadId, message.replyToId, loaded);

@@ -14,7 +14,8 @@ import { chipNameAction, useFilePreview } from "@/components/organisms/attachmen
 import { shortcutInText } from "@/components/atoms/ShortcutHint";
 import { FileKindIcon } from "@/components/atoms/icons/FileKindIcon";
 import type { SimplePageId } from "./page-registry";
-import { Card, LabelAction, PanelEmpty } from "@/components/molecules/rows";
+import { Card, LabelAction } from "@/components/molecules/RowGroup";
+import { EmptyNote } from "@/components/molecules/EmptyNote";
 
 export interface LibraryItems {
   apps: Array<{ messageId: string; title: string }>;
@@ -46,7 +47,7 @@ export function libraryEmptyLine(bot: Bot, keyboard: boolean): string {
 
 function LibraryEmpty({ bot }: { bot: Bot }) {
   const keyboard = !useMediaQuery(TOUCH_ONLY);
-  return <PanelEmpty data-panel-empty="library">{libraryEmptyLine(bot, keyboard)}</PanelEmpty>;
+  return <EmptyNote data-panel-empty="library">{libraryEmptyLine(bot, keyboard)}</EmptyNote>;
 }
 
 const fileName = (path: string) => path.slice(Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1);

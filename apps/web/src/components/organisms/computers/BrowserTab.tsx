@@ -2,7 +2,7 @@ import { t } from "@/lib/i18n";
 import { currentTaskBot, useStore } from "@/state/store";
 import { LocalBrowserSection } from "./LocalBrowser";
 import { BotOnDevice } from "./BotOnDevice";
-import { Gone } from "@/components/molecules/Gone";
+import { Gone } from "@/components/molecules/EmptyNote";
 import type { TabOf } from "@/components/organisms/right-side/tab-kinds";
 
 export function BrowserTab({ tab }: { tab: TabOf<"browser"> }) {

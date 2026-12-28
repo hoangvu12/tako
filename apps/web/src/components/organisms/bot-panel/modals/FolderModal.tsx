@@ -8,7 +8,11 @@ import { RadioGroup } from "@/components/atoms/Radio";
 import { TextField } from "@/components/atoms/TextField";
 import { useDesktopCapabilities } from "@/components/organisms/app-frame/DesktopCapabilities";
 import { useWorkingFolder } from "@/components/organisms/bot-panel/AccessSection";
-import { Card, ChoiceRow, FormDialog, FormField, NoteRow, SheetPane } from "@/components/molecules/ListRows";
+import { Card } from "@/components/molecules/RowGroup";
+import { ChoiceRow } from "@/components/molecules/ControlRows";
+import { FormDialog, FormField } from "@/components/molecules/FormDialog";
+import { NoteRow } from "@/components/molecules/Row";
+import { SheetPane } from "@/components/molecules/SheetPane";
 
 export function FolderModal({ bot }: { bot: Bot; onClose: () => void }) {
   const { capabilities } = useDesktopCapabilities();

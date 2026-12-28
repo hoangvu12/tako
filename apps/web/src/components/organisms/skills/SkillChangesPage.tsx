@@ -11,9 +11,11 @@ import { useStore, type Bot } from "@/state/store";
 import { BotAvatar } from "@/components/atoms/Avatar";
 import { Button } from "@/components/atoms/Button";
 import { askConfirm } from "@/components/molecules/ConfirmDialog";
-import { Card, NoteRow, OpenRow } from "@/components/molecules/ListRows";
+import { Card } from "@/components/molecules/RowGroup";
+import { NoteRow, OpenRow } from "@/components/molecules/Row";
 import type { ChangedBy, SkillChange } from "../../../../../../packages/shared/app-skills";
-import { fileLabel, INSTRUCTIONS_FILE, UntilLoaded } from "./parts";
+import { fileLabel, INSTRUCTIONS_FILE } from "./parts";
+import { UntilLoaded } from "@/components/molecules/LoadFailed";
 
 const PAGE_END = "/changes";
 export const changesPageOf = (skill: string) => `${skill}${PAGE_END}`;
@@ -24,7 +26,7 @@ export function SkillChangesPage({ bot, name }: { bot: Bot; name: string }) {
   const saves = useSkillSaves(bot);
   return (
     <Card footnote={value?.changes.length ? t("appSkills.changes.kept") : undefined}>
-      {!value && <UntilLoaded failed={failed} askAgain={askAgain} />}
+      {!value && <UntilLoaded of={{ failed, askAgain }} failure={t("appSkills.loadFailed")} />}
       {value && !value.changes.length && <NoteRow>{t("appSkills.changes.none")}</NoteRow>}
       {value?.changes.map((change, laterChanges) => <ChangeRow key={change.id} bot={bot} skill={name} change={change} laterChanges={laterChanges} saves={saves} />)}
     </Card>
@@ -49,7 +51,7 @@ function ChangeRow({ bot, skill, change, laterChanges, saves }: { bot: Bot; skil
       {isOpen && (
         <div className="flex flex-col gap-2 px-[var(--row-x,8px)] pt-1 pb-2 sm:ps-[calc(var(--row-x,8px)+24px+var(--row-gap,8px))]">
           {change.files?.map((file) => <ChangedLines key={file.path} label={fileLabel(file.path)} lines={linesOf(file)} />)}
-          {!change.files && <p className="text-[13px] leading-[18px] text-ink-secondary">{t("appSkills.unreadable")}</p>}
+          {!change.files && <p className="text-label text-ink-secondary">{t("appSkills.unreadable")}</p>}
         </div>
       )}
     </div>
@@ -95,8 +97,8 @@ const LINE = {
 function ChangedLines({ label, lines }: { label: string; lines: readonly DiffLine[] }) {
   return (
     <div>
-      <p className="mb-1.5 text-[13px] leading-[18px] text-ink-secondary [overflow-wrap:anywhere]">{label}</p>
-      <div dir="ltr" className="overflow-hidden rounded-[8px] bg-ink/[0.04] py-1.5 font-mono text-[12px] leading-[18px]">
+      <p className="mb-1.5 text-label text-ink-secondary [overflow-wrap:anywhere]">{label}</p>
+      <div dir="ltr" className="overflow-hidden rounded-[8px] bg-ink/[0.04] py-1.5 font-mono text-small leading-[18px]">
         {lines.map((line, at) => {
           const { sign, label: said, row, mark } = LINE[line.type];
           return (

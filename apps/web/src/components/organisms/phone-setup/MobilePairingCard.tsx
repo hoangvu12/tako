@@ -14,12 +14,14 @@ import { createPhoneLink, usePhoneRemoval, usePhones } from "@/state/server-data
 import { lastSeen, minutesLeft } from "@/lib/pairing-time";
 import { haptic } from "@/mobile/haptics";
 import { joinPhones, type LinkedPhone } from "@/lib/linked-phones";
-import { Card as RowsCard, ItemRow, LabelAction, NoteRow, SwitchRow, WIPE_MS } from "@/components/molecules/ListRows";
+import { Card as RowsCard, LabelAction, RowSection, Rows } from "@/components/molecules/RowGroup";
+import { ItemRow, NoteRow } from "@/components/molecules/Row";
+import { SwitchRow } from "@/components/molecules/ControlRows";
+import { WIPE_MS } from "@/components/molecules/WipeStack";
 import type { PhoneSetupController } from "./PhoneSetupFlow";
 import { Badge } from "@/components/atoms/Badge";
 import { Button, ButtonLink } from "@/components/atoms/Button";
 import { SteadyLabel } from "@/components/atoms/SteadyLabel";
-import { SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
 import { useRelativeNow } from "@/components/organisms/sidebar/SidebarThreadRow";
 import { friendlyError } from "@/lib/plain-error";
 import { ANDROID_APP_URL } from "@/mobile/connection/phone-update";
@@ -362,16 +364,16 @@ export function MobilePairingCard({ direct, thisComputer }: {
   const linkedPhones = joinPhones(devices ?? [], thisComputer?.state?.devices ?? []);
   const listed = view === "home" || (!hasPhones && linkedPhones.length > 0);
   const phones = listed ? (
-    <SettingsGroup label={t("settings.phone.linkedTitle")} block="linked-phones"
-      actions={view === "home" && <LabelAction data-phone-link-another="" onClick={() => { haptic("pick"); go("link"); }}>{t("mobile.desktop.linkAnother")}</LabelAction>}>
-      {linkedPhones.length === 0 && <SettingsRows><NoteRow>{t("remote.serverPairing.noDevices")}</NoteRow></SettingsRows>}
+    <RowSection label={t("settings.phone.linkedTitle")} data-settings-block="linked-phones"
+      action={view === "home" && <LabelAction data-phone-link-another="" onClick={() => { haptic("pick"); go("link"); }}>{t("mobile.desktop.linkAnother")}</LabelAction>}>
+      {linkedPhones.length === 0 && <Rows><NoteRow>{t("remote.serverPairing.noDevices")}</NoteRow></Rows>}
       <div className="flex flex-col gap-2 empty:hidden">
         {linkedPhones.map((phone) => (
           <PhoneCard key={phoneId(phone)} phone={phone} thisComputer={thisComputer} removing={removing === phoneId(phone)} anyRemoving={removing !== null} onRemove={() => void remove(phone)} />
         ))}
       </div>
       {view === "home" && error && <p role="alert" className="m-0 px-3.5 max-sm:px-4 text-label text-danger">{error}</p>}
-    </SettingsGroup>
+    </RowSection>
   ) : null;
 
   const styles = (
@@ -450,7 +452,7 @@ function PhoneCard({ phone, thisComputer, removing, anyRemoving, onRemove }: {
   const now = useRelativeNow();
   const busy = anyRemoving || thisComputer?.busy === true;
   return (
-    <SettingsRows>
+    <Rows>
       <ItemRow icon={Smartphone} title={name} hint={t("settings.mobile.seen", { when: lastSeen(phone.lastSeenAt, now) })}>
         {linked && <Badge>{t(platformLabelKey(linked.platform))}</Badge>}
         <Button size="row" onClick={onRemove} busy={removing} disabled={busy} aria-label={t("mobile.desktop.removePhone", { name })}>{t("settings.mobile.remove")}</Button>
@@ -461,6 +463,6 @@ function PhoneCard({ phone, thisComputer, removing, anyRemoving, onRemove }: {
         <SwitchRow icon={Globe} title={t("settings.w6.phone.browserControl")} label={t("remote.devices.browserAria", { name })} checked={pairedHere.browserControlAccess === true} disabled={busy}
           onChange={() => thisComputer.act((companion) => companion.browserControl(pairedHere.id, !pairedHere.browserControlAccess))} />
       </>}
-    </SettingsRows>
+    </Rows>
   );
 }

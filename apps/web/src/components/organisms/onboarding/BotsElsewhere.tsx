@@ -12,17 +12,12 @@ import {
 import { useStore } from "@/state/store";
 import { useAmbientAway } from "@/ambient/away";
 import { ChevronRight, Plus } from "@/icons";
-import { Icon } from "@/components/atoms/icons/Icon";
-import { NavRow } from "@/components/molecules/ListRows";
-import { SIMPLE_CARD } from "@/components/molecules/SettingsPrimitives";
+import { NavRow, RowIcon, RowText, rowCls } from "@/components/molecules/Row";
+import { Rows } from "@/components/molecules/RowGroup";
 import { Window } from "@/components/molecules/Window";
 import { KIND_ICON, kindWord } from "@/components/organisms/computers/WorkspacesSettings";
 
-const ROWS = cn(
-  "[&_[data-settings-rows]]:gap-0.5",
-  "[&_[data-settings-rows]>*:not([data-row-note])]:min-h-14 [&_[data-settings-rows]>*:not([data-row-note])]:gap-4 [&_[data-settings-rows]>*:not([data-row-note])]:rounded-[12px] [&_[data-settings-rows]>*:not([data-row-note])]:px-3 [&_[data-settings-rows]>*:not([data-row-note])]:py-2.5",
-  "[&_[data-settings-rows]>*:not(:disabled,[data-lit],[data-row-note]):hover]:bg-ink/[0.035]",
-);
+const ROWS = "mt-6 [--group-border:0px] [--group-gap:2px] [--group-pad:6px] [--row-gap:16px] [--row-min:56px] [--row-radius:12px] [--row-x:12px] [--row-y:10px]";
 
 function botWord(count: number): string {
   return count === 0 ? t("settings.logins.noBots") : count === 1 ? t("cloudSend.list.botOne") : t("cloudSend.list.bots", { count });
@@ -105,8 +100,8 @@ export function PlacesHub({ places, counts, lit, opening, failed, onOpen, onAdd 
       <WindowDragStrip />
       <div className="m-auto w-full max-w-[480px] px-6 py-12">
         <h1 id="elsewhere-title" className="px-3 text-[22px] font-semibold leading-snug text-ink">{t("elsewhere.pick.title")}</h1>
-        <div className={cn("mt-6", ROWS)}>
-          <div data-settings-rows="" className={cn(SIMPLE_CARD, "p-1.5")}>
+        <div className={ROWS}>
+          <Rows>
             {places.map((place) => (
               <Fragment key={place.id}>
                 <PlaceRow place={place} count={counts[place.id]} lit={holds(place) && !place.active}
@@ -119,7 +114,7 @@ export function PlacesHub({ places, counts, lit, opening, failed, onOpen, onAdd 
               </Fragment>
             ))}
             <NavRow data-settings-open="add-workspace" icon={Plus} title={t("settings.docs.ws.add")} hint={t("settings.docs.ws.addHint")} onClick={onAdd} />
-          </div>
+          </Rows>
         </div>
       </div>
     </Window>
@@ -132,18 +127,13 @@ function PlaceRow({ place, count, lit, opening, busy, onOpen }: {
   const hint = count === undefined ? (place.kind === "server" ? kindWord("server") : null) : botWord(count);
   const body = (
     <>
-      <span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center">
-        <Icon name={KIND_ICON[place.kind]} size={15} className="text-ink-secondary" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span data-row-title="" className="block truncate text-[13px] leading-[18px] text-ink">{place.name}</span>
-        {hint && <span data-row-hint="" className="block truncate text-[12px] leading-4 text-ink-secondary">{hint}</span>}
-      </span>
+      <RowIcon icon={KIND_ICON[place.kind]} />
+      <RowText title={place.name} hint={hint} />
     </>
   );
   return (
-    <Pressable data-place-row={place.kind} data-lit={lit || undefined} disabled={busy && !opening} busy={opening}
-      aria-label={[t("settings.s2.servers.switchTo", { name: place.name }), hint].filter(Boolean).join(" · ")} onClick={onOpen} className={cn("flex min-w-0 items-center text-start", lit && "bg-ink/[0.05] ready:hover:bg-ink/[0.075]", "off:opacity-60")}>
+    <Pressable look="row" data-place-row={place.kind} data-lit={lit || undefined} disabled={busy && !opening} busy={opening}
+      aria-label={[t("settings.s2.servers.switchTo", { name: place.name }), hint].filter(Boolean).join(" · ")} onClick={onOpen} className={cn(rowCls, lit && "bg-ink/[0.05] ready:hover:bg-ink/[0.075]", "off:opacity-60")}>
       {body}
       {opening
         ? <span className="shrink-0 text-[12px] leading-4 text-ink-secondary">{t("reconnect.opening")}</span>

@@ -4,7 +4,8 @@ import { useLeftoverFiles } from "@/state/server-data/ai-apps";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { Button } from "@/components/atoms/Button";
-import { Card, ItemRow, NoteRow } from "@/components/molecules/ListRows";
+import { Card } from "@/components/molecules/RowGroup";
+import { ItemRow, NoteRow } from "@/components/molecules/Row";
 
 type Phase =
   | { kind: "idle" }

@@ -2,7 +2,11 @@ import { t } from "@/lib/i18n";
 import { memoriesOf } from "@/lib/memory-library";
 import type { Bot } from "@/state/store";
 import type { useBotSettingsDerived } from "@/components/organisms/bot-panel/useBotSettingsDerived";
-import { Card, NavRow, SheetPane, SwitchRow, useSubPage } from "@/components/molecules/ListRows";
+import { Card } from "@/components/molecules/RowGroup";
+import { NavRow } from "@/components/molecules/Row";
+import { SheetPane } from "@/components/molecules/SheetPane";
+import { SwitchRow } from "@/components/molecules/ControlRows";
+import { useSubPage } from "@/components/molecules/sub-page";
 import { MemoryList } from "@/components/organisms/bot-panel/MemoryLibrary";
 import { useMemoryLibrary } from "@/components/organisms/bot-panel/use-memory-library";
 

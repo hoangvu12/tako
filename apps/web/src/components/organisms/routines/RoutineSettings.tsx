@@ -24,7 +24,11 @@ import { appLogo } from "@/components/organisms/connect-apps/logos";
 import { ServiceTile } from "@/components/atoms/icons/ServiceIcon";
 import { Dropdown } from "@/components/molecules/Dropdown";
 import { EventLabel, EventRows } from "./EventRows";
-import { ExpandRow, Row, SavedDate, SavedField, SavedTime, Surface } from "@/components/molecules/RoutineRows";
+import { Rows } from "@/components/molecules/RowGroup";
+import { ItemRow } from "@/components/molecules/Row";
+import { FoldRow } from "@/components/molecules/Fold";
+import { SavedDate, SavedField, SavedTime } from "@/components/molecules/SavedFields";
+import { Problem } from "@/components/molecules/Problem";
 
 const PRESETS: readonly Exclude<WhenPreset, "keep">[] = ["daily", "weekdays", "weekly", "hourly", "once"];
 const PROBE_KINDS = ["page", "feed", "price"] as const;
@@ -58,8 +62,8 @@ export function RoutineSettings({ bot, shown: { automation, routine }, saves, ac
   const onlyOnce = when.preset === "once";
   const runsByInterval = when.preset === "hourly" || routine.schedule.type === "interval" && when.preset === "keep";
   return (
-    <Surface data-routine-card="settings">
-      <Row name="runs" label={t("routines.page.runs")} error={hasClockTime(when) && !event ? undefined : saves.errors.when}>
+    <Rows look="page" data-routine-card="settings" className="mt-4">
+      <ItemRow data-routine-row="runs" title={t("routines.page.runs")} error={hasClockTime(when) && !event ? undefined : saves.errors.when}>
         <Dropdown data-panel-select="routine-when" label={t("routines.page.runs")} value={event ? "event" : when.preset}
           options={[
             ...(event ? [{ value: "event" as const, label: <EventLabel event={event} /> }] : []),
@@ -67,30 +71,30 @@ export function RoutineSettings({ bot, shown: { automation, routine }, saves, ac
             ...PRESETS.map((preset) => ({ value: preset, label: t(`routines.inline.preset.${preset}`) })),
           ]}
           onValueChange={(preset) => { if (preset !== "event") changeWhen({ preset }); }} />
-      </Row>
+      </ItemRow>
       {event && <EventRows routine={routine} event={event} saves={saves} />}
       {!event && hasClockTime(when) && (
-        <Row name="time" label={t("routines.inline.time")} error={saves.errors.when} stacks>
+        <ItemRow data-routine-row="time" title={t("routines.inline.time")} error={saves.errors.when}>
           {when.preset === "weekly" && (
             <Dropdown label={t("routines.inline.day")} value={String(when.day)}
               options={[0, 1, 2, 3, 4, 5, 6].map((day) => ({ value: String(day), label: dayName(day, "long") }))} onValueChange={(day) => changeWhen({ day: Number(day) })} />
           )}
           {onlyOnce && <SavedDate label={t("routines.inline.date")} value={when.date} onSave={(date) => changeWhen({ date })} />}
           <SavedTime key={when.time} value={when.time} onSave={(time) => (time ? changeWhen({ time }) : saves.fail("when", t("routines.inline.error.time")))} />
-        </Row>
+        </ItemRow>
       )}
       {!event && runsByInterval && <OnlyBetween routine={routine} saves={saves} />}
       {event && routine.probe?.code && <RoutineScript routine={routine} code={routine.probe.code} saves={saves} />}
       {!event && !onlyOnce && <ChecksFirst routine={routine} saves={saves} />}
-      <ExpandRow name="more" label={t("automations.more")} value={<MoreNames routine={routine} once={onlyOnce} />}>
+      <FoldRow data-routine-row="more" title={t("automations.more")} value={<MoreNames routine={routine} once={onlyOnce} />}>
         <More bot={bot} routine={routine} saves={saves} when={when} />
-        <Row name="address" label={t("routines.address.term")} hint={t("routines.address.hint")} error={actions.addressError}>
+        <ItemRow data-routine-row="address" title={t("routines.address.term")} hint={t("routines.address.hint")} error={actions.addressError}>
           <Button size="row" data-routine-action="address" disabled={Boolean(actions.busy)} onClick={() => void actions.copyRoutineAddress(automation)}>
             <AddressLabel copied={actions.copied !== null} has={automation.addressId !== undefined} />
           </Button>
-        </Row>
-      </ExpandRow>
-    </Surface>
+        </ItemRow>
+      </FoldRow>
+    </Rows>
   );
 }
 
@@ -116,7 +120,7 @@ function OnlyBetween({ routine, saves }: { routine: Routine; saves: RowSaves }) 
   const [hours, pick] = useOptimisticPick<RoutineIntervalWindow | null>(schedule?.window ?? null, (window) => saves.routine("hours", routine.id, { schedule: { ...schedule!, window } }));
   const starts = HALF_HOURS.filter((time) => time < (hours?.end ?? "23:30"));
   return (
-    <Row name="hours" label={t("routines.hours.between")} error={saves.errors.hours} stacks={hours !== null}>
+    <ItemRow data-routine-row="hours" title={t("routines.hours.between")} error={saves.errors.hours}>
       <Dropdown label={t(hours ? "routines.hours.start" : "routines.hours.between")} disabled={!schedule} value={hours?.start ?? ALL_DAY}
         options={[{ value: ALL_DAY, label: t("routines.hours.anyTime") }, ...times(starts, hours?.start)]}
         onValueChange={(start) => pick(start === ALL_DAY ? null : { start, end: hours?.end ?? (start < LATEST_START ? LATEST_START : "23:30") })} />
@@ -127,14 +131,14 @@ function OnlyBetween({ routine, saves }: { routine: Routine; saves: RowSaves }) 
             options={times(HALF_HOURS.filter((time) => time > hours.start), hours.end)} onValueChange={(end) => pick({ ...hours, end })} />
         </>
       )}
-    </Row>
+    </ItemRow>
   );
 }
 
 function RoutineScript({ routine, code, saves }: { routine: Routine; code: string; saves: RowSaves }) {
   useAppListings();
   return (
-    <ExpandRow name="checks" label={t("routines.probe.first")} value={(
+    <FoldRow data-routine-row="checks" title={t("routines.probe.first")} value={(
       <span className="inline-flex max-w-full items-center gap-2 align-top">
         {appsInCode(code).map((app) => {
           const logo = appLogo(app);
@@ -145,12 +149,12 @@ function RoutineScript({ routine, code, saves }: { routine: Routine; code: strin
     )}>
       <div data-routine-script="" className="px-3.5 pb-2">
         <CodeBlock code={code} lang="js" />
-        {saves.errors.checks && <p role="alert" className="m-0 text-[12px] leading-4 text-danger">{saves.errors.checks}</p>}
+        <Problem at="inline">{saves.errors.checks}</Problem>
         {!routine.probe?.event && <Button size="row" look="quiet" data-routine-action="remove-script" onClick={() => void saves.routine("checks", routine.id, { probe: null })} className="-ms-3">
           {t("routines.probe.removeScript")}
         </Button>}
       </div>
-    </ExpandRow>
+    </FoldRow>
   );
 }
 
@@ -171,22 +175,22 @@ function ChecksFirst({ routine, saves }: { routine: Routine; saves: RowSaves }) 
     ...(probe ? [probeLine(probe)] : []),
   ];
   return (
-    <ExpandRow name="checks" label={t("routines.probe.first")} value={looksAt.join(", ") || t("routines.probe.nothing")}>
-      <Row name="probe" label={t("routines.probe.kind")} hint={t("routines.probe.hint")} error={saves.errors.checks}>
+    <FoldRow data-routine-row="checks" title={t("routines.probe.first")} value={looksAt.join(", ") || t("routines.probe.nothing")}>
+      <ItemRow data-routine-row="probe" title={t("routines.probe.kind")} hint={t("routines.probe.hint")} error={saves.errors.checks}>
         <Dropdown label={t("routines.probe.kind")} value={kind}
           options={[
             { value: "none", label: t("routines.probe.nothing") },
             ...PROBE_KINDS.map((one) => ({ value: one, label: t(`routines.probe.kind.${one}`) })),
           ]}
           onValueChange={pick} />
-      </Row>
+      </ItemRow>
       {kind !== "none" && (
-        <Row name="probe-url" label={t("routines.address.term")}>
+        <ItemRow data-routine-row="probe-url" title={t("routines.address.term")}>
           <SavedField type="url" inputMode="url" aria-label={t("routines.probe.url")} placeholder="https://" value={probe?.url ?? ""}
             onSave={(url) => (url ? save({ kind, url }) : probe && save(null))} className="w-[min(320px,50cqw)]" />
-        </Row>
+        </ItemRow>
       )}
-    </ExpandRow>
+    </FoldRow>
   );
 }
 
@@ -218,32 +222,32 @@ function More({ bot, routine, saves, when }: { bot: Bot; routine: Routine; saves
     <>
       {ownsModels(routine) && (
         <>
-          <Row name="ai" label={t("routines.inline.ai")} error={saves.errors.ai}><MainAiPill bot={bot} value={main} onChange={pickMain} /></Row>
-          <Row name="backup" label={t("model.backup.row")} error={saves.errors.backup}><BackupPill bot={bot} main={main} value={backups} onChange={pickBackups} /></Row>
+          <ItemRow data-routine-row="ai" title={t("routines.inline.ai")} error={saves.errors.ai}><MainAiPill bot={bot} value={main} onChange={pickMain} /></ItemRow>
+          <ItemRow data-routine-row="backup" title={t("model.backup.row")} error={saves.errors.backup}><BackupPill bot={bot} main={main} value={backups} onChange={pickBackups} /></ItemRow>
         </>
       )}
-      <Row name="cap" label={t("usage.cap.label")} hint={t("usage.cap.routineHint")} error={capUnknown ? t("common.loadFailed") : saves.errors.cap ?? cap.error}>
+      <ItemRow data-routine-row="cap" title={t("usage.cap.label")} hint={t("usage.cap.routineHint")} error={capUnknown ? t("common.loadFailed") : saves.errors.cap ?? cap.error}>
         <span aria-hidden="true" className={cn(capUnknown && "invisible")}>$</span>
         {capUnknown ? <Button size="row" onClick={() => void cost.askAgain()}>{t("usage.graph.retry")}</Button> : (
           <SavedField inputMode="decimal" aria-label={t("usage.cap.label")} disabled={!cost.value} placeholder={cost.value ? t("usage.cap.none") : undefined}
             value={cost.value?.capUsd ? String(cost.value.capUsd) : ""} onSave={saveWeekly} className="w-20" />
         )}
-      </Row>
+      </ItemRow>
       {mayStartLate(routine, when.preset === "once") && (
-        <Row name="late" label={t("routines.catchUp.label")} hint={t("routines.catchUp.hint")} error={saves.errors.late}>
+        <ItemRow data-routine-row="late" title={t("routines.catchUp.label")} hint={t("routines.catchUp.hint")} error={saves.errors.late}>
           <SavedField type="number" inputMode="numeric" min={0} step={1} aria-label={t("routines.catchUp.label")} placeholder={t("routines.catchUp.placeholder")}
             value={routine.catchUpMinutes === undefined ? "" : String(routine.catchUpMinutes)}
             onSave={(minutes) => void saves.routine("late", routine.id, { catchUpMinutes: minutes ? Number(minutes) : null })} className="w-20" />
-        </Row>
+        </ItemRow>
       )}
       {phoneApp() && (
-        <Row name="name" label={t("routines.inline.name")} error={saves.errors.name}>
+        <ItemRow data-routine-row="name" title={t("routines.inline.name")} error={saves.errors.name}>
           <SavedField aria-label={t("routines.inline.name")} value={routine.name} maxLength={80} onSave={(name) => { if (name) void saves.routine("name", routine.id, { name }); }} className="w-[min(320px,50cqw)]" />
-        </Row>
+        </ItemRow>
       )}
-      {routine.runOn === "cloud" && <Row name="runs-on" label={t("routines.inline.runsOn")}>{t("routines.runsOn.cloudDesktop")}</Row>}
-      {routine.access === "read-and-draft" && <Row name="access" label={t("routines.inline.uses")}>{t("automations.readsAndDrafts")}</Row>}
-      {routine.attachments?.length ? <Row name="files" label={t("routines.inline.files")}><span className="min-w-0 wrap-anywhere text-end">{routine.attachments.map((file) => file.name).join(", ")}</span></Row> : null}
+      {routine.runOn === "cloud" && <ItemRow data-routine-row="runs-on" title={t("routines.inline.runsOn")}>{t("routines.runsOn.cloudDesktop")}</ItemRow>}
+      {routine.access === "read-and-draft" && <ItemRow data-routine-row="access" title={t("routines.inline.uses")}>{t("automations.readsAndDrafts")}</ItemRow>}
+      {routine.attachments?.length ? <ItemRow data-routine-row="files" title={t("routines.inline.files")}><span className="min-w-0 wrap-anywhere text-end">{routine.attachments.map((file) => file.name).join(", ")}</span></ItemRow> : null}
     </>
   );
 }

@@ -5,6 +5,6 @@ import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import type { LocaleKey } from "@/locales";
 
 export function AdminOnly({ children, note = "settings.adminOnly.change" }: { children: ReactNode; note?: LocaleKey }) {
-  if (useOwnerOrAdmin() === false) return <p data-admin-only className="text-[13px] text-ink-secondary">{t(note)}</p>;
+  if (useOwnerOrAdmin() === false) return <p data-admin-only className="text-label text-ink-secondary">{t(note)}</p>;
   return children;
 }

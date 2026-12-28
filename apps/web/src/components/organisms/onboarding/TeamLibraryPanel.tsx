@@ -6,7 +6,7 @@ import { isGrokAddress, type GrokMarketplaceErrorCode } from "../../../../../../
 import type { LocaleKey } from "@/locales";
 import { addProjectTeam, loadGithubTemplate, loadGrokTemplate, useMatchingCommunityBots, useScoutedFolder } from "@/state/server-data/team-library";
 import { ApiError, useStore } from "@/state/store";
-import { ArrowLeft, Compass, ExternalLink, FolderOpen, Link, Search, UploadCloud, X } from "@/icons";
+import { ArrowLeft, Compass, ExternalLink, FolderOpen, Link, Search, UploadCloud } from "@/icons";
 import { useEffect, useRef, useState } from "react";
 import { Window } from "@/components/molecules/Window";
 import "@/styles/settings.css";
@@ -18,6 +18,7 @@ import { Checkbox } from "@/components/atoms/Checkbox";
 import { BareField } from "@/components/atoms/BareField";
 import { TextField } from "@/components/atoms/TextField";
 import { Pressable } from "@/components/atoms/Pressable";
+import { WindowClose } from "@/components/molecules/WindowClose";
 import { IconButton } from "@/components/atoms/IconButton";
 import { Button } from "@/components/atoms/Button";
 import { ReadyBotGallery } from "@/components/organisms/sidebar/ReadyBotGallery";
@@ -285,9 +286,7 @@ export function TeamLibraryPanel({
           </p>}
         </div>
       </header>
-      <button type="button" onClick={onClose} disabled={importing} aria-label={t("templates.close")} className="settings-close disabled:opacity-50">
-        <X size={14} />
-      </button>
+      <WindowClose label={t("templates.close")} onClick={onClose} disabled={importing} className="settings-close" />
 
       {pending ? (
         <>

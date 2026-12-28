@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import type { GlyphIcon } from "@/icons";
 import { cn } from "@/lib/cn";
-import { Card, rowCls, RowIcon } from "@/components/molecules/ListRows";
+import { Card } from "@/components/molecules/RowGroup";
+import { rowCls, rowHintCls, RowIcon, rowTitleCls } from "@/components/molecules/Row";
 
 export function SetupFrame({ rows, className, children, ...rest }: {
   rows: boolean;
@@ -26,8 +27,8 @@ export function SetupHead({ rows, icon: Icon, title, description }: { rows: bool
         </span>
       )}
       <div className="min-w-0">
-        {title && <div data-row-title="" className={cn("text-[13px] text-ink", rows ? "leading-[18px]" : "font-semibold")}>{title}</div>}
-        {description && <p data-row-hint="" className={cn("m-0 text-[12px] text-ink-secondary", rows ? "leading-4" : "mt-0.5 leading-relaxed")}>{description}</p>}
+        {title && <div data-row-title="" className={rows ? rowTitleCls : "text-label font-semibold text-ink"}>{title}</div>}
+        {description && <p data-row-hint="" className={rows ? cn(rowHintCls, "m-0") : "m-0 mt-0.5 text-[12px] leading-relaxed text-ink-secondary"}>{description}</p>}
       </div>
     </div>
   );

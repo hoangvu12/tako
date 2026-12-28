@@ -22,11 +22,9 @@ const KEPT: Read<readonly KeptValue[]> = {
 };
 
 const NONE: readonly KeptValue[] = [];
-const useKept = (): readonly KeptValue[] => useRead(KEPT).value ?? NONE;
 
-export function useKeptValuesAhead(): void {
-  useRead(KEPT);
-}
+export const useKeptValues = () => useRead(KEPT);
+const useKept = (): readonly KeptValue[] => useKeptValues().value ?? NONE;
 
 export interface KeptAnswer {
   busy: boolean;

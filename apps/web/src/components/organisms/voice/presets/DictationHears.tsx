@@ -3,7 +3,7 @@ import { Smartphone } from "@/icons";
 import { useThisDeviceTake } from "@/lib/dictation/this-device";
 import { t } from "@/lib/i18n";
 import { setVoicePrefs, useVoicePrefs } from "@/lib/voice-input/prefs";
-import { useSubPage } from "@/components/molecules/ListRows";
+import { useSubPage } from "@/components/molecules/sub-page";
 import { secondLine } from "@/components/organisms/voice/choose/ModelRow";
 import { downloadModel, serviceName, useVoiceSettings, type KeyedServiceId, type ServiceId } from "@/components/organisms/voice/choose/services";
 import { servicePage } from "@/components/organisms/voice/choose/VoicePages";

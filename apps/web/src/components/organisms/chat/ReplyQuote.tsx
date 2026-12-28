@@ -9,6 +9,7 @@ import { peerLine } from "@/lib/peer-message";
 import { replyAuthor, replySnippet, replyThumbnail } from "@/lib/replies";
 import { splitSelectionQuote } from "@/lib/selection-quote";
 import { t } from "@/lib/i18n";
+import type { Quoted } from "@/state/server-data/quoted-messages";
 import type { Message } from "@/state/store";
 
 function QuoteStrip({ in: place, mark, isTall = false, clear, children, className, ...group }: Omit<ComponentProps<"div">, "in"> & {
@@ -32,7 +33,7 @@ const ReplyMark = ({ size }: { size: number }) => <Reply size={size} strokeWidth
 const excerptOf = (message: Message) => replySnippet(peerLine(message)?.body ?? message.text ?? "");
 
 export function ReplyQuote({ message, fallbackName, isFarBack, onJump }: {
-  message: Message | "coming";
+  message: Quoted;
   fallbackName?: string;
   isFarBack: boolean;
   onJump: (message: Message) => void;
@@ -40,6 +41,7 @@ export function ReplyQuote({ message, fallbackName, isFarBack, onJump }: {
   const [wasFarBack] = useState(isFarBack);
   const width = wasFarBack ? "w-64 max-w-full" : undefined;
   if (message === "coming") return <QuoteStrip in="chat" data-reply-quote="coming" aria-hidden="true" mark={<ReplyMark size={14} />} className={width}>{"\u00a0"}</QuoteStrip>;
+  if (message === "failed") return <QuoteStrip in="chat" data-reply-quote="failed" mark={<ReplyMark size={14} />} className={width}><span className="min-w-0 truncate">{t("chat.reply.loadFailed")}</span></QuoteStrip>;
   const name = replyAuthor(message, fallbackName);
   return (
     <QuoteStrip in="chat" data-reply-quote="" mark={null} className={width}>

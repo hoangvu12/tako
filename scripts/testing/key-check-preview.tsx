@@ -1,5 +1,5 @@
 import { createRoot } from "react-dom/client";
-import { KeyRow } from "../../apps/web/src/components/organisms/keys/KeyRow";
+import { KeyField } from "../../apps/web/src/components/organisms/keys/KeyField";
 import { OtherOpenAiCompatServers } from "../../apps/web/src/components/organisms/engines/OpenAiCompatServers";
 import { setEmailGateDone } from "../../apps/web/src/lib/email-gate";
 import { applySkin, type SkinId } from "../../apps/web/src/lib/skins";
@@ -16,7 +16,7 @@ applySkin((params.get("skin") ?? "daylight") as SkinId);
 createRoot(document.getElementById("root")!).render(
   <StoreProvider>
     <main className="m-6 flex w-[440px] flex-col gap-3 rounded-2xl bg-panel p-4" data-preview-ready="">
-      {params.get("view") === "server" ? <OtherOpenAiCompatServers /> : <KeyRow id="openaiCompat" />}
+      {params.get("view") === "server" ? <OtherOpenAiCompatServers /> : <KeyField id="openaiCompat" />}
     </main>
   </StoreProvider>,
 );

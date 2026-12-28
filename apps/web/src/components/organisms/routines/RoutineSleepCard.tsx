@@ -10,7 +10,7 @@ export function RoutineSleepCard({ sleep, onKeepAwake, onDismiss }: { sleep: Rou
   const device = sleepDeviceWord();
   return <NoticeCard titleId="routine-sleep-title" notice="routine-sleep" icon={AlarmClock}
     title={t("routines.sleep.title", { device })} onDismiss={onDismiss}>
-    <p className="mt-2 text-[13px] leading-relaxed text-ink-secondary">
+    <p className="mt-2 text-label leading-relaxed text-ink-secondary">
       {sleep.reason === "missed" ? t("routines.sleep.bodyMissed", { count: sleep.count }) : t("routines.sleep.bodySlept")}
     </p>
     <div className="mt-3 flex flex-col items-stretch gap-2">

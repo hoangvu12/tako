@@ -11,7 +11,6 @@ import { useStore } from "@/state/store";
 import type { LocaleKey } from "@/locales";
 import type { TraceList, TraceRootSummary } from "../../../../../../packages/shared/usage-trace";
 import { BotAvatar } from "@/components/atoms/Avatar";
-import { NotRefreshed } from "@/components/molecules/NotRefreshed";
 import { MissingDevicesRow } from "@/components/molecules/MissingDevicesLine";
 import { DevicesHeard } from "@/components/organisms/computers/DevicesHeard";
 import { HeldPlaces } from "@/components/molecules/HeldPlaces";
@@ -21,14 +20,15 @@ import { Button, ButtonLink } from "@/components/atoms/Button";
 import { Pressable } from "@/components/atoms/Pressable";
 import { TabList, TabPanel, Tabs } from "@/components/atoms/Tabs";
 import { Dropdown } from "@/components/molecules/Dropdown";
-import { Card as RowsCard, ItemRow, NavRow, NoteRow, RowText, rowCls } from "@/components/molecules/ListRows";
+import { Card as RowsCard } from "@/components/molecules/RowGroup";
+import { ItemRow, NavRow, NoteRow, rowCls, rowHintLineCls, RowText, rowTitleCls } from "@/components/molecules/Row";
 import { TraceView } from "./TraceView";
 import { modelName } from "@/lib/model-label";
 import { LiveBadge, totalsComing, totalsStats } from "./TraceWaterfall";
 import { friendlyError } from "@/lib/plain-error";
 import { botsAskedSince } from "@/lib/spend";
-import { LoadFailedRow } from "@/components/molecules/LoadFailedRow";
-import { EmptyNote } from "@/components/molecules/TakoPicture";
+import { EmptyNote } from "@/components/molecules/EmptyNote";
+import { LoadFailed, NotRefreshed } from "@/components/molecules/LoadFailed";
 
 const OTHER_GROUPINGS: readonly UsageGroupBy[] = ["model", "day", "engine", "routine"];
 
@@ -104,7 +104,7 @@ function GroupRows({ period, range, groupBy, answer: { value: usage, failed, ask
     known: usage !== null, asking, rows: usage ? topGroups(usage.groups).length : 0, fixedRows: usage && split ? rowsInSplit(usage.devices, usage) : 0,
     firstGuess: (split ? likelyRowsInSplit(state.bots) : 0) + Math.min(groupBy === "bot" ? GROUPS_SHOWN : 1, botsAskedSince(state.bots, Date.parse(`${range.from}T00:00`))),
   });
-  if (!usage && failed) return <LoadFailedRow text={t("common.loadFailed")} onRetry={() => void askAgain()} />;
+  if (!usage && failed) return <LoadFailed askAgain={askAgain} />;
   if (shows === "list") {
     return (
       <>
@@ -148,8 +148,8 @@ export function RunRow({ root, onOpen }: { root: TraceRootSummary; onOpen: () =>
           {lead && (bot ? <BotAvatar bot={bot} state="idle" size={18} animated={false} />
             : <span className="flex size-[18px] shrink-0 items-center justify-center rounded-full bg-raised text-[10px] font-semibold text-ink-secondary">{lead.name.slice(0, 1).toUpperCase()}</span>)}
           <span className="min-w-0">
-            <span data-row-title="" className="block truncate text-label text-ink">{title}</span>
-            <span data-row-hint="" className="block truncate text-small text-ink-secondary">{startedLabel(root.startedAt)} · {root.bots.map((entry) => entry.name).join(", ")}</span>
+            <span data-row-title="" className={cn(rowTitleCls, "block truncate")}>{title}</span>
+            <span data-row-hint="" className={cn(rowHintLineCls, "block")}>{startedLabel(root.startedAt)} · {root.bots.map((entry) => entry.name).join(", ")}</span>
           </span>
         </span>
         <span className="flex items-center gap-3 text-label tabular-nums text-ink-secondary">
@@ -172,7 +172,7 @@ function LaterRuns({ offset, ...runs }: Runs & { offset: number }) {
   return (
     <>
       {later.value && <RunRows list={later.value} {...runs} />}
-      {later.whyFailed ? <LoadFailedRow text={friendlyError(later.whyFailed)} onRetry={() => void later.askAgain()} /> : !later.value && <NoteRow>{t("common.checking")}</NoteRow>}
+      {later.whyFailed ? <LoadFailed askAgain={later.askAgain}>{friendlyError(later.whyFailed)}</LoadFailed> : !later.value && <NoteRow>{t("common.checking")}</NoteRow>}
     </>
   );
 }
@@ -217,7 +217,7 @@ export function UsageSection() {
         <>
           <section data-testid="usage-totals" className="contents">
             <RowsCard label={t("settings.s2.usage.totals")} action={<><DevicesHeard of={list} /><NotRefreshed of={runs} /></>}>
-              {!list && runs.failed ? <LoadFailedRow text={t("common.loadFailed")} onRetry={() => void runs.askAgain()} />
+              {!list && runs.failed ? <LoadFailed askAgain={runs.askAgain} />
                 : (list ? totalsStats(list.totals, t("trace.stat.time")) : totalsComing(t("trace.stat.time"))).map((item) => (
                   <div key={item.label} title={item.hint} className="contents">
                     <ItemRow title={item.label} value={list && <span className={cn("tabular-nums", item.tone === "danger" && "text-danger")}>{item.value}</span>} />

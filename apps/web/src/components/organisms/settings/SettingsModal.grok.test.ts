@@ -8,7 +8,7 @@ import { ADVANCED_PAGES, SETTINGS_PANES, openSettings, settingsLocation } from "
 import { drawnWindow } from "@/testing/drawn-window";
 import { SettingsModal } from "./SettingsModal";
 import { ComputerPane, TextingPane } from "./SettingsPanes";
-import { SubPageContext } from "@/components/molecules/ListRows";
+import { SubPageContext } from "@/components/molecules/sub-page";
 
 const fixture = vi.hoisted(() => ({
   section: "general" as AppSettingsSection,

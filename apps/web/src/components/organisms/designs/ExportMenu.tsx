@@ -6,7 +6,8 @@ import { inWrittenOrder } from "../../../../../../packages/shared/design/canvas-
 import type { Design } from "../../../../../../packages/shared/design/design";
 import { DESIGN_EXPORT_FORMATS, DESIGN_EXPORT_SCALES, isPictureFormat, type DesignExportFormat, type DesignExportScale } from "../../../../../../packages/shared/design/export";
 import { Button } from "@/components/atoms/Button";
-import { rowCls, RowText, SelectRow } from "@/components/molecules/ListRows";
+import { rowCls, RowText } from "@/components/molecules/Row";
+import { SelectRow } from "@/components/molecules/ControlRows";
 import { Popover } from "@/components/molecules/Popover";
 import { Reveal } from "@/components/molecules/ConnectMotion";
 import { SegmentedControl } from "@/components/atoms/SegmentedControl";

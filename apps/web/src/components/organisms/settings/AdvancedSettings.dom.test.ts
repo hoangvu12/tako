@@ -56,7 +56,7 @@ it("turns the top switch on with no message when the server keeps it", async () 
 it("keeps the developer switches folded away until Developer is pressed", async () => {
   fixture.config = { features: { advancedMode: false } } as unknown as ConfigStatus;
   await act(async () => { root.render(createElement(AdvancedSwitches)); });
-  const reachable = () => ["advancedTrace", "advancedTurnTiming", "acpPlanLines"].filter((key) => !document.querySelector(`[data-advanced-switch="${key}"]`)!.closest("[inert]"));
+  const reachable = () => ["advancedTrace", "advancedTurnTiming", "acpPlanLines"].filter((key) => !document.querySelector(`[data-advanced-switch="${key}"]`)!.closest("[hidden]"));
   expect(reachable()).toEqual([]);
   expect(developer().getAttribute("aria-expanded")).toBe("false");
   await act(async () => { developer().click(); });

@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { useDevices } from "@/state/server-data/devices";
 import { t } from "@/lib/i18n";
 import { useStore } from "@/state/store";
-import { Gone } from "@/components/molecules/Gone";
+import { Gone } from "@/components/molecules/EmptyNote";
 import type { TabOf } from "@/components/organisms/right-side/tab-kinds";
 import { DeviceScreenView } from "./DeviceScreenView";
 

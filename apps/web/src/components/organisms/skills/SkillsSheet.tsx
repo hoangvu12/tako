@@ -2,7 +2,8 @@ import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
 import { AdminOnly } from "@/components/organisms/settings/AdminOnly";
 import type { useBotSettingsDerived } from "@/components/organisms/bot-panel/useBotSettingsDerived";
-import { SheetPane, useSubPage } from "@/components/molecules/ListRows";
+import { SheetPane } from "@/components/molecules/SheetPane";
+import { useSubPage } from "@/components/molecules/sub-page";
 import { SkillChangesPage, skillOfChangesPage } from "./SkillChangesPage";
 import { SkillsPane } from "./SkillsPane";
 

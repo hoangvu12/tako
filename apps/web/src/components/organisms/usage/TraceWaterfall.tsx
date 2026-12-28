@@ -15,7 +15,7 @@ import { useAppCards } from "@/components/organisms/connect-apps/useBotApps";
 
 export function LiveBadge() {
   return (
-    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-accent/12 px-2.5 py-1 text-[13px] font-medium text-accent" data-testid="trace-live">
+    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-accent/12 px-2.5 py-1 text-label font-medium text-accent" data-testid="trace-live">
       <span className="size-1.5 animate-pulse rounded-full bg-accent" />{t("trace.live")}
     </span>
   );
@@ -106,9 +106,9 @@ function RowName({ row, models }: { row: TraceRow; models: readonly InstanceInfo
   return (
     <>
       {icon}
-      <span className={cn("shrink-0 truncate text-[14px] drawer:text-lead", node.kind === "turn" ? "font-medium text-ink" : "text-ink", failed && "text-danger")}>{name}</span>
-      {detail && <span className={cn("min-w-0 truncate text-[13px] drawer:text-lead", failed ? "text-danger/80" : "text-ink-tertiary")}>{detail}</span>}
-      {node.kind === "turn" && !node.timed && <span className="shrink-0 rounded bg-raised px-1.5 text-[11px] text-ink-secondary">{t("trace.notTimed")}</span>}
+      <span className={cn("shrink-0 truncate text-label drawer:text-lead", node.kind === "turn" ? "font-medium text-ink" : "text-ink", failed && "text-danger")}>{name}</span>
+      {detail && <span className={cn("min-w-0 truncate text-label drawer:text-lead", failed ? "text-danger/80" : "text-ink-tertiary")}>{detail}</span>}
+      {node.kind === "turn" && !node.timed && <span className="shrink-0 rounded bg-raised px-1.5 text-note text-ink-secondary">{t("trace.notTimed")}</span>}
     </>
   );
 }
@@ -163,7 +163,7 @@ function RowBar({ row, origin, axisMax, badges, now, trackPx }: {
       {point
         ? <span className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rotate-45 rounded-[2px] bg-ink-tertiary" style={{ left: `${startPct}%` }} />
         : <span className={cn("absolute top-1/2 h-[18px] -translate-y-1/2 rounded-md", barClass(row))} style={{ left: `${startPct}%`, width: `max(${width}%, 3px)` }} />}
-      <span className={cn("absolute top-1/2 flex -translate-y-1/2 items-center whitespace-nowrap text-[13px] tabular-nums", place === "inside" || place === "at the end" ? "text-ink" : "text-ink-secondary")} style={labelStyle}>
+      <span className={cn("absolute top-1/2 flex -translate-y-1/2 items-center whitespace-nowrap text-label tabular-nums", place === "inside" || place === "at the end" ? "text-ink" : "text-ink-secondary")} style={labelStyle}>
         {label}
         {badges.slowest === node.id && <Badge kind="slowest" />}
         {badges.costliest === node.id && <Badge kind="costliest" />}
@@ -226,7 +226,7 @@ export function TraceWaterfall({ detail, now }: { detail: TraceDetail; now: numb
             {axis.ticks.map((tick, index) => (
               <span
                 key={tick}
-                className={cn("absolute top-1/2 -translate-y-1/2 text-[12px] tabular-nums text-ink-tertiary", index === axis.ticks.length - 1 ? "-translate-x-full" : index > 0 && "-translate-x-1/2", index === 0 && "pl-2")}
+                className={cn("absolute top-1/2 -translate-y-1/2 text-small tabular-nums text-ink-tertiary", index === axis.ticks.length - 1 ? "-translate-x-full" : index > 0 && "-translate-x-1/2", index === 0 && "pl-2")}
                 style={{ left: `${(tick / axis.max) * 100}%` }}
               >{formatTick(tick)}</span>
             ))}

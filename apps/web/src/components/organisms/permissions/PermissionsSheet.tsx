@@ -1,7 +1,9 @@
 import { t } from "@/lib/i18n";
 import { useStore, type Bot } from "@/state/store";
 import type { useBotSettingsDerived } from "@/components/organisms/bot-panel/useBotSettingsDerived";
-import { Card, NavRow, SwitchRow } from "@/components/molecules/ListRows";
+import { Card } from "@/components/molecules/RowGroup";
+import { NavRow } from "@/components/molecules/Row";
+import { SwitchRow } from "@/components/molecules/ControlRows";
 
 type Derived = ReturnType<typeof useBotSettingsDerived>;
 

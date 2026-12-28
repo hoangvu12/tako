@@ -21,11 +21,11 @@ export function WorkspaceBackupRestartNotice({ onRetry }: { onRetry?: () => void
     if (await relaunch().catch(() => false)) return;
     lock.current = false; setRestarting(false); setError(true);
   };
-  return <div role="status" className="flex max-w-lg flex-col gap-2.5 text-[13px] leading-[18px]">
+  return <div role="status" className="flex max-w-lg flex-col gap-2.5 text-label">
     <p>{t(relaunch ? "backup.restartDesktop" : "backup.restart")}</p>
     {relaunch && <Button look="primary" className="self-start" busy={restarting} busyLabel={t("settings.updates.restartingShort")} onClick={() => void restart()}>{t("backup.restartAction")}</Button>}
     {!relaunch && onRetry && <Button className="self-start" onClick={onRetry}>{t("connectors.action.retry")}</Button>}
-    {error && <p role="alert" className="text-[13px] text-danger">{t("backup.restartFailed")}</p>}
+    {error && <p role="alert" className="text-label text-danger">{t("backup.restartFailed")}</p>}
   </div>;
 }
 
@@ -68,11 +68,11 @@ export function WorkspaceBackupRecovery({ children }: { children: ReactNode }) {
     } catch (cause) { setError(friendlyError(cause)); }
   };
   return <main className="flex h-dvh flex-col items-center justify-center gap-4 bg-app p-6 text-ink">
-    {restartRequired ? <WorkspaceBackupRestartNotice onRetry={() => { setRestartRequired(false); setAttempt((value) => value + 1); }} /> : <p className="max-w-lg text-[14px]">{t("backup.recovering")}</p>}
-    {error && <p role="alert" className="max-w-lg break-words text-[13px] text-danger">{error}</p>}
+    {restartRequired ? <WorkspaceBackupRestartNotice onRetry={() => { setRestartRequired(false); setAttempt((value) => value + 1); }} /> : <p className="max-w-lg text-body">{t("backup.recovering")}</p>}
+    {error && <p role="alert" className="max-w-lg break-words text-label text-danger">{error}</p>}
     {error && <Button look="primary" onClick={() => { setRestartRequired(false); setAttempt((value) => value + 1); }}>{t("connectors.action.retry")}</Button>}
     {error && <>
-      <p className="max-w-lg text-[13px] text-ink-secondary">{t("backup.skipDraftsHint")}</p>
+      <p className="max-w-lg text-label text-ink-secondary">{t("backup.skipDraftsHint")}</p>
       <Button onClick={continueWithoutDrafts}>{t("backup.skipDrafts")}</Button>
     </>}
   </main>;

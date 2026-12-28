@@ -11,9 +11,10 @@ import { PasswordField } from "@/components/atoms/PasswordField";
 import { Button } from "@/components/atoms/Button";
 import { Switch } from "@/components/atoms/Switch";
 import { fieldLabelCls } from "@/components/molecules/GrokDialog";
-import { KEY_TEXT } from "./KeyRow";
+import { KEY_TEXT } from "./parts";
 import { cleanKey, looksLikeKey } from "./key-save";
 import { friendlyError } from "@/lib/plain-error";
+import { Problem } from "@/components/molecules/Problem";
 
 /** Security: write-only; the server returns names, never keys, and hands the keys to OpenCode alone. */
 export function OpenCodeProviderKeys() {
@@ -58,7 +59,7 @@ export function OpenCodeProviderKeys() {
 
   return (
     <div data-opencode-provider-keys className="flex flex-col gap-2">
-      <p className="px-2.5 text-[12px] leading-4 text-ink-secondary">
+      <p className="px-2.5 text-small text-ink-secondary">
         {t("settings.w6b.opencode.providersHint").split("{command}").flatMap((part, index) =>
           index === 0 ? [part] : [<code key={index} className="font-mono">opencode auth login</code>, part])}
       </p>
@@ -101,7 +102,7 @@ export function OpenCodeProviderKeys() {
           {t("common.save")}
         </Button>
       </div>
-      {error && <div role="alert" className="px-2.5 text-[12px] leading-4 text-danger">{error}</div>}
+      <Problem>{error}</Problem>
     </div>
   );
 }
@@ -122,18 +123,18 @@ export function AnthropicEveryClaudeBot() {
     <div data-anthropic-every-claude-bot className="flex flex-col gap-1.5">
       <div className="flex items-start gap-3 px-2.5">
         <div className="min-w-0 flex-1">
-          <div className="text-[13px] leading-[18px] text-ink">{t("keys.anthropic.everyBot")}</div>
-          <div className="text-[12px] leading-4 text-ink-secondary">{on ? t("keys.anthropic.everyBotOn") : t("keys.anthropic.everyBotOff")}</div>
+          <div className="text-label text-ink">{t("keys.anthropic.everyBot")}</div>
+          <div className="text-small text-ink-secondary">{on ? t("keys.anthropic.everyBotOn") : t("keys.anthropic.everyBotOff")}</div>
         </div>
         <Switch checked={on} onCheckedChange={toggle} aria-label={t("keys.anthropic.everyBot")} />
       </div>
       {on && (
-        <p className="flex gap-1.5 px-2.5 text-[12px] leading-4 text-warning">
+        <p className="flex gap-1.5 px-2.5 text-small text-warning">
           <TriangleAlert size={13} className="mt-px shrink-0" aria-hidden="true" />
           <span>{t("keys.anthropic.warning")}</span>
         </p>
       )}
-      {error && <div role="alert" className="px-2.5 text-[12px] leading-4 text-danger">{error}</div>}
+      <Problem>{error}</Problem>
     </div>
   );
 }
@@ -174,8 +175,8 @@ export function OpenAiCompatUrl() {
         spellCheck={false}
         end={<>{saving && <Spinner />}</>}
       />
-      <p className="px-2.5 text-[12px] leading-4 text-ink-secondary">{t("keys.openaiCompat.urlHint")}</p>
-      {error && <div role="alert" className="px-2.5 text-[12px] leading-4 text-danger">{error}</div>}
+      <p className="px-2.5 text-small text-ink-secondary">{t("keys.openaiCompat.urlHint")}</p>
+      <Problem>{error}</Problem>
     </div>
   );
 }

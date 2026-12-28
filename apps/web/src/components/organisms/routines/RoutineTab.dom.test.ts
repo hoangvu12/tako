@@ -364,7 +364,7 @@ describe("a routine's tab", () => {
       await open();
       await press("MoreAI, weekly cap, late start, address");
       expect(() => named("Weekly cap")).toThrow();
-      expect(alerts()).toEqual(["Couldn't load this."]);
+      expect(alerts()).toEqual(["Couldn't check what this routine costs.", "Couldn't load this."]);
       let answer = () => {};
       answers["GET /api/routines/r1/forecast"] = () => new Promise((resolve) => { answer = () => resolve({ ...forecast, capUsd: 5 }); });
       await press("Try again");

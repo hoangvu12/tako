@@ -2,16 +2,14 @@ import { useState } from "react";
 
 import { Button } from "@/components/atoms/Button";
 import { useAutomationActions } from "@/components/organisms/routines/actions";
-import { BotSwitch } from "@/components/molecules/rows";
 import { askConfirm } from "@/components/molecules/ConfirmDialog";
 import { OfflineLine, OffWhen } from "@/components/organisms/app-frame/OfflineDevice";
 import { OnBotDevice } from "@/components/organisms/app-frame/OnBotDevice";
 import { mayRunNow, RoutineBody, routineMenu, whenNext } from "@/components/organisms/routines/RoutineBody";
 import { useRoutineDraft } from "@/components/organisms/routines/routine-drafts";
-import { Surface } from "@/components/molecules/RoutineRows";
 import { useShownRoutine, type ShownRoutine } from "@/components/organisms/routines/routine-saves";
 import { tabId } from "@/components/organisms/right-side/tab-kinds";
-import { rowCls } from "@/components/molecules/ListRows";
+import { rowCls } from "@/components/molecules/Row";
 import { Menu, MenuTrigger, type MenuRow } from "@/components/molecules/Menu";
 import { automationSentence } from "@/lib/automations";
 import { botAccentScope } from "@/lib/bot-accent";
@@ -22,6 +20,8 @@ import { useStore, type Bot } from "@/state/store";
 import { botOpensTo } from "@/state/thread-navigation";
 import { MessageSquare, MoreHorizontal } from "../icons";
 import { SheetPush } from "./SheetPush";
+import { BotSwitch } from "@/components/molecules/BotSwitch";
+import { Rows } from "@/components/molecules/RowGroup";
 
 interface PageProps {
   id: string | null;
@@ -77,12 +77,12 @@ function Page({ open, shown, bot, onClose, onOpenCopy, closeSheetForChat }: Page
       <OffWhen off={offline} className="flex min-h-0 flex-1 flex-col">
         <div {...botAccentScope(bot.color)} data-routine-page={automation.id} className="@container min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6">
           <OfflineLine name={bot.name} />
-          <Surface className="mt-1">
+          <Rows look="page" className="mt-1">
             <div className={rowCls}>
               <span role={error ? "alert" : undefined} className={cn("min-w-0 flex-1 text-[16px] leading-[22px]", error ? "text-danger" : "text-ink")}>{error || whenNext(automation)}</span>
               <BotSwitch color={bot.color} checked={automation.enabled} aria-label={t("automations.toggle", { name: title })} onClick={() => actions.toggle(automation)} />
             </div>
-          </Surface>
+          </Rows>
           <RoutineBody bot={bot} shown={shown} draft={draft} actions={actions} onMoved={onClose} onOpenRun={closeSheetForChat && (() => closeSheetForChat(bot))} />
         </div>
         <div className="shrink-0 px-4 pb-3 pt-3">

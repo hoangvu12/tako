@@ -7,14 +7,16 @@ import { scrollParent, scrollWithin } from "@/lib/scroll-within";
 import { t } from "@/lib/i18n";
 import { Pressable } from "@/components/atoms/Pressable";
 import { Button } from "@/components/atoms/Button";
-import { FormDialog, rowCls } from "@/components/molecules/ListRows";
+import { FormDialog } from "@/components/molecules/FormDialog";
+import { rowCls, rowTitleCls, rowValueCls } from "@/components/molecules/Row";
 import { SearchField } from "@/components/molecules/SearchField";
 import { BuiltInReplyWait, LmStudioServer } from "@/components/organisms/engines/OpenAiCompatServers";
 import { KEY_CATALOG, KEY_SECTIONS, keyMatches, savedState, type KeyEntry, type KeyId, type KeySectionId } from "./key-catalog";
 import { finishKeyFocus, useKeyFocus, type KeyFocusRequest } from "./key-focus";
 import { AnthropicEveryClaudeBot, OpenAiCompatUrl, OpenCodeProviderKeys } from "./KeyPanels";
-import { KeyActionLabel, KeyMarkIcon, KeyPlainRow, KeyRow } from "./KeyRow";
-import { SIMPLE_CARD } from "@/components/molecules/SettingsPrimitives";
+import { KeyRow } from "./KeyRow";
+import { KeyActionLabel, KeyMarkIcon, KeyPlainRow } from "./parts";
+import { Rows } from "@/components/molecules/RowGroup";
 
 const HIGHLIGHT_MS = 1600;
 
@@ -74,11 +76,11 @@ function ElsewhereRow({ entry }: { entry: KeyEntry }) {
 }
 
 export function KeyCatalogRow({ entry }: { entry: KeyEntry }) {
-  if (entry.kind === "uses" && entry.uses) return <KeyRow id={entry.uses} row={entry.id} quiet compact />;
+  if (entry.kind === "uses" && entry.uses) return <KeyRow id={entry.uses} row={entry.id} />;
   if (entry.kind === "panel") return <PanelRow entry={entry} />;
   if (entry.kind === "elsewhere") return <ElsewhereRow entry={entry} />;
   return (
-    <KeyRow id={entry.id} quiet compact setUp={HAS_MORE_THAN_A_KEY.has(entry.id)}>{EXTRAS[entry.id]?.()}</KeyRow>
+    <KeyRow id={entry.id} setUp={HAS_MORE_THAN_A_KEY.has(entry.id)}>{EXTRAS[entry.id]?.()}</KeyRow>
   );
 }
 
@@ -94,8 +96,8 @@ function KeySection({ id, rows, open, onToggle }: { id: KeySectionId; rows: KeyE
         aria-expanded={open}
         aria-controls={bodyId}
         onClick={onToggle} className={rowCls}>
-        <span id={headId} data-row-title="" className="min-w-0 flex-1 truncate text-label text-ink">{t(section.titleKey)}</span>
-        {count > 0 && <span data-panel-value="" className="shrink-0 text-label text-ink-secondary">{t("keys.section.connected", { count })}</span>}
+        <span id={headId} data-row-title="" className={cn(rowTitleCls, "min-w-0 flex-1 truncate")}>{t(section.titleKey)}</span>
+        {count > 0 && <span data-panel-value="" className={rowValueCls}>{t("keys.section.connected", { count })}</span>}
         <ChevronRight size={14} aria-hidden="true" className={cn("-mr-0.5 shrink-0 text-ink-tertiary", open && "rotate-90")} />
       </Pressable>
       <div id={bodyId} hidden={!open} className="flex flex-col gap-0.5">
@@ -151,7 +153,7 @@ export function KeysPage() {
       <SearchField data-keys-search value={query} onChange={setQuery} label={t("keys.search.aria")} placeholder={t("keys.search.placeholder")} />
       {sections.length === 0 ? (
         <p data-keys-empty className="px-3.5 max-sm:px-4 text-label text-ink-secondary">{t("keys.search.none", { query: query.trim() })}</p>
-      ) : <div data-settings-rows="" className={cn(SIMPLE_CARD, "gap-0.5")}>{sections.map(({ id, rows: sectionRows }) => (
+      ) : <Rows className="[--group-gap:2px]">{sections.map(({ id, rows: sectionRows }) => (
         <KeySection
           key={id}
           id={id}
@@ -164,7 +166,7 @@ export function KeysPage() {
             return next;
           })}
         />
-      ))}</div>}
+      ))}</Rows>}
       {state.config?.apiKeys?.homeOffline && <p role="status" data-keys-home-offline className="px-3.5 max-sm:px-4 text-label text-ink-secondary">{t("keys.homeOffline")}</p>}
     </div>
   );

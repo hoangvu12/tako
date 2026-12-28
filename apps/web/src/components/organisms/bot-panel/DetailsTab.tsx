@@ -12,7 +12,8 @@ import { ReviewLearningsRow } from "@/components/organisms/review-learnings/Revi
 import { BotDmsCard } from "./BotDms";
 import { OffWhileOffline } from "@/components/organisms/app-frame/OfflineDevice";
 import { ConversationsCard } from "./ConversationsCard";
-import { Card, LabelAction, PanelSections, PillRow, rowCls, RowText } from "@/components/molecules/rows";
+import { Card, PanelSections } from "@/components/molecules/RowGroup";
+import { ItemRow, RowText, rowCls, smallRowsCls } from "@/components/molecules/Row";
 import { ModelSelectRow } from "@/components/organisms/model-picker/ModelSelectRow";
 import { ModelRowSlot } from "./model-row-slot";
 import { BackupPill } from "./OwnModelPills";
@@ -32,6 +33,7 @@ import { ChatAppsModal } from "@/components/organisms/connect-apps/ChatAppsModal
 import { PhoneSettingsPage } from "./PhoneSettingsPage";
 import { useChatApps } from "@/state/server-data/chat-apps";
 import { stateLine } from "./chat-app-state";
+import { NotRefreshed } from "@/components/molecules/LoadFailed";
 
 type Derived = ReturnType<typeof useBotSettingsDerived>;
 
@@ -42,7 +44,7 @@ export function ModelCard({ bot }: { bot: Bot }) {
   return (
     <Card anchor="model">
       {HostRow ? <HostRow bot={bot} /> : (
-        <div className="[&_[data-tour=model]>span:first-child]:flex! [&_[data-provider-mark]]:opacity-100!">
+        <div className={cn("flex min-h-(--row-min,30px) flex-col justify-center [&_[data-tour=model]>span:first-child]:flex! [&_[data-provider-mark]]:opacity-100!", smallRowsCls)}>
           <ModelSelectRow bot={bot} threadId={bot.threadId} title={t("botPanel.page.model")} />
         </div>
       )}
@@ -100,7 +102,7 @@ export function VoiceChatCard({ bot, patch }: { bot: Bot; patch: Derived["patch"
           <BotSpeed bot={bot} voice={voice} onChange={(speed) => patch({ voiceSpeed: String(speed) })} className="w-[322px] max-w-[56%] shrink-0" />
         </div>
       )}
-      <PillRow row="language" label={t("botPanel.voice.language")} hint={t("voice.bot.languageHint")} className={cn(!rowHidesTheHint && BUTTONS_BESIDE_THE_NAME_AT_PHONE_WIDTH)}>
+      <ItemRow data-panel-row="language" data-select-row="" title={t("botPanel.voice.language")} hint={t("voice.bot.languageHint")}>
         <Dropdown
           data-panel-select="language"
           label={t("botPanel.voice.language")}
@@ -108,7 +110,7 @@ export function VoiceChatCard({ bot, patch }: { bot: Bot; patch: Derived["patch"
           options={languageOptions()}
           onValueChange={(language) => patch({ voiceLanguage: language })}
         />
-      </PillRow>
+      </ItemRow>
     </Card>
   );
 }
@@ -125,7 +127,7 @@ export function ChannelsCard({ bot }: { bot: Bot }) {
   const closeOnPhone = () => setOnPhone((shown) => shown && { ...shown, open: false });
   const actions = [t("placeSetup.connect"), t("connectApps.manageApp"), t("common.tryAgain")];
   return (
-    <Card label={t("botPanel.section.channels")} anchor="channels" action={value && failed && <LabelAction onClick={() => void askAgain()}>{t("common.notRefreshed")}</LabelAction>}>
+    <Card label={t("botPanel.section.channels")} anchor="channels" action={<NotRefreshed of={{ value, failed, askAgain }} />}>
       {MESSENGER_PLATFORMS.map((platform) => {
         const name = MESSENGER_LABELS[platform];
         const logo = appLogo(platform);

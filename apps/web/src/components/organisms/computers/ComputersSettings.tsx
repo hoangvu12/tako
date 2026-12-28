@@ -12,12 +12,13 @@ import { SegmentedControl } from "@/components/atoms/SegmentedControl";
 import { TextArea } from "@/components/atoms/TextArea";
 import { PasswordField, type PasswordFieldProps } from "@/components/atoms/PasswordField";
 import { TextField } from "@/components/atoms/TextField";
-import { FormDialog, FormField, ItemRow, NavRow, NoteRow } from "@/components/molecules/ListRows";
+import { FormDialog, FormField } from "@/components/molecules/FormDialog";
+import { ItemRow, NavRow, NoteRow } from "@/components/molecules/Row";
 import { MissingDevicesRow } from "@/components/molecules/MissingDevicesLine";
-import { SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
-import { ListNotRefreshed, UntilListed } from "@/components/molecules/UntilListed";
 import { fieldLabelCls } from "@/components/molecules/GrokDialog";
+import { RowSection, Rows } from "@/components/molecules/RowGroup";
 import { Laptop, Plus } from "@/icons";
+import { NotRefreshed, UntilLoaded } from "@/components/molecules/LoadFailed";
 
 const EMPTY: NewComputer = { kind: "ssh", login: "key", name: "", address: "", secret: "" };
 const LOGINS: readonly SshLogin[] = ["key", "token", "password"];
@@ -64,9 +65,9 @@ export function ComputersGroup() {
   const isEmpty = computers?.length === 0 && !elsewhere.length;
   const row = (desktop: BotDesktop, where?: string) => <BotDesktopRow key={`${desktop.vpsAlias}:${desktop.name}`} desktop={desktop} saves={desktopSaves} isLocked={isLocked} where={where} />;
   return (
-    <SettingsGroup label={t("settings.computers.title")} hint={t("settings.computers.hint")} block="computers" actions={<ListNotRefreshed of={listed.failed ? listed : desktopsListed} />}>
-      <SettingsRows>
-        {!computers && <UntilListed of={listed} />}
+    <RowSection label={t("settings.computers.title")} hint={t("settings.computers.hint")} data-settings-block="computers" action={<NotRefreshed of={listed.failed ? listed : desktopsListed} />}>
+      <Rows>
+        {!computers && <UntilLoaded of={listed} lines={2} />}
         {computers?.map((computer) => (
           <Fragment key={computer.id}>
             <ItemRow data-computer-row={computer.id} icon={Laptop} title={computer.name} hint={computer.address === computer.name ? undefined : computer.address}>
@@ -82,10 +83,10 @@ export function ComputersGroup() {
             <Button size="row" onClick={() => void desktopsListed.askAgain()}>{t("vm.refresh")}</Button>
           </ItemRow>
         )}
-        {isEmpty && (view || desktopsListed.failed ? <NoteRow>{t("settings.computers.empty")}</NoteRow> : <UntilListed of={desktopsListed} />)}
+        {isEmpty && (view || desktopsListed.failed ? <NoteRow>{t("settings.computers.empty")}</NoteRow> : <UntilLoaded of={desktopsListed} lines={2} />)}
         <NavRow data-panel-action="add-computer" icon={Plus} title={t("settings.computers.add")} onClick={() => open({ adding: EMPTY })} />
         <NavRow data-panel-action="add-e2b" icon={Plus} title={t("settings.computers.addE2b")} hint={t("settings.computers.e2bHint")} onClick={() => open({ adding: EMPTY_E2B })} />
-      </SettingsRows>
+      </Rows>
       <WindowPresence>
         {adding?.kind === "e2b" && (
           <FormDialog key="add-e2b" data-panel-modal="add-e2b" title={t("settings.computers.addE2b")} description={t("settings.computers.e2bAddHint")}
@@ -129,6 +130,6 @@ export function ComputersGroup() {
           </FormDialog>
         )}
       </WindowPresence>
-    </SettingsGroup>
+    </RowSection>
   );
 }

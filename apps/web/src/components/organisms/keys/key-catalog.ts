@@ -26,12 +26,10 @@ export interface KeyTarget {
   placeholder: string;
   placeholderKey?: LocaleKey;
   href?: string;
-  /** where the provider's account takes credit, when a key has none */
   creditHref?: string;
   test?: TestableProvider;
   verifiedOnSave?: boolean;
   shape?: RegExp;
-  warningKey?: LocaleKey;
   noteKey?: LocaleKey;
 }
 

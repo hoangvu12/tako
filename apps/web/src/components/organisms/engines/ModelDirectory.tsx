@@ -7,12 +7,13 @@ import { cn } from "@/lib/cn";
 import { useModelCompanies, useModelSearch, type ProviderInfo, type ProvidersAnswer } from "@/state/server-data/model-companies";
 import { TextButton } from "@/components/atoms/TextButton";
 import { Spinner } from "@/components/atoms/Spinner";
-import { Card, ItemRow, LabelAction, NavRow } from "@/components/molecules/ListRows";
+import { Card, groupHeadCls } from "@/components/molecules/RowGroup";
+import { ItemRow, NavRow } from "@/components/molecules/Row";
 import { placeLine } from "./place-line";
 import { SearchField } from "@/components/molecules/SearchField";
 import { ConnectProviderDialog } from "./ConnectProviderDialog";
-import { LoadFailedRow } from "@/components/molecules/LoadFailedRow";
 import { ModelBadges } from "./ModelBadges";
+import { LoadFailed, NotRefreshed } from "@/components/molecules/LoadFailed";
 
 const STATUS = "shrink-0 text-[12px] leading-4";
 
@@ -36,7 +37,7 @@ export function ModelDirectory({ ownServers = true }: { ownServers?: boolean }) 
   if (!answer) {
     return (
       <Card data-settings-block="model-directory">
-        {failed ? <LoadFailedRow text={t("common.loadFailed")} onRetry={() => void askAgain()} /> : (
+        {failed ? <LoadFailed askAgain={askAgain} /> : (
           <div role="status" className="flex items-center gap-2 px-2 py-2 text-[13px] text-ink-tertiary">
             <Spinner />{t("models.directory.loading")}
           </div>
@@ -60,7 +61,7 @@ export function ModelDirectory({ ownServers = true }: { ownServers?: boolean }) 
           <SearchField data-model-directory-search value={query} onChange={setQuery} label={t("models.directory.search")} />
           <div className="flex h-4 items-center justify-between gap-2">
             <p data-model-directory-place className="m-0 text-[12px] leading-4 text-ink-tertiary">{placeLine(answer.place)}</p>
-            {failed && <LabelAction onClick={() => void askAgain()}>{t("common.notRefreshed")}</LabelAction>}
+            <NotRefreshed of={{ failed, askAgain }} />
           </div>
         </div>
         {query.trim()
@@ -92,7 +93,7 @@ function ProviderRows({ heading, providers, onOpen, ...marks }: { heading: strin
   if (!providers.length) return null;
   return (
     <div role="group" aria-label={heading} {...marks} className="mt-1 flex flex-col gap-0.5">
-      <div data-settings-heading="" className="px-[var(--row-x,8px)] pb-1 pt-2 text-ink-secondary">{heading}</div>
+      <div data-settings-heading="" className={cn(groupHeadCls, "px-(--row-x,8px) pb-1 pt-2")}>{heading}</div>
       {providers.map((provider) => {
         const status = providerStatus(provider);
         return (
@@ -137,7 +138,7 @@ function SearchResults({ hits, query, onConnect, providers }: { hits: SearchHit[
       {hits.map((hit) => (
         <div key={`${hit.group.providerId}:${hit.group.instanceId ?? ""}`} role="group" aria-label={hit.group.label} className="mt-1 flex flex-col gap-0.5">
           <div className="flex items-center gap-2 px-[var(--row-x,8px)] pb-1 pt-2">
-            <span data-settings-heading="" className="min-w-0 flex-1 truncate text-ink-secondary">{hit.group.label}</span>
+            <span data-settings-heading="" className={cn(groupHeadCls, "min-w-0 flex-1 truncate")}>{hit.group.label}</span>
             {hit.group.connected
               ? <span className={cn(STATUS, "text-ink-tertiary")}>{t("models.status.connected")}</span>
               : (

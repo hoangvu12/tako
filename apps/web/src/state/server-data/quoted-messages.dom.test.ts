@@ -28,16 +28,20 @@ afterEach(async () => {
 });
 function Quote({ id }: { id: string }) {
   const message = useQuotedMessage("t1", id, undefined);
-  return createElement("q", null, message === "coming" ? "" : message?.text);
+  return createElement("q", null, typeof message === "string" ? message : message?.text);
 }
 const show = (id: string) => act(async () => root.render(createElement(Quote, { id })));
 const later = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 const busy = () => Response.json({ error: "busy" }, { status: 503 });
 
-it("shows the quoted message once the server is back", async () => {
-  answers = [busy, () => Response.json({ messages: [{ id: "m1", text: "Paid on Saturday." }] })];
+it("says a quoted message did not load, and shows it once the server is back", async () => {
+  let answerFirst!: (answer: Response) => void;
+  answers = [() => new Promise((resolve) => { answerFirst = resolve; }), () => Response.json({ messages: [{ id: "m1", text: "Paid on Saturday." }] })];
   await show("m1");
-  expect(host.textContent).toBe("");
+  expect(host.textContent).toBe("coming");
+  answerFirst(busy());
+  await later(0);
+  expect(host.textContent).toBe("failed");
   await later(60_000);
   expect(host.textContent).toBe("Paid on Saturday.");
 });

@@ -18,9 +18,10 @@ import { Button } from "@/components/atoms/Button";
 import { keyEntry, keyForInstance, type KeyId } from "@/components/organisms/keys/key-catalog";
 import { openKeySettings } from "@/components/organisms/keys/key-focus";
 import { ConnectionKey } from "@/components/organisms/keys/ConnectionKey";
-import { KeyRow } from "@/components/organisms/keys/KeyRow";
+import { KeyField } from "@/components/organisms/keys/KeyField";
 import { OpenAiCompatUrl } from "@/components/organisms/keys/KeyPanels";
-import { Card, CopyRow, ItemRow, NavRow, NoteRow, rowCls } from "@/components/molecules/ListRows";
+import { Card } from "@/components/molecules/RowGroup";
+import { CopyRow, ItemRow, NavRow, NoteRow, rowCls, rowHintCls, rowTitleCls } from "@/components/molecules/Row";
 import { openExternalLink } from "@/lib/app-links";
 import { friendlyError } from "@/lib/plain-error";
 import { apiKeySetup, isApiKeyEngine, needsCli, needsSignIn } from "@/lib/engine-needs";
@@ -414,7 +415,7 @@ function GrokKeyInstead({ className, rows }: { className?: string; rows: boolean
   return (
     <SetupFrame data-engine-setup-key-instead="" rows={rows} className={className}>
       <SetupHead rows={rows} icon={KeyRound} description={t("engineSetup.grok.notInstalled")} />
-      <KeyRow id="xai" bare className={cn("mt-2 px-0 pb-0", rows && "-ms-2.5")} />
+      <KeyField id="xai" className={cn("mt-2 px-0 pb-0", rows && "-ms-2.5")} />
     </SetupFrame>
   );
 }
@@ -436,7 +437,7 @@ function ApiKeyEngineSetup({ instance, className, rows, configured = false }: { 
         <p role="alert" className="mt-2 text-[12px] leading-relaxed text-danger">{t("engineSetup.apiKey.rejected")}</p>
       )}
       {inline === "openaiCompat" && <div className={cn("mt-3", rows && "-ms-2.5")}><OpenAiCompatUrl /></div>}
-      {inline && <KeyRow id={inline} bare rejected={isApiKeyEngine(instance) && needsSignIn(instance)} className={cn("mt-2 px-0 pb-0", rows && "-ms-2.5")} />}
+      {inline && <KeyField id={inline} rejected={isApiKeyEngine(instance) && needsSignIn(instance)} className={cn("mt-2 px-0 pb-0", rows && "-ms-2.5")} />}
       {added && <ConnectionKey key={instance.instanceId} instance={instance} className={cn("mt-2", rows && "-ms-2.5")} />}
       {!inline && !added && !configured && (
         <Button size={rows ? "row" : "window"} icon={<KeyRound />}
@@ -509,8 +510,8 @@ export function EngineSetup({
   const onlyThere = device && !apiKeySetup(instance) && (signInOnly || !install?.server);
   const plain = (heading: string, text: string, data?: Record<`data-${string}`, string>) => (
     <SetupFrame {...data} rows={rows} className={className}>
-      <div data-row-title="" className={cn("text-[13px] text-ink", rows ? "leading-[18px]" : "font-semibold")}>{heading}</div>
-      <p data-row-hint="" className={cn("m-0 min-w-0 text-[12px] text-ink-secondary [overflow-wrap:anywhere]", rows ? "leading-4" : "mt-1 leading-relaxed")}>{text}</p>
+      <div data-row-title="" className={rows ? rowTitleCls : "text-label font-semibold text-ink"}>{heading}</div>
+      <p data-row-hint="" className={cn("m-0 min-w-0 wrap-anywhere", rows ? rowHintCls : "mt-1 text-[12px] leading-relaxed text-ink-secondary")}>{text}</p>
     </SetupFrame>
   );
 

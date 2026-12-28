@@ -12,16 +12,16 @@ import { useBattery } from "@/state/server-data/usage";
 import { useStore } from "@/state/store";
 import { Pressable } from "@/components/atoms/Pressable";
 import { BotAvatar } from "@/components/atoms/Avatar";
-import { Card as RowsCard, NavRow, NoteRow, rowCls } from "@/components/molecules/ListRows";
+import { Card as RowsCard } from "@/components/molecules/RowGroup";
+import { NavRow, NoteRow, rowCls } from "@/components/molecules/Row";
 import { DevicesHeard } from "@/components/organisms/computers/DevicesHeard";
 import { HeldPlaces } from "@/components/molecules/HeldPlaces";
-import { NotRefreshed } from "@/components/molecules/NotRefreshed";
 import { MissingDevicesRow } from "@/components/molecules/MissingDevicesLine";
 import { OffWhen } from "@/components/organisms/app-frame/OfflineDevice";
 import { DeviceSplit, likelyRowsInSplit, rowsInSplit } from "./DeviceSplit";
 import { SpendCap } from "./SpendCap";
-import { LoadFailedRow } from "@/components/molecules/LoadFailedRow";
-import { EmptyNote } from "@/components/molecules/TakoPicture";
+import { EmptyNote } from "@/components/molecules/EmptyNote";
+import { LoadFailed, NotRefreshed } from "@/components/molecules/LoadFailed";
 
 const SHOWN = 6;
 const WEEK_MS = 7 * 24 * 3_600_000;
@@ -62,7 +62,7 @@ export function BatteryCard() {
           </span>
           <span className="min-w-[6.5rem] text-end tabular-nums text-ink-secondary">
             <span className={nested ? "text-ink-secondary" : "text-ink"}>{amount(row)}</span>
-            <span className="ms-1.5 inline-block min-w-[2.5rem] text-[12px] text-ink-tertiary">{sharePercent(row.share)}</span>
+            <span className="ms-1.5 inline-block min-w-[2.5rem] text-small text-ink-tertiary">{sharePercent(row.share)}</span>
           </span>
           <Chevron size={14} aria-hidden="true" className="-me-0.5 text-ink-tertiary rtl:-scale-x-100" />
         </Pressable>
@@ -79,7 +79,7 @@ export function BatteryCard() {
 
   return (
     <RowsCard label={t("usage.battery.title")} footnote={report?.basis === "tokens" && report.rows.length ? t("usage.battery.tokensNote") : undefined} data-settings-block="battery" action={<>{shows === "list" && <DevicesHeard of={report} />}<NotRefreshed of={battery} /></>}>
-      {!report && battery.failed ? <LoadFailedRow text={t("usage.battery.failed")} onRetry={() => void battery.askAgain()} />
+      {!report && battery.failed ? <LoadFailed askAgain={battery.askAgain}>{t("usage.battery.failed")}</LoadFailed>
         : shows === "list" ? (
           <ul className="contents">
             {report && <DeviceSplit total={amount({ usd: report.totalUsd, tokens: report.totalTokens })} devices={report.devices?.map((device) => ({ ...device, amount: amount(device) }))} heard={report} />}

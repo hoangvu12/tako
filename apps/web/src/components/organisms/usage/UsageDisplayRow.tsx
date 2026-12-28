@@ -1,6 +1,6 @@
 import { t } from "@/lib/i18n";
 import { setUsageDisplay, useUsageDisplay } from "@/lib/usage-display";
-import { ItemRow } from "@/components/molecules/ListRows";
+import { ItemRow } from "@/components/molecules/Row";
 import { SegmentedControl } from "@/components/atoms/SegmentedControl";
 
 export function UsageDisplayRow() {

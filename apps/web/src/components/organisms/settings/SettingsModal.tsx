@@ -19,16 +19,19 @@ import { companionBridge } from "@/lib/companion-bridge";
 import { CompanionSection } from "@/components/organisms/phone-setup/CompanionSection";
 import { ServerPairingCard } from "@/components/organisms/computers/ServerPairingCard";
 import { MobilePairingCard } from "@/components/organisms/phone-setup/MobilePairingCard";
+import { WindowClose } from "@/components/molecules/WindowClose";
 import { Icon } from "@/components/atoms/icons/Icon";
-import { SIMPLE_BUTTONS } from "@/components/molecules/SettingsPrimitives";
 import { leavingIsHeld, whenMayLeave } from "@/lib/leave-guard";
-import { PaneHeader, PanelSections, SubPageContext, WipeStack, type SubPage } from "@/components/molecules/ListRows";
+import { PaneHeader } from "@/components/molecules/PageHead";
+import { PanelSections } from "@/components/molecules/RowGroup";
+import { SubPageContext, type SubPage } from "@/components/molecules/sub-page";
+import { WipeStack } from "@/components/molecules/WipeStack";
 import {
   AdvancedIndex, AdvancedPageView, ComputerPane, GeneralPane, ModelsPane, TextingPane, UpdatesPane, UsagePane, VaultPane,
   advancedTitle, type RemoteAccessCards,
 } from "./SettingsPanes";
 import { PAGE_OPENED_BY_SECTION } from "../../../../../../packages/shared/app-places";
-import { MarkedLabelContext } from "./settings-spot";
+import { MarkedLabelContext } from "@/components/molecules/settings-spot";
 import { ADVANCED_PAGES, SETTINGS_PANES, consumeBotTarget, consumeVoiceServiceTarget, openBotSettings, settingsLocation, useBotTarget, type AdvancedPage, type SettingsPane } from "@/lib/open-settings";
 import type { LocaleKey } from "@/locales";
 import { VaultNewItem } from "@/components/organisms/keys/LoginsSettings";
@@ -40,6 +43,8 @@ import { OnSettingsDevice, SettingsDevicePicker } from "./SettingsDevice";
 import { useHiddenAis } from "@/state/server-data/ai-apps";
 import { useModelCompanies } from "@/state/server-data/model-companies";
 import "@/styles/settings.css";
+import { KeptChoices, KeptValuesUnread } from "./KeptRows";
+import { UnderRow } from "@/components/molecules/Row";
 
 const RAIL_GROUPS: ReadonlyArray<{ id: string; labelKey: LocaleKey; panes: readonly SettingsPane[] }> = [
   { id: "you", labelKey: "settings.rail.you", panes: ["general", "voice"] },
@@ -250,8 +255,8 @@ export function SettingsModal() {
         </PaneHeader>
         <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
           <div ref={scrollRef} data-wipe-scroll="" data-settings-scroll="" className="settings-scroll">
-            <div className={cn("settings-pane", SIMPLE_BUTTONS, "[&_.uppercase]:normal-case [&_.uppercase]:tracking-normal")}>
-              <SubPageContext.Provider value={nav}><PanelSections className="contents">{ofOneDevice(pane, at ?? undefined, top?.id) ? <OnSettingsDevice picked={device.picked}>{renderBody(at ?? undefined)}</OnSettingsDevice> : renderBody(at ?? undefined)}</PanelSections></SubPageContext.Provider>
+            <div className={cn("settings-pane", "[&_.uppercase]:normal-case [&_.uppercase]:tracking-normal")}>
+              <UnderRow.Provider value={KeptChoices}><SubPageContext.Provider value={nav}><PanelSections className="contents">{ofOneDevice(pane, at ?? undefined, top?.id) ? <OnSettingsDevice picked={device.picked}>{renderBody(at ?? undefined)}</OnSettingsDevice> : renderBody(at ?? undefined)}{!top && !at && <KeptValuesUnread />}</PanelSections></SubPageContext.Provider></UnderRow.Provider>
             </div>
           </div>
           <ScrollThumb scroller={scrollRef} watch={`${paneKey}:${pages.length}`} />
@@ -265,9 +270,7 @@ export function SettingsModal() {
     <nav aria-label={t("settings.grok.navAria")} className="settings-nav">
       <div className="settings-phone-head">
         <h2 className="settings-phone-title">{t("settings.title")}</h2>
-        <button type="button" onClick={close} aria-label={t("settings.grok.close")} className="settings-phone-close">
-          <Icon name="close" size={18} />
-        </button>
+        <WindowClose label={t("settings.grok.close")} onClick={close} />
       </div>
       {RAIL_GROUPS.map((group) => {
         const entries = group.panes.flatMap((id) => railPanes.filter((entry) => entry.id === id));
@@ -299,9 +302,7 @@ export function SettingsModal() {
   );
   const panel = (
     <section id={`settings-panel-${pane}`} aria-labelledby={headingId} className="settings-panel">
-      <button type="button" onClick={close} aria-label={t("settings.grok.close")} className="settings-close">
-        <Icon name="close" size={14} />
-      </button>
+      <WindowClose label={t("settings.grok.close")} onClick={close} className="settings-close" />
       <div key={pane} className={cn("flex min-h-0 flex-1 flex-col", paneSwapped && !phone && "settings-pane-swap")}>
         <MarkedLabelContext value={spot && t(spot)}>
           <WipeStack at={JSON.stringify({ at: page ?? null, pages: stack })} depth={(page ? 1 : 0) + stack.length} group={pane} layer={layer} />

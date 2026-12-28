@@ -10,15 +10,15 @@ import { useAutomationActions } from "./actions";
 import { BareField } from "@/components/atoms/BareField";
 import { Button } from "@/components/atoms/Button";
 import { IconButton } from "@/components/atoms/IconButton";
-import { BotSwitch } from "@/components/molecules/rows";
 import { OfflineLine, OffWhileOffline } from "@/components/organisms/app-frame/OfflineDevice";
 import { OnBotDevice } from "@/components/organisms/app-frame/OnBotDevice";
 import { mayRunNow, RoutineBody, routineMenu, whenNext } from "./RoutineBody";
 import { useRoutineDraft } from "./routine-drafts";
 import { useShownRoutine, type ShownRoutine } from "./routine-saves";
 import { Menu, MenuTrigger } from "@/components/molecules/Menu";
-import { Gone } from "@/components/molecules/Gone";
+import { Gone } from "@/components/molecules/EmptyNote";
 import { tabId, type TabOf } from "@/components/organisms/right-side/tab-kinds";
+import { BotSwitch } from "@/components/molecules/BotSwitch";
 
 export function RoutineTab({ tab }: { tab: TabOf<"routine"> }) {
   const { state } = useStore();
@@ -64,7 +64,7 @@ function RoutinePage({ tab, bot, shown }: { tab: TabOf<"routine">; bot: Bot; sho
               className="-mx-1.5 block w-[calc(100%+12px)] truncate rounded-square px-1.5 text-title font-semibold hover:bg-ink/[0.04] focus:bg-ink/[0.06]"
             />
           </h2>
-          <p role={error ? "alert" : undefined} className={cn("m-0 truncate text-[13px] leading-[18px]", error ? "text-danger" : "text-ink-secondary")} title={error || undefined}>
+          <p role={error ? "alert" : undefined} className={cn("m-0 truncate text-label", error ? "text-danger" : "text-ink-secondary")} title={error || undefined}>
             {deleting ? t("routines.delete.ask") : error || whenNext(automation)}
           </p>
         </div>

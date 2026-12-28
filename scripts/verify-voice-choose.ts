@@ -536,7 +536,7 @@ try {
       await api("PUT", "/api/config", { tts: { deepgramKey: STAND_IN_KEYS.good } });
       await api("PUT", "/api/voice/presets/in-use", { id: "deepgram" });
       await api("PATCH", `/api/bots/${bot.id}`, { voiceLanguage: "es-ES", voiceSpeed: "1.25" });
-      const CARD = `(() => { const card = document.querySelector("[data-voice-open]")?.closest("[data-settings-rows], section, div"); return { says: (document.querySelector('[role="tabpanel"]') ?? document.body).textContent.replace(/\\s+/g, " ").slice(0, 400), slider: document.querySelector('input[type="range"]')?.getAttribute("aria-valuetext") ?? (document.querySelector('input[type="range"]') ? "there" : null), loading: document.body.textContent.includes("Loading voices") }; })()`;
+      const CARD = `(() => { const card = document.querySelector("[data-voice-open]")?.closest("[data-rows], section, div"); return { says: (document.querySelector('[role="tabpanel"]') ?? document.body).textContent.replace(/\\s+/g, " ").slice(0, 400), slider: document.querySelector('input[type="range"]')?.getAttribute("aria-valuetext") ?? (document.querySelector('input[type="range"]') ? "there" : null), loading: document.body.textContent.includes("Loading voices") }; })()`;
       const seen: Record<string, unknown> = report.spanishSlider = {};
       for (const time of ["first", "second"]) {
         await open("bot", '[data-panel-tabs] [data-tab="advanced"]', "server");
@@ -930,7 +930,7 @@ try {
           window: innerWidth, sideways: document.documentElement.scrollWidth > innerWidth,
           key: { row: wide(key.parentElement), lastFour: last.textContent, lastFourInsideTheRow: last.getBoundingClientRect().width > 0 && last.getBoundingClientRect().right <= key.getBoundingClientRect().right + 0.5 && key.getBoundingClientRect().right <= keyRow.right },
           headings: [...document.querySelectorAll("[data-settings-heading]")].map((heading) => ({ heading: heading.textContent, lines: lines(heading) })),
-          underCalls: { card: wide(document.querySelector('[data-settings-block="voice-use-calls"] [data-settings-rows]')), sentence: wide(sentence), lines: lines(sentence), says: note.textContent, cut: sentence.scrollHeight > sentence.clientHeight + 1 },
+          underCalls: { card: wide(document.querySelector('[data-settings-block="voice-use-calls"] [data-rows]')), sentence: wide(sentence), lines: lines(sentence), says: note.textContent, cut: sentence.scrollHeight > sentence.clientHeight + 1 },
           modelRows: [...document.querySelectorAll('[data-settings-block^="voice-use"] [data-setting-row]')].map((row) => ({ row: row.querySelector("[data-row-title]").textContent, width: wide(row), text: wide(row.querySelector("[data-row-title]").parentElement) })),
           agents: [...document.querySelectorAll("[data-voice-agent]")].map((row) => { const text = row.querySelector("[role=radio]"), button = row.querySelector("[data-button-look]");
             return { agent: text.firstElementChild.textContent, row: wide(row), text: wide(text), lines: Math.round(text.getBoundingClientRect().height / 18), ...(button ? { button: button.textContent.trim(), buttonUnderTheText: button.getBoundingClientRect().top >= text.getBoundingClientRect().bottom } : {}) }; }),

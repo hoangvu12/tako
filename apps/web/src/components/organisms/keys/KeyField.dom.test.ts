@@ -17,7 +17,7 @@ vi.mock("@/state/store", async (original) => {
   };
 });
 
-const { KeyRow } = await import("./KeyRow");
+const { KeyField } = await import("./KeyField");
 
 let host: HTMLDivElement;
 let root: Root;
@@ -28,7 +28,7 @@ beforeEach(() => {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  flushSync(() => root.render(createElement(KeyRow, { id: "deepseek" })));
+  flushSync(() => root.render(createElement(KeyField, { id: "deepseek" })));
 });
 afterEach(() => {
   flushSync(() => root.unmount());

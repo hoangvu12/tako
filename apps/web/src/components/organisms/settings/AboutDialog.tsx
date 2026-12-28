@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { cn } from "@/lib/cn";
 import { WindowPresence } from "@/components/molecules/Window";
 
 import {
@@ -16,9 +17,10 @@ import { copyText } from "@/lib/copy-text";
 import { Dialog } from "@/components/molecules/Dialog";
 import { Button } from "@/components/atoms/Button";
 import { Pressable } from "@/components/atoms/Pressable";
-import { SettingRow, SettingsGroup, SettingsLook, SettingsRows } from "@/components/molecules/SettingsPrimitives";
+import { ItemRow, rowCls } from "@/components/molecules/Row";
 import "@/styles/settings.css";
 import { ChevronRight } from "@/icons";
+import { Card, SettingsLook } from "@/components/molecules/RowGroup";
 
 export function aboutVersionLines({ app, bundle, platform, server }: {
   app?: { version: string } | null;
@@ -45,30 +47,26 @@ function AboutSheet({ onClose }: { onClose: () => void }) {
   return (
     <Dialog data-about="" title={productName()} onClose={onClose}>
       <SettingsLook>
-        <SettingsGroup footnote={t("about.license")}>
-          <SettingsRows>
-            <SettingRow title={version ?? ""} icon={<img src="/app-icon.svg" alt="" width={24} height={24} className="size-6" />}>
-              <Button size="row" data-autofocus onClick={copy}>{copied ? t("about.copied") : t("about.copyVersion")}</Button>
-            </SettingRow>
-            {connected && <SettingRow title={connected}>{null}</SettingRow>}
-          </SettingsRows>
-        </SettingsGroup>
-        <SettingsGroup>
-          <SettingsRows>
-            <AboutLink href={RELEASES_URL} label={t("about.releases")} />
-            <AboutLink href={LICENSE_URL} label={t("about.licenseLink")} />
-            <a href={THIRD_PARTY_NOTICES_URL} target="_blank" rel="license noopener noreferrer" className={aboutRowCls}>
-              <span>{t("about.notices")}</span>
-              <ChevronRight size={12} aria-hidden="true" className="text-ink-secondary" />
-            </a>
-          </SettingsRows>
-        </SettingsGroup>
+        <Card footnote={t("about.license")}>
+          <ItemRow title={version ?? ""} leading={<img src="/app-icon.svg" alt="" width={24} height={24} className="size-6" />}>
+            <Button size="row" data-autofocus onClick={copy}>{copied ? t("about.copied") : t("about.copyVersion")}</Button>
+          </ItemRow>
+          {connected && <ItemRow title={connected}>{null}</ItemRow>}
+        </Card>
+        <Card>
+          <AboutLink href={RELEASES_URL} label={t("about.releases")} />
+          <AboutLink href={LICENSE_URL} label={t("about.licenseLink")} />
+          <a href={THIRD_PARTY_NOTICES_URL} target="_blank" rel="license noopener noreferrer" className={aboutRowCls}>
+            <span>{t("about.notices")}</span>
+            <ChevronRight size={12} aria-hidden="true" className="text-ink-secondary" />
+          </a>
+        </Card>
       </SettingsLook>
     </Dialog>
   );
 }
 
-const aboutRowCls = "flex items-center justify-between gap-2 rounded-square px-2 py-1.5 text-label tracking-[0.015em] text-ink";
+const aboutRowCls = cn(rowCls, "justify-between text-label text-ink");
 
 function AboutLink({ href, label }: { href: string; label: string }) {
   return (

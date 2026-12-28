@@ -1,5 +1,5 @@
 import { cn } from "@/lib/cn";
-import { rowCls } from "./ListRows";
+import { rowCls } from "./Row";
 
 const lineCls = "flex items-center";
 const barCls = "rounded-md bg-ink/[0.06]";

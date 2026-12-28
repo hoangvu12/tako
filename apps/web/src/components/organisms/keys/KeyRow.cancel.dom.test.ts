@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import type { CardSealKey } from "../../../../../../packages/shared/saved-secrets";
 import { setLocale } from "@/lib/i18n";
 import { BotEditorStore, initialState, type useStore } from "@/state/store";
+import { KeyField } from "./KeyField";
 import { KeyRow } from "./KeyRow";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -30,9 +31,9 @@ const refusal = () => Promise.resolve(Response.json({ ok: false, reason: "reject
 const showsRefusal = () => expect(document.querySelector("[role=alert]")).not.toBeNull();
 const cancel = () => [...document.querySelectorAll("button")].find((one) => one.textContent?.trim() === "Cancel");
 
-async function renderRow(compact: boolean) {
+async function renderKey(Part: typeof KeyRow | typeof KeyField) {
   const value = { state: { ...initialState, config, instances: [] }, dispatch: vi.fn(), flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} } as unknown as ReturnType<typeof useStore>;
-  await act(async () => root.render(createElement(BotEditorStore, { value: value as never, children: createElement(KeyRow, { id: "anthropic", compact }) })));
+  await act(async () => root.render(createElement(BotEditorStore, { value: value as never, children: createElement(Part, { id: "anthropic" }) })));
 }
 
 async function submitReplacement() {
@@ -62,10 +63,10 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-describe.each([["dialog", true], ["inline row", false]])("cancelling a replacement key in the %s", (_name, compact) => {
+describe.each([["window", KeyRow], ["inline field", KeyField]])("cancelling a replacement key in the %s", (_name, Part) => {
   it("leaves the saved key without the refused key's verdict", async () => {
     verdict = refusal();
-    await renderRow(compact);
+    await renderKey(Part);
     await submitReplacement();
     await until(showsRefusal);
     await click(cancel);
@@ -76,7 +77,7 @@ describe.each([["dialog", true], ["inline row", false]])("cancelling a replaceme
   it.each([["", false], [" and the field was cleared", true]])("does not save a key that was still being checked%s", async (_when, clearFirst) => {
     let pass!: (answer: Response) => void;
     verdict = new Promise((resolve) => { pass = resolve; });
-    await renderRow(compact);
+    await renderKey(Part);
     await submitReplacement();
     await until(() => expect(checks).toBe(1));
     if (clearFirst) await type("");

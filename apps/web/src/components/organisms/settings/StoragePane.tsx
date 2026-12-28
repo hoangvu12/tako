@@ -20,19 +20,18 @@ import { Button } from "@/components/atoms/Button";
 import { ConfirmDialog } from "@/components/molecules/ConfirmDialog";
 import { DevicesHeard } from "@/components/organisms/computers/DevicesHeard";
 import { HeldPlaces } from "@/components/molecules/HeldPlaces";
-import { Card as RowsCard, NoteRow, RowText, rowCls } from "@/components/molecules/ListRows";
-import { NotRefreshed } from "@/components/molecules/NotRefreshed";
+import { Card as RowsCard } from "@/components/molecules/RowGroup";
+import { NoteRow, rowCls, rowHintCls, RowText, rowTitleCls } from "@/components/molecules/Row";
 import { MissingDevicesRow } from "@/components/molecules/MissingDevicesLine";
 import { OffWhen } from "@/components/organisms/app-frame/OfflineDevice";
 import { useRelativeNow } from "@/components/organisms/sidebar/SidebarThreadRow";
-import { SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
-import { EmptyNote } from "@/components/molecules/TakoPicture";
-import { LoadFailedRow } from "@/components/molecules/LoadFailedRow";
+import { EmptyNote } from "@/components/molecules/EmptyNote";
+import { LoadFailed, NotRefreshed } from "@/components/molecules/LoadFailed";
 
 const CHATS_SHOWN = 3;
 const REMOVED_BOT_INK = "color-mix(in srgb, var(--color-ink) 35%, transparent)";
 const trackCls = "flex h-2 gap-0.5 overflow-hidden rounded-full bg-ink/[0.06]";
-const sizeCls = "min-w-[4.5rem] shrink-0 text-end text-[13px] leading-[18px] tabular-nums";
+const sizeCls = "min-w-[4.5rem] shrink-0 text-end text-label tabular-nums";
 const actionSlotCls = "flex min-w-24 shrink-0 items-center justify-end";
 const arrowSlotCls = "flex min-w-3 shrink-0 items-center justify-end";
 const trailingCls = "flex shrink-0 items-center gap-2";
@@ -83,8 +82,8 @@ function WhatGoes({ target }: { target: Target }) {
       <p className="m-0">{from} {t("storage.confirm.noUndo")}</p>
       {contents && contents.items.length > 0 && (
         <>
-          <p id="storage-what-goes" className="mb-1.5 mt-3 text-[12px] leading-4 text-ink-secondary">{t("storage.confirm.whatGoes")}</p>
-          <ul aria-labelledby="storage-what-goes" className="m-0 flex list-none flex-col rounded-[10px] bg-ink/[0.0275] p-1">
+          <p id="storage-what-goes" className="mb-1.5 mt-3 text-small text-ink-secondary">{t("storage.confirm.whatGoes")}</p>
+          <ul aria-labelledby="storage-what-goes" className="m-0 flex list-none flex-col rounded-field bg-ink/[0.0275] p-1">
             {contents.items.map((item) => (
               <li key={item.name} className="flex items-center gap-3 px-2 py-1 text-ink">
                 <span className="min-w-0 flex-1 truncate" title={item.name}>{item.folder ? `${item.name}/` : item.name}</span>
@@ -115,14 +114,14 @@ function ChatRow({ chat, justMeasured, cleaning, error, onClean }: { chat: BotFi
         <span className={trailingCls}>
           <Size bytes={chat.contents?.bytes} />
           <span className={actionSlotCls}>
-            {cleaning ? <span className="text-[13px] leading-[18px] text-ink-secondary">{t("storage.clean.running")}</span>
+            {cleaning ? <span className="text-label text-ink-secondary">{t("storage.clean.running")}</span>
               : chat.contents && (
                 <Button size="row" disabled={!justMeasured} onClick={onClean} aria-label={t("storage.clean.label", { chat: title })}>{t("storage.clean")}</Button>
               )}
           </span>
         </span>
       </div>
-      {error && <p role="alert" className="m-0 pb-1.5 pe-[var(--row-x,8px)] ps-[calc(var(--row-x,8px)+24px+var(--row-gap,8px))] text-[12px] leading-4 text-danger">{error}</p>}
+      {error && <p role="alert" className="m-0 pb-1.5 pe-[var(--row-x,8px)] ps-[calc(var(--row-x,8px)+24px+var(--row-gap,8px))] text-small text-danger">{error}</p>}
     </li>
   );
 }
@@ -164,7 +163,7 @@ function BotRows({ bot, isCurrent, folders, onClean }: { bot: BotFiles; isCurren
       {folds && (
         <li>
           <Pressable look="row" data-storage-more="" onClick={() => setAll(true)} className={nestedRowCls}>
-            <span className="min-w-0 flex-1 text-[13px] leading-[18px] text-ink-secondary">{t("storage.chats.more", { count: rest.length })}</span>
+            <span className="min-w-0 flex-1 text-label text-ink-secondary">{t("storage.chats.more", { count: rest.length })}</span>
             <span className={trailingCls}>
               <Size bytes={restMeasured ? rest.reduce((sum, chat) => sum + (chat.contents?.bytes ?? 0), 0) : undefined} quiet />
               <span className={actionSlotCls}><ChevronRight size={14} aria-hidden="true" className="-me-0.5 text-ink-tertiary rtl:-scale-x-100" /></span>
@@ -223,7 +222,7 @@ function BotFilesPage() {
   if (!report && files.failed) {
     return (
       <RowsCard label={t("storage.total.title")} data-settings-block="storage">
-        <LoadFailedRow text={t("storage.failed")} onRetry={() => void files.askAgain()} />
+        <LoadFailed askAgain={files.askAgain}>{t("storage.failed")}</LoadFailed>
       </RowsCard>
     );
   }
@@ -237,11 +236,11 @@ function BotFilesPage() {
     <>
       <RowsCard label={t("storage.total.title")} data-settings-block="storage" action={<><DevicesHeard of={report} /><NotRefreshed of={files} /></>}>
         <div className="flex flex-col gap-3 px-[var(--row-x,8px)] pb-2.5 pt-2">
-          {!report ? <p role="status" className="m-0 text-[13px] leading-8 text-ink-secondary">{t("storage.loading")}</p> : (
+          {!report ? <p role="status" className="m-0 text-label leading-8 text-ink-secondary">{t("storage.loading")}</p> : (
             <div aria-busy={report.measuring || asking} className="flex items-center gap-2">
               <p className="m-0 flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
                 <span data-storage-total="" className="min-w-30 text-[26px] font-semibold leading-8 tracking-[-0.01em] tabular-nums text-ink">{formatSize(totalBytes)}</span>
-                <span className="text-[13px] leading-[18px] text-ink-secondary">{report.measuring || asking ? t("storage.total.measuring") : t(severalDevices ? "storage.total.everywhere" : "storage.total.where")}</span>
+                <span className="text-label text-ink-secondary">{report.measuring || asking ? t("storage.total.measuring") : t(severalDevices ? "storage.total.everywhere" : "storage.total.where")}</span>
               </p>
               {reveal && report.bots.length > 0 && <Button size="row" onClick={() => reveal(report.folder)}>{t(severalDevices ? "storage.total.openHere" : "storage.total.open")}</Button>}
             </div>
@@ -265,8 +264,8 @@ function BotFilesPage() {
                     <span className="flex min-w-0 items-center gap-[var(--row-gap,8px)] text-ink">
                       {bot ? <BotAvatar bot={bot} state="idle" size={24} animated={false} /> : <span aria-hidden="true" className="size-6 shrink-0 rounded-full bg-ink/[0.08]" />}
                       <span className="min-w-0">
-                        <span data-row-title="" className="block truncate">{one.name ?? t("storage.bot.removed")}</span>
-                        {one.device && <span data-row-hint="" title={one.device.name} className="block truncate overflow-hidden! whitespace-nowrap! text-[12px] leading-4 text-ink-secondary">
+                        <span data-row-title="" className={cn(rowTitleCls, "block truncate")}>{one.name ?? t("storage.bot.removed")}</span>
+                        {one.device && <span data-row-hint="" title={one.device.name} className={cn(rowHintCls, "block truncate")}>
                           <DeviceAndAge device={one.device.name} heardAt={one.partFrom} />
                         </span>}
                       </span>
@@ -313,9 +312,7 @@ export function StoragePane(): ReactNode {
   return (
     <>
       <AdminOnly note="settings.adminOnly.storage"><BotFilesPage /></AdminOnly>
-      <SettingsGroup label={t("settings.attachments.title")} block="attachments">
-        <SettingsRows><AttachmentStorageSettings /></SettingsRows>
-      </SettingsGroup>
+      <RowsCard label={t("settings.attachments.title")} data-settings-block="attachments"><AttachmentStorageSettings /></RowsCard>
     </>
   );
 }

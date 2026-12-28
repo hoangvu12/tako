@@ -8,12 +8,13 @@ import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { createSignInCode, usePublicAddress, useSignedInBrowsers, useSignOut, type SignedInBrowser, type SignInCode } from "@/state/server-data/signed-in-browsers";
 import { lastSeen, minutesLeft } from "@/lib/pairing-time";
 import { Button } from "@/components/atoms/Button";
-import { PageIntro } from "@/components/molecules/SettingsPrimitives";
+import { PageIntro } from "@/components/molecules/PageHead";
 import { Dropdown } from "@/components/molecules/Dropdown";
-import { Card as RowsCard, ItemRow } from "@/components/molecules/ListRows";
-import { ListNotRefreshed, UntilListed } from "@/components/molecules/UntilListed";
+import { Card as RowsCard } from "@/components/molecules/RowGroup";
+import { ItemRow } from "@/components/molecules/Row";
 import { friendlyError } from "@/lib/plain-error";
 import { isLoopbackHost } from "../../../../../../packages/shared/logins";
+import { NotRefreshed, UntilLoaded } from "@/components/molecules/LoadFailed";
 
 export function ServerPairingCard() {
   const mayPair = useOwnerOrAdmin();
@@ -100,8 +101,8 @@ export function ServerPairingCard() {
         </ItemRow>
       </RowsCard>
       {(devices.length > 0 || listed.failed) && (
-        <RowsCard label={t("remote.serverPairing.signedInDevices")} data-settings-block="paired-sessions" action={<ListNotRefreshed of={listed} />}>
-          {!listed.value && <UntilListed of={listed} />}
+        <RowsCard label={t("remote.serverPairing.signedInDevices")} data-settings-block="paired-sessions" action={<NotRefreshed of={listed} />}>
+          {!listed.value && <UntilLoaded of={listed} lines={2} />}
           {devices.map((device) => (
             <ItemRow key={device.id} icon={Globe} title={device.label}
               hint={notSignedOut(device.id) ? <span role="alert" className="text-danger">{t("remote.serverPairing.error", { error: notSignedOut(device.id)! })}</span> : `${scopeName(device)} · ${t("remote.serverPairing.seen", { when: lastSeen(device.lastSeenAt, now) })}${device.id === current ? ` · ${t("remote.serverPairing.thisBrowser")}` : ""}`}>

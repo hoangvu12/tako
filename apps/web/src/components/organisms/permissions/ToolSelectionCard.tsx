@@ -9,7 +9,7 @@ import { friendlyError } from "@/lib/plain-error";
 type Draft = { custom: boolean; onlyListed: boolean; allow: string; deny: string };
 const lines = (text: string) => text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
 
-/** Direct, acknowledged saves: a rejected restriction must never appear saved in the optimistic queue. */
+/** Security: direct, acknowledged saves. A rejected restriction must never appear saved in the optimistic queue. */
 export function useToolSelection(bot: Bot, engineKind?: string) {
   const { request } = useBotEditor();
   const saved = parseToolScope(bot.toolScope);

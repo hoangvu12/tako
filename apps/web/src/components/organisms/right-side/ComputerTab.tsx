@@ -4,7 +4,7 @@ import { hasOwnComputer } from "@/lib/place";
 import { currentTaskBot, useStore } from "@/state/store";
 import { OwnComputer } from "@/components/organisms/computers/OwnComputer";
 import { BotOnDevice } from "@/components/organisms/computers/BotOnDevice";
-import { Gone } from "@/components/molecules/Gone";
+import { Gone } from "@/components/molecules/EmptyNote";
 import type { TabOf } from "./tab-kinds";
 
 export function ComputerTab({ tab: { botId, wake } }: { tab: TabOf<"computer"> }) {

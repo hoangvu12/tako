@@ -29,24 +29,7 @@
   min-height: 0;
 }
 
-.ca-close {
-  position: absolute;
-  top: 12px;
-  inset-inline-end: 12px;
-  z-index: 4;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 0;
-  border-radius: 9999px;
-  background: transparent;
-  color: var(--color-ink-secondary);
-  cursor: pointer;
-}
-.ca-close:hover { background: var(--ca-hover); color: var(--color-ink); }
+.ca-close { position: absolute; top: 12px; inset-inline-end: 12px; z-index: 4; }
 
 .ca-rail.settings-nav { width: 208px; gap: 1px; }
 .ca-rail .settings-nav-group { gap: 1px; }
@@ -82,22 +65,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.ca-back {
-  position: absolute;
-  inset-inline-start: 10px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 0;
-  border-radius: 9999px;
-  background: transparent;
-  color: var(--color-ink-secondary);
-  cursor: pointer;
-}
-.ca-back:hover { background: var(--ca-hover); color: var(--color-ink); }
+[data-apps-back] { position: absolute; inset-inline-start: 10px; }
 
 .ca-pane {
   display: flex;
@@ -109,7 +77,8 @@
 .ca-pane[data-nav="pop"] { --ca-nav-from: -16px; }
 .ca-pane[data-nav="swap"] { --ca-nav-from: 0px; }
 @keyframes ca-nav-slide { from { transform: translateX(calc(var(--ca-nav-from, 16px) * var(--tako-inline-sign, 1))); } }
-@media (prefers-reduced-motion: reduce) { .ca-pane[data-nav] { animation: tako-fade-in 180ms var(--tako-ease-out) backwards; } }
+@media (prefers-reduced-motion: reduce) { .ca-pane[data-nav] { animation: tako-fade-in 180ms var(--tako-ease-out) backwards; } 
+}
 :root[data-reduced-motion="true"] .ca-pane[data-nav] { animation: tako-fade-in 180ms var(--tako-ease-out) backwards; }
 :root[data-focus-nav] .ca-pane[data-nav] { animation: none; }
 
@@ -234,7 +203,7 @@
 .ca-row-arrow { flex: 0 0 auto; margin-inline-start: -4px; color: var(--color-ink-tertiary); }
 [dir="rtl"] .ca-row-arrow { scale: -1 1; }
 .ca-row-link[aria-expanded="true"] > .ca-row-arrow { rotate: 90deg; }
-.ca-rail .settings-nav-item svg, .ca-back svg, .ca-row-link > .ca-row-arrow { translate: 0 -1px; }
+.ca-rail .settings-nav-item svg, [data-apps-back] svg, .ca-row-link > .ca-row-arrow { translate: 0 -1px; }
 .ca-row[data-dimmed] > :not([data-button-look]) { opacity: 0.5; }
 .ca-glyph-tile { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; color: #ffffff; }
 .ca-who,
@@ -341,22 +310,6 @@
 .ca-loading { margin: 0; padding: 64px 0; color: var(--color-ink-secondary); text-align: center; }
 .ca-servers { padding-top: 4px; }
 .ca-servers > .ca-group { margin-block: 0 24px; }
-.ca-servers [data-panel-card-surface] {
-  --row-x: 14px;
-  --row-y: 7px;
-  --row-min: var(--ca-row);
-  --row-gap: 12px;
-  --row-radius: 0px;
-  padding: 4px 0;
-  border: 0;
-  border-radius: 14px;
-  background: var(--ca-card);
-}
-.ca-servers [data-settings-group-head] { min-height: 0; margin-bottom: 8px; padding-inline: 14px; }
-.ca-servers :is([data-settings-heading], [data-row-hint], [data-settings-footnote]) { font-size: 12px; line-height: 16px; letter-spacing: normal; }
-.ca-servers [data-settings-heading] { color: var(--color-ink-tertiary); }
-.ca-servers [data-settings-footnote] { padding-inline: 14px; }
-.ca-servers [data-row-title] { font-weight: 500; letter-spacing: normal; }
 
 @media (max-width: 639.98px) {
   .ca-embed { font-size: 16px; line-height: 22px; }
@@ -364,10 +317,11 @@
   .ca-embed .ca-row:has(> [data-button-look] ~ [data-button-look]) > .ca-row-main { flex-basis: 100%; }
 }
 .ca-dialog[data-compact] { font-size: 16px; line-height: 22px; }
-.ca-dialog[data-compact] .ca-close { top: 10px; }
-.ca-dialog[data-compact] .ca-title { height: 52px; padding-inline: 16px 52px; }
+.ca-dialog[data-compact] .ca-close { top: 4px; inset-inline-end: 16px; }
+.ca-dialog[data-compact] .ca-title { height: 52px; padding-inline: 20px 72px; }
 .ca-dialog[data-compact] .ca-title h2 { font-size: 17px; }
-.ca-dialog[data-compact] .ca-title:has(> .ca-back) { padding-inline-start: 38px; }
+.ca-dialog[data-compact] .ca-title:has(> [data-apps-back]) { padding-inline-start: 52px; }
+.ca-dialog[data-compact] [data-apps-back] { inset-inline-start: 6px; width: 44px; height: 44px; color: var(--color-ink); }
 .ca-dialog[data-compact] .ca-search { padding-inline: 16px; }
 .ca-dialog[data-compact] .ca-content { padding-inline: 16px; }
 .ca-dialog[data-compact] .ca-group-title { padding-inline: 16px; font-size: 14px; font-weight: 600; line-height: 20px; }
@@ -386,17 +340,9 @@
 .ca-dialog[data-compact] .ca-row [data-dropdown] { width: max(132px, calc(100% - 172px)); height: 36px; font-size: 15px; }
 .ca-dialog[data-compact] .ca-hero { padding: 8px 16px 0; }
 .ca-dialog[data-compact] .ca-hero h2 { font-size: 18px; line-height: 24px; }
-.ca-dialog[data-compact] .ca-servers [data-panel-card-surface] { --row-x: 16px; border-radius: 16px; }
-.ca-dialog[data-compact] .ca-servers :is([data-settings-group-head], [data-settings-footnote]) { padding-inline: 16px; }
-.ca-dialog[data-compact] .ca-servers [data-row-title] { font-size: 16px; line-height: 22px; }
-.ca-dialog[data-compact] .ca-servers :is([data-settings-heading], [data-row-hint], [data-settings-footnote]) { font-size: 14px; line-height: 20px; }
 
 .ui-window.ca-dialog[data-compact] { --ca-control: color-mix(in srgb, var(--color-ink) 8%, transparent); --ca-card: var(--color-menu); background: var(--window-page); }
 .ui-window.ca-dialog:is([data-compact], [data-presentation="sheet"]) .ca-layout { flex: 1 1 auto; height: auto; }
-.ui-window.ca-dialog[data-compact] .ca-close { top: 4px; inset-inline-end: 16px; width: 44px; height: 44px; background: var(--color-menu); color: var(--color-ink); }
-.ui-window.ca-dialog[data-compact] .ca-title { padding-inline: 20px 72px; }
-.ui-window.ca-dialog[data-compact] .ca-title:has(> .ca-back) { padding-inline-start: 52px; }
-.ui-window.ca-dialog[data-compact] .ca-back { inset-inline-start: 6px; width: 44px; height: 44px; color: var(--color-ink); }
 
 .tako-mobile :is([data-phone-pushed-page], .mobile-sheet) .ca-dialog {
   --ca-control: color-mix(in srgb, var(--color-ink) 8%, transparent);
@@ -415,4 +361,4 @@
 }
 .tako-mobile :is([data-phone-pushed-page], .mobile-sheet) .ca-layout { height: 100%; max-height: none; }
 .tako-mobile [data-phone-pushed-page] .ca-title { box-sizing: content-box; padding-top: var(--m-safe-top, 0px); }
-.tako-mobile [data-phone-pushed-page] .ca-close { top: calc(var(--m-safe-top, 0px) + 10px); }
+.tako-mobile [data-phone-pushed-page] .ca-close { top: calc(var(--m-safe-top, 0px) + 4px); }

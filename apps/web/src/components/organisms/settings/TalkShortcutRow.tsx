@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { TalkKeyId, TalkShortcutState } from "../../../../../desktop/talk-shortcut.mjs";
 import { t } from "@/lib/i18n";
 import { Switch } from "@/components/atoms/Switch";
-import { SettingRow } from "@/components/molecules/SettingsPrimitives";
+import { ItemRow } from "@/components/molecules/Row";
 import { Dropdown } from "@/components/molecules/Dropdown";
 
 export function TalkShortcutRow() {
@@ -24,11 +24,11 @@ export function TalkShortcutRow() {
   const problem = failed ? t("settings.talk.failed") : state.enabled && state.taken ? t("settings.talk.taken", { key: label }) : null;
   return (
     <>
-      <SettingRow icon="mic" title={t("settings.talk.title")} subtitle={t("settings.s2.talk.subtitle", { key: label })}
-        message={problem ? <div role="alert" className="text-danger">{problem}</div> : null}>
+      <ItemRow icon="mic" title={t("settings.talk.title")} hint={t("settings.s2.talk.subtitle", { key: label })}
+        message={problem && <span role="alert" className="text-danger">{problem}</span>}>
         <Switch checked={state.enabled} disabled={busy} aria-label={t("settings.talk.aria")} onCheckedChange={(enabled) => change({ enabled })} />
-      </SettingRow>
-      <SettingRow icon="keyboard" title={t("settings.s2.talk.key")}>
+      </ItemRow>
+      <ItemRow icon="keyboard" title={t("settings.s2.talk.key")}>
         <Dropdown
           data-settings-select="talk-key"
           value={state.key}
@@ -37,7 +37,7 @@ export function TalkShortcutRow() {
           options={state.keys.map((key) => ({ value: key.id, label: key.label }))}
           onValueChange={(key) => change({ key })}
         />
-      </SettingRow>
+      </ItemRow>
     </>
   );
 }

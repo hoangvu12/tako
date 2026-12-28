@@ -11,8 +11,10 @@ import { useToolSelection } from "@/components/organisms/permissions/ToolSelecti
 import { useBotApps } from "@/components/organisms/connect-apps/useBotApps";
 import type { useBotSettingsDerived } from "@/components/organisms/bot-panel/useBotSettingsDerived";
 import { openKeySettings } from "@/components/organisms/keys/key-focus";
-import { Card, NavRow, NoteRow, SelectRow, SwitchRow, useSubPage } from "@/components/molecules/ListRows";
-import { FieldCard } from "@/components/molecules/sheet-kit";
+import { Card } from "@/components/molecules/RowGroup";
+import { ColRow, NavRow, NoteRow } from "@/components/molecules/Row";
+import { SelectRow, SwitchRow } from "@/components/molecules/ControlRows";
+import { useSubPage } from "@/components/molecules/sub-page";
 
 type Derived = ReturnType<typeof useBotSettingsDerived>;
 
@@ -173,34 +175,38 @@ function SelectionPage({ bot, selection, grok }: { bot: Bot; selection: Selectio
       </Card>
       {fields.custom && (
         <>
-          <FieldCard
+          <Card
             label={t("botPanel.ui.botAccessToolsAllow")}
             footnote={<>
               <span className="block">{t("botAccess.tools.syntax")}</span>
               {grok && <span className="block">{t("botAccess.tools.grok")}</span>}
             </>}
           >
-            <TextArea
-              aria-label={t("botPanel.ui.botAccessToolsAllow")}
-              disabled={locked || !fields.onlyListed}
-              rows={4}
-              spellCheck={false}
-              placeholder={example}
-              value={fields.allow}
-              onValueChange={(allow) => change({ allow })}
-            />
-          </FieldCard>
-          <FieldCard label={t("botPanel.ui.botAccessToolsExclude")}>
-            <TextArea
-              aria-label={t("botPanel.ui.botAccessToolsExclude")}
-              disabled={locked}
-              rows={2}
-              spellCheck={false}
-              placeholder="mcp:mail:send"
-              value={fields.deny}
-              onValueChange={(deny) => change({ deny })}
-            />
-          </FieldCard>
+            <ColRow>
+              <TextArea
+                aria-label={t("botPanel.ui.botAccessToolsAllow")}
+                disabled={locked || !fields.onlyListed}
+                rows={4}
+                spellCheck={false}
+                placeholder={example}
+                value={fields.allow}
+                onValueChange={(allow) => change({ allow })}
+              />
+            </ColRow>
+          </Card>
+          <Card label={t("botPanel.ui.botAccessToolsExclude")}>
+            <ColRow>
+              <TextArea
+                aria-label={t("botPanel.ui.botAccessToolsExclude")}
+                disabled={locked}
+                rows={2}
+                spellCheck={false}
+                placeholder="mcp:mail:send"
+                value={fields.deny}
+                onValueChange={(deny) => change({ deny })}
+              />
+            </ColRow>
+          </Card>
           <div className={cn("-mt-2.5 flex items-center justify-end gap-3", phoneApp() ? "px-4" : "px-3.5")}>
             <span role="status" className="mr-auto min-w-0 truncate text-[12px] leading-4 tracking-[0.01em] text-ink-secondary">{saving ? t("botPanel.ui.botAccessToolsSaving") : status}</span>
             <Button size="row" busy={saving} disabled={Boolean(bot.busy) || !draft || !parsed.ok} aria-label={t("botPanel.ui.botAccessToolsSave")} onClick={() => void save()}>

@@ -20,7 +20,7 @@ import { Warning } from "./ModelRow";
 import { ServiceLogo } from "./ServiceLogo";
 import { downloadSize, serviceName, useVoiceSettings, type KeyedServiceId } from "./services";
 
-const LINE = "flex min-h-9 min-w-0 basis-full items-center gap-2 text-[13px] leading-[18px] max-sm:flex-wrap";
+const LINE = "flex min-h-9 min-w-0 basis-full items-center gap-2 text-label max-sm:flex-wrap";
 
 type Keyed = VoiceServiceStatus & { id: KeyedServiceId };
 
@@ -46,7 +46,7 @@ function KeyLine({ service, saysWhose }: { service: Keyed; saysWhose: boolean })
     return (
       <div ref={line} data-voice-setup-key={service.id} className={LINE}>
         {whose}
-        <div className="flex h-9 min-w-0 flex-1 items-center gap-2.5 rounded-[10px] bg-app px-3 max-sm:basis-full">
+        <div className="flex h-9 min-w-0 flex-1 items-center gap-2.5 rounded-field bg-app px-3 max-sm:basis-full">
           <SavedKey last4={service.last4} className="flex-1" />
           <span className="flex shrink-0 items-center gap-1.5 text-success"><CircleCheck size={13} fill="currentColor" aria-hidden="true" />{t("voice.key.works")}</span>
         </div>
@@ -157,7 +157,7 @@ function Row({ row: { preset, isBuiltIn }, on, presets, offers, services, onSave
             <span className="min-w-0 truncate">{name}</span>
             {"live" in preset.parts && <Badge>{t("voice.presets.liveTag")}</Badge>}
           </RadioRow>
-          {toDownload > 0 && <span data-voice-download-size="" className="shrink-0 text-[13px] leading-[18px] tabular-nums text-ink-secondary">{downloadSize(toDownload)}</span>}
+          {toDownload > 0 && <span data-voice-download-size="" className="shrink-0 text-label tabular-nums text-ink-secondary">{downloadSize(toDownload)}</span>}
           <RadioMark chosen={on} />
         </>
       )}

@@ -46,9 +46,10 @@ export function useMessage(threadId: string, messageId: string | undefined, load
   };
 }
 
-/** The message a reply quotes: the loaded one, or else read on its own from the server, so a quote shows however far
- * back the quoted message is from the rows a client holds. */
-export function useQuotedMessage(threadId: string, replyToId: string | undefined, loaded: Message | undefined): Message | "coming" | undefined {
+export type Quoted = Message | "coming" | "failed";
+
+export function useQuotedMessage(threadId: string, replyToId: string | undefined, loaded: Message | undefined): Quoted | undefined {
   const { message, isComing } = useMessage(threadId, replyToId, loaded);
-  return isComing ? "coming" : typeof message === "string" ? undefined : message;
+  if (message === "gone") return undefined;
+  return message ?? (isComing ? "coming" : undefined);
 }

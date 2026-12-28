@@ -1,8 +1,7 @@
 import { useRef } from "react";
-import { ChevronDown, ChevronUp, LifeBuoy, Plus } from "@/icons";
+import { ChevronDown, ChevronUp, LifeBuoy, Plus, Trash2 } from "@/icons";
 
 import { automaticBackupList } from "@/lib/automatic-backups";
-import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { shortModelLabel } from "@/lib/model-friendly";
 import { modelName, providerName } from "@/lib/simple-model-menu";
@@ -13,7 +12,8 @@ import { effortLabel, type PickerThinking } from "@/components/organisms/model-p
 import { effortLevelsFor, variantChoices } from "@/components/organisms/model-picker/model-picker-reasoning";
 import { variantLabel } from "@/components/organisms/model-picker/ModelPicker";
 import { InstanceProviderMark } from "@/components/atoms/icons/ProviderIcons";
-import { buttonCls, Card, ColRow, RowIcon, RowText, TrashButton } from "@/components/molecules/rows";
+import { Card } from "@/components/molecules/RowGroup";
+import { ColRow, RowIcon, RowText } from "@/components/molecules/Row";
 
 export type Backup = NonNullable<Bot["fallback"]>[number];
 
@@ -69,6 +69,8 @@ export function BackupChooser({ bot, current, exclude, ownRows, onPick, ...butto
   );
 }
 
+
+const ADD_LOOK = "tako-press inline-flex h-7 shrink-0 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-full bg-fill px-2.5 text-label text-ink ready:hover:bg-fill-hover aria-expanded:bg-fill-pressed off:opacity-50";
 
 export function BackupAis({ bot, onChange }: { bot: Bot; onChange: (fallback: Backup[]) => void }) {
   const { state } = useStore();
@@ -132,14 +134,15 @@ export function BackupAis({ bot, onChange }: { bot: Bot; onChange: (fallback: Ba
                       </IconButton>
                     </span>
                   )}
-                  <TrashButton
+                  <IconButton
+                    size="tight"
                     data-panel-action="backup-remove"
                     label={t("botPanel.backups.remove", { model: name })}
                     onClick={() => {
                       onChange(chain.filter((_, at) => at !== index));
                       addRef.current?.focus({ preventScroll: true });
                     }}
-                  />
+                  ><Trash2 size={14} /></IconButton>
                 </li>
               );
             })}
@@ -155,7 +158,7 @@ export function BackupAis({ bot, onChange }: { bot: Bot; onChange: (fallback: Ba
               label={t("botPanel.ui.modelFallbackAdd")}
               buttonRef={addRef}
               data-panel-action="backup-add"
-              className={cn(buttonCls, "aria-expanded:bg-raised-hover")}
+              className={ADD_LOOK}
             >
               <Plus size={14} aria-hidden="true" />
               {t("botPanel.ui.modelFallbackAdd")}

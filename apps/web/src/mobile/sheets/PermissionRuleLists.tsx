@@ -11,6 +11,7 @@ import { listIsFull, RULE_MAX_CHARS, type RuleList } from "../../../../../packag
 import { Check, Pause, Plus, Trash2, X } from "../../icons";
 import { haptic } from "../haptics";
 import { SettingsSection } from "./SettingsRow";
+import { Problem } from "@/components/molecules/Problem";
 
 const rowCls = "flex min-h-[52px] w-full items-center gap-4 px-4 py-3 text-left text-[16px] leading-[22px] text-ink";
 
@@ -77,7 +78,7 @@ export function PhoneRuleLists({ resting = false }: { resting?: boolean }) {
       <RuleListCard list="neverAsk" title={t("permissionMode.rules.neverAsk")} editing={editing} startWith={asked?.rule}
         mark={<span className="flex size-5 items-center justify-center rounded-full bg-success text-menu"><Check size={12} /></span>} />
       <p className="px-8 text-[14px] leading-5 text-ink-secondary">{t("permRules.covers")}</p>
-      {editing.message && <div className="px-8 text-[14px] leading-5">{editing.message}</div>}
+      <Problem at="fields" className="mx-4">{editing.failed}</Problem>
     </div>
   );
 }

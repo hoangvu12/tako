@@ -14,10 +14,11 @@ import { LIMIT_MODES, THREADS_USE } from "../../../../../../packages/shared/wire
 import { ApprovalsRow } from "./ApprovalsRow";
 import { BackupAis, MAX_BACKUPS } from "./BackupAis";
 import { RadioGroup } from "@/components/atoms/Radio";
-import { PillRow } from "@/components/molecules/rows";
 import { BotConversations } from "./Conversations";
 import type { SheetPage } from "@/components/organisms/bot-panel/modals/panel-modal";
-import { Card, ChoiceRow, NavRow } from "@/components/molecules/ListRows";
+import { Card } from "@/components/molecules/RowGroup";
+import { ChoiceRow } from "@/components/molecules/ControlRows";
+import { ItemRow, NavRow } from "@/components/molecules/Row";
 import { Dropdown } from "@/components/molecules/Dropdown";
 import { useSkillsLine } from "@/components/organisms/skills/use-skills";
 import { memoryCount } from "./MemoryLibrary";
@@ -61,10 +62,10 @@ export function SettingsPage({ bot, derived, onOpen, more }: {
         <NavRow data-panel-page="instructions" title={t("botPanel.ui.botSettingsSimpleInstructions")} value={(bot.soul ?? "").trim() ? undefined : t("botPanel.none")} onClick={open("instructions")} />
         <NavRow data-panel-page="memory" title={t("botPanel.memoryRow")} value={memoryLine} onClick={open("memory")} />
         <NavRow data-panel-page="skills" title={t("botPanel.ui.botSettingsSimpleSkills")} value={skillsLine} onClick={open("skills")} />
-        <PillRow row="threads-use" label={t("appSkills.threads.title")}>
+        <ItemRow data-panel-row="threads-use" data-select-row="" title={t("appSkills.threads.title")}>
           <Dropdown data-panel-select="threads-use" label={t("appSkills.threads.title")} value={bot.threadsUse ?? "engine"}
             options={THREADS_USE.map((value) => ({ value, label: t(THREADS_USE_WORDS[value]) }))} onValueChange={(threadsUse) => derived.patch({ threadsUse })} />
-        </PillRow>
+        </ItemRow>
       </Card>
 
         <Card label={t("botPanel.ui.botSettingsSectionsAccess")} anchor="access">

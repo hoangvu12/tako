@@ -9,7 +9,7 @@ import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { BotEditorStore, initialState, type Bot, type useStore } from "@/state/store";
 import type { useBotSettingsDerived } from "@/components/organisms/bot-panel/useBotSettingsDerived";
 import { ToolsSheet } from "@/components/organisms/bot-panel/modals/ToolsSheet";
-import { SubPageContext } from "@/components/molecules/ListRows";
+import { SubPageContext } from "@/components/molecules/sub-page";
 import { McpServersPanel } from "./McpServersPanel";
 import { botNamed, control, onScreen, press, says, settled, until } from "@/components/organisms/skills/testing/skills-screen";
 

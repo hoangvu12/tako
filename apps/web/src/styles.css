@@ -3,6 +3,7 @@
 @import "./styles/tokens.css";
 @import "./styles/popups.css";
 @import "./styles/windows.css";
+@import "./styles/rows.css";
 
 /* the composer's live height (apps/web/src/lib/composer-dock.ts): set on each element that reads it, never inherited, so a change
    restyles those elements alone instead of the whole transcript under the scroller */

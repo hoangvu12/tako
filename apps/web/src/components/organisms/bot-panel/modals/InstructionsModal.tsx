@@ -8,7 +8,8 @@ import type { Bot } from "@/state/store";
 import { Button } from "@/components/atoms/Button";
 import { BareTextArea } from "@/components/atoms/BareField";
 import type { useBotSettingsDerived } from "@/components/organisms/bot-panel/useBotSettingsDerived";
-import { CardLabel, SheetPane } from "@/components/molecules/ListRows";
+import { CardLabel } from "@/components/molecules/RowGroup";
+import { SheetPane } from "@/components/molecules/SheetPane";
 
 const unsavedUntilReload = new Map<string, string>();
 

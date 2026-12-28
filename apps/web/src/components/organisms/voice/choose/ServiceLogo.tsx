@@ -28,7 +28,7 @@ export function ServiceLogo({ id, size = 20 }: { id: ServiceId; size?: number })
 
 export function ServiceTile({ id, large = false }: { id: ServiceId; large?: boolean }) {
   return (
-    <span className={cn("flex shrink-0 items-center justify-center bg-ink/[0.06]", large ? "size-10 rounded-[10px]" : "size-[30px] rounded-lg")}>
+    <span className={cn("flex shrink-0 items-center justify-center bg-ink/[0.06]", large ? "size-10 rounded-field" : "size-[30px] rounded-lg")}>
       <Mark id={id} size={large ? 24 : 18} />
     </span>
   );

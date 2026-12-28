@@ -56,7 +56,7 @@ export function CallRecordRow({ message, botName, threadId, bubbleStyle, isArriv
           setWasOpened(true);
           setStage(reducedMotion() ? "open" : "opening");
         }}
-        className="mx-auto flex h-[34px] w-fit max-w-[90%] items-center gap-2 rounded-2xl bg-panel pl-3.5 pr-3 text-[13px] leading-[18px] text-ink-secondary transition-colors hover:bg-raised"
+        className="mx-auto flex h-[34px] w-fit max-w-[90%] items-center gap-2 rounded-2xl bg-panel pl-3.5 pr-3 text-label text-ink-secondary transition-colors hover:bg-raised"
       >
         {head}
         <ChevronRight size={13} aria-hidden="true" className="shrink-0 text-ink-tertiary" />
@@ -67,7 +67,7 @@ export function CallRecordRow({ message, botName, threadId, bubbleStyle, isArriv
   return (
     <div role="group" data-testid="call-record" data-chat-bubble="simple" aria-label={t("chat.callRecord.label", { title, duration })}
       className="chat-bubble-bot mx-auto w-[min(96%,720px)] shrink-0 rounded-[12px] text-ink">
-      <div className="relative flex h-10 items-center justify-center gap-2 px-[42px] text-[13px] leading-[18px] text-ink-secondary">
+      <div className="relative flex h-10 items-center justify-center gap-2 px-[42px] text-label text-ink-secondary">
         {head}
         <IconButton label={t("call.trouble.close")} look="filled" size={phoneApp() ? "window" : "tight"} onClick={close} className="absolute right-2 top-2"><X size={12} /></IconButton>
       </div>
@@ -86,7 +86,7 @@ function CallWords({ words: { value, failed, askAgain }, bubbleStyle }: { words:
   if (value) return <CallLines lines={value.turns} bubbleStyle={bubbleStyle} />;
   if (!failed) return <div className="h-full" aria-busy="true" />;
   return (
-    <p role="alert" className="flex items-center justify-center gap-2 text-[12px] leading-4 text-ink-secondary">
+    <p role="alert" className="flex items-center justify-center gap-2 text-small text-ink-secondary">
       {t("voice.call.wordsFailed")}
       <TextButton look="accent" size="small" onClick={() => void askAgain()}>{t("call.trouble.tryAgain")}</TextButton>
     </p>

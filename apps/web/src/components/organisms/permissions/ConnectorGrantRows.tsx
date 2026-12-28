@@ -4,7 +4,10 @@ import { connectorServiceAccess, unknownGrantActions } from "@/lib/connector-gra
 import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
 import { EFFECT_LABEL, EFFECT_ORDER } from "@/components/organisms/connect-apps/AppAbilities";
-import { Card, CheckRow, NavRow, NoteRow, SwitchRow, useSubPage } from "@/components/molecules/ListRows";
+import { Card } from "@/components/molecules/RowGroup";
+import { CheckRow, SwitchRow } from "@/components/molecules/ControlRows";
+import { NavRow, NoteRow } from "@/components/molecules/Row";
+import { useSubPage } from "@/components/molecules/sub-page";
 import { SearchField } from "@/components/molecules/SearchField";
 import { useAppGrant } from "./useAppGrant";
 import type { useBotSettingsDerived } from "@/components/organisms/bot-panel/useBotSettingsDerived";

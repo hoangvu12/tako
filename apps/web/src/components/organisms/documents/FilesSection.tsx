@@ -9,7 +9,8 @@ import { useStore, type Bot } from "@/state/store";
 import { Download, Pencil, Trash2 } from "@/icons";
 import { TextField } from "@/components/atoms/TextField";
 import { Button } from "@/components/atoms/Button";
-import { Card, LabelAction, NoteRow, PanelEmpty } from "@/components/molecules/rows";
+import { Card, LabelAction } from "@/components/molecules/RowGroup";
+import { EmptyNote } from "@/components/molecules/EmptyNote";
 import { FileKindIcon } from "@/components/atoms/icons/FileKindIcon";
 import { shortAge } from "@/components/organisms/bot-panel/LibraryTab";
 import type { SimplePageId } from "@/components/organisms/bot-panel/page-registry";
@@ -17,12 +18,14 @@ import { Menu, MenuContextTrigger } from "@/components/molecules/Menu";
 import {
   documentShapeLine, documentsShownIn, downloadDocument, glyphName, setOpenDocument, type DocumentMeta,
 } from "./document-data";
+import { LoadFailed, NotRefreshed } from "@/components/molecules/LoadFailed";
+import { smallRowsCls } from "@/components/molecules/Row";
 
 const PREVIEW = 3;
 
-const rowCls = "group relative flex min-h-11 w-full min-w-0 items-center gap-2 rounded-field px-2 py-1.5 text-start text-label tracking-[0.015em] text-ink";
+const rowCls = "group relative flex min-h-[max(44px,var(--row-min,44px)-8px)] w-full min-w-0 items-center gap-2 rounded-field px-2 py-1.5 text-start text-label tracking-[0.015em] text-ink";
 
-const WaitingFile = () => <div aria-busy="true" className={rowCls} />;
+const WaitingFile = () => <div className={smallRowsCls}><div aria-busy="true" className={rowCls} /></div>;
 
 function FileRow({ bot, doc, now, saves, onOpen }: {
   bot: Bot;
@@ -86,7 +89,7 @@ function FileRow({ bot, doc, now, saves, onOpen }: {
   }
 
   return (
-    <div data-files-row={doc.id} className="relative min-w-0">
+    <div data-files-row={doc.id} className={cn("relative min-w-0", smallRowsCls)}>
       <Menu
         label={t("documents.menu", { title: doc.title })}
         align="start"
@@ -122,10 +125,8 @@ export function useFiles(bot: Bot, onOpenPage: (page: SimplePageId) => void) {
     setOpenDocument({ botId: bot.id, id: doc.id });
     onOpenPage("document");
   };
-  return { documents, failed, askAgain, saves, open, expected: documents || failed ? 0 : Math.min(documentsShownIn(bot), PREVIEW) };
+  return { documents, failed, askAgain, saves, open, expected: documents ? 0 : Math.min(documentsShownIn(bot), PREVIEW) };
 }
-
-const NotRefreshed = ({ askAgain }: { askAgain: () => Promise<void> }) => <LabelAction onClick={() => void askAgain()}>{t("common.notRefreshed")}</LabelAction>;
 
 export function FilesSection({ bot, files, onOpen }: { bot: Bot; files: ReturnType<typeof useFiles>; onOpen: (page: SimplePageId) => void }) {
   const { documents, failed, askAgain, saves, open, expected } = files;
@@ -137,12 +138,12 @@ export function FilesSection({ bot, files, onOpen }: { bot: Bot; files: ReturnTy
       anchor="files"
       action={documents && (failed || documents.length > PREVIEW) && (
         <span className="flex shrink-0 items-center gap-3">
-          {failed && <NotRefreshed askAgain={askAgain} />}
+          <NotRefreshed of={{ failed, askAgain }} />
           {documents.length > PREVIEW && <LabelAction data-panel-page="files" onClick={() => onOpen("files")}>{t("botPanel.library.viewAll")}</LabelAction>}
         </span>
       )}
     >
-      {Array.from({ length: expected }, (_, at) => <WaitingFile key={at} />)}
+      {!documents && failed ? <LoadFailed askAgain={askAgain}>{t("documents.error.list")}</LoadFailed> : Array.from({ length: expected }, (_, at) => <WaitingFile key={at} />)}
       {documents?.slice(0, PREVIEW).map((doc) => <FileRow key={doc.id} bot={bot} doc={doc} now={now} saves={saves} onOpen={open} />)}
     </Card>
   );
@@ -154,16 +155,15 @@ export function FilesPage({ bot, onOpen }: { bot: Bot; onOpen: (page: SimplePage
   if (failed && !documents) {
     return (
       <Card>
-        <NoteRow tone="danger">{t("documents.error.list")}</NoteRow>
-        <Button size="row" className="mx-2 mb-1 self-start" onClick={() => void askAgain()}>{t("chat.retry")}</Button>
+        <LoadFailed askAgain={askAgain}>{t("documents.error.list")}</LoadFailed>
       </Card>
     );
   }
   if (documents === null) return <div role="status" aria-label={t("documents.loading")} className="h-32 animate-pulse rounded-[12px] bg-ink/[0.04]" />;
-  if (!documents.length) return <PanelEmpty data-panel-empty="files">{t("documents.empty", { name: bot.name })}</PanelEmpty>;
+  if (!documents.length) return <EmptyNote data-panel-empty="files">{t("documents.empty", { name: bot.name })}</EmptyNote>;
   return (
     <>
-      {failed && <div className="flex justify-end px-3 pb-1"><NotRefreshed askAgain={askAgain} /></div>}
+      {failed && <div className="flex justify-end px-3 pb-1"><NotRefreshed of={{ failed, askAgain }} /></div>}
       <Card>
         {documents.map((doc) => <FileRow key={doc.id} bot={bot} doc={doc} now={now} saves={saves} onOpen={open} />)}
       </Card>

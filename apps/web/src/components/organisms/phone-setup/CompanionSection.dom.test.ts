@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { setLocale } from "@/lib/i18n";
 import { CompanionSection } from "./CompanionSection";
-import { SubPageContext } from "@/components/molecules/ListRows";
+import { SubPageContext } from "@/components/molecules/sub-page";
 import { PHONE_ADVANCED_PAGE } from "@/components/organisms/settings/settings-page-ids";
 import type { CompanionState } from "./PhoneSetupFlow";
 

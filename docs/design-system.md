@@ -10,7 +10,7 @@ Atoms and molecules stand on [UI SDK](https://ui-sdk.dev) and are the only place
 
 ## See them all
 
-`scripts/testing/design-system-preview.tsx` shows every atom in every state, and every menu, card, window and message closed and open. This writes its pictures, wide and phone-sized, light and dark:
+`scripts/testing/design-system-preview.tsx` shows every atom in every state, every row, card, empty page and failure, and every menu, window and message closed and open. This writes its pictures, wide and phone-sized, light and dark:
 
 ```sh
 TAKO_UI_E2E=1 TAKO_DESIGN_SYSTEM_PICTURES=/tmp/controls pnpm exec vp test run scripts/testing/design-system.e2e.test.ts
@@ -29,7 +29,7 @@ A new part, look or size goes on that page.
 | `ButtonLink` | The same look on a link: a page to open, a file to save, a number to call | as `Button` | as `Button` |
 | `ButtonMark` | Only the drawn button, in a whole row that is pressed | as `Button` | as `Button` |
 | `PickerPill` | The button that shows what is picked and opens a list to pick another; `mark` stands before the words | | one |
-| `IconButton` | An action with an icon; `label` names it. In a bar marked `data-raised` an open one is lighter | `quiet`, `filled`, `muted` (filled, but grey until pointed at: the message box's plus and microphone), `floating`, `primary`, `danger`; `bot`, in the colours `botButtonStyle` puts on it or on a part around it | `tight` 24, `row` 28, `window` 32, `card` 36, `large` 40, `day` 32 and 36 on touch; `square` in rows and strips |
+| `IconButton` | An action with an icon; `label` names it. In a bar marked `data-raised` an open one is lighter | `quiet`, `filled`, `muted` (filled, but grey until pointed at: the message box's plus and microphone), `floating`, `primary`, `danger`; `bot`, in the colours `botButtonStyle` puts on it or on a part around it | `tight` 24, `row` 28, `window` 32, `card` 36, `large` 40, `corner` 32 and a round 44 in a drawer, `day` 32 and 36 on touch; `square` in rows and strips |
 | `IconLink` | The same look on a link with only an icon: a file to save, a page to open; `label` names it | as `IconButton` | as `IconButton` |
 | `TextButton` | A small action inside text | `quiet`, `accent`, `danger` | `small` 12, `label` 13, `inline` as the words around it |
 | `TextLink` | A link inside text, underlined: a page that opens in the browser | | the words around it |
@@ -74,6 +74,33 @@ In `molecules/`. Each opens above everything else on the page, stays inside the 
 | `say`, `sayWithUndo` | A passing message; one of the same `kind` replaces the last. `<Toast>` shows one for as long as a part is on the page |
 | `title=` | Hover text, on any element |
 
+## Rows, groups and pages
+
+In `molecules/`. A row and a group take their size from where they stand: in Settings, in a bot's panel, on a routine's page or on a phone. The places are in `apps/web/src/styles/rows.css`; a screen never sets a row's size itself.
+
+| Part | For |
+|---|---|
+| `Card` | A group of rows with its `label`, an `action` beside it, a `hint` under it and a `footnote` below. `RowSection` is the same without the surface, `Rows` the surface alone (`look="page"` for a page that is all one text), `CardLabel` the heading alone |
+| `PanelSections`, `SettingsLook` | The cards of a page under each other, in a panel and in Settings |
+| `NavRow` | A row that opens a page; `external` when it opens outside Tako |
+| `ItemRow` | A thing with its `value` or its own controls at the end; `error` and `message` say what went wrong with it |
+| `OpenRow` | A thing that opens and also has controls of its own |
+| `SwitchRow`, `SelectRow`, `CheckRow`, `ChoiceRow` | On or off, one from a list, ticked, one of these |
+| `CopyRow`, `NoteRow`, `ColRow` | Text to copy, a sentence, anything as high as it needs |
+| `FoldRow`, `FoldSection`, `Fold` | A row that opens more rows, a whole section that does, the moving part alone |
+| `PaneHeader`, `PageIntro`, `BackButton` | A page's title with the way back, and the sentence under it |
+
+## Empty and failed
+
+| Part | For |
+|---|---|
+| `EmptyNote` | Nothing here yet: one line, one hint, at most one button; without a `title` one quiet line. `Gone` is the same line for a page whose thing is no longer there |
+| `LoadFailed` | It could not be loaded, with Try again. Never leave such a place silent |
+| `PageNotLoaded` | The same for a whole list or page that has nothing else to show |
+| `UntilLoaded` | A row that holds the place of an answer and turns into `LoadFailed` |
+| `NotRefreshed` | Beside a group's heading: what stands here is from before |
+| `Problem` | Why something was not saved, in red under the fields; `at` says what it stands among: `fields`, `words`, a `row` or, with no space of its own, `inline`. In a row it is the row's own `error`, which takes the hint's place so that nothing moves |
+
 ## Windows
 
 In `molecules/`. While one is open the page behind it takes no press and no focus. It closes on Escape, on a press beside it, on its close button and on the phone's Back, and gives the focus back to what opened it. Put it inside `<WindowPresence>` so that it can play its way out and is not drawn again while it is closed.
@@ -81,6 +108,7 @@ In `molecules/`. While one is open the page behind it takes no press and no focu
 | Part | For |
 |---|---|
 | `Dialog` | A window with a title, a close button and an optional `footer`; on an iPhone the system's own sheet. `dismissible={false}` while it must not close |
+| `WindowClose` | The close button of a window that draws its own head; `Dialog` has it already |
 | `FormDialog` | A `Dialog` with fields, Cancel and Save; `canSave`, `busy` and `error` say where the save stands |
 | `ConfirmDialog`, `askConfirm` | A question before something that can't be undone. It starts on the safe answer; on an iPhone the system's own alert |
 | `Window` | The bare frame, for a window that draws its own inside, such as Settings |

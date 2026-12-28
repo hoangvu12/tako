@@ -124,9 +124,9 @@ export function useOfferedParts(): Shown<VoiceParts> {
   return useVoiceRead(workedOutFrom === null ? null : ofThisServer("/api/voice/parts", (body) => snapshotArrays(body as VoiceParts, "thinks", "hears", "speaks"), { workedOutFrom }));
 }
 
-export function useVoiceReadsThatFailed(): { nothingToShow: boolean; askAgain(): void } {
+export function useVoiceReadsThatFailed(): { nothingToShow: boolean; askAgain(): Promise<unknown> } {
   const notShown = [useVoiceServiceList(), useVoiceOnThisComputer(), useSavedPresets(), useOfferedParts()].filter(({ value, failed }) => !value && failed);
-  return { nothingToShow: notShown.length > 0, askAgain: () => { for (const read of notShown) void read.askAgain(); } };
+  return { nothingToShow: notShown.length > 0, askAgain: () => Promise.all(notShown.map((read) => read.askAgain())) };
 }
 
 const preset = (id: string) => `${PRESETS_PATH}/${encodeURIComponent(id)}`;

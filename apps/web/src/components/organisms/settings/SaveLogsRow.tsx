@@ -3,7 +3,7 @@ import { useState } from "react";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { canSaveLogs, saveLogs } from "@/lib/trail";
-import { SettingRow } from "@/components/molecules/SettingsPrimitives";
+import { ItemRow } from "@/components/molecules/Row";
 import { Button } from "@/components/atoms/Button";
 
 export function SaveLogsRow() {
@@ -34,14 +34,14 @@ export function SaveLogsRow() {
   };
 
   return (
-    <SettingRow
+    <ItemRow
       title={t("settings.logs.save")}
-      subtitle={t("settings.logs.hint")}
-      message={problem ? <span role="alert" className="block break-all text-danger">{problem}</span>
-        : saved && <span role="status" className="block break-all text-ink-secondary">{saved}</span>}
+      hint={t("settings.logs.hint")}
+      error={problem}
+      message={saved && <span role="status" className="block break-all text-ink-secondary">{saved}</span>}
     >
       {openLogsFolder && <Button size="row" onClick={() => void openFolder(openLogsFolder)}>{t("settings.diagnostics.openLogs")}</Button>}
       <Button size="row" busy={saving} busyLabel={t("placeLook.imageSaving")} aria-label={t("settings.logs.save")} onClick={() => void save()}>{t("settings.logs.saveButton")}</Button>
-    </SettingRow>
+    </ItemRow>
   );
 }

@@ -5,8 +5,10 @@ import { phoneApp } from "@/lib/store-app";
 import { useCheckIn, useCheckInChange } from "@/state/server-data/check-in";
 import { useStore, type Bot } from "@/state/store";
 import { Pressable } from "@/components/atoms/Pressable";
-import { BotSwitch, Card, rowCls, RowText } from "@/components/molecules/rows";
+import { Card } from "@/components/molecules/RowGroup";
+import { RowText, rowCls } from "@/components/molecules/Row";
 import { OffWhileOffline } from "@/components/organisms/app-frame/OfflineDevice";
+import { BotSwitch } from "@/components/molecules/BotSwitch";
 
 export function CheckInRow({ bot }: { bot: Bot }) {
   const mainBot = useMainBot();

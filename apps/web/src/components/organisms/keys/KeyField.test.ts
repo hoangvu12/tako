@@ -10,6 +10,7 @@ vi.mock("@/state/store", async (original) => {
   return { ...store, useStore: () => ({ state: { ...store.initialState, config: fixture.config, instances: fixture.instances }, dispatch: vi.fn() }) };
 });
 
+const { KeyField } = await import("./KeyField");
 const { KeyRow } = await import("./KeyRow");
 const { cleanKey, looksLikeKey, tregVerdict } = await import("./key-save");
 
@@ -21,13 +22,11 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-const render = (props: ComponentProps<typeof KeyRow>) => renderToStaticMarkup(createElement(KeyRow, props));
+const render = (props: ComponentProps<typeof KeyField>) => renderToStaticMarkup(createElement(KeyField, props));
 
-describe("an empty key row", () => {
+describe("an empty key field", () => {
   it("is a calm field with the key's shape, show and hide, one Save and where to get a key", () => {
     const html = render({ id: "anthropic" });
-    expect(html).toContain("Anthropic API key");
-    expect(html).toContain("Claude models, billed per token");
     const field = html.match(/<input[^>]*>/)![0];
     for (const said of ['type="password"', 'placeholder="sk-ant-…"', 'aria-label="Anthropic API key"', 'value=""']) expect(field).toContain(said);
     expect(html).toContain('aria-label="Show key"');
@@ -126,11 +125,10 @@ describe("a saved key", () => {
 describe("a row that uses another row's key", () => {
   it("shows the OpenAI key under its own name in Voice and calls, without a second Remove", () => {
     fixture.config = { openai: { configured: true, last4: "a1b2" } };
-    const html = render({ id: "openai", row: "openaiVoice" });
+    const html = renderToStaticMarkup(createElement(KeyRow, { id: "openai", row: "openaiVoice" }));
     expect(html).toContain('data-key-row="openaiVoice"');
     expect(html).not.toContain("data-api-key-row");
     expect(html).toContain("OpenAI voice");
-    expect(html).toContain("Listens and speaks with the key under OpenAI");
     expect(html).toContain("••••••••a1b2");
     expect(html).toContain("data-key-replace");
     expect(html).not.toContain("data-key-remove");

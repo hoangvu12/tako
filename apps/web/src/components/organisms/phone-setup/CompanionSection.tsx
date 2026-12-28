@@ -9,9 +9,10 @@ import { ConnectionDetail } from "./ConnectionDetail";
 import { MobilePairingCard } from "./MobilePairingCard";
 import { Button } from "@/components/atoms/Button";
 import { Switch } from "@/components/atoms/Switch";
-import { SettingRow, SettingsRows } from "@/components/molecules/SettingsPrimitives";
-import { NavRow, NoteRow, useSubPage } from "@/components/molecules/ListRows";
+import { ItemRow, NavRow, NoteRow } from "@/components/molecules/Row";
+import { useSubPage } from "@/components/molecules/sub-page";
 import { PHONE_ADVANCED_PAGE } from "@/components/organisms/settings/settings-page-ids";
+import { Rows } from "@/components/molecules/RowGroup";
 import { SlidersHorizontal } from "@/icons";
 
 export interface TailscalePairingStatus {
@@ -55,9 +56,9 @@ export function CompanionSection() {
     <div hidden={advancedPage} className={advancedPage ? undefined : "contents"}><MobilePairingCard thisComputer={c} /></div>
   );
   const advancedRow = (
-    <SettingsRows>
+    <Rows>
       <NavRow data-panel-page={PHONE_ADVANCED_PAGE} icon={SlidersHorizontal} title={t("settings.w6.phone.advanced")} onClick={() => sub.open(PHONE_ADVANCED_PAGE, t("settings.w6.phone.advanced"))} />
-    </SettingsRows>
+    </Rows>
   );
   if (!state) return <>{phones}{!advancedPage && advancedRow}</>;
 
@@ -79,7 +80,7 @@ export function CompanionSection() {
 
   const pairing = (
     <div ref={pairingFlow} tabIndex={-1} data-phone-pairing="computer" className="scroll-mt-4 rounded-[14px] focus:outline-none">
-      <SettingsRows><PhoneSetupFlowView controller={c} /></SettingsRows>
+      <Rows><PhoneSetupFlowView controller={c} /></Rows>
     </div>
   );
 
@@ -88,16 +89,16 @@ export function CompanionSection() {
       <>
         {phones}
         {(c.localFallback || c.tailscaleFallback) && pairing}
-        <SettingsRows>
-          <SettingRow title={t("remote.title")}>
+        <Rows>
+          <ItemRow title={t("remote.title")}>
             <Switch
               checked={state.enabled}
               aria-label={t("remote.title")}
               disabled={c.busy}
               onCheckedChange={(on) => c.act((companion) => (on ? companion.start() : companion.stop()))}
             />
-          </SettingRow>
-          <SettingRow title={t("settings.w6.phone.tailscale")} subtitle={<span aria-live="polite">{tailscaleStatus.title}</span>}>
+          </ItemRow>
+          <ItemRow title={t("settings.w6.phone.tailscale")} hint={<span aria-live="polite">{tailscaleStatus.title}</span>}>
             {tailscaleStatus.ready ? (
               <Button size="row" disabled={c.busy} onClick={() => pair(c.useTailscale)}>{t("settings.w6.phone.pair")}</Button>
             ) : (
@@ -105,13 +106,13 @@ export function CompanionSection() {
                 {state.enabled ? t("remote.checkAgain") : t("settings.w6.phone.check")}
               </Button>
             )}
-          </SettingRow>
-          <SettingRow title={t("settings.w6.phone.wifi")}>
+          </ItemRow>
+          <ItemRow title={t("settings.w6.phone.wifi")}>
             <Button size="row" disabled={c.busy} onClick={() => pair(c.useLocal)}>{t("settings.w6.phone.pair")}</Button>
-          </SettingRow>
+          </ItemRow>
           {localRoutes.map((route) => <ConnectionDetail key={`${route.label}:${route.value}`} {...route} />)}
           {problem && <NoteRow tone="danger">{problem}</NoteRow>}
-        </SettingsRows>
+        </Rows>
       </>
     );
   }

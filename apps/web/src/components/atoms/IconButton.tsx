@@ -16,7 +16,7 @@ const LOOKS = {
 
 const OPEN_ON_A_RAISED_BAR = "in-data-raised:aria-expanded:bg-fill-pressed";
 
-const SIZES = { tight: "size-6", row: "size-7", window: "size-8", card: "size-9", large: "size-10", day: `size-8 touch:size-9 ${HALFWAY_TO_A_NEIGHBOUR}` } as const;
+const SIZES = { tight: "size-6", row: "size-7", window: "size-8", corner: "size-8 drawer:size-11 drawer:bg-menu drawer:text-ink drawer:[&_.ui-icon]:size-4.5", card: "size-9", large: "size-10", day: `size-8 touch:size-9 ${HALFWAY_TO_A_NEIGHBOUR}` } as const;
 
 export type IconButtonLook = keyof typeof LOOKS;
 export type IconButtonSize = keyof typeof SIZES;

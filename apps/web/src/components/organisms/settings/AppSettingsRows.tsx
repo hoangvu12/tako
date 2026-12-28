@@ -6,7 +6,7 @@ import { localeChoices } from "@/locales";
 import type { LocaleKey } from "@/locales";
 import { activeLocale, t, tOptional, tPreferred } from "@/lib/i18n";
 import { Switch } from "@/components/atoms/Switch";
-import { SIMPLE_CARD, SettingRow } from "@/components/molecules/SettingsPrimitives";
+import { ItemRow } from "@/components/molecules/Row";
 import { SEND_KEYS, sendKeyLabel, setSendKey, useSendKey } from "@/lib/send-key";
 import { setFollowUpDefault, useFollowUpDefault } from "@/lib/follow-up";
 import { effectiveLanguage, setLanguageChoice, useLanguageChoice } from "@/lib/language-preference";
@@ -31,7 +31,7 @@ export function useConfigSave(failed: LocaleKey, send = api) {
       .catch((cause: unknown) => setError(friendlyError(cause, t(failed))))
       .finally(() => setSaving(false));
   };
-  return { saving, save, message: error ? <p role="alert" className="text-danger">{error}</p> : null };
+  return { saving, save, error };
 }
 
 export function TalkingStyleRow() {
@@ -55,54 +55,54 @@ export function TalkingStyleRow() {
   const saved = talkingStyleOf(state.config?.talkingStyle);
   useEffect(() => { if (pending === saved) setPending(null); }, [pending, saved]);
   return (
-    <SettingRow icon="chat-bubbles" title={t("settings.talkingStyle.title")} subtitle={tOptional("settings.docs.talkingStyle.hint")} message={error ? <p role="alert" className="text-danger">{error}</p> : null}>
+    <ItemRow icon="chat-bubbles" title={t("settings.talkingStyle.title")} hint={tOptional("settings.docs.talkingStyle.hint")} error={error}>
       <SegmentedControl
         value={pending ?? saved}
         label={t("settings.talkingStyle.title")}
         options={TALKING_STYLES.map((style) => ({ value: style, label: t(`settings.talkingStyle.${style}`) }))}
         onValueChange={(style) => void save(style)}
       />
-    </SettingRow>
+    </ItemRow>
   );
 }
 
 export function QuickUpdatesRow() {
   const { state } = useStore();
   const enabled = quickUpdatesEnabled(state.config);
-  const { save, message } = useConfigSave("settings.quickUpdates.error");
+  const { save, error } = useConfigSave("settings.quickUpdates.error");
   return (
-    <SettingRow
+    <ItemRow
       icon="lightning"
       title={t("settings.quickUpdates.title")}
-      subtitle={tPreferred("settings.docs.quickUpdates.hint", "settings.quickUpdates.subtitle")}
-      message={message}
+      hint={tPreferred("settings.docs.quickUpdates.hint", "settings.quickUpdates.subtitle")}
+      error={error}
     >
       <Switch
         checked={enabled}
         aria-label={t("settings.quickUpdates.title")}
         onCheckedChange={(quickUpdates) => save({ features: { quickUpdates } })}
       />
-    </SettingRow>
+    </ItemRow>
   );
 }
 
 export function CompactIdleChatsRow() {
   const { state } = useStore();
   const enabled = compactIdleChatsEnabled(state.config);
-  const { save, message } = useConfigSave("settings.compactIdleChats.error");
+  const { save, error } = useConfigSave("settings.compactIdleChats.error");
   return (
-    <SettingRow
+    <ItemRow
       icon="arrows-contract-simple"
       title={t("settings.compactIdleChats.title")}
-      subtitle={t("settings.compactIdleChats.subtitle")}
-      message={message}
+      hint={t("settings.compactIdleChats.subtitle")}
+      error={error}
     >
       <Switch
         checked={enabled}
         aria-label={t("settings.compactIdleChats.title")}
         onCheckedChange={(compactIdleChats) => save({ features: { compactIdleChats } })}
       />
-    </SettingRow>
+    </ItemRow>
   );
 }
 
@@ -111,10 +111,10 @@ export function LanguageRow() {
   const current = effectiveLanguage(useLanguageChoice(), state.config?.language);
 
   return (
-    <SettingRow
+    <ItemRow
       icon="globe"
       title={t("settings.language.title")}
-      subtitle={activeLocale() === "en" ? tOptional("settings.docs.language.hint") : t("settings.simple.language.partial")}
+      hint={activeLocale() === "en" ? tOptional("settings.docs.language.hint") : t("settings.simple.language.partial")}
     >
       <Dropdown
         value={current}
@@ -122,31 +122,31 @@ export function LanguageRow() {
         options={[{ value: "", label: t("settings.simple.language.system") }, ...localeChoices.map(({ code, label }) => ({ value: code, label }))]}
         onValueChange={(choice) => setLanguageChoice(choice)}
       />
-    </SettingRow>
+    </ItemRow>
   );
 }
 
 export function SendKeyRow() {
   const sendKey = useSendKey();
   return (
-    <SettingRow icon="keyboard" title={t("settings.sendKey.title")} subtitle={tOptional("settings.docs.sendKey.hint", { key: sendKeyLabel("mod-enter") })}>
+    <ItemRow icon="keyboard" title={t("settings.sendKey.title")} hint={tOptional("settings.docs.sendKey.hint", { key: sendKeyLabel("mod-enter") })}>
       <SegmentedControl
         value={sendKey}
         label={t("settings.sendKey.title")}
         options={SEND_KEYS.map((mode) => ({ value: mode, label: sendKeyLabel(mode) }))}
         onValueChange={setSendKey}
       />
-    </SettingRow>
+    </ItemRow>
   );
 }
 
 export function BotOrderRow() {
   const order = useSidebarBotOrder();
   return (
-    <SettingRow icon="layers" title={t("settings.botOrder.title")} subtitle={t(order === "recent" ? "settings.botOrder.hint" : "settings.botOrder.hintCustom")}>
+    <ItemRow icon="layers" title={t("settings.botOrder.title")} hint={t(order === "recent" ? "settings.botOrder.hint" : "settings.botOrder.hintCustom")}>
       <Dropdown value={order} label={t("settings.botOrder.title")} onValueChange={setSidebarBotOrder}
         options={[{ value: "recent", label: t("settings.botOrder.recent") }, { value: "custom", label: t("settings.botOrder.custom") }]} />
-    </SettingRow>
+    </ItemRow>
   );
 }
 
@@ -154,23 +154,23 @@ export function NeedsYouTopRow() {
   const shown = useSidebarNeedsYou();
   const title = t("settings.needsYouTop.title");
   return (
-    <SettingRow icon="bell" title={title} subtitle={t("settings.needsYouTop.hint")}>
+    <ItemRow icon="bell" title={title} hint={t("settings.needsYouTop.hint")}>
       <Switch checked={shown} aria-label={title} onCheckedChange={setSidebarNeedsYou} />
-    </SettingRow>
+    </ItemRow>
   );
 }
 
 export function FollowUpRow() {
   const followUp = useFollowUpDefault();
   return (
-    <SettingRow icon="layers" title={t("settings.followUp.title")} subtitle={tOptional("settings.docs.followUp.hint")}>
+    <ItemRow icon="layers" title={t("settings.followUp.title")} hint={tOptional("settings.docs.followUp.hint")}>
       <Dropdown
         value={followUp}
         label={t("settings.followUp.title")}
         options={[{ value: "steer", label: t("settings.followUp.steer") }, { value: "queue", label: t("settings.followUp.queue") }]}
         onValueChange={setFollowUpDefault}
       />
-    </SettingRow>
+    </ItemRow>
   );
 }
 
@@ -178,18 +178,16 @@ export function ExperimentalFeaturesRow() {
   const { state } = useStore();
   const api = useDeviceApi();
   const skillAuthoring = skillAuthoringEnabled(state.config);
-  const { save, message } = useConfigSave("settings.experimental.error", api);
+  const { save, error } = useConfigSave("settings.experimental.error", api);
 
   return (
-    <div data-settings-rows="" className={SIMPLE_CARD}>
-      <SettingRow title={t("settings.experimental.skillAuthoring")} message={message}>
-        <Switch
-          checked={skillAuthoring}
-          aria-label={t("settings.experimental.skillAuthoringAria")}
-          onCheckedChange={(on) => save({ features: { skillAuthoring: on } })}
-        />
-      </SettingRow>
-    </div>
+    <ItemRow title={t("settings.experimental.skillAuthoring")} error={error}>
+      <Switch
+        checked={skillAuthoring}
+        aria-label={t("settings.experimental.skillAuthoringAria")}
+        onCheckedChange={(on) => save({ features: { skillAuthoring: on } })}
+      />
+    </ItemRow>
   );
 }
 

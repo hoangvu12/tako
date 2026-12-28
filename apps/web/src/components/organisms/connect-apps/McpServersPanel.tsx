@@ -18,7 +18,8 @@ import { TextField } from "@/components/atoms/TextField";
 import { askConfirm } from "@/components/molecules/ConfirmDialog";
 import { McpAppsSwitch } from "./McpAppsSwitch";
 import { Switch } from "@/components/atoms/Switch";
-import { Card as RowsCard, ItemRow, LabelAction, NoteRow, RowText, rowCls } from "@/components/molecules/ListRows";
+import { Card as RowsCard } from "@/components/molecules/RowGroup";
+import { ItemRow, NoteRow, RowText, rowCls } from "@/components/molecules/Row";
 import { SteadyLabel } from "@/components/atoms/SteadyLabel";
 import type { McpMessage } from "./McpResultBudgetField";
 import { McpServerEditor, type McpServerSubmission } from "./McpServerEditor";
@@ -32,6 +33,7 @@ import { LinkRow } from "./AppRow";
 import { ActionRow, Note } from "./detail-kit";
 import { Group } from "./window-parts";
 import { friendlyError } from "@/lib/plain-error";
+import { NotRefreshed } from "@/components/molecules/LoadFailed";
 
 export interface ProbeResult {
   ok: boolean;
@@ -492,7 +494,7 @@ export function McpServersPanel({ hostedCards, hideHosted = false, noNew = false
   return (
     <section data-mcp-servers aria-labelledby="mcp-servers-title" className="flex flex-col gap-5">
       <RowsCard label={<span id="mcp-servers-title">{t("mcp.title")}</span>} footnote={t("mcp.trustNotice")}
-        action={servers && listFailed && <LabelAction onClick={() => void ask()}>{t("common.notRefreshed")}</LabelAction>}>
+        action={<NotRefreshed of={{ value: servers, failed: Boolean(listFailed), askAgain: ask }} />}>
         <ItemRow title={t("settings.hint.mcp")}>
           <div className="flex shrink-0 items-center gap-2">
             <IconButton size="row" busy={loading} disabled={busy !== null} label={t("mcp.refreshAria")} onClick={() => void ask()}><RefreshCw size={14} /></IconButton>

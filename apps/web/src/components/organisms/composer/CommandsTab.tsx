@@ -10,8 +10,8 @@ import { useStoreRef } from "@/state/store-ref";
 import { Pressable } from "@/components/atoms/Pressable";
 import { FoldTree } from "@/components/molecules/FoldTree";
 import { ICON, ICON_SLOT, LINE, ROW, StopButton, STRIP_NAMES_AT, StripRows, TIME, TRAILING_SLOT, useStripMotion } from "@/components/organisms/chat/strip-rows";
-import { LoadFailedRow } from "@/components/molecules/LoadFailedRow";
 import "@/components/organisms/advanced-turn/advanced.css";
+import { LoadFailed } from "@/components/molecules/LoadFailed";
 
 export type Command = NonNullable<Task["commands"]>[number];
 
@@ -50,7 +50,7 @@ function CommandOutput({ threadId, command }: { threadId: string; command: Comma
                 setLinesAbove(box.scrollTop > 0);
               }}>{text}</pre>
           : (isGone || output) && <p className="adv-empty">{t(isGone ? "commands.gone" : "commands.noOutput")}</p>}
-        {failed && !isGone && <LoadFailedRow text={t("common.loadFailed")} onRetry={() => void askAgain()} />}
+        {failed && !isGone && <LoadFailed askAgain={askAgain} />}
       </div>
     </div>
   );

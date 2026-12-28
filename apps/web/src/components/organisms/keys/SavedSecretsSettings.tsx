@@ -7,6 +7,7 @@ import { Button } from "@/components/atoms/Button";
 import { Dialog } from "@/components/molecules/Dialog";
 import { DRAWER_STUCK_ACTIONS, RUNNING_WORDS } from "@/components/molecules/drawer-look";
 import { cn } from "@/lib/cn";
+import { Problem } from "@/components/molecules/Problem";
 
 // Security: nothing here ever holds a value, which no route returns. A saved secret is only ever removed.
 
@@ -26,7 +27,7 @@ export function SavedSecretDialog({ secret, hint, removals, onClose }: { secret:
           {confirming ? t("settings.secrets.removeConfirm") : t("settings.secrets.remove")}
           </Button>
       </div>
-      {failed && <p role="alert" className="m-0 mt-2 px-2.5 text-small text-danger drawer:px-1 drawer:text-lead">{failed}</p>}
+      <Problem at="words" className="mt-2">{failed}</Problem>
     </Dialog>
   );
 }

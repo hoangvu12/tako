@@ -6,7 +6,7 @@ import { t } from "@/lib/i18n";
 import type { AppUpdateBridge, AppUpdateState } from "../../../../../desktop/app-update.mjs";
 import { RELEASES_PAGE } from "../../../../../../packages/shared/release-notes";
 import { productName } from "@/lib/brand";
-import { ItemRow } from "@/components/molecules/ListRows";
+import { ItemRow } from "@/components/molecules/Row";
 import { Button } from "@/components/atoms/Button";
 import { SteadyLabel } from "@/components/atoms/SteadyLabel";
 

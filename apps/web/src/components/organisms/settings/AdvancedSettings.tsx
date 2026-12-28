@@ -8,7 +8,9 @@ import type { LocaleKey } from "@/locales";
 import { ADVANCED_FEATURES, advancedModePatch, type AdvancedFeatureKey, type AdvancedGroup } from "../../../../../../packages/shared/advanced-features";
 import { Button } from "@/components/atoms/Button";
 import { Switch } from "@/components/atoms/Switch";
-import { SettingRow, SettingsFold, SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
+import { ItemRow } from "@/components/molecules/Row";
+import { FoldSection } from "@/components/molecules/Fold";
+import { Card, RowSection, Rows } from "@/components/molecules/RowGroup";
 import type { IconName } from "@/components/atoms/icons/Icon";
 
 const GROUPS: ReadonlyArray<{ id: AdvancedGroup; label: LocaleKey }> = [
@@ -66,8 +68,8 @@ export function useAdvancedSwitches() {
 function FrameSettings() {
   const enabled = useMeterEnabled();
   const frames = useSlowFrames();
-  return <SettingRow icon="gauge" title={t("settings.frameMeter")} subtitle={t("settings.frameMeter.hint")} message={enabled && frames.length > 0 && (
-    <details className="text-[13px] text-ink sm:ps-10">
+  return <ItemRow icon="gauge" title={t("settings.frameMeter")} hint={t("settings.frameMeter.hint")} message={enabled && frames.length > 0 && (
+    <details className="text-label text-ink sm:ps-10">
       <summary className="cursor-pointer py-2">{t("settings.frameMeter.slow")} ({frames.length})</summary>
       <Button size="row" className="mb-1" data-clear-frames="" onClick={clearFrames}>{t("settings.frameMeter.clear")}</Button>
       <ol className="m-0 max-h-48 list-none overflow-y-auto p-0 tabular-nums">
@@ -83,36 +85,33 @@ function FrameSettings() {
     </details>
   )}>
     <Switch checked={enabled} aria-label={t("settings.frameMeter")} data-frame-switch="" onCheckedChange={toggleMeter} />
-  </SettingRow>;
+  </ItemRow>;
 }
 
 export function AdvancedSwitches() {
   const { error, master, toggleMaster, groups } = useAdvancedSwitches();
   const [developer, setDeveloper] = useState(false);
-  const alert = error ? <p role="alert" className="text-danger">{error}</p> : null;
   return (
     <>
-      <SettingsGroup block="advanced">
-        <SettingsRows>
-          <SettingRow icon="sliders" title={t("settings.advancedMode.title")} subtitle={t("settings.advancedMode.subtitle")} message={alert}>
-            <Switch checked={master} aria-label={t("settings.advancedMode.title")} data-advanced-switch="advancedMode" onCheckedChange={toggleMaster} />
-          </SettingRow>
-        </SettingsRows>
-      </SettingsGroup>
+      <Card data-settings-block="advanced">
+        <ItemRow icon="sliders" title={t("settings.advancedMode.title")} hint={t("settings.advancedMode.subtitle")} message={error && <span role="alert" className="text-danger">{error}</span>}>
+          <Switch checked={master} aria-label={t("settings.advancedMode.title")} data-advanced-switch="advancedMode" onCheckedChange={toggleMaster} />
+        </ItemRow>
+      </Card>
       {groups.map(({ id, label, rows }) => {
         const switches = (
-          <SettingsRows>
+          <Rows>
             {id === "developer" && developer && <FrameSettings />}
             {rows.map((row) => (
-              <SettingRow key={row.key} icon={row.icon} title={row.title} subtitle={row.hint}>
+              <ItemRow key={row.key} icon={row.icon} title={row.title} hint={row.hint}>
                 <Switch checked={row.on} aria-label={row.title} data-advanced-switch={row.key} onCheckedChange={row.toggle} />
-              </SettingRow>
+              </ItemRow>
             ))}
-          </SettingsRows>
+          </Rows>
         );
         return id === "developer"
-          ? <SettingsFold key={id} title={label} hint={t("settings.advancedTab.group.developer.hint")} open={developer} onToggle={() => setDeveloper(!developer)}>{switches}</SettingsFold>
-          : <SettingsGroup key={id} label={label} block={`advanced-${id}`}>{switches}</SettingsGroup>;
+          ? <FoldSection key={id} title={label} hint={t("settings.advancedTab.group.developer.hint")} open={developer} onToggle={() => setDeveloper(!developer)}>{switches}</FoldSection>
+          : <RowSection key={id} label={label} data-settings-block={`advanced-${id}`}>{switches}</RowSection>;
       })}
     </>
   );

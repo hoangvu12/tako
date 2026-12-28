@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { BotEditorStore, initialState, type InstanceInfo, type useStore } from "@/state/store";
 import { EnginesSettings } from "./EnginesSettings";
-import { SubPageContext } from "@/components/molecules/ListRows";
+import { SubPageContext } from "@/components/molecules/sub-page";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const NOTICE = "Another copy of OpenCode on this computer doesn't start, so OpenCode now uses the copy Tako installed.";

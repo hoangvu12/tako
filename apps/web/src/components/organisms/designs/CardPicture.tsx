@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ImageOff } from "@/icons";
 import { cn } from "@/lib/cn";
 import type { DesignPictureFile } from "../../../../../../packages/shared/design/design";
 import { designPicturePath } from "../../../../../../packages/shared/design/routes";
@@ -34,6 +35,7 @@ export function CardPicture({ botId, picture, onShown, loading, className }: Car
   }, [file, reduced]);
 
   const mark = (named: string, state: Layer["state"]) => setLayers((now) => now.map((layer) => (layer.picture.file === named ? { ...layer, state } : layer)));
+  if (layers.length && layers.every(({ state }) => state === "missing")) return <span data-picture-missing="" className="absolute inset-0 grid place-items-center text-ink-tertiary"><ImageOff size={20} aria-hidden="true" /></span>;
   return layers.map((layer) => {
     const { picture: { file: own, w, h }, state, isFirst } = layer;
     if (state === "missing") return null;

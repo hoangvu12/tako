@@ -16,6 +16,8 @@ import { SignInTogetherWindow } from "@/components/organisms/message-cards/Conne
 import { PopupsHere } from "@/components/molecules/PopupsHere";
 import { NARROW_WINDOW, Window, WindowPresence } from "@/components/molecules/Window";
 import { EmailCard } from "./EmailCard";
+import { WindowClose } from "@/components/molecules/WindowClose";
+import { IconButton } from "@/components/atoms/IconButton";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { McpServersPanel } from "./McpServersPanel";
 import { takeConnectAppsReturn } from "@/components/organisms/onboarding/SidebarTemplates";
@@ -287,18 +289,14 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
       {nativeBar && (
         <div aria-hidden className={cn("mobile-edge mobile-sheet-edge pointer-events-none absolute inset-x-0 top-0 z-50 h-[calc(var(--m-safe-top)+10px)] transition-opacity duration-150", scrolled ? "opacity-100" : "opacity-0")} />
       )}
-      <button type="button" data-tour="apps-close" className="ca-close" aria-label={t("connectApps.close")} onClick={onClose}>
-        <Icon name="close" size={16} />
-      </button>
+      <WindowClose label={t("connectApps.close")} data-tour="apps-close" onClick={onClose} className="ca-close" />
       {!compact && (
         <AppsRail at={searching ? null : listPage} connectedCount={unread || !ready || unchecked.length ? null : mine.length} total={total} categories={total === null ? null : categories} onPick={pick} onTemplates={toTemplates} />
       )}
       <div className="ca-panel">
         <header className="ca-title">
           {sub && (
-            <button type="button" className="ca-back" aria-label={t("connectApps.back")} onClick={phone ? handleBack : back}>
-              <Icon name="chevron-left" size={16} />
-            </button>
+            <IconButton label={t("connectApps.back")} size="row" onClick={phone ? handleBack : back} data-apps-back=""><Icon name="chevron-left" size={16} /></IconButton>
           )}
           <h2>{title}</h2>
         </header>

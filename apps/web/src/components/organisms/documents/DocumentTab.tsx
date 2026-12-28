@@ -1,7 +1,7 @@
 import { t } from "@/lib/i18n";
 import { useStore } from "@/state/store";
 import { DocumentPage } from "./DocumentPage";
-import { Gone } from "@/components/molecules/Gone";
+import { Gone } from "@/components/molecules/EmptyNote";
 import { tabId, type TabOf } from "@/components/organisms/right-side/tab-kinds";
 
 export function DocumentTab({ tab }: { tab: TabOf<"document"> }) {

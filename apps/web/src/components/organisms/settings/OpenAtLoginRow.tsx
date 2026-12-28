@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { t, tOptional } from "@/lib/i18n";
 import { Switch } from "@/components/atoms/Switch";
-import { SettingRow } from "@/components/molecules/SettingsPrimitives";
+import { ItemRow } from "@/components/molecules/Row";
 
 type OpenAtLogin = { available: boolean; on: boolean };
 
@@ -20,8 +20,8 @@ export function OpenAtLoginRow() {
     setFailed(false);
     return bridge.set(on).then(setState, () => setFailed(true));
   };
-  return <SettingRow icon="clock" title={t("settings.openAtLogin.title")} subtitle={tOptional("settings.docs.openAtLogin.hint")}
-    message={failed ? <span role="alert" className="text-danger">{t("settings.openAtLogin.failed")}</span> : undefined}>
+  return <ItemRow icon="clock" title={t("settings.openAtLogin.title")} hint={tOptional("settings.docs.openAtLogin.hint")}
+    error={failed && t("settings.openAtLogin.failed")}>
     <Switch checked={state.on} aria-label={t("settings.openAtLogin.title")} onCheckedChange={set} />
-  </SettingRow>;
+  </ItemRow>;
 }
