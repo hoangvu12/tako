@@ -134,6 +134,7 @@ export function UsageGraph() {
   const x = (i: number) => PAD.left + (days.length <= 1 ? iw / 2 : (i / (days.length - 1)) * iw);
   const y = (value: number) => PAD.top + ih - (value / max) * ih;
   const ticks = empty ? [0] : [0, max / 2, max];
+  const tickLabel = (tick: number) => (tick === 0 ? "0" : tick < max && amount(tick) === amount(max) ? "" : amount(tick));
   const every = Math.max(1, Math.ceil(days.length / Math.max(2, Math.floor(iw / 70))));
   const pick = (event: PointerEvent<HTMLDivElement>) => {
     if (empty) return;
@@ -170,7 +171,7 @@ export function UsageGraph() {
             {ticks.map((tick) => (
               <g key={tick}>
                 <line x1={PAD.left} x2={w - PAD.right} y1={y(tick)} y2={y(tick)} className="stroke-ink/[0.07]" strokeDasharray={tick === 0 ? undefined : "2 3"} />
-                {!empty && <text x={PAD.left - 8} y={y(tick)} dy="0.32em" textAnchor="end" className="fill-ink-tertiary text-[11px] tabular-nums">{tick === 0 ? "0" : amount(tick)}</text>}
+                {!empty && <text x={PAD.left - 8} y={y(tick)} dy="0.32em" textAnchor="end" className="fill-ink-tertiary text-[11px] tabular-nums">{tickLabel(tick)}</text>}
               </g>
             ))}
             {days.map((day, i) => (i % every === 0 || i === days.length - 1) && (i === days.length - 1 || days.length - 1 - i >= every) ? (
