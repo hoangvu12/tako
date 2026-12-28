@@ -149,7 +149,7 @@ export function AppPage({ entry, apps, compact, unreadCard, ownBotsOnly, ownCard
           : <Group key={key} data-connect=""><ConnectWay listing={listing} way={key} connections={connections} /></Group>;
       })}
       {result && <p className="ca-foot" role="status" data-result="">{result}</p>}
-      {(listing || entry.id === EMAIL) && <AppAbilities app={listing?.id ?? entry.id} name={entry.label} />}
+      {(listing || entry.id === EMAIL) && <AppAbilities app={listing?.id ?? entry.id} name={entry.label} count={listing?.actions} />}
       {(others.length > 0 || twoOwnWays) && (
         <Fold label={t("connectApps.otherWays")} forced={signingIn} data-other-ways="">
           {others.map(other)}

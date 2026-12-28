@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it, vi } from "vite-plus/test";
 
-import type { ConnectedApps } from "@/lib/connected-apps";
+import type { ConnectedApps } from "@/state/server-data/connected-apps";
 import type { AppCard } from "../ServiceIcon";
 
 vi.hoisted(() => {
@@ -13,8 +13,9 @@ const { botAppsFrom } = await import("./useBotApps");
 
 const card = (slug: string, label: string): AppCard => ({ slug, label, blurb: `${label} things`, logo: `https://logo.test/${slug}.png`, domain: `${slug}.com` });
 const cards = new Map([card("gmail", "Gmail"), card("slack", "Slack"), card("hubspot", "HubSpot")].map((entry) => [entry.slug, entry]));
-const inventory = (working: Record<string, boolean>, state: ConnectedApps["state"] = "ready"): ConnectedApps => ({
+const inventory = (working: Record<string, boolean>, state: ConnectedApps["state"] = "ready"): Pick<ConnectedApps, "state" | "known" | "accounts"> => ({
   state,
+  known: state !== "unread",
   accounts: Object.entries(working).map(([app, works]) => ({ id: `acc_${app}`, app, label: "Work", way: "sign-in" as const, connectedAt: 1, ...(works ? {} : { needsReconnect: true as const }) })),
 });
 

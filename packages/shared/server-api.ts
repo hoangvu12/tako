@@ -8,8 +8,6 @@ export const SERVER_API_LEVEL = 1;
 export const SERVER_FEATURES = {
   /** GET /api/usage/allowance and its notice: the weekly allowance. */
   allowance: 1,
-  /** GET /api/connectors/directory: the vendors' own MCP servers in Connect apps. */
-  connectorDirectory: 1,
   /** GET /api/updates/digest: "Updated to 1.4.2" once after a self-update. */
   updateDigest: 1,
 } as const;

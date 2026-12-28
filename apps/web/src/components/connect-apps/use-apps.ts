@@ -3,13 +3,10 @@ import { useEffect, useMemo, useState } from "react";
 import { useLogins } from "@/state/server-data/logins";
 import { useStore } from "@/state/store";
 import { connectorDescription } from "@/lib/app-catalog";
-import { loadAppListings } from "@/lib/app-listings";
-import { preloadConnectedApps } from "@/lib/connected-apps";
-import { HOSTED_MCP_APPS, type HostedConnections, type HostedMcpAppId } from "@/lib/hosted-mcp-apps";
-import { THIS_DEVICE } from "@/lib/device-facts";
+import { HOSTED_MCP_APPS, hostedConnections, type HostedMcpAppId } from "@/lib/hosted-mcp-apps";
 import { t } from "@/lib/i18n";
 import { useToolServers } from "@/state/server-data/tool-servers";
-import { useOtherDevice } from "@/lib/other-device";
+import { gmailBoxes, useMailboxes, type Mailboxes } from "@/state/server-data/mailboxes";
 import { phoneApp } from "@/lib/store-app";
 import { tokenApp, type TokenAppId } from "../../../../../packages/shared/app-tokens";
 import { REPLACED_BY_EMAIL, type AppListing } from "../../../../../packages/shared/connected-apps";
@@ -20,8 +17,7 @@ import { grokCategories, type AppEntry, type Connection } from "./catalog";
 import { idsOf, mergeEntries, OWN_KINDS } from "./merge";
 import { CUSTOM_MCP, EMAIL, GMAIL, listingEntry, nativeEntries, OWN_SERVER_ICON, remoteIcon } from "./native-entries";
 import { connectsInOneClick, keyWay, needsNothing, signInWay, useAppConnections, type AppConnections } from "./use-app-connections";
-import { gmailBoxes, useMailboxes, type Mailboxes } from "./use-mailboxes";
-import { prefetchRemoteApps, useRemoteApps, type RemoteApps } from "./use-remote-apps";
+import { useRemoteApps, type RemoteApps } from "./use-remote-apps";
 import { useTokenApps, type TokenApps } from "./use-token-apps";
 import { formatCount } from "./window-parts";
 
@@ -29,28 +25,11 @@ export type WayKey = "own" | "remote" | "sign-in" | "key" | "none";
 
 const MAX_WAIT_BEFORE_DRAWING_MS = 1_200;
 
-const lastKnownHosted = new Map<string, HostedConnections>();
 const sessionRowOrder = new Map<string, number>();
 
 function stableOrder(entries: readonly AppEntry[]): AppEntry[] {
   for (const entry of entries) if (!sessionRowOrder.has(entry.id)) sessionRowOrder.set(entry.id, sessionRowOrder.size);
   return [...entries].sort((a, b) => sessionRowOrder.get(a.id)! - sessionRowOrder.get(b.id)!);
-}
-
-function decodeImage(src: string): Promise<void> {
-  const image = new Image();
-  image.src = src;
-  return image.decode().catch(() => {});
-}
-
-export function prepareConnectApps(): Promise<void> {
-  const icons = (entries: readonly AppEntry[]) => Promise.all(entries.flatMap(({ icon }) => (icon.image ? [decodeImage(icon.image)] : [])));
-  return Promise.allSettled([
-    icons(nativeEntries()),
-    loadAppListings().then((listings) => icons(listings.map(listingEntry))),
-    preloadConnectedApps(),
-    prefetchRemoteApps(),
-  ]).then(() => {});
 }
 
 export const accountCount = (count: number): string => t(count === 1 ? "connectApps.accountCount.one" : "connectApps.accountCount.many", { count: formatCount(count) });
@@ -66,7 +45,6 @@ export interface Apps {
   onePassword: OnePasswordStatus | null;
   onePasswordFailed: boolean;
   retryOnePassword: () => void;
-  setHosted: (connections: HostedConnections) => void;
   ownServerCount: number;
   replacing: { app: string; id: string } | null;
   connection: (entry: AppEntry) => Connection;
@@ -84,13 +62,12 @@ const onOneLine = (description: string) => description.replace(/[.。]$/u, "");
 
 export function useApps({ forBot, open }: { forBot: boolean; open: (id: string) => void }): Apps {
   const { state } = useStore();
-  const device = useOtherDevice()?.id ?? THIS_DEVICE;
   const connections = useAppConnections();
   const tokens = useTokenApps();
   const mailboxes = useMailboxes();
   const remote = useRemoteApps();
   const mcpServers = useToolServers().value?.servers ?? null;
-  const [hosted, setHosted] = useState<HostedConnections | null>(() => lastKnownHosted.get(device) ?? null);
+  const hosted = useMemo(() => mcpServers && hostedConnections(mcpServers), [mcpServers]);
   const logins = useLogins();
   const onePassword = logins.value?.onePassword ?? null;
   const [replacing, setReplacing] = useState<{ app: string; id: string } | null>(null);
@@ -100,12 +77,9 @@ export function useApps({ forBot, open }: { forBot: boolean; open: (id: string) 
     const timer = setTimeout(() => setWaited(true), MAX_WAIT_BEFORE_DRAWING_MS);
     return () => clearTimeout(timer);
   }, []);
-  useEffect(() => {
-    if (hosted) lastKnownHosted.set(device, hosted);
-  }, [device, hosted]);
 
   const listings = useMemo(() => new Map((connections.listings ?? []).map((listing) => [listing.id, listing])), [connections.listings]);
-  const ready = (connections.ready && remote.settled && mcpServers !== null && (onePassword !== null || logins.failed)) || waited;
+  const ready = (connections.ready && remote.settled && (onePassword !== null || logins.failed)) || waited;
   const ownServers = useMemo(() => (mcpServers ?? [])
     .filter((server) => !server.bot && !remote.appServerNames.has(server.name) && !HOSTED_MCP_APPS.some((app) => server.name === app.id || server.name.startsWith(`${app.id}-`)))
     .map((server) => server.name), [mcpServers, remote.appServerNames]);
@@ -276,7 +250,7 @@ export function useApps({ forBot, open }: { forBot: boolean; open: (id: string) 
     && (connection(entry) === "connected" || againOf(entry) !== null || vendorAccounts(entry).length > 0);
 
   return {
-    entries, byId, ready, connections, remote, tokens, mailboxes, onePassword, onePasswordFailed: onePassword === null && logins.failed, retryOnePassword: () => void logins.askAgain(), setHosted, replacing,
+    entries, byId, ready, connections, remote, tokens, mailboxes, onePassword, onePasswordFailed: onePassword === null && logins.failed, retryOnePassword: () => void logins.askAgain(), replacing,
     ownServerCount: ownServers.length, connection, ownConnected, isMine, listingOf, vendorOf, signsInItself, waysOf, wayInUse, rowOf,
   };
 }

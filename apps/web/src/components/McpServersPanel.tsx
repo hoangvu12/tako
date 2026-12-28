@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Loader2, RefreshCw, Trash2 } from "../icons";
 
 import { openExternalLink } from "@/lib/app-links";
@@ -19,7 +19,7 @@ import { SteadyLabel } from "./ui/SteadyLabel";
 import type { McpMessage } from "./McpResultBudgetField";
 import { McpServerEditor, type McpServerSubmission } from "./McpServerEditor";
 import { isRemoteMcpListing, type McpServerListing } from "./mcp-draft";
-import { HOSTED_MCP_APPS, hostedConnections, hostedMcpApp, hostedServerName, type HostedApp, type HostedConnections, type HostedMcpAppId } from "@/lib/hosted-mcp-apps";
+import { HOSTED_MCP_APPS, hostedConnections, hostedMcpApp, hostedServerName, type HostedApp, type HostedMcpAppId } from "@/lib/hosted-mcp-apps";
 import type { OwnMcpServerRow } from "../../../../packages/shared/own-mcp-servers";
 import { CHAT_TOOL_LIMIT, chatToolBudgetFit } from "../../../../packages/shared/tool-budget";
 import { openBotSettings } from "./bot-panel/panel-link";
@@ -98,7 +98,6 @@ const ownAuth = (server: OwnMcpServerRow): LocaleKey | undefined =>
 export interface HostedCardsProps {
   /** Whether this app's card shows now (search, filter, category view). A hidden card stays mounted. */
   shown(id: HostedMcpAppId): boolean;
-  onConnections(connected: HostedConnections): void;
 }
 
 /** `hostedCards`: render the one-click card of each hosted MCP app (one instance, one server load, one sign-in at a time)
@@ -113,6 +112,7 @@ export function McpServersPanel({ hostedCards, hideHosted = false, noNew = false
   const servers = value?.servers ?? null, own = value?.own ?? [];
   const saves = useToolServerSaves(), signIns = useToolServerSignIn(), testServer = useToolServerTest<ProbeResult>();
   const botName = (id: string) => store.bots?.find((bot) => bot.id === id)?.name ?? id;
+  const connections = servers && hostedConnections(servers);
   const [asking, setAsking] = useState(false);
   const [editing, setEditing] = useState<string | "new" | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -136,9 +136,6 @@ export function McpServersPanel({ hostedCards, hideHosted = false, noNew = false
   const [cardFailure, setCardFailure] = useState<{ id: HostedMcpAppId; message: string } | null>(null);
   const mounted = useRef(true);
   const hostedOf = (server: McpServerListing | OwnMcpServerRow) => !("source" in server) && isRemoteMcpListing(server) ? hostedMcpApp(server) : undefined;
-  const connections = useMemo(() => servers && hostedConnections(servers), [servers]);
-  const onConnections = hostedCards?.onConnections;
-  useEffect(() => { if (connections) onConnections?.(connections); }, [connections, onConnections]);
 
   const loading = asking || (servers === null && !listFailed);
   const forgetProbe = (name: string) => setProbe((current) => {

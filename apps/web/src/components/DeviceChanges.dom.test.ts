@@ -286,6 +286,7 @@ it("turns off the weekly cap of an offline device's bot only", async () => {
 
 it("lists the connected apps on whichever device a bot moves to, and only that device's email, also when it can't be read", async () => {
   const connected = (app: string) => ({ accounts: [{ id: app, app, label: "Work", way: "sign-in", connectedAt: 1 }] });
+  answers["GET /api/home"] = { home: null, reachable: true, devices: [] };
   answers["GET /api/connectors/accounts?onDevice=laptop-c"] = connected("slack");
   answers["GET /api/connectors/accounts?onDevice=server-a"] = connected("notion");
   answers["GET /api/email?onDevice=laptop-c"] = { state: "connected", accounts: [] };

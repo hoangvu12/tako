@@ -30,7 +30,7 @@ import { ApiError } from "@/state/api";
 import { publishLiveFrame } from "@/lib/live-events";
 import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { cancelAppSignIn } from "@/lib/app-sign-in";
-import { noteConnectedAccounts, preloadConnectedApps } from "@/lib/connected-apps";
+import { LIST_CHANGED_FRAME } from "../../../../../packages/shared/list-changes";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -101,6 +101,7 @@ async function serve(path: string, init?: RequestInit): Promise<unknown> {
   }
   if (path.startsWith("/api/connectors/accounts/")) {
     fixture.accounts = (fixture.accounts as ConnectedAccount[]).filter((one) => !path.endsWith(one.id));
+    home.choices = { ...home.choices, bots: Object.fromEntries(Object.entries(home.choices.bots).map(([bot, picks]) => [bot, Object.fromEntries(Object.entries(picks).filter(([, id]) => !path.endsWith(id)))])) };
     return { accounts: fixture.accounts };
   }
   if (path === "/api/connectors/account-choices") return home.choices;
@@ -141,7 +142,8 @@ const choose = async (name: string, option: string) => {
   await act(async () => { found.click(); });
   await flush();
 };
-const flush = () => act(async () => { if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(0); else await new Promise((resolve) => setTimeout(resolve, 0)); });
+const ONE_SAVE_AND_ITS_LIST_MS = 60;
+const flush = () => act(async () => { if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(ONE_SAVE_AND_ITS_LIST_MS); else await new Promise((resolve) => setTimeout(resolve, ONE_SAVE_AND_ITS_LIST_MS)); });
 const press = async (name: string, within?: ParentNode) => {
   const found = button(name, within);
   if (!found) throw new Error(`no "${name}" button in: ${dialog().textContent}`);
@@ -171,6 +173,7 @@ const draw = async (page: Parameters<typeof ConnectAppsWindow>[0]["page"]) => {
   await act(async () => { root.render(createElement(ConnectAppsWindow, { page, nonce: ++nonce, onClose, onTemplates: vi.fn() })); });
   await flush();
 };
+const connectedAppsChanged = () => publishLiveFrame({ kind: LIST_CHANGED_FRAME, list: "connected-apps" });
 const comeBack = async () => { await act(async () => { window.dispatchEvent(new Event("focus")); }); await flush(); };
 const comeBackWith = (code: string, from: { origin?: string; source?: unknown } = {}) => act(async () => {
   const event = new MessageEvent("message", { data: { code } });
@@ -189,7 +192,6 @@ beforeEach(async () => {
   fixture.loginsDown = false;
   Object.assign(home, { answer: { status: "waiting" }, offline: false, choices: { defaults: {}, bots: {} }, sent: [] });
   Object.assign(popup, { closed: false, at: [] });
-  noteConnectedAccounts([SLACK]);
   vi.stubGlobal("open", () => popup);
   onClose = vi.fn<() => void>();
   root = createRoot(document.body.appendChild(document.createElement("div")));
@@ -645,7 +647,6 @@ describe("connecting with a key", () => {
   });
 
   it("keeps the form and what was typed when the answer names no account", async () => {
-    act(() => { noteConnectedAccounts([]); });
     fixture.api.mockImplementation(async (path: string, init?: RequestInit) => path.endsWith("/attio/key") ? {} : serve(path, init));
     await open({ kind: "detail", id: "attio" });
     await type(labelled("Workspace"), "acme");
@@ -790,7 +791,51 @@ describe("an app's accounts", () => {
   });
 });
 
+describe("opened again", () => {
+  const openAgain = async (page: Parameters<typeof ConnectAppsWindow>[0]["page"]) => {
+    act(() => root.unmount());
+    root = createRoot(document.body.appendChild(document.createElement("div")));
+    fixture.api.mockClear();
+    await act(async () => { root.render(createElement(ConnectAppsWindow, { page, nonce: ++nonce, onClose, onTemplates: vi.fn() })); });
+  };
+
+  it.each([
+    ["the list of apps", { kind: "home" }, () => appRow("slack").textContent],
+    ["one app's page", { kind: "detail", id: "slack" }, () => dialog().querySelector("[data-account='acc_1']")?.textContent],
+  ] as const)("shows %s at once and asks nothing", async (_, page, shown) => {
+    await open(page);
+    await openAgain(page);
+    expect(shown()).toContain("ada@acme.test");
+    await flush();
+    expect(fixture.api.mock.calls.map(([path]) => path)).toEqual([]);
+  });
+
+  it("asks for the accounts once when one was connected while it was closed, with the last ones up until then", async () => {
+    act(() => root.unmount());
+    home.connect("asana");
+    connectedAppsChanged();
+    await openAgain({ kind: "home" });
+    expect(appRow("slack").textContent).toContain("ada@acme.test");
+    await vi.waitFor(async () => { await flush(); expect(appRow("asana").textContent).toContain("1 account"); });
+    expect(fixture.api.mock.calls.filter(([path]) => path === "/api/connectors/accounts")).toHaveLength(1);
+  });
+
+  it("keeps the apps on screen when they can't be read again, and says so", async () => {
+    fixture.api.mockImplementation(async (path: string, init?: RequestInit) => { if (path === "/api/connectors/accounts") throw new Error("no answer"); return serve(path, init); });
+    connectedAppsChanged();
+    await flush();
+    expect(appRow("slack").textContent).toContain("ada@acme.test");
+    expect(alerts()).toHaveLength(1);
+  });
+});
+
 describe("what an app can do", () => {
+  it("has its line in place before the actions are in, with their count", async () => {
+    fixture.api.mockImplementation((path: string, init?: RequestInit) => path.endsWith("/actions") ? new Promise(() => {}) : serve(path, init));
+    await open({ kind: "detail", id: "slack" });
+    expect(dialog().querySelector("[data-app-abilities] button")?.textContent).toBe("What bots can do with Slack2");
+  });
+
   it("keeps reads, changes and deletes apart", async () => {
     await open({ kind: "detail", id: "slack" });
     expect(dialog().querySelectorAll("[data-ability]"), "folded until asked for").toHaveLength(0);
@@ -843,7 +888,8 @@ describe("connected apps that could not be read", () => {
     await comeBack();
     expect(alerts()).toEqual(["Asana said no."]);
     home.offline = true;
-    await act(async () => { await preloadConnectedApps({ force: true }); });
+    connectedAppsChanged();
+    await flush();
     expect(dialog().textContent).toContain("Home is offline");
     expect(dialog().textContent).not.toContain("Asana said no.");
   });

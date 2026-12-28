@@ -1,9 +1,6 @@
-import { useEffect, useState } from "react";
-
-import { loadAppActions } from "@/lib/app-listings";
+import { useAppActions } from "@/state/server-data/app-catalog";
 import { appLabel } from "@/lib/app-tools";
 import { connectorServiceAccess, unknownGrantActions } from "@/lib/connector-grants";
-import { THIS_DEVICE } from "@/lib/device-facts";
 import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
 import { EFFECT_LABEL, EFFECT_ORDER } from "../connect-apps/AppAbilities";
@@ -18,43 +15,30 @@ export const GRANT_PAGE = "grant:";
 
 const SEARCH_FROM = 12;
 
-export function useLostGrants(bot: Bot, apps: readonly string[]): ReadonlySet<string> {
-  const deviceId = bot.device?.id ?? THIS_DEVICE;
-  const record = bot.connectorTools;
-  const [lost, setLost] = useState<ReadonlySet<string>>(new Set());
-  const key = apps.join();
-  useEffect(() => {
-    let alive = true;
-    const listed = (key ? key.split(",") : []).filter((app) => Array.isArray(record?.[app]?.tools));
-    void Promise.all(listed.map(async (app) => {
-      const actions = await loadAppActions(app, deviceId).catch(() => null);
-      return actions && unknownGrantActions(record, app, actions).length === record?.[app]?.tools.length ? [app] : [];
-    })).then((found) => { if (alive) setLost(new Set(found.flat())); });
-    return () => { alive = false; };
-  }, [deviceId, key, record]);
-  return lost;
-}
-
-export function grantLabel(record: Bot["connectorTools"], app: string, lost: ReadonlySet<string>): string {
+function grantLabel(record: Bot["connectorTools"], app: string, isLost: boolean): string {
   const access = connectorServiceAccess(record, app);
   if (!access.editable) return t("botAccess.grants.custom");
-  if (lost.has(app)) return t("botAccess.grants.pickAgain");
+  if (isLost) return t("botAccess.grants.pickAgain");
   if (access.level === "all") return t("botAccess.grants.allTools");
   if (access.level === "none") return t("botAccess.grants.noTools");
   return t("botAccess.grants.toolCount", { count: access.count });
 }
 
-export function ConnectorGrantRows({ bot, patch, slugs }: { bot: Bot; patch: Patch; slugs: string[] }) {
+function GrantRow({ record, app }: { record: Bot["connectorTools"]; app: string }) {
   const { open } = useSubPage();
+  const picked = record?.[app]?.tools;
+  const actions = useAppActions(app, Array.isArray(picked)).value;
+  const isLost = actions !== null && unknownGrantActions(record, app, actions).length === picked?.length;
+  return <NavRow data-sheet-row={`grant:${app}`} title={appLabel(app)} value={grantLabel(record, app, isLost)} onClick={() => open(`${GRANT_PAGE}${app}`, appLabel(app))} />;
+}
+
+export function ConnectorGrantRows({ bot, patch, slugs }: { bot: Bot; patch: Patch; slugs: string[] }) {
   const record = bot.connectorTools;
-  const lost = useLostGrants(bot, slugs);
   if (!slugs.length) return <Card><NoteRow>{t("botAccess.grants.noApps")}</NoteRow></Card>;
   return (
     <>
       <Card footnote={t("botAccess.grants.hint")} data-sheet-group="grants">
-        {slugs.map((app) => (
-          <NavRow key={app} data-sheet-row={`grant:${app}`} title={appLabel(app)} value={grantLabel(record, app, lost)} onClick={() => open(`${GRANT_PAGE}${app}`, appLabel(app))} />
-        ))}
+        {slugs.map((app) => <GrantRow key={app} record={record} app={app} />)}
       </Card>
       {record !== undefined && record !== null && (
         <Card>

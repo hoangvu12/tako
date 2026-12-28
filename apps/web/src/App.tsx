@@ -26,7 +26,6 @@ import { ChatView } from "@/components/ChatView";
 import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
 import { useEdgeSwipeOpen } from "@/components/SidebarDrawer";
 import { usePhoneViewport } from "@/lib/phone-viewport";
-import { preloadConnectedApps } from "@/lib/connected-apps";
 import { startKeptValues } from "@/lib/kept-values";
 import { ConnectAppsHost, connectAppsPageFor, openConnectApps } from "@/components/connect-apps";
 import { KeyboardShortcutsModal, preloadScreens, SettingsModal } from "@/components/desktop-screens";
@@ -193,11 +192,6 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
     if (window.takoDesktop?.setUnreadCount) window.takoDesktop.setUnreadCount(unreadCount);
     else showBrowserUnread(unreadCount);
   }, [unreadCount]);
-
-  useEffect(() => {
-    if (!state.connected) return;
-    void preloadConnectedApps({ background: true }).catch(() => {});
-  }, [state.connected]);
 
   useEffect(() => preloadScreens(location.hostname, import.meta.env.DEV), []);
 

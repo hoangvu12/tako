@@ -32,8 +32,6 @@ import { ScrollThumb } from "../ScrollThumb";
 import { WindowedRows } from "./WindowedRows";
 import "./connect-apps.css";
 
-export { prepareConnectApps } from "./use-apps";
-
 const NARROW = "(max-width: 639.98px)";
 const WINDOWED_ROWS_MIN = 40;
 const TOAST_MS = 5_000;
@@ -272,7 +270,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
   };
 
   const hostedShown = detail?.kind === "hosted" ? detail.id : null;
-  const hostedCards = <McpServersPanel hostedCards={{ shown: (id) => id === hostedShown, onConnections: apps.setHosted }} />;
+  const hostedCards = <McpServersPanel hostedCards={{ shown: (id) => id === hostedShown }} />;
   const ownCard = (entry: AppEntry, how: OwnCardHow) => {
     if (entry.kind === "hosted") return hostedCards;
     if (entry.kind === "logins") return <OnePasswordBody status={apps.onePassword} failed={apps.onePasswordFailed} onRetry={apps.retryOnePassword} onManage={() => leaveFor({ type: "toggleAppSettings", open: true, section: "logins" })} />;
@@ -336,7 +334,6 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
                   setScrolled(event.currentTarget.scrollTop > 0);
                 }}>
                   <div className="ca-content">{page.kind === "detail" ? detailPage() : searching ? results() : lists()}</div>
-                  {!hostedShown && <div hidden>{hostedCards}</div>}
                 </div>
                 <ScrollThumb scroller={scroller} watch={pageKey} className="ca-scrollbar" />
               </div>

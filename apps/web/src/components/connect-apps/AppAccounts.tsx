@@ -1,16 +1,13 @@
 import { useState, type ReactNode } from "react";
 
-import { disconnectAccount } from "@/lib/connected-apps";
+import { useAccountPicks, useAppAccountSaves } from "@/state/server-data/connected-apps";
 import { t } from "@/lib/i18n";
-import { THIS_DEVICE } from "@/lib/device-facts";
-import { useOtherDevice } from "@/lib/other-device";
 import type { Bot } from "@/state/store";
 import { accountForBotWithoutPick, REPLACED_BY_EMAIL, workingAccountsOldestFirst, type AppListing, type ConnectedAccount } from "../../../../../packages/shared/connected-apps";
 import { BotAvatar } from "../Avatar";
 import { Icon } from "../Icon";
 import { MissingDevicesLine } from "../MissingDevicesLine";
 import { SelectPill } from "../ui/SelectPill";
-import { useAccountChoices } from "./account-choices";
 import { ConnectWay, type ConnectTarget } from "./AppConnect";
 import { Pill } from "./AppRow";
 import { AccountMark, AccountRow, ActionRow, AddRow, Note } from "./detail-kit";
@@ -22,15 +19,11 @@ import { phoneApp } from "@/lib/store-app";
 interface Choice { id: string; name: string }
 
 function useBotAccounts(slug: string, accounts: readonly Choice[], bots: readonly Bot[]) {
-  const { choices, choose, forgetPicksHere } = useAccountChoices();
+  const { choices, failed, pickFor, pickForNewBots } = useAccountPicks(slug);
   const usual = accountForBotWithoutPick(accounts, choices.defaults[slug])?.id;
-  const [failed, setFailed] = useState(false);
   const holds = (id: string | undefined) => accounts.some((account) => account.id === id);
   const pickOf = (bot: Bot) => choices.bots[bot.id]?.[slug];
-  const save = async (accountId: string, botId?: string) => {
-    setFailed(false);
-    if (!(await choose(slug, accountId, botId))) setFailed(true);
-  };
+  const moveNewBotsTo = (id: string) => pickForNewBots(id, { bots: bots.map((bot) => bot.id), on: usual });
   const nameOf = (id: string) => accounts.find((account) => account.id === id)?.name ?? "";
   return {
     usual, failed, missingDevices: choices.missingDevices,
@@ -38,9 +31,9 @@ function useBotAccounts(slug: string, accounts: readonly Choice[], bots: readonl
     unheard: (bot: Bot) => bot.deviceOffline === true && pickOf(bot) === undefined,
     lost: (bot: Bot) => pickOf(bot) !== undefined && !holds(pickOf(bot)),
     anyLost: bots.some((bot) => pickOf(bot) !== undefined && !holds(pickOf(bot))),
-    pick: (bot: Bot, id: string) => void save(id, bot.id),
-    setForNewBots: (id: string) => void save(id),
-    keepUsual: () => { if (!choices.defaults[slug] && usual) void save(usual); },
+    pick: (bot: Bot, id: string) => void pickFor(bot.id, id),
+    setForNewBots: (id: string) => void moveNewBotsTo(id),
+    keepUsual: () => { if (!choices.defaults[slug] && usual) void moveNewBotsTo(usual); },
     leaving: (id: string) => {
       const next = id === usual ? accounts.find((account) => account.id !== id)?.id : usual;
       const picked = bots.filter((bot) => pickOf(bot) === id);
@@ -51,11 +44,8 @@ function useBotAccounts(slug: string, accounts: readonly Choice[], bots: readonl
       return picked.length ? t("connectApps.account.leaving.many", { count: formatCount(picked.length), account }) : "";
     },
     afterDisconnect: async (id: string) => {
-      forgetPicksHere(slug, id);
       const next = accounts.find((account) => account.id !== id)?.id;
-      if (id !== usual || !next) return;
-      await save(next);
-      forgetPicksHere(slug, id);
+      if (id === usual && next) await pickForNewBots(next, { bots: [], on: undefined });
     },
   };
 }
@@ -88,7 +78,7 @@ function AccountsCard({ children, use }: { children: ReactNode; use: BotAccounts
   return (
     <Group title={t("connectApps.accounts")} data-accounts="">
       {children}
-      {use.failed && <Note tone="danger">{t("connectApps.account.choiceFailed")}</Note>}
+      {use.failed && <Note tone="danger">{use.failed}</Note>}
     </Group>
   );
 }
@@ -96,7 +86,7 @@ function AccountsCard({ children, use }: { children: ReactNode; use: BotAccounts
 export function ListAccounts({ listing, accounts, bots, connections, onGone }: { listing: AppListing; accounts: ConnectedAccount[]; bots: Bot[]; connections: AppConnections; onGone: (tip: string) => void }) {
   const service = listing.label;
   const replaced = REPLACED_BY_EMAIL.has(listing.id);
-  const device = useOtherDevice()?.id ?? THIS_DEVICE;
+  const { disconnect } = useAppAccountSaves();
   const [target, setTarget] = useState<ConnectTarget | null>(null);
   const named = workingAccountsOldestFirst(accounts).map((account) => ({ id: account.id, name: account.label }));
   const use = useBotAccounts(listing.id, named, bots);
@@ -124,7 +114,7 @@ export function ListAccounts({ listing, accounts, bots, connections, onGone }: {
               hint={account.needsReconnect ? t("connectApps.account.ranOut") : account.identity !== account.label ? account.identity : undefined} tone={account.needsReconnect ? "warn" : undefined}
               leaving={account.needsReconnect ? "" : use.leaving(account.id)} tip={tipOf(account)}
               disconnectLabel={t("connectors.disconnectAria", { account: account.label, service })}
-              onDisconnect={() => disconnectAccount(account.id, device).then(() => { onGone(tipOf(account)); return use.afterDisconnect(account.id); })}>
+              onDisconnect={() => disconnect(account.id).then(() => { onGone(tipOf(account)); return use.afterDisconnect(account.id); })}>
               {account.needsReconnect && !replaced && <Pill label={t("connectApps.signInAgain")} data-again="" aria-label={t("connectApps.signInAgain.account", { service, account: account.label })} onClick={() => start({ replaces: account })} />}
             </AccountRow>
           ))}

@@ -11,12 +11,11 @@ import { freeFallback } from "../../../../packages/shared/ai-ranking";
 import { greetingName } from "../../../../packages/shared/greeting-name";
 import { followupText, type HelperFollowupFacts } from "../../../../packages/shared/helper-followup";
 import { joinedCorners, SIMPLE_BOT_BUBBLE, SIMPLE_BUBBLE_MAX } from "./chat-bubble";
-import { loadAppCards } from "./bot-settings/useBotApps";
 import { engineReady } from "./EngineLibrary";
 import { AskCard, AskChoices, AskReply, choiceLetter, returnFocusToComposer } from "./AskCard";
 import { IntroChips, withVoiceChipShown } from "./HelperSetup";
 import { usePrefersReducedMotion } from "./mascot-clock";
-import { connectedAppIds, preloadConnectedApps } from "@/lib/connected-apps";
+import { connectedAppIds, useConnectedApps } from "@/state/server-data/connected-apps";
 
 /** How long after the part before each part arrives, when a first run has just landed here: Tako's one message, then
  * its starter card and the chips. */
@@ -63,7 +62,6 @@ function thinksWith(bot: Bot | undefined, instances: readonly InstanceInfo[]): H
 }
 
 interface Look {
-  apps: string[] | null;
   /** The connected apps' slugs, for fitting the first jobs (introAsks). */
   slugs?: string[];
   importFound?: boolean;
@@ -71,25 +69,24 @@ interface Look {
 }
 
 function useLookAround(deep: boolean): Look {
-  const [found, setFound] = useState<Look>({ apps: null, settled: false });
+  const { accounts, known, state } = useConnectedApps();
+  const [imported, setImported] = useState<{ found: boolean } | null>(null);
+  const [waited, setWaited] = useState(false);
   useEffect(() => {
     let active = true;
-    const apps = Promise.all([preloadConnectedApps(), loadAppCards()])
-      .then(([{ accounts }, cards]) => connectedAppIds(accounts)
-        .map((slug) => ({ slug, label: cards.get(slug)?.label ?? slug })))
-      .catch(() => null);
     const look = deep && localSetupImport() ? detectSetupWithin(setupImportApi) : null;
-    const timer = setTimeout(() => { if (active) setFound((now) => ({ ...now, settled: true })); }, LOOK_MS);
-    void Promise.all([apps, look?.found ?? null]).then(([connected, detection]) => {
-      if (active) setFound({ apps: connected?.map((app) => app.label) ?? null, slugs: connected?.map((app) => app.slug), importFound: Boolean(detection), settled: true });
-    });
+    const timer = setTimeout(() => setWaited(true), LOOK_MS);
+    void Promise.resolve(look?.found ?? null).then((detection) => { if (active) setImported({ found: Boolean(detection) }); });
     return () => {
       active = false;
       clearTimeout(timer);
       look?.cancel();
     };
   }, [deep]);
-  return found;
+  return {
+    slugs: known ? connectedAppIds(accounts) : undefined, importFound: imported?.found,
+    settled: waited || (imported !== null && state !== "unread"),
+  };
 }
 
 /** How far the intro has come: everything at once, or part by part when a first run has just landed here (stageIntro).
@@ -160,7 +157,7 @@ export function SimpleHelperIntro({ botId, threadId, message, answered, followup
   const chips = !open ? [] : withVoiceChipShown(introChips({
     aiReady: ai === "own",
     ownBots,
-    appsConnected: Boolean(look.apps?.length),
+    appsConnected: Boolean(look.slugs?.length),
     phoneApp: phoneAppPrompted(),
     importFound: look.importFound,
   }), ownBots === 0 && voice !== undefined && !voice.callService && !voice.dictationService);

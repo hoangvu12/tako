@@ -28,7 +28,7 @@ describe("the API level a server says", () => {
 describe("a page on an older server", () => {
   it("a server at this level has everything and is not behind", async () => {
     const fetch = server({ "/.well-known/tako/environment": { version: "9.9.9", capabilities: { api: SERVER_API_LEVEL } } });
-    expect(await serverHas("connectorDirectory", fetch)).toBe(true);
+    expect(await serverHas("allowance", fetch)).toBe(true);
     expect(serverBehind(currentServerCompat())).toBe(false);
   });
 
@@ -36,7 +36,7 @@ describe("a page on an older server", () => {
     const fetch = server({ "/.well-known/tako/environment": { version: "1.0.0", capabilities: { api: 0 } } });
     await readServerCompat(fetch);
     const read = vi.fn(async () => ({ apps: [] }));
-    expect(await whenServerHas("connectorDirectory", read)).toBeNull();
+    expect(await whenServerHas("allowance", read)).toBeNull();
     expect(read).not.toHaveBeenCalled();
     expect(serverBehind(currentServerCompat())).toBe(true);
   });

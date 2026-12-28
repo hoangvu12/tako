@@ -1,29 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { api } from "@/state/store";
 import { openExternalLink } from "@/lib/app-links";
+import { useMakersOwnServers } from "@/state/server-data/app-catalog";
 import { useToolServers, useToolServerSaves, useToolServerSignIn } from "@/state/server-data/tool-servers";
 import { t } from "@/lib/i18n";
-import { whenServerHas } from "@/lib/server-compat";
-import { appServerWorks, type DirectoryAnswer, type DirectoryApp } from "../../../../../packages/shared/connector-directory";
+import { appServerWorks, type DirectoryApp } from "../../../../../packages/shared/connector-directory";
 import { isRemoteMcpListing, type McpServerListing, type RemoteMcpListing } from "../mcp-draft";
 import type { Connection } from "./catalog";
 import { SIGN_IN_DEADLINE_MS, OFFER_RETRY_AFTER_MS, watchReturn } from "./sign-in-return";
 import { friendlyError } from "@/lib/plain-error";
 
-let directory: Promise<DirectoryApp[]> | null = null;
-let directoryApps: DirectoryApp[] | null = null;
-let directoryFailed = false;
 const NO_SERVERS: McpServerListing[] = [];
-
-function loadRemoteApps(): Promise<DirectoryApp[]> {
-  directory ??= whenServerHas("connectorDirectory", () => api("/api/connectors/directory") as Promise<DirectoryAnswer>)
-    .then((answer) => (directoryApps = (answer?.apps ?? []).filter((app) => typeof app.url === "string")))
-    .catch((cause) => { directory = null; directoryFailed = true; throw cause; });
-  return directory;
-}
-
-export const prefetchRemoteApps = (): Promise<unknown> => loadRemoteApps();
+const NO_APPS: DirectoryApp[] = [];
 
 export function sameEndpoint(a: string, b: string): boolean {
   try {
@@ -81,8 +69,8 @@ export function useRemoteApps(): RemoteApps {
   const { value, failed: listFailed } = useToolServers();
   const servers = value?.servers ?? (listFailed ? NO_SERVERS : null);
   const saves = useToolServerSaves(), toolSignIns = useToolServerSignIn();
-  const [apps, setApps] = useState<DirectoryApp[]>(() => directoryApps ?? []);
-  const [appsSettled, setAppsSettled] = useState(() => directoryApps !== null);
+  const directory = useMakersOwnServers();
+  const apps = directory.value ?? NO_APPS;
   const [busy, setBusy] = useState<Record<string, RemoteSignIn>>({});
   const [stalled, setStalled] = useState<Record<string, true>>({});
   const stalledIds = useRef(new Set<string>());
@@ -90,10 +78,8 @@ export function useRemoteApps(): RemoteApps {
   const signIns = useRef(new Map<string, AbortController>());
 
   useEffect(() => {
-    let alive = true;
-    loadRemoteApps().then((list) => { if (alive) setApps(list); }).catch(() => {}).finally(() => { if (alive) setAppsSettled(true); });
     const running = signIns.current;
-    return () => { alive = false; for (const controller of running.values()) controller.abort(); running.clear(); };
+    return () => { for (const controller of running.values()) controller.abort(); running.clear(); };
   }, []);
 
   const serversOf = (app: DirectoryApp) => (servers ?? []).filter((server): server is RemoteMcpListing => isServerOf(app, server));
@@ -182,7 +168,7 @@ export function useRemoteApps(): RemoteApps {
   return {
     apps, error, stalled,
     busy: Object.keys(stalled).length ? Object.fromEntries(Object.entries(busy).filter(([id]) => !stalled[id])) : busy,
-    settled: (appsSettled || directoryFailed) && servers !== null,
+    settled: (directory.value !== null || directory.failed) && servers !== null,
     clearError: () => setError(null),
     connection: (id) => { const app = byId.get(id); return app && servers ? remoteConnection(app, serverOf(app)) : "unknown"; },
     accounts,

@@ -1,12 +1,12 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { type CSSProperties, type ReactNode } from "react";
 
-import { connectedAppIds, preloadConnectedApps, useConnectedApps } from "@/lib/connected-apps";
+import { connectedAppIds, useConnectedApps } from "@/state/server-data/connected-apps";
 import { t } from "@/lib/i18n";
 import { useStore } from "@/state/store";
 import { BotAvatar } from "../Avatar";
-import { loadAppCards } from "../bot-settings/useBotApps";
+import { useAppCards } from "../bot-settings/useBotApps";
 import { appLogo } from "../connect-apps/logos";
-import { ServiceTile, type AppCard } from "../ServiceIcon";
+import { ServiceTile } from "../ServiceIcon";
 
 const SHOWN = 6;
 const RING = { "--stack-ring": "color-mix(in srgb, var(--color-ink) 4%, var(--color-app))" } as CSSProperties;
@@ -22,15 +22,9 @@ function Stack({ names, overlap, children }: { names: string[]; overlap: string;
 }
 
 export function ConnectedAppsStack() {
-  const { state, accounts } = useConnectedApps();
-  const [cards, setCards] = useState<ReadonlyMap<string, AppCard>>(new Map());
-  useEffect(() => {
-    let alive = true;
-    void preloadConnectedApps({ background: true });
-    void loadAppCards().then((found) => { if (alive) setCards(found); }, () => {});
-    return () => { alive = false; };
-  }, []);
-  if (state !== "ready") return null;
+  const { known, accounts } = useConnectedApps();
+  const cards = useAppCards();
+  if (!known) return null;
   const apps = connectedAppIds(accounts).map((id) => ({ id, label: cards.get(id)?.label ?? id, card: cards.get(id) }));
   if (apps.length === 0) return <>{t("checkIn.reads.noApps")}</>;
   return (

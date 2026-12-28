@@ -27,14 +27,6 @@ it("keeps asking after any other failure", async () => {
   expect(api).toHaveBeenCalledTimes(2);
 });
 
-it("asks for the connected apps once, and answers a refused session's later reads from that", async () => {
-  api.mockRejectedValue(refusal());
-  const { preloadConnectedApps } = await import("@/lib/connected-apps");
-  expect(await preloadConnectedApps()).toEqual({ state: "refused", accounts: [] });
-  expect(await preloadConnectedApps({ force: true })).toEqual({ state: "refused", accounts: [] });
-  expect(api).toHaveBeenCalledTimes(1);
-});
-
 it("answers a refused route's later reads without asking, and leaves other routes alone", async () => {
   const { unlessRefused } = await import("./admin-scope");
   const request = vi.fn().mockRejectedValue(refusal());

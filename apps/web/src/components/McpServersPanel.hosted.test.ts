@@ -49,7 +49,7 @@ async function mount() {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  const Cards = () => McpServersPanel({ hostedCards: { shown, onConnections: () => {} } });
+  const Cards = () => McpServersPanel({ hostedCards: { shown } });
   await act(async () => root.render(createElement(Cards)));
   await settle();
 }

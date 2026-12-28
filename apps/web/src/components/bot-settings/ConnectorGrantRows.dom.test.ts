@@ -5,6 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { Bot } from "@/state/store";
 import type { AppActionListing } from "../../../../../packages/shared/connected-apps";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { SubPageContext } from "../ListRows";
 import { ConnectorGrantPage, ConnectorGrantRows } from "./ConnectorGrantRows";
 
@@ -12,7 +13,7 @@ const api = vi.hoisted(() => vi.fn());
 vi.mock("@/state/store", async (original) => ({ ...await original<typeof import("@/state/store")>(), api }));
 
 let root: Root | null = null;
-beforeEach(() => { api.mockResolvedValue(ACTIONS); });
+beforeEach(() => { forgetAnswers(); api.mockResolvedValue(ACTIONS); });
 afterEach(() => {
   flushSync(() => root?.unmount());
   root = null;

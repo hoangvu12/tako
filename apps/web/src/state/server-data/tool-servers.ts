@@ -49,7 +49,7 @@ export function useToolServerSaves(): ToolServerSaves {
     replace: (name, server) => send({ path: pathOf(name), method: "PUT", body: server }),
     turn: (name, enabled) => send({ path: pathOf(name), method: "PATCH", body: { enabled } }),
     showApps: (name, apps) => send({ path: pathOf(name), method: "PATCH", body: { apps } }),
-    remove: (name) => send({ path: pathOf(name), method: "DELETE" }),
+    remove: (name) => send({ path: pathOf(name), method: "DELETE" }).finally(() => makeDueOn(answers, "connected-apps")),
     signOut: (name) => send({ path: `${pathOf(name)}/sign-out`, method: "POST" }),
   };
 }

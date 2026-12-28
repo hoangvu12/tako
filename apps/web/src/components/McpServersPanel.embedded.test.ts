@@ -19,7 +19,7 @@ async function render({ cards = false, hideHosted = false } = {}): Promise<HTMLE
   forgetAnswers();
   const host = document.body.appendChild(document.createElement("div")), root = createRoot(host);
   unmounts.push(() => root.unmount());
-  const hostedCards = cards ? { shown: () => true, onConnections: () => {} } : undefined;
+  const hostedCards = cards ? { shown: () => true } : undefined;
   const Shown = () => McpServersPanel({ hideHosted, hostedCards });
   await act(async () => { root.render(createElement(Shown)); });
   await act(async () => { await vi.waitFor(() => expect(host.querySelector("[aria-busy=true], [data-app-tile] button:disabled")).toBeNull()); });

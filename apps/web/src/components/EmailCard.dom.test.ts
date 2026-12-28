@@ -9,7 +9,8 @@ import { setLocale } from "@/lib/i18n";
 import { BotEditorStore, initialState, type Message, type useStore } from "@/state/store";
 import { EmailCard } from "./EmailCard";
 import { SecretRequestCard } from "./SecretRequestCard";
-import { useMailboxes } from "./connect-apps/use-mailboxes";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
+import { useMailboxes } from "@/state/server-data/mailboxes";
 
 const PASSWORD = "fake mailbox password ";
 interface Sealer { publicKey(): CardSealKey; open(sealed: SealedCardSecret, card: { botId: string; threadId: string; messageId: string; requestKey: string; remember: boolean }): Promise<string>; openValues(sealed: SealedCardSecret, purpose: SealPurpose, target: readonly string[], fields: readonly string[]): Promise<Record<string, string>> }
@@ -23,6 +24,7 @@ function Page() {
 }
 
 beforeEach(async () => {
+  forgetAnswers();
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   document.documentElement.dataset.mobileApp = "ios";
   setLocale("en");

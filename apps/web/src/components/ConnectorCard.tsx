@@ -1,15 +1,16 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { AnimatePresence } from "motion/react";
 
-import { api, type Message } from "@/state/store";
+import type { Message } from "@/state/store";
 import { ApiError } from "@/state/api";
 import { t } from "@/lib/i18n";
 import { useAnswerFailed } from "@/lib/use-answer-failed";
 import type { LocaleKey } from "@/locales";
 import { AUTHORIZATION_LINK_MS, reserveConnectionPage, reusableConnectionUrl, type PendingAuthorization } from "@/lib/connector-oauth";
 import { cancelAppSignIn, clearSettledSignIn, startAppSignIn, reopenAppSignIn, useAppSignIn } from "@/lib/app-sign-in";
-import { useConnectedApps } from "@/lib/connected-apps";
-import { appListingsNow, loadAppListings } from "@/lib/app-listings";
+import { useAppListings } from "@/state/server-data/app-catalog";
+import { useConnectedApps } from "@/state/server-data/connected-apps";
+import { useConnectorCardSends } from "@/state/server-data/connector-card";
 import { ConnectWay } from "./connect-apps/AppConnect";
 import { listingIcon } from "./connect-apps/native-entries";
 import { connectsInOneClick, connectsOnlyOnComputer, signInWay } from "./connect-apps/use-app-connections";
@@ -45,8 +46,8 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; thr
   const polling = useRef(false);
   const opening = useRef<ReturnType<typeof reserveConnectionPage> | null>(null);
 
-  const endpoint = `/api/bots/${encodeURIComponent(botId)}/connector-cards/${encodeURIComponent(message.id)}`;
-  const target = `${endpoint}?threadId=${encodeURIComponent(threadId)}`;
+  const sends = useConnectorCardSends(botId, threadId, message.id);
+  const target = JSON.stringify([botId, threadId, message.id]);
   const currentTarget = useRef(target);
   currentTarget.current = target;
   const pendingAuthorization = authorization?.target === target && connector.status !== "failed" && connector.status !== "connected" && !gone
@@ -64,13 +65,7 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; thr
       opening.current = null;
     };
   }, [target, gone]);
-  const checkStatus = useCallback(async () => {
-    const result = await api(`${endpoint}/status?threadId=${encodeURIComponent(threadId)}`);
-    return Boolean(result.connected);
-  }, [endpoint, threadId]);
-
-  const [listings, setListings] = useState(appListingsNow);
-  useEffect(() => { if (!isMcp) loadAppListings().then(setListings, () => {}); }, [isMcp]);
+  const listings = useAppListings(!isMcp).value;
   const listing = isMcp ? undefined : listings?.find((one) => one.id === connector.slug);
   const onComputer = listing !== undefined && connectsOnlyOnComputer(listing);
   const waiting = connector.status === "authorizing" || (onComputer && connector.status !== "connected");
@@ -81,7 +76,7 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; thr
     const startedAt = Date.now();
     const check = () => {
       if (!polling.current) return;
-      void checkStatus()
+      void sends.isConnected()
         .then((connected) => {
           if (connected) polling.current = false;
         })
@@ -102,7 +97,7 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; thr
       window.removeEventListener("focus", onReturn);
       document.removeEventListener("visibilitychange", onReturn);
     };
-  }, [checkStatus, gone, waiting]);
+  }, [sends, gone, waiting]);
 
   const device = elsewhere?.id ?? THIS_DEVICE;
   const signIn = useAppSignIn();
@@ -113,9 +108,9 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; thr
   const arrived = working.map((account) => account.id).join();
   useEffect(() => {
     if (!arrived || gone || connector.status === "connected") return;
-    void checkStatus().catch(() => {});
+    void sends.isConnected().catch(() => {});
     clearSettledSignIn();
-  }, [arrived, checkStatus, connector.status, gone]);
+  }, [arrived, sends, connector.status, gone]);
 
   if (gone) return null;
 
@@ -150,12 +145,9 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; thr
     try {
       const reusableUrl = reusableConnectionUrl(pendingAuthorization);
       const createdAt = reusableUrl ? pendingAuthorization!.createdAt : Date.now();
-      const result = reusableUrl ? { url: reusableUrl } : await api(`${endpoint}/authorize`, {
-          method: "POST",
-          body: JSON.stringify({ threadId }),
-        });
+      const answered = reusableUrl ?? await sends.authorize();
       if (!isCurrent()) return;
-      const url = mcpSignInLink(typeof result.url === "string" ? result.url : null);
+      const url = mcpSignInLink(answered);
       if (!url) throw new Error(t("connectors.invalidAuthorizationUrl"));
       setAuthorization({ target, url, createdAt });
       if (!await launch.open(url) && isCurrent()) {
@@ -180,7 +172,7 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; thr
     setBusy(true);
     setLocalError(null);
     try {
-      await api(`${endpoint}/resume`, { method: "POST", body: JSON.stringify({ threadId }) });
+      await sends.resume();
     } catch (error) {
       notSent(() => setLocalError(friendlyError(error)));
     } finally {
@@ -193,7 +185,7 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; thr
     opening.current = null;
     setBusy(false);
     setAuthorization(null);
-    void api(`${endpoint}/dismiss`, { method: "POST", body: JSON.stringify({ threadId }) })
+    void sends.dismiss()
       .catch((error) => notSent(() => setLocalError(friendlyError(error))));
   };
 

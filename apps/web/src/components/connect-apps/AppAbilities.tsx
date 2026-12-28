@@ -1,11 +1,9 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
-import { loadAppActions } from "@/lib/app-listings";
-import { THIS_DEVICE } from "@/lib/device-facts";
+import { useAppActions } from "@/state/server-data/app-catalog";
 import { t } from "@/lib/i18n";
-import { useOtherDevice } from "@/lib/other-device";
 import type { LocaleKey } from "@/locales";
-import type { AppActionListing, AppEffect } from "../../../../../packages/shared/connected-apps";
+import type { AppEffect } from "../../../../../packages/shared/connected-apps";
 import { Pill } from "./AppRow";
 import { ActionRow } from "./detail-kit";
 import { Fold, formatCount, Group } from "./window-parts";
@@ -17,27 +15,20 @@ export const EFFECT_LABEL: Record<AppEffect, LocaleKey> = {
 
 const SHOWN = 12;
 
-export function AppAbilities({ app, name }: { app: string; name: string }) {
-  const device = useOtherDevice()?.id ?? THIS_DEVICE;
-  const [actions, setActions] = useState<AppActionListing[] | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [tries, setTries] = useState(0);
+export function AppAbilities({ app, name, count }: { app: string; name: string; count?: number }) {
+  const { value: actions, failed, askAgain } = useAppActions(app);
   const [query, setQuery] = useState("");
   const [whole, setWhole] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    setFailed(false);
-    loadAppActions(app, device).then((found) => { if (alive) setActions(found); }, () => { if (alive) setFailed(true); });
-    return () => { alive = false; };
-  }, [app, device, tries]);
-  if (failed) {
+  const label = t("connectApps.botsCanDo", { name });
+  if (!actions && failed) {
     return (
       <Group tight>
-        <ActionRow name={<span role="alert">{t("connectApps.canDo.failed", { name })}</span>}><Pill label={t("connectApps.retry")} onClick={() => setTries((count) => count + 1)} /></ActionRow>
+        <ActionRow name={<span role="alert">{t("connectApps.canDo.failed", { name })}</span>}><Pill label={t("connectApps.retry")} onClick={() => void askAgain()} /></ActionRow>
       </Group>
     );
   }
-  if (!actions?.length) return null;
+  if (!actions) return count === 0 ? null : <Fold label={label} value={count === undefined ? undefined : formatCount(count)} data-app-abilities=""><p className="ca-loading" aria-busy="true">{t("common.checking")}</p></Fold>;
+  if (!actions.length) return null;
   const needle = query.trim().toLowerCase();
   const matches = needle ? actions.filter((action) => `${action.label} ${action.about}`.toLowerCase().includes(needle)) : actions;
   let budget = needle || whole ? Infinity : SHOWN;
@@ -50,7 +41,7 @@ export function AppAbilities({ app, name }: { app: string; name: string }) {
   const hidden = matches.length - groups.reduce((sum, group) => sum + group.shown.length, 0);
   const searchLabel = t("connectApps.botsCanDo.search", { name });
   return (
-    <Fold label={t("connectApps.botsCanDo", { name })} value={formatCount(actions.length)} data-app-abilities="">
+    <Fold label={label} value={formatCount(actions.length)} data-app-abilities="">
       <div className="ca-abilities">
         {actions.length > SHOWN && <input type="search" className="ca-input" value={query} placeholder={searchLabel} aria-label={searchLabel} onChange={(event) => setQuery(event.target.value)} />}
         {groups.map(({ effect, shown }) => (

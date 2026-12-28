@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import type { ConnectedAccount } from "../../../../packages/shared/connected-apps";
 import type { Message } from "@/state/store";
 import { cancelAppSignIn } from "@/lib/app-sign-in";
-import { preloadConnectedApps } from "@/lib/connected-apps";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { setLocale } from "@/lib/i18n";
 import { BotEditorStore, initialState } from "@/state/store";
 import { ConnectAppsHost } from "./connect-apps";
@@ -22,6 +22,7 @@ const listings = [
 let sent: Array<{ path: string; body: unknown }>, refuse: string | null, connected: ConnectedAccount[] | null, host: HTMLElement, root: Root;
 
 beforeEach(() => {
+  forgetAnswers();
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   setLocale("en");
   sent = []; refuse = null; connected = [];
@@ -34,7 +35,10 @@ beforeEach(() => {
     if (!/\/(key|sign-in)$/.test(path)) return Response.json({ connected: false });
     sent.push({ path, body: JSON.parse(String(init?.body)) });
     if (path.endsWith("/sign-in")) return Response.json({ handle: "h1", url: "https://login.example/gmail", page: "/api/connectors/sign-in-page/s1" });
-    return refuse ? Response.json({ error: refuse }, { status: 400 }) : Response.json({ account: { id: "a1", app: "desk", label: "shop", way: "key", connectedAt: 1 } });
+    if (refuse) return Response.json({ error: refuse }, { status: 400 });
+    const account: ConnectedAccount = { id: "a1", app: "desk", label: "shop", way: "key", connectedAt: 1 };
+    connected = [account];
+    return Response.json({ account });
   });
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
@@ -45,6 +49,7 @@ async function show(slug: string, label: string, connector: Partial<NonNullable<
   const message: Message = { id: slug, role: "bot", kind: "connector", at: 1,
     connector: { slug, label, description: `Connect ${label} so the bot can continue`, status: "required", resumeKey: "r1", ...connector } };
   await act(async () => root.render(createElement(ConnectorCard, { botId: "atlas", threadId: "thread", message })));
+  await act(async () => { await new Promise((done) => setTimeout(done, 0)); });
 }
 const openWindow = () => document.body.querySelector(":not([data-leaving]) > [role=dialog]");
 const press = (label: string) => act(async () => { [...document.body.querySelectorAll("button")].find((button) => button.textContent === label)!.click(); });
@@ -72,7 +77,7 @@ it("takes an app's own fields and key in the card, for the account the bot named
   await type("password", "right");
   await press("Connect");
   expect(sent.at(-1)).toEqual({ path: "/api/connectors/apps/desk/key", body: { label: "shop", values: { host: "desk.example", username: "ada@example.test", password: "right" } } });
-  expect(host.querySelector("input")).toBeNull();
+  await vi.waitFor(async () => { await act(async () => {}); expect(host.querySelector("input")).toBeNull(); });
 });
 
 it("says what connecting Gmail means in a small window first, and starts the sign-in on Continue", async () => {
@@ -114,7 +119,6 @@ it("closes the small window without starting anything", async () => {
 
 it("counts the connected accounts while the task waits, and is one line that names the app once the bot carries on", async () => {
   connected = [{ id: "a1", app: "gmail", label: "ada@example.test", way: "sign-in", connectedAt: 1 }];
-  await preloadConnectedApps({ force: true });
   await show("gmail", "Gmail", { status: "connected", connectedAs: "ada@example.test" });
   expect(host.textContent).toContain("Connected · 1 account");
   await show("gmail", "Gmail", { status: "connected", connectedAs: "ada@example.test", resumed: true });
@@ -123,7 +127,6 @@ it("counts the connected accounts while the task waits, and is one line that nam
 
 it("opens the app's own page, with its connected account, when the line is pressed", async () => {
   connected = [{ id: "a1", app: "gmail", label: "ada@example.test", way: "sign-in", connectedAt: 1 }];
-  await preloadConnectedApps({ force: true });
   const message: Message = { id: "gmail", role: "bot", kind: "connector", at: 1,
     connector: { slug: "gmail", label: "Gmail", description: "Read mail", status: "connected", resumeKey: "r1", resumed: true } };
   const value = { state: { ...initialState, connected: true }, dispatch: () => {}, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
@@ -148,7 +151,6 @@ it.each<[string, ConnectedAccount[] | null]>([
 ])("signs in again for the account the bot asked about when it %s", async (_, accounts) => {
   vi.stubGlobal("open", () => null);
   connected = accounts;
-  await preloadConnectedApps({ force: true });
   await show("gmail", "Gmail", { alias: "shop", account: "a7" });
   await press("Connect");
   await press("Continue");

@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import {
   Blocks, Brain, CalendarClock, FileText, Globe, Image, LayoutDashboard, ListChecks, Monitor, Newspaper, Plug,
   Search, Smartphone, Sparkles, SquareTerminal, Users, Wrench, type GlyphIcon,
@@ -7,7 +6,6 @@ import { cn } from "@/lib/cn";
 import type { Bot } from "@/state/store";
 import type { TraceToolIcon } from "../../../../../packages/shared/usage-trace";
 import { BotAvatar } from "../Avatar";
-import { loadAppCards } from "../bot-settings/useBotApps";
 import { ServiceTile, type AppCard } from "../ServiceIcon";
 
 const ICONS: Record<Exclude<TraceToolIcon, "app">, GlyphIcon> = {
@@ -17,16 +15,6 @@ const ICONS: Record<Exclude<TraceToolIcon, "app">, GlyphIcon> = {
 };
 
 const BOX = "flex size-6 shrink-0 items-center justify-center rounded-md border border-transparent bg-raised";
-
-export function useAppCards(): ReadonlyMap<string, AppCard> {
-  const [loaded, setLoaded] = useState<ReadonlyMap<string, AppCard>>(new Map());
-  useEffect(() => {
-    let current = true;
-    void loadAppCards().then((result) => { if (current) setLoaded(result); });
-    return () => { current = false; };
-  }, []);
-  return loaded;
-}
 
 export function appName(app: string | undefined, catalog: ReadonlyMap<string, AppCard>): string | undefined {
   if (!app) return undefined;

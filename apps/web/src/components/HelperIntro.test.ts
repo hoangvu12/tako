@@ -6,18 +6,17 @@ import { stageIntro } from "@/lib/default-bot";
 import { setLocale, t } from "@/lib/i18n";
 import type { Bot, InstanceInfo, Message } from "@/state/store";
 import type { HelperFollowupFacts } from "../../../../packages/shared/helper-followup";
-import { noteConnectedAccounts } from "@/lib/connected-apps";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 
 const f = vi.hoisted(() => ({
   state: {} as Record<string, unknown>, dispatch: vi.fn(), local: false, reduced: false,
-  found: null as unknown, detect: vi.fn(),
+  found: null as unknown, accounts: [] as unknown[], detect: vi.fn(),
 }));
 vi.mock("@/state/store", () => ({
   useStore: () => ({ state: f.state, dispatch: f.dispatch }),
-  api: async () => ({}),
+  api: async (path: string) => (path === "/api/connectors/accounts" ? { accounts: f.accounts } : {}),
 }));
-vi.mock("@/state/api", () => ({ api: async () => ({}) }));
-vi.mock("./bot-settings/useBotApps", () => ({ loadAppCards: async () => new Map([["gmail", { label: "Gmail" }], ["github", { label: "GitHub" }]]) }));
+vi.mock("@/state/api", async (original) => ({ ...await original<typeof import("@/state/api")>(), api: async () => ({}) }));
 vi.mock("./Avatar", () => ({ BotAvatar: () => null }));
 vi.mock("./mascot-clock", () => ({ usePrefersReducedMotion: () => f.reduced }));
 vi.mock("./onboarding/ConnectAi", async () => {
@@ -60,6 +59,8 @@ const tick = async (ms: number) => {
 beforeEach(() => {
   vi.stubEnv("VITE_TAKO_PHONE_APP", "1");
   setLocale("en");
+  forgetAnswers();
+  f.accounts = [];
   f.dispatch.mockReset();
   f.detect.mockReset();
   f.local = false;
@@ -189,9 +190,8 @@ describe("in the chat (Simple mode)", () => {
   });
 
   it("fits the first jobs to a connected inbox and calendar", async () => {
-    noteConnectedAccounts(["gmail", "googlecalendar"].map((app) => ({ id: app, app, label: "Work", way: "sign-in", connectedAt: 1 })));
+    f.accounts = ["gmail", "googlecalendar"].map((app) => ({ id: app, app, label: "Work", way: "sign-in", connectedAt: 1 }));
     await show();
-    noteConnectedAccounts([]);
     expect(asks()).toEqual(["Summarize my inbox", "What's on my calendar today?", "Help me plan my week"]);
   });
 

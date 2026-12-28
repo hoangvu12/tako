@@ -1,4 +1,3 @@
-import { appListingsNow, capitalsLabel } from "@/lib/app-listings";
 import { t } from "@/lib/i18n";
 
 const ACTION_TOOLS = new Set(["read_app_action", "run_app_action"]);
@@ -7,8 +6,18 @@ export interface AppToolCall { tool: string; app?: string; action?: string }
 
 const sentence = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
+const labels = new Map<string, string>();
+export function nameApps(apps: readonly { id: string; label: string }[]): void {
+  for (const { id, label } of apps) labels.set(id, label);
+}
+
+export function capitalsLabel(name: string): string | undefined {
+  const words = /^[A-Z][A-Z0-9]*_([A-Z0-9_]+)$/.exec(name)?.[1]?.replace(/_+/g, " ").trim().toLowerCase();
+  return words ? sentence(words) : undefined;
+}
+
 export function appLabel(app: string): string {
-  return appListingsNow()?.find((listing) => listing.id === app)?.label ?? sentence(app.replace(/[_-]+/g, " "));
+  return labels.get(app) ?? sentence(app.replace(/[_-]+/g, " "));
 }
 
 export function actionWords(action: string, app = ""): string {

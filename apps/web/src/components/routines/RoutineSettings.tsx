@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
-import { loadAppListings } from "@/lib/app-listings";
+import { useAppListings } from "@/state/server-data/app-catalog";
 import { appLabel } from "@/lib/app-tools";
 import { isDone, plainWhen } from "@/lib/automations";
 import { dayName } from "@/lib/schedule-label";
@@ -131,8 +131,7 @@ function OnlyBetween({ routine, saves }: { routine: Routine; saves: RowSaves }) 
 }
 
 function AppScript({ routine, code, saves }: { routine: Routine; code: string; saves: RowSaves }) {
-  const [, setNamed] = useState(false);
-  useEffect(() => { loadAppListings().then(() => setNamed(true), () => {}); }, []);
+  useAppListings();
   return (
     <ExpandRow name="checks" label={t("routines.probe.first")} value={(
       <span className="inline-flex max-w-full items-center gap-2 align-top">

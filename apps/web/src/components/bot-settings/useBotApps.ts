@@ -1,13 +1,11 @@
-import { useEffect, useState } from "react";
+import { useMemo } from "react";
 
-import { useRereadOn } from "@/lib/list-changes";
 import { botAppScope } from "@/lib/bot-app-access";
 import { t } from "@/lib/i18n";
-import { THIS_DEVICE } from "@/lib/device-facts";
-import { useMailboxStatus } from "@/state/server-data/mailboxes";
+import { useAppListings } from "@/state/server-data/app-catalog";
+import { connectedAppIds, useConnectedApps, type ConnectedApps } from "@/state/server-data/connected-apps";
+import { useMailboxes } from "@/state/server-data/mailboxes";
 import type { Bot } from "@/state/store";
-import { appListingsById } from "@/lib/app-listings";
-import { preloadConnectedApps, useConnectedApps, connectedAppIds, type ConnectedApps } from "@/lib/connected-apps";
 import { listingDomain } from "@/lib/site-icon";
 import type { ConnectorScope } from "../../../../../packages/shared/connector-scopes";
 import { EMAIL_SLUG, type EmailStatus } from "../../../../../packages/shared/email";
@@ -29,12 +27,12 @@ export interface BotApps {
   connectedSlugs: string[];
 }
 
-export async function loadAppCards(): Promise<Map<string, AppCard>> {
-  const listings = await appListingsById().catch(() => null);
-  return new Map([...(listings?.values() ?? [])].map((listing) => [listing.id, {
+export function useAppCards(): ReadonlyMap<string, AppCard> {
+  const listings = useAppListings().value;
+  return useMemo(() => new Map((listings ?? []).map((listing) => [listing.id, {
     slug: listing.id, label: listing.label, blurb: listing.about, logo: listing.logo, domain: listingDomain(listing.website),
     ...(needsNothing(listing) ? { included: true as const } : {}),
-  }]));
+  }])), [listings]);
 }
 
 function slugLabel(slug: string): string {
@@ -47,12 +45,12 @@ export function emailAppCard(): Pick<AppCard, "logo" | "domain" | "label"> & { b
 
 export function botAppsFrom(
   bot: Pick<Bot, "composio" | "connectorScopes" | "connectorTools">,
-  connected: ConnectedApps,
+  connected: Pick<ConnectedApps, "state" | "known" | "accounts">,
   cards: ReadonlyMap<string, AppCard>,
   email: EmailStatus | null = null,
 ): BotApps {
   if (connected.state === "unread") return { phase: "loading", apps: [], connectedSlugs: [] };
-  if (connected.state === "home-offline" || connected.state === "failed") return { phase: "unknown", apps: [], connectedSlugs: [] };
+  if (connected.state === "home-offline" || (connected.state === "failed" && !connected.known)) return { phase: "unknown", apps: [], connectedSlugs: [] };
   const included = [...cards.values()].filter((card) => card.included).map((card) => card.slug);
   const connectedSlugs = [...new Set([...connectedAppIds(connected.accounts), ...included])];
   if (email?.state === "connected" && !connectedSlugs.includes(EMAIL_SLUG)) connectedSlugs.push(EMAIL_SLUG);
@@ -77,17 +75,5 @@ export function botAppsFrom(
 }
 
 export function useBotApps(bot: Bot): BotApps {
-  const deviceId = bot.device?.id ?? THIS_DEVICE;
-  const connected = useConnectedApps(deviceId);
-  const [cards, setCards] = useState<ReadonlyMap<string, AppCard>>(new Map());
-  const mailboxes = useMailboxStatus();
-  const [reads, setReads] = useState(0);
-  useRereadOn(["connected-apps"], () => setReads((count) => count + 1));
-  useEffect(() => {
-    let alive = true;
-    void preloadConnectedApps({ device: deviceId, force: reads > 0 });
-    void loadAppCards().then((found) => { if (alive) setCards(found); });
-    return () => { alive = false; };
-  }, [deviceId, reads]);
-  return botAppsFrom(bot, connected, cards, mailboxes.value);
+  return botAppsFrom(bot, useConnectedApps(), useAppCards(), useMailboxes().status);
 }

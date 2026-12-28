@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 
 import { t } from "@/lib/i18n";
+import { gmailBoxes, type Mailboxes } from "@/state/server-data/mailboxes";
 import type { LocaleKey } from "@/locales";
 import { openExternalLink } from "@/lib/app-links";
 import { copyText } from "@/lib/copy-text";
@@ -11,7 +12,6 @@ import { Pill } from "./AppRow";
 import { OnComputer } from "./AppConnect";
 import { AccountRow, AddRow, Note } from "./detail-kit";
 import { StepGuide, type GuideStep } from "./StepGuide";
-import { gmailBoxes, type Mailboxes } from "./use-mailboxes";
 import type { TokenApps } from "./use-token-apps";
 import { Group } from "./window-parts";
 

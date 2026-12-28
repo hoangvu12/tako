@@ -2,12 +2,11 @@ import { Fragment, useState } from "react";
 
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
-import { sendSealed } from "@/lib/sealed-send";
-import { EMAIL_ACCOUNTS_MAX, emailSealTarget, type EmailConnectAnswer, type EmailServerFields, type EmailStatus } from "../../../../packages/shared/email";
+import { gmailBoxes, type Mailboxes } from "@/state/server-data/mailboxes";
+import { EMAIL_ACCOUNTS_MAX, type EmailServerFields } from "../../../../packages/shared/email";
 import { KeptVersions } from "./KeptRows";
 import { Pill } from "./connect-apps/AppRow";
 import { AccountRow, AddRow, FormField, Note, SubmitRow } from "./connect-apps/detail-kit";
-import { gmailBoxes, type Mailboxes } from "./connect-apps/use-mailboxes";
 import { Group } from "./connect-apps/window-parts";
 
 const LABELLED = "flex min-w-0 flex-col justify-end gap-1 text-[12px] leading-4 text-ink-secondary";
@@ -29,7 +28,7 @@ export function EmailServerInputs({ value, onChange, className }: { value: Email
 }
 
 export function EmailCard({ mailboxes, say, gmailOnly = false }: { mailboxes: Mailboxes; say: (result: string | null) => void; gmailOnly?: boolean }) {
-  const { status, failed, request, reload, show } = mailboxes;
+  const { status, failed } = mailboxes;
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
   const [address, setAddress] = useState("");
@@ -47,9 +46,7 @@ export function EmailCard({ mailboxes, say, gmailOnly = false }: { mailboxes: Ma
     setError(null);
     say(null);
     try {
-      const mailbox = { address: address.trim(), ...server };
-      const answer = await sendSealed("email.connect", emailSealTarget(mailbox), { password }, (sealed) =>
-        request<EmailConnectAnswer>("/api/email/accounts", { method: "POST", body: JSON.stringify({ ...mailbox, sealed }) }), request);
+      const answer = await mailboxes.connect({ address: address.trim(), ...server }, password);
       if (!answer.ok) {
         setError(answer.error);
         if (answer.needsServer) setNeedsServer(true);
@@ -61,7 +58,6 @@ export function EmailCard({ mailboxes, say, gmailOnly = false }: { mailboxes: Ma
       setServer({});
       setAddress("");
       say(t(answer.sending.ok ? "email.connected" : "email.connectedNoSending", { count: answer.inbox.messages }));
-      await reload();
     } catch (cause) {
       setError(friendlyError(cause));
     } finally { setBusy(false); }
@@ -71,7 +67,7 @@ export function EmailCard({ mailboxes, say, gmailOnly = false }: { mailboxes: Ma
   if (status === null) {
     return (
       <Group>
-        {failed ? <div className="ca-row" data-one=""><Pill label={t("connectApps.retry")} onClick={() => void reload()} /></div> : <Note>{t("common.checking")}</Note>}
+        {failed ? <div className="ca-row" data-one=""><Pill label={t("connectApps.retry")} onClick={() => void mailboxes.askAgain()} /></div> : <Note>{t("common.checking")}</Note>}
       </Group>
     );
   }
@@ -87,7 +83,7 @@ export function EmailCard({ mailboxes, say, gmailOnly = false }: { mailboxes: Ma
             <Fragment key={account.address}>
               <AccountRow name={account.address} hint={account.problem ?? t(account.smtpHost ? "connectApps.email.readsAndSends" : "connectApps.email.readsOnly")}
                 tone={account.problem || !account.smtpHost ? "warn" : undefined} leaving={t("connectApps.email.leaving")} disconnectLabel={t("email.disconnect", { address: account.address })}
-                onDisconnect={async () => { say(null); show(await request<EmailStatus>(`/api/email/accounts/${encodeURIComponent(account.address)}`, { method: "DELETE" })); }} />
+                onDisconnect={async () => { say(null); await mailboxes.disconnect(account.address); }} />
               <KeptVersions of="mailbox" entry={account.address} />
             </Fragment>
           ))}

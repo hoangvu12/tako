@@ -3,7 +3,7 @@ import { act, createElement, useReducer } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { noteConnectedAccounts } from "@/lib/connected-apps";
+import type { ConnectedAccount } from "../../../../../packages/shared/connected-apps";
 import { setLocale } from "@/lib/i18n";
 import { publishLiveFrame } from "@/lib/live-events";
 import { emptyRightSide, frontTab } from "@/state/right-side";
@@ -40,6 +40,7 @@ let kept: CheckInView;
 let refusal: string | null;
 let writes: Array<[string, unknown]>;
 let answer: ProactivePrefs;
+let connected: ConnectedAccount[];
 
 function App({ start }: { start: AppState }) {
   const [current, dispatch] = useReducer(reducer, start);
@@ -56,9 +57,10 @@ beforeEach(() => {
   writes = [];
   refusal = null;
   kept = view(OFF);
-  noteConnectedAccounts([]);
+  connected = [];
   vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (path, init) => {
     const ask = `${init?.method ?? "GET"} ${String(path)}`;
+    if (ask === "GET /api/connectors/accounts") return new Response(JSON.stringify({ accounts: connected }));
     if (ask === "GET /api/check-in") return new Response(JSON.stringify(kept));
     if (ask.endsWith(" /api/check-in/tell-me")) {
       writes.push([ask, JSON.parse(String(init!.body))]);
@@ -233,7 +235,9 @@ describe("the check-in's page", () => {
     await openPage();
     expect(text()).toContain("Connected appsNone yet");
     expect(document.querySelector("[role=img][aria-label='Tako, Planner']")).not.toBeNull();
-    await act(async () => { noteConnectedAccounts([{ id: "1", app: "slack", label: "Work", way: "key", connectedAt: 1 }, { id: "2", app: "gmail", label: "Me", way: "key", connectedAt: 1 }]); });
+    connected = [{ id: "1", app: "slack", label: "Work", way: "key", connectedAt: 1 }, { id: "2", app: "gmail", label: "Me", way: "key", connectedAt: 1 }];
+    publishLiveFrame({ kind: LIST_CHANGED_FRAME, list: "connected-apps" });
+    await settle();
     expect(text()).not.toContain("None yet");
     expect(document.querySelector("[role=img][aria-label='gmail, slack']")).not.toBeNull();
   });

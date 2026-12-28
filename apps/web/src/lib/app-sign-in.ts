@@ -1,10 +1,10 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 import { apiOf } from "@/lib/device-api";
 import { THIS_DEVICE } from "@/lib/device-facts";
 import { useOtherDevice } from "@/lib/other-device";
 import { externalOpener } from "@/lib/app-links";
-import { homeIsOffline, noteConnectedAccount } from "@/lib/connected-apps";
+import { homeIsOffline, useAppAccountSaves, useConnectedApps } from "@/state/server-data/connected-apps";
 import { opensPagesExternally } from "@/lib/connector-oauth";
 import { t } from "@/lib/i18n";
 import { mcpSignInLink } from "@/lib/mcp-sign-in";
@@ -94,7 +94,6 @@ function settle(step: "connected" | "failed", part: Partial<AppSignInFlow>): voi
 
 function take(answer: AppSignIn): void {
   if (answer.status === "connected") {
-    noteConnectedAccount(answer.account, attempt?.device);
     settle("connected", { account: answer.account });
   } else if (answer.status === "failed") settle("failed", { problem: friendlyError(new Error(answer.message)) });
 }
@@ -229,7 +228,14 @@ const snapshot = () => flow;
 export function useAppSignIn(): AppSignInFlow | null {
   const device = useOtherDevice()?.id ?? THIS_DEVICE;
   const shown = useSyncExternalStore(subscribe, snapshot, snapshot);
-  return shown?.device === device ? shown : null;
+  const mine = shown?.device === device ? shown : null;
+  const { accounts, state } = useConnectedApps();
+  const { showNew } = useAppAccountSaves();
+  const arriving = mine?.step === "connected" ? mine.account?.id : undefined;
+  useEffect(() => { if (arriving) void showNew(); }, [arriving]);
+  const canStillArrive = state === "ready" || state === "unread";
+  const isListed = !canStillArrive || accounts.some((account) => account.id === arriving && !account.needsReconnect);
+  return mine && arriving && !isListed ? { ...mine, step: "finishing" } : mine;
 }
 
 export function clearSettledSignIn(): void {

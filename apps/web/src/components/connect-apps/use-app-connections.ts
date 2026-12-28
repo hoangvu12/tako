@@ -1,12 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 
-import { useRereadOn } from "@/lib/list-changes";
-import { appListingsNow, loadAppListings } from "@/lib/app-listings";
 import { cancelAppSignIn, startAppSignIn, useAppSignIn, type AppSignInFlow, type AppSignInRequest } from "@/lib/app-sign-in";
 import { THIS_DEVICE } from "@/lib/device-facts";
 import { useOtherDevice } from "@/lib/other-device";
 import { phoneApp } from "@/lib/store-app";
-import { preloadConnectedApps, useConnectedApps, type ConnectedAppsState } from "@/lib/connected-apps";
+import { useAppListings } from "@/state/server-data/app-catalog";
+import { useConnectedApps, type ConnectedAppsState } from "@/state/server-data/connected-apps";
 import { offeredApps, type AppListing, type ConnectedAccount } from "../../../../../packages/shared/connected-apps";
 
 type AppPhase =
@@ -49,32 +48,11 @@ function appPhase(listing: AppListing, accounts: readonly ConnectedAccount[], fl
 
 export function useAppConnections(): AppConnections {
   const device = useOtherDevice()?.id ?? THIS_DEVICE;
-  const [everyApp, setEveryApp] = useState(appListingsNow);
-  const [listFailed, setListFailed] = useState(false);
-  const [reloads, setReloads] = useState(0);
-  const { state, accounts } = useConnectedApps();
+  const { value: everyApp, failed, askAgain: askForApps } = useAppListings();
+  const listFailed = failed && everyApp === null;
+  const { state, accounts, askAgain: askForAccounts } = useConnectedApps();
   const flow = useAppSignIn();
   const listings = useMemo(() => everyApp && offeredApps(everyApp, accounts), [everyApp, accounts]);
-
-  useEffect(() => {
-    let alive = true;
-    setListFailed(false);
-    void preloadConnectedApps({ force: true, device });
-    loadAppListings().then((list) => { if (alive) setEveryApp(list); }, () => { if (alive) setListFailed(true); });
-    return () => { alive = false; };
-  }, [reloads, device]);
-
-  const reload = () => setReloads((count) => count + 1);
-  useRereadOn(["connected-apps"], reload);
-  useEffect(() => {
-    const back = () => { if (document.visibilityState === "visible") reload(); };
-    window.addEventListener("focus", back);
-    document.addEventListener("visibilitychange", back);
-    return () => {
-      window.removeEventListener("focus", back);
-      document.removeEventListener("visibilitychange", back);
-    };
-  }, []);
 
   const accountsOf = (app: string) => accounts.filter((account) => account.app === app);
   return {
@@ -85,6 +63,6 @@ export function useAppConnections(): AppConnections {
     phaseOf: (listing) => appPhase(listing, accountsOf(listing.id), flow),
     signIn: (request) => void startAppSignIn(request, device),
     cancel: cancelAppSignIn,
-    reload,
+    reload: () => { void askForAccounts(); if (listFailed) void askForApps(); },
   };
 }

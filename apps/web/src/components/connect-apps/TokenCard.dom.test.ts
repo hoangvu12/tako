@@ -9,10 +9,11 @@ vi.mock("@/lib/app-links", () => ({ openExternalLink: async (url: string) => { f
 
 import { TokenCard } from "./TokenCard";
 import { useTokenApps } from "./use-token-apps";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 
 let root: Root;
 let said: Array<string | null> = [];
-const flush = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+const flush = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 60)); });
 const card = () => document.querySelector<HTMLElement>("[data-token-app]")!;
 const button = (text: string) => [...card().querySelectorAll<HTMLButtonElement>("button")].find((one) => one.getAttribute("aria-label") === text || (one.querySelector("span:not([aria-hidden])") ?? one).textContent === text)!;
 const steps = () => [...card().querySelectorAll<HTMLElement>("[data-guide-step]")].map((step) => `${step.dataset.guideStep}:${step.dataset.state}`);
@@ -33,6 +34,7 @@ async function mount(app: string, preferToken?: boolean) {
 }
 
 beforeEach(() => {
+  forgetAnswers();
   fixture.opened = [];
   said = [];
   fixture.api.mockReset();

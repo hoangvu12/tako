@@ -8,12 +8,15 @@ vi.mock("@/state/store", async (original) => ({ ...await original<typeof import(
 
 import { RemoteAccounts } from "./AppAccounts";
 import type { Bot } from "@/state/store";
-import type { AccountChoices } from "./account-choices";
+import type { AccountChoices } from "@/state/server-data/connected-apps";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
+import { publishLiveFrame } from "@/lib/live-events";
+import { LIST_CHANGED_FRAME } from "../../../../../packages/shared/list-changes";
 import { needsReconnect, type RemoteAccount, type RemoteSignIn } from "./use-remote-apps";
 import type { DirectoryApp } from "../../../../../packages/shared/connector-directory";
 
 let root: Root | undefined;
-const flush = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+const flush = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 60)); });
 const button = (name: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((one) => one.getAttribute("aria-label") === name || one.textContent === name);
 const pick = (name: string) => document.querySelector<HTMLButtonElement>(`[role="combobox"][aria-label="Account ${name} uses for Notion"]`)!;
 const options = () => [...document.querySelectorAll<HTMLElement>('[role="option"]')];
@@ -30,12 +33,16 @@ async function mount(accounts: RemoteAccount[], bots = [bot("nova", "Nova")], si
   root ??= createRoot(document.body.appendChild(document.createElement("div")));
   await act(async () => {
     root!.render(createElement(RemoteAccounts, { appId: "notion", name: "Notion", accounts, bots, signIn, onGone: () => {}, onCancel: () => { calls.cancelled += 1; },
-      onReconnect: (server) => calls.reconnect.push(server), onAdd: (account) => calls.add.push(account), onDisconnect: async () => {} }));
+      onReconnect: (server) => calls.reconnect.push(server), onAdd: (account) => calls.add.push(account), onDisconnect: async (server) => {
+        for (const picks of Object.values(choices.bots)) for (const [slug, picked] of Object.entries(picks)) if (picked === server) delete picks[slug];
+        publishLiveFrame({ kind: LIST_CHANGED_FRAME, list: "connected-apps" });
+      } }));
   });
   await flush();
 }
 
 beforeEach(() => {
+  forgetAnswers();
   choices = { defaults: {}, bots: {} };
   calls.reconnect = [];
   calls.add = [];
@@ -48,7 +55,7 @@ beforeEach(() => {
       const target = body.botId ? (choices.bots[body.botId] ??= {}) : choices.defaults;
       if (body.accountId) target[slug] = body.accountId; else delete target[slug];
     }
-    return choices;
+    return structuredClone(choices);
   });
 });
 afterEach(() => { if (root) act(() => root!.unmount()); root = undefined; document.body.innerHTML = ""; });

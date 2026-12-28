@@ -1,11 +1,10 @@
-import { useEffect, useState } from "react";
+import { useMemo } from "react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { useStore } from "@/state/store";
 
-import { loadAppCards } from "./bot-settings/useBotApps";
-import { connectedAppIds, preloadConnectedApps } from "@/lib/connected-apps";
+import { useAppCards } from "./bot-settings/useBotApps";
+import { connectedAppIds, useConnectedApps } from "@/state/server-data/connected-apps";
 import type { AppCard, TileArt } from "./ServiceIcon";
 import { appLogo } from "./connect-apps/logos";
 import notionMark from "@/assets/notion-mark.svg";
@@ -47,22 +46,12 @@ export interface SidebarApps {
 }
 
 export function useSidebarApps(): SidebarApps {
-  const { state } = useStore();
-  const window = useConnectApps().open;
-  const [apps, setApps] = useState<SidebarApps>(() => ({ faces: appFaces([], new Map()), connected: false }));
-  useEffect(() => {
-    if (state.pluginsOpen || window) return;
-    let alive = true;
-    void preloadConnectedApps()
-      .then(async ({ accounts }) => {
-        const connected = connectedAppIds(accounts);
-        const cards = await loadAppCards().catch(() => new Map<string, AppFace>());
-        if (alive) setApps({ faces: appFaces(connected, cards), connected: connected.length >= FOLD_AT });
-      })
-      .catch(() => {});
-    return () => { alive = false; };
-  }, [state.pluginsOpen, window]);
-  return apps;
+  const { accounts } = useConnectedApps();
+  const cards = useAppCards();
+  return useMemo(() => {
+    const connected = connectedAppIds(accounts);
+    return { faces: appFaces(connected, cards), connected: connected.length >= FOLD_AT };
+  }, [accounts, cards]);
 }
 
 export const BARE_MARK_SCALE = (18 / 20) * (36 / 64);

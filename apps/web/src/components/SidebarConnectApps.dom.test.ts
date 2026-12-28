@@ -3,13 +3,15 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vite-plus/test";
 
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { initialState } from "@/state/store";
 
 const inventory = vi.hoisted(() => ({ apps: [] as string[] }));
 
-vi.mock("@/state/store", async (original) => ({ ...await original<typeof import("@/state/store")>(), useStore: () => ({ state: initialState, dispatch: vi.fn() }) }));
-vi.mock("@/lib/connected-apps", () => ({ connectedAppIds: (accounts: Array<{ app: string }>) => accounts.map((account) => account.app), preloadConnectedApps: async () => ({ state: "ready", accounts: inventory.apps.map((app) => ({ app })) }) }));
-vi.mock("./bot-settings/useBotApps", () => ({ loadAppCards: async () => new Map([["github", { slug: "github", label: "GitHub", logo: null, domain: "github.com" }]]) }));
+vi.mock("@/state/store", async (original) => ({ ...await original<typeof import("@/state/store")>(), useStore: () => ({ state: initialState, dispatch: vi.fn() }), api: async (path: string) => {
+  if (path === "/api/connectors/accounts") return { accounts: inventory.apps.map((app) => ({ id: app, app, label: "Work", way: "sign-in", connectedAt: 1 })) };
+  return path === "/api/connectors/apps" ? [{ id: "github", label: "GitHub", about: "", logo: null, website: "https://github.com", categories: [], ways: [], actions: 0 }] : {};
+} }));
 
 import { ConnectAppsButton, useSidebarApps } from "./SidebarConnectApps";
 
@@ -18,6 +20,7 @@ const SidebarConnectApps = ({ circle }: { circle: boolean }) => createElement(Co
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 async function pill(apps: string[], circle = false) {
+  forgetAnswers();
   inventory.apps = apps;
   const root = createRoot(document.body.appendChild(document.createElement("div")));
   await act(async () => { root.render(createElement(SidebarConnectApps, { circle })); });
