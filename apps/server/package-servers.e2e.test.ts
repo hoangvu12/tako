@@ -1,6 +1,7 @@
 import { expect, it } from "vite-plus/test";
 
 import { launchVerificationServer } from "../../scripts/control-tako.ts";
+import { openSse } from "./testing/sse.ts";
 import { GROK_EXPORT_FORMAT, grokMovePlan, parseGrokExport } from "../../packages/shared/grok-import.ts";
 
 type Bot = { id: string; name: string; mcpServers?: string[] };
@@ -37,6 +38,22 @@ it("gives the servers a moved bot brings to that bot alone, not to the bots alre
       Picky: ["notes", "calendar"], Ada: ["linear", "calendar"], Juniper: ["stripe", "calendar"],
     });
   } finally {
+    await fixture.close();
+  }
+});
+
+it("tells every page that the tool servers changed when a moved bot brings one", async () => {
+  const fixture = await launchVerificationServer();
+  const live = await openSse(`${fixture.info.url}/api/events`);
+  try {
+    const response = await fetch(`${fixture.info.url}/api/teams/import?mode=add`, {
+      method: "POST", headers: { "content-type": "application/json", origin: fixture.info.url },
+      body: JSON.stringify(moved("Ada", { name: "Linear", mcp_url: "https://mcp.linear.app/sse" })),
+    });
+    expect(response.status).toBe(201);
+    await live.until((frame) => frame.kind === "mcp.changed");
+  } finally {
+    live.close();
     await fixture.close();
   }
 });

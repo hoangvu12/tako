@@ -23,11 +23,11 @@ export interface BotDesktopsView extends MissingDevices {
 }
 
 const PATH = "/api/computers/vps";
-const IN_USE_AND_STOPPED_BY_HAND_SEND_NO_EVENT_MS = 60_000;
+const A_WORKING_BOT_AND_A_STOP_BY_HAND_SEND_NO_EVENT_MS = 60_000;
 
 const DESKTOPS: Read<BotDesktopsView> = {
   path: PATH,
-  due: { on: ["bot-desktops", "computers"], afterMs: IN_USE_AND_STOPPED_BY_HAND_SEND_NO_EVENT_MS },
+  due: { on: ["bot-desktops", "computers", "computer-control"], afterMs: A_WORKING_BOT_AND_A_STOP_BY_HAND_SEND_NO_EVENT_MS },
   answer: (body) => snapshotArrays(body as BotDesktopsView, "instances"),
 };
 

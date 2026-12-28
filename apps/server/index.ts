@@ -2052,7 +2052,7 @@ function packageImportDeps(selection: ModelSelection): PackageImportDeps {
     routines: routines!,
     skills: { addForBot: (...skill) => skillsHost.addForBot(...skill) },
     memory: libraryMemoryWriters,
-    mcp: { servers: () => cfg.mcpServers ?? {}, persist: (next) => persistMcpServers(next, "for-their-own-bots") },
+    mcp: { servers: () => cfg.mcpServers ?? {}, persist: (next) => { persistMcpServers(next, "for-their-own-bots"); toolServersChanged(); } },
     images: {
       save: (bytes, mime) => {
         const avatarUrl = botAvatarUrlFromStoredPath(saveImage(Buffer.from(bytes), mime).path);

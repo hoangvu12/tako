@@ -3,6 +3,7 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
+import { publishLiveFrame } from "@/lib/live-events";
 import { forgetAnswers } from "@/state/server-data/kept-answers";
 
 const { ComputersGroup } = await import("./ComputersSettings");
@@ -119,6 +120,16 @@ it("lets a stuck desktop be restarted while its bot works, but not removed", asy
   expect(shown.button(shown.rows()[0]!, "Restart")!.disabled).toBe(false);
   expect(shown.button(shown.rows()[0]!, "Remove")!.disabled).toBe(true);
   await shown.close();
+});
+
+it("lets a desktop be removed at the next opening once the person has handed its bot's computer back", async () => {
+  const held = await showDesktops([desktop({ inUse: true })]);
+  expect(held.rows()[0]!.textContent).toContain("In use");
+  await held.close();
+  await act(async () => publishLiveFrame({ kind: "computer-control", botId: "b1", held: false, helpReason: null }));
+  const handedBack = await showDesktops([desktop({})]);
+  await vi.waitFor(() => expect(handedBack.button(handedBack.rows()[0]!, "Remove")!.disabled).toBe(false));
+  await handedBack.close();
 });
 
 it("keeps the desktops it could read beside the reason others are missing", async () => {
