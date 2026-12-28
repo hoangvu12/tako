@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { AnimatePresence, useIsPresent } from "motion/react";
 import { useStore, type AppSettingsSection } from "@/state/store";
+import { useStorePart } from "@/state/store-part";
 import { t } from "@/lib/i18n";
 import { trailNavigation } from "@/lib/trail";
 import { cn } from "@/lib/cn";
@@ -133,7 +134,7 @@ export function SettingsModal() {
   const spot = moved ? undefined : followed.markedLabel;
   const botTarget = useBotTarget();
   const [botId, setBotId] = useState(botTarget?.id);
-  const bot = state.bots.find((entry) => entry.id === (botTarget?.id ?? botId));
+  const bot = useStorePart(({ bots }) => bots.find((entry) => entry.id === (botTarget?.id ?? botId)));
   const at = settingsLocation(requested !== "bots" || bot ? requested : "general");
   const pane = panes.some((entry) => entry.id === at.pane) ? at.pane : "general";
   const railPanes = panes.filter((entry) => entry.rail !== false || entry.id === pane);

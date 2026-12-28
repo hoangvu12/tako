@@ -3,6 +3,7 @@ import { AnimatePresence } from "motion/react";
 import { importFirst, previousOpenAt } from "@/lib/import-first";
 import { ChevronRight } from "@/icons";
 import { useStore } from "@/state/store";
+import { haveSameItems, useStorePart } from "@/state/store-part";
 import { useLogins } from "@/state/server-data/logins";
 import { useSavedSecrets } from "@/state/server-data/saved-secrets";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
@@ -122,8 +123,9 @@ function DressUpRow() {
 export function GeneralPane() {
   const { at } = useSubPage();
   const { state } = useStore();
+  const botCount = useStorePart(({ bots }) => bots?.length ?? 0);
   if (at === "import") return <AdminOnly><ImportSettings /></AdminOnly>;
-  const lead = importFirst({ completedAt: state.config?.onboarding?.completedAt, lastOpenAt: previousOpenAt(), bots: state.bots?.length ?? 0 });
+  const lead = importFirst({ completedAt: state.config?.onboarding?.completedAt, lastOpenAt: previousOpenAt(), bots: botCount });
   const bring = (
     <SettingsGroup label={tPreferred("settings.docs.bring", "settings.section.import")} block="import">
       <SettingsRows><ImportRow /></SettingsRows>
@@ -287,10 +289,9 @@ const ADVANCED_HINTS: Record<AdvancedPage, LocaleKey> = {
 };
 
 export function AdvancedIndex({ onOpen }: { onOpen: (page: AdvancedPage) => void }) {
-  const { state } = useStore();
   const [archivedOpen, setArchivedOpen] = useState(false);
   const [archivedDone, setArchivedDone] = useState("");
-  const archived = state.bots.filter((bot) => bot.hidden && !bot.movedTo);
+  const archived = useStorePart(({ bots }) => bots.filter((bot) => bot.hidden && !bot.movedTo), haveSameItems);
   return (
     <>
       <AdvancedSwitches />

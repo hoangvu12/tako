@@ -300,7 +300,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
       </div>
       <AnimatePresence>{macPrompt && macFrom && !noEngines && <MacEmptyMain key="mac-empty-main" from={macFrom} onClose={dismissMacPrompt} />}</AnimatePresence>
       </div>
-      <AnimatePresence>{state.appSettingsOpen && <Settings key="settings" locale={locale} />}</AnimatePresence>
+      <AnimatePresence presenceAffectsLayout={false}>{state.appSettingsOpen && <Settings key="settings" locale={locale} />}</AnimatePresence>
       <BootCover busy={loading.busy && !bot && !noEngines && !(isPastWelcome && coverGraceOver)} hold={welcomeIncoming} say={wakingLine && t(wakingLine)} />
       <Hosts locale={locale} />
       <AnimatePresence>

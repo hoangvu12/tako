@@ -20,3 +20,6 @@ export function useStorePart<Part>(partOf: (state: AppState) => Part, isSame: (b
   }, [live]);
   return part;
 }
+
+export const haveSameItems = <Item>(before: readonly Item[], after: readonly Item[]): boolean =>
+  before.length === after.length && before.every((item, at) => item === after[at]);

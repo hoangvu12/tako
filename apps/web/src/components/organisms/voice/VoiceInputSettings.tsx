@@ -12,6 +12,8 @@ import { setVoicePrefs, useVoicePrefs, type VoicePrefs } from "@/lib/voice-input
 import { voiceBridgeFor } from "@/lib/voice-input/select";
 import { phoneApp } from "@/lib/store-app";
 import { useStore, type Bot, type InstanceInfo } from "@/state/store";
+import { useStorePart } from "@/state/store-part";
+import { useStoreRef } from "@/state/store-ref";
 import { useDesktopCapabilities } from "@/components/organisms/app-frame/DesktopCapabilities";
 import { SwitchRow, useSubPage } from "@/components/molecules/ListRows";
 import { OpenSystemSettings } from "@/components/organisms/permissions/OpenSystemSettings";
@@ -200,19 +202,20 @@ function CleanupRows({ prefs }: { prefs: VoicePrefs }) {
 
 function ReadAloudRows() {
   const { state, dispatch } = useStore();
-  const bots = state.bots;
+  const store = useStoreRef();
   const service = state.config?.tts?.provider;
   const forAll = (patch: Partial<Pick<Bot, "speakReplies" | "voiceNotes">>) => {
-    for (const bot of bots) dispatch({ type: "updateBot", botId: bot.id, patch });
+    for (const bot of store.state().bots) dispatch({ type: "updateBot", botId: bot.id, patch });
   };
-  const reads = bots.length > 0 && bots.every((bot) => bot.speakReplies);
-  const notes = bots.every((bot) => bot.voiceNotes !== false);
+  const noBots = useStorePart(({ bots }) => bots.length === 0);
+  const reads = useStorePart(({ bots }) => bots.length > 0 && bots.every((bot) => bot.speakReplies));
+  const notes = useStorePart(({ bots }) => bots.every((bot) => bot.voiceNotes !== false));
   const services = READ_ALOUD_SERVICES.map((option) => ({ value: option.value as string, label: option.label() }));
   return (
     <>
-      <SwitchRow data-panel-row="voice-read-replies" title={t("voice.readReplies")} hint={t("voice.settings.read.repliesHint")} checked={reads} disabled={!bots.length}
+      <SwitchRow data-panel-row="voice-read-replies" title={t("voice.readReplies")} hint={t("voice.settings.read.repliesHint")} checked={reads} disabled={noBots}
         onChange={() => forAll({ speakReplies: !reads })} />
-      <SwitchRow data-panel-row="voice-notes" title={t("voice.notes")} hint={t("voice.settings.read.notesHint")} checked={notes} disabled={!bots.length}
+      <SwitchRow data-panel-row="voice-notes" title={t("voice.notes")} hint={t("voice.settings.read.notesHint")} checked={notes} disabled={noBots}
         onChange={() => forAll({ voiceNotes: !notes })} />
       <SettingRow title={t("voice.settings.read.with")}>
         <SettingsSelect
