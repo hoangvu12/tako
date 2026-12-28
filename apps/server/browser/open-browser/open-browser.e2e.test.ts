@@ -18,6 +18,7 @@ import { agentsEnv, connectMcp, type McpMount } from "../../testing/mounted-mcp.
 import { setMode } from "../../testing/permission-mode.ts";
 import { soon } from "../../testing/scripted-bots.ts";
 import { openSse } from "../../testing/sse.ts";
+import { unlessGone } from "../../testing/unless-gone.ts";
 import { answerYourComputer, openYourComputerCard, signInAsPerson } from "../../testing/your-computer.ts";
 import { openBrowsers } from "./address.ts";
 
@@ -404,7 +405,7 @@ describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_0
     expect((await turn.use("get_title")).text).toContain("Your account");
     await turn.end();
 
-    const leaked = [home, desk].flatMap(({ dataDir, logPath }) => [...filesUnder(dirname(dataDir)), logPath]).filter((path) => existsSync(path) && readFileSync(path, "latin1").includes(LOGIN.password));
+    const leaked = [home, desk].flatMap(({ dataDir, logPath }) => [...filesUnder(dirname(dataDir)), logPath]).filter((path) => unlessGone(() => readFileSync(path, "latin1"))?.includes(LOGIN.password));
     expect(leaked).toEqual([]);
   });
 

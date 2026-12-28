@@ -7,6 +7,7 @@ import type { HomeView } from "../../packages/shared/home.ts";
 import { TokenStore } from "./app-tokens/store.ts";
 import { createSealer } from "./home/seal.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
+import { unlessGone } from "./testing/unless-gone.ts";
 
 const PASSWORD = "plain-password-4f1c9e";
 const NEW_PASSWORD = "while-home-slept-77ab";
@@ -64,13 +65,15 @@ async function allFollow(id: string): Promise<void> {
 }
 
 function filesUnder(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
+  return (unlessGone(() => readdirSync(dir)) ?? []).flatMap((name) => {
     const path = join(dir, name);
     const info = statSync(path, { throwIfNoEntry: false });
     if (!info) return [];
     return info.isDirectory() ? filesUnder(path) : [path];
   });
 }
+
+const textIn = (path: string) => unlessGone(() => readFileSync(path, "latin1")) ?? "";
 
 function pullFrom(to: LinkedServer, from: LinkedServer, key: string): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -142,7 +145,7 @@ describe("Home and shared settings", () => {
     expect(await within(() => appLabels(laptopC), (labels) => labels.length > 0)).toEqual(["Owner's notes"]);
     expect(await mcpServers(laptopC)).toContain("notion");
     for (const path of [laptopC, serverA].flatMap((server) => [...filesUnder(dirname(server.dataDir)), server.logPath])) {
-      expect(readFileSync(path).toString("latin1").includes(APP_TOKEN), path).toBe(false);
+      expect(textIn(path).includes(APP_TOKEN), path).toBe(false);
     }
 
     expect((await api(laptopC, "/api/app-tokens/accounts/a1b2c3d4e5f60718", { method: "DELETE" })).status).toBe(200);
@@ -198,7 +201,7 @@ describe("Home and shared settings", () => {
     const files = [...new Set([desktopD, serverA, laptopC].flatMap((server) => [...filesUnder(dirname(server.dataDir)), server.logPath]))];
     expect(files.length).toBeGreaterThan(20);
     for (const path of files) {
-      const text = readFileSync(path).toString("latin1");
+      const text = textIn(path);
       for (const secret of SECRETS) expect(text.includes(secret), `${secret} in ${path}`).toBe(false);
     }
 

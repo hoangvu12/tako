@@ -11,6 +11,7 @@ import { sseText, startFakeOpenAIProvider, type FakeOpenAIProvider } from "./tes
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 import { launchRestartableServer } from "./testing/restartable-server.ts";
 import { openSse } from "./testing/sse.ts";
+import { unlessGone } from "./testing/unless-gone.ts";
 
 const SHARED = "fixture-shared-key-aaaa", LAPTOPS = "fixture-laptop-key-bbbb", SERVERS = "fixture-server-key-cccc", PRIVATE = "fixture-private-key-dddd";
 const ADDED = "fixture-added-key-eeee", ADDED_PRIVATE = "fixture-added-private-key-ffff";
@@ -29,7 +30,7 @@ async function api<T = any>(at: { url: string }, path: string, init: { method?: 
 const config = async (at: { url: string }) => (await api<Config>(at, "/api/config")).body;
 const keptKeys = async (at: LinkedServer) => (await api<{ kept: KeptValue[] }>(at, "/api/kept-values")).body.kept.filter(({ of }) => of === "key");
 const filesHolding = (dir: string, text: string): string[] => readdirSync(dir, { withFileTypes: true, recursive: true })
-  .filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name)).filter((path) => existsSync(path) && readFileSync(path).includes(text));
+  .filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name)).filter((path) => unlessGone(() => readFileSync(path))?.includes(text));
 const connections = async (at: { url: string }) => (await api<{ instances: Array<{ instanceId: string; displayName: string }> }>(at, "/api/instances")).body.instances
   .filter(({ instanceId }) => instanceId.startsWith("openai-compat-")).map(({ displayName }) => displayName).sort();
 const inTheOpen = (dataDir: string, sections: object, times: Record<string, number> = {}, added: object = {}) => {

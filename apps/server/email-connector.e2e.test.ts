@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { connectMcp, type McpConnection, type McpMount } from "./testing/mounted-mcp.ts";
 import { freePortBlock } from "./testing/ports.ts";
+import { unlessGone } from "./testing/unless-gone.ts";
 
 const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
 const ADDRESS = "e2e@tako-test.example";
@@ -94,11 +95,11 @@ await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-cl
   function filesHolding(root: string, needle: string): string[] {
     const found: string[] = [];
     const walk = (folder: string) => {
-      for (const name of readdirSync(folder)) {
+      for (const name of unlessGone(() => readdirSync(folder)) ?? []) {
         const path = join(folder, name);
-        const info = lstatSync(path);
-        if (info.isDirectory()) walk(path);
-        else if (info.isFile() && readFileSync(path).includes(needle)) found.push(relative(root, path));
+        const info = lstatSync(path, { throwIfNoEntry: false });
+        if (info?.isDirectory()) walk(path);
+        else if (info?.isFile() && unlessGone(() => readFileSync(path))?.includes(needle)) found.push(relative(root, path));
       }
     };
     walk(root);

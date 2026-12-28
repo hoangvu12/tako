@@ -8,6 +8,7 @@ import { HomeOffline } from "../home/vault.ts";
 import { appAccountsDevice, request, type AppAccountsDevice } from "../testing/app-accounts-device.ts";
 import { fakeActivepieces } from "../testing/fake-activepieces.ts";
 import { linkDevices, type LinkedDevice } from "../testing/linked-devices.ts";
+import { unlessGone } from "../testing/unless-gone.ts";
 
 type Device = AppAccountsDevice & LinkedDevice;
 
@@ -139,7 +140,7 @@ describe("connected accounts on several devices", { timeout: 60_000 }, () => {
 
     const files = readdirSync(laptop.dataDir, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile());
     expect(files.map((file) => file.name).filter((name) => name.endsWith(".enc"))).toEqual([]);
-    const onDisk = files.map((file) => readFileSync(join(file.parentPath, file.name), "utf8")).join("\n");
+    const onDisk = files.map((file) => unlessGone(() => readFileSync(join(file.parentPath, file.name), "utf8")) ?? "").join("\n");
     expect([...activepieces.secrets].filter((secret) => onDisk.includes(secret))).toEqual([]);
 
     server.away(false);

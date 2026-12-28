@@ -8,6 +8,7 @@ import type { AccountChoices } from "./connector-account-choice.ts";
 import type { HomeView } from "../../packages/shared/home.ts";
 import { startFakeApps, type FakeApps } from "./testing/fake-apps.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
+import { unlessGone } from "./testing/unless-gone.ts";
 
 const ORDER_PREF = "tako.sidebarSectionOrder.v1";
 const ORDER = JSON.stringify(["section:Research-7f3a", "builtin:bots", "order-marker-51c2"]);
@@ -36,11 +37,6 @@ const setPref = (server: LinkedServer, name: string, value: string) => api(serve
 const sectionOf = (server: LinkedServer, botId: string) =>
   api<{ bots: Array<{ id: string; section?: string }> }>(server, "/api/bots?messages=0").then((answer) => answer.body.bots.find((bot) => bot.id === botId)?.section);
 
-function unlessGone<T>(read: () => T): T | undefined {
-  try { return read(); } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-  }
-}
 function filesUnder(dir: string): string[] {
   return (unlessGone(() => readdirSync(dir, { withFileTypes: true })) ?? []).flatMap((entry) => {
     const path = join(dir, entry.name);
