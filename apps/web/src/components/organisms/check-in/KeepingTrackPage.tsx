@@ -1,5 +1,7 @@
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
+import { phoneApp } from "@/lib/store-app";
+import { EmptyState } from "@/mobile/Illustration";
 import { useToDoList, useToDoRemovals } from "@/state/server-data/to-do";
 import type { Bot } from "@/state/store";
 import { TO_DO_GROUPS, toDoGroup, type ToDoItem } from "../../../../../../packages/shared/to-do";
@@ -29,6 +31,7 @@ export function KeepingTrackPage({ bot }: { bot: Bot }) {
   const { notRemoved, remove } = useToDoRemovals();
   const items = value?.items ?? [];
   const groups = TO_DO_GROUPS.map((group) => ({ group, things: items.filter((item) => toDoGroup(item) === group) })).filter(({ things }) => things.length > 0);
+  if (phoneApp() && value && !failed && items.length === 0) return <EmptyState tako={{ look: "glasses" }} className="pt-16" title={t("toDo.empty.title")} body={t("toDo.empty.body", { name: bot.name })} />;
   return (
     <div data-keeping-track={items.length} className="@container">
       <SidePageHead title={t("checkIn.reads.promises")} about={t("toDo.about", { name: bot.name })} error={null} />

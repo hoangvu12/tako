@@ -143,6 +143,7 @@ export const OUT_OF_REACH: readonly OutOfReach[] = [
   { id: "first-setup-voice", name: "First setup: the voice step", why: "a person sees it once, before setup is finished, so there is no second opening" },
   { id: "settings-import", name: "Settings, General: bringing in another app's setup", why: "it only looks for a setup inside the desktop app" },
   { id: "phone-vault", name: "The phone app's vault", why: "needs the phone app" },
+  { id: "phone-check-in", name: "The phone app's check-in, with What to tell me about and What I'm keeping track of", why: "needs the phone app" },
   { id: "phone-updates", name: "The phone app's updates page", why: "needs the phone app" },
   { id: "sidebar-last-line", name: "The last line of a bot's main chat in the sidebar while an empty chat of it is open", why: "a new chat opens with a greeting, so the bot's row already has a last line" },
   { id: "phone-search", name: "The phone app's search", why: "needs the phone app" },

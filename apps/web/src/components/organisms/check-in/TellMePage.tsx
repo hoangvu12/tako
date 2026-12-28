@@ -30,7 +30,9 @@ function Lines({ rule, lines, saves, end }: { rule: "tell" | "never"; lines: str
       <Heading id={id} end={end}>{t(`tellMe.${rule}`)}</Heading>
       <Rows look="page">
         <form className={rowCls} onSubmit={(event) => { event.preventDefault(); if (lines && text.trim() && !saves.busy) void add(); }}>
-          <TextField size="row" value={text} maxLength={PROACTIVE_LINE_CHARS} aria-labelledby={id} placeholder={t(`tellMe.${rule}.example`)} onValueChange={setText} className="flex-1" />
+          <label className="-my-1 flex min-w-0 flex-1 py-1">
+            <TextField size="row" value={text} maxLength={PROACTIVE_LINE_CHARS} aria-labelledby={id} placeholder={t(`tellMe.${rule}.example`)} onValueChange={setText} className="flex-1" />
+          </label>
           <Button type="submit" size="row" busy={adding} disabled={!lines || !text.trim() || saves.busy}>{t("common.add")}</Button>
         </form>
         {!lines && <div aria-busy="true" className={rowCls} />}

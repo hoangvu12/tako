@@ -126,7 +126,7 @@ In `molecules/`. A row and a group take their size from where they stand: in Set
 | `SavedField`, `SavedTime`, `SavedDate` | A field in a row that saves by itself: words and a time when you leave it, a date at once, and in the phone app a time at once too |
 | `GlassScrollFrame`, `GlassBar`, `GlassScroller` | A list that scrolls under a see-through bar at its `top` or `bottom` edge |
 | `PhotoStep` | A picture to drag and enlarge inside a round frame |
-| `SidePageHead` | The top of a page beside the chat: its title, one sentence `about` it whose place the `error` takes and whose room it keeps, and a switch as its child. With `rename` the title is a field to type in; `wide` puts several controls under the words where the page is narrow |
+| `SidePageHead` | The top of a page beside the chat: its title, one sentence `about` it whose place the `error` takes and whose room it keeps, and a switch as its child. With `rename` the title is a field to type in; `wide` puts several controls under the words where the page is narrow. In the phone app the bar above has the title, and with a switch the sentence stands in a row |
 
 ## Empty and failed
 

@@ -23,7 +23,7 @@ export function lookWhen(at: number, now = Date.now()): string {
 export const lookCost = (usd: number | null): string => (usd === 0 ? "$0.00" : formatCost(usd));
 
 export function lookHours(looksPerDay: LooksPerDay): string {
-  const hours = LOOK_HOURS[looksPerDay].map((hour) => clock(new Date(2000, 0, 1, hour).getTime(), true));
+  const hours = LOOK_HOURS[looksPerDay].map((hour) => clock(new Date(2000, 0, 1, hour).getTime(), true).replace(" ", "\u00a0"));
   return t("checkIn.looks.around", { times: listed(hours, "conjunction") });
 }
 

@@ -1,6 +1,9 @@
 import { useState } from "react";
 
+import { fieldBox, fieldSize } from "@/components/atoms/field-look";
+import { BareField } from "@/components/atoms/BareField";
 import { TextField } from "@/components/atoms/TextField";
+import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
 import { phoneApp } from "@/lib/store-app";
 import { deviceHourCycle } from "@/lib/format-time";
@@ -28,15 +31,10 @@ export function TimeField({ value, onChange, label = t("routines.inline.time") }
   const [bad, setBad] = useState(false);
   if (phoneApp()) {
     return (
-      <TextField
-        size="row"
-        type="time"
-        data-routine-time=""
-        aria-label={label}
-        value={value}
-        onValueChange={(time) => { if (time) onChange(time); }}
-        className="w-auto flex-none"
-      />
+      <span className={cn("relative flex flex-none items-center justify-center tabular-nums text-ink phone-typing:text-base", fieldBox({}), fieldSize("row"), "w-auto min-w-[104px] px-3 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-focus has-disabled:opacity-50")}>
+        <span aria-hidden="true">{value && shownTime(value)}</span>
+        <BareField type="time" data-routine-time="" aria-label={label} value={value} onValueChange={(time) => { if (time) onChange(time); }} className="absolute inset-x-0 -inset-y-1 opacity-0" />
+      </span>
     );
   }
   const commit = () => {

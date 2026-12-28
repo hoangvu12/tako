@@ -14,6 +14,7 @@ import type { CheckInLook, CheckInOutcome, CheckInStatus, CheckInView, Proactive
 import { CheckInTab } from "./CheckInTab";
 import { TellMeTab } from "./TellMeTab";
 import { CheckInRow } from "./CheckInRow";
+import { closeTopLayer } from "@/mobile/back-layers";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -415,5 +416,41 @@ describe("opening the check-in again", () => {
     vi.stubGlobal("fetch", answers);
     await press("Couldn't refresh. Try again");
     expect(text()).not.toContain("Couldn't refresh");
+  });
+});
+
+describe("the check-in in the phone app", () => {
+  beforeEach(() => { document.documentElement.dataset.mobileApp = "ios"; });
+  afterEach(() => { delete document.documentElement.dataset.mobileApp; });
+
+  const page = (title: string) => document.querySelector(`[role=dialog][aria-label="${title}"]:not([inert])`);
+  const back = async () => { await act(async () => { closeTopLayer(); }); await settle(); };
+
+  it("opens from its row, opens What to tell me about on top, and Android's back leaves one page at a time", async () => {
+    await openPage();
+    expect(page("Check-in")?.textContent).toContain("No looks yet.");
+    await press("What to tell me about");
+    expect(page("What to tell me about")).not.toBeNull();
+    await back();
+    expect(page("What to tell me about")).toBeNull();
+    expect(page("Check-in")).not.toBeNull();
+    await back();
+    expect(page("Check-in")).toBeNull();
+  });
+});
+
+describe("what a check-in may send, book or change", () => {
+  const may = () => named("Sends, books or changes things").textContent;
+
+  it("says only what the person allowed, or that it always asks on Supervised, and opens the permissions", async () => {
+    kept = view(ON);
+    await openPage();
+    expect(may()).toContain("Only what you allowed");
+    await press("Sends, books or changes things");
+    expect(state.appSettingsSection).toBe("permissions");
+    act(() => root.unmount());
+    await openPage({ config: { ...initialState.config!, permissions: { mode: "supervised", checkingModel: null, rules: { askFirst: [], neverAsk: [] } } } });
+    expect(may()).toContain("Always asks you first");
+    expect(may()).not.toContain("Only what you allowed");
   });
 });

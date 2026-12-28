@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
@@ -12,25 +12,35 @@ import { Heading } from "@/components/molecules/Heading";
 import { NotRefreshed, UntilLoaded } from "@/components/molecules/LoadFailed";
 
 const RECENT_LOOKS = 3;
-const quietRowCls = cn(rowCls, "text-label text-ink-secondary");
+const quietRowCls = cn(rowCls, "text-label text-ink-secondary in-[.tako-mobile]:text-lead");
 const TONE: Record<CheckInLook["outcome"]["kind"], string> = { told: "text-ink", quiet: "text-ink-secondary", failed: "text-ink-secondary", paused: "text-ink-secondary", skipped: "text-ink-tertiary" };
 
-export function RecentLooks({ view, failed, askAgain }: { view: CheckInView | null; failed: boolean; askAgain: () => Promise<void> }) {
-  const [all, setAll] = useState(false);
+interface Looks {
+  view: CheckInView | null;
+  failed: boolean;
+  askAgain: () => Promise<void>;
+}
+
+export function RecentLooks(looks: Looks) {
   const [openId, setOpenId] = useState<string | null>(null);
+  return (
+    <LooksList {...looks} end={looks.view && t("checkIn.recent.week", { amount: lookCost(looks.view.weekUsd) })}>
+      {(look) => <Look key={look.id} look={look} open={look.id === openId} onToggle={() => setOpenId(look.id === openId ? null : look.id)} />}
+    </LooksList>
+  );
+}
+
+export function LooksList({ view, failed, askAgain, end, children }: Looks & { end?: ReactNode; children: (look: CheckInLook) => ReactNode }) {
+  const [all, setAll] = useState(false);
   const looks = view?.looks ?? [];
   return (
     <section data-check-in-looks="" aria-labelledby="check-in-looks">
-      <Heading id="check-in-looks" end={view && failed ? <NotRefreshed of={{ failed, askAgain }} /> : looks.length > 0 && t("checkIn.recent.week", { amount: lookCost(view!.weekUsd) })}>{t("checkIn.recent")}</Heading>
+      <Heading id="check-in-looks" end={view && failed ? <NotRefreshed of={{ failed, askAgain }} /> : looks.length > 0 && end}>{t("checkIn.recent")}</Heading>
       <Rows look="page" className="[--row-min:40px]">
         {!view && <UntilLoaded of={{ failed, askAgain }} failure={t("checkIn.recent.unread")} />}
-        {view && looks.length === 0 && <div className={quietRowCls}>{t("checkIn.recent.none")}</div>}
+        {view && looks.length === 0 && <div className={cn(quietRowCls, "in-[.tako-mobile]:text-body")}>{t("checkIn.recent.none")}</div>}
         {looks.length > 0 && (
-          <ul className="contents">
-            {(all ? looks : looks.slice(0, RECENT_LOOKS)).map((look) => (
-              <Look key={look.id} look={look} open={look.id === openId} onToggle={() => setOpenId(look.id === openId ? null : look.id)} />
-            ))}
-          </ul>
+          <ul className="contents">{(all ? looks : looks.slice(0, RECENT_LOOKS)).map(children)}</ul>
         )}
         {!all && looks.length > RECENT_LOOKS && <Pressable look="row" data-check-in-action="all-looks" onClick={() => setAll(true)} className={quietRowCls}>{t("routines.runs.all", { count: looks.length })}</Pressable>}
       </Rows>
