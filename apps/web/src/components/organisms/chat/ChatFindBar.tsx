@@ -90,17 +90,15 @@ export function ChatFindBar({ threadId, onClose }: { threadId: string; onClose: 
           className="flex-1 px-1 text-label"
         />
         <span role="status" className="shrink-0 whitespace-nowrap text-small tabular-nums text-ink-secondary">
-          <SteadyLabel align="start" words={[t("chat.find.searching"), t("chat.find.noResults"), t("usage.graph.retry"), t("chat.find.position", { index: MOST_FOUND, count: MOST_FOUND })]}>
+          {words && <SteadyLabel align="start" words={[t("chat.find.searching"), t("chat.find.noResults"), t("usage.graph.retry"), t("chat.find.position", { index: MOST_FOUND, count: MOST_FOUND })]}>
             {isWaiting
               ? t("chat.find.searching")
-              : words
-                ? hits.length
-                  ? t("chat.find.position", { index: index + 1, count: hits.length })
-                  : whyFailed ? (
-                    <TextButton look="danger" size="small" onClick={searchAgain} aria-label={t("chat.find.failed")} title={t("chat.find.failed")}>{t("usage.graph.retry")}</TextButton>
-                  ) : t("chat.find.noResults")
-                : ""}
-          </SteadyLabel>
+              : hits.length
+                ? t("chat.find.position", { index: index + 1, count: hits.length })
+                : whyFailed ? (
+                  <TextButton look="danger" size="small" onClick={searchAgain} aria-label={t("chat.find.failed")} title={t("chat.find.failed")}>{t("usage.graph.retry")}</TextButton>
+                ) : t("chat.find.noResults")}
+          </SteadyLabel>}
         </span>
         <IconButton label={t("chat.find.previous")} square size="tight" onClick={() => move(-1)} disabled={!hits.length}><ChevronUp size={14} /></IconButton>
         <IconButton label={t("chat.find.next")} square size="tight" onClick={() => move(1)} disabled={!hits.length}><ChevronDown size={14} /></IconButton>

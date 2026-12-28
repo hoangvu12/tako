@@ -38,11 +38,11 @@ beforeEach(() => {
 });
 afterEach(() => { act(() => root.unmount()); host.remove(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-async function launch(id: string, kept: string | null, platform: Partial<MobilePlatform> = {}) {
+async function launch(id: string, kept: string | null, platform: Partial<MobilePlatform> = {}, saved = transcripts) {
   if (kept) rememberOpenChat(kept, id);
   await preloadSavedStart(id, (list) => (kept && list.bots.some((bot) => bot.id === kept) ? kept : list.bots[0]!.id), {
-    read: async () => Object.values(transcripts), readList: async () => ({ bots: [nova, moss], sections: [] }),
-    readOne: async (threadId) => transcripts[threadId], write: async () => {},
+    read: async () => Object.values(saved), readList: async () => ({ bots: [nova, moss], sections: [] }),
+    readOne: async (threadId) => saved[threadId], write: async () => {},
   })!.started;
   await act(async () => {
     root.render(createElement(PlatformContext, { value: { ...webPlatform(), ...platform } },
@@ -85,6 +85,16 @@ it("opens on the list, not on a chat kept for a place it has been unpaired from 
   await launch(nextPlace(), null);
   expect(shown()).toEqual([]);
   expect(listRows()).toBeGreaterThan(0);
+});
+
+it("opens the bot's page from the chat line that says its model was switched", async () => {
+  const [asked, answered] = transcripts[moss.threadId].messages;
+  const switched = { id: "m-switched", parentId: "m1", role: "bot", kind: "activity", at: 1, tool: { name: "notice: switched", ok: true, pickModel: true }, event: { kind: "ai", state: "switched", name: "Sonnet", pickModel: true } } as unknown as Message;
+  const withLine = { ...transcripts, [moss.threadId]: cacheEntry(moss.threadId, [asked!, switched, { ...answered!, parentId: "m-switched" }], false, "m2", 2) };
+  await launch(nextPlace(), "moss", {}, withLine);
+  const pick = [...host.querySelectorAll("button")].find((one) => one.textContent === t("chat.refused.pickModel"))!;
+  await act(async () => { pick.click(); });
+  expect(host.querySelector('[aria-modal="true"]')?.getAttribute("aria-label")).toBe("Moss");
 });
 
 describe("a notification for another chat, tapped over an open sheet", () => {

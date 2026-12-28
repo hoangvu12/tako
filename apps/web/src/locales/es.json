@@ -4208,7 +4208,6 @@
   "mobile.routines.enable": "Activar {name}",
   "mobile.routines.delete": "Eliminar",
   "mobile.routines.confirmDelete": "Toca de nuevo para eliminar",
-  "mobile.routines.loadError": "No se pudieron cargar las rutinas. Reintenta para actualizarlas.",
   "mobile.routines.toggleError": "No se pudo cambiar esta rutina. Inténtalo de nuevo.",
   "mobile.routines.deleteError": "No se pudo eliminar esta rutina. Inténtalo de nuevo.",
   "mobile.routines.retry": "Reintentar",

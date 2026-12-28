@@ -10,6 +10,8 @@ import type { MobileSheet, OpenSheet } from "./sheets";
 import { SHEET_PAGES } from "./sheets/registry";
 import "./sheets/sheets.css";
 
+export const panelOwner = (sheet: MobileSheet) => sheet.kind === "profile" ? sheet.id : sheet.kind === "computer" ? sheet.botId : null;
+
 export function panelOpenAction(sheet: MobileSheet): Action | null {
   if (sheet.kind === "computer") return { type: "toggleComputer", open: true, botId: sheet.botId };
   if (sheet.kind === "profile") return { type: "toggleSettings", open: true, botId: sheet.id };
@@ -18,7 +20,7 @@ export function panelOpenAction(sheet: MobileSheet): Action | null {
 
 function PanelSheet({ sheet, open, onClose }: { sheet: Extract<MobileSheet, { kind: "profile" | "computer" }>; open: boolean; onClose: () => void }) {
   const { state, dispatch } = useStore();
-  const id = sheet.kind === "profile" ? sheet.id : sheet.botId;
+  const id = panelOwner(sheet);
   const bot = state.bots.find((b) => b.id === id);
   const wasOpen = useRef(false);
 

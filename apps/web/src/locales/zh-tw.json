@@ -2802,7 +2802,6 @@
   "mobile.routines.enable": "啟用 {name}",
   "mobile.routines.delete": "刪除",
   "mobile.routines.confirmDelete": "再點一下以刪除",
-  "mobile.routines.loadError": "無法載入例行工作。請重試以重新整理。",
   "mobile.routines.toggleError": "無法變更這項例行工作。請再試一次。",
   "mobile.routines.deleteError": "無法刪除這項例行工作。請再試一次。",
   "mobile.routines.retry": "再試一次",

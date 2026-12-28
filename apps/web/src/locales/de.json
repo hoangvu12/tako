@@ -4572,7 +4572,6 @@
   "mobile.routines.enable": "{name} aktivieren",
   "mobile.routines.delete": "Löschen",
   "mobile.routines.confirmDelete": "Zum Löschen erneut tippen",
-  "mobile.routines.loadError": "Routinen konnten nicht geladen werden. Versuch es erneut, um sie zu aktualisieren.",
   "mobile.routines.toggleError": "Diese Routine konnte nicht geändert werden. Versuch es erneut.",
   "mobile.routines.deleteError": "Diese Routine konnte nicht gelöscht werden. Versuch es erneut.",
   "mobile.routines.retry": "Erneut versuchen",

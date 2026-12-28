@@ -65,11 +65,11 @@
   --group-head-size: 14px;
   --group-head-line: 20px;
   --group-head-weight: 600;
-  --group-head-color: color-mix(in srgb, var(--color-ink) 60%, transparent);
+  --group-head-color: var(--color-ink-secondary);
   --group-note-gap: 10px;
   --group-note-size: 14px;
   --group-note-line: 20px;
-  --group-note-color: color-mix(in srgb, var(--color-ink) 56%, transparent);
+  --group-note-color: var(--color-ink-secondary);
 }
 
 @utility rows-wrap-hints {

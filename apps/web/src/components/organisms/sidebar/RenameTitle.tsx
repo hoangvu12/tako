@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
 
 import { BareField } from "@/components/atoms/BareField";
-import { nextRename } from "@/lib/rename";
+import { nextRename, selectName } from "@/lib/rename";
 import { cn } from "@/lib/cn";
 import { BOT_PROFILE_LIMITS } from "../../../../../../packages/shared/bot-profile";
 
@@ -18,7 +18,7 @@ export function RenameField({ value, onEnd, className }: {
       value={draft}
       maxLength={BOT_PROFILE_LIMITS.name}
       aria-label={t("rename.aria")}
-      onFocus={(event) => event.currentTarget.select()}
+      onFocus={(event) => selectName(event.currentTarget)}
       onValueChange={setDraft}
       onBlur={() => onEnd(nextRename(value, draft))}
       onClick={(event) => event.stopPropagation()}

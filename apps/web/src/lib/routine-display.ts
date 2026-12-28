@@ -2,7 +2,7 @@ import type { Routine, RoutineRun, RoutineStripEntry } from "./routines";
 import { appsInCode, runStrip } from "../../../../packages/shared/routines";
 import { appLabel } from "./app-tools";
 import { activeLocale, t } from "./i18n";
-import { deviceHourCycle } from "@/lib/format-time";
+import { deviceHourCycle, onOneLine } from "@/lib/format-time";
 
 export function routineRunTime(run: RoutineRun): number {
   return run.createdAt || run.startedAt || run.scheduledFor;
@@ -41,7 +41,7 @@ export function routineScheduleState(routine: Routine): string {
 
 export function routineNextLabel(routine: Routine): string {
   if (!routine.enabled) return routineScheduleState(routine);
-  return routine.nextRunAt == null ? t("routines.noNextRun") : t("routines.nextRun", { time: routineDateTime(routine.nextRunAt) });
+  return routine.nextRunAt == null ? t("routines.noNextRun") : t("routines.nextRun", { time: onOneLine(routineDateTime(routine.nextRunAt)) });
 }
 
 export const clockText = (time: string) => {

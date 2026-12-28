@@ -5330,7 +5330,6 @@
   "mobile.routines.enable": "Enable {name}",
   "mobile.routines.delete": "Delete",
   "mobile.routines.confirmDelete": "Tap again to delete",
-  "mobile.routines.loadError": "Could not load routines. Retry to refresh them.",
   "mobile.routines.toggleError": "Could not change this routine. Try again.",
   "mobile.routines.deleteError": "Could not delete this routine. Try again.",
   "mobile.routines.retry": "Try again",

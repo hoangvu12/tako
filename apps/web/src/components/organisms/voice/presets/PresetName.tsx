@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
+import { selectName } from "@/lib/rename";
 import { Badge } from "@/components/atoms/Badge";
 import { BareField } from "@/components/atoms/BareField";
 import { Button } from "@/components/atoms/Button";
@@ -45,7 +46,7 @@ export function PresetName({ name, startsFocused, onRename }: { name: string; st
   return (
     <form data-voice-preset-name="" className={cn(rowCls, "min-h-[52px] flex-wrap gap-x-2")} onSubmit={(event) => { event.preventDefault(); if (typed) void save(); }}>
       <TextField aria-label={t("voice.presets.nameField")} autoFocus autoComplete="off" spellCheck={false} value={draft} disabled={saving}
-        onFocus={(event) => event.target.select()} onValueChange={setDraft}
+        onFocus={(event) => selectName(event.currentTarget)} onValueChange={setDraft}
         onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); setDraft(null); } }} className="min-w-0 flex-1" />
       <Button type="submit" look="primary" disabled={!typed} busy={saving}>{t("common.save")}</Button>
       <Button disabled={saving} onClick={() => setDraft(null)}>{t("common.cancel")}</Button>
@@ -58,7 +59,7 @@ export function UnsavedName({ name, isNew = false, saving, onName, className }: 
   return (
     <>
       <BareField aria-label={t("voice.presets.nameField")} autoFocus autoComplete="off" spellCheck={false} value={name} disabled={saving} maxLength={200}
-        onFocus={(event) => { if (isNew) event.target.select(); }} onValueChange={onName} size={Math.min(Math.max(name.length, 8), 40)}
+        onFocus={(event) => { if (isNew) selectName(event.currentTarget); }} onValueChange={onName} size={Math.min(Math.max(name.length, 8), 40)}
         className={cn("h-8 max-w-full shrink rounded-field bg-field px-[9px] font-medium disabled:opacity-50", className)} />
       <Badge tone="warning">{t("voice.presets.notSaved")}</Badge>
     </>

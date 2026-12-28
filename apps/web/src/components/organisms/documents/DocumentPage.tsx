@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useEffectEvent, useState, type KeyboardEvent
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
+import { selectName } from "@/lib/rename";
 import { ApiError } from "@/state/api";
 import { useDocument, useDocumentSaves } from "@/state/server-data/bot-documents";
 import type { Bot } from "@/state/store";
@@ -201,6 +202,7 @@ function OpenDocument({ bot, id, name: knownName, keepEditsFor, onTitle }: Opene
               aria-label={t("documents.rename.label")}
               value={name}
               maxLength={120}
+              onFocus={(event) => selectName(event.currentTarget)}
               onValueChange={setName}
               onKeyDown={(event) => {
                 if (event.key === "Enter") void rename();

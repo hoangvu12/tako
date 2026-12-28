@@ -9,7 +9,7 @@ import { Menu, MenuContextTrigger, menuGroups, MenuTrigger, type MenuRow } from 
 import type { LocaleKey } from "@/locales";
 import { t } from "@/lib/i18n";
 import { waitLabel } from "@/lib/started-work";
-import { nextRename } from "@/lib/rename";
+import { nextRename, selectName } from "@/lib/rename";
 import { threadRefUrl } from "@/lib/thread-refs";
 import { copyText } from "@/lib/copy-text";
 import { ConfirmDialog } from "@/components/molecules/ConfirmDialog";
@@ -223,7 +223,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow({ task, ownerId, 
     <Menu label={t("task.actions", { title: displayTitle })} rows={rows} align="start">
     <div className={cn("group/thread relative flex min-w-0 items-center rounded-md", current ? "bg-raised" : "hover:bg-raised/50", panel && cn("items-start rounded-field", current ? "bg-ink/[0.07]" : "hover:bg-ink/[0.04]"))}>
       {renaming ? <BareField autoFocus value={draft} maxLength={80} aria-label={t("task.renameAria")}
-        onFocus={(event) => event.currentTarget.select()} onValueChange={setDraft} onBlur={() => finishRename(true)}
+        onFocus={(event) => selectName(event.currentTarget)} onValueChange={setDraft} onBlur={() => finishRename(true)}
         onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); finishRename(true); } else if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); finishRename(false); } }}
         dir="auto" className="m-1 flex-1 rounded border border-accent/50 bg-inset px-2 py-1 text-[13px] touch:text-[13px]" /> : <MenuContextTrigger
         render={<Pressable />} data-sidebar-thread-row={task.threadId} aria-current={current ? "page" : undefined}

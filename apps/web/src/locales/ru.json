@@ -2865,7 +2865,6 @@
   "mobile.routines.enable": "Включить {name}",
   "mobile.routines.delete": "Удалить",
   "mobile.routines.confirmDelete": "Нажмите ещё раз, чтобы удалить",
-  "mobile.routines.loadError": "Не удалось загрузить процедуры. Повторите попытку, чтобы обновить их.",
   "mobile.routines.toggleError": "Не удалось изменить эту процедуру. Попробуйте ещё раз.",
   "mobile.routines.deleteError": "Не удалось удалить эту процедуру. Попробуйте ещё раз.",
   "mobile.routines.retry": "Повторить",

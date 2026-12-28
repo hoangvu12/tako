@@ -3095,7 +3095,6 @@
   "mobile.routines.enable": "{name} 활성화",
   "mobile.routines.delete": "삭제",
   "mobile.routines.confirmDelete": "다시 탭하여 삭제",
-  "mobile.routines.loadError": "루틴을 불러오지 못했어요. 다시 시도하여 새로고침하세요.",
   "mobile.routines.toggleError": "이 루틴을 변경하지 못했어요. 다시 시도하세요.",
   "mobile.routines.deleteError": "이 루틴을 삭제하지 못했어요. 다시 시도하세요.",
   "mobile.routines.retry": "다시 시도",

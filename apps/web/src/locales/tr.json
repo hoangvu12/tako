@@ -2528,7 +2528,6 @@
   "mobile.routines.enable": "{name} etkinleştir",
   "mobile.routines.delete": "Sil",
   "mobile.routines.confirmDelete": "Silmek için tekrar dokun",
-  "mobile.routines.loadError": "Rutinler yüklenemedi. Yenilemek için tekrar dene.",
   "mobile.routines.toggleError": "Bu rutin değiştirilemedi. Tekrar dene.",
   "mobile.routines.deleteError": "Bu rutin silinemedi. Tekrar dene.",
   "mobile.routines.retry": "Tekrar dene",

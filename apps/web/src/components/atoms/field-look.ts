@@ -16,7 +16,7 @@ export interface FieldLook {
   wrong?: boolean;
 }
 
-export const FIELD_WORDS = "min-w-0 text-ink not-forced-colors:outline-none placeholder:text-ink-tertiary phone-typing:text-base [&::-webkit-search-cancel-button]:hidden";
+export const FIELD_WORDS = "min-w-0 text-ellipsis text-ink not-forced-colors:outline-none placeholder:text-ink-tertiary phone-typing:text-base [&::-webkit-search-cancel-button]:hidden";
 
 export function fieldBox({ wrong }: Pick<FieldLook, "wrong">): string {
   return cn("w-full min-w-0 rounded-field drawer:rounded-[12px] forced-colors:border", wrong ? "bg-danger-wash" : "bg-field");

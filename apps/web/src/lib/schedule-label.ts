@@ -3,7 +3,7 @@ import type { RoutineSchedule } from "@/lib/routines";
 import { cronCadence, cronScheduleLabel, type CronCadence } from "../../../../packages/shared/cron-label";
 import { activeLocale, t } from "@/lib/i18n";
 import { limitResetWhen } from "@/lib/limit-resets";
-import { formatTime } from "@/lib/format-time";
+import { formatTime, onOneLine } from "@/lib/format-time";
 
 export const dayName = (day: number, style: "long" | "short") => new Date(2026, 0, 4 + day).toLocaleDateString(activeLocale(), { weekday: style });
 
@@ -28,7 +28,7 @@ function intervalRestrictions(schedule: Extract<RoutineSchedule, { type: "interv
   if (schedule.window) {
     const wallTime = (time: string) => {
       const [hour, minute] = time.split(":").map(Number);
-      return formatTime(new Date(2000, 0, 1, hour, minute).getTime());
+      return onOneLine(formatTime(new Date(2000, 0, 1, hour, minute).getTime()));
     };
     details.push(`${wallTime(schedule.window.start)}–${wallTime(schedule.window.end)}`);
   }
@@ -55,11 +55,11 @@ function cronLabel(schedule: Extract<RoutineSchedule, { type: "cron" }>): string
 export function scheduleLabel(schedule: RoutineSchedule | { type: "once"; at: number } | { type: "daily"; time: string; weekdays: number[] }): string {
   if (schedule.type === "cron") return cronLabel(schedule);
   if (schedule.type === "limit_reset") return limitResetWhen(schedule);
-  if (schedule.type === "once") return `${niceDate(schedule.at)}, ${formatTime(schedule.at)}`;
+  if (schedule.type === "once") return `${niceDate(schedule.at)}, ${onOneLine(formatTime(schedule.at))}`;
   if (schedule.type === "interval") {
     return [intervalLabel(schedule.everyMinutes), ...intervalRestrictions(schedule)].join(" · ");
   }
-  return dailyWhen(formatTime(atLocalTime(Date.now(), schedule.time)), schedule.weekdays);
+  return dailyWhen(onOneLine(formatTime(atLocalTime(Date.now(), schedule.time))), schedule.weekdays);
 }
 
 export function dailyWhen(time: string, days: number[]): string {

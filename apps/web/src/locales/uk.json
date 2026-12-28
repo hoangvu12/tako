@@ -1838,7 +1838,6 @@
   "mobile.routines.enable": "Увімкнути {name}",
   "mobile.routines.delete": "Видалити",
   "mobile.routines.confirmDelete": "Торкніться ще раз, щоб видалити",
-  "mobile.routines.loadError": "Не вдалося завантажити рутини. Повторіть спробу, щоб оновити їх.",
   "mobile.routines.toggleError": "Не вдалося змінити цю рутину. Спробуйте ще раз.",
   "mobile.routines.deleteError": "Не вдалося видалити цю рутину. Спробуйте ще раз.",
   "mobile.routines.retry": "Спробувати ще раз",

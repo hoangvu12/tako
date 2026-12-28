@@ -10,7 +10,7 @@ import { haptic } from "../haptics";
 import { Sheet } from "../Sheet";
 import { listTime } from "../time";
 import { rowCls } from "@/components/molecules/Row";
-import { Card } from "@/components/molecules/RowGroup";
+import { Card, LabelAction } from "@/components/molecules/RowGroup";
 import { EmptyState } from "../Illustration";
 import type { SheetPageProps } from "./registry";
 
@@ -75,14 +75,14 @@ export const NotificationsSheet = ({ open, onClose, onOpenChat }: SheetPageProps
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title={t("mobile.notifications.title")} full trailing={unread ? <Pressable disabled={reading} onClick={() => { void readAll(); }} className="mobile-press flex min-h-11 items-center"><span className="flex h-11 items-center rounded-full bg-ink/[0.05] px-4 text-lead font-semibold text-ink">{t("mobile.notifications.readAll")}</span></Pressable> : undefined}>
+    <Sheet open={open} onClose={onClose} title={t("mobile.notifications.title")} full>
       {error && <p role="alert" className="px-6 py-3 text-lead text-danger">{t(error === "missing" ? "mobile.notifications.chatMissing" : "mobile.notifications.readError")}</p>}
       {state.notifications.length === 0 ? (
         <EmptyState tako={{ look: "halo", state: "happy" }} title={t("mobile.notifications.emptyTitle")} body={t("mobile.notifications.emptyBody")} className="pt-20" />
       ) : (
         <div className="px-4 pt-2" aria-busy={reading}>
-          {(["today", "yesterday", "earlier"] as const).map((day) => groups[day].length > 0 && (
-            <Card key={day} label={t(`mobile.notifications.${day}`)}>
+          {(["today", "yesterday", "earlier"] as const).filter((day) => groups[day].length > 0).map((day, at) => (
+            <Card key={day} label={t(`mobile.notifications.${day}`)} action={at === 0 && unread && <LabelAction disabled={reading} onClick={() => void readAll()}>{t("mobile.notifications.readAll")}</LabelAction>}>
               <ul>
                 {stackByOwner(groups[day]).map((stack) => {
                   const entry = stack.latest;

@@ -6,6 +6,7 @@ import { BareField } from "@/components/atoms/BareField";
 import { Pressable } from "@/components/atoms/Pressable";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { t } from "@/lib/i18n";
+import { selectName } from "@/lib/rename";
 import {
   sidebarAttentionLabel,
   type SidebarSectionAttention,
@@ -110,8 +111,8 @@ function SectionNameField({ value, label, onCommit, onCancel }: SectionNaming) {
   const field = useRef<HTMLInputElement>(null);
   const settled = useRef(false);
   useEffect(() => {
-    field.current?.focus();
-    field.current?.select();
+    field.current!.focus();
+    selectName(field.current!);
   }, []);
   const settle = (save: boolean) => {
     if (settled.current) return;

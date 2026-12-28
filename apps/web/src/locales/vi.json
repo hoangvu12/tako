@@ -2528,7 +2528,6 @@
   "mobile.routines.enable": "Bật {name}",
   "mobile.routines.delete": "Xóa",
   "mobile.routines.confirmDelete": "Chạm lần nữa để xóa",
-  "mobile.routines.loadError": "Không thể tải tác vụ định kỳ. Hãy thử lại để làm mới.",
   "mobile.routines.toggleError": "Không thể đổi tác vụ định kỳ này. Hãy thử lại.",
   "mobile.routines.deleteError": "Không thể xóa tác vụ định kỳ này. Hãy thử lại.",
   "mobile.routines.retry": "Thử lại",

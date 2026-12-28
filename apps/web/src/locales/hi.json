@@ -1710,7 +1710,6 @@
   "mobile.routines.enable": "{name} चालू करें",
   "mobile.routines.delete": "हटाएँ",
   "mobile.routines.confirmDelete": "हटाने के लिए फिर से टैप करें",
-  "mobile.routines.loadError": "रूटीन लोड नहीं हो सके। रीफ़्रेश करने के लिए फिर से कोशिश करें।",
   "mobile.routines.toggleError": "यह रूटीन नहीं बदला जा सका। फिर से कोशिश करें।",
   "mobile.routines.deleteError": "यह रूटीन नहीं हटाया जा सका। फिर से कोशिश करें।",
   "mobile.routines.retry": "फिर से कोशिश करें",

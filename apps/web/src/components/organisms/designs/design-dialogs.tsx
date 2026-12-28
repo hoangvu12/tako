@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
-import { nextRename } from "@/lib/rename";
+import { nextRename, selectName } from "@/lib/rename";
 import { useDesignSaves } from "@/state/server-data/designs";
 import type { DesignSummary } from "../../../../../../packages/shared/design/design";
 import { TextField } from "@/components/atoms/TextField";
@@ -28,7 +28,7 @@ export function RenameDesign({ botId, design, onClose }: { botId: string; design
   return (
     <FormDialog data-panel-modal="rename-design" title={t("design.rename.title")} canSave={Boolean(name.trim())} busy={busy} error={error} onSave={save} onClose={onClose}>
       <FormField label={t("design.rename.name")}>
-        <TextField autoFocus dir="auto" value={name} maxLength={120} onFocus={(event) => event.target.select()} onValueChange={setName} />
+        <TextField autoFocus dir="auto" value={name} maxLength={120} onFocus={(event) => selectName(event.currentTarget)} onValueChange={setName} />
       </FormField>
     </FormDialog>
   );

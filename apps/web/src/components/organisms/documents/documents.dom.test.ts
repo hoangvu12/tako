@@ -114,7 +114,7 @@ describe("the chat's file card in the phone app", () => {
     const release = setPhoneBridge({ haptic: vi.fn(), openLink: vi.fn(), view });
     const host = card();
     act(() => host.querySelector<HTMLButtonElement>("button[data-document-card]")!.click());
-    expect(view).toHaveBeenCalledWith(expect.objectContaining({ kind: "page", title: "Leads" }));
+    expect(view.mock.calls.map(([shown]) => shown)).toEqual([expect.objectContaining({ kind: "page", title: "Leads" })]);
     release();
   });
 

@@ -2878,7 +2878,6 @@
   "mobile.routines.enable": "{name}を有効にする",
   "mobile.routines.delete": "削除",
   "mobile.routines.confirmDelete": "もう一度タップして削除",
-  "mobile.routines.loadError": "ルーティンを読み込めませんでした。再試行して更新してください。",
   "mobile.routines.toggleError": "このルーティンを変更できませんでした。もう一度お試しください。",
   "mobile.routines.deleteError": "このルーティンを削除できませんでした。もう一度お試しください。",
   "mobile.routines.retry": "再試行",

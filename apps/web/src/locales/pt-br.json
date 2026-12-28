@@ -2822,7 +2822,6 @@
   "mobile.routines.enable": "Ativar {name}",
   "mobile.routines.delete": "Excluir",
   "mobile.routines.confirmDelete": "Toque de novo para excluir",
-  "mobile.routines.loadError": "Não foi possível carregar as rotinas. Tente novamente para atualizá-las.",
   "mobile.routines.toggleError": "Não foi possível alterar esta rotina. Tente novamente.",
   "mobile.routines.deleteError": "Não foi possível excluir esta rotina. Tente novamente.",
   "mobile.routines.retry": "Tentar novamente",

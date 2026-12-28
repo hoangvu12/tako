@@ -3500,7 +3500,6 @@
   "mobile.routines.enable": "启用 {name}",
   "mobile.routines.delete": "删除",
   "mobile.routines.confirmDelete": "再次轻点以删除",
-  "mobile.routines.loadError": "无法加载例行任务。请重试以刷新。",
   "mobile.routines.toggleError": "无法更改此例行任务。请重试。",
   "mobile.routines.deleteError": "无法删除此例行任务。请重试。",
   "mobile.routines.retry": "重试",

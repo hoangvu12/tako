@@ -6,6 +6,8 @@ export function deviceHourCycle(): Intl.DateTimeFormatOptions["hourCycle"] {
   return DEVICE_CLOCK.resolvedOptions().hourCycle;
 }
 
+export const onOneLine = (words: string) => words.replaceAll(" ", "\u00a0");
+
 let clock: { locale: string; offset: number; format: Intl.DateTimeFormat } | null = null;
 
 export function formatTime(at: number) {

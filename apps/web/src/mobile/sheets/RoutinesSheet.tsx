@@ -3,6 +3,7 @@ import { Switch } from "@/components/atoms/Switch";
 import { Button } from "@/components/atoms/Button";
 import { Pressable } from "@/components/atoms/Pressable";
 import { BotAvatar } from "@/components/atoms/Avatar";
+import { LoadFailed } from "@/components/molecules/LoadFailed";
 import { MissingDevicesLine } from "@/components/molecules/MissingDevicesLine";
 import { Problem } from "@/components/molecules/Problem";
 import { OffWhen } from "@/components/organisms/app-frame/OfflineDevice";
@@ -76,14 +77,15 @@ export function RoutinesSheet({ sheet, open, onClose, onOpenChat }: SheetPagePro
     finally { pending.current.delete(routine.id); setBusy([...pending.current]); }
   };
   const askBot = bot ?? state.bots.find((entry) => entry.defaultBot && !entry.hidden) ?? state.bots.find((entry) => !entry.hidden);
+  const askAgain = () => Promise.all([ask(), readFollowUps()]);
   const loadFailed = state.routinesLoadState === "error" || followUpsFailed;
-  const whyNotSaved = (id: string) => <Problem at="row">{notSaved?.id === id && notSaved.reason}</Problem>;
+  const whyNotSaved = (id: string) => <Problem at="row" className="ps-14">{notSaved?.id === id && notSaved.reason}</Problem>;
   const title = bot ? t("mobile.routines.botTitle", { name: bot.name }) : t("mobile.routines.title");
   return (
     <Sheet open={open} onClose={onClose} full title={title}>
       <div className="px-4">
-        {loadFailed && routines.length > 0 && <p role="alert" className="px-4 py-3 text-body text-danger">{t("mobile.routines.loadError")}</p>}
-        {loadFailed && routines.length === 0 && !isLoading && <EmptyState tone="error" tako={{ look: "sunflower", state: "sad" }} title={t("mobile.routines.loadErrorTitle")} body={t("mobile.routines.loadErrorBody")} action={{ label: t("mobile.routines.retry"), onClick: () => { void ask(); void readFollowUps(); } }} className="pt-16" />}
+        {loadFailed && routines.length > 0 && <Rows className="mb-3"><LoadFailed askAgain={askAgain} /></Rows>}
+        {loadFailed && routines.length === 0 && !isLoading && <EmptyState tone="error" tako={{ look: "sunflower", state: "sad" }} title={t("mobile.routines.loadErrorTitle")} body={t("mobile.routines.loadErrorBody")} action={{ label: t("mobile.routines.retry"), onClick: () => void askAgain() }} className="pt-16" />}
         {isLoading && !routines.length && !followUps.length ? <LoadingRows label={t("mobile.routines.loading")} /> : routines.length || followUps.length ? (
           <Rows><ul>{routines.map((routine) => {
             const owner = state.bots.find((entry) => entry.id === routine.botId);

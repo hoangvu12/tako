@@ -32,7 +32,7 @@ import { lastAt } from "./home/home-entry";
 import { releasePressed } from "./home/opening-mark";
 import { useSplitView } from "./split";
 import { usePanelLink } from "@/components/organisms/bot-panel/panel-link";
-import { panelOpenAction, SheetHost } from "./SheetHost";
+import { panelOpenAction, panelOwner, SheetHost } from "./SheetHost";
 import { uncoverChat } from "./back-layers";
 import { Sheet } from "./Sheet";
 import { t } from "@/lib/i18n";
@@ -138,13 +138,14 @@ function Shell() {
 
   const panelLink = usePanelLink();
   const followedLink = useRef(panelLink?.nonce);
+  const shownPanel = sheetOpen && sheet ? panelOwner(sheet) : null;
   useEffect(() => {
     if (!panelLink || panelLink.nonce === followedLink.current) return;
     followedLink.current = panelLink.nonce;
-    if ((panelLink.section !== "voice" && !panelLink.job) || sheetOpen || !state.selectedId) return;
+    if (!state.selectedId || shownPanel === state.selectedId) return;
     setSheet({ kind: "profile", id: state.selectedId });
     setSheetOpen(true);
-  }, [panelLink, sheetOpen, state.selectedId]);
+  }, [panelLink, shownPanel, state.selectedId]);
 
   const sayWhyClosed = useCallback((id: string) => {
     const lost = latest.current.lostRows[id];
