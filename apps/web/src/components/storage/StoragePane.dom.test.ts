@@ -27,6 +27,7 @@ beforeEach(() => {
   setLocale("en");
   vi.useFakeTimers();
   forgetAnswers();
+  localStorage.clear();
   asked = holdEveryRequest();
   root = createRoot(document.body.appendChild(document.createElement("div")));
 });
@@ -72,6 +73,31 @@ it("keeps asking while the folders are measured, and asks nothing when opened ag
   expect(text()).toContain("3 MB");
   expect(sent(KNOWN)).toHaveLength(1);
   expect(sent(NOW)).toHaveLength(2);
+});
+
+const unmeasured = (chatId: string) => ({ ...chat(chatId, 0), contents: undefined, measuring: true });
+const inOrder = (...words: string[]) => words.map((word) => ({ word, at: text().indexOf(word) })).sort((a, b) => a.at - b.at).map(({ word }) => word);
+
+it("bots stay in their places when their sizes arrive, and the next opening starts with the biggest", async () => {
+  const [nova] = files([]).bots, quill = { ...nova!, botId: "quill", name: "Quill" };
+  await open();
+  await reply(KNOWN, { ...files([], true), bots: [{ ...nova!, chats: [unmeasured("trip")] }, { ...quill, chats: [unmeasured("work")] }] });
+  expect(inOrder("Quill", "Nova")).toEqual(["Nova", "Quill"]);
+  await reply(NOW, { ...files([]), bots: [{ ...quill, chats: [chat("work", 5 * MB)] }, { ...nova!, chats: [chat("trip", 1 * MB)] }] });
+  expect(text()).toContain("6 MB");
+  expect(inOrder("Quill", "Nova")).toEqual(["Nova", "Quill"]);
+  await leave();
+  await open();
+  expect(inOrder("Quill", "Nova")).toEqual(["Quill", "Nova"]);
+});
+
+it("the chats of an opened bot stay in their places when their sizes arrive", async () => {
+  await open();
+  await reply(KNOWN, { ...files([], true), bots: [{ ...files([]).bots[0]!, chats: [unmeasured("trip"), unmeasured("work")] }] });
+  await click(/^Nova/);
+  await reply(NOW, files([chat("work", 5 * MB), chat("trip", 1 * MB)]));
+  expect(text()).toContain("6 MB");
+  expect(inOrder("work", "trip")).toEqual(["trip", "work"]);
 });
 
 it("asks for the folders again when opened after a bot was deleted", async () => {

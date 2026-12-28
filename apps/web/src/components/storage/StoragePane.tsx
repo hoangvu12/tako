@@ -128,10 +128,7 @@ function ChatRow({ chat, justMeasured, cleaning, error, onClean }: { chat: BotFi
 function BotRows({ bot, isCurrent, folders, onClean }: { bot: BotFiles; isCurrent: boolean; folders: ChatFolders; onClean: (target: Target) => void }) {
   const [all, setAll] = useState(false);
   const reveal = bot.device ? undefined : revealBridge();
-  const ordered = useRef(false);
-  if (isSized(bot)) ordered.current = true;
-  const keptOrder = useKeptOrder(ordered.current ? bot.chats : [], (chat) => chat.chatId);
-  const chats = ordered.current ? keptOrder : bot.chats;
+  const chats = useKeptOrder(bot.chats, (chat) => chat.chatId);
   const folds = !all && chats.length > CHATS_SHOWN + 1;
   const top = folds ? chats.slice(0, CHATS_SHOWN) : chats;
   const rest = folds ? chats.slice(CHATS_SHOWN) : [];
@@ -201,9 +198,7 @@ function BotFilesPage() {
   const asking = isAsking(report);
   const sized = report !== null && report.bots.every(isSized);
   const lastOrder = useLastOrder("tako-storage-order", sized && !asking ? report.bots.map(filesKey) : null);
-  const ordered = sized || lastOrder.length > 0;
-  const keptOrder = useKeptOrder(report && ordered ? report.bots : [], filesKey, sized ? [] : lastOrder);
-  const bots = ordered ? keptOrder : report?.bots ?? [];
+  const bots = useKeptOrder(report?.bots ?? [], filesKey, sized ? [] : lastOrder);
   const { shows, places } = useHeldList("tako-storage-rows", {
     known: report !== null, asking, rows: bots.length, firstGuess: state.bots.filter((bot) => bot.messages.some((message) => message.role === "user")).length,
   });
