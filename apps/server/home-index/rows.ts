@@ -42,6 +42,8 @@ export const indexView = ownRows.extend({
   sections: z.array(z.string()),
 });
 export type IndexView = z.infer<typeof indexView>;
+export const savedView = indexView.omit({ order: true, sections: true });
+export type KnownView = z.infer<typeof savedView> & Partial<Pick<IndexView, "order" | "sections">>;
 
 export function withoutOwners<View extends Pick<IndexView, "devices" | "bots" | "threads">>(view: View, gone: (deviceId: string) => boolean): View {
   const stays = ({ owner }: { owner: string }) => !gone(owner);

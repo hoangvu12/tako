@@ -5,7 +5,7 @@ import type { StoreChange } from "../store.ts";
 import { linkDevices, type LinkedDevice } from "../testing/linked-devices.ts";
 import { startHomeIndex } from "./device.ts";
 import { serveIndexOnHome } from "./on-home.ts";
-import { indexRead, indexWrite, type IndexView } from "./rows.ts";
+import { indexRead, indexWrite, type IndexView, type KnownView } from "./rows.ts";
 
 const SOON = { timeout: 20_000, interval: 50 };
 const HOME = "device-server";
@@ -59,7 +59,7 @@ describe("reading the shared list from Home", { timeout: 40_000 }, () => {
   });
 
   it("keeps a device's list through an idle wait and a restart of Home, and still brings it the next change", async () => {
-    const shown: Array<IndexView | null> = [];
+    const shown: Array<KnownView | null> = [];
     const index = startHomeIndex({ link: { ...laptop.link, call: (id, route, input, options) => laptop.link.call(id, route, "waitMs" in Object(input) ? { ...Object(input), waitMs: 100 } : input, options) }, lastListFile: join(laptop.dataDir, "home-list.json"), home: () => HOME, ownRows: async () => ({ bots: [{ id: "scout", owner: laptop.link.id, name: "Scout" }], threads: [] }), changed: (view) => { shown.push(view); } });
     await vi.waitFor(() => expect(index.lastRead()?.bots).toMatchObject([{ name: "Scout" }]), SOON);
     await new Promise((resolve) => setTimeout(resolve, 400));
