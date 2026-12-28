@@ -13,7 +13,7 @@ import type { Message } from "../store.ts";
 import { account, accountsForTests, appsForTests } from "../testing/fake-app-door.ts";
 import { startStandInApp } from "../testing/stand-in-app.ts";
 import { createConnectCards } from "./connect-cards.ts";
-import { createAppDoor, type DoorBot } from "./door.ts";
+import { createAppDoor, type DoorBot, type DoorTurn } from "./door.ts";
 import { createAppTools } from "./tools.ts";
 
 function world({ bot: given = {}, accounts = [], answer, confined = false, actions }: { bot?: Partial<DoorBot>; accounts?: ConnectedAccount[]; answer?: (run: AppRun) => AppRunResult; confined?: boolean; actions?: AppActions } = {}) {
@@ -34,11 +34,14 @@ function world({ bot: given = {}, accounts = [], answer, confined = false, actio
     hold: { hold: async () => ({ ok: true }), showSendResult: () => {} }, askForChange: async () => null, recordUnasked: async () => {}, decide, files: { read: (_bot, _thread, paths) => ({ files: paths.map((ref) => ({ ref, name: ref, bytes: new Uint8Array() })), attachments: [] }) } });
   const tools = createAppTools({ door, actions: apps.actions, accounts: home.accounts, cards, bot: () => bot, unattended, decide, keep: (_bot, _thread, files) => files.map((file) => `/kept/${file.name}`) });
   const turn = { botId: "b1", threadId: "t1", active: () => true, drafts: new Set<string>() };
+  const callAs = async (as: DoorTurn, name: string, args: object) => { const result = await tools.call(as, name, args); return { text: result.content[0]!.text, failed: result.isError === true }; };
   return {
     apps, home, decisions, resumed, messages,
     cards: () => messages.map((row) => row.connector!),
     names: async (style: "dotted" | "plain" = "plain") => (await tools.list(bot, style)).map((tool) => (tool as { name: string }).name),
-    async call(name: string, args: object = {}) { const result = await tools.call(turn, name, args); return { text: result.content[0]!.text, failed: result.isError === true }; },
+    call: (name: string, args: object = {}) => callAs(turn, name, args),
+    looksUp: (name: string, args: object = {}) => callAs({ ...turn, onlyReads: true }, name, args),
+    lookUps: () => tools.lookUps(bot).map(({ name }) => name),
   };
 }
 
@@ -152,6 +155,35 @@ describe("running an action", () => {
     expect((await call("run_app_action", { app: "notes", action: "find_note", input: {} })).text).toContain("is signed out");
     expect(await call("connect_apps", { apps: [{ app: "slack" }] })).toMatchObject({ failed: true });
     expect(cards()).toEqual([]);
+  });
+});
+
+describe("looking something up during a call", () => {
+  it("runs only what reads, whatever the bot itself may do", async () => {
+    const w = world({ accounts: [account("g1", "gmail"), account("s1", "slack")] });
+    expect((await w.looksUp("run_app_action", { app: "gmail", action: "gmail_search_email", input: { subject: "boats" } })).failed).toBe(false);
+    expect(w.apps.ran).toHaveLength(1);
+    for (const [app, action] of [["gmail", "gmail_send_email"], ["gmail", "gmail_create_draft"], ["gmail", "custom_api_call"], ["slack", "send_channel_message"]]) {
+      expect(await w.looksUp("run_app_action", { app, action, input: {} })).toMatchObject({ failed: true });
+    }
+    expect(await w.looksUp("gmail_create_draft", { to: "ada@example.com", subject: "Hi", body: "Hi" })).toMatchObject({ failed: true });
+    expect(w.apps.ran).toHaveLength(1);
+  });
+
+  it("is offered the reading tools of connected apps once they are known, and never one that changes something", async () => {
+    const w = world({ accounts: [account("g1", "gmail"), account("c1", "googlecalendar")] });
+    w.lookUps();
+    await expect.poll(() => w.lookUps()).toContain("gmail_search_emails");
+    expect(w.lookUps()).toEqual(expect.arrayContaining(["find_app_actions", "read_app_action", "run_app_action", "googlecalendar_list_events"]));
+    expect(w.lookUps().filter((name) => /connect|create|update|send/.test(name))).toEqual([]);
+  });
+
+  it("puts no card in the chat for a signed-out account, and keeps no file", async () => {
+    const out = world({ accounts: [{ ...account("g1", "gmail"), needsReconnect: true }] });
+    expect(await out.looksUp("gmail_search_emails", {})).toMatchObject({ failed: true });
+    expect(out.messages).toEqual([]);
+    const files = world({ accounts: [account("g1", "gmail")], answer: () => ({ ok: true, output: { file: { $file: "f1" } }, files: [{ ref: "f1", name: "a.pdf", bytes: new Uint8Array(1) }] }) });
+    expect((await files.looksUp("gmail_read_email", { message_id: "m1" })).text).not.toContain("/kept/");
   });
 });
 

@@ -34,7 +34,7 @@ describe("Tako's own ElevenLabs agent", () => {
     expect(second).toEqual(first);
     expect(names()).toEqual(["Tako"]);
     expect(standIn.account.agents.get(first.agent!.id)).toMatchObject({ platform_settings: { auth: { enable_auth: true } } });
-    expect([...standIn.account.tools.values()].map(({ tool_config: { name } }) => name)).toEqual(["delegate", "check_on_work", "read_chat", "look_in_history", "look_at_commands", "look_at_edits", "keep_wishes", "end_call"]);
+    expect([...standIn.account.tools.values()].map(({ tool_config: { name } }) => name)).toEqual(["delegate", "look_up", "keep_wishes", "end_call"]);
   });
 
   it("leaves an agent of the same name alone, when it is made and when it is removed", async () => {
@@ -54,7 +54,7 @@ describe("Tako's own ElevenLabs agent", () => {
     const again = await agents.use({ whose: "tako" });
     expect(again.check).toEqual({ ok: true });
     expect(standIn.account.agents.size).toBe(1);
-    expect(standIn.account.tools.size).toBe(8);
+    expect(standIn.account.tools.size).toBe(4);
   });
 
   it("says it is outdated when it lacks a language, and is made again when asked for", async () => {

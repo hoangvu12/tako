@@ -28,6 +28,7 @@ import { BYTES_OF, voiceHereStandIn } from "../stand-in/voice-here.ts";
 import { startSpeakingStandIn, type SpeakingStandIn } from "../stand-in/speaking.ts";
 import { createThinkers } from "../thinking/thinkers.ts";
 import { createMixedCalls } from "./service.ts";
+import { CALL_LOOK_UPS } from "../look-ups/look-ups.ts";
 
 const FAKE_CLAUDE = fileURLToPath(new URL("../../testing/fake-claude-cli.ts", import.meta.url));
 const owner: RequestAuth = { kind: "loopback", scopes: ["admin", "client"] };
@@ -86,7 +87,7 @@ async function through(parts: PresetParts, { replies = [] as string[], keys = { 
     send: async ({ text }) => ({ kind: "started", messageId: `m${sent.push(text)}` }), respond: async () => ({ ok: true }),
     queued: () => false, waitsForAnotherBot: () => false, signedIn: () => true, personKey: () => undefined, activity: () => activity, broadcast: () => {}, service,
     settings: () => ({ readTypedReplies: true, idleMinutes: 5 }), voice: (_bot, { id }) => ({ voice: "", speed: 1, language: "auto", ...callSettingsFor(cfg, id, names), pause: "eager" }),
-    opening: () => ({ instructions: "You are Ada.", history: [], likely: ["en"] }), language: () => "en", lookUp: async ({ name }, { soFar }) => `${name}: ${soFar}`, speakable: (text) => [text],
+    opening: () => ({ instructions: "You are Ada.", lookUps: CALL_LOOK_UPS, history: [], likely: ["en"] }), language: () => "en", lookUp: async ({ name }, { soFar }) => `${name}: ${soFar}`, speakable: (text) => [text],
     gist: async (_bot, answer) => answer, writeTask: async () => null, callEnded: () => {}, words: { put: () => {} }, recordCall: () => {}, log: () => {},
   });
   calls.push(controller);

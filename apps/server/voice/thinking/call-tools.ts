@@ -8,7 +8,7 @@ import type { SelectableInstance } from "../../default-model-selection.ts";
 import type { ChatToolDefinition } from "../../drivers/chat-mcp-tools.ts";
 import type { McpAnswer } from "../../session-mcp.ts";
 import { hasFastMode } from "../../turn-route.ts";
-import type { CallTool } from "../job-tools.ts";
+import type { CallTool } from "../look-ups/contract.ts";
 import type { ThinkerEvent, ThinkerLine } from "./contract.ts";
 
 export const CALL_SERVER = "tako_voice_call";

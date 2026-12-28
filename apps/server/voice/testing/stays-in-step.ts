@@ -77,7 +77,7 @@ export const staysInStep = (service: Through) => describe.skipIf(process.platfor
       await pause(500);
       remote.person("the bot has answered already, don't you see it");
       if (canLookUp) {
-        expect(await remote.looksUp("read_chat")).toMatch(/\nYou: The Falcon weighs less than the Heron and costs a little more\.$/);
+        expect(await remote.looksUp("session_search", { query: "Falcon Heron" })).toContain("The [Falcon] weighs less than the [Heron] and costs a little more.");
         expect(await remote.looksUp()).toMatch(/^This chat: not working right now\..*The last result came/s);
       }
       await pause(5_000);
@@ -238,7 +238,7 @@ export const staysInStep = (service: Through) => describe.skipIf(process.platfor
       await expect.poll(() => timesHeard(remote, KEY_FACTS), { timeout: RESULT_HEARD_WITHIN_MS }).toBe(1);
       expect(remote.knows.join(" ")).not.toContain(WRITTEN);
       expect((await chat()).filter(({ role, text }) => role === "bot" && [WRITTEN, KEY_FACTS].includes(text ?? "")).map(({ text, via }) => [text, via])).toEqual([[WRITTEN, undefined], [KEY_FACTS, "call"]]);
-      if (canLookUp) expect(await remote.looksUp("read_chat")).toContain(`You: ${WRITTEN}`);
+      if (canLookUp) expect(await remote.looksUp("session_search", { since: "today" })).toContain(WRITTEN);
       rmSync(steers, { force: true });
     }, 60_000);
 

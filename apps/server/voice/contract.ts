@@ -2,6 +2,7 @@ import type { KeyedService, PresetNeed, SpeakingId } from "../../../packages/sha
 import type { KeyVerdict, ModelUse, PauseStep, RefusedModel, Speed, SpeedChoice, Voice, VoiceModel, VoiceServiceId } from "../../../packages/shared/voice-services.ts";
 import type { VoiceListId } from "../../../packages/shared/wire.ts";
 import type { FailedThinker } from "../../../packages/shared/live-call-wire.ts";
+import type { CallTool } from "./look-ups/contract.ts";
 import type { TypedInChat } from "./typed-in-chat.ts";
 import type { Wishes } from "./wishes.ts";
 
@@ -69,6 +70,7 @@ export interface OpenCall {
   /** Codes of the languages the person probably speaks, the likeliest first; for "auto". */
   likely: readonly string[];
   instructions: string;
+  lookUps: readonly CallTool[];
   history: ReadonlyArray<{ who: "person" | "bot"; text: string }>;
   picks: Picks;
   pause: PauseStep;

@@ -9,7 +9,7 @@ export const noArguments = z.object({}).strict();
 
 const isLeftOut = (value: unknown) => value === null || value === undefined || (typeof value === "string" && !value.trim());
 
-function fieldsOf(args: unknown): unknown {
+export function fieldsOf(args: unknown): Record<string, unknown> | undefined {
   if (isLeftOut(args)) return {};
   let sent = args;
   if (typeof args === "string") {

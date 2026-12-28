@@ -82,7 +82,7 @@ apps/web/src/lib/call/                 apps/server/voice/
   exactly that one again, or the person picks one of their own, which is only ever
   read: it must be private, let a call set its voice and instructions, and have a
   client tool named `delegate` that waits for an answer. Its voice can look things up too
-  with client tools named and set up like the rows of `apps/server/voice/look-ups/contract.ts`,
+  with a client tool set up like `LOOK_UP` in `apps/server/voice/job-tools.ts`,
   and stay silent when the agent's built-in `skip_turn` is on. The routes are in
   `apps/server/routes/elevenlabs-agent.ts`.
 - **The chosen language** goes to each service as that service writes it.
@@ -143,30 +143,39 @@ apps/web/src/lib/call/                 apps/server/voice/
   answered with where the work stands and the request to stay silent: Gemini gets the
   answer as `SILENT`, Grok gets no `response.create`, and Tako's ElevenLabs agent has the
   built-in `skip_turn` for it. Deepgram and an own agent without `skip_turn` have only the words.
-- **Looking up.** What the bot's computer already knows, the voice looks up itself during the
-  call, and the bot is not woken for it. `LOOK_UPS` in `apps/server/voice/look-ups/look-ups.ts` is
-  the one list: a row there reaches the voice's functions and its instructions on every service.
+- **Looking up.** The voice looks things up by itself during the call, and the bot is not woken
+  for it. What it can look up is the bot's own reading tools, answered by the same code with the
+  bot's identity, chats and limits. `LOOK_UP_AGENT_TOOL_NAMES` in `apps/server/agent-tool-policy.ts`
+  is the reviewed list: other bots, threads, earlier chats, saved facts, skills, routines, files,
+  the web and more. A reading tool added there reaches the voice too. The Email tools that read
+  and the actions of connected apps that only read come with it (`voice/look-ups/doors.ts`).
+  `voice/look-ups/bot-reads.ts` shortens the tools' descriptions, refuses every other name, leaves
+  out the fields with which a look-up would write a file or wait, gives up after eight seconds and
+  cuts an answer at 4,000 characters. Four look-ups are the call's own, because no tool has them:
 
   | Function | What the voice sees |
   |---|---|
-  | `check_on_work` | What runs now, in this chat, in other chats and in helpers, with the last step, what waits for the person, the last result of the call and the open tasks |
-  | `read_chat` | The last eight written messages of the chat, without cards, attachments or what was said on the call |
-  | `look_in_history` | Lines with the words asked for, from the bot's chats and its earlier calls |
+  | `check_on_work` | What this chat does now, its last step, what waits for the person, the last result of the call, the bot's open tasks and those closed in the last seven days, with the state of their pull requests |
+  | `look_in_earlier_calls` | Lines spoken on earlier calls with the words asked for |
   | `look_at_commands` | Commands and test runs, how they ended and what they printed last |
   | `look_at_edits` | Changed files with the changed lines, never a whole file |
 
-  A look-up reads only the chats the bot itself may recall. A group chat of a messenger app and
-  another bot's chats are never among them. On a call held in such a group's chat it reads that
-  chat alone, and no task of the bot. When the bot or some of its chats are on another computer,
-  only what this one holds is read, and the answer says so. Commands and changed files go back
-  seven days. After four look-ups with nothing said by the person the voice is asked to be silent.
-  A question that was looked up is not handed over as well, also when nothing was found: the
-  voice says that it has no record, and hands the job over when the person then asks for it.
-  With reading typed replies off, what was typed during the call and the answers to it are
-  left out; the answers to jobs from the call stay, and so do the commands run and files
-  changed for a typed job. What a look-up finds goes to the voice
-  service that holds the call. GPT-Live calls no functions: it gets the results and short
-  notes on the work as they come.
+  The person hears something while it looks: the call's text asks for one short sentence before
+  every look-up and hand-over. On a call from separate parts each of those functions also has a
+  required `say`, spoken at once when the reply has no words yet and taken out before the look-up
+  or job is handled (`voice/mixed/mixed-call.ts`). The voice leaves it empty for a person who
+  wants no talk while it works.
+
+  The voice decides itself when to look. After eight look-ups with nothing said by the person it is
+  asked to be silent. On a call held in a group chat it has only the call's own four, and they read
+  that chat alone. When the bot or some of its chats are on another computer, those four read only
+  what this one holds, and the answer says so. Commands and changed files go back seven days. With
+  reading typed replies off, what was typed during the call and the answers to it are left out; the
+  answers to jobs from the call stay, and so do the commands run and files changed for a typed job.
+  What a look-up finds goes to the voice service that holds the call. ElevenLabs keeps functions in
+  the person's account, so Tako's agent there has one, `look_up`, and each call brings the list in
+  its instructions. GPT-Live calls no functions: it gets the results and short notes on the work as
+  they come.
 - **Staying silent.** When nothing is wanted from the voice (the person talks to someone else
   or thinks aloud, or there is only noise), it ends its turn without a word: with
   `keep_quiet`, answered the same way as a refused hand-over, and at ElevenLabs with the
@@ -258,7 +267,7 @@ apps/web/src/lib/call/                 apps/server/voice/
   only (`GET /api/voice/call/:id/words`), and deleted with the chat. A result that went
   to the call alone and was not heard to the end is kept there whole, marked as not heard. The bot's AI reads none
   of it, only the jobs and the last lines it is woken with. On a later call with the same bot the
-  voice can search it (`look_in_history`), and the lines found go to the voice service of that call.
+  voice can search it (`look_in_earlier_calls`), and the lines found go to the voice service of that call.
 - **Talking over the voice** silences the page at once. The page reports how many
   milliseconds came out of the speaker, and the voice's words are cut to match. For
   a cut while sound is still arriving the kept words are an estimate.

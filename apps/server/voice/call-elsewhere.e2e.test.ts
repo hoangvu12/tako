@@ -131,10 +131,9 @@ posixOnly("a call to a bot on another computer", () => {
     line.finishTalking("thanks", { say: "You are welcome." });
     await page.hearsToTheEnd("You are welcome.");
     line.person("did the answer come yet");
-    expect(await line.looksUp("read_chat")).toMatch(/\nYou: Six times seven is 42\.$/);
+    expect(await line.looksUp("session_search", { query: "six seven" })).toContain("[Six] times [seven] is 42.");
     expect(await line.looksUp()).toMatch(/^This chat: not working right now\..*The last result came/s);
     expect(await line.looksUp("look_at_commands")).toMatch(/echo hi\n  started .*ended well/);
-    expect(await line.looksUp("look_in_history", { words: "six seven" })).toContain("Six times seven is 42.");
 
     expect((await api(here, "POST", `bots/${bot.id}/messages`, { text: "https://example.com/spring", sendId: `typed-${bot.id}` })).body).toMatchObject({ ok: true });
     await line.asksToSay("https://example.com/spring");

@@ -140,6 +140,7 @@ export function createEmailHost(deps: EmailHostDeps) {
 
   return {
     mounts,
+    lookUps: (bot: EmailBot): EmailTool[] => mounts(bot) ? EMAIL_TOOLS.filter(({ name }) => isEmailRead(name) && emailAccess(bot, name).ok) : [],
 
     async sendApproved(email: CardEmail, files: MailFile[]): Promise<MailOutcome> {
       const bot = deps.bot(email.botId, email.threadId);

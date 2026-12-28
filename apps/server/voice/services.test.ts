@@ -62,22 +62,22 @@ describe("the language of a call", () => {
     expect(Object.fromEntries(tools())).toEqual({ ...asMade, [ownTool]: "as it was" });
   });
 
-  it("gives a Tako agent made before the voice could look things up that tool, and takes it away with the agent", async () => {
-    const { standIn, service, agents } = await elevenLabsWithItsAgent(), [agent] = [...standIn.account.agents.values()] as [Message];
-    const lookUp = [...standIn.account.tools].find(([, tool]) => tool.tool_config.name === "check_on_work")![0];
-    standIn.account.tools.delete(lookUp);
-    agent.conversation_config.agent.prompt.tool_ids = agent.conversation_config.agent.prompt.tool_ids.filter((id: string) => id !== lookUp);
+  it("gives a Tako agent of an earlier version the one tool to look things up with in place of its old ones, and takes all away with the agent", async () => {
+    const { standIn, service, agents } = await elevenLabsWithItsAgent();
+    const [, lookUp] = [...standIn.account.tools].find(([, tool]) => tool.tool_config.name === "look_up")!;
+    lookUp.tool_config.name = "read_chat";
     await call({ standIn, service });
     const now = [...standIn.account.agents.values()][0]!.conversation_config.agent.prompt.tool_ids.map((id: string) => standIn.account.tools.get(id)?.tool_config.name);
-    expect(now.sort()).toEqual(["check_on_work", "delegate", "end_call", "keep_wishes", "look_at_commands", "look_at_edits", "look_in_history", "read_chat"]);
+    expect(now.sort()).toEqual(["delegate", "end_call", "keep_wishes", "look_up"]);
+    expect([...standIn.account.tools.values()].map((tool) => tool.tool_config.name)).not.toContain("read_chat");
     await agents.removeTako();
     expect([standIn.account.agents.size, standIn.account.tools.size]).toEqual([0, 0]);
   });
 
   it("leaves a tool its owner put on Tako's ElevenLabs agent as it is, also when the agent goes", async () => {
     const { standIn, service, agents } = await elevenLabsWithItsAgent(), [agent] = [...standIn.account.agents.values()] as [Message];
-    const theirs = { tool_config: { type: "client", name: "check_on_work", description: "mine", expects_response: true } }, { prompt } = agent.conversation_config.agent;
-    const ours = prompt.tool_ids.find((id: string) => standIn.account.tools.get(id)!.tool_config.name === "check_on_work");
+    const theirs = { tool_config: { type: "client", name: "look_up", description: "mine", expects_response: true } }, { prompt } = agent.conversation_config.agent;
+    const ours = prompt.tool_ids.find((id: string) => standIn.account.tools.get(id)!.tool_config.name === "look_up");
     standIn.account.tools.set("theirs", theirs);
     prompt.tool_ids = [...prompt.tool_ids.filter((id: string) => id !== ours), "theirs"];
     await call({ standIn, service });
@@ -96,10 +96,10 @@ describe("the language of a call", () => {
   it("tells an own ElevenLabs agent of looking things up only when its owner gave it the tool", async () => {
     const standIn = await using(startElevenLabsStandIn()), id = addOwnAgent(standIn.account, "Reception");
     const service = serviceAt("elevenlabs", standIn, { whose: "own", id, setsSpeed: true, madeTools: [] });
-    expect((await call({ standIn, service })).remote.openingInstructions).not.toContain("check_on_work");
-    standIn.account.tools.set("own_look", { tool_config: { type: "client", name: "check_on_work", expects_response: true } });
+    expect((await call({ standIn, service })).remote.openingInstructions).not.toContain("look_up");
+    standIn.account.tools.set("own_look", { tool_config: { type: "client", name: "look_up", expects_response: true } });
     standIn.account.agents.get(id)!.conversation_config.agent.prompt.tool_ids.push("own_look");
-    expect((await call({ standIn, service })).remote.openingInstructions).toContain("check_on_work");
+    expect((await call({ standIn, service })).remote.openingInstructions).toContain("look_up");
   });
 
   it.each([["pt-PT", "pt-br"], ["de", "de"], ["en", "en"]])("goes to an own ElevenLabs agent as its owner set it up: %s as %s", async (language, form) => {

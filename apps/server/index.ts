@@ -222,7 +222,7 @@ import {
 import * as tts from "./tts/index.ts";
 import { CallController } from "./voice/controller.ts"; import { serveCallSound } from "./voice/calls-elsewhere.ts"; import { CallSignedOutError } from "./voice/call-errors.ts"; import { callHistory, callInstructions, TASK_NOTE, TASK_NOTE_WITHOUT_SENDS } from "./voice/opening.ts"; import { writeMissingTask } from "./voice/call-task.ts"; import { createAfterCall } from "./voice/after-call.ts"; import { likelyLanguages } from "./voice/likely-languages.ts";
 import { createCallServices, elevenLabsApi, voiceTrace } from "./voice/registry.ts"; import { heardOnThisComputer } from "./voice/languages.ts"; import { agentInUse, createElevenLabsAgents } from "./voice/elevenlabs-agents.ts"; import { createElevenLabsAgentRoutes } from "./routes/elevenlabs-agent.ts"; import { callMixOf, callServiceOf, callSettingsFor, dictationHearsOf, isSetUp, lacksAgent, ownAgent, picksWithWhatDictationHears, serviceKey, serviceKeyHint, serviceKeyIsAway, speaksOnCalls, speedFor, voiceSettingsFor, choosing, withoutLocalVoice, withPicks, wordsFor } from "./voice/settings.ts"; import { readPickedLists, shelfOf, type Shelves } from "./voice/models.ts";
-import { createVoicePresetRoutes } from "./routes/voice-presets.ts"; import { createVoiceSampleRoute } from "./routes/voice-samples.ts"; import { saysSamplesHere } from "./voice/samples/on-computer.ts"; import { createCallVoiceRoutes } from "./routes/call-voice.ts"; import { createThinkers } from "./voice/thinking/thinkers.ts"; import { thinksWithoutPick } from "./voice/thinking/without-pick.ts"; import type { VoiceConfig } from "./voice/config.ts"; import { createCallWords } from "./voice/call-words.ts"; import { createLookUps } from "./voice/look-ups/look-ups.ts"; import { callUsage } from "./voice/thinking/call-usage.ts"; import { createMixedCalls } from "./voice/mixed/service.ts"; import { createSpeakingServices } from "./voice/speaking/registry.ts"; import { phononOn } from "./voice/speaking/phonon.ts"; import { gistOf } from "./voice/gist.ts"; import { createSoundSocket } from "./voice/sound-socket.ts";
+import { createVoicePresetRoutes } from "./routes/voice-presets.ts"; import { createVoiceSampleRoute } from "./routes/voice-samples.ts"; import { saysSamplesHere } from "./voice/samples/on-computer.ts"; import { createCallVoiceRoutes } from "./routes/call-voice.ts"; import { createThinkers } from "./voice/thinking/thinkers.ts"; import { thinksWithoutPick } from "./voice/thinking/without-pick.ts"; import type { VoiceConfig } from "./voice/config.ts"; import { createCallWords } from "./voice/call-words.ts"; import { APPS_SERVER } from "../../packages/shared/own-apps.ts"; import { EMAIL_MCP_SERVER } from "../../packages/shared/email.ts"; import { createBotReads } from "./voice/look-ups/bot-reads.ts"; import { agentsDoor, servedDoor } from "./voice/look-ups/doors.ts"; import { createLookUps, type CallLookingUp } from "./voice/look-ups/look-ups.ts"; import { callUsage } from "./voice/thinking/call-usage.ts"; import { createMixedCalls } from "./voice/mixed/service.ts"; import { createSpeakingServices } from "./voice/speaking/registry.ts"; import { phononOn } from "./voice/speaking/phonon.ts"; import { gistOf } from "./voice/gist.ts"; import { createSoundSocket } from "./voice/sound-socket.ts";
 import { createDictationServices } from "./voice/dictation/registry.ts"; import { createDictationRoute } from "./voice/dictation/route.ts"; import { modelUsedHere } from "./voice/presets/models-here.ts"; import { MODEL_USES } from "../../packages/shared/voice-services.ts";
 import { recordLiveCall, lineViaFields, titleLiveCall } from "./live-call-record.ts";
 import { narrateTool, toUtterances } from "./tts/speech-text.ts";
@@ -626,7 +626,8 @@ function threadPersonKey(threadId: string): string | undefined {
 }
 
 /** From the harness's own records, never from model text. */
-function turnOrigin(capability: Pick<InternalCapability, "threadId" | "generation" | "handoffId" | "externalRuntime">): WorkOrigin {
+function turnOrigin(capability: Pick<InternalCapability, "threadId" | "generation" | "handoffId" | "externalRuntime" | "onCall">): WorkOrigin {
+  if (capability.onCall) return { kind: "user", request: "A question on a voice call." };
   if (capability.externalRuntime) return OUTSIDE;
   if (capability.handoffId) {
     const node = coordinator.node(capability.handoffId);
@@ -890,6 +891,7 @@ type InternalCapability = {
   appToolNames?: "dotted" | "plain";
   script?: ScriptTurn;
   scriptRun?: ScriptRun;
+  onCall?: Pick<CallLookingUp, "callId" | "mayKnow">;
 };
 const MAX_ATTACHED_FILES_PER_TURN = 10;
 const MAX_CREATED_BOTS_PER_TURN = 4;
@@ -897,6 +899,7 @@ const MAX_CREATED_BOT_INSTRUCTIONS = 4_000;
 // Only an orphan backstop: normal terminal paths revoke a capability synchronously.
 const INTERNAL_CAPABILITY_ORPHAN_MS = 30 * 24 * 60 * 60_000;
 const internalCapabilities = new Map<string, InternalCapability>();
+const callLookUpPasses = new Map<string, InternalCapability>();
 const activeInternalGenerationByThread = new Map<string, string>();
 const internalGenerationByProviderTurn = new ProviderTurnGenerationRegistry();
 const computerSelectionTurns = new Map<string, {
@@ -915,6 +918,7 @@ const turnComputers = new Map<string, {
 const toolsOfTurn = ({ threadId, generation }: TurnOwner) => { const tools = turnComputers.get(threadId); return tools?.generation === generation ? tools : undefined; };
 // Standing bearer tokens for bots running outside this server (external-runtimes.json, mode 600): peer comms on one thread only; missing bindings fail closed.
 const EXTERNAL_RUNTIME_GENERATION = "external-runtime";
+const CALL_LOOK_UP_GENERATION = "call-look-up";
 const EXTERNAL_RUNTIMES_FILE = join(DATA_DIR, "external-runtimes.json");
 function externalRuntimeMayCall(method: string, path: string): boolean {
   if (method === "GET") return path === "/api/internal/agents" || path === "/api/internal/assignment-status";
@@ -1057,9 +1061,10 @@ function revokeInternalCapabilityForProviderEvent(event: RuntimeEvent): void {
 /** Constant-time comparisons, so the check does not leak a matching prefix length. */
 function authorizedInternalCapability(header: string | string[] | undefined): InternalCapability | null {
   const got = Buffer.from(Array.isArray(header) ? "" : (header ?? ""));
-  for (const [token, capability] of internalCapabilities) {
+  for (const [token, capability] of [...internalCapabilities, ...callLookUpPasses]) {
     if (!internalCapabilityIsActive(capability)) {
       internalCapabilities.delete(token);
+      callLookUpPasses.delete(token);
       continue;
     }
     const expected = Buffer.from(`Bearer ${token}`);
@@ -1078,6 +1083,7 @@ function internalCapabilityIsActive(capability: InternalCapability): boolean {
       capability.externalRuntime.threadId === capability.threadId &&
       externalRuntimeIsActive(EXTERNAL_RUNTIMES_FILE, capability.externalRuntime, id => store.ownBot(id)));
   }
+  if (capability.onCall) return calls.current()?.callId === capability.onCall.callId;
   const switching = computerSelectionTurns.get(capability.threadId);
   if ((capability.kind === "computer" || capability.kind === "browser") &&
       switching?.generation === capability.generation && switching.selected) return false;
@@ -1098,6 +1104,10 @@ function internalCapabilityIsActive(capability: InternalCapability): boolean {
 const MAX_COMMS_DEPTH = 1;
 const MAX_WORKSPACE_BOTS = 100;
 
+// Only advertises the tools; the routes behind them refuse regardless.
+const agentsHostFor = (speaking: BotRecord | null) => ({ skillAuthoring: skillAuthoringEnabled(cfg),
+    voiceNotes: tts.voiceReady(cfg, speaking?.voice) && speaking?.voiceNotes !== false, x: true, research: researchCredential(cfg.treg?.key) !== null, devices: deviceLink.devices().length > 1, browser: builtInBrowserEnabled(cfg) });
+
 function agentsIntegration(
   botId: string,
   threadId: string,
@@ -1109,11 +1119,8 @@ function agentsIntegration(
   engine?: string,
   scripts = false,
 ) {
-  const bot = store.bot(botId), speaking = botForThread(botId, threadId) ?? bot;
-  // Only advertises the tools; the routes behind them refuse regardless.
-  const host = { skillAuthoring: skillAuthoringEnabled(cfg),
-    voiceNotes: tts.voiceReady(cfg, speaking?.voice) && speaking?.voiceNotes !== false, x: true, research: researchCredential(cfg.treg?.key) !== null, devices: deviceLink.devices().length > 1, browser: builtInBrowserEnabled(cfg) };
-  return { ...agentsProxyLaunch(), env: agentsServerEnv({ threadId, bot: speaking ?? { id: botId }, opened: openedThread(threadId), host, engine, scripts },
+  const speaking = botForThread(botId, threadId) ?? store.bot(botId);
+  return { ...agentsProxyLaunch(), env: agentsServerEnv({ threadId, bot: speaking ?? { id: botId }, opened: openedThread(threadId), host: agentsHostFor(speaking), engine, scripts },
     { generation, depth, skillAuthoring, handoffId, ...(hostFiles ? { deliversSavedFiles: true } : {}) },
     (turn) => mintInternalCapability({ botId, threadId, kind: "agents", createdBots: 0, ...turn }), `http://127.0.0.1:${PORT}`) };
 }
@@ -8850,6 +8857,30 @@ const mixedCallFor = createMixedCalls({
   language: callLanguageOf, computer: () => thisDevice().name, engines: describeInstances, modelWithoutPick: thinksUnpicked,
   thinkers, usageOf: (botId) => { const { callId } = calls.current()!; return (engine) => callUsage({ callId, bot: { id: botId, name: calledBot(botId)?.name ?? "" }, engine, book: bookTurnUsage }); }, ...voiceTrace(),
 });
+const callLookUps = createLookUps({
+  visibleThreads: ({ botId, threadId: called }) => {
+    const bot = store.bot(botId), visible = new Set(!threadReadable(called) ? [called] : bot ? recallThreads(bot) : []);
+    return bot ? (wireBot(bot).tasks ?? []).filter(({ threadId }) => visible.has(threadId)) : [];
+  },
+  visibleTasks: ({ botId, threadId }) => threadReadable(threadId) ? botTasks(botId) : [],
+  isAllHere: ({ botId, threadId }) => !threadReadable(threadId) || (runsHere(botId) && !remoteThreads.families.started.some(({ parent }) => parent.botId === botId)),
+  path: (threadId) => store.activePath(threadId),
+  callWords, commandOutput: runningCommands.output, savedOutput: savedOutputText, pullRequest, now: Date.now,
+}, createBotReads(({ botId, threadId }) => {
+  const bot = botWithLimitsHere(botId, threadId);
+  if (!bot || !threadReadable(threadId)) return [];
+  const { toolScope: scope } = remoteThreads.limitsOf(bot, threadId), speaking = botForThread(botId, threadId) ?? bot, skillAuthoring = skillAuthoringEnabled(cfg), turn = { generation: CALL_LOOK_UP_GENERATION, depth: 0, skillAuthoring };
+  const envWith = (token: string) => agentsServerEnv({ threadId, bot: speaking, opened: openedThread(threadId), host: agentsHostFor(speaking) }, turn, () => token, `http://127.0.0.1:${PORT}`);
+  return [
+    agentsDoor<CallLookingUp>({ env: envWith(""), scope, pass: ({ callId, mayKnow }) => {
+      const token = randomBytes(24).toString("hex");
+      callLookUpPasses.set(token, { botId, threadId, ...turn, kind: "agents", createdBots: 0, orphanExpiresAt: Number.MAX_SAFE_INTEGER, onCall: { callId, mayKnow } });
+      return { env: envWith(token), end: () => { callLookUpPasses.delete(token); } };
+    } }),
+    ...(bot.composio !== false && appsHost.available() ? [servedDoor({ server: APPS_SERVER, scope, tools: appsHost.lookUps(bot) }, (request, signal) => appsHost.handle(request, { botId, threadId, active: () => !signal.aborted, drafts: new Set(), onlyReads: true }, "plain"))] : []),
+    servedDoor({ server: EMAIL_MCP_SERVER, scope, tools: emailHost.lookUps(bot) }, (request, signal) => emailHost.handle(request, { botId, threadId }, () => signal.throwIfAborted())),
+  ];
+}));
 const namesToHear = () => [cfg.profile?.name, ...store.bots.map(({ name }) => name)];
 const calls = new CallController({
   store,
@@ -8904,20 +8935,11 @@ const calls = new CallController({
     const language = callLanguageOf(botId);
     return { voice, language, speed: speedFor(bot?.voiceSpeed, service.speeds({ language, voice })), ...callSettingsFor(cfg, service.id, namesToHear()) };
   },
-  lookUp: createLookUps({
-    visibleThreads: ({ botId, threadId: called }) => {
-      const bot = store.bot(botId), visible = new Set(!threadReadable(called) ? [called] : bot ? recallThreads(bot) : []);
-      return bot ? (wireBot(bot).tasks ?? []).filter(({ threadId }) => visible.has(threadId)) : [];
-    },
-    visibleTasks: ({ botId, threadId }) => threadReadable(threadId) ? botTasks(botId) : [],
-    isAllHere: ({ botId, threadId }) => !threadReadable(threadId) || (runsHere(botId) && !remoteThreads.families.started.some(({ parent }) => parent.botId === botId)),
-    path: (threadId) => store.activePath(threadId),
-    callWords, commandOutput: runningCommands.output, savedOutput: savedOutputText, pullRequest, now: Date.now,
-  }),
+  lookUp: callLookUps.answer,
   opening: (botId, threadId) => {
     const bot = calledBot(botId), chat = store.activePath(threadId);
     return {
-      instructions: callInstructions({ name: store.bot(botId)?.name ?? "", title: bot?.title, description: bot?.description }), history: callHistory(chat),
+      instructions: callInstructions({ name: store.bot(botId)?.name ?? "", title: bot?.title, description: bot?.description }, threadId), history: callHistory(chat), lookUps: callLookUps.tools({ botId, threadId }),
       likely: likelyLanguages(chat, [threadLanguage(threadId), Intl.DateTimeFormat().resolvedOptions().locale]),
     };
   },
@@ -9404,7 +9426,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         try { requireActiveInternalCapability(); return opened; }
         catch (error) { await opened.handle.close(); throw error; }
       };
-      if (await internalToolRoutes({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, folders: botFolders, openAttachment }) !== PASS || await checklistRoutes({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await computers.choice({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, whyNoComputer: () => whyNoComputer(internalCapability), hasTools: toolsOfTurn(internalCapability) !== undefined, moveNow: (surface) => moveTurn(internalCapability, surface), moveAfterTurn: (surface) => selectTurnPlace(internalCapability, surface) }) !== PASS || await takoManage.internal({ method, path, res, json, readBody: readInternalBody }) !== PASS || await takoActions.internal({ method, path, res, json, bot: internalSender, threadId: internalCapability.threadId, generation: internalCapability.generation, readBody: readInternalBody, mode: decidingTurn(internalCapability).mode, ask: askPerson, holdForScriptEnd, withStoredAvatar: (auth, input) => withStoredAvatar(auth, { threadId: internalCapability.threadId, saveFile: (file) => saveTurnFile(internalCapability, internalSender.id, file) }, input) }) !== PASS || await botReactions({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await purchaseRoutes({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, browserSession: browserSessionOf(internalCapability), active: () => internalCapabilityIsActive(internalCapability) }) !== PASS || await documentRoutes.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await designs.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, folders: botFolders, openAttachment, active: () => internalCapabilityIsActive(internalCapability), authored: (id) => handoffs.authored(internalCapability.threadId, internalCapability.generation, id), ask: askPerson }) !== PASS || await waitRoutes({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, ...waitTurnChecks(internalCapability, internalSender) }) !== PASS || await jobs.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, folders: botFolders, personWords: () => typedHere(store.activePath(internalCapability.threadId)).words, started: (jobId) => turnWorkers.started(internalCapability.threadId, internalCapability.generation, { kind: "job", botId: internalSender.id, jobId }) }) !== PASS || await messagePerson({ inbox: placeInbox, hold: outboundHold, store }, { method, path, res, json, bot: internalSender, threadId: internalCapability.threadId, readBody: readInternalBody, active: () => internalCapabilityIsActive(internalCapability) }) !== PASS ||await appSettings.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await botSkillManage.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await messengerHost.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS) return;
+      if (await internalToolRoutes({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, isLookUpOnCall: internalCapability.onCall !== undefined, readBody: readInternalBody, folders: botFolders, openAttachment }) !== PASS || await checklistRoutes({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await computers.choice({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, whyNoComputer: () => whyNoComputer(internalCapability), hasTools: toolsOfTurn(internalCapability) !== undefined, moveNow: (surface) => moveTurn(internalCapability, surface), moveAfterTurn: (surface) => selectTurnPlace(internalCapability, surface) }) !== PASS || await takoManage.internal({ method, path, res, json, readBody: readInternalBody }) !== PASS || await takoActions.internal({ method, path, res, json, bot: internalSender, threadId: internalCapability.threadId, generation: internalCapability.generation, readBody: readInternalBody, mode: decidingTurn(internalCapability).mode, ask: askPerson, holdForScriptEnd, withStoredAvatar: (auth, input) => withStoredAvatar(auth, { threadId: internalCapability.threadId, saveFile: (file) => saveTurnFile(internalCapability, internalSender.id, file) }, input) }) !== PASS || await botReactions({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await purchaseRoutes({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, browserSession: browserSessionOf(internalCapability), active: () => internalCapabilityIsActive(internalCapability) }) !== PASS || await documentRoutes.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await designs.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, folders: botFolders, openAttachment, active: () => internalCapabilityIsActive(internalCapability), authored: (id) => handoffs.authored(internalCapability.threadId, internalCapability.generation, id), ask: askPerson }) !== PASS || await waitRoutes({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, ...waitTurnChecks(internalCapability, internalSender) }) !== PASS || await jobs.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, folders: botFolders, personWords: () => typedHere(store.activePath(internalCapability.threadId)).words, started: (jobId) => turnWorkers.started(internalCapability.threadId, internalCapability.generation, { kind: "job", botId: internalSender.id, jobId }) }) !== PASS || await messagePerson({ inbox: placeInbox, hold: outboundHold, store }, { method, path, res, json, bot: internalSender, threadId: internalCapability.threadId, readBody: readInternalBody, active: () => internalCapabilityIsActive(internalCapability) }) !== PASS ||await appSettings.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await botSkillManage.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await messengerHost.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS) return;
       if (path === "/api/internal/computer/select" && (method === "GET" || method === "POST")) {
         const source = computerSelectionTurns.get(internalCapability.threadId);
         const bot = store.projectBotForTask(internalSender.id, internalCapability.threadId);
@@ -9765,6 +9787,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
           tool: "delete_bot", summary: proposed.detail, decision: "auto-approved", source: proposed.appliedBy });
         return json(res, 201, proposed);
       }
+      const mayTellCall = (threadId: string, messageId: string) => !internalCapability.onCall || threadId !== internalCapability.threadId || store.messagesFor(threadId).some((message) => message.id === messageId && internalCapability.onCall!.mayKnow(message));
       // session_search searches the calling bot's own threads; another bot's only through crossReadRefusal.
       const otherChats = (from: BotRecord) => crossReadTarget(url.searchParams.get("bot"), from, { bots: [...botsHere(), ...teammates.elsewhere()], turn: crossReadTurn(from, internalCapability) });
       if (method === "GET" && path === "/api/internal/session-search") {
@@ -9796,7 +9819,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         if (other) { const found = await otherBotChats(other.bot, { kind: "messages", q, range, limit }); return json(res, found.status, found.body); }
         const ownThreads = recallThreads(from);
         const found = q ? searchOwnMessages(q, ownThreads, limit, range) : recentMessages(ownThreads, range ?? {}, limit);
-        return json(res, 200, { hits: found.map((hit) => ({ ...hit, task: store.taskByThread(from.id, hit.threadId)?.title, current: hit.threadId === fromThreadId })) });
+        return json(res, 200, { hits: found.filter((hit) => mayTellCall(hit.threadId, hit.messageId)).map((hit) => ({ ...hit, task: store.taskByThread(from.id, hit.threadId)?.title, current: hit.threadId === fromThreadId })) });
       }
       // Reading one message: an id from another bot's thread reads as missing, not forbidden, so the id space leaks nothing.
       if (method === "GET" && path === "/api/internal/session-read") {
@@ -9811,9 +9834,9 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         const messageId = String(url.searchParams.get("messageId") ?? "").trim();
         if (!threadId) return json(res, 400, { error: "threadId is required" });
         const other = otherChats(from); if (other && "error" in other) return json(res, other.status, { error: other.error });
-        if (!messageId) { const page = other ? await otherBotChats(other.bot, { kind: "page", threadId, params: url.searchParams.toString() }) : pastChats.read({ botId: from.id, fromThreadId, threadId, other: null, recall: () => recallThreads(from), params: url.searchParams }); return json(res, page.status, page.body); }
+        if (!messageId) { const page = other ? await otherBotChats(other.bot, { kind: "page", threadId, params: url.searchParams.toString() }) : pastChats.read({ botId: from.id, fromThreadId, threadId, other: null, recall: () => recallThreads(from), params: url.searchParams, mayShow: ({ id }) => mayTellCall(threadId, id) }); return json(res, page.status, page.body); }
         if (other) { const read = await otherBotChats(other.bot, { kind: "message", threadId, messageId }); return json(res, read.status, read.body); }
-        const message = recallThreads(from).includes(threadId) ? readMessageText(threadId, messageId) : null;
+        const message = recallThreads(from).includes(threadId) && mayTellCall(threadId, messageId) ? readMessageText(threadId, messageId) : null;
         if (!message) return json(res, 404, { error: "no such message in your conversations" });
         return json(res, 200, {
           ...message,
@@ -9929,7 +9952,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
               for (const lane of lanes.values()) coordinator.poll(lane);
             }
             const current = coordinator.status(id) ?? status;
-            const report = EXTERNAL ? undefined : coordinator.takeReport(id);
+            const report = EXTERNAL || internalCapability.onCall ? undefined : coordinator.takeReport(id);
             return json(res, 200, { assignment: shape(current.assignment), children: current.children.map(shape), inbox: current.inbox, ...(report ? { report } : {}) });
           }
           await new Promise((wake) => setTimeout(wake, 500));

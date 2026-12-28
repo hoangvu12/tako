@@ -6,7 +6,7 @@ import type { TurnImageInput } from "../contracts.ts";
 import { listVoices } from "../tts/gemini.ts";
 import { ModelRefused, type KeyedCallService, type CloseReason, type ListedModel, type OpenCall, type PauseStep, type Voice } from "./contract.ts";
 import { geminiAnswering, takesWords } from "./gemini-models.ts";
-import { briefOf, CALL_TOOLS, noteOf } from "./job-tools.ts";
+import { briefOf, callTools, noteOf } from "./job-tools.ts";
 import { codeForCall, GEMINI_LANGUAGES } from "./languages.ts";
 import { modelToUse } from "./models.ts";
 import { RelayLine, type LineEars, type TellVoice, type ToolAnswer } from "./relay-line.ts";
@@ -59,7 +59,7 @@ function setupFor(input: OpenCall, model: string) {
       speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: input.voice || FIRST_VOICE } }, ...(spoken ? { languageCode: spoken } : {}) },
     },
     systemInstruction: { parts: [{ text: briefOf(input) }] },
-    tools: [{ functionDeclarations: CALL_TOOLS.map((tool) => ({ ...tool, behavior: "NON_BLOCKING" })) }],
+    tools: [{ functionDeclarations: callTools(input.lookUps).map((tool) => ({ ...tool, behavior: "NON_BLOCKING" })) }],
     ...(pause ? { realtimeInputConfig: { automaticActivityDetection: pause } } : {}),
     inputAudioTranscription: takesWords(model) && input.words.length ? { customVocabulary: input.words } : {},
     outputAudioTranscription: {},

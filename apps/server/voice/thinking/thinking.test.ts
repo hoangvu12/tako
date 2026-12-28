@@ -18,7 +18,8 @@ import { serveSessionRoutes } from "../../testing/session-routes.ts";
 import { firstWordsAfterMs, hearOn, isAlive, talkOverOn } from "../../testing/thinker-line.ts";
 import { appendUsage, flushUsageLedger, readUsage, summarizeUsage } from "../../usage-ledger.ts";
 import { createTraceService } from "../../usage-trace/service.ts";
-import { CALL_TOOLS } from "../job-tools.ts";
+import { callTools } from "../job-tools.ts";
+import { CALL_LOOK_UPS } from "../look-ups/look-ups.ts";
 import { callUsage } from "./call-usage.ts";
 import { chatThinker } from "./chat-service.ts";
 import type { ThinkerEvent, ThinkerLine } from "./contract.ts";
@@ -26,6 +27,7 @@ import { engineThinker } from "./engine-session.ts";
 
 const FAKE_CLAUDE = fileURLToPath(new URL("../../testing/fake-claude-cli.ts", import.meta.url));
 const FAKE_CODEX = fileURLToPath(new URL("../../testing/fake-codex-on-call.ts", import.meta.url));
+const CALL_TOOLS = callTools(CALL_LOOK_UPS);
 const OPEN = { instructions: "You are on a call. Be brief.", tools: CALL_TOOLS };
 const LONG = "one two three four five six seven eight nine ten ".repeat(20);
 const WARM_UP_REQUESTS = 2;

@@ -3,6 +3,7 @@ import { afterEach, expect } from "vite-plus/test";
 import type { VoiceServiceId } from "../../../../packages/shared/voice-services.ts";
 import { CallResults } from "../call-results.ts";
 import type { VoiceConfig } from "../config.ts";
+import { CALL_LOOK_UPS } from "../look-ups/look-ups.ts";
 import type { CallService, OpenCall, SayUpdate, ServiceEvent } from "../contract.ts";
 import { agentInUse, createElevenLabsAgents, type AgentInUse } from "../elevenlabs-agents.ts";
 import { ELEVENLABS_LANGUAGES, FLUX_LANGUAGES, GEMINI_LANGUAGES, XAI_LANGUAGES } from "../languages.ts";
@@ -75,7 +76,7 @@ export const CHATTER: Record<CallWay, Message> = {
 
 export const asked = (service: CallService, more: Partial<OpenCall> = {}): OpenCall => ({
   key: STAND_IN_KEYS.good, voice: "", speed: service.speeds({ language: "auto", voice: "" }).kind === "words" ? "normal" : 1, language: "auto", likely: [],
-  instructions: "You are Ada.", history: [{ who: "person", text: "Check the release notes" }, { who: "bot", text: "Done: two fixes." }],
+  instructions: "You are Ada.", lookUps: CALL_LOOK_UPS, history: [{ who: "person", text: "Check the release notes" }, { who: "bot", text: "Done: two fixes." }],
   picks: {}, pause: "normal", words: [],
   ...(service.sound === "direct" ? { offer: OFFER } : {}), ...more,
 });

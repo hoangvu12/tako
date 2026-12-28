@@ -6,7 +6,7 @@ import { createXResearchInternalRoutes, type XResearchDeps } from "./x-research.
 
 export function createInternalToolRoutes(deps: { xResearch: XResearchDeps; notifications: LiveNotificationsDeps; engineLimits: EngineLimitsDeps }) {
   const routes = [createXResearchInternalRoutes(deps.xResearch), documentTextRoute, createTakoNotificationRoutes(deps.notifications), createEngineLimitsRoutes(deps.engineLimits)];
-  return async (ctx: DocumentTextContext & { botId: string; threadId: string }): Promise<typeof PASS | void> => {
+  return async (ctx: DocumentTextContext & { botId: string; threadId: string; isLookUpOnCall: boolean }): Promise<typeof PASS | void> => {
     for (const route of routes) if (await route(ctx) !== PASS) return;
     return PASS;
   };

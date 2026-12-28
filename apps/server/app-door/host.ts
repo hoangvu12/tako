@@ -95,6 +95,7 @@ export function createAppsHost(deps: AppsHostDeps) {
     mayRead: door.mayRead,
     withAccountNow: door.withAccountNow,
     connectedApps,
+    lookUps: tools.lookUps,
     markCardsConnected: cards.connected,
     available: () => actions.apps().length > 0,
     async mount({ token, bot, names }: { token: string; bot: DoorBot; names: PlainNames }): Promise<{ command: string; args: string[]; env: Record<string, string> }> {

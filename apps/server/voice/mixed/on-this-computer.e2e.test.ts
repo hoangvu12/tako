@@ -27,6 +27,7 @@ import { phononOn } from "../speaking/phonon.ts";
 import { createSpeakingServices } from "../speaking/registry.ts";
 import { thinkerStandIn } from "../stand-in/parts.ts";
 import { createMixedCalls } from "./service.ts";
+import { CALL_LOOK_UPS } from "../look-ups/look-ups.ts";
 
 const RECORDING = "https://raw.githubusercontent.com/hoangvu12/tako-hear/df182bcbe252666d00f0a353a92bb37ab5088dbb/test/recordings/english.wav";
 const WAV_HEADER = 44, HEARD_RATE = 16_000, PIECE_MS = 100, PIECE_BYTES = HEARD_RATE * 2 * PIECE_MS / 1000;
@@ -71,7 +72,7 @@ describe.skipIf(!process.env.TAKO_REAL_CALL)("a call on the preset of this compu
     const controller = new CallController({
       store: { onChange: () => () => false }, send: async () => ({ kind: "started", messageId: "m1" }), respond: async () => ({ ok: true }), queued: () => false, waitsForAnotherBot: () => false, signedIn: () => true, personKey: () => undefined,
       activity: () => "idle", broadcast: () => {}, service: (botId) => service(botId, mix), settings: () => ({ readTypedReplies: true, idleMinutes: 5 }),
-      voice: (_bot, { id }) => ({ voice: "", speed: 1, language: "auto", ...callSettingsFor(cfg, id, []), pause: "eager" }), opening: () => ({ instructions: "You are Ada.", history: [], likely: ["en"] }), language: () => "en",
+      voice: (_bot, { id }) => ({ voice: "", speed: 1, language: "auto", ...callSettingsFor(cfg, id, []), pause: "eager" }), opening: () => ({ instructions: "You are Ada.", lookUps: CALL_LOOK_UPS, history: [], likely: ["en"] }), language: () => "en",
       lookUp: async () => "", speakable: (text) => [text], gist: async (_bot, answer) => answer, writeTask: async () => null, callEnded: () => {}, words: { put: () => {} }, recordCall: () => {}, log: () => {},
     });
     try {

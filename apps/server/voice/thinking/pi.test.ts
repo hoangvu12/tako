@@ -12,11 +12,13 @@ import { removeTempDir } from "../../testing/cleanup.ts";
 import { recordEvents } from "../../testing/events.ts";
 import { serveSessionRoutes } from "../../testing/session-routes.ts";
 import { firstWordsAfterMs, hearOn, isAlive, talkOverOn } from "../../testing/thinker-line.ts";
-import { CALL_TOOLS } from "../job-tools.ts";
+import { callTools } from "../job-tools.ts";
+import { CALL_LOOK_UPS } from "../look-ups/look-ups.ts";
 import type { ThinkerLine } from "./contract.ts";
 import { engineThinker } from "./engine-session.ts";
 
 const FAKE_PI = fileURLToPath(new URL("../../testing/fake-pi-cli.ts", import.meta.url));
+const CALL_TOOLS = callTools(CALL_LOOK_UPS);
 const OPEN = { instructions: "You are on a call. Be brief.", tools: CALL_TOOLS };
 const never = () => new AbortController().signal;
 

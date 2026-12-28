@@ -5,7 +5,7 @@ import { SPEEDS_TAKEN } from "../../../packages/shared/voice-speeds.ts";
 import { CallRefused, ModelRefused, type CallLine, type KeyedCallService, type CloseReason, type ListedModel, type OpenCall, type PauseStep, type SayUpdate, type ServiceEvent, type Speed, type Voice } from "./contract.ts";
 import { companyOf, DEEPGRAM_ANSWERS_WITH, deepgramAnswering, reasoningFor } from "./deepgram-models.ts";
 import { DEEPGRAM_VOICES } from "./deepgram-voices.ts";
-import { briefOf, CALL_TOOLS, calledFor, cutOffAt, ENDING, NEWS, receiptFor, isOurOwnMessageEchoed } from "./job-tools.ts";
+import { briefOf, callTools, calledFor, cutOffAt, ENDING, NEWS, receiptFor, isOurOwnMessageEchoed } from "./job-tools.ts";
 import { baseLanguage, codeForCall, FLUX_LANGUAGES, publishedCode, publishedCodes } from "./languages.ts";
 import { modelToUse } from "./models.ts";
 import { askWithKey, closeSocket, jsonIn, openSocket, traceSince, withoutSecrets } from "./service-socket.ts";
@@ -97,7 +97,7 @@ function settingsFor(input: OpenCall, voice: Voice, model: ListedModel) {
         ...PAUSES[input.pause],
         ...(words.length ? { keyterms: words } : {}),
       } },
-      think: { provider: { type: companyOf(model.id), model: model.id, ...reasoningFor(model.id) }, prompt: promptFor(input), functions: CALL_TOOLS.map((one) => ({ ...one, defer_until_eot: true })) },
+      think: { provider: { type: companyOf(model.id), model: model.id, ...reasoningFor(model.id) }, prompt: promptFor(input), functions: callTools(input.lookUps).map((one) => ({ ...one, defer_until_eot: true })) },
       speak: speakWith(voice, input.speed),
     },
   };

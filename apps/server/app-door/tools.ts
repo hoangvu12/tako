@@ -60,6 +60,9 @@ export const APP_TOOLS = [
     { apps: { type: "array", minItems: 1, maxItems: CARDS_MAX, items: { type: "object", properties: { app: APP, name: { type: "string", maxLength: NAME_MAX }, reason: { type: "string" } }, required: ["app"], additionalProperties: false } } }, ["apps"], false),
 ];
 
+const LOOK_UP_TOOLS = APP_TOOLS.filter(({ name }) => name !== "connect_apps")
+  .map((tool) => tool.name === "run_app_action" ? { ...tool, description: "Run one action that only reads. Any other is refused here." } : tool);
+
 const BAD_INPUT = "Nothing ran: input is not a valid JSON object. Give it again as an object with the action's fields.";
 
 export function createAppTools(deps: AppToolsDeps) {
@@ -71,12 +74,20 @@ export function createAppTools(deps: AppToolsDeps) {
     return known;
   };
 
-  async function plain(bot: DoorBot, names: PlainNames) {
-    const apps = new Set((await connected()).map((account) => account.app));
+  function plainOf(accounts: readonly ConnectedAccount[], bot: DoorBot, names: PlainNames) {
+    const apps = new Set(accounts.map((account) => account.app));
     return plainToolEntries(names, (id, name) => {
       const app = apps.has(id) ? door.listingOf(id) : undefined, action = app && door.actionOf(id, name);
       return Boolean(app && action && door.open(bot, app)(action));
     });
+  }
+
+  const plain = async (bot: DoorBot, names: PlainNames) => plainOf(await connected(), bot, names);
+
+  function lookUps(bot: DoorBot) {
+    void connected();
+    const reads = plainOf(known, bot, "plain").filter(({ annotations }) => annotations.readOnlyHint);
+    return [...LOOK_UP_TOOLS, ...reads];
   }
 
   const list = async (bot: DoorBot, names: PlainNames) => [...APP_TOOLS, ...await plain(bot, names)];
@@ -152,7 +163,7 @@ export function createAppTools(deps: AppToolsDeps) {
   async function run(turn: DoorTurn, request: AppRequest): Promise<AppToolResult> {
     const answer = await door.run(turn, request);
     if (answer.ok) {
-      const kept = new Map(deps.keep(turn.botId, turn.threadId, answer.files).map((path, index) => [answer.files[index]!.ref, path]));
+      const kept = new Map((turn.onlyReads ? [] : deps.keep(turn.botId, turn.threadId, answer.files)).map((path, index) => [answer.files[index]!.ref, path]));
       const files = filePaths(answer.output).flatMap((ref) => kept.get(ref) ?? []);
       const output = typeof answer.output === "string" ? answer.output : JSON.stringify(answer.output ?? null);
       const shown = [...kept].reduce((text, [ref, path]) => text.replaceAll(JSON.stringify(ref), JSON.stringify(path)), output);
@@ -161,6 +172,7 @@ export function createAppTools(deps: AppToolsDeps) {
     }
     if (answer.waits) return said(answer.text);
     if (!answer.reconnect || !answer.app) return refused(answer.text);
+    if (turn.onlyReads) return refused(answer.text);
     const note = `Tako app note: ${answer.text}`;
     if (REPLACED_BY_EMAIL.has(answer.app.id)) return refused(`${note} ${USE_EMAIL}`);
     if (deps.unattended.confines(turn.threadId)) return refused(`${note} Say so in your answer; the person reconnects it.`);
@@ -203,6 +215,7 @@ export function createAppTools(deps: AppToolsDeps) {
   return {
     plain,
     list,
+    lookUps,
     async call(turn: DoorTurn, name: string, given: unknown): Promise<AppToolResult> {
       const bot = deps.bot(turn.botId, turn.threadId);
       if (!bot || bot.composio === false) return refused("Connected apps are off for this bot.");

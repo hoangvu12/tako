@@ -8,6 +8,7 @@ import { startDictationStandIn, type DictationStandIn } from "../stand-in/dictat
 import { thinkerStandIn, voiceOnThisComputerStandIn, type Step } from "../stand-in/parts.ts";
 import "../../server-line-packs.ts";
 import { openMixedCall } from "./mixed-call.ts";
+import { CALL_LOOK_UPS } from "../look-ups/look-ups.ts";
 
 const THREE = ["I am doing very well today.", "The sun is out over here.", "How has your own day been?"];
 const PIECE_MS = 100;
@@ -28,7 +29,7 @@ async function call(script: Step[][]) {
   const events: ServiceEvent[] = [];
   const line = await openMixedCall(
     { hears: { service: hears, key: STAND_IN_KEYS.good }, thinks: thinker, speaks: { service: speaks, key: "", model: "kokoro" } },
-    { voice: "", speed: 1, language: "en", likely: [], instructions: "You are Ada.", history: [], pause: "eager", words: [] },
+    { voice: "", speed: 1, language: "en", likely: [], instructions: "You are Ada.", lookUps: CALL_LOOK_UPS, history: [], pause: "eager", words: [] },
     (event) => events.push(event), AbortSignal.timeout(20_000),
   );
   stops.push(() => line.close());

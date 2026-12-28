@@ -1,5 +1,5 @@
 import type { FailedReplyReason } from "../../../../packages/shared/failed-turn.ts";
-import type { CallTool } from "../job-tools.ts";
+import type { CallTool } from "../look-ups/contract.ts";
 
 export interface OpenThinker {
   instructions: string;

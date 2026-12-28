@@ -2,8 +2,8 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { CallService } from "../contract.ts";
 import { landedOf, nothingStarted, SAY_NOTHING, TOO_LONG } from "../job-tools.ts";
-import { LOOK_UPS } from "../look-ups/look-ups.ts";
-import { NEWS_TOLD, STAND_IN_KEYS, type Message } from "../stand-in/call.ts";
+import { CALL_LOOK_UPS } from "../look-ups/look-ups.ts";
+import { NEWS_TOLD, STAND_IN_KEYS } from "../stand-in/call.ts";
 import { CHATTER, asked, call, kits, pause, timesIn, typed, type CallWay } from "./service-calls.ts";
 
 const newsOf = ({ saysResults }: CallService, full = "The Falcon is the lightest."): string => saysResults === "exact" ? "The Falcon is the lightest." : `${NEWS_TOLD} ${full}`;
@@ -202,10 +202,10 @@ export const callsThrough = (service: CallWay) => describe.each([[service, kits[
     expect(remote.askedToSay).toEqual([]);
   }, 30_000);
 
-  it.runIf(id !== "openai").each(LOOK_UPS.map(({ name }) => name))("looks up with %s without giving a job, and talks from the answer", async (name) => {
+  it.runIf(id !== "openai").each(CALL_LOOK_UPS.map(({ name }) => name))("looks up with %s without giving a job, and talks from the answer", async (name) => {
     const { standIn, service } = await kit();
     const { line, remote, of, sees, talk } = await call({ standIn, service });
-    expect(JSON.stringify([remote.received, "account" in standIn ? [...(standIn as unknown as { account: { tools: Map<string, Message> } }).account.tools.values()] : []])).toContain(`"name":"${name}"`);
+    expect(JSON.stringify(remote.received)).toContain(id === "elevenlabs" ? `- ${name}: ` : `"name":"${name}"`);
     remote.person("is it done yet");
     const answer = remote.looksUp(name, { words: "laptops" });
     await sees(() => of("look-up").map(({ args, ...event }) => ({ ...event, args: typeof args === "string" ? JSON.parse(args) : args }))).toEqual([{ type: "look-up", lookUpId: "fc_1", name, args: { words: "laptops" } }]);

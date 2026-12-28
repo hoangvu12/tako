@@ -12,6 +12,7 @@ import {
   CallController, CONSENT_SETTLE_MS, GOODBYE_MS, PAGE_RETURN_MS, PAUSE_LIMIT_MS, IDLE_CHECK_MS, PROGRESS_INTERVAL_MS,
 } from "./controller.ts";
 import { TRAILING_WORDS_MS } from "./jobs-on-the-way.ts";
+import { createBotReads } from "./look-ups/bot-reads.ts";
 import { createLookUps } from "./look-ups/look-ups.ts";
 import type { TypedInChat } from "./typed-in-chat.ts";
 
@@ -91,9 +92,9 @@ function setup(overrides: Partial<CallDeps> = {}, kind: Partial<KeyedCallService
     service: () => ({ service, key: KEY }),
     settings: () => settings,
     voice: () => ({ ...choice }),
-    opening: () => ({ instructions: "Be Ada.", history: [{ who: "person", text: "hello" }], likely: ["vi"] }),
+    opening: () => ({ instructions: "Be Ada.", lookUps: [], history: [{ who: "person", text: "hello" }], likely: ["vi"] }),
     language: () => "en",
-    lookUp: createLookUps({ path: () => chat, visibleThreads: () => [{ threadId: "t1", busy: activity !== "idle" } as WireTask], visibleTasks: () => [], isAllHere: () => true, callWords: { read: () => [] }, commandOutput: async () => null, savedOutput: () => ({ text: "", isError: true }), pullRequest: async () => ({ pull: null }), now: Date.now }),
+    lookUp: createLookUps({ path: () => chat, visibleTasks: () => [], visibleThreads: () => [{ threadId: "t1", busy: activity !== "idle" } as WireTask], isAllHere: () => true, callWords: { read: () => [] }, commandOutput: async () => null, savedOutput: () => ({ text: "", isError: true }), pullRequest: async () => ({ pull: null }), now: Date.now }, createBotReads(() => [])).answer,
     speakable: (text) => text.split(/(?<=[.!?])\s+/).filter(Boolean),
     gist: async (_bot, answer) => `In short: ${answer.split(". ")[0]}.`,
     writeTask: async () => null,
@@ -153,7 +154,7 @@ describe("a call's start and end", () => {
   it("opens the service with its key, the bot's voice and the chat so far, and keeps the key to itself", async () => {
     const t = setup();
     const answer = await t.start({ client: "ios" });
-    expect(t.line().given).toEqual({ key: KEY, voice: "sol", speed: 1, language: "en", picks: {}, pause: "normal", words: [], likely: ["vi"], instructions: "Be Ada.", history: [{ who: "person", text: "hello" }] });
+    expect(t.line().given).toEqual({ key: KEY, voice: "sol", speed: 1, language: "en", picks: {}, pause: "normal", words: [], likely: ["vi"], instructions: "Be Ada.", lookUps: [], history: [{ who: "person", text: "hello" }] });
     expect(answer).toMatchObject({ call: { botId: "bot1", threadId: "t1", client: "ios", service: "deepgram", status: "live" }, sound: { kind: "relay", outputRate: 24_000 } });
     expect(t.states.map((state) => state?.status)).toEqual(["connecting", "live"]);
     t.controller.shutdown();
@@ -943,26 +944,9 @@ describe("asked again", () => {
     expect(t.line().goesTo).toEqual(["new-work", "running-work", "new-work"]);
   });
 
-  it("shows a voice that looks the last eight written messages, oldest first, and wakes nobody", async () => {
-    const t = await onCall();
-    const written = (id: number, role: "user" | "bot", text: string, more: Partial<Message> = {}) => t.chat.push({ id: `c${id}`, role, kind: "text", text, at: id, ...more } as Message);
-    for (let at = 0; at < 9; at += 1) written(at, at % 2 ? "bot" : "user", `line ${at}`);
-    written(9, "user", 'See this\n<attached-image path="/tmp/a.png" />');
-    written(10, "bot", "said aloud", { via: "call" });
-    written(11, "user", "Bo asks: ready?", { peerAsk: { botId: "bo", name: "Bo" } });
-    written(12, "bot", "Approve?", { kind: "options" });
-    await t.looksUp("read_chat");
-    const [[id, answer]] = t.line().answered as [[string, string]];
-    expect(id).toBe("l1");
-    expect(answer.split("\n").slice(-8)).toEqual(["User: line 2", "You: line 3", "User: line 4", "You: line 5", "User: line 6", "You: line 7", "User: line 8", "User: See this"]);
-    expect(answer).not.toMatch(/tmp|aloud|Bo asks|Approve/);
-    expect(t.send).not.toHaveBeenCalled();
-    expect(t.said()).toEqual([]);
-  });
-
   it("still answers a voice whose look-up fails", async () => {
     const t = await onCall({ lookUp: async () => { throw new Error("the disk is full"); } });
-    await t.looksUp("read_chat");
+    await t.looksUp("list_bots");
     expect(t.line().answered).toEqual([["l1", expect.stringContaining("could not be looked up")]]);
   });
 
@@ -996,9 +980,9 @@ describe("asked again", () => {
     expect(t.sent()).toEqual(["which laptop is lighter"]);
   });
 
-  it("lets a voice look four times in a row, and then not again before the person speaks", async () => {
+  it("lets a voice look eight times in a row, and then not again before the person speaks", async () => {
     const t = await onCall();
-    for (let look = 0; look < 6; look += 1) await t.looksUp("check_on_work");
+    for (let look = 0; look < 10; look += 1) await t.looksUp("check_on_work");
     expect(t.line().silent).toHaveLength(2);
     t.line().tell({ type: "person-started" });
     await t.looksUp("check_on_work");
@@ -1044,7 +1028,7 @@ describe("asked again", () => {
   });
 
   it("shows neither what was typed during the call nor its answer when typed messages are not for the voice", async () => {
-    const t = await onCall();
+    const t = await onCall({ lookUp: async (_asked, { mayKnow }) => t.chat.filter(mayKnow).map(({ text }) => text).join("\n") });
     t.settings.readTypedReplies = false;
     t.hear("which laptop is lighter");
     await t.ask("j1", "Find the lighter laptop.");
@@ -1056,9 +1040,9 @@ describe("asked again", () => {
     t.chat.push(answer);
     await t.settle();
     t.chat.push({ id: "c1", role: "user", kind: "text", text: "from before", at: 1 } as Message, { id: "c2", role: "user", kind: "text", text: "book a table", at: Date.now() + 1 } as Message);
-    await t.looksUp("read_chat");
+    await t.looksUp("session_search");
     expect(t.line().answered[0]![1]).toContain("from before");
-    expect(t.line().answered[0]![1]).toContain("You: The Falcon is lighter.");
+    expect(t.line().answered[0]![1]).toContain("The Falcon is lighter.");
     expect(t.line().answered[0]![1]).not.toMatch(/book a table|table is booked/);
   });
 

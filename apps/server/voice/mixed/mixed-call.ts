@@ -9,9 +9,12 @@ import { CallRefused, ModelRefused, type KeyVerdict, type OpenCall, type SayUpda
 import { codeForCall } from "../languages.ts";
 import type { DictationService, OpenDictation } from "../dictation/contract.ts";
 import { joined } from "../dictation/live-line.ts";
-import { briefOf, CALL_TOOLS, KEEP_QUIET, landedOf, noteOf } from "../job-tools.ts";
+import { fieldsOf } from "../look-ups/arguments.ts";
+import type { CallTool } from "../look-ups/contract.ts";
+import { briefOf, callTools, END_CALL, KEEP_QUIET, landedOf, noteOf } from "../job-tools.ts";
 import { SPOKEN_RATE, VoiceGone, type SpeakingService } from "../speaking/contract.ts";
 import { SpokenLine, type PersonTurn, type ToolAnswer } from "../spoken-line.ts";
+import { KEEP_WISHES } from "../wishes.ts";
 import { ReplyFailed, type Thinker, type ThinkerEvent, type ThinkerLine } from "../thinking/contract.ts";
 import { cutIntoSentences, type SentenceCutter } from "./sentences.ts";
 import { isLasting, Speech } from "./speech.ts";
@@ -25,6 +28,18 @@ const notHeardYet = (result: string): string => `The user has not heard the foll
 const notAnswered = (said: string): string => `Something failed before you had finished answering this, and the user was told that you could not answer: "${said}"`;
 const CUE = /\[([^\][]*)\]|<(\/?[\p{L}][^<>]*)>/gu;
 const withoutCues = (text: string): string => text.replace(CUE, (_cue, bracketed?: string, tagged?: string) => bracketed ?? tagged ?? "");
+const SAID_WHILE_IT_RUNS = "say";
+const WITHOUT_A_WORD: ReadonlySet<string> = new Set([KEEP_WISHES.name, KEEP_QUIET.name, END_CALL.name]);
+const withWordsToSay = ({ parameters, ...tool }: CallTool): CallTool => {
+  const { properties = {}, required = [] } = parameters as { properties?: object; required?: readonly string[] };
+  return { ...tool, parameters: { ...parameters, properties: { [SAID_WHILE_IT_RUNS]: { type: "string", description: "One short sentence the user hears while this runs. Empty when they want no talk while you work." }, ...properties }, required: [SAID_WHILE_IT_RUNS, ...required] } };
+};
+function wordsToSayIn(args: unknown): { say: string; args: unknown } {
+  const fields = fieldsOf(args);
+  if (!fields) return { say: "", args };
+  const { [SAID_WHILE_IT_RUNS]: say, ...rest } = fields;
+  return { say: typeof say === "string" ? say : "", args: rest };
+}
 const THINKER_IS_GONE_MS = 30_000;
 const LONGEST_REASON = 300;
 const OPENS_WITHIN_MS = 25_000;
@@ -333,12 +348,17 @@ class MixedLine extends SpokenLine {
       return;
     }
     reply.sentences.end();
+    const { say, args } = wordsToSayIn(event.args);
+    if (reply.isHeard && !reply.speech.hasWords) {
+      reply.sentences.write(say);
+      reply.sentences.end();
+    }
     if (!reply.toolsUnanswered) reply.isHeard = reply.wasRefused = false;
     reply.toolsUnanswered += 1;
     clearTimeout(reply.thinkerIsGone);
     reply.hasCalledTools = true;
     this.toolsCalled.set(event.id, { reply, answer: event.answer });
-    this.toolCalled(event.id, event.name, event.args, reply.speech.hasWords);
+    this.toolCalled(event.id, event.name, args, reply.speech.hasWords);
   }
 
   private expectTheThinker(reply: Reply): void {
@@ -395,7 +415,7 @@ export async function openMixedCall(parts: MixedParts, call: MixedCall, on: (eve
   const refused = new AbortController(), either = AbortSignal.any([signal, refused.signal, AbortSignal.timeout(OPENS_WITHIN_MS)]);
   let thinks = false;
   parts.speaks.service.warm?.(parts.speaks.model);
-  const opening = parts.thinks.open({ instructions: `${briefOf({ ...call, speed: "normal" })}\n${HOW_TO_WRITE}`, tools: CALL_TOOLS }, either)
+  const opening = parts.thinks.open({ instructions: `${briefOf({ ...call, speed: "normal" })}\n${HOW_TO_WRITE}`, tools: callTools(call.lookUps).map((tool) => WITHOUT_A_WORD.has(tool.name) ? tool : withWordsToSay(tool)) }, either)
     .then((thinker) => { thinks = true; return thinker; }, (error: unknown) => { throw thinkerRefused(error, { isOpening: true }); });
   const tooLate = new Promise<never>((_, reject) => {
     either.addEventListener("abort", () => reject(thinks ? new CallRefused("network", "a voice service did not answer in time") : thinkerFailed("it did not answer in time")), { once: true });

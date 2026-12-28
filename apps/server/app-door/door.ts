@@ -36,6 +36,7 @@ export interface DoorTurn {
   threadId: string;
   active(): boolean;
   drafts: Set<string>;
+  onlyReads?: true;
   script?: Pick<ScriptRun, "askOnce" | "hasAnswerFor" | "heldForTheEnd" | "whileCardIsOpen" | "words">;
 }
 
@@ -252,6 +253,7 @@ export function createAppDoor(deps: AppDoorDeps) {
     const refuse = (rule: string, text: string): DoorAnswer => { log("auto-denied", rule); return { ok: false, text }; };
     if (!app) return refuse("unknown-app", `Tako has no app "${request.app}". Look for it with find_app_actions.`);
     if (!action) return refuse("unknown-action", `${app.label} has no action "${request.action}". Look for it with find_app_actions; names are exact.`);
+    if (turn.onlyReads && (action.effect !== "read" || action.raw)) return refuse("only-reads", `"${action.label}" in ${app.label} is not a plain read, so it does not run here.`);
     const input = request.input ?? {};
     const asked = callOf(app, action, input);
     const refused = limitOn(bot, asked, app);

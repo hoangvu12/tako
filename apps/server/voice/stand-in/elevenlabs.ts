@@ -12,6 +12,7 @@ export interface StandInAccount {
   credits: { character_count: number; character_limit: number } | "key-may-not-read-them";
 }
 
+const CALLED_DIRECTLY: ReadonlySet<string> = new Set(["delegate", "keep_wishes", "end_call"]);
 const SCORE_EVERY_MS = 100;
 
 /** Speaks the messages of ElevenLabs' agent socket (https://elevenlabs.io/docs/eleven-agents/api-reference, read 2026-12-25). */
@@ -62,7 +63,7 @@ export class ElevenLabsStandInCall extends StandInCall {
 
   protected asks(id: string, name: string, args: object, announced?: string): void {
     if (announced) this.say(announced);
-    this.tell({ type: "client_tool_call", client_tool_call: { tool_name: name, tool_call_id: id, parameters: args, expects_response: true } });
+    this.tell({ type: "client_tool_call", client_tool_call: { tool_call_id: id, expects_response: true, ...(CALLED_DIRECTLY.has(name) ? { tool_name: name, parameters: args } : { tool_name: "look_up", parameters: { name, input: JSON.stringify(args) } }) } });
   }
 
   override async keepsQuiet(): Promise<void> {

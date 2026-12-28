@@ -2,7 +2,8 @@ import type { AnyProviderDriver, InstanceConfigMap, ProviderInstance, TextGenera
 import type { SelectableInstance } from "../../default-model-selection.ts";
 import { configIdentity } from "../../tested-ai.ts";
 import { CallRefused } from "../contract.ts";
-import { CALL_TOOLS } from "../job-tools.ts";
+import { callTools } from "../job-tools.ts";
+import { CALL_LOOK_UPS } from "../look-ups/look-ups.ts";
 import type { PickedModel } from "./call-tools.ts";
 import { chatThinker } from "./chat-service.ts";
 import type { Thinker } from "./contract.ts";
@@ -71,7 +72,7 @@ export function createThinkers(deps: ThinkersDeps): Thinkers {
     passedOn: (engine) => passed.modelsOn(asNow(engine)),
     usedNoFunctions: (engine, model) => withoutFunctions.has(nameOf(asNow(engine), model)),
     async tryOut(engine, picked) {
-      const line = await on(engine, picked, () => {}).open({ instructions: "You are being tried out for voice calls.", tools: CALL_TOOLS }, AbortSignal.timeout(LONGEST_TRY_MS));
+      const line = await on(engine, picked, () => {}).open({ instructions: "You are being tried out for voice calls.", tools: callTools(CALL_LOOK_UPS) }, AbortSignal.timeout(LONGEST_TRY_MS));
       await line.close();
     },
   };

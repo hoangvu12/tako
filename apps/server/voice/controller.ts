@@ -34,7 +34,7 @@ const RESUME_HISTORY_TURNS = 8;
 const DECISION_ECHO_MS = 4_000;
 const HEARD_ANSWER_MS = 1_000;
 const MAX_ERRORS = 5;
-const LOOK_UPS_IN_A_ROW = 4;
+const LOOK_UPS_IN_A_ROW = 8;
 const MAX_REVOKED_DEVICES = 200;
 const UNTOLD_ENDS: ReadonlySet<LiveEndReason> = new Set(["deleted", "shutdown", "signed-out"]);
 

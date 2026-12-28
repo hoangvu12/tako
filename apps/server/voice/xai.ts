@@ -2,7 +2,8 @@ import type { RawData, WebSocket } from "ws";
 
 import { SPEEDS_TAKEN } from "../../../packages/shared/voice-speeds.ts";
 import { CallRefused, ModelRefused, type KeyedCallService, type CloseReason, type KeyVerdict, type OpenCall, type Speed, type Voice } from "./contract.ts";
-import { briefOf, CALL_TOOLS, NEWS, noteOf, STILL_TO_SAY, type CallTool } from "./job-tools.ts";
+import { briefOf, callTools, NEWS, noteOf, STILL_TO_SAY } from "./job-tools.ts";
+import type { CallTool } from "./look-ups/contract.ts";
 import { publishedCode, XAI_LANGUAGES } from "./languages.ts";
 import { datedShelf, modelToUse } from "./models.ts";
 import { RelayLine, type LineEars, type PersonTurn, type ToolAnswer } from "./relay-line.ts";
@@ -46,7 +47,7 @@ const sessionFor = (input: OpenCall, spoken = publishedCode(XAI_LANGUAGES, input
   voice: input.voice || FIRST_VOICE,
   instructions: briefOf(input),
   turn_detection: { type: "server_vad" },
-  tools: CALL_TOOLS.map(functionOf),
+  tools: callTools(input.lookUps).map(functionOf),
   audio: {
     input: {
       format: { type: "audio/pcm", rate: INPUT_RATE },

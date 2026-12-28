@@ -2,13 +2,13 @@ import { liveCardKind } from "../../../../packages/shared/live-approval.ts";
 import { pullRequestAddress } from "../../../../packages/shared/pull-request.ts";
 import type { WireTask } from "../../../../packages/shared/wire.ts";
 import { describeTool } from "../../activity.ts";
-import { isClosed, STATUS_LABEL, type TrackedTask } from "../../tracked-tasks.ts";
+import { isClosed, STATUS_LABEL } from "../../tracked-tasks.ts";
 import { noArguments, readArguments } from "./arguments.ts";
 import { WORK, type CallInProgress, type LookUp, type LookUpReaders, type Report } from "./contract.ts";
-import { activeAt, commandOf, isCommand, pathOf, recentThreads, stepsOf, type Step } from "./steps.ts";
+import { commandOf, isCommand, pathOf, stepsOf, type Step } from "./steps.ts";
 import { clipEnd, fitReport, oneLine, spokenText, timeSpan } from "./text.ts";
 
-const JUST_FINISHED_MS = 6 * 3_600_000;
+const LATELY_MS = 7 * 86_400_000;
 const PULL_REQUEST_WAIT_MS = 1_500;
 const PULL_REQUESTS_ASKED = 4;
 const TITLE_CHARS = 80;
@@ -32,14 +32,14 @@ function stateWords(thread: WireTask, now: number): string {
   return thread.waitingForTeammates ? "waiting for other bots" : "not working right now";
 }
 
-function threadBlock(thread: WireTask, name: string, readers: LookUpReaders): string {
+function chatBlock(thread: WireTask, readers: LookUpReaders): string {
   const now = readers.now(), path = pathOf(thread, readers);
   const step = stepsOf(thread, readers).at(-1);
   const question = path.findLast(({ card }) => liveCardKind(card) !== null)?.card;
   const answer = path.findLast(({ role, kind, text }) => role === "bot" && kind === "text" && text?.trim());
   const isWorking = thread.busy || thread.subagent?.status === "running";
   return [
-    `${name}: ${stateWords(thread, now)}.`,
+    `This chat: ${stateWords(thread, now)}.`,
     ...(question ? [`  Open question: ${clipEnd(spokenText([question.title, question.subtitle].filter(Boolean).join(": ")), DETAIL_CHARS)}`] : []),
     ...(step ? [`  Last step, ${ago(step.at, now)}: ${stepWords(step)}${step.tool.ok === false ? " (failed)" : ""}`] : []),
     ...(!isWorking && answer ? [`  Last answer, ${ago(answer.at, now)}: ${clipEnd(spokenText(answer.text!), DETAIL_CHARS)}`] : []),
@@ -47,9 +47,6 @@ function threadBlock(thread: WireTask, name: string, readers: LookUpReaders): st
     ...(thread.botJobs ?? []).map(({ peer, title, state }) => `  Asked ${oneLine(peer.name)}: ${clipEnd(oneLine(title), TITLE_CHARS)} (${state.replaceAll("-", " ")})`),
   ].join("\n");
 }
-
-const isActive = (thread: WireTask): boolean =>
-  Boolean(thread.busy || thread.waitingForTeammates || thread.botJobs?.length || thread.subagent?.status === "running" || thread.commands?.some(({ state }) => state === "running"));
 
 async function pullRequestState(url: string, readers: LookUpReaders): Promise<string> {
   const { hostname, pathname } = new URL(url);
@@ -62,17 +59,16 @@ async function pullRequestState(url: string, readers: LookUpReaders): Promise<st
   return look === "unreached" || !look.pull ? "state not known" : look.pull.state;
 }
 
-function taskLine({ title, status, updatedAt }: TrackedTask, pulls: readonly string[], now: number): string {
-  return `Task "${clipEnd(oneLine(title), TITLE_CHARS)}": ${STATUS_LABEL[status]}, changed ${ago(updatedAt, now)}${pulls.map((state) => `, pull request ${state}`).join("")}`;
-}
-
 async function taskLines(call: CallInProgress, readers: LookUpReaders): Promise<string[]> {
   const now = readers.now();
-  const tasks = readers.visibleTasks(call).filter(({ status, updatedAt }) => !isClosed(status) || now - updatedAt < JUST_FINISHED_MS)
-    .sort((a, b) => Number(isClosed(a.status)) - Number(isClosed(b.status)));
+  const tasks = readers.visibleTasks(call).filter(({ status, updatedAt }) => !isClosed(status) || now - updatedAt < LATELY_MS)
+    .sort((a, b) => Number(isClosed(a.status)) - Number(isClosed(b.status)) || b.updatedAt - a.updatedAt);
   const links = tasks.flatMap(({ key, links: all }) => all.filter(({ kind }) => kind === "pr").map(({ url }) => ({ key, url }))).slice(0, PULL_REQUESTS_ASKED);
   const pulls = await Promise.all(links.map(async ({ key, url }) => ({ key, state: await pullRequestState(url, readers) })));
-  return tasks.map((task) => taskLine(task, pulls.filter(({ key }) => key === task.key).map(({ state }) => state), now));
+  return tasks.map(({ key, title, status, updatedAt }) => {
+    const states = pulls.filter((pull) => pull.key === key).map(({ state }) => `, pull request ${state}`).join("");
+    return `Task "${clipEnd(oneLine(title), TITLE_CHARS)}": ${STATUS_LABEL[status]}, changed ${ago(updatedAt, now)}${states}`;
+  });
 }
 
 export const lookAtWork: LookUp<Report> = {
@@ -80,21 +76,7 @@ export const lookAtWork: LookUp<Report> = {
   async answer(args, call, readers) {
     const read = readArguments(noArguments, args);
     if ("refused" in read) return read;
-    const now = readers.now();
     const here = readers.visibleThreads(call).find(({ threadId }) => threadId === call.threadId);
-    const others = recentThreads(call, readers).filter((thread) => thread.threadId !== call.threadId);
-    const isHelper = (thread: WireTask) => Boolean(thread.openedBy || thread.parent || thread.background);
-    const active = others.filter(isActive);
-    const finished = others.filter((thread) => !isActive(thread) && isHelper(thread) && now - activeAt(thread) < JUST_FINISHED_MS);
-    const named = (thread: WireTask) => threadBlock(thread, `${isHelper(thread) ? "Helper" : "Chat"} "${clipEnd(oneLine(thread.title), TITLE_CHARS)}"`, readers);
-    return {
-      report: fitReport([
-        ...(here ? [threadBlock(here, "This chat", readers)] : []),
-        call.soFar,
-        ...active.map(named),
-        ...await taskLines(call, readers),
-        ...finished.map(named),
-      ]),
-    };
+    return { report: fitReport([...(here ? [chatBlock(here, readers)] : []), call.soFar, ...await taskLines(call, readers)]) };
   },
 };

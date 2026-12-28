@@ -8,7 +8,9 @@ import { SPEEDS_TAKEN } from "../../../packages/shared/voice-speeds.ts";
 import { CallRefused, ModelRefused, type KeyedCallService, type CloseReason, type KeyVerdict, type ListedModel, type OpenCall, type Voice } from "./contract.ts";
 import { addFile, AgentTrouble, factsOf, prepareTakoAgent, signedAddress, SKIP_TURN, type AgentFacts, type AgentInUse } from "./elevenlabs-agents.ts";
 import { ELEVENLABS_VOICE, elevenLabsAnswering, seesPictures } from "./elevenlabs-models.ts";
-import { briefOf, isOurOwnMessageEchoed } from "./job-tools.ts";
+import { briefOf, isOurOwnMessageEchoed, LOOK_UP } from "./job-tools.ts";
+import type { CallTool } from "./look-ups/contract.ts";
+import { KEEP_WISHES } from "./wishes.ts";
 import { codeForCall, ELEVENLABS_LANGUAGES, publishedCodes } from "./languages.ts";
 import { modelToUse } from "./models.ts";
 import { RelayLine, type LineEars, type TellVoice, type ToolAnswer } from "./relay-line.ts";
@@ -63,6 +65,11 @@ const troubleIn = (text: string): Exclude<CloseReason, "done"> | null =>
 
 const closedBy = (code: number, reason: string): Exclude<CloseReason, "done"> => troubleIn(reason) ?? (code === 1006 ? "network" : "service");
 
+const lookUpsListed = (lookUps: readonly CallTool[]): string => [
+  `What you can look up with the function ${LOOK_UP.name}, each with the fields of its input:`,
+  ...lookUps.map(({ name, description, parameters }) => `- ${name}: ${description} Fields: ${JSON.stringify(parameters.properties)}`),
+].join("\n");
+
 /** An agent refuses a call that sets what its owner did not open to calls. */
 const firstMessage = (input: OpenCall, { setsSpeed, setsLanguage, callLanguages, tools, skipsTurns }: AgentFacts, whose: AgentInUse["whose"]) => {
   const spoken = codeForCall(callLanguages, input.language) ?? (whose === "tako" ? publishedCodes(callLanguages, input.likely)[0] : undefined);
@@ -70,10 +77,12 @@ const firstMessage = (input: OpenCall, { setsSpeed, setsLanguage, callLanguages,
     ...(input.voice ? { voice_id: input.voice } : {}),
     ...(setsSpeed && typeof input.speed === "number" ? { speed: input.speed } : {}),
   };
+  const looksUp = tools.has(LOOK_UP.name) || whose === "tako";
+  const brief = briefOf(input, { looksUp, keepsWishes: whose === "tako" || tools.has(KEEP_WISHES.name), quietBy: whose === "tako" || skipsTurns ? SKIP_TURN : null });
   return {
     type: "conversation_initiation_client_data",
     conversation_config_override: {
-      agent: { prompt: { prompt: briefOf(input, { has: (tool) => whose === "tako" || tools.has(tool), quietBy: whose === "tako" || skipsTurns ? SKIP_TURN : null }) }, ...(setsLanguage && spoken ? { language: spoken } : {}) },
+      agent: { prompt: { prompt: looksUp ? `${brief}\n${lookUpsListed(input.lookUps)}` : brief }, ...(setsLanguage && spoken ? { language: spoken } : {}) },
       ...(Object.keys(tts).length ? { tts } : {}),
     },
   };

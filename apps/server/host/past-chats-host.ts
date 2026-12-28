@@ -3,7 +3,7 @@
 // target the server already allowed.
 import { searchOwnMessages } from "../own-message-search.ts";
 import { CHAT_LIST_MAX, chatCursor, chatLines, chatPage, listChats, threadSummaries } from "../past-chats.ts";
-import type { Store } from "../store.ts";
+import type { Message, Store } from "../store.ts";
 
 type Other = { bot: { id: string; name: string }; threads: string[] } | null;
 type Reply = { status: number; body: Record<string, unknown> };
@@ -19,12 +19,12 @@ export function createPastChats(deps: { store: Pick<Store, "taskByThread" | "act
       ...(q ? { hits: searchOwnMessages(q, threadIds, 200, range) } : {}), ...(limit ? { limit } : {}) });
     return { status: 200, body: { chats, ...(other ? { otherBot: other.bot.name } : {}) } };
   }
-  function read(input: { botId: string; fromThreadId: string; threadId: string; other: Other; recall: () => string[]; params: URLSearchParams }): Reply {
+  function read(input: { botId: string; fromThreadId: string; threadId: string; other: Other; recall: () => string[]; params: URLSearchParams; mayShow?(message: Message): boolean }): Reply {
     const { other, threadId, fromThreadId, params } = input;
     const cursor = chatCursor({ after: params.get("after"), before: params.get("before"), around: params.get("around") });
     if (typeof cursor === "string") return { status: 400, body: { error: cursor } };
     if (!(other ? other.threads : input.recall()).includes(threadId)) return { status: 404, body: { error: other ? `no such chat in ${other.bot.name}'s chats` : "no such conversation of yours" } };
-    const page = chatPage(chatLines(store.activePath(threadId)), cursor);
+    const page = chatPage(chatLines(store.activePath(threadId).filter((message) => input.mayShow?.(message) ?? true)), cursor);
     if (!page) return { status: 404, body: { error: "that message is not in this conversation" } };
     const title = titleOf(other ? other.bot.id : input.botId, threadId);
     return { status: 200, body: { ...page, threadId, current: threadId === fromThreadId, ...(title ? { title } : {}), ...(other ? { otherBot: other.bot.name } : {}) } };

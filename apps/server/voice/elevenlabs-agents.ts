@@ -3,13 +3,14 @@ import { isDeepStrictEqual } from "node:util";
 import type { ElevenLabsAgent, ElevenLabsAgentNeed, ElevenLabsAgentRefusal, ElevenLabsAgentState } from "../../../packages/shared/voice-services.ts";
 import type { VoiceConfig } from "./config.ts";
 import { ELEVENLABS_ANSWERS_WITH, ELEVENLABS_VOICE } from "./elevenlabs-models.ts";
-import { CALL_TOOLS, DELEGATE, KEEP_QUIET, type CallTool } from "./job-tools.ts";
+import { callTools, DELEGATE, KEEP_QUIET, LOOK_UP } from "./job-tools.ts";
 import { ELEVENLABS_LANGUAGES } from "./languages.ts";
+import type { CallTool } from "./look-ups/contract.ts";
 
 export const AGENT_NAME = "Tako";
 /** The built-in function that ends a turn without a word (elevenlabs.io/docs/eleven-agents/customization/tools/system-tools/skip-turn, read 2026-12-27). */
 export const SKIP_TURN = "skip_turn";
-const AGENT_TOOLS = CALL_TOOLS.filter(({ name }) => name !== KEEP_QUIET.name);
+const AGENT_TOOLS = callTools([LOOK_UP]).filter(({ name }) => name !== KEEP_QUIET.name);
 /** elevenlabs.io/docs/eleven-agents/customization/voice/speed-control, read 2026-12-26: v3, v4 and v4 Turbo take no speed. */
 const TAKES_SPEED = /^eleven_flash_/;
 const ANSWER_MS = 10_000;
@@ -65,6 +66,7 @@ export interface AgentFacts {
   setup: AgentSetup;
   toolIds: readonly string[];
   tools: ReadonlyMap<CallTool["name"], { id: string; description?: string }>;
+  otherTools: readonly string[];
   takesFiles: boolean;
   skipsTurns: boolean;
 }
@@ -113,7 +115,7 @@ export async function factsOf(apiUrl: string, key: string, agentId: string, sign
   const { name = "", conversation_config: config, platform_settings: platform } = await ask<AgentAnswer>(apiUrl, key, "GET", `/agents/${encodeURIComponent(agentId)}`, { signal });
   const allows = platform?.overrides?.conversation_config_override;
   const toolIds = config?.agent?.prompt?.tool_ids ?? [];
-  const tools = await callToolsOf(apiUrl, key, toolIds, signal);
+  const { tools, otherTools } = await callToolsOf(apiUrl, key, toolIds, signal);
   const formats = [config?.tts?.agent_output_audio_format, config?.asr?.user_input_audio_format];
   const needs: Array<ElevenLabsAgentNeed | false> = [
     platform?.auth?.enable_auth !== true && "private",
@@ -132,20 +134,22 @@ export async function factsOf(apiUrl: string, key: string, agentId: string, sign
     setup: { answering: config?.agent?.prompt?.llm, voice: config?.tts?.model_id, pause: config?.turn?.turn_eagerness ?? "normal", words: config?.asr?.keywords ?? [] },
     toolIds,
     tools,
+    otherTools,
     takesFiles: config?.conversation?.file_input?.enabled !== false,
     skipsTurns: Boolean(config?.agent?.prompt?.built_in_tools?.skip_turn),
   };
 }
 
-async function callToolsOf(apiUrl: string, key: string, toolIds: readonly string[], signal?: AbortSignal): Promise<AgentFacts["tools"]> {
+async function callToolsOf(apiUrl: string, key: string, toolIds: readonly string[], signal?: AbortSignal): Promise<Pick<AgentFacts, "tools" | "otherTools">> {
   const found = await Promise.all(toolIds.map(async (id) => ({
     id, ...(await ask<{ tool_config?: { type?: string; name?: string; description?: string; expects_response?: boolean } }>(apiUrl, key, "GET", `/tools/${encodeURIComponent(id)}`, { signal })).tool_config,
   })));
   const taken = found.filter(({ type, expects_response: answers }) => type === "client" && answers === true);
-  return new Map(AGENT_TOOLS.flatMap(({ name }) => {
+  const tools = new Map(AGENT_TOOLS.flatMap(({ name }) => {
     const tool = taken.find((one) => one.name === name);
     return tool ? [[name, { id: tool.id, description: tool.description }]] : [];
   }));
+  return { tools, otherTools: found.filter(({ name }) => !AGENT_TOOLS.some((one) => one.name === name)).map(({ id }) => id) };
 }
 
 const clientTool = ({ name, description, parameters }: CallTool) => ({
@@ -195,10 +199,10 @@ export async function addFile(apiUrl: string, key: string, conversation: string,
 const makeTool = async (apiUrl: string, key: string, tool: CallTool, signal?: AbortSignal): Promise<string> =>
   (await ask<{ id: string }>(apiUrl, key, "POST", "/tools", { body: clientTool(tool), signal })).id;
 
-export async function prepareTakoAgent({ apiUrl, key, agent, facts: { tools, toolIds, setup: before }, setup, signal, toolsMade }: {
+export async function prepareTakoAgent({ apiUrl, key, agent, facts: { tools, otherTools, toolIds, setup: before }, setup, signal, toolsMade }: {
   apiUrl: string; key: string; agent: AgentInUse; facts: AgentFacts; setup: AgentSetup; signal: AbortSignal; toolsMade(toolIds: readonly string[]): Promise<unknown>;
 }): Promise<void> {
-  const added: string[] = [];
+  const added: string[] = [], unused = otherTools.filter((id) => agent.madeTools.includes(id));
   try {
     for (const tool of AGENT_TOOLS) {
       const now = tools.get(tool.name);
@@ -206,11 +210,12 @@ export async function prepareTakoAgent({ apiUrl, key, agent, facts: { tools, too
       else if (now.description !== tool.description && agent.madeTools.includes(now.id)) await ask(apiUrl, key, "PATCH", `/tools/${encodeURIComponent(now.id)}`, { body: clientTool(tool), signal });
     }
     if (added.length) await toolsMade([...agent.madeTools, ...added]);
-    if (added.length || !isDeepStrictEqual(setup, before)) await ask(apiUrl, key, "PATCH", `/agents/${encodeURIComponent(agent.id)}`, { body: takoAgent([...toolIds, ...added], setup), signal });
+    if (added.length || unused.length || !isDeepStrictEqual(setup, before)) await ask(apiUrl, key, "PATCH", `/agents/${encodeURIComponent(agent.id)}`, { body: takoAgent([...toolIds.filter((id) => !unused.includes(id)), ...added], setup), signal });
   } catch (error) {
     await Promise.allSettled(added.map((id) => ask(apiUrl, key, "DELETE", `/tools/${encodeURIComponent(id)}`)));
     throw error;
   }
+  await Promise.allSettled(unused.map((id) => ask(apiUrl, key, "DELETE", `/tools/${encodeURIComponent(id)}`, { signal })));
 }
 
 export interface ElevenLabsAgents {

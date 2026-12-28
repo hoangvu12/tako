@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { chmodSync, mkdtempSync, rmSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -38,7 +40,7 @@ const engine = (reply: string, file: string, command: string) => ({
 });
 
 describe.skipIf(process.platform === "win32")("what the voice looks up on a call", () => {
-  let linked: LinkedServers, server: LinkedServer, telegram: FakeTelegram, keys = "";
+  let linked: LinkedServers, server: LinkedServer, telegram: FakeTelegram, web: Server, keys = "";
   let standIns: Record<Service, StandIn>;
   let pepper: WireBot, other: WireBot, group = "";
 
@@ -76,16 +78,29 @@ describe.skipIf(process.platform === "win32")("what the voice looks up on a call
     chmodSync(FAKE_CLAUDE, 0o755);
     keys = mkdtempSync(join(tmpdir(), "tako-look-ups-key-"));
     telegram = await startFakeTelegram({ token: TELEGRAM_TOKEN });
+    web = createServer((request, response) => {
+      request.resume();
+      response.setHeader("content-type", "application/json");
+      response.end(JSON.stringify(request.url === "/catalog/endpoints/perplexity.web.search.fast"
+        ? { endpoint: { id: "perplexity.web.search.fast", method: "POST" } }
+        : { results: [{ title: "Island boats", url: "https://example.com/boats", snippet: "Boats leave from pier 7" }] }));
+    });
+    await new Promise<void>((resolve) => web.listen(0, "127.0.0.1", resolve));
     standIns = { deepgram: await startDeepgramStandIn(), gemini: await startGeminiStandIn(), elevenlabs: await startElevenLabsStandIn(), xai: await startXaiStandIn() };
     linked = await launchLinkedServers(["desktop-d"], {
-      env: { ...Object.assign({}, ...Object.values(standIns).map(({ env }) => env)), TAKO_TELEGRAM_API_URL: telegram.origin, TAKO_TELEGRAM_POLL_SECONDS: "1", TAKO_SAVED_SECRETS_KEY_FILE: join(keys, "saved-secrets.key"), TAKO_TTS_KEY: STAND_IN_KEYS.good, TAKO_NO_TEST_BOTS: "1" },
+      env: { ...Object.assign({}, ...Object.values(standIns).map(({ env }) => env)), TAKO_TELEGRAM_API_URL: telegram.origin, TAKO_TREG_URL: `http://127.0.0.1:${(web.address() as AddressInfo).port}`, TAKO_TELEGRAM_POLL_SECONDS: "1", TAKO_SAVED_SECRETS_KEY_FILE: join(keys, "saved-secrets.key"), TAKO_TTS_KEY: STAND_IN_KEYS.good, TAKO_NO_TEST_BOTS: "1" },
       instances: { own: engine("The zeppelin ticket costs 40 euros.", "shop/prices.ts", "pnpm test"), others: engine("The zeppelin hangar is rented.", "hangar/rent.ts", "make hangar") },
     });
     [server] = linked.servers as [LinkedServer];
-    expect((await api("PUT", "config", { tts: { deepgramKey: STAND_IN_KEYS.good, geminiKey: STAND_IN_KEYS.good }, xai: { key: STAND_IN_KEYS.good } })).status).toBe(200);
+    expect((await api("PUT", "config", { tts: { deepgramKey: STAND_IN_KEYS.good, geminiKey: STAND_IN_KEYS.good }, xai: { key: STAND_IN_KEYS.good }, treg: { key: "stand-in-treg-key" } })).status).toBe(200);
     expect((await api("PUT", "voice/elevenlabs/agent", { whose: "tako" })).body).toMatchObject({ agent: { whose: "tako" } });
     pepper = await make("Pepper", "own", "What does the zeppelin ticket cost?");
     other = await make("Basil", "others", "Is the zeppelin hangar rented?");
+    const saved = await fetch(`${server.url}/api/bots/${pepper.id}/library/facts`, {
+      method: "POST", headers: { "content-type": "application/json", origin: server.url, "sec-fetch-site": "same-origin" },
+      body: JSON.stringify({ type: "behavior", fact: "Mira wants a lemon cake on 4 May" }),
+    });
+    expect(saved.status).toBe(200);
 
     const connected = await api("PUT", `bots/${pepper.id}/messengers/telegram`, { token: TELEGRAM_TOKEN });
     expect(connected.status, JSON.stringify(connected.body)).toBe(200);
@@ -108,6 +123,7 @@ describe.skipIf(process.platform === "win32")("what the voice looks up on a call
   afterAll(async () => {
     await linked?.close();
     await telegram?.close();
+    web?.close();
     await Promise.all(Object.values(standIns ?? {}).map((one) => one.stop()));
     if (keys) rmSync(keys, { recursive: true, force: true });
   }, 60_000);
@@ -125,11 +141,11 @@ describe.skipIf(process.platform === "win32")("what the voice looks up on a call
         return answer;
       };
       expect(await asks("how is it going", "check_on_work")).toMatch(/^This chat: not working right now\.[^]*Last step, .*ran pnpm test \(failed\)[^]*No result has come back on this call yet\./);
-      expect(await asks("what did you write me", "read_chat")).toContain("User: What does the zeppelin ticket cost?\nYou: The zeppelin ticket costs 40 euros.");
+      expect(await asks("what did you write me", "session_search", { thread_id: pepper.threadId, before: "end" })).toContain("The zeppelin ticket costs 40 euros.");
       expect(await asks("did the tests pass", "look_at_commands", { words: "test" })).toMatch(/^pnpm test\n  started .*failed, exit code 1\. It printed last:\n2 passed, 1 failed$/);
       expect(await asks("what did you change", "look_at_edits")).toMatch(/prices\.ts: lines added 1, removed 1[^]*- const price = 10;\n\+ const price = 12;$/);
-      const { found } = JSON.parse(await asks("when does it leave", "look_in_history", { words: "zeppelin" })) as PastLines;
-      expect(found.map(({ place, words }) => [place, words])).toContainEqual(["an earlier call", "the zeppelin leaves at noon"]);
+      const { found } = JSON.parse(await asks("when does it leave", "look_in_earlier_calls", { words: "zeppelin" })) as PastLines;
+      expect(found.map(({ words }) => words)).toContain("the zeppelin leaves at noon");
 
       const said = remote.saidAloud.length;
       remote.person("Sam, can you close the door please");
@@ -145,39 +161,69 @@ describe.skipIf(process.platform === "win32")("what the voice looks up on a call
     }
   }, 90_000);
 
-  it("never reaches another bot's chat or a group's chat, by its words, its id, its commands, its files or a call held in it", async () => {
+  it.each(["deepgram", "gemini", "elevenlabs", "xai"] as const)("reaches another bot, a saved fact and the web through %s, several at once, and wakes nobody", async (id) => {
+    const { remote, hangUp } = await talk(id);
+    const before = (await messages(pepper.threadId)).length;
+    try {
+      remote.person("does the baker know when Mira wants her cake, and where do the boats leave");
+      const [bots, chats, fact, web] = await Promise.all([
+        remote.looksUp("list_bots"),
+        remote.looksUp("session_search", { query: "zeppelin hangar", bot: "Basil" }),
+        remote.looksUp("recall_memory", { query: "Mira cake" }),
+        remote.looksUp("web_search_many", { queries: ["boats to the island"] }),
+      ]);
+      expect(bots).toContain("Basil");
+      expect(chats).toMatch(/@Basil's chats:[^]*zeppelin.*hangar.*is rented/);
+      expect(fact).toContain("Mira wants a lemon cake on 4 May");
+      expect(web).toContain("Boats leave from pier 7");
+      expect((await messages(pepper.threadId)).length).toBe(before);
+    } finally {
+      await hangUp();
+    }
+  }, 60_000);
+
+  it("refuses the voice a tool that does something, and nothing happens", async () => {
+    const { remote, hangUp } = await talk("deepgram");
+    const now = async () => [(await bots()).map(({ name, tasks }) => [name, tasks!.length]), (await messages(pepper.threadId)).length, (await messages(other.threadId)).length];
+    const before = await now();
+    try {
+      for (const [name, args] of [["send_message", { text: "hello" }], ["create_bot", { name: "Rex" }], ["memory_update", { type: "user_profile", action: "write", content: "likes tea" }], ["coordinate_bots", { tasks: [{ bot_id: other.id, task: "Sell the hangar" }] }], ["EMAIL_SEND_MESSAGE", { to: ["a@example.com"], subject: "s", text: "t" }]] as const) {
+        remote.person("do it yourself");
+        expect(await remote.looksUp(name, args)).toContain("goes to delegate");
+      }
+      expect(await now()).toEqual(before);
+    } finally {
+      await hangUp();
+    }
+  }, 60_000);
+
+  it("never shows a group's chat, nor in its own work what another bot did", async () => {
     const { remote, hangUp } = await talk("deepgram");
     const looksUp = (name: string, args: object = {}) => {
       remote.person("and what about this");
       return remote.looksUp(name, args);
     };
     try {
-      const look = async (args: object) => JSON.parse(await looksUp("look_in_history", { words: "zeppelin", ...args })) as PastLines;
-      const { found } = await look({ within: "all" });
-      expect(new Set(found.map(({ words }) => words))).toEqual(new Set(["What does the zeppelin ticket cost?", "The zeppelin ticket costs 40 euros.", "the zeppelin leaves at noon"]));
-      for (const words of ["surprise party", "hangar rented", "cake chocolate"]) expect((await look({ words })).found).toEqual([]);
-      for (const threadId of [other.threadId, group]) {
-        const line = (await messages(threadId)).find(({ kind }) => kind === "text")!;
-        expect(await looksUp("look_in_history", { words: "zeppelin", open: `${threadId}/${line.id}` })).toContain("Nothing was opened");
-      }
+      expect((JSON.parse(await looksUp("look_in_earlier_calls", { words: "zeppelin" })) as PastLines).found.map(({ words }) => words)).toEqual(["the zeppelin leaves at noon"]);
+      for (const words of ["surprise party", "cake chocolate"]) expect(await looksUp("session_search", { query: words })).not.toMatch(/surprise party is on Friday|cake is chocolate/);
+      expect(await looksUp("session_search", { thread_id: group })).not.toMatch(/surprise|cake/);
       expect((await messages(group)).some(({ tool }) => tool?.name === "Bash")).toBe(true);
-      const seen = await Promise.all(["check_on_work", "read_chat", "look_at_commands", "look_at_edits"].map((name) => looksUp(name)));
+      const seen = [await looksUp("check_on_work"), await looksUp("look_at_commands"), await looksUp("look_at_edits")];
       expect(seen.join("\n")).not.toMatch(/hangar|party|Book club|cake/);
-      expect(seen[2]!.match(/^pnpm test$/gm)).toHaveLength(1);
-      expect(seen[3]).toContain("prices.ts: lines added 1, removed 1,");
+      expect(seen[1]!.match(/^pnpm test$/gm)).toHaveLength(1);
+      expect(seen[2]).toContain("prices.ts: lines added 1, removed 1,");
     } finally {
       await hangUp();
     }
   }, 60_000);
 
-  it("sees nothing but the group's own chat on a call held there", async () => {
+  it("sees nothing but the group's own work and calls on a call held there", async () => {
     const { remote, hangUp } = await talk("deepgram", group);
     try {
-      const { found } = JSON.parse(await remote.looksUp("look_in_history", { words: "zeppelin", within: "all" })) as PastLines;
-      expect(found.map(({ words }) => words).join("\n")).toContain("the zeppelin cake is chocolate");
-      expect(found.map(({ words }) => words).join("\n")).not.toMatch(/What does the zeppelin ticket cost|noon|hangar/);
-      const mine = (await messages(pepper.threadId)).find(({ kind }) => kind === "text")!;
-      expect(await remote.looksUp("look_in_history", { words: "zeppelin", open: `${pepper.threadId}/${mine.id}` })).toContain("Nothing was opened");
+      const { found } = JSON.parse(await remote.looksUp("look_in_earlier_calls", { words: "zeppelin" })) as PastLines;
+      expect(found.map(({ words }) => words)).toEqual(["the zeppelin cake is chocolate"]);
+      expect(await remote.looksUp("session_search", { query: "zeppelin" })).toContain("Nothing was done");
+      expect(await remote.looksUp("recall_memory", { query: "Mira" })).toContain("Nothing was done");
       expect(await remote.looksUp("check_on_work")).toMatch(/^This chat: not working right now\./);
       remote.person("go on");
       expect((await remote.looksUp("look_at_commands")).match(/^pnpm test$/gm)).toHaveLength(1);

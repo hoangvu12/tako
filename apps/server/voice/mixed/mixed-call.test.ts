@@ -10,6 +10,7 @@ import { msOf, soundOf, speakerStandIn, thinkerStandIn, type Step } from "../sta
 import { ReplyFailed } from "../thinking/contract.ts";
 import "../../server-line-packs.ts";
 import { openMixedCall } from "./mixed-call.ts";
+import { CALL_LOOK_UPS } from "../look-ups/look-ups.ts";
 
 const THREE = ["I am doing very well today.", "The sun is out over here.", "How has your own day been?"];
 const CANNOT_ANSWER = "Sorry, I couldn't answer just now.";
@@ -37,7 +38,7 @@ async function call(hears: "deepgram" | "groq", script: Step[][], {
   const events: Array<ServiceEvent & { at: number }> = [];
   const line = await openMixedCall(
     { hears: { service, get key() { return keys.hears; } }, thinks: thinker, speaks: { service: speaker, key: "speaking-key", model: "stand-in-voice" } },
-    { voice: "ada", speed: 1, language, likely, instructions: "You are Ada.", history: [{ who: "bot", text: "Done: two fixes." }], pause, words: [] },
+    { voice: "ada", speed: 1, language, likely, instructions: "You are Ada.", lookUps: CALL_LOOK_UPS, history: [{ who: "bot", text: "Done: two fixes." }], pause, words: [] },
     (event) => events.push({ ...event, at: performance.now() }), AbortSignal.timeout(20_000),
   );
   stops.push(() => line.close());
@@ -114,6 +115,29 @@ describe.each(["deepgram", "groq"] as const)("a call that hears through %s, thin
     expect(handedOver()).toEqual(["Comparing them now.", "The Falcon is the lightest."]);
     expect(of("told")).toMatchObject([{ turnId: of("voice-words").at(-1)!.turnId, resultIds: ["r1"] }]);
     expect(of("cut-off")).toEqual([]);
+  });
+
+  it("says a sentence while a look-up still runs, once", async () => {
+    const { line, says, sees, of, thinker, handedOver } = await call(hears, [[{ call: "look_in_earlier_calls", args: { say: "Let me look.", words: "boat" } }, { call: "check_on_work", args: { say: "One moment." } }, "It leaves at eight."]]);
+    says("when does the boat leave");
+    await sees(() => of("sound").length > 0).toBe(true);
+    expect(handedOver()).toEqual(["Let me look."]);
+    expect(thinker.toolAnswers).toEqual([]);
+    expect(of("look-up")[0]).toMatchObject({ args: { words: "boat" } });
+    expect(of("look-up")[0]!.args).not.toHaveProperty("say");
+    line.answerCalled("call_1", "The boat leaves at eight.", "speak");
+    await sees(() => of("look-up")).toHaveLength(2);
+    line.answerCalled("call_2", "Nothing runs.", "speak");
+    await sees(handedOver).toEqual(["Let me look.", "It leaves at eight."]);
+  });
+
+  it("says nothing before the answer when the sentence for a look-up is empty", async () => {
+    const { line, says, sees, of, handedOver } = await call(hears, [[{ call: "check_on_work", args: { say: "" } }, "It is still running."]]);
+    says("is it done yet");
+    await sees(() => of("look-up")).toMatchObject([{ lookUpId: "call_1", name: "check_on_work" }]);
+    expect(of("look-up")[0]!.args).toEqual({});
+    line.answerCalled("call_1", "Work is going on.", "speak");
+    await sees(handedOver).toEqual(["It is still running."]);
   });
 
   it("talks from the answer to a look-up, and stays silent after an answer that wants no reply", async () => {

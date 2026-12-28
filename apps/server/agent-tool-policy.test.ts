@@ -21,11 +21,11 @@ describe("built-in agent tool read policy", () => {
       "usage_limits",
       "list_documents",
       "list_team_library",
+      "read_thread",
+      "read_design",
       "set_status",
       "send_message",
       "submit_output",
-      "read_thread",
-      "read_design",
     ]);
     for (const name of READ_ONLY_AGENT_TOOL_NAMES) {
       expect(isReadOnlyAgentTool(name)).toBe(true);

@@ -45,6 +45,7 @@ export interface XInternalContext {
   botId: string;
   /** The capability's conversation, where a card asking the person would go. */
   threadId?: string;
+  isLookUpOnCall?: boolean;
   /** index.ts's readInternalBody: re-checks the capability after the read. */
   readBody: () => Promise<unknown>;
 }
@@ -138,7 +139,7 @@ export function createXResearchInternalRoutes(deps: XResearchDeps) {
     if (!deps.botEnabled(ctx.botId)) return void ctx.json(ctx.res, 403, { error: X_MESSAGES.botOff });
     const body = await ctx.readBody();
     try {
-      if (prefix === X_PREFIX) return void ctx.json(ctx.res, 200, await run(action, body, xClientFor(credential, { botId: ctx.botId, ...(ctx.threadId ? { threadId: ctx.threadId } : {}) })));
+      if (prefix === X_PREFIX) return void ctx.json(ctx.res, 200, await run(action, body, xClientFor(credential, { botId: ctx.botId, ...(ctx.threadId && !ctx.isLookUpOnCall ? { threadId: ctx.threadId } : {}) })));
       if (!credential) return void ctx.json(ctx.res, 403, { error: anyKeyMustComeFromHome("treg") ? KEY_IS_AWAY : X_MESSAGES.noKey });
       if (action === "web-search-many") return void ctx.json(ctx.res, 200, await webSearchMany(body, researchClientFor(credential),
         { store: searches, credential: createHash("sha256").update(JSON.stringify(credential)).digest("hex") }));

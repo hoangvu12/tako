@@ -22,12 +22,12 @@ describe("what the voice knows of the chat", () => {
 
 describe("what the voice is told it is", () => {
   it("is the bot itself, from its own profile on one line", () => {
-    expect(callInstructions({ name: "  Rigel\n", title: "QA", description: "Line one\nline two" }).split("\n")[0])
+    expect(callInstructions({ name: "  Rigel\n", title: "QA", description: "Line one\nline two" }, "t1").split("\n")[0])
       .toBe("You are Rigel, QA, an AI agent that runs in Tako on the user's own computer. Line one line two");
   });
 
   it("never speaks of anyone else doing the work, and never asks whether it may look", () => {
-    const text = callInstructions({ name: "Ada", title: "Chief Financial Officer" });
+    const text = callInstructions({ name: "Ada", title: "Chief Financial Officer" }, "t1");
     expect(text).toContain("Never mention a backend, delegation, a voice layer, or another system or model doing the work");
     expect(text).toContain("Never ask the user whether you may look something up or check something");
     expect(text).toContain("Never answer it yourself.");
@@ -47,6 +47,6 @@ describe("spokenHangUp", () => {
   });
 
   it("tells the voice to delegate a hang-up request and never to end a call on its own", () => {
-    expect(callInstructions({ name: "Rigel" })).toContain("- The user clearly asks you to hang up or end the call. Never end or offer to end the call on your own.");
+    expect(callInstructions({ name: "Rigel" }, "t1")).toContain("- The user clearly asks you to hang up or end the call. Never end or offer to end the call on your own.");
   });
 });

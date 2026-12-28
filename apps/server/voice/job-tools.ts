@@ -1,15 +1,12 @@
 import type { OpenCall, SayUpdate, ServiceEvent } from "./contract.ts";
 import { languageBrief } from "./languages.ts";
-import type { LookUp } from "./look-ups/contract.ts";
-import { LOOK_UPS } from "./look-ups/look-ups.ts";
+import type { CallTool } from "./look-ups/contract.ts";
 import { HOW_TO_TAKE_TYPED, isTypedInChat } from "./typed-in-chat.ts";
 import { howToKeepWishes, KEEP_WISHES, wishesIn } from "./wishes.ts";
 
-export type CallTool = Pick<LookUp, "name" | "description" | "parameters">;
-
 export const DELEGATE = {
   name: "delegate",
-  description: "Give a job to your own work, the side of you that has the computer, files, web, apps and memory. Also for a change to a running job, a stop, and the user's answer to a question from your work. Never for a greeting, thanks or other talk you can hold yourself. Returns at once; the result reaches you later.",
+  description: "Do a job yourself, in the background, with your computer, files, web, apps and memory. Only the call starts it. Also for a change to a running job, a stop, and the user's answer to a question that came up in it. Never for a greeting, thanks or other talk you can hold yourself. Returns at once; the result reaches you later.",
   parameters: {
     type: "object",
     properties: {
@@ -21,6 +18,18 @@ export const DELEGATE = {
     required: ["request"],
   },
 } as const;
+export const LOOK_UP = {
+  name: "look_up",
+  description: "Look something up yourself, with one of the look-ups your instructions list. It changes nothing.",
+  parameters: {
+    type: "object",
+    properties: {
+      name: { type: "string", description: "The look-up's name, exactly as listed." },
+      input: { type: "string", description: "Its fields as a JSON object." },
+    },
+    required: ["name"],
+  },
+} as const satisfies CallTool;
 export const END_CALL = {
   name: "end_call",
   description: "End the call. Only when the user clearly asks to hang up.",
@@ -33,17 +42,17 @@ export const KEEP_QUIET = {
   parameters: { type: "object", properties: {} },
 } as const;
 
-export const CALL_TOOLS: readonly CallTool[] = [DELEGATE, ...LOOK_UPS.map(({ name, description, parameters }) => ({ name, description, parameters })), KEEP_WISHES, KEEP_QUIET, END_CALL];
+export const callTools = (lookUps: readonly CallTool[]): readonly CallTool[] => [DELEGATE, ...lookUps, KEEP_WISHES, KEEP_QUIET, END_CALL];
 
-const howToLookUp = (lookUps: readonly LookUp[]): string => [
-  `Some of what the user asks is already known here, and you can look at it yourself while you talk: ${lookUps.map(({ name, holds }) => `${holds} (${name})`).join("; ")}. When the user asks about earlier work, what happened, what was said, what changed or where the work stands, call that function first, without a word about it, and answer from what it shows as something you know. This goes before every other rule on delegating and on status notes.`,
-  "Delegate only work the user asks for: something to do, to decide, or to find out where these functions do not reach, such as files, the web or mail. Never look and delegate for the same sentence of the user. When the look does not hold the answer, or shows nothing new, say so in one short sentence, and do not look again until the user asks.",
+const HOW_TO_LOOK_UP = [
+  "You can look things up yourself with your other functions, and that is the fast way to an answer: delegate a question only when they do not hold it. Everything that does, changes, starts or sends something goes to delegate.",
+  "The user's words reach you through speech recognition, and names in them are often wrong: look up a name you do not know before you use it.",
 ].join("\n");
 const howToKeepQuiet = (by: string | null): string =>
   `Not everything you hear is for you. When the user talks to someone else or thinks aloud, when there is only noise, or when you have just said what you are doing and nothing is new, ${by ? `call the function ${by} and say nothing before or after it` : "stay silent"}. When the user asked you something, or has not heard a result or a question from your work yet, speak.`;
 const HOW_TO_DELEGATE = [
-  "To delegate, say one short sentence that names the job and call the function delegate right after it: only the call starts the work. To hang up when the user asks for it, call the function end_call.",
-  "Your work does not hear the call. All it gets is the request you write, so write the job itself, in the user's language: what to do or find out, what to come back with, every name, number and detail it needs, and every limit the user set. Write what the user means, not the sentence as it came in. Use their exact words only where the wording is part of the job: a name, a search phrase, a message to send. No recap of the conversation, and no steps nobody asked for.",
+  "The user hears silence until you speak. So before you look something up or delegate, say one short sentence that fits, and call the function right after it, in the same reply: only the call starts anything. To hang up when the user asks for it, call the function end_call.",
+  "While you do a job you do not hear the call. All you have then is the request you wrote, so write the job itself, in the user's language: what to do or find out, what to come back with, every name, number and detail it needs, and every limit the user set. Write what the user means, not the sentence as it came in. Use their exact words only where the wording is part of the job: a name, a search phrase, a message to send. No recap of the conversation, and no steps nobody asked for.",
   "A correction or a new detail for a running job goes through delegate too. It is the same job, changed: never say that something new started. When the user wants the work stopped, the request is only the word stop.",
   HOW_TO_TAKE_TYPED,
 ].join("\n");
@@ -86,14 +95,13 @@ export const isOurOwnMessageEchoed = (text: string): boolean => text.trimStart()
 
 const PACE = { slower: "Speak slowly.", normal: "", faster: "Speak fast." } as const;
 
-export function briefOf({ instructions, history, language, likely, speed }: Pick<OpenCall, "instructions" | "history" | "language" | "likely" | "speed">, { functions = true, has = () => functions, quietBy = functions ? KEEP_QUIET.name : null }: { functions?: boolean; has?(tool: string): boolean; quietBy?: string | null } = {}): string {
-  const lookUps = LOOK_UPS.filter(({ name }) => has(name));
+export function briefOf({ instructions, history, language, likely, speed, lookUps }: Pick<OpenCall, "instructions" | "history" | "language" | "likely" | "speed" | "lookUps">, { functions = true, looksUp = functions && lookUps.length > 0, keepsWishes = functions, quietBy = functions ? KEEP_QUIET.name : null }: { functions?: boolean; looksUp?: boolean; keepsWishes?: boolean; quietBy?: string | null } = {}): string {
   return [
     instructions,
     ...(functions ? [HOW_TO_DELEGATE, HOW_TO_REPORT] : []),
-    ...(lookUps.length ? [howToLookUp(lookUps)] : []),
+    ...(looksUp ? [HOW_TO_LOOK_UP] : []),
     howToKeepQuiet(quietBy),
-    howToKeepWishes(has(KEEP_WISHES.name)),
+    howToKeepWishes(keepsWishes),
     ...languageBrief({ language, likely }),
     ...(typeof speed === "string" && PACE[speed] ? [PACE[speed]] : []),
     ...(history.length ? ["", "The chat before this call:", ...history.map(({ who, text }) => `${who === "person" ? "User" : "You"}: ${text}`)] : []),
@@ -103,9 +111,10 @@ export function briefOf({ instructions, history, language, likely, speed }: Pick
 export function calledFor(id: string, name: string, args: unknown): Extract<ServiceEvent, { type: "job" | "look-up" | "wishes" | "silence" | "hang-up-asked" }> {
   if (name === END_CALL.name) return { type: "hang-up-asked" };
   if (name === KEEP_QUIET.name) return { type: "silence", silenceId: id };
-  if (LOOK_UPS.some((one) => one.name === name)) return { type: "look-up", lookUpId: id, name, args };
+  if (name === KEEP_WISHES.name) return { type: "wishes", wishesId: id, wishes: wishesIn(writtenIn(args)) };
   const written = writtenIn(args);
-  if (name === KEEP_WISHES.name) return { type: "wishes", wishesId: id, wishes: wishesIn(written) };
+  if (name === LOOK_UP.name) return { type: "look-up", lookUpId: id, name: String(written.name), args: written.input };
+  if (name !== DELEGATE.name) return { type: "look-up", lookUpId: id, name, args };
   const request = typeof written.request === "string" ? written.request.trim() : "";
   return { type: "job", jobId: id, ...(request ? { writtenTask: request } : {}) };
 }

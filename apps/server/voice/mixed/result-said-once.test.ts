@@ -13,6 +13,7 @@ import { speakerStandIn, thinkerStandIn, type Step } from "../stand-in/parts.ts"
 import type { Thinker } from "../thinking/contract.ts";
 import "../../server-line-packs.ts";
 import { openMixedCall } from "./mixed-call.ts";
+import { CALL_LOOK_UPS } from "../look-ups/look-ups.ts";
 
 const FALCON = "The Falcon is the lightest.", HERON = "The Heron is the cheapest.";
 const RESULTS = [FALCON, HERON];
@@ -103,7 +104,7 @@ async function onACallWithAJob(scene: Scene) {
     service: () => ({ service, key: "speaking-key" }),
     settings: () => ({ readTypedReplies: true, idleMinutes: 5 }),
     voice: () => ({ voice: "ada", speed: 1, language: "en", picks: {}, pause: "eager", words: [] }),
-    opening: () => ({ instructions: "You are Ada.", history: [], likely: [] }), language: () => "en",
+    opening: () => ({ instructions: "You are Ada.", lookUps: CALL_LOOK_UPS, history: [], likely: [] }), language: () => "en",
     lookUp: async () => {
       await wait(scene.looksUpForMs ?? 0);
       return "Work is going on.";

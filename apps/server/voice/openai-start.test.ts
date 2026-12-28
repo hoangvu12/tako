@@ -3,6 +3,7 @@ import { afterEach, expect, it } from "vite-plus/test";
 import { createOpenAi } from "./openai.ts";
 import { STAND_IN_KEYS } from "./stand-in/call.ts";
 import { startOpenAiStandIn } from "./stand-in/openai.ts";
+import { CALL_LOOK_UPS } from "./look-ups/look-ups.ts";
 
 const LONGER_THAN_A_START_MS = 16_000;
 
@@ -16,7 +17,7 @@ async function startFails(prepare: (fake: typeof standIn["fake"], hangUp: AbortC
   const hangUp = new AbortController();
   prepare(standIn.fake, hangUp);
   const opening = createOpenAi({ apiUrl: standIn.env.TAKO_OPENAI_LIVE_URL }).open({
-    key: STAND_IN_KEYS.good, voice: "", speed: "normal", language: "auto", likely: [], instructions: "You are Ada.", history: [], picks: {}, pause: "normal", words: [], offer: "v=0\r\n",
+    key: STAND_IN_KEYS.good, voice: "", speed: "normal", language: "auto", likely: [], instructions: "You are Ada.", lookUps: CALL_LOOK_UPS, history: [], picks: {}, pause: "normal", words: [], offer: "v=0\r\n",
   }, () => {}, hangUp.signal);
   await expect(opening).rejects.toMatchObject({ name: "CallRefused" });
 }

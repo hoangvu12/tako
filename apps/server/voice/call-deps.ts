@@ -29,7 +29,7 @@ export interface CallDeps {
   settings(): { readTypedReplies: boolean; idleMinutes: number };
   voice(botId: string, service: CallService): VoiceChoice;
   lookUp: AnswerLookUp;
-  opening(botId: string, threadId: string): Pick<OpenCall, "instructions" | "history" | "likely">;
+  opening(botId: string, threadId: string): Pick<OpenCall, "instructions" | "lookUps" | "history" | "likely">;
   language(threadId: string, choice: string): string | undefined;
   speakable(text: string): string[];
   gist(botId: string, answer: string): Promise<string>;

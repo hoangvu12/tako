@@ -1,6 +1,4 @@
-/** The reviewed local reads of the built-in agents MCP. Names, prefixes or third-party annotations alone must never grant
- * read access; session recall keeps its own-bot scope. */
-export const READ_ONLY_AGENT_TOOL_NAMES: ReadonlySet<string> = new Set([
+const LOOKS_HERE = [
   "list_bots",
   "get_bot",
   "list_team_setup",
@@ -18,12 +16,15 @@ export const READ_ONLY_AGENT_TOOL_NAMES: ReadonlySet<string> = new Set([
   "usage_limits",
   "list_documents",
   "list_team_library",
-  "set_status",
-  "send_message",
-  "submit_output",
   "read_thread",
   "read_design",
-]);
+] as const;
+const SPEAKS_OR_REPORTS = ["set_status", "send_message", "submit_output"] as const;
+const LOOKS_WITHOUT_ANNOTATION = ["recall_memory", "read_skill", "list_tracked_tasks", "manage_tako"] as const;
+
+/** The reviewed local reads of the built-in agents MCP. Names, prefixes or third-party annotations alone must never grant
+ * read access; session recall keeps its own-bot scope. */
+export const READ_ONLY_AGENT_TOOL_NAMES: ReadonlySet<string> = new Set([...LOOKS_HERE, ...SPEAKS_OR_REPORTS]);
 
 export const OPEN_WORLD_AGENT_READ_NAMES: ReadonlySet<string> = new Set([
   "web_search_many",
@@ -32,6 +33,8 @@ export const OPEN_WORLD_AGENT_READ_NAMES: ReadonlySet<string> = new Set([
   "research_search",
   "research_endpoint",
 ]);
+
+export const LOOK_UP_AGENT_TOOL_NAMES: ReadonlySet<string> = new Set([...LOOKS_HERE, ...LOOKS_WITHOUT_ANNOTATION, ...OPEN_WORLD_AGENT_READ_NAMES]);
 
 export const READ_ONLY_ANNOTATIONS = Object.freeze({
   readOnlyHint: true,
