@@ -9,6 +9,7 @@ import type { EventReply } from "../app-actions/runner-protocol.ts";
 import { readSavedStateOrEmpty, writeFileAtomic } from "../atomic.ts";
 import type { DeviceLink } from "../device-link/link.ts";
 import { DeviceLinkError, linkRoute, type LinkRoute } from "../device-link/route.ts";
+import { listChanged } from "../list-changes.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
 import { tailscaleCli } from "../device-link/tailnet.ts";
 import { closeFunnel, explainTailscaleFailure, openFunnel, tailscaleStatus, type TailscaleFailure } from "../tailscale.ts";
@@ -38,6 +39,7 @@ const pathRoute = linkRoute("instant-events-path", z.object({ token: z.string().
 const arrivedRoute = linkRoute("instant-events-arrived", z.object({ id: z.string(), token: z.string(), sent: sentSchema }), replySchema);
 
 type Reached = Omit<InstantEvents, "backAt">;
+const asShown = ({ on, address, allowAt, trouble }: Reached) => JSON.stringify([on, address, allowAt, trouble]);
 const OFF: Reached = { on: false, address: null, allowAt: null, trouble: null };
 
 export interface InstantEventsDeps {
@@ -244,6 +246,7 @@ export function startInstantEvents(deps: InstantEventsDeps) {
 
   function keep(next: InstantEvents): void {
     const changed = next.on !== known.on || next.address !== known.address;
+    if (asShown(next) !== asShown(known)) listChanged("instant-events");
     known = next;
     if (!isHome() && state.on !== next.on) { state.on = next.on; save(); }
     if (changed) deps.onChange();

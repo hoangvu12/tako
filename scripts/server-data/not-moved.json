@@ -1,12 +1,9 @@
 {
   "reads": [
     "apps/web/src/components/AttachmentStorageSettings.tsx",
-    "apps/web/src/components/BotDesktopRows.tsx",
     "apps/web/src/components/BringBots.tsx",
     "apps/web/src/components/ComputerPanel.tsx",
     "apps/web/src/components/ConnectorCard.tsx",
-    "apps/web/src/components/HomeSettings.tsx",
-    "apps/web/src/components/InstantEventsRows.tsx",
     "apps/web/src/components/MobilePairingCard.tsx",
     "apps/web/src/components/OnBotDevice.tsx",
     "apps/web/src/components/ServerPairingCard.tsx",
@@ -29,7 +26,6 @@
     "apps/web/src/lib/bot-files.ts",
     "apps/web/src/lib/bot-move.ts",
     "apps/web/src/lib/computer-in-use.ts",
-    "apps/web/src/lib/computers.ts",
     "apps/web/src/lib/connected-apps.ts",
     "apps/web/src/lib/first-run-import.ts",
     "apps/web/src/lib/kept-values.ts",
@@ -61,7 +57,6 @@
     "apps/web/src/components/ChatRows.tsx",
     "apps/web/src/components/ChatView.tsx",
     "apps/web/src/components/ClaudeUpdatePrompt.tsx",
-    "apps/web/src/components/ComputersSettings.tsx",
     "apps/web/src/components/DevicesSettings.tsx",
     "apps/web/src/components/EngineAccounts.tsx",
     "apps/web/src/components/EngineSetup.tsx",

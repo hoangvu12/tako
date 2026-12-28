@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { z } from "zod";
 
 import { DeviceLinkError, linkRoute } from "../device-link/route.ts";
+import { onListChanged } from "../list-changes.ts";
 import { createEventWorld } from "../testing/event-world.ts";
 import { linkDevices, type LinkedDevice } from "../testing/linked-devices.ts";
 import { freePortBlock } from "../testing/ports.ts";
@@ -93,6 +94,21 @@ async function takeAllPlaces(url: string): Promise<() => Promise<void>> {
 }
 
 describe("instant events", { timeout: 60_000 }, () => {
+  it("tells the page when they are turned on or off, and nothing while they stay as they are", async () => {
+    const told: string[] = [], quietFor = (ms: number) => new Promise((done) => setTimeout(done, ms));
+    onListChanged((list) => { if (list === "instant-events") told.push(list); });
+    await onLaptop.view();
+    await quietFor(200);
+    expect(told).toEqual([]);
+    await onLaptop.turn(true);
+    await vi.waitFor(() => expect(told).toHaveLength(1), SOON);
+    await onLaptop.view();
+    await quietFor(200);
+    expect(told).toHaveLength(1);
+    await onLaptop.turn(false);
+    await vi.waitFor(() => expect(told).toHaveLength(2), SOON);
+  });
+
   it("starts a routine on another device right away, through the one public address on Home", async () => {
     expect((await onLaptop.turn(true)).address).toBe("https://home-server.fake.ts.net:8443/hooks");
     await world.save(NOTE_ADDED);

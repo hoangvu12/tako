@@ -1,10 +1,13 @@
 // @vitest-environment happy-dom
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 
 const { ComputersGroup } = await import("./ComputersSettings");
 
+beforeEach(forgetAnswers);
 afterEach(() => {
   vi.unstubAllGlobals();
   document.body.innerHTML = "";
@@ -18,12 +21,13 @@ function typeInto(input: HTMLInputElement, value: string) {
 
 it("adds an SSH box that signs in with a token, sending the token as the secret and no user in the address", async () => {
   const posted: unknown[] = [];
+  const added = { id: "abcdefabcdef", kind: "ssh", name: "Token box", address: "203.0.113.7:2222", alias: "tako-computer-abcdefabcdef" };
   vi.stubGlobal("fetch", vi.fn(async (path: string, init?: RequestInit) => {
     if (path === "/api/computers" && init?.method === "POST") {
       posted.push(JSON.parse(String(init.body)));
-      return new Response(JSON.stringify({ computer: { id: "abcdefabcdef", kind: "ssh", name: "Token box", address: "203.0.113.7:2222", alias: "tako-computer-abcdefabcdef" } }), { status: 201 });
+      return new Response(JSON.stringify({ computer: added }), { status: 201 });
     }
-    if (path === "/api/computers") return new Response(JSON.stringify({ computers: [] }));
+    if (path === "/api/computers") return new Response(JSON.stringify({ computers: posted.length ? [added] : [] }));
     if (path === "/api/computers/vps") return new Response(JSON.stringify({ configured: false, available: false, problem: null, instances: [] }));
     throw new Error(`Unexpected fixture request: ${path}`);
   }));
@@ -51,7 +55,7 @@ it("adds an SSH box that signs in with a token, sending the token as the secret 
     const add = [...dialog().querySelectorAll("button")].find((button) => button.textContent === "Add")!;
     await act(async () => { add.click(); });
     expect(posted).toEqual([{ kind: "ssh", login: "token", name: "Token box", address: "203.0.113.7:2222", secret: "tok_0123456789abcdef" }]);
-    expect(container.textContent).toContain("Token box");
+    await vi.waitFor(() => expect(container.textContent).toContain("Token box"));
   } finally {
     act(() => root.unmount());
     container.remove();

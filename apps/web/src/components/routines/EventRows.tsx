@@ -4,12 +4,12 @@ import { openExternalLink } from "@/lib/app-links";
 import { t } from "@/lib/i18n";
 import type { Routine } from "@/lib/routines";
 import type { LocaleKey } from "@/locales";
+import { turnOnInstantEvents } from "@/state/server-data/instant-events";
 import { useEventChoices } from "@/state/server-data/routines";
 import type { RoutineAppEvent, RoutineStarts } from "../../../../../packages/shared/routines";
 import { appLogo } from "../connect-apps/logos";
 import { ServiceTile } from "../ServiceIcon";
 import { SelectPill } from "../ui/SelectPill";
-import { setInstantEvents } from "../InstantEventsRows";
 import { pillCls, Row, selectCls } from "./RoutineRows";
 import type { RowSaves } from "./routine-saves";
 
@@ -42,7 +42,7 @@ function Starts({ starts, saves }: { starts: RoutineStarts; saves: RowSaves }) {
   const [busy, setBusy] = useState(false);
   const makeInstant = async () => {
     setBusy(true);
-    await saves.run("starts", async () => setAllowAt((await setInstantEvents(true)).allowAt));
+    await saves.run("starts", async () => setAllowAt((await turnOnInstantEvents()).allowAt));
     setBusy(false);
   };
   return (
