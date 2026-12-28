@@ -17,6 +17,7 @@ interface Scale {
   dots: readonly number[];
   speedAt(position: number): number;
   label(position: number): string;
+  widestLabels: readonly string[];
 }
 
 const nearest = (values: readonly number[], speed: number): number =>
@@ -31,14 +32,15 @@ export function speedScale(choice: SpeedChoice, speed: number): Scale {
     for (let mark = Math.ceil(min / QUARTER) * QUARTER; mark < max; mark += QUARTER) if (mark - min >= END_ROOM && max - mark >= END_ROOM) inner.push(mark);
     return {
       minPosition: min, maxPosition: max, positionStep: step, position: Math.min(max, Math.max(min, speed)), dots: [min, ...inner, max],
-      speedAt: cents, label: (position) => speedLabel(cents(position)),
+      speedAt: cents, label: (position) => speedLabel(cents(position)), widestLabels: [speedLabel(max - step)],
     };
   }
   const stops = choice.kind === "stops" ? choice.stops : WORDS;
+  const label = (position: number) => speedLabel(choice.kind === "words" ? WORD_NAMES[position]! : stops[position]!);
   return {
     minPosition: 0, maxPosition: stops.length - 1, positionStep: 1, position: nearest(stops, speed), dots: stops.map((_, index) => index),
     speedAt: (position) => stops[position]!,
-    label: (position) => speedLabel(choice.kind === "words" ? WORD_NAMES[position]! : stops[position]!),
+    label, widestLabels: stops.map((_, index) => label(index)),
   };
 }
 
@@ -52,10 +54,13 @@ export function SpeedSlider({ choice, speed, color, label, onChange, className }
 }) {
   const scale = speedScale(choice, speed);
   return (
-    <div data-speed-slider="" className={cn("grid grid-cols-[minmax(0,1fr)_52px] items-center gap-x-2.5 text-[13px] leading-[18px]", className)}>
+    <div data-speed-slider="" className={cn("grid grid-cols-[minmax(0,1fr)_minmax(52px,max-content)] items-center gap-x-2.5 text-[13px] leading-[18px]", className)}>
       <StopSlider min={scale.minPosition} max={scale.maxPosition} step={scale.positionStep} value={scale.position} dots={scale.dots} color={color}
         label={label} valueText={scale.label(scale.position)} onChange={(position) => onChange(scale.speedAt(position))} />
-      <span data-speed-value="" className="text-end tabular-nums text-ink">{scale.label(scale.position)}</span>
+      <span data-speed-value="" className="grid justify-items-end whitespace-nowrap tabular-nums text-ink">
+        {scale.widestLabels.map((widest) => <span key={widest} aria-hidden="true" className="invisible col-start-1 row-start-1">{widest}</span>)}
+        <span className="col-start-1 row-start-1">{scale.label(scale.position)}</span>
+      </span>
     </div>
   );
 }

@@ -6,7 +6,6 @@ import type { Sources } from "./page-sources.ts";
 
 const SEVERAL_CHOICES = [
   { name: "tako.rightSide.v1", file: "apps/web/src/state/right-side.ts", type: "RightSide" },
-  { name: "tako.voiceCall.v1", file: "apps/web/src/lib/voice-call/prefs.ts", type: "CallPrefs" },
   { name: "tako.voice-input.v1", file: "apps/web/src/lib/voice-input/prefs.ts", type: "VoicePrefs" },
 ] as const satisfies readonly { name: SavedChoice; file: string; type: string }[];
 
@@ -22,7 +21,6 @@ const PERSONS: Readonly<Record<string, Answer>> = {
   ...fromPerson({ place: "voice-engine" }, VOICE, ["compatBaseUrl", "dictateThrough", "engine", "models", "realtime", "whisperCpp"].map((field) => `tako.voice-input.v1: ${field}`)),
   ...fromPerson({ place: "voice-language" }, VOICE, ["tako.voice-input.v1: language"]),
   ...fromPerson({ place: "voice-cleanup" }, VOICE, ["tako.voice-input.v1: cleanup"]),
-  ...fromPerson({ spot: "call-bar" }, VOICE, ["tako.voiceCall.v1: speed", "tako.voiceCall.v1: transcript", "tako.voiceCall.v1: voices"]),
   ...fromPerson({ spot: "panel-edge" }, LAYOUT, ["tako-composer-height", "tako.sidebarWidth", "tako.sidebarWidth.simple", "tako.rightSide.v1: draggedWidth"]),
   ...fromPerson({ spot: "right-side-tabs" }, LAYOUT, ["tako.rightSide.v1: appTabs", "tako.rightSide.v1: chats"]),
   ...fromPerson({ spot: "weather-card" }, "how the person likes to read a temperature", ["tako.weatherUnit"]),

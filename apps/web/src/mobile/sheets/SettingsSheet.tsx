@@ -23,6 +23,8 @@ import { SIMPLE_BUTTONS } from "@/components/SettingsPrimitives";
 import { VoiceInputSettings } from "@/components/VoiceInputSettings";
 import { servicePage } from "@/components/voice/choose/VoicePages";
 import { usePlatform } from "../platform";
+import { mayLeave } from "@/lib/leave-guard";
+import { useUnsavedPresetOpen } from "@/components/voice/presets/draft";
 import { closesOnBack, closeTopSheet, Sheet, SheetStack, StackPage } from "../Sheet";
 import { NavStack } from "../NavStack";
 import { AboutYouPage } from "./AboutYouPage";
@@ -118,7 +120,7 @@ export const SettingsSheet = ({ sheet, open, onClose, onOpenSheet, onOpenChat }:
     : page === "advanced" ? <AdvancedPage onClose={pop} />
     : page === "permissions" ? <PermissionsPage onClose={pop} />
     : page === "whatsNew" ? <WhatsNewPage onClose={pop} />
-    : page === "voice" ? <VoicePage onClose={pop} />
+    : page === "voice" ? <VoicePage onClose={pop} onHold={setPageHolds} />
     : null;
   const pageKey = typeof page === "string" ? page : page ? `${page.kind}:${page.place.id}` : null;
   const base = <StackPage open title={t("mobile.settings.title")} onClose={onClose}><SettingsList onClose={onClose} push={setPage} placesState={placesState} /></StackPage>;
@@ -240,21 +242,27 @@ function SettingsList({ onClose, push, placesState }: { onClose: () => void; pus
   );
 }
 
-function VoicePage({ onClose }: { onClose: () => void }) {
+function VoicePage({ onClose, onHold }: { onClose: () => void; onHold: (holds: boolean) => void }) {
   const service = useVoiceServiceTarget();
   const [pages, setPages] = useState<SubPage[]>(() => (service ? [servicePage(service)] : []));
   useEffect(() => {
     if (!service) return;
-    setPages([servicePage(service)]);
+    if (mayLeave()) setPages([servicePage(service)]);
     consumeVoiceServiceTarget();
   }, [service]);
-  const back = useCallback(() => setPages((opened) => opened.slice(0, -1)), []);
+  const holds = useUnsavedPresetOpen();
+  useEffect(() => {
+    if (!holds) return;
+    onHold(true);
+    return () => onHold(false);
+  }, [holds, onHold]);
+  const back = useCallback(() => { if (mayLeave()) setPages((opened) => opened.slice(0, -1)); }, []);
   const onSubPage = pages.length > 0;
   useEffect(() => (onSubPage ? closesOnBack(back) : undefined), [onSubPage, back]);
-  const nav = { at: pages.at(-1)?.id, stack: pages, back, open: (id: string, title: string) => setPages([...pages.filter((page) => page.id !== id), { id, title }]) };
+  const nav = { at: pages.at(-1)?.id, stack: pages, back, open: (id: string, title: string, inPlaceOfThisPage = false) => { if (mayLeave()) setPages([...pages.slice(0, inPlaceOfThisPage ? -1 : undefined).filter((page) => page.id !== id), { id, title }]); } };
   return (
-    <Sheet open onClose={onClose} back={onSubPage ? back : undefined} title={pages.at(-1)?.title ?? t("settings.voice.title")}>
-      <div data-settings-look="simple" data-phone-voice-page="" className={`flex flex-col gap-6 px-4 pt-2 ${SIMPLE_BUTTONS}`}>
+    <Sheet open onClose={() => { if (mayLeave()) onClose(); }} back={onSubPage ? back : undefined} title={pages.at(-1)?.title ?? t("settings.voice.title")}>
+      <div data-settings-look="simple" data-phone-voice-page="" data-no-swipe={holds ? "" : undefined} className={`flex flex-col gap-6 px-4 pt-2 ${SIMPLE_BUTTONS}`}>
         <SubPageContext.Provider value={nav}><VoiceInputSettings /></SubPageContext.Provider>
       </div>
     </Sheet>

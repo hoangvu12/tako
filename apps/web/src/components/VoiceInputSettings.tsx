@@ -18,7 +18,6 @@ import { OpenSystemSettings } from "./OpenSystemSettings";
 import { SettingRow, SettingsGroup, SettingsRows } from "./SettingsPrimitives";
 import { SettingsSelect } from "./SettingsSelect";
 import { READ_ALOUD_SERVICES } from "./VoiceSettings";
-import { SpokenProgressRow } from "./VoiceServerRows";
 import { IdleRow, VoiceHome, voiceSubPage } from "./voice/choose/VoicePages";
 
 /** The AI connections that can write a one-off line: available, able to write in the background, not blocked by policy. */
@@ -46,23 +45,32 @@ function useVoiceDevice(): VoiceDevice {
 
 /** The microphone's permission on this device, read again when the window comes back to the front. Null where the
  * platform cannot tell. */
+let micStateSeenLast: MicState | null = null;
+function readMicState(seen: (state: MicState) => void, changes?: (status: PermissionStatus) => void): void {
+  const desktop = typeof window === "undefined" ? undefined : window.takoDesktop;
+  if (!phoneVoice() && typeof desktop?.permStatus === "function") {
+    desktop.permStatus().then((found) => seen(micStateFrom(found.mic)), () => seen("unknown"));
+  } else if (typeof navigator !== "undefined" && navigator.permissions?.query) {
+    navigator.permissions.query({ name: "microphone" as PermissionName }).then((found) => {
+      seen(micStateFrom(found.state));
+      changes?.(found);
+    }, () => {});
+  }
+}
+readMicState((state) => { micStateSeenLast = state; });
+
 function useMicPermission(): { state: MicState | null; refresh: () => void } {
-  const [state, setState] = useState<MicState | null>(null);
+  const [state, show] = useState(micStateSeenLast);
+  const setState = (seen: MicState) => { micStateSeenLast = seen; show(seen); };
   const [tick, setTick] = useState(0);
   useEffect(() => {
     let live = true;
     let status: PermissionStatus | null = null;
-    const desktop = typeof window === "undefined" ? undefined : window.takoDesktop;
-    if (!phoneVoice() && typeof desktop?.permStatus === "function") {
-      desktop.permStatus().then((found) => { if (live) setState(micStateFrom(found.mic)); }, () => { if (live) setState("unknown"); });
-    } else if (typeof navigator !== "undefined" && navigator.permissions?.query) {
-      navigator.permissions.query({ name: "microphone" as PermissionName }).then((found) => {
-        if (!live) return;
-        status = found;
-        setState(micStateFrom(found.state));
-        found.onchange = () => { if (live) setState(micStateFrom(found.state)); };
-      }, () => {});
-    }
+    readMicState((seen) => { if (live) setState(seen); }, (found) => {
+      if (!live) return;
+      status = found;
+      found.onchange = () => { if (live) setState(micStateFrom(found.state)); };
+    });
     const onFocus = () => setTick((value) => value + 1);
     window.addEventListener("focus", onFocus);
     return () => {
@@ -237,16 +245,15 @@ function VoiceMainPage() {
               <TestRow prefs={prefs} device={device} serverListens={serverListens} />
             </SettingsRows>
           </SettingsGroup>
-          <SettingsGroup label={t("voice.services.dictation")} block="voice-cleanup">
+          <SettingsGroup block="voice-cleanup">
             <SettingsRows>
               <CleanupRows prefs={prefs} />
             </SettingsRows>
           </SettingsGroup>
         </>
       )}
-      <SettingsGroup label={t("settings.voice.group.calls")} block="voice-calls">
+      <SettingsGroup block="voice-calls">
         <SettingsRows>
-          <SpokenProgressRow />
           <IdleRow />
         </SettingsRows>
       </SettingsGroup>

@@ -9,12 +9,14 @@ import { closeTopSheet } from "../Sheet";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+const store = vi.hoisted(() => ({
+  state: { connected: true, notifications: [], bots: [], instances: [], config: { profile: { name: "Karol" } } },
+  dispatch: () => {},
+}));
+
 vi.mock("@/state/store", async (original) => ({
   ...await original<typeof import("@/state/store")>(),
-  useStore: () => ({
-    state: { connected: true, notifications: [], bots: [], config: { profile: { name: "Karol" } } },
-    dispatch: vi.fn(),
-  }),
+  useStore: () => store,
 }));
 
 import { SettingsSheet } from "./SettingsSheet";
@@ -102,7 +104,12 @@ describe("Check the key, pressed on the phone under a take the service refused",
       "/api/voice/services": { services: [{ id: "deepgram", calls: true, dictation: true, configured: true, last4: "1234", models: ["answering", "hearing"], acts: { pause: true, wordsInCalls: true, wordsInDictation: true } }] },
       "/api/voice/services/deepgram/models/answering": { models: [{ id: "claude-haiku-5-5", name: "Claude Haiku 5.5" }], recommended: "claude-haiku-5-5", picked: null, inUse: "claude-haiku-5-5" },
       "/api/voice/services/deepgram/models/hearing": { models: [{ id: "nova-3", name: "Nova-3" }], recommended: "nova-3", picked: null, inUse: "nova-3" },
-      "/api/voice/local": { available: false, model: { phase: "missing" }, size: 0, speeds: { kind: "stops", stops: [1] }, voices: [], defaultVoice: "" },
+      "/api/voice/presets": {
+        inUse: null, own: [],
+        builtIn: [{ id: "deepgram", parts: { hears: { from: "deepgram" }, thinks: { by: "service", service: "deepgram" }, speaks: { from: "deepgram" } }, runs: "on-the-service", models: { hears: "Nova-3", thinks: "Claude Haiku 5.5", speaks: "Aura-2" }, needs: [] }],
+      },
+      "/api/voice/parts": { hears: [], thinks: [], speaks: [] },
+      "/api/voice/local": { available: false, model: { phase: "missing" }, size: 0, speeds: { kind: "stops", stops: [1] }, voices: [], defaultVoice: "", models: [], program: { bytes: 0 } },
     };
     fetchSpy.mockImplementation(async (input: RequestInfo | URL) => new Response(JSON.stringify(answers[new URL(String(input), "http://tako.test").pathname] ?? {}), { status: 200 }));
     await act(async () => { root.render(createElement(BoxTroubleLine, { problem: { why: "refused", service: "deepgram" }, onLeave: vi.fn() })); });

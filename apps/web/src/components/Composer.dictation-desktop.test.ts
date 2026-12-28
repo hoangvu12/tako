@@ -15,7 +15,7 @@ const fixture = vi.hoisted(() => {
 vi.mock("@/state/store", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/state/store")>();
   return { ...original, useStore: () => ({
-    state: { ...original.initialState, config: { voice: { dictationService: fixture.service } }, bots: [bot], instances: [{
+    state: { ...original.initialState, config: { voice: { dictationThrough: fixture.service } }, bots: [bot], instances: [{
       instanceId: "fake", driverKind: "claude", displayName: "Fake", capabilities: {},
     }] },
     dispatch: fixture.dispatch,
@@ -104,6 +104,29 @@ describe("dictation in a computer's message box", () => {
     expect(button(t("dictation.hint"))).not.toBeNull();
   });
 
+  it("brings back what was selected when the language turns out to be missing, before and after wrong words came", () => {
+    mount("at nine today");
+    for (const wrong of ["", "goy show"]) {
+      input().setSelectionRange(3, 7);
+      listen();
+      if (wrong) hear("", wrong);
+      flushSync(() => take().failed("nothing-set-up", { missingLanguage: "vi" }));
+      expect(input().value).toBe("at nine today");
+      expect(trouble()?.textContent).toContain(t("voice.local.languageMissing", { language: "Vietnamese" }));
+    }
+  });
+
+  it("takes only the wrong words out when the person typed in between and the language turns out to be missing", () => {
+    mount();
+    listen();
+    hear("goy show");
+    flushSync(() => restoreComposerDraft(draftId, { text: "typed by hand", attachments: [] }));
+    hear("goy show", "toy look");
+    expect(input().value).toBe("typed by hand toy look");
+    flushSync(() => take().failed("nothing-set-up", { missingLanguage: "vi" }));
+    expect(input().value).toBe("typed by hand");
+  });
+
   it("keeps what the person types while it listens and adds the later words after it", () => {
     mount();
     listen();
@@ -139,6 +162,22 @@ describe("dictation in a computer's message box", () => {
     expect(take().lastAsked()).toBe("cancel");
     expect(input().value).toBe("these came these too");
     expect(button(t("dictation.hint"))).not.toBeNull();
+  });
+
+  it("waits on after stop for as long as words still come", () => {
+    vi.useFakeTimers();
+    mount();
+    listen();
+    hear("goy show toy");
+    vi.advanceTimersByTime(1_000);
+    click(t("dictation.stop"));
+    for (const soFar of ["Gọi", "Gọi cho", "Gọi cho tôi"]) {
+      flushSync(() => vi.advanceTimersByTime(6_000));
+      hear("", soFar);
+    }
+    expect(take().lastAsked()).toBe("finish");
+    flushSync(() => take().done("Gọi cho tôi lúc chín giờ."));
+    expect(input().value).toBe("Gọi cho tôi lúc chín giờ.");
   });
 
   it("takes a stop right after the start, with nothing heard, as a slip", () => {

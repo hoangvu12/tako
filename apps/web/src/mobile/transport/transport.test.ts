@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { answersWithBytes, ASLEEP_PROBE_GAP_MS, asleepProbe, BearerEventSource, createSseParser, installTransport, rewriteApiUrl } from "./transport";
+import { CleartextRefused } from "../cleartext";
 import { cloudAsleep, noteCloudPageActivity, resetCloudPowerForTests } from "@/lib/cloud-power";
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -140,9 +141,10 @@ function transportFixture() {
     elements: EmptyElement[] = [];
     querySelectorAll() { return this.elements; }
   }
+  const opened: string[] = [];
   class FakeSocket extends EventTarget {
     static CONNECTING = 0;
-    constructor(readonly url: string) { super(); }
+    constructor(readonly url: string) { super(); opened.push(url); }
     close() {}
   }
   class FakeSource extends EventTarget { constructor(readonly url: string) { super(); } }
@@ -161,7 +163,7 @@ function transportFixture() {
   const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response());
   const browser = { fetch: fetcher as typeof fetch, EventSource: FakeSource as unknown as typeof EventSource, WebSocket: FakeSocket as unknown as typeof WebSocket, location: new URL("https://localhost/") };
   vi.stubGlobal("window", browser);
-  return { browser, fetcher, FakeSource, EmptyElement, document, disconnect, mutate: (element: EmptyElement, attributeName = "src") => mutated([{ type: "attributes", target: element, attributeName, addedNodes: [] }]) };
+  return { browser, fetcher, opened, FakeSource, EmptyElement, document, disconnect, mutate: (element: EmptyElement, attributeName = "src") => mutated([{ type: "attributes", target: element, attributeName, addedNodes: [] }]) };
 }
 
 describe("installed adapters", () => {
@@ -235,17 +237,34 @@ describe("installed adapters", () => {
     } finally { restore(); }
   });
 
-  it("keeps unrelated EventSource URLs native and only adds socket tokens over TLS", () => {
+  it("keeps unrelated EventSource and socket URLs native and adds its session only to the workspace's sockets", () => {
     const { browser, FakeSource } = transportFixture();
-    let restore = installTransport({ kind: "bearer", origin: "https://workspace.test", token: "test-secret" });
+    const restore = installTransport({ kind: "bearer", origin: "https://workspace.test", token: "test-secret" });
     try {
       expect(new browser.EventSource("/other/events")).toBeInstanceOf(FakeSource);
       expect(new browser.EventSource("https://other.test/api/events")).toBeInstanceOf(FakeSource);
       expect(new browser.WebSocket("wss://localhost/api/viewer?size=1").url).toBe("wss://workspace.test/api/viewer?size=1&access_token=test-secret");
       expect(new browser.WebSocket("wss://other.test/api/viewer").url).toBe("wss://other.test/api/viewer");
     } finally { restore(); }
-    restore = installTransport({ kind: "bearer", origin: "http://companion.test:8810", token: "test-secret" });
-    try { expect(new browser.WebSocket("/api/viewer").url).toBe("ws://companion.test:8810/api/viewer"); } finally { restore(); }
+  });
+
+  it.each(["192.168.1.20", "100.101.102.103", "mac.tail1234.ts.net", "macbook.local"])("opens a socket with its session over plain http to %s", (host) => {
+    const { browser } = transportFixture();
+    const restore = installTransport({ kind: "bearer", origin: `http://${host}:8810`, token: "test-secret" });
+    try {
+      expect(new browser.WebSocket("wss://localhost/api/voice/call/c1/sound").url).toBe(`ws://${host}:8810/api/voice/call/c1/sound?access_token=test-secret`);
+    } finally { restore(); }
+  });
+
+  it.each(["tako.example", "evil.ts.net.example.com", "1.2.3.4.example.com"])("opens no socket and gives no session over plain http to %s", (host) => {
+    const { browser, opened } = transportFixture();
+    const restore = installTransport({ kind: "bearer", origin: `http://${host}`, token: "test-secret" });
+    try {
+      for (const address of ["wss://localhost/api/voice/call/c1/sound", "/api/voice/dictation", `ws://${host}/api/voice/dictation`, `http://${host}/api/voice/dictation`]) {
+        expect(() => new browser.WebSocket(address), address).toThrow(CleartextRefused);
+      }
+      expect(opened).toEqual([]);
+    } finally { restore(); }
   });
 
   it("converts media and srcset candidates, deduplicates loads and preserves external URLs", async () => {

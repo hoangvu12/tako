@@ -1,4 +1,3 @@
-import { parseVoiceCall, VOICE_CALL_NOTE } from "../local-voice/call-note.ts";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import { isPersistentQuestionCard } from "../../../packages/shared/ask-question.ts";
@@ -197,8 +196,6 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const mentions = parseMentionPicks(body.mentions);
       if (mentions === null) return json(res, 400, { error: "mentions must be a list of up to 20 bot ids" });
       if (followUp && (pressed || fromAnApp)) return json(res, 400, { error: "only a typed message can choose how it meets the running turn" });
-      const voiceCall = parseVoiceCall(body.voiceCall);
-      if (voiceCall === null || (voiceCall && (pressed || fromAnApp || pointing))) return json(res, 400, { error: "voiceCall must be { callId } on a plain spoken message" });
       const textRefused = pressed || fromAnApp ? null : messageTextRefusal(body.text);
       if (textRefused) return json(res, 400, { error: textRefused });
       const typed = pressed || fromAnApp ? "" : String(body.text ?? "").trim();
@@ -212,7 +209,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const threadId = body.threadId ?? bot.threadId;
       if (store.taskByThread(bot.id, threadId)?.subagent) return json(res, 403, { error: "This is a subagent's work, shown read-only: write in the conversation that started it." });
       if (body.mode !== undefined && body.mode !== "chat" && body.mode !== "goal") return json(res, 400, { error: "mode must be chat or goal" });
-      const command = !pressed && !fromAnApp && !pointing && !referring && !voiceCall && body.mode !== "goal" ? parseChatCommand(typed) : null;
+      const command = !pressed && !fromAnApp && !pointing && !referring && body.mode !== "goal" ? parseChatCommand(typed) : null;
       if (command) return json(res, 409, { error: "A reset is confirmed in the app first, then sent to /api/bots/:id/clear.", code: "confirm_reset" });
       if (body.mode === "goal") {
         if (pressed || fromAnApp || pointing || referring) return json(res, 400, { error: "a goal is a plain typed message" });
@@ -251,7 +248,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const text = onCard ? onCard.text : appSent ? appSent.text : typed;
       const target = resolveReplyTarget(threadId, onCard ? onCard.messageId : appSent ? appSent.messageId : body.replyToId);
       const namesAnotherBot = resolveMentions(text, store.bots.filter((one) => one.id !== bot.id), mentions).bots.length > 0;
-      const answeredBack = onCard || appSent || pointed || referred || voiceCall || namesAnotherBot ? null
+      const answeredBack = onCard || appSent || pointed || referred || namesAnotherBot ? null
         : await deps.typedCardAnswer?.(auth, threadId, text, target, { sendId, sender: messageSender(auth) });
       if (answeredBack) return json(res, answeredBack.status, answeredBack.message ? { ok: true, threadId, message: answeredBack.message } : { error: answeredBack.error });
       const personPresent = madeByPerson(auth, DESKTOP_MANAGED);
@@ -269,7 +266,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const slot = appSent ? appMessageRate.reserve(`${threadId}:${appSent.messageId}`, sendId) : null;
       if (appSent && !slot) return json(res, 429, { error: "This app has sent too many messages. Wait a while, or type your message." });
       const appContext = retried ? null : appContextBlock(store, threadId);
-      const context = `${voiceCall ? VOICE_CALL_NOTE : ""}${appContext?.block ?? ""}${pointed?.note ?? ""}`;
+      const context = `${appContext?.block ?? ""}${pointed?.note ?? ""}`;
       const app = context || appSent || pointed
         ? {
             ...(context ? { context } : {}),
@@ -283,7 +280,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       try {
         const receipt = await acceptDirectSend({
           botId: bot.id, threadId, text, sendId, replyTo, sender, trigger, ...(app ? { app } : {}),
-          personPresent, ...(followUp ? { followUp } : {}), ...(voiceCall ? { via: "call" as const, callId: voiceCall.callId } : {}),
+          personPresent, ...(followUp ? { followUp } : {}),
           ...(mentions?.length && !onCard && !appSent ? { mentions } : {}), ...(referred?.ok ? { refs: referred.refs } : {}),
         });
         press?.settle("queueId" in receipt ? receipt.queueId : undefined);

@@ -4,7 +4,7 @@ import type { RawData, WebSocket } from "ws";
 
 import type { TurnImageInput } from "../contracts.ts";
 import { listVoices } from "../tts/gemini.ts";
-import { ModelRefused, type CallService, type CloseReason, type ListedModel, type OpenCall, type PauseStep } from "./contract.ts";
+import { ModelRefused, type KeyedCallService, type CloseReason, type ListedModel, type OpenCall, type PauseStep, type Voice } from "./contract.ts";
 import { geminiAnswering, takesWords } from "./gemini-models.ts";
 import { briefOf, CALL_TOOLS, noteOf } from "./job-tools.ts";
 import { codeForCall, GEMINI_LANGUAGES } from "./languages.ts";
@@ -16,6 +16,7 @@ const LIVE_URL = "wss://generativelanguage.googleapis.com/ws/google.ai.generativ
 const API_URL = "https://generativelanguage.googleapis.com/v1beta";
 const OUTPUT_RATE = 24_000;
 const FIRST_VOICE = "Zephyr";
+export const VOICES: readonly Voice[] = listVoices().map(({ id, label, description: line }) => ({ id, name: label, line }));
 const SILENCE_AFTER_MS = 30_000;
 /** ai.google.dev/gemini-api/docs/live-api/capabilities, read 2026-12-26: 500 to 800 ms suits most calls and 2,000 ms is too long. A call without either uses high sensitivity and about 800 ms. */
 const PAUSES: Readonly<Record<PauseStep, object | null>> = {
@@ -104,12 +105,10 @@ class GeminiLine extends RelayLine {
     this.learn(text);
   }
 
-  change(): "next-call" {
-    return "next-call";
-  }
+  change(): void {}
 
   protected tellVoice(text: string): void {
-    this.tell(text, true);
+    this.tell(this.withWishes(text), true);
   }
 
   protected learn(text: string): void {
@@ -190,7 +189,7 @@ class GeminiLine extends RelayLine {
   }
 }
 
-export function createGemini({ liveUrl = LIVE_URL, apiUrl = API_URL, trace }: GeminiOptions = {}): CallService {
+export function createGemini({ liveUrl = LIVE_URL, apiUrl = API_URL, trace }: GeminiOptions = {}): KeyedCallService {
   const answering = geminiAnswering(apiUrl), recommended = answering.recommended.id;
   return {
     id: "gemini",
@@ -202,7 +201,7 @@ export function createGemini({ liveUrl = LIVE_URL, apiUrl = API_URL, trace }: Ge
     acts: ({ answering: model = recommended }) => ({ pause: true, words: takesWords(model) }),
     languages: () => GEMINI_LANGUAGES,
     speeds: () => ({ kind: "words" }),
-    voices: async () => listVoices().map(({ id, label }) => ({ id, name: label })),
+    voices: async () => VOICES,
     checkKey: (key, signal) => askWithKey(`${apiUrl}/models/${recommended}`, { "x-goog-api-key": key }, signal, (status, body) => ({
       ok: false,
       reason: status === 401 || (status === 400 && /api.?key/i.test(body)) ? "refused" : status === 403 || status === 404 ? "no-access" : status === 429 ? "allowance" : "unexpected",

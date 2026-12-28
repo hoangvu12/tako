@@ -7,6 +7,7 @@ import { useCallAwaitingSwitch } from "@/lib/call/press";
 import { cn } from "@/lib/cn";
 import { registerDockRider, setDockRiderTiming } from "@/lib/composer-dock";
 import { t } from "@/lib/i18n";
+import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
 import { openThread, useStore, type Bot, type Message } from "@/state/store";
 import type { LiveCallState } from "../../../../../../packages/shared/wire";
 import { Icon } from "../../Icon";
@@ -22,6 +23,7 @@ function CallHere({ bot, call, bubbleStyle, ...placed }: { bot: Bot; call: CallV
 }
 
 const IN_NAME = "absolute left-1/2 top-[calc(50%-28px)] z-10 w-max max-w-[calc(100cqw-2*max(var(--caption-room,0px)-0.75rem,0px))] -translate-x-1/2";
+const UNDER_THE_TOP_ROW = "absolute left-1/2 top-[calc(100%+12px)] z-10 w-[min(412px,calc(100vw-32px))] -translate-x-1/2";
 const ON_MESSAGE_BOX = "relative z-10 mb-2 min-h-[52px] shrink-0";
 
 function useNoticeInBarsPlace(bot: Bot, shown: ShownCall | null, place: CallPlace | null): { switchFrom?: string; onOtherDevice: LiveCallState | null } {
@@ -42,19 +44,21 @@ export function CallInName({ bot, bubbleStyle, children }: { bot: Bot; bubbleSty
   const shown = useShownCall();
   const place = useCallPlace(bot, shown?.call);
   const noticesHere = useBarsPlace() === "name";
+  const underTheTopRow = useMediaQuery(PHONE_LAYOUT, false);
+  const className = underTheTopRow ? UNDER_THE_TOP_ROW : IN_NAME;
   const { switchFrom, onOtherDevice } = useNoticeInBarsPlace(bot, shown, place);
   const nameShape = () => {
     const pill = name.current?.querySelector("[data-chathead-group], [data-chathead-pill]");
     return pill ? shapeOf(pill, pill.querySelector("[data-chathead-pill] > :first-child") ?? pill.firstElementChild) : null;
   };
-  const inName = shown && place === "name" ? <CallHere bot={bot} call={shown.call} bubbleStyle={bubbleStyle} seat="top" foldingAway={shown.foldingAway} nameShape={nameShape} className={IN_NAME} />
+  const inName = shown && place === "name" ? <CallHere bot={bot} call={shown.call} bubbleStyle={bubbleStyle} seat="top" foldingAway={shown.foldingAway} nameShape={nameShape} className={className} />
     : !noticesHere ? null
-    : switchFrom !== undefined ? <SwitchNotice bot={bot} from={switchFrom} seat="top" foldingAway={false} nameShape={nameShape} className={IN_NAME} />
-    : onOtherDevice ? <OtherDeviceNotice bot={bot} remote={onOtherDevice} seat="top" foldingAway={false} nameShape={nameShape} className={IN_NAME} />
+    : switchFrom !== undefined ? <SwitchNotice bot={bot} from={switchFrom} seat="top" foldingAway={false} nameShape={nameShape} className={className} />
+    : onOtherDevice ? <OtherDeviceNotice bot={bot} remote={onOtherDevice} seat="top" foldingAway={false} nameShape={nameShape} className={className} />
     : null;
   return (
     <div ref={name} className="relative flex min-w-0 max-w-full">
-      <div inert={inName !== null} className={cn("flex min-w-0 max-w-full", inName && "invisible")}>{children}</div>
+      <div inert={inName !== null && !underTheTopRow} className={cn("flex min-w-0 max-w-full", inName && !underTheTopRow && "invisible")}>{children}</div>
       {inName}
     </div>
   );

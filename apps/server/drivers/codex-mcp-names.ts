@@ -64,7 +64,8 @@ export function codexConfigRunsServer(config: CodexConfigMcp, name: string, serv
   return table.command === server.command && isDeepStrictEqual(args, server.args) && isDeepStrictEqual(texts(table.env), server.env);
 }
 
-export function codexConfigChoices(config: CodexConfigMcp, turn: Pick<SendTurnInput, "toolScope" | "codexMcpEntries">): { off: Iterable<string>; startedByCodex(name: string, server: McpServerSpec): boolean } {
+export function codexConfigChoices(config: CodexConfigMcp, turn: Pick<SendTurnInput, "toolScope" | "codexMcpEntries" | "onCall">): { off: Iterable<string>; startedByCodex(name: string, server: McpServerSpec): boolean } {
+  if (turn.onCall) return { off: new Set([...config.names, ...Object.keys(config.tables)]), startedByCodex: () => false };
   if (turn.toolScope !== undefined) return { off: config.names, startedByCodex: () => false };
   const entries = (turn.codexMcpEntries ?? []).filter((entry) => config.names.has(entry.theirName));
   return {

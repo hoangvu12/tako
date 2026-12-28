@@ -3,18 +3,25 @@ import type { Audio, Voice } from "./elevenlabs.ts";
 
 export const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash-lite-tts";
 const API = (process.env.TAKO_GEMINI_TTS_API || "https://generativelanguage.googleapis.com/v1beta").replace(/\/+$/, "");
-const VOICES = ["Zephyr", "Puck", "Charon", "Kore", "Fenrir", "Leda", "Orus", "Aoede", "Callirrhoe", "Autonoe", "Enceladus", "Iapetus", "Umbriel", "Algieba", "Despina", "Erinome", "Algenib", "Rasalgethi", "Laomedeia", "Achernar", "Alnilam", "Schedar", "Gacrux", "Pulcherrima", "Achird", "Zubenelgenubi", "Vindemiatrix", "Sadachbia", "Sadaltager", "Sulafat"];
+/** aistudio.google.com/docs/speech-generation, read 2026-12-28: each voice and Google's word for it. */
+const VOICES: Readonly<Record<string, string>> = {
+  Zephyr: "Bright", Puck: "Upbeat", Charon: "Informative", Kore: "Firm", Fenrir: "Excitable", Leda: "Youthful",
+  Orus: "Firm", Aoede: "Breezy", Callirrhoe: "Easy-going", Autonoe: "Bright", Enceladus: "Breathy", Iapetus: "Clear",
+  Umbriel: "Easy-going", Algieba: "Smooth", Despina: "Smooth", Erinome: "Clear", Algenib: "Gravelly", Rasalgethi: "Informative",
+  Laomedeia: "Upbeat", Achernar: "Soft", Alnilam: "Firm", Schedar: "Even", Gacrux: "Mature", Pulcherrima: "Forward",
+  Achird: "Friendly", Zubenelgenubi: "Casual", Vindemiatrix: "Gentle", Sadachbia: "Lively", Sadaltager: "Knowledgeable", Sulafat: "Warm",
+};
 const outputSchema = z.object({ steps: z.array(z.object({
   type: z.string(),
   content: z.array(z.object({ type: z.string(), data: z.string().optional(), mime_type: z.string().optional() })).optional(),
 })) });
 
 export function listVoices(): Voice[] {
-  return VOICES.map((id) => ({ id, label: id }));
+  return Object.entries(VOICES).map(([id, description]) => ({ id, label: id, description }));
 }
 
 export function isSupportedVoice(voiceId: string | undefined): boolean {
-  return voiceId !== undefined && VOICES.includes(voiceId);
+  return voiceId !== undefined && Object.hasOwn(VOICES, voiceId);
 }
 
 export async function synthesize(text: string, voiceId: string, key: string, model = DEFAULT_GEMINI_MODEL): Promise<Audio> {

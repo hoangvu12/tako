@@ -60,7 +60,7 @@ export async function runCodexBackgroundRoute(route: CodexBackgroundRoute, run: 
 }
 
 /** Features off (codex-cli 0.160.1 `codex features list`); an older Codex ignores unknown names. */
-const BACKGROUND_FEATURES_OFF = [
+export const TOOL_FEATURES_OFF = [
   "shell_tool", "unified_exec", "shell_snapshot", "view_image", "image_generation",
   "apps", "plugins", "remote_plugin", "multi_agent", "hooks", "memories", "goals",
   "skill_mcp_dependency_install", "tool_suggest", "sleep_tool", "daemon_auto_start",
@@ -93,7 +93,7 @@ export function codexBackgroundArgs(input: CodexBackgroundArgsInput): string[] {
     ...(input.modelProvider ? ["-c", `model_provider=${JSON.stringify(input.modelProvider)}`] : []),
     ...input.providerArgs,
     ...codexToolSurfaceArgs(),
-    ...BACKGROUND_FEATURES_OFF.flatMap((feature) => ["-c", `features.${feature}=false`]),
+    ...TOOL_FEATURES_OFF.flatMap((feature) => ["-c", `features.${feature}=false`]),
     "-",
   ];
 }

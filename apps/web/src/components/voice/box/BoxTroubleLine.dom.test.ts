@@ -34,6 +34,18 @@ it("says the voice on this computer hears English only, and leads to where the v
   host.remove();
 });
 
+it.each([
+  ["names the language the voice on this computer can't hear", { missingLanguage: "vi" }, "The voice on this computer can't hear Vietnamese yet."],
+  ["says the picked voice can't run on this computer", { cannotRunHere: true as const }, "The voice you picked can't run on this computer."],
+])("%s, and leads to the Voice settings", (_what, reason, sentence) => {
+  const host = document.createElement("div"), root = createRoot(host);
+  const value = { state: initialState, dispatch: vi.fn(), flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
+  flushSync(() => root.render(createElement(BotEditorStore, { value, children: createElement(BoxTroubleLine, { problem: { why: "nothing-set-up", ...reason }, onLeave: vi.fn() }) })));
+  expect(host.querySelector("[role=alert] span")!.textContent).toBe(sentence);
+  expect(host.querySelector("button")!.textContent).toBe("Open Voice settings");
+  flushSync(() => root.unmount());
+});
+
 it("names the service and the model dictation would not start with, and leads to where the model is chosen", () => {
   const dispatch = vi.fn(), onLeave = vi.fn(), host = document.createElement("div"), root = createRoot(host);
   document.body.append(host);

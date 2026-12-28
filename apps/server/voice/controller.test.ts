@@ -6,7 +6,7 @@ import type { LiveCallState, WireTask } from "../../../packages/shared/wire.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import type { Message, StoreChange } from "../store.ts";
 import { CallBusyError, CallSignedOutError, CallTroubleError } from "./call-errors.ts";
-import { CallRefused, LanguageRefused, ModelRefused, type CallLine, type CallService, type OpenCall, type SayUpdate, type ServiceEvent } from "./contract.ts";
+import { CallRefused, LanguageRefused, ModelRefused, type CallLine, type CallService, type KeyedCallService, type OpenCall, type SayUpdate, type ServiceEvent } from "./contract.ts";
 import type { CallActivity, CallDeps, VoiceChoice } from "./call-deps.ts";
 import {
   CallController, CONSENT_SETTLE_MS, GOODBYE_MS, PAGE_RETURN_MS, PAUSE_LIMIT_MS, IDLE_CHECK_MS, PROGRESS_INTERVAL_MS,
@@ -48,13 +48,15 @@ class ScriptedLine implements CallLine {
   }
   say(update: SayUpdate) { this.said.push(update); }
   typedInChat({ text }: TypedInChat) { this.typedIn.push(text); }
+  readonly keepsTo: unknown[] = [];
+  keepTo(wishes: unknown) { this.keepsTo.push(wishes); }
   note(text: string) { this.notes.push(text); }
   heard(turnId: string, ms: number) { this.heardMs.push([turnId, ms]); }
-  change(patch: { language?: string }) { this.changes.push(patch); return patch.language ? "next-call" as const : "now" as const; }
-  close() { this.closed = true; }
+  change(patch: object) { this.changes.push(patch); }
+  close(): void | Promise<void> { this.closed = true; }
 }
 
-function setup(overrides: Partial<CallDeps> = {}, kind: Partial<CallService> = {}) {
+function setup(overrides: Partial<CallDeps> = {}, kind: Partial<KeyedCallService> = {}) {
   const listeners = new Set<(change: StoreChange) => void>();
   const lines: ScriptedLine[] = [];
   const states: Array<LiveCallState | null> = [];
@@ -66,7 +68,7 @@ function setup(overrides: Partial<CallDeps> = {}, kind: Partial<CallService> = {
   const chat: Message[] = [];
   let activity: CallActivity = "idle";
   let messages = 0;
-  const service: CallService = {
+  const service: KeyedCallService = {
     id: "deepgram", sound: "relay", saysResults: "own-words", outputRate: 24_000, tellsSilence: true,
     models: {}, acts: () => ({ pause: true, words: true }), languages: () => ["en"], speeds: () => ({ kind: "range", min: 0.5, max: 1.5, step: 0.05 }),
     voices: async () => [], checkKey: async () => ({ ok: true }),
@@ -137,7 +139,7 @@ function setup(overrides: Partial<CallDeps> = {}, kind: Partial<CallService> = {
   };
 }
 
-async function onCall(overrides: Partial<CallDeps> = {}, kind: Partial<CallService> = {}) {
+async function onCall(overrides: Partial<CallDeps> = {}, kind: Partial<KeyedCallService> = {}) {
   const t = setup(overrides, kind);
   await t.start();
   return { ...t, page: t.join() };
@@ -155,6 +157,20 @@ describe("a call's start and end", () => {
     expect(t.states.map((state) => state?.status)).toEqual(["connecting", "live"]);
     t.controller.shutdown();
     expect(JSON.stringify([answer, t.states, t.logs])).not.toContain(KEY);
+  });
+
+  it("lets the app quit only once the line of a call hung up just before has closed", async () => {
+    const t = setup();
+    await t.start();
+    let hasClosed = () => {}, hasQuit = false;
+    t.line().close = () => new Promise<void>((resolve) => { hasClosed = resolve; });
+    t.controller.end(t.controller.current()!.callId);
+    const quitting = t.controller.shutdown().then(() => { hasQuit = true; });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(hasQuit).toBe(false);
+    hasClosed();
+    await quitting;
+    expect(hasQuit).toBe(true);
   });
 
   it("asks the page for its offer first where the page sends sound to the service itself", async () => {
@@ -190,12 +206,6 @@ describe("a call's start and end", () => {
     expect(t.recordCall).not.toHaveBeenCalled();
   });
 
-  it("sends the page to the voice on the computer when calls use that", async () => {
-    const t = setup({ service: () => ({ next: "turns" }) });
-    expect(await t.start()).toEqual({ next: "turns" });
-    expect(t.states).toEqual([]);
-  });
-
   it("refuses a second call while one is opening, and says which one runs", async () => {
     const t = setup();
     const first = t.start();
@@ -223,13 +233,13 @@ describe("a call's start and end", () => {
 
   it("names the chosen language when that is why the service took no call", async () => {
     const t = setup({}, { open: async () => { throw new LanguageRefused("ca"); } });
-    await expect(t.start()).rejects.toMatchObject({ trouble: "service", service: "deepgram", language: "ca" });
+    await expect(t.start()).rejects.toMatchObject({ trouble: "service", service: "deepgram", details: { language: "ca" } });
   });
 
   it("names the picked model when the service refuses it, at the start and just after", async () => {
     const refusedModel = { service: "deepgram", use: "answering", id: "gpt-5.5", name: "GPT-5.5" } as const;
     const atStart = setup({}, { open: async () => { throw new ModelRefused("deepgram", "answering", { id: "gpt-5.5", name: "GPT-5.5" }); } });
-    await expect(atStart.start()).rejects.toMatchObject({ trouble: "service", service: "deepgram", refusedModel });
+    await expect(atStart.start()).rejects.toMatchObject({ trouble: "service", service: "deepgram", details: { refusedModel } });
     expect(atStart.states.at(-1)).toMatchObject({ status: "ended", trouble: "service", refusedModel });
     const after = await onCall();
     after.line().tell({ type: "closed", why: "service", refusedModel });
@@ -306,6 +316,18 @@ describe("a call's start and end", () => {
     expect(t.recordCall).toHaveBeenCalledTimes(1);
   });
 
+  it.each([{ failedThinker: {} }, { failedThinker: { said: "Not logged in." } }, { need: { kind: "download" as const, model: "phonon", bytes: 5, downloads: ["phonon"] } }])("tells the page which part ended the call: %j", async (part) => {
+    const t = await onCall();
+    t.line().tell({ type: "closed", why: "service", ...part });
+    expect(t.page.frames.at(-1)).toMatchObject({ type: "ended", trouble: "service", ...part });
+  });
+
+  it("names the service that was lost when it is not the call's own", async () => {
+    const t = await onCall();
+    t.line().tell({ type: "closed", why: "network", failedService: "deepgram" });
+    expect(t.page.frames.at(-1)).toEqual({ type: "ended", trouble: "network", failedService: "deepgram" });
+  });
+
   it("holds a running call whose line to the service dropped, tells the page, and writes one record for the call that went on", async () => {
     const t = await onCall();
     const callId = t.controller.current()!.callId;
@@ -374,13 +396,11 @@ describe("a call's start and end", () => {
     const t = await onCall({ language: (_thread, choice) => choice });
     t.choice.language = "vi";
     await t.setActivity("working");
-    expect(t.controller.current()?.changesNextCall).toBe(true);
     t.page.call.pause();
     const changed = { voice: "luna", speed: 1.2, picks: { answering: "gpt-5.5" }, pause: "patient", words: ["Nguyễn"] } as const;
     Object.assign(t.choice, changed);
     await t.start();
     expect(t.line().given).toMatchObject({ ...changed, language: "vi" });
-    expect(t.controller.current()?.changesNextCall).toBeUndefined();
   });
 
   it("ends a held call whose picked model is refused when it goes on, and names the model", async () => {
@@ -392,7 +412,7 @@ describe("a call's start and end", () => {
       return lines[0]!;
     } });
     t.page.call.pause();
-    await expect(t.start()).rejects.toMatchObject({ trouble: "service", refusedModel });
+    await expect(t.start()).rejects.toMatchObject({ trouble: "service", details: { refusedModel } });
     expect(t.states.at(-1)).toMatchObject({ status: "ended", refusedModel });
     expect(t.controller.current()).toBeNull();
   });
@@ -626,15 +646,14 @@ describe("what the page gets", () => {
     expect(t.kept).toEqual([{ who: "bot", text: "All of it." }]);
   });
 
-  it("lets the service follow a new speed or voice at once, and says when a language waits for the next call", async () => {
+  it("lets the service follow a new speed or voice at once, and leaves a new language for the next call", async () => {
     const t = await onCall();
     t.choice.speed = 1.25;
     await t.setActivity("idle");
     expect(t.line().changes).toEqual([{ speed: 1.25 }]);
-    expect(t.controller.current()).not.toHaveProperty("changesNextCall");
     t.choice.language = "fr";
     await t.setActivity("idle");
-    expect(t.states.at(-1)).toMatchObject({ changesNextCall: true });
+    expect(t.line().changes).toHaveLength(1);
   });
 });
 
@@ -853,6 +872,32 @@ describe("asked again", () => {
     expect(t.line().answered).toEqual([]);
   });
 
+  it.each(["Hello?", "હેલો", "xin chào Ada", "Cám ơn em nhé, tạm biệt", "Hi Ada, can you hear me?", "thanks a lot", "bye"])("starts no job on a greeting or thanks, whatever job the voice writes beside it, and has the voice answer: %s", async (words) => {
+    const t = await onCall();
+    t.hear(words);
+    await t.ask("j1", "Check the leaderboard and clean up the downloads.");
+    expect([t.sent(), t.line().taken, t.line().silent]).toEqual([[], [], []]);
+    expect(t.line().answered).toEqual([["j1", expect.stringContaining("Answer that yourself now")]]);
+    t.hear("check the leaderboard");
+    await t.ask("j2", "Check the leaderboard.");
+    expect(t.sent()).toEqual(["Check the leaderboard."]);
+  });
+
+  it.each(["hello, check the leaderboard", "thanks, now stop", "say hello to Sam", "hey what's the weather"])("starts the job that comes with a greeting: %s", async (words) => {
+    const t = await onCall();
+    t.hear(words);
+    await t.ask("j1", "The job.");
+    expect(t.sent()).toEqual(["The job."]);
+  });
+
+  it("starts the job asked for before a greeting", async () => {
+    const t = await onCall();
+    t.hear("check the leaderboard");
+    t.hear("hello?");
+    await t.ask("j1", "Check the leaderboard.");
+    expect(t.sent()).toEqual(["Check the leaderboard."]);
+  });
+
   it("does a finished job again when the words that ask for it arrive just after the hand-over", async () => {
     const t = await onCall();
     t.hear("which laptop is lighter");
@@ -942,6 +987,16 @@ describe("asked again", () => {
     t.line().tell({ type: "person-started" });
     await t.looksUp("check_on_work");
     expect(t.line().silent).toHaveLength(2);
+  });
+
+  it("asks once for a shorter job, and is then silent about jobs that are too long until the person speaks", async () => {
+    const t = await onCall(), tooLong = "word ".repeat(20_000);
+    for (const jobId of ["j1", "j2", "j3"]) await t.ask(jobId, tooLong);
+    expect(t.line().silent).toHaveLength(2);
+    t.line().tell({ type: "person-started" });
+    await t.ask("j4", tooLong);
+    expect(t.line().silent).toHaveLength(2);
+    expect(t.sent()).toEqual([]);
   });
 
   it("tells that this chat works while a job of the call runs", async () => {
@@ -1081,7 +1136,7 @@ describe("what the bot says on the call", () => {
 
 describe("a result the person has not heard yet", () => {
   const aloud = (id: string, text: string) => ({ id, text, via: "call" as const, requestMessageId: "m1", turnId: "x1" });
-  const withAJob = async (kind: Partial<CallService> = {}) => {
+  const withAJob = async (kind: Partial<KeyedCallService> = {}) => {
     const t = await onCall({}, kind);
     t.hear("which laptop is lighter");
     await t.ask("j1", "Find the lighter laptop.");
@@ -1154,8 +1209,8 @@ describe("a result the person has not heard yet", () => {
     const t = await withAJob();
     t.message(aloud("a1", "The Falcon is lighter."));
     await t.settle();
-    t.line().tell({ type: "untold", resultIds: ["a1"] });
-    t.line().tell({ type: "untold", resultIds: ["a1"] });
+    t.line().tell({ type: "untold", resultIds: ["a1"], isInterrupted: false });
+    t.line().tell({ type: "untold", resultIds: ["a1"], isInterrupted: false });
     expect(t.line().said.map(({ resultId, again }) => [resultId, again])).toEqual([["a1", undefined], ["a1", true]]);
     t.speak("v1", "It is sunny.", 1);
     t.line().tell({ type: "voice-stopped", turnId: "v1" });
@@ -1164,6 +1219,25 @@ describe("a result the person has not heard yet", () => {
     await t.settle();
     expect(t.callEnded.mock.calls[0]![0].unheardResults).toEqual(["The Falcon is lighter."]);
     expect(t.kept.filter(({ notHeard }) => notHeard)).toHaveLength(1);
+  });
+
+  it("is asked for again each time the person speaks before the voice could begin, also after a silence", async () => {
+    const t = await withAJob();
+    t.message(aloud("a1", "The Falcon is lighter."));
+    await t.settle();
+    for (const isInterrupted of [true, false, true]) t.line().tell({ type: "untold", resultIds: ["a1"], isInterrupted });
+    expect(t.line().said.map(({ resultId, again }) => [resultId, again])).toEqual([["a1", undefined], ["a1", true], ["a1", true], ["a1", true]]);
+  });
+
+  it("is asked for again at most four times when the person keeps speaking first, and goes to the bot after the call", async () => {
+    const t = await withAJob();
+    t.message(aloud("a1", "The Falcon is lighter."));
+    await t.settle();
+    for (let nth = 1; nth <= 6; nth += 1) t.line().tell({ type: "untold", resultIds: ["a1"], isInterrupted: true });
+    expect(t.line().said.map(({ again }) => again)).toEqual([undefined, true, true, true, true]);
+    t.controller.end(t.controller.current()!.callId);
+    await t.settle();
+    expect(t.callEnded.mock.calls[0]![0].unheardResults).toEqual(["The Falcon is lighter."]);
   });
 
   it("is never said to be in the chat when it is not", async () => {
@@ -1283,7 +1357,7 @@ describe("hanging up by voice", () => {
     expect(t.states.at(-1)).toMatchObject({ status: "ended", endReason: "hung-up" });
   });
 
-  it.each(["don't hang up", "how do I end the call?", "hang up the poster in my room", "end the call with Sam on my calendar", "bye"])("sends the bot anything else: %s", async (text) => {
+  it.each(["don't hang up", "how do I end the call?", "hang up the poster in my room", "end the call with Sam on my calendar"])("sends the bot anything else: %s", async (text) => {
     const t = await onCall();
     t.hear(text);
     await t.ask("j1");

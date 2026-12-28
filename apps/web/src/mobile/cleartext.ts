@@ -20,6 +20,10 @@ export class CleartextRefused extends TypeError {
   }
 }
 
+export function refuseCleartext({ protocol, hostname }: URL): void {
+  if ((protocol === "http:" || protocol === "ws:") && !cleartextAllowed(hostname)) throw new CleartextRefused(hostname);
+}
+
 export function guardCleartext(send: typeof fetch, base: () => string): typeof fetch {
   return (input, init) => {
     let url: URL;
@@ -28,7 +32,8 @@ export function guardCleartext(send: typeof fetch, base: () => string): typeof f
     } catch {
       return send(input, init);
     }
-    if (url.protocol === "http:" && !cleartextAllowed(url.hostname)) return Promise.reject(new CleartextRefused(url.hostname));
+    try { refuseCleartext(url); }
+    catch (refused) { return Promise.reject(refused); }
     return send(input, init);
   };
 }

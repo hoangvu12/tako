@@ -62,8 +62,14 @@ posixOnly("a call to a bot on another computer", () => {
     return bot;
   };
 
-  const ringsOnBoth = async () => {
-    for (const server of [here, there]) await expect.poll(async () => (await running(server))?.status, { timeout: 10_000 }).toBe("connecting");
+  const ringsOnBoth = async (starting: Promise<{ body: unknown } | null>) => {
+    let refused: unknown;
+    void starting.then((answer) => { refused = answer?.body; }, () => {});
+    for (const server of [here, there]) await expect.poll(async () => (await running(server))?.status ?? refused, { timeout: 10_000 }).toBe("connecting");
+  };
+  const startAgain = async (server: LinkedServer) => {
+    await server.start();
+    await vi.waitFor(async () => expect((await api(server, "GET", "devices")).body.devices).toEqual([here, there].map(() => expect.objectContaining({ online: true }))), { timeout: 15_000 });
   };
 
   beforeAll(async () => {
@@ -153,6 +159,7 @@ posixOnly("a call to a bot on another computer", () => {
     try {
       const picked = async () => (await api(there, "GET", "voice/elevenlabs/agent")).body;
       await expect.poll(picked, { timeout: 20_000 }).toMatchObject({ agent: { whose: "tako" } });
+      await expect.poll(async () => (await api(there, "GET", "config")).body.voice.callService, { timeout: 20_000 }).toBe("elevenlabs");
       expect((await api(there, "GET", "config")).body.voice.elevenLabsAgent).toBe((await picked()).agent.id);
       const opening = elevenLabs.nextCall(), started = await start(quill);
       expect(started).toMatchObject({ status: 201, body: { call: { service: "elevenlabs" } } });
@@ -306,7 +313,7 @@ posixOnly("a call to a bot on another computer", () => {
     it("ends on both computers at once when the caller's phone is unpaired, and says so", async () => {
       const phone = { "x-tako-companion": "1", "x-tako-companion-device": "phone-rings" };
       const answer = start(quill, { client: "ios" }, phone);
-      await ringsOnBoth();
+      await ringsOnBoth(answer);
       await api(here, "POST", "voice/device-revoked", {}, phone);
       expect(await answer).toMatchObject({ status: 401, body: { trouble: "signed-out" } });
       await expect.poll(() => running(there), { timeout: 3_000 }).toBeNull();
@@ -315,19 +322,19 @@ posixOnly("a call to a bot on another computer", () => {
 
     it("says the other computer can't be reached when Tako there closes", async () => {
       const answer = start(quill);
-      await ringsOnBoth();
+      await ringsOnBoth(answer);
       await there.stopKeepingTailscaleOnline();
       expect(await answer).toMatchObject({ status: 503, body: { trouble: "bot-away", device: "Workshop PC" } });
-      await there.start();
+      await startAgain(there);
     }, 90_000);
 
     it("ends on the other computer when Tako here closes", async () => {
       const answer = start(quill).catch(() => null);
-      await ringsOnBoth();
+      await ringsOnBoth(answer);
       await here.stopKeepingTailscaleOnline();
       await expect.poll(() => running(there), { timeout: 3_000 }).toBeNull();
       await answer;
-      await here.start();
+      await startAgain(here);
     }, 90_000);
   });
 

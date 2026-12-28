@@ -5,7 +5,7 @@ import type { CallFrame } from "../../../../packages/shared/voice-call.ts";
 
 export async function joinSound(base: string, callId: string, { origin, session }: { origin: string; session?: string } = { origin: base }) {
   const frames: CallFrame[] = [], wordsCameAt: Array<{ text: string; at: number }> = [];
-  let soundBytes = 0, playsUntil = 0, playing: Array<{ id: string; from: number }> = [];
+  let soundBytes = 0, loudest = 0, playsUntil = 0, playing: Array<{ id: string; from: number }> = [];
   const tellHeard = (heard: typeof playing) => {
     playing = playing.filter((turn) => !heard.includes(turn));
     for (const { id, from } of heard) socket.send(JSON.stringify({ type: "heard", turn: id, ms: Math.max(0, Date.now() - from) }));
@@ -15,6 +15,7 @@ export async function joinSound(base: string, callId: string, { origin, session 
     if (binary) {
       const { length } = data as Buffer;
       soundBytes += length;
+      for (let at = 0; at + 1 < length; at += 2) loudest = Math.max(loudest, Math.abs((data as Buffer).readInt16LE(at)) / 32_767);
       playsUntil = Math.max(playsUntil, Date.now()) + length / 2 / 24;
       return;
     }
@@ -35,5 +36,5 @@ export async function joinSound(base: string, callId: string, { origin, session 
     await expect.poll(() => Date.now() > playsUntil + 500, { timeout: 10_000 }).toBe(true);
   };
   const firstHeardAt = (part: string) => wordsCameAt.find(({ text }) => text.includes(part))?.at;
-  return { socket, of, firstHeardAt, hearsToTheEnd, soundBytes: () => soundBytes };
+  return { socket, of, firstHeardAt, hearsToTheEnd, soundBytes: () => soundBytes, loudest: () => loudest };
 }

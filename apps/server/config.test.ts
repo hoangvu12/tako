@@ -1782,8 +1782,8 @@ describe("voice settings", () => {
     expect(parseConfigPatch({ voice: { idleMinutes: 60, readTypedReplies: false } })).toMatchObject({ voice: { idleMinutes: 60, readTypedReplies: false } });
   });
   it("accepts only services Tako has, and a speech server at a web address", () => {
-    for (const voice of [{ callService: "nobody" }, { dictationService: "nobody" }, { ownServerUrl: "file:///etc/passwd" }]) expect(() => parseConfigPatch({ voice } as never)).toThrow();
-    expect(parseConfigPatch({ voice: { callService: "local", dictationService: "groq", ownServerUrl: "" } })).toMatchObject({ voice: { callService: "local", dictationService: "groq" } });
+    for (const voice of [{ callService: "nobody" }, { dictationHears: { from: "nobody" } }, { ownServerUrl: "file:///etc/passwd" }]) expect(() => parseConfigPatch({ voice } as never)).toThrow();
+    expect(parseConfigPatch({ voice: { callService: "local", dictationHears: { from: "groq" }, ownServerUrl: "" } })).toMatchObject({ voice: { callService: "local", dictationHears: { from: "groq" } } });
   });
   it("does not reload providers when calls change", () => {
     expect(reloaded({ voice: { callService: "deepgram" } })).toEqual([]);
@@ -1795,8 +1795,8 @@ describe("voice settings", () => {
     rmSync(path, { force: true });
     try {
       saveConfig({ voice: { sonioxKey: "a-key" } });
-      saveConfig({ voice: { dictationService: "soniox" } });
-      expect(loadConfig().voice).toMatchObject({ sonioxKey: "a-key", dictationService: "soniox" });
+      saveConfig({ voice: { dictationHears: { from: "soniox" } } });
+      expect(loadConfig().voice).toMatchObject({ sonioxKey: "a-key", dictationHears: { from: "soniox" } });
     } finally {
       rmSync(path, { force: true });
     }

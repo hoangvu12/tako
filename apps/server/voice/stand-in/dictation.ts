@@ -21,6 +21,7 @@ export interface DictationStandIn {
   drop(): void;
   mute: boolean;
   elevenLabsEndsWith: string;
+  lastWordsAfterMs: number;
   stop(): Promise<void>;
 }
 
@@ -79,9 +80,11 @@ export async function startDictationStandIn(): Promise<DictationStandIn> {
       return (data, binary) => {
         if (binary) return ear.hear(data);
         if (JSON.parse(String(data)).type !== "CloseStream") return;
-        ear.settle();
-        tell({ type: "Metadata", duration: 1 });
-        ws.close(1000);
+        setTimeout(() => {
+          ear.settle();
+          tell({ type: "Metadata", duration: 1 });
+          ws.close(1000);
+        }, standIn.lastWordsAfterMs);
       };
     },
     elevenlabs: (ws, tell) => {
@@ -159,15 +162,18 @@ export async function startDictationStandIn(): Promise<DictationStandIn> {
     const { file, ...fields } = Object.fromEntries(form) as { file: File } & Record<string, string>;
     const wav = Buffer.from(await file.arrayBuffer());
     asked.push(fields);
-    return takes(languages, fields.language ?? fields.language_code) && wav.toString("ascii", 0, 4) === "RIFF" && wav.readUInt32LE(24) === 16_000 && loud(wav.subarray(44)) ? next() : null;
+    return takes(languages, fields.language ?? fields.language_code) && wav.toString("ascii", 0, 4) === "RIFF" && wav.readUInt32LE(24) === 16_000 ? loud(wav.subarray(44)) ? next() : "" : null;
   };
   const recordings = new Map<string, string>();
   const server = createServer((request, response) => {
     const url = new URL(request.url ?? "/", "http://stand-in"), [, service, ...rest] = url.pathname.split("/"), path = `/${rest.join("/")}`;
     const status = statusFor(keyIn(request));
+    if (status === 401 && service === "sarvam") return answer(response, 403, { error: { code: "invalid_api_key_error" } });
     if (status !== 200) return answer(response, status);
+    if (service === "sarvam" && path.startsWith("/speech-to-text/job/v1/")) return answer(response, 400, { error: { code: "invalid_request_error" } });
     if (path === "/models" && standIn.deepgramListsModels === "never-answers") return;
     if (path === "/models" && service === "deepgram") return standIn.deepgramListsModels ? answer(response, 200, { stt: DEEPGRAM_MODELS, tts: [] }) : answer(response, 503);
+    if (path === "/models") return answer(response, 200, { data: [] });
     void (async () => {
       if (path === "/audio/transcriptions" || (service === "sarvam" && path === "/speech-to-text")) {
         const words = await wordsOfWav16kMono(request, RECORDING_LANGUAGES[service!]);
@@ -199,7 +205,7 @@ export async function startDictationStandIn(): Promise<DictationStandIn> {
 
   const sockets = new WebSocketServer({ noServer: true });
   const standIn: DictationStandIn = {
-    url: "", script, asked, kept, listedButRefused, deepgramListsModels: true, mute: false, elevenLabsEndsWith: "committed_transcript",
+    url: "", script, asked, kept, listedButRefused, deepgramListsModels: true, mute: false, elevenLabsEndsWith: "committed_transcript", lastWordsAfterMs: 0,
     get open() { return sockets.clients.size; },
     drop: () => { for (const ws of sockets.clients) ws.terminate(); },
     stop: async () => {
@@ -226,7 +232,7 @@ export async function startDictationStandIn(): Promise<DictationStandIn> {
         ws.send(JSON.stringify({ type: "Error", error_code: 1008, error }));
         return ws.close(1008, error);
       }
-      asked.push({ query: url.searchParams });
+      asked.push({ service, query: url.searchParams });
       const receive = speak!(ws, (message) => { if (!standIn.mute && ws.readyState === ws.OPEN) ws.send(JSON.stringify(message)); });
       ws.on("message", (data, binary) => receive(data as Buffer, binary));
     });

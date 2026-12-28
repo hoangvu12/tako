@@ -14,8 +14,6 @@ export interface VadTuning {
   calibrateMs: number;
   /** A frame whose peak stands this far over its average is a click or a tap, not a voice. */
   maxCrest: number;
-  /** What the waveform and the caption leave out: anything within this of the room's floor. */
-  gateDb: number;
 }
 
 export const DEFAULT_TUNING: VadTuning = {
@@ -27,7 +25,6 @@ export const DEFAULT_TUNING: VadTuning = {
   minLevelDb: -52,
   calibrateMs: 400,
   maxCrest: 9,
-  gateDb: 7,
 };
 
 /** The room's floor follows this low share of the quiet frames heard over the last few seconds. */
@@ -61,8 +58,6 @@ export class Vad {
   speaking = false;
   private voicedMs = 0;
   private quietMs = 0;
-  /** When the last voiced frame ended, in the caller's clock. */
-  lastVoiceAt = 0;
   private readonly tuning: VadTuning;
   private heardMs = 0;
   private readonly quiet = new Float32Array(FLOOR_FRAMES);
@@ -71,21 +66,6 @@ export class Vad {
 
   constructor(tuning: Partial<VadTuning> = {}) {
     this.tuning = { ...DEFAULT_TUNING, ...tuning };
-  }
-
-  get endMs(): number {
-    return this.tuning.endMs;
-  }
-
-  reset(): void {
-    this.speaking = false;
-    this.voicedMs = 0;
-    this.quietMs = 0;
-  }
-
-  /** 0 to 1: how far a sound stands over the room, nothing for the room itself. */
-  gated(level: number): number {
-    return Math.max(0, Math.min(1, (level - this.floorDb - this.tuning.gateDb) / 30));
   }
 
   private learn(level: number): void {
@@ -98,7 +78,7 @@ export class Vad {
     this.floorDb = Math.min(-30, Math.max(-80, this.floorDb + (target - this.floorDb) * 0.35));
   }
 
-  feed(level: number, frameMs: number, now: number, botSpeaking = false, crest = 0): VadEvent {
+  feed(level: number, frameMs: number, botSpeaking = false, crest = 0): VadEvent {
     if (this.heardMs < this.tuning.calibrateMs) {
       const weight = frameMs / (this.heardMs + frameMs);
       this.floorDb = this.heardMs === 0 ? Math.max(-80, Math.min(-30, level)) : Math.max(-80, Math.min(-30, this.floorDb + (level - this.floorDb) * weight));
@@ -116,7 +96,6 @@ export class Vad {
     if (voiced) {
       this.voicedMs += frameMs;
       this.quietMs = 0;
-      this.lastVoiceAt = now;
       const needed = botSpeaking ? this.tuning.bargeStartMs : this.tuning.startMs;
       if (!this.speaking && this.voicedMs >= needed) {
         this.speaking = true;
@@ -136,15 +115,4 @@ export class Vad {
     }
     return null;
   }
-}
-
-const TRAILING = new RegExp(`(?:^|\\s)(?:${[
-  "and", "but", "so", "or", "because", "um+", "uh+", "like", "the", "a", "an", "to", "with", "of", "for", "if", "then", "which", "that",
-  "e", "mas", "então", "porque", "que", "de", "do", "da", "com", "para", "pra", "ou", "um", "uma", "o", "se", "tipo",
-  "y", "pero", "entonces", "con", "el", "la", "del", "en", "eh+", "ah+",
-].join("|")})[,.…]?$`, "iu");
-
-/** A turn that stops on one of these words is usually a pause for thought, not the end. */
-export function soundsUnfinished(text: string): boolean {
-  return TRAILING.test(text.trim());
 }

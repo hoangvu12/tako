@@ -14,10 +14,9 @@ import { STAND_IN_KEYS } from "../apps/server/voice/stand-in/call.ts";
 import { startDeepgramStandIn } from "../apps/server/voice/stand-in/deepgram.ts";
 import { verificationServerArgs, verificationServerEnvironment } from "./control-tako.ts";
 import { directServiceStandIn } from "./testing/direct-service-stand-in.ts";
-import { callTap, type CallMark } from "./testing/voice-call-tap.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
-const { values: opts, positionals } = parseArgs({ allowPositionals: true, options: { models: { type: "string" }, ui: { type: "string" }, chrome: { type: "string" } } });
+const { values: opts, positionals } = parseArgs({ allowPositionals: true, options: { ui: { type: "string" }, chrome: { type: "string" } } });
 const chromePath = opts.chrome ?? findChrome();
 if (!chromePath) throw new Error("no Chrome found: pass --chrome PATH");
 
@@ -67,9 +66,7 @@ const WATCH = `
   new MutationObserver(() => {
     const bar = document.querySelector("[data-call-phase]");
     const now = document.querySelector("[data-call-trouble]")?.dataset.callTrouble ?? bar?.dataset.callPhase ?? "none";
-    const words = bar?.querySelector("bdi")?.textContent ?? "";
-    const last = shown.at(-1);
-    if (last?.phase !== now || last?.words !== words) shown.push({ phase: now, words, at: performance.timeOrigin + performance.now() });
+    if (shown.at(-1)?.phase !== now) shown.push({ phase: now });
   }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
   window.sent = { frames: 0, loud: 0 };
   const send = WebSocket.prototype.send;
@@ -93,7 +90,7 @@ interface Call {
 interface Situation {
   chromeArgs: string[];
   beforeLoad?: string;
-  onThisComputer?: "downloaded" | "not downloaded";
+  onThisComputerNotDownloaded?: true;
   prepare?(chrome: PipeChrome, url: string): Promise<unknown>;
   run(call: Call): Promise<Array<[string, boolean]>>;
   after?(): Promise<void>;
@@ -181,7 +178,8 @@ const SITUATIONS: Record<string, Situation> = {
       await press("Unmute");
       await sleep(2_000);
       const unmuted = await heard();
-      const shown = await evaluate<Array<{ words: string }>>("shown");
+      await press("What was said");
+      const said = await evaluate<string>(`document.querySelector("[data-call-turns]").textContent`);
       const pagesOnCall = () => evaluate<number>("directService.pagesOnCall()");
       const during = await pagesOnCall();
       await press("Hang up");
@@ -192,7 +190,7 @@ const SITUATIONS: Record<string, Situation> = {
       return [
         [`phases: ${all.join(" ")}`, inOrder(all, ["connecting", "quiet", "person", "quiet", "bot", "quiet", "person"])],
         ["the phase follows the voice's own sound", level],
-        ["the words of both", ["What is the weather like?", "Mild and dry."].every((words) => shown.some((moment) => moment.words === words))],
+        ["the words of both", ["What is the weather like?", "Mild and dry."].every((words) => said.includes(words))],
         [`muted for 2 s: ${muted.packets - before.packets} packets arrived, loudness ${(muted.loudnessSum - before.loudnessSum).toFixed(4)}`, muted.packets - before.packets > 40 && muted.loudnessSum - before.loudnessSum < 0.001],
         [`unmuted for 2 s: loudness ${(unmuted.loudnessSum - muted.loudnessSum).toFixed(4)}`, unmuted.loudnessSum - muted.loudnessSum > 0.1],
         [`the home computer sees the page during the call and not after: ${during}, ${after}`, during === 1 && after === 0],
@@ -202,35 +200,11 @@ const SITUATIONS: Record<string, Situation> = {
   },
   "the voice on this computer, not downloaded yet": {
     chromeArgs: fakeMic(recording("missing", { questionAtSecond: 1 })),
-    onThisComputer: "not downloaded",
+    onThisComputerNotDownloaded: true,
     run: async ({ url, until }) => {
-      await until("nothing set up", trouble("nothing-set-up"), 15);
+      await until("the offer to download the voice", `document.querySelector("[data-call-voice]")?.dataset.callVoice === "missing"`, 15);
       const { model } = await (await fetch(`${url}/api/voice/local`)).json() as { model: { phase: string } };
-      return [[`nothing-set-up, and the voice is still ${model.phase}`, model.phase === "missing"]];
-    },
-  },
-  "the voice on this computer, turn by turn": {
-    chromeArgs: fakeMic(recording("turns", { questionAtSecond: 5 })),
-    onThisComputer: "downloaded",
-    beforeLoad: callTap,
-    run: async ({ url, evaluate, until, phases }) => {
-      await until("the answer read out", phase("bot"), 40);
-      await until("the person's turn again", phase("your-turn"), 30);
-      await sleep(500);
-      const all = await phases();
-      const shown = await evaluate<Array<{ phase: string; words: string; at: number }>>("shown");
-      const sentAt = shown.find(({ phase }, at) => phase === "quiet" && shown[at - 1]?.phase === "person")!.at;
-      const soundAt = (await evaluate<CallMark[]>("callMarks")).find(({ what, at }) => what === "voice" && at > sentAt)!.at;
-      const botAheadOfSoundMs = Math.round(soundAt - shown.find(({ phase }) => phase === "bot")!.at);
-      const { bots: [bot] } = await (await fetch(`${url}/api/bots?messages=0`)).json() as { bots: Array<{ threadId: string }> };
-      const { messages } = await (await fetch(`${url}/api/threads/${bot!.threadId}/messages`)).json() as { messages: Array<{ role: string; kind: string; text?: string }> };
-      const said = messages.find(({ role }) => role === "user")?.text;
-      return [
-        [`phases: ${all.join(" ")}`, inOrder(all, ["connecting", "your-turn", "person", "quiet", "bot", "your-turn"])],
-        [`"bot" shown ${botAheadOfSoundMs} ms before its voice is heard`, Math.abs(botAheadOfSoundMs) < 250],
-        [`in the chat: ${said}`, said === QUESTION],
-        ["both turns shown", [QUESTION, ANSWER].every((words) => shown.some((moment) => moment.words === words))],
-      ];
+      return [[`the download offered, and the voice still ${model.phase}`, model.phase === "missing"]];
     },
   },
 };
@@ -263,8 +237,8 @@ async function hold(name: string, situation: Situation, staticDir: string): Prom
   try {
     const service = await startDeepgramStandIn([]);
     cleanups.unshift(() => service.stop());
-    const server = await startServer(join(work, name.replace(/\W+/g, "-")), staticDir, Boolean(situation.onThisComputer), situation.onThisComputer
-      ? { TAKO_VOICE_MODELS_DIR: situation.onThisComputer === "downloaded" ? opts.models : join(work, "no-voice") }
+    const server = await startServer(join(work, name.replace(/\W+/g, "-")), staticDir, Boolean(situation.onThisComputerNotDownloaded), situation.onThisComputerNotDownloaded
+      ? { TAKO_VOICE_MODELS_DIR: join(work, "no-voice") }
       : { ...service.env, TAKO_DEEPGRAM_API_KEY: STAND_IN_KEYS.good });
     cleanups.unshift(server.stop);
     const chrome = await launchPipeChrome(chromePath!, [...situation.chromeArgs, "--autoplay-policy=no-user-gesture-required", "--window-size=1280,800"]);
@@ -303,8 +277,7 @@ async function hold(name: string, situation: Situation, staticDir: string): Prom
   return ok;
 }
 
-const chosen = Object.entries(SITUATIONS).filter(([name, { onThisComputer }]) => (!positionals.length || positionals.some((part) => name.includes(part))) && (onThisComputer !== "downloaded" || opts.models));
-if (!opts.models) console.log("the turn-by-turn call is left out: pass --models DIR, the folder its files were downloaded to");
+const chosen = Object.entries(SITUATIONS).filter(([name]) => !positionals.length || positionals.some((part) => name.includes(part)));
 const ui = opts.ui ?? await buildPage();
 const passed = await Promise.all(chosen.map(([name, situation]) => hold(name, situation, ui)));
 await removeTempDir(work);

@@ -27,6 +27,8 @@
 //   FAKE_CLAUDE_ELICIT  JSON request body: a "hang" turn (or a failing FAKE_CLAUDE_TRANSIENTS launch) first asks it
 //     as control_request "elicit-1"
 //   FAKE_CLAUDE_CONTROL_LOG  JSON-lines file every control_response and control_request the host writes is appended to
+//   FAKE_CLAUDE_IGNORE_INTERRUPT  "1": acknowledge an interrupt and go on with the reply
+//   FAKE_CLAUDE_BEGIN_MS  begin each prompt this long after it arrives; an interrupt before that is dropped (2.1.358)
 //   FAKE_CLAUDE_SIDE_QUESTION  answer | refuse | hang: how a side_question control_request (2.1.353's /btw) is met; an answer
 //     quotes the last tool result the session sent. Unset: a bare success with no answer, as a CLI without side questions
 //   FAKE_CLAUDE_QUICK_REPLY  text: `initialize` lists quick_reply_v1, and a message steered in with quick_reply true gets a
@@ -611,6 +613,7 @@ const tools = [...new Set([...(toolsFlag ? toolsFlag.split(",") : ["Bash", "Read
   ...(process.env.FAKE_CLAUDE_KEEP_BASH === "1" ? ["Bash"] : [])])];
 let launchFiles: Record<string, unknown> | null = null;
 let turnRunning = false;
+let interruptTurn: (() => void) | null = null;
 let steered: string[] = [];
 let steeredMessages: JsonValue[] = [];
 const replayUserMessages = argv.includes("--replay-user-messages");
@@ -1501,10 +1504,19 @@ const playTurn = (prompt: JsonValue, late = false) => {
       out({ type: "assistant", message: { content: [{ type: "tool_use", id, name: call.name, input: call.input }], usage } });
       out({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: id, is_error: !call.ok, content: call.output }] } });
     }
+    let interrupted = false;
+    interruptTurn = () => {
+      interrupted = true;
+      interruptTurn = null;
+      out({ type: "result", subtype: "error_during_execution", is_error: true, stop_reason: null, terminal_reason: "aborted_streaming" });
+      turnRunning = false;
+      finishIfDone();
+    };
     const emitPart = (part: number) => {
       const text = replyParts[part] ?? "";
       let at = 0;
       const step = () => {
+        if (interrupted) return;
         const chunk = text.slice(at, at + streamCadence.chars);
         at += streamCadence.chars;
         if (chunk) out({ type: "stream_event", event: { type: "content_block_delta", delta: { type: "text_delta", text: chunk } } });
@@ -1513,7 +1525,7 @@ const playTurn = (prompt: JsonValue, late = false) => {
         } else {
           out({ type: "assistant", message: { content: [{ type: "text", text }], usage } });
           if (part + 1 < replyParts.length) setTimeout(() => emitPart(part + 1), streamCadence.ms);
-          else setTimeout(() => finish(), 0);
+          else setTimeout(() => { if (interrupted) return; interruptTurn = null; finish(); }, 0);
         }
       };
       step();
@@ -1645,6 +1657,10 @@ process.stdin.on("data", (c) => {
       if (process.env.FAKE_CLAUDE_CONTROL_LOG) appendFileSync(process.env.FAKE_CLAUDE_CONTROL_LOG, `${line}\n`);
       if (request.request?.subtype === "apply_flag_settings") fastModeOn = request.request.settings?.fastMode === true;
       if (request.request?.subtype === "background_tasks") answerBackgroundTasks(request);
+      else if (request.request?.subtype === "interrupt") {
+        out({ type: "control_response", response: { subtype: "success", request_id: request.request_id } });
+        if (process.env.FAKE_CLAUDE_IGNORE_INTERRUPT !== "1") interruptTurn?.();
+      }
       else if (request.request?.subtype === "stop_task") answerStopTask(request);
       else if (request.request?.subtype === "side_question" && process.env.FAKE_CLAUDE_SIDE_QUESTION) answerSideQuestion(request.request_id);
       else if (request.request?.subtype === "initialize" && process.env.FAKE_CLAUDE_QUICK_REPLY) {
@@ -1691,8 +1707,12 @@ process.stdin.on("data", (c) => {
       if (process.env.FAKE_CLAUDE_STEERS) appendFileSync(process.env.FAKE_CLAUDE_STEERS, `${JSON.stringify(steeredText(prompt))}\n`);
       if (process.env.FAKE_CLAUDE_STEER_RECEIVED) writeFileSync(process.env.FAKE_CLAUDE_STEER_RECEIVED, "received");
     } else {
-      playTurn(prompt);
-      armSteerGate();
+      const begin = () => {
+        playTurn(prompt);
+        armSteerGate();
+      };
+      if (process.env.FAKE_CLAUDE_BEGIN_MS) setTimeout(begin, Number(process.env.FAKE_CLAUDE_BEGIN_MS));
+      else begin();
     }
   }
 });

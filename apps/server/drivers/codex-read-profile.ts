@@ -7,6 +7,8 @@ import { plainRecord } from "./codex-app-approval.ts";
 import type { TurnMode } from "../../../packages/shared/permissions.ts";
 import { CODEX_WORKSPACE_PROFILE, codexWorkspaceFilesystem, type EngineReadScope } from "./engine-read-scope.ts";
 
+const CODEX_CALL_PROFILE = "tako-call";
+
 /** The profile keeps what config.toml's `[sandbox_workspace_write]` gives the legacy sandbox (codex-cli 0.167). */
 export function workspaceProfile(scope: EngineReadScope, codexConfig: unknown): Record<string, unknown> {
   const workspace = plainRecord(plainRecord(codexConfig)?.sandbox_workspace_write) ?? {};
@@ -25,7 +27,7 @@ export function assertProfileApplied(params: CodexApprovalParams, session: unkno
   if (typeof id !== "string") return;
   const active = plainRecord(plainRecord(session)?.activePermissionProfile);
   const sandbox = plainRecord(plainRecord(session)?.sandbox);
-  const applied = active ? active.id === id : sandbox?.type === "workspaceWrite" || sandbox?.type === "readOnly";
+  const applied = active ? active.id === id : id !== CODEX_CALL_PROFILE && (sandbox?.type === "workspaceWrite" || sandbox?.type === "readOnly");
   if (!applied || sandbox?.type === "dangerFullAccess") {
     throw new Error("Codex did not apply the requested sandbox mode; cannot safely start the turn.");
   }
@@ -70,6 +72,15 @@ export function namedApprovalParams(mode: TurnMode, scope?: EngineReadScope, cod
     // to load workspace requirements: invalid input parameter" unless default_permissions names it there too
     config: { default_permissions: CODEX_WORKSPACE_PROFILE, permissions: { [CODEX_WORKSPACE_PROFILE]: workspaceProfile(scope, codexConfig) } },
     fallback: legacy,
+  };
+}
+
+export function callApprovalParams(): CodexApprovalParams {
+  const named = { permissions: CODEX_CALL_PROFILE, approvalPolicy: "on-request", approvalsReviewer: "user" };
+  return {
+    thread: named,
+    turn: named,
+    config: { default_permissions: CODEX_CALL_PROFILE, permissions: { [CODEX_CALL_PROFILE]: { filesystem: { ":workspace_roots": "read" }, network: { enabled: false } } } },
   };
 }
 

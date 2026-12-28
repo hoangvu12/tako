@@ -23,14 +23,15 @@ const FEATURES = ["skillAuthoring", "showToolCalls", "advancedMode", ...ADVANCED
   "acpPlanLines", "threadSteps", "agentsToolBridge", "routineWakeAgain"] as const;
 export const SHARED_SETTINGS = [
   "mainBotId",
-  "language", "talkingStyle", "spokenProgress", "voiceInput", "newBots", "mcp", "context", "loopGuard", "permissions.mode", "permissions.checkingModel", "permissions.rules",
+  "language", "talkingStyle", "voiceInput", "newBots", "mcp", "context", "loopGuard", "permissions.mode", "permissions.checkingModel", "permissions.rules",
   "profile.name", "profile.email", "profile.aboutMe", PICTURE,
   ...FEATURES.map((name) => `features.${name}`),
   "onboarding.hintsSeen", "onboarding.reelSeen",
-  "anthropic.everyClaudeBot", "tts.provider", "tts.voice", "tts.model", "tts.fishModel", "voice.callService", "voice.dictationService", "voice.language", "voice.readTypedReplies", "voice.idleMinutes", "voice.models", "voice.pause", "voice.words",
+  "anthropic.everyClaudeBot", "tts.provider", "tts.voice", "tts.model", "tts.fishModel", "voice.callPreset", "voice.callService", "voice.dictationHears", "voice.language", "voice.readTypedReplies", "voice.idleMinutes", "voice.models", "voice.pause", "voice.words",
   "voice.elevenLabsUses", "voice.elevenLabsTako", "voice.elevenLabsOwn",
 ] as const;
 const NEVER_OFFERED_BACK = new Set(["onboarding.hintsSeen", "onboarding.reelSeen", "ui.tako.sidebarCollapsedSections.v1", "permissions.mode"]);
+const VOICE_PRESET = /^voice\.preset\.([\w-]{1,120})$/u;
 const APP_ACCOUNT = /^app\.([a-z0-9_-]{1,80})\.account$/u;
 
 const settingSchema = z.object({ value: z.json(), at: z.number(), from: z.string() });
@@ -51,7 +52,7 @@ export const valueAt = (root: unknown, path: string): unknown => path.split(".")
   node && typeof node === "object" && !Array.isArray(node) ? (node as Record<string, unknown>)[part] : undefined, root);
 export const settingDigest = (key: string, value: unknown) => createHash("sha256").update(`tako-setting:${key}:${JSON.stringify(value ?? null)}`).digest("hex");
 const CLEARED = "";
-const CLEARED_BY_NULL = new Set(["voice.callService", "voice.dictationService", "voice.elevenLabsUses", "voice.elevenLabsTako", "voice.elevenLabsOwn"]);
+const CLEARED_BY_NULL = new Set(["voice.callPreset", "voice.callService", "voice.dictationHears", "voice.elevenLabsUses", "voice.elevenLabsTako", "voice.elevenLabsOwn"]);
 export const patchFor = (key: string, value: unknown) => key.split(".").reduceRight<unknown>((inner, part) => ({ [part]: inner }), value ?? (CLEARED_BY_NULL.has(key) ? null : CLEARED)) as Record<string, unknown>;
 
 const isSet = (value: unknown) => value !== undefined && value !== null && value !== "";
@@ -98,7 +99,10 @@ export function createSharedSettings(deps: SharedSettingsDeps) {
   function valuesHere(sharedKeys: readonly string[]): Map<string, unknown> {
     const cfg = deps.config(), defaults = deps.appAccounts.defaults();
     const slugs = new Set([...Object.keys(defaults), ...sharedKeys.flatMap((key) => APP_ACCOUNT.exec(key)?.[1] ?? [])]);
+    const presets = cfg.voice?.presets ?? [];
+    const presetIds = new Set([...presets.map(({ id }) => id), ...sharedKeys.flatMap((key) => VOICE_PRESET.exec(key)?.[1] ?? [])]);
     return new Map([
+      ...[...presetIds].map((id): [string, unknown] => [`voice.preset.${id}`, presets.find((one) => one.id === id)]),
       ...SHARED_SETTINGS.map((key): [string, unknown] => [key, valueAt(cfg, key)]),
       ...[...slugs].map((slug): [string, unknown] => [`app.${slug}.account`, defaults[slug]]),
     ]);
@@ -123,8 +127,16 @@ export function createSharedSettings(deps: SharedSettingsDeps) {
   async function put(key: string, value: Setting["value"]): Promise<boolean> {
     const slug = APP_ACCOUNT.exec(key)?.[1];
     if (slug) return deps.appAccounts.set(slug, typeof value === "string" ? value : null).then(() => true, () => false);
+    const presetId = VOICE_PRESET.exec(key)?.[1];
+    if (presetId) return (await deps.saveConfig({ voice: { presets: withPreset(presetId, value) } })).ok;
     if (key === PICTURE && typeof value === "string" && !await deps.fetchPicture(value)) return false;
     return (await deps.saveConfig(key === "tts.provider" ? withItsVoice(value) : patchFor(key, value))).ok;
+  }
+
+  function withPreset(id: string, preset: Setting["value"]): unknown[] {
+    const presets = deps.config().voice?.presets ?? [];
+    if (preset === null) return presets.filter((one) => one.id !== id);
+    return presets.some((one) => one.id === id) ? presets.map((one): unknown => one.id === id ? preset : one) : [...presets, preset];
   }
 
   function withItsVoice(provider: Setting["value"]): Record<string, unknown> {

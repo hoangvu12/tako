@@ -18,6 +18,7 @@ import { ServerPairingCard } from "./ServerPairingCard";
 import { MobilePairingCard } from "./MobilePairingCard";
 import { Icon } from "./Icon";
 import { SIMPLE_BUTTONS } from "./SettingsPrimitives";
+import { leavingIsHeld, mayLeave } from "@/lib/leave-guard";
 import { PaneHeader, PanelSections, SubPageContext, WipeStack, type SubPage } from "./ListRows";
 import {
   AdvancedIndex, AdvancedPageView, ComputerPane, GeneralPane, ModelsPane, TextingPane, UpdatesPane, UsagePane, VaultPane,
@@ -25,7 +26,7 @@ import {
 } from "./SettingsPanes";
 import { PAGE_OPENED_BY_SECTION } from "../../../../packages/shared/app-places";
 import { MarkedLabelContext } from "./settings-spot";
-import { ADVANCED_PAGES, SETTINGS_PANES, consumeBotTarget, settingsLocation, useBotTarget, type AdvancedPage, type SettingsPane } from "@/lib/open-settings";
+import { ADVANCED_PAGES, SETTINGS_PANES, consumeBotTarget, consumeVoiceServiceTarget, settingsLocation, useBotTarget, type AdvancedPage, type SettingsPane } from "@/lib/open-settings";
 import type { LocaleKey } from "@/locales";
 import { VaultNewItem } from "./LoginsSettings";
 import { PermissionsPane } from "./PermissionsSettings";
@@ -114,10 +115,22 @@ export function SettingsModal() {
 
   const panes = SETTINGS_PANES.filter((pane) => pane.id !== "texting" || phoneAppEnabled());
 
+  const [followed, setFollowed] = useState({ request: state.appSettingsRequest, section: state.appSettingsSection, markedLabel: state.appSettingsMarkedLabel, otherDevice: state.appSettingsOtherDevice });
+  const [refused, setRefused] = useState<number | null>(null);
+  const asked = state.appSettingsRequest;
+  if (asked !== followed.request && asked !== refused) {
+    if (leavingIsHeld()) setRefused(asked);
+    else setFollowed({ request: asked, section: state.appSettingsSection, markedLabel: state.appSettingsMarkedLabel, otherDevice: state.appSettingsOtherDevice });
+  }
+  useEffect(() => {
+    if (refused === null) return;
+    mayLeave();
+    consumeVoiceServiceTarget();
+  }, [refused]);
   const [localNav, setLocalNav] = useState<{ request: number; section: AppSettingsSection } | null>(null);
-  const moved = localNav?.request === state.appSettingsRequest ? localNav : null;
-  const requested = moved ? moved.section : state.appSettingsSection;
-  const spot = moved ? undefined : state.appSettingsMarkedLabel;
+  const moved = localNav?.request === followed.request ? localNav : null;
+  const requested = moved ? moved.section : followed.section;
+  const spot = moved ? undefined : followed.markedLabel;
   const botTarget = useBotTarget();
   const [botId, setBotId] = useState(botTarget?.id);
   const bot = state.bots.find((entry) => entry.id === (botTarget?.id ?? botId));
@@ -144,8 +157,8 @@ export function SettingsModal() {
     return [{ id: target.id, title: t(target.title) }];
   };
   const [sub, setSub] = useState<{ key: string; stack: SubPage[] }>(() => ({ key: paneKey, stack: linkedPage(requested) }));
-  const [device, setDevice] = useState({ request: state.appSettingsRequest, picked: state.appSettingsOtherDevice });
-  if (device.request !== state.appSettingsRequest) setDevice({ request: state.appSettingsRequest, picked: state.appSettingsOtherDevice });
+  const [device, setDevice] = useState({ request: followed.request, picked: followed.otherDevice });
+  if (device.request !== followed.request) setDevice({ request: followed.request, picked: followed.otherDevice });
   const phone = useMediaQuery(PHONE_SETTINGS);
   const [phoneList, setPhoneList] = useState(() => requested === "general");
   const [linked, setLinked] = useState(requested);
@@ -176,8 +189,9 @@ export function SettingsModal() {
 
   const close = () => dispatch({ type: "toggleAppSettings", open: false });
   const go = (section: AppSettingsSection) => {
+    if (!mayLeave()) return;
     setPhoneList(false);
-    setLocalNav({ request: state.appSettingsRequest, section });
+    setLocalNav({ request: followed.request, section });
   };
   const reduced = useMotionReduced();
 
@@ -245,8 +259,8 @@ export function SettingsModal() {
     const nav = {
       at: top?.id,
       stack: pages,
-      open: (id: string, title: string) => setSub({ key: paneKey, stack: [...pages.filter((page) => page.id !== id), { id, title }] }),
-      back: () => setSub({ key: paneKey, stack: pages.slice(0, -1) }),
+      open: (id: string, title: string, inPlaceOfThisPage = false) => { if (mayLeave()) setSub({ key: paneKey, stack: [...pages.slice(0, inPlaceOfThisPage ? -1 : undefined).filter((page) => page.id !== id), { id, title }] }); },
+      back: () => { if (mayLeave()) setSub({ key: paneKey, stack: pages.slice(0, -1) }); },
     };
     const onBack = top && pane === "bots" && pages.length === 1 ? close : top ? nav.back : at ? () => go("advanced") : phone ? () => setPhoneList(true) : undefined;
     return (

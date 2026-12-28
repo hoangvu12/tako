@@ -236,15 +236,21 @@ describe("connecting an AI", () => {
 });
 
 describe("choosing a voice", () => {
+  const voice = { callService: null, dictationHears: null, dictationThrough: null, language: "auto" };
+  const onThisComputer = { id: "computer", parts: { hears: { from: "local" }, thinks: { by: "tako" }, speaks: { from: "local" } }, runs: "in-tako", models: { hears: "Moonshine", speaks: "Kokoro" }, needs: [] };
+  const presets = { inUse: null, builtIn: [onThisComputer], own: [] };
   const noVoiceYet = () => {
-    f.state = { ...f.state, config: { onboarding: EMPTY_ONBOARDING, profile: { name: "" }, voice: { callService: null, dictationService: null, language: "auto" } } };
+    f.state = { ...f.state, config: { onboarding: EMPTY_ONBOARDING, profile: { name: "" }, voice } };
     const base = f.api.getMockImplementation()!;
     f.api.mockImplementation((path: string, init?: object) => (
-      path === "/api/voice/services" ? Promise.resolve({ services: [{ id: "deepgram", calls: true, dictation: true, configured: false }] })
-        : path === "/api/voice/local" ? Promise.resolve({ available: true, model: { phase: "missing" }, size: 185 * 1024 * 1024, speeds: { kind: "stops", stops: [1] }, voices: [], defaultVoice: "" })
-          : base(path, init)));
+      path === "/api/voice/services" ? Promise.resolve({ services: [] })
+        : path === "/api/voice/local" ? Promise.resolve({ available: true, model: { phase: "ready" }, size: 185 * 1024 * 1024, speeds: { kind: "stops", stops: [1] }, voices: [], defaultVoice: "", models: [], program: { bytes: 0 } })
+          : path === "/api/voice/presets" || path === "/api/voice/presets/in-use" ? Promise.resolve(presets)
+            : path === "/api/voice/parts" ? Promise.resolve({ thinks: [], hears: [], speaks: [] })
+              : path === "/api/voice/settings" ? Promise.resolve({ voice })
+                : base(path, init)));
   };
-  const voiceSaves = () => f.api.mock.calls.filter(([path]) => path === "/api/voice/settings");
+  const sent = (to: string) => f.api.mock.calls.filter(([path, init]) => path === to && init?.method !== undefined).map(([, init]) => JSON.parse(init.body));
 
   it("comes after the AI on a computer with no voice, and skipping it saves nothing", async () => {
     noVoiceYet();
@@ -252,24 +258,22 @@ describe("choosing a voice", () => {
     await press("Get started");
     await goesOn();
     expect(step()).toBe("voice");
-    expect(button("Continue"), "nothing is ready to go on with").toBeUndefined();
+    expect(button("Continue")?.disabled, "nothing is picked to go on with").toBe(true);
     await press("Skip for now");
     await act(async () => {});
     expect(f.onDone, "the chat comes after it").toHaveBeenCalledOnce();
-    expect(voiceSaves()).toEqual([]);
+    expect({ settings: sent("/api/voice/settings"), inUse: sent("/api/voice/presets/in-use") }).toEqual({ settings: [], inUse: [] });
   });
 
-  it("uses the voice on this computer for calls and dictation once its download is under way", async () => {
+  it("uses the voice on this computer for calls and dictation once the person picks it and continues", async () => {
     noVoiceYet();
-    const base = f.api.getMockImplementation()!;
-    f.api.mockImplementation((path: string, init?: object) => (
-      path === "/api/voice/local" ? Promise.resolve({ available: true, model: { phase: "downloading", received: 1, total: 2 }, size: 2, speeds: { kind: "stops", stops: [1] }, voices: [], defaultVoice: "" }) : base(path, init)));
     await show();
     await press("Get started");
     await goesOn();
     await press("On this computer");
     await press("Continue");
-    expect(voiceSaves().map(([, init]) => JSON.parse(init.body))).toEqual([{ callService: "local", dictationService: "local" }]);
+    await vi.waitFor(() => expect(f.onDone).toHaveBeenCalledOnce());
+    expect({ settings: sent("/api/voice/settings"), inUse: sent("/api/voice/presets/in-use") }).toEqual({ settings: [], inUse: [{ id: "computer" }] });
   });
 });
 

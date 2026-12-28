@@ -101,7 +101,7 @@ const wayToSettings = (trouble: string) => `[data-dictation-trouble="${trouble}"
     await pressWithTheMouse(MIC);
     await opensVoiceSettings("Enter on Open Voice settings", "nothing-set-up", pressWithEnter);
 
-    await api("PATCH", "/api/voice/settings", { dictationService: "deepgram" });
+    await api("PATCH", "/api/voice/settings", { dictationHears: { from: "deepgram" } });
     await serviceRefusesTheKey();
     await opensVoiceSettings("the mouse on Check the key", "refused", pressWithTheMouse);
     await serviceRefusesTheKey();
@@ -117,7 +117,7 @@ const wayToSettings = (trouble: string) => `[data-dictation-trouble="${trouble}"
       expect(await tip(), `${when}: no tip comes back`).toBeNull();
     };
 
-    await api("PATCH", "/api/voice/settings", { dictationService: "deepgram" });
+    await api("PATCH", "/api/voice/settings", { dictationHears: { from: "deepgram" } });
     await openTheChat();
     const onTheMic = await middleOf(MIC);
     await moveTheMouseTo(AWAY_FROM_THE_BOX);

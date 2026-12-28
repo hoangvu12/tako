@@ -28,9 +28,9 @@ import java.util.concurrent.Executors;
 /**
  * Native HTTP streaming client for Android (`TakoStream`).
  *
- * Android WebView serves the app from `https://localhost` with `allowMixedContent: false`, which
- * blocks raw WebView `fetch` (`CapacitorWebFetch`) to plain-HTTP LAN/Tailscale companions
- * (`/api/events`) and triggers CORS preflights on relay streams (`/to-app?wait=25&stream=1`).
+ * Android WebView serves the app from `https://localhost`, so a raw WebView `fetch`
+ * (`CapacitorWebFetch`) to LAN/Tailscale companions (`/api/events`) and relay streams
+ * (`/to-app?wait=25&stream=1`) is cross-origin and triggers CORS preflights.
  * CapacitorHttp buffers entire responses and cannot stream SSE or NDJSON incrementally.
  */
 @CapacitorPlugin(name = "TakoStream")

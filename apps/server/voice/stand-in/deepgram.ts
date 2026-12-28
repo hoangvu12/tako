@@ -131,7 +131,7 @@ export class DeepgramStandInCall extends StandInCall {
         if (this.personTalking && message.behavior !== "interrupt") return this.tell({ type: "InjectionRefused", message: "the user is speaking" });
         if (message.behavior === "interrupt") this.hush();
         this.askedToSay.push(String(message.message));
-        return this.say(String(message.message));
+        return this.afterThinking(() => this.say(String(message.message)));
       case "InjectUserMessage":
         if (this.personTalking || this.talking) return this.refuseLate();
         this.askedToSay.push(String(message.content));

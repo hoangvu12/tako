@@ -5,7 +5,6 @@ import { spokenConsent } from "./call-consent.ts";
 describe("spokenConsent", () => {
   it("reads a clear yes or no at the start of the answer", () => {
     expect(spokenConsent("Yes, go ahead")).toBe("allow");
-    expect(spokenConsent("okay")).toBe("allow");
     expect(spokenConsent("No, don't do that")).toBe("deny");
     expect(spokenConsent("cancel it")).toBe("deny");
   });
@@ -22,37 +21,30 @@ describe("spokenConsent", () => {
     expect(spokenConsent("yesterday was fine")).toBeNull();
   });
 
-  // On a Live call the microphone stays open while the voice speaks; Take turns
-  // closes it while the bot talks and keeps its rule.
+  // On a call the microphone stays open while the voice speaks.
   describe("on a Live call", () => {
     it("does not take a hedging okay, sure or fine as a yes", () => {
       for (const said of ["okay", "OK.", "ok", "sure", "fine", "Okay... wait, what does it delete?", "okay I need your permission to run a command"]) {
-        expect(spokenConsent(said, "live"), said).toBeNull();
+        expect(spokenConsent(said), said).toBeNull();
       }
     });
 
     it("still reads a clear yes or no, after a hedge or filler", () => {
-      expect(spokenConsent("yes", "live")).toBe("allow");
-      expect(spokenConsent("Okay, yes", "live")).toBe("allow");
-      expect(spokenConsent("sure, go ahead", "live")).toBe("allow");
-      expect(spokenConsent("uh, do it", "live")).toBe("allow");
-      expect(spokenConsent("okay no", "live")).toBe("deny");
-      expect(spokenConsent("no", "live")).toBe("deny");
-      expect(spokenConsent("fine, don't", "live")).toBe("deny");
+      expect(spokenConsent("yes")).toBe("allow");
+      expect(spokenConsent("Okay, yes")).toBe("allow");
+      expect(spokenConsent("sure, go ahead")).toBe("allow");
+      expect(spokenConsent("uh, do it")).toBe("allow");
+      expect(spokenConsent("okay no")).toBe("deny");
+      expect(spokenConsent("no")).toBe("deny");
+      expect(spokenConsent("fine, don't")).toBe("deny");
     });
 
     it("does not grant a qualified, corrected or questioning yes", () => {
       for (const said of ["yes, but do not delete it", "yes — wait, no", "yes, what does that delete?", "yes, only if you make a backup"]) {
-        expect(spokenConsent(said, "live"), said).toBeNull();
+        expect(spokenConsent(said), said).toBeNull();
       }
-      expect(spokenConsent("Yes, go ahead.", "live")).toBe("allow");
-      expect(spokenConsent("yes please", "live")).toBe("allow");
-    });
-
-    it("leaves take turns as it was", () => {
-      expect(spokenConsent("okay")).toBe("allow");
-      expect(spokenConsent("sure", "turns")).toBe("allow");
-      expect(spokenConsent("fine")).toBe("allow");
+      expect(spokenConsent("Yes, go ahead.")).toBe("allow");
+      expect(spokenConsent("yes please")).toBe("allow");
     });
   });
 });

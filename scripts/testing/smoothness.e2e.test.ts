@@ -30,7 +30,7 @@ const LINK_LEADS_TO = "https://tracker.example.net/landing?from=chat";
     const { bots } = await api("GET", "/api/bots");
     const starter = bots.find((bot: { hidden?: boolean }) => !bot.hidden);
     await api("PATCH", `/api/bots/${starter.id}`, { welcomed: true });
-    await api("PATCH", "/api/voice/settings", { dictationService: "deepgram" });
+    await api("PATCH", "/api/voice/settings", { dictationHears: { from: "deepgram" } });
     preview = await mountPreview(fixture, {
       entry: "/scripts/testing/smoothness-preview.tsx", route: "/__smoothness.html", title: "Smoothness", logLevel: "warn", hmr: false,
       extraRoutes: [{ path: "/api/link-preview", method: "GET", handler: (_req, res) => {

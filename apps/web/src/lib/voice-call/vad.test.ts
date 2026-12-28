@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { crestOf, levelDb, soundsUnfinished, Vad } from "./vad";
+import { crestOf, levelDb, Vad } from "./vad";
 
 const FRAME = 32;
 
@@ -9,7 +9,7 @@ function run(vad: Vad, levels: Array<[number, number]>, botSpeaking = false) {
   for (const [level, frames] of levels) {
     for (let i = 0; i < frames; i += 1) {
       now += FRAME;
-      const event = vad.feed(level, FRAME, now, botSpeaking);
+      const event = vad.feed(level, FRAME, botSpeaking);
       if (event) events.push({ at: now, event });
     }
   }
@@ -59,11 +59,9 @@ describe("Vad", () => {
 describe("the noise gate", () => {
   const feedFrames = (vad: Vad, make: (i: number) => Float32Array, frames: number, botSpeaking = false) => {
     const events: string[] = [];
-    let now = 0;
     for (let i = 0; i < frames; i += 1) {
-      now += FRAME;
       const frame = make(i);
-      const event = vad.feed(levelDb(frame), FRAME, now, botSpeaking, crestOf(frame));
+      const event = vad.feed(levelDb(frame), FRAME, botSpeaking, crestOf(frame));
       if (event) events.push(event);
     }
     return events;
@@ -90,7 +88,6 @@ describe("the noise gate", () => {
     const louder = noise(0.008, 7);
     expect(feedFrames(vad, (i) => louder().map((s) => s * Math.min(1, 0.3 + i / 300)), 300)).toEqual([]);
     expect(vad.floorDb).toBeGreaterThan(-50);
-    expect(vad.gated(levelDb(louder()))).toBe(0);
     expect(feedFrames(vad, voice(0.12), 20)).toEqual(["start"]);
   });
 
@@ -108,23 +105,5 @@ describe("the noise gate", () => {
     expect(feedFrames(vad, noise(0.006, 3), 60, true)).toEqual([]);
     expect(feedFrames(vad, click(0.9), 60, true)).toEqual([]);
     expect(feedFrames(vad, voice(0.2), 20, true)).toEqual(["start"]);
-  });
-});
-
-describe("soundsUnfinished", () => {
-  it("hears a trailing 'and' or 'um' as a pause for thought", () => {
-    expect(soundsUnfinished("Book a table for two and")).toBe(true);
-    expect(soundsUnfinished("so um")).toBe(true);
-    expect(soundsUnfinished("Book a table for two.")).toBe(false);
-    expect(soundsUnfinished("What's the weather")).toBe(false);
-  });
-
-  it("hears the same pause for thought in Portuguese and Spanish", () => {
-    expect(soundsUnfinished("Eu queria saber se")).toBe(true);
-    expect(soundsUnfinished("Marca uma reunião para")).toBe(true);
-    expect(soundsUnfinished("e então")).toBe(true);
-    expect(soundsUnfinished("Reserva una mesa y")).toBe(true);
-    expect(soundsUnfinished("Quanto custa o voo?")).toBe(false);
-    expect(soundsUnfinished("Obrigado.")).toBe(false);
   });
 });

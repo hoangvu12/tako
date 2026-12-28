@@ -41,7 +41,9 @@ const answers: Record<string, unknown> = {
   "/api/model-providers": { place: {}, catalog: { origin: "test", updatedAt: "2026-12-24", providers: 0, models: 0 }, providers: [], more: [] },
   "/api/usage/daily": { days: [], basis: "tokens", total: 0, totals: [], series: [] },
   "/api/voice/services": { services: [] },
-  "/api/voice/local": { available: true, model: { phase: "missing" }, size: 185 * 1024 * 1024, speeds: { kind: "stops", stops: [1] }, voices: [], defaultVoice: "" },
+  "/api/voice/presets": { inUse: null, builtIn: [], own: [] },
+  "/api/voice/parts": { hears: [], thinks: [], speaks: [] },
+  "/api/voice/local": { available: true, model: { phase: "missing" }, size: 185 * 1024 * 1024, speeds: { kind: "stops", stops: [1] }, voices: [], defaultVoice: "", models: [], program: { bytes: 0 } },
 };
 const claude = { instanceId: "claude", driverKind: "claudeAgent", displayName: "Claude", cliDefault: "claude", access: "subscription", snapshot: { state: "available", authenticated: true, installed: true }, models: { default: "m1", options: [{ id: "m1", label: "M1" }] } } as unknown as InstanceInfo;
 const codexSignedOut = { ...claude, instanceId: "codex", driverKind: "codex", displayName: "Codex", snapshot: { state: "available", authenticated: false, installed: true } } as unknown as InstanceInfo;
@@ -73,7 +75,7 @@ afterEach(() => { act(() => root.unmount()); vi.unstubAllGlobals(); setLocale("e
 const start: AppState = {
   ...initialState, connected: true, selectedId: "nova", instances: [claude, codexSignedOut],
   bots: [bot("nova", "Nova"), bot("scout", "Scout"), bot("old", "Old", { hidden: true })],
-  config: { features: { browser: true }, spokenProgress: "short", browserEngine: { kind: "engine", offered: true } } as unknown as AppState["config"],
+  config: { features: { browser: true }, browserEngine: { kind: "engine", offered: true } } as unknown as AppState["config"],
 };
 function Window({ text }: { text: string }) {
   const [state, dispatch] = useReducer(reducer, start);

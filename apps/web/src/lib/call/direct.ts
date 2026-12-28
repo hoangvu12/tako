@@ -30,7 +30,7 @@ export class DirectTalk {
 
   frame(frame: Float32Array, voiceLevel: number, now: number): void {
     if (voiceLevel > AUDIBLE) this.voiceAt = now;
-    this.vad.feed(levelDb(frame), FRAME_MS, now, this.voiceSounds(now), crestOf(frame));
+    this.vad.feed(levelDb(frame), FRAME_MS, this.voiceSounds(now), crestOf(frame));
     this.show(now);
   }
 

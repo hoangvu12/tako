@@ -374,7 +374,7 @@ export function NoteRow({ children, tone, ...rest }: { children: ReactNode; tone
 }
 
 export interface SubPage { id: string; title: string }
-interface SubPageNav { at: string | undefined; open: (id: string, title: string) => void; back: () => void; stack?: readonly SubPage[] }
+interface SubPageNav { at: string | undefined; open: (id: string, title: string, inPlaceOfThisPage?: boolean) => void; back: () => void; stack?: readonly SubPage[] }
 
 export const SubPageContext = createContext<SubPageNav>({ at: undefined, open: () => {}, back: () => {} });
 

@@ -36,12 +36,12 @@ export function SwitchRow({ color, ...props }: Omit<Parameters<typeof ListSwitch
   return <ListSwitchRow {...props} tone={SWITCH_TONE[color]} />;
 }
 
-export function PillRow({ label, hint, children, row }: { label: string; hint?: string; children: ReactNode; row: string }) {
+export function PillRow({ label, hint, children, row, className }: { label: string; hint?: string; children: ReactNode; row: string; className?: string }) {
   return (
     <div
       data-panel-row={row}
       data-select-row=""
-      className={cn(rowCls, "relative gap-1.5")}
+      className={cn(rowCls, "relative gap-1.5", className)}
     >
       <RowText title={label} hint={hint} />
       {children}

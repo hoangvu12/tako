@@ -3,6 +3,7 @@ import type { LocaleKey } from "@/locales";
 import type { SettingsSection } from "../../../../packages/shared/app-places";
 import { refreshInbox } from "./inbox";
 import { trailAction } from "@/lib/trail-actions";
+import { leavingIsHeld, mayLeave } from "@/lib/leave-guard";
 import { cloudAsleep, onCloudPower } from "../lib/cloud-power";
 import { cloudWakingLoad, WAKING_LOAD_MS } from "./waking-load"; import { onDeviceBack } from "./device-back";
 import { awayFromChat, chatInFront, noteChatInFront, onChatCoverChange } from "@/lib/chat-in-front";
@@ -77,7 +78,7 @@ import { rememberBotSection, withLastBotSection } from "@/lib/last-bot-section";
 import { hasUnreadNotification, withdrawNotifications } from "@/lib/notify";
 import { receiveNotification } from "./notify-frame";
 import { randomUuid } from "@/lib/random-uuid";
-import { callReplyEvent, callReplyOwner, callReplyStream, speechOwner, spokenReplyStream } from "@/lib/spoken-reply-stream";
+import { speechOwner, spokenReplyStream } from "@/lib/spoken-reply-stream";
 import { t } from "@/lib/i18n";
 import { createBotPatchQueue, flushWhenLeaving, keepaliveFits, type BotUpdatePatch } from "./bot-patch-queue"; import { createNewTaskOnce } from "./new-task-once";
 import { liveCallFromFrame, nextLiveCallLookup } from "./live-call";
@@ -378,7 +379,7 @@ const RECONCILE_RETRY_MAX_MS = 5 * 60_000;
 // A section left out here is wiped from state.config whenever a config frame lands.
 export type ConfigStatusFrame = Pick<
   ConfigStatus,
-  "configFile" | "xai" | "mistral" | "cerebras" | "groq" | "greenference" | "meta" | "deepseek" | "treg" | "anthropic" | "openai" | "openrouter" | "openaiCompat" | "box" | "vps" | "mcp" | "threads" | "automaticRecovery" | "opencodeGo" | "tts" | "voice" | "savedKeys" | "apiKeys" | "profile" | "language" | "talkingStyle" | "spokenProgress" | "voiceInput" | "newBots" | "features" | "onboarding" | "browserEngine" | "browserProfiles" | "references" | "defaultModelSelection" | "checkIn" | "mainBotId" | "permissions"
+  "configFile" | "xai" | "mistral" | "cerebras" | "groq" | "greenference" | "meta" | "deepseek" | "treg" | "anthropic" | "openai" | "openrouter" | "openaiCompat" | "box" | "vps" | "mcp" | "threads" | "automaticRecovery" | "opencodeGo" | "tts" | "voice" | "savedKeys" | "apiKeys" | "profile" | "language" | "talkingStyle" | "voiceInput" | "newBots" | "features" | "onboarding" | "browserEngine" | "browserProfiles" | "references" | "defaultModelSelection" | "checkIn" | "mainBotId" | "permissions"
 >;
 
 export type { EngineInstall } from "./engine-install";
@@ -558,7 +559,7 @@ export type Action =
       replyToId?: string;
       threadId?: string;
       pointed?: import("../../../../packages/shared/design/pick").Pointed[]; inView?: import("../../../../packages/shared/design/pick").DesignInView; mode?: "chat" | "goal";
-      followUp?: import("../../../../packages/shared/follow-up").FollowUp; mentions?: string[]; refs?: import("../../../../packages/shared/references").MessageRefInput[]; onError?: () => void; voiceCall?: { callId: string };
+      followUp?: import("../../../../packages/shared/follow-up").FollowUp; mentions?: string[]; refs?: import("../../../../packages/shared/references").MessageRefInput[]; onError?: () => void;
       /** The server answered the send, or it failed: the composer lets go of its Send button. */
       onSettled?: () => void;
     }
@@ -1585,7 +1586,7 @@ export const initialState: AppState = {
   consumedQueueIds: {},
 };
 
-export { api, ApiError, liveCallFromFrame, nextLiveCallLookup };
+export { api, ApiError, liveCallFromFrame };
 
 /** Messages per snapshot thread and per scrollback page: the server's own page maximum. */
 export { MESSAGE_PAGE_SIZE };
@@ -1847,6 +1848,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     };
 
     const wrapped: React.Dispatch<Action> = (action) => {
+      if (leavingIsHeld() && stateRef.current.appSettingsOpen && !reducer(stateRef.current, action).appSettingsOpen) { mayLeave(); return; }
       const showError = showErrorIn("threadId" in action ? action.threadId : undefined);
       // a saved setting re-renders the whole app: as a transition, so the switch that saved it and the next click never wait
       if (action.type === "configStatus") { startTransition(() => rawDispatch(action)); return; }
@@ -2007,7 +2009,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           void inThreadOrder(threadId, () => outbox?.waitBehind(sendId) ? Promise.reject(new QueuedBehindError()) : waitForExecutionSettings(botBeforeSend ? [botBeforeSend] : [], threadId)
             .then(() => sendReconciled((signal) => api(`/api/bots/${action.botId}/messages`, {
                 method: "POST", signal,
-                body: JSON.stringify({ text: action.text, replyToId: action.replyToId, threadId, sendId, ...(action.pointed?.length ? { pointed: action.pointed } : {}), ...(action.inView ? { inView: action.inView } : {}), ...(action.refs?.length ? { refs: action.refs } : {}), ...(action.mode === "goal" ? { mode: "goal" } : {}), ...(action.followUp ? { followUp: action.followUp } : {}), ...(action.mentions?.length ? { mentions: action.mentions } : {}), ...(action.voiceCall ? { voiceCall: action.voiceCall } : {}) }),
+                body: JSON.stringify({ text: action.text, replyToId: action.replyToId, threadId, sendId, ...(action.pointed?.length ? { pointed: action.pointed } : {}), ...(action.inView ? { inView: action.inView } : {}), ...(action.refs?.length ? { refs: action.refs } : {}), ...(action.mode === "goal" ? { mode: "goal" } : {}), ...(action.followUp ? { followUp: action.followUp } : {}), ...(action.mentions?.length ? { mentions: action.mentions } : {}) }),
               }).catch((error: unknown) => { if (threadId && sendNotDelivered(error)) dropSentTurn(threadId, sendId); throw error; }), arrived, undefined, threadId ? { threadId, sendId, text: action.text, replyToId: action.replyToId, channelMode: action.mode } : undefined)))
             .then((sent) => {
               outbox?.release(sendId);
@@ -2563,7 +2565,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           }
           if (frame.message?.role === "bot" && frame.message?.kind === "text" && !saidOnACall(frame.message)) {
             const owner = speechOwner(stateRef.current, frame.threadId);
-            spokenReplyStream.completeBotText(frame.threadId, frame.message.turnId, frame.message.text ?? "", owner, frame.message.id); callReplyStream.completeBotText(frame.threadId, frame.message.turnId, frame.message.text ?? "", callReplyOwner(frame.threadId), frame.message.id);
+            spokenReplyStream.completeBotText(frame.threadId, frame.message.turnId, frame.message.text ?? "", owner, frame.message.id);
           }
           break;
         }
@@ -2624,7 +2626,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           rawDispatch({ type: "webhookDeleted", webhookId: frame.webhookId });
           break;
         case "runtime": {
-          spokenReplyStream.onRuntimeEvent(frame.event, speechOwner(stateRef.current, frame.event.threadId)); callReplyEvent(frame.event);
+          spokenReplyStream.onRuntimeEvent(frame.event, speechOwner(stateRef.current, frame.event.threadId));
           const action = runtimeFrameAction(frame.event);
           if (action) rawDispatch(action);
           break;

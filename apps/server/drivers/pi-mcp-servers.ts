@@ -25,7 +25,7 @@ export function buildMcpServers(turn: SendTurnInput): Record<string, unknown> | 
   }
   if (turn.integrations?.browser) servers.browser = { ...turn.integrations.browser };
   if (turn.integrations?.email) servers.email = { ...turn.integrations.email };
-  for (const [name, server] of Object.entries(turn.integrations?.custom ?? {})) servers[name] = { ...server, scope: "custom" };
+  for (const [name, server] of Object.entries(turn.integrations?.custom ?? {})) servers[name] = turn.onCall ? { ...server } : { ...server, scope: "custom" };
   for (const [name, server] of Object.entries(servers)) {
     if (parsed.scope !== undefined && !canUseMcpServer(parsed.scope, name)) { delete servers[name]; continue; }
     // pi registers every tool it is given and has no tool search of its own.

@@ -12,7 +12,7 @@ export const END_OF: Record<CloseReason, { reason: LiveEndReason; trouble?: Call
   service: { reason: "error", trouble: "service" },
 };
 
-export const endedFrame = ({ trouble, refusedModel, endReason }: LiveCallState): CallFrame => ({ type: "ended", ...(endReason === "shutdown" ? { quit: true } : {}), ...(trouble ? { trouble } : {}), ...(refusedModel ? { refusedModel } : {}) });
+export const endedFrame = ({ trouble, failedService, failedThinker, need, refusedModel, endReason }: LiveCallState): CallFrame => ({ type: "ended", ...(endReason === "shutdown" ? { quit: true } : {}), ...(trouble ? { trouble } : {}), ...(failedService ? { failedService } : {}), ...(failedThinker ? { failedThinker } : {}), ...(need ? { need } : {}), ...(refusedModel ? { refusedModel } : {}) });
 
 export const soundOfEnded = (state: LiveCallState) => (page: SoundPage): SoundCall => {
   page.tell(endedFrame(state));

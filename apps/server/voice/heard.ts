@@ -22,13 +22,13 @@ export class Heard {
   }
 
   take(): { text: string; withoutEcho: string } {
-    const heard = { text: join(this.turns.map((turn) => turn.text.slice(turn.taken))), withoutEcho: this.pendingWithoutEcho() };
+    const heard = { text: this.pending, withoutEcho: this.pendingWithoutEcho() };
     this.consumeAll();
     return heard;
   }
 
-  get hasPending(): boolean {
-    return this.turns.some((turn) => turn.text.slice(turn.taken).trim());
+  get pending(): string {
+    return join(this.turns.map((turn) => turn.text.slice(turn.taken)));
   }
 
   pendingWithoutEcho(): string {

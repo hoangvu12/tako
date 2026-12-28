@@ -54,7 +54,7 @@ export interface MenuGroup {
   label: string;
   provider: string;
   account?: string;
-  readsSignedOut?: true;
+  readsSignedOut?: boolean;
   body: MenuGroupBody;
 }
 
@@ -73,7 +73,7 @@ export interface PickerGroupsInput {
   instances: readonly InstanceInfo[];
   listed: readonly InstanceInfo[];
   selection: ModelSelection;
-  bot: { name: string; selection: ModelSelection; follows?: boolean };
+  bot?: { name: string; selection: ModelSelection; follows?: boolean };
   query: string;
   probing: ReadonlySet<string>;
   loading: boolean;
@@ -281,7 +281,7 @@ export function pickerGroups(input: PickerGroupsInput): PickerGroups {
   return {
     starred: query ? [] : starred.flatMap(pickable),
     recent: query ? [] : (input.recent ?? []).filter((key) => !starred.includes(key)).flatMap(pickable).slice(0, RECENT_SHOWN),
-    follow: !query && input.bot.follows === false,
+    follow: !query && input.bot?.follows === false,
     groups: built.filter((group) => !waits(group)),
     query,
     empty: listed.length > 0 ? null : input.loading ? "loading" : "none",

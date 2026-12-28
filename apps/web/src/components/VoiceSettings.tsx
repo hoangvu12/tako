@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Loader2, Volume2 } from "../icons";
 
-import { api, useStore, type Bot, type ConfigStatus } from "@/state/store";
+import { addPublicVoice, useReadAloudVoices } from "@/state/server-data/voice";
+import { useStore, type Bot, type ConfigStatus } from "@/state/store";
 import { useDesktopCapabilities } from "@/components/DesktopCapabilities";
 import { speaker } from "@/lib/tts";
 import { useSpeech } from "@/lib/tts/useSpeech";
@@ -59,9 +60,6 @@ export function VoiceSettings({
   const [savingFishModel, setSavingFishModel] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [voices, setVoices] = useState<Array<{ id: string; label: string; description?: string; standsInFor?: readonly string[] }>>([]);
-  const [loadingVoices, setLoadingVoices] = useState(false);
-  const [listError, setListError] = useState<string | null>(null);
   const [addingVoice, setAddingVoice] = useState<PickerVoice | null>(null);
   const addGeneration = useRef(0);
   const [addError, setAddError] = useState<string | null>(null);
@@ -132,36 +130,11 @@ export function VoiceSettings({
     setKeyDraft({ provider: null, value: "" });
   }, [provider]);
 
-  useEffect(() => setVoices([]), [provider]);
-
-  useEffect(() => {
-    setListError(null);
-    if (!configured) {
-      setVoices([]);
-      return;
-    }
-    let alive = true;
-    setLoadingVoices(true);
-    const params = new URLSearchParams();
-    if (voiceSearch) params.set("q", voiceSearch);
-    if (provider === "fish" && pickedVoice) params.set("current", pickedVoice);
-    const query = params.toString();
-    api(`/api/tts/voices${query ? `?${query}` : ""}`)
-      .then((r: { voices?: typeof voices; error?: string }) => {
-        if (!alive) return;
-        setListError(r.error ?? null);
-        setVoices(r.voices ?? []);
-      })
-      .catch((e: unknown) => {
-        if (!alive) return;
-        setVoices([]);
-        setListError(friendlyError(e, t("voice.listFailed")));
-      })
-      .finally(() => alive && setLoadingVoices(false));
-    return () => {
-      alive = false;
-    };
-  }, [configured, provider, voiceSearch, pickedVoice]);
+  const voicesAsked = new URLSearchParams();
+  if (voiceSearch) voicesAsked.set("q", voiceSearch);
+  if (provider === "fish" && pickedVoice) voicesAsked.set("current", pickedVoice);
+  const { voices, error: listRefused, whyFailed: listFailed, isAsking: loadingVoices } = useReadAloudVoices(provider, configured ? voicesAsked.toString() : null);
+  const listError = listRefused ?? (listFailed ? friendlyError(listFailed, t("voice.listFailed")) : null);
 
   const chooseVoice = (voiceId: string) => onPatch({ voice: voiceId });
 
@@ -177,11 +150,8 @@ export function VoiceSettings({
     const generation = ++addGeneration.current;
     const current = () => generation === addGeneration.current;
     setAddingVoice(voice);
-    api("/api/tts/voices/add", {
-      method: "POST",
-      body: JSON.stringify({ publicOwnerId: voice.publicOwnerId, voiceId: voice.id, name: voice.label }),
-    })
-      .then((r: { voiceId: string }) => current() && chooseVoice(r.voiceId))
+    addPublicVoice({ publicOwnerId: voice.publicOwnerId, voiceId: voice.id, name: voice.label })
+      .then((added) => current() && chooseVoice(added.voiceId))
       .catch((e: unknown) => current() && setAddError(friendlyError(e)))
       .finally(() => current() && setAddingVoice(null));
   };

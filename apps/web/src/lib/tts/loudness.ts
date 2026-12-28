@@ -3,7 +3,7 @@
 
 let shared: { context: AudioContext; input: AudioNode } | null = null;
 
-export function loudnessChain(context: BaseAudioContext, destination: AudioNode): AudioNode {
+function loudnessChain(context: BaseAudioContext, destination: AudioNode): AudioNode {
   const compressor = context.createDynamicsCompressor();
   compressor.threshold.value = -26;
   compressor.knee.value = 12;

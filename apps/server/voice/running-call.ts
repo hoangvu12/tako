@@ -12,6 +12,8 @@ import { JobsOnTheWay } from "./jobs-on-the-way.ts";
 import type { SoundPage } from "./sound-socket.ts";
 import { spokenIn } from "./spoken.ts";
 import type { VoiceTurn } from "./voice-turn.ts";
+import { isSmallTalk } from "./small-talk.ts";
+import type { Wishes } from "./wishes.ts";
 
 export type Timer = ReturnType<typeof setTimeout>;
 
@@ -43,7 +45,8 @@ export interface Call {
   personSpokeOverVoice: boolean;
   voiceAnswered: boolean;
   owesWordOnJob: boolean;
-  looksInARow: number;
+  sinceThePersonSpoke: { lookUps: number; tooLongJobs: number };
+  wishes: Wishes | null;
   personTurns: Map<string, number>;
   voiceTurns: VoiceTurn[];
   audibleUntil: number;
@@ -92,12 +95,13 @@ export interface NewCall {
   threadId: string;
   client: LiveClient;
   calledFrom?: LiveCallState["calledFrom"];
+  presetName?: string;
 }
 
 export function newCall(input: NewCall, service: CallService, deps: CallDeps, now: number): Call {
   const choice = deps.voice(input.botId, service);
   return {
-    state: { callId: randomUUID(), botId: input.botId, threadId: input.threadId, client: input.client, service: service.id, startedAt: now, status: "connecting", ...(input.calledFrom ? { calledFrom: input.calledFrom } : {}) },
+    state: { callId: randomUUID(), botId: input.botId, threadId: input.threadId, client: input.client, service: service.id, ...(input.presetName ? { presetName: input.presetName } : {}), startedAt: now, status: "connecting", ...(service.takesPicksInCall ? { picksFrom: service.voiceList ?? service.id } : {}), ...(input.calledFrom ? { calledFrom: input.calledFrom } : {}) },
     auth: input.auth,
     phoneId: input.device ?? null,
     personKey: deps.personKey(input.auth),
@@ -118,7 +122,8 @@ export function newCall(input: NewCall, service: CallService, deps: CallDeps, no
     personSpokeOverVoice: false,
     voiceAnswered: false,
     owesWordOnJob: false,
-    looksInARow: 0,
+    sinceThePersonSpoke: { lookUps: 0, tooLongJobs: 0 },
+    wishes: null,
     personTurns: new Map(),
     voiceTurns: [],
     audibleUntil: 0,
@@ -158,4 +163,9 @@ export function newCall(input: NewCall, service: CallService, deps: CallDeps, no
     unsubscribe: null,
     stats: { jobs: 0, sentToBot: 0, answers: 0, approvals: 0, nothingNew: 0, lookUps: 0, silences: 0, replies: 0, errors: [] },
   };
+}
+
+export function kindOfTalk({ approval, question, botName }: Call, said: string): "work" | "small-talk" | "nothing" {
+  if (!said) return "nothing";
+  return !approval && !question && isSmallTalk(said, botName) ? "small-talk" : "work";
 }

@@ -9,9 +9,12 @@ export interface CallResult {
   isInChat: boolean;
 }
 
+const ASKED_AGAIN_AFTER_INTERRUPTIONS = 4, ASKED_AGAIN_AFTER_SILENCES = 1;
+
 interface Kept extends CallResult {
   toldIn: string | null;
-  askedAgain: boolean;
+  interruptions: number;
+  silences: number;
   heardWhole: boolean;
 }
 
@@ -20,7 +23,7 @@ export class CallResults {
   pageIsStillToCome = false;
 
   add(result: CallResult): CallResult {
-    const kept = { ...result, toldIn: null, askedAgain: false, heardWhole: false };
+    const kept = { ...result, toldIn: null, interruptions: 0, silences: 0, heardWhole: false };
     this.all.push(kept);
     return kept;
   }
@@ -33,10 +36,10 @@ export class CallResults {
     for (const result of this.all) if (ids.includes(result.id)) result.toldIn = turnId;
   }
 
-  toAskAgain(ids: readonly string[]): readonly CallResult[] {
-    const results = this.all.filter(({ id, toldIn, askedAgain }) => ids.includes(id) && toldIn === null && !askedAgain);
-    for (const result of results) result.askedAgain = true;
-    return results;
+  toAskAgain({ resultIds, isInterrupted }: { resultIds: readonly string[]; isInterrupted: boolean }): readonly CallResult[] {
+    const untold = this.all.filter(({ id, toldIn }) => resultIds.includes(id) && toldIn === null);
+    for (const result of untold) result[isInterrupted ? "interruptions" : "silences"] += 1;
+    return untold.filter(({ interruptions, silences }) => isInterrupted ? interruptions <= ASKED_AGAIN_AFTER_INTERRUPTIONS : silences <= ASKED_AGAIN_AFTER_SILENCES);
   }
 
   heard({ id, text, over, played }: VoiceTurn, words: string): void {

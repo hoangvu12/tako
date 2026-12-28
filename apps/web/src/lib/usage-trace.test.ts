@@ -106,5 +106,6 @@ describe("traceRootTitle", () => {
   it("keeps what was asked, and the teammate wording for real hand-offs", () => {
     expect(traceRootTitle({ title: "Check the inbox", source: "upkeep", job: "compaction", bots })).toBe("Check the inbox");
     expect(traceRootTitle({ title: "", source: "bot", bots })).toBe("Work Pepper picked up from a teammate");
+    expect(traceRootTitle({ title: "", source: "call", bots })).toBe("A call with Pepper");
   });
 });

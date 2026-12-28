@@ -3,7 +3,7 @@ import { WebSocket } from "ws";
 
 import { appendsOf, clampAppend, commentaryChunks } from "../../../packages/shared/live-call.ts";
 import { checkProviderKey } from "../provider-key-check.ts";
-import { CallRefused, ModelRefused, type CallLine, type CallService, type CloseReason, type ListedModel, type OpenCall, type PauseStep, type SayUpdate, type ServiceEvent } from "./contract.ts";
+import { CallRefused, ModelRefused, type CallLine, type KeyedCallService, type CloseReason, type ListedModel, type OpenCall, type PauseStep, type SayUpdate, type ServiceEvent } from "./contract.ts";
 import { briefOf } from "./job-tools.ts";
 import { modelToUse } from "./models.ts";
 import { isAboutTheModel, OPENAI_ANSWERING } from "./openai-models.ts";
@@ -184,9 +184,9 @@ class OpenAiLine implements CallLine {
     this.append("thinking", clampAppend(text));
   }
 
-  change(): "next-call" {
-    return "next-call";
-  }
+  keepTo(): void {}
+
+  change(): void {}
 
   close(): void {
     if (this.closing) return;
@@ -282,7 +282,7 @@ class OpenAiLine implements CallLine {
   }
 }
 
-export function createOpenAi({ apiUrl = API_URL, trace }: OpenAiOptions = {}): CallService {
+export function createOpenAi({ apiUrl = API_URL, trace }: OpenAiOptions = {}): KeyedCallService {
   return {
     id: "openai",
     sound: "direct",

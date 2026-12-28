@@ -49,6 +49,7 @@ export interface DeviceLink {
   readonly id: string;
   readonly name: string;
   devices(): WireDevice[];
+  readonly firstLook: Promise<void>;
   webAddresses(): WebAddresses;
   hasLeft(deviceId: string): boolean;
   onLeftChanged(listener: () => void): void;
@@ -375,8 +376,10 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
     if (!stopped) nextRefresh = setTimeout(() => { refreshing = loop(); }, REFRESH_MS).unref();
   };
 
+  refreshing = loop();
   const link: DeviceLink = {
     id,
+    firstLook: refreshing,
     get name() { return selfIdentity().name; },
     devices,
     webAddresses() {
@@ -425,6 +428,5 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
   };
   link.handle(identity, async () => ({ ...selfIdentity(), checksRecipient: true, webAddresses: deps.webAddresses() }));
   link.handle(settings, async (change) => applySelf(change));
-  refreshing = loop();
   return link;
 }

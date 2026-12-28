@@ -17,6 +17,7 @@ export type UsageTrigger =
   | { kind: "owner" }
   | { kind: "routine"; routineId?: string; label?: string; runId?: string }
   | { kind: "bot"; botId?: string }
+  | { kind: "call" }
   | { kind: "helper"; botId?: string; job?: string }
   | { kind: "upkeep"; botId?: string; job?: string };
 
@@ -238,6 +239,8 @@ export function triggerKey(trigger: UsageTrigger): string {
       return "owner";
     case "routine":
       return `routine:${trigger.routineId ?? trigger.label ?? "unknown"}`;
+    case "call":
+      return "call";
     case "helper":
       return "helper";
     case "upkeep":
@@ -255,6 +258,8 @@ export function triggerLabel(trigger: UsageTrigger): string {
       return "This computer";
     case "routine":
       return `Routine: ${trigger.label ?? trigger.routineId ?? "unknown"}`;
+    case "call":
+      return "Voice call";
     case "helper":
       return "Helper model";
     case "upkeep":

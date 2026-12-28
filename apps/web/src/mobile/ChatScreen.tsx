@@ -121,7 +121,7 @@ export function ChatScreen({ bot, onBack, onOpenChat, onProfile, onComputer, spl
           </RoundButton>
         </div>
       </nav>
-      <PhoneCallInChat bot={bot} onOpenChat={onOpenChat} />
+      <OnBotDevice of={bot}><PhoneCallInChat bot={bot} onOpenChat={onOpenChat} /></OnBotDevice>
     </div>
   );
 }

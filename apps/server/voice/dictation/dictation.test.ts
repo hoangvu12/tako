@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { WebSocket } from "ws";
-import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { DictationFrame } from "../../../../packages/shared/voice-dictation.ts";
 import { VOICE_LANGUAGE_CODES } from "../../../../packages/shared/voice-chat.ts";
@@ -13,6 +13,7 @@ import { createUpgrades } from "../../routes/upgrades.ts";
 import { ASSEMBLYAI_LANGUAGES, baseLanguage, ISO_639_1, NOVA_3_LANGUAGES, SARVAM_LANGUAGES, SCRIBE_LANGUAGES, SONIOX_LANGUAGES } from "../languages.ts";
 import { readPickedLists } from "../models.ts";
 import { STAND_IN_KEYS } from "../stand-in/call.ts";
+import type { DictationService } from "./contract.ts";
 import { createDictationServices } from "./registry.ts";
 import { createDictationRoute, type DictationRouteDeps } from "./route.ts";
 import { startDictationStandIn, type DictationStandIn } from "../stand-in/dictation.ts";
@@ -134,6 +135,23 @@ describe.each(AT_PAUSES)("dictation through %s", (id) => {
 });
 
 describe("dictation", () => {
+  it("sends an own server its own key with its own address, whatever key came with the take", async () => {
+    let server = { url: `${standIn.url}/own/`, model: "", key: STAND_IN_KEYS.good as string };
+    const service = createDictationServices({ ownServer: () => server, env: {}, hearing: { engine: { transcribe: async () => "" } } }).find(({ id }) => id === "own-server")!;
+    const tried = () => service.tryOut!({ key: STAND_IN_KEYS.good, language: "auto", vocabulary: [], personWroteWords: false }, AbortSignal.timeout(5_000));
+    await tried();
+    server = { ...server, key: "a-wrong-key" };
+    await expect(tried()).rejects.toMatchObject({ name: "CallRefused", why: "refused" });
+  });
+
+  it.each(["groq", "sarvam", "soniox", "own-server"] as const)("tells before anything is spoken through %s that its key is refused or its credit used up, without sending any sound", async (id) => {
+    const tried = (key: string) => serviceNamed(id).tryOut!({ key, language: "auto", vocabulary: [], personWroteWords: false }, AbortSignal.timeout(5_000));
+    await tried(STAND_IN_KEYS.good);
+    await expect(tried("a-wrong-key")).rejects.toMatchObject({ name: "CallRefused", why: "refused" });
+    await expect(tried(STAND_IN_KEYS.empty)).rejects.toMatchObject({ name: "CallRefused", why: "allowance" });
+    expect(standIn.asked).toEqual([]);
+  });
+
   it.each([
     ["insufficient_audio_activity", { type: "done", text: "Hello there." }],
     ["quota_exceeded", { type: "failed", why: "allowance" }],
@@ -279,4 +297,27 @@ describe("dictation", () => {
     const other = new WebSocket(url.replace("http", "ws"), { origin: "https://elsewhere.example" });
     await expect(new Promise((resolve, reject) => { other.once("open", resolve).once("error", reject); })).rejects.toThrow(/403/);
   });
+});
+
+it("waits after stop for as long as words still come, and brings the whole take", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  stops.push(() => void vi.useRealTimers());
+  let say: Parameters<DictationService["open"]>[1] = () => {}, isStopped = false;
+  const slow: DictationService = {
+    id: "local", words: "live", takesVocabulary: () => false,
+    open: async (_input, on) => {
+      say = on;
+      return { sound: () => {}, finish: () => { isStopped = true; }, cancel: () => {} };
+    },
+  };
+  const page = await take(await pageAt(() => ({ service: slow, key: "", language: "auto", vocabulary: [], personWroteWords: false })));
+  await page.sees(() => page.frames).toEqual([{ type: "open" }]);
+  page.finish();
+  await page.sees(() => isStopped).toBe(true);
+  for (const loose of ["Gọi", "Gọi cho", "Gọi cho tôi"]) {
+    vi.advanceTimersByTime(6_000);
+    say({ type: "words", settled: "", loose });
+  }
+  say({ type: "done", text: "Gọi cho tôi lúc chín giờ." });
+  await page.sees(() => page.frames.at(-1)).toEqual({ type: "done", text: "Gọi cho tôi lúc chín giờ." });
 });

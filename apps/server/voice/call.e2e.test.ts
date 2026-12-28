@@ -156,6 +156,7 @@ posixOnly("a call through a voice service", () => {
     const bot = await createBot("works");
     const { call, sound, line, page, hangUp } = await startCall(bot);
     expect(call).toMatchObject({ botId: bot.id, threadId: bot.threadId, client: "desktop", service: "deepgram" });
+    expect(call.presetName, "a built-in preset is named by its service").toBeUndefined();
     expect(sound).toEqual({ kind: "relay", outputRate: 24_000 });
     expect(line.settings!.agent.think.prompt).toContain(`You are ${bot.name}`);
     page.socket.send(Buffer.alloc(3_200));

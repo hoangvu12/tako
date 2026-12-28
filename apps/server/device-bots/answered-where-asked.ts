@@ -245,6 +245,8 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     routes: [
       "GET /api/voice/services", "GET /api/voice/services/([\\w-]+)/voices", "GET /api/voice/services/([\\w-]+)/models/(\\w+)", "POST /api/voice/services/([\\w-]+)/check", "PATCH /api/voice/settings",
       "GET /api/voice/elevenlabs/agents", "GET /api/voice/elevenlabs/agent", "PUT /api/voice/elevenlabs/agent", "DELETE /api/voice/elevenlabs/agent", "DELETE /api/voice/elevenlabs/tako-agent",
+      "GET /api/voice/presets", "GET /api/voice/presets/in-use/voices", "POST /api/voice/samples", "GET /api/voice/parts", "POST /api/voice/presets", "PUT /api/voice/presets/in-use",
+      "PATCH /api/voice/presets/([\\w-]{1,120})", "DELETE /api/voice/presets/([\\w-]{1,120})",
     ],
   },
   {

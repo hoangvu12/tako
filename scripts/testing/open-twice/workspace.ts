@@ -12,6 +12,7 @@ import { fixtureApi } from "../preview-fixture.ts";
 import type { ChatsToSeed } from "./seed-chats.ts";
 
 const READY_MS = 60_000;
+const NO_INTERNET = new URL("./no-internet.mjs", import.meta.url).href;
 const SEED_CHATS = fileURLToPath(new URL("./seed-chats.ts", import.meta.url));
 const LONG_ENOUGH_FOR_A_BAR_MS = 400;
 const THREE_DIGITS_OF_KB = 140_000;
@@ -37,7 +38,7 @@ export async function openWorkspaceOnTwoComputers(dist: string): Promise<Workspa
   const closers: Array<() => unknown> = [() => voice.stop(), () => rmSync(printed, { recursive: true, force: true })];
   const close = async () => { for (const end of closers.reverse()) await end(); };
   try {
-    const linked = await launchLinkedServers(["desk", "laptop"], { scripted: true, env: { ...voice.env, TAKO_STATIC_DIR: dist } });
+    const linked = await launchLinkedServers(["desk", "laptop"], { scripted: true, env: { ...voice.env, TAKO_STATIC_DIR: dist, NODE_OPTIONS: `--import ${NO_INTERNET}` } });
     closers.push(linked.close);
     const [desk, laptop] = linked.servers as [typeof linked.servers[number], typeof linked.servers[number]];
     const api = fixtureApi(desk.url, { headers: { origin: desk.url } }), far = fixtureApi(laptop.url, { headers: { origin: laptop.url } });

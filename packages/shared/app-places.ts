@@ -66,7 +66,6 @@ export const SETTINGS_SPOTS = {
   "voice-language": spot("voice", "settings.voice.language"),
   "voice-test": spot("voice", "settings.voice.test"),
   "voice-cleanup": spot("voice", "settings.voice.cleanup"),
-  "call-progress": spot("voice", "settings.voice.progress"),
   workspaces: spot("computer", "settings.docs.ws.title"),
   devices: spot("computer", "settings.devices.title"),
   "home-device": spot("computer", "settings.home.device"),

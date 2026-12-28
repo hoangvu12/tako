@@ -18,7 +18,6 @@ export const PLACES_WITHOUT_LINK = {
   "message-box": "The message box in the chat",
   "call-button": "Call button in the chat",
   "device-screens": "Screens on the right side of the chat",
-  "call-bar": "Voice picker on the call bar, during a call",
   "bot-voice": "Bot details on the right side of the chat: Voice chat",
   "panel-edge": "The edge of the panel or message box, dragged",
   "sidebar": "The sidebar: drag a bot, fold a section",

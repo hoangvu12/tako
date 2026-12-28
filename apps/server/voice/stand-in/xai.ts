@@ -2,15 +2,23 @@ import type { WebSocket } from "ws";
 
 import { answer, bearerIn, SOUND_SENT_BEFORE_CUT, MIC_RATE, serveCalls, StandInCall, VOICE_RATE, wireOf, type Message, type StandIn } from "./call.ts";
 
+type AnswersRequests = "as asked" | "refuses" | "refuses with another code" | "not at all" | "after an error about something else" | "cancels every reply" | "starts a reply and leaves it";
+const ACCEPTS_AFTER_AN_ERROR_MS = 300;
+interface Reply { response_id: string; item_id: string }
+
 /** Speaks the messages of Grok's voice API (https://docs.x.ai/docs/guides/voice, read 2026-12-25). */
 export class XaiStandInCall extends StandInCall {
   session: Message = {};
-  refusesReplies = false;
+  answersRequests: AnswersRequests = "as asked";
+  requestsArriveAfterMs = 0;
+  namesReplies = true;
   readonly asksFor: string;
   private readonly ws: WebSocket;
   private replies = 0;
-  private reply: { response_id: string; item_id: string } | null = null;
+  private reply: Reply | null = null;
+  private metadata: Message | null = null;
   private people = 0;
+  private readonly afterReply: Array<() => void> = [];
   private asked: (() => void) | null = null;
   private readonly unanswered = new Set<string>();
 
@@ -40,18 +48,23 @@ export class XaiStandInCall extends StandInCall {
   }
 
   protected asks(call_id: string, name: string, args: object, announced?: string): void {
-    this.replyBegins();
+    if (this.reply) return void this.afterReply.push(() => this.asks(call_id, name, args, announced));
+    const reply = this.replyBegins();
     if (announced) {
       this.voiceSounds(Buffer.alloc(4_800, 1));
       this.voiceSaid(announced);
     }
     this.unanswered.add(call_id);
-    this.tell({ type: "response.function_call_arguments.done", ...this.reply, call_id, name, arguments: JSON.stringify(args) });
+    this.tell({ type: "response.function_call_arguments.done", ...reply, call_id, name, arguments: JSON.stringify(args) });
     this.replyDone("completed");
   }
 
   protected voiceBegan(): void {
     this.asked = null;
+    if (!this.reply) this.replyBegins();
+  }
+
+  protected override beginsToThink(): void {
     this.replyBegins();
   }
 
@@ -90,11 +103,35 @@ export class XaiStandInCall extends StandInCall {
         }
         return;
       }
+      case "response.cancel":
+        this.hush();
+        if (this.reply) this.replyDone("cancelled");
+        return;
       case "response.create":
-        if (this.reply || this.unanswered.size || this.refusesReplies) return this.refuse("conversation_already_has_active_response");
-        if (this.asked) return this.asked();
-        this.replyBegins();
-        this.replyDone("completed");
+        if (!this.requestsArriveAfterMs) return this.takeRequest(message);
+        setTimeout(() => this.takeRequest(message), this.requestsArriveAfterMs);
+    }
+  }
+
+  private takeRequest({ response }: Message): void {
+    if (this.answersRequests === "not at all") return;
+    if (this.answersRequests === "after an error about something else") {
+      this.answersRequests = "as asked";
+      this.refuse("a_code_nobody_told_of");
+      return void setTimeout(() => this.takeRequest({ response }), ACCEPTS_AFTER_AN_ERROR_MS);
+    }
+    if (this.answersRequests === "refuses with another code") return this.refuse("a_code_nobody_told_of");
+    if (this.reply || this.unanswered.size || this.answersRequests === "refuses") return this.refuse("conversation_already_has_active_response");
+    this.metadata = this.namesReplies ? response?.metadata ?? null : null;
+    if (this.answersRequests === "cancels every reply" || this.answersRequests === "starts a reply and leaves it") {
+      this.replyBegins();
+      if (this.answersRequests === "cancels every reply") this.replyDone("cancelled");
+      return;
+    }
+    if (this.asked) this.asked();
+    else {
+      this.replyBegins();
+      this.replyDone("completed");
     }
   }
 
@@ -102,16 +139,20 @@ export class XaiStandInCall extends StandInCall {
     this.tell({ type: "error", error: { type: "invalid_request_error", code, message: "a stand-in refusal" } });
   }
 
-  private replyBegins(): void {
+  private replyBegins(): Reply {
     this.replies += 1;
-    this.reply = { response_id: `reply_${this.replies}`, item_id: `voice_${this.replies}` };
-    this.tell({ type: "response.created", response: { id: this.reply.response_id, status: "in_progress" } });
+    const reply = { response_id: `reply_${this.replies}`, item_id: `voice_${this.replies}` };
+    this.reply = reply;
+    this.tell({ type: "response.created", response: { id: reply.response_id, status: "in_progress", metadata: this.metadata } });
+    return reply;
   }
 
   private replyDone(status: "completed" | "cancelled"): void {
     const id = this.reply?.response_id;
     this.reply = null;
-    this.tell({ type: "response.done", response: { id, status } });
+    this.tell({ type: "response.done", response: { id, status, metadata: this.metadata } });
+    this.metadata = null;
+    this.afterReply.shift()?.();
   }
 }
 

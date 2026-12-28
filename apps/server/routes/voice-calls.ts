@@ -3,15 +3,15 @@ import { z } from "zod";
 
 import type { CallStartRefusal, CallTrouble, CallTurn } from "../../../packages/shared/voice-call.ts";
 import { VOICE_LANGUAGE_CODES } from "../../../packages/shared/voice-chat.ts";
-import { DICTATION_SERVICE_IDS, VOICE_SERVICE_IDS, MODEL_USES, type ElevenLabsAgent, type KeyVerdict, type Voice, type VoiceModels, type VoiceServiceId, type VoiceServiceStatus, type VoiceSettings } from "../../../packages/shared/voice-services.ts";
+import { VOICE_SERVICE_IDS, MODEL_USES, type ElevenLabsAgent, type KeyVerdict, type Voice, type VoiceModels, type VoiceServiceId, type VoiceServiceStatus, type VoiceSettings } from "../../../packages/shared/voice-services.ts";
 import type { LiveCallState } from "../../../packages/shared/wire.ts";
 import type { CardSealer } from "../card-seal.ts";
 import { OWN_ONLY_HEADER } from "../device-bots/serve.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { unsealFields } from "../sealed-fields.ts";
 import type { CallsElsewhere } from "../voice/calls-elsewhere.ts";
-import { modelPickChangesSchema, pauseSchema, wordsSchema } from "../voice/config.ts";
-import type { CallService } from "../voice/contract.ts";
+import { hearsSchema, modelPickChangesSchema, pauseSchema, wordsSchema } from "../voice/config.ts";
+import type { KeyedCallService } from "../voice/contract.ts";
 import { CallBusyError, CallSignedOutError, CallTroubleError } from "../voice/call-errors.ts";
 import type { CallController } from "../voice/controller.ts";
 import type { DictationService } from "../voice/dictation/contract.ts";
@@ -34,7 +34,7 @@ export interface VoiceCallRouteDeps extends Shelves {
   calls: Pick<CallController, "start" | "end" | "current" | "deviceRevoked" | "isRevoked">;
   elsewhere: Pick<CallsElsewhere, "start" | "end" | "current" | "phoneRevoked">;
   resolveTarget(botId: string, threadId: string | undefined): Promise<{ botId: string; botName: string; threadId: string } | { on: { id: string; name: string } } | NoTarget>;
-  services: readonly CallService[];
+  services: readonly KeyedCallService[];
   dictation: readonly DictationService[];
   serviceStatus(admin: boolean): VoiceServiceStatus[];
   ownAgent(id: VoiceServiceId): ElevenLabsAgent | null;
@@ -58,7 +58,7 @@ const startBody = z.object({
 const endBody = z.object({ callId: id, why: z.enum(["hung-up", "signed-out"]).optional() }).strict();
 const settingsBody = z.object({
   callService: z.enum([...VOICE_SERVICE_IDS, "local"]),
-  dictationService: z.enum(DICTATION_SERVICE_IDS),
+  dictationHears: hearsSchema.nullable(),
   language: z.enum(VOICE_LANGUAGE_CODES),
   readTypedReplies: z.boolean(),
   idleMinutes: z.number().int().min(1).max(60),
@@ -89,7 +89,7 @@ async function bodyOf(req: IncomingMessage, readBody: RouteContext["readBody"]):
   catch { return undefined; }
 }
 
-async function voicesOf(service: CallService, key: string): Promise<{ voices: readonly Voice[] } | { trouble: "key" | "network" | "service" }> {
+async function voicesOf(service: KeyedCallService, key: string): Promise<{ voices: readonly Voice[] } | { trouble: "key" | "network" | "service" }> {
   try { return { voices: await service.voices(key, AbortSignal.timeout(SERVICE_ANSWER_MS)) }; }
   catch (error) { return { trouble: troubleIn(error) }; }
 }
@@ -120,8 +120,8 @@ export function createVoiceCallRoutes(deps: VoiceCallRouteDeps): RouteHandler {
       } catch (error) {
         if (error instanceof CallBusyError) return refuse({ error: error.message, trouble: "busy", activeCall: error.call });
         if (error instanceof CallTroubleError) {
-          const { message, trouble, service, language, refusedModel, quit } = error;
-          return refuse({ error: message, trouble, ...(service ? { service } : {}), ...(language ? { language } : {}), ...(refusedModel ? { refusedModel } : {}), ...(quit ? { quit } : {}) });
+          const { message, trouble, service, details } = error;
+          return refuse({ error: message, trouble, ...(service ? { service } : {}), ...details });
         }
         if (error instanceof CallSignedOutError) return refuse({ error: error.message, trouble: "signed-out" });
         throw error;

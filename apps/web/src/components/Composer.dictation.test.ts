@@ -19,7 +19,7 @@ const fixture = vi.hoisted(() => {
 vi.mock("@/state/store", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/state/store")>();
   return { ...original, useStore: () => ({
-    state: { ...original.initialState, config: { voice: { dictationService: fixture.service } }, bots: [bot], instances: [{
+    state: { ...original.initialState, config: { voice: { dictationThrough: fixture.service } }, bots: [bot], instances: [{
       instanceId: "fake", driverKind: "claude", displayName: "Fake", capabilities: {},
     }] },
     dispatch: fixture.dispatch,
@@ -202,6 +202,16 @@ describe("dictation in the phone app's message box", () => {
     expect(trouble()?.textContent).toContain(t("call.trouble.key", { service: "Deepgram" }));
     click(named(t("call.trouble.checkKey")));
     expect(fixture.dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "toggleAppSettings", open: true, section: "voice" }));
+  });
+
+  it("says that the service needs a key when none was ever given, with the way to add it, and the line leaves with that step", () => {
+    mount();
+    click(button(t("dictation.hint")));
+    flushSync(() => service.take()!.failed("no-key"));
+    expect(trouble()?.textContent).toBe(`${t("voice.parts.needsKeyToHear", { service: "Deepgram" })}${t("voice.key.add")}`);
+    click(named(t("voice.key.add")));
+    expect(fixture.dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "toggleAppSettings", open: true, section: "voice" }));
+    expect(trouble()).toBeNull();
   });
 
   it("gives the focus back to the message box after a refused take, unless it has moved on to Check the key", async () => {

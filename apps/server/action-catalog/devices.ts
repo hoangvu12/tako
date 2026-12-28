@@ -3,7 +3,6 @@ import { z } from "zod";
 import { ADVANCED_FEATURE_KEYS } from "../../../packages/shared/advanced-features.ts";
 import { LOOKS_PER_DAY } from "../../../packages/shared/check-in.ts";
 import { PERMISSION_MODES } from "../../../packages/shared/permissions.ts";
-import { SPOKEN_PROGRESS } from "../../../packages/shared/spoken-progress.ts";
 import { SYNCED_UI_PREFS } from "../../../packages/shared/synced-prefs.ts";
 import { action, modelForBots, type Action } from "./action.ts";
 
@@ -48,7 +47,6 @@ export const DEVICES: readonly Action[] = [
   action("permissions.set-mode", "PATCH /api/config", "Choose how much bots ask before they act: Auto, Full access or Supervised", { permissions: z.strictObject({ mode: z.enum(PERMISSION_MODES) }) }, { kind: "permission-choice", personOnly: { place: "permissions" } }),
   action("permissions.set-checking-model", "PATCH /api/config", "Choose the model that checks bots' steps in Auto", { permissions: z.strictObject({ checkingModel: z.strictObject({ instanceId: z.string(), model: z.string() }).nullable() }) }, { kind: "permission-choice", personOnly: { place: "permissions" } }),
   action("config.set-talking-style", "PATCH /api/config", "Change the talking style", { talkingStyle: z.string() }, { kind: "small-change" }),
-  action("config.set-spoken-progress", "PATCH /api/config", "Choose what a call says while a bot works", { spokenProgress: z.enum(SPOKEN_PROGRESS) }, { kind: "small-change" }),
   action("config.set-language", "PATCH /api/config", "Set the language the server writes in", { language: z.string() }, { kind: "small-change" }),
   action("config.set-features", "PATCH /api/config", "Change quick updates, compact idle chats, learn skills and advanced mode", { features: EVERYDAY_FEATURES }, { kind: "small-change" }),
   action("setup-import.scan", "GET /api/setup-import", "Look for things to bring in from other apps", {}, { kind: "look" }),

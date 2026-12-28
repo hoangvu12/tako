@@ -1,0 +1,145 @@
+name: voice programs
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["box/voice-parts-n1"]
+    paths:
+      - native/speak/**
+      - apps/server/local-voice/**
+      - apps/server/voice/speaking/**
+      - apps/server/voice/dictation/**
+      - apps/server/voice/mixed/**
+      - apps/server/voice/presets/**
+      - scripts/verify-voice-downloads.ts
+      - .github/workflows/voice-programs.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-run:
+    name: ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {system: win32-x64, os: windows-2025}
+          - {system: darwin-arm64, os: macos-15}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+        working-directory: src
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: src
+      - uses: ./src/.github/actions/install
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: built
+        with:
+          path: src/dist-native/speak
+          key: speaking-program-${{ matrix.system }}-${{ hashFiles('src/native/speak/**') }}
+      - name: build
+        if: steps.built.outputs.cache-hit != 'true'
+        run: node native/speak/build.mjs
+      - name: size and checksum
+        run: |
+          { echo '```json'; cat dist-native/speak/built.json; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: speaking-program-${{ matrix.system }}
+          path: src/dist-native/speak/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 90
+      - name: the system's code page
+        if: runner.os == 'Windows'
+        run: reg query 'HKLM\SYSTEM\CurrentControlSet\Control\Nls\CodePage' -v ACP
+      - name: the real program, started by Tako
+        env:
+          TAKO_SPEAKING_BUILD: ${{ github.workspace }}/src/dist-native/speak
+          TAKO_SPOKEN_SOUND: ${{ github.workspace }}/src/dist-native/spoken.wav
+          TAKO_VITEST_E2E: all
+        run: vp test run apps/server/voice/speaking/phonon.e2e.test.ts
+      - name: Tako's own tests around it
+        if: ${{ !cancelled() }}
+        run: vp test run apps/server/voice/speaking/on-computer.test.ts
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: ${{ !cancelled() }}
+        with:
+          name: spoken-${{ matrix.system }}
+          path: src/dist-native/spoken.wav
+          if-no-files-found: ignore
+
+  hearing:
+    name: hearing, ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {system: win32-x64, os: windows-2025}
+          - {system: darwin-arm64, os: macos-15}
+          - {system: linux-x64, os: ubuntu-24.04}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+        working-directory: src
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: src
+      - uses: ./src/.github/actions/install
+      - name: the released program, downloaded and started by Tako
+        env:
+          TAKO_REAL_HEARING: "1"
+          TAKO_VITEST_E2E: all
+        run: vp test run apps/server/voice/dictation/tinyasr.e2e.test.ts
+      - name: Tako's own tests around it
+        if: ${{ !cancelled() }}
+        run: vp test run apps/server/voice/dictation/tinyasr.test.ts
+
+  call:
+    name: a call on this computer, ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {system: win32-x64, os: windows-2025}
+          - {system: darwin-arm64, os: macos-15}
+          - {system: linux-x64, os: ubuntu-24.04}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+        working-directory: src
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: src
+      - uses: ./src/.github/actions/install
+      - name: everything downloaded as a person's Tako does it, then a call
+        env:
+          TAKO_REAL_CALL: "1"
+          TAKO_VITEST_E2E: all
+        run: vp test run apps/server/voice/mixed/on-this-computer.e2e.test.ts
+      - name: pictures of the lists on this kind of computer
+        if: ${{ !cancelled() }}
+        env:
+          TAKO_CDP_CHROME: ${{ runner.os == 'Windows' && 'C:\Program Files\Google\Chrome\Application\chrome.exe' || runner.os == 'macOS' && '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' || '/usr/bin/google-chrome' }}
+        run: node scripts/verify-voice-downloads.ts --scenes languages --out dist-native/lists
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: ${{ !cancelled() }}
+        with:
+          name: lists-${{ matrix.system }}
+          path: src/dist-native/lists/
+          if-no-files-found: ignore

@@ -1,3 +1,4 @@
+import type { VoiceListId } from "../../../../packages/shared/wire";
 import type { Bot, BotAnnouncement } from "./store";
 
 export type BotUpdatePatch = Partial<
@@ -106,6 +107,8 @@ export interface BotPatchQueue {
 }
 
 const hasFields = (patch: BotUpdatePatch): boolean => Object.keys(patch).length > 0;
+const withChangedVoicesOnly = (patch: BotUpdatePatch, saved: Pick<Bot, "voices">): BotUpdatePatch =>
+  patch.voices ? { ...patch, voices: Object.fromEntries((Object.entries(patch.voices) as Array<[VoiceListId, string]>).filter(([list, id]) => id !== saved.voices?.[list])) } : patch;
 const stateOverlay = (patch: BotUpdatePatch): BotStatePatch => {
   const {
     keepThreadModels: _keepThreadModels,
@@ -150,7 +153,7 @@ export function createBotPatchQueue(options: BotPatchQueueOptions): BotPatchQueu
     entry.controller = controller;
 
     try {
-      const bot = await options.send(entry.botId, patch, controller.signal, leaving);
+      const bot = await options.send(entry.botId, withChangedVoicesOnly(patch, entry.fallback), controller.signal, leaving);
       if (disposed || entry.cancelled) return;
       entry.fallback = bot;
       options.onAuthoritative(bot, stateOverlay({ ...entry.sentLeaving, ...entry.pending }));
@@ -182,9 +185,10 @@ export function createBotPatchQueue(options: BotPatchQueueOptions): BotPatchQueu
 
   const sendLeaving = async (entry: BotPatchQueueEntry): Promise<void> => {
     const patch = { ...entry.sentLeaving, ...entry.pending };
+    const olderPickMayLand = entry.inFlight.voices ?? entry.sentLeaving.voices;
     entry.pending = {};
     entry.sentLeaving = patch;
-    const bot = await options.send(entry.botId, patch, new AbortController().signal, true).catch(() => null);
+    const bot = await options.send(entry.botId, olderPickMayLand ? patch : withChangedVoicesOnly(patch, entry.fallback), new AbortController().signal, true).catch(() => null);
     if (disposed || entry.cancelled || entry.sentLeaving !== patch) return;
     entry.sentLeaving = {};
     const olderSaveMayLandLast = entry.running;

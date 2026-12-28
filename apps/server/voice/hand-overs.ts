@@ -17,12 +17,13 @@ export class HandOvers {
     return heard || this.typed;
   }
 
-  mayStart({ calledAt, now, heard }: { calledAt: number; now: number; heard: boolean }): boolean {
-    if (this.hasNews(heard)) {
+  mayStart({ calledAt, now, heard }: { calledAt: number; now: number; heard: "work" | "small-talk" | "nothing" }): boolean {
+    if (this.hasNews(heard === "work")) {
       this.usedUp(now);
       return true;
     }
     if (calledAt <= this.newsUsedAt) return true;
+    if (heard === "small-talk") return false;
     const may = this.oneMore;
     this.oneMore = false;
     return may;

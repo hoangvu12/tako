@@ -1,22 +1,26 @@
 import type { DictationProblem } from "@/lib/dictation/use-dictation";
-import { t } from "@/lib/i18n";
+import { activeLocale, t } from "@/lib/i18n";
 import { phoneApp } from "@/lib/store-app";
 import { phoneVoice } from "@/lib/voice-input/device";
 import { VOICE_COMPANIES, type DictationServiceId } from "../../../../../../packages/shared/voice-services";
 import { OpenVoiceSettings } from "../../OpenVoiceSettings";
+import { languageNamerIn } from "../presets/hearing-languages";
 
 const FIX = "shrink-0 rounded text-[13px] leading-[18px] text-accent-text hover:underline";
 
 const SERVICE_NAMES: Partial<Record<DictationServiceId, { name: string }>> = VOICE_COMPANIES;
 
-function words({ why, service: id, refusedModel }: DictationProblem): string {
+function words({ why, service: id, refusedModel, missingLanguage, cannotRunHere }: DictationProblem): string {
   if (refusedModel) return t("voice.call.refusedModel", { service: VOICE_COMPANIES[refusedModel.service].name, model: refusedModel.name });
+  if (missingLanguage) return t("voice.local.languageMissing", { language: languageNamerIn(activeLocale())(missingLanguage) });
+  if (cannotRunHere) return t("voice.local.cannotRun");
   const service = (id && SERVICE_NAMES[id]?.name) ?? t("call.trouble.theService");
   switch (why) {
     case "nothing-set-up": return t("dictation.needsVoice");
     case "english-only": return t("voice.local.englishOnly");
     case "mic-refused": return t("call.trouble.micRefused");
     case "mic-missing": return t("composer.voice.micMissing");
+    case "no-key": return t("voice.parts.needsKeyToHear", { service });
     case "refused": return phoneApp() ? t("call.trouble.key", { service }) : t("voice.key.refused", { service });
     case "allowance": return t("call.trouble.allowance", { service });
     case "network": return t("voice.key.unreachable", { service });
@@ -28,14 +32,14 @@ function words({ why, service: id, refusedModel }: DictationProblem): string {
 }
 
 export function BoxTroubleLine({ problem, onLeave, onRetry, onThisDevice }: { problem: DictationProblem; onLeave(): void; onRetry?: () => void; onThisDevice?: () => void }) {
-  const fix = problem.refusedModel ? "voice.call.changeModel" as const : problem.why === "nothing-set-up" || problem.why === "english-only" ? "call.trouble.openVoiceSettings" as const : problem.why === "refused" ? "call.trouble.checkKey" as const : null;
+  const fix = problem.refusedModel ? "voice.call.changeModel" as const : problem.why === "nothing-set-up" || problem.why === "english-only" ? "call.trouble.openVoiceSettings" as const : problem.why === "no-key" ? "voice.key.add" as const : problem.why === "refused" ? "call.trouble.checkKey" as const : null;
   const unreachable = problem.why === "home-computer";
   const phoneSettings = problem.why === "mic-refused" && Boolean(phoneVoice()?.openSettings);
   return (
     <div role="alert" data-dictation-trouble={problem.why} onClick={(event) => { if ((event.target as Element).closest("[data-open-voice-settings]")) onLeave(); }}
       className="flex items-center justify-between gap-x-3 px-2 pb-[9px] text-[13px] leading-[18px] text-danger">
       <span dir="auto" className="min-w-0">{words(problem)}</span>
-      {fix && <OpenVoiceSettings labelKey={fix} className={FIX} service={problem.refusedModel?.service ?? (problem.why === "refused" && phoneApp() ? problem.service : undefined)} />}
+      {fix && <OpenVoiceSettings labelKey={fix} className={FIX} service={problem.refusedModel?.service ?? (problem.why === "no-key" || (problem.why === "refused" && phoneApp()) ? problem.service : undefined)} />}
       {phoneSettings && <button type="button" data-dictation-fix="settings" className={FIX} onClick={() => void phoneVoice()?.openSettings?.()}>{t("settings.voice.mic.openSettings")}</button>}
       {unreachable && (onRetry || onThisDevice) && (
         <span className="ms-auto flex gap-x-4">

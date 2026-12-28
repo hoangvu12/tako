@@ -22,10 +22,11 @@ export function usePickerKeys({ query, onQuery, close }: { query: string; onQuer
   };
 }
 
-export function PickerPopover({ open, anchor, alsoInside, menuRef, id, label, query, onQuery, onClose, children }: {
+export function PickerPopover({ open, anchor, alsoInside, opensBelowFrom = Infinity, menuRef, id, label, query, onQuery, onClose, children }: {
   open: boolean;
   anchor: RefObject<HTMLElement | null>;
   alsoInside?: RefObject<HTMLElement | null>;
+  opensBelowFrom?: number;
   menuRef: RefObject<HTMLDivElement | null>;
   id: string;
   label: string;
@@ -51,7 +52,7 @@ export function PickerPopover({ open, anchor, alsoInside, menuRef, id, label, qu
       const at = anchor.current?.getBoundingClientRect();
       const menu = menuRef.current;
       if (!at || !menu) return;
-      setPlacement((locked) => pickerPlacement(at, { width: PICKER_WIDTH, height: menu.offsetHeight }, { width: window.innerWidth, height: window.innerHeight }, locked ?? undefined));
+      setPlacement((locked) => pickerPlacement(at, { width: PICKER_WIDTH, height: Math.min(menu.offsetHeight, opensBelowFrom) }, { width: window.innerWidth, height: window.innerHeight }, locked ?? undefined));
     };
     const settled = (event: Event) => {
       if (event.target instanceof Node && anchor.current && event.target.contains(anchor.current)) place();
@@ -65,7 +66,7 @@ export function PickerPopover({ open, anchor, alsoInside, menuRef, id, label, qu
       window.removeEventListener("scroll", place, true);
       window.removeEventListener("animationend", settled, true);
     };
-  }, [open, anchor, menuRef]);
+  }, [open, anchor, menuRef, opensBelowFrom]);
 
   useEffect(() => {
     if (!open || !placement || focused.current) return;

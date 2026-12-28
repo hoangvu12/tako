@@ -1,53 +1,89 @@
 import { useState } from "react";
 
-import { VOICE_SERVICE_IDS, type DictationServiceId, type Voice, type VoiceServiceId, type VoiceServiceStatus } from "../../../../../packages/shared/voice-services";
+import type { VoicePresets, WirePreset } from "../../../../../packages/shared/voice-presets";
+import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { useStore } from "@/state/store";
-import { SetupList } from "../voice/choose/SetupList";
-import { saveVoiceSettings, serviceName, speaks, useLocalVoice, useServiceVoices, useVoiceServices, type CallChoice } from "../voice/choose/services";
-import { PRIMARY, SECONDARY, StepFrame } from "./FunnelSteps";
+import { mayLeave } from "@/lib/leave-guard";
+import { phoneApp } from "@/lib/store-app";
+import { friendlyError } from "@/lib/plain-error";
+import { Warning } from "../voice/choose/ModelRow";
+import { SetupList, type SetupRow } from "../voice/choose/SetupList";
+import { cancelDownload, removeModel, useLocalVoice, useVoiceServices } from "../voice/choose/services";
+import { dropDraft, useDraftLivesWithItsPage, useUnsavedPresetOpen } from "../voice/presets/draft";
+import { downloadWhatItMisses, isDownloadingFor } from "../voice/presets/part-list";
+import { takeTheCalls } from "../voice/presets/PresetPage";
+import { usePresetChanges, usePresetsAsSavedNow } from "../voice/presets/preset-calls";
+import { PRIMARY, QUIET, StepFrame } from "./FunnelSteps";
 import { TourTako } from "./TourTakos";
 
-type CallService = VoiceServiceStatus & { id: VoiceServiceId };
-const holdsCalls = (service: VoiceServiceStatus): service is CallService => service.calls && (VOICE_SERVICE_IDS as readonly string[]).includes(service.id);
+interface SavedHere { preset: WirePreset; madeFrom: string }
+
+function rowsOf({ builtIn, own }: VoicePresets, savedHere: readonly SavedHere[]): SetupRow[] {
+  const asSavedNow = (saved: SavedHere): WirePreset => own.find(({ id }) => id === saved.preset.id) ?? saved.preset;
+  const savedBefore = own.filter(({ id }) => !savedHere.some((saved) => saved.preset.id === id));
+  return [
+    ...builtIn.filter(({ needs }) => !needs.some((need) => need.kind === "cannot-run")).flatMap((preset): SetupRow[] => [
+      { preset, isBuiltIn: true },
+      ...savedHere.filter(({ madeFrom }) => madeFrom === preset.id).map((saved) => ({ preset: asSavedNow(saved), isBuiltIn: false })),
+    ]),
+    ...savedBefore.map((preset) => ({ preset, isBuiltIn: false })),
+  ];
+}
 
 export function VoiceStep({ onNext }: { onNext: () => void }) {
-  const { state, dispatch } = useStore();
-  const services = (useVoiceServices() ?? []).filter(holdsCalls);
+  const services = useVoiceServices() ?? [];
   const local = useLocalVoice();
-  const [chosen, setChosen] = useState<CallChoice | null>(null);
-  const [voices, setVoices] = useState<Partial<Record<VoiceServiceId, string>>>({});
-  const picked = chosen ?? services[0]?.id ?? "local";
-  const service = services.find((one) => one.id === picked);
-  const language = state.config?.voice?.language ?? "auto";
-  const list = useServiceVoices(service?.configured ? service.id : null);
-  const offered = list && "voices" in list ? list.voices.filter((voice) => speaks(voice, language)) : [];
-  const ready = service ? service.configured : local?.model.phase === "downloading" || local?.model.phase === "ready";
+  const [savedHere, setSavedHere] = useState<readonly SavedHere[]>([]);
+  const { presets, offers } = usePresetsAsSavedNow();
+  const { use } = usePresetChanges();
+  const [picked, setPicked] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [trouble, setTrouble] = useState<string | null>(null);
+  useDraftLivesWithItsPage();
+  const changeIsOpen = useUnsavedPresetOpen();
+  const rows = presets ? rowsOf(presets, savedHere) : [];
+  const preset = rows.find((row) => row.preset.id === picked)?.preset;
+  const ready = preset !== undefined && !changeIsOpen && preset.needs.every((need) => need.kind === "download" || need.kind === "agent");
 
-  const carryOn = () => {
-    const voice = service && voices[service.id];
-    if (service && voice) for (const bot of state.bots) dispatch({ type: "updateBot", botId: bot.id, patch: { voices: { ...bot.voices, [service.id]: voice } } });
-    const agentNeeded = picked === "elevenlabs";
-    const dictation = !service ? "local" : service.dictation ? (service.id as DictationServiceId) : undefined;
-    void saveVoiceSettings({ ...(agentNeeded ? {} : { callService: picked }), ...(dictation ? { dictationService: dictation } : {}) }).catch(() => undefined);
+  const carryOn = async () => {
+    if (!preset) return;
+    setBusy(true);
+    setTrouble(null);
+    try {
+      const refusal = await takeTheCalls(preset, use, isDownloadingFor(preset, local?.models ?? []));
+      if (refusal) return setTrouble(refusal);
+      onNext();
+    } catch (cause) {
+      setTrouble(friendlyError(cause));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const skip = () => {
+    dropDraft();
+    for (const { id, state } of local?.models ?? []) {
+      if (state.phase === "downloading") void cancelDownload(id).then(() => removeModel(id)).catch(() => undefined);
+    }
     onNext();
   };
 
-  const willUse = !ready ? t("voice.setup.later")
-    : picked === "local" ? (local?.model.phase === "downloading" ? t("voice.local.goesOn") : t("voice.setup.willUseLocal"))
-      : picked === "elevenlabs" ? t("voice.settings.setup.dictationFirst", { service: serviceName(picked) })
-        : service?.dictation ? t("voice.setup.willUse", { service: serviceName(picked) }) : t("voice.settings.setup.callsWillUse", { service: serviceName(picked) });
-
   return (
-    <StepFrame art={<TourTako look="mic" />} title={t("voice.setup.title")} sub={t("voice.setup.lead")} wide
-      footer={<>
-        {ready
-          ? <button type="button" data-primary="" data-voice-continue="" onClick={carryOn} className={PRIMARY}>{t("voice.setup.continue")}</button>
-          : <button type="button" data-voice-skip="" onClick={onNext} className={SECONDARY}>{t("voice.setup.skip")}</button>}
-        <p className="min-h-[18px] text-center text-[13px] leading-[18px] text-ink-secondary">{willUse}</p>
-      </>}>
-      <SetupList services={services} local={local} picked={picked} onPick={setChosen}
-        pickedServiceVoices={offered} voice={(service && voices[service.id]) ?? ""} onVoice={(voice: Voice) => service && setVoices({ ...voices, [service.id]: voice.id })} />
-    </StepFrame>
+    <div className="contents" onKeyDown={(event) => { if (event.key === "Escape" && !event.defaultPrevented) { event.preventDefault(); skip(); } }}>
+      <StepFrame art={<TourTako look="mic" />} title={t("voice.setup.title")} sub={t("voice.setup.lead")} wide headStaysPut
+        footer={<>
+          {trouble && <p role="alert" className="m-0 text-[13px] leading-[18px]"><Warning>{trouble}</Warning></p>}
+          <button type="button" data-primary="" data-voice-continue="" disabled={!ready || busy} aria-busy={busy || undefined} onClick={() => void carryOn()} className={PRIMARY}>{t("voice.setup.continue")}</button>
+          <button type="button" data-voice-skip="" onClick={skip} className={cn(QUIET, "-mt-2")}>{t("voice.setup.skip")}</button>
+        </>}>
+        <SetupList rows={rows} presets={presets} offers={offers} services={services} picked={picked}
+          onPick={(id) => { if (id === picked || mayLeave()) { setTrouble(null); setPicked(id); } }}
+          onSaved={(saved, madeFrom) => {
+            setSavedHere((before) => [...before, { preset: saved, madeFrom }]);
+            setPicked(saved.id);
+            if (!phoneApp()) downloadWhatItMisses(saved).catch((cause) => setTrouble(friendlyError(cause)));
+          }} />
+      </StepFrame>
+    </div>
   );
 }

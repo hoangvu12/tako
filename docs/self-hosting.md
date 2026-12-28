@@ -734,6 +734,11 @@ doesn't send them again. On a later start, where the engines are read one at
 a time, nothing is tested or moved until that read ends: never on the status
 the last run recorded.
 
+A model picked to think on calls is tried once before it is saved. The models
+that passed are kept in `<data dir>/providers/call-models.json` until that
+engine's settings or its program's version change; a try that failed is not
+kept.
+
 The first bot the app made follows the default until someone writes to it
 or picks a model for it or one of its conversations: it moves only after a
 test result, only to an engine that answered, and only away from one whose

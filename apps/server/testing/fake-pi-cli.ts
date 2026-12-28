@@ -22,6 +22,8 @@ import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { piOnCall } from "./fake-pi-call.ts";
+
 const SEND_ONLY_MARK = "Only send_message reaches";
 
 const mode = process.env.FAKE_PI_MODE ?? "happy";
@@ -325,6 +327,8 @@ const finishPermissionTurn = () => {
   send({ type: "agent_end" });
 };
 
+const call = mode === "call" && argv.includes("-e") ? await piOnCall(argv, process.env.FAKE_PI_CALL_DIR!, send) : undefined;
+
 let buf = "";
 process.stdin.setEncoding("utf8");
 process.stdin.on("data", (chunk) => {
@@ -376,13 +380,15 @@ function handle(cmd: any) {
       return;
     }
     case "get_state":
+      if (call?.isMute()) return void setTimeout(() => handle(cmd), 5);
       send({ type: "response", command: "get_state", success: true, data: {
-        model: null, thinkingLevel: "off", isStreaming: false, isCompacting: false,
+        model: null, thinkingLevel: "off", isStreaming: call?.isStreaming() ?? false, isCompacting: false,
         steeringMode: "one-at-a-time", followUpMode: "one-at-a-time", ...(currentSessionFile ? { sessionFile: currentSessionFile } : {}),
         sessionId: `s-${sessionCounter}`, autoCompactionEnabled: true, messageCount: 0, pendingMessageCount: 0,
       } });
       return;
     case "new_session":
+      if (call?.neverOpens()) return;
       if (mode === "session-error") {
         send({ type: "response", command: "new_session", success: false, error: "fake pi: session unavailable" });
         return;
@@ -450,7 +456,8 @@ function handle(cmd: any) {
         } catch {}
       }
       send({ type: "response", command: "prompt", success: true });
-      if (mode === "tooluse") streamToolTurn();
+      if (call) call.prompt(cmd.message);
+      else if (mode === "tooluse") streamToolTurn();
       else if (mode === "command") streamCommandTurn();
       else if (mode === "priced") streamPricedTurn();
       else if (mode === "priced-stop") startPricedToolTurn();
@@ -499,10 +506,12 @@ function handle(cmd: any) {
           appendFileSync(process.env.FAKE_PI_DUMP, JSON.stringify({ uiResponse: cmd }) + "\n");
         } catch {}
       }
-      if (cmd.id === "ask-1") finishPermissionTurn();
+      if (call) call.answered(cmd.id, cmd.confirmed === true);
+      else if (cmd.id === "ask-1") finishPermissionTurn();
       else if (cmd.id === "ask-select" || cmd.id === "ask-input") finishPermissionTurn();
       return;
     case "abort":
+      if (call) return call.abort();
       send({ type: "turn_end", message: { stopReason: "cancelled", usage: { input: 0, output: 0 } }, usage: { input: 0, output: 0 } });
       return;
     default:

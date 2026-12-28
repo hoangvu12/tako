@@ -2,7 +2,7 @@ import type { RefusedModel } from "../../../../../packages/shared/voice-services
 import { loudness } from "../call/player";
 import { MicError, openMic, toPcm16, type MicCapture } from "../voice-input/mic-capture";
 
-export type DictationTrouble = "nothing-set-up" | "english-only" | "mic-refused" | "mic-missing" | "refused" | "allowance" | "network" | "service" | "home-computer" | "language" | "recogniser";
+export type DictationTrouble = "nothing-set-up" | "english-only" | "mic-refused" | "mic-missing" | "no-key" | "refused" | "allowance" | "network" | "service" | "home-computer" | "language" | "recogniser";
 
 /** The dictation socket's text frames to the page. Its binary frames from the page are the microphone: 16-bit mono PCM at 16 kHz. */
 export type DictationFrame =
@@ -10,17 +10,23 @@ export type DictationFrame =
   /** The whole take so far: the part that will not change, then the part that still may. */
   | { type: "words"; settled: string; loose: string }
   | { type: "done"; text: string }
-  | { type: "failed"; why: "nothing-set-up" | "english-only" | "refused" | "allowance" | "network" | "service"; refusedModel?: RefusedModel };
+  | { type: "failed"; why: "nothing-set-up" | "english-only" | "no-key" | "refused" | "allowance" | "network" | "service"; refusedModel?: RefusedModel; missingLanguage?: string; cannotRunHere?: true };
 
 /** The page's one text frame: no more sound comes, the last words are wanted. Closing the socket instead drops the take. */
 export type DictationPageFrame = { type: "finish" };
+
+export interface DictationReason {
+  refusedModel?: RefusedModel;
+  missingLanguage?: string;
+  cannotRunHere?: true;
+}
 
 export interface TakeEvents {
   microphoneLive(): void;
   level(loudness: number): void;
   words(settled: string, loose: string): void;
   done(text: string): void;
-  failed(why: DictationTrouble, refusedModel?: RefusedModel): void;
+  failed(why: DictationTrouble, reason?: DictationReason): void;
 }
 
 export interface DictationTake {
@@ -47,10 +53,10 @@ export const openSocketTake: OpenTake = (on) => {
     socket.onmessage = null;
     socket.close();
   };
-  const fail = (why: DictationTrouble, refusedModel?: RefusedModel) => {
+  const fail = (why: DictationTrouble, reason?: DictationReason) => {
     if (over) return;
     close();
-    on.failed(why, refusedModel);
+    on.failed(why, reason);
   };
   const timer = setTimeout(() => fail("home-computer"), OPEN_MS);
   const say = (frame: DictationPageFrame) => socket.send(JSON.stringify(frame));
@@ -64,7 +70,7 @@ export const openSocketTake: OpenTake = (on) => {
     if (over || typeof data !== "string") return;
     const frame = JSON.parse(data) as DictationFrame;
     if (frame.type === "words") on.words(frame.settled, frame.loose);
-    else if (frame.type === "failed") fail(frame.why, frame.refusedModel);
+    else if (frame.type === "failed") fail(frame.why, frame);
     else if (frame.type === "done") {
       close();
       on.done(frame.text);

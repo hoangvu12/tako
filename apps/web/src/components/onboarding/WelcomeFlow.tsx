@@ -65,7 +65,7 @@ export function WelcomeFlow({
   const resumedPast = useRef(Boolean(saved && saved !== "welcome"));
   if (!resumedPast.current && atNow.current === "welcome") aiFound.current = Boolean(tested && tested.state !== "failed") && !replay;
   const voice = state.config?.voice;
-  const voiceMissing = useRef(voice !== undefined && !voice.callService && !voice.dictationService);
+  const voiceMissing = useRef(voice !== undefined && !voice.callService && !voice.dictationThrough);
   const steps = funnelSteps({ aiFound: aiFound.current, voiceMissing: voiceMissing.current });
 
   const [at, setAt] = useState<BeatId>(() => resumeBeat(steps, saved));

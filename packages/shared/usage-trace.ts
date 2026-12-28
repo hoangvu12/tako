@@ -4,7 +4,7 @@ import { TOOL_NAMESPACE, toolSurfaceKind } from "./tool-surface.ts";
 import { APPS_SERVER, isConnectedAppsServer, usedActionNamed } from "./own-apps.ts";
 
 /** Who or what started a root. */
-export type TraceSource = "person" | "owner" | "routine" | "bot" | "helper" | "upkeep";
+export type TraceSource = "person" | "owner" | "routine" | "bot" | "call" | "helper" | "upkeep";
 
 /** `ended`: the tool was still open when its turn ended. */
 export type TraceStatus = "ok" | "error" | "interrupted" | "ended";

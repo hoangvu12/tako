@@ -1,6 +1,9 @@
+import { constants, setPriority } from "node:os";
 import { DEFAULT_VOICE, isBuiltInVoice, LocalVoiceEngine } from "./engine.ts";
 import { ModelStore } from "./models.ts";
 import type { VoiceRequest } from "./voice-process.ts";
+
+if (process.env.TAKO_VOICE_GIVES_WAY) setPriority(constants.priority.PRIORITY_BELOW_NORMAL);
 
 const engine = new LocalVoiceEngine(new ModelStore());
 

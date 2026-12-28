@@ -11,6 +11,8 @@ interface PiSessionRpc {
   sayIfSlow: <T>(answer: Promise<T>) => Promise<T>;
 }
 
+const CALL_SESSION_MS = 15_000;
+
 export interface PiSession {
   opened: boolean;
   file: string | null;
@@ -18,8 +20,8 @@ export interface PiSession {
   rebuilt: boolean;
 }
 
-async function command(rpc: PiSessionRpc, message: { type: string; sessionPath?: string }): Promise<void> {
-  const answer = rpc.awaitResponse(message.type, Infinity);
+async function command(rpc: PiSessionRpc, message: { type: string; sessionPath?: string }, limitMs = Infinity): Promise<void> {
+  const answer = rpc.awaitResponse(message.type, limitMs);
   rpc.send(message);
   const reply = await rpc.sayIfSlow(answer) as { cancelled?: boolean } | undefined;
   if (reply?.cancelled) throw new PiRpcRefusalError(`pi ${message.type} was cancelled`);
@@ -48,11 +50,25 @@ export async function reopenOrRebuildPiSession(rpc: PiSessionRpc, turn: SendTurn
       session.textToSend = recovery.text;
       session.rebuilt = recovery.replayed;
     }
-    await command(rpc, { type: "new_session" });
+    await command(rpc, { type: "new_session" }, turn.onCall ? CALL_SESSION_MS : undefined);
     const state = rpc.awaitResponse("get_state");
     rpc.send({ type: "get_state" });
     session.file = (await state as { sessionFile?: string } | undefined)?.sessionFile ?? null;
     session.opened = true;
   } catch {}
   return session;
+}
+
+const IDLE_WAIT_MS = 2_000;
+const IDLE_ASK_MS = 10;
+
+export async function piIsIdle(rpc: Pick<PiSessionRpc, "send" | "awaitResponse">): Promise<void> {
+  const until = Date.now() + IDLE_WAIT_MS;
+  for (;;) {
+    const answer = rpc.awaitResponse("get_state", Math.max(1, until - Date.now()));
+    rpc.send({ type: "get_state" });
+    if ((await answer as { isStreaming?: boolean } | undefined)?.isStreaming !== true) return;
+    if (Date.now() >= until) throw new Error("pi is still working on the reply before");
+    await new Promise((resolve) => setTimeout(resolve, IDLE_ASK_MS));
+  }
 }

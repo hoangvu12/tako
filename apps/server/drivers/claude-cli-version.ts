@@ -42,3 +42,10 @@ export function claudeMcpWait(version: ClaudeCliVersion | null): Record<string, 
 export function claudeCliSupports(version: ClaudeCliVersion | null, flag: keyof typeof CLAUDE_FLAG_FLOORS): boolean {
   return version === null || versionAtLeast(version, CLAUDE_FLAG_FLOORS[flag]);
 }
+
+const CALL_FLAGS = ["--tools", "--strict-mcp-config", "--setting-sources"] as const;
+
+export function refuseClaudeTooOldForCalls(version: ClaudeCliVersion | null): void {
+  if (version !== null && CALL_FLAGS.every((flag) => claudeCliSupports(version, flag))) return;
+  throw new Error("This Claude Code can't be kept to a call's own functions. Update Claude Code, or pick another AI for calls.");
+}

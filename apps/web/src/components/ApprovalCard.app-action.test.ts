@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
 
 import { ApprovalCard } from "./ApprovalCard";
-import { pendingApprovals, PendingApprovalPanel, spokenApprovalPrompt } from "./PendingApproval";
+import { pendingApprovals, PendingApprovalPanel } from "./PendingApproval";
 import type { Message } from "@/state/store";
 
 const raw = '{"parent":{"page_id":"abc"},"pages":[{"properties":{"title":"Launch checklist"}}]}';
@@ -35,11 +35,9 @@ describe("a connected app's approval", () => {
     expect(html).toContain('aria-expanded="false"');
   });
 
-  it("reads the same on the settled row and on a call", () => {
+  it("reads the same on the settled row", () => {
     const settled = renderToStaticMarkup(createElement(ApprovalCard, { message: notionCard("allow"), bot: { name: "Nova" } }));
     expect(settled).toContain("Allowed once · Create a page: Launch checklist");
     expect(settled).not.toContain("notion-create-pages");
-    const [pending] = pendingApprovals([notionCard()]);
-    expect(spokenApprovalPrompt(pending!, "Nova")).toBe("Nova wants to create a page in Notion: Launch checklist. Should I allow it?");
   });
 });

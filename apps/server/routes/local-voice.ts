@@ -2,6 +2,7 @@
 import type { IncomingMessage } from "node:http";
 import { BUILT_IN_SPEEDS, BUILT_IN_VOICES, DEFAULT_VOICE, isBuiltInVoice, KOKORO_RATE, MOONSHINE_RATE } from "../local-voice/engine.ts";
 import type { DownloadState } from "../local-voice/models.ts";
+import type { ShelvedModel } from "../local-voice/shelf.ts";
 import { decodeWav, encodeWav } from "../local-voice/wav.ts";
 import { redactSecretsInText } from "../redact.ts";
 import { PASS, type RouteHandler } from "./table.ts";
@@ -10,14 +11,23 @@ import { PASS, type RouteHandler } from "./table.ts";
 export const LOCAL_TRANSCRIBE_MAX_BYTES = 2 * 1024 * 1024;
 export const LOCAL_SPEAK_MAX_CHARS = 600;
 
+export interface ModelHere extends ShelvedModel {
+  runsOn: readonly { path: string; bytes: number; bytesLeft: number }[];
+}
+
 export interface LocalVoiceDeps {
   available(): Promise<boolean>;
-  downloadBytes: number;
+  downloadBytes(): number;
   status(): DownloadState;
   /** Starts the download if needed, then loads the models. */
   prepare(): Promise<void>;
   cancelAndDeleteDownloaded(): Promise<void>;
   remove(): Promise<void>;
+  models(): ModelHere[];
+  programBytesHere(): number;
+  downloadModel(id: string): Promise<void>;
+  cancelModel(id: string): Promise<void>;
+  removeModel(id: string): Promise<void>;
   speak(text: string, voice: string, speed: number): Promise<Float32Array>;
   transcribe(samples: Float32Array): Promise<string>;
 }
@@ -36,6 +46,8 @@ export async function readCapped(req: IncomingMessage, max: number): Promise<Buf
   });
 }
 
+const NO_SUCH_MODEL = "No model on this computer has that name.";
+
 export function createLocalVoiceRoutes(deps: LocalVoiceDeps): RouteHandler {
   let preparing: Promise<void> | null = null;
   const prepare = () => {
@@ -44,41 +56,54 @@ export function createLocalVoiceRoutes(deps: LocalVoiceDeps): RouteHandler {
     });
     return preparing;
   };
-  return async ({ req, res, path, method, json, readBody }) => {
+  const modelCalled = (id: unknown) => deps.models().find((model) => model.id === id) ?? null;
+  return async ({ req, res, url, path, method, json, readBody }) => {
     if (!path.startsWith("/api/voice/local")) return PASS;
     if (method === "GET" && path === "/api/voice/local") {
       const available = await deps.available();
       return json(res, 200, {
         available,
-        size: deps.downloadBytes,
+        size: deps.downloadBytes(),
         model: available ? deps.status() : { phase: "missing", hear: false, speak: false },
+        models: deps.models(),
+        program: { bytes: deps.programBytesHere() },
         voices: BUILT_IN_VOICES,
         speeds: BUILT_IN_SPEEDS,
         defaultVoice: DEFAULT_VOICE,
       });
     }
     if (method === "POST" && path === "/api/voice/local/prepare") {
-      if (!(await deps.available())) return json(res, 409, { error: "The built-in voice can't run on this computer." });
-      const waiting = prepare();
-      waiting.catch(() => undefined);
       const body = await readBody(req);
+      const one = body.model === undefined ? undefined : modelCalled(body.model);
+      if (one === null) return json(res, 404, { error: NO_SUCH_MODEL });
+      if (one ? !one.runsHere : !(await deps.available())) return json(res, 409, { error: "The built-in voice can't run on this computer." });
+      const waiting = one ? deps.downloadModel(one.id) : prepare();
+      waiting.catch(() => undefined);
       if (body.wait === true) {
         try {
           await waiting;
         } catch (error) {
-          return json(res, 502, { error: error instanceof Error ? error.message : String(error), model: deps.status() });
+          return json(res, 502, { error: error instanceof Error ? error.message : String(error), model: deps.status(), models: deps.models() });
         }
       }
-      return json(res, 202, { model: deps.status() });
+      return json(res, 202, { model: deps.status(), models: deps.models() });
     }
     if (method === "POST" && path === "/api/voice/local/cancel") {
-      await deps.cancelAndDeleteDownloaded();
-      return json(res, 200, { model: deps.status() });
+      const { model: named } = await readBody(req);
+      const one = named === undefined ? undefined : modelCalled(named);
+      if (one === null) return json(res, 404, { error: NO_SUCH_MODEL });
+      if (one) await deps.cancelModel(one.id);
+      else await deps.cancelAndDeleteDownloaded();
+      return json(res, 200, { model: deps.status(), models: deps.models() });
     }
     if (method === "DELETE" && path === "/api/voice/local") {
-      if (deps.status().phase === "downloading") return json(res, 409, { error: "The voice is still downloading.", model: deps.status() });
-      await deps.remove();
-      return json(res, 200, { model: deps.status() });
+      const one = url.searchParams.has("model") ? modelCalled(url.searchParams.get("model")) : undefined;
+      if (one === null) return json(res, 404, { error: NO_SUCH_MODEL });
+      const stillDownloading = one ? one.state.phase === "downloading" : deps.status().phase === "downloading";
+      if (stillDownloading) return json(res, 409, { error: "The voice is still downloading.", model: deps.status(), models: deps.models() });
+      if (one) await deps.removeModel(one.id);
+      else await deps.remove();
+      return json(res, 200, { model: deps.status(), models: deps.models() });
     }
     if (method === "POST" && path === "/api/voice/local/speak") {
       const body = await readBody(req);

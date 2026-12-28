@@ -1,7 +1,8 @@
 import type { RawData, WebSocket } from "ws";
 
-import { CallRefused, ModelRefused, type CallService, type CloseReason, type KeyVerdict, type OpenCall, type Speed, type Voice } from "./contract.ts";
-import { briefOf, CALL_TOOLS, noteOf, type CallTool } from "./job-tools.ts";
+import { SPEEDS_TAKEN } from "../../../packages/shared/voice-speeds.ts";
+import { CallRefused, ModelRefused, type KeyedCallService, type CloseReason, type KeyVerdict, type OpenCall, type Speed, type Voice } from "./contract.ts";
+import { briefOf, CALL_TOOLS, NEWS, noteOf, STILL_TO_SAY, type CallTool } from "./job-tools.ts";
 import { publishedCode, XAI_LANGUAGES } from "./languages.ts";
 import { datedShelf, modelToUse } from "./models.ts";
 import { RelayLine, type LineEars, type PersonTurn, type ToolAnswer } from "./relay-line.ts";
@@ -16,8 +17,7 @@ const ANSWERING = datedShelf({ id: "grok-voice-latest", name: "Grok Voice (lates
 const KEYTERM_LIMIT = { most: 100, longest: 50 };
 const INPUT_RATE = 16_000;
 const OUTPUT_RATE = 24_000;
-const FIRST_VOICE = "eve";
-const SPEEDS = { kind: "range", min: 0.7, max: 1.5, step: 0.05 } as const;
+export const FIRST_VOICE = "eve";
 
 export interface XaiOptions {
   realtimeUrl?: string;
@@ -35,7 +35,7 @@ type ServerMessage = {
   delta?: string;
   transcript?: string;
   response_id?: string;
-  response?: { id?: string; status?: string };
+  response?: { id?: string; status?: string; metadata?: { request?: string } | null };
   error?: { code?: string; message?: string };
 };
 
@@ -64,20 +64,37 @@ const troubleIn = ({ code = "", message = "" }: NonNullable<ServerMessage["error
 
 const HELD_AT_MOST_MS = 2_000;
 const ASKED_AGAIN_AFTER_REFUSAL_MS = [500, 1_000, 2_000, 4_000];
-const REPLY_UNDER_WAY = "conversation_already_has_active_response";
+const NO_START_AFTER_MS = 5_000;
+const NO_SOUND_AFTER_MS = 15_000;
+
+interface SpeechRequest {
+  readonly number: string;
+  readonly texts: string[];
+  readonly results: string[];
+  posted: number;
+  postedResults: number;
+  isBuried: boolean;
+  refusals: number;
+  reply: string | null;
+  soundedMeanwhile: string | null;
+  readonly openCalls: Set<string>;
+  wantsMore: boolean;
+  isInterrupted: boolean;
+  hasEnded: boolean;
+}
 
 class XaiLine extends RelayLine {
   private reply: string | null = null;
   private cut: string | null = null;
+  private requests = 0;
+  private isKnownToNameReplies = false;
+  private held: SpeechRequest | null = null;
+  private out: SpeechRequest | null = null;
   private wantsReply = false;
-  private toTellVoice: string[] = [];
-  private lastTold: string[] = [];
-  private refusals = 0;
-  private wasRefused = false;
-  private answeredSinceTold = false;
   private waitsForAPause = false;
   private isHeldTooLong = false;
   private askingLater: ReturnType<typeof setTimeout> | undefined;
+  private outcomeIsDue: ReturnType<typeof setTimeout> | undefined;
   private readonly voiceItems = new Map<string, string>();
   private readonly personItems = new Map<string, PersonTurn>();
 
@@ -98,20 +115,24 @@ class XaiLine extends RelayLine {
     if (item) this.send("conversation.item.truncate", { type: "conversation.item.truncate", item_id: item, content_index: 0, audio_end_ms: Math.round(ms) });
   }
 
-  change(patch: { voice?: string; speed?: Speed; language?: string }): "now" | "next-call" {
+  change(patch: { voice?: string; speed?: Speed }): void {
     const session = {
       ...(patch.voice === undefined ? {} : { voice: patch.voice || FIRST_VOICE }),
       ...(patch.speed === undefined ? {} : { audio: { output: { speed: paceOf(patch.speed) } } }),
     };
     if (Object.keys(session).length) this.send("session.update", { type: "session.update", session });
-    return patch.language === undefined ? "now" : "next-call";
+  }
+
+  protected override askFor(results: readonly string[]): void {
+    this.held ??= this.newRequest();
+    this.held.results.push(...results);
   }
 
   protected tellVoice(text: string): void {
-    const isFirst = !this.toTellVoice.length;
-    this.toTellVoice.push(text);
-    this.askWhenFree();
-    if (isFirst && this.toTellVoice.length) this.holdAtMost(HELD_AT_MOST_MS);
+    const request = this.held!, isFirst = !request.texts.length;
+    if (!request.texts.includes(text, request.posted)) request.texts.push(text);
+    if (!request.posted) this.askWhenFree();
+    if (isFirst && this.held === request) this.holdAtMost(HELD_AT_MOST_MS);
   }
 
   protected learn(text: string): void {
@@ -120,8 +141,12 @@ class XaiLine extends RelayLine {
 
   protected sendToolAnswer({ id, text: output, wantsReply }: ToolAnswer): void {
     this.send("function_call_output", { type: "conversation.item.create", item: { type: "function_call_output", call_id: id, output } });
-    this.answeredSinceTold = true;
+    this.wordsFollow();
     this.wantsReply ||= wantsReply && !this.personTalking;
+    if (this.out?.openCalls.delete(id)) {
+      this.out.wantsMore ||= wantsReply;
+      this.settleWhenOver();
+    }
     this.askWhenFree();
   }
 
@@ -137,6 +162,9 @@ class XaiLine extends RelayLine {
         this.log("in speech_started");
         this.cut = this.reply;
         this.wantsReply = false;
+        this.wordsFollow();
+        if (this.out) this.out.isInterrupted = true;
+        if (!this.held?.texts.length) this.held = null;
         this.personItems.set(message.item_id ?? "", this.personInterrupts());
         this.holdUntilAPause();
         return;
@@ -149,29 +177,32 @@ class XaiLine extends RelayLine {
       case "response.created":
         this.log("in response.created");
         this.reply = message.response?.id ?? null;
-        return;
+        return this.replyStarts(message.response?.metadata?.request);
       case "response.output_audio.delta":
         if (!this.isCut(message) && message.delta) {
           this.voiceSounds(Buffer.from(message.delta, "base64"));
           if (message.item_id) this.voiceItems.set(this.voiceTurn!.id, message.item_id);
+          if (this.isAskedFor(message.response_id)) this.tellsResults(this.voiceTurn!.id);
+          else if (this.out) this.out.soundedMeanwhile = this.voiceTurn!.id;
         }
         return;
       case "response.output_audio_transcript.delta":
         if (!this.isCut(message) && message.delta) this.voiceSays((this.voiceTurn?.text ?? "") + message.delta);
         return;
       case "response.function_call_arguments.done":
-        if (message.call_id && message.name && !this.isCut(message)) this.toolCalled(message.call_id, message.name, message.arguments);
-        return;
+        if (!message.call_id || !message.name || this.isCut(message)) return;
+        if (this.isAskedFor(message.response_id)) this.out!.openCalls.add(message.call_id);
+        return this.toolCalled(message.call_id, message.name, message.arguments);
       case "response.done":
         this.log(`in response.done ${/^\w+$/.exec(message.response?.status ?? "")?.[0] ?? ""}`);
         if (message.response?.id === this.reply) this.reply = null;
         if (!this.isCut({ response_id: message.response?.id })) this.voiceDone();
+        if (this.isAskedFor(message.response?.id)) this.replyEnded();
         return this.askWhenFree();
       case "error": {
         this.log("in error");
-        if (message.error?.code === REPLY_UNDER_WAY) return this.askAgainAfterRefusal();
         const trouble = troubleIn(message.error ?? {});
-        if (trouble) this.fail(trouble, "error");
+        return trouble ? this.fail(trouble, "error") : this.requestFailed();
       }
     }
   }
@@ -184,8 +215,104 @@ class XaiLine extends RelayLine {
     return response_id !== undefined && response_id === this.cut;
   }
 
-  protected override get mayHoldRequests(): boolean {
-    return true;
+  protected override get takesRequests(): boolean {
+    return !this.hasUnansweredTools && !this.held && !this.out;
+  }
+
+  private newRequest(): SpeechRequest {
+    this.requests += 1;
+    return { number: String(this.requests), texts: [], results: [], posted: 0, postedResults: 0, isBuried: false, refusals: 0, reply: null, soundedMeanwhile: null, openCalls: new Set(), wantsMore: false, isInterrupted: false, hasEnded: false };
+  }
+
+  private isAskedFor(reply: string | undefined): boolean {
+    return reply !== undefined && this.out?.reply === reply;
+  }
+
+  private replyStarts(request: string | undefined): void {
+    if (!this.out && this.held?.posted && this.held.number === request) this.takeBack(this.held);
+    if (!this.out || this.out.reply || this.out.number !== request) return;
+    this.isKnownToNameReplies = true;
+    this.out.reply = this.reply;
+    this.awaitOutcome();
+  }
+
+  private replyEnded(): void {
+    clearTimeout(this.outcomeIsDue);
+    this.out!.hasEnded = true;
+    this.settleWhenOver();
+  }
+
+  private awaitOutcome(): void {
+    clearTimeout(this.outcomeIsDue);
+    this.outcomeIsDue = setTimeout(() => {
+      if (this.out?.reply) this.leaveReply();
+      else this.startIsOverdue();
+    }, this.out?.reply ? NO_SOUND_AFTER_MS : NO_START_AFTER_MS);
+    this.outcomeIsDue.unref();
+  }
+
+  private leaveReply(): void {
+    this.cut = this.reply;
+    this.reply = null;
+    this.send("response.cancel", { type: "response.cancel" });
+    this.replyEnded();
+    this.askWhenFree();
+  }
+
+  private takeBack(request: SpeechRequest): void {
+    const texts = request.texts.splice(request.posted), results = request.results.splice(request.postedResults);
+    clearTimeout(this.askingLater);
+    this.out = request;
+    this.held = texts.length ? { ...this.newRequest(), texts, results } : null;
+    if (this.held) this.holdAtMost(HELD_AT_MOST_MS);
+  }
+
+  private tellsResults(turnId: string): void {
+    const resultIds = this.out!.results;
+    clearTimeout(this.outcomeIsDue);
+    this.out = null;
+    if (resultIds.length) this.on({ type: "told", turnId, resultIds });
+  }
+
+  private settleWhenOver(): void {
+    const request = this.out;
+    if (!request?.hasEnded || request.openCalls.size) return;
+    this.out = null;
+    if (!request.wantsMore || !this.wantsReply) return this.leaveUntold(request.results, { isInterrupted: request.isInterrupted });
+    this.wantsReply = false;
+    request.isBuried = false;
+    this.holdAgain(request);
+    this.holdAtMost(HELD_AT_MOST_MS);
+  }
+
+  private requestFailed(): void {
+    const request = this.out;
+    if (!request || request.reply) return;
+    clearTimeout(this.outcomeIsDue);
+    this.out = null;
+    const waitMs = ASKED_AGAIN_AFTER_REFUSAL_MS[request.refusals++];
+    if (waitMs === undefined || (this.personTalking && !request.texts.length)) return this.askWhenFree();
+    this.holdAgain(request);
+    if (this.personTalking) this.holdUntilAPause();
+    else this.holdAtMost(waitMs);
+  }
+
+  private startIsOverdue(): void {
+    const turnId = this.out?.soundedMeanwhile;
+    if (this.isKnownToNameReplies || !turnId) return this.requestFailed();
+    this.tellsResults(turnId);
+    this.askWhenFree();
+  }
+
+  private holdAgain(request: SpeechRequest): void {
+    const { texts = [], results = [] } = this.held ?? {};
+    request.texts.push(...texts);
+    request.results.push(...results);
+    this.held = { ...request, reply: null, soundedMeanwhile: null, openCalls: new Set(), wantsMore: false, isInterrupted: false, hasEnded: false };
+  }
+
+  private wordsFollow(): void {
+    for (const request of [this.held, this.out]) if (request?.posted) request.isBuried = true;
   }
 
   private holdAtMost(ms: number): void {
@@ -197,65 +324,46 @@ class XaiLine extends RelayLine {
     this.askingLater.unref();
   }
 
-  private get hasToTell(): boolean {
-    return this.toTellVoice.length > 0 || (this.wasRefused && this.lastTold.length > 0);
-  }
-
   private holdUntilAPause(): void {
     clearTimeout(this.askingLater);
     this.isHeldTooLong = false;
-    if (!this.hasToTell || this.waitsForAPause) return;
+    if (!this.held || this.waitsForAPause) return;
     this.waitsForAPause = true;
     this.atAPause(() => {
       this.waitsForAPause = false;
       this.askWhenFree();
-      if (this.hasToTell) this.holdAtMost(HELD_AT_MOST_MS);
+      if (this.held) this.holdAtMost(HELD_AT_MOST_MS);
     });
-  }
-
-  private askAgainAfterRefusal(): void {
-    const waitMs = ASKED_AGAIN_AFTER_REFUSAL_MS[this.refusals++];
-    if (waitMs === undefined) return this.requestIsGivenUp();
-    this.requestWasRefused();
-    if (this.personTalking) return;
-    this.wantsReply = true;
-    this.wasRefused = true;
-    this.holdAtMost(waitMs);
   }
 
   /** Grok wants every function answered and no reply under way before it is asked for the next. */
   private askWhenFree(): void {
-    const tells = this.hasToTell && !this.waitsForAPause;
+    const tells = this.held !== null && !this.waitsForAPause;
     if (this.reply || (!this.wantsReply && !tells)) return;
     if (this.hasUnansweredTools) {
       if (tells && this.isHeldTooLong) this.answerOpenCalls();
       return;
     }
-    if (!this.wasRefused) this.refusals = 0;
+    if (this.out) return;
     this.wantsReply = false;
-    if (tells) this.tellHeld();
-    else this.replyOnly();
-    this.send("response.create", { type: "response.create" });
-  }
-
-  private replyOnly(): void {
-    if (!this.hasToTell) {
-      this.wasRefused = false;
-      this.lastTold = [];
-    }
+    this.out = tells ? this.takeHeld() : this.newRequest();
     this.replyIsDue();
+    this.awaitOutcome();
+    this.send("response.create", { type: "response.create", response: { metadata: { request: this.out.number } } });
   }
 
-  private tellHeld(): void {
+  private takeHeld(): SpeechRequest {
+    const request = this.held!;
     clearTimeout(this.askingLater);
     this.isHeldTooLong = false;
-    const refused = this.wasRefused ? this.lastTold : [], again = this.answeredSinceTold ? refused : [];
-    const texts = [...again, ...this.toTellVoice.splice(0)];
-    this.lastTold = [...(this.answeredSinceTold ? [] : refused), ...texts];
-    this.wasRefused = false;
-    this.answeredSinceTold = false;
-    for (const text of texts) this.add("user", text);
-    this.requestWentOut();
+    this.held = null;
+    if (request.isBuried) this.add("user", this.withWishes(STILL_TO_SAY));
+    for (const text of request.texts.slice(request.posted)) this.add("user", this.withWishes(text));
+    if (request.texts.includes(NEWS)) request.results.push(...this.takeNews());
+    request.posted = request.texts.length;
+    request.postedResults = request.results.length;
+    request.isBuried = false;
+    return request;
   }
 }
 
@@ -280,9 +388,11 @@ async function voicesOf(apiUrl: string, key: string, signal: AbortSignal): Promi
   return [...own, ...shared];
 }
 
-export function createXai({ realtimeUrl = REALTIME_URL, apiUrl = API_URL, trace }: XaiOptions = {}): CallService {
+export function createXai({ realtimeUrl = REALTIME_URL, apiUrl = API_URL, trace }: XaiOptions = {}): KeyedCallService {
   return {
     id: "xai",
+    usualVoice: FIRST_VOICE,
+    takesPicksInCall: true,
     sound: "relay",
     saysResults: "own-words",
     outputRate: OUTPUT_RATE,
@@ -290,7 +400,7 @@ export function createXai({ realtimeUrl = REALTIME_URL, apiUrl = API_URL, trace 
     models: { answering: ANSWERING },
     acts: () => ({ pause: false, words: true }),
     languages: () => "auto",
-    speeds: () => SPEEDS,
+    speeds: () => SPEEDS_TAKEN.xai,
     voices: (key, signal) => voicesOf(apiUrl, key, signal),
     checkKey: (key, signal) => askWithKey(`${apiUrl}/tts/voices`, { authorization: `Bearer ${key}` }, signal, verdictOf),
     open: async (input, on, signal) => {

@@ -4,7 +4,8 @@ import type { RawData, WebSocket } from "ws";
 
 import type { TurnImageInput } from "../contracts.ts";
 import { listVoices } from "../tts/elevenlabs.ts";
-import { CallRefused, ModelRefused, type CallService, type CloseReason, type KeyVerdict, type ListedModel, type OpenCall, type Voice } from "./contract.ts";
+import { SPEEDS_TAKEN } from "../../../packages/shared/voice-speeds.ts";
+import { CallRefused, ModelRefused, type KeyedCallService, type CloseReason, type KeyVerdict, type ListedModel, type OpenCall, type Voice } from "./contract.ts";
 import { addFile, AgentTrouble, factsOf, prepareTakoAgent, signedAddress, SKIP_TURN, type AgentFacts, type AgentInUse } from "./elevenlabs-agents.ts";
 import { ELEVENLABS_VOICE, elevenLabsAnswering, seesPictures } from "./elevenlabs-models.ts";
 import { briefOf, isOurOwnMessageEchoed } from "./job-tools.ts";
@@ -16,7 +17,6 @@ import { askWithKey, jsonIn, openSocket, traceSince } from "./service-socket.ts"
 
 const INPUT_RATE = 16_000;
 const OUTPUT_RATE = 24_000;
-const SPEEDS = { kind: "range", min: 0.7, max: 1.2, step: 0.05 } as const;
 const WORDS = { kind: "words" } as const;
 /** An agent speaks up by itself after this much silence unless told that someone is there: 7 seconds, unless its owner changed it. */
 const STILL_HERE_MS = 5_000;
@@ -118,12 +118,10 @@ class ElevenLabsLine extends RelayLine {
     this.send("contextual_update", { type: "contextual_update", text });
   }
 
-  change(): "next-call" {
-    return "next-call";
-  }
+  change(): void {}
 
   protected tellVoice(text: string): void {
-    this.send("user_message", { type: "user_message", text });
+    this.send("user_message", { type: "user_message", text: this.withWishes(text) });
   }
 
   protected learn(text: string): void {
@@ -138,7 +136,7 @@ class ElevenLabsLine extends RelayLine {
   protected override async showPictures(pictures: readonly TurnImageInput[]): Promise<TellVoice | null> {
     const files = await this.upload(pictures);
     return files && ((text) => this.send("multimodal_message", {
-      type: "multimodal_message", text: { type: "user_message", text }, files: files.map((file_id) => ({ type: "file_input", file_id })),
+      type: "multimodal_message", text: { type: "user_message", text: this.withWishes(text) }, files: files.map((file_id) => ({ type: "file_input", file_id })),
     }));
   }
 
@@ -274,10 +272,11 @@ async function voicesOf(apiUrl: string, key: string, signal: AbortSignal): Promi
   }
 }
 
-export function createElevenLabs({ apiUrl, agent, toolsMade, trace }: ElevenLabsOptions): CallService {
+export function createElevenLabs({ apiUrl, agent, toolsMade, trace }: ElevenLabsOptions): KeyedCallService {
   const answering = elevenLabsAnswering(apiUrl);
   return {
     id: "elevenlabs",
+    usualVoice: null,
     sound: "relay",
     saysResults: "own-words",
     outputRate: OUTPUT_RATE,
@@ -285,7 +284,7 @@ export function createElevenLabs({ apiUrl, agent, toolsMade, trace }: ElevenLabs
     models: { answering, voice: ELEVENLABS_VOICE },
     acts: () => ({ pause: agent()?.whose === "tako", words: agent()?.whose === "tako" }),
     languages: () => ELEVENLABS_LANGUAGES,
-    speeds: () => agent()?.setsSpeed ? SPEEDS : WORDS,
+    speeds: () => agent()?.setsSpeed ? SPEEDS_TAKEN.elevenLabsFlash : WORDS,
     voices: (key, signal) => voicesOf(apiUrl, key, signal),
     checkKey: (key, signal) => checkKey(apiUrl, key, signal),
     open: async (input, on, signal) => {

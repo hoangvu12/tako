@@ -28,7 +28,7 @@ export function settingsLocation(section: AppSettingsSection): SettingsLocation 
 }
 
 /** Open Settings at a pane, an Advanced page, or the section that holds a setting. */
-export function openSettings(target: SettingsPane | AdvancedPage | AppSettingsSection = "general"): Action {
+export function openSettings(target: SettingsPane | AdvancedPage | AppSettingsSection = "general"): Extract<Action, { type: "toggleAppSettings" }> {
   const pane = SETTINGS_PANES.find((entry) => entry.id === target);
   const page = ADVANCED_PAGES.find((entry) => entry.id === target);
   const section = pane ? pane.sections[0]! : page ? page.sections[0]! : (target as AppSettingsSection);

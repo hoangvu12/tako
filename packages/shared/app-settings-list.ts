@@ -119,7 +119,6 @@ export const BOT_SETTINGS = {
 } as const satisfies ListOf<WireBot>;
 
 const TALKING = { casual: "settings.talkingStyle.casual", warm: "settings.talkingStyle.warm", native: "settings.talkingStyle.native" } as const;
-const PROGRESS = { human: "settings.voice.progress.human", detailed: "settings.voice.progress.detailed", off: "settings.voice.progress.off" } as const;
 const EFFORT = {
   none: "model.effort.none", low: "model.effort.low", medium: "model.effort.medium", high: "model.effort.high", xhigh: "model.effort.xhigh", max: "model.effort.max",
 } as const;
@@ -129,7 +128,6 @@ export const CONFIG_SETTINGS = {
   mainBotId: { notOnCard: "changed at an address of its own, /api/main-bot" },
   language: { label: "settings.language.title", settingsPage: GENERAL, shows: "language", whenUnset: "", emptyLabel: "settings.language.system" },
   talkingStyle: { label: "settings.talkingStyle.title", settingsPage: GENERAL, shows: TALKING, whenUnset: "warm" },
-  spokenProgress: { label: "settings.voice.progress", settingsPage: VOICE, shows: PROGRESS, whenUnset: "human" },
   defaultModelSelection: { label: "settings.newBotModel.title", settingsPage: MODELS, shows: "model" },
   newBots: { fields: { effort: { label: "settings.newBotModel.title", settingsPage: MODELS, shows: EFFORT, whenUnset: null, emptyLabel: "settings.newBotEffort.default" } } },
   newBotDefaults: { label: "settings.advanced.bots.defaults", settingsPage: "settings.pane.bots", shows: "long", alwaysAsks: true },
@@ -180,8 +178,9 @@ export const CONFIG_SETTINGS = {
   instances: OWN_ACTIONS,
   voiceInput: { notOnCard: "what listens on each device, chosen there" },
   voice: { fields: {
-    callService: { label: "voice.use.calls", settingsPage: VOICE, shows: "text", whenUnset: null, emptyLabel: "voice.use.none" },
-    dictationService: { label: "voice.use.dictation", settingsPage: VOICE, shows: "text", whenUnset: null, emptyLabel: "voice.use.none" },
+    callService: { label: "voice.services.calls", settingsPage: VOICE, shows: "text", whenUnset: null, emptyLabel: "voice.use.none" },
+    callPreset: OWN_ACTIONS, presets: OWN_ACTIONS,
+    dictationHears: NO_ROW,
     language: { label: "voice.use.language", settingsPage: VOICE, shows: "text", whenUnset: "auto", emptyLabel: "voice.use.automatic" },
     readTypedReplies: NO_ROW,
     idleMinutes: NO_ROW,

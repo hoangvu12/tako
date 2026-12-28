@@ -36,6 +36,7 @@
 //   FAKE_CODEX_ACCOUNT_MODE  chatgpt (default) | api-key | none | unsupported | error | hang
 //   FAKE_CODEX_RESUME_ERROR  JSON-RPC error rejecting thread/resume
 //   FAKE_CODEX_ARCHIVED  "1": thread/resume says the session is archived until thread/unarchive; "unarchive-fails": unarchive is refused too
+//   FAKE_CODEX_DIES_ONCE  while this file exists, the next config/read removes it and ends the process 50 ms later
 //   FAKE_CODEX_STARTUP_DELAY_MS  hold the initialize reply this long, like a loaded host
 //   FAKE_CODEX_STARTUP_LOG  append {pid, at, event: "initialize" | "turn/start"} per launch
 //   FAKE_CODEX_START_ERROR  JSON-RPC error rejecting thread/start
@@ -46,6 +47,7 @@
 //   FAKE_CODEX_STEER_ERROR_FILE  reject turn/steer only while this file exists
 //   FAKE_CODEX_STEER_HANG  accept turn/steer and never answer
 //   FAKE_CODEX_INTERRUPT_SILENT  ignore turn/interrupt
+//   FAKE_CODEX_EARLY_INTERRUPTS  refuse this many turn/interrupt as codex-cli 0.180.0 does before the turn runs
 //   FAKE_CODEX_INTERRUPT_GRACE_MS  driver-side grace before escalating an interrupt
 //   FAKE_CODEX_PLAIN_TEXT  "1": agent messages stay plain text; unset, a turn whose developer instructions say only
 //     send_message reaches the person sends each finished agent message as a send_message dynamic tool call
@@ -445,6 +447,7 @@ const dump = () => {
 
 let stepConfirmed = (_yes: boolean) => {};
 let turnsFinished = 0;
+let turnsStopped = 0;
 const finishTurn = () => {
   const patchBytes = Number(process.env.FAKE_CODEX_PATCH_BYTES);
   if (patchBytes > 0) {
@@ -661,6 +664,11 @@ process.stdin.on("data", (chunk) => {
         }
         break;
       case "config/read":
+        if (process.env.FAKE_CODEX_DIES_ONCE && existsSync(process.env.FAKE_CODEX_DIES_ONCE)) {
+          unlinkSync(process.env.FAKE_CODEX_DIES_ONCE);
+          setTimeout(() => process.exit(1), 50);
+          break;
+        }
         if (mode === "config-read-error") {
           dump();
           out({ jsonrpc: "2.0", id: msg.id, error: { code: -32000, message: "config unavailable" } });
@@ -691,6 +699,8 @@ process.stdin.on("data", (chunk) => {
                 }),
               developer_instructions: process.env.FAKE_CODEX_INSTRUCTIONS ?? null,
               shell_environment_policy: shellEnvironmentPolicy(),
+              web_search: process.argv.includes('web_search="disabled"') ? "disabled" : null,
+              agents: process.argv.includes("agents.enabled=false") && process.env.FAKE_CODEX_IGNORE_FEATURES !== "1" ? { enabled: false } : null,
               features: Object.fromEntries(process.argv.flatMap((arg, index) => {
                 const match = process.argv[index - 1] === "-c" ? /^features\.(\w+)=(true|false)$/.exec(arg) : null;
                 return match && process.env.FAKE_CODEX_IGNORE_FEATURES !== "1" ? [[match[1], match[2] === "true"]] : [];
@@ -762,7 +772,12 @@ process.stdin.on("data", (chunk) => {
           break;
         }
         if (process.env.FAKE_CODEX_INTERRUPT_SILENT) break;
+        if (calls.filter(({ method }) => method === "turn/interrupt").length <= Number(process.env.FAKE_CODEX_EARLY_INTERRUPTS ?? 0)) {
+          out({ jsonrpc: "2.0", id: msg.id, error: { code: -32600, message: "no active turn to interrupt" } });
+          break;
+        }
         out({ jsonrpc: "2.0", id: msg.id, result: {} });
+        turnsStopped++;
         notify("turn/completed", { turn: { status: "interrupted" } });
         break;
       case "thread/start":
@@ -1247,7 +1262,8 @@ process.stdin.on("data", (chunk) => {
             finishTurn();
           });
         } else if (process.env.FAKE_CODEX_COMMAND_GATE) {
-          void waitForGate(process.env.FAKE_CODEX_COMMAND_GATE, 10 * 60_000).then(() => finishTurn());
+          const stoppedBefore = turnsStopped;
+          void waitForGate(process.env.FAKE_CODEX_COMMAND_GATE, 10 * 60_000).then(() => { if (turnsStopped === stoppedBefore) finishTurn(); });
         } else {
           finishTurn();
           if (process.env.FAKE_CODEX_REVIEW_AFTER_COMPLETION) {

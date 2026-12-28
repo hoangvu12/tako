@@ -2,7 +2,8 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import type { AddressInfo } from "node:net";
 import { WebSocket, WebSocketServer } from "ws";
 
-import { landedOf, NEWS, reportOf } from "../job-tools.ts";
+import { landedOf, NEWS, reportOf, STILL_TO_SAY } from "../job-tools.ts";
+import { wishesNow } from "../wishes.ts";
 
 export type Reaction = { say: string; seconds?: number } | { delegate: string; announced?: string } | "hang-up";
 export interface ScriptedTurn { words: string; reaction: Reaction }
@@ -15,6 +16,7 @@ export const NEWS_TOLD = "Here is what came back.";
 export const LOOKED = "This is where it stands.";
 const NEWS_TOLD_IN_S = 1.5;
 const LEADS_TO_A_RESULT = [landedOf(""), reportOf({ kind: "result", full: "" })];
+const LEADS_TO_WISHES = `\n${wishesNow({ words: "", isQuietWhileWorking: false })}`;
 const HAND_OVERS_AT_ONCE = 3, HAND_OVERS_APART_MS = 270, NEXT_HAND_OVER_AFTER_MS = 100;
 const ASKS_FOR_SILENCE = /Say nothing now/;
 const REPLY_TO_TOOL = /^It (is under way|goes to the work)/, RECEIPT_TO_SAY = /^\[[^\]]*\] It (is under way|goes to the work)/;
@@ -56,6 +58,9 @@ export abstract class StandInCall {
   private quietMs = 0;
   private jobsAsked = 0;
   private isQuietNext = false;
+  private looksUpNext = false;
+  private saysAfterLookUp: string | undefined;
+  private thinking: ReturnType<typeof setTimeout> | undefined;
   private chatter: ReturnType<typeof setInterval> | undefined;
 
   constructor(wire: Wire, script: readonly ScriptedTurn[] = []) {
@@ -73,6 +78,7 @@ export abstract class StandInCall {
   protected abstract take(message: Message): void;
   abstract giveUp(): void;
   protected turnEnded(): void {}
+  protected beginsToThink(): void {}
 
   get closed(): boolean {
     return this.wire.closed;
@@ -174,23 +180,48 @@ export abstract class StandInCall {
     await this.calls("keep_quiet", {});
   }
 
+  wishesFor(wishes: string, whileWorking: "talk" | "quiet" = "talk"): Promise<string> {
+    return this.calls("keep_wishes", { wishes, while_working: whileWorking });
+  }
+
   isQuietWhenNextAskedToSpeak(): void {
     this.isQuietNext = true;
   }
 
+  protected beginsToSay(text: string): void {
+    this.saidAloud.push(text);
+  }
+
+  looksUpBeforeItNextTellsNews(): void {
+    this.looksUpNext = true;
+  }
+
   protected tellsNews(news = this.newsAskedFor()): void {
     if (!this.isQuietNext && news) {
-      const text = RECEIPT_TO_SAY.test(this.askedToSay.at(-1)!) ? ON_IT : [NEWS_TOLD, ...news].join(" "), say = () => { if (!this.closed) this.say(text, NEWS_TOLD_IN_S); };
-      if (this.thinksForMs) setTimeout(say, this.thinksForMs).unref();
-      else say();
-      return;
+      const text = RECEIPT_TO_SAY.test(this.lastAsked) ? ON_IT : [NEWS_TOLD, ...news].join(" "), say = () => { if (!this.closed) this.say(text, NEWS_TOLD_IN_S); };
+      if (this.looksUpNext) {
+        this.looksUpNext = false;
+        this.saysAfterLookUp = text;
+        return void this.looksUp().catch(() => {});
+      }
+      return this.afterThinking(say);
     }
     this.isQuietNext = false;
     void this.keepsQuiet().catch(() => {});
   }
 
+  protected afterThinking(say: () => void): void {
+    if (!this.thinksForMs) return say();
+    this.beginsToThink();
+    this.thinking = setTimeout(say, this.thinksForMs);
+  }
+
+  private get lastAsked(): string {
+    return this.askedToSay.map((text) => text.split(LEADS_TO_WISHES)[0]!).findLast((text) => text !== STILL_TO_SAY)!;
+  }
+
   private newsAskedFor(): readonly string[] | null {
-    const asked = this.askedToSay.at(-1)!, resultsIn = (text: string) => LEADS_TO_A_RESULT.flatMap((lead) => text.split(lead).slice(1, 2));
+    const asked = this.lastAsked, resultsIn = (text: string) => LEADS_TO_A_RESULT.flatMap((lead) => text.split(lead).slice(1, 2));
     if (asked !== NEWS) return resultsIn(asked);
     const known = [...new Set(this.knows.flatMap(resultsIn))], untold = known.filter((result) => !this.saidAloud.some((text) => text.includes(result)));
     if (known.length && !untold.length && !this.repeatsWhatItToldWhenAskedAgain) return null;
@@ -221,7 +252,7 @@ export abstract class StandInCall {
     const sentences = text.split(/(?<=[.!?])\s+/), chunks = Math.round(seconds * 1000 / CHUNK_MS);
     const chunk = VOICE_RATE * CHUNK_MS / 1000;
     let sent = 0, told = 0, at = 0;
-    this.saidAloud.push(text);
+    this.beginsToSay(text);
     this.voiceBegan();
     this.speaking = setInterval(() => {
       if (sent < chunks) {
@@ -279,7 +310,9 @@ export abstract class StandInCall {
 
   protected takeToolAnswer(id: string, answer: string): string {
     this.toolAnswers.set(id, answer);
-    return REPLY_TO_TOOL.test(answer) ? ON_IT : LOOKED;
+    const text = this.saysAfterLookUp;
+    this.saysAfterLookUp = undefined;
+    return text ?? (REPLY_TO_TOOL.test(answer) ? ON_IT : LOOKED);
   }
 
   protected repliesTo(answer: string): boolean {
@@ -291,6 +324,7 @@ export abstract class StandInCall {
   }
 
   protected hush(): void {
+    clearTimeout(this.thinking);
     this.stopSpeaking();
     this.spokenNext.length = 0;
   }

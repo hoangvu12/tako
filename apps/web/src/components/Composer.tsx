@@ -224,7 +224,7 @@ export const Composer = memo(function Composer({
   const phone = phoneApp(), onCall = useOnCall();
   const thisDevice = useThisDeviceTake(), dictateThrough = useVoicePrefs().dictateThrough;
   const take = useDictation({
-    draftId, text, service: serviceForTakesHere(dictateThrough, state.config?.voice?.dictationService ?? null, thisDevice !== null), thisDevice, blocked: onCall !== null,
+    draftId, text, service: serviceForTakesHere(dictateThrough, state.config?.voice?.dictationThrough ?? null, thisDevice !== null), thisDevice, blocked: onCall !== null,
     selection: () => { const input = inputRef.current; return input ? { start: input.selectionStart, end: input.selectionEnd } : { start: text.length, end: text.length }; },
     onText: (next, at) => { editText(next); setCaret(at); requestAnimationFrame(() => inputRef.current?.setSelectionRange(at, at)); },
   });

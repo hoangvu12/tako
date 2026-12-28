@@ -59,6 +59,7 @@ export const API_ANSWERS = answers(
     String.raw`GET /api/voice/call/([\w-]{1,120})/sound`,
   ]],
   [person({ spot: "message-box" }, "dictation needs the person's voice"), ["GET /api/voice/dictation"]],
+  [person({ spot: "bot-voice" }, "only the person can hear how a voice sounds"), ["POST /api/voice/samples", String.raw`ANY /api/threads/([\w-]+)/voice-sample`]],
   [person({ place: "voice" }, "a key the person types"), [String.raw`POST /api/voice/services/([\w-]+)/check`]],
   [person({ place: "voice" }, "it makes, picks or removes an agent in the person's own ElevenLabs account"), each(`
     GET /api/voice/elevenlabs/agents
