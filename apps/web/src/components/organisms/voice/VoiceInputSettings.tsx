@@ -14,16 +14,14 @@ import { phoneApp } from "@/lib/store-app";
 import { useStore, type Bot, type InstanceInfo } from "@/state/store";
 import { useDesktopCapabilities } from "@/components/organisms/app-frame/DesktopCapabilities";
 import { SwitchRow, useSubPage } from "@/components/molecules/ListRows";
+import { ModelOrAutomatic } from "@/components/organisms/model-picker/ModelOrAutomatic";
 import { OpenSystemSettings } from "@/components/organisms/permissions/OpenSystemSettings";
 import { SettingRow, SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
 import { SettingsSelect } from "@/components/atoms/SettingsSelect";
 import { READ_ALOUD_SERVICES } from "./VoiceSettings";
 import { IdleRow, VoiceHome, voiceSubPage } from "@/components/organisms/voice/choose/VoicePages";
 
-/** The AI connections that can write a one-off line: available, able to write in the background, not blocked by policy. */
-export function cleanupConnections(instances: readonly InstanceInfo[]): InstanceInfo[] {
-  return instances.filter((instance) => instance.snapshot.state === "available" && instance.capabilities?.backgroundText !== false);
-}
+const canTidy = (instance: InstanceInfo): boolean => instance.capabilities?.backgroundText !== false;
 
 /** "default": the platform has no permission to read (Windows), and dictation listens on the default microphone. */
 export type MicState = "granted" | "denied" | "prompt" | "default" | "unknown";
@@ -155,45 +153,32 @@ function TestRow({ prefs, device, serverListens }: { prefs: VoicePrefs; device: 
 function CleanupRows({ prefs }: { prefs: VoicePrefs }) {
   const { state, dispatch } = useStore();
   const canOpenModels = modelsPageHere();
-  const connections = cleanupConnections(state.instances ?? []);
-  const chosen = connections.find((instance) => instance.instanceId === prefs.cleanup.instanceId);
-  const models = chosen?.models.options.filter((option) => !option.orgBlocked) ?? [];
+  const { on, instanceId, model } = prefs.cleanup;
+  const isAnyAiReady = state.instances.some((instance) => instance.snapshot.state === "available" && canTidy(instance));
   return (
     <>
       <SwitchRow
         data-panel-row="voice-cleanup"
         title={t("settings.voice.cleanup")}
         hint={t("settings.voice.cleanupHint")}
-        checked={prefs.cleanup.on}
+        checked={on}
         onChange={() => setVoicePrefs((current) => ({ cleanup: { ...current.cleanup, on: !current.cleanup.on } }))}
       />
-      {prefs.cleanup.on && !connections.length && (
-        <SettingRow title={t("settings.voice.cleanupAi")} subtitle={t(canOpenModels ? "settings.voice.cleanupNone" : "settings.voice.cleanupNoneElsewhere")}>
+      {on && (isAnyAiReady ? (
+        <SettingRow title={t("settings.voice.cleanupModel")}>
+          <ModelOrAutomatic
+            picked={model ? { instanceId, model } : null}
+            isOffered={canTidy}
+            automaticHint={t("settings.voice.cleanupQuick")}
+            label={t("settings.voice.cleanupModel")}
+            onPick={(picked) => setVoicePrefs({ cleanup: { on: true, instanceId: picked?.instanceId ?? "", model: picked?.model ?? "" } })}
+          />
+        </SettingRow>
+      ) : (
+        <SettingRow title={t("settings.voice.cleanupModel")} subtitle={t(canOpenModels ? "settings.voice.cleanupNone" : "settings.voice.cleanupNoneElsewhere")}>
           {canOpenModels && <button type="button" className="ui-button" onClick={() => dispatch(openSettings("models"))}>{t("settings.voice.cleanupOpenModels")}</button>}
         </SettingRow>
-      )}
-      {prefs.cleanup.on && connections.length > 0 && (
-        <SettingRow title={t("settings.voice.cleanupAi")}>
-          <SettingsSelect
-            data-settings-select="voice-cleanup-ai"
-            aria-label={t("settings.voice.cleanupAi")}
-            value={chosen?.instanceId ?? ""}
-            options={[{ value: "", label: t("settings.voice.cleanupAuto") }, ...connections.map((instance) => ({ value: instance.instanceId, label: instance.displayName }))]}
-            onChange={(event) => setVoicePrefs({ cleanup: { on: true, instanceId: event.target.value, model: "" } })}
-          />
-        </SettingRow>
-      )}
-      {prefs.cleanup.on && chosen && models.length > 0 && (
-        <SettingRow title={t("settings.voice.cleanupModel")}>
-          <SettingsSelect
-            data-settings-select="voice-cleanup-model"
-            aria-label={t("settings.voice.cleanupModel")}
-            value={models.some((option) => option.id === prefs.cleanup.model) ? prefs.cleanup.model : ""}
-            options={[{ value: "", label: t("settings.voice.cleanupQuick") }, ...models.map((option) => ({ value: option.id, label: option.label }))]}
-            onChange={(event) => setVoicePrefs((current) => ({ cleanup: { ...current.cleanup, model: event.target.value } }))}
-          />
-        </SettingRow>
-      )}
+      ))}
     </>
   );
 }

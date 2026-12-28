@@ -4,6 +4,7 @@ import { shortModelLabel } from "@/lib/model-friendly";
 import { modelName, providerName } from "@/lib/simple-model-menu";
 import { useStore, type Bot } from "@/state/store";
 import { Icon } from "@/components/atoms/icons/Icon";
+import { ModelChooser } from "@/components/organisms/model-picker/ModelChooser";
 import { InstanceProviderMark } from "@/components/atoms/icons/ProviderIcons";
 import { BackupChooser, backupLevelName, modelKey, type Backup } from "./BackupAis";
 
@@ -47,13 +48,13 @@ export function MainAiPill({ bot, value, onChange, disabled, className }: {
   const follow = t("model.backup.follow", { name: bot.name });
   const text = value ? short(value) : follow;
   return (
-    <BackupChooser
+    <ModelChooser
       bot={bot}
-      main
       current={value ?? null}
-      exclude={new Set()}
-      onPick={onChange}
-      modes={{ current: value ? null : "automatic", onPick: () => onChange(undefined), follow, none: false }}
+      onPick={({ instanceId }, model) => onChange({ instanceId, model })}
+      ownRows={[{ id: "automatic", avatar: true, label: follow, picked: !value, onPick: () => onChange(undefined) }]}
+      aiHeading={() => ({})}
+      thinking={{ kind: "none" }}
       label={t("model.main.rowLabel", { value: text })}
       menuLabel={t("model.choose")}
       disabled={disabled}
@@ -61,7 +62,7 @@ export function MainAiPill({ bot, value, onChange, disabled, className }: {
       className={cn(PILL, className)}
     >
       <PillFace text={text} pick={value} />
-    </BackupChooser>
+    </ModelChooser>
   );
 }
 
@@ -85,7 +86,10 @@ export function BackupPill({ bot, main, value, onChange, disabled, className }: 
       current={first ?? null}
       exclude={new Set([modelKey(backs.instanceId, backs.model)])}
       onPick={(picked) => onChange([picked, ...(value ?? []).slice(1).filter((entry) => modelKey(entry.instanceId, entry.model) !== modelKey(picked.instanceId, picked.model))])}
-      modes={{ current: value === undefined ? "automatic" : value.length === 0 ? "none" : null, onPick: (mode) => onChange(mode === "automatic" ? undefined : []), follow }}
+      ownRows={[
+        { id: "automatic", avatar: true, label: follow, picked: value === undefined, onPick: () => onChange(undefined) },
+        { id: "none", label: t("botPanel.backupModel.none"), picked: value?.length === 0, onPick: () => onChange([]) },
+      ]}
       label={t("model.backup.rowLabel", { value: text })}
       disabled={disabled}
       data-panel-action="own-backup"

@@ -57,6 +57,7 @@ export function parseVoicePrefs(raw: unknown): VoicePrefs {
   }
   const whisper = (value.whisperCpp ?? {}) as Record<string, unknown>;
   const cleanup = (value.cleanup ?? {}) as Record<string, unknown>;
+  const cleanupModel = text(cleanup.model, 500);
   const language = text(value.language, 35);
   return {
     engine: value.engine === "system" || isVoiceProvider(value.engine) ? value.engine : "system",
@@ -65,7 +66,7 @@ export function parseVoicePrefs(raw: unknown): VoicePrefs {
     realtime: value.realtime !== false,
     compatBaseUrl: text(value.compatBaseUrl, 2_000),
     whisperCpp: { binary: text(whisper.binary, 2_000), model: text(whisper.model, 2_000) },
-    cleanup: { on: cleanup.on === true, instanceId: text(cleanup.instanceId, 200), model: text(cleanup.model, 500) },
+    cleanup: { on: cleanup.on === true, instanceId: cleanupModel && text(cleanup.instanceId, 200), model: cleanupModel },
     firstRunSeen: value.firstRunSeen === true,
     dictateThrough: value.dictateThrough === "this-device" ? "this-device" : "service",
     at: typeof value.at === "number" && Number.isSafeInteger(value.at) && value.at > 0 ? value.at : 0,

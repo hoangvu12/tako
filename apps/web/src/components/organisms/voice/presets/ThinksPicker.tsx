@@ -18,10 +18,10 @@ import { phoneApp } from "@/lib/store-app";
 import { SheetPush } from "@/mobile/SheetPush";
 import { useOfferedParts } from "@/state/server-data/voice";
 import { useStore, type InstanceInfo } from "@/state/store";
-import { Icon } from "@/components/atoms/icons/Icon";
 import { MENU_GUTTER, MENU_LABEL, MENU_NOTE, SIMPLE_MENU_ROW } from "@/components/molecules/menu-recipe";
 import { effortLevelsFor, variantChoices } from "@/components/organisms/model-picker/model-picker-reasoning";
 import { ModelPickerFace } from "@/components/organisms/model-picker/ModelPickerFace";
+import { PICKER_PILL, PickerPillChevron } from "@/components/organisms/model-picker/PickerPill";
 import { PickerPopover, usePickerKeys } from "@/components/organisms/model-picker/PickerPopover";
 import { effortLabel, type PickerFast, type PickerThinking } from "@/components/organisms/model-picker/PickerThinking";
 import { useCloseWhenOff } from "@/components/organisms/app-frame/OfflineDevice";
@@ -240,17 +240,13 @@ function Picker({ thinks, answersUnpicked, pickHere, isBeingTried, name, label, 
             openMenu();
           }
         }}
-        className={cn(
-          "group inline-flex h-7 min-w-0 max-w-[240px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-ink/[0.06] py-1 pl-3 pr-2 text-[13px] leading-[18px] tracking-[-0.08px] text-ink",
-          "[transition:color_100ms_ease,background-color_100ms_ease] hover:bg-ink/[0.09] aria-expanded:bg-ink/[0.09]",
-          "outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus",
-        )}
+        className={PICKER_PILL}
       >
         {mark && <span className="flex size-4 shrink-0 items-center justify-center">{mark}</span>}
         <span data-voice-part-value="" title={shown} className="min-w-0 flex-1 truncate text-start">{shown}</span>
         {fast?.on && <Zap size={12} fill="currentColor" aria-label={t("model.picker.fastMode")} className="shrink-0 text-accent-text" />}
         {isBeingTried ? <Loader2 size={10} className="shrink-0 animate-spin text-ink/[0.66] motion-reduce:animate-none" aria-hidden="true" />
-          : <Icon name="chevron-down" size={10} className="shrink-0 text-ink/[0.66] transition-[rotate] duration-150 ease-out group-aria-expanded:rotate-180 group-aria-expanded:text-ink motion-reduce:transition-none" />}
+          : <PickerPillChevron />}
       </button>
       {phone ? (
         <SheetPush open={open} onClose={() => close(false)} title={label} flush>
