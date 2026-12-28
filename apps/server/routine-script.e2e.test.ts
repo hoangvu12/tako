@@ -295,11 +295,17 @@ it("on Full access, a scheduled script confirms a purchase without waking anyone
   expect(wakes(watch)).toEqual([]);
 }, 180_000);
 
-async function inAnotherChat(bot: ScriptedBot, words: string, steps: object[]): Promise<void> {
-  const { task } = await api("POST", `bots/${bot.id}/tasks`, { title: "Another chat" }), key = `${words}-${bot.id}`;
+async function inAnotherChat(bot: ScriptedBot, words: string, steps: object[], behavior: "allow" | "deny" = "deny"): Promise<string> {
+  const { threadId } = (await api("POST", `bots/${bot.id}/tasks`, { title: "Another chat" })).task;
+  await inChat(bot, threadId, words, steps, steps.length ? behavior : undefined);
+  return threadId;
+}
+
+async function inChat(bot: ScriptedBot, threadId: string, words: string, steps: object[], behavior?: "allow" | "deny"): Promise<void> {
+  const key = `${words}-${bot.id}`;
   bots.script(bot, { key, match: [words], timeoutMs: 60_000, steps, reply: "Fine." });
-  await api("POST", `bots/${bot.id}/messages`, { threadId: task.threadId, text: words });
-  if (steps.length) await answer(await openCard(bot), { behavior: "deny" });
+  await api("POST", `bots/${bot.id}/messages`, { threadId, text: words });
+  if (behavior) await answer(await openCard(bot), behavior === "deny" ? { behavior } : {});
   await soon(() => bots.ran(key)).toEqual(1);
   await bots.settled(bot);
 }
@@ -377,4 +383,62 @@ it("wakes the bot every time for an error that has nothing to do with the step r
   mails = ["Odd one"];
   for (let times = 0; times < 2; times++) await runNow(watch);
   expect(wakes(watch)).toEqual(Array(2).fill(expect.stringContaining("That mail has no order number")));
+}, 180_000);
+
+async function onceAllowed(name: string) {
+  await modeIs("auto");
+  await forgetRules();
+  secondAi("allow");
+  const log = join(folder, `${name}.txt`), command = `echo again >> ${log}`;
+  const step = { tool: "run_command", arguments: { device: "laptop", command }, anyOutcome: true };
+  const watch = await schedule(`${onLaptop(command)};`, [step]);
+  expect(watch.routine, watch.told).toBeDefined();
+  secondAi("block");
+  return { watch, step, runs: () => readFileSync(log, "utf8").split("\n").filter(Boolean).length };
+}
+const allowsUnder = (rule: string) => writeFileSync(answers, JSON.stringify({ neverAskRules: JSON.stringify({ decision: "allow", why: SHARED_WHY, rule: null, matchedRule: rule }) }));
+const neverAsk = (rule: string) => api("PATCH", "config", { permissions: { rules: { askFirst: [], neverAsk: [rule] } } });
+
+it("asks no more about a step the person said no to once they add a Never ask rule for it", async () => {
+  const { watch, step, runs } = await onceAllowed("ruled");
+  const chat = await inAnotherChat(watch.bot, "RULE-IT-NOW", blockedThenAsked(step)), before = runs();
+  await neverAsk("Adding to that log");
+  allowsUnder("Adding to that log");
+  expect(await runNow(watch)).toMatchObject(quiet);
+  expect(runs()).toBe(before + 1);
+  await inChat(watch.bot, chat, "ONCE-MORE-PLEASE", [step]);
+  expect(runs()).toBe(before + 2);
+  expect(wakes(watch)).toEqual([]);
+  await forgetRules();
+}, 180_000);
+
+it("goes by the answer the person gave last, not by the card shown last", async () => {
+  const { watch, step, runs } = await onceAllowed("crossed"), { bot } = watch, open: Array<{ threadId: string; card: OptionCardData }> = [];
+  for (const words of ["FIRST-CARD-NOW", "SECOND-CARD-NOW"]) {
+    const { threadId } = (await api("POST", `bots/${bot.id}/tasks`, { title: words })).task;
+    bots.script(bot, { key: `${words}-${bot.id}`, match: [words], timeoutMs: 60_000, steps: blockedThenAsked(step), reply: "Fine." });
+    await api("POST", `bots/${bot.id}/messages`, { threadId, text: words });
+    const waiting = async () => (await bots.messages(desk(), threadId)).flatMap(({ card }) => card?.requestId && !card.answered ? [card] : []);
+    await soon(async () => (await waiting()).length).toEqual(1);
+    open.push({ threadId, card: (await waiting())[0]! });
+  }
+  await answer(open[1]!);
+  await soon(() => bots.ran(`SECOND-CARD-NOW-${bot.id}`)).toEqual(1);
+  await answer(open[0]!, { behavior: "deny" });
+  await bots.settled(bot);
+  const before = runs();
+  await runNow(watch);
+  expect(runs()).toBe(before);
+  expect(wakes(watch)).toEqual([expect.stringContaining("the person already said no to")]);
+}, 180_000);
+
+it("runs after a newer yes also once the chat with the older no is the main one again", async () => {
+  const { watch, step, runs } = await onceAllowed("returned"), { bot } = watch;
+  const saidNoIn = await inAnotherChat(bot, "SAY-NO-NOW", blockedThenAsked(step));
+  await inAnotherChat(bot, "SAY-YES-NOW", blockedThenAsked(step), "allow");
+  await api("PATCH", `bots/${bot.id}`, { mainThreadChoice: saidNoIn });
+  const before = runs();
+  expect(await runNow(watch)).toMatchObject(quiet);
+  expect(runs()).toBe(before + 1);
+  expect(wakes(watch)).toEqual([]);
 }, 180_000);

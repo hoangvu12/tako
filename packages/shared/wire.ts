@@ -702,7 +702,7 @@ export function nextOpenThread<T extends OpenThreadCandidate>(tasks: readonly T[
 
 export interface OptionCardData extends WaitCardField, PurchaseCardField, EmailCardField, MessageCardField, ScriptListCardField, CardRuleField {
   /** calls: one per outbound call the card covers, in subtitle order. purchase: it buys, books, subscribes or moves money. */
-  outboundRequest?: { tool: string; app: string | null; calls?: Array<{ app: string | null; label: string }>; purchase?: true }; /** A card asking to send: `key` hashes exactly what would go out (packages/shared/declined-sends.ts), never the content; `declined`: the person said no, so the same send is refused in this chat until they ask again. */ send?: { key: string; alsoAbout?: string[]; declined?: true };
+  outboundRequest?: { tool: string; app: string | null; calls?: Array<{ app: string | null; label: string }>; purchase?: true }; /** A card asking to send: `key` hashes exactly what would go out (packages/shared/declined-sends.ts), never the content; `declined`: the person said no, so the same send is refused in this chat until they ask again. */ send?: { key: string; alsoAbout?: string[]; declined?: true; answer?: { at: number; neverAsk: string[] } };
   /** @deprecated team memory is retired; only older messages carry this. */
   teamMemoryRequest?: { section: string; entryId: string; kind: string; revision?: string };
   title: string;

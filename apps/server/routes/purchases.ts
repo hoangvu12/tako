@@ -15,7 +15,7 @@ export interface PurchaseRouteDeps {
   bot(id: string): OutboundHoldBot | undefined;
   mode(botId: string, threadId: string): TurnMode;
   decide(bot: OutboundHoldBot, threadId: string, step: Step): Promise<StepDecision>;
-  refusedBeforeInSchedule(bot: OutboundHoldBot, threadId: string, step: Step): EarlierRefusal | undefined;
+  refusedBeforeInSchedule(bot: OutboundHoldBot, threadId: string, step: Step): Promise<EarlierRefusal | undefined>;
 }
 
 export interface PurchaseRouteContext {
@@ -45,7 +45,7 @@ export function createPurchaseRoutes(deps: PurchaseRouteDeps) {
     const step: Step = { kind: "buy", tool: CONFIRM_PURCHASE_TOOL, target: summary.merchant, input: summary };
     const decide = async (): Promise<StepDecision> => {
       if (!script?.alone) return deps.decide(bot, threadId, step);
-      const before = deps.refusedBeforeInSchedule(bot, threadId, step);
+      const before = await deps.refusedBeforeInSchedule(bot, threadId, step);
       if (before) script.refusals.push(before);
       return { outcome: "refused", text: before?.text ?? script.needsYes() };
     };

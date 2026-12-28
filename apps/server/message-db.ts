@@ -5,7 +5,7 @@ import { DatabaseSync, type StatementSync } from "node:sqlite";
 
 import { DATA_DIR } from "./config.ts";
 import { peerProvenanceAuthor, type WorkOrigin } from "./peer-provenance.ts";
-import type { ResolvedSender, SteerQueueReason } from "../../packages/shared/wire.ts";
+import type { OptionCardData, ResolvedSender, SteerQueueReason } from "../../packages/shared/wire.ts";
 import type { Message } from "./store.ts";
 import type { UsageTrigger } from "./usage-ledger.ts";
 import { openCardRowsIn, WORK_KINDS } from "./open-card-rows.ts";
@@ -672,12 +672,11 @@ export function optionCardsForTools(tools: readonly string[]): Array<{ threadId:
   return rows.map((row) => ({ threadId: row.thread_id, messageId: row.id }));
 }
 
-export function answeredCardsAbout(stepKey: string): Array<{ threadId: string; at: number; saidNo: boolean }> {
+export function cardsAbout(stepKey: string): Array<{ threadId: string; at: number; card: OptionCardData }> {
   const rows = db().prepare(
-    `SELECT thread_id AS threadId, at, json_extract(json, '$.card.send.declined') AS declined FROM messages INDEXED BY messages_work_at WHERE ${WORK_KINDS} AND kind = 'options' ` +
-    "AND instr(json, ?) > 0 AND (json_extract(json, '$.card.send.declined') = 1 OR json_extract(json, '$.card.answered') = 'allow') ORDER BY at DESC",
-  ).all(stepKey) as Array<{ threadId: string; at: number; declined: number | null }>;
-  return rows.map(({ declined, ...row }) => ({ ...row, saidNo: declined === 1 }));
+    `SELECT thread_id AS threadId, at, json_extract(json, '$.card') AS card FROM messages INDEXED BY messages_work_at WHERE ${WORK_KINDS} AND kind = 'options' AND instr(json, ?) > 0`,
+  ).all(stepKey) as Array<{ threadId: string; at: number; card: string }>;
+  return rows.map(({ card, ...row }) => ({ ...row, card: JSON.parse(card) as OptionCardData }));
 }
 
 export function threadsWithSuggestion(kind: string, text: string): string[] {

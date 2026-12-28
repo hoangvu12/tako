@@ -6,10 +6,10 @@ export const DECLINED_BEFORE = "Tako did not send this: the person already said 
 
 const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
-const canonical = (value: unknown): unknown => typeof value === "string" ? value.replace(/\s+/g, " ").trim().toLowerCase()
-  : Array.isArray(value) ? value.map(canonical)
+const canonical = (value: unknown, keepsCase = false): unknown => typeof value === "string" ? (keepsCase ? value : value.toLowerCase()).replace(/\s+/g, " ").trim()
+  : Array.isArray(value) ? value.map((one) => canonical(one, keepsCase))
   : isRecord(value) ? Object.fromEntries(Object.keys(value).sort().flatMap((key) => {
-    const part = canonical(value[key]);
+    const part = canonical(value[key], keepsCase);
     return part === "" || part === null || part === undefined ? [] : [[key, part]];
   }))
   : value;
@@ -21,9 +21,9 @@ export function sentTool(tool: string, args: unknown): { tool: string; args: unk
   return { tool: bare, args };
 }
 
-/** What sends would put out, as a hash: the same tools with the same arguments, ignoring case, spacing and empty fields. */
-export function sendKey(calls: ReadonlyArray<{ slug: string; arguments?: unknown }>): string {
-  const parts = calls.map((call) => { const sent = sentTool(call.slug, call.arguments); return [sent.tool, canonical(sent.args ?? null)]; });
+/** What sends would put out, as a hash: the same tools with the same arguments, ignoring spacing, empty fields and, unless kept, case. */
+export function sendKey(calls: ReadonlyArray<{ slug: string; arguments?: unknown }>, { keepsCase } = { keepsCase: false }): string {
+  const parts = calls.map((call) => { const sent = sentTool(call.slug, call.arguments); return [sent.tool, canonical(sent.args ?? null, keepsCase)]; });
   return createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 24);
 }
 
@@ -33,11 +33,17 @@ export function outboundSendKey(tool: string, args: unknown): string | undefined
   return isOutboundTool(sent.tool) || isOutboundTool(tool) || sent.tool === "message_person" ? sendKey([{ slug: sent.tool, arguments: sent.args }]) : undefined;
 }
 
+export interface AnswerableCard {
+  answered?: string;
+  expired?: boolean;
+  send?: { key: string; alsoAbout?: string[]; declined?: true; answer?: { at: number; neverAsk: string[] } };
+}
+
 export interface SendRow {
   role: string;
   kind: string;
   text?: string;
-  card?: { send?: { key: string; alsoAbout?: string[]; declined?: true } };
+  card?: AnswerableCard;
   peerAsk?: unknown;
   fromApp?: unknown;
   relayed?: unknown;
@@ -50,6 +56,21 @@ export const writtenByPerson = (row: SendRow): boolean =>
   row.role === "user" && !row.peerAsk && !row.fromApp && !row.relayed && !row.aside && !row.reaction && !row.routineStart;
 
 export const asksAbout = (send: NonNullable<SendRow["card"]>["send"], key: string): boolean => send?.key === key || send?.alsoAbout?.includes(key) === true;
+
+export type CardAnswer = "yes" | "no" | "none in time";
+
+export function answerOn(card: AnswerableCard | undefined): CardAnswer | undefined {
+  if (!card?.send) return undefined;
+  if (card.send.declined) return "no";
+  if (card.expired) return "none in time";
+  return card.answered === "allow" ? "yes" : undefined;
+}
+
+export function withAnswerKept<Card extends AnswerableCard>(card: Card, before: AnswerableCard | undefined, now: { at: number; neverAsk: string[] }): Card {
+  const answer = answerOn(card);
+  if (!answer) return card;
+  return { ...card, send: { ...card.send!, answer: answer === answerOn(before) ? before!.send!.answer : now } };
+}
 
 export type SendDecline = "refused-until-person-writes" | "needs-new-card";
 

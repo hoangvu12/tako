@@ -35,6 +35,7 @@ import type {
 } from "../../packages/shared/wire.ts";
 import { taskCountsAsBotUnread } from "./bot-unread.ts";
 import { mainThread, staysLastAsked } from "./main-thread.ts";
+import { withAnswerKept } from "../../packages/shared/declined-sends.ts";
 import { apartThread, betweenBots, movesThreadToTop, nextOpenThread, type BotMovedTo } from "../../packages/shared/wire.ts";
 import { parseConnectorTools } from "./connector-tools.ts";
 import { sameModelSelection } from "../../packages/shared/thread-model.ts";
@@ -782,7 +783,8 @@ export class Store {
     const t = this.thread(threadId);
     const idx = t.messages.findIndex((m) => m.id === messageId);
     if (idx === -1) return null;
-    const merged = { ...t.messages[idx], ...patch, card: patch.card ?? t.messages[idx].card };
+    const shown = t.messages[idx].card;
+    const merged = { ...t.messages[idx], ...patch, card: patch.card ? withAnswerKept(patch.card, shown, { at: Date.now(), neverAsk: this.neverAskRules() }) : shown };
     const next = "text" in patch || "attachments" in patch ? withMediaSizes(merged) : merged;
     // Persist before memory: a failed write must not mark a card answered that a restart shows pending.
     let applied = false;
@@ -794,6 +796,8 @@ export class Store {
     this.emit({ type: "message.patch", threadId, message: next });
     return next;
   }
+
+  neverAskRules: () => string[] = () => [];
 
   hostThreads(hosted: HostedThreads): void {
     this.hosted = hosted;

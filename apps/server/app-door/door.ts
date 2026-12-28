@@ -60,7 +60,7 @@ export interface AppDoorDeps {
   recordUnasked: RecordUnasked;
   decideStep(bot: DoorBot, threadId: string, step: Step, script?: SavedScript): Promise<StepDecision>;
   declinedStep(bot: DoorBot, threadId: string, step: Step): SendDecline | undefined;
-  refusedBeforeInSchedule(bot: DoorBot, threadId: string, step: Step): EarlierRefusal | undefined;
+  refusedBeforeInSchedule(bot: DoorBot, threadId: string, step: Step): Promise<EarlierRefusal | undefined>;
   decide(row: Omit<DecisionRow, "at">): void;
   files: {
     read(botId: string, threadId: string, paths: string[]): { files: AppFile[]; attachments: Attachment[] } | string;
@@ -222,7 +222,7 @@ export function createAppDoor(deps: AppDoorDeps) {
       return script ? script.decided(deciding, onceForScript) : deciding;
     };
     if (script?.alone && buysWithApp(call) && (mode === "auto" || mode === "supervised")) {
-      const before = deps.refusedBeforeInSchedule(bot, turn.threadId, step);
+      const before = await deps.refusedBeforeInSchedule(bot, turn.threadId, step);
       if (before) script.refusals.push(before);
       return { text: before?.text ?? script.needsYes() };
     }

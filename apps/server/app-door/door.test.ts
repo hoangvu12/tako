@@ -64,7 +64,7 @@ function world({ bot: given, accounts: connected = EVERY, choices = { defaults: 
   const requests = new OutboundRequestService();
   const store = {
     appendMessage: (threadId: string, message: { card: Card }) => {
-      const row = { ...message, id: `m${rows.length + 1}` };
+      const row = { ...message, id: `m${rows.length + 1}`, at: rows.length + 1 };
       rows.push(row as never);
       cards.push({ ...message.card, id: row.id });
       const said = person(message.card);
@@ -86,11 +86,11 @@ function world({ bot: given, accounts: connected = EVERY, choices = { defaults: 
   const permissions = createDecide({
     reviewer: () => ({ model: "fake", review: async () => { checks.push(1); return JSON.stringify(await secondAi?.()); } }),
     around: () => ({ conversation: [{ by: "person", text: "Tidy my notes." }], startedBy: "person", readOutsideTextSincePersonWrote: false }),
-    rows: () => rows as never, lastAnswer: () => undefined, rules: () => ({ askFirst: [], neverAsk: [] }), modeNow: () => mode, language: () => language, log: decide, limitMs: 200, scriptYeses: createScriptYeses(join(dataDir, "script-yeses.json")), blocks, folder: () => dataDir,
+    rows: () => rows as never, wordsInOtherChats: () => [], rules: () => ({ askFirst: [], neverAsk: [] }), modeNow: () => mode, language: () => language, log: decide, limitMs: 200, scriptYeses: createScriptYeses(join(dataDir, "script-yeses.json")), blocks, folder: () => dataDir,
   });
   const door = createAppDoor({
     decideStep: (bot, threadId, step) => permissions.decide({ bot, threadId, mode }, step),
-    declinedStep: (_bot, threadId, step) => permissions.declined({ threadId, mode }, step),
+    declinedStep: (bot, threadId, step) => permissions.declined({ bot, threadId, mode }, step),
     refusedBeforeInSchedule: (bot, threadId, step) => permissions.refusedBeforeInSchedule({ bot, threadId, mode }, step),
     actions: apps.actions, accounts: home.accounts, bot: () => state.bot, choices: () => choices,
     mode: () => mode, testRun: () => testRun, unattended: fence, hold,
@@ -250,7 +250,7 @@ describe("a bot on Auto", () => {
     await callAsked("notes", "delete_note", { id: "n1" });
     expect(text(await call("notes", "delete_note", { id: "n1" }))).toContain("already said no");
     expect(cards).toHaveLength(1);
-    rows.push({ id: "said", role: "user", kind: "text", text: "Go on then." } as never);
+    rows.push({ id: "said", at: rows.length + 1, role: "user", kind: "text", text: "Go on then." } as never);
     expect(await call("notes", "delete_note", { id: "n1" })).toMatchObject({ ok: true });
     expect(cards[1]!.held).toBe("You said no to this before, so it asks you again.");
     expect(ran()).toEqual(["notes/delete_note"]);

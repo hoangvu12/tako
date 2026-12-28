@@ -36,7 +36,7 @@ import { signInOutcome, signInResumePrompt, signInWaits } from "../../packages/s
 import { createSignInSettle, lineSettlesSignIn } from "./host/sign-in-settle.ts"; import { createPersonLanguages, THIS_COMPUTER } from "./host/person-languages.ts"; import "./server-line-packs.ts"; import { conversationLanguage, serverLine, setConversationLanguage } from "./server-lines.ts";
 import { approvalHeldNote, approvalHeldReason, autoVerdict, type AutoVerdict, deliverFullAccessApproval, undeliveredApprovalTool } from "./auto-approve.ts"; import { changesOwnChatFile, changesOwnWork, readsOwnFiles } from "./own-file-reads.ts"; import { toolKind } from "../../packages/shared/kinds-of.ts";
 import { createAroundTheStep } from "./permissions/around-the-step.ts";
-import { createBlockedSteps } from "./permissions/blocked-steps.ts"; import { createBlockedStepRoute } from "./permissions/blocked-steps-route.ts"; import { botAskedFor, createDecide, type DecidingTurn, type SavedScript, type Step, type StepCard } from "./permissions/decide.ts";
+import { createBlockedSteps } from "./permissions/blocked-steps.ts"; import { createBlockedStepRoute } from "./permissions/blocked-steps-route.ts"; import { botAskedFor, createDecide, type DecidingTurn, type SavedScript, type Step, type StepCard, wordOn } from "./permissions/decide.ts";
 import { createScriptYeses } from "./permissions/script-yeses.ts";
 import { ASKED_WHEN_OTHERS_WORDS_LEAD, browserStep, computerStep, engineStep, ownersNamedIn, ownToolStep, withNames } from "./permissions/steps.ts"; import { ACTION_KINDS, type ActionKind } from "../../packages/shared/action-kinds.ts"; import { JOB_TOOL } from "./drivers/agents-job-tools.ts";
 import { createCardRules, createPermissionRulesRoute, type SavedRules } from "./permissions/rules.ts"; import { rulesOf } from "../../packages/shared/permission-rules.ts";
@@ -165,7 +165,7 @@ import { createGoalCards } from "./host/goal-cards.ts";
 import { createOneOnOneGoals } from "./host/one-on-one-goals.ts";
 
 import { BUILT_IN_DRIVERS } from "./drivers/builtIn.ts";
-import { answeredCardsAbout, openAppCards, openCardRows, readCommandReceipt, readMessageText, recentMessages, closeMessageSearch, closeMessageDb, chatFollowups, cancelledChatFollowup, settleChatFollowups, threadsReferencing, logNotification, recentNotificationLog,threadsWithCardsSince, runningCompactionMessages, workingDesignCards, designCards } from "./message-db.ts"; import { createDesigns } from "./designs/host.ts"; import { createPastChats } from "./host/past-chats-host.ts"; import { createOtherBotChats, cutToRead } from "./host/other-bot-chats.ts"; import { searchOwnMessages } from "./own-message-search.ts";
+import { cardsAbout, openAppCards, openCardRows, readCommandReceipt, readMessageText, recentMessages, closeMessageSearch, closeMessageDb, chatFollowups, cancelledChatFollowup, settleChatFollowups, threadsReferencing, logNotification, recentNotificationLog,threadsWithCardsSince, runningCompactionMessages, workingDesignCards, designCards } from "./message-db.ts"; import { createDesigns } from "./designs/host.ts"; import { createPastChats } from "./host/past-chats-host.ts"; import { createOtherBotChats, cutToRead } from "./host/other-bot-chats.ts"; import { searchOwnMessages } from "./own-message-search.ts";
 import { parseSince, parseUntil } from "./recent-work.ts";
 import { createFailureNotices } from "./host/failure-notices.ts";
 import { createHandoffTicks } from "./handoff-ticks.ts"; import { IDLE_HTTP_SERVER } from "./due-timer.ts";
@@ -3198,6 +3198,7 @@ const savedRules: SavedRules = {
   read: () => rulesOf(cfg.permissions?.rules),
   save: (rules) => { saveConfig({ permissions: { rules } }); cfg.permissions = { ...cfg.permissions, rules }; broadcast({ kind: "config", ...configStatus() }); },
 };
+store.neverAskRules = () => savedRules.read().neverAsk;
 const cardRules = createCardRules({ saved: savedRules, store, ruleTakenBack: () => permissions.ruleTakenBack() });
 const aroundTheStep = createAroundTheStep({
   path: (threadId) => store.activePath(threadId), activeRun: activeRoutineRunForThread, outsideDriven: outsideDrivenThread,
@@ -3212,7 +3213,7 @@ const scriptYeses = createScriptYeses(join(DATA_DIR, "script-yeses.json"));
 const blockedSteps = createBlockedSteps(); const permissions = createDecide({
   scriptYeses, blocks: blockedSteps, folder: ({ bot, threadId }) => store.taskByThread(bot.id, threadId)?.cwd ?? store.bot(bot.id)?.cwd ?? workspaceDir(bot.id),
   reviewer: sideJobs.permissionReviewer, rules: savedRules.read, around: aroundTheStep, modeNow: ({ bot, threadId }) => turnMode(bot, threadId),
-  rows: (threadId) => store.activePath(threadId), lastAnswer: (botId, key) => answeredCardsAbout(key).find(({ threadId }) => store.botByThread(threadId)?.id === botId), language: threadLanguage, log: (row) => appendDecision(DATA_DIR, { ...row, unattended: isUnattended(row.botId, row.threadId) || undefined }),
+  rows: (threadId) => store.activePath(threadId), wordsInOtherChats: (botId, threadId, key) => cardsAbout(key).flatMap((row) => row.threadId !== threadId && store.botByThread(row.threadId)?.id === botId ? wordOn(row, row.threadId, key) : []), language: threadLanguage, log: (row) => appendDecision(DATA_DIR, { ...row, unattended: isUnattended(row.botId, row.threadId) || undefined }),
 });
 bus.subscribe((event: RuntimeEvent) => { if (event.type === "turn.completed") permissions.turnEnded(event.threadId); });
 const stepGate = createStepGate({ decide: permissions.decide, showCard: ({ bot, threadId }, card, ended) => askFirst(approvalBus, store.bot(bot.id)!, threadId, card, ended) });
@@ -7349,7 +7350,7 @@ const refusedBeforeInSchedule = (bot: DecidingTurn["bot"], threadId: string, ste
 const appsHost = createAppsHost({
   dataDir: DATA_DIR, harnessUrl: `http://127.0.0.1:${PORT}`, actions: appActions, accounts: appAccounts, store, hold: outboundHold, requests: outboundRequests, holdMs: OUTBOUND_HOLD_MS, notify,
   decide: (row) => appendDecision(DATA_DIR, row), bot: botWithLimitsHere, mode: threadMode,
-  decideStep, declinedStep: (bot, threadId, step) => permissions.declined({ threadId, mode: threadMode(bot.id, threadId) }, step), refusedBeforeInSchedule,
+  decideStep, declinedStep: (bot, threadId, step) => permissions.declined({ bot, threadId, mode: threadMode(bot.id, threadId) }, step), refusedBeforeInSchedule,
   testRun: (threadId) => routineGuard.dryRun(routines?.runForThread(threadId) ?? null), unattended: proactive.fence,
   attachableFolders: (botId, threadId) => [join(workspaceDir(botId), "files"), join(TASK_WORKSPACES_DIR, botId, threadId)],
   language: (threadId) => threadLanguage(threadId), waitingThreads: threadsWithOpenCards, resume: maybeResumeConnectors,
