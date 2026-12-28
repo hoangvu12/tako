@@ -112,6 +112,37 @@ it("cancels a bot's reminder from Home right after the bot moved between two oth
   expect(await Promise.all(linked.servers.map((server) => listed(server, "waits", bot.id)))).toEqual([[], [], []]);
 }, 180_000);
 
+it.each([["cancels it", "is slow to list its reminders", false], ["says that it is not cancelled, and why", "is off", true]])("%s, asked to cancel a bot's reminder right after a move while the old device is slow and the new one %s", async (_does, _how, isOff) => {
+  const { bot } = await ok(laptopC, "POST", "bots", { name: "Whimbrel" });
+  writeFileSync(laptopC.planPath, JSON.stringify({ [bot.id]: { script: [{ key: "wait", match: ["Remind me"], steps: [{ tool: "wait_until", arguments: { label: "lunch", kind: "time", minutes: 600 } }], reply: "Done." }] } }));
+  await ok(laptopC, "POST", `bots/${bot.id}/messages`, { text: "Remind me about lunch." });
+  const waitsOf = async (server: LinkedServer, headers = {}) => ((await ok(server, "GET", "waits", undefined, headers)).waits as any[]).filter((wait) => wait.botId === bot.id);
+  await expect.poll(async () => (await waitsOf(deskA)).length, POLL).toBe(1);
+  const [{ id }] = await waitsOf(deskA);
+  await expect.poll(async () => ((await ok(laptopC, "GET", "bots?messages=0")).bots as any[]).find((one) => one.id === bot.id).busy, POLL).toBeFalsy();
+  const [, toLaptop, toDesktop] = linked.wires;
+  const fromHome = (from?: string) => from === deskA.address;
+  const heard = [toLaptop, toDesktop].flatMap((wire) => [
+    wire!.hold(({ route, from }) => route === "app-events" && fromHome(from)),
+    wire!.slowDown(({ route, path, from }) => route.startsWith("app-") && path?.split("?")[0] === "/api/waits" && fromHome(from), 3_000),
+  ]);
+  let answer: Awaited<ReturnType<typeof api>>;
+  try {
+    await ok(laptopC, "POST", `device-moves/${bot.id}`, { deviceId: desktopF.id });
+    await expect.poll(async () => (await ok(laptopC, "GET", `device-moves/${bot.id}`)).move?.state, POLL).toBe("moved");
+    await expect.poll(async () => ((await ok(deskA, "GET", "bots?messages=0")).bots as any[]).find((one) => one.id === bot.id)?.device?.id, POLL).toBe(desktopF.id);
+    if (isOff) await desktopF.stop();
+    answer = await api(deskA, "POST", `waits/${id}/cancel`);
+  } finally {
+    for (const answersAgain of heard) answersAgain();
+    if (isOff) await desktopF.start();
+  }
+  expect(answer).toEqual(isOff
+    ? { status: 503, body: { error: expect.stringMatching(/^desktop-f is offline .*, so nothing was changed\.$/) } }
+    : { status: 200, body: { ok: true } });
+  expect(await waitsOf(desktopF, OWN_ONLY)).toHaveLength(isOff ? 1 : 0);
+}, 180_000);
+
 it("keeps a moving bot in every list, its chat readable and open, however late either device tells Home", async () => {
   const { bot } = await ok(laptopC, "POST", "bots", { name: "Wren" });
   const ids = async (server: LinkedServer) => ((await ok(server, "GET", "bots?messages=0")).bots as any[]).map((one) => one.id);

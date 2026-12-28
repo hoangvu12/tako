@@ -144,7 +144,10 @@ export function createRemoteAutomations(deps: {
       const found = holder(kind, id);
       if (found && kind !== "wait") return found;
       const asked = await Promise.all(onlineOrHolding().map(async (device) => ({ device, answer: await deps.reads.now<Lists>(device, LIST_OF[kind], learnFrom(device.id)) })));
-      return holder(kind, id) ?? { notAsked: asked.filter(({ answer }) => !answer).map(({ device }) => device) };
+      const silent = asked.filter(({ answer }) => !answer).map(({ device }) => device);
+      const listing = holder(kind, id);
+      const lastKnownWait = kind === "wait" && (!listing || silent.some((device) => device.id === listing)) ? linked(known).map(([, rows]) => rows.wait.get(id)).find(Boolean) : undefined;
+      return (lastKnownWait && deps.botOwner(String(lastKnownWait.botId))) ?? listing ?? { notAsked: silent };
     },
     async sync(deviceId: string): Promise<void> {
       const learn = learnFrom(deviceId);
