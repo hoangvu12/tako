@@ -6,11 +6,11 @@ import { CheckboxRow } from "@/components/atoms/Checkbox";
 import { RadioGroup, RadioRow } from "@/components/atoms/Radio";
 import { Dialog } from "@/components/molecules/Dialog";
 import { DRAWER_CARD } from "@/components/molecules/drawer-look";
+import { NavRow } from "@/components/molecules/Row";
 import { WindowPresence } from "@/components/molecules/Window";
 import { Check } from "@/icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { SettingsRow } from "@/mobile/sheets/SettingsRow";
 import { useStorePart } from "@/state/store-part";
 
 const ROW = "flex min-h-13 w-full items-center gap-3 bg-menu px-4 py-2.5 text-base font-medium leading-[22px] text-ink";
@@ -27,7 +27,7 @@ export function WhoCanUse(props: WhoCanUseProps) {
   const [isChoosing, setIsChoosing] = useState(false);
   const names = value === "all" ? t("settings.logins.allBots") : choices.filter(({ id }) => value.includes(id)).map(({ name }) => name).join(", ");
   return <>
-    <SettingsRow label={t("settings.logins.whoCanUse")} value={names || t("settings.logins.onlyThese")} onClick={disabled ? undefined : () => setIsChoosing(true)} chevron />
+    <NavRow title={t("settings.logins.whoCanUse")} value={names || t("settings.logins.onlyThese")} disabled={disabled} onClick={() => setIsChoosing(true)} />
     <WindowPresence>{isChoosing && <WhoCanUseDialog key="who" {...props} onClose={() => setIsChoosing(false)} />}</WindowPresence>
   </>;
 }

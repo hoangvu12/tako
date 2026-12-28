@@ -55,15 +55,15 @@ export function Unreachable({ record, others, attempts, trying, refused = false,
       </>}>
         <h1 className={HEADLINE}>{t("mobile.unreachable.title", { name: record.label })}</h1>
         <p className={LINE}>{t(refused ? "mobile.refused.body" : "mobile.unreachable.body")}</p>
-        <p role="status" className="mt-4 flex min-h-6 items-center justify-center gap-2 text-[15px] font-medium text-ink-secondary">
+        <p role="status" className="mt-4 flex min-h-6 items-center justify-center gap-2 text-lead font-medium text-ink-secondary">
           {trying ? <><LoadingMascot size={22} />{t("mobile.unreachable.trying")}</> : t("mobile.unreachable.next", { seconds: left })}
         </p>
         {others.length > 0 && (
           <div className="mt-8 w-full max-w-[320px] text-left">
-            <p className="px-1 pb-2 text-[15px] font-semibold text-ink-secondary">{t("mobile.unreachable.others")}</p>
-            <div className="overflow-hidden rounded-[18px] bg-ink/[0.05]">
+            <p className="px-1 pb-2 text-lead font-semibold text-ink-secondary">{t("mobile.unreachable.others")}</p>
+            <div className="overflow-hidden rounded-card bg-ink/[0.05]">
               {others.map((other) => (
-                <Pressable key={other.id} onClick={() => onSwitch(other.id)} className="mobile-row flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left text-[17px] font-semibold text-ink">
+                <Pressable key={other.id} onClick={() => onSwitch(other.id)} className="mobile-row flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left text-title font-semibold text-ink">
                   <span className="min-w-0 flex-1 truncate">{other.label}</span>
                   <ChevronRight aria-hidden size={18} className="shrink-0 text-ink-tertiary" />
                 </Pressable>

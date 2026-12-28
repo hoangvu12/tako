@@ -36,10 +36,12 @@ export function RowMark({ children }: { children: ReactNode }) {
 
 type RowGlyph = GlyphIcon | IconName;
 
+const rowIconCls = "size-(--row-icon,15px)";
+
 export function RowIcon({ icon: Glyph }: { icon: RowGlyph }) {
   return (
     <span className="flex h-6 w-(--row-mark,24px) shrink-0 items-center justify-center rounded-md text-ink-secondary" aria-hidden="true">
-      {typeof Glyph === "string" ? <Icon name={Glyph} size={15} /> : <Glyph size={15} />}
+      {typeof Glyph === "string" ? <Icon name={Glyph} size={15} className={rowIconCls} /> : <Glyph size={15} className={rowIconCls} />}
     </span>
   );
 }

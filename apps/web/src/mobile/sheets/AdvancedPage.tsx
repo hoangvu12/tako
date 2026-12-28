@@ -1,40 +1,38 @@
-import { useState, type ReactNode } from "react";
-import { Bot, Bug, ChartColumn, Hourglass, Layers, ListChecks, SlidersHorizontal, SquareTerminal, Sparkles, Square, Timer } from "../../icons";
+import { useState } from "react";
+import { Bot, Bug, ChartColumn, Hourglass, Layers, ListChecks, SlidersHorizontal, SquareTerminal, Sparkles, Square, Timer, type GlyphIcon } from "../../icons";
 import { t } from "@/lib/i18n";
-import { Fold } from "@/components/molecules/Fold";
+import { SwitchRow } from "@/components/molecules/ControlRows";
+import { FoldRow } from "@/components/molecules/Fold";
+import { RowIcon } from "@/components/molecules/Row";
+import { Card, PanelSections } from "@/components/molecules/RowGroup";
 import { useAdvancedSwitches } from "@/components/organisms/settings/AdvancedSettings";
 import type { AdvancedFeatureKey } from "../../../../../packages/shared/advanced-features";
 import { Sheet } from "../Sheet";
-import { SettingsRow, SettingsSection, SettingsSwitch } from "./SettingsRow";
 
-const ICONS: Partial<Record<AdvancedFeatureKey, ReactNode>> = {
-  advancedSteps: <Layers />, threadSteps: <Bot />, advancedModelName: <Sparkles />, advancedTurnUsage: <ChartColumn />, advancedTurnTiming: <Timer />,
-  advancedStopStep: <Square />, advancedStopInComposer: <Hourglass />, advancedTrace: <Bug />, acpPlanLines: <ListChecks />, oneControlTool: <Timer />,
+const ICONS: Partial<Record<AdvancedFeatureKey, GlyphIcon>> = {
+  advancedSteps: Layers, threadSteps: Bot, advancedModelName: Sparkles, advancedTurnUsage: ChartColumn, advancedTurnTiming: Timer,
+  advancedStopStep: Square, advancedStopInComposer: Hourglass, advancedTrace: Bug, acpPlanLines: ListChecks, oneControlTool: Timer,
 };
 
 export function AdvancedPage({ onClose }: { onClose: () => void }) {
   const { error, master, toggleMaster, groups } = useAdvancedSwitches();
   const [developerOpen, setDeveloperOpen] = useState(false);
   const switches = (group: (typeof groups)[number]) => group.rows.map((row) => (
-    <SettingsSwitch key={row.key} icon={ICONS[row.key]} label={row.title} detail={row.hint} checked={row.on}
-      onChange={row.toggle} data-advanced-switch={row.key} />
+    <SwitchRow wholeRow key={row.key} icon={ICONS[row.key]} title={row.title} hint={row.hint} checked={row.on} onChange={row.toggle} data-advanced-switch={row.key} />
   ));
   return (
     <Sheet open onClose={onClose} title={t("settings.pane.advanced")}>
-      <div className="flex flex-col pb-6">
-        <SettingsSection card hint={error ? <span role="alert" className="text-danger">{error}</span> : undefined}>
-          <SettingsSwitch icon={<SlidersHorizontal />} label={t("settings.advancedMode.title")} detail={t("settings.advancedMode.subtitle")}
+      <PanelSections className="gap-7 px-4 pb-6">
+        <Card footnote={error && <span role="alert" className="text-danger">{error}</span>}>
+          <SwitchRow wholeRow icon={SlidersHorizontal} title={t("settings.advancedMode.title")} hint={t("settings.advancedMode.subtitle")}
             checked={master} onChange={toggleMaster} data-advanced-switch="advancedMode" />
-        </SettingsSection>
+        </Card>
         {groups.map((group) => group.id === "developer" ? (
-          <SettingsSection key={group.id} card>
-            <SettingsRow icon={<SquareTerminal />} label={group.label} expanded={developerOpen} onClick={() => setDeveloperOpen(!developerOpen)} />
-            <Fold open={developerOpen} keepMounted className="-mt-[2px] bg-transparent!">
-              <div className="flex flex-col gap-[2px] pt-[2px] *:bg-menu">{switches(group)}</div>
-            </Fold>
-          </SettingsSection>
-        ) : <SettingsSection key={group.id} card title={group.label}>{switches(group)}</SettingsSection>)}
-      </div>
+          <Card key={group.id}>
+            <FoldRow title={group.label} leading={<RowIcon icon={SquareTerminal} />} open={developerOpen} onToggle={() => setDeveloperOpen(!developerOpen)} keepMounted>{switches(group)}</FoldRow>
+          </Card>
+        ) : <Card key={group.id} label={group.label}>{switches(group)}</Card>)}
+      </PanelSections>
     </Sheet>
   );
 }

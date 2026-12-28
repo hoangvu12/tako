@@ -4,7 +4,7 @@ import { ChoiceLabel } from "@/components/atoms/ChoiceLabel";
 import { Button } from "@/components/atoms/Button";
 import type { LoginBots, LoginSummary } from "../../../../../../packages/shared/logins";
 import { t } from "@/lib/i18n";
-import { LoginBotPicker } from "./LoginForm";
+import { LoginBotPicker, LoginChoices } from "./LoginForm";
 import type { SavedSecretSummary } from "../../../../../../packages/shared/saved-secrets";
 import { Dialog } from "@/components/molecules/Dialog";
 import { fieldLabelCls } from "@/components/molecules/GrokDialog";
@@ -114,7 +114,7 @@ export function VaultCopyDialog({
             )}
           </div>
         </fieldset>
-        {botsThere.length > 0 && <div data-settings-card="" className="px-2.5 drawer:overflow-hidden drawer:rounded-[16px] drawer:px-0"><LoginBotPicker value={forBots} onChange={setForBots} bots={botsThere} disabled={busy || !!done} /></div>}
+        {botsThere.length > 0 && <LoginChoices><LoginBotPicker value={forBots} onChange={setForBots} bots={botsThere} disabled={busy || !!done} /></LoginChoices>}
         <Problem>{error}</Problem>
         {done && <p role="status" className="m-0 px-2.5 text-small text-ink-secondary" data-vault-copy-done="">{done}</p>}
         <div className={cn("flex justify-end gap-2", DRAWER_STUCK_ACTIONS)}>

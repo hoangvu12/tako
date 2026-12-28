@@ -1,6 +1,6 @@
 import { useEffect, type RefObject } from "react";
 import { prefersReducedMotion } from "./motion";
-import { recedeStyle } from "./Sheet";
+import { recedeStyle } from "./sheet/sheet-slide";
 
 const STILL_FRAMES = 12;
 

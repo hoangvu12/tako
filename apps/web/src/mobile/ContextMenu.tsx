@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { motion } from "motion/react";
+import { Pressable } from "@/components/atoms/Pressable";
 import { Window, WindowPresence } from "@/components/molecules/Window";
 import { cn } from "@/lib/cn";
 import { haptic } from "./haptics";
@@ -13,7 +14,6 @@ export interface ContextAction {
   onSelect: () => void;
 }
 
-/** Telegram iOS opens a held thing's menu here: 120ms still, then a 200ms shrink, then the menu. */
 export const HOLD_MS = holdPress.stillMs + holdPress.shrinkMs;
 export const MOVE_CANCEL = 8;
 
@@ -245,17 +245,16 @@ export function ContextMenu({ open, anchor, preview, actions, label, onClose, re
             >
               <motion.div className="flex items-center" initial="off" animate="on" variants={{ on: { transition: { staggerChildren: feel.stagger, delayChildren: 0.05 } } }}>
                 {reactions.map((reaction) => (
-                  <motion.button
-                    key={reaction.key}
-                    type="button"
-                    aria-label={reaction.label}
-                    aria-pressed={reaction.selected}
-                    variants={glyph}
-                    onClick={() => { haptic("pick"); onClose(); onReact?.(reaction.key); }}
-                    className={cn("flex size-11 items-center justify-center rounded-full text-[26px] leading-none", reaction.selected && "bg-ink/[0.08]")}
-                  >
-                    <span aria-hidden>{reaction.glyph}</span>
-                  </motion.button>
+                  <motion.div key={reaction.key} variants={glyph}>
+                    <Pressable
+                      aria-label={reaction.label}
+                      aria-pressed={reaction.selected}
+                      onClick={() => { haptic("pick"); onClose(); onReact?.(reaction.key); }}
+                      className={cn("flex size-11 items-center justify-center rounded-full text-[26px] leading-none", reaction.selected && "bg-ink/[0.08]")}
+                    >
+                      <span aria-hidden>{reaction.glyph}</span>
+                    </Pressable>
+                  </motion.div>
                 ))}
               </motion.div>
             </motion.div>
@@ -273,18 +272,17 @@ export function ContextMenu({ open, anchor, preview, actions, label, onClose, re
           >
             <motion.div initial="off" animate="on" variants={{ on: { transition: { staggerChildren: feel.stagger, delayChildren: 0.04 } } }}>
               {actions.map((action) => (
-                <motion.button
-                  key={action.key}
-                  type="button"
-                  role="menuitem"
-                  variants={item}
-                  disabled={action.disabled}
-                  onClick={() => { haptic("pick"); onClose(); action.onSelect(); }}
-                  className="mobile-row flex h-[46px] w-full items-center gap-3 px-4 text-left text-[16px] text-ink disabled:opacity-40"
-                >
-                  <span className="min-w-0 flex-1 truncate">{action.label}</span>
-                  {action.icon && <span aria-hidden className="shrink-0 opacity-80">{action.icon}</span>}
-                </motion.button>
+                <motion.div key={action.key} variants={item}>
+                  <Pressable
+                    role="menuitem"
+                    disabled={action.disabled}
+                    onClick={() => { haptic("pick"); onClose(); action.onSelect(); }}
+                    className="mobile-row flex h-[46px] w-full items-center gap-3 px-4 text-left text-[16px] text-ink disabled:opacity-40"
+                  >
+                    <span className="min-w-0 flex-1 truncate">{action.label}</span>
+                    {action.icon && <span aria-hidden className="shrink-0 opacity-80">{action.icon}</span>}
+                  </Pressable>
+                </motion.div>
               ))}
             </motion.div>
           </motion.div>

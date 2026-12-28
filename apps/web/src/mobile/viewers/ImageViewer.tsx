@@ -41,9 +41,9 @@ function Slide({ image, index, width, scale, panX, panY, current, neighbours, on
       {state === "failed" ? (
         <div role="alert" className="flex flex-col items-center gap-3 px-8 text-center text-[rgb(245_245_245/0.72)]">
           <ImageOff size={30} aria-hidden="true" />
-          <span className="text-[15px]">{t("mobile.image.failed")}</span>
+          <span className="text-lead">{t("mobile.image.failed")}</span>
           <Pressable data-viewer-retry="" onClick={() => { setState("loading"); setAttempt((n) => n + 1); }}
-            className="flex min-h-11 items-center gap-2 rounded-full bg-[rgb(245_245_245/0.14)] px-5 text-[15px] font-medium text-[rgb(245_245_245)]">
+            className="flex min-h-11 items-center gap-2 rounded-full bg-[rgb(245_245_245/0.14)] px-5 text-lead font-medium text-[rgb(245_245_245)]">
             <RotateCcw size={16} aria-hidden="true" />{t("chat.retry")}
           </Pressable>
         </div>
@@ -308,7 +308,7 @@ export function ImageViewer({ images, initialIndex, onShow, bridge, onClose }: {
       </div>
       <div data-viewer-controls="" className={cn("viewer-chrome pointer-events-none absolute inset-x-0 top-0 flex items-center gap-3 ps-[calc(var(--m-safe-left)+16px)] pe-[calc(var(--m-safe-right)+16px)] pt-[calc(var(--m-safe-top)+8px)]", chrome ? "opacity-100" : "opacity-0")}>
         <Pressable onClick={() => close()} aria-label={t("attach.close")} className="viewer-key pointer-events-auto"><X size={20} /></Pressable>
-        <span className="min-w-0 flex-1 truncate text-center text-[15px] font-semibold text-[rgb(245_245_245)] tabular-nums">
+        <span className="min-w-0 flex-1 truncate text-center text-lead font-semibold text-[rgb(245_245_245)] tabular-nums">
           {countText ?? ""}
         </span>
         {canShare ? <Pressable onClick={() => void share()} busy={sharing} aria-label={t("mobile.image.share", { name: current.name })} className="viewer-key pointer-events-auto">
@@ -317,7 +317,7 @@ export function ImageViewer({ images, initialIndex, onShow, bridge, onClose }: {
       </div>
       <div className={cn("viewer-chrome pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-3 ps-[calc(var(--m-safe-left)+24px)] pe-[calc(var(--m-safe-right)+24px)] pb-[calc(var(--m-safe-bottom)+16px)]", chrome ? "opacity-100" : "opacity-0")}>
         {images.length > 1 && <div inert={!chrome} className="pointer-events-auto max-w-full text-[rgb(245_245_245)]"><ViewerStrip images={images} index={index} onPick={pick} /></div>}
-        {!STORED_NAME.test(current.name) && <span className="max-w-full truncate text-[13px] text-[rgb(245_245_245/0.66)]">{current.name}</span>}
+        {!STORED_NAME.test(current.name) && <span className="max-w-full truncate text-label text-[rgb(245_245_245/0.66)]">{current.name}</span>}
       </div>
       <ViewerNote show={Boolean(note)} text={note?.text ?? ""} failed={note?.failed} dark />
     </Window>

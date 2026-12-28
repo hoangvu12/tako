@@ -68,7 +68,6 @@ describe("the phone keyboard", () => {
 
   it("keeps a chat resting at its newest row there as the keyboard goes away", () => {
     flushSync(() => root.render(createElement(Shell, { platform: platform(true) })));
-    // a real scroller: its height follows the keyboard's inset and scrollTop is clamped to the range on every read
     const el = list();
     let top = 0;
     const client = () => 800 - (parseFloat(host.querySelector<HTMLElement>(".tako-mobile")!.style.getPropertyValue("--m-kb")) || 0);
@@ -121,7 +120,6 @@ describe("the phone keyboard", () => {
     expect(document.activeElement).toBe(field());
     expect(hideKeyboard).not.toHaveBeenCalled();
 
-    // a gesture that claimed touchmove (such as swipe-to-reply) also keeps the keyboard open
     touch(bubble, "touchstart", 300, 100);
     const claimed = new Event("touchmove", { bubbles: true, cancelable: true }) as Event & { touches: Array<{ clientX: number; clientY: number }> };
     Object.defineProperty(claimed, "touches", { value: [{ clientX: 112, clientY: 300 }] });

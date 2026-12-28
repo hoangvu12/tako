@@ -273,7 +273,7 @@ describe("the live desktop", () => {
     const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
     const desktop = () => fixture.attempts.at(-1)!.events;
     const copies = (text: string, on = desktop()) => act(async () => on.clipboard!(text));
-    const pressCopy = () => act(async () => { document.querySelector<HTMLElement>("[data-takeover-clipboard]")!.click(); });
+    const pressCopy = () => act(async () => { document.querySelector<HTMLElement>("[data-takeover-glass='clipboard']")!.click(); });
     const seen = () => [document.querySelector("[data-takeover-toast]")?.textContent, onPhone];
     beforeEach(async () => {
       vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);

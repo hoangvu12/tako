@@ -1,8 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { motion, useMotionValue, useTransform, type MotionValue } from "motion/react";
+import { motion, useMotionValue, useTransform } from "motion/react";
 import { TranscriptStaging } from "@/components/organisms/chat/transcript-staging";
 import { wakeSystemControls } from "@/lib/system-control";
 import { canScroll, ownsDrag, useDrag } from "./gesture";
+import { playLayers, type SlidePath, type SlideRun } from "./layer-slide";
 import { replyRowAt } from "./swipe-reply";
 import { prefersReducedMotion, settleTo, sheetNav, springPath, system } from "./motion";
 import { PlatformContext } from "./platform";
@@ -22,29 +23,23 @@ function readSafeTop(el: HTMLElement): number {
   return height;
 }
 
-/** Parallax of the page underneath, as a share of the width: UIKit's navigation push moves it a third as far. */
 const UNDER_SHIFT = 0.3;
 
-/** UIKit's interactive pop, as Telegram iOS reads it off UIKitCore: a released page goes back when where it would be
- * 0.35 s on at the finger's speed is past 187.5pt, or half a narrower screen. */
+const UIKIT_POP_LOOKAHEAD_S = 0.35;
+const UIKIT_POP_DISTANCE = 187.5;
+
 export function finishesBack(position: number, velocity: number, width: number): boolean {
-  return position + velocity * 0.35 > Math.min(187.5, width / 2);
+  return position + velocity * UIKIT_POP_LOOKAHEAD_S > Math.min(UIKIT_POP_DISTANCE, width / 2);
 }
+
 const NAV = { stiffness: system.stiffness, damping: system.damping };
 const SNAPPY_NAV = { stiffness: sheetNav.stiffness, damping: sheetNav.damping };
-/** A chat still loading its transcript slides in once it has it, or after this long with its loading rows. */
 const LOAD_WAIT_MS = 150;
-
-/** `stop` leaves the page where it is and says how fast it was moving there, in px/s, so what follows carries on. */
-type Run = { stop: () => number };
-/** A page slide as the compositor plays it: positions in px, one per 60 Hz frame, linear between them. */
-export type SlidePath = { duration: number; points: number[] };
 
 function transcriptLoading(el: HTMLElement): boolean {
   return el.querySelector("[role='log'][aria-busy='true']") !== null;
 }
 
-/** Resolves once a freshly mounted page has painted, and its transcript has loaded or `LOAD_WAIT_MS` has passed. */
 function whenPainted(el: HTMLElement, signal: { cancelled: boolean }): Promise<void> {
   return new Promise((resolve) => {
     const started = performance.now();
@@ -70,59 +65,16 @@ function useWidth(ref: RefObject<HTMLElement | null>): number {
   return width;
 }
 
-/** The page, the list under it and its dim, moved together as keyframes the compositor plays: a busy page thread (a chat
- * mounting, a reply streaming) never stalls the slide. On landing or `stop` the motion values take over where it is. */
-function slideLayers(layers: { page: HTMLElement; base: HTMLElement | null; dim: HTMLElement | null }, x: MotionValue<number>, width: number, path: SlidePath, onDone: () => void, onStopped?: () => void): Run {
-  const options: KeyframeAnimationOptions = { duration: path.duration, fill: "forwards", easing: "linear" };
-  const runs = [
-    layers.page.animate(path.points.map((p) => ({ transform: `translateX(${p}px)` })), options),
-    layers.base?.animate(path.points.map((p) => ({ transform: `translateX(${-UNDER_SHIFT * (width - p)}px)` })), options),
-    layers.dim?.animate(path.points.map((p) => ({ opacity: 1 - p / width })), options),
-  ].filter((run): run is Animation => Boolean(run));
-  let over = false;
-  const hand = (at: number) => {
-    if (over) return;
-    over = true;
-    for (const run of runs) {
-      try { run.commitStyles(); } catch { /* an element already gone */ }
-      run.cancel();
-    }
-    x.set(at);
-  };
-  runs[0]!.onfinish = () => { if (!over) { hand(path.points.at(-1)!); onDone(); } };
-  return {
-    stop: () => {
-      if (over) return 0;
-      const frame = Math.floor(Number(runs[0]!.currentTime ?? 0) / (1000 / 60));
-      const speed = ((path.points[frame + 1] ?? path.points.at(-1)!) - (path.points[frame] ?? path.points.at(-1)!)) * 60;
-      hand(new DOMMatrixReadOnly(getComputedStyle(layers.page).transform).m41);
-      onStopped?.();
-      return speed;
-    },
-  };
-}
-
-/** Two layers: the list, and a page pushed over it. The page follows the finger back to the list from anywhere on it
- * (a horizontal scroller inside keeps its own drag), and a release finishes or returns by where the flick would land. */
 export function NavStack({ base, page, pageKey, entrance = "slide", onBack, onKeep, onSettled, onSlide, onLeave, snappy = false, ignoresBackGesture = false }: {
   base: ReactNode;
-  /** The pushed page, or null for the list alone. */
   page: ReactNode | null;
   pageKey: string | null;
-  /** How a page that opens now comes in. "instant" shows it in its final place at once, with no slide and no wait for its
-   * transcript: for a chat a notification tap opened or the app restored. Read when `pageKey` changes. */
   entrance?: "slide" | "instant";
   onBack: () => void;
-  /** A finger took hold of a page on its way back to the list: the app shows that page again, so a later back leaves. */
   onKeep?: (key: string) => void;
-  /** The pushed page is fully in (true) or gone (false). */
   onSettled?: (shown: boolean) => void;
-  /** Each slide the page starts, with the path it plays, so native layers riding on the page play the same one in the
-   * same frame; null when a slide stops short (a finger took the page). */
   onSlide?: (path: SlidePath | null) => void;
-  /** The page starts back to the list (a back tap, or a finger taking it), before the slide's first frame. */
   onLeave?: () => void;
-  /** Use UIKit's unscaled navigation push spring (for sheet sub-pages on non-native platforms). */
   snappy?: boolean;
   ignoresBackGesture?: boolean;
 }) {
@@ -136,7 +88,7 @@ export function NavStack({ base, page, pageKey, entrance = "slide", onBack, onKe
   const lastPage = useRef<ReactNode>(null);
   const [moving, setMoving] = useState(false);
   const [leavingPage, setLeavingPage] = useState(false);
-  const run = useRef<Run | null>(null);
+  const run = useRef<SlideRun | null>(null);
   const pageRef = useRef<HTMLDivElement>(null);
   const baseRef = useRef<HTMLDivElement>(null);
   const dimRef = useRef<HTMLDivElement>(null);
@@ -152,13 +104,9 @@ export function NavStack({ base, page, pageKey, entrance = "slide", onBack, onKe
   shownNow.current = shownKey;
   if (page) lastPage.current = page;
 
-  // the page's older rows wait while it moves: they mount once it lands, and never for a page on its way out
   const sliding = useRef(false);
   const waiting = useRef(new Set<() => void>());
-  // the list under a page is inert from the page's landing until it has fully left: toggling inert restyles the whole
-  // list, so it never happens as a back slide or a finger's drag starts, only once nothing moves
   const [covered, setCovered] = useState(false);
-  // read while nothing moves: measuring it as a finger takes the page forces a layout in the gesture's first frame
   const safeTop = useRef(0);
   const lockSafeTop = useCallback(() => {
     const el = pageRef.current;
@@ -190,7 +138,6 @@ export function NavStack({ base, page, pageKey, entrance = "slide", onBack, onKe
     },
   }), []);
 
-  /** `velocity` null: a tap, which pushes and pops at the system's speed, or carries on at the speed of a slide it interrupts. */
   const go = useCallback((target: number, velocity: number | null, done?: () => void) => {
     const carried = run.current?.stop() ?? 0;
     setMoving(true);
@@ -213,7 +160,10 @@ export function NavStack({ base, page, pageKey, entrance = "slide", onBack, onKe
       return;
     }
     const path = springPath(x.get(), target, speed, springConfig);
-    run.current = slideLayers({ page, base: baseRef.current, dim: dimRef.current }, x, width, path, finish, () => slid.current?.(null));
+    run.current = playLayers(path, { el: page, at: (p) => ({ transform: `translateX(${p}px)` }) }, [
+      { el: baseRef.current, at: (p) => ({ transform: `translateX(${-UNDER_SHIFT * (width - p)}px)` }) },
+      { el: dimRef.current, at: (p) => ({ opacity: 1 - p / width }) },
+    ], { axis: "x", rest: (at) => x.set(at), landed: finish, stopped: () => slid.current?.(null) });
     slid.current?.(path);
   }, [x, pageOpacity, width, snappy]);
 
@@ -235,8 +185,6 @@ export function NavStack({ base, page, pageKey, entrance = "slide", onBack, onKe
       preparing.current = null;
       go(0, null, () => { landed(); settled.current?.(true); });
     };
-    // a page that has what it shows starts in the frame that first draws it, as UIKit's push does; the compositor
-    // starts the slide's clock at that frame, so the mount's cost is never skipped over
     const el = pageRef.current;
     if (el && !transcriptLoading(el)) { slideIn(); return; }
     requestAnimationFrame(() => {
@@ -297,20 +245,17 @@ export function NavStack({ base, page, pageKey, entrance = "slide", onBack, onKe
 
   useLayoutEffect(() => {
     if (pageKey && page) {
-      // opened again while it leaves (the same chat or another): the leaving page turns around with what is asked for
       if (popping.current) { setShownKey(pageKey); if (entrance === "instant") pushInstantly(); else unpop(); return; }
       if (shownKey === pageKey) return;
-      // a page swapped for another (a notification opening a different chat) cuts over; only list to page slides
       if (shownKey && x.get() < width / 2) { setShownKey(pageKey); return; }
       setShownKey(pageKey);
       if (entrance === "instant") pushInstantly(); else push();
     } else if (shownKey && !popping.current) {
       pop();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pageKey, Boolean(page)]);
 
-  useEffect(() => { if (shownKey && !moving) x.set(0); }, [width]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (shownKey && !moving) x.set(0); }, [width]);
 
   const takeHold = useCallback(() => {
     run.current?.stop();
@@ -318,7 +263,6 @@ export function NavStack({ base, page, pageKey, entrance = "slide", onBack, onKe
     popping.current = false;
     setLeavingPage(false);
     lockSafeTop();
-    // a slide that already landed is over for the chrome too: from here it follows the finger
     slid.current?.(null);
     sliding.current = true;
     setMoving(true);
@@ -328,7 +272,6 @@ export function NavStack({ base, page, pageKey, entrance = "slide", onBack, onKe
     if (active instanceof HTMLElement && pageRef.current?.contains(active)) active.blur();
   }, [lockSafeTop]);
 
-  // Android 14+'s back gesture moves the page as a finger on it does, and lands or returns on the same spring
   const platform = useContext(PlatformContext);
   const backed = useRef(onBack);
   backed.current = onBack;

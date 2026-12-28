@@ -5,7 +5,7 @@ import { SecretsLocked, type MobilePlatform } from "./platform";
 type Item = { value: string; access?: number };
 let items: Map<string, Item>, prefs: Map<string, string>, active: boolean, failAccess: boolean;
 const prefStore: MobilePlatform["prefs"] = { get: async (key) => prefs.get(key) ?? null, set: async (key, value) => { prefs.set(key, value); }, remove: async (key) => { prefs.delete(key); } };
-// KeychainSwift's set: delete, then add; a locked phone refuses to read an item kept only while unlocked
+// KeychainSwift's set deletes, then adds; a locked phone refuses to read an item kept only while unlocked.
 const store = {
   get: async (key: string) => { const item = items.get(key); return item && (active || item.access === AFTER_FIRST_UNLOCK) ? item.value : null; },
   set: async (key: string, value: string, access?: number) => { items.delete(key); if (access !== undefined && failAccess) throw new Error("add failed"); items.set(key, { value, ...(access === undefined ? {} : { access }) }); },

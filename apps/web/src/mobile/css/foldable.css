@@ -1,0 +1,27 @@
+/* iPhone Duo: its status and navigation bars stand on a side edge. */
+html[data-foldable] {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+  background: var(--color-app);
+}
+html[data-foldable] body { overscroll-behavior: none; background: var(--color-app); }
+html[data-foldable] .tako-mobile {
+  --m-shell-w: calc(100vw - var(--m-safe-left) - var(--m-safe-right));
+  --m-shell-x: var(--m-safe-left);
+  width: var(--m-shell-w);
+  margin-left: var(--m-shell-x);
+}
+html[data-foldable] .tako-mobile .mobile-sheet-layer > .mobile-sheet { width: var(--m-shell-w); margin-left: var(--m-shell-x); }
+html[data-foldable] .tako-mobile .mobile-sheet-layer > .mobile-sheet.absolute { right: auto; left: var(--m-shell-x); margin-left: 0; }
+@media (min-width: 700px) {
+  html[data-foldable] .tako-mobile .mobile-sheet-layer > .mobile-sheet {
+    width: min(var(--m-shell-w), 600px);
+    margin-left: calc(var(--m-shell-x) + (var(--m-shell-w) - min(var(--m-shell-w), 600px)) / 2);
+  }
+  html[data-foldable] .tako-mobile .mobile-sheet-layer > .mobile-sheet.absolute {
+    left: calc(var(--m-shell-x) + (var(--m-shell-w) - min(var(--m-shell-w), 600px)) / 2);
+    margin-left: 0;
+  }
+}
+html[data-split] .tako-mobile [data-split-list] { width: clamp(300px, 36%, 360px); --color-app: var(--color-panel); }
+html[data-split] .tako-mobile [data-split-list] .mobile-row[aria-current="page"] { background: var(--color-raised); }

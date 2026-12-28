@@ -2,7 +2,8 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { Sheet, SheetStack } from "../Sheet";
+import { Sheet } from "../Sheet";
+import { SheetStack } from "../sheet/sheet-props";
 
 let root: Root;
 let host: HTMLDivElement;

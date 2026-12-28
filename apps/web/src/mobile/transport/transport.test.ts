@@ -340,7 +340,6 @@ describe("installed adapters", () => {
 });
 
 describe("a sleeping Cloud behind the phone's stream", () => {
-  // an untouched phone: one in use wakes the home straight back (apps/web/src/lib/cloud-power.test.ts)
   beforeEach(() => noteCloudPageActivity(0));
   afterEach(() => resetCloudPowerForTests());
   it("an asleep answer on the stream itself puts the page to sleep without a probe", async () => {

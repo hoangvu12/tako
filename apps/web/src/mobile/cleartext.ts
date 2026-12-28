@@ -1,8 +1,4 @@
-/** Hosts the phone may reach over plain http: IP literals (a computer's Wi-Fi or tailnet address), Bonjour `.local`
- * names, tailnet `.ts.net` names and the phone itself. Everything else must be https.
- *
- * Security invariant: Android's network security config cannot express IP ranges (a `<domain>` matches a name exactly
- * or by suffix), so its base config permits cleartext and this guard is what keeps plain http off public names. */
+/** Security: Android's network security config matches names, never IP ranges, so its base config permits cleartext and this guard is what keeps plain http off public names. */
 export function cleartextAllowed(hostname: string): boolean {
   const host = hostname.toLowerCase().replace(/\.$/, "");
   if (host.startsWith("[") && host.endsWith("]")) return true;

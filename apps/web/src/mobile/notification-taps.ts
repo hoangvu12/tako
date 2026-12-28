@@ -6,7 +6,6 @@ export function fromBotHost(data: Record<string, unknown>): boolean {
   return typeof data.kind === "string" && typeof data.threadId === "string" && typeof data.botId === "string";
 }
 
-/** An older link's push, with `bot`, `thread` and the like at the top level. */
 export function linkTarget(data: Record<string, unknown>): MobileOpenTarget {
   const target: MobileOpenTarget = {};
   const fields = { env: "environmentId", bot: "botId", thread: "threadId", message: "messageId" } as const;
@@ -32,9 +31,6 @@ export function pushedChat(data: Record<string, unknown>): MobileOpenTarget | nu
 
 const KEPT = 8;
 
-/** Every notification tap and button press, from one native subscription. A cold start delivers the tap that opened the
- * app to whichever native listener comes first, so there is exactly one; what arrives before the page listens waits
- * for its first listener. */
 export function createNotificationTaps() {
   const actionListeners = new Set<(action: NativeAction) => void>();
   const openListeners = new Set<(target: MobileOpenTarget) => void>();

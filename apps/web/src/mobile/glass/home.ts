@@ -1,25 +1,22 @@
-import { useEffect, type RefObject } from "react";
-import { covered, cssHex, darkGround, restingFrame, type GlassFrame } from "./native-glass";
-import { launchScreenGone, whenLaunchScreenGone } from "./first-content";
-import type { MobilePlatform } from "./platform";
+import { type RefObject, useEffect } from "react";
+import { covered, restingFrame } from "./frames";
+import { darkGround, cssHex } from "./colors";
+import type { GlassFrame } from "./bridge";
+import { launchScreenGone, whenLaunchScreenGone } from "../first-content";
+import type { MobilePlatform } from "../platform";
 
 export type HomeGlassKind = "search" | "newBot";
 export interface HomeGlassButton { kind: HomeGlassKind; frame: GlassFrame; label: string }
-/** Home's top buttons for the native glass to draw (ios/App/App/GlassHomeBar.swift); every frame is where the button
- * rests on the list, before the list's own parallax under a chat page. */
 export interface HomeGlassState { dark: boolean; buttons: HomeGlassButton[] }
 
 const KINDS: readonly HomeGlassKind[] = ["search", "newBot"];
 const IDLE_EVERY = 15;
 const FRESH_FRAMES = 30;
 
-/** The list's own offset: it moves a third as far as a chat page sliding over it. */
 function listOffset(bar: Element): number {
   return bar.closest(".mobile-nav")?.firstElementChild?.getBoundingClientRect().left ?? 0;
 }
 
-/** The buttons the native bar draws now, or null when the page must draw its own: a sheet, menu or dialog covers them,
- * or a chat page rests over the list. */
 export function readHomeGlass(root: HTMLElement): HomeGlassButton[] | null {
   const bar = root.querySelector<HTMLElement>("[data-home-bar]");
   if (!bar) return null;
@@ -29,15 +26,12 @@ export function readHomeGlass(root: HTMLElement): HomeGlassButton[] | null {
   for (const kind of KINDS) {
     const el = bar.querySelector<HTMLElement>(`[data-home-glass="${kind}"]`);
     if (!el) continue;
-    // a chat page sliding over the list covers the button by design: the native bar is clipped at its edge instead
     if (!root.querySelector(".mobile-page[data-moving]") && covered(el, bar)) return null;
     buttons.push({ kind, frame: restingFrame(el, dx), label: el.getAttribute("aria-label") ?? "" });
   }
   return buttons.length ? buttons : null;
 }
 
-/** While the native glass can draw Home's Search and New bot buttons it does, and hands their taps back to the page's
- * own, which stay in place unseen. */
 export function useNativeHomeGlass(platform: MobilePlatform, rootRef: RefObject<HTMLElement | null>): void {
   useEffect(() => {
     const glass = platform.glass;
@@ -63,8 +57,6 @@ export function useNativeHomeGlass(platform: MobilePlatform, rootRef: RefObject<
       };
       const key = JSON.stringify(state);
       if (key === last) return;
-      // under the launch screen the page's own buttons stay unseen and the glass waits: drawn over the page, it would
-      // show on top of the splash while it fades
       if (state) html.dataset.nativeGlassHome = ""; else delete html.dataset.nativeGlassHome;
       if (!launchScreenGone()) return;
       last = key;

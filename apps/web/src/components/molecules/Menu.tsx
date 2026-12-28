@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  createMenuController, Menu as MenuRoot, MenuContent, MenuContextTrigger, MenuItem, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuSub, MenuSubContent, MenuSubTrigger, MenuTrigger,
+  createMenuController, Menu as MenuRoot, MenuCheckboxItem, MenuContent, MenuContextTrigger, MenuItem, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuSub, MenuSubContent, MenuSubTrigger, MenuTrigger,
   type MenuController,
 } from "@ui-sdk/react/menu";
 import { Icon } from "@/components/atoms/icons/Icon";
@@ -22,6 +22,7 @@ export interface MenuRow {
   heading?: string;
   startsGroup?: boolean;
   checked?: boolean;
+  toggles?: boolean;
   current?: boolean;
   danger?: boolean;
   disabled?: boolean;
@@ -34,6 +35,8 @@ export interface MenuRow {
 const ROOM = "max-h-(--available-height)";
 const NARROW = "min-w-[200px] max-w-[min(320px,calc(100vw-16px))]";
 const WIDE = "min-w-[260px] max-w-[min(400px,calc(100vw-16px))]";
+
+const isChoice = (row: MenuRow) => row.checked !== undefined && !row.toggles;
 
 const rowCls = (row: MenuRow, dense: boolean) => cn(popupRow(dense), row.current && "bg-menu-active");
 
@@ -88,6 +91,7 @@ function Submenu({ row, rows, dense }: { row: MenuRow; rows: readonly MenuRow[];
 function Row({ row, dense }: { row: MenuRow; dense: boolean }) {
   if (row.submenu) return <Submenu row={row} rows={row.submenu} dense={dense} />;
   const shared = { "data-menu-key": row.key, value: row.key, label: row.label, title: row.title, disabled: row.disabled, closeOnSelect: !row.keepsOpen, className: rowCls(row, dense) };
+  if (row.toggles) return <MenuCheckboxItem {...shared} checked={row.checked === true} onCheckedChange={() => row.onSelect?.()}><RowFace row={row} /></MenuCheckboxItem>;
   if (row.checked === undefined) return <MenuItem {...shared} onSelect={() => row.onSelect?.()}><RowFace row={row} /></MenuItem>;
   return <MenuRadioItem {...shared}><RowFace row={row} /></MenuRadioItem>;
 }
@@ -96,7 +100,7 @@ function choicesTogether(rows: readonly MenuRow[]): MenuRow[][] {
   const runs: MenuRow[][] = [];
   for (const row of rows) {
     const last = runs.at(-1);
-    const continues = last && !row.startsGroup && !row.heading && (last[0]!.checked === undefined) === (row.checked === undefined);
+    const continues = last && !row.startsGroup && !row.heading && isChoice(last[0]!) === isChoice(row);
     if (continues) last.push(row);
     else runs.push([row]);
   }
@@ -115,7 +119,7 @@ export function MenuRows({ rows, dense = false }: { rows: readonly MenuRow[]; de
       <Fragment key={first.key}>
         {first.startsGroup && at > 0 && <MenuSeparator className="mx-2 my-1 h-[0.5px] shrink-0 bg-ink/[0.12]" />}
         {first.heading && <div className={HEADING}>{first.heading}</div>}
-        {first.checked === undefined ? list : (
+        {!isChoice(first) ? list : (
           <MenuRadioGroup value={run.find((row) => row.checked)?.key ?? null} onValueChange={(key) => run.find((row) => row.key === key)?.onSelect?.()} className="contents">{list}</MenuRadioGroup>
         )}
       </Fragment>

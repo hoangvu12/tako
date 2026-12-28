@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { createNotificationTaps, fromBotHost } from "./notification-taps";
 import { phoneActionFrom, type NativeAction } from "./phone-actions";
 
-/** Capacitor's plugin events: one fired with no listener is kept and handed to the first listener added, only. */
+/** Capacitor keeps an event fired with no listener and hands it to the first listener added, only. */
 function capacitorEvent() {
   const listeners: Array<(event: NativeAction) => void> = [];
   let retained: NativeAction[] = [];
@@ -29,7 +29,6 @@ describe("notification taps", () => {
       native.fire(tap);
       native.addListener(taps.feed);
       const opened = vi.fn();
-      // the page listens for older links' taps first, as the app does
       taps.onOpen(opened);
       const actions: NativeAction[] = [];
       taps.onAction((action) => actions.push(action));

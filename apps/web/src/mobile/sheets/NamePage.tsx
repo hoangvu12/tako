@@ -1,14 +1,16 @@
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 
 import { X } from "../../icons";
 import { BareField } from "@/components/atoms/BareField";
 import { IconButton } from "@/components/atoms/IconButton";
 import { Button } from "@/components/atoms/Button";
+import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { haptic } from "../haptics";
 import { Sheet } from "../Sheet";
-import { useSheetPushSettled } from "../SheetPush";
-import { SettingsSection } from "./SettingsRow";
+import { PushSettledContext } from "../sheet/push-settled";
+import { Card } from "@/components/molecules/RowGroup";
+import { rowCls } from "@/components/molecules/Row";
 
 interface NamePageProps {
   open?: boolean;
@@ -36,7 +38,7 @@ function NameForm({ label, placeholder, value = "", maxLength, action, errorMess
   const [name, setName] = useState(value);
   const [failed, setFailed] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  const settled = useSheetPushSettled();
+  const settled = useContext(PushSettledContext);
   const trimmed = name.trim();
   useEffect(() => {
     if (!settled) return;
@@ -59,9 +61,9 @@ function NameForm({ label, placeholder, value = "", maxLength, action, errorMess
     haptic("success");
   };
   return (
-    <form onSubmit={(event) => { event.preventDefault(); void save(); }}>
-      <SettingsSection card title={label}>
-        <div className="flex min-h-[52px] items-center gap-2 px-4 py-2">
+    <form className="px-4" onSubmit={(event) => { event.preventDefault(); void save(); }}>
+      <Card label={label}>
+        <div className={cn(rowCls, "gap-2 py-2")}>
           <BareField
             ref={inputRef}
             data-name-input=""
@@ -73,7 +75,7 @@ function NameForm({ label, placeholder, value = "", maxLength, action, errorMess
             value={name}
             placeholder={placeholder}
             onValueChange={(next) => { setName(next); setFailed(false); }}
-            className="min-h-9 min-w-0 flex-1 border-0 bg-transparent text-[17px] font-medium text-ink outline-none placeholder:text-ink-tertiary"
+            className="min-h-9 min-w-0 flex-1 border-0 bg-transparent text-title font-medium text-ink outline-none placeholder:text-ink-tertiary"
           />
           {name.length > 0 && !working && (
             <IconButton size="row" label={t("mobile.settings.clearName")}
@@ -83,9 +85,9 @@ function NameForm({ label, placeholder, value = "", maxLength, action, errorMess
             </IconButton>
           )}
         </div>
-      </SettingsSection>
-      <div className="px-4 pt-4" aria-busy={working}>
-        {failed && errorMessage && <p role="alert" className="mb-3 px-1 text-[14px] leading-5 text-danger">{errorMessage}</p>}
+      </Card>
+      <div className="pt-4" aria-busy={working}>
+        {failed && errorMessage && <p role="alert" className="mb-3 px-1 text-body text-danger">{errorMessage}</p>}
         <div className="flex gap-2">
           <Button disabled={working} onClick={cancel} className="flex-1">{t("mobile.settings.cancel")}</Button>
           <Button look="primary" busy={working} type="submit" data-name-save="" disabled={!trimmed} className="flex-1">

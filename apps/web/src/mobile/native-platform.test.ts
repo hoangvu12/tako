@@ -6,7 +6,6 @@ const app = vi.hoisted(() => ({
   getLaunchUrl: vi.fn(),
   addListener: vi.fn(async () => ({ remove: async () => {} })),
 }));
-// the plugin's own folder: the root of the repo does not depend on it
 vi.mock("../../../mobile/node_modules/@capacitor/app", () => ({ App: app }));
 
 const never = <T>() => new Promise<T>(() => {});

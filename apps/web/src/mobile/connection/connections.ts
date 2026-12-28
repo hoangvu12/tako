@@ -8,7 +8,6 @@ import { PairError } from "./pair";
 import { raceRoutes, routeTryMs, routeHeadStart, routeKey, routeOrder, type RouteOutcome } from "./route-order";
 import type { ServerIdentityPin } from "@/lib/seal-pin";
 
-/** where a phone keeps the `routeKey` of the route that last reached a place */
 const lastRouteKey = (id: string) => `tako.mobile.route.${id}` as const;
 
 function placeRoutes(record: MobileConnectionRecord): MobileTransport[] {
@@ -23,8 +22,6 @@ function openRoute(token: string, platform: MobilePlatform, route: MobileTranspo
   return { kind: "bearer", origin: route.url, token };
 }
 
-/** The route that reached this place last time, opened with nothing asked over it yet, when the walk tries it first
- * anyway: the app can show on it at once while `connectToWorkspace` checks the session. Null when there is none. */
 export async function openLastRoute(record: MobileConnectionRecord, token: string, platform: MobilePlatform): Promise<PhoneTransport | null> {
   const last = await platform.prefs.get(lastRouteKey(record.id)).catch(() => null);
   const first = last ? routeOrder(placeRoutes(record), last)[0] : undefined;
@@ -32,8 +29,6 @@ export async function openLastRoute(record: MobileConnectionRecord, token: strin
   return openRoute(token, platform, first);
 }
 
-/** `opened`: a transport the caller already uses (from `openLastRoute`); its route is asked over it, and the walk never
- * closes it. */
 export async function connectToWorkspace(record: MobileConnectionRecord, token: string, platform: MobilePlatform, signal: AbortSignal, opened?: PhoneTransport): Promise<PhoneTransport> {
   const routes = placeRoutes(record);
   const ordered = routeOrder(routes, await platform.prefs.get(lastRouteKey(record.id)).catch(() => null));
@@ -52,7 +47,6 @@ export async function connectToWorkspace(record: MobileConnectionRecord, token: 
     } catch {
       return { kind: "failed" };
     }
-    // A companion can validate `/api/pair` without exposing the desktop's session endpoint.
     const companionRefused = route.kind === "companion" && [403, 404].includes(response.status);
     if (raced.aborted || (!response.ok && !companionRefused)) {
       if (raced.aborted) return { kind: "failed" };
@@ -70,8 +64,6 @@ export async function connectToWorkspace(record: MobileConnectionRecord, token: 
   throw new PairError("unreachable");
 }
 
-/** Linking the same installation again keeps what was written while it was unreachable: those sends carry ids the
- * installation has never delivered twice. */
 async function moveOutbox(platform: MobilePlatform, from: string, to: string): Promise<void> {
   const held = await platform.prefs.get(outboxKey(from));
   await platform.prefs.remove(outboxKey(from));
@@ -79,8 +71,6 @@ async function moveOutbox(platform: MobilePlatform, from: string, to: string): P
   await platform.prefs.set(outboxKey(to), held);
 }
 
-/** The same installation linked again: at the same address, or a Tako cloud (https, with its own environment id) that
- * moved to another one, whose old address will never answer again. */
 function sameInstallation(a: MobileConnectionRecord, b: MobileConnectionRecord): boolean {
   if (a.environmentId !== b.environmentId) return false;
   if (a.origin === b.origin) return true;
@@ -94,14 +84,12 @@ type ActiveConnection = { record: MobileConnectionRecord; token: string };
 type ConnectionStore = {
   list(): Promise<MobileConnectionRecord[]>;
   active(): Promise<ActiveConnection | null>;
-  /** `open: false` keeps the link without making it the place the app opens on */
   save(record: MobileConnectionRecord, token: string, options?: { open?: boolean }): Promise<void>;
   setActive(id: string): Promise<void>;
   remove(id: string): Promise<void>;
   rename(id: string, label: string): Promise<void>;
   touch(id: string): Promise<void>;
   setRoutes(id: string, via: MobileTransport[]): Promise<void>;
-  /** the place now lists this phone as one of its paired phones */
   setDevice(id: string, deviceId: string): Promise<void>;
   sealPin(id: string): ServerIdentityPin;
 };
@@ -148,7 +136,7 @@ export function createConnectionStore(platform: MobilePlatform): ConnectionStore
           await platform.prefs.remove(`tako.mobile.push.${old.id}`);
           await platform.prefs.remove(lastRouteKey(old.id));
           await moveOutbox(platform, old.id, saved.id);
-          // IndexedDB can stall in WKWebView; the saved list never waits on it
+          // IndexedDB can stall in WKWebView.
           void forgetTranscriptShelf(old.id).catch(() => {});
         }
       });
@@ -202,7 +190,6 @@ export function createConnectionStore(platform: MobilePlatform): ConnectionStore
 export type ConnectionsApi = {
   connections: MobileConnectionRecord[];
   activeId: string | null;
-  /** the saved list has been read once */
   loaded: boolean;
   switchTo(id: string): Promise<void>;
   remove(id: string): Promise<void>;
@@ -221,7 +208,6 @@ function savedConnections(platform: MobilePlatform): SavedConnections {
   return entry;
 }
 
-/** `after`: read again once the read under way is done, for a caller that just wrote */
 function readConnections(platform: MobilePlatform, after = false): Promise<void> {
   const entry = savedConnections(platform);
   if (entry.reading) return after ? entry.reading.then(() => readConnections(platform)) : entry.reading;

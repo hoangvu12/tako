@@ -31,9 +31,10 @@ import type { NativeAction } from "@/mobile/phone-actions";
 import { shortcutAction, type ShortcutBot, type ShortcutsBridge } from "@/mobile/shortcuts";
 import { createNotificationTaps, pushedChat } from "@/mobile/notification-taps";
 import type { TurnActivityAttributes, TurnActivityState } from "../../../packages/shared/phone-activity";
-import type { FloatingPillGlassState, GlassBridge, GlassEvent, GlassGlyphs, GlassState, PullRefreshGlassState, SwipeReplyGlassState, TakeoverGlassState, ViewerGlassState } from "@/mobile/native-glass";
-import type { HomeGlassState } from "@/mobile/native-home-glass";
-import type { SlidePath } from "@/mobile/NavStack";
+import type { GlassBridge, GlassEvent, GlassGlyphs, GlassState } from "@/mobile/glass/bridge";
+import type { FloatingPillGlassState, PullRefreshGlassState, SwipeReplyGlassState, TakeoverGlassState, ViewerGlassState } from "@/mobile/glass/overlays";
+import type { HomeGlassState } from "@/mobile/glass/home";
+import type { SlidePath } from "@/mobile/layer-slide";
 import type { MenuBridge, NativeMenuArm, NativeMenuContent, NativeMenuEvent } from "@/mobile/native-menu";
 import { createVoiceEvents, type VoiceBridge, type VoiceEnd } from "@/lib/voice-input/bridge";
 import type { DeviceSpeaker } from "@/lib/device-voice";
@@ -679,7 +680,7 @@ export function createNativeStreamFetch(plugin: StreamPlugin, webFetch?: typeof 
 
 
 async function groundHex(): Promise<string> {
-  const { cssHex } = await import("@/mobile/native-glass");
+  const { cssHex } = await import("@/mobile/glass/colors");
   const root = document.querySelector(".tako-mobile") ?? document.documentElement;
   return cssHex(getComputedStyle(root).getPropertyValue("--color-app")) ?? "";
 }

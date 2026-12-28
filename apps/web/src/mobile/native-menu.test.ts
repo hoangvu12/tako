@@ -64,7 +64,6 @@ describe("native hold", () => {
     expect(el.style.visibility).toBe("hidden");
     vi.advanceTimersByTime(500);
     await flush();
-    // opened: the late prefetch never re-arms
     expect(fake.arms).toHaveLength(1);
     fake.send({ type: "react", id: "chat:1", key: "Love" });
     await flush();

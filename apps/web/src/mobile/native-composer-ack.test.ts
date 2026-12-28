@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { COMPOSER_ACK_MS, composerHandoff } from "./native-composer-ack";
+import { COMPOSER_ACK_MS, composerHandoff } from "./glass/composer-ack";
 
 const clock = () => {
   let at = 0;
@@ -46,7 +46,6 @@ describe("who draws the chat's composer", () => {
     later.want(true);
     later.ack({ shown: true });
     expect(later.pageHidden()).toBe(true);
-    // the watchdog's resend finds it lost
     later.ack({ shown: false, reason: "not drawn" });
     expect(later.pageHidden()).toBe(false);
     expect(later.native()).toBe(false);

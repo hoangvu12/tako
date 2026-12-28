@@ -106,7 +106,6 @@ export function useDrag(ref: RefObject<HTMLElement | null>, handlers: DragHandle
       mouseId = null;
       const claimed = phase === "claimed";
       end(event.clientX, event.clientY, false);
-      // the click that ends a drag is not a tap on whatever sits under the cursor
       if (claimed) window.addEventListener("click", (click) => { click.stopPropagation(); click.preventDefault(); }, { capture: true, once: true });
     };
 

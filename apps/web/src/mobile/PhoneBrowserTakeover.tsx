@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, ArrowRight, Globe, Plus, RotateCw } from "../icons";
 import { resolveAddressBarInput } from "@/lib/browser-address";
 import { createBrowserControl, type BrowserControl } from "@/lib/browser-control";
-import type { PreviewStreamControl, PreviewStreamInput, PreviewStreamMouseButton } from "@/lib/browser-stream-client";
+import type { PreviewStreamControl, PreviewStreamInput } from "@/lib/browser-stream-client";
 import { createLiveStreamClient, type LiveResume, type LiveStreamClient } from "@/lib/browser-stream-v1";
-import { copyText } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
 import { blankPage } from "@/lib/local-browser";
 import { friendlyError } from "@/lib/plain-error";
@@ -17,35 +15,17 @@ import { api, useStore, type Bot } from "@/state/store";
 import { Pressable } from "@/components/atoms/Pressable";
 import { StreamSurface, type StreamSurfaceHandle, type SurfaceConnect } from "@/components/organisms/computers/StreamSurface";
 import { START_PAGE } from "@/components/organisms/computers/LocalBrowser";
-import { tabName, type BrowserNav, type StripTab } from "@/components/organisms/computers/browser-strip";
+import { type BrowserNav, type StripTab } from "@/components/organisms/computers/browser-strip";
 import { BROWSER_HELD_ELSEWHERE } from "../../../../packages/shared/browser-held";
-import { haptic } from "./haptics";
 import { usePlatform } from "./platform";
-import { ScreenTrackpad, type RemoteInput } from "./ScreenTrackpad";
-import { WHEEL_MASK } from "./screen-trackpad";
-import { PhoneTakeoverShell, type TakeoverMenuItem } from "./PhoneTakeoverViewer";
+import { ScreenTrackpad } from "./ScreenTrackpad";
+import { PhoneTakeoverShell } from "./takeover/PhoneTakeoverShell";
+import { browserRemoteInput } from "./takeover/browser-remote-input";
+import { usePhoneClipboard } from "./takeover/use-phone-clipboard";
+import { browserMenuItems } from "./takeover/browser-menu";
 
 const NO_NAV: BrowserNav = { url: "", loading: false, canGoBack: false, canGoForward: false };
 const DESKTOP_VIEWPORT = { width: 1280, height: 800 } as const;
-const WHEEL_ALL = WHEEL_MASK.up | WHEEL_MASK.down | WHEEL_MASK.left | WHEEL_MASK.right;
-const WHEEL_PX = 80;
-const DOUBLE_CLICK_MS = 400;
-const DOUBLE_CLICK_SLOP = 16;
-
-const KEY_CODES: Record<string, { key: string; code: string; keyCode: number; text?: string }> = {
-  Backspace: { key: "Backspace", code: "Backspace", keyCode: 8 },
-  Enter: { key: "Enter", code: "Enter", keyCode: 13, text: "\r" },
-  Tab: { key: "Tab", code: "Tab", keyCode: 9 },
-  Escape: { key: "Escape", code: "Escape", keyCode: 27 },
-  Delete: { key: "Delete", code: "Delete", keyCode: 46 },
-  ArrowLeft: { key: "ArrowLeft", code: "ArrowLeft", keyCode: 37 },
-  ArrowUp: { key: "ArrowUp", code: "ArrowUp", keyCode: 38 },
-  ArrowRight: { key: "ArrowRight", code: "ArrowRight", keyCode: 39 },
-  ArrowDown: { key: "ArrowDown", code: "ArrowDown", keyCode: 40 },
-  Home: { key: "Home", code: "Home", keyCode: 36 },
-  End: { key: "End", code: "End", keyCode: 35 },
-};
-
 function tabsOf(value: unknown): StripTab[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((tab) => tab && typeof tab === "object" && typeof tab.tabId === "string"
@@ -104,10 +84,6 @@ export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
   const signInUrl = useRef<string | null>(null);
   const openingDone = useRef(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const pointerState = useRef({
-    mask: 0,
-    lastClick: null as { button: PreviewStreamMouseButton; x: number; y: number; at: number; count: number } | null,
-  });
 
   const signInHelp = state.computerControl?.[bot.id]?.help?.place === "browser" ? state.computerControl[bot.id]!.help! : null;
 
@@ -209,55 +185,7 @@ export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
     }
   }, [send, signIn?.url]);
 
-  const remoteInput = useMemo<RemoteInput>(() => ({
-    size: () => {
-      const vp = surfaceRef.current?.viewport();
-      if (vp && vp.width > 0 && vp.height > 0) return { width: vp.width, height: vp.height };
-      const canvas = surfaceRef.current?.canvas();
-      return canvas?.width && canvas.height ? { width: canvas.width, height: canvas.height } : null;
-    },
-    pointer: (x, y, mask) => {
-      const prev = pointerState.current.mask;
-      pointerState.current.mask = mask;
-      const raised = mask & ~prev;
-      if (raised & WHEEL_ALL) {
-        const deltaY = (raised & WHEEL_MASK.down ? WHEEL_PX : 0) - (raised & WHEEL_MASK.up ? WHEEL_PX : 0);
-        const deltaX = (raised & WHEEL_MASK.right ? WHEEL_PX : 0) - (raised & WHEEL_MASK.left ? WHEEL_PX : 0);
-        send({ type: "wheel", x, y, deltaX, deltaY, modifiers: 0 });
-        return;
-      }
-      const prevButtons = ((prev & 1) ? 1 : 0) | ((prev & 4) ? 2 : 0);
-      const nextButtons = ((mask & 1) ? 1 : 0) | ((mask & 4) ? 2 : 0);
-      if ((prev & WHEEL_ALL) && !(mask & WHEEL_ALL) && prevButtons === nextButtons) return;
-      if (prevButtons !== nextButtons) {
-        const diff = prevButtons ^ nextButtons;
-        const button: PreviewStreamMouseButton = diff & 1 ? "left" : "right";
-        const down = Boolean(nextButtons & diff);
-        let clickCount = 1;
-        if (down) {
-          const now = performance.now();
-          const last = pointerState.current.lastClick;
-          clickCount = last && last.button === button && now - last.at < DOUBLE_CLICK_MS && Math.hypot(x - last.x, y - last.y) < DOUBLE_CLICK_SLOP ? Math.min(3, last.count + 1) : 1;
-          pointerState.current.lastClick = { button, x, y, at: now, count: clickCount };
-        } else {
-          clickCount = pointerState.current.lastClick?.button === button ? pointerState.current.lastClick.count : 1;
-        }
-        send({ type: "mouse", action: down ? "down" : "up", x, y, button, buttons: nextButtons, clickCount, modifiers: 0 });
-        return;
-      }
-      const heldButton: PreviewStreamMouseButton = nextButtons & 1 ? "left" : nextButtons & 2 ? "right" : "none";
-      send({ type: "mouse", action: "move", x, y, button: heldButton, buttons: nextButtons, clickCount: 0, modifiers: 0 });
-    },
-    key: (_keysym, code) => {
-      const info = KEY_CODES[code];
-      if (!info) return;
-      send({ type: "key", action: "down", key: info.key, code: info.code, keyCode: info.keyCode, ...(info.text ? { text: info.text } : {}), modifiers: 0 });
-      send({ type: "key", action: "up", key: info.key, code: info.code, keyCode: info.keyCode, modifiers: 0 });
-    },
-    text: (typed) => {
-      if (typed) send({ type: "text", text: typed });
-    },
-  }), [send]);
+  const remoteInput = useMemo(() => browserRemoteInput(surfaceRef, send), [send]);
 
   const handleExit = useCallback(() => {
     if (!signInHelp) browserControl.current?.handBack();
@@ -299,47 +227,7 @@ export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
     }
   }, [platform]);
 
-  const copyRequestedRef = useRef(false);
-
-  const handlePasteFromPhone = useCallback(async (provided?: string) => {
-    const text = provided !== undefined ? provided : await platform.readClipboard?.().catch(() => null);
-    if (!text) {
-      haptic("error");
-      showToast(t("desktopViewer.clipboardEmpty"));
-      return;
-    }
-    send({ type: "text", text });
-    haptic("success");
-    showToast(t("desktopViewer.pasted"));
-  }, [platform, send, showToast]);
-
-  const handleRemoteClipboard = useCallback((text: string) => {
-    const requested = copyRequestedRef.current;
-    copyRequestedRef.current = false;
-    if (!text) {
-      if (requested) {
-        haptic("error");
-        showToast(t("desktopViewer.nothingSelected"));
-      }
-      return;
-    }
-    void (async () => {
-      const ok = platform.writeClipboard
-        ? await platform.writeClipboard(text).catch(() => false)
-        : (await copyText(text)) === "copied";
-      if (ok) {
-        haptic("success");
-        showToast(t("desktopViewer.copiedToPhone"));
-      } else {
-        haptic("error");
-      }
-    })();
-  }, [platform, showToast]);
-
-  const handleCopyToPhone = useCallback(() => {
-    copyRequestedRef.current = true;
-    send({ type: "copy" });
-  }, [send]);
+  const { paste, remoteCopied, copy } = usePhoneClipboard({ platform, send, showToast });
 
   const openUrlDialog = useCallback(async () => {
     const dialogs = systemDialogs();
@@ -368,61 +256,7 @@ export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
     else setError(t("browser.panel.enterAddress"));
   }, [nav.url, send]);
 
-  const activeTab = tabs.find((tab) => tab.active) ?? tabs[0] ?? null;
-  const extraMenuItems = useMemo<TakeoverMenuItem[]>(() => {
-    const items: TakeoverMenuItem[] = [
-      {
-        key: "browser:reload",
-        label: t("desktopViewer.browser.reload"),
-        symbol: "arrow.clockwise",
-        separated: true,
-        icon: <RotateCw size={16} />,
-        onSelect: () => send({ type: "reload" }),
-      },
-      {
-        key: "browser:back",
-        label: t("desktopViewer.browser.back"),
-        symbol: "chevron.backward",
-        disabled: !nav.canGoBack,
-        icon: <ArrowLeft size={16} />,
-        onSelect: () => send({ type: "history", delta: -1 }),
-      },
-      {
-        key: "browser:forward",
-        label: t("desktopViewer.browser.forward"),
-        symbol: "chevron.forward",
-        disabled: !nav.canGoForward,
-        icon: <ArrowRight size={16} />,
-        onSelect: () => send({ type: "history", delta: 1 }),
-      },
-      {
-        key: "browser:url",
-        label: t("desktopViewer.browser.openUrl"),
-        symbol: "globe",
-        icon: <Globe size={16} />,
-        onSelect: () => void openUrlDialog(),
-      },
-      {
-        key: "browser:newTab",
-        label: t("desktopViewer.browser.newTab"),
-        symbol: "plus",
-        icon: <Plus size={16} />,
-        onSelect: () => send({ type: "tabNew", url: START_PAGE }),
-      },
-    ];
-    if (tabs.length > 1) {
-      tabs.forEach((tab, index) => {
-        items.push({
-          key: `tab:${tab.tabId}`,
-          label: tabName(tab),
-          checked: tab.tabId === activeTab?.tabId,
-          separated: index === 0,
-          onSelect: () => send({ type: "tabSelect", tabId: tab.tabId }),
-        });
-      });
-    }
-    return items;
-  }, [nav.canGoBack, nav.canGoForward, openUrlDialog, send, tabs, activeTab?.tabId]);
+  const extraMenuItems = useMemo(() => browserMenuItems({ nav, tabs, send, onOpenUrl: () => void openUrlDialog() }), [nav, tabs, send, openUrlDialog]);
 
   const frame = (
     <div className="relative size-full overflow-hidden bg-black">
@@ -433,7 +267,7 @@ export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
           connect={connect}
           input={send}
           fixedViewport={DESKTOP_VIEWPORT}
-          onClipboard={handleRemoteClipboard}
+          onClipboard={remoteCopied}
           suppressConnectingSpinner
           label={t("localBrowser.page", { name: bot.name })}
           onClient={onClient}
@@ -476,10 +310,10 @@ export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
       frame={gone ? null : frame}
       note={gone ? (
         <div className="flex flex-col items-center gap-3">
-          <p className="max-w-[280px] text-[15px] leading-5 text-white/70">{error || t("desktopViewer.disconnected")}</p>
+          <p className="max-w-[280px] text-lead leading-5 text-white/70">{error || t("desktopViewer.disconnected")}</p>
           <Pressable
             onClick={() => { setGone(false); setError(""); setAttempt((n) => n + 1); }}
-            className="takeover-glass inline-flex h-11 cursor-pointer items-center rounded-full px-5 text-[15px] font-medium text-white"
+            className="takeover-glass inline-flex h-11 cursor-pointer items-center rounded-full px-5 text-lead font-medium text-white"
           >
             {t("desktopViewer.reconnect")}
           </Pressable>
@@ -494,8 +328,8 @@ export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
       trackpadMode={trackpadMode}
       onToggleTrackpad={() => setTrackpadMode((on) => !on)}
       onRecenterPointer={() => setRecenterNonce((n) => n + 1)}
-      onPasteFromPhone={(text) => void handlePasteFromPhone(text)}
-      onCopyToPhone={handleCopyToPhone}
+      onPasteFromPhone={(text) => void paste(text)}
+      onCopyToPhone={copy}
       extraMenuItems={extraMenuItems}
       aspect={DESKTOP_VIEWPORT.width / DESKTOP_VIEWPORT.height}
     />

@@ -1,4 +1,4 @@
-import type { GlassAttachment, GlassReply } from "./native-glass";
+import type { GlassReply, GlassAttachment } from "./bridge";
 
 export type ThumbCache = { src: string; data: string | null };
 
@@ -8,7 +8,6 @@ export function canNativeAttachments(strip: Element): boolean {
   return items.length > 0 && items.every((item) => item.getAttribute("data-attachment-kind") === "image");
 }
 
-/** A strip inside the pill above its row (selection quote, file/paste attachments, or reply/images without native support): only the page draws those. */
 export function hasStrips(shell: Element, allowReply = false, allowAttachments = false): boolean {
   const row = shell.querySelector("[data-composer-row]");
   const content = row?.parentElement;

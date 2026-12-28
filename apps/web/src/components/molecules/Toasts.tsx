@@ -5,7 +5,7 @@ import { IconButton } from "@/components/atoms/IconButton";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { isGlassDark, safeInsetPx, useGlassPill } from "@/mobile/native-glass";
+import { isGlassDark, safeInsetPx, useGlassPill } from "@/mobile/glass/overlays";
 import { PlatformContext } from "@/mobile/platform";
 import { popupHome } from "./popup";
 

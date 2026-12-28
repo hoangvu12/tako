@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { sendClearing } from "./native-glass";
+import { sendClearing } from "./glass/sent-text";
 
 describe("the page's answer to each native press that sent the field's words", () => {
   it("is took once its field shows the send emptied", () => {

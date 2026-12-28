@@ -1,0 +1,72 @@
+.tako-mobile [data-mobile-chat] [data-chat-bubble]:not([data-emoji-only]) {
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 400;
+}
+.tako-mobile [data-mobile-chat] [data-chat-bubble]:not([data-emoji-only], [data-bubble-group]) {
+  padding: 8px 14px;
+  border-radius: 20px;
+}
+.tako-mobile [data-mobile-chat] [data-chat-bubble].chat-bubble-bot { padding-inline: 16px; }
+.tako-mobile [data-mobile-chat] [data-chat-bubble] :is(.chat-text, .chat-md, p, li, blockquote, td, th) { font-size: inherit; line-height: inherit; }
+.tako-mobile [data-mobile-chat] .turn-label-slot { font-size: 17px; }
+
+.tako-mobile :is([data-mobile-chat] :is([data-chat-bubble], [data-ui-card]), [data-routine-script]) .chat-code-block[data-lang] pre { padding-top: 36px; }
+.tako-mobile [data-mobile-chat] :is([data-chat-bubble], [data-ui-card]) .chat-code-block:not([data-lang]) pre { padding-top: 44px; }
+.tako-mobile [data-mobile-chat] [data-chat-bubble] .chat-md code.ui-code-chip { -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.tako-mobile [data-mobile-chat] [data-media-reactions] > [role="group"] { inset-inline-end: 0; }
+
+.tako-mobile [data-mobile-chat] [data-message-row][data-time]::after {
+  content: attr(data-time);
+  position: absolute;
+  inset-inline-end: -72px;
+  top: 50%;
+  translate: 0 -50%;
+  width: 66px;
+  text-align: end;
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--color-ink-tertiary);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.m-swipe-reply {
+  position: fixed;
+  z-index: 40;
+  display: flex;
+  width: 36px;
+  height: 36px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background-color: color-mix(in srgb, var(--color-ink) 8%, transparent);
+  color: var(--color-ink-secondary);
+  opacity: 0;
+  pointer-events: none;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.m-swipe-reply[data-armed] { background-color: var(--color-ink); color: var(--color-app); }
+.m-swipe-reply > svg { width: 18px; height: 18px; }
+
+@keyframes phone-waiting-in { from { opacity: 0; transform: scale(0); } } /* taste-ok: the waiting mark is measured growing from nothing */
+@media (prefers-reduced-motion: no-preference) {
+  .tako-mobile [data-working-line].turn-status-in .turn-status-mark { animation: phone-waiting-in var(--phone-waiting-in) var(--phone-waiting-ease) backwards; }
+  .tako-mobile [data-mobile-chat] .chat-jump {
+    animation: none;
+    transform: translateZ(0) translateY(0) scale(1);
+    transition: opacity var(--phone-jump-in) var(--phone-jump-ease), transform var(--phone-jump-in) var(--phone-jump-ease);
+  }
+  @starting-style {
+    .tako-mobile [data-mobile-chat] .chat-jump { opacity: 0; transform: translateZ(0) translateY(var(--phone-jump-drop)) scale(var(--phone-jump-scale)); }
+  }
+  .tako-mobile [data-mobile-chat] .chat-jump[data-leaving] {
+    opacity: 0;
+    transform: translateZ(0) translateY(var(--phone-jump-drop)) scale(var(--phone-jump-scale));
+    transition-duration: var(--phone-jump-out);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tako-mobile [data-mobile-chat] .chat-jump[data-leaving] { opacity: 0; transition: opacity var(--phone-jump-out) ease-out; }
+}
+html[data-native-glass-composer] .tako-mobile [data-mobile-chat] .chat-jump[data-leaving] { opacity: 0; transition: none; }

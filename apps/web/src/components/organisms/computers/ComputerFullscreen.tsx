@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { motionReduced } from "@/lib/ghost-exit";
 import { PlatformContext } from "@/mobile/platform";
-import { PhoneTakeoverShell } from "@/mobile/PhoneTakeoverViewer";
+import { PhoneTakeoverShell } from "@/mobile/takeover/PhoneTakeoverShell";
 import { Button } from "@/components/atoms/Button";
 import type { BotAvatarProps } from "@/components/atoms/Avatar";
 import { useCaptionChrome, useDesktopCapabilities } from "@/components/organisms/app-frame/DesktopCapabilities";

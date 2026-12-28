@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import type { GlyphIcon } from "@/icons";
 import { cn } from "@/lib/cn";
 import { Icon } from "@/components/atoms/icons/Icon";
@@ -8,34 +8,40 @@ import { Switch } from "@/components/atoms/Switch";
 import { Dropdown, type DropdownOption } from "./Dropdown";
 import { rowCls, RowText, RowMark, RowIcon } from "./Row";
 
-export function SwitchRow({ title, hint, icon, leading, checked, onChange, disabled, label, tooltip, extra, ...rest }: {
+export function SwitchRow({ title, hint, icon, leading, checked, onChange, disabled, label, tooltip, extra, wholeRow = false, "data-advanced-switch": advancedSwitch, ...rest }: {
   title: ReactNode;
   hint?: ReactNode;
   icon?: GlyphIcon;
   leading?: ReactNode;
   checked: boolean;
-  onChange: () => void | Promise<unknown>;
+  onChange: (checked: boolean) => void | Promise<unknown>;
   disabled?: boolean;
   label?: string;
   tooltip?: string;
   extra?: ReactNode;
+  wholeRow?: boolean;
+  "data-advanced-switch"?: string;
   "data-panel-row"?: string;
   "data-sheet-row"?: string;
 }) {
+  const hintId = useId();
+  const Row = wholeRow ? "label" : "div";
   return (
-    <div {...rest} className={rowCls}>
+    <Row {...rest} className={cn(rowCls, wholeRow && "cursor-pointer")}>
       {icon && <RowIcon icon={icon} />}
       {leading && <RowMark>{leading}</RowMark>}
-      <RowText title={title} hint={hint} />
+      <RowText title={title} hint={hint} hintId={hintId} />
       {extra}
       <Switch
+        data-advanced-switch={advancedSwitch}
+        aria-describedby={hint ? hintId : undefined}
         checked={checked}
         disabled={disabled}
         title={tooltip}
         aria-label={label ?? (typeof title === "string" ? title : undefined)}
         onCheckedChange={onChange}
       />
-    </div>
+    </Row>
   );
 }
 

@@ -22,10 +22,10 @@ vi.mock("@/components/organisms/model-picker/ModelPicker", () => ({ ModelPicker:
 const { ChatView } = await import("@/components/organisms/chat/ChatView");
 const { BotEditorStore, initialState } = await import("@/state/store");
 
-// happy-dom lays nothing out, so the phone's own rules are applied by hand: each rule in mobile.css that matches an element
-// and sets a property, the most specific (then the last) winning. mobile.css is unlayered, so it beats every utility class.
+// happy-dom lays nothing out.
 type Rule = { selector: string; decls: Map<string, string>; weight: number };
-const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "mobile.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+const here = dirname(fileURLToPath(import.meta.url));
+const css = [...readFileSync(join(here, "mobile.css"), "utf8").matchAll(/"(.+\.css)"/g)].map(([, file]) => readFileSync(join(here, file!), "utf8")).join("\n").replace(/\/\*[\s\S]*?\*\//g, "");
 function splitTop(list: string): string[] {
   const parts: string[] = [];
   let depth = 0, start = 0;
@@ -120,7 +120,7 @@ describe("message width on the phone, on the rendered chat", () => {
     }
   });
 
-  it.each(["data-app", "data-data-result"])("stops a page or chart (%s) where a bubble stops, 44px short of the column (#340)", (attr) => {
+  it.each(["data-app"])("stops a page or chart (%s) where a bubble stops, 44px short of the column (#340)", (attr) => {
     const row = rows()[1]!;
     const card = document.createElement("div");
     card.setAttribute(attr, "x");

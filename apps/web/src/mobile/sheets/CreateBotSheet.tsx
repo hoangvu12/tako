@@ -46,10 +46,10 @@ export function CreateBotSheet({ open, onClose, onOpenChat }: SheetPageProps<"cr
           <TakoAvatar look={look} body={body} color={color} size={88} animated={false} label={t("mobile.create.preview")} />
         </div>
         <div className="flex flex-col gap-1.5">
-          <label htmlFor={nameId} className="px-4 text-[14px] font-medium text-ink-secondary">{t("mobile.create.name")}</label>
+          <label htmlFor={nameId} className="px-4 text-body font-medium text-ink-secondary">{t("mobile.create.name")}</label>
           <TextField size="page" id={nameId} name="botName" value={name} maxLength={80} autoComplete="off" enterKeyHint="done" onValueChange={setName} placeholder={t("mobile.create.placeholder")} />
         </div>
-        <p className="-mb-2.5 px-4 text-[14px] font-medium text-ink-secondary">{t("botPanel.avatar.colour")}</p>
+        <p className="-mb-2.5 px-4 text-body font-medium text-ink-secondary">{t("botPanel.avatar.colour")}</p>
         <div className="flex flex-col rounded-[16px] bg-menu px-2 py-3">
         <RadioGroup label={t("mobile.create.colour")} value={color} onValueChange={(next) => { setColor(next); haptic("pick"); }} className="grid grid-cols-5 justify-items-center">
           {PICKER_COLORS.map((value) => (
@@ -60,23 +60,23 @@ export function CreateBotSheet({ open, onClose, onOpenChat }: SheetPageProps<"cr
           ))}
         </RadioGroup>
         </div>
-        <p className="-mb-2.5 px-4 text-[14px] font-medium text-ink-secondary">{t("botPanel.avatar.body")}</p>
+        <p className="-mb-2.5 px-4 text-body font-medium text-ink-secondary">{t("botPanel.avatar.body")}</p>
         <div className="flex flex-col rounded-[16px] bg-menu px-2 py-3">
           <BodyGrid color={color} selected={body} onPick={(id) => { if (id !== body) { setBody(id); haptic("pick"); } }} />
         </div>
-        <p className="-mb-2.5 px-4 text-[14px] font-medium text-ink-secondary">{t("botPanel.avatar.item")}</p>
+        <p className="-mb-2.5 px-4 text-body font-medium text-ink-secondary">{t("botPanel.avatar.item")}</p>
         <div className="flex flex-col rounded-[16px] bg-menu px-2 py-3">
           <LookGrid color={color} selected={look} onPick={(id) => { if (id !== look) { setLook(id); haptic("pick"); } }} />
         </div>
-        <div className="empty:hidden [--color-composer:var(--color-menu)] [&_[data-settings-group-head]]:px-4 [&_[data-settings-heading]]:text-[14px] [&_[data-settings-heading]]:font-medium [&_[data-settings-group-head]+div]:rounded-[16px]">
+        <div className="empty:hidden [--color-composer:var(--color-menu)] [&_[data-settings-group-head]]:px-4 [&_[data-settings-heading]]:text-body [&_[data-settings-heading]]:font-medium [&_[data-settings-group-head]+div]:rounded-[16px]">
           {open && <NewBotDevice device={device} disabled={pending} onChange={setDevice} />}
         </div>
         <div className="mt-auto pt-2">
           <Button look="primary" size="page" busy={pending} busyLabel={t("mobile.create.creating")} type="submit" disabled={!name.trim()} aria-describedby={!name.trim() ? `${nameId}-hint` : undefined} className="w-full">
             {t("mobile.create.submit")}
           </Button>
-          {!name.trim() && !pending && <p id={`${nameId}-hint`} className="mt-2 text-center text-[14px] font-medium text-ink-secondary">{t("mobile.create.needsName")}</p>}
-          {error && <p role="alert" className="mt-3 text-center text-[15px] text-danger">{t("mobile.create.error")}</p>}
+          {!name.trim() && !pending && <p id={`${nameId}-hint`} className="mt-2 text-center text-body font-medium text-ink-secondary">{t("mobile.create.needsName")}</p>}
+          {error && <p role="alert" className="mt-3 text-center text-lead text-danger">{t("mobile.create.error")}</p>}
         </div>
       </form>
     </Sheet>

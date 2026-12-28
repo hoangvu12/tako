@@ -9,7 +9,8 @@ import { useFinishedNotifications } from "@/lib/notification-preferences";
 import { chooseFinishedPushes, ensurePairedPhone, registerPushForConnection, sendTestPush, usePushDelivering, usePushPairing } from "../connection/push";
 import { haptic } from "../haptics";
 import { usePlatform, type CameraPermission as Permission, type MobilePlatform } from "../platform";
-import { SettingsRow, SettingsSwitch } from "./SettingsRow";
+import { SwitchRow } from "@/components/molecules/ControlRows";
+import { NavRow, NoteRow, rowCls, rowHintCls, RowIcon, rowTitleCls } from "@/components/molecules/Row";
 
 const TEST_MESSAGE = "push-test";
 
@@ -87,20 +88,20 @@ export function NotificationSettings() {
   if (pairing === "not-paired") return <NotPairedCard platform={platform} />;
   return <>
     {permission && permission !== "granted" && (
-      <SettingsRow icon={<BellOff />} label={t("mobile.settings.allowNotifications")} detail={t(permission === "denied" ? "mobile.settings.allowNotificationsDenied" : "mobile.settings.allowNotificationsDetail")} onClick={enrolling ? undefined : () => { void allow(); }} />
+      <NavRow icon={BellOff} title={t("mobile.settings.allowNotifications")} hint={t(permission === "denied" ? "mobile.settings.allowNotificationsDenied" : "mobile.settings.allowNotificationsDetail")} onClick={() => { if (!enrolling) void allow(); }} />
     )}
-    {enrollmentError && permission !== "granted" && <p role="alert" className="py-3 pl-14 pr-4 text-[14px] leading-5 text-danger">{t("mobile.settings.push.enrollmentFailed")}</p>}
+    {enrollmentError && permission !== "granted" && <NoteRow tone="danger">{t("mobile.settings.push.enrollmentFailed")}</NoteRow>}
     {permission === "granted" && pairing === "paired" && delivering === false && <PushCard mark={{ "data-push-undeliverable": "" }} title="mobile.settings.push.undeliverable.title" body="mobile.settings.push.undeliverable.body"
       label="mobile.settings.push.notPaired.again" onPress={() => registerPushForConnection(platform, { again: true })} />}
     {permission === "granted" && pairing === "paired" && delivering !== false && <>
-      <SettingsSwitch icon={<CircleCheck />} label={t("settings.deviceNotifications.title")} checked={finished}
-        detail={<span className="grid *:col-start-1 *:row-start-1">
+      <SwitchRow wholeRow icon={CircleCheck} title={t("settings.deviceNotifications.title")} checked={finished}
+        hint={<span className="grid *:col-start-1 *:row-start-1">
           <span className={cn(finishedFailed && "invisible")}>{t("settings.deviceNotifications.hint")}</span>
           <span className={cn("text-danger", !finishedFailed && "invisible")}>{t("mobile.settings.finishedFailed")}</span>
         </span>}
         onChange={(on) => { if (!savingFinished) void chooseFinished(on); }} />
       {finishedFailed && <p role="alert" className="sr-only">{t("mobile.settings.finishedFailed")}</p>}
-      <SettingsRow icon={<Bell />} label={t("mobile.settings.push.test")} value={test && <span role="status">{t(`mobile.settings.push.test.${test}`)}</span>} onClick={test === "sending" ? undefined : () => { void sendTest(); }} chevron={false} />
+      <NavRow icon={Bell} title={t("mobile.settings.push.test")} value={test && <span role="status">{t(`mobile.settings.push.test.${test}`)}</span>} onClick={() => { if (test !== "sending") void sendTest(); }} drill={false} />
     </>}
   </>;
 }
@@ -122,11 +123,11 @@ function PushCard({ mark, title, body, label, onPress }: { mark: Record<`data-${
     try { await onPress(); } finally { setBusy(false); }
   };
   return (
-    <div {...mark} className="flex items-start gap-4 px-4 py-3">
-      <BellOff aria-hidden className="mx-0.5 mt-px size-5 shrink-0 text-ink-secondary" />
+    <div {...mark} className={cn(rowCls, "items-start")}>
+      <RowIcon icon={BellOff} />
       <div className="min-w-0 flex-1">
-        <p className="text-[16px] font-medium leading-[22px] text-ink">{t(title)}</p>
-        <p aria-live="polite" className="text-[14px] leading-5 text-ink-secondary">{t(body)}</p>
+        <p className={rowTitleCls}>{t(title)}</p>
+        <p aria-live="polite" className={rowHintCls}>{t(body)}</p>
         <Button size="row" look="primary" busy={busy} onClick={() => { void press(); }} className="mt-2.5">
           {t(label)}
         </Button>

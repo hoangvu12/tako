@@ -7,6 +7,7 @@ import { BotAvatar } from "@/components/atoms/Avatar";
 import { botConversations, conversationLabel } from "@/lib/bot-conversations";
 import { ConversationSwitcher } from "@/components/organisms/chat/ConversationSwitcher";
 import { useComputerInUse } from "@/state/server-data/computer-in-use";
+import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useOwnerRecord } from "@/lib/owner-record";
 import { OnBotDevice } from "@/components/organisms/app-frame/OnBotDevice";
@@ -20,6 +21,22 @@ import { PhoneCallInChat } from "./call/PhoneCall";
 import { useShownCall } from "@/components/organisms/voice/call/shown-call";
 
 const PRESS_CLICK_MS = 1000;
+
+function OpenProfile({ bot, onOpen, alone = false }: { bot: Bot; onOpen: () => void; alone?: boolean }) {
+  const pressedAt = useRef(-Infinity);
+  return (
+    <Pressable
+      onPointerDown={(event) => { if (event.button === 0) { pressedAt.current = performance.now(); onOpen(); } }}
+      onClick={() => { if (performance.now() - pressedAt.current > PRESS_CLICK_MS) onOpen(); }}
+      data-glass={alone ? "title" : undefined}
+      aria-label={t("mobile.chat.openProfile", { name: bot.name })}
+      className={cn("mobile-press flex min-w-0 items-center gap-2 rounded-full", alone ? "m-glass pointer-events-auto h-11 max-w-[calc(100vw-136px)] pl-2.5 pr-4 text-ink" : "h-full max-w-[55%] shrink-0 pl-2 pr-0.5")}
+    >
+      <span data-glass-avatar="" className="flex shrink-0"><BotAvatar bot={bot} size={24} state="idle" animated={false} /></span>
+      <span data-glass-name="" className="min-w-0 truncate text-title font-medium">{bot.name}</span>
+    </Pressable>
+  );
+}
 
 export function ChatScreen({ bot, onBack, onOpenChat, onProfile, onComputer, split = false }: {
   bot: Bot;
@@ -46,7 +63,6 @@ export function ChatScreen({ bot, onBack, onOpenChat, onProfile, onComputer, spl
   const link = useLiveConnection();
   const callTakesItsPlace = useShownCall() !== null;
   const linkNotice = useSteadyNotice(link.notice === "reconnecting" || callTakesItsPlace ? null : link.notice);
-  const pressedAt = useRef(-Infinity);
   const chatRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const chat = chatRef.current;
@@ -72,19 +88,10 @@ export function ChatScreen({ bot, onBack, onOpenChat, onProfile, onComputer, spl
         <div ref={pillAnchor} className="relative flex min-w-0 justify-center">
           {crumb ? (
             <div data-glass="title" data-phone-crumb-pill="" className="m-glass pointer-events-auto flex h-11 min-w-0 max-w-[calc(100vw-136px)] items-center rounded-full text-ink">
-              <Pressable
-                onPointerDown={(event) => { if (event.button === 0) { pressedAt.current = performance.now(); onProfile(); } }}
-                onClick={() => { if (performance.now() - pressedAt.current > PRESS_CLICK_MS) onProfile(); }}
-                aria-label={t("mobile.chat.openProfile", { name })}
-                className="mobile-press flex h-full min-w-0 max-w-[55%] shrink-0 items-center gap-2 rounded-full pl-2 pr-0.5 text-left"
-              >
-                <span data-glass-avatar="" className="flex shrink-0"><BotAvatar bot={bot} size={24} state="idle" animated={false} /></span>
-                <span data-glass-name="" className="min-w-0 truncate text-[17px] font-medium">{name}</span>
-              </Pressable>
+              <OpenProfile bot={bot} onOpen={onProfile} />
               <ChevronRight size={10} aria-hidden="true" className="ml-1 shrink-0 text-ink/[0.56]" />
-              <button
+              <Pressable
                 ref={crumbButton}
-                type="button"
                 data-chathead-crumb=""
                 onClick={() => setSwitching((value) => !value)}
                 aria-label={t("chat.conversations.switch", { name: crumb })}
@@ -92,22 +99,11 @@ export function ChatScreen({ bot, onBack, onOpenChat, onProfile, onComputer, spl
                 aria-expanded={switching}
                 className="mobile-press flex h-full min-w-0 items-center rounded-full pl-0.5 pr-2.5 text-left"
               >
-                <span data-chathead-conversation="" dir="auto" className="min-w-0 truncate text-[15px] font-medium text-ink-secondary">{crumb}</span>
-              </button>
+                <span data-chathead-conversation="" dir="auto" className="min-w-0 truncate text-lead font-medium text-ink-secondary">{crumb}</span>
+              </Pressable>
             </div>
           ) : (
-          <Pressable
-            onPointerDown={(event) => { if (event.button === 0) { pressedAt.current = performance.now(); onProfile(); } }}
-            onClick={() => { if (performance.now() - pressedAt.current > PRESS_CLICK_MS) onProfile(); }}
-            data-glass="title"
-            aria-label={t("mobile.chat.openProfile", { name })}
-            className="mobile-press m-glass pointer-events-auto flex h-11 min-w-0 max-w-[calc(100vw-136px)] items-center gap-2 rounded-full pl-2.5 pr-4 text-ink"
-          >
-            <span data-glass-avatar="" className="flex shrink-0">
-              <BotAvatar bot={bot} size={24} state="idle" animated={false} />
-            </span>
-            <span data-glass-name="" className="min-w-0 truncate text-[17px] font-medium">{name}</span>
-          </Pressable>
+            <OpenProfile bot={bot} onOpen={onProfile} alone />
           )}
           {crumb && <ConversationSwitcher bot={bot} open={switching} onClose={closeSwitcher} anchor={pillAnchor} />}
           <ConnectionPill notice={linkNotice} trying={link.trying} onRetry={link.retry} testId="mobile-chat-cloud-status" className="absolute top-[calc(100%+8px)] h-8 px-3" />

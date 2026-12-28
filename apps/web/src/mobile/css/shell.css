@@ -1,0 +1,110 @@
+.tako-mobile,
+[data-phone-takeover] {
+  /* Capacitor 8 SystemBars (insetsHandling "css") injects --safe-area-inset-*: Android WebView before 140 reports 0 in env() */
+  --m-safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --m-safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --m-safe-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+  --m-safe-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+}
+
+.tako-mobile {
+  --m-ease-out: cubic-bezier(.22, 1, .36, 1);
+  --m-ease-release: cubic-bezier(.28, 1.4, .36, 1);
+  --m-kb: 0px;
+  --m-kb-shift: 0px;
+  --m-kb-dur: .25s;
+  --m-kb-ease: cubic-bezier(.32, .72, 0, 1);
+  height: 100%;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  overscroll-behavior: none;
+}
+
+#root:has(> .tako-mobile) { padding: 0; }
+
+.tako-mobile .mobile-press {
+  transition: scale .2s var(--m-ease-release), background-color .15s ease, opacity .15s ease;
+}
+.tako-mobile .mobile-press:active:not(:disabled) {
+  scale: .96;
+  transition-duration: .16s, .15s, .15s;
+  transition-timing-function: var(--m-ease-out), ease, ease;
+}
+
+.tako-mobile :is(.mobile-press, .mobile-row):not(:disabled):active { opacity: 1; }
+
+.tako-mobile .mobile-float {
+  box-shadow: 0 4px 14px -2px rgb(28 28 28 / .10), 0 1px 3px rgb(28 28 28 / .06);
+}
+[data-skin="grok-dark"] .tako-mobile .mobile-float,
+.tako-mobile[data-scheme="dark"] .mobile-float {
+  box-shadow: 0 4px 14px -2px rgb(0 0 0 / .5);
+}
+
+html[data-mobile-app][data-skin="grok-dark"],
+html[data-mobile-app] [data-skin="grok-dark"] { --color-menu: #2a2a2d; }
+
+.tako-mobile [data-unread-divider] .uppercase { text-transform: none; font-size: 13px; letter-spacing: 0; }
+
+.tako-mobile .mobile-page { box-shadow: -12px 0 32px rgb(10 10 12 / .10); }
+
+.tako-mobile .mobile-nav > [inert] :is(.status-shimmer, .status-sheen, .status-sheen > span) {
+  animation-play-state: paused !important;
+}
+
+.tako-mobile :focus-visible:not(input, textarea, [contenteditable], [class*="focus-visible:ring"]) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.tako-mobile :is(input, textarea, [contenteditable]):focus-visible { outline: none; }
+.tako-mobile :is(.mobile-row, .list-row):focus-visible { outline-offset: -2px; border-radius: 16px; }
+
+.tako-mobile [data-mobile-chat] .glass-scroller,
+.tako-mobile [data-mobile-chat] [data-grok-inset] {
+  transform: translate3d(0, calc(-1 * var(--m-kb-shift)), 0);
+}
+.tako-mobile[data-kb-moving] [data-mobile-chat] .glass-scroller,
+.tako-mobile[data-kb-moving] [data-mobile-chat] [data-grok-inset] {
+  transition: transform var(--m-kb-dur) var(--m-kb-ease) var(--m-kb-delay, 0s);
+  will-change: transform;
+}
+.tako-mobile [data-mobile-chat] { padding-bottom: max(var(--m-safe-bottom), var(--m-kb)); }
+
+.tako-mobile [data-mobile-chat] .glass-scroller:has(> div > [role=log]) { display: flex; flex-direction: column; }
+.tako-mobile [data-mobile-chat] .glass-scroller > div:has(> [role=log]) { flex-shrink: 0; margin-top: auto; }
+
+.tako-mobile [data-mobile-chat] [data-chathead-row] { visibility: hidden; }
+.tako-mobile [data-mobile-chat] main { padding-top: var(--m-safe-top); }
+
+@media (prefers-reduced-motion: reduce) {
+  .tako-mobile .mobile-press, .tako-mobile .mobile-press:active { scale: 1; }
+  .tako-mobile[data-kb-moving] [data-mobile-chat] .glass-scroller,
+  .tako-mobile[data-kb-moving] [data-mobile-chat] [data-grok-inset] { transition-duration: .01s; transition-delay: 0s; }
+}
+
+[data-phone-frame] .tako-mobile { --m-safe-top: 54px; --m-safe-bottom: 34px; }
+
+.tako-mobile .mobile-press[data-opening] { scale: .96; }
+
+html[data-native-chrome] .tako-mobile .mobile-screen-top { height: calc(var(--m-safe-top) + 6px); padding-bottom: 0; }
+
+html.mobile-scanning,
+html.mobile-scanning body,
+html.mobile-scanning #root,
+html.mobile-scanning .tako-mobile,
+html.mobile-scanning [data-scan-clear] { background: transparent !important; }
+
+html[data-mobile-app], html[data-mobile-app] body { overflow: hidden; overscroll-behavior: none; }
+
+html[data-mobile-app] { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-user-select: none; user-select: none; }
+html[data-mobile-app] :is(input, textarea, [contenteditable="true"]) { -webkit-user-select: text; user-select: text; }
+
+html[data-mobile-app] [data-selectable] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+html[data-mobile-app] [data-selectable] :is(button, [role="button"]) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+
+.tako-mobile [data-ui-toggle] { width: 51px; height: 31px; }
+.tako-mobile [data-ui-toggle][aria-checked="true"] { background-color: var(--color-ink); }
+.tako-mobile [data-ui-toggle][aria-checked="false"] { background-color: color-mix(in srgb, var(--color-ink) 14%, transparent); }
+.tako-mobile [data-ui-toggle] > span { width: 27px; height: 27px; background-color: var(--color-app); }
+.tako-mobile [data-ui-toggle][aria-checked="true"] > span { translate: calc(20px * var(--tako-inline-sign)) 0; }

@@ -24,7 +24,7 @@ vi.mock("@/state/store", async (importOriginal) => {
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
 
 import { Composer } from "./Composer";
-import { composerButtons } from "@/mobile/native-glass";
+import { composerButtons } from "@/mobile/glass/read-chat";
 
 const bot: Bot = {
   id: "atlas", threadId: "atlas-thread", name: "Atlas", title: "", description: "",

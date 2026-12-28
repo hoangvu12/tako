@@ -33,7 +33,7 @@ export function ApkUpdateLine({ hidden }: { hidden: boolean }) {
   };
   return (
     <div role="status" data-apk-update="" className={UPDATE_CARD}>
-      <p className="min-w-0 flex-1 text-[15px] text-ink">{t("mobile.updates.apkLine", { app: productName(), version: newer.version })}</p>
+      <p className="min-w-0 flex-1 text-lead text-ink">{t("mobile.updates.apkLine", { app: productName(), version: newer.version })}</p>
       <Button size="row" look="primary" onClick={() => { haptic("tap"); close(); void platform.openExternal(newer.url); }}>
         {t("mobile.updates.download")}
       </Button>

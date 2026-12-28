@@ -3,7 +3,7 @@ import { act, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { say, Toasts } from "@/components/molecules/Toasts";
-import type { GlassBridge, GlassEvent } from "./native-glass";
+import type { GlassBridge, GlassEvent } from "./glass/bridge";
 import { PlatformContext, webPlatform, type MobilePlatform } from "./platform";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

@@ -9,7 +9,8 @@ import type { NotificationLogEntry } from "../../../../../packages/shared/notifi
 import { haptic } from "../haptics";
 import { Sheet } from "../Sheet";
 import { listTime } from "../time";
-import { SettingsSection } from "./SettingsRow";
+import { rowCls } from "@/components/molecules/Row";
+import { Card } from "@/components/molecules/RowGroup";
 import { EmptyState } from "../Illustration";
 import type { SheetPageProps } from "./registry";
 
@@ -74,14 +75,14 @@ export const NotificationsSheet = ({ open, onClose, onOpenChat }: SheetPageProps
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title={t("mobile.notifications.title")} full trailing={unread ? <Pressable disabled={reading} onClick={() => { void readAll(); }} className="mobile-press flex min-h-11 items-center"><span className="flex h-11 items-center rounded-full bg-ink/[0.05] px-4 text-[15px] font-semibold text-ink">{t("mobile.notifications.readAll")}</span></Pressable> : undefined}>
-      {error && <p role="alert" className="px-6 py-3 text-[15px] text-danger">{t(error === "missing" ? "mobile.notifications.chatMissing" : "mobile.notifications.readError")}</p>}
+    <Sheet open={open} onClose={onClose} title={t("mobile.notifications.title")} full trailing={unread ? <Pressable disabled={reading} onClick={() => { void readAll(); }} className="mobile-press flex min-h-11 items-center"><span className="flex h-11 items-center rounded-full bg-ink/[0.05] px-4 text-lead font-semibold text-ink">{t("mobile.notifications.readAll")}</span></Pressable> : undefined}>
+      {error && <p role="alert" className="px-6 py-3 text-lead text-danger">{t(error === "missing" ? "mobile.notifications.chatMissing" : "mobile.notifications.readError")}</p>}
       {state.notifications.length === 0 ? (
         <EmptyState tako={{ look: "halo", state: "happy" }} title={t("mobile.notifications.emptyTitle")} body={t("mobile.notifications.emptyBody")} className="pt-20" />
       ) : (
-        <div className="px-2 pt-2" aria-busy={reading}>
+        <div className="px-4 pt-2" aria-busy={reading}>
           {(["today", "yesterday", "earlier"] as const).map((day) => groups[day].length > 0 && (
-            <SettingsSection key={day} title={t(`mobile.notifications.${day}`)}>
+            <Card key={day} label={t(`mobile.notifications.${day}`)}>
               <ul>
                 {stackByOwner(groups[day]).map((stack) => {
                   const entry = stack.latest;
@@ -89,23 +90,23 @@ export const NotificationsSheet = ({ open, onClose, onOpenChat }: SheetPageProps
                   const more = stack.entries.length - 1;
                   return (
                     <li key={stack.key}>
-                      <Pressable onClick={() => openEntry(stack)} aria-label={stack.unread ? t("mobile.notifications.unread", { title: entry.title }) : undefined} className="mobile-row flex min-h-[76px] w-full items-start gap-3 rounded-2xl px-4 py-3 text-left">
+                      <Pressable look="row" onClick={() => openEntry(stack)} aria-label={stack.unread ? t("mobile.notifications.unread", { title: entry.title }) : undefined} className={cn(rowCls, "min-h-[76px] items-start gap-3")}>
                         <span className="shrink-0 pt-0.5">{bot ? <BotAvatar bot={bot} size={40} animated={false} label="" /> : <TakoAvatar color="blue" size={40} animated={false} label="" />}</span>
                         <span className="min-w-0 flex-1">
                           <span className="flex items-center gap-2">
                             <span className={cn("min-w-0 flex-1 truncate text-[16px] leading-5 text-ink", stack.unread ? "font-semibold" : "font-medium")}>{entry.title}</span>
-                            <time dateTime={new Date(entry.at).toISOString()} className="shrink-0 text-[14px] font-medium tabular-nums text-ink-secondary">{listTime(entry.at)}</time>
+                            <time dateTime={new Date(entry.at).toISOString()} className="shrink-0 text-body font-medium tabular-nums text-ink-secondary">{listTime(entry.at)}</time>
                             <span aria-hidden className={cn("size-2.5 shrink-0 rounded-full", stack.unread ? "bg-ink" : "bg-transparent")} />
                           </span>
-                          <span className="mt-1 line-clamp-2 text-[15px] leading-5 text-ink-secondary">{plainPreviewText(entry.body)}</span>
-                          {more > 0 && <span className="mt-1.5 inline-flex h-6 items-center rounded-full bg-ink/[0.06] px-2.5 text-[13px] font-semibold text-ink-secondary">{t("mobile.notifications.more", { count: more })}</span>}
+                          <span className="mt-1 line-clamp-2 text-lead leading-5 text-ink-secondary">{plainPreviewText(entry.body)}</span>
+                          {more > 0 && <span className="mt-1.5 inline-flex h-6 items-center rounded-full bg-ink/[0.06] px-2.5 text-label font-semibold text-ink-secondary">{t("mobile.notifications.more", { count: more })}</span>}
                         </span>
                       </Pressable>
                     </li>
                   );
                 })}
               </ul>
-            </SettingsSection>
+            </Card>
           ))}
         </div>
       )}

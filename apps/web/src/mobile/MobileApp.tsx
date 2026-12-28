@@ -1,6 +1,6 @@
 import { useNoteConnectedAis } from "@/lib/ai-connected-before";
 import { PhoneUpdatedLine } from "./PhoneUpdatedLine";
-import { useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { MotionConfig } from "motion/react";
 import { openBot, openBotThread, rereadWithoutStream, StoreProvider, useStore } from "@/state/store";
 import { Button } from "@/components/atoms/Button";
@@ -12,13 +12,12 @@ import { say } from "@/components/molecules/Toasts";
 import { DesktopCapabilitiesProvider } from "@/components/organisms/app-frame/DesktopCapabilities";
 import { ConnectAppsHost, connectAppsPageFor, openConnectApps } from "@/components/organisms/connect-apps";
 import { closeConnectApps, connectAppsState } from "@/components/organisms/connect-apps/open";
-import { openChatLink } from "@/components/organisms/chat/ThreadRefs";
-import { parseBotRefUrl, parseThreadRefUrl } from "@/lib/thread-refs";import { effectiveLanguage, useLanguageChoice, usePageLanguage } from "@/lib/language-preference";
-import { parseMobileOpenLink, type MobileOpenTarget } from "../../../../packages/shared/mobile-link";
+import { effectiveLanguage, useLanguageChoice, usePageLanguage } from "@/lib/language-preference";
+import { type MobileOpenTarget } from "../../../../packages/shared/mobile-link";
 import { setAppAway, setAppSaysAway, setChatCovered } from "@/lib/chat-in-front";
-import { readSkinChoice, subscribeSkin, THEME_SKINS } from "@/lib/skins";
 import { registerPushForConnection } from "./connection/push";
-import { ActiveConnection } from "./connection/active"; import { useConnections } from "./connection/connections";
+import { ActiveConnection } from "./connection/active";
+import { useConnections } from "./connection/connections";
 import { useExternalPages } from "./external-pages";
 import { setPresenceThread } from "./connection/presence";
 import { useNotificationAvatars } from "./notification-avatars";
@@ -27,20 +26,21 @@ import { visibleNotificationThread } from "@/state/thread-navigation";
 import { NavStack } from "./NavStack";
 import { ChatScreen } from "./ChatScreen";
 import { DmScreen } from "./DmScreen";
-import { prefetchChat } from "@/state/push-prefetch";
 import { placeForTarget, readOpenChat, rememberOpenChat, rereadDue, restoredChat } from "./open-chat-restore";
-import { HomeScreen, lastAt, releasePressed } from "./HomeScreen";
+import { HomeScreen } from "./HomeScreen";
+import { lastAt } from "./home/home-entry";
+import { releasePressed } from "./home/opening-mark";
 import { useSplitView } from "./split";
 import { usePanelLink } from "@/components/organisms/bot-panel/panel-link";
 import { panelOpenAction, SheetHost } from "./SheetHost";
-import { backLayerCount, closeTopLayer, subscribeBackLayers, uncoverChat } from "./back-layers";
+import { uncoverChat } from "./back-layers";
 import { Sheet } from "./Sheet";
 import { t } from "@/lib/i18n";
 import { whenMayLeave } from "@/lib/leave-guard";
 import { systemDialogs } from "@/lib/system-dialog";
 import { dismissKeyboard, useKeyboardDismiss, useKeyboardSync } from "./keyboard";
-import { useNativeGlass } from "./native-glass";
-import { useNativeHomeGlass } from "./native-home-glass";
+import { useNativeGlass } from "./glass/use-native-glass";
+import { useNativeHomeGlass } from "./glass/home";
 import { haptic } from "./haptics";
 import { useChatHaptics } from "./use-chat-haptics";
 import { launchOpening, usePhoneActions } from "./use-phone-actions";
@@ -55,6 +55,10 @@ import { usePlatform } from "./platform";
 import { usePhoneCallHold } from "./call/use-phone-call-hold";
 import type { MobileSheet } from "./sheets";
 import { PanelDetailsTab } from "@/components/organisms/bot-panel/PanelShell";
+import { usePhoneAppearance } from "./use-phone-appearance";
+import { useBrowserTakeover } from "./use-browser-takeover";
+import { useAppLinks } from "./use-app-links";
+import { usePhoneBack } from "./use-phone-back";
 
 const SHEET_WARM_MS = 600;
 const GONE_MS = 20_000;
@@ -100,17 +104,7 @@ function Shell() {
   const latest = useRef(state);
   latest.current = state;
 
-  const skin = useSyncExternalStore(subscribeSkin, readSkinChoice, () => "system");
-  useEffect(() => {
-    const apply = () => platform.setStatusBar?.((sheetOpen && !platform.chrome) || document.documentElement.dataset.skin === THEME_SKINS.dark ? "light" : "dark");
-    apply();
-    const system = window.matchMedia?.("(prefers-color-scheme: dark)");
-    const later = () => setTimeout(apply, 0);
-    system?.addEventListener("change", later);
-    return () => system?.removeEventListener("change", later);
-  }, [platform, skin, sheetOpen]);
-
-  useEffect(() => platform.setAppearance?.(skin === THEME_SKINS.dark ? "dark" : skin === THEME_SKINS.light ? "light" : "system"), [platform, skin]);
+  usePhoneAppearance(platform, sheetOpen);
 
   useEffect(() => { setChatCovered(chatId === null); return () => setChatCovered(false); }, [chatId]);
   useEffect(() => {
@@ -130,6 +124,7 @@ function Shell() {
     setChat({ id, entrance });
   }, [dispatch]);
   const tapChat = useCallback((id: string) => { haptic("openChat"); openChat(id); }, [openChat]);
+  const closeChat = useCallback(() => setChat(null), []);
   const backToList = useCallback(() => { haptic("back"); setChat(null); }, []);
   const keepChat = useCallback((id: string) => setChat({ id, entrance: "slide" }), []);
 
@@ -151,38 +146,25 @@ function Shell() {
     setSheetOpen(true);
   }, [panelLink, sheetOpen, state.selectedId]);
 
-  const [browserTakeover, setBrowserTakeover] = useState<{
-    botId: string;
-    signIn: { url: string; site: string; nonce: number } | null;
-  } | null>(null);
-  const openBrowserTakeover = useCallback((botId: string, signIn: { url: string; site: string; nonce: number } | null = null) => {
-    if (rootRef.current) dismissKeyboard(platform, rootRef.current);
-    setBrowserTakeover({ botId, signIn });
-  }, [platform]);
-  const lastBrowserSignIn = useRef(0);
-  useEffect(() => {
-    const focus = state.signInFocus;
-    if (!focus || focus.consumed || focus.place !== "browser") return;
-    if (lastBrowserSignIn.current === focus.requestId) return;
-    lastBrowserSignIn.current = focus.requestId;
-    openBrowserTakeover(focus.botId, { url: focus.url, site: focus.site, nonce: focus.requestId });
-    dispatch({ type: "signInFocusConsumed", requestId: focus.requestId });
-    dispatch({ type: "toggleSettings", open: false });
-  }, [state.signInFocus, dispatch, openBrowserTakeover]);
+  const sayWhyClosed = useCallback((id: string) => {
+    const lost = latest.current.lostRows[id];
+    if (lost) say(t("otherDevice.gone", lost), { kind: "device-gone", tone: "error", ms: GONE_MS });
+  }, []);
+  const { takeover, openTakeover, closeTakeover, isShowingSignIn } = useBrowserTakeover({ platform, rootRef, state, dispatch, onOwnerGone: sayWhyClosed });
 
   const lastComputerRequest = useRef(state.computerTabRequest);
   useEffect(() => {
     if (state.computerTabRequest === lastComputerRequest.current) return;
     lastComputerRequest.current = state.computerTabRequest;
     if (!state.settingsOpen) return;
-    if (state.signInFocus?.place === "browser" && (!state.signInFocus.consumed || lastBrowserSignIn.current === state.signInFocus.requestId)) return;
+    if (state.signInFocus?.place === "browser" && (!state.signInFocus.consumed || isShowingSignIn(state.signInFocus.requestId))) return;
     const targetId = (state.signInFocus && !state.signInFocus.consumed ? state.signInFocus.botId : null)
       ?? state.selectedId
       ?? shownChat.current;
     if (!targetId) return;
     setSheet((current) => (current?.kind === "computer" && current.botId === targetId ? current : { kind: "computer", botId: targetId }));
     setSheetOpen(true);
-  }, [state.computerTabRequest, state.settingsOpen, state.selectedId, state.signInFocus]);
+  }, [state.computerTabRequest, state.settingsOpen, state.selectedId, state.signInFocus, isShowingSignIn]);
 
   const [desktopOnly, setDesktopOnly] = useState(false);
   useEffect(() => {
@@ -231,31 +213,16 @@ function Shell() {
     }
     if (target.view === "computer" && target.botId) {
       const targetBot = latest.current.bots.find((b) => b.id === target.botId);
-      if (targetBot && opensBrowserTakeoverDirectly(targetBot, latest.current)) openBrowserTakeover(targetBot.id);
+      if (targetBot && opensBrowserTakeoverDirectly(targetBot, latest.current)) openTakeover(targetBot.id);
       else openSheet({ kind: "computer", botId: target.botId });
     }
     else if (target.view === "profile" && id) openSheet({ kind: "profile", id });
     else if (target.view === "settings") openSheet({ kind: "settings" });
     else if (target.view === "notifications") openSheet({ kind: "notifications" });
     else if (target.view === "routines") openSheet({ kind: "routines", botId: target.botId });
-  }), [dispatch, openBrowserTakeover, openChat, openSheet, place]);
+  }), [dispatch, openTakeover, openChat, openSheet, place]);
 
-  useEffect(() => platform.onAppUrl?.((url) => {
-    const target = parseMobileOpenLink(url);
-    if (target) { openTarget(target); return true; }
-    const bot = parseBotRefUrl(url);
-    const thread = parseThreadRefUrl(url);
-    if (!bot && !thread) return false;
-    if (openChatLink(dispatch, url, latest.current, true)) {
-      const owner = bot?.botId ?? thread?.botId ?? latest.current.bots.find((b) => b.threadId === thread?.threadId || b.tasks?.some((task) => task.threadId === thread?.threadId))?.id;
-      if (owner) setChat({ id: owner, entrance: "slide" });
-    }
-    return true;
-  }), [platform, openTarget, dispatch]);
-  useEffect(() => platform.onNotificationOpen?.(openTarget), [platform, openTarget]);
-  useEffect(() => platform.onPushReceived?.((target) => {
-    if (target.threadId && !placeForTarget(target.environmentId, saved.current.connections, place)) prefetchChat(target.threadId);
-  }), [platform, place]);
+  useAppLinks({ platform, dispatch, openTarget, latest, saved, place, onChat: keepChat });
   const tapWaiting = usePhoneActions(platform, state, dispatch, openTarget, { place, connections: places.connections, loaded: places.loaded, switchTo: places.switchTo });
   useEffect(() => {
     const id = restoring.current;
@@ -270,24 +237,8 @@ function Shell() {
 
   useShortcuts({ platform, state, dispatch, place, connections: places.connections, loaded: places.loaded, switchTo: places.switchTo, openChat });
 
-  const openChatId = useRef(chatId);
-  openChatId.current = chatId;
-  const back = useRef(() => {
-    if (closeTopLayer()) return true;
-    if (latest.current.dm) { dispatch({ type: "closeDm" }); return true; }
-    if (openChatId.current) { setChat(null); return true; }
-    return false;
-  });
-  useEffect(() => platform.onBack?.(back.current), [platform]);
-  const backLayers = useSyncExternalStore(subscribeBackLayers, backLayerCount, () => 0);
   const dmOpen = state.dm !== null;
-  useEffect(() => platform.backAtRoot?.(back.current, !chatId && !dmOpen && backLayers === 0), [platform, chatId, dmOpen, backLayers]);
-  const backSlidesPage = (Boolean(chatId) || dmOpen) && backLayers === 0;
-  useEffect(() => {
-    const listener = back.current;
-    platform.backGesture?.(listener, backSlidesPage);
-    return () => platform.backGesture?.(listener, false);
-  }, [platform, backSlidesPage]);
+  usePhoneBack({ platform, chatId, dmOpen, dispatch, onLeaveChat: closeChat });
 
   useEffect(() => platform.onResume?.(() => { if (chatId) dispatch({ type: "select", id: chatId }); }), [platform, chatId, dispatch]);
   const streamDown = state.hydrated === true && state.connected === false;
@@ -321,10 +272,6 @@ function Shell() {
   }, [split, chatId, state.hydrated, state.bots, place, openChat]);
 
   const bot = chatId ? state.bots.find((b) => b.id === chatId) : undefined;
-  const sayWhyClosed = useCallback((id: string) => {
-    const lost = latest.current.lostRows[id];
-    if (lost) say(t("otherDevice.gone", lost), { kind: "device-gone", tone: "error", ms: GONE_MS });
-  }, []);
   useEffect(() => { if (chatId && state.hydrated && !bot) { setChat(null); sayWhyClosed(chatId); } }, [chatId, state.hydrated, bot, sayWhyClosed]);
 
   const [glassHeld, setGlassHeld] = useState(false);
@@ -334,13 +281,6 @@ function Shell() {
   useNativeHomeGlass(platform, rootRef);
   const leaveChat = useCallback(() => { if (rootRef.current) dismissKeyboard(platform, rootRef.current); }, [platform]);
 
-  const takeoverBot = browserTakeover ? state.bots.find((b) => b.id === browserTakeover.botId) : undefined;
-  useEffect(() => {
-    if (!browserTakeover || !state.hydrated || takeoverBot) return;
-    setBrowserTakeover(null);
-    sayWhyClosed(browserTakeover.botId);
-  }, [browserTakeover, state.hydrated, takeoverBot, sayWhyClosed]);
-
   const page = bot ? (
     <ChatScreen
       bot={bot}
@@ -349,7 +289,7 @@ function Shell() {
       split={split}
       onProfile={() => openSheet({ kind: "profile", id: bot.id })}
       onComputer={(onlyToLook) => {
-        if (!onlyToLook && opensBrowserTakeoverDirectly(bot, state)) openBrowserTakeover(bot.id);
+        if (!onlyToLook && opensBrowserTakeoverDirectly(bot, state)) openTakeover(bot.id);
         else openSheet({ kind: "computer", botId: bot.id });
       }}
     />
@@ -393,13 +333,11 @@ function Shell() {
       <ConnectAppsHost />
       <MessageHold rootRef={rootRef} />
       <ViewerHost rootRef={rootRef} />
-      {browserTakeover && takeoverBot && (
-        <OnBotDevice of={takeoverBot}><PhoneBrowserTakeover bot={takeoverBot} signIn={browserTakeover.signIn} onClose={() => setBrowserTakeover(null)} /></OnBotDevice>
-      )}
+      {takeover && <OnBotDevice of={takeover.bot}><PhoneBrowserTakeover bot={takeover.bot} signIn={takeover.signIn} onClose={closeTakeover} /></OnBotDevice>}
       <PhoneUpdatedLine />
       <Sheet open={desktopOnly} onClose={() => setDesktopOnly(false)} title={t("mobile.desktopOnly.title")}>
         <div className="px-5 pb-[calc(var(--m-safe-bottom)+16px)]">
-          <p className="text-[15px] leading-6 text-ink-secondary">{t("mobile.desktopOnly.body")}</p>
+          <p className="text-lead leading-6 text-ink-secondary">{t("mobile.desktopOnly.body")}</p>
           <Button look="primary" size="page" onClick={() => setDesktopOnly(false)} className="mt-5 w-full">{t("mobile.desktopOnly.done")}</Button>
         </div>
       </Sheet>

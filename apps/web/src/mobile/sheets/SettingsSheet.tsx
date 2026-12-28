@@ -1,23 +1,19 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { motion, useReducedMotion } from "motion/react";
-import { Bell, CalendarClock, Check, ChevronRight, Globe, KeyRound, Mic, MoreHorizontal, Palette, Pencil, Plug, Plus, RefreshCw, ShieldCheck, Trash2, UserRound, Hand, SlidersHorizontal, Sparkles, ZoomIn } from "../../icons";
+import { useState, useRef, useEffect, useCallback, useMemo, useSyncExternalStore } from "react";
+import { UserRound, ChevronRight, Plus, Bell, Palette, Hand, Mic, ZoomIn, Globe, ShieldCheck, CalendarClock, Plug, KeyRound, SlidersHorizontal, RefreshCw, Sparkles } from "../../icons";
 import { SegmentedControl } from "@/components/atoms/SegmentedControl";
 import { Pressable } from "@/components/atoms/Pressable";
-import { createMenuController, MenuRows, MenuTrigger, SharedMenu } from "@/components/molecules/Menu";
 import { useYou } from "@/components/organisms/sidebar/use-you";
 import { UserFace } from "@/components/atoms/UserAvatar";
 import { t } from "@/lib/i18n";
-import { consumeVoiceServiceTarget, useVoiceServiceTarget } from "@/lib/open-settings";
-import { effectiveLanguage, setLanguageChoice, useLanguageChoice, usePageLanguage } from "@/lib/language-preference";
-import { applySkinChoice, readSkinChoice, subscribeSkin, THEME_SKINS, type SkinChoice } from "@/lib/skins";
+import { useVoiceServiceTarget, consumeVoiceServiceTarget } from "@/lib/open-settings";
+import { effectiveLanguage, useLanguageChoice, usePageLanguage } from "@/lib/language-preference";
+import { type SkinChoice, subscribeSkin, readSkinChoice, THEME_SKINS, applySkinChoice } from "@/lib/skins";
 import { localeChoices } from "@/locales";
 import { useStore } from "@/state/store";
 import { useConnections } from "../connection/connections";
-import { usePlaces, type Place, type PlacesState, type PlaceStatus } from "../connection/places";
-import { haptic, setHapticsEnabled, useHapticsEnabled } from "../haptics";
-import { readTextSize, setTextSize, subscribeTextSize, TEXT_SIZES } from "../text-scale";
-import { dur, ease } from "../motion";
-import { WorkingDots } from "@/components/atoms/tako/WorkingIndicator";
+import { type Place, usePlaces, type PlacesState } from "../connection/places";
+import { useHapticsEnabled, haptic, setHapticsEnabled } from "../haptics";
+import { subscribeTextSize, readTextSize } from "../text-scale";
 import { SubPageContext, type SubPage } from "@/components/molecules/sub-page";
 import { VoiceInputSettings } from "@/components/organisms/voice/VoiceInputSettings";
 import { servicePage } from "@/components/organisms/voice/choose/VoicePages";
@@ -25,7 +21,9 @@ import { usePlatform } from "../platform";
 import { whenMayLeave } from "@/lib/leave-guard";
 import { useUnsavedPresetOpen } from "@/components/organisms/voice/presets/draft";
 import { closesOnBack } from "../back-layers";
-import { Sheet, SheetStack, StackPage } from "../Sheet";
+import { Sheet } from "../Sheet";
+import { SheetStack } from "../sheet/sheet-props";
+import { StackPage } from "../sheet/StackPage";
 import { NavStack } from "../NavStack";
 import { AboutYouPage } from "./AboutYouPage";
 import { NotificationsSheet } from "./NotificationsSheet";
@@ -35,16 +33,19 @@ import { openConnectApps } from "@/components/organisms/connect-apps/open";
 import { VaultSheet } from "./VaultSheet";
 import { ConfirmDialog } from "@/components/molecules/ConfirmDialog";
 import { NamePage } from "./NamePage";
-import { SettingsRow, SettingsSection, SettingsSwitch } from "./SettingsRow";
 import { UpdatesPage, WhatsNewPage } from "./UpdatesPage";
 import { AdvancedPage } from "./AdvancedPage";
 import { PermissionsPage } from "./PermissionsPage";
 import type { SheetPageProps } from "./registry";
 import type { MobileConnectionRecord } from "../../../../../packages/shared/mobile-link";
+import { LanguagePage } from "./LanguagePage";
+import { PlacesList } from "./PlacesList";
+import { TextSizePage } from "./TextSizePage";
 import { KeptChoices, KeptValuesUnread } from "@/components/organisms/settings/KeptRows";
-import { UnderRow } from "@/components/molecules/Row";
-import { PanelSections } from "@/components/molecules/RowGroup";
-
+import { SwitchRow } from "@/components/molecules/ControlRows";
+import { NavRow, rowArrowCls, rowCls, UnderRow } from "@/components/molecules/Row";
+import { Card, PanelSections } from "@/components/molecules/RowGroup";
+import { cn } from "@/lib/cn";
 
 export type PhoneIdentity = { kind: "computer"; name: string } | { kind: "none" };
 
@@ -179,21 +180,21 @@ function SettingsList({ onClose, push, placesState }: { onClose: () => void; pus
   };
 
   return (
-    <div className="pb-6">
-      <SettingsSection card>
-        <Pressable onClick={() => push("aboutYou")} className="mobile-row flex w-full items-center gap-4 px-4 py-3.5 text-left">
+    <PanelSections className="gap-7 px-4 pb-6">
+      <Card>
+        <Pressable look="row" onClick={() => push("aboutYou")} className={cn(rowCls, "py-3.5")}>
           <span className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-ink/[0.07] text-[20px] font-semibold text-ink">
             {face ? <UserFace account={face} size={56} className="size-full" /> : you?.initials ?? <UserRound aria-hidden size={24} />}
           </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[19px] font-semibold leading-6 tracking-[-0.01em] text-ink">{identity.title}</span>
-            <span data-settings-identity className="block truncate text-[14px] text-ink-secondary">{identity.subtitle}</span>
+            <span data-settings-identity className="block truncate text-body text-ink-secondary">{identity.subtitle}</span>
           </span>
-          <ChevronRight aria-hidden size={18} className="shrink-0 text-ink-tertiary" />
+          <ChevronRight aria-hidden size={14} className={rowArrowCls} />
         </Pressable>
-      </SettingsSection>
+      </Card>
 
-      <SettingsSection card title={t("mobile.settings.workspaces")} hint={error ? <span role="alert" className="text-danger">{error}</span> : undefined}>
+      <Card label={t("mobile.settings.workspaces")} footnote={error && <span role="alert" className="text-danger">{error}</span>}>
         {(places === null || places.length > 0) && (
           <PlacesList
             places={places}
@@ -205,45 +206,45 @@ function SettingsList({ onClose, push, placesState }: { onClose: () => void; pus
             onRemove={setLeaving}
           />
         )}
-        <ConfirmDialog open={leaving !== null} title={removeCopy.heading} body={removeCopy.body} confirmLabel={t("mobile.settings.removeComputerAction")} pending={isRemoving}
-          onConfirm={() => { if (leaving) void removePlace(leaving); }} onCancel={() => setLeaving(null)} />
-        <SettingsRow icon={<Plus />} label={t("mobile.settings.addPlace")} onClick={() => { haptic("pick"); onClose(); window.dispatchEvent(new Event("tako:add-place")); }} />
-      </SettingsSection>
+        <NavRow icon={Plus} title={t("mobile.settings.addPlace")} onClick={() => { haptic("pick"); onClose(); window.dispatchEvent(new Event("tako:add-place")); }} />
+      </Card>
 
-      <SettingsSection card title={t("mobile.settings.notifications")}>
-        <SettingsRow icon={<Bell />} label={t("mobile.notifications.title")} value={unread || undefined} onClick={() => push("notifications")} />
+      <Card label={t("mobile.settings.notifications")}>
+        <NavRow icon={Bell} title={t("mobile.notifications.title")} value={unread || undefined} onClick={() => push("notifications")} />
         <NotificationSettings />
-      </SettingsSection>
+      </Card>
 
-      <SettingsSection card title={t("mobile.settings.phone")}>
-        <div className="flex min-h-[52px] items-center gap-3 px-4 py-2">
+      <Card label={t("mobile.settings.phone")}>
+        <div className={cn(rowCls, "gap-3 py-2")}>
           <Palette aria-hidden className="size-5 shrink-0 text-ink-secondary" />
           <SegmentedControl<SkinChoice> label={t("mobile.settings.appearance")} width="equal" className="flex-1" value={skin}
             options={[{ value: "system", label: t("mobile.settings.system") }, { value: THEME_SKINS.light, label: t("mobile.settings.light") }, { value: THEME_SKINS.dark, label: t("mobile.settings.dark") }]}
             onValueChange={(choice) => { haptic("segment"); applySkinChoice(choice); }} />
         </div>
-        <SettingsSwitch icon={<Hand />} label={t("mobile.settings.haptics")} checked={hapticsEnabled} onChange={(enabled) => { setHapticsEnabled(enabled); haptic("toggle"); }} />
-        <SettingsRow icon={<Mic />} label={t("settings.voice.title")} onClick={() => push("voice")} />
-        <SettingsRow icon={<ZoomIn />} label={t("mobile.settings.textSize")} value={t(`mobile.settings.textSize.${textSize}`)} onClick={() => push("textSize")} />
-        <SettingsRow icon={<Globe />} label={t("mobile.settings.language")} value={localeChoices.find((choice) => choice.code === language)?.label ?? t("mobile.settings.system")} onClick={() => push("language")} />
-      </SettingsSection>
+        <SwitchRow wholeRow icon={Hand} title={t("mobile.settings.haptics")} checked={hapticsEnabled} onChange={(enabled) => { setHapticsEnabled(enabled); haptic("toggle"); }} />
+        <NavRow icon={Mic} title={t("settings.voice.title")} onClick={() => push("voice")} />
+        <NavRow icon={ZoomIn} title={t("mobile.settings.textSize")} value={t(`mobile.settings.textSize.${textSize}`)} onClick={() => push("textSize")} />
+        <NavRow icon={Globe} title={t("mobile.settings.language")} value={localeChoices.find((choice) => choice.code === language)?.label ?? t("mobile.settings.system")} onClick={() => push("language")} />
+      </Card>
 
-      <SettingsSection card title={t("mobile.settings.bots")}>
-        <SettingsRow icon={<ShieldCheck />} label={t("settings.pane.permissions")} onClick={() => push("permissions")} />
-        <SettingsRow icon={<CalendarClock />} label={t("mobile.settings.routines")} onClick={() => push("routines")} />
-        <SettingsRow icon={<Plug />} label={t("mobile.settings.connectors")} onClick={() => openConnectApps()} />
-        <SettingsRow icon={<KeyRound />} label={t("mobile.settings.vault")} onClick={() => push("vault")} />
-        <SettingsRow icon={<SlidersHorizontal />} label={t("settings.pane.advanced")} onClick={() => push("advanced")} />
-      </SettingsSection>
+      <Card label={t("mobile.settings.bots")}>
+        <NavRow icon={ShieldCheck} title={t("settings.pane.permissions")} onClick={() => push("permissions")} />
+        <NavRow icon={CalendarClock} title={t("mobile.settings.routines")} onClick={() => push("routines")} />
+        <NavRow icon={Plug} title={t("mobile.settings.connectors")} onClick={() => openConnectApps()} />
+        <NavRow icon={KeyRound} title={t("mobile.settings.vault")} onClick={() => push("vault")} />
+        <NavRow icon={SlidersHorizontal} title={t("settings.pane.advanced")} onClick={() => push("advanced")} />
+      </Card>
 
-      <SettingsSection card title={t("mobile.settings.about")}>
-        <SettingsRow icon={<RefreshCw />} label={t("settings.simple.page.updates")} onClick={() => push("updates")} />
-        <SettingsRow icon={<Sparkles />} label={t("whatsNew.title")} onClick={() => push("whatsNew")} />
-      </SettingsSection>
-      <p className="mx-auto mt-6 px-4 py-3 text-center text-[13px] text-ink-tertiary">
+      <Card label={t("mobile.settings.about")}>
+        <NavRow icon={RefreshCw} title={t("settings.simple.page.updates")} onClick={() => push("updates")} />
+        <NavRow icon={Sparkles} title={t("whatsNew.title")} onClick={() => push("whatsNew")} />
+      </Card>
+      <p className="mx-auto -mt-1 px-4 py-3 text-center text-label text-ink-tertiary">
         {t("mobile.settings.version", { version: platform.appVersion })}
       </p>
-    </div>
+      <ConfirmDialog open={leaving !== null} title={removeCopy.heading} body={removeCopy.body} confirmLabel={t("mobile.settings.removeComputerAction")} pending={isRemoving}
+        onConfirm={() => { if (leaving) void removePlace(leaving); }} onCancel={() => setLeaving(null)} />
+    </PanelSections>
   );
 }
 
@@ -271,141 +272,5 @@ function VoicePage({ onClose, onHold }: { onClose: () => void; onHold: (holds: b
         <UnderRow.Provider value={KeptChoices}><SubPageContext.Provider value={nav}><PanelSections className="gap-6"><VoiceInputSettings />{!onSubPage && <KeptValuesUnread />}</PanelSections></SubPageContext.Provider></UnderRow.Provider>
       </div>
     </Sheet>
-  );
-}
-
-function TextSizePage() {
-  const size = useSyncExternalStore(subscribeTextSize, readTextSize, () => "system" as const);
-  return (
-    <Sheet open onClose={() => {}} title={t("mobile.settings.textSize")}>
-      <p data-text-size-sample="" className="mx-4 mb-4 rounded-[19px] bg-ink/[0.05] px-[14px] py-2 text-[17px] font-[450] leading-[22px] text-ink">{t("mobile.settings.textSize.sample")}</p>
-      <SettingsSection card>
-        {TEXT_SIZES.map((choice) => (
-          <Pressable key={choice} aria-pressed={size === choice} onClick={() => { haptic("pick"); setTextSize(choice); }} className="mobile-row flex min-h-[52px] w-full items-center gap-3 px-4 py-2 text-left text-[16px] font-medium text-ink">
-            <span className="min-w-0 flex-1">{t(`mobile.settings.textSize.${choice}`)}</span>
-            {size === choice && <Check aria-hidden size={20} />}
-          </Pressable>
-        ))}
-      </SettingsSection>
-    </Sheet>
-  );
-}
-
-function LanguagePage() {
-  const { state } = useStore();
-  const language = effectiveLanguage(useLanguageChoice(), state.config?.language);
-  return (
-    <Sheet open onClose={() => {}} title={t("mobile.settings.language")}>
-      <SettingsSection card>
-        {[{ code: "", label: t("mobile.settings.system") }, ...localeChoices].map(({ code, label }) => (
-          <Pressable key={code} aria-pressed={language === code} onClick={() => { haptic("pick"); setLanguageChoice(code); }} className="mobile-row flex min-h-[52px] w-full items-center gap-3 px-4 py-2 text-left text-[16px] font-medium text-ink">
-            <span className="min-w-0 flex-1">{label}</span>
-            {language === code && <Check aria-hidden size={20} />}
-          </Pressable>
-        ))}
-      </SettingsSection>
-    </Sheet>
-  );
-}
-
-const DOT: Record<PlaceStatus, string> = {
-  online: "bg-[var(--m-status-online,#34c759)] ring-[3px] ring-[var(--m-status-online-ring,rgb(52_199_89/0.18))]",
-  offline: "border-[1.5px] border-ink/[0.34] bg-transparent",
-};
-const ROW = "flex min-h-[52px] w-full items-center gap-4 px-4 py-2 text-left";
-const ROW_WITH_MENU = "flex min-h-[52px] min-w-0 flex-1 items-center gap-4 py-2 pl-4 pr-1 text-left";
-
-type PlaceMenu = ReturnType<typeof createMenuController<Place>>;
-
-function PlacesList({ places, expected, opening, disabled, onChoose, onRename, onRemove }: {
-  places: Place[] | null;
-  expected: number;
-  opening: string | null;
-  disabled: boolean;
-  onChoose: (place: Place) => void;
-  onRename: (place: Place) => void;
-  onRemove: (place: Place) => void;
-}) {
-  const reduced = useReducedMotion();
-  const [drawnAtOnce] = useState(places !== null);
-  const [menu] = useState(() => createMenuController<Place>());
-  if (!places) return (
-    <div role="status" aria-label={t("mobile.settings.placesLoading")}>
-      {Array.from({ length: Math.max(expected, 1) }, (_, index) => (
-        <div key={index} aria-hidden className={ROW}>
-          <span className="flex size-6 shrink-0 items-center justify-center"><span className="size-2 rounded-full bg-ink/[0.08]" /></span>
-          <span className="h-4 rounded-full bg-ink/[0.06]" style={{ width: `${[46, 34, 40][index % 3]}%` }} />
-        </div>
-      ))}
-    </div>
-  );
-  return (
-    <>
-      <motion.ul initial={drawnAtOnce ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: reduced ? 0 : dur.base, ease: ease.out }}>
-        {places.map((place) => (
-          <li key={place.id} className="flex min-h-[52px] items-center">
-            <PlaceRow
-              place={place}
-              working={opening === place.id}
-              disabled={disabled}
-              onChoose={() => onChoose(place)}
-              menu={menu}
-            />
-          </li>
-        ))}
-      </motion.ul>
-      <SharedMenu controller={menu} label={menuLabel} align="end">
-        {(place) => <PlaceActions onBack={menu.close} onRename={() => onRename(place)} onRemove={() => onRemove(place)} />}
-      </SharedMenu>
-    </>
-  );
-}
-
-const STATUS_LABEL = { online: "mobile.settings.placeOnline", offline: "mobile.settings.placeOffline" } as const;
-const menuLabel = ({ name }: Place) => t("mobile.settings.placeActions", { name });
-
-function PlaceActions({ onBack, onRename, onRemove }: { onBack: () => void; onRename: () => void; onRemove: () => void }) {
-  useEffect(() => closesOnBack(onBack), [onBack]);
-  return (
-    <MenuRows
-      rows={[
-        { key: "rename", label: t("mobile.settings.renamePlace"), icon: <Pencil size={16} />, onSelect: () => { haptic("pick"); onRename(); } },
-        { key: "remove", label: t("mobile.settings.removePlace"), icon: <Trash2 size={16} />, startsGroup: true, danger: true, onSelect: () => { haptic("pick"); onRemove(); } },
-      ]}
-    />
-  );
-}
-
-function PlaceRow({ place, working, disabled, onChoose, menu }: {
-  place: Place;
-  working: boolean;
-  disabled: boolean;
-  onChoose: () => void;
-  menu: PlaceMenu;
-}) {
-  const content = <>
-    <span aria-hidden data-place-status={place.status ?? ""} className="flex size-6 shrink-0 items-center justify-center">
-      {place.status && <span className={`size-2 rounded-full transition-colors duration-200 ${DOT[place.status]}`} />}
-    </span>
-    <span className={`min-w-0 flex-1 truncate text-[16px] text-ink ${place.active ? "font-semibold" : "font-medium"}`}>{place.name}</span>
-    {working ? <WorkingDots size={3} /> : place.status && <span className="shrink-0 text-[15px] text-ink-secondary">{t(STATUS_LABEL[place.status])}</span>}
-  </>;
-  return (
-    <>
-      {place.active
-        ? <div data-testid="mobile-place" aria-current="true" className={ROW_WITH_MENU}>{content}</div>
-        : <Pressable data-testid="mobile-place" disabled={disabled && !working} busy={working} onClick={onChoose} className={`mobile-row ${ROW_WITH_MENU} off:opacity-100`}>{content}</Pressable>}
-      <MenuTrigger
-        controller={menu}
-        payload={place}
-        data-no-press=""
-        disabled={disabled}
-        aria-label={menuLabel(place)}
-        onClick={() => haptic("tap")}
-        className="mobile-press -ml-1 mr-0.5 flex size-11 shrink-0 items-center justify-center rounded-full text-ink-secondary disabled:opacity-40"
-      >
-        <MoreHorizontal size={18} aria-hidden />
-      </MenuTrigger>
-    </>
   );
 }

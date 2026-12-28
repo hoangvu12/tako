@@ -23,8 +23,6 @@ function discard(value: string): void {
   try { if (savedInWindow().getItem(HELD_KEY) === value) savedInWindow().removeItem(HELD_KEY); } catch {}
 }
 
-/** A notification tap, a push's button or a link is waiting to be done at launch, here or held across a reload to
- * another place: the chat the app was left on is not reopened over it. */
 export function launchOpening(platform: Pick<MobilePlatform, "launchOpens">): boolean {
   try { if (savedInWindow().getItem(HELD_KEY)) return true; } catch {}
   return platform.launchOpens?.() ?? false;
@@ -57,10 +55,6 @@ function savedListHas(state: Pick<AppState, "bots">, action: PhoneAction, here: 
   return here && state.bots.some((bot) => bot.id === action.target.botId);
 }
 
-/** Approve, Deny, Reply and Answer from a notification: the app opens on the exact chat and does what
- * was pressed once the workspace is connected. A plain tap opens its chat as soon as the saved list or the first snapshot
- * is in; one that comes before the first snapshot is read makes its chat the one the snapshot carries. The chat on screen is the one pressed
- * last: an action that waited for the stream still does what was pressed, but never opens its chat over a later tap. */
 export function usePhoneActions(platform: MobilePlatform, state: AppState, dispatch: (action: Action) => void, openTarget: (target: MobileOpenTarget) => void, routing: {
   place: string | null;
   connections: readonly Pick<MobileConnectionRecord, "id" | "environmentId">[];

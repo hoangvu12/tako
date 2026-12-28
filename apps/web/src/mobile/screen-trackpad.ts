@@ -140,7 +140,6 @@ export class TrackpadGestures {
     return [{ kind: "press", button: "left", down: true }];
   }
 
-  /** the system took the touches (a notification, the app switcher): a held button lets go */
   cancel(): TrackpadAction[] {
     const held = this.mode === "hold";
     this.touches.clear();
@@ -236,7 +235,6 @@ export function moveCursor(cursor: { x: number; y: number }, action: { dx: numbe
   };
 }
 
-/** RFB button bits: left 1, right 4, wheel up 8, wheel down 16, wheel left 32, wheel right 64. */
 export const BUTTON_MASK: Record<Button, number> = { left: 1, right: 4 };
 export const WHEEL_MASK = { up: 1 << 3, down: 1 << 4, left: 1 << 5, right: 1 << 6 } as const;
 
@@ -246,7 +244,6 @@ export function pointerEvents(action: Extract<TrackpadAction, { kind: "press" | 
   return [[x, y, held | bit], [x, y, held & ~bit]];
 }
 
-/** One wheel notch per step, each a press and release of the wheel button, as noVNC sends a mouse wheel. */
 export function wheelEvents(steps: number, horizontal: boolean, x: number, y: number, held: number): Array<[number, number, number]> {
   const bit = horizontal ? (steps > 0 ? WHEEL_MASK.right : WHEEL_MASK.left) : (steps > 0 ? WHEEL_MASK.down : WHEEL_MASK.up);
   const out: Array<[number, number, number]> = [];
@@ -323,7 +320,6 @@ export class PointerDispatchQueue {
   }
 }
 
-/** X keysyms for the keys a phone keyboard (or one paired to it) sends that are not text. */
 export const SPECIAL_KEYS: Record<string, { keysym: number; code: string; keyCode: number }> = {
   Backspace: { keysym: 0xff08, code: "Backspace", keyCode: 8 },
   Enter: { keysym: 0xff0d, code: "Enter", keyCode: 13 },

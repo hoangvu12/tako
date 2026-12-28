@@ -69,7 +69,7 @@ function CallBackPill({ shown: { call, foldingAway }, onOpenChat }: { shown: Sho
   const label = t("call.backTo", { name: onCall.name });
   return (
     <CallShape seat="pill" foldingAway={foldingAway} className="mx-auto w-fit max-w-full">
-      <Pressable data-call-back="" aria-label={label} onClick={() => onOpenChat(onCall.id)} className="mobile-press flex h-10 min-w-0 items-center gap-2 rounded-full pl-2 pr-1 text-[15px] font-medium leading-5 text-ink">
+      <Pressable data-call-back="" aria-label={label} onClick={() => onOpenChat(onCall.id)} className="mobile-press flex h-10 min-w-0 items-center gap-2 rounded-full pl-2 pr-1 text-lead font-medium leading-5 text-ink">
         <BotAvatar bot={onCall} size={24} state="idle" animated={false} label="" />
         <span className="min-w-0 truncate">{onCall.name}</span>
         <span className="flex shrink-0" style={{ color: botColorOf(onCall) }}><Icon name="waveform" variant="filled" size={15} /></span>

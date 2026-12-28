@@ -6,6 +6,8 @@ import { BotAvatar } from "@/components/atoms/Avatar";
 import { MissingDevicesLine } from "@/components/molecules/MissingDevicesLine";
 import { OffWhen } from "@/components/organisms/app-frame/OfflineDevice";
 import { EVERY_BOT, followUpWhen, useBotFollowUps, useCancelFollowUp, type FollowUp } from "@/lib/bot-follow-ups";
+import { rowCls, rowTitleCls } from "@/components/molecules/Row";
+import { Rows } from "@/components/molecules/RowGroup";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
@@ -21,7 +23,11 @@ import { RoutinePage } from "../RoutinePage";
 import { haptic } from "../haptics";
 import { SwipeRow } from "./SwipeRow";
 import { EmptyState } from "../Illustration";
+import { LoadingRows } from "./LoadingRows";
 import type { SheetPageProps } from "./registry";
+
+const itemCls = cn(rowCls, "block p-0");
+const openCls = "flex min-h-[84px] min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left";
 
 export function RoutinesSheet({ sheet, open, onClose, onOpenChat }: SheetPageProps<"routines">) {
   const { state } = useStore();
@@ -75,17 +81,17 @@ export function RoutinesSheet({ sheet, open, onClose, onOpenChat }: SheetPagePro
   return (
     <Sheet open={open} onClose={onClose} full title={title}>
       <div className="px-4">
-        {listError && (!loadFailed || routines.length > 0) && <p role="alert" className="px-4 py-3 text-[14px] leading-5 text-danger">{listError}</p>}
+        {listError && (!loadFailed || routines.length > 0) && <p role="alert" className="px-4 py-3 text-body text-danger">{listError}</p>}
         {loadFailed && routines.length === 0 && !isLoading && <EmptyState tone="error" tako={{ look: "sunflower", state: "sad" }} title={t("mobile.routines.loadErrorTitle")} body={t("mobile.routines.loadErrorBody")} action={{ label: t("mobile.routines.retry"), onClick: () => { void ask(); void readFollowUps(); } }} className="pt-16" />}
-        {isLoading && !routines.length && !followUps.length ? <div role="status" aria-label={t("mobile.routines.loading")}>{[0, 1, 2].map((key) => <div key={key} aria-hidden className="flex min-h-[84px] items-center gap-3 px-4 py-3"><span className="size-7 shrink-0 rounded-full bg-ink/[0.06]" /><span className="flex-1 space-y-2"><span className="block h-4 w-2/5 rounded-full bg-ink/[0.06]" /><span className="block h-3 w-3/5 rounded-full bg-ink/[0.05]" /></span></div>)}</div> : routines.length || followUps.length ? (
-          <ul data-settings-card="" className="flex flex-col gap-[2px] overflow-hidden rounded-[16px] [&>*]:bg-menu [&_.mobile-row]:rounded-none">{routines.map((routine) => {
+        {isLoading && !routines.length && !followUps.length ? <LoadingRows label={t("mobile.routines.loading")} /> : routines.length || followUps.length ? (
+          <Rows><ul>{routines.map((routine) => {
             const owner = state.bots.find((entry) => entry.id === routine.botId);
-            return <li key={routine.id} aria-busy={busy.includes(routine.id)}>
+            return <li key={routine.id} className={itemCls} aria-busy={busy.includes(routine.id)}>
               <SwipeRow actions={owner?.deviceOffline ? [] : [{ label: armed === routine.id ? t("mobile.routines.confirmDelete") : t("mobile.routines.delete"), danger: true, onPress: () => void work(routine, "delete") }]}>
                 <div className={cn("flex items-center", owner?.deviceOffline && "pe-12")}>
-                  <Pressable onClick={() => { setSelectedId(routine.id); setError(null); setArmed(null); }} className="mobile-row flex min-h-[84px] min-w-0 flex-1 items-center gap-3 rounded-2xl px-4 py-3 text-left">
+                  <Pressable onClick={() => { setSelectedId(routine.id); setError(null); setArmed(null); }} className={openCls}>
                     {owner && <BotAvatar bot={owner} size={28} animated={false} label="" />}
-                    <span className="min-w-0 flex-1"><span className="block truncate text-[16px] font-medium leading-[22px] text-ink">{routine.name}</span><span className="block text-[14px] leading-5 text-ink-secondary">{upperFirst(scheduleLabel(routine.schedule))}</span><span className="block text-[14px] leading-5 text-ink-secondary">{routineNextLabel(routine)}</span></span>
+                    <span className="min-w-0 flex-1"><span className={cn(rowTitleCls, "block truncate")}>{routine.name}</span><span className="block text-body text-ink-secondary">{upperFirst(scheduleLabel(routine.schedule))}</span><span className="block text-body text-ink-secondary">{routineNextLabel(routine)}</span></span>
                   </Pressable>
                   <div className="flex w-[68px] shrink-0 justify-center"><OffWhen off={owner?.deviceOffline}><Switch aria-label={t("mobile.routines.enable", { name: routine.name })} checked={routine.enabled} onCheckedChange={() => { if (!pending.current.has(routine.id)) { haptic("toggle"); void work(routine, "toggle"); } }} /></OffWhen></div>
                 </div>
@@ -93,16 +99,16 @@ export function RoutinesSheet({ sheet, open, onClose, onOpenChat }: SheetPagePro
             </li>;
           })}{followUps.map((item) => {
             const owner = state.bots.find((entry) => entry.id === item.botId);
-            return <li key={item.id} aria-busy={busy.includes(item.id)}><div className="flex items-center pe-4">
-              <Pressable onClick={() => (item.kind === "again" ? setSelectedId(item.routineId) : setOpenWaitId(item.id))} className="mobile-row flex min-h-[84px] min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left">
+            return <li key={item.id} className={itemCls} aria-busy={busy.includes(item.id)}><div className="flex items-center pe-4">
+              <Pressable onClick={() => (item.kind === "again" ? setSelectedId(item.routineId) : setOpenWaitId(item.id))} className={openCls}>
               {owner && <BotAvatar bot={owner} size={28} animated={false} label="" />}
-              <span className="min-w-0 flex-1"><span className="block truncate text-[16px] font-medium leading-[22px] text-ink">{item.name}</span><span className="block text-[14px] leading-5 text-ink-secondary">{followUpWhen(item)}</span></span>
+              <span className="min-w-0 flex-1"><span className={cn(rowTitleCls, "block truncate")}>{item.name}</span><span className="block text-body text-ink-secondary">{followUpWhen(item)}</span></span>
               </Pressable>
               <OffWhen off={owner?.deviceOffline}><Button disabled={busy.includes(item.id)} aria-label={t("botPanel.followUp.cancel", { name: item.name })} onClick={() => void cancelFollowUp(item)}>{t("common.cancel")}</Button></OffWhen>
             </div></li>;
-          })}</ul>
+          })}</ul></Rows>
         ) : !error && !loadFailed && !missing.length && state.routinesLoadState === "ready" ? <EmptyState tako={{ look: "sunflower" }} title={t("mobile.routines.empty")} body={bot ? t("mobile.routines.emptyHintBot", { name: bot.name }) : t("mobile.routines.emptyHint")} action={askBot ? { label: t("mobile.routines.ask", { name: askBot.name }), onClick: () => { onClose(); onOpenChat(askBot.id); } } : undefined} className="pt-16" /> : null}
-        {!loadFailed && <MissingDevicesLine devices={missing} className="px-4 py-3 text-[14px] leading-5" />}
+        {!loadFailed && <MissingDevicesLine devices={missing} className="px-4 py-3 text-body" />}
       </div>
       <RoutinePage id={selectedId} onClose={() => setSelectedId(null)} onOpenCopy={setSelectedId} closeSheetForChat={(owner) => { onClose(); onOpenChat(owner.id); }} />
       <FollowUpPage id={openWaitId} onClose={() => setOpenWaitId(null)} closeSheetForChat={(owner) => { onClose(); onOpenChat(owner.id); }} />

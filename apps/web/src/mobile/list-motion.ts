@@ -4,7 +4,6 @@ import { contentMove, feel, prefersReducedMotion } from "./motion";
 
 const KEY = "data-flip-key";
 
-/** Positions come from offsetTop, which a transform on the page around the list does not change. */
 export function useListFlip(listRef: RefObject<HTMLElement | null>, signature: string): void {
   const last = useRef<{ signature: string; at: Map<string, number>; drawn: Map<string, Drawn> } | null>(null);
     useLayoutEffect(() => {

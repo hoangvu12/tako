@@ -2,7 +2,7 @@
 import { motionValue } from "motion/react";
 import { expect, it, vi } from "vite-plus/test";
 import { system } from "./motion";
-import { recedeStyle, slideOnCompositor } from "./Sheet";
+import { recedeStyle, slideOnCompositor } from "./sheet/sheet-slide";
 
 function layer() {
   const el = document.createElement("div");

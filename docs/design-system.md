@@ -85,7 +85,7 @@ In `molecules/`. A row and a group take their size from where they stand: in Set
 | `NavRow` | A row that opens a page; `external` when it opens outside Tako |
 | `ItemRow` | A thing with its `value` or its own controls at the end; `error` and `message` say what went wrong with it |
 | `OpenRow` | A thing that opens and also has controls of its own |
-| `SwitchRow`, `SelectRow`, `CheckRow`, `ChoiceRow` | On or off, one from a list, ticked, one of these |
+| `SwitchRow`, `SelectRow`, `CheckRow`, `ChoiceRow` | On or off, one from a list, ticked, one of these. `SwitchRow` with `wholeRow` turns when it is pressed anywhere, as on the phone |
 | `CopyRow`, `NoteRow`, `ColRow` | Text to copy, a sentence, anything as high as it needs |
 | `FoldRow`, `FoldSection`, `Fold` | A row that opens more rows, a whole section that does, the moving part alone |
 | `PaneHeader`, `PageIntro`, `BackButton` | A page's title with the way back, and the sentence under it |
@@ -94,7 +94,7 @@ In `molecules/`. A row and a group take their size from where they stand: in Set
 
 | Part | For |
 |---|---|
-| `EmptyNote` | Nothing here yet: one line, one hint, at most one button; without a `title` one quiet line. `Gone` is the same line for a page whose thing is no longer there |
+| `EmptyNote` | Nothing here yet: one line, one hint, at most one button; without a `title` one quiet line. `look="page"` for a phone's page that is empty altogether; above the words a Tako (`tako`), a small `icon`, or a `picture` of your own. `Gone` is the same line for a page whose thing is no longer there |
 | `LoadFailed` | It could not be loaded, with Try again. Never leave such a place silent |
 | `PageNotLoaded` | The same for a whole list or page that has nothing else to show |
 | `UntilLoaded` | A row that holds the place of an answer and turns into `LoadFailed` |

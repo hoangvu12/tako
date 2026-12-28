@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { honorAbort } from "./native-abort";
 
-/** CapacitorHttp's fetch patch: never looks at the signal, answers only when URLSession does */
 const nativeFetch = () => {
   let answer!: (response: Response) => void;
   const send = vi.fn((_input: RequestInfo | URL, _init?: RequestInit) => new Promise<Response>((resolve) => { answer = resolve; }));

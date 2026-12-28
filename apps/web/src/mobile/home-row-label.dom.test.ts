@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vite-plus/test";
-import { unreadRowLabel } from "./HomeScreen";
+import { unreadRowLabel } from "./home/home-entry";
 
 describe("a home row read by a screen reader", () => {
   it("says an unread chat is unread and still reads its newest line", () => {

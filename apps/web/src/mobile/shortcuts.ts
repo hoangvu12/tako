@@ -11,21 +11,15 @@ import { savedInWindow } from "@/lib/saved";
 
 export interface ShortcutBot { id: string; name: string }
 
-/** What a Siri, Spotlight or Shortcuts app run asks of a bot. `place`: the environment id of the place the bot is on.
- * A share from another app (ios/App/ShareExtension) lands in a bot's composer: the one picked, else the default bot of
- * the place on screen; `images` are JPEG, base64. */
+/** `images` are JPEG, base64. */
 export type ShortcutAction =
   | { kind: "send"; place: string; botId: string; text: string }
   | { kind: "call" | "open"; place: string; botId: string }
   | { kind: "share"; place?: string; botId?: string; text: string; images: string[] };
 
-/** The phone's App Shortcuts (ios/App/App/BotIntents.swift). */
 export interface ShortcutsBridge {
-  /** The bots of the place on screen, offered by name; `places`: every place still on the phone, the rest are forgotten. */
   setBots(update: { place: string; placeName: string; bots: ShortcutBot[]; places: string[] }): void;
-  /** Forgets every bot, for a phone with no place left. */
   forget(): void;
-  /** Each run, including one made before the app had loaded. Returns the stop. */
   onAction(listener: (action: ShortcutAction) => void): () => void;
 }
 
@@ -57,12 +51,10 @@ export function shortcutAction(raw: unknown): ShortcutAction | null {
   return kind === "call" || kind === "open" ? { kind, place, botId } : null;
 }
 
-/** what the shortcuts list for the place on screen, in the home list's order of names */
 export function shortcutBots(bots: AppState["bots"]): ShortcutBot[] {
   return bots.filter((bot) => bot.name.trim()).map((bot) => ({ id: bot.id, name: bot.name.trim() }));
 }
 
-/** the bot a share with none picked goes to: the place's default bot, else the first one shown */
 export function shareBot(bots: AppState["bots"]): AppState["bots"][number] | undefined {
   return bots.find((bot) => bot.defaultBot && !bot.hidden) ?? bots.find((bot) => !bot.hidden);
 }
@@ -76,15 +68,12 @@ function sharedFile(data: string, index: number): File | null {
   }
 }
 
-/** the shared words after anything already typed, the pictures as if picked */
 export function placeShare(bot: AppState["bots"][number], action: Extract<ShortcutAction, { kind: "share" }>): void {
   const draftId = `bot:${bot.id}:${bot.threadId}`;
   if (action.text) appendComposerDraft(draftId, action.text);
   offerComposerFiles(draftId, action.images.map(sharedFile).filter((file): file is File => file !== null));
 }
 
-/** Keeps Siri's list of bots in step with the place on screen and does what a shortcut run asks once the place is
- * connected. A run for a bot on another linked place switches to it and is done there. */
 export function useShortcuts({ platform, state, dispatch, place, connections, loaded, switchTo, openChat }: {
   platform: MobilePlatform;
   state: AppState;
@@ -169,7 +158,6 @@ export function useShortcuts({ platform, state, dispatch, place, connections, lo
   }, [ready, run]);
 }
 
-/** a run kept across the reload that switches places; one that still finds no place after it is dropped */
 function hold(action: ShortcutAction): boolean {
   try {
     savedInWindow().setItem(HELD_KEY, JSON.stringify(action));

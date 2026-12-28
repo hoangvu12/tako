@@ -14,7 +14,7 @@ import { TextFileContent } from "../../components/organisms/attachments/HtmlFile
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const selectRules = () => readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../mobile.css"), "utf8").split("\n")
+const selectRules = () => readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../css/shell.css"), "utf8").split("\n")
   .filter((line) => line.startsWith("html[data-mobile-app]") && /user-select/.test(line)).join("\n");
 
 let host: HTMLDivElement | null = null;

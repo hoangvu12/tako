@@ -58,7 +58,7 @@ export function SwipeRow({ children, actions }: {
   return (
     <div ref={ref} className="relative overflow-hidden rounded-2xl" onKeyDown={(event) => { if (event.key === "Escape" && opened.current) { event.stopPropagation(); close(); } }}>
       <motion.div data-swipe-actions className="absolute inset-y-0 right-0 flex" style={{ width, visibility: actionsShown }} inert={!isOpen} aria-hidden={!isOpen}>
-        {actions.map((action, index) => <Pressable key={index} data-swipe-control onClick={action.onPress} className={cn("mobile-press flex min-h-11 w-[132px] items-center justify-center px-3 text-center text-[14px] font-semibold", action.danger ? "bg-danger text-app" : "bg-composer text-ink")}>{action.label}</Pressable>)}
+        {actions.map((action, index) => <Pressable key={index} data-swipe-control onClick={action.onPress} className={cn("mobile-press flex min-h-11 w-[132px] items-center justify-center px-3 text-center text-body font-semibold", action.danger ? "bg-danger text-app" : "bg-composer text-ink")}>{action.label}</Pressable>)}
       </motion.div>
       <motion.div style={{ x }} className="relative flex items-center bg-menu" onClickCapture={(event) => { if (opened.current) { event.preventDefault(); event.stopPropagation(); settle(0); } }}>
         <div className="min-w-0 flex-1">{children}</div>

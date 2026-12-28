@@ -6,9 +6,9 @@ import { useLoginSaves } from "@/state/server-data/logins";
 import { LoginBotPicker, LoginForm } from "./LoginForm";
 import { Checkbox } from "@/components/atoms/Checkbox";
 import { ChoiceLabel } from "@/components/atoms/ChoiceLabel";
+import { SwitchRow } from "@/components/molecules/ControlRows";
 import { Dialog } from "@/components/molecules/Dialog";
 import { InDrawer } from "@/components/molecules/Window";
-import { SettingsSwitch } from "@/mobile/sheets/SettingsRow";
 
 export function AddLoginDialog({ bots, onClose }: {
   bots: ReadonlyArray<{ id: string; name: string }>;
@@ -26,14 +26,14 @@ export function AddLoginDialog({ bots, onClose }: {
           await add(site, fields, allowed, exactHost);
           onClose();
         }}>
-        <ExactHostChoice checked={exactHost} onChange={setExactHost} label={t("settings.logins.exactHost")} drawerWords={{ label: t("settings.logins.exactHostOnly"), detail: t("settings.logins.exactHostNotElse") }} />
+        <ExactHostChoice checked={exactHost} onChange={setExactHost} label={t("settings.logins.exactHost")} drawerWords={{ title: t("settings.logins.exactHostOnly"), hint: t("settings.logins.exactHostNotElse") }} />
         <LoginBotPicker value={allowed} onChange={setAllowed} bots={bots} />
       </LoginForm>
     </Dialog>
   );
 }
 
-export function ExactHostChoice({ checked, onChange, label, drawerWords = { label } }: { checked: boolean; onChange: (checked: boolean) => void; label: string; drawerWords?: { label: string; detail?: string } }) {
-  if (use(InDrawer)) return <SettingsSwitch {...drawerWords} checked={checked} onChange={onChange} />;
+export function ExactHostChoice({ checked, onChange, label, drawerWords = { title: label } }: { checked: boolean; onChange: (checked: boolean) => void; label: string; drawerWords?: { title: string; hint?: string } }) {
+  if (use(InDrawer)) return <SwitchRow wholeRow {...drawerWords} checked={checked} onChange={onChange} />;
   return <ChoiceLabel box={<Checkbox name="exactHost" checked={checked} onCheckedChange={onChange} />}>{label}</ChoiceLabel>;
 }

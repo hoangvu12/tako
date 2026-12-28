@@ -17,8 +17,6 @@ function lastOf(state: AppState, chatId: string | null): Last {
 
 const CHOICE = "[role='tab'], [role='radio'], [role='menuitemradio'], [aria-pressed]";
 
-/** What a tap anywhere in the phone app plays: a switch, a segment or choice changing, a menu or picker option, and a
- * few chat controls. A choice already made plays nothing. */
 export function tapHaptic(target: EventTarget | null): HapticAction | null {
   if (!(target instanceof Element) || target.closest(":disabled, [aria-disabled='true']")) return null;
   if (target.closest("[role='switch'], input[type='checkbox']")) return "toggle";
@@ -31,8 +29,6 @@ export function tapHaptic(target: EventTarget | null): HapticAction | null {
   return null;
 }
 
-/** The taps a hand expects from a chat: a light one as a message leaves, a soft one as the reply lands in the open chat,
- * an error buzz when something fails, and a tick on any switch, choice or menu option. */
 export function useChatHaptics(state: AppState, chatId: string | null, onSent?: () => void) {
   const sent = useRef(onSent);
   sent.current = onSent;
@@ -66,7 +62,7 @@ export function useChatHaptics(state: AppState, chatId: string | null, onSent?: 
       if (action) haptic(action);
     };
     const shown = new MutationObserver((records) => {
-      // the system's context menu gives its own haptic
+      // iOS plays its own haptic for its context menu.
       if (document.documentElement.dataset.nativeMenu !== undefined) return;
       if (records.some((record) => record.target instanceof HTMLElement && record.target.dataset.shown === "true" && lastTouch.current > performance.now() - 900)) haptic("hold");
     });

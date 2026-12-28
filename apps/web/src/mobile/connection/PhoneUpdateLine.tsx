@@ -9,7 +9,7 @@ export function PhoneUpdateLine({ connection, compat }: { connection: string | n
   if (compat !== "phone_old") return <ApkUpdateLine hidden={!connection} />;
   return (
     <div role="status" data-phone-update className={UPDATE_CARD}>
-      <p className="min-w-0 flex-1 text-[15px] text-ink">{t("mobile.update.line")}</p>
+      <p className="min-w-0 flex-1 text-lead text-ink">{t("mobile.update.line")}</p>
       <Button size="row" look="primary" onClick={() => void platform.openExternal(ANDROID_APP_URL)}>
         {t("mobile.update.button")}
       </Button>

@@ -40,9 +40,6 @@
   background-color: color-mix(in srgb, #000 38%, var(--color-app));
 }
 html[data-mobile-app] { --m-sheet-page: color-mix(in srgb, var(--color-ink) 5%, var(--color-app)); }
-.tako-mobile [data-settings-card] > :not(ul, [role="status"]),
-.tako-mobile [data-settings-card] > :is(ul, [role="status"]) > * { background-color: var(--color-menu); }
-.tako-mobile [data-settings-card] > :is(ul, [role="status"]) { display: flex; flex-direction: column; gap: 2px; }
 
 html[data-scheme="dark"] .tako-mobile [data-app-face] {
   background-color: #ececee;
@@ -119,12 +116,11 @@ html[data-scheme="dark"] .tako-mobile [data-app-face] {
   padding: 14px 16px 8px;
 }
 .tako-mobile [data-rows] :is(button, a, [role="button"], [role="radio"], [role="checkbox"], [role="option"]):not(:disabled, [aria-disabled="true"]):active,
-.tako-mobile [data-settings-card] :is(button, a):not(:disabled, [aria-disabled="true"]):active,
 .tako-mobile .ca-row-open:not(:disabled, [aria-disabled="true"]):active {
   opacity: 1;
 }
 
-.tako-mobile [data-phone-voice-page] :is([data-settings-block="voice"], [data-settings-block="voice-services"], [data-settings-block="voice-calls"], [data-settings-block="voice-read-aloud"]) [data-row-hint]:not([data-voice-add] *) {
+.tako-mobile [data-phone-voice-page] :is([data-settings-block="voice"], [data-settings-block="voice-services"], [data-settings-block="voice-calls"], [data-settings-block="voice-read-aloud"]) [data-row-hint] {
   display: none;
 }
 .tako-mobile [data-phone-voice-page] [data-dropdown] > [data-select-preview] { display: none; }

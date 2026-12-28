@@ -67,6 +67,8 @@ export function EmptyAndFailed() {
       <Line name="Empty" nameAtTop>
         <EmptyNote className="w-full max-w-[560px]" tako={{ look: "glasses" }} title="No trips yet" action={<Button onClick={nothing}>Plan a trip</Button>}>Pepper keeps every trip you plan here.</EmptyNote>
       </Line>
+      <Line name="Empty, a whole phone page" nameAtTop><EmptyNote look="page" tako={{ look: "glasses" }} title="No trips yet" action={<Button look="primary" onClick={nothing}>Plan a trip</Button>}>Pepper keeps every trip you plan here.</EmptyNote></Line>
+      <Line name="Empty, with an icon" nameAtTop><EmptyNote icon="plug" title="Nothing connected yet">Apps you connect show here.</EmptyNote></Line>
       <Line name="Empty, beside a chat" nameAtTop><div className="w-full max-w-[330px]"><EmptyNote>Pepper has no files yet.</EmptyNote></div></Line>
       <Line name="Failed" nameAtTop>{inSettings(<Card label="Trips"><LoadFailed askAgain={() => new Promise((done) => setTimeout(done, 1500))}>Couldn’t load your trips.</LoadFailed></Card>)}</Line>
       <Line name="Failed, a whole page" nameAtTop><div className="w-full max-w-[330px]"><PageNotLoaded askAgain={nothing}>Couldn’t load your files.</PageNotLoaded></div></Line>

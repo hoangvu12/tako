@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import type { MobilePlatform } from "./platform";
-import { readHomeGlass } from "./native-home-glass";
+import { readHomeGlass } from "./glass/home";
 
 const box = (left: number, top: number, w: number, h: number) => () => ({ left, top, width: w, height: h, right: left + w, bottom: top + h, x: left, y: top, toJSON() {} }) as DOMRect;
 
@@ -50,7 +50,7 @@ it("draws nothing natively until the launch screen has gone, while the page's ow
   const { createElement, useRef } = await import("react");
   const { flushSync } = await import("react-dom");
   const { createRoot } = await import("react-dom/client");
-  const { useNativeHomeGlass } = await import("./native-home-glass");
+  const { useNativeHomeGlass } = await import("./glass/home");
   const { noteLaunchScreenGone, resetLaunchScreen } = await import("./first-content");
   resetLaunchScreen();
   const { root, search, plus } = home();

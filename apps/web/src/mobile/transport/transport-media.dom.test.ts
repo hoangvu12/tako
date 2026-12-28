@@ -6,7 +6,6 @@ let restore: (() => void) | null = null;
 vi.stubGlobal("EventSource", class extends EventTarget {});
 afterEach(() => { restore?.(); restore = null; document.body.innerHTML = ""; vi.restoreAllMocks(); });
 
-/** a chat image arriving after the phone linked, as a reply's picture does */
 function image(onError: () => void) {
   const img = document.createElement("img");
   img.setAttribute("src", "/api/attachments/photo.png");

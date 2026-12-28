@@ -11,7 +11,8 @@ import { Checkbox } from "@/components/atoms/Checkbox";
 import { ChoiceLabel } from "@/components/atoms/ChoiceLabel";
 import { Button } from "@/components/atoms/Button";
 import { fieldLabelCls } from "@/components/molecules/GrokDialog";
-import { DRAWER_CARD, DRAWER_STUCK_ACTIONS } from "@/components/molecules/drawer-look";
+import { DRAWER_STUCK_ACTIONS } from "@/components/molecules/drawer-look";
+import { Rows } from "@/components/molecules/RowGroup";
 import { InDrawer } from "@/components/molecules/Window";
 import type { LoginFieldsInput } from "@/state/server-data/logins";
 import { friendlyError } from "@/lib/plain-error";
@@ -47,7 +48,6 @@ export function LoginForm({
   compact?: boolean;
 }) {
   const id = useId();
-  const isInDrawer = use(InDrawer);
   const size = compact ? "window" : "card";
   const [user, setUser] = useState("");
   const [password, setPassword] = useState("");
@@ -101,7 +101,7 @@ export function LoginForm({
           onValueChange={setTotp} disabled={pending} aria-describedby={compact ? undefined : `${id}-totp`} />
         {!compact && <span id={`${id}-totp`} className="px-2.5 text-small text-ink-tertiary">{t("logins.totpHint")}</span>}
       </div>
-      {compact ? <div data-settings-card="" className={cn("empty:hidden", isInDrawer ? DRAWER_CARD : "flex flex-col gap-2.5 px-2.5")}>{children}</div> : children}
+      {compact ? <LoginChoices>{children}</LoginChoices> : children}
       {!compact && (
         <p className="m-0 flex items-start gap-1 px-2.5 text-small text-ink-tertiary">
           <LockKeyhole size={11} aria-hidden="true" className="mt-[3px] shrink-0" /> {t("logins.private")}
@@ -117,6 +117,12 @@ export function LoginForm({
       </div>
     </form>
   );
+}
+
+export function LoginChoices({ children }: { children?: ReactNode }) {
+  return use(InDrawer)
+    ? <Rows className="rows-on-phone rows-wrap-hints">{children}</Rows>
+    : <div className="flex flex-col gap-2.5 px-2.5 empty:hidden">{children}</div>;
 }
 
 interface LoginBotPickerProps {

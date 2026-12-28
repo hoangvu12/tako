@@ -1,0 +1,102 @@
+.tako-mobile [data-mobile-chat] [data-composer-backdrop] { display: none; }
+.tako-mobile [data-mobile-chat] [data-tour="composer"] {
+  align-items: stretch;
+  gap: 0;
+
+  margin-inline: 14px;
+  padding: 8px;
+  border-radius: 24px;
+  box-shadow: inset 0 0 0 .5px var(--g-rim), 0 2px 10px -6px rgb(20 20 28 / .14);
+  transition: margin-inline var(--m-kb-dur, .35s) var(--m-kb-ease, ease) var(--m-kb-delay, 0s), opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.tako-mobile[data-keyboard="open"] [data-mobile-chat] [data-tour="composer"] { margin-inline: -10px; }
+
+.tako-mobile [data-mobile-chat] .turn-status-slot {
+  transition: height calc(300ms * var(--motion-scale, 1)) var(--motion-ease-out, var(--m-ease-out)), margin-top calc(300ms * var(--motion-scale, 1)) var(--motion-ease-out, var(--m-ease-out)); /* taste-ok: the card resize recipe's 300ms, paced like the rest of this file */
+}
+.tako-mobile [data-mobile-chat] .turn-status-slot:empty { height: 0; margin-top: -16px; }
+@media (prefers-reduced-motion: reduce) {
+  .tako-mobile [data-mobile-chat] .turn-status-slot { transition: none; }
+}
+
+.tako-mobile [data-mobile-chat]:has([data-approval-dock]) .turn-status-slot:empty { display: none; }
+
+.tako-mobile [data-mobile-chat] [data-approval-dock] [data-ask-card="approval"] {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 208px);
+}
+.tako-mobile [data-mobile-chat] [data-tour="composer"] > div:has(> [data-composer-row]) {
+  min-height: 32px;
+  padding: 0;
+  border-radius: 16px;
+  background: transparent;
+  box-shadow: none;
+}
+.tako-mobile [data-mobile-chat] [data-tour="composer"] textarea {
+  font-size: 17px;
+  line-height: 24px;
+
+  padding-block: max(0px, calc((32px - 1lh) / 2));
+
+  padding-inline: 0;
+  min-height: 32px;
+  max-height: calc(5lh + 2 * max(0px, calc((32px - 1lh) / 2)));
+}
+.tako-mobile [data-mobile-chat] [data-tour="composer"] textarea::placeholder { color: var(--color-ink-tertiary); opacity: 1; }
+
+.tako-mobile [data-mobile-chat] [data-tour="composer"] textarea:placeholder-shown { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.tako-mobile [data-mobile-chat] [data-composer-plus] {
+  width: 32px;
+  height: 32px;
+  color: var(--color-ink-secondary);
+  background-color: transparent;
+  transition: scale .2s var(--m-ease-release);
+}
+.tako-mobile [data-mobile-chat] [data-composer-plus] svg { width: 22px; height: 22px; }
+.tako-mobile [data-mobile-chat] [data-tour="composer"] button:not([role="menuitem"]):is([data-composer-send], [data-voice-mic], [data-composer-stop], [data-dictation-cancel], [data-call-button], [data-composer-plus]) {
+  position: relative;
+  width: 32px; height: 32px; min-width: 32px; min-height: 32px;
+}
+
+.tako-mobile [data-mobile-chat] [data-tour="composer"] button:not([role="menuitem"]):is([data-composer-send], [data-voice-mic], [data-composer-stop], [data-dictation-cancel], [data-call-button], [data-composer-plus])::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tako-mobile [data-mobile-chat] [data-tour="composer"] { transition: none; }
+}
+.tako-mobile [data-mobile-chat] [data-composer-plus]:active { scale: .9; transition-duration: .14s; }
+.tako-mobile [data-mobile-chat] [data-composer-actions] { gap: 8px; }
+.tako-mobile [data-mobile-chat] [data-composer-actions] :is([data-voice-mic="start"], [data-voice-mic="busy"], [data-call-button="composer"]:not([data-call-active])) {
+  background-color: transparent;
+  color: var(--color-ink-tertiary);
+}
+.tako-mobile [data-mobile-chat] [data-composer-actions] :is([data-voice-mic], [data-call-button="composer"]):disabled { opacity: .4; }
+.tako-mobile [data-mobile-chat] [data-composer-actions] [data-composer-send]:disabled { background-color: color-mix(in srgb, var(--color-ink) 12%, transparent); color: var(--color-ink-tertiary); }
+.tako-mobile [data-mobile-chat] [data-composer-actions] :is([data-voice-mic="start"], [data-call-button="composer"]) svg { width: 22px; height: 22px; }
+.tako-mobile [data-mobile-chat] [data-voice-mic="busy"] svg { width: 20px; height: 20px; }
+.tako-mobile [data-mobile-chat] [data-dictation-cancel] { color: var(--color-ink); }
+.tako-mobile [data-mobile-chat] [data-dictation-cancel] svg { animation: composer-glyph-in 200ms var(--composer-glyph-ease); }
+.tako-mobile [data-mobile-chat] .dictation-pill { gap: 9px; padding-inline: 11px; font-size: 16px; }
+.tako-mobile [data-mobile-chat] .dictation-pill > :first-child { width: 12px; height: 12px; border-radius: 3px; }
+
+.tako-mobile [data-mobile-chat] [data-composer-actions] button:active { opacity: 1; }
+
+.tako-mobile [data-mobile-chat] [data-grok-inset]::before {
+  content: "";
+  position: absolute;
+  inset: -20px 0 calc(-1 * var(--m-safe-bottom)) 0;
+  pointer-events: none;
+  background: linear-gradient(to top, var(--color-app) calc(50% + var(--m-safe-bottom) - 10px), transparent);
+}
+
+.tako-mobile [data-mobile-chat] [data-composer-actions] [data-composer-send] svg { animation: composer-glyph-in 200ms var(--composer-glyph-ease); }
+.tako-mobile [data-mobile-chat] :is([data-composer-send], [data-voice-mic]:not([data-voice-mic="stop"]), [data-dictation-cancel]) { transition: scale .2s var(--m-ease-release); }
+.tako-mobile [data-mobile-chat] :is([data-composer-send], [data-voice-mic]:not([data-voice-mic="stop"]), [data-dictation-cancel]):active:not(:disabled) { scale: .9; transition-duration: .14s; }
+@media (prefers-reduced-motion: reduce) {
+  .tako-mobile [data-mobile-chat] :is([data-composer-send], [data-dictation-cancel]) svg { animation-name: composer-glyph-fade; }
+  .tako-mobile [data-mobile-chat] :is([data-composer-send], [data-voice-mic], [data-dictation-cancel]):active { scale: 1; }
+}
+.tako-mobile [data-mobile-chat] [data-composer-actions] [data-composer-send] svg { width: 18px; height: 18px; stroke-width: 2.5; }

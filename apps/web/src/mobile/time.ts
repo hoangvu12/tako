@@ -4,7 +4,6 @@ import { startOfDay } from "@/lib/routine-calendar";
 
 const DAY = 86_400_000;
 
-/** A list row's time, as a messages app shows it: the clock today, "Yesterday", the weekday this week, else the date. */
 export function listTime(at: number, now = Date.now()): string {
   const locale = activeLocale();
   const days = Math.round((startOfDay(now) - startOfDay(at)) / DAY);

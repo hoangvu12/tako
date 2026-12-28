@@ -36,7 +36,7 @@ describe("the phone chat's measured receive side", () => {
     applyPhoneChatMotion(root);
     for (const [name, value] of Object.entries(phoneChatMotionVars())) expect(root.style.getPropertyValue(name)).toBe(value);
     expect(phoneChatMotionVars()["--phone-waiting-in"]).toBe("326ms");
-    const css = readFileSync(join(here, "../mobile/mobile.css"), "utf8");
+    const css = readFileSync(join(here, "../mobile/css/messages.css"), "utf8");
     for (const name of Object.keys(phoneChatMotionVars())) expect(css, name).toContain(`var(${name})`);
   });
 });

@@ -1,0 +1,16 @@
+.tako-mobile [data-mobile-chat] [data-grok-inset] button:not([role="menuitem"], [data-notice-tone] *),
+.tako-mobile .side-panel [data-panel-head] button,
+.tako-mobile .side-panel > div > div > button[aria-label],
+.tako-mobile .side-panel [data-panel-share] { min-width: 44px; min-height: 44px; }
+.tako-mobile [data-mobile-chat] :is([data-computer-pill], [data-started-pill]) { height: 44px; padding: 0 6px; }
+
+.tako-mobile [data-mobile-chat] [data-grok-inset] :is([data-composer-attachment], [data-composer-reply], [data-composer-selection-quote]) button:not([role="menuitem"]) { min-width: 0; min-height: 0; }
+
+@layer base {
+  @media (pointer: coarse) {
+    .tako-mobile :where(button, a[href], [role="button"], [role="switch"], [data-ui-card] input.sr-only + label):not([class*="after:"]) { position: relative; }
+    .tako-mobile :where(button, a[href], [role="button"], [role="switch"], [data-ui-card] input.sr-only + label):not([class*="after:"])::after {
+      content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%);
+    }
+  }
+}

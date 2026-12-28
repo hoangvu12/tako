@@ -20,7 +20,7 @@ let root: Root;
 let host: HTMLDivElement;
 let fire: (action: { actionId: string; inputValue?: string; data: Record<string, unknown> }) => void;
 
-// Node 25+ defines its own localStorage global, undefined without --localstorage-file, which hides happy-dom's
+// Node 25+ defines its own localStorage, undefined without --localstorage-file, which hides happy-dom's.
 function memoryStorage(): Storage {
   const items = new Map<string, string>();
   return {

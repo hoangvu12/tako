@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import { RELEASES_URL } from "@/lib/app-links";
 import { productName } from "@/lib/brand";
 import { copyText } from "@/lib/copy-text";
@@ -14,7 +14,9 @@ import { ExternalLink, Server, Smartphone } from "../../icons";
 import { haptic } from "../haptics";
 import { usePlatform, type MobilePlatform } from "../platform";
 import { Sheet } from "../Sheet";
-import { SettingsRow, SettingsSection } from "./SettingsRow";
+import { LoadFailed } from "@/components/molecules/LoadFailed";
+import { ItemRow, NavRow } from "@/components/molecules/Row";
+import { Card, PanelSections } from "@/components/molecules/RowGroup";
 
 interface Answer<Value> { value: Value | null; failed: boolean }
 
@@ -41,6 +43,10 @@ export function serverRow({ value: check, failed }: Answer<ServerUpdateCheck>): 
   return { label, detail: out, ...(check.releaseUrl ? { value: t("settings.simple.updates.seeRelease"), act: "release" as const } : {}) };
 }
 
+function VersionRow({ onClick, ...row }: Pick<ComponentProps<typeof ItemRow>, "icon" | "title" | "hint" | "value"> & { onClick?: () => void }) {
+  return onClick ? <NavRow {...row} onClick={onClick} drill={false} /> : <ItemRow {...row} />;
+}
+
 export function UpdatesPage({ onClose }: { onClose: () => void }) {
   const platform = usePlatform();
   const phone = useLatestFeed(platform.kind === "android"), server = useUpdateCheck(true);
@@ -59,15 +65,17 @@ export function UpdatesPage({ onClose }: { onClose: () => void }) {
   } : undefined;
   return (
     <Sheet open onClose={onClose} title={t("settings.simple.page.updates")}>
-      <div data-updates-page="" className="pb-6">
-        {platform.kind !== "web" && (
-          <SettingsSection card title={t("mobile.updates.thisPhone")}>
-            <SettingsRow icon={<Smartphone />} label={`${productName()} ${platform.appVersion}`} detail={app.detail} value={app.value} onClick={onApp} chevron={false} />
-          </SettingsSection>
-        )}
-        <SettingsSection card title={t("mobile.updates.server")}>
-          <SettingsRow icon={<Server />} label={srv.label} detail={srv.detail} value={copied && srv.act === "copy" ? t("mobile.updates.copied") : srv.value} onClick={onServer} chevron={false} />
-        </SettingsSection>
+      <div data-updates-page="">
+        <PanelSections className="gap-7 px-4 pb-6">
+          {platform.kind !== "web" && (
+            <Card label={t("mobile.updates.thisPhone")}>
+              <VersionRow icon={Smartphone} title={`${productName()} ${platform.appVersion}`} hint={app.detail} value={app.value} onClick={onApp} />
+            </Card>
+          )}
+          <Card label={t("mobile.updates.server")}>
+            <VersionRow icon={Server} title={srv.label} hint={srv.detail} value={copied && srv.act === "copy" ? t("mobile.updates.copied") : srv.value} onClick={onServer} />
+          </Card>
+        </PanelSections>
       </div>
     </Sheet>
   );
@@ -81,30 +89,32 @@ export function WhatsNewPage({ onClose, notes, updatedTo }: { onClose: () => voi
   const version = releases?.[0]?.version;
   return (
     <Sheet open onClose={onClose} title={t("whatsNew.title")}>
-      <div data-whats-new="" data-whats-new-updated={updatedTo ? "" : undefined} className="pb-6">
-        {releases && version && (
-          <div className="mx-4">
-            <UpdateArt updated={Boolean(updatedTo)} className="rounded-[16px]" />
-            <div className="px-1 pt-4">
-              <UpdateNotes phone releases={releases} label={updatedTo ? t("updates.updated", { version: updatedTo }) : t("whatsNew.version", { version })} />
+      <div data-whats-new="" data-whats-new-updated={updatedTo ? "" : undefined}>
+        <PanelSections className="gap-7 px-4 pb-6">
+          {releases && version && (
+            <div>
+              <UpdateArt updated={Boolean(updatedTo)} className="rounded-[16px]" />
+              <div className="px-1 pt-4">
+                <UpdateNotes phone releases={releases} label={updatedTo ? t("updates.updated", { version: updatedTo }) : t("whatsNew.version", { version })} />
+              </div>
+              <Button look="primary" size="page" data-whats-new-done="" onClick={onClose} className="mt-5 w-full">
+                {t("whatsNew.gotIt")}
+              </Button>
             </div>
-            <Button look="primary" size="page" data-whats-new-done="" onClick={onClose} className="mt-5 w-full">
-              {t("whatsNew.gotIt")}
-            </Button>
-          </div>
-        )}
-        {!releases && !failed && <div role="status" aria-label={t("loading.status")} className="flex justify-center py-12 text-ink-secondary"><WorkingDots size={5} /></div>}
-        {failed && (
-          <SettingsSection card>
-            <SettingsRow label={t("whatsNew.loadFailed")} value={t("common.tryAgain")} onClick={() => void askAgain()} chevron={false} />
-          </SettingsSection>
-        )}
-        {releases && !version && <p className="mx-8 mb-2 text-[15px] text-ink-secondary">{t("whatsNew.none")}</p>}
-        {(releases || failed) && (
-          <SettingsSection card>
-            <SettingsRow icon={<ExternalLink />} label={t("whatsNew.allReleases")} onClick={() => void platform.openExternal(RELEASES_URL)} chevron={false} />
-          </SettingsSection>
-        )}
+          )}
+          {!releases && !failed && <div role="status" aria-label={t("loading.status")} className="flex justify-center py-12 text-ink-secondary"><WorkingDots size={5} /></div>}
+          {failed && (
+            <Card>
+              <LoadFailed askAgain={askAgain}>{t("whatsNew.loadFailed")}</LoadFailed>
+            </Card>
+          )}
+          {releases && !version && <p className="px-4 text-lead text-ink-secondary">{t("whatsNew.none")}</p>}
+          {(releases || failed) && (
+            <Card>
+              <NavRow icon={ExternalLink} title={t("whatsNew.allReleases")} onClick={() => void platform.openExternal(RELEASES_URL)} drill={false} />
+            </Card>
+          )}
+        </PanelSections>
       </div>
     </Sheet>
   );

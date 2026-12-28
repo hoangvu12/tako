@@ -64,7 +64,7 @@ export function TableViewer({ columns, rows, name, direction = "ltr", open, onCl
   const download = () => downloadTableCsv(name, csv);
   return (
     <Sheet open={open} onClose={onClose} full label={name}
-      title={<span className="flex min-w-0 items-baseline gap-2"><span className="truncate">{name}</span><span className="shrink-0 text-[13px] font-normal text-ink-tertiary tabular-nums">{rowCount(rows.length)}</span></span>}
+      title={<span className="flex min-w-0 items-baseline gap-2"><span className="truncate">{name}</span><span className="shrink-0 text-label font-normal text-ink-tertiary tabular-nums">{rowCount(rows.length)}</span></span>}
       trailing={<div className="flex items-center gap-2">
         <RoundButton label={t("table.download")} onClick={download}><Download size={18} /></RoundButton>
         <RoundButton label={copied === "copied" ? t("table.copied") : t("table.copyPlain")} onClick={copy}>
@@ -74,18 +74,18 @@ export function TableViewer({ columns, rows, name, direction = "ltr", open, onCl
       bodyClassName="!overflow-hidden flex flex-col !pb-0">
       {rows.length > SEARCHABLE_TABLE_ROWS && <div className="flex shrink-0 items-center gap-3 px-4 pb-3">
         <SearchField value={query} onChange={setQuery} label={t("table.search")} className="flex-1" />
-        {deferredQuery.trim() && <span role="status" className="shrink-0 text-[13px] tabular-nums text-ink-tertiary">{rowCount(order.length)}</span>}
+        {deferredQuery.trim() && <span role="status" className="shrink-0 text-label tabular-nums text-ink-tertiary">{rowCount(order.length)}</span>}
       </div>}
       <div className="relative flex min-h-0 flex-1 flex-col" dir={direction}>
         <div ref={setScrollerEl} data-table-viewer="" data-fit={fit || undefined} data-scrolled={view.scrolled || undefined} tabIndex={0} role="region" aria-label={name}
           className="table-viewer min-h-0 flex-1 overflow-auto overscroll-contain pb-[max(var(--m-safe-bottom),16px)] focus-visible:outline-none">
-          <table className={cn("border-separate border-spacing-0 text-[15px] leading-[1.45]", fit ? "w-full table-auto" : "w-max min-w-full")}>
+          <table className={cn("border-separate border-spacing-0 text-lead leading-[1.45]", fit ? "w-full table-auto" : "w-max min-w-full")}>
             <thead><tr>{columns.map((column, index) => {
               const sorted = sort?.column === index;
               const align = alignment(column, index);
               return <th key={index} scope="col" aria-sort={sorted ? sort.descending ? "descending" : "ascending" : "none"} className="px-0 align-bottom" style={{ textAlign: align }}>
                 <Pressable onClick={() => sortBy(index)}
-                  className={cn("block w-full px-3.5 py-2.5 text-[13px] leading-[1.35] font-medium text-balance [text-align:inherit] in-[th:first-child]:ps-4 in-[th:last-child]:pe-4", sorted ? "text-ink" : "text-ink-secondary", !fit && "inline-block w-auto max-w-[16rem] align-bottom")}>
+                  className={cn("block w-full px-3.5 py-2.5 text-label leading-[1.35] font-medium text-balance [text-align:inherit] in-[th:first-child]:ps-4 in-[th:last-child]:pe-4", sorted ? "text-ink" : "text-ink-secondary", !fit && "inline-block w-auto max-w-[16rem] align-bottom")}>
                   <span className="block" style={fit ? { minWidth: minimums[index] } : undefined}>
                     <span dir="auto" className="break-words [overflow-wrap:anywhere]">{column.content ?? (column.text || t("table.column", { number: index + 1 }))}</span>
                     <span aria-hidden className={cn(!sorted && "opacity-35")}>{SORT_MARK[sorted ? sort.descending ? "descending" : "ascending" : "none"]}</span>
@@ -100,12 +100,12 @@ export function TableViewer({ columns, rows, name, direction = "ltr", open, onCl
               </td>;
             })}</tr>)}</tbody>
           </table>
-          {order.length === 0 && <p className="px-6 py-10 text-center text-[15px] text-ink-secondary">{t(rows.length ? "table.noResults" : "table.empty")}</p>}
+          {order.length === 0 && <p className="px-6 py-10 text-center text-lead text-ink-secondary">{t(rows.length ? "table.noResults" : "table.empty")}</p>}
         </div>
         <div aria-hidden="true" data-table-more={view.more || undefined}
           className={cn("table-viewer-edge pointer-events-none absolute inset-y-0 end-0 w-12", view.more ? "opacity-100" : "opacity-0")} />
         {view.more && !view.moved && <div role="note" className="table-viewer-hint pointer-events-none absolute inset-x-0 bottom-[calc(var(--m-safe-bottom)+20px)] flex justify-center">
-          <span className="flex h-9 items-center gap-1 rounded-full bg-ink px-4 text-[14px] font-medium text-app shadow-[0_4px_16px_rgb(0_0_0/0.16)]">
+          <span className="flex h-9 items-center gap-1 rounded-full bg-ink px-4 text-body font-medium text-app shadow-[0_4px_16px_rgb(0_0_0/0.16)]">
             {t("mobile.table.moreColumns", { count: columns.length })}<ChevronRight size={16} className="rtl:-scale-x-100" aria-hidden="true" />
           </span>
         </div>}

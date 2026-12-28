@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { ScreenControl } from "@/components/organisms/computers/ComputerFullscreen";
 import { PlatformContext, type MobilePlatform } from "./platform";
-import { PhoneTakeoverShell } from "./PhoneTakeoverViewer";
+import { PhoneTakeoverShell } from "./takeover/PhoneTakeoverShell";
 import { ScreenTrackpad, type RemoteInput } from "./ScreenTrackpad";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -119,15 +119,15 @@ describe("PhoneTakeoverShell", () => {
       onCopyToPhone: vi.fn(),
     }));
 
-    const items = (menu: string) => [...document.querySelectorAll<HTMLButtonElement>(`[data-takeover-menu='${menu}'] [role='menuitem']`)];
-    await act(async () => { document.querySelector<HTMLButtonElement>("[data-takeover-more]")!.click(); });
-    expect(items("more").map((item) => item.textContent)).toEqual(["Trackpad mode", "Recenter pointer"]);
-    await act(async () => { items("more")[0]!.click(); });
+    const items = () => [...document.querySelectorAll<HTMLElement>("[role=menu] [role^=menuitem]")];
+    await act(async () => { document.querySelector<HTMLButtonElement>("[data-takeover-glass='more']")!.click(); });
+    expect(items().map((item) => item.textContent)).toEqual(["Trackpad mode", "Recenter pointer"]);
+    await act(async () => { items()[0]!.click(); });
     expect(onToggleTrackpad).toHaveBeenCalledTimes(1);
 
-    await act(async () => { document.querySelector<HTMLButtonElement>("[data-takeover-clipboard]")!.click(); });
-    expect(items("clipboard").map((item) => item.textContent)).toEqual(["Paste from phone", "Copy to phone"]);
-    await act(async () => { items("clipboard")[0]!.click(); });
+    await act(async () => { document.querySelector<HTMLButtonElement>("[data-takeover-glass='clipboard']")!.click(); });
+    expect(items().map((item) => item.textContent)).toEqual(["Paste from phone", "Copy to phone"]);
+    await act(async () => { items()[0]!.click(); });
     expect(onPasteFromPhone).toHaveBeenCalledTimes(1);
   });
 
@@ -150,8 +150,7 @@ describe("PhoneTakeoverShell", () => {
     });
     const sheet = document.querySelector("[data-takeover-help-sheet]")!;
     expect(sheet).not.toBeNull();
-    expect(sheet.querySelectorAll("[data-settings-card]").length).toBe(4);
-    expect(sheet.querySelectorAll("[data-settings-row]").length).toBe(9);
+    expect([...sheet.querySelectorAll("h3")]).toHaveLength(4);
     expect(sheet.textContent).toContain("Moving around");
     expect(sheet.textContent).toContain("Typing and the clipboard");
     expect(sheet.textContent).toContain("When a pointer is easier");
@@ -218,6 +217,33 @@ describe("PhoneTakeoverShell", () => {
       pad.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 2, pointerType: "touch", clientX: 250, clientY: 320, timeStamp: 140 } as PointerEventInit));
     });
     expect(sent).toEqual([]);
+  });
+
+  it("closes an open menu with a tap that never presses the remote screen", async () => {
+    const sent: number[] = [];
+    const screen = createRef<HTMLDivElement>();
+    const input: RemoteInput = { size: () => ({ width: 1000, height: 500 }), pointer: (_x, _y, mask) => sent.push(mask), key() {}, text() {} };
+    await render(createElement(PhoneTakeoverShell, {
+      label: "Micro's computer", name: "Micro", platform: makePlatform(), landscape: false, onExit: vi.fn(), watchHint: { count: 0, shown: false },
+      onToggleTrackpad: vi.fn(), control: { held: true, asked: false, onDone: vi.fn() },
+      frame: createElement("div", null,
+        createElement("div", { ref: screen }, createElement("canvas")),
+        createElement(ScreenTrackpad, { screen, input, keyboard: createRef<HTMLInputElement>(), label: "screen", mode: "direct" })),
+    }));
+    const pad = document.querySelector<HTMLElement>("[data-screen-trackpad]")!;
+    pad.getBoundingClientRect = () => box(0, 0, 500, 250);
+    document.querySelector("canvas")!.getBoundingClientRect = () => box(0, 0, 500, 250);
+    const tap = (pointerId: number) => act(async () => {
+      for (const type of ["pointerdown", "pointerup"]) pad.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId, pointerType: "touch", clientX: 250, clientY: 125 }));
+      pad.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: 250, clientY: 125 }));
+    });
+    await act(async () => { document.querySelector<HTMLButtonElement>("[data-takeover-glass='more']")!.click(); });
+    expect(document.querySelector("[role=menu]")).not.toBeNull();
+    await tap(1);
+    expect(sent).toEqual([]);
+    expect(document.querySelector("[data-takeover-glass='more']")!.getAttribute("aria-expanded")).toBe("false");
+    await tap(2);
+    expect(sent).toContain(1);
   });
 
   it("moves cursor relatively in trackpad mode, clicks at cursor, and recenters on recenterNonce", async () => {

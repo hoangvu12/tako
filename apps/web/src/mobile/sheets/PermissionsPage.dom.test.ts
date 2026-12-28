@@ -83,8 +83,8 @@ it("lists each computer with its choice, saves a new one from the computer's own
   expect(button("Attic server")).toBeUndefined();
 
   await press("Travel laptop");
-  expect(button("Always allow")!.getAttribute("aria-pressed")).toBe("true");
+  expect(button("Always allow")!.getAttribute("aria-checked")).toBe("true");
   await press("Never allow");
   expect(sent).toEqual([{ path: "/api/computer-use/laptop", body: { may: "never" } }]);
-  expect(button("Never allow")!.getAttribute("aria-pressed")).toBe("true");
+  expect(button("Never allow")!.getAttribute("aria-checked")).toBe("true");
 });

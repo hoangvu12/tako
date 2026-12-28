@@ -26,7 +26,7 @@ export function AboutYouPage({ onClose, onHold }: { onClose: () => void; onHold:
       <Sheet open onClose={form.leave} back={form.leave} title={form.title}>
         <form className="flex flex-col gap-5 px-6 pt-1" onSubmit={(event) => { event.preventDefault(); if (form.canSubmit) form.submit(); }}>
           {form.body}
-          {form.error && <p role="alert" className="m-0 px-3 text-[14px] leading-5 text-danger">{form.error}</p>}
+          {form.error && <p role="alert" className="m-0 px-3 text-body text-danger">{form.error}</p>}
           <div className="flex gap-2">
             <Button disabled={form.saving} onClick={form.leave} className="flex-1">{t("common.cancel")}</Button>
             <Button look="primary" busy={form.saving} busyLabel={t("settings.profile.saving")} type="submit" disabled={!form.canSubmit} className="flex-1">{form.submitLabel}</Button>

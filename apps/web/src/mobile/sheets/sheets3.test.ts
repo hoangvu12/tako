@@ -3,7 +3,7 @@ import type { NotificationLogEntry } from "../../../../../packages/shared/notifi
 import { stackByOwner } from "./NotificationsSheet";
 import { plainPreviewText } from "@/lib/plain-preview";
 import { readableWorkspace, settingsIdentity } from "./SettingsSheet";
-import { recedeStyle } from "../Sheet";
+import { recedeStyle } from "../sheet/sheet-slide";
 
 describe("settings header", () => {
   it("never shows a host and port, a URL or an IP as the subtitle", () => {

@@ -1,6 +1,4 @@
-/** CapacitorHttp 8.6 (`native-bridge.js`, its fetch patch) sends every request but GET, HEAD, OPTIONS and TRACE through
- * URLSession without the request's AbortSignal, with a 600 s timeout (`HttpRequestHandler.swift`): the page's promise
- * settles when its signal aborts, and the native request runs on unheard. */
+/** CapacitorHttp 8.6 sends every request but GET, HEAD, OPTIONS and TRACE through URLSession without its AbortSignal, with a 600 s timeout. */
 export function honorAbort(send: typeof fetch): typeof fetch {
   return (input, init) => {
     const signal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
@@ -14,7 +12,6 @@ export function honorAbort(send: typeof fetch): typeof fetch {
   };
 }
 
-/** Once per page, on the native app only: the browser's own fetch already honours its signal. */
 export function installNativeAbort(): void {
   window.fetch = honorAbort(window.fetch.bind(window));
 }

@@ -1,18 +1,15 @@
 import { createContext, useContext, useEffect, useRef, useSyncExternalStore } from "react";
 import { PlatformContext, type BarConfig, type MobileChrome } from "./platform";
 
-/** The system's bar and sheet, where the device has them. Null too for a sheet drawn outside the phone's shell. */
 export function useChrome(): MobileChrome | null {
   return useContext(PlatformContext)?.chrome ?? null;
 }
 
-/** True when the device supports native UIKit navigation pushes inside a sheet. */
 export function useNativePush(): boolean {
   const target = useChrome();
   return Boolean(target?.beginPush && target?.commitPush && target?.popPage);
 }
 
-/** Depth of pushed views inside a sheet (0 at the sheet's root). */
 export const PushDepthContext = createContext(0);
 
 export function useSheetPushDepth(): number {
@@ -21,7 +18,6 @@ export function useSheetPushDepth(): number {
 
 export const BAR_RANK = { home: 0, chat: 1, sheet: 2, sheetPage: 2.25, sheetPushed: 2.5, screen: 3, camera: 4 } as const;
 
-/** "none": this screen is in front and wants no bar. */
 type OwnerBar = BarConfig | "none";
 interface Owner { rank: number; config: OwnerBar; press: (id: string) => void }
 
@@ -60,7 +56,6 @@ function scheduleHomeBarMeasure(): void {
   });
 }
 
-/** Something of the page's own (a call, a viewer, the linking screens) lies over the screen that owns the bar. */
 function isCovered(): boolean {
   const owner = top();
   if (!owner || owner.rank >= BAR_RANK.sheet || owner.config === "none") return false;
@@ -87,16 +82,13 @@ function publish(): void {
     const nextHomeShown = Boolean(config && owner?.rank === BAR_RANK.home);
     if (homeBarShown && !nextHomeShown) measureHomeBarTop();
     homeBarShown = nextHomeShown;
-    if (config) delete document.documentElement.dataset.nativeBarHidden;
-    else document.documentElement.dataset.nativeBarHidden = "";
     sent = next;
     chrome.setBar(config);
     if (nextHomeShown) scheduleHomeBarMeasure();
   });
 }
 
-/** Sends the frontmost bar again. iOS drops the bar a screen set while the system's sheet was still on its way down
- * (it went into the sheet's bar), so a screen opened from a sheet would otherwise keep the bar from before the sheet. */
+/** iOS drops a bar set while the system's sheet is still on its way down: it went into the sheet's bar. */
 export function resendBar(): void {
   sent = "";
   publish();
@@ -119,8 +111,6 @@ function watch(target: MobileChrome): () => void {
   return () => { observer.disconnect(); window.removeEventListener("resize", onResize); cancelAnimationFrame(frame); cancelAnimationFrame(homeBarMeasure); stopPress(); stopPictures(); };
 }
 
-/** Puts `config` in the system's bar while this is the frontmost screen that asks, and sends its buttons' presses to
- * `handlers` by item id. False where the device has no bar of its own: the screen draws its own controls then. */
 export function useNativeBar(rank: number, config: OwnerBar | null, handlers: Record<string, () => void>): boolean {
   const target = useChrome();
   const key = useRef(Symbol("bar"));
@@ -143,7 +133,6 @@ export function useNativeBar(rank: number, config: OwnerBar | null, handlers: Re
 const taken = new Set<string>();
 const pictureListeners = new Set<() => void>();
 
-/** Whether the device already keeps the picture under `key`; until then the page shows it once to be photographed. */
 export function usePictureTaken(key: string): boolean {
   return useSyncExternalStore(
     (listener) => { pictureListeners.add(listener); return () => pictureListeners.delete(listener); },
@@ -151,18 +140,12 @@ export function usePictureTaken(key: string): boolean {
   );
 }
 
-/** The system presents one sheet. A sheet opened from inside another draws over it in the same one; a sheet that takes
- * another's place (Settings to Notifications) keeps it up and changes what is in it; it comes down when the last of the
- * page's sheets has closed and none is on its way. `count`: sheets up; `opening`: sheets asked for and not up yet;
- * `system`: the system's sheet is presented. */
 export const sheetsUp = { count: 0, opening: 0, system: false };
 
 let chain: Promise<unknown> = Promise.resolve();
 
-/** Longer than any sheet's own move; a native answer that never comes stops holding up the steps behind it then. */
 export const SHEET_STEP_LIMIT_MS = 4000;
 
-/** Sheet steps run one after another: a sheet closing and the next one opening never interleave. */
 export function sheetStep(work: () => Promise<void>): void {
   const bounded = () => new Promise<void>((resolve) => {
     const limit = setTimeout(resolve, SHEET_STEP_LIMIT_MS);

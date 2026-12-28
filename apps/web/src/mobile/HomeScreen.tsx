@@ -1,75 +1,50 @@
-import { memo, useCallback, useContext, useMemo, useRef, useState } from "react";
+import { useContext, useRef, useState, useMemo, useCallback } from "react";
 import { ActiveConnection } from "./connection/active";
 import { loadFailedCard } from "./load-failed-copy";
-import { ANDROID_APP_URL, usePlaceCompat } from "./connection/phone-update";
+import { usePlaceCompat, ANDROID_APP_URL } from "./connection/phone-update";
 import { PhoneUpdateLine } from "./connection/PhoneUpdateLine";
-import { motion, useTransform, type MotionValue } from "motion/react";
-import { BellDot, Check, ChevronDown, FolderInput, GripVertical, Loader2, MonitorSmartphone, Pin, PinOff, Plus, RotateCcw, Search, Star, UserRound } from "../icons";
-import { api, backgroundSyncing, retryLoad, useStore, type Bot } from "@/state/store";
+import { type MotionValue, useTransform, motion } from "motion/react";
+import { PinOff, Pin, Check, BellDot, FolderInput, GripVertical, UserRound, MonitorSmartphone, RotateCcw, Plus, ChevronDown, Loader2, Search } from "../icons";
+import { useStore, type Bot, api, retryLoad, backgroundSyncing } from "@/state/store";
 import { dataShown } from "@/state/saved-chat-list";
 import { Button } from "@/components/atoms/Button";
 import { Pressable } from "@/components/atoms/Pressable";
 import { BotAvatar, TakoAvatar } from "@/components/atoms/Avatar";
-import { MascotLoader, loaderRecentlyShown } from "@/components/organisms/app-frame/MascotLoader";
+import { loaderRecentlyShown, MascotLoader } from "@/components/organisms/app-frame/MascotLoader";
 import { useYou } from "@/components/organisms/sidebar/use-you";
 import { UserFace } from "@/components/atoms/UserAvatar";
-import { botPreview, lastPreviewable, sidebarPreviewMessages } from "@/components/organisms/sidebar/sidebar-preview";
-import { SidebarWorkingWord } from "@/components/organisms/sidebar/SidebarWorkingStep";
-import { FadedWhenOffline } from "@/components/organisms/sidebar/SidebarRowMarkers";
-import { BOTS_SECTION_ID, partitionSidebarBots, userSectionId, withPrimaryTile } from "@/lib/sidebar-layout";
-import { botRowDropClass, useSidebarBotDrag } from "@/components/organisms/sidebar/use-sidebar-bot-drag";
-import { departmentNames, moveBotsToSection, useMayMoveBots } from "@/components/organisms/sidebar/bot-sections";
-import { busyOnRow } from "@/lib/bot-row";
-import { botShowsUnread } from "@/lib/bot-unread";
+import { partitionSidebarBots, withPrimaryTile, userSectionId, BOTS_SECTION_ID } from "@/lib/sidebar-layout";
+import { useSidebarBotDrag, botRowDropClass } from "@/components/organisms/sidebar/use-sidebar-bot-drag";
+import { useMayMoveBots, departmentNames, moveBotsToSection } from "@/components/organisms/sidebar/bot-sections";
 import { botUnreadThreadIds, markBotRead } from "@/lib/folder-read";
-import { stateForBot } from "@/lib/mascot";
-import { useSavedListWaking, useWakingLine } from "@/lib/app-loading";
+import { useWakingLine, useSavedListWaking } from "@/lib/app-loading";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { threadRefUrl } from "@/lib/thread-refs";
 import { RoundButton } from "./RoundButton";
 import { PhoneCallOnHome } from "./call/PhoneCall";
-import { botColorOf } from "@/components/organisms/voice/call/CallBar";
-import { useBotOnCall } from "@/components/organisms/voice/call/places";
-import { useCallClock, useShownCall } from "@/components/organisms/voice/call/shown-call";
-import { Icon } from "@/components/atoms/icons/Icon";
-import { ContextMenu, useLongPress, type ContextAction } from "./ContextMenu";
+import { useShownCall } from "@/components/organisms/voice/call/shown-call";
+import { type ContextAction, ContextMenu } from "./ContextMenu";
 import { PullToRefresh } from "./PullToRefresh";
-import { revealOnce, useListFlip } from "./list-motion";
+import { useListFlip, revealOnce } from "./list-motion";
 import { refreshSnapshot } from "./refresh";
 import { usePlatform } from "./platform";
-import { ConnectionPill, ConnectionProblemCard, useLiveConnection } from "./connection/ConnectionProblem";
+import { useLiveConnection, ConnectionProblemCard, ConnectionPill } from "./connection/ConnectionProblem";
 import { useSteadyNotice } from "./connection/connection-notice";
-import { listTime } from "./time";
 import { EmptyState } from "./Illustration";
 import { useOffline } from "./network";
 import type { OpenSheet } from "./sheets";
 import { homeFolders, useCollapsedFolders } from "./home-folders";
-import { orderedFolders, useFolderOrder } from "./home-folder-order";
+import { useFolderOrder, orderedFolders } from "./home-folder-order";
 import { useFolderDrag } from "./folder-drag";
 import { MoveToSheet } from "./MoveToSheet";
-
-function holdPressed(el: HTMLElement) {
-  for (const held of document.querySelectorAll("[data-opening]")) delete (held as HTMLElement).dataset.opening;
-  el.dataset.opening = "";
-}
-
-export function releasePressed() {
-  for (const held of document.querySelectorAll("[data-opening]")) delete (held as HTMLElement).dataset.opening;
-}
-
-type Entry = { id: string; bot: Bot; at: number; preview: string; unread: boolean };
-
-function sameEntry(a: Entry, b: Entry): boolean {
-  return a.bot === b.bot && a.at === b.at && a.preview === b.preview && a.unread === b.unread;
-}
+import { type Entry, sameEntry, botEntry } from "./home/home-entry";
+import { HomeRow, RowFace } from "./home/HomeRow";
+import { PinnedTile, PinnedTileFace } from "./home/PinnedTile";
 
 const BAR_TOP = "var(--m-safe-top)";
 const LIST_TOP = "calc(var(--m-safe-top) + 58px)";
 const CALL_PILL_ROOM = 48;
-export function lastAt(owner: Bot): number {
-  return lastPreviewable(sidebarPreviewMessages(owner))?.at ?? owner.tasks?.reduce((max, task) => task.chatGroup ? max : Math.max(max, task.createdAt ?? 0), 0) ?? 0;
-}
 
 export function HomeScreen({ onOpenChat, onOpenSheet, activeId = null }: { onOpenChat: (id: string) => void; onOpenSheet: OpenSheet; activeId?: string | null }) {
   const { state, dispatch } = useStore();
@@ -175,14 +150,14 @@ export function HomeScreen({ onOpenChat, onOpenSheet, activeId = null }: { onOpe
           <div ref={listRef} style={{ paddingTop: listTop }} className="pb-[calc(var(--m-safe-bottom)+24px)]">
             {state.hydrated && <ConnectionProblemCard notice={live.notice} place={live.place} trying={live.trying} onRetry={live.retry} />}
             {state.hydrated && <PhoneUpdateLine connection={connection} compat={compat} />}
-            {state.sharedList && <p role="status" data-home-shared-list={state.sharedList} className="px-6 pb-3 pt-1 text-center text-[13px] leading-[18px] text-balance text-ink-secondary">{t(`sidebar.sharedList.${state.sharedList}`)}</p>}
+            {state.sharedList && <p role="status" data-home-shared-list={state.sharedList} className="px-6 pb-3 pt-1 text-center text-label text-balance text-ink-secondary">{t(`sidebar.sharedList.${state.sharedList}`)}</p>}
             {reordering && (
               <div data-home-reorder="" className="flex items-center gap-3 px-5 pb-2 pt-1">
-                <p className="min-w-0 flex-1 text-[15px] leading-5 text-ink-secondary">{t("mobile.home.reorderHint")}</p>
+                <p className="min-w-0 flex-1 text-lead leading-5 text-ink-secondary">{t("mobile.home.reorderHint")}</p>
                 <Button look="primary" onClick={() => setReordering(false)}>{t("common.done")}</Button>
               </div>
             )}
-            {wakingLine && shown && <p role="status" data-home-waking="" className="px-6 pb-3 pt-1 text-center text-[13px] leading-[18px] text-balance text-ink-secondary">{t(wakingLine)}</p>}
+            {wakingLine && shown && <p role="status" data-home-waking="" className="px-6 pb-3 pt-1 text-center text-label text-balance text-ink-secondary">{t(wakingLine)}</p>}
             {state.loadFailed && <EmptyState tone="error" tako={{ look: "plain", state: "sad" }} className={shown ? "pb-4 pt-2" : "pt-16"} title={t(failedCard.title)} body={t(failedCard.body)}
               action={failedCard.action === "update" ? { label: t("mobile.update.button"), onClick: () => void platform.openExternal(ANDROID_APP_URL) }
                 : { label: t("mobile.home.retry"), icon: <RotateCcw size={17} aria-hidden />, onClick: retryLoad }}
@@ -194,7 +169,7 @@ export function HomeScreen({ onOpenChat, onOpenSheet, activeId = null }: { onOpe
               <div ref={reveal}>
                 {pinned.length > 0 && (
                   <section aria-labelledby="home-pinned">
-                  <h2 id="home-pinned" className="px-5 pb-1 text-[15px] text-ink-secondary">{t("sidebar.section.pinned")}</h2>
+                  <h2 id="home-pinned" className="px-5 pb-1 text-lead text-ink-secondary">{t("sidebar.section.pinned")}</h2>
                   <div className="flex flex-wrap justify-center gap-y-2 px-3 pb-2 pt-1">
                     {pinnedEntries.map((entry) => (
                       <div key={entry.id} className="flex w-1/3 justify-center">
@@ -210,19 +185,19 @@ export function HomeScreen({ onOpenChat, onOpenSheet, activeId = null }: { onOpe
                     const open = reordering || !folding.collapsed(folder.name);
                     return (
                       <section key={`folder:${folder.name}`} data-home-folder={folder.name} {...dropZone(userSectionId(folder.name), folder.name)}
-                        className={cn(folderDrag.lifted === folder.name && "relative z-20 rounded-[18px] bg-composer shadow-(--shadow-popover)")}>
+                        className={cn(folderDrag.lifted === folder.name && "relative z-20 rounded-card bg-composer shadow-(--shadow-popover)")}>
                         {reordering ? (
                           <h2 data-home-folder-handle={folder.name} data-no-swipe="" {...folderDrag.heading(folder.name)}
-                            className="flex min-h-11 w-full select-none items-center gap-1.5 ps-5 pe-2 pt-2 text-left text-[15px] font-normal text-ink-secondary [touch-action:pan-y]">
+                            className="flex min-h-11 w-full select-none items-center gap-1.5 ps-5 pe-2 pt-2 text-left text-lead font-normal text-ink-secondary [touch-action:pan-y]">
                             <span className="min-w-0 flex-1 truncate">{folder.name}</span>
                             <span aria-hidden className="flex size-11 shrink-0 items-center justify-center text-ink-tertiary"><GripVertical size={20} /></span>
                           </h2>
                         ) : (
                         <Pressable aria-expanded={open} onClick={() => folding.toggle(folder.name)}
-                          className="flex min-h-11 w-full items-center gap-1.5 px-5 pt-2 text-left text-[15px] text-ink-secondary">
+                          className="flex min-h-11 w-full items-center gap-1.5 px-5 pt-2 text-left text-lead text-ink-secondary">
                           <span className="min-w-0 truncate">{folder.name}</span>
                           <ChevronDown aria-hidden size={14} className={cn("shrink-0 transition-transform duration-150 ease-[ease] motion-reduce:transition-none", !open && "-rotate-90")} />
-                          {!open && folder.unread > 0 && <span className="ms-auto rounded-full bg-ink px-2 text-[12px] leading-5 text-app">{t("mobile.home.folderUnread", { count: folder.unread })}</span>}
+                          {!open && folder.unread > 0 && <span className="ms-auto rounded-full bg-ink px-2 text-small leading-5 text-app">{t("mobile.home.folderUnread", { count: folder.unread })}</span>}
                         </Pressable>
                         )}
                         {open && (
@@ -237,7 +212,7 @@ export function HomeScreen({ onOpenChat, onOpenSheet, activeId = null }: { onOpe
                       </section>
                     );
                   })}
-                  {loose.length > 0 && (pinned.length > 0 || folders.length > 0) && <h2 className="px-5 pb-1 pt-3 text-[15px] text-ink-secondary">{t("mobile.home.chats")}</h2>}
+                  {loose.length > 0 && (pinned.length > 0 || folders.length > 0) && <h2 className="px-5 pb-1 pt-3 text-lead text-ink-secondary">{t("mobile.home.chats")}</h2>}
                   {loose.length > 0 && (
                     <section {...dropZone(BOTS_SECTION_ID, "")}>
                       <ul role="list" aria-label={t("mobile.home.chats")} className="px-2">
@@ -253,7 +228,7 @@ export function HomeScreen({ onOpenChat, onOpenSheet, activeId = null }: { onOpe
                 ) : (
                   <div className="mx-4 mt-4 flex flex-col items-start gap-3 rounded-[20px] bg-ink/[0.04] px-5 py-5">
                     <p className="text-[16px] font-semibold text-ink">{t("mobile.home.onlyPinnedTitle")}</p>
-                    <p className="text-[15px] leading-[22px] text-ink-secondary">{t("mobile.home.onlyPinnedBody")}</p>
+                    <p className="text-lead text-ink-secondary">{t("mobile.home.onlyPinnedBody")}</p>
                     <Button look="primary" icon={<Plus />} onClick={() => onOpenSheet({ kind: "create" })} className="mt-1">{t("mobile.home.emptyAction")}</Button>
                   </div>
                 )}
@@ -273,11 +248,11 @@ export function HomeScreen({ onOpenChat, onOpenSheet, activeId = null }: { onOpe
         <RoundButton floating label={t("mobile.home.you")} onClick={() => onOpenSheet({ kind: "settings" })} className="pointer-events-auto overflow-visible">
           {face
             ? <UserFace account={face} size={40} className="size-full" />
-            : <span className="text-[14px] font-semibold">{you?.initials ?? <UserRound size={19} />}</span>}
+            : <span className="text-body font-semibold">{you?.initials ?? <UserRound size={19} />}</span>}
         </RoundButton>
         <div className="flex min-w-0 flex-1 items-center">
           {backgroundSyncing(state) && <Loader2 size={14} data-home-syncing className="shrink-0 animate-spin text-ink-tertiary motion-reduce:animate-none" aria-label={waking ? undefined : t("sidebar.syncing")} aria-hidden={waking || undefined} />}
-          {waking && <span role="status" data-home-waking="" className="ms-1.5 min-w-0 truncate text-[13px] leading-[18px] text-ink-tertiary">{t("app.loading.waking")}</span>}
+          {waking && <span role="status" data-home-waking="" className="ms-1.5 min-w-0 truncate text-label text-ink-tertiary">{t("app.loading.waking")}</span>}
         </div>
         <ConnectionPill notice={liveNotice} trying={live.trying} onRetry={live.retry} testId="mobile-connection-status" />
         <RoundButton floating glass data-home-glass="search" label={t("mobile.home.search")} onClick={() => onOpenSheet({ kind: "search" })} className="pointer-events-auto"><Search size={19} strokeWidth={1.9} /></RoundButton>
@@ -300,10 +275,6 @@ export function HomeScreen({ onOpenChat, onOpenSheet, activeId = null }: { onOpe
   );
 }
 
-function botEntry(bot: Bot, instances: ReturnType<typeof useStore>["state"]["instances"]): Entry {
-  return { id: bot.id, bot, at: lastAt(bot), preview: botPreview(bot, sidebarPreviewMessages(bot), instances), unread: botShowsUnread(bot) };
-}
-
 function RefreshMark({ bot, progress, refreshing }: { bot?: Bot; progress: MotionValue<number>; refreshing: boolean }) {
   const scale = useTransform(progress, [0, 1, 1.6], [0.55, 1, 1.08]);
   const y = useTransform(progress, [0, 1], [-10, 0]);
@@ -313,92 +284,5 @@ function RefreshMark({ bot, progress, refreshing }: { bot?: Bot; progress: Motio
         ? <BotAvatar bot={bot} size={30} state={refreshing ? "working" : "idle"} animated={refreshing} label={t("mobile.home.refreshing")} />
         : <TakoAvatar color="blue" size={30} state={refreshing ? "working" : "idle"} label={t("mobile.home.refreshing")} />}
     </motion.div>
-  );
-}
-
-const PinnedTile = memo(function PinnedTile({ entry, onOpen, onMenu }: { entry: Entry; onOpen: (id: string) => void; onMenu: (entry: Entry, rect: DOMRect, source: HTMLElement | null, pinnedTile: boolean) => void }) {
-  const ref = useRef<HTMLButtonElement>(null);
-  const bot = entry.bot;
-  useLongPress(ref, (rect) => onMenu(entry, rect, ref.current, true));
-  return (
-    <Pressable ref={ref} onClick={(event) => { holdPressed(event.currentTarget); onOpen(bot.id); }} className="mobile-press flex w-[84px] shrink-0 flex-col items-center gap-1.5 rounded-[20px] py-1" aria-label={bot.activity === "waiting-on-you" ? `${bot.name}, ${t("sidebar.grok.needsAttention")}` : botShowsUnread(bot) ? t("mobile.home.unreadChat", { name: bot.name }) : bot.name}>
-      <PinnedTileFace bot={bot} />
-    </Pressable>
-  );
-});
-
-function PinnedTileFace({ bot }: { bot: Bot }) {
-  const unread = botShowsUnread(bot), working = busyOnRow(bot), waiting = bot.activity === "waiting-on-you";
-  return (
-    <span className="flex w-[84px] flex-col items-center gap-1.5 py-1">
-      <span className="relative">
-        <FadedWhenOffline bot={bot}><BotAvatar bot={bot} size={76} state={working ? "working" : "idle"} animated={working} label="" /></FadedWhenOffline>
-        {bot.chiefOfStaff && (
-          <span aria-hidden className="absolute -bottom-0.5 -right-0.5 flex size-6 items-center justify-center rounded-full bg-[var(--identity-orange)] text-white ring-[3px] ring-app">
-            <Star size={12} fill="currentColor" strokeWidth={0} />
-          </span>
-        )}
-        {(waiting || unread) && <span aria-hidden data-home-mark={waiting ? "waiting" : "unread"} className={cn("absolute right-0.5 top-0.5 size-3 rounded-full ring-[3px] ring-app", waiting ? "bg-waiting" : "bg-ink")} />}
-      </span>
-      <span className={cn("line-clamp-2 w-full break-words text-center text-[13px] leading-4", unread ? "font-semibold text-ink" : "font-medium text-ink-secondary")}>{bot.name}</span>
-    </span>
-  );
-}
-
-export function unreadRowLabel(name: string, entry: Pick<Entry, "unread" | "at" | "preview">): string | undefined {
-  if (!entry.unread) return undefined;
-  return [t("mobile.home.unreadChat", { name }), entry.at > 0 ? listTime(entry.at) : "", entry.preview.trim()].filter(Boolean).join(", ");
-}
-
-const HomeRow = memo(function HomeRow({ entry, onOpen, onMenu, reordering = false, active = false }: { entry: Entry; onOpen: (id: string) => void; onMenu: (entry: Entry, rect: DOMRect, source: HTMLElement | null) => void; reordering?: boolean; active?: boolean }) {
-  const ref = useRef<HTMLButtonElement>(null);
-  useLongPress(ref, (rect) => onMenu(entry, rect, ref.current), !reordering);
-  if (reordering) {
-    return (
-      <div data-home-reorder-row={entry.id} data-no-swipe="" className="flex items-center rounded-[18px] [touch-action:pan-y]">
-        <span className="min-w-0 flex-1"><RowFace entry={entry} /></span>
-        <span aria-hidden className="flex size-11 shrink-0 items-center justify-center text-ink-tertiary"><GripVertical size={20} /></span>
-      </div>
-    );
-  }
-  return (
-    <Pressable
-      ref={ref}
-      onClick={(event) => { holdPressed(event.currentTarget); onOpen(entry.id); }}
-      aria-label={unreadRowLabel(entry.bot.name, entry)}
-      aria-current={active ? "page" : undefined}
-      className="mobile-row block w-full rounded-[18px] text-left"
-    >
-      <RowFace entry={entry} />
-    </Pressable>
-  );
-});
-
-function RowFace({ entry }: { entry: Entry }) {
-  const { bot } = entry;
-  const { deviceOffline: offline, device } = bot;
-  const working = busyOnRow(bot), waiting = bot.activity === "waiting-on-you";
-  const onCall = useBotOnCall(bot.id, null);
-  const callStartedAt = useShownCall()?.call.startedAt;
-  const callClock = useCallClock(onCall ? callStartedAt : undefined);
-  return (
-    <span className="flex min-h-[80px] items-center gap-3.5 px-3 py-3">
-      <FadedWhenOffline bot={bot}><BotAvatar bot={bot} size={48} state={working ? "working" : stateForBot(bot) === "failed" ? "failed" : "idle"} animated={working} label="" /></FadedWhenOffline>
-      <span className="min-w-0 flex-1">
-        <span className="flex items-baseline gap-2">
-          <span className={cn("min-w-0 flex-1 truncate text-[17px] leading-[22px] text-ink", entry.unread ? "font-semibold" : "font-normal")}>{bot.name}</span>
-          {(callClock || entry.at > 0) && <span className={cn("shrink-0 text-[13px] tabular-nums leading-[22px]", entry.unread ? "font-semibold text-ink" : "text-ink-tertiary")}>{callClock ?? listTime(entry.at)}</span>}
-          {(waiting || entry.unread) && <span aria-hidden data-home-mark={waiting ? "waiting" : "unread"} className={cn("size-2.5 shrink-0 self-center rounded-full", waiting ? "bg-waiting" : "bg-ink")} />}
-        </span>
-        <span className="mt-0.5 flex items-center gap-2">
-          <span className={cn("min-w-0 flex-1 truncate text-[15px] leading-5", entry.unread ? "text-ink" : "text-ink-secondary")}>
-            {onCall ? <span data-home-on-call="" className="flex items-center gap-1.5" style={{ color: botColorOf(bot) }}><Icon name="waveform" variant="filled" size={14} />{t("call.onCall")}</span>
-              : offline ? t("otherDevice.offline.row", { device: device?.name ?? "" }) : working && !bot.waitingForTeammates && !waiting
-              ? <SidebarWorkingWord bot={bot} last={lastPreviewable(sidebarPreviewMessages(bot))} />
-              : entry.preview || " "}
-          </span>
-        </span>
-      </span>
-    </span>
   );
 }

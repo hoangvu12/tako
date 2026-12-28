@@ -30,7 +30,6 @@ function decode(picture: ImageData): string | undefined {
   try {
     return decodeQR(picture, { timeLimit: READ_FOR_MS });
   } catch {
-    // decodeQR throws for a picture without a code
     return undefined;
   }
 }

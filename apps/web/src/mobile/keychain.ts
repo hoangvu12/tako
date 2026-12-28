@@ -1,29 +1,20 @@
 import { SecretsLocked, type MobilePlatform } from "./platform";
 
-/** The Keychain/Keystore plugin's own calls, by the full stored key. `access` is its accessibility code. */
 export type KeychainStore = {
   get(key: string): Promise<string | null>;
   set(key: string, value: string, access?: number): Promise<void>;
   remove(key: string): Promise<void>;
 };
 
-/** @aparajita/capacitor-secure-storage 8's code for kSecAttrAccessibleAfterFirstUnlock (iOS; Android ignores it). Items
- * written without one get KeychainSwift 21's default, kSecAttrAccessibleWhenUnlocked, which a locked iPhone refuses. */
+/** kSecAttrAccessibleAfterFirstUnlock in @aparajita/capacitor-secure-storage 8. Without it KeychainSwift 21 writes kSecAttrAccessibleWhenUnlocked, which a locked iPhone refuses to read. */
 export const AFTER_FIRST_UNLOCK = 2;
-/** the stored keys already rewritten after first unlock, in the app's preferences */
 export const UPGRADED_KEY = "tako.mobile.secretsAfterFirstUnlock";
 
-/**
- * The phone's secrets over the Keychain/Keystore plugin. The plugin answers null for an item it could not read as well as
- * for one that is not there, so on iOS a null while the app is not in front (a locked phone) is SecretsLocked, never "no
- * secret". Every item is kept readable after the first unlock since the phone started: one written before is rewritten
- * that way the first time it is read.
- */
+/** The plugin answers null for an item it could not read as well as for one that is not there. */
 export function keychainSecrets({ store, prefix, ios, active, prefs }: {
   store: KeychainStore;
   prefix: string;
   ios: boolean;
-  /** the app is in front, so the phone is unlocked */
   active(): Promise<boolean>;
   prefs: MobilePlatform["prefs"];
 }): MobilePlatform["secrets"] {
@@ -41,7 +32,7 @@ export function keychainSecrets({ store, prefix, ios, active, prefs }: {
     if (on) keys.add(key); else keys.delete(key);
     await prefs.set(UPGRADED_KEY, JSON.stringify([...keys])).catch(() => {});
   };
-  // KeychainSwift's set deletes the item, then adds it: an add that fails puts the value back the old way
+  // KeychainSwift's set deletes the item, then adds it.
   const write = async (key: string, value: string) => {
     if (!ios) { await store.set(key, value); return; }
     try { await store.set(key, value, AFTER_FIRST_UNLOCK); }

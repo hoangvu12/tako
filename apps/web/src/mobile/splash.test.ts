@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 const plugins = vi.hoisted(() => ({ hide: vi.fn(async () => {}), native: true }));
-// the plugins' own folder: the root of the repo does not depend on them
 vi.mock("../../../mobile/node_modules/@capacitor/core", () => ({ Capacitor: { isNativePlatform: () => plugins.native } }));
 vi.mock("../../../mobile/node_modules/@capacitor/splash-screen", () => ({ SplashScreen: { hide: plugins.hide } }));
 

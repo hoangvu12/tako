@@ -17,7 +17,9 @@ import { useStore, type Bot } from "@/state/store";
 import { haptic } from "../haptics";
 import { Sheet } from "../Sheet";
 import { listTime } from "../time";
-import { SettingsSection } from "./SettingsRow";
+import { cn } from "@/lib/cn";
+import { rowCls } from "@/components/molecules/Row";
+import { Card } from "@/components/molecules/RowGroup";
 import { EmptyState } from "../Illustration";
 import type { SheetPageProps } from "./registry";
 
@@ -58,6 +60,8 @@ export function searchSnippetParts(text: string, query: string): Array<{ text: s
 function activity(bot: Bot): number {
   return Math.max(lastPreviewable(sidebarPreviewMessages(bot))?.at ?? 0, ...(bot.tasks ?? []).map((task) => task.updatedAt ?? task.createdAt ?? 0));
 }
+
+const hitRowCls = cn(rowCls, "min-h-[64px] gap-3 px-3 py-2");
 
 const EVERY_CHAT = { limit: 40, typingPauseMs: 180 };
 
@@ -117,50 +121,50 @@ export const SearchSheet = ({ open, onClose, onOpenChat }: SheetPageProps<"searc
         </div>
         <Button look="quiet" onClick={onClose}>{t("mobile.search.cancel")}</Button>
       </div>
-      {openError && <p role="alert" className="px-6 py-3 text-[14px] text-danger">{t("mobile.search.openError")}</p>}
+      {openError && <p role="alert" className="px-6 py-3 text-body text-danger">{t("mobile.search.openError")}</p>}
       {!q ? (
-        <div className="px-2">
-          <SettingsSection title={t("mobile.search.recent")}>
+        <div className="px-4">
+          <Card label={t("mobile.search.recent")}>
             <ul>
               {recent.map((bot) => {
                 const at = activity(bot);
-                return <li key={bot.id}><Pressable onClick={() => onOpenChat(bot.id)} className="mobile-row flex min-h-[64px] w-full items-center gap-3 rounded-2xl px-3 py-2 text-left">
+                return <li key={bot.id}><Pressable look="row" onClick={() => onOpenChat(bot.id)} className={hitRowCls}>
                   <BotAvatar bot={bot} size={40} animated={false} label="" />
                   <span className="min-w-0 flex-1">
-                    <span className="flex items-baseline gap-2"><span className="min-w-0 flex-1 truncate text-[16px] font-semibold text-ink">{bot.name}</span>{at > 0 && <time dateTime={new Date(at).toISOString()} className="shrink-0 text-[14px] font-medium tabular-nums text-ink-secondary">{listTime(at)}</time>}</span>
-                    <span className="mt-0.5 block truncate text-[14px] text-ink-secondary">{botPreview(bot, sidebarPreviewMessages(bot), state.instances) || " "}</span>
+                    <span className="flex items-baseline gap-2"><span className="min-w-0 flex-1 truncate text-[16px] font-semibold text-ink">{bot.name}</span>{at > 0 && <time dateTime={new Date(at).toISOString()} className="shrink-0 text-body font-medium tabular-nums text-ink-secondary">{listTime(at)}</time>}</span>
+                    <span className="mt-0.5 block truncate text-body text-ink-secondary">{botPreview(bot, sidebarPreviewMessages(bot), state.instances) || " "}</span>
                   </span>
                 </Pressable></li>;
               })}
             </ul>
-          </SettingsSection>
+          </Card>
         </div>
-      ) : <div className="px-2">
-        {bots.length > 0 && <SettingsSection title={t("mobile.search.owners")}>
+      ) : <div className="px-4">
+        {bots.length > 0 && <Card label={t("mobile.search.owners")}>
           <ul>
-            {bots.map((bot) => <li key={bot.id}><Pressable onClick={() => onOpenChat(bot.id)} className="mobile-row flex min-h-[64px] w-full items-center gap-3 rounded-2xl px-3 py-2 text-left text-ink"><BotAvatar bot={bot} size={40} animated={false} label="" /><span className="min-w-0 truncate text-[16px] font-semibold">{bot.name}</span></Pressable></li>)}
+            {bots.map((bot) => <li key={bot.id}><Pressable look="row" onClick={() => onOpenChat(bot.id)} className={hitRowCls}><BotAvatar bot={bot} size={40} animated={false} label="" /><span className="min-w-0 truncate text-[16px] font-semibold text-ink">{bot.name}</span></Pressable></li>)}
           </ul>
-        </SettingsSection>}
-        {isWaiting && !hits.length ? <div role="status" aria-label={t("mobile.search.loading")} className="px-3 py-2">
+        </Card>}
+        {isWaiting && !hits.length ? <div role="status" aria-label={t("mobile.search.loading")} className="px-1 py-2">
           {[0, 1, 2].map((i) => <div key={i} aria-hidden className="flex min-h-[64px] items-center gap-3"><span className="size-10 shrink-0 rounded-full bg-ink/[0.05]" /><span className="flex-1 space-y-2"><span className="block h-3 w-1/3 rounded-full bg-ink/[0.05]" /><span className="block h-3 w-4/5 rounded-full bg-ink/[0.05]" /><span className="block h-3 w-2/3 rounded-full bg-ink/[0.05]" /></span></div>)}
-        </div> : whyFailed ? <div role="alert" className="px-4 py-5">
-          <p className="text-[15px] text-danger">{t("mobile.search.error")}</p>
+        </div> : whyFailed ? <div role="alert" className="px-2 py-5">
+          <p className="text-lead text-danger">{t("mobile.search.error")}</p>
           <Button look="primary" onClick={() => void askAgain()} className="mt-3">{t("mobile.search.retry")}</Button>
-        </div> : hits.length > 0 ? <SettingsSection title={t("mobile.search.messages")}>
+        </div> : hits.length > 0 ? <Card label={t("mobile.search.messages")}>
           <ul aria-busy={opening}>
             {hits.map((hit) => {
               const bot = state.bots.find((candidate) => candidate.id === hit.botId);
-              return <li key={`${hit.threadId}:${hit.messageId}`}><Pressable disabled={opening} onClick={() => { void openHit(hit); }} className="mobile-row flex min-h-[64px] w-full items-start gap-3 rounded-2xl px-3 py-3 text-left disabled:opacity-60">
+              return <li key={`${hit.threadId}:${hit.messageId}`}><Pressable look="row" disabled={opening} onClick={() => { void openHit(hit); }} className={cn(hitRowCls, "items-start py-3")}>
                 <span className="shrink-0">{bot ? <BotAvatar bot={bot} size={40} animated={false} label="" /> : <TakoAvatar color="blue" size={40} animated={false} label="" />}</span>
                 <span className="min-w-0 flex-1">
-                  <span className="flex items-baseline gap-2"><span className="min-w-0 flex-1 truncate text-[16px] font-semibold text-ink">{hit.name}</span><time dateTime={new Date(hit.at).toISOString()} className="shrink-0 text-[14px] font-medium tabular-nums text-ink-secondary">{listTime(hit.at)}</time></span>
-                  <span className="mt-1 line-clamp-2 text-[15px] leading-5 text-ink-secondary">{searchSnippetParts(plainPreviewText(hit.snippet), q).map((part, index) => <span key={index} className={part.matched ? "font-semibold text-ink" : undefined}>{part.text}</span>)}</span>
+                  <span className="flex items-baseline gap-2"><span className="min-w-0 flex-1 truncate text-[16px] font-semibold text-ink">{hit.name}</span><time dateTime={new Date(hit.at).toISOString()} className="shrink-0 text-body font-medium tabular-nums text-ink-secondary">{listTime(hit.at)}</time></span>
+                  <span className="mt-1 line-clamp-2 text-lead leading-5 text-ink-secondary">{searchSnippetParts(plainPreviewText(hit.snippet), q).map((part, index) => <span key={index} className={part.matched ? "font-semibold text-ink" : undefined}>{part.text}</span>)}</span>
                 </span>
               </Pressable></li>;
             })}
           </ul>
-        </SettingsSection> : bots.length === 0 && !missingDevices.length && <div role="status"><EmptyState tako={{ look: "plain", state: "suspicious" }} title={t("mobile.search.noResults", { query: q })} body={t("mobile.search.noResultsHint")} className="pt-12" /></div>}
-        <MissingDevicesLine devices={missingDevices} className="px-3 py-3 text-[15px] leading-5" />
+        </Card> : bots.length === 0 && !missingDevices.length && <div role="status"><EmptyState tako={{ look: "plain", state: "suspicious" }} title={t("mobile.search.noResults", { query: q })} body={t("mobile.search.noResultsHint")} className="pt-12" /></div>}
+        <MissingDevicesLine devices={missingDevices} className="px-1 py-3 text-lead leading-5" />
       </div>}
     </Sheet>
   );

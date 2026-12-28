@@ -249,8 +249,6 @@ function installMedia(): () => void {
       for (const node of mutation.addedNodes) scan(node);
     }
   });
-  // the app's own origin serves no /api, so a workspace path's first load fails before its blob is swapped in; that
-  // error is held back (it would show a broken image), and the real one is sent if the blob cannot be had
   const early = (event: Event) => {
     const element = event.target;
     if (element instanceof Element && element.matches(selector) && !element.hasAttribute(FAILED) && awaitingBlob(element)) event.stopImmediatePropagation();
@@ -269,11 +267,9 @@ function installMedia(): () => void {
 }
 
 export const ASLEEP_PROBE_GAP_MS = 10_000;
-/** how long one send to a place over the network waits for its answer before asking again on a new request */
 export const PHONE_SEND_ATTEMPT_MS = 20_000;
 
-/** The live stream goes through the WebView's own fetch, and a sleeping Cloud's edge answer carries no CORS headers, so
- * a failed stream cannot tell asleep from unreachable; one background read through native http can. */
+/** A sleeping cloud's edge answers without CORS headers, so the web view's own fetch cannot tell asleep from unreachable; native http can. */
 export function asleepProbe(send: typeof fetch, origin: string, token: string, now = Date.now): () => void {
   let last = -Infinity;
   return () => {
@@ -285,17 +281,14 @@ export function asleepProbe(send: typeof fetch, origin: string, token: string, n
   };
 }
 
-/** CapacitorHttp 8 (`convertBody` in native-bridge.js) sends a Uint8Array or stream body through `TextDecoder`, which turns
- * every byte above 0x7F into U+FFFD, and a plain Blob as JSON; only a `File` crosses to native http byte for byte, as base64. */
+/** CapacitorHttp 8 sends a Uint8Array or stream body through TextDecoder, which breaks every byte above 0x7F, and a plain Blob as JSON; only a File crosses byte for byte. */
 export async function nativeBody(body: BodyInit | null | undefined, contentType: string | null): Promise<BodyInit | null | undefined> {
   if (body == null || typeof body === "string" || body instanceof URLSearchParams || body instanceof FormData || body instanceof File) return body;
   const type = contentType || (body instanceof Blob ? body.type : "") || "application/octet-stream";
   return new File([await new Response(body).arrayBuffer()], "body", { type });
 }
 
-/** CapacitorHttp 8 sends every non-GET fetch through native http, which reads a body that is not JSON as text (Android's
- * `HttpRequestHandler.readData`), turning every byte above 0x7F into U+FFFD; TakoStream hands bodies back byte for byte.
- * These POSTs answer with a file's bytes. */
+/** CapacitorHttp 8 reads the answer to every non-GET fetch as text unless it is JSON, which breaks every byte above 0x7F. */
 export function answersWithBytes(method: string, pathname: string): boolean {
   const verb = method.toUpperCase();
   if (verb === "GET" || verb === "HEAD") return false;
@@ -313,7 +306,6 @@ export function installTransport(transport: PhoneTransport): () => void {
   const previous = installed;
   const streamFetch = (window as Window & { CapacitorWebFetch?: typeof fetch }).CapacitorWebFetch ?? originalFetch;
   const sendWorkspace = originalFetch.bind(window);
-  // every answer from the place proves it is reachable, whatever the live stream is doing
   const noteAnswer = (response: Response) => {
     if (placeAnswered(response)) noteWorkspaceAnswer();
     return response;
@@ -332,7 +324,7 @@ export function installTransport(transport: PhoneTransport): () => void {
     const headers = new Headers(request?.headers ?? init?.headers);
     if (!headers.has("Authorization")) headers.set("Authorization", `Bearer ${transport.token ?? ""}`);
     const body = await nativeBody(request ? request.body && await request.clone().arrayBuffer() : init?.body, headers.get("Content-Type"));
-    // redirects must not carry the workspace credential to a different origin, including through native http.
+    // Security: redirects must not carry the workspace credential to a different origin, including through native http.
     const options: RequestInit = { ...(request ? {} : init), headers, credentials: "omit", mode: "cors", redirect: "error", ...(body != null && !request ? { body } : {}) };
     const send = answersWithBytes(request?.method ?? init?.method ?? "GET", new URL(url).pathname) ? fetchBytes : fetchWorkspace;
     if (request) return send(new Request(new Request(url, request), options), body != null ? { body } : undefined);
@@ -358,7 +350,6 @@ export function installTransport(transport: PhoneTransport): () => void {
       if (toWorkspace) {
         address = new URL(`${address.pathname}${address.search}`, workspace);
         address.protocol = workspace.protocol === "https:" ? "wss:" : "ws:";
-        // the sync branch's server must accept access_token on authenticated viewer upgrades.
         if (transport.token) address.searchParams.set("access_token", transport.token);
       }
       refuseCleartext(address);

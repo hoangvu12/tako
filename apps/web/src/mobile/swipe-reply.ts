@@ -3,7 +3,6 @@ import { canScroll } from "./gesture";
 import { haptic } from "./haptics";
 import { prefersReducedMotion, rubberband, springKeyframes } from "./motion";
 
-/** Telegram iOS's numbers: the pull that arms a reply, by who sent the message. */
 export const REPLY_THRESHOLD = { incoming: 45, outgoing: 60 } as const;
 export const REPLY_MAX = 180;
 const RUBBER_RANGE = 100;
@@ -11,20 +10,17 @@ const RUBBER_COEFFICIENT = 0.4;
 const DECIDE = 10;
 export const BACK_EDGE = 24;
 const ICON = 36;
-/** settles in about 0.3 s, as Telegram's release does */
 const RELEASE = { stiffness: 700, damping: 50 } as const;
 
 const ROW = "[data-mobile-chat] [data-message-row]";
 const IGNORED = "textarea, input, select, [contenteditable='true'], [data-tour='composer'], nav, [role='dialog'], [data-no-swipe], [role='slider']";
 
-/** The row's slide for a finger `dx` px along: right only, 1:1 up to the threshold, then resisting, never past the max. */
 export function replyOffset(dx: number, threshold: number): number {
   if (dx <= 0) return 0;
   if (dx <= threshold) return dx;
   return Math.min(REPLY_MAX, threshold + rubberband(dx - threshold, RUBBER_RANGE, RUBBER_COEFFICIENT));
 }
 
-/** A drag that replies: clearly sideways and to the right. null: not decided yet. */
 export function decideReplyDrag(dx: number, dy: number): "reply" | "other" | null {
   if (Math.abs(dx) < DECIDE && Math.abs(dy) < DECIDE) return null;
   return dx > 0 && Math.abs(dx) > Math.abs(dy) * 2 ? "reply" : "other";
@@ -34,8 +30,6 @@ function replyButton(row: Element): HTMLButtonElement | null {
   return row.querySelector<HTMLButtonElement>(`[data-testid='message-actions'] button[aria-label="${CSS.escape(t("chat.replyToMessage"))}"]`);
 }
 
-/** The message row a drag starting at `x` on `target` would reply to: one that offers Reply, away from the back-swipe
- * edge, not in a field, a sideways scroller or a selection. */
 export function replyRowAt(target: EventTarget | null, x: number): HTMLElement | null {
   const el = target instanceof Element ? target : null;
   if (!el || x < BACK_EDGE || el.closest(IGNORED)) return null;
@@ -77,8 +71,6 @@ function focusComposer(chat: HTMLElement): void {
   field.setSelectionRange(field.value.length, field.value.length);
 }
 
-/** Drag a message to the right and a reply icon comes out from under it; past the threshold it arms with one tap of the
- * taptic engine, and letting go there opens the composer quoting it, through the message's own Reply. */
 export function installSwipeReply(chat: HTMLElement): () => void {
   let start: { x: number; y: number; row: HTMLElement; threshold: number } | null = null;
   let mode: "reply" | "other" | null = null;

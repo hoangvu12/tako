@@ -2,7 +2,6 @@ import { BACKGROUND_HEADERS } from "@/lib/cloud-power";
 import { mobileTransports, type MobileConnectionRecord, type MobileRoutesResponse, type MobileTransport } from "../../../../../packages/shared/mobile-link";
 import type { PhoneTransport } from "../transport/transport";
 
-/** a pairing's routes as saved, an older pairing's one address included */
 const savedRoutes = (record: Pick<MobileConnectionRecord, "via" | "origin" | "transport">): MobileTransport[] => record.via ? mobileTransports(record.via) : (record.origin ? [record.transport === "companion"
   ? { kind: "companion", url: record.origin, net: "lan", priority: 0 }
   : { kind: "https", url: record.origin }] : []);
@@ -26,5 +25,5 @@ export async function learnRoutes(record: MobileConnectionRecord, working: Phone
     if (!Array.isArray(answer.https) || !(answer.companion === null || Array.isArray(answer.companion))) return;
     const via = mergedRoutes(record, { https: answer.https, companion: answer.companion }, working);
     if (via) await save(record.id, via);
-  } catch { /* the saved routes stay */ }
+  } catch {}
 }

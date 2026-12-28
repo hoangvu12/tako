@@ -70,7 +70,7 @@ export function ConnectionPill({ notice, trying, onRetry, testId, className = "h
   if (!notice) return null;
   const problem = isConnectionProblem(notice);
   const base = cn(
-    "pointer-events-auto mobile-float bg-composer relative flex min-w-0 items-center gap-2 whitespace-nowrap rounded-full text-[13px] font-medium",
+    "pointer-events-auto mobile-float bg-composer relative flex min-w-0 items-center gap-2 whitespace-nowrap rounded-full text-label font-medium",
     className,
   );
   if (problem) {
@@ -109,7 +109,7 @@ export function ConnectionProblemCard({ notice, place, trying, onRetry }: { noti
             <span className="mt-0.5 flex shrink-0"><TakoPicture look="laptop" state="sad" size={48} /></span>
             <div className="min-w-0 flex-1">
               <p className="text-[16px] font-semibold leading-[22px] text-ink">{copy.title}</p>
-              <p className="mt-0.5 text-[14px] leading-[20px] text-ink-secondary">{copy.body}</p>
+              <p className="mt-0.5 text-body text-ink-secondary">{copy.body}</p>
               <Button look="primary" icon={<RotateCcw />} busy={trying} busyLabel={t("mobile.connection.trying")} onClick={onRetry} className="mt-3">
                 {t("mobile.home.retry")}
               </Button>

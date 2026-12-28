@@ -1,0 +1,51 @@
+.tako-mobile fieldset:has(> [data-approval-column]) { flex: 1 0 100%; }
+.tako-mobile [data-approval-column] { flex: 1; flex-direction: column-reverse; flex-wrap: nowrap; align-items: stretch; }
+.tako-mobile [data-approval-column] > span { padding-inline-start: 0; }
+.tako-mobile [data-approval-column] button { flex: 1 0 auto; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tako-mobile [data-chat-bubble][data-sending], .tako-mobile [data-chat-bubble][data-sending]::after { animation-duration: .01s; }
+}
+
+.tako-mobile [data-mobile-chat] [data-testid="message-actions"] {
+  padding: 2px 4px;
+  border-radius: 9999px;
+  background-color: var(--color-composer);
+  box-shadow: 0 6px 18px -4px rgb(28 28 28 / .16), 0 1px 3px rgb(28 28 28 / .08);
+  transform-origin: left center;
+  scale: .9;
+  transition: opacity .16s var(--m-ease-out), scale .26s cubic-bezier(.3, 1.12, .4, 1);
+}
+.tako-mobile [data-mobile-chat] [data-testid="message-actions"].flex-row-reverse { transform-origin: right center; }
+.tako-mobile [data-mobile-chat] [data-testid="message-actions"][data-shown] { scale: 1; }
+.tako-mobile [data-mobile-chat] [data-testid="message-actions"] > button svg { width: 18px; height: 18px; }
+[data-skin="grok-dark"] .tako-mobile [data-mobile-chat] [data-testid="message-actions"] { box-shadow: 0 6px 18px -4px rgb(0 0 0 / .55); }
+@media (prefers-reduced-motion: reduce) {
+  .tako-mobile [data-mobile-chat] [data-testid="message-actions"] { scale: 1; }
+}
+
+html[data-native-menu] .tako-mobile [data-mobile-chat] [data-message-row] [data-testid="message-actions"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tako-mobile [data-mobile-chat] [data-message-row] :has(> [data-testid="message-actions"]) { position: relative; }
+.tako-mobile [data-mobile-chat] [data-message-row] [data-testid="message-actions"] {
+  position: absolute;
+  bottom: calc(100% - 6px);
+  inset-inline-start: 0;
+  z-index: 2;
+  transform-origin: left bottom;
+}
+.tako-mobile [data-mobile-chat] [data-message-row] [data-testid="message-actions"].flex-row-reverse {
+  inset-inline: auto 0;
+  transform-origin: right bottom;
+}
+.tako-mobile [data-mobile-chat] [data-chat-bubble][class*="100%-82px"],
+.tako-mobile [data-mobile-chat] [data-pull-request][class*="100%-82px"],
+.tako-mobile [data-mobile-chat] [data-app][class*="100%-82px"] { max-width: calc(100% - 44px); }

@@ -34,12 +34,11 @@ describe("system text size", () => {
   it("gives the same size after any number of returns as at launch, however WebKit lets the page's zoom reach the probe", () => {
     vi.useFakeTimers();
     const systemBody = 19;
-    // happy-dom drops the WebKit-only property, so the root's inline style keeps it here
+    // happy-dom drops this WebKit-only property from the root's style.
     const root = new Map<string, string>();
     const style = document.documentElement.style;
     vi.spyOn(style, "setProperty").mockImplementation((name, value) => { root.set(name, String(value)); });
     vi.spyOn(style, "getPropertyValue").mockImplementation((name) => root.get(name) ?? "");
-    // as WebKit computes it: every font, the probes' too, carries the zoom set on the page's root
     vi.spyOn(window, "getComputedStyle").mockImplementation((el) => {
       const zoom = Number.parseFloat(document.documentElement.style.getPropertyValue("-webkit-text-size-adjust") || "100") / 100;
       const font = (el as HTMLElement).style.font || (el as HTMLElement).style.cssText;

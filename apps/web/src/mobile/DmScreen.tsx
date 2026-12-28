@@ -16,7 +16,7 @@ export function DmScreen({ dm, onBack, onMessage }: { dm: OpenedDm; onBack: () =
         </RoundButton>
         <div className="flex h-11 min-w-0 max-w-[calc(100vw-136px)] items-center gap-2 text-ink">
           <DmFaces botId={botId} withBotId={withBotId} size={24} />
-          <span dir="auto" className="min-w-0 truncate text-[17px] font-medium">{name}</span>
+          <span dir="auto" className="min-w-0 truncate text-title font-medium">{name}</span>
         </div>
         <span aria-hidden="true" />
       </nav>

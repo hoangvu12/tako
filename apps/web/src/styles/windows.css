@@ -78,7 +78,6 @@
     background: color-mix(in srgb, var(--color-ink) 14%, transparent);
   }
   .ui-window[data-presentation="sheet"]:has([data-whats-new-art])::before { background: rgb(253 253 253 / 0.88); }
-  .ui-window[data-presentation="sheet"] [data-settings-card] > * { background: var(--color-menu); }
   .tako-mobile [data-slot="dialog-viewport"] {
     --keyboard-inset: calc(var(--m-kb) + var(--m-kb-shift) + min(12px, var(--m-kb-shift))) !important;
   }

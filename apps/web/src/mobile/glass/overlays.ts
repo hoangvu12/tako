@@ -1,5 +1,5 @@
-import { useEffect, useRef } from "react";
-import type { GlassBridge, GlassFrame } from "./native-glass";
+import { useRef, useEffect } from "react";
+import type { GlassFrame, GlassBridge } from "./bridge";
 
 export interface TakeoverGlassMenuItem {
   key: string;

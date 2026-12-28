@@ -104,7 +104,7 @@ describe("press", () => {
     vi.useFakeTimers();
     try {
       document.body.innerHTML = `<div id="root">
-        <div data-settings-card="">
+        <div data-rows="">
           <button id="row" class="mobile-row"><span>Text size</span></button>
           <button id="sw" role="switch" class="mobile-row">Haptics</button>
         </div>

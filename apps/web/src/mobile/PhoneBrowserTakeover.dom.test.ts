@@ -41,7 +41,7 @@ vi.mock("./ScreenTrackpad", () => ({
 }));
 
 let shellProps: { onExit?: () => void } = {};
-vi.mock("./PhoneTakeoverViewer", () => ({
+vi.mock("./takeover/PhoneTakeoverShell", () => ({
   PhoneTakeoverShell: (props: { onExit?: () => void; frame?: unknown; toast?: string | null }) => {
     shellProps = props;
     return createElement("div", { "data-testid": "stub-takeover-shell" }, props.frame as never, props.toast);
