@@ -8,6 +8,7 @@ import type { Design, DesignSummary } from "../../packages/shared/design/design.
 import { designAfter, type DesignChangedFrame, type DesignFrame } from "../../packages/shared/design/live.ts";
 import { designFilePath, designPath, designPicturePath, designsPath } from "../../packages/shared/design/routes.ts";
 import { encodePng } from "../../scripts/testing/png.ts";
+import { blockedThenAsked } from "./testing/blocked-step.ts";
 import { connectMcp } from "./testing/mounted-mcp.ts";
 import { setMode } from "./testing/permission-mode.ts";
 import { launchRestartableServer, type RestartableServer } from "./testing/restartable-server.ts";
@@ -434,19 +435,20 @@ it.each(["supervised", "auto"] as const)("deletes a Design for a bot in the mode
   await expect.poll(async () => (await designsOf(bot))[0]!.picture?.file, { timeout: 15_000 }).toBeTruthy();
   const { id } = await theDesign(bot);
   await setMode(server.url, mode);
-  const answering = async (behavior: "allow" | "deny") => {
-    const turnEnd = turn(bot, [{ tool: "delete_design", arguments: { design: id }, expectError: behavior === "deny" }]);
+  const deletes = { tool: "delete_design", arguments: { design: id } };
+  const answering = async (behavior: "allow" | "deny", steps: Step[]) => {
+    const turnEnd = turn(bot, steps);
     const openCard = async () => (await api("GET", `/api/threads/${bot.threadId}/messages`)).messages.map((message: any) => message.card).find((card: any) => card?.tool === TAKO_ACTION_CARD && !card.answered);
     await expect.poll(openCard, { timeout: 40_000 }).toMatchObject({ title: "Delete a Design", subtitle: expect.stringContaining('"Old", 1 Screen') });
     expect(await designsOf(bot)).toHaveLength(1);
     await api("POST", `/api/threads/${bot.threadId}/respond`, { requestId: (await openCard()).requestId, behavior });
-    return (await turnEnd)[0];
+    return (await turnEnd).at(-1);
   };
   await whileLive(bot, async ({ frames }) => {
-    expect(await answering("deny")).toContain("The person did not allow this, so nothing changed.");
+    expect(await answering("deny", mode === "auto" ? blockedThenAsked(deletes) : [{ ...deletes, expectError: true }])).toContain("The person did not allow this, so nothing changed.");
     expect(await designsOf(bot)).toHaveLength(1);
     expect(frames()).toEqual([]);
-    expect(await answering("allow")).toBe('"Old" is deleted. Its cards in the chat keep their pictures.');
+    expect(await answering("allow", [deletes])).toBe('"Old" is deleted. Its cards in the chat keep their pictures.');
     expect(await designsOf(bot)).toEqual([]);
     await expect.poll(frames).toMatchObject([{ kind: "design.deleted", botId: bot.id, designId: id }]);
   });

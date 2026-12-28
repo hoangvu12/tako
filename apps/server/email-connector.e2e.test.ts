@@ -6,6 +6,8 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { ImapFlow } from "imapflow";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import { ASK_ABOUT_BLOCKED_STEP_TOOL } from "./drivers/agents-blocked-step-tool.ts";
+import { blockIn } from "./testing/blocked-step.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { connectMcp, type McpConnection, type McpMount } from "./testing/mounted-mcp.ts";
 import { freePortBlock } from "./testing/ports.ts";
@@ -138,7 +140,7 @@ await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-cl
     expect(allowed).toContain("mcp__email__EMAIL_READ_MESSAGE");
     expect(allowed).not.toContain("mcp__email__EMAIL_SEND_MESSAGE");
 
-    const mail = await proxy("email");
+    const mail = await proxy("email"), taskTools = await proxy("agents");
     expect((await mail.list()).map((tool) => tool.name)).toEqual(["EMAIL_LIST_MAILBOXES", "EMAIL_LIST_MESSAGES", "EMAIL_SEARCH_MESSAGES", "EMAIL_READ_MESSAGE", "EMAIL_MOVE_MESSAGES", "EMAIL_ARCHIVE_MESSAGES", "EMAIL_MARK_MESSAGES", "EMAIL_SEND_MESSAGE"]);
     const listed = await mail.call("EMAIL_LIST_MESSAGES", { limit: 50 });
     expect(listed.isError, listed.text).toBe(false);
@@ -152,8 +154,13 @@ await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-cl
     expect(readFileSync(read.attachments[0].savedTo).subarray(0, 4).toString()).toBe("%PDF");
     expect((await mail.call("EMAIL_READ_MESSAGE", { uid: 999_999 })).isError).toBe(true);
     const invoice = async () => (JSON.parse((await mail.call("EMAIL_SEARCH_MESSAGES", { subject: "Rechnung März" })).text).messages as Array<{ uid: number; unread: boolean; flagged: boolean }>).find((one) => one.uid === withPdf.uid);
-    const marking = mail.call("EMAIL_MARK_MESSAGES", { uids: [withPdf.uid], read: true, flagged: true });
+    const mark = () => mail.call("EMAIL_MARK_MESSAGES", { uids: [withPdf.uid], read: true, flagged: true });
     const markCard = async () => (await api("GET", `/api/threads/${task.threadId}/messages`)).body.messages.find((message: { card?: { title?: string } }) => message.card?.title === "Mark emails")?.card;
+    const blocked = await mark();
+    expect(blocked.isError, blocked.text).toBe(true);
+    expect(await markCard(), "no card before the bot asks").toBeUndefined();
+    expect((await taskTools.call(ASK_ABOUT_BLOCKED_STEP_TOOL, { block: blockIn(blocked.text) })).isError).toBe(false);
+    const marking = mark();
     await expect.poll(markCard, { timeout: 20_000, interval: 200 }).toBeDefined();
     expect(await invoice(), "nothing is marked before the person says yes").toMatchObject({ unread: true, flagged: false });
     const { requestId, revision } = await markCard();

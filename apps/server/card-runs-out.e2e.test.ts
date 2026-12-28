@@ -5,6 +5,8 @@ import { afterAll, beforeAll, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
 import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
+import { ASK_ABOUT_BLOCKED_STEP_TOOL } from "./drivers/agents-blocked-step-tool.ts";
+import { blockIn } from "./testing/blocked-step.ts";
 import { connectMcp, type McpConnection } from "./testing/mounted-mcp.ts";
 import { startIn } from "./testing/permission-mode.ts";
 
@@ -38,8 +40,14 @@ afterAll(async () => {
 });
 
 it("closes a purchase nobody answered in time as run out, so the chat keeps saying it was not bought", async () => {
-  const buying = connection.request("tools/call", { name: "confirm_purchase", arguments: { summary: { merchant: "Acme Kitchen", items: [{ name: "Kettle", quantity: 1 }], total: "$40.00" } } });
+  const call = async (name: string, args: object) => (await connection.request("tools/call", { name, arguments: args })).result!.content![0]!.text!;
+  const buy = () => call("confirm_purchase", { summary: { merchant: "Acme Kitchen", items: [{ name: "Kettle", quantity: 1 }], total: "$40.00" } });
   const purchase = async () => (await inTheApp<{ messages: Array<{ card?: { purchase?: unknown } }> }>(`/api/threads/${bot.threadId}/messages?limit=200`)).messages.find(({ card }) => card?.purchase)?.card;
+  const blocked = await buy();
+  expect(blocked).not.toContain("confirmed");
+  expect(await purchase(), "no card before the bot asks").toBeUndefined();
+  await call(ASK_ABOUT_BLOCKED_STEP_TOOL, { block: blockIn(blocked) });
+  const buying = buy();
   await expect.poll(purchase, { timeout: 20_000, interval: 250 }).toMatchObject({ answered: "unavailable", dismissed: true, expired: true });
-  expect((await buying).result!.content![0]!.text).not.toContain("The person confirmed");
+  expect(await buying).not.toContain("The person confirmed");
 }, 60_000);

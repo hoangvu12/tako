@@ -4,7 +4,7 @@ export const BLOCK_ID = 'block "(\\w+)"';
 
 export const blockIn = (text: string): string => new RegExp(BLOCK_ID).exec(text)?.[1] ?? `no block in: ${text}`;
 
-export const asksAndRepeats = (step: object) => [
+export const asksAndRepeats = <Step extends object>(step: Step) => [
   { tool: ASK_ABOUT_BLOCKED_STEP_TOOL, arguments: { block: "{{block}}" } },
   { ...step, anyOutcome: true },
 ];
