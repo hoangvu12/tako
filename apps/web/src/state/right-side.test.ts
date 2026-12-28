@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { tabId, type SideTab } from "@/components/right-side/tab-kinds";
 import { noteDeviceFacts } from "@/lib/device-facts";
-import { emptyRightSide, frontTab, openTabs, savedRightSide, saveRightSide, sideExpanded, sideShown } from "./right-side";
+import { emptyRightSide, frontTab, openTabs, savedRightSide, savedSideWidth, saveRightSide, sideExpanded, sideShown } from "./right-side";
 import { initialState, reducer, type Action, type AppState, type Bot } from "./store";
 
 const bot = (id: string) => ({ id, name: id, threadId: `${id}-main`, tasks: [], messages: [] }) as unknown as Bot;
@@ -115,7 +115,7 @@ describe("the right side", () => {
     let kept: string | null = null;
     vi.stubGlobal("localStorage", { getItem: () => kept, setItem: (_: string, value: string) => { kept = value; } });
     const elsewhere = after(start, open(tasks), go("bo"));
-    saveRightSide(elsewhere.rightSide!);
+    saveRightSide(elsewhere);
     for (const state of [elsewhere, { ...elsewhere, rightSide: savedRightSide() }]) expect(side(state)).toEqual({ tabs: ["bot", "tasks"], front: "tasks", shown: true });
     vi.unstubAllGlobals();
   });
@@ -183,27 +183,27 @@ describe("the right side after a restart", () => {
 
   it("has the same tabs, front one and width", () => {
     const left = after(start, open(design), open(helper), open(inbox), { type: "frontTab", id: tabId(design) }, { type: "resizeSide", width: 640 });
-    saveRightSide(left.rightSide!);
+    saveRightSide(left);
     const back = { ...start, rightSide: savedRightSide() };
     expect(side(back)).toEqual({ tabs: ["bot", "design", "helper", "inbox"], front: "design", shown: true });
-    expect(back.rightSide.draggedWidth).toBe(640);
+    expect(savedSideWidth()).toBe(640);
   });
 
   it("takes over the width dragged in a version that had two: the wide one, else the narrow one, else none", () => {
     const from = (draggedWidths: object) => {
       stored.set("tako.rightSide.v1", JSON.stringify({ chats: {}, appTabs: [], appFront: null, size: "narrow", draggedWidths, openedLast: "side" }));
-      return savedRightSide().draggedWidth;
+      return savedSideWidth();
     };
     expect([from({ narrow: 420, wide: 700 }), from({ narrow: 420, wide: null }), from({ narrow: null, wide: null })]).toEqual([700, 420, null]);
   });
 
   it("has the inbox in front again when the side was closed on it", () => {
-    saveRightSide(after(start, open(design), open(inbox), { type: "closeSide" }).rightSide!);
+    saveRightSide(after(start, open(design), open(inbox), { type: "closeSide" }));
     expect(side(after({ ...start, rightSide: savedRightSide() }, { type: "showSide" }))).toMatchObject({ tabs: ["bot", "design", "inbox"], front: "inbox" });
   });
 
   it("leaves out a saved tab this version can't draw", () => {
-    saveRightSide(after(start, open(design)).rightSide!);
+    saveRightSide(after(start, open(design)));
     const [[key, saved]] = [...stored] as [[string, string]];
     stored.set(key, saved.replace('"kind":"design"', '"kind":"from a newer version"'));
     expect(side({ ...start, rightSide: savedRightSide() })).toMatchObject({ tabs: ["bot"], front: "bot" });

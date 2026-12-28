@@ -23,7 +23,6 @@ export interface RightSide {
   chats: Record<string, ChatSide>;
   appTabs: SideTab[];
   appFront: string | null;
-  draggedWidth: number | null;
   openedLast: Column;
 }
 
@@ -36,15 +35,14 @@ export type SideAction =
   | { type: "expandSide"; expanded: boolean }
   | { type: "showSide" }
   | { type: "closeSide"; chatId?: string }
-  | { type: "resizeSide"; width: number | null }
   | { type: "openSidebar" };
 
 const ACTIONS: Record<SideAction["type"], true> = {
-  openTab: true, frontTab: true, closeTab: true, orderTabs: true, renameTab: true, expandSide: true, showSide: true, closeSide: true, resizeSide: true, openSidebar: true,
+  openTab: true, frontTab: true, closeTab: true, orderTabs: true, renameTab: true, expandSide: true, showSide: true, closeSide: true, openSidebar: true,
 };
 export const isSideAction = (action: { type: string }): action is SideAction => Object.hasOwn(ACTIONS, action.type);
 
-export const emptyRightSide: RightSide = { chats: {}, appTabs: [], appFront: null, draggedWidth: null, openedLast: "side" };
+export const emptyRightSide: RightSide = { chats: {}, appTabs: [], appFront: null, openedLast: "side" };
 const CLOSED: ChatSide = { tabs: [], front: BOT, visited: [], open: false, expanded: false };
 
 const chatSide = (side: RightSide, chatId: string): ChatSide => side.chats[chatId] ?? CLOSED;
@@ -132,7 +130,6 @@ export function reduceRightSide(side: RightSide, action: SideAction, chatId: str
     case "expandSide": return withChat(side, chatId, { expanded: action.expanded });
     case "showSide": return showSide(side, chatId);
     case "closeSide": return closeSide(side, action.chatId ?? chatId);
-    case "resizeSide": return { ...side, draggedWidth: action.width };
     case "openSidebar": return { ...side, openedLast: "sidebar" };
   }
 }
@@ -144,16 +141,18 @@ export function forgetChat(side: RightSide, chatId: string): RightSide {
 
 const KEY = "tako.rightSide.v1";
 
-export function saveRightSide(side: RightSide): void {
+export function saveRightSide({ rightSide, sideWidth }: Pick<AppState, "rightSide" | "sideWidth">): void {
   try {
-    savedHere()?.setItem(KEY, JSON.stringify(side, (field, value) => (field === "look" ? undefined : value)));
+    savedHere()?.setItem(KEY, JSON.stringify({ ...rightSide, draggedWidth: sideWidth }, (field, value) => (field === "look" ? undefined : value)));
   } catch {
   }
 }
 
 const restoredTabs = (tabs: unknown): SideTab[] => (Array.isArray(tabs) ? tabs.flatMap((tab) => restoredTab(tab) ?? []) : []);
 const isWidth = (width: unknown): width is number => typeof width === "number" && Number.isFinite(width);
-type TwoWidths = { draggedWidths?: { narrow?: unknown; wide?: unknown } };
+type SavedSide = Partial<RightSide> & { draggedWidth?: unknown; draggedWidths?: { narrow?: unknown; wide?: unknown } };
+
+const readSaved = (): SavedSide | null => JSON.parse(savedHere()?.getItem(KEY) ?? "null");
 
 function restoredChat(saved: Partial<ChatSide>, appTabs: readonly SideTab[]): ChatSide {
   const tabs = restoredTabs(saved.tabs);
@@ -163,18 +162,26 @@ function restoredChat(saved: Partial<ChatSide>, appTabs: readonly SideTab[]): Ch
 
 export function savedRightSide(): RightSide {
   try {
-    const saved = JSON.parse(savedHere()?.getItem(KEY) ?? "null") as Partial<RightSide> & TwoWidths | null;
+    const saved = readSaved();
     if (!saved) return emptyRightSide;
     const appTabs = restoredTabs(saved.appTabs);
     return {
       chats: Object.fromEntries(Object.entries(saved.chats ?? {}).map(([id, chat]) => [id, restoredChat(chat, appTabs)])),
       appTabs,
       appFront: appTabs.map(tabId).find((id) => id === saved.appFront) ?? null,
-      draggedWidth: [saved.draggedWidth, saved.draggedWidths?.wide, saved.draggedWidths?.narrow].find(isWidth) ?? null,
       openedLast: saved.openedLast === "sidebar" ? "sidebar" : "side",
     };
   } catch {
     return emptyRightSide;
+  }
+}
+
+export function savedSideWidth(): number | null {
+  try {
+    const saved = readSaved();
+    return [saved?.draggedWidth, saved?.draggedWidths?.wide, saved?.draggedWidths?.narrow].find(isWidth) ?? null;
+  } catch {
+    return null;
   }
 }
 

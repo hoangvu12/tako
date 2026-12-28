@@ -5,7 +5,7 @@ import { StoreRefContext, type StoreRef } from "./store-ref-context";
 const scopedRef = ({ dispatch, state }: Pick<ReturnType<typeof readStore>, "dispatch" | "state">): StoreRef => ({ dispatch, state: () => state });
 
 /** Inside a scoped store (a bot editor's) this is that store's, followed like useStore(). Throws outside any store.
- * readStore only reads a context, and a component stays on one side of this branch, so calling it here is safe. */
+ * A component stays on one side of this branch, so calling readStore here is safe. */
 export function useStoreRef(): StoreRef {
   return useContext(StoreRefContext) ?? scopedRef(readStore());
 }

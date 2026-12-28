@@ -60,7 +60,7 @@ it("opens a product beside the chat, and shows it again after a restart by readi
   await act(async () => button("Packable Backpack").click());
   await settle();
   expect(document.body.textContent).toContain("6 reviews");
-  saveRightSide(state.rightSide!);
+  saveRightSide(state);
 
   act(() => root.unmount());
   document.body.innerHTML = "";

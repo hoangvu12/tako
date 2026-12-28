@@ -10,8 +10,9 @@ import type { StoreRef } from "./store-ref-context";
 
 let store!: ReturnType<typeof useStore>;
 let ref: StoreRef | null = null;
+let shownError: string | null = null;
 let storeRenders = 0, refRenders = 0;
-function StoreReader() { store = useStore(); storeRenders++; return null; }
+function StoreReader() { store = useStore(); shownError = store.state.error; storeRenders++; return null; }
 function RefReader() { ref = useStoreRef(); refRenders++; return null; }
 let root: Root;
 
@@ -34,10 +35,37 @@ describe("store ref", () => {
     mount(createElement(RefReader));
     const rendered = refRenders, first = ref;
     flushSync(() => store.dispatch({ type: "error", message: "Something broke" }));
-    expect(storeRenders).toBeGreaterThan(1);
+    expect(shownError).toBe("Something broke");
     expect(refRenders).toBe(rendered);
     expect(ref).toBe(first);
     expect(ref?.state().error).toBe("Something broke");
+  });
+
+  it("draws a reader again only for the parts of the state it showed", () => {
+    mount(null);
+    const drawn = storeRenders;
+    flushSync(() => store.dispatch({ type: "toggleShortcuts", open: true }));
+    expect(storeRenders).toBe(drawn);
+    flushSync(() => store.dispatch({ type: "error", message: "Something broke" }));
+    expect(storeRenders).toBe(drawn + 1);
+  });
+
+  it("gives a click the newest value of a part the reader never showed", () => {
+    mount(null);
+    const openShortcuts = store;
+    flushSync(() => openShortcuts.dispatch({ type: "toggleShortcuts", open: true }));
+    expect(openShortcuts.state.shortcutsOpen).toBe(true);
+  });
+
+  it("draws a reader that starts showing another part from then on", () => {
+    let showsShortcuts = false, isOpen: boolean | undefined;
+    const Late = () => { const { state } = useStore(); if (showsShortcuts || state.error) isOpen = state.shortcutsOpen; return null; };
+    mount(createElement(Late));
+    showsShortcuts = true;
+    flushSync(() => store.dispatch({ type: "error", message: "Something broke" }));
+    expect(isOpen).toBe(false);
+    flushSync(() => store.dispatch({ type: "toggleShortcuts", open: true }));
+    expect(isOpen).toBe(true);
   });
 
   it("follows a bot editor's own store inside it", () => {
