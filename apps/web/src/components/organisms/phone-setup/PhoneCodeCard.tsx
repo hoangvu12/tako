@@ -2,12 +2,14 @@ import type { ReactNode } from "react";
 import { CircleAlert, Clock } from "@/icons";
 import { Button, ButtonLink } from "@/components/atoms/Button";
 import { SteadyLabel } from "@/components/atoms/SteadyLabel";
+import { cn } from "@/lib/cn";
 import { useCopyFeedback } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
 import { ANDROID_APP_URL } from "@/mobile/connection/phone-update";
 import { PairingQr } from "./PairingQr";
 import type { PhoneLink } from "./use-phone-link";
 
+export const phoneWordsCls = "text-(length:--text-label)/(--text-label--line-height)";
 const PHONE_ACCESS_COMMAND = "tako setup";
 
 function QrTile({ value }: { value: string | null }) {
@@ -27,7 +29,7 @@ function AccessCommand({ onRetry }: { onRetry: () => void }) {
   return (
     <div data-pairing-unreachable="" className={INSTEAD_OF_THE_CODE}>
       {FAILED}
-      <p role="alert" className="m-0 max-w-[320px] text-pretty text-body text-ink-secondary">{t("settings.phone.unreachable")}</p>
+      <p role="alert" className={cn(phoneWordsCls, "m-0 max-w-[320px] text-pretty text-ink-secondary")}>{t("settings.phone.unreachable")}</p>
       <code className="select-all rounded-field bg-fill px-3 py-1.5 font-mono text-label text-ink">{PHONE_ACCESS_COMMAND}</code>
       <div className="flex items-center gap-2">
         <Button data-phone-access-copy="" onClick={command.copy}>
@@ -43,7 +45,7 @@ function Notice({ art, action, onAction, role, children, ...rest }: { art: React
   return (
     <div {...rest} className={INSTEAD_OF_THE_CODE}>
       {art}
-      <p role={role} className="m-0 max-w-[300px] text-pretty text-body text-ink-secondary">{children}</p>
+      <p role={role} className={cn(phoneWordsCls, "m-0 max-w-[300px] text-pretty text-ink-secondary")}>{children}</p>
       <Button data-phone-new-code="" onClick={onAction}>{action}</Button>
     </div>
   );
@@ -87,7 +89,7 @@ function Step({ n, children, end }: { n: number; children: ReactNode; end?: Reac
   return (
     <li className="flex min-h-11 min-w-0 items-center gap-3">
       <span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center rounded-full bg-ink/[0.07] text-small font-medium text-ink">{n}</span>
-      <span className="min-w-0 flex-1 text-pretty text-body text-ink">{children}</span>
+      <span className={cn(phoneWordsCls, "min-w-0 flex-1 text-pretty text-ink")}>{children}</span>
       {end}
     </li>
   );

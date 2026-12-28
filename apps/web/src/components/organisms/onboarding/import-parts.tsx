@@ -3,10 +3,10 @@ import type { GlyphIcon } from "@/icons";
 import { cn } from "@/lib/cn";
 
 const LETTER_PAINTS = [
-  "bg-purple-500/15 text-purple-300",
-  "bg-cyan-500/15 text-cyan-300",
-  "bg-orange-500/15 text-orange-300",
-  "bg-emerald-500/15 text-emerald-300",
+  "bg-purple-500/15 text-[color-mix(in_srgb,var(--color-purple-500)_60%,var(--color-ink))]",
+  "bg-cyan-500/15 text-[color-mix(in_srgb,var(--color-cyan-500)_60%,var(--color-ink))]",
+  "bg-orange-500/15 text-[color-mix(in_srgb,var(--color-orange-500)_60%,var(--color-ink))]",
+  "bg-emerald-500/15 text-[color-mix(in_srgb,var(--color-emerald-500)_60%,var(--color-ink))]",
 ] as const;
 
 export function MemberLetter({ name, index }: { name: string; index: number }) {

@@ -2509,7 +2509,6 @@
   "templates.scoutHint": "Wskaż folder do przeskanowania. Odczytuje jego zawartość — README, zależności, układ — i proponuje dla niego zespół. Nic nie zostanie utworzone, dopóki nie dasz znaku.",
   "templates.projectFolder": "Folder projektu do przeskanowania",
   "templates.browse": "Przeglądaj",
-  "templates.scouting": "Skanowanie…",
   "templates.scout": "Skanuj",
   "templates.suggestedTeam": "Proponowany zespół",
   "templates.communityDirectory": "Z katalogu społeczności — zaznacz, aby dodać",

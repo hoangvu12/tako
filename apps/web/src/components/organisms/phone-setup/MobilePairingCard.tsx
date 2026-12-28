@@ -11,7 +11,7 @@ import { Button } from "@/components/atoms/Button";
 import { NoteRow } from "@/components/molecules/Row";
 import { Card as RowsCard, LabelAction, RowSection, Rows } from "@/components/molecules/RowGroup";
 import { PhoneCard } from "./PhoneCard";
-import { PhoneCodeCard, PhoneSteps } from "./PhoneCodeCard";
+import { PhoneCodeCard, PhoneSteps, phoneWordsCls } from "./PhoneCodeCard";
 import { PhoneWipe } from "./PhoneWipe";
 import { usePhoneLink } from "./use-phone-link";
 import type { PhoneSetupController } from "./use-phone-setup";
@@ -79,7 +79,7 @@ export function MobilePairingCard({ direct, thisComputer }: {
     <div className="flex flex-col items-center text-center">
       {art}
       <h3 id={live ? headingId : undefined} ref={live ? heading : undefined} tabIndex={-1} className="m-0 text-balance text-heading font-normal tracking-[-0.02em] text-ink outline-none">{title}</h3>
-      <p className="m-0 mt-1.5 max-w-[400px] text-pretty text-body text-ink-secondary">{sub}</p>
+      <p className={cn(phoneWordsCls, "m-0 mt-1.5 max-w-[400px] text-pretty text-ink-secondary")}>{sub}</p>
     </div>
   );
   const linkStep = (live: boolean) => (

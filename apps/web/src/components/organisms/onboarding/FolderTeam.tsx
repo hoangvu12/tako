@@ -92,7 +92,7 @@ export function FolderTeamTab({ team, onOpen }: { team: FolderTeam; onOpen: (url
         <TextField value={team.typedFolder} onValueChange={team.setTypedFolder} onEnter={() => team.scout()}
           placeholder="/path/to/your/project" aria-label={t("templates.projectFolder")} className="min-w-0 sm:flex-1" />
         {Boolean(window.takoDesktop?.pickFolder) && <Button icon={<FolderOpen />} onClick={() => void team.browse()} disabled={team.scouting}>{t("templates.browse")}</Button>}
-        <Button look="primary" icon={<Compass />} busy={team.scouting} busyLabel={t("templates.scouting")} onClick={() => team.scout()} disabled={!team.canScout}>{t("templates.scout")}</Button>
+        <Button look="primary" icon={<Compass />} busy={team.scouting} onClick={() => team.scout()} disabled={!team.canScout}>{t("templates.scout")}</Button>
       </div>
       {team.scouted && <ScoutedTeam team={team} scouted={team.scouted} onOpen={onOpen} />}
     </>

@@ -4429,7 +4429,6 @@
   "templates.scoutHint": "Point the scout at a folder. It reads what’s in there (README, dependencies, layout) and suggests a team for it. Nothing is created until you say so.",
   "templates.projectFolder": "Project folder to scout",
   "templates.browse": "Browse",
-  "templates.scouting": "Scouting…",
   "templates.scout": "Scout",
   "templates.suggestedTeam": "Suggested team",
   "templates.communityDirectory": "From the community directory. Tick to add.",

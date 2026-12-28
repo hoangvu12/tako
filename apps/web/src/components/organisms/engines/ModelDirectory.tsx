@@ -16,6 +16,7 @@ import { ModelBadges } from "./ModelBadges";
 import { LoadFailed, NotRefreshed } from "@/components/molecules/LoadFailed";
 
 const STATUS = "shrink-0 text-small";
+const ownCardOnPhoneCls = "rounded-(--group-radius) [overflow:var(--group-overflow,visible)]";
 
 const moreProvider = (entry: ProvidersAnswer["more"][number]): ProviderInfo => ({
   id: entry.id, label: entry.label, section: "more", wire: "openai", baseUrl: "", listModels: "openai", offered: true, modelCount: entry.modelCount, connected: [],
@@ -57,7 +58,7 @@ export function ModelDirectory({ ownServers = true }: { ownServers?: boolean }) 
     <>
       <Card data-settings-block="model-directory"
         footnote={t("models.directory.footnote", { models: answer.catalog.models.toLocaleString(), date: new Date(answer.catalog.updatedAt).toLocaleDateString() })}>
-        <div className="flex flex-col gap-1.5 px-[var(--row-x,8px)] py-[var(--row-y,6px)]">
+        <div className={cn(ownCardOnPhoneCls, "flex flex-col gap-1.5 px-[var(--row-x,8px)] py-[var(--row-y,6px)]")}>
           <SearchField data-model-directory-search value={query} onChange={setQuery} label={t("models.directory.search")} />
           <div className="flex h-4 items-center justify-between gap-2">
             <p data-model-directory-place className="m-0 text-small text-ink-tertiary">{placeLine(answer.place)}</p>
@@ -94,7 +95,7 @@ function ProviderRows({ heading, providers, onOpen, ...marks }: { heading: strin
   return (
     <div role="group" aria-label={heading} {...marks} className="mt-1 flex flex-col gap-0.5">
       <div data-settings-heading="" className={cn(groupHeadCls, "px-(--row-x,8px) pb-1 pt-2")}>{heading}</div>
-      {providers.map((provider) => {
+      <div className={cn(ownCardOnPhoneCls, "flex flex-col gap-0.5")}>{providers.map((provider) => {
         const status = providerStatus(provider);
         return (
           <NavRow key={provider.id} data-provider-row={provider.id} title={provider.label}
@@ -102,7 +103,7 @@ function ProviderRows({ heading, providers, onOpen, ...marks }: { heading: strin
             value={<span className={cn(status.tone === "warn" && "text-warning")}>{status.text}</span>}
             onClick={() => onOpen(provider.id)} />
         );
-      })}
+      })}</div>
     </div>
   );
 }

@@ -2520,7 +2520,6 @@
   "templates.scoutHint": "Укажите скауту на папку. Он изучит её содержимое — README, зависимости, структуру — и предложит для неё команду. Ничего не создаётся, пока вы не подтвердите.",
   "templates.projectFolder": "Папка проекта для анализа",
   "templates.browse": "Обзор",
-  "templates.scouting": "Анализ…",
   "templates.scout": "Скаут",
   "templates.suggestedTeam": "Предлагаемая команда",
   "templates.communityDirectory": "Из каталога сообщества — отметьте, чтобы добавить",

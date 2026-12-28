@@ -3449,7 +3449,6 @@
   "templates.scoutHint": "Indica una carpeta al explorador. Lee lo que contiene (README, dependencias, estructura) y sugiere un equipo para ella. No se crea nada hasta que tú lo digas.",
   "templates.projectFolder": "Carpeta de proyecto que explorar",
   "templates.browse": "Examinar",
-  "templates.scouting": "Explorando…",
   "templates.scout": "Explorar",
   "templates.suggestedTeam": "Equipo sugerido",
   "templates.communityDirectory": "Del directorio de la comunidad. Marca para añadir.",

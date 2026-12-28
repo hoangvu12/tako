@@ -13,7 +13,7 @@ export function FoundProvider({ instance }: { instance: InstanceInfo }) {
   const { refreshInstances } = useStore();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  if (!instance.found || instance.unknownDriver) return null;
+  if (!instance.found || instance.unknownDriver || instance.snapshot.state !== "available") return null;
   const use = () => {
     setBusy(true);
     setError(null);

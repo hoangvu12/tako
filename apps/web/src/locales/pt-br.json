@@ -2451,7 +2451,6 @@
   "templates.scoutHint": "Aponte o explorador para uma pasta. Ele lê o README, as dependências e a estrutura e sugere uma equipe. Nada é criado até você confirmar.",
   "templates.projectFolder": "Pasta do projeto a explorar",
   "templates.browse": "Procurar",
-  "templates.scouting": "Explorando…",
   "templates.scout": "Explorar",
   "templates.suggestedTeam": "Equipe sugerida",
   "templates.communityDirectory": "Do diretório da comunidade — marque para adicionar",

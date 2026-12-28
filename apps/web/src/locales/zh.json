@@ -2887,7 +2887,6 @@
   "templates.scoutHint": "选定一个文件夹，侦察功能会读取其中的内容（README、依赖、布局），并为它推荐一支团队。在你确认之前，不会创建任何内容。",
   "templates.projectFolder": "要侦察的项目文件夹",
   "templates.browse": "浏览",
-  "templates.scouting": "正在侦察…",
   "templates.scout": "侦察",
   "templates.suggestedTeam": "推荐的团队",
   "templates.communityDirectory": "来自社区目录。勾选即可添加。",

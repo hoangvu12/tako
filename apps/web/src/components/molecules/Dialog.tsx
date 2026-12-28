@@ -86,7 +86,7 @@ function FramedWindow({ title, description, art, banner, leading, actions, alway
         {leading}
         <div className="flex min-w-0 flex-1 flex-col items-start gap-3">
           {art && <div className="w-full pt-1">{art}</div>}
-          <DialogTitle className={cn("m-0 w-full min-w-0 truncate pt-1.5 text-lead font-medium text-ink drawer:pt-0 drawer:text-title drawer:font-semibold", !leading && "ps-2.5 drawer:ps-1")}>{title}</DialogTitle>
+          <DialogTitle className={cn("m-0 w-full min-w-0 truncate pt-1.5 text-lead font-medium text-ink drawer:whitespace-normal drawer:text-balance drawer:pt-0 drawer:text-title drawer:font-semibold", !leading && "ps-2.5 drawer:ps-1")}>{title}</DialogTitle>
         </div>
         {actions && <div className="flex min-h-8 shrink-0 items-center gap-1">{actions}</div>}
         <WindowClose look={banner ? "floating" : "quiet"} disabled={!dismissible} onClick={onClose} className={cn(banner && "absolute end-3 top-3")} />

@@ -13,7 +13,7 @@ import { friendlyError } from "@/lib/plain-error";
 import { useBringBackHidden } from "@/state/server-data/ai-apps";
 import { useStore, type InstanceInfo } from "@/state/store";
 import { AI_TILES, aiName, aiTiles, tileMatches, type AiTile, type AiTileId } from "./funnel";
-import { connectsInApp, type ConnectInstance } from "./connect-stages";
+import { connectsInApp, type ConnectInstance, type ConnectState } from "./connect-stages";
 import { CONNECT_LEAVE_MS, Reveal, StageSwap } from "@/components/molecules/ConnectMotion";
 import { ConnectPanel, revealIfCovered, useConnectFlow, type ConnectFlowHandle } from "@/components/organisms/engines/SignInPill";
 import type { WelcomeAiNow } from "./welcome-ai";
@@ -129,7 +129,7 @@ function useFocusOnConnect(connectedIds: readonly string[]) {
   }, [key]);
 }
 
-function useOpenedCard(panel: { current: HTMLElement | null }, opened: AiTileId | undefined) {
+function useOpenedCard(panel: { current: HTMLElement | null }, opened: AiTileId | undefined, stage: ConnectState["stage"]) {
   useEffect(() => {
     const element = panel.current;
     if (!opened || !element) return;
@@ -137,9 +137,14 @@ function useOpenedCard(panel: { current: HTMLElement | null }, opened: AiTileId 
     const focusField = () => { const field = element.querySelector<HTMLElement>(FIELD); field?.focus({ preventScroll: true }); return !!field; };
     const watch = focusField() ? null : new MutationObserver(() => { if (focusField()) watch?.disconnect(); });
     watch?.observe(element, { childList: true, subtree: true });
-    const timer = setTimeout(() => { watch?.disconnect(); revealIfCovered(element); }, CONNECT_LEAVE_MS);
+    const timer = setTimeout(() => watch?.disconnect(), CONNECT_LEAVE_MS);
     return () => { clearTimeout(timer); watch?.disconnect(); };
   }, [opened]);
+  useEffect(() => {
+    if (!opened) return;
+    const timer = setTimeout(() => revealIfCovered(panel.current), CONNECT_LEAVE_MS);
+    return () => clearTimeout(timer);
+  }, [opened, stage]);
 }
 
 const TILE = "relative flex h-[96px] w-full flex-col items-center justify-center gap-2 px-2 rounded-2xl bg-ink/[0.035] transition-[background-color,transform] duration-150 ease-[ease] active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 ready:hover:bg-ink/[0.06] off:opacity-60";
@@ -192,7 +197,7 @@ export function AiCards({ onMore, className, onConnected, onManage, leaveOut, fo
   };
   const chosen = tiles.find((tile) => tile.id === picked && !shown.has(tile.id));
   const connectPanel = useRef<HTMLDivElement>(null);
-  useOpenedCard(connectPanel, chosen?.id);
+  useOpenedCard(connectPanel, chosen?.id, flow.state.stage);
   useFocusOnConnect(tiles.filter((tile) => engineReady(tile.instance)).map((tile) => tile.id));
   const told = useRef(false);
   const pickedReady = Boolean(picked && tiles.some((tile) => tile.id === picked && engineReady(tile.instance)));

@@ -2544,7 +2544,6 @@
   "templates.scoutHint": "スカウトにフォルダを指定します。README、依存関係、構成などの内容を読み取り、それに合ったチームを提案します。指示するまで、何も作成されません。",
   "templates.projectFolder": "スカウトするプロジェクトフォルダ",
   "templates.browse": "参照",
-  "templates.scouting": "スカウト中…",
   "templates.scout": "スカウト",
   "templates.suggestedTeam": "提案されたチーム",
   "templates.communityDirectory": "コミュニティディレクトリより — チェックして追加",

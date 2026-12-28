@@ -326,7 +326,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
     onAnimationEnd: (event: AnimationEvent<HTMLDivElement>) => { if ((event.target as Element).parentElement?.parentElement === event.currentTarget) setSlidesOnArrival(false); },
     className: "ca-dialog",
   };
-  if (phone) return <div tabIndex={-1} onKeyDown={keepTabInside} {...frame}><PopupsHere>{content}</PopupsHere></div>;
+  if (phone) return <div tabIndex={-1} data-presentation="sheet" onKeyDown={keepTabInside} {...frame}><PopupsHere>{content}</PopupsHere></div>;
   return (
     <Window size="page" aria-label={t("connectApps.title")} initialFocus={() => dialog.current} onClose={onClose} onEscape={onEscape} entrance={!returning} exit={!handsOver} {...frame}>
       {content}
