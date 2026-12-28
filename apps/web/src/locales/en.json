@@ -3328,6 +3328,8 @@
   "automations.run.done": "Done",
   "automations.run.nothingNew": "Nothing new",
   "automations.run.stopped": "Stopped",
+  "automations.run.saidNo": "Stopped at a step you said no to",
+  "automations.run.notAnswered": "Stopped at a step you haven't answered",
   "automations.run.stoppedBecause": "Stopped: {reason}",
   "automations.run.failed": "It didn't finish",
   "automations.run.partial": "Partly done: {reason}",

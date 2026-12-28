@@ -204,6 +204,7 @@ export function createEmailHost(deps: EmailHostDeps) {
         inReplyToId = answers.inReplyToId;
         const mail = { files: attached.files, ownMailbox: mailbox.address, inReplyToId, reviewOverrides: { app: mailbox.address, from: mailbox.address, ...(answers.inReplyTo ? { inReplyTo: answers.inReplyTo } : {}) } };
         const review = await deps.reviewSend({ botId: capability.botId, threadId: capability.threadId, call: { slug: name, arguments: args }, mail, active, script });
+        if (!review.ok && review.earlierAnswer) script?.refusals.push({ text: review.text, earlierAnswer: review.earlierAnswer });
         if (!review.ok) return review.waits ? { content: [{ type: "text", text: review.text }] } : emailError(review.text);
         asked = review.asked;
         underRule = review.underRule;

@@ -20,8 +20,9 @@ const returned = (output: string): ScriptOutcome => ({ outcome: "returned", outp
 
 function watching(savedWith: string) {
   const dataDir = tempDir(), prompts: string[] = [], checks: Promise<unknown>[] = [];
+  const rules = { askFirst: [] as string[], neverAsk: [] as string[] };
   let now = START, thread = 0, ran = 0, outcome = returned(savedWith), whileItRuns = () => {};
-  const probes = createRoutineProbes({ dataDir, now: () => now, script: async () => { ran += 1; whileItRuns(); return outcome; } }), watched = withProbes(undefined, probes);
+  const probes = createRoutineProbes({ rules: () => rules, dataDir, now: () => now, script: async () => { ran += 1; whileItRuns(); return outcome; } }), watched = withProbes(undefined, probes);
   const manager = new RoutineManager({
     file: join(dataDir, "routines.json"), now: () => now, botState: () => "ready",
     createTask: () => ({ threadId: `thread-${++thread}` }),
@@ -34,7 +35,7 @@ function watching(savedWith: string) {
   saveScript("return orders;", savedWith);
   now += CHECK_BOOT_HOLD_MS;
   return {
-    manager, id, saveScript, timesRun: () => ran,
+    manager, id, saveScript, rules, timesRun: () => ran,
     whileTheScriptRuns: (act: () => void) => { whileItRuns = act; },
     outcomes: () => manager.listRoutines()[0]!.strip?.map((entry) => entry.outcome) ?? [],
     async promptAfterNextHour(next: ScriptOutcome, { during, fails }: { during?: () => void; fails?: boolean } = {}): Promise<string | null> {
@@ -80,6 +81,42 @@ describe("a routine with a script", () => {
     for (const part of ["Tell me about orders without an address.", why, h.id, "return orders;"]) expect(asked).toContain(part);
     expect(h.outcomes()).not.toContain("quiet");
     expect(await h.promptAfterNextHour(returned("1042, Ben\n1043, Ida"))).toContain("1043, Ida");
+  });
+
+  const binStep = "run_app_action drive_trash_file", saidNo: ScriptOutcome = { outcome: "refused-before", step: binStep, earlierAnswer: "said-no" };
+  const recentRuns = ({ manager }: ReturnType<typeof watching>) => manager.listRuns().map(({ stopped, output, report }) => stopped ? `${stopped}: ${output} (${report?.state})` : "woke");
+
+  it("does not wake the bot again for a step the person said no to, and says so once in the runs", async () => {
+    const h = watching("");
+    expect(await h.promptAfterNextHour({ outcome: "blocked", step: binStep, said: "Nobody asked for it" })).toContain(binStep);
+    for (let hours = 0; hours < 3; hours++) expect(await h.promptAfterNextHour(saidNo)).toBeNull();
+    expect(recentRuns(h).sort()).toEqual(["said-no: Stopped at a step the person said no to (quiet)", "woke"]);
+    expect(h.manager.listRoutines()[0]).not.toHaveProperty("checkedAt");
+    expect(await h.promptAfterNextHour({ outcome: "needs-yes", step: binStep, said: "It asks again" })).toContain(binStep);
+  });
+
+  it("wakes the bot once with a no from elsewhere in the chat, and again for another step, script or rule", async () => {
+    const h = watching("");
+    expect(await h.promptAfterNextHour(saidNo)).toContain("the person already said no to");
+    expect(await h.promptAfterNextHour(saidNo)).toBeNull();
+    expect(await h.promptAfterNextHour({ ...saidNo, step: "run_app_action gmail_send_email" })).toContain("gmail_send_email");
+    h.rules.neverAsk.push("Putting old files in the bin");
+    expect(await h.promptAfterNextHour({ ...saidNo, step: "run_app_action gmail_send_email" })).toContain("gmail_send_email");
+    h.saveScript("return mended;", "");
+    expect(await h.promptAfterNextHour({ ...saidNo, step: "run_app_action gmail_send_email" })).toContain("gmail_send_email");
+  });
+
+  it("tells the bot about a no again when the run that was told failed", async () => {
+    const h = watching("");
+    expect(await h.promptAfterNextHour(saidNo, { fails: true })).toContain(binStep);
+    expect(await h.promptAfterNextHour(saidNo)).toContain(binStep);
+    expect(await h.promptAfterNextHour(saidNo)).toBeNull();
+  });
+
+  it("wakes the bot once for each of two refused steps the script takes in turn", async () => {
+    const h = watching(""), mailStep = { ...saidNo, step: "run_app_action gmail_send_email" };
+    for (const step of [saidNo, mailStep]) expect(await h.promptAfterNextHour(step)).not.toBeNull();
+    for (const step of [saidNo, mailStep]) expect(await h.promptAfterNextHour(step)).toBeNull();
   });
 
   it("wakes nobody while the computer it needs is off, and finds what is new the next time", async () => {

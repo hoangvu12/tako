@@ -62,6 +62,7 @@ return files.filter((file) => !done.includes(file));
   something. If that fails nothing is saved and you get the error.
 - It has your permissions. A command is approved once, when you save it, until the script changes. When a step needs
   the person's yes, the script stops there and you wake with it: make that call yourself and they get the card.
+  After a no, later runs stop at that step without waking you, until the script changes or the person writes.
 - When it fails you wake with the error and can save a mended one. When a computer it needs is off, that run is
   skipped and the next one tries again.
 - New instructions remove a script without `post`, so send `check` along when you change them. The person sees the

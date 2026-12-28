@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import type { PermissionRules } from "../../../packages/shared/permission-rules.ts";
 import { createAllowance } from "../allowance.ts";
 import { writeFileAtomic } from "../atomic.ts";
 import { ledgerCost } from "../model-prices.ts";
@@ -43,6 +44,7 @@ export interface RoutineHostDeps {
   /** The bot's own folder (workspaces/<bot>). */
   workspace(botId: string): string;
   runScript(routine: Routine, code: string, dryRun: boolean): Promise<ScriptOutcome>;
+  rules(): PermissionRules;
   appEvents: Pick<RoutineEventsDeps, "runEvent" | "wayOf" | "appName" | "instant">;
   /** Only a verification fixture sets this (control-tako): one loopback origin its probes may read. */
   probeLoopbackOrigin?: string;
@@ -84,6 +86,7 @@ export function createRoutineHost(deps: RoutineHostDeps) {
 
   const probes = createRoutineProbes({
     dataDir: deps.dataDir,
+    rules: deps.rules,
     fetch: (url) => fetchPublicPage(url, loopback && url.startsWith(`${loopback}/`) ? { allow: () => true } : {}),
     script: async (routine, code, dryRun) => {
       const result = await deps.runScript(routine, code, dryRun);

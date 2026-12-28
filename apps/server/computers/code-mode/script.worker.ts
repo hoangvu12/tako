@@ -8,7 +8,7 @@ const FILE = "script.js";
 const SHOWN_LINE_CHARS = 120;
 
 const PRELUDE = `(ask, sleep, log, commands) => {
-  const { stringify, parse } = JSON, text = String, Failed = Error;
+  const { stringify, parse } = JSON, text = String, Failed = Error, failedSteps = new WeakMap();
   const shown = (value) => {
     if (typeof value === "string") return value;
     try { return stringify(value) ?? text(value); } catch { return text(value); }
@@ -19,6 +19,7 @@ const PRELUDE = `(ask, sleep, log, commands) => {
     if (answer.ok) return answer.value;
     const failure = new Failed(program + " " + command + ": " + answer.error);
     failure.stack = stack;
+    failedSteps.set(failure, answer.step);
     if (answer.details !== undefined) failure.details = answer.details;
     throw failure;
   };
@@ -30,7 +31,7 @@ const PRELUDE = `(ask, sleep, log, commands) => {
   globalThis.sleep = async (ms) => { await sleep(ms); };
   const say = (...values) => { log(values.map(shown).join(" ")); };
   globalThis.console = { log: say, info: say, debug: say, warn: say, error: say };
-  return shown;
+  return { shown, failedStep: (thrown) => failedSteps.get(thrown) };
 }`;
 
 const { script: code, commands } = workerData as WorkerInput;
@@ -44,9 +45,9 @@ function say(line: string): void {
   if (left > 0) output += `${line.slice(0, left)}\n`;
 }
 
-function finish(ok: boolean, last?: string, returned?: string): void {
+function finish(ok: boolean, last?: string, { returned, failedStep }: Pick<ScriptEnd, "returned" | "failedStep"> = {}): void {
   if (last !== undefined) say(last);
-  send({ done: { ok, cut, returned, said: `${output}${cut ? `(cut off after ${SCRIPT_LIMITS.outputChars} characters)` : ""}`.trimEnd() } satisfies ScriptEnd });
+  send({ done: { ok, cut, returned, failedStep, said: `${output}${cut ? `(cut off after ${SCRIPT_LIMITS.outputChars} characters)` : ""}`.trimEnd() } satisfies ScriptEnd });
 }
 
 function failure(thrown: unknown): string {
@@ -83,7 +84,8 @@ const sleep = context.newFunction("sleep", (ms) => {
   return promise.handle;
 });
 const log = context.newFunction("log", (line) => say(context.getString(line)));
-const shown = context.unwrapResult(context.callFunction(context.unwrapResult(context.evalCode(PRELUDE, "commands.js")), context.undefined, ask, sleep, log, context.newString(commands)));
+const prelude = context.unwrapResult(context.callFunction(context.unwrapResult(context.evalCode(PRELUDE, "commands.js")), context.undefined, ask, sleep, log, context.newString(commands)));
+const shown = context.getProp(prelude, "shown"), failedStepOf = context.getProp(prelude, "failedStep");
 
 send({ ready: true });
 const started = context.evalCode(`(async () => {${code}\n})()`, FILE);
@@ -95,16 +97,19 @@ function goOn(): void {
   if (waiting.size || sleeping) return;
   const state = context.getPromiseState(script!);
   if (state.type === "pending") return finish(false, "The script waits for something that never comes, so it was stopped.");
-  if (state.type === "rejected") return finish(false, failure(context.dump(state.error)));
+  if (state.type === "rejected") {
+    const failedStep = context.callFunction(failedStepOf, context.undefined, state.error);
+    return finish(false, failure(context.dump(state.error)), { failedStep: failedStep.error ? undefined : context.dump(failedStep.value) as number | undefined });
+  }
   if (context.typeof(state.value) === "undefined") return finish(true);
   const returned = context.getString(context.unwrapResult(context.callFunction(shown, context.undefined, state.value)));
-  finish(true, `Returned: ${returned}`, returned);
+  finish(true, `Returned: ${returned}`, { returned });
 }
 
 parentPort!.on("message", ({ step, answer }: ToWorker) => {
   const promise = waiting.get(step)!;
   waiting.delete(step);
-  promise.resolve(context.newString(JSON.stringify(answer)));
+  promise.resolve(context.newString(JSON.stringify({ ...answer, step })));
   goOn();
 });
 

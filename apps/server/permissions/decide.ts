@@ -58,7 +58,9 @@ export interface StepCard {
 
 export type StoppedRule = Pick<CardRuleField, "stoppedBy" | "askFirstRule" | "ruleOffer" | "waitsUntil">;
 export const botAskedFor = ({ rule }: StepCard): boolean => rule?.stoppedBy === "second-ai" || rule?.stoppedBy === "unchecked";
-export type StepDecision = { outcome: "go"; underRule?: string; secondAiAllowed?: true } | { outcome: "refused"; text: string; readOnly?: true; blocked?: StepCard } | StepCard;
+export type EarlierAnswer = "said-no" | "not-answered";
+export interface EarlierRefusal { text: string; earlierAnswer: EarlierAnswer }
+export type StepDecision = { outcome: "go"; underRule?: string; secondAiAllowed?: true } | { outcome: "refused"; text: string; readOnly?: true; earlierAnswer?: EarlierAnswer; blocked?: StepCard } | StepCard;
 export type Decide = (turn: DecidingTurn, step: Step) => Promise<StepDecision>;
 export type AroundTheStep = Pick<PermissionCheck, "conversation" | "startedBy" | "readOutsideTextSincePersonWrote">;
 
@@ -107,6 +109,12 @@ export function createDecide(deps: DecideDeps) {
     return inTurn;
   }
 
+  function refusedBefore({ mode, threadId }: Pick<DecidingTurn, "mode" | "threadId">, step: Step): EarlierRefusal | undefined {
+    const rows = deps.rows(threadId), key = keyOf(step);
+    if (declinedSince(rows, key) === "refused-until-person-writes") return { text: DECLINED_STEP, earlierAnswer: "said-no" };
+    return mode === "auto" && unansweredSince(rows, key) ? { text: NOT_ANSWERED_STEP, earlierAnswer: "not-answered" } : undefined;
+  }
+
   const decide: Decide = async ({ mode, live = () => true, cardWaitMs = UNATTENDED_CARD_WAIT_MS, ...turn }, step) => {
     const { asks, what } = ACTION_KINDS[step.kind];
     const { bot, threadId } = turn;
@@ -133,20 +141,21 @@ export function createDecide(deps: DecideDeps) {
       allowed.add(sameStep);
       if (turn.script && step.yesCovers !== undefined && rule?.stoppedBy !== "your-rule") allowed.add(step.yesCovers);
     } });
-    const refuse = (rule: string, text: string): StepDecision => {
+    const refuse = (rule: string, text: string) => {
       log("auto-denied", rule);
-      return { outcome: "refused", text };
+      return { outcome: "refused" as const, text };
     };
 
     const block = (why: string | undefined, held: string, rule: StoppedRule): StepDecision =>
       ({ outcome: "refused", text: blockNote(deps.blocks.add(bot.id, { step: sameStep, held, rule }), why), blocked: { ...card(held, rule), logged: true } });
 
-    const decline = () => declinedSince(deps.rows(threadId), key);
-    const notAnswered = () => mode === "auto" && unansweredSince(deps.rows(threadId), key);
-    const before = decline();
-    if (before === "refused-until-person-writes") return refuse("declined-before", DECLINED_STEP);
-    if (notAnswered()) return refuse("not-answered", NOT_ANSWERED_STEP);
-    if (before === "needs-new-card") return card(serverLine(deps.language(threadId), "server.approval.saidNo"));
+    const refusedByAnEarlierAnswer = (): StepDecision | undefined => {
+      const earlier = refusedBefore({ mode, threadId }, step);
+      return earlier && { ...refuse(earlier.earlierAnswer === "said-no" ? "declined-before" : "not-answered", earlier.text), earlierAnswer: earlier.earlierAnswer };
+    };
+    const before = refusedByAnEarlierAnswer();
+    if (before) return before;
+    if (declinedSince(deps.rows(threadId), key) === "needs-new-card") return card(serverLine(deps.language(threadId), "server.approval.saidNo"));
     if (turn.script && allowed.has(sameStep)) return { outcome: "go" };
     const drafted = step.kind === "message", orderToConfirm = step.kind === "buy" && !step.click;
     if ((asks !== "checked" && !drafted && !orderToConfirm) || mode !== "auto") return allowedByAnEarlierYes() ? { outcome: "go" } : card();
@@ -167,8 +176,8 @@ export function createDecide(deps: DecideDeps) {
     if (!live()) return refuse("stopped", STOPPED_STEP);
     const now = deps.modeNow(turn);
     if (now !== mode && stricterMode(now, mode) === now) return decide({ ...turn, mode: now, live, cardWaitMs }, step);
-    if (decline() === "refused-until-person-writes") return refuse("declined-before", DECLINED_STEP);
-    if (notAnswered()) return refuse("not-answered", NOT_ANSWERED_STEP);
+    const meanwhile = refusedByAnEarlierAnswer();
+    if (meanwhile) return meanwhile;
     if (result.outcome === "allow") {
       if (!CHECKED_EVERY_TIME.has(step.kind)) allowed.add(allowedBySecondAi(result.underRule));
       log("auto-approved", result.underRule ? "never-ask-rule" : "allowed", result.underRule ?? result.why);
@@ -192,7 +201,7 @@ export function createDecide(deps: DecideDeps) {
     mode === "auto" || mode === "supervised" ? declinedSince(deps.rows(threadId), keyOf(step)) : undefined;
 
   return {
-    decide, declined,
+    decide, declined, refusedBefore,
     turnEnded: (threadId: string): void => { allowedInTurn.delete(threadId); },
     ruleTakenBack: (): void => { allowedInTurn.clear(); },
   };

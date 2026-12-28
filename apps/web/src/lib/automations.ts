@@ -378,9 +378,12 @@ export interface RunLine {
   detail?: string;
 }
 
+const STOPPED_AT = { "said-no": "automations.run.saidNo", "not-answered": "automations.run.notAnswered" } as const;
+
 /** One recent run in plain words: "Today 9:02 AM", a mark, and its one-line result or reason. */
 export function runLine(run: RoutineRun, now = Date.now()): RunLine {
   const when = lastWhen(runTime(run), now);
+  if (run.stopped) return { when, mark: "–", text: t(STOPPED_AT[run.stopped]) };
   if (run.status === "completed") return { when, mark: "✓", text: run.report?.state === "quiet" ? t("automations.run.nothingNew") : short(firstLine(run.output)) || t("automations.run.done") };
   if (run.status === "waiting") {
     const attention = short(firstLine(run.attention));
@@ -406,7 +409,7 @@ export function pastRunLine(run: RoutineRun, now = Date.now()): { when: string; 
     at,
     when: startOfDay(at) === startOfDay(now) ? clock(at) : new Date(at).toLocaleDateString(locale(), { month: "short", day: "numeric" }),
     failed: mark === "✗" || mark === "!",
-    text: run.status === "completed" && (run.report?.state === "quiet" || !firstLine(run.output)) ? t("routines.runs.ran") : run.status !== "failed" || mark === "!" ? text : run.error?.trim() ? t("routines.runs.failed", { reason: text }) : t("routines.strip.failed"),
+    text: !run.stopped && run.status === "completed" && (run.report?.state === "quiet" || !firstLine(run.output)) ? t("routines.runs.ran") : run.status !== "failed" || mark === "!" ? text : run.error?.trim() ? t("routines.runs.failed", { reason: text }) : t("routines.strip.failed"),
     ...(detail ? { detail } : {}),
   };
 }

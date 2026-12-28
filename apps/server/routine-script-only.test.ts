@@ -20,7 +20,7 @@ const postingProbe: RoutineProbe = { kind: "script", url: "", code: "return repo
 const posting = { id: "r1", probe: postingProbe, checks: ["probe"], prompt: "p" } as Routine;
 
 function probesReturning(result: () => ScriptOutcome) {
-  return createRoutineProbes({ dataDir: tempDir(), now: () => START, script: async () => result() });
+  return createRoutineProbes({ rules: () => ({ askFirst: [], neverAsk: [] }), dataDir: tempDir(), now: () => START, script: async () => result() });
 }
 
 describe("a script check that starts a run on new output", () => {

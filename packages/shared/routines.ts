@@ -176,6 +176,8 @@ export type RoutineRunReport =
   | { state: "pending" }
   | { state: "posted"; threadId: string; messageId: string };
 
+export type RoutineStop = "said-no" | "not-answered";
+
 export type RoutineRunStatus =
   | "queued"
   | "running"
@@ -310,6 +312,8 @@ export interface RoutineRun {
   error?: string;
   /** On a missed run: the account's weekly limit skipped it. */
   weeklyLimit?: true;
+  /** Its script stopped, without waking the bot, at a step the person said no to or left unanswered. */
+  stopped?: RoutineStop;
   /** A failed run whose reply still came back: only a step it ran failed or wasn't allowed. */
   partial?: boolean;
   /** Set when the run used its one automatic second start, and why. */

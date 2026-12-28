@@ -15,7 +15,7 @@ import { initialOccurrence, intervalDispatch, limitResetOccurrence, mergeSchedul
 import { runsOnce } from "../../packages/shared/limit-reset.ts"; import { removeSpentOnce } from "./routine-spent.ts";
 import {
   isRoutineProblemRun, type RoutineQuietFields, type RoutineQuietInput, type RoutineAccess, type RoutineChain, type RoutineCheck, type RoutineContextAttachment, type RoutineIntervalWindow, type RoutineRetryCause,
-  type RoutinePause, type RoutineRunReport, type RoutineRunStatus, type RoutineRunTrigger,
+  type RoutinePause, type RoutineRunReport, type RoutineRunStatus, type RoutineRunTrigger, type RoutineStop,
 } from "../../packages/shared/routines.ts";
 import {
   composeExecutionPrompt, continuityCarry, routineMemory, ROUTINE_NOTES_MAX, ROUTINE_DEFERRAL_NOTICE_MS, ROUTINE_DELETED, ROUTINE_SKIPPED_WHILE_WAITING, ROUTINE_SUPERSEDED,
@@ -102,6 +102,7 @@ export interface RoutineRun {
   stoppedByPerson?: true;
   /** The account's weekly limit skipped it. */
   weeklyLimit?: true;
+  stopped?: RoutineStop;
   /** A queued run starts no earlier than this. */
   retryAt?: number;
   retried?: RoutineRetryCause;
@@ -164,7 +165,7 @@ export type RoutineRequestOwner = Pick<RoutineRequestReceipt, "requestId" | "mes
 
 /** What a routine's checks found: items for one AI run, a sentence while an app cannot be read, and the next time they
  * have something to do on time. */
-export interface RoutineCheckResult { run?: { prompt: string; key: string; /** Posted as the reply, with no AI turn. */ post?: string; /** Its place down a chain (RoutineRun.chainHops). */ hops?: number }; trouble?: string; wakeAt?: number; /** It read nothing: a run holds its last change, or none may start now. */ held?: true }
+export interface RoutineCheckResult { run?: { prompt: string; key: string; /** Posted as the reply, with no AI turn. */ post?: string; /** Its place down a chain (RoutineRun.chainHops). */ hops?: number }; stopped?: RoutineStop; trouble?: string; wakeAt?: number; /** It read nothing: a run holds its last change, or none may start now. */ held?: true }
 
 export interface RoutineChecks {
   /** Runs a routine's checks. With `hold` they may do only what needs no AI, and their items wait. */
@@ -238,6 +239,7 @@ export interface RoutineManagerOptions {
 export const WAKE_HORIZON_MS = 60 * 60_000;
 export const ROUTINE_RESTARTED = "Tako restarted while this routine was running";
 const MAX_RUNS = 2_000;
+const STOPPED_OUTPUT: Record<RoutineStop, string> = { "said-no": "Stopped at a step the person said no to", "not-answered": "Stopped at a step the person has not answered" };
 export class RoutineManager {
   private readonly file: string; private readonly disk: OwnedFile;
   private readonly now: () => number;
@@ -1145,6 +1147,10 @@ export class RoutineManager {
           if (run.timeoutMinutes === undefined) delete run.timeoutMinutes;
           Object.assign(run, { prompt: result.run.prompt, checkKey: result.run.key }, result.run.post === undefined ? {} : { post: result.run.post, scriptOnly: true as const },
             result.run.hops ? { chainHops: result.run.hops } : {});
+        } else if (result.stopped) {
+          const latest = this.runs.findLast((one) => one.routineId === routineId && !one.dryRun);
+          run = queued ?? (latest?.stopped === result.stopped ? latest : this.newRun(current, this.now(), false, allocations));
+          Object.assign(run, { status: "completed", stopped: result.stopped, output: STOPPED_OUTPUT[result.stopped], report: { state: "quiet" }, scheduledFor: queued?.scheduledFor ?? this.now(), finishedAt: this.now() } satisfies Partial<RoutineRun>);
         } else if (queued && !result.trouble) {
           Object.assign(queued, { status: "completed", output: "Nothing new since the last check", report: { state: "quiet" }, finishedAt: this.now() } satisfies Partial<RoutineRun>);
         }

@@ -211,7 +211,7 @@ describe("after the person said no", () => {
   it("refuses the step until they write, and refuses nothing else", async () => {
     const auto = onAuto({ answer: async () => "block" });
     auto.answered({ key: await keyOf(auto), declined: true }, "deny");
-    expect(await auto.step()).toMatchObject({ outcome: "refused", text: expect.stringContaining("already said no") });
+    expect(await auto.step()).toMatchObject({ outcome: "refused", text: expect.stringContaining("already said no"), earlierAnswer: "said-no" });
     expect(await auto.stepAskedAbout({ ...COMMAND, target: "Desktop" })).toMatchObject({ outcome: "card" });
     auto.wrote();
     expect(await auto.step()).toMatchObject({ outcome: "card", held: "You said no to this before, so it asks you again." });
@@ -237,7 +237,7 @@ describe("after the person said no", () => {
 it("does nothing when the turn was stopped while the second AI checked", async () => {
   let live = true;
   const auto = onAuto({ answer: async () => { live = false; return "allow"; } });
-  expect(await auto.step(COMMAND, () => live)).toMatchObject({ outcome: "refused", text: expect.stringContaining("stopped") });
+  expect(await auto.step(COMMAND, () => live)).toEqual({ outcome: "refused", text: expect.stringContaining("stopped") });
 });
 
 it("goes by a stricter mode the person picked while the second AI checked, whatever it answers", async () => {

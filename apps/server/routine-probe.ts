@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import type { PermissionRules } from "../../packages/shared/permission-rules.ts";
 import type { RoutineProbe } from "../../packages/shared/routines.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import { clean, recordsBlock, recordsText } from "./records-block.ts";
@@ -14,6 +15,7 @@ export const PROBES_FILE = "routine-probes.json";
 const KEY_PREFIX = "prb-";
 const EXCERPT = 6_000;
 const FEED_ITEMS = 30;
+const STEPS_KEPT = 20;
 export const PENDING_MS = 3 * 60 * 60_000;
 export const STUCK_AFTER = 3;
 const RETRY_FIRST_MS = 15 * 60_000;
@@ -36,7 +38,8 @@ interface Kept {
   retryAt?: number;
   trouble?: string;
   last?: string;
-  pending?: Record<string, { at: number; value: string; seen?: string[]; price?: string; last?: string }>;
+  wokeForSteps?: string[];
+  pending?: Record<string, { at: number; value: string; step?: string; seen?: string[]; price?: string; last?: string }>;
 }
 
 const sha = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 32);
@@ -128,6 +131,7 @@ export interface RoutineProbesDeps {
   now?: () => number;
   fetch?: (url: string) => Promise<PublicPage>;
   script: (routine: Routine, code: string, dryRun: boolean) => Promise<ScriptOutcome>;
+  rules(): PermissionRules;
   failed?(routine: Routine, sentence: string, count: number): void;
 }
 
@@ -184,6 +188,10 @@ export function createRoutineProbes(deps: RoutineProbesDeps) {
       "The routine's script runs without you. This time it stopped at a step that was blocked; steps listed as done are done. The step:", stopped.step, stopped.said,
       `If you ask, make that call yourself. ${forLaterRuns}`,
     ];
+    if (stopped.outcome === "refused-before") return [
+      `The routine's script runs without you. This time it stopped at a step ${stopped.earlierAnswer === "said-no" ? "the person already said no to" : "the person was asked about and has not answered"}; steps listed as done are done. The step:`, stopped.step,
+      `Tell them what the routine leaves out because of it, or save a script without that step: ${save}. Later runs stop there without waking you, until the script or a rule changes or the person writes in this chat.`,
+    ];
     return [
       "The routine's script runs without you. This time it stopped before a step that needs the person's yes; steps listed as done are done. The step:", stopped.step, stopped.said,
       `Make that call yourself and the person gets the card for it. ${forLaterRuns}`,
@@ -222,10 +230,10 @@ export function createRoutineProbes(deps: RoutineProbesDeps) {
       for (const [key, pending] of Object.entries(kept?.pending ?? {})) if (now() - pending.at > PENDING_MS) delete kept!.pending![key];
       if (!context.dryRun && kept?.pending && Object.keys(kept.pending).length) return { held: true };
       if (!context.manual && kept?.retryAt !== undefined && now() < kept.retryAt) return { held: true, ...(kept.trouble ? { trouble: kept.trouble } : {}) };
-      const wake = (value: string, run: Omit<NonNullable<RoutineCheckResult["run"]>, "key">): RoutineCheckResult => {
+      const wake = (value: string, run: Omit<NonNullable<RoutineCheckResult["run"]>, "key">, step?: string): RoutineCheckResult => {
         kept ??= entries[routine.id] = { url: from, kind: probe.kind, value: "" };
         const key = `${KEY_PREFIX}${randomUUID()}`;
-        kept.pending = { [key]: { at: now(), value } };
+        kept.pending = { [key]: { at: now(), value, ...(step ? { step } : {}) } };
         keep();
         return { run: { key, ...run } };
       };
@@ -233,7 +241,11 @@ export function createRoutineProbes(deps: RoutineProbesDeps) {
       if (probe.kind === "script") {
         const code = probe.code!, ran = await deps.script(routine, code, context.dryRun === true);
         if (ran.outcome === "computer-off") return { trouble: ran.said };
-        if (ran.outcome !== "returned") return wake(kept?.value ?? "", { prompt: stoppedPrompt(routine, code, ran) });
+        if (ran.outcome !== "returned") {
+          const step = "step" in ran ? sha(JSON.stringify([ran.step, deps.rules()])) : undefined;
+          if (ran.outcome === "refused-before" && step && kept?.wokeForSteps?.includes(step)) return { stopped: ran.earlierAnswer };
+          return wake(kept?.value ?? "", { prompt: stoppedPrompt(routine, code, ran) }, step);
+        }
         if (probe.post) return ran.output ? wake("", { prompt: routine.prompt, post: ran.output }) : {};
         reading = { value: sha(ran.output), text: ran.output };
       } else reading = await read(probe);
@@ -279,7 +291,7 @@ export function createRoutineProbes(deps: RoutineProbesDeps) {
       const kept = key ? ownerOf(key) : undefined;
       if (!key || !kept) return;
       const pending = kept.pending![key]!;
-      if (dealtWith(run)) Object.assign(kept, { value: pending.value, at: now() }, pending.seen ? { seen: pending.seen } : {}, pending.price ? { price: pending.price } : {}, pending.last === undefined ? {} : { last: pending.last });
+      if (dealtWith(run)) Object.assign(kept, { value: pending.value, at: now() }, pending.seen ? { seen: pending.seen } : {}, pending.price ? { price: pending.price } : {}, pending.last === undefined ? {} : { last: pending.last }, pending.step ? { wokeForSteps: [...(kept.wokeForSteps ?? []).filter((step) => step !== pending.step), pending.step].slice(-STEPS_KEPT) } : {});
       if (run.status === "completed" || run.status === "failed" || run.status === "cancelled" || run.status === "missed") {
         delete kept.pending![key];
         save();

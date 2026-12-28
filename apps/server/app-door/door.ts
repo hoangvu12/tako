@@ -37,7 +37,7 @@ export interface DoorTurn {
   active(): boolean;
   drafts: Set<string>;
   onlyReads?: true;
-  script?: Pick<ScriptRun, "alone" | "askOnce" | "computerOff" | "decided" | "hasAnswerFor" | "holdForTheEnd" | "needsYes" | "onlyLooks" | "saved" | "whileCardIsOpen" | "words" | "wouldChange">;
+  script?: Pick<ScriptRun, "alone" | "askOnce" | "computerOff" | "decided" | "hasAnswerFor" | "holdForTheEnd" | "needsYes" | "onlyLooks" | "refusals" | "saved" | "whileCardIsOpen" | "words" | "wouldChange">;
 }
 
 export interface AppRequest {
@@ -224,6 +224,7 @@ export function createAppDoor(deps: AppDoorDeps) {
     if (sendsWithApp(call)) {
       const holding = deps.hold.hold({ bot, threadId: turn.threadId, tool: call.slug, calls: [call], mode, active: turn.active, attachments, step: { declined: deps.declinedStep(bot, turn.threadId, step), decide }, ...(holdForTheEnd ? { holdForScriptEnd: holdForTheEnd } : {}), appAction: async () => { const named = await thingNamed(turn.botId, call, runRead); return named.share ? appAction(call, app, named) : undefined; }, emailDetails: async () => sayingWhichAccount(await appMailDetails({ runRead }, turn.botId, call, attachments), (await accounts.list()).filter((one) => one.app === app.id).length > 1) });
       const answer = await (script ? script.whileCardIsOpen(holding) : holding);
+      if (!answer.ok && answer.earlierAnswer) script?.refusals.push({ text: answer.text, earlierAnswer: answer.earlierAnswer });
       if (!answer.ok) return { text: answer.text, ...(answer.waits ? { waits: answer.waits } : {}) };
       return answer.approvedCardId ? { card: answer.approvedCardId, asked: true } : answer.underRule ? { underRule: answer.underRule } : answer.notAskedBecause ? { notAskedBecause: answer.notAskedBecause } : {};
     }

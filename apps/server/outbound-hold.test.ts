@@ -465,7 +465,7 @@ describe("a declined send is final for the chat", () => {
 
     // the same words, spaced and cased differently: refused, no second card
     const again = [{ slug: "GOOGLEDRIVE_SHARE_FILE", arguments: { file: "plan ", to: "Ana@example.com" } }];
-    await expect(state.hold.hold({ ...state.input, calls: again, active: () => true })).resolves.toEqual({ ok: false, text: DECLINED_BEFORE });
+    await expect(state.hold.hold({ ...state.input, calls: again, active: () => true })).resolves.toEqual({ ok: false, text: DECLINED_BEFORE, earlierAnswer: "said-no" });
     expect(state.appended).toHaveLength(1);
 
     // other content is a new send and gets its own card

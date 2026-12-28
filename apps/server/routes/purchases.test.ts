@@ -9,8 +9,9 @@ import { READ_ONLY_STEP } from "../ask-first.ts";
 import { flushDecisionLog } from "../decision-log.ts";
 import { createOutboundHold } from "../outbound-hold.ts";
 import { OutboundRequestService } from "../outbound-requests.ts";
-import type { StepDecision } from "../permissions/decide.ts";
+import type { EarlierRefusal, StepDecision } from "../permissions/decide.ts";
 import { purchaseGate } from "../purchase-gate.ts";
+import { ScriptRun } from "../script-run.ts";
 import { CONFIRM_PURCHASE_PATH, createPurchaseRoutes } from "./purchases.ts";
 
 const asksThem = async (): Promise<StepDecision> => ({ outcome: "card", send: { key: "order" }, allowed: () => {} });
@@ -25,7 +26,7 @@ afterEach(async () => {
   }
 });
 
-function ask(mode: TurnMode, body: unknown = { summary }) {
+function ask(mode: TurnMode, body: unknown = { summary }, script?: ScriptRun, refused?: EarlierRefusal) {
   const dataDir = mkdtempSync(join(tmpdir(), "purchase-route-"));
   folders.push(dataDir);
   const cards: Array<{ title?: string; requestId?: string }> = [];
@@ -35,10 +36,10 @@ function ask(mode: TurnMode, body: unknown = { summary }) {
   };
   const outboundRequests = new OutboundRequestService();
   const hold = createOutboundHold({ purchases: purchaseGate, emailCards: { ask: () => "" }, store: store as never, dataDir, outboundRequests, holdMs: 1_000, notify: () => {} });
-  const route = createPurchaseRoutes({ hold, bot: () => ({ id: "b1", name: "Scout", color: "green" }) as never, mode: () => mode, decide: asksThem });
+  const route = createPurchaseRoutes({ hold, bot: () => ({ id: "b1", name: "Scout", color: "green" }) as never, mode: () => mode, decide: asksThem, refusedBefore: () => refused });
   const sent: Array<{ status: number; body: Record<string, unknown> }> = [];
   const json = ((_res: ServerResponse, status: number, payload: Record<string, unknown>) => { sent.push({ status, body: payload }); }) as never;
-  const done = route({ method: "POST", path: CONFIRM_PURCHASE_PATH, res: {} as ServerResponse, json, botId: "b1", threadId: "t1", readBody: async () => body, browserSession: "route-s2" });
+  const done = route({ method: "POST", path: CONFIRM_PURCHASE_PATH, res: {} as ServerResponse, json, botId: "b1", threadId: "t1", readBody: async () => body, browserSession: "route-s2", script });
   return { done, sent, cards, answer: (behavior: "allow" | "deny") => outboundRequests.resolve({ threadId: "t1", requestId: cards[0]!.requestId!, behavior }) };
 }
 
@@ -70,6 +71,32 @@ describe("confirm_purchase in each mode", () => {
     expect(cards).toEqual([]);
     expect(purchaseGate.spend("route-s2")).toBe(false);
   });
+});
+
+describe("confirm_purchase in a script a schedule runs by itself", () => {
+  const scheduled = () => new ScriptRun("Scout", { title: "Tea", code: "" }, { saved: { id: "s1", scheduleInstructions: "Order tea." } });
+
+  it("is confirmed at once at Full access, as in a chat", async () => {
+    const { done, sent } = ask("full", undefined, scheduled());
+    await done;
+    expect(sent).toMatchObject([{ status: 200 }]);
+    expect(purchaseGate.spend("route-s2")).toBe(true);
+  });
+
+  it.each<TurnMode>(["auto", "supervised"])("stops at %s with no card and no purchase", async (mode) => {
+    const { done, sent, cards } = ask(mode, undefined, scheduled());
+    await done;
+    expect(sent).toEqual([{ status: 409, body: { error: expect.stringContaining("needs the person's yes") } }]);
+    expect(cards).toEqual([]);
+    expect(purchaseGate.spend("route-s2")).toBe(false);
+  });
+});
+
+it("tells a scheduled script about the no to this same order, so it is not asked for again", async () => {
+  const { done, sent, cards } = ask("auto", undefined, new ScriptRun("Scout", { title: "Tea", code: "" }, { saved: { id: "s1", scheduleInstructions: "Order tea." } }), { text: "The person already said no", earlierAnswer: "said-no" });
+  await done;
+  expect(sent).toEqual([{ status: 409, body: { error: "The person already said no" } }]);
+  expect(cards).toEqual([]);
 });
 
 describe("confirm_purchase", () => {

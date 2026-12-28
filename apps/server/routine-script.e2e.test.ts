@@ -39,6 +39,7 @@ afterAll(async () => {
 }, 60_000);
 
 const desk = () => bots.servers[0]!;
+const forgetRules = () => api("PATCH", "config", { permissions: { rules: { askFirst: [], neverAsk: [] } } });
 const modeIs = (mode: PermissionMode) => setMode(desk().url, mode);
 const calls = (action: string) => apps.calls.filter((call) => call.action === action).length;
 
@@ -85,7 +86,7 @@ async function openCard(bot: ScriptedBot): Promise<{ threadId: string; card: Opt
   return (await open())[0]!;
 }
 
-const answer = ({ threadId, card }: { threadId: string; card: OptionCardData }, more: { saveRule?: true } = {}) =>
+const answer = ({ threadId, card }: { threadId: string; card: OptionCardData }, more: { saveRule?: true; behavior?: "deny" } = {}) =>
   api("POST", `threads/${threadId}/respond`, { requestId: card.requestId, behavior: "allow", ...more });
 
 const quiet = { status: "completed", report: { state: "quiet" } };
@@ -185,7 +186,6 @@ it("wakes the bot with a step the second AI stops, and shares Always allow betwe
   await modeIs("auto");
   secondAi("allow");
   const inScript = `await tako("run_app_action", ${JSON.stringify(BIN)});`, inChat = { server: "apps", tool: "run_app_action", arguments: BIN, anyOutcome: true }, asksInChat = blockedThenAsked(inChat);
-  const forgetRules = () => api("PATCH", "config", { permissions: { rules: { askFirst: [], neverAsk: [] } } });
   const alwaysAllow = async (bot: ScriptedBot) => {
     const open = await openCard(bot);
     expect(open.card.held).toContain(WHY);
@@ -237,4 +237,60 @@ it("on Supervised, wakes the bot before a change and the person gets the card", 
   expect(calls("drive_trash_file")).toBe(before);
   await answer(card);
   await soon(() => calls("drive_trash_file")).toEqual(before + 1);
+}, 180_000);
+
+it("leaves the bot asleep after the person said no to a step, until they write again", async () => {
+  await modeIs("auto");
+  await forgetRules();
+  secondAi("allow");
+  const inChat = { server: "apps", tool: "run_app_action", arguments: BIN, anyOutcome: true }, before = calls("drive_trash_file");
+  const watch = await schedule(`await tako("run_app_action", ${JSON.stringify(BIN)});`, asksAndRepeats(inChat), { more: { captureFromPrompt: { block: BLOCK_ID } } });
+  secondAi("block");
+  await api("POST", `routines/${watch.routine!.id}/run`);
+  await answer(await openCard(watch.bot), { behavior: "deny" });
+  await bots.settled(watch.bot);
+  const asksBefore = checks();
+  for (let times = 0; times < 2; times++) expect(await runNow(watch)).toMatchObject({ ...quiet, stopped: "said-no" });
+  expect(wakes(watch)).toHaveLength(1);
+  expect(checks()).toBe(asksBefore);
+
+  bots.script(watch.bot, { key: "AGAIN", match: ["AGAIN-NOW"], timeoutMs: 60_000, steps: [], reply: "Fine." });
+  await bots.say(watch.bot, "AGAIN-NOW: you may ask me about it again.");
+  await soon(() => bots.ran("AGAIN")).toEqual(1);
+  await bots.settled(watch.bot);
+  await api("POST", `routines/${watch.routine!.id}/run`);
+  await soon(() => wakes(watch).length).toEqual(2);
+  expect(calls("drive_trash_file")).toBe(before);
+}, 180_000);
+
+it("finds the no in the chat the person moved on to, and still reports what else the script found", async () => {
+  await modeIs("auto");
+  await forgetRules();
+  secondAi("allow");
+  mails = ["Order 1"];
+  const bin = `await tako("run_app_action", ${JSON.stringify(BIN)});`, readsMail = `return (await tako("run_app_action", { app: "gmail", action: "gmail_search_email", input: {} })).mails;`;
+  const stops = await schedule(bin), goesOn = await schedule(`try { ${bin} } catch {} ${readsMail}`);
+  secondAi("block");
+  for (const { bot } of [stops, goesOn]) {
+    const { task } = await api("POST", `bots/${bot.id}/tasks`, { title: "Another chat" }), key = `BIN-${bot.id}`;
+    bots.script(bot, { key, match: ["BIN-IT-NOW"], timeoutMs: 60_000, steps: blockedThenAsked({ server: "apps", tool: "run_app_action", arguments: BIN, anyOutcome: true }), reply: "It stays." });
+    await api("POST", `bots/${bot.id}/messages`, { threadId: task.threadId, text: "BIN-IT-NOW" });
+    await answer(await openCard(bot), { behavior: "deny" });
+    await soon(() => bots.ran(key)).toEqual(1);
+    await bots.settled(bot);
+  }
+  await runNow(stops);
+  expect(wakes(stops)).toEqual([expect.stringContaining("the person already said no to")]);
+  expect(await runNow(stops)).toMatchObject({ ...quiet, stopped: "said-no" });
+  expect(wakes(stops)).toHaveLength(1);
+
+  await runNow(goesOn);
+  expect(wakes(goesOn)).toEqual([expect.stringContaining("Order 1")]);
+}, 180_000);
+
+it("on Full access, a scheduled script confirms a purchase without waking anyone", async () => {
+  await modeIs("full");
+  const watch = await schedule(`await tako("confirm_purchase", { summary: { merchant: "Shop", items: [{ name: "Tea", quantity: 1 }], total: "$5" } });`);
+  expect(await runNow(watch)).toMatchObject(quiet);
+  expect(wakes(watch)).toEqual([]);
 }, 180_000);

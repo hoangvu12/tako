@@ -53,7 +53,7 @@ function kindOf(runs: string, args: Json, server: ScriptServer | undefined): Too
   return toolKind(`mcp__${server ? SERVER_NAMES[server.kind] : "agents"}__${runs}`, args);
 }
 
-const onlyThePersonDoes = (kind: ToolKind): boolean => kind === "buy" || (kind !== "by what it calls" && ACTION_KINDS[kind].asks === "person");
+const onlyThePersonDoes = (kind: ToolKind): boolean => kind !== "by what it calls" && ACTION_KINDS[kind].asks === "person";
 
 function stopsSavedScript(run: ScriptRun, runs: string, args: Json, server: ScriptServer | undefined): string | null {
   const kind = kindOf(runs, args, server), theAppDoorSorts = server?.kind === "connectors" && kind !== "connect-app";

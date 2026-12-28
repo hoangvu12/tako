@@ -271,6 +271,12 @@ describe("order and the grey line", () => {
   it("says a run that found nothing to tell found nothing new, whatever its last words were", () => {
     expect(runLine(run("completed", at(0, 9, 2), { output: "Checked 14 emails.", report: { state: "quiet" } }), NOW)).toEqual({ when: "today 9:02 AM", mark: "✓", text: "Nothing new" });
   });
+
+  it.each([["said-no", "Stopped at a step you said no to"], ["not-answered", "Stopped at a step you haven't answered"]] as const)("says why a script stopped without waking the bot: %s", (stopped, text) => {
+    const quiet = run("completed", at(0, 9, 2), { output: "Stopped", report: { state: "quiet" }, stopped });
+    expect(runLine(quiet, NOW)).toEqual({ when: "today 9:02 AM", mark: "–", text });
+    expect(pastRunLine(quiet, NOW)).toMatchObject({ failed: false, text });
+  });
 });
 
 describe("a routine's own address", () => {

@@ -192,7 +192,7 @@ describe("a page check whose run the person stopped", () => {
     const manager = new RoutineManager({
       file: join(dir, "routines.json"), now: () => now, botState: () => "ready", createTask: () => ({ threadId: `thread-${prompts.length}` }),
       startTurn: async (_botId, _threadId, prompt) => { prompts.push(prompt); },
-      checks: createRoutineProbes({ script: async () => ({ outcome: "returned", output: "" }), dataDir: dir, now: () => now, fetch: async () => ({ ok: true, url: new URL("https://example.com/"), headers: {}, body: Buffer.from(`<p>${page}</p>`) }) }),
+      checks: createRoutineProbes({ rules: () => ({ askFirst: [], neverAsk: [] }), script: async () => ({ outcome: "returned", output: "" }), dataDir: dir, now: () => now, fetch: async () => ({ ok: true, url: new URL("https://example.com/"), headers: {}, body: Buffer.from(`<p>${page}</p>`) }) }),
     });
     const { id } = manager.create({ name: "Releases", prompt: "Tell me what changed.", botId: "b", schedule: { type: "interval", everyMinutes: 60, anchorAt: START + HOUR }, probe: { kind: "page", url: "https://example.com/" } });
     const checkNow = async () => {
@@ -221,7 +221,7 @@ describe("a page check whose run two restarts cut", () => {
     const boot = () => new RoutineManager({
       file: join(dir, "routines.json"), now: () => now, botState: () => "ready", createTask: () => ({ threadId: `thread-${++threads}` }),
       startTurn: async (_botId, _threadId, prompt) => { prompts.push(prompt); },
-      checks: createRoutineProbes({ script: async () => ({ outcome: "returned", output: "" }), dataDir: dir, now: () => now, fetch: async () => ({ ok: true, url: new URL("https://example.com/"), headers: {}, body: Buffer.from(`<p>${page}</p>`) }) }),
+      checks: createRoutineProbes({ rules: () => ({ askFirst: [], neverAsk: [] }), script: async () => ({ outcome: "returned", output: "" }), dataDir: dir, now: () => now, fetch: async () => ({ ok: true, url: new URL("https://example.com/"), headers: {}, body: Buffer.from(`<p>${page}</p>`) }) }),
     });
     let manager = boot();
     const { id } = manager.create({ name: "Releases", prompt: "Tell me what changed.", botId: "b", schedule: { type: "interval", everyMinutes: 60, anchorAt: START + HOUR }, probe: { kind: "page", url: "https://example.com/" } });

@@ -29,9 +29,9 @@ export type StepAnswer =
 
 export type ToWorker = { step: number; answer: { ok: true; value: unknown } | { ok: false; error: string; details?: unknown } };
 export type FromWorker = { ready: true } | { step: number; ask: ScriptStep } | { done: ScriptEnd };
-export interface ScriptEnd { ok: boolean; said: string; cut?: boolean; returned?: string }
+export interface ScriptEnd { ok: boolean; said: string; cut?: boolean; returned?: string; failedStep?: number }
 
-export interface ScriptResult extends ScriptEnd { text: string; pictures: Picture[]; steps: RunningStep[] }
+export interface ScriptResult extends ScriptEnd { text: string; pictures: Picture[]; steps: RunningStep[]; failedOn?: ScriptStep }
 
 interface RunningStep { label: string; state: "running" | "done" | "failed" | "refused"; error?: string }
 
@@ -51,6 +51,7 @@ export async function runScript(input: {
   const origin = input.commands === "tako" ? "your script" : "your script on this computer";
   const clock = input.clock ?? Date.now;
   const steps: RunningStep[] = [];
+  const asked = new Map<number, ScriptStep>();
   const pictures: Picture[] = [];
   let timer: NodeJS.Timeout | undefined;
   let endsAt = 0;
@@ -66,6 +67,7 @@ export async function runScript(input: {
       if (steps.length >= SCRIPT_LIMITS.steps) return stop(`The script was stopped after ${SCRIPT_LIMITS.steps} steps.`);
       const listed: RunningStep = { label: `${ask.program} ${ask.command}`, state: "running" };
       steps.push(listed);
+      asked.set(step, ask);
       const answer = await input.runStep(ask, over.signal).catch((error: unknown): StepAnswer => ({ ok: false, error: error instanceof Error ? error.message : String(error) }));
       if ("ends" in answer) {
         listed.state = "refused";
@@ -106,7 +108,7 @@ export async function runScript(input: {
   clearTimeout(timer);
   over.abort();
   void worker.terminate();
-  return { ...end, text: `${end.said}${stepList(end.ok, steps)}`.trim(), pictures: pictures.slice(-SCRIPT_LIMITS.pictures), steps };
+  return { ...end, text: `${end.said}${stepList(end.ok, steps)}`.trim(), pictures: pictures.slice(-SCRIPT_LIMITS.pictures), steps, failedOn: end.failedStep === undefined ? undefined : asked.get(end.failedStep) };
 }
 
 function stepList(ok: boolean, steps: readonly RunningStep[]): string {

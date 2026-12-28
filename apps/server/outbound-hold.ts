@@ -15,7 +15,7 @@ import type { Attachment } from "./email/attachments.ts";
 import type { EmailCards } from "./email/cards.ts";
 import type { TurnMode } from "../../packages/shared/permissions.ts";
 import { READ_ONLY_STEP } from "./ask-first.ts";
-import { botAskedFor, type StepDecision } from "./permissions/decide.ts";
+import { botAskedFor, type EarlierAnswer, type StepDecision } from "./permissions/decide.ts";
 import { buildNotification } from "./notify.ts";
 import { serverLine } from "./server-lines.ts";
 import type { HeldCall } from "./script-lists.ts";
@@ -40,7 +40,7 @@ export interface OutboundHoldDeps {
   notify: (notification: Notification | null) => void;
 }
 
-export type OutboundHoldAnswer = { ok: true; approvedCardId?: string; underRule?: string; notAskedBecause?: NotAskedBecause } | { ok: false; text: string; waits?: true };
+export type OutboundHoldAnswer = { ok: true; approvedCardId?: string; underRule?: string; notAskedBecause?: NotAskedBecause } | { ok: false; text: string; waits?: true; earlierAnswer?: EarlierAnswer };
 
 export interface EmailCardDetails {
   files: Attachment[];
@@ -163,7 +163,7 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
       const declines = [sendDecline(store.messagesFor(threadId), sent), step?.declined];
       if (declines.includes("refused-until-person-writes")) {
         appendDecision(DATA_DIR, { threadId, botId: currentSender.id, botName: currentSender.name, tool: outboundTool, decision: "auto-denied", source: "outbound", rule: "declined-before" });
-        return refuseOutbound(DECLINED_BEFORE);
+        return { ok: false, text: DECLINED_BEFORE, earlierAnswer: "said-no" };
       }
       if (ask.kind === "email-with-other-calls") {
         appendDecision(DATA_DIR, { threadId, botId: currentSender.id, botName: currentSender.name, tool: outboundTool, decision: "auto-denied", source: "outbound", rule: "email-alone" });
@@ -253,7 +253,7 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
   };
 }
 
-export type OwnEmailAnswer = { ok: true; asked: boolean; underRule?: string; notAskedBecause?: NotAskedBecause } | { ok: false; text: string; waits?: true };
+export type OwnEmailAnswer = { ok: true; asked: boolean; underRule?: string; notAskedBecause?: NotAskedBecause } | { ok: false; text: string; waits?: true; earlierAnswer?: EarlierAnswer };
 
 export async function holdOwnEmail(hold: OutboundHold, input: { bot: OutboundHoldBot | null | undefined; threadId: string; call: ConnectorCall; mail: EmailCardDetails; mode: TurnMode; decide?: () => Promise<StepDecision>; active: () => boolean; holdForScriptEnd?: (call: HeldCall) => void }): Promise<OwnEmailAnswer> {
   const { bot, active, mail, holdForScriptEnd, ...rest } = input;

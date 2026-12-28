@@ -5,6 +5,7 @@ import type { RoutineProbe } from "../../packages/shared/routines.ts";
 import { runScript, type ScriptStep } from "./computers/code-mode/run-script.ts";
 import { callFromScript, type ScriptHost, type ScriptTurn } from "./drivers/agents-script-call.ts";
 import { TAKO_SCRIPT_TIME } from "./drivers/agents-script-tool.ts";
+import type { EarlierAnswer } from "./permissions/decide.ts";
 import { redactSecretsInText } from "./redact.ts";
 import type { Routine } from "./routines.ts";
 import { ScriptRun } from "./script-run.ts";
@@ -17,6 +18,7 @@ export type ScriptOutcome =
   | { outcome: "returned"; output: string; onlySave?: string }
   | { outcome: "would-change"; step: string }
   | { outcome: "needs-yes" | "blocked"; step: string; said: string }
+  | { outcome: "refused-before"; step: string; earlierAnswer: EarlierAnswer }
   | { outcome: "computer-off"; said: string }
   | { outcome: "failed"; said: string };
 
@@ -37,20 +39,25 @@ const inWords = ({ command, args }: ScriptStep): string => redactSecretsInText(`
 export async function runSavedScript({ bot, code, title, scheduleInstructions, onlyLooks, timeoutMs = TAKO_SCRIPT_TIME.maxMs, live }: SavedScriptRun, connect: (run: ScriptRun) => { turn: ScriptTurn; host: ScriptHost; end(): void }): Promise<ScriptOutcome> {
   const saved = { id: savedScriptId(bot.id, code), ...(scheduleInstructions === undefined ? {} : { scheduleInstructions }) };
   const run = new ScriptRun(bot.name, { title, code: redactSecretsInText(code) }, { saved, onlyLooks }), { turn, host, end } = connect(run);
+  const refused = new Map<ScriptStep, EarlierAnswer>();
   let stoppedAt = "";
   try {
-    const { ok, text, returned } = await runScript({
+    const { ok, text, returned, failedOn } = await runScript({
       script: code, commands: "tako", timeoutMs, signal: new AbortController().signal, clock: run.clockWithoutWaits,
       async runStep(step, signal) {
         if (!live()) return { ends: "The work that started this script ended, so it was stopped." };
         const answer = await callFromScript(turn, run, step, signal, host);
         if (run.stop) stoppedAt ||= inWords(step);
+        const refusal = "error" in answer ? run.refusals.find(({ text: why }) => answer.error.includes(why)) : undefined;
+        if (refusal) refused.set(step, refusal.earlierAnswer);
         return answer;
       },
     });
     if (run.stop?.why === "would-change") return { outcome: "would-change", step: stoppedAt };
     if (run.stop?.why === "blocked") return { outcome: "blocked", step: stoppedAt, said: run.stop.says };
     if (run.stop) return { outcome: "needs-yes", step: stoppedAt, said: [run.stop.because, text].filter(Boolean).join("\n") };
+    const earlierAnswer = run.alone && failedOn ? refused.get(failedOn) : undefined;
+    if (failedOn && earlierAnswer) return { outcome: "refused-before", step: inWords(failedOn), earlierAnswer };
     if (!ok) return run.computerOff ? { outcome: "computer-off", said: run.computerOff } : { outcome: "failed", said: text };
     const output = returned?.trim() ?? "", onlySave = onlySaveIn(output);
     if (output.length > SCRIPT_OUTPUT_MAX) return { outcome: "failed", said: `It returned more than ${SCRIPT_OUTPUT_MAX} characters.` };

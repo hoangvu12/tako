@@ -49,7 +49,7 @@ export function createEventWorld(app: StandInApp, bot: Partial<DoorBot> = {}, in
   const appName = (id: string) => actions.apps().find((one) => one.id === id)?.label ?? id;
 
   function boot() {
-    const probes = createRoutineProbes({ dataDir, now: () => now, script: ({ botId }, code) => runReadingScript(botId, code) });
+    const probes = createRoutineProbes({ rules: () => ({ askFirst: [], neverAsk: [] }), dataDir, now: () => now, script: ({ botId }, code) => runReadingScript(botId, code) });
     const events = createRoutineEvents({
       dataDir, now: () => now, runEvent: door.runEvent, wayOf, appName, instant, scriptStartsOver: probes.startOver, stuck: (_routine, name, reason) => stuck.push(`${name}: ${reason}`),
       routine: (id) => manager.listRoutines().find((one) => one.id === id), wake: (id) => { manager.deferNextRun(id, now, true); },

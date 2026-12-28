@@ -92,8 +92,8 @@ export function dropQuietFields(routine: Routine, clean: Pick<Routine, "probe" |
   if (!clean.checks) delete routine.ticks;
 }
 
-function nextTicks(routine: Pick<Routine, "ticks">, result: { run?: unknown; trouble?: string; held?: true }, at: number): RoutineCheckTick[] | undefined {
-  if (result.run || result.held) return routine.ticks;
+function nextTicks(routine: Pick<Routine, "ticks">, result: Pick<RoutineCheckResult, "run" | "trouble" | "held" | "stopped">, at: number): RoutineCheckTick[] | undefined {
+  if (result.run || result.held || result.stopped) return routine.ticks;
   return [...(routine.ticks ?? []), { at, outcome: result.trouble ? "failed" as const : "quiet" as const }].slice(-STRIP_RUNS);
 }
 
@@ -105,7 +105,7 @@ export function recordCheck(routine: Routine, result: RoutineCheckResult, at: nu
   const trouble = troubleOf(result);
   if (result.wakeAt !== undefined) routine.wakeAt = result.wakeAt;
   if (trouble) routine.checkTrouble = trouble;
-  if (!trouble && !result.run) routine.checkedAt = at;
+  if (!trouble && !result.run && !result.stopped) routine.checkedAt = at;
   if (!manual) routine.ticks = nextTicks(routine, result, at);
 }
 

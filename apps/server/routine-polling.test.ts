@@ -27,6 +27,7 @@ function polling(read: (tick: number) => { output?: string; page?: string; error
     return found.error ? { ok: false, error: found.error, refused: false } as never : { ok: true, url: new URL(url), headers: {}, body: Buffer.from(found.page ?? "") };
   };
   const probes = createRoutineProbes({
+    rules: () => ({ askFirst: [], neverAsk: [] }),
     dataDir: dir, now: () => now, fetch: page,
     script: async () => ({ outcome: "returned", output: read(tick).output ?? "" }),
   });
