@@ -18,7 +18,7 @@ const out = mkdtempSync(join(tmpdir(), "tako-identity-e2e-"));
 afterAll(async () => { await removeTempDir(out); });
 
 const slowOverride = (lateMs: number): typeof connectCdp => async (url, timeoutMs, listeners = {}) => {
-  const types = new Map<string, string>();
+  const types = new Map<string, string>(), held = new Map<string, Promise<void>>();
   const cdp = await connectCdp(url, timeoutMs, { ...listeners, event(message) {
     if (message.method === "Target.attachedToTarget") {
       const { sessionId, targetInfo } = (message.params ?? {}) as { sessionId?: string; targetInfo?: { type?: string } };
@@ -28,7 +28,8 @@ const slowOverride = (lateMs: number): typeof connectCdp => async (url, timeoutM
   } });
   return {
     send: async (method, params, sessionId) => {
-      if (method === "Emulation.setUserAgentOverride" && sessionId && ["page", "iframe"].includes(types.get(sessionId) ?? "")) await new Promise((resolve) => setTimeout(resolve, lateMs));
+      if (method === "Emulation.setUserAgentOverride" && sessionId && ["page", "iframe"].includes(types.get(sessionId) ?? "")) held.set(sessionId, new Promise((resolve) => setTimeout(resolve, lateMs)));
+      await held.get(sessionId ?? "");
       return cdp.send(method, params, sessionId);
     },
     close: () => cdp.close(),
