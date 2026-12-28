@@ -4,6 +4,7 @@ import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
 import type { DeviceName, MissingDevices } from "../../../../../../packages/shared/device-link";
 import { rowCls } from "@/components/molecules/ListRows";
+import { useRelativeNow } from "@/components/organisms/sidebar/SidebarThreadRow";
 
 type Part = DeviceName & { amount: string };
 
@@ -14,11 +15,12 @@ export const rowsInSplit = (devices: readonly DeviceName[] | undefined, heard: M
 export const likelyRowsInSplit = (bots: readonly Bot[]) => withTotal(new Set(["", ...bots.flatMap(({ device }) => device?.id ?? [])]).size);
 
 export function DeviceSplit({ total, devices = [], heard }: { total: string; devices: readonly Part[] | undefined; heard: MissingDevices }) {
+  const now = useRelativeNow();
   if (!rowsInSplit(devices, heard)) return null;
   const unheard = unheardDevices(heard);
   const [own, ...others] = devices.map((device) => {
     const from = unheard.find(({ id }) => id === device.id)?.partFrom;
-    return from === undefined ? device : { ...device, amount: `${device.amount} · ${partAge(from)}` };
+    return from === undefined ? device : { ...device, amount: `${device.amount} · ${partAge(from, now)}` };
   });
   const without = (list: readonly DeviceName[] | undefined, amount: string): Part[] => (list ?? []).filter(({ id }) => !devices.some((device) => device.id === id)).map((device) => ({ ...device, amount }));
   const rows = [...others, ...without(heard.notAskedYet, t("common.checking")), ...without(heard.missingDevices, "-")].sort((a, b) => a.name.localeCompare(b.name));

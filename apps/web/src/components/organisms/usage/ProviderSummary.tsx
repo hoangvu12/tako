@@ -9,6 +9,7 @@ import { useUsageDisplay, type UsageDisplay } from "@/lib/usage-display";
 import { EASE } from "@/lib/motion-presets";
 import { Card as RowsCard } from "@/components/molecules/ListRows";
 import { ProviderMark } from "@/components/atoms/icons/ProviderIcons";
+import { useRelativeNow } from "@/components/organisms/sidebar/SidebarThreadRow";
 
 const DRIVER_MARK: Record<EngineLimit["driver"], string> = {
   claude: "claudeAgent",
@@ -50,13 +51,14 @@ function Share({ label, row, display }: { label: string; row: UsageRow; display:
 }
 
 function ProviderCell({ limit, display }: { limit: EngineLimit; display: UsageDisplay }) {
+  const now = useRelativeNow();
   const rows = usageRows(limit);
   const lead = rows.find((row) => row.window === limit.window) ?? rows[0];
   if (!lead) return null;
   const rest = rows.filter((row) => row !== lead);
   const out = lead.tone === "out";
   const share = rowShare(lead, display);
-  const when = resetDistance(lead.resetsAt, Date.now());
+  const when = resetDistance(lead.resetsAt, now);
   return (
     <div data-usage-provider={limit.engine} data-tone={lead.tone} className="flex min-w-0 flex-col gap-2 rounded-[9px] px-[var(--row-x,10px)] py-2.5">
       <div className="flex min-w-0 items-center gap-2">

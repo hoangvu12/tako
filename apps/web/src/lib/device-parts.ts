@@ -10,4 +10,4 @@ export const unheardDevices = ({ missingDevices = [], notAskedYet = [] }: Missin
 
 const MINUTE_MS = 60_000;
 
-export const partAge = (partFrom: number) => localizedRelativeTime(Math.min(partFrom, Date.now() - MINUTE_MS), activeLocale());
+export const partAge = (partFrom: number, now: number) => localizedRelativeTime(Math.min(partFrom, now - MINUTE_MS), activeLocale(), now);

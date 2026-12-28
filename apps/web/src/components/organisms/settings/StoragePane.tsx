@@ -9,6 +9,7 @@ import { useHeldList, useKeptOrder, useLastOrder } from "@/lib/kept-rows";
 import { MASCOT_INK } from "@/lib/mascot";
 import { friendlyError } from "@/lib/plain-error";
 import { localizedRelativeTime } from "@/lib/relative-time";
+import { useRelativeNow } from "@/components/organisms/sidebar/SidebarThreadRow";
 import { ApiError } from "@/state/api";
 import { useBotFiles, useChatFolders, type ChatFolders } from "@/state/server-data/storage";
 import { useStore, type Bot } from "@/state/store";
@@ -104,7 +105,7 @@ function WhatGoes({ target }: { target: Target }) {
 }
 
 function ChatRow({ chat, justMeasured, cleaning, error, onClean }: { chat: BotFilesChat; justMeasured: boolean; cleaning: boolean; error: string | undefined; onClean: () => void }) {
-  const when = localizedRelativeTime(chat.lastUsedAt, activeLocale());
+  const when = localizedRelativeTime(chat.lastUsedAt, activeLocale(), useRelativeNow());
   const title = chat.title ?? t("storage.chat.deleted");
   return (
     <li data-storage-chat={chat.chatId}>
@@ -123,6 +124,11 @@ function ChatRow({ chat, justMeasured, cleaning, error, onClean }: { chat: BotFi
       {error && <p role="alert" className="m-0 pb-1.5 pe-[var(--row-x,8px)] ps-[calc(var(--row-x,8px)+24px+var(--row-gap,8px))] text-[12px] leading-4 text-danger">{error}</p>}
     </li>
   );
+}
+
+function DeviceAndAge({ device, heardAt }: { device: string; heardAt: number | undefined }) {
+  const now = useRelativeNow();
+  return heardAt === undefined ? t("storage.onDevice", { device }) : `${partAge(heardAt, now)} · ${device}`;
 }
 
 function BotRows({ bot, isCurrent, folders, onClean }: { bot: BotFiles; isCurrent: boolean; folders: ChatFolders; onClean: (target: Target) => void }) {
@@ -262,7 +268,7 @@ function BotFilesPage() {
                       <span className="min-w-0">
                         <span data-row-title="" className="block truncate">{one.name ?? t("storage.bot.removed")}</span>
                         {one.device && <span data-row-hint="" title={one.device.name} className="block truncate overflow-hidden! whitespace-nowrap! text-[12px] leading-4 text-ink-secondary">
-                          {one.partFrom === undefined ? t("storage.onDevice", { device: one.device.name }) : `${partAge(one.partFrom)} · ${one.device.name}`}
+                          <DeviceAndAge device={one.device.name} heardAt={one.partFrom} />
                         </span>}
                       </span>
                     </span>
