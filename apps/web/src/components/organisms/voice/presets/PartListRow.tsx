@@ -20,17 +20,19 @@ const DownloadPill = ({ children }: { children: string }) => <ButtonMark data-vo
 export const Tick = () => <Check size={use(InDrawer) ? 20 : 14} className="relative col-start-5 shrink-0 justify-self-end text-accent-text" aria-hidden="true" />;
 const Chevron = ({ open, dimmed = false }: { open: boolean; dimmed?: boolean }) => <Icon name={open ? "chevron-down" : "chevron-right"} size={10} className={cn("shrink-0 text-ink-secondary", dimmed && "opacity-50")} />;
 
+const DOWNLOADS_WITH = { missing: "voice.local.download", unfinished: "voice.parts.resume", failed: "voice.parts.tryAgain" } as const;
+
 function OnComputerState({ model }: { model: Extract<ListedRow, { kind: "on-computer" }>["model"] }) {
   const { bytes, state } = model.onComputer ?? { bytes: 0, state: { phase: "ready" as const } };
   if (state.phase === "ready") return <span className={AT_THE_END}>{t("voice.local.downloaded")}</span>;
   if (state.phase === "downloading") return <span className={cn(AT_THE_END, "tabular-nums")}>{downloadedSoFar(state.received, bytes)}</span>;
-  return <DownloadPill>{t("voice.local.download")}</DownloadPill>;
+  return <DownloadPill>{t(DOWNLOADS_WITH[state.phase])}</DownloadPill>;
 }
 
 function LanguageFileState({ state: { phase } }: Pick<ModelOnThisComputer, "state">) {
   if (phase === "ready") return <span className={AT_THE_END}>{t("voice.local.downloaded")}</span>;
   if (phase === "downloading") return <ButtonMark data-voice-part-list-cancel="" className="justify-self-end drawer:order-last">{t("voice.key.cancel")}</ButtonMark>;
-  return <DownloadPill>{t(phase === "failed" ? "voice.parts.tryAgain" : "voice.parts.resume")}</DownloadPill>;
+  return <DownloadPill>{t(DOWNLOADS_WITH[phase])}</DownloadPill>;
 }
 
 export const opensOf = (row: ListedRow): boolean => row.kind === "add-language" || ((row.kind === "service" || row.kind === "on-computer") && row.opens);

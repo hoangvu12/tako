@@ -705,6 +705,38 @@ describe("a ChatGPT plan account that is signed out", () => {
   });
 });
 
+describe("an AI that has not sent its models yet", () => {
+  const waiting = (): InstanceInfo => ({ ...codex(), models: { default: "", options: [] }, modelsUnconfirmed: true });
+
+  it("has a tab that asks for its models as it opens, and lists them when they come", async () => {
+    let answer = () => {};
+    fixture.instances = [claude(three), waiting()];
+    fixture.refreshInstances.mockImplementation(() => Promise.resolve());
+    render();
+    await openWith("click");
+    fixture.refreshInstances.mockImplementation(() => new Promise((resolve) => { answer = resolve; }));
+    click(tab("codex")!);
+    await settle();
+    expect(list().textContent).toBe("Loading OpenAI models…");
+    fixture.instances = [claude(three), codex()];
+    answer();
+    await settle();
+    render();
+    expect(rowNames()).toEqual(["GPT-5.6", "GPT-5.5"]);
+  });
+
+  it("is asked once, and then again only by the person", async () => {
+    fixture.instances = [claude(three), waiting()];
+    fixture.refreshInstances.mockImplementation(() => Promise.resolve());
+    render();
+    await openWith("click");
+    click(tab("codex")!);
+    await settle();
+    await settle();
+    expect(list().textContent).toBe("No models to show here yet.Check again");
+  });
+});
+
 it("the failed-check note goes once the engines are read again", async () => {
   const empty: InstanceInfo = { ...claude(three), models: { default: "", options: [] } };
   fixture.instances = [empty];

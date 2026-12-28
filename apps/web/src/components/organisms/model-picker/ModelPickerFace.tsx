@@ -1,4 +1,4 @@
-import { use, useEffect, useRef, useState, type ReactNode } from "react";
+import { use, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { BotAvatar } from "@/components/atoms/Avatar";
 import { BareField } from "@/components/atoms/BareField";
@@ -10,6 +10,7 @@ import { TextButton } from "@/components/atoms/TextButton";
 import { InDrawer } from "@/components/molecules/Window";
 import { Search, X } from "@/icons";
 import { cn } from "@/lib/cn";
+import { modelsAwaitEngine } from "@/lib/engine-rail";
 import { t } from "@/lib/i18n";
 import { STARRED_TAB, type ModelPickerTabs, type PickerAiTab } from "@/lib/model-picker-tabs";
 import type { MenuGroup, MenuStarredRow } from "@/lib/simple-model-menu";
@@ -120,6 +121,13 @@ export function ModelPickerFace(props: ModelPickerFaceProps) {
     lookedIn.current = shownInstance.instanceId;
     onShowAi?.(shownInstance);
   }, [shownInstance, onShowAi]);
+  const askedForModels = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (group?.body.kind !== "empty" || !modelsAwaitEngine(group.instance) || askedForModels.current === group.instance.instanceId) return;
+    if (tabs.busy && !group.body.loading) return;
+    askedForModels.current = group.instance.instanceId;
+    if (!group.body.loading) props.onCheckAgain(group.instance);
+  });
   const accountsWereOpen = useRef(false);
   useEffect(() => {
     if (accountsOpen) list.current?.querySelector<HTMLElement>('[data-picker-account][aria-pressed="true"]')?.focus({ preventScroll: true });

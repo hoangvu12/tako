@@ -19,7 +19,7 @@ export function configuredModelInstances(instances: readonly InstanceInfo[], sel
   return instances.filter((instance) =>
     instance.instanceId === selectedInstanceId
       || (instance.snapshot.state === "available"
-        && (instance.models.options.length > 0 || instance.snapshot.chatgptPlan === true || instance.modelsProblem !== undefined)));
+        && (instance.models.options.length > 0 || instance.snapshot.chatgptPlan === true || instance.modelsProblem !== undefined || modelsAwaitEngine(instance))));
 }
 
 export function isCustomOnly(instance: { access?: InstanceInfo["access"] } | undefined): boolean {

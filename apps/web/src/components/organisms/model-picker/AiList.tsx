@@ -2,6 +2,7 @@ import { InstanceProviderMark } from "@/components/atoms/icons/ProviderIcons";
 import { Pressable } from "@/components/atoms/Pressable";
 import { Link2Off, Loader2, LogIn, RefreshCw } from "@/icons";
 import { cn } from "@/lib/cn";
+import { modelsAwaitEngine } from "@/lib/engine-rail";
 import { t } from "@/lib/i18n";
 import type { PickerAiTab } from "@/lib/model-picker-tabs";
 import type { MenuGroup, MenuModelRow } from "@/lib/simple-model-menu";
@@ -14,7 +15,7 @@ const UNDER_THE_NAMES = "ps-8 drawer:ps-4";
 export function AiList({ group, busy, waitingStarKey, onPick, onToggleStar, onCheckAgain, onSetUp }: { group: MenuGroup; busy: boolean } & Pick<ModelPickerFaceProps, "waitingStarKey" | "onPick" | "onToggleStar" | "onCheckAgain" | "onSetUp">) {
   const { instance, body } = group;
   if (body.kind === "empty") {
-    return body.loading ? (
+    return body.loading || (busy && modelsAwaitEngine(instance)) ? (
       <StillLooking>{t("model.loadingModels", { name: group.provider })}</StillLooking>
     ) : (
       <>

@@ -412,6 +412,17 @@ describe("the list of what hears or speaks, on a preset of the person's own", ()
     expect(offered).not.toContain("Resume");
   });
 
+  it.each([
+    ["Try again", { phase: "failed", received: 212 * MB, offline: false }],
+    ["Resume", { phase: "unfinished", received: 212 * MB }],
+    ["Download", { phase: "missing" }],
+  ] satisfies Array<[string, LocalModelState]>)("offers %s in the list for a model whose download is %o", async (offered, state) => {
+    home.parakeetHere = { bytesLeft: 458 * MB, state };
+    await openThePreset();
+    await press(pill());
+    expect(row("Parakeet").textContent!.endsWith(offered)).toBe(true);
+  });
+
   it("keeps a preset nobody uses calm: a model that was never downloaded shows its size beside the list, with no warning and no Download", async () => {
     await openThePreset({ hears: { from: "local", model: "parakeet" }, thinks: { by: "tako" }, speaks: { from: "local" } });
     expect(partRow("hears").textContent).toBe("HearsTurns what you say into text.670 MBParakeet");

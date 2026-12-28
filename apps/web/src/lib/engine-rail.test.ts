@@ -48,6 +48,12 @@ describe("configuredModelInstances", () => {
     expect(configuredModelInstances([blocked, off])).toEqual([blocked]);
   });
 
+  it("keeps an engine that has not sent its first models yet, unless it is signed out", () => {
+    const waiting = instance({ instanceId: "waiting", models: { default: "", options: [] }, modelsUnconfirmed: true });
+    const signedOut = instance({ ...waiting, instanceId: "signed-out", snapshot: { state: "available", authenticated: false } });
+    expect(configuredModelInstances([waiting, signedOut])).toEqual([waiting]);
+  });
+
   it.each([true, false, undefined])("keeps cloud and custom models when authentication is %s", (authenticated) => {
     const explicitSubscription = instance({ snapshot: { state: "available", authenticated } });
     const legacy = instance({ instanceId: "legacy", access: undefined, snapshot: { state: "available", authenticated } });
