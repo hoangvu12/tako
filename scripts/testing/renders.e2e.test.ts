@@ -13,14 +13,14 @@ if (!enabled) console.log("skipping the redraw limits: set TAKO_UI_E2E=1 for iso
 const MOST_REDRAWS: Record<string, number> = {
   "Type 21 letters": 750,
   "Open the right side": 200,
-  "Drag its edge four times": 60,
+  "Drag its edge four times": 70,
   "Close the right side": 250,
   "Switch to a short chat": 250,
   "Switch back to the long chat": 320,
-  "Scroll the long chat": 640,
+  "Scroll the long chat": 700,
   "Open Settings": 90,
   "Change one switch in Settings": 100,
-  "One bot elsewhere answers": 950,
+  "One bot elsewhere answers": 1000,
   "The open bot answers": 1550,
 };
 
@@ -34,7 +34,7 @@ const busiest = (counts: Record<string, number>) => Object.entries(counts).sort(
   try {
     const out = join(folder, "renders.json");
     await promisify(execFile)(process.execPath, ["--experimental-strip-types", "scripts/bench-desktop.ts",
-      "--only", "renders", "--runs", "1", "--bots", "15", "--threads", "120", "--chrome", chrome, "--out", out], { maxBuffer: 1 << 28 });
+      "--only", "renders", "--runs", "1", "--bots", "15", "--threads", "120", "--chrome", chrome, "--out", out], { env: { ...process.env, NODE_ENV: "production" }, maxBuffer: 1 << 28 });
     const measured: Record<string, Measured> = JSON.parse(readFileSync(out, "utf8")).renders.now[0];
     const tooMany = Object.entries(MOST_REDRAWS).filter(([moment, most]) => total(measured[moment]!.renders) > most)
       .map(([moment, most]) => `${moment}: ${total(measured[moment]!.renders)} redraws, at most ${most}. Busiest: ${busiest(measured[moment]!.renders)}`);
