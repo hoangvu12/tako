@@ -4,7 +4,7 @@ import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
 import type { DeviceName, MissingDevices } from "../../../../../../packages/shared/device-link";
 import { rowCls } from "@/components/molecules/Row";
-import { useRelativeNow } from "@/components/organisms/sidebar/SidebarThreadRow";
+import { useRelativeNow } from "@/lib/use-relative-now";
 
 type Part = DeviceName & { amount: string };
 

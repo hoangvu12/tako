@@ -8,6 +8,7 @@ import { defuse } from "./records-block.ts";
 
 import { writeFileAtomic } from "./atomic.ts";
 import { DATA_DIR } from "./config.ts";
+import { DEFAULT_MAX_PENDING_RUNS, MAX_PENDING_RUNS_LIMIT } from "../../packages/shared/webhooks.ts";
 import type { RoutineRunOn } from "./routines.ts";
 import { parseJson, schemaIssue, type JsonValue } from "./schema.ts";
 import { AUTHORITY, fromNote, fromNoteWith, webhookWho } from "./provenance-label.ts";
@@ -97,8 +98,6 @@ const RATE_WINDOW_MS = 60_000;
 const RATE_LIMIT = 10;
 const UNAUTHORIZED_REASON = "Invalid webhook URL or secret";
 const UNAUTHORIZED_BURST_MS = 15 * 60_000;
-export const DEFAULT_MAX_PENDING_RUNS = 3;
-export const MAX_PENDING_RUNS_LIMIT = 50;
 const maxPendingRunsSchema = z.number().int().min(1).max(MAX_PENDING_RUNS_LIMIT);
 
 const runOnSchema = z.enum(["here", "cloud"]);

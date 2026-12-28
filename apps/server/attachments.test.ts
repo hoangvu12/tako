@@ -1,4 +1,4 @@
-import { FILE_MAX_BYTES } from "../../packages/shared/upload-limits.ts";
+import { FILE_MAX_BYTES, IMAGE_MAX_BYTES } from "../../packages/shared/upload-limits.ts";
 import {
   existsSync,
   mkdirSync,
@@ -46,7 +46,6 @@ const {
   ATTACHMENT_CLEAR_MIN_AGE_MS,
   ATTACHMENT_PARTIAL_MAX_AGE_MS,
   DEFAULT_ATTACHMENTS_MAX_BYTES,
-  IMAGE_MAX_BYTES,
   __resetAttachmentAccountingForTests,
   attachmentStorageUsage,
   attachmentsMaxBytes,

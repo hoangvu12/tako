@@ -24,7 +24,7 @@ import { Card as RowsCard, Rows, RowSection } from "@/components/molecules/RowGr
 import { HintOrError, NoteRow, rowCls, rowHintCls, RowText, rowTitleCls } from "@/components/molecules/Row";
 import { MissingDevicesRow } from "@/components/molecules/MissingDevicesLine";
 import { OffWhen } from "@/components/organisms/app-frame/OfflineDevice";
-import { useRelativeNow } from "@/components/organisms/sidebar/SidebarThreadRow";
+import { useRelativeNow } from "@/lib/use-relative-now";
 import { EmptyNote } from "@/components/molecules/EmptyNote";
 import { LoadFailed, NotRefreshed } from "@/components/molecules/LoadFailed";
 

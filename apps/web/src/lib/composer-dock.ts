@@ -2,8 +2,7 @@ import { useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject
 import { rideFrom, type SpringTiming } from "@/lib/motion-speed";
 import { savedHere } from "@/lib/saved";
 
-/** Must equal Tailwind `gap-3` on the transcript stack. */
-export const TRANSCRIPT_GAP = "0.75rem";
+const SPACE_ABOVE_COMPOSER = "0.75rem";
 
 const FALLBACK_COMPOSER_PX = 64;
 const NEAR_END_PX = 24;
@@ -12,7 +11,7 @@ export function transcriptEndPad(composerHeightPx: number): string {
   const height = Number.isFinite(composerHeightPx)
     ? Math.max(0, Math.ceil(composerHeightPx))
     : FALLBACK_COMPOSER_PX;
-  return `calc(${height}px + ${TRANSCRIPT_GAP})`;
+  return `calc(${height}px + ${SPACE_ABOVE_COMPOSER})`;
 }
 
 export const DOCK_VAR = "--composer-dock";

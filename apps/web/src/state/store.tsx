@@ -372,12 +372,6 @@ export type { BrowserEngineSummary, BrowserProfile, ConfigStatus };
 const RECONCILE_RETRY_MS = 5_000;
 const RECONCILE_RETRY_MAX_MS = 5 * 60_000;
 
-// A section left out here is wiped from state.config whenever a config frame lands.
-export type ConfigStatusFrame = Pick<
-  ConfigStatus,
-  "configFile" | "xai" | "mistral" | "cerebras" | "groq" | "greenference" | "meta" | "deepseek" | "treg" | "anthropic" | "openai" | "openrouter" | "openaiCompat" | "box" | "vps" | "mcp" | "threads" | "automaticRecovery" | "opencodeGo" | "tts" | "voice" | "savedKeys" | "apiKeys" | "profile" | "language" | "talkingStyle" | "voiceInput" | "newBots" | "features" | "onboarding" | "browserEngine" | "browserProfiles" | "references" | "defaultModelSelection" | "checkIn" | "mainBotId" | "permissions"
->;
-
 export type { EngineInstall } from "./engine-install";
 
 export type { InstanceInfo } from "./instance-info";
@@ -578,7 +572,6 @@ export type Action =
   | { type: "taskSwitched"; bot: Bot }
   | { type: "renameTask"; botId: string; threadId: string; title: string }
   | { type: "setTaskCompactIdle"; botId: string; threadId: string; compactIdle: boolean | null }
-  | { type: "regenerateTaskTitle"; botId: string; threadId: string; onSettled?: (ok: boolean) => void }
   | { type: "deleteTask"; botId: string; threadId: string }
   | { type: "newBot"; section?: string; device?: string; preserveSelection?: boolean; onCreated?: (bot: Bot) => void; onError?: (message: string) => void;
       choices?: { name: string; color: TakoColor; look: TakoLookId; body: TakoBodyId }; defaults?: import("./server-data/bot-defaults").BotDefaultsAnswer }
@@ -1423,7 +1416,6 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
       })), threadId, message.at, true);
     }
     case "deleteTask":
-    case "regenerateTaskTitle":
       return state;
     case "newTask":
       return action.cwd !== undefined ? state : { ...state, selectedId: action.botId, activeView: "chat" };
@@ -1556,7 +1548,6 @@ export const initialState: AppState = {
 export { api, ApiError, liveCallFromFrame };
 
 export { MESSAGE_PAGE_SIZE };
-
 
 export async function persistBotUpdate(
   botId: string,
@@ -1811,7 +1802,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const showError = showErrorIn("threadId" in action ? action.threadId : undefined);
       if (action.type === "configStatus") { startTransition(() => rawDispatch(action)); return; }
       if (["select", "newTask", "switchTask", "showChat"].includes(action.type)) selectionRevision.current++;
-      // Pin before any await or optimistic state change.
       action = pinBotThreadAction(action, stateRef.current.bots);
       if (action.type === "switchTask" && !action.cached) action = { ...action, cached: transcriptCache.shown(action.threadId, stateRef.current.source === "saved") };
       if (action.type === "openSideThread") action = { ...action, cached: transcriptCache.shown(action.threadId, false) };
@@ -2227,11 +2217,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           });
           break;
         }
-        case "regenerateTaskTitle":
-          api(`/api/bots/${action.botId}/tasks/${action.threadId}/title`, { method: "POST" })
-            .then(() => action.onSettled?.(true))
-            .catch((error) => { showError(error); action.onSettled?.(false); });
-          break;
         case "deleteTask":
           api<{ bot?: BotAnnouncement }>(`/api/bots/${action.botId}/tasks/${action.threadId}`, { method: "DELETE" })
             .then((r) => r?.bot && dispatch({ type: "botPatched", bot: r.bot }))
@@ -2600,7 +2585,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         case "config":
           rawDispatch({
             type: "configStatus",
-            config: configStatusFromFrame(frame as unknown as ConfigStatusFrame),
+            config: configStatusFromFrame(frame as unknown as ConfigStatus),
           });
           {
             const instances = partByKey.get("instances");

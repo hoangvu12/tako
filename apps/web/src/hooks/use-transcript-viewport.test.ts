@@ -44,6 +44,12 @@ const react = vi.hoisted(() => {
     },
     useMemo: memo,
     useCallback: <T,>(callback: T, deps: DependencyList) => memo(() => callback, deps),
+    useEffectEvent<Args extends unknown[], T>(callback: (...args: Args) => T) {
+      const slot = runtime.cursor++;
+      const latest = (runtime.slots[slot] ??= { callback }) as { callback: (...args: Args) => T };
+      latest.callback = callback;
+      return (...args: Args) => latest.callback(...args);
+    },
     useEffect: effect(false),
     useLayoutEffect: effect(true),
   };
@@ -147,7 +153,7 @@ let clip: { style: { transform: string } };
 let dispatched: unknown[];
 
 function mount(initial: Partial<Props> = {}) {
-  let props: Props = { ownerId: "bot", threadId: "thread", messages: rows(10), pinOn: [false], isVisible: () => true, ...initial };
+  let props: Props = { ownerId: "bot", threadId: "thread", messages: rows(10), busy: false, endPad: "0px", isVisible: () => true, ...initial };
   let result!: ReturnType<typeof useTranscriptViewport<Row>>;
   const draw = () => {
     result = useTranscriptViewport(props);
@@ -253,7 +259,7 @@ describe("transcript viewport", () => {
     expect(scroller.scrollTop).toBe(11 * ROW - 400);
 
     scroller.extra = 80;
-    view.rerender({ pinOn: [true] });
+    view.rerender({ busy: true });
     expect(scroller.scrollTop).toBe(11 * ROW + 80 - 400);
 
     view.act(() => view.current.scrollHandlers.onWheel({ deltaY: -40 } as never));

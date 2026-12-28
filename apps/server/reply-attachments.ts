@@ -1,11 +1,12 @@
 import { statSync } from "node:fs";
+import { TURN_IMAGE_MAX_COUNT, TURN_IMAGE_MAX_BYTES } from "../../packages/shared/upload-limits.ts";
 import { basename, dirname, resolve } from "node:path";
 
 import { decodeAttachmentAttribute, escapeAttribute } from "../web/src/lib/composer-attachments.ts";
 import { ATTACHMENTS_DIR } from "./attachments.ts";
 import type { TurnImageInput } from "./contracts.ts";
 import type { Message } from "./store.ts";
-import { extractTurnImages, TURN_IMAGE_MAX_BYTES, TURN_IMAGE_MAX_COUNT } from "./turn-images.ts";
+import { extractTurnImages } from "./turn-images.ts";
 
 type Quoted = { kind: "image" | "file"; path: string; name: string };
 

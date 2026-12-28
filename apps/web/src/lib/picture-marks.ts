@@ -1,5 +1,6 @@
 import type { Point, Size } from "@/mobile/viewers/image-gesture";
-import { IMAGE_MAX_BYTES, readsAsAttachment } from "./composer-attachments";
+import { IMAGE_MAX_BYTES } from "../../../../packages/shared/upload-limits";
+import { readsAsAttachment } from "./composer-attachments";
 
 const COLOURS = ["#3a96dd", "#9b59b6", "#27ae60", "#f2994a", "#00b8a9", "#db4486", "#eb5757", "#aaaf12"] as const;
 const MAX_MARKS = 64;

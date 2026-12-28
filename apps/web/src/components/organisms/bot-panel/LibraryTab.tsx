@@ -7,8 +7,8 @@ import { useStore, visibleMessages, type Bot, type Message } from "@/state/store
 import { Pressable } from "@/components/atoms/Pressable";
 import { Button } from "@/components/atoms/Button";
 import { useLocalFileSave } from "@/components/organisms/attachments/use-file-save";
-import { useRelativeNow } from "@/components/organisms/sidebar/SidebarThreadRow";
-import { recentChangedFiles, sharedFileReferences } from "./ComputerFilesPane";
+import { useRelativeNow } from "@/lib/use-relative-now";
+import { recentChangedFiles, sharedFileReferences } from "./changed-files";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { chipNameAction, useFilePreview } from "@/components/organisms/attachments/HtmlFilePreview";
 import { shortcutInText } from "@/components/atoms/ShortcutHint";

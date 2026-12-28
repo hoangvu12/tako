@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type RefObject } from "react";
+import { useCallback, useLayoutEffect, useRef, type RefObject } from "react";
 import { probeMotion } from "@/lib/motion-probe";
 import { cssBezier, MOTION, pacedMs, springCurve, springTiming, type SpringTiming } from "@/lib/motion-speed";
 import { settleDockPad } from "@/lib/composer-dock";
@@ -18,11 +18,6 @@ export const ROW_ENTER_EASE = `cubic-bezier(${ROW_ENTER_CURVE.join(", ")})`;
 export const OWN_ENTRANCE = "data-arrival-own";
 
 export { springTiming, type SpringTiming } from "@/lib/motion-speed";
-
-export function visualSpring(visualDuration: number, bounce = 0): SpringTiming {
-  const root = (2 * Math.PI) / (visualDuration * 1.2);
-  return springTiming(root * root, 2 * Math.min(1, Math.max(0.05, 1 - bounce)) * root);
-}
 
 export const FOLLOW: SpringTiming = { duration: pacedMs(240), easing: cssBezier(MOTION.easeOut) };
 const DESK_SEND_FLOW: SpringTiming = { duration: pacedMs(200), easing: cssBezier(MOTION.easeOut) };
@@ -58,22 +53,6 @@ export function columnGlide(column: HTMLElement, from: number, timing: SpringTim
     composite === "add" ? { duration: timing.duration, easing: timing.easing, composite } : { duration: timing.duration, easing: timing.easing },
   );
 }
-
-export function glideColumn(column: HTMLElement | null, clip: HTMLElement | null, px: number): void {
-  if (!column || !canAnimate(column) || px < 0.5 || px > 400 || reducedMotionQuery()) return;
-  if (clip) clip.style.overflowY = "clip";
-  const anim = play(
-    column,
-    [{ transform: `translateY(${px}px)` }, { transform: "translateY(0px)" }],
-    { duration: FOLLOW.duration, easing: FOLLOW.easing, composite: "add" },
-  );
-  if (!anim) { if (clip) clip.style.overflowY = ""; return; }
-  anim.addEventListener("finish", () => {
-    if (clip && column.getAnimations().length === 0) clip.style.overflowY = "";
-  });
-}
-
-const reducedMotionQuery = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function glideOffset(column: HTMLElement): number {
   const transform = getComputedStyle(column).transform;
@@ -140,13 +119,13 @@ export function useArrivalFlow({
   const glide = useRef<Animation | null>(null);
   const glides = useRef(new Set<Animation>());
 
-  const take = (key: string): void => {
+  const take = useCallback((key: string): void => {
     const scroller = scrollRef.current;
     if (!scroller) return;
     const row = phoneApp() ? newestRow(columnRef.current) : null;
     const at = row ? row.getBoundingClientRect().top - (glide.current ? glideOffset(columnRef.current!) : 0) : 0;
     snapshot.current = { key, max: scroller.scrollHeight - scroller.clientHeight, top: scroller.scrollTop, last: row ? { row, at } : null };
-  };
+  }, [scrollRef, columnRef]);
 
   useLayoutEffect(() => {
     const scroller = scrollRef.current, column = columnRef.current;
@@ -157,8 +136,7 @@ export function useArrivalFlow({
     const scrolled = () => take(transcriptKey);
     scroller.addEventListener("scroll", scrolled, { passive: true });
     return () => { observer.disconnect(); scroller.removeEventListener("scroll", scrolled); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- take reads refs only
-  }, [scrollRef, columnRef, transcriptKey]);
+  }, [scrollRef, columnRef, transcriptKey, take]);
 
   useLayoutEffect(() => {
     const all = rising.current;
@@ -170,8 +148,7 @@ export function useArrivalFlow({
       glide.current = null;
       if (clip) clip.style.overflowY = "";
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the ref object is stable; only the conversation matters
-  }, [transcriptKey]);
+  }, [clipRef, transcriptKey]);
 
   useLayoutEffect(() => {
     const scroller = scrollRef.current, column = columnRef.current, clip = clipRef.current;

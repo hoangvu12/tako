@@ -20,7 +20,6 @@ if (typeof globalThis.window?.addEventListener === "function" && typeof globalTh
   for (const name of ["keydown", "pointerdown", "touchstart"]) window.addEventListener(name, () => noteCloudPageActivity(), { capture: true, passive: true });
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") noteCloudPageActivity(); });
 }
-const wakingListeners = new Set<Listener>();
 
 export function cloudAsleep(): boolean {
   return asleep;
@@ -41,29 +40,12 @@ export function cloudSendWaiting(): boolean {
 
 export function holdCloudWaking(): () => void {
   sendsHeld++;
-  notifyWaking();
   let ended = false;
   return () => {
     if (ended) return;
     ended = true;
     sendsHeld--;
-    notifyWaking();
   };
-}
-
-function notifyWaking() {
-  for (const listener of wakingListeners) listener(cloudWaking());
-}
-
-export function onCloudWaking(listener: Listener): () => void {
-  wakingListeners.add(listener);
-  return () => { wakingListeners.delete(listener); };
-}
-
-function setWaking(next: boolean) {
-  if (waking === next) return;
-  waking = next;
-  notifyWaking();
 }
 
 function set(next: boolean) {
@@ -74,9 +56,9 @@ function set(next: boolean) {
 
 export function markCloudAwake(intent: PageWakeIntent = "click"): void {
   if (!asleep) return;
-  setWaking(true);
+  waking = true;
   void fetch(WAKE_PATH, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ intent }) })
-    .catch(() => {}).finally(() => setWaking(false));
+    .catch(() => {}).finally(() => { waking = false; });
   detach?.();
   detach = null;
   set(false);
@@ -146,5 +128,4 @@ export function resetCloudPowerForTests(): void {
   lastActive = 0;
   sendsHeld = 0;
   listeners.clear();
-  wakingListeners.clear();
 }

@@ -12,7 +12,7 @@
 .tako-mobile[data-keyboard="open"] [data-mobile-chat] [data-tour="composer"] { margin-inline: -10px; }
 
 .tako-mobile [data-mobile-chat] .turn-status-slot {
-  transition: height calc(300ms * var(--motion-scale, 1)) var(--motion-ease-out, var(--m-ease-out)), margin-top calc(300ms * var(--motion-scale, 1)) var(--motion-ease-out, var(--m-ease-out)); /* taste-ok: the card resize recipe's 300ms, paced like the rest of this file */
+  transition: height calc(300ms * var(--motion-scale, 1)) var(--motion-ease-out, var(--m-ease-out)), margin-top calc(300ms * var(--motion-scale, 1)) var(--motion-ease-out, var(--m-ease-out));
 }
 .tako-mobile [data-mobile-chat] .turn-status-slot:empty { height: 0; margin-top: -16px; }
 @media (prefers-reduced-motion: reduce) {

@@ -8,7 +8,7 @@ import { Pressable } from "@/components/atoms/Pressable";
 import { IconButton } from "@/components/atoms/IconButton";
 import { allowLabel } from "@/components/organisms/message-cards/ApprovalCard";
 import { InboxSender } from "./InboxLine";
-import { threadUpdatedLabel } from "@/components/organisms/sidebar/SidebarThreadRow";
+import { threadUpdatedLabel } from "@/lib/thread-times";
 import { choicesLine, headlineOf, snippetOf } from "./inbox-answer";
 import { placeOf, quickActions, senderLabel, type QuickAction } from "./inbox-view";
 

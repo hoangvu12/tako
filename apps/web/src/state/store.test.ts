@@ -25,7 +25,7 @@ import {
   visibleNotificationThread,
   type AppState,
   type Bot,
-  type ConfigStatusFrame,
+  type ConfigStatus,
   type Message,
   type Action,
 } from "./store";
@@ -740,7 +740,7 @@ describe("config status frames", () => {
       openai: { configured: true },
       openrouter: { configured: false },
       anthropic: { configured: true, everyClaudeBot: false },
-    } as ConfigStatusFrame);
+    } as ConfigStatus);
     expect(status.openai).toEqual({ configured: true });
     expect(status.openrouter).toEqual({ configured: false });
     expect(status.anthropic).toEqual({ configured: true, everyClaudeBot: false });
@@ -751,21 +751,21 @@ describe("config status frames", () => {
       openai: { configured: true, last4: "a1b2" },
       box: { configured: true, last4: "c3d4" },
       savedKeys: { ttsKey: { configured: true, last4: "e5f6" }, fishAudioKey: { configured: false } },
-    } as ConfigStatusFrame);
+    } as ConfigStatus);
     expect(status.openai).toEqual({ configured: true, last4: "a1b2" });
     expect(status.box).toEqual({ configured: true, last4: "c3d4" });
     expect(status.savedKeys).toEqual({ ttsKey: { configured: true, last4: "e5f6" }, fishAudioKey: { configured: false } });
   });
 
   it("keeps the new-bot effort through a live config update", () => {
-    const status = configStatusFromFrame({ newBots: { effort: "high" } } as ConfigStatusFrame);
+    const status = configStatusFromFrame({ newBots: { effort: "high" } } as ConfigStatus);
     expect(status.newBots).toEqual({ effort: "high" });
   });
 
   it("keeps an unreadable config.json's notice through a live config update, and drops it once the file reads", () => {
     const problem = { file: "config.json", reason: "invalid JSON at line 8, column 15", lastGood: true };
-    expect(configStatusFromFrame({ configFile: problem } as ConfigStatusFrame).configFile).toEqual(problem);
-    expect(configStatusFromFrame({ configFile: null } as ConfigStatusFrame).configFile).toBeUndefined();
+    expect(configStatusFromFrame({ configFile: problem } as ConfigStatus).configFile).toEqual(problem);
+    expect(configStatusFromFrame({ configFile: null } as ConfigStatus).configFile).toBeUndefined();
   });
 
   it("keeps thread capacity with the existing config fields", () => {
@@ -1985,7 +1985,7 @@ describe("bot settings section", () => {
 });
 
 describe("live config frames", () => {
-  const baseFrame: ConfigStatusFrame = {
+  const baseFrame: ConfigStatus = {
     box: { configured: false },
     vps: { configured: false, sshAlias: "" },
     mcp: { callTimeoutMinutes: 10 },
@@ -2002,7 +2002,7 @@ describe("live config frames", () => {
       type: "configStatus",
       config: configStatusFromFrame({ ...baseFrame, openaiCompat: { configured: true, url: "http://127.0.0.1:1/v1" } }),
     });
-    const frame: ConfigStatusFrame = {
+    const frame: ConfigStatus = {
       ...baseFrame,
       anthropic: { configured: true },
       mistral: { configured: true },

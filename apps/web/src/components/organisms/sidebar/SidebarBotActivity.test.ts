@@ -54,6 +54,18 @@ describe("cross-bot attention", () => {
     expect(entries.map((entry) => entry.task.threadId)).toEqual(["a1", "b0", "a2"]);
   });
 
+  it("shows who waits on you first, then work, then a wait on a teammate, then queued, then unread, and keeps the order within each", () => {
+    const alpha = bot("a", "Alpha", "a0", [
+      task("unread-b", "", { unread: true }),
+      task("unread-a", "", { unread: true }),
+      task("queued", "", {}),
+      task("teammate", "", { busy: true, activity: "working", waitingForTeammates: true }),
+      task("work", "", { busy: true, activity: "working" }),
+      task("you", "", { activity: "waiting-on-you" }),
+    ]);
+    expect(crossBotAttentionThreads([alpha], { queued: [{}] }).map((entry) => entry.task.threadId)).toEqual(["you", "work", "teammate", "queued", "unread-b", "unread-a"]);
+  });
+
   it("keeps queued threads", () => {
     const alpha = bot("a", "Alpha", "a0", [task("a0", "Idle chat", {})]);
     const beta = bot("b", "Beta", "b0", [task("b0", "Queued job", {})]);

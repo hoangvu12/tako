@@ -7,7 +7,8 @@ import { Spinner } from "@/components/atoms/Spinner";
 import { BotAvatar } from "@/components/atoms/Avatar";
 import { ChildThreads, type SwitcherMenu } from "@/components/organisms/chat/ChildThreads";
 import { Card } from "@/components/molecules/RowGroup";
-import { stampClock, threadUpdatedLabel, useRelativeNow } from "@/components/organisms/sidebar/SidebarThreadRow";
+import { stampClock, threadUpdatedLabel } from "@/lib/thread-times";
+import { useRelativeNow } from "@/lib/use-relative-now";
 import { HEADING } from "@/components/molecules/popup-look";
 import { smallRowsCls } from "@/components/molecules/Row";
 

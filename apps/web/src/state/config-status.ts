@@ -1,6 +1,6 @@
 import type { EffortLevel } from "../../../../packages/shared/wire";
 import type { OnboardingStatus } from "@/lib/onboarding";
-import type { ConfigStatusFrame, ModelSelection } from "./store";
+import type { ModelSelection } from "./store";
 
 /** Security: the key itself never comes back, only its last four characters, and only to admins. */
 export interface SavedKey { configured: boolean; last4?: string }
@@ -85,7 +85,7 @@ export interface BrowserProfile {
   partitionId?: string;
 }
 
-export function configStatusFromFrame(frame: ConfigStatusFrame): ConfigStatus {
+export function configStatusFromFrame(frame: ConfigStatus): ConfigStatus {
   return {
     xai: frame.xai,
     mistral: frame.mistral,
@@ -117,5 +117,5 @@ export function configStatusFromFrame(frame: ConfigStatusFrame): ConfigStatus {
     references: frame.references,
     defaultModelSelection: frame.defaultModelSelection,
     ...(frame.configFile ? { configFile: frame.configFile } : {}),
-  };
+  } satisfies Record<Exclude<keyof ConfigStatus, "configFile">, unknown>;
 }

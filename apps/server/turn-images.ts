@@ -1,14 +1,12 @@
 import { closeSync, lstatSync, openSync, readSync, realpathSync, statSync } from "node:fs";
+import { IMAGE_MAX_BYTES, TURN_IMAGE_MAX_COUNT, TURN_IMAGE_MAX_BYTES } from "../../packages/shared/upload-limits.ts";
 import { dirname, extname, resolve } from "node:path";
 
 import { fromMarkdown } from "mdast-util-from-markdown";
 
-import { ATTACHMENTS_DIR, IMAGE_MAX_BYTES, imageMimeOf } from "./attachments.ts";
+import { ATTACHMENTS_DIR, imageMimeOf } from "./attachments.ts";
 import type { TurnImageInput } from "./contracts.ts";
 import { decodeAttachmentAttribute } from "./message-file.ts";
-
-export const TURN_IMAGE_MAX_COUNT = 10;
-export const TURN_IMAGE_MAX_BYTES = 4 * IMAGE_MAX_BYTES;
 
 type MarkdownNode = {
   type: string;

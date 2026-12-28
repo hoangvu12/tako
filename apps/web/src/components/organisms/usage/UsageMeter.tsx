@@ -8,7 +8,7 @@ import { shownShare, useUsageDisplay } from "@/lib/usage-display";
 import { useEngineLimits } from "@/state/server-data/usage-limits";
 import { NEAR_LIMIT_PERCENT } from "../../../../../../packages/shared/limit-reset";
 import { Notice } from "@/components/molecules/Notice";
-import { useRelativeNow } from "@/components/organisms/sidebar/SidebarThreadRow";
+import { useRelativeNow } from "@/lib/use-relative-now";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;

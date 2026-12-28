@@ -1,4 +1,5 @@
 import { t } from "./i18n";
+import { IMAGE_MAX_BYTES, TURN_IMAGE_MAX_COUNT, TURN_IMAGE_MAX_BYTES } from "../../../../packages/shared/upload-limits";
 import {
   AttachmentEmptyError,
   AttachmentTooLargeError,
@@ -6,11 +7,8 @@ import {
   uploadTurnedAway,
   attachmentsFromDroppedFiles,
   fitImagesToSlots,
-  IMAGE_MAX_BYTES,
   imageSentAsFile,
   isImageFile,
-  TURN_IMAGE_MAX_BYTES,
-  TURN_IMAGE_MAX_COUNT,
   type Attachment,
   type DroppedFile,
   type FileAttachment,

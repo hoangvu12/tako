@@ -1,8 +1,9 @@
 // Security: a messenger file out is read only from directly inside the attachment store (a bot message's own attachment), never by a path that could reach the data folder or a workspace.
 import { lstatSync, readFileSync } from "node:fs";
+import { IMAGE_MAX_BYTES } from "../../../packages/shared/upload-limits.ts";
 import { basename, dirname, resolve } from "node:path";
 
-import { ATTACHMENTS_DIR, extensionForFileMime, extensionForMime, IMAGE_MAX_BYTES, saveFile, saveImage } from "../attachments.ts";
+import { ATTACHMENTS_DIR, extensionForFileMime, extensionForMime, saveFile, saveImage } from "../attachments.ts";
 
 const MAX_OUT_BYTES = 1024 * 1024 * 1024;
 

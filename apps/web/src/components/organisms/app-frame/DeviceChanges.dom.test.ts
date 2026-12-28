@@ -20,7 +20,6 @@ import { SecretRequestCard } from "@/components/organisms/message-cards/SecretRe
 import { SignInRequestCard } from "@/components/organisms/message-cards/SignInRequestCard";
 import { BotMenu, botMenu } from "@/components/organisms/sidebar/SidebarBotMenu";
 import { Menu, MenuTrigger } from "@/components/molecules/Menu";
-import { SidebarThreadRow } from "@/components/organisms/sidebar/SidebarThreadRow";
 import { AvatarPopover } from "@/components/organisms/bot-panel/AvatarPopover";
 import { PanelHero } from "@/components/organisms/bot-panel/PanelHero";
 import { FolderPathDialog } from "@/components/organisms/bot-panel/modals/FolderModal";
@@ -189,9 +188,7 @@ describe("what was open in a bot's screen when its device went offline", () => {
     await vi.waitFor(async () => { await settle(50); expect(isShown("[role=listbox]")).toBe(false); });
   });
 
-  const thread = { threadId: "thread", title: "Plans", createdAt: 1 };
   it.each<[string, () => ReactNode, string]>([
-    ["a thread's menu", () => createElement(SidebarThreadRow, { task: thread, ownerId: juniper.id, current: true, now: "", locale: "en", onSelect() {}, onRename() {}, onDelete() {} } as unknown as Parameters<typeof SidebarThreadRow>[0]), "[role=menu]"],
     ["a … menu", () => createElement(Menu, { label: "More", rows: [{ key: "a", label: "Remove", onSelect() {} }], children: createElement(MenuTrigger, null, "More") }), "[role=menu]"],
   ])("%s closes", async (_name, menu, opened) => {
     await show(inScreen(juniper, menu()));

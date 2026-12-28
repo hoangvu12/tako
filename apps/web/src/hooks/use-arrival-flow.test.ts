@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, createElement } from "react";
+import { act, createElement, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -23,7 +23,8 @@ const CLIENT = 600;
 
 let holds = 0;
 function Probe({ following, n, thread = "t" }: { following: boolean; n: number; thread?: string }) {
-  useArrivalFlow({ scrollRef: { current: scroller }, clipRef: { current: clip }, columnRef: { current: column }, transcriptKey: thread, following, onHold: () => { holds += 1; } });
+  const [refs] = useState(() => ({ scrollRef: { current: scroller }, clipRef: { current: clip }, columnRef: { current: column } }));
+  useArrivalFlow({ ...refs, transcriptKey: thread, following, onHold: () => { holds += 1; } });
   return createElement("span", null, n);
 }
 const draw = (following: boolean, n: number, thread?: string) => act(() => root.render(createElement(Probe, { following, n, thread })));

@@ -44,10 +44,6 @@ const KINDS: Array<[RegExp, LocaleKey]> = [
   [/\b5\d\d\b|internal server error|bad gateway/i, "error.plain.server"],
 ];
 
-export function plainErrorKind(raw: string): LocaleKey | null {
-  return KINDS.find(([pattern]) => pattern.test(raw))?.[1] ?? null;
-}
-
 export function isTechnicalError(raw: string): boolean {
   const text = raw.trim();
   return Boolean(text) && TECHNICAL.some((pattern) => pattern.test(text));
@@ -82,10 +78,6 @@ const RAW_FOR_PEOPLE: RegExp[] = [
 ];
 const STACKED = /\n\s+at \S/;
 const IPC_PREFIX = /^Error invoking remote method '[^']*': (?:\w*Error: )?/;
-
-export function ipcErrorText(cause: unknown): string | null {
-  return cause instanceof Error && cause.message ? cause.message.replace(/^Error invoking remote method '[^']*':\s*(?:\w*Error:\s*)?/u, "") : null;
-}
 
 function rawTextOf(reason: unknown): string {
   if (typeof reason === "string") return reason;

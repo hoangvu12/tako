@@ -180,9 +180,6 @@ The [rich tables fixture](rich-tables.md) checks Markdown tables and message-sco
 CSV/TSV previews, large-file virtualization, sorting, search, export and keyboard
 interaction in a disposable workspace.
 
-The [recent files fixture](computer-files.md) mounts the Files panel with synthetic
-digest rows and real message-scoped downloads from a disposable workspace.
-
 The [sidebar fixture](sidebar.md) checks archive and delete confirmations, their
 default focus, keyboard wrapping and focus return against two disposable bots;
 its departments recipe drags bots to reorder them and into new departments.

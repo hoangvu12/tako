@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { ADVANCED_FEATURE_KEYS, advancedModePatch } from "../../../../packages/shared/advanced-features";
-import { advancedFeature, advancedModeEnabled, composerStopEnabled, builtInBrowserEnabled, llmThreadTitlesEnabled, phoneAppEnabled, phoneAppPrompted, showToolCallsEnabled, skillAuthoringEnabled } from "./feature-flags";
+import { advancedFeature, advancedModeEnabled, composerStopEnabled, builtInBrowserEnabled, phoneAppEnabled, phoneAppPrompted, showToolCallsEnabled, skillAuthoringEnabled } from "./feature-flags";
 
 describe("experimental feature flags", () => {
   it("keeps skill authoring on by default, before and after the config arrives", () => {
@@ -69,12 +69,5 @@ describe("experimental feature flags", () => {
     expect(off).toMatchObject({ advancedMode: false, advancedSteps: false, advancedTrace: false, advancedStopInComposer: false });
     expect("acpPlanLines" in on).toBe(false);
     expect(ADVANCED_FEATURE_KEYS.every((key) => key in on)).toBe(true);
-  });
-
-  it("offers Regenerate title only while the server has generated titles on", () => {
-    expect(llmThreadTitlesEnabled(null)).toBe(true);
-    expect(llmThreadTitlesEnabled({ features: {} })).toBe(true);
-    expect(llmThreadTitlesEnabled({ features: { llmThreadTitles: false } })).toBe(false);
-    expect(llmThreadTitlesEnabled({ features: { llmThreadTitles: true } })).toBe(true);
   });
 });

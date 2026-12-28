@@ -1,7 +1,7 @@
 import { cloudAsleep, cloudWaking } from "../lib/cloud-power";
 import { ApiError } from "./api";
 
-/** Must match the cloud service's WAKE_PATIENCE_MS. */
+/** The hosted cloud service gives up waking a cloud after ten minutes. */
 export const WAKING_LOAD_MS = 10 * 60_000;
 
 export function cloudWakingLoad(error: unknown, waking = false): boolean {

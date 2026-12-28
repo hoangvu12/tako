@@ -9,7 +9,7 @@ import { PageIntro } from "@/components/molecules/PageHead";
 import { ItemRow, NavRow } from "@/components/molecules/Row";
 import { Card } from "@/components/molecules/RowGroup";
 import { useAskOnBotDevice } from "@/components/organisms/app-frame/AskConfirm";
-import { useRelativeNow } from "@/components/organisms/sidebar/SidebarThreadRow";
+import { useRelativeNow } from "@/lib/use-relative-now";
 import { computersOf, dayAndTime, lastUsedAt, placeOf, readinessOf, systemName, timeTaken, type Readiness } from "./job-words";
 import { JobSteps } from "./JobSteps";
 import { JobBadge } from "./JobBadge";

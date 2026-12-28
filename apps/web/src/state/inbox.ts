@@ -23,7 +23,6 @@ export const useInboxReadFailed = (): boolean => useSyncExternalStore(failed.sub
 export type InboxSupport = "unknown" | "yes" | "no";
 const support = store<InboxSupport>("unknown");
 export const useInboxSupport = (): InboxSupport => useSyncExternalStore(support.subscribe, support.get, support.get);
-export const setInboxSupport = support.set;
 export const setInboxView = (view: InboxView | null): void => { list.set(view); support.set(view ? "yes" : "unknown"); failed.set(false); };
 
 let reading: Promise<void> | null = null;

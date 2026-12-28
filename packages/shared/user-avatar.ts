@@ -24,13 +24,6 @@ export function userAvatarFace(account: { id: string; avatarUrl?: string; avatar
   return { kind: "drawn", seed: account.id };
 }
 
-/** The same choice in its shortest form for this account: the default (null) wherever it shows the same face. */
-export function plainAvatarChoice(choice: UserAvatarChoice | null, hasPhoto: boolean): UserAvatarChoice | null {
-  if (choice === "photo") return null;
-  if (choice === "drawn" && !hasPhoto) return null;
-  return choice;
-}
-
 function hash(text: string): number {
   let h = 2166136261 >>> 0;
   for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }

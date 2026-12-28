@@ -15,7 +15,6 @@ import "@/styles/overlays.css";
 import "@/styles/motion.css";
 import "./mobile.css";
 import { installHaptics } from "./haptics";
-import { installLiveActivitySetting } from "./live-activity-setting";
 import { installSystemMenu } from "@/lib/system-menu";
 import { installSystemControls } from "@/lib/system-control";
 import { installSystemDialogs } from "@/lib/system-dialog";
@@ -68,7 +67,7 @@ export function mountMobile(platform: MobilePlatform, firstPaint?: () => void | 
   const launchLeaves = () => { void Promise.resolve(firstPaint?.()).finally(() => setTimeout(noteLaunchScreenGone, LAUNCH_FADE_MS)); };
   if (!firstPaint) noteLaunchScreenGone();
   else setTimeout(noteLaunchScreenGone, 3_000 + LAUNCH_FADE_MS);
-  void Promise.all([loadPageLanguage(), installHaptics(platform), installLiveActivitySetting(platform)]).then(() => {
+  void Promise.all([loadPageLanguage(), installHaptics(platform)]).then(() => {
     createRoot(document.getElementById("root")!).render(
       <StrictMode>
         {firstPaint ? <FirstPaint done={launchLeaves} /> : null}

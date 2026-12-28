@@ -1,9 +1,3 @@
-const NO_CALL = { phase: "idle", botId: null } as const;
-
-export const useLiveMedia = () => NO_CALL;
-
-export const isLiveCallRunning = (phase: string): boolean => phase !== "idle";
-
 export type LiveCallShortcut = "mute" | "hangUp";
 
 type ChordEvent = Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "shiftKey" | "altKey" | "isComposing" | "defaultPrevented">;

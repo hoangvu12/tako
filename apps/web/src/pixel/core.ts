@@ -4,8 +4,7 @@ const BODY = 1, EYE = 2;
 const R = Math.round, abs = Math.abs;
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 
-type Test = (x: number, y: number, k: number) => boolean;
-// shape tests in source grid units. k is source units per output pixel so thin parts never vanish
+type Test = (gridX: number, gridY: number, gridUnitsPerPixel: number) => boolean;
 const SH: Record<BodyPart[0], (...a: number[]) => Test> = {
   c: (x0, y0, r) => (x, y) => (x - x0!) ** 2 + (y - y0!) ** 2 < r! * r!,
   e: (x0, y0, rx, ry) => (x, y) => ((x - x0!) / rx!) ** 2 + ((y - y0!) / ry!) ** 2 < 1,
@@ -70,7 +69,6 @@ function silhouette(d: PixelBodyDef, N: number, W: number, H: number, px: number
   return m;
 }
 
-/** A still frame as svg paths (one per colour), positioned so the G by G body box is the viewBox. */
 export function stillSvgPaths(body: PixelBodyId | string) {
   const d: PixelBodyDef = (PIXEL_BODIES as Record<string, PixelBodyDef>)[body] ?? PIXEL_BODIES.kit;
   const N = d.N || 16, E = { x: N / 2, ...d.eyes };

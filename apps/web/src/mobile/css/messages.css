@@ -49,7 +49,7 @@
 .m-swipe-reply[data-armed] { background-color: var(--color-ink); color: var(--color-app); }
 .m-swipe-reply > svg { width: 18px; height: 18px; }
 
-@keyframes phone-waiting-in { from { opacity: 0; transform: scale(0); } } /* taste-ok: the waiting mark is measured growing from nothing */
+@keyframes phone-waiting-in { from { opacity: 0; transform: scale(0); } }
 @media (prefers-reduced-motion: no-preference) {
   .tako-mobile [data-working-line].turn-status-in .turn-status-mark { animation: phone-waiting-in var(--phone-waiting-in) var(--phone-waiting-ease) backwards; }
   .tako-mobile [data-mobile-chat] .chat-jump {

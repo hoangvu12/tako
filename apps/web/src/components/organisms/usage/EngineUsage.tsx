@@ -14,7 +14,7 @@ import { api, useStore } from "@/state/store";
 import { TextButton } from "@/components/atoms/TextButton";
 import { IconButton } from "@/components/atoms/IconButton";
 import { Popover } from "@/components/molecules/Popover";
-import { useRelativeNow } from "@/components/organisms/sidebar/SidebarThreadRow";
+import { useRelativeNow } from "@/lib/use-relative-now";
 import { openBotSettings } from "@/components/organisms/bot-panel/panel-link";
 import { friendlyError } from "@/lib/plain-error";
 

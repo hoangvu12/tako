@@ -2,7 +2,7 @@ import { noteMediaSizes, type MediaSize } from "./media-sizes.ts";
 import { randomUuid } from "./random-uuid.ts";
 import { sendUpload, type UploadProgress } from "./upload-request.ts";
 import { UPLOAD_THREAD_PARAM } from "../../../../packages/shared/device-link.ts";
-import { FILE_MAX_BYTES } from "../../../../packages/shared/upload-limits.ts";
+import { FILE_MAX_BYTES, IMAGE_MAX_BYTES, TURN_IMAGE_MAX_BYTES, TURN_IMAGE_MAX_COUNT } from "../../../../packages/shared/upload-limits.ts";
 export { FILE_MAX_BYTES };
 
 export type PasteAttachment = {
@@ -133,14 +133,6 @@ export function refusedBeforeUpload(error: unknown): error is AttachmentTooLarge
 export function fileAttachment(name: string, path: string, size: number): FileAttachment {
   return { kind: "file", id: randomUuid(), path, name, size };
 }
-
-/** Must match the server's IMAGE_MAX_BYTES. */
-export const IMAGE_MAX_BYTES = 10 * 1024 * 1024;
-/** Must match the server's TURN_IMAGE_MAX_COUNT. */
-export const TURN_IMAGE_MAX_COUNT = 10;
-
-/** Must match the server's TURN_IMAGE_MAX_BYTES. */
-export const TURN_IMAGE_MAX_BYTES = 4 * IMAGE_MAX_BYTES;
 
 export function imageSentAsFile(file: { type: string; size: number }): boolean {
   return isImageFile(file) && file.size > IMAGE_MAX_BYTES;

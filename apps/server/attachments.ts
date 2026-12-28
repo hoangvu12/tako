@@ -12,14 +12,12 @@ import {
 import { link, mkdtemp, open, readFile, rm, unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
-import { FILE_MAX_BYTES } from "../../packages/shared/upload-limits.ts";
+import { FILE_MAX_BYTES, IMAGE_MAX_BYTES } from "../../packages/shared/upload-limits.ts";
 import { DATA_DIR } from "./config.ts";
 import { ZIP_LIMITS } from "./attached-zip.ts";
 import { readZipDirectory } from "./zip-archive.ts";
 
 export const ATTACHMENTS_DIR = join(DATA_DIR, "attachments");
-
-export const IMAGE_MAX_BYTES = 10 * 1024 * 1024;
 
 export const DEFAULT_ATTACHMENTS_MAX_BYTES = 512 * 1024 * 1024;
 

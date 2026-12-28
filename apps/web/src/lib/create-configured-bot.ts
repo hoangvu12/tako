@@ -54,7 +54,6 @@ export async function createConfiguredBot(
     const message = error instanceof Error ? error.message : String(error);
     throw new Error(cleanup.length ? `${message}. Cleanup failed for ${cleanup.join(", ")}; remove them before retrying.` : message);
   }
-  // Its routine may have run by now, so a failed handover never deletes the bot
   if (chiefOfStaff) {
     try {
       const result = await request<{ bot: Bot }>(`/api/bots/${bot.id}`, {

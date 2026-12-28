@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { lastChangeRequestUrl, threadLinkLabel, threadLinkUrl } from "./thread-link";
+import { lastChangeRequestUrl, threadLinkUrl } from "./thread-link";
 
 describe("thread links", () => {
   it("accepts only http(s) addresses", () => {
@@ -11,17 +11,6 @@ describe("thread links", () => {
     expect(threadLinkUrl(42)).toBeNull();
     expect(threadLinkUrl(`https://example.com/${"a".repeat(2_048)}`)).toBeNull();
     expect(threadLinkUrl(`https://example.com/${"é".repeat(1_000)}`)).toBeNull();
-  });
-
-  it("labels pull requests, issues, merge requests and nothing else", () => {
-    expect(threadLinkLabel("https://github.com/o/r/pull/123")).toBe("#123");
-    expect(threadLinkLabel("https://github.com/o/r/pull/123/files")).toBe("#123");
-    expect(threadLinkLabel("https://github.com/o/r/issues/7")).toBe("#7");
-    expect(threadLinkLabel("https://gitlab.com/group/sub/repo/-/merge_requests/45")).toBe("!45");
-    expect(threadLinkLabel("https://bitbucket.org/o/r/pull-requests/12")).toBe("#12");
-    expect(threadLinkLabel("https://codeberg.org/o/r/pulls/9")).toBe("#9");
-    expect(threadLinkLabel("https://bitbucket.org/o/r/commits/abc")).toBeNull();
-    expect(threadLinkLabel("https://www.linear.app/team/issue/ABC-1")).toBeNull();
   });
 
   it("finds the last pull or merge request a reply names", () => {

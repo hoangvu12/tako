@@ -10,7 +10,7 @@ import { CheckCircle2, CircleAlert, CircleDashed, Clock3, Loader2, XCircle, type
 import { Spinner } from "@/components/atoms/Spinner";
 import { Pressable } from "@/components/atoms/Pressable";
 import { BotAvatar } from "@/components/atoms/Avatar";
-import { threadUpdatedLabel } from "@/components/organisms/sidebar/SidebarThreadRow";
+import { threadUpdatedLabel } from "@/lib/thread-times";
 import { useOpenJob } from "./use-open-job";
 
 const MARK: Record<Exclude<JobState, "review">, { Icon: GlyphIcon; className: string; fill?: "currentColor" }> = {

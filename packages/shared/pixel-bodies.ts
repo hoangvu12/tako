@@ -91,16 +91,3 @@ export type PixelBodyId = keyof typeof PIXEL_BODIES;
 
 /** Picker order: kit, the brand's own, first. */
 export const PIXEL_BODY_IDS = Object.keys(PIXEL_BODIES) as [PixelBodyId, ...PixelBodyId[]];
-
-/** Each body's own colour where nothing else paints it. */
-export const PIXEL_BODY_COLOUR: Record<PixelBodyId, string> = {
-  kit: "#ffffff", pip: ELECTRIC.blue, hop: ELECTRIC.sky, bruin: ELECTRIC.emerald, boo: ELECTRIC.indigo, mochi: ELECTRIC.pink,
-  loaf: ELECTRIC.tangerine, cheep: ELECTRIC.sun, ribbit: ELECTRIC.lime, goo: ELECTRIC.mint, puff: ELECTRIC.cyan,
-  sprout: ELECTRIC.emerald, drip: ELECTRIC.blue, hearty: ELECTRIC.pink, starry: ELECTRIC.sun, hoot: ELECTRIC.violet,
-  boxo: ELECTRIC.cyan, egg: ELECTRIC.mint, wisp: ELECTRIC.coral, tofu: ELECTRIC.violet,
-};
-
-/** The brand's own mascot. */
-export const BRAND_BODY: PixelBodyId = "kit";
-/** kit's colours in the logo: a white cat with tall #212121 eyes. */
-export const BRAND_INK = { body: "#ffffff", eyes: "#212121" } as const;

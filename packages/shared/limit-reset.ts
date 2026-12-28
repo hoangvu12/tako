@@ -75,10 +75,6 @@ export interface EngineLimitsReport {
   engines: EngineLimit[];
 }
 
-export function isLimitResetSchedule(schedule: { type: string } | null | undefined): schedule is LimitResetSchedule {
-  return schedule?.type === "limit_reset";
-}
-
 /** A one-time automation: a fixed time, or the next reset only. */
 export function runsOnce(schedule: { type: string; repeat?: unknown }): boolean {
   return schedule.type === "once" || (schedule.type === "limit_reset" && schedule.repeat !== "every_reset");

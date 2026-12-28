@@ -1,11 +1,11 @@
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
-  type DependencyList,
   type PointerEvent,
   type TouchEvent,
   type WheelEvent,
@@ -110,14 +110,16 @@ export function useTranscriptViewport<T extends { id: string; role?: string; sen
   ownerId,
   threadId,
   messages,
-  pinOn,
+  busy,
+  endPad,
   hasMore = false,
   isVisible,
 }: {
   ownerId: string;
   threadId: string;
   messages: readonly T[];
-  pinOn: DependencyList;
+  busy: boolean | undefined;
+  endPad: string;
   hasMore?: boolean;
   isVisible: (message: T) => boolean;
 }) {
@@ -366,7 +368,7 @@ export function useTranscriptViewport<T extends { id: string; role?: string; sen
     }
   }, [transcriptWindow.start, transcriptWindow.end, oldestId, transcriptKey]);
 
-  useLayoutEffect(() => {
+  const keepAtEnd = useEffectEvent(() => {
     if (seenNewest.current.key !== transcriptKey) {
       releaseAnchor();
       setBottomFollow(true);
@@ -377,8 +379,8 @@ export function useTranscriptViewport<T extends { id: string; role?: string; sen
     if (!el || !followRef.current || glide.current !== undefined || (focus && !focus.consumed && focus.threadId === threadId && appliedFocus.current !== focus.nonce)) return;
     el.scrollTo({ top: el.scrollHeight });
     previousScrollTop.current = el.scrollTop;
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- pinOn is the caller's dependency list
-  }, [transcriptKey, messages.length, ...pinOn]);
+  });
+  useLayoutEffect(() => { keepAtEnd(); }, [transcriptKey, messages.length, busy, endPad]);
 
   const divider = state.unreadDivider;
   const unreadId = divider && divider.threadId === threadId ? divider.messageId : null;

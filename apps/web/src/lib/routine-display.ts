@@ -1,12 +1,8 @@
-import type { Routine, RoutineRun, RoutineStripEntry } from "./routines";
-import { appsInCode, runStrip } from "../../../../packages/shared/routines";
+import type { Routine, RoutineRun } from "./routines";
+import { appsInCode } from "../../../../packages/shared/routines";
 import { appLabel } from "./app-tools";
 import { activeLocale, t } from "./i18n";
 import { deviceHourCycle, onOneLine } from "@/lib/format-time";
-
-export function routineRunTime(run: RoutineRun): number {
-  return run.createdAt || run.startedAt || run.scheduledFor;
-}
 
 export function partlyDone(run: RoutineRun): boolean {
   return run.status === "failed" && run.partial === true && !run.goalStatus;
@@ -59,17 +55,6 @@ export function probeLine(probe: NonNullable<Routine["probe"]>): string {
   let place = probe.url;
   try { const url = new URL(probe.url); place = url.hostname + (url.pathname.length > 1 ? url.pathname : ""); } catch {}
   return t(`routines.probe.${probe.kind as "feed" | "page" | "price"}`, { place });
-}
-
-export function liveStrip(routine: Routine, runs: readonly RoutineRun[]): RoutineStripEntry[] {
-  const server = routine.strip ?? [];
-  const reruns = new Set(server.filter((entry) => entry.rerun).map((entry) => entry.at));
-  const skipped = new Set(server.filter((entry) => entry.outcome === "skipped").map((entry) => entry.at));
-  return runStrip(runs, routine).map((entry) => ({
-    ...entry,
-    ...(reruns.has(entry.at) ? { rerun: true as const } : {}),
-    ...(entry.outcome === "missed" && skipped.has(entry.at) ? { outcome: "skipped" as const } : {}),
-  }));
 }
 
 export function isLimitSkip(run: Pick<RoutineRun, "status" | "weeklyLimit">): boolean {

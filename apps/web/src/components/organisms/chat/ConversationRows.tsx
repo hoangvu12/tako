@@ -10,7 +10,8 @@ import { BareField } from "@/components/atoms/BareField";
 import { Pressable } from "@/components/atoms/Pressable";
 import type { Ask } from "@/components/organisms/app-frame/AskConfirm";
 import { createMenuController, MenuContextTrigger, menuGroups, MenuRows, SharedMenu } from "@/components/molecules/Menu";
-import { stampClock, threadUpdatedLabel, useRelativeNow } from "@/components/organisms/sidebar/SidebarThreadRow";
+import { stampClock, threadUpdatedLabel } from "@/lib/thread-times";
+import { useRelativeNow } from "@/lib/use-relative-now";
 import { ChildThreads, type SwitcherMenu } from "./ChildThreads";
 import { IconButton } from "@/components/atoms/IconButton";
 

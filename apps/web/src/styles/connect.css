@@ -35,19 +35,13 @@
   animation: tako-fade-out 140ms var(--tako-ease-out) forwards;
 }
 
-.connect-bar {
-  transform-origin: left;
-  transition: transform 900ms linear;
-}
-[dir="rtl"] .connect-bar { transform-origin: right; }
-
 .connect-check-in { animation: connect-check-in 360ms var(--tako-ease-pop) both; }
 @keyframes connect-check-in { from { opacity: 0; transform: scale(0.6); } }
 .connect-label-in { animation: tako-fade-in 200ms var(--tako-ease-out) 140ms both; }
 
 @media (prefers-reduced-motion: reduce) {
   .connect-reveal, .connect-reveal[data-leaving] { grid-template-rows: 1fr; transition: opacity 200ms var(--tako-ease-out) !important; }
-  .connect-stage-box, .connect-bar { transition: none; }
+  .connect-stage-box { transition: none; }
   .connect-stage-in, .connect-check-in, .connect-label-in { animation: tako-fade-in 200ms var(--tako-ease-out) both !important; }
   .connect-stage-out { animation: tako-fade-out 140ms var(--tako-ease-out) forwards !important; }
 }

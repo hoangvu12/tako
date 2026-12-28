@@ -4,7 +4,7 @@ import { Button } from "@/components/atoms/Button";
 import { SwitchRow } from "@/components/molecules/ControlRows";
 import { ItemRow } from "@/components/molecules/Row";
 import { Rows } from "@/components/molecules/RowGroup";
-import { useRelativeNow } from "@/components/organisms/sidebar/SidebarThreadRow";
+import { useRelativeNow } from "@/lib/use-relative-now";
 import { t } from "@/lib/i18n";
 import type { LinkedPhone } from "@/lib/linked-phones";
 import { lastSeen } from "@/lib/pairing-time";

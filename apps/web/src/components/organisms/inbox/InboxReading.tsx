@@ -8,7 +8,7 @@ import { Button } from "@/components/atoms/Button";
 import { ChatMarkdown } from "@/components/organisms/chat/ChatMarkdown";
 import { InboxSender } from "./InboxLine";
 import { Menu, MenuTrigger, type MenuRow } from "@/components/molecules/Menu";
-import { threadUpdatedLabel } from "@/components/organisms/sidebar/SidebarThreadRow";
+import { threadUpdatedLabel } from "@/lib/thread-times";
 import { InboxAnswer } from "./InboxAnswer";
 import { answerKindOf, headlineOf, singleQuestion } from "./inbox-answer";
 import { askOf, closeResponse, senderLabel } from "./inbox-view";

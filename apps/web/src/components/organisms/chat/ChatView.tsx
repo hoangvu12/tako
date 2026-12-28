@@ -95,7 +95,7 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
 
   const isVisibleRow = useCallback((message: Message) => !hiddenChatRow(message, botId, showToolCalls), [botId, showToolCalls]);
   const latestVisibleIndex = useMemo(() => messages.findLastIndex(isVisibleRow), [messages, isVisibleRow]);
-  const view = useTranscriptViewport({ ownerId: botId, threadId, messages, pinOn: [bot.busy, dock.pad], hasMore, isVisible: isVisibleRow });
+  const view = useTranscriptViewport({ ownerId: botId, threadId, messages, busy: bot.busy, endPad: dock.pad, hasMore, isVisible: isVisibleRow });
   const { scrollRef, transcriptKey, following, windowedMessages, hiddenCount, laterCount, olderPending } = view;
   const jumpToLatest = useSteadyHandler(view.jumpToLatest);
   useTimestampPeek(scrollRef);

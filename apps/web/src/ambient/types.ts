@@ -27,7 +27,6 @@ export interface AmbientBot {
   waits: AmbientWait | null;
   question: { requestId: string; threadId: string; title: string; choices: string[]; custom?: boolean } | null;
   step?: AmbientStep | null;
-  /** The person watched this turn or this news in the app's own focused window: nothing here to catch their eye. */
   quiet?: boolean;
   since?: number;
   scheduled?: boolean;

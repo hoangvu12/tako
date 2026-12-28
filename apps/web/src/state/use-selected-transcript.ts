@@ -89,12 +89,12 @@ export function useSelectedTranscript(state: AppState, dispatch: Dispatch<Action
     return () => { mounted.current = false; invalidate(); };
   }, [invalidate]);
 
-  const fence = (threadId: string) => {
+  const fence = useCallback((threadId: string) => {
     const owner = transcriptOwners(current.current).find((candidate) => candidate.threadId === threadId);
     if (!owner || !needsPage(owner)) return null;
     return { generation: current.current.transcriptGeneration[threadId] ?? 0, heldAtStart: owner.messages,
       leafAtStart: "activeLeafId" in owner ? owner.activeLeafId : undefined };
-  };
+  }, []);
   const deliver = useCallback((threadId: string, page: Page, start: NonNullable<ReturnType<typeof fence>>) => {
     if (!Array.isArray(page.messages)) throw new Error("Invalid conversation snapshot");
     dispatch({ type: "transcriptSnapshot", threadId, messages: page.messages, hasMore: Boolean(page.hasMore), activeLeafId: page.activeLeafId, ...start });
@@ -115,7 +115,7 @@ export function useSelectedTranscript(state: AppState, dispatch: Dispatch<Action
       reads.current.set(key, pending);
     }
     return pending.result;
-  }, [deliver, pageSize]);
+  }, [fence, deliver, pageSize]);
 
   const heldChats = useMemo<HeldChats>(() => {
     const askedUntilCurrent = async (key: string, ask: (signal: AbortSignal) => Promise<void>): Promise<void> => {
@@ -225,8 +225,7 @@ export function useSelectedTranscript(state: AppState, dispatch: Dispatch<Action
     };
     bulk.current = result;
     reads.current.set(key, { controller, result });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- fence reads the latest state through a ref
-  }, [state.hydrated, missingThreads, openChatLoading, next, deliver, cache, dispatch]);
+  }, [state.hydrated, missingThreads, openChatLoading, next, fence, deliver, cache, dispatch]);
   const prefetching = useRef(0);
   useEffect(() => servePrefetch((threadId) => {
     const now = current.current;

@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { followedEndPad, TRANSCRIPT_GAP, transcriptEndPad } from "./composer-dock";
+import { followedEndPad, transcriptEndPad } from "./composer-dock";
 
 describe("transcriptEndPad", () => {
-  it("adds one gap-3 of black above the measured composer", () => {
-    expect(TRANSCRIPT_GAP).toBe("0.75rem");
+  it("adds a little space above the measured composer", () => {
     expect(transcriptEndPad(72)).toBe("calc(72px + 0.75rem)");
   });
 

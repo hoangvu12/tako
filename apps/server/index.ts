@@ -1,5 +1,6 @@
 // Import first: it reads a Cloud home's secrets off the launcher's pipe before any module can start a process.
 import "./engine-guard.ts"; import "./system-proxy.ts";
+import { TURN_IMAGE_MAX_COUNT } from "../../packages/shared/upload-limits.ts";
 import { wslPortShareWarning } from "./wsl-port-share.ts";
 import { resolveMentions } from "../../packages/shared/bot-mentions.ts";
 import { createGmailDrafts } from "./host/gmail-drafts.ts";
@@ -236,7 +237,7 @@ import { replaysTranscriptNatively } from "./runtime/capabilities.ts";
 import { buildRecoveryText, buildTurnContext, engineIsFresh } from "./turn-context.ts";
 import { createThreadContexts } from "./thread-context.ts";
 import { Handoffs, handedStateUsable, isContextMessage, recordHanded, renderUnseen, sessionStart, unseenMessages, withUnseenMessages, type ContextMessage } from "./delta-context.ts";
-import { engineRefusedImage, extractReplayImages, extractTurnImages, TURN_IMAGE_MAX_COUNT } from "./turn-images.ts"; import { withAttachedDocuments, withReplayedDocuments } from "./attached-documents.ts"; import { createReferences } from "./references.ts";
+import { engineRefusedImage, extractReplayImages, extractTurnImages } from "./turn-images.ts"; import { withAttachedDocuments, withReplayedDocuments } from "./attached-documents.ts"; import { createReferences } from "./references.ts";
 import { callTitleExcerpt } from "./thread-title.ts";
 import { generateThreadTitle, llmThreadTitlesEnabled } from "./thread-title-generate.ts";
 import { stallLimitMs, TurnWatchdog } from "./turn-watchdog.ts"; import { takeStartRecovery, wasDamagedAtStart } from "./message-db-recover.ts";

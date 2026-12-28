@@ -1,5 +1,5 @@
 import type { LocaleKey } from "@/locales";
-import type { WebhookAttempt } from "../../../../packages/shared/webhooks";
+import { MAX_PENDING_RUNS_LIMIT, type WebhookAttempt } from "../../../../packages/shared/webhooks";
 
 export type {
   WebhookTrigger,
@@ -14,16 +14,12 @@ export interface WebhookCredential {
   url: string;
 }
 
-/** Must match the server's DEFAULT_MAX_PENDING_RUNS. */
-export const WEBHOOK_DEFAULT_MAX_PENDING_RUNS = 3;
-export const WEBHOOK_MAX_PENDING_RUNS_LIMIT = 50;
-
 export function webhookMaxPendingRunsInput(text: string): number | null | undefined {
   const trimmed = text.trim();
   if (!trimmed) return null;
   if (!/^\d+$/.test(trimmed)) return undefined;
   const value = Number(trimmed);
-  return value >= 1 && value <= WEBHOOK_MAX_PENDING_RUNS_LIMIT ? value : undefined;
+  return value >= 1 && value <= MAX_PENDING_RUNS_LIMIT ? value : undefined;
 }
 
 export const RECENT_DELIVERIES = 5;

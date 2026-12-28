@@ -2,7 +2,7 @@ import { t } from "./i18n";
 import { ADVANCED_FEATURES, advancedFeatureOn, type AdvancedFeatureKey } from "../../../../packages/shared/advanced-features";
 
 export interface FeatureFlagConfig {
-  features?: { skillAuthoring?: boolean; showToolCalls?: boolean; advancedMode?: boolean; browser?: boolean; acpPlanLines?: boolean; threadSteps?: boolean; oneControlTool?: boolean; advancedSteps?: boolean; replySources?: boolean; advancedStopStep?: boolean; advancedStopInComposer?: boolean; advancedTrace?: boolean; advancedModelName?: boolean; advancedTurnUsage?: boolean; advancedTurnTiming?: boolean; llmThreadTitles?: boolean; quickUpdates?: boolean; compactIdleChats?: boolean; };
+  features?: { skillAuthoring?: boolean; showToolCalls?: boolean; advancedMode?: boolean; browser?: boolean; acpPlanLines?: boolean; threadSteps?: boolean; oneControlTool?: boolean; advancedSteps?: boolean; replySources?: boolean; advancedStopStep?: boolean; advancedStopInComposer?: boolean; advancedTrace?: boolean; advancedModelName?: boolean; advancedTurnUsage?: boolean; advancedTurnTiming?: boolean; quickUpdates?: boolean; compactIdleChats?: boolean; };
   browserEngine?: { kind: "engine" | "unavailable"; reason?: string; installable?: boolean; offered?: boolean; installing?: boolean; installError?: string };
 }
 
@@ -60,10 +60,6 @@ export function advancedFeature(config: FeatureFlagConfig | null | undefined, ke
 
 export function composerStopEnabled(config: FeatureFlagConfig | null | undefined): boolean {
   return advancedFeature(config, "advancedStopInComposer");
-}
-
-export function llmThreadTitlesEnabled(config: FeatureFlagConfig | null | undefined): boolean {
-  return config?.features?.llmThreadTitles !== false;
 }
 
 export function quickUpdatesEnabled(config: FeatureFlagConfig | null | undefined): boolean {

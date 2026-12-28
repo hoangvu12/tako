@@ -32,7 +32,6 @@ export const SAVED_NAMES = {
   "tako.frameMeter": "the person's choice",
   "tako.mobile.textSize": "the person's choice",
   "tako.mobile.haptics": "the person's choice",
-  "tako.mobile.liveActivity": "the person's choice",
   "tako.mobile.home.collapsedFolders": "the person's choice",
   "tako.mobile.connections.v1": "the person's choice",
   "tako.mobile.active.v1": "the person's choice",

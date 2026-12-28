@@ -8,7 +8,7 @@ import { ChevronRight } from "@/icons";
 import { Pressable } from "@/components/atoms/Pressable";
 import { MissingDevicesLine } from "@/components/molecules/MissingDevicesLine";
 import { Gone } from "@/components/molecules/EmptyNote";
-import { useRelativeNow } from "@/components/organisms/sidebar/SidebarThreadRow";
+import { useRelativeNow } from "@/lib/use-relative-now";
 import { JobRow } from "./JobRow";
 import { PageNotLoaded } from "@/components/molecules/LoadFailed";
 import { CardLabel, rowsCls } from "@/components/molecules/RowGroup";

@@ -175,7 +175,6 @@
   --color-bubble-user-ink: #f5f5f5;
   --color-success-ink: #072114;
   --color-scrollbar: #3d3d3d;
-  --color-tako-line: #f5f5f5;
   --shadow-float: 0 0 #0000;
 }
 
@@ -211,7 +210,6 @@
   --color-primary: var(--color-ink);
   --color-primary-ink: var(--color-app);
   --color-scrollbar: #3d3d3d;
-  --color-tako-line: #f5f5f5;
   --color-edge: #f5f5f50f;
   --font-sans: "Geist Variable", -apple-system, BlinkMacSystemFont,
     "Segoe UI", system-ui, sans-serif;
@@ -277,7 +275,6 @@
   --color-primary: var(--color-accent);
   --color-primary-ink: var(--color-accent-ink);
   --color-scrollbar: #c9c0ae;
-  --color-tako-line: #6b6559;
   --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
     Roboto, sans-serif;
   --radius-lg: 6px;
@@ -338,7 +335,6 @@
   --color-primary: var(--color-accent);
   --color-primary-ink: var(--color-accent-ink);
   --color-scrollbar: #3d3529;
-  --color-tako-line: #b0a696;
   --font-sans: "Geist Variable", -apple-system, BlinkMacSystemFont,
     "Segoe UI", system-ui, sans-serif;
   --radius-lg: 4px;
@@ -400,7 +396,6 @@
   --color-primary: var(--color-accent);
   --color-primary-ink: var(--color-accent-ink);
   --color-scrollbar: #a6b8b6;
-  --color-tako-line: #4d5c5b;
   --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
     Roboto, sans-serif;
   --radius-lg: 8px;
@@ -461,7 +456,6 @@
   --color-primary: var(--color-accent);
   --color-primary-ink: var(--color-accent-ink);
   --color-scrollbar: #464b54;
-  --color-tako-line: #b3b8c2;
   --font-sans: "Geist Variable", -apple-system, BlinkMacSystemFont,
     "Segoe UI", system-ui, sans-serif;
   --radius-lg: 6px;
@@ -523,7 +517,6 @@
   --color-primary: var(--color-accent);
   --color-primary-ink: var(--color-accent-ink);
   --color-scrollbar: #aeb6c0;
-  --color-tako-line: #59616c;
   --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
     Roboto, sans-serif;
   --radius-lg: 8px;
@@ -584,7 +577,6 @@
   --color-primary: var(--color-accent);
   --color-primary-ink: var(--color-accent-ink);
   --color-scrollbar: #4a414f;
-  --color-tako-line: #b9afbd;
   --font-sans: "Geist Variable", -apple-system, BlinkMacSystemFont,
     "Segoe UI", system-ui, sans-serif;
   --radius-lg: 8px;
@@ -648,7 +640,6 @@
   --color-primary: var(--color-ink);
   --color-primary-ink: var(--color-app);
   --color-scrollbar: #c4c4c4;
-  --color-tako-line: #5f5f5f;
   --font-sans: "Geist Variable", -apple-system, BlinkMacSystemFont,
     "Segoe UI", system-ui, sans-serif;
   --radius-xs: 2px;
@@ -717,7 +708,6 @@
   --color-primary: var(--color-ink);
   --color-primary-ink: var(--color-app);
   --color-scrollbar: #cccccc;
-  --color-tako-line: #5f5f5f;
   --font-sans: "Geist Variable", -apple-system, BlinkMacSystemFont,
     "Segoe UI", system-ui, sans-serif;
   --font-mono: "Geist Mono Variable", "SF Mono", SFMono-Regular, ui-monospace, Menlo,
@@ -785,7 +775,6 @@
   --color-primary: var(--color-ink);
   --color-primary-ink: var(--color-app);
   --color-scrollbar: #393939;
-  --color-tako-line: #f5f5f5;
   --color-edge: #f5f5f50f;
   --font-sans: "Geist Variable", -apple-system, BlinkMacSystemFont,
     "Segoe UI", system-ui, sans-serif;
@@ -853,7 +842,6 @@
   --color-primary: var(--color-accent);
   --color-primary-ink: var(--color-accent-ink);
   --color-scrollbar: #c3cdc6;
-  --color-tako-line: #5a675f;
   --font-sans: "Geist Variable", -apple-system, BlinkMacSystemFont,
     "Segoe UI", system-ui, sans-serif;
   --radius-lg: 10px;
@@ -915,7 +903,6 @@
   --color-primary: var(--color-accent);
   --color-primary-ink: var(--color-accent-ink);
   --color-scrollbar: #d0bfa6;
-  --color-tako-line: #6b625b;
   --font-sans: "Plus Jakarta Sans", ui-rounded, "SF Pro Rounded", "Geist Variable",
     -apple-system, system-ui, "Segoe UI", sans-serif;
   --radius-lg: 12px;
@@ -976,7 +963,6 @@
   --color-primary: var(--color-accent);
   --color-primary-ink: var(--color-accent-ink);
   --color-scrollbar: #3b3048;
-  --color-tako-line: #c2b3cc;
   --font-sans: "Geist Variable", -apple-system, BlinkMacSystemFont,
     "Segoe UI", system-ui, sans-serif;
   --radius-lg: 8px;

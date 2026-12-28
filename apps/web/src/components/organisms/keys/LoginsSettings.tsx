@@ -25,7 +25,7 @@ import { Menu, MenuTrigger } from "@/components/molecules/Menu";
 import { cn } from "@/lib/cn";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { siteIconUrl } from "@/lib/site-icon";
-import { useRelativeNow } from "@/components/organisms/sidebar/SidebarThreadRow";
+import { useRelativeNow } from "@/lib/use-relative-now";
 import { useSpot } from "@/components/molecules/settings-spot";
 import { NotRefreshed, LoadFailed, Waiting } from "@/components/molecules/LoadFailed";
 import { OnePasswordConnection } from "./OnePassword";

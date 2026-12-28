@@ -5,7 +5,6 @@ import { cn } from "@/lib/cn";
 import { busyOnRow } from "@/lib/bot-row";
 import { t } from "@/lib/i18n";
 import { waitLabel } from "@/lib/started-work";
-import { isArchived, orderedSidebarThreads } from "./SidebarThreadRow";
 import { apartThread } from "../../../../../../packages/shared/wire";
 
 export function sidebarBotActivityTasks(bot: Bot, queued: Record<string, unknown[]>, archivedApprovals = false): Array<Task & { queued: boolean }> {
@@ -16,7 +15,7 @@ export function sidebarBotActivityTasks(bot: Bot, queued: Record<string, unknown
   }];
   return tasks.map((task) => ({ ...task, queued: Boolean(queued[task.threadId]?.length) }))
     .filter((task) => !apartThread(task))
-    .filter((task) => !isArchived(task) || (archivedApprovals && task.activity === "waiting-on-you"))
+    .filter((task) => task.archivedAt === undefined || (archivedApprovals && task.activity === "waiting-on-you"))
     .filter((task) => task.activity === "waiting-on-you" || task.activity === "working" || task.busy || task.waitingForTeammates === true || task.queued || task.unread);
 }
 
@@ -41,12 +40,19 @@ export function attentionRowStatus(task: AttentionThread["task"]): { Icon: Glyph
   return { Icon, colorClass, label };
 }
 
+const attentionRank = (task: AttentionThread["task"]): number => {
+  if (task.activity === "waiting-on-you") return 0;
+  if (task.waitingForTeammates === true) return 2;
+  if (task.busy || task.activity === "working") return 1;
+  return task.queued ? 3 : 4;
+};
+
 export function crossBotAttentionThreads(bots: Bot[], queued: Record<string, unknown[]>): AttentionThread[] {
   const flat = bots
     .filter((bot) => !bot.hidden)
     .flatMap((bot) => sidebarBotActivityTasks(bot, queued, true)
       .map((task) => ({ ...task, botId: bot.id, botName: bot.name })));
-  return orderedSidebarThreads(flat, "").map(({ botId, botName, ...task }): AttentionThread => ({ botId, botName, task }));
+  return flat.toSorted((a, b) => attentionRank(a) - attentionRank(b)).map(({ botId, botName, ...task }): AttentionThread => ({ botId, botName, task }));
 }
 
 export function attentionByOwner(entries: readonly AttentionThread[]): AttentionThread[] {

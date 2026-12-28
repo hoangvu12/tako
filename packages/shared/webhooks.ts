@@ -2,6 +2,9 @@
  * snapshot and the `webhook` / `webhook.attempt` live frames. */
 import type { RoutineRunOn } from "./routines.ts";
 
+export const DEFAULT_MAX_PENDING_RUNS = 3;
+export const MAX_PENDING_RUNS_LIMIT = 50;
+
 export interface WebhookTrigger {
   id: string;
   endpointId: string;

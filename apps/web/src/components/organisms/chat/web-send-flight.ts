@@ -174,10 +174,6 @@ export function launchWebFlight(field: HTMLTextAreaElement): void {
   }, REFUSE_MS);
 }
 
-export function webFlightWaiting(): boolean {
-  return flights.some((flight) => !flight.targeted);
-}
-
 function remove(flight: Flight) {
   flight.stage.remove();
   const index = flights.indexOf(flight);

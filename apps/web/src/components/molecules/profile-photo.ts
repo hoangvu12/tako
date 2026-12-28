@@ -1,7 +1,7 @@
-import { IMAGE_MAX_BYTES, imageAttachmentFromFile, isImageFile } from "@/lib/composer-attachments";
+import { imageAttachmentFromFile, isImageFile } from "@/lib/composer-attachments";
 import type { LocaleKey } from "@/locales";
 import { AVATAR_FOCUS_CENTER, AVATAR_ZOOM_MIN, botAvatarUrlFromStoredPath, clampAvatarZoom } from "../../../../../packages/shared/bot-avatar";
-import { AVATAR_MAX_SIDE, AVATAR_MIN_SIDE } from "../../../../../packages/shared/upload-limits";
+import { AVATAR_MAX_SIDE, AVATAR_MIN_SIDE, IMAGE_MAX_BYTES } from "../../../../../packages/shared/upload-limits";
 
 /** What is stored is always this square, drawn fresh: the original's metadata (location, camera) never leaves the picker. */
 const PHOTO_STORED_SIDE = 512;

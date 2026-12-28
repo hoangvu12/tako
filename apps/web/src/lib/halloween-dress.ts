@@ -1,4 +1,3 @@
-import { useSyncExternalStore } from "react";
 import { COSTUME_FOR_COLOR, isHalloweenBody, type StoredBodyId } from "../../../../packages/shared/bot-body";
 import type { TakoColor } from "@/lib/mascot";
 import { savedChoice } from "./saved-choice";
@@ -14,12 +13,6 @@ const dressUp = savedChoice(HALLOWEEN_DRESS_KEY, (saved) => saved !== "0", (enab
 export const readDressUp = dressUp.read;
 export const setDressUp = dressUp.save;
 export const useDressUp = (): boolean => dressUp.useChoice();
-
-const readDressed = (): boolean => document.documentElement.dataset.skin === "halloween" && readDressUp();
-
-export function useHalloweenDressed(): boolean {
-  return useSyncExternalStore(dressUp.subscribe, readDressed, () => false);
-}
 
 export function wornBody(body: StoredBodyId | null | undefined, color: TakoColor, dressed: boolean): StoredBodyId | undefined {
   if (!dressed || isHalloweenBody(body)) return body ?? undefined;

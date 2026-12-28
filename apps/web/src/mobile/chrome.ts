@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useSyncExternalStore } from "react";
+import { createContext, useContext, useEffect, useRef } from "react";
 import { PlatformContext, type BarConfig, type MobileChrome } from "./platform";
 
 export function useChrome(): MobileChrome | null {
@@ -107,8 +107,7 @@ function watch(target: MobileChrome): () => void {
   observer.observe(document.body, { childList: true, subtree: true });
   window.addEventListener("resize", onResize);
   const stopPress = target.onBarPress((id) => top()?.press(id));
-  const stopPictures = target.onPictureTaken((key) => { taken.add(key); for (const listener of pictureListeners) listener(); });
-  return () => { observer.disconnect(); window.removeEventListener("resize", onResize); cancelAnimationFrame(frame); cancelAnimationFrame(homeBarMeasure); stopPress(); stopPictures(); };
+  return () => { observer.disconnect(); window.removeEventListener("resize", onResize); cancelAnimationFrame(frame); cancelAnimationFrame(homeBarMeasure); stopPress(); };
 }
 
 export function useNativeBar(rank: number, config: OwnerBar | null, handlers: Record<string, () => void>): boolean {
@@ -128,16 +127,6 @@ export function useNativeBar(rank: number, config: OwnerBar | null, handlers: Re
     return () => { owners.delete(owner); covered = isCovered(); publish(); };
   }, [target, rank, json]);
   return Boolean(target);
-}
-
-const taken = new Set<string>();
-const pictureListeners = new Set<() => void>();
-
-export function usePictureTaken(key: string): boolean {
-  return useSyncExternalStore(
-    (listener) => { pictureListeners.add(listener); return () => pictureListeners.delete(listener); },
-    () => taken.has(key),
-  );
 }
 
 export const sheetsUp = { count: 0, opening: 0, system: false };

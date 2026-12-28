@@ -21,15 +21,6 @@ export const EASE = {
   drop: [0.25, 1.15, 0.4, 1],
 } as const;
 
-export const GROK_DURATION = {
-  instant: 0.05,
-  fast: 0.1,
-  normal: 0.15,
-  slow: 0.2,
-  slower: 0.3,
-  drawer: 0.5,
-} as const;
-
 export const WIPE = { duration: 0.2, ease: EASE.out, pushFrom: "100%", popFrom: "-30%" } as const;
 
 export const PANEL_PUSH = { duration: 0.25, ease: EASE_OUT, pushFrom: "100%", under: "-25%" } as const;
@@ -65,8 +56,6 @@ export const DRAWER = {
 } as const;
 
 export const SPRING_SETTLE = { ...BENCHO.spring.settle, mass: 1 } as const;
-
-export const MSG_FADE = { duration: BENCHO.dur.fast, ease: EASE_OUT } as const;
 
 export const SWAP = swapMotion(DESKTOP_MOTION);
 

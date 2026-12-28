@@ -10,7 +10,7 @@ import { NotRefreshed } from "@/components/molecules/LoadFailed";
 import { NavRow, NoteRow } from "@/components/molecules/Row";
 import { Card, groupHeadCls } from "@/components/molecules/RowGroup";
 import { useSubPage } from "@/components/molecules/sub-page";
-import { useRelativeNow } from "@/components/organisms/sidebar/SidebarThreadRow";
+import { useRelativeNow } from "@/lib/use-relative-now";
 import { JobBadge } from "./JobBadge";
 import { dayOf, jobCount, lastUsedAt, placeOf, usedOn } from "./job-words";
 

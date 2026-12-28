@@ -5,7 +5,3 @@ export function voiceShortcut(event: Pick<KeyboardEvent, "metaKey" | "ctrlKey" |
   if (mac ? !event.metaKey || event.ctrlKey : !event.ctrlKey || event.metaKey) return false;
   return event.code === "KeyD" || event.key.toLowerCase() === "d";
 }
-
-export function voiceShortcutLabel(mac = isMacPlatform()): string {
-  return mac ? "⌘D" : "Ctrl+D";
-}
