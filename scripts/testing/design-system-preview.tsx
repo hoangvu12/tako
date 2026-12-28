@@ -3,19 +3,20 @@ import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { Badge } from "../../apps/web/src/components/atoms/Badge";
 import { BareField, BareTextArea } from "../../apps/web/src/components/atoms/BareField";
-import { Button, ButtonLink, MenuArrow, type ButtonLook } from "../../apps/web/src/components/atoms/Button";
+import { Button, ButtonLink, ButtonMark, MenuArrow, type ButtonLook } from "../../apps/web/src/components/atoms/Button";
 import { Checkbox, CheckboxMark, CheckboxRow } from "../../apps/web/src/components/atoms/Checkbox";
 import { ChoiceLabel } from "../../apps/web/src/components/atoms/ChoiceLabel";
 import { IconButton, IconLink, type IconButtonLook } from "../../apps/web/src/components/atoms/IconButton";
 import { Kbd } from "../../apps/web/src/components/atoms/Kbd";
 import { Meter } from "../../apps/web/src/components/atoms/Meter";
 import { PasswordField } from "../../apps/web/src/components/atoms/PasswordField";
+import { PickerPill } from "../../apps/web/src/components/atoms/PickerPill";
 import { Pressable } from "../../apps/web/src/components/atoms/Pressable";
 import { Progress } from "../../apps/web/src/components/atoms/Progress";
 import { Radio, RadioGroup, RadioMark, RadioRow } from "../../apps/web/src/components/atoms/Radio";
 import { SegmentedControl } from "../../apps/web/src/components/atoms/SegmentedControl";
 import { Separator } from "../../apps/web/src/components/atoms/Separator";
-import { Slider } from "../../apps/web/src/components/atoms/Slider";
+import { BareSlider, Slider } from "../../apps/web/src/components/atoms/Slider";
 import { Spinner } from "../../apps/web/src/components/atoms/Spinner";
 import { StatusDot } from "../../apps/web/src/components/atoms/StatusDot";
 import { Switch } from "../../apps/web/src/components/atoms/Switch";
@@ -25,6 +26,7 @@ import { TextButton, TextLink } from "../../apps/web/src/components/atoms/TextBu
 import { TextField } from "../../apps/web/src/components/atoms/TextField";
 import { RichTable } from "../../apps/web/src/components/molecules/RichTable";
 import { Dropdown, type DropdownOption } from "../../apps/web/src/components/molecules/Dropdown";
+import { FoldingList, FoldingRow } from "../../apps/web/src/components/molecules/FoldingList";
 import { Menu, MenuContextTrigger, menuGroups, MenuTrigger } from "../../apps/web/src/components/molecules/Menu";
 import { Popover } from "../../apps/web/src/components/molecules/Popover";
 import { TitleTooltips } from "../../apps/web/src/components/molecules/TitleTooltips";
@@ -109,6 +111,7 @@ const ICON_BUTTONS: { look: IconButtonLook; name: string; label: string; icon: R
   { look: "filled", name: "Filled", label: "Add", icon: <Plus size={16} /> },
   { look: "floating", name: "Floating", label: "Settings", icon: <Settings size={16} /> },
   { look: "primary", name: "Primary", label: "Add a bot", icon: <Plus size={16} /> },
+  { look: "danger", name: "Danger", label: "Hang up", icon: <X size={16} /> },
 ];
 const nothing = () => undefined;
 const percent = (value: number) => `${value}%`;
@@ -136,6 +139,7 @@ function Buttons({ allBusy }: { allBusy: boolean }) {
         <span className="flex"><Button size="card" look="primary" joinsMenu busy={allBusy}>Allow once</Button><MenuArrow label="More ways to allow" /></span>
         <Button size="card" look="primary" joinsMenu="later" busy={allBusy}>Allow once</Button>
       </Line>
+      <Line name="In a pressed row"><Pressable look="row" className="flex w-full max-w-80 items-center justify-between p-2 text-label"><span>Japanese</span><ButtonMark>Download</ButtonMark></Pressable></Line>
       <Line name="On a link"><ButtonLink href="https://example.com" icon={<Search />}>Open the page</ButtonLink></Line>
       <Line name="With icon">
         <Button size="row" icon={<Plus />} busy={allBusy}>New bot</Button>
@@ -350,6 +354,12 @@ function Fields() {
   );
 }
 
+const Wave = ({ played }: { played: number }) => (
+  <span aria-hidden="true" className="flex h-8 w-full items-center justify-between">
+    {Array.from({ length: 32 }, (_, bar) => <span key={bar} className={cn("w-0.5 rounded-full", bar * 100 < played * 32 ? "bg-ink" : "bg-ink/25")} style={{ height: `${30 + 70 * Math.abs(Math.sin(bar))}%` }} />)}
+  </span>
+);
+
 function Amounts() {
   const [volume, setVolume] = useState(60);
   const [effort, setEffort] = useState(2);
@@ -358,6 +368,7 @@ function Amounts() {
       <Line name="Slider"><Slider className="w-full max-w-80" label="Volume" value={volume} onValueChange={setVolume} valueText={percent} /></Line>
       <Line name="With stops"><Slider className="w-full max-w-80" label="Effort" min={0} max={4} dots={[0, 1, 2, 3, 4]} value={effort} onValueChange={setEffort} valueText={(at) => ["Lowest", "Low", "Medium", "High", "Highest"][at]!} /></Line>
       <Line name="Off"><Slider disabled className="w-full max-w-80" label="Effort" min={0} max={4} dots={[0, 1, 2, 3, 4]} value={2} onValueChange={nothing} valueText={String} /></Line>
+      <Line name="Without a look"><BareSlider className="w-full max-w-80" label="Place in the recording" max={100} step={1} value={volume} onValueChange={setVolume} valueText={percent}><Wave played={volume} /></BareSlider></Line>
       <Line name="Progress"><Progress className="w-full max-w-80" size="list" label="Uploading notes.pdf" value={40} /></Line>
       <Line name="Unknown"><Progress className="w-full max-w-80" size="list" label="Getting ready" value="unknown" /></Line>
       <Line name="Used up" className="max-w-80 flex-col items-stretch gap-2.5">
@@ -444,6 +455,29 @@ function Card() {
   );
 }
 
+const TRAINS = [{ id: "coast", name: "Coast line" }, { id: "coast/lisbon", name: "Lisbon", within: "coast" }, { id: "coast/porto", name: "Porto", within: "coast" }, { id: "night", name: "Night train" }];
+
+function Folding() {
+  const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState("coast/porto");
+  const [opened, setOpened] = useState<string[]>([]);
+  const anchor = useRef<HTMLButtonElement>(null);
+  const shown = TRAINS.filter(({ within }) => !within || opened.includes(within));
+  const fold = (id: string, opens: boolean) => setOpened(opens ? [id] : []);
+  const close = (refocus = true) => { setOpen(false); if (refocus) anchor.current?.focus(); };
+  return (
+    <>
+      <PickerPill ref={anchor} value={TRAINS.find(({ id }) => id === picked)!.name} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)} />
+      <Popover open={open} anchor={anchor} align="start" label="Train" initialFocus="[tabindex='0']" className="w-60" onClose={close}>
+        <FoldingList label="Train" rows={shown.map(({ id, within }) => ({ id, within, opens: id === "coast" }))} chosen={picked} open={opened} landsOn={null} onFold={fold}
+          onPress={(id) => { if (id === "coast") fold(id, !opened.includes(id)); else { setPicked(id); close(); } }} className="flex flex-col px-3.5 py-1.5 text-label">
+          {shown.map(({ id, name, within }) => <FoldingRow key={id} id={id} className={cn("flex h-9 items-center", within && "ps-4")}>{name}</FoldingRow>)}
+        </FoldingList>
+      </Popover>
+    </>
+  );
+}
+
 function Popups() {
   return (
     <Group title="Menus and cards">
@@ -452,6 +486,7 @@ function Popups() {
         <Menu label="Sorting" rows={SORT_ROWS} align="start" dense><MenuTrigger render={<Button>Sorting, dense</Button>} /></Menu>
         <Menu label="Held" rows={BOT_ROWS} align="start"><MenuContextTrigger render={<Button>Right click or hold</Button>} /></Menu>
         <Card />
+        <Folding />
       </Line>
       <Picks />
       <Line name="Messages">

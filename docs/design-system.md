@@ -27,7 +27,9 @@ A new part, look or size goes on that page.
 | `Button` | An action in words; `busy` shows a spinner, and with `busyLabel` a word ("Saving…") when the wait is worth naming. `opensOutside` ends it in the arrow that says the page opens outside Tako. `joinsMenu` is for one that ends in a menu's arrow (`MenuArrow`); `later` keeps the arrow's room where a menu may still come | `primary` (one per view), `secondary`, `quiet`, `danger` | `row` 28, `window` 32, `card` 36; `page` 44, the one next step of a whole phone page |
 | `MenuArrow` | The arrow beside a `Button` with `joinsMenu`: other ways to do the same thing. `label` names them | `primary` | `card` 36 |
 | `ButtonLink` | The same look on a link: a page to open, a file to save, a number to call | as `Button` | as `Button` |
-| `IconButton` | An action with an icon; `label` names it | `quiet`, `filled`, `floating`, `primary` | `tight` 24, `row` 28, `window` 32, `card` 36, `large` 40; `square` in rows and strips |
+| `ButtonMark` | Only the drawn button, in a whole row that is pressed | as `Button` | as `Button` |
+| `PickerPill` | The button that shows what is picked and opens a list to pick another; `mark` stands before the words | | one |
+| `IconButton` | An action with an icon; `label` names it. In a bar marked `data-raised` an open one is lighter | `quiet`, `filled`, `floating`, `primary`, `danger` | `tight` 24, `row` 28, `window` 32, `card` 36, `large` 40; `square` in rows and strips |
 | `IconLink` | The same look on a link with only an icon: a file to save, a page to open; `label` names it | as `IconButton` | as `IconButton` |
 | `TextButton` | A small action inside text | `quiet`, `accent`, `danger` | `small` 12, `label` 13, `inline` as the words around it |
 | `TextLink` | A link inside text, underlined: a page that opens in the browser | | the words around it |
@@ -45,6 +47,7 @@ A new part, look or size goes on that page.
 | `BareField`, `BareTextArea` | Text typed in place, without a box: a name in a heading, a search inside a bar, a sentence in a card | | its place |
 | `TextArea` | Several lines; `grows` with them | `wrong` | `window`, `card` |
 | `Slider` | An amount to drag; `dots` mark stops | `tint` | one |
+| `BareSlider` | A place to drag to along a picture of its own, such as a recording's wave | | its content |
 | `Progress` | Work under way, or `"unknown"` | tones | `thin`, `list` |
 | `Meter` | How much is used up | tones | `thin`, `list` |
 | `Badge`, `StatusDot` | A state in a word, a state as a dot | tones | dot: `small`, `large` |
@@ -62,6 +65,7 @@ In `molecules/`. Each opens above everything else on the page, stays inside the 
 | `SharedMenu` | One menu for many rows of a list: the row that opens it says what it is about |
 | `Dropdown` | One of several values, with groups, notes, previews and `search`; `look`: `pill`, `field`, `bare`. The phone apps draw their own list |
 | `Popover` | A small card at a button, with anything in it |
+| `FoldingList`, `FoldingRow` | A list to pick from whose rows can open to rows of their own; `landsOn` is the row that takes the focus |
 | `say`, `sayWithUndo` | A passing message; one of the same `kind` replaces the last. `<Toast>` shows one for as long as a part is on the page |
 | `title=` | Hover text, on any element |
 

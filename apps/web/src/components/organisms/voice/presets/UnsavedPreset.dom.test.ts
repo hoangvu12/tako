@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import type { VoiceParts, VoicePresets, WirePreset } from "../../../../../../../packages/shared/voice-presets";
 import type { VoiceServiceStatus, VoiceSettings } from "../../../../../../../packages/shared/voice-services";
+import type { CardSealKey } from "../../../../../../../packages/shared/saved-secrets";
 import { setLocale } from "@/lib/i18n";
 import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { StoreProvider, useStore, type Action } from "@/state/store";
@@ -13,6 +14,9 @@ import { SettingsModal } from "@/components/organisms/settings/SettingsModal";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
 
+const SERVER_SEALER: string = "../../../../../../server/card-seal.ts";
+const { createCardSealer } = await import(/* @vite-ignore */ SERVER_SEALER) as { createCardSealer(): { publicKey(): CardSealKey } };
+const sealer = createCardSealer();
 const MB = 1_000_000;
 const VOICE: VoiceSettings = { callService: null, dictationHears: null, dictationThrough: null, language: "auto", readTypedReplies: true, idleMinutes: 5, models: {}, pause: "normal", words: [], ownServerUrl: "", ownServerModel: "", elevenLabsAgent: null, speaks: null };
 
@@ -51,6 +55,8 @@ let refusesToSaveWith: string | null;
 let letTheSaveThrough: (() => void) | null;
 let holdsTheSave: boolean;
 let onThisComputerNeeds: WirePreset["needs"];
+let elevenLabsHasItsKey: boolean;
+let theKeyArrived: () => void;
 
 const presetsNow = (): VoicePresets => ({ inUse, dictation: { offers: [], now: null }, builtIn: [DEEPGRAM, { ...COMPUTER, needs: onThisComputerNeeds }], own });
 
@@ -59,7 +65,7 @@ async function answer(path: string, init?: RequestInit): Promise<Response> {
   if (path === "/api/voice/presets" && method === "POST") {
     const sent = JSON.parse(String(init!.body)) as { name: string; parts: WirePreset["parts"] };
     if (refusesToSaveWith) return Response.json({ error: refusesToSaveWith }, { status: 400 });
-    if (holdsTheSave) await new Promise<void>((through) => { letTheSaveThrough = through; });
+    if (holdsTheSave) await new Promise<void>((through) => { const others = letTheSaveThrough; letTheSaveThrough = () => { others?.(); through(); }; });
     added.push(sent);
     const saved: WirePreset = { id: `own-${own.length + 1}`, name: sent.name, parts: sent.parts, runs: "in-tako", models: { hears: "Nova-3", thinks: "Claude Haiku 5.5", speaks: "Kokoro" }, needs: [] };
     own = [...own, saved];
@@ -72,7 +78,13 @@ async function answer(path: string, init?: RequestInit): Promise<Response> {
   }
   if (path === "/api/voice/presets") return Response.json(presetsNow());
   if (path === "/api/voice/parts") return Response.json(OFFERS);
-  if (path === "/api/voice/services") return Response.json({ services: [service("deepgram", true), service("elevenlabs", false)] });
+  if (path === "/api/voice/services") return Response.json({ services: [service("deepgram", true), service("elevenlabs", elevenLabsHasItsKey)] });
+  if (path === "/api/seal-key") return Response.json({ sealKey: sealer.publicKey() });
+  if (path === "/api/voice/services/elevenlabs/check") return Response.json({ ok: true });
+  if (path === "/api/config" && method === "PUT") {
+    elevenLabsHasItsKey = true;
+    theKeyArrived();
+  }
   if (path === "/api/voice/local") return Response.json({ available: true, size: 185 * MB, model: { phase: "ready" }, models: [], program: { bytes: 0 }, speeds: { kind: "words" }, voices: [], defaultVoice: "" });
   if (path === "/api/config") return Response.json({ voice: VOICE });
   if (path === "/api/auth/session") return Response.json({ kind: "loopback" });
@@ -112,6 +124,7 @@ function Settings() {
 beforeEach(async () => {
   forgetAnswers();
   setLocale("en");
+  elevenLabsHasItsKey = false;
   [own, added, inUse, refusesCallsWith, refusesToSaveWith, letTheSaveThrough, holdsTheSave, onThisComputerNeeds] = [[], [], null, null, null, null, false, []];
   vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input, init) => answer(String(input), init)));
   root = createRoot(document.body.appendChild(document.createElement("div")));
@@ -249,11 +262,25 @@ describe("a built-in preset that was changed", () => {
     holdsTheSave = true;
     await changeOnThisComputer();
     await press(find("[data-voice-draft-save]"));
-    expect(find<HTMLButtonElement>("[data-voice-draft-save]")!.disabled).toBe(true);
+    await press(find("[data-voice-draft-save]"));
     expect(find('[data-voice-part="speaks"]')!.closest("[inert]")).not.toBeNull();
     await act(async () => letTheSaveThrough!());
     await settle();
     expect(added).toHaveLength(1);
+  });
+
+  it("does not ask to save or discard it when a key it lacks is added on its page", async () => {
+    await changeOnThisComputer();
+    await pick("hears", "elevenlabs");
+    await press(find('[data-voice-part-add-key="elevenlabs"]'));
+    await type(find<HTMLInputElement>('[data-voice-key="elevenlabs"] input')!, "stand-in-key-not-real");
+    const arrived = new Promise<void>((resolve) => { theKeyArrived = resolve; });
+    await press(find("[data-voice-key-save]"));
+    await act(async () => arrived);
+    await settle();
+    expect(find("[data-voice-key-saved]")).not.toBeNull();
+    expect(nameField()!.value).toBe("On this computer with Scribe");
+    expect(saveFirst()).toBeUndefined();
   });
 
   it("saves a mix whose voice is still downloading, and shows what is left on its row", async () => {

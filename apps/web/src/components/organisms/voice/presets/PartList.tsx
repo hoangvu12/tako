@@ -1,4 +1,4 @@
-import { useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import type { WirePreset } from "../../../../../../../packages/shared/voice-presets";
 import { Check, HardDrive, Monitor, Phone, Smartphone } from "@/icons/index";
@@ -8,7 +8,11 @@ import { friendlyError } from "@/lib/plain-error";
 import { phoneApp } from "@/lib/store-app";
 import { settingsAsSavedNow } from "@/state/server-data/voice";
 import { useStore } from "@/state/store";
+import { Button, ButtonMark } from "@/components/atoms/Button";
 import { Icon } from "@/components/atoms/icons/Icon";
+import { PickerPill } from "@/components/atoms/PickerPill";
+import { Progress } from "@/components/atoms/Progress";
+import { FoldingList, FoldingRow } from "@/components/molecules/FoldingList";
 import { rowCls, rowEndCls, RowText, useSubPage } from "@/components/molecules/ListRows";
 import { SettingRow } from "@/components/molecules/SettingsPrimitives";
 import { Popover } from "@/components/molecules/Popover";
@@ -20,11 +24,11 @@ import { servicePage } from "../choose/VoicePages";
 import { languagesIn } from "./hearing-languages";
 import type { MixOnTheWire } from "./HearsRow";
 import {
-  ALL_FOLDED, downloadWhatItMisses, fileToDownloadFor, forgetItWasRemoved, forgetThinkingThatLeft, idOf, isPicked, isSamePick, missesOnlyTheProgram, modelOnThisComputer, offersAsOnThisComputerNow, pickOf, programItMisses, readEveryModel, readsItsModelsWhenOpened,
+  ALL_FOLDED, downloadWhatItMisses, fileToDownloadFor, forgetItWasRemoved, forgetThinkingThatLeft, idOf, isPicked, isSamePick, missesOnlyTheProgram, modelOnThisComputer, offersAsOnThisComputerNow, openerOf, pickOf, programItMisses, readEveryModel, readsItsModelsWhenOpened,
   rowsOf, savePart, wasRemovedByThePerson,
   type ListedPart, type ListedRow, type Offer, type PartPick, type Picked, type ReadFromServices, type Unfolded,
 } from "./part-list";
-import { BUTTON_BESIDE_A_PILL, CalmUntilInUse, DownloadsWithThePagesOwnButton, PartRow, PartSize, partTitle, type AddKey } from "./PartRow";
+import { CalmUntilInUse, DownloadsWithThePagesOwnButton, PartRow, PartSize, partTitle, type AddKey } from "./PartRow";
 
 const PHONE_WIDTH = 640;
 const TALLEST = 460;
@@ -33,17 +37,15 @@ const ROWS_IN_VIEW_WHEN_ONE_OPENS = 3;
 const SAME_AS_CALLS = "same-as-calls";
 const THIS_PHONE = "this-phone";
 
-const COLUMNS = "grid grid-cols-[24px_minmax(0,1fr)_auto_auto_12px] gap-x-2.5";
-const ROW = cn(
-  "relative col-span-full grid min-h-[36px] shrink-0 cursor-pointer select-none grid-cols-subgrid items-center py-1.5 outline-none",
-  "before:pointer-events-none before:absolute before:inset-y-0 before:-inset-x-2 before:rounded-[10px] before:content-[''] data-highlighted:before:bg-ink/[0.06]",
-);
+const COLUMNS = "grid auto-rows-max grid-cols-[24px_minmax(0,1fr)_auto_auto_12px] gap-x-2.5";
+const ROW = "col-span-full grid min-h-9 shrink-0 grid-cols-subgrid items-center py-1.5 touch:min-h-11";
+const HOLDS_A_BUTTON: readonly ListedRow["kind"][] = ["on-computer", "language-file", "language"];
 const OWN_SERVER: ServiceId = "own-server";
 const FADE_OVER_ITS_LAST_ROW = "pointer-events-none sticky -bottom-1.5 z-10 col-span-full -mx-3.5 -mt-9 h-9 rounded-b-2xl bg-linear-to-t from-menu to-transparent";
 const AT_THE_END = "relative justify-self-end whitespace-nowrap text-ink-secondary";
 
-const IN_ROW_BUTTON = "ui-button ui-button-pill relative h-6 min-h-6 justify-self-end px-2.5 text-[12px] leading-4";
-const DownloadPill = ({ children }: { children: string }) => <span data-voice-part-list-download="" className={IN_ROW_BUTTON}>{children}</span>;
+const DownloadPill = ({ children }: { children: string }) => <ButtonMark data-voice-part-list-download="" className="justify-self-end">{children}</ButtonMark>;
+const Tick = () => <Check size={14} className="relative col-start-5 shrink-0 justify-self-end text-accent" aria-hidden="true" />;
 const Chevron = ({ open, dimmed = false }: { open: boolean; dimmed?: boolean }) => <Icon name={open ? "chevron-down" : "chevron-right"} size={10} className={cn("shrink-0 text-ink-secondary", dimmed && "opacity-50")} />;
 
 function OnComputerState({ model }: { model: Extract<ListedRow, { kind: "on-computer" }>["model"] }) {
@@ -55,14 +57,13 @@ function OnComputerState({ model }: { model: Extract<ListedRow, { kind: "on-comp
 
 function LanguageFileState({ state: { phase } }: Pick<ModelOnThisComputer, "state">) {
   if (phase === "ready") return <span className={AT_THE_END}>{t("voice.local.downloaded")}</span>;
-  if (phase === "downloading") return <span data-voice-part-list-cancel="" className={IN_ROW_BUTTON}>{t("voice.key.cancel")}</span>;
+  if (phase === "downloading") return <ButtonMark data-voice-part-list-cancel="" className="justify-self-end">{t("voice.key.cancel")}</ButtonMark>;
   return <DownloadPill>{t(phase === "failed" ? "voice.parts.tryAgain" : "voice.parts.resume")}</DownloadPill>;
 }
 
 const opensOf = (row: ListedRow): boolean => row.kind === "add-language" || ((row.kind === "service" || row.kind === "on-computer") && row.opens);
 const isOpen = (row: ListedRow): boolean => "open" in row && row.open;
-const isWithin = (row: ListedRow, opener: string): boolean => idOf(row) === opener || idOf(row).startsWith(`${opener}/`);
-const isStrayClick = (row: ListedRow, on: EventTarget): boolean => row.kind === "language-file" && row.file.state.phase === "downloading" && !(on instanceof Element && on.closest("[data-voice-part-list-cancel]"));
+const isStrayClick = (row: ListedRow, on: EventTarget | null): boolean => on !== null && row.kind === "language-file" && row.file.state.phase === "downloading" && !(on instanceof Element && on.closest("[data-voice-part-list-cancel]"));
 
 function RowBody({ row, reading }: { row: ListedRow; reading: boolean }) {
   if (row.kind === "on-computer") {
@@ -142,24 +143,24 @@ const GOES_ON_BELOW_PX = 4;
 
 function placeInsideItsWindow(anchor: Element): { side: "top" | "bottom"; maxHeight: number } {
   const box = anchor.getBoundingClientRect();
-  const settings = anchor.closest('[role="dialog"]')?.getBoundingClientRect();
+  const settings = anchor.closest("[aria-modal=true]")?.getBoundingClientRect();
   const below = Math.min(window.innerHeight, settings?.bottom ?? Infinity) - box.bottom - POPUP_GAP - POPUP_EDGE;
   const above = box.top - Math.max(0, settings?.top ?? 0) - POPUP_GAP - POPUP_EDGE;
   const side = below < ROOM_FOR_A_FEW_ROWS && above > below ? "top" : "bottom";
   return { side, maxHeight: Math.min(TALLEST, side === "top" ? above : below) };
 }
 
-function RowsInView({ rows, active, domId, children }: { rows: readonly ListedRow[]; active: string | null; domId: (rowId: string) => string; children: ReactNode }) {
+function RowsInView({ rows, landsOn, children }: { rows: readonly ListedRow[]; landsOn: string | null; children: ReactNode }) {
   const end = useRef<HTMLDivElement>(null);
   const [goesOnBelow, setGoesOnBelow] = useState(false);
-  const opener = rows.find((row) => idOf(row) === active && isOpen(row));
-  const itsRows = opener ? rows.filter((row) => row !== opener && isWithin(row, idOf(opener))) : [];
+  const opener = rows.find((row) => idOf(row) === landsOn && isOpen(row));
+  const itsRows = opener ? rows.filter((row) => idOf(row).startsWith(`${idOf(opener)}/`)) : [];
   const lastToShow = itsRows[Math.min(ROWS_IN_VIEW_WHEN_ONE_OPENS, itsRows.length) - 1];
-  const toShow = [lastToShow && domId(idOf(lastToShow)), active === null ? undefined : domId(active)].filter((one) => one !== undefined).join(" ");
+  const toShow = [...(lastToShow ? [idOf(lastToShow)] : []), ...(landsOn === null ? [] : [landsOn])].join(" ");
   useEffect(() => {
     const list = end.current!.parentElement!;
-    for (const id of toShow.split(" ").filter(Boolean)) {
-      const row = document.getElementById(id);
+    for (const id of toShow.split(" ")) {
+      const row = [...list.querySelectorAll<HTMLElement>("[data-voice-part-list-row]")].find((one) => one.dataset.voicePartListRow === id);
       if (!row) continue;
       const box = list.getBoundingClientRect();
       const above = row.previousElementSibling, heading = above?.hasAttribute("data-voice-part-list-heading") ? above : row;
@@ -179,6 +180,7 @@ function RowsInView({ rows, active, domId, children }: { rows: readonly ListedRo
     </>
   );
 }
+
 const NOTHING_READ: ReadFromServices = { models: {}, unread: [] };
 
 export interface FollowsCalls { picked: boolean; hears: string | undefined; onPick(): void }
@@ -201,7 +203,7 @@ export function PartList({ part, title, offers, picked, mark, value, followsCall
   const [unfolded, setUnfolded] = useState<Unfolded>(ALL_FOLDED);
   const [read, setRead] = useState(NOTHING_READ);
   const [reading, setReading] = useState<ServiceId | null>(null);
-  const [activeId, setActiveId] = useState<string | null>(null);
+  const [landsOn, setLandsOn] = useState<string | null>(null);
   const [place, setPlace] = useState<ReturnType<typeof placeInsideItsWindow>>({ side: "bottom", maxHeight: TALLEST });
   const trigger = useRef<HTMLButtonElement>(null);
   const anchor = useRef<Element>(null);
@@ -210,11 +212,10 @@ export function PartList({ part, title, offers, picked, mark, value, followsCall
   const files = useModelsOnThisComputer(), here = { files, locale: activeLocale(), canDownload: languageFiles !== undefined };
   const { onComputer, services } = rowsOf(offers, picked, unfolded, read, here);
   const rows = [...onComputer, ...services];
-  const ids = [...(followsCalls ? [SAME_AS_CALLS] : []), ...(thisPhone ? [THIS_PHONE] : []), ...rows.map(idOf)];
   const followsCallsNow = Boolean(followsCalls?.picked) && !thisPhone?.picked;
-  const active = activeId === null ? -1 : ids.indexOf(activeId);
-  const domId = (rowId: string) => `${id}-${rowId}`;
   const isPickedHere = (row: ListedRow) => !followsCalls?.picked && !thisPhone?.picked && isPicked(row, picked);
+  const pickedRow = rows.find(isPickedHere);
+  const chosen = thisPhone?.picked ? THIS_PHONE : followsCallsNow ? SAME_AS_CALLS : pickedRow ? idOf(pickedRow) : null;
 
   const close = (refocus = true) => {
     setOpen(false);
@@ -224,7 +225,7 @@ export function PartList({ part, title, offers, picked, mark, value, followsCall
     setUnfolded(ALL_FOLDED);
     const closed = rowsOf(offers, picked, ALL_FOLDED, read, here);
     const first = [...closed.onComputer, ...closed.services].find(isPickedHere) ?? (followsCalls ? undefined : closed.onComputer[0] ?? closed.services[0]);
-    setActiveId(thisPhone?.picked ? THIS_PHONE : first ? idOf(first) : followsCalls ? SAME_AS_CALLS : null);
+    setLandsOn(thisPhone?.picked ? THIS_PHONE : first ? idOf(first) : followsCalls ? SAME_AS_CALLS : null);
     anchor.current = (window.innerWidth < PHONE_WIDTH ? trigger.current!.closest("[data-setting-row]") : null) ?? trigger.current!;
     setPlace(placeInsideItsWindow(anchor.current));
     setOpen(true);
@@ -240,22 +241,22 @@ export function PartList({ part, title, offers, picked, mark, value, followsCall
   };
   const unfoldModel = (row: ListedRow) => {
     setUnfolded({ row: idOf(row), addsLanguage: false });
-    setActiveId(idOf(row));
+    setLandsOn(idOf(row));
   };
   const unfoldService = (offer: Offer) => {
     const toOpen = { row: offer.from, addsLanguage: false };
     setUnfolded(toOpen);
     const pickedHere = rowsOf(offers, picked, toOpen, read, here).services.find((row) => row.kind === "service-model" && isPicked(row, picked));
-    setActiveId(pickedHere ? idOf(pickedHere) : offer.from);
+    setLandsOn(pickedHere ? idOf(pickedHere) : offer.from);
     if (readsItsModelsWhenOpened(offer) && !read.models[offer.from]) void readModelsOf(offer);
   };
   const fold = () => {
-    setActiveId(unfolded.row);
+    setLandsOn(unfolded.row);
     setUnfolded(ALL_FOLDED);
   };
   const foldOrUnfoldLanguages = (row: ListedRow, addsLanguage: boolean) => {
     setUnfolded({ ...unfolded, addsLanguage });
-    setActiveId(idOf(row));
+    setLandsOn(idOf(row));
   };
   const useFile = ({ id: file, state }: ModelOnThisComputer) => {
     if (state.phase === "downloading") languageFiles?.cancel(file);
@@ -264,10 +265,9 @@ export function PartList({ part, title, offers, picked, mark, value, followsCall
   const addLanguage = ({ offer, model, language: { file } }: Extract<ListedRow, { kind: "language" }>) => {
     languageFiles?.download(file.id);
     setUnfolded({ ...unfolded, addsLanguage: false });
-    setActiveId(idOf({ kind: "language-file", offer, model, file }));
+    setLandsOn(idOf({ kind: "language-file", offer, model, file }));
   };
-  const choose = (row: ListedRow | undefined) => {
-    if (!row) return;
+  const choose = (row: ListedRow) => {
     if (row.kind === "unread") return void readModelsOf(row.offer);
     if (row.kind === "service" && (row.opens || row.open)) return row.open ? fold() : unfoldService(row.offer);
     if (row.kind === "language-file") return useFile(row.file);
@@ -288,50 +288,34 @@ export function PartList({ part, title, offers, picked, mark, value, followsCall
     close();
     if (thisPhone && !thisPhone.picked) thisPhone.onPick();
   };
-  const besideTheList = (rowId: string, isPickedOne: boolean, pickIt: () => void, icon: ReactNode, name: string, says: string | undefined) => (
-    <div id={domId(rowId)} role="treeitem" aria-level={1} aria-selected={isPickedOne} data-voice-part-list-row={rowId} data-highlighted={activeId === rowId ? "" : undefined}
-      onPointerMove={() => setActiveId(rowId)} onClick={pickIt} className={ROW}>
+  const press = (rowId: string, pointedAt: EventTarget | null) => {
+    if (rowId === SAME_AS_CALLS) return follow();
+    if (rowId === THIS_PHONE) return hearOnThisPhone();
+    const row = rows.find((one) => idOf(one) === rowId);
+    if (row && !isStrayClick(row, pointedAt)) choose(row);
+  };
+  const foldOrUnfold = (rowId: string, opens: boolean) => {
+    const row = rows.find((one) => idOf(one) === rowId);
+    if (row?.kind === "add-language") foldOrUnfoldLanguages(row, opens);
+    else if (!opens) fold();
+    else if (row?.kind === "service") unfoldService(row.offer);
+    else if (row) unfoldModel(row);
+  };
+  const besideTheList = (rowId: string, icon: ReactNode, name: string, says: string | undefined) => (
+    <FoldingRow id={rowId} data-voice-part-list-row={rowId} className={ROW} end={chosen === rowId && <Tick />}>
       <span className="relative flex size-6 items-center justify-center text-ink-secondary">{icon}</span>
       <span className="relative col-span-3 flex min-w-0 items-center gap-x-2 max-sm:flex-wrap">
         <span className="shrink-0">{name}</span>
         <span data-voice-part-list-model="" className="min-w-0 truncate text-ink-secondary">{says}</span>
       </span>
-      {isPickedOne && <Check size={14} className="relative col-start-5 shrink-0 justify-self-end text-accent" aria-hidden="true" />}
-    </div>
+    </FoldingRow>
   );
-
-  const moveTo = (index: number) => { const next = ids[(index + ids.length) % ids.length]; if (next !== undefined) setActiveId(next); };
-  const onKeyDown = (event: KeyboardEvent) => {
-    const row = rows.find((one) => idOf(one) === activeId);
-    const handled = () => { event.preventDefault(); event.stopPropagation(); };
-    if (event.key === "Escape") { handled(); close(); }
-    else if (event.key === "Tab") close();
-    else if (event.key === "ArrowDown") { handled(); moveTo(active + 1); }
-    else if (event.key === "ArrowUp") { handled(); moveTo(active - 1); }
-    else if (event.key === "Home") { handled(); moveTo(0); }
-    else if (event.key === "End") { handled(); moveTo(ids.length - 1); }
-    else if (event.key === "Enter" || event.key === " ") { handled(); if (activeId === SAME_AS_CALLS) follow(); else if (activeId === THIS_PHONE) hearOnThisPhone(); else choose(row); }
-    else if (event.key === "ArrowRight" && row && opensOf(row)) { handled(); if (isOpen(row)) moveTo(active + 1); else if (row.kind === "service") unfoldService(row.offer); else if (row.kind === "add-language") foldOrUnfoldLanguages(row, true); else unfoldModel(row); }
-    else if (event.key === "ArrowLeft" && row && unfolded.row && isWithin(row, unfolded.row)) {
-      handled();
-      const adding = rows.find((one) => one.kind === "add-language" && one.open && isWithin(row, idOf(one)));
-      if (adding) foldOrUnfoldLanguages(adding, false); else fold();
-    }
-  };
-
-  const shown = (row: ListedRow) => {
-    const pickedHere = isPickedHere(row);
-    return (
-      <div key={idOf(row)} id={domId(idOf(row))} role="treeitem" aria-level={row.kind === "service" || row.kind === "on-computer" ? 1 : row.kind === "language" ? 3 : 2} aria-selected={pickedHere}
-        aria-expanded={opensOf(row) ? isOpen(row) : undefined} aria-busy={(row.kind === "service" && reading === row.offer.from) || undefined}
-        data-voice-part-list-row={idOf(row)} data-highlighted={idOf(row) === activeId ? "" : undefined}
-        onPointerMove={() => setActiveId(idOf(row))} onClick={(event) => { if (!isStrayClick(row, event.target)) choose(row); }}
-        className={cn(ROW, row.kind === "on-computer" && "min-h-[42px] py-1")}>
-        <RowBody row={row} reading={reading === row.offer.from} />
-        {pickedHere && <Check size={14} className="relative col-start-5 shrink-0 justify-self-end text-accent" aria-hidden="true" />}
-      </div>
-    );
-  };
+  const shown = (row: ListedRow) => (
+    <FoldingRow key={idOf(row)} id={idOf(row)} data-voice-part-list-row={idOf(row)} busy={row.kind === "service" && reading === row.offer.from}
+      className={cn(ROW, HOLDS_A_BUTTON.includes(row.kind) && "py-1", row.kind === "on-computer" && "min-h-[42px]")} end={chosen === idOf(row) && <Tick />}>
+      <RowBody row={row} reading={reading === row.offer.from} />
+    </FoldingRow>
+  );
   const group = (name: string, heading: string, its: readonly ListedRow[]) => its.length > 0 && (
     <div role="group" aria-labelledby={`${id}-${name}`} className="contents">
       <div id={`${id}-${name}`} data-voice-part-list-heading="" className="col-span-full flex h-7 shrink-0 items-center px-0.5 text-[12px] leading-4 text-ink-tertiary">{heading}</div>
@@ -341,29 +325,21 @@ export function PartList({ part, title, offers, picked, mark, value, followsCall
 
   return (
     <>
-      <button ref={trigger} type="button" aria-label={`${title}: ${value}`} aria-haspopup="tree" aria-expanded={open} aria-controls={open ? `${id}-list` : undefined}
-        data-voice-part-list={part}
-        onMouseDown={(event) => { if (event.button === 0) event.preventDefault(); }}
+      <PickerPill ref={trigger} mark={mark} value={value} aria-label={`${title}: ${value}`} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? id : undefined} data-voice-part-list={part}
         onClick={() => (open ? close() : show())}
-        onKeyDown={(event) => { if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); show(); } }}
-        className={cn(
-          "group inline-flex h-7 min-w-0 max-w-[240px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-ink/[0.06] py-1 pl-2 pr-2 text-[13px] leading-[18px] tracking-[-0.08px] text-ink",
-          "[transition:color_100ms_ease,background-color_100ms_ease] hover:bg-ink/[0.09] aria-expanded:bg-ink/[0.09]",
-          "outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus",
-        )}>
-        {mark}
-        <span className="min-w-0 flex-1 truncate text-start">{value}</span>
-        <Icon name="chevron-down" size={10} className="shrink-0 text-ink/[0.66] transition-[rotate] duration-150 ease-out group-aria-expanded:rotate-180 group-aria-expanded:text-ink motion-reduce:transition-none" />
-      </button>
-      <Popover open={open} onClose={close} anchor={anchor} alsoInside={trigger} label={title} role="tree" id={`${id}-list`} side={place.side} style={{ maxHeight: place.maxHeight }}
-        aria-activedescendant={active >= 0 ? domId(ids[active]!) : undefined} data-voice-part-list-open={part} initialFocus="content" onKeyDown={onKeyDown}
-        className={cn(COLUMNS, "w-[440px] max-w-[calc(100vw-16px)] content-start gap-y-0.5 overflow-y-auto rounded-2xl px-3.5 py-1.5 text-[13px] leading-[18px] tracking-[-0.08px] text-ink [scrollbar-width:none]")}>
-        <RowsInView rows={rows} active={activeId} domId={domId}>
-          {followsCalls && besideTheList(SAME_AS_CALLS, followsCallsNow, follow, <Phone size={14} aria-hidden="true" />, t("voice.dictation.sameAsCalls"), followsCalls.hears)}
-          {thisPhone && besideTheList(THIS_PHONE, thisPhone.picked, hearOnThisPhone, <Smartphone size={14} aria-hidden="true" />, t("mobile.settings.phone"), t("dictation.thisPhone.hint"))}
-          {group("on-computer", t("voice.local.name"), onComputer)}
-          {group("services", t("voice.settings.services"), services)}
-        </RowsInView>
+        onKeyDown={(event) => { if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); show(); } }} />
+      <Popover open={open} onClose={close} anchor={anchor} alsoInside={trigger} label={title} id={id} side={place.side} style={{ maxHeight: place.maxHeight }}
+        data-voice-part-list-open={part} initialFocus="[tabindex='0']" className="w-[440px] max-w-[calc(100vw-16px)] rounded-2xl">
+        <FoldingList label={title} rows={[...(followsCalls ? [SAME_AS_CALLS] : []), ...(thisPhone ? [THIS_PHONE] : [])].map((rowId) => ({ id: rowId, opens: false })).concat(rows.map((row) => ({ id: idOf(row), opens: opensOf(row), within: openerOf(row) })))}
+          chosen={chosen} open={rows.filter(isOpen).map(idOf)} landsOn={landsOn} onPress={press} onFold={foldOrUnfold}
+          className={cn(COLUMNS, "min-h-0 content-start gap-y-0.5 overflow-y-auto px-3.5 py-1.5 text-[13px] leading-[18px] tracking-[-0.08px] text-ink [scrollbar-width:none]")}>
+          <RowsInView rows={rows} landsOn={landsOn}>
+            {followsCalls && besideTheList(SAME_AS_CALLS, <Phone size={14} aria-hidden="true" />, t("voice.dictation.sameAsCalls"), followsCalls.hears)}
+            {thisPhone && besideTheList(THIS_PHONE, <Smartphone size={14} aria-hidden="true" />, t("mobile.settings.phone"), t("dictation.thisPhone.hint"))}
+            {group("on-computer", t("voice.local.name"), onComputer)}
+            {group("services", t("voice.settings.services"), services)}
+          </RowsInView>
+        </FoldingList>
       </Popover>
     </>
   );
@@ -373,11 +349,7 @@ const megabytes = (bytes: number): string => String(Math.round(bytes / 1_000_000
 
 function DownloadBar({ received, whole, says }: { received: number; whole: number; says: string }) {
   const done = whole > 0 ? Math.min(100, Math.round((received / whole) * 100)) : 0;
-  return (
-    <span role="progressbar" aria-label={says} aria-valuemin={0} aria-valuemax={100} aria-valuenow={done} data-voice-part-download-bar="" className="h-1 w-24 shrink-0 overflow-hidden rounded-full bg-ink/[0.12] max-sm:ms-[42px] max-sm:flex-1">
-      <span className="block h-full rounded-full bg-ink transition-[width] duration-300 ease-out motion-reduce:transition-none" style={{ width: `${done}%` }} />
-    </span>
-  );
+  return <Progress value={done} label={says} className="w-24 max-sm:ms-[42px] max-sm:flex-1" />;
 }
 
 export interface ForDictation { followsCalls?: FollowsCalls; thisPhone?: ThisPhone; hint: string; besideALiveVoice: boolean }
@@ -448,12 +420,12 @@ export function ListedPartRow({ part, preset: asThePageReadIt, offers: asThePage
   const controls = (
     <>
       {downloading && arriving && <DownloadBar {...arriving} says={downloading} />}
-      {downloading && here && <button type="button" data-voice-part-cancel="" className={BUTTON_BESIDE_A_PILL} onClick={() => cancel(here.downloadedAs)}>{t("voice.key.cancel")}</button>}
+      {downloading && here && <Button size="row" data-voice-part-cancel="" onClick={() => cancel(here.downloadedAs)}>{t("voice.key.cancel")}</Button>}
       {downloadsFromHere && here && arriving && ((phase === "missing" && !waitsQuietly && !calm) || phase === "unfinished" || phase === "failed") && (
-        <button type="button" data-voice-part-download="" className={BUTTON_BESIDE_A_PILL} onClick={() => download(here.downloadedAs)}>{t(phase === "missing" ? "voice.local.download" : received > 0 ? "voice.parts.resume" : "voice.parts.tryAgain")}</button>
+        <Button size="row" data-voice-part-download="" onClick={() => download(here.downloadedAs)}>{t(phase === "missing" ? "voice.local.download" : received > 0 ? "voice.parts.resume" : "voice.parts.tryAgain")}</Button>
       )}
-      {keyMissing && onAddKey && <button type="button" data-voice-part-add-key={from} className={BUTTON_BESIDE_A_PILL} onClick={() => onAddKey(from)}>{t("voice.key.add")}</button>}
-      {addressMissing && (!onPick || dictation) && <button type="button" data-voice-part-address="" className={BUTTON_BESIDE_A_PILL} onClick={() => { const page = servicePage(OWN_SERVER); open(page.id, page.title); }}>{t("voice.settings.ownServer.address")}</button>}
+      {keyMissing && onAddKey && <Button size="row" data-voice-part-add-key={from} onClick={() => onAddKey(from)}>{t("voice.key.add")}</Button>}
+      {addressMissing && (!onPick || dictation) && <Button size="row" data-voice-part-address="" onClick={() => { const page = servicePage(OWN_SERVER); open(page.id, page.title); }}>{t("voice.settings.ownServer.address")}</Button>}
       {calm && here && <PartSize>{downloadSize(here.bytes)}</PartSize>}
       <PartList part={part} title={dictation ? t("voice.services.dictation") : partTitle(part)} offers={offers} picked={{ ...saved, nameOnTheServer: preset.models[part], inItsServicesOwnCall: preset.thinksStaysWith?.[part] }} onPick={(next) => void pick(next)}
         languageFiles={downloadsFromHere ? { download, cancel } : undefined}
@@ -503,8 +475,8 @@ export function ProgramTheModelsRunOn({ preset, offers }: { preset: WirePreset; 
         <div className={cn(rowEndCls, "max-sm:basis-full")}>
           {calm && <PartSize>{downloadSize(need.bytes)}</PartSize>}
           {onlyTheProgramIsLeft && downloading && <DownloadBar received={received} whole={whole} says={downloading} />}
-          {onlyTheProgramIsLeft && downloading && <button type="button" data-voice-program-cancel="" className={BUTTON_BESIDE_A_PILL} onClick={() => { setRefusal(null); Promise.all(arrivingWith.map(({ id }) => cancelDownload(id))).catch(said); }}>{t("voice.key.cancel")}</button>}
-          {offersDownload && <button type="button" data-voice-program-download="" className={BUTTON_BESIDE_A_PILL} onClick={() => { setRefusal(null); downloadWhatItMisses(preset).catch(said); }}>{t(!stopped ? "voice.local.download" : received > 0 ? "voice.parts.resume" : "voice.parts.tryAgain")}</button>}
+          {onlyTheProgramIsLeft && downloading && <Button size="row" data-voice-program-cancel="" onClick={() => { setRefusal(null); Promise.all(arrivingWith.map(({ id }) => cancelDownload(id))).catch(said); }}>{t("voice.key.cancel")}</Button>}
+          {offersDownload && <Button size="row" data-voice-program-download="" onClick={() => { setRefusal(null); downloadWhatItMisses(preset).catch(said); }}>{t(!stopped ? "voice.local.download" : received > 0 ? "voice.parts.resume" : "voice.parts.tryAgain")}</Button>}
         </div>
       )}
     </div>

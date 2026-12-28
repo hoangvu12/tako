@@ -1,10 +1,11 @@
 import { useRef, type ReactNode } from "react";
 
+import { Button } from "@/components/atoms/Button";
 import { Pressable } from "@/components/atoms/Pressable";
 import { BotAvatar } from "@/components/atoms/Avatar";
 import { Icon } from "@/components/atoms/icons/Icon";
-import { botColorOf, CallBar, CallFace, RoundButton } from "@/components/organisms/voice/call/CallBar";
-import { OtherDeviceNotice, SwitchNotice, TroubleNotice } from "@/components/organisms/voice/call/CallNotice";
+import { botColorOf, CallBar, CallFace, HangUpButton } from "@/components/organisms/voice/call/CallBar";
+import { CloseNotice, OtherDeviceNotice, SwitchNotice, TroubleNotice } from "@/components/organisms/voice/call/CallNotice";
 import { CallShape } from "@/components/organisms/voice/call/morph";
 import { useCallClock, useShownCall, type ShownCall } from "@/components/organisms/voice/call/shown-call";
 import { serviceName } from "@/components/organisms/voice/choose/services";
@@ -13,12 +14,10 @@ import { useCallAwaitingSwitch } from "@/lib/call/press";
 import { t } from "@/lib/i18n";
 import { phoneVoice } from "@/lib/voice-input/device";
 import { useStore, type Bot } from "@/state/store";
-import { PhoneOff, RotateCw, X } from "../../icons";
+import { RotateCw } from "../../icons";
 import { usePlatform } from "../platform";
 
 const hangUp = () => currentLink()?.hangUp();
-
-const hangUpButton = () => <RoundButton label={t("call.live.hangUp")} look="danger" onClick={hangUp}><PhoneOff size={18} /></RoundButton>;
 
 function PhoneCallCard({ bot, foldingAway, text, fix, last, ...state }: {
   bot: Bot;
@@ -34,7 +33,7 @@ function PhoneCallCard({ bot, foldingAway, text, fix, last, ...state }: {
       <CallFace bot={bot} size={40} />
       <span data-phone-call-says="">{text}</span>
       {last}
-      <Pressable data-phone-call-fix="" onClick={fix.run}>{fix.icon}{fix.label}</Pressable>
+      <Button look="primary" size="card" icon={fix.icon} data-phone-call-fix="" onClick={fix.run}>{fix.label}</Button>
     </CallShape>
   );
 }
@@ -42,10 +41,10 @@ function PhoneCallCard({ bot, foldingAway, text, fix, last, ...state }: {
 function CallInThisChat({ bot, shown: { call, foldingAway } }: { bot: Bot; shown: ShownCall }) {
   const platform = usePlatform();
   if (call.phase === "paused") {
-    return <PhoneCallCard bot={bot} foldingAway={foldingAway} data-call-phase="paused" text={t("call.paused")} fix={{ label: t("call.resume"), run: () => currentLink()?.resume() }} last={hangUpButton()} />;
+    return <PhoneCallCard bot={bot} foldingAway={foldingAway} data-call-phase="paused" text={t("call.paused")} fix={{ label: t("call.resume"), run: () => currentLink()?.resume() }} last={<HangUpButton onClick={hangUp} />} />;
   }
-  const tryAgain = { label: t("call.trouble.tryAgain"), icon: <RotateCw size={15} aria-hidden="true" />, run: () => currentLink()?.retry() };
-  const close = <RoundButton label={t("call.trouble.close")} onClick={hangUp}><X size={18} /></RoundButton>;
+  const tryAgain = { label: t("call.trouble.tryAgain"), icon: <RotateCw />, run: () => currentLink()?.retry() };
+  const close = <CloseNotice onPress={hangUp} />;
   if (call.trouble === "mic-refused") {
     const openPhoneSettings = phoneVoice()?.openSettings;
     const fix = openPhoneSettings ? { label: t("call.trouble.allowMicrophone"), run: () => {
@@ -76,7 +75,7 @@ function CallBackPill({ shown: { call, foldingAway }, onOpenChat }: { shown: Sho
         <span className="flex shrink-0" style={{ color: botColorOf(onCall) }}><Icon name="waveform" variant="filled" size={15} /></span>
         {clock && <span className="shrink-0 font-normal tabular-nums text-ink-secondary">{clock}</span>}
       </Pressable>
-      {hangUpButton()}
+      <HangUpButton onClick={hangUp} />
     </CallShape>
   );
 }

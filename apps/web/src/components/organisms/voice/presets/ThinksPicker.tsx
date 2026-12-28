@@ -2,7 +2,7 @@ import { useId, useRef, useState } from "react";
 
 import type { PartsServiceId, Thinks, ThinksOffer, ThinksPick } from "../../../../../../../packages/shared/voice-presets";
 import type { VoiceModels } from "../../../../../../../packages/shared/voice-services";
-import { Check, Loader2, Zap } from "@/icons/index";
+import { Check, Zap } from "@/icons/index";
 import { useAiOrder } from "@/lib/ai-order";
 import { cn } from "@/lib/cn";
 import { configuredModelInstances, signInRefusedHere } from "@/lib/engine-rail";
@@ -21,14 +21,16 @@ import { useStore, type InstanceInfo } from "@/state/store";
 import { roomBelow } from "@/components/molecules/popup";
 import { effortLevelsFor, variantChoices } from "@/components/organisms/model-picker/model-picker-reasoning";
 import { MENU_GUTTER, MENU_LABEL, MENU_NOTE, ModelPickerFace, SIMPLE_MENU_ROW } from "@/components/organisms/model-picker/ModelPickerFace";
-import { PICKER_PILL, PickerPillChevron } from "@/components/organisms/model-picker/PickerPill";
 import { PickerPopover, usePickerKeys } from "@/components/organisms/model-picker/PickerPopover";
 import { effortLabel, type PickerFast, type PickerThinking } from "@/components/organisms/model-picker/PickerThinking";
 import { useCloseWhenOff } from "@/components/atoms/off";
+import { PickerPill } from "@/components/atoms/PickerPill";
+import { Pressable } from "@/components/atoms/Pressable";
+import { TextButton } from "@/components/atoms/TextButton";
 import { InstanceProviderMark, ProviderMark } from "@/components/atoms/icons/ProviderIcons";
 import { ServiceLogo } from "../choose/ServiceLogo";
 import { Warning } from "../choose/ModelRow";
-import { serviceName, useModels, useModelsReadAgain } from "../choose/services";
+import { serviceName, useModels } from "../choose/services";
 
 const NOTHING_PICKED = { instanceId: "", model: "" };
 const NOTHING_PROBED: ReadonlySet<string> = new Set();
@@ -36,6 +38,8 @@ const NOTHING_OFFERED: readonly ThinksOffer[] = [];
 const ROOM_FOR_A_FEW_MODELS = 280;
 
 type Listed = Extract<VoiceModels, { models: unknown }>;
+const NOT_READ: Listed = { models: [], recommended: "", picked: null, inUse: "", trouble: "network" };
+
 interface ItsOwnModels { service: PartsServiceId; list: Listed }
 
 function onlyWhatCallsCanUse(tabs: ModelPickerTabs, isOnCalls: (instance: InstanceInfo) => boolean): ModelPickerTabs {
@@ -62,14 +66,14 @@ interface Props {
 function ItsOwnModelRows({ own: { service, list }, models, thinks, onPick }: { own: ItsOwnModels; models: Listed["models"]; thinks: Thinks; onPick: (thinks: Thinks) => void }) {
   const labelId = useId();
   const [reading, setReading] = useState(false);
-  const readModelsAgain = useModelsReadAgain(service, "answering");
+  const { askAgain } = useModels(service, "answering");
   const saved = thinks.by === "service" ? thinks.model : undefined;
   const isListed = list.models.some(({ id }) => id === saved);
   const noLongerOffered = saved && saved !== list.recommended && (list.trouble ? list.dropped === true && saved === list.picked : !isListed) ? saved : null;
   const answers = thinks.by === "service" ? (noLongerOffered ? list.recommended : saved ?? list.recommended) : null;
   const readAgain = async () => {
     setReading(true);
-    await readModelsAgain();
+    await askAgain();
     setReading(false);
   };
   return (
@@ -83,26 +87,24 @@ function ItsOwnModelRows({ own: { service, list }, models, thinks, onPick }: { o
       {list.trouble && (
         <p className={cn(MENU_NOTE, "flex items-start gap-2 pl-8 pt-0")}>
           <span className="min-w-0 flex-1"><Warning>{t("voice.models.unreadCalls")}</Warning></span>
-          <button type="button" data-thinks-own-models-again="" disabled={reading} aria-busy={reading || undefined} className="shrink-0 rounded text-[13px] leading-[18px] text-accent-text hover:underline disabled:opacity-50" onClick={() => void readAgain()}>
-            {t("common.tryAgain")}
-          </button>
+          <TextButton look="accent" data-thinks-own-models-again="" busy={reading} onClick={() => void readAgain()}>{t("common.tryAgain")}</TextButton>
         </p>
       )}
       {models.filter(({ id }) => id !== noLongerOffered).map(({ id, name }) => (
-        <button key={id} type="button" data-menu-row="" data-thinks-own-model={id} aria-pressed={id === answers} tabIndex={-1} className={cn(SIMPLE_MENU_ROW, "min-h-8 aria-pressed:bg-ink/[0.06]")}
+        <Pressable key={id} data-menu-row="" data-thinks-own-model={id} aria-pressed={id === answers} tabIndex={-1} className={cn(SIMPLE_MENU_ROW, "min-h-8 aria-pressed:bg-ink/[0.06]")}
           onClick={() => onPick({ by: "service", service, ...(id === list.recommended ? {} : { model: id }) })}>
           <span className={MENU_GUTTER} />
           <span className="min-w-0 flex-1 truncate">{name}</span>
           {id === list.recommended && <span className="shrink-0 text-[12px] leading-4 text-ink-tertiary">{t("voice.models.recommended")}</span>}
           {id === answers && <Check size={14} className="shrink-0 text-accent-text" aria-hidden="true" />}
-        </button>
+        </Pressable>
       ))}
     </div>
   );
 }
 
 function WithItsOwnModels({ service, ...props }: Props & { service: PartsServiceId }) {
-  const list = useModels(service, "answering");
+  const { value, failed } = useModels(service, "answering"), list = value ?? (failed ? NOT_READ : null);
   return <Picker {...props} own={list && !("setInAgent" in list) ? { service, list } : null} />;
 }
 
@@ -221,17 +223,19 @@ function Picker({ thinks, answersUnpicked, pickHere, isBeingTried, name, label, 
 
   return (
     <>
-      <button
+      <PickerPill
         ref={triggerRef}
-        type="button"
+        mark={mark}
+        value={shown}
+        end={fast?.on && <Zap size={12} fill="currentColor" aria-label={t("model.picker.fastMode")} className="shrink-0 text-accent-text" />}
         data-voice-thinks-picker=""
         aria-label={`${label}: ${shown}`}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         aria-owns={open ? menuId : undefined}
-        aria-busy={isBeingTried || undefined}
-        onClick={() => (open ? close(false) : !isBeingTried && openMenu())}
+        busy={isBeingTried}
+        onClick={() => (open ? close(false) : openMenu())}
         onKeyDown={(event) => {
           if (event.key === "Escape" && open) {
             event.preventDefault();
@@ -242,14 +246,7 @@ function Picker({ thinks, answersUnpicked, pickHere, isBeingTried, name, label, 
             openMenu();
           }
         }}
-        className={PICKER_PILL}
-      >
-        {mark && <span className="flex size-4 shrink-0 items-center justify-center">{mark}</span>}
-        <span data-voice-part-value="" title={shown} className="min-w-0 flex-1 truncate text-start">{shown}</span>
-        {fast?.on && <Zap size={12} fill="currentColor" aria-label={t("model.picker.fastMode")} className="shrink-0 text-accent-text" />}
-        {isBeingTried ? <Loader2 size={10} className="shrink-0 animate-spin text-ink/[0.66] motion-reduce:animate-none" aria-hidden="true" />
-          : <PickerPillChevron />}
-      </button>
+      />
       {phone ? (
         <SheetPush open={open} onClose={() => close(false)} title={label} flush>
           <div data-model-picker-content="" data-presented="" onKeyDown={onSheetKey} className="flex min-h-0 flex-1 flex-col">{content}</div>

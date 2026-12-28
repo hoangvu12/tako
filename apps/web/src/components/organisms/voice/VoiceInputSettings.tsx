@@ -11,15 +11,27 @@ import { listenOnce } from "@/lib/voice-input/listen-once";
 import { setVoicePrefs, useVoicePrefs, type VoicePrefs } from "@/lib/voice-input/prefs";
 import { voiceBridgeFor } from "@/lib/voice-input/select";
 import { phoneApp } from "@/lib/store-app";
-import { useStore, type Bot, type InstanceInfo } from "@/state/store";
+import { useStore, type Bot, type ConfigStatus, type InstanceInfo } from "@/state/store";
+import { Button } from "@/components/atoms/Button";
 import { useDesktopCapabilities } from "@/components/organisms/app-frame/DesktopCapabilities";
 import { SwitchRow, useSubPage } from "@/components/molecules/ListRows";
 import { ModelOrAutomatic } from "@/components/organisms/model-picker/ModelOrAutomatic";
 import { OpenSystemSettings } from "@/components/organisms/permissions/OpenSystemSettings";
 import { SettingRow, SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
 import { Dropdown } from "@/components/molecules/Dropdown";
-import { READ_ALOUD_SERVICES } from "./VoiceSettings";
 import { IdleRow, VoiceHome, voiceSubPage } from "@/components/organisms/voice/choose/VoicePages";
+
+type ReadAloudService = Exclude<NonNullable<NonNullable<ConfigStatus["tts"]>["provider"]>, "system">;
+const READ_ALOUD_SERVICES: ReadonlyArray<{ value: ReadAloudService; label: () => string }> = [
+  { value: "elevenlabs", label: () => t("voice.elevenlabs.label") },
+  { value: "fish", label: () => t("voice.fish.label") },
+  { value: "xai", label: () => t("voice.grok.label") },
+  { value: "gemini", label: () => "Gemini" },
+  { value: "openai", label: () => "OpenAI" },
+  { value: "deepgram", label: () => "Deepgram" },
+  { value: "cartesia", label: () => "Cartesia" },
+  { value: "chatterbox", label: () => t("voice.chatterboxLocal") },
+];
 
 const canTidy = (instance: InstanceInfo): boolean => instance.capabilities?.backgroundText !== false;
 
@@ -82,9 +94,9 @@ function MicrophoneRow({ device }: { device: VoiceDevice }) {
   const desktop = device.kind === "desktop" ? window.takoDesktop : undefined;
   const phoneSettings = device.kind === "phone" ? phoneVoice()?.openSettings : undefined;
   const action = state === "prompt" && typeof desktop?.permRequestMic === "function"
-    ? <button type="button" className="ui-button" onClick={() => void desktop.permRequestMic().catch(() => false).then(refresh)}>{t("settings.voice.mic.allow")}</button>
+    ? <Button size="row" onClick={() => void desktop.permRequestMic().catch(() => false).then(refresh)}>{t("settings.voice.mic.allow")}</Button>
     : state === "denied" && desktop ? <OpenSystemSettings pane="mic" />
-      : state === "denied" && phoneSettings ? <button type="button" className="ui-button" onClick={() => void phoneSettings().catch(() => {})}>{t("settings.voice.mic.openSettings")}</button>
+      : state === "denied" && phoneSettings ? <Button size="row" onClick={() => void phoneSettings().catch(() => {})}>{t("settings.voice.mic.openSettings")}</Button>
         : null;
   return (
     <SettingRow title={t("settings.voice.mic")} subtitle={state === "denied" ? t("settings.voice.mic.deniedHint") : undefined}>
@@ -138,9 +150,7 @@ function TestRow({ prefs, device, serverListens }: { prefs: VoicePrefs; device: 
         </p>
       )}
     >
-      <button type="button" data-voice-test="" className="ui-button" disabled={listening} onClick={() => void run()}>
-        {listening ? t("settings.voice.testListening") : t("settings.voice.testStart")}
-      </button>
+      <Button size="row" data-voice-test="" busy={listening} busyLabel={t("settings.voice.testListening")} onClick={() => void run()}>{t("settings.voice.testStart")}</Button>
     </SettingRow>
   );
 }
@@ -171,7 +181,7 @@ function CleanupRows({ prefs }: { prefs: VoicePrefs }) {
         </SettingRow>
       ) : (
         <SettingRow title={t("settings.voice.cleanupModel")} subtitle={t(canOpenModels ? "settings.voice.cleanupNone" : "settings.voice.cleanupNoneElsewhere")}>
-          {canOpenModels && <button type="button" className="ui-button" onClick={() => dispatch(openSettings("models"))}>{t("settings.voice.cleanupOpenModels")}</button>}
+          {canOpenModels && <Button size="row" onClick={() => dispatch(openSettings("models"))}>{t("settings.voice.cleanupOpenModels")}</Button>}
         </SettingRow>
       ))}
     </>

@@ -1,19 +1,20 @@
 import { useState } from "react";
 
 import type { VoicePresets, WirePreset } from "../../../../../../packages/shared/voice-presets";
-import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { whenMayLeave } from "@/lib/leave-guard";
 import { phoneApp } from "@/lib/store-app";
 import { friendlyError } from "@/lib/plain-error";
 import { Warning } from "@/components/organisms/voice/choose/ModelRow";
+import { VoiceNotRead } from "@/components/organisms/voice/choose/VoiceNotRead";
+import { useVoiceReadsThatFailed } from "@/state/server-data/voice";
 import { SetupList, type SetupRow } from "@/components/organisms/voice/choose/SetupList";
 import { cancelDownload, removeModel, useLocalVoice, useVoiceServices } from "@/components/organisms/voice/choose/services";
 import { dropDraft, useDraftLivesWithItsPage, useUnsavedPresetOpen } from "@/components/organisms/voice/presets/draft";
 import { downloadWhatItMisses, isDownloadingFor } from "@/components/organisms/voice/presets/part-list";
 import { takeTheCalls } from "@/components/organisms/voice/presets/PresetPage";
 import { usePresetChanges, usePresetsAsSavedNow } from "@/components/organisms/voice/presets/preset-calls";
-import { PRIMARY, QUIET, StepFrame } from "./FunnelSteps";
+import { FunnelLater, FunnelNext, StepFrame } from "./FunnelSteps";
 import { TourTako } from "./TourTakos";
 
 interface SavedHere { preset: WirePreset; madeFrom: string }
@@ -35,6 +36,7 @@ export function VoiceStep({ onNext }: { onNext: () => void }) {
   const local = useLocalVoice();
   const [savedHere, setSavedHere] = useState<readonly SavedHere[]>([]);
   const { presets, offers } = usePresetsAsSavedNow();
+  const notRead = useVoiceReadsThatFailed();
   const { use } = usePresetChanges();
   const [picked, setPicked] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -73,16 +75,16 @@ export function VoiceStep({ onNext }: { onNext: () => void }) {
       <StepFrame art={<TourTako look="mic" />} title={t("voice.setup.title")} sub={t("voice.setup.lead")} wide headStaysPut
         footer={<>
           {trouble && <p role="alert" className="m-0 text-[13px] leading-[18px]"><Warning>{trouble}</Warning></p>}
-          <button type="button" data-primary="" data-voice-continue="" disabled={!ready || busy} aria-busy={busy || undefined} onClick={() => void carryOn()} className={PRIMARY}>{t("voice.setup.continue")}</button>
-          <button type="button" data-voice-skip="" onClick={skip} className={cn(QUIET, "-mt-2")}>{t("voice.setup.skip")}</button>
+          <FunnelNext data-voice-continue="" disabled={!ready} busy={busy} onClick={() => void carryOn()}>{t("voice.setup.continue")}</FunnelNext>
+          <FunnelLater data-voice-skip="" onClick={skip}>{t("voice.setup.skip")}</FunnelLater>
         </>}>
-        <SetupList rows={rows} presets={presets} offers={offers} services={services} picked={picked}
-          onPick={(id) => { if (id === picked) setTrouble(null); else whenMayLeave(() => { setTrouble(null); setPicked(id); }); }}
+        {notRead.nothingToShow ? <VoiceNotRead block="voice-setup-unread" onTryAgain={notRead.askAgain} /> : <SetupList rows={rows} presets={presets} offers={offers} services={services} picked={picked}
+          onPick={(id) => whenMayLeave(() => { setTrouble(null); setPicked(id); })}
           onSaved={(saved, madeFrom) => {
             setSavedHere((before) => [...before, { preset: saved, madeFrom }]);
             setPicked(saved.id);
             if (!phoneApp()) downloadWhatItMisses(saved).catch((cause) => setTrouble(friendlyError(cause)));
-          }} />
+          }} />}
       </StepFrame>
     </div>
   );

@@ -8,9 +8,11 @@ import { cn } from "@/lib/cn";
 import { friendlyError } from "@/lib/plain-error";
 import { phoneApp } from "@/lib/store-app";
 import { useStore } from "@/state/store";
-import { Pressable } from "@/components/atoms/Pressable";
+import { Button } from "@/components/atoms/Button";
+import { RadioGroup, RadioMark, RadioRow } from "@/components/atoms/Radio";
+import { TextButton } from "@/components/atoms/TextButton";
 import { askConfirm } from "@/components/molecules/ConfirmDialog";
-import { rowCls, useSubPage } from "@/components/molecules/ListRows";
+import { rowCls } from "@/components/molecules/ListRows";
 import { usePresetChanges } from "@/components/organisms/voice/presets/preset-calls";
 import { SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
 import { SteadyLabel } from "@/components/atoms/SteadyLabel";
@@ -20,7 +22,6 @@ import {
   choiceOf, removeServiceKey, removeTakoAgent, serviceName, stopTakingCalls,
   takeCallsWith, takeCallsWithChosenAgent, useVoiceSettings, type AgentChoice, type CallChoice, type KeyedServiceId, type OwnAgents,
 } from "./services";
-import { moveBetweenRadios } from "./radio-keys";
 
 export const QUIET_NOTE = "text-[13px] leading-[18px] text-ink-secondary";
 const ELEVENLABS_AGENTS = "https://elevenlabs.io/app/agents";
@@ -39,14 +40,10 @@ export function PageHead({ id, mark, title, line }: { id: string; mark: ReactNod
   );
 }
 
-export function KeyGroup({ service, agentStays, startsFocused = false }: { service: VoiceServiceStatus & { id: KeyedServiceId }; agentStays: boolean; startsFocused?: boolean }) {
+export function KeyGroup({ service, agentStays, startsFocused = false, onItsWay }: { service: VoiceServiceStatus & { id: KeyedServiceId }; agentStays: boolean; startsFocused?: boolean; onItsWay?(isOnItsWay: boolean): void }) {
   const { dispatch } = useStore();
-  const { open, at } = useSubPage();
   const [replacing, setReplacing] = useState(false);
-  const entry = useKeyEntry(service.id, () => {
-    setReplacing(false);
-    if (at) open(at, t("settings.voice.title"));
-  });
+  const entry = useKeyEntry(service.id, { onSaved: () => setReplacing(false), onItsWay });
   const name = serviceName(service.id);
   const remove = async () => {
     const body = agentStays ? `${t("keys.row.removeBody")} ${t("voice.settings.agent.staysBehind")}` : t("keys.row.removeBody");
@@ -54,25 +51,28 @@ export function KeyGroup({ service, agentStays, startsFocused = false }: { servi
     dispatch({ type: "configStatus", config: await removeServiceKey(service.id) });
   };
   const editing = !service.configured || replacing;
+  const keyWasTypedHere = useRef(editing), leadWasShownHere = useRef(!service.configured);
+  if (editing) keyWasTypedHere.current = true;
+  if (!service.configured) leadWasShownHere.current = true;
   return (
-    <SettingsGroup label={t("voice.settings.key")} block="voice-key" actions={!service.configured && <span className={QUIET_NOTE}>{t("voice.services.lead")}</span>}
-      footnote={editing && (
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] leading-[18px]">
+    <SettingsGroup label={t("voice.settings.key")} block="voice-key" actions={leadWasShownHere.current && <span className={QUIET_NOTE}>{t("voice.services.lead")}</span>}
+      footnote={keyWasTypedHere.current && (
+        <span className="flex min-h-5 flex-wrap content-start items-center gap-x-2 text-[13px] leading-[18px] max-sm:min-h-[42px]">
           {entry.problem && <span role="alert" className="flex items-center gap-1.5 text-danger"><CircleAlert size={13} fill="currentColor" aria-hidden="true" />{entry.problem}</span>}
-          <GetKeyLink id={service.id} />
+          {(!entry.problem || entry.refusedByService) && <GetKeyLink id={service.id} />}
         </span>
       )}>
       <SettingsRows>
         <div className={cn(rowCls, "min-h-[52px]")}>
           {editing ? (
             <KeyForm id={service.id} entry={entry} action={t("voice.key.save")} busyAction={t("voice.key.checking")} autoFocus={replacing || startsFocused}>
-              {replacing && <button type="button" className="ui-button ui-button-pill h-9 shrink-0 px-4" onClick={() => setReplacing(false)}>{t("voice.key.cancel")}</button>}
+              {replacing && <Button size="card" onClick={() => setReplacing(false)}>{t("voice.key.cancel")}</Button>}
             </KeyForm>
           ) : (
             <>
-              <SavedKey last4={service.last4} className="flex-1 ps-0.5" />
-              <button type="button" data-voice-key-replace="" className="ui-button ui-button-pill shrink-0" onClick={() => setReplacing(true)}>{t("settings.voice.keyReplace")}</button>
-              <button type="button" data-voice-key-remove="" className="ui-button ui-button-pill shrink-0" onClick={() => void remove()}>{t("settings.voice.keyRemove")}</button>
+              <SavedKey last4={service.last4} className={cn("flex-1 ps-0.5", keyWasTypedHere.current && "min-h-9 touch:min-h-11")} />
+              <Button size="row" data-voice-key-replace="" onClick={() => setReplacing(true)}>{t("settings.voice.keyReplace")}</Button>
+              <Button size="row" data-voice-key-remove="" onClick={() => void remove()}>{t("settings.voice.keyRemove")}</Button>
             </>
           )}
         </div>
@@ -91,7 +91,7 @@ export function UseGroup({ inUse, worksNow = true, action, actions, busy, blocke
   actions: readonly string[];
   busy?: boolean;
   onAct: () => void;
-  onStop?: () => void;
+  onStop: () => void;
   rows?: readonly ReactNode[];
   footnote?: ReactNode;
 }) {
@@ -99,37 +99,27 @@ export function UseGroup({ inUse, worksNow = true, action, actions, busy, blocke
   if (sizeWhenShown) lastSize.current = sizeWhenShown;
   const roomForSize = sizeWhenShown ?? lastSize.current;
   const shownInUse = inUse && worksNow;
-  const LAYER = "col-start-1 row-start-1 flex min-h-8 min-w-0 flex-wrap items-center justify-end gap-2";
-  const BUTTON = "ui-button ui-button-pill shrink-0";
+  const LAYER = "col-start-1 row-start-1 flex min-w-0 flex-wrap items-center justify-end gap-2";
   const SIZE = cn("tabular-nums", QUIET_NOTE), SAID = cn("flex items-center gap-1.5", QUIET_NOTE);
-  const words = (label: ReactNode) => <SteadyLabel words={actions}>{label}</SteadyLabel>;
   const roomFor = (word: string) => <span data-word={word} className="before:content-[attr(data-word)]" />;
-  const stops = t("voice.settings.stopUsing");
-  const roomWhenInUse = (
-    <span aria-hidden="true" className={cn(LAYER, "invisible")}>
-      <span className={SAID}><Done>{roomFor(t("voice.use.title"))}</Done></span>
-      {roomForSize && <span className={cn(SIZE, "max-sm:hidden")}>{roomFor(roomForSize)}</span>}
-      <span className={BUTTON}>{words(roomFor(stops))}</span>
-    </span>
-  );
-  const roomWhenNotInUse = (
-    <span aria-hidden="true" className={cn(LAYER, "invisible")}>
-      {roomForSize && <span className={SIZE}>{roomFor(roomForSize)}</span>}
-      <span className={BUTTON}>{words(roomFor(action))}</span>
-    </span>
-  );
   return (
     <SettingsGroup label={t("voice.presets.theCall")} block="voice-use-calls" footnote={footnote}
       actions={(
-        <span data-voice-use="calls" data-in-use={shownInUse ? "" : undefined} className="ms-auto grid min-h-8 min-w-0 justify-items-end">
-          <span className={LAYER}>
-            {shownInUse && <span className={SAID}><Done>{t("voice.use.title")}</Done></span>}
-            {size && <span data-voice-download-size="" className={cn(SIZE, inUse && "max-sm:hidden")}>{size}</span>}
-            {inUse
-              ? onStop && <button type="button" className={BUTTON} disabled={busy} onClick={onStop}>{words(stops)}</button>
-              : <button type="button" className={BUTTON} disabled={busy || blocked} aria-busy={busy || undefined} onClick={onAct}>{words(action)}</button>}
+        <span data-voice-use="calls" data-in-use={shownInUse ? "" : undefined} className="ms-auto flex min-h-8 min-w-0 flex-wrap items-center justify-end gap-2">
+          <span className="grid min-w-0 justify-items-end">
+            <span className={LAYER}>
+              {shownInUse && <span className={SAID}><Done>{t("voice.use.title")}</Done></span>}
+              {size && <span data-voice-download-size="" className={cn(SIZE, inUse && "max-sm:hidden")}>{size}</span>}
+            </span>
+            <span aria-hidden="true" className={cn(LAYER, "invisible")}>
+              <span className={SAID}><Done>{roomFor(t("voice.use.title"))}</Done></span>
+              {roomForSize && <span className={cn(SIZE, "max-sm:hidden")}>{roomFor(roomForSize)}</span>}
+            </span>
+            {roomForSize && <span aria-hidden="true" className={cn(LAYER, SIZE, "invisible")}>{roomFor(roomForSize)}</span>}
           </span>
-          {inUse ? roomWhenNotInUse : roomWhenInUse}
+          <Button size="row" busy={busy} disabled={blocked && !inUse} onClick={inUse ? onStop : onAct}>
+            <SteadyLabel words={actions}>{inUse ? t("voice.settings.stopUsing") : action}</SteadyLabel>
+          </Button>
         </span>
       )}>
       {rows.length > 0 && <SettingsRows>{rows}</SettingsRows>}
@@ -175,9 +165,10 @@ function useElevenLabsCalls(): (choice?: AgentChoice) => Promise<ElevenLabsAgent
   };
 }
 
-export function ElevenLabsCalls({ state, own, takesCalls, partRows, fallback }: {
+export function ElevenLabsCalls({ state, own, onReadOwnAgain, takesCalls, partRows, fallback }: {
   state: ElevenLabsAgentState;
   own: OwnAgents | null;
+  onReadOwnAgain: () => void;
   takesCalls: boolean;
   partRows: readonly ReactNode[];
   fallback: CallChoice | null;
@@ -191,6 +182,7 @@ export function ElevenLabsCalls({ state, own, takesCalls, partRows, fallback }: 
   const picked = chosen ?? inUse ?? TAKO;
   const listed = own && "agents" in own ? own.agents : [];
   const yours = state.agent?.whose === "own" && !listed.some(({ id }) => id === state.agent!.id) ? [state.agent, ...listed] : listed;
+  const choices: AgentChoice[] = [TAKO, ...yours.map(({ id }) => ({ whose: "own" as const, id }))];
   const nameOf = (choice: AgentChoice) => (choice.whose === "tako" ? TAKO_AGENT_NAME : yours.find(({ id }) => id === choice.id)?.name ?? choice.id);
   const callsLeave = takesCalls && inUse !== null;
   const takoThere = state.takoAgent;
@@ -234,10 +226,9 @@ export function ElevenLabsCalls({ state, own, takesCalls, partRows, fallback }: 
     ? (
       <>
         {t("voice.models.ownAgent", { agent: state.agent.name })}
-        <Pressable data-voice-open-elevenlabs="" onClick={() => void openExternalLink(ELEVENLABS_AGENTS)}
-          className="ms-1.5 inline-flex cursor-pointer items-center gap-1 rounded text-accent-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus">
-          {t("voice.models.openElevenLabs")}<ExternalLink size={11} aria-hidden="true" />
-        </Pressable>
+        <TextButton look="accent" size="inline" data-voice-open-elevenlabs="" onClick={() => void openExternalLink(ELEVENLABS_AGENTS)} className="ms-1.5">
+          <span className="inline-flex items-center gap-1">{t("voice.models.openElevenLabs")}<ExternalLink size={11} aria-hidden="true" /></span>
+        </TextButton>
       </>
     )
     : t("voice.models.takoAgent");
@@ -245,12 +236,11 @@ export function ElevenLabsCalls({ state, own, takesCalls, partRows, fallback }: 
     const on = agentKey(agent) === agentKey(picked);
     return (
       <div key={agentKey(agent)} data-voice-agent={agentKey(agent)} className={cn(rowCls, "relative min-h-[40px] gap-x-3 hover:bg-ink/[0.035] max-sm:flex-wrap")}>
-        <span aria-hidden="true" className={cn("size-4 shrink-0 rounded-full", on ? "shadow-[inset_0_0_0_5px_var(--color-ink)]" : "shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--color-ink)_40%,transparent)]")} />
-        <Pressable role="radio" aria-checked={on} disabled={busy} onClick={() => pick(agent)}
-          className="min-w-0 flex-1 cursor-pointer text-start outline-none after:absolute after:inset-0 after:rounded-[inherit] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus">
+        <RadioMark chosen={on} />
+        <RadioRow value={agentKey(agent)} onClick={() => { if (on) pick(agent); }} className="min-w-0 flex-1 after:absolute after:inset-0 after:rounded-[inherit]">
           <span className="block text-[13px] leading-[18px] tracking-[0.015em] text-ink">{title}</span>
           {sub && <span className={cn("block", QUIET_NOTE)}>{sub}</span>}
-        </Pressable>
+        </RadioRow>
         {end && <span className="relative shrink-0 max-sm:basis-full max-sm:ps-7">{end}</span>}
       </div>
     );
@@ -264,15 +254,15 @@ export function ElevenLabsCalls({ state, own, takesCalls, partRows, fallback }: 
         footnote={<span className="block min-h-[2lh]">{failing ? <Warning>{phoneApp() ? failing : <CutOnDesktop text={failing} lines={2} />}</Warning> : whereTheModelsAreSet}</span>} />
       <SettingsGroup label={t("voice.settings.agent.title")} block="voice-agent" actions={<span className={QUIET_NOTE}>{t("voice.settings.agent.never")}</span>}
         footnote={own && ("trouble" in own
-          ? <span role="alert">{whyNot({ ok: false, reason: own.trouble }, TAKO_AGENT_NAME)}</span>
+          ? <span role="alert">{whyNot({ ok: false, reason: own.trouble }, TAKO_AGENT_NAME)} <TextButton look="accent" size="inline" onClick={onReadOwnAgain}>{t("common.tryAgain")}</TextButton></span>
           : yours.length === 0 && t("voice.settings.agent.noneOfYours"))}>
-        <div role="radiogroup" aria-label={t("voice.settings.agent.title")} className="contents" onKeyDown={moveBetweenRadios}>
+        <RadioGroup label={t("voice.settings.agent.title")} chooses="on-press" value={agentKey(picked)} disabled={busy} onValueChange={(key) => pick(choices.find((choice) => agentKey(choice) === key)!)} className="contents">
           <SettingsRows>
             {radio(TAKO, t("voice.settings.agent.tako"), t(takoThere ? "voice.settings.agent.takoAdded" : "voice.settings.agent.takoHint"),
-              takoThere && <button type="button" data-voice-agent-remove="" className="ui-button ui-button-pill" disabled={busy} onClick={() => void removeTako()}>{t("voice.settings.agent.remove")}</button>)}
+              takoThere && <Button size="row" data-voice-agent-remove="" disabled={busy} onClick={() => void removeTako()}>{t("voice.settings.agent.remove")}</Button>)}
             {yours.map((agent) => radio({ whose: "own", id: agent.id }, agent.name))}
           </SettingsRows>
-        </div>
+        </RadioGroup>
       </SettingsGroup>
     </>
   );

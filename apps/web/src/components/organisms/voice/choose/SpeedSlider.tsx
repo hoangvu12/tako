@@ -1,7 +1,7 @@
 import { CALL_BAR_SPEEDS } from "../../../../../../../packages/shared/voice-chat";
 import type { SpeedChoice } from "../../../../../../../packages/shared/voice-services";
 import { cn } from "@/lib/cn";
-import { StopSlider } from "@/components/atoms/StopSlider";
+import { Slider } from "@/components/atoms/Slider";
 import { speedLabel } from "./services";
 
 const WORDS = [Number(CALL_BAR_SPEEDS.slower), 1, Number(CALL_BAR_SPEEDS.faster)] as const;
@@ -55,8 +55,8 @@ export function SpeedSlider({ choice, speed, color, label, onChange, className }
   const scale = speedScale(choice, speed);
   return (
     <div data-speed-slider="" className={cn("grid grid-cols-[minmax(0,1fr)_minmax(52px,max-content)] items-center gap-x-2.5 text-[13px] leading-[18px]", className)}>
-      <StopSlider min={scale.minPosition} max={scale.maxPosition} step={scale.positionStep} value={scale.position} dots={scale.dots} color={color}
-        label={label} valueText={scale.label(scale.position)} onChange={(position) => onChange(scale.speedAt(position))} />
+      <Slider min={scale.minPosition} max={scale.maxPosition} step={scale.positionStep} value={scale.position} dots={scale.dots} tint={color}
+        label={label} valueText={scale.label} onValueChange={(position) => onChange(scale.speedAt(position))} />
       <span data-speed-value="" className="grid justify-items-end whitespace-nowrap tabular-nums text-ink">
         {scale.widestLabels.map((widest) => <span key={widest} aria-hidden="true" className="invisible col-start-1 row-start-1">{widest}</span>)}
         <span className="col-start-1 row-start-1">{scale.label(scale.position)}</span>

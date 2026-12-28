@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
-import { createElement } from "react";
+import { act, createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vite-plus/test";
 
 import { consumeVoiceServiceTarget, useVoiceServiceTarget } from "@/lib/open-settings";
+import { askVoiceAgain } from "@/state/server-data/voice";
 import { BotEditorStore, initialState } from "@/state/store";
 import { BoxTroubleLine } from "./BoxTroubleLine";
 
@@ -63,4 +64,21 @@ it("names the service and the model dictation would not start with, and leads to
 
   flushSync(() => root.unmount());
   host.remove();
+});
+
+it("goes away by itself once the key it asks for is added", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  let configured = false;
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>(async () => Response.json({ services: [{ id: "deepgram", calls: true, dictation: true, configured, models: [], acts: { pause: true, wordsInCalls: true, wordsInDictation: true } }] })));
+  const readAgain = () => act(async () => { askVoiceAgain(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+  const onLeave = vi.fn(), host = document.createElement("div"), root = createRoot(host);
+  const value = { state: initialState, dispatch: vi.fn(), flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
+  await act(async () => root.render(createElement(BotEditorStore, { value, children: createElement(BoxTroubleLine, { problem: { why: "no-key", service: "deepgram" }, onLeave }) })));
+  await readAgain();
+  expect(onLeave).not.toHaveBeenCalled();
+  configured = true;
+  await readAgain();
+  await vi.waitFor(() => expect(onLeave).toHaveBeenCalled());
+  await act(async () => root.unmount());
+  vi.unstubAllGlobals();
 });

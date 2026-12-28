@@ -10,6 +10,7 @@ import { phoneApp } from "@/lib/store-app";
 import { ease } from "@/lib/voice-call/meter";
 import type { Bot } from "@/state/store";
 import { BotAvatar } from "@/components/atoms/Avatar";
+import { IconButton, type IconButtonProps } from "@/components/atoms/IconButton";
 import { useMenuMotion } from "@/components/molecules/MenuMotion";
 import { VoiceCallWave, type WaveFrame, type WaveSource } from "@/components/organisms/voice/VoiceCallWave";
 import { CallGear } from "@/components/organisms/voice/choose/CallGear";
@@ -19,32 +20,19 @@ import { useCallClock } from "./shown-call";
 import "./call.css";
 
 const QUIET = { person: 0, bot: 0 };
-const ROUND = "flex size-10 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50";
-const ROUND_REST = "bg-ink/[0.07] text-ink-secondary hover:bg-ink/[0.11] hover:text-ink";
-const ROUND_OPEN = "bg-ink/[0.14] text-ink";
 
 export const botColorOf = (bot: Pick<Bot, "color">) => `var(--identity-${bot.color ?? "green"})`;
 
 type Tray = "words" | "gear";
 const NONE_OPEN: Readonly<Record<Tray, boolean>> = { words: false, gear: false };
 
-export function RoundButton({ label, hint, look = "rest", className, children, ...button }: {
-  label: string;
-  hint?: { text: string; aria: string };
-  look?: "rest" | "open" | "solid" | "danger";
-  className?: string;
-  children: ReactNode;
-  disabled?: boolean;
-  onClick: () => void;
-  "aria-pressed"?: boolean;
-  "aria-expanded"?: boolean;
-}) {
-  return (
-    <button type="button" aria-label={label} aria-keyshortcuts={hint?.aria} title={hint ? `${label} (${hint.text})` : label}
-      className={cn(ROUND, look === "rest" && ROUND_REST, look === "open" && ROUND_OPEN, look === "solid" && "bg-ink text-app", look === "danger" && "bg-danger text-white hover:brightness-110", className)} {...button}>
-      {children}
-    </button>
-  );
+const onBar = () => (phoneApp() ? { size: "window", icon: 20 } as const : { size: "large", icon: 18 } as const);
+
+const withKeys = (label: string, { text, aria }: ReturnType<typeof liveCallChord>) => ({ label, title: `${label} (${text})`, "aria-keyshortcuts": aria });
+
+export function HangUpButton(button: Pick<IconButtonProps, "title" | "aria-keyshortcuts" | "disabled" | "onClick">) {
+  const { size, icon } = onBar();
+  return <IconButton {...button} label={t("call.live.hangUp")} look="danger" size={size}><PhoneOff size={icon} /></IconButton>;
 }
 
 export function CallFace({ bot, size, mood, faceRef }: { bot: Bot; size: number; mood?: "idle" | "listening" | "happy" | "curious"; faceRef?: Ref<HTMLDivElement> }) {
@@ -76,6 +64,8 @@ export function CallBar({ bot, call, seat, foldingAway, nameShape, bubbleStyle, 
   const clock = useCallClock(showsClock ? call.startedAt : undefined);
   const isMac = isMacPlatform();
   const waiting = call.phase === "connecting" || call.phase === "ending";
+  const { size, icon } = onBar();
+  const rest = phoneApp() ? "quiet" : "filled";
   const muteLabel = call.muted ? t("call.live.unmute") : t("call.live.mute");
 
   const anyOpen = open.words || open.gear;
@@ -154,12 +144,12 @@ export function CallBar({ bot, call, seat, foldingAway, nameShape, bubbleStyle, 
             </div>
             {showsClock && <span data-call-clock="" className="flex h-6 shrink-0 items-center rounded-full bg-ink/[0.07] px-2 text-[12px] leading-4 tabular-nums text-ink-secondary">{clock ?? "0:00"}</span>}
           </div>
-          <RoundButton label={t("call.gear.title")} look={open.gear ? "open" : "rest"} aria-expanded={open.gear} onClick={() => toggle("gear")}><Settings size={18} /></RoundButton>
-          <RoundButton label={t("call.transcript")} look={open.words ? "open" : "rest"} aria-expanded={open.words} onClick={() => toggle("words")}><MessageSquare size={18} /></RoundButton>
-          <RoundButton label={muteLabel} hint={liveCallChord("mute", isMac)} look={call.muted ? "solid" : "rest"} aria-pressed={call.muted} onClick={() => currentLink()?.mute(!call.muted)}>
-            {call.muted ? <MicOff size={18} /> : <Mic size={18} />}
-          </RoundButton>
-          <RoundButton label={t("call.live.hangUp")} hint={liveCallChord("hangUp", isMac)} look="danger" disabled={call.phase === "ending"} onClick={() => currentLink()?.hangUp()}><PhoneOff size={18} /></RoundButton>
+          <IconButton label={t("call.gear.title")} look={rest} size={size} aria-expanded={open.gear} onClick={() => toggle("gear")}><Settings size={icon} /></IconButton>
+          <IconButton label={t("call.transcript")} look={rest} size={size} aria-expanded={open.words} onClick={() => toggle("words")}><MessageSquare size={icon} /></IconButton>
+          <IconButton {...withKeys(muteLabel, liveCallChord("mute", isMac))} look={call.muted ? "primary" : rest} size={size} pressed={call.muted} onClick={() => currentLink()?.mute(!call.muted)}>
+            {call.muted ? <MicOff size={icon} /> : <Mic size={icon} />}
+          </IconButton>
+          <HangUpButton {...withKeys(t("call.live.hangUp"), liveCallChord("hangUp", isMac))} disabled={call.phase === "ending"} onClick={() => currentLink()?.hangUp()} />
         </div>
       </CallShape>
     </div>

@@ -8,7 +8,10 @@ import { reducedMotion } from "@/lib/onboarding";
 import { useCallWords } from "@/state/server-data/finished-in-chat";
 import type { Shown } from "@/state/server-data/use-read";
 import type { Message } from "@/state/store";
+import { IconButton } from "@/components/atoms/IconButton";
 import { Pressable } from "@/components/atoms/Pressable";
+import { TextButton } from "@/components/atoms/TextButton";
+import { phoneApp } from "@/lib/store-app";
 import { CallLines } from "@/components/organisms/voice/call/CallLines";
 import "@/components/organisms/voice/call/call.css";
 
@@ -53,7 +56,7 @@ export function CallRecordRow({ message, botName, threadId, bubbleStyle, isArriv
           setWasOpened(true);
           setStage(reducedMotion() ? "open" : "opening");
         }}
-        className="mx-auto flex h-[34px] w-fit max-w-[90%] items-center gap-2 rounded-2xl bg-panel pl-3.5 pr-3 text-[13px] leading-[18px] text-ink-secondary transition-colors hover:bg-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        className="mx-auto flex h-[34px] w-fit max-w-[90%] items-center gap-2 rounded-2xl bg-panel pl-3.5 pr-3 text-[13px] leading-[18px] text-ink-secondary transition-colors hover:bg-raised"
       >
         {head}
         <ChevronRight size={13} aria-hidden="true" className="shrink-0 text-ink-tertiary" />
@@ -66,10 +69,7 @@ export function CallRecordRow({ message, botName, threadId, bubbleStyle, isArriv
       className="chat-bubble-bot mx-auto w-[min(96%,720px)] shrink-0 rounded-[12px] text-ink">
       <div className="relative flex h-10 items-center justify-center gap-2 px-[42px] text-[13px] leading-[18px] text-ink-secondary">
         {head}
-        <Pressable aria-label={t("call.trouble.close")} title={t("call.trouble.close")} onClick={close}
-          className="absolute right-2.5 top-2 flex size-6 items-center justify-center rounded-full bg-ink/[0.08] text-ink-secondary transition-colors hover:bg-ink/[0.14] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
-          <X size={12} />
-        </Pressable>
+        <IconButton label={t("call.trouble.close")} look="filled" size={phoneApp() ? "window" : "tight"} onClick={close} className="absolute right-2 top-2"><X size={12} /></IconButton>
       </div>
       <div className="call-card" data-open={stage === "open" ? "" : undefined} onTransitionEnd={(event) => { if (event.target === event.currentTarget && stage === "closing") setStage("line"); }}>
         <div className="min-h-0 overflow-hidden">
@@ -88,7 +88,7 @@ function CallWords({ words: { value, failed, askAgain }, bubbleStyle }: { words:
   return (
     <p role="alert" className="flex items-center justify-center gap-2 text-[12px] leading-4 text-ink-secondary">
       {t("voice.call.wordsFailed")}
-      <Pressable onClick={() => void askAgain()} className="rounded font-medium text-ink underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">{t("call.trouble.tryAgain")}</Pressable>
+      <TextButton look="accent" size="small" onClick={() => void askAgain()}>{t("call.trouble.tryAgain")}</TextButton>
     </p>
   );
 }

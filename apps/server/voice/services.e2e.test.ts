@@ -27,6 +27,12 @@ describe.skipIf(process.platform === "win32")("the voice services on the home se
     expect(elevenLabs.account.agents.size).toBe(0);
   });
 
+  it("names the service in use whose key is not there when a call is started", async () => {
+    expect((await request("PATCH", "/api/voice/settings", { callService: "gemini" })).status).toBe(200);
+    const { bot } = (await request("POST", "/api/bots", {})).body;
+    expect(await request("POST", "/api/voice/call/start", { botId: bot.id, client: "desktop" })).toMatchObject({ status: 409, body: { trouble: "nothing-set-up", need: { kind: "key", service: "gemini" } } });
+  });
+
   describe("the voice on this computer", () => {
     afterAll(async () => {
       await request("DELETE", "/api/voice/local");

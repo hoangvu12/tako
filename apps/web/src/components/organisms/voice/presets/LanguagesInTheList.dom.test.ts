@@ -47,7 +47,7 @@ const list = () => document.querySelector<HTMLElement>("[role='tree']:not([data-
 const rows = () => [...list()!.querySelectorAll<HTMLElement>("[role='treeitem']")];
 const said = () => rows().map((one) => one.textContent);
 const row = (startsWith: string) => rows().find((one) => one.textContent!.startsWith(startsWith))!;
-const key = async (name: string) => { await act(async () => { list()!.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true })); }); await settle(); };
+const key = async (name: string) => { await act(async () => { document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true })); }); await settle(); };
 
 async function openTheListWith(picked: "tinyasr" | "moonshine") {
   const preset: MixOnTheWire = { id: "mine", name: "Mine", parts: { hears: { from: "local", model: picked }, thinks: { by: "tako" }, speaks: { from: "local" } }, runs: "in-tako", models: { hears: picked === "tinyasr" ? "TinyASR" : "Moonshine" }, needs: [] };
@@ -55,7 +55,7 @@ async function openTheListWith(picked: "tinyasr" | "moonshine") {
   root = createRoot(document.body.appendChild(document.createElement("div")));
   await act(async () => root.render(createElement(StoreProvider, null, createElement(ListedPartRow, { part: "hears", preset, offers, onPick: (pick) => { picks.push(pick); } }))));
   await settle();
-  await press(document.querySelector("button[aria-haspopup='tree']")!);
+  await press(document.querySelector("[data-voice-part-list]")!);
 }
 
 beforeEach(() => {
@@ -125,6 +125,7 @@ describe("the languages of a model on this computer", () => {
     await openTheListWith("tinyasr");
     for (const name of ["ArrowRight", "End", "ArrowUp", "ArrowRight", "ArrowRight", "Enter"]) await key(name);
     expect(asked).toEqual(["prepare tinyasr-ja"]);
+    await key("ArrowLeft");
     await key("ArrowLeft");
     expect(said()).toEqual([FOLDED, MOONSHINES_ROW]);
   });

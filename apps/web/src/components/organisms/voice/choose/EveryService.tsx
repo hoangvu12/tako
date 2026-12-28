@@ -6,6 +6,9 @@ import { X } from "@/icons";
 import { t } from "@/lib/i18n";
 import { SettingRow, SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
 import { Dropdown } from "@/components/molecules/Dropdown";
+import { BareField } from "@/components/atoms/BareField";
+import { Button } from "@/components/atoms/Button";
+import { IconButton } from "@/components/atoms/IconButton";
 import { SteadyLabel } from "@/components/atoms/SteadyLabel";
 import { secondLine } from "./ModelRow";
 import { serviceName, useVoiceSettings, type CallChoice, type ServiceId } from "./services";
@@ -62,27 +65,24 @@ function WordsRow({ words, note, onSave }: { words: readonly string[]; note: str
       <div data-voice-words-box="" className="flex min-h-[68px] cursor-text flex-wrap content-start gap-1.5 rounded-[10px] bg-app p-1.5 text-[13px] leading-[18px] tracking-[0.015em] shadow-[inset_0_0_0_1px_var(--color-edge)] focus-within:shadow-[inset_0_0_0_1.5px_var(--color-focus)]"
         onClick={(event) => event.currentTarget.querySelector("input")?.focus()}>
         {shown.map((word) => (
-          <span key={word} data-voice-word={word} className="inline-flex h-6 max-w-full items-center gap-1 rounded-full bg-ink/8 ps-2.5 pe-1 text-ink">
+          <span key={word} data-voice-word={word} className="inline-flex h-6 max-w-full items-center gap-1 overflow-hidden rounded-full bg-ink/8 ps-2.5 text-ink">
             <span className="truncate">{word}</span>
-            <button type="button" aria-label={t("voice.every.words.remove", { word })} onClick={() => remove(word)}
-              className="flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-tertiary outline-none hover:text-ink focus-visible:outline-2 focus-visible:outline-focus">
-              <X size={10} aria-hidden="true" />
-            </button>
+            <IconButton size="tight" label={t("voice.every.words.remove", { word })} onClick={() => remove(word)}><X size={10} /></IconButton>
           </span>
         ))}
-        <input autoFocus aria-label={title} value={typed} autoComplete="off" autoCapitalize="off" spellCheck={false}
-          onChange={(event) => take(event.target.value, false)}
+        <BareField autoFocus aria-label={title} value={typed} autoComplete="off" autoCapitalize="off" spellCheck={false}
+          onValueChange={(next) => take(next, false)}
           onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); take(typed, true); } }}
-          className="h-6 min-w-[96px] flex-1 bg-transparent px-1 text-ink outline-none" />
+          className="h-6 min-w-[96px] flex-1 px-1" />
       </div>
     )}>
       {shown.length > 0 && <span data-voice-words-count="" className="text-[13px] leading-[18px] tabular-nums text-ink-secondary">{t(shown.length === 1 ? "voice.every.words.one" : "voice.every.words.count", { count: shown.length })}</span>}
-      <button type="button" data-voice-words-edit="" aria-expanded={open} className="ui-button ui-button-pill shrink-0"
+      <Button size="row" data-voice-words-edit="" aria-expanded={open}
         onClick={() => { if (!open) setOpen(true); else if (take(typed, true)) setOpen(false); }}>
         <SteadyLabel words={[t("voice.every.words.edit"), t("voice.every.words.add"), t("common.done")]}>
           {open ? t("common.done") : shown.length ? t("voice.every.words.edit") : t("voice.every.words.add")}
         </SteadyLabel>
-      </button>
+      </Button>
     </SettingRow>
   );
 }

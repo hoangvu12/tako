@@ -50,7 +50,7 @@ describe("voice notes in the chat transcript", () => {
     };
     const markup = renderToStaticMarkup(createElement(ChatView, { bot: { ...bot, messages: [message] } }));
     expect(markup).toContain("Standup summary inside");
-    expect(markup).toMatch(/data-test-voice-note-transcript=""[^>]*aria-expanded="false"/);
+    expect(markup).toMatch(/<button(?=[^>]*data-test-voice-note-transcript="")(?=[^>]*aria-expanded="false")/);
     expect(markup).not.toContain("Spoken recap of the standup");
   });
 });

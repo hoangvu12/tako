@@ -8,21 +8,19 @@ import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { dropDraft, draftOnTheWire, nameDraft, saveDraft, useDraft, type Draft } from "@/components/organisms/voice/presets/draft";
 import type { MixOnTheWire } from "@/components/organisms/voice/presets/HearsRow";
-import { BUTTON_BESIDE_A_PILL, DownloadsWithThePagesOwnButton, PartsInColumns } from "@/components/organisms/voice/presets/PartRow";
+import { DownloadsWithThePagesOwnButton, KeepsRoomForWarnings, PartsInColumns } from "@/components/organisms/voice/presets/PartRow";
 import { SaveOrDiscard, UnsavedName } from "@/components/organisms/voice/presets/PresetName";
 import { changeableRows, changesToABuiltIn, changesToTheUnsaved, partRows } from "@/components/organisms/voice/presets/PresetPage";
 import { nameOf, serviceOf } from "@/components/organisms/voice/presets/presets";
 import { GetKeyLink, KeyForm, SavedKey, useKeyEntry } from "@/components/organisms/keys/KeyBox";
+import { Badge } from "@/components/atoms/Badge";
+import { Button } from "@/components/atoms/Button";
+import { Radio, RadioGroup, RadioMark, RadioRow } from "@/components/atoms/Radio";
 import { Warning } from "./ModelRow";
-import { moveBetweenRadios } from "./radio-keys";
 import { ServiceLogo } from "./ServiceLogo";
 import { downloadSize, serviceName, useVoiceSettings, type KeyedServiceId } from "./services";
 
 const LINE = "flex min-h-9 min-w-0 basis-full items-center gap-2 text-[13px] leading-[18px] max-sm:flex-wrap";
-const TAG = "shrink-0 whitespace-nowrap rounded-full bg-ink/[0.06] px-1.5 text-[11px] font-medium leading-4 text-ink-secondary";
-const CIRCLE = "size-4 shrink-0 rounded-full";
-const circle = (on: boolean) => cn(CIRCLE, on ? "shadow-[inset_0_0_0_5px_var(--color-ink)]" : "shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--color-ink)_40%,transparent)]");
-const FOCUS = "outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
 
 type Keyed = VoiceServiceStatus & { id: KeyedServiceId };
 
@@ -35,7 +33,7 @@ function servicesWithAKey(parts: PresetParts): KeyedServiceId[] {
 
 function KeyLine({ service, saysWhose }: { service: Keyed; saysWhose: boolean }) {
   const [changing, setChanging] = useState(false);
-  const entry = useKeyEntry(service.id, () => setChanging(false));
+  const entry = useKeyEntry(service.id, { onSaved: () => setChanging(false) });
   const line = useRef<HTMLDivElement>(null);
   const hasItsKey = service.configured && !changing;
   const hadItsKey = useRef(hasItsKey);
@@ -52,7 +50,7 @@ function KeyLine({ service, saysWhose }: { service: Keyed; saysWhose: boolean })
           <SavedKey last4={service.last4} className="flex-1" />
           <span className="flex shrink-0 items-center gap-1.5 text-success"><CircleCheck size={13} fill="currentColor" aria-hidden="true" />{t("voice.key.works")}</span>
         </div>
-        <button type="button" data-voice-key-change="" className={cn(BUTTON_BESIDE_A_PILL, "w-[108px] max-sm:ms-auto")} onClick={() => setChanging(true)}>{t("voice.key.change")}</button>
+        <Button size="row" data-voice-key-change="" className="w-[108px] max-sm:ms-auto" onClick={() => setChanging(true)}>{t("voice.key.change")}</Button>
       </div>
     );
   }
@@ -93,19 +91,18 @@ function Opened({ preset, isBuiltIn, draft, presets, offers, services }: {
     <>
       {keyFields.map((service) => <KeyLine key={service.id} service={service} saysWhose={keyFields.length > 1} />)}
       <div data-voice-setup-parts="" className="min-w-0 basis-full rounded-xl bg-app/70 p-1 [--row-x:12px] [&_[data-row-hint]]:overflow-visible [&_[data-row-hint]]:whitespace-normal">
-        <PartsInColumns><DownloadsWithThePagesOwnButton.Provider value>{rows}</DownloadsWithThePagesOwnButton.Provider></PartsInColumns>
+        <KeepsRoomForWarnings><PartsInColumns><DownloadsWithThePagesOwnButton.Provider value>{rows}</DownloadsWithThePagesOwnButton.Provider></PartsInColumns></KeepsRoomForWarnings>
       </div>
     </>
   );
 }
 
-function Row({ row: { preset, isBuiltIn }, on, presets, offers, services, onPick, onSaved, onDiscarded }: {
+function Row({ row: { preset, isBuiltIn }, on, presets, offers, services, onSaved, onDiscarded }: {
   row: SetupRow;
   on: boolean;
   presets: VoicePresets;
   offers: VoiceParts | null;
   services: readonly VoiceServiceStatus[];
-  onPick(): void;
   onSaved(saved: WirePreset, madeFrom: string): void;
   onDiscarded(): void;
 }) {
@@ -113,7 +110,7 @@ function Row({ row: { preset, isBuiltIn }, on, presets, offers, services, onPick
   const row = useRef<HTMLDivElement>(null);
   const changeIsOpen = draft !== null;
   useEffect(() => {
-    const list = row.current?.parentElement;
+    const list = row.current?.closest("[data-voice-setup-list]");
     if (!on || !row.current || !list) return;
     const its = row.current.getBoundingClientRect(), around = list.getBoundingClientRect();
     if (its.top < around.top || its.bottom > around.bottom) list.scrollTop += its.top - around.top - 4;
@@ -147,22 +144,21 @@ function Row({ row: { preset, isBuiltIn }, on, presets, offers, services, onPick
           <form data-voice-unsaved="" className="contents" onSubmit={(event) => { event.preventDefault(); if (draft.name.trim() && !saving) void saveIt(); }}>
             {mark}
             <span className="flex min-h-11 min-w-0 flex-1 items-center gap-2 max-sm:basis-[calc(100%-36px)]">
-              <UnsavedName name={draft.name} saving={saving} onName={nameDraft} className="-ms-[9px] text-[14px] font-medium leading-5 tracking-normal" />
+              <UnsavedName name={draft.name} saving={saving} onName={nameDraft} className="-ms-[9px] text-body" />
             </span>
             <span className="flex shrink-0 items-center gap-2 max-sm:ms-auto"><SaveOrDiscard named={draft.name.trim() !== ""} saving={saving} onDiscard={() => { dropDraft(); onDiscarded(); }} /></span>
           </form>
-          <button type="button" role="radio" aria-checked aria-label={draft.name} className={cn(circle(true), "cursor-default", FOCUS)} />
+          <Radio value={preset.id} aria-label={draft.name} />
         </>
       ) : (
         <>
           {mark}
-          <button type="button" role="radio" aria-checked={on} onClick={onPick}
-            className={cn("flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-start text-[14px] font-medium leading-[44px] text-ink", FOCUS, !on && "after:absolute after:inset-0 after:rounded-xl")}>
+          <RadioRow value={preset.id} className={cn("flex min-w-0 flex-1 items-center gap-2 text-[14px] font-medium leading-[44px] text-ink", !on && "after:absolute after:inset-0 after:rounded-xl")}>
             <span className="min-w-0 truncate">{name}</span>
-            {"live" in preset.parts && <span className={TAG}>{t("voice.presets.liveTag")}</span>}
-          </button>
+            {"live" in preset.parts && <Badge>{t("voice.presets.liveTag")}</Badge>}
+          </RadioRow>
           {toDownload > 0 && <span data-voice-download-size="" className="shrink-0 text-[13px] leading-[18px] tabular-nums text-ink-secondary">{downloadSize(toDownload)}</span>}
-          <span aria-hidden="true" className={circle(on)} />
+          <RadioMark chosen={on} />
         </>
       )}
       {problem && <p className={cn(LINE, "m-0")}><Warning>{problem}</Warning></p>}
@@ -184,18 +180,20 @@ export function SetupList({ rows, presets, offers, services, picked, onPick, onS
   const [takesFocus, setTakesFocus] = useState<string | null>(null);
   useEffect(() => {
     if (!takesFocus) return;
-    const radio = [...list.current?.querySelectorAll<HTMLElement>("[data-voice-preset]") ?? []].find((row) => row.dataset.voicePreset === takesFocus)?.querySelector<HTMLElement>('[role="radio"]');
+    const radio = [...list.current?.querySelectorAll<HTMLElement>("[data-voice-preset]") ?? []].find((row) => row.dataset.voicePreset === takesFocus)?.querySelector<HTMLElement>("[aria-checked]");
     if (!radio) return;
     radio.focus();
     setTakesFocus(null);
   });
   return (
-    <div ref={list} role="radiogroup" aria-label={t("voice.setup.title")} data-voice-setup-list="" onKeyDown={moveBetweenRadios}
+    <div ref={list} data-voice-setup-list=""
       className={cn("scroll-fade-list flex min-h-[96px] w-full flex-col overflow-y-auto rounded-2xl bg-ink/[0.045] p-1 text-start [scrollbar-width:thin]", !presets && "min-h-[272px]")}>
-      {presets && rows.map((row) => (
-        <Row key={row.preset.id} row={row} on={row.preset.id === picked} presets={presets} offers={offers} services={services} onPick={() => onPick(row.preset.id)}
-          onSaved={(saved, madeFrom) => { onSaved(saved, madeFrom); setTakesFocus(saved.id); }} onDiscarded={() => setTakesFocus(row.preset.id)} />
-      ))}
+      <RadioGroup label={t("voice.setup.title")} chooses="on-press" value={picked} onValueChange={onPick} className="contents">
+        {presets && rows.map((row) => (
+          <Row key={row.preset.id} row={row} on={row.preset.id === picked} presets={presets} offers={offers} services={services}
+            onSaved={(saved, madeFrom) => { onSaved(saved, madeFrom); setTakesFocus(saved.id); }} onDiscarded={() => setTakesFocus(row.preset.id)} />
+        ))}
+      </RadioGroup>
     </div>
   );
 }

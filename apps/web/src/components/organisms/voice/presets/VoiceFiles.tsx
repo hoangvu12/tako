@@ -5,6 +5,7 @@ import { AudioLines, ChevronRight, HardDrive, Mic } from "@/icons";
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
+import { Button } from "@/components/atoms/Button";
 import { Pressable } from "@/components/atoms/Pressable";
 import { rowCls, RowText, useSubPage } from "@/components/molecules/ListRows";
 import { SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
@@ -18,7 +19,6 @@ import { useVoicePresets } from "./presets";
 export const VOICE_FILES = "voice-files";
 
 const TILE = "flex size-[30px] shrink-0 items-center justify-center rounded-lg bg-ink/[0.06] text-ink-secondary";
-const OPENS_PAGE = cn(rowCls, "w-full cursor-pointer gap-x-3 text-start outline-none hover:bg-ink/[0.035] active:bg-ink/[0.05] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus");
 
 const bytesHere = ({ bytes, bytesLeft }: ModelOnThisComputer): number => bytes - bytesLeft;
 const isOneOfSeveralFiles = ({ id, pickedAs }: ModelOnThisComputer): boolean => id !== pickedAs;
@@ -36,7 +36,7 @@ export function VoiceFilesOnThisComputer() {
   return (
     <SettingsGroup label={t("voice.local.name")} block="voice-files-open">
       <SettingsRows>
-        <Pressable data-voice-files-open="" onClick={() => open(VOICE_FILES, t("settings.voice.title"))} className={OPENS_PAGE}>
+        <Pressable look="row" data-voice-files-open="" onClick={() => open(VOICE_FILES, t("settings.voice.title"))} className={cn(rowCls, "gap-x-3")}>
           <span className={TILE}><HardDrive size={15} aria-hidden="true" /></span>
           <RowText title={t("voice.settings.local.files")} hint={count} />
           <ChevronRight size={14} aria-hidden="true" className="-me-0.5 shrink-0 text-ink-tertiary rtl:-scale-x-100" />
@@ -92,7 +92,7 @@ export function VoiceFilesPage() {
                 <span className={TILE}>{model.part === "hear" ? <Mic size={15} aria-hidden="true" /> : <AudioLines size={15} aria-hidden="true" />}</span>
                 <RowText title={isOneOfSeveralFiles(model) ? t("voice.files.modelLanguage", { model: model.name, language: languagesIn(model, activeLocale()) }) : model.name}
                   hint={use ? t("voice.files.partAndUse", { part, use }) : part} />
-                <button type="button" data-voice-file-remove="" className="ui-button ui-button-pill shrink-0" onClick={() => void remove(async () => { await removeModel(model.id); rememberItWasRemoved(model.id); })}>{t("voice.local.remove")}</button>
+                <Button size="row" data-voice-file-remove="" onClick={() => void remove(async () => { await removeModel(model.id); rememberItWasRemoved(model.id); })}>{t("voice.local.remove")}</Button>
               </div>
             );
           })}
@@ -100,7 +100,7 @@ export function VoiceFilesPage() {
             <div data-voice-file="program" className={cn(rowCls, "gap-x-3")}>
               <span className={TILE}><HardDrive size={15} aria-hidden="true" /></span>
               <RowText title={t("voice.files.program")} hint={models.length > 0 ? t("voice.files.programNeeded", { size: downloadSize(program) }) : downloadSize(program)} />
-              {models.length === 0 && <button type="button" data-voice-file-remove="" className="ui-button ui-button-pill shrink-0" onClick={() => void remove(removeLocalVoice)}>{t("voice.local.remove")}</button>}
+              {models.length === 0 && <Button size="row" data-voice-file-remove="" onClick={() => void remove(removeLocalVoice)}>{t("voice.local.remove")}</Button>}
             </div>
           )}
           {total === 0 && <p className={cn(rowCls, "m-0", QUIET_NOTE)}>{t("voice.files.none")}</p>}

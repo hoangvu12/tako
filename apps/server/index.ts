@@ -8979,7 +8979,8 @@ const calls = new CallController({
     const service = callServices.find((one) => one.id === id);
     if (!service || lacksAgent(cfg, service.id)) return { trouble: "nothing-set-up" };
     const key = serviceKey(cfg, service.id);
-    return key ? { service, key, presetName } : { trouble: serviceKeyIsAway(service.id) ? "key-away" : "nothing-set-up" };
+    if (key) return { service, key, presetName };
+    return serviceKeyIsAway(service.id) ? { trouble: "key-away" } : { trouble: "nothing-set-up", need: { kind: "key", service: service.id } };
   },
   settings: () => voiceSettingsFor(cfg, speakers),
   voice: (botId, service) => {

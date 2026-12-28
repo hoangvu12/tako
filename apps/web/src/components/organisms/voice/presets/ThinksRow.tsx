@@ -8,19 +8,20 @@ import { changePartsOfPreset, settingsAsSavedNow } from "@/state/server-data/voi
 import { engineName } from "@/lib/limit-resets";
 import { providerName } from "@/lib/simple-model-menu";
 import { useStore, type InstanceInfo } from "@/state/store";
+import { Button } from "@/components/atoms/Button";
 import { ProviderMark } from "@/components/atoms/icons/ProviderIcons";
 import { ModelRow, secondLine } from "@/components/organisms/voice/choose/ModelRow";
 import { ServiceLogo } from "@/components/organisms/voice/choose/ServiceLogo";
 import { serviceName } from "@/components/organisms/voice/choose/services";
 import type { MixOnTheWire } from "./HearsRow";
 import { forgetThinkingThatLeft, useThinkingThatLeft } from "./part-list";
-import { BUTTON_BESIDE_A_PILL, PartRow, partTitle, PartValue } from "./PartRow";
+import { PartRow, partTitle, PartValue } from "./PartRow";
 import { ThinksPicker } from "./ThinksPicker";
 
 export function SignIn() {
   const { dispatch } = useStore();
   if (!modelsPageHere()) return null;
-  return <button type="button" data-voice-part-sign-in="" className={BUTTON_BESIDE_A_PILL} onClick={() => dispatch(openSettings("models"))}>{t("accounts.signIn")}</button>;
+  return <Button size="row" data-voice-part-sign-in="" onClick={() => dispatch(openSettings("models"))}>{t("accounts.signIn")}</Button>;
 }
 
 export function aiPickedToThink({ parts }: Pick<WirePreset, "parts">, instances: readonly InstanceInfo[]): string {

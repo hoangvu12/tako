@@ -138,15 +138,15 @@ async function openThePreset(saved: Mix = { hears: { from: "local" }, thinks: { 
 
 type Part = "hears" | "thinks" | "speaks";
 const partRow = (part: Part) => document.querySelector<HTMLElement>(`[data-voice-part="${part}"]`)!;
-const pill = (part: "hears" | "speaks" = "hears") => partRow(part).querySelector<HTMLButtonElement>("button[aria-haspopup='tree']")!;
+const pill = (part: "hears" | "speaks" = "hears") => partRow(part).querySelector<HTMLButtonElement>("[data-voice-part-list]")!;
 const list = () => document.querySelector<HTMLElement>("[role='tree']:not([data-closed])");
 const rows = () => [...(list()?.querySelectorAll<HTMLElement>("[role='treeitem']") ?? [])];
 const row = (startsWith: string) => rows().find((one) => one.textContent!.startsWith(startsWith))!;
 const said = () => rows().map((one) => one.textContent);
 const ticked = () => rows().filter((one) => one.getAttribute("aria-selected") === "true").map((one) => one.textContent);
-const highlighted = () => document.getElementById(list()!.getAttribute("aria-activedescendant")!)!.textContent;
+const highlighted = () => document.activeElement!.textContent;
 const press = async (target: Element) => { await act(async () => (target as HTMLElement).click()); await settle(); };
-const key = async (name: string, on: Element = list()!) => { await act(async () => { on.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true })); }); await settle(); };
+const key = async (name: string, on: Element = document.activeElement!) => { await act(async () => { on.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true })); }); await settle(); };
 
 beforeEach(() => {
   forgetAnswers();
@@ -299,7 +299,7 @@ describe("the list of what hears or speaks, on a preset of the person's own", ()
     expect(partRow("thinks").querySelector("button[aria-haspopup]")?.textContent).toBe("Claude Haiku 5.5");
   });
 
-  it("works by keyboard alone: arrows move, right opens a service, left closes it, Enter picks, Escape leaves without a pick", async () => {
+  it("works by keyboard alone: arrows move, right opens a service, left goes back to it and closes it, Enter picks, Escape leaves without a pick", async () => {
     await openThePreset();
     await key("ArrowDown", pill());
     expect(highlighted()).toBe("MoonshineEnglish only120 MBDownloaded");
@@ -312,6 +312,7 @@ describe("the list of what hears or speaks, on a preset of the person's own", ()
     expect(highlighted()).toBe("Whisper Large v3 Turbo");
     await key("ArrowLeft");
     expect(highlighted()).toBe("GroqWhisper Large v3Add key");
+    await key("ArrowLeft");
     expect(row("Groq").getAttribute("aria-expanded")).toBe("false");
     await key("Escape");
     expect(list()).toBeNull();

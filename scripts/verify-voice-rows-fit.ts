@@ -54,7 +54,7 @@ const SEEN = `(() => {
   const shown = (selector) => [...document.querySelectorAll(selector)].filter((el) => el.getClientRects().length && !el.closest('[role="listbox"]'));
   const place = (el) => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map((edge) => Math.round(edge * 100) / 100); };
   const places = {};
-  for (const [kind, selector] of [["row", "[data-setting-row]"], ["heading", "[data-settings-group-head]"], ["service row", "[data-voice-service], [data-voice-add]"], ["button", ".ui-button:not([data-voice-models-again])"]]) {
+  for (const [kind, selector] of [["row", "[data-setting-row]"], ["heading", "[data-settings-group-head]"], ["service row", "[data-voice-service], [data-voice-add]"], ["button", "[data-button-look]:not([data-voice-models-again])"]]) {
     shown(selector).forEach((el, at) => { places[kind + " " + (at + 1)] = place(el); });
   }
   for (const select of shown("[data-settings-select]")) places["select " + select.getAttribute("data-settings-select")] = place(select);

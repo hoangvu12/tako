@@ -5,6 +5,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { openSettings } from "@/lib/open-settings";
 import { useStore, type Bot } from "@/state/store";
+import { TextButton } from "@/components/atoms/TextButton";
 import { Dropdown } from "@/components/molecules/Dropdown";
 import { anotherVoiceSpeaks, BotSpeed, languageOptions, ReadVoicesAgain, useBotVoice, voiceHint } from "./BotVoice";
 import { serviceName } from "./services";
@@ -49,10 +50,7 @@ export function CallGear({ bot, link }: { bot: Bot; link: CallLink }) {
       <div className={LINE}>
         <span className="shrink-0 text-ink-secondary">{t("voice.settings.onTheLine")}</span>
         <span data-call-on-the-line="" title={onTheLine} className="min-w-0 flex-1 truncate text-end">{onTheLine}</span>
-        <button type="button" data-call-gear-settings="" onClick={() => dispatch(openSettings("voice"))}
-          className="shrink-0 cursor-pointer rounded text-accent-text underline-offset-2 outline-none hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus">
-          {t("voice.settings.changeInSettings")}
-        </button>
+        <TextButton look="accent" size="inline" data-call-gear-settings="" onClick={() => dispatch(openSettings("voice"))} className="-mx-1.5">{t("voice.settings.changeInSettings")}</TextButton>
       </div>
     </div>
   );

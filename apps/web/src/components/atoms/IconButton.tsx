@@ -9,7 +9,10 @@ const LOOKS = {
   filled: "bg-fill text-ink ready:hover:bg-fill-hover ready:active:bg-fill-pressed aria-expanded:bg-fill-hover aria-pressed:bg-fill-pressed off:text-ink-off",
   floating: "border-[0.5px] border-edge bg-composer text-ink ready:hover:bg-linear-to-b ready:hover:from-fill ready:hover:to-fill aria-expanded:bg-linear-to-b aria-expanded:from-fill aria-expanded:to-fill aria-pressed:bg-linear-to-b aria-pressed:from-fill-pressed aria-pressed:to-fill-pressed aria-pressed:ready:hover:from-fill-pressed aria-pressed:ready:hover:to-fill-pressed off:text-ink-off",
   primary: "[--focus-tint:var(--color-focus-on-primary)] bg-primary text-primary-ink ready:hover:bg-primary-hover off:bg-fill-pressed off:text-ink-off",
+  danger: "bg-danger-fill text-danger-ink ready:hover:bg-danger-fill-hover off:bg-fill-pressed off:text-ink-off",
 } as const;
+
+const OPEN_ON_A_RAISED_BAR = "in-data-raised:aria-expanded:bg-fill-pressed";
 
 const SIZES = { tight: "size-6", row: "size-7", window: "size-8", card: "size-9", large: "size-10" } as const;
 
@@ -27,7 +30,7 @@ export type IconButtonProps = Omit<BusyButtonProps, "aria-label" | "aria-pressed
 const lookOf = (look: IconButtonLook, size: IconButtonSize, square: boolean, className?: string) => cn(
   "tako-press relative inline-flex shrink-0 items-center justify-center not-forced-colors:outline-none forced-colors:border forced-colors:aria-pressed:border-3",
   "touch:before:absolute touch:before:inset-[calc((100%-44px)/2)] touch:before:content-['']", NOT_INTO_A_NEIGHBOUR,
-  LOOKS[look], SIZES[size], square ? "rounded-square" : "rounded-full", className,
+  LOOKS[look], OPEN_ON_A_RAISED_BAR, SIZES[size], square ? "rounded-square" : "rounded-full", className,
 );
 
 export function IconLink({ label, title = label, look = "quiet", size = "window", children, className, ...link }: Omit<ComponentProps<"a">, "href" | "style" | "aria-label"> & { href: string } & Pick<IconButtonProps, "label" | "look" | "size" | "children">) {

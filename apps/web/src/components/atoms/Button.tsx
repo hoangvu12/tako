@@ -81,6 +81,10 @@ export function Button({ look = "secondary", size = "window", icon, opensOutside
   );
 }
 
+export function ButtonMark({ look = "secondary", size = "row", children, className, ...mark }: Omit<ComponentProps<"span">, "style"> & Pick<ButtonProps, "look" | "size">) {
+  return <span {...mark} data-button-look={look} className={lookOf(look, size, className)}>{children}</span>;
+}
+
 export function MenuArrow({ label, ...button }: Omit<BusyButtonProps, "aria-label" | "busy" | "busyLabel" | "className"> & { label: string }) {
   return (
     <BusyButton {...button} aria-label={label} title={label} data-button-look="primary" className={lookOf("primary", "card", ARROW)}>

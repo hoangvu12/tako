@@ -1,3 +1,4 @@
+import { Button } from "@/components/atoms/Button";
 import { t } from "@/lib/i18n";
 import { SettingRow, SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
 
@@ -6,7 +7,7 @@ export function VoiceNotRead({ block, onTryAgain }: { block: string; onTryAgain(
     <SettingsGroup block={block}>
       <SettingsRows>
         <SettingRow title={t("common.loadFailed")}>
-          <button type="button" data-voice-read-everything-again="" className="ui-button ui-button-pill shrink-0" onClick={onTryAgain}>{t("common.tryAgain")}</button>
+          <Button size="row" data-voice-read-everything-again="" onClick={onTryAgain}>{t("common.tryAgain")}</Button>
         </SettingRow>
       </SettingsRows>
     </SettingsGroup>

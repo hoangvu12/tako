@@ -259,10 +259,10 @@ try {
       }
       await delay(700);
     };
-    const SETUP = `({ list: box(document.querySelector("[data-voice-setup-list]")), button: box(document.querySelector("[data-voice-continue], [data-voice-skip]")), rowButtons: [...document.querySelectorAll("[data-voice-setup-list] .ui-button:not([data-voice-local-clear])")].map(box),
+    const SETUP = `({ list: box(document.querySelector("[data-voice-setup-list]")), button: box(document.querySelector("[data-voice-continue], [data-voice-skip]")), rowButtons: [...document.querySelectorAll("[data-voice-setup-list] [data-button-look]:not([data-voice-local-clear])")].map(box),
       searchBoxes: document.querySelectorAll('input[type="search"], [role="searchbox"]').length, grid: (() => { const grid = document.querySelector("[data-voice-grid]"); return grid ? { ...box(grid), scrollbar: getComputedStyle(grid).scrollbarWidth, voices: grid.querySelectorAll("[data-voice]").length } : null; })() })`;
     const SLIDER = `(() => { const slider = document.querySelector("[data-speed-slider]"); if (!slider) return null; return { bar: box(slider.firstElementChild), knob: box(slider.querySelector("[data-slider-knob]")), dots: slider.querySelectorAll("[data-slider-dot]").length, value: slider.querySelector("[data-speed-value]").innerText }; })()`;
-    const PAGE = `({ title: document.querySelector(".settings-pane-title")?.textContent, buttons: [...document.querySelectorAll(".settings-pane .ui-button")].map((el) => ({ text: el.textContent.trim(), ...box(el) })), headings: [...document.querySelectorAll("[data-settings-heading]")].map((el) => el.textContent), texts: (() => {
+    const PAGE = `({ title: document.querySelector(".settings-pane-title")?.textContent, buttons: [...document.querySelectorAll(".settings-pane [data-button-look]")].map((el) => ({ text: el.textContent.trim(), ...box(el) })), headings: [...document.querySelectorAll("[data-settings-heading]")].map((el) => el.textContent), texts: (() => {
       const ownWords = (el) => [...el.childNodes].some((node) => node.nodeType === 3 && node.textContent.trim());
       const lines = (el) => { const range = document.createRange(); range.selectNodeContents(el); const tops = [...range.getClientRects()].filter((one) => one.width > 0).map((one) => one.top).sort((a, b) => a - b); return tops.filter((top, at) => at === 0 || top - tops[at - 1] > 6).length; };
       const said = [...document.querySelectorAll(".settings-pane *")].filter((el) => ownWords(el) && el.getClientRects().length);
@@ -413,16 +413,16 @@ try {
       await arrow("ArrowUp");
       await delay(400);
       report.arrowKeysAmongAgents = await measure(FOCUSED);
-      await press('[data-voice-use="calls"] .ui-button');
+      await press('[data-voice-use="calls"] [data-button-look]');
       await delay(600);
       await save("choose-82-elevenlabs-calls-on", PAGE);
       await press("[data-voice-agent-remove]");
       await save("choose-83-remove-agent-asks");
       await press('[role="dialog"] button, [role="alertdialog"] button', "Cancel");
-      await press('[data-voice-use="calls"] .ui-button', "Stop using");
+      await press('[data-voice-use="calls"] [data-button-look]', "Stop using");
       now.needs = ["private", "job-tool"];
       await press('[data-voice-agent="front-desk"] [role="radio"]');
-      await press('[data-voice-use="calls"] .ui-button');
+      await press('[data-voice-use="calls"] [data-button-look]');
       await delay(600);
       await save("choose-84-agent-cannot-take-calls", PAGE);
       report.sentence84 = await page.evaluate(`document.querySelector('[data-settings-block="voice-use-calls"] [role="alert"]')?.textContent ?? null`);
@@ -452,7 +452,7 @@ try {
 
     if (wanted("dictation-real")) {
       const ROW = '[data-settings-block="voice-dictation-use"]';
-      const SAYS = `(() => { const row = document.querySelector('[data-settings-block="voice-dictation-use"] [data-setting-row], [data-settings-block="voice-live-dictation"] [data-setting-row]'); return row && { title: row.querySelector("[data-row-title]")?.textContent, hint: row.querySelector("[data-row-hint]")?.textContent, picker: row.querySelector("[data-voice-part-list]")?.textContent, buttons: [...row.querySelectorAll(".ui-button")].map((el) => el.textContent), listed: [...document.querySelectorAll("[data-voice-part-list-row]")].map((el) => el.textContent), ...box(row), sideways: document.documentElement.scrollWidth > innerWidth }; })()`;
+      const SAYS = `(() => { const row = document.querySelector('[data-settings-block="voice-dictation-use"] [data-setting-row], [data-settings-block="voice-live-dictation"] [data-setting-row]'); return row && { title: row.querySelector("[data-row-title]")?.textContent, hint: row.querySelector("[data-row-hint]")?.textContent, picker: row.querySelector("[data-voice-part-list]")?.textContent, buttons: [...row.querySelectorAll("[data-button-look]")].map((el) => el.textContent), listed: [...document.querySelectorAll("[data-voice-part-list-row]")].map((el) => el.textContent), ...box(row), sideways: document.documentElement.scrollWidth > innerWidth }; })()`;
       const toVoice = (inThePhoneApp = false) => open("settings", "[data-voice-preset]", "server", inThePhoneApp);
       const toDictation = async (inThePhoneApp = false) => { await toVoice(inThePhoneApp); await page.evaluate(`document.querySelector(${JSON.stringify(ROW)}).scrollIntoView({ block: "center" })`); await delay(1200); };
       const openList = () => press(`${ROW} [data-voice-part-list]`);
@@ -573,7 +573,7 @@ try {
       addOwnAgent(account, "Order status");
       const inTheAccount = () => ({ agents: [...account.agents.values()].map((agent) => agent.name as string).sort(), tools: account.tools.size });
       const saved = async () => ({ agent: (await api("GET", "/api/voice/elevenlabs/agent") as ElevenLabsAgentState).agent, calls: (await api("GET", "/api/config")).voice?.callService ?? null });
-      const callsRow = `(() => { const group = document.querySelector('[data-settings-block="voice-use-calls"]'), row = group.querySelector('[data-voice-use="calls"]'); return { inUse: row.hasAttribute("data-in-use"), says: group.textContent, warns: group.querySelector('[role="alert"]')?.textContent ?? null, room: (() => { const alert = group.querySelector('[role="alert"]'); if (!alert) return null; const onOneLine = alert.cloneNode(true); onOneLine.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap;width:max-content"; alert.parentElement.append(onOneLine); const needs = onOneLine.getBoundingClientRect().width; onOneLine.remove(); return { has: alert.getBoundingClientRect().width, needs, height: alert.getBoundingClientRect().height, button: box(row.querySelector(".ui-button")), row: box(row) }; })() }; })()`;
+      const callsRow = `(() => { const group = document.querySelector('[data-settings-block="voice-use-calls"]'), row = group.querySelector('[data-voice-use="calls"]'); return { inUse: row.hasAttribute("data-in-use"), says: group.textContent, warns: group.querySelector('[role="alert"]')?.textContent ?? null, room: (() => { const alert = group.querySelector('[role="alert"]'); if (!alert) return null; const onOneLine = alert.cloneNode(true); onOneLine.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap;width:max-content"; alert.parentElement.append(onOneLine); const needs = onOneLine.getBoundingClientRect().width; onOneLine.remove(); return { has: alert.getBoundingClientRect().width, needs, height: alert.getBoundingClientRect().height, button: box(row.querySelector("[data-button-look]")), row: box(row) }; })() }; })()`;
       const seen: Record<string, unknown> = {};
       report.elevenLabsOnTheRealRoutes = seen;
 
@@ -588,7 +588,7 @@ try {
       await save("real-69-elevenlabs-key-saved", PAGE);
       seen.keySaved = { accountBefore: before, accountAfter: inTheAccount(), saved: await saved(), agentsListed: await measure(`[...document.querySelectorAll("[data-voice-agent] [role=radio] > span:first-child")].map((el) => el.textContent)`), calls: await measure(callsRow) };
 
-      await press('[data-voice-use="calls"] .ui-button', "Use for calls");
+      await press('[data-voice-use="calls"] [data-button-look]', "Use for calls");
       await page.until(`document.querySelector('[data-voice-use="calls"]').hasAttribute("data-in-use")`, 30_000);
       await delay(500);
       await save("real-82-tako-made-for-you-in-use", PAGE);
@@ -612,7 +612,7 @@ try {
       await press('[role="dialog"] button, [role="alertdialog"] button', "Cancel");
       seen.removeCancelled = { account: inTheAccount() };
 
-      await press('[data-voice-use="calls"] .ui-button', "Stop using");
+      await press('[data-voice-use="calls"] [data-button-look]', "Stop using");
       await page.until(`!document.querySelector('[data-voice-use="calls"]').hasAttribute("data-in-use")`, 30_000);
       await delay(500);
       await save("real-stop-using", PAGE);
@@ -659,16 +659,16 @@ try {
       };
       const CALLS = `(() => { const group = document.querySelector('[data-settings-block="voice-use-calls"]'), row = group.querySelector('[data-voice-use="calls"]'); const alert = group.querySelector('[role="alert"]');
         const lines = (() => { if (!alert) return 0; const range = document.createRange(); range.selectNodeContents(alert); const tops = [...range.getClientRects()].filter((one) => one.width > 0).map((one) => one.top).sort((a, b) => a - b); return tops.filter((top, at) => at === 0 || top - tops[at - 1] > 6).length; })();
-        return { inUse: row.hasAttribute("data-in-use"), warns: alert?.textContent ?? null, lines, button: row.querySelector(".ui-button")?.textContent.trim() ?? null,
+        return { inUse: row.hasAttribute("data-in-use"), warns: alert?.textContent ?? null, lines, button: row.querySelector("[data-button-look]")?.textContent.trim() ?? null,
           takoRow: document.querySelector('[data-voice-agent="tako"]').textContent, removeButtons: document.querySelectorAll("[data-voice-agent-remove]").length }; })()`;
       const PLACES = `(() => { const scroll = document.querySelector("[data-settings-scroll]");
         const place = (el) => { const r = el.getBoundingClientRect(); return [r.left, r.top + scroll.scrollTop, r.right, r.bottom + scroll.scrollTop]; };
         const words = (el) => { const range = document.createRange(); range.selectNodeContents(el); return place(range); };
         const group = (kind) => document.querySelector('[data-settings-block="voice-use-' + kind + '"]');
         const calls = group("calls"), dictation = group("dictation");
-        return { "the Calls heading": place(calls.querySelector("[data-settings-group-head]")), "the word Calls": words(calls.querySelector("[data-settings-heading]")), "the Calls button": place(calls.querySelector(".ui-button")),
+        return { "the Calls heading": place(calls.querySelector("[data-settings-group-head]")), "the word Calls": words(calls.querySelector("[data-settings-heading]")), "the Calls button": place(calls.querySelector("[data-button-look]")),
           ...Object.fromEntries([...calls.querySelectorAll("[data-setting-row]")].map((row) => ["the row " + row.querySelector("[data-row-title]").textContent, place(row)])),
-          "the Dictation heading": place(dictation.querySelector("[data-settings-group-head]")), "the Dictation button": place(dictation.querySelector(".ui-button")),
+          "the Dictation heading": place(dictation.querySelector("[data-settings-group-head]")), "the Dictation button": place(dictation.querySelector("[data-button-look]")),
           ...Object.fromEntries([...document.querySelectorAll("[data-voice-agent]")].flatMap((row) => { const name = row.querySelector("[role=radio]").firstElementChild; return [["the radio of " + name.textContent, place(row.firstElementChild)], ["the name " + name.textContent, words(name)]]; })) }; })()`;
       type Places = Record<string, [number, number, number, number]>;
       const places: Record<string, Places> = {};
@@ -686,7 +686,7 @@ try {
       await api("PUT", "/api/config", { tts: { key: STAND_IN_KEYS.good } });
       await openElevenLabs();
       await look("key saved", "steady-1-key-saved");
-      await point('[data-voice-use="calls"] .ui-button', "Use for calls");
+      await point('[data-voice-use="calls"] [data-button-look]', "Use for calls");
       await page.until(inUse, 30_000);
       await delay(500);
       await look("in use", "steady-2-in-use");
@@ -725,7 +725,7 @@ try {
         for (const select of shown("[data-settings-select]")) put("select: " + select.getAttribute("data-settings-select"), select);
         for (const service of shown("[data-voice-service], [data-voice-add]")) put("service row: " + (service.getAttribute("data-voice-service") ?? "add"), service);
         for (const agent of shown("[data-voice-agent]")) put("agent row: " + agent.querySelector("[role=radio]").firstElementChild.textContent, agent);
-        for (const button of shown(".ui-button")) {
+        for (const button of shown("[data-button-look]")) {
           const head = button.closest("[data-settings-group-head]"), row = button.closest("[data-setting-row]");
           if (head) put("button of heading: " + head.querySelector("[data-settings-heading]").textContent, button);
           else if (row && !button.hasAttribute("data-voice-models-again")) put("button of row: " + row.querySelector("[data-row-title]").textContent, button);
@@ -771,7 +771,7 @@ try {
       await api("PUT", "/api/config", { tts: { deepgramKey: good } });
       await toService("deepgram");
       await look("deepgram, dictation not in use", "options-01a-deepgram-dictation-not-in-use");
-      await point('[data-voice-use="dictation"] .ui-button', "Use for dictation");
+      await point('[data-voice-use="dictation"] [data-button-look]', "Use for dictation");
       await page.until(`document.querySelector('[data-voice-use="dictation"]').hasAttribute("data-in-use")`, 15_000);
       await look("deepgram, as saved", "options-01-deepgram-page");
       await point(select("voice-model-answering"));
@@ -836,7 +836,7 @@ try {
       await toService("gemini");
       await look("gemini, not in use", "options-05-google-gemini-page");
       await pick("voice-model-answering", "Gemini 4 Live");
-      await point('[data-voice-use="calls"] .ui-button', "Use for calls");
+      await point('[data-voice-use="calls"] [data-button-look]', "Use for calls");
       await page.until(`document.querySelector('[data-voice-use="calls"]').hasAttribute("data-in-use")`, 15_000);
       await look("gemini, in use", "options-05b-google-gemini-in-use");
       gemini.answerGoodKeyWith(401);
@@ -861,7 +861,7 @@ try {
       const callsFootnote = (): Promise<string | null> => page.evaluate(`document.querySelector('[data-settings-block="voice-use-calls"] [data-settings-footnote]')?.textContent ?? null`);
       await toElevenLabs();
       await look("elevenlabs, key saved", "options-03a-elevenlabs-key-saved");
-      await point('[data-voice-use="calls"] .ui-button', "Use for calls");
+      await point('[data-voice-use="calls"] [data-button-look]', "Use for calls");
       await page.until(`document.querySelector('[data-voice-use="calls"]').hasAttribute("data-in-use")`, 30_000);
       await delay(600);
       said.takoAgent = { answering: await selectSays("voice-model-answering"), voice: await selectSays("voice-model-voice"), under: await callsFootnote() };
@@ -932,7 +932,7 @@ try {
           headings: [...document.querySelectorAll("[data-settings-heading]")].map((heading) => ({ heading: heading.textContent, lines: lines(heading) })),
           underCalls: { card: wide(document.querySelector('[data-settings-block="voice-use-calls"] [data-settings-rows]')), sentence: wide(sentence), lines: lines(sentence), says: note.textContent, cut: sentence.scrollHeight > sentence.clientHeight + 1 },
           modelRows: [...document.querySelectorAll('[data-settings-block^="voice-use"] [data-setting-row]')].map((row) => ({ row: row.querySelector("[data-row-title]").textContent, width: wide(row), text: wide(row.querySelector("[data-row-title]").parentElement) })),
-          agents: [...document.querySelectorAll("[data-voice-agent]")].map((row) => { const text = row.querySelector("[role=radio]"), button = row.querySelector(".ui-button");
+          agents: [...document.querySelectorAll("[data-voice-agent]")].map((row) => { const text = row.querySelector("[role=radio]"), button = row.querySelector("[data-button-look]");
             return { agent: text.firstElementChild.textContent, row: wide(row), text: wide(text), lines: Math.round(text.getBoundingClientRect().height / 18), ...(button ? { button: button.textContent.trim(), buttonUnderTheText: button.getBoundingClientRect().top >= text.getBoundingClientRect().bottom } : {}) }; }),
         }; })()`;
       const toElevenLabs = async () => {
@@ -958,7 +958,7 @@ try {
       await api("PUT", "/api/config", { tts: { key: STAND_IN_KEYS.good } });
       await toElevenLabs();
       await look("1-not-used");
-      await point('[data-voice-use="calls"] .ui-button', "Use for calls");
+      await point('[data-voice-use="calls"] [data-button-look]', "Use for calls");
       await page.until(`document.querySelector('[data-voice-use="calls"]').hasAttribute("data-in-use")`, 30_000);
       await delay(800);
       await look("2-used");

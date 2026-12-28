@@ -117,7 +117,7 @@ try {
         pills: [...document.querySelectorAll("[data-voice-part-list]")].map((pill) => pill.textContent),
         warnings: [...document.querySelectorAll("[data-voice-part]")].map((part) => part.querySelector('[role="alert"]')?.textContent ?? null),
         list: list && { ...box(list), scrolls: list.scrollHeight > list.clientHeight },
-        rows: rows.map((el) => ({ id: el.dataset.voicePartListRow, says: el.textContent, picked: el.getAttribute("aria-selected") === "true", highlighted: el.hasAttribute("data-highlighted"), ...box(el) })),
+        rows: rows.map((el) => ({ id: el.dataset.voicePartListRow, says: el.textContent, picked: el.getAttribute("aria-selected") === "true", highlighted: el === document.activeElement, ...box(el) })),
         sizesEndAt: [...new Set([...(list?.querySelectorAll("[data-voice-part-list-size]") ?? [])].map((el) => box(el).right))],
         endsAt: [...new Set(rows.map((el) => box(el.children[el.children.length - (el.getAttribute("aria-selected") === "true" ? 2 : 1)]).right))],
         cut: said.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent.trim().slice(0, 90)),
@@ -147,7 +147,7 @@ try {
       const listed = many.rows.filter(({ id }: { id: string }) => id.startsWith("deepgram/"));
       if (listed.length !== 60 || !many.list.scrolls) wrong.push(`with 60 models Deepgram opened to ${listed.length}, and the list ${many.list.scrolls ? "scrolls" : "does not scroll"}`);
       await key("End");
-      const highlighted = `document.querySelector("[data-voice-part-list-row][data-highlighted]")?.dataset.voicePartListRow`;
+      const highlighted = `document.activeElement?.dataset.voicePartListRow`;
       for (let up = 0; up < offers.hears.length && await page.evaluate(highlighted) !== listed.at(-1).id; up++) await key("ArrowUp");
       const low = await save("36-hears-service-with-60-models-at-the-last-one");
       const at = low.rows.find(({ highlighted }: { highlighted: boolean }) => highlighted);
@@ -205,7 +205,7 @@ try {
     await key("ArrowDown");
     await key("Home");
     const byKeyboard = await save("04-hears-list-by-keyboard");
-    if (byKeyboard.focusIn !== "tree" || !byKeyboard.rows[0]?.highlighted) wrong.push(`opened by keyboard, focus is in "${byKeyboard.focusIn}" and the first row is ${byKeyboard.rows[0]?.highlighted ? "" : "not "}highlighted`);
+    if (byKeyboard.focusIn !== "treeitem" || !byKeyboard.rows[0]?.highlighted) wrong.push(`opened by keyboard, focus is in "${byKeyboard.focusIn}" and the first row is ${byKeyboard.rows[0]?.highlighted ? "" : "not "}highlighted`);
     await key("Enter");
     await delay(900);
     const keyed = await savedNow();

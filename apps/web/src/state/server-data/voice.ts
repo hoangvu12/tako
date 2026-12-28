@@ -1,4 +1,4 @@
-import { useRef, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
 import { THIS_DEVICE } from "@/lib/device-facts";
 import type { ConfigStatus } from "@/state/config-status";
@@ -45,15 +45,11 @@ async function saved<Reply>(method: "POST" | "PUT" | "PATCH" | "DELETE", path: s
 
 interface ServiceList { services: VoiceServiceStatus[] }
 const SERVICES = ofThisServer<ServiceList>("/api/voice/services", (body) => snapshotArrays(body as ServiceList, "services"));
-export const useVoiceServiceList = (): Shown<ServiceList> => useVoiceRead(SERVICES);
+export const useVoiceServiceList = (isWanted = true): Shown<ServiceList> => useVoiceRead(isWanted ? SERVICES : null);
 
 const modelsPath = (service: string, use: ModelUse | "voice") => `/api/voice/services/${service}/models/${use}`;
 export const useServiceModels = (service: string | null, use: ModelUse): Shown<VoiceModels> => useVoiceRead(service === null ? null : ofThisServer(modelsPath(service, use), (body) => body as VoiceModels));
 export const serviceModelsNow = (service: string, use: ModelUse | "voice"): Promise<VoiceModels> => now(modelsPath(service, use));
-
-interface VoicesOfAService { voices: readonly Voice[] }
-export const useServiceVoiceList = (service: string | null): Shown<VoicesOfAService> =>
-  useVoiceRead(service ? ofThisServer(`/api/voice/services/${service}/voices`, (body) => snapshotArrays(body as { voices: Voice[] }, "voices")) : null);
 
 export const useVoicesOfThePresetInUse = (list: string | null): Shown<{ inUse: VoicesInUse | null }> =>
   useVoiceRead(list ? ofThisServer("/api/voice/presets/in-use/voices", (body) => body as { inUse: VoicesInUse | null }, { workedOutFrom: list }) : null);
@@ -139,19 +135,3 @@ export const renamePreset = (id: string, name: string): Promise<WirePreset> => s
 export const removePreset = (id: string): Promise<VoicePresets> => saved("DELETE", preset(id));
 export const changePartsOfPreset = <Answer = ChangedPreset>(id: string, parts: PartsChange): Promise<Answer> => saved("PATCH", preset(id), { parts });
 export const addPreset = (name: string, parts: PresetParts): Promise<WirePreset> => saved("POST", PRESETS_PATH, { name, parts });
-
-export interface ReadAloudVoice { id: string; label: string; description?: string; standsInFor?: readonly string[] }
-interface ReadAloudVoices { voices?: ReadAloudVoice[]; error?: string }
-
-export function useReadAloudVoices(provider: string, asked: string | null): { voices: ReadAloudVoice[]; error: string | null; whyFailed: Error | null; isAsking: boolean } {
-  const { value, failed, whyFailed, isNewest } = useVoiceRead<ReadAloudVoices>(asked === null ? null : {
-    ...ofThisServer(`/api/tts/voices${asked && `?${asked}`}`, (body) => body as ReadAloudVoices, { workedOutFrom: provider }),
-    ...(asked ? { neverRemembered: true as const } : {}),
-  });
-  const held = useRef<{ provider: string; voices: ReadAloudVoice[] }>({ provider, voices: [] });
-  if (held.current.provider !== provider || asked === null || failed) held.current = { provider, voices: [] };
-  else if (value) held.current = { provider, voices: value.voices ?? [] };
-  return { voices: held.current.voices, error: value?.error ?? null, whyFailed: failed ? whyFailed : null, isAsking: asked !== null && !failed && !isNewest };
-}
-
-export const addPublicVoice = (voice: { publicOwnerId: string; voiceId: string; name: string }): Promise<{ voiceId: string }> => saved("POST", "/api/tts/voices/add", voice);

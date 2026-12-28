@@ -4,7 +4,7 @@ import { useCloseWhenOff } from "@/components/atoms/off";
 import { cn } from "@/lib/cn";
 import { keepEscapeInside, POPUP_EDGE, POPUP_GAP, popupHome } from "./popup";
 
-type Kept = Pick<ComponentProps<typeof PopoverContent>, "id" | "className" | "style" | "onKeyDown" | "onMouseDown" | "onPointerMove" | "side" | "align" | "initialFocus" | "role" | "aria-activedescendant">;
+type Kept = Pick<ComponentProps<typeof PopoverContent>, "id" | "className" | "style" | "onKeyDown" | "onMouseDown" | "onPointerMove" | "side" | "align" | "initialFocus" | "role">;
 
 type PopoverProps = Kept & {
   open: boolean;

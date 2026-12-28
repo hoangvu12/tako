@@ -32,7 +32,7 @@ export interface KeyEntry {
   submit(): void;
 }
 
-export function useKeyEntry(id: KeyedServiceId, onSaved?: () => void): KeyEntry {
+export function useKeyEntry(id: KeyedServiceId, { onSaved, onItsWay }: { onSaved?(): void; onItsWay?(isOnItsWay: boolean): void } = {}): KeyEntry {
   const { dispatch } = useStore();
   const [draft, setDraft] = useState("");
   const [checking, setChecking] = useState(false);
@@ -40,19 +40,18 @@ export function useKeyEntry(id: KeyedServiceId, onSaved?: () => void): KeyEntry 
   const submit = async () => {
     const key = draft.trim();
     if (!key || checking) return;
+    const refuse = (why: { text: string; refusedByService: boolean }) => { setTrouble(why); onItsWay?.(false); };
     setChecking(true);
     setTrouble(null);
+    onItsWay?.(true);
     try {
       const verdict = holdsCalls(id) ? await checkServiceKey(id, key) : null;
-      if (verdict && !verdict.ok) {
-        setTrouble({ text: t(REFUSALS[verdict.reason], { service: serviceName(id) }), refusedByService: verdict.reason === "refused" });
-        return;
-      }
+      if (verdict && !verdict.ok) return refuse({ text: t(REFUSALS[verdict.reason], { service: serviceName(id) }), refusedByService: verdict.reason === "refused" });
       dispatch({ type: "configStatus", config: await saveServiceKey(id, key) });
       setDraft("");
       onSaved?.();
     } catch (cause) {
-      setTrouble({ text: friendlyError(cause), refusedByService: false });
+      refuse({ text: friendlyError(cause), refusedByService: false });
     } finally {
       setChecking(false);
     }
@@ -126,7 +125,7 @@ export function SavedKey({ last4, className }: { last4?: string; className?: str
     <span data-voice-key-saved="" className={cn("flex min-w-0 items-center gap-2.5 text-ink-secondary", className)}>
       <KeyRound size={14} aria-hidden="true" className="shrink-0" />
       <span aria-label={last4 ? t("voice.settings.key.ending", { last4 }) : t("voice.key.added")} className={cn("flex min-w-0", HIDDEN_KEY)}>
-        <span className="min-w-0 overflow-hidden whitespace-nowrap">{hidden()}</span>
+        <span className="h-[1lh] min-w-0 overflow-hidden wrap-anywhere">{hidden()}</span>
         {last4 && <span data-voice-key-last4="" className="shrink-0">{last4}</span>}
       </span>
     </span>

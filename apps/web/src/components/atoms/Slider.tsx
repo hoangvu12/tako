@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Slider as SliderPart, SliderControl, SliderThumb, SliderTrack } from "@ui-sdk/react/slider";
 import { cn } from "@/lib/cn";
 
@@ -64,6 +64,29 @@ export function Slider({ value, onValueChange, onRelease, min = 0, max = 100, st
               className={cn("size-[calc(var(--slider-knob)-2px)] rounded-full forced-colors:bg-[ButtonText]", fill === "none" ? "inset-ring-2 inset-ring-ink/66" : "bg-white")}
             />
           </SliderThumb>
+        </SliderTrack>
+      </SliderControl>
+    </SliderPart>
+  );
+}
+
+export function BareSlider({ value, onValueChange, max, step, label, valueText, disabled, children, className }: {
+  value: number;
+  onValueChange: (value: number) => void;
+  max: number;
+  step: number;
+  label: string;
+  valueText: (value: number) => string;
+  disabled?: boolean;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <SliderPart value={value} onValueChange={(next) => onValueChange(next)} max={max} step={step} format={valueText} disabled={disabled} className={cn("flex", className)}>
+      <SliderControl data-stop-slider="" className="relative flex w-full cursor-pointer items-center rounded-square touch:before:absolute touch:before:inset-x-0 touch:before:-inset-y-1.5 touch:before:content-[''] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus off:cursor-default">
+        <SliderTrack className="w-full">
+          {children}
+          <SliderThumb aria-label={label} className="h-full w-px opacity-0" />
         </SliderTrack>
       </SliderControl>
     </SliderPart>

@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { NoThinking, PresetNeed, VoiceParts, VoicePresets, WirePreset } from "../../../../../../../packages/shared/voice-presets";
-import type { VoiceServiceStatus, VoiceSettings } from "../../../../../../../packages/shared/voice-services";
+import type { KeyVerdict, VoiceServiceStatus, VoiceSettings } from "../../../../../../../packages/shared/voice-services";
 import type { CardSealKey } from "../../../../../../../packages/shared/saved-secrets";
 import { setLocale } from "@/lib/i18n";
 import { publishLiveFrame } from "@/lib/live-events";
@@ -36,6 +36,8 @@ interface Home {
   refusesToUse?: string;
   refusesToDelete?: boolean;
   changeSent?: unknown;
+  keyVerdict?: Promise<KeyVerdict>;
+  presetsWaitFor?: Promise<void>;
 }
 
 let home: Home;
@@ -103,7 +105,10 @@ async function answer(path: string, init?: RequestInit): Promise<Response> {
   const method = init?.method ?? "GET";
   const sent = () => JSON.parse(String(init!.body));
   if (path === "/api/seal-key") return Response.json({ sealKey: sealer.publicKey() });
-  if (path === "/api/voice/presets") return Response.json(presetsNow());
+  if (path === "/api/voice/presets") {
+    await home.presetsWaitFor;
+    return Response.json(presetsNow());
+  }
   if (path === "/api/voice/parts") return Response.json(offersNow());
   if (path === "/api/voice/services") return Response.json({ services: home.services });
   if (path === "/api/voice/presets/in-use" && method === "PUT") {
@@ -123,7 +128,7 @@ async function answer(path: string, init?: RequestInit): Promise<Response> {
     return Response.json(presetsNow());
   }
   const checked = /^\/api\/voice\/services\/([\w-]+)\/check$/.exec(path)?.[1];
-  if (checked) return Response.json({ ok: true });
+  if (checked) return Response.json(await home.keyVerdict ?? { ok: true });
   if (path === "/api/config" && method === "PUT") {
     const keyOf = sent().sealedPaths as string[];
     const saved = keyOf.includes("tts.deepgramKey") ? "deepgram" : "elevenlabs";
@@ -480,6 +485,34 @@ describe("a preset opened", () => {
     await type(document.querySelector<HTMLInputElement>('[data-voice-key="deepgram"] input')!, "stand-in-key-not-real");
     await saveTheKey();
     expect(document.querySelector("[data-voice-key-saved]")).not.toBeNull();
+    expect(button("Use for calls")!.disabled).toBe(false);
+  });
+
+  it("says nothing about a missing key while the key is checked, and says it again once the key is refused", async () => {
+    let answerTheCheck!: (verdict: KeyVerdict) => void;
+    home.keyVerdict = new Promise((resolve) => { answerTheCheck = resolve; });
+    await open("deepgram");
+    await type(keyField("deepgram")!, "stand-in-key-not-real");
+    await press(button("Save key")!);
+    expect(theCall().querySelector('[role="alert"]')).toBeNull();
+    expect(theCall().textContent).not.toContain("has a key");
+    await act(async () => answerTheCheck({ ok: false, reason: "refused" }));
+    await settle();
+    expect(part("hears").querySelector('[role="alert"]')!.textContent).toBe("Deepgram needs a key before it can hear.");
+    expect(underTheCall()).toBe("Calls can't start until Deepgram has a key.");
+  });
+
+  it("says nothing about a missing key while the page is read again after the key was saved", async () => {
+    await open("deepgram");
+    await type(keyField("deepgram")!, "stand-in-key-not-real");
+    let answerThePresets!: () => void;
+    home.presetsWaitFor = new Promise((resolve) => { answerThePresets = resolve; });
+    await saveTheKey();
+    expect(document.querySelector("[data-voice-key-saved]")).not.toBeNull();
+    expect(theCall().querySelector('[role="alert"]')).toBeNull();
+    await act(async () => answerThePresets());
+    await settle();
+    expect(theCall().querySelector('[role="alert"]')).toBeNull();
     expect(button("Use for calls")!.disabled).toBe(false);
   });
 

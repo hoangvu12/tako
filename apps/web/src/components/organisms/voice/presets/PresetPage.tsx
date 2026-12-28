@@ -7,9 +7,10 @@ import { listOf } from "@/lib/event-of";
 import { t } from "@/lib/i18n";
 import { phoneApp } from "@/lib/store-app";
 import { friendlyError } from "@/lib/plain-error";
-import { settingsAsSavedNow, useVoiceReadsThatFailed } from "@/state/server-data/voice";
+import { settingsAsSavedNow, useAgentInUse, useVoiceReadsThatFailed } from "@/state/server-data/voice";
 import { VoiceNotRead } from "@/components/organisms/voice/choose/VoiceNotRead";
 import { useStore } from "@/state/store";
+import { Button } from "@/components/atoms/Button";
 import { useSubPage } from "@/components/molecules/ListRows";
 import { SettingRow, SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
 import { ModelRow, secondLine, Warning } from "@/components/organisms/voice/choose/ModelRow";
@@ -17,7 +18,7 @@ import { ElevenLabsCalls, KeyGroup, PageHead, TAKO_AGENT_NAME, UseGroup, whyNot 
 import { ServiceLogo, ServiceTile } from "@/components/organisms/voice/choose/ServiceLogo";
 import { servicePage } from "@/components/organisms/voice/choose/VoicePages";
 import {
-  serviceName, takeCallsWithChosenAgent, useAgentForCalls, useLocalVoice, useOwnAgents, useVoiceServices, useVoiceSettings,
+  serviceName, takeCallsWithChosenAgent, useLocalVoice, useOwnAgents, useVoiceServices, useVoiceSettings,
   type CallChoice, type KeyedServiceId,
 } from "@/components/organisms/voice/choose/services";
 import { DictationHears } from "./DictationHears";
@@ -34,6 +35,18 @@ import { ThinksPicker } from "./ThinksPicker";
 import { aiPickedToThink, SignIn, ThinksRow, whyNothingThinks } from "./ThinksRow";
 
 type Keyed = VoiceServiceStatus & { id: KeyedServiceId };
+
+const keyBoxOf = (asked: KeyedServiceId | null, { parts }: WirePreset, services: readonly VoiceServiceStatus[]): Keyed | undefined =>
+  "live" in parts || ![parts.hears.from, parts.speaks.from].some((from) => from === asked) ? undefined : services.find((one): one is Keyed => one.id === asked);
+
+const NO_NEEDS: readonly PresetNeed[] = [];
+
+function useNeedsNotOnTheirWay(needs: readonly PresetNeed[]): { needsToSay: PresetNeed[]; keyIsOnItsWay(service: KeyedServiceId): (isOnItsWay: boolean) => void } {
+  const [onItsWay, setOnItsWay] = useState<KeyedServiceId | null>(null);
+  const isItsKey = (need: PresetNeed) => need.kind === "key" && need.service === onItsWay;
+  if (onItsWay && !needs.some(isItsKey)) setOnItsWay(null);
+  return { needsToSay: needs.filter((need) => !isItsKey(need)), keyIsOnItsWay: (service) => (isOnItsWay) => setOnItsWay(isOnItsWay ? service : null) };
+}
 
 const isPartsService = (id: string) => PARTS_SERVICE_IDS.find((one) => one === id);
 
@@ -150,9 +163,9 @@ function UnsavedPreset({ draft, presets, offers, services }: { draft: Draft; pre
   const asItIsNow = JSON.stringify([draft.name, draft.parts]);
   useEffect(() => { setProblem(null); }, [asItIsNow]);
   const shown = draftOnTheWire(draft, presets, offers);
+  const { needsToSay, keyIsOnItsWay } = useNeedsNotOnTheirWay(shown.needs);
   const { madeFrom } = draft;
-  const keyStillMissing = keyFor !== null && shown.needs.some((need) => need.kind === "key" && need.service === keyFor);
-  const keyToAdd = keyStillMissing ? services.find((one) => one.id === keyFor) as Keyed | undefined : undefined;
+  const keyToAdd = keyBoxOf(keyFor, shown, services);
   const saveIt = async () => {
     setSaving(true);
     setProblem(null);
@@ -176,10 +189,10 @@ function UnsavedPreset({ draft, presets, offers, services }: { draft: Draft; pre
         onName={nameDraft} onSave={() => void saveIt()} onDiscard={() => { dropDraft(); if (draft.from === NEW_PRESET) back(); }} />
       <div inert={saving} className="contents">
         <SettingsGroup label={t("voice.presets.theCall")} block="voice-preset-unsaved">
-          <SettingsRows><CalmUntilInUse.Provider value>{changeableRows(shown, offers, changes, setKeyFor, { thinksWas: draft.thinksWas })}</CalmUntilInUse.Provider></SettingsRows>
+          <SettingsRows><CalmUntilInUse.Provider value>{changeableRows({ ...shown, needs: needsToSay }, offers, changes, setKeyFor, { thinksWas: draft.thinksWas })}</CalmUntilInUse.Provider></SettingsRows>
         </SettingsGroup>
       </div>
-      {keyToAdd && <KeyGroup key={keyToAdd.id} service={keyToAdd} agentStays={false} startsFocused />}
+      {keyToAdd && <KeyGroup key={keyToAdd.id} service={keyToAdd} agentStays={false} startsFocused onItsWay={keyIsOnItsWay(keyToAdd.id)} />}
     </>
   );
 }
@@ -192,8 +205,8 @@ export function PresetPage({ id }: { id: string }) {
   const services = useVoiceServices() ?? [];
   const local = useLocalVoice();
   const agentsWanted = id === "elevenlabs" && services.some((one) => one.id === id && one.configured);
-  const agent = useAgentForCalls(agentsWanted);
-  const ownAgents = useOwnAgents(agentsWanted);
+  const { value: agent, failed: agentNotRead, askAgain: readAgentAgain } = useAgentInUse(agentsWanted);
+  const { own: ownAgents, readAgain: readOwnAgentsAgain } = useOwnAgents(agentsWanted);
   const { presets, offers, readAgain } = usePresetsAsSavedNow();
   const notRead = useVoiceReadsThatFailed();
   const { use, stopUsing, rename, remove } = usePresetChanges();
@@ -204,6 +217,7 @@ export function PresetPage({ id }: { id: string }) {
   const [keyFor, setKeyFor] = useState<KeyedServiceId | null>(null);
   const builtIn = presets?.builtIn.find((one) => one.id === id);
   const preset = builtIn ?? presets?.own.find((one) => one.id === id);
+  const { needsToSay, keyIsOnItsWay } = useNeedsNotOnTheirWay(preset?.needs ?? NO_NEEDS);
   const deletedElsewhere = presets !== null && !preset && id !== NEW_PRESET;
   useEffect(() => { if (deletedElsewhere) back(); }, [deletedElsewhere, back]);
   if (notRead.nothingToShow) return <VoiceNotRead block="voice-preset-unread" onTryAgain={notRead.askAgain} />;
@@ -249,9 +263,8 @@ export function PresetPage({ id }: { id: string }) {
   const presetInUse = [...presets.builtIn, ...presets.own].find((one) => one.id === presets.inUse);
   const mixed = builtIn && offers && !("live" in builtIn.parts) ? { builtIn: builtIn as MixOnTheWire, offers } : null;
   const picks = mixed ? changesToABuiltIn(mixed.builtIn, mixed.offers, save) : undefined;
-  const rows = partRows(preset, offers, keyed && builtIn !== undefined, builtIn ? undefined : setKeyFor, picks);
-  const keyStillMissing = keyFor !== null && preset.needs.some((need) => need.kind === "key" && need.service === keyFor);
-  const keyToAdd = keyStillMissing ? services.find((one) => one.id === keyFor) as Keyed | undefined : undefined;
+  const rows = partRows({ ...preset, needs: needsToSay }, offers, keyed && builtIn !== undefined, builtIn ? undefined : setKeyFor, picks);
+  const keyToAdd = keyBoxOf(keyFor, preset, services);
   const isLive = "live" in preset.parts;
   const dictationGroup = isLive && (
     <SettingsGroup label={t("voice.services.dictation")} block="voice-live-dictation">
@@ -263,23 +276,24 @@ export function PresetPage({ id }: { id: string }) {
   const downloading = isDownloadingFor(preset, local?.models ?? []);
   const aDownloadRuns = downloading || preset.needs.some((need) => need.kind === "download" && need.isRunning);
   const cannotBeUsedYet = preset.needs.some((need) => need.kind !== "download" && need.kind !== "agent");
-  const callsWaitFor = whatCallsWaitFor(preset.needs, inUse, downloading, aiPickedToThink(preset, instances), namesToDownload(offers));
+  const callsWaitFor = whatCallsWaitFor(needsToSay, inUse, downloading, aiPickedToThink(preset, instances), namesToDownload(offers));
   const useForCalls = () => takeTheCalls(preset, use, downloading);
   const actions = [t("voice.settings.useForCalls"), t("voice.settings.stopUsing")];
   const underTheCall = trouble ? <Warning>{trouble}</Warning> : callsWaitFor ? <span data-voice-calls-wait="">{callsWaitFor}</span> : isLive ? t("voice.presets.oneModelNoMix") : builtIn ? undefined : t("voice.presets.savedAsYouGo");
   return (
     <CalmUntilInUse.Provider value={!inUse}>
       {head}
-      {service && <KeyGroup service={service} agentStays={agent !== null && agent.takoAgent} />}
-      {agentsWanted
-        ? agent && <ElevenLabsCalls state={agent} own={ownAgents} takesCalls={inUse || (presetInUse !== undefined && runsOnElevenLabs(presetInUse))} partRows={rows} fallback={fallback} />
+      {service && <KeyGroup service={service} agentStays={agent !== null && agent.takoAgent} onItsWay={keyIsOnItsWay(service.id)} />}
+      {agentsWanted && (agent || agentNotRead)
+        ? agent ? <ElevenLabsCalls state={agent} own={ownAgents} onReadOwnAgain={readOwnAgentsAgain} takesCalls={inUse || (presetInUse !== undefined && runsOnElevenLabs(presetInUse))} partRows={rows} fallback={fallback} />
+          : <VoiceNotRead block="voice-agent-unread" onTryAgain={() => void readAgentAgain()} />
         : (
           <>
             <UseGroup inUse={inUse} worksNow={!cannotBeUsedYet} action={t("voice.settings.useForCalls")} actions={actions} busy={busy}
-              blocked={cannotBeUsedYet} size={aDownloadRuns ? null : downloadOf(preset)} sizeWhenShown={downloadOf(preset)}
+              blocked={cannotBeUsedYet || agentsWanted} size={aDownloadRuns ? null : downloadOf(preset)} sizeWhenShown={downloadOf(preset)}
               onAct={() => void change(useForCalls)} onStop={() => void change(stopUsing)} rows={[...rows, <ProgramTheModelsRunOn key="program" preset={preset} offers={offers} />]}
               footnote={underTheCall && <span className="block max-sm:min-h-[2lh]">{underTheCall}</span>} />
-            {keyToAdd && <KeyGroup key={keyToAdd.id} service={keyToAdd} agentStays={false} startsFocused />}
+            {keyToAdd && <KeyGroup key={keyToAdd.id} service={keyToAdd} agentStays={false} startsFocused onItsWay={keyIsOnItsWay(keyToAdd.id)} />}
             {dictationGroup}
           </>
         )}
@@ -288,7 +302,7 @@ export function PresetPage({ id }: { id: string }) {
           <SettingsRows>
             <PresetName name={preset.name ?? ""} startsFocused={openedBySaving} onRename={async (name) => { await rename(id, name); readAgain(); }} />
             <SettingRow title={t("voice.presets.delete")} subtitle={t("voice.presets.deleteHint")} message={deleteTrouble && <Warning>{deleteTrouble}</Warning>}>
-              <button type="button" data-voice-preset-delete="" className="ui-button ui-button-pill shrink-0" disabled={busy} onClick={() => void deleteIt()}>{t("common.delete")}</button>
+              <Button size="row" data-voice-preset-delete="" disabled={busy} onClick={() => void deleteIt()}>{t("common.delete")}</Button>
             </SettingRow>
           </SettingsRows>
         </SettingsGroup>

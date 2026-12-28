@@ -77,6 +77,12 @@ export function idOf(row: ListedRow): string {
   return row.kind === "language" ? `${model}/add/${row.language.code}` : model;
 }
 
+export function openerOf(row: ListedRow): string | undefined {
+  if (row.kind === "service-model" || row.kind === "unread") return row.offer.from;
+  if (row.kind === "language-file" || row.kind === "add-language") return `${row.offer.from}/${row.model.id}`;
+  return row.kind === "language" ? `${row.offer.from}/${row.model.id}/add` : undefined;
+}
+
 type PickableRow = Extract<ListedRow, { kind: "on-computer" | "service" | "service-model" }>;
 const isPickable = (row: ListedRow): row is PickableRow => row.kind === "on-computer" || row.kind === "service" || row.kind === "service-model";
 

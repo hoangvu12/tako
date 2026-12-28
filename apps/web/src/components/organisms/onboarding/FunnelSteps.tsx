@@ -8,10 +8,7 @@ import { Pressable } from "@/components/atoms/Pressable";
 import { MAC_TRAFFIC_LIGHT_CLEAR_X, useDesktopCapabilities } from "@/components/organisms/app-frame/DesktopCapabilities";
 import { TourTeam } from "./TourTakos";
 
-export const PRIMARY = "ui-button ui-button-pill ui-button-lg ui-button-primary w-[288px] max-w-full font-normal tracking-[0.14px]";
-export const QUIET = "min-h-11 rounded-full px-3 text-[13px] leading-[18px] text-ink-secondary transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none";
-
-type FooterButton = Pick<ButtonProps, "autoFocus" | "disabled" | "onClick"> & { children: string; [data: `data-${string}`]: string };
+type FooterButton = Pick<ButtonProps, "autoFocus" | "disabled" | "busy" | "onClick"> & { children: string; [data: `data-${string}`]: string };
 
 export function FunnelNext(button: FooterButton) {
   return <Button {...button} look="primary" size="card" data-primary="" className="w-[288px]" />;

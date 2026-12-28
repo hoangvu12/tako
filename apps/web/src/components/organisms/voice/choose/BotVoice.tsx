@@ -5,7 +5,8 @@ import type { SpeedChoice, Voice } from "../../../../../../../packages/shared/vo
 import type { VoiceListId, VoicesInUse } from "../../../../../../../packages/shared/wire";
 import { Popover } from "@/components/molecules/Popover";
 import { roomBelow } from "@/components/molecules/popup";
-import { ChevronDown } from "@/icons/index";
+import { Button } from "@/components/atoms/Button";
+import { PickerPill } from "@/components/atoms/PickerPill";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { phoneApp } from "@/lib/store-app";
@@ -80,12 +81,7 @@ export function voiceHint({ own, service, otherComputer }: BotVoice): string {
 }
 
 export function ReadVoicesAgain({ onPress }: { onPress?: () => void }) {
-  return (
-    <button type="button" data-voice-read-again="" onClick={onPress}
-      className="inline-flex h-7 shrink-0 cursor-pointer items-center rounded-full bg-ink/8 px-3 text-[13px] leading-[18px] text-ink outline-none hover:bg-ink/12 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus">
-      {t("common.tryAgain")}
-    </button>
-  );
+  return <Button size="row" data-voice-read-again="" onClick={onPress}>{t("common.tryAgain")}</Button>;
 }
 
 export const botColor = (bot: Pick<Bot, "color">): string => `var(--identity-${bot.color ?? "green"})`;
@@ -135,16 +131,9 @@ export function BotVoicePicker({ own, onPick }: { own: OwnVoice; onPick: (voice:
     <>
       <span className="flex shrink-0 items-center gap-2">
         {inUse && canBeHeard(inUse) && (
-          <button type="button" data-voice-hear="" aria-pressed={phase === "playing"} aria-busy={phase === "waiting"} onClick={() => press(inUse)}
-            className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full bg-ink/8 ps-2.5 pe-3 text-[13px] leading-[18px] text-ink outline-none hover:bg-ink/12 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus">
-            <SampleMark phase={phase} />
-            {t("voice.bot.hear")}
-          </button>
+          <Button size="row" icon={<SampleMark phase={phase} />} data-voice-hear="" aria-pressed={phase === "playing"} busy={phase === "waiting"} onClick={() => press(inUse)}>{t("voice.bot.hear")}</Button>
         )}
-        <button ref={opener} type="button" data-voice-open="" aria-expanded={open} onClick={openOrClose}
-          className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full bg-ink/8 ps-3 pe-2.5 text-[13px] leading-[18px] text-ink outline-none hover:bg-ink/12 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus aria-expanded:bg-ink/16">
-          {inUse?.name ?? t("voice.pick")}<ChevronDown size={12} aria-hidden="true" className={cn("text-ink-secondary", open && "rotate-180")} />
-        </button>
+        <PickerPill ref={opener} value={inUse?.name ?? t("voice.pick")} data-voice-open="" aria-expanded={open} onClick={openOrClose} />
       </span>
       {inRow && open && (
         <div data-voice-panel="" className="basis-full pt-1.5">

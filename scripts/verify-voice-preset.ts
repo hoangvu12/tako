@@ -269,7 +269,7 @@ try {
         title: document.querySelector("[data-voice-page] h3")?.textContent ?? null,
         parts: [...document.querySelectorAll("[data-voice-part]")].map((row) => ({ part: row.dataset.voicePart, says: row.textContent, ...box(row) })),
         marks: [...document.querySelectorAll("[data-voice-part] > span:first-child")].map((mark) => { const r = mark.getBoundingClientRect(); return (r.left + r.right) / 2; }),
-        buttons: [...pane.querySelectorAll(".ui-button")].map((el) => ({ text: el.textContent.trim(), disabled: el.disabled, ...box(el) })),
+        buttons: [...pane.querySelectorAll("[data-button-look]")].map((el) => ({ text: el.textContent.trim(), disabled: el.disabled, ...box(el) })),
         inUse: document.querySelectorAll('[data-voice-use="calls"][data-in-use]').length,
         warnings: [...document.querySelectorAll('[data-voice-part] [role="alert"]')].map((el) => el.closest("[data-voice-part]").dataset.voicePart),
         rows: [...document.querySelectorAll("[data-voice-preset]")].map((row) => ({ id: row.dataset.voicePreset, says: row.querySelector("[data-row-hint]")?.textContent ?? "", trouble: row.querySelector("[data-preset-trouble]")?.textContent ?? null, troubleBesideTheLine: (() => { const trouble = row.querySelector("[data-preset-trouble]"); return trouble ? Math.abs(trouble.getBoundingClientRect().top - trouble.previousElementSibling.getBoundingClientRect().top) < 4 : null; })(), ownInUse: !row.dataset.voiceService && Boolean(row.querySelector("[data-preset-state]")) })),
@@ -336,8 +336,8 @@ try {
           rows: [...document.querySelectorAll("[data-voice-preset]")].map((row) => row.dataset.voicePreset),
           parts: [...document.querySelectorAll("[data-voice-part]")].map((row) => row.textContent),
           sideways: document.documentElement.scrollWidth > innerWidth,
-          heights: [...new Set([...document.querySelectorAll("[data-voice-setup-list] :is(.ui-button, [data-voice-part-list], [data-voice-thinks-picker])")].map((one) => Math.round(one.getBoundingClientRect().height)))],
-          barsStartAt: [...new Set([...document.querySelectorAll("[data-voice-part-download-bar]")].map((one) => Math.round(one.getBoundingClientRect().left)))],
+          heights: [...new Set([...document.querySelectorAll("[data-voice-setup-list] :is([data-button-look], [data-voice-part-list], [data-voice-thinks-picker])")].map((one) => Math.round(one.getBoundingClientRect().height)))],
+          barsStartAt: [...new Set([...document.querySelectorAll("[data-voice-setup-list] [role=progressbar]")].map((one) => Math.round(one.getBoundingClientRect().left)))],
           cancelsEndAt: [...new Set([...document.querySelectorAll("[data-voice-part-cancel]")].map((one) => Math.round(one.getBoundingClientRect().right)))],
           pillsEndAt: [...new Set([...document.querySelectorAll("[data-voice-setup-list] :is([data-voice-part-list], [data-voice-thinks-picker])")].map((one) => Math.round(one.getBoundingClientRect().right)))],
           marks: [...document.querySelectorAll("[data-voice-setup-list] [data-voice-thinks-picker]")].map((one) => one.querySelector("svg, img") !== one.lastElementChild),
@@ -491,7 +491,7 @@ try {
         parts: [...document.querySelectorAll("[data-voice-part]")].map((row) => row.textContent),
         program: document.querySelector("[data-voice-program-line]")?.textContent ?? null,
         warnings: document.querySelectorAll('[data-settings-block="voice-use-calls"] [data-settings-rows] [role="alert"]').length,
-        buttons: [...document.querySelectorAll('[data-settings-block="voice-use-calls"] button.ui-button')].map((one) => one.textContent.trim()),
+        buttons: [...document.querySelectorAll('[data-settings-block="voice-use-calls"] button[data-button-look]')].map((one) => one.textContent.trim()),
       })`;
       const shown = async (name: string, files: NonNullable<Scene["files"]>, inUse: boolean, removed: readonly string[] = []) => {
         now = scene({ inUse: inUse ? "computer" : null });
@@ -518,7 +518,7 @@ try {
       if (!removedUnused.parts[2]?.includes("You removed Kokoro.")) wrong.push(`a removed model in a preset nobody uses reads ${JSON.stringify(removedUnused)}`);
     } else if (flags.scenes === "unsaved") {
       const presets = async () => await api("GET", "/api/voice/presets") as VoicePresets;
-      const unsaved = () => page.evaluate(`JSON.stringify({ name: document.querySelector("[data-voice-unsaved] input")?.value ?? null, tag: document.querySelector("[data-voice-not-saved]")?.textContent ?? null, told: document.querySelector("[data-voice-save-first]")?.textContent ?? null, thinks: document.querySelector('[data-voice-part="thinks"]')?.textContent ?? null })`).then((seen) => JSON.parse(seen) as { name: string | null; tag: string | null; told: string | null; thinks: string | null });
+      const unsaved = () => page.evaluate(`JSON.stringify({ name: document.querySelector("[data-voice-unsaved] input")?.value ?? null, tag: document.querySelector("[data-voice-unsaved]")?.textContent.includes("Not saved") ? "Not saved" : null, told: document.querySelector("[data-voice-save-first]")?.textContent ?? null, thinks: document.querySelector('[data-voice-part="thinks"]')?.textContent ?? null })`).then((seen) => JSON.parse(seen) as { name: string | null; tag: string | null; told: string | null; thinks: string | null });
       const changeHears = async () => {
         await press('[data-voice-part-list="hears"]');
         await press('[data-voice-part-list-row^="local/"]');
@@ -607,7 +607,7 @@ try {
       await save("35-built-in-thinks-list-open");
 
       await open("elevenlabs");
-      await press('[data-voice-use="calls"] button.ui-button');
+      await press('[data-voice-use="calls"] button[data-button-look]');
       await delay(1500);
       const wasInUse = (await presets()).inUse;
       await pickAnotherModelOf("hears", "elevenlabs");
@@ -683,7 +683,7 @@ try {
       const agree = report.inUseNothingThinks as { row: string | null; nothingPickedRow: string | null };
       if (pageInUse.inUse || agree.row?.includes("In use") || !agree.row?.includes("nothing thinks yet") || !agree.nothingPickedRow?.includes("nothing thinks yet")) wrong.push(`a preset in use in which nothing thinks: ${JSON.stringify(report.inUseNothingThinks)}`);
     } else if (realServer) {
-      const useForCalls = () => press('[data-voice-use="calls"] button.ui-button');
+      const useForCalls = () => press('[data-voice-use="calls"] button[data-button-look]');
       const presets = async () => await api("GET", "/api/voice/presets") as VoicePresets;
       const add = async (name: string, speaks: "local" | "deepgram") => (await api("POST", "/api/voice/presets", { name, parts: { hears: { from: "local" }, thinks: { by: "tako" }, speaks: { from: speaks } } }) as WirePreset).id;
       report.before = await presets();
@@ -762,7 +762,7 @@ try {
       if (!withoutKey?.trouble || !withoutKey.says.startsWith("Hears, thinks and speaks as one model") || withoutKey.troubleBesideTheLine === narrow) wrong.push(`the list's row of a preset in use without its key reads ${JSON.stringify(withoutKey)}`);
 
       await open("local");
-      await page.evaluate(`document.querySelector('[data-voice-use="calls"] button.ui-button').click()`);
+      await page.evaluate(`document.querySelector('[data-voice-use="calls"] button[data-button-look]').click()`);
       const runs = await page.until(`Boolean(document.querySelector("[data-voice-download-size]")?.textContent.includes(" of "))`, 8_000).then(() => true, () => false);
       const whileItRuns = await save("75-on-this-computer-download-running");
       report.downloadSeenRunning = runs;
@@ -788,7 +788,7 @@ try {
     if (!liveVoice.parts.every((row: { says: string }) => !/Gemini/.test(row.says))) wrong.push("a live voice shows a model on one of its three rows");
     now = scene({ keys: ["gemini"] });
     await open("gemini");
-    await press('[data-voice-use="calls"] button.ui-button');
+    await press('[data-voice-use="calls"] button[data-button-look]');
     const nowUsed = await save("32-gemini-live-after-use-for-calls");
     if (now.inUse !== "gemini" || nowUsed.inUse !== 1) wrong.push(`after "Use for calls" on Gemini Live the stand-in holds "${now.inUse}" and the page says "In use" ${nowUsed.inUse} times`);
 

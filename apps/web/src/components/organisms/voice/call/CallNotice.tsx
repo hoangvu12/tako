@@ -1,6 +1,6 @@
 import { type CSSProperties, type ReactNode } from "react";
 
-import { PhoneOff, RotateCw, TriangleAlert, X } from "@/icons";
+import { RotateCw, TriangleAlert, X } from "@/icons";
 import { currentLink, type CallTrouble, type CallView } from "@/lib/call/link";
 import { answerSwitch } from "@/lib/call/press";
 import { cn } from "@/lib/cn";
@@ -17,12 +17,13 @@ import { VOICE_LANGUAGES } from "../../../../../../../packages/shared/voice-chat
 import type { PickedAiNotReady, PresetNeed } from "../../../../../../../packages/shared/voice-presets";
 import type { LiveCallState, LiveClient } from "../../../../../../../packages/shared/wire";
 import { openBotSettings } from "@/components/organisms/bot-panel/panel-link";
-import { Pressable } from "@/components/atoms/Pressable";
+import { Button } from "@/components/atoms/Button";
+import { IconButton } from "@/components/atoms/IconButton";
 import { useDesktopCapabilities } from "@/components/organisms/app-frame/DesktopCapabilities";
 import type { KeyId } from "@/components/organisms/keys/key-catalog";
 import { openKeySettings } from "@/components/organisms/keys/key-focus";
 import { downloadedSoFar, downloadSize, serviceName, type ServiceId } from "@/components/organisms/voice/choose/services";
-import { CallFace, RoundButton } from "./CallBar";
+import { CallFace, HangUpButton } from "./CallBar";
 import { CallShape, type CallSeat, type Shape } from "./morph";
 import "./call.css";
 
@@ -34,8 +35,6 @@ interface Placed {
   className?: string;
   style?: CSSProperties;
 }
-
-const FIX = "flex h-10 min-w-0 items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-medium leading-[18px] text-app transition-[filter] hover:brightness-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
 
 function Notice({ bot, seat, foldingAway, nameShape, className, style, warns, text, detail, fix, last, ...marks }: Placed & {
   warns: boolean;
@@ -51,14 +50,14 @@ function Notice({ bot, seat, foldingAway, nameShape, className, style, warns, te
       {warns && <TriangleAlert size={16} fill="currentColor" className="ml-1 shrink-0 text-warning" />}
       <span className={cn("min-w-0 flex-[1_1_120px] whitespace-normal pl-1 pr-1.5 text-[13px] leading-[18px] text-ink", !warns && "relative top-[0.5px]", detail !== undefined && "max-sm:basis-[200px]")}>{text}{detail !== undefined && <span data-call-notice-detail="" className="block min-h-[18px] tabular-nums text-ink-secondary">{detail}</span>}</span>
       <div data-call-notice-buttons="" className="flex min-w-0 items-center gap-1.5">
-        {fix && <Pressable className={FIX} onClick={fix.run}>{fix.icon}<span className="truncate">{fix.label}</span></Pressable>}
+        {fix && <Button look="primary" size="card" icon={fix.icon} onClick={fix.run} className="min-w-0 shrink">{fix.label}</Button>}
         {last}
       </div>
     </CallShape>
   );
 }
 
-const closeButton = (run: () => void) => <RoundButton label={t("call.trouble.close")} onClick={run}><X size={18} /></RoundButton>;
+export const CloseNotice = ({ onPress }: { onPress(): void }) => <IconButton label={t("call.trouble.close")} look={phoneApp() ? "quiet" : "filled"} size={phoneApp() ? "window" : "card"} onClick={onPress}><X size={phoneApp() ? 20 : 18} /></IconButton>;
 
 type Remedy = "again" | "ai-sign-in" | "voice-settings" | "service-page" | "bot-language" | "key" | "microphone";
 type Told = { text: LocaleKey } & ({ remedy: Remedy; label: LocaleKey } | { remedy?: undefined; label?: undefined });
@@ -125,7 +124,7 @@ function DownloadNotice({ call, need, ...placed }: Placed & { call: CallView; ne
   const { dispatch } = useStore();
   const { voice, refusal, download, stop } = useCallVoice(call.threadId);
   const phase = voice?.phase ?? (need.isRunning ? "downloading" : "missing"), device = voice?.device ?? call.device;
-  const close = closeButton(() => currentLink()?.hangUp());
+  const close = <CloseNotice onPress={() => currentLink()?.hangUp()} />;
   if (device && phase === "ready") {
     return <Notice {...placed} warns={false} data-call-voice="ready" text={t("call.trouble.onDeviceNow", { device })} detail={downloadSize(voice?.bytes ?? 0)}
       fix={{ label: t("call.callWith", { name: placed.bot.name }), run: () => currentLink()?.retry() }} last={close} />;
@@ -176,14 +175,14 @@ function OtherTroubleNotice({ call, need, trouble, ...placed }: Placed & { call:
     : remedy === "ai-sign-in" ? { label, run: () => leaveFor({ ...openSettings(modelsPageHere() || placed.bot.device ? "models" : "voice"), ...(chatRunsOn && call.device && { device: { id: chatRunsOn, name: call.device } }) }) }
     : remedy === "bot-language" ? { label, run: () => { currentLink()?.hangUp(); openBotSettings(dispatch, "voice", { botId: placed.bot.id }); } }
     : remedy === "key" ? { label, run: () => leaveFor(!failed ? openSettings("voice") : phoneApp() || !KEY_OF[failed] ? openVoiceService(failed) : openKeySettings(KEY_OF[failed])) }
-    : { label, icon: <RotateCw size={13} aria-hidden="true" className="shrink-0" />, run: () => currentLink()?.retry() };
-  return <Notice {...placed} warns data-call-trouble={trouble} text={call.failedThinker?.said ?? t(text, { service, ai, name: placed.bot.name, language, model: model?.name ?? "", device: call.device ?? "" })} fix={fix} last={closeButton(() => currentLink()?.hangUp())} />;
+    : { label, icon: <RotateCw />, run: () => currentLink()?.retry() };
+  return <Notice {...placed} warns data-call-trouble={trouble} text={call.failedThinker?.said ?? t(text, { service, ai, name: placed.bot.name, language, model: model?.name ?? "", device: call.device ?? "" })} fix={fix} last={<CloseNotice onPress={() => currentLink()?.hangUp()} />} />;
 }
 
 export function SwitchNotice({ from, ...placed }: Placed & { from: string }) {
   return (
     <Notice {...placed} warns={false} text={t("voice.call.switch", { from, to: placed.bot.name })}
-      fix={{ label: t("call.callWith", { name: placed.bot.name }), run: () => answerSwitch(true) }} last={closeButton(() => answerSwitch(false))} />
+      fix={{ label: t("call.callWith", { name: placed.bot.name }), run: () => answerSwitch(true) }} last={<CloseNotice onPress={() => answerSwitch(false)} />} />
   );
 }
 
@@ -199,6 +198,6 @@ export function OtherDeviceNotice({ remote, ...placed }: Placed & { remote: Live
   const onPhone = remote.client === "ios" || remote.client === "android";
   return (
     <Notice {...placed} warns={false} text={t("call.live.onPhone", { name: placed.bot.name, device: !onPhone && remote.calledFrom ? remote.calledFrom.name : t(DEVICE[remote.client]) })}
-      last={<RoundButton label={t("call.live.hangUp")} look="danger" onClick={() => void hangUpOnOtherDevice(remote.callId, state.liveCallVersion, dispatch)}><PhoneOff size={18} /></RoundButton>} />
+      last={<HangUpButton onClick={() => void hangUpOnOtherDevice(remote.callId, state.liveCallVersion, dispatch)} />} />
   );
 }

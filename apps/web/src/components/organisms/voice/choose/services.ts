@@ -1,14 +1,13 @@
 import {
   VOICE_COMPANIES, type DictationServiceId, type ElevenLabsAgentState, type KeyVerdict, type ModelUse, type SavedModelUse, type SpeedChoice, type Voice,
-  type VoiceModels, type VoiceServiceId, type VoiceServiceStatus, type VoiceSettings,
+  type VoiceServiceId, type VoiceServiceStatus, type VoiceSettings,
 } from "../../../../../../../packages/shared/voice-services";
 import type { VoiceListId, VoicesInUse } from "../../../../../../../packages/shared/wire";
 import { t } from "@/lib/i18n";
 import { putConfig, sendSealed } from "@/lib/sealed-send";
-import { ApiError } from "@/state/api";
 import type { ConfigStatus } from "@/state/config-status";
 import {
-  agentInUseNow, askVoiceAgain, changeAgentInUse, changeVoiceFiles, checkKeyOf, saveVoiceChoices, useAgentInUse, useAgentsOfThePerson, useServiceModels, useServiceVoiceList,
+  agentInUseNow, askVoiceAgain, changeAgentInUse, changeVoiceFiles, checkKeyOf, saveVoiceChoices, useAgentsOfThePerson, useServiceModels,
   useVoiceOnThisComputer, useVoiceServiceList, useVoicesOfThePresetInUse, type AgentChoice, type LocalVoice, type ModelOnThisComputer, type OwnAgents,
 } from "@/state/server-data/voice";
 import { useStore } from "@/state/store";
@@ -28,7 +27,7 @@ export function serves(service: Pick<VoiceServiceStatus, "calls" | "dictation">)
   return service.calls && service.dictation ? t("voice.settings.serves.both") : service.calls ? t("voice.services.calls") : t("voice.services.dictation");
 }
 
-export const useVoiceServices = (): readonly VoiceServiceStatus[] | null => useVoiceServiceList().value?.services ?? null;
+export const useVoiceServices = (isWanted = true): readonly VoiceServiceStatus[] | null => useVoiceServiceList(isWanted).value?.services ?? null;
 
 const KEY_PATCH: Readonly<Record<KeyedServiceId, (key: string) => Record<string, unknown>>> = {
   deepgram: (key) => ({ tts: { deepgramKey: key } }),
@@ -43,13 +42,10 @@ const KEY_PATCH: Readonly<Record<KeyedServiceId, (key: string) => Record<string,
   "own-server": (key) => ({ voice: { ownServerKey: key } }),
 };
 
-function useModelsOfAServiceWithItsKey(id: VoiceServiceId, use: ModelUse) {
+export function useModels(id: VoiceServiceId, use: ModelUse) {
   const hasItsKey = useVoiceServices()?.some((service) => service.id === id && service.configured) ?? false;
   return useServiceModels(hasItsKey ? id : null, use);
 }
-
-export const useModels = (id: VoiceServiceId, use: ModelUse): VoiceModels | null => useModelsOfAServiceWithItsKey(id, use).value;
-export const useModelsReadAgain = (id: VoiceServiceId, use: ModelUse): (() => Promise<void>) => useModelsOfAServiceWithItsKey(id, use).askAgain;
 
 const thenShownAgain = (saved: Promise<ConfigStatus>): Promise<ConfigStatus> => saved.finally(askVoiceAgain);
 const putServiceKey = (id: KeyedServiceId, key: string): Promise<ConfigStatus> => thenShownAgain(putConfig(KEY_PATCH[id](key)));
@@ -79,8 +75,6 @@ export function useVoiceSettings(): { voice: VoiceSettings | undefined; save(pat
     },
   };
 }
-
-export type VoiceList = { voices: readonly Voice[] } | { trouble: "key" | "network" | "service" | "nothing-set-up" };
 
 export interface CallVoices {
   list: VoiceListId;
@@ -116,8 +110,10 @@ export const downloadModel = (id: string): Promise<void> => changeVoiceFiles("pr
 export const cancelDownload = (id: string): Promise<void> => changeVoiceFiles("cancel", id);
 export const removeModel = (id: string): Promise<void> => changeVoiceFiles("remove", id);
 
-export const useAgentForCalls = (wanted: boolean): ElevenLabsAgentState | null => useAgentInUse(wanted).value;
-export const useOwnAgents = (wanted: boolean): OwnAgents | null => useAgentsOfThePerson(wanted).value;
+export function useOwnAgents(wanted: boolean): { own: OwnAgents | null; readAgain(): void } {
+  const { value, failed, askAgain } = useAgentsOfThePerson(wanted);
+  return { own: value ?? (failed ? { trouble: "network" } : null), readAgain: () => void askAgain() };
+}
 
 export const takeCallsWith = (choice: AgentChoice): Promise<ElevenLabsAgentState> => changeAgentInUse("PUT", "agent", choice);
 export const stopTakingCalls = (): Promise<ElevenLabsAgentState> => changeAgentInUse("DELETE", "agent");
@@ -141,8 +137,3 @@ export const speedLabel = (speed: number | "slower" | "normal" | "faster"): stri
 export const speaks = (voice: Voice, language: string): boolean =>
   language === "auto" || !voice.languages || voice.languages.some((code) => code === language || code === language.split("-")[0]);
 
-export function useServiceVoices(id: VoiceServiceId | null): VoiceList | null {
-  const { value, whyFailed } = useServiceVoiceList(id);
-  if (value) return value;
-  return whyFailed ? { trouble: whyFailed instanceof ApiError && whyFailed.status === 409 ? "nothing-set-up" : "network" } : null;
-}

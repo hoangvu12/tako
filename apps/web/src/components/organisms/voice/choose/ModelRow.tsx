@@ -4,9 +4,10 @@ import type { SavedModelUse, VoiceModel, VoiceModels, VoiceServiceId } from "../
 import { TriangleAlert } from "@/icons/index";
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
+import { Button } from "@/components/atoms/Button";
 import { SettingRow } from "@/components/molecules/SettingsPrimitives";
 import { Dropdown, type DropdownOption } from "@/components/molecules/Dropdown";
-import { useModels, useModelsReadAgain, useVoiceSettings } from "./services";
+import { useModels, useVoiceSettings } from "./services";
 
 const ONE_MODEL_HEARS_AND_SPEAKS = { deepgram: false, elevenlabs: false, gemini: true, openai: true, xai: true } as const satisfies Record<VoiceServiceId, boolean>;
 
@@ -64,12 +65,19 @@ function optionsOf(models: readonly VoiceModel[], recommended: string): Dropdown
 export interface ModelRowParts { subtitle: ReactNode; warning?: string; children: ReactNode }
 
 export function ModelRow({ id, use, title: titleOnThePage, mark, row }: { id: VoiceServiceId; use: SavedModelUse; title?: string; mark?: ReactNode; row?: (parts: ModelRowParts) => ReactNode }) {
-  const list = useModels(id, use), readModelsAgain = useModelsReadAgain(id, use);
+  const { value: list, failed, askAgain } = useModels(id, use);
   const { voice, save } = useVoiceSettings();
   const [reading, setReading] = useState(false);
   const words = WORDS[use === "answering" && ONE_MODEL_HEARS_AND_SPEAKS[id] ? "whole" : use];
   const title = titleOnThePage ?? t(words.title);
   const shown = row ?? (({ subtitle, children }: ModelRowParts) => <SettingRow title={title} subtitle={subtitle}>{children}</SettingRow>);
+  const readAgain = async () => {
+    setReading(true);
+    await askAgain();
+    setReading(false);
+  };
+  const tryAgain = <Button size="row" data-voice-models-again="" busy={reading} onClick={() => void readAgain()}>{t("common.tryAgain")}</Button>;
+  if (!list && (failed || reading)) return shown({ subtitle: secondLine(t("voice.models.unreadCalls"), true), warning: t("voice.models.unreadCalls"), children: tryAgain });
   if (!list) return shown({ subtitle: secondLine(t(words.hint)), children: null });
   if ("setInAgent" in list) {
     return shown({
@@ -78,11 +86,6 @@ export function ModelRow({ id, use, title: titleOnThePage, mark, row }: { id: Vo
     });
   }
   const { models, inUse, dropped } = rowWith(list, voice?.models[id]?.[use]);
-  const readAgain = async () => {
-    setReading(true);
-    await readModelsAgain();
-    setReading(false);
-  };
   const warning = dropped
     ? t("voice.models.droppedCalls", { model: dropped })
     : list.trouble && t("voice.models.unreadCalls");
@@ -90,7 +93,7 @@ export function ModelRow({ id, use, title: titleOnThePage, mark, row }: { id: Vo
     subtitle: warning ? secondLine(warning, true) : secondLine(t(words.hint)),
     ...(warning ? { warning } : {}),
     children: <>
-      {list.trouble && <button type="button" data-voice-models-again="" className="ui-button ui-button-pill shrink-0" disabled={reading} aria-busy={reading || undefined} onClick={() => void readAgain()}>{t("common.tryAgain")}</button>}
+      {list.trouble && tryAgain}
       <Dropdown data-settings-select={`voice-model-${use}`} label={title} value={inUse} options={mark ? optionsOf(models, list.recommended).map((option) => ({ ...option, preview: mark })) : optionsOf(models, list.recommended)} reportsSamePick={dropped !== null}
         className={list.trouble ? "opacity-50" : undefined} onValueChange={(model) => void save({ models: { [id]: { [use]: model === list.recommended ? null : model } } })} />
     </>,

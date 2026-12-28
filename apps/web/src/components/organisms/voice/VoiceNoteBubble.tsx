@@ -5,7 +5,9 @@ import { t } from "@/lib/i18n";
 import { useCall } from "@/lib/call/link";
 import { speaker } from "@/lib/tts";
 import { cn } from "@/lib/cn";
-import { Pressable } from "@/components/atoms/Pressable";
+import { IconButton } from "@/components/atoms/IconButton";
+import { BareSlider } from "@/components/atoms/Slider";
+import { TextButton } from "@/components/atoms/TextButton";
 import { Icon } from "@/components/atoms/icons/Icon";
 
 export interface VoiceNoteAttachment {
@@ -104,7 +106,7 @@ export function VoiceNoteBubble({ attachment }: { attachment: VoiceNoteAttachmen
 
   return (
     <div
-      className="flex w-[400px] max-w-full flex-col overflow-hidden rounded-[26px] bg-ink/[0.06]"
+      className="grid w-fit max-w-full grid-cols-[minmax(0,400px)] overflow-hidden rounded-[26px] bg-ink/[0.06]"
       data-test-voice-note=""
     >
       <div className="flex h-12 w-full items-center gap-3 px-2">
@@ -131,47 +133,22 @@ export function VoiceNoteBubble({ attachment }: { attachment: VoiceNoteAttachmen
           }}
         />
         <div className="flex h-8 shrink-0 items-center rounded-full bg-ink/[0.08] shadow-none">
-          <Pressable
-            onClick={toggle}
-            disabled={onLiveCall && !playing}
-            aria-label={playLabel}
-            className="ms-1.5 me-1 flex size-6 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors hover:text-ink disabled:opacity-40"
-          >
+          <IconButton size="tight" label={playLabel} onClick={toggle} disabled={onLiveCall && !playing} className="ms-1.5 me-1">
             <Icon name={playing ? "pause" : "play"} variant="filled" size={14} />
-          </Pressable>
+          </IconButton>
           <span aria-hidden="true" className="h-8 w-[0.5px] bg-ink/[0.06]" />
-          <Pressable onClick={cycleSpeed} aria-label={t("chat.voiceNote.speed", { speed: String(speed) })}
-            className="h-8 w-[34px] pe-0.5 text-[14px] font-medium leading-5 text-ink-secondary transition-colors hover:text-ink">
-            {speed}×
-          </Pressable>
+          <TextButton onClick={cycleSpeed} aria-label={t("chat.voiceNote.speed", { speed: String(speed) })} className="me-0.5 w-8">{speed}×</TextButton>
         </div>
-        <div className="relative flex h-8 min-w-0 flex-1 items-center">
-          <Waveform bars={bars} progress={progress} />
-          <input
-            type="range"
-            aria-label={t("chat.voiceNote.seek")}
-            min={0}
-            max={duration ?? 0}
-            step={0.1}
-            value={Math.min(time, duration ?? time)}
-            onChange={(event) => seek(Number(event.currentTarget.value))}
-            disabled={!duration}
-            className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-default"
-          />
-        </div>
+        <BareSlider label={t("chat.voiceNote.seek")} max={duration ?? 1} step={0.1} value={Math.min(time, duration ?? 0)} valueText={clock} disabled={!duration} onValueChange={seek} className="min-w-0 flex-1">
+          <span className="block h-8 w-full"><Waveform bars={bars} progress={progress} /></span>
+        </BareSlider>
         <span className="shrink-0 text-[13px] leading-[18px] tabular-nums text-ink-secondary">
           {clock(playing || time > 0 ? time : duration ?? 0)}
         </span>
         {transcript ? (
-          <Pressable
-            onClick={() => setTranscriptOpen((open) => !open)}
-            data-test-voice-note-transcript=""
-            aria-expanded={transcriptOpen}
-            aria-label={t("chat.voiceNote.transcript")}
-            className="flex size-8 shrink-0 items-center justify-center rounded-full text-ink/[0.66] transition-colors hover:bg-ink/[0.06] hover:text-ink"
-          >
+          <IconButton label={t("chat.voiceNote.transcript")} data-tip-side="top" aria-expanded={transcriptOpen} data-test-voice-note-transcript="" onClick={() => setTranscriptOpen((open) => !open)}>
             <Icon name="chevrons-up-down" size={14} />
-          </Pressable>
+          </IconButton>
         ) : <span aria-hidden="true" className="w-1" />}
       </div>
       {transcript && transcriptOpen && (

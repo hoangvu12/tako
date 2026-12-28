@@ -166,11 +166,11 @@ export function Dropdown<V extends string>({ label, value, options, onValueChang
         title={title}
         className={cn(
           "group inline-flex min-w-0 cursor-pointer items-center gap-1.5 text-label text-ink transition-colors duration-100 disabled:cursor-default",
-          LOOKS[look], !drawnByPhone && TOUCH_LOOKS[look], look !== "bare" && FILLED, className,
+          LOOKS[look], look === "pill" && chosen?.preview && "pl-2", !drawnByPhone && TOUCH_LOOKS[look], look !== "bare" && FILLED, className,
           drawnByPhone && "h-auto min-h-6 max-w-[200px] rounded-none bg-transparent p-0 text-[17px] leading-[22px] opacity-0",
         )}
       >
-        {chosen?.preview && <span data-select-preview="" className="flex shrink-0 items-center">{chosen.preview}</span>}
+        {chosen?.preview && <span data-select-preview="" className={cn("flex shrink-0 items-center", look === "pill" && "size-4 justify-center")}>{chosen.preview}</span>}
         <span className={cn("min-w-0 flex-1 truncate text-start", !chosen && !unlistedLabel && !waitingFor && placeholder && "text-ink-secondary")}>{waitingFor ?? chosen?.label ?? unlistedLabel ?? placeholder ?? value}</span>
         {waitingFor !== undefined ? <span className="flex text-ink-secondary"><Spinner size="note" /></span> : <Icon name="chevron-down" size={drawnByPhone ? 16 : 10} className="shrink-0 text-ink-secondary transition-[rotate] duration-150 ease-out group-aria-expanded:rotate-180 motion-reduce:transition-none" />}
       </SelectTrigger>

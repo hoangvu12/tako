@@ -21,7 +21,6 @@ import { SignInRequestCard } from "@/components/organisms/message-cards/SignInRe
 import { BotMenu, botMenu } from "@/components/organisms/sidebar/SidebarBotMenu";
 import { Menu, MenuTrigger } from "@/components/molecules/Menu";
 import { SidebarThreadRow } from "@/components/organisms/sidebar/SidebarThreadRow";
-import { VoicePicker } from "@/components/organisms/voice/VoicePicker";
 import { PanelHero } from "@/components/organisms/bot-panel/PanelHero";
 import { FolderPathDialog } from "@/components/organisms/bot-panel/modals/FolderModal";
 import { InboxAnswer } from "@/components/organisms/inbox/InboxAnswer";
@@ -193,7 +192,6 @@ describe("what was open in a bot's screen when its device went offline", () => {
   it.each<[string, () => ReactNode, string]>([
     ["a thread's menu", () => createElement(SidebarThreadRow, { task: thread, ownerId: juniper.id, current: true, now: "", locale: "en", onSelect() {}, onRename() {}, onDelete() {} } as unknown as Parameters<typeof SidebarThreadRow>[0]), "[role=menu]"],
     ["a … menu", () => createElement(Menu, { label: "More", rows: [{ key: "a", label: "Remove", onSelect() {} }], children: createElement(MenuTrigger, null, "More") }), "[role=menu]"],
-    ["a list of voices", () => createElement(VoicePicker, { value: "a", voices: [{ id: "a", label: "First" }, { id: "b", label: "Second" }], loading: false, query: "", onQuery() {}, onPick() {}, defaultLabel: "Default", ariaLabel: "Voice" }), "[role=listbox]"],
   ])("%s closes", async (_name, menu, opened) => {
     await show(inScreen(juniper, menu()));
     await click(document.querySelector<HTMLElement>("button[aria-expanded]")!);

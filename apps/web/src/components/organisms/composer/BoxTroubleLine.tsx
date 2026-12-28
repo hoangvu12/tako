@@ -1,9 +1,12 @@
+import { useEffect, useRef } from "react";
+
 import type { DictationProblem } from "@/lib/dictation/use-dictation";
 import { activeLocale, t } from "@/lib/i18n";
 import { phoneApp } from "@/lib/store-app";
 import { phoneVoice } from "@/lib/voice-input/device";
 import { VOICE_COMPANIES, type DictationServiceId } from "../../../../../../packages/shared/voice-services";
 import { OpenVoiceSettings } from "@/components/organisms/voice/OpenVoiceSettings";
+import { useVoiceServices } from "@/components/organisms/voice/choose/services";
 import { languageNamerIn } from "@/components/organisms/voice/presets/hearing-languages";
 
 const FIX = "shrink-0 rounded text-label text-accent-text hover:underline";
@@ -31,7 +34,17 @@ function words({ why, service: id, refusedModel, missingLanguage, cannotRunHere 
   }
 }
 
+function useLeavesOnceTheKeyIsAdded({ why, service }: DictationProblem, onLeave: () => void): void {
+  const hasItsKey = useVoiceServices(why === "no-key")?.find(({ id }) => id === service)?.configured;
+  const lackedIt = useRef(false);
+  useEffect(() => {
+    if (hasItsKey && lackedIt.current) onLeave();
+    lackedIt.current = hasItsKey === false;
+  }, [hasItsKey, onLeave]);
+}
+
 export function BoxTroubleLine({ problem, onLeave, onRetry, onThisDevice }: { problem: DictationProblem; onLeave(): void; onRetry?: () => void; onThisDevice?: () => void }) {
+  useLeavesOnceTheKeyIsAdded(problem, onLeave);
   const fix = problem.refusedModel ? "voice.call.changeModel" as const : problem.why === "nothing-set-up" || problem.why === "english-only" ? "call.trouble.openVoiceSettings" as const : problem.why === "no-key" ? "voice.key.add" as const : problem.why === "refused" ? "call.trouble.checkKey" as const : null;
   const unreachable = problem.why === "home-computer";
   const phoneSettings = problem.why === "mic-refused" && Boolean(phoneVoice()?.openSettings);

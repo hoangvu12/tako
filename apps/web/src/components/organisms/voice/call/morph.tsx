@@ -82,7 +82,7 @@ export function CallShape({ seat, nameShape, foldingAway, className, style, shap
 
   return (
     <div ref={anchor} data-call-seat={seat} className={className} style={style}>
-      <div ref={shape} data-call-shape="" inert={foldingAway} className={cn("call-shape flex items-center rounded-full text-ink", shapeClassName)} {...region}>
+      <div ref={shape} data-call-shape="" data-raised="" inert={foldingAway} className={cn("call-shape flex items-center rounded-full text-ink", shapeClassName)} {...region}>
         {children}
       </div>
       {!foldingAway && beside}

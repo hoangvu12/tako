@@ -150,7 +150,7 @@ function Shown({ first }: { first: string | undefined }) {
   return createElement(SubPageContext.Provider, { value: { at, open, back: () => {} } }, at ? voiceSubPage(at) : createElement(VoiceHome, null, null));
 }
 
-async function show(page: "home" | VoiceServiceId): Promise<void> {
+async function show(page: "home" | VoiceServiceId | "groq"): Promise<void> {
   root = createRoot(document.body.appendChild(document.createElement("div")));
   await act(async () => root.render(createElement(StoreProvider, null, createElement(Shown, { first: page === "home" ? undefined : `voice-service:${page}` }))));
   await settle();
@@ -464,8 +464,7 @@ describe("dictation's one row on the Voice page", () => {
     home.presets = { ...home.presets, inUse: "deepgram", dictation: followingCalls };
     await show("home");
     await press(picker());
-    const list = document.querySelector<HTMLElement>('[data-voice-part-list-open="hears"]')!;
-    const key = async (name: string) => { await act(async () => { list.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true })); }); await settle(); };
+    const key = async (name: string) => { await act(async () => { document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true })); }); await settle(); };
     await key("End");
     await key("Enter");
     expect(home.saved.at(-1)).toEqual({ dictationHears: { from: "groq", model: "whisper-large-v3-turbo" } });
@@ -540,6 +539,17 @@ describe("the Voice page", () => {
     await press(tryAgain()[0]!);
     expect(document.body.textContent).toContain("Gemini Live");
     expect(document.body.textContent).not.toContain("Couldn't load this.");
+  });
+
+  it("offers Try again on the page of a dictation service that could not be read", async () => {
+    home.services.push(service("groq", false, true, ["hearing"]));
+    notAnswering = "/api/voice/services";
+    await show("groq");
+    expect(document.body.textContent).toContain("Couldn't load this.");
+
+    notAnswering = null;
+    await press([...document.querySelectorAll("button")].find((button) => button.textContent === "Try again")!);
+    expect(document.querySelector("[data-voice-page]")!.getAttribute("data-voice-page")).toBe("groq");
   });
 
   it("opens on the page of the service a notice elsewhere led to", async () => {

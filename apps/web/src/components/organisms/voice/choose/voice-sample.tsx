@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 
 import type { Voice } from "../../../../../../../packages/shared/voice-services";
-import { LoaderCircle, Pause, Play } from "@/icons";
+import { Pause, Play } from "@/icons";
 
 export interface HeardVoice extends Voice { saidInChat?: string }
 
@@ -65,7 +65,6 @@ export function useVoiceSample(): { phaseOf(voice: Voice): SamplePhase | undefin
 }
 
 export function SampleMark({ phase }: { phase: SamplePhase | undefined }) {
-  if (phase === "waiting") return <LoaderCircle size={11} aria-hidden="true" className="motion-safe:animate-spin" />;
   const Mark = phase === "playing" ? Pause : Play;
   return <Mark size={11} fill="currentColor" aria-hidden="true" />;
 }
