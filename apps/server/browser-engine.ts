@@ -480,8 +480,8 @@ export async function installAgentBrowserBinary(options: {
   if (digest !== asset.sha256) throw new Error("the agent-browser download failed its SHA-256 check; nothing was installed");
   try {
     for (const name of readdirSync(directory)) {
-      if (!name.endsWith(".part")) continue;
-      try { unlinkSync(join(directory, name)); } catch {}
+      const part = join(directory, name);
+      try { if (name.endsWith(".part") && Date.now() - statSync(part).mtimeMs > DOWNLOAD_TIMEOUT_MS) unlinkSync(part); } catch {}
     }
   } catch {}
   const staging = `${destination}.${randomBytes(6).toString("hex")}.part`;

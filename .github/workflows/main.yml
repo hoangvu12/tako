@@ -96,13 +96,31 @@ jobs:
           npm pack ./release/npm --pack-destination "$RUNNER_TEMP"
           npm install --global --prefix "$RUNNER_TEMP/prefix" "$RUNNER_TEMP"/tako-*.tgz
       - name: linked devices on the installed server
+        id: linked
+        working-directory: src
+        env:
+          TAKO_TEST_SERVER_ENTRY: ${{ runner.temp }}/prefix/lib/node_modules/tako/dist-server/index.js
+          TAKO_VITEST_RETRY_LOG: ${{ runner.temp }}/vitest-retries.jsonl
+          TAKO_VITEST_WORKERS: "4"
+        run: |
+          test -f "$TAKO_TEST_SERVER_ENTRY"
+          vp test run apps/server/{home,home-index,shared-settings,keys-on-home,bot-move-elsewhere}.e2e.test.ts --reporter=default --reporter=github-actions
+      - name: once more, what was red (the job stays red)
+        if: ${{ failure() && steps.linked.outcome == 'failure' }}
+        continue-on-error: true
+        timeout-minutes: 6
         working-directory: src
         env:
           TAKO_TEST_SERVER_ENTRY: ${{ runner.temp }}/prefix/lib/node_modules/tako/dist-server/index.js
           TAKO_VITEST_WORKERS: "4"
         run: |
-          test -f "$TAKO_TEST_SERVER_ENTRY"
-          vp test run apps/server/{home,home-index,shared-settings,keys-on-home,bot-move-elsewhere}.e2e.test.ts --reporter=default --reporter=github-actions
+          vp test run --last-failed --reporter=default
+          echo "### SHAKY: what was red in this part is green the second time" >> "$GITHUB_STEP_SUMMARY"
+      - if: ${{ !cancelled() }}
+        working-directory: src
+        env:
+          TAKO_VITEST_RETRY_LOG: ${{ runner.temp }}/vitest-retries.jsonl
+        run: node scripts/testing/ci-retry-summary.mjs
 
   browser:
     name: browser (${{ matrix.name }})

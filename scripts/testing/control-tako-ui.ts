@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -153,6 +153,31 @@ export function installedChrome(toolsDir = UI_TOOLS_DIR, platform: NodeJS.Platfo
   return null;
 }
 
+async function installChromeBesideOthers(binary: string, toolsDir: string, parentEnv: NodeJS.ProcessEnv, log: (line: string) => void): Promise<void> {
+  const ownHome = mkdtempSync(join(toolsDir, "installing-"));
+  try {
+    await ensureChrome(binary, { env: sessionEnv({ home: ownHome, session: "tako-ui-install", chrome: null }, parentEnv), log });
+    const unpacked = join(ownHome, ".agent-browser", "browsers");
+    if (!existsSync(unpacked)) return;
+    const shared = join(toolsDir, ".agent-browser", "browsers");
+    mkdirSync(shared, { recursive: true });
+    for (const version of readdirSync(unpacked)) {
+      const destination = join(shared, version);
+      if (installedChrome(toolsDir)) return;
+      try {
+        renameSync(join(unpacked, version), destination);
+      } catch (error) {
+        if (installedChrome(toolsDir)) return;
+        if (!existsSync(destination)) throw error;
+        rmSync(destination, { recursive: true, force: true });
+        renameSync(join(unpacked, version), destination);
+      }
+    }
+  } finally {
+    rmSync(ownHome, { recursive: true, force: true });
+  }
+}
+
 export async function ensureUiBrowser(
   parentEnv: NodeJS.ProcessEnv = process.env,
   log: (line: string) => void = () => {},
@@ -173,7 +198,7 @@ export async function ensureUiBrowser(
   let chrome = installedChrome(toolsDir);
   if (!chrome) {
     const started = Date.now();
-    await ensureChrome(binary, { env: sessionEnv({ home: toolsDir, session: "tako-ui-install", chrome: null }, parentEnv), log });
+    await installChromeBesideOthers(binary, toolsDir, parentEnv, log);
     log(`Chrome ready in ${Date.now() - started}ms`);
     chrome = installedChrome(toolsDir);
     if (!chrome) log("no Chrome for Testing under the tools directory; the session will use the browser agent-browser finds itself");

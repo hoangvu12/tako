@@ -6,9 +6,9 @@ const pick = (steps: Record<string, number>, seconds: Record<string, number> = {
   steps: new Map(Object.entries(steps)), together, secondsOf: (test) => seconds[test] ?? 1,
 });
 
-it("keeps tests up to three imports away and the one beside a changed file that imports nothing of it", () => {
-  expect(pick({ "a/mail.ts": 0, "a/one.test.ts": 1, "a/three.test.ts": 3, "a/four.test.ts": 4 }, {}, [], ["a/mail.e2e.test.ts", "a/mailbox.test.ts"]))
-    .toEqual(["a/mail.e2e.test.ts", "a/one.test.ts", "a/three.test.ts"]);
+it("keeps tests up to four imports away and the one beside a changed file that imports nothing of it", () => {
+  expect(pick({ "a/mail.ts": 0, "a/one.test.ts": 1, "a/four.test.ts": 4, "a/five.test.ts": 5 }, {}, [], ["a/mail.e2e.test.ts", "a/mailbox.test.ts"]))
+    .toEqual(["a/four.test.ts", "a/mail.e2e.test.ts", "a/one.test.ts"]);
 });
 
 it("runs every changed test, however slow, and fills the time with the nearest and quickest others", () => {

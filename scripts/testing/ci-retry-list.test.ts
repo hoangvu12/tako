@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -164,7 +164,9 @@ describe("the runner", () => {
   it("reads its own list in a happy-dom test file, where the global URL is the DOM's", async () => {
     // A jsdom/happy-dom file must still load the default list. Beside
     // node_modules so happy-dom resolves, outside Vitest's excluded dependency tree.
-    const directory = mkdtempSync(join(ROOT, ".tako-ci-retry-"));
+    const ignoredByGit = join(ROOT, ".tako-scratch");
+    mkdirSync(ignoredByGit, { recursive: true });
+    const directory = mkdtempSync(join(ignoredByGit, "ci-retry-"));
     scratch.push(directory);
     writeFileSync(join(directory, "dom.test.mjs"), 'it("runs in a DOM", () => { expect(typeof document).toBe("object"); });\n');
     writeFileSync(join(directory, "vitest.config.mjs"), `export default { test: { globals: true, environment: "happy-dom", include: ["dom.test.mjs"], runner: ${JSON.stringify(RUNNER)} } };\n`);

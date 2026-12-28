@@ -1,7 +1,7 @@
 # CI
 
 - `ready.yml` runs on a push to `ready/<name>`: guards, languages, lint, types, the rule tests and the tests nearest to
-  what the branch changed (`scripts/testing/nearest-tests.ts`): every changed test, then those at most three imports away,
+  what the branch changed (`scripts/testing/nearest-tests.ts`): every changed test, then those at most four imports away,
   nearest and quickest first, up to 800 recorded seconds. A test that starts the whole server as its own program imports
   nothing, so for each changed server file the five end-to-end tests that most often changed together with it
   (`scripts/testing/changed-together.mjs`) count as one import away. What this leaves out runs on `main` after the merge. The `static and rules` job picks the tests and cuts them into one, two, four or eight

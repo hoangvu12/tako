@@ -94,6 +94,7 @@ jobs:
             echo "parts=[1, 2, 3, 4, 5, 6, 7, 8]" >> "$GITHUB_OUTPUT"
             exit
           fi
+          git config core.quotePath false
           git diff --name-only --no-renames "$BASE...HEAD" > "$RUNNER_TEMP/changed"
           mapfile -t files < <(grep -E '^(apps|packages|scripts)/.*\.([cm]?[jt]sx?|json)$' "$RUNNER_TEMP/changed")
           if grep -qx apps/server/index.ts "$RUNNER_TEMP/changed"; then

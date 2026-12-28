@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, join, resolve } from "node:path";
+import { delimiter, dirname, join, resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { credentialStoreFlags } from "./browser/egress/gate.ts";
@@ -827,6 +827,22 @@ describe("installing the browser engine", () => {
     expect(fetched[0]).toBe(agentBrowserReleaseUrl(asset));
     expect(readFileSync(installed, "utf8")).toContain("agent-browser");
     if (posix) expect(statSync(installed).mode & 0o111).not.toBe(0);
+  });
+
+  it("clears what an interrupted install left, and leaves alone the file another install is still writing", async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), "tako-engine-beside-"));
+    scratch.push(dataDir);
+    const body = Buffer.from("engine");
+    const asset = { target: "linux-x64", asset: "agent-browser-linux-x64", sha256: createHash("sha256").update(body).digest("hex"), bytes: body.length };
+    const binary = pinnedBinaryPath(dataDir, "linux");
+    const [interrupted, stillWriting] = [`${binary}.dead.part`, `${binary}.live.part`];
+    mkdirSync(dirname(binary), { recursive: true });
+    for (const part of [interrupted, stillWriting]) writeFileSync(part, "half");
+    const hourAgo = new Date(Date.now() - 60 * 60_000);
+    utimesSync(interrupted, hourAgo, hourAgo);
+    await installAgentBrowserBinary({ dataDir, platform: "linux", asset, fetchImpl: async () => new Response(body) });
+    expect(existsSync(interrupted)).toBe(false);
+    expect(readFileSync(stillWriting, "utf8")).toBe("half");
   });
 
   it("refuses a download whose bytes do not match the pin, and leaves nothing behind", async () => {
