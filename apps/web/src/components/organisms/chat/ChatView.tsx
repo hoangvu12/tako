@@ -55,7 +55,7 @@ import { ChatHeadPill, HEAD_COLUMNS } from "./ChatHeadPill"; import { ParentThre
 import { LiveConnectionStrip } from "@/components/organisms/app-frame/LiveConnectionStrip";
 import { ChatMoreMenu } from "./ChatMoreMenu";
 import { useChatFindRequests } from "@/lib/chat-find";
-import { CallElsewhere, CallInName, CallOnMessageBox, useWorkSaidAboveMessageBox, WorkAboveMessageBox } from "@/components/organisms/voice/call/places";
+import { CallElsewhere, CallInName, CallOnMessageBox } from "@/components/organisms/voice/call/places";
 import { effectivePlace } from "@/lib/place";
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
@@ -409,7 +409,6 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
   }, [messages, bot.busy, bot.name]);
   const writing = !stopCut && (streamingReply || live.status?.activity === "reply" || hold.typing);
   const turnLineSays = showToolCalls && turnBusy && stepsSinceAsk(messages);
-  const workAboveBox = useWorkSaidAboveMessageBox(bot) && !besideTheChat && !phoneApp();
   const stoppedShown = stopCut && !personStoppedLastTurn(messages) && !presenceVisible;
   const typingPhrases = useMemo(() => poolWords("typing"), [locale]);
   // the bot's own label stays on the line while it leaves, after the turn's end has cleared it
@@ -448,7 +447,7 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
 
   const turnLine = (presenceVisible || presenceShown) && (!turnLineSays || live.lastSurface) && <TurnPresence
     key={chatKey}
-    avatar={<WorkingMascot bot={bot} size={workAboveBox ? 18 : phoneApp() ? 24 : 26} />}
+    avatar={<WorkingMascot bot={bot} size={phoneApp() ? 24 : 26} />}
     wordsAtOnce
     simple
     className={cn(!statusSlot && presenceUnderBubble && SIMPLE_STACKED)}
@@ -595,7 +594,7 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
           )}
           <TranscriptCardSlot key={transcriptKey}><FailedReplyCard rows={rescuing ? null : trailing} botId={bot.id} threadId={bot.threadId} onRetry={canRegenerate ? regenerate : undefined} routine={routineRetryKnown ?? undefined} /></TranscriptCardSlot>
           <div className={statusSlot ? cn("turn-status-slot h-9 shrink-0", presenceUnderBubble && SIMPLE_STACKED) : "contents"}>
-          {!workAboveBox && turnLine}
+          {turnLine}
           {sendOnItsWay && !presenceShown && <div aria-hidden data-send-room className="h-9" />}
           {stoppedShown && !presenceShown && (
             <div data-turn-stopped role="status" className={cn("turn-stopped flex h-9 items-center ps-3 text-[13px] text-ink-tertiary", !statusSlot && presenceUnderBubble && SIMPLE_STACKED)}>
@@ -629,7 +628,6 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
         <div className="pointer-events-auto"><ChatErrorBanner message={error} botId={bot.id} onDismiss={() => dispatch({ type: "error", message: null })} /></div>
         <div className="pointer-events-auto">{canWrite && !trailing?.failures.length && !trailing?.notices.length && <ComposerSignInNotice bot={bot} />}</div>
       </ComposerNoticeSlot>
-      {workAboveBox && turnLine && <WorkAboveMessageBox onStop={turnBusy ? () => dispatch({ type: "interrupt", botId: bot.id, threadId: bot.threadId }) : undefined}>{turnLine}</WorkAboveMessageBox>}
       {!besideTheChat && !phoneApp() && <CallOnMessageBox bot={bot} bubbleStyle={bubbleStyle} messages={messages} />}
       {subagent ? <SubagentReadOnly subagent={subagent} /> : bot.deviceOffline ? <DeviceOfflineInstead of={bot} /> : !canWrite ? (
         <ViewOnlyInstead bot={bot} />

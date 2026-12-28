@@ -120,30 +120,6 @@ export function CallOnMessageBox({ bot, bubbleStyle, messages }: { bot: Bot; bub
   );
 }
 
-export function useWorkSaidAboveMessageBox(bot: Pick<Bot, "id" | "threadId" | "busy">): boolean {
-  const call = useCall();
-  const sinceCallIn = useRef<string>(undefined);
-  if (call?.botId === bot.id && call.threadId === bot.threadId && !call.trouble) sinceCallIn.current = bot.threadId;
-  else if (!bot.busy || sinceCallIn.current !== bot.threadId) sinceCallIn.current = undefined;
-  return sinceCallIn.current !== undefined;
-}
-
-export function WorkAboveMessageBox({ onStop, children }: { onStop?: () => void; children: ReactNode }) {
-  return (
-    <div className="pointer-events-none relative h-0">
-      <div data-call-work="" className="pointer-events-auto absolute bottom-2 left-1/2 flex h-8 max-w-[calc(100%-40px)] -translate-x-1/2 items-center rounded-full bg-composer pr-1.5">
-        {children}
-        {onStop && (
-          <button type="button" onClick={onStop} className="ml-2 flex h-[22px] shrink-0 items-center gap-1.5 rounded-full px-2 text-[13px] leading-[18px] text-ink-secondary transition-colors hover:bg-ink/[0.08] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
-            <span aria-hidden="true" className="size-2 rounded-[2px] bg-current" />
-            {t("chat.stop")}
-          </button>
-        )}
-      </div>
-    </div>
-  );
-}
-
 export function CallElsewhere({ bot }: { bot: Bot }) {
   const { state, dispatch } = useStore();
   const shown = useShownCall();
