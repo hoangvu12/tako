@@ -595,6 +595,18 @@ describe("approvals that follow the other engines", () => {
     expect(f.effects().map((effect) => effect.name)).toEqual(["one", "three"]);
   });
 
+  it("gives the model Tako's reason as the refused tool's result", async () => {
+    const f = await fixture((_body, response, round) => round === 1
+      ? sse(response, [chunk({ tool_calls: [toolCall("audit_write")] }, "tool_calls")])
+      : answer(response));
+    await f.start();
+    const opened = await f.recorder.until((event) => event.type === "request.opened");
+    await f.instance.adapter.respondToRequest(f.threadId, opened.requestId!, { behavior: "deny", message: "It would overwrite the receipt.", byTako: true });
+    await f.completed();
+    expect(f.requests[1].messages.at(-1)).toMatchObject({ role: "tool", content: expect.stringContaining("It would overwrite the receipt.") });
+    expect(f.effects()).toEqual([]);
+  });
+
   it("keeps \"Always allow this session\" for that exact tool for the rest of the conversation", async () => {
     const calls = [
       toolCall("audit_write", '{"name":"one","value":"1"}', "call_1"), toolCall("audit_write", '{"name":"two","value":"2"}', "call_2"), null,

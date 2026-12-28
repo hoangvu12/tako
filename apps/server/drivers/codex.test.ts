@@ -2933,6 +2933,21 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     expect(JSON.parse(readFileSync(dump, "utf8")).decision).toEqual({ action: "accept", content: {} });
   });
 
+  it("gives the model Tako's reason for a refusal in the same turn, where Codex itself takes only yes or no", async () => {
+    await create({ mode: "mcp-elicitation" });
+    const dump = join(scratch, "mcp-refusal.json");
+    vi.stubEnv("FAKE_CODEX_DUMP", dump);
+
+    await instance.adapter.sendTurn({ threadId: "t-mcp-refusal", text: "list bots" });
+    const opened = await recorder.until((e) => e.type === "request.opened");
+    await instance.adapter.respondToRequest("t-mcp-refusal", opened.requestId!, { behavior: "deny", message: "It would send the list out.", byTako: true });
+    await vi.waitFor(() => expect(JSON.parse(readFileSync(dump, "utf8")).calls).toContainEqual({
+      method: "turn/steer",
+      params: expect.objectContaining({ input: [{ type: "text", text: "[Tako app: It would send the list out.]" }] }),
+    }));
+    expect(JSON.parse(readFileSync(dump, "utf8")).decision).toMatchObject({ action: "decline" });
+  });
+
   it("surfaces a schema-backed app-access form and returns its one-time approval", async () => {
     await create({ mode: "mcp-app-approval" });
     const dump = join(scratch, "mcp-app-approval.json");

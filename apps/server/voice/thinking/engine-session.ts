@@ -80,7 +80,7 @@ function hiddenSession(instance: ProviderInstance, engine: EngineThinkerModel, {
     adapter.interruptTurn(threadId, undefined, "reply-sent").catch(turn.end);
   };
   const decide = (event: Extract<RuntimeEvent, { type: "request.opened" }>) => {
-    const decision = asksForCallTool(event) ? { behavior: "allow" as const } : { behavior: "deny" as const, message: NOT_ON_A_CALL };
+    const decision = asksForCallTool(event) ? { behavior: "allow" as const } : { behavior: "deny" as const, message: NOT_ON_A_CALL, byTako: true as const };
     const turn = running;
     void adapter.respondToRequest(threadId, event.requestId!, decision).then((outcome) => {
       if (outcome !== "unavailable" || !turn || turn.signal.aborted) return;

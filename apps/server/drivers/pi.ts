@@ -53,6 +53,7 @@ import { decodePiFrame, PiRpcChunks, piLineReader, readPiPromptImages, withoutIm
 import { piCatalogFromFrame, piModelId, splitPiModel } from "./pi-catalog.ts";
 import { PiRunUsage, piPromptTokens, type PiUsage, type TurnUsage } from "./pi-usage.ts";
 import { permissionLaunchCwd } from "./permission-command.ts";
+import { refusalNote } from "./refusal-note.ts";
 import { piStepRequest, type PiStepRequest } from "./pi-step-request.ts";
 import { compactPiSession, piCompactionConfirmed, piCompactionUpdates, type PiCompactionFrame } from "./pi-compaction.ts";
 import { piIsIdle, reopenOrRebuildPiSession, PiRpcRefusalError, type PiSession } from "./pi-session.ts";
@@ -942,6 +943,7 @@ export const PiDriver: ProviderDriver<PiConfig> = {
           const answer = entry?.pending.get(requestId);
           if (!entry || !answer) return "unavailable";
           entry.pending.delete(requestId);
+          if (decision.byTako && decision.message) void entry.steer?.(refusalNote(decision.message));
           const behavior = answer({ behavior: decision.behavior, message: decision.message });
           emit({
             ...base(threadId, entry.turnId),

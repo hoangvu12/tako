@@ -61,7 +61,7 @@ export function createLookFence(deps: LookFenceDeps) {
   async function deny(event: RequestOpened, adapter: ReturnType<LookFenceDeps["adapter"]>): Promise<void> {
     try {
       if (event.requestId === undefined || !adapter) throw new Error("no request to answer");
-      const decision = { behavior: event.requestType === "question" ? "answer" as const : "deny" as const, message: LOOK_REFUSAL };
+      const decision = { behavior: event.requestType === "question" ? "answer" as const : "deny" as const, message: LOOK_REFUSAL, byTako: true as const };
       if (await adapter.respondToRequest(event.threadId, event.requestId, decision) === "unavailable") throw new Error("nobody took the answer");
     } catch {
       if (event.turnId && !deps.stale(event)) await adapter?.interruptTurn(event.threadId, event.turnId).catch(() => {});

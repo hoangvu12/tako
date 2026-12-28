@@ -1,7 +1,7 @@
 import { ASK_USER_TOOL } from "../../../packages/shared/ask-question.ts";
 
 export const PI_STEP_TITLE = "tako:step";
-export const PI_STEP_REFUSED = "This step was not allowed, so it did not run. Do not try it another way.";
+export const PI_STEP_REFUSED = "This step was not allowed, so it did not run. Do not try it another way, unless a note from Tako beside this says you may.";
 
 const LOOKS = new Set(["read", "grep", "find", "ls", "tool_search"]);
 /** Pi 1.12: codemode scripts have no files, network or shell, and each tool they call raises its own `tool_call`:

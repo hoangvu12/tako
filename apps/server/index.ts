@@ -2921,6 +2921,11 @@ async function answerRequest(
   return outcome;
 }
 
+async function refuseForTako(threadId: string, instanceId: string, requestId: string, why: string): Promise<void> {
+  const instance = runningTurnEngines.get(threadId) ?? registry.get(instanceId);
+  await instance?.adapter.respondToRequest(threadId, requestId, { behavior: "deny", message: why, byTako: true }).catch(() => "unavailable");
+}
+
 type CardRespondResult = { ok: true } | { ok: false; status: number; error: string };
 
 async function respondToCard(input: {
@@ -4713,7 +4718,7 @@ bus.subscribe((event: RuntimeEvent) => {
     case "request.opened": {
       // A structured ask is a question whatever channel carried it, and no approval mode answers a question for the person (at Full access one nobody is there for is not asked).
       const permission = event.requestType === "permission" && !event.questions?.length;
-      if (bot && proactive.fence.answers(event, bot, pushMessage)) break; const decline = permission && event.sendKey ? sendDecline(store.activePath(event.threadId), event.sendKey) : undefined; if (decline === "refused-until-person-writes" && bot && event.requestId) { void answerRequest(event.threadId, event.providerInstanceId ?? bot.modelSelection.instanceId, event.requestId, "deny", DECLINED_BEFORE); break; }
+      if (bot && proactive.fence.answers(event, bot, pushMessage)) break; const decline = permission && event.sendKey ? sendDecline(store.activePath(event.threadId), event.sendKey) : undefined; if (decline === "refused-until-person-writes" && bot && event.requestId) { appendDecision(DATA_DIR, { threadId: event.threadId, requestId: event.requestId, botId: bot.id, botName: bot.name, tool: event.tool, summary: event.summary, decision: "auto-denied", source: "outbound", rule: "declined-before" }); void refuseForTako(event.threadId, event.providerInstanceId ?? bot.modelSelection.instanceId, event.requestId, DECLINED_BEFORE); break; }
       const unattended = permission && bot && event.requestId ? isUnattended(bot.id, event.threadId) : false;
       const inChatAppGroup = lockedThread(event.threadId);
       const mode = bot ? turnMode(bot, event.threadId) : "supervised";
@@ -4841,7 +4846,7 @@ bus.subscribe((event: RuntimeEvent) => {
       stepsBeingChecked.add(checking);
       void permissions.decide({ bot, threadId, generation, mode, cardWaitMs: engineApprovalWaitMs.get(threadId) ?? ENGINE_APPROVAL_WAIT_MS }, { ...engineStep(event, appCard?.actionKind), asked: { requestId, summary: event.summary } }).then((decided) => {
         if (!stepsBeingChecked.delete(checking) || shouldIgnoreProviderEvent(event) || directTurnGenerationByThread.get(threadId) !== generation) return;
-        if (decided.outcome === "refused") void answerRequest(threadId, event.providerInstanceId ?? bot.modelSelection.instanceId, requestId, "deny", decided.text);
+        if (decided.outcome === "refused") void refuseForTako(threadId, event.providerInstanceId ?? bot.modelSelection.instanceId, requestId, decided.text);
         else if (decided.outcome === "card") answerOrShowCard(verdict, decided);
         else answerOrShowCard(allowed());
       });
@@ -7312,7 +7317,7 @@ function typedOverHeldCards(threadId: string): void { outboundRequests.replied(t
 
 const runApprovals = createRunApprovals({ store, runs: () => routines?.listRuns() ?? [],
   closeOwnAsk: (requestId, why) => resolveYourComputerAsk(requestId, "deny") || closeUnansweredAskFirst(requestId, why),
-  denyEngineAsk: (threadId, requestId, message) => { void runningTurnEngines.get(threadId)?.adapter.respondToRequest(threadId, requestId, { behavior: "deny", message }).catch(() => {}); } });
+  denyEngineAsk: (threadId, requestId, message) => { void runningTurnEngines.get(threadId)?.adapter.respondToRequest(threadId, requestId, { behavior: "deny", message, byTako: true }).catch(() => {}); } });
 
 function resolveAndSendTrust(res: ServerResponse, threadId: string, requestId: string, behavior: "allow" | "deny" | "answer", edits?: unknown, revision?: unknown): boolean {
   const waiting = answerWaitingCard({ threadId, requestId, behavior, edits, revision });

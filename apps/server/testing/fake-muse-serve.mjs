@@ -57,6 +57,15 @@ input.on("line", (line) => {
     if (method === "userInput/cancel" && params.userInputId === "u1") send({ method: "turn/completed", params: { ...asking, terminal: "completed" } });
     return;
   }
+  if (FAKE_MUSE_TURN === "approval") {
+    log({ method, params });
+    if (method === "turn/start") {
+      asking = { sessionId: params.sessionId, turnId: params.commandId };
+      send({ method: "approval/requested", params: { ...asking, approvalId: "p1", currentRequirementId: "r1", toolName: "bash", subject: { command: "git push" },
+        availableChoices: [{ choiceId: "yes", label: "Yes", decision: "approved", scope: "once" }, { choiceId: "no", label: "No", decision: "denied", scope: "once" }] } });
+    }
+    return;
+  }
   if (method !== "turn/start" || FAKE_MUSE_TURN === "hang") return;
   const { sessionId, commandId: turnId } = params;
   if (FAKE_MUSE_TURN === "subagent") {

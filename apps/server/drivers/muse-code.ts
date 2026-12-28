@@ -20,6 +20,7 @@ import type { EffortLevel } from "../../../packages/shared/wire.ts";
 import { promptHalves, readPromptSplitReceipt, splitSessionPrompt, writePromptSplitReceipt, type PromptSplitReceipt } from "./prompt-split.ts";
 import { turnStdioMcpServers } from "./turn-mcp.ts";
 import { museMcpConfig, museMcpToolReferences } from "./muse-mcp.ts";
+import { refusalNote } from "./refusal-note.ts";
 import { createHiddenTurns, type HiddenTurnRunner } from "./hidden-turn-text.ts";
 
 const DRIVER_KIND = "museCode";
@@ -739,6 +740,7 @@ export const MuseCodeDriver: ProviderDriver<MuseConfig> = {
             if (!choice) return "unavailable";
             await decide(state, pending.approval, choice);
             emit({ type: "request.resolved", threadId, ...(turnId ? { turnId } : {}), requestId, behavior, source: "user" });
+            if (decision.byTako && decision.message) void adapter.steer!(threadId, refusalNote(decision.message));
             return behavior === "allow" ? "allowed-once" : "rejected";
           }
           if (decision.behavior !== "answer" || !decision.message) {

@@ -57,6 +57,7 @@ import { augmentedPath } from "../../env-path.ts";
 import { MAX_QUESTION_TEXT, parseAskQuestions, parseChoices, questionAnswersByQuestion } from "../../../../packages/shared/ask-question.ts";
 
 import { appendNative } from "../native.ts";
+import { refusalNote } from "../refusal-note.ts";
 import { sessionAllowKeys, acpShellRequest, permissionLaunchCwd } from "../permission-command.ts"; import { acpReadPaths } from "../../own-file-reads.ts";
 import { openQuestionRequest, questionRequestFor, type AcpQuestionRequest } from "./question-requests.ts";
 import { commandSummary, toolDetailPreview } from "../../tool-summary.ts";
@@ -75,6 +76,9 @@ import { cliExitCode, failureCode, rpcFailureCode } from "../../../../packages/s
 import { narrowsNativeTools, parseToolScope } from "../../../../packages/shared/tool-scope.ts";
 import { acpDirectoryPermission, acpMcpMountKey, acpMcpServers, directoryMcpServers, type AcpMcpServer } from "../turn-mcp.ts"; import { mountChanged, recordMount } from "./session-mounts.ts"; import { acpToolOutput, acpToolProgress } from "../tool-progress.ts";
 import { learnedMcpToolBudget, retryUnderToolLimit } from "../../tool-count-limit.ts";
+
+const MOST_REFUSAL_NOTES = 10;
+const ENDS_A_REPLY: ReadonlySet<unknown> = new Set(["end_turn", "refusal", "cancelled"]);
 
 /** Per-CLI specifics plugged into the shared ACP runtime; `askTool` is the native tool `questionRequests` come from. */
 export interface AcpSupport {
@@ -800,6 +804,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
               id: msg.id,
               result: optionId ? { outcome: { outcome: "selected", optionId } } : cancelled,
             });
+            if (optionId && behavior === "deny" && source === "system" && message) current.unreadRefusals.push(message);
             // ACP means "cancelled" only while cancelling the prompt turn, so an agent may then wait for
             // session/cancel (Antigravity does): end the turn.
             if (!optionId && behavior !== "cancel" && session.current === current) active.get(threadId)?.interrupt();
@@ -1170,6 +1175,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
           state,
           acknowledge,
           asks,
+          unreadRefusals: [],
           runningTools: new Set(),
           stepKindByToolCallId: new Map(),
           allowedToolCallIds: new Set(),
@@ -1499,9 +1505,9 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
                 { acpFirstReplyStall: true, acpFreeFailure: reason, ...(limited ? { acpFreeLimit: true } : {}) }));
             }, Math.max(100, Math.min(replyMs, FIRST_REPLY_CHECK_MS))) : null;
             firstReply?.unref?.();
-            const result = await request(
+            const prompt = (blocks: object[]) => request(
               "session/prompt",
-              { sessionId, prompt: [{ type: "text", text }, ...imageBlocks] },
+              { sessionId, prompt: blocks },
               undefined,
               undefined,
               promptIdleMs,
@@ -1510,7 +1516,8 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
                 return `${support.displayName} sent nothing for ${formatQuietLimit(promptIdleMs)} with no tool running, so the turn was stopped as stuck` +
                   `${last ? ` (last seen: ${lastSeenPhrase(last)})` : ""}. Send the message again to retry.`;
               },
-              ).finally(() => { if (firstReply) clearInterval(firstReply); });
+              );
+            let result = await prompt([{ type: "text", text }, ...imageBlocks]).finally(() => { if (firstReply) clearInterval(firstReply); });
             if (pendingSplitReceipt) {
               // session/prompt resolving is the acceptance boundary: a rejected prompt leaves no receipt.
               if (state.usageCompacted) {
@@ -1531,28 +1538,36 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
                 );
               }
             }
-            // opencode 1.18.18 reports usage at the result root; grok and gemini under _meta.
-            const usage = result?.usage ?? result?._meta ?? {};
-            if (typeof usage.inputTokens === "number" || typeof usage.outputTokens === "number") {
-              // opencode 1.18.25 keeps only the uncached share in inputTokens and reports cache reads
-              // beside it (omitted when 0); other agents count them inside. Absent is not zero.
-              const input = usage.inputTokens ?? 0;
-              const output = usage.outputTokens ?? 0;
-              const cachedRead = typeof usage.cachedReadTokens === "number" && usage.cachedReadTokens > 0
-                ? usage.cachedReadTokens
-                : null;
-              const exclusive = cachedRead !== null
-                && (typeof usage.totalTokens !== "number"
-                  || usage.totalTokens >= input + output + cachedRead);
-              emit({
-                ...base(threadId, turnId),
-                type: "thread.token-usage.updated",
-                input: cachedRead !== null && exclusive ? input + cachedRead : input,
-                output,
-                ...(cachedRead !== null
-                  ? { cachedInput: exclusive ? cachedRead : Math.min(cachedRead, input) }
-                  : {}),
-              });
+            const reportUsage = () => {
+              // opencode 1.18.18 reports usage at the result root; grok and gemini under _meta.
+              const usage = result?.usage ?? result?._meta ?? {};
+              if (typeof usage.inputTokens === "number" || typeof usage.outputTokens === "number") {
+                // opencode 1.18.25 keeps only the uncached share in inputTokens and reports cache reads
+                // beside it (omitted when 0); other agents count them inside. Absent is not zero.
+                const input = usage.inputTokens ?? 0;
+                const output = usage.outputTokens ?? 0;
+                const cachedRead = typeof usage.cachedReadTokens === "number" && usage.cachedReadTokens > 0
+                  ? usage.cachedReadTokens
+                  : null;
+                const exclusive = cachedRead !== null
+                  && (typeof usage.totalTokens !== "number"
+                    || usage.totalTokens >= input + output + cachedRead);
+                emit({
+                  ...base(threadId, turnId),
+                  type: "thread.token-usage.updated",
+                  input: cachedRead !== null && exclusive ? input + cachedRead : input,
+                  output,
+                  ...(cachedRead !== null
+                    ? { cachedInput: exclusive ? cachedRead : Math.min(cachedRead, input) }
+                    : {}),
+                });
+              }
+            };
+            reportUsage();
+            for (let notes = 0; notes < MOST_REFUSAL_NOTES && current.unreadRefusals.length && !state.stopped && ENDS_A_REPLY.has(result?.stopReason); notes += 1) {
+              current.flushAssistantText();
+              result = await prompt([{ type: "text", text: current.unreadRefusals.splice(0).map(refusalNote).join("\n") }]);
+              reportUsage();
             }
             const reason = result?.stopReason;
             if (reason === "end_turn" && freeOrder && !state.text.trim() && !state.repliedText && !state.producedItem && !state.stopped) {
@@ -1819,7 +1834,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
             const turn = active.get(threadId);
             const finish = turn?.asks.get(requestId);
             if (!finish) return "unavailable";
-            return finish(decision.behavior, "user", decision.message, decision.always === true);
+            return finish(decision.behavior, decision.byTako ? "system" : "user", decision.message, decision.always === true);
           },
           hasSession: (threadId) => active.has(threadId),
           enginePid: (threadId) => (active.has(threadId) ? sessions.get(threadId)?.child.pid : undefined),

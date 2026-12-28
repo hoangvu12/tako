@@ -66,6 +66,7 @@ export interface AcpTurn {
   };
   acknowledge: () => void;
   asks: Map<string, AcpAskFinish>;
+  unreadRefusals: string[];
   /** Tool calls started and not yet finished: a tool such as `sleep` sends nothing while it runs. */
   runningTools: Set<string>;
   stepKindByToolCallId: Map<string, StepKind>;

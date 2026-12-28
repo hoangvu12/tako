@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { connect } from "node:net";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
@@ -8,6 +9,7 @@ import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 import type { WireMessage } from "../../packages/shared/wire.ts";
 import { launchVerificationServer } from "../../scripts/control-tako.ts";
 import { READ_ONLY_STEP } from "./ask-first.ts";
+import { removeTempDir } from "./testing/cleanup.ts";
 import type { LinkedServer } from "./testing/linked-servers.ts";
 import { setMode } from "./testing/permission-mode.ts";
 import { launchScriptedBots, type ScriptedBots } from "./testing/scripted-bots.ts";
@@ -19,6 +21,13 @@ let bots: ScriptedBots, home: LinkedServer, desk: LinkedServer, person: Record<s
 const asPerson = async (method: string, path: string, body: object) => {
   const response = await fetch(`${home.url}/api/${path}`, { method, headers: { "content-type": "application/json", ...person }, body: JSON.stringify(body) });
   expect(response.status, await response.text()).toBeLessThan(300);
+};
+
+const apiOf = (url: string) => async (method: string, path: string, body?: object) => {
+  const response = await fetch(`${url}/api/${path}`, { method, headers: { origin: url, "sec-fetch-site": "same-origin", "content-type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  const said = await response.json() as any;
+  expect(response.status, JSON.stringify(said)).toBeLessThan(300);
+  return said;
 };
 
 beforeAll(async () => {
@@ -63,13 +72,7 @@ it("looks at a computer the person let it use, and presses, types and opens noth
 
 it.skipIf(process.platform === "win32")("changes files in its chat's folder, except those its AI engine takes settings from", async () => {
   const fixture = await launchVerificationServer({ FAKE_CLAUDE_MODE: "hang" });
-  const { url, dataDir } = fixture.info, page = { origin: url, "sec-fetch-site": "same-origin", "content-type": "application/json" };
-  const api = async (method: string, path: string, body?: object) => {
-    const response = await fetch(`${url}/api/${path}`, { method, headers: page, ...(body ? { body: JSON.stringify(body) } : {}) });
-    const said = await response.json() as any;
-    expect(response.status, JSON.stringify(said)).toBeLessThan(300);
-    return said;
-  };
+  const { url, dataDir } = fixture.info, api = apiOf(url);
   try {
     const { bot } = await api("POST", "bots", { name: "Basil", modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } });
     await setMode(url, "auto");
@@ -91,5 +94,26 @@ it.skipIf(process.platform === "win32")("changes files in its chat's folder, exc
     await api("POST", `bots/${bot.id}/interrupt`, { threadId: bot.threadId });
   } finally {
     await fixture.close();
+  }
+}, 120_000);
+
+it.skipIf(process.platform === "win32")("tells the bot why, on an engine that hears only yes or no", async () => {
+  const scratch = mkdtempSync(join(tmpdir(), "tako-read-only-why-")), dump = join(scratch, "codex.json");
+  const fixture = await launchVerificationServer({ TAKO_TEST_INSTANCES: JSON.stringify({ codex: {
+    driver: "codex", config: { cli: fileURLToPath(new URL("./testing/fake-codex-app-server.ts", import.meta.url)) }, environment: { FAKE_CODEX_MODE: "approval", FAKE_CODEX_DUMP: dump },
+  } }) });
+  const { url } = fixture.info, api = apiOf(url);
+  try {
+    const { instances } = await api("GET", "instances");
+    const model = instances.find(({ instanceId }: { instanceId: string }) => instanceId === "codex").models.options[0].id;
+    const { bot } = await api("POST", "bots", { name: "Basil", modelSelection: { instanceId: "codex", model } });
+    await setMode(url, "auto");
+    await api("PATCH", `bots/${bot.id}`, { approvals: "read-only" });
+    await api("POST", `bots/${bot.id}/messages`, { threadId: bot.threadId, text: "Clear the scratch folder." });
+    const steered = () => existsSync(dump) ? JSON.parse(readFileSync(dump, "utf8")).calls.filter(({ method }: { method: string }) => method === "turn/steer").map(({ params }: { params: { input: { text: string }[] } }) => params.input[0]!.text) : [];
+    await expect.poll(steered, { timeout: 30_000 }).toEqual([`[Tako app: ${READ_ONLY_STEP}]`]);
+  } finally {
+    await fixture.close();
+    await removeTempDir(scratch);
   }
 }, 120_000);

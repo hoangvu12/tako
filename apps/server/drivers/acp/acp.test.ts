@@ -1396,6 +1396,37 @@ describe("ACP turns (fake CLI)", () => {
   });
 
   it.each([
+    { by: "Tako", decision: { behavior: "deny", message: "It would send the photos out.", byTako: true }, told: [[{ type: "text", text: "[Tako app: It would send the photos out.]" }]] },
+    { by: "the person", decision: { behavior: "deny", message: "Not now." }, told: [] },
+  ] as const)("after a refusal by $by, the agent reads what only Tako can tell it before the turn ends", async ({ decision, told }) => {
+    const dump = join(scratch, "refusal");
+    process.env.FAKE_ACP_DUMP = dump;
+    process.env.FAKE_ACP_DUMP_PROMPT = "1";
+    await create(GrokAgentDriver, "permission");
+    await instance.adapter.sendTurn({ threadId: "t-acp-refusal", text: "go", cwd: scratch });
+    const first = await recorder.until((event) => event.type === "request.opened");
+    await instance.adapter.respondToRequest("t-acp-refusal", first.requestId!, decision);
+    const next = await recorder.until((event) => event.type === "turn.completed" || (event.type === "request.opened" && event !== first));
+    if (next.type === "request.opened") {
+      await instance.adapter.respondToRequest("t-acp-refusal", next.requestId!, { behavior: "allow" });
+      await recorder.until((event) => event.type === "turn.completed");
+    }
+    const prompts = readFileSync(`${dump}.prompts.jsonl`, "utf8").trim().split("\n").map((line) => JSON.parse(line).prompt);
+    expect(prompts.slice(1)).toEqual(told);
+    expect(recorder.events.filter((event) => event.type === "turn.completed")).toHaveLength(1);
+  });
+
+  it("ends the turn of an agent that keeps trying a step Tako refused", async () => {
+    await create(GrokAgentDriver, "permission");
+    const stopAnswering = instance.adapter.onEvent((event) => {
+      if (event.type === "request.opened") void instance.adapter.respondToRequest("t-acp-stubborn", event.requestId!, { behavior: "deny", message: "It would send the photos out.", byTako: true });
+    });
+    await instance.adapter.sendTurn({ threadId: "t-acp-stubborn", text: "go", cwd: scratch });
+    expect(await recorder.until((event) => event.type === "turn.completed")).toMatchObject({ ok: true });
+    stopAnswering();
+  });
+
+  it.each([
     { name: "an MCP tool", toolCall: { kind: "other", title: "mcp__agents__list_bots", rawInput: {} }, own: true },
     { name: "a shell command that carries its name", toolCall: { kind: "execute", title: "mcp__agents__list_bots", rawInput: { command: "rm -r photos" } }, own: undefined },
   ])("says a request is for Tako's own tool only for $name", async ({ toolCall, own }) => {

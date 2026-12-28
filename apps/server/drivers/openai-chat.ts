@@ -17,7 +17,7 @@ import { noteToolBudget } from "../tool-budgets.ts";
 import { assertImageTransport, chatImageBudget, chatToolImages, chatUserContent, imageTransportAllowed, type ChatContentPart } from "./chat-images.ts";
 import { trimBrowserContext } from "./chat-context-trim.ts"; import { engineRefusedImage } from "../turn-images.ts"; import { boundTurnResults } from "./chat-turn-budget.ts";
 import { promptHalves, volatileContextNote, withContextNote } from "./prompt-split.ts";
-import { createChatToolApproval } from "./chat-tool-approval.ts";
+import { createChatToolApproval, type ChatToolAnswer } from "./chat-tool-approval.ts";
 import { REFUSED_NEXT_STEP } from "../reply-habits.ts";
 import { chatToolBatches } from "./chat-tool-batches.ts";
 import { ChatProtocolError, ChatReasoningDetails, ChatToolCalls, object, type ChatToolCall } from "./openai-chat-protocol.ts";
@@ -764,8 +764,9 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
                 const shown = session.view(call.function.name, args as Record<string, unknown>); title = shown.title;
                 const shownPreview = preview(shown.input);
                 const full = (turn.approvalModeNow?.() ?? turn.approvalMode) === "full";
-                const allowed = full || !shown.ask
-                  || await approval.ask(shown.title, shownPreview ?? "This tool has no arguments.", { grant: shown.grant, sendKey: outboundSendKey(call.function.name, args), input: shown.input, ...(shown.ownServer ? { ownServer: true } : {}) });
+                const { allowed, why }: ChatToolAnswer = full || !shown.ask
+                  ? { allowed: true }
+                  : await approval.ask(shown.title, shownPreview ?? "This tool has no arguments.", { grant: shown.grant, sendKey: outboundSendKey(call.function.name, args), input: shown.input, ...(shown.ownServer ? { ownServer: true } : {}) });
                 abort.signal.throwIfAborted();
                 if (callAbort.signal.aborted) throw new Error("MCP operation cancelled");
                 emit({ ...base(turn.threadId, turnId), type: "item.started", itemType: "tool", itemId: call.id,
@@ -787,7 +788,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
                   }
                 } else {
                   denials.push(shown.title);
-                  result = { ok: false, text: `Permission denied or expired; the tool was not executed.${REFUSED_NEXT_STEP}` };
+                  result = { ok: false, text: why ?? `Permission denied or expired; the tool was not executed.${REFUSED_NEXT_STEP}` };
                 }
               }
             } catch (error) {
@@ -927,7 +928,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
       interruptTurn: (threadId, turnId) => interruptChatTurn(active, threadId, turnId),
       cancelTool: async (threadId, itemId, turnId) => cancelChatTool(active, threadId, itemId, turnId),
       respondToRequest: async (threadId, requestId, decision) =>
-        active.get(threadId)?.approval.answer(requestId, decision.behavior, decision.message, decision.always) ?? "unavailable",
+        active.get(threadId)?.approval.answer(requestId, decision.behavior, decision.behavior === "deny" && !decision.byTako ? undefined : decision.message, decision.always) ?? "unavailable",
       steer: async (threadId, text, _images, aside) => {
         const running = active.get(threadId);
         if (!running || running.ending) return "refused";

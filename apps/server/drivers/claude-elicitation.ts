@@ -4,6 +4,8 @@
 // Unanswered, the tool call failed "No response to elicitation prompt within the allowed time". A plain confirmation
 // becomes an approval card; a form with fields or a link to open is declined at once with a note in the chat.
 import type { RuntimeEvent } from "../../../packages/shared/runtime-events.ts";
+import type { ProviderAdapter, RequestOutcome } from "../contracts.ts";
+import { refusalNote } from "./refusal-note.ts";
 
 type Body<T> = T extends unknown ? Omit<T, "threadId" | "turnId" | "provider" | "providerInstanceId" | "createdAt" | "eventId"> : never;
 type ElicitationEvent = Body<Extract<RuntimeEvent, { type: "request.opened" | "request.resolved" | "runtime.notice" }>>;
@@ -91,4 +93,18 @@ export function claudeElicitations(write: (frame: unknown) => Promise<boolean>, 
       }
     },
   };
+}
+
+export async function answerElicitation(
+  elicit: ReturnType<typeof claudeElicitations> | undefined,
+  requestId: string,
+  { behavior, message, byTako }: Parameters<ProviderAdapter["respondToRequest"]>[2],
+  tellModel: (note: string) => void,
+): Promise<RequestOutcome | undefined> {
+  const answered = await elicit?.answer(requestId, behavior);
+  if (!answered) return undefined;
+  if (answered === "failed") return "unavailable";
+  if (behavior === "allow") return "allowed-once";
+  if (behavior === "deny" && byTako && message) tellModel(refusalNote(message));
+  return "rejected";
 }

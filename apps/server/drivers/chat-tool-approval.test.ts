@@ -17,7 +17,7 @@ describe("chat tool approval lifecycle", () => {
 
     await vi.advanceTimersByTimeAsync(100);
 
-    await expect(answer).resolves.toBe(false);
+    await expect(answer).resolves.toEqual({ allowed: false });
     expect(resolved).toHaveBeenCalledExactlyOnceWith(request, false, "timeout");
     expect(gate.answer(request.id, "allow")).toBe("unavailable");
     expect(vi.getTimerCount()).toBe(0);
@@ -33,10 +33,10 @@ describe("chat tool approval lifecycle", () => {
 
     abort.abort();
 
-    await expect(answer).resolves.toBe(false);
+    await expect(answer).resolves.toEqual({ allowed: false });
     expect(resolved).toHaveBeenCalledExactlyOnceWith(request, false, "system");
     expect(gate.answer(request.id, "allow")).toBe("unavailable");
-    await expect(gate.ask("audit_write", "A later request")).resolves.toBe(false);
+    await expect(gate.ask("audit_write", "A later request")).resolves.toEqual({ allowed: false });
     expect(open).toHaveBeenCalledTimes(1);
   });
 
@@ -51,13 +51,13 @@ describe("chat tool approval lifecycle", () => {
     gate.close();
     gate.close();
 
-    await expect(Promise.all([first, second])).resolves.toEqual([false, false]);
+    await expect(Promise.all([first, second])).resolves.toEqual([{ allowed: false }, { allowed: false }]);
     expect(resolved).toHaveBeenCalledTimes(2);
     for (const request of requests) {
       expect(resolved).toHaveBeenCalledWith(request, false, "system");
       expect(gate.answer(request.id, "allow")).toBe("unavailable");
     }
-    await expect(gate.ask("audit_write", "Request after close")).resolves.toBe(false);
+    await expect(gate.ask("audit_write", "Request after close")).resolves.toEqual({ allowed: false });
     expect(open).toHaveBeenCalledTimes(2);
   });
 
@@ -72,7 +72,7 @@ describe("chat tool approval lifecycle", () => {
       resolvedQuestion: vi.fn(),
     });
 
-    await expect(gate.ask("audit_write", "Write the fixture receipt")).resolves.toBe(true);
+    await expect(gate.ask("audit_write", "Write the fixture receipt")).resolves.toEqual({ allowed: true });
 
     expect(answered).toHaveBeenCalledExactlyOnceWith("allowed-once");
     expect(resolved).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ tool: "audit_write" }), true, "user");
@@ -92,12 +92,12 @@ describe("Always allow this session", () => {
     expect(request).toMatchObject({ grant: '["audit","write"]' });
 
     expect(gate.answer(request.id, "allow", undefined, true)).toBe("allowed-once");
-    await expect(first).resolves.toBe(true);
+    await expect(first).resolves.toEqual({ allowed: true });
     expect(granted).toEqual(new Set(['["audit","write"]']));
 
-    await expect(gate.ask("audit_write", "Write another receipt", { grant: '["audit","write"]' })).resolves.toBe(true);
+    await expect(gate.ask("audit_write", "Write another receipt", { grant: '["audit","write"]' })).resolves.toEqual({ allowed: true });
     const later = createChatToolApproval({ signal: new AbortController().signal, open, resolved, openQuestion: vi.fn(), resolvedQuestion: vi.fn(), granted });
-    await expect(later.ask("audit_write", "Write a third receipt", { grant: '["audit","write"]' })).resolves.toBe(true);
+    await expect(later.ask("audit_write", "Write a third receipt", { grant: '["audit","write"]' })).resolves.toEqual({ allowed: true });
     expect(open).toHaveBeenCalledTimes(1);
     expect(resolved).toHaveBeenCalledTimes(1);
 
@@ -115,13 +115,13 @@ describe("Always allow this session", () => {
     const gate = createChatToolApproval({ signal: new AbortController().signal, open, resolved: vi.fn(), openQuestion: vi.fn(), resolvedQuestion: vi.fn(), granted, timeoutMs: 100 });
     const once = gate.ask("audit_write", "Write", { grant: '["audit","write"]' });
     expect(gate.answer(open.mock.calls[0][0].id, "allow")).toBe("allowed-once");
-    await expect(once).resolves.toBe(true);
+    await expect(once).resolves.toEqual({ allowed: true });
     const denied = gate.ask("audit_write", "Write", { grant: '["audit","write"]' });
     expect(gate.answer(open.mock.calls[1][0].id, "deny", undefined, true)).toBe("rejected");
-    await expect(denied).resolves.toBe(false);
+    await expect(denied).resolves.toEqual({ allowed: false });
     const expired = gate.ask("audit_write", "Write", { grant: '["audit","write"]' });
     await vi.advanceTimersByTimeAsync(100);
-    await expect(expired).resolves.toBe(false);
+    await expect(expired).resolves.toEqual({ allowed: false });
     expect(granted.size).toBe(0);
 
     const setless = vi.fn();
@@ -129,7 +129,7 @@ describe("Always allow this session", () => {
     const answer = oneShot.ask("audit_write", "Write", { grant: '["audit","write"]' });
     expect(setless.mock.calls[0][0]).not.toHaveProperty("grant");
     expect(oneShot.answer(setless.mock.calls[0][0].id, "allow", undefined, true)).toBe("allowed-once");
-    await expect(answer).resolves.toBe(true);
+    await expect(answer).resolves.toEqual({ allowed: true });
   });
 });
 
@@ -235,7 +235,7 @@ describe("chat tool question lifecycle", () => {
     expect(gate.answer(request.id, "answer", "Yes, write it")).toBe("unavailable");
     expect(gate.answer(request.id, "allow")).toBe("allowed-once");
 
-    await expect(allowed).resolves.toBe(true);
+    await expect(allowed).resolves.toEqual({ allowed: true });
   });
 });
 

@@ -71,6 +71,7 @@ import { codexNativeIncomingLogMessage, codexNativeLogMessage } from "./codex-na
 import { parseProtocolAskQuestions, questionChoices } from "../../../packages/shared/ask-question.ts";
 import { codexQuestionReply, openAsyncQuestion, type CodexAsk } from "./codex-questions.ts";
 import { AllowedSteps, answerStepsDuringTurn, CODEX_STEPS_UNASKED, codexStepHook, DENY_TIMEOUT_NOTE } from "./codex-steps.ts";
+import { refusalNote } from "./refusal-note.ts";
 import { codexReleaseUpdate } from "./codex-update.ts";
 import { additionalPermissionSummary, grantedPermissions, whatCodexAsks } from "./codex-approval-config.ts"; import { AGENTS_TOOL_TIMEOUT_SECONDS } from "./agents-tool-limit.ts"; import { APPS_TOOL_TIMEOUT_SECONDS, COMPUTER_TOOL_TIMEOUT_SECONDS } from "../harness-budget.ts";
 import { canUseMcpServer } from "../../../packages/shared/tool-scope.ts";
@@ -888,6 +889,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           if (isQuestion) {
             send({ jsonrpc: "2.0", id: msg.id, result: codexQuestionReply(behavior, message, source, protocolQuestions ?? []) });
           } else {
+            if (behavior === "deny" && message && source === "system") void steerActiveTurn(refusalNote(message));
             send({
               jsonrpc: "2.0",
               id: msg.id,
@@ -1716,7 +1718,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         const turn = active.get(threadId);
         const finish = turn?.asks.get(requestId);
         if (!finish) return "unavailable";
-        return (await finish(decision.behavior, decision.message, "user"))
+        return (await finish(decision.behavior, decision.message, decision.byTako ? "system" : "user"))
           ?? (decision.behavior === "allow" ? "allowed-once" : decision.behavior === "answer" ? "answered" : "rejected");
       },
       hasSession: (threadId) => active.has(threadId),

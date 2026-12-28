@@ -7,7 +7,7 @@ type Context = {
   tool: { hook: Hook<{ "execute.before": Call }> };
 };
 
-const REFUSED = "This step was not allowed, so it did not run. Do not try it another way.";
+const REFUSED = "This step was not allowed, so it did not run. Do not try it another way, unless a note from Tako beside this says you may.";
 const ASKS_OF_ITS_OWN = new Set(["shell", "edit", "write", "patch", "execute"]);
 
 /** A question OpenCode raises itself names the call the model made, so for a step inside an `execute` script the editor

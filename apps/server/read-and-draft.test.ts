@@ -65,7 +65,7 @@ describe("the fence around a read-and-draft run", () => {
     const say = vi.fn();
     const event = { type: "request.opened", threadId: "run-thread", requestId: "q1", requestType: "permission", tool: "WebSearch", summary: "Search the web" } as never;
     expect(gate.answers(event, bot, say)).toBe(true);
-    await vi.waitFor(() => expect(respond).toHaveBeenCalledWith("run-thread", "q1", { behavior: "deny", message: READ_AND_DRAFT_REFUSAL }));
+    await vi.waitFor(() => expect(respond).toHaveBeenCalledWith("run-thread", "q1", { behavior: "deny", message: READ_AND_DRAFT_REFUSAL, byTako: true }));
     expect(say.mock.calls[0]![0]).toMatchObject({ kind: "activity", tool: { ok: false } });
     expect(decided).toEqual([expect.objectContaining({ decision: "auto-denied", rule: "read-and-draft", tool: "WebSearch" })]);
     expect(gate.answers({ ...(event as object), threadId: "main-chat" } as never, bot, say)).toBe(false);

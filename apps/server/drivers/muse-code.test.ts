@@ -450,6 +450,26 @@ describe("Muse Code's process", () => {
     });
   });
 
+  it.skipIf(process.platform === "win32")("gives the model Tako's reason for a refusal in the same turn, where Muse itself takes only yes or no", async () => {
+    const { cli, log } = fakeMuse();
+    vi.stubEnv("FAKE_MUSE_TURN", "approval");
+    const instance = await MuseCodeDriver.create({ instanceId: "museCode", displayName: "Muse Code", enabled: true,
+      environment: {}, config: MuseCodeDriver.decodeConfig({ cli }) });
+    try {
+      const { until } = recordEvents(instance.adapter);
+      await instance.adapter.sendTurn({ threadId: "t-refusal", text: "work", cwd: root, approvalMode: "supervised" });
+      const opened = await until((event) => event.type === "request.opened");
+      expect(await instance.adapter.respondToRequest("t-refusal", opened.requestId!, { behavior: "deny", message: "It would publish the code.", byTako: true })).toBe("rejected");
+      await vi.waitFor(() => {
+        const received = readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line));
+        expect(received).toContainEqual({ method: "approval/decide", params: expect.objectContaining({ choiceId: "no" }) });
+        expect(received).toContainEqual({ method: "turn/steer", params: expect.objectContaining({ input: [{ type: "text", text: "[Tako app: It would publish the code.]" }] }) });
+      });
+    } finally {
+      await instance.dispose();
+    }
+  }, 20_000);
+
   describe.skipIf(process.platform === "win32")("Stop", () => {
     const runningTurn = async (interrupt: "ack" | "refuse" | "silent") => {
       const { cli } = fakeMuse();

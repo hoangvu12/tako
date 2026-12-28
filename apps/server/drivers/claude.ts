@@ -24,7 +24,7 @@ import { claudeModelExtras } from "./claude-model-extras.ts";
 import { claudeModelList } from "./claude-model-discovery.ts"; import { interruptClaudeTurn } from "./claude-interrupt.ts";
 import { claudeToolSearchSetting } from "./claude-tool-search.ts"; import { AGENTS_DEFER_ENV } from "./agents-mcp-env.ts"; import { unusableBuiltIns } from "./claude-unusable-tools.ts"; import { EMAIL_READ_TOOL_NAMES } from "../../../packages/shared/email.ts";
 import { cliExitCode } from "../../../packages/shared/usage-signals.ts";
-import { claudeElicitations } from "./claude-elicitation.ts";
+import { answerElicitation, claudeElicitations } from "./claude-elicitation.ts";
 import { claudeQuickReplies } from "./claude-quick-replies.ts";
 import { holdsUnread, keepUnread, queueUnread, trackRead, type ClaudeUnread } from "./claude-unread.ts";
 import { claudeSideQuestions } from "./claude-side-questions.ts";
@@ -466,11 +466,11 @@ export function createAskBroker(opts: {
         }
       });
     },
-    answer(askId: string, behavior: AskBehavior, message?: string, always?: boolean): boolean {
+    answer(askId: string, { behavior, message, always, byTako }: { behavior: AskBehavior; message?: string; always?: boolean; byTako?: true }): boolean {
       const p = pending.get(askId);
       if (!p) return false;
       if (p.ask.kind === "question" ? behavior !== "answer" : behavior === "answer") return false;
-      p.finish(behavior, message, "user", always && behavior === "allow");
+      p.finish(behavior, message, byTako ? "system" : "user", always && behavior === "allow");
       return true;
     },
     withdraw(askId: string): boolean {
@@ -1986,12 +1986,11 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         interruptTurn: async (threadId, _turnId, reason) => active.get(threadId)?.stop(reason),
         backgroundRunning: (threadId) => { const session = sessions.get(threadId); return session !== undefined && sessionBackgroundRunning(session); },
         respondToRequest: async (threadId, requestId, decision) => {
-          const elicited = await sessions.get(threadId)?.elicit.answer(requestId, decision.behavior);
-          if (elicited === "failed") return "unavailable";
-          if (elicited === "sent") return decision.behavior === "allow" ? "allowed-once" : "rejected";
+          const elicited = await answerElicitation(sessions.get(threadId)?.elicit, requestId, decision, (note) => void steer(threadId, note));
+          if (elicited) return elicited;
           const broker = sessions.get(threadId)?.broker ?? active.get(threadId)?.broker;
           if (!broker) return "unavailable";
-          if (!broker.answer(requestId, decision.behavior, decision.message, decision.always)) return "unavailable";
+          if (!broker.answer(requestId, decision)) return "unavailable";
           return decision.behavior === "allow" ? "allowed-once" : decision.behavior === "answer" ? "answered" : "rejected";
         },
         hasSession: (threadId) => active.has(threadId),

@@ -352,7 +352,7 @@ describe("ClaudeDriver.decodeConfig", () => {
     expect(await broker.ask({ id: "dup", kind, tool: "Bash", input: { command: "echo two" } }))
       .toEqual({ behavior: "deny", message: "Tako: duplicate ask id, skipping this request." });
     expect(opened).toEqual(["dup"]);
-    expect(broker.answer("dup", kind === "question" ? "answer" : "allow", "yes")).toBe(true);
+    expect(broker.answer("dup", { behavior: kind === "question" ? "answer" : "allow", message: "yes" })).toBe(true);
     expect(await original).toMatchObject({ behavior: kind === "question" ? "answer" : "allow", source: "user" });
   });
 });
@@ -1145,6 +1145,27 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     await recorder.until((e) => e.type === "request.resolved" && e.requestId === "elicitation:elicit-1");
     await expect(instance.adapter.respondToRequest("t-elicit", "elicitation:elicit-1", { behavior: "allow" })).resolves.toBe("unavailable");
     await instance.adapter.interruptTurn("t-elicit");
+    await recorder.until((e) => e.type === "turn.completed");
+  });
+
+  it.each([
+    { by: "Tako", decision: { behavior: "deny", message: "It would open your repos.", byTako: true }, told: ["[Tako app: It would open your repos.]"] },
+    { by: "the person", decision: { behavior: "deny", message: "Not now." }, told: [] },
+  ] as const)("after a no by $by to an MCP server's question, the model reads what only Tako can tell it", async ({ decision, told }) => {
+    const steers = join(scratch, "refusal-steers.jsonl"), log = join(scratch, "refusal-control.ndjson");
+    await create("hang", {
+      FAKE_CLAUDE_ELICIT: JSON.stringify({ mcp_server_name: "github", message: "Allow access?", mode: "form", requested_schema: { type: "object", properties: {} } }),
+      FAKE_CLAUDE_STEERS: steers, FAKE_CLAUDE_CONTROL_LOG: log,
+    });
+    const linesOf = (path: string) => (existsSync(path) ? readFileSync(path, "utf8").trim().split("\n") : []).map((line) => JSON.parse(line));
+    await instance.adapter.sendTurn({ threadId: "t-elicit-refused", text: "go" });
+    const opened = await recorder.until((e) => e.type === "request.opened");
+    await expect(instance.adapter.respondToRequest("t-elicit-refused", opened.requestId!, decision)).resolves.toBe("rejected");
+    await vi.waitFor(() => {
+      expect(linesOf(log)).toContainEqual({ type: "control_response", response: { subtype: "success", request_id: "elicit-1", response: { action: "decline" } } });
+      expect(linesOf(steers)).toEqual(told);
+    });
+    await instance.adapter.interruptTurn("t-elicit-refused");
     await recorder.until((e) => e.type === "turn.completed");
   });
 

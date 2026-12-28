@@ -10,6 +10,11 @@ interface Card {
   finish(source: Source, decision?: { allowed?: boolean; always?: boolean; message?: string }): void;
 }
 
+export interface ChatToolAnswer {
+  allowed: boolean;
+  why?: string;
+}
+
 export function createChatToolApproval(options: {
   signal: AbortSignal;
   open(ask: Ask): void;
@@ -24,9 +29,9 @@ export function createChatToolApproval(options: {
   const covered = (grant?: string): boolean => grant !== undefined && options.granted?.has(grant) === true;
   return {
     covered,
-    ask(tool: string, summary: string, { grant, ...more }: Omit<Ask, "id" | "tool" | "summary"> = {}): Promise<boolean> {
-      if (closed || options.signal.aborted) return Promise.resolve(false);
-      if (covered(grant)) return Promise.resolve(true);
+    ask(tool: string, summary: string, { grant, ...more }: Omit<Ask, "id" | "tool" | "summary"> = {}): Promise<ChatToolAnswer> {
+      if (closed || options.signal.aborted) return Promise.resolve({ allowed: false });
+      if (covered(grant)) return Promise.resolve({ allowed: true });
       const ask: Ask = { id: newId(), tool, summary, ...more, ...(grant !== undefined && options.granted ? { grant } : {}) };
       return new Promise((resolve) => {
         let timer: ReturnType<typeof setTimeout>;
@@ -40,7 +45,7 @@ export function createChatToolApproval(options: {
             const allowed = decision?.allowed === true;
             if (allowed && decision?.always && ask.grant !== undefined) options.granted?.add(ask.grant);
             options.resolved(ask, allowed, source);
-            resolve(allowed);
+            resolve({ allowed, ...(!allowed && decision?.message ? { why: decision.message } : {}) });
           },
         };
         const abort = () => card.finish("system");
@@ -77,7 +82,7 @@ export function createChatToolApproval(options: {
       const card = pending.get(id);
       if (!card || options.signal.aborted) return "unavailable";
       if (behavior === "deny") {
-        card.finish("user");
+        card.finish("user", card.kind === "permission" ? { message } : undefined);
         return "rejected";
       }
       if (card.kind === "permission") {

@@ -310,6 +310,9 @@ export interface ProviderAdapter {
       message?: string;
       /** "Always allow this session": the provider's own remembered approval; the app keeps no grant of its own. */
       always?: boolean;
+      /** Tako refused this itself, no person did: the model must read `message` in this same turn, also on an engine
+       * whose own answer is only yes or no. */
+      byTako?: true;
     },
   ): Promise<RequestOutcome>;
   /** Deliver a user message into the running turn (drivers with `capabilities.queueing`).

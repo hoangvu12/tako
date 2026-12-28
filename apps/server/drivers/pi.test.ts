@@ -1093,6 +1093,16 @@ describe("PiDriver turns (fake CLI)", () => {
     await vi.waitFor(() => expect(dumpRows<{ uiResponse?: unknown }>(dump).find((row) => row.uiResponse)?.uiResponse).toMatchObject({ id: "ask-confirm", confirmed: true }));
   });
 
+  it("gives the model Tako's reason for a refusal in the same turn, where Pi itself takes only yes or no", async () => {
+    const dump = join(mkdtempSync(join(tmpdir(), "tako-pi-refusal-")), "dump.jsonl");
+    await create("confirm", { FAKE_PI_STEP: JSON.stringify({ tool: "bash", input: { command: "git push" } }), FAKE_PI_DUMP: dump });
+    await instance.adapter.sendTurn({ threadId: "t-refusal", text: "go", approvalMode: "supervised" });
+    const opened = await recorder.until((e) => e.type === "request.opened") as { requestId: string };
+    expect(await instance.adapter.respondToRequest("t-refusal", opened.requestId, { behavior: "deny", message: "It would publish the code.", byTako: true })).toBe("rejected");
+    await vi.waitFor(() => expect(dumpRows<{ steer?: { message: string } }>(dump).flatMap((row) => row.steer?.message ?? []))
+      .toEqual(["[Tako app: It would publish the code.]"]));
+  });
+
   it("takes only the card's yes for a yes: words written back leave the step undone", async () => {
     const dump = join(mkdtempSync(join(tmpdir(), "tako-pi-words-")), "dump.jsonl");
     await create("confirm", { FAKE_PI_STEP: JSON.stringify({ tool: "bash", input: { command: "git push" } }), FAKE_PI_DUMP: dump });
