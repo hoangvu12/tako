@@ -63,11 +63,15 @@ export function useHiddenAiRemovals(): Pick<Changes<HiddenAis>, "failed"> & { re
 }
 
 const PROGRAMS_ON_DISK_SEND_NO_EVENT_MS = 60_000;
-export const useProgramsFound = (name: string): Shown<string[]> => useRead<string[]>({
-  path: `/api/cli-candidates?name=${encodeURIComponent(name)}`,
-  due: { afterMs: PROGRAMS_ON_DISK_SEND_NO_EVENT_MS },
-  answer: (body) => snapshotArrays(body as { candidates: string[] }, "candidates").candidates,
-});
+export function useProgramsFound(name: string): Shown<string[]> {
+  const { state } = useStore();
+  return useRead<string[]>({
+    path: `/api/cli-candidates?name=${encodeURIComponent(name)}`,
+    due: { afterMs: PROGRAMS_ON_DISK_SEND_NO_EVENT_MS },
+    answer: (body) => snapshotArrays(body as { candidates: string[] }, "candidates").candidates,
+    workedOutFrom: aiStatesOf(state.instances),
+  });
+}
 
 export interface ProgramTest {
   ok: boolean;

@@ -94,6 +94,19 @@ it.each([
   release();
 });
 
+it.each([
+  ["a new bot's model", undefined, "Sonnet", "/api/bot-defaults"],
+  ["the list of model companies", "companies", "Groq", "/api/model-providers"],
+])("asks for %s again after settings changed on another device", async (_place, at, shown, read) => {
+  await open(at);
+  await says(shown);
+  await close();
+  asked = [];
+  publishLiveFrame({ kind: "list.changed", list: "settings" });
+  await open(at);
+  await vi.waitFor(() => act(async () => expect(asked).toContain(read)));
+});
+
 it("what stands under the disconnected AIs waits for them, so nothing is pushed down", async () => {
   const release = hold();
   await open();

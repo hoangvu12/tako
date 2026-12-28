@@ -47,7 +47,7 @@ function saveForTheNextStart(answer: ProvidersAnswer): void {
 const A_LOCAL_MODEL_SERVER_STARTS_WITHOUT_AN_EVENT_MS = 60_000;
 const companiesFor = (listed: readonly InstanceInfo[]): Read<ProvidersAnswer> => ({
   path: PATH,
-  due: { on: ["config"], afterMs: A_LOCAL_MODEL_SERVER_STARTS_WITHOUT_AN_EVENT_MS },
+  due: { on: ["config", "settings"], afterMs: A_LOCAL_MODEL_SERVER_STARTS_WITHOUT_AN_EVENT_MS },
   answer: (body) => snapshotArrays(body as ProvidersAnswer, "providers", "more"),
   workedOutFrom: aiStatesOf(listed),
 });

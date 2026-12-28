@@ -27,10 +27,10 @@ export function startingTemplate(answer: BotDefaultsAnswer, named: boolean): New
 }
 
 const PATH = "/api/bot-defaults";
-const ANOTHER_DEVICE_SENDS_NO_EVENT_MS = 60_000;
+const SETTINGS_CHANGED_WHILE_IT_WAS_OFFLINE_SEND_NO_EVENT_MS = 60_000;
 const defaultsWith = (listed: readonly InstanceInfo[]): Read<KeptDefaults> => ({
   path: PATH,
-  due: { on: ["config"], afterMs: ANOTHER_DEVICE_SENDS_NO_EVENT_MS },
+  due: { on: ["config", "settings"], afterMs: SETTINGS_CHANGED_WHILE_IT_WAS_OFFLINE_SEND_NO_EVENT_MS },
   answer: (body) => body as BotDefaultsAnswer,
   workedOutFrom: aiStatesOf(listed),
 });

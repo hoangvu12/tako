@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { setLocale } from "@/lib/i18n";
+import { publishLiveFrame } from "@/lib/live-events";
 import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { BotEditorStore, initialState } from "@/state/store";
 import type { BotFilesReport } from "../../../../../packages/shared/storage-api";
@@ -71,6 +72,15 @@ it("keeps asking while the folders are measured, and asks nothing when opened ag
   expect(text()).toContain("3 MB");
   expect(sent(KNOWN)).toHaveLength(1);
   expect(sent(NOW)).toHaveLength(2);
+});
+
+it("asks for the folders again when opened after a bot was deleted", async () => {
+  await openMeasured(chat("trip", 5 * MB));
+  await leave();
+  publishLiveFrame({ kind: "bot.deleted", botId: "nova" });
+  await open();
+  await pass(100);
+  expect(sent(NOW)).toHaveLength(1);
 });
 
 it("a cleaned folder leaves the list with the answer of the device that held it, and the sizes are asked for once more", async () => {

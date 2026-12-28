@@ -10,8 +10,8 @@ import { useReferenceFiles } from "@/state/server-data/reference-files";
 beforeEach(() => { forgetAnswers(); vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
-function Files({ query }: { query: string | null }) {
-  return createElement("ul", null, useReferenceFiles("t1", query).files.map((file) => createElement("li", { key: file.path }, file.name)));
+function Files({ query, folder }: { query: string | null; folder?: string }) {
+  return createElement("ul", null, useReferenceFiles("t1", query, folder).files.map((file) => createElement("li", { key: file.path }, file.name)));
 }
 
 it("keeps the files on the list when typing on cuts the search for the last letters short", async () => {
@@ -50,5 +50,23 @@ it("has the files at once when @ is typed again, asks nothing then, and forgets 
   expect(asked).toEqual(["q="]);
   for (const query of ["a", null, "a"]) { await type(query); await pause(); }
   expect(asked).toEqual(["q=", "q=a", "q=a"]);
+  await act(async () => root.unmount());
+});
+
+it("asks for the files of the new folder at the next @ after the bot was given another one", async () => {
+  let names = ["old.txt"];
+  vi.stubGlobal("fetch", async () => Response.json({ files: names.map((name) => ({ path: `/w/${name}`, name })) }));
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const type = async (query: string | null, folder: string) => {
+    await act(async () => root.render(createElement(Files, { query, folder })));
+    await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
+  };
+  await type("", "/one");
+  expect(host.textContent).toBe("old.txt");
+  await type(null, "/one");
+  names = ["new.txt"];
+  await type("", "/two");
+  expect(host.textContent).toBe("new.txt");
   await act(async () => root.unmount());
 });

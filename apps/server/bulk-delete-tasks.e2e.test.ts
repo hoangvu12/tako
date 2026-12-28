@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
+import { openSse } from "./testing/sse.ts";
 import { workerPort } from "./testing/worker-port.ts";
 
 const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
@@ -103,6 +104,19 @@ posixOnly("bulk delete tasks e2e", () => {
     expect(res.body.bot.id).toBe(bot.id);
     expect((await taskIds(bot.id)).sort()).toEqual([first, fourth].sort());
     expect((await getBot(bot.id)).threadId).toBe(fourth);
+  });
+
+  it.each([
+    ["several chats", (id: string, extra: string) => api("POST", `/api/bots/${id}/tasks/delete`, { threadIds: [extra] })],
+    ["one chat", (id: string, extra: string) => api("DELETE", `/api/bots/${id}/tasks/${extra}`)],
+  ])("tells every open page that the bots' files changed after deleting %s", async (_what, remove) => {
+    const bot = await newBot("Bulk F");
+    const extra = await newTask(bot.id);
+    const live = await openSse(`${BASE}/api/events`);
+    try {
+      expect((await remove(bot.id, extra)).status).toBe(200);
+      await live.until((frame) => frame.kind === "list.changed" && frame.list === "files");
+    } finally { live.close(); }
   });
 
   it("replaces the conversation with a fresh one when every task is deleted", async () => {

@@ -71,9 +71,10 @@ export function useMentionRequest(threadId: string): Request | null {
   return current?.threadId === threadId ? current : null;
 }
 
-export function useRefMentions({ draftId, threadId, query, messages, names, threads }: {
+export function useRefMentions({ draftId, threadId, folder, query, messages, names, threads }: {
   draftId: string;
   threadId: string;
+  folder: string | undefined;
   query: string | null;
   messages: readonly Pick<Message, "document">[] | undefined;
   names: readonly string[];
@@ -84,7 +85,7 @@ export function useRefMentions({ draftId, threadId, query, messages, names, thre
   const labels = picks.labels();
   const made = useMemo(() => madeInChat(messages ?? []), [messages]);
   const searching = offered.refs && query !== null && !queryAfterTag(query, [...names, ...labels, ...made.map((one) => one.value.label)]) ? query : null;
-  const { files, isWaiting, failed, askAgain } = useReferenceFiles(threadId, offered.files ? searching : null);
+  const { files, isWaiting, failed, askAgain } = useReferenceFiles(threadId, offered.files ? searching : null, folder);
   const choices = useMemo(() => searching === null ? [] : refChoices({ query: searching, made, threads, threadId, files })
     .map((ref) => ({ id: `ref:${messageRefKey(ref.value)}`, name: ref.value.label, ref })), [searching, made, threads, threadId, files]);
   const gate = useRef<EnterGate>({ moved: false, rowsWhenTyped: false });

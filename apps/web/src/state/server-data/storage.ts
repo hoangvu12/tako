@@ -10,7 +10,7 @@ const FOLDERS_GROW_WITHOUT_EVENT_MS = 60_000;
 
 const BOT_FILES: Read<BotFilesReport> = {
   path: "/api/storage/bot-files",
-  due: { on: ["files"], afterMs: FOLDERS_GROW_WITHOUT_EVENT_MS },
+  due: { on: ["files", "bot.deleted"], afterMs: FOLDERS_GROW_WITHOUT_EVENT_MS },
   answer: (body) => snapshotArrays(body as BotFilesReport, "bots"),
   fromSeveralDevices: "known first",
   whileRunning: { isRunning: ({ measuring }) => measuring, askEveryMs: 1_500 },

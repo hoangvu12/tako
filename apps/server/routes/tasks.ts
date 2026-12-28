@@ -1,6 +1,7 @@
 import { threadLinkUrl } from "../../../packages/shared/thread-link.ts";
 import type { BackupAi, WireBot, WireTask } from "../../../packages/shared/wire.ts";
 import { validateBotCwd } from "../bot-cwd.ts";
+import { listChanged } from "../list-changes.ts";
 import type { ModelSelection, ProviderInstance } from "../contracts.ts";
 import type { Coordinator } from "../coordinator.ts";
 import type { Handoffs } from "../delta-context.ts";
@@ -106,6 +107,7 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler {
       rejectDeletedThreadSkillStages(stagedSkillCleanups.get(threadId) ?? []);
     }
     if (result?.deleted.length) {
+      listChanged("files");
       archiveEmptySideConversations(store, botId, result.bot.threadId, (threadId) => threadBusy(botId, threadId));
       if (mainBefore && result.deleted.includes(mainBefore)) keepPromotedMain(store, botId, deps.mainThread?.(botId));
     }

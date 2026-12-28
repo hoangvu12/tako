@@ -98,3 +98,13 @@ it("asks again at the next / after the AI app's own skills were switched off", a
   type(true);
   await vi.waitFor(() => expect(screen.textContent).toBe(""));
 });
+
+it("asks again at the next / after the bot was given another folder to work in", async () => {
+  type(true);
+  await vi.waitFor(() => expect(screen.textContent).toBe("travel"));
+  type(false);
+  names = ["deploy"];
+  bot = { ...bot, cwd: "/work/shop" };
+  type(true);
+  await vi.waitFor(() => expect(screen.textContent).toBe("deploy"));
+});

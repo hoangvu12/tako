@@ -16,7 +16,7 @@ interface SkillText {
   text: string | null;
   files: { path: string; content: string }[];
 }
-export type SkillsOwner = Pick<Bot, "id" | "skillsOff" | "engineSkills" | "modelSelection">;
+export type SkillsOwner = Pick<Bot, "id" | "skillsOff" | "engineSkills" | "modelSelection" | "cwd">;
 
 const FOLDERS_ON_DISK_SEND_NO_EVENT_MS = 60_000;
 const DUE: Due = { on: [SKILLS_FRAME], afterMs: FOLDERS_ON_DISK_SEND_NO_EVENT_MS };
@@ -26,7 +26,7 @@ const skillsOf = (bot: SkillsOwner, threadId?: string): Read<BotSkills> => ({
   path: threadId === undefined ? pathOf(bot.id) : `${pathOf(bot.id)}?threadId=${encodeURIComponent(threadId)}`,
   due: DUE,
   answer: (body) => snapshotArrays(body as BotSkills, "skills"),
-  workedOutFrom: JSON.stringify([bot.skillsOff, bot.engineSkills, bot.modelSelection.instanceId]),
+  workedOutFrom: JSON.stringify([bot.skillsOff, bot.engineSkills, bot.modelSelection.instanceId, bot.cwd]),
 });
 
 const textOf = (botId: string, name: string): Read<SkillText> => ({
