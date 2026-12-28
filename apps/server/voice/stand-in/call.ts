@@ -159,9 +159,11 @@ export abstract class StandInCall {
       if (!isGoing || this.closed) return;
       open += 1;
       void this.handsOverNothing().then(() => {
+        const isLastOverlapping = how === "overlapping" && open === 1;
+        if (isLastOverlapping) handOver();
         open -= 1;
         if (!open) gaps += 1;
-        setTimeout(handOver, NEXT_HAND_OVER_AFTER_MS);
+        if (!isLastOverlapping) setTimeout(handOver, NEXT_HAND_OVER_AFTER_MS);
       }, (error: unknown) => {
         open -= 1;
         failure ??= error;
