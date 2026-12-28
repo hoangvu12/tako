@@ -12,7 +12,7 @@ import { useAppListings } from "@/state/server-data/app-catalog";
 import { useConnectedApps } from "@/state/server-data/connected-apps";
 import { useConnectorCardSends } from "@/state/server-data/connector-card";
 import { Spinner } from "@/components/atoms/Spinner";
-import { TextButton } from "@/components/atoms/TextButton";
+import { TextButton, TextLink } from "@/components/atoms/TextButton";
 import { IconButton } from "@/components/atoms/IconButton";
 import { ConnectWay } from "@/components/organisms/connect-apps/AppConnect";
 import { listingIcon } from "@/components/organisms/connect-apps/native-entries";
@@ -32,6 +32,7 @@ import { ConnectorCardWindow, SignInTogetherWindow } from "./ConnectorCardWindow
 import { friendlyError } from "@/lib/plain-error";
 import { THIS_DEVICE } from "@/lib/device-facts";
 import { useOtherDevice } from "@/lib/other-device";
+import { Problem } from "@/components/molecules/Problem";
 
 const SHOWN_IN_LINE = 4;
 const STATUS_CHECK_MS = 4_000;
@@ -209,7 +210,7 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; thr
 
   const icon = listingIcon({ id: connector.slug, label: connector.label, logo: listing?.logo });
   const tile = <ServiceTile size={44} card={{ label: connector.label, ...icon }} />;
-  const errorLine = error && <p role="alert" className="m-0 px-4 pb-4 text-label text-danger">{typeof error === "string" ? error : t(error.key)}</p>;
+  const errorLine = error && <Problem at="inline" className="px-4 pb-4">{typeof error === "string" ? error : t(error.key)}</Problem>;
   const waitingLine = authorizing && (
     <p role="status" className="m-0 flex items-center gap-2 px-4 pb-4 text-body tracking-[0.01em] text-ink/[0.68]">
       <Spinner size="icon" />
@@ -318,14 +319,14 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; thr
         <TextButton onClick={openApp} className="mx-2.5 mb-3 self-start">{t("connectApps.address.open")}</TextButton>
       )}
       {authorizationUrl && (
-        <a href={authorizationUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => {
+        <TextLink look="accent" size="small" opensOutside href={authorizationUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => {
           if (!reusableConnectionUrl(pendingAuthorization)) {
             event.preventDefault();
             void connect();
           }
-        }} className="mx-4 mb-3 inline-block self-start text-small tracking-[0.015em] text-ink/[0.68] underline">
+        }} className="mx-4 mb-3 self-start">
           {t("connectors.openAuthorizationPage")}
-        </a>
+        </TextLink>
       )}
     </ConnectorFrame>
   );

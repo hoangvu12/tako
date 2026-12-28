@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from "react";
 
 import type { ElevenLabsAgentNeed, ElevenLabsAgentRefusal, ElevenLabsAgentState, VoiceServiceStatus } from "../../../../../../../packages/shared/voice-services";
-import { CircleAlert, CircleCheck, ExternalLink } from "@/icons";
+import { CircleCheck, ExternalLink } from "@/icons";
 import { openExternalLink } from "@/lib/app-links";
 import { activeLocale, t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
@@ -22,6 +22,7 @@ import {
   choiceOf, removeServiceKey, removeTakoAgent, serviceName, stopTakingCalls,
   takeCallsWith, takeCallsWithChosenAgent, useVoiceSettings, type AgentChoice, type CallChoice, type KeyedServiceId, type OwnAgents,
 } from "./services";
+import { Problem } from "@/components/molecules/Problem";
 
 export const QUIET_NOTE = "text-label text-ink-secondary";
 const ELEVENLABS_AGENTS = "https://elevenlabs.io/app/agents";
@@ -58,7 +59,7 @@ export function KeyGroup({ service, agentStays, startsFocused = false, onItsWay 
     <Card label={t("voice.settings.key")} data-settings-block="voice-key" action={leadWasShownHere.current && <span className={QUIET_NOTE}>{t("voice.services.lead")}</span>}
       footnote={keyWasTypedHere.current && (
       <span className="flex min-h-5 flex-wrap content-start items-center gap-x-2 text-label max-sm:min-h-[42px]">
-        {entry.problem && <span role="alert" className="flex items-center gap-1.5 text-danger"><CircleAlert size={13} fill="currentColor" aria-hidden="true" />{entry.problem}</span>}
+        <Problem at="sentence">{entry.problem}</Problem>
         {(!entry.problem || entry.refusedByService) && <GetKeyLink id={service.id} className="-ms-1.5" />}
       </span>
       )}>

@@ -37,7 +37,7 @@ const bot: Bot = {
 let host: HTMLDivElement;
 let root: Root;
 const render = (shown: Bot) => flushSync(() => root.render(createElement(ChatView, { bot: shown })));
-const retry = () => [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("Retry") || button.textContent?.includes("Try again"));
+const retry = () => [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("Try again"));
 
 beforeEach(() => {
   fixture.dispatch.mockClear();

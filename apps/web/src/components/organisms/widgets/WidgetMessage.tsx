@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { CircleAlert, X } from "@/icons";
+import { X } from "@/icons";
 import { useStore, type Message } from "@/state/store";
 import { openExternalLink } from "@/lib/app-links";
 import { phonePairingSettingsAction, withoutPhonePairing } from "@/lib/phone-pairing";
@@ -23,6 +23,7 @@ import { WIDGET_COMPACT_BELOW, widgetActionUrl, widgetThreadTarget, WidgetButton
 import { kids } from "./widget-style";
 import { forgetUnsent, keepUnsent, unsentAnswers, type Answers } from "./unsent-answers";
 import { sendWidgetAction, type WidgetSendResult } from "./widget-send";
+import { Problem } from "@/components/molecules/Problem";
 
 const WIDTH: Record<string, string> = { sm: "max-w-[360px]", md: "max-w-[440px]", lg: "max-w-[560px]", full: "max-w-[560px]" };
 const SURFACE = `w-full overflow-hidden ${ASK_CARD}`;
@@ -245,12 +246,7 @@ function WidgetCard({ botId, threadId, messageId, payload }: { botId: string; th
             </div>
           )}
           <WidgetBody root={root} headed={headed} />
-          {problem && (
-            <div id={errorId} role="alert" className="mx-4 flex items-start gap-2 border-t border-transparent pb-3.5 pt-3 text-label text-danger">
-              <CircleAlert aria-hidden="true" size={14} className="mt-0.5 shrink-0" />
-              <span dir="auto" className="min-w-0 break-words">{problem.text}</span>
-            </div>
-          )}
+          <Problem at="inline" id={errorId} className="break-words px-4 pb-3.5 pt-3">{problem?.text}</Problem>
         </div>
         {!settled && (confirm || cancel) && (
           <div className="mt-2.5 flex flex-wrap items-center gap-2">

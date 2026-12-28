@@ -1,5 +1,4 @@
 {
-  "apps/web/src/App.tsx": {"control":1},
   "apps/web/src/ambient/dock/DockCard.tsx": {"popup":1},
   "apps/web/src/ambient/point/Frame.tsx": {"popup":1},
   "apps/web/src/components/molecules/ConfirmDialog.tsx": {"popup":1},

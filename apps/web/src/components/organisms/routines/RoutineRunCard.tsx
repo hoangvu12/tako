@@ -7,6 +7,7 @@ import type { LocaleKey } from "@/locales";
 import type { RoutineRunCardData } from "../../../../../../packages/shared/routine-run";
 import { openThread, useStore, type Message } from "@/state/store";
 import { Button } from "@/components/atoms/Button";
+import { FoldedWords } from "@/components/molecules/Fold";
 
 const DETAIL_LIMIT = 280;
 
@@ -71,10 +72,13 @@ export function RoutineRunCard({
             {routineDateTime(run.scheduledFor ?? message.at)}
           </time>
           {detail && <p className="mt-1.5 text-label leading-relaxed text-ink-secondary">{detail}</p>}
-          {run.status === "completed" && run.summary && run.summary.length > DETAIL_LIMIT && <details className="mt-2 text-small text-ink-secondary">
-            <summary className="cursor-pointer font-medium text-ink-secondary hover:text-ink">{t("routines.results.showReport")}</summary>
-            <p className="mt-2 whitespace-pre-wrap leading-relaxed">{run.summary}</p>
-          </details>}
+          {run.status === "completed" && run.summary && run.summary.length > DETAIL_LIMIT && (
+            <div className="mt-2">
+              <FoldedWords label={t("routines.results.showReport")}>
+                <p className="mt-2 whitespace-pre-wrap text-small leading-relaxed text-ink-secondary">{run.summary}</p>
+              </FoldedWords>
+            </div>
+          )}
         </div>
         {onOpen && run.executionThreadId && (
           <Button size="row" look={run.goalStatus === "needs-input" ? "secondary" : "quiet"}

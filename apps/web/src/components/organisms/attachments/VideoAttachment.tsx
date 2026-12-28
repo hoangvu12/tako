@@ -10,6 +10,7 @@ import { AttachedFileChip } from "./AttachedFileChip";
 import { fileGone, type MessageAttachmentContext } from "./message-file";
 import type { GalleryFile } from "./message-files";
 import { loadMessageVideo } from "./message-media";
+import { Problem } from "@/components/molecules/Problem";
 
 export function VideoAttachment({ file, message }: { file: GalleryFile; message: MessageAttachmentContext }) {
   const [preview, setPreview] = useState<string | null>(null);
@@ -79,7 +80,7 @@ export function VideoAttachment({ file, message }: { file: GalleryFile; message:
             className="flex size-full flex-col items-center justify-center gap-2 p-3 text-center text-ink-secondary transition-colors ready:hover:bg-raised/60 ready:hover:text-ink"
           >
             {loading ? <Spinner size="page" /> : <Play size={24} />}
-            <span className="text-small leading-[inherit]">{loading ? t("attach.videoLoading") : error ? t("chat.retry") : t("attach.loadVideo")}</span>
+            <span className="text-small leading-[inherit]">{loading ? t("attach.videoLoading") : error ? t("common.tryAgain") : t("attach.loadVideo")}</span>
             {!error && !loading && <span className="text-note leading-[inherit]">{t("attach.videoHint")}</span>}
           </Pressable>
         )}
@@ -90,7 +91,7 @@ export function VideoAttachment({ file, message }: { file: GalleryFile; message:
         )}
         {!preview && !loading && !gone && <Film size={13} className="pointer-events-none absolute start-2 top-2 text-ink-secondary/50" />}
       </div>
-      {error && <div role="alert" className="px-3 py-2 text-note text-danger">{error}</div>}
+      <Problem at="inline" className="px-3 py-2">{error}</Problem>
       <AttachedFileChip file={file} linked={file.linked} message={gone ? undefined : message} className="max-w-none rounded-none border-0 border-t border-transparent bg-transparent" />
     </div>
   );

@@ -2,6 +2,7 @@ import { Pin, X } from "@/icons";
 import type { Message } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { peerLine } from "@/lib/peer-message";
+import { IconButton } from "@/components/atoms/IconButton";
 import { Pressable } from "@/components/atoms/Pressable";
 import { ComposerNoticeSlot } from "@/components/molecules/ComposerNoticeSlot";
 
@@ -39,10 +40,7 @@ function Banner({ botName, pinned, onJump, onUnpin }: BannerProps) {
           <span className="shrink-0 text-small font-medium text-ink">{sender}</span>
           <span dir="auto" className="truncate text-label text-ink-secondary">{text}</span>
         </Pressable>
-        {onUnpin && <Pressable aria-label={t("chat.unpinMessage")} title={t("chat.unpin")} onClick={onUnpin}
-          className="flex size-6 shrink-0 items-center justify-center rounded-full text-ink-tertiary transition-colors hover:bg-fill hover:text-ink-secondary pointer-coarse:size-9">
-          <X size={12} aria-hidden="true" />
-        </Pressable>}
+        {onUnpin && <IconButton size="tight" label={t("chat.unpinMessage")} title={t("chat.unpin")} onClick={onUnpin}><X size={12} /></IconButton>}
       </div>
     </div>
   );

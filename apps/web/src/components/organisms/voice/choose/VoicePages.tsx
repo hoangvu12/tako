@@ -109,7 +109,7 @@ function OwnServerAddress() {
     </ItemRow>
   );
   return (
-    <Card label={t("voice.settings.ownServer.title")} data-settings-block="voice-own-server" footnote={problem && <span role="alert" className="text-danger">{problem}</span>}>
+    <Card label={t("voice.settings.ownServer.title")} data-settings-block="voice-own-server" error={problem}>
       {field("ownServerUrl", t("voice.settings.ownServer.address"), "https://example.com/v1")}
       {field("ownServerModel", t("voice.settings.ownServer.model"), "whisper-1")}
     </Card>

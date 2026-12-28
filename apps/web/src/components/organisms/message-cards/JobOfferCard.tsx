@@ -7,7 +7,7 @@ import { t } from "@/lib/i18n";
 import { listingDomain, siteIconUrl } from "@/lib/site-icon";
 import { useAnswerFailed } from "@/lib/use-answer-failed";
 import { api, type Message } from "@/state/store";
-import { ASK_CARD } from "./AskCard";
+import { ASK_CARD, AskError } from "./AskCard";
 import { Badge } from "@/components/atoms/Badge";
 import { IconButton } from "@/components/atoms/IconButton";
 import { Button } from "@/components/atoms/Button";
@@ -63,7 +63,7 @@ export function JobOfferCard({ threadId, botName, message }: { threadId: string;
       <OfferIcon key={saved.id} offer={saved} />
       <p className={cn("mt-3 break-words text-lead font-semibold", state === "skipped" ? "text-ink-tertiary" : "text-ink")}><bdi dir="auto">{saved.title}</bdi></p>
       <p dir="auto" className={cn("break-words text-body", state === "skipped" ? "text-ink-tertiary" : "text-ink-secondary")}>{saved.reason}</p>
-      {problem && <p role="alert" className="mt-3 text-label text-danger">{problem}</p>}
+      {problem && <AskError>{problem}</AskError>}
       <div className="mt-3 flex min-h-8 flex-wrap items-center justify-end gap-1.5">
         {offers.length > 1 && (
           <div className="-ms-1.5 me-auto flex items-center gap-0.5 text-label text-ink-secondary">

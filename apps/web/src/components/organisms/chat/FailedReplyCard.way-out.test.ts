@@ -114,7 +114,7 @@ describe("the card says what really stopped the reply", () => {
     expect(onRetry).not.toHaveBeenCalled();
     expect(text()).toContain("could happen twice");
     const confirm = [...document.querySelectorAll<HTMLButtonElement>("[data-notice-tone] button:not([aria-label])")];
-    expect(labels(confirm)).toEqual(["Try again anyway", "Don't retry"]);
+    expect(labels(confirm)).toEqual(["Try again anyway", "Don't try again"]);
     expect(document.activeElement, "a second Enter does not confirm it").not.toBe(confirm[0]);
     await act(async () => confirm[0]!.click());
     expect(onRetry).toHaveBeenCalledOnce();

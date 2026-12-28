@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { Search } from "@/icons";
 import type { InboxRow } from "../../../../../../packages/shared/inbox";
 import { t } from "@/lib/i18n";
 import { closeInbox, readInboxLine, readInboxRow, refreshInbox, useInboxLine, useInboxReadFailed, useInboxSupport, useInboxView } from "@/state/inbox";
@@ -10,7 +9,7 @@ import { InboxRowItem } from "./InboxRow";
 import { matchesSearch, nextAfter } from "./inbox-answer";
 import { listedRows } from "./inbox-view";
 import { useInboxActions } from "./use-inbox-actions";
-import { BareField } from "@/components/atoms/BareField";
+import { SearchField } from "@/components/molecules/SearchField";
 import { PageNotLoaded } from "@/components/molecules/LoadFailed";
 import { EmptyNote } from "@/components/molecules/EmptyNote";
 
@@ -63,10 +62,7 @@ export function InboxPanel() {
         <InboxReading row={reading} now={now} position={at >= 0 ? { index: at, count: rows.length } : null} onStep={step} />
       ) : (
         <div className="scroll-fade-list min-h-0 flex-1 overflow-y-auto">
-          <label className="m-2.5 flex h-8 items-center gap-2 px-2.5">
-            <Search size={14} aria-hidden="true" className="shrink-0 text-ink-tertiary" />
-            <BareField type="search" value={query} onValueChange={setQuery} placeholder={t("inbox.search")} aria-label={t("inbox.search")} className="flex-1 text-label" />
-          </label>
+          <div className="p-2.5"><SearchField value={query} onChange={setQuery} label={t("inbox.search")} /></div>
           <div role="list" data-inbox-list aria-label={t("inbox.panel.title")} className="space-y-0.5 px-1.5 pb-1.5">
             {view === null && !unsupported
               ? <InboxNotRead failed={readFailed} />

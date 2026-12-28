@@ -4,6 +4,7 @@ import { ChevronDown, Cloud, Laptop } from "@/icons";
 import { cloudColor } from "@/lib/cloud-look";
 import { t } from "@/lib/i18n";
 import { CloudTile } from "@/components/organisms/computers/cloud-buy-parts";
+import { Problem } from "@/components/molecules/Problem";
 
 export type WorkspacePlace = ReturnType<typeof useWorkspacePlace>;
 
@@ -46,6 +47,6 @@ export function DesktopWorkspaceSwitcher() {
       {cloudColor(current?.color) ? <CloudTile color={current?.color} size={20} /> : <Icon size={16} className="shrink-0 text-ink-secondary" />}
       <span className="min-w-0 flex-1 truncate">{name}</span><ChevronDown size={13} className="shrink-0 text-ink-secondary" />
     </Pressable>
-    {error && <p role="alert" className="mt-1 text-[11px] text-danger">{error}</p>}
+    <Problem at="inline" className="mt-1">{error}</Problem>
   </div>;
 }

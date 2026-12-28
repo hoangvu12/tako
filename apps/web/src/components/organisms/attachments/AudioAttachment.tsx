@@ -9,6 +9,7 @@ import { fileGone, type MessageAttachmentContext } from "./message-file";
 import type { GalleryFile } from "./message-files";
 import { loadMessageAudio } from "./message-media";
 import { saveFailureText, useLocalFileSave } from "./use-file-save";
+import { Problem } from "@/components/molecules/Problem";
 
 export function AudioAttachment({ file, message }: { file: GalleryFile; message: MessageAttachmentContext }) {
   const [src, setSrc] = useState<string | null>(null);
@@ -63,7 +64,7 @@ export function AudioAttachment({ file, message }: { file: GalleryFile; message:
         {error && !gone && <SaveIconButton name={file.name} save={save} size="row" />}
       </div>
       {src && !error && <audio ref={playerRef} src={src} controls autoPlay preload="metadata" aria-label={t("attach.previewAudio", { name: file.name })} onError={() => { setSrc(null); setError(t("attach.audioUnavailable")); }} className="h-9 w-full" />}
-      {error && <div role="alert" className="text-note text-danger">{save.state === "failed" ? saveFailureText(save) : error}</div>}
+      <Problem at="inline">{error && (save.state === "failed" ? saveFailureText(save) : error)}</Problem>
     </div>
   );
 }

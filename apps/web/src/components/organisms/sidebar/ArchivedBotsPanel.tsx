@@ -193,7 +193,7 @@ export function ArchivedBotsPanel({
       onClose={onClose}
     >
       <SettingsLook>
-        <Card label={t("sidebar.archived.count", { count: bots.length })} action={bots.length > 0 && (
+        <Card label={t("sidebar.archived.count", { count: bots.length })} error={error} action={bots.length > 0 && (
           <div className="flex gap-2">
             {bots.length > 1 && <Button size="row" busy={restoringAll} disabled={locked} onClick={() => void restoreAll()}>{t("sidebar.archived.restoreAll")}</Button>}
             <Button size="row" disabled={locked} onClick={() => setPendingDelete("all")}>{t("sidebar.archived.deleteAll")}</Button>
@@ -212,7 +212,6 @@ export function ArchivedBotsPanel({
             />
           ))}
         </Card>
-        {error && <p role="alert" className="m-0 px-2.5 text-label text-danger drawer:px-1">{error}</p>}
       </SettingsLook>
       <ConfirmDialog
         open={pendingDelete !== null}

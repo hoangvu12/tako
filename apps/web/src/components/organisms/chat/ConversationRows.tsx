@@ -12,6 +12,7 @@ import type { Ask } from "@/components/organisms/app-frame/AskConfirm";
 import { createMenuController, MenuContextTrigger, menuGroups, MenuRows, SharedMenu } from "@/components/molecules/Menu";
 import { stampClock, threadUpdatedLabel, useRelativeNow } from "@/components/organisms/sidebar/SidebarThreadRow";
 import { ChildThreads, type SwitcherMenu } from "./ChildThreads";
+import { IconButton } from "@/components/atoms/IconButton";
 
 interface ConversationRowsProps {
   botId: string;
@@ -134,10 +135,11 @@ function ConversationRow({ conversation, menu, now, hasActions, isRenaming, onOp
           <Star size={13} fill="currentColor" aria-hidden="true" />
         </span>
       ) : onSetMain && !conversation.group ? (
-        <Pressable aria-label={t("sidebar.bot.simple.setMainThread")} title={t("sidebar.bot.simple.setMainThread")} data-conversation-set-main="" onClick={() => onSetMain(conversation.threadId)}
-          className="flex size-7 shrink-0 items-center justify-center rounded-full text-ink-secondary opacity-0 transition-opacity duration-fast hover:text-ink focus-visible:opacity-100 group-hover/conversation:opacity-100 touch:size-11 touch:opacity-100">
-          <Star size={13} aria-hidden="true" />
-        </Pressable>
+        <span className="inline-flex shrink-0 opacity-0 transition-opacity duration-fast group-hover/conversation:opacity-100 focus-within:opacity-100 touch:mx-2 touch:opacity-100">
+          <IconButton size="row" label={t("sidebar.bot.simple.setMainThread")} data-conversation-set-main="" onClick={() => onSetMain(conversation.threadId)}>
+            <Star size={13} />
+          </IconButton>
+        </span>
       ) : <span className="size-7 shrink-0 touch:size-11" aria-hidden="true" />}
     </MenuContextTrigger>
   );

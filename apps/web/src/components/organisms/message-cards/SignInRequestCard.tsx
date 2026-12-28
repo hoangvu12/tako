@@ -23,6 +23,7 @@ import { motionReduced } from "@/lib/ghost-exit";
 import { SCREEN_GROW_MS } from "@/components/organisms/computers/ComputerFullscreen";
 import { useSignInTakeover } from "./SignInTakeover";
 import { useOpenDeviceScreen } from "@/components/organisms/computers/use-open-device-screen";
+import { Problem } from "@/components/molecules/Problem";
 
 // Security: a saved login is encrypted on the server and filled by fill_login; neither the bot nor any screen ever gets
 // it back.
@@ -169,7 +170,7 @@ export function SignInRequestCard({ botId, botName, threadId, message }: CardPro
         <span dir="ltr" className="break-all" data-testid="sign-in-site">{instruction}</span>
         {card.reason && <span className="block"><bdi dir="auto">{card.reason}</bdi></span>}
         {whichBrowser && <span className="block"><bdi dir="auto">{whichBrowser}</bdi></span>}
-        {shownError && <span role="alert" className="mt-1 block text-label text-danger">{shownError}</span>}
+        <Problem at="sentence" className="mt-1 block">{shownError}</Problem>
       </>}
       footer={saving ? undefined : inControl ? <>
         <Button size="card" onClick={() => void answer("cancel")} busy={pending === "cancel"} disabled={pending !== null || control.finishing} title={t("signIn.skipHint", { name: botName })}>

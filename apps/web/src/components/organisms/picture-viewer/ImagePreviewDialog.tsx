@@ -241,7 +241,7 @@ function PictureViewer({ items, initialIndex, onShow, onClose }: ViewerProps) {
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-ink-secondary" role="alert">
             <ImageOff size={28} />
             <span className="text-label">{t("attach.imageUnavailable")}</span>
-            <Button size="row" icon={<RotateCcw />} onClick={retry}>{t("chat.retry")}</Button>
+            <Button size="row" icon={<RotateCcw />} onClick={retry}>{t("common.tryAgain")}</Button>
           </div>
         ) : (
           <img

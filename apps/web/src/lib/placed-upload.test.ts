@@ -94,7 +94,7 @@ describe("an upload placed in the draft", () => {
     expect(draft("bot:d:t")).toEqual([]);
     expect(uploadSource(tile.id)).toBeUndefined();
     expect(uploadFailure("scan.pdf", error)).toBe("scan.pdf wasn't attached: it's damaged, or it isn't the kind of file its name says.");
-    expect(uploadFailure("notes.pdf", new TypeError("Failed to fetch"))).toBe("notes.pdf didn't upload. Check your connection, then retry it or remove it.");
+    expect(uploadFailure("notes.pdf", new TypeError("Failed to fetch"))).toBe("notes.pdf didn't upload. Check your connection, then try it again or remove it.");
   });
 
   it("turns away a picture no browser can draw before uploading it, however it came in, and takes its tile off", async () => {

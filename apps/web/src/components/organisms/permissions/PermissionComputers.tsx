@@ -22,16 +22,15 @@ export function ComputersGroup() {
 function ComputerRow({ device }: { device: WireDevice }) {
   const { value: view, failed, askAgain, change, notChanged } = useComputerChoice(device);
   const again = () => void askAgain();
-  const state = notChanged ? <span role="alert" className="text-danger">{notChanged}</span>
-    : failed ? (view ? <NotRefreshed of={{ failed, askAgain: again }} /> : t("common.loadFailed"))
-      : (
-        <span className="flex items-center gap-1.5">
-          <StatusDot tone={device.online ? "success" : "off"} />
-          {stateOfComputer(device, view)}
-        </span>
-      );
+  const state = failed ? (view ? <NotRefreshed of={{ failed, askAgain: again }} /> : t("common.loadFailed"))
+    : (
+      <span className="flex items-center gap-1.5">
+        <StatusDot tone={device.online ? "success" : "off"} />
+        {stateOfComputer(device, view)}
+      </span>
+    );
   return (
-    <ItemRow icon="display" title={device.name} hint={state}>
+    <ItemRow icon="display" title={device.name} hint={state} error={notChanged}>
       {view?.may && (
         <Dropdown
           value={view.may}

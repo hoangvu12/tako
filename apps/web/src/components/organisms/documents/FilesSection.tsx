@@ -20,6 +20,7 @@ import {
 } from "./document-data";
 import { LoadFailed, NotRefreshed } from "@/components/molecules/LoadFailed";
 import { smallRowsCls } from "@/components/molecules/Row";
+import { Problem } from "@/components/molecules/Problem";
 
 const PREVIEW = 3;
 
@@ -72,7 +73,7 @@ function FileRow({ bot, doc, now, saves, onOpen }: {
         />
         <Button look="quiet" size="row" disabled={busy} onClick={() => { setMode("idle"); setName(doc.title); }}>{t("common.cancel")}</Button>
         <Button look="primary" size="row" busy={busy} disabled={!name.trim()} onClick={() => void rename()}>{t("common.save")}</Button>
-        {error && <p role="alert" className="w-full px-8 text-small text-danger">{error}</p>}
+        <Problem at="inline" className="w-full ps-8">{error}</Problem>
       </div>
     );
   }
@@ -83,7 +84,7 @@ function FileRow({ bot, doc, now, saves, onOpen }: {
         <span className="min-w-0 flex-1 text-pretty">{t("documents.delete.ask", { title: doc.title })}</span>
         <Button look="quiet" size="row" disabled={busy} onClick={() => setMode("idle")}>{t("common.cancel")}</Button>
         <Button look="danger" size="row" busy={busy} onClick={remove}>{t("common.delete")}</Button>
-        {error && <p role="alert" className="w-full text-small text-danger">{error}</p>}
+        <Problem at="inline" className="w-full">{error}</Problem>
       </div>
     );
   }
@@ -111,7 +112,7 @@ function FileRow({ bot, doc, now, saves, onOpen }: {
           </span>
         </MenuContextTrigger>
       </Menu>
-      {error && <p role="alert" className="px-10 pb-1 text-small text-danger">{error}</p>}
+      <Problem at="row" className="ps-10">{error}</Problem>
     </div>
   );
 }

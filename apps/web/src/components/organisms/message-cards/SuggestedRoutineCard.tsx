@@ -5,7 +5,7 @@ import { t } from "@/lib/i18n";
 import { upperFirst } from "@/lib/lower-first";
 import { useAnswerFailed } from "@/lib/use-answer-failed";
 import { api, type Message, type OptionCardData } from "@/state/store";
-import { AskCard, AskDetail, CardSettledRow } from "./AskCard";
+import { AskCard, AskDetail, AskError, CardSettledRow } from "./AskCard";
 import { plainWhen } from "./ApprovalCard";
 import { Button } from "@/components/atoms/Button";
 import { Icon } from "@/components/atoms/icons/Icon";
@@ -71,7 +71,7 @@ export function SuggestedRoutineCard({ threadId, botName, message }: { threadId:
       )}
     >
       <AskDetail text={instructions} />
-      {problem && <p role="alert" className="mt-2 text-[13px] text-danger">{problem}</p>}
+      {problem && <AskError>{problem}</AskError>}
     </AskCard>
   );
 }

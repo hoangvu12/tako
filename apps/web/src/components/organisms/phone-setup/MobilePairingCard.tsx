@@ -129,7 +129,7 @@ export function MobilePairingCard({ direct, thisComputer }: {
         </section>
       )}
       {(view === "home" || (!hasPhones && phones.length > 0)) && (
-        <RowSection label={t("settings.phone.linkedTitle")} data-settings-block="linked-phones"
+        <RowSection label={t("settings.phone.linkedTitle")} data-settings-block="linked-phones" error={view === "home" && homeError}
           action={view === "home" && <LabelAction data-phone-link-another="" onClick={() => { haptic("pick"); go("link"); }}>{t("mobile.desktop.linkAnother")}</LabelAction>}>
           {phones.length === 0 && <Rows><NoteRow>{t("remote.serverPairing.noDevices")}</NoteRow></Rows>}
           <div className="flex flex-col gap-2 empty:hidden">
@@ -137,7 +137,6 @@ export function MobilePairingCard({ direct, thisComputer }: {
               <PhoneCard key={phoneId(phone)} phone={phone} thisComputer={thisComputer} removing={removing === phoneId(phone)} anyRemoving={removing !== null} onRemove={() => void remove(phone)} />
             ))}
           </div>
-          {view === "home" && homeError && <p role="alert" className="m-0 px-3.5 max-sm:px-4 text-label text-danger">{homeError}</p>}
         </RowSection>
       )}
     </>

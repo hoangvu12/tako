@@ -16,6 +16,7 @@ import type { Bot } from "@/state/store";
 import { appsInCode } from "../../../../../../packages/shared/routines";
 import { useOptimisticPick, type RowSaves, type ShownRoutine } from "./routine-saves";
 import { Button } from "@/components/atoms/Button";
+import { SteadyLabel } from "@/components/atoms/SteadyLabel";
 import { BackupPill, MainAiPill } from "@/components/organisms/bot-panel/OwnModelPills";
 import { Check, Copy } from "@/icons";
 import type { useAutomationActions } from "./actions";
@@ -89,23 +90,20 @@ export function RoutineSettings({ bot, shown: { automation, routine }, saves, ac
       <FoldRow data-routine-row="more" title={t("automations.more")} value={<MoreNames routine={routine} once={onlyOnce} />}>
         <More bot={bot} routine={routine} saves={saves} when={when} />
         <ItemRow data-routine-row="address" title={t("routines.address.term")} hint={t("routines.address.hint")} error={actions.addressError}>
-          <Button size="row" data-routine-action="address" disabled={Boolean(actions.busy)} onClick={() => void actions.copyRoutineAddress(automation)}>
-            <AddressLabel copied={actions.copied !== null} has={automation.addressId !== undefined} />
-          </Button>
+          <AddressButton actions={actions} offers={t(automation.addressId === undefined ? "routines.address.get" : "automations.address.copy")} onClick={() => void actions.copyRoutineAddress(automation)} />
         </ItemRow>
       </FoldRow>
     </Rows>
   );
 }
 
-const iconCls = "-translate-y-px in-[.tako-mobile]:translate-y-0";
-
-export function AddressLabel({ copied, has }: { copied: boolean; has: boolean }) {
+export function AddressButton({ actions, offers, onClick }: { actions: ReturnType<typeof useAutomationActions>; offers: string; onClick: () => void }) {
+  const isCopied = actions.copied !== null;
+  const copied = t("automations.address.copied");
   return (
-    <>
-      {copied ? <Check size={14} aria-hidden="true" className={iconCls} /> : <Copy size={14} aria-hidden="true" className={iconCls} />}
-      {t(copied ? "automations.address.copied" : has ? "automations.address.copy" : "routines.address.get")}
-    </>
+    <Button size="row" icon={isCopied ? <Check /> : <Copy />} data-routine-action="address" disabled={Boolean(actions.busy)} onClick={onClick}>
+      <SteadyLabel words={[offers, copied]}>{isCopied ? copied : offers}</SteadyLabel>
+    </Button>
   );
 }
 

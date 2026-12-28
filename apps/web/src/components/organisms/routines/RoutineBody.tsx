@@ -26,6 +26,7 @@ import type { RoutineDraft } from "./routine-drafts";
 import { useRowSaves, type ShownRoutine } from "./routine-saves";
 import { Rows } from "@/components/molecules/RowGroup";
 import { Problem } from "@/components/molecules/Problem";
+import { Heading } from "@/components/molecules/Heading";
 
 type Actions = ReturnType<typeof useAutomationActions>;
 const RECENT_RUNS = 3;
@@ -162,15 +163,6 @@ function Words({ draft, error, onSave, onCancel }: { draft: RoutineDraft; error?
 }
 
 const spent = ({ usd, tokens }: UsagePeriod) => (usd > 0 ? formatCost(usd) : tokens > 0 ? t("routines.usage.tokens", { count: formatTokens(tokens) }) : null);
-
-function Heading({ children, end }: { children: ReactNode; end?: ReactNode }) {
-  return (
-    <div className="mb-2 mt-6 flex justify-between gap-3 px-3.5 text-small text-ink-tertiary in-[.tako-mobile]:px-4 in-[.tako-mobile]:text-body">
-      <h3 className="m-0 text-[length:inherit] font-normal leading-[inherit]">{children}</h3>
-      <span className="tabular-nums">{end}</span>
-    </div>
-  );
-}
 
 const quietRowCls = cn(rowCls, "text-label text-ink-secondary in-[.tako-mobile]:text-lead");
 

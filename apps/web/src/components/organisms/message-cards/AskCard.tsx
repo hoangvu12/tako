@@ -282,7 +282,7 @@ export function AskReply({ label, placeholder, onSend, sending = false, value, o
 }
 
 export function AskError({ children }: { children: ReactNode }) {
-  return <p role="alert" className="mt-2 text-label text-danger">{children}</p>;
+  return <Problem at="inline" className="mt-2 break-words">{children}</Problem>;
 }
 
 export type AskSettledTone = "done" | "closed" | "stopped" | "expired";

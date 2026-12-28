@@ -51,7 +51,9 @@ export function SidePageHead({ title, rename, about, error, wide = false, childr
               className="-mx-1.5 block w-[calc(100%+12px)] truncate rounded-square px-1.5 hover:bg-quiet focus:bg-fill" />
           ) : title}
         </h2>
-        {words && <p className="m-0 text-pretty text-label text-ink-secondary">{words}</p>}
+        {wide
+          ? (error || about) && <p role={error ? "alert" : undefined} title={error || undefined} className={cn("m-0 truncate text-label", error ? "text-danger" : "text-ink-secondary")}>{error || about}</p>
+          : words && <p className="m-0 text-pretty text-label text-ink-secondary">{words}</p>}
       </div>
       {children}
     </header>

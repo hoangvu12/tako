@@ -12,6 +12,7 @@ import { filePreviewKind } from "@/lib/file-preview-kind";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { useOptionalStoreRef } from "@/state/store-ref";
+import { Problem } from "@/components/molecules/Problem";
 
 export const HTML_PREVIEW_MAX_BYTES = 2 * 1024 * 1024;
 
@@ -137,8 +138,8 @@ function HtmlFileContent({ path, name, message }: { path: string; name: string; 
       <OpenInBrowserButton source={source} name={name} onError={setOpenFailed} />
       <IconButton label={t("attach.saveAria", { name })} busy={save.state === "saving"} onClick={() => void save.save()}><Download size={14} /></IconButton>
     </div>
-    {save.state === "failed" && <p role="alert" className="text-end text-small text-danger">{save.reason}</p>}
-    {openFailed && <p role="alert" className="text-end text-small text-danger">{openFailed}</p>}
+    <Problem at="inline" className="text-end">{save.state === "failed" && save.reason}</Problem>
+    <Problem at="inline" className="text-end">{openFailed}</Problem>
     {showSource
       ? <pre data-selectable="" className={SOURCE_CLASS}>{source}</pre>
       : <HtmlPreviewFrame source={source} name={name} />}
@@ -157,7 +158,7 @@ export function TextFileContent({ path, name, message, markdown }: { path: strin
       {markdown && <IconButton pressed={showSource} label={t(showSource ? "filePreview.formatted" : "html.source")} onClick={() => setShowSource(!showSource)}>{showSource ? <Eye size={14} /> : <Code2 size={14} />}</IconButton>}
       <SaveIconButton name={name} save={save} />
     </div>
-    {save.state === "failed" && <p role="alert" className="text-end text-small text-danger">{save.reason}</p>}
+    <Problem at="inline" className="text-end">{save.state === "failed" && save.reason}</Problem>
     {formatted
       ? <div data-file-preview="markdown" data-selectable="" className="max-h-[72dvh] in-data-[file-tab]:max-h-none overflow-auto rounded-lg bg-inset px-4 py-3 text-lead leading-6 text-ink">
         <Suspense fallback={<PreviewLoading line={t("filePreview.loading")} />}><ChatMarkdown text={source} /></Suspense>

@@ -87,7 +87,7 @@ export function AttachmentThumbnail({
             <span className="max-w-full truncate text-small leading-[inherit] @max-[136px]:sr-only">{t("attach.imageUnavailable")}</span>
           )}
           {!outsideWorkspace && <>
-            <Button size="row" icon={<RotateCcw />} onClick={retry} aria-label={t("attach.retryAria", { name: image.name })} className="@max-[136px]:hidden">{t("chat.retry")}</Button>
+            <Button size="row" icon={<RotateCcw />} onClick={retry} aria-label={t("attach.retryAria", { name: image.name })} className="@max-[136px]:hidden">{t("common.tryAgain")}</Button>
             <IconButton look="filled" size="row" label={t("attach.retryAria", { name: image.name })} onClick={retry} className="hidden @max-[136px]:inline-flex"><RotateCcw size={14} /></IconButton>
           </>}
         </span>

@@ -28,7 +28,7 @@ export function LoadFailed({ children = t("common.loadFailed"), askAgain, disabl
   );
 }
 
-export function PageNotLoaded({ children, askAgain, ...rest }: { children: ReactNode; askAgain: () => unknown; className?: string; "data-panel-empty"?: string }) {
+export function PageNotLoaded({ children, askAgain, ...rest }: { title?: ReactNode; children: ReactNode; askAgain: () => unknown; className?: string; "data-panel-empty"?: string }) {
   return <EmptyNote role="alert" {...rest} action={<TryAgain askAgain={askAgain} />}>{children}</EmptyNote>;
 }
 

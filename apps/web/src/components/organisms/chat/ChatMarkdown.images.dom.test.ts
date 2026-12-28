@@ -237,7 +237,7 @@ describe("one viewer for the whole conversation", () => {
     await press("ArrowRight");
     expect(shown()).toBe("Preview a");
     await press("Escape");
-    await click("Retry loading b");
+    await click("Try again to load b");
     await loaded();
     await act(async () => buttons()[0]!.click());
     await press("ArrowRight");

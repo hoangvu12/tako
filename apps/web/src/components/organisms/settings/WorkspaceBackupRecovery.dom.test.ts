@@ -60,7 +60,7 @@ it("waits for the restart in a browser, and Retry then brings back this browser'
   expect(text()).not.toContain("Continue without restoring drafts");
   expect(localStorage.getItem("tako-drafts")).toBe("old");
   replies = [DONE, [200, { clientState: { "tako-drafts": "restored" } }]];
-  await press("Retry");
+  await press("Try again");
   expect(asked).toEqual(["status", "status", "client-state"]);
   expect(kept()).toEqual({ "tako-drafts": "restored", "auth-token": "keep" });
   expect(reload).toHaveBeenCalledOnce();
@@ -71,7 +71,7 @@ it("restarts the desktop app once and keeps the drafts until then", async () => 
   desktop(relaunch);
   const before = kept();
   await start(WAITS);
-  expect(button("Retry")).toBeUndefined();
+  expect(button("Try again")).toBeUndefined();
   const restart = [...document.querySelectorAll("button")].find((one) => one.textContent!.includes("Restart and restore"))!;
   await act(async () => { restart.click(); restart.click(); });
   expect(relaunch).toHaveBeenCalledOnce();

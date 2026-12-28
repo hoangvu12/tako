@@ -12,6 +12,7 @@ import { useSubPage } from "@/components/molecules/sub-page";
 import { PHONE_ADVANCED_PAGE } from "@/components/organisms/settings/settings-page-ids";
 import { Rows } from "@/components/molecules/RowGroup";
 import { SlidersHorizontal } from "@/icons";
+import { Problem } from "@/components/molecules/Problem";
 
 export interface TailscalePairingStatus {
   ready: boolean;
@@ -120,7 +121,7 @@ export function CompanionSection() {
       {phones}
       {c.phase !== "intro" && pairing}
 
-      {c.phase === "intro" && c.error && <p role="alert" className="m-0 px-3.5 max-sm:px-4 text-label text-danger">{c.error}</p>}
+      <Problem at="row" className="pb-0">{c.phase === "intro" && c.error}</Problem>
       {advancedRow}
     </>
   );

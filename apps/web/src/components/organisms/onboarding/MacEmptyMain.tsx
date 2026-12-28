@@ -7,6 +7,7 @@ import { Button } from "@/components/atoms/Button";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { deviceWord } from "@/components/organisms/computers/vps-link-parts";
 import { savedHere } from "@/lib/saved";
+import { Problem } from "@/components/molecules/Problem";
 
 const SEEN = "tako-mac-empty-seen";
 const watchers = new Set<() => void>();
@@ -64,7 +65,7 @@ export function MacEmptyMain({ from, onClose }: { from: ElsewherePlace; onClose:
         </div>
       }
     >
-      {error && <p role="alert" className="m-0 px-2.5 text-label text-danger drawer:px-1 drawer:text-lead [overflow-wrap:anywhere]">{error}</p>}
+      <Problem at="words" className="wrap-anywhere">{error}</Problem>
     </Dialog>
   );
 }

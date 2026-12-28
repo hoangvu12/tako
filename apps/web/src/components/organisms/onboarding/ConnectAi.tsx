@@ -16,6 +16,7 @@ import { AiCards, useBringBackAi } from "./AiCards";
 import { StageSwap } from "@/components/molecules/ConnectMotion";
 import type { WelcomeAiNow } from "./welcome-ai";
 import type { AiTileId } from "./funnel";
+import { Problem } from "@/components/molecules/Problem";
 
 const ANSWER_WITHIN_MS = 10_000;
 const answeredSoon = (asking: Promise<void>): Promise<void> => new Promise((done, fail) => {
@@ -92,7 +93,7 @@ export function ConnectAi({ tested, onMore, onConnected, opened }: { tested: Wel
           )}
         </>
       )}
-      {failed && <p role="alert" className="mt-2 text-label text-danger">{t("onboarding.engines.error")}</p>}
+      {failed && <Problem at="inline" className="mt-2">{t("onboarding.engines.error")}</Problem>}
 
       <AiCards tested={tested} onMore={onMore} onConnected={onConnected} opened={opened} className={connected || tested ? "mt-4" : undefined}
         onMissing={bringBackAi} />

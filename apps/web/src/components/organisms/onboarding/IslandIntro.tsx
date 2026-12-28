@@ -12,6 +12,7 @@ import { IslandDock } from "./IslandDock";
 import { IslandWords } from "./IslandWords";
 import { BAR_H, BOTS, CHEER_MS, CYCLE_MS, EAR, emojiOf, faceOf, HERO, MID, NOTCH_W, PANEL_H, PANEL_W, PHASE_STARTS_MS, RESUME_MS, SCRIPT, SHAPES, STAGE_H, STAGE_W, TILE, type Shown } from "./island-demo";
 import { useLiveIsland, type IslandChoice } from "./use-live-island";
+import { Problem } from "@/components/molecules/Problem";
 
 type Phase = "dark" | "notch" | "bloom" | "hero" | "home" | "live";
 
@@ -207,7 +208,7 @@ export function IslandIntro({ onDone, titleId = "welcome-title" }: { onDone: (ch
       </AnimatePresence>
 
       <motion.div {...fadeIn(380, 4)} className="absolute left-1/2 top-[calc(50%+200px)] flex w-[288px] max-w-[calc(100%-32px)] -translate-x-1/2 flex-col items-center gap-3">
-        {failed && <p role="alert" className="absolute -top-7 m-0 whitespace-nowrap text-label text-danger">{t("settings.ambient.failed")}</p>}
+        {failed && <Problem at="inline" className="absolute -top-7 whitespace-nowrap">{t("settings.ambient.failed")}</Problem>}
         <Button look="primary" size="page" data-primary="" disabled={saving !== null} onClick={() => void pick("notch")} className="w-full">{t("onboarding.notch.keep")}</Button>
         <Button size="page" data-island-dock="" disabled={saving !== null} onClick={() => void pick("dock")} className="w-full">{t("onboarding.notch.dock")}</Button>
       </motion.div>

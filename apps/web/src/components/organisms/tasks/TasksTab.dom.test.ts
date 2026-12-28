@@ -93,7 +93,7 @@ const button = (named: string | RegExp) => [...screen.querySelectorAll("button")
 });
 const press = async (named: string | RegExp) => { const found = await until(() => button(named)); flushSync(() => found.click()); };
 const shown = () => [...screen.querySelectorAll("aside section")].map((section) => ({
-  group: section.querySelector("h2")!.textContent,
+  group: section.querySelector("h3")!.textContent,
   jobs: [...section.querySelectorAll("li")].map((row) => row.textContent),
 }));
 const showsJob = (title: string) => () => screen.querySelector("aside")!.textContent!.includes(title);

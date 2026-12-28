@@ -8,6 +8,7 @@ import { FollowUpBody } from "./FollowUpBody";
 import { Gone } from "@/components/molecules/EmptyNote";
 import type { TabOf } from "@/components/organisms/right-side/tab-kinds";
 import { LoadFailed } from "@/components/molecules/LoadFailed";
+import { SidePageHead } from "@/components/molecules/PageHead";
 
 export function FollowUpTab({ tab }: { tab: TabOf<"followUp"> }) {
   const { state } = useStore();
@@ -20,7 +21,7 @@ export function FollowUpTab({ tab }: { tab: TabOf<"followUp"> }) {
     <OnBotDevice of={bot}>
       <div {...botAccentScope(bot.color)} data-follow-up-page={wait.id} className="@container min-w-0 flex-1 overflow-y-auto pb-6 pe-6 ps-3.5 pt-5 max-md:pe-3.5">
         <OfflineLine name={bot.name} />
-        <h2 dir="auto" className="m-0 truncate px-3.5 text-title font-semibold leading-6 text-ink">{wait.name}</h2>
+        <SidePageHead title={wait.name} />
         <FollowUpBody bot={bot} item={wait} />
       </div>
     </OnBotDevice>

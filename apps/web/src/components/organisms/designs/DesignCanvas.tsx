@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useElapsed } from "@/lib/app-loading";
 import { cn } from "@/lib/cn";
 import { COMPOSER_FIELD, escapeIsUnclaimed, leaveCaretInComposer } from "@/lib/composer-focus";
@@ -26,6 +26,8 @@ import { usePlayedDesign, type PlayedDesign } from "./use-played-design";
 import { useRenderer } from "./use-renderer";
 import { whyUnread } from "./why-unread";
 import { WorkerCursors } from "./WorkerCursors";
+import { EmptyNote } from "@/components/molecules/EmptyNote";
+import { PageNotLoaded } from "@/components/molecules/LoadFailed";
 
 type DesignTab = TabOf<"design">;
 
@@ -56,8 +58,8 @@ export function DesignCanvas({ tab, bot }: { tab: DesignTab; bot: Bot | undefine
         <ExportButton botId={tab.botId} designId={tab.designId} played={played} />
       </div>
       <Surface played={played} tab={tab} name={name} picksGoTo={picksGoTo} />
-      {problem === "gone" && <Says title={t("design.canvas.gone")}>{t("design.canvas.goneHint")}</Says>}
-      {problem === "unread" && !design && <Says title={t("design.canvas.unread", { name })} onRetry={retry}>{whyUnread(state.bots.find((one) => one.id === tab.botId), reason)}</Says>}
+      {problem === "gone" && <EmptyNote role="status" title={t("design.canvas.gone")} className={SAID}>{t("design.canvas.goneHint")}</EmptyNote>}
+      {problem === "unread" && !design && <PageNotLoaded title={t("design.canvas.unread", { name })} askAgain={retry} className={SAID}>{whyUnread(state.bots.find((one) => one.id === tab.botId), reason)}</PageNotLoaded>}
       {!problem && !design && <Opening name={name} />}
     </section>
   );
@@ -169,8 +171,8 @@ function Surface({ played, tab, name, picksGoTo }: { played: PlayedDesign; tab: 
       </div>
       {!opensDrawn && <CanvasCover canDraw={Boolean(design && renderer) || failed || problem !== null} />}
       {boxes.size > 0 && <GoneScreens look={look} screens={boxes} />}
-      {failed && <Says title={t("design.canvas.undrawable")} onRetry={retry} />}
-      {isEmpty && <Says title={t("design.canvas.empty")} />}
+      {failed && <PageNotLoaded className={SAID} askAgain={retry}>{t("design.canvas.undrawable")}</PageNotLoaded>}
+      {isEmpty && <EmptyNote role="status" className={SAID}>{t("design.canvas.empty")}</EmptyNote>}
       {!failed && !isEmpty && (design || !problem) && (
         <div className={cn("absolute bottom-4 right-3.5 flex h-9 items-center gap-0.5 rounded-full px-1 touch:h-11", ELEVATED_FLOAT, ENDS_SOFTLY, isGone && "pointer-events-none opacity-0")}>
           <IconButton size="row" disabled={!canMove} onClick={canvas.zoomOut} label={t("design.canvas.zoomOut")}><Icon name="minus" size={14} /></IconButton>
@@ -184,15 +186,7 @@ function Surface({ played, tab, name, picksGoTo }: { played: PlayedDesign; tab: 
 
 function Opening({ name }: { name: string }) {
   const slow = useElapsed(1000);
-  return slow ? <Says title={t("design.canvas.opening", { name })}><WorkingDots /></Says> : null;
+  return slow ? <EmptyNote role="status" className={SAID} action={<WorkingDots />}>{t("design.canvas.opening", { name })}</EmptyNote> : null;
 }
 
-function Says({ title, children, onRetry }: { title: string; children?: ReactNode; onRetry?: () => void }) {
-  return (
-    <div role="status" className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 px-6 text-center">
-      <p className="m-0 text-lead font-medium leading-5 text-ink">{title}</p>
-      {children && <div className="text-label text-ink-secondary">{children}</div>}
-      {onRetry && <div className="pointer-events-auto mt-1"><Button onClick={onRetry}>{t("common.tryAgain")}</Button></div>}
-    </div>
-  );
-}
+const SAID = "pointer-events-none absolute inset-0 justify-center [&_button]:pointer-events-auto";

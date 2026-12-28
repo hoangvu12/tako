@@ -69,7 +69,7 @@ try {
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Preview table: broken.csv", exact: true }).click();
   await dialog.getByRole("alert").waitFor();
-  await dialog.getByRole("button", { name: "Retry", exact: true }).click();
+  await dialog.getByRole("button", { name: "Try again", exact: true }).click();
   await dialog.getByRole("alert").waitFor();
   await page.keyboard.press("Escape");
 
@@ -79,7 +79,7 @@ try {
   await preview.click();
   await dialog.getByRole("alert").waitFor();
   await page.unroute(fileRoute);
-  await dialog.getByRole("button", { name: "Retry", exact: true }).click();
+  await dialog.getByRole("button", { name: "Try again", exact: true }).click();
   await dialog.getByText("50,000 of 50,000 rows · 4 columns", { exact: true }).waitFor();
   await page.keyboard.press("Escape");
   let pending;

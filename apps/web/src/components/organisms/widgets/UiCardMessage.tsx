@@ -1,5 +1,4 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { CircleAlert } from "@/icons";
 import { api, ApiError, currentTaskBot, useStore, type Message } from "@/state/store";
 import { isRecord, type JsonValue } from "../../../../../../packages/shared/json";
 import { cn } from "@/lib/cn";
@@ -12,6 +11,7 @@ import { UI_INPUTS, UI_ROOT_SCOPE, uiButtonLink, uiChildIds, uiFailedCheck, uiIn
 import { ASK_CARD } from "@/components/organisms/message-cards/AskCard";
 import { ANSWERED } from "./CardFields";
 import { tapKey, UiNode } from "./UiCardNodes";
+import { Problem } from "@/components/molecules/Problem";
 
 export function UiCardMessage({ botId, threadId, message }: { botId: string; threadId?: string; message: Message }) {
   const answerFailed = useAnswerFailed();
@@ -175,12 +175,7 @@ function UiCard({ botId, threadId, messageId, card: stored, name, notice, onStal
         <div className="flex min-w-0 flex-col p-4">
           <UiNode id={body} scope={UI_ROOT_SCOPE} at={{ components, card, pending, tap, imagesAllowed, allowImages: () => setImagesAllowed(true), uid, enter }} />
         </div>
-        {problem && (
-          <div role="alert" className="mx-4 flex items-start gap-2 pb-3.5 text-label text-danger">
-            <CircleAlert aria-hidden="true" size={14} className="mt-0.5 shrink-0" />
-            <span dir="auto" className="min-w-0 break-words">{problem}</span>
-          </div>
-        )}
+        <Problem at="inline" className="break-words px-4 pb-3.5">{problem}</Problem>
       </div>
       <span role="status" className="sr-only">{pending !== undefined ? t("widget.sending") : ""}</span>
     </div>

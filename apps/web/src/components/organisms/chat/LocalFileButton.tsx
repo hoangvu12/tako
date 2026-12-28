@@ -9,6 +9,7 @@ import { SaveIconButton, useFilePreview } from "@/components/organisms/attachmen
 import { t } from "@/lib/i18n";
 import { fileName } from "./markdown-addresses";
 import { UnderSentence } from "./UnderSentence";
+import { Problem } from "@/components/molecules/Problem";
 
 // Security: no href at all, since an <a href="file://…"> reaches setWindowOpenHandler on a middle or modifier click,
 // which calls shell.openExternal without main's containment check.
@@ -55,7 +56,7 @@ export function LocalFileButtonWithoutHref({ filePath, name, children, message }
       {save.state === "failed" && (
         <UnderSentence>
           <span className="flex flex-wrap items-center gap-x-1.5 text-small">
-            <span role="alert" className="text-danger">{saveFailureText(save)}</span>
+            <Problem at="sentence">{saveFailureText(save)}</Problem>
             {save.outsideWorkspace && <OutsideWorkspaceFile filePath={filePath} />}
           </span>
         </UnderSentence>

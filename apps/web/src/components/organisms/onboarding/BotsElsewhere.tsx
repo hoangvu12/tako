@@ -16,6 +16,7 @@ import { NavRow, RowIcon, RowText, rowCls } from "@/components/molecules/Row";
 import { Rows } from "@/components/molecules/RowGroup";
 import { Window } from "@/components/molecules/Window";
 import { KIND_ICON, kindWord } from "@/components/organisms/computers/WorkspacesSettings";
+import { Problem } from "@/components/molecules/Problem";
 
 const ROWS = "mt-6 [--group-border:0px] [--group-gap:2px] [--group-pad:6px] [--row-gap:16px] [--row-min:56px] [--row-radius:12px] [--row-x:12px] [--row-y:10px]";
 
@@ -106,11 +107,7 @@ export function PlacesHub({ places, counts, lit, opening, failed, onOpen, onAdd 
               <Fragment key={place.id}>
                 <PlaceRow place={place} count={counts[place.id]} lit={holds(place) && !place.active}
                   opening={opening === place.id} busy={busy} onOpen={() => onOpen(place.id)} />
-                {failed === place.id && !busy && (
-                  <p role="alert" data-row-note="" className="pb-1.5 pl-[52px] pr-3 text-small text-danger [overflow-wrap:anywhere]">
-                    {t("elsewhere.openFailed", { name: place.name })}
-                  </p>
-                )}
+                {failed === place.id && !busy && <Problem at="row" className="ps-[52px] wrap-anywhere">{t("elsewhere.openFailed", { name: place.name })}</Problem>}
               </Fragment>
             ))}
             <NavRow data-settings-open="add-workspace" icon={Plus} title={t("settings.docs.ws.add")} hint={t("settings.docs.ws.addHint")} onClick={onAdd} />

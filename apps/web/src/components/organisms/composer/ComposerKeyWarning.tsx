@@ -74,7 +74,7 @@ function VaultKeyDialog({ botName, keyValue, name: suggested, asIsLabel, onStore
       description={t("composer.vault.body", { name: botName })}
       onClose={onClose}
       footer={<div className="flex w-full flex-wrap items-center justify-end gap-2 drawer:contents">
-        <span role="alert" data-vault-key-error="" className="basis-full text-end drawer:order-last drawer:basis-auto drawer:text-start text-small text-danger empty:hidden">{error}</span>
+        <div data-vault-key-error="" className="basis-full text-end drawer:order-last drawer:basis-auto drawer:text-start empty:hidden"><Problem at="inline">{error}</Problem></div>
         <Button data-vault-key-as-is="" disabled={storing} onClick={onAsIs}>{asIsLabel}</Button>
         <Button look="primary" type="submit" form={formId} data-vault-key-store="" disabled={storing}>{t(storing ? "composer.vault.storing" : "composer.vault.store")}</Button>
       </div>}

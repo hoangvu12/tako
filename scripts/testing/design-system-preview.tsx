@@ -85,7 +85,7 @@ function StateLine({ name, columns, children }: { name: string; columns: Column[
 
 const BUTTONS: { look: ButtonLook; name: string; words: string }[] = [
   { look: "primary", name: "Primary", words: "Save" },
-  { look: "secondary", name: "Secondary", words: "Retry" },
+  { look: "secondary", name: "Secondary", words: "Try again" },
   { look: "quiet", name: "Quiet", words: "Not now" },
   { look: "danger", name: "Danger", words: "Delete" },
 ];
@@ -111,7 +111,7 @@ function Buttons({ allBusy }: { allBusy: boolean }) {
       ))}
       <Line name="Busy, with a word">
         <Button look="primary" busy busyLabel="Saving…">Save</Button>
-        <Button busy busyLabel="Retrying…">Retry</Button>
+        <Button busy busyLabel="Retrying…">Try again</Button>
         <Button look="danger" busy busyLabel="Deleting…">Delete</Button>
       </Line>
       <Line name="Sizes">

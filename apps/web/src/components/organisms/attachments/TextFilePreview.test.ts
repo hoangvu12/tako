@@ -57,7 +57,7 @@ describe("a Markdown or text file's preview", () => {
 
   it("says a file over the preview cap is too large, and still saves it", async () => {
     await show("huge.md", new Uint8Array(HTML_PREVIEW_MAX_BYTES + 1), true);
-    expect(container.querySelector("[role=alert]")?.textContent).toBe("This file is too large for an in-app preview (2 MB). Save it to read it.");
+    expect(container.querySelector("[role=alert]")?.textContent).toContain("This file is too large for an in-app preview (2 MB). Save it to read it.");
     expect(container.querySelector('[aria-label="Save a copy of huge.md"]')).not.toBeNull();
   });
 });

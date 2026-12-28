@@ -17,6 +17,7 @@ import { NewBotDevice } from "@/components/organisms/computers/DeviceMenu";
 import { Dialog } from "@/components/molecules/Dialog";
 import { Card, SettingsLook } from "@/components/molecules/RowGroup";
 import { WindowPresence } from "@/components/molecules/Window";
+import { Problem } from "@/components/molecules/Problem";
 
 export { openCreateBot };
 
@@ -140,7 +141,7 @@ function CreateBotForm({ section, onClose }: { section?: string; onClose: () => 
           <LookGrid color={color} selected={lookId} onPick={pickLook} onPointerLeave={rest} onBlur={rest} {...watch} />
         </Card>
         <NewBotDevice device={device} disabled={creating} onChange={setDevice} />
-        {error && <p role="alert" data-create-bot-error="" className="sticky -bottom-2 z-1 m-0 -mb-2 bg-app px-2.5 pb-2 pt-1 text-label text-danger drawer:bg-(--window-page) drawer:px-4">{error}</p>}
+        {error && <div data-create-bot-error="" className="sticky -bottom-2 z-1 -mb-2 bg-app pb-2 pt-1 drawer:bg-(--window-page)"><Problem>{error}</Problem></div>}
       </SettingsLook>
     </Dialog>
   );

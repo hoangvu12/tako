@@ -1,10 +1,14 @@
-import { createElement } from "react";
+// @vitest-environment happy-dom
+import { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { RoutineRunCardData } from "../../../../../../packages/shared/routine-run";
 import type { Message } from "@/state/store";
 import { hasRoutineExecutionTask, RoutineRunCard } from "./RoutineRunCard";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 function message(
   status: RoutineRunCardData["status"],
@@ -46,18 +50,20 @@ describe("RoutineRunCard", () => {
     expect(markup).toContain('aria-label="Morning brief routine run: Completed"');
   });
 
-  it("keeps a long dated report available behind a collapsed disclosure", () => {
+  it("opens a long report on Show report, and closes it again", () => {
     const summary = `The brief is ready. ${"Detailed result. ".repeat(25)}\nFinal follow-up.`;
-    const markup = renderToStaticMarkup(createElement(RoutineRunCard, {
-      message: message("completed", { goalStatus: "completed", summary }),
-      onOpen: vi.fn(),
-    }));
+    const host = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(host);
+    act(() => root.render(createElement(RoutineRunCard, { message: message("completed", { goalStatus: "completed", summary }), onOpen: vi.fn() })));
+    const showReport = [...host.querySelectorAll("button")].find((button) => button.textContent === "Show report")!;
 
-    expect(markup).toContain("Show report");
-    expect(markup).toContain(summary);
-    expect(markup).toContain("<details ");
-    expect(markup).not.toContain("<details open");
-    expect(markup).toContain('aria-label="Open run for Morning brief"');
+    expect(host.textContent).not.toContain("Final follow-up.");
+    act(() => showReport.click());
+    expect(host.textContent).toContain("Final follow-up.");
+    expect(showReport.getAttribute("aria-expanded")).toBe("true");
+    act(() => showReport.click());
+    expect(showReport.getAttribute("aria-expanded")).toBe("false");
+    act(() => root.unmount());
   });
 
   it("keeps a terminal team-goal outcome distinct from scheduler completion", () => {

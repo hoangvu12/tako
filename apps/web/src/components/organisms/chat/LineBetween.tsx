@@ -6,13 +6,13 @@ import { eventOf, type LinePlace } from "@/lib/event-of";
 import { t } from "@/lib/i18n";
 import { peerLine, threadMail } from "@/lib/peer-message";
 import type { Message } from "@/state/store";
-import { Pressable } from "@/components/atoms/Pressable";
+import { TextButton } from "@/components/atoms/TextButton";
 import { openBotSettings } from "@/components/organisms/bot-panel/panel-link";
 import { ConnectAiDialog } from "@/components/organisms/onboarding/ConnectAi";
 import { SIMPLE_BOT_BUBBLE } from "./chat-bubble";
 import { useChatRows } from "./chat-rows-context";
 import { ChatMarkdown } from "./ChatMarkdown";
-import { EventRow, LINE_ACTION } from "./EventRow";
+import { EventRow } from "./EventRow";
 import { TextMessage } from "./TextMessage";
 
 function wordsBehind(message: Message, place: LinePlace): string {
@@ -36,9 +36,9 @@ export const LineBetween = memo(function LineBetween({ message, place, pinned, o
   const { botId, locale, dispatch } = useChatRows();
   const line = useMemo(() => eventOf(message, place), [message, place, locale]);
   if (!line) return null;
-  const beside = line.pickModel ? <Pressable onClick={() => openBotSettings(dispatch, "model", { botId: message.from?.botId ?? botId })} className={LINE_ACTION}>{t("chat.refused.pickModel")}</Pressable>
+  const beside = line.pickModel ? <TextButton size="small" onClick={() => openBotSettings(dispatch, "model", { botId: message.from?.botId ?? botId })}>{t("chat.refused.pickModel")}</TextButton>
     : line.signIn ? <SignInBeside />
-    : onRetry ? <Pressable onClick={onRetry} className={LINE_ACTION}><RefreshCw size={12} aria-hidden="true" /> {t("chat.retry")}</Pressable>
+    : onRetry ? <TextButton size="small" onClick={onRetry}><span className="flex items-center gap-1"><RefreshCw size={12} aria-hidden="true" /> {t("common.tryAgain")}</span></TextButton>
     : undefined;
   return (
     <EventRow line={line} botId={botId} beside={beside} data-line-of={message.id}
@@ -50,7 +50,7 @@ function SignInBeside() {
   const [connecting, setConnecting] = useState(false);
   return (
     <>
-      <Pressable onClick={() => setConnecting(true)} className={LINE_ACTION}>{t("chat.notice.signIn")}</Pressable>
+      <TextButton size="small" onClick={() => setConnecting(true)}>{t("chat.notice.signIn")}</TextButton>
       <WindowPresence>{connecting && <ConnectAiDialog key="connect-ai" tested={null} onClose={() => setConnecting(false)} />}</WindowPresence>
     </>
   );

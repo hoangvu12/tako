@@ -9,6 +9,7 @@ import { knownImageSize } from "@/lib/image-cache";
 import { markdownImageName, markdownImageOpenUrl } from "@/lib/markdown-image";
 import { localFilePath } from "./markdown-addresses";
 import { deliveredCopy, MessageScopeContext, type MessageScope } from "./message-scope";
+import { Problem } from "@/components/molecules/Problem";
 
 function markdownImageProps({ message, sourceStart, imageOffsets, delivered }: MessageScope, src: string, alt: unknown, openUrl: unknown, offset: number | undefined): ComponentProps<typeof MarkdownImagePreview> {
   const filePath = localFilePath(src) ?? undefined;
@@ -27,13 +28,13 @@ function markdownImageProps({ message, sourceStart, imageOffsets, delivered }: M
 export function MarkdownImage(props: ComponentProps<"img"> & ExtraProps) {
   const scope = useContext(MessageScopeContext);
   if (!props.src) {
-    return <span className="text-[12px] text-danger" role="alert">{t("attach.imageUnavailable")}</span>;
+    return <Problem at="sentence">{t("attach.imageUnavailable")}</Problem>;
   }
   return <MarkdownImagePreview {...markdownImageProps(scope, props.src, props.alt, (props as Record<string, unknown>)["data-open-url"], props.node?.position?.start.offset)} />;
 }
 
 function ImageUnavailable({ fills }: { fills: boolean }) {
-  return <span role="alert" className={cn("text-[12px] text-danger", fills && "flex size-full items-center justify-center bg-inset px-3 text-center")}>{t("attach.imageUnavailable")}</span>;
+  return <Problem at="sentence" className={cn(fills && "flex size-full items-center justify-center bg-inset px-3 text-center")}>{t("attach.imageUnavailable")}</Problem>;
 }
 
 export function MarkdownImageRun({ node }: ExtraProps) {

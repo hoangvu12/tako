@@ -68,15 +68,13 @@ it("a place that fails to open says so under its row, and the row can be tried a
   await render();
   await act(async () => { primary().click(); });
   await act(async () => { finish?.(false); });
-  const note = document.querySelector("[data-row-note]");
-  expect(note?.getAttribute("Role")).toBe("alert");
-  expect(note?.textContent).toBe("Couldn't open instance-1. Check it's online and try again.");
+  expect(document.querySelector("[role=alert]")?.textContent).toBe("Couldn't open instance-1. Check it's online and try again.");
   expect(primary().getAttribute("aria-busy")).toBeNull();
   await act(async () => { primary().click(); });
   expect(bridge.open).toHaveBeenCalledTimes(2);
-  expect(document.querySelector("[data-row-note]")).toBeNull();
+  expect(document.querySelector("[role=alert]")).toBeNull();
   await act(async () => { finish?.(true); });
-  expect(document.querySelector("[data-row-note]")).toBeNull();
+  expect(document.querySelector("[role=alert]")).toBeNull();
 });
 
 it("this computer's row takes the person into this computer and stops offering the places", async () => {

@@ -11,13 +11,13 @@ import { Gone } from "@/components/molecules/EmptyNote";
 import { useRelativeNow } from "@/components/organisms/sidebar/SidebarThreadRow";
 import { JobRow } from "./JobRow";
 import { PageNotLoaded } from "@/components/molecules/LoadFailed";
+import { CardLabel, rowsCls } from "@/components/molecules/RowGroup";
 
 const GROUP_NAME = { review: "tasks.review", started: "tasks.started", queued: "tasks.queued" } as const;
-const HEADING = "m-0 mb-2 px-3 text-label font-medium text-ink-secondary";
 
 function Rows({ jobs, now, labelledBy }: { jobs: readonly Job[]; now: number; labelledBy: string }) {
   return (
-    <ul aria-labelledby={labelledBy} className="m-0 flex list-none flex-col rounded-window border-[0.5px] border-edge bg-composer p-1">
+    <ul aria-labelledby={labelledBy} className={cn(rowsCls, "m-0 list-none")}>
       {jobs.map((job) => <JobRow key={`${job.task.botId} ${job.task.key}`} job={job} now={now} />)}
     </ul>
   );
@@ -30,7 +30,7 @@ function OpenGroup({ name, jobs, now }: { name: keyof typeof GROUP_NAME; jobs: r
   if (!jobs.length) return null;
   return (
     <section data-tasks-group={name}>
-      <h2 id={heading} className={HEADING}>{t(GROUP_NAME[name])}<Count>{jobs.length}</Count></h2>
+      <CardLabel id={heading}>{t(GROUP_NAME[name])}<Count>{jobs.length}</Count></CardLabel>
       <Rows jobs={jobs} now={now} labelledBy={heading} />
     </section>
   );
@@ -42,12 +42,12 @@ function ClosedGroup({ jobs, now }: { jobs: readonly Job[]; now: number }) {
   if (!jobs.length) return null;
   return (
     <section data-tasks-group="closed">
-      <h2 className={HEADING}>
+      <CardLabel>
         <Pressable id={heading} aria-expanded={open} onClick={() => setOpen(!open)} className="-mx-1.5 flex h-7 items-center rounded-square px-1.5 hover:text-ink touch:h-11">
           {t("tasks.closed")}<Count>{jobs.length}</Count>
           <ChevronRight size={12} aria-hidden="true" className={cn("ms-2", open ? "rotate-90" : "rtl:rotate-180")} />
         </Pressable>
-      </h2>
+      </CardLabel>
       {open && <Rows jobs={jobs} now={now} labelledBy={heading} />}
     </section>
   );

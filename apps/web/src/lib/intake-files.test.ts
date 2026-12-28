@@ -120,7 +120,7 @@ describe("intakeFiles", () => {
       uploadFile: async () => null,
     });
     expect(out.attachments).toHaveLength(1);
-    expect(out.notice?.text).toBe("bad.png didn't upload. Check your connection, then retry it or remove it.");
+    expect(out.notice?.text).toBe("bad.png didn't upload. Check your connection, then try it again or remove it.");
   });
 
   it("stops at the images a message can still take and names the rest", async () => {

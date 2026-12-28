@@ -17,7 +17,7 @@ export function ComposerFailedSends({ sends, onRetry, onEdit, onDismiss }: {
         title={<span className="block truncate">{t("composer.failed.notSent", { text: failed.text.trim() || t("composer.failed.attachment") })}</span>}
         onDismiss={() => onDismiss(failed)}
         actions={[
-          { label: t("chat.retry"), onClick: () => onRetry(failed) },
+          { label: t("common.tryAgain"), onClick: () => onRetry(failed) },
           { label: t("composer.failed.edit"), "data-failed-edit": "", onClick: () => onEdit(failed) },
         ]}
       />

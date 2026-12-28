@@ -14,6 +14,7 @@ import { FileKindIcon } from "@/components/atoms/icons/FileKindIcon";
 import { MentionCardButton } from "@/components/organisms/attachments/MentionCardButton";
 import { DocumentPage } from "./DocumentPage";
 import { documentShapeLine, downloadDocument, glyphName, type ChatDocumentCard, type DocumentWithContent } from "./document-data";
+import { Problem } from "@/components/molecules/Problem";
 
 function Peek({ card }: { card: ChatDocumentCard }) {
   if (card.kind === "markdown" && card.lines?.length) {
@@ -70,7 +71,7 @@ function DownloadButton({ card }: { card: ChatDocumentCard }) {
     <IconButton data-document-download={card.id} label={label} busy={state === "saving"} onClick={() => void download()} className="absolute end-3.5 top-3.5">
       {failed ? <RotateCcw size={14} className="text-danger" /> : <Download size={14} />}
     </IconButton>
-    {failed && <p role="alert" className="px-3 pt-1 text-small text-danger">{failed}</p>}
+    <Problem at="inline" className="px-3 pt-1">{failed}</Problem>
   </>;
 }
 

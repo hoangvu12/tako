@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import type { PresetParts, VoiceParts, VoicePresets, WirePreset } from "../../../../../../../packages/shared/voice-presets";
 import type { VoiceServiceStatus } from "../../../../../../../packages/shared/voice-services";
-import { CircleAlert, CircleCheck, SlidersHorizontal } from "@/icons";
+import { CircleCheck, SlidersHorizontal } from "@/icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
@@ -19,6 +19,7 @@ import { Radio, RadioGroup, RadioMark, RadioRow } from "@/components/atoms/Radio
 import { Warning } from "./ModelRow";
 import { ServiceLogo } from "./ServiceLogo";
 import { downloadSize, serviceName, useVoiceSettings, type KeyedServiceId } from "./services";
+import { Problem } from "@/components/molecules/Problem";
 
 const LINE = "flex min-h-9 min-w-0 basis-full items-center gap-2 text-label max-sm:flex-wrap";
 
@@ -61,11 +62,7 @@ function KeyLine({ service, saysWhose }: { service: Keyed; saysWhose: boolean })
         <KeyForm id={service.id} entry={entry} action={t("voice.key.check")} busyAction={t("voice.key.checking")} buttonSize="row" buttonClassName="w-[108px] max-sm:ms-auto" className="max-sm:h-auto max-sm:flex-wrap" fieldClassName="max-sm:basis-full" autoFocus={changing}
           inTheField={<GetKeyLink id={service.id} namesTheService={false} />} />
       </div>
-      {entry.problem && (
-        <div role="alert" className={cn(LINE, "text-danger")}>
-          <CircleAlert size={13} fill="currentColor" aria-hidden="true" className="shrink-0" /><span className="min-w-0">{entry.problem}</span>
-        </div>
-      )}
+      <Problem at="inline" className="min-w-0 basis-full">{entry.problem}</Problem>
     </>
   );
 }

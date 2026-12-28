@@ -93,13 +93,13 @@ describe("a message image that fails", () => {
     expect(host.textContent).not.toContain("Image unavailable");
   });
 
-  it("keeps Image unavailable and Retry for any other failure", async () => {
+  it("keeps Image unavailable and Try again for any other failure", async () => {
     const fetch = failWith(new Response(JSON.stringify({ error: "the linked file is unavailable" }), { status: 404 }));
     await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
     await vi.waitFor(() => expect(host.textContent).toContain("Image unavailable"));
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(host.textContent).toContain("Image unavailable");
-    expect(host.querySelector('[aria-label="Retry loading Sideboard"]')).not.toBeNull();
+    expect(host.querySelector('[aria-label="Try again to load Sideboard"]')).not.toBeNull();
   });
 
   it("says Image unavailable in the person's language too", async () => {

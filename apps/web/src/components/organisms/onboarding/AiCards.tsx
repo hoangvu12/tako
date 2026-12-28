@@ -19,6 +19,7 @@ import { ConnectPanel, revealIfCovered, useConnectFlow, type ConnectFlowHandle }
 import type { WelcomeAiNow } from "./welcome-ai";
 import { connectedCards, readConnectedCache, writeConnectedCache } from "./ai-connected-cache";
 import { disconnectedAi, useConnectedBefore } from "@/lib/ai-connected-before";
+import { Problem } from "@/components/molecules/Problem";
 
 function TileMark({ tile, size }: { tile: { id: AiTileId }; size: number }) {
   switch (tile.id) {
@@ -220,7 +221,7 @@ export function AiCards({ onMore, className, onConnected, onManage, leaveOut, fo
             onManage={onManage && (() => onManage(tile.instance))} />
         ) : <MissingCard key={tile.id} tile={tile} busy={restoring === tile.id} onPick={() => restore(tile.id)} />)}
       </div>
-      {restoreProblem && <p role="alert" className="m-0 pt-3 text-center text-label text-danger">{restoreProblem}</p>}
+      <Problem at="inline" className="pt-3 text-center">{restoreProblem}</Problem>
       <Reveal className="pt-5">
         {chosen && (
           <StageSwap stage={chosen.id}>

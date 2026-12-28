@@ -2,7 +2,7 @@ import { useNoteConnectedAis } from "@/lib/ai-connected-before";
 import { useOwnerRecord } from "@/lib/owner-record";
 import { OnBotDevice } from "@/components/organisms/app-frame/OnBotDevice";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
-import { ChevronLeft, Menu } from "./icons";
+import { ChevronLeft } from "./icons";
 import { WindowPresence, WindowStylesAtStart } from "@/components/molecules/Window";
 import { useKeptValues } from "@/state/server-data/kept-values";
 import { useOpenWaitsAhead } from "@/state/server-data/open-waits";
@@ -70,6 +70,7 @@ import { forgetMarkedPictures } from "@/lib/unsent-marks";
 import { PairPage } from "./pair/PairPage";
 import { useDesktopOutbox } from "./state/desktop-outbox";
 import { lazyScreen } from "@/components/organisms/app-frame/lazy-screen";
+import { IconButton } from "@/components/atoms/IconButton";
 
 const BotsElsewhere = lazyScreen("BotsElsewhere", async () => (await import("@/components/organisms/onboarding/BotsElsewhere")).BotsElsewhere);
 
@@ -271,17 +272,10 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
     <div className="flex h-full flex-col">
       <div data-notices-behind-welcome className="contents" {...behindWelcome}><Strips locale={locale} quiet={paletteOpen || drawerOpen} viewer={viewer} /></div>
       <div className="relative flex min-h-0 flex-1">
-      <button
-        type="button"
-        ref={menuButtonRef} {...behindWelcome}
-        aria-label={t("app.openBotList")}
-        aria-expanded={drawerOpen}
-        onClick={() => setDrawerOpen(true)}
-        className="absolute left-3 top-3 z-30 max-md:left-[var(--narrow-button-x,0.75rem)] rounded-md p-1.5 text-ink-secondary hover:bg-raised hover:text-ink max-md:top-2.5 max-md:flex max-md:size-10 max-md:items-center max-md:justify-center max-md:rounded-full max-md:border max-md:border-transparent max-md:bg-card max-md:p-0 max-md:text-ink md:hidden"
-      >
-        <Menu size={18} className="max-md:hidden" />
-        <ChevronLeft size={20} aria-hidden="true" className="hidden max-md:block" />
-      </button>
+      <IconButton ref={menuButtonRef} {...behindWelcome} look="floating" size="large" label={t("app.openBotList")} aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)}
+        className="absolute left-(--narrow-button-x,0.75rem) top-2.5 z-30 md:hidden">
+        <ChevronLeft size={20} className="rtl:-scale-x-100" />
+      </IconButton>
       <div data-app-behind-welcome className="contents" {...behindWelcome}>
       <SidebarColumn locale={locale} beside={minWidthBesideSidebar(sideOpen)} open={drawerOpen} onClose={closeDrawer} />
       <div data-canvas-stage className="relative flex min-w-0 flex-1">

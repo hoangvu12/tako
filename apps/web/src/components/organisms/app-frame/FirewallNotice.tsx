@@ -5,6 +5,7 @@ import { friendlyError } from "@/lib/plain-error";
 import { api } from "@/state/api";
 import { Button } from "@/components/atoms/Button";
 import { NoticeCard, NotNowButton } from "@/components/molecules/NoticeCard";
+import { Problem } from "@/components/molecules/Problem";
 
 type FirewallState = { state: { blocked: boolean } };
 
@@ -35,7 +36,7 @@ export function FirewallCard({ onFix, onDismiss }: { onFix: () => Promise<boolea
   };
   return <NoticeCard titleId="firewall-notice-title" notice="firewall" icon={ShieldAlert} title={t("firewall.title")} onDismiss={onDismiss}>
     <p className="mb-3 mt-1 text-pretty text-label text-ink-secondary">{t("firewall.body")}</p>
-    {failed && <p role="alert" className="mb-3 text-small text-danger">{failed}</p>}
+    <Problem at="inline" className="mb-3">{failed}</Problem>
     <div className="flex flex-wrap items-center gap-3">
       <Button look="primary" busy={busy} data-firewall-fix="" onClick={fix}>
         {t("firewall.fix")}

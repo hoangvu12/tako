@@ -11,6 +11,8 @@ import { landOnSearchHit } from "@/lib/focus-message";
 import { friendlyError } from "@/lib/plain-error";
 import { useMessageSearch } from "@/state/server-data/message-search";
 import { MissingDevicesLine } from "@/components/molecules/MissingDevicesLine";
+import { Problem } from "@/components/molecules/Problem";
+import { NoteRow } from "@/components/molecules/Row";
 
 export const MIN_QUERY = 2;
 const EVERY_CHAT = { limit: 40, typingPauseMs: 250 };
@@ -39,12 +41,12 @@ export function SearchResults({ query, onLanded }: { query: string; onLanded: ()
   };
 
   return (
-    <div className="mt-2 border-t border-transparent pt-2">
+    <div className="mt-2 border-t border-transparent pt-2 [--row-fill:transparent] [--row-x:12px]">
       <div className="px-3 pb-1 text-small font-medium text-ink-secondary">
         {t("search.messages")}{isWaiting || whyFailed ? "" : ` · ${hits.length}${hits.length === EVERY_CHAT.limit ? "+" : ""}`}
       </div>
-      {whyFailed && <div role="alert" className="px-3 py-2 text-label text-danger">{t("search.unavailable")}</div>}
-      {!isWaiting && !whyFailed && hits.length === 0 && !missingDevices.length && <div role="status" data-search-empty="" className="px-3 py-3 text-label tracking-[0.015em] text-ink/[0.56]">{t("search.none", { query: q })}</div>}
+      {whyFailed && <Problem at="inline" className="px-3 py-2">{t("search.unavailable")}</Problem>}
+      {!isWaiting && !whyFailed && hits.length === 0 && !missingDevices.length && <NoteRow><span role="status">{t("search.none", { query: q })}</span></NoteRow>}
       {hits.map((hit) => {
         const before = hit.snippet.slice(0, hit.matchStart);
         const match = hit.snippet.slice(hit.matchStart, hit.matchStart + hit.matchLength);

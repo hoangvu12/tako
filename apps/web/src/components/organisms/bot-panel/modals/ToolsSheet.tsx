@@ -234,7 +234,7 @@ function ServersPage({ bot, patch }: { bot: Bot; patch: Derived["patch"] }) {
   return (
     <>
       <Card footnote={bot.busy ? t("botPanel.sheet.busy") : alsoStartedByItsAi} data-sheet-group="mcp">
-        {servers === null ? (error ? <NavRow drill={false} title={t("botPanel.sheet.serversError")} value={t("botPanel.ui.connectorsActionRetry")} onClick={() => void refresh()} /> : <NoteRow>{t("botPanel.ui.mcpLoading")}</NoteRow>)
+        {servers === null ? (error ? <NavRow drill={false} title={t("botPanel.sheet.serversError")} value={t("common.tryAgain")} onClick={() => void refresh()} /> : <NoteRow>{t("botPanel.ui.mcpLoading")}</NoteRow>)
           : servers.length === 0 ? <NoteRow>{t("botPanel.sheet.noServers")}</NoteRow>
             : servers.map((server) => (
               <SwitchRow

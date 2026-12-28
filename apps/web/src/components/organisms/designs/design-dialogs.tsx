@@ -7,6 +7,7 @@ import type { DesignSummary } from "../../../../../../packages/shared/design/des
 import { TextField } from "@/components/atoms/TextField";
 import { FormDialog, FormField } from "@/components/molecules/FormDialog";
 import { ConfirmDialog } from "@/components/molecules/ConfirmDialog";
+import { Problem } from "@/components/molecules/Problem";
 
 const IDLE = { busy: false, error: "" };
 
@@ -54,7 +55,7 @@ export function DeleteDesign({ botId, design, onClose }: { botId: string; design
     <ConfirmDialog
       open={design !== null}
       title={t("design.delete.title")}
-      body={<div className="break-words">{t("design.delete.body", { name: design?.name ?? "" })}{error && <span role="alert" className="mt-2 block text-danger">{error}</span>}</div>}
+      body={<div className="break-words">{t("design.delete.body", { name: design?.name ?? "" })}<Problem at="sentence" className="mt-2 block">{error}</Problem></div>}
       confirmLabel={t("common.delete")}
       pending={busy}
       onCancel={close}

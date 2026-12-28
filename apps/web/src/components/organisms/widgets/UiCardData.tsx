@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { Result } from "vega-embed";
-import { Inbox } from "@/icons";
 import { useColorScheme } from "@/lib/color-scheme";
 import { friendlyError } from "@/lib/plain-error";
 import { t } from "@/lib/i18n";
@@ -9,6 +8,7 @@ import { vegaConfig } from "../../../../../../packages/shared/vega-config";
 import { uiString, uiValue, type UiComponent, type UiScope } from "../../../../../../packages/shared/ui-card";
 import { RichTable, type TableAlign } from "@/components/molecules/RichTable";
 import { ChartFailed, WidgetChart } from "./WidgetChart";
+import { EmptyNote } from "@/components/molecules/EmptyNote";
 
 const PIE_HEIGHT = 184;
 
@@ -35,10 +35,8 @@ export function UiTable({ component, scope, data, name, style }: { component: Ui
           <thead><tr>{columns.map((column, index) => (
             <th key={index} scope="col" className="bg-(--table-head) px-3.5 py-2 text-start text-[13px] font-medium text-ink-secondary">{column.header}</th>
           ))}</tr></thead>
-          <tbody><tr><td colSpan={columns.length} className="border-t border-(--table-line) px-4 py-7 text-center">
-            <span className="mx-auto flex size-10 items-center justify-center rounded-field bg-inset text-ink-secondary"><Inbox aria-hidden="true" size={20} /></span>
-            <span dir="auto" className="mt-2 block font-medium">{emptyTitle || t("table.empty")}</span>
-            {emptyText && <span dir="auto" className="block text-label text-ink-secondary">{emptyText}</span>}
+          <tbody><tr><td colSpan={columns.length} className="border-t border-(--table-line)">
+            <EmptyNote title={<bdi dir="auto">{emptyTitle || t("table.empty")}</bdi>}>{emptyText && <bdi dir="auto">{emptyText}</bdi>}</EmptyNote>
           </td></tr></tbody>
         </table>
       </div>

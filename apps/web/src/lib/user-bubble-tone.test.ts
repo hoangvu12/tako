@@ -85,6 +85,7 @@ describe("user bubble tone", () => {
     expect(flat.backgroundImage).toBe("none");
     expect(flat["--color-ink"]).toBe(tone.ink);
     expect(flat["--color-bubble-user-ink"]).toBe(tone.ink);
+    expect([flat["--color-primary"], flat["--color-primary-ink"]], "a main button stands out from the bubble").toEqual([tone.ink, tone.background]);
     expect((userBubbleStyle(color) as Record<string, unknown>).backgroundImage).toBe(tone.gradient);
   });
 

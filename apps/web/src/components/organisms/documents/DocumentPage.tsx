@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useEffectEvent, useState, type KeyboardEvent, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useEffectEvent, useState, type KeyboardEvent } from "react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -21,6 +21,8 @@ import { documentShapeLine, downloadDocument, glyphName, type DocumentWithConten
 import { documentEdits, type Draft } from "./document-edits";
 import { SheetGrid } from "./SheetGrid";
 import { NotRefreshed } from "@/components/molecules/LoadFailed";
+import { EmptyNote } from "@/components/molecules/EmptyNote";
+import { PageNotLoaded } from "@/components/molecules/LoadFailed";
 
 const ChatMarkdown = lazy(() => import("@/components/organisms/chat/ChatMarkdown").then((module) => ({ default: module.ChatMarkdown })));
 
@@ -107,19 +109,10 @@ function WaitingDocument({ name }: { name?: string }) {
   );
 }
 
-function Trouble({ children, action }: { children: ReactNode; action?: ReactNode }) {
-  return (
-    <div className="flex flex-col items-center gap-3 px-4 py-10 text-center">
-      <p role="alert" className="text-pretty text-label text-ink-secondary">{children}</p>
-      {action}
-    </div>
-  );
-}
-
 interface OpenedDocument { bot: Bot; id: string; name?: string; keepEditsFor?: string; onTitle?: (title: string) => void }
 
 export function DocumentPage({ id, ...opened }: Omit<OpenedDocument, "id"> & { id: string | null }) {
-  return id ? <OpenDocument id={id} {...opened} /> : <Trouble>{t("documents.none")}</Trouble>;
+  return id ? <OpenDocument id={id} {...opened} /> : <EmptyNote role="alert" className="py-10">{t("documents.none")}</EmptyNote>;
 }
 
 function OpenDocument({ bot, id, name: knownName, keepEditsFor, onTitle }: OpenedDocument) {
@@ -144,9 +137,9 @@ function OpenDocument({ bot, id, name: knownName, keepEditsFor, onTitle }: Opene
     else documentEdits.delete(keepEditsFor);
   }, [keepEditsFor, edit, dirty]);
 
-  if (deleted) return <Trouble>{t("documents.deleted")}</Trouble>;
-  if (isGone && !edit) return <Trouble>{t("documents.gone")}</Trouble>;
-  if (!doc) return failed ? <Trouble action={<Button onClick={() => void askAgain()}>{t("chat.retry")}</Button>}>{t("documents.error.load")}</Trouble> : <WaitingDocument name={knownName} />;
+  if (deleted) return <EmptyNote role="alert" className="py-10">{t("documents.deleted")}</EmptyNote>;
+  if (isGone && !edit) return <EmptyNote role="alert" className="py-10">{t("documents.gone")}</EmptyNote>;
+  if (!doc) return failed ? <PageNotLoaded className="py-10" askAgain={askAgain}>{t("documents.error.load")}</PageNotLoaded> : <WaitingDocument name={knownName} />;
 
   const run = async (work: () => Promise<void>) => {
     setBusy(true);

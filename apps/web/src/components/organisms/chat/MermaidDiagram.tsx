@@ -6,6 +6,7 @@ import { t } from "@/lib/i18n";
 import { rememberRenderedSize, renderedSize } from "@/lib/image-cache";
 import { friendlyError } from "@/lib/plain-error";
 import { CodePlate, codeHash } from "./CodeBlock";
+import { Problem } from "@/components/molecules/Problem";
 
 const MermaidViewer = lazyScreen("MermaidViewer", async () => (await import("@/components/organisms/picture-viewer/MermaidViewer")).MermaidViewer);
 
@@ -107,11 +108,7 @@ export function MermaidDiagram({ code }: { code: string }) {
 
   const waiting = !svg && !error && !showSource && reserved;
   const diagram = <>
-    {error && (
-      <p role="alert" className="px-3 pt-2 text-[12px] text-danger">
-        {t("chat.markdown.diagramFailed")} {error}
-      </p>
-    )}
+    {error && <Problem at="inline" className="ps-3 pe-17 pt-2 touch:pe-21">{t("chat.markdown.diagramFailed")} {error}</Problem>}
     {strictMermaidMarkup && <div className="overflow-x-auto p-3 [&_svg]:!max-w-full" dangerouslySetInnerHTML={strictMermaidMarkup} />}
     {waiting && <div className="p-3"><div data-mermaid-reserved style={{ width: `min(100%, ${reserved.w}px)`, aspectRatio: `${reserved.w} / ${reserved.h}` }} /></div>}
     {(showSource || (!svg && !waiting) || error) && (

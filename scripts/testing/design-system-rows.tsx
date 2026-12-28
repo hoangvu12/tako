@@ -6,7 +6,7 @@ import { Icon } from "../../apps/web/src/components/atoms/icons/Icon";
 import { BotSwitch } from "../../apps/web/src/components/molecules/BotSwitch";
 import { Switch } from "../../apps/web/src/components/atoms/Switch";
 import { CheckRow, ChoiceRow, SelectRow, SwitchRow } from "../../apps/web/src/components/molecules/ControlRows";
-import { FoldRow, FoldSection } from "../../apps/web/src/components/molecules/Fold";
+import { FoldedWords, FoldRow, FoldSection } from "../../apps/web/src/components/molecules/Fold";
 import { Heading } from "../../apps/web/src/components/molecules/Heading";
 import { HeldPlaces } from "../../apps/web/src/components/molecules/HeldPlaces";
 import { HistoryRow } from "../../apps/web/src/components/molecules/HistoryRow";
@@ -103,6 +103,7 @@ export function RowsAndCards() {
           <NavRow title="Last run" value="Today" onClick={nothing} />
         </Rows>
       </Line>
+      <Line name="Words that open" nameAtTop><div className="w-full max-w-[330px]"><FoldedWords label="Show the whole report"><p className="mt-2 text-small text-ink-secondary">Three trains leave before noon. The one at 9:10 is the cheapest.</p></FoldedWords></div></Line>
       <Line name="What happened" nameAtTop><Looks className="max-w-[560px]" /></Line>
       <Line name="What happened, narrow" nameAtTop><Looks className="max-w-[330px]" /></Line>
       <Line name="Top of a page beside a chat" nameAtTop>

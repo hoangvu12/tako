@@ -11,6 +11,7 @@ import { SelectRow } from "@/components/molecules/ControlRows";
 import { Popover } from "@/components/molecules/Popover";
 import { Reveal } from "@/components/molecules/ConnectMotion";
 import { SegmentedControl } from "@/components/atoms/SegmentedControl";
+import { Problem } from "@/components/molecules/Problem";
 
 export const ALL_SCREENS = "";
 export interface ExportChoice { screen: string; format: DesignExportFormat; scale: DesignExportScale }
@@ -55,7 +56,7 @@ export function ExportMenu({ botId, design, choice, onChoice, shown, open, butto
         </div>
       </div>
       <Reveal>{shown?.state === "saved" && shown.picturesNote && <p className="m-0 break-words px-2 pt-1.5 text-label text-ink-secondary">{shown.picturesNote}</p>}</Reveal>
-      <Reveal>{hasFailed && <p role="alert" className="m-0 break-words px-2 pt-1.5 text-label text-danger">{shown.error}</p>}</Reveal>
+      <Reveal>{hasFailed && <Problem at="inline" className="break-words px-2 pt-1.5">{shown.error}</Problem>}</Reveal>
       <div className="mt-1.5 flex items-center gap-2 px-2 pb-1">
         <span role="status" className="min-w-0 flex-1 truncate text-label tabular-nums text-ink-secondary">
           <span key={shown?.state} className="animate-fade-in">{isWorking ? exportingWords(shown) : shown?.state === "saved" ? t("design.export.saved") : ""}</span>

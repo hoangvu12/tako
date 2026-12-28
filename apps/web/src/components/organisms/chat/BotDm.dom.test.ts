@@ -156,11 +156,11 @@ describe("in the conversation of two bots", () => {
     expect(card.textContent).toMatch(/^JunoCommandAllow Juno to run a command\?/);
   });
 
-  it("says when some messages couldn't be loaded, and loads them on Retry", async () => {
+  it("says when some messages couldn't be loaded, and loads them on Try again", async () => {
     failing.add("juno-before");
     const dm = await openFromLine(false);
     const note = await until(() => dm.querySelector<HTMLElement>("[data-dm-load-failed]"));
-    expect(note.textContent).toBe("Couldn't load all messages.Retry");
+    expect(note.textContent).toBe("Couldn't load all messages.Try again");
     expect(dm.textContent).not.toContain("blue paint");
     failing.clear();
     flushSync(() => note.querySelector("button")!.click());

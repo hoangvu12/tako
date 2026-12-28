@@ -7,9 +7,10 @@ import type { WidgetNode } from "../../../../../../packages/shared/widget";
 import { WIDGET_CHART_WIDTH, widgetChartHeight, widgetChartSpec } from "../../../../../../packages/shared/widget-chart";
 import { boxStyle } from "./widget-style";
 import { friendlyError } from "@/lib/plain-error";
+import { Problem } from "@/components/molecules/Problem";
 
 export function ChartFailed({ reason }: { reason: string }) {
-  return <p role="alert" className="mt-1 text-[12px] text-danger">{t("data.chart.failed", { reason })}</p>;
+  return <Problem at="inline" className="mt-1">{t("data.chart.failed", { reason })}</Problem>;
 }
 
 export function WidgetChart({ node }: { node: WidgetNode }) {

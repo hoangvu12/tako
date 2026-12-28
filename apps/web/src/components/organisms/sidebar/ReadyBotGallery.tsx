@@ -10,6 +10,7 @@ import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import { useStore, type Bot } from "@/state/store";
 import { friendlyError } from "@/lib/plain-error";
+import { Problem } from "@/components/molecules/Problem";
 
 const CATEGORY_KEYS: Record<ReadyBotCategory, LocaleKey> = {
   everyday: "readyBots.category.everyday", work: "readyBots.category.work", writing: "readyBots.category.writing",
@@ -62,7 +63,7 @@ export function ReadyBotGallery({ search, onAdded }: {
         <div className="flex min-w-0 flex-1 flex-col gap-px">
           <h4 className="m-0 truncate text-label font-medium text-ink">{bot.name}</h4>
           {failure?.id === bot.id
-            ? <p role="alert" className="m-0 break-words text-label text-danger">{failure.reason}</p>
+            ? <Problem at="inline" className="break-words">{failure.reason}</Problem>
             : <p className="m-0 truncate text-label text-ink/68">{bot.title} · {t(CATEGORY_KEYS[bot.category])}</p>}
         </div>
         <Button size="row" busy={making === bot.id} disabled={making !== null} aria-label={t("readyBots.addAria", { name: bot.name, title: bot.title })} onClick={() => void add(bot.id)}>{t("readyBots.add")}</Button>

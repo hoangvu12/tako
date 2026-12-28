@@ -7,7 +7,7 @@ import { activeLocale, t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { Button } from "@/components/atoms/Button";
 import { Pressable } from "@/components/atoms/Pressable";
-import { rowArrowCls, rowCls, RowText } from "@/components/molecules/Row";
+import { NoteRow, rowArrowCls, rowCls, RowText } from "@/components/molecules/Row";
 import { useSubPage } from "@/components/molecules/sub-page";
 import { Warning } from "@/components/organisms/voice/choose/ModelRow";
 import { PageHead, QUIET_NOTE } from "@/components/organisms/voice/choose/ServiceGroups";
@@ -101,7 +101,7 @@ export function VoiceFilesPage() {
             {models.length === 0 && <Button size="row" data-voice-file-remove="" onClick={() => void remove(removeLocalVoice)}>{t("voice.local.remove")}</Button>}
           </div>
         )}
-        {total === 0 && <p className={cn(rowCls, "m-0", QUIET_NOTE)}>{t("voice.files.none")}</p>}
+        {total === 0 && <NoteRow>{t("voice.files.none")}</NoteRow>}
       </Card>
     </>
   );

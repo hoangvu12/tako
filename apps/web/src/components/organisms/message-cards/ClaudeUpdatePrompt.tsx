@@ -51,7 +51,7 @@ export function ClaudeUpdatePrompt({
     <Button size="row" look="quiet" icon={<RefreshCw />}
       onClick={onRetry}
     >
-      {t("chat.retry")}
+      {t("common.tryAgain")}
     </Button>
   );
 

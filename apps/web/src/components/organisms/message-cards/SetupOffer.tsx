@@ -10,6 +10,7 @@ import { Pressable } from "@/components/atoms/Pressable";
 import { IconButton } from "@/components/atoms/IconButton";
 import { ELEVATED_FLOAT } from "@/components/atoms/elevated";
 import { friendlyError } from "@/lib/plain-error";
+import { Problem } from "@/components/molecules/Problem";
 
 const blank = (bot: Pick<Bot, "soul" | "description">): boolean => !bot.soul?.trim() && !bot.description?.trim();
 const PENDING_GRACE_MS = 8_000;
@@ -124,7 +125,7 @@ export function SetupOffer({ botId, threadId, message, transcript }: { botId: st
           <div dir="auto" className="mt-0.5 break-words text-body text-ink">{answer.text}</div>
         </div>
       )}
-      {error && <p role="alert" dir="auto" className="mx-1 mb-1.5 mt-1 text-small text-danger">{error}</p>}
+      <Problem at="inline" className="mx-1 mb-1.5 mt-1">{error}</Problem>
     </section>
   );
 }

@@ -24,6 +24,7 @@ import { GrokImportDetails } from "./GrokImportDetails";
 import { markConnectAppsReturn, takeTemplatesHandoff } from "./SidebarTemplates";
 import { TeamFileTab } from "./TeamFileTab";
 import { TeamImportDetails } from "./TeamImportDetails";
+import { Problem } from "@/components/molecules/Problem";
 import "@/styles/settings.css";
 
 export interface TeamImportResult {
@@ -72,7 +73,7 @@ function whatIsAdded({ library, members, teamName, name }: PendingTeamImport): s
   return members.length === 0 ? "" : t("teamImport.newSection", { name: teamName ?? name });
 }
 
-const ErrorLine = ({ children }: { children: string }) => <div role="alert" className="mt-4 text-label text-danger">{children}</div>;
+const ErrorLine = ({ children }: { children: string }) => <Problem at="inline" className="mt-4">{children}</Problem>;
 
 export function TeamLibraryPanel({ onClose, onImported, initialUrl }: {
   onClose: () => void;

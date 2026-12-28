@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { ExternalLink, LockKeyhole } from "@/icons";
+import { LockKeyhole } from "@/icons";
 
 import { CUSTOM_SECRET_TARGET, credentialConfigPatch, credentialResumeOutcome, isConfigCredentialTarget } from "../../../../../../packages/shared/credential-request";
 import { useOnePasswordSaves } from "@/state/server-data/logins";
@@ -23,6 +23,8 @@ import { Icon } from "@/components/atoms/icons/Icon";
 import { Switch } from "@/components/atoms/Switch";
 import { useSettleFold } from "./settle-fold";
 import { takeOfferedSecret, watchOfferedSecrets } from "@/lib/composer-secret";
+import { TextLink } from "@/components/atoms/TextButton";
+import { Problem } from "@/components/molecules/Problem";
 
 // Security: the value goes straight to the host's settings, never into the chat. A custom secret leaves this app only
 // sealed for the server that keeps it, so a relay between them (the VPS tunnel, a Cloud's proxy) never reads it.
@@ -295,9 +297,7 @@ function SecretRequestCardBody({
               </label>
             )}
             {secret.helpUrl && (
-              <a href={secret.helpUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-accent-text hover:underline">
-                Where to get this key <ExternalLink size={11} />
-              </a>
+              <TextLink look="accent" size="small" opensOutside href={secret.helpUrl} target="_blank" rel="noopener noreferrer">Where to get this key</TextLink>
             )}
           </div>
         )}
@@ -305,7 +305,7 @@ function SecretRequestCardBody({
         <div className="mt-4 flex items-center gap-3">
           <span className="flex min-w-0 flex-1 items-center gap-1.5 text-small text-ink-tertiary">
             <LockKeyhole size={12} aria-hidden="true" className="shrink-0" />
-            {passwordsDiffer ? <span role="alert" className="min-w-0 text-danger">{t("secretCard.backup.differ")}</span> : <span className="min-w-0">{note}</span>}
+            {passwordsDiffer ? <Problem at="sentence" className="min-w-0">{t("secretCard.backup.differ")}</Problem> : <span className="min-w-0">{note}</span>}
           </span>
           <Button type="submit" size="card" look="primary" busy={saving} disabled={(!value.trim() && !savedLocally) || (email && !address.trim()) || (backup && (value.length < 12 || again !== value))}>
             {t(savedLocally ? "connectors.card.continueTask" : backup ? "secretCard.backup.make" : custom ? "secretCard.submit" : "secretCard.saveSecurely")}

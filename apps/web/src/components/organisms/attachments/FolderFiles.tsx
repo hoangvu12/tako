@@ -4,6 +4,7 @@ import { Check, FileText } from "@/icons";
 import { t } from "@/lib/i18n";
 import type { MessageAttachmentContext } from "./message-file";
 import { useLocalFileSave, type MessageFolderListing } from "./use-file-save";
+import { Problem } from "@/components/molecules/Problem";
 
 export function folderFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -36,7 +37,7 @@ function MessageFolderFile({ folderPath, name, bytes, message }: {
         {name}
       </Pressable>
       <span className="text-ink-secondary">{folderFileSize(bytes)}</span>
-      {save.state === "failed" && <span role="alert" className="text-danger">{save.reason}</span>}
+      <Problem at="sentence">{save.state === "failed" && save.reason}</Problem>
     </li>
   );
 }

@@ -7,6 +7,7 @@ import { saveFile } from "@/lib/save-file";
 import { IconButton } from "@/components/atoms/IconButton";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { Window } from "@/components/molecules/Window";
+import { Problem } from "@/components/molecules/Problem";
 
 export interface DiagramView { scale: number; x: number; y: number }
 
@@ -209,9 +210,7 @@ export function MermaidViewer({ svg, onClose }: { svg: string; onClose: () => vo
           </IconButton>
           </div>
         </div>
-        {saveFailed && (
-          <p role="alert" className="absolute inset-x-0 bottom-5 text-center text-small text-danger">{t("mermaid.downloadFailed")}</p>
-        )}
+        {saveFailed && <Problem at="inline" className="absolute inset-x-0 bottom-5 text-center">{t("mermaid.downloadFailed")}</Problem>}
       </Window>
     </div>
   );

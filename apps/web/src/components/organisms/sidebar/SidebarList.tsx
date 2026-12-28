@@ -24,6 +24,7 @@ import { useSidebarBotDrag } from "./use-sidebar-bot-drag";
 import { useSidebarOrder } from "./use-sidebar-order";
 import { useSidebarSections } from "./use-sidebar-sections";
 import { useSidebarShape } from "./use-sidebar-shape";
+import { EmptyNote } from "@/components/molecules/EmptyNote";
 
 const ROW_STEPS = ["ArrowDown", "ArrowUp", "Home", "End"];
 
@@ -112,7 +113,7 @@ export const SidebarList = memo(function SidebarList({ query, onLanded, sidebarR
           <div className={cn("flex flex-col", shape === "phone" ? "gap-1 pb-2 pt-2" : "gap-2.5 pb-6 pt-1")} onClickCapture={notePressedRow} onKeyDownCapture={notePressedRow} onKeyDown={wide ? walkRows : undefined}
             onFocus={wide ? (event: FocusEvent<HTMLDivElement>) => { const id = event.target.dataset.sidebarBotRow; if (id) setFocusedRow(id); } : undefined}>
             {order.matching.length === 0 && typed && typed.length < MIN_QUERY && (
-              <div className="px-3 py-6 text-center text-[13px] text-ink-secondary">{t("sidebar.noMatch", { query })}</div>
+              <EmptyNote>{t("sidebar.noMatch", { query })}</EmptyNote>
             )}
             {wide && <SidebarMoreUnreads edge="top" />}
             {!typed && !rail && <SharedListNote />}

@@ -2,12 +2,11 @@ import { useEffect, useState } from "react";
 
 import { botAccentScope } from "@/lib/bot-accent";
 import { automationSentence } from "@/lib/automations";
-import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useStore, type Bot } from "@/state/store";
 import { MoreHorizontal } from "@/icons";
 import { useAutomationActions } from "./actions";
-import { BareField } from "@/components/atoms/BareField";
+import { SidePageHead } from "@/components/molecules/PageHead";
 import { Button } from "@/components/atoms/Button";
 import { IconButton } from "@/components/atoms/IconButton";
 import { OfflineLine, OffWhileOffline } from "@/components/organisms/app-frame/OfflineDevice";
@@ -52,22 +51,9 @@ function RoutinePage({ tab, bot, shown }: { tab: TabOf<"routine">; bot: Bot; sho
   const error = actions.addressError ? undefined : actions.error;
   return (
     <div data-routine-page={automation.id} className="@container">
-      <header className="flex items-center gap-2 px-3.5 @max-[420px]:flex-wrap">
-        <div className="min-w-0 flex-1 @max-[420px]:basis-full">
-          <h2 className="m-0">
-            <BareField
-              aria-label={t("routines.inline.name")}
-              value={draft.name}
-              placeholder={title}
-              maxLength={80}
-              onValueChange={(name) => draft.change({ name })}
-              className="-mx-1.5 block w-[calc(100%+12px)] truncate rounded-square px-1.5 text-title font-semibold hover:bg-ink/[0.04] focus:bg-ink/[0.06]"
-            />
-          </h2>
-          <p role={error ? "alert" : undefined} className={cn("m-0 truncate text-label", error ? "text-danger" : "text-ink-secondary")} title={error || undefined}>
-            {deleting ? t("routines.delete.ask") : error || whenNext(automation)}
-          </p>
-        </div>
+      <SidePageHead wide title={title} rename={{ label: t("routines.inline.name"), value: draft.name, maxLength: 80, onChange: (name) => draft.change({ name }) }}
+        about={deleting ? t("routines.delete.ask") : whenNext(automation)} error={deleting ? null : error}>
+        <div className="flex items-center gap-2 @max-[420px]:w-full">
         {deleting ? (
           <>
             <Button size="row" autoFocus onClick={() => setDeleting(false)}>{t("common.cancel")}</Button>
@@ -92,7 +78,8 @@ function RoutinePage({ tab, bot, shown }: { tab: TabOf<"routine">; bot: Bot; sho
             />
           </>
         )}
-      </header>
+        </div>
+      </SidePageHead>
       <RoutineBody bot={bot} shown={shown} draft={draft} actions={actions} onMoved={(botId) => { close(); dispatch({ type: "openRoutine", routineId: automation.id, botId }); }} />
     </div>
   );

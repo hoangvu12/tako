@@ -115,7 +115,7 @@ In `molecules/`. A row and a group take their size from where they stand: in Set
 | `OpenRow` | A thing that opens and also has controls of its own |
 | `SwitchRow`, `SelectRow`, `CheckRow`, `ChoiceRow` | On or off, one from a list, ticked, one of these. `SwitchRow` with `wholeRow` turns when it is pressed anywhere, as on the phone |
 | `CopyRow`, `NoteRow`, `ColRow` | Text to copy, a sentence, anything as high as it needs |
-| `FoldRow`, `FoldSection`, `Fold` | A row that opens more rows, a whole section that does, the moving part alone |
+| `FoldRow`, `FoldSection`, `FoldedWords`, `Fold` | A row that opens more rows, a whole section that does, a word in a card that opens the text under it, the moving part alone |
 | `HistoryRow` | Something that happened, in a `ul className="contents"`: when, what, and lines with a short name each once it is open; `quiet` when it needs no attention. On a narrow page the time stands under the words |
 | `PaneHeader`, `PageIntro`, `BackButton` | A page's title with the way back, and the sentence under it |
 | `Heading` | A small heading above a list of a page that is all one text, with a word at its `end`. In Settings and in a panel it is `CardLabel` |
@@ -141,7 +141,7 @@ In `molecules/`. A row and a group take their size from where they stand: in Set
 | `MissingDevicesLine`, `MissingDevicesRow` | Which of the person's devices this list could not ask |
 | `StaysOff`, `OffReason` | Everything in it is off while the bot's device can't be reached, and why |
 | `TabBoundary` | Around a tab that may break: the other tabs stay, and this one offers Try again |
-| `Problem` | Why something was not saved, in red under the fields; `at` says what it stands among: `fields`, `words`, a `row` or, with no space of its own, `inline`. In a row it is the row's own `error`, which takes the hint's place so that nothing moves |
+| `Problem` | Why something was not saved, in red under the fields; `at` says what it stands among: `fields`, `words`, a `row` or, with no space of its own, `inline`, and `sentence` inside a line of text. In a row it is the row's own `error`, which takes the hint's place so that nothing moves |
 
 ## What comes by itself
 

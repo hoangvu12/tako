@@ -2,6 +2,7 @@ import { useState } from "react";
 import { TextButton } from "@/components/atoms/TextButton";
 import { FolderOpen } from "@/icons";
 import { t } from "@/lib/i18n";
+import { Problem } from "@/components/molecules/Problem";
 
 const REVEALABLE_PATH = /^(?:\/(?!\/)|[a-zA-Z]:[\\/])/;
 
@@ -34,7 +35,7 @@ export function OutsideWorkspaceFile({ filePath }: { filePath: string }) {
       <TextButton look="accent" size="small" onClick={() => void show()} title={filePath}>
         <span className="inline-flex items-center gap-1"><FolderOpen size={12} className="shrink-0" aria-hidden="true" />{t("attach.showInFolder")}</span>
       </TextButton>
-      {problem && <span role="alert" className="text-danger">{problem}</span>}
+      <Problem at="sentence">{problem}</Problem>
     </>
   );
 }

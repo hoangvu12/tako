@@ -1,6 +1,5 @@
 import { memo } from "react";
 
-import { cn } from "@/lib/cn";
 import { setSidebarFooterSlot } from "@/lib/sidebar-footer-slot";
 
 import { useWorkspacePlace } from "./DesktopWorkspaceSwitcher";
@@ -8,13 +7,14 @@ import { ConnectAppsButton, useSidebarApps } from "./SidebarConnectApps";
 import { useAutomationNeedingYou } from "./SidebarFooterNav";
 import { SidebarProfileMenu } from "./SidebarProfileMenu";
 import { SpotView, useSidebarSpot } from "./SidebarSpot";
+import { Problem } from "@/components/molecules/Problem";
 
 export const SidebarFooter = memo(function SidebarFooter({ rail }: { rail: boolean; locale: string }) {
   const place = useWorkspacePlace();
   const needsYou = useAutomationNeedingYou();
   const apps = useSidebarApps();
   const spot = useSidebarSpot();
-  const placeError = (className: string) => place.error ? <p role="alert" className={cn("text-danger", className)}>{place.error}</p> : null;
+  const placeError = (className: string) => <Problem at="inline" className={className}>{place.error}</Problem>;
   const account = (
     <div key="account" className={rail ? undefined : apps.connected ? "min-w-10" : "shrink-0"}>
       <SidebarProfileMenu account={{ place, needsYou }} named={!rail && apps.connected} />
@@ -23,13 +23,13 @@ export const SidebarFooter = memo(function SidebarFooter({ rail }: { rail: boole
   const connect = <ConnectAppsButton key="apps" circle={rail} faces={apps.faces} />;
   return (
     <div {...(rail ? { "data-sidebar-rail-footer": "" } : { "data-sidebar-footer": "simple" })} className={rail ? "relative flex flex-col items-start gap-2 pb-4 pl-5 pt-2" : "px-3 pb-4"}>
-      {!rail && placeError("mb-2 px-1 text-[12px]")}
+      {!rail && placeError("mb-2 px-1")}
       {!rail && <div ref={setSidebarFooterSlot} data-sidebar-footer-slot="" className="empty:hidden" />}
       <SpotView round={rail} className={rail ? undefined : "mb-2"} state={spot} />
       <div className={rail ? "flex flex-col items-start gap-2" : "flex items-center gap-1.5"}>
         {rail ? [connect, account] : [account, connect]}
       </div>
-      {rail && placeError("absolute bottom-3 left-full z-40 ml-2 w-56 rounded-md bg-menu px-2 py-1 text-[11px] shadow-lg")}
+      {rail && placeError("absolute bottom-3 left-full z-40 ml-2 w-56 rounded-md bg-menu px-2 py-1 shadow-lg")}
     </div>
   );
 });

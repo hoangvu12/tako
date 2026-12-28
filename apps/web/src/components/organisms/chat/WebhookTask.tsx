@@ -1,4 +1,5 @@
 import { Webhook } from "@/icons";
+import { FoldedWords } from "@/components/molecules/Fold";
 import { t } from "@/lib/i18n";
 import type { webhookMessageView } from "@/lib/webhook-message";
 
@@ -11,10 +12,11 @@ export function WebhookTask({ view }: { view: NonNullable<ReturnType<typeof webh
       </div>
       <div className="chat-text px-4 py-3 whitespace-pre-wrap">{view.task}</div>
       {view.payload && (
-        <details className="border-t border-transparent bg-inset/25 px-4 py-2.5 text-[12px] text-ink-secondary">
-          <summary className="cursor-pointer select-none hover:text-ink">{t("chat.viewPayload")}</summary>
-          <pre className="mt-2 max-h-48 overflow-auto rounded-lg border border-transparent bg-black/25 p-3 font-mono text-note leading-relaxed whitespace-pre-wrap text-ink-secondary">{view.payload}</pre>
-        </details>
+        <div className="px-4 pb-3">
+          <FoldedWords label={t("chat.viewPayload")}>
+            <pre className="mt-2 max-h-48 overflow-auto rounded-lg bg-inset p-3 font-mono text-note leading-relaxed whitespace-pre-wrap text-ink-secondary">{view.payload}</pre>
+          </FoldedWords>
+        </div>
       )}
     </div>
   );

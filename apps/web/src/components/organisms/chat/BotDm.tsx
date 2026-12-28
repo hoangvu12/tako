@@ -21,12 +21,13 @@ import { needsStamp, SIMPLE_BOT_BUBBLE, SIMPLE_BUBBLE_MAX, SIMPLE_USER_BUBBLE } 
 import { ChatMarkdown } from "./ChatMarkdown";
 import { DaySeparator } from "@/components/organisms/chat/DaySeparator";
 import { DocumentCard } from "@/components/organisms/documents/DocumentCard";
-import { EventRow, LINE_ACTION } from "./EventRow";
+import { EventRow } from "./EventRow";
 import { OnBotDevice } from "@/components/organisms/app-frame/OnBotDevice";
 import { openApproval } from "@/components/organisms/message-cards/PendingApproval";
 import { OpenApproval } from "@/components/organisms/message-cards/OpenApproval";
 import { QuestionCard } from "@/components/organisms/message-cards/QuestionCard";
 import { useDmRows } from "./use-dm-rows";
+import { TextButton } from "@/components/atoms/TextButton";
 
 type Face = Pick<Bot, "name" | "color"> & Partial<Bot>;
 
@@ -245,7 +246,7 @@ export function BotDm({ botId, withBotId, at, openRequestId = 0, onMessage }: Bo
           {loadFailed && (
             <div role="status" data-dm-load-failed="" className="flex flex-wrap items-center justify-center gap-0.5 py-1 text-small text-ink-secondary">
               <span>{t("dm.loadFailed")}</span>
-              <Pressable onClick={retry} className={LINE_ACTION}>{t("chat.retry")}</Pressable>
+              <TextButton size="small" onClick={retry}>{t("common.tryAgain")}</TextButton>
             </div>
           )}
         </div>
