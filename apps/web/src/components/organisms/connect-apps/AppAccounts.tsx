@@ -63,12 +63,12 @@ function BotAccountRows({ service, accounts, bots, use }: { service: string; acc
         const unheard = use.unheard(bot);
         return (
           <ItemRow key={bot.id} data-account-bot={bot.id} leading={<BotAvatar bot={bot} size={24} animated={false} />} title={bot.name} error={lost && t("connectApps.botsUse.gone")}>
-            <Dropdown className="w-52 max-sm:w-40" value={lost || unheard ? "" : use.usedBy(bot) ?? ""} placeholder={t(unheard ? "settings.devices.offline" : "connectApps.botsUse.pick")} options={options} disabled={bot.deviceOffline} label={t("connectApps.botsUse.aria", { bot: bot.name, service })} onValueChange={(id) => use.pick(bot, id)} />
+            <Dropdown className="w-40 sm:w-52" value={lost || unheard ? "" : use.usedBy(bot) ?? ""} placeholder={t(unheard ? "settings.devices.offline" : "connectApps.botsUse.pick")} options={options} disabled={bot.deviceOffline} label={t("connectApps.botsUse.aria", { bot: bot.name, service })} onValueChange={(id) => use.pick(bot, id)} />
           </ItemRow>
         );
       })}
       <ItemRow data-account-new-bots="" leading={<span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-dashed border-hairline text-ink-secondary"><Icon name="plus" size={12} /></span>} title={t("connectApps.botsUse.new")}>
-        <Dropdown className="w-52 max-sm:w-40" value={use.usual} options={options} label={t("connectApps.botsUse.newAria", { service })} onValueChange={use.setForNewBots} />
+        <Dropdown className="w-40 sm:w-52" value={use.usual} options={options} label={t("connectApps.botsUse.newAria", { service })} onValueChange={use.setForNewBots} />
       </ItemRow>
       {use.missingDevices?.length ? <MissingDevicesRow devices={use.missingDevices} /> : null}
     </Card>
