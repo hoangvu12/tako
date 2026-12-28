@@ -14,6 +14,7 @@ import type { ChatsToSeed } from "./seed-chats.ts";
 const READY_MS = 60_000;
 const SEED_CHATS = fileURLToPath(new URL("./seed-chats.ts", import.meta.url));
 const LONG_ENOUGH_FOR_A_BAR_MS = 400;
+const THREE_DIGITS_OF_KB = 140_000;
 const SKILLS = [["trip-notes", "Keep the notes of a trip in one place."], ["weekly-review", "Look back at the week and list what is still open."], ["plain-words", "Say it in plain words."]];
 const FAKE_CLAUDE = fileURLToPath(new URL("../../../apps/server/testing/fake-claude-cli.ts", import.meta.url));
 const COMMAND = { id: "count-shells", session: "fixture-session", line: "npm run count-shells" };
@@ -78,7 +79,7 @@ export async function openWorkspaceOnTwoComputers(dist: string): Promise<Workspa
     await api("POST", "/api/computers", { kind: "ssh", login: "key", name: "Studio box", address: "ubuntu@box.example.test:2222", secret: "-----BEGIN OPENSSH PRIVATE KEY-----\nfixture\n-----END OPENSSH PRIVATE KEY-----" });
     const files = join(desk.dataDir, "task-workspaces", pepper.id, pepper.threadId);
     mkdirSync(files, { recursive: true });
-    writeFileSync(join(files, "ferry-times.txt"), "7:30 and 9:00\n".repeat(5_000));
+    writeFileSync(join(files, "ferry-times.txt"), "7:30 and 9:00\n".repeat(THREE_DIGITS_OF_KB / 14));
 
     writeFileSync(desk.planPath, JSON.stringify({ [pepper.id]: { script: [{ key: "weather", match: ["weather"], reply: "Rain in the afternoon.", steps: [
       { tool: "create_tracked_tasks", delayMs: LONG_ENOUGH_FOR_A_BAR_MS, arguments: { tasks: [{ title: "Compare two cabins", body: "Price and distance to the lake" }] } },
