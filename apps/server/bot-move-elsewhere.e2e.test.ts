@@ -126,13 +126,16 @@ it.each([["cancels it", "is slow to list its reminders", false], ["says that it 
     wire!.hold(({ route, from }) => route === "app-events" && fromHome(from)),
     wire!.slowDown(({ route, path, from }) => route.startsWith("app-") && path?.split("?")[0] === "/api/waits" && fromHome(from), 3_000),
   ]);
-  let answer: Awaited<ReturnType<typeof api>>;
+  let answer: Awaited<ReturnType<typeof api>> | undefined;
   try {
     await ok(laptopC, "POST", `device-moves/${bot.id}`, { deviceId: desktopF.id });
     await expect.poll(async () => (await ok(laptopC, "GET", `device-moves/${bot.id}`)).move?.state, POLL).toBe("moved");
     await expect.poll(async () => ((await ok(deskA, "GET", "bots?messages=0")).bots as any[]).find((one) => one.id === bot.id)?.device?.id, POLL).toBe(desktopF.id);
     if (isOff) await desktopF.stop();
-    answer = await api(deskA, "POST", `waits/${id}/cancel`);
+    await expect.poll(async () => {
+      answer = await api(deskA, "POST", `waits/${id}/cancel`);
+      return JSON.stringify(answer.body);
+    }, POLL).not.toMatch(/may or may not have gone through/);
   } finally {
     for (const answersAgain of heard) answersAgain();
     if (isOff) await desktopF.start();
