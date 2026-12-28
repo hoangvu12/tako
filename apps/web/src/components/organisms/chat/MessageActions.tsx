@@ -20,6 +20,7 @@ const IsChatBusyNow = createContext<() => boolean>(() => false);
 
 interface MessageMenu {
   itemsNow: () => readonly MessageMenuItem[];
+  barNow: () => Element | null;
   align: "start" | "end";
   onOpenChange: (open: boolean) => void;
 }
@@ -33,6 +34,7 @@ function SharedMessageMenu({ controller }: { controller: MenuController<MessageM
       controller={controller}
       label={() => t("chat.messageActions")}
       align={shown?.menu.align}
+      anchor={shown?.menu.barNow()}
       onShownFor={(next) => {
         if (shown?.menu !== next) shown?.menu.onOpenChange(false);
         next?.onOpenChange(true);
@@ -90,7 +92,7 @@ export function MessageActions({
   const [tapped, setTapped] = useState(false);
   const mirrored = side === "user";
   const latestMenu = useRef(menu);
-  const [sharedMenu] = useState<MessageMenu>(() => ({ itemsNow: () => latestMenu.current, align: mirrored ? "end" : "start", onOpenChange: setMenuOpen }));
+  const [sharedMenu] = useState<MessageMenu>(() => ({ itemsNow: () => latestMenu.current, barNow: () => rootRef.current, align: mirrored ? "end" : "start", onOpenChange: setMenuOpen }));
   const shown = forceOpen || menuOpen || hovered || keyboardFocus || tapped;
 
   useEffect(() => {

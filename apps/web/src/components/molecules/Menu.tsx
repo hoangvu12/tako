@@ -149,8 +149,9 @@ export function Menu({ label, rows, dense, onOpenChange, children, ...place }: M
   );
 }
 
-export function SharedMenu<Of>({ controller, label, triggerArea, onShow, onShownFor, align = "start", children }: Pick<MenuPlace, "align"> & {
+export function SharedMenu<Of>({ controller, label, triggerArea, onShow, onShownFor, align = "start", anchor, children }: Pick<MenuPlace, "align"> & {
   controller: MenuController<Of>;
+  anchor?: Element | null;
   triggerArea?: ReactNode;
   onShow?: (of: Of) => void;
   onShownFor?: (of: Of | null) => void;
@@ -170,6 +171,7 @@ export function SharedMenu<Of>({ controller, label, triggerArea, onShow, onShown
       {triggerArea}
       <MenuContent<Of>
         {...sheetProps({ align })}
+        anchor={anchor}
         render={(props, { payload }) => <div {...props} aria-label={payload === undefined ? undefined : label(payload)} />}
       >
         {({ payload }) => (payload === undefined ? null : children(payload))}
