@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import type { Tensor } from "onnxruntime-common";
-import type { SpeedChoice, Voice } from "../../../packages/shared/voice-services.ts";
+import type { Voice } from "../../../packages/shared/voice-services.ts";
+import { SPEEDS_TAKEN } from "../../../packages/shared/voice-speeds.ts";
 import { normalizeLoudness, normalizePeak } from "./wav.ts";
 import { createG2p, type LexiconTable } from "./g2p.ts";
 import { RUNTIME_ADDON, type ModelStore } from "./models.ts";
@@ -22,12 +23,23 @@ export const BUILT_IN_VOICES = [
   { id: "bf_emma", name: "Emma", languages: ["en"] },
   { id: "bm_george", name: "George", languages: ["en"] },
 ] as const satisfies readonly Voice[];
-export const BUILT_IN_SPEEDS = { kind: "range", min: 0.7, max: 1.4, step: 0.05 } as const satisfies SpeedChoice;
+export const BUILT_IN_SPEEDS = SPEEDS_TAKEN.kokoro;
 export type BuiltInVoice = (typeof BUILT_IN_VOICES)[number]["id"];
 export const DEFAULT_VOICE: BuiltInVoice = "af_heart";
 
 export function isBuiltInVoice(value: unknown): value is BuiltInVoice {
   return BUILT_IN_VOICES.some((voice) => voice.id === value);
+}
+
+export function withinTheModel(sounds: string): string[] {
+  const parts: string[] = [];
+  let rest = sounds;
+  while (rest.length > MAX_PHONEMES) {
+    const end = rest.lastIndexOf(" ", MAX_PHONEMES - 1) + 1 || MAX_PHONEMES;
+    parts.push(rest.slice(0, end));
+    rest = rest.slice(end);
+  }
+  return rest ? [...parts, rest] : parts;
 }
 
 class Serial {
@@ -161,11 +173,22 @@ export class LocalVoiceEngine {
 
   /** Mono float samples at KOKORO_RATE. */
   async speak(text: string, voice: BuiltInVoice, speed: number): Promise<Float32Array> {
-    const ort = this.ort();
     const { session, vocab, g2p } = await this.kokoroReady();
     const table = await this.style(voice);
-    const ids = [...g2p(text)].map((c) => vocab[c]).filter((id): id is number => id !== undefined).slice(0, MAX_PHONEMES);
-    if (!ids.length) return new Float32Array(0);
+    const parts = withinTheModel([...g2p(text)].filter((sound) => vocab[sound] !== undefined).join(""));
+    const spoken: Float32Array[] = [];
+    for (const part of parts) spoken.push(await this.speakPart(session, table, [...part].map((sound) => vocab[sound]!), speed));
+    const whole = new Float32Array(spoken.reduce((sum, { length }) => sum + length, 0));
+    let at = 0;
+    for (const samples of spoken) {
+      whole.set(samples, at);
+      at += samples.length;
+    }
+    return whole;
+  }
+
+  private speakPart(session: Session, table: Float32Array, ids: number[], speed: number): Promise<Float32Array> {
+    const ort = this.ort();
     const style = table.slice(ids.length * 256, ids.length * 256 + 256);
     const input = [0, ...ids, 0];
     return this.serial.run(async () => {

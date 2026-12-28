@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
 
-import { MODEL_USES } from "../../../packages/shared/voice-services.ts";
+import { SAVED_MODEL_USES } from "../../../packages/shared/voice-services.ts";
 import en from "../../web/src/locales/en.json" with { type: "json" };
 import "../server-line-packs.ts";
 import { serverLine, type ServerLineKey } from "../server-lines.ts";
-import { createDictationServices } from "../voice/dictation/registry.ts";
-import type { LocalHearing } from "../voice/dictation/transcribers.ts";
 import { createCallServices } from "../voice/registry.ts";
 import { action, type Action } from "./action.ts";
 import { describeAction, searchActions } from "./call.ts";
@@ -57,9 +55,8 @@ describe("an Action's labels", () => {
 
   it("name the row of every setting the voice settings Action takes, and of every model it can pick", () => {
     const services = createCallServices({ elevenLabsAgent: () => null, elevenLabsToolsMade: async () => {}, env: {} });
-    const dictation = createDictationServices({ ownServer: () => ({ url: "", model: "" }), hearing: {} as LocalHearing, env: {} });
     const settings = Object.keys(findAction("live.settings")!.input.shape).filter((name) => name !== "models");
-    const models = services.flatMap(({ id, models: shelves }) => MODEL_USES.filter((use) => use === "hearing" ? dictation.find((one) => one.id === id)?.models : shelves[use]).map((use) => `models.${id}.${use}`));
+    const models = services.flatMap(({ id, models: shelves }) => SAVED_MODEL_USES.filter((use) => shelves[use]).map((use) => `models.${id}.${use}`));
     expect(Object.keys(ACTION_LABELS["live.settings"].choices).sort()).toEqual([...settings, ...models].sort());
   });
 

@@ -156,7 +156,7 @@ export function SimpleHelperIntro({ botId, threadId, message, answered, followup
     appsConnected: Boolean(look.slugs?.length),
     phoneApp: phoneAppPrompted(),
     importFound: look.importFound,
-  }), ownBots === 0 && voice !== undefined && !voice.callService && !voice.dictationService);
+  }), ownBots === 0 && voice !== undefined && !voice.callService && !voice.dictationThrough);
   const send = (text: string) => {
     dispatch({ type: "answerCard", botId, threadId, messageId: message.id, answer: text });
     returnFocusToComposer();

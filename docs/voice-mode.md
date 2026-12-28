@@ -1,12 +1,15 @@
 # Voice in Tako
 
-Tako has two kinds of voice calls. In both the bot stays the brain: the voice talks,
+Tako has two kinds of voice calls. In both of them the bot stays the brain: the voice talks,
 the bot works.
 
 | Kind | Needs | Hears and speaks through |
 | --- | --- | --- |
 | Voice service call | A key for the service | The service (Deepgram, Google Gemini, ElevenLabs, OpenAI or Grok), both at once |
-| Built-in voice call | Nothing | Models on the home computer ([verification/voice-calls.md](verification/voice-calls.md)) |
+| Call through a mix | What each of its parts needs: a key, or an AI that is signed in | Three parts the person puts together: one service hears, an AI in Tako thinks, one service speaks |
+
+The ready-made preset "On this computer" is a mix whose hearing and speaking models run on the
+bot's computer ([verification/voice-calls.md](verification/voice-calls.md)). It needs their download.
 
 The call button in the message box opens the one the person chose in Settings, under
 Voice. A build made with `VITE_TAKO_VOICE_CALL=0` has no call button.
@@ -21,9 +24,10 @@ apps/web/src/lib/call/                 apps/server/voice/
   relay.ts   microphone up, voice down   contract.ts    what a service is
   player.ts  plays, and counts           deepgram.ts, gemini.ts,           WebSocket
              what was heard              elevenlabs.ts, openai.ts, xai.ts
+                                         mixed/         a mix of separate parts
+                                         dictation/, thinking/, speaking/  those parts
                                          stand-in/      each one's pretend service
   direct.ts  sound straight to the service, over WebRTC
-  turns.ts   the voice on the home computer, turn by turn
 ```
 
 - **The page talks to the home server**, never with the key: sound goes both ways
@@ -46,17 +50,33 @@ apps/web/src/lib/call/                 apps/server/voice/
   When the other one is lost, the page says which (`bot-away`), and Try again goes on with the
   same call if that computer still holds it. A hang-up it did not get is told again until it
   has, and so is one for a call it still holds that nobody here is on.
-- **The voice on the home computer** (`callService: "local"`) holds no call on the
-  server: start answers "turns", and the page hears a turn, sends it to the chat and
-  reads the answer out. It knows English only.
+- **Voice files belong to the computer the call runs on.** Saved presets and the one in use are
+  shared settings, so every device has them; the models are not shared. A call whose computer
+  lacks one is refused with its name, and `/api/threads/:id/call-voice`
+  (`apps/server/voice/presets/call-voice.ts`) shows, starts and stops the download there.
+  Nothing downloads before the person asks, and the phone app never asks.
+- **The ready-made "On this computer"** (`callService: "local"`) is a mix like a person's own:
+  it hears and speaks with the models on the bot's computer, and Tako thinks.
 - **The microphone** is opened in one place (`call/microphone.ts`). Muting sends
   silence, never nothing. Refused and missing are told apart, at the start and when
   the microphone is unplugged or its permission taken away during a call.
 - **One contract.** `apps/server/voice/contract.ts` says what a service can do.
   Nothing outside an adapter knows its messages. To add a service, write its
   adapter with its models, list it in `registry.ts`, and add its name and key to
-  `packages/shared/voice-services.ts` and `settings.ts`. Then write its stand-in and
-  add both to the list in `services.test.ts`: every service passes the same cases.
+  `packages/shared/voice-services.ts` and `settings.ts`. Then write its stand-in, add
+  both to `testing/service-calls.ts` and give the service its own `calls-through-<service>.test.ts`
+  and `stays-in-step-<service>.e2e.test.ts`: every service passes the same cases.
+- **A mix** is one more service to everything outside it: `mixed/service.ts` builds a
+  `CallService` out of a hearing, a thinking and a speaking part, and `mixed/mixed-call.ts`
+  holds the call: it decides when the person has finished, has the answer thought, and has it
+  spoken sentence by sentence. Each part has a contract of its own (`contract.ts` in
+  `dictation/`, `thinking/` and `speaking/`), and a new one is listed in that folder's
+  registry. The AI that thinks is any that Tako has, in a session of its own with only the
+  call's functions. A mix passes the same cases as the services do.
+  Before it opens, every key is checked without sending sound, and an engine such as Claude Code has answered once.
+  When one answer fails, the voice says so and the call goes on. It ends when the next one
+  fails too, or at once when trying again cannot help: a refused key, used-up credit, a
+  model or voice that is gone, an AI that is signed out or at its limit.
 - **ElevenLabs holds calls only through an agent** in the person's account, and a
   saved key makes none. Either Tako makes a private one, keeps its ids and can remove
   exactly that one again, or the person picks one of their own, which is only ever
@@ -70,11 +90,13 @@ apps/web/src/lib/call/                 apps/server/voice/
   that is not on it is left for the service to detect. A call in a language the
   service has no voice for (Deepgram: Arabic and Thai), or the picked
   ElevenLabs agent is not set up for, is refused before anything is opened, and the
-  start route names that `language` (`CallStartRefusal`). Grok and OpenAI name
+  start route names that `language` (`CallStartRefusal`). A mix is refused the same way when
+  the part that speaks has a list and the language is not on it: Deepgram's voices and the
+  picked ElevenLabs model. Grok and OpenAI name
   no language their voices cannot speak, and refuse none.
 - **The models** a person can pick come from `GET /api/voice/services/:id/models/:use`,
   where the use is "answering" (it talks on a call), "voice" (it speaks for a call,
-  ElevenLabs only) or "hearing" (dictation). Gemini's call models, Deepgram's answering
+  ElevenLabs only) or "hearing" (what a Hears part or dictation can pick). Gemini's call models, Deepgram's answering
   and hearing models and ElevenLabs' answering models are read from the service with the
   saved key, and only those Tako's kind of call or dictation works with are offered. For
   the rest Tako keeps a dated list in the service's `*-models.ts` file (Grok's is in
@@ -85,6 +107,14 @@ apps/web/src/lib/call/                 apps/server/voice/
   never wait for a list: they go by the one last read with the same key, and read it again
   beside them for the next. The server reads the lists of saved picks when it starts. A
   pick no list has spoken for yet is sent as it is.
+- **Hearing a voice before it is picked.** A voice in `GET /api/voice/presets/in-use/voices` has a
+  sound file of the service's own (`sampleUrl`, ElevenLabs) or says one sentence through
+  `POST /api/voice/samples` (`canSaySample`), in its own language when its service lists one.
+  Nothing is asked before a press. The sound is kept in the data folder's `cache/voice-samples`, one
+  per service, model and voice. A voice on the computer says it through
+  `POST /api/threads/:id/voice-sample`, on the computer the chat runs on and only once its files are
+  there (`canSaySamples` in `/api/threads/:id/call-voice`). It is said by a program of its own that
+  gives way to the one a call uses. OpenAI's voices that only GPT-Live has cannot be heard this way.
 - **The pause before an answer and the words to know** are set once for all services.
   Each adapter turns them into its service's own settings, and
   `GET /api/voice/services` says under `acts` where they do something. The agent Tako
@@ -106,7 +136,9 @@ apps/web/src/lib/call/                 apps/server/voice/
   typed something since the last one, in whatever words the voice writes it
   (`hand-overs.ts`). When nothing new was heard, those made before the words were used up go
   through, so one sentence can be several jobs, and then one more. After that nothing starts
-  until the person says or types something. A hand-over without a text needs heard words. It
+  until the person says or types something. A greeting, thanks or "can you hear me" is not
+  something new (`small-talk.ts`): a job handed over on nothing else is not started, and the
+  voice is asked to answer the person itself. A hand-over without a text needs heard words. It
   is all decided after the 0.7 seconds, so words that arrive late count. A refused one is
   answered with where the work stands and the request to stay silent: Gemini gets the
   answer as `SILENT`, Grok gets no `response.create`, and Tako's ElevenLabs agent has the
@@ -144,6 +176,13 @@ apps/web/src/lib/call/                 apps/server/voice/
   silent turn tells no result: the voice is asked for that result once more, at ElevenLabs when the
   person next speaks, because `skip_turn` is not reported. One it still does not tell goes to the
   bot after the call.
+- **Wishes for the call.** "Don't talk while you work", "answer shorter" or "speak English" holds
+  until the call ends or the person takes it back. The voice reports it with `keep_wishes`
+  (`wishes.ts`), the server keeps it with the call and gives it to the voice again: each time it
+  has finished talking, with every result or question it is asked to say, and on the next line of
+  a call that goes on. Deepgram keeps it in its prompt. While "quiet" is wished, a job handed over
+  is answered without asking for a word. GPT-Live, and an own ElevenLabs agent without a client
+  tool set up like `KEEP_WISHES`, are only told in their instructions that such a wish holds.
 - **What the bot answers.** It says the result on the call with `send_message` and
   `to: "call"`, in one or two plain sentences. It posts in the chat as well when the person
   asks for that, or by itself when links, cards, pictures, tables, maps or structured details
@@ -152,15 +191,31 @@ apps/web/src/lib/call/                 apps/server/voice/
   Both the job and what was said on the call are kept with `via: "call"`, which no chat,
   preview, search or export shows. When the call is over or paused, the same send lands
   in the chat. What the bot sends to the call is said whole. An answer that comes only in the chat
-  is told on the call as well, at a pause, shortened to at most two sentences for a service that reads lines word for word.
+  is told on the call as well, at a pause, for a service that reads lines word for word shortened
+  by the bot's own AI once it is over 30 words. Only when that fails are its first two sentences read.
   A result goes into the voice's session once and at once, also while someone talks, and
   the voice is asked to speak about it at the next pause. It counts as asked only once the
   request to speak has gone out: Grok takes none while a function waits for its answer, so there
   the item and the request go out together right after the last answer. When functions leave no gap
   for two seconds, Tako answers the open ones itself. A look-up's answer, and that a job is under
-  way when the voice has not said so, then come after the result. A request that Grok refuses goes
-  out at most four more times. A person who speaks before the request went out does not end the wait:
-  the request goes out at the next pause. A silent answer to a function makes a result untold
+  way when the voice has not said so, then come after the result. A person who speaks before the
+  request went out does not end the wait: the request goes out at the next pause.
+  Each request to Grok carries a number that Grok names again when the reply starts and ends
+  (`metadata`). The result counts as told when the reply with that number first sounds. Until Grok
+  has named one reply in the call, any reply that sounds after the request counts instead, once
+  five seconds have passed without a named start. Tako asks again when an error arrives before the
+  named reply starts, when it does not start within five seconds, or when it brings no sound. An
+  error seldom says what it is about, so one about something else is taken for a refusal too, and a
+  result can then be heard twice. A request that is refused goes out at most four more times, and its
+  words go into the conversation once. A reply that starts and then neither sounds nor ends within
+  fifteen seconds is cancelled. A reply that waits for a function holds up a later result for two
+  seconds at most.
+  At every service but OpenAI, where the model picks the moment, a person who speaks before the
+  voice could begin gets the result at the next pause. A result is asked for again at most four times
+  after the person spoke first, and once after a turn in which the voice stayed silent. ElevenLabs
+  does not report a skipped turn, so there it counts as the person speaking first. After that the
+  result stays untold: it goes to the call's next line, or to the bot after the call.
+  At Gemini and ElevenLabs a silent answer to a function makes a result untold
   only when the voice has not begun within three seconds of being asked. When the person talks over it,
   the sound stops, the voice is told how much was heard, and the app does not send
   the result again: the voice still knows it.
@@ -170,7 +225,7 @@ apps/web/src/lib/call/                 apps/server/voice/
 
   | Service | A result while someone talks | Asked to speak |
   |---|---|---|
-  | Deepgram | `UpdatePrompt` with the whole text | `InjectAgentMessage` with the short one, after the answer the voice still owes the person. When the voice spoke in between, `InjectUserMessage` asks it for what it has not told yet |
+  | Deepgram | `UpdatePrompt` with the whole text | `InjectAgentMessage` with the short one, after the answer the voice still owes the person. When the voice spoke in between, one `InjectUserMessage` asks it for everything it has not told yet |
   | Gemini | Content without a turn end, as soon as the voice is not generating, because content cuts it off | Content with a turn end |
   | ElevenLabs | `contextual_update` | `user_message` |
   | OpenAI | `commentary` on the job, at once | The model picks the moment |
@@ -178,6 +233,9 @@ apps/web/src/lib/call/                 apps/server/voice/
 
   An answer to an earlier request also arrives when it comes from a thread the bot
   works on in the background. An engine without `send_message` answers in the chat.
+  What a result leaves for the person to do or decide, such as a login to approve, is said first:
+  the bot is asked for that order with the job, its short version is written that way, and the
+  voice is told so with every result.
 - **Typed during a call.** It goes to the bot like any message and to the voice
   (`CallLine.typedInChat`), which is told that the bot has it. The voice gets up to
   40,000 characters, OpenAI's in several appends, and the first two pictures where its
@@ -206,7 +264,7 @@ apps/web/src/lib/call/                 apps/server/voice/
   a cut while sound is still arriving the kept words are an estimate.
 - **Trouble** has one reason each, and one button (`CallTrouble`): nothing set up,
   key refused, no connection, microphone refused or missing, allowance used up, the
-  service failed, another call is running, the bot's computer or Home out of reach, the
+  service failed (in a mix: which service, or the AI that thinks and why), another call is running, the bot's computer or Home out of reach, the
   chat gone, signed out, or a fault in Tako itself.
 
 ## Dictation
@@ -222,8 +280,12 @@ models on the home computer give them after each pause.
 
 ## Settings and limits
 
-Settings are `voice: { callService, dictationService, language, models, pause, words }` in
-`config.json`. `models` keeps one pick for each use of each service.
+Settings are `voice: { callService, dictationHears, language, models, pause, words }` in
+`config.json`. `models` keeps the answering and the voice model picked for a service's own
+call. Dictation hears through what hears on calls (the Hears part of the preset in use) until
+`dictationHears` names a service and model of its own; with a live voice on calls it needs
+that pick. A file saved by version 1.1.0 names a `dictationService` and may hold a hearing
+model under `models`: when the server starts, both become `dictationHears`.
 A bot keeps one voice per service (`voices`), so going to another service and back
 keeps each choice. Before anyone picks a service, the first one with a key (and, for
 ElevenLabs, an agent) is used.

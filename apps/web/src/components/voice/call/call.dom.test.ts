@@ -4,11 +4,13 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 import type { Bot } from "@/state/store";
 import type { LiveCallState } from "../../../../../../packages/shared/wire";
 
 const { CallElsewhere, CallInName, CallOnMessageBox } = await import("./places");
 const { BoxCallButton } = await import("../box/BoxCallButton");
+const { OnBotDevice } = await import("../../OnBotDevice");
 const { useOnCall } = await import("@/lib/call");
 const { currentLink } = await import("@/lib/call/link");
 const { openStandInCall } = await import("@/lib/call/stand-in");
@@ -60,12 +62,13 @@ function chat(open: Bot, { liveCall = null as LiveCallState | null, sideOpen = f
     createElement(CallOnMessageBox, { key: "box", bot: open, messages: [] }),
     createElement(CallButtonOfTheMessageBox, { key: "call", bot: open }),
   ];
-  flushSync(() => root.render(createElement(BotEditorStore, { value, children })));
+  flushSync(() => root.render(createElement(BotEditorStore, { value, children: createElement(OnBotDevice, { of: open, children }) })));
 }
 
 beforeEach(() => {
+  forgetAnswers();
   asked = [];
-  answers = {};
+  answers = { "/api/voice/local": () => json({ available: false, size: 0, model: { phase: "missing" }, models: [], program: { bytes: 0 }, speeds: { kind: "words" }, voices: [], defaultVoice: "" }) };
   dispatch.mockClear();
   vi.stubGlobal("fetch", async (path: string, init: RequestInit = {}) => {
     const method = init.method ?? "GET";
@@ -82,6 +85,8 @@ afterEach(() => {
   host.remove();
   vi.unstubAllGlobals();
 });
+
+const codexLacks = (lacks: "sign-in" | "setup") => ({ kind: "engine", why: "ai-not-ready", notReady: { instanceId: "codex", engine: "codex", lacks } });
 
 describe("a call that cannot go on", () => {
   it.each([
@@ -132,6 +137,20 @@ describe("a call that cannot go on", () => {
     press("Call Ada");
     await vi.waitFor(() => expect(text()).toContain("This chat with Ada runs on Workshop PC, which can't be reached right now."));
     expect(named("Try again")).toBeDefined();
+  });
+
+  it("leads to the AI apps of the computer the bot lives on, or the chat runs on, when no AI there can answer", async () => {
+    answers["/api/voice/call/start"] = () => json({ error: "no", trouble: "nothing-set-up", need: { kind: "engine", why: "none-signed-in" }, device: "Workshop PC" }, 409);
+    const workshop = { id: "workshop", name: "Workshop PC" };
+    answers["/api/devices"] = () => json({ devices: [] });
+    for (const elsewhere of [{ ...ada, device: workshop }, { ...ada, tasks: [{ threadId: "thread-ada", title: "Sums", createdAt: 1, hostedOn: "workshop" }] }]) {
+      dispatch.mockClear();
+      chat(elsewhere);
+      press("Call Ada");
+      await vi.waitFor(() => expect(said().textContent).toContain("No AI on Workshop PC can answer the call."));
+      press("Sign in");
+      expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "toggleAppSettings", open: true, section: "engines", device: workshop }));
+    }
   });
 
   it("leads from a refused key to Voice settings on the phone, which has no page of keys", async () => {
@@ -190,6 +209,102 @@ describe("a call that cannot go on", () => {
     press("Change the model");
     expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "toggleAppSettings", open: true, section: "voice" }));
     expect(servicePageAskedFor()).toBe("deepgram");
+  });
+
+  it.each([
+    [{ trouble: "nothing-set-up", need: { kind: "key", service: "elevenlabs" } }, "ElevenLabs needs a key.", "Add key", { section: "voice" }],
+    [{ trouble: "nothing-set-up", need: { kind: "key", service: "groq" } }, "Groq needs a key.", "Add key", { section: "voice" }],
+    [{ trouble: "nothing-set-up", need: { kind: "cannot-run", model: "moonshine" }, device: "Workshop PC" }, "The voice can't run on Workshop PC.", "Open Voice settings", { section: "voice" }],
+    [{ trouble: "service", service: "elevenlabs", need: { kind: "engine", why: "none-signed-in" } }, "No AI is signed in to answer the call.", "Sign in", {}],
+    [{ trouble: "service", service: "elevenlabs", need: { kind: "engine", why: "model-gone" } }, "Pick a model to think with.", "Open Voice settings", { section: "voice" }],
+    [{ trouble: "service", service: "elevenlabs", need: { kind: "engine", why: "none-signed-in" }, device: "Workshop PC" }, "No AI on Workshop PC can answer the call.", "Sign in", { section: "engines" }],
+    [{ trouble: "service", need: codexLacks("sign-in"), device: "Workshop PC" }, "Codex isn't signed in on Workshop PC.", "Sign in", { section: "engines" }],
+    [{ trouble: "service", need: codexLacks("setup"), device: "Workshop PC" }, "Codex isn't set up on Workshop PC.", "Set up", { section: "engines" }],
+    [{ trouble: "service", need: codexLacks("sign-in") }, "Codex isn't signed in.", "Sign in", {}],
+    [{ trouble: "service", need: codexLacks("setup") }, "Codex isn't set up.", "Set up", {}],
+    [{ trouble: "nothing-set-up", need: { kind: "engine", why: "model-gone" }, device: "Workshop PC" }, "Pick a model to think with.", "Open Voice settings", { section: "voice" }],
+    [{ trouble: "key", service: "elevenlabs", failedService: "groq" }, "Groq stopped accepting your key.", "Check the key", {}],
+    [{ trouble: "key-away", need: { kind: "key", service: "groq" } }, "Home has the voice service's key and can't be reached.", "Try again", null],
+    [{ trouble: "service", service: "elevenlabs", failedThinker: { said: "Codex kept tools of its own on." } }, "Codex kept tools of its own on.", "Try again", null],
+    [{ trouble: "service", service: "elevenlabs", failedThinker: { why: "signed-out" } }, "The AI that answers the call isn't signed in.", "Sign in", {}],
+    [{ trouble: "service", service: "elevenlabs", failedThinker: { why: "used-up" } }, "The AI that answers the call has reached its limit.", "Open Voice settings", { section: "voice" }],
+    [{ trouble: "service", service: "elevenlabs", failedThinker: {} }, "The AI that answers the call had a problem. Try the call again.", "Try again", null],
+  ])("names the part of a mixed call that is missing or failed: %j", async (refusal, says, remedy, opens) => {
+    answers["/api/voice/call/start"] = () => json({ error: "no", ...refusal }, 409);
+    chat(ada);
+    press("Call Ada");
+    await vi.waitFor(() => expect(said().textContent).toContain(says));
+    expect(named(remedy)).toBeDefined();
+    if (!opens) return;
+    press(remedy);
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "toggleAppSettings", open: true, ...opens }));
+  });
+
+  function voiceOnWorkshopPc(first: object) {
+    let voice = { device: "Workshop PC", phase: "missing", received: 0, bytes: 190_000_000, ...first };
+    const methods: string[] = [];
+    answers["/api/voice/call/start"] = () => json({ error: "no", trouble: "nothing-set-up", need: { kind: "download", model: "kokoro", bytes: 106_000_000 }, device: "Workshop PC" }, 409);
+    answers["/api/threads/thread-ada/call-voice"] = () => {
+      const { method } = asked.at(-1)!;
+      methods.push(method);
+      if (method === "POST") voice = { ...voice, phase: "downloading", received: 40_000_000 };
+      if (method === "DELETE") voice = { ...voice, phase: "missing", received: 0 };
+      return json(voice);
+    };
+    return { methods, becomes: (next: object) => { voice = { ...voice, ...next }; } };
+  }
+
+  it("downloads the voice to the bot's computer only when asked, shows how far it is, and calls again once it is there", async () => {
+    const there = voiceOnWorkshopPc({});
+    chat(ada);
+    press("Call Ada");
+    await vi.waitFor(() => expect(said().textContent).toContain("The voice isn't on Workshop PC yet.190 MB to download"));
+    expect(there.methods).not.toContain("POST");
+    press("Download");
+    await vi.waitFor(() => expect(said().textContent).toContain("Downloading the voice to Workshop PC40 of 190 MB"));
+    press("Cancel");
+    await vi.waitFor(() => expect(named("Download")).toBeDefined());
+    press("Download");
+    await vi.waitFor(() => expect(named("Cancel")).toBeDefined());
+    there.becomes({ phase: "ready", received: 190_000_000 });
+    await vi.waitFor(() => expect(said().textContent).toContain("The voice is on Workshop PC now."), { timeout: 5_000 });
+    const calls = sent("/api/voice/call/start").length;
+    press("Call Ada", said());
+    await vi.waitFor(() => expect(sent("/api/voice/call/start")).toHaveLength(calls + 1));
+  });
+
+  it("offers no Download for a voice the bot's computer cannot run", async () => {
+    voiceOnWorkshopPc({ phase: "cannot-run" });
+    chat(ada);
+    press("Call Ada");
+    await vi.waitFor(() => expect(said().textContent).toContain("The voice can't run on Workshop PC."));
+    expect(named("Download")).toBeUndefined();
+  });
+
+  it("carries a stopped download on, and says so when that computer had no internet", async () => {
+    voiceOnWorkshopPc({ phase: "failed", received: 40_000_000, offline: true });
+    chat(ada);
+    press("Call Ada");
+    await vi.waitFor(() => expect(said().textContent).toContain("No internet connection. The download stopped at 40 of 190 MB."));
+    press("Try again");
+    await vi.waitFor(() => expect(named("Cancel")).toBeDefined());
+  });
+
+  it("tells the phone app where to download the voice and how far it is, with no button to start or stop it", async () => {
+    document.documentElement.dataset.mobileApp = "1";
+    try {
+      const there = voiceOnWorkshopPc({});
+      chat(ada);
+      press("Call Ada");
+      await vi.waitFor(() => expect(said().textContent).toContain("The voice isn't on Workshop PC yet. Download it in Tako there.190 MB to download"));
+      expect(named("Download")).toBeUndefined();
+      there.becomes({ phase: "downloading", received: 40_000_000 });
+      await vi.waitFor(() => expect(said().textContent).toContain("40 of 190 MB"), { timeout: 5_000 });
+      expect(named("Cancel")).toBeUndefined();
+      expect(named("Close")).toBeDefined();
+    } finally {
+      delete document.documentElement.dataset.mobileApp;
+    }
   });
 
   it("closes by its own button and frees the line", async () => {
@@ -267,15 +382,17 @@ describe("a running call", () => {
     expect(named("Hang up")).toBeDefined();
   });
 
-  it("says the bot is working while a call in turns waits for it, and not on a call where the voice goes on talking", () => {
-    const call = openStandInCall({ botId: "ada", threadId: "thread-ada" });
-    chat(ada);
-    flushSync(() => call.show({ phase: "your-turn", startedAt: Date.now() }));
-    expect(host.querySelector("[role=status]")).toBeNull();
-    flushSync(() => call.show({ phase: "quiet" }));
-    expect(said().getAttribute("aria-label")).toBe("Working on it");
-    flushSync(() => call.show({ service: "deepgram" }));
-    expect(host.querySelector("[role=status]")).toBeNull();
+  it("shows no time in the phone app's bar", () => {
+    document.documentElement.dataset.mobileApp = "android";
+    try {
+      const call = openStandInCall({ botId: "ada", threadId: "thread-ada" });
+      chat(ada, { sideOpen: true });
+      flushSync(() => call.show({ phase: "quiet", startedAt: Date.now() - 65_000 }));
+      expect(named("Hang up")).toBeDefined();
+      expect(text()).not.toContain("1:05");
+    } finally {
+      delete document.documentElement.dataset.mobileApp;
+    }
   });
 
   it("on the message box opens what was said inside the bar, keeps it open beside the call's settings and through a press elsewhere, and closes it by its own button", () => {
@@ -336,5 +453,14 @@ describe("a running call", () => {
     expect(text()).toContain("Ada is on a live call from another window");
     press("Hang up");
     expect(sent("/api/voice/call/end")).toEqual([{ callId: "c1" }]);
+  });
+
+  it("asks which call runs when the other device's call could not be hung up", async () => {
+    const goesOn = { ...CALL, client: "ios" } as LiveCallState;
+    answers["/api/voice/call/end"] = () => json({ error: "no" }, 500);
+    answers["/api/voice/call"] = () => json({ call: goesOn });
+    chat(ada, { liveCall: goesOn });
+    press("Hang up");
+    await vi.waitFor(() => expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "liveCallLookup", call: goesOn })));
   });
 });

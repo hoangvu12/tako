@@ -7,7 +7,7 @@ import { setLocale } from "@/lib/i18n";
 import { BotEditorStore, initialState, type Action, type Bot, type Message } from "@/state/store";
 import type { ComputerAnswer } from "../../../../packages/shared/computer-use";
 import { ApprovalCard } from "./ApprovalCard";
-import { pendingApprovals, PendingApprovalActions, PendingApprovalPanel, spokenApprovalPrompt } from "./PendingApproval";
+import { pendingApprovals, PendingApprovalActions, PendingApprovalPanel } from "./PendingApproval";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -49,7 +49,6 @@ describe("the question whether a bot may use one of the person's computers", () 
     expect(document.body.textContent).toContain("Wants to use Workshop");
     expect(document.body.textContent).toContain("It can run commands, open files and use the screen there.");
     expect(buttons().map((button) => button.textContent)).toEqual(["Deny", "Always allow", "Allow for this chat"]);
-    expect(spokenApprovalPrompt(pending(), "Nova")).toContain("Nova wants to use Workshop. It can run commands, open files and use the screen there.");
   });
 
   it.each([["Deny", { behavior: "deny" }], ["Always allow", { behavior: "allow", always: true }], ["Allow for this chat", { behavior: "allow" }]] as const)("answers %s", async (label, answer) => {

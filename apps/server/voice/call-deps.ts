@@ -1,4 +1,5 @@
 import type { CallTrouble } from "../../../packages/shared/voice-call.ts";
+import type { PresetNeed } from "../../../packages/shared/voice-presets.ts";
 import type { LiveCallRecord, LiveCallState } from "../../../packages/shared/wire.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import type { StoreChange } from "../store.ts";
@@ -12,6 +13,8 @@ export type CallSendResult = { kind: "started" | "steered"; messageId: string } 
 export type CallRespondResult = { ok: true } | { ok: false; error: string };
 export type VoiceChoice = Pick<OpenCall, "voice" | "speed" | "language" | "picks" | "pause" | "words">;
 
+export type ChosenService = { service: CallService; key: string; presetName?: string } | { trouble: CallTrouble; language?: string; need?: PresetNeed; device?: string };
+
 export interface CallDeps {
   store: { onChange(listener: (change: StoreChange) => void): () => void };
   send(input: { auth: RequestAuth; botId: string; threadId: string; text: string; callId: string }): Promise<CallSendResult>;
@@ -21,7 +24,7 @@ export interface CallDeps {
   personKey(auth: RequestAuth): string | undefined;
   activity(botId: string, threadId: string): CallActivity;
   broadcast(frame: { kind: "live.call"; botId: string; threadId: string; call: LiveCallState | null }): void;
-  service(botId: string): { service: CallService; key: string } | { trouble: CallTrouble; language?: string } | { next: "turns" };
+  service(botId: string): ChosenService;
   settings(): { readTypedReplies: boolean; idleMinutes: number };
   voice(botId: string, service: CallService): VoiceChoice;
   lookUp: AnswerLookUp;

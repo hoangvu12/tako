@@ -10,7 +10,7 @@ import { dispatchRoutes } from "./table.ts";
 
 const servers: Server[] = [];
 afterEach(async () => {
-  await Promise.all(servers.splice(0).map((server) => new Promise((done) => server.close(done))));
+  await Promise.all(servers.splice(0).map((server) => new Promise((done) => { server.closeAllConnections(); server.close(done); })));
 });
 
 async function fixture(over: Partial<LocalVoiceDeps> = {}) {
@@ -22,11 +22,16 @@ async function fixture(over: Partial<LocalVoiceDeps> = {}) {
   };
   const deps: LocalVoiceDeps = {
     available: async () => true,
-    downloadBytes: 184_800_000,
+    downloadBytes: () => 184_800_000,
     status: () => state.model,
     prepare: async () => { state.prepared += 1; },
     cancelAndDeleteDownloaded: async () => {},
     remove: async () => {},
+    models: () => [],
+    programBytesHere: () => 0,
+    downloadModel: async () => {},
+    cancelModel: async () => {},
+    removeModel: async () => {},
     speak: async (text, voice, speed) => {
       state.spoken.push([text, voice, speed]);
       return new Float32Array(2400).fill(0.25);
@@ -51,6 +56,23 @@ async function fixture(over: Partial<LocalVoiceDeps> = {}) {
 }
 
 describe("built-in voice routes", () => {
+  it("does to the whole voice only what is asked with no model's name, and answers a name no model has with 404", async () => {
+    const done: string[] = [];
+    const { base } = await fixture({
+      models: () => [{ id: "hearing", pickedAs: "hearing", name: "Hearing", part: "hear", languages: ["en"], line: "englishOnly", bytes: 1, bytesLeft: 0, runsHere: true, state: { phase: "ready" }, runsOn: [{ path: "program", bytes: 1, bytesLeft: 0 }] }],
+      cancelAndDeleteDownloaded: async () => { done.push("cancel all"); },
+      remove: async () => { done.push("remove all"); },
+      cancelModel: async (id) => { done.push(`cancel ${id}`); },
+      removeModel: async (id) => { done.push(`remove ${id}`); },
+    });
+    const ask = async (method: string, at: string, body?: unknown) =>
+      (await fetch(`${base}/api/voice/local${at}`, { method, ...(body ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}) })).status;
+    expect([await ask("DELETE", "?model=program"), await ask("DELETE", "?model="), await ask("POST", "/cancel", { model: "program" }), await ask("POST", "/cancel", { model: 7 })]).toEqual([404, 404, 404, 404]);
+    expect(done).toEqual([]);
+    expect([await ask("POST", "/cancel", { model: "hearing" }), await ask("DELETE", "?model=hearing"), await ask("POST", "/cancel", {}), await ask("DELETE", "")]).toEqual([200, 200, 200, 200]);
+    expect(done).toEqual(["cancel hearing", "remove hearing", "cancel all", "remove all"]);
+  });
+
   it("reports the voices and whether the model is ready", async () => {
     const { base } = await fixture();
     const body = await (await fetch(`${base}/api/voice/local`)).json() as { voices: Array<{ id: string }> };

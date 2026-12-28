@@ -29,7 +29,7 @@ node --experimental-strip-types scripts/control-tako.ts ui launch --entry dictat
 ```
 
 Use its printed `ui` handle and `url` for every command. Pick a dictation service on the fixture
-(`PATCH <url>/api/voice/settings` with `{"dictationService":"deepgram"}`), click `Dictate` with
+(`PATCH <url>/api/voice/settings` with `{"dictationHears":{"from":"deepgram"}}`), click `Dictate` with
 `control-tako ui click --ui HANDLE --name Dictate`, then drive the take with `control-tako ui eval --ui HANDLE --js ...`:
 
 ```js

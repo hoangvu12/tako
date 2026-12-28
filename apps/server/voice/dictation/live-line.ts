@@ -4,6 +4,8 @@ import { CallRefused, ModelRefused } from "../contract.ts";
 import { closeSocket, jsonIn } from "../service-socket.ts";
 import type { DictationEvent, DictationLine } from "./contract.ts";
 
+const CLOSED_IN_ORDER = new Set([1000, 1005]);
+
 export type Trouble = Exclude<CallRefused["why"], "expired">;
 
 export function failureIn(error: unknown): Extract<DictationEvent, { type: "failed" }> {
@@ -32,7 +34,7 @@ export abstract class LiveLine<Message> implements DictationLine {
     });
     ws.on("error", () => ws.terminate());
     ws.on("close", (code, reason) => {
-      if (this.finishing) this.done();
+      if (this.finishing && CLOSED_IN_ORDER.has(code)) this.done();
       else this.fail(code === 1006 ? "network" : this.closedBy(String(reason)));
     });
   }

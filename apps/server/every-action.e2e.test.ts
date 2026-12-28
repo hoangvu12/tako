@@ -55,6 +55,7 @@ const DAY = new Date().toISOString().slice(0, 10);
 
 const onMessage = async (world: World) => ({ messageId: await world.message() });
 const mcp = async () => { await send("POST", "/api/mcp/servers", JSON.stringify({ name: "sample", command: "true" })); return {}; };
+const savedPreset = async () => ({ id: (await made("/api/voice/presets", { name: "Sample", parts: { live: "gemini" } })).id });
 const doc = { docId: `d_${DEVICE}` };
 const telegram = { platform: "telegram" };
 
@@ -112,7 +113,9 @@ const INPUT: Readonly<Record<string, Input | ((world: World) => Input | Promise<
   "config.set-automatic-recovery": { automaticRecovery: { enabled: true } },
   "key.test": { provider: "xai" }, "provider.models": { provider: "openai" }, "provider.connect": { provider: "openai" },
   "usage": { from: DAY, to: DAY }, "usage.csv": { from: DAY, to: DAY }, "usage.traces": { from: DAY, to: DAY },
+  "voice.local-prepare": { model: undefined }, "voice.local-cancel": { model: undefined }, "voice.local-remove": { model: undefined },
   "live.voices": { id: "deepgram" }, "live.models": { id: "deepgram", use: "answering" },
+  "live.preset-change": async () => ({ ...await savedPreset(), name: "Renamed" }), "live.preset-delete": savedPreset, "live.preset-use": { id: "deepgram" },
   "spend.set-cap": ({ bot }) => ({ id: bot }),
   "allowance.auto": { on: false },
   "mcp.add": { name: "another", command: "true" }, "mcp.import": { json: JSON.stringify({ mcpServers: { third: { command: "true" } } }) },

@@ -6,6 +6,7 @@ import { botColorOf, CallBar, CallFace, RoundButton } from "@/components/voice/c
 import { OtherDeviceNotice, SwitchNotice, TroubleNotice } from "@/components/voice/call/CallNotice";
 import { CallShape } from "@/components/voice/call/morph";
 import { useCallClock, useShownCall, type ShownCall } from "@/components/voice/call/shown-call";
+import { serviceName } from "@/components/voice/choose/services";
 import { currentLink, type CallTarget } from "@/lib/call/link";
 import { useCallAwaitingSwitch } from "@/lib/call/press";
 import { t } from "@/lib/i18n";
@@ -13,7 +14,6 @@ import { phoneVoice } from "@/lib/voice-input/device";
 import { useStore, type Bot } from "@/state/store";
 import { PhoneOff, RotateCw, X } from "../../icons";
 import { usePlatform } from "../platform";
-import { VOICE_COMPANIES } from "../../../../../packages/shared/voice-services";
 
 const hangUp = () => currentLink()?.hangUp();
 
@@ -54,7 +54,7 @@ function CallInThisChat({ bot, shown: { call, foldingAway } }: { bot: Bot; shown
     return <PhoneCallCard bot={bot} foldingAway={foldingAway} data-call-trouble="mic-refused" text={t("call.trouble.micRefused")} fix={fix} last={close} />;
   }
   if (call.trouble === "network") {
-    return <PhoneCallCard bot={bot} foldingAway={foldingAway} data-call-trouble="network" text={call.serviceLineLost && call.service ? t("call.trouble.serviceLine", { service: VOICE_COMPANIES[call.service].name }) : t(call.callId === undefined ? "call.trouble.homeComputerAtStart" : "call.trouble.homeComputer")} fix={tryAgain} last={close} />;
+    return <PhoneCallCard bot={bot} foldingAway={foldingAway} data-call-trouble="network" text={call.serviceLineLost && call.service ? t("call.trouble.serviceLine", { service: serviceName(call.service) }) : t(call.callId === undefined ? "call.trouble.homeComputerAtStart" : "call.trouble.homeComputer")} fix={tryAgain} last={close} />;
   }
   if (call.trouble) return <TroubleNotice bot={bot} call={call} trouble={call.trouble} seat="dock" foldingAway={foldingAway} />;
   return <CallBar bot={bot} call={call} seat="dock" foldingAway={foldingAway} />;

@@ -8,7 +8,6 @@ import { ApprovalCard } from "./ApprovalCard";
 import {
   PendingApprovalActions,
   PendingApprovalPanel,
-  spokenApprovalPrompt,
   type Pending,
 } from "./PendingApproval";
 
@@ -76,15 +75,6 @@ describe("German approval cards", () => {
     expect(markup).toContain("Ausstehende Freigabe");
     expect(markup).toContain("Befehlsfreigabe angefordert");
     expect(markup).toContain('aria-label="Details zur Freigabe prüfen"');
-  });
-
-  it("speaks a command approval in German", () => {
-    setLocale("de");
-    const { pending } = commandApproval();
-
-    expect(spokenApprovalPrompt(pending, "Mochi")).toBe(
-      "Mochi möchte einen Befehl ausführen. pnpm test. Soll ich das erlauben?",
-    );
   });
 
   it("renders command approval actions in German", () => {

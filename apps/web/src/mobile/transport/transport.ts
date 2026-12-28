@@ -2,6 +2,7 @@ import { noteRefusedRequest } from "@/lib/session-ended";
 import { asleepAnswer, BACKGROUND_HEADERS, markCloudAsleep } from "@/lib/cloud-power";
 import { forgetOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { limitSendAttempts } from "@/state/optimistic-send";
+import { refuseCleartext } from "../cleartext";
 import { forgetWorkspaceAnswers, noteWorkspaceAnswer, placeAnswered } from "../connection/reachability";
 import { noteRouteChanged } from "@/lib/route-change";
 import { noteSignedInWith } from "@/lib/signed-in-server";
@@ -352,19 +353,17 @@ export function installTransport(transport: PhoneTransport): () => void {
   const sockets = new Set<WebSocket>();
   const PatchedWebSocket = new Proxy(OriginalWebSocket, {
     construct(Target, args: [string | URL, (string | string[])?]) {
-      const input = String(args[0]);
-      let target: URL | null = null;
-      try {
-        const url = new URL(input, window.location.href);
-        if (url.host === window.location.host && ["ws:", "wss:", window.location.protocol].includes(url.protocol) && url.pathname.startsWith("/api/") && !url.username && !url.password) {
-          target = new URL(`${url.pathname}${url.search}`, workspace);
-          target.protocol = workspace.protocol === "https:" ? "wss:" : "ws:";
-          // the sync branch's server must accept access_token on authenticated viewer upgrades.
-          if (workspace.protocol === "https:" && transport.token) target.searchParams.set("access_token", transport.token);
-        }
-      } catch {}
-      const socket = new Target(target?.href ?? args[0], args[1]);
-      if (target) { sockets.add(socket); socket.addEventListener("close", () => sockets.delete(socket), { once: true }); }
+      let address = new URL(args[0], window.location.href);
+      const toWorkspace = address.host === window.location.host && ["ws:", "wss:", window.location.protocol].includes(address.protocol) && address.pathname.startsWith("/api/") && !address.username && !address.password;
+      if (toWorkspace) {
+        address = new URL(`${address.pathname}${address.search}`, workspace);
+        address.protocol = workspace.protocol === "https:" ? "wss:" : "ws:";
+        // the sync branch's server must accept access_token on authenticated viewer upgrades.
+        if (transport.token) address.searchParams.set("access_token", transport.token);
+      }
+      refuseCleartext(address);
+      const socket = new Target(address.href, args[1]);
+      if (toWorkspace) { sockets.add(socket); socket.addEventListener("close", () => sockets.delete(socket), { once: true }); }
       return socket;
     },
   });

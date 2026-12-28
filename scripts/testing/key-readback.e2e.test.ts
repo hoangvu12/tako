@@ -138,7 +138,7 @@ it("configures Gemini speech and synthesizes WAV through the isolated server", a
   expect((await call("POST", "/api/tts/prepare", { text: "Hello" })).body.ready).toBe(false);
   expect((await call("POST", "/api/tts/prepare", { text: "Hello", voiceId: "Puck" })).body.ready).toBe(true);
   expect((await call("PUT", "/api/config", { tts: { voice: "Kore" } })).status).toBe(200);
-  expect((await call("GET", "/api/tts/voices")).body.voices).toEqual(expect.arrayContaining([{ id: "Puck", label: "Puck" }]));
+  expect((await call("GET", "/api/tts/voices")).body.voices).toEqual(expect.arrayContaining([{ id: "Puck", label: "Puck", description: "Upbeat" }]));
   const response = await fetch(`${fixture.info.url}/api/tts/speak`, { method: "POST", headers: { "content-type": "application/json", origin: fixture.info.url }, body: JSON.stringify({ text: "Hello from the fixture", voiceId: "Puck" }) });
   expect(response.status).toBe(200);
   expect(response.headers.get("content-type")).toBe("audio/wav");

@@ -20,6 +20,7 @@ vi.mock("@/state/store", async (importOriginal) => ({
 }));
 
 const { VoiceSettings } = await import("./VoiceSettings");
+const { forgetAnswers } = await import("@/state/server-data/kept-answers");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -29,9 +30,18 @@ const bot = (id: string): Bot => ({
   notifications: true, unread: false, messages: [], modelSelection: { instanceId: "codex", model: "m" },
 });
 
+const overTheWire = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+  try {
+    return Response.json(await fixture.api(String(input), init) ?? {});
+  } catch (refused) {
+    return Response.json({ error: (refused as Error).message }, { status: 500 });
+  }
+};
 let host: HTMLDivElement;
 let root: Root;
 beforeEach(() => {
+  forgetAnswers();
+  vi.stubGlobal("fetch", overTheWire);
   document.documentElement.dataset.reducedMotion = "true";
   host = document.createElement("div");
   document.body.append(host);
@@ -41,6 +51,7 @@ afterEach(() => {
   act(() => root.unmount());
   host.remove();
   fixture.api.mockReset();
+  vi.unstubAllGlobals();
 });
 
 function addLater() {
@@ -91,7 +102,7 @@ describe("VoiceSettings", () => {
     fixture.api.mockRejectedValue(new Error("ElevenLabs didn't answer."));
     await render(bot("pepper"), vi.fn());
     for (let i = 0; i < 3; i++) await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
-    expect(fixture.api).toHaveBeenCalledWith(expect.stringContaining("/api/tts/voices"));
+    expect(fixture.api).toHaveBeenCalledWith(expect.stringContaining("/api/tts/voices"), expect.anything());
     expect(host.querySelector("[role=alert]")?.textContent).toBeTruthy();
   });
 

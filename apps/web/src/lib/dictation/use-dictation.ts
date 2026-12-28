@@ -16,6 +16,8 @@ export interface DictationProblem {
   why: DictationTrouble;
   service?: DictationServiceId;
   refusedModel?: RefusedModel;
+  missingLanguage?: string;
+  cannotRunHere?: true;
 }
 
 type Levels = (heard: (level: number) => void) => () => void;
@@ -23,7 +25,7 @@ type Levels = (heard: (level: number) => void) => () => void;
 interface Session {
   draftId: string;
   take: DictationTake;
-  original: string;
+  draftWithoutWords: string;
   place: DraftAroundWords;
   lastWrittenDraft: string;
   said: number;
@@ -58,6 +60,7 @@ export function useDictation({ draftId, text, service, thisDevice, blocked, sele
     if (draft.current.id !== s.draftId) return;
     if (draft.current.text !== s.lastWrittenDraft) {
       s.place = { before: draft.current.text, after: "" };
+      s.draftWithoutWords = draft.current.text;
       s.skip = s.said;
     }
     const words = wordsAfter(s.skip, settled, faint);
@@ -96,12 +99,26 @@ export function useDictation({ draftId, text, service, thisDevice, blocked, sele
     leave(s);
   }, [leave]);
 
+  const takeWordsOut = useCallback((s: Session) => {
+    if (draft.current.id !== s.draftId || draft.current.text !== s.lastWrittenDraft || s.lastWrittenDraft === s.draftWithoutWords) return;
+    draft.current.text = s.draftWithoutWords;
+    latest.current.onText(s.draftWithoutWords, s.place.before.length);
+  }, []);
+
   const cancel = useCallback(() => {
     const s = session.current;
     if (!s) return;
     s.take.cancel();
     leave(s);
-    if (draft.current.id === s.draftId && draft.current.text === s.lastWrittenDraft && s.lastWrittenDraft !== s.original) latest.current.onText(s.original, s.place.before.length);
+    takeWordsOut(s);
+  }, [leave, takeWordsOut]);
+
+  const giveUpUnlessMoreComes = useCallback((s: Session) => {
+    if (s.lastWords) clearTimeout(s.lastWords);
+    s.lastWords = setTimeout(() => {
+      s.take.cancel();
+      leave(s);
+    }, LAST_WORDS_MS);
   }, [leave]);
 
   const finish = useCallback(() => {
@@ -111,11 +128,8 @@ export function useDictation({ draftId, text, service, thisDevice, blocked, sele
     if (!s.said && Date.now() - s.startedAt < ACCIDENTAL_TAKE_MS) return cancel();
     setPhase("finishing");
     s.take.finish();
-    s.lastWords = setTimeout(() => {
-      s.take.cancel();
-      leave(s);
-    }, LAST_WORDS_MS);
-  }, [cancel, leave, stop]);
+    giveUpUnlessMoreComes(s);
+  }, [cancel, giveUpUnlessMoreComes, stop]);
 
   const begin = useCallback((onThisDevice = false) => {
     const { service: uses, thisDevice: here, selection: where } = latest.current;
@@ -125,9 +139,9 @@ export function useDictation({ draftId, text, service, thisDevice, blocked, sele
     setProblem(null);
     setPhase("starting");
     const { start, end } = where();
-    const original = draft.current.text;
+    const draftBefore = draft.current.text;
     const s: Session = {
-      draftId: draft.current.id, original, place: placeAt(original, start, end), lastWrittenDraft: original, said: 0, skip: 0, startedAt: 0, limit: null, lastWords: null,
+      draftId: draft.current.id, draftWithoutWords: draftBefore, place: placeAt(draftBefore, start, end), lastWrittenDraft: draftBefore, said: 0, skip: 0, startedAt: 0, limit: null, lastWords: null,
       take: open({
         microphoneLive: () => {
           if (session.current !== s) return;
@@ -137,22 +151,27 @@ export function useDictation({ draftId, text, service, thisDevice, blocked, sele
           s.limit = setTimeout(finish, LONGEST_TAKE_MS);
         },
         level: (level) => { if (session.current === s) for (const hear of heard) hear(level); },
-        words: (settled, faint) => { if (session.current === s) write(s, settled, faint); },
+        words: (settled, faint) => {
+          if (session.current !== s) return;
+          write(s, settled, faint);
+          if (s.lastWords) giveUpUnlessMoreComes(s);
+        },
         done: (said) => {
           if (session.current !== s) return;
           write(s, said, "");
           leave(s);
           tidyUp(s, wordsAfter(s.skip, said, "").settled);
         },
-        failed: (why, refusedModel) => {
+        failed: (why, reason) => {
           if (session.current !== s) return;
           leave(s);
-          setProblem({ why, over: draft.current.text, service: uses ?? undefined, refusedModel });
+          if (reason?.missingLanguage) takeWordsOut(s);
+          setProblem({ why, over: draft.current.text, service: uses ?? undefined, refusedModel: reason?.refusedModel, missingLanguage: reason?.missingLanguage, cannotRunHere: reason?.cannotRunHere });
         },
       }),
     };
     session.current = s;
-  }, [finish, heard, leave, tidyUp, write]);
+  }, [finish, giveUpUnlessMoreComes, heard, leave, takeWordsOut, tidyUp, write]);
 
   const toggle = useCallback(() => {
     if (session.current) finish();

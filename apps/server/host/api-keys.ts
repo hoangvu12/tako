@@ -14,6 +14,7 @@ export interface ApiKeysDeps extends Pick<SharedKeysDeps, "dataDir" | "sealingKe
   cfg: AppConfig;
   home(): { home: string | null; isHome: boolean; reachable: boolean; version: number | undefined };
   syncSoon(): void;
+  devicesLookedFor(): Promise<void>;
   busy: BusyFlag;
   registry: { forgetSnapshots(): void };
   reloadProviders(before: Record<string, unknown>): Promise<void>;
@@ -35,7 +36,7 @@ export function createApiKeys(deps: ApiKeysDeps) {
     used = JSON.stringify(all.map(({ id, values }) => [id, values]));
     useSealedKeys(all);
     inUse = new Set(items.map(({ id }) => id));
-    setKeysAway(keys.idsOnlyHomeHolds().filter((id) => !inUse.has(id)));
+    setKeysAway(missing());
     Object.assign(cfg, loadConfig());
     return used !== before;
   }
@@ -92,10 +93,8 @@ export function createApiKeys(deps: ApiKeysDeps) {
   }
 
   const homeElsewhere = () => { const { home, isHome } = deps.home(); return home !== null && !isHome; };
-  const away = (): string[] => {
-    const { reachable } = deps.home();
-    return keys.idsOnlyHomeHolds().filter((id) => !reachable || !inUse.has(id));
-  };
+  const missing = () => keys.idsOnlyHomeHolds().filter((id) => !inUse.has(id));
+  const away = (): string[] => (deps.home().reachable ? missing() : keys.idsOnlyHomeHolds());
 
   let readVersion = "";
   async function readAgain(): Promise<void> {
@@ -129,6 +128,13 @@ export function createApiKeys(deps: ApiKeysDeps) {
 
     synced(): void {
       void readAgain().catch((error: unknown) => console.warn(`api keys: could not read Home's: ${(error as Error).message}`));
+    },
+
+    async fetchMissing(): Promise<void> {
+      if (!missing().length) return;
+      await deps.devicesLookedFor();
+      await keys.refresh().catch((error: unknown) => console.warn(`api keys: could not read Home's: ${(error as Error).message}`));
+      await applying;
     },
 
     sealedKeysRead: () => sealed,

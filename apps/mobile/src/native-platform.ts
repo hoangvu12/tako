@@ -503,8 +503,8 @@ interface InsetsPlugin {
 }
 const TakoInsets = registerPlugin<InsetsPlugin>("TakoInsets");
 /** android only (android/.../SseStreamPlugin.java): native HttpURLConnection streaming for cross-origin
- * SSE (/api/events) and relay NDJSON (/to-app?wait=25&stream=1) reads that Android WebView blocks as mixed content
- * or CORS preflights from https://localhost. */
+ * SSE (/api/events) and relay NDJSON (/to-app?wait=25&stream=1) reads that Android WebView
+ * CORS preflights from https://localhost. */
 export interface StreamPlugin {
   open(options: {
     id: string;

@@ -89,8 +89,6 @@ export interface ConfigStatus {
   /** What a paired phone calls this computer; "" uses the default. */
   /** How every bot talks; the server sends warm when none was chosen. */
   talkingStyle?: import("../../../../packages/shared/talking-style").TalkingStyle;
-  /** What a voice call says while a bot works. Absent from older servers, which means human. */
-  spokenProgress?: import("../../../../packages/shared/spoken-progress").SpokenProgress;
   /** Dictation choices that follow the person; null while none were shared, absent from older servers. */
   voiceInput?: import("../../../../packages/shared/voice-input-sync").SyncedVoiceInput | null;
   permissions?: import("../../../../packages/shared/permissions").PermissionSettings;
@@ -153,7 +151,7 @@ export function configStatusFromFrame(frame: ConfigStatusFrame): ConfigStatus {
     language: frame.language,
     checkIn: frame.checkIn,
     mainBotId: frame.mainBotId,
-    talkingStyle: frame.talkingStyle, spokenProgress: frame.spokenProgress, voiceInput: frame.voiceInput, newBots: frame.newBots,
+    talkingStyle: frame.talkingStyle, voiceInput: frame.voiceInput, newBots: frame.newBots,
     permissions: frame.permissions,
     features: frame.features,
     onboarding: frame.onboarding,

@@ -19,8 +19,8 @@ import { UsageMeterRow } from "../native/UsageMeter";
 import { answeringModel, ownModel, useThreadBackup } from "@/lib/thread-backup";
 import { cn } from "@/lib/cn";
 import { phoneApp } from "@/lib/store-app";
-import { BotSpeed, BotVoicePicker, languageOptions, useBotVoice } from "../voice/choose/BotVoice";
-import { serviceName } from "../voice/choose/services";
+import { anotherVoiceSpeaks, BotSpeed, BotVoicePicker, languageOptions, ReadVoicesAgain, useBotVoice, voiceHint } from "../voice/choose/BotVoice";
+import { useVoiceSample } from "../voice/choose/voice-sample";
 import { MESSENGER_LABELS, MESSENGER_PLATFORMS, type MessengerPlatform } from "../../../../../packages/shared/messengers";
 import { openBotSettings } from "@/lib/open-settings";
 import { wakeSystemControls } from "@/lib/system-control";
@@ -76,24 +76,36 @@ function ConversationBackupRow({ bot }: { bot: Bot }) {
   );
 }
 
+const BUTTONS_BESIDE_THE_NAME_AT_PHONE_WIDTH = cn(
+  "max-md:flex-wrap max-md:content-start max-md:gap-y-0",
+  "max-md:[&>:first-child]:contents max-md:[&>:is(span,button)]:-my-[3px]",
+  "max-md:**:data-row-title:flex-1 max-md:**:data-row-hint:order-1 max-md:**:data-row-hint:basis-full",
+);
+
 export function VoiceChatCard({ bot, patch }: { bot: Bot; patch: Derived["patch"] }) {
   const voice = useBotVoice(bot);
   const own = voice?.own;
+  const { phaseOf } = useVoiceSample();
+  const didNotPlay = own && typeof own === "object" && own.inUse && phaseOf(own.inUse) === "failed";
+  const hint = voice && (didNotPlay ? t("voice.sampleFailed") : voiceHint(voice));
+  const rowHidesTheHint = phoneApp();
+  const mustBeSaid = own && (typeof own === "string" || anotherVoiceSpeaks(own));
   return (
-    <Card label={t("botPanel.section.voiceChat")} anchor="call" footnote={phoneApp() && t("voice.bot.ownVoice", { name: bot.name })}>
-      {own && (
-        <div data-panel-row="voice" className={cn(rowCls, "gap-1.5")}>
-          <RowText title={t("voice.bot.voice")} hint={t(own.inUse.sampleUrl ? "voice.bot.voiceHint" : "voice.settings.bot.noSample", { service: serviceName(voice.service) })} />
-          <BotVoicePicker own={own} onPick={(next) => patch(own.patchFor(next))} />
+    <Card label={t("botPanel.section.voiceChat")} anchor="call" footnote={rowHidesTheHint && <span className="block min-h-[2lh]">{hint && (mustBeSaid || didNotPlay) ? hint : t("voice.bot.ownVoice", { name: bot.name })}</span>}>
+      {voice && own && (
+        <div data-panel-row="voice" className={cn(rowCls, "gap-1.5", !rowHidesTheHint && cn("max-md:min-h-[86px]!", BUTTONS_BESIDE_THE_NAME_AT_PHONE_WIDTH))}>
+          <RowText title={t("voice.bot.voice")} hint={hint} />
+          {own === "failed" && <ReadVoicesAgain onPress={voice.readAgain} />}
+          {typeof own === "object" && <BotVoicePicker own={own} onPick={(next) => patch({ voices: { ...bot.voices, ...own.patchFor(next).voices } })} />}
         </div>
       )}
       {voice && (
         <div data-panel-row="speed" className={cn(rowCls, "gap-1.5")}>
           <RowText title={t("botPanel.voice.speed")} />
-          <BotSpeed bot={bot} voice={voice} onChange={(speed) => patch({ voiceSpeed: String(speed) })} className="w-[322px] max-w-[60%] shrink-0" />
+          <BotSpeed bot={bot} voice={voice} onChange={(speed) => patch({ voiceSpeed: String(speed) })} className="w-[322px] max-w-[56%] shrink-0" />
         </div>
       )}
-      <PillRow row="language" label={t("botPanel.voice.language")} hint={t("voice.bot.languageHint")}>
+      <PillRow row="language" label={t("botPanel.voice.language")} hint={t("voice.bot.languageHint")} className={cn(!rowHidesTheHint && BUTTONS_BESIDE_THE_NAME_AT_PHONE_WIDTH)}>
         <SelectPill
           data-panel-select="language"
           aria-label={t("botPanel.voice.language")}

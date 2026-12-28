@@ -1,5 +1,6 @@
 
-import { isVoiceSpeed, VOICE_LANGUAGE_CODES } from "../../../packages/shared/voice-chat.ts";
+import { VOICE_LANGUAGE_CODES } from "../../../packages/shared/voice-chat.ts";
+import { isVoiceSpeed, VOICE_SPEED_RULE } from "../../../packages/shared/voice-speeds.ts";
 import { callVoicesSchema } from "../voice/config.ts";
 import { normalizeConnectorScopes } from "../../../packages/shared/connector-scopes.ts";
 import { BOT_APPROVALS } from "../../../packages/shared/permissions.ts";
@@ -206,7 +207,7 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         patch.composio = body.composio;
       }
       if (body.voiceSpeed !== undefined) {
-        if (!isVoiceSpeed(body.voiceSpeed)) return json(res, 400, { error: "voiceSpeed must be a number from 0.5 to 2 in steps of 0.05" });
+        if (!isVoiceSpeed(body.voiceSpeed)) return json(res, 400, { error: `voiceSpeed must be ${VOICE_SPEED_RULE}` });
         patch.voiceSpeed = body.voiceSpeed;
       }
       if (body.voiceLanguage !== undefined) {

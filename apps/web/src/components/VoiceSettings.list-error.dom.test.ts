@@ -15,6 +15,7 @@ vi.mock("@/state/store", async (importOriginal) => ({
 }));
 
 const { VoiceSettings } = await import("./VoiceSettings");
+const { forgetAnswers } = await import("@/state/server-data/kept-answers");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -26,14 +27,23 @@ const pepper: Bot = {
   notifications: true, unread: false, messages: [], modelSelection: { instanceId: "codex", model: "m" },
 };
 
+const overTheWire = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+  try {
+    return Response.json(await fixture.api(String(input), init) ?? {});
+  } catch (refused) {
+    return Response.json({ error: (refused as Error).message }, { status: 500 });
+  }
+};
 let host: HTMLDivElement, root: Root;
 beforeEach(() => {
+  forgetAnswers();
+  vi.stubGlobal("fetch", overTheWire);
   document.documentElement.dataset.reducedMotion = "true";
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
 });
-afterEach(() => { act(() => root.unmount()); host.remove(); fixture.api.mockReset(); delete document.documentElement.dataset.reducedMotion; });
+afterEach(() => { act(() => root.unmount()); host.remove(); fixture.api.mockReset(); vi.unstubAllGlobals(); delete document.documentElement.dataset.reducedMotion; });
 
 it("a voice list that could not be fetched says so, instead of an empty picker", async () => {
   fixture.api.mockRejectedValue(new Error("ElevenLabs didn't answer."));

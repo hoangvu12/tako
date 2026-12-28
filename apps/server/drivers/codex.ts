@@ -1,7 +1,7 @@
 import { serverVersion } from "../environment.ts";
 import { codexToolSurfaceArgs } from "./codex-tool-surface.ts";
 import { chatgptPlanCodexArgs, managedCodexArgs } from "./codex-launch-args.ts";
-import { codexShellDisabled, GUEST_CONFINED_CODEX_ARGS } from "./codex-guest.ts";
+import { CALL_CODEX_ARGS, codexHasOnly, codexShellDisabled, GUEST_CONFINED_CODEX_ARGS } from "./codex-guest.ts";
 import { TEAM_TOOLS_FAILED, teamToolsFailed } from "./team-tools.ts";
 import { enabledMcpMounts, mcpStartupTracker, supportsMcpStartup } from "./codex-mcp-startup.ts";
 import { codexMountsOwnMcpOverHttp, codexParallelMcpArgs, type McpApprovalMode, mountMcpServer, OWN_MCP_ENV_FAMILY } from "./codex-mcp-mount.ts";
@@ -19,7 +19,7 @@ import { codexConfigChoices, codexConfigMcp, mountedMcpServerName } from "./code
 import { DATA_DIR, stripWorkspaceCredentialEnv } from "../config.ts";
 import { secretRunEnv } from "../secret-run-command.ts";
 import { engineReadScope } from "./engine-read-scope.ts";
-import { assertProfileApplied, namedApprovalParams, withResolvedSandbox, type CodexApprovalParams } from "./codex-read-profile.ts";
+import { assertProfileApplied, callApprovalParams, namedApprovalParams, withResolvedSandbox, type CodexApprovalParams } from "./codex-read-profile.ts";
 import { laterStartup, openStartupModelCatalog, unconfirmedModelCatalog, writeStartupModelCache } from "../startup-model-catalog.ts";
 import { ChatGptPlanAuthController } from "./chatgpt-plan-auth.ts";
 import { captureCliTree, cliVersionReader, describeSpawnFailure, execCli, killCliTree, spawnCli, waitForExit } from "../procs.ts";
@@ -79,6 +79,7 @@ import { appMountFor, gateServer, mcpStdioServer } from "../mcp-gate-config.ts";
 import { CALL_TOOL, DESCRIBE_TOOL, SEARCH_TOOL, directoryCallTarget } from "../mcp-directory.ts"; import { codexCommandOutput, codexPatchProgress } from "./tool-progress.ts";
 
 const DRIVER_KIND = "codex";
+const CALL_TURN_START_MS = 5_000;
 const CODEX_TOOL_ITEMS = new Set(["commandExecution", "fileChange", "mcpToolCall", "webSearch", "dynamicToolCall"]);
 
 /** codex-cli 0.177.4 names a spawned agent only by its path ("/root/check_alpha"); the ask itself never reaches the stream. */
@@ -375,7 +376,8 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         }
       }
       let autoAcceptPermissions = approvalMode === "full";
-      const stepHook = approvalMode === "full" ? null : await codexStepHook();
+      const engineToolsOff = turn.guestConfined || turn.onCall;
+      const stepHook = approvalMode === "full" || turn.onCall ? null : await codexStepHook();
       const chatgptTurn = ownLogin &&
         decodeCodexSelection(turn.model || models.default).modelProvider === OFFICIAL_CODEX_PROVIDER;
       const route: CodexRoute = plan ? "plan" : chatgptTurn ? "own" : "other";
@@ -423,13 +425,13 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           // Native shell snapshots can restore variables the shell policy removed.
           ...(turn.toolScope === undefined ? [] : ["-c", "features.shell_snapshot=false"]),
           // A guest-driven turn: no shell, no file reads (-c wins over config files).
-          ...(turn.guestConfined ? GUEST_CONFINED_CODEX_ARGS : []), ...(stepHook?.args ?? [])];
+          ...(turn.onCall ? CALL_CODEX_ARGS : turn.guestConfined ? GUEST_CONFINED_CODEX_ARGS : []), ...(stepHook?.args ?? [])];
         if (stepHook) env.PATH = stepHook.addToPath(env.PATH);
         const baseEnv = new Map(Object.entries(env).filter(([, value]) => value !== undefined));
         const mountedNames = new Set<string>();
         const selectedMcp = new Map<string, StdioMcpSpec>();
         const selectedApprovals = new Map<string, McpApprovalMode>();
-        const directoryMounts = new Set<string>(), takoMounts = new Set<string>();
+        const directoryMounts = new Set<string>(), takoMounts = new Set<string>(), customMounts = new Map<string, string>();
         const literalEnvs = new Map<string, Record<string, string>>();
         const scopedServer = (name: string, mountName: string, server: McpServerSpec): StdioMcpSpec | null => {
           if (!canUseMcpServer(turn.toolScope, name)) return null;
@@ -437,7 +439,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           // strict servers refuse (codex-cli 0.160.1 sends elicitation.form/url; rmcp 3.2 can add
           // schemaValidation), and Codex does not speak SSE. A plan turn has no tool_search, so its URL
           // servers use the proxy's tool directory.
-          const directory = plan && "url" in server;
+          const directory = plan && !turn.onCall && "url" in server;
           const apps = appMountFor(name, turn);
           if (turn.toolScope === undefined && !("url" in server) && !apps) return server;
           const hash = createHash("sha256").update(mountName).digest("hex");
@@ -494,6 +496,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         for (const [name, server] of Object.entries(turn.integrations?.custom ?? {}).filter(([name, server]) => !startedByCodex(name, server))) {
           const mountName = mountedMcpServerName(name, declaredInCodexConfig);
           if (mountName !== name) noteRenamedMcpServer(name, mountName);
+          customMounts.set(mountName, name);
           mountSelected(name, mountName, server, "prompt");
         }
 
@@ -639,7 +642,32 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
       let interruptRequested = false;
       let reusable = true;
       let released = false;
-      const stop = async (replySent = false) => {
+      const untilNativeTurn = async () => {
+        for (const deadline = Date.now() + CALL_TURN_START_MS; !codexTurnId && !state.settled && !abandoned && Date.now() < deadline;) await new Promise((wake) => setTimeout(wake, 15));
+      };
+      const interruptNativeTurn = async (timeoutMs: number, until: number): Promise<void> => {
+        try {
+          await request("turn/interrupt", { threadId: codexThreadId, turnId: codexTurnId }, timeoutMs);
+        } catch (error) {
+          // codex-cli 0.180.0 answers "no active turn to interrupt" between acknowledging a turn and running it.
+          if (!turn.onCall || !(error instanceof CodexRpcError) || state.settled || Date.now() >= until) return;
+          await new Promise((wake) => setTimeout(wake, 15));
+          return interruptNativeTurn(timeoutMs, until);
+        }
+      };
+      const stopNextAttempt = async (): Promise<boolean> => {
+        for (;;) {
+          const running = active.get(threadId);
+          if (running?.turnId !== turnId) return true;
+          if (running.stop !== stop) return running.stop(true);
+          await new Promise((wake) => setTimeout(wake, 15));
+        }
+      };
+      const stop = async (replySent = false): Promise<boolean> => {
+        if (turn.onCall && replySent) {
+          await untilNativeTurn();
+          if (abandoned) return stopNextAttempt();
+        }
         if (released) return true;
         reusable &&= replySent;
         captureCliTree(child);
@@ -649,9 +677,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
             child.exitCode === null && child.signalCode === null) {
           interruptRequested = true;
           const graceMs = Math.max(1, Number(process.env.FAKE_CODEX_INTERRUPT_GRACE_MS ?? 750) || 750);
-          try {
-            await request("turn/interrupt", { threadId: codexThreadId, turnId: codexTurnId }, graceMs);
-          } catch {}
+          await interruptNativeTurn(graceMs, Date.now() + graceMs);
           const deadline = Date.now() + graceMs;
           while (!state.settled && Date.now() < deadline) {
             await new Promise((wake) => setTimeout(wake, 15));
@@ -688,7 +714,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
             if (state.usageTotal) loaded.usage = state.usageTotal;
           }
           released = true;
-          appServers.release(server);
+          appServers.release(server, turn.onCall);
           complete();
           return;
         }
@@ -757,7 +783,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         const isLegacyMcpPermission =
           isMcpElicitation &&
           params?._meta?.codex_approval_kind === "mcp_tool_call";
-        const mcpAppApproval = isMcpElicitation ? mcpAppApprovalForm(params) : null;
+        const mcpAppApproval = isMcpElicitation && !turn.onCall ? mcpAppApprovalForm(params) : null;
         const isMcpPermission = isLegacyMcpPermission || mcpAppApproval !== null;
         const isQuestion = method === "item/tool/requestUserInput";
         const isAdditionalPermission = method === "item/permissions/requestApproval";
@@ -811,7 +837,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           mcpAppApproval
             ? mcpAppApproval.tool
             : isLegacyMcpPermission
-            ? (runs ?? mcpTool ?? "mcp")
+            ? (runs ?? (turn.onCall && mcpTool ? `mcp__${customMounts.get(params.serverName)}__${mcpTool}` : mcpTool) ?? "mcp")
             : isAdditionalPermission
               ? "permissions"
             : method === "item/fileChange/requestApproval" || method === "applyPatchApproval"
@@ -1331,8 +1357,11 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
             }
           }
         }
+        if (turn.onCall && !codexHasOnly(new Set(selectedMcp.keys()), effectiveConfig)) {
+          throw new Error("Codex has tools or tool servers (MCP) of its own switched on that Tako can't turn off for a call. Switch off its tool servers in Codex, update Codex, or pick another AI for calls.");
+        }
         // A Codex that did not take the overrides runs nothing for a guest.
-        if (turn.guestConfined && !codexShellDisabled(effectiveConfig)) {
+        if (engineToolsOff && !codexShellDisabled(effectiveConfig)) {
           throw new Error(`This Codex could not turn its shell off, so it can't run this turn. Update Codex, or switch this bot to Claude.${turn.confinedWhy ? ` ${turn.confinedWhy}` : ""}`);
         }
         const stableInstructions = typeof turn.systemStable === "string" && typeof turn.systemVolatile === "string"
@@ -1343,7 +1372,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           effectiveConfig,
           stableInstructions ?? turn.system ?? "",
         );
-        let approvalParams: CodexApprovalParams = namedApprovalParams(approvalMode, approvalMode === "full" ? undefined : engineReadScope({
+        let approvalParams: CodexApprovalParams = turn.onCall ? callApprovalParams() : namedApprovalParams(approvalMode, approvalMode === "full" ? undefined : engineReadScope({
           dataDir: DATA_DIR, home: homedir(), cwd: turn.cwd ?? homedir(), botId: turn.botId, threadId,
         }), effectiveConfig);
         const skillsOff = codexSkillsOff(env, turn);
@@ -1362,7 +1391,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         let resumedNativeThread = false;
         let rebuiltFromReplay = false;
         let promptText = turn.text;
-        const contract = JSON.stringify([threadConfig(), approvalParams.thread, selection]);
+        const contract = JSON.stringify([turn.onCall ? { ...selectionConfig.config, ...approvalParams.config } : threadConfig(), approvalParams.thread, selection]);
         const loaded = cursor ? server.threads.get(cursor) : undefined;
         if (loaded && loaded.contract !== contract) throw new StaleWarmThread();
         const remember = (id: string, path: unknown) => server.threads.set(id, {
@@ -1427,8 +1456,8 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
               model: selection.model,
               ...(selection.modelProvider ? { modelProvider: selection.modelProvider } : {}),
               ...approvalParams.thread,
-              ...(turn.guestConfined ? { environments: [] } : {}),
-              ...codexDynamicToolParams(cliVersionSeen),
+              ...(engineToolsOff ? { environments: [] } : {}),
+              ...(turn.onCall ? {} : codexDynamicToolParams(cliVersionSeen)),
               ephemeral: false,
             });
           let started;
@@ -1472,7 +1501,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           ...(promptText ? [{ type: "text" as const, text: promptText }] : []),
           ...await codexImageInputs(turn.images),
         ];
-        if (warmThread) await request("skills/list", { cwds: [turn.cwd ?? homedir()], forceReload: true });
+        if (warmThread && !turn.onCall) await request("skills/list", { cwds: [turn.cwd ?? homedir()], forceReload: true });
         const startTurn = () => {
           promptSubmitted = true;
           startingNativeTurn = true;
@@ -1483,7 +1512,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
             ...approvalParams.turn,
             // No environment: exec_command, apply_patch and view_image are refused (codex-cli 0.159.0).
             // Without the experimental API the field is rejected, not ignored.
-            ...(turn.guestConfined ? { environments: [] } : {}),
+            ...(engineToolsOff ? { environments: [] } : {}),
             // Spread, not `effort ?? null`: codex-cli 0.146.0 treats null as absent (the thread keeps
             // its effort), rejects "", and thread/start takes no effort, so a thread keeps its last level.
             ...(turn.effort ? { effort: turn.effort } : {}),

@@ -90,7 +90,7 @@ function WordsRow({ words, note, onSave }: { words: readonly string[]; note: str
 export function ForEveryService({ services, callsUse }: { services: readonly VoiceServiceStatus[]; callsUse: CallChoice | null }) {
   const { voice, save } = useVoiceSettings();
   const words = voice?.words ?? [];
-  const dictationUses = voice?.dictationService ?? null;
+  const dictationUses = voice?.dictationThrough ?? null;
   const actsWith = (id: ServiceId | null) => services.find((service) => service.id === id)?.acts;
   const calls = actsWith(callsUse), dictation = actsWith(dictationUses);
   const noEffectOnCalls = (acts: boolean | undefined) => (callsUse && acts === false

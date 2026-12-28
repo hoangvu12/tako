@@ -1,0 +1,27 @@
+--- a/ptts-ws-server/src/main.rs
++++ b/ptts-ws-server/src/main.rs
+@@ -24,6 +24,11 @@
+     #[arg(long, default_value = "0.0.0.0:8080")]
+     addr: String,
+ 
++    /// End as soon as standard input closes, so the server never outlives the program that
++    /// started it and holds the other end.
++    #[arg(long)]
++    ends_with_stdin: bool,
++
+     /// Maximum open WebSocket sessions on each route, `/speech/tts` and `/speech/asr` counted
+     /// apart so that a voice agent can hold one of each. Excess connections receive HTTP 429.
+     #[arg(long, default_value = "1", value_parser = parse_request_limit)]
+@@ -113,6 +118,12 @@
+ async fn main() -> Result<()> {
+     init_tracing();
+     let args = Args::parse();
++    if args.ends_with_stdin {
++        std::thread::spawn(|| {
++            let _ = std::io::copy(&mut std::io::stdin(), &mut std::io::sink());
++            std::process::exit(0);
++        });
++    }
+ 
+     // The weight loading after the download is CPU-bound and blocks the runtime thread, which is
+     // fine here: nothing is served until it is done.

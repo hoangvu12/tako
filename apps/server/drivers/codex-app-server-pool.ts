@@ -222,8 +222,8 @@ export class CodexAppServerPool {
   }
 
   /** The turn ended cleanly: the process stays up for the next one, threads idle past the limit are unloaded, and the
-   * process itself closes after the idle limit. */
-  release(server: CodexAppServer): void {
+   * process itself closes after the idle limit, unless a voice call holds it. */
+  release(server: CodexAppServer, staysUp = false): void {
     server.leased = false;
     if (server.retiring || !server.alive()) {
       this.close(server);
@@ -237,6 +237,7 @@ export class CodexAppServerPool {
       // Codex unloads a thread once no client is subscribed to it.
       server.request("thread/unsubscribe", { threadId }, UNSUBSCRIBE_TIMEOUT_MS).catch(() => { server.retiring = true; });
     }
+    if (staysUp) return;
     server.idleTimer = armIdleClose(this.idleKey(server), idleMs, {
       idle: () => !server.leased,
       close: () => { if (!server.leased) this.close(server); },

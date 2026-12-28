@@ -38,9 +38,26 @@ import type { ChangedList, LIST_CHANGED_FRAME } from "./list-changes.ts";
 import type { TRACKED_TASKS_FRAME } from "./tracked-task-view.ts";
 import type { SKILLS_FRAME } from "./app-skills.ts";
 import type { LiveCallRecord, LiveCallState } from "./live-call-wire.ts";
-import type { VoiceServiceId } from "./voice-services.ts";
+import { VOICE_SERVICE_IDS, type SpeedChoice, type Voice } from "./voice-services.ts";
 
 export type { LiveCallRecord, LiveCallState, LiveCallStatus, LiveClient, LiveEndReason } from "./live-call-wire.ts";
+
+/** The lists a bot's voice is picked from: a service's own, OpenAI's shorter one for speaking a preset's words, and one for each model on the computer. */
+export const VOICE_LIST_IDS = [...VOICE_SERVICE_IDS, "openai-speaking", "kokoro", "phonon"] as const;
+export type VoiceListId = (typeof VOICE_LIST_IDS)[number];
+
+/** What a bot can pick for calls through the preset in use. */
+export interface VoicesInUse {
+  /** What the pick is saved under in the bot's `voices`. */
+  list: VoiceListId;
+  /** One stop where the voice's model takes no speed. */
+  speeds: SpeedChoice;
+  voices: readonly Voice[];
+  /** The one that speaks where none is picked, or the picked one is not in `voices`; null: the voice set in the ElevenLabs agent. */
+  usual: string | null;
+  /** Why the voices could not be read. */
+  trouble?: "key" | "network" | "service";
+}
 
 /** Reasoning-effort levels, ascending: a union of what any engine accepts;
  * each driver declares the subset its CLI will take. */
@@ -333,8 +350,8 @@ export interface WireBot extends DefaultBotFields, SkillSwitches {
   replyStyle?: ReplyStyle;
   /** This bot's own voice id, so bots don't all sound like one person. */
   voice?: string;
-  /** Its voice on a call, per service, so switching the service and back keeps each choice. */
-  voices?: Partial<Record<VoiceServiceId, string>>;
+  /** Its voice on a call, per list of voices, so switching the preset and back keeps each choice. */
+  voices?: Partial<Record<VoiceListId, string>>;
   voiceSpeed?: string;
   voiceLanguage?: string;
   /** Whether this bot may send voice notes. Absent/true = allowed; false

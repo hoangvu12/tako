@@ -1,5 +1,6 @@
-import type { LiveCallState } from "./live-call-wire.ts";
-import type { RefusedModel, VoiceServiceId } from "./voice-services.ts";
+import type { FailedThinker, LiveCallState } from "./live-call-wire.ts";
+import type { KeyedService, PresetNeed, SpeakingId } from "./voice-presets.ts";
+import type { RefusedModel } from "./voice-services.ts";
 
 /** Why a call cannot start or go on, as a person can act on it. */
 export type CallTrouble = "nothing-set-up" | "key" | "network" | "mic-refused" | "mic-missing" | "allowance" | "service" | "busy"
@@ -33,8 +34,8 @@ export type CallFrame =
   /** Stop playing now, this turn and those before it, and answer with `heard` for each that has not played to its end. */
   | { type: "stop"; turn: string }
   /** `refusedModel` is the reason when it is there: say so instead of `trouble`'s own text. `device` names the computer
-   * `trouble` is about. `quit`: Tako on the computer that held the call is closing. */
-  | { type: "ended"; trouble?: CallTrouble; refusedModel?: RefusedModel; device?: string; quit?: true }
+   * `trouble` is about, `failedService` the service, when that is not the call's own. `quit`: Tako on the computer that held the call is closing. */
+  | { type: "ended"; trouble?: CallTrouble; failedService?: KeyedService; failedThinker?: FailedThinker; need?: PresetNeed; refusedModel?: RefusedModel; device?: string; quit?: true }
   | { type: "alive" };
 
 /** The page's text frames; its binary frames are the microphone: 16-bit mono PCM at 16 kHz.
@@ -49,14 +50,19 @@ export type CallSound =
 /** The answer to POST /api/voice/call/start. */
 export type CallStart =
   | { call: LiveCallState; sound: CallSound }
-  /** "offer": ask again with the page's connection offer. "turns": the voice on the home computer holds this one, which needs no call here. */
-  | { next: "offer" | "turns" };
+  /** "offer": ask again with the page's connection offer. */
+  | { next: "offer" };
 
 /** The same route's answer when the call could not start. */
 export interface CallStartRefusal {
   error: string;
   trouble: CallTrouble;
-  service?: VoiceServiceId;
+  service?: SpeakingId;
+  /** The service `trouble` is about, when that is not `service`: the one that hears in a call of separate parts. */
+  failedService?: KeyedService;
+  failedThinker?: FailedThinker;
+  /** What the preset in use still lacks, when that is the reason. Say so instead of `trouble`'s own text. */
+  need?: PresetNeed;
   /** The name of the computer `trouble` is about. */
   device?: string;
   /** The chosen language, when it is the reason: the service, or the agent picked for it, holds no call in it. Say so instead of `trouble`'s own text; trying again does not help. */

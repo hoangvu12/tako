@@ -25,12 +25,22 @@ export interface PickerOwnRow {
   onPick: () => void;
 }
 
+export interface PickerFirstTab {
+  id: string;
+  label: string;
+  mark: ReactNode;
+  opensHere: boolean;
+  list: ReactNode;
+  hits: number;
+}
+
 export interface ModelPickerFaceProps {
   tabs: ModelPickerTabs;
+  firstTab?: PickerFirstTab;
   query: string;
-  bot: Pick<Bot, "name" | "color" | "avatarUrl" | "avatarCrop" | "avatarZoom" | "avatarFocusX" | "avatarFocusY" | "look">;
+  bot?: Pick<Bot, "name" | "color" | "avatarUrl" | "avatarCrop" | "avatarZoom" | "avatarFocusX" | "avatarFocusY" | "look">;
   ownRows?: readonly PickerOwnRow[];
-  aiHeading?: (group: MenuGroup) => { note?: string };
+  aiHeading?: (group: MenuGroup) => { note?: string; beside?: string } | undefined;
   thinking?: PickerThinking;
   fast?: PickerFast;
   scope?: { value: PickerScope; onChange: (value: PickerScope) => void };
@@ -196,21 +206,24 @@ function Scope({ scope, labelId }: { scope: NonNullable<ModelPickerFaceProps["sc
 }
 
 export function ModelPickerFace(props: ModelPickerFaceProps) {
-  const { tabs, query, idPrefix } = props;
-  const [chosenTab, setChosenTab] = useState(tabs.picked);
+  const { tabs, firstTab, query, idPrefix } = props;
+  const [chosenTab, setChosenTab] = useState(firstTab?.opensHere ? firstTab.id : tabs.picked);
   const accountRow = useRef<HTMLButtonElement>(null);
   const [shownAccount, setShownAccount] = useState<Readonly<Record<string, string>>>({});
   const [accountsOpen, setAccountsOpen] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   const tabStrip = useRef<HTMLDivElement>(null);
   const [moreBelow, setMoreBelow] = useState(false);
-  const tabIds = [STARRED_TAB, ...tabs.tabs.map((tab) => tab.id)];
+  const tabIds = [STARRED_TAB, ...(firstTab ? [firstTab.id] : []), ...tabs.tabs.map((tab) => tab.id)];
   const tab = tabIds.includes(chosenTab) ? chosenTab : STARRED_TAB;
   const ai = tabs.tabs.find((one) => one.id === tab);
   const accountOf = (one: PickerAiTab): MenuGroup => one.accounts.find((account) => account.instance.instanceId === shownAccount[one.id]) ?? one.accounts[one.home]!;
   const group = ai ? accountOf(ai) : undefined;
   const searching = tabs.hits !== null;
-  const logoed = tabs.tabs.length > 1;
+  const logoed = tabs.tabs.length > 1 || firstTab !== undefined;
+  const showsFirstTab = firstTab !== undefined && tab === firstTab.id;
+  const hitCount = (tabs.hits?.length ?? 0) + (firstTab?.hits ?? 0);
+  const heading = group && props.aiHeading?.(group);
 
   const measure = () => {
     const box = list.current;
@@ -320,13 +333,14 @@ export function ModelPickerFace(props: ModelPickerFaceProps) {
     <ModelRow key={row.star} instance={instance} row={row} logo={logoed ? provider : undefined}
       account={sharedNames.has(provider) ? tabs.groups.find((one) => one.instance === instance)?.label : undefined} waiting={props.waitingStarKey === row.star} onPick={props.onPick} onToggleStar={props.onToggleStar} />
   );
-  const placeholder = tab === STARRED_TAB ? t("model.picker.searchStarred") : group ? t("model.picker.searchIn", { name: group.provider }) : t("model.search");
+  const placeholder = tab === STARRED_TAB ? t("model.picker.searchStarred") : showsFirstTab ? t("model.picker.searchIn", { name: firstTab.label }) : group ? t("model.picker.searchIn", { name: group.provider }) : t("model.search");
 
   return (
     <div data-model-picker-face className="flex min-h-0 flex-1 flex-col text-[13px] leading-[18px] text-ink touch:text-[14px] touch:leading-5">
       <div role="tablist" aria-label={t("model.picker.tabs")} onKeyDown={onTabKey} className="flex h-10 shrink-0 items-center gap-0.5 px-1.5 pt-1.5 touch:h-[46px]">
         {tabButton(STARRED_TAB, t("model.picker.starred"), <Star size={16} fill={tab === STARRED_TAB && !searching ? "currentColor" : "none"} aria-hidden="true" />)}
         <div ref={tabStrip} role="presentation" className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [scrollbar-width:none]">
+          {firstTab && tabButton(firstTab.id, firstTab.label, firstTab.mark)}
           {tabs.tabs.map((one) => {
             const shown = accountOf(one);
             return tabButton(one.id, sharedTabNames.has(shown.provider) ? shown.label : shown.provider, <InstanceProviderMark instance={shown.instance} size={16} />);
@@ -362,7 +376,7 @@ export function ModelPickerFace(props: ModelPickerFaceProps) {
             {t("model.picker.signIn")}
           </button>
         )}
-        {tabs.hits && <span role="status" className="sr-only">{t("model.results", { count: tabs.hits.length })}</span>}
+        {tabs.hits && <span role="status" className="sr-only">{t("model.results", { count: hitCount })}</span>}
       </div>
 
       {!tabs.hits && !accountsOpen && props.ownRows && props.ownRows.length > 0 && (
@@ -370,7 +384,7 @@ export function ModelPickerFace(props: ModelPickerFaceProps) {
           {props.ownRows.map((own) => (
             <button key={own.id} type="button" data-menu-row data-picker-own-row={own.id} aria-pressed={own.picked} tabIndex={-1} title={own.title} onClick={own.onPick}
               className={cn(SIMPLE_MENU_ROW, PICKED_ROW, "min-h-8")}>
-              <Gutter>{own.avatar && <BotAvatar bot={props.bot} size={16} state="happy" animated={false} label="" />}</Gutter>
+              <Gutter>{own.avatar && props.bot && <BotAvatar bot={props.bot} size={16} state="happy" animated={false} label="" />}</Gutter>
               <RowLines label={own.label}>
                 {own.meta && <span className={SIMPLE_MENU_META}>{own.meta}</span>}
               </RowLines>
@@ -382,7 +396,7 @@ export function ModelPickerFace(props: ModelPickerFaceProps) {
 
       <div ref={list} id={`${idPrefix}-list`} role="tabpanel" aria-labelledby={searching ? undefined : `${idPrefix}-tab-${tab}`} data-picker-list data-more-below={moreBelow || undefined} onScroll={measure}
         className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain px-1.5 pb-1.5 data-more-below:[mask-image:linear-gradient(#000_calc(100%-30px),transparent)]">
-        {tabs.hits ? (tabs.hits.length > 0 ? tabs.hits.map(starredRow) : (
+        {tabs.hits ? (hitCount > 0 ? <>{firstTab && firstTab.hits > 0 && firstTab.list}{tabs.hits.map(starredRow)}</> : (
           <Quiet title={t("model.picker.noMatch", { query: tabs.query })}
             body={tabs.tabs.length === 1 ? t("model.picker.searchedOne", { name: accountOf(tabs.tabs[0]!).provider }) : tabs.tabs.length > 1 ? t("model.picker.searchedAll", { count: tabs.tabs.length }) : undefined} />
         )) : accountsOpen && ai && group ? (
@@ -408,12 +422,15 @@ export function ModelPickerFace(props: ModelPickerFaceProps) {
               </button>
             )}
           </>
-        ) : (
+        ) : showsFirstTab ? firstTab.list : (
           <>
-            {group && props.aiHeading && (
+            {group && heading && (
               <>
-                <div className={MENU_LABEL}>{group.label}</div>
-                {props.aiHeading(group).note && <p className={cn(MENU_NOTE, "pt-0")}>{props.aiHeading(group).note}</p>}
+                <div className={MENU_LABEL}>
+                  <span className={cn("min-w-0 truncate", heading.beside && "flex-1")}>{group.label}</span>
+                  {heading.beside && <span className="shrink-0 font-normal">{heading.beside}</span>}
+                </div>
+                {heading.note && <p className={cn(MENU_NOTE, "pt-0")}>{heading.note}</p>}
               </>
             )}
             {group ? <AiList group={group} props={props} /> : (

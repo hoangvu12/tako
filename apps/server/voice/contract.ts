@@ -1,5 +1,9 @@
+import type { KeyedService, PresetNeed, SpeakingId } from "../../../packages/shared/voice-presets.ts";
 import type { KeyVerdict, ModelUse, PauseStep, RefusedModel, Speed, SpeedChoice, Voice, VoiceModel, VoiceServiceId } from "../../../packages/shared/voice-services.ts";
+import type { VoiceListId } from "../../../packages/shared/wire.ts";
+import type { FailedThinker } from "../../../packages/shared/live-call-wire.ts";
 import type { TypedInChat } from "./typed-in-chat.ts";
+import type { Wishes } from "./wishes.ts";
 
 export type { KeyVerdict, PauseStep, Speed, SpeedChoice, Voice, VoiceServiceId };
 
@@ -7,6 +11,8 @@ export type Picks = Readonly<Partial<Record<ModelUse, string>>>;
 
 export interface ListedModel extends VoiceModel {
   languages?: readonly string[];
+  /** Only a model that speaks; left out where it takes no speed. */
+  speeds?: SpeedChoice;
 }
 
 export interface ModelShelf {
@@ -15,9 +21,27 @@ export interface ModelShelf {
   lastReadOrAsIs(id: string, key: string): ListedModel | undefined;
 }
 
-/** A service that holds a spoken conversation. One adapter per service; nothing outside it knows the service's messages. */
-export interface CallService {
+interface NamedByItsService {
   readonly id: VoiceServiceId;
+  /** Where its voices are not the service's own list for calls. */
+  readonly voiceList?: VoiceListId;
+}
+
+/** A call of separate parts that speaks with a voice on this computer. */
+interface SpeakingOnThisComputer {
+  readonly id: Extract<SpeakingId, "local">;
+  readonly voiceList: VoiceListId;
+}
+
+export type KeyedCallService = WhatACallServiceDoes & NamedByItsService;
+/** A service that holds a spoken conversation. One adapter per service; nothing outside it knows the service's messages. */
+export type CallService = KeyedCallService | (WhatACallServiceDoes & SpeakingOnThisComputer);
+
+interface WhatACallServiceDoes {
+  /** What speaks for "", where that is not the first of its voices; null: the voice set in the person's agent. */
+  readonly usualVoice?: string | null;
+  /** A voice or speed picked during a call is heard in that call. */
+  readonly takesPicksInCall?: true;
   /** "relay": sound passes through the home server. "direct": the page sends it to the service itself. */
   readonly sound: "relay" | "direct";
   /** "exact": reads the given line word for word. "own-words": is told what to report and phrases it. */
@@ -68,10 +92,12 @@ export interface CallLine {
   typedInChat(typed: TypedInChat): void;
   /** For the voice to know, not to say. A result has room kept for it where a service limits what a voice can hold. */
   note(text: string, about?: "result"): void;
+  keepTo(wishes: Wishes | null): void;
   /** The person cut this turn off: the page's count of what was played, and the words in it. */
   heard(turnId: string, ms: number, words: string): void;
-  change(patch: { voice?: string; speed?: Speed; language?: string }): "now" | "next-call";
-  close(): void;
+  change(patch: { voice?: string; speed?: Speed }): void;
+  /** Resolves once nothing of the call runs any more. */
+  close(): void | Promise<void>;
 }
 
 export interface SayUpdate {
@@ -83,7 +109,7 @@ export interface SayUpdate {
   kind: "result" | "question" | "approval" | "line";
   /** The whole message, clamped; for "own-words". */
   full: string;
-  /** At most two sentences; for "exact". */
+  /** The short version; for "exact". */
   gist: string;
   when: "at-a-pause" | "now";
 }
@@ -96,28 +122,33 @@ export type ServiceEvent =
   | { type: "person-started" }
   | { type: "person-stopped" }
   /** `text` is the whole turn so far, here and in `voice-words`. `overVoice`: what is new in it was said while the voice could
-   * be heard, so it may be the voice's own echo; only from a "direct" service, whose `sound` never comes. */
+   * be heard, so it may be the voice's own echo; for a service whose words come long after, or whose `sound` never does. */
   | { type: "person-words"; turnId: string; text: string; final: boolean; overVoice?: boolean }
   | { type: "voice-words"; turnId: string; text: string; final: boolean }
   | { type: "voice-stopped"; turnId: string }
   /** The voice began this turn after it was asked to say these results. */
   | { type: "told"; turnId: string; resultIds: readonly string[] }
-  /** The voice was asked to say these results, and that turn passed without a word. */
-  | { type: "untold"; resultIds: readonly string[] }
+  /** The voice was asked to say these results, and that turn passed without a word, or the person began to speak before it (`isInterrupted`). */
+  | { type: "untold"; resultIds: readonly string[]; isInterrupted: boolean }
   | { type: "cut-off"; turnId: string; heardMs?: number; heardText?: string }
   | { type: "job"; jobId: string; writtenTask?: string }
   | { type: "look-up"; lookUpId: string; name: string; args: unknown }
+  | { type: "wishes"; wishesId: string; wishes: Wishes | null }
   | { type: "silence"; silenceId: string; answersTurn?: string }
   | { type: "hang-up-asked" }
   /** `detail` is for logs only and holds no key, address or spoken words. */
-  | { type: "closed"; why: CloseReason; seconds?: number; detail?: string; refusedModel?: RefusedModel };
+  | { type: "closed"; why: CloseReason; seconds?: number; detail?: string; failedService?: KeyedService; failedThinker?: FailedThinker; need?: PresetNeed; refusedModel?: RefusedModel };
+
+interface RefusedBecause { failedService?: KeyedService; failedThinker?: FailedThinker; need?: PresetNeed }
 
 export class CallRefused extends Error {
   readonly why: Exclude<CloseReason, "done">;
-  constructor(why: Exclude<CloseReason, "done">, detail: string) {
+  readonly because: RefusedBecause;
+  constructor(why: Exclude<CloseReason, "done">, detail: string, because: RefusedBecause = {}) {
     super(detail);
     this.name = "CallRefused";
     this.why = why;
+    this.because = because;
   }
 }
 

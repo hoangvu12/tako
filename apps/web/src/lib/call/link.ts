@@ -1,8 +1,10 @@
 import { useSyncExternalStore } from "react";
 
 import type { CallStart, CallStartRefusal, CallTrouble } from "../../../../../packages/shared/voice-call";
-import type { RefusedModel, VoiceServiceId } from "../../../../../packages/shared/voice-services";
-import type { LiveCallState, LiveClient } from "../../../../../packages/shared/wire";
+import type { PresetNeed } from "../../../../../packages/shared/voice-presets";
+import type { RefusedModel } from "../../../../../packages/shared/voice-services";
+import type { LiveCallState, LiveClient, VoiceListId } from "../../../../../packages/shared/wire";
+import type { Bot } from "@/state/store";
 import { api, ApiError } from "@/state/api";
 import { endCall, startCall } from "../call";
 import { playEnded, playMuted, startRinging, stopRinging } from "./call-sounds";
@@ -10,20 +12,32 @@ import { SOUND_PATHS } from "./sound-paths";
 
 export type { CallTrouble };
 
-export type CallPhase = "connecting" | "quiet" | "person" | "bot" | "your-turn" | "ending" | "trouble" | "paused";
+export type CallPhase = "connecting" | "quiet" | "person" | "bot" | "ending" | "trouble" | "paused";
 
 export interface CallTarget {
   botId: string;
   threadId: string;
 }
 
+export interface PickedInCall { voices?: Bot["voices"]; speed?: number; language?: string }
+
+export const waitsForNextCall = ({ callId, picksFrom }: Pick<CallView, "callId" | "picksFrom">, { voices, speed, language }: PickedInCall): boolean =>
+  callId !== undefined && (language !== undefined || (speed !== undefined && !picksFrom) || (voices !== undefined && !(picksFrom && picksFrom in voices)));
+
 export interface CallView extends CallTarget {
   callId?: string;
-  service?: VoiceServiceId;
+  service?: LiveCallState["service"];
+  presetName?: string;
+  picksFrom?: VoiceListId;
+  /** A pick made during this call is heard from the next one on. */
+  pickWaits?: true;
   phase: CallPhase;
   trouble?: CallTrouble;
   serviceLineLost?: boolean;
   refusedLanguage?: string;
+  failedService?: CallStartRefusal["failedService"];
+  failedThinker?: CallStartRefusal["failedThinker"];
+  need?: PresetNeed;
   refusedModel?: RefusedModel;
   device?: string;
   startedAt?: number;
@@ -43,7 +57,7 @@ export interface CallLink {
   subscribe(changed: () => void): () => void;
   levels(): { person: number; bot: number };
   mute(on: boolean): void;
-  change(patch: { voice?: string; speed?: number; language?: string }): void;
+  change(picked: PickedInCall): void;
   retry(): void;
   pause(): void;
   resume(): void;
@@ -53,7 +67,7 @@ export interface CallLink {
 export interface CallHost {
   readonly target: CallTarget;
   start(offer?: string): Promise<CallStart>;
-  phase(phase: "quiet" | "person" | "bot" | "your-turn"): void;
+  phase(phase: "quiet" | "person" | "bot"): void;
   words(turn: CallViewTurn): void;
   ended(trouble?: CallTrouble, details?: TroubleDetails): void;
 }
@@ -66,8 +80,8 @@ export interface SoundPath {
 
 export type OpenSound = (host: CallHost, started: CallStart) => Promise<SoundPath>;
 
-type TroubleDetails = Pick<CallView, "service" | "serviceLineLost" | "refusedLanguage" | "refusedModel" | "device">;
-const NO_TROUBLE: Partial<CallView> = { trouble: undefined, serviceLineLost: undefined, refusedLanguage: undefined, refusedModel: undefined, device: undefined };
+type TroubleDetails = Pick<CallView, "service" | "serviceLineLost" | "refusedLanguage" | "refusedModel" | "failedService" | "failedThinker" | "need" | "device">;
+const NO_TROUBLE: Partial<CallView> = { trouble: undefined, serviceLineLost: undefined, refusedLanguage: undefined, refusedModel: undefined, failedService: undefined, failedThinker: undefined, need: undefined, device: undefined };
 
 export class CallFailed extends Error {
   constructor(readonly trouble: CallTrouble, readonly details: TroubleDetails = {}) {
@@ -117,8 +131,8 @@ async function askToStart(target: CallTarget, held: string | undefined, offer?: 
     return await api<CallStart>("/api/voice/call/start", { method: "POST", body: JSON.stringify({ ...target, client: client(), ...(held ? { callId: held } : {}), ...(offer ? { offer } : {}) }), timeoutMs: START_MS });
   } catch (error) {
     if (!(error instanceof ApiError)) throw new CallFailed("network");
-    const { trouble, language, service, refusedModel, device } = (error.body ?? {}) as Partial<CallStartRefusal>;
-    throw new CallFailed(trouble ?? troubleWithoutReason(error), { service, refusedLanguage: language, refusedModel, device });
+    const { trouble, language, service, refusedModel, failedService, failedThinker, need, device } = (error.body ?? {}) as Partial<CallStartRefusal>;
+    throw new CallFailed(trouble ?? troubleWithoutReason(error), { service, refusedLanguage: language, refusedModel, failedService, failedThinker, need, device });
   }
 }
 
@@ -195,7 +209,7 @@ export function openCall(target: CallTarget): CallLink {
           heldAt = 0;
           set({ turns: [], startedAt: undefined });
         }
-        set({ callId: answer.call.callId, service: answer.call.service });
+        set({ callId: answer.call.callId, service: answer.call.service, presetName: answer.call.presetName, picksFrom: answer.call.picksFrom, pickWaits: undefined });
         return answer;
       },
       phase: (phase) => { if (live() && view.phase !== phase) set({ phase }); },
@@ -220,6 +234,7 @@ export function openCall(target: CallTarget): CallLink {
       heldAt = 0;
     } catch (error) {
       if (!live()) return;
+      if (!(error instanceof CallFailed)) console.warn("call: could not start", error);
       const failed = error instanceof CallFailed ? error : new CallFailed("app-failed");
       if (view.callId && !COMES_BACK.has(failed.trouble)) {
         void endOnServer(view.callId);
@@ -251,9 +266,11 @@ export function openCall(target: CallTarget): CallLink {
       playMuted(muted);
       set({ muted });
     },
-    change: ({ voice, speed, language }) => {
+    change: (picked) => {
+      const { voices, speed, language } = picked;
+      if (waitsForNextCall(view, picked)) set({ pickWaits: true });
       const patch = {
-        ...(voice !== undefined && view.service ? { voices: { [view.service]: voice } } : {}),
+        ...(voices ? { voices } : {}),
         ...(speed !== undefined ? { voiceSpeed: String(speed) } : {}),
         ...(language !== undefined ? { voiceLanguage: language } : {}),
       };

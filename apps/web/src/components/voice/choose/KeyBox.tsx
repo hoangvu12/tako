@@ -67,20 +67,23 @@ const HIDDEN_KEY = "font-mono text-[13px] leading-[18px] tracking-[0.12em] text-
 
 const FIELD = "flex h-9 min-w-0 flex-1 items-center gap-2.5 rounded-[10px] bg-app px-3 text-ink-secondary has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-1 has-[:focus-visible]:outline-focus";
 
-export function KeyForm({ id, entry, action, busyAction, autoFocus, buttonClassName, children }: {
+export function KeyForm({ id, entry, action, busyAction, autoFocus, buttonClassName, className, fieldClassName, inTheField, children }: {
   id: KeyedServiceId;
   entry: KeyEntry;
   action: string;
   busyAction: string;
   autoFocus?: boolean;
   buttonClassName?: string;
+  className?: string;
+  fieldClassName?: string;
+  inTheField?: ReactNode;
   children?: ReactNode;
 }) {
   const field = useId();
   const label = t("voice.key.paste", { service: serviceName(id) });
   return (
-    <form data-voice-key={id} className="flex h-9 w-full min-w-0 items-center gap-2" onSubmit={(event) => { event.preventDefault(); if (entry.draft.trim()) entry.submit(); else document.getElementById(field)?.focus(); }}>
-      <label htmlFor={field} className={cn(FIELD, entry.refusedByService && "outline-2 -outline-offset-1 outline-danger")}>
+    <form data-voice-key={id} className={cn("flex h-9 w-full min-w-0 items-center gap-2", className)} onSubmit={(event) => { event.preventDefault(); if (entry.draft.trim()) entry.submit(); else document.getElementById(field)?.focus(); }}>
+      <label htmlFor={field} className={cn(FIELD, fieldClassName, entry.refusedByService && "outline-2 -outline-offset-1 outline-danger")}>
         <KeyRound size={14} aria-hidden="true" className="shrink-0" />
         <span className="relative flex h-full min-w-0 flex-1">
           <input
@@ -105,6 +108,7 @@ export function KeyForm({ id, entry, action, busyAction, autoFocus, buttonClassN
             </span>
           )}
         </span>
+        {inTheField}
       </label>
       <button type="submit" data-voice-key-save="" disabled={entry.checking} aria-busy={entry.checking || undefined}
         className={cn("ui-button ui-button-pill ui-button-primary h-9 shrink-0", buttonClassName)}>
@@ -127,13 +131,13 @@ export function SavedKey({ last4, className }: { last4?: string; className?: str
   );
 }
 
-export function GetKeyLink({ id, className }: { id: KeyedServiceId; className?: string }) {
+export function GetKeyLink({ id, className, namesTheService = true }: { id: KeyedServiceId; className?: string; namesTheService?: boolean }) {
   const url = keyUrl(id);
   if (!url) return null;
   return (
     <button type="button" onClick={() => void openExternalLink(url)}
       className={cn("inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded text-[13px] leading-[18px] text-accent-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus", className)}>
-      {t("voice.settings.key.getFrom", { service: serviceName(id) })}
+      {namesTheService ? t("voice.settings.key.getFrom", { service: serviceName(id) }) : t("settings.voice.getKey")}
       <ExternalLink size={12} aria-hidden="true" />
     </button>
   );

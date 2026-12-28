@@ -45,7 +45,7 @@ describe("Gemini speech", () => {
     expect(await listVoices(missing)).toEqual([]);
     expect(JSON.stringify(describeVoice(cfg))).not.toContain("private-gemini-key");
     expect(describeVoice(cfg)).toMatchObject({ configured: true, ready: true, model: "gemini-3.8-flash-lite-tts" });
-    expect(await listVoices(cfg)).toEqual(expect.arrayContaining([{ id: "Puck", label: "Puck" }, { id: "Kore", label: "Kore" }]));
+    expect(await listVoices(cfg)).toEqual(expect.arrayContaining([{ id: "Puck", label: "Puck", description: "Upbeat" }, { id: "Kore", label: "Kore", description: "Firm" }]));
   });
 
   it("uses the documented Interactions contract and honors the bot voice and selected model", async () => {

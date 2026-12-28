@@ -1,168 +1,201 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import type { Voice, VoiceServiceId, VoiceServiceStatus } from "../../../../../../packages/shared/voice-services";
-import { ChevronDown, CircleAlert, CircleCheck } from "../../../icons";
+import type { PresetParts, VoiceParts, VoicePresets, WirePreset } from "../../../../../../packages/shared/voice-presets";
+import type { VoiceServiceStatus } from "../../../../../../packages/shared/voice-services";
+import { CircleAlert, CircleCheck, SlidersHorizontal } from "../../../icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import { friendlyError } from "@/lib/plain-error";
+import { dropDraft, draftOnTheWire, nameDraft, saveDraft, useDraft, type Draft } from "../presets/draft";
+import type { MixOnTheWire } from "../presets/HearsRow";
+import { BUTTON_BESIDE_A_PILL, DownloadsWithThePagesOwnButton, PartsInColumns } from "../presets/PartRow";
+import { SaveOrDiscard, UnsavedName } from "../presets/PresetName";
+import { changeableRows, changesToABuiltIn, changesToTheUnsaved, partRows } from "../presets/PresetPage";
+import { nameOf, serviceOf } from "../presets/presets";
 import { GetKeyLink, KeyForm, SavedKey, useKeyEntry } from "./KeyBox";
-import { ServiceLogo } from "./ServiceLogo";
-import { cancelLocalVoice, downloadedSoFar, downloadLocalVoice, downloadSize, removeLocalVoice, serviceName, type CallChoice, type LocalVoice } from "./services";
+import { Warning } from "./ModelRow";
 import { moveBetweenRadios } from "./radio-keys";
-import { VoiceGrid } from "./VoiceGrid";
+import { ServiceLogo } from "./ServiceLogo";
+import { downloadSize, serviceName, useVoiceSettings, type KeyedServiceId } from "./services";
 
-const LINE = "flex h-9 basis-full items-center gap-2 text-[13px] leading-[18px]";
-const ROW_BUTTON = "ui-button ui-button-pill h-9 w-[108px] shrink-0";
-const PANEL = "rounded-[22px] bg-[color-mix(in_srgb,var(--color-ink)_6%,var(--color-app))] p-3 shadow-[0_0_0_1px_var(--color-edge),0_18px_44px_-16px_#000e]";
-const OPEN_ROWS_FIT = 6;
+const LINE = "flex min-h-9 min-w-0 basis-full items-center gap-2 text-[13px] leading-[18px] max-sm:flex-wrap";
+const TAG = "shrink-0 whitespace-nowrap rounded-full bg-ink/[0.06] px-1.5 text-[11px] font-medium leading-4 text-ink-secondary";
+const CIRCLE = "size-4 shrink-0 rounded-full";
+const circle = (on: boolean) => cn(CIRCLE, on ? "shadow-[inset_0_0_0_5px_var(--color-ink)]" : "shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--color-ink)_40%,transparent)]");
+const FOCUS = "outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
 
-function KeyLines({ service, voice, pickerOpen, onPicker }: {
-  service: VoiceServiceStatus & { id: VoiceServiceId };
-  voice: Voice | undefined;
-  pickerOpen: boolean;
-  onPicker: () => void;
-}) {
+type Keyed = VoiceServiceStatus & { id: KeyedServiceId };
+
+export interface SetupRow { preset: WirePreset; isBuiltIn: boolean }
+
+function servicesWithAKey(parts: PresetParts): KeyedServiceId[] {
+  const from = "live" in parts ? [parts.live] : [parts.hears.from, parts.speaks.from];
+  return [...new Set(from)].filter((id): id is KeyedServiceId => id !== "local" && id !== "own-server");
+}
+
+function KeyLine({ service, saysWhose }: { service: Keyed; saysWhose: boolean }) {
   const [changing, setChanging] = useState(false);
   const entry = useKeyEntry(service.id, () => setChanging(false));
-  const name = serviceName(service.id);
-  if (service.configured && !changing) {
-    return (
-      <>
-        <div className={LINE}>
-          <div className="flex h-9 min-w-0 flex-1 items-center gap-2.5 rounded-[10px] bg-app px-3">
-            <SavedKey last4={service.last4} className="flex-1" />
-            <span className="flex shrink-0 items-center gap-1.5 text-success"><CircleCheck size={13} fill="currentColor" aria-hidden="true" />{t("voice.key.works")}</span>
-          </div>
-          <button type="button" className={ROW_BUTTON} onClick={() => setChanging(true)}>{t("voice.key.change")}</button>
-        </div>
-        <div className={cn(LINE, "justify-between")}>
-          <span className="text-ink-secondary">{t("voice.bot.voice")}</span>
-          {voice && (
-            <button type="button" data-voice-open="" aria-expanded={pickerOpen} onClick={onPicker}
-              className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full bg-ink/8 ps-3 pe-2.5 text-ink outline-none hover:bg-ink/12 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus aria-expanded:bg-ink/16">
-              {voice.name}<ChevronDown size={12} aria-hidden="true" className="text-ink-secondary" />
-            </button>
-          )}
-        </div>
-      </>
-    );
-  }
-  return (
-    <>
-      <div className={LINE}>
-        <KeyForm id={service.id} entry={entry} action={t("voice.key.check")} busyAction={t("voice.key.checking")} buttonClassName="w-[108px]" autoFocus={changing} />
-      </div>
-      <div className={cn(LINE, "justify-between")}>
-        {entry.problem
-          ? <span role="alert" className="flex min-w-0 items-center gap-1.5 text-danger"><CircleAlert size={13} fill="currentColor" aria-hidden="true" className="shrink-0" /><span className="truncate">{entry.problem}</span></span>
-          : <span role="status" className="text-ink-secondary">{entry.checking ? t("voice.key.asking", { service: name }) : ""}</span>}
-        <GetKeyLink id={service.id} />
-      </div>
-    </>
-  );
-}
-
-export function LocalLines({ local }: { local: LocalVoice }) {
-  const [failed, setFailed] = useState(false);
-  const act = (run: () => Promise<void>) => () => { setFailed(false); void run().catch(() => setFailed(true)); };
-  const { model } = local;
-  const size = downloadSize(local.size);
-  let top: ReactNode;
-  if ("received" in model) {
-    top = (
-      <>
-        <div role="progressbar" aria-valuemin={0} aria-valuemax={model.total} aria-valuenow={model.received} aria-label={t("voice.local.name")} className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-ink/10">
-          <span className="block h-full rounded-full bg-ink" style={{ width: `${model.total ? (model.received / model.total) * 100 : 0}%` }} />
-        </div>
-        <span className="shrink-0 ps-1 pe-1 tabular-nums text-ink-secondary">{downloadedSoFar(model.received, local.size)}</span>
-        {model.phase === "downloading"
-          ? <button type="button" className={ROW_BUTTON} onClick={act(cancelLocalVoice)}>{t("voice.key.cancel")}</button>
-          : (
-            <>
-              <button type="button" data-voice-local-clear="" className={ROW_BUTTON} onClick={act(cancelLocalVoice)}>{t("voice.local.remove")}</button>
-              <button type="button" data-voice-download="" className={cn(ROW_BUTTON, "ui-button-primary")} onClick={act(downloadLocalVoice)}>{t("voice.local.download")}</button>
-            </>
-          )}
-      </>
-    );
-  } else if (model.phase === "ready") {
-    top = (
-      <>
-        <span className="flex min-w-0 flex-1 items-center gap-2.5 text-ink-secondary">
-          <span className="flex shrink-0 items-center gap-1.5 text-success"><CircleCheck size={13} fill="currentColor" aria-hidden="true" />{t("voice.local.downloaded")}</span>
-          <span className="truncate">{t("voice.local.space", { size })}</span>
-        </span>
-        <button type="button" className={ROW_BUTTON} onClick={act(removeLocalVoice)}>{t("voice.local.remove")}</button>
-      </>
-    );
-  } else {
-    top = (
-      <>
-        <span role={failed ? "alert" : undefined} className={cn("min-w-0 flex-1 truncate", failed ? "text-danger" : "text-ink-secondary")}>
-          {failed ? t("voice.local.failed") : t("voice.local.about", { size })}
-        </span>
-        <button type="button" data-voice-download="" className={cn(ROW_BUTTON, "ui-button-primary")} onClick={act(downloadLocalVoice)}>{t("voice.local.download")}</button>
-      </>
-    );
-  }
-  return (
-    <>
-      <div className={LINE}>{top}</div>
-      <div className={cn(LINE, "text-ink-secondary")}>{t("voice.local.limits")}</div>
-    </>
-  );
-}
-
-export function SetupList({ services, local, picked, onPick, pickedServiceVoices, voice, onVoice }: {
-  services: ReadonlyArray<VoiceServiceStatus & { id: VoiceServiceId }>;
-  local: LocalVoice | null;
-  picked: CallChoice;
-  onPick: (id: CallChoice) => void;
-  pickedServiceVoices: readonly Voice[];
-  voice: string;
-  onVoice: (voice: Voice) => void;
-}) {
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const wrap = useRef<HTMLDivElement>(null);
-  useEffect(() => { setPickerOpen(false); }, [picked]);
+  const line = useRef<HTMLDivElement>(null);
+  const hasItsKey = service.configured && !changing;
+  const hadItsKey = useRef(hasItsKey);
   useEffect(() => {
-    if (!pickerOpen) return;
-    const away = (event: PointerEvent) => { if (!wrap.current?.querySelector("[data-voice-panel]")?.contains(event.target as Node) && !(event.target as Element).closest?.("[data-voice-open]")) setPickerOpen(false); };
-    const key = (event: KeyboardEvent) => { if (event.key === "Escape") { event.stopPropagation(); setPickerOpen(false); } };
-    document.addEventListener("pointerdown", away);
-    document.addEventListener("keydown", key, true);
-    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", key, true); };
-  }, [pickerOpen]);
-  const rows: CallChoice[] = [...services.map(({ id }) => id), ...(local?.available ? ["local" as const] : [])];
-  const inUse = pickedServiceVoices.find(({ id }) => id === voice) ?? pickedServiceVoices[0];
-  return (
-    <div ref={wrap} className="relative w-full text-start">
-      <div role="radiogroup" aria-label={t("voice.setup.title")} data-voice-setup-list="" onKeyDown={moveBetweenRadios}
-        className={cn("flex h-[362px] flex-col overflow-y-auto rounded-2xl bg-ink/[0.045] p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
-          rows.length > OPEN_ROWS_FIT && "[mask-image:linear-gradient(to_bottom,black_calc(100%-36px),transparent)]")}>
-        {rows.map((id) => {
-          const on = id === picked;
-          const service = services.find((one) => one.id === id);
-          return (
-            <div key={id} data-voice-service={id} data-picked={on ? "" : undefined}
-              className={cn("relative flex min-h-11 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-3", on ? "bg-ink/6 pb-2.5" : "hover:bg-ink/3")}>
-              <ServiceLogo id={id} />
-              <button type="button" role="radio" aria-checked={on} onClick={() => onPick(id)}
-                className={cn("flex-1 cursor-pointer text-start text-[14px] font-medium leading-[44px] text-ink outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus", !on && "after:absolute after:inset-0 after:rounded-xl")}>
-                {serviceName(id)}
-              </button>
-              <span aria-hidden="true" className={cn("size-4 shrink-0 rounded-full", on ? "shadow-[inset_0_0_0_5px_var(--color-ink)]" : "shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--color-ink)_40%,transparent)]")} />
-              {on && (id === "local"
-                ? local && <LocalLines local={local} />
-                : service && <KeyLines key={id} service={service} voice={inUse} pickerOpen={pickerOpen} onPicker={() => setPickerOpen((open) => !open)} />)}
-            </div>
-          );
-        })}
+    if (hasItsKey && !hadItsKey.current) line.current?.querySelector("button")?.focus();
+    hadItsKey.current = hasItsKey;
+  }, [hasItsKey]);
+  const whose = saysWhose && <span data-voice-setup-key-of="" className="flex w-[108px] shrink-0 items-center gap-1.5 truncate text-ink-secondary max-sm:basis-full"><ServiceLogo id={service.id} size={14} />{serviceName(service.id)}</span>;
+  if (hasItsKey) {
+    return (
+      <div ref={line} data-voice-setup-key={service.id} className={LINE}>
+        {whose}
+        <div className="flex h-9 min-w-0 flex-1 items-center gap-2.5 rounded-[10px] bg-app px-3 max-sm:basis-full">
+          <SavedKey last4={service.last4} className="flex-1" />
+          <span className="flex shrink-0 items-center gap-1.5 text-success"><CircleCheck size={13} fill="currentColor" aria-hidden="true" />{t("voice.key.works")}</span>
+        </div>
+        <button type="button" data-voice-key-change="" className={cn(BUTTON_BESIDE_A_PILL, "w-[108px] max-sm:ms-auto")} onClick={() => setChanging(true)}>{t("voice.key.change")}</button>
       </div>
-      {pickerOpen && (
-        <div data-voice-panel="" className={cn(PANEL, "absolute top-0 z-10 w-[420px] start-[calc(100%+12px)] max-[1360px]:start-0 max-[1360px]:w-full")}>
-          <VoiceGrid voices={pickedServiceVoices} value={inUse?.id ?? ""} columns={2} height={338} onPick={onVoice} />
+    );
+  }
+  return (
+    <>
+      <div ref={line} data-voice-setup-key={service.id} className={LINE}>
+        {whose}
+        <KeyForm id={service.id} entry={entry} action={t("voice.key.check")} busyAction={t("voice.key.checking")} buttonClassName={cn(BUTTON_BESIDE_A_PILL, "w-[108px] max-sm:ms-auto")} className="max-sm:h-auto max-sm:flex-wrap" fieldClassName="max-sm:basis-full" autoFocus={changing}
+          inTheField={<GetKeyLink id={service.id} namesTheService={false} />} />
+      </div>
+      {entry.problem && (
+        <div role="alert" className={cn(LINE, "text-danger")}>
+          <CircleAlert size={13} fill="currentColor" aria-hidden="true" className="shrink-0" /><span className="min-w-0">{entry.problem}</span>
         </div>
       )}
+    </>
+  );
+}
+
+function Opened({ preset, isBuiltIn, draft, presets, offers, services }: {
+  preset: WirePreset;
+  isBuiltIn: boolean;
+  draft: Draft | null;
+  presets: VoicePresets;
+  offers: VoiceParts | null;
+  services: readonly VoiceServiceStatus[];
+}) {
+  const { save } = useVoiceSettings();
+  const asItIs = draft && offers ? draftOnTheWire(draft, presets, offers) : preset;
+  const keyFields = servicesWithAKey(asItIs.parts).flatMap((id) => services.filter((one): one is Keyed => one.id === id));
+  const shown: WirePreset = { ...asItIs, needs: asItIs.needs.filter((need) => need.kind !== "key" || !keyFields.some(({ id }) => id === need.service)) };
+  const itsOneService = isBuiltIn && !draft ? services.find((one) => one.id === serviceOf(preset)) : undefined;
+  const mix = "live" in preset.parts ? null : preset as MixOnTheWire;
+  const rows = draft && offers
+    ? changeableRows(shown as MixOnTheWire, offers, changesToTheUnsaved(offers, save), undefined, { thinksWas: draft.thinksWas })
+    : partRows(shown, offers, isBuiltIn && (itsOneService?.configured ?? false), undefined, isBuiltIn && mix && offers ? changesToABuiltIn(shown as MixOnTheWire, offers, save) : undefined);
+  return (
+    <>
+      {keyFields.map((service) => <KeyLine key={service.id} service={service} saysWhose={keyFields.length > 1} />)}
+      <div data-voice-setup-parts="" className="min-w-0 basis-full rounded-xl bg-app/70 p-1 [--row-x:12px] [&_[data-row-hint]]:overflow-visible [&_[data-row-hint]]:whitespace-normal">
+        <PartsInColumns><DownloadsWithThePagesOwnButton.Provider value>{rows}</DownloadsWithThePagesOwnButton.Provider></PartsInColumns>
+      </div>
+    </>
+  );
+}
+
+function Row({ row: { preset, isBuiltIn }, on, presets, offers, services, onPick, onSaved, onDiscarded }: {
+  row: SetupRow;
+  on: boolean;
+  presets: VoicePresets;
+  offers: VoiceParts | null;
+  services: readonly VoiceServiceStatus[];
+  onPick(): void;
+  onSaved(saved: WirePreset, madeFrom: string): void;
+  onDiscarded(): void;
+}) {
+  const draft = useDraft(preset.id);
+  const row = useRef<HTMLDivElement>(null);
+  const changeIsOpen = draft !== null;
+  useEffect(() => {
+    const list = row.current?.parentElement;
+    if (!on || !row.current || !list) return;
+    const its = row.current.getBoundingClientRect(), around = list.getBoundingClientRect();
+    if (its.top < around.top || its.bottom > around.bottom) list.scrollTop += its.top - around.top - 4;
+  }, [on, changeIsOpen]);
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const name = isBuiltIn ? nameOf(preset) : preset.name ?? "";
+  const toDownload = preset.needs.reduce((sum, need) => (need.kind === "download" ? sum + need.bytes : sum), 0);
+  const mark: ReactNode = isBuiltIn
+    ? <ServiceLogo id={serviceOf(preset)} />
+    : <span className="flex size-6 shrink-0 items-center justify-center text-ink-secondary"><SlidersHorizontal size={18} aria-hidden="true" /></span>;
+  const saveIt = async () => {
+    if (!draft) return;
+    setSaving(true);
+    setProblem(null);
+    try {
+      onSaved(await saveDraft(), draft.from);
+    } catch (cause) {
+      setProblem(friendlyError(cause));
+    } finally {
+      setSaving(false);
+    }
+  };
+  const heldHere = draft !== null && draft.triesToLeave > 0;
+  return (
+    <div ref={row} data-voice-preset={preset.id} data-voice-service={isBuiltIn ? serviceOf(preset) : undefined} data-picked={on ? "" : undefined} data-voice-leaving-held={heldHere ? "" : undefined}
+      className={cn("relative flex min-h-11 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-3 [transition:background-color_150ms_ease] motion-reduce:transition-none",
+        heldHere ? "bg-warning/[0.1] pb-2.5" : on ? "bg-ink/6 pb-2.5" : "hover:bg-ink/3")}>
+      {draft ? (
+        <>
+          <form data-voice-unsaved="" className="contents" onSubmit={(event) => { event.preventDefault(); if (draft.name.trim() && !saving) void saveIt(); }}>
+            {mark}
+            <span className="flex min-h-11 min-w-0 flex-1 items-center gap-2 max-sm:basis-[calc(100%-36px)]">
+              <UnsavedName name={draft.name} saving={saving} onName={nameDraft} className="-ms-[9px] text-[14px] font-medium leading-5 tracking-normal" />
+            </span>
+            <span className="flex shrink-0 items-center gap-2 max-sm:ms-auto"><SaveOrDiscard named={draft.name.trim() !== ""} saving={saving} onDiscard={() => { dropDraft(); onDiscarded(); }} /></span>
+          </form>
+          <button type="button" role="radio" aria-checked aria-label={draft.name} className={cn(circle(true), "cursor-default", FOCUS)} />
+        </>
+      ) : (
+        <>
+          {mark}
+          <button type="button" role="radio" aria-checked={on} onClick={onPick}
+            className={cn("flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-start text-[14px] font-medium leading-[44px] text-ink", FOCUS, !on && "after:absolute after:inset-0 after:rounded-xl")}>
+            <span className="min-w-0 truncate">{name}</span>
+            {"live" in preset.parts && <span className={TAG}>{t("voice.presets.liveTag")}</span>}
+          </button>
+          {toDownload > 0 && <span data-voice-download-size="" className="shrink-0 text-[13px] leading-[18px] tabular-nums text-ink-secondary">{downloadSize(toDownload)}</span>}
+          <span aria-hidden="true" className={circle(on)} />
+        </>
+      )}
+      {problem && <p className={cn(LINE, "m-0")}><Warning>{problem}</Warning></p>}
+      {on && <Opened preset={preset} isBuiltIn={isBuiltIn} draft={draft} presets={presets} offers={offers} services={services} />}
+    </div>
+  );
+}
+
+export function SetupList({ rows, presets, offers, services, picked, onPick, onSaved }: {
+  rows: readonly SetupRow[];
+  presets: VoicePresets | null;
+  offers: VoiceParts | null;
+  services: readonly VoiceServiceStatus[];
+  picked: string | null;
+  onPick(id: string): void;
+  onSaved(saved: WirePreset, madeFrom: string): void;
+}) {
+  const list = useRef<HTMLDivElement>(null);
+  const [takesFocus, setTakesFocus] = useState<string | null>(null);
+  useEffect(() => {
+    if (!takesFocus) return;
+    const radio = [...list.current?.querySelectorAll<HTMLElement>("[data-voice-preset]") ?? []].find((row) => row.dataset.voicePreset === takesFocus)?.querySelector<HTMLElement>('[role="radio"]');
+    if (!radio) return;
+    radio.focus();
+    setTakesFocus(null);
+  });
+  return (
+    <div ref={list} role="radiogroup" aria-label={t("voice.setup.title")} data-voice-setup-list="" onKeyDown={moveBetweenRadios}
+      className={cn("scroll-fade-list flex min-h-[96px] w-full flex-col overflow-y-auto rounded-2xl bg-ink/[0.045] p-1 text-start [scrollbar-width:thin]", !presets && "min-h-[272px]")}>
+      {presets && rows.map((row) => (
+        <Row key={row.preset.id} row={row} on={row.preset.id === picked} presets={presets} offers={offers} services={services} onPick={() => onPick(row.preset.id)}
+          onSaved={(saved, madeFrom) => { onSaved(saved, madeFrom); setTakesFocus(saved.id); }} onDiscarded={() => setTakesFocus(row.preset.id)} />
+      ))}
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { isMacPlatform } from "@/lib/keyboard-shortcuts";
 import { liveCallChord } from "@/lib/live-call-media";
+import { phoneApp } from "@/lib/store-app";
 import { ease } from "@/lib/voice-call/meter";
 import type { Bot } from "@/state/store";
 import { BotAvatar } from "../../Avatar";
@@ -71,10 +72,10 @@ export function CallBar({ bot, call, seat, foldingAway, nameShape, bubbleStyle, 
   const root = useRef<HTMLDivElement>(null);
   const face = useRef<HTMLDivElement>(null);
   const lean = useRef({ bob: 0, tilt: 0, last: 0 });
-  const clock = useCallClock(docked ? call.startedAt : undefined);
+  const showsClock = docked && !phoneApp();
+  const clock = useCallClock(showsClock ? call.startedAt : undefined);
   const isMac = isMacPlatform();
-  const botWorksInTurns = call.phase === "quiet" && !call.service;
-  const waiting = call.phase === "connecting" || call.phase === "ending" || botWorksInTurns;
+  const waiting = call.phase === "connecting" || call.phase === "ending";
   const muteLabel = call.muted ? t("call.live.unmute") : t("call.live.mute");
 
   const anyOpen = open.words || open.gear;
@@ -148,10 +149,10 @@ export function CallBar({ bot, call, seat, foldingAway, nameShape, bubbleStyle, 
           <div className={docked ? "flex min-w-0 flex-1 flex-wrap content-start items-center gap-x-1.5 self-stretch overflow-hidden" : "contents"}>
             <div data-call-line="" style={{ color: botColorOf(bot) }} className={cn("flex h-10 items-center overflow-hidden px-2", docked ? "min-w-0 max-w-[196px] flex-[1_1_0] justify-start" : "w-[166px] min-w-0 justify-center")}>
               {waiting
-                ? <span className="call-slide shrink-0" role="status" aria-label={t(botWorksInTurns ? "call.progress.working" : "call.live.connecting")} />
-                : <span className="flex shrink-0 text-ink" title={call.phase === "your-turn" ? t("call.yourTurn") : undefined}><VoiceCallWave source={sound} height={28} botColor={botColorOf(bot)} onFrame={onFrame} /></span>}
+                ? <span className="call-slide shrink-0" role="status" aria-label={t("call.live.connecting")} />
+                : <span className="flex shrink-0 text-ink"><VoiceCallWave source={sound} height={28} botColor={botColorOf(bot)} onFrame={onFrame} /></span>}
             </div>
-            {docked && <span data-call-clock="" className="flex h-6 shrink-0 items-center rounded-full bg-ink/[0.07] px-2 text-[12px] leading-4 tabular-nums text-ink-secondary">{clock ?? "0:00"}</span>}
+            {showsClock && <span data-call-clock="" className="flex h-6 shrink-0 items-center rounded-full bg-ink/[0.07] px-2 text-[12px] leading-4 tabular-nums text-ink-secondary">{clock ?? "0:00"}</span>}
           </div>
           <RoundButton label={t("call.gear.title")} look={open.gear ? "open" : "rest"} aria-expanded={open.gear} onClick={() => toggle("gear")}><Settings size={18} /></RoundButton>
           <RoundButton label={t("call.transcript")} look={open.words ? "open" : "rest"} aria-expanded={open.words} onClick={() => toggle("words")}><MessageSquare size={18} /></RoundButton>
@@ -170,7 +171,7 @@ function CallTray({ open, seat, label, className, children }: { open: boolean; s
   if (!motion.shown) return null;
   return (
     <div role="group" aria-label={label} data-call-tray=""
-      className={cn("call-tray absolute z-10 w-[412px] max-w-[calc(100vw-24px)] whitespace-normal rounded-[22px] text-ink", seat === "dock" ? "bottom-full right-0 mb-1.5" : "left-1/2 top-full mt-1.5 -translate-x-1/2", className, motion.className)} {...motion.exitProps}>
+      className={cn("call-tray absolute z-10 w-[412px] max-w-[calc(100vw-32px)] whitespace-normal rounded-[22px] text-ink", seat === "dock" ? "bottom-full right-0 mb-1.5" : "left-1/2 top-full mt-1.5 -translate-x-1/2", className, motion.className)} {...motion.exitProps}>
       {children}
     </div>
   );

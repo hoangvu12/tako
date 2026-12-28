@@ -1,8 +1,3 @@
 {
-  "reads": [
-    "apps/web/src/components/VoiceSettings.tsx",
-    "apps/web/src/components/voice/call/CallNotice.tsx",
-    "apps/web/src/components/voice/choose/services.ts",
-    "apps/web/src/lib/voice-call/session.ts"
-  ]
+  "reads": []
 }

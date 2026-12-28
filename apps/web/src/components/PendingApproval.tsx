@@ -18,7 +18,7 @@ import { yourComputerAsk } from "@/lib/your-computer";
 import { settingsTitle, settingWords } from "@/lib/settings-change";
 import { SettingRows, SettingsTitle } from "./SettingsChangeCard";
 import { askFirstLine } from "@/lib/ask-first";
-import { scriptQuestion, waitsAsEmail } from "@/lib/script-list";
+import { waitsAsEmail } from "@/lib/script-list";
 import { RUN_COMMAND_TOOL } from "../../../../packages/shared/ask-first";
 import { EmailProblemLine, PurchaseSummaryView } from "./ReviewCards";
 import { isDraftCard } from "./DraftCard";
@@ -77,21 +77,6 @@ export function openApproval(m: Message): Pending | undefined {
       held: m.card!.held,
       heldCode: m.card!.heldCode,
     } : undefined;
-}
-
-export function spokenApprovalPrompt(pending: Pending, requester: string): string {
-  const ask = yourComputerAsk(pending.message.card, requester);
-  const card = pending.message.card;
-  if (ask) return `${ask.line}. ${ask.detail}`;
-  if (card?.script) return scriptQuestion(card, requester);
-  if (card && titledCard(card)) return `${requester}: ${card.title} review the details and choose ${card.options[0]} or ${card.options[1] ?? "cancel"}.`;
-  const appLine = card && !outboundSummary(card) ? appActionLine(card) : undefined;
-  if (appLine) return t("approval.voice.app", { requester, action: lowerFirst(appLine) });
-  if (isProfileApproval(pending)) {
-    const title = pending.message.card?.title.trim() || t("approval.voice.defaultUpdateProfile");
-    return t("approval.voice.profile", { requester, title });
-  }
-  return t("approval.voice.command", { requester, tool: lowerFirst(toolLabel(pending.tool)), detail: pending.detail });
 }
 
 function label(pending: Pending): string {

@@ -14,7 +14,7 @@ describe("dictation in the isolated real browser", () => {
     const button = (label: string) => evaluate(`Boolean(document.querySelector('button[aria-label="${label}"]'))`);
     const sent = async () => (await runControlTako(["messages", "--url", info.url, "--bot", info.botId]) as { messages: Array<{ role: string; text?: string }> }).messages.filter(message => message.role === "user").map(message => message.text);
     await expect.poll(() => button("Dictate"), { timeout: 20_000 }).toBe(true);
-    await fetch(`${info.url}/api/voice/settings`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ dictationService: "deepgram" }) });
+    await fetch(`${info.url}/api/voice/settings`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ dictationHears: { from: "deepgram" } }) });
     await expect.poll(async () => { await ui("click", "--name", "Dictate"); return evaluate("Boolean(window.dictation.take())"); }).toBe(true);
     await evaluate("window.dictation.take().microphoneLive(); true");
     await expect.poll(() => button("Stop dictating")).toBe(true);

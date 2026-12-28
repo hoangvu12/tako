@@ -1,5 +1,5 @@
 import { MODEL_USES, type ModelUse, type VoiceModel, type VoiceModels } from "../../../packages/shared/voice-services.ts";
-import { CallRefused, type CallService, type ListedModel, type ModelShelf, type Picks, type VoiceServiceId } from "./contract.ts";
+import { CallRefused, type KeyedCallService, type ListedModel, type ModelShelf, type Picks, type VoiceServiceId } from "./contract.ts";
 import type { DictationService } from "./dictation/contract.ts";
 import { refusedBy } from "./service-socket.ts";
 
@@ -8,9 +8,11 @@ export type ListedButFailsCalls = Readonly<Record<string, { seenOn: string; what
 
 const LIST_ANSWER_MS = 10_000;
 
-export function datedShelf(recommended: VoiceModel, ...others: readonly VoiceModel[]): ModelShelf {
+export interface DatedShelf extends ModelShelf { models: readonly ListedModel[] }
+
+export function datedShelf(recommended: ListedModel, ...others: readonly ListedModel[]): DatedShelf {
   const models = [recommended, ...others];
-  return { recommended, read: async () => models, lastReadOrAsIs: (id) => models.find((model) => model.id === id) };
+  return { recommended, models, read: async () => models, lastReadOrAsIs: (id) => models.find((model) => model.id === id) };
 }
 
 export function liveShelf(recommended: ListedModel, list: (key: string, signal: AbortSignal) => Promise<readonly ListedModel[]>, failing: ListedButFailsCalls = {}): ModelShelf {
@@ -40,7 +42,7 @@ export function modelToUse(shelf: ModelShelf, picked: string | undefined, key: s
 }
 
 export interface Shelves {
-  services: readonly Pick<CallService, "id" | "models">[];
+  services: readonly Pick<KeyedCallService, "id" | "models">[];
   dictation: readonly Pick<DictationService, "id" | "models">[];
   key(id: VoiceServiceId): string;
   picks(id: VoiceServiceId): Picks;

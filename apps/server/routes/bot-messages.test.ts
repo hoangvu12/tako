@@ -17,7 +17,6 @@ import { acceptedSendMatch, sendFingerprint, SendSequencer } from "../send-idemp
 import { _queuedCount, drainSteeredMessages, queuedSteeredMessage, queueSteeredMessage } from "../steer-queue.ts";
 import { Store, type Message } from "../store.ts";
 import { typedWords } from "../typed-sends.ts";
-import { VOICE_CALL_NOTE } from "../local-voice/call-note.ts";
 import { createBotMessageRoutes, type BotMessageRouteDeps } from "./bot-messages.ts";
 import { dispatchRoutes } from "./table.ts";
 
@@ -555,31 +554,6 @@ describe("editing a line that was a reaction", () => {
   });
 });
 
-describe("POST /api/bots/:id/messages spoken on a voice call", () => {
-  it("marks the line as said on the call and tells the bot its reply is spoken", async () => {
-    const { threadId, state, post } = await fixture();
-    const sent = await post({ threadId, sendId: SEND, text: "what's on my calendar", voiceCall: { callId: "vc-abcdef123" } });
-    expect(sent.status, JSON.stringify(sent.body)).toBe(202);
-    expect(state.accepted.at(-1)).toMatchObject({ text: "what's on my calendar", via: "call", callId: "vc-abcdef123", app: { context: VOICE_CALL_NOTE } });
-  });
-
-  it("refuses a malformed call and a call on anything but a plain message", async () => {
-    const { threadId, state, post, show } = await fixture();
-    expect((await post({ threadId, text: "hi", voiceCall: { callId: "x" } })).status).toBe(400);
-    expect((await post({ threadId, text: "hi", voiceCall: "vc-abcdef123" })).status).toBe(400);
-    const pressed = await post({ threadId, sendId: SEND, text: "hi", voiceCall: { callId: "vc-abcdef123" }, widgetAction: { messageId: show("routineForm"), ref: "confirm", values: {} } });
-    expect(pressed.status).toBe(400);
-    expect(state.accepted).toEqual([]);
-  });
-
-  it("leaves a typed line unmarked", async () => {
-    const { threadId, state, post } = await fixture();
-    await post({ threadId, sendId: SEND, text: "typed" });
-    expect(state.accepted.at(-1)?.via).toBeUndefined();
-    expect(state.accepted.at(-1)?.app?.context ?? "").not.toContain("Voice call");
-  });
-});
-
 describe("POST /api/bots/:id/messages while a question card waits", () => {
   const answering = () => {
     const asked: string[] = [];
@@ -596,14 +570,6 @@ describe("POST /api/bots/:id/messages while a question card waits", () => {
     expect((await post({ threadId, text: "Yes, ship it" })).status).toBe(202);
     expect((await post({ threadId, text: "@Scout yes, ship it" })).status).toBe(202);
     expect(asked).toEqual(["Yes, ship it", "@Scout yes, ship it"]);
-  });
-
-  it("never offers a line said on a voice call; it goes in as a spoken line", async () => {
-    const { asked, typedCardAnswer } = answering();
-    const { threadId, state, post } = await fixture({ typedCardAnswer });
-    expect((await post({ threadId, sendId: SEND, text: "what's on my calendar", voiceCall: { callId: "vc-abcdef123" } })).status).toBe(202);
-    expect(asked).toEqual([]);
-    expect(state.accepted.at(-1)).toMatchObject({ text: "what's on my calendar", via: "call" });
   });
 
   it("never offers a line that names another bot; it goes in as a mention", async () => {

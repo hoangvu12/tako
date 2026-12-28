@@ -162,6 +162,13 @@ const ALLOWED: ReadonlyArray<{ method: string; path: RegExp }> = [
   { method: "GET", path: /^\/api\/voice\/services\/[a-z-]+\/voices$/ },
   { method: "GET", path: /^\/api\/voice\/services\/[a-z-]+\/models\/[a-z]+$/ },
   { method: "PATCH", path: /^\/api\/voice\/settings$/ },
+  { method: "GET", path: /^\/api\/voice\/parts$/ },
+  { method: "GET", path: /^\/api\/voice\/presets$/ },
+  { method: "POST", path: /^\/api\/voice\/presets$/ },
+  { method: "PUT", path: /^\/api\/voice\/presets\/in-use$/ },
+  { method: "GET", path: /^\/api\/voice\/presets\/in-use\/voices$/ },
+  { method: "PATCH", path: /^\/api\/voice\/presets\/[\w-]+$/ },
+  { method: "DELETE", path: /^\/api\/voice\/presets\/[\w-]+$/ },
 
   // The phone's own apps as bot tools: it registers, long-polls for jobs, leases and answers them.
   { method: "PUT", path: /^\/api\/phones\/self$/ },

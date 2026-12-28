@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
 
 import { appliedLines, ApprovalCard } from "./ApprovalCard";
-import { pendingApprovals, PendingApprovalActions, PendingApprovalPanel, spokenApprovalPrompt, type Pending } from "./PendingApproval";
+import { pendingApprovals, PendingApprovalActions, PendingApprovalPanel, type Pending } from "./PendingApproval";
 import { StoreProvider, type Bot, type Message, type OptionCardData } from "@/state/store";
 import type { SkillsChange } from "../../../../packages/shared/skills-change";
 
@@ -252,11 +252,6 @@ describe("ApprovalCard profile proposals", () => {
       detail: message.card!.subtitle,
     };
 
-    const spoken = spokenApprovalPrompt(pending, "Mochi");
-    expect(spoken).toBe('Mochi wants to update its profile: set up Scout?. Review the change on screen. Should I confirm it?');
-    expect(spoken).not.toContain("SOUL.md");
-    expect(spoken).not.toContain("+Be brief.");
-
     const strip = renderToStaticMarkup(createElement(PendingApprovalPanel, { pending }));
     expect(strip).toContain("Confirm this profile change");
   });
@@ -321,16 +316,6 @@ describe("ApprovalCard tool-call kinds", () => {
     const html = renderToStaticMarkup(createElement(ApprovalCard, { message: kindMessage(undefined) }));
     expect(html).toContain("Wants to take an action");
     expect(html).not.toContain("wants to an action");
-  });
-
-  it("speaks a verb phrase in the voice prompt too", () => {
-    const message = kindMessage("other");
-    const spoken = spokenApprovalPrompt(
-      { message, requestId: "req-kind", tool: "other", detail: message.card!.subtitle },
-      "Mochi",
-    );
-    expect(spoken).toContain("Mochi wants to take an action");
-    expect(spoken).not.toContain("wants to other");
   });
 });
 
@@ -704,7 +689,6 @@ describe("ApprovalCard MCP server changes", () => {
     expect(actions).toContain(">turn on</button>");
     expect(actions).toContain(">Cancel</button>");
     expect(actions).not.toContain("Always allow");
-    expect(spokenApprovalPrompt(pending!, "Kiwi")).toBe("Kiwi: turn on linear? review the details and choose turn on or cancel.");
   });
 
   it("keeps the question as the transcript card's heading and says Cancelled after Cancel", () => {

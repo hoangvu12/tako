@@ -135,6 +135,7 @@ export class CallsElsewhere {
         throw endedWhileOpening(ringing.over);
       }
       if ("quit" in body) return this.cannotReach(device, body.error);
+      if ("need" in body && body.need?.kind === "engine") return { status, body: { ...body, device: device.name } };
       if (!("sound" in body)) return { status, body };
       const call = this.asSeenHere(device.id, body.call);
       this.mine = { callId: call.callId, deviceId: device.id, auth, phone };

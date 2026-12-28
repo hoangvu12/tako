@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { gzipSync } from "node:zlib";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { defaultModelDir, groupOf, MODEL_FILES, ModelStore, TOTAL_BYTES, type ModelFile } from "./models.ts";
 
@@ -112,6 +113,16 @@ describe("ModelStore", () => {
     expect(readFileSync(path.join(dir, "runtime", "lib.so.1"))).toEqual(library);
     expect(readdirSync(path.join(dir, "runtime"))).toEqual(["lib.so.1"]);
     expect(new ModelStore({ dir, files: [packed, file] }).status().phase).toBe("ready");
+  });
+
+  it("unzips a file that comes zipped, and keeps only the unzipped one", async () => {
+    const dir = scratch(), zip = gzipSync(body);
+    const zipped: ModelFile = { path: "tinyasr/en.tzf.gz", url: "https://models.example/en.tzf.gz", bytes: zip.length, sha256: createHash("sha256").update(zip).digest("hex"), unzipsTo: { path: "tinyasr/en.tzf", bytes: body.length } };
+    const store = new ModelStore({ dir, files: [zipped], fetchImpl: async () => new Response(zip, { status: 200 }) });
+    await store.ensure();
+    expect(readdirSync(path.join(dir, "tinyasr"))).toEqual(["en.tzf"]);
+    expect(readFileSync(path.join(dir, "tinyasr/en.tzf"))).toEqual(body);
+    expect(store.status()).toMatchObject({ phase: "ready" });
   });
 
   it("says when there is no connection, gives up one that goes quiet, and can remove what that one left", async () => {

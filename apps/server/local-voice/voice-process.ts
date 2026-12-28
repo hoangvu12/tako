@@ -13,7 +13,7 @@ type Reply = { id: number; ok: true; value: unknown } | { id: number; ok: false;
 export interface VoiceProcess {
   neverCrashedOnThisVersion(): boolean;
   warm(halves: { hear: boolean; speak: boolean }): Promise<void>;
-  speak(text: string, voice: string, speed: number): Promise<Float32Array>;
+  speak(text: string, voice: string, speed: number, signal?: AbortSignal): Promise<Float32Array>;
   transcribe(samples: Float32Array): Promise<string>;
   /** Resolves once the process is gone: Windows keeps the files it loaded locked until then. */
   stop(): Promise<void>;
@@ -33,10 +33,11 @@ function isNativeCrash(code: number | null, signal: NodeJS.Signals | null): bool
 
 /** ONNX Runtime 1.31.1 has taken down the whole harness on Windows and Linux while loading the voice's models, so it
  * runs in a child of its own; a crash there ends only the voice. */
-export function createVoiceProcess({ modelDir, entry = resolveProxy("local-voice/voice-worker"), version = process.env.TAKO_APP_VERSION || "dev", log = () => {} }: {
+export function createVoiceProcess({ modelDir, entry = resolveProxy("local-voice/voice-worker"), version = process.env.TAKO_APP_VERSION || "dev", givesWay = false, log = () => {} }: {
   modelDir: string;
   entry?: string;
   version?: string;
+  givesWay?: boolean;
   log?: (line: string) => void;
 }): VoiceProcess {
   const configuredIdle = Number(process.env.TAKO_VOICE_IDLE_MS);
@@ -49,8 +50,8 @@ export function createVoiceProcess({ modelDir, entry = resolveProxy("local-voice
       return false;
     }
   })();
-  type Pending = Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>;
-  let child: { proc: ChildProcess; pending: Pending } | null = null;
+  type Pending = Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void; isWarmingAgain: boolean }>;
+  let child: { proc: ChildProcess; pending: Pending; hears: boolean } | null = null;
   let idleTimer: ReturnType<typeof setTimeout> | null = null;
   const stopped = new WeakSet<ChildProcess>();
   let nextId = 1;
@@ -92,7 +93,7 @@ export function createVoiceProcess({ modelDir, entry = resolveProxy("local-voice
     const proc = fork(entry, [], {
       execPath: process.execPath,
       execArgv: [],
-      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", TAKO_VOICE_MODELS_DIR: modelDir },
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", TAKO_VOICE_MODELS_DIR: modelDir, ...(givesWay ? { TAKO_VOICE_GIVES_WAY: "1" } : {}) },
       serialization: "advanced",
       stdio: ["ignore", "inherit", "inherit", "ipc"],
     });
@@ -130,16 +131,34 @@ export function createVoiceProcess({ modelDir, entry = resolveProxy("local-voice
     });
     proc.unref();
     proc.channel?.unref();
-    return { proc, pending };
+    return { proc, pending, hears: false };
   };
 
-  const request = <T>(message: VoiceRequest): Promise<T> => {
+  /** ONNX Runtime 1.31.1 runs synchronously, so a sentence in the making ends only with its process. */
+  const startAgain = (hear: boolean) => {
+    void stopChild();
+    request({ op: "warm", halves: { hear, speak: true } }, { isWarmingAgain: true }).catch(() => {});
+  };
+
+  const request = <T>(message: VoiceRequest, { signal, isWarmingAgain = false }: { signal?: AbortSignal; isWarmingAgain?: boolean } = {}): Promise<T> => {
+    if (signal?.aborted) return Promise.reject(signal.reason);
     if (crashed) return Promise.reject(new Error("the built-in voice cannot run on this computer"));
     clearIdle();
     const { proc, pending } = (child ??= start());
+    if (message.op === "transcribe" || message.op === "warm" && message.halves.hear) child.hears = true;
     const id = nextId++;
     return new Promise<T>((resolve, reject) => {
-      pending.set(id, { resolve: resolve as (value: unknown) => void, reject });
+      const giveUp = () => {
+        if (!pending.delete(id)) return;
+        reject(signal!.reason);
+        if (child?.pending === pending && [...pending.values()].every((waiter) => waiter.isWarmingAgain)) startAgain(child.hears);
+      };
+      signal?.addEventListener("abort", giveUp, { once: true });
+      const settled = <V>(settle: (value: V) => void) => (value: V) => {
+        signal?.removeEventListener("abort", giveUp);
+        settle(value);
+      };
+      pending.set(id, { resolve: settled(resolve as (value: unknown) => void), reject: settled(reject), isWarmingAgain });
       proc.send({ ...message, id }, (error) => {
         if (error && pending.delete(id)) {
           if (pending.size === 0) armIdle();
@@ -152,7 +171,7 @@ export function createVoiceProcess({ modelDir, entry = resolveProxy("local-voice
   return {
     neverCrashedOnThisVersion: () => !crashed,
     warm: (halves) => request({ op: "warm", halves }),
-    speak: (text, voice, speed) => request({ op: "speak", text, voice, speed }),
+    speak: (text, voice, speed, signal) => request({ op: "speak", text, voice, speed }, { signal }),
     transcribe: (samples) => request({ op: "transcribe", samples }),
     stop: stopChild,
   };

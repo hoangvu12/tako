@@ -1,7 +1,7 @@
 import type { CallTrouble } from "../../../packages/shared/voice-call.ts";
+import type { KeyedService, PresetNeed, SpeakingId } from "../../../packages/shared/voice-presets.ts";
 import type { RefusedModel } from "../../../packages/shared/voice-services.ts";
 import type { LiveCallState, LiveEndReason } from "../../../packages/shared/wire.ts";
-import type { VoiceServiceId } from "./contract.ts";
 
 export class CallBusyError extends Error {
   readonly call: LiveCallState;
@@ -17,19 +17,18 @@ export class CallSignedOutError extends Error {
   }
 }
 
+interface TroubleDetails { language?: string; refusedModel?: RefusedModel; failedService?: KeyedService; failedThinker?: LiveCallState["failedThinker"]; need?: PresetNeed; device?: string; quit?: true }
+
 export class CallTroubleError extends Error {
   readonly trouble: CallTrouble;
-  readonly service: VoiceServiceId | undefined;
-  readonly language: string | undefined;
-  readonly refusedModel: RefusedModel | undefined;
-  readonly quit: true | undefined;
-  constructor(trouble: CallTrouble, service?: VoiceServiceId, { language, refusedModel, quit }: { language?: string; refusedModel?: RefusedModel; quit?: true } = {}) {
+  readonly service: SpeakingId | undefined;
+  readonly details: TroubleDetails;
+  constructor(trouble: CallTrouble, service?: SpeakingId, details: TroubleDetails = {}) {
+    const { language, refusedModel } = details;
     super(language ? `No call can be held in ${language}.` : refusedModel ? `The service refused the model ${refusedModel.id}.` : `The call could not start: ${trouble}.`);
     this.trouble = trouble;
     this.service = service;
-    this.language = language;
-    this.refusedModel = refusedModel;
-    this.quit = quit;
+    this.details = details;
   }
 }
 

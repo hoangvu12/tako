@@ -1,5 +1,5 @@
 import { endCall, startCall } from "../call";
-import { setCurrentLink, type CallLink, type CallTarget, type CallView } from "./link";
+import { setCurrentLink, waitsForNextCall, type CallLink, type CallTarget, type CallView } from "./link";
 
 export interface StandInLink extends CallLink {
   show(moment: Partial<CallView>): void;
@@ -18,7 +18,7 @@ export function openStandInCall(target: CallTarget): StandInLink {
     },
     levels: () => levels,
     mute: (muted) => link.show({ muted }),
-    change: () => {},
+    change: (picked) => { if (waitsForNextCall(view, picked)) link.show({ pickWaits: true }); },
     retry: () => link.show({ phase: "connecting", trouble: undefined }),
     pause: () => link.show({ phase: "paused" }),
     resume: () => link.show({ phase: "quiet" }),

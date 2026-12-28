@@ -14,7 +14,7 @@ export const KEEP_WORDS: ReadonlySet<string> = new Set([
   "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday",
   "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December",
   "English", "Japanese", "German", "French", "Spanish", "Italian", "Portuguese", "Russian", "Polish", "Turkish", "Ukrainian",
-  "Vietnamese", "Chinese", "Korean", "Hindi",
+  "Vietnamese", "Chinese", "Korean", "Hindi", "Bashkir",
   "Halloween",
   "Ctrl",
 ]);
@@ -25,12 +25,12 @@ export const KEEP_PHRASES: readonly string[] = [
   "Dictation in System Settings → Keyboard", "Dictation in System Settings",
   "Authorization, with Bearer",
   "App Store",
-  "Claude Code", "Kimi Code", "Fish Audio", "LM Studio", "Google AI Studio",
+  "Claude Code", "Gemini Live", "Grok Live", "OpenAI Live", "Kimi Code", "Fish Audio", "LM Studio", "Google AI Studio",
   "OpenCode Zen and Go", "DeepSeek Harness", "Grok Bot", "Muse Wonder",
   "VS Code", "Node.js", "Wi-Fi",
   "Tako's own Email", "New Application", "Bot page", "Reset Token", "press Start", "pressed Stop", "its Stop",
   "1Password", "“Shop”", "Google Meet", "Microsoft Teams",
-  "in Settings, under Voice", "Change in Settings", "Voice settings", "Settings › Phone", "Settings › Computer", "Settings › Voice", "Settings › Permissions", "in Full access too", "Scan a QR code", "New code", "Chime A", "More AI companies", "Name and role", "Ask me first", "Decide for me", "“Full access” can approve",
+  "in Settings, under Voice", "in Voice files", "Change in Settings", "Voice settings", "Settings › Phone", "Settings › Computer", "Settings › Voice", "Settings › Permissions", "in Full access too", "Scan a QR code", "New code", "Chime A", "More AI companies", "Name and role", "Ask me first", "Decide for me", "“Full access” can approve",
   "that Auto uses", "apply with Auto", "Never ask rules", "Ask first rule", "Auto can't", "Supervised can't", "Read-only can't", "Same as Settings",
 ];
 
@@ -82,7 +82,7 @@ const FRAGMENT_KEYS = new RegExp(`^(${[
   "call\\.live\\.device\\.\\w+", "mcp\\.state\\.(on|off)",
   "mobile\\.connection\\.your(Cloud|Computer)", "app\\.sentFrom", "botAccess\\.(theAdmins|folder\\.home)",
   "palette\\.also\\.[\\w-]+", "advanced\\.target\\.(screen|page)", "bring\\.topic\\w+",
-  "call\\.questionOptions", "inbox\\.recommendedInline", "voice\\.provider",
+  "call\\.questionOptions", "inbox\\.recommendedInline", "voice\\.provider", "voice\\.presets\\.programInASentence", "voice\\.local\\.bashkir",
   "storage\\.total\\.(where|everywhere|measuring)", "inbox\\.(in|via)", "model\\.variant\\.(unverified|unavailable)", "model\\.picker\\.thinkingDefaultNote", "vpsLink\\.device\\.\\w+",
   "automations\\.(time|source|skip)\\.\\w+",
   "reviewLearnings\\.age\\.now",

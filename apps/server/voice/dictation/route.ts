@@ -24,7 +24,7 @@ function startTake(ws: WebSocket, { service, ...input }: { service: DictationSer
   const longest = setTimeout(() => finish(), LONGEST_TAKE_MS);
 
   const tell = (frame: DictationFrame) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(frame)); };
-  const end = (last?: Exclude<DictationEvent, { type: "words" }>) => {
+  const end = (last?: Extract<DictationEvent, { type: "done" | "failed" }>) => {
     if (over) return;
     over = true;
     clearTimeout(longest);
@@ -35,10 +35,14 @@ function startTake(ws: WebSocket, { service, ...input }: { service: DictationSer
     tell(last);
     ws.close(1000);
   };
+  const giveUpUnlessMoreComes = () => {
+    clearTimeout(lastWords);
+    lastWords = setTimeout(() => end(line ? { type: "done", text: words } : { type: "failed", why: "network" }), LAST_WORDS_MS);
+  };
   const finish = () => {
     if (finishing || over) return;
     finishing = true;
-    lastWords = setTimeout(() => end(line ? { type: "done", text: words } : { type: "failed", why: "network" }), LAST_WORDS_MS);
+    giveUpUnlessMoreComes();
     line?.finish();
   };
 
@@ -54,10 +58,11 @@ function startTake(ws: WebSocket, { service, ...input }: { service: DictationSer
   ws.on("close", () => end());
 
   service.open(input, (event) => {
-    if (over) return;
+    if (over || event.type === "sentence-ended") return;
     if (event.type !== "words") return end(event);
     words = joined([event.settled, event.loose]);
     tell(event);
+    if (finishing) giveUpUnlessMoreComes();
   }, stop.signal).then((opened) => {
     if (over) return opened.cancel();
     line = opened;

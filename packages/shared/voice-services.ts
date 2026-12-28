@@ -1,8 +1,18 @@
+import type { Hears } from "./voice-presets.ts";
+import type { VoiceListId } from "./wire.ts";
+
 export const VOICE_SERVICE_IDS = ["deepgram", "gemini", "elevenlabs", "openai", "xai"] as const;
 export type VoiceServiceId = (typeof VOICE_SERVICE_IDS)[number];
 
 export const DICTATION_SERVICE_IDS = ["deepgram", "elevenlabs", "openai", "groq", "assemblyai", "sarvam", "soniox", "own-server", "local"] as const;
 export type DictationServiceId = (typeof DICTATION_SERVICE_IDS)[number];
+
+export type LocalModelState =
+  | { phase: "missing" }
+  /** "unfinished": Tako closed half-way. A dropped line is "failed" with `offline`. Cancel deletes what arrived, so that is "missing". */
+  | { phase: "downloading" | "unfinished"; received: number }
+  | { phase: "failed"; received: number; offline: boolean }
+  | { phase: "ready" };
 
 export const VOICE_COMPANIES: Readonly<Record<Exclude<VoiceServiceId | DictationServiceId, "own-server" | "local">, { name: string; keyUrl: string }>> = {
   deepgram: { name: "Deepgram", keyUrl: "https://console.deepgram.com/" },
@@ -28,16 +38,23 @@ export interface Voice {
   id: string;
   name: string;
   line?: string;
+  /** Where it has no `sampleUrl`: POST /api/voice/samples has it say one sentence. */
+  canSaySample?: true;
   languages?: readonly string[];
   sampleUrl?: string;
+  /** Where this voice takes other speeds than the rest of its list. */
+  speeds?: SpeedChoice;
 }
 
 /** "answering": talks with the person on a call. "voice": speaks for it, where the service keeps the two apart. "hearing": writes down a dictation. */
 export const MODEL_USES = ["answering", "voice", "hearing"] as const;
 export type ModelUse = (typeof MODEL_USES)[number];
+/** The uses whose pick is saved per service; what dictation hears with is saved as `dictationHears`. */
+export const SAVED_MODEL_USES = ["answering", "voice"] as const satisfies readonly ModelUse[];
+export type SavedModelUse = (typeof SAVED_MODEL_USES)[number];
 
 /** The model picked for each use of each service; one that is absent is the recommended one. */
-export type ModelChoices = Partial<Record<VoiceServiceId, Partial<Record<ModelUse, string>>>>;
+export type ModelChoices = Partial<Record<VoiceServiceId, Partial<Record<SavedModelUse, string>>>>;
 
 export interface VoiceModel {
   id: string;
@@ -83,7 +100,12 @@ export const LONGEST_WORD_TO_KNOW = 50;
 export interface VoiceSettings {
   /** null while no service has a key and none was picked. */
   callService: VoiceServiceId | "local" | null;
-  dictationService: DictationServiceId | null;
+  /** What the voices and speeds of calls come from; null while the page itself speaks or nothing is set up. */
+  speaks: { list: VoiceListId; speeds: SpeedChoice; hasKey: boolean } | null;
+  /** Dictation's own pick; null while it follows what hears on calls. */
+  dictationHears: Hears | null;
+  /** The service dictation hears through now; null when it has no pick and calls have no hearing part to follow. */
+  dictationThrough: DictationServiceId | null;
   language: string;
   readTypedReplies: boolean;
   idleMinutes: number;

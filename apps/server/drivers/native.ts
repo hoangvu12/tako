@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { NATIVE_DIR } from "../config.ts";
 import { redactSecrets } from "../redact.ts";
-import { HIDDEN_TURN_PREFIX } from "./hidden-turn-text.ts";
+import { CALL_THREAD_PREFIX, HIDDEN_TURN_PREFIX } from "./hidden-turn-text.ts";
 
 const INLINE_DATA_CHARS = 1024;
 const DATA_URL = /^data:[^,;]{0,100};base64,/;
@@ -61,7 +61,7 @@ export function streamedFragment(source: string, msg: unknown): boolean {
 }
 
 export function appendNative(threadId: string, entry: { dir: "in" | "out"; source: string; msg: unknown }) {
-  if (streamedFragment(entry.source, entry.msg) || threadId.startsWith(HIDDEN_TURN_PREFIX)) return;
+  if (streamedFragment(entry.source, entry.msg) || [HIDDEN_TURN_PREFIX, CALL_THREAD_PREFIX].some((prefix) => threadId.startsWith(prefix))) return;
   let line: string;
   try {
     // Session setup carries agent credentials (control/comms tokens, MCP headers) and

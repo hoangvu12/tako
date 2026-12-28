@@ -38,13 +38,15 @@ export const SETTING_ANSWERS = answers(
   [action("main-bot.set"), ["setting.mainBotId"]],
   [action("live.settings"), each(`
     setting.voice.callService
-    setting.voice.dictationService
+    setting.voice.dictationHears
     setting.voice.idleMinutes
     setting.voice.language
     setting.voice.models
     setting.voice.pause
     setting.voice.readTypedReplies
     setting.voice.words`)],
+  [action("live.preset-use"), ["setting.voice.callPreset"]],
+  [action("live.preset-save"), ["setting.voice.presets"]],
   [person({ place: "voice" }, "which agent in their ElevenLabs account takes calls"), ["setting.voice.elevenLabsOwn", "setting.voice.elevenLabsTako", "setting.voice.elevenLabsUses"]],
   [no("a list with Actions of its own"), ["setting.instances", "setting.mcpServers"]],
   [no("changed at an address of its own, /api/settings/custom-domain"), ["setting.customDomain"]],

@@ -21,7 +21,7 @@ import { claudeBilling, claudeCallUsage } from "./claude-billing.ts";
 import { claudeCommands, claudeTasksFolder } from "./claude-commands.ts"; import { createEngineCommands } from "./engine-commands.ts";
 import { claudeAuthFailure, claudeAuthRecovery } from "./claude-auth-recovery.ts";
 import { claudeModelExtras } from "./claude-model-extras.ts";
-import { claudeModelList } from "./claude-model-discovery.ts";
+import { claudeModelList } from "./claude-model-discovery.ts"; import { interruptClaudeTurn } from "./claude-interrupt.ts";
 import { claudeToolSearchSetting } from "./claude-tool-search.ts"; import { AGENTS_DEFER_ENV } from "./agents-mcp-env.ts"; import { unusableBuiltIns } from "./claude-unusable-tools.ts"; import { EMAIL_READ_TOOL_NAMES } from "../../../packages/shared/email.ts";
 import { cliExitCode } from "../../../packages/shared/usage-signals.ts";
 import { claudeElicitations } from "./claude-elicitation.ts";
@@ -70,7 +70,7 @@ import { launchNeedsNote, promptHalves, withVolatileNote } from "./prompt-split.
 import { versionAtLeast } from "./acp/version-probe.ts";
 import { applyClaudeTurnFlags, claudeEffortByControl, claudeTurnFlags, type ClaudeTurnFlags } from "./claude-effort.ts";
 import { claudeCostSnapshot, claudeReportedWindow, readCostHistory, recordCostState, restoredCostBase, turnCostFromRunningTotal } from "./claude-cost-history.ts";
-import { CLAUDE_FLAG_FLOORS, claudeCliSupports, claudeMcpWait, parseClaudeCliVersion, type ClaudeCliVersion } from "./claude-cli-version.ts";
+import { CLAUDE_FLAG_FLOORS, claudeCliSupports, claudeMcpWait, parseClaudeCliVersion, refuseClaudeTooOldForCalls, type ClaudeCliVersion } from "./claude-cli-version.ts";
 export { claudeCliSupports, parseClaudeCliVersion } from "./claude-cli-version.ts";
 import {
   applyClaudeInject,
@@ -855,6 +855,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         throw new Error("A guest's turn on this Cloud runs only in Ask.");
       }
       if (turn.guestConfined) args.push("--restricted", "--tools", GUEST_CLAUDE_TOOLS.join(","));
+      else if (turn.onCall) args.push("--tools", "");
       else if (config.tools !== undefined) args.push("--tools", config.tools.join(","));
       const turnEnvironment = environment();
       await ensureCliVersion(turnEnvironment);
@@ -862,12 +863,13 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         throw new Error(withWhy("This Claude Code is too old to run this turn without a shell. Update Claude Code.", turn.confinedWhy));
       }
       if (cliVersion === null || versionAtLeast(cliVersion, CLAUDE_REPLAY_FLOOR)) args.push("--replay-user-messages");
-      const isolated = !inheritsUserConfig(turnEnvironment);
+      const isolated = turn.onCall || !inheritsUserConfig(turnEnvironment);
       // Never for a guest: a hook is a command.
       const userSetupDir = isolated && !turn.guestConfined ? turn.claudeUserSetupDir : undefined;
       const userSettings = userSetupDir ? await userSettingsFor(userSetupDir, config.cli, turnEnvironment, turn.claudeMcpNames) : {};
-      const disallowed = [...(config.disallowedTools ?? []), ...unusableBuiltIns({ isolated, listsTools: config.tools !== undefined, guest: Boolean(turn.guestConfined) })];
+      const disallowed = [...(config.disallowedTools ?? []), ...unusableBuiltIns({ isolated, listsTools: turn.onCall || config.tools !== undefined, guest: Boolean(turn.guestConfined) })];
       if (disallowed.length) args.push("--disallowedTools", disallowed.join(","));
+      if (turn.onCall) refuseClaudeTooOldForCalls(cliVersion);
       if (turn.toolScope !== undefined && (!isolated || cliVersion === null || !claudeCliSupports(cliVersion, "--strict-mcp-config"))) {
         throw new Error("Claude cannot confirm a restricted MCP configuration for this account. Disable inherited Claude MCP servers and use a current, identifiable Claude CLI before using tool selection.");
       }
@@ -940,7 +942,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         botOwned.add(name);
       }
       // --strict-mcp-config makes this the CLI's only MCP source. Never for a guest: its folder could declare a command.
-      if (isolated && !turn.guestConfined && turn.cwd) {
+      if (isolated && !turn.guestConfined && !turn.onCall && turn.cwd) {
         const personal = new Set(turn.ownMcpNames);
         for (const [name, server] of Object.entries(projectMcpServers(turn.cwd))) {
           const theirs = importedMcpServerName(name);
@@ -964,16 +966,16 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       }
       let broker: ReturnType<typeof createAskBroker> | undefined;
       if (permissionMode !== "bypassPermissions") args.push("--permission-prompt-tool", "stdio");
-      const allowQuestion = allowsTool(turn.toolScope, { kind: "mcp", server: "tako", name: ASK_USER_TOOL });
-      mcpServers.tako = { type: "http", url: `http://127.0.0.1:${harnessPort()}${OWN_MCP_HTTP_PATH}${SESSION_MCP_SERVER}`,
+      const allowQuestion = !turn.onCall && allowsTool(turn.toolScope, { kind: "mcp", server: "tako", name: ASK_USER_TOOL });
+      if (!turn.onCall) mcpServers.tako = { type: "http", url: `http://127.0.0.1:${harnessPort()}${OWN_MCP_HTTP_PATH}${SESSION_MCP_SERVER}`,
         headers: { authorization: "Bearer " }, timeout: QUESTION_WAIT_MS, alwaysLoad: true };
-      allowed.push("mcp__tako");
+      if (!turn.onCall) allowed.push("mcp__tako");
       // A guest pre-allows only harness tools; anything else (the browser can open file:) asks.
       if (turn.guestConfined) allowed.splice(0, allowed.length, ...allowed.filter((name) => name === "mcp__tako" || name === "mcp__agents" || name === "mcp__apps"));
       // The MCP config carries credentials and argv is readable via `ps`: a 0600 file, removed at settle.
       const mcpConfigPath = join(turnTempDir("tako-mcp-"), "mcp.json");
       args.push("--mcp-config", mcpConfigPath);
-      args.push("--allowedTools", allowed.join(","));
+      if (allowed.length) args.push("--allowedTools", allowed.join(","));
 
       const env = environment(turnModel);
       const apiKeyHelper = isolated && !injected.injected
@@ -1000,7 +1002,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       const skillsOff = (turn.projectSkills ?? []).filter((skill) => !skill.on).map((skill) => skill.name);
       if (skillsOff.length) own.skillOverrides = Object.fromEntries(skillsOff.map((name) => [name, "off"]));
       const ownSetupFolder = userSetupDir && (turn.ownEngineSetup || turn.engineSkills) ? claudeOwnSetupFolder(userSetupDir, DATA_DIR, turn.ownEngineSetup ? "claude-own-setup" : "claude-own-skills") : undefined;
-      if (turn.guestConfined) own.permissions = GUEST_CLAUDE_PERMISSIONS;
+      if (turn.guestConfined || turn.onCall) own.permissions = GUEST_CLAUDE_PERMISSIONS;
       else {
         const readScope = () => engineReadScope({ dataDir: DATA_DIR, home: homedir(), cwd, botId, threadId, extraReadOnly: ownSetupFolder ? [ownSetupFolder] : [] });
         let scope = readScope();
@@ -1049,13 +1051,15 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       if (!turn.sessionReset && live && !live.turn && !live.closing && live.child.exitCode === null && live.argsKey === argsKey && (!sessionId || sessionId === live.sessionId)) {
         if (live.idleTimer) clearTimeout(live.idleTimer);
         live.turn = { turnId, input: turn, retryAbort, settled: false, sawStreamDelta: false, awaitingInit: true, pendingSteers: new Map(), unansweredSteers: new Map(), deferred: null, continuationGrace: null, continuationSilence: null };
-        active.set(threadId, { stop: (reason) => {
+        const stop = (reason?: "reply-sent") => {
+          if (turn.onCall && reason) return void interruptClaudeTurn(live, () => prompting.get(threadId), stop);
           if (live.turn) live.turn.stopRequested = reason ?? true;
           closeSession(threadId, "interrupted");
           retry.cancelled = true;
           retryAbort.abort();
           stopSession(live);
-        }, turnId, broker: live.broker });
+        };
+        active.set(threadId, { stop, turnId, broker: live.broker });
         emit({ ...base(threadId, turnId), type: "turn.started" });
         const volatile = turn.systemVolatile ?? "";
         const message = turn.compact || (!turn.mentionTurn && (volatile === live.volatile || (live.volatile === null && !volatile.trim())))
@@ -1126,9 +1130,9 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
             });
           },
         });
-        const questionServer = serveSessionMcp(sessionQuestionsMcp(allowQuestion, asks.ask));
-        broker = { ...asks, close: () => { asks.close(); questionServer.close(); } };
-        (mcpServers.tako as { headers: Record<string, string> }).headers.authorization = `Bearer ${questionServer.token}`;
+        const questionServer = turn.onCall ? null : serveSessionMcp(sessionQuestionsMcp(allowQuestion, asks.ask));
+        broker = { ...asks, close: () => { asks.close(); questionServer?.close(); } };
+        if (questionServer) (mcpServers.tako as { headers: Record<string, string> }).headers.authorization = `Bearer ${questionServer.token}`;
 
         writeTurnFile(mcpConfigPath, JSON.stringify({ mcpServers }));
         writeTurnFile(authSettingsPath, JSON.stringify(settings));
@@ -1764,6 +1768,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       });
 
       const stop = (reason?: "reply-sent") => {
+        if (turn.onCall && reason) return void interruptClaudeTurn(session, () => prompting.get(threadId), stop);
         if (session.turn) session.turn.stopRequested = reason ?? true;
         // taskkill is asynchronous on Windows: retire steering and approvals before the child submits more.
         closeSession(threadId, "interrupted");

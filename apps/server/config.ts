@@ -7,7 +7,7 @@ import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import { advancedFeatureOn } from "../../packages/shared/advanced-features.ts"; export { advancedStatus } from "../../packages/shared/advanced-features.ts";
 import { botAvatarUrlSchema } from "../../packages/shared/bot-avatar.ts"; import { isProfileEmail, PROFILE_EMAIL_MAX, PROFILE_NAME_MAX } from "../../packages/shared/person-profile.ts";
-import { TALKING_STYLES, type TalkingStyle } from "../../packages/shared/talking-style.ts"; import { SPOKEN_PROGRESS, type SpokenProgress } from "../../packages/shared/spoken-progress.ts"; import { syncedVoiceInputSchema, type SyncedVoiceInput } from "../../packages/shared/voice-input-sync.ts";
+import { TALKING_STYLES, type TalkingStyle } from "../../packages/shared/talking-style.ts"; import { syncedVoiceInputSchema, type SyncedVoiceInput } from "../../packages/shared/voice-input-sync.ts";
 import { writeFileAtomic } from "./atomic.ts"; import { configFile } from "./config-file.ts";
 import { defaultBotThreads, MAX_CONCURRENT_BOT_THREADS } from "./bot-thread-limits.ts";
 import { anthropicKeyEnv } from "./anthropic-key-env.ts";
@@ -30,7 +30,7 @@ import { settledFileStamp } from "./settled-file.ts";
 import { isRemoteMcpServer, mcpServerServes, parseStoredMcpServer } from "./mcp-registry.ts";
 import { parseJson, schemaIssue, type JsonObject, type JsonValue } from "./schema.ts";
 import { connectionId, isConnection, withKeys, withoutKeys, type KeyItem } from "./key-items.ts";
-import { voiceConfigSchema, type VoiceConfig } from "./voice/config.ts";
+import { voiceConfigSchema, withDictationsOwnPick, type VoiceConfig } from "./voice/config.ts";
 import { browserEngineConfigSchema, type BrowserEngineConfig } from "./browser/config.ts";
 
 const optionalText = z.string().optional();
@@ -221,7 +221,7 @@ const appConfigSchema = z.object({
    * account's name last synced from the desktop app so paired phones render the same identity. */
   profile: z.object({ name: optionalText, email: optionalText, aboutMe: z.string().max(24_000).optional(), avatarUrl: z.union([z.literal(""), botAvatarUrlSchema]).optional(), accountName: optionalText }).optional(),
   /** UI language override (BCP-47, lowercase), absent follows the system; what a paired phone calls this computer, "" for the default. */
-  language: optionalText, talkingStyle: z.enum(TALKING_STYLES).optional(), spokenProgress: z.enum(SPOKEN_PROGRESS).optional(), voiceInput: syncedVoiceInputSchema.optional(),
+  language: optionalText, talkingStyle: z.enum(TALKING_STYLES).optional(), voiceInput: syncedVoiceInputSchema.optional(),
   /** The bot the person chose as the main one; "" when nobody chose. */
   mainBotId: optionalText,
   mcp: mcpConfigSchema.optional(),
@@ -275,7 +275,7 @@ export interface AppConfig extends HelperConfig {
   };
   mcpServers?: Record<string, unknown>;
   mainBotId?: string;
-  language?: string; /** How every bot talks; absent is warm. */ talkingStyle?: TalkingStyle; /** What a voice call says while a bot works; absent is human. */ spokenProgress?: SpokenProgress; /** Dictation choices that follow the person. */ voiceInput?: SyncedVoiceInput;
+  language?: string; /** How every bot talks; absent is warm. */ talkingStyle?: TalkingStyle; /** Dictation choices that follow the person. */ voiceInput?: SyncedVoiceInput;
   xai?: { key?: string; url?: string };
   mistral?: { key?: string };
   cerebras?: { key?: string }; treg?: { key?: string };
@@ -475,6 +475,8 @@ const RETIRED_FILES = ["decider-log", "helper-suggestion.json", "offers.json", "
 function withoutRetiredSettings(disk: JsonObject): JsonObject {
   const kept: JsonObject = { ...disk };
   for (const name of RETIRED_SECTIONS) delete kept[name];
+  const voice = jsonObjectSchema.safeParse(kept.voice);
+  if (voice.success) kept.voice = withDictationsOwnPick(voice.data);
   const features = jsonObjectSchema.safeParse(kept.features);
   if (features.success && RETIRED_FEATURES.some((name) => Object.hasOwn(features.data, name))) {
     const left: JsonObject = { ...features.data };
@@ -708,7 +710,7 @@ export function saveConfig(
     disk[key] = merged;
   }
   if (checkedPatch.vps !== undefined) disk.vps = { ...mergeVpsConfig(normalizeVpsConfig(disk.vps), checkedPatch.vps) };
-  for (const key of ["mainBotId", "language", "talkingStyle", "spokenProgress", "voiceInput"] as const) if (checkedPatch[key] !== undefined) disk[key] = checkedPatch[key];
+  for (const key of ["mainBotId", "language", "talkingStyle", "voiceInput"] as const) if (checkedPatch[key] !== undefined) disk[key] = checkedPatch[key];
   if (checkedPatch.customDomain !== undefined) disk.customDomain = checkedPatch.customDomain;
   // Replace the section so clearing a backup cannot revive the old selection.
   if (checkedPatch.automaticRecovery !== undefined) disk.automaticRecovery = checkedPatch.automaticRecovery;

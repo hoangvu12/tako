@@ -1,7 +1,21 @@
 import { on } from "node:events";
 
-import { CallRefused } from "../contract.ts";
+import { CallRefused, type Speed, type SpeedChoice } from "../contract.ts";
+import { modelToUse } from "../models.ts";
 import { jsonIn, OPEN_TIMEOUT_MS, openSocket, type Opening } from "../service-socket.ts";
+import type { SpeakingService } from "./contract.ts";
+
+const NORMAL_ONLY: SpeedChoice = { kind: "stops", stops: [1] };
+
+export const speedsOf = ({ models }: Pick<SpeakingService, "models">, model: string | undefined, key: string): SpeedChoice =>
+  modelToUse(models, model, key).speeds ?? NORMAL_ONLY;
+
+const WORDS_AS_RATES = { slower: 0.85, normal: 1, faster: 1.15 } as const;
+
+export function rateWithin({ min, max }: { min: number; max: number }, speed: Speed): number {
+  const rate = Math.min(max, Math.max(min, typeof speed === "number" ? speed : WORDS_AS_RATES[speed]));
+  return Math.round(rate * 20) / 20;
+}
 
 async function inTime<T>(work: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -31,6 +45,17 @@ export async function* spokenSound(start: (stop: AbortSignal) => AsyncIterable<U
   } finally {
     through.abort();
   }
+}
+
+export async function* soundOverHttp({ url, headers, body, refusalFor }: {
+  url: string;
+  headers: Record<string, string>;
+  body: object;
+  refusalFor(status: number, said: string): CallRefused;
+}, stop: AbortSignal): AsyncGenerator<Uint8Array> {
+  const response = await fetch(url, { method: "POST", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify(body), redirect: "error", signal: stop });
+  if (!response.ok) throw refusalFor(response.status, await response.text());
+  if (response.body) yield* response.body;
 }
 
 export async function* soundOverSocket<Message>({ url, headers, say, soundIn, refusedBy }: Pick<Opening<never>, "url" | "headers" | "refusedBy"> & {

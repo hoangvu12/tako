@@ -25,7 +25,7 @@ const WINDOW = narrow ? { width: Number(flags.width), height: 844, deviceScaleFa
 const LANGUAGES = ["en", "de", "ru", "uk", "vi"];
 const LONGEST_MODEL_ID = "gemini-robotics-er-2-streaming-preview";
 const THREE_WORDS = ["Nova", "Quill", "Brightwater"];
-const AS_SAVED = { callService: "deepgram", dictationService: "deepgram", words: [], models: { deepgram: { answering: null, hearing: null }, gemini: { answering: null } } };
+const AS_SAVED = { callService: "deepgram", dictationHears: { from: "deepgram" }, words: [], models: { deepgram: { answering: null }, gemini: { answering: null } } };
 const VOICE_PAGE = "voice page, every setting acts";
 
 interface State { name: string; service?: "deepgram" | "gemini"; saved?: object; typedIntoTheWordsBox?: string; listUnread?: true; rowsStayAsIn?: string }
@@ -33,13 +33,13 @@ const STATES: readonly State[] = [
   { name: VOICE_PAGE },
   { name: "voice page, the pause has no effect", saved: { callService: "xai" }, rowsStayAsIn: VOICE_PAGE },
   { name: "voice page, the words have no effect on calls", saved: { callService: "openai" }, rowsStayAsIn: VOICE_PAGE },
-  { name: "voice page, the words have no effect on either", saved: { callService: "openai", models: { deepgram: { hearing: "nova-2-general" } } }, rowsStayAsIn: VOICE_PAGE },
+  { name: "voice page, the words have no effect on either", saved: { callService: "openai", dictationHears: { from: "deepgram", model: "nova-2-general" } }, rowsStayAsIn: VOICE_PAGE },
   { name: "voice page, three words", saved: { words: THREE_WORDS }, rowsStayAsIn: VOICE_PAGE },
   { name: "voice page, words box open", saved: { words: THREE_WORDS }, typedIntoTheWordsBox: "" },
   { name: "voice page, a word over fifty letters", saved: { words: THREE_WORDS }, typedIntoTheWordsBox: "x".repeat(51) },
   { name: "voice page, a hundred words and one more", saved: { words: Array.from({ length: 100 }, (_, at) => `place ${at + 1}`) }, typedIntoTheWordsBox: "one more" },
   { name: "deepgram page", service: "deepgram" },
-  { name: "deepgram page, both saved models no longer offered", service: "deepgram", saved: { models: { deepgram: { answering: "gpt-5.4", hearing: "nova-1" } } }, rowsStayAsIn: "deepgram page" },
+  { name: "deepgram page, the saved model no longer offered", service: "deepgram", saved: { models: { deepgram: { answering: "gpt-5.4" } } }, rowsStayAsIn: "deepgram page" },
   { name: "gemini page", service: "gemini" },
   { name: "gemini page, the longest model name no longer offered", service: "gemini", saved: { models: { gemini: { answering: LONGEST_MODEL_ID } } }, rowsStayAsIn: "gemini page" },
   { name: "gemini page, list not read", service: "gemini", saved: { models: { gemini: { answering: "gemini-4-live" } } }, listUnread: true, rowsStayAsIn: "gemini page" },

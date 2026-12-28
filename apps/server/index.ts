@@ -82,7 +82,7 @@ import { compareVpsContainerStarts } from "./vps-container-start.ts";
 import { createSharedScreenBroker, independentScreenExecArgs, type IndependentScreenLease, type ScreenContainer } from "./shared-desktop-screens.ts";
 import { createVpsScreenRuntime } from "./vps-screen.ts";
 import { apartThread, betweenBots, isEffortLevel, isTakoColor, TAKO_COLOR_NAMES, type TakoColor, type CardAnswerer, type LineVia, type ResolvedSender, type SignInRequestCardData, type CacheKeepWarmStatus, type WireBot, type WireTask } from "../../packages/shared/wire.ts";
-import { talkingStyleOf } from "../../packages/shared/talking-style.ts"; import { permissionModeOf, stricterMode, turnModeOf, type PermissionSettings, type TurnMode } from "../../packages/shared/permissions.ts"; import { spokenProgressOf } from "../../packages/shared/spoken-progress.ts";
+import { talkingStyleOf } from "../../packages/shared/talking-style.ts"; import { permissionModeOf, stricterMode, turnModeOf, type PermissionSettings, type TurnMode } from "../../packages/shared/permissions.ts";
 import { isPersistentQuestionCard, shouldSettleRequestCard } from "../../packages/shared/ask-question.ts";
 import { parseToolScope } from "../../packages/shared/tool-scope.ts";
 import { liveDecisionRefusal } from "../../packages/shared/live-approval.ts"; import { decidesOnlyComputerUse } from "../../packages/shared/your-computer.ts"; import type { PersonWaitKind } from "../../packages/shared/person-wait.ts";
@@ -221,13 +221,13 @@ import {
 } from "./store.ts";
 import * as tts from "./tts/index.ts";
 import { CallController } from "./voice/controller.ts"; import { serveCallSound } from "./voice/calls-elsewhere.ts"; import { CallSignedOutError } from "./voice/call-errors.ts"; import { callHistory, callInstructions, TASK_NOTE, TASK_NOTE_WITHOUT_SENDS } from "./voice/opening.ts"; import { writeMissingTask } from "./voice/call-task.ts"; import { createAfterCall } from "./voice/after-call.ts"; import { likelyLanguages } from "./voice/likely-languages.ts";
-import { createCallServices, elevenLabsApi } from "./voice/registry.ts"; import { heardOnThisComputer } from "./voice/languages.ts"; import { agentInUse, createElevenLabsAgents } from "./voice/elevenlabs-agents.ts"; import { createElevenLabsAgentRoutes } from "./routes/elevenlabs-agent.ts"; import { callServiceOf, callSettingsFor, isSetUp, lacksAgent, ownAgent, picksFor, serviceKey, serviceKeyHint, serviceKeyIsAway, speedFor, voiceSettingsFor, withPicks } from "./voice/settings.ts"; import { wordsToHear } from "./voice/words.ts"; import { readPickedLists, shelfOf, type Shelves } from "./voice/models.ts";
-import type { VoiceConfig } from "./voice/config.ts"; import { createCallWords } from "./voice/call-words.ts"; import { createLookUps } from "./voice/look-ups/look-ups.ts"; import { gistOf } from "./voice/gist.ts"; import { createSoundSocket } from "./voice/sound-socket.ts";
-import { createDictationServices } from "./voice/dictation/registry.ts"; import { createDictationRoute } from "./voice/dictation/route.ts"; import { MODEL_USES } from "../../packages/shared/voice-services.ts";
+import { createCallServices, elevenLabsApi, voiceTrace } from "./voice/registry.ts"; import { heardOnThisComputer } from "./voice/languages.ts"; import { agentInUse, createElevenLabsAgents } from "./voice/elevenlabs-agents.ts"; import { createElevenLabsAgentRoutes } from "./routes/elevenlabs-agent.ts"; import { callMixOf, callServiceOf, callSettingsFor, dictationHearsOf, isSetUp, lacksAgent, ownAgent, picksWithWhatDictationHears, serviceKey, serviceKeyHint, serviceKeyIsAway, speaksOnCalls, speedFor, voiceSettingsFor, choosing, withoutLocalVoice, withPicks } from "./voice/settings.ts"; import { wordsToHear } from "./voice/words.ts"; import { readPickedLists, shelfOf, type Shelves } from "./voice/models.ts";
+import { createVoicePresetRoutes } from "./routes/voice-presets.ts"; import { createVoiceSampleRoute } from "./routes/voice-samples.ts"; import { saysSamplesHere } from "./voice/samples/on-computer.ts"; import { createCallVoiceRoutes } from "./routes/call-voice.ts"; import { createThinkers } from "./voice/thinking/thinkers.ts"; import { thinksWithoutPick } from "./voice/thinking/without-pick.ts"; import type { VoiceConfig } from "./voice/config.ts"; import { createCallWords } from "./voice/call-words.ts"; import { createLookUps } from "./voice/look-ups/look-ups.ts"; import { callUsage } from "./voice/thinking/call-usage.ts"; import { createMixedCalls } from "./voice/mixed/service.ts"; import { createSpeakingServices } from "./voice/speaking/registry.ts"; import { phononOn } from "./voice/speaking/phonon.ts"; import { gistOf } from "./voice/gist.ts"; import { createSoundSocket } from "./voice/sound-socket.ts";
+import { createDictationServices } from "./voice/dictation/registry.ts"; import { createDictationRoute } from "./voice/dictation/route.ts"; import { modelUsedHere } from "./voice/presets/models-here.ts"; import { MODEL_USES } from "../../packages/shared/voice-services.ts";
 import { recordLiveCall, lineViaFields, titleLiveCall } from "./live-call-record.ts";
 import { narrateTool, toUtterances } from "./tts/speech-text.ts";
 import { createTtsRoutes } from "./routes/tts.ts";
-import { localVoiceRoutes } from "./local-voice/host.ts"; import { ModelStore } from "./local-voice/models.ts"; import { createVoiceProcess } from "./local-voice/voice-process.ts";
+import { localVoiceRoutes, voiceHere } from "./local-voice/host.ts"; import { ModelStore } from "./local-voice/models.ts"; import { LocalShelf, MOONSHINE } from "./local-voice/shelf.ts"; import { createVoiceProcess } from "./local-voice/voice-process.ts";
 import { createVoiceRoutes } from "./routes/voice.ts";
 import { turnStartLogLine } from "./turn-log.ts";
 import { TurnStops, cutTurnProgress, outwardActions, stoppedTurnOutcome, turnEvidence } from "./turn-outcome.ts";
@@ -575,7 +575,7 @@ followMainBotChoice(chosenMainBotId);
 let home: ReturnType<typeof startHome> | undefined;
 const apiKeys = createApiKeys({ dataDir: DATA_DIR, sealingKey: savedSecretsKey ?? fileSavedSecretsKey(DATA_DIR), vault: homeVaults, cfg, self: () => thisDevice(),
   home: () => ({ home: home?.home() ?? savedHome(DATA_DIR), isHome: home ? home.state().isHome : savedHome(DATA_DIR) === ENVIRONMENT_ID, reachable: home?.reachable() ?? false, version: home?.versionOnHome("apiKeys") }),
-  syncSoon: () => home?.soon(), busy: { get: () => providerConfigBusy, set: (busy) => { providerConfigBusy = busy; } }, registry: { forgetSnapshots: () => registry.forgetSnapshots() },
+  syncSoon: () => home?.soon(), devicesLookedFor: () => deviceLink.firstLook, busy: { get: () => providerConfigBusy, set: (busy) => { providerConfigBusy = busy; } }, registry: { forgetSnapshots: () => registry.forgetSnapshots() },
   reloadProviders: (before) => reloadProviders(before), showConfig: () => broadcast({ kind: "config", ...configStatus() }), drainQueuedSends: () => drainQueuedSends(), desktopMayDropItsKeys: () => { postDesktopPrivateMessage({ type: "tako:api-keys-sealed" }); } });
 bindDecisionRetention(() => decisionRetentionDays(cfg.decisions?.retentionDays));
 const customDomainVerifier = createCustomDomainVerifier({ environmentId: ENVIRONMENT_ID });
@@ -2730,8 +2730,10 @@ const sseClients = new Set<SseClient>();
 
 const upgrades = createUpgrades();
 const callServices = createCallServices({ elevenLabsAgent: () => agentInUse(cfg.voice ?? {}), elevenLabsToolsMade: async (agentId, toolIds) => { if (cfg.voice?.elevenLabsTako?.agentId === agentId) await saveVoice({ elevenLabsTako: { agentId, toolIds: [...toolIds] } }); } });
-const localModels = new ModelStore(), localVoice = createVoiceProcess({ modelDir: localModels.dir, log: (line) => console.warn(line) });
-const dictationServices = createDictationServices({ ownServer: () => ({ url: cfg.voice?.ownServerUrl ?? "", model: cfg.voice?.ownServerModel ?? "" }), hearing: { engine: localVoice } });
+const localModels = new ModelStore(), localShelf = new LocalShelf({ dir: localModels.dir, changed: () => broadcast({ kind: "config", ...configStatus() }) }), localVoice = createVoiceProcess({ modelDir: localModels.dir, log: (line) => console.warn(line) }), sampleVoice = createVoiceProcess({ modelDir: localModels.dir, givesWay: true, log: (line) => console.warn(line) });
+const voicesOnComputer = { shelf: localShelf, usedWithoutPick: () => modelUsedHere("speak", undefined, localVoiceFor("auto"))?.id, phonon: phononOn(localShelf, (line) => console.warn(line)) }, speakers = { services: callServices, speaking: createSpeakingServices(process.env, { ...voicesOnComputer, kokoro: localVoice }) }, sampleSpeaking = createSpeakingServices(process.env, { ...voicesOnComputer, kokoro: sampleVoice });
+const dictationServices = createDictationServices({ ownServer: () => ({ url: cfg.voice?.ownServerUrl ?? "", model: cfg.voice?.ownServerModel ?? "", key: serviceKey(cfg, "own-server") }), hearing: { engine: localVoice, shelf: localShelf } });
+const localVoiceFor = (ofCalls: string, kokoro = localVoice) => voiceHere({ models: localModels, shelf: localShelf, spoken: { ofCalls, ofTheApp: appLanguage() ?? Intl.DateTimeFormat().resolvedOptions().locale }, runtimeWorks: kokoro.neverCrashedOnThisVersion() });
 const callWords = createCallWords({ dataDir: DATA_DIR, scrub: redactSecretsInText });
 const pullRequest = createPullRequests();
 // the live screen peer to peer (WebRTC) where the network lets it, the relay otherwise; TAKO_SCREEN_DIRECT=off turns it off
@@ -8101,10 +8103,10 @@ function configStatus() {
     opencodeGo: { ...keyStatus(cfg.opencodeGo?.apiKey), providerKeys: Object.keys(openCodeProviderKeys(cfg)) },
     tts: tts.describeVoice(cfg),
     savedKeys: nestedKeyStatus(cfg), apiKeys: apiKeys.status(),
-    voice: voiceSettingsFor(cfg, callServices.map(({ id }) => id)),
+    voice: voiceSettingsFor(cfg, speakers),
     profile: { name: cfg.profile?.name ?? "", email: cfg.profile?.email ?? "", aboutMe: cfg.profile?.aboutMe ?? "", ...(cfg.profile?.avatarUrl ? { avatarUrl: cfg.profile.avatarUrl } : {}),
       ...(cfg.profile?.accountName ? { accountName: cfg.profile.accountName } : {}) },
-    language: appLanguage() ?? "", talkingStyle: talkingStyleOf(cfg.talkingStyle), spokenProgress: spokenProgressOf(cfg.spokenProgress), voiceInput: cfg.voiceInput ?? null,
+    language: appLanguage() ?? "", talkingStyle: talkingStyleOf(cfg.talkingStyle), voiceInput: cfg.voiceInput ?? null,
     mcp: { callTimeoutMinutes: mcpCallTimeoutMinutes(cfg) },
     checkIn: checkIn.status(),
     automaticRecovery: cfg.automaticRecovery ?? { enabled: false },
@@ -8531,7 +8533,7 @@ ROUTES.push(createMemoryLibraryRoutes({
 }));
 const serverUpdates = serverUpdatesFor({ desktopManaged: DESKTOP_MANAGED, dataDir: DATA_DIR },
   () => updateHolds(), workspaceMaintenance, () => { restartRequested = true; gracefulShutdown(); });
-ROUTES.push(createTtsRoutes({ config: () => cfg }), localVoiceRoutes({ models: localModels, engine: localVoice, stopUsing: () => stopUsingLocalVoice() }), createVoiceRoutes({ instance: (id) => registry.get(id), helper: () => helperSelection(cfg), fallbacks: () => [...new Set([...store.bots.map((bot) => bot.modelSelection.instanceId), ...connectedOnly(registry.instances(), instanceConfigs(cfg)).map((instance) => instance.instanceId)])], refusedSmall: (id) => turnFallback.refused(id) }), createProactiveStopRoutes({ sender: (threadId, messageId) => { const line = store.messagesFor(threadId).find((one) => one.id === messageId)?.automation; const routine = line ? routines?.listRoutines().find((one) => one.id === line.routineId) : undefined; return routine && line ? { routineId: routine.id, name: line.name, botId: routine.botId } : null; }, pause: (id) => { try { routines?.update(id, { enabled: false }); } catch (error) { console.error(`routines: could not pause ${id}: ${error instanceof Error ? error.message : String(error)}`); } }, rule: (rule, text, actor) => proactive.prefs.rule(rule, text, actor), tell: (botId, threadId, name) => routineGuard.tell(botId, threadId, serverLine(conversationLanguage(threadId), "server.routine.stopped", { routine: name }), true) }), createSetupRequestRoutes({ store, language: () => appLanguage() ?? Intl.DateTimeFormat().resolvedOptions().locale, canSetUp: (botId, threadId) => registry.get(store.projectBotForTask(botId, threadId)?.modelSelection.instanceId ?? "")?.adapter.capabilities.agentsMcp === true, send: (auth, botId, threadId, text) => acceptDirectSend({ botId, threadId, text, sender: messageSender(auth), trigger: usageTriggerFor(auth), personPresent: auth.kind === "session" || DESKTOP_MANAGED }) }), createNotificationRoutes(broadcast), serverUpdates.routes, createTimeZoneRoutes(personZone), createCloudSendRoutes({ appVersion: serverVersion(), bots: () => store.bots, chats: { store, dataDir: DATA_DIR, owner: isHomeOwner, instanceExists: (id) => Boolean(registry.get(id)) }, move: { dataDir: DATA_DIR, store, routines: () => routines, webhooks: () => webhooks, instanceExists: (id) => Boolean(registry.get(id)), owner: isHomeOwner, profileScope: () => userScope(ABOUT_OWNER), aboutMe: () => cfg.profile?.aboutMe ?? "", saveAboutMe: (text) => { saveConfig({ profile: { ...cfg.profile, aboutMe: text } }); Object.assign(cfg, loadConfig()); broadcast({ kind: "config", ...configStatus() }); } } }), createTodayRoutes({ sources: () => ({ bots: store.bots, routines, parked: parkedOnPerson(), engines: registry.instances().map((instance) => ({ instanceId: instance.instanceId, snapshot: registry.lastSnapshot(instance.instanceId) })) }) }), createInboxRoutes(placeInbox));
+ROUTES.push(createTtsRoutes({ config: () => cfg }), localVoiceRoutes({ models: localModels, shelf: localShelf, engine: { ...localVoice, stop: async () => { await Promise.all([localVoice.stop(), sampleVoice.stop()]); } }, phonon: voicesOnComputer.phonon, toPick: () => localVoiceFor(cfg.voice?.language ?? "auto"), stopUsing: () => stopUsingLocalVoice() }), createVoiceRoutes({ instance: (id) => registry.get(id), helper: () => helperSelection(cfg), fallbacks: () => [...new Set([...store.bots.map((bot) => bot.modelSelection.instanceId), ...connectedOnly(registry.instances(), instanceConfigs(cfg)).map((instance) => instance.instanceId)])], refusedSmall: (id) => turnFallback.refused(id) }), createProactiveStopRoutes({ sender: (threadId, messageId) => { const line = store.messagesFor(threadId).find((one) => one.id === messageId)?.automation; const routine = line ? routines?.listRoutines().find((one) => one.id === line.routineId) : undefined; return routine && line ? { routineId: routine.id, name: line.name, botId: routine.botId } : null; }, pause: (id) => { try { routines?.update(id, { enabled: false }); } catch (error) { console.error(`routines: could not pause ${id}: ${error instanceof Error ? error.message : String(error)}`); } }, rule: (rule, text, actor) => proactive.prefs.rule(rule, text, actor), tell: (botId, threadId, name) => routineGuard.tell(botId, threadId, serverLine(conversationLanguage(threadId), "server.routine.stopped", { routine: name }), true) }), createSetupRequestRoutes({ store, language: () => appLanguage() ?? Intl.DateTimeFormat().resolvedOptions().locale, canSetUp: (botId, threadId) => registry.get(store.projectBotForTask(botId, threadId)?.modelSelection.instanceId ?? "")?.adapter.capabilities.agentsMcp === true, send: (auth, botId, threadId, text) => acceptDirectSend({ botId, threadId, text, sender: messageSender(auth), trigger: usageTriggerFor(auth), personPresent: auth.kind === "session" || DESKTOP_MANAGED }) }), createNotificationRoutes(broadcast), serverUpdates.routes, createTimeZoneRoutes(personZone), createCloudSendRoutes({ appVersion: serverVersion(), bots: () => store.bots, chats: { store, dataDir: DATA_DIR, owner: isHomeOwner, instanceExists: (id) => Boolean(registry.get(id)) }, move: { dataDir: DATA_DIR, store, routines: () => routines, webhooks: () => webhooks, instanceExists: (id) => Boolean(registry.get(id)), owner: isHomeOwner, profileScope: () => userScope(ABOUT_OWNER), aboutMe: () => cfg.profile?.aboutMe ?? "", saveAboutMe: (text) => { saveConfig({ profile: { ...cfg.profile, aboutMe: text } }); Object.assign(cfg, loadConfig()); broadcast({ kind: "config", ...configStatus() }); } } }), createTodayRoutes({ sources: () => ({ bots: store.bots, routines, parked: parkedOnPerson(), engines: registry.instances().map((instance) => ({ instanceId: instance.instanceId, snapshot: registry.lastSnapshot(instance.instanceId) })) }) }), createInboxRoutes(placeInbox));
 ROUTES.push(createPresenceRoutes({ isOwner: ownerOrAdmin, heard: (auth, language) => personLanguages.heard(auth.kind === "session" ? actorKey(auth) : THIS_COMPUTER, language), sawChat: (auth, threadId) => { if (ownerOrAdmin(auth) && store.botByThread(threadId)) sawThread(threadId); }, active: (zone) => { if (zone) personZone.ownerActiveIn(zone); awayGuard.seen(); } }),
    createSignInCardRoutes({ settle: signInSettle.settle, saveLogin: (botId, threadId, messageId, body) => saveLoginFromCard(botId, threadId, messageId, body), saveTarget: signInSaveTarget, sealer }));
 const taskRoutes = createTaskRoutes({
@@ -8838,6 +8840,16 @@ const afterCall = createAfterCall({
   busy: (botId, threadId) => threadBusy(botId, threadId) || hasQueuedSteeredMessages(botId, threadId) || owesTurn(threadId) || calls.heardIn(threadId) !== null,
   start: (botId, threadId, note) => startTurn(botId, note, { threadId, unattended: true, cardContinuation: true }),
 });
+const thinksUnpicked = async (engines: readonly SelectableInstance[]) => {
+  const usual = await defaultSelection(undefined, engines);
+  return thinksWithoutPick(usual, registry.get(usual.instanceId), turnFallback.refused(usual.instanceId));
+};
+const thinkers = createThinkers({ instance: (id) => registry.get(id), configs: () => instanceConfigs(cfg), drivers: BUILT_IN_DRIVERS, file: join(DATA_DIR, "providers", "call-models.json") });
+const mixedCallFor = createMixedCalls({
+  dictation: dictationServices, speaking: speakers.speaking, key: (id) => serviceKey(cfg, id), keyIsAway: serviceKeyIsAway, isSetUp: (id) => isSetUp(cfg, id), bundle: (botId) => localVoiceFor(callLanguageOf(botId)),
+  language: callLanguageOf, computer: () => thisDevice().name, engines: describeInstances, modelWithoutPick: thinksUnpicked,
+  thinkers, usageOf: (botId) => { const { callId } = calls.current()!; return (engine) => callUsage({ callId, bot: { id: botId, name: calledBot(botId)?.name ?? "" }, engine, book: bookTurnUsage }); }, ...voiceTrace(),
+});
 const calls = new CallController({
   store,
   send: async ({ auth, botId, threadId, text, callId }) => {
@@ -8871,20 +8883,22 @@ const calls = new CallController({
   },
   broadcast: (frame) => broadcast(frame, { adminOnly: true }),
   service: (botId) => {
-    const id = callServiceOf(cfg, callServices.map((service) => service.id));
-    if (id === "local") {
-      const language = callLanguageOf(botId);
-      return heardOnThisComputer(language) ? { next: "turns" } : { trouble: "service", language };
+    const presetName = cfg.voice?.presets?.find(({ id }) => id === cfg.voice?.callPreset)?.name;
+    const mix = callMixOf(cfg);
+    if (mix) {
+      const chosen = mixedCallFor(botId, mix);
+      return "service" in chosen ? { ...chosen, presetName } : chosen;
     }
+    const id = callServiceOf(cfg, callServices.map((service) => service.id));
     const service = callServices.find((one) => one.id === id);
     if (!service || lacksAgent(cfg, service.id)) return { trouble: "nothing-set-up" };
     const key = serviceKey(cfg, service.id);
-    return key ? { service, key } : { trouble: serviceKeyIsAway(service.id) ? "key-away" : "nothing-set-up" };
+    return key ? { service, key, presetName } : { trouble: serviceKeyIsAway(service.id) ? "key-away" : "nothing-set-up" };
   },
-  settings: () => voiceSettingsFor(cfg, callServices.map(({ id }) => id)),
+  settings: () => voiceSettingsFor(cfg, speakers),
   voice: (botId, service) => {
     const bot = calledBot(botId);
-    const voice = bot?.voices?.[service.id] ?? "";
+    const voice = bot?.voices?.[service.voiceList ?? service.id] ?? "";
     const language = callLanguageOf(botId);
     return { voice, language, speed: speedFor(bot?.voiceSpeed, service.speeds({ language, voice })), ...callSettingsFor(cfg, service.id) };
   },
@@ -8944,34 +8958,36 @@ const saveVoice = async (patch: VoiceConfig) => {
   saveConfig({ voice: patch });
   Object.assign(cfg, loadConfig());
   broadcast({ kind: "config", ...configStatus() });
-  return voiceSettingsFor(cfg, callServices.map(({ id }) => id));
+  return voiceSettingsFor(cfg, speakers);
 };
 const stopUsingLocalVoice = async () => {
-  const uses = {
-    ...(cfg.voice?.callService === "local" ? { callService: null } : {}),
-    ...(cfg.voice?.dictationService === "local" ? { dictationService: null } : {}),
-  };
+  const uses = withoutLocalVoice(cfg);
   if (Object.keys(uses).length) await saveVoice(uses);
 };
 const elevenLabsKey = () => serviceKey(cfg, "elevenlabs");
-const voiceShelves: Shelves = { services: callServices, dictation: dictationServices, key: (id) => serviceKey(cfg, id), picks: (id) => picksFor(cfg, id) };
+const voiceShelves: Shelves = { services: callServices, dictation: dictationServices, key: (id) => serviceKey(cfg, id), picks: (id) => picksWithWhatDictationHears(cfg, id, callServices.map((service) => service.id)) };
 readPickedLists(voiceShelves);
+const samplesHere = () => saysSamplesHere({ mix: callMixOf(cfg), speaking: sampleSpeaking, here: localVoiceFor("auto", sampleVoice) });
+const hasChat = (threadId: string) => store.botByThread(threadId) !== undefined;
+ROUTES.push(createVoicePresetRoutes({ ...voiceShelves, ...speakers, config: () => cfg, save: saveVoice, bundle: () => localVoiceFor(cfg.voice?.language ?? "auto"), engines: describeInstances, modelWithoutPick: thinksUnpicked, thinkers }), createCallVoiceRoutes({ mix: () => callMixOf(cfg), shelf: localShelf, here: (threadId) => localVoiceFor(callLanguageOf(store.botByThread(threadId)!.id)), device: () => thisDevice().name, canSaySamples: () => samplesHere() !== undefined, hasThread: hasChat }));
+ROUTES.push(createVoiceSampleRoute({ dir: join(DATA_DIR, "cache", "voice-samples"), says: () => speaksOnCalls(cfg, speakers)?.saysSamples, saysHere: samplesHere, hasThread: hasChat }));
 ROUTES.push(createElevenLabsAgentRoutes({ key: elevenLabsKey, agents: createElevenLabsAgents({ apiUrl: elevenLabsApi(process.env), key: elevenLabsKey, saved: () => cfg.voice ?? {}, save: saveVoice }) }), createSoundSocket({ upgrades, call: (callId, auth) => calls.soundOf(callId, auth) ?? deviceBots.calls.soundOf(callId, auth) }), createDictationRoute({
   upgrades,
   now: () => {
-    const service = dictationServices.find((one) => one.id === cfg.voice?.dictationService);
+    const hears = dictationHearsOf(cfg, callServices.map(({ id }) => id)), service = dictationServices.find((one) => one.id === hears?.from);
     if (!service) return null;
     const language = cfg.voice?.language ?? "auto";
+    const onThisComputer = service.id === "local" ? modelUsedHere("hear", hears?.model, localVoiceFor(language)) : undefined;
     if (service.id === "local") {
-      if (!localModels.ready("hear")) return { trouble: "nothing-set-up" };
-      if (!heardOnThisComputer(language)) return { trouble: "english-only" };
+      if (onThisComputer?.state.phase !== "ready") return { trouble: "nothing-set-up" };
+      if (onThisComputer.id === MOONSHINE.id && !heardOnThisComputer(language)) return { trouble: "english-only" };
     }
-    if (!isSetUp(cfg, service.id)) return { trouble: serviceKeyIsAway(service.id) ? "network" : "refused" };
+    if (!isSetUp(cfg, service.id)) return { trouble: serviceKeyIsAway(service.id) ? "network" : "no-key" };
     const words = cfg.voice?.words ?? [];
     return {
       service, key: serviceKey(cfg, service.id), language,
       vocabulary: wordsToHear([...words, cfg.profile?.name, ...store.bots.map(({ name }) => name)]), personWroteWords: words.length > 0,
-      picked: picksFor(cfg, service.id).hearing,
+      picked: onThisComputer?.id ?? hears?.model, likelyLanguages: likelyLanguages([], [appLanguage(), Intl.DateTimeFormat().resolvedOptions().locale]),
     };
   },
 }), createVoiceCallRoutes({
@@ -8980,7 +8996,7 @@ ROUTES.push(createElevenLabsAgentRoutes({ key: elevenLabsKey, agents: createElev
     const bot = runsHere(botId) || (threadId && remoteThreads.hostedFor(threadId)?.botId === botId) ? store.bot(botId) : undefined;
     const target = threadId ?? bot?.threadId;
     if (bot && target && store.botByThread(target)?.id === bot.id) {
-      await readCalledBot(bot.id);
+      await Promise.all([readCalledBot(bot.id), apiKeys.fetchMissing()]);
       return { botId: bot.id, botName: bot.name, threadId: target };
     }
     const device = await deviceBots.otherDeviceOf(botId, threadId);
@@ -8990,19 +9006,19 @@ ROUTES.push(createElevenLabsAgentRoutes({ key: elevenLabsKey, agents: createElev
   serviceStatus: (admin) => {
     const call = new Map(callServices.map((service) => [service.id as string, service])), dictation = new Map(dictationServices.map((service) => [service.id as string, service]));
     return [...new Set([...callServices, ...dictationServices].map(({ id }) => id))].map((id) => {
-      const service = call.get(id), hears = dictation.get(id), picks = picksFor(cfg, id), acts = service?.acts(picks);
+      const service = call.get(id), hears = dictation.get(id), picks = picksWithWhatDictationHears(cfg, id, callServices.map((one) => one.id)), acts = service?.acts(picks);
       return {
         id, calls: service !== undefined, dictation: hears !== undefined,
         configured: isSetUp(cfg, id),
         ...(admin ? serviceKeyHint(cfg, id) : {}),
         ...(service ? { speeds: service.speeds({ language: cfg.voice?.language ?? "auto", voice: "" }), languages: service.languages() } : {}),
-        models: MODEL_USES.filter((use) => shelfOf(voiceShelves, id, use)),
+        models: service ? MODEL_USES.filter((use) => shelfOf(voiceShelves, id, use)) : [],
         acts: { pause: acts?.pause ?? false, wordsInCalls: acts?.words ?? false, wordsInDictation: hears?.takesVocabulary(picks.hearing) ?? false },
       };
     });
   },
   ownAgent: (id) => ownAgent(cfg, id),
-  saveSettings: ({ models, ...patch }) => saveVoice({ ...patch, ...(models ? { models: withPicks(cfg.voice?.models ?? {}, models) } : {}) }),
+  saveSettings: ({ models, callService, ...patch }) => saveVoice({ ...patch, ...(callService ? choosing(callService) : {}), ...(models ? { models: withPicks(cfg.voice?.models ?? {}, models) } : {}) }),
   words: (place) => callWords.read(place),
   byPerson: (auth, req) => pressedByPerson(auth, req, DESKTOP_MANAGED),
 }));
@@ -10833,7 +10849,7 @@ const gracefulShutdown = createGracefulShutdown({
       await Promise.all([...temporaries, browserSweep.closeAll(), flushBrowsers(false)]);
       await browserRuntime.closeAll();
     },
-    () => { calls.shutdown(); return deviceBots.calls.shutdown(); },
+    async () => { await Promise.all([calls.shutdown(), deviceBots.calls.shutdown()]); },
     () => { threadContexts.shutdown(); return flushDeferredSaves(); },
     () => flushAllProfileHistory(),
     () => flushAllMemoryJournals(),

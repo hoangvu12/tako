@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 import { VOICE_LANGUAGE_CODES } from "../../../packages/shared/voice-chat.ts";
-import { DICTATION_SERVICE_IDS, VOICE_SERVICE_IDS } from "../../../packages/shared/voice-services.ts";
-import { modelPickChangesSchema, pauseSchema, wordsSchema } from "../voice/config.ts";
+import { VOICE_SERVICE_IDS } from "../../../packages/shared/voice-services.ts";
+import { hearsSchema, modelPickChangesSchema, pauseSchema, presetNameSchema, partsChangeSchema, presetPartsSchema, wordsSchema } from "../voice/config.ts";
 import { action, type Action } from "./action.ts";
 export const PEOPLE: readonly Action[] = [
   action("notification.list", "GET /api/notifications", "See notifications", {}, { kind: "look" }),
@@ -27,18 +27,28 @@ export const PEOPLE: readonly Action[] = [
   action("tts.speak", "POST /api/tts/speak", "Read a line aloud", { text: z.string(), voiceId: z.string().optional() }, { kind: "small-change" }),
   action("voice.local-speak", "POST /api/voice/local/speak", "Read a line aloud with the built-in voice", { text: z.string() }, { kind: "small-change" }),
   action("voice.local", "GET /api/voice/local", "See the built-in voice", {}, { kind: "look" }),
-  action("voice.local-prepare", "POST /api/voice/local/prepare", "Set up the built-in voice", {}, { kind: "app-upkeep" }),
-  action("voice.local-cancel", "POST /api/voice/local/cancel", "Stop downloading the built-in voice", {}, { kind: "small-change" }),
-  action("voice.local-remove", "DELETE /api/voice/local", "Remove the built-in voice", {}, { kind: "app-upkeep" }),
+  action("voice.local-prepare", "POST /api/voice/local/prepare", "Set up the built-in voice", { model: z.string().optional() }, { kind: "app-upkeep" }),
+  action("voice.local-cancel", "POST /api/voice/local/cancel", "Stop downloading the built-in voice", { model: z.string().optional() }, { kind: "small-change" }),
+  action("voice.local-remove", "DELETE /api/voice/local", "Remove the built-in voice", { model: z.string().optional() }, { kind: "app-upkeep", query: ["model"] }),
   action("live.end", "POST /api/voice/call/end", "End a live call", { callId: z.string() }, { kind: "call" }),
   action("live.call", "GET /api/voice/call", "See the live call", {}, { kind: "look" }),
   action("live.settings", "PATCH /api/voice/settings", "Choose which service calls and dictation use, its models, the language spoken, the names and words to hear right, and how calls behave", {
-    callService: z.enum([...VOICE_SERVICE_IDS, "local"]).optional(), dictationService: z.enum(DICTATION_SERVICE_IDS).optional(), language: z.enum(VOICE_LANGUAGE_CODES).optional(),
+    callService: z.enum([...VOICE_SERVICE_IDS, "local"]).optional(), dictationHears: hearsSchema.nullable().optional(), language: z.enum(VOICE_LANGUAGE_CODES).optional(),
     readTypedReplies: z.boolean().optional(), idleMinutes: z.number().optional(), models: modelPickChangesSchema.optional(), pause: pauseSchema.optional(), words: wordsSchema.optional(),
   }, { kind: "small-change" }),
   action("live.services", "GET /api/voice/services", "See the services calls and dictation can use", {}, { kind: "look" }),
   action("live.voices", "GET /api/voice/services/:id/voices", "See the voices a call service has", {}, { kind: "look" }),
   action("live.models", "GET /api/voice/services/:id/models/:use", "See the models a service has for one use: answering, voice or hearing", {}, { kind: "look" }),
+  action("live.presets", "GET /api/voice/presets", "See the presets calls can use, which one is in use and what each still needs", {}, { kind: "look" }),
+  action("live.parts", "GET /api/voice/parts", "See which services and models can hear and speak in a call preset", {}, { kind: "look" }),
+  action("live.preset-voices", "GET /api/voice/presets/in-use/voices", "See the voices and speeds a bot can have in calls through the preset in use, and the list a pick is saved under with bot.set-voice", {}, { kind: "look" }),
+  action("live.preset-save", "POST /api/voice/presets", "Save a new call preset: what hears, thinks and speaks", { name: presetNameSchema, parts: presetPartsSchema }, { kind: "small-change" }),
+  action("live.preset-change", "PATCH /api/voice/presets/:id", "Rename a saved call preset or change one or more of its parts", { name: presetNameSchema.optional(), parts: partsChangeSchema.optional() }, { kind: "small-change" }),
+  action("live.preset-delete", "DELETE /api/voice/presets/:id", "Delete a saved call preset", {}, { kind: "delete-data", cannotUndo: "Deleted a saved call preset" }),
+  action("live.preset-use", "PUT /api/voice/presets/in-use", "Choose the preset calls use, or stop using one (id null) so that calls have none", { id: z.string().nullable() }, { kind: "small-change" }),
+  action("live.voice-files", "GET /api/threads/:id/call-voice", "See whether the computer a chat runs on has the voice files its calls need", {}, { kind: "look" }),
+  action("live.voice-files-download", "POST /api/threads/:id/call-voice", "Download the voice files calls need to the computer a chat runs on", {}, { kind: "app-upkeep" }),
+  action("live.voice-files-stop", "DELETE /api/threads/:id/call-voice", "Stop downloading the voice files calls need to the computer a chat runs on", {}, { kind: "small-change" }),
   action("workspace.set-banner", "PUT /api/workspace/banner", "Set the workspace banner picture", { base64: z.string() }, { kind: "app-upkeep", body: "base64-field" }),
   action("workspace.remove-banner", "DELETE /api/workspace/banner", "Remove the workspace banner", {}, { kind: "app-upkeep" }),
 ];

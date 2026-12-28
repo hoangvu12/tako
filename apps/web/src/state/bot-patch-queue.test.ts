@@ -392,4 +392,34 @@ describe("bot patch queue", () => {
     await queue.flush("bot-1");
     expect(sent).toEqual([{ title: "still saves" }]);
   });
+
+  it("saves only the lists whose voice changed, so a pick made elsewhere stays", async () => {
+    const saved = bot({ voices: { deepgram: "ada", xai: "eve" } }), sent: BotUpdatePatch[] = [];
+    const queue = createBotPatchQueue({
+      send: async (_botId, patch) => { sent.push(patch); return saved; },
+      reconcile: async () => saved,
+      onAuthoritative: vi.fn(),
+      onError: vi.fn(),
+    });
+    queue.enqueue("bot-1", { voices: { deepgram: "ada", xai: "leo" } }, saved);
+    expect(queue.overlayFor("bot-1")).toEqual({ voices: { deepgram: "ada", xai: "leo" } });
+    await vi.advanceTimersByTimeAsync(400);
+    expect(sent).toEqual([{ voices: { xai: "leo" } }]);
+  });
+
+  it("saves a voice picked back while the other pick was still on its way when the page is left", async () => {
+    const saved = bot({ voices: { xai: "eve" } }), first = deferredBot(), sent: BotUpdatePatch[] = [];
+    const queue = createBotPatchQueue({
+      send: (_botId, patch) => { sent.push(patch); return sent.length === 1 ? first.promise : Promise.resolve(saved); },
+      reconcile: async () => saved,
+      onAuthoritative: vi.fn(),
+      onError: vi.fn(),
+    });
+    queue.enqueue("bot-1", { voices: { xai: "leo" } }, saved);
+    await vi.advanceTimersByTimeAsync(400);
+    queue.enqueue("bot-1", { voices: { xai: "eve" } }, saved);
+    queue.flushAll();
+    expect(sent).toEqual([{ voices: { xai: "leo" } }, { voices: { xai: "eve" } }]);
+    queue.dispose();
+  });
 });
