@@ -74,6 +74,27 @@ describe.skipIf(process.platform === "win32")("moving a bot from a device it is 
   }, 240_000);
 });
 
+it("lists a moving bot's reminder on every device between the old device letting go and the new one starting it", async () => {
+  const { bot } = await ok(laptopC, "POST", "bots", { name: "Dunlin" });
+  writeFileSync(laptopC.planPath, JSON.stringify({ [bot.id]: { script: [{ key: "wait", match: ["Remind me"], steps: [{ tool: "wait_until", arguments: { label: "lunch", kind: "time", minutes: 600 } }], reply: "Done." }] } }));
+  await ok(laptopC, "POST", `bots/${bot.id}/messages`, { text: "Remind me about lunch." });
+  const everywhere = () => Promise.all(linked.servers.map(async (server) => [server.host, ...await listed(server, "waits", bot.id)]));
+  const once = linked.servers.map(({ host }) => [host, "lunch"]);
+  await expect.poll(everywhere, POLL).toEqual(once);
+  const toDesktop = linked.wires[2]!;
+  toDesktop.passed.length = 0;
+  const goesLive = toDesktop.hold(({ route }) => route === "bot-move-live");
+  try {
+    await ok(deskA, "POST", `device-moves/${bot.id}`, { deviceId: desktopF.id });
+    await expect.poll(() => toDesktop.passed.some(({ route }) => route === "bot-move-live"), POLL).toBe(true);
+    for (let look = 0; look < 5; look++) expect(await everywhere()).toEqual(once);
+  } finally {
+    goesLive();
+  }
+  await expect.poll(async () => (await ok(deskA, "GET", `device-moves/${bot.id}`)).move?.state, POLL).toBe("moved");
+  expect(await everywhere()).toEqual(once);
+}, 180_000);
+
 it("keeps a moving bot in every list, its chat readable and open, however late either device tells Home", async () => {
   const { bot } = await ok(laptopC, "POST", "bots", { name: "Wren" });
   const ids = async (server: LinkedServer) => ((await ok(server, "GET", "bots?messages=0")).bots as any[]).map((one) => one.id);

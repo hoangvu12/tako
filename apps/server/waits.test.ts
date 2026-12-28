@@ -557,4 +557,20 @@ describe("a time wait", () => {
     await h.manager.tick();
     expect(h.posts).toEqual([{ status: "fired", text: "Reminder: stretch." }]);
   });
+
+  it("that comes due while its bot moves stays silent until the bot has arrived, then fires once within seconds", async () => {
+    vi.useFakeTimers();
+    let moving = true;
+    const h = harness({ now: () => Date.now(), onItsWayElsewhere: () => moving });
+    h.manager.start();
+    await h.create({ kind: "time", at: Date.now() + 10_000 }, { label: "stretch" });
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(h.posts).toEqual([]);
+    moving = false;
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(h.posts).toEqual([{ status: "fired", text: "Reminder: stretch." }]);
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(h.posts).toHaveLength(1);
+    h.manager.stop();
+  });
 });

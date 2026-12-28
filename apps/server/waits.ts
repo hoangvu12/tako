@@ -320,7 +320,7 @@ export class WaitManager {
     if (this.timer) return;
     this.timer = startDueTimer({
       run: () => this.tick(),
-      next: () => this.awake.reduce<number | null>((at, w) => Math.min(at ?? Infinity, w.ending ? this.now() : Math.min(w.nextCheckAt, w.expiresAt)), null),
+      next: () => this.waits.reduce<number | null>((at, w) => Math.min(at ?? Infinity, w.ending ? this.now() : Math.min(w.nextCheckAt, w.expiresAt)), null),
       now: this.now,
       retryMs: WAIT_TICK_MS,
       onError: (error) => console.error("wait tick failed", error),

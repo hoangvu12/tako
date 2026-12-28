@@ -76,7 +76,7 @@ it("a bot whose new device disappears as it arrives lives on where it was, and t
 
   expect((await botOn(desktopF, bot.id)).movedTo).toMatchObject({ state: "moving" });
   expect(await routineOn(desktopF, bot.id)).toEqual([false]);
-  expect(await waitsOn(desktopF, bot.id)).toEqual([]);
+  expect(await waitsOn(desktopF, bot.id)).toEqual(["lunch"]);
   await expect.poll(() => heard(desktopF, bot.id), POLL).toEqual(["Kestrel is on desktop-f but not active yet. It waits for laptop-c to finish the move."]);
   await desktopF.stop();
   await desktopF.start();
@@ -85,6 +85,7 @@ it("a bot whose new device disappears as it arrives lives on where it was, and t
   back();
   await expect.poll(() => botOn(desktopF, bot.id), POLL).toBeUndefined();
   expect(await routineOn(desktopF, bot.id)).toEqual([]);
+  expect(await waitsOn(desktopF, bot.id)).toEqual([]);
   expect(await livesOn(bot.id)).toEqual(["laptop-c"]);
   expect(((await ok(laptopC, "GET", "saved-secrets")).secrets as any[]).find((one) => one.label === "Shop key")?.bots).toEqual([bot.id]);
   answers();

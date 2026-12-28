@@ -92,11 +92,11 @@ export function createParcels(deps: ParcelDeps) {
       deps.skillCurator.keepClocks(botId, parcel.skillClocks as Record<string, Clock>);
       replaceMemoryRows(botId, parcel.memory);
       if (parcel.ledger && !mergeBotLedger(botId, parcel.ledger)) throw new Error("The bot's tasks could not be read.");
+      deps.waits()?.adoptArrived(parcel.waits as WaitRecord[]);
       return parcel;
     },
     startWaiting(parcel: Parcel): void {
       keepNotices(parcel.notices);
-      deps.waits()?.adoptArrived(parcel.waits as WaitRecord[]);
       for (const wait of parcel.waitsLeft as WaitRecord[]) deps.waits()?.closeCardAsCancelled(wait);
       deps.heldTurns.adopt(parcel.heldTurns, parcel.heldTurnsLeft);
     },
