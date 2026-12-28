@@ -30,11 +30,12 @@ export interface Sent { to: string; body: any }
 
 export let vault: Vault;
 export let sent: Sent[];
-let held: Promise<void> | null;
+let held: Promise<void> | null, heldFrom: string;
 export const reads = () => sent.filter(({ to }) => /^GET .api.(logins|saved-secrets|vault)/.test(to)).map(({ to }) => to.slice(4)).sort();
 export const writes = () => sent.filter(({ to }) => !to.startsWith("GET "));
-export function hold(): () => void {
+export function hold(from = "/api/"): () => void {
   let release = () => {};
+  heldFrom = from;
   held = new Promise((done) => { release = () => { held = null; done(); }; });
   return release;
 }
@@ -67,7 +68,7 @@ export function openVault(): void {
     const { pathname } = new URL(String(input), "http://app"), to = `${init?.method ?? "GET"} ${pathname}`;
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
     sent.push({ to, body });
-    if (pathname !== "/api/auth/session") await held;
+    if (pathname !== "/api/auth/session" && pathname.startsWith(heldFrom)) await held;
     const why = vault.refused[to];
     return Response.json(why ? { error: why } : answer(init?.method ?? "GET", pathname, body), { status: why ? 409 : 200 });
   });

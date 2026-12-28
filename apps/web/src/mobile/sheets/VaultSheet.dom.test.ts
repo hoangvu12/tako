@@ -83,3 +83,14 @@ it("deletes a login on the second tap, and says why when that is refused", async
   await press("Tap again to delete");
   await until(() => !row("example.org") && row("Shop key"));
 });
+
+it("puts the line under the contacts only once they are in, so it is not pushed down", async () => {
+  const release = hold("/api/vault/contacts");
+  show(Page);
+  await until(() => row("example.org"));
+  expect(onScreen()).toContain("Contacts");
+  expect(onScreen()).not.toContain("Bots ask for one detail");
+  release();
+  await until(isWhole);
+  expect(onScreen()).toContain("Bots ask for one detail");
+});

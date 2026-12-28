@@ -30,7 +30,7 @@ function VaultContactsSection({ isListAboveWaiting }: { isListAboveWaiting: bool
   if (isListAboveWaiting) return null;
   return (
     <div data-vault-contacts="">
-      <SettingsSection card title={t("settings.vault.contacts.title")} hint={t("settings.vault.contacts.footnote")}>
+      <SettingsSection card title={t("settings.vault.contacts.title")} hint={(value || failed) && t("settings.vault.contacts.footnote")}>
         {value?.contacts.map((contact) => (
           <Fragment key={contact.id}>
             <SettingsRow label={contact.name} detail={contact.relation || undefined} value={contactCounts(contact) || undefined} onClick={() => edit(contact)} />

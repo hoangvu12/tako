@@ -152,8 +152,8 @@ export function VaultContacts({ isListAboveWaiting = false }: { isListAboveWaiti
           {failed && <LabelAction data-panel-action="retry-contacts" onClick={() => void askAgain()}>{t(value ? "common.notRefreshed" : "common.tryAgain")}</LabelAction>}
           <LabelAction data-panel-action="add-contact" onClick={() => edit("new")}>{t("settings.vault.contacts.add")}</LabelAction>
         </span>}
-        footnote={t("settings.vault.contacts.footnote")}>
-        {!value && (failed ? <NoteRow tone="warn">{t("settings.vault.contacts.loadError")}</NoteRow> : <div aria-busy="true" className={rowCls} />)}
+        footnote={(value || failed) && t("settings.vault.contacts.footnote")}>
+        {!value && (failed ? <NoteRow tone="warn">{t("settings.vault.contacts.loadError")}</NoteRow> : <div aria-busy="true" className={cn(rowCls, "min-h-12")} />)}
         {value && !contacts.length && <NoteRow>{t("settings.vault.contacts.empty")}</NoteRow>}
         {contacts.map((contact) => (
           <Fragment key={contact.id}>

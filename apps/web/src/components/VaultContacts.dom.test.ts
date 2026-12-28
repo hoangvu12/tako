@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it } from "vite-plus/test";
 
 import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { onScreen, says } from "./skills/testing/skills-screen";
-import { contactNamed, leaveVault, openVault, show, vault } from "./vault-testing/vault-screen";
+import { contactNamed, hold, leaveVault, openVault, show, vault } from "./vault-testing/vault-screen";
 import { VaultContacts } from "./VaultContacts";
 
 beforeEach(() => { forgetAnswers(); openVault(); });
@@ -17,4 +17,15 @@ it("lists each contact with how much is saved, never the details themselves", as
   expect(onScreen()).toContain("2 emails, 1 phone");
   expect(onScreen()).not.toContain("asha@example.test");
   expect(onScreen()).not.toContain("+351");
+});
+
+it("puts the line under the contacts only once they are in, so it is not pushed down", async () => {
+  vault.contacts = [contactNamed("c1", "Asha Rao"), contactNamed("c2", "Ben Rao")];
+  const release = hold();
+  show(VaultContacts);
+  await says("Add contact");
+  expect(onScreen()).not.toContain("Bots ask for one detail");
+  release();
+  await says("Ben Rao");
+  expect(onScreen().indexOf("Bots ask for one detail")).toBeGreaterThan(onScreen().indexOf("Ben Rao"));
 });
