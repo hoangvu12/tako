@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -7,7 +7,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { runControlTako } from "../../scripts/control-tako.ts";
 import type { HomeView } from "../../packages/shared/home.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
+import { filesUnder } from "./testing/files-under.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
+import { unlessGone } from "./testing/unless-gone.ts";
 
 const TESTING = join(dirname(fileURLToPath(import.meta.url)), "testing");
 const TOKEN_MARKER = "FAKET60TOKENMARKER";
@@ -80,19 +82,6 @@ async function until(what: string, check: () => Promise<{ done: true } | { waiti
     if (Date.now() > deadline) throw new Error(`${what} timed out waiting on ${JSON.stringify(answer.waitingOn)}; see ${laptopC.logPath} and ${serverA.logPath}`);
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
-}
-
-function readUnlessRenamedAway(path: string): string {
-  try {
-    return readFileSync(path).toString("latin1");
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return "";
-    throw error;
-  }
-}
-
-function filesUnder(dir: string): string[] {
-  return readdirSync(dir, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name));
 }
 
 describe.skipIf(process.platform === "win32")("Vault secrets by placeholder", () => {
@@ -285,7 +274,7 @@ describe.skipIf(process.platform === "win32")("Vault secrets by placeholder", ()
 
   it("leaves neither value in any transcript, event, log, tool output or engine input", () => {
     const searched = [...filesUnder(dirname(serverA.dataDir)), ...filesUnder(dirname(laptopC.dataDir)), serverA.logPath, laptopC.logPath, ...filesUnder(engine)];
-    const holding = (marker: string) => searched.filter((path) => readUnlessRenamedAway(path).includes(marker));
+    const holding = (marker: string) => searched.filter((path) => unlessGone(() => readFileSync(path, "latin1"))?.includes(marker));
     expect(searched.length).toBeGreaterThan(20);
     expect(holding(TOKEN_MARKER)).toEqual([]);
     expect(holding(PASSWORD_MARKER)).toEqual([]);

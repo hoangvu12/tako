@@ -1,5 +1,5 @@
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { runControlTako } from "../../scripts/control-tako.ts";
@@ -8,6 +8,7 @@ import { VAULT_SECRET_TARGET } from "../../packages/shared/saved-secrets.ts";
 import { vaultRef } from "../../packages/shared/vault-ref.ts";
 import { sealValues } from "../web/src/lib/card-seal.ts";
 import { startFakeHttpMcp, type FakeHttpMcp } from "./testing/fake-http-mcp-server.ts";
+import { filesUnder } from "./testing/files-under.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 import { fetchSealKey } from "./testing/sealed-config.ts";
 import { unlessGone } from "./testing/unless-gone.ts";
@@ -39,12 +40,6 @@ async function storeFromComposer(server: LinkedServer, label: string, value: str
   return api(server, "/api/saved-secrets", { method: "POST", body: { label, bots, sealed } });
 }
 
-function filesUnder(dir: string): string[] {
-  return (unlessGone(() => readdirSync(dir, { withFileTypes: true })) ?? []).flatMap((entry) => {
-    const path = join(dir, entry.name);
-    return entry.isDirectory() ? filesUnder(path) : entry.isFile() ? [path] : [];
-  });
-}
 const holding = (server: LinkedServer, needle: string) =>
   [...filesUnder(dirname(server.dataDir)), server.logPath].filter((path) => unlessGone(() => readFileSync(path, "latin1"))?.includes(needle));
 

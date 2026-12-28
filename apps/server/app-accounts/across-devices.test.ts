@@ -1,5 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { ConnectedAccount } from "../../../packages/shared/connected-apps.ts";
@@ -7,6 +6,7 @@ import { savedHome } from "../home/home.ts";
 import { HomeOffline } from "../home/vault.ts";
 import { appAccountsDevice, request, type AppAccountsDevice } from "../testing/app-accounts-device.ts";
 import { fakeActivepieces } from "../testing/fake-activepieces.ts";
+import { filesUnder } from "../testing/files-under.ts";
 import { linkDevices, type LinkedDevice } from "../testing/linked-devices.ts";
 import { unlessGone } from "../testing/unless-gone.ts";
 
@@ -138,9 +138,9 @@ describe("connected accounts on several devices", { timeout: 60_000 }, () => {
     expect(await refusal(laptop.accounts.access(APP, account.id))).toBeInstanceOf(HomeOffline);
     expect(await request(`${laptop.url}/api/connectors/accounts`)).toMatchObject({ status: 503, body: { code: "home_offline" } });
 
-    const files = readdirSync(laptop.dataDir, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile());
-    expect(files.map((file) => file.name).filter((name) => name.endsWith(".enc"))).toEqual([]);
-    const onDisk = files.map((file) => unlessGone(() => readFileSync(join(file.parentPath, file.name), "utf8")) ?? "").join("\n");
+    const files = filesUnder(laptop.dataDir);
+    expect(files.filter((path) => path.endsWith(".enc"))).toEqual([]);
+    const onDisk = files.map((path) => unlessGone(() => readFileSync(path, "utf8")) ?? "").join("\n");
     expect([...activepieces.secrets].filter((secret) => onDisk.includes(secret))).toEqual([]);
 
     server.away(false);
