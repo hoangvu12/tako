@@ -44,7 +44,7 @@ const ENGINES: Engine[] = [
   {
     id: "acp", name: "an ACP engine", model: "fixture-model",
     instance: { driver: "customAcp", config: { cli: `${JSON.stringify(process.execPath)} --experimental-strip-types ${JSON.stringify(fake("fake-acp-cli.ts"))}` },
-      environment: { FAKE_ACP_HOLD_FILE: hold, FAKE_ACP_DUMP: dumpOf("acp") } },
+      environment: { FAKE_ACP_MODELS: "fixture-model", FAKE_ACP_HOLD_FILE: hold, FAKE_ACP_DUMP: dumpOf("acp") } },
     mount: () => {
       const agents = JSON.parse(read(`${dumpOf("acp")}.mcp.json`)).find((server: { name: string }) => server.name === "agents");
       return { ...agents, env: pairs(agents.env) };

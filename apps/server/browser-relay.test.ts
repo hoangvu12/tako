@@ -1,6 +1,5 @@
-import { readdirSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { createServer } from "node:http";
-import { tmpdir } from "node:os";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { RelayPorts, RelayTimeout, captureFrame, relay, relayTarget, typeText } from "./browser-relay.ts";
@@ -103,12 +102,12 @@ describe("the engine's loopback command relay", () => {
 describe("preview frames over the relay", () => {
   it("returns the picture the daemon wrote, and leaves no file behind", async () => {
     const daemon = await fake();
-    const before = readdirSync(tmpdir()).filter((name) => name.startsWith("tako-browser-")).length;
     const frame = await captureFrame(new RelayPorts(), daemon.target);
     expect(frame.format).toBe("jpeg");
     expect(Buffer.from(frame.png, "base64")).toEqual(daemon.picture);
-    expect(daemon.commands.find((command) => command.action === "screenshot")).toMatchObject({ format: "jpeg", quality: 80 });
-    expect(readdirSync(tmpdir()).filter((name) => name.startsWith("tako-browser-")).length).toBe(before);
+    const screenshot = daemon.commands.find((command) => command.action === "screenshot");
+    expect(screenshot).toMatchObject({ path: expect.any(String), format: "jpeg", quality: 80 });
+    expect(existsSync(String(screenshot!.path))).toBe(false);
   });
 
   it("never starts a browser: no daemon, or a Chrome that is not connected, gives no frame and sends no capture", async () => {

@@ -10,6 +10,7 @@ import { sealValues } from "../web/src/lib/card-seal.ts";
 import { startFakeHttpMcp, type FakeHttpMcp } from "./testing/fake-http-mcp-server.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 import { fetchSealKey } from "./testing/sealed-config.ts";
+import { unlessGone } from "./testing/unless-gone.ts";
 
 const MARKER = "FAKEPASTEMARKER";
 const KEY = `sk-or-v1-${"0".repeat(20)}${MARKER}${"0".repeat(29)}`;
@@ -39,18 +40,13 @@ async function storeFromComposer(server: LinkedServer, label: string, value: str
 }
 
 function filesUnder(dir: string): string[] {
-  return readdirSync(dir, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name));
-}
-function contents(path: string): string {
-  try {
-    return readFileSync(path).toString("latin1");
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return "";
-    throw error;
-  }
+  return (unlessGone(() => readdirSync(dir, { withFileTypes: true })) ?? []).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    return entry.isDirectory() ? filesUnder(path) : entry.isFile() ? [path] : [];
+  });
 }
 const holding = (server: LinkedServer, needle: string) =>
-  [...filesUnder(dirname(server.dataDir)), server.logPath].filter((path) => contents(path).includes(needle));
+  [...filesUnder(dirname(server.dataDir)), server.logPath].filter((path) => unlessGone(() => readFileSync(path, "latin1"))?.includes(needle));
 
 const evidence = (server: LinkedServer) => existsSync(`${server.planPath}.evidence.jsonl`)
   ? readFileSync(`${server.planPath}.evidence.jsonl`, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
