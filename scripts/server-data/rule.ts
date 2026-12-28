@@ -25,6 +25,7 @@ export const REVIEWED: Readonly<Record<string, readonly string[]>> = {
     "apps/web/src/state/inbox.ts",
     "apps/web/src/state/transcript-cache.ts",
     "apps/web/src/state/use-selected-transcript.ts",
+    "apps/web/src/lib/focus-message.ts",
     "apps/web/src/mobile/refresh.ts",
   ],
   "runs before the page knows its server or its person, or keeps the phone's link to them": [

@@ -62,7 +62,7 @@ it("refuses every way a page can ask by itself or reach inside the data layer, a
     "allowed/type.ts": 'import type { api } from "@/state/api"; export type Ask = typeof api;',
     "allowed/store.ts": 'import { useStore } from "@/state/store"; useStore();',
     "allowed/named-read.ts": 'import { useBotSkills } from "@/state/server-data/bot-skills"; void useBotSkills;',
-    "components/CommandPalette.tsx": 'import { api } from "@/state/api"; void api("/api/x");',
+    "components/Sidebar.tsx": 'import { api } from "@/state/api"; void api("/api/x");',
     "state/server-data/new-place.ts": 'import { useQuery } from "@tanstack/react-query"; import { sendTo } from "@/state/server-data/changes"; void [useQuery, sendTo];',
   };
   const pages = join(scratch, "apps/web/src");

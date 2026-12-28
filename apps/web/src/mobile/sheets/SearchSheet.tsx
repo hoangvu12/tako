@@ -6,10 +6,10 @@ import { plainPreviewText } from "@/lib/plain-preview";
 import { landOnSearchHit } from "@/lib/focus-message";
 import { dmOfThread } from "@/state/bot-dm";
 import { MissingDevicesLine } from "@/components/MissingDevicesLine";
-import type { MissingDevices } from "../../../../../packages/shared/device-link";
+import { useMessageSearch } from "@/state/server-data/message-search";
 import { t } from "@/lib/i18n";
 import type { SearchHit } from "@/lib/search-hit";
-import { api, useStore, type Bot } from "@/state/store";
+import { useStore, type Bot } from "@/state/store";
 import { haptic } from "../haptics";
 import { Sheet } from "../Sheet";
 import { listTime } from "../time";
@@ -55,13 +55,11 @@ function activity(bot: Bot): number {
   return Math.max(lastPreviewable(sidebarPreviewMessages(bot))?.at ?? 0, ...(bot.tasks ?? []).map((task) => task.updatedAt ?? task.createdAt ?? 0));
 }
 
-type Results = { query: string; status: "loading" | "ready" | "error"; hits: SearchHit[] } & MissingDevices;
+const EVERY_CHAT = { limit: 40, typingPauseMs: 180 };
 
 export const SearchSheet = ({ open, onClose, onOpenChat }: SheetPageProps<"search">) => {
   const { state, dispatch } = useStore();
   const [query, setQuery] = useState("");
-  const [retry, setRetry] = useState(0);
-  const [results, setResults] = useState<Results>({ query: "", status: "ready", hits: [] });
   const [opening, setOpening] = useState(false);
   const [openError, setOpenError] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -69,9 +67,7 @@ export const SearchSheet = ({ open, onClose, onOpenChat }: SheetPageProps<"searc
   const normalized = normalizeSearch(q);
   const bots = state.bots.filter((bot) => !bot.hidden && normalizeSearch(bot.name).includes(normalized));
   const recent = [...state.bots].filter((bot) => !bot.hidden).sort((a, b) => activity(b) - activity(a)).slice(0, 4);
-  const current = results.query === q;
-  const loading = Boolean(q) && (!current || results.status === "loading");
-  const hits = current ? results.hits : [];
+  const { hits, missingDevices, isWaiting, whyFailed, askAgain } = useMessageSearch(q, EVERY_CHAT, open);
 
   useEffect(() => {
     if (!open) return;
@@ -79,20 +75,8 @@ export const SearchSheet = ({ open, onClose, onOpenChat }: SheetPageProps<"searc
     return () => cancelAnimationFrame(frame);
   }, [open]);
 
-  useEffect(() => {
-    setOpenError(false);
-    if (!open || !q) return;
-    const controller = new AbortController();
-    setResults({ query: q, status: "loading", hits: [] });
-    const timer = setTimeout(() => {
-      void api<{ hits: SearchHit[] } & MissingDevices>(`/api/search?q=${encodeURIComponent(q)}&limit=40`, { signal: controller.signal }).then(({ hits: found, missingDevices }) => {
-        if (!controller.signal.aborted) setResults({ query: q, status: "ready", hits: found, missingDevices });
-      }).catch(() => {
-        if (!controller.signal.aborted) { setResults({ query: q, status: "error", hits: [] }); haptic("error"); }
-      });
-    }, 180);
-    return () => { clearTimeout(timer); controller.abort(); };
-  }, [open, q, retry]);
+  useEffect(() => setOpenError(false), [q]);
+  useEffect(() => { if (whyFailed) haptic("error"); }, [whyFailed]);
 
   const openHit = async (hit: SearchHit) => {
     if (opening) return;
@@ -153,11 +137,11 @@ export const SearchSheet = ({ open, onClose, onOpenChat }: SheetPageProps<"searc
             {bots.map((bot) => <li key={bot.id}><button type="button" onClick={() => onOpenChat(bot.id)} className="mobile-row flex min-h-[64px] w-full items-center gap-3 rounded-2xl px-3 py-2 text-left text-ink"><BotAvatar bot={bot} size={40} animated={false} label="" /><span className="min-w-0 truncate text-[16px] font-semibold">{bot.name}</span></button></li>)}
           </ul>
         </SettingsSection>}
-        {loading ? <div role="status" aria-label={t("mobile.search.loading")} className="px-3 py-2">
+        {isWaiting && !hits.length ? <div role="status" aria-label={t("mobile.search.loading")} className="px-3 py-2">
           {[0, 1, 2].map((i) => <div key={i} aria-hidden className="flex min-h-[64px] items-center gap-3"><span className="size-10 shrink-0 rounded-full bg-ink/[0.05]" /><span className="flex-1 space-y-2"><span className="block h-3 w-1/3 rounded-full bg-ink/[0.05]" /><span className="block h-3 w-4/5 rounded-full bg-ink/[0.05]" /><span className="block h-3 w-2/3 rounded-full bg-ink/[0.05]" /></span></div>)}
-        </div> : current && results.status === "error" ? <div role="alert" className="px-4 py-5">
+        </div> : whyFailed ? <div role="alert" className="px-4 py-5">
           <p className="text-[15px] text-danger">{t("mobile.search.error")}</p>
-          <button type="button" onClick={() => { setResults({ query: q, status: "loading", hits: [] }); setRetry((value) => value + 1); }} className="mobile-press mt-3 h-12 rounded-full bg-ink px-6 text-[15px] font-semibold text-app">{t("mobile.search.retry")}</button>
+          <button type="button" onClick={() => void askAgain()} className="mobile-press mt-3 h-12 rounded-full bg-ink px-6 text-[15px] font-semibold text-app">{t("mobile.search.retry")}</button>
         </div> : hits.length > 0 ? <SettingsSection title={t("mobile.search.messages")}>
           <ul aria-busy={opening}>
             {hits.map((hit) => {
@@ -171,8 +155,8 @@ export const SearchSheet = ({ open, onClose, onOpenChat }: SheetPageProps<"searc
               </button></li>;
             })}
           </ul>
-        </SettingsSection> : bots.length === 0 && !results.missingDevices?.length && <div role="status"><EmptyState tako={{ look: "plain", state: "suspicious" }} title={t("mobile.search.noResults", { query: q })} body={t("mobile.search.noResultsHint")} className="pt-12" /></div>}
-        {current && !loading && <MissingDevicesLine devices={results.missingDevices} className="px-3 py-3 text-[15px] leading-5" />}
+        </SettingsSection> : bots.length === 0 && !missingDevices.length && <div role="status"><EmptyState tako={{ look: "plain", state: "suspicious" }} title={t("mobile.search.noResults", { query: q })} body={t("mobile.search.noResultsHint")} className="pt-12" /></div>}
+        <MissingDevicesLine devices={missingDevices} className="px-3 py-3 text-[15px] leading-5" />
       </div>}
     </Sheet>
   );

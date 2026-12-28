@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { api, openBot, useStore, visibleMessages, type Bot } from "@/state/store";
+import { openBot, useStore, visibleMessages, type Bot } from "@/state/store";
 import { cn } from "@/lib/cn";
 import type { SearchHit } from "@/lib/search-hit";
 import { landOnSearchHit } from "@/lib/focus-message";
@@ -8,7 +8,8 @@ import { imeComposing } from "@/lib/send-key";
 import { botShowsUnread } from "@/lib/bot-unread";
 import { shortcutBots, shortcutTargets, shownBotIds } from "@/lib/sidebar-shortcut-order";
 import { applySkinChoice, THEME_SKINS } from "@/lib/skins";
-import type { DeviceName, MissingDevices } from "../../../../packages/shared/device-link";
+import { restoreBot } from "@/state/server-data/archived-bots";
+import { useMessageSearch } from "@/state/server-data/message-search";
 import { MissingDevicesLine } from "./MissingDevicesLine";
 import { t } from "@/lib/i18n";
 import { openCreateBot } from "./CreateBotDialog";
@@ -23,6 +24,7 @@ import { localizedTaskTitle } from "@/lib/task-title";
 import { botPageCommands, settingsCommands } from "./palette-commands";
 
 const DRAWN_PREVIEW_LETTERS = 500;
+const EVERY_CHAT = { limit: 40, typingPauseMs: 150 };
 
 type Command = { id: string; name: string; detail?: string; also?: string; icon: IconName; run: () => void };
 
@@ -79,10 +81,6 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
   const { state, dispatch } = useStore();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [messageHits, setMessageHits] = useState<SearchHit[]>([]);
-  const [searchFailed, setSearchFailed] = useState(false);
-  const [missing, setMissing] = useState<DeviceName[]>([]);
-  const [searchAttempt, setSearchAttempt] = useState(0);
   const [cursor, setCursor] = useState(0);
   const selectedRef = useRef<HTMLButtonElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
@@ -110,7 +108,6 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
     openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     return () => {
       setQuery("");
-      setMessageHits([]);
       setCursor(0);
       if (openerRef.current?.isConnected) openerRef.current.focus();
     };
@@ -134,25 +131,7 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
 
   const q = query.trim().toLowerCase();
 
-  useEffect(() => {
-    if (!open || !q) {
-      setMessageHits([]);
-      return;
-    }
-    setMessageHits([]);
-    setMissing([]);
-    setSearchFailed(false);
-    let alive = true;
-    const timer = setTimeout(() => {
-      api(`/api/search?q=${encodeURIComponent(q)}&limit=40`)
-        .then((result: { hits?: SearchHit[] } & MissingDevices) => alive && (setMessageHits(result.hits ?? []), setMissing(result.missingDevices ?? [])))
-        .catch(() => { if (alive) { setMessageHits([]); setSearchFailed(true); } });
-    }, 150);
-    return () => {
-      alive = false;
-      clearTimeout(timer);
-    };
-  }, [open, q, searchAttempt]);
+  const { hits: messageHits, missingDevices: missing, isWaiting, whyFailed, askAgain } = useMessageSearch(open ? q : "", EVERY_CHAT);
 
   useEffect(() => setCursor(0), [q]);
 
@@ -187,7 +166,7 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
   const entries: PaletteEntry[] = [
     ...bots.map((bot): PaletteEntry => ({ kind: "bot", bot })),
     ...archived.map((bot): PaletteEntry => ({ kind: "archived", bot })),
-    ...(q ? messageHits.map((hit): PaletteEntry => ({ kind: "message", hit })) : []),
+    ...messageHits.map((hit): PaletteEntry => ({ kind: "message", hit })),
     ...shownCommands.map((command): PaletteEntry => ({ kind: "command", command })),
   ];
   const selected = entries.length ? Math.min(cursor, entries.length - 1) : 0;
@@ -205,9 +184,9 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
       openBot(dispatch, entry.bot);
     } else if (entry.kind === "archived") {
       try {
-        const response = await api(`/api/bots/${entry.bot.id}`, { method: "PATCH", body: JSON.stringify({ hidden: false }) });
-        dispatch({ type: "botPatched", bot: response.bot });
-        openBot(dispatch, response.bot);
+        const bot = await restoreBot(entry.bot.id);
+        dispatch({ type: "botPatched", bot });
+        openBot(dispatch, bot);
       } catch (error) {
         dispatch({ type: "error", message: friendlyError(error) });
       }
@@ -233,7 +212,7 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
       e.preventDefault();
       const entry = entries[selected];
       if (entry) void activate(entry);
-      else if (searchFailed) setSearchAttempt((n) => n + 1);
+      else if (whyFailed) void askAgain();
     }
   };
 
@@ -268,9 +247,9 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
     <span className="flex size-6 items-center justify-center overflow-hidden rounded-[8px] bg-ink/6 text-ink-secondary"><Icon name={icon} size={12} /></span>
   );
 
-  const unavailable = q && searchFailed ? <>
+  const unavailable = whyFailed ? <>
     <span className="text-[13px] leading-[18px] tracking-[-0.08px] text-ink-secondary">{t("search.unavailable")}</span>
-    <button type="button" className="ui-button" onClick={() => setSearchAttempt((n) => n + 1)}>{t("common.tryAgain")}</button>
+    <button type="button" className="ui-button" onClick={() => void askAgain()}>{t("common.tryAgain")}</button>
   </> : null;
 
   return (
@@ -307,7 +286,7 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
         {entries.length > 0 && unavailable && <div role="status" className="flex shrink-0 items-center justify-between gap-2 px-4 pt-2">{unavailable}</div>}
         {entries.length === 0 && q && missing.length ? <div className="flex min-h-0 flex-1 items-center justify-center px-4"><MissingDevicesLine devices={missing} /></div> : entries.length === 0 ? (
           <div role="status" className="flex min-h-0 flex-1 items-center justify-center gap-2 px-4 text-center">
-            {unavailable ?? <span className="text-[13px] leading-[18px] tracking-[-0.08px] text-ink-secondary">{t("chat.find.noResults")}</span>}
+            {unavailable ?? (isWaiting ? null : <span className="text-[13px] leading-[18px] tracking-[-0.08px] text-ink-secondary">{t("chat.find.noResults")}</span>)}
           </div>
         ) : (
           <div

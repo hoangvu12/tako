@@ -9,8 +9,8 @@ import { threadUpdatedLabel } from "../SidebarThreadRow";
 import { InboxAnswer } from "./InboxAnswer";
 import { answerKindOf, headlineOf, singleQuestion } from "./inbox-answer";
 import { askOf, closeResponse, senderLabel } from "./inbox-view";
-import { useAskContext } from "./use-ask-context";
 import { useInboxActions } from "./use-inbox-actions";
+import { useSaidBefore } from "@/state/server-data/before-a-question";
 
 const NAV_BUTTON = "flex size-7 shrink-0 items-center justify-center rounded-md text-ink-secondary hover:bg-raised hover:text-ink disabled:pointer-events-none disabled:opacity-35 pointer-coarse:size-9";
 
@@ -40,11 +40,11 @@ export function InboxReading({ row, now, position, onStep }: {
 }) {
   const { answer, openInChat, run, askerOf } = useInboxActions();
   const asker = askerOf(row);
-  const context = useAskContext(row);
+  const { value: saidBefore, failed, askAgain } = useSaidBefore(row);
   const kind = answerKindOf(row);
   const headline = headlineOf(row);
   const words = ownWords(row);
-  const said = context.filter((message) => message.text?.trim() !== words?.trim());
+  const said = (saidBefore ?? []).filter((message) => message.text?.trim() !== words?.trim());
   const menu: SidebarMenuItem[] = [
     { key: "open", label: t("inbox.action.openInChat"), icon: <ExternalLink size={16} />, onSelect: () => openInChat(row) },
     ...(row.tab === "info" ? [{ key: "done", label: t("common.done"), icon: <Check size={16} />, onSelect: () => run(row, "done") }] : []),
@@ -84,6 +84,7 @@ export function InboxReading({ row, now, position, onStep }: {
             <div className="flex items-baseline gap-2">
               <span className="min-w-0 truncate text-[13px] font-semibold text-ink">{senderLabel(row)}</span>
               <span className="shrink-0 text-[11px] tabular-nums text-ink-tertiary">{threadUpdatedLabel(row.at, now)}</span>
+              {failed && !saidBefore && <button type="button" onClick={() => void askAgain()} aria-label={`${t("common.loadFailed")} ${t("common.tryAgain")}`} title={t("common.loadFailed")} className="ms-auto shrink-0 rounded text-[11px] text-ink-secondary hover:text-ink hover:underline">{t("common.tryAgain")}</button>}
             </div>
             <div data-inbox-words className="mt-1 space-y-2 text-[14px] leading-6 text-ink">
               {said.map((message) => <ChatMarkdown key={message.id} text={message.text!} />)}

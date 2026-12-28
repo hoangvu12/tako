@@ -2,6 +2,7 @@ import { Check, CornerUpLeft, ExternalLink, Split, X, type GlyphIcon } from "../
 import type { InboxRow } from "../../../../../packages/shared/inbox";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import { useSaidBeforeReadAhead } from "@/state/server-data/before-a-question";
 import type { LocaleKey } from "@/locales";
 import { allowLabel } from "../ApprovalCard";
 import { InboxSender } from "../InboxLine";
@@ -25,6 +26,7 @@ export function InboxRowItem({ row, now, onOpen, onAction }: {
   onOpen(row: InboxRow): void;
   onAction(row: InboxRow, action: QuickAction): void;
 }) {
+  useSaidBeforeReadAhead(row);
   const actions = quickActions(row);
   const sender = senderLabel(row);
   const place = placeOf(row);

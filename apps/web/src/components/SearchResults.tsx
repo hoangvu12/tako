@@ -1,44 +1,21 @@
-import { useEffect, useState } from "react";
 import { GitBranch, Wrench } from "../icons";
-import { api, useStore, formatTime } from "@/state/store";
+import { useStore, formatTime } from "@/state/store";
 import { BotAvatar } from "./Avatar";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { SearchHit } from "@/lib/search-hit";
 import { landOnSearchHit } from "@/lib/focus-message";
 import { friendlyError } from "@/lib/plain-error";
-import type { DeviceName, MissingDevices } from "../../../../packages/shared/device-link";
+import { useMessageSearch } from "@/state/server-data/message-search";
 import { MissingDevicesLine } from "./MissingDevicesLine";
 
 export const MIN_QUERY = 2;
-const DEBOUNCE_MS = 250;
+const EVERY_CHAT = { limit: 40, typingPauseMs: 250 };
 
 export function SearchResults({ query, onLanded }: { query: string; onLanded: () => void }) {
   const { state, dispatch } = useStore();
-  const [hits, setHits] = useState<SearchHit[] | null>(null);
-  const [missing, setMissing] = useState<DeviceName[]>([]);
-  const [failed, setFailed] = useState(false);
   const q = query.trim();
-
-  useEffect(() => {
-    if (q.length < MIN_QUERY) {
-      setHits(null);
-      setFailed(false);
-      return;
-    }
-    setHits(null);
-    setFailed(false);
-    let alive = true;
-    const timer = setTimeout(() => {
-      api(`/api/search?q=${encodeURIComponent(q)}&limit=40`)
-        .then((r: { hits: SearchHit[] } & MissingDevices) => alive && (setHits(r.hits), setMissing(r.missingDevices ?? []), setFailed(false)))
-        .catch(() => alive && setFailed(true));
-    }, DEBOUNCE_MS);
-    return () => {
-      alive = false;
-      clearTimeout(timer);
-    };
-  }, [q]);
+  const { hits, missingDevices, isWaiting, whyFailed } = useMessageSearch(q.length < MIN_QUERY ? "" : q, EVERY_CHAT);
 
   if (q.length < MIN_QUERY) return null;
 
@@ -54,11 +31,11 @@ export function SearchResults({ query, onLanded }: { query: string; onLanded: ()
   return (
     <div className="mt-2 border-t border-transparent pt-2">
       <div className="px-3 pb-1 text-[12px] font-medium leading-4 text-ink-secondary">
-        {t("search.messages")}{hits ? ` · ${hits.length}${hits.length === 40 ? "+" : ""}` : ""}
+        {t("search.messages")}{isWaiting || whyFailed ? "" : ` · ${hits.length}${hits.length === EVERY_CHAT.limit ? "+" : ""}`}
       </div>
-      {failed && <div role="alert" className="px-3 py-2 text-[13px] leading-[18px] text-danger">{t("search.unavailable")}</div>}
-      {hits && hits.length === 0 && !missing.length && !failed && <div role="status" data-search-empty="" className="px-3 py-3 text-[13px] leading-[18px] tracking-[0.015em] text-ink/[0.56]">{t("search.none", { query: q })}</div>}
-      {hits?.map((hit) => {
+      {whyFailed && <div role="alert" className="px-3 py-2 text-[13px] leading-[18px] text-danger">{t("search.unavailable")}</div>}
+      {!isWaiting && !whyFailed && hits.length === 0 && !missingDevices.length && <div role="status" data-search-empty="" className="px-3 py-3 text-[13px] leading-[18px] tracking-[0.015em] text-ink/[0.56]">{t("search.none", { query: q })}</div>}
+      {hits.map((hit) => {
         const bot = hit.botId ? state.bots.find((b) => b.id === hit.botId) : undefined;
         const before = hit.snippet.slice(0, hit.matchStart);
         const match = hit.snippet.slice(hit.matchStart, hit.matchStart + hit.matchLength);
@@ -94,7 +71,7 @@ export function SearchResults({ query, onLanded }: { query: string; onLanded: ()
           </button>
         );
       })}
-      {hits && !failed && <MissingDevicesLine devices={missing} className="px-3" />}
+      <MissingDevicesLine devices={missingDevices} className="px-3" />
     </div>
   );
 }

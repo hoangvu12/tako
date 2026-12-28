@@ -4,19 +4,18 @@ import { ChevronDown, ChevronUp, Search, X } from "../icons";
 import { landOnSearchHit } from "@/lib/focus-message";
 import { t } from "@/lib/i18n";
 import { imeComposing } from "@/lib/send-key";
-import type { SearchHit } from "@/lib/search-hit";
-import { api, useStore } from "@/state/store";
+import { useMessageSearch } from "@/state/server-data/message-search";
+import { useStore } from "@/state/store";
 import { friendlyError } from "@/lib/plain-error";
 
 export function ChatFindBar({ threadId, onClose }: { threadId: string; onClose: () => void }) {
   const { state, dispatch } = useStore();
   const inputRef = useRef<HTMLInputElement>(null);
-  const requestRef = useRef(0);
   const [query, setQuery] = useState("");
-  const [hits, setHits] = useState<SearchHit[]>([]);
-  const [index, setIndex] = useState(0);
-  const [loading, setLoading] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const words = query.trim();
+  const { hits, isWaiting, whyFailed, askAgain } = useMessageSearch(words, { limit: 100, threadId, typingPauseMs: 180 });
+  const [chosen, setChosen] = useState(0);
+  const index = Math.min(chosen, Math.max(hits.length - 1, 0));
 
   const barRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -33,40 +32,13 @@ export function ChatFindBar({ threadId, onClose }: { threadId: string; onClose: 
   }, []);
 
   useEffect(() => {
-    const trimmed = query.trim();
-    const request = ++requestRef.current;
-    if (!trimmed) {
-      setHits([]);
-      setIndex(0);
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setFailed(false);
-    const timer = window.setTimeout(() => {
-      void api(`/api/search?q=${encodeURIComponent(trimmed)}&limit=100&threadId=${encodeURIComponent(threadId)}`)
-        .then((body) => {
-          if (request !== requestRef.current) return;
-          setHits(body.hits);
-          setIndex(0);
-        })
-        .catch((error) => {
-          if (request !== requestRef.current) return;
-          setHits([]);
-          setFailed(true);
-          dispatch({ type: "error", message: friendlyError(error, t("chat.find.failed")), threadId });
-        })
-        .finally(() => {
-          if (request === requestRef.current) setLoading(false);
-        });
-    }, 180);
-    return () => window.clearTimeout(timer);
-  }, [dispatch, query, threadId]);
+    if (whyFailed) dispatch({ type: "error", message: friendlyError(whyFailed, t("chat.find.failed")), threadId });
+  }, [dispatch, threadId, whyFailed]);
 
   const land = (next: number) => {
     const hit = hits[next];
     if (!hit) return;
-    setIndex(next);
+    setChosen(next);
     void landOnSearchHit(hit, state, dispatch).catch((error) =>
       dispatch({ type: "error", message: friendlyError(error, t("chat.find.unavailable")), threadId }),
     );
@@ -76,10 +48,11 @@ export function ChatFindBar({ threadId, onClose }: { threadId: string; onClose: 
     land((index + delta + hits.length) % hits.length);
   };
 
+  const answeredWords = isWaiting || whyFailed ? "" : words;
   useEffect(() => {
-    if (hits[0]) land(0);
+    if (answeredWords) land(0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hits]);
+  }, [answeredWords]);
 
   return (
     <div ref={barRef} className="w-full px-5 pb-2">
@@ -97,7 +70,8 @@ export function ChatFindBar({ threadId, onClose }: { threadId: string; onClose: 
               onClose();
             } else if (event.key === "Enter") {
               event.preventDefault();
-              move(event.shiftKey ? -1 : 1);
+              if (whyFailed) void askAgain();
+              else move(event.shiftKey ? -1 : 1);
             }
           }}
           placeholder={t("chat.find.placeholder")}
@@ -105,12 +79,12 @@ export function ChatFindBar({ threadId, onClose }: { threadId: string; onClose: 
           className="min-w-0 flex-1 bg-transparent px-1 text-[13px] text-ink outline-none placeholder:text-ink-tertiary"
         />
         <span role="status" className="min-w-[58px] text-right text-[12px] tabular-nums text-ink-secondary">
-          {loading
+          {isWaiting
             ? t("chat.find.searching")
-            : query.trim()
+            : words
               ? hits.length
                 ? t("chat.find.position", { index: index + 1, count: hits.length })
-                : failed ? "" : t("chat.find.noResults")
+                : whyFailed ? "" : t("chat.find.noResults")
               : ""}
         </span>
         <button

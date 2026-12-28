@@ -3,18 +3,23 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-const server = vi.hoisted(() => ({ calls: [] as Array<{ path: string; method: string; body?: unknown }>, context: [] as unknown[] }));
+const server = vi.hoisted(() => ({ calls: [] as Array<{ path: string; method: string; body?: unknown }>, context: [] as unknown[], isAway: false }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
-vi.mock("../../state/api", () => ({
+vi.mock("../../state/api", async (original) => ({
+  ...await original<typeof import("../../state/api")>(),
   api: vi.fn(async (path: string, init?: RequestInit) => {
     server.calls.push({ path, method: init?.method ?? "GET", ...(init?.body ? { body: JSON.parse(String(init.body)) } : {}) });
-    if (/^\/api\/threads\/[\w-]+\/messages\?/.test(path)) return { messages: server.context };
+    if (/^\/api\/threads\/[\w-]+\/messages\?/.test(path)) {
+      if (server.isAway) throw new Error("offline");
+      return { messages: server.context };
+    }
     if (path.startsWith("/api/devices")) return { devices: [] };
     return null;
   }),
 }));
 
 import { initialState, StoreContext, type AppState, type Bot } from "@/state/store";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { currentInbox, readInboxLine, setInboxView } from "@/state/inbox";
 import type { InboxRow } from "../../../../../packages/shared/inbox";
 import { InboxPanel } from "./InboxPanel";
@@ -64,6 +69,8 @@ beforeEach(() => {
   root = createRoot(document.body.appendChild(document.createElement("div")));
   server.calls.length = 0;
   server.context = [];
+  server.isAway = false;
+  forgetAnswers();
   dispatch.mockClear();
   setInboxView({ rows: [hoster, why, news] });
 });
@@ -144,6 +151,31 @@ describe("a line read in full", () => {
     expect(readLine()).toBe("q1");
     await click('[aria-label="Back to the list"]');
     expect(readLine()).toBeNull();
+  });
+
+  it("has the bot's words before a question ready in the list, shows them at once on opening it, now and again, and asks once", async () => {
+    server.context = [{ id: "m1", role: "bot", kind: "text", text: "I compared three hosts.", at: AT - 5 }];
+    const askedBefore = () => server.calls.filter(({ path }) => path.includes("/plan-thread/messages")).length;
+    await mount();
+    expect(askedBefore()).toBe(1);
+    for (const _opening of ["first", "again"]) {
+      act(() => document.querySelector<HTMLElement>('[data-inbox-row="q1"] > button')!.click());
+      expect(document.querySelector("[data-inbox-words]")!.textContent).toContain("I compared three hosts.");
+      await click('[aria-label="Back to the list"]');
+    }
+    expect(askedBefore()).toBe(1);
+  });
+
+  it("says when the bot's words before a question did not load, and gets them on Try again", async () => {
+    server.isAway = true;
+    await mount();
+    await click('[data-inbox-row="q1"] > button');
+    const tryAgain = '[aria-label="Couldn\'t load this. Try again"]';
+    server.isAway = false;
+    server.context = [{ id: "m1", role: "bot", kind: "text", text: "I compared three hosts.", at: AT - 5 }];
+    await click(tryAgain);
+    await vi.waitFor(() => expect(document.querySelector("[data-inbox-words]")!.textContent).toContain("I compared three hosts."));
+    expect(document.querySelector(tryAgain)).toBeNull();
   });
 
   it("answers a question with its choices as cards, a number key and a note, where it was asked, then moves to the next line", async () => {
