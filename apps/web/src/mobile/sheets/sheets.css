@@ -48,7 +48,6 @@ html[data-scheme="dark"] .tako-mobile [data-app-face] {
 .tako-mobile :is(.mobile-panel-sheet, [data-phone-bot-page]) [data-panel-select] { border-color: transparent; background-color: color-mix(in srgb, var(--color-ink) 6%, transparent); }
 
 .tako-mobile [data-bot-accent] [data-ui-toggle][aria-checked="true"] { background-color: var(--bot-accent); }
-.tako-mobile [data-bot-accent] [data-ui-toggle] > span { background-color: #fdfdfd; }
 .tako-mobile .mobile-panel-sheet [data-panel-tabs] [role="tab"][aria-selected="true"] { color: var(--color-ink); }
 
 .tako-mobile .mobile-sheet-edge { background: linear-gradient(to bottom, var(--m-sheet-page, var(--color-app)) 60%, transparent); }

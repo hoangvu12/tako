@@ -104,7 +104,5 @@ html[data-mobile-app] [data-selectable] { -webkit-user-select: text; user-select
 html[data-mobile-app] [data-selectable] :is(button, [role="button"]) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 
 .tako-mobile [data-ui-toggle] { width: 51px; height: 31px; }
-.tako-mobile [data-ui-toggle][aria-checked="true"] { background-color: var(--color-ink); }
-.tako-mobile [data-ui-toggle][aria-checked="false"] { background-color: color-mix(in srgb, var(--color-ink) 14%, transparent); }
-.tako-mobile [data-ui-toggle] > span { width: 27px; height: 27px; background-color: var(--color-app); }
+.tako-mobile [data-ui-toggle] > span { width: 27px; height: 27px; }
 .tako-mobile [data-ui-toggle][aria-checked="true"] > span { translate: calc(20px * var(--tako-inline-sign)) 0; }

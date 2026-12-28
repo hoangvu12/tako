@@ -17,7 +17,7 @@ export function Switch({ checked: saved, onCheckedChange, busy = false, tint, di
   const { checked, isSaving, change } = useOptimisticSwitch(saved, busy, onCheckedChange);
   const disabled = isOff && !isSaving;
   const room = useRef<HTMLButtonElement>(null);
-  const drawnByPhone = useSystemControl(room, { kind: "switch", on: checked, tint: tint?.on, disabled, label: button["aria-label"] }, (on) => {
+  const drawnByPhone = useSystemControl(room, { kind: "switch", on: checked, tint: tint?.on ?? "var(--color-accent-border)", disabled, label: button["aria-label"] }, (on) => {
     if (on !== checked) room.current?.click();
   });
 
