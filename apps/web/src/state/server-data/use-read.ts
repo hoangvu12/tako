@@ -19,7 +19,10 @@ export interface Shown<Answer> {
   askAgain(): Promise<void>;
 }
 
-export const useAskedDevice = (): string => useOtherDevice()?.id ?? THIS_DEVICE;
+export function useAskedDevice(read?: Pick<Read<unknown>, "alwaysOfThisServer"> | null): string {
+  const surrounding = useOtherDevice()?.id;
+  return read?.alwaysOfThisServer ? THIS_DEVICE : surrounding ?? THIS_DEVICE;
+}
 
 interface Save<Answer> {
   change: Change<Answer>;
@@ -37,7 +40,7 @@ export function useSaves<Answer>(device: string, read: Pick<Read<Answer>, "path"
 const NOTHING_TO_READ = { path: "" };
 
 export function useRead<Answer>(read: Read<Answer> | null): Shown<Answer> {
-  const device = useAskedDevice(), answers = useKeptAnswers();
+  const device = useAskedDevice(read), answers = useKeptAnswers();
   const queryKey = keyOf(device, read ?? NOTHING_TO_READ);
   const workedOutFromNow = () => answers.getQueryCache().find({ queryKey, exact: true })?.meta?.read.workedOutFrom;
   const askEveryMs = ({ state }: Query<Kept<Answer>>) => {

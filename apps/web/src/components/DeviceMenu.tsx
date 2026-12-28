@@ -3,24 +3,16 @@ import { AnimatePresence } from "motion/react";
 
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
-import { useHome } from "@/lib/use-home";
-import { api, useStore, type Bot } from "@/state/store";
-import type { DevicesView, WireDevice } from "../../../../packages/shared/device-link";
+import { startOnDevice, useDevices, useDevicesOf } from "@/state/server-data/devices";
+import { useHome } from "@/state/server-data/home";
+import { useStore, type Bot } from "@/state/store";
+import type { WireDevice } from "../../../../packages/shared/device-link";
 import { FormDialog, FormField, NoteRow, SelectRow, SwitchRow } from "./ListRows";
 import { SettingsGroup, SIMPLE_CARD } from "./SettingsPrimitives";
 import { textAreaCls } from "./ui/GrokDialog";
+import { LoadFailedRow } from "./usage/LoadFailedRow";
 
 const NEW_DEVICE_THREAD_EVENT = "tako:new-device-thread";
-
-function useDevices(path: string): WireDevice[] {
-  const [devices, setDevices] = useState<WireDevice[]>([]);
-  useEffect(() => {
-    let live = true;
-    void api<Pick<DevicesView, "devices">>(path).then((view) => { if (live) setDevices(view.devices); }, () => {});
-    return () => { live = false; };
-  }, [path]);
-  return devices;
-}
 
 const notOnline = (device: WireDevice) => device.unreachablePort === undefined ? t("deviceMenu.offline", { name: device.name })
   : t("deviceMenu.unreachable", { name: device.name, port: device.unreachablePort });
@@ -31,7 +23,7 @@ function DeviceRow({ devices, value, disabled, onChange }: { devices: WireDevice
 }
 
 export function NewBotDevice({ device, disabled, onChange }: { device: string | undefined; disabled: boolean; onChange: (deviceId: string | undefined) => void }) {
-  const devices = useDevices("/api/devices");
+  const devices = useDevices().value?.devices ?? [];
   const homeId = useHome();
   const home = devices.find((one) => one.id === homeId);
   const here = devices.find((one) => one.self);
@@ -53,7 +45,7 @@ export function NewBotDevice({ device, disabled, onChange }: { device: string | 
 }
 
 export function useNewDeviceThread(): ((botId: string) => void) | null {
-  const devices = useDevices("/api/devices");
+  const devices = useDevices().value?.devices ?? [];
   return devices.length < 2 ? null : (botId) => window.dispatchEvent(new CustomEvent(NEW_DEVICE_THREAD_EVENT, { detail: botId }));
 }
 
@@ -71,7 +63,9 @@ export function NewDeviceThreadDialog() {
 
 function NewDeviceThreadForm({ bot, onClose }: { bot: Bot; onClose: () => void }) {
   const { dispatch } = useStore();
-  const devices = useDevices(`/api/bots/${bot.id}/devices`);
+  const listed = useDevicesOf(bot), seenFromHere = useDevices().value?.devices ?? [];
+  const devices = listed.value?.devices ?? [];
+  const waitsWith = seenFromHere.find((one) => (bot.device ? one.id === bot.device.id : one.self));
   const own = devices.find((one) => one.self);
   const [picked, setPicked] = useState<string | null>(null);
   const [message, setMessage] = useState("");
@@ -89,7 +83,7 @@ function NewDeviceThreadForm({ bot, onClose }: { bot: Bot; onClose: () => void }
     setStarting(true);
     setError(null);
     try {
-      await api(`/api/bots/${bot.id}/device-threads`, { method: "POST", body: JSON.stringify({ device: device!.id, threadId: bot.threadId, message }) });
+      await startOnDevice(bot, device!.id, message);
       dispatch({ type: "notice", notice: { kind: "note", botName: null, text: t("deviceMenu.started", { device: device!.name, name: bot.name }) } });
       onClose();
     } catch (cause) {
@@ -101,7 +95,9 @@ function NewDeviceThreadForm({ bot, onClose }: { bot: Bot; onClose: () => void }
   return (
     <FormDialog data-panel-modal="device-thread" title={t("deviceMenu.newThreadTitle", { name: bot.name })} saveLabel={t("deviceMenu.start")} busy={starting}
       canSave={Boolean(device) && (!elsewhere || Boolean(message.trim()))} error={error ?? undefined} onSave={start} onClose={onClose}>
-      {device && <DeviceRow devices={devices} value={device.id} disabled={starting} onChange={setPicked} />}
+      {device ? <DeviceRow devices={devices} value={device.id} disabled={starting} onChange={setPicked} />
+        : listed.failed ? <LoadFailedRow text={t("common.loadFailed")} onRetry={() => void listed.askAgain()} />
+          : waitsWith && <DeviceRow devices={[waitsWith]} value={waitsWith.id} disabled onChange={setPicked} />}
       {elsewhere && (
         <>
           <FormField label={t("deviceMenu.message")}>

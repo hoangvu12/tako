@@ -10,6 +10,7 @@ import { environmentLabel } from "../environment.ts";
 import { readSavedStateOrEmpty, writeFileAtomicIfChanged } from "../atomic.ts";
 import { json, readBody } from "../harness/http.ts";
 import { gzipTunnelReplies } from "../harness/tunnel-gzip.ts";
+import { listChanged } from "../list-changes.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
 import { DeviceLinkError, deviceIdentity, deviceSettings, linkRoute, webAddresses, type LinkCaller, type LinkRoute, type WebAddresses } from "./route.ts";
 import { linkPort } from "./link-port.ts";
@@ -136,6 +137,7 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
   const applySelf = (change: DeviceSettings) => {
     Object.assign(saved.self, change);
     save();
+    announceDevices();
     return selfIdentity();
   };
 
@@ -154,6 +156,16 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
       }))
       .sort((a, b) => a.name.localeCompare(b.name)),
   ];
+
+  const view = (): DevicesView => ({ tailnet: tailnet !== null, devices: devices() });
+  const asShown = () => JSON.stringify(view(), (key, value) => (key === "lastSeenAt" ? undefined : value));
+  let announcedDevices = asShown();
+  function announceDevices(): void {
+    const shown = asShown();
+    if (shown === announcedDevices) return;
+    announcedDevices = shown;
+    listChanged("devices");
+  }
 
   async function serve(req: IncomingMessage, res: ServerResponse): Promise<void> {
     if (req.headers.origin !== undefined) return json(res, 403, { error: "The device link answers only Tako's own programs." });
@@ -359,6 +371,7 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
   let refreshing: Promise<void>;
   const loop = async () => {
     await refresh().catch((error: unknown) => console.warn(`device link: refresh failed: ${(error as Error).message}`));
+    announceDevices();
     if (!stopped) nextRefresh = setTimeout(() => { refreshing = loop(); }, REFRESH_MS).unref();
   };
 
@@ -381,7 +394,7 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
       rawHandlers.set(name, handler);
     },
     routes: async ({ req, res, path, method, json, readBody }) => {
-      if (path === "/api/devices" && method === "GET") return json(res, 200, { tailnet: tailnet !== null, devices: devices() } satisfies DevicesView);
+      if (path === "/api/devices" && method === "GET") return json(res, 200, view());
       const deviceId = /^\/api\/devices\/([\w-]+)$/.exec(path)?.[1];
       if (!deviceId || method !== "PATCH") return PASS;
       const change = deviceSettings.safeParse(await readBody(req, 4_096));
@@ -395,6 +408,7 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
           seenNow(deviceId);
           unreachable.delete(deviceId);
           save();
+          announceDevices();
         } catch (error) {
           if (!(error instanceof DeviceLinkError)) throw error;
           return json(res, error.status === 404 ? 404 : 502, { error: error.message });

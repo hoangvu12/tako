@@ -5,6 +5,7 @@ import type { HomeView } from "../../../packages/shared/home.ts";
 import { readSavedStateOrEmpty, writeFileAtomicIfChanged } from "../atomic.ts";
 import type { DeviceLink } from "../device-link/link.ts";
 import { DeviceLinkError, linkRoute } from "../device-link/route.ts";
+import { listChanged } from "../list-changes.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
 import { staysBehindSchema, staysBehindText } from "../device-move/stays-behind.ts";
 import type { PlannedHome } from "../routes/home-plan.ts";
@@ -73,6 +74,15 @@ export function startHome(deps: { dataDir: string; link: DeviceLink; docs: Share
 
   const save = () => writeFileAtomicIfChanged(file, `${JSON.stringify(state, null, 2)}\n`);
   const isHome = () => state.home === link.id;
+  const homeReachable = () => isHome() || (state.home !== null && reachable);
+  const asShown = () => JSON.stringify([state.home, homeReachable(), state.approval.at]);
+  let announcedHome = asShown();
+  function announceHome(): void {
+    const shown = asShown();
+    if (shown === announcedHome) return;
+    announcedHome = shown;
+    listChanged("home");
+  }
   const timesLostOrRestored = () => ({ ...state.timesLost, ...Object.fromEntries(docs.filter((doc) => doc.joinsAgainAfterHomeRestore).map(({ name }) => [name, (state.timesLost[name] ?? 0) + state.restoredAt])) });
   const stampOf = (doc: SharedDoc) => { try { return doc.stamp(); } catch { return null; } };
   const readOf = (doc: SharedDoc) => { try { return { value: doc.read() }; } catch { return null; } };
@@ -146,6 +156,7 @@ export function startHome(deps: { dataDir: string; link: DeviceLink; docs: Share
       save();
     }
     if (adopted && home === link.id) await become(previous);
+    announceHome();
   }
 
   async function askPeers(): Promise<void> {
@@ -300,12 +311,12 @@ export function startHome(deps: { dataDir: string; link: DeviceLink; docs: Share
     again = false;
     await tick().catch((error: unknown) => console.warn(`home: sync failed: ${(error as Error).message}`));
     running = false;
+    announceHome();
     deps.synced?.();
     next = setTimeout(() => void loop(), again ? 0 : SYNC_MS).unref();
   }
   soon();
 
-  const homeReachable = () => isHome() || (state.home !== null && reachable);
   const view = (): HomeView => ({
     home: state.home,
     reachable: homeReachable(),

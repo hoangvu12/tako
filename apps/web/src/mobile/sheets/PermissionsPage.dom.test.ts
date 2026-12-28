@@ -3,8 +3,8 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
-import { noteDevices } from "@/lib/devices";
 import { setLocale } from "@/lib/i18n";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { BotEditorStore, initialState } from "@/state/store";
 import { PlatformContext, webPlatform } from "../platform";
 import { PermissionsPage } from "./PermissionsPage";
@@ -19,6 +19,7 @@ let may: Record<string, string>;
 let sent: unknown[];
 beforeEach(() => {
   setLocale("en");
+  forgetAnswers();
   [may, sent] = [{ studio: "ask", laptop: "always" }, []];
   vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
     if (path === "/api/devices") return Response.json({ tailnet: true, devices: listed });
@@ -32,7 +33,7 @@ beforeEach(() => {
   });
   root = createRoot(document.body.appendChild(document.createElement("div")));
 });
-afterEach(() => { act(() => root.unmount()); document.body.replaceChildren(); noteDevices({ tailnet: true, devices: [] }); vi.unstubAllGlobals(); });
+afterEach(() => { act(() => root.unmount()); document.body.replaceChildren(); vi.unstubAllGlobals(); });
 
 const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
 const button = (words: string) => [...document.querySelectorAll("button")].find((one) => one.textContent?.includes(words));

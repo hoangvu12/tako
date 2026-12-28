@@ -6,7 +6,8 @@ import { signInOutcome } from "../../../../packages/shared/sign-in-request";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useSaveLoginFromCard, useSaveTarget } from "@/state/server-data/logins";
-import { canWatchScreens, hasWatchableScreen, useDevices, useIsThisPc } from "@/lib/devices";
+import { canWatchScreens, hasWatchableScreen, useIsThisPc } from "@/lib/devices";
+import { useDevices } from "@/state/server-data/devices";
 import { answerSignIn } from "@/lib/sign-in";
 import { useAnswerFailed } from "@/lib/use-answer-failed";
 import { useStore, type Bot, type Message } from "@/state/store";
@@ -237,7 +238,7 @@ export function SignInRequestCard({ botId, botName, threadId, message }: CardPro
 
 function OpenComputer({ computer, disabled }: { computer: NonNullable<SignInRequestCardData["computer"]>; disabled: boolean }) {
   const openScreen = useOpenDeviceScreen();
-  const device = useDevices()?.devices.find(({ id }) => id === computer.deviceId);
+  const device = useDevices().value?.devices.find(({ id }) => id === computer.deviceId);
   if (!device || device.self || !hasWatchableScreen(device)) return null;
   return (
     <button type="button" data-sign-in-take-over="" onClick={() => openScreen(device)} disabled={disabled} title={t("chat.openComputer", { name: device.name })} className={cardPrimary()}>

@@ -82,7 +82,7 @@ describe("Connect apps from the settings of a bot on another device", () => {
     "/api/connectors/accounts": { accounts: [] },
     "/api/connectors/accounts?onDevice=laptop-c": { accounts: [account("Studio", 1), account("Shop", 2)] },
     "/api/connectors/account-choices?onDevice=laptop-c": { defaults: {}, bots: {} },
-    "/api/home": { home: null },
+    "/api/home": { home: null, reachable: true, devices: [] },
     "/api/devices": { devices: [] },
     "/api/instances?onDevice=laptop-c": { instances: [engine("there", "Ledger AI", "ledger-model")] },
   };

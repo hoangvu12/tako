@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { useConfigSave } from "@/components/AppSettingsRows";
-import { computerMayOptions, stateOfComputer, useComputerChoice } from "@/lib/computer-use";
-import { useDevices } from "@/lib/devices";
+import { computerMayOptions, stateOfComputer } from "@/lib/computer-use";
+import { useComputerChoice } from "@/state/server-data/computer-use";
+import { useDevices } from "@/state/server-data/devices";
 import { t } from "@/lib/i18n";
 import { checkingModelOptions, checkingModelValue, modeOptions } from "@/lib/permission-settings";
 import { useStore } from "@/state/store";
@@ -30,14 +31,14 @@ function Choice({ label, hint, note, picked, onPick }: { label: string; hint?: s
 }
 
 function ComputerRow({ device, onPick }: { device: WireDevice; onPick: () => void }) {
-  const { view } = useComputerChoice(device);
+  const view = useComputerChoice(device).value;
   return <SettingsRow label={device.name} detail={stateOfComputer(device, view)} value={view?.may ? t(`permissionComputers.${view.may}`) : undefined} onClick={view?.may ? onPick : undefined} />;
 }
 
 function ComputerChoices({ device }: { device: WireDevice }) {
-  const { view, change, error } = useComputerChoice(device);
+  const { value: view, change, notChanged } = useComputerChoice(device);
   return (
-    <SettingsSection card hint={error}>
+    <SettingsSection card hint={notChanged}>
       {computerMayOptions().map((option) => <Choice key={option.value} label={option.label} hint={option.hint} picked={option.value === view?.may} onPick={() => void change(option.value)} />)}
     </SettingsSection>
   );
@@ -54,7 +55,7 @@ export function PermissionsPage({ onClose }: { onClose: () => void }) {
   const models = checkingModelOptions(state.instances, saved?.checkingModel);
   const fixed = models.find((option) => option.value === checkingModelValue(saved?.checkingModel));
   const sameNameTwice = (label: string) => models.filter((option) => option.label === label).length > 1;
-  const devices = useDevices()?.devices ?? [];
+  const devices = useDevices().value?.devices ?? [];
   const computer = typeof picking === "object" ? devices.find(({ id }) => id === picking?.computer) : undefined;
   const title = picking === "mode" ? t("permissionMode.title") : picking === "model" ? t("permissionMode.checkingModel") : computer?.name ?? t("settings.pane.permissions");
   return (

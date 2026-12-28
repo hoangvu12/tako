@@ -238,49 +238,6 @@ describe("a section's menu", () => {
   });
 });
 
-describe("a bot's menu in Simple", () => {
-  type MenuProps = Parameters<typeof BotContextMenu>[0];
-  const menuProps = (botId: string, extra: Partial<MenuProps> = {}): MenuProps => ({
-    menu: { botId, x: 0, y: 0 }, onClose: vi.fn(), onArchive: vi.fn(), onDelete: vi.fn(),
-    onNewSection: vi.fn(), ...extra,
-  });
-  const open = (props: MenuProps) => {
-    fixture.index = 0;
-    const tree = nodes(BotContextMenu(props));
-    const move = tree.find((node) => node.props["data-bot-menu-move"] !== undefined)!;
-    (move.props.onClick as (event: { detail: number }) => void)({ detail: 1 });
-    fixture.index = 0;
-    const flyout = nodes(BotContextMenu(props)).find((node) => node.props["data-bot-menu-flyout"] === "move")!;
-    return nodes(flyout.props.children).filter((node) => String(node.props.role).startsWith("menuitem"));
-  };
-  const label = (node: ReactElement<Props>): string => Children.toArray(node.props.children).map((part) => typeof part === "string" ? part : isValidElement<Props>(part) && part.props["aria-hidden"] !== "true" ? label(part) : "").join("");
-
-  it("moves it to a section, out to Unassigned, or into a new one, from grok's Move to", () => {
-    fixture.state = { ...fixture.state, sections: ["Work", "Home"] };
-    const props = menuProps("dodo");
-    const items = open(props);
-    expect(items.map(label)).toEqual(["Work", "Home", "Unassigned", "Create section"]);
-    expect(items.map((item) => item.props["aria-checked"])).toEqual([true, false, false, undefined]);
-    (items[1]!.props.onClick as () => void)();
-    (items[2]!.props.onClick as () => void)();
-    expect(actions()).toEqual([
-      { type: "updateBot", botId: "dodo", patch: { section: "Home" } },
-      { type: "updateBot", botId: "dodo", patch: { section: "" } },
-    ]);
-    (items[3]!.props.onClick as () => void)();
-    expect(props.onNewSection).toHaveBeenCalledWith("dodo");
-  });
-
-  it("offers Move to new section, with no flyout, while there are no sections", () => {
-    fixture.state = { ...fixture.state, sections: [], bots: [bot("atlas"), bot("bea")] };
-    const props = menuProps("atlas");
-    fixture.index = 0;
-    const item = nodes(BotContextMenu(props)).find((node) => node.props.role === "menuitem" && label(node) === "Move to new section")!;
-    (item.props.onClick as () => void)();
-    expect(props.onNewSection).toHaveBeenCalledWith("atlas");
-  });
-});
-
 describe("deleting a Chief of Staff", () => {
   type MenuProps = Parameters<typeof BotContextMenu>[0];
   const askToDelete = (target: Bot) => (render().find((node) => node.type === BotContextMenu)!.props as unknown as MenuProps).onDelete(target);

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { useDevices } from "@/lib/devices";
+import { useDevices } from "@/state/server-data/devices";
 import { t } from "@/lib/i18n";
 import { useOtherDevice } from "@/lib/other-device";
 import { useStore, type Bot } from "@/state/store";
@@ -12,7 +12,7 @@ import { SettingsSelect } from "./SettingsSelect";
 type OtherDevice = NonNullable<Bot["device"]>;
 
 export function SettingsDevicePicker({ picked, onPick }: { picked: OtherDevice | undefined; onPick: (device: OtherDevice | undefined) => void }) {
-  const devices = useDevices()?.devices ?? [];
+  const devices = useDevices().value?.devices ?? [];
   const here = devices.find(({ self }) => self);
   if (!here || devices.length < 2) return null;
   return (
@@ -32,7 +32,7 @@ export function SettingsDevicePicker({ picked, onPick }: { picked: OtherDevice |
 }
 
 export function OnSettingsDevice({ picked, children }: { picked: OtherDevice | undefined; children: ReactNode }) {
-  const device = useDevices()?.devices.find(({ id }) => id === picked?.id);
+  const device = useDevices().value?.devices.find(({ id }) => id === picked?.id);
   return (
     <OnBotDevice of={{ id: "settings", device: picked, deviceOffline: device?.online === false }}>
       <OnceRead><OffWhileOffline><OffReason />{children}</OffWhileOffline></OnceRead>

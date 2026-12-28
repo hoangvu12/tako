@@ -3,8 +3,8 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
-import { noteDevices } from "@/lib/devices";
 import { setLocale } from "@/lib/i18n";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { BotEditorStore, initialState, type Action, type Message } from "@/state/store";
 import type { SignInRequestCardData } from "../../../../packages/shared/wire";
 import { closeDeviceScreen, deviceScreen } from "./device-screen/screen-stream";
@@ -23,9 +23,9 @@ const on = (deviceId: string): Partial<SignInRequestCardData> => ({ place: "loca
 let root: Root, container: HTMLElement, dispatched: Action[];
 beforeEach(() => {
   setLocale("en");
+  forgetAnswers();
   dispatched = [];
   vi.stubGlobal("fetch", async (input: RequestInfo | URL) => Response.json(String(input) === "/api/devices" ? { tailnet: true, devices } : {}));
-  noteDevices({ tailnet: true, devices });
   window.takoDesktop = {} as typeof window.takoDesktop;
   container = document.body.appendChild(document.createElement("div"));
   root = createRoot(container);
@@ -42,6 +42,7 @@ async function show(signIn: Partial<SignInRequestCardData>) {
   const message = { id: "card", role: "bot", kind: "signin", at: 1, text: "", signIn: { url: "https://example.com/login", site: "example.com", ...signIn } } as Message;
   const value = { state: initialState, dispatch: (action: Action) => { dispatched.push(action); }, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
   await act(async () => root.render(createElement(BotEditorStore, { value, children: createElement(SignInRequestCard, { botId: "scout", botName: "Scout", threadId: "t", message }) })));
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
 }
 const button = (label: string) => [...container.querySelectorAll("button")].find((one) => one.textContent === label);
 

@@ -48,7 +48,7 @@ function saveOn<Answer>(answers: QueryClient, device: string, read: Read<Answer>
 }
 
 export function useChanges<Answer>(read: Read<Answer>, makesDue: LiveChange, notSaved: string): Changes<Answer> {
-  const device = useAskedDevice(), answers = useKeptAnswers();
+  const device = useAskedDevice(read), answers = useKeptAnswers();
   const saves = useSaves(device, read);
   const newest = (of: string) => saves.findLast(({ change }) => change.of === of);
   return {

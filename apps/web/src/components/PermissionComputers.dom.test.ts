@@ -3,8 +3,8 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
-import { noteDevices } from "@/lib/devices";
 import { setLocale } from "@/lib/i18n";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 import type { ComputerUseView } from "../../../../packages/shared/computer-use";
 import type { WireDevice } from "../../../../packages/shared/device-link";
 import { ComputersGroup } from "./PermissionComputers";
@@ -21,6 +21,7 @@ let sent: { path: string; body: unknown }[];
 let refused: boolean;
 beforeEach(() => {
   setLocale("en");
+  forgetAnswers();
   devices = [device("studio", "Studio PC", { self: true }), device("laptop", "Travel laptop"), device("attic", "Attic server", { online: false, platform: "linux" })];
   views = { studio: { unavailable: null, may: "ask" }, laptop: { unavailable: "no-app", may: "always" } };
   [sent, refused] = [[], false];
@@ -35,7 +36,7 @@ beforeEach(() => {
   });
   root = createRoot(document.body.appendChild(document.createElement("div")));
 });
-afterEach(() => { act(() => root.unmount()); document.body.replaceChildren(); noteDevices({ tailnet: true, devices: [] }); vi.unstubAllGlobals(); });
+afterEach(() => { act(() => root.unmount()); document.body.replaceChildren(); vi.unstubAllGlobals(); });
 
 const settle = () => act(async () => { for (let i = 0; i < 5; i += 1) await new Promise((resolve) => setTimeout(resolve, 0)); });
 async function show() {

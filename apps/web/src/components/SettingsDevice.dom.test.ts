@@ -4,6 +4,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { setLocale } from "@/lib/i18n";
+import { publishLiveFrame } from "@/lib/live-events";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { StoreProvider, useStore, type Action, type InstanceInfo } from "@/state/store";
 import { OnBotDevice } from "./OnBotDevice";
 import { SettingsModal } from "./SettingsModal";
@@ -37,6 +39,7 @@ function LinkFromBotThere({ section }: { section: "engines" }) {
 
 beforeEach(async () => {
   setLocale("en");
+  forgetAnswers();
   [asked, laptopOnline] = [[], true];
   vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input, init) => {
     const path = String(input);
@@ -93,6 +96,8 @@ it("offers no device on a page that is the same everywhere", async () => {
 
 it("can't choose a device that is offline, and says so", async () => {
   laptopOnline = false;
+  publishLiveFrame({ kind: "list.changed", list: "devices" });
+  await vi.waitFor(() => expect(asked.filter((one) => one === "GET /api/devices").length).toBeGreaterThan(1));
   await open("engines");
   await choose("laptop-c is offline");
   expect(chooser()!.textContent).toBe("desk");

@@ -6,18 +6,14 @@ import { apiOf, readDeviceInstances } from "@/lib/device-api";
 import type { EngineListRead } from "@/lib/engine-list-path";
 import { phoneApp } from "@/lib/store-app";
 import { OtherDeviceContext, type OtherDevice } from "@/lib/other-device";
-import { api, StoreContext, useStore, type Action, type AppState, type Bot } from "@/state/store";
+import { useDevices } from "@/state/server-data/devices";
+import { StoreContext, useStore, type Action, type AppState, type Bot } from "@/state/store";
 import { StoreRefContext, type StoreRef } from "@/state/store-ref-context";
-import type { DevicesView } from "../../../../packages/shared/device-link";
 import { connectAppsPageFor, openConnectApps } from "./connect-apps/open";
 import { AsksOnDevice } from "./AskConfirm";
 import { BotEditorContext, useBotEditor } from "./bot-settings/BotEditorContext";
 import { DesktopContext, useDesktopCapabilities } from "./DesktopCapabilities";
 import { ConnectAiDialog } from "./onboarding/ConnectAi";
-
-const askPlatforms = () => api<DevicesView>("/api/devices", { background: true }).then((view) => {
-  for (const device of view.devices) if (!device.self) noteDeviceFacts(device.id, { platform: device.platform });
-}, () => {});
 
 export function OnBotDevice({ of, children }: { of: Pick<Bot, "id" | "device" | "deviceOffline">; children: ReactNode }) {
   const here = useStore();
@@ -27,6 +23,7 @@ export function OnBotDevice({ of, children }: { of: Pick<Bot, "id" | "device" | 
   const { id, name } = of.device ?? {};
   const offline = of.deviceOffline === true;
   const facts = useDeviceFacts(id ?? THIS_DEVICE);
+  const platform = useDevices().value?.devices.find((device) => device.id === id)?.platform;
   const [connecting, setConnecting] = useState(false);
   const [shown, setShown] = useState({ owner: of.id, device: id, moves: 0 });
   if (shown.owner !== of.id || shown.device !== id) {
@@ -50,7 +47,6 @@ export function OnBotDevice({ of, children }: { of: Pick<Bot, "id" | "device" | 
   useEffect(() => {
     if (!id || offline) return;
     void readFacts();
-    void askPlatforms();
   }, [id, offline, readFacts]);
   useRereadOn(id && !offline ? ["settings"] : [], () => void readFacts());
 
@@ -72,7 +68,7 @@ export function OnBotDevice({ of, children }: { of: Pick<Bot, "id" | "device" | 
   const ref = useMemo<StoreRef | null>(() => (id ? { dispatch, state: () => latest.current } : hereRef), [id, dispatch, hereRef]);
   const other = useMemo<OtherDevice | null>(() => (id ? { id, name: name!, offline } : null), [id, name, offline]);
   const bridge = useMemo(() => (id ? { ...editor, request } : editor), [id, editor, request]);
-  const capabilities = useMemo(() => (id ? { ready: true, capabilities: capabilitiesThere(desktop.capabilities, facts.platform) } : desktop), [id, desktop, facts.platform]);
+  const capabilities = useMemo(() => (id ? { ready: true, capabilities: capabilitiesThere(desktop.capabilities, platform) } : desktop), [id, desktop, platform]);
 
   return (
     <OtherDeviceContext value={other}>

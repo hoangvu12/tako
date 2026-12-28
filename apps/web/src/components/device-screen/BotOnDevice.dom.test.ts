@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { setLocale } from "@/lib/i18n";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { publishLiveFrame } from "@/lib/live-events";
 import { emptyRightSide } from "@/state/right-side";
 import { BotEditorStore, initialState, type AppState, type Bot } from "@/state/store";
@@ -25,6 +26,7 @@ let watched: string[];
 let pressed: string[], stepRuns: boolean;
 beforeEach(() => {
   setLocale("en");
+  forgetAnswers();
   vi.useFakeTimers();
   now = using("tab");
   watched = [];

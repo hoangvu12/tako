@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRereadOn } from "@/lib/list-changes";
 import { THIS_DEVICE } from "@/lib/device-facts";
 import { useDeviceApi, useOtherDevice } from "@/lib/other-device";
-import { useHome } from "@/lib/use-home";
+import { useHome } from "@/state/server-data/home";
 import { api } from "@/state/store";
 import type { EmailAccountView, EmailStatus } from "../../../../../packages/shared/email";
 

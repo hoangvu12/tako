@@ -14,6 +14,7 @@ export interface Read<Answer> {
   workedOutFrom?: string;
   neverRemembered?: true;
   whileRunning?: { isRunning(answer: Answer): boolean; askEveryMs: number };
+  alwaysOfThisServer?: true;
 }
 
 type ReadKey = readonly [device: string, path: string];

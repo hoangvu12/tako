@@ -6,7 +6,6 @@ import type { Bot, InstanceInfo } from "@/state/store";
 export interface DeviceFacts {
   instances: InstanceInfo[];
   config: ConfigStatus | null;
-  platform?: string;
 }
 
 export const THIS_DEVICE = "";

@@ -2,7 +2,7 @@
 import { act, createElement, useReducer } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
-import { noteDevices } from "@/lib/devices";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { NEW_PAGE, emptyRightSide } from "@/state/right-side";
 import { BotEditorStore, initialState, reducer, type Action, type AppState, type Bot } from "@/state/store";
 import { RightSide } from "./RightSide";
@@ -14,7 +14,7 @@ const noDevices = { tailnet: false, devices: [] };
 
 let host: HTMLDivElement, root: Root;
 beforeEach(() => {
-  noteDevices(noDevices);
+  forgetAnswers();
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
 });

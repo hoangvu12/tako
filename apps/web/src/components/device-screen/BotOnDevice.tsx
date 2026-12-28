@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
 import { useComputerInUse } from "@/lib/computer-in-use";
-import { canWatchScreens, hasWatchableScreen, useDevices } from "@/lib/devices";
+import { canWatchScreens, hasWatchableScreen } from "@/lib/devices";
+import { useDevices } from "@/state/server-data/devices";
 import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
 import type { ComputerInUse } from "../../../../../packages/shared/computer-use";
@@ -76,7 +77,7 @@ function OwnTab({ bot, wide, using }: { bot: Bot; wide: boolean; using: Computer
 }
 
 function Screen({ bot, wide, using }: { bot: Bot; wide: boolean; using: ComputerInUse }) {
-  const devices = useDevices()?.devices;
+  const devices = useDevices().value?.devices;
   if (!devices) return null;
   const device = devices.find(({ id }) => id === using.deviceId);
   const watchable = !device || hasWatchableScreen(device);

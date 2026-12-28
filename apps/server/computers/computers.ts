@@ -12,6 +12,7 @@ import { installKeyWithPassword } from "./ssh-password.ts";
 import { createComputerChoice, type ComputerChoiceDeps } from "./computer-choice.ts";
 import { readSavedStateOrEmpty, writeFileAtomicIfChanged } from "../atomic.ts";
 import type { SharedDoc } from "../home/docs.ts";
+import { listChanged } from "../list-changes.ts";
 import type { startHome } from "../home/home.ts";
 import { HomeOffline, type HomeVault } from "../home/vault.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
@@ -145,6 +146,7 @@ export function startComputers(deps: ComputersDeps) {
 
   let known: List | null = null;
   let knownVersion: string | null = null;
+  let announced: string | null = null;
   let reading: Promise<List> | null = null;
   const current = (): List => known ?? listSchema.parse({});
 
@@ -268,11 +270,19 @@ export function startComputers(deps: ComputersDeps) {
     return isHome || !online || version === undefined ? null : `${home}:${sync.chosenAt()}:${version}`;
   }
 
+  function announce({ computers }: List): void {
+    const shown = JSON.stringify(computers.map(wire));
+    if (shown === announced) return;
+    announced = shown;
+    listChanged("computers");
+  }
+
   async function readFromHome(): Promise<List> {
     const version = versionOnHome();
     try {
       known = await onHome.computerList();
       knownVersion = version;
+      announce(known);
       return known;
     } catch (error) {
       known = null;

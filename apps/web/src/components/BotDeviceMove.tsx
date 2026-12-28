@@ -1,28 +1,18 @@
-import { useEffect, useState } from "react";
-
 import type { Ask } from "@/components/AskConfirm";
 import { askConfirm, type ConfirmRequest } from "@/components/ConfirmDialog";
 import { activeLocale, t } from "@/lib/i18n";
-import { api, type Bot } from "@/state/store";
 import { ApiError } from "@/state/api";
-import type { DevicesView, WireDevice } from "../../../../packages/shared/device-link";
+import { sendBotToDevice, useDevices } from "@/state/server-data/devices";
+import { sendHome } from "@/state/server-data/home";
+import type { Bot } from "@/state/store";
+import type { WireDevice } from "../../../../packages/shared/device-link";
 import type { HomeView } from "../../../../packages/shared/home";
 import { NOT_CHECKED, SET_UP_AGAIN, STOPS_WORKING, type DeviceMovePlan, type HomePlan, type StaysBehind, type StaysBehindKind } from "../../../../packages/shared/device-move";
 
 export function useMoveTargets(bot: Pick<Bot, "device" | "deviceOffline"> | undefined): WireDevice[] {
-  const [devices, setDevices] = useState<WireDevice[]>([]);
-  const open = bot !== undefined;
-  useEffect(() => {
-    if (!open) return;
-    let live = true;
-    void api<DevicesView>("/api/devices", { background: true }).then(
-      (view) => { if (live) setDevices(view.devices.filter((device) => device.online)); },
-      () => { if (live) setDevices([]); },
-    );
-    return () => { live = false; };
-  }, [open]);
+  const devices = useDevices().value?.devices ?? [];
   if (!bot || bot.deviceOffline) return [];
-  return devices.filter((device) => (bot.deviceOffline === undefined ? !device.self : device.id !== bot.device?.id));
+  return devices.filter((device) => device.online && (bot.deviceOffline === undefined ? !device.self : device.id !== bot.device?.id));
 }
 
 const planIn = <Plan extends DeviceMovePlan | HomePlan>(error: unknown): Plan | null =>
@@ -68,7 +58,7 @@ export async function changeHome(home: Pick<WireDevice, "id" | "name">): Promise
   let confirm: string | undefined;
   for (;;) {
     try {
-      return await api<HomeView>("/api/home", { method: "PUT", body: JSON.stringify({ home: home.id, confirm }) });
+      return await sendHome(home.id, confirm);
     } catch (error) {
       const plan = planIn<HomePlan>(error);
       if (!plan) throw error;
@@ -86,7 +76,7 @@ export async function moveBotToDevice(bot: Pick<Bot, "id" | "name">, device: Wir
   let confirm: string | undefined;
   for (;;) {
     try {
-      await api(`/api/device-moves/${bot.id}`, { method: "POST", body: JSON.stringify({ deviceId: device.id, confirm }) });
+      await sendBotToDevice(bot.id, device.id, confirm);
       return;
     } catch (error) {
       const plan = planIn<DeviceMovePlan>(error);

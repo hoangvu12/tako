@@ -7,7 +7,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useOtherDevice } from "@/lib/other-device";
 import { phoneApp } from "@/lib/store-app";
-import { useHome } from "@/lib/use-home";
+import { useHome } from "@/state/server-data/home";
 import { useMediaQuery } from "@/lib/use-media-query";
 import type { TokenAppId } from "../../../../../packages/shared/app-tokens";
 import { REPLACED_BY_EMAIL } from "../../../../../packages/shared/connected-apps";

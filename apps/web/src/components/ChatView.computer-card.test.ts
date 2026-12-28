@@ -3,7 +3,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
-import { noteDevices } from "@/lib/devices";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { forgetStops, sendStop } from "@/lib/stop-turn";
 import { reduceRightSide } from "@/state/right-side";
 import { BotEditorStore, initialState, type Action, type AppState, type Bot, type InstanceInfo, type Message, type Task } from "@/state/store";
@@ -17,13 +17,14 @@ const START = 1_800_000_000_000;
 const PICTURE = "data:image/jpeg;base64,AAAA";
 const instances = [{ instanceId: "test", driverKind: "codex", displayName: "Test", snapshot: { state: "available" } } as InstanceInfo];
 
-let root: Root, container: HTMLDivElement, sent: Action[], pictures: number, browserIsBusy: boolean, using: ComputerInUse | null;
+let root: Root, container: HTMLDivElement, sent: Action[], pictures: number, browserIsBusy: boolean, using: ComputerInUse | null, devices: object[];
 let look: (seen: boolean) => void;
 beforeEach(() => {
   vi.useFakeTimers({ now: START + 100 });
   setLocale("en");
   forgetStops();
-  sent = []; pictures = 0; browserIsBusy = false; using = null;
+  sent = []; pictures = 0; browserIsBusy = false; using = null; devices = [];
+  forgetAnswers();
   vi.stubGlobal("IntersectionObserver", class {
     constructor(private readonly tell: (entries: { isIntersecting: boolean }[]) => void) {}
     observe(element: Element) {
@@ -38,7 +39,7 @@ beforeEach(() => {
     const path = String(input);
     if (path.includes("/computer-use/picture")) { pictures += 1; return Response.json({ picture: browserIsBusy ? null : PICTURE }); }
     if (path.includes("/computer-use?")) return Response.json({ using });
-    if (path === "/api/devices") return Response.json({ tailnet: true, devices: [] });
+    if (path === "/api/devices") return Response.json({ tailnet: true, devices });
     return Response.json({});
   });
   container = document.body.appendChild(document.createElement("div"));
@@ -218,7 +219,7 @@ it.each([
   ["apps on the PC the person sits at, whose screen is in front of them", true, "screen", [], { type: "focusMessage", threadId: "t", messageId: "q1" }, undefined],
 ] as const)("a click on the line's name and what the picture opens: %s", async (_what, self, watch, open, action, pictureOpens) => {
   window.takoDesktop = {} as typeof window.takoDesktop;
-  noteDevices({ tailnet: true, devices: [{ id: "d1", name: "Workshop", self, platform: "win32" }] } as Parameters<typeof noteDevices>[0]);
+  devices = [{ id: "d1", name: "Workshop", self, platform: "win32" }];
   try {
     using = { deviceId: "d1", name: "Workshop", watch };
     await draw([step("s1", 10, watch === "tab" ? {} : { name: "mcp__computer__desktop_act" }), question("chat")], {}, {}, [...open]);
@@ -232,7 +233,6 @@ it.each([
     expect(sent.filter(({ type }) => type === "openTab")).toEqual(pictureOpens ? [OPENS] : []);
   } finally {
     delete window.takoDesktop;
-    noteDevices({ tailnet: true, devices: [] });
   }
 });
 

@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { setLocale } from "@/lib/i18n";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { BotEditorStore, initialState, type Bot } from "@/state/store";
 import type { WireDevice } from "../../../../packages/shared/device-link";
 import { DevicePage } from "./DevicesSettings";
@@ -21,6 +22,7 @@ let sent: { path: string; body: unknown }[];
 let opened: string[];
 beforeEach(() => {
   setLocale("en");
+  forgetAnswers();
   studio = { id: "studio", name: "Studio", self: false, online: true, alwaysOn: false, platform: "win32" };
   [screenShared, sharingSaved, refused] = [true, true, false];
   [sent, opened] = [[], []];

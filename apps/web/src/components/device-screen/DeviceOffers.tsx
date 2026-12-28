@@ -1,4 +1,5 @@
-import { canWatchScreens, hasWatchableScreen, useDevices } from "@/lib/devices";
+import { canWatchScreens, hasWatchableScreen } from "@/lib/devices";
+import { useDevices } from "@/state/server-data/devices";
 import { t } from "@/lib/i18n";
 import type { WireDevice } from "../../../../../packages/shared/device-link";
 import { Monitor, Moon } from "../../icons";
@@ -9,7 +10,7 @@ const noteOf = (device: WireDevice) => t(device.online ? "deviceScreen.watch" : 
 
 export function DeviceOffers() {
   const openScreen = useOpenDeviceScreen();
-  const devices = useDevices()?.devices.filter((device) => !device.self && hasWatchableScreen(device));
+  const devices = useDevices().value?.devices.filter((device) => !device.self && hasWatchableScreen(device));
   if (!canWatchScreens()) return null;
   return devices?.map((device) => {
     const Icon = device.online ? Monitor : Moon;
