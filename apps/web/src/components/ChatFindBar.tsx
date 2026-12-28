@@ -51,6 +51,11 @@ export function ChatFindBar({ threadId, onClose }: { threadId: string; onClose: 
     land((index + delta + hits.length) % hits.length);
   };
 
+  const searchAgain = () => {
+    inputRef.current?.focus();
+    void askAgain();
+  };
+
   const answeredWords = isWaiting || whyFailed ? "" : words;
   useEffect(() => {
     if (answeredWords) land(0);
@@ -73,7 +78,7 @@ export function ChatFindBar({ threadId, onClose }: { threadId: string; onClose: 
               onClose();
             } else if (event.key === "Enter") {
               event.preventDefault();
-              if (whyFailed) void askAgain();
+              if (whyFailed) searchAgain();
               else move(event.shiftKey ? -1 : 1);
             }
           }}
@@ -82,13 +87,15 @@ export function ChatFindBar({ threadId, onClose }: { threadId: string; onClose: 
           className="min-w-0 flex-1 bg-transparent px-1 text-[13px] text-ink outline-none placeholder:text-ink-tertiary"
         />
         <span role="status" className="shrink-0 whitespace-nowrap text-[12px] tabular-nums text-ink-secondary">
-          <SteadyLabel align="start" words={[t("chat.find.searching"), t("chat.find.noResults"), t("chat.find.position", { index: MOST_FOUND, count: MOST_FOUND })]}>
+          <SteadyLabel align="start" words={[t("chat.find.searching"), t("chat.find.noResults"), t("usage.graph.retry"), t("chat.find.position", { index: MOST_FOUND, count: MOST_FOUND })]}>
             {isWaiting
               ? t("chat.find.searching")
               : words
                 ? hits.length
                   ? t("chat.find.position", { index: index + 1, count: hits.length })
-                  : whyFailed ? "" : t("chat.find.noResults")
+                  : whyFailed ? (
+                    <button type="button" onClick={searchAgain} aria-label={t("chat.find.failed")} title={t("chat.find.failed")} className="cursor-pointer rounded text-danger hover:underline focus-visible:outline-2 focus-visible:outline-focus">{t("usage.graph.retry")}</button>
+                  ) : t("chat.find.noResults")
                 : ""}
           </SteadyLabel>
         </span>

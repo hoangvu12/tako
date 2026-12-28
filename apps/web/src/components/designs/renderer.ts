@@ -44,6 +44,7 @@ interface Engine extends Pick<typeof import("./renderer-frames"), "openFrames" |
   layouts: ReturnType<typeof createLayouts>;
   partsOf: typeof partsOf;
   held: HeldImages;
+  imagesOfRenderers: Set<ReadonlySet<string>>;
   read(botId: string, file: string, pixelWidth: number): Promise<FileContent>;
   close(): void;
 }
@@ -87,7 +88,7 @@ async function loadEngine(): Promise<Engine> {
   files.add(INTER, inter);
   const texts = createTexts(CK, files), layouts = createLayouts(texts), held = createHeldFiles(CK, files, layouts.forget), sizer = createImageSizer();
   return {
-    CK, texts, layouts, held, openFrames, TUNING, partsOf,
+    CK, texts, layouts, held, openFrames, TUNING, partsOf, imagesOfRenderers: new Set(),
     read: createReader(sizer, widthToHold),
     close() {
       sizer.close();
@@ -116,12 +117,18 @@ function returnEngine(): void {
 export const openRenderer = (canvas: HTMLCanvasElement, options?: RendererOptions): Promise<DesignRenderer> => openTunedRenderer(canvas, {}, options);
 
 export async function openTunedRenderer(canvas: HTMLCanvasElement, tuning: Partial<Tuning>, { onScreenBoxesChanged }: RendererOptions = {}): Promise<DesignRenderer> {
-  const { CK, texts, layouts, openFrames, TUNING, partsOf, held, read } = await borrowEngine().catch((error: unknown) => {
+  const { CK, texts, layouts, openFrames, TUNING, partsOf, held, read, imagesOfRenderers } = await borrowEngine().catch((error: unknown) => {
     returnEngine();
     throw error;
   });
+  const images = new Set<string>();
+  imagesOfRenderers.add(images);
+  const imageOf: HeldImages["image"] = (file, pixelWidth) => {
+    images.add(file);
+    return held.image(file, pixelWidth);
+  };
   const files = bringFiles(held, read, (arrived) => frames.drawAgainWith(arrived));
-  const frames = openFrames(CK, texts, canvas, { ...TUNING, ...tuning }, { placeNodes: layouts.of, imageOf: held.image, onImages: files.bringImages, onScreenBoxesChanged });
+  const frames = openFrames(CK, texts, canvas, { ...TUNING, ...tuning }, { placeNodes: layouts.of, imageOf, onImages: files.bringImages, onScreenBoxesChanged });
   return {
     screens(design) {
       const plain = plainDesign(design);
@@ -141,6 +148,8 @@ export async function openTunedRenderer(canvas: HTMLCanvasElement, tuning: Parti
     close() {
       files.close();
       frames.close();
+      imagesOfRenderers.delete(images);
+      held.keepOnly(new Set([...imagesOfRenderers].flatMap((used) => [...used])));
       returnEngine();
     },
   };

@@ -6,7 +6,6 @@ export interface Drawing {
   onScreenBoxesChanged(): void;
 }
 
-const MOST_KEPT = 3;
 const kept = new Map<string, Drawing>();
 
 export async function openDrawing(canvas: HTMLCanvasElement, onScreenBoxesChanged: () => void): Promise<Drawing> {
@@ -25,11 +24,11 @@ export function takeKeptDrawing(designId: string): Drawing | undefined {
 
 export function keepDrawing(designId: string, drawing: Drawing): void {
   kept.set(designId, drawing);
-  queueMicrotask(closeOldestOnceTheNextIsTaken);
+  queueMicrotask(closeAllButTheLastOnceTheNextIsTaken);
 }
 
-function closeOldestOnceTheNextIsTaken(): void {
-  for (const [designId, { renderer }] of [...kept].slice(0, -MOST_KEPT)) {
+function closeAllButTheLastOnceTheNextIsTaken(): void {
+  for (const [designId, { renderer }] of [...kept].slice(0, -1)) {
     kept.delete(designId);
     renderer.close();
   }

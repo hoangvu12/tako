@@ -30,7 +30,10 @@ export function Row({ name, label, hint, error, stacks = false, children }: { na
     <div data-routine-row={name} className={cn(rowCls, stacks && "flex-wrap")}>
       <div className={cn("min-w-0 flex-1", stacks && "basis-auto")}>
         <div data-row-title="" className="text-[13px] font-medium leading-[18px] text-ink">{label}</div>
-        {error ? <p role="alert" className={cn(noteCls, "text-danger")}>{error}</p> : hint && <p className={cn(noteCls, "text-ink-secondary")}>{hint}</p>}
+        {(error || hint) && <div className="grid *:col-start-1 *:row-start-1">
+          {hint && <p className={cn(noteCls, "text-ink-secondary", error && "invisible")}>{hint}</p>}
+          {error && <p role="alert" className={cn(noteCls, "text-danger")}>{error}</p>}
+        </div>}
       </div>
       <div className="flex min-w-0 max-w-full items-center justify-end gap-2 text-[13px] leading-[18px] text-ink-secondary in-[.tako-mobile]:text-[15px]">{children}</div>
     </div>
