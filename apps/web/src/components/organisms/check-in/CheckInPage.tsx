@@ -1,4 +1,3 @@
-import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useCheckIn, useCheckInChange } from "@/state/server-data/check-in";
 import { useStore, type Bot } from "@/state/store";
@@ -9,6 +8,7 @@ import { Pressable } from "@/components/atoms/Pressable";
 import { Button } from "@/components/atoms/Button";
 import { ItemRow, rowCls } from "@/components/molecules/Row";
 import { Heading } from "@/components/molecules/Heading";
+import { SidePageHead } from "@/components/molecules/PageHead";
 import { lookHours } from "./look-lines";
 import { RecentLooks } from "./RecentLooks";
 import { BotsStack, ConnectedAppsStack } from "@/components/molecules/Stacks";
@@ -24,13 +24,9 @@ export function CheckInPage({ bot }: { bot: Bot }) {
   const turnOn = <Button look="primary" size="row" data-check-in-action="turn-on" onClick={() => change({ enabled: true })}>{t("checkIn.turnOn")}</Button>;
   return (
     <div data-check-in-page={status.enabled ? "on" : paused ? "paused" : "off"} className="@container">
-      <header className="flex items-center gap-2 px-3.5">
-        <div className="min-w-0 flex-1">
-          <h2 className="m-0 text-title font-semibold leading-6 text-ink">{t("checkIn.title")}</h2>
-          <p role={error ? "alert" : undefined} className={cn("m-0 text-pretty text-label", error ? "text-danger" : "text-ink-secondary")}>{error ?? t("checkIn.about", { name: bot.name })}</p>
-        </div>
-        <BotSwitch color={bot.color} checked={status.enabled} aria-label={t("checkIn.title")} onClick={() => change({ enabled: !status.enabled })} className="ms-2" />
-      </header>
+      <SidePageHead title={t("checkIn.title")} about={t("checkIn.about", { name: bot.name })} error={error}>
+        <BotSwitch color={bot.color} checked={status.enabled} aria-label={t("checkIn.title")} onClick={() => change({ enabled: !status.enabled })} />
+      </SidePageHead>
       {paused && (
         <Rows look="page" className="mt-4 bg-warning/10 [--row-gap:12px]">
           <div role="status" className={rowCls}>

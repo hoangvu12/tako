@@ -12,6 +12,7 @@ import { openBotSettingsPage } from "@/components/organisms/bot-panel/panel-link
 import { Rows } from "@/components/molecules/RowGroup";
 import { rowCls } from "@/components/molecules/Row";
 import { Heading } from "@/components/molecules/Heading";
+import { SidePageHead } from "@/components/molecules/PageHead";
 import { ageOf } from "./age";
 import { useReviewAnswer } from "./use-review-answer";
 import { LoadFailed, NotRefreshed } from "@/components/molecules/LoadFailed";
@@ -38,10 +39,7 @@ export function ReviewLearningsPage({ bot, memory }: { bot: Bot; memory: Shown<L
   const review = value?.review ?? [], approved = value?.approved ?? [];
   return (
     <div data-review-learnings={review.length} className="@container">
-      <header className="px-3.5">
-        <h2 className="m-0 text-title font-semibold leading-6 text-ink">{t("reviewLearnings.title")}</h2>
-        <p role={error ? "alert" : undefined} className={cn("m-0 text-pretty text-label", error ? "text-danger" : "text-ink-secondary")}>{error ?? t("reviewLearnings.about", { name: bot.name })}</p>
-      </header>
+      <SidePageHead title={t("reviewLearnings.title")} about={t("reviewLearnings.about", { name: bot.name })} error={error} />
       <section aria-labelledby="review-learnings-waiting">
         <Heading id="review-learnings-waiting" end={<NotRefreshed of={{ value, failed, askAgain }} />}>
           {t("reviewLearnings.toReview")}

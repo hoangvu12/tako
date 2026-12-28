@@ -94,6 +94,7 @@ In `molecules/`. A row and a group take their size from where they stand: in Set
 | `CopyRow`, `NoteRow`, `ColRow` | Text to copy, a sentence, anything as high as it needs |
 | `FoldRow`, `FoldSection`, `Fold` | A row that opens more rows, a whole section that does, the moving part alone |
 | `PaneHeader`, `PageIntro`, `BackButton` | A page's title with the way back, and the sentence under it |
+| `SidePageHead` | The top of a page beside the chat: its title, one sentence `about` it that the `error` takes the place of, and a switch as its child |
 
 ## Empty and failed
 

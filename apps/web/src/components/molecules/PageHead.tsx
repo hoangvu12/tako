@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { IconButton } from "@/components/atoms/IconButton";
@@ -22,6 +23,18 @@ export function PaneHeader({ title, onBack, backLabel, headingId, children }: { 
       <div className="flex min-w-0 items-center max-sm:gap-1.5">
         {onBack && <BackButton onBack={onBack} label={backLabel} />}
         <h2 id={headingId} className="settings-pane-title min-w-0 wrap-anywhere outline-none">{title}</h2>
+      </div>
+      {children}
+    </header>
+  );
+}
+
+export function SidePageHead({ title, about, error, children }: { title: string; about: string; error: string | null | undefined; children?: ReactNode }) {
+  return (
+    <header className="flex items-center gap-4 px-3.5">
+      <div className="min-w-0 flex-1">
+        <h2 className="m-0 text-title font-semibold leading-6 text-ink">{title}</h2>
+        <p role={error ? "alert" : undefined} className={cn("m-0 text-pretty text-label", error ? "text-danger" : "text-ink-secondary")}>{error ?? about}</p>
       </div>
       {children}
     </header>

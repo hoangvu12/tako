@@ -12,6 +12,7 @@ import { IconButton } from "@/components/atoms/IconButton";
 import { Rows } from "@/components/molecules/RowGroup";
 import { ItemRow, rowCls } from "@/components/molecules/Row";
 import { Heading } from "@/components/molecules/Heading";
+import { SidePageHead } from "@/components/molecules/PageHead";
 import { LoadFailed, NotRefreshed } from "@/components/molecules/LoadFailed";
 import { BotSwitch } from "@/components/molecules/BotSwitch";
 import { SavedTime } from "@/components/molecules/SavedFields";
@@ -86,10 +87,7 @@ export function TellMePage({ bot }: { bot: Bot }) {
   const saves = useTellMeSaves();
   return (
     <div data-tell-me="">
-      <header className="px-3.5">
-        <h2 className="m-0 text-title font-semibold leading-6 text-ink">{t("checkIn.tell")}</h2>
-        <p role={saves.error ? "alert" : undefined} className={cn("m-0 text-pretty text-label", saves.error ? "text-danger" : "text-ink-secondary")}>{saves.error ?? t("tellMe.about", { name: bot.name })}</p>
-      </header>
+      <SidePageHead title={t("checkIn.tell")} about={t("tellMe.about", { name: bot.name })} error={saves.error} />
       {!value && failed
         ? <Rows look="page" className="mt-4"><LoadFailed askAgain={askAgain}>{t("botPanel.memories.readFailed")}</LoadFailed></Rows>
         : <Parts prefs={value?.tellMe} bot={bot} saves={saves} end={<NotRefreshed of={{ failed, askAgain }} />} />}

@@ -1,9 +1,11 @@
 import { useState, type ReactNode } from "react";
 import { Button } from "../../apps/web/src/components/atoms/Button";
 import { RadioGroup } from "../../apps/web/src/components/atoms/Radio";
+import { Switch } from "../../apps/web/src/components/atoms/Switch";
 import { CheckRow, ChoiceRow, SelectRow, SwitchRow } from "../../apps/web/src/components/molecules/ControlRows";
 import { FoldRow, FoldSection } from "../../apps/web/src/components/molecules/Fold";
 import { LoadFailed, NotRefreshed, PageNotLoaded, Waiting } from "../../apps/web/src/components/molecules/LoadFailed";
+import { SidePageHead } from "../../apps/web/src/components/molecules/PageHead";
 import { Problem } from "../../apps/web/src/components/molecules/Problem";
 import { EmptyNote } from "../../apps/web/src/components/molecules/EmptyNote";
 import { CopyRow, ItemRow, NavRow, NoteRow } from "../../apps/web/src/components/molecules/Row";
@@ -56,6 +58,12 @@ export function RowsAndCards() {
           <ItemRow title="Every morning" hint="Checks the weather in Lisbon" value="8:00" />
           <NavRow title="Last run" value="Today" onClick={nothing} />
         </Rows>
+      </Line>
+      <Line name="Top of a page beside a chat" nameAtTop>
+        <div className="grid w-full max-w-[330px] gap-6">
+          <SidePageHead title="Trips" about="Pepper looks for a better price every morning." error={null}><Switch aria-label="Trips" checked onCheckedChange={nothing} /></SidePageHead>
+          <SidePageHead title="Trips" about="Pepper looks for a better price every morning." error="It wasn’t saved. Try again."><Switch aria-label="Trips, not saved" checked={false} onCheckedChange={nothing} /></SidePageHead>
+        </div>
       </Line>
     </Group>
   );
