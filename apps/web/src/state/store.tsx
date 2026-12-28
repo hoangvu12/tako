@@ -592,7 +592,7 @@ export type Action =
   | { type: "regenerateTaskTitle"; botId: string; threadId: string; onSettled?: (ok: boolean) => void }
   | { type: "deleteTask"; botId: string; threadId: string }
   | { type: "newBot"; section?: string; device?: string; preserveSelection?: boolean; onCreated?: (bot: Bot) => void; onError?: (message: string) => void;
-      choices?: { name: string; color: TakoColor; look: TakoLookId; body: TakoBodyId } }
+      choices?: { name: string; color: TakoColor; look: TakoLookId; body: TakoBodyId }; defaults?: import("./server-data/bot-defaults").BotDefaultsAnswer }
   | { type: "botCreationPending"; on: boolean }
   | { type: "updateTask"; botId: string; threadId: string; patch: TaskUpdatePatch }
   | { type: "followBotModel"; botId: string; onSettled?: (result: { busy: number }) => void }

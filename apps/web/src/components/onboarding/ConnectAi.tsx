@@ -8,47 +8,52 @@ import { engineReady } from "@/components/EngineLibrary";
 import { ModelDirectory } from "@/components/models/ModelDirectory";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { prefetchProviders } from "@/lib/model-providers";
+import { useModelCompanies } from "@/state/server-data/model-companies";
 import { aiWorks } from "@/lib/onboarding";
-import { useDeviceApi, useOtherDevice } from "@/lib/other-device";
+import { useOtherDevice } from "@/lib/other-device";
 import { useStore } from "@/state/store";
 import { freeFallback } from "../../../../../packages/shared/ai-ranking";
-import { AiCards, bringBackAi } from "./AiCards";
+import { AiCards, useBringBackAi } from "./AiCards";
 import { StageSwap } from "./ConnectMotion";
 import type { WelcomeAiNow } from "./welcome-ai";
 import type { AiTileId } from "./funnel";
 
+const ANSWER_WITHIN_MS = 10_000;
+const answeredSoon = (asking: Promise<void>): Promise<void> => new Promise((done, fail) => {
+  const late = setTimeout(() => fail(new Error("no answer in time")), ANSWER_WITHIN_MS);
+  void asking.then(done, fail).finally(() => clearTimeout(late));
+});
+
 export function ConnectAi({ tested, onMore, onConnected, opened }: { tested: WelcomeAiNow | null; onMore?: () => void;
   onConnected?: (tile: AiTileId) => void; opened?: AiTileId }) {
-  const { state, dispatch, refreshInstances } = useStore();
-  const api = useDeviceApi();
+  const { state, refreshInstances } = useStore();
+  const bringBackAi = useBringBackAi(() => onMore?.());
   const [failed, setFailed] = useState(false);
   const [checking, setChecking] = useState(false);
   const latestRequest = useRef(0);
-  const offersMore = Boolean(onMore);
-  useEffect(() => { if (offersMore) prefetchProviders(); }, [offersMore]);
+  useModelCompanies(Boolean(onMore));
 
   const refresh = useCallback(async (fresh = true) => {
     const request = ++latestRequest.current;
     setChecking(true);
     try {
-      const d = await api(fresh ? "/api/instances?fresh=1" : "/api/instances", { signal: AbortSignal.timeout(10_000) });
-      if (request !== latestRequest.current) return;
-      dispatch({ type: "instances", instances: d.instances ?? [] });
-      setFailed(false);
+      await answeredSoon(refreshInstances({ cached: !fresh, reportErrors: true }));
+      if (request === latestRequest.current) setFailed(false);
     } catch {
       if (request === latestRequest.current) setFailed(true);
     } finally {
       if (request === latestRequest.current) setChecking(false);
     }
-  }, [api, dispatch]);
+  }, [refreshInstances]);
 
+  const knowsNone = state.instances.length === 0;
   useEffect(() => {
-    void refresh(false);
+    if (knowsNone) void refresh(false);
+    else setFailed(false);
     return () => {
       latestRequest.current++;
     };
-  }, [refresh]);
+  }, [knowsNone, refresh]);
 
   const connected = tested && aiWorks(tested) ? tested.instance : undefined;
   const ownAi = state.instances.some((instance) => engineReady(instance) && !freeFallback(instance));
@@ -95,7 +100,7 @@ export function ConnectAi({ tested, onMore, onConnected, opened }: { tested: Wel
       {failed && <p role="alert" className="mt-2 text-[13px] text-danger">{t("onboarding.engines.error")}</p>}
 
       <AiCards tested={tested} onMore={onMore} onConnected={onConnected} opened={opened} className={connected || tested ? "mt-4" : undefined}
-        onMissing={(id) => bringBackAi(id, refreshInstances, () => onMore?.(), api)} />
+        onMissing={bringBackAi} />
 
       {failed && <button
         type="button"

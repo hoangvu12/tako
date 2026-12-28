@@ -4,6 +4,7 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { typeInto } from "@/testing/type-into";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 
 const fixture = vi.hoisted(() => ({
   instances: [] as Array<Record<string, unknown>>,
@@ -34,8 +35,9 @@ const instance = (extra: object) => ({ instanceId: "grok", driverKind: "grok", d
 
 let root: Root;
 let host: HTMLElement;
-const settle = () => new Promise((done) => setTimeout(done, 0));
+const settle = async () => { for (let i = 0; i < 5; i++) await new Promise((done) => setTimeout(done, 0)); };
 beforeEach(() => {
+  forgetAnswers();
   fixture.instances = [];
   fixture.calls = [];
   fixture.apiReply = null;

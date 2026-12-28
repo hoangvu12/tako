@@ -1,15 +1,12 @@
-import { useEffect, useState } from "react";
-
 import { useOwnerRecord } from "@/lib/owner-record";
 import { OwnerRecordNotice } from "./FromOwner";
 import { OfflineLine, OffWhileOffline } from "./OfflineDevice";
 import { OnBotDevice } from "./OnBotDevice";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { startingTemplate, type BotDefaultsAnswer } from "@/lib/new-bot";
 import type { SettingsBotTarget } from "@/lib/open-settings";
-import { BotEditorStore, useStore, type Bot, type ConfigStatus, type ModelSelection } from "@/state/store";
-import { useDeviceApi } from "@/lib/other-device";
+import { useNewBotModel } from "@/state/server-data/bot-defaults";
+import { BotEditorStore, useStore, type Bot } from "@/state/store";
 import { useBotSettingsDerived } from "./bot-settings/useBotSettingsDerived";
 import { PanelModal } from "./bot-panel/modals/PanelModals";
 import { sheetLabel, type SheetPage } from "./bot-panel/modals/panel-modal";
@@ -56,40 +53,24 @@ const MODEL_AS_SELECT = cn(
 const DEFAULTS_ID = "new-bot-defaults";
 
 function NewBotModelRow() {
-  const api = useDeviceApi();
   const parent = useStore();
-  const [selection, setSelection] = useState<ModelSelection | null>(null);
-  const [error, setError] = useState("");
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    let live = true;
-    setFailed(false);
-    void api<BotDefaultsAnswer>("/api/bot-defaults").then((answer) => {
-      const saved = startingTemplate(answer, false).profile.modelSelection;
-      if (live && saved) setSelection(saved);
-    }, () => { if (live) setFailed(true); });
-    return () => { live = false; };
-  }, [api, attempt]);
-  if (!selection) return failed ? <LoadFailedRow text={t("settings.newBotModel.loadFailed")} onRetry={() => setAttempt((n) => n + 1)} /> : null;
-  const effort = parent.state.config?.newBots?.effort;
-  const save = ({ effort: nextEffort, ...next }: ModelSelection) => {
-    const previous = selection;
-    setSelection(next);
-    setError("");
-    api<ConfigStatus>("/api/config", { method: "PATCH", body: JSON.stringify({ defaultModelSelection: next, ...(nextEffort !== effort ? { newBots: { effort: nextEffort ?? null } } : {}) }) })
-      .then((config) => parent.dispatch({ type: "configStatus", config }), () => { setSelection(previous); setError(t("settings.newBotModel.error")); });
-  };
+  const { selection, failed, askAgain, notSaved, pick } = useNewBotModel();
+  if (!selection) return failed ? <LoadFailedRow text={t("settings.newBotModel.loadFailed")} onRetry={() => void askAgain()} /> : (
+    <div className={rowCls} aria-busy="true">
+      <RowText title={t("settings.newBotModel.title")} />
+      <span className="h-7" />
+    </div>
+  );
   const bot: Bot = {
     id: DEFAULTS_ID, threadId: DEFAULTS_ID, name: "", title: "", description: "", soul: "",
-    color: "green", notifications: true, unread: false, messages: [], modelSelection: effort ? { ...selection, effort } : selection,
+    color: "green", notifications: true, unread: false, messages: [], modelSelection: selection,
   };
   const scoped: ReturnType<typeof useStore> = {
     ...parent,
     state: { ...parent.state, bots: [bot, ...parent.state.bots] },
     flushBotPatches: async () => bot,
     dispatch: (action) => {
-      if (action.type === "setModel" && action.botId === DEFAULTS_ID) save(action.selection);
+      if (action.type === "setModel" && action.botId === DEFAULTS_ID) pick(action.selection);
       else parent.dispatch(action);
     },
   };
@@ -100,7 +81,7 @@ function NewBotModelRow() {
           <ModelPicker bot={bot} threadId={bot.threadId} contained forThisOnly label={<RowText title={t("settings.newBotModel.title")} />} />
         </div>
       </BotEditorStore>
-      {error && <p role="alert" className="px-2 pb-1.5 text-[13px] leading-[18px] text-danger">{error}</p>}
+      {notSaved && <p role="alert" className="px-2 pb-1.5 text-[13px] leading-[18px] text-danger">{notSaved}</p>}
     </>
   );
 }

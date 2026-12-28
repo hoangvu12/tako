@@ -5,8 +5,8 @@ import { useStore, type InstanceInfo } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { friendlyError } from "@/lib/plain-error";
-import { connectProvider, listModels, placeLine, type ProviderFields, type ProviderInfo } from "@/lib/model-providers";
-import { useDeviceApi } from "@/lib/other-device";
+import { useProviderActions, type ProviderFields, type ProviderInfo } from "@/state/server-data/model-companies";
+import { placeLine } from "./place-line";
 import { keyCheckView, type KeyCheckView } from "../keys/key-check-view";
 import { KeyCheckNote } from "../keys/KeyCheckNote";
 import { cleanKey } from "../keys/key-save";
@@ -35,7 +35,7 @@ export function ConnectProviderDialog({ provider, place, model, onClose }: {
   onClose: () => void;
 }) {
   const { state, dispatch } = useStore();
-  const request = useDeviceApi();
+  const { connect, listModels } = useProviderActions(provider.id);
   const flow = useConnectFlow();
   const signInTile = provider.signIn && SIGN_IN_TILE[provider.id]
     ? aiTiles(state.instances, engineReady, connectsInApp).find((tile) => tile.id === SIGN_IN_TILE[provider.id])
@@ -69,7 +69,7 @@ export function ConnectProviderDialog({ provider, place, model, onClose }: {
     setCheck("checking");
     setError(null);
     try {
-      const view = keyCheckView(await listModels(request, provider.id, withFields, withKey), provider.label);
+      const view = keyCheckView(await listModels(withFields, withKey), provider.label);
       if (mine !== checkRun.current) return null;
       setCheck(view);
       return view;
@@ -90,8 +90,8 @@ export function ConnectProviderDialog({ provider, place, model, onClose }: {
     setBusy(true);
     setError(null);
     try {
-      const answer = await connectProvider(request, provider.id, fields, key, [], name.trim() || undefined);
-      dispatch({ type: "instances", instances: answer.instances as InstanceInfo[] });
+      const { instances } = await connect(fields, key, name.trim() || undefined);
+      dispatch({ type: "instances", instances });
       onClose();
     } catch (cause) {
       setError(friendlyError(cause, t("models.connect.failed")));

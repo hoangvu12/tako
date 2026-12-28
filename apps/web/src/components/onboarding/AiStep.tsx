@@ -7,7 +7,7 @@ import { RefreshCw } from "../../icons";
 import { engineReady } from "@/components/EngineLibrary";
 import { activeLocale, t } from "@/lib/i18n";
 import { api, useStore, type InstanceInfo } from "@/state/store";
-import { AiCards, bringBackAi } from "./AiCards";
+import { AiCards, useBringBackAi } from "./AiCards";
 import { ConnectAiDialog } from "./ConnectAi";
 import { aiTiles, autoConnects, freeModel } from "./funnel";
 import { PRIMARY, QUIET, StepFrame } from "./FunnelSteps";
@@ -32,8 +32,9 @@ function useAutoConnect(instances: readonly InstanceInfo[], failed: readonly str
 }
 
 export function AiStep({ tested, onNext }: { tested: WelcomeAiNow | null; onNext: () => void }) {
-  const { state, refreshInstances } = useStore();
+  const { state } = useStore();
   const [more, setMore] = useState(false);
+  const bringBackAi = useBringBackAi(() => setMore(true));
   const failed = tested?.state === "failed" ? [tested.instance.instanceId] : [];
   useAutoConnect(state.instances, failed);
   const tiles = aiTiles(state.instances, engineReady);
@@ -50,7 +51,7 @@ export function AiStep({ tested, onNext }: { tested: WelcomeAiNow | null; onNext
         {!goes && <button type="button" data-funnel-later="" onClick={onNext} className={QUIET}>{t("funnel.ai.later")}</button>}
       </>}>
       <AiCards tested={tested} onMore={() => setMore(true)} foundFirst
-        onMissing={(id) => bringBackAi(id, refreshInstances, () => setMore(true))} />
+        onMissing={bringBackAi} />
 
       {tested?.state === "failed" && (
         <div role="alert" data-ai-silent="" className="mt-5 flex flex-col items-center gap-2 text-[13px] leading-5 text-ink">

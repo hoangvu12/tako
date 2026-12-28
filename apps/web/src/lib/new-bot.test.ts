@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { Action, Bot } from "@/state/store";
-import { makeNewBot, type BotDefaultsAnswer } from "./new-bot";
+import type { BotDefaultsAnswer } from "@/state/server-data/bot-defaults";
+import { makeNewBot } from "./new-bot";
 
 function server(answer: Partial<BotDefaultsAnswer> = {}, fail?: { on: "POST" | "PATCH"; error: string }) {
   const calls: Array<{ method: string; path: string; body: Record<string, unknown> }> = [];

@@ -7,7 +7,7 @@ import { BotEditorStore, initialState, type InstanceInfo, type useStore } from "
 import { AiCards } from "./AiCards";
 import { ConnectPanel, type ConnectFlowHandle } from "./SignInPill";
 import { ConnectProviderDialog } from "../models/ConnectProviderDialog";
-import type { ProviderInfo } from "@/lib/model-providers";
+import type { ProviderInfo } from "@/state/server-data/model-companies";
 import type { ConnectState } from "./connect-flow";
 import { EngineSetupCard } from "../lazy-screens";
 

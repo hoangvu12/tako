@@ -2,7 +2,8 @@
 // force.
 import { useState } from "react";
 import { Loader2 } from "../icons";
-import { api, type InstanceInfo } from "@/state/store";
+import type { InstanceInfo } from "@/state/store";
+import { useLeftoverFiles } from "@/state/server-data/ai-apps";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { Card, ItemRow, NoteRow } from "./ListRows";
@@ -30,13 +31,13 @@ export function AntigravityFreeSpace({ instance, initial = { kind: "idle" } }: {
 }) {
   const [phase, setPhase] = useState<Phase>(initial);
   const [error, setError] = useState<string | null>(null);
-  const base = `/api/instances/${encodeURIComponent(instance.instanceId)}/leftover-files`;
+  const leftover = useLeftoverFiles(instance.instanceId);
 
   const scan = async () => {
     setError(null);
     setPhase({ kind: "scanning" });
     try {
-      const found = await api<{ bytes: number; folders: number; complete: boolean }>(base);
+      const found = await leftover.measure();
       setPhase(found.folders > 0 ? { kind: "found", bytes: found.bytes, complete: found.complete } : { kind: "none" });
     } catch (cause) {
       setError(friendlyError(cause));
@@ -48,10 +49,7 @@ export function AntigravityFreeSpace({ instance, initial = { kind: "idle" } }: {
     setError(null);
     setPhase({ kind: "deleting" });
     try {
-      const result = await api<{ freedBytes: number; remaining: number }>(`${base}/remove`, {
-        method: "POST",
-        body: JSON.stringify({}),
-      });
+      const result = await leftover.remove();
       setPhase({ kind: "done", freedBytes: result.freedBytes, remaining: result.remaining });
     } catch (cause) {
       setError(friendlyError(cause));

@@ -3,8 +3,9 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 
-const opened = vi.hoisted(() => ({ dispatch: vi.fn(), state: { config: null, bots: [] } as { config: object | null; bots: object[] } }));
+const opened = vi.hoisted(() => ({ dispatch: vi.fn(), state: { config: null, bots: [], instances: [] } as { config: object | null; bots: object[]; instances: object[] } }));
 const made = vi.hoisted(() => ({ defaults: { profile: {}, memory: {}, skills: [], routines: [] } as { profile: Record<string, unknown>; memory: object; skills: unknown[]; routines: unknown[] }, create: vi.fn() }));
 vi.mock("@/state/store", () => ({
   useStore: () => ({ dispatch: opened.dispatch, state: opened.state }),
@@ -31,7 +32,8 @@ beforeEach(() => {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  opened.state = { config: null, bots: [] };
+  opened.state = { config: null, bots: [], instances: [] };
+  forgetAnswers();
   opened.dispatch.mockReset();
   made.defaults = { profile: {}, memory: {}, skills: [], routines: [] };
   made.create.mockReset();

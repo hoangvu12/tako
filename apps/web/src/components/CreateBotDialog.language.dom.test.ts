@@ -7,7 +7,6 @@ vi.mock("@/state/store", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/state/store")>();
   return { ...original, useStore: () => ({ state: original.initialState, dispatch: () => {} }) };
 });
-vi.mock("@/lib/bot-defaults-prefetch", () => ({ prefetchBotDefaults: () => {} }));
 
 import { setLocale } from "@/lib/i18n";
 import { CreateBotDialog, openCreateBot } from "./CreateBotDialog";
@@ -16,6 +15,7 @@ import { CreateBotDialog, openCreateBot } from "./CreateBotDialog";
 
 let host: HTMLDivElement, root: Root;
 beforeEach(() => {
+  vi.stubGlobal("fetch", () => new Promise(() => {}));
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);

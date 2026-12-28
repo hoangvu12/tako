@@ -2,7 +2,7 @@ import { useState } from "react";
 import { AnimatePresence } from "motion/react";
 import { useStore } from "@/state/store";
 import { t } from "@/lib/i18n";
-import { useProviders } from "@/lib/model-providers";
+import { useModelCompanies } from "@/state/server-data/model-companies";
 import { Card, NavRow } from "../ListRows";
 import { OtherOpenAiCompatServers } from "../OpenAiCompatServers";
 import { PresetProviderMark } from "../ProviderIcons";
@@ -15,7 +15,7 @@ const FIRST_SERVER = keyEntry("openaiCompat");
 
 export function OwnServerPage() {
   const { state } = useStore();
-  const { answer } = useProviders([state.instances]);
+  const { value: answer } = useModelCompanies();
   const [connecting, setConnecting] = useState(false);
   const anthropic = answer?.providers.find((provider) => provider.id === "custom-anthropic" && provider.offered);
   const firstServerSaved = Boolean(state.config?.openaiCompat?.url) || savedState(FIRST_SERVER, state.config).configured;

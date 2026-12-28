@@ -1,6 +1,7 @@
 // Security: secrets are write-only; GET /api/config returns configured flags and, for admins, the last four characters.
 import { api, type ConfigStatus, type InstanceInfo } from "@/state/store";
 import { t } from "@/lib/i18n";
+import { useDeviceApi } from "@/lib/other-device";
 import { putConfig, sendSealed } from "@/lib/sealed-send";
 import type { KeyTarget, TestableProvider } from "./key-catalog";
 import type { KeyCheckAnswer } from "./key-check-view";
@@ -46,6 +47,11 @@ export async function checkKey(provider: TestableProvider, draft?: { key: string
     ? answer.freeTier === true ? `${t("keys.testAuthenticated")}\n${t("keys.testFreeTier")}` : t("keys.testAuthenticated")
     : answer.models?.length ? t("keys.testCatalog", { models: answer.models.join(", ") }) : t("keys.testCatalogNoModels");
   return { ok: true, text: `${t("keys.testSaved")} ${outcome}`, answer };
+}
+
+export function useServerKeyCheck(): (draft: { key: string; url: string; model?: string }) => Promise<KeyCheck> {
+  const request = useDeviceApi();
+  return (draft) => checkKey("openaiCompat", draft, request);
 }
 
 export function changeConnectionKey(instanceId: string, key: string, { saveKeyAnyway }: { saveKeyAnyway: boolean }, request = api): Promise<{ instances: InstanceInfo[]; keyCheck?: KeyCheckAnswer }> {

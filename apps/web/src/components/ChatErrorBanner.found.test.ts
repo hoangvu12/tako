@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, createElement, useReducer } from "react";
+import { act, createElement, useCallback, useReducer } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { BotEditorStore, initialState, reducer, type AppState, type InstanceInfo } from "@/state/store";
@@ -15,7 +15,8 @@ let root: Root;
 
 function Chat({ notice }: { notice: AppState["notice"] }) {
   const [state, dispatch] = useReducer(reducer, { ...initialState, notice });
-  const value = { state, dispatch, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
+  const refreshInstances = useCallback(async () => dispatch({ type: "instances", instances: connected }), []);
+  const value = { state, dispatch, flushBotPatches: async () => null, refreshInstances, refreshModels: async () => {} };
   return createElement(BotEditorStore, { value, children: createElement(ChatNotice, { notice: state.notice }) });
 }
 const open = (notice: AppState["notice"]) => act(async () => root.render(createElement(Chat, { notice })));

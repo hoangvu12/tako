@@ -3,11 +3,11 @@ import { AnimatePresence } from "motion/react";
 import { Loader2 } from "../../icons";
 import { PROVIDER_SECTIONS, type ProviderSection } from "../../../../../packages/shared/model-providers";
 import { searchTokens, type SearchHit } from "../../../../../packages/shared/model-search";
-import { useStore } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
-import { placeLine, useModelSearch, useProviders, type ProviderInfo, type ProvidersAnswer } from "@/lib/model-providers";
-import { Card, ItemRow, NavRow } from "../ListRows";
+import { useModelCompanies, useModelSearch, type ProviderInfo, type ProvidersAnswer } from "@/state/server-data/model-companies";
+import { Card, ItemRow, LabelAction, NavRow } from "../ListRows";
+import { placeLine } from "./place-line";
 import { SearchField } from "../ui/SearchField";
 import { ConnectProviderDialog } from "./ConnectProviderDialog";
 import { LoadFailedRow } from "../usage/LoadFailedRow";
@@ -26,9 +26,7 @@ export function providerStatus(provider: ProviderInfo): { text: string; tone?: "
 }
 
 export function ModelDirectory({ ownServers = true }: { ownServers?: boolean }) {
-  const { state } = useStore();
-  const [attempt, setAttempt] = useState(0);
-  const { answer, failed } = useProviders([state.instances, attempt]);
+  const { value: answer, failed, askAgain } = useModelCompanies();
   const [query, setQuery] = useState("");
   const [showMore, setShowMore] = useState(false);
   const [connecting, setConnecting] = useState<{ provider: ProviderInfo; model?: string } | null>(null);
@@ -37,7 +35,7 @@ export function ModelDirectory({ ownServers = true }: { ownServers?: boolean }) 
   if (!answer) {
     return (
       <Card data-settings-block="model-directory">
-        {failed ? <LoadFailedRow text={t("common.loadFailed")} onRetry={() => setAttempt((n) => n + 1)} /> : (
+        {failed ? <LoadFailedRow text={t("common.loadFailed")} onRetry={() => void askAgain()} /> : (
           <div role="status" className="flex items-center gap-2 px-2 py-2 text-[13px] text-ink-tertiary">
             <Loader2 size={14} className="animate-spin" aria-hidden="true" />{t("models.directory.loading")}
           </div>
@@ -59,7 +57,10 @@ export function ModelDirectory({ ownServers = true }: { ownServers?: boolean }) 
         footnote={t("models.directory.footnote", { models: answer.catalog.models.toLocaleString(), date: new Date(answer.catalog.updatedAt).toLocaleDateString() })}>
         <div className="flex flex-col gap-1.5 px-[var(--row-x,8px)] py-[var(--row-y,6px)]">
           <SearchField data-model-directory-search value={query} onChange={setQuery} label={t("models.directory.search")} />
-          <p data-model-directory-place className="m-0 text-[12px] leading-4 text-ink-tertiary">{placeLine(answer.place)}</p>
+          <div className="flex h-4 items-center justify-between gap-2">
+            <p data-model-directory-place className="m-0 text-[12px] leading-4 text-ink-tertiary">{placeLine(answer.place)}</p>
+            {failed && <LabelAction onClick={() => void askAgain()}>{t("common.notRefreshed")}</LabelAction>}
+          </div>
         </div>
         {query.trim()
           ? <SearchResults hits={hits} query={query} onConnect={open} providers={matchingProviders([...offered, ...answer.more.map(moreProvider)], query)} />

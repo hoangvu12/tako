@@ -9,7 +9,6 @@ vi.mock("@/state/store", async (importOriginal) => {
   const dispatch = (action: { type: string }) => { fixture.actions.push(action); };
   return { ...original, useStore: () => ({ state: { ...original.initialState, botCreationPending: fixture.otherBotPending, bots: fixture.bots as never }, dispatch }) };
 });
-vi.mock("@/lib/bot-defaults-prefetch", () => ({ prefetchBotDefaults: () => {} }));
 
 import { CreateBotDialog, openCreateBot } from "./CreateBotDialog";
 
@@ -17,6 +16,7 @@ import { CreateBotDialog, openCreateBot } from "./CreateBotDialog";
 
 let host: HTMLDivElement, root: Root;
 beforeEach(() => {
+  vi.stubGlobal("fetch", () => new Promise(() => {}));
   fixture.actions = [];
   fixture.otherBotPending = false;
   fixture.bots = [];

@@ -1,20 +1,9 @@
-import type { NewBotDefaults } from "../../../../packages/shared/new-bot-defaults";
 import { api, type Action, type Bot } from "@/state/store";
 import { BotCreationDraft } from "./bot-creation-draft";
 import { createConfiguredBot } from "./create-configured-bot";
 import { t } from "./i18n";
 import { onDevice } from "./on-device";
-import { readBotDefaults, type BotDefaultsAnswer } from "./bot-defaults-prefetch";
-
-export type { BotDefaultsAnswer } from "./bot-defaults-prefetch";
-
-export function startingTemplate(answer: BotDefaultsAnswer, named: boolean): NewBotDefaults {
-  const template = structuredClone(answer.defaults);
-  const selection = template.profile.modelSelection;
-  if (!selection || (selection.instanceId === "" && selection.model === "")) template.profile.modelSelection = answer.modelSelection;
-  if (named) template.profile.name = template.profile.name?.trim() || answer.suggestedName;
-  return template;
-}
+import { askBotDefaults, startingTemplate, type BotDefaultsAnswer } from "@/state/server-data/bot-defaults";
 
 export function freeName(name: string, bots: ReadonlyArray<Pick<Bot, "name">>): string {
   const taken = new Set(bots.map((bot) => bot.name.trim().toLowerCase()));
@@ -36,8 +25,8 @@ export function announceNewBot(dispatch: (action: Action) => void, bot: Bot, war
 }
 
 async function createNewBot(section: string | undefined, bots: readonly Bot[], request: typeof api,
-  choices?: Extract<Action, { type: "newBot" }>["choices"]) {
-  const template = startingTemplate(await readBotDefaults(request), true);
+  choices?: Extract<Action, { type: "newBot" }>["choices"], defaults?: BotDefaultsAnswer) {
+  const template = startingTemplate(defaults ?? await askBotDefaults(request), true);
   if (choices) Object.assign(template.profile, { name: choices.name, color: choices.color });
   template.profile.name = freeName(template.profile.name!.trim(), bots);
   if (section !== undefined) template.profile.section = section;
@@ -50,7 +39,7 @@ export async function makeNewBot(action: Extract<Action, { type: "newBot" }>, bo
   const request = action.device ? onDevice(here, action.device) : here;
   let made: Awaited<ReturnType<typeof createNewBot>>;
   try {
-    made = await createNewBot(action.section, bots, request, action.choices);
+    made = await createNewBot(action.section, bots, request, action.choices, action.defaults);
   } catch (cause) {
     const message = t("newBot.failed", { error: cause instanceof Error ? cause.message : String(cause) });
     if (action.onError) action.onError(message);

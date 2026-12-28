@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { setLocale } from "@/lib/i18n";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { BotEditorStore, initialState, type InstanceInfo } from "@/state/store";
 import { AttachmentStorageSettings } from "./AttachmentStorageSettings";
 import { HiddenEngines } from "./EnginesSettings";
@@ -32,6 +33,7 @@ let root: Root;
 let down: boolean;
 let asked: string[];
 beforeEach(() => {
+  forgetAnswers();
   setLocale("en");
   down = false;
   asked = [];

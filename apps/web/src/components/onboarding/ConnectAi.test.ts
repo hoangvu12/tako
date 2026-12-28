@@ -8,17 +8,17 @@ import type { InstanceInfo } from "@/state/store";
 const f = vi.hoisted(() => ({
   instances: [] as InstanceInfo[], dispatch: vi.fn(),
   check: (): Promise<object> => Promise.resolve({ ok: true }), checks: [] as string[], fail: false,
+  refresh: async (): Promise<void> => { if (f.fail) { f.fail = false; throw new Error("503"); } },
 }));
 vi.mock("@/state/store", () => ({
   api: async (path: string, init?: { method?: string }) => {
-    if (f.fail && path.startsWith("/api/instances")) { f.fail = false; throw new Error("503"); }
     if (path.endsWith("/install")) return init?.method === "POST" ? new Promise(() => {}) : { progress: { phase: "download", received: 68 * 2 ** 20, total: 82 * 2 ** 20 } };
     if (path === "/api/instances/hidden") return { instances: [] };
     if (!path.endsWith("/check")) return { instances: f.instances };
     f.checks.push(path);
     return f.check();
   },
-  useStore: () => ({ state: { instances: f.instances }, dispatch: f.dispatch }),
+  useStore: () => ({ state: { instances: f.instances }, dispatch: f.dispatch, refreshInstances: f.refresh }),
 }));
 vi.mock("@/components/EngineSetup", async () => {
   const { createElement: h } = await import("react");
@@ -75,15 +75,16 @@ afterEach(async () => {
 });
 
 describe("connecting an AI on the first screen", () => {
-  it("says when it could not check the AIs, keeps the cards it already shows, and checks again", async () => {
+  it("says when it could not check the AIs, keeps every card, and checks again", async () => {
     f.fail = true;
+    f.instances = [];
     await show();
     expect(text()).toContain("Couldn't check your AI connections");
-    expect(cards()).toEqual(["chatgpt", "claude", "grok"]);
+    expect(allCards()).toEqual(EIGHT);
     const button = [...document.body.querySelectorAll("button")].find((node) => node.textContent === "Check again")!;
     await act(async () => { button.click(); });
     expect(text()).not.toContain("Couldn't check your AI connections");
-    expect(cards()).toEqual(["chatgpt", "claude", "grok"]);
+    expect(allCards()).toEqual(EIGHT);
   });
 
   it("shows the popular AIs as a grid of cards by the names people use, with a small link to every other provider", async () => {

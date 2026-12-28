@@ -21,7 +21,7 @@ export interface Changes<Answer> {
   save(change: Change<Answer>): Promise<boolean>;
 }
 
-type Sent = Pick<Change<never>, "path" | "method" | "body">;
+type Sent = Pick<Change<never>, "path" | "body"> & { method: "GET" | Change<never>["method"] };
 export const sendTo = <Reply>(device: string, { path, method, body }: Sent): Promise<Reply> =>
   apiOf(device)<Reply>(path, { method, ...(body ? { body: JSON.stringify(body) } : {}) });
 

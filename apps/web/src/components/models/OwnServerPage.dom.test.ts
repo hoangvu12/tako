@@ -4,6 +4,7 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { BotEditorStore, initialState, type InstanceInfo, type useStore } from "@/state/store";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { OwnServerPage } from "./OwnServerPage";
 
 const FIRST_SERVER = {
@@ -22,6 +23,7 @@ function show(config: Record<string, unknown>) {
 const firstServer = () => host.querySelector('[data-key-row="openaiCompat"]');
 
 beforeEach(() => {
+  forgetAnswers();
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({
     place: "computer", catalog: { origin: "snapshot", updatedAt: "2026-11-01T00:00:00Z", providers: 1, models: 1 }, providers: [ANTHROPIC_SERVER], more: [],
   })));

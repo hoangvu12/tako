@@ -24,16 +24,11 @@ import { useSteadyRows } from "@/lib/use-steady-rows";
 import { InstanceProviderMark } from "./ProviderIcons";
 import { friendlyError } from "@/lib/plain-error";
 import { LoadFailedRow } from "./usage/LoadFailedRow";
-import { useDeviceApi, useOtherDevice } from "@/lib/other-device";
+import { useOtherDevice } from "@/lib/other-device";
+import { useAiAppActions, useHiddenAiRemovals, useHiddenAis, useProgramsFound, type HiddenAi, type ProgramTest } from "@/state/server-data/ai-apps";
 import { AiCards, aiCardTiles } from "./onboarding/AiCards";
 import { connectedCards, readConnectedCache } from "./onboarding/ai-connected-cache";
 import type { AiTileId } from "./onboarding/funnel";
-
-interface ProbeResult {
-  ok: boolean;
-  version?: string;
-  message?: string;
-}
 
 function CustomPicker({ instance, cliDefault, onClose, onSaved }: {
   instance: InstanceInfo;
@@ -41,31 +36,18 @@ function CustomPicker({ instance, cliDefault, onClose, onSaved }: {
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
-  const api = useDeviceApi();
-  const [candidates, setCandidates] = useState<string[] | null>(instance.cliCandidates ?? null);
-  // Starts empty: a select whose value names a missing option shows the placeholder yet still holds that value.
-  const [selected, setSelected] = useState<string>("");
+  const { setProgram, testProgram } = useAiAppActions();
+  const found = useProgramsFound(cliDefault ?? "");
+  const candidates = found.value ?? instance.cliCandidates ?? null;
+  const [picked, setPicked] = useState(instance.cli ?? "");
+  const selected = candidates?.includes(picked) ? picked : "";
   const [manual, setManual] = useState<string>(
     instance.cli && !(instance.cliCandidates ?? []).includes(instance.cli) ? instance.cli : "",
   );
   const [probing, setProbing] = useState(false);
-  const [probe, setProbe] = useState<ProbeResult | null>(null);
+  const [probe, setProbe] = useState<ProgramTest | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const fetchedRef = useRef(false);
-
-  useEffect(() => {
-    if (fetchedRef.current) return;
-    fetchedRef.current = true;
-    api(`/api/cli-candidates?name=${encodeURIComponent(cliDefault ?? "")}`)
-      .then(({ candidates: found }: { candidates: string[] }) => {
-        setCandidates(found);
-        if (!instance.cli) return;
-        if (found.includes(instance.cli)) setSelected(instance.cli);
-        else setManual(instance.cli);
-      })
-      .catch(() => setCandidates((prev) => prev ?? []));
-  }, [cliDefault, instance.cli]);
 
   const value = manual.trim() || selected;
   const dirty = value !== (instance.cli ?? "");
@@ -79,11 +61,7 @@ function CustomPicker({ instance, cliDefault, onClose, onSaved }: {
     if (busy || !value || !dirty) return;
     setSaving(true);
     setError(null);
-    const committed = value;
-    api(`/api/instances/${encodeURIComponent(instance.instanceId)}`, {
-      method: "PATCH",
-      body: JSON.stringify({ cli: committed }),
-    })
+    setProgram(instance.instanceId, value)
       .then(onSaved)
       .then(onClose)
       .catch((e: unknown) => setError(friendlyError(e)))
@@ -94,11 +72,8 @@ function CustomPicker({ instance, cliDefault, onClose, onSaved }: {
     if (busy || !value || !dirty) return;
     setProbing(true);
     setError(null);
-    api("/api/cli-test", {
-      method: "POST",
-      body: JSON.stringify({ cli: value, driver: instance.driverKind }),
-    })
-      .then((result: ProbeResult) => {
+    testProgram(value, instance.driverKind)
+      .then((result) => {
         setProbe(result);
         if (result.ok) persist();
       })
@@ -120,25 +95,23 @@ function CustomPicker({ instance, cliDefault, onClose, onSaved }: {
       onSave={failed ? persist : save}
       onClose={onClose}
     >
-      {candidates !== null && candidates.length > 0 && (
-        <FormField label={t("settings.s2.engine.detected")}>
-          <Select
-            className="w-full font-mono"
-            value={manual.trim() ? "" : selected}
-            onChange={(e) => {
-              setSelected(e.target.value);
-              setManual("");
-            }}
-            aria-label={t("engines.detectedAria", { name: instance.displayName })}
-            disabled={busy}
-          >
-            <option value="">{t("engines.selectBinary")}</option>
-            {candidates.map((p) => (
-              <option key={p} value={p}>{p}</option>
-            ))}
-          </Select>
-        </FormField>
-      )}
+      <FormField label={t("settings.s2.engine.detected")}>
+        <Select
+          className="w-full font-mono"
+          value={manual.trim() ? "" : selected}
+          onChange={(e) => {
+            setPicked(e.target.value);
+            setManual("");
+          }}
+          aria-label={t("engines.detectedAria", { name: instance.displayName })}
+          disabled={busy || !candidates?.length}
+        >
+          <option value="">{t("engines.selectBinary")}</option>
+          {candidates?.map((p) => (
+            <option key={p} value={p}>{p}</option>
+          ))}
+        </Select>
+      </FormField>
       <FormField label={t("settings.s2.engine.binaryPath")}>
         <input
           type="text"
@@ -157,7 +130,7 @@ function CustomPicker({ instance, cliDefault, onClose, onSaved }: {
 }
 
 function EngineAdvanced({ instance }: { instance: InstanceInfo }) {
-  const api = useDeviceApi();
+  const { setProgram, updateClaude: update } = useAiAppActions();
   const { refreshInstances } = useStore();
   const [open, setOpen] = useState(false);
   const [switching, setSwitching] = useState(false);
@@ -177,10 +150,7 @@ function EngineAdvanced({ instance }: { instance: InstanceInfo }) {
     if (switching || updating) return;
     setSwitching(true);
     setError(null);
-    api(`/api/instances/${encodeURIComponent(instance.instanceId)}`, {
-      method: "PATCH",
-      body: JSON.stringify({ cli: "" }),
-    })
+    setProgram(instance.instanceId, "")
       .then(() => refreshInstances())
       .catch((e: unknown) => setError(friendlyError(e)))
       .finally(() => setSwitching(false));
@@ -191,11 +161,8 @@ function EngineAdvanced({ instance }: { instance: InstanceInfo }) {
     setUpdating(true);
     setUpdatedVersion(null);
     setError(null);
-    api(`/api/instances/${encodeURIComponent(instance.instanceId)}/claude-update`, {
-      method: "POST",
-      body: JSON.stringify({}),
-    })
-      .then(async ({ version }: { version: string }) => {
+    update(instance.instanceId)
+      .then(async ({ version }) => {
         setUpdatedVersion(version);
         await refreshInstances();
       })
@@ -234,7 +201,7 @@ function EngineAdvanced({ instance }: { instance: InstanceInfo }) {
 }
 
 function AntigravityAccountAction({ instance, action }: { instance: InstanceInfo; action: "remove" | "signOut" }) {
-  const api = useDeviceApi();
+  const { removeAccount, signOut } = useAiAppActions();
   const { state, dispatch } = useStore();
   const [confirming, setConfirming] = useState(false);
   const [running, setRunning] = useState(false);
@@ -247,8 +214,7 @@ function AntigravityAccountAction({ instance, action }: { instance: InstanceInfo
     setRunning(true);
     setError(null);
     try {
-      const path = `/api/instances/${encodeURIComponent(instance.instanceId)}${remove ? "" : "/auth/sign-out"}`;
-      const { instances } = await api(path, { method: remove ? "DELETE" : "POST" });
+      const { instances } = await (remove ? removeAccount : signOut)(instance.instanceId);
       dispatch({ type: "instances", instances });
     } catch (cause) {
       setError(friendlyError(cause));
@@ -271,7 +237,7 @@ function AntigravityAccountAction({ instance, action }: { instance: InstanceInfo
 }
 
 export function FoundProvider({ instance }: { instance: InstanceInfo }) {
-  const api = useDeviceApi();
+  const { takeFound } = useAiAppActions();
   const { refreshInstances } = useStore();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -279,7 +245,7 @@ export function FoundProvider({ instance }: { instance: InstanceInfo }) {
   const use = () => {
     setBusy(true);
     setError(null);
-    api(`/api/instances/${encodeURIComponent(instance.instanceId)}`, { method: "PATCH", body: JSON.stringify({ chosen: true }) })
+    takeFound(instance.instanceId)
       .then(() => refreshInstances())
       .catch((e: unknown) => setError(friendlyError(e)))
       .finally(() => setBusy(false));
@@ -297,19 +263,18 @@ export function FoundProvider({ instance }: { instance: InstanceInfo }) {
 }
 
 export function DisconnectProvider({ instance }: { instance: InstanceInfo }) {
-  const api = useDeviceApi();
+  const { hide, signOut: signOutOf } = useAiAppActions();
   const { refreshInstances } = useStore();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const path = `/api/instances/${encodeURIComponent(instance.instanceId)}`;
   const signsOut = instance.authentication?.signOut === true && instance.snapshot.authenticated === true;
   const disconnect = async (signOut: boolean) => {
     setBusy(true);
     setError(null);
     try {
-      if (signOut) await api(`${path}/auth/sign-out`, { method: "POST" });
-      await api(path, { method: "PATCH", body: JSON.stringify({ hidden: true }) });
+      if (signOut) await signOutOf(instance.instanceId);
+      await hide(instance.instanceId);
       setConfirming(false);
       await Promise.resolve(refreshInstances({ onlyEngine: instance.instanceId })).catch(() => {});
     } catch (cause) {
@@ -394,16 +359,14 @@ function modelIds(instances: readonly InstanceInfo[]): Set<string> {
 }
 
 function RefreshModels({ engines }: { engines: InstanceInfo[] }) {
-  const api = useDeviceApi();
+  const { refreshModels } = useAiAppActions();
   const { state, dispatch } = useStore();
   const [refresh, setRefresh] = useState<ModelsRefresh | null>(null);
   const run = async () => {
     setRefresh({ state: "running" });
     const before = modelIds(state.instances);
     try {
-      const { instances, failed } = await api<{ instances: InstanceInfo[]; failed: string[] }>("/api/instances/refresh-models", {
-        method: "POST", body: JSON.stringify({ instanceIds: engines.map((engine) => engine.instanceId) }),
-      });
+      const { instances, failed } = await refreshModels(engines.map((engine) => engine.instanceId));
       dispatch({ type: "instances", instances });
       if (failed.length) {
         const names = engines.filter((engine) => failed.includes(engine.instanceId)).map((engine) => engine.displayName);
@@ -509,34 +472,23 @@ function EnginePages({ rows, isReady, renderEngine }: {
 
 const NONE: ReadonlySet<string> = new Set();
 
-type HiddenEngine = { instanceId: string; displayName: string; removable?: boolean };
-
 export function HiddenEngines({ onReconnected }: { onReconnected?: (ids: ReadonlySet<string>) => void }) {
-  const api = useDeviceApi();
-  const { state, refreshInstances } = useStore();
-  const [hidden, setHidden] = useState<HiddenEngine[]>([]);
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
+  const { refreshInstances } = useStore();
+  const { value, failed, askAgain } = useHiddenAis();
+  const { remove, failed: notRemoved } = useHiddenAiRemovals();
+  const { bringBack } = useAiAppActions();
   const [busy, setBusy] = useState<string | null>(null);
-  const [removing, setRemoving] = useState<HiddenEngine | null>(null);
+  const [removing, setRemoving] = useState<HiddenAi | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [back, setBack] = useState<ReadonlySet<string>>(NONE);
-  const rows = useSteadyRows(hidden, (entry) => entry.instanceId, back);
+  const rows = useSteadyRows(value?.instances ?? [], (entry) => entry.instanceId, back);
   useEffect(() => { onReconnected?.(back); }, [onReconnected, back]);
   useEffect(() => () => onReconnected?.(NONE), [onReconnected]);
-  useEffect(() => {
-    let alive = true;
-    setFailed(false);
-    api<{ instances?: HiddenEngine[] } | undefined>("/api/instances/hidden")
-      .then((result) => { if (alive) setHidden(Array.isArray(result?.instances) ? result.instances : []); })
-      .catch(() => { if (alive) setFailed(true); });
-    return () => { alive = false; };
-  }, [state.instances, attempt]);
-  if (rows.length === 0) return failed ? <Card><LoadFailedRow text={t("engines.disconnected.failed")} onRetry={() => setAttempt((n) => n + 1)} /></Card> : null;
+  if (rows.length === 0) return failed ? <Card><LoadFailedRow text={t("engines.disconnected.failed")} onRetry={() => void askAgain()} /></Card> : null;
   const unhide = (instanceId: string) => {
     setBusy(instanceId);
     setError(null);
-    api(`/api/instances/${encodeURIComponent(instanceId)}`, { method: "PATCH", body: JSON.stringify({ hidden: false }) })
+    bringBack(instanceId)
       .then(() => {
         setBack((ids) => new Set([...ids, instanceId]));
         return refreshInstances();
@@ -544,20 +496,17 @@ export function HiddenEngines({ onReconnected }: { onReconnected?: (ids: Readonl
       .catch((e: unknown) => setError(friendlyError(e)))
       .finally(() => setBusy(null));
   };
-  const remove = (entry: HiddenEngine) => {
+  const removeAsked = async ({ instanceId }: HiddenAi) => {
     setRemoving(null);
-    setBusy(entry.instanceId);
+    setBusy(instanceId);
     setError(null);
-    api(`/api/instances/${encodeURIComponent(entry.instanceId)}`, { method: "DELETE" })
-      .then(() => {
-        setHidden((rows) => rows.filter((row) => row.instanceId !== entry.instanceId));
-        return refreshInstances();
-      })
-      .catch((e: unknown) => setError(friendlyError(e)))
-      .finally(() => setBusy(null));
+    if (await remove(instanceId)) await refreshInstances();
+    setBusy(null);
   };
+  const problem = error ?? rows.map((entry) => notRemoved(entry.instanceId)).find(Boolean);
   return (
-    <div data-hidden-engines="" className="contents"><Card label={t("engines.disconnected.title", { count: String(rows.filter((entry) => !back.has(entry.instanceId)).length) })} footnote={t("engines.disconnected.hint")}>
+    <div data-hidden-engines="" className="contents"><Card label={t("engines.disconnected.title", { count: String(rows.filter((entry) => !back.has(entry.instanceId)).length) })} footnote={t("engines.disconnected.hint")}
+      action={failed && <LabelAction onClick={() => void askAgain()}>{t("common.notRefreshed")}</LabelAction>}>
       {rows.map((entry) => back.has(entry.instanceId) ? <ItemRow key={entry.instanceId} title={entry.displayName} value={<span role="status">{t("chat.line.reconnected")}</span>} /> : (
         <ItemRow key={entry.instanceId} title={entry.displayName}>
           <div className="flex items-center gap-2">
@@ -572,11 +521,11 @@ export function HiddenEngines({ onReconnected }: { onReconnected?: (ids: Readonl
           </div>
         </ItemRow>
       ))}
-      {error && <NoteRow tone="danger">{error}</NoteRow>}
+      {problem && <NoteRow tone="danger">{problem}</NoteRow>}
     </Card>
     <ConfirmDialog open={removing !== null} art={<KeyRound size={24} className="text-ink-secondary" />} title={t("accounts.removeTitle", { name: removing?.displayName ?? "" })}
       body={t("confirm.accountRemove")} confirmLabel={t("accounts.remove")} tone="neutral"
-      onCancel={() => setRemoving(null)} onConfirm={() => { if (removing) remove(removing); }} /></div>
+      onCancel={() => setRemoving(null)} onConfirm={() => { if (removing) void removeAsked(removing); }} /></div>
   );
 }
 

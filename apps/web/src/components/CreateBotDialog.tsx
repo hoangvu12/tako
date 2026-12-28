@@ -6,7 +6,7 @@ import { TAKO_BODY_IDS, TAKO_LOOK_IDS, type TakoBodyId, type TakoLookId } from "
 import { takeImportName } from "../../../../packages/shared/import-name";
 import { TAKO_COLOR_LABEL, PICKER_COLORS, colorSwatch, type TakoColor } from "@/lib/mascot";
 import { useStore } from "@/state/store";
-import { prefetchBotDefaults } from "@/lib/bot-defaults-prefetch";
+import { useBotDefaults } from "@/state/server-data/bot-defaults";
 import { CREATE_BOT_EVENT, openCreateBot, takeCreateBotSection } from "@/lib/create-bot-request";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
@@ -59,7 +59,7 @@ function CreateBotForm({ section, onClose }: { section?: string; onClose: () => 
   const sameName = creating ? undefined : state.bots.find((bot) => bot.name.trim().toLowerCase() === name.trim().toLowerCase() && name.trim())?.name;
   const [error, setError] = useState<string | null>(null);
   const started = useRef(false);
-  useEffect(() => prefetchBotDefaults(), []);
+  const { value: defaults, isNewest } = useBotDefaults();
   const canCreate = name.trim().length > 0 && !pending && !creating;
   useEffect(() => {
     if (pending) started.current = true;
@@ -92,6 +92,7 @@ function CreateBotForm({ section, onClose }: { section?: string; onClose: () => 
     setError(null);
     setCreating(true);
     dispatch({ type: "newBot", section, device, choices: { name: name.trim(), color, look: lookId, body: bodyId },
+      ...(defaults && isNewest && !device ? { defaults } : {}),
       onCreated: () => { if (dialog.current?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur(); onClose(); focusComposerWhenShown(); }, onError: (message) => { setCreating(false); setError(message); } });
   };
 

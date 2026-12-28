@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Loader2 } from "../icons";
 import { BotCreationDraft } from "@/lib/bot-creation-draft";
 import { createConfiguredBot } from "@/lib/create-configured-bot";
-import { announceNewBot, startingTemplate } from "@/lib/new-bot";
-import { prefetchBotDefaults, readBotDefaults } from "@/lib/bot-defaults-prefetch";
+import { announceNewBot } from "@/lib/new-bot";
+import { startingTemplate, useNewestBotDefaults } from "@/state/server-data/bot-defaults";
 import { TakoAvatar } from "./Avatar";
 import { READY_BOT_CATEGORIES, READY_BOTS, matchesReadyBot, readyBot, readyBotTemplate, type ReadyBotCategory } from "@/lib/ready-bots";
 import { cn } from "@/lib/cn";
@@ -25,7 +25,7 @@ export function ReadyBotGallery({ search, onAdded }: {
   const { state, dispatch } = useStore();
   const [making, setMaking] = useState<string | null>(null);
   const [failure, setFailure] = useState<{ id: string; reason: string } | null>(null);
-  useEffect(() => prefetchBotDefaults(), []);
+  const newestDefaults = useNewestBotDefaults();
   const fail = (id: string, reason: string) => { setFailure({ id, reason }); dispatch({ type: "error", message: reason }); };
   const add = async (id: string) => {
     const ready = readyBot(id);
@@ -34,7 +34,7 @@ export function ReadyBotGallery({ search, onAdded }: {
     setMaking(id);
     dispatch({ type: "botCreationPending", on: true });
     try {
-      const defaults = startingTemplate(await readBotDefaults(), true);
+      const defaults = startingTemplate(await newestDefaults(), true);
       const draft = new BotCreationDraft(readyBotTemplate(defaults, ready), () => {});
       const { bot, warnings } = await createConfiguredBot(draft);
       announceNewBot(dispatch, bot, warnings, { template: ready.id });

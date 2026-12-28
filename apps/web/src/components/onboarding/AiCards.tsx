@@ -13,7 +13,8 @@ import { t } from "@/lib/i18n";
 import { plainSignIn } from "@/lib/onboarding";
 import { useOtherDevice } from "@/lib/other-device";
 import { friendlyError } from "@/lib/plain-error";
-import { api, useStore, type InstanceInfo } from "@/state/store";
+import { useBringBackHidden } from "@/state/server-data/ai-apps";
+import { useStore, type InstanceInfo } from "@/state/store";
 import { AI_TILES, aiName, aiTiles, tileMatches, type AiTile, type AiTileId } from "./funnel";
 import { TILE } from "./FunnelSteps";
 import { connectsInApp, type ConnectInstance } from "./connect-flow";
@@ -56,14 +57,14 @@ function MissingCard({ tile, busy, onPick }: { tile: { id: AiTileId; label: stri
 
 /** One of the eight cards whose AI this server doesn't list: one switched off in Settings comes back (and its card then
  * connects as usual, installing first where it needs to); anything else opens every other provider, where it can be added. */
-export async function bringBackAi(id: AiTileId, refresh: (() => Promise<unknown>) | undefined, openMore: () => void, request: typeof api = api): Promise<boolean> {
-  const hidden = await request<{ instances?: Array<{ instanceId: string; driverKind: string }> }>("/api/instances/hidden", { signal: AbortSignal.timeout(10_000) })
-    .catch(() => ({ instances: [] as Array<{ instanceId: string; driverKind: string }> }));
-  const entry = hidden.instances?.find((one) => tileMatches(id, one));
-  if (!entry) { openMore(); return false; }
-  await request(`/api/instances/${encodeURIComponent(entry.instanceId)}`, { method: "PATCH", body: JSON.stringify({ hidden: false }), signal: AbortSignal.timeout(10_000) });
-  await Promise.resolve(refresh?.()).catch(() => {});
-  return true;
+export function useBringBackAi(openMore: () => void): (id: AiTileId) => Promise<boolean> {
+  const { refreshInstances } = useStore();
+  const bringBackHidden = useBringBackHidden();
+  return async (id) => {
+    if (!await bringBackHidden((hidden) => tileMatches(id, hidden))) { openMore(); return false; }
+    await refreshInstances().catch(() => {});
+    return true;
+  };
 }
 
 /** A local endpoint or a step finished in Terminal keeps its own words; a website sign-in says the plain line. */
@@ -184,7 +185,7 @@ export function AiCards({ onMore, className, onConnected, onManage, leaveOut, fo
   foundFirst?: boolean;
   /** the first run and the Connect an AI dialog: all eight cards always show; one this server doesn't list calls this (it resolves once handled) */
   onMissing?: (tile: AiTileId) => Promise<boolean> }) {
-  const { state, refreshInstances } = useStore();
+  const { state } = useStore();
   const [picked, setPicked] = useState<AiTileId | null>(null);
   const connectedBefore = useConnectedBefore();
   const flow = useConnectFlow();
@@ -194,7 +195,6 @@ export function AiCards({ onMore, className, onConnected, onManage, leaveOut, fo
   const { shown, next } = connectedCards(tiles, (tile) => ready(tile.instance), cached);
   const nextKey = [...next].sort().join(",");
   useEffect(() => { if (!elsewhere) writeConnectedCache(new Set(nextKey ? nextKey.split(",") as AiTileId[] : [])); }, [nextKey, elsewhere]);
-  useEffect(() => { void Promise.resolve(refreshInstances?.({ cached: true })).catch(() => {}); }, [refreshInstances]);
   // the setup card is its own chunk: fetched with the grid, so an opened card can draw its field in the same frame
   useEffect(() => { void EngineSetupCard.preload().catch(() => {}); }, []);
   // a card drawn connected in the first frame stays still; only one that connects while the grid is open fades in

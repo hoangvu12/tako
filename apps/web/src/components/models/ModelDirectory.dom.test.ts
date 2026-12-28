@@ -9,6 +9,7 @@ vi.mock("@/state/store", async (importOriginal) => ({
   useStore: () => ({ state: { instances: [] }, dispatch: vi.fn(), refreshInstances: vi.fn() }),
 }));
 
+const { forgetAnswers } = await import("@/state/server-data/kept-answers");
 const { ModelDirectory } = await import("./ModelDirectory");
 
 const provider = (id: string, label: string, section: string, extra: Record<string, unknown> = {}) =>
@@ -39,6 +40,7 @@ const serve = (place: "computer" | "cloud") => vi.stubGlobal("fetch", vi.fn(asyn
   : answer(place))));
 
 beforeEach(() => {
+  forgetAnswers();
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);

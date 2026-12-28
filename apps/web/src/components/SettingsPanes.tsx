@@ -29,6 +29,7 @@ import { ArchivedBotsPanel } from "./ArchivedBotsPanel";
 import { BrowserGroup } from "./BrowserSettingsRows";
 import { SaveLogsRow } from "./SaveLogsRow";
 import { EnginesSettings } from "./EnginesSettings";
+import { useHiddenAis } from "@/state/server-data/ai-apps";
 import { ImportSettings } from "./ImportSettings";
 import { KeyboardShortcutsModal } from "./KeyboardShortcutsModal";
 import { KeepAwakeGroup } from "./KeepAwakeGroup";
@@ -358,11 +359,14 @@ function BackupsPage() {
 
 export function ModelsPane() {
   const { at } = useSubPage();
+  const mayChange = useOwnerOrAdmin() !== false;
+  const { value: hidden, failed } = useHiddenAis(mayChange);
+  const isListAboveWaiting = mayChange && !hidden && !failed;
   if (at === "keys") return <div data-settings-block="connections" className="contents"><AdminOnly><KeysPage /></AdminOnly></div>;
   if (at === "companies") return <div data-settings-block="companies" className="contents"><AdminOnly><ModelDirectory ownServers={false} /></AdminOnly></div>;
   if (at === "own-server") return <div data-settings-block="ownServer" className="contents"><AdminOnly><OwnServerPage /></AdminOnly></div>;
   const engines = <div data-settings-block="engines" className="contents"><AdminOnly><EnginesSettings /></AdminOnly></div>;
-  if (at) return engines;
+  if (at || isListAboveWaiting) return engines;
   return (
     <>
       {engines}

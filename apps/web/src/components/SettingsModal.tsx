@@ -32,7 +32,8 @@ import { VoiceInputSettings } from "./VoiceInputSettings";
 import { StoragePane } from "./storage/StoragePane";
 import { BotsPane, targetPages } from "./SettingsBots";
 import { OnSettingsDevice, SettingsDevicePicker } from "./SettingsDevice";
-import { prefetchProviders } from "@/lib/model-providers";
+import { useHiddenAis } from "@/state/server-data/ai-apps";
+import { useModelCompanies } from "@/state/server-data/model-companies";
 import "../styles/settings.css";
 
 const RAIL_GROUPS: ReadonlyArray<{ id: string; labelKey: LocaleKey; panes: readonly SettingsPane[] }> = [
@@ -99,6 +100,12 @@ function useScrollThumb(scroller: RefObject<HTMLDivElement | null>, key: string)
 
 const ofOneDevice = (pane: SettingsPane, page: AdvancedPage | undefined, subPage: string | undefined) => (pane === "models" && subPage !== "keys") || page !== undefined;
 
+function ModelsAskedAhead() {
+  useModelCompanies();
+  useHiddenAis();
+  return null;
+}
+
 export function SettingsModal() {
   const { state, dispatch } = useStore();
   const present = useIsPresent();
@@ -119,8 +126,6 @@ export function SettingsModal() {
   const page = pane === "advanced" ? at.page : undefined;
   const paneEntry = SETTINGS_PANES.find((entry) => entry.id === pane)!;
   useEffect(() => { trailNavigation("settings", { pane, page, section: requested }); }, [pane, page, requested]);
-  const modelsOffered = ownerOrAdmin !== false;
-  useEffect(() => { if (modelsOffered) prefetchProviders(); }, [modelsOffered]);
 
   const dialogRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -341,6 +346,7 @@ export function SettingsModal() {
       inert={!present}
       onMouseDown={(event) => event.target === event.currentTarget && close()}
     >
+      {ownerOrAdmin !== false && <ModelsAskedAhead />}
       <MotionDiv
         aria-hidden="true"
         className="settings-backdrop"

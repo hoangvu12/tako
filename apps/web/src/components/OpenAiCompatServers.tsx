@@ -2,14 +2,14 @@ import { useState } from "react";
 import { LM_STUDIO_PLACEHOLDER_KEY } from "../../../../packages/shared/model-providers";
 import { Loader2, Plus } from "../icons";
 import { useStore, type InstanceInfo } from "@/state/store";
-import { useDeviceApi } from "@/lib/other-device";
+import { useModelServerActions } from "@/state/server-data/ai-apps";
 import { t } from "@/lib/i18n";
 import { addedServers } from "@/lib/openai-compat-endpoints";
 import { cn } from "@/lib/cn";
 import { KEY_FIELD } from "./keys/KeyRow";
 import { KeyCheckNote } from "./keys/KeyCheckNote";
 import { keyCheckView, type KeyCheckView } from "./keys/key-check-view";
-import { checkKey } from "./keys/key-save";
+import { useServerKeyCheck } from "./keys/key-save";
 import { askConfirm } from "./ConfirmDialog";
 import { fieldRowCls, ItemRow, rowCls } from "./ListRows";
 import { Select } from "./Select";
@@ -25,9 +25,6 @@ const INPUT = cn(KEY_FIELD, "font-sans");
 export const REPLY_WAIT_CHOICES = [5, 10, 20, 30, 60] as const;
 /** Google's Gemini API speaks the OpenAI protocol here; the key comes from Google AI Studio. */
 export const GEMINI_PRESET = { name: "Google Gemini", url: "https://generativelanguage.googleapis.com/v1beta/openai" } as const;
-
-const saveReplyWait = (request: ReturnType<typeof useDeviceApi>, instanceId: string, minutes: number | null): Promise<{ instances: InstanceInfo[] }> =>
-  request(`/api/instances/${encodeURIComponent(instanceId)}`, { method: "PATCH", body: JSON.stringify({ replyWaitMinutes: minutes }) });
 
 function ReplyWaitSelect({ server, disabled, onPick }: { server: InstanceInfo; disabled: boolean; onPick: (minutes: number | null) => void }) {
   return (
@@ -68,14 +65,14 @@ function useServerCall() {
 }
 
 export function BuiltInReplyWait() {
-  const api = useDeviceApi();
+  const { setReplyWait } = useModelServerActions();
   const { state } = useStore();
   const { busy, error, run } = useServerCall();
   const server = state.instances.find((instance) => instance.instanceId === "openaiCompat" && instance.driverKind === "openai-compat");
   if (!server || !state.config?.openaiCompat?.url) return null;
   return (
     <div className="flex flex-col gap-1">
-      <ReplyWaitSelect server={server} disabled={busy !== null} onPick={(minutes) => run("other", () => saveReplyWait(api, server.instanceId, minutes))} />
+      <ReplyWaitSelect server={server} disabled={busy !== null} onPick={(minutes) => run("other", () => setReplyWait(server.instanceId, minutes))} />
       <p className="m-0 px-2.5 text-[12px] leading-4 text-ink-secondary">{t("apiInstances.replyWaitHint")}</p>
       {error && <div role="alert" className="px-2.5 text-[12px] leading-4 text-danger">{error}</div>}
     </div>
@@ -83,7 +80,8 @@ export function BuiltInReplyWait() {
 }
 
 export function OtherOpenAiCompatServers() {
-  const api = useDeviceApi();
+  const actions = useModelServerActions();
+  const checkServerKey = useServerKeyCheck();
   const servers = addedServers(useStore().state.instances);
   const { busy, setBusy, error, setError, run } = useServerCall();
   const [name, setName] = useState("");
@@ -96,14 +94,14 @@ export function OtherOpenAiCompatServers() {
 
   const remove = async (server: InstanceInfo) => {
     if (!(await askConfirm({ title: t("accounts.removeTitle", { name: server.displayName }), body: t("apiInstances.removeBody"), confirmLabel: t("accounts.remove") }))) return;
-    run("other", () => api(`/api/instances/${encodeURIComponent(server.instanceId)}`, { method: "DELETE" }));
+    run("other", () => actions.remove(server.instanceId));
   };
 
   const verify = async (): Promise<KeyCheckView | null> => {
     setBusy("add");
     setError(null);
     try {
-      const answer = await checkKey("openaiCompat", { key: key.trim(), url: url.trim(), ...(modelIds(models)[0] ? { model: modelIds(models)[0] } : {}) }, api);
+      const answer = await checkServerKey({ key: key.trim(), url: url.trim(), model: modelIds(models)[0] });
       return keyCheckView(answer.answer, name.trim() || url.trim());
     } catch (cause) {
       setError(friendlyError(cause, t("apiInstances.failed")));
@@ -126,10 +124,7 @@ export function OtherOpenAiCompatServers() {
     setCheck(null);
     run(
       "add",
-      () => api("/api/instances/openai-compat", {
-        method: "POST",
-        body: JSON.stringify({ displayName: name.trim(), url: url.trim(), key: key.trim(), ...(modelIds(models).length ? { models: modelIds(models) } : {}) }),
-      }),
+      () => actions.add({ displayName: name.trim(), url: url.trim(), key: key.trim(), ...(modelIds(models).length ? { models: modelIds(models) } : {}) }),
       () => { setName(""); setUrl(""); setKey(""); setModels(""); },
     );
   };
@@ -144,10 +139,10 @@ export function OtherOpenAiCompatServers() {
           <ReplyWaitSelect
             server={server}
             disabled={busy !== null}
-            onPick={(minutes) => run("other", () => saveReplyWait(api, server.instanceId, minutes))}
+            onPick={(minutes) => run("other", () => actions.setReplyWait(server.instanceId, minutes))}
           />
           <RowIconButton icon="refresh" label={t("apiInstances.refreshModels", { name: server.displayName })} disabled={busy !== null}
-            onClick={() => run("other", () => api(`/api/instances/${encodeURIComponent(server.instanceId)}/refresh-models`, { method: "POST" }))} />
+            onClick={() => run("other", () => actions.refreshModels(server.instanceId))} />
           <RowIconButton endsRow icon="trash" label={t("apiInstances.remove", { name: server.displayName })} disabled={busy !== null} onClick={() => void remove(server)} />
         </ItemRow>
       ))}
@@ -198,7 +193,7 @@ export function lmStudioBaseUrl(port: string): string | null {
 }
 
 export function LmStudioServer() {
-  const api = useDeviceApi();
+  const actions = useModelServerActions();
   const added = addedServers(useStore().state.instances);
   const { busy, error, run } = useServerCall();
   const [port, setPort] = useState("1234");
@@ -208,15 +203,7 @@ export function LmStudioServer() {
 
   const add = () => {
     if (!url || present) return;
-    run("add", () => api("/api/instances/openai-compat", {
-      method: "POST",
-      body: JSON.stringify({
-        displayName: "LM Studio",
-        url,
-        key: token.trim() || LM_STUDIO_PLACEHOLDER_KEY,
-        catalog: "lmstudio",
-      }),
-    }), () => setToken(""));
+    run("add", () => actions.add({ displayName: "LM Studio", url, key: token.trim() || LM_STUDIO_PLACEHOLDER_KEY, catalog: "lmstudio" }), () => setToken(""));
   };
 
   return (
