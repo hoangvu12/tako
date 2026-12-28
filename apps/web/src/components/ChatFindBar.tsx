@@ -7,13 +7,16 @@ import { imeComposing } from "@/lib/send-key";
 import { useMessageSearch } from "@/state/server-data/message-search";
 import { useStore } from "@/state/store";
 import { friendlyError } from "@/lib/plain-error";
+import { SteadyLabel } from "./ui/SteadyLabel";
+
+const MOST_FOUND = 100;
 
 export function ChatFindBar({ threadId, onClose }: { threadId: string; onClose: () => void }) {
   const { state, dispatch } = useStore();
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const words = query.trim();
-  const { hits, isWaiting, whyFailed, askAgain } = useMessageSearch(words, { limit: 100, threadId, typingPauseMs: 180 });
+  const { hits, isWaiting, whyFailed, askAgain } = useMessageSearch(words, { limit: MOST_FOUND, threadId, typingPauseMs: 180 });
   const [chosen, setChosen] = useState(0);
   const index = Math.min(chosen, Math.max(hits.length - 1, 0));
 
@@ -78,14 +81,16 @@ export function ChatFindBar({ threadId, onClose }: { threadId: string; onClose: 
           aria-label={t("chat.find.placeholder")}
           className="min-w-0 flex-1 bg-transparent px-1 text-[13px] text-ink outline-none placeholder:text-ink-tertiary"
         />
-        <span role="status" className="min-w-[58px] text-right text-[12px] tabular-nums text-ink-secondary">
-          {isWaiting
-            ? t("chat.find.searching")
-            : words
-              ? hits.length
-                ? t("chat.find.position", { index: index + 1, count: hits.length })
-                : whyFailed ? "" : t("chat.find.noResults")
-              : ""}
+        <span role="status" className="shrink-0 whitespace-nowrap text-[12px] tabular-nums text-ink-secondary">
+          <SteadyLabel align="start" words={[t("chat.find.searching"), t("chat.find.noResults"), t("chat.find.position", { index: MOST_FOUND, count: MOST_FOUND })]}>
+            {isWaiting
+              ? t("chat.find.searching")
+              : words
+                ? hits.length
+                  ? t("chat.find.position", { index: index + 1, count: hits.length })
+                  : whyFailed ? "" : t("chat.find.noResults")
+                : ""}
+          </SteadyLabel>
         </span>
         <button
           type="button"
