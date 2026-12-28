@@ -60,6 +60,7 @@
   }
   [data-skin="grok-dark"] .ui-window[data-presentation="sheet"] { --color-menu: #2a2a2d; }
   .ui-window[data-presentation="sheet"][data-full] { height: 100dvh; }
+  .ui-window[data-presentation="sheet"]:has([data-over-actions]) { --over-actions: 8px; }
   @media (max-width: 639.98px) { .ui-window[data-full] { height: 100dvh; } }
   .ui-window[data-presentation="sheet"]:is([data-open], [data-ending-style]) {
     opacity: 1;
@@ -78,7 +79,7 @@
     background: color-mix(in srgb, var(--color-ink) 14%, transparent);
   }
   .ui-window[data-presentation="sheet"]:has([data-whats-new-art])::before { background: rgb(253 253 253 / 0.88); }
-  .ui-window[data-presentation="sheet"] [data-settings-card] > * { border-radius: 0; background: var(--color-menu); }
+  .ui-window[data-presentation="sheet"] [data-settings-card] > * { background: var(--color-menu); }
   .tako-mobile [data-slot="dialog-viewport"] {
     --keyboard-inset: calc(var(--m-kb) + var(--m-kb-shift) + min(12px, var(--m-kb-shift))) !important;
   }

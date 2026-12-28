@@ -9,7 +9,7 @@ import { Button } from "@/components/atoms/Button";
 import { archivableChief } from "./bot-archive";
 import { ConfirmDialog } from "@/components/molecules/ConfirmDialog";
 import { rowCls, RowText } from "@/components/molecules/ListRows";
-import { PageIntro, SIMPLE_CARD, SettingsGroup, SettingsLook } from "@/components/molecules/SettingsPrimitives";
+import { SIMPLE_CARD, SettingsGroup, SettingsLook } from "@/components/molecules/SettingsPrimitives";
 import { Dialog } from "@/components/molecules/Dialog";
 import { useSteadyRows } from "@/lib/use-steady-rows";
 import { friendlyError } from "@/lib/plain-error";
@@ -188,11 +188,11 @@ export function ArchivedBotsPanel({
     <Dialog
       size="list"
       title={t("sidebar.archived.title")}
+      description={t("sidebar.archived.subtitle")}
       dismissible={!locked}
       onClose={onClose}
     >
       <SettingsLook>
-        <PageIntro>{t("sidebar.archived.subtitle")}</PageIntro>
         <SettingsGroup label={t("sidebar.archived.count", { count: bots.length })} actions={bots.length > 0 && (
           <div className="flex gap-2">
             {bots.length > 1 && <Button size="row" busy={restoringAll} disabled={locked} onClick={() => void restoreAll()}>{t("sidebar.archived.restoreAll")}</Button>}
@@ -214,7 +214,7 @@ export function ArchivedBotsPanel({
             ))}
           </div>
         </SettingsGroup>
-        {error && <p role="alert" className="m-0 px-3.5 max-sm:px-4 text-[13px] leading-[18px] text-danger">{error}</p>}
+        {error && <p role="alert" className="m-0 px-2.5 text-[13px] leading-[18px] text-danger drawer:px-1">{error}</p>}
       </SettingsLook>
       <ConfirmDialog
         open={pendingDelete !== null}

@@ -41,7 +41,7 @@ function ConnectWindow({ title, about, mark, action, onContinue, onClose, childr
       data-panel-modal="connect-app"
       title={<span className="block ps-4.5 text-center text-title drawer:ps-12">{title}</span>}
       art={(
-        <div aria-hidden="true" className={cn("flex w-full items-center justify-center gap-4 pt-3", CENTRED_BESIDE_CLOSE)}>
+        <div aria-hidden="true" className={cn("flex w-full items-center justify-center gap-4 pt-3 [--surface:var(--color-app)] drawer:[--surface:var(--window-page)]", CENTRED_BESIDE_CLOSE)}>
           <TakoPicture look="plain" size={ART_SIZE} />
           <span className="flex gap-1">{[0, 1, 2].map((dot) => <span key={dot} className="size-[3px] rounded-full bg-ink/40" />)}</span>
           {mark}
@@ -82,7 +82,7 @@ export function SignInTogetherWindow({ together, onContinue, onClose }: { togeth
   const flip = (id: string) => setTicked((before) => new Set(before.has(id) ? [...before].filter((one) => one !== id) : [...before, id]));
   return (
     <ConnectWindow title={t("connectors.window.together.title", { company })} about={t("connectors.window.together.about")}
-      mark={<TileStack size={ART_SIZE} under="var(--color-app)" tiles={chosen.map((one) => ({ label: one.label, ...listingIcon(one) }))} />}
+      mark={<TileStack size={ART_SIZE} under="var(--surface)" tiles={chosen.map((one) => ({ label: one.label, ...listingIcon(one) }))} />}
       action={chosen.length > 1 ? t("connectors.window.together.connect", { count: chosen.length }) : t("connectApps.connectApp", { name: app.label })}
       onContinue={() => onContinue(also.map(({ id }) => id))} onClose={onClose}>
       <div role="group" aria-label={t("connectors.window.together.title", { company })} className="mt-5 shrink-0 overflow-hidden rounded-[14px] py-1 inset-ring-[0.5px] inset-ring-ink/15 drawer:rounded-[16px] drawer:bg-menu drawer:py-0 drawer:inset-ring-0">

@@ -130,7 +130,7 @@ function ContactDialog({ contact, onClose }: { contact: VaultContact | null; onC
         );
       })}
       {contact && (
-        <div className="flex justify-start drawer:flex-col">
+        <div data-over-actions="" className="flex justify-start drawer:-mb-2 drawer:flex-col">
           <Button busy={isRemoving} data-contact-action="delete" disabled={isSaving} onClick={() => void remove()}>{t("settings.vault.contacts.delete")}</Button>
         </div>
       )}

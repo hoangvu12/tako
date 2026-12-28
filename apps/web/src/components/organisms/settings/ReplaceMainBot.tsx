@@ -1,5 +1,5 @@
-import { WindowPresence } from "@/components/molecules/Window";
-import { useState } from "react";
+import { InDrawer, WindowPresence } from "@/components/molecules/Window";
+import { use, useState } from "react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -22,6 +22,8 @@ const mayReplace = (main: Bot | undefined) => (bot: Bot) =>
 export function ReplaceMainBot({ open, onClose }: { open: boolean; onClose: () => void }) {
   return <WindowPresence>{open && <ChooseMainBot key="choose" onClose={onClose} />}</WindowPresence>;
 }
+
+const RowAvatar = ({ bot }: { bot: Bot }) => <BotAvatar bot={bot} size={use(InDrawer) ? 32 : 22} animated={false} />;
 
 function ChooseMainBot({ onClose }: { onClose: () => void }) {
   const { state, dispatch } = useStore();
@@ -54,7 +56,7 @@ function ChooseMainBot({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       data-panel-modal="replace-main-bot"
       footer={<>
-        {failed && <p role="alert" className="m-0 me-auto ps-2.5 drawer:order-last text-[13px] leading-[18px] text-danger">{t("mainBot.failed")}</p>}
+        {failed && <p role="alert" className="m-0 me-auto ps-2.5 text-label text-danger drawer:order-last drawer:ps-1 drawer:text-lead">{t("mainBot.failed")}</p>}
         <Button className="drawer:hidden" onClick={onClose}>{t("common.cancel")}</Button>
         <Button look="primary" disabled={!choice} busy={saving} onClick={() => void confirm()}>{t("mainBot.confirm")}</Button>
       </>}
@@ -64,14 +66,14 @@ function ChooseMainBot({ onClose }: { onClose: () => void }) {
         <RadioGroup label={t("mainBot.choose")} value={choice?.id ?? null} onValueChange={setPicked}>
           {found.map((bot) => (
             <RadioRow key={bot.id} value={bot.id} className="flex h-(--row) w-full shrink-0 items-center gap-3 rounded-field px-3 drawer:rounded-none drawer:px-4 ready:hover:bg-ink/6 data-checked:bg-ink/[0.08]">
-              <BotAvatar bot={bot} size={22} animated={false} />
+              <RowAvatar bot={bot} />
               <span dir="auto" className={cn("min-w-0 flex-1 truncate", rowTitleCls, "drawer:text-base")}>{bot.name}</span>
               <Icon name="check" size={14} className={cn("shrink-0 text-ink", bot.id !== picked && "invisible")} />
             </RadioRow>
           ))}
         </RadioGroup>
         {!found.length && (
-          <p className={cn("m-0 flex h-10 items-center px-3", rowHintCls)}>{others.length ? t("sidebar.noMatch", { query: query.trim() }) : t("mainBot.noOthers")}</p>
+          <p className={cn("m-0 flex h-10 items-center px-3 drawer:h-13 drawer:px-4 drawer:text-lead", rowHintCls)}>{others.length ? t("sidebar.noMatch", { query: query.trim() }) : t("mainBot.noOthers")}</p>
         )}
       </div>
     </Dialog>

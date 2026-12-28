@@ -343,7 +343,7 @@
 :root .settings-look .settings-pane [data-settings-group-head] {
   min-height: 0;
   margin-bottom: 6px;
-  padding-inline: 14px;
+  padding-inline: var(--words-x, 14px);
 }
 :root .settings-look .settings-pane [data-settings-heading] {
   font-size: 12px;
@@ -362,7 +362,7 @@
 }
 :root .settings-look .settings-pane [data-settings-footnote] {
   margin: 6px 0 0;
-  padding-inline: 14px;
+  padding-inline: var(--words-x, 14px);
   font-size: 12px;
   font-weight: var(--font-weight-normal, 425);
   line-height: 16px;
@@ -371,7 +371,7 @@
 }
 :root .settings-look .settings-pane section:has(> [data-settings-group-head]) { gap: 0; }
 :root .settings-look .settings-pane :is([data-panel-card-surface], [data-settings-rows]) {
-  --row-x: 10px;
+  --row-x: calc(var(--words-x, 14px) - 4px);
   --row-y: 9px;
   --row-min: 48px;
   --row-gap: 16px;
@@ -625,4 +625,4 @@
 .settings-look :is(.list-row, [data-settings-fold]):has([data-spot]) { outline-offset: -2px; }
 .settings-look section:has(> [data-settings-group-head] [data-spot]) { border-radius: 12px; outline-offset: 4px; }
 .settings-look button[data-spot] { outline-offset: 2px; }
-:root [data-settings-sheet] .settings-look > .settings-pane { gap: 20px; padding: 0; }
+:root [data-settings-sheet] .settings-look > .settings-pane { --words-x: 10px; gap: 20px; padding: 0; }

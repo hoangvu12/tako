@@ -13,7 +13,7 @@ import { sheetsUp, useChrome } from "@/mobile/chrome";
 import { Sheet } from "@/mobile/Sheet";
 import { SheetPush } from "@/mobile/SheetPush";
 import { InDrawer, Window, type WindowProps } from "./Window";
-import { DRAWER_ACTIONS, DRAWER_CLOSE } from "./drawer-look";
+import { DRAWER_ACTIONS, DRAWER_CLOSE, RUNNING_WORDS } from "./drawer-look";
 import "@/styles/settings.css";
 
 const PHONE_SHEET_LEAVES_MS = 420;
@@ -96,7 +96,7 @@ function FramedWindow({ title, description, art, banner, leading, actions, alway
         </IconButton>
       </header>
       <div className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-6 pt-2 [--row-x:10px] [scrollbar-width:none]", "drawer:px-4 drawer:pt-0.5 drawer:[--row-x:16px]", hasFooter ? "pb-2" : "pb-4 drawer:pb-(--window-end)")}>
-        {description && <DialogDescription className="m-0 mb-3 px-2.5 text-label text-ink-secondary text-pretty drawer:mb-4 drawer:px-1 drawer:text-lead">{description}</DialogDescription>}
+        {description && <DialogDescription className={cn("m-0 mb-3 text-pretty drawer:mb-4", RUNNING_WORDS)}>{description}</DialogDescription>}
         <OffReason />
         <StaysOff>{children}</StaysOff>
       </div>

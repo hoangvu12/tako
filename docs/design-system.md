@@ -84,7 +84,7 @@ In `molecules/`. While one is open the page behind it takes no press and no focu
 | `ConfirmDialog`, `askConfirm` | A question before something that can't be undone. It starts on the safe answer; on an iPhone the system's own alert |
 | `Window` | The bare frame, for a window that draws its own inside, such as Settings |
 
-One width per kind (`size`): `question` 360, `form` 440, `list` 560, `page` 900, `wide` 1200 for tables, `screen` for viewers.
+One width per kind (`size`): `question` 360, `form` 440, `list` 560, `page` 900, `wide` 1200 for files, `fit` as wide as what it holds up to 1200, `screen` for viewers.
 
 In the phone app, and in a browser narrower than 640 px, every one but `screen` is a drawer from the bottom edge. It closes on a drag down, stands above the keyboard, and is as high as its content; `page` and `wide` fill the screen. It is the same part with the same slots, so a window needs nothing extra to be one. Where its inside should differ, use the `drawer:` variant, or `InDrawer` when other parts are drawn:
 

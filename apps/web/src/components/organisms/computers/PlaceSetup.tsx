@@ -8,7 +8,7 @@ import { TextField } from "@/components/atoms/TextField";
 import { Card, CopyRow, fieldRowCls, NoteRow } from "@/components/molecules/ListRows";
 import { fieldLabelCls } from "@/components/molecules/GrokDialog";
 import { Dialog } from "@/components/molecules/Dialog";
-import { DRAWER_STUCK_ACTIONS } from "@/components/molecules/drawer-look";
+import { DRAWER_STUCK_ACTIONS, RUNNING_WORDS } from "@/components/molecules/drawer-look";
 import { message } from "./vps-link-parts";
 import "@/styles/place-setup.css";
 
@@ -53,7 +53,7 @@ export function OwnServerSetup({ inline, onClose }: { inline?: boolean; onClose:
       setBusy(false);
     }
   };
-  if (!window.takoDesktop?.workspaces?.add) return <p data-setup-method="none" className={cn("m-0 text-label text-ink-secondary", inline ? "px-3.5 max-sm:px-4" : "px-2.5")}>{t("placeSetup.own.desktopOnly")}</p>;
+  if (!window.takoDesktop?.workspaces?.add) return <p data-setup-method="none" className={cn("m-0", inline ? "px-3.5 text-label text-ink-secondary max-sm:px-4" : RUNNING_WORDS)}>{t("placeSetup.own.desktopOnly")}</p>;
   const steps = [
     { text: t("placeSetup.own.install"), line: serverInstallCommand(window.takoDesktop.app?.version ?? "") },
     { text: t("placeSetup.own.serve"), line: "tako service install --tailscale" },

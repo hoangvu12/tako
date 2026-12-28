@@ -9,10 +9,12 @@ import { Button } from "@/components/atoms/Button";
 import { Spinner } from "@/components/atoms/Spinner";
 import { TextField } from "@/components/atoms/TextField";
 import { Dialog } from "@/components/molecules/Dialog";
+import { RUNNING_WORDS } from "@/components/molecules/drawer-look";
+import { fieldLabelCls } from "@/components/molecules/GrokDialog";
 import { SettingsLook, SIMPLE_CARD } from "@/components/molecules/SettingsPrimitives";
 import type { StartFreshBridge } from "./StartFreshHost";
 
-const HINT = "m-0 px-2.5 text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary";
+const HINT = cn("m-0 tracking-[0.015em]", RUNNING_WORDS);
 
 export const START_FRESH_PHRASE = "start fresh";
 export const startFreshTyped = (typed: string) => typed.trim().toLowerCase() === START_FRESH_PHRASE;
@@ -113,13 +115,13 @@ export function StartFreshDialog({ bridge, onClose }: { bridge: StartFreshBridge
       <SettingsLook>
         {phase === "idle" ? (
           <>
-            <p id="start-fresh-warning" className="m-0 flex items-start gap-2 px-2.5 text-[13px] leading-[18px] tracking-[0.015em] text-danger">
+            <p id="start-fresh-warning" className="m-0 flex items-start gap-2 px-2.5 text-[13px] leading-[18px] tracking-[0.015em] text-danger drawer:px-1">
               <span className="mt-px flex shrink-0"><Icon name="exclamation-circle" size={16} /></span>
               {t("startFresh.warning")}
             </p>
             <div className="flex flex-col gap-1.5">
               <p className={HINT}>{t("startFresh.lead")}</p>
-              <div className={cn(SIMPLE_CARD, "px-3 py-2.5")}>
+              <div className={cn(SIMPLE_CARD, "px-2.5 py-2.5 drawer:px-4")}>
                 <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-[13px] leading-[18px] tracking-[0.015em] text-ink marker:text-ink/40">
                   <li>{t("startFresh.list.bots")}</li>
                   <li>{t("startFresh.list.local")}</li>
@@ -127,7 +129,7 @@ export function StartFreshDialog({ bridge, onClose }: { bridge: StartFreshBridge
               </div>
             </div>
             <label className="flex flex-col gap-1.5">
-              <span className="px-3 text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary">{t("startFresh.typeLabel", { phrase: START_FRESH_PHRASE })}</span>
+              <span className={fieldLabelCls}>{t("startFresh.typeLabel", { phrase: START_FRESH_PHRASE })}</span>
               <TextField data-autofocus data-start-fresh-input value={typed} onValueChange={setTyped} autoComplete="off" spellCheck={false}
                 placeholder={START_FRESH_PHRASE} aria-label={t("startFresh.typeLabel", { phrase: START_FRESH_PHRASE })}
                 onEnter={() => { if (ready && !asking) act(bridge.run(typed)); }} />
@@ -140,7 +142,7 @@ export function StartFreshDialog({ bridge, onClose }: { bridge: StartFreshBridge
             {view && <Steps steps={view.steps} />}
           </>
         )}
-        {error && <p role="alert" className="m-0 px-3 text-[13px] leading-[18px] text-danger">{error}</p>}
+        {error && <p role="alert" className="m-0 px-2.5 text-[13px] leading-[18px] text-danger drawer:px-1">{error}</p>}
       </SettingsLook>
     </Dialog>
   );

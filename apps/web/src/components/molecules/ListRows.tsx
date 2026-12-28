@@ -25,7 +25,7 @@ import { useOffReason } from "./StaysOff";
 import { useSpot } from "@/components/organisms/settings/settings-spot";
 
 export const rowCls = "list-row flex min-h-[var(--row-min,30px)] items-center gap-x-[var(--row-gap,8px)] gap-y-2 rounded-[var(--row-radius,8px)] px-[var(--row-x,8px)] py-[var(--row-y,6px)]";
-export const fieldRowCls = cn(rowCls, "flex-col items-stretch gap-2 px-[calc(var(--row-x,10px)-10px)] [&_.ui-button]:h-8!");
+export const fieldRowCls = cn(rowCls, "flex-col items-stretch gap-2 px-[calc(var(--row-x,10px)-10px)] [--field-x:10px] [&_.ui-button]:h-8!");
 const titleCls = "text-[13px] leading-[18px] tracking-[0.015em] wrap-break-word text-ink";
 const hintCls = "text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary";
 const valueCls = "min-w-0 max-w-[50%] shrink-0 truncate has-[[role=img]]:overflow-visible text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary";

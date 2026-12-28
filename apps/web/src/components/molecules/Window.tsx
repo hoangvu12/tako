@@ -25,6 +25,7 @@ const SIZES = {
   list: "max-w-[560px]",
   page: "max-w-[900px]",
   wide: "max-w-[1200px]",
+  fit: "w-fit max-w-[min(1200px,calc(100%-32px))]",
   screen: "",
 } as const;
 

@@ -64,7 +64,7 @@ export function MacEmptyMain({ from, onClose }: { from: ElsewherePlace; onClose:
         </div>
       }
     >
-      {error && <p role="alert" className="m-0 text-[13px] leading-[18px] text-danger [overflow-wrap:anywhere]">{error}</p>}
+      {error && <p role="alert" className="m-0 px-2.5 text-label text-danger drawer:px-1 drawer:text-lead [overflow-wrap:anywhere]">{error}</p>}
     </Dialog>
   );
 }

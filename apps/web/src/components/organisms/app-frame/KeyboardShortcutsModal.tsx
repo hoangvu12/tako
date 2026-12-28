@@ -18,7 +18,7 @@ function ShortcutRow({ item, isMac }: { item: ShortcutItem; isMac: boolean }) {
 
   return (
     <div className="flex min-h-[35px] items-center justify-between gap-4 border-b border-transparent py-1.5 last:border-b-0">
-      <span className="text-[13px] leading-[18px] text-ink">{t(item.description)}</span>
+      <span className="text-label text-ink drawer:text-lead">{t(item.description)}</span>
       <div className="flex shrink-0 items-center gap-1">
         {keys.map((key, index) => (
           <kbd
@@ -40,8 +40,8 @@ export function KeyboardShortcutsModal({ open, onClose }: KeyboardShortcutsModal
   const groups = shortcutGroupsFor(sendKey);
   return (
     <Dialog data-panel-modal="shortcuts" title={t("settings.advanced.about.shortcuts")} size="page" onClose={onClose}>
-      <p className="mx-2.5 mb-5 mt-0 max-w-[420px] text-[13px] font-medium leading-[18px] text-ink-secondary">{t("settings.docs.shortcuts.hint")}</p>
-      <div className="grid grid-cols-1 gap-x-16 gap-y-5 px-2.5 pb-2 md:grid-cols-2">
+      <p className="mb-5 mt-0 max-w-[440px] px-2.5 text-label font-medium text-ink-secondary drawer:px-1 drawer:text-lead drawer:font-normal">{t("settings.docs.shortcuts.hint")}</p>
+      <div className="grid grid-cols-1 gap-x-16 gap-y-5 px-2.5 pb-2 drawer:px-1 md:grid-cols-2">
         {groups.map((group) => (
           <section key={group.category} aria-label={t(group.category)} className="min-w-0">
             <h3 className="m-0 pb-1.5 text-[15px] font-semibold leading-5 tracking-[-0.015em] text-ink">{t(group.category)}</h3>

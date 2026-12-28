@@ -35,7 +35,7 @@ export function SettingsRowFace({ icon, label, detail, value, chevron, expanded 
         {detail && <span className="block text-[14px] leading-5 text-ink-secondary">{detail}</span>}
       </span>
       {value != null && <span className="max-w-[45%] shrink-0 truncate text-[15px] text-ink-secondary">{value}</span>}
-      {chevron && <ChevronRight aria-hidden size={18} className={cn("shrink-0 text-ink-tertiary transition-[rotate] duration-240 ease-(--tako-ease-out) motion-reduce:transition-none", expanded && "rotate-90")} />}
+      {chevron && <ChevronRight aria-hidden size={18} className={cn("shrink-0 text-ink-tertiary transition-[rotate] duration-240 ease-(--tako-ease-out) motion-reduce:transition-none", value != null && "-ms-2.5", expanded && "rotate-90")} />}
     </>
   );
 }

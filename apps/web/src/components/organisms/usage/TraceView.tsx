@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { X } from "@/icons";
 import { t } from "@/lib/i18n";
+import { cn } from "@/lib/cn";
 import { friendlyError } from "@/lib/plain-error";
 import { traceRootTitle } from "@/lib/usage-trace";
 import { ApiError } from "@/state/api";
@@ -27,7 +28,7 @@ const isUnknownRun = (why: Error | null) => why instanceof ApiError && why.statu
 
 function RunNotLoaded({ why, onRetry }: { why: Error; onRetry: () => void }) {
   return (
-    <div className="flex items-center gap-2 px-5 py-4 text-label text-ink-secondary">
+    <div className="flex items-center gap-2 px-5 py-4 text-label text-ink-secondary drawer:text-lead">
       <span role="alert" className="min-w-0 flex-1">{isUnknownRun(why) ? t("trace.missing") : t("trace.error", { error: friendlyError(why) })}</span>
       {!isUnknownRun(why) && <Button size="row" onClick={onRetry}>{t("common.tryAgain")}</Button>}
     </div>
@@ -52,10 +53,12 @@ export function TraceView({ id, at, actions }: { id: string; at?: number; action
   );
 }
 
+const ONE_SURFACE_IN_A_DRAWER = "drawer:[&>section]:rounded-none drawer:[&>section]:border-0 drawer:[&>section]:bg-transparent drawer:[&_dl>div]:px-5 drawer:[&_header]:min-h-13 drawer:[&_header]:border-0 drawer:[&_header]:pb-2 drawer:[&_header]:pe-4 drawer:[&_header]:pt-1.5 drawer:[&_header>svg]:hidden drawer:[&_header>span:first-of-type]:text-title";
+
 export function TraceDialog({ id, at, onClose }: { id: string; at?: number; onClose: () => void }) {
   return (
-    <Window size="wide" aria-label={t("trace.title")} onClose={onClose} className="bg-card drawer:bg-(--window-page)">
-      <div className="min-h-0 overflow-y-auto overscroll-contain">
+    <Window size="fit" aria-label={t("trace.title")} onClose={onClose} className="w-[calc(100%-32px)] bg-card drawer:w-full drawer:bg-(--window-page)">
+      <div className={cn("min-h-0 overflow-y-auto overscroll-contain drawer:pb-(--window-end)", ONE_SURFACE_IN_A_DRAWER)}>
         <TraceView id={id} at={at} actions={<IconButton data-autofocus="" label={t("trace.close")} onClick={onClose} className={DRAWER_CLOSE}><X size={16} /></IconButton>} />
       </div>
     </Window>

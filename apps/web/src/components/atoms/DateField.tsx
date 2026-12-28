@@ -15,8 +15,9 @@ export function DateField({ value, onValueChange, onClear, placeholder, wrong, c
   className?: string;
 }) {
   const field = useRef<HTMLInputElement>(null);
+  const canClear = onClear && value && !input.disabled;
   return (
-    <span className={cn("relative flex w-full min-w-0 items-center has-disabled:opacity-50", className)}>
+    <span className={cn("relative flex items-center has-disabled:opacity-50", fieldBox({ wrong }), fieldSize("card"), "px-0", canClear && "pe-10", className)}>
       <Input
         {...input}
         ref={field}
@@ -25,13 +26,13 @@ export function DateField({ value, onValueChange, onClear, placeholder, wrong, c
         onValueChange={(next) => onValueChange(next)}
         aria-invalid={wrong || undefined}
         className={cn(
-          "peer relative tabular-nums [color-scheme:var(--code-color-scheme)]", FIELD_WORDS, fieldBox({ wrong }), fieldSize("card"), "ps-8", onClear && "pe-16",
+          "peer relative h-full flex-1 bg-transparent ps-8 pe-3 tabular-nums [color-scheme:var(--code-color-scheme)]", FIELD_WORDS,
           PRESSED_ANYWHERE_OPENS_THE_CALENDAR, !value && (placeholder ? "text-transparent" : "text-ink-tertiary"), "focus:text-ink",
         )}
       />
       <Calendar aria-hidden="true" size={14} className="pointer-events-none absolute start-3 text-ink-secondary" />
       {!value && placeholder && <span aria-hidden="true" className="pointer-events-none absolute start-8 end-3 truncate text-body text-ink-tertiary peer-focus:hidden phone-typing:text-base">{placeholder}</span>}
-      {onClear && value && !input.disabled && <ClearField label={input["aria-label"]} onClear={() => { onClear(); field.current?.focus(); }} className="end-7" />}
+      {canClear && <ClearField label={input["aria-label"]} onClear={() => { onClear(); field.current?.focus(); }} className="end-0.75" />}
     </span>
   );
 }

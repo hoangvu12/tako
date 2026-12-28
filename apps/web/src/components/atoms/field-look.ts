@@ -1,6 +1,6 @@
 import { cn } from "@/lib/cn";
 
-export const FIELD_IN_A_DRAWER = "drawer:h-12 drawer:px-4";
+export const FIELD_IN_A_DRAWER = "drawer:h-12 drawer:px-(--field-x,16px)";
 
 const SIZES = {
   row: "h-7 px-2.5 text-label touch:h-9",

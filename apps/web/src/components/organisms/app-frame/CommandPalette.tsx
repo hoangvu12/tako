@@ -233,7 +233,7 @@ function PaletteWindow({ onClose }: { onClose: () => void }) {
       data-gallery-allow-clip=""
       aria-label={t("sidebar.search")}
       onClose={onClose}
-      className="h-[455px] rounded-[18px] bg-menu"
+      className="h-[455px] bg-menu [--radius-window:18px] drawer:[--window-page:var(--color-menu)]"
     >
       <div className="flex shrink-0 items-center gap-2.5 border-b-[0.5px] border-transparent py-3.5 pl-4 pr-2.5">
         <span className="flex h-5 w-6 shrink-0 items-center justify-center text-ink/52"><Icon name="search" size={16} /></span>

@@ -8,9 +8,9 @@ import { CREATE_BOT_EVENT, openCreateBot, takeCreateBotSection } from "@/lib/cre
 import { t } from "@/lib/i18n";
 import { TakoAvatar, type TakoAvatarHandle } from "@/components/atoms/Avatar";
 import { focusComposerWhenShown } from "@/components/organisms/message-cards/AskCard";
-import { BareField } from "@/components/atoms/BareField";
 import { Button } from "@/components/atoms/Button";
 import { Pressable } from "@/components/atoms/Pressable";
+import { TextField } from "@/components/atoms/TextField";
 import { hoverGaze } from "@/components/atoms/tako/mascot-engine";
 import { BodyGrid, LookGrid } from "@/components/organisms/bot-panel/LookGrid";
 import { NewBotDevice } from "@/components/organisms/computers/DeviceMenu";
@@ -104,19 +104,16 @@ function CreateBotForm({ section, onClose }: { section?: string; onClose: () => 
         <span ref={preview} className="flex self-center pt-9" data-create-bot-preview>
           <TakoAvatar ref={mascot} look={lookId} body={bodyId} color={color} size={88} gaze={gaze} />
         </span>
-        <div className={SIMPLE_CARD}>
-          <BareField
-            autoFocus
-            aria-label={t("botPanel.nameField")}
-            placeholder={t("createBot.namePlaceholder")}
-            value={name}
-            maxLength={80}
-            onValueChange={rename}
-            onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); create(); } }}
-            className="h-[34px] w-full px-2 text-label"
-          />
-        </div>
-        {sameName && <p role="status" data-create-bot-same-name className="-mt-3 mb-0 px-3 text-[12px] leading-4 text-ink-secondary">{t("createBot.sameName", { name: sameName, next: takeImportName(name, new Set(state.bots.map((bot) => bot.name.toLowerCase())), 80) })}</p>}
+        <TextField
+          autoFocus
+          aria-label={t("botPanel.nameField")}
+          placeholder={t("createBot.namePlaceholder")}
+          value={name}
+          maxLength={80}
+          onValueChange={rename}
+          onEnter={create}
+        />
+        {sameName && <p role="status" data-create-bot-same-name className="-mt-3 mb-0 px-2.5 text-[12px] leading-4 text-ink-secondary drawer:px-4">{t("createBot.sameName", { name: sameName, next: takeImportName(name, new Set(state.bots.map((bot) => bot.name.toLowerCase())), 80) })}</p>}
         <SettingsGroup label={t("botPanel.avatar.colour")}>
           <div className={SIMPLE_CARD}>
             <div role="group" aria-label={t("botPanel.avatar.colors")} className="flex max-w-[232px] flex-wrap items-center justify-center gap-2 self-center py-2" onPointerLeave={rest} onBlur={rest}>
@@ -149,7 +146,7 @@ function CreateBotForm({ section, onClose }: { section?: string; onClose: () => 
           </div>
         </SettingsGroup>
         <NewBotDevice device={device} disabled={creating} onChange={setDevice} />
-        {error && <p role="alert" data-create-bot-error="" className="sticky -bottom-2 z-1 m-0 -mb-2 bg-app pb-2 pt-1 text-[13px] leading-[18px] text-danger drawer:bg-(--window-page)">{error}</p>}
+        {error && <p role="alert" data-create-bot-error="" className="sticky -bottom-2 z-1 m-0 -mb-2 bg-app px-2.5 pb-2 pt-1 text-[13px] leading-[18px] text-danger drawer:bg-(--window-page) drawer:px-4">{error}</p>}
       </SettingsLook>
     </Dialog>
   );

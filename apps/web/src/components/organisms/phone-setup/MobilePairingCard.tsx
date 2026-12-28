@@ -262,8 +262,8 @@ export function MobilePairingCard({ direct, thisComputer }: {
     </li>
   );
 
-  const steps = (
-    <ol data-phone-steps="" className={cn("m-0 flex w-full list-none flex-col p-0 px-2", failed && unreachable && "invisible")}>
+  const steps = !(failed && unreachable) && (
+    <ol data-phone-steps="" className="m-0 flex w-full list-none flex-col p-0 px-2">
       {step(1, t("settings.phone.getAndroid"), apkBadge)}
       {step(2, t("settings.phone.open"))}
     </ol>
@@ -394,9 +394,9 @@ export function MobilePairingCard({ direct, thisComputer }: {
     if (flow !== "link") return loadingStep;
     return (
       <div data-phone-link="" data-phone-direct="" className="flex w-full flex-col">
-        <p className="m-0 mb-3 text-pretty text-label tracking-[-0.08px] text-ink/68 drawer:px-1 drawer:text-lead">{t("settings.phone.whichSub")}</p>
+        <p className="m-0 mb-3 px-2.5 text-pretty text-label tracking-[-0.08px] text-ink/68 drawer:px-1 drawer:text-lead">{t("settings.phone.whichSub")}</p>
         {linkCard()}
-        <div className="mt-4">{steps}</div>
+        {steps && <div className="mt-4">{steps}</div>}
       </div>
     );
   };
