@@ -1,21 +1,17 @@
 import type { TextGenerationOptions, TextGenerationUsage } from "../../contracts.ts";
-import { killCliTree, spawnCli } from "../../procs.ts";
 import { stripLeakedSystemHarnessMessages } from "../../../../packages/shared/system-message-guard.ts";
 import { authenticateWithRetry, type AuthenticateRetryPolicy } from "./authenticate-retry.ts";
 import { acpRpcError } from "./rpc-error.ts";
+import { AcpTextProcess, type AcpTextCall, type AcpTextLaunch } from "./text-process.ts";
 import { availableCommandNames } from "./turn-state.ts";
 
 const BACKGROUND_TEXT_TIMEOUT_MS = 120_000;
 export const BACKGROUND_TEXT_MAX_CHARS = 200_000;
-const MAX_STDOUT_BYTES = 4_000_000;
+const SLOW_START_MS = 15_000;
 
-export interface AcpOneShotInput {
-  displayName: string;
-  command: string;
-  argv: string[];
-  env: Record<string, string | undefined>;
-  cwd: string;
-  prompt: string;
+export interface AcpOneShotInput extends AcpTextLaunch {
+  process?: AcpTextProcess;
+  prompt: string | null;
   defaultModel: string;
   pickAuthMethod: (methods: Array<{ id?: string }>) => string | null;
   auth: AuthenticateRetryPolicy;
@@ -24,8 +20,6 @@ export interface AcpOneShotInput {
   configure?: (ctx: { request: (method: string, params: unknown) => Promise<any>; sessionId: string; session: any }) => Promise<string | null | undefined>;
   options?: TextGenerationOptions;
 }
-
-const REFUSAL = "Tako background text allows no tools, files, terminals or approvals.";
 
 function neutralizeLeadingSlashCommand(text: string): string {
   return text.replace(/^(\s*)\/([A-Za-z0-9][A-Za-z0-9_:-]*)(?=$|\s)/u, "$1/ $2");
@@ -36,27 +30,23 @@ export function runAcpOneShot(input: AcpOneShotInput): Promise<string> {
   const name = input.displayName;
   if (signal?.aborted) return Promise.reject(new Error(`${name} background call aborted`));
   return new Promise<string>((resolve, reject) => {
-    const child = spawnCli(input.command, input.argv, { cwd: input.cwd, env: input.env, stdio: ["pipe", "pipe", "pipe"], botWork: true });
+    const process = input.process ?? new AcpTextProcess(input);
     let settled = false;
-    let buffer = "";
-    let received = 0;
+    let asked = false;
     let output = "";
-    let sessionId: string | null = null;
     let availableCommands: string[] = [];
     let model: string | undefined;
     let usage: TextGenerationUsage | undefined;
-    let nextId = 1;
-    const pending = new Map<number, { resolve: (value: any) => void; reject: (error: Error) => void }>();
 
-    const finish = async (error?: Error) => {
+    const finish = async (error?: Error, givenUp = false) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
       signal?.removeEventListener("abort", abort);
-      for (const waiter of pending.values()) waiter.reject(error ?? new Error(`${name} background call closed`));
-      pending.clear();
+      const stillStarting = givenUp && !asked && Date.now() - process.startedAt < SLOW_START_MS;
+      const answeredWithError = asked && error?.cause !== undefined;
       // Windows keeps the session folder locked until the process exits.
-      await killCliTree(child).catch(() => undefined);
+      await process.leave(call, !error || stillStarting || answeredWithError);
       if (!error && usage) {
         try {
           onUsage?.(usage);
@@ -66,118 +56,86 @@ export function runAcpOneShot(input: AcpOneShotInput): Promise<string> {
       }
       const cleaned = stripLeakedSystemHarnessMessages(output);
       if (error) reject(error);
-      else if (!cleaned) reject(new Error(`${name} background call returned no text`));
+      else if (!cleaned && input.prompt !== null) reject(new Error(`${name} background call returned no text`));
       else resolve(cleaned);
     };
-    const abort = () => finish(new Error(`${name} background call aborted`));
-    const timer = setTimeout(() => finish(new Error(`${name} background call timed out`)), input.options?.timeoutMs ?? BACKGROUND_TEXT_TIMEOUT_MS);
+    const abort = () => finish(new Error(`${name} background call aborted`), true);
+    const timer = setTimeout(() => finish(new Error(`${name} background call timed out`), true), input.options?.timeoutMs ?? BACKGROUND_TEXT_TIMEOUT_MS);
     timer.unref?.();
-
-    const send = (message: unknown) => {
-      if (settled) return;
-      try {
-        child.stdin.write(`${JSON.stringify(message)}\n`);
-      } catch {}
+    const requireOpen = () => {
+      if (settled) throw new Error(`${name} background call closed`);
     };
-    const request = (method: string, params: unknown): Promise<any> => new Promise((ok, fail) => {
-      if (settled) return fail(new Error(`${name} background call closed`));
-      const id = nextId++;
-      pending.set(id, { resolve: ok, reject: fail });
-      send({ jsonrpc: "2.0", id, method, params });
-    });
-
-    const onMessage = (msg: any) => {
-      if (msg?.id !== undefined && msg.method === undefined) {
-        const waiter = pending.get(msg.id);
-        pending.delete(msg.id);
-        if (!waiter) return;
-        if (msg.error) waiter.reject(new Error(`${name} background ${typeof msg.error?.message === "string" ? msg.error.message.slice(0, 200) : "request failed"}`, { cause: msg.error }));
-        else waiter.resolve(msg.result);
-        return;
-      }
-      if (msg?.id !== undefined && typeof msg.method === "string") {
-        send(msg.method === "session/request_permission"
-          ? { jsonrpc: "2.0", id: msg.id, result: { outcome: { outcome: "cancelled" } } }
-          : { jsonrpc: "2.0", id: msg.id, error: { code: -32601, message: REFUSAL } });
-        finish(new Error(`${name} background call asked for ${msg.method}, which it may not use`));
-        return;
-      }
-      if (msg?.method !== "session/update") return;
-      if (sessionId !== null && msg.params?.sessionId !== undefined && msg.params.sessionId !== sessionId) return;
-      const update = msg.params?.update;
-      const commands = availableCommandNames(update);
-      if (commands) {
-        availableCommands = commands;
-        return;
-      }
-      const kind = update?.sessionUpdate;
-      if (kind === "tool_call" || kind === "tool_call_update") {
-        finish(new Error(`${name} background call tried to use a tool`));
-        return;
-      }
-      if (kind === "agent_message_chunk") {
-        const text = update?.content?.text;
-        if (typeof text !== "string") return;
-        output += text;
-        if (output.length > BACKGROUND_TEXT_MAX_CHARS) finish(new Error(`${name} background answer exceeded its limit`));
-      }
+    const request = async (method: string, params: unknown): Promise<any> => {
+      requireOpen();
+      return process.request(method, params);
     };
 
-    child.stdout.setEncoding("utf8");
-    child.stderr.resume();
-    child.on("error", finish);
-    child.on("close", (code) => finish(new Error(`${name} background process exited ${code ?? "on a signal"}`)));
-    child.stdout.on("data", (chunk: string) => {
-      if (settled) return;
-      received += chunk.length;
-      if (received > MAX_STDOUT_BYTES) return finish(new Error(`${name} background output exceeded its limit`));
-      buffer += chunk;
-      let newline: number;
-      while (!settled && (newline = buffer.indexOf("\n")) !== -1) {
-        const line = buffer.slice(0, newline);
-        buffer = buffer.slice(newline + 1);
-        if (!line.trim()) continue;
-        let msg: unknown;
-        try {
-          msg = JSON.parse(line);
-        } catch {
-          // agents print banners and logs on stdout; only JSON lines count
-          continue;
+    const call: AcpTextCall = {
+      sessionId: null,
+      fail: (error) => void finish(error),
+      asked: (method) => void finish(new Error(`${name} background call asked for ${method}, which it may not use`)),
+      update: (update) => {
+        const commands = availableCommandNames(update);
+        if (commands) {
+          availableCommands = commands;
+          return;
         }
-        onMessage(msg);
-      }
-    });
+        if (!asked) return;
+        const kind = update?.sessionUpdate;
+        if (kind === "tool_call" || kind === "tool_call_update") {
+          void finish(new Error(`${name} background call tried to use a tool`));
+          return;
+        }
+        if (kind === "agent_message_chunk") {
+          const text = update?.content?.text;
+          if (typeof text !== "string") return;
+          output += text;
+          if (output.length > BACKGROUND_TEXT_MAX_CHARS) void finish(new Error(`${name} background answer exceeded its limit`));
+        }
+      },
+    };
+    process.join(call);
+    if (input.prompt === null && process.opened) return void finish();
     signal?.addEventListener("abort", abort, { once: true });
 
     (async () => {
-      const init = await request("initialize", {
-        protocolVersion: 1,
-        clientInfo: { name: "tako_memory", version: "1" },
-        clientCapabilities: {
-          fs: { readTextFile: false, writeTextFile: false },
-          terminal: false,
-          ...(input.clientCapabilitiesMeta ? { _meta: input.clientCapabilitiesMeta } : {}),
-        },
-      });
-      const methods: Array<{ id?: string }> = Array.isArray(init?.authMethods) ? init.authMethods : [];
-      const methodId = input.pickAuthMethod(methods);
-      if (methodId) {
-        await authenticateWithRetry(input.auth, () => request("authenticate", { methodId })
-          .catch((error: Error) => { throw acpRpcError(error.cause ?? error, "authenticate"); }), () => {
-          if (settled) throw new Error(`${name} background call closed`);
+      const init = await process.initialize(async () => {
+        const started = await process.request("initialize", {
+          protocolVersion: 1,
+          clientInfo: { name: "tako_memory", version: "1" },
+          clientCapabilities: {
+            fs: { readTextFile: false, writeTextFile: false },
+            terminal: false,
+            ...(input.clientCapabilitiesMeta ? { _meta: input.clientCapabilitiesMeta } : {}),
+          },
         });
-      } else if (input.auth.authFailure === "fail") {
-        throw new Error(input.auth.loginNote);
-      }
-      const session = await request("session/new", { cwd: input.cwd, mcpServers: [] });
+        const methods: Array<{ id?: string }> = Array.isArray(started?.authMethods) ? started.authMethods : [];
+        const methodId = input.pickAuthMethod(methods);
+        if (methodId) {
+          await authenticateWithRetry(input.auth, () => process.request("authenticate", { methodId })
+            .catch((error: Error) => { throw acpRpcError(error.cause ?? error, "authenticate"); }), requireOpen);
+        } else if (input.auth.authFailure === "fail") {
+          throw new Error(input.auth.loginNote);
+        }
+        return started;
+      });
+      requireOpen();
+      const session = await process.openSession(input.cwd);
       if (typeof session?.sessionId !== "string") throw new Error(`${name} background session/new returned no sessionId`);
-      sessionId = session.sessionId;
+      if (settled) {
+        process.closeSession(session.sessionId);
+        return;
+      }
+      const sessionId: string = session.sessionId;
+      call.sessionId = sessionId;
       model = typeof session?.models?.currentModelId === "string" ? session.models.currentModelId
         : typeof init?._meta?.modelState?.currentModelId === "string" ? init._meta.modelState.currentModelId : undefined;
-      model = await input.configure?.({ request: (method, params) => request(method, params), sessionId: session.sessionId, session }) ?? model;
+      model = await input.configure?.({ request, sessionId, session }) ?? model;
+      if (input.prompt === null) return void finish();
       const promptText = input.sanitizePromptText
         ? input.sanitizePromptText(input.prompt, availableCommands, input.cwd)
         : neutralizeLeadingSlashCommand(input.prompt);
+      asked = true;
       const result = await request("session/prompt", { sessionId, prompt: [{ type: "text", text: promptText }] });
       const reported = result?.usage ?? result?._meta ?? {};
       const count = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined);
@@ -195,7 +153,7 @@ export function runAcpOneShot(input: AcpOneShotInput): Promise<string> {
         };
       }
       if (result?.stopReason !== "end_turn") throw new Error(`${name} background call stopped: ${String(result?.stopReason ?? "unknown")}`);
-      finish();
-    })().catch((error: unknown) => finish(error instanceof Error ? error : new Error(String(error))));
+      void finish();
+    })().catch((error: unknown) => void finish(error instanceof Error ? error : new Error(String(error))));
   });
 }

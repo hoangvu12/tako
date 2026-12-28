@@ -1307,7 +1307,7 @@ function handle(msg: any) {
         ? JSON.parse(readFileSync(process.env.FAKE_ACP_TEXT_ROUTES, "utf8")) as Record<string, string> : {};
       const routed = Object.entries(routes).find(([marker]) => fullPrompt.includes(marker));
       if (routed) {
-        out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "agent_message_chunk", content: { text: routed[1] } } } });
+        out({ jsonrpc: "2.0", method: "session/update", params: { sessionId: msg.params?.sessionId, update: { sessionUpdate: "agent_message_chunk", content: { text: routed[1] } } } });
         complete();
         return;
       }

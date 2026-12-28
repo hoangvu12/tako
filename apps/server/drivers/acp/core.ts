@@ -18,7 +18,7 @@ import { deletePromptSplitReceipt, promptHalves, readPromptSplitReceipt, splitSe
 import type { PromptSplitReceipt } from "../prompt-split.ts";
 import { takesPluginCopies } from "../../app-skills/plugin-copies.ts";
 import { closedOrKilled, describeSpawnFailure, killCliTree, spawnCli } from "../../procs.ts";
-import { runAcpOneShot } from "./background-text.ts";
+import { runAcpOneShot } from "./background-text.ts"; import { ReadyAcpTextProcesses } from "./text-process.ts";
 import { observeBackground, waitForWake, wakesLater } from "./background-wait.ts";
 import { botIsIdle, helperRunning, helperUpdate, stopHelpers, waitForHelpers } from "./helper-sessions.ts";
 import { sanitizeAcpToolMessage } from "./tool-log.ts";
@@ -1720,26 +1720,29 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
         return asked && order ? freeOneShot(freeLadder({ model: asked }, order, catalog.models), (rung) => oneShotText(prompt, options, rung), options.signal, support.displayName)
           : oneShotText(prompt, options);
       };
-      const oneShotText = async (prompt: string, options: TextGenerationOptions, rung?: FreeRung): Promise<string> => {
+      const stepCheckers = new ReadyAcpTextProcesses(sessionIdle);
+      const oneShotText = async (prompt: string | null, options: TextGenerationOptions, rung?: FreeRung, checksSteps = false): Promise<string> => {
+        const staysReady = checksSteps && support.shareProcess === true;
         if (startupModelRefresh) await startupModelRefresh;
         const turnConfig: AcpConfig = { ...config, fullAuto: false };
         const env = childEnv(turnConfig);
         if (support.requireAuthenticationBeforeSpawn && !(await support.isAuthenticated(env, turnConfig, instanceId))) {
           throw new Error(support.loginNote);
         }
-        const cwd = mkdtempSync(join(await support.oneShotFolder?.() ?? tmpdir(), "tako-acp-memory-"));
+        const folder = await support.oneShotFolder?.() ?? tmpdir();
+        const cwd = staysReady ? folder : mkdtempSync(join(folder, "tako-acp-memory-"));
         try {
           const model = rung && (support.resolveTurnModel?.(rung.model, env) ?? rung.model);
-          const turn = { threadId: `memory-text-${newId()}`, text: prompt, approvalMode: "supervised", cwd, model } as SendTurnInput;
+          const turn = { threadId: `memory-text-${newId()}`, text: prompt ?? "", approvalMode: "supervised", cwd, model } as SendTurnInput;
           support.applyTurnEnv?.(env, { model, requestedModel: rung?.model, fullAuto: false, cwd, threadId: turn.threadId, mcpServers: [] });
           const launch = support.resolveCommand ? await support.resolveCommand(env, turnConfig, instanceId) : { command: turnConfig.cli };
           const spawnEnv = launch.env ?? env;
+          requireRunning();
+          options.signal?.throwIfAborted();
+          const started = { displayName: support.displayName, command: launch.command, argv: [...(launch.args ?? []), ...support.spawnArgs(turnConfig, turn)], env: spawnEnv, cwd };
           return await runAcpOneShot({
-            displayName: support.displayName,
-            command: launch.command,
-            argv: [...(launch.args ?? []), ...support.spawnArgs(turnConfig, turn)],
-            env: spawnEnv,
-            cwd,
+            ...started,
+            ...(staysReady ? { process: stepCheckers.take(started, [support.spawnFingerprint?.(spawnEnv, turnConfig), model]) } : {}),
             prompt,
             defaultModel: rung?.model ?? catalog.models.default,
             pickAuthMethod: (methods) => support.pickAuthMethod(methods, spawnEnv),
@@ -1782,7 +1785,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
           });
         } finally {
           // On Windows the engine can hold the folder a moment after exit.
-          try { rmSync(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch {}
+          if (!staysReady) try { rmSync(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch {}
         }
       };
 
@@ -1791,7 +1794,8 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
         driverKind: DRIVER_KIND,
         displayName: input.displayName,
         ...(support.backgroundText === false ? {} : { generateMemoryText,
-          reviewPermission: (review: PermissionReview, options: TextGenerationOptions & { model: string }) => oneShotText(reviewAsOnePrompt(review), options, { model: options.model }) }),
+          reviewPermission: (review: PermissionReview, options: TextGenerationOptions & { model: string }) => oneShotText(reviewAsOnePrompt(review), options, { model: options.model }, true),
+          ...(support.shareProcess ? { prepareReview: (model: string) => void oneShotText(null, {}, { model }, true).catch(() => undefined) } : {}) }),
         enabled: input.enabled,
         get models() {
           return catalog.models;
@@ -1857,6 +1861,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
         },
         dispose: async () => {
           disposing = true;
+          const stepCheckersEnded = stepCheckers.endAll();
           await deviceSignIn?.dispose();
           const disposingSessions = Array.from(sessions);
           for (const { stop } of active.values()) stop();
@@ -1868,6 +1873,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
             for (const child of children) void retireChild(threadId, child);
           }
           listeners.clear();
+          await stepCheckersEnded;
         },
       };
     },

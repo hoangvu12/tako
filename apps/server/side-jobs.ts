@@ -41,7 +41,7 @@ export function helperSelection(cfg: HelperConfig, env: Record<string, string | 
 /** "thread-title": a conversation's title from its first message, on the engine's quick model. */
 export type SideJob = "compaction" | "setup-suggestions" | "status-reply" | "turn-beat" | "side-reply" | "new-chat-greeting" | "thread-title" | "import-schedule" | "call-gist" | "call-task";
 
-export type SideJobInstance = Pick<ProviderInstance, "instanceId" | "driverKind" | "enabled" | "generateText" | "generateMemoryText" | "reviewPermission" | "models" | "quickModelsUsable">;
+export type SideJobInstance = Pick<ProviderInstance, "instanceId" | "driverKind" | "enabled" | "generateText" | "generateMemoryText" | "reviewPermission" | "prepareReview" | "models" | "quickModelsUsable">;
 
 export interface SideJobBot {
   id: string;
@@ -58,6 +58,7 @@ export interface SideJobText {
 
 export interface PermissionReviewer {
   model: string;
+  prepare?: () => void;
   review: (review: PermissionReview, options: Pick<TextGenerationOptions, "signal" | "timeoutMs">) => Promise<string>;
 }
 
@@ -183,7 +184,7 @@ export function createSideJobs(deps: SideJobsDeps): SideJobs {
       const check = chosen?.enabled ? chosen.reviewPermission?.bind(chosen) : undefined;
       if (bot && fixed && chosen && check) {
         const onUsage = booking("permission-check", bot, chosen, { kind: "upkeep", botId: bot.id, job: "permission-check" });
-        return { model: fixed.model, review: (review, options) => check(review, { ...options, model: fixed.model, onUsage }) };
+        return { model: fixed.model, prepare: () => chosen.prepareReview?.(fixed.model), review: (review, options) => check(review, { ...options, model: fixed.model, onUsage }) };
       }
       const own = bot && deps.instance(bot.modelSelection.instanceId);
       const ask = own?.enabled ? own.reviewPermission?.bind(own) : undefined;
@@ -193,6 +194,7 @@ export function createSideJobs(deps: SideJobsDeps): SideJobs {
       if (!model) return null;
       return {
         model,
+        prepare: () => own.prepareReview?.(model),
         review: async (review, options) => {
           const onUsage = booking("permission-check", bot, own, { kind: "upkeep", botId: bot.id, job: "permission-check" });
           try {

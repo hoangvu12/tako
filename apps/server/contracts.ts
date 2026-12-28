@@ -639,6 +639,7 @@ export interface ProviderInstance {
   generateMemoryText?(prompt: string, options?: TextGenerationOptions): Promise<string>;
   /** One permission check on the named model, in a call of its own: no tools of Tako's, nothing shown in a chat. */
   reviewPermission?(review: PermissionReview, options: TextGenerationOptions & { model: string }): Promise<string>;
+  prepareReview?(model: string): void;
   dispose(): Promise<void>;
 }
 

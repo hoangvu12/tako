@@ -4691,6 +4691,7 @@ bus.subscribe((event: RuntimeEvent) => {
         store.setResumeCursor(bot.id, event.providerInstanceId, event.sessionId, event.threadId);
       }
       if (bot && event.mcpFailed?.length) mcpServersHost.health.engineFailed(bot.id, event.mcpFailed);
+      if (bot && turnMode(bot, event.threadId) === "auto") sideJobs.permissionReviewer(bot.id)?.prepare?.();
       break;
     case "item.completed":
       if (event.itemType === "assistant_text") {
