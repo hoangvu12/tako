@@ -14,7 +14,7 @@ import { CallBusyError, CallSignedOutError, CallTroubleError, endedWhileOpening 
 import { END_OF, endedFrame, soundOfEnded, takesCallAway, UNTOLD_ENDS } from "./ended-call.ts";
 import { withLastWords } from "./call-task.ts";
 import { type CalledJob, landedOf, MAX_TASK_CHARS, NOT_LOOKED_UP, nothingStarted, ONLY_SMALL_TALK, SAY_NOTHING, SAY_YOU_ARE_ON_IT, TOO_LONG } from "./job-tools.ts";
-import { kindOfTalk, newCall, type Call, type Timer } from "./running-call.ts";
+import { kindOfTalk, leaveHold, newCall, type Call, type Timer } from "./running-call.ts";
 import { spokenHangUp } from "./opening.ts";
 import type { SoundCall, SoundPage } from "./sound-socket.ts";
 import { spokenIn, type Spoken } from "./spoken.ts";
@@ -71,7 +71,7 @@ export class CallController {
     if (resumed) {
       this.pause(resumed);
       if (!resumed.state.paused) throw new CallBusyError({ ...resumed.state });
-      this.leavePause(resumed);
+      delete resumed.state.paused;
       this.takeSettings(resumed);
     }
     const call = resumed ?? newCall({ ...input, presetName }, service, this.deps, this.now());
@@ -103,6 +103,7 @@ export class CallController {
       throw this.call === call ? new CallTroubleError("busy") : endedWhileOpening(call.state.endReason);
     }
     call.line = line;
+    leaveHold(call.state, this.now());
     if (call.wishes) line.keepTo(call.wishes);
     this.touch(call);
     if (!resumed) {
@@ -230,18 +231,11 @@ export class CallController {
     page?.tell({ type: "ended", trouble: "network", ...(lost.failedService ? { failedService: lost.failedService } : {}) });
     page?.close();
     call.state.paused = true;
-    call.pausedAt = this.now();
+    call.state.heldAt ??= this.now();
     if (call.holdTimer) this.clear(call, call.holdTimer);
     call.holdTimer = this.later(call, () => this.finish(call, "idle"), PAUSE_LIMIT_MS);
     this.deps.log(`[call] paused bot=${call.state.botId} service=${call.state.service} client=${call.state.client}`);
     this.emit(call);
-  }
-
-  private leavePause(call: Call): void {
-    if (call.pausedAt === null) return;
-    call.pausedMs += this.now() - call.pausedAt;
-    call.pausedAt = null;
-    delete call.state.paused;
   }
 
   private takeSettings(call: Call): void {
@@ -256,7 +250,7 @@ export class CallController {
       this.keepVoiceTurns(call);
       for (const { id, text, at } of call.results.readableNowhere) this.keepWords(call, { id: `result-${id}`, who: "bot", text, at, notHeard: true });
     }
-    this.leavePause(call);
+    leaveHold(call.state, this.now());
     call.state.status = "ended";
     call.state.endReason = reason;
     if (trouble) call.state.trouble = trouble;
@@ -287,7 +281,7 @@ export class CallController {
   }
 
   private secondsOf(call: Call): number {
-    return call.wentLive ? Math.max(0, Math.round((this.now() - call.state.startedAt - call.pausedMs) / 1000)) : 0;
+    return call.wentLive ? Math.max(0, Math.round((this.now() - call.state.startedAt - (call.state.heldMs ?? 0)) / 1000)) : 0;
   }
 
   private writeRecord(call: Call, reason: LiveEndReason): void {

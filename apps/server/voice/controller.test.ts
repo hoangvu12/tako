@@ -404,10 +404,14 @@ describe("a call's start and end", () => {
     t.hear("Is the build green?");
     await vi.advanceTimersByTimeAsync(10_000);
     t.page.call.pause();
+    const heldAt = Date.now();
+    expect(t.states.at(-1)).toMatchObject({ paused: true, heldAt });
     await vi.advanceTimersByTimeAsync(10 * 60_000);
     await expect(t.start({ auth: session("other") })).rejects.toBeInstanceOf(CallBusyError);
     expect(await t.start()).toMatchObject({ call: { callId, status: "live" }, sound: { kind: "relay" } });
-    expect(t.controller.current()?.paused).toBeUndefined();
+    expect(t.controller.current()).toMatchObject({ heldMs: 10 * 60_000 });
+    expect(t.controller.current()).not.toHaveProperty("paused");
+    expect(t.controller.current()).not.toHaveProperty("heldAt");
     expect(t.lines).toHaveLength(2);
     expect(t.line().given.history).toEqual([{ who: "person", text: "hello" }, { who: "person", text: "Is the build green?" }]);
     expect(t.join().joined).toBe(true);

@@ -151,6 +151,15 @@ describe("what a row says about its bot", () => {
     expect(page.row("other").querySelector('[data-testid="live-call-badge"]')).toBeNull();
   });
 
+  it("counts a call made on another computer without the time it was on hold", async () => {
+    const now = Date.now();
+    const call = { callId: "c1", botId: "atlas", threadId: "atlas-thread", client: "desktop", service: "deepgram", startedAt: now - 95_000, status: "live" } as const;
+    const held = await shown({}, { liveCall: { ...call, paused: true, heldAt: now - 60_000 } });
+    expect(held.mark("live-call-badge")!.textContent).toBe("0:35");
+    const goesOn = await shown({}, { liveCall: { ...call, heldMs: 30_000 } });
+    expect(goesOn.mark("live-call-badge")!.textContent).toBe("1:05");
+  });
+
   it("stays, marked offline, while its computer does not answer, and shows its last reply once it does", async () => {
     const page = await shown({ device: { id: "laptop-c", name: "laptop-c" }, deviceOffline: true, ...chat(reply("Repos checked.")) });
     expect(page.mark("offline-mark")).not.toBeNull();

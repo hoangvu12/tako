@@ -147,11 +147,12 @@ export function useBotOnCall(botId: string, onServer: LiveCallState | null): boo
   return onServer?.botId === botId && onServer.status !== "ended";
 }
 
-type OnCallMarkProps = { size: "tile" } | { size: "icon"; bot: Pick<Bot, "color"> } | { size: "row"; bot: Pick<Bot, "color">; since?: number };
+type OnCallMarkProps = { size: "tile" } | { size: "icon"; bot: Pick<Bot, "color"> } | { size: "row"; bot: Pick<Bot, "color">; onServer?: LiveCallState | null };
 
 export function OnCallMark(mark: OnCallMarkProps) {
   const here = useCall()?.startedAt;
-  const clock = useCallClock(mark.size === "row" ? here ?? mark.since : undefined);
+  const elsewhere = mark.size === "row" && here === undefined ? mark.onServer : null;
+  const clock = useCallClock(mark.size !== "row" ? undefined : elsewhere ? elsewhere.startedAt + (elsewhere.heldMs ?? 0) : here, elsewhere?.heldAt);
   if (mark.size === "tile") return <Icon name="waveform" variant="filled" size={9} />;
   const color = botColorOf(mark.bot);
   if (mark.size === "icon") return <span role="img" aria-label={t("call.onCall")} data-testid="live-call-badge" className="flex" style={{ color }}><Icon name="waveform" variant="filled" size={12} /></span>;

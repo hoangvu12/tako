@@ -48,6 +48,8 @@ export interface LiveCallState {
   picksFrom?: VoiceListId;
   /** On hold: no line to the service is open until the same caller starts the call again. */
   paused?: true;
+  heldAt?: number;
+  heldMs?: number;
 }
 
 /** One finished call, written once when a call that went live ends. Never carries speech. */

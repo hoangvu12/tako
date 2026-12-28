@@ -69,9 +69,9 @@ export function useCallPlace(bot: Pick<Bot, "id" | "threadId">, call: CallView |
   return picture ? "over-picture" : barsPlace;
 }
 
-export function useCallClock(since: number | undefined): string | null {
+export function useCallClock(since: number | undefined, heldElsewhereAt?: number): string | null {
   const [, secondPassed] = useReducer((count: number) => count + 1, 0);
-  const heldAt = useShownCall()?.call.heldAt;
+  const heldAt = useShownCall()?.call.heldAt ?? heldElsewhereAt;
   useEffect(() => {
     if (since === undefined || heldAt !== undefined) return;
     const timer = setInterval(secondPassed, 1_000);

@@ -37,8 +37,6 @@ export interface Call {
   page: SoundPage | null;
   pageCame: boolean;
   holdTimer: Timer | null;
-  pausedAt: number | null;
-  pausedMs: number;
   said: Array<OpenCall["history"][number]>;
   wentLive: boolean;
   heard: Heard;
@@ -115,8 +113,6 @@ export function newCall(input: NewCall, service: CallService, deps: CallDeps, no
     page: null,
     pageCame: false,
     holdTimer: null,
-    pausedAt: null,
-    pausedMs: 0,
     said: [],
     wentLive: false,
     heard: new Heard(),
@@ -165,6 +161,13 @@ export function newCall(input: NewCall, service: CallService, deps: CallDeps, no
     unsubscribe: null,
     stats: { jobs: 0, sentToBot: 0, answers: 0, approvals: 0, nothingNew: 0, lookUps: 0, silences: 0, replies: 0, errors: [] },
   };
+}
+
+export function leaveHold(state: LiveCallState, now: number): void {
+  delete state.paused;
+  if (state.heldAt === undefined) return;
+  state.heldMs = (state.heldMs ?? 0) + now - state.heldAt;
+  delete state.heldAt;
 }
 
 export function kindOfTalk({ approval, question, botName }: Call, said: string): "work" | "small-talk" | "nothing" {

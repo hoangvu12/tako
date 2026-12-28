@@ -154,7 +154,7 @@ function ShownRow({ row, rail, main = false, skippedByTab = false, drag, stepsBy
               /> : <span dir="auto" data-tip-clipped={bot.name} className="self-baseline truncate">{bot.name}</span>}
             </span>
             {renaming ? null
-              : onCall ? <OnCallMark size="row" bot={bot} since={liveCall?.startedAt} />
+              : onCall ? <OnCallMark size="row" bot={bot} onServer={liveCall} />
               : ago ? <span data-row-ago="" className="shrink-0 text-[12px] tabular-nums text-ink-secondary">{ago}</span>
               : last && <span className="hidden shrink-0 text-[12px] tabular-nums text-ink-secondary transition-opacity max-md:inline">{formatTime(last.at)}</span>}
             {slot && <ShortcutBadge n={slot} />}
