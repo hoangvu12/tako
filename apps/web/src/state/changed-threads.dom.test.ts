@@ -45,6 +45,14 @@ function Screen() {
   return null;
 }
 
+async function openPage() {
+  root = createRoot(document.body.appendChild(document.createElement("div")));
+  await act(async () => root.render(createElement(StoreProvider, null, createElement(Screen))));
+  await settle();
+  await receive(`data: ${JSON.stringify({ kind: "hello", resumed: false, cursor: "run:0" })}\n\n`);
+  await vi.waitFor(async () => { await settle(); expect(store.state.hydrated).toBe(true); });
+}
+
 beforeEach(async () => {
   localStorage.clear();
   sent = 0;
@@ -59,11 +67,7 @@ beforeEach(async () => {
     ? new Promise<Response>((resolve) => { slowAnswer = (body) => resolve(new Response(JSON.stringify(body))); })
     : Promise.resolve(new Response(JSON.stringify(path.startsWith("/api/bots?") ? { bots } : path.startsWith("/api/transcripts") ? { threads: [] } : path.startsWith("/api/routines") ? { routines: [], runs: [] } : path.startsWith("/api/webhooks") ? { webhooks: [], attempts: [] } : path.startsWith("/api/instances") ? { instances: [] } : {})));
   });
-  root = createRoot(document.body.appendChild(document.createElement("div")));
-  await act(async () => root.render(createElement(StoreProvider, null, createElement(Screen))));
-  await settle();
-  await receive(`data: ${JSON.stringify({ kind: "hello", resumed: false, cursor: "run:0" })}\n\n`);
-  await vi.waitFor(async () => { await settle(); expect(store.state.hydrated).toBe(true); });
+  await openPage();
   for (const { id } of bots) await change(id, (now) => now);
   kinds = [];
 });
@@ -193,4 +197,14 @@ it("reads the chats again when a frame names a thread it does not have", async (
   const { tasks, ...ada } = bots.find((bot) => bot.id === "ada")!;
   await receive(`id: run:${++sent}\ndata: ${JSON.stringify({ kind: "bot.threads", bot: { ...ada, tasks: [] }, threadIds: tasks.map((task) => task.threadId) })}\n\n`);
   await vi.waitFor(async () => { await settle(); expect(held("ada", "missed")).toBeDefined(); });
+});
+
+it("opens again in the thread that was open, not in the bot's main chat", async () => {
+  await act(async () => store.dispatch({ type: "select", id: "ada" }));
+  bots = bots.map((bot) => (bot.id === "ada" ? { ...bot, threadId: "report", mainThreadId: "chat" } : bot));
+  await act(async () => root.unmount());
+  await openPage();
+  await settle();
+  const opened = store.state.bots.find((bot) => bot.id === store.state.selectedId)!;
+  expect([opened.id, opened.switchingTo ?? opened.threadId]).toEqual(["ada", "report"]);
 });

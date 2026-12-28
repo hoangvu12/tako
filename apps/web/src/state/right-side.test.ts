@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { tabId, type SideTab } from "@/components/organisms/right-side/tab-kinds";
 import { noteDeviceFacts } from "@/lib/device-facts";
-import { emptyRightSide, frontTab, openTabs, savedRightSide, savedSideWidth, saveRightSide, sideExpanded, sideShown } from "./right-side";
+import { emptyRightSide, frontId, frontTab, NEW_PAGE, openTabs, savedRightSide, savedSideWidth, saveRightSide, sideExpanded, sideShown } from "./right-side";
 import { initialState, reducer, type Action, type AppState, type Bot } from "./store";
 
 const bot = (id: string) => ({ id, name: id, threadId: `${id}-main`, tasks: [], messages: [] }) as unknown as Bot;
@@ -195,6 +195,14 @@ describe("the right side after a restart", () => {
       return savedSideWidth();
     };
     expect([from({ narrow: 420, wide: 700 }), from({ narrow: 420, wide: null }), from({ narrow: null, wide: null })]).toEqual([700, 420, null]);
+  });
+
+  it("still shows the page to pick a new tab", () => {
+    const left = after(start, open(design), { type: "frontTab", id: NEW_PAGE });
+    saveRightSide(left);
+    const back = { ...start, rightSide: savedRightSide() };
+    expect(frontId(back.rightSide, "ada")).toBe(NEW_PAGE);
+    expect(side(back)).toEqual(side(left));
   });
 
   it("has the inbox in front again when the side was closed on it", () => {

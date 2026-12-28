@@ -3,6 +3,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { MobileApp } from "./MobileApp";
+import "./sheets/SettingsSheet";
 import { PlatformContext, webPlatform, type MobilePlatform } from "./platform";
 import type { MobileOpenTarget } from "../../../../packages/shared/mobile-link";
 import { ActiveConnection } from "./connection/active";

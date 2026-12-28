@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { StoreChange } from "../store.ts";
@@ -59,7 +60,7 @@ describe("reading the shared list from Home", { timeout: 40_000 }, () => {
 
   it("keeps a device's list through an idle wait and a restart of Home, and still brings it the next change", async () => {
     const shown: Array<IndexView | null> = [];
-    const index = startHomeIndex({ link: { ...laptop.link, call: (id, route, input, options) => laptop.link.call(id, route, "waitMs" in Object(input) ? { ...Object(input), waitMs: 100 } : input, options) }, home: () => HOME, ownRows: async () => ({ bots: [{ id: "scout", owner: laptop.link.id, name: "Scout" }], threads: [] }), changed: (view) => { shown.push(view); } });
+    const index = startHomeIndex({ link: { ...laptop.link, call: (id, route, input, options) => laptop.link.call(id, route, "waitMs" in Object(input) ? { ...Object(input), waitMs: 100 } : input, options) }, lastListFile: join(laptop.dataDir, "home-list.json"), home: () => HOME, ownRows: async () => ({ bots: [{ id: "scout", owner: laptop.link.id, name: "Scout" }], threads: [] }), changed: (view) => { shown.push(view); } });
     await vi.waitFor(() => expect(index.lastRead()?.bots).toMatchObject([{ name: "Scout" }]), SOON);
     await new Promise((resolve) => setTimeout(resolve, 400));
     expect(shown).not.toContain(null);

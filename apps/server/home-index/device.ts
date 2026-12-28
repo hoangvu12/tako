@@ -1,12 +1,27 @@
+import { readFileSync } from "node:fs";
+
+import { z } from "zod";
+
 import type { SharedListGap } from "../../../packages/shared/home.ts";
+import { writeFileAtomicIfChanged } from "../atomic.ts";
 import type { DeviceLink } from "../device-link/link.ts";
-import { indexOrder, indexRead, indexWrite, withoutOwners, type IndexView, type WrittenRows } from "./rows.ts";
+import { indexOrder, indexRead, indexView, indexWrite, withoutOwners, type IndexView, type WrittenRows } from "./rows.ts";
 
 const WRITE_AFTER_MS = 150;
 const WATCH_WAIT_MS = 15_000;
 const READ_TIMEOUT_MS = 2_500;
 const RETRY_MS = 2_000;
 const HOME_CHECK_MS = 200;
+
+const lastListSchema = z.object({ home: z.string(), view: indexView });
+
+function readLastList(file: string): z.infer<typeof lastListSchema> | null {
+  try {
+    return lastListSchema.parse(JSON.parse(readFileSync(file, "utf8")));
+  } catch {
+    return null;
+  }
+}
 
 export function indexHome(link: Pick<DeviceLink, "devices">, chosen: string | null): string | null {
   const devices = link.devices();
@@ -26,14 +41,16 @@ export interface HomeIndex {
 
 export function startHomeIndex(deps: {
   link: DeviceLink;
+  lastListFile: string;
   home(): string | null;
   ownRows(): Promise<WrittenRows>;
   changed(view: IndexView | null, before: IndexView | null): void;
 }): HomeIndex {
   const { link } = deps;
-  let fromHome: IndexView | null = null;
-  let mirror: IndexView | null = null;
-  let rowsFrom: string | null = null;
+  const lastList = readLastList(deps.lastListFile);
+  let fromHome: IndexView | null = lastList?.view ?? null;
+  let mirror: IndexView | null = fromHome && withoutOwners(fromHome, link.hasLeft);
+  let rowsFrom: string | null = lastList?.home ?? null;
   let reachedHome: string | null = null;
   let written: { home: string; rows: string } | null = null;
   let writing = false;
@@ -90,6 +107,14 @@ export function startHomeIndex(deps: {
       });
   };
 
+  function keepLastList(home: string): void {
+    try {
+      writeFileAtomicIfChanged(deps.lastListFile, `${JSON.stringify({ home, view: fromHome })}\n`, { durable: false });
+    } catch (error) {
+      console.error("the list from Home could not be saved for the next start", error);
+    }
+  }
+
   async function read(home: string, after: number, waitMs: number): Promise<boolean> {
     try {
       const answer = await link.call(home, indexRead, { after, waitMs }, { timeoutMs: waitMs + READ_TIMEOUT_MS });
@@ -98,6 +123,7 @@ export function startHomeIndex(deps: {
       reachedHome = home;
       if (!unchanged) take(withRowsNotWrittenThereYet(answer, home));
       rowsFrom = home;
+      if (!unchanged) keepLastList(home);
       if (!fromHome?.devices.some((device) => device.id === link.id)) {
         written = null;
         writeOwnRowsSoon();

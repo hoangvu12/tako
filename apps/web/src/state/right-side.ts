@@ -160,7 +160,7 @@ const readSaved = (): SavedSide | null => JSON.parse(savedHere()?.getItem(KEY) ?
 
 function restoredChat(saved: Partial<ChatSide>, appTabs: readonly SideTab[]): ChatSide {
   const tabs = restoredTabs(saved.tabs);
-  const known = (id: unknown): id is string => id === BOT || [...tabs, ...appTabs].some((tab) => tabId(tab) === id);
+  const known = (id: unknown): id is string => id === BOT || id === NEW_PAGE || [...tabs, ...appTabs].some((tab) => tabId(tab) === id);
   return { tabs, front: known(saved.front) ? saved.front : BOT, visited: (saved.visited ?? []).filter(known), open: saved.open === true, expanded: saved.expanded === true };
 }
 

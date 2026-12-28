@@ -264,9 +264,9 @@ function Shell() {
     const restored = restoredChat(id, latest.current);
     if (restored === "wait") return;
     restoring.current = null;
-    if (restored && (shownChat.current === null || shownChat.current === restored)) openChat(restored, "instant");
+    if (restored && (shownChat.current === null || shownChat.current === restored)) { dispatch({ type: "select", id: restored }); setChat({ id: restored, entrance: "instant" }); }
     else rememberOpenChat(shownChat.current, place);
-  }, [state.hydrated, state.source, state.bots, openChat, place, platform, tapWaiting]);
+  }, [state.hydrated, state.source, state.bots, dispatch, place, platform, tapWaiting]);
 
   useShortcuts({ platform, state, dispatch, place, connections: places.connections, loaded: places.loaded, switchTo: places.switchTo, openChat });
 

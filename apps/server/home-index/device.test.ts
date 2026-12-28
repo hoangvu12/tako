@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { DeviceLink } from "../device-link/link.ts";
@@ -10,17 +13,19 @@ const SCOUT_ON_LAPTOP: IndexView = {
   version: 1, devices: [{ id: "self", name: "Self", alwaysOn: true }], bots: [{ id: "scout", owner: "laptop", name: "Scout" }], threads: [], order: [], sections: [],
 };
 
+let dataDir: string, started = 0;
+
 function indexWith(home: () => string | null, readFrom: (home: string) => Promise<IndexView>, { online = [], laterFrom = () => new Promise<Answer>(() => {}) }: { online?: string[]; laterFrom?: () => Promise<Answer> } = {}) {
   const link = {
     id: "self", devices: () => online.map((id) => ({ id, online: true, self: false })), hasLeft: () => false, onLeftChanged: () => {},
     call: (from: string, _route: unknown, { after }: { after: number }) => (after ? laterFrom() : readFrom(from)),
   } as unknown as DeviceLink;
-  return startHomeIndex({ link, home, ownRows: async () => ({ bots: [], threads: [] }), changed: () => {} });
+  return startHomeIndex({ link, lastListFile: join(dataDir, `${++started}.json`), home, ownRows: async () => ({ bots: [], threads: [] }), changed: () => {} });
 }
 
 describe("reading Home's list at once", () => {
-  beforeEach(() => { vi.useFakeTimers(); });
-  afterEach(() => { vi.useRealTimers(); });
+  beforeEach(() => { vi.useFakeTimers(); dataDir = mkdtempSync(join(tmpdir(), "tako-home-list-")); });
+  afterEach(() => { vi.useRealTimers(); rmSync(dataDir, { recursive: true, force: true }); });
 
   it("does not wait for the pause after a failed read", async () => {
     let answers = false;
@@ -85,7 +90,7 @@ describe("reading Home's list at once", () => {
         return { version: 1 };
       },
     } as unknown as DeviceLink;
-    startHomeIndex({ link, home: () => "server", ownRows: async () => ({ bots: [{ id: "scout", owner: "self", name: "Ranger" }], threads: [] }), changed: () => {} });
+    startHomeIndex({ link, lastListFile: join(dataDir, "list.json"), home: () => "server", ownRows: async () => ({ bots: [{ id: "scout", owner: "self", name: "Ranger" }], threads: [] }), changed: () => {} });
     await vi.advanceTimersByTimeAsync(1_000);
     expect(onHome).toEqual(["Ranger"]);
   });

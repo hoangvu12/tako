@@ -7,6 +7,7 @@ import { Readable } from "node:stream";
 import { buffer, text } from "node:stream/consumers";
 import { z } from "zod";
 
+import { DATA_DIR } from "../config.ts";
 import { ATTACHMENTS_DIR, FILE_MIMES, imageMimeOf, saveNamedAttachment } from "../attachments.ts";
 import { CHAT_ATTACHMENT } from "../cloud-send-chats.ts";
 import { decodeAttachmentAttribute } from "../message-file.ts";
@@ -200,7 +201,9 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     return { bots, threads, arriving: store.bots.filter((bot) => !here(bot.id)).map((bot) => bot.id), leftFor: Object.fromEntries(deps.movedOut.all().map(({ botId, to }) => [botId, to])) };
   }
 
-  const index = startHomeIndex({ link, home: deps.home, ownRows, changed: indexChanged });
+  const index = startHomeIndex({ link, lastListFile: join(DATA_DIR, "home-list.json"), home: deps.home, ownRows, changed: indexChanged });
+  ownerMaps(index.lastRead());
+  for (const [botId, tasks] of hostedMap(index.lastRead())) hostedTasks.set(botId, tasks);
   store.onChange((change) => {
     if (INDEXED_CHANGES.has(change.type)) index.writeOwnRowsSoon();
     if (change.type !== "bot.left") return;

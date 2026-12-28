@@ -136,7 +136,7 @@ describe("the Index on Home", () => {
     await expect.poll(() => shownOn(desktopD), { timeout: 1_000, interval: 50 }).toEqual([own.id, scout.id]);
   }, 60_000);
 
-  it("with Home stopped, keeps every bot listed and working, says the list may be out of date, and refuses a new order", async () => {
+  it("with Home stopped, keeps every bot listed and working, also after its own restart, says the list may be out of date, and refuses a new order", async () => {
     const own = (await chat(desktopD)).bots.find((bot) => bot.name === "Writer")!;
     const live = await openSse(`${desktopD.url}/api/events`);
     await serverA.stop();
@@ -157,7 +157,7 @@ describe("the Index on Home", () => {
       await desktopD.stop();
       await desktopD.start();
       expect((await chat(desktopD)).bots.map((bot) => bot.id)).toContain(own.id);
-      expect(await listed(desktopD, scout.id)).toBeUndefined();
+      expect(await listed(desktopD, scout.id)).toMatchObject({ name: "Ranger" });
     } finally {
       live.close();
       await serverA.start();

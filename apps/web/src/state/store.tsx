@@ -30,7 +30,6 @@ import { forgetClosedTabs } from "./tab-memory"; import { configStatusFromFrame 
 import { isNotificationFeedAction, reduceNotificationFeed, type NotificationFeedAction } from "./notification-feed";
 import type { SaveAnswer } from "@/lib/model-for-all"; import { clearedSettings, clearDeviceOfOwnBot, withSettingsHeld } from "./index-row"; import { withoutOfflineWork } from "./offline-work";
 import { bumpThreadUpdatedAt, mergeTaskStamps, previewOtherThread, rewindThreadUpdatedAt, withTaskSettings } from "./thread-stamps";
-import { botOpensTo, openBot } from "./thread-navigation";
 import { dmOfThread, reduceDm, type DmAction, type OpenedDm } from "./bot-dm";
 import { aboutSideThread, botInThread, reduceWithSideThread, transcriptOwners, type OpenChatsAction, type SideThread } from "./side-thread";
 import { afterSendMotion, releaseSendHold } from "./send-hold"; import { noteSentHere } from "./optimistic-id";
@@ -2301,14 +2300,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return wrapped;
   }, [botPatchQueue]);
   useReadOnArrival(state, dispatch);
-
-  const launched = useRef(false);
-  useEffect(() => {
-    if (!state.hydrated || launched.current) return;
-    launched.current = true;
-    const bot = state.bots.find((candidate) => candidate.id === state.selectedId);
-    if (bot && state.activeView === "chat" && botOpensTo(bot) !== bot.threadId) openBot(dispatch, bot);
-  }, [state.hydrated, state.bots, state.selectedId, state.activeView, dispatch]);
 
   useEffect(() => {
     let alive = true;
