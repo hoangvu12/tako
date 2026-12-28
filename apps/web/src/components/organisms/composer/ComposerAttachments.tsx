@@ -165,7 +165,7 @@ export function ComposerAttachmentStrip({ items, onRemove, onRetry, onDisplayInC
             )}
             <AttachmentGlow lit={lit.ids.has(a.id)} />
             <Pressable data-attachment-action="remove" onClick={() => remove(a.id)} aria-label={t("attach.removeNamed", { name: a.name })}
-              className={cn("absolute end-0.5 top-0.5 flex size-5 items-center justify-center rounded-full bg-ink text-app hover:bg-[color-mix(in_srgb,var(--color-ink),white_12%)]", !a.failed && TILE_REMOVE)}>
+              className={cn("absolute end-0.5 top-0.5 touch:after:absolute touch:after:-inset-1 flex size-5 items-center justify-center rounded-full bg-ink text-app hover:bg-[color-mix(in_srgb,var(--color-ink),white_12%)]", !a.failed && TILE_REMOVE)}>
               <Icon name="close" size={12} />
             </Pressable>
           </div>

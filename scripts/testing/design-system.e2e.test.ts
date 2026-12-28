@@ -95,7 +95,7 @@ async function forceStates(tab: GalleryTab) {
   }
 }
 
-const TAPPED = ["A list of boxes", "Above each other"].map((line) => `[data-line="${line}"] :is(label, [data-table-card] ~ div button)`).join();
+const TAPPED = [...["A list of boxes", "Above each other"].map((line) => `[data-line="${line}"] :is(label, [data-table-card] ~ div button)`), "table[aria-label=Files] button"].join();
 const SAY_WHAT_IS_PRESSED = `document.addEventListener("click", (event) => {
   const control = event.target.closest("button");
   if (!control || !window.__pressed) return;
@@ -118,10 +118,11 @@ const pressedInstead = (at: number) => `(() => {
 
 async function wrongTaps(tab: GalleryTab): Promise<string[]> {
   await tab.request("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await tab.evaluate(`document.body.classList.add("tako-mobile")`);
   await tab.evaluate(SAY_WHAT_IS_PRESSED);
   const wrong: string[] = [];
   const places = await tab.evaluate(`document.querySelectorAll(${JSON.stringify(TAPPED)}).length`);
-  expect(places, "places to tap").toBe(7);
+  expect(places, "places to tap").toBe(10);
   for (let at = 0; at < places; at++) {
     for (const [side, x, y] of await tab.evaluate(edgesOf(at)) as [string, number, number][]) {
       await tab.evaluate(pressedInstead(at));
@@ -131,7 +132,7 @@ async function wrongTaps(tab: GalleryTab): Promise<string[]> {
       if (instead) wrong.push(`${side} of ${instead}`);
     }
   }
-  await tab.evaluate("document.activeElement?.blur()");
+  await tab.evaluate(`document.activeElement?.blur(); document.body.classList.remove("tako-mobile")`);
   await tab.request("Emulation.setTouchEmulationEnabled", { enabled: false });
   return wrong;
 }

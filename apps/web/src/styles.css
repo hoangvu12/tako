@@ -37,7 +37,7 @@
   }
 }
 @media (hover: none), (pointer: coarse) {
-  :is([data-composer-attachment] button, [data-code-plate] button, [data-table-card] button)::after {
+  :is([data-composer-attachment] button:not([data-attachment-action="remove"]), [data-code-plate] button, [data-table-card] button)::after {
     content: "";
     position: absolute;
     left: 50%;

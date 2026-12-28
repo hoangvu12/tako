@@ -51,6 +51,7 @@ import { EmptyAndFailed, RowsAndCards } from "./design-system-rows";
 import { FINGER, Group, Line, type Column } from "./design-system-page";
 import "../../apps/web/src/font-faces.css";
 import "../../apps/web/src/styles.css";
+import "../../apps/web/src/mobile/css/touch-targets.css";
 import "../../apps/web/src/styles/overlays.css";
 import "../../apps/web/src/styles/motion.css";
 
@@ -186,11 +187,13 @@ function IconButtons({ allBusy }: { allBusy: boolean }) {
         </div>
       </Line>
       <Line name="Above each other" nameAtTop><RichTable {...TIMES} name="Trains" card /></Line>
+      <RichTable {...LINKED_FILES} name="Files" card />
     </Group>
   );
 }
 
 const TIMES = { columns: [{ text: "Train" }, { text: "Leaves" }], rows: [["Lisbon", "9:10"], ["Porto", "11:40"], ["Faro", "14:05"]].map((row) => row.map((text) => ({ text }))) };
+const LINKED_FILES = { columns: [{ text: "What" }, { text: "Where" }], rows: [["Pictures", "the folder"], ["Text", "the report"], ["Notes", "the list"]].map(([what, where]) => [{ text: what! }, { text: where!, content: <Pressable className="text-accent underline">{where}</Pressable> }]) };
 
 function TextButtons({ allBusy }: { allBusy: boolean }) {
   return (
