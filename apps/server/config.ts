@@ -428,7 +428,7 @@ export function builtInBrowserOffered(env: NodeJS.ProcessEnv = process.env): boo
   return Boolean(env.TAKO_AGENT_BROWSER_PATH?.trim());
 }
 
-export const oneControlToolEnabled = (cfg: AppConfig): boolean => cfg.features?.oneControlTool === true;
+export const oneControlToolEnabled = (cfg: AppConfig): boolean => advancedFeatureOn(cfg.features, "oneControlTool");
 
 export const browserToolsEnabled = (cfg: AppConfig): boolean => cfg.features?.browser !== false;
 
