@@ -54,7 +54,7 @@ export function FoldingRow({ id, busy, end, className, children, ...hooks }: { i
       aria-busy={busy || undefined}
       className={cn(
         "relative cursor-pointer select-none [--focus-tint:transparent] not-forced-colors:outline-none",
-        "before:pointer-events-none before:absolute before:inset-y-0 before:-inset-x-2 before:rounded-[10px] before:content-[''] hover:before:bg-ink/[0.06] focus:before:bg-ink/[0.06]", className,
+        "before:pointer-events-none before:absolute before:inset-y-0 before:-inset-x-2 before:rounded-field before:content-[''] hover:before:bg-fill focus:before:bg-fill", className,
       )}
     >
       <TreeItemLabel className="contents">{children}</TreeItemLabel>

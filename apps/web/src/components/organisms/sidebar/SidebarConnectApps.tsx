@@ -10,7 +10,7 @@ import type { AppCard, TileArt } from "@/components/atoms/icons/ServiceIcon";
 import { appLogo } from "@/components/organisms/connect-apps/logos";
 import notionMark from "@/assets/notion-mark.svg";
 import { Icon } from "@/components/atoms/icons/Icon";
-import { GROK_HOVER_TINT, SIMPLE_TOP_BUTTON } from "@/components/atoms/SidebarSimpleTop";
+import { GROK_HOVER_TINT, SIMPLE_TOP_BUTTON } from "@/components/organisms/sidebar/SidebarSimpleTop";
 import { ConnectAppsHost, openConnectApps, preloadConnectApps, useConnectApps } from "@/components/organisms/connect-apps";
 
 export type AppFace = Pick<AppCard, "slug" | "label" | "logo" | "domain"> & Pick<TileArt, "image">;

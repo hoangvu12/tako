@@ -8,7 +8,7 @@ import { t } from "@/lib/i18n";
 import type { AppUpdateBridge, AppUpdateState } from "../../../../../desktop/app-update.mjs";
 import { AlertTriangle, Download, RotateCw } from "@/icons";
 import { Pressable } from "@/components/atoms/Pressable";
-import { SIMPLE_TOP_BUTTON } from "@/components/atoms/SidebarSimpleTop";
+import { SIMPLE_TOP_BUTTON } from "@/components/organisms/sidebar/SidebarSimpleTop";
 import { UpdatedDialog } from "@/components/organisms/app-frame/UpdatedDialog";
 import { RELEASES_PAGE } from "../../../../../../packages/shared/release-notes";
 

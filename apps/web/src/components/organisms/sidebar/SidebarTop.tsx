@@ -2,7 +2,7 @@ import { memo } from "react";
 
 import { Pressable } from "@/components/atoms/Pressable";
 import { Icon } from "@/components/atoms/icons/Icon";
-import { PHONE_TOP_BUTTON, SIMPLE_TOP_BUTTON } from "@/components/atoms/SidebarSimpleTop";
+import { PHONE_TOP_BUTTON, SIMPLE_TOP_BUTTON } from "@/components/organisms/sidebar/SidebarSimpleTop";
 import { GlassBar } from "@/components/molecules/GlassScrollFrame";
 import { openCommandPalette } from "@/components/organisms/app-frame/CommandPalette";
 import { Plus } from "@/icons";

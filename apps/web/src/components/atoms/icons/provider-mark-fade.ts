@@ -1,11 +1,16 @@
-import type { InstanceInfo } from "@/state/store";
+import type { ProviderIcon } from "../../../../../../packages/shared/provider-icon";
+
+export interface MarkedProvider {
+  driverKind: string;
+  icon?: ProviderIcon;
+}
 
 export type ProviderMarkTone = "brand" | "mono";
 
 const BRAND_DRIVERS: ReadonlySet<string> = new Set(["claudeAgent", "mistral", "meta", "museCode", "kimiAgent", "qwenAgent", "deepseekAgent", "greenference", "geminiAgent", "groq", "cerebras", "minimax"]);
 const MONO_PRESETS: ReadonlySet<string> = new Set(["openai", "xai", "openrouter"]);
 
-export function providerMarkTone(instance: Pick<InstanceInfo, "driverKind" | "icon">): ProviderMarkTone {
+export function providerMarkTone(instance: MarkedProvider): ProviderMarkTone {
   if (instance.icon?.kind === "custom") return "brand";
   if (instance.icon?.kind === "preset") return MONO_PRESETS.has(instance.icon.preset) ? "mono" : "brand";
   return BRAND_DRIVERS.has(instance.driverKind) ? "brand" : "mono";

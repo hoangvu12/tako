@@ -5,7 +5,7 @@ import type { JsonValue } from "../../../../../../packages/shared/json";
 import { uiAccessibleLabel, uiInputValue, uiString, type UiComponent, type UiScope } from "../../../../../../packages/shared/ui-card";
 import { WIDGET_LIMITS } from "../../../../../../packages/shared/widget";
 import { CheckboxRow } from "@/components/atoms/Checkbox";
-import { NumberField } from "@/components/atoms/NumberField";
+import { NumberField } from "@/components/molecules/NumberField";
 import { RadioGroup, RadioRow } from "@/components/atoms/Radio";
 import { Slider } from "@/components/atoms/Slider";
 import { TextArea } from "@/components/atoms/TextArea";

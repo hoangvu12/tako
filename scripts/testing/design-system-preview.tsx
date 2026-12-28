@@ -12,7 +12,7 @@ import { IconButton, IconLink, type IconButtonLook } from "../../apps/web/src/co
 import { CopyButton, CopyIconButton } from "../../apps/web/src/components/molecules/CopyButton";
 import { Kbd } from "../../apps/web/src/components/atoms/Kbd";
 import { Meter } from "../../apps/web/src/components/atoms/Meter";
-import { NumberField } from "../../apps/web/src/components/atoms/NumberField";
+import { NumberField } from "../../apps/web/src/components/molecules/NumberField";
 import { PasswordField } from "../../apps/web/src/components/atoms/PasswordField";
 import { PickerPill } from "../../apps/web/src/components/atoms/PickerPill";
 import { Pressable } from "../../apps/web/src/components/atoms/Pressable";
@@ -47,8 +47,9 @@ import { botButtonStyle } from "../../apps/web/src/lib/bot-button";
 import { cn } from "../../apps/web/src/lib/cn";
 import { setLocale } from "../../apps/web/src/lib/i18n";
 import { applySkin, SKINS } from "../../apps/web/src/lib/skins";
-import { EmptyAndFailed, RowsAndCards } from "./design-system-rows";
-import { FINGER, Group, Line, type Column } from "./design-system-page";
+import { HelpersOfAPage, PicturesAndIcons } from "./design-system-pictures";
+import { EmptyAndFailed, Pages, RowsAndCards } from "./design-system-rows";
+import { FieldCell, FINGER, Group, Line, type Column } from "./design-system-page";
 import "../../apps/web/src/font-faces.css";
 import "../../apps/web/src/styles.css";
 import "../../apps/web/src/mobile/css/touch-targets.css";
@@ -80,10 +81,6 @@ function StateLine({ name, columns, children }: { name: string; columns: Column[
       ))}
     </Line>
   );
-}
-
-function FieldCell({ caption, children }: { caption: string; children: ReactNode }) {
-  return <div className="flex min-w-0 flex-col gap-1.5"><span className="text-small text-ink-tertiary">{caption}</span>{children}</div>;
 }
 
 const BUTTONS: { look: ButtonLook; name: string; words: string }[] = [
@@ -311,7 +308,7 @@ function Strips() {
       </Line>
       <Line name="Tabs" nameAtTop>
         <Tabs value={tab} onValueChange={setTab} className="flex min-w-0 flex-col gap-2">
-          <TabList label="Beside the chat" tabs={[{ value: "files", label: "Files" }, { value: "computer", label: "Computer" }, { value: "designs", label: "Designs" }]} />
+          <TabList label="Beside the chat" tabs={[{ value: "files", label: "Files", count: 12 }, { value: "computer", label: "Computer" }, { value: "designs", label: "Designs" }]} />
           <TabPanel value="files" className="px-2 text-label text-ink-secondary">12 files from this chat</TabPanel>
           <TabPanel value="computer" className="px-2 text-label text-ink-secondary">Pepper’s computer is asleep</TabPanel>
           <TabPanel value="designs" className="px-2 text-label text-ink-secondary">2 designs from this chat</TabPanel>
@@ -582,7 +579,7 @@ function Notices({ allBusy }: { allBusy: boolean }) {
 }
 
 function Windows() {
-  const [shown, setShown] = useState<"form" | "list" | "question" | null>(null);
+  const [shown, setShown] = useState<"form" | "list" | "page" | "question" | null>(null);
   const [name, setName] = useState("Office");
   const [day, setDay] = useState("Monday");
   const close = () => setShown(null);
@@ -591,6 +588,7 @@ function Windows() {
       <Line name="Open one">
         <Button onClick={() => setShown("form")}>A form</Button>
         <Button onClick={() => setShown("list")}>A list</Button>
+        <Button onClick={() => setShown("page")}>A page</Button>
         <Button onClick={() => setShown("question")}>A question</Button>
       </Line>
       <AnimatePresence>
@@ -605,6 +603,11 @@ function Windows() {
             {["Refund for order 1042", "Opening hours in July", "New price list"].map((chat) => <div key={chat} className="flex h-11 items-center justify-between px-2.5 text-label">{chat}<Button size="row">Bring back</Button></div>)}
           </Dialog>
         )}
+        {shown === "page" && (
+          <Dialog key="page" size="page" title="What changed in Tako" onClose={close} footer={<Button look="primary" onClick={close}>Done</Button>}>
+            <p className="m-0 px-2.5 text-body">Pepper can plan a trip from start to end now, and asks before it books.</p>
+          </Dialog>
+        )}
       </AnimatePresence>
       <ConfirmDialog open={shown === "question"} title="Delete Office?" body="Its 3 bots stop, and their files are gone for good." confirmLabel="Delete Office" onCancel={close} onConfirm={close} />
     </Group>
@@ -616,7 +619,7 @@ const TEXT = [
   ["text-label", "Label", "13"], ["text-small", "Small", "12"], ["text-note", "Note", "11"],
 ] as const;
 const FILLS = [["bg-quiet", "Quiet"], ["bg-fill", "Fill"], ["bg-field", "Field"], ["bg-fill-hover", "Hover"], ["bg-fill-pressed", "Pressed"], ["bg-primary", "Primary"], ["bg-accent-border", "Accent"], ["bg-danger-fill", "Danger"]] as const;
-const CORNERS = [["rounded-square", "Square"], ["rounded-field", "Field"], ["rounded-window", "Window"], ["rounded-card", "Card"], ["rounded-tile", "Tile"], ["rounded-open-card", "Open"], ["rounded-full", "Button"]] as const;
+const CORNERS = [["rounded-square", "Square"], ["rounded-field", "Field"], ["rounded-menu", "Menu"], ["rounded-window", "Window"], ["rounded-card", "Card"], ["rounded-tile", "Tile"], ["rounded-open-card", "Open"], ["rounded-full", "Button"]] as const;
 
 function Tokens() {
   return (
@@ -647,8 +650,11 @@ function Page() {
           <div className="flex min-w-0 flex-col gap-12"><Buttons allBusy={allBusy} /><IconButtons allBusy={allBusy} /><TextButtons allBusy={allBusy} /><PressedRows /><Marks /></div>
           <div className="flex min-w-0 flex-col gap-12"><Choices /><Strips /><Fields /><CardFields /><Amounts /></div>
         </div>
+        <PicturesAndIcons />
         <RowsAndCards />
+        <Pages />
         <EmptyAndFailed />
+        <HelpersOfAPage />
         <Notices allBusy={allBusy} />
         <Popups />
         <Windows />

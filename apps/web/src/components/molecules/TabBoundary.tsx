@@ -17,7 +17,7 @@ export class TabBoundary extends Component<{ name: string; children: ReactNode }
     if (!this.state.error) return <Fragment key={this.state.attempt}>{this.props.children}</Fragment>;
     return (
       <div role="alert" data-panel-tab-failed="" className="flex min-h-7 items-center gap-2 px-1 pt-1">
-        <span className="min-w-0 flex-1 text-[12px] leading-4 text-ink/[0.68]">{t("computer.problem.failed", { name: this.props.name })}</span>
+        <span className="min-w-0 flex-1 text-small text-ink/[0.68]">{t("computer.problem.failed", { name: this.props.name })}</span>
         <Button size="row" data-panel-action="retry-tab"
           onClick={() => this.setState(({ attempt }) => ({ error: null, attempt: attempt + 1 }))}>
           {t("botPanel.ui.commonTryAgain")}

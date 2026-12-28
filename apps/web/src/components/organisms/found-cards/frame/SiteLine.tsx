@@ -1,6 +1,6 @@
 import { cn } from "@/lib/cn";
 import { siteOf } from "../../../../../../../packages/shared/cards/card";
-import { SiteIcon } from "@/components/atoms/icons/SiteIcon";
+import { SiteIcon } from "@/components/organisms/found-cards/SiteIcon";
 
 export function SiteLine({ name, url, className }: { name: string; url: string; className?: string }) {
   return (

@@ -122,6 +122,18 @@ describe("what a chat started that still runs", () => {
     await vi.waitFor(() => expect(pill()).toBeNull(), { timeout: 3000 });
   });
 
+  it("leaves the focus in the message box when a tab is tapped, so a phone's keyboard stays open", () => {
+    const messageBox = document.createElement("textarea");
+    host.before(messageBox);
+    show(fleet([], JOBS));
+    openPill();
+    messageBox.focus();
+    click(host.querySelector('[data-started-work] [data-started-tab="commands"]')!.closest('[role="tab"]'));
+    expect(commands()).toContain("dev server: running");
+    expect(document.activeElement).toBe(messageBox);
+    messageBox.remove();
+  });
+
   it("keeps what has ended behind a button that counts it, and hides it again", async () => {
     show(fleet());
     openPill();

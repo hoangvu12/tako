@@ -16,7 +16,7 @@ import { CopyRow, ItemRow, NavRow, NoteRow, fieldRowCls } from "@/components/mol
 import { FormDialog } from "@/components/molecules/FormDialog";
 import { SheetPane } from "@/components/molecules/SheetPane";
 import { useSubPage } from "@/components/molecules/sub-page";
-import { fieldLabelCls } from "@/components/molecules/GrokDialog";
+import { FIELD_LABEL } from "@/components/atoms/field-look";
 import { SteadyLabel } from "@/components/atoms/SteadyLabel";
 import { stateLine } from "@/components/organisms/bot-panel/chat-app-state";
 import { NotRefreshed } from "@/components/molecules/LoadFailed";
@@ -203,5 +203,5 @@ function KeyField({ app, value, onChange, labelled = false }: { app: MessengerPl
       value={value} onValueChange={onChange} className={labelled ? undefined : "flex-1"} />
   );
   if (!labelled) return field;
-  return <div className="flex flex-col gap-1"><label htmlFor={id} className={fieldLabelCls}>{t("chatApps.key")}</label>{field}</div>;
+  return <div className="flex flex-col gap-1"><label htmlFor={id} className={FIELD_LABEL}>{t("chatApps.key")}</label>{field}</div>;
 }

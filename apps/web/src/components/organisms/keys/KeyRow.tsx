@@ -7,7 +7,7 @@ import { Spinner } from "@/components/atoms/Spinner";
 import { Button } from "@/components/atoms/Button";
 import { KeptVersions } from "@/components/organisms/settings/KeptRows";
 import { FormDialog } from "@/components/molecules/FormDialog";
-import { fieldLabelCls } from "@/components/molecules/GrokDialog";
+import { FIELD_LABEL } from "@/components/atoms/field-look";
 import { keyedInAllModels, type KeyId } from "./key-catalog";
 import { KeyEngineMissing, useKeyEngine } from "./KeyEngineMissing";
 import { KeyInput } from "./KeyInput";
@@ -50,7 +50,7 @@ function KeyWindow({ editing, onClose, children }: { editing: KeyEditing; onClos
           </div>
         )}
         <div className="flex flex-col gap-1">
-          <label htmlFor={fieldId} className={fieldLabelCls}>{replacing ? t("keys.row.newKey") : label}</label>
+          <label htmlFor={fieldId} className={FIELD_LABEL}>{replacing ? t("keys.row.newKey") : label}</label>
           <KeyInput editing={editing} inWindowAs={fieldId} />
         </div>
         <KeyMessages editing={editing} className="px-2.5">

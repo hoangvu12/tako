@@ -18,7 +18,7 @@ import { BotAvatar } from "@/components/atoms/Avatar";
 import { Button } from "@/components/atoms/Button";
 import { appLogo } from "@/components/organisms/connect-apps/logos";
 import { Icon } from "@/components/atoms/icons/Icon";
-import { RevealedText } from "@/components/molecules/RevealedText";
+import { RevealedText } from "@/components/organisms/message-cards/RevealedText";
 import { RuleToBeSaved, useRuleOffer } from "./PermissionCard";
 import { sendOutcome } from "./ReviewCards";
 import { ServiceTile } from "@/components/atoms/icons/ServiceIcon";

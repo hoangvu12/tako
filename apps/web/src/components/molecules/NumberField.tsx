@@ -2,8 +2,8 @@ import { NumberInput, NumberInputControl, NumberInputDecrement, NumberInputGroup
 import { Minus, Plus } from "@/icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { FIELD_WORDS, fieldBox } from "./field-look";
-import { IconButton } from "./IconButton";
+import { FIELD_WORDS, fieldBox } from "@/components/atoms/field-look";
+import { IconButton } from "@/components/atoms/IconButton";
 
 export function NumberField({ label, value, onValueChange, min, max, step, disabled }: {
   label: string;

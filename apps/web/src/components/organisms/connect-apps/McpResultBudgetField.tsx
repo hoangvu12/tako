@@ -1,7 +1,7 @@
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { TextField } from "@/components/atoms/TextField";
-import { fieldLabelCls } from "@/components/molecules/GrokDialog";
+import { FIELD_LABEL } from "@/components/atoms/field-look";
 import type { LocaleKey } from "@/locales";
 
 export interface McpMessage {
@@ -46,7 +46,7 @@ export function withResultBudget<E extends { ok: false; error: McpMessage }>(
 export function McpResultBudgetField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   return (
     <label className="block">
-      <span className={cn(fieldLabelCls, "block")}>{t("mcp.field.resultBudget")}</span>
+      <span className={cn(FIELD_LABEL, "block")}>{t("mcp.field.resultBudget")}</span>
       <TextField value={value} onValueChange={onChange} inputMode="numeric" placeholder="8000" className="mt-1" />
       <span className="mt-1 block px-2.5 drawer:px-4 text-small text-ink-secondary">{t("mcp.resultBudgetHint")}</span>
     </label>

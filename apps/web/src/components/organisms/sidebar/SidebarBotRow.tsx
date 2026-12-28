@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useState } from "react";
 
 import { MenuContextTrigger, MenuTrigger } from "@/components/molecules/Menu";
-import { RenameField } from "@/components/molecules/RenameTitle";
+import { RenameField } from "@/components/organisms/sidebar/RenameTitle";
 import { OnCallMark, useBotOnCall } from "@/components/organisms/voice/call/places";
 import { Loader2, MoreHorizontal } from "@/icons";
 import { cn } from "@/lib/cn";

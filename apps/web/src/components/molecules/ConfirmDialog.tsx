@@ -7,7 +7,6 @@ import { useOff } from "@/components/atoms/off";
 import { useOffReason } from "./StaysOff";
 import { t } from "@/lib/i18n";
 import { plainDialogText, systemDialogs } from "@/lib/system-dialog";
-import type { Bot } from "@/state/store";
 import { Window, WindowPresence } from "./Window";
 import { DRAWER_ACTIONS } from "./drawer-look";
 import { cn } from "@/lib/cn";
@@ -25,7 +24,7 @@ export interface ConfirmDialogProps {
   onConfirm: () => void;
   alternative?: { label: string; onClick: () => void };
   pending?: boolean;
-  offWithDeviceOf?: Pick<Bot, "device" | "deviceOffline">;
+  offWithDeviceOf?: { device?: { name: string }; deviceOffline?: boolean };
   art?: ReactNode;
   onClosed?: () => void;
 }

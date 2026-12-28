@@ -28,7 +28,7 @@ import { TabList, TabPanel, Tabs } from "@/components/atoms/Tabs";
 import { TextButton } from "@/components/atoms/TextButton";
 import { Button } from "@/components/atoms/Button";
 import { EventRow } from "@/components/organisms/chat/EventRow";
-import { ExpandableText } from "@/components/molecules/ExpandableText";
+import { ExpandableText } from "@/components/organisms/message-cards/ExpandableText";
 import { GROK_BOT_FILLS } from "@/lib/user-bubble-tone";
 import type { TakoColor } from "@/lib/mascot";
 

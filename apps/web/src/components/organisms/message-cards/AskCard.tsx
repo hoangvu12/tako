@@ -10,7 +10,7 @@ import { Spinner } from "@/components/atoms/Spinner";
 import { Pressable } from "@/components/atoms/Pressable";
 import { IconButton } from "@/components/atoms/IconButton";
 import { BareTextArea } from "@/components/atoms/BareField";
-import { HiddenCharactersNote, RevealedText } from "@/components/molecules/RevealedText";
+import { HiddenCharactersNote, RevealedText } from "@/components/organisms/message-cards/RevealedText";
 
 export type Asker = Pick<Bot, "name" | "color"> & Partial<Pick<Bot, "avatarUrl" | "avatarCrop" | "avatarZoom" | "avatarFocusX" | "avatarFocusY" | "look" | "mascotFaceColor">>;
 

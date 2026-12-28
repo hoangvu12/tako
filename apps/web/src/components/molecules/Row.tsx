@@ -196,7 +196,7 @@ export function CopyRow({ title, text, copyLabel, multiline = false, ...rest }: 
     <div {...rest} data-copy-row={rest["data-copy-row"] ?? ""} className={rowCls}>
       <div className="min-w-0 flex-1">
         <div data-row-title="" className={rowTitleCls}>{title}</div>
-        <code data-copy-text="" className={cn("block font-mono text-[12px] leading-4 text-ink-secondary select-all", multiline ? "overflow-x-auto whitespace-pre" : "truncate")}>{text}</code>
+        <code data-copy-text="" className={cn("block font-mono text-small text-ink-secondary select-all", multiline ? "overflow-x-auto whitespace-pre" : "truncate")}>{text}</code>
       </div>
       <IconButton label={label} size="row" square onClick={copy} className="-me-[7.5px] touch:-me-1.5">
         {state === "copied" ? <Check size={14} /> : <Copy size={14} />}

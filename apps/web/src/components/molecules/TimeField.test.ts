@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { parseTypedTime } from "./RoutineForm";
+import { parseTypedTime } from "./TimeField";
 
 describe("typed routine times", () => {
   it.each([

@@ -17,7 +17,7 @@ import { useServerKeyCheck } from "@/components/organisms/keys/key-save";
 import { askConfirm } from "@/components/molecules/ConfirmDialog";
 import { fieldRowCls, ItemRow, rowCls, rowHintCls } from "@/components/molecules/Row";
 import { Dropdown } from "@/components/molecules/Dropdown";
-import { fieldLabelCls } from "@/components/molecules/GrokDialog";
+import { FIELD_LABEL } from "@/components/atoms/field-look";
 import { friendlyError } from "@/lib/plain-error";
 
 export function modelIds(text: string): string[] {
@@ -203,7 +203,7 @@ export function LmStudioServer() {
       <p className="px-2.5 text-small text-ink-secondary">{t("lmStudio.desc")}</p>
       <div className="mt-2 flex flex-col gap-1.5">
         <label className="flex flex-col gap-1">
-          <span className={fieldLabelCls}>{t("lmStudio.port")}</span>
+          <span className={FIELD_LABEL}>{t("lmStudio.port")}</span>
           <TextField
             inputMode="numeric"
             value={port}

@@ -15,6 +15,12 @@ describe("controls come from the atoms", () => {
     expect(handWritten(`/* <button> */\n// <input>\n<Button /> <ButtonRow /> <a href="https://example.com/<select">x</a>`)).toEqual({ control: 1 });
   });
 
+  it("leaves out what looks for a control, and a file picker only where it is hidden", () => {
+    expect(handWritten(`target.closest('[role="menu"], button[role="tab"]')`)).toEqual({});
+    expect(handWritten(`<input ref={picker} type="file" hidden /> <input\n type="file"\n className="hidden"\n/> <div role="tab" />`)).toEqual({ popup: 1 }); // test-pattern-allowed: the sample the rule is tried on
+    expect(handWritten(`<input type="file" aria-label="Photo" /> <input type="file" /> <input type="time" hidden />`)).toEqual({ control: 3 });
+  });
+
   it("names a file that grew and leaves one that shrank alone", () => {
     expect(grown({ "a.tsx": { control: 3 }, "b.tsx": { control: 1 } }, { "a.tsx": { control: 2 }, "b.tsx": { control: 4 } })).toEqual(["a.tsx: 3 × hand-written control, 2 allowed"]);
   });

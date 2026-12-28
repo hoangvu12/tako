@@ -52,7 +52,6 @@ describe.skipIf(process.platform === "win32")("a push from a worktree without pa
       "a.tsx": "export const a = 1;\n",
       "scripts/server-data/not-moved.json": '{"reads":["a.tsx","b.tsx"]}',
       "scripts/server-data/rule.ts": 'export const REVIEWED = { "a stream": ["stream.ts"] };',
-      "scripts/design-system/reaches-up.json": '{"parts":["atoms/a.tsx"]}',
       "scripts/testing/hand-written-controls.json": '{"a.tsx":{"control":2},"b.tsx":{"popup":1}}',
     });
     git("push", "-q", "server", "HEAD:refs/heads/main");
@@ -73,7 +72,6 @@ describe.skipIf(process.platform === "win32")("a push from a worktree without pa
     ["a new file over its size", { "apps/server/big.ts": "\n".repeat(1001) }, "apps/server/big.ts is 1001 lines"],
     ["hashes recorded before a release", { [`${LOCALES}/source-hashes.json`]: `{"version":1,"locales":{"de":{"server.hi":"${HASH_OF_HELLO}"}}}` }, "recorded at a release only"],
     ["a page put back among those that ask by themselves", { "scripts/server-data/not-moved.json": '{"reads":["a.tsx","b.tsx","moved.tsx"]}' }, "moved.tsx was not on the list of reads"],
-    ["an atom that newly reads the page state", { "scripts/design-system/reaches-up.json": '{"parts":["atoms/a.tsx","atoms/new.tsx"]}' }, "atoms/new.tsx was not on the list"],
     ["one more hand-written button", { "scripts/testing/hand-written-controls.json": '{"a.tsx":{"control":2},"b.tsx":{"popup":1},"c.tsx":{"control":1}}' }, "hand-written controls only gets shorter"],
   ])("is refused for %s", (_, files, reason) => {
     const pushed = push(files);

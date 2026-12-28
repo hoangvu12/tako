@@ -1,14 +1,11 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { afterAll, expect, it } from "vite-plus/test";
 
 import repo from "../../vite.config.ts";
 import { refusedFiles } from "../testing/refused-files.ts";
-import { REACHES_UP, UPWARD_IMPORTS } from "./rule.ts";
 
-const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const scratch = mkdtempSync(join(tmpdir(), "design-system-rule-"));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
@@ -17,12 +14,6 @@ function configFile(name: string, config: object) {
   writeFileSync(file, JSON.stringify(config));
   return file;
 }
-
-it("a part that no longer reaches up leaves the list", () => {
-  const reachesUp = configFile("reaches-up.json", { categories: { correctness: "off" }, rules: { "no-restricted-imports": ["error", { patterns: [UPWARD_IMPORTS] }] } });
-  const reaching = refusedFiles(reachesUp, ROOT, ["apps/web/src/components/atoms", "apps/web/src/components/molecules"]);
-  expect(REACHES_UP.filter((file) => !reaching.has(file))).toEqual([]);
-});
 
 it("UI SDK stays inside atoms and molecules, and those know no organism and no page state", () => {
   const files: Record<string, string> = {

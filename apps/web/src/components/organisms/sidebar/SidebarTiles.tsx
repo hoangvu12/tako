@@ -2,7 +2,7 @@ import { memo, useState, type KeyboardEvent } from "react";
 
 import { BotAvatar } from "@/components/atoms/Avatar";
 import { MenuContextTrigger } from "@/components/molecules/Menu";
-import { RenameTitle } from "@/components/molecules/RenameTitle";
+import { RenameTitle } from "@/components/organisms/sidebar/RenameTitle";
 import { OnCallMark, useBotOnCall } from "@/components/organisms/voice/call/places";
 import { Loader2 } from "@/icons";
 import { busyOnRow } from "@/lib/bot-row";

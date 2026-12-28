@@ -3,9 +3,8 @@ import { cn } from "@/lib/cn";
 import { Server } from "@/icons";
 import { HermesMark } from "./HermesMark";
 import { CursorMark } from "./CursorMark";
-import type { InstanceInfo } from "@/state/store";
 import type { ProviderIconPreset } from "../../../../../../packages/shared/provider-icon";
-import { FADED_PROVIDER_MARK, providerMarkTone } from "./provider-mark-fade";
+import { FADED_PROVIDER_MARK, providerMarkTone, type MarkedProvider } from "./provider-mark-fade";
 
 export { HermesMark, CursorMark };
 
@@ -279,7 +278,7 @@ export function PresetProviderMark({ preset, size = 16, className }: IconProps &
 }
 
 export function InstanceProviderMark({ instance, size = 16, className, subtle = false }: IconProps & {
-  instance: Pick<InstanceInfo, "driverKind" | "icon"> & { displayName?: string };
+  instance: MarkedProvider & { displayName?: string };
   subtle?: boolean;
 }) {
   if (subtle) {

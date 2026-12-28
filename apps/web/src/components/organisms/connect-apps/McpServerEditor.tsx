@@ -8,7 +8,7 @@ import { SegmentedControl } from "@/components/atoms/SegmentedControl";
 import { TextArea } from "@/components/atoms/TextArea";
 import { TextButton } from "@/components/atoms/TextButton";
 import { TextField } from "@/components/atoms/TextField";
-import { fieldLabelCls } from "@/components/molecules/GrokDialog";
+import { FIELD_LABEL } from "@/components/atoms/field-look";
 import { t } from "@/lib/i18n";
 import { readMcpPaste, type McpPasteError } from "@/lib/mcp-paste";
 
@@ -22,7 +22,7 @@ export interface McpServerSubmission {
   body: Record<string, unknown>;
 }
 
-const LABEL = cn(fieldLabelCls, "block");
+const LABEL = cn(FIELD_LABEL, "block");
 const NOTE = "mt-1 block px-2.5 drawer:px-4 text-small text-ink-secondary";
 const MISSING = "mt-1 block px-2.5 drawer:px-4 text-small text-warning";
 

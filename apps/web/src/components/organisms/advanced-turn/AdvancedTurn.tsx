@@ -11,7 +11,7 @@ import { TextButton } from "@/components/atoms/TextButton";
 import { Pressable } from "@/components/atoms/Pressable";
 import { ChatBusyContext } from "@/components/organisms/chat/MessageActions";
 import { TraceDialog } from "@/components/organisms/app-frame/lazy-screens";
-import { Collapse } from "@/components/molecules/Collapse";
+import { Collapse } from "@/components/organisms/advanced-turn/Collapse";
 import { LineStats } from "./ToolCallBody";
 import { ToolCallRow } from "./ToolCallRow";
 import "./advanced.css";

@@ -15,7 +15,7 @@ import { TextField } from "@/components/atoms/TextField";
 import { FormDialog, FormField } from "@/components/molecules/FormDialog";
 import { ItemRow, NavRow, NoteRow } from "@/components/molecules/Row";
 import { MissingDevicesRow } from "@/components/molecules/MissingDevicesLine";
-import { fieldLabelCls } from "@/components/molecules/GrokDialog";
+import { FIELD_LABEL } from "@/components/atoms/field-look";
 import { RowSection, Rows } from "@/components/molecules/RowGroup";
 import { Laptop, Plus } from "@/icons";
 import { NotRefreshed, UntilLoaded } from "@/components/molecules/LoadFailed";
@@ -29,7 +29,7 @@ function SecretField({ label, ...field }: { label: string } & Pick<PasswordField
   const id = useId();
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className={fieldLabelCls}>{label}</label>
+      <label htmlFor={id} className={FIELD_LABEL}>{label}</label>
       <PasswordField id={id} autoComplete="off" {...field} />
     </div>
   );
@@ -104,7 +104,7 @@ export function ComputersGroup() {
             canSave={Boolean(adding.name.trim() && adding.address.trim() && adding.secret.trim())} onSave={add} onClose={() => open({})}>
             <FormField label={t("settings.computers.name")}><TextField autoFocus maxLength={60} {...field("name")} /></FormField>
             <div className="flex flex-col gap-1">
-              <span className={fieldLabelCls}>{t("settings.computers.login")}</span>
+              <span className={FIELD_LABEL}>{t("settings.computers.login")}</span>
               <SegmentedControl label={t("settings.computers.login")} value={adding.login ?? "key"} disabled={busy} className="self-start"
                 onValueChange={(login) => setAdding({ ...adding, login, secret: "" })} options={LOGINS.map((value) => ({ value, label: t(LOGIN_LABEL[value]) }))} />
             </div>

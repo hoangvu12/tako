@@ -1,6 +1,6 @@
 import { defineConfig, mergeConfig } from "vite-plus";
 import web from "./apps/web/vite.config.ts";
-import { PARTS, REACHES_UP, UI_SDK_IMPORTS, UPWARD_IMPORTS } from "./scripts/design-system/rule.ts";
+import { PARTS, UI_SDK_IMPORTS, UPWARD_IMPORTS } from "./scripts/design-system/rule.ts";
 import { DATA_LAYER, LAYER_INSIDES, NOT_MOVED, RAW_GLOBALS, RAW_IMPORTS, RAW_PROPERTIES, REVIEWED } from "./scripts/server-data/rule.ts";
 
 const PAGE_CODE = ["apps/web/src/**", "apps/mobile/src/**"];
@@ -56,12 +56,8 @@ export default mergeConfig(web, defineConfig({
         },
       },
       {
-        files: [...REACHES_UP],
-        rules: { "no-restricted-imports": ["error", { patterns: [phoneImports, LAYER_INSIDES, ...RAW_IMPORTS] }] },
-      },
-      {
         files: PARTS,
-        excludeFiles: [...PAGE_TESTS, ...REACHES_UP],
+        excludeFiles: PAGE_TESTS,
         rules: { "no-restricted-imports": ["error", { patterns: [phoneImports, LAYER_INSIDES, UPWARD_IMPORTS, ...RAW_IMPORTS] }] },
       },
     ],

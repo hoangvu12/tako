@@ -22,6 +22,10 @@ export function Group({ title, columns, children }: { title: string; columns?: C
   );
 }
 
+export function FieldCell({ caption, children }: { caption: string; children: ReactNode }) {
+  return <div className="flex min-w-0 flex-col gap-1.5"><span className="text-small text-ink-tertiary">{caption}</span>{children}</div>;
+}
+
 export function Line({ name, children, className, nameAtTop }: { name: string; children: ReactNode; className?: string; nameAtTop?: boolean }) {
   return (
     <div className="grid grid-cols-1 gap-x-0 gap-y-2 md:grid-cols-[120px_1fr] md:items-center">

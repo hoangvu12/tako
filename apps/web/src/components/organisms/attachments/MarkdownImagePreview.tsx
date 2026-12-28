@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/atoms/Button";
-import { ImageLoading } from "@/components/atoms/ImageLoading";
+import { ImageLoading } from "@/components/organisms/attachments/ImageLoading";
 import { ImageOff } from "@/icons";
 import { canonicalDownloadFilename } from "@/lib/download-filename";
 import { t } from "@/lib/i18n";

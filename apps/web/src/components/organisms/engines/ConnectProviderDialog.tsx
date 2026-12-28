@@ -20,7 +20,7 @@ import { engineReady } from "./EngineLibrary";
 import { connectsInApp } from "@/components/organisms/onboarding/connect-stages";
 import { aiTiles, type AiTileId } from "@/components/organisms/onboarding/funnel";
 import { ConnectPanel, useConnectFlow } from "./SignInPill";
-import { fieldLabelCls } from "@/components/molecules/GrokDialog";
+import { FIELD_LABEL } from "@/components/atoms/field-look";
 
 const SIGN_IN_TILE: Partial<Record<string, AiTileId>> = { anthropic: "claude", openai: "chatgpt", google: "antigravity", xai: "grok" };
 
@@ -168,7 +168,7 @@ export function ConnectProviderDialog({ provider, place, model, onClose }: {
       )}
       {needsKey && (
         <div className="flex flex-col gap-1">
-          <label htmlFor={keyField} className={fieldLabelCls}>{t("models.connect.key")}</label>
+          <label htmlFor={keyField} className={FIELD_LABEL}>{t("models.connect.key")}</label>
           <PasswordField id={keyField} data-connect-key value={key} onValueChange={(next) => { setKey(next); dropCheck(); }} showLabel={t("keys.row.show")}
             onPaste={(event) => {
               const pasted = cleanKey(event.clipboardData.getData("text"));

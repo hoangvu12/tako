@@ -10,7 +10,7 @@ import { moneyText } from "../../../../../../../packages/shared/cards/read";
 import { Pressable } from "@/components/atoms/Pressable";
 import { Photo } from "@/components/organisms/found-cards/frame/Photo";
 import { BOX_SURFACE, CardRoot, HAIRLINE, TILE_SURFACE } from "@/components/organisms/found-cards/frame/Shell";
-import { SiteIcon } from "@/components/atoms/icons/SiteIcon";
+import { SiteIcon } from "@/components/organisms/found-cards/SiteIcon";
 import { Strip } from "@/components/organisms/found-cards/frame/Strip";
 import type { CardProps } from "@/components/organisms/found-cards/view";
 import { ROWS, TILE, type LinksLayout } from "./size";

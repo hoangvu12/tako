@@ -39,7 +39,7 @@ rule that guards correctness; fix the code.
 | A place a person opens a second time shows what it showed before without asking the server again, and no control moves when an answer comes | `scripts/testing/open-twice.e2e.test.ts` |
 | The list of places that still ask again or move, `scripts/testing/open-twice/open-gaps.json`, only gets shorter | `scripts/testing/open-twice/open-gaps.test.ts` |
 | `@ui-sdk/*` is imported only in `apps/web/src/components/atoms/` and `molecules/` | `no-restricted-imports` in `vite.config.ts`; `scripts/design-system/rule.test.ts` |
-| An atom or molecule imports no organism and nothing from `state/`; the parts that still do, `scripts/design-system/reaches-up.json`, only get fewer | `no-restricted-imports` in `vite.config.ts`; `scripts/design-system/rule.test.ts`; `scripts/guards.mjs` against the merge base |
+| An atom or molecule imports no organism and nothing from `state/` | `no-restricted-imports` in `vite.config.ts`; `scripts/design-system/rule.test.ts` |
 | No hand-written button, field, popup, tab or switch: the list of those left, `scripts/testing/hand-written-controls.json`, only gets shorter, and a screen places an atom but never restyles it | `scripts/testing/hand-written-controls.test.ts`; `apps/web/src/components/atoms.guard.test.ts`; `scripts/guards.mjs` against the merge base |
 | A name the app had before Tako stands only where `ALLOWED` in `scripts/old-names.mjs` says why (a licence, history, another project's address) | `scripts/testing/old-names.test.ts` |
 

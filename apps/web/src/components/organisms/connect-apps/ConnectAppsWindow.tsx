@@ -34,9 +34,9 @@ import { useApps } from "./use-apps";
 import { useConnectAppsNav } from "./use-nav";
 import { useConnectAppsPhoneBar } from "./use-phone-bar";
 import { AppsRail, BesideConnected, formatCount, Group, AppSearch, listedNames, UncheckedList } from "./window-parts";
-import { ScrollThumb } from "@/components/atoms/ScrollThumb";
+import { ScrollThumb } from "@/components/organisms/connect-apps/ScrollThumb";
 import { say } from "@/components/molecules/Toasts";
-import { WindowedRows } from "@/components/molecules/WindowedRows";
+import { WindowedRows } from "@/components/organisms/connect-apps/WindowedRows";
 import "./connect-apps.css";
 
 const WINDOWED_ROWS_MIN = 40;

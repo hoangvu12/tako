@@ -47,7 +47,7 @@ export function PhotoStep({ picture, framing, onFrame, problem }: ProfilePhoto &
           label={t("settings.profile.avatar.zoom")} valueText={(zoom) => `${Math.round(zoom * 100)}%`} className="flex-1" />
         <IconButton size="tight" label={t("mermaid.zoomIn")} disabled={framing.zoom >= AVATAR_ZOOM_MAX} onClick={() => zoomBy(ZOOM_BUTTON_STEP)}><Plus size={16} /></IconButton>
       </div>
-      <p role={problem ? "alert" : undefined} className={cn("m-0 text-center text-[12px] leading-4", problem ? "text-danger" : "text-ink-secondary")}>{t(problem ?? "settings.profile.avatar.dragHint")}</p>
+      <p role={problem ? "alert" : undefined} className={cn("m-0 text-center text-small", problem ? "text-danger" : "text-ink-secondary")}>{t(problem ?? "settings.profile.avatar.dragHint")}</p>
     </div>
   );
 }

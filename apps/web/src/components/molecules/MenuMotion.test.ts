@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-// No DOM here: state is held by call order, layout effects run after each render when their deps change, and a state
-// change renders again.
 const react = vi.hoisted(() => {
   const slots: unknown[] = [];
   const effects: Array<{ deps: unknown[]; cleanup: void | (() => void) }> = [];

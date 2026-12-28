@@ -98,8 +98,6 @@ describe("BotAvatar's two avatar outcomes", () => {
 });
 
 describe("resolveBotAvatarOutcome", () => {
-  // imageFailed is set by the <img>'s onError, which renderToStaticMarkup never fires, so the decision is a pure
-  // function.
   it("falls back to the gradient mascot for an image that failed to load", () => {
     expect(
       resolveBotAvatarOutcome({ avatarCrop: "circle", hasUrl: true, imageFailed: true }),

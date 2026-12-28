@@ -6,7 +6,7 @@ import { routineTime, type PendingTeamImport } from "@/lib/team-import";
 import type { GrokReview } from "../../../../../../packages/shared/grok-marketplace";
 import type { PackageDocument } from "../../../../../../packages/shared/package-format";
 import { TextButton } from "@/components/atoms/TextButton";
-import { TimeField } from "@/components/molecules/RoutineForm";
+import { TimeField } from "@/components/molecules/TimeField";
 import { ImportNote } from "./import-parts";
 
 export function GrokImportDetails({ pending, grok, retimed, onTime, onOpen }: {

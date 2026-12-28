@@ -4,7 +4,7 @@ import { t } from "@/lib/i18n";
 import type { Airport, FlightOffer, Segment } from "../../../../../../../packages/shared/cards/flights";
 import { minutesBetween } from "../../../../../../../packages/shared/cards/travel";
 import { siteOf } from "../../../../../../../packages/shared/cards/card";
-import { SiteIcon } from "@/components/atoms/icons/SiteIcon";
+import { SiteIcon } from "@/components/organisms/found-cards/SiteIcon";
 import { clockTime, weekDay } from "@/components/organisms/found-cards/travel/when";
 import { HAIRLINE } from "@/components/organisms/found-cards/frame/Shell";
 

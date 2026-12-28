@@ -7,7 +7,7 @@ import { t } from "@/lib/i18n";
 import { LoginBotPicker, LoginChoices } from "./LoginForm";
 import type { SavedSecretSummary } from "../../../../../../packages/shared/saved-secrets";
 import { Dialog } from "@/components/molecules/Dialog";
-import { fieldLabelCls } from "@/components/molecules/GrokDialog";
+import { FIELD_LABEL } from "@/components/atoms/field-look";
 import { DRAWER_STUCK_ACTIONS } from "@/components/molecules/drawer-look";
 import { Dropdown } from "@/components/molecules/Dropdown";
 import { cn } from "@/lib/cn";
@@ -90,11 +90,11 @@ export function VaultCopyDialog({
     <Dialog data-panel-modal="vault-copy" title={t("settings.vault.copyTitle")} description={t("settings.vault.copyHint")} onClose={onClose}>
       <div className="flex flex-col gap-4" data-vault-copy-dialog="">
         <div className="flex flex-col gap-1.5">
-          <span className={fieldLabelCls}>{t("settings.vault.copyWhere")}</span>
+          <span className={FIELD_LABEL}>{t("settings.vault.copyWhere")}</span>
           <Dropdown look="field" label={t("settings.vault.copyWhere")} value={dest} options={places.map(({ key, label }) => ({ value: key, label }))} onValueChange={setDest} disabled={busy || !!done} data-vault-copy-dest="" />
         </div>
         <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0" disabled={busy || !!done} data-vault-copy-items="">
-          <legend className={cn(fieldLabelCls, "mb-1")}>{t("settings.vault.copyItems")}</legend>
+          <legend className={cn(FIELD_LABEL, "mb-1")}>{t("settings.vault.copyItems")}</legend>
           <div className={cn("flex flex-col gap-1.5 touch:gap-0", logins.length + secrets.length > 7 && "max-h-56 overflow-y-auto")}>
             {logins.map((login) => (
               <ChoiceLabel key={login.id} className="px-2.5" box={<Checkbox disabled={busy || !!done} checked={pickedLogins.has(login.id)} onCheckedChange={(isPicked) => setPickedLogins(toggle(pickedLogins, login.id, isPicked))} />}>

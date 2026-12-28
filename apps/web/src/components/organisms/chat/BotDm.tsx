@@ -19,7 +19,7 @@ import { collectMessageFiles, splitMessageAttachments } from "@/components/organ
 import { BotAvatar } from "@/components/atoms/Avatar";
 import { needsStamp, SIMPLE_BOT_BUBBLE, SIMPLE_BUBBLE_MAX, SIMPLE_USER_BUBBLE } from "./chat-bubble";
 import { ChatMarkdown } from "./ChatMarkdown";
-import { DaySeparator } from "@/components/molecules/DaySeparator";
+import { DaySeparator } from "@/components/organisms/chat/DaySeparator";
 import { DocumentCard } from "@/components/organisms/documents/DocumentCard";
 import { EventRow, LINE_ACTION } from "./EventRow";
 import { OnBotDevice } from "@/components/organisms/app-frame/OnBotDevice";

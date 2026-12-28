@@ -13,7 +13,7 @@ import { AccountRow, AddRow, Note } from "./detail-kit";
 import { Button } from "@/components/atoms/Button";
 import { PasswordField } from "@/components/atoms/PasswordField";
 import { TextField } from "@/components/atoms/TextField";
-import { StepGuide, type GuideStep } from "@/components/molecules/StepGuide";
+import { StepGuide, type GuideStep } from "./StepGuide";
 import type { TokenApps } from "./use-token-apps";
 import { Group } from "./window-parts";
 

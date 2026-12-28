@@ -11,11 +11,11 @@ export function NoticeCard({ titleId, icon: Icon, title, onDismiss, notice, chil
 }) {
   return <aside aria-labelledby={titleId} data-notice={notice} onKeyDown={event => {
     if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); onDismiss(); }
-  }} className="fixed bottom-4 left-[calc(var(--rail-beside,0px)_+_1rem)] z-40 max-h-[calc(100dvh-32px)] w-[300px] max-w-[calc(100vw_-_var(--rail-beside,0px)_-_32px)] overflow-y-auto ui-corner-card p-3 text-[14px] leading-5">
+  }} className="fixed bottom-4 left-[calc(var(--rail-beside,0px)_+_1rem)] z-40 max-h-[calc(100dvh-32px)] w-[300px] max-w-[calc(100vw_-_var(--rail-beside,0px)_-_32px)] overflow-y-auto ui-corner-card p-3 text-body">
     <div className="flex items-start justify-between gap-3">
       <div className="flex min-w-0 items-start gap-3">
         <span aria-hidden="true" className="flex size-5 shrink-0 items-center justify-center text-ink-secondary"><Icon size={16} /></span>
-        <h2 id={titleId} className="m-0 text-[14px] font-medium leading-5 text-ink">{title}</h2>
+        <h2 id={titleId} className="m-0 text-body font-medium text-ink">{title}</h2>
       </div>
       <IconButton size="tight" label={t("notice.dismiss")} onClick={onDismiss}><X size={14} /></IconButton>
     </div>

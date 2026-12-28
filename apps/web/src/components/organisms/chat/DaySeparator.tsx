@@ -10,7 +10,7 @@ function senderOf(message: Message): string {
 export function DaySeparator({ at, today, prev, next }: { at: number; today: number; prev?: Message; next?: Message }) {
   const handsOver = Boolean(prev && next && senderOf(prev) !== senderOf(next));
   return (
-    <div className={cn("pt-2 text-center text-[12px] leading-4 text-ink-secondary", handsOver ? "pb-3.5" : "pb-0.5")}>
+    <div className={cn("pt-2 text-center text-small text-ink-secondary", handsOver ? "pb-3.5" : "pb-0.5")}>
       {dayLabel(at, today)} {formatTime(at)}
     </div>
   );

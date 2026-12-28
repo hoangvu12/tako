@@ -10,7 +10,7 @@ import { Spinner } from "@/components/atoms/Spinner";
 import { PasswordField } from "@/components/atoms/PasswordField";
 import { Button } from "@/components/atoms/Button";
 import { Switch } from "@/components/atoms/Switch";
-import { fieldLabelCls } from "@/components/molecules/GrokDialog";
+import { FIELD_LABEL } from "@/components/atoms/field-look";
 import { KEY_TEXT } from "./parts";
 import { cleanKey, looksLikeKey } from "./key-save";
 import { friendlyError } from "@/lib/plain-error";
@@ -163,7 +163,7 @@ export function OpenAiCompatUrl() {
 
   return (
     <div className="flex flex-col gap-1">
-      <div className={fieldLabelCls}>{t("keys.openaiCompat.url")}</div>
+      <div className={FIELD_LABEL}>{t("keys.openaiCompat.url")}</div>
       <TextField
         type="url"
         value={value}

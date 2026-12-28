@@ -25,7 +25,7 @@ import type { IconName } from "@/components/atoms/icons/Icon";
 import { CardHint } from "./CardHint";
 import { lowerFirst } from "@/lib/lower-first";
 import { appActionLine } from "@/lib/app-action";
-import { RevealedText } from "@/components/molecules/RevealedText";
+import { RevealedText } from "@/components/organisms/message-cards/RevealedText";
 import { settledSettings } from "@/lib/settings-change";
 import { ChangedText, SettingsAnsweredBar, SettingsChangedLine } from "./SettingsChangeCard";
 import { AnsweredBar, DeletedBotBar, useCardRule } from "./AnsweredBar";

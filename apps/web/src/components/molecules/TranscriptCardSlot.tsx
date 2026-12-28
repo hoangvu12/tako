@@ -86,8 +86,6 @@ export function TranscriptCardSlot({ children }: { children: ReactNode }) {
     else fade.addEventListener("finish", () => target.remove());
   };
 
-  // before the transcript's own layout effects (a child's run first), so the end it pins to already has the card's
-  // opening height
   useLayoutEffect(() => sync.current());
 
   useLayoutEffect(() => {

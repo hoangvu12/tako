@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Button } from "@/components/atoms/Button";
 import { IconButton } from "@/components/atoms/IconButton";
-import { ImageLoading } from "@/components/atoms/ImageLoading";
+import { ImageLoading } from "@/components/organisms/attachments/ImageLoading";
 import { Pressable } from "@/components/atoms/Pressable";
 import { ImageOff, RotateCcw } from "@/icons";
 import { cn } from "@/lib/cn";

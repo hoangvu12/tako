@@ -12,7 +12,7 @@ import { Notice } from "@/components/molecules/Notice";
 import { FormField } from "@/components/molecules/FormDialog";
 import { Dialog } from "@/components/molecules/Dialog";
 import { Problem } from "@/components/molecules/Problem";
-import { fieldLabelCls } from "@/components/molecules/GrokDialog";
+import { FIELD_LABEL } from "@/components/atoms/field-look";
 import type { KeyGate } from "./use-key-gate";
 
 function ComposerKeyWarning({ botName, cardLabel, onKeepOut, onSendAnyway, onDismiss }: {
@@ -81,7 +81,7 @@ function VaultKeyDialog({ botName, keyValue, name: suggested, asIsLabel, onStore
     >
       <form id={formId} onSubmit={(event) => void store(event)} className="flex flex-col gap-3 pb-2">
         <div className="flex flex-col gap-1">
-          <span className={fieldLabelCls}>{t("composer.vault.key")}</span>
+          <span className={FIELD_LABEL}>{t("composer.vault.key")}</span>
           <span dir="ltr" data-vault-key-masked="" className="px-3 font-mono text-label text-ink">{maskKey(keyValue)}</span>
         </div>
         <FormField label={t("composer.vault.name")}>

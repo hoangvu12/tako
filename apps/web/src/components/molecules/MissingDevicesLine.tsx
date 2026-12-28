@@ -7,7 +7,7 @@ import { rowCls } from "./Row";
 export function MissingDevicesLine({ devices, className }: { devices: readonly DeviceName[] | undefined; className?: string }) {
   if (!devices?.length) return null;
   return (
-    <p role="status" data-missing-devices="" className={cn("m-0 flex items-start gap-2 px-2 py-1.5 text-[13px] leading-[18px] text-ink-secondary", className)}>
+    <p role="status" data-missing-devices="" className={cn("m-0 flex items-start gap-2 px-2 py-1.5 text-label text-ink-secondary", className)}>
       <CloudOff size={16} aria-hidden="true" className="mt-px shrink-0" />
       <span className="min-w-0">{missingDevicesText(devices)}</span>
     </p>

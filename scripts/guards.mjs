@@ -5,7 +5,6 @@ import { isCounted, sizeProblem } from "./file-size-limits.mjs";
 const LOCALES = "apps/web/src/locales";
 const HASHES = `${LOCALES}/source-hashes.json`;
 const NOT_MOVED = "scripts/server-data/not-moved.json";
-const REACHES_UP = "scripts/design-system/reaches-up.json";
 const HAND_WRITTEN = "scripts/testing/hand-written-controls.json";
 const EXEMPT = "scripts/server-data/rule.ts";
 const options = { encoding: "utf8", maxBuffer: 1 << 28 };
@@ -57,13 +56,6 @@ function movedBack(readBase, read, oldNameOf) {
     .map((file) => `${NOT_MOVED}: ${file} was not on the list of reads; it reads and writes through apps/web/src/state/server-data/`);
 }
 
-function newlyReachingUp(readBase, read, oldNameOf) {
-  const [before, after] = [readBase, read].map((from) => JSON.parse(from(REACHES_UP)).parts);
-  return after
-    .filter((file) => !before.includes(oldNameOf(file)))
-    .map((file) => `${REACHES_UP}: ${file} was not on the list; an atom or molecule takes plain values and imports no organism and no page state`);
-}
-
 function moreHandWritten(readBase, read) {
   const totalOf = (from, kind) => Object.values(JSON.parse(from(HAND_WRITTEN))).reduce((sum, counts) => sum + (counts[kind] ?? 0), 0);
   return ["control", "popup"]
@@ -90,7 +82,6 @@ export function problemsOf(main, commit) {
     ...changed.filter(isCounted).map((file) => sizeProblem(file, read(file))).filter(Boolean),
     ...(changed.some((file) => file === `${LOCALES}/en.json` || file === `${LOCALES}/de.json`) ? missingGerman(read) : []),
     ...(changed.includes(NOT_MOVED) ? movedBack(reader(base), read, oldNames(base, commit)) : []),
-    ...(changedSinceMain(REACHES_UP) ? newlyReachingUp(reader(base), read, oldNames(base, commit)) : []),
     ...(changedSinceMain(HAND_WRITTEN) ? moreHandWritten(reader(base), read) : []),
     ...(changed.includes(HASHES) ? earlyHashes(reader(base), read) : []),
   ];

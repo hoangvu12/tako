@@ -10,7 +10,7 @@ import { Spinner } from "@/components/atoms/Spinner";
 import { TextField } from "@/components/atoms/TextField";
 import { Dialog } from "@/components/molecules/Dialog";
 import { RUNNING_WORDS } from "@/components/molecules/drawer-look";
-import { fieldLabelCls } from "@/components/molecules/GrokDialog";
+import { FIELD_LABEL } from "@/components/atoms/field-look";
 import { rowsCls, SettingsLook } from "@/components/molecules/RowGroup";
 import type { StartFreshBridge } from "./StartFreshHost";
 import { Problem } from "@/components/molecules/Problem";
@@ -130,7 +130,7 @@ export function StartFreshDialog({ bridge, onClose }: { bridge: StartFreshBridge
               </div>
             </div>
             <label className="flex flex-col gap-1.5">
-              <span className={fieldLabelCls}>{t("startFresh.typeLabel", { phrase: START_FRESH_PHRASE })}</span>
+              <span className={FIELD_LABEL}>{t("startFresh.typeLabel", { phrase: START_FRESH_PHRASE })}</span>
               <TextField data-autofocus data-start-fresh-input value={typed} onValueChange={setTyped} autoComplete="off" spellCheck={false}
                 placeholder={START_FRESH_PHRASE} aria-label={t("startFresh.typeLabel", { phrase: START_FRESH_PHRASE })}
                 onEnter={() => { if (ready && !asking) act(bridge.run(typed)); }} />

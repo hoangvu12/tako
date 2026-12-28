@@ -8,10 +8,10 @@ import { amountLine, bringFocus, broughtIds, focusBringFind, knowsLine, memorySo
 import { TextButton } from "@/components/atoms/TextButton";
 import { Pressable } from "@/components/atoms/Pressable";
 import { Button } from "@/components/atoms/Button";
-import { GrokBotMark } from "@/components/atoms/icons/GrokBotMark";
+import { GrokBotMark } from "@/components/organisms/onboarding/GrokBotMark";
 import { useNotesIntake, type NotesSay } from "@/components/organisms/composer/NotesWaiting";
 import { ClaudeMark, CodexMark, CursorMark, GeminiMark, HermesMark } from "@/components/atoms/icons/ProviderIcons";
-import { OpenClawMark } from "@/components/atoms/icons/OpenClawMark";
+import { OpenClawMark } from "@/components/organisms/onboarding/OpenClawMark";
 
 function FindMark({ find, size = 18 }: { find: LocalFind; size?: number }) {
   const name = `${find.source ?? ""} ${find.bots?.from.key ?? ""} ${find.app}`.toLowerCase();

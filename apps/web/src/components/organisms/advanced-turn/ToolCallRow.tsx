@@ -11,7 +11,7 @@ import { IconButton } from "@/components/atoms/IconButton";
 import { Pressable } from "@/components/atoms/Pressable";
 import type { MessageAttachmentContext } from "@/components/organisms/attachments/message-file";
 import { PlaceIcon } from "@/components/organisms/chat/PlaceIcon";
-import { Collapse } from "@/components/molecules/Collapse";
+import { Collapse } from "@/components/organisms/advanced-turn/Collapse";
 import { LineStats, ToolCallBody, type SavedOutput } from "./ToolCallBody";
 import { useWholeToolOutput } from "@/state/server-data/finished-in-chat";
 import { SiteIcon, SiteStack } from "./Sources";

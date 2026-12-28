@@ -9,9 +9,9 @@ export function HeldPlaces({ count, twoLines = false }: { count: number; twoLine
     <li key={`held ${count - row}`} aria-hidden="true" data-held-place="">
       <div className={cn(rowCls, "motion-safe:animate-pulse")}>
         <span className="size-6 shrink-0 rounded-full bg-ink/[0.06]" />
-        <span className="text-[13px] leading-[18px]">
+        <span className="text-label">
           <span {...(twoLines ? { "data-row-title": "" } : {})} className={lineCls}>&nbsp;<span className={cn(barCls, "h-3 w-24")} /></span>
-          {twoLines && <span data-row-hint="" className={cn(lineCls, "text-[12px] leading-4")}>&nbsp;<span className={cn(barCls, "h-2.5 w-32")} /></span>}
+          {twoLines && <span data-row-hint="" className={cn(lineCls, "text-small")}>&nbsp;<span className={cn(barCls, "h-2.5 w-32")} /></span>}
         </span>
       </div>
     </li>

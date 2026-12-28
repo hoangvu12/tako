@@ -7,7 +7,7 @@ import { Button } from "@/components/atoms/Button";
 import { TextField } from "@/components/atoms/TextField";
 import { Card } from "@/components/molecules/RowGroup";
 import { CopyRow, fieldRowCls, NoteRow } from "@/components/molecules/Row";
-import { fieldLabelCls } from "@/components/molecules/GrokDialog";
+import { FIELD_LABEL } from "@/components/atoms/field-look";
 import { Dialog } from "@/components/molecules/Dialog";
 import { DRAWER_STUCK_ACTIONS, RUNNING_WORDS } from "@/components/molecules/drawer-look";
 import { message } from "./vps-link-parts";
@@ -61,7 +61,7 @@ export function OwnServerSetup({ inline, onClose }: { inline?: boolean; onClose:
   ];
   const fields = <>
     <div className="flex flex-col gap-1">
-      <label className="flex flex-col gap-1"><span className={fieldLabelCls}>{t("placeSetup.addressLabel")}</span>
+      <label className="flex flex-col gap-1"><span className={FIELD_LABEL}>{t("placeSetup.addressLabel")}</span>
         <TextField data-autofocus="" data-setup-address="" value={address} disabled={busy} onValueChange={(next) => { setAddress(next); setError(null); }}
           placeholder="https://my-server.tailnet.ts.net" autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false}
           wrong={error?.field === "address"} aria-describedby={error?.field === "address" ? "setup-error setup-address-hint" : "setup-address-hint"} />
@@ -69,7 +69,7 @@ export function OwnServerSetup({ inline, onClose }: { inline?: boolean; onClose:
       <span id="setup-address-hint" className="px-2.5 text-small text-ink-secondary drawer:px-4">{t("placeSetup.addressHint")}</span>
     </div>
     {!linked && <div className="flex flex-col gap-1">
-      <label className="flex flex-col gap-1"><span className={fieldLabelCls}>{t("placeSetup.codeLabel")}</span>
+      <label className="flex flex-col gap-1"><span className={FIELD_LABEL}>{t("placeSetup.codeLabel")}</span>
         <TextField data-setup-code="" value={code} disabled={busy} onValueChange={(next) => { setCode(next); setError(null); }}
           placeholder="ABCD-2345-EFGH" autoCapitalize="characters" autoCorrect="off" autoComplete="off" spellCheck={false}
           wrong={error?.field === "code"} aria-describedby={error?.field === "code" ? "setup-error setup-code-hint" : "setup-code-hint"} />

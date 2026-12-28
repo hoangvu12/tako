@@ -11,7 +11,7 @@ export function TileStack({ tiles, size, under }: { tiles: readonly TileArt[]; s
       {tiles.slice(0, SHOWN).map((tile, index) => (
         <span key={tile.label} className="relative flex" style={{ marginInlineStart: index ? -size * OVERLAP : 0, borderRadius: size * 0.28, boxShadow: `0 0 0 2px ${under}` }}><ServiceTile size={size} card={tile} /></span>
       ))}
-      {more > 0 && <span className="ms-2 text-[13px] leading-[18px] tabular-nums text-ink/[0.68]">{t("checkIn.reads.more", { count: more })}</span>}
+      {more > 0 && <span className="ms-2 text-label tabular-nums text-ink/[0.68]">{t("checkIn.reads.more", { count: more })}</span>}
     </span>
   );
 }

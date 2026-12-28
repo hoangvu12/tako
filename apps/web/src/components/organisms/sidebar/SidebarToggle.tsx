@@ -6,7 +6,7 @@ import { setSidebarDensity, useSidebarDensity } from "@/lib/sidebar-preferences"
 import { useStoreRef } from "@/state/store-ref";
 import { glideColumns } from "@/components/organisms/app-frame/column-glide";
 import { Pressable } from "@/components/atoms/Pressable";
-import { SIMPLE_TOP_BUTTON } from "@/components/atoms/SidebarSimpleTop";
+import { SIMPLE_TOP_BUTTON } from "@/components/organisms/sidebar/SidebarSimpleTop";
 import { shortcutInText } from "@/components/atoms/ShortcutHint";
 
 export function useSidebarToggle() {

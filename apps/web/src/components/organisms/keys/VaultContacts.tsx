@@ -19,7 +19,7 @@ import { KeptVersions } from "@/components/organisms/settings/KeptRows";
 import { Card, LabelAction } from "@/components/molecules/RowGroup";
 import { FormDialog, FormField } from "@/components/molecules/FormDialog";
 import { NavRow, NoteRow } from "@/components/molecules/Row";
-import { fieldLabelCls } from "@/components/molecules/GrokDialog";
+import { FIELD_LABEL } from "@/components/atoms/field-look";
 import { NotRefreshed, UntilLoaded } from "@/components/molecules/LoadFailed";
 
 const LIST_OF: Record<ContactField, "emails" | "phones" | "addresses"> = { email: "emails", phone: "phones", address: "addresses" };
@@ -116,7 +116,7 @@ function ContactDialog({ contact, onClose }: { contact: VaultContact | null; onC
         const words = FIELD_WORDS[field];
         return (
           <fieldset key={field} data-contact-list={field} className="m-0 flex flex-col gap-1 border-0 p-0 drawer:gap-2">
-            <legend className={cn(fieldLabelCls, "mb-1 drawer:mb-1.5")}>{t(words.label)}</legend>
+            <legend className={cn(FIELD_LABEL, "mb-1 drawer:mb-1.5")}>{t(words.label)}</legend>
             {lines.map(({ id, value }, index) => (
               <div key={id} className="flex items-center gap-1">
                 <TextField data-contact-field={`${field}:${index}`} value={value} maxLength={CONTACT_VALUE_MAX}

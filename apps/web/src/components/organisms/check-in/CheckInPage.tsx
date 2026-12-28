@@ -12,7 +12,7 @@ import { Heading } from "@/components/molecules/Heading";
 import { SidePageHead } from "@/components/molecules/PageHead";
 import { lookHours } from "./look-lines";
 import { RecentLooks } from "./RecentLooks";
-import { BotsStack, ConnectedAppsStack } from "@/components/molecules/Stacks";
+import { BotsStack, ConnectedAppsStack } from "@/components/organisms/check-in/Stacks";
 import { tellMeSummary } from "./tell-me-summary";
 import { openToDos } from "./to-do-words";
 import { BotSwitch } from "@/components/molecules/BotSwitch";

@@ -1,6 +1,6 @@
 import { Fragment, useRef, useState, type ReactNode } from "react";
 import { Select, SelectContent, SelectItem, SelectList, SelectTrigger } from "@ui-sdk/react/select";
-import { ClearField } from "@/components/atoms/ClearField";
+import { ClearField } from "@/components/molecules/ClearField";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { FIELD_IN_A_DRAWER, fieldSize } from "@/components/atoms/field-look";
 import { useOpenWhileOn } from "@/components/atoms/off";
@@ -156,7 +156,7 @@ export function Dropdown<V extends string>({ label, value, options, onValueChang
       className={cn(
         "group inline-flex min-w-0 cursor-pointer items-center gap-1.5 text-label text-ink transition-colors duration-100 disabled:cursor-default",
         !isBare && FILLED, LOOKS[look], look === "pill" && chosen?.preview && "pl-2", !drawnByPhone && TOUCH_LOOKS[look], className,
-        drawnByPhone && "h-auto min-h-6 max-w-[200px] rounded-none bg-transparent p-0 text-[17px] leading-[22px] opacity-0",
+        drawnByPhone && "h-auto min-h-6 max-w-[200px] rounded-none bg-transparent p-0 text-title opacity-0",
       )}
     >
       {start && <span className="flex shrink-0 text-ink-secondary">{start}</span>}

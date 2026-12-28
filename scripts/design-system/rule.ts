@@ -1,7 +1,4 @@
-import { readFileSync } from "node:fs";
-
 export const PARTS = ["apps/web/src/components/atoms/**", "apps/web/src/components/molecules/**"];
-export const REACHES_UP: readonly string[] = JSON.parse(readFileSync(new URL("reaches-up.json", import.meta.url), "utf8")).parts;
 
 export const UI_SDK_IMPORTS = {
   group: ["@ui-sdk/*", "@ui-sdk/*/**"],

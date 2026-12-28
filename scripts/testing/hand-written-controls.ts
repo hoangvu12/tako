@@ -9,11 +9,11 @@ const PAGE_CODE = ["apps/web/src", "apps/mobile/src"];
 const KINDS = {
   control: {
     name: "hand-written control",
-    find: /<(?:motion\.|m\.)?(?:button|input|textarea|select|dialog)\b|createElement\(\s*["'](?:button|input|textarea|select|dialog)["']/g,
+    find: /<(?:motion\.|m\.)?(?:button|input(?!(?=[^>]*\btype="file")[^>]*[\s"]hidden\b)|textarea|select|dialog)\b|createElement\(\s*["'](?:button|input|textarea|select|dialog)["']/g,
   },
   popup: {
     name: "hand-written popup, tab or switch",
-    find: /\brole=(?:\{\s*)?["'](?:alertdialog|checkbox|combobox|dialog|listbox|menu|menubar|menuitem|menuitemcheckbox|menuitemradio|option|radio|radiogroup|slider|switch|tab|tablist|tabpanel|tooltip|tree|treeitem)["']/g,
+    find: /(?<!\[)\brole=(?:\{\s*)?["'](?:alertdialog|checkbox|combobox|dialog|listbox|menu|menubar|menuitem|menuitemcheckbox|menuitemradio|option|radio|radiogroup|slider|switch|tab|tablist|tabpanel|tooltip|tree|treeitem)["']/g,
   },
 } as const;
 

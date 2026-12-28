@@ -6,7 +6,7 @@ import { useAnswerFailed } from "@/lib/use-answer-failed";
 import { isPersistentQuestionCard, parseChoices } from "../../../../../../packages/shared/ask-question";
 import { AskCard, AskChoices, AskReply, AskSettledLine, choiceLetter, returnFocusToComposer, settledAnswer } from "./AskCard";
 import { IconButton } from "@/components/atoms/IconButton";
-import { ExpandableText } from "@/components/molecules/ExpandableText";
+import { ExpandableText } from "@/components/organisms/message-cards/ExpandableText";
 
 const MAX_CHOICES = 6;
 

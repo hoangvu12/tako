@@ -11,7 +11,6 @@ import { BotAvatar } from "@/components/atoms/Avatar";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { Button } from "@/components/atoms/Button";
 import { Dialog } from "@/components/molecules/Dialog";
-import { listCardCls, rowHintCls, rowTitleCls } from "@/components/molecules/GrokDialog";
 import { SearchField } from "@/components/molecules/SearchField";
 import { Problem } from "@/components/molecules/Problem";
 
@@ -63,18 +62,18 @@ function ChooseMainBot({ onClose }: { onClose: () => void }) {
       </>}
     >
       <SearchField value={query} onChange={setQuery} label={t("sidebar.grok.search")} autoFocus className="mb-2" />
-      <div className={cn(listCardCls, "overflow-y-auto overscroll-contain [--around:8px] [--row:40px] [scrollbar-width:thin] drawer:rounded-[16px] drawer:bg-menu drawer:p-0 drawer:[--around:0px] drawer:[--row:52px]")} style={{ height: `calc(${Math.min(Math.max(others.length, 1), ROWS_IN_VIEW)} * var(--row) + var(--around))` }}>
+      <div className="flex flex-col rounded-window bg-ink/[0.0275] p-1 overflow-y-auto overscroll-contain [--around:8px] [--row:40px] [scrollbar-width:thin] drawer:rounded-[16px] drawer:bg-menu drawer:p-0 drawer:[--around:0px] drawer:[--row:52px]" style={{ height: `calc(${Math.min(Math.max(others.length, 1), ROWS_IN_VIEW)} * var(--row) + var(--around))` }}>
         <RadioGroup label={t("mainBot.choose")} value={choice?.id ?? null} onValueChange={setPicked}>
           {found.map((bot) => (
             <RadioRow key={bot.id} value={bot.id} className="flex h-(--row) w-full shrink-0 items-center gap-3 rounded-field px-3 drawer:rounded-none drawer:px-4 ready:hover:bg-ink/6 data-checked:bg-ink/[0.08]">
               <RowAvatar bot={bot} />
-              <span dir="auto" className={cn("min-w-0 flex-1 truncate", rowTitleCls, "drawer:text-base")}>{bot.name}</span>
+              <span dir="auto" className="min-w-0 flex-1 truncate text-label tracking-[-0.08px] text-ink drawer:text-base drawer:leading-[18px]">{bot.name}</span>
               <Icon name="check" size={14} className={cn("shrink-0 text-ink", bot.id !== picked && "invisible")} />
             </RadioRow>
           ))}
         </RadioGroup>
         {!found.length && (
-          <p className={cn("m-0 flex h-10 items-center px-3 drawer:h-13 drawer:px-4 drawer:text-lead", rowHintCls)}>{others.length ? t("sidebar.noMatch", { query: query.trim() }) : t("mainBot.noOthers")}</p>
+          <p className="m-0 flex h-10 items-center px-3 text-label tracking-[-0.08px] text-ink-secondary drawer:h-13 drawer:px-4 drawer:text-lead drawer:leading-[18px]">{others.length ? t("sidebar.noMatch", { query: query.trim() }) : t("mainBot.noOthers")}</p>
         )}
       </div>
     </Dialog>

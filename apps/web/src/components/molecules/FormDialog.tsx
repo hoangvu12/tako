@@ -3,7 +3,7 @@ import { t } from "@/lib/i18n";
 import { plainDialogText, systemDialogs, type SystemFormOptions } from "@/lib/system-dialog";
 import { Button } from "@/components/atoms/Button";
 import { Dialog } from "./Dialog";
-import { fieldLabelCls } from "./GrokDialog";
+import { FIELD_LABEL } from "@/components/atoms/field-look";
 import { useOffReason } from "./StaysOff";
 import { Problem } from "./Problem";
 
@@ -118,7 +118,7 @@ function NativeFormDialog({ title, description, saveLabel, cancelLabel, nativeFo
 export function FormField({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="flex flex-col gap-1 drawer:gap-1.5">
-      <span className={fieldLabelCls}>{label}</span>
+      <span className={FIELD_LABEL}>{label}</span>
       {children}
     </label>
   );

@@ -197,7 +197,7 @@
   "apps/web/src/components/organisms/onboarding/HelperIntro.test.ts": {"markup": 1, "fake": 8},
   "apps/web/src/components/organisms/attachments/HtmlFilePreview.test.ts": {"markup": 3},
   "apps/web/src/components/atoms/icons/Icon.test.ts": {"markup": 1},
-  "apps/web/src/components/atoms/ImageLoading.test.ts": {"markup": 2},
+  "apps/web/src/components/organisms/attachments/ImageLoading.test.ts": {"markup": 2},
   "apps/web/src/components/organisms/onboarding/ImportSettings.test.ts": {"fake": 5},
   "apps/web/src/components/organisms/computers/LiveDesktop.test.ts": {"fake": 2},
   "apps/web/src/components/organisms/keys/LoginsSettings.test.ts": {"fake": 1},

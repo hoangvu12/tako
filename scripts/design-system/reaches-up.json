@@ -1,9 +1,0 @@
-{
-  "parts": [
-    "apps/web/src/components/atoms/icons/ProviderIcons.tsx",
-    "apps/web/src/components/atoms/icons/provider-mark-fade.ts",
-    "apps/web/src/components/molecules/ConfirmDialog.tsx",
-    "apps/web/src/components/molecules/DaySeparator.tsx",
-    "apps/web/src/components/molecules/Stacks.tsx"
-  ]
-}

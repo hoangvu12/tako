@@ -1,16 +1,26 @@
 import { useState, type ReactNode } from "react";
 import { Button } from "../../apps/web/src/components/atoms/Button";
+import { Off } from "../../apps/web/src/components/atoms/off";
 import { RadioGroup } from "../../apps/web/src/components/atoms/Radio";
+import { Icon } from "../../apps/web/src/components/atoms/icons/Icon";
+import { BotSwitch } from "../../apps/web/src/components/molecules/BotSwitch";
 import { Switch } from "../../apps/web/src/components/atoms/Switch";
 import { CheckRow, ChoiceRow, SelectRow, SwitchRow } from "../../apps/web/src/components/molecules/ControlRows";
 import { FoldRow, FoldSection } from "../../apps/web/src/components/molecules/Fold";
+import { Heading } from "../../apps/web/src/components/molecules/Heading";
+import { HeldPlaces } from "../../apps/web/src/components/molecules/HeldPlaces";
 import { HistoryRow } from "../../apps/web/src/components/molecules/HistoryRow";
 import { LoadFailed, NotRefreshed, PageNotLoaded, Waiting } from "../../apps/web/src/components/molecules/LoadFailed";
-import { SidePageHead } from "../../apps/web/src/components/molecules/PageHead";
+import { MissingDevicesRow } from "../../apps/web/src/components/molecules/MissingDevicesLine";
+import { PageIntro, PaneHeader, SidePageHead } from "../../apps/web/src/components/molecules/PageHead";
 import { Problem } from "../../apps/web/src/components/molecules/Problem";
 import { EmptyNote } from "../../apps/web/src/components/molecules/EmptyNote";
-import { CopyRow, ItemRow, NavRow, NoteRow } from "../../apps/web/src/components/molecules/Row";
+import { ColRow, CopyRow, ItemRow, NavRow, NoteRow, OpenRow } from "../../apps/web/src/components/molecules/Row";
 import { Card, LabelAction, PanelSections, Rows, SettingsLook } from "../../apps/web/src/components/molecules/RowGroup";
+import { SavedDate, SavedField, SavedTime } from "../../apps/web/src/components/molecules/SavedFields";
+import { SheetPane } from "../../apps/web/src/components/molecules/SheetPane";
+import { StaysOff } from "../../apps/web/src/components/molecules/StaysOff";
+import { useSubPage } from "../../apps/web/src/components/molecules/sub-page";
 import { Settings } from "../../apps/web/src/icons";
 import { FINGER, Group, Line } from "./design-system-page";
 
@@ -44,6 +54,7 @@ function Looks({ className }: { className: string }) {
 function AllRows() {
   const [notify, setNotify] = useState(true);
   const [starts, setStarts] = useState<(typeof DAYS)[number]["value"]>("monday");
+  const [watched, setWatched] = useState(true);
   const [seat, setSeat] = useState(true);
   const [flight, setFlight] = useState("morning");
   return (
@@ -54,9 +65,16 @@ function AllRows() {
         <SwitchRow title="Reminders" hint="A day before each trip" checked={notify} onChange={() => setNotify(!notify)} />
         <SelectRow title="Week starts on" value={starts} options={DAYS} onChange={setStarts} />
         <ItemRow title="Saved places" hint="12 in four cities"><Button size="row" onClick={nothing}>Clear</Button></ItemRow>
+        <OpenRow title="Lisbon" hint="Three days in May" leading={<Icon name="globe" />} onOpen={nothing}><BotSwitch color="blue" aria-label="Watch the prices" checked={watched} onClick={() => setWatched(!watched)} /></OpenRow>
+        <ColRow><span className="text-label">How early to be there</span><Button size="row" onClick={nothing}>Half an hour before</Button></ColRow>
         <CopyRow title="Booking code" text="7QK-2M4" />
         <NoteRow>Prices are checked once a day.</NoteRow>
         <FoldRow title="Earlier trips" value="2"><NavRow title="Porto" onClick={nothing} /><NavRow title="Madrid" onClick={nothing} /></FoldRow>
+      </Card>
+      <Card label="Leaving">
+        <ItemRow title="From"><SavedField aria-label="From" value="Porto" onSave={nothing} className="w-32" /></ItemRow>
+        <ItemRow title="Day"><SavedDate label="Day" value="2026-10-14" onSave={nothing} /></ItemRow>
+        <ItemRow title="Time"><SavedTime label="Time" value="09:10" onSave={nothing} /></ItemRow>
       </Card>
       <Card label="Seat">
         <CheckRow title="By the window" checked={seat} onClick={() => setSeat(!seat)} />
@@ -96,6 +114,22 @@ export function RowsAndCards() {
   );
 }
 
+function TripPages() {
+  const { at, open } = useSubPage();
+  if (at) return <Card><NoteRow>The way back is at the top.</NoteRow></Card>;
+  return <Card label="Trips"><NavRow title="Lisbon" hint="Opens a page inside this one" onClick={() => open("lisbon", "Lisbon")} /></Card>;
+}
+
+export function Pages() {
+  return (
+    <Group title="Heads of pages">
+      <Line name="With a way back" nameAtTop><div className="w-full max-w-[560px]"><PaneHeader title="Lisbon" onBack={nothing} /><PageIntro>Three days in May, with a seat by the window.</PageIntro></div></Line>
+      <Line name="Above a list" nameAtTop><div className="w-full max-w-[560px]"><Heading end="3 trips">This week</Heading></div></Line>
+      <Line name="A page with pages" nameAtTop><div className="flex h-60 w-full max-w-[560px] flex-col"><SheetPane title="Trips of Pepper"><TripPages /></SheetPane></div></Line>
+    </Group>
+  );
+}
+
 export function EmptyAndFailed() {
   return (
     <Group title="Empty and failed">
@@ -109,6 +143,9 @@ export function EmptyAndFailed() {
       <Line name="Failed, a whole page" nameAtTop><div className="w-full max-w-[330px]"><PageNotLoaded askAgain={nothing}>Couldn’t load your files.</PageNotLoaded></div></Line>
       <Line name="Not saved" nameAtTop><div className="w-full max-w-[330px]"><Problem>The name is already taken.</Problem></div></Line>
       <Line name="Still loading" nameAtTop>{inSettings(<Card label="Trips"><Waiting /></Card>)}</Line>
+      <Line name="Places held for a list" nameAtTop>{inSettings(<Card label="Trips"><ul className="m-0 p-0"><HeldPlaces count={2} twoLines /></ul></Card>)}</Line>
+      <Line name="A device is missing" nameAtTop>{inSettings(<Card label="Trips"><MissingDevicesRow devices={[{ id: "example", name: "Office" }]} /></Card>)}</Line>
+      <Line name="Its device is off" nameAtTop><Off value><StaysOff>{inSettings(<Card label="Trips"><SwitchRow title="Reminders" checked onChange={nothing} /><ItemRow title="Saved places"><Button size="row" onClick={nothing}>Clear</Button></ItemRow></Card>)}</StaysOff></Off></Line>
       <Line name="Shown from before" nameAtTop>
         {inSettings(<Card label="Trips" action={<NotRefreshed of={{ value: [], failed: true, askAgain: nothing }} />}><NavRow title="Lisbon" onClick={nothing} /></Card>)}
       </Line>

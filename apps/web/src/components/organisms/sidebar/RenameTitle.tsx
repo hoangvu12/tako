@@ -4,7 +4,7 @@ import { t } from "@/lib/i18n";
 import { BareField } from "@/components/atoms/BareField";
 import { nextRename } from "@/lib/rename";
 import { cn } from "@/lib/cn";
-import { BOT_PROFILE_LIMITS } from "../../../../../packages/shared/bot-profile";
+import { BOT_PROFILE_LIMITS } from "../../../../../../packages/shared/bot-profile";
 
 export function RenameField({ value, onEnd, className }: {
   value: string;

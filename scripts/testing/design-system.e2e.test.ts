@@ -43,8 +43,8 @@ const OFF_LINE = `[...document.querySelectorAll("[data-line]")].flatMap((line) =
 })`;
 const CUT_OFF = `[...document.querySelectorAll("[data-sheet], [data-sheet] *")].filter((el) => {
   const style = getComputedStyle(el);
-  return !el.closest("[aria-hidden]") && el.clientWidth > 1 && (el.matches("[data-sheet]") || /hidden|clip/.test(style.overflowX)) && el.scrollWidth > el.clientWidth + 1;
-}).map((el) => el.getAttribute("aria-label") ?? el.textContent ?? el.tagName)`;
+  return !el.closest("[aria-hidden], [data-photo-stage]") && el.clientWidth > 1 && (el.matches("[data-sheet]") || /hidden|clip/.test(style.overflowX)) && el.scrollWidth > el.clientWidth + 1;
+}).map((el) => el.getAttribute("aria-label") || el.textContent || el.tagName)`;
 const HARD_TO_TOUCH = `[...document.querySelectorAll("[data-sheet] :is(button, [data-stop-slider])")].filter((el) => {
   const reach = (side) => Math.max((el.closest("label") ?? el).getBoundingClientRect()[side], ...["::before", "::after"].map((reaching) => parseFloat(getComputedStyle(el, reaching)[side]) || 0));
   return el.checkVisibility() && reach("height") < 43.5;
@@ -55,6 +55,7 @@ const FAINTER_THAN_HOVER = `[...document.querySelectorAll("[data-line]")].filter
   return hovered && focused && getComputedStyle(hovered).color !== getComputedStyle(focused).color;
 }).map((line) => line.dataset.line)`;
 const SMALL_FIELDS = `[...document.querySelectorAll("[data-sheet] :is(input:not([aria-hidden], [type=range]), textarea)")].filter((el) => parseFloat(getComputedStyle(el).fontSize) < 16).length`;
+const HOLD_SPINNERS = `document.getAnimations().filter((one) => one.effect.getTiming().iterations === Infinity).forEach((one) => { one.pause(); one.currentTime = 0; })`;
 const PHONE_WIDTH = 640;
 const WORD_SIZES = `["In a row", "Show all", "Auto"].map((words) => words + " " + getComputedStyle([...document.querySelectorAll("[data-sheet] button")].find((el) => el.textContent === words)).fontSize)`;
 const OPENED = [
@@ -65,8 +66,10 @@ const OPENED = [
   { name: "dropdown-groups", press: "Thinking", shows: "[data-dropdown-list]:not([hidden])" },
   { name: "dropdown-search", press: "Voice", shows: "[data-dropdown-list]:not([hidden])" },
   { name: "time", press: "Time in a card", shows: "[data-dropdown-list]:not([hidden])" },
+  { name: "picker", press: "Which seat", shows: "[role=dialog]" },
   { name: "window-form", press: "A form", shows: "[role=dialog]" },
   { name: "window-list", press: "A list", shows: "[role=dialog]" },
+  { name: "window-page", press: "A page", shows: "[role=dialog]" },
   { name: "window-question", press: "A question", shows: "[role=alertdialog]" },
   { name: "message", press: "With Undo", shows: "[data-toast]" },
 ] as const;
@@ -195,6 +198,7 @@ async function nameless(tab: GalleryTab): Promise<string[]> {
       const height = await tab.evaluate(`document.querySelector("[data-sheet]").offsetHeight`);
       await tab.request("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 2, mobile: false });
       mkdirSync(PICTURES, { recursive: true });
+      await tab.evaluate(HOLD_SPINNERS);
       for (let y = 0; y < height; y += LONGEST_PICTURE) {
         const { data } = await tab.request("Page.captureScreenshot", { format: "png", clip: { x: 0, y, width, height: Math.min(LONGEST_PICTURE, height - y), scale: 1 } });
         writeFileSync(join(PICTURES, `${name}-${y / LONGEST_PICTURE + 1}.png`), Buffer.from(data, "base64"));
@@ -217,6 +221,7 @@ async function nameless(tab: GalleryTab): Promise<string[]> {
       expect(await tab.evaluate(popupFaults(shows)), opened).toEqual([]);
       expect(await tab.evaluate(PLACES), `${opened} moved the page`).toEqual(places);
       if (PICTURES) {
+        await tab.evaluate(HOLD_SPINNERS);
         const { data } = await tab.request("Page.captureScreenshot", { format: "png" });
         writeFileSync(join(PICTURES, `${name}-open-${opened}.png`), Buffer.from(data, "base64"));
       }

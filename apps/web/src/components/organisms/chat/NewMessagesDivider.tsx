@@ -24,7 +24,7 @@ export function NewMessagesDivider({ fading, tint, grokTint }: { fading: boolean
       <div className="min-h-0 overflow-hidden">
         <div aria-hidden="true" className="animate-msg-in flex items-center gap-2 py-0.5">
           <span className="h-px min-w-0 flex-1 basis-0 bg-(--new-ink)/20" />
-          <span className="shrink-0 text-[11px] font-medium uppercase leading-4 tracking-[0.01em] text-(--new-ink)">
+          <span className="shrink-0 text-note font-medium uppercase tracking-[0.01em] text-(--new-ink)">
             {t("chat.newMessages")}
           </span>
           <span className="h-px min-w-0 flex-1 basis-0 bg-(--new-ink)/20" />

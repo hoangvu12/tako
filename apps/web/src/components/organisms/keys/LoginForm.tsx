@@ -10,7 +10,7 @@ import { PasswordField } from "@/components/atoms/PasswordField";
 import { Checkbox } from "@/components/atoms/Checkbox";
 import { ChoiceLabel } from "@/components/atoms/ChoiceLabel";
 import { Button } from "@/components/atoms/Button";
-import { fieldLabelCls } from "@/components/molecules/GrokDialog";
+import { FIELD_LABEL } from "@/components/atoms/field-look";
 import { DRAWER_STUCK_ACTIONS } from "@/components/molecules/drawer-look";
 import { Rows } from "@/components/molecules/RowGroup";
 import { InDrawer } from "@/components/molecules/Window";
@@ -76,7 +76,7 @@ export function LoginForm({
     <form onSubmit={(event) => void submit(event)} className={cn("flex flex-col", compact ? "gap-3 drawer:gap-4" : "gap-2.5")} aria-busy={pending} data-login-form>
       {site && (
         <label className={LINE}>
-          <span className={fieldLabelCls}>{t("logins.site")}</span>
+          <span className={FIELD_LABEL}>{t("logins.site")}</span>
           <TextField size={size} name="site" inputMode="url" autoComplete="off" spellCheck={false} required maxLength={2048}
             placeholder="accounts.example.com" value={site.value} onValueChange={site.onChange}
             disabled={pending} autoFocus={autoFocus} />
@@ -84,19 +84,19 @@ export function LoginForm({
       )}
       {username && (
         <label className={LINE}>
-          <span className={fieldLabelCls}>{t("logins.username")}</span>
+          <span className={FIELD_LABEL}>{t("logins.username")}</span>
           <TextField size={size} name="username" autoComplete="off" spellCheck={false} maxLength={512} value={user}
             onValueChange={setUser} disabled={pending} autoFocus={autoFocus && !site} />
         </label>
       )}
       <div className={LINE}>
-        <label htmlFor={`${id}-password`} className={fieldLabelCls}>{t(replacing ? "logins.passwordKeep" : "logins.password")}</label>
+        <label htmlFor={`${id}-password`} className={FIELD_LABEL}>{t(replacing ? "logins.passwordKeep" : "logins.password")}</label>
         <PasswordField id={`${id}-password`} showLabel={t("automations.address.revealSecret")} size={size} name="password" autoComplete="new-password" spellCheck={false} maxLength={512} value={password}
           required={!replacing} placeholder="••••••••" onValueChange={setPassword} disabled={pending}
           autoFocus={autoFocus && !site && !username} />
       </div>
       <div className={LINE}>
-        <label htmlFor={`${id}-code`} className={fieldLabelCls}>{t(replacing ? "logins.totpKeep" : "logins.totp")}</label>
+        <label htmlFor={`${id}-code`} className={FIELD_LABEL}>{t(replacing ? "logins.totpKeep" : "logins.totp")}</label>
         <PasswordField id={`${id}-code`} showLabel={t("automations.address.revealSecret")} size={size} name="totp" autoComplete="off" spellCheck={false} maxLength={2048} value={totp}
           onValueChange={setTotp} disabled={pending} aria-describedby={compact ? undefined : `${id}-totp`} />
         {!compact && <span id={`${id}-totp`} className="px-2.5 text-small text-ink-tertiary">{t("logins.totpHint")}</span>}

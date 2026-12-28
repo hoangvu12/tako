@@ -1,6 +1,6 @@
 import { memo, useMemo, type ReactNode } from "react";
-import { DaySeparator } from "@/components/molecules/DaySeparator";
-import { NewMessagesDivider } from "@/components/molecules/NewMessagesDivider";
+import { DaySeparator } from "@/components/organisms/chat/DaySeparator";
+import { NewMessagesDivider } from "@/components/organisms/chat/NewMessagesDivider";
 import { ReplyDetails } from "@/components/organisms/advanced-turn/ReplyDetails";
 import { asksPerson, OffWhileOffline } from "@/components/organisms/app-frame/OfflineDevice";
 import { InboxCaption } from "@/components/organisms/inbox/InboxLine";

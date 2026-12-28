@@ -12,8 +12,8 @@ import { Pressable } from "@/components/atoms/Pressable";
 import { AgentsTab } from "@/components/organisms/composer/AgentsTab";
 import { CommandsTab, type Command, type OutputsRead } from "@/components/organisms/composer/CommandsTab";
 import { ICON, ICON_SLOT, LINE, QUIET_BUTTON, TRAILING_SLOT, useSecondsClock, useSize, useStripMotion } from "./strip-rows";
-import { RollingText } from "@/components/atoms/RollingText";
-import { SegmentedTabs } from "@/components/atoms/SegmentedTabs";
+import { RollingText } from "@/components/organisms/chat/RollingText";
+import { SegmentedTabs } from "@/components/organisms/chat/SegmentedTabs";
 import { MotionDiv } from "@/components/molecules/SheetMotion";
 
 type Tab = "agents" | "commands";
@@ -93,7 +93,7 @@ function Card({ panel, threadId, botId }: { panel: ReturnType<typeof usePanel>; 
       {panel.tabs.length > 1 ? (
         <div className="flex min-h-8 items-center gap-2 px-1 touch:min-h-11">
           <SegmentedTabs tabs={panel.tabs.map((value) => ({ value, label: <TabLabel tab={value} running={panel.running[value]} /> }))}
-            value={tab} onChange={(next) => open(threadId, next)} label={t("startedWork.title")} slide={played.glide} />
+            value={tab} onChange={(next) => open(threadId, next)} label={t("startedWork.title")} glide={played.glide} />
           <Pressable data-started-fold="" aria-label={t("chat.showLess")} onClick={fold} className={cn(TRAILING_SLOT, QUIET_BUTTON, "ml-auto text-ink-tertiary")}><ChevronDown size={ICON} aria-hidden="true" /></Pressable>
         </div>
       ) : (

@@ -6,7 +6,7 @@ import { cn } from "@/lib/cn";
 import { t, tFromServer } from "@/lib/i18n";
 import { useAnswerFailed } from "@/lib/use-answer-failed";
 import type { LocaleKey } from "@/locales";
-import { RevealedText } from "@/components/molecules/RevealedText";
+import { RevealedText } from "@/components/organisms/message-cards/RevealedText";
 import { allowLabel, AppActionLogo, titledCard, toolLabel } from "./ApprovalCard";
 import { appActionLine } from "@/lib/app-action";
 import { AllowButton, DenyButton, WaysToAllow, type ArrowSpace } from "./AnswerButtons";

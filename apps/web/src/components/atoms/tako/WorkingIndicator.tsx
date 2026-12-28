@@ -1,5 +1,3 @@
-// Duty-cycled: a spinner repaints every vsync, so these dots hold opacity steps and the timer writes its own text node
-// once a second instead of committing through React.
 import { useEffect, useRef } from "react";
 import { cn } from "@/lib/cn";
 import { formatElapsed } from "@/lib/working-time";
