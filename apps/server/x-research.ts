@@ -32,7 +32,10 @@ export const X_MESSAGES = {
   postNotFound: "That X post was not found. It may be deleted or private.",
   accountNotFound: (handle: string) => `No X account named @${handle}.`,
   allDown: (openOnX: string) => `X search isn't answering right now. Open it on X: ${openOnX}`,
-  olderOnly: "Older posts only: without a live X route, this comes from a web search index and can be days behind. Do not use it to watch for new posts.",
+  fromMirror: (site: string) => `Read from ${site}, a public mirror of X, not from X itself.`,
+  searchIsBehind: "Its search misses many posts and can be hours or days behind, so finding nothing proves nothing.",
+  leftOut: (operators: readonly string[]) => `The mirror cannot use ${operators.join(" ")}, so the search ran without that.`,
+  repliesMissing: "The replies could not be read this time, only the post.",
   paced: "Checked less than 15 minutes ago, so nothing was read this time. Keep the same sinceId and check again later.",
 } as const;
 
@@ -67,9 +70,10 @@ export interface XPost {
   isReply?: boolean;
   quoted?: XQuoted;
 }
-export interface XPostList { newestId?: string; more: boolean; freshness?: "days"; note?: string; posts: XPost[] }
-export interface XPostWithReplies { post: XPost; replies?: XPost[]; moreReplies?: boolean }
+export interface XPostList { newestId?: string; more: boolean; note?: string; posts: XPost[] }
+export interface XPostWithReplies { note?: string; post: XPost; replies?: XPost[]; moreReplies?: boolean }
 export interface XProfile {
+  note?: string;
   handle: string;
   name?: string;
   bio?: string;
@@ -222,7 +226,7 @@ export function toPost(raw: unknown, knownHandle?: string): XPost | null {
     createdAt: timeOf(row.createdUtc ?? row.created_at ?? row.createdAt ?? row.created_at_ms),
     text: clip(firstText(at(row, "note_tweet", "note_tweet_results", "result", "text"), row.full_text, row.text) ?? "", TEXT_LIMIT),
     likes: firstCount(row.likeCount, row.likes, row.favorite_count, row.like_count),
-    reposts: firstCount(row.retweetCount, row.repostCount, row.retweets, row.retweet_count),
+    reposts: firstCount(row.retweetCount, row.repostCount, row.reposts, row.retweets, row.retweet_count),
     replies: firstCount(row.replyCount, row.replies, row.reply_count, row.conversation_count),
     quotes: firstCount(row.quoteCount, row.quotes, row.quote_count),
     views: firstCount(row.viewCount, row.views, at(row, "views", "count"), row.view_count),
@@ -257,7 +261,7 @@ function newestOf(posts: XPost[]): string | undefined {
 
 export const unavailable = () => new XResearchError("unavailable", X_MESSAGES.unavailable);
 
-export function postList(posts: readonly XPost[], options: { limit: number; sinceId?: string; more?: boolean; freshness?: "days"; note?: string }): XPostList {
+export function postList(posts: readonly XPost[], options: { limit: number; sinceId?: string; more?: boolean; note?: string }): XPostList {
   const since = options.sinceId === undefined ? undefined : BigInt(options.sinceId);
   const seen = new Set<string>();
   const kept = posts.filter((post) => (since === undefined || BigInt(post.id) > since) && !seen.has(post.id) && seen.add(post.id));
@@ -267,9 +271,8 @@ export function postList(posts: readonly XPost[], options: { limit: number; sinc
     more = true;
   }
   return {
-    ...(options.freshness ? {} : { newestId: newestOf(kept) }),
+    newestId: newestOf(kept),
     more,
-    ...(options.freshness ? { freshness: options.freshness } : {}),
     ...(options.note ? { note: options.note } : {}),
     posts: kept,
   };

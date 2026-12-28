@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 import { launchVerificationServer } from "../../../scripts/control-tako.ts";
-import { MIRROR_URL, TIMELINE_URL } from "../x-providers/shown.ts";
+import { MIRROR_URL } from "../x-providers/fxtwitter.ts";
+import { TIMELINE_URL } from "../x-providers/shown.ts";
 
 interface Line { text?: string; cards?: unknown; tool?: { name: string; ok?: boolean; output?: string } }
 

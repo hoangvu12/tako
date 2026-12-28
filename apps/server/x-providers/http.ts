@@ -14,8 +14,8 @@ export interface HttpAnswer { status: number; text: string; url: string }
 
 export const rateLimited = () => new XResearchError("rate_limited", X_MESSAGES.rateLimited);
 
-/** GET a page or JSON. 429 and 5xx throw; any other status comes back for the route to read (a 404 means not found). */
-export async function httpGet(url: string, options: HttpOptions & { headers?: Record<string, string>; follow?: boolean } = {}): Promise<HttpAnswer> {
+/** GET a page or JSON. 429 and 5xx throw (a 503 only without `returnsBusy`); any other status comes back for the route to read (a 404 means not found). */
+export async function httpGet(url: string, options: HttpOptions & { headers?: Record<string, string>; follow?: boolean; returnsBusy?: boolean } = {}): Promise<HttpAnswer> {
   let response: Response;
   let text: string;
   try {
@@ -30,7 +30,7 @@ export async function httpGet(url: string, options: HttpOptions & { headers?: Re
     throw unavailable();
   }
   if (response.status === 429) throw rateLimited();
-  if (response.status >= 500) throw unavailable();
+  if (response.status >= 500 && !(options.returnsBusy && response.status === 503)) throw unavailable();
   return { status: response.status, text, url: response.url || url };
 }
 

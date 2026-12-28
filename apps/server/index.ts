@@ -195,7 +195,7 @@ import { ENGINE_LIST_REUSE_MS, enginesByUse, ProviderRegistry } from "./harness/
 import { mainThread } from "./main-thread.ts"; import { createAppLines } from "./host/app-lines.ts";
 import { createUpdateHost } from "./host/update-host.ts"; import type { UpdateState } from "./update-state.ts"; import { createUpdateRoutes } from "./routes/updates.ts"; import { createBotNameClash } from "./host/bot-name-clash.ts"; import { createUploadOwners } from "./host/member-uploads.ts";
 import { RESTART_EXIT_CODE } from "./restart.ts";
-import { researchCredential } from "./service-credentials.ts"; import { createResearchClient } from "./research.ts"; import { createProactiveStopRoutes } from "./routes/proactive-stop.ts"; import { proactiveOwner } from "./host/proactive-owner.ts";
+import { researchCredential } from "./service-credentials.ts"; import { createProactiveStopRoutes } from "./routes/proactive-stop.ts"; import { proactiveOwner } from "./host/proactive-owner.ts";
 import type { McpServerSpec, ProviderInstance } from "./contracts.ts";
 import { rankAis } from "../../packages/shared/ai-ranking.ts"; import type { ProviderSnapshot } from "./contracts.ts";
 import { connectedOnly, freeBackupOverConnected, leavesFreeBackup, readyToRun, selectDefaultModelSelection, withInstanceConfig, withNewBotEffort, type SelectableInstance } from "./default-model-selection.ts"; import { configIdentity, createTestedAi } from "./tested-ai.ts"; import { instanceIcon } from "./provider-icon.ts";
@@ -7387,7 +7387,7 @@ const appsHost = createAppsHost({
 });
 const xAccountCards = createXAccountCards({ store, holdMs: OUTBOUND_HOLD_MS });
 const awayGuard = createAwayGuard({ file: join(DATA_DIR, "away.json"), store, routines: () => routines, mainBot: () => proactiveOwner(store), mainThread: botMainThread, busy: threadBusy, notify, language: threadLanguage });
-const xRouter = createServerXRouter({ dataDir: DATA_DIR, askPerson: (input) => xAccountCards.ask(input), target: xSessionTarget, readResponses: xSessionRead, research: (credential) => createResearchClient(credential) });
+const xRouter = createServerXRouter({ dataDir: DATA_DIR, askPerson: (input) => xAccountCards.ask(input), target: xSessionTarget, readResponses: xSessionRead });
 
 function typedOverHeldCards(threadId: string): void { outboundRequests.replied(threadId); xAccountCards.replied(threadId); runApprovals.typedOver(threadId); routines?.personWrote(threadId); awayGuard.seen(); }
 

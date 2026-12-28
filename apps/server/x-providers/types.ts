@@ -1,7 +1,7 @@
 import type { ServiceCredential } from "../service-credentials.ts";
 import type { XPostList, XPostWithReplies, XProfile } from "../x-research.ts";
 
-export type XProviderId = "session" | "syndication" | "xpage" | "oembed" | "treg" | "websearch";
+export type XProviderId = "session" | "syndication" | "oembed" | "fxtwitter" | "nitter" | "treg";
 export type XAction = "search" | "userPosts" | "post" | "profile";
 
 export interface XCall {

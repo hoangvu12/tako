@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { MIRROR_URL, readShownPost, readShownProfile, TIMELINE_URL, type XGet } from "./shown.ts";
+import { MIRROR_URL } from "./fxtwitter.ts";
+import { readShownPost, readShownProfile, TIMELINE_URL, type XGet } from "./shown.ts";
 
 const fixture = (name: string) => readFileSync(join(import.meta.dirname, "fixtures", name), "utf8");
 const READ_AT = Date.UTC(2026, 11, 25, 19, 40);
@@ -71,15 +72,6 @@ describe("a post as its card shows it", () => {
     expect(asked.slice(2)).toEqual([`${MIRROR_URL}/harrowbayferry/status/2136000000000000002`]);
   });
 
-  it("reads the face and the business mark from x.com's own page", async () => {
-    const post = await readShownPost({ id: "2123899406550528422", handle: "OpenAI" }, answering({ "https://x.com/OpenAI/status/2123899406550528422": fixture("xpage-post-openai.html") }).get, READ_AT);
-    expect(post).toMatchObject({
-      author: { handle: "OpenAI", name: "OpenAI", face: "https://pbs.twimg.com/profile_images/1885410181409820672/ztsaR0JW_200x200.jpg", verified: "business" },
-      photos: [{ url: "https://pbs.twimg.com/amplify_video_thumb/2123880054291849216/img/aLZah57nemFFg1mp.jpg" }],
-      quoted: { url: "https://x.com/OpenAI/status/2112899854569762936", author: { handle: "OpenAI" } },
-    });
-  });
-
   it("falls back to the author, the text and the day when only the embed endpoint answers", async () => {
     const post = await readShownPost({ id: "2136000000000000003", handle: "saltpaper" }, answering({ "https://publish.x.com/oembed": fixture("shown-oembed-saltpaper.json") }).get, READ_AT);
     expect(post).toEqual({
@@ -146,7 +138,7 @@ describe("a post as its card shows it", () => {
   it("finds nothing when no source answers, or the post is a tombstone", async () => {
     expect(await readShownPost(BOATS, answering({}).get, READ_AT)).toBeNull();
     expect(await readShownPost({ id: "5" }, answering({ "https://cdn.syndication.twimg.com": JSON.stringify({ __typename: "TweetTombstone" }) }).get, READ_AT)).toBeNull();
-    expect(await readShownPost({ id: "5" }, answering({ "https://x.com/i/status/5": "<html>JavaScript is not available.</html>", "https://publish.x.com/oembed": "not json" }).get, READ_AT)).toBeNull();
+    expect(await readShownPost({ id: "5" }, answering({ "https://publish.x.com/oembed": "not json" }).get, READ_AT)).toBeNull();
   });
 });
 
@@ -163,17 +155,7 @@ describe("an account as its card shows it", () => {
     });
   });
 
-  it("reads it from x.com's own page when the timeline is empty", async () => {
-    const profile = await readShownProfile("OpenAI", answering({ "https://x.com/OpenAI": fixture("xpage-profile-openai.html") }).get, READ_AT);
-    expect(profile).toMatchObject({
-      person: { handle: "OpenAI", name: "OpenAI", face: "https://pbs.twimg.com/profile_images/1885410181409820672/ztsaR0JW_200x200.jpg", verified: "business" },
-      banner: "https://pbs.twimg.com/profile_banners/4398626122/1777662919",
-      counts: { followers: 5556052, following: 4 },
-    });
-    expect(profile).not.toHaveProperty("place");
-  });
-
-  it("reads it from the mirror when X's timeline and page give nothing, and names the mirror as the source of the counts", async () => {
+  it("reads it from the mirror when X's timeline gives nothing, and names the mirror as the source of the counts", async () => {
     const { get, asked } = answering(coveAccount());
     expect(await readShownProfile("quietcove", get, READ_AT)).toEqual({
       url: "https://x.com/QuietCove",
@@ -184,7 +166,7 @@ describe("an account as its card shows it", () => {
       joinedAt: Date.UTC(2016, 4, 12, 9),
       counts: { following: 88, followers: 1204, source: { name: "FxTwitter", url: "https://fxtwitter.com/QuietCove", readAt: READ_AT } },
     });
-    expect(asked).toEqual([`${TIMELINE_URL}/quietcove`, "https://x.com/quietcove", `${MIRROR_URL}/quietcove`]);
+    expect(asked).toEqual([`${TIMELINE_URL}/quietcove`, `${MIRROR_URL}/quietcove`]);
   });
 
   it("does not ask the mirror for an account X answers for", async () => {

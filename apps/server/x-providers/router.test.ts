@@ -22,64 +22,64 @@ function clock(start = 1_000_000) {
 describe("x_search router", () => {
   it("fails over in order: a failing route, then the next", async () => {
     const treg = vi.fn(async () => { throw down(); });
-    const web = vi.fn(async () => ({ ...list("5"), freshness: "days" as const, newestId: undefined }));
-    const router = new XRouter({ providers: [provider("treg", { search: treg }), provider("websearch", { search: web })] });
+    const web = vi.fn(async () => list("5"));
+    const router = new XRouter({ providers: [provider("treg", { search: treg }), provider("nitter", { search: web })] });
     const answer = await router.client({ ...call, credential: { token: "k", api: "https://t" } }).search({ query: "q", sort: "latest", limit: 5 });
     expect(treg).toHaveBeenCalledOnce();
     expect(answer.posts.map((p) => p.id)).toEqual(["5"]);
   });
 
   it("never answers an empty list when every route failed: one sentence with the search on X", async () => {
-    const router = new XRouter({ providers: [provider("treg", { search: async () => { throw down(); } }), provider("websearch", { search: async () => { throw down(); } })] });
+    const router = new XRouter({ providers: [provider("treg", { search: async () => { throw down(); } }), provider("nitter", { search: async () => { throw down(); } })] });
     const failed = router.client(call).search({ query: "claude code", sort: "latest", limit: 5, sinceId: "10" });
     await expect(failed).rejects.toMatchObject({ code: "unavailable", message: X_MESSAGES.allDown("https://x.com/search?q=claude%20code&f=live") });
   });
 
   it("looks past an empty list from a route that can't vouch for it, and keeps it only if nothing better comes", async () => {
     const treg = vi.fn(async () => list());
-    const web = vi.fn(async () => ({ more: false, freshness: "days" as const, posts: [post("7")] }));
-    const router = new XRouter({ providers: [provider("treg", { search: treg }), provider("websearch", { search: web })] });
+    const web = vi.fn(async () => list("7"));
+    const router = new XRouter({ providers: [provider("treg", { search: treg }), provider("nitter", { search: web })] });
     expect((await router.client(call).search({ query: "a", sort: "latest", limit: 5 })).posts).toHaveLength(1);
-    const empty = new XRouter({ providers: [provider("treg", { search: async () => list() }), provider("websearch", { search: async () => { throw down(); } })] });
+    const empty = new XRouter({ providers: [provider("treg", { search: async () => list() }), provider("nitter", { search: async () => { throw down(); } })] });
     expect(await empty.client(call).search({ query: "b", sort: "latest", limit: 5 })).toMatchObject({ posts: [] });
   });
 
   it("takes an empty list as the answer for a watch, so it reads as nothing new", async () => {
     const treg = vi.fn(async () => list());
     const web = vi.fn();
-    const router = new XRouter({ providers: [provider("treg", { search: treg }), provider("websearch", { search: web })] });
+    const router = new XRouter({ providers: [provider("treg", { search: treg }), provider("nitter", { search: web })] });
     expect(await router.client(call).search({ query: "a", sort: "latest", limit: 5, sinceId: "3" })).toMatchObject({ posts: [] });
     expect(web).not.toHaveBeenCalled();
   });
 
   it("passes a route that cannot take the ask without counting it", async () => {
     const syndication = vi.fn(async () => { throw new XSkip("not_for_this"); });
-    const xpage = vi.fn(async () => ({ post: post("9") }));
-    const router = new XRouter({ providers: [provider("syndication", { post: syndication }), provider("xpage", { post: xpage })] });
+    const fxtwitter = vi.fn(async () => ({ post: post("9") }));
+    const router = new XRouter({ providers: [provider("syndication", { post: syndication }), provider("fxtwitter", { post: fxtwitter })] });
     expect((await router.client(call).post({ id: "9", replies: false })).post.id).toBe("9");
     expect(router.health().find((row) => row.id === "syndication")).toMatchObject({ recent: 0, failed: 0 });
   });
 
   it("lets the next route try a query one route refused, says the refusal only when none answers, and not found only when no route found it", async () => {
     const next = vi.fn(async () => ({ handle: "@a", url: "https://x.com/a" }));
-    const bad = new XRouter({ providers: [provider("xpage", { profile: async () => { throw new XResearchError("bad_input", "bad"); } }), provider("treg", { profile: next })] });
+    const bad = new XRouter({ providers: [provider("fxtwitter", { profile: async () => { throw new XResearchError("bad_input", "bad"); } }), provider("treg", { profile: next })] });
     expect(await bad.client(call).profile("a")).toMatchObject({ handle: "@a" });
-    const refused = new XRouter({ providers: [provider("xpage", { profile: async () => { throw new XResearchError("bad_input", "bad"); } }), provider("treg", { profile: async () => { throw down(); } })] });
+    const refused = new XRouter({ providers: [provider("fxtwitter", { profile: async () => { throw new XResearchError("bad_input", "bad"); } }), provider("treg", { profile: async () => { throw down(); } })] });
     await expect(refused.client(call).profile("b")).rejects.toMatchObject({ code: "bad_input" });
-    const missing = new XRouter({ providers: [provider("syndication", { post: async () => { throw new XResearchError("not_found", X_MESSAGES.postNotFound); } }), provider("xpage", { post: async () => { throw down(); } })] });
+    const missing = new XRouter({ providers: [provider("syndication", { post: async () => { throw new XResearchError("not_found", X_MESSAGES.postNotFound); } }), provider("fxtwitter", { post: async () => { throw down(); } })] });
     await expect(missing.client(call).post({ id: "1", replies: false })).rejects.toMatchObject({ code: "not_found" });
   });
 
   it("surfaces a treg refusal the person can fix over the all-down sentence", async () => {
-    const router = new XRouter({ providers: [provider("treg", { search: async () => { throw new XResearchError("no_credit", "Top up."); } }), provider("websearch", { search: async () => { throw down(); } })] });
+    const router = new XRouter({ providers: [provider("treg", { search: async () => { throw new XResearchError("no_credit", "Top up."); } }), provider("nitter", { search: async () => { throw down(); } })] });
     await expect(router.client(call).search({ query: "a", sort: "latest", limit: 5 })).rejects.toMatchObject({ code: "no_credit", message: "Top up." });
   });
 
   it("opens a route's breaker after five failures in a row, then tries it once after five minutes", async () => {
     const time = clock();
     const syndication = vi.fn(async (): Promise<{ post: XPost }> => { throw down(); });
-    const xpage = vi.fn(async (input: { id: string }) => ({ post: post(input.id) }));
-    const router = new XRouter({ providers: [provider("syndication", { post: syndication }), provider("xpage", { post: xpage })], now: time.now });
+    const fxtwitter = vi.fn(async (input: { id: string }) => ({ post: post(input.id) }));
+    const router = new XRouter({ providers: [provider("syndication", { post: syndication }), provider("fxtwitter", { post: fxtwitter })], now: time.now });
     for (let i = 0; i < 5; i++) await router.client(call).post({ id: String(100 + i), replies: false });
     expect(syndication).toHaveBeenCalledTimes(5);
     await router.client(call).post({ id: "200", replies: false });
@@ -96,7 +96,7 @@ describe("x_search router", () => {
   it("a failed half-open try opens the breaker again", async () => {
     const time = clock();
     const syndication = vi.fn(async (): Promise<{ post: XPost }> => { throw down(); });
-    const router = new XRouter({ providers: [provider("syndication", { post: syndication }), provider("xpage", { post: async (input) => ({ post: post(input.id) }) })], now: time.now });
+    const router = new XRouter({ providers: [provider("syndication", { post: syndication }), provider("fxtwitter", { post: async (input) => ({ post: post(input.id) }) })], now: time.now });
     for (let i = 0; i < 5; i++) await router.client(call).post({ id: String(i + 1), replies: false });
     time.advance(5 * 60_000 + 1);
     await router.client(call).post({ id: "50", replies: false });
@@ -107,14 +107,14 @@ describe("x_search router", () => {
     const time = clock();
     let n = 0;
     const flaky = vi.fn(async (input: { id: string }) => { if (n++ % 2 === 0) throw down(); return { post: post(input.id) }; });
-    const router = new XRouter({ providers: [provider("syndication", { post: flaky }), provider("xpage", { post: async (input) => ({ post: post(input.id) }) })], now: time.now });
+    const router = new XRouter({ providers: [provider("syndication", { post: flaky }), provider("fxtwitter", { post: async (input) => ({ post: post(input.id) }) })], now: time.now });
     for (let i = 0; i < 11; i++) await router.client(call).post({ id: String(i + 1), replies: false });
     expect(router.health().find((row) => row.id === "syndication")).toMatchObject({ state: "open", streak: 1 });
   });
 
   it("gives up on a route that hangs, as a failure", async () => {
     const hang = vi.fn(() => new Promise<{ post: XPost }>(() => {}));
-    const router = new XRouter({ providers: [provider("syndication", { post: hang }), provider("xpage", { post: async () => ({ post: post("1") }) })], timeoutMs: { syndication: 20 } });
+    const router = new XRouter({ providers: [provider("syndication", { post: hang }), provider("fxtwitter", { post: async () => ({ post: post("1") }) })], timeoutMs: { syndication: 20 } });
     expect((await router.client(call).post({ id: "1", replies: false })).post.id).toBe("1");
     expect(router.health().find((row) => row.id === "syndication")).toMatchObject({ failed: 1 });
   });
@@ -162,9 +162,24 @@ describe("x_search router", () => {
   it("asks once about the person's X account when search had no live answer, then searches with it", async () => {
     let allowed = false;
     const session = sessionStub({ usable: () => allowed, askable: true, ask: async () => { allowed = true; return true; }, search: async () => list("99") });
-    const router = new XRouter({ providers: [provider("websearch", { search: async () => ({ more: false, freshness: "days", posts: [post("1")] }) })], session });
+    const router = new XRouter({ providers: [provider("nitter", { search: async () => { throw down(); } })], session });
     expect((await router.client(call).search({ query: "q", sort: "latest", limit: 5 })).posts[0]!.id).toBe("99");
     expect(session.ask).toHaveBeenCalledOnce();
+  });
+
+  it("answers from a mirror without asking about the person's X account", async () => {
+    const session = sessionStub({ askable: true });
+    const router = new XRouter({ providers: [provider("nitter", { search: async () => list("1") })], session });
+    expect((await router.client(call).search({ query: "q", sort: "latest", limit: 5 })).posts[0]!.id).toBe("1");
+    expect(session.ask).not.toHaveBeenCalled();
+  });
+
+  it("gives the post alone and says the replies are missing when no route reads them", async () => {
+    const mirror = provider("fxtwitter", { post: async (input) => { if (input.replies) throw down(); return { note: "From a mirror.", post: post(input.id) }; } });
+    const router = new XRouter({ providers: [mirror] });
+    for (let i = 0; i < 6; i++) expect(await router.client(call).post({ id: String(i + 1), replies: true })).toEqual({ note: `From a mirror. ${X_MESSAGES.repliesMissing}`, post: post(String(i + 1)) });
+    const missing = new XRouter({ providers: [provider("fxtwitter", { post: async () => { throw new XResearchError("not_found", X_MESSAGES.postNotFound); } })] });
+    await expect(missing.client(call).post({ id: "9", replies: true })).rejects.toMatchObject({ code: "not_found" });
   });
 
   it("never gives another bot what was read with one person's X account", async () => {
@@ -173,7 +188,8 @@ describe("x_search router", () => {
     let allowed = false;
     const session = sessionStub({ usable: (asking) => allowed && asking.botId === "bot-1", askable: (asking) => asking.botId === "bot-1",
       ask: async () => { allowed = await answered; return allowed; }, search: async () => list("99") });
-    const router = new XRouter({ providers: [provider("websearch", { search: async () => ({ more: false, freshness: "days", posts: [post("1")] }) })], session });
+    const nitter = vi.fn(async () => list("1")).mockImplementationOnce(async () => { throw down(); });
+    const router = new XRouter({ providers: [provider("nitter", { search: nitter })], session });
     const search = { query: "q", sort: "latest" as const, limit: 5 }, other: XCall = { ...call, botId: "bot-2" };
     const own = router.client(call).search(search);
     await vi.waitFor(() => expect(session.ask).toHaveBeenCalledOnce());
@@ -182,15 +198,6 @@ describe("x_search router", () => {
     expect((await own).posts[0]!.id).toBe("99");
     expect((await during).posts[0]!.id).toBe("1");
     expect((await router.client(other).search(search)).posts[0]!.id).toBe("1");
-  });
-
-  it("keeps the older posts when the person says not now, and never asks for or answers a watch from them", async () => {
-    const session = sessionStub({ askable: true, ask: async () => false });
-    // a route that wrongly answers a watch from the web index is not believed
-    const router = new XRouter({ providers: [provider("websearch", { search: async () => ({ more: false, freshness: "days", posts: [post("1")] }) })], session });
-    expect(await router.client(call).search({ query: "q", sort: "latest", limit: 5 })).toMatchObject({ freshness: "days" });
-    await expect(router.client(call).search({ query: "q", sort: "latest", limit: 5, sinceId: "1" })).rejects.toMatchObject({ code: "unavailable" });
-    expect(session.ask).toHaveBeenCalledOnce();
   });
 });
 

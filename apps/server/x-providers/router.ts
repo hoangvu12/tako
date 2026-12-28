@@ -8,17 +8,19 @@ import { openOnX, X_MESSAGES, XResearchError, type XPostList, type XPostWithRepl
 import type { XSessionProvider } from "./session.ts";
 import { XSkip, type PostInput, type SearchInput, type UserPostsInput, type XAction, type XCall, type XProvider, type XProviderId } from "./types.ts";
 
-/** The routes tried for each ask, first to last. treg is last among the live routes; the web index, days behind, only
- * after it, so a person who pays for live results gets them. */
-export const X_CHAINS: Readonly<Record<string, readonly XProviderId[]>> = {
-  search: ["session", "treg", "websearch"],
-  userPosts: ["session", "xpage", "treg"],
-  post: ["syndication", "xpage", "oembed", "session", "treg"],
-  postReplies: ["session", "xpage", "treg"],
-  profile: ["xpage", "session", "treg"],
+export type XAsk = XAction | "postReplies";
+
+/** The routes tried for each ask, first to last. A person who pays for treg gets its complete search first; elsewhere
+ * the free mirrors spare them the cost. */
+export const X_CHAINS: Readonly<Record<XAsk, readonly XProviderId[]>> = {
+  search: ["session", "treg", "nitter"],
+  userPosts: ["session", "nitter", "treg"],
+  post: ["syndication", "fxtwitter", "oembed", "session", "treg"],
+  postReplies: ["session", "fxtwitter", "treg"],
+  profile: ["fxtwitter", "session", "treg"],
 };
 
-const TIMEOUT_MS: Readonly<Record<XProviderId, number>> = { session: 60_000, treg: 36_000, websearch: 20_000, syndication: 10_000, xpage: 12_000, oembed: 10_000 };
+const TIMEOUT_MS: Readonly<Record<XProviderId, number>> = { session: 60_000, treg: 36_000, nitter: 14_000, fxtwitter: 8_000, syndication: 10_000, oembed: 10_000 };
 const BREAKER = { streak: 5, window: 20, minCalls: 10, rate: 0.5, windowMs: 5 * 60_000, openMs: 5 * 60_000 };
 const CACHE_ENTRIES = 500;
 /** Failures that say a route is unwell; others (a bad query, a missing post, a key to fix) are the ask's. */
@@ -38,10 +40,9 @@ export interface XRouterOptions {
   timeoutMs?: Partial<Record<XProviderId, number>>;
 }
 
-export interface XProviderHealth { id: XProviderId; action: XAction; state: "closed" | "open" | "half-open"; streak: number; recent: number; failed: number }
+export interface XProviderHealth { id: XProviderId; ask: XAsk; state: "closed" | "open" | "half-open"; streak: number; recent: number; failed: number }
 
-export function cacheMs(action: XAction, input: { sort?: string; replies?: boolean }, answer: Answer): number {
-  if (isList(answer) && answer.freshness) return 10 * 60_000;
+export function cacheMs(action: XAction, input: { sort?: string; replies?: boolean }): number {
   if (action === "search") return input.sort === "top" ? 10 * 60_000 : 60_000;
   if (action === "userPosts") return 60_000;
   if (action === "post" && input.replies) return 2 * 60_000;
@@ -51,6 +52,8 @@ export function cacheMs(action: XAction, input: { sort?: string; replies?: boole
 function isList(answer: Answer): answer is XPostList {
   return Array.isArray((answer as XPostList).posts);
 }
+
+const joined = (...notes: Array<string | undefined>) => notes.filter(Boolean).join(" ");
 
 function isEmpty(answer: Answer): boolean {
   return isList(answer) && answer.posts.length === 0;
@@ -78,28 +81,38 @@ export class XRouter {
     return {
       search: (input) => this.#ask("search", input, call, openOnX(input), (provider, c) => provider.search?.(input, c)) as Promise<XPostList>,
       userPosts: (input) => this.#ask("userPosts", input, call, openOnX({ handle: input.handle }), (provider, c) => provider.userPosts?.(input, c)) as Promise<XPostList>,
-      post: (input) => this.#ask("post", input, call, openOnX(input), (provider, c) => provider.post?.(input, c)) as Promise<XPostWithReplies>,
+      post: (input) => this.#post(input, call),
       profile: (handle) => this.#ask("profile", { handle }, call, openOnX({ handle }), (provider, c) => provider.profile?.(handle, c)) as Promise<XProfile>,
     };
   }
 
   health(): XProviderHealth[] {
     return [...this.#breakers.entries()].map(([key, breaker]) => {
-      const [id, action] = key.split(":") as [XProviderId, XAction];
+      const [id, ask] = key.split(":") as [XProviderId, XAsk];
       const recent = this.#recent(breaker);
-      return { id, action, state: this.#state(breaker), streak: breaker.streak, recent: recent.length, failed: recent.filter((result) => !result.ok).length };
+      return { id, ask, state: this.#state(breaker), streak: breaker.streak, recent: recent.length, failed: recent.filter((result) => !result.ok).length };
     });
+  }
+
+  async #post(input: PostInput, call: XCall): Promise<XPostWithReplies> {
+    const read = (asked: PostInput) => this.#ask("post", asked, call, openOnX(asked), (provider, c) => provider.post?.(asked, c)) as Promise<XPostWithReplies>;
+    if (!input.replies) return read(input);
+    try {
+      return await read(input);
+    } catch (error) {
+      const alone = await read({ ...input, replies: false }).catch(() => { throw error; });
+      return { ...alone, note: joined(alone.note, X_MESSAGES.repliesMissing) };
+    }
   }
 
   async #ask(action: XAction, input: SearchInput | UserPostsInput | PostInput | { handle: string }, call: XCall, link: string, run: (provider: XProvider, call: XCall) => Promise<Answer> | undefined): Promise<Answer> {
     const first = await this.#readWithOneSignIn(action, input, call, link, run);
-    if ("answer" in first && !(isList(first.answer) && first.answer.freshness)) return first.answer;
+    if ("answer" in first) return first.answer;
     const mayOfferOwnSignIn = (action === "search" || action === "userPosts") && (input as { sinceId?: string }).sinceId === undefined;
     if (mayOfferOwnSignIn && this.#session && (await this.#session.askable(call)) && (await this.#session.ask(call))) {
       const again = await this.#readWithOneSignIn(action, input, call, link, run);
       if ("answer" in again) return again.answer;
     }
-    if ("answer" in first) return first.answer;
     throw first.error;
   }
 
@@ -115,7 +128,7 @@ export class XRouter {
       this.#cache.delete(key);
       if ("error" in walked) return walked;
       const { answer } = walked;
-      if (!(isList(answer) && answer.note === X_MESSAGES.paced)) this.#cache.set(key, { until: this.#now() + cacheMs(action, input as { sort?: string; replies?: boolean }, answer), answer });
+      if (!(isList(answer) && answer.note === X_MESSAGES.paced)) this.#cache.set(key, { until: this.#now() + cacheMs(action, input as { sort?: string; replies?: boolean }), answer });
       for (const [oldest] of this.#cache) {
         if (this.#cache.size <= CACHE_ENTRIES) break;
         this.#cache.delete(oldest);
@@ -127,17 +140,17 @@ export class XRouter {
   }
 
   async #chain(action: XAction, input: object, call: XCall, link: string, run: (provider: XProvider, call: XCall) => Promise<Answer> | undefined, personal: boolean): Promise<Walked> {
-    const chain = X_CHAINS[action === "post" && (input as { replies?: boolean }).replies ? "postReplies" : action]!;
+    const ask: XAsk = action === "post" && (input as { replies?: boolean }).replies ? "postReplies" : action;
     let emptyAnswer: Answer | null = null;
     let notFound: XResearchError | null = null;
     let refused: XResearchError | null = null;
     let actionable: XResearchError | null = null;
     let paced = false;
     let tell: string | undefined;
-    for (const id of chain) {
+    for (const id of X_CHAINS[ask]) {
       const provider = this.#providers.get(id);
       if (!provider || (provider.personal && !personal)) continue;
-      const breakerKey = `${id}:${action}`;
+      const breakerKey = `${id}:${ask}`;
       const breaker = this.#breaker(breakerKey);
       if (!this.#admit(breaker)) continue;
       const started = this.#now();
@@ -152,7 +165,7 @@ export class XRouter {
           continue;
         }
         const failure = error instanceof XResearchError ? error : new XResearchError("unavailable", X_MESSAGES.unavailable);
-        this.#outcome(breaker, id, action, UNWELL.has(failure.code) ? "err" : "ok", started, failure.code);
+        this.#outcome(breaker, id, ask, UNWELL.has(failure.code) ? "err" : "ok", started, failure.code);
         // One route refusing the query (its own operators, its own rules) leaves the others to try it.
         if (failure.code === "bad_input") refused ??= failure;
         else if (failure.code === "not_found") notFound ??= failure;
@@ -161,16 +174,14 @@ export class XRouter {
       }
       breaker.trying = false;
       if (answer === undefined) continue;
-      // A watch needs everything since its post; an index days behind cannot promise that.
-      if (isList(answer) && answer.freshness && (input as { sinceId?: string }).sinceId !== undefined) continue;
-      const withNote = tell && isList(answer) && !answer.note ? { ...answer, note: tell } : answer;
+      const withNote = tell ? { ...answer, note: joined(tell, answer.note) } : answer;
       // An empty list is an answer when the ask was for what is new since a post, or when the route speaks for X.
       if (isEmpty(answer) && !provider.emptyIsAnswer && (input as { sinceId?: string }).sinceId === undefined) {
-        this.#outcome(breaker, id, action, "empty", started);
+        this.#outcome(breaker, id, ask, "empty", started);
         emptyAnswer ??= withNote;
         continue;
       }
-      this.#outcome(breaker, id, action, "ok", started);
+      this.#outcome(breaker, id, ask, "ok", started);
       return { answer: withNote };
     }
     if (emptyAnswer) return { answer: emptyAnswer };
@@ -219,9 +230,9 @@ export class XRouter {
     return breaker.results.filter((result) => result.at >= since).slice(-BREAKER.window);
   }
 
-  #outcome(breaker: Breaker, id: XProviderId, action: XAction, outcome: "ok" | "err" | "empty", started: number, code?: string): void {
+  #outcome(breaker: Breaker, id: XProviderId, ask: XAsk, outcome: "ok" | "err" | "empty", started: number, code?: string): void {
     const ms = this.#now() - started;
-    trail("x.provider", { provider: id, action, outcome, ms, ...(code ? { code } : {}) });
+    trail("x.provider", { provider: id, action: ask, outcome, ms, ...(code ? { code } : {}) });
     if (outcome === "empty") return;
     const ok = outcome === "ok";
     breaker.results.push({ at: this.#now(), ok });
@@ -229,7 +240,7 @@ export class XRouter {
     breaker.streak = ok ? 0 : breaker.streak + 1;
     const wasOpen = breaker.openUntil !== 0;
     if (ok) {
-      if (wasOpen) trail("x.provider.breaker", { provider: id, action, state: "closed" });
+      if (wasOpen) trail("x.provider.breaker", { provider: id, action: ask, state: "closed" });
       breaker.openUntil = 0;
       return;
     }
@@ -237,7 +248,7 @@ export class XRouter {
     const failed = recent.filter((result) => !result.ok).length;
     if (wasOpen || breaker.streak >= BREAKER.streak || (recent.length >= BREAKER.minCalls && failed / recent.length >= BREAKER.rate)) {
       breaker.openUntil = this.#now() + BREAKER.openMs;
-      trail("x.provider.breaker", { provider: id, action, state: "open", streak: breaker.streak, failed, recent: recent.length });
+      trail("x.provider.breaker", { provider: id, action: ask, state: "open", streak: breaker.streak, failed, recent: recent.length });
     }
   }
 }

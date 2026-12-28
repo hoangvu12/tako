@@ -1,20 +1,16 @@
-// The free routes against answers recorded from X on 2026-11-21 (fixtures/); no network.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import type { ResearchClient } from "../research.ts";
-import { XResearchError } from "../x-research.ts";
+import { createFxTwitterProvider } from "./fxtwitter.ts";
+import { createNitterProvider } from "./nitter.ts";
 import { createOembedProvider, readEmbed } from "./oembed.ts";
 import { createSyndicationProvider } from "./syndication.ts";
 import { XSkip, type XCall } from "./types.ts";
-import { createWebSearchProvider, statusLinks, webQuery } from "./websearch.ts";
-import { createXPageProvider, embeddedAnswers } from "./xpage.ts";
 
 const fixture = (name: string) => readFileSync(join(import.meta.dirname, "fixtures", name), "utf8");
 const POST_ID = "2123899406550528422";
 const call: XCall = { botId: "bot-1", credential: null };
-const credential = { token: "t", api: "https://treg.example.test" };
 
 function fakeFetch(routes: Array<[string, number, string]>) {
   return vi.fn(async (input: string | URL | Request) => {
@@ -71,111 +67,108 @@ describe("oEmbed", () => {
   });
 });
 
-describe("x.com signed-out pages", () => {
-  const pages = (path: string, status: number, html: string) => createXPageProvider({ fetcher: fakeFetch([[`https://x.com/${path}`, status, html]]) });
+describe("FxTwitter's mirror", () => {
+  const COVE = { screen_name: "QuietCove", name: "Quiet Cove", description: "A small harbour.", location: "North Shore", joined: "Thu May 12 09:00:00 +0000 2016", followers: 1204, following: 88, verification: { verified: true }, website: { url: "https://quietcove.example" } };
+  const status = { id: "2136000000000000009", text: "Harbour lights are on.", author: COVE, created_at: "Fri Dec 25 19:40:00 +0000 2026", replies: 2, reposts: 5, likes: 40, views: 9100, replying_to: null,
+    quote: { id: "2135000000000000001", text: "Same quay now.", author: { screen_name: "slowrail" } } };
+  const reply = { id: "2136000000000000010", text: "Lovely.", author: { screen_name: "saltpaper", name: "Salt Paper" }, likes: 1, replying_to: { screen_name: "QuietCove", status: status.id } };
+  const mirror = (path: string, code: number, body: unknown) => createFxTwitterProvider({ fetcher: fakeFetch([[`https://api.fxtwitter.com/${path}`, code, typeof body === "string" ? body : JSON.stringify(body)]]) });
+  const ask = { id: status.id, handle: "quietcove" };
 
-  it("finds the embedded answers", () => {
-    expect(embeddedAnswers(fixture("xpage-profile-openai.html")).length).toBe(3);
+  it("reads a post with some of its replies, and says it comes from a mirror", async () => {
+    const read = await mirror(`2/conversation/${status.id}`, 200, { code: 200, status, replies: [reply], cursor: { bottom: "next" } }).post!({ ...ask, replies: true }, call);
+    expect(read.post).toMatchObject({ author: "@QuietCove", url: `https://x.com/QuietCove/status/${status.id}`, createdAt: "2026-12-25T19:40:00.000Z", likes: 40, reposts: 5, views: 9100, isReply: false, quoted: { author: "@slowrail", text: "Same quay now." } });
+    expect(read.replies).toEqual([expect.objectContaining({ author: "@saltpaper", text: "Lovely.", isReply: true })]);
+    expect(read).toMatchObject({ moreReplies: true, note: expect.stringContaining("not from X itself") });
+  });
+
+  it("fails when it leaves out replies the post has, and answers none for a post that has none", async () => {
+    const path = `2/conversation/${status.id}`;
+    await expect(mirror(path, 200, { status, replies: [] }).post!({ ...ask, replies: true }, call)).rejects.toMatchObject({ code: "unavailable" });
+    expect(await mirror(path, 200, { status: { ...status, replies: 0 }, replies: null }).post!({ ...ask, replies: true }, call)).toMatchObject({ replies: [], moreReplies: false });
+  });
+
+  it("reads a post alone, never another post or another author's", async () => {
+    const path = `quietcove/status/${status.id}`;
+    expect((await mirror(path, 200, { tweet: { ...status, reposts: undefined, retweets: 5 } }).post!({ ...ask, replies: false }, call)).post).toMatchObject({ text: "Harbour lights are on.", reposts: 5 });
+    for (const tweet of [{ ...status, id: "7" }, { ...status, author: { screen_name: "someoneelse" } }]) {
+      await expect(mirror(path, 200, { tweet }).post!({ ...ask, replies: false }, call)).rejects.toMatchObject({ code: "unavailable" });
+    }
   });
 
   it("reads an account", async () => {
-    const profile = await pages("OpenAI", 200, fixture("xpage-profile-openai.html")).profile!("OpenAI", call);
-    expect(profile).toMatchObject({ handle: "@OpenAI", name: "OpenAI", followers: 5556052, following: 4, posts: 2264, verified: true, website: "https://openai.com", url: "https://x.com/OpenAI" });
-    expect(profile.createdAt).toBe(new Date(1449442268930).toISOString());
-    expect(profile.bio).toContain("artificial general intelligence");
+    expect(await mirror("quietcove", 200, { user: COVE }).profile!("quietcove", call)).toMatchObject({ handle: "@QuietCove", name: "Quiet Cove", bio: "A small harbour.", followers: 1204, following: 88, verified: true, website: "https://quietcove.example", createdAt: "2016-05-12T09:00:00.000Z", note: expect.stringContaining("mirror") });
   });
 
-  it("reads an account's latest posts newest first, saying there are more", async () => {
-    const list = await pages("OpenAI", 200, fixture("xpage-profile-openai.html")).userPosts!({ handle: "OpenAI", limit: 20, includeReplies: false }, call);
-    expect(list.posts.map((post) => post.id)).toEqual(["2123899406550528422", "2123862344422088794", "2123856316187975756", "2123191365983248653", "2123165872261075233"]);
-    expect(list).toMatchObject({ newestId: "2123899406550528422", more: true });
-    expect(list.posts[0]).toMatchObject({ author: "@OpenAI", likes: 1423, replies: 97, reposts: 123, quotes: 34, createdAt: "2026-11-20T22:00:53.000Z" });
-  });
-
-  it("answers a watch only when the page reaches back to the post it last saw", async () => {
-    const provider = pages("OpenAI", 200, fixture("xpage-profile-openai.html"));
-    const caughtUp = await provider.userPosts!({ handle: "OpenAI", limit: 20, includeReplies: false, sinceId: "2123856316187975756" }, call);
-    expect(caughtUp).toMatchObject({ newestId: "2123899406550528422", more: false });
-    expect(caughtUp.posts).toHaveLength(2);
-    // every post newer than the last seen one: the gap may hold more, so another route must read it
-    await expect(provider.userPosts!({ handle: "OpenAI", limit: 20, includeReplies: false, sinceId: "2000000000000000000" }, call)).rejects.toBeInstanceOf(XSkip);
-    const nothingNew = await provider.userPosts!({ handle: "OpenAI", limit: 20, includeReplies: false, sinceId: "2123899406550528422" }, call);
-    expect(nothingNew).toMatchObject({ more: false, posts: [] });
-  });
-
-  it("fails, never answers a watch with nothing new, when the page's posts come in a shape it cannot read", async () => {
-    const changed = pages("OpenAI", 200, fixture("xpage-profile-openai.html").replaceAll("tweet_results", "post_results"));
-    await expect(changed.userPosts!({ handle: "OpenAI", limit: 20, includeReplies: false, sinceId: "2123899406550528422" }, call)).rejects.toMatchObject({ code: "unavailable" });
-  });
-
-  it("leaves replies-included timelines to routes that read them", async () => {
-    await expect(pages("OpenAI", 200, fixture("xpage-profile-openai.html")).userPosts!({ handle: "OpenAI", limit: 5, includeReplies: true }, call)).rejects.toBeInstanceOf(XSkip);
-  });
-
-  it("reads a post and its first replies", async () => {
-    const provider = pages(`OpenAI/status/${POST_ID}`, 200, fixture("xpage-post-openai.html"));
-    const read = await provider.post!({ id: POST_ID, handle: "OpenAI", replies: true }, call);
-    expect(read.post).toMatchObject({ id: POST_ID, author: "@OpenAI", likes: expect.any(Number) });
-    expect(read.replies!.length).toBeGreaterThan(0);
-    expect(read.replies!.every((reply) => reply.id !== POST_ID && BigInt(reply.id) > BigInt(POST_ID))).toBe(true);
-    expect(read.moreReplies).toBe(true);
-  });
-
-  it("says a missing account is not found, and an unreadable page is an outage", async () => {
-    await expect(pages("nobody_zz", 404, fixture("xpage-missing-user.html")).profile!("nobody_zz", call)).rejects.toMatchObject({ code: "not_found" });
-    await expect(pages("OpenAI", 200, "<html>a new page shape</html>").profile!("OpenAI", call)).rejects.toMatchObject({ code: "unavailable" });
-    await expect(pages("OpenAI", 302, "").profile!("OpenAI", call)).rejects.toMatchObject({ code: "unavailable" });
+  it("says not found on a 404, and fails on an outage or a page that is no answer", async () => {
+    await expect(mirror("quietcove", 404, {}).profile!("quietcove", call)).rejects.toMatchObject({ code: "not_found" });
+    await expect(mirror("quietcove", 500, {}).profile!("quietcove", call)).rejects.toMatchObject({ code: "unavailable" });
+    await expect(mirror("quietcove", 200, "<html>busy</html>").profile!("quietcove", call)).rejects.toMatchObject({ code: "unavailable" });
   });
 });
 
-describe("web search fallback", () => {
-  const synd = fixture("syndication-openai.json");
+describe("Nitter's mirror", () => {
+  const FERRY = fixture("nitter-ferry.html");
+  const NOTHING = '<div class="timeline"><h2 class="timeline-none">No items found</h2></div>';
+  const nitter = (path: string, status: number, body: string) => createNitterProvider({ busyWaitMs: 0, fetcher: fakeFetch([[`https://xcopy.uk${path}`, status, body]]) });
+  const search = { sort: "latest" as const, limit: 20 };
+  const posts = { handle: "HarrowBayFerry", limit: 20, includeReplies: false };
 
-  it("turns an X query into what a web index can take", () => {
-    expect(webQuery('from:OpenAI "gpt 6" since:2026-11-01 min_faves:10 -filter:replies lang:en')).toEqual({ text: '"gpt 6"', handle: "OpenAI" });
-    expect(webQuery("claude code OR codex")).toEqual({ text: "claude code OR codex" });
+  it("finds posts by words with their counts, full links and quoted post, and says it comes from a mirror", async () => {
+    const list = await nitter("/search?f=tweets&q=high%20tide", 200, FERRY).search!({ ...search, query: "high tide" }, call);
+    expect(list).toMatchObject({ newestId: "2136000000000000009", more: true, note: expect.stringContaining("not from X itself") });
+    expect(list.posts).toHaveLength(5);
+    expect(list.posts.find((post) => post.id === "2136000000000000009")).toEqual({
+      id: "2136000000000000009", url: "https://x.com/harrowbayferry/status/2136000000000000009", author: "@harrowbayferry", authorName: "Harrow Bay Ferry", createdAt: "2026-12-25T19:40:00.000Z",
+      text: "High tide at 9 & the café stays open.\n\nTimes: https://harrowbay.example/winter/evening-times with @slowrail",
+      replies: 18, reposts: 1042, likes: 2512, views: 1009025, quotes: undefined, isReply: false,
+      quoted: { url: "https://x.com/slowrail/status/2135000000000000001", author: "@slowrail", text: "The night boat waits for the train." },
+    });
   });
 
-  it("finds status links once each, skipping X's own pages", () => {
-    expect(statusLinks(fixture("brave-from-openai.html")).map((link) => link.id)).toEqual(["2123899406550528422", "2123862344422088794", "2100000000000000001"]);
-  });
-
-  it("searches the free index through treg when a credential is held, and reads each post", async () => {
-    const research = { call: vi.fn(async () => ({ result: JSON.parse(fixture("tinyfish-claude-code.json")) })) } as unknown as ResearchClient;
-    const fetcher = fakeFetch([["https://cdn.syndication.twimg.com", 200, synd]]);
-    const provider = createWebSearchProvider({ fetcher, research: () => research });
-    const list = await provider.search!({ query: "claude code", sort: "latest", limit: 10 }, { ...call, credential });
-    expect(research.call).toHaveBeenCalledWith({ id: "tinyfish.web.search", params: { query: "claude code", domain_type: "web", include_domains: "x.com" } });
-    expect(list.freshness).toBe("days");
-    expect(list.note).toMatch(/Older posts only/);
-    expect(list.newestId).toBeUndefined();
+  it("searches an account's posts on its own page, and names the operators it had to leave out", async () => {
+    const list = await nitter("/harrowbayferry/search?f=tweets&q=tide%20OR%20%22late%20boat%22", 200, FERRY).search!({ ...search, query: 'from:@harrowbayferry tide OR "late boat" since:2026-12-01 -filter:replies' }, call);
     expect(list.posts.length).toBeGreaterThan(0);
+    expect(list.note).toContain("since:2026-12-01 -filter:replies");
+    expect(list.note).not.toContain("from:");
+    expect((await nitter("/harrowbayferry", 200, FERRY).search!({ ...search, query: "from:harrowbayferry" }, call)).posts.length).toBeGreaterThan(0);
   });
 
-  it("uses Brave's page without a credential, keeps from: to that account, and calls a captcha a rate limit", async () => {
-    const fetcher = fakeFetch([["https://search.brave.com", 200, fixture("brave-from-openai.html")], ["https://cdn.syndication.twimg.com", 200, synd]]);
-    const list = await createWebSearchProvider({ fetcher }).search!({ query: "from:OpenAI science", sort: "top", limit: 10 }, call);
-    expect(list.posts.every((post) => post.author === "@OpenAI")).toBe(true);
-    const walled = createWebSearchProvider({ fetcher: fakeFetch([["https://search.brave.com", 200, "<html>Please solve this CAPTCHA</html>"]]) });
-    await expect(walled.search!({ query: "x", sort: "top", limit: 5 }, call)).rejects.toMatchObject({ code: "rate_limited" });
+  it("says its search is behind, and leaves a watch by words to other routes, but watches an account", async () => {
+    const reading = nitter("/", 200, FERRY);
+    expect((await reading.search!({ ...search, query: "tide" }, call)).note).toContain("hours or days behind");
+    await expect(reading.search!({ ...search, query: "tide", sinceId: "2136000000000000006" }, call)).rejects.toBeInstanceOf(XSkip);
+    expect(await reading.search!({ ...search, query: "from:harrowbayferry", sinceId: "2136000000000000008" }, call)).toMatchObject({ newestId: "2136000000000000009", more: false });
   });
 
-  it("is never used for a watch", async () => {
-    await expect(createWebSearchProvider({ fetcher: fakeFetch([]) }).search!({ query: "x", sort: "latest", limit: 5, sinceId: "5" }, call)).rejects.toBeInstanceOf(XSkip);
+  it("leaves a query of nothing but operators it cannot use to other routes", async () => {
+    await expect(nitter("/", 200, FERRY).search!({ ...search, query: "min_faves:100 lang:en" }, call)).rejects.toBeInstanceOf(XSkip);
   });
 
-  it("fails rather than answering empty when X refuses every post it found", async () => {
-    const fetcher = fakeFetch([["https://search.brave.com", 200, fixture("brave-from-openai.html")], ["https://cdn.syndication.twimg.com", 503, "busy"]]);
-    await expect(createWebSearchProvider({ fetcher }).search!({ query: "from:OpenAI science", sort: "top", limit: 10 }, call)).rejects.toMatchObject({ code: "unavailable" });
+  it("gives an account's own posts, without reposts, and its replies only when asked", async () => {
+    const own = await nitter("/HarrowBayFerry", 200, FERRY).userPosts!(posts, call);
+    expect(own.posts.map((post) => post.id)).toEqual(["2136000000000000009", "2136000000000000006", "2136000000000000001"]);
+    const all = await nitter("/HarrowBayFerry/with_replies", 200, FERRY).userPosts!({ ...posts, includeReplies: true }, call);
+    expect(all.posts.map((post) => post.id)).toContain("2136000000000000007");
   });
 
-  it("fails too when the posts X did not refuse are deleted", async () => {
-    const fetcher = fakeFetch([["https://search.brave.com", 200, fixture("brave-from-openai.html")], [`https://cdn.syndication.twimg.com/tweet-result?id=${POST_ID}`, 503, "busy"]]);
-    await expect(createWebSearchProvider({ fetcher }).search!({ query: "from:OpenAI science", sort: "top", limit: 10 }, call)).rejects.toMatchObject({ code: "unavailable" });
+  it("tells a watch whether the page reaches back to the post it last saw, whatever is pinned", async () => {
+    const reading = nitter("/HarrowBayFerry", 200, FERRY);
+    expect(await reading.userPosts!({ ...posts, sinceId: "2136000000000000006" }, call)).toMatchObject({ newestId: "2136000000000000009", more: false, posts: [{ id: "2136000000000000009" }] });
+    expect(await reading.userPosts!({ ...posts, sinceId: "2136000000000000002" }, call)).toMatchObject({ more: true });
   });
 
-  it("fails rather than answering empty when the index can't be reached", async () => {
-    await expect(createWebSearchProvider({ fetcher: fakeFetch([["https://search.brave.com", 503, ""]]) }).search!({ query: "x", sort: "latest", limit: 5 }, call))
-      .rejects.toBeInstanceOf(XResearchError);
+  it("asks once more when it is busy", async () => {
+    const answers = [new Response("No session is available", { status: 503 }), new Response(FERRY)];
+    const list = await createNitterProvider({ busyWaitMs: 0, fetcher: async () => answers.shift()! }).search!({ ...search, query: "tide" }, call);
+    expect(list.posts).toHaveLength(5);
+  });
+
+  it("answers empty only when it says it found nothing; a page it cannot read is an outage", async () => {
+    expect((await nitter("/search", 200, NOTHING).search!({ ...search, query: "tide" }, call)).posts).toEqual([]);
+    for (const [status, page] of [[200, '<div class="timeline"></div>'], [200, "<html>Checking your browser</html>"], [503, "busy"]] as const) {
+      await expect(nitter("/search", status, page).search!({ ...search, query: "tide" }, call)).rejects.toMatchObject({ code: "unavailable" });
+    }
+    await expect(nitter("/HarrowBayFerry", 404, "").userPosts!(posts, call)).rejects.toMatchObject({ code: "not_found" });
   });
 });

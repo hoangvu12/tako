@@ -125,7 +125,7 @@ async function research(action: string, body: unknown, client: ResearchClient): 
 
 export function createXResearchInternalRoutes(deps: XResearchDeps) {
   const researchClientFor = deps.research ?? ((credential: ServiceCredential) => createResearchClient(credential));
-  const router = deps.client ? null : deps.router ?? createXRouter({ research: researchClientFor });
+  const router = deps.client ? null : deps.router ?? createXRouter();
   const xClientFor = deps.client ?? ((credential: ServiceCredential | null, call: { botId: string; threadId?: string }) => router!.client({ ...call, credential }));
   const searches = new WebSearchCache();
   return async (ctx: XInternalContext): Promise<typeof PASS | void> => {
