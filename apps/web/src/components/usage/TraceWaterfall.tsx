@@ -130,11 +130,11 @@ function Badge({ kind }: { kind: "slowest" | "costliest" }) {
   );
 }
 
-export function labelPlace(startPct: number, endPct: number, labelPx: number, trackPx: number): "after" | "before" | "inside" {
+export function labelPlace(startPct: number, endPct: number, labelPx: number, trackPx: number): "after" | "before" | "inside" | "at the end" {
   const room = (pct: number) => (pct / 100) * trackPx;
   if (trackPx - room(endPct) >= labelPx + 12) return "after";
   if (room(startPct) >= labelPx + 12) return "before";
-  return "inside";
+  return room(endPct) >= labelPx + 8 ? "inside" : "at the end";
 }
 
 const BADGE_PX = 112;
@@ -155,13 +155,14 @@ function RowBar({ row, origin, axisMax, badges, now, trackPx }: {
   const badgeCount = (badges.slowest === node.id ? 1 : 0) + (badges.costliest === node.id ? 1 : 0);
   const place = labelPlace(startPct, endPct, label.length * CHAR_PX + badgeCount * BADGE_PX, trackPx);
   const labelStyle: CSSProperties = place === "after" ? { left: `calc(${endPct}% + 8px)` }
-    : place === "before" ? { right: `calc(${100 - startPct}% + 8px)` } : { right: `calc(${100 - endPct}% + 8px)` };
+    : place === "before" ? { right: `calc(${100 - startPct}% + 8px)` }
+      : place === "inside" ? { right: `calc(${100 - endPct}% + 8px)` } : { right: 0 };
   return (
     <>
       {point
         ? <span className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rotate-45 rounded-[2px] bg-ink-tertiary" style={{ left: `${startPct}%` }} />
         : <span className={cn("absolute top-1/2 h-[18px] -translate-y-1/2 rounded-md", barClass(row))} style={{ left: `${startPct}%`, width: `max(${width}%, 3px)` }} />}
-      <span className={cn("absolute top-1/2 flex -translate-y-1/2 items-center whitespace-nowrap text-[13px] tabular-nums", place === "inside" ? "text-ink" : "text-ink-secondary")} style={labelStyle}>
+      <span className={cn("absolute top-1/2 flex -translate-y-1/2 items-center whitespace-nowrap text-[13px] tabular-nums", place === "inside" || place === "at the end" ? "text-ink" : "text-ink-secondary")} style={labelStyle}>
         {label}
         {badges.slowest === node.id && <Badge kind="slowest" />}
         {badges.costliest === node.id && <Badge kind="costliest" />}

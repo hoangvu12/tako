@@ -21,7 +21,7 @@ import { LoadFailedRow } from "./LoadFailedRow";
 
 const DAYS = 14;
 const H = 168;
-const PAD = { top: 10, right: 10, bottom: 24, left: 46 };
+const PAD = { top: 10, right: 10, bottom: 24, left: 58 };
 const OTHER = "color-mix(in srgb, var(--color-ink) 32%, transparent)";
 
 export function niceMax(value: number): number {
