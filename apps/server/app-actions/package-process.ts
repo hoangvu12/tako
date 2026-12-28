@@ -8,6 +8,8 @@ import type { OffLimits, RunnerAnswer, RunnerInput, RunnerRequest } from "./runn
 const TIME_LIMIT_MS = 120_000;
 const MAX_ANSWER_BYTES = 80 * 1024 * 1024;
 const RUNNER = resolveProxy("app-actions/runner");
+// --permission also shuts off the network since Node 25: https://nodejs.org/api/cli.html#--allow-net
+const ALLOW_NETWORK_ARGS = process.allowedNodeEnvironmentFlags.has("--allow-net") ? ["--allow-net"] : [];
 
 export type ProcessEnd = RunnerAnswer | { do: "ended"; how: "stopped" | "too-long" | "crashed" | "not-started" };
 
@@ -18,7 +20,7 @@ export function askPackage(main: string, folder: string, request: RunnerRequest,
     const runner = realpathSync(RUNNER);
     const readable = [realpathSync(folder) + sep, runner, join(dirname(runner), "package.json"), join(realpathSync(SERVER_ROOT), "package.json")];
     const child = spawn(process.execPath, [
-      "--permission", ...readable.map((path) => `--allow-fs-read=${path}`),
+      "--permission", ...ALLOW_NETWORK_ARGS, ...readable.map((path) => `--allow-fs-read=${path}`),
       // node:sqlite opens files past --permission (Node 24)
       "--no-experimental-sqlite", "--max-old-space-size=512", "--no-warnings",
       runner, join(realpathSync(folder), main),
