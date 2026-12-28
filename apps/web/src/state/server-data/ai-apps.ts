@@ -26,6 +26,13 @@ interface AiList {
 export const aiStatesOf = (instances: readonly InstanceInfo[]): string =>
   JSON.stringify(instances.map(({ instanceId, snapshot }) => [instanceId, snapshot?.state, snapshot?.authenticated]));
 
+const SIGN_INS_AND_PROGRAMS_THERE_SEND_NO_EVENT_MS = 60_000;
+export const AI_APPS_THERE: Read<InstanceInfo[]> = {
+  path: PATH,
+  due: { on: ["settings"], afterMs: SIGN_INS_AND_PROGRAMS_THERE_SEND_NO_EVENT_MS },
+  answer: (body) => snapshotArrays(body as AiList, "instances").instances,
+};
+
 const HIDDEN_IN_ANOTHER_WINDOW_SENDS_NO_EVENT_MS = 60_000;
 const hiddenBeside = (listed: readonly InstanceInfo[]): Read<HiddenAis> => ({
   path: HIDDEN_PATH,

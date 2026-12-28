@@ -1,24 +1,22 @@
-import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 
-import { useRereadOn } from "@/lib/list-changes";
-import { configWithOwnChoices, noteDeviceFacts, THIS_DEVICE, useDeviceFacts } from "@/lib/device-facts";
-import { apiOf, readDeviceInstances } from "@/lib/device-api";
+import { configWithOwnChoices, THIS_DEVICE, useDeviceFacts } from "@/lib/device-facts";
 import type { EngineListRead } from "@/lib/engine-list-path";
 import { phoneApp } from "@/lib/store-app";
 import { OtherDeviceContext, type OtherDevice } from "@/lib/other-device";
 import { useDevices } from "@/state/server-data/devices";
+import { FarComputerFacts, useFarComputer } from "@/state/server-data/far-computer";
 import { StoreContext, useStore, type Action, type AppState, type Bot } from "@/state/store";
 import { StoreRefContext, type StoreRef } from "@/state/store-ref-context";
 import { connectAppsPageFor, openConnectApps } from "./connect-apps/open";
 import { AsksOnDevice } from "./AskConfirm";
-import { BotEditorContext, useBotEditor } from "./bot-settings/BotEditorContext";
+import { BotEditorOn } from "./bot-settings/BotEditorContext";
 import { DesktopContext, useDesktopCapabilities } from "./DesktopCapabilities";
 import { ConnectAiDialog } from "./onboarding/ConnectAi";
 
 export function OnBotDevice({ of, children }: { of: Pick<Bot, "id" | "device" | "deviceOffline">; children: ReactNode }) {
   const here = useStore();
   const hereRef = useContext(StoreRefContext);
-  const editor = useBotEditor();
   const desktop = useDesktopCapabilities();
   const { id, name } = of.device ?? {};
   const offline = of.deviceOffline === true;
@@ -30,56 +28,42 @@ export function OnBotDevice({ of, children }: { of: Pick<Bot, "id" | "device" | 
     setShown({ owner: of.id, device: id, moves: shown.owner === of.id ? shown.moves + 1 : shown.moves });
     setConnecting(false);
   }
-  const request = apiOf(id ?? THIS_DEVICE);
+  const far = useFarComputer(id ?? THIS_DEVICE);
 
   const refreshInstances = useCallback(async (options?: { reportErrors?: boolean } & EngineListRead) => {
-    await readDeviceInstances(id ?? THIS_DEVICE, options ?? {}).catch((error) => { if (options?.reportErrors) throw error; });
-  }, [id]);
-  const refreshModels = useCallback(async (instanceId: string) => {
-    const { instances } = await request(`/api/instances/${encodeURIComponent(instanceId)}/refresh-models`, { method: "POST" });
-    noteDeviceFacts(id!, { instances });
-  }, [id, request]);
-
-  const readFacts = useCallback(async () => {
-    await Promise.all([refreshInstances({ cached: true }), request("/api/config").then((config) => noteDeviceFacts(id!, { config }), () => {})]);
-  }, [id, request, refreshInstances]);
-
-  useEffect(() => {
-    if (!id || offline) return;
-    void readFacts();
-  }, [id, offline, readFacts]);
-  useRereadOn(id && !offline ? ["settings"] : [], () => void readFacts());
+    await far.listAiAppsAgain(options ?? {}).catch((error) => { if (options?.reportErrors) throw error; });
+  }, [far]);
 
   const hereDispatch = here.dispatch;
   const dispatch = useCallback((action: Action) => {
-    if (action.type === "instances") noteDeviceFacts(id!, { instances: action.instances });
-    else if (action.type === "configStatus" && !action.ofThisDevice) noteDeviceFacts(id!, { config: action.config });
+    if (action.type === "instances") far.note({ instances: action.instances });
+    else if (action.type === "configStatus" && !action.ofThisDevice) far.note({ config: action.config });
     else if (action.type === "toggleAppSettings" && action.open && action.section === "engines" && phoneApp()) setConnecting(true);
     else if (action.type === "toggleAppSettings") hereDispatch({ ...action, device: { id: id!, name: name! } });
     else if (action.type === "togglePlugins" && action.open) openConnectApps(connectAppsPageFor(action.surface), { id: id!, name: name! });
     else hereDispatch(action);
-  }, [id, name, hereDispatch]);
+  }, [id, name, far, hereDispatch]);
 
   const state = useMemo<AppState>(() => (id
     ? { ...here.state, instances: facts.instances, config: configWithOwnChoices(facts.config, here.state.config) } : here.state), [id, here.state, facts]);
   const latest = useRef(state);
   latest.current = state;
-  const store = useMemo(() => (id ? { ...here, state, dispatch, refreshInstances, refreshModels } : here), [id, here, state, dispatch, refreshInstances, refreshModels]);
+  const store = useMemo(() => (id ? { ...here, state, dispatch, refreshInstances, refreshModels: far.refreshModels } : here), [id, here, state, dispatch, refreshInstances, far]);
   const ref = useMemo<StoreRef | null>(() => (id ? { dispatch, state: () => latest.current } : hereRef), [id, dispatch, hereRef]);
   const other = useMemo<OtherDevice | null>(() => (id ? { id, name: name!, offline } : null), [id, name, offline]);
-  const bridge = useMemo(() => (id ? { ...editor, request } : editor), [id, editor, request]);
   const capabilities = useMemo(() => (id ? { ready: true, capabilities: capabilitiesThere(desktop.capabilities, platform) } : desktop), [id, desktop, platform]);
 
   return (
     <OtherDeviceContext value={other}>
+      {id && !offline && <FarComputerFacts key={id} />}
       <StoreRefContext value={ref}>
         <StoreContext value={store}>
-          <BotEditorContext value={bridge}>
+          <BotEditorOn deviceId={id}>
             <DesktopContext value={capabilities}>
               <AsksOnDevice key={shown.moves} of={of}>{children}</AsksOnDevice>
               {connecting && <ConnectAiDialog tested={null} onClose={() => setConnecting(false)} />}
             </DesktopContext>
-          </BotEditorContext>
+          </BotEditorOn>
         </StoreContext>
       </StoreRefContext>
     </OtherDeviceContext>

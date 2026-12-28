@@ -4,9 +4,10 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { setLocale } from "@/lib/i18n";
+import { publishLiveFrame } from "@/lib/live-events";
 import { useEngineLimits } from "@/lib/limit-resets";
 import { forgetAnswers } from "@/state/server-data/kept-answers";
-import { BotEditorStore, initialState, StoreProvider, useStore, type AppState, type Bot, type InstanceInfo } from "@/state/store";
+import { BotEditorStore, initialState, StoreProvider, useStore, type Action, type AppState, type Bot, type InstanceInfo } from "@/state/store";
 import { ConnectAppsHost } from "./connect-apps/ConnectAppsHost";
 import { closeConnectApps } from "./connect-apps/open";
 import { ModelPicker } from "./ModelPicker";
@@ -26,14 +27,15 @@ const juniper: Bot = { id: "juniper", threadId: "thread", name: "Juniper", title
   modelSelection: { instanceId: "there", model: "ledger-model" }, notifications: true, unread: false, messages: [] };
 
 let root: Root | undefined;
-let asked: string[];
+let asked: string[], now: InstanceInfo[];
 beforeEach(() => {
   setLocale("en");
   forgetAnswers();
   asked = [];
+  now = [engine("there", "Ledger AI", "ledger-model")];
   vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input, init) => {
     asked.push(`${init?.method ?? "GET"} ${String(input)}`);
-    if (String(input) === "/api/instances?onDevice=laptop-c") return new Response(JSON.stringify({ instances: [engine("there", "Ledger AI", "ledger-model")] }));
+    if (String(input) === "/api/instances?onDevice=laptop-c") return new Response(JSON.stringify({ instances: now }));
     if (String(input) === "/api/computers?onDevice=laptop-c") return new Response('{"computers":[{"id":"0123456789ab","name":"Render box"}]}');
     if (String(input) === "/api/auth/session") return new Response('{"kind":"loopback"}');
     return new Response(String(input) === "/api/devices" ? '{"devices":[]}' : "{}");
@@ -62,6 +64,52 @@ describe("the screens of a bot on another device", () => {
     const menu = document.querySelector("[data-model-picker-content]")!;
     expect(menu.textContent).toContain("ledger-model");
     expect(menu.textContent).not.toContain("desk-model");
+  });
+
+  const asksOfFacts = () => asked.filter((one) => one === "GET /api/instances?onDevice=laptop-c" || one === "GET /api/config?onDevice=laptop-c");
+
+  it("opened again, shows that device's AIs at once and asks nothing, until something there changed", async () => {
+    const picker = () => createElement(ModelPicker, { bot: juniper, threadId: juniper.threadId });
+    await show(juniper, picker());
+    expect(asksOfFacts()).toHaveLength(2);
+    act(() => root!.unmount());
+    const host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    const value = { state: { ...initialState, connected: true, instances: [engine("here", "Desk AI", "desk-model")], bots: [juniper] },
+      dispatch: vi.fn(), flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
+    act(() => root!.render(createElement(BotEditorStore, { value, children: createElement(OnBotDevice, { of: juniper, children: picker() }) })));
+    expect(host.textContent).toContain("ledger-model");
+    await settle();
+    expect(asksOfFacts()).toHaveLength(2);
+    await act(async () => {
+      publishLiveFrame({ kind: "list.changed", list: "settings" });
+      await vi.waitFor(() => expect(asksOfFacts()).toHaveLength(4));
+    });
+  });
+
+  it("keeps what the person just changed on that device when its screens are opened again", async () => {
+    let change!: (action: Action) => void;
+    const Changer = () => { change = useStore().dispatch; return null; };
+    const Seen = () => useStore().state.instances.map(({ displayName }) => displayName).join();
+    await show(juniper, [createElement(Changer, { key: "changer" }), createElement(Seen, { key: "seen" })]);
+    now = [engine("there", "Ledger AI", "ledger-model"), engine("added", "Added AI", "added-model")];
+    const askedBefore = asksOfFacts().length;
+    act(() => change({ type: "instances", instances: now }));
+    act(() => root!.unmount());
+    const host = await show(juniper, createElement(Seen));
+    expect(host.textContent).toBe("Ledger AI,Added AI");
+    expect(asksOfFacts()).toHaveLength(askedBefore);
+  });
+
+  it("asks that device again on the next opening when its first answer never came", async () => {
+    const Seen = () => useStore().state.instances.map(({ displayName }) => displayName).join();
+    const answering = globalThis.fetch;
+    vi.stubGlobal("fetch", async () => { throw new TypeError("no answer"); });
+    await show(juniper, createElement(Seen));
+    act(() => root!.unmount());
+    vi.stubGlobal("fetch", answering);
+    await show(juniper, createElement(Seen));
+    expect(asksOfFacts()).toHaveLength(2);
   });
 
   it("offline, names the device, turns its settings off and leaves that device alone", async () => {
