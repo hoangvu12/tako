@@ -41,7 +41,6 @@ export async function openApp({ workspace: { url, opens, shorten }, chrome, slow
     await tab.request("Emulation.setDeviceMetricsOverride", WINDOW);
     const measure = await measureWith(tab, { slowMs, shorten });
     const reload = async () => {
-      await tab.request("Page.navigate", { url: "about:blank" });
       await tab.request("Storage.clearDataForOrigin", { origin: url, storageTypes: "local_storage,indexeddb,cache_storage" });
       await tab.request("Page.navigate", { url });
       const row = `document.querySelector('[data-sidebar-bot-row="${opens.id}"]')`;

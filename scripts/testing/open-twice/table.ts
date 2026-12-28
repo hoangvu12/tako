@@ -1,4 +1,4 @@
-import type { Asked, Opening, Visit } from "./measure.ts";
+import { sameAsk, type Asked, type Opening, type Visit } from "./measure.ts";
 import type { OutOfReach, Place } from "./places.ts";
 
 export interface Movement { px: number; control: string; runs: number }
@@ -8,9 +8,10 @@ export interface Line {
   name: string;
   runs: number;
   asksEveryTimeBecause?: string;
-  askedAgain: Array<{ address: string; runs: number }>;
+  askedAgain: Array<{ address: string; runs: number; keepsAsking: boolean }>;
   movedFirst: Movement | null;
   movedSecond: Movement | null;
+  ticking: string[];
   lateFirst: Late;
   lateSecond: Late;
   visits: Visit[];
@@ -20,7 +21,7 @@ export interface Failed { id: string; name: string; failed: string }
 const askedFor = ({ ownAddressesStartWith }: Pick<Place, "ownAddressesStartWith">, { asked }: Pick<Opening, "asked">): Asked[] => asked.filter(({ address }) => ownAddressesStartWith.some((start) => address.startsWith(start)));
 
 function movement({ moved, shifts }: Opening): { px: number; control: string } | null {
-  const control = moved[0], shift = shifts.filter(({ inArea, px }) => inArea && px > 0).sort((a, b) => b.px - a.px)[0];
+  const control = moved[0], shift = shifts.filter(({ inArea, px, isTicking }) => inArea && px > 0 && !isTicking).sort((a, b) => b.px - a.px)[0];
   if (control) return { px: control.px, control: control.control };
   return shift ? { px: shift.px, control: shift.what } : null;
 }
@@ -38,14 +39,18 @@ const lateIn = (openings: Opening[]): Late => ({
 });
 
 export function lineOf(place: Place, visits: Visit[]): Line {
-  const again = new Map<string, number>();
-  for (const { second } of visits) for (const address of new Set(askedFor(place, second).map((one) => `${one.method} ${one.address}`))) again.set(address, (again.get(address) ?? 0) + 1);
+  const again = new Map<string, { runs: number; keepsAsking: boolean }>();
+  for (const { second } of visits) for (const [address, one] of new Map(askedFor(place, second).map((asked) => [`${asked.method} ${asked.address}`, asked]))) {
+    const known = again.get(address);
+    again.set(address, { runs: (known?.runs ?? 0) + 1, keepsAsking: Boolean(known?.keepsAsking) || second.keptAsking.some((other) => sameAsk(one, other)) });
+  }
   return {
     id: place.id, name: place.name, runs: visits.length,
     ...(place.asksEveryTimeBecause ? { asksEveryTimeBecause: place.asksEveryTimeBecause } : {}),
-    askedAgain: [...again].map(([address, runs]) => ({ address, runs })),
+    askedAgain: [...again].map(([address, found]) => ({ address, ...found })),
     movedFirst: overRuns(visits.map(({ first }) => first)),
     movedSecond: overRuns(visits.map(({ second }) => second)),
+    ticking: [...new Set(visits.flatMap(({ first, second }) => [...first.shifts, ...second.shifts]).filter(({ inArea, px, isTicking }) => inArea && px > 0 && isTicking).map(({ what, px }) => `${what}, ${px} px`))],
     lateFirst: lateIn(visits.map(({ first }) => first)),
     lateSecond: lateIn(visits.map(({ second }) => second)),
     visits,
@@ -53,7 +58,7 @@ export function lineOf(place: Place, visits: Visit[]): Line {
 }
 
 export const problemsOf = (line: Line): string[] => [
-  ...(line.asksEveryTimeBecause ? [] : line.askedAgain).map(({ address, runs }) => `${line.name}: the second opening asked ${address} again (${runs} of ${line.runs} runs)`),
+  ...(line.asksEveryTimeBecause ? [] : line.askedAgain).map(({ address, runs, keepsAsking }) => `${line.name}: the second opening ${keepsAsking ? "kept asking" : "asked"} ${address}${keepsAsking ? "" : " again"} (${runs} of ${line.runs} runs)`),
   ...([["first", line.movedFirst], ["second", line.movedSecond]] as const).flatMap(([which, moved]) => moved ? [`${line.name}: on the ${which} opening ${moved.control} moved ${moved.px} px (${moved.runs} of ${line.runs} runs)`] : []),
 ];
 
@@ -73,7 +78,7 @@ export function tableOf(lines: readonly (Line | Failed)[], outOfReach: readonly 
     "|---|---|---|---|---|---|",
     ...lines.map((line) => "failed" in line
       ? `| ${cell(line.name)} | not measured: ${cell(line.failed)} | | | | |`
-      : `| ${cell(line.name)} | ${cell(line.askedAgain.map(({ address, runs }) => `${address}${often(runs, line.runs)}`).join("<br>") || "nothing")}${line.asksEveryTimeBecause ? `<br>on purpose: ${cell(line.asksEveryTimeBecause)}` : ""} | ${movedCell(line.movedFirst, line.runs)} | ${movedCell(line.movedSecond, line.runs)} | ${lateCell(line.lateFirst)} | ${lateCell(line.lateSecond)} |`),
+      : `| ${cell(line.name)} | ${cell(line.askedAgain.map(({ address, runs, keepsAsking }) => `${address}${keepsAsking ? " (keeps asking)" : ""}${often(runs, line.runs)}`).join("<br>") || "nothing")}${line.asksEveryTimeBecause ? `<br>on purpose: ${cell(line.asksEveryTimeBecause)}` : ""}${line.ticking.length ? `<br>not counted as moved, a number that ticks: ${cell(line.ticking.join("; "))}` : ""} | ${movedCell(line.movedFirst, line.runs)} | ${movedCell(line.movedSecond, line.runs)} | ${lateCell(line.lateFirst)} | ${lateCell(line.lateSecond)} |`),
     ...outOfReach.map(({ name, why }) => `| ${cell(name)} | out of the fixture's reach: ${cell(why)} | | | | |`),
     "",
   ].join("\n");

@@ -1,6 +1,6 @@
 export interface Box { left: number; top: number; right: number; bottom: number }
 export interface Moved { control: string; px: number; from: Box; to: Box }
-export interface Shift { what: string; px: number; inArea: boolean; atMs: number }
+export interface Shift { what: string; px: number; inArea: boolean; isTicking: boolean; atMs: number }
 export interface Seen { moved: Moved[]; appeared: string[]; vanished: string[]; shifts: Shift[]; wordsBefore: string; wordsAfter: string }
 
 export interface OpenTwiceProbe {
@@ -15,11 +15,20 @@ export function selfContainedPageProbe(): void {
   if (w.__openTwice) return;
   const CONTROL = "button,a[href],input,select,textarea,summary,[role=button],[role=link],[role=switch],[role=tab],[role=checkbox],[role=radio],[role=slider],[role=combobox],[role=menuitem],[role=option]";
   const NOT_A_ROUNDING_PX = 1;
+  interface Source { node: Node | null; previousRect: DOMRectReadOnly; currentRect: DOMRectReadOnly }
   interface Watched { name: string; first: Box; last: Box; px: number; worst: Box; isLate: boolean }
 
   const boxOf = (element: Element): Box => { const { left, top, right, bottom } = element.getBoundingClientRect(); return { left, top, right, bottom }; };
   const isShown = (element: Element) => { const { width, height } = element.getBoundingClientRect(); return width > 0 && height > 0 && getComputedStyle(element).visibility !== "hidden"; };
   const apart = (a: Box, b: Box) => Math.max(Math.abs(a.left - b.left), Math.abs(a.top - b.top), Math.abs(a.right - b.right), Math.abs(a.bottom - b.bottom));
+  const CLOCK = /^(\d+\s?(ms|[dhms])\s?)+$/;
+  const CLOCK_FOR_MS = 100;
+  const shiftOf = (a: DOMRectReadOnly, b: DOMRectReadOnly) => Math.round(Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)));
+  const innermost = (node: Node | null): Node | null => {
+    const only = node instanceof Element && node.childElementCount === 1 ? node.firstElementChild! : null;
+    return only && only.textContent === node!.textContent ? innermost(only) : node;
+  };
+  const keepsAnEdge = (a: DOMRectReadOnly, b: DOMRectReadOnly) => a.y === b.y && Math.min(Math.abs(a.left - b.left), Math.abs(a.right - b.right)) < NOT_A_ROUNDING_PX;
   const words = (element: Element) => ((element as HTMLElement).innerText ?? "").replace(/\s+/g, " ").trim();
   const nameOf = (element: Element) => {
     const marked = [...element.attributes].find(({ name, value }) => value && /^data-(panel|settings|voice|storage|row)-/.test(name));
@@ -31,7 +40,7 @@ export function selfContainedPageProbe(): void {
     const element = node instanceof Element ? node : node?.parentElement;
     if (!element) return "something no longer there";
     const named = element.closest("[data-panel-row],[data-panel-page],[data-settings-block],[data-panel-card],button,[role]") ?? element;
-    return `${nameOf(named)}${named === element ? "" : ` > ${element.tagName.toLowerCase()}`}`;
+    return `${nameOf(named)}${named === element ? "" : ` > ${element.tagName.toLowerCase()} "${words(element).slice(0, 30)}"`}`;
   };
 
   let armedAt = 0;
@@ -40,16 +49,18 @@ export function selfContainedPageProbe(): void {
   let wordsBefore = "";
   let shifts: Shift[] = [];
   let watched = new Map<Element, Watched>();
+  let clocks = new Map<Element, number>();
   const areaNow = () => (areaSelector ? document.querySelector(areaSelector) : null);
   const controls = () => [...(areaNow()?.querySelectorAll(CONTROL) ?? [])].filter(isShown);
 
   const noteShifts = (entries: PerformanceEntryList) => {
-    for (const entry of entries as unknown as Array<PerformanceEntry & { sources: Array<{ node: Node | null; previousRect: DOMRectReadOnly; currentRect: DOMRectReadOnly }> }>) {
+    for (const entry of entries as unknown as Array<PerformanceEntry & { sources: Source[] }>) {
       if (entry.startTime < armedAt) continue;
-      for (const { node, previousRect, currentRect } of entry.sources) {
-        const cameIntoView = previousRect.width === 0 || currentRect.width === 0;
-        if (cameIntoView) continue;
-        shifts.push({ what: describe(node), px: Math.round(Math.max(Math.abs(previousRect.x - currentRect.x), Math.abs(previousRect.y - currentRect.y))), inArea: Boolean(node && areaNow()?.contains(node)), atMs: Math.round(entry.startTime - armedAt) });
+      const ticks = ({ node, previousRect, currentRect }: Source) => entry.startTime - (clocks.get(innermost(node) as Element) ?? Infinity) > CLOCK_FOR_MS && keepsAnEdge(previousRect, currentRect);
+      const stayedInView = entry.sources.filter(({ previousRect, currentRect }) => previousRect.width > 0 && currentRect.width > 0);
+      const isTicking = stayedInView.every((one) => ticks(one) || shiftOf(one.previousRect, one.currentRect) === 0);
+      for (const { node, previousRect, currentRect } of stayedInView) {
+        shifts.push({ what: describe(node), px: shiftOf(previousRect, currentRect), inArea: Boolean(node && areaNow()?.contains(node)), isTicking, atMs: Math.round(entry.startTime - armedAt) });
       }
     }
   };
@@ -57,6 +68,8 @@ export function selfContainedPageProbe(): void {
   observer.observe({ type: "layout-shift", buffered: false });
 
   const look = () => {
+    const now = [...(areaNow()?.querySelectorAll("*") ?? [])].filter((one) => one.childElementCount === 0 && CLOCK.test(one.textContent!.trim()));
+    clocks = new Map(now.map((one) => [one, clocks.get(one) ?? performance.now()]));
     for (const element of controls()) {
       const box = boxOf(element);
       const known = watched.get(element);
@@ -72,7 +85,7 @@ export function selfContainedPageProbe(): void {
     arm() {
       cancelAnimationFrame(frame);
       observer.takeRecords();
-      [armedAt, areaSelector, wordsBefore, shifts, watched] = [performance.now(), "", "", [], new Map()];
+      [armedAt, areaSelector, wordsBefore, shifts, watched, clocks] = [performance.now(), "", "", [], new Map(), new Map()];
     },
     isStill: (area) => Boolean(document.querySelector(area)) && !document.getAnimations().some((one) => one.playState === "running" && one.effect?.getComputedTiming().iterations !== Infinity),
     watch(area) {

@@ -2,5 +2,8 @@
   "bot-voice",
   "far-bot-voice",
   "bot-advanced",
-  "settings-voice"
+  "settings-voice",
+  "old-quote",
+  "command-output",
+  "find-in-chat"
 ]

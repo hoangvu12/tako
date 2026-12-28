@@ -4,6 +4,13 @@
 linked servers, with every reply of the server held back for a second. For each place it says what the second opening asked
 the server again, which control moved and by how many pixels on the first and the second opening, and what came late.
 
+Replies are let through 50 ms apart, so a place whose answers race draws every state in between. A duration
+that ticks and only gets longer from an edge that stays put does not count as moved while nothing else moves with it; the
+table names it.
+
+"(keeps asking)" after an address means a timer: the place asked for it three times or more while it was open, at least
+once after an answer had come. A timer slower than a second is not seen.
+
 ```sh
 node --experimental-strip-types scripts/testing/open-twice.ts --only bot-skills,bot-voice
 ```

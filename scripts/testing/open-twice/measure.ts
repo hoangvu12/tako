@@ -5,7 +5,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import type { GalleryTab } from "../chat-gallery/cdp.ts";
 import { selfContainedPageProbe, type Seen } from "./probe.ts";
 
-export type Press = string | { on: string; says?: string; button?: "right" } | { types: string } | { key: "Escape" | "Backspace" };
+export type Press = string | { on: string; says?: string; button?: "right" } | { types: string } | { key: keyof typeof KEYS };
 
 export interface Route {
   reach: readonly Press[];
@@ -17,7 +17,7 @@ export interface Route {
 }
 
 export interface Asked { method: string; address: string }
-export interface Opening extends Seen { asked: Asked[]; askedAnyway: Asked[] }
+export interface Opening extends Seen { asked: Asked[]; askedAnyway: Asked[]; keptAsking: Asked[] }
 export interface Visit { first: Opening; second: Opening }
 
 export interface Measure {
@@ -27,12 +27,26 @@ export interface Measure {
 const WAIT_MS = 15_000;
 const QUIET_MS = 500;
 const SETTLE_MS = 150;
+const DRAWN_BETWEEN_REPLIES_MS = 50;
+const PAST_A_ONE_SECOND_TIMER_MS = 1_200;
 const LONGEST_MS = 12_000;
 const ASKS_OF_A_TIMER = 3;
 const LIVE_STREAM = /\/api\/events(?:\?|$)/;
-const sameAsk = (a: Asked, b: Asked) => a.method === b.method && a.address === b.address;
 
-const KEY_CODES = { Escape: 27, Backspace: 8 } as const;
+interface Sent extends Asked { sentAt: number; answeredAt: number | null }
+
+export const sameAsk = (a: Asked, b: Asked) => a.method === b.method && a.address === b.address;
+
+const isOnATimer = (one: Asked, among: readonly Sent[]) => {
+  const same = among.filter((other) => sameAsk(one, other)), firstAnswer = Math.min(...same.map(({ answeredAt }) => answeredAt ?? Infinity));
+  return same.length >= ASKS_OF_A_TIMER && same.some(({ sentAt }) => sentAt > firstAnswer);
+};
+
+const KEYS = {
+  Escape: { key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 },
+  Backspace: { key: "Backspace", code: "Backspace", windowsVirtualKeyCode: 8 },
+  "Ctrl+F": { key: "f", code: "KeyF", windowsVirtualKeyCode: 70, modifiers: 2 },
+} as const;
 
 const findPress = (selector: string, says: string | null) => {
   return `[...document.querySelectorAll(${JSON.stringify(selector)})].find((one) => one.getClientRects().length && !one.closest("[inert]") && (${JSON.stringify(says)} === null || one.innerText.replace(/\\s+/g, " ").trim().startsWith(${JSON.stringify(says)})))`;
@@ -41,21 +55,23 @@ const findPress = (selector: string, says: string | null) => {
 export async function measureWith(tab: GalleryTab, { slowMs, shorten = (address) => address }: { slowMs: number; shorten?: (address: string) => string }): Promise<Measure> {
   const { request, evaluate } = tab;
   let isSlow = false;
-  let asked: Array<Asked & { answeredAt: number | null }> = [];
+  let asked: Sent[] = [];
   let firstReplyAt = Infinity;
-  const inFlight = new Map<string, Asked & { answeredAt: number | null }>();
+  let lastReplyAt = 0;
+  const inFlight = new Map<string, Sent>();
 
   const letGo = (requestId: string) => request("Fetch.continueRequest", { requestId }).catch(() => undefined);
   tab.on((method, params) => {
     if (method !== "Fetch.requestPaused") return;
     if (LIVE_STREAM.test(params.request.url) || !isSlow) return void letGo(params.requestId);
-    setTimeout(() => { firstReplyAt = Math.min(firstReplyAt, Date.now()); void letGo(params.requestId); }, slowMs);
+    lastReplyAt = Math.max(Date.now() + slowMs, lastReplyAt + DRAWN_BETWEEN_REPLIES_MS);
+    setTimeout(() => { firstReplyAt = Math.min(firstReplyAt, Date.now()); void letGo(params.requestId); }, lastReplyAt - Date.now());
   });
   tab.on((method, params) => {
     if (method === "Network.requestWillBeSent") {
       const url = new URL(params.request.url);
       if (!url.pathname.startsWith("/api/") || LIVE_STREAM.test(params.request.url)) return;
-      const one = { method: params.request.method, address: shorten(url.pathname + url.search), answeredAt: null };
+      const one = { method: params.request.method, address: shorten(url.pathname + url.search), sentAt: Date.now(), answeredAt: null };
       asked.push(one);
       inFlight.set(params.requestId, one);
     } else if (method === "Network.loadingFinished" || method === "Network.loadingFailed") {
@@ -77,9 +93,8 @@ export async function measureWith(tab: GalleryTab, { slowMs, shorten = (address)
   const press = async (what: Press) => {
     if (typeof what === "object" && "types" in what) return void await request("Input.insertText", { text: what.types });
     if (typeof what === "object" && "key" in what) {
-      const key = { key: what.key, code: what.key, windowsVirtualKeyCode: KEY_CODES[what.key] };
-      await request("Input.dispatchKeyEvent", { ...key, type: "rawKeyDown" });
-      return void await request("Input.dispatchKeyEvent", { ...key, type: "keyUp" });
+      await request("Input.dispatchKeyEvent", { ...KEYS[what.key], type: "rawKeyDown" });
+      return void await request("Input.dispatchKeyEvent", { ...KEYS[what.key], type: "keyUp" });
     }
     const { on, says = null, button: side = "left" } = typeof what === "string" ? { on: what } : what;
     const found = findPress(on, says), said = JSON.stringify(what);
@@ -102,12 +117,8 @@ export async function measureWith(tab: GalleryTab, { slowMs, shorten = (address)
     const from = Date.now(), askedBefore = asked.length;
     for (;;) {
       const sinceThen = asked.slice(askedBefore);
-      const isATimerAnsweredOnce = (one: Asked) => {
-        const same = sinceThen.filter((other) => sameAsk(one, other));
-        return same.length >= ASKS_OF_A_TIMER && same.some(({ answeredAt }) => answeredAt !== null);
-      };
-      const answered = Math.max(from, ...asked.filter((one) => !isATimerAnsweredOnce(one)).map(({ answeredAt }) => answeredAt ?? 0));
-      if ([...inFlight.values()].every(isATimerAnsweredOnce) && Date.now() - answered > afterMs && Date.now() - from > atLeastMs) return;
+      const answered = Math.max(from, ...asked.filter((one) => !isOnATimer(one, sinceThen)).map(({ answeredAt }) => answeredAt ?? 0));
+      if ([...inFlight.values()].every((one) => isOnATimer(one, sinceThen)) && Date.now() - answered > afterMs && Date.now() - from > atLeastMs) return;
       if (Date.now() - from > LONGEST_MS) throw new Error(`the page never stopped asking the server; still waiting for ${[...inFlight.values()].map(({ address }) => address).join(", ") || "nothing"}`);
       await delay(50);
     }
@@ -126,11 +137,11 @@ export async function measureWith(tab: GalleryTab, { slowMs, shorten = (address)
       if (shot) await photograph(`${shot}-waiting.png`);
       await evaluate(`window.__openTwice.watch(${JSON.stringify(alsoPushes)})`);
       if (Date.now() > firstReplyAt) throw new Error(`the first reply came before ${area} stood still: slow the replies by more than ${slowMs} ms`);
-      await quiet(slowMs + QUIET_MS);
+      await quiet(slowMs + QUIET_MS, PAST_A_ONE_SECOND_TIMER_MS);
       const seen = await evaluate("window.__openTwice.finish()") as Seen;
       if (shot) await photograph(`${shot}-answered.png`);
       const all = asked.map(({ method, address }) => ({ method, address }));
-      return { ...seen, asked: all.filter((one) => !anyway.some((other) => sameAsk(one, other))), askedAnyway: all.filter((one) => anyway.some((other) => sameAsk(one, other))) };
+      return { ...seen, asked: all.filter((one) => !anyway.some((other) => sameAsk(one, other))), askedAnyway: all.filter((one) => anyway.some((other) => sameAsk(one, other))), keptAsking: all.filter((one) => isOnATimer(one, asked)) };
     } finally {
       isSlow = false;
     }

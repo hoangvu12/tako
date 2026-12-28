@@ -32,5 +32,8 @@
   "settings-storage",
   "settings-usage",
   "settings-usage-breakdown",
-  "settings-usage-run"
+  "settings-usage-run",
+  "old-quote",
+  "command-output",
+  "find-in-chat"
 ]
