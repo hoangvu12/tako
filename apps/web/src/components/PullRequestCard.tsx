@@ -2,7 +2,7 @@ import type { MouseEvent, ReactNode } from "react";
 import type { PullRequest } from "../../../../packages/shared/pull-request";
 import type { GithubRef } from "@/lib/github-refs";
 import { activeLocale, t } from "@/lib/i18n";
-import { usePullRequest } from "@/lib/pull-requests";
+import { usePullRequest } from "@/state/server-data/pull-requests";
 import { GitBranch, Github } from "../icons";
 import { GITHUB_REF_CLASS, LinkWithFavicon } from "./ChatLinks";
 import { GITHUB_REF_ICONS, LinkHoverCard } from "./LinkHoverCard";

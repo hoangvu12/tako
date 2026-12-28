@@ -1,5 +1,5 @@
 import { t } from "@/lib/i18n";
-import { useMessage } from "@/lib/quoted-messages";
+import { useMessage } from "@/state/server-data/quoted-messages";
 import { transcriptOwners } from "@/state/side-thread";
 import { useStore } from "@/state/store";
 import { ChatCardDetail } from "../cards";

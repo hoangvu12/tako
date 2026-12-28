@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { ChevronDown } from "@/icons";
 import { openExternalLink } from "@/lib/app-links";
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
-import { cachedLinkPreview, loadLinkPreview } from "@/lib/link-preview";
+import { useLinkPreview } from "@/state/server-data/link-previews";
 import { siteOf } from "../../../../../../packages/shared/cards/card";
 import { pageOf, type Link, type LinkPage } from "../../../../../../packages/shared/cards/links";
 import { moneyText } from "../../../../../../packages/shared/cards/read";
@@ -18,13 +18,7 @@ const HOVER = "transition-colors duration-[120ms] ease-out hover:bg-[color-mix(i
 const HAIRLINE = "shadow-[0_0_0_0.5px_color-mix(in_srgb,var(--color-ink)_8%,transparent)]";
 
 function usePageFromCardOrPreview({ url, page }: Link): LinkPage | undefined {
-  const [readByApp, setReadByApp] = useState(() => (page ? undefined : cachedLinkPreview(url)));
-  useEffect(() => {
-    if (page) return;
-    let shown = true;
-    void loadLinkPreview(url).then((preview) => { if (shown) setReadByApp(preview); });
-    return () => { shown = false; };
-  }, [url, page]);
+  const readByApp = useLinkPreview(page ? undefined : url);
   return page ?? (readByApp ? pageOf(readByApp) : undefined);
 }
 

@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { CircleDot, ExternalLink, GitCommitHorizontal, GitPullRequest, Github, Globe, Hash, Play } from "../icons";
 import { t } from "@/lib/i18n";
 import { githubRefLabel, type GithubRef, type GithubRefKind } from "@/lib/github-refs";
-import { cachedLinkPreview, loadLinkPreview, type LoadedPreview } from "@/lib/link-preview";
+import { useLinkPreview, type LoadedPreview } from "@/state/server-data/link-previews";
 import { siteIconUrl } from "@/lib/site-icon";
 
 export const HOVER_OPEN_DELAY_MS = 350;
@@ -167,7 +167,8 @@ export function LinkHoverCard({ href, github, readyCard, children }: {
   const readyMade = Boolean(readyCard);
   const timing = readyMade ? READY_TIMING : PAGE_TIMING;
   const [open, setOpen] = useState(false);
-  const [preview, setPreview] = useState<LoadedPreview | undefined>(() => cachedLinkPreview(href));
+  const [isWanted, setWanted] = useState(false);
+  const preview = useLinkPreview(isWanted && !readyMade ? href : undefined);
   const [waited, setWaited] = useState(false);
   const [card, setCard] = useState<{ preview: LoadedPreview; readyCard: ReactNode; closing: boolean } | null>(null);
   const id = useId();
@@ -175,7 +176,6 @@ export function LinkHoverCard({ href, github, readyCard, children }: {
   const cardRef = useRef<HTMLDivElement | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const exit = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const live = useRef(true);
   const pressed = useRef(false);
   const pressStart = useRef<{ x: number; y: number } | null>(null);
   const clear = () => {
@@ -186,27 +186,20 @@ export function LinkHoverCard({ href, github, readyCard, children }: {
     clear();
     timer.current = setTimeout(() => setOpen(value), ms);
   }, []);
-  const prefetch = useCallback(() => {
-    if (readyMade || cachedLinkPreview(href) !== undefined) return;
-    void loadLinkPreview(href).then((value) => { if (live.current) setPreview(value); });
-  }, [href, readyMade]);
   useEffect(() => {
-    live.current = true;
     return () => {
-      live.current = false;
       clear();
       if (exit.current) clearTimeout(exit.current);
     };
   }, []);
-  useEffect(() => { setPreview(cachedLinkPreview(href)); }, [href]);
 
   useEffect(() => {
     if (!open) { setWaited(false); return; }
-    prefetch();
+    setWanted(true);
     if (preview !== undefined) return;
     const wait = setTimeout(() => setWaited(true), PREVIEW_WAIT_MS);
     return () => clearTimeout(wait);
-  }, [open, preview, prefetch]);
+  }, [open, preview]);
 
   const ready = open && (readyMade || preview !== undefined || waited);
   useEffect(() => {
@@ -277,7 +270,7 @@ export function LinkHoverCard({ href, github, readyCard, children }: {
         setOpen(true);
         return;
       }
-      prefetch();
+      setWanted(true);
       later(true, timing.open);
     },
     onPointerLeave: (event) => {
@@ -304,7 +297,7 @@ export function LinkHoverCard({ href, github, readyCard, children }: {
       pressed.current = false;
       pressStart.current = { x: event.clientX, y: event.clientY };
       clear();
-      prefetch();
+      setWanted(true);
       timer.current = setTimeout(() => {
         pressed.current = true;
         setOpen(true);

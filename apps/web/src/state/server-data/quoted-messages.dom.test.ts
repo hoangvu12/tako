@@ -3,16 +3,18 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
-import { useQuotedMessage } from "./quoted-messages";
+import { forgetAnswers } from "./kept-answers";
+import { useMessage, useQuotedMessage } from "./quoted-messages";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const HOUR = 3_600_000;
 let root: Root;
 let host: HTMLElement;
-let answers: Array<() => Response>;
+let answers: Array<() => Response | Promise<Response>>;
 let asked: number;
 beforeEach(() => {
   vi.useFakeTimers();
+  forgetAnswers();
   asked = 0;
   vi.stubGlobal("fetch", async (path: string) => { if (!path.includes("/messages")) return new Response("{}"); asked += 1; return (answers.length > 1 ? answers.shift()! : answers[0]!)(); });
   host = document.body.appendChild(document.createElement("div"));
@@ -54,4 +56,35 @@ it("stops asking once the quote is gone", async () => {
   const before = asked;
   await later(HOUR);
   expect(asked).toBe(before);
+});
+
+it("shows a quoted message at once when its chat is opened again, and asks nothing", async () => {
+  answers = [() => Response.json({ messages: [{ id: "m4", text: "Paid on Saturday." }] })];
+  await show("m4");
+  await later(0);
+  await act(async () => root.render(null));
+  act(() => root.render(createElement(Quote, { id: "m4" })));
+  expect(host.textContent).toBe("Paid on Saturday.");
+  await later(HOUR);
+  expect(asked).toBe(1);
+});
+
+it("goes on saying a message did not load while it is asked for again by itself, and stops saying it on Try again", async () => {
+  function OnItsOwn() {
+    const { message, readAgain } = useMessage("t1", "m5", undefined);
+    return createElement("button", { onClick: readAgain }, typeof message === "string" ? message : message?.text ?? "loading");
+  }
+  const seen = new Set<string>();
+  answers = [busy];
+  await act(async () => root.render(createElement(OnItsOwn)));
+  await later(0);
+  const watch = new MutationObserver(() => seen.add(host.textContent!));
+  watch.observe(host, { subtree: true, childList: true, characterData: true });
+  await later(12_000);
+  watch.disconnect();
+  expect(asked).toBeGreaterThan(1);
+  expect([host.textContent, ...seen]).toEqual(["failed"]);
+  answers = [() => new Promise<Response>(() => {})];
+  await act(async () => host.querySelector("button")!.click());
+  expect(host.textContent).toBe("loading");
 });

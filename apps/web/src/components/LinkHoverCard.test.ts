@@ -5,8 +5,9 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
 import { parseGithubUrl } from "@/lib/github-refs";
+import { OtherDeviceContext, type OtherDevice } from "@/lib/other-device";
 import { renderToStaticMarkup } from "react-dom/server";
-import { forgetLinkPreviews } from "@/lib/link-preview";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 import type { LinkPreview } from "../../../../packages/shared/link-preview";
 import { CARD_EXIT_MS, HOVER_CLOSE_GRACE_MS, HOVER_OPEN_DELAY_MS, imageRatio, LinkHoverCard, LinkPreviewCard, LONG_PRESS_MS, placeCard, PREVIEW_WAIT_MS } from "./LinkHoverCard";
 
@@ -36,11 +37,11 @@ class LoadingImage {
   set src(value: string) { queueMicrotask(() => (value.includes("broken") ? this.onerror : this.onload)?.()); }
 }
 
-function mount(href: string, github = parseGithubUrl(href), readyCard?: string) {
+function mount(href: string, github = parseGithubUrl(href), readyCard?: string, on: OtherDevice | null = null) {
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
-  act(() => root.render(createElement(LinkHoverCard, { href, github, readyCard, children: (anchor) => createElement("a", { ...anchor, href }, "link") })));
+  act(() => root.render(createElement(OtherDeviceContext, { value: on }, createElement(LinkHoverCard, { href, github, readyCard, children: (anchor) => createElement("a", { ...anchor, href }, "link") }))));
   return { link: () => host.querySelector("a")!, unmount: () => { act(() => root.unmount()); host.remove(); } };
 }
 
@@ -48,7 +49,7 @@ const card = () => document.querySelector<HTMLElement>("[data-link-preview]");
 const fire = async (target: EventTarget, type: string, init: PointerEventInit = {}) =>
   act(async () => { target.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: "mouse", ...init })); });
 const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
-const answer = (body: unknown, status = 200) => vi.fn(async () => new Response(JSON.stringify(body), { status }));
+const answer = (body: unknown, status = 200) => vi.fn(async (_asked: string) => new Response(JSON.stringify(body), { status }));
 
 describe("LinkHoverCard", () => {
   let view: ReturnType<typeof mount>;
@@ -58,7 +59,7 @@ describe("LinkHoverCard", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     setLocale("en");
-    forgetLinkPreviews();
+    forgetAnswers();
     vi.stubGlobal("Image", LoadingImage);
     vi.stubGlobal("fetch", answer({ error: "no" }, 404));
     view = mount(href);
@@ -177,7 +178,7 @@ describe("LinkHoverCard with the page's own preview", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     setLocale("en");
-    forgetLinkPreviews();
+    forgetAnswers();
     vi.stubGlobal("Image", LoadingImage);
   });
   afterEach(() => {
@@ -191,7 +192,7 @@ describe("LinkHoverCard with the page's own preview", () => {
     vi.stubGlobal("fetch", fetch);
     view = mount(href, null);
     await fire(view.link(), "pointerover");
-    expect(fetch).toHaveBeenCalledWith(`/api/link-preview?url=${encodeURIComponent(href)}`);
+    expect(fetch.mock.calls.map(([asked]) => asked)).toEqual([`/api/link-preview?url=${encodeURIComponent(href)}`]);
     await advance(HOVER_OPEN_DELAY_MS);
     const shown = card()!;
     expect(shown.querySelector("img")?.getAttribute("src")).toBe(rich.image!.src);
@@ -201,6 +202,20 @@ describe("LinkHoverCard with the page's own preview", () => {
     expect(shown.querySelector(".line-clamp-2")?.textContent).toBe(rich.title);
     expect(shown.querySelector(".line-clamp-3")?.textContent).toBe(rich.description);
     expect(shown.querySelectorAll("svg").length).toBeGreaterThan(1);
+  });
+
+  it("shows the page at once in a chat that is opened again, asks nothing more, and never asks the computer the bot is on, which does not have the picture", async () => {
+    const fetch = answer({ preview: rich });
+    vi.stubGlobal("fetch", fetch);
+    for (const opening of ["first", "again"]) {
+      view = mount(href, null, undefined, { id: "laptop-c", name: "laptop-c", offline: false });
+      await fire(view.link(), "pointerover");
+      await advance(HOVER_OPEN_DELAY_MS);
+      expect(card()?.textContent).toContain("How tide pools survive the winter");
+      if (opening === "first") view.unmount();
+      await advance(1_000);
+    }
+    expect(fetch.mock.calls.map(([asked]) => asked)).toEqual([`/api/link-preview?url=${encodeURIComponent(href)}`]);
   });
 
   it("drops a picture that will not load before the card appears", async () => {

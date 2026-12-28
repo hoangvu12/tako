@@ -11,8 +11,9 @@ vi.mock("@/state/api", async (original) => ({
   api: (...args: unknown[]) => fixture.api(...args),
 }));
 
+const { ApiError } = await import("@/state/api");
 const { ReplyQuote } = await import("./ReplyQuote");
-const { useQuotedMessage } = await import("@/lib/quoted-messages");
+const { useQuotedMessage } = await import("@/state/server-data/quoted-messages");
 
 function Quoted({ threadId, replyToId, loaded, onJump }: { threadId: string; replyToId: string; loaded: Message | undefined; onJump: (target: Message) => void }) {
   const target = useQuotedMessage(threadId, replyToId, loaded);
@@ -42,7 +43,7 @@ describe("a sent reply whose quoted message is far back", () => {
     fixture.api.mockResolvedValue({ messages: [old] });
     const onJump = vi.fn();
     const host = await mount({ threadId: "t-far", replyToId: "old-1", loaded: undefined, onJump });
-    expect(fixture.api).toHaveBeenCalledWith("/api/threads/t-far/messages?around=old-1&limit=1");
+    expect(fixture.api.mock.calls.map(([path]) => path)).toEqual(["/api/threads/t-far/messages?around=old-1&limit=1"]);
     expect(host.querySelector("[data-reply-quote]")?.textContent).toContain("My receipt");
     expect(host.querySelector("[data-reply-thumbnail]")?.getAttribute("src")).toBe("/api/attachments/123e4567-e89b-42d3-a456-426614174000.png");
     act(() => host.querySelector<HTMLButtonElement>("[data-reply-quote] button")!.click());
@@ -56,7 +57,7 @@ describe("a sent reply whose quoted message is far back", () => {
   });
 
   it("shows nothing when the quoted message is gone", async () => {
-    fixture.api.mockRejectedValue(Object.assign(new Error("no such message"), { status: 404 }));
+    fixture.api.mockRejectedValue(new ApiError("no such message", 404));
     const host = await mount({ threadId: "t-gone", replyToId: "old-1", loaded: undefined, onJump: () => {} });
     expect(host.querySelector("[data-reply-quote]")).toBeNull();
   });

@@ -35,7 +35,7 @@ import { optionsCardRow, settledCardGoes, settledCardLeavesNothing, whatSettledC
 import { MessageBoundary } from "./MessageBoundary";
 import { chatAppDelivery, RichMessageRow, UserLineNote, richRowKind } from "./RichMessageRow"; import { SetupOffer } from "./SetupOffer";
 import { FoldedNoticesContext } from "./FailedReplyCard";
-import { QuotedText, ReplyQuote } from "./ReplyQuote"; import { useQuotedMessage } from "@/lib/quoted-messages";
+import { QuotedText, ReplyQuote } from "./ReplyQuote"; import { useQuotedMessage } from "@/state/server-data/quoted-messages";
 import { ConnectorCard } from "./ConnectorCard";
 import { ComputerCardSlot, ComputerQuestionSlot } from "./ComputerCard"; import type { ComputerCard } from "@/hooks/use-computer-card";
 import { BackupFileCard } from "./BackupFileCard";
@@ -65,7 +65,7 @@ import { taskTitles } from "@/lib/task-titles";
 import { ConnectAiDialog } from "./onboarding/ConnectAi";
 import { unreadMessageIds } from "@/lib/unread-divider";
 import { type TranscriptLookups } from "@/lib/transcript-derivations"; import { DaySeparator } from "./DaySeparator";
-import { splitReplyBlocks, type ReplyBlock } from "@/lib/formatted-reply"; import { usePullRequestCards } from "@/lib/pull-requests"; import { PullRequestBlock } from "./PullRequestCard";
+import { splitReplyBlocks, type ReplyBlock } from "@/lib/formatted-reply"; import { usePullRequestCards } from "@/state/server-data/pull-requests"; import { PullRequestBlock } from "./PullRequestCard";
 import { messengerSpeaker } from "@/lib/messenger-speaker";
 import { emojiOnly, EMOJI_ONLY_TEXT, joinedCorners, needsStamp, quietRow, simpleRowLayout, SIMPLE_BOT_BUBBLE, SIMPLE_BUBBLE_MAX, SIMPLE_BUBBLE_TEXT, SIMPLE_STACKED, SIMPLE_USER_BUBBLE, type BubbleJoin } from "./chat-bubble";
 
@@ -179,7 +179,7 @@ const Bubble = memo(function Bubble({
   );
   const join: BubbleJoin = { above: joinAbove, below: joinBelow };
   const fresh = !emerging && message.at > openedAt && !isSettledRow(message.id);
-  const cards = usePullRequestCards(user || peer ? "" : text, threadId), reply = useReplySegments(conversational && !user && !peer && !replyTarget && message.kind === "text", text, cards);
+  const cards = usePullRequestCards(user || peer ? "" : text, threadId, message.id), reply = useReplySegments(conversational && !user && !peer && !replyTarget && message.kind === "text", text, cards);
   const split = reply.segments.length > 1;
   const blocks = useMemo(() => !user && !peer && !split && text ? splitReplyBlocks(text, cards) : null, [user, peer, split, text, cards]);
   const lifted = Boolean(blocks?.some((block) => block.kind !== "prose"));

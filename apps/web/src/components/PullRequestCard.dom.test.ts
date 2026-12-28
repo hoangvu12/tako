@@ -3,18 +3,21 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
+import type { PullRequest } from "../../../../packages/shared/pull-request";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 import type { AppState, Bot, InstanceInfo } from "@/state/store";
 
 const { ChatView } = await import("./ChatView");
 const { BotEditorStore, initialState } = await import("@/state/store");
 
-const PULL = { state: "open", title: "Show low tide times", description: "", author: { login: "mara-k" }, head: "feat/low-tide", base: "main", additions: 212, deletions: 18 };
+const PULL: PullRequest = { state: "open", title: "Show low tide times", description: "", author: { login: "mara-k" }, head: "feat/low-tide", base: "main", additions: 212, deletions: 18 };
 const MINUTES = 60_000;
 
 let root: Root;
 let github: "answers" | "refuses" | "is out of reach";
 let asked: number;
 let inFront: boolean;
+let pull: PullRequest;
 let number = 100;
 
 const link = () => `https://github.com/birch/tide-times/pull/${number}`;
@@ -44,6 +47,8 @@ beforeEach(() => {
   vi.useFakeTimers();
   setLocale("en");
   number += 1;
+  forgetAnswers();
+  pull = PULL;
   github = "answers";
   asked = 0;
   inFront = true;
@@ -57,7 +62,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", async (url: unknown) => {
     if (!String(url).includes("/pull-request?")) return Response.json({});
     asked += 1;
-    return github === "is out of reach" ? Response.json({ error: "GitHub did not answer in time" }, { status: 504 }) : Response.json({ pullRequest: github === "answers" ? PULL : null });
+    return github === "is out of reach" ? Response.json({ error: "GitHub did not answer in time" }, { status: 504 }) : Response.json({ pullRequest: github === "answers" ? pull : null });
   });
   root = createRoot(document.body.appendChild(document.createElement("div")));
 });
@@ -102,6 +107,37 @@ describe("a pull request's card in an open window", () => {
     inFront = true;
     await happens("focus");
     expect(seen()).toBe("card");
+  });
+});
+
+describe("a pull request's card in a chat that is opened again", () => {
+  const leave = async () => { await act(async () => root.render(null)); await later(1_000); };
+
+  it("shows at once and asks nothing within two minutes, and asks once it is older", async () => {
+    await show();
+    await later(0);
+    await leave();
+    await show();
+    expect(seen()).toBe("card");
+    expect(asked).toBe(1);
+    await leave();
+    await later(3 * MINUTES);
+    expect(asked).toBe(1);
+    await show();
+    expect(seen()).toBe("card");
+    await later(0);
+    expect(asked).toBe(2);
+  });
+
+  it("is never asked for again once the pull request is merged", async () => {
+    pull = { ...PULL, state: "merged" };
+    await show();
+    await later(10 * MINUTES);
+    await leave();
+    await show();
+    await later(10 * MINUTES);
+    expect(seen()).toBe("card");
+    expect(asked).toBe(1);
   });
 });
 

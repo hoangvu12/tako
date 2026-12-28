@@ -3,7 +3,7 @@ import { act, createElement, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
-import { forgetLinkPreviews } from "@/lib/link-preview";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 import type { LinksCard } from "../../../../../../packages/shared/cards/links";
 import { Card } from ".";
 import { size } from "./size";
@@ -31,7 +31,7 @@ const show = (card: LinksCard) => act(async () => root.render(createElement(Show
 
 beforeEach(() => {
   setLocale("en");
-  forgetLinkPreviews();
+  forgetAnswers();
   opened = [];
   preview = () => new Response("{}", { status: 500 });
   vi.stubGlobal("open", (url: string) => { opened.push(url); return null; });
