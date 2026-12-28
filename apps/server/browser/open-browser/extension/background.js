@@ -18,6 +18,15 @@ const ERROR_PAGE_WITHIN_MS = 1000;
 const LOADED_AGAIN_WITHIN_MS = 2000;
 const LAST_LINE_OF_BOTS_SCRIPT = "//tako: a bot's script";
 
+const TAKE_BACK_WITHIN_MS = 1500;
+const CHROME_SAYS_WHY_WITHIN_MS = 500;
+const CURSOR_OUT_WITHIN_MS = 500;
+const TAKEN_BACK = "Chrome took your tab away during this step and Tako took it back, so it is not known whether the step worked. Look at the page before doing it again.";
+const CRASHED = "The page crashed during this step and Tako loaded it again: what was typed on it is gone. Take a snapshot and start again on it.";
+const MENU_IN_THE_WAY = "Another extension's menu, such as a password manager's, is open on this page, and Chrome keeps your tab from you while it is. Nothing works in this tab until it closes: open the page in a new tab with agent_browser_tab_new and set its fields there with agent_browser_eval without putting the cursor in them, or ask the person to close the menu. Once it is closed, look at the page before you do this step again.";
+const LOST_ITS_TAB = /^(Detached while handling command|Debugger is not attached|Cannot access a chrome-extension:)/;
+const STAYS_ON = /^(\w+\.enable|Target\.setAutoAttach|Emulation\.setFocusEmulationEnabled|Page\.(startScreencast|addScriptToEvaluateOnNewDocument))$/;
+const ENDS = { "Page.stopScreencast": "Page.startScreencast", "Runtime.disable": "Runtime.enable" };
 const FAILED = -32000;
 const TURNED_OFF = -32011;
 const STOPPED = -32014;
@@ -38,6 +47,10 @@ const opening = new Map();
 const looked = new Map();
 const lastAct = new Map();
 const errorPageShown = new Map();
+const taken = new Map();
+const takingBack = new Map();
+const inFlight = new Map();
+const staysOn = new Map();
 let takosAddresses = [];
 let lastBlocking = Promise.resolve();
 
@@ -208,7 +221,7 @@ async function run(connection, { method, params = {}, sessionId, bot }) {
       return { targetId: await createTab(params, bot) };
     case "Target.attachToTarget":
       own.targets.add(params.targetId);
-      await attach(params.targetId);
+      await (taken.has(params.targetId) ? takeBack(params.targetId) : attach(params.targetId));
       await keepLoaded(params.targetId);
       return { sessionId: params.targetId };
     case "Target.detachFromTarget":
@@ -432,6 +445,9 @@ chrome.tabs.onRemoved.addListener(async (tabId, { windowId, isWindowClosing }) =
     if (owner.tabId !== tabId) continue;
     owners.delete(targetId);
     lastAct.delete(targetId);
+    staysOn.delete(targetId);
+    inFlight.delete(targetId);
+    if (taken.delete(targetId)) forwardDetached(targetId, "target_closed");
     save();
     tellEveryone({ method: "Target.targetDestroyed", params: { targetId }, bot: owner.bot });
   }
@@ -457,13 +473,97 @@ async function pageCall(own, sessionId, method, params) {
     owners.get(targetId).scripted = true;
     save();
   }
+  if (taken.has(targetId)) {
+    await takeBack(targetId);
+    if (params.objectId || /^Input\.(insertText|dispatchKeyEvent)$/.test(method)) throw new Refusal(FAILED, TAKEN_BACK);
+  }
   try {
-    const result = await chrome.debugger.sendCommand(targetId === sessionId ? { targetId } : { targetId, sessionId }, method, params);
+    const result = await orCrash(targetId, chrome.debugger.sendCommand(targetId === sessionId ? { targetId } : { targetId, sessionId }, method, params));
+    if (targetId === sessionId) noteStaysOn(targetId, method, params);
     if (method === "Page.navigate" && result.errorText === BLOCKED) await untilErrorPage(owners.get(targetId).tabId);
     return result;
   } catch (error) {
-    throw own.stopped ? stoppedByPerson() : error;
+    const text = errorText(error), isLost = targetId === sessionId && LOST_ITS_TAB.test(text);
+    if (isLost) for (const until = Date.now() + CHROME_SAYS_WHY_WITHIN_MS; attached.has(targetId) && Date.now() < until;) await sleep(20);
+    if (own.stopped) throw stoppedByPerson();
+    if (isLost && attached.has(targetId) && !taken.has(targetId)) taken.set(targetId, { reason: text });
+    if (taken.has(targetId)) await takeBack(targetId);
+    if (!isLost || !attached.has(targetId)) throw error;
+    if (method === "Input.dispatchMouseEvent") return {};
+    throw new Refusal(FAILED, TAKEN_BACK);
   }
+}
+
+function orCrash(targetId, sent) {
+  const underWay = inFlight.get(targetId) ?? new Set();
+  inFlight.set(targetId, underWay);
+  return new Promise((done, fail) => {
+    underWay.add(fail);
+    sent.then(done, fail).finally(() => underWay.delete(fail));
+  });
+}
+
+function noteStaysOn(targetId, method, params) {
+  const on = staysOn.get(targetId) ?? new Map();
+  staysOn.set(targetId, on);
+  on.delete(ENDS[method]);
+  if (STAYS_ON.test(method)) on.set(method.endsWith("NewDocument") ? JSON.stringify(params) : method, { method, params });
+}
+
+function takeBack(targetId) {
+  if (!takingBack.has(targetId)) takingBack.set(targetId, takeBackNow(targetId).finally(() => takingBack.delete(targetId)));
+  return takingBack.get(targetId);
+}
+
+async function takeBackNow(targetId) {
+  const lost = taken.get(targetId);
+  const until = Date.now() + (lost.isHeld ? 0 : TAKE_BACK_WITHIN_MS);
+  while (!(await (lost.crashed ? loadAgain(targetId) : attachAgain(targetId)).then(() => true, (error) => { lost.refused = errorText(error); }))) {
+    if (!owners.has(targetId)) throw new Error("The tab was closed.");
+    if (!isUsed(targetId)) throw new Error("The bot let go of the tab.");
+    if (Date.now() < until) { await sleep(100); continue; }
+    if (!lost.isHeld) tellTaken(targetId, lost, true);
+    lost.isHeld = true;
+    throw new Refusal(FAILED, lost.refused.includes("chrome-extension://") ? MENU_IN_THE_WAY : lost.refused);
+  }
+  taken.delete(targetId);
+  tellTaken(targetId, lost, false);
+}
+
+function isUsed(targetId) {
+  return [...connections.values()].some((own) => !own.stopped && own.targets.has(targetId));
+}
+
+function tellTaken(targetId, { reason, refused, crashed = false }, isHeld) {
+  tellEveryone({ method: "Tako.tabTaken", params: { reason: refused ? `${reason}; ${refused}` : reason, crashed, isHeld }, bot: owners.get(targetId).bot });
+}
+
+async function attachAgain(targetId) {
+  const lost = taken.get(targetId);
+  await Promise.race([cursorOut(owners.get(targetId).tabId, !lost.isMarked), sleep(CURSOR_OUT_WITHIN_MS)]);
+  lost.isMarked = true;
+  await attach(targetId);
+  await chrome.debugger.sendCommand({ targetId }, "Runtime.evaluate", { expression: "0" });
+  for (const { method, params } of staysOn.get(targetId)?.values() ?? []) await chrome.debugger.sendCommand({ targetId }, method, params);
+}
+
+async function cursorOut(tabId, marks) {
+  const run = (target, args) => chrome.scripting.executeScript({ target: { tabId, ...target }, world: "MAIN", injectImmediately: true, func: takeCursorOut, args }).catch(() => {});
+  await run({}, [marks]);
+  await run({ allFrames: true }, [false]);
+}
+
+function takeCursorOut(marks) {
+  let at = document.activeElement;
+  for (let inner = at; inner; inner = at.shadowRoot?.activeElement ?? at.contentDocument?.activeElement) at = inner;
+  if (marks) Object.defineProperty(document, "__takoField", { value: at && (at.isContentEditable || /^(INPUT|TEXTAREA)$/.test(at.tagName)) ? at : null, configurable: true });
+  at?.blur();
+}
+
+async function loadAgain(targetId) {
+  await chrome.debugger.sendCommand({ targetId }, "Page.reload", {});
+  const { tabId } = owners.get(targetId);
+  for (const until = Date.now() + LOADED_AGAIN_WITHIN_MS; Date.now() < until && (await chrome.tabs.get(tabId)).status !== "complete";) await sleep(100);
 }
 
 function attach(targetId) {
@@ -485,16 +585,24 @@ function detach(targetId) {
 
 function letGo(targetId, reason) {
   attached.delete(targetId);
+  leaveFrames(targetId);
   for (const [tabId, { targetId: keptTarget, autoDiscardable }] of kept) {
     if (keptTarget !== targetId) continue;
     kept.delete(tabId);
     chrome.tabs.update(tabId, { autoDiscardable }).catch(() => {});
   }
+  forwardDetached(targetId, reason);
+}
+
+function leaveFrames(targetId) {
   for (const [sessionId, parent] of frames) {
     if (parent !== targetId) continue;
     frames.delete(sessionId);
     forward(targetId, { method: "Target.detachedFromTarget", params: { sessionId }, sessionId: targetId });
   }
+}
+
+function forwardDetached(targetId, reason) {
   forward(targetId, { method: "Target.detachedFromTarget", params: { sessionId: targetId, targetId, reason } });
 }
 
@@ -505,12 +613,21 @@ function forward(targetId, message) {
 chrome.debugger.onEvent.addListener(({ targetId, sessionId = targetId }, method, params = {}) => {
   if (method === "Target.attachedToTarget") frames.set(params.sessionId, targetId);
   if (method === "Target.detachedFromTarget") frames.delete(params.sessionId);
+  if (method === "Inspector.targetCrashed" && sessionId === targetId) {
+    taken.set(targetId, { reason: method, crashed: true });
+    for (const fail of inFlight.get(targetId) ?? []) fail(new Refusal(FAILED, CRASHED));
+    return;
+  }
   forward(targetId, { method, params, sessionId });
 });
 
 chrome.debugger.onDetach.addListener(({ targetId }, reason) => {
   if (reason === "canceled_by_user") stopBot(owners.get(targetId)?.bot);
-  letGo(targetId, reason);
+  if (reason === "target_closed" && owners.has(targetId)) {
+    attached.delete(targetId);
+    leaveFrames(targetId);
+    if (!takingBack.has(targetId)) taken.set(targetId, { reason });
+  } else letGo(targetId, reason);
   showState();
 });
 

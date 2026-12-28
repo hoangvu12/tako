@@ -17,7 +17,7 @@ import { runSteps } from "./browser/batch.ts";
 import { BotDialogs, localDevToolsUrl, stoppedLoad, withoutInlineDialogAnswer } from "./browser-dialogs.ts";
 import { answerMisses, plainWait } from "./browser/agent-browser-misses.ts";
 import { watchScript, type PageBefore, type WatchAsk } from "./browser/page-watch.ts";
-import { pageBeforeStep, tellStep } from "./browser/step-answer.ts";
+import { finishesStep } from "./browser/taken-tab.ts"; import { pageBeforeStep, tellStep } from "./browser/step-answer.ts";
 import { BROWSER_CONTROL_TOOL, knownCall, looksOnly } from "./browser/control-step.ts"; import { controlByRelay, toolByRelay, type RelayedBrowser } from "./browser/relayed-steps.ts";
 import { settleNote, settlePage, type PageReader } from "./browser/cdp/settle.ts";
 
@@ -605,6 +605,7 @@ export class BrowserRuntime {
           beforeDispatch?.();
           if (this.gate(session).owner !== null) throw this.taken(session);
         }
+        const finished = spec.env.AGENT_BROWSER_CDP && method === "tools/call" && this.relayCommand && await finishesStep((command) => this.relayCommand!(spec, session, command, PAGE_READ_MS), toolName, given);
         const engineStarted = performance.now(), actedAt = Date.now();
         if (method === "tools/call") { dispatched = true; gate.dispatched++; }
         const engineTimeoutMs = Math.max(1, Math.min(this.options.requestTimeoutMs, deadline - Date.now() - this.options.followUpReserveMs));
@@ -624,6 +625,7 @@ export class BrowserRuntime {
             }, async () => saysItTakesLines(await entry.client.rpc("tools/call", { name: "agent_browser_eval", arguments: { script: FOCUSED_FIELD_TAKES_LINES, timeoutMs: 3_000 } }, Math.max(1, engineEnd - Date.now()))))
             : entry.client.rpc(method, request, engineTimeoutMs));
         phases.engineMs = performance.now() - engineStarted;
+        if (finished) result = await finished(result);
         if (stoppedLoad(result)) result = withNote(result, `The page showing now: ${await pageUrl() || "unknown"}.`);
         result = withPickNote(result, picked);
         if (toolName && !relayed && !inLines && !controls) {

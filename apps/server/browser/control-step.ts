@@ -3,6 +3,7 @@ import { z } from "zod";
 import { agentBrowserArguments } from "./agent-browser-args.ts";
 import { useOfRole, type Control } from "./page-control.ts";
 import { HIDDEN_VALUE, FOUND, NAMELESS, SCENE, THING, type AskPage, type Scene, type Thing } from "./page-things.ts";
+import { finishTyping, NOT_TAKEN, wasTakenBack } from "./taken-tab.ts";
 import type { PageAfter, PageBefore } from "./page-watch.ts";
 import { LAST_STEP_DID_NOTHING, NOT_KNOWN, type StepOutcome } from "./step-answer.ts";
 
@@ -82,6 +83,7 @@ export function controlAnswer(result: { content?: Array<{ type: string; text?: s
 
 export interface ControlBrowser {
   page: AskPage;
+  evaluate(script: string): Promise<unknown>;
   command(command: Record<string, unknown>): Promise<void>;
   wordsOf(selector: string): Promise<string>;
   tool(name: string, args: Record<string, unknown>): Promise<{ isError?: boolean; text: string }>;
@@ -147,6 +149,17 @@ async function putIn(browser: ControlBrowser, text: string): Promise<void> {
 }
 
 async function type(browser: ControlBrowser, at: Thing | z.output<typeof PLACE>, text: string): Promise<string | undefined> {
+  try { return await typeWithCursor(browser, at, text); }
+  catch (error) {
+    if (!wasTakenBack(String(error))) throw error;
+    const is = await finishTyping(text, true, browser.evaluate);
+    if (is === "gone") throw error;
+    if (is === "other") throw new Refused(NOT_TAKEN);
+    return undefined;
+  }
+}
+
+async function typeWithCursor(browser: ControlBrowser, at: Thing | z.output<typeof PLACE>, text: string): Promise<string | undefined> {
   if (!isThing(at)) {
     if (!await browser.page("takesTextAt", at)) throw new Refused("nothing can be typed at that place");
     await pressPlace(browser, at);

@@ -80,6 +80,11 @@ function newsOf() {
         const line = `${new URL(String(params.url)).host} wasn't opened (blocked: ${REFUSAL_TEXT.tako}).`;
         if (!ended.includes(line)) ended.push(line);
       }
+      if (method === "Tako.tabTaken") {
+        const what = params.isHeld ? "and does not give it back yet" : params.crashed ? "with a crash of the page, which was loaded again: what was typed on it before is gone" : "and Tako took it back; the cursor is in no field now, and if this step was a click, the click may not have arrived";
+        const line = `Chrome took your tab away (${params.reason}) ${what}.`;
+        if (!ended.includes(line)) ended.push(line);
+      }
       if (method === "Browser.downloadWillBegin") running.set(params.guid, params.suggestedFilename);
       if (method !== "Browser.downloadProgress" || params.state === "inProgress") return;
       ended.push(params.filePath ? `Downloaded on this computer: ${params.filePath}. attach_file gives it to the person.` : `The download of ${running.get(params.guid)} didn't finish.`);

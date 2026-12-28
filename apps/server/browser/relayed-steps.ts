@@ -3,6 +3,7 @@ import type { RelayedToolSpec } from "../browser-relayed-tools.ts";
 import { openStillShowing } from "./agent-browser-args.ts";
 import { controlResult, NO_PAGE, runControlStep } from "./control-step.ts";
 import { pageAsker } from "./page-things.ts";
+import { wasTakenBack } from "./taken-tab.ts";
 import { watchScript, type WatchAsk } from "./page-watch.ts";
 import { openRequests, pageBeforeStep, seeStep, type LiveStep, type StepOutcome } from "./step-answer.ts";
 
@@ -35,7 +36,7 @@ export async function controlByRelay(args: Args, browser: RelayedBrowser): Promi
     for (const until = Date.now() + LOADING_PAGE_MS;;) {
       try { return (await command({ action: "evaluate", script }))?.result; }
       catch (error) {
-        if (browser.isLost(error) || isStopped() || Date.now() >= until) throw error;
+        if (browser.isLost(error) || wasTakenBack(String(error)) || isStopped() || Date.now() >= until) throw error;
         await pause(2 * POLL_MS);
       }
     }
@@ -47,6 +48,7 @@ export async function controlByRelay(args: Args, browser: RelayedBrowser): Promi
   const live = (): LiveStep => ({ actedAt, ask: watch, requests, stopped: isStopped, remainingMs: () => remainingMs() - PAGE_READ_MS });
   return runControlStep(args, {
     page: pageAsker(evaluate),
+    evaluate,
     command: async (asked) => { await command(asked); },
     wordsOf: async (selector) => String((await command({ action: "gettext", selector }))?.text ?? ""),
     tool: async (name, given) => {
