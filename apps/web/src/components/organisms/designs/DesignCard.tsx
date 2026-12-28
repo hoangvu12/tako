@@ -20,7 +20,7 @@ const STATE = { working: "design.card.working", done: "design.card.done", stoppe
 const PICTURE_WAITS_MS = 4000;
 const BLOCK_COMES_FIRST_MS = 1000;
 
-const TAIL_OF_THE_GROUP = joinedCorners("start", { above: false, below: false });
+const TAIL_OF_THE_GROUP = joinedCorners({ above: false, below: false });
 const CARD = cn("block w-[480px] max-w-full overflow-hidden rounded-[18px] bg-[color-mix(in_srgb,var(--color-app),var(--color-ink)_var(--chat-wash))] text-start text-ink", TAIL_OF_THE_GROUP);
 
 function wordsFor(word: Word, screens: DesignCardPayload["screens"]): string {

@@ -293,6 +293,13 @@ describe("a bot's conversations in its panel", () => {
     expect(listed()).toHaveLength(3);
   });
 
+  it("lists titles that start with the search ahead of titles that only contain it, whatever the case", () => {
+    render(research({ tasks: [task("who", "Who am I?", 1), task("invest", "Investment report", 2), task("drafts", "Report drafts", 3)] }));
+    click(host.querySelector("[data-conversations-search]"));
+    type(host.querySelector<HTMLInputElement>("[data-conversations-query]")!, "REPORT");
+    expect(listed()).toEqual(["drafts", "invest"]);
+  });
+
   it("opens a conversation, and leaves the open one alone", () => {
     render(research());
     click(row("launch").querySelector('[data-sidebar-thread-row="launch"]'));

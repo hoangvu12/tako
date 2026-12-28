@@ -8,6 +8,7 @@ import { runningCount, workTree } from "@/lib/started-work";
 import { rideFrom, springTiming, type SpringTiming } from "@/lib/motion-speed";
 import { phoneApp } from "@/lib/store-app";
 import { useStore } from "@/state/store";
+import { Pressable } from "@/components/atoms/Pressable";
 import { AgentsTab } from "@/components/organisms/composer/AgentsTab";
 import { CommandsTab, type Command, type OutputsRead } from "@/components/organisms/composer/CommandsTab";
 import { ICON, ICON_SLOT, LINE, QUIET_BUTTON, TRAILING_SLOT, useSecondsClock, useSize, useStripMotion } from "./strip-rows";
@@ -93,13 +94,13 @@ function Card({ panel, threadId, botId }: { panel: ReturnType<typeof usePanel>; 
         <div className="flex min-h-8 items-center gap-2 px-1 touch:min-h-11">
           <SegmentedTabs tabs={panel.tabs.map((value) => ({ value, label: <TabLabel tab={value} running={panel.running[value]} /> }))}
             value={tab} onChange={(next) => open(threadId, next)} label={t("startedWork.title")} slide={played.glide} />
-          <button type="button" data-started-fold="" aria-label={t("chat.showLess")} onClick={fold} className={cn(TRAILING_SLOT, QUIET_BUTTON, "ml-auto text-ink-tertiary")}><ChevronDown size={ICON} aria-hidden="true" /></button>
+          <Pressable data-started-fold="" aria-label={t("chat.showLess")} onClick={fold} className={cn(TRAILING_SLOT, QUIET_BUTTON, "ml-auto text-ink-tertiary")}><ChevronDown size={ICON} aria-hidden="true" /></Pressable>
         </div>
       ) : (
-        <button type="button" data-started-fold="" aria-expanded="true" onClick={fold} className={cn(LINE, "pr-1 hover:bg-ink/[0.04]")}>
+        <Pressable data-started-fold="" aria-expanded="true" onClick={fold} className={cn(LINE, "pr-1 hover:bg-ink/[0.04]")}>
           <TabLabel tab={tab} running={panel.running[tab]} />
           <span aria-hidden="true" className={cn(TRAILING_SLOT, "ml-auto text-ink-tertiary")}><ChevronDown size={ICON} /></span>
-        </button>
+        </Pressable>
       )}
       {tab === "agents"
         ? <AgentsTab key="agents" threadId={threadId} botId={botId} agents={panel.agents} jobs={panel.jobs} now={now} />
@@ -182,8 +183,8 @@ export function StartedWorkCard({ threadId, botId, joined }: { threadId: string;
 const PAIR_GAP = 8;
 const jumpWidth = () => (phoneApp() ? 44 : 32);
 export const jumpRoom = () => jumpWidth() + PAIR_GAP;
-export const PILL_PART = "flex h-7 items-center rounded-full outline-none hover:bg-ink/[0.06] focus-visible:ring-2 focus-visible:ring-focus";
-export const PILL = "chat-jump pointer-events-auto flex h-8 items-center gap-0.5 whitespace-nowrap rounded-full bg-composer p-0.5 text-[13px] text-ink shadow-[0_1px_3px_rgb(28_28_28/0.12)]";
+export const PILL_PART = "flex h-7 items-center rounded-full hover:bg-ink/[0.06]";
+export const PILL = "chat-jump pointer-events-auto flex h-8 items-center gap-0.5 whitespace-nowrap rounded-full bg-composer p-0.5 text-[13px] text-ink shadow-lift";
 
 function glideFromPillThatStays(row: HTMLElement, timing: SpringTiming): () => void {
   let lefts = new Map<Element, number>();
@@ -211,7 +212,7 @@ export function StartedWorkPill({ threadId, beside, jump, jumpShown }: { threadI
   const rowRef = useCallback((row: HTMLDivElement) => played.glide ? glideFromPillThatStays(row, springTiming(played.glide.stiffness, played.glide.damping)) : undefined, [played.glide]);
   return <>
     <MotionDiv className="relative z-10" initial={false} animate={{ x: paired ? -((pillWidth ?? 0) + PAIR_GAP) / 2 : 0 }} transition={glide}>{jump}</MotionDiv>
-    <AnimatePresence>
+    <AnimatePresence presenceAffectsLayout={false}>
       {(shown || beside) && (
         <MotionDiv key="pill" className="relative z-10" initial={false} animate={{ opacity: 1, transform: "translateY(0px)" }} exit={{ opacity: 0, transform: `translateY(${played.travel(8)}px)`, transition: played.leave }}>
           <div data-pill-room="" className="absolute inset-x-2 bottom-2 flex justify-center">
@@ -220,13 +221,13 @@ export function StartedWorkPill({ threadId, beside, jump, jumpShown }: { threadI
                 {beside}
                 {shown && <div data-started-pill="" role="group" aria-label={t("startedWork.title")} className={PILL}>
                   {panel.tabs.map((tab) => (
-                    <button key={tab} type="button" aria-expanded="false" onClick={() => open(threadId, tab)} className={cn(PILL_PART, "px-2")}>
+                    <Pressable key={tab} aria-expanded="false" onClick={() => open(threadId, tab)} className={cn(PILL_PART, "px-2")}>
                       <TabLabel tab={tab} running={panel.running[tab]} named={panel.tabs.length === 1 && !beside} />
-                    </button>
+                    </Pressable>
                   ))}
-                  <button type="button" aria-label={t("usage.page.more")} aria-expanded="false" onClick={() => open(threadId, panel.tab ?? "agents")} className={cn(PILL_PART, "w-7 justify-center text-ink-tertiary")}>
+                  <Pressable aria-label={t("usage.page.more")} aria-expanded="false" onClick={() => open(threadId, panel.tab ?? "agents")} className={cn(PILL_PART, "w-7 justify-center text-ink-tertiary")}>
                     <ChevronUp size={ICON} aria-hidden="true" />
-                  </button>
+                  </Pressable>
                 </div>}
               </div>
             </MotionDiv>

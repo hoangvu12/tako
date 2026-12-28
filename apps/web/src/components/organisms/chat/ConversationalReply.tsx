@@ -44,7 +44,7 @@ export function ConversationalReply({ segments, firstNew, renderSegment, join }:
           dir="auto"
           className={cn(
             SIMPLE_BOT_BUBBLE, "w-fit max-w-full [overflow-wrap:anywhere]", pullGap(segments, index),
-            joinedCorners("start", { above: index > 0 || Boolean(join?.above), below: index < segments.length - 1 ? segments[index + 1]!.kind === "prose" : Boolean(join?.below) }),
+            joinedCorners({ above: index > 0 || Boolean(join?.above), below: index < segments.length - 1 ? segments[index + 1]!.kind === "prose" : Boolean(join?.below) }),
             index >= firstNew && "reply-bubble-in",
           )}
         >

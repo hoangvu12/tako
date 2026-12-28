@@ -71,8 +71,8 @@ a.pull-request-card:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--p
 
 @media (prefers-reduced-motion: no-preference) {
   .link-preview[data-pull-preview] { transition: opacity calc(100ms * var(--motion-scale, 1)) cubic-bezier(.165, .84, .44, 1), transform calc(100ms * var(--motion-scale, 1)) cubic-bezier(.165, .84, .44, 1); }
-  .link-preview[data-pull-preview][data-state="closed"] { transform: translateY(2px) scale(.98); }
-  @starting-style { .link-preview[data-pull-preview][data-state="open"] { opacity: 0; transform: translateY(2px) scale(.98); } }
+  .link-preview[data-pull-preview][data-ending-style] { transform: translateY(2px) scale(.98); }
+  @starting-style { .link-preview[data-pull-preview][data-open] { opacity: 0; transform: translateY(2px) scale(.98); } }
 }
 .link-preview .pull-request { width: min(360px, calc(100vw - 1rem)); }
 .link-preview .pull-request-card { border-radius: 14px; box-shadow: var(--pull-lift); }

@@ -20,7 +20,7 @@ it("keeps concurrent callers waiting until the stylesheet is ready", async () =>
     await css;
     return {};
   });
-  const { ensureChatKatex } = await import("./ChatMarkdown");
+  const { ensureChatKatex } = await import("./markdown-math");
   const first = ensureChatKatex();
   await vi.waitFor(() => expect(loading).toBe(true));
   const second = ensureChatKatex();
@@ -31,7 +31,7 @@ it("keeps concurrent callers waiting until the stylesheet is ready", async () =>
 
 it.each(["rehype-katex", "katex/dist/katex.min.css"])("can retry a failed %s download", async moduleName => {
   vi.doMock(moduleName, () => { throw new Error("Download failed"); });
-  const { ensureChatKatex } = await import("./ChatMarkdown");
+  const { ensureChatKatex } = await import("./markdown-math");
   await expect(ensureChatKatex()).rejects.toThrow();
   vi.doMock(moduleName, async () => moduleName === "rehype-katex"
     ? await vi.importActual(moduleName)

@@ -2,11 +2,19 @@ import { BellOff, Copy, Pencil, Pin, PinOff, RefreshCw, Square, Trash2, Volume2 
 import { t } from "@/lib/i18n";
 import { copyMessage } from "@/lib/message-copy";
 import type { ConfigStatus } from "@/state/store";
+import { useOtherDevice } from "@/lib/other-device";
+import { useChatRows } from "./chat-rows-context";
 import { ACTION_ICON, type MessageMenuItem } from "./MessageActions";
 import { useSpeakAction } from "./SpeakButton";
 import { useAskOnBotDevice } from "@/components/organisms/app-frame/AskConfirm";
 
-export type PinAction = { pinned: boolean; onToggle: () => void; hint?: string };
+export type PinAction = { pinned: boolean; onToggle: () => void };
+
+export function usePin(messageId: string, pinned: boolean): PinAction | undefined {
+  const { botId, threadId, dispatch } = useChatRows();
+  if (useOtherDevice()?.offline) return undefined;
+  return { pinned, onToggle: () => dispatch({ type: "updateTask", botId, threadId, patch: { pinnedMessageId: pinned ? "" : messageId } }) };
+}
 
 export function copyItem(text: string): MessageMenuItem[] {
   return text.trim() ? [{ key: "copy", icon: <Copy {...ACTION_ICON} />, label: t("chat.copyMessage"), onSelect: () => { void copyMessage(text); } }] : [];
@@ -18,7 +26,7 @@ function pinItem(pin: PinAction | undefined): MessageMenuItem[] {
     key: "pin",
     icon: pin.pinned ? <PinOff {...ACTION_ICON} /> : <Pin {...ACTION_ICON} />,
     label: pin.pinned ? t("chat.unpinMessage") : t("chat.pinMessage"),
-    title: pin.pinned ? t("chat.unpinHint") : pin.hint ?? t("chat.pinHintChat"),
+    title: pin.pinned ? t("chat.unpinHint") : t("chat.pinHintChat"),
     onSelect: pin.onToggle,
   }];
 }

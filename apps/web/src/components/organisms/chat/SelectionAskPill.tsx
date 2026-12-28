@@ -6,18 +6,17 @@ import { chatPane } from "@/lib/chat-pane";
 import { t } from "@/lib/i18n";
 import { isMacPlatform } from "@/lib/keyboard-shortcuts";
 import { quotableSelection } from "@/lib/selection-quote";
+import { Pressable } from "@/components/atoms/Pressable";
 
 const PILL_HEIGHT = 32;
 const GAP = 8;
 const EDGE = 8;
 
-/** ⌘L on a Mac, Ctrl+L elsewhere, with no other modifier. */
 export function asksAboutSelection(event: Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "shiftKey" | "altKey">, mac: boolean = isMacPlatform()): boolean {
   if (event.key.toLowerCase() !== "l" || event.shiftKey || event.altKey) return false;
   return mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
 }
 
-/** Where the pill sits: above the selection's first line, or below it when there is no room above. */
 export function pillPlace(
   selection: Pick<DOMRect, "top" | "bottom" | "left" | "right">,
   viewport: { width: number; height: number },
@@ -106,24 +105,22 @@ export function SelectionAskPill({ onAsk, enabled = true }: { onAsk: (text: stri
   if (!enabled || !mounted) return null;
   const shortcut = mac ? "⌘L" : "Ctrl+L";
   return <><span ref={anchor} hidden />{createPortal(
-    <button
+    <Pressable
       ref={pillRef}
-      type="button"
       data-selection-ask=""
       aria-hidden={place ? undefined : true}
       tabIndex={place ? 0 : -1}
-      // a press would otherwise clear the selection it quotes
       onMouseDown={(event) => event.preventDefault()}
       onClick={() => quoteRef.current()}
       style={place ? { top: place.top, left: place.left } : { top: -9999, left: -9999 }}
       className={place
-        ? "fixed z-[70] inline-flex h-8 items-center gap-1.5 rounded-full bg-menu ps-3 pe-2.5 text-[13px] font-medium leading-4 text-ink shadow-(--shadow-popover) animate-pop-in hover:bg-[linear-gradient(var(--color-menu-hover),var(--color-menu-hover))] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus"
-        : "pointer-events-none invisible fixed inline-flex h-8 items-center gap-1.5 ps-3 pe-2.5 text-[13px] font-medium leading-4"}
+        ? "fixed z-[70] inline-flex h-8 items-center gap-1.5 rounded-full bg-menu ps-3 pe-2.5 text-label font-medium leading-4 text-ink shadow-(--shadow-popover) animate-pop-in hover:bg-[linear-gradient(var(--color-menu-hover),var(--color-menu-hover))]"
+        : "pointer-events-none invisible fixed inline-flex h-8 items-center gap-1.5 ps-3 pe-2.5 text-label font-medium leading-4"}
     >
       <TextQuote size={14} strokeWidth={1.5} aria-hidden="true" className="shrink-0 text-ink-secondary" />
       <span>{t("chat.selection.ask")}</span>
       <kbd className="ms-0.5 font-sans text-[12px] font-normal text-ink-tertiary">{shortcut}</kbd>
-    </button>,
+    </Pressable>,
     document.body,
   )}</>;
 }

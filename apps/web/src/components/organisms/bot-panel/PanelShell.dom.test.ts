@@ -304,13 +304,12 @@ describe("the chat header's pill", () => {
     const header = document.createElement("div");
     document.body.append(header);
     const headerRoot = createRoot(header);
-    const onToggle = vi.fn();
-    flushSync(() => headerRoot.render(createElement(ChatHeadPill, { bot: withTasks, avatar: { state: "idle" }, onToggle, ...props })));
-    return { header, onToggle, done: () => { flushSync(() => headerRoot.unmount()); header.remove(); } };
+    flushSync(() => headerRoot.render(createElement(ChatHeadPill, { bot: withTasks, avatar: { state: "idle" }, ...props })));
+    return { header, done: () => { flushSync(() => headerRoot.unmount()); header.remove(); } };
   };
 
   it("names the bot, opens the bot panel, and dots another conversation that needs a look", () => {
-    const { header, onToggle, done } = pill();
+    const { header, done } = pill();
     try {
       const button = header.querySelector<HTMLButtonElement>("[data-chathead-pill]")!;
       expect(button.querySelector('span[dir="auto"]')?.textContent).toBe("Scout");
@@ -320,7 +319,7 @@ describe("the chat header's pill", () => {
       expect(header.querySelector("[data-chathead-chevron]")).toBeNull();
       expect(header.querySelector("[data-chathead-elsewhere]")).toBeNull();
       click(button);
-      expect(onToggle).toHaveBeenCalledOnce();
+      expect(fixture.dispatch.mock.calls).toEqual([[{ type: "showSide" }]]);
     } finally {
       done();
     }

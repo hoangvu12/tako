@@ -1,0 +1,33 @@
+import { memo, use } from "react";
+import { useOtherDevice } from "@/lib/other-device";
+import { api, type Message } from "@/state/store";
+import { useChatRows } from "./chat-rows-context";
+import { copyItem, useAskedTruncate, useBotMessageMenu, usePin } from "./message-menu";
+import { ChatBusyContext, MessageActions, ReplyAction } from "./MessageActions";
+import { ReactAction } from "./Reactions";
+import { StopSpeakingButton, useSpeechOf } from "./SpeakButton";
+
+export const BotReplyActions = memo(function BotReplyActions({ message, text, isPeer, pinned, onRegenerate }: { message: Message; text: string; isPeer: boolean; pinned: boolean; onRegenerate?: () => void }) {
+  const { botId, threadId, voiceId, tts, localVoice, canReact, dispatch, onReply } = useChatRows();
+  const busy = onRegenerate ? use(ChatBusyContext) : false;
+  const offline = useOtherDevice()?.offline;
+  const isSpeaking = useSpeechOf(message.id) !== "idle";
+  const canTakeBack = !isPeer && canReact && message.kind === "text" && message.parentId && !message.id.startsWith("optimistic-");
+  const truncate = useAskedTruncate(canTakeBack ? () => dispatch({ type: "truncateFrom", botId, threadId, messageId: message.id }) : undefined);
+  const speech = { text, botId, messageId: message.id, voiceId, tts, localVoice };
+  const menu = useBotMessageMenu({
+    ...speech,
+    canSpeak: message.kind === "text" && !isPeer,
+    onRegenerate: !busy && !offline ? onRegenerate : undefined,
+    onTruncate: truncate,
+    pin: usePin(message.id, pinned),
+    onStopSending: message.automation && !offline ? () => void api("/api/proactive/stop", { method: "POST", body: JSON.stringify({ threadId, messageId: message.id }) }).catch(() => {}) : undefined,
+  });
+  return (
+    <MessageActions side="bot" at={message.at} forceOpen={isSpeaking} menu={[...copyItem(text), ...menu]}>
+      {canReact && !isPeer && <ReactAction threadId={threadId} message={message} />}
+      <ReplyAction onReply={() => onReply(message)} />
+      {text && isSpeaking && <StopSpeakingButton {...speech} />}
+    </MessageActions>
+  );
+});

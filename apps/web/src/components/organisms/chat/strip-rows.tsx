@@ -5,15 +5,16 @@ import { t } from "@/lib/i18n";
 import { BENCHO, DURATION, SPRING_SETTLE } from "@/lib/motion-presets";
 import { cssBezier, MOTION, pacedMs, pacedSeconds, pacedSpring } from "@/lib/motion-speed";
 import type { StartedState } from "@/lib/started-work";
+import { Pressable } from "@/components/atoms/Pressable";
 import { useMotionReduced } from "@/components/molecules/SheetMotion";
 
 export const ICON = 14;
 export const ICON_SLOT = "flex size-4 shrink-0 items-center justify-center";
 export const STRIP_NAMES_AT = 32;
-export const LINE = "flex min-h-8 w-full min-w-0 items-center gap-2 rounded-lg px-2 text-left text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-focus touch:min-h-11";
+export const LINE = "flex min-h-8 w-full min-w-0 items-center gap-2 rounded-lg px-2 text-left text-[13px] touch:min-h-11";
 export const ROW = "relative flex min-w-0 items-center rounded-lg pr-1";
 export const TRAILING_SLOT = "flex size-7 shrink-0 items-center justify-center";
-export const QUIET_BUTTON = "rounded-lg text-ink-secondary outline-none hover:bg-ink/[0.06] hover:text-ink focus-visible:ring-2 focus-visible:ring-focus";
+export const QUIET_BUTTON = "rounded-lg text-ink-secondary hover:bg-ink/[0.06] hover:text-ink";
 export const TIME = "shrink-0 px-1 text-[12px] tabular-nums";
 
 export const WORK_STATE: Record<StartedState, { Icon: GlyphIcon; iconClass: string; label: () => string }> = {
@@ -74,8 +75,8 @@ export function StripRows({ children }: { children: ReactNode }) {
 
 export function StopButton({ label, disabled, onStop }: { label: string; disabled?: boolean; onStop(): void }) {
   return (
-    <button type="button" aria-label={label} title={t("chat.stop")} disabled={disabled} onClick={onStop} className={cn(TRAILING_SLOT, QUIET_BUTTON, "disabled:opacity-40")}>
+    <Pressable aria-label={label} title={t("chat.stop")} disabled={disabled} onClick={onStop} className={cn(TRAILING_SLOT, QUIET_BUTTON, "disabled:opacity-40")}>
       <Square size={12} fill="currentColor" aria-hidden="true" />
-    </button>
+    </Pressable>
   );
 }

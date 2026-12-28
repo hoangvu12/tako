@@ -12,7 +12,7 @@ import { windowsPathDestinations } from "../../../../../../packages/shared/markd
 import { Pressable } from "@/components/atoms/Pressable";
 import { IconButton, IconLink } from "@/components/atoms/IconButton";
 import { Button } from "@/components/atoms/Button";
-import { localFilePath } from "@/components/organisms/chat/ChatMarkdown";
+import { localFilePath } from "@/components/organisms/chat/markdown-addresses";
 import { ALBUM_TILE, ImageAlbum } from "./ImageAlbum";
 import { MessageImageViewer, useViewerImage } from "./MessageImages";
 import {

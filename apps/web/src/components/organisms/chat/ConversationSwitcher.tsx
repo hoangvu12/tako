@@ -8,6 +8,8 @@ import { t } from "@/lib/i18n";
 import { compactsWhenIdle, compactThread, openCompactableChat, ownCompactIdleAfterToggle } from "@/lib/thread-compaction";
 import { openBotThread } from "@/state/thread-navigation";
 import { useStore, type Bot } from "@/state/store";
+import { Pressable } from "@/components/atoms/Pressable";
+import { TextField } from "@/components/atoms/TextField";
 import { useAskOnBotDevice } from "@/components/organisms/app-frame/AskConfirm";
 import { BotDmRows } from "@/components/organisms/bot-panel/BotDms";
 import { confirmConversationDelete, ConversationRows } from "./ConversationRows";
@@ -15,7 +17,7 @@ import { useNewDeviceThread } from "@/components/organisms/computers/DeviceMenu"
 import { Popover } from "@/components/molecules/Popover";
 import { HEADING } from "@/components/molecules/popup-look";
 
-const NEW_ITEM = "flex min-h-[34px] w-full items-center gap-2 rounded-[10px] px-2 py-1 text-left text-[13px] leading-[18px] text-ink hover:bg-ink/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus touch:min-h-11";
+const NEW_ITEM = "flex min-h-[34px] w-full items-center gap-2 rounded-field px-2 py-1 text-start text-label leading-[18px] text-ink hover:bg-fill touch:min-h-11";
 
 const typesWithoutOnScreenKeyboard = () => window.matchMedia?.("(pointer: fine)").matches;
 
@@ -56,7 +58,7 @@ export function ConversationSwitcher({ bot, open, onClose, anchor }: {
       initialFocus={() => firstFocus(sheet.current)}
       onKeyDown={walkRows}
       data-conversation-switcher=""
-      className="max-h-[min(380px,var(--available-height))] w-[300px] max-w-[calc(100vw-24px)] gap-0.5 overflow-y-auto overscroll-contain p-1.5"
+      className="max-h-[min(380px,var(--available-height))] touch:max-h-[min(384px,var(--available-height))] w-[300px] max-w-[calc(100vw-24px)] gap-0.5 overflow-y-auto overscroll-contain p-1.5"
     >
       <Conversations bot={bot} onClose={onClose} />
     </Popover>
@@ -85,11 +87,11 @@ function Conversations({ bot, onClose }: { bot: Bot; onClose: (refocus: boolean)
     <>
       <div className={HEADING}>{t("botPanel.conversations.title")}</div>
       {searchable && (
-        <input
+        <TextField
           type="search"
           data-conversation-search=""
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onValueChange={setQuery}
           onKeyDown={(event) => {
             if (event.key === "Enter" && needle && conversations.length === 1) { event.preventDefault(); openConversation(conversations[0]!.threadId); return; }
             if (event.key !== "Escape" || !query) return;
@@ -99,11 +101,11 @@ function Conversations({ bot, onClose }: { bot: Bot; onClose: (refocus: boolean)
           }}
           placeholder={t("botPanel.conversations.search")}
           aria-label={t("botPanel.conversations.searchPlaceholder", { name: bot.name })}
-          className="mx-0.5 mb-1 h-8 shrink-0 rounded-[10px] [&::-webkit-search-cancel-button]:appearance-none bg-ink/[0.05] px-2.5 text-[13px] leading-[18px] text-ink placeholder:text-ink-tertiary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus touch:h-10"
+          className="mx-0.5 mb-1 w-auto shrink-0"
         />
       )}
       {needle && conversations.length === 0 && (
-        <p className="px-2 py-2 text-[13px] leading-[18px] text-ink-secondary">{t("botPanel.ui.taskNoMatch", { query: needle })}</p>
+        <p className="px-2 py-2 text-label leading-[18px] text-ink-secondary">{t("botPanel.ui.taskNoMatch", { query: needle })}</p>
       )}
       <ConversationRows
         kind="menu"
@@ -124,23 +126,22 @@ function Conversations({ bot, onClose }: { bot: Bot; onClose: (refocus: boolean)
       <div role="separator" className="mx-2 my-1 h-[0.5px] shrink-0 bg-ink/[0.12]" />
       {compactableTask && (
         <>
-          <button type="button" role="menuitem" data-conversation-compact="" onClick={() => { onClose(false); compactThread(bot.id, bot.threadId, "", dispatch); }} className={NEW_ITEM}>
+          <Pressable role="menuitem" data-conversation-compact="" onClick={() => { onClose(false); compactThread(bot.id, bot.threadId, "", dispatch); }} className={NEW_ITEM}>
             <Shrink size={14} aria-hidden="true" className="shrink-0 text-ink-secondary" />
             <span className="truncate">{t("chat.compact.menu")}</span>
-          </button>
-          <button type="button" role="menuitemcheckbox" aria-checked={compactsWhenIdle(compactableTask, state.config)} data-conversation-compact-idle=""
+          </Pressable>
+          <Pressable role="menuitemcheckbox" aria-checked={compactsWhenIdle(compactableTask, state.config)} data-conversation-compact-idle=""
             onClick={() => dispatch({ type: "setTaskCompactIdle", botId: bot.id, threadId: bot.threadId, compactIdle: ownCompactIdleAfterToggle(compactableTask, state.config) })} className={NEW_ITEM}>
             <span aria-hidden="true" className="flex size-3.5 shrink-0 items-center justify-center text-ink-secondary">{compactsWhenIdle(compactableTask, state.config) && <Check size={14} />}</span>
             <span className="truncate">{t("chat.compactIdle.menu")}</span>
-          </button>
+          </Pressable>
         </>
       )}
-      <button type="button" role="menuitem" data-conversation-reset="" onClick={() => { onClose(false); void resetConversation(askConfirm, bot.id, bot.threadId, dispatch); }} className={NEW_ITEM}>
+      <Pressable role="menuitem" data-conversation-reset="" onClick={() => { onClose(false); void resetConversation(askConfirm, bot.id, bot.threadId, dispatch); }} className={NEW_ITEM}>
         <RotateCcw size={14} aria-hidden="true" className="shrink-0 text-ink-secondary" />
         <span className="truncate">{t("chat.reset.menu")}</span>
-      </button>
-      <button
-        type="button"
+      </Pressable>
+      <Pressable
         role="menuitem"
         data-conversation-new=""
         onClick={() => {
@@ -151,12 +152,12 @@ function Conversations({ bot, onClose }: { bot: Bot; onClose: (refocus: boolean)
       >
         <SquarePen size={14} aria-hidden="true" className="shrink-0 text-ink-secondary" />
         <span className="truncate">{t("botPanel.conversations.new")}</span>
-      </button>
+      </Pressable>
       {newOnDevice && (
-        <button type="button" role="menuitem" data-conversation-new-on-device="" onClick={() => { onClose(false); newOnDevice(bot.id); }} className={NEW_ITEM}>
+        <Pressable role="menuitem" data-conversation-new-on-device="" onClick={() => { onClose(false); newOnDevice(bot.id); }} className={NEW_ITEM}>
           <SquarePen size={14} aria-hidden="true" className="shrink-0 text-ink-secondary" />
           <span className="truncate">{t("deviceMenu.newThread")}</span>
-        </button>
+        </Pressable>
       )}
     </>
   );

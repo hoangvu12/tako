@@ -1,6 +1,7 @@
 import { Fragment, useContext, type CSSProperties, type ReactNode } from "react";
 import { mentionClassName, mentionRanges, type MentionBot, type MentionPeer } from "@/lib/mentions";
 import { linkRanges } from "@/lib/link-ranges";
+import { Pressable } from "@/components/atoms/Pressable";
 import { WebLink } from "./ChatLinks";
 import { openBot } from "@/state/thread-navigation";
 import { StoreRefContext } from "@/state/store-ref-context";
@@ -18,12 +19,9 @@ export function MentionChip({ bot }: { bot: MentionBot }) {
     const found = store.state().bots.find((one) => one.id === bot.id);
     if (found) openBot(store.dispatch, found);
   };
-  return <button type="button" className={className} data-bot-color={bot.color} onClick={open}>{body}</button>;
+  return <Pressable className={className} data-bot-color={bot.color} onClick={open}>{body}</Pressable>;
 }
 
-/** The "@" of a bot mention in the composer's mirror, drawn as the bot's face. The glyph stays in the text, unseen, so the
- * field's caret keeps its place. The face is no wider than the "@" (about 12.7px at a 14px font), so it never paints past
- * the field's edge. */
 function MentionAt({ bot }: { bot: MentionBot }) {
   return (
     <span className="mention-at">

@@ -1,6 +1,7 @@
 // Security: Shiki's output is generator-escaped; nothing else reaches the DOM as HTML.
 import { useEffect, useMemo, useState } from "react";
 import { Check, X } from "@/icons";
+import { Pressable } from "@/components/atoms/Pressable";
 import type { GrammarFile, ShikiWorkerReply, ShikiWorkerRequest } from "./shiki-worker";
 
 import { Icon } from "@/components/atoms/icons/Icon";
@@ -134,8 +135,8 @@ export interface CodeBlockProps {
   initialWrap?: boolean;
 }
 
-const PLATE_BUTTON_SMALL = "composer-press inline-flex size-5 touch:size-7 items-center justify-center rounded-[4px] border border-transparent bg-composer text-ink/[0.66] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
-const PLATE_BUTTON = "composer-press inline-flex size-6 touch:size-8 items-center justify-center rounded-[6px] border border-transparent bg-composer text-ink/[0.66] shadow-[0_1px_3px_rgb(28_28_28/0.12)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
+const PLATE_BUTTON_SMALL = "composer-press inline-flex size-5 touch:size-7 items-center justify-center rounded-[4px] border border-transparent bg-composer text-ink/[0.66] hover:text-ink";
+const PLATE_BUTTON = "composer-press inline-flex size-6 touch:size-8 items-center justify-center rounded-square border border-transparent bg-composer text-ink/[0.66] shadow-lift hover:text-ink";
 
 export function CodePlate({ copied, onCopy, copyLabel, items, small = false, expand }: {
   copied: "idle" | "copied" | "failed";
@@ -149,16 +150,16 @@ export function CodePlate({ copied, onCopy, copyLabel, items, small = false, exp
   const icon = small ? 12 : 14;
   return (
     <div data-code-plate className="absolute end-1.5 top-1.5 z-[1] flex gap-1 opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover/code:opacity-100 touch:opacity-100 has-[[aria-expanded=true]]:opacity-100">
-      {expand && <button type="button" data-plate-expand onClick={expand.onClick} className={button} title={expand.label} aria-label={expand.label}>
+      {expand && <Pressable data-plate-expand onClick={expand.onClick} className={button} title={expand.label} aria-label={expand.label}>
         <Icon name="arrows-expand" size={icon} />
-      </button>}
-      <button type="button" onClick={onCopy} className={button}
+      </Pressable>}
+      <Pressable onClick={onCopy} className={button}
         title={copied === "copied" ? t("code.copiedTitle") : copied === "failed" ? t("common.copyFailed") : copyLabel}
         aria-label={copied === "copied" ? t("code.copiedTitle") : copied === "failed" ? t("common.copyFailed") : copyLabel}>
         {copied === "failed" ? <X size={icon} className="text-danger" aria-hidden="true" />
           : copied === "copied" ? <Check size={icon} className="text-success" aria-hidden="true" />
             : <Icon name="copy" size={icon} />}
-      </button>
+      </Pressable>
       {copied !== "idle" && <span role="status" className="sr-only">{copied === "failed" ? t("common.copyFailed") : t("code.copiedTitle")}</span>}
       {items.length > 0 && (
         <Menu label={t("chat.more")} rows={items}>
@@ -220,18 +221,18 @@ export function CodeBlock({ code, lang, initialWrap = false }: CodeBlockProps) {
   return (
     <div dir="ltr" data-lang={lang.trim() || undefined} className="chat-code-block group/code relative my-2.5 overflow-hidden rounded-lg bg-ink/[0.04]"
       onClick={open && ((event) => { if (!(event.target as Element).closest("button, a")) open(); })}>
-      {phone && label && <span data-code-label className="pointer-events-none absolute start-3 top-2.5 text-[12px] leading-4 font-medium text-ink-tertiary">{label}</span>}
+      {phone && label && <span data-code-label className="pointer-events-none absolute start-3 top-2.5 text-small leading-4 font-medium text-ink-tertiary">{label}</span>}
       <CodePlate copied={copied} onCopy={copy} copyLabel={t("code.copyTitle")} small={Boolean(lang.trim())} items={[]}
         expand={open && { label: t("code.open"), onClick: open }} />
       {shikiEscapedMarkup ? (
         <div
-          className={cn("text-[13px] [&_pre]:!bg-transparent [&_pre]:m-0 leading-5 [&_pre]:px-3 [&_pre]:py-2", initialWrap
+          className={cn("text-label [&_pre]:!bg-transparent [&_pre]:m-0 leading-5 [&_pre]:px-3 [&_pre]:py-2", initialWrap
             ? "whitespace-pre-wrap break-words overflow-x-hidden [&_pre]:!whitespace-pre-wrap [&_pre]:!break-words [&_code]:!whitespace-pre-wrap [&_code]:!break-words"
             : "overflow-x-auto")}
           dangerouslySetInnerHTML={shikiEscapedMarkup}
         />
       ) : (
-        <pre className={cn("text-[13px] leading-5 px-3 py-2 text-ink-secondary", initialWrap ? "whitespace-pre-wrap break-words overflow-x-hidden" : "overflow-x-auto")}>
+        <pre className={cn("text-label leading-5 px-3 py-2 text-ink-secondary", initialWrap ? "whitespace-pre-wrap break-words overflow-x-hidden" : "overflow-x-auto")}>
           {code}
         </pre>
       )}

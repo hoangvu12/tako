@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, Search, X } from "@/icons";
 
 import { landOnSearchHit } from "@/lib/focus-message";
@@ -7,7 +7,10 @@ import { imeComposing } from "@/lib/send-key";
 import { useMessageSearch } from "@/state/server-data/message-search";
 import { useStore } from "@/state/store";
 import { friendlyError } from "@/lib/plain-error";
+import { BareField } from "@/components/atoms/BareField";
+import { IconButton } from "@/components/atoms/IconButton";
 import { SteadyLabel } from "@/components/atoms/SteadyLabel";
+import { TextButton } from "@/components/atoms/TextButton";
 
 const MOST_FOUND = 100;
 
@@ -57,20 +60,20 @@ export function ChatFindBar({ threadId, onClose }: { threadId: string; onClose: 
   };
 
   const answeredWords = isWaiting || whyFailed ? "" : words;
+  const landOnFirst = useEffectEvent(() => land(0));
   useEffect(() => {
-    if (answeredWords) land(0);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (answeredWords) landOnFirst();
   }, [answeredWords]);
 
   return (
     <div ref={barRef} className="w-full px-5 pb-2">
       <div className="flex items-center gap-1.5 rounded-xl bg-panel px-2 py-1.5 shadow-sm">
-        <Search size={15} className="shrink-0 text-ink-secondary" />
-        <input
+        <Search size={14} className="shrink-0 text-ink-secondary" />
+        <BareField
           ref={inputRef}
           dir="auto"
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onValueChange={setQuery}
           onKeyDown={(event) => {
             if (imeComposing(event.nativeEvent)) { event.stopPropagation(); return; }
             if (event.key === "Escape") {
@@ -84,9 +87,9 @@ export function ChatFindBar({ threadId, onClose }: { threadId: string; onClose: 
           }}
           placeholder={t("chat.find.placeholder")}
           aria-label={t("chat.find.placeholder")}
-          className="min-w-0 flex-1 bg-transparent px-1 text-[13px] text-ink outline-none placeholder:text-ink-tertiary"
+          className="flex-1 px-1 text-label"
         />
-        <span role="status" className="shrink-0 whitespace-nowrap text-[12px] tabular-nums text-ink-secondary">
+        <span role="status" className="shrink-0 whitespace-nowrap text-small tabular-nums text-ink-secondary">
           <SteadyLabel align="start" words={[t("chat.find.searching"), t("chat.find.noResults"), t("usage.graph.retry"), t("chat.find.position", { index: MOST_FOUND, count: MOST_FOUND })]}>
             {isWaiting
               ? t("chat.find.searching")
@@ -94,37 +97,14 @@ export function ChatFindBar({ threadId, onClose }: { threadId: string; onClose: 
                 ? hits.length
                   ? t("chat.find.position", { index: index + 1, count: hits.length })
                   : whyFailed ? (
-                    <button type="button" onClick={searchAgain} aria-label={t("chat.find.failed")} title={t("chat.find.failed")} className="cursor-pointer rounded text-danger hover:underline focus-visible:outline-2 focus-visible:outline-focus">{t("usage.graph.retry")}</button>
+                    <TextButton look="danger" size="small" onClick={searchAgain} aria-label={t("chat.find.failed")} title={t("chat.find.failed")}>{t("usage.graph.retry")}</TextButton>
                   ) : t("chat.find.noResults")
                 : ""}
           </SteadyLabel>
         </span>
-        <button
-          type="button"
-          onClick={() => move(-1)}
-          disabled={!hits.length}
-          aria-label={t("chat.find.previous")}
-          className="rounded-md p-1 text-ink-secondary hover:bg-raised hover:text-ink disabled:opacity-30"
-        >
-          <ChevronUp size={15} />
-        </button>
-        <button
-          type="button"
-          onClick={() => move(1)}
-          disabled={!hits.length}
-          aria-label={t("chat.find.next")}
-          className="rounded-md p-1 text-ink-secondary hover:bg-raised hover:text-ink disabled:opacity-30"
-        >
-          <ChevronDown size={15} />
-        </button>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={t("chat.find.close")}
-          className="rounded-md p-1 text-ink-secondary hover:bg-raised hover:text-ink"
-        >
-          <X size={15} />
-        </button>
+        <IconButton label={t("chat.find.previous")} square size="tight" onClick={() => move(-1)} disabled={!hits.length}><ChevronUp size={14} /></IconButton>
+        <IconButton label={t("chat.find.next")} square size="tight" onClick={() => move(1)} disabled={!hits.length}><ChevronDown size={14} /></IconButton>
+        <IconButton label={t("chat.find.close")} square size="tight" onClick={onClose}><X size={14} /></IconButton>
       </div>
     </div>
   );

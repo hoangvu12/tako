@@ -3,7 +3,7 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { TYPING_PHASE } from "@/lib/friendly-activity";
-import { typingWord, useStatusLabel } from "./TurnPresence";
+import { typingWord, useStatusLabel } from "./use-status-label";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 afterEach(() => vi.useRealTimers());
@@ -18,7 +18,7 @@ describe("the working line while a reply is written", () => {
     const since = Date.now();
     const seen: string[] = [];
     const Probe = () => {
-      const label = useStatusLabel(["Writing", "Wrapping up"], TYPING_PHASE, "chat:seed", since, true, [], true);
+      const label = useStatusLabel({ phrases: ["Writing", "Wrapping up"], phase: TYPING_PHASE, seed: "chat:seed", since, active: true });
       if (label && seen.at(-1) !== label.text) seen.push(label.text);
       return null;
     };

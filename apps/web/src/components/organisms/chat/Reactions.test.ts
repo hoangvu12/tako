@@ -87,7 +87,7 @@ describe("the react button on a bot's message", () => {
   });
 
   it("closes on Escape inside a message's row of buttons too", async () => {
-    await render(createElement(MessageActions, { side: "bot", children: createElement(ReactAction, { threadId: "t1", message: ASKED }) }));
+    await render(createElement(MessageActions, { side: "bot", at: 1, menu: [], children: createElement(ReactAction, { threadId: "t1", message: ASKED }) }));
     await act(async () => button().focus());
     await click(button());
     await key(choices()[0]!, "Escape");

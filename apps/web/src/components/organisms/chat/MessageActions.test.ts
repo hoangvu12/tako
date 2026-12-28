@@ -9,6 +9,8 @@ const render = (props: Partial<Omit<Props, "children">> = {}) =>
   renderToStaticMarkup(
     createElement(MessageActions, {
       side: "bot",
+      at: 1,
+      menu: [],
       ...props,
       children: [
         createElement("button", { type: "button", key: "reply" }, "reply"),

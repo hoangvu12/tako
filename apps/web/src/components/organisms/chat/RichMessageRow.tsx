@@ -15,7 +15,6 @@ import { UiCardMessage } from "@/components/organisms/widgets/UiCardMessage";
 import { WidgetMessage } from "@/components/organisms/widgets/WidgetMessage";
 
 export function richRowKind(message: Message): Message["kind"] {
-  // Tako's follow-up is text the model reads, drawn under its intro's card row (OptionsCardRow).
   if (message.helperFollowup) return "options";
   if (message.kind === "goal.run" && message.goalRun) return "widget";
   if (message.kind === "widget" && message.cards) return "widget";

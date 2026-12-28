@@ -45,7 +45,7 @@ afterEach(() => {
 const many = [...one, ...["Lisbon trip", "Heater email", "Ramen spots", "Cover letter", "Movie picks"].map((title, index) => task(`side${index}`, title, 10 + index, { side: true }))];
 const type = (input: HTMLInputElement, value: string) => typeInto(input, value);
 const show = (node: ReturnType<typeof createElement>) => flushSync(() => root.render(node));
-const pill = (of: Bot) => createElement(ChatHeadPill, { bot: of, avatar: { state: "idle", motion: "none", motionKey: 0, animated: false } as never, onToggle: vi.fn() });
+const pill = (of: Bot) => createElement(ChatHeadPill, { bot: of, avatar: { state: "idle", motion: "none", motionKey: 0, animated: false } as never });
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 const click = async (element: Element | null) => {
   flushSync(() => (element as HTMLElement).dispatchEvent(new MouseEvent("click", { bubbles: true })));

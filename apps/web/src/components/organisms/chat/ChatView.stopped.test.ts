@@ -16,7 +16,7 @@ const { BotEditorStore, initialState } = await import("@/state/store");
 const { forgetStops, sendStop } = await import("@/lib/stop-turn");
 const { forgetLiveReplies, noteReplyEvent } = await import("@/state/live-reply");
 const { t } = await import("@/lib/i18n");
-const { LINE_SPECS, WORKING_LINE } = await import("@/lib/working-line");
+const { STATUS_EXIT_MS } = await import("./TurnPresence");
 const { PERSON_STOPPED_TURN_NAME, STOPPED_TURN_NAME } = await import("../../../../../../packages/shared/client-cancel");
 
 let root: Root;
@@ -36,10 +36,10 @@ afterEach(() => {
 });
 
 const instances = [{ instanceId: "test", driverKind: "codex", displayName: "Test", snapshot: { state: "available" } } as InstanceInfo];
-const scout = (messages: Message[], busy: boolean): Bot => ({
-  id: "scout", threadId: "t", name: "Scout", title: "", description: "", color: "green", notifications: true, unread: false,
+const scout = (messages: Message[], busy: boolean, id = "scout", threadId = "t"): Bot => ({
+  id, threadId, name: "Scout", title: "", description: "", color: "green", notifications: true, unread: false,
   busy, messages, modelSelection: { instanceId: "test", model: "m" },
-  tasks: [{ threadId: "t", title: "Poem", createdAt: 1, busy, activity: busy ? "working" : "idle", modelSelection: { instanceId: "test", model: "m" } }],
+  tasks: [{ threadId, title: "Poem", createdAt: 1, busy, activity: busy ? "working" : "idle", modelSelection: { instanceId: "test", model: "m" } }],
 });
 const draw = (bot: Bot) => {
   const state: AppState = { ...initialState, connected: true, selectedId: bot.id, bots: [bot], instances };
@@ -51,8 +51,8 @@ const ask: Message = { id: "u1", role: "user", kind: "text", text: "Write a 250 
 const stopped = () => container.querySelector("[data-turn-stopped]");
 const lines = () => [...container.querySelectorAll("[data-event-line]")].map((line) => line.textContent);
 const said = () => [...container.querySelectorAll("[data-message-row]")].map((row) => row.textContent ?? "");
-const settle = () => new Promise((done) => setTimeout(done, LINE_SPECS[WORKING_LINE].exitMs + 80));
-const press = () => sendStop(async () => ({ ok: true }), { type: "interrupt", botId: "scout", threadId: "t" }, () => {});
+const settle = () => new Promise((done) => setTimeout(done, STATUS_EXIT_MS + 80));
+const press = (threadId = "t") => sendStop(async () => ({ ok: true }), { type: "interrupt", botId: "scout", threadId }, () => {});
 
 it("says Stopped once, quietly, as soon as the working line has left, before the server has answered", async () => {
   draw(scout([ask], true));
@@ -108,4 +108,20 @@ it("says nothing for a turn nobody stopped", () => {
   expect(container.textContent).not.toContain(t("chat.turnStopped"));
   draw(scout([ask, { id: "s1", role: "bot", kind: "activity", tool: { name: STOPPED_TURN_NAME, ok: true }, at: Date.now() }], false));
   expect(container.textContent).not.toContain(t("chat.turnStopped"));
+});
+
+it("still shows what a stopped bot had said when the person comes back from another chat they stopped", async () => {
+  const words: Message = { id: "b1", role: "bot", kind: "text", text: "Cheese begins as milk", turnId: "turn-1", at: Date.now() - 1_000 };
+  const here = scout([ask, words], false);
+  const other = scout([{ ...ask, id: "u9" }], false, "mint", "t2");
+  draw(here);
+  press();
+  draw(here);
+  await new Promise((done) => setTimeout(done, 5));
+  draw(other);
+  press("t2");
+  draw(other);
+  draw(here);
+  await settle();
+  expect(said().some((text) => text.includes("Cheese begins as milk"))).toBe(true);
 });

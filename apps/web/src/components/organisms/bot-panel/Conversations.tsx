@@ -11,9 +11,21 @@ import { IconButton } from "@/components/atoms/IconButton";
 import { Button } from "@/components/atoms/Button";
 import { lastLine } from "@/components/organisms/sidebar/sidebar-preview";
 import { isArchived, orderedThreadList, SidebarThreadRow, stampClock, threadRecency, threadRowActions, useRelativeNow } from "@/components/organisms/sidebar/SidebarThreadRow";
-import { filterTasks } from "./TaskPicker";
 import { SearchField } from "@/components/molecules/SearchField";
 import { apartThread } from "../../../../../../packages/shared/wire"; import { ChildThreads } from "@/components/organisms/chat/ChildThreads"; import { BotDmsCard } from "./BotDms"; import { hasChildThreads } from "@/lib/child-threads";
+
+function titleMatches<T extends { title: string }>(tasks: readonly T[], query: string): T[] {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return [...tasks];
+  const prefix: T[] = [];
+  const substring: T[] = [];
+  for (const task of tasks) {
+    const title = task.title.toLowerCase();
+    if (title.startsWith(needle)) prefix.push(task);
+    else if (title.includes(needle)) substring.push(task);
+  }
+  return [...prefix, ...substring];
+}
 
 export const CONVERSATIONS_SHOWN = 3;
 const PANEL_ROW_LOOK = "[&_.font-semibold]:font-medium [&_time]:text-[12px] [&_time]:text-ink-tertiary [&_span.bg-accent]:size-2";
@@ -65,7 +77,7 @@ export function BotConversations({ bot }: { bot: Bot }) {
   const archived = orderedThreadList(threads.filter((task) => isArchived(task) && task.threadId !== bot.threadId));
   const needle = query.trim();
   const collapsed = conversations.filter((task, index) => index < CONVERSATIONS_SHOWN || task.threadId === bot.threadId);
-  const byTitle = filterTasks(conversations, needle);
+  const byTitle = titleMatches(conversations, needle);
   const byLastLineOnly = needle ? conversations.filter((task) => !byTitle.includes(task)) : [];
   const shown = needle ? byTitle : expanded ? conversations : collapsed;
   const hidden = conversations.length - collapsed.length;

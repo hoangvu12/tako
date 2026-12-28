@@ -6,6 +6,8 @@ import { conversationLabel, type BotConversation } from "@/lib/bot-conversations
 import { t } from "@/lib/i18n";
 import { nextRename } from "@/lib/rename";
 import { haptic } from "@/mobile/haptics";
+import { BareField } from "@/components/atoms/BareField";
+import { Pressable } from "@/components/atoms/Pressable";
 import type { Ask } from "@/components/organisms/app-frame/AskConfirm";
 import { createMenuController, MenuContextTrigger, menuGroups, MenuRows, SharedMenu } from "@/components/molecules/Menu";
 import { stampClock, threadUpdatedLabel, useRelativeNow } from "@/components/organisms/sidebar/SidebarThreadRow";
@@ -71,20 +73,20 @@ function RenameField({ title, onDone }: { title: string; onDone: (title: string 
   const [draft, setDraft] = useState(title);
   const commit = () => onDone(nextRename(title, draft));
   return (
-    <input
+    <BareField
       autoFocus
       value={draft}
       maxLength={80}
       aria-label={t("chat.conversations.rename")}
       data-conversation-rename=""
-      onChange={(event) => setDraft(event.target.value)}
+      onValueChange={setDraft}
       onBlur={commit}
       onKeyDown={(event) => {
         event.stopPropagation();
         if (event.key === "Enter") { event.preventDefault(); commit(); }
         if (event.key === "Escape") { event.preventDefault(); onDone(null); }
       }}
-      className="min-h-[34px] min-w-0 flex-1 rounded-[10px] bg-transparent py-1 pl-2 pr-1 text-[13px] leading-[18px] text-ink outline-none ring-2 ring-focus touch:min-h-11"
+      className="min-h-[34px] flex-1 rounded-field py-1 pl-2 pr-1 text-label leading-[18px] ring-2 ring-focus touch:min-h-11"
     />
   );
 }
@@ -110,39 +112,32 @@ function ConversationRow({ conversation, menu, now, hasActions, isRenaming, onOp
       role={menu ? "none" : "listitem"}
       data-conversation={conversation.threadId}
       data-conversation-main={conversation.main ? "" : undefined}
-      className={cn("group/conversation relative flex min-h-[34px] items-center rounded-[10px] hover:bg-ink/[0.06] has-[:focus-visible]:bg-ink/[0.06] data-open:bg-ink/[0.05]", conversation.current && "bg-ink/[0.05]")}
+      className={cn("group/conversation relative flex min-h-[34px] items-center rounded-field hover:bg-ink/[0.06] has-[:focus-visible]:bg-ink/[0.06] data-open:bg-ink/[0.05]", conversation.current && "bg-ink/[0.05]")}
     >
-      {isRenaming ? <RenameField title={conversation.title} onDone={onRenamed} /> : <button
-        type="button"
+      {isRenaming ? <RenameField title={conversation.title} onDone={onRenamed} /> : <Pressable
         role={menu ? "menuitem" : undefined}
         aria-current={conversation.current ? "true" : undefined}
         data-conversation-open=""
         onClick={() => onOpen(conversation.threadId)}
         className={cn(
-          "flex min-h-[34px] min-w-0 flex-1 items-center gap-2 rounded-[10px] py-1 pl-2 pr-1 text-left text-[13px] leading-[18px] text-ink focus-visible:bg-transparent! focus-visible:bg-none! focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus touch:min-h-11",
+          "flex min-h-[34px] min-w-0 flex-1 items-center gap-2 rounded-field py-1 pl-2 pr-1 text-left text-label leading-[18px] text-ink focus-visible:bg-transparent! focus-visible:bg-none! touch:min-h-11",
           conversation.current && "font-medium",
         )}
       >
         <span dir="auto" className="min-w-0 flex-1 truncate">{label}</span>
         {conversation.unread && <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-accent" />}
         {conversation.unread && <span className="sr-only">{t("sidebar.unread")}</span>}
-        {ago && <time className="shrink-0 text-[12px] font-normal leading-4 text-ink-tertiary">{ago}</time>}
-      </button>}
+        {ago && <time className="shrink-0 text-small font-normal leading-4 text-ink-tertiary">{ago}</time>}
+      </Pressable>}
       {conversation.main ? (
         <span className="flex size-7 shrink-0 items-center justify-center text-ink-secondary" title={t("chat.conversations.main")}>
           <Star size={13} fill="currentColor" aria-hidden="true" />
         </span>
       ) : onSetMain && !conversation.group ? (
-        <button
-          type="button"
-          data-conversation-set-main=""
-          aria-label={t("sidebar.bot.simple.setMainThread")}
-          title={t("sidebar.bot.simple.setMainThread")}
-          onClick={() => onSetMain(conversation.threadId)}
-          className="flex size-7 shrink-0 items-center justify-center rounded-full text-ink-secondary opacity-0 transition-opacity duration-100 hover:text-ink focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus group-hover/conversation:opacity-100 touch:size-11 touch:opacity-100"
-        >
+        <Pressable aria-label={t("sidebar.bot.simple.setMainThread")} title={t("sidebar.bot.simple.setMainThread")} data-conversation-set-main="" onClick={() => onSetMain(conversation.threadId)}
+          className="flex size-7 shrink-0 items-center justify-center rounded-full text-ink-secondary opacity-0 transition-opacity duration-fast hover:text-ink focus-visible:opacity-100 group-hover/conversation:opacity-100 touch:size-11 touch:opacity-100">
           <Star size={13} aria-hidden="true" />
-        </button>
+        </Pressable>
       ) : <span className="size-7 shrink-0" aria-hidden="true" />}
     </MenuContextTrigger>
   );

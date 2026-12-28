@@ -19,12 +19,9 @@ export const REPLY_GROW_FROM = 0.94;
 const STALE_MS = 2_000;
 const HOLD_PAST_MS = 32;
 const SEND_HOLD_MS = SEND_LANDED_MS + HOLD_PAST_MS;
-/** Where the person's words sat as they sent: the field's text box, its text size and ink, and the composer's bottom. */
 type Field = { text: Box; fontSize: number; ink: string; bottom: number };
 let launch: { sendId: string; at: number; field: Field | null } | null = null;
 
-/** Read as the send goes, before anything in the page has changed. The page's field sits where the phone's native field
- * draws its words, so its box is theirs. */
 function sentFrom(): Field | null {
   const composer = globalThis.document?.querySelector<HTMLElement>("[data-tour=composer]");
   const field = composer?.querySelector<HTMLTextAreaElement>("textarea");
@@ -32,7 +29,6 @@ function sentFrom(): Field | null {
   if (!composer || !field || !shell || shell.height === 0) return null;
   const style = getComputedStyle(field);
   const ink = inkOf(getComputedStyle(composer).color);
-  // a native field draws the words itself, over the page's hidden one, and says where
   const native = html()?.dataset.nativeGlassComposer !== undefined ? composerWords() : null;
   if (native) return { text: native, fontSize: native.size, ink, bottom: shell.bottom };
   const box = field.getBoundingClientRect();
@@ -43,8 +39,6 @@ function sentFrom(): Field | null {
 
 const html = () => globalThis.document?.documentElement;
 
-/** The words' ink in the field: a field drawn natively over a hidden one leaves the page's colour clear, so the page's
- * own ink stands in for it. */
 function inkOf(color: string): string {
   return isClear(color) ? getComputedStyle(document.body).color : color;
 }
@@ -90,8 +84,6 @@ function glidesDone(column: HTMLElement | null, cap: number): Promise<void> {
 
 const canAnimate = (el: Element) => typeof (el as HTMLElement).animate === "function";
 
-/** Right to left by the element's own `dir`, read without computing its style: a computed style here restyled the whole
- * transcript for every bubble that arrived. */
 function rightToLeft(el: Element): boolean {
   try { return el.matches(":dir(rtl)"); } catch { return el.closest("[dir]")?.getAttribute("dir") === "rtl"; }
 }
@@ -118,8 +110,6 @@ function riseFromComposer(bubble: HTMLElement, reduced: boolean): void {
     : [{ opacity: 0, transform: `translateY(${SEND_ENTER_RISE_PX}px) scale(${SEND_ENTER_FROM})` }, { opacity: 1, transform: "translateY(0px) scale(1)" }], sendFlow());
 }
 
-/** Measured once the commit's layout effects are done, so the column's glide has begun: the frames take that glide out,
- * so the bubble's path on screen is its own. */
 function morphOut(bubble: HTMLElement, field: Field): void {
   if (!bubble.isConnected) return;
   const column = bubble.closest<HTMLElement>("[role=log]");
@@ -209,7 +199,6 @@ function flyFromNativeField(bubble: HTMLElement, flyer: SendFlyer, reduced: bool
   });
 }
 
-/** A bubble too tall to morph starts wholly under the composer and rises into its place with the column. */
 function riseFromBelow(bubble: HTMLElement, start: number, top: number): void {
   const below = start - top;
   if (below < 0.5) return;

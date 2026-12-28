@@ -28,7 +28,7 @@ function Chat({ busy }: { busy: boolean }) {
   return createElement(ChatBusy, { busy }, createElement("div", { ref: chat, "data-mobile-chat": "" },
     createElement("div", { "data-message-row": "" },
       createElement("div", { "data-chat-bubble": "" }, message.text),
-      createElement(MessageActions, { side: "bot", menu },
+      createElement(MessageActions, { side: "bot", at: 1, menu },
         createElement("button", { type: "button", "aria-label": "Reply", onClick: reply }),
         createElement(ReactAction, { threadId: "t1", message }))),
     createElement(MessageHold, { rootRef: chat })));

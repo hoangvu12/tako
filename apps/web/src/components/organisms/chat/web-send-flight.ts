@@ -153,7 +153,6 @@ export function launchWebFlight(field: HTMLTextAreaElement): void {
   words.style.color = ink;
   words.style.setProperty("-webkit-text-fill-color", ink);
   if (style.whiteSpace === "normal" || !style.whiteSpace) words.style.whiteSpace = "pre-wrap";
-  // a trailing line break makes the field one line taller; the copy keeps that line
   words.textContent = text.endsWith("\n") ? `${text}​` : text;
   clip.append(words);
   stage.append(clip);
@@ -299,9 +298,6 @@ export function flyWebFlight(bubble: HTMLElement, reduced: boolean): boolean {
       easeAcross: sendEaseAcross,
     });
     const timing = { duration: SEND_FLIGHT_MS, easing: "linear", fill: "both" as const };
-    // the corners repaint, so they run apart from the move, which can then run off the main thread; all of it starts
-    // on the frame the column's glide starts, the messenger curve's gentle start covering the commit's frame, and holds
-    // its first frame until then, so a frame drawn while the corners wait for a busy main thread never shows them square
     const moved = ground.animate(frames.ground.map(({ offset, transform }) => ({ offset, transform })), timing);
     ground.animate(frames.ground.map(({ offset, borderRadius }) => ({ offset, borderRadius })), timing);
     text.animate(frames.bubbleInk, timing);

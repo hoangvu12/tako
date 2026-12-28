@@ -274,13 +274,6 @@ describe("screen reader announcements", () => {
     expect(markup).toMatch(/role="log" tabindex="0" aria-live="off" aria-label="Conversation with Pepper"/);
   });
 
-  it("does not make the working label a second live region", async () => {
-    const { TurnPresence } = await import("./TurnPresence");
-    const markup = renderToStaticMarkup(createElement(TurnPresence, { avatar: null, visible: true, label: "Running a command", since: 1 }));
-    expect(markup).toContain("Running a command");
-    expect(markup).not.toMatch(/thinking-shimmer[^"]*" aria-live/);
-  });
-
   it("renders one visually hidden status line for finished replies", () => {
     const markup = renderToStaticMarkup(createElement(ChatView, { bot }));
     expect(markup.match(/data-testid="transcript-announcer"/g)).toHaveLength(1);

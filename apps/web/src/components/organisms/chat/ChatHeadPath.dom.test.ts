@@ -42,7 +42,6 @@ const peppers = [pepper, pepperElsewhere];
 
 let host: HTMLDivElement;
 let root: Root;
-const onToggle = vi.fn();
 const click = async (element: Element | null) => {
   flushSync(() => (element as HTMLElement).dispatchEvent(new MouseEvent("click", { bubbles: true })));
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -51,16 +50,16 @@ const levels = () => [...document.querySelectorAll('[role=menu][aria-label="Thre
 const on = (owner: Bot, threadId: string, bots = peppers) => {
   const shown = { ...owner, threadId } as Bot;
   fixture.state = { ...fixture.state, bots: bots.map((each) => (each.id === owner.id ? shown : each)) };
-  flushSync(() => root.render(createElement(ChatHeadPill, { bot: shown, avatar: { state: "idle", motion: "none", motionKey: 0, animated: false } as never, onToggle })));
+  flushSync(() => root.render(createElement(ChatHeadPill, { bot: shown, avatar: { state: "idle", motion: "none", motionKey: 0, animated: false } as never })));
 };
 const path = () => [...host.querySelectorAll("[data-chathead-group] > button, [data-chathead-group] > div > button")]
   .map((button) => button.textContent || button.getAttribute("aria-label"));
 const switchedTo = () => fixture.dispatch.mock.calls.map(([action]) => action).filter((action) => action.type === "switchTask").map((action) => `${action.botId}/${action.threadId}`);
+const panelToggles = () => fixture.dispatch.mock.calls.filter(([action]) => action.type === "showSide" || action.type === "toggleSettings").length;
 const treeRows = () => [...document.querySelectorAll("[data-conversation-switcher] [role=menuitem]")].map((row) => row.querySelector("span")!.textContent);
 
 beforeEach(async () => {
   fixture.dispatch.mockReset();
-  onToggle.mockReset();
   fixture.phone = false;
   fixture.state = { ...(await import("@/state/store")).initialState, bots: peppers };
   host = document.createElement("div");
@@ -149,10 +148,10 @@ describe("the thread path in the header pill", () => {
     expect(path()).toEqual(["Pepper", "Card grid"]);
     expect(host.querySelector("[data-chathead-fold], [data-chathead-ancestor]")).toBeNull();
     await click(host.querySelector("[data-chathead-pill]"));
-    expect(onToggle).toHaveBeenCalledTimes(1);
+    expect(panelToggles()).toBe(1);
     expect(document.querySelector("[data-conversation-switcher]")).toBeNull();
     await click(host.querySelector("[data-chathead-crumb]"));
-    expect(onToggle).toHaveBeenCalledTimes(1);
+    expect(panelToggles()).toBe(1);
     expect(treeRows()).toEqual(["Main chat", "UI cards: implement-spec", "Card hover states", "Compact chat", "Reset conversation…", "New conversation"]);
     await click(document.querySelector('[data-child-thread="cards"]'));
     expect(switchedTo()).toEqual(["pepper/cards"]);

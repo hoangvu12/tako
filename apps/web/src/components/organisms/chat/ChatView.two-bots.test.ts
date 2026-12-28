@@ -6,7 +6,7 @@ import "@/testing/quiet-canceled-animations";
 import type { Bot, InstanceInfo, Message } from "@/state/store";
 import type { RuntimeEvent } from "../../../../../../packages/shared/runtime-events";
 import type { ModelPicker } from "@/components/organisms/model-picker/ModelPicker";
-import { STATUS_HOLD_MS } from "./TurnPresence";
+import { STATUS_HOLD_MS } from "./use-status-label";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

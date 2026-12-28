@@ -12,7 +12,7 @@ const bot = (threadId: string, title = "New thread"): Bot => ({
 } as unknown as Bot);
 const pill = (of: Bot) => renderToStaticMarkup(createElement(StoreContext.Provider,
   { value: { state: { ...initialState } as AppState, dispatch: vi.fn(), flushBotPatches: vi.fn(), refreshInstances: vi.fn(), refreshModels: vi.fn() } as never },
-  createElement(ChatHeadPill, { bot: of, avatar: { state: "idle", motion: "none", motionKey: 0, animated: false } as never, onToggle: vi.fn() })));
+  createElement(ChatHeadPill, { bot: of, avatar: { state: "idle", motion: "none", motionKey: 0, animated: false } as never })));
 
 it("names a conversation away from the main one", () => {
   expect(pill(bot("own"))).toContain("New conversation");

@@ -1,0 +1,56 @@
+import { memo, useMemo, useState } from "react";
+import { RefreshCw } from "@/icons";
+import { cn } from "@/lib/cn";
+import { eventOf, type LinePlace } from "@/lib/event-of";
+import { t } from "@/lib/i18n";
+import { peerLine, threadMail } from "@/lib/peer-message";
+import type { Message } from "@/state/store";
+import { Pressable } from "@/components/atoms/Pressable";
+import { openBotSettings } from "@/components/organisms/bot-panel/panel-link";
+import { ConnectAiDialog } from "@/components/organisms/onboarding/ConnectAi";
+import { SIMPLE_BOT_BUBBLE } from "./chat-bubble";
+import { useChatRows } from "./chat-rows-context";
+import { ChatMarkdown } from "./ChatMarkdown";
+import { EventRow, LINE_ACTION } from "./EventRow";
+import { TextMessage } from "./TextMessage";
+
+function wordsBehind(message: Message, place: LinePlace): string {
+  if (message.compacted) return message.compacted.summary?.trim() ?? "";
+  if (message.role !== "user") return message.text ?? "";
+  return threadMail(message, place)?.body ?? peerLine(message)?.body ?? "";
+}
+
+function MessageBehind({ message, place, pinned }: { message: Message; place: LinePlace; pinned: boolean }) {
+  const words = wordsBehind(message, place);
+  const said = useMemo(() => ({ ...message, text: words }), [message, words]);
+  if (!message.compacted) return <TextMessage message={said} pinned={pinned} isUnderItsLine />;
+  return (
+    <div data-chat-bubble="simple" className={cn(SIMPLE_BOT_BUBBLE, "max-w-full self-start text-start [overflow-wrap:anywhere]")}>
+      <div className="chat-text"><ChatMarkdown text={words} /></div>
+    </div>
+  );
+}
+
+export const LineBetween = memo(function LineBetween({ message, place, pinned, onRetry }: { message: Message; place: LinePlace; pinned: boolean; onRetry?: () => void }) {
+  const { botId, locale, dispatch } = useChatRows();
+  const line = useMemo(() => eventOf(message, place), [message, place, locale]);
+  if (!line) return null;
+  const beside = line.pickModel ? <Pressable onClick={() => openBotSettings(dispatch, "model", { botId: message.from?.botId ?? botId })} className={LINE_ACTION}>{t("chat.refused.pickModel")}</Pressable>
+    : line.signIn ? <SignInBeside />
+    : onRetry ? <Pressable onClick={onRetry} className={LINE_ACTION}><RefreshCw size={12} aria-hidden="true" /> {t("chat.retry")}</Pressable>
+    : undefined;
+  return (
+    <EventRow line={line} botId={botId} beside={beside} data-line-of={message.id}
+      behind={line.opens?.kind === "message" ? <MessageBehind message={message} place={place} pinned={pinned} /> : undefined} />
+  );
+});
+
+function SignInBeside() {
+  const [connecting, setConnecting] = useState(false);
+  return (
+    <>
+      <Pressable onClick={() => setConnecting(true)} className={LINE_ACTION}>{t("chat.notice.signIn")}</Pressable>
+      {connecting && <ConnectAiDialog tested={null} onClose={() => setConnecting(false)} />}
+    </>
+  );
+}

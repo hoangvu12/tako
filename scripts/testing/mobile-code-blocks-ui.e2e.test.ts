@@ -161,11 +161,11 @@ const COPY = `[data-code-plate] button[aria-label="Copy code"],[data-code-plate]
       await request("Input.dispatchKeyEvent", { type:"keyUp", key:"Tab", code:"Tab", windowsVirtualKeyCode:9 });
       if (await evaluate(`Boolean(document.activeElement.closest('[data-code-plate]'))`)) break;
     }
-    const focus = await evaluate(`(() => { const el=document.activeElement; const plate=el.closest('[data-code-plate]'); return {label:el.getAttribute('aria-label'),block:${blocks}.indexOf(el.closest('.chat-code-block')),visible:el.matches(':focus-visible'),ring:getComputedStyle(el).boxShadow,plate:plate?getComputedStyle(plate).opacity:null}; })()`);
+    const focus = await evaluate(`(() => { const el=document.activeElement; const plate=el.closest('[data-code-plate]'); return {label:el.getAttribute('aria-label'),block:${blocks}.indexOf(el.closest('.chat-code-block')),visible:el.matches(':focus-visible'),tint:getComputedStyle(el).backgroundImage,plate:plate?getComputedStyle(plate).opacity:null}; })()`);
     expect(focus.label).toBe("Copy code");
     expect(focus.block).toBe(1);
     expect(focus.visible).toBe(true);
-    expect(focus.ring).not.toBe("none");
+    expect(focus.tint).not.toBe("none");
     await expect.poll(() => evaluate(`getComputedStyle(document.activeElement.closest('[data-code-plate]')).opacity`)).toBe("1");
     receipts.keyboardFocus = focus;
     receipts.completed = true;

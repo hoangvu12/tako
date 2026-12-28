@@ -6,7 +6,8 @@ import "@/testing/quiet-canceled-animations";
 import type { AppState, Bot, InstanceInfo, Message } from "@/state/store";
 import type { RuntimeEvent } from "../../../../../../packages/shared/runtime-events";
 import type { ModelPicker } from "@/components/organisms/model-picker/ModelPicker";
-import { STATUS_EXIT_MS, STATUS_HOLD_MS, STATUS_QUIET_MS } from "./TurnPresence";
+import { STATUS_EXIT_MS } from "./TurnPresence";
+import { STATUS_HOLD_MS } from "./use-status-label";
 import { STATUS_MOUNT_MS } from "@/hooks/use-reached";
 import { TYPING_MIN_MS } from "@/hooks/use-typing-hold";
 import { LINE_BACK_AFTER_REPLY_MS, PHONE_LINE_BACK_AFTER_REPLY_MS } from "@/lib/turn-tail";
@@ -126,7 +127,7 @@ describe("the working line", () => {
     expect(line(), "then the line, with its word").not.toBeNull();
     expect(line()!.querySelector("[data-tako-mark]")).not.toBeNull();
     expect(statusLine()).toBe("Thinking");
-    act(() => void vi.advanceTimersByTime(STATUS_QUIET_MS.max + 1_500));
+    act(() => void vi.advanceTimersByTime(4_000));
     expect(statusLine(), "words all along").not.toBe("");
   });
 
@@ -151,7 +152,6 @@ describe("the working line", () => {
       tool: { name: "notice: Waiting on the model, no reply for 75 s. Slow models can take a while.", ok: true } };
     engine({ type: "turn.started" });
     render(busyBot([ask, quiet]));
-    act(() => void vi.advanceTimersByTime(STATUS_QUIET_MS.max + 10));
     expect(statusLine()).toContain("Waiting on the model");
     expect(host.textContent!.split("Waiting on the model").length - 1, "one place only").toBe(1);
   });
@@ -404,7 +404,6 @@ describe("the line's people", () => {
   it("says Teammates working while the bot waits on its teammates", () => {
     const waiting = busyBot([ask, intro], false);
     render({ ...waiting, waitingForTeammates: true, tasks: waiting.tasks!.map((task) => ({ ...task, waitingForTeammates: true })) });
-    act(() => void vi.advanceTimersByTime(STATUS_QUIET_MS.max));
     expect(statusLine()).toBe("Teammates working");
   });
 });
@@ -422,7 +421,6 @@ describe("a native subagent's view with steps in threads off", () => {
 
   it("shows the working line with the mascot while the subagent runs, though its own thread runs no turn, and drops it when it is done", () => {
     render(subagentView("running"));
-    act(() => void vi.advanceTimersByTime(STATUS_QUIET_MS.max));
     expect(line()).not.toBeNull();
     expect(line()!.querySelector("[data-tako-mark]")).not.toBeNull();
     expect(statusLine()).toBeTruthy();

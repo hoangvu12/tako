@@ -5,7 +5,8 @@ import { activeLocale, t } from "@/lib/i18n";
 import { usePullRequest } from "@/state/server-data/pull-requests";
 import { GitBranch, Github } from "@/icons";
 import { GITHUB_REF_CLASS, LinkWithFavicon } from "@/components/organisms/chat/ChatLinks";
-import { GITHUB_REF_ICONS, LinkHoverCard } from "@/components/organisms/chat/LinkHoverCard";
+import { LinkHoverCard } from "@/components/organisms/chat/LinkHoverCard";
+import { GITHUB_REF_ICONS } from "@/components/organisms/chat/LinkPreviewCard";
 import type { MessageAttachmentContext } from "@/components/organisms/attachments/AttachmentPreview";
 import "@/styles/pull-request.css";
 

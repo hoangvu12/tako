@@ -1,11 +1,11 @@
-import { Loader2, Square, Volume2 } from "@/icons";
+import { useSyncExternalStore } from "react";
+import { Loader2, Square } from "@/icons";
 
-import { speaker } from "@/lib/tts";
-import { useSpeech } from "@/lib/tts/useSpeech";
+import { speaker, type SpeechSnapshot } from "@/lib/tts";
 import type { ConfigStatus } from "@/state/store";
-import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { ACTION_ICON } from "./MessageActions";
+import { IconButton } from "@/components/atoms/IconButton";
+import { ACTION_ICON, MESSAGE_ACTION_TOUCH } from "./MessageActions";
 
 type SpeakArgs = {
   text: string;
@@ -16,13 +16,20 @@ type SpeakArgs = {
   localVoice: boolean;
 };
 
+const followSpeech = (changed: () => void) => speaker.subscribe(changed);
+
+export function useSpeechOf(messageId: string): SpeechSnapshot["status"] {
+  const status = () => speaker.state.messageId === messageId ? speaker.state.status : "idle";
+  return useSyncExternalStore(followSpeech, status, status);
+}
+
 export function useSpeakAction({ text, botId, messageId, voiceId, tts, localVoice }: SpeakArgs) {
-  const speech = useSpeech();
+  const status = useSpeechOf(messageId);
   const standIn = tts?.standIn === "system";
   const configured = localVoice || standIn || Boolean(tts?.configured);
   const ready = localVoice || standIn || (configured && Boolean(voiceId || tts?.voice || tts?.provider === "system"));
-  const mine = speech.messageId === messageId && speech.status !== "idle";
-  const preparing = mine && speech.status === "preparing";
+  const mine = status !== "idle";
+  const preparing = status === "preparing";
   const label = !configured
     ? t((tts?.provider ?? "elevenlabs") === "elevenlabs" ? "chat.speak.needsKey" : "chat.speak.needsSetup")
     : !ready
@@ -37,21 +44,11 @@ export function useSpeakAction({ text, botId, messageId, voiceId, tts, localVoic
   return { ready, mine, preparing, label, toggle };
 }
 
-export function SpeakButton({ className, ...args }: SpeakArgs & { className?: string }) {
-  const { ready, mine, preparing, label, toggle } = useSpeakAction(args);
+export function StopSpeakingButton(args: SpeakArgs) {
+  const { ready, preparing, label, toggle } = useSpeakAction(args);
   return (
-    <button
-      onClick={toggle}
-      disabled={!ready}
-      aria-label={label}
-      title={label}
-      className={cn(
-        "rounded-md p-1.5 text-ink-secondary transition-opacity hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-ink-secondary",
-        mine ? "text-accent opacity-100" : "opacity-0 focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 touch:opacity-100",
-        className,
-      )}
-    >
-      {preparing ? <Loader2 {...ACTION_ICON} className="animate-spin" /> : mine ? <Square {...ACTION_ICON} className="fill-current" /> : <Volume2 {...ACTION_ICON} />}
-    </button>
+    <IconButton label={label} square size="tight" onClick={toggle} disabled={!ready} className={MESSAGE_ACTION_TOUCH}>
+      {preparing ? <Loader2 {...ACTION_ICON} className="animate-spin text-accent" /> : <Square {...ACTION_ICON} className="fill-current text-accent" />}
+    </IconButton>
   );
 }

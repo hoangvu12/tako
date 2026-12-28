@@ -34,6 +34,7 @@ async function render(forceOpen = false) {
         createElement("p", null, "an answer"),
         createElement(MessageActions, {
           side: "bot",
+          at: 1,
           forceOpen,
           menu: [
             { key: "pin", icon: null, label: "Pin message", onSelect: () => picked.push("pin") },

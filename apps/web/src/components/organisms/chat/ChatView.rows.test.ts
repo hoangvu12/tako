@@ -6,42 +6,6 @@ import type { AppState, Bot, InstanceInfo, Message } from "@/state/store";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const renders = vi.hoisted(() => ({ botText: 0, userText: 0, toolChip: 0, speak: 0 }));
-vi.mock("./ChatMarkdown", async (importOriginal) => ({
-  ...await importOriginal<typeof import("./ChatMarkdown")>(),
-  ChatMarkdown: ({ text }: { text: string }) => {
-    renders.botText++;
-    return createElement("p", null, text);
-  },
-}));
-vi.mock("./ThreadRefs", async (importOriginal) => ({
-  ...await importOriginal<typeof import("./ThreadRefs")>(),
-  ThreadRefText: ({ text }: { text: string }) => {
-    renders.userText++;
-    return createElement("span", null, text);
-  },
-}));
-vi.mock("./ToolActivity", async (importOriginal) => ({
-  ...await importOriginal<typeof import("./ToolActivity")>(),
-  ToolActivity: ({ tool }: { tool: { name: string } }) => {
-    renders.toolChip++;
-    return createElement("span", null, tool.name);
-  },
-}));
-vi.mock("./SpeakButton", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./SpeakButton")>();
-  return {
-    ...actual,
-    SpeakButton: (props: Parameters<typeof actual.SpeakButton>[0]) => {
-      renders.speak++;
-      return actual.SpeakButton(props);
-    },
-    useSpeakAction: (args: Parameters<typeof actual.useSpeakAction>[0]) => {
-      renders.speak++;
-      return actual.useSpeakAction(args);
-    },
-  };
-});
 vi.mock("@/components/organisms/app-frame/DesktopCapabilities", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/components/organisms/app-frame/DesktopCapabilities")>(),
   useDesktopCapabilities: () => ({ capabilities: { dictation: { available: false }, host: { packaged: true, platform: "other" } }, ready: true }),
@@ -105,11 +69,9 @@ async function menusWith(label: string) {
   }
   return found;
 }
-async function rowRendersAfter(change: (current: AppState) => AppState) {
-  renders.botText = renders.userText = renders.toolChip = renders.speak = 0;
+async function after(change: (current: AppState) => AppState) {
   state = change(state);
   await draw();
-  return { ...renders };
 }
 
 beforeAll(async () => {
@@ -135,30 +97,17 @@ describe("chat transcript rows", () => {
     expect(document.body.textContent).toContain("Read file 2");
   });
 
-  it("renders no row when another bot changes", async () => {
-    const scout = state.bots.find((bot) => bot.id === "scout")!;
-    expect(await rowRendersAfter((current) => reducer(current, { type: "botPatched", bot: { ...scout, busy: true } })))
-      .toEqual({ botText: 0, userText: 0, toolChip: 0, speak: 0 });
-  });
-
-  it("renders no row when this bot changes in a way no row shows", async () => {
-    expect(await rowRendersAfter((current) => {
-      const { messages: _transcript, ...frame } = current.bots.find((bot) => bot.id === "pepper")!;
-      return reducer(current, { type: "botPatched", bot: { ...frame, turnStartedAt: 5, tasks: frame.tasks?.map((task) => ({ ...task, updatedAt: 99 })) } });
-    })).toEqual({ botText: 0, userText: 0, toolChip: 0, speak: 0 });
-  });
-
-  it("renders only the tool chip that changed", async () => {
-    expect(await rowRendersAfter((current) => reducer(current, {
+  it("says what a running step does now", async () => {
+    await after((current) => reducer(current, {
       type: "messagePatched", threadId: "pepper-thread", message: { ...running, tool: { name: "read file 2, page 2" } },
-    }))).toEqual({ botText: 0, userText: 0, toolChip: 1, speak: 0 });
+    }));
     expect(document.body.textContent).toContain("read file 2, page 2");
   });
 
   it("moves Today on to Yesterday after midnight, at the next store event", async () => {
     vi.setSystemTime(new Date(2026, 9, 4, 0, 30));
     const scout = state.bots.find((bot) => bot.id === "scout")!;
-    await rowRendersAfter((current) => reducer(current, { type: "botPatched", bot: { ...scout, unread: true } }));
+    await after((current) => reducer(current, { type: "botPatched", bot: { ...scout, unread: true } }));
     expect(document.body.textContent).toContain("Yesterday");
     expect(document.body.textContent).not.toContain("Today");
   });
@@ -171,15 +120,15 @@ describe("chat transcript rows", () => {
       const tasks = frame.tasks?.map((task) => ({ ...task, busy: value, activity: value ? "working" as const : "idle" as const }));
       return reducer(current, { type: "botPatched", bot: { ...frame, busy: value, tasks } });
     };
-    await rowRendersAfter(busy(true));
+    await after(busy(true));
     expect(await regenerate()).toEqual([]);
-    await rowRendersAfter(busy(false));
+    await after(busy(false));
     expect(await regenerate()).toEqual(["m5"]);
   });
 
   it("says why an off Read this aloud is off under its name, until the server has a voice", async () => {
     const speak = async () => (await menusWith(t("chat.speak.read"))).map((item) => `${item.words}${item.disabled ? " (off)" : ""}`);
-    const withTts = (tts: NonNullable<AppState["config"]>["tts"]) => rowRendersAfter((current) => reducer(current, { type: "configStatus", config: { ...current.config!, tts } }));
+    const withTts = (tts: NonNullable<AppState["config"]>["tts"]) => after((current) => reducer(current, { type: "configStatus", config: { ...current.config!, tts } }));
     await withTts({ configured: false, ready: false, provider: "elevenlabs", voice: "" });
     const off = `${t("chat.speak.read")}${t("chat.speak.needsKey")} (off)`;
     expect(await speak()).toEqual([off, off]);

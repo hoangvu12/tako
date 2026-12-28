@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
+import { BareTextArea } from "@/components/atoms/BareField";
+import { Pressable } from "@/components/atoms/Pressable";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { sendsMessage, useSendKey } from "@/lib/send-key";
@@ -39,11 +41,12 @@ export function BubbleEditor({
       )}
       style={bubbleStyle}
     >
-      <textarea
+      <BareTextArea
+        grows={false}
         ref={ref}
         dir="auto"
         value={draft}
-        onChange={(e) => setDraft(e.target.value)}
+        onValueChange={setDraft}
         onKeyDown={(e) => {
           if (sendsMessage(e.nativeEvent, sendKey)) {
             e.preventDefault();
@@ -52,23 +55,11 @@ export function BubbleEditor({
           if (e.key === "Escape") onCancel();
         }}
         rows={Math.min(10, Math.max(2, draft.split("\n").length))}
-        className="w-full resize-none bg-transparent leading-[22px] text-ink focus:outline-none"
+        className="leading-[22px]"
       />
-      <div className="mt-2 flex items-center justify-end gap-2">
-        <button
-          onClick={onCancel}
-          className="rounded-full px-3 py-1 text-[13px] text-ink-secondary hover:bg-raised hover:text-ink"
-        >
-          {t("common.cancel")}
-        </button>
-        <button
-          onClick={submit}
-          disabled={!draft.trim()}
-          className={cn("rounded-full bg-ink px-3 py-1 text-[13px] font-medium disabled:opacity-40", !bubbleStyle && "text-app")}
-          style={bubbleStyle ? { color: "var(--grok-bubble, var(--color-bubble-user))" } : undefined}
-        >
-          {t("chat.send")}
-        </button>
+      <div className="mt-[13px] flex items-center justify-end gap-2">
+        <Pressable onClick={onCancel} className="h-7 rounded-full px-3 text-label text-ink-secondary hover:bg-raised hover:text-ink">{t("common.cancel")}</Pressable>
+        <Pressable onClick={submit} disabled={!draft.trim()} className={cn("h-7 rounded-full bg-ink px-3 text-label font-medium disabled:opacity-40", bubbleStyle ? "text-(--grok-bubble,var(--color-bubble-user))" : "text-app")}>{t("chat.send")}</Pressable>
       </div>
     </div>
   );

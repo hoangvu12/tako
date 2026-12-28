@@ -31,7 +31,7 @@ export function ReplyBlocks({ blocks, join, tray, render, chips }: {
           ? <div key={index} data-pull-request="" className={cn("relative w-full [--chat-bubble-max:420px]", SIMPLE_BUBBLE_MAX, above)}>{render(block)}{reacted && chips}</div>
           : (
             <div key={index} data-chat-bubble="simple" data-reacted={reacted ? "" : undefined} className={cn("w-fit", SIMPLE_BUBBLE_MAX, SIMPLE_BOT_BUBBLE, above,
-              joinedCorners("start", { above: index === 0 && Boolean(join?.above), below: index === last && Boolean(join?.below) }))}>
+              joinedCorners({ above: index === 0 && Boolean(join?.above), below: index === last && Boolean(join?.below) }))}>
               {render(block)}
               {reacted && chips}
             </div>

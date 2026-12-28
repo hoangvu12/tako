@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { REACTIONS, reactorBotId, type Reaction } from "../../../../../../packages/shared/reactions";
-import { messageActionClass } from "./MessageActions";
+import { IconButton } from "@/components/atoms/IconButton";
+import { Pressable } from "@/components/atoms/Pressable";
+import { MESSAGE_ACTION_TOUCH } from "./MessageActions";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { Popover } from "@/components/molecules/Popover";
 import { cn } from "@/lib/cn";
@@ -104,17 +106,18 @@ export function ReactAction({ threadId, message }: { threadId: string; message: 
 
   return (
     <>
-      <button
+      <IconButton
         ref={buttonRef}
-        type="button"
+        label={t("chat.react")}
+        title={open ? "" : t("chat.react")}
+        square
+        size="tight"
         onClick={() => setOpen((value) => !value)}
-        aria-label={t("chat.react")}
-        title={open ? undefined : t("chat.react")}
         aria-expanded={open}
-        className={cn(messageActionClass, open && "bg-ink/[0.06]")}
+        className={MESSAGE_ACTION_TOUCH}
       >
         <Icon name="smiley-happy" size={14} />
-      </button>
+      </IconButton>
       <Popover
         open={open}
         onClose={close}
@@ -128,9 +131,8 @@ export function ReactAction({ threadId, message }: { threadId: string; message: 
         className="flex-row items-center gap-1 rounded-full! p-1.5"
       >
         {REACTIONS.map((emoji) => (
-          <button
+          <Pressable
             key={emoji}
-            type="button"
             aria-pressed={mine === emoji}
             aria-label={labelOf(emoji)}
             onClick={() => {
@@ -138,12 +140,12 @@ export function ReactAction({ threadId, message }: { threadId: string; message: 
               close(true);
             }}
             className={cn(
-              "flex size-8 items-center justify-center rounded-full text-[20px] leading-none hover:bg-ink/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+              "flex size-8 items-center justify-center rounded-full text-[20px] leading-none hover:bg-ink/[0.06]",
               mine === emoji && "bg-ink/[0.08]",
             )}
           >
             <span aria-hidden="true">{emoji}</span>
-          </button>
+          </Pressable>
         ))}
       </Popover>
     </>
@@ -177,9 +179,9 @@ function Chips({ threadId, message, bots = [], align = "start", canReact = true,
       {shown.map(({ emoji, people, botsOnly, fresh }) => {
         const label = t("chat.reaction.chip", { reaction: labelOf(emoji), people: people.join(", ") });
         const chip = float
-          ? cn("chat-reaction-pill flex h-[30px] items-center rounded-full bg-composer px-[7px] text-[12px] leading-4 text-ink/[0.68]", fresh && "chat-reaction-pop")
+          ? cn("chat-reaction-pill flex h-[30px] items-center rounded-full bg-composer px-[7px] text-small leading-4 text-ink/[0.68]", fresh && "chat-reaction-pop")
           : cn(
-            "flex items-center gap-1 rounded-full border border-transparent px-2 py-0.5 text-[13px] leading-5",
+            "flex items-center gap-1 rounded-full border border-transparent px-2 py-0.5 text-label leading-5",
             fresh && "animate-pop-in",
             mine === emoji ? "bg-ink/[0.08]" : "bg-panel",
           );
@@ -190,11 +192,11 @@ function Chips({ threadId, message, bots = [], align = "start", canReact = true,
           </>
         );
         return canReact && !botsOnly && Object.hasOwn(LABEL, emoji) ? (
-          <button key={emoji} type="button" aria-pressed={mine === emoji} aria-label={label} title={people.join(", ")}
+          <Pressable key={emoji} aria-pressed={mine === emoji} aria-label={label} title={people.join(", ")}
             onClick={() => react(emoji as Reaction)}
-            className={cn(chip, float ? "composer-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus" : "hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus")}>
+            className={cn(chip, float ? "composer-press" : "hover:bg-raised")}>
             {face}
-          </button>
+          </Pressable>
         ) : (
           <span key={emoji} role="img" aria-label={label} title={people.join(", ")} className={chip}>{face}</span>
         );

@@ -1,14 +1,17 @@
-import { createContext, memo, use, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Children, createContext, memo, use, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { IconButton } from "@/components/atoms/IconButton";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { cn } from "@/lib/cn";
 import { useOtherDevice } from "@/lib/other-device";
 import { t } from "@/lib/i18n";
+import { useRedrawInANewLanguage } from "./chat-language";
+import { AboveScreenContext } from "./rows-above-screen";
 import { createMenuController, MenuRows, MenuTrigger, SharedMenu, type MenuController, type MenuRow } from "@/components/molecules/Menu";
 
 export const ACTION_ICON = { size: 16, strokeWidth: 1.6 } as const;
 
-export const messageActionClass =
-  "tako-press inline-flex size-6 items-center justify-center rounded-[8px] text-ink-secondary hover:bg-ink/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent pointer-coarse:size-9";
+export const MESSAGE_ACTION_TOUCH = "pointer-coarse:size-9";
+const MENU_ACTION = "tako-press inline-flex size-6 items-center justify-center rounded-square text-ink-secondary hover:bg-fill hover:text-ink aria-expanded:bg-fill aria-expanded:text-ink pointer-coarse:size-9";
 
 export type MessageMenuItem = MenuRow & { idleOnly?: boolean };
 
@@ -19,34 +22,65 @@ export const ChatBusyContext = createContext(false);
 const IsChatBusyNow = createContext<() => boolean>(() => false);
 
 interface MessageMenu {
-  itemsNow: () => readonly MessageMenuItem[];
+  shownItems: () => readonly MessageMenuItem[];
+  setItems: (items: readonly MessageMenuItem[]) => void;
+  onShownItemsChange: (redraw: () => void) => () => void;
   barNow: () => Element | null;
   align: "start" | "end";
   onOpenChange: (open: boolean) => void;
 }
 
+function createMessageMenu(place: Pick<MessageMenu, "barNow" | "align" | "onOpenChange">): MessageMenu {
+  let latest: readonly MessageMenuItem[] = [];
+  let shown = latest;
+  let isOpen = false;
+  const watchers = new Set<() => void>();
+  const show = () => {
+    shown = latest;
+    for (const redraw of watchers) redraw();
+  };
+  return {
+    ...place,
+    shownItems: () => shown,
+    setItems: (next) => {
+      latest = next;
+      if (isOpen) show();
+    },
+    onOpenChange: (open) => {
+      isOpen = open;
+      if (open) show();
+      place.onOpenChange(open);
+    },
+    onShownItemsChange: (redraw) => {
+      watchers.add(redraw);
+      return () => { watchers.delete(redraw); };
+    },
+  };
+}
+
 const MessageMenuController = createContext<MenuController<MessageMenu> | null>(null);
 
 function SharedMessageMenu({ controller }: { controller: MenuController<MessageMenu> }) {
-  const [shown, setShown] = useState<{ menu: MessageMenu; items: readonly MessageMenuItem[] } | null>(null);
+  const [shown, setShown] = useState<MessageMenu | null>(null);
   return (
     <SharedMenu
       controller={controller}
       label={() => t("chat.messageActions")}
-      align={shown?.menu.align}
-      anchor={shown?.menu.barNow()}
+      align={shown?.align}
+      anchor={shown?.barNow()}
       onShownFor={(next) => {
-        if (shown?.menu !== next) shown?.menu.onOpenChange(false);
+        if (shown !== next) shown?.onOpenChange(false);
         next?.onOpenChange(true);
-        if (next) setShown({ menu: next, items: next.itemsNow() });
+        if (next) setShown(next);
       }}
     >
-      {() => shown && <MessageMenuRows items={shown.items} />}
+      {() => shown && <MessageMenuRows menu={shown} />}
     </SharedMenu>
   );
 }
 
-function MessageMenuRows({ items }: { items: readonly MessageMenuItem[] }) {
+function MessageMenuRows({ menu }: { menu: MessageMenu }) {
+  const items = useSyncExternalStore(menu.onShownItemsChange, menu.shownItems);
   return <MenuRows rows={offeredWhile(use(ChatBusyContext), items)} />;
 }
 
@@ -72,31 +106,80 @@ const LONG_PRESS_MS = 450;
 
 const isFreshEscape = (event: KeyboardEvent) => event.key === "Escape" && !event.defaultPrevented && !event.isComposing;
 
-export function MessageActions({
-  side,
-  forceOpen = false,
-  menu = [],
-  children,
-}: {
+export function MessageActions({ side, at, forceOpen = false, menu, children }: {
   side: "user" | "bot";
+  at: number;
   forceOpen?: boolean;
-  menu?: MessageMenuItem[];
+  menu: MessageMenuItem[];
   children?: ReactNode;
 }) {
-  const rootRef = useRef<HTMLDivElement>(null);
-  const rowRef = useRef<HTMLElement | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const bar = useRef<HTMLDivElement>(null);
+  const [sharedMenu] = useState(() => createMessageMenu({ barNow: () => bar.current, align: side === "user" ? "end" : "start", onOpenChange: setMenuOpen }));
+  useLayoutEffect(() => sharedMenu.setItems(menu), [sharedMenu, menu]);
+  return (
+    <ActionBar bar={bar} mirrored={side === "user"} forceOpen={forceOpen} menuOpen={menuOpen} menu={menu}>
+      <BuiltAheadOfUse at={at} isWanted={forceOpen} buttons={Children.toArray(children).length + (menu.length ? 1 : 0)}>
+        {children}
+        {menu.length > 0 && <MoreActions menu={sharedMenu} open={menuOpen} />}
+      </BuiltAheadOfUse>
+    </ActionBar>
+  );
+}
+
+const ROOM_FOR_BUTTONS = "h-6 w-[calc(var(--buttons)*26px-2px)] pointer-coarse:h-9 pointer-coarse:w-[calc(var(--buttons)*38px-2px)]";
+
+function BuiltAheadOfUse({ at, isWanted, buttons, children }: { at: number; isWanted: boolean; buttons: number; children: ReactNode }) {
+  const rowsAboveScreen = use(AboveScreenContext);
+  const [isBuilt, setBuilt] = useState(() => !rowsAboveScreen.has(at));
+  return isWanted || isBuilt ? children : <RoomForButtons buttons={buttons} onReach={setBuilt} />;
+}
+
+function RoomForButtons({ buttons, onReach }: { buttons: number; onReach: (isBuilt: boolean) => void }) {
+  const { whenNear } = use(AboveScreenContext);
+  const room = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const row = room.current?.closest(`[${MESSAGE_ROW}]`);
+    const reached = () => onReach(true);
+    const tabbed = (event: KeyboardEvent) => { if (event.key === "Tab") reached(); };
+    row?.addEventListener("pointerenter", reached);
+    window.addEventListener("keydown", tabbed, true);
+    return () => {
+      row?.removeEventListener("pointerenter", reached);
+      window.removeEventListener("keydown", tabbed, true);
+    };
+  }, [onReach]);
+  useEffect(() => room.current ? whenNear(room.current, () => onReach(true)) : undefined, [whenNear, onReach]);
+  return <span ref={room} className={ROOM_FOR_BUTTONS} style={{ "--buttons": buttons } as CSSProperties} />;
+}
+
+const MoreActions = memo(function MoreActions({ menu, open }: { menu: MessageMenu; open: boolean }) {
+  useRedrawInANewLanguage();
+  const controller = use(MessageMenuController);
+  if (!controller) return null;
+  return (
+    <MenuTrigger
+      controller={controller}
+      payload={menu}
+      aria-label={t("chat.messageActions")}
+      title={open ? undefined : t("chat.messageActions")}
+      className={MENU_ACTION}
+    >
+      <Icon name="dots-3-horizontal" size={14} />
+    </MenuTrigger>
+  );
+});
+
+function ActionBar({ bar, mirrored, forceOpen, menuOpen, menu, children }: { bar: RefObject<HTMLDivElement | null>; mirrored: boolean; forceOpen: boolean; menuOpen: boolean; menu: MessageMenuItem[]; children: ReactNode }) {
   const isBusyNow = use(IsChatBusyNow);
+  const rowRef = useRef<HTMLElement | null>(null);
   const [hovered, setHovered] = useState(false);
   const [keyboardFocus, setKeyboardFocus] = useState(false);
   const [tapped, setTapped] = useState(false);
-  const mirrored = side === "user";
-  const latestMenu = useRef(menu);
-  const [sharedMenu] = useState<MessageMenu>(() => ({ itemsNow: () => latestMenu.current, barNow: () => rootRef.current, align: mirrored ? "end" : "start", onOpenChange: setMenuOpen }));
   const shown = forceOpen || menuOpen || hovered || keyboardFocus || tapped;
 
   useEffect(() => {
-    const row = rootRef.current?.closest<HTMLElement>(`[${MESSAGE_ROW}]`) ?? rootRef.current;
+    const row = bar.current?.closest<HTMLElement>(`[${MESSAGE_ROW}]`) ?? bar.current;
     rowRef.current = row;
     if (!row) return;
     let press: { x: number; y: number; at: number; timer: ReturnType<typeof setTimeout> } | null = null;
@@ -107,7 +190,7 @@ export function MessageActions({
       if (event.relatedTarget instanceof Node && row.contains(event.relatedTarget)) return;
       setKeyboardFocus(false);
     };
-    const inside = (target: EventTarget | null) => target instanceof Element && Boolean(rootRef.current?.contains(target));
+    const inside = (target: EventTarget | null) => target instanceof Element && Boolean(bar.current?.contains(target));
     const down = (event: PointerEvent) => {
       if (event.pointerType !== "touch" || inside(event.target)) return;
       if (press) clearTimeout(press.timer);
@@ -152,7 +235,7 @@ export function MessageActions({
       row.removeEventListener("pointerup", up);
       row.removeEventListener("pointercancel", cancel);
     };
-  }, []);
+  }, [bar]);
 
   useEffect(() => {
     if (!tapped || menuOpen) return;
@@ -174,13 +257,12 @@ export function MessageActions({
   }, [tapped, menuOpen]);
 
   useLayoutEffect(() => {
-    latestMenu.current = menu;
-    if (rootRef.current) menusOfBars.set(rootRef.current, () => offeredWhile(isBusyNow(), menu));
-  });
+    if (bar.current) menusOfBars.set(bar.current, () => offeredWhile(isBusyNow(), menu));
+  }, [bar, isBusyNow, menu]);
 
   return (
     <div
-      ref={rootRef}
+      ref={bar}
       className={cn(
         "relative flex items-center gap-0.5 self-center transition-opacity duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)]",
         mirrored && "flex-row-reverse",
@@ -196,32 +278,15 @@ export function MessageActions({
       }}
     >
       {children}
-      {menu.length > 0 && <MoreActions menu={sharedMenu} open={menuOpen} />}
     </div>
   );
 }
 
-const MoreActions = memo(function MoreActions({ menu, open }: { menu: MessageMenu; open: boolean }) {
-  const controller = use(MessageMenuController);
-  if (!controller) return null;
-  return (
-    <MenuTrigger
-      controller={controller}
-      payload={menu}
-      aria-label={t("chat.messageActions")}
-      title={open ? undefined : t("chat.messageActions")}
-      className={cn(messageActionClass, "aria-expanded:bg-ink/[0.06]")}
-    >
-      <Icon name="dots-3-horizontal" size={14} />
-    </MenuTrigger>
-  );
-});
-
 export function ReplyAction({ onReply, own = false }: { onReply: () => void; own?: boolean }) {
   if (useOtherDevice()?.offline) return null;
   return (
-    <button type="button" onClick={onReply} aria-label={t("chat.replyToMessage")} title={t("chat.replyToMessage")} className={messageActionClass}>
+    <IconButton label={t("chat.replyToMessage")} square size="tight" onClick={onReply} className={MESSAGE_ACTION_TOUCH}>
       <Icon name={own ? "arrow-u-up-right" : "arrow-u-up-left"} size={14} />
-    </button>
+    </IconButton>
   );
 }

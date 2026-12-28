@@ -12,6 +12,7 @@ import { isQuestionCard } from "@/lib/question-card";
 import { taskTitles } from "@/lib/task-titles";
 import { localDay } from "@/lib/transcript-derivations";
 import { useStore, type Bot, type Message } from "@/state/store";
+import { Pressable } from "@/components/atoms/Pressable";
 import { ASK_SECONDARY_BUTTON } from "@/components/organisms/message-cards/AskCard";
 import { AttachmentGallery, collectMessageFiles, splitMessageAttachments } from "@/components/organisms/attachments/AttachmentGallery";
 import { BotAvatar } from "@/components/atoms/Avatar";
@@ -64,7 +65,7 @@ function SpeakerName({ speaker }: { speaker: Speaker }) {
   const { state } = useStore();
   const face = speaker.kind === "bot" ? state.bots.find((bot) => bot.id === speaker.botId) ?? { name: speaker.name, color: "blue" as const } : null;
   return (
-    <div className="flex min-w-0 max-w-full items-center gap-1.5 ps-1 text-[12px] leading-4 text-ink-secondary">
+    <div className="flex min-w-0 max-w-full items-center gap-1.5 ps-1 text-small leading-4 text-ink-secondary">
       {face && <BotAvatar bot={face} state="idle" size={16} animated={false} />}
       <span dir="auto" className="min-w-0 truncate">{speaker.kind === "bot" ? speaker.name : t("chat.you")}</span>
     </div>
@@ -152,7 +153,7 @@ function Rows({ rows, flashed }: { rows: readonly DmRow[]; flashed: string | und
     above = { message, speaker: endedRow ? null : speaker };
     return (
       <Fragment key={message.id}>
-      <div data-mid={message.id} data-dm-flash={message.id === flashed ? "" : undefined} className="flex min-w-0 flex-col rounded-[18px] data-[dm-flash]:bg-ink/[0.06] motion-safe:transition-[background-color] motion-safe:duration-700">
+      <div data-mid={message.id} data-dm-flash={message.id === flashed ? "" : undefined} className="flex min-w-0 flex-col rounded-card data-[dm-flash]:bg-ink/[0.06] motion-safe:transition-[background-color] motion-safe:duration-700">
         {stamp && <DaySeparator at={message.at} today={today} prev={prev} next={message} />}
         {speaker ? (
           <div data-dm-said={speaker.kind} className={cn("flex min-w-0 flex-col gap-1", speaker.kind === "person" ? "items-end" : "items-start", named && "pt-2")}>
@@ -236,14 +237,14 @@ export function BotDm({ botId, withBotId, at, openRequestId = 0, onMessage }: Bo
           {loading && view.nextThreadToLoad && <p role="status" className="flex justify-center py-2 text-ink-secondary"><Loader2 size={14} aria-label={t("chat.loadingEarlier")} className="animate-spin" /></p>}
           <Rows rows={view.rows} flashed={flashed} />
           {awayBots.map((bot) => (
-            <p key={bot.id} role="status" data-dm-away={bot.id} className="py-1 text-center text-[12px] leading-4 text-ink-secondary">
+            <p key={bot.id} role="status" data-dm-away={bot.id} className="py-1 text-center text-small leading-4 text-ink-secondary">
               {t("dm.halfAway", { name: bot.name, device: bot.device?.name ?? "" })}
             </p>
           ))}
           {loadFailed && (
-            <div role="status" data-dm-load-failed="" className="flex flex-wrap items-center justify-center gap-0.5 py-1 text-[12px] leading-4 text-ink-secondary">
+            <div role="status" data-dm-load-failed="" className="flex flex-wrap items-center justify-center gap-0.5 py-1 text-small leading-4 text-ink-secondary">
               <span>{t("dm.loadFailed")}</span>
-              <button type="button" onClick={retry} className={LINE_ACTION}>{t("chat.retry")}</button>
+              <Pressable onClick={retry} className={LINE_ACTION}>{t("chat.retry")}</Pressable>
             </div>
           )}
         </div>
@@ -260,9 +261,9 @@ function MessageBot({ botId, onMessage }: { botId: string; onMessage: (botId: st
   const bot = state.bots.find((one) => one.id === botId);
   if (!bot) return null;
   return (
-    <button type="button" data-dm-message-bot={botId} onClick={() => onMessage(botId)} className={cn(ASK_SECONDARY_BUTTON, "min-w-0 max-w-full ps-2.5")}>
+    <Pressable data-dm-message-bot={botId} onClick={() => onMessage(botId)} className={cn(ASK_SECONDARY_BUTTON, "min-w-0 max-w-full ps-2.5")}>
       <BotAvatar bot={bot} state="idle" size={20} animated={false} />
       <span dir="auto" className="min-w-0 truncate">{t("dm.message", { name: bot.name })}</span>
-    </button>
+    </Pressable>
   );
 }

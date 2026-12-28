@@ -48,7 +48,7 @@ describe("ThreadRefText", () => {
   it("links a #Title the person typed and leaves the rest as text", () => {
     const markup = inProvider(createElement(ThreadRefText, { text: "please finish #QA PR 245 first" }));
     expect(markup).toContain("please finish ");
-    expect(markup).toContain('<button type="button" data-thread-link="qa-245"');
+    expect(markup).toContain('data-thread-link="qa-245"');
     expect(markup).toContain('title="Open #QA PR 245"');
     expect(markup).toContain(">#QA PR 245</button>");
   });
@@ -72,7 +72,7 @@ describe("ThreadRefText", () => {
       text: "done in [QA PR 245](tako://thread/qa-245?bot=scout) today",
     }));
     expect(markup).toContain("done in ");
-    expect(markup).toContain('<button type="button" data-thread-link="qa-245"');
+    expect(markup).toContain('data-thread-link="qa-245"');
     expect(markup).toContain(">QA PR 245</button>");
     expect(markup).toContain(" today");
   });

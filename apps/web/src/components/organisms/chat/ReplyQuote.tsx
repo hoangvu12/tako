@@ -1,7 +1,9 @@
-import { useState, type ReactNode } from "react";
+import { useState, type ComponentProps, type ReactNode } from "react";
 
 import { Reply, TextQuote, X } from "@/icons";
 
+import { IconButton } from "@/components/atoms/IconButton";
+import { Pressable } from "@/components/atoms/Pressable";
 import { cn } from "@/lib/cn";
 import { peerLine } from "@/lib/peer-message";
 import { replyAuthor, replySnippet, replyThumbnail } from "@/lib/replies";
@@ -9,33 +11,46 @@ import { splitSelectionQuote } from "@/lib/selection-quote";
 import { t } from "@/lib/i18n";
 import type { Message } from "@/state/store";
 
-export function ReplyQuote({
-  message,
-  fallbackName,
-  isFarBack,
-  onJump,
-}: {
+function QuoteStrip({ in: place, mark, isTall = false, clear, children, className, ...group }: Omit<ComponentProps<"div">, "in"> & {
+  in: "chat" | "message-box";
+  mark: ReactNode;
+  isTall?: boolean;
+  clear?: { label: string; onClear: () => void };
+  [hook: `data-${string}`]: string | undefined;
+}) {
+  return (
+    <div {...group} className={cn("flex min-w-0 gap-2 rounded-2xl bg-fill text-label leading-5 text-ink-secondary", isTall ? "items-start" : "items-center", STRIP_ROOM[place], className)}>
+      {mark}
+      {children}
+      {clear && <IconButton label={clear.label} size="tight" onClick={clear.onClear} className="-my-0.5"><X size={14} strokeWidth={1.5} className="text-ink-tertiary" /></IconButton>}
+    </div>
+  );
+}
+
+const STRIP_ROOM = { chat: "py-1 ps-2.5 pe-2", "message-box": "mb-1 py-1.5 ps-3 pe-1.5" } as const;
+const ReplyMark = ({ size }: { size: number }) => <Reply size={size} strokeWidth={1.5} aria-hidden="true" className="shrink-0 rtl:-scale-x-100" />;
+const excerptOf = (message: Message) => replySnippet(peerLine(message)?.body ?? message.text ?? "");
+
+export function ReplyQuote({ message, fallbackName, isFarBack, onJump }: {
   message: Message | "coming";
   fallbackName?: string;
   isFarBack: boolean;
   onJump: (message: Message) => void;
 }) {
   const [wasFarBack] = useState(isFarBack);
-  const look = cn("flex min-w-0 items-center gap-2 rounded-2xl bg-ink/[0.06] py-1 ps-2.5 pe-2 text-[13px] leading-5 text-ink-secondary", wasFarBack && "w-64 max-w-full");
-  if (message === "coming") {
-    return <div data-reply-quote="coming" aria-hidden="true" className={look}><Reply size={14} strokeWidth={1.5} className="shrink-0 rtl:-scale-x-100" />{"\u00a0"}</div>;
-  }
+  const width = wasFarBack ? "w-64 max-w-full" : undefined;
+  if (message === "coming") return <QuoteStrip in="chat" data-reply-quote="coming" aria-hidden="true" mark={<ReplyMark size={14} />} className={width}>{"\u00a0"}</QuoteStrip>;
   const name = replyAuthor(message, fallbackName);
   return (
-    <div data-reply-quote className={look}>
-      <button type="button" onClick={() => onJump(message)} className="flex min-w-0 flex-1 items-center gap-2 rounded-xl text-start hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus" title={t("chat.reply.jump")}>
-        <Reply size={14} strokeWidth={1.5} aria-hidden="true" className="shrink-0 rtl:-scale-x-100" />
+    <QuoteStrip in="chat" data-reply-quote="" mark={null} className={width}>
+      <Pressable onClick={() => onJump(message)} className="flex min-w-0 flex-1 items-center gap-2 rounded-xl text-start hover:text-ink" title={t("chat.reply.jump")}>
+        <ReplyMark size={14} />
         <ReplyThumbnail message={message} />
         <span className="sr-only">{t("chat.reply.replyingTo", { name })}: </span>
         <span aria-hidden="true" className="shrink-0 font-medium text-ink">{name}</span>
-        <span dir="auto" className="min-w-0 flex-1 truncate">{replySnippet(peerLine(message)?.body ?? message.text ?? "")}</span>
-      </button>
-    </div>
+        <span dir="auto" className="min-w-0 flex-1 truncate">{excerptOf(message)}</span>
+      </Pressable>
+    </QuoteStrip>
   );
 }
 
@@ -47,64 +62,23 @@ function ReplyThumbnail({ message }: { message: Message }) {
     className="-my-0.5 size-6 shrink-0 rounded-md bg-inset object-cover" />;
 }
 
-export function ComposerReplyStrip({
-  message,
-  fallbackName,
-  onClear,
-}: {
-  message: Message;
-  fallbackName?: string;
-  onClear?: () => void;
-}) {
+export function ComposerReplyStrip({ message, fallbackName, onClear }: { message: Message; fallbackName?: string; onClear?: () => void }) {
   const who = t("chat.reply.replyingTo", { name: replyAuthor(message, fallbackName) });
-  const excerpt = replySnippet(peerLine(message)?.body ?? message.text ?? "");
   return (
-    <div
-      role="group"
-      aria-label={who}
-      title={who}
-      data-composer-reply=""
-      className="mb-1 flex min-w-0 items-center gap-2 rounded-2xl bg-ink/[0.06] py-1.5 ps-3 pe-1.5 text-[13px] leading-5 text-ink-secondary"
-    >
-      <Reply size={15} strokeWidth={1.5} aria-hidden="true" className="shrink-0 rtl:-scale-x-100" />
+    <QuoteStrip in="message-box" role="group" aria-label={who} title={who} data-composer-reply="" mark={<ReplyMark size={15} />} clear={onClear && { label: t("chat.reply.cancel"), onClear }}>
       <ReplyThumbnail message={message} />
       <span className="sr-only">{who}: </span>
-      <span dir="auto" data-reply-excerpt="" className="min-w-0 flex-1 truncate">{excerpt}</span>
-      {onClear && (
-        <button
-          type="button"
-          onClick={onClear}
-          aria-label={t("chat.reply.cancel")}
-          title={t("chat.reply.cancel")}
-          className="-my-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full text-ink-tertiary hover:bg-ink/10 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-        >
-          <X size={14} strokeWidth={1.5} aria-hidden="true" />
-        </button>
-      )}
-    </div>
+      <span dir="auto" data-reply-excerpt="" className="min-w-0 flex-1 truncate">{excerptOf(message)}</span>
+    </QuoteStrip>
   );
 }
 
 export function ComposerSelectionQuote({ quote, onClear }: { quote: string; onClear: () => void }) {
   return (
-    <div
-      role="group"
-      aria-label={t("chat.selection.quoted")}
-      data-composer-selection-quote=""
-      className="mb-1 flex min-w-0 items-start gap-2 rounded-2xl bg-ink/[0.06] py-1.5 ps-3 pe-1.5 text-[13px] leading-5 text-ink-secondary"
-    >
-      <TextQuote size={15} strokeWidth={1.5} aria-hidden="true" className="mt-0.5 shrink-0" />
+    <QuoteStrip in="message-box" role="group" aria-label={t("chat.selection.quoted")} data-composer-selection-quote="" isTall
+      mark={<TextQuote size={15} strokeWidth={1.5} aria-hidden="true" className="mt-0.5 shrink-0" />} clear={{ label: t("chat.selection.remove"), onClear }}>
       <span dir="auto" className="line-clamp-3 min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]">{quote}</span>
-      <button
-        type="button"
-        onClick={onClear}
-        aria-label={t("chat.selection.remove")}
-        title={t("chat.selection.remove")}
-        className="-my-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full text-ink-tertiary hover:bg-ink/10 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-      >
-        <X size={14} strokeWidth={1.5} aria-hidden="true" />
-      </button>
-    </div>
+    </QuoteStrip>
   );
 }
 
@@ -116,7 +90,7 @@ export function QuotedText({ text, render }: { text: string; render: (rest: stri
 
 export function SentSelectionQuote({ quote }: { quote: string }) {
   return (
-    <div data-sent-selection-quote="" className="mb-1.5 flex min-w-0 items-start gap-1.5 rounded-xl bg-[color-mix(in_srgb,currentColor_10%,transparent)] px-2.5 py-1 text-[13px] leading-5 opacity-80">
+    <div data-sent-selection-quote="" className="mb-1.5 flex min-w-0 items-start gap-1.5 rounded-xl bg-[color-mix(in_srgb,currentColor_10%,transparent)] px-2.5 py-1 text-label leading-5 opacity-80">
       <TextQuote size={14} strokeWidth={1.5} aria-hidden="true" className="mt-[3px] shrink-0" />
       <span className="sr-only">{t("chat.selection.quoted")}: </span>
       <span dir="auto" className="line-clamp-4 min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]">{quote}</span>

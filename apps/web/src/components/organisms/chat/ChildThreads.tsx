@@ -8,14 +8,15 @@ import { useEffect } from "react";
 import { isEditable } from "@/lib/composer-focus";
 import { openThread, useStore, type Bot, type Task } from "@/state/store";
 import { useStoreRef } from "@/state/store-ref";
+import { Pressable } from "@/components/atoms/Pressable";
 import { COMPOSER_INSTEAD } from "@/components/organisms/composer/ComposerInstead";
 import { FoldTree, type TreeBranch } from "@/components/molecules/FoldTree";
 import { useOpenHelper } from "@/components/organisms/right-side/use-open-helper";
 import { WORK_STATE } from "./strip-rows";
 
 const LIST_NAMES_AT = 8;
-const TREE_ROW = "flex min-h-[30px] min-w-0 items-center rounded-[10px] hover:bg-ink/[0.06] has-[:focus-visible]:bg-ink/[0.06] touch:min-h-11";
-const TREE_NAME = "flex min-h-[30px] min-w-0 flex-1 items-center gap-2 rounded-[10px] ps-2 pe-1 text-left text-[13px] leading-[18px] outline-none focus-visible:ring-2 focus-visible:ring-focus touch:min-h-11";
+const TREE_ROW = "flex min-h-[30px] min-w-0 items-center rounded-field hover:bg-ink/[0.06] has-[:focus-visible]:bg-ink/[0.06] touch:min-h-11";
+const TREE_NAME = "flex min-h-[30px] min-w-0 flex-1 items-center gap-2 rounded-field ps-2 pe-1 text-left text-label leading-[18px] touch:min-h-11";
 const TREE_END = "flex size-7 shrink-0 items-center justify-center";
 
 export interface SwitcherMenu {
@@ -32,7 +33,7 @@ function ThreadRow({ node, branch, named, menu }: { node: WorkNode; branch: Tree
   const mark = shownState && <shownState.Icon size={12} aria-label={shownState.label()} className={cn("shrink-0", shownState.iconClass)} />;
   return (
     <div data-state={node.state} className={cn(TREE_ROW, current && "bg-ink/[0.05]")}>
-      <button type="button" data-child-thread={node.id} role={menu ? "menuitem" : undefined} aria-current={current ? "true" : undefined} title={t("chat.openThread", { title })}
+      <Pressable data-child-thread={node.id} role={menu ? "menuitem" : undefined} aria-current={current ? "true" : undefined} title={t("chat.openThread", { title })}
         onClick={() => {
           if (!menu) return openHelper({ botId: node.botId, threadId: node.id, name: title });
           openThread(dispatch, { botId: node.botId, threadId: node.id }, state);
@@ -43,12 +44,12 @@ function ThreadRow({ node, branch, named, menu }: { node: WorkNode; branch: Tree
         {named && <span className="max-w-[40%] shrink-0 truncate font-normal text-ink-tertiary">{node.botName}</span>}
         {branch && <span className="shrink-0 font-normal text-ink-tertiary">{branch.count}</span>}
         {branch && mark}
-      </button>
+      </Pressable>
       {branch
-        ? <button type="button" data-branch-toggle={node.id} aria-label={t("threads.children")} aria-expanded={branch.open} onClick={branch.toggle}
-            className={cn(TREE_END, "rounded-full text-ink-tertiary outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-focus touch:size-11")}>
+        ? <Pressable data-branch-toggle={node.id} aria-label={t("threads.children")} aria-expanded={branch.open} onClick={branch.toggle}
+            className={cn(TREE_END, "rounded-full text-ink-tertiary hover:text-ink touch:size-11")}>
             <ChevronDown size={12} aria-hidden="true" className={cn(branch.open && "rotate-180")} />
-          </button>
+          </Pressable>
         : <span className={TREE_END}>{mark}</span>}
     </div>
   );

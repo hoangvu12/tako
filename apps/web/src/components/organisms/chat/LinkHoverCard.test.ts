@@ -9,27 +9,11 @@ import { OtherDeviceContext, type OtherDevice } from "@/lib/other-device";
 import { renderToStaticMarkup } from "react-dom/server";
 import { forgetAnswers } from "@/state/server-data/kept-answers";
 import type { LinkPreview } from "../../../../../../packages/shared/link-preview";
-import { CARD_EXIT_MS, HOVER_CLOSE_GRACE_MS, HOVER_OPEN_DELAY_MS, imageRatio, LinkHoverCard, LinkPreviewCard, LONG_PRESS_MS, placeCard, PREVIEW_WAIT_MS } from "./LinkHoverCard";
+import { LONG_PRESS_MS } from "@/components/molecules/HoverCard";
+import { HOVER_CLOSE_GRACE_MS, HOVER_OPEN_DELAY_MS, LinkHoverCard, PREVIEW_WAIT_MS } from "./LinkHoverCard";
+import { imageRatio, LinkPreviewCard } from "./LinkPreviewCard";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
-const box = (left: number, top: number, width = 60, height = 20) => ({ left, top, width, height, right: left + width, bottom: top + height });
-
-describe("placeCard", () => {
-  const view = { width: 800, height: 600 };
-  const card = { width: 320, height: 120 };
-  it("sits above the link, centered on it", () => {
-    expect(placeCard(box(300, 400), card, view)).toEqual({ left: 170, top: 272, side: "above" });
-  });
-  it("flips below when there is no room above", () => {
-    expect(placeCard(box(300, 40), card, view)).toEqual({ left: 170, top: 68, side: "below" });
-  });
-  it("stays inside the window at either edge", () => {
-    expect(placeCard(box(0, 400), card, view).left).toBe(8);
-    expect(placeCard(box(780, 400, 20), card, view).left).toBe(800 - 320 - 8);
-    expect(placeCard(box(10, 400), { width: 400, height: 120 }, { width: 380, height: 600 }).left).toBe(8);
-  });
-});
 
 class LoadingImage {
   onload: (() => void) | null = null;
@@ -45,9 +29,14 @@ function mount(href: string, github = parseGithubUrl(href), readyCard?: string, 
   return { link: () => host.querySelector("a")!, unmount: () => { act(() => root.unmount()); host.remove(); } };
 }
 
+const SETTLED_MS = 100;
 const card = () => document.querySelector<HTMLElement>("[data-link-preview]");
 const fire = async (target: EventTarget, type: string, init: PointerEventInit = {}) =>
-  act(async () => { target.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: "mouse", ...init })); });
+  act(async () => {
+    const crossing = { pointerover: "pointerenter", pointerout: "pointerleave" }[type];
+    target.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: "mouse", ...init }));
+    if (crossing) target.dispatchEvent(new PointerEvent(crossing, { pointerType: "mouse", ...init }));
+  });
 const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 const answer = (body: unknown, status = 200) => vi.fn(async (_asked: string) => new Response(JSON.stringify(body), { status }));
 
@@ -97,25 +86,29 @@ describe("LinkHoverCard", () => {
     await fire(link(), "pointerout", { relatedTarget: card() });
     await fire(card()!, "pointerover", { relatedTarget: link() });
     await advance(HOVER_CLOSE_GRACE_MS * 2);
-    expect(card()?.dataset.state).toBe("open");
-    await fire(card()!, "pointerout", { relatedTarget: document.body });
-    await advance(HOVER_CLOSE_GRACE_MS);
-    expect(card()?.dataset.state).toBe("closed");
+    expect(card()).not.toBeNull();
+    await fire(card()!, "pointerout", { relatedTarget: document.body, clientX: 500, clientY: 500 });
+    await advance(HOVER_CLOSE_GRACE_MS + SETTLED_MS);
     expect(link().hasAttribute("aria-describedby")).toBe(false);
-    await advance(CARD_EXIT_MS);
     expect(card()).toBeNull();
   });
 
-  it("reopens a closing card in place instead of starting over", async () => {
+  it("opens at once for a link reached with the keyboard, and closes when focus moves on", async () => {
+    await act(async () => { link().focus(); });
+    await advance(0);
+    expect(card()?.textContent).toContain("Pull request #2547");
+    await act(async () => { link().blur(); });
+    await advance(SETTLED_MS);
+    expect(card()).toBeNull();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("closes when the chat scrolls under it", async () => {
     await fire(link(), "pointerover");
     await advance(HOVER_OPEN_DELAY_MS);
-    const first = card();
-    await fire(link(), "pointerout", { relatedTarget: document.body });
-    await advance(HOVER_CLOSE_GRACE_MS);
-    expect(card()?.dataset.state).toBe("closed");
-    await fire(link(), "pointerover");
-    expect(card()).toBe(first);
-    expect(card()?.dataset.state).toBe("open");
+    act(() => { document.body.dispatchEvent(new Event("scroll")); });
+    await advance(SETTLED_MS);
+    expect(card()).toBeNull();
   });
 
   it("never opens for a pointer that only passes over", async () => {
@@ -149,7 +142,7 @@ describe("LinkHoverCard", () => {
     await fire(link(), "pointerover");
     await advance(HOVER_OPEN_DELAY_MS);
     act(() => { link().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
-    await advance(CARD_EXIT_MS);
+    await advance(SETTLED_MS);
     expect(card()).toBeNull();
   });
 
@@ -158,8 +151,7 @@ describe("LinkHoverCard", () => {
     await advance(HOVER_OPEN_DELAY_MS);
     await fire(card()!, "pointerover", { relatedTarget: link() });
     act(() => { document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
-    expect(card()?.dataset.state).toBe("closed");
-    await advance(CARD_EXIT_MS);
+    await advance(SETTLED_MS);
     expect(card()).toBeNull();
   });
 });
@@ -239,6 +231,16 @@ describe("LinkHoverCard with the page's own preview", () => {
     expect(card()?.textContent).toContain("/tide?ref=chat");
     await act(async () => { finish(new Response(JSON.stringify({ preview: rich }))); });
     expect(card()?.textContent).not.toContain("How tide pools");
+  });
+
+  it("stays closed when Escape is pressed on the link while the page is still being asked for", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
+    view = mount(href, null);
+    await act(async () => { view.link().focus(); });
+    await advance(200);
+    act(() => { view.link().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    await advance(PREVIEW_WAIT_MS * 2);
+    expect(card()).toBeNull();
   });
 });
 

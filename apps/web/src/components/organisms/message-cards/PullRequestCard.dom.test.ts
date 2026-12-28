@@ -164,7 +164,7 @@ describe("a pull request in a reply that says more", () => {
     await show(`The fix is in [the tide change](${link()}), since Friday.`);
     await later(0);
     expect(document.body.textContent).toContain("The fix is in the tide change, since Friday.");
-    await act(async () => { pullLink()!.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" })); await vi.advanceTimersByTimeAsync(400); });
+    await act(async () => { for (const type of ["pointerover", "pointerenter"]) pullLink()!.dispatchEvent(new PointerEvent(type, { bubbles: type === "pointerover", pointerType: "mouse" })); await vi.advanceTimersByTimeAsync(400); });
     expect(document.querySelector("[role=tooltip]")?.textContent).toContain(PULL.title);
   });
 });

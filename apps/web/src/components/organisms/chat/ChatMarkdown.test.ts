@@ -9,12 +9,11 @@ import { beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import {
   ChatMarkdown,
   samePeers,
-  chatUrlTransform,
-  localFilePath,
-  normalizeMathDelimiters,
-  textDirection,
-  ensureChatKatex,
 } from "./ChatMarkdown";
+import { chatUrlTransform, localFilePath } from "./markdown-addresses";
+import { ensureChatKatex } from "./markdown-math";
+import { normalizeMathDelimiters } from "./markdown-source";
+import { textDirection } from "./text-direction";
 import { CodeBlock, HIGHLIGHT_CACHE_MAX, HIGHLIGHT_CACHE_MAX_CHARS, HIGHLIGHT_MAX_CHARS } from "./CodeBlock";
 import { parseFenceInfo } from "@/lib/code-block";
 import { markdownImageName, markdownImageOpenUrl } from "@/lib/markdown-image";
@@ -554,7 +553,7 @@ describe("#Title thread links in markdown", () => {
 
   it("links a known title in prose as a button that opens the thread", () => {
     const markup = render("I opened #QA PR 245 for the review.");
-    expect(markup).toContain('<button type="button" data-thread-link="qa-245"');
+    expect(markup).toContain('data-thread-link="qa-245"');
     expect(markup).toContain('title="Open #QA PR 245"');
     expect(markup).toContain(">#QA PR 245</button>");
     expect(markup).not.toContain('data-thread-link="short"');
@@ -575,7 +574,7 @@ describe("#Title thread links in markdown", () => {
 
   it("renders a sent canonical link as a chip that opens the thread", () => {
     const markup = render("done in [QA PR 245](tako://thread/qa-245?bot=scout) today");
-    expect(markup).toContain('<button type="button" data-thread-link="qa-245"');
+    expect(markup).toContain('data-thread-link="qa-245"');
     expect(markup).toContain(">QA PR 245</button>");
     expect(markup).not.toContain('href="tako://');
   });
@@ -721,7 +720,7 @@ describe("ChatMarkdown attachments", () => {
     }));
     for (const text of ["[Proposal.docx](</Users/priya/Hollow Oak/Proposal.docx>)", "[Proposal.docx](</Users/priya/Hollow Oak/Proposal.docx)"]) {
       const html = render(text);
-      expect(html).toMatch(/<button type="button" title="Save a copy"[^>]*>Proposal\.docx</);
+      expect(html).toMatch(/title="Save a copy"[^>]*>Proposal\.docx</);
       expect(html).not.toContain("/Users/priya");
     }
     expect(render("Keep a < b and [x](<y")).toContain("Keep a &lt; b and [x](&lt;y");

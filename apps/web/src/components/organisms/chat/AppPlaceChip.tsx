@@ -4,6 +4,7 @@ import { t } from "@/lib/i18n";
 import { openPlace } from "@/lib/open-settings";
 import { phoneApp } from "@/lib/store-app";
 import { StoreRefContext } from "@/state/store-ref-context";
+import { Pressable } from "@/components/atoms/Pressable";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { useThreadRefs } from "./ThreadRefs";
 
@@ -15,9 +16,9 @@ export function AppPlaceChip({ place, otherBotId, threadId }: { place: AppPlace;
   const words = pathInWords(place, phoneApp() ? place.phonePath ?? place.path : place.path, t, name);
   if (phoneApp() || !store || (place.target.kind === "bot" && !owner)) return <span className="font-medium">{words}</span>;
   return (
-    <button type="button" data-place={place.id} className="mention-highlight mention-chip place-chip" onClick={() => openPlace(place, owner ?? "", store.dispatch)}>
+    <Pressable data-place={place.id} className="mention-highlight mention-chip place-chip" onClick={() => openPlace(place, owner ?? "", store.dispatch)}>
       <Icon name={place.icon} size={16} />
       <span>{words}</span>
-    </button>
+    </Pressable>
   );
 }

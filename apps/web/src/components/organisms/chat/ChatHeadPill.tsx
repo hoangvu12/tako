@@ -1,5 +1,5 @@
 import { Ellipsis } from "@/icons";
-import { Fragment, useRef, useState, type ComponentProps, type MouseEvent } from "react";
+import { Fragment, memo, useRef, useState, type ComponentProps } from "react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -8,6 +8,7 @@ import { usePhoneLayout } from "@/lib/use-media-query";
 import { threadPathAbove, type ThreadAncestor } from "@/lib/child-threads";
 import { botOpensTo, openThread, useStore, type Bot } from "@/state/store";
 import { awayFromMainThread } from "@/state/thread-navigation";
+import { Pressable } from "@/components/atoms/Pressable";
 import { BotAvatar } from "@/components/atoms/Avatar";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { RIGHT_SIDE_ID } from "@/components/organisms/right-side/side-panel";
@@ -18,56 +19,57 @@ import { ConversationSwitcher } from "./ConversationSwitcher";
 
 export const HEAD_COLUMNS = "grid grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(max-content,1fr)]";
 
-const CHAT_HEAD_PILL = "chat-head-pill group relative isolate flex min-w-0 max-w-full items-center gap-2 rounded-full border-[0.5px] border-transparent bg-composer py-[7.5px] pl-[7.5px] pr-[13.5px] text-ink shadow-(--shadow-float) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:rounded-[inherit] before:bg-ink/[0.035] before:opacity-0 before:content-[''] hover:before:opacity-100 focus-visible:before:opacity-100";
+const CHAT_HEAD_PILL = "chat-head-pill group relative isolate flex min-w-0 max-w-full items-center gap-2 rounded-full border-[0.5px] border-transparent bg-composer py-[7.5px] pl-[7.5px] pr-[13.5px] text-ink shadow-(--shadow-float) before:-z-10";
 
 interface ChatHeadPillProps {
-  bot?: Bot;
-  avatar?: Pick<ComponentProps<typeof BotAvatar>, "state" | "motion" | "motionKey" | "animated">;
-  onToggle: (event: MouseEvent<HTMLButtonElement>) => void;
+  bot: Bot;
+  avatar: Pick<ComponentProps<typeof BotAvatar>, "state" | "motion" | "motionKey" | "animated">;
 }
 
-export function ChatHeadPill({ bot, avatar, onToggle }: ChatHeadPillProps) {
+const PillFace = memo(function PillFace({ bot, state, motion, motionKey, animated }: { bot: Bot } & ChatHeadPillProps["avatar"]) {
+  return <span className="relative flex shrink-0"><BotAvatar bot={bot} size={24} state={state} motion={motion} motionKey={motionKey} animated={animated} /><UnseenLearningsDot bot={bot} className="ring-composer" /></span>;
+});
+
+export function ChatHeadPill({ bot, avatar }: ChatHeadPillProps) {
   const { state } = useStore();
-  const panel = useBotPanel();
-  const open = panel.shown;
-  const shown = bot?.tasks?.find((task) => task.threadId === bot.threadId);
+  const { shown: open, toggle } = useBotPanel();
+  const shown = bot.tasks?.find((task) => task.threadId === bot.threadId);
   const title = shown?.title;
-  const conversation = !bot ? null : !awayFromMainThread(bot) || shown?.openedBy?.kind === "work" ? null
+  const conversation = !awayFromMainThread(bot) || shown?.openedBy?.kind === "work" ? null
     : conversationLabel({ main: false, title: title ?? "" });
-  const label = t("chat.openProfileAria", { name: bot?.name ?? "" });
-  const conversations = bot ? botConversations(bot) : [];
-  const ancestors = bot ? threadPathAbove(state.bots, bot.threadId) : [];
-  const namesConversation = bot && (conversations.length > 1 || ancestors.length > 0);
+  const label = t("chat.openProfileAria", { name: bot.name });
+  const conversations = botConversations(bot);
+  const ancestors = threadPathAbove(state.bots, bot.threadId);
+  const namesConversation = conversations.length > 1 || ancestors.length > 0;
   if (namesConversation) {
     const current = conversations.find((entry) => entry.current);
     const crumb = conversation ?? (ancestors.length > 0 ? conversationLabel({ main: false, title: title ?? "" }) : conversationLabel(current ?? { main: true, title: "" }));
-    return <ChatHeadPathPill bot={bot} avatar={avatar} open={open} label={conversation ? `${label}, ${crumb}` : label} crumb={crumb} ancestors={ancestors} onToggle={onToggle} />;
+    return <ChatHeadPathPill bot={bot} avatar={avatar} open={open} label={conversation ? `${label}, ${crumb}` : label} crumb={crumb} ancestors={ancestors} onToggle={toggle} />;
   }
   return (
-    <button
-      type="button"
+    <Pressable
       data-chathead-pill
-      data-tour={bot ? "bot-pill" : undefined}
-      onClick={onToggle}
+      data-tour="bot-pill"
+      onClick={toggle}
       aria-label={conversation ? `${label}, ${conversation}` : label}
       aria-expanded={open}
-      aria-controls={open && bot ? RIGHT_SIDE_ID : undefined}
+      aria-controls={open ? RIGHT_SIDE_ID : undefined}
       className={CHAT_HEAD_PILL}
     >
-      {bot && <span className="relative flex shrink-0"><BotAvatar bot={bot} size={24} {...avatar} /><UnseenLearningsDot bot={bot} className="ring-composer" /></span>}
-      <span dir="auto" className="min-w-0 truncate text-[14px] font-medium leading-5">{bot?.name}</span>
+      <PillFace bot={bot} {...avatar} />
+      <span dir="auto" className="min-w-0 truncate text-body font-medium leading-5">{bot.name}</span>
       {conversation && (
         <>
           <Icon name="chevron-right" size={12} className="shrink-0 text-ink/[0.56]" />
-          <span data-chathead-conversation dir="auto" className="min-w-0 max-w-[180px] truncate text-[14px] font-medium leading-5 text-ink-secondary">{conversation}</span>
+          <span data-chathead-conversation dir="auto" className="min-w-0 max-w-[180px] truncate text-body font-medium leading-5 text-ink-secondary">{conversation}</span>
         </>
       )}
-    </button>
+    </Pressable>
   );
 }
 
 const GROUP = "chat-head-group relative flex min-w-0 max-w-full items-center rounded-full border-[0.5px] border-transparent bg-composer text-ink shadow-(--shadow-float)";
-const HALF = "chat-head-pill group relative isolate flex min-w-0 items-center gap-2 rounded-full py-[7.5px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
+const HALF = "chat-head-pill group relative isolate flex min-w-0 items-center gap-2 rounded-full py-[7.5px]";
 const SEPARATOR = <Icon name="chevron-right" size={12} className="pointer-events-none shrink-0 text-ink/[0.56]" />;
 
 const levelName = (level: ThreadAncestor) => {
@@ -82,7 +84,7 @@ function ChatHeadPathPill({ bot, avatar, open, label, crumb, ancestors, onToggle
   label: string;
   crumb: string;
   ancestors: ThreadAncestor[];
-  onToggle: ChatHeadPillProps["onToggle"];
+  onToggle: () => void;
 }) {
   const { state, dispatch } = useStore();
   const [switching, setSwitching] = useState(false);
@@ -98,8 +100,7 @@ function ChatHeadPathPill({ bot, avatar, open, label, crumb, ancestors, onToggle
   return (
     <>
       <div ref={group} className={GROUP} data-chathead-group="">
-        <button
-          type="button"
+        <Pressable
           data-chathead-pill
           data-tour="bot-pill"
           onClick={onToggle}
@@ -108,9 +109,9 @@ function ChatHeadPathPill({ bot, avatar, open, label, crumb, ancestors, onToggle
           aria-controls={open ? RIGHT_SIDE_ID : undefined}
           className={cn(HALF, "shrink-0 pl-[7.5px] pr-2")}
         >
-          <span className="relative flex shrink-0"><BotAvatar bot={bot} size={24} {...avatar} /><UnseenLearningsDot bot={bot} className="ring-composer" /></span>
-          <span dir="auto" className="min-w-0 max-w-[160px] truncate text-[14px] font-medium leading-5">{bot.name}</span>
-        </button>
+          <PillFace bot={bot} {...avatar} />
+          <span dir="auto" className="min-w-0 max-w-[160px] truncate text-body font-medium leading-5">{bot.name}</span>
+        </Pressable>
         {folded.length > 0 && (
           <>
             {SEPARATOR}
@@ -134,22 +135,20 @@ function ChatHeadPathPill({ bot, avatar, open, label, crumb, ancestors, onToggle
         {shown.map((level) => (
           <Fragment key={level.address.threadId}>
             {SEPARATOR}
-            <button
-              type="button"
+            <Pressable
               data-chathead-ancestor={level.address.threadId}
               onClick={() => openThread(dispatch, level.address, state)}
               title={levelName(level)}
               aria-label={t("chat.openThread", { title: levelName(level) })}
               className={cn(HALF, "px-2")}
             >
-              <span dir="auto" className="min-w-0 max-w-[160px] truncate text-[14px] leading-5 text-ink-secondary">{levelName(level)}</span>
-            </button>
+              <span dir="auto" className="min-w-0 max-w-[160px] truncate text-body leading-5 text-ink-secondary">{levelName(level)}</span>
+            </Pressable>
           </Fragment>
         ))}
         {SEPARATOR}
-        <button
+        <Pressable
           ref={crumbButton}
-          type="button"
           data-chathead-crumb
           onClick={() => setSwitching(!switching)}
           title={crumb}
@@ -164,8 +163,8 @@ function ChatHeadPathPill({ bot, avatar, open, label, crumb, ancestors, onToggle
               {SEPARATOR}
             </>
           )}
-          <span data-chathead-conversation dir="auto" className={cn("min-w-0 max-w-[240px] truncate text-[14px] font-medium leading-5", ancestors.length > 0 ? "text-ink" : "text-ink-secondary")}>{crumb}</span>
-        </button>
+          <span data-chathead-conversation dir="auto" className={cn("min-w-0 max-w-[240px] truncate text-body font-medium leading-5", ancestors.length > 0 ? "text-ink" : "text-ink-secondary")}>{crumb}</span>
+        </Pressable>
       </div>
       <ConversationSwitcher bot={bot} open={switching} onClose={closeSwitcher} anchor={group} />
     </>
