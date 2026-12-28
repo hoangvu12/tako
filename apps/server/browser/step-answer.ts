@@ -1,5 +1,6 @@
 import { clip } from "../host/text-clip.ts";
 import { sanitizeUrl } from "../browser-tool-shape.ts";
+import { snapshotLines } from "./snapshot-line.ts";
 import { PAGE_AFTER, PAGE_BEFORE, type NewControl, type PageAfter, type PageBefore, type PageChanges, type PendingRequest, type WatchAsk } from "./page-watch.ts";
 
 export const STEP_ANSWER_MS = 1_200;
@@ -99,18 +100,8 @@ function changesText({ appeared, gone, changed, states }: PageChanges): string {
   ].filter(Boolean).join(" ");
 }
 
-const SNAPSHOT_LINE = /^\s*- ([^\s"[\]]+)(?: "((?:[^"\\]|\\.)*)")?.*\[ref=(e\d+)\]/u;
-
-function refsIn(snapshot: string): Array<{ role: string; name: string; ref: string }> {
-  return snapshot.split("\n").flatMap((line) => {
-    const [, role, name = "", ref] = SNAPSHOT_LINE.exec(line) ?? [];
-    if (!role || !ref) return [];
-    try { return [{ role, name: String(JSON.parse(`"${name}"`)), ref }]; } catch { return [{ role, name, ref }]; }
-  });
-}
-
 export function controlLines(controls: readonly NewControl[], snapshot: string): string[] {
-  const refs = refsIn(snapshot);
+  const refs = snapshotLines(snapshot).filter(({ ref }) => ref);
   const lines = controls.slice(0, CONTROLS).map(({ role, name, place, sameName }) => {
     const same = refs.filter((one) => one.role === role && one.name.replace(/\s+/gu, " ").trim() === name);
     return `- ${role} ${JSON.stringify(name)}${same.length === sameName ? ` [ref=${same[place]!.ref}]` : ""}`;

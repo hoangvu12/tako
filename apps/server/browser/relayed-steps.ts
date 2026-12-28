@@ -48,6 +48,7 @@ export async function controlByRelay(args: Args, browser: RelayedBrowser): Promi
   return runControlStep(args, {
     page: pageAsker(evaluate),
     command: async (asked) => { await command(asked); },
+    wordsOf: async (selector) => String((await command({ action: "gettext", selector }))?.text ?? ""),
     tool: async (name, given) => {
       const answer = await engine(name, given, Math.max(1, remainingMs())) as { isError?: boolean };
       return { isError: answer.isError === true && !(name === "agent_browser_open" && openStillShowing(answer)), text: firstText(answer) };

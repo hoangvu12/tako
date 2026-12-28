@@ -6,6 +6,7 @@
 // the same place among those, when the page has exactly as many of them as before.
 
 import { RefusedCall } from "../browser-refusals.ts";
+import { snapshotLines } from "./snapshot-line.ts";
 
 type Refs = Map<string, { role: string; name: string }>;
 
@@ -18,7 +19,6 @@ interface Shot {
 export type SnapshotRpc = (args: Record<string, unknown>) => Promise<unknown>;
 
 const REF = /^\s*(?:@|ref=)?(e\d+)\s*$/u;
-const LINE = /^\s*- ([^\s"[\]]+)(?: "((?:[^"\\]|\\.)*)")?.*\[ref=(e\d+)\]/u;
 const RESETS = new Set(["agent_browser_back", "agent_browser_forward", "agent_browser_reload", "agent_browser_tab_new",
   "agent_browser_tab_switch", "agent_browser_tab_close", "agent_browser_close"]);
 
@@ -44,13 +44,7 @@ export function refsOf(result: unknown): Refs | null {
     for (const part of Array.isArray(content) ? content : []) {
       const text = record(part)?.type === "text" ? record(part)?.text : undefined;
       if (typeof text !== "string") continue;
-      for (const line of text.split("\n")) {
-        const item = LINE.exec(line);
-        if (!item) continue;
-        let name = item[2] ?? "";
-        try { name = JSON.parse(`"${name}"`) as string; } catch {}
-        refs.set(item[3]!, { role: item[1]!, name });
-      }
+      for (const { role, name, ref } of snapshotLines(text)) if (ref) refs.set(ref, { role, name });
     }
   }
   const order = (ref: string) => Number(ref.slice(1));

@@ -1,5 +1,6 @@
 import { readableName } from "../../../packages/shared/commit-words.ts";
 import { needsPageSelector, PICK_ATTRIBUTE, plainXpath, refSelector, RESOLVE_IN_PAGE } from "./agent-browser-args.ts";
+import { snapshotLines } from "./snapshot-line.ts";
 
 type Args = Record<string, unknown>;
 
@@ -15,12 +16,8 @@ const USES = [["types", TYPES], ["ticks", TICKS], ["opens", OPENS]] as const;
 
 export const useOfRole = (role: string): ControlUse => USES.find(([, roles]) => roles.has(role.toLowerCase()))?.[0] ?? "presses";
 
-const LINE_WITH_REF = /^[ \t]*-[ \t]+([^\s"[\]]+)(?:[^"\n[]*"((?:[^"\\\n]|\\.)*)")?[^\n]*?\[ref=(e\d+)\]/gmu;
-
 export function controlsIn(snapshot: string): Map<string, Control> {
-  const controls = new Map<string, Control>();
-  for (const [, role, name = "", ref] of snapshot.matchAll(LINE_WITH_REF)) controls.set(ref!, { use: useOfRole(role!), name: readableName(name.replace(/\\"/gu, "\"")) });
-  return controls;
+  return new Map(snapshotLines(snapshot).flatMap(({ role, name, ref }) => ref ? [[ref, { use: useOfRole(role), name: readableName(name) }] as const] : []));
 }
 
 const IN_PAGE = String.raw`((place) => {

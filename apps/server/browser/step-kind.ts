@@ -5,12 +5,13 @@ import { CHECKOUT_PAGE, finishesPurchase, linkFinishesPurchase, namesPurchase } 
 import { agentBrowserArguments } from "./agent-browser-args.ts";
 import { stepAction } from "./agent-browser-batch.ts";
 import type { BatchStepOf } from "./batch.ts";
+import { asToolResult } from "../browser-runtime-results.ts";
+import { BROWSER_CONTROL_TOOL, controlAnswer, type ControlStep } from "./control-step.ts";
 import { controlIn, controlScript, controlsIn, targetOf, type Control, type ControlPlace } from "./page-control.ts";
 import { onlyReads } from "./reading-script.ts";
 import { isEnter, isOneCharacter, keyCommits } from "../permissions/keys.ts";
 import { withoutTypedSecrets } from "../permissions/typed-passwords.ts";
 import { TypedWords } from "../permissions/typed-words.ts";
-import { recordsBody } from "../records-block.ts";
 import { NEW_CONTROLS } from "./step-answer.ts";
 
 type Args = Record<string, unknown>;
@@ -211,19 +212,19 @@ const RENUMBERS_REFS: ReadonlySet<string> = new Set([...GOES_TO_ANOTHER_PAGE, "a
 async function withControlsFromThePage(calls: Call[], controls: ReadonlyMap<string, Control>, callBrowserTool: CallBrowserTool): Promise<Call[]> {
   const controlAt = async (place: ControlPlace) =>
     controlIn(resultText(await callBrowserTool("agent_browser_eval", { script: controlScript(place), timeoutMs: 3_000 }).catch(() => null)));
-  const nameNow = async (selector: unknown) =>
-    readableName(recordsBody(resultText(await callBrowserTool("agent_browser_get_text", { selector }).catch(() => null)))).slice(0, 200);
+  const nameNow = async (ref: string) =>
+    readableName(controlAnswer(asToolResult(await callBrowserTool(BROWSER_CONTROL_TOOL, { do: "words", selector: `@${ref}` } satisfies ControlStep).catch(() => null))).answer?.words ?? "").slice(0, 200);
   const read: Call[] = [];
   let samePage = true, sameRefs = true;
   for (const call of calls) {
     if (call.control) { read.push(call); continue; }
     const target = READS_ITS_CONTROL.has(call.name) ? targetOf(call.name === "agent_browser_click" ? call.args : { selector: call.args.selector }) : null;
-    const known = target && "ref" in target ? knownControl(call, controls) : null;
+    const ref = target && "ref" in target ? target.ref : null, known = ref ? controls.get(ref) : null;
     let control: Control | null | undefined;
-    if (target && "ref" in target && !sameRefs) control = UNREAD;
+    if (ref && !sameRefs) control = UNREAD;
     else if (samePage && target && "place" in target) control = await controlAt(target.place);
-    else if (known?.use === "presses" && known.name && !buttonCommits(known.name)) control = {
-      ...known, name: samePage ? await nameNow(call.args.selector) || known.name : known.name, pageLanguage: (await controlAt({ selector: "html" }))?.pageLanguage,
+    else if (ref && known?.use === "presses" && known.name && !buttonCommits(known.name)) control = {
+      ...known, name: samePage ? await nameNow(ref) || known.name : known.name, pageLanguage: (await controlAt({ selector: "html" }))?.pageLanguage,
     };
     else if (calls.length === 1 && call.name === "agent_browser_press" && isOneCharacter(String(call.args.key))) control = await controlAt({ focused: true });
     read.push(control === undefined ? call : { ...call, control });

@@ -97,9 +97,9 @@ describe("a press in the browser", () => {
       stopped: async (_turn, { kind, button, page }) => { asked.push({ kind, button, page }); return answer; },
       browserIntegration: async () => ({ profile: "", session, spec: { command: "", args: [], env: {} }, integration: { command: "", args: [], env: {} } }),
       browserToolCall: gatedAgentRpc({ agentRpc: async (_session, _spec, _method, params) => {
-        const { name, arguments: args } = params as { name: string; arguments: { ref?: string } };
-        if (!["agent_browser_get_url", "agent_browser_get_text", "agent_browser_eval"].includes(name)) reached.push(`${name.replace("agent_browser_", "")}${args.ref ? ` ${args.ref}` : ""}`);
-        return { content: [{ type: "text", text: name === "agent_browser_snapshot" ? SNAPSHOT : name === "agent_browser_get_url" ? address : name === "agent_browser_get_text" ? "" : "done" }], ...(args.ref === "e2" && reached.filter((step) => step === "click e2").length === 1 ? { isError: true } : {}) };
+        const { name, arguments: args } = params as { name: string; arguments: { ref?: string; do?: string } };
+        if (!["agent_browser_get_url", "agent_browser_eval"].includes(name) && args.do !== "words") reached.push(`${name.replace("agent_browser_", "")}${args.ref ? ` ${args.ref}` : ""}`);
+        return { content: [{ type: "text", text: name === "agent_browser_snapshot" ? SNAPSHOT : name === "agent_browser_get_url" ? address : args.do === "words" ? "" : "done" }], ...(args.ref === "e2" && reached.filter((step) => step === "click e2").length === 1 ? { isError: true } : {}) };
       } }),
       browserChat: { used() {}, screenshot() {} } as unknown as BrowserCallDeps<BrowserTurn>["browserChat"],
       noteVpsTurnActivity() {},

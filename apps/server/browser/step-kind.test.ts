@@ -1,7 +1,7 @@
 import { Window } from "happy-dom";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { recordsText } from "../records-block.ts";
+import { controlResult } from "./control-step.ts";
 import { BrowserPages, type StepKind } from "./step-kind.ts";
 
 const open: Window[] = [];
@@ -16,7 +16,7 @@ function onPage(url: string, body = "", snapshot = "") {
   pages.observe("s", { content: [{ type: "text", text: snapshot }] });
   const text = (answer: unknown) => ({ content: [{ type: "text", text: String(answer) }] });
   const sort = (tool: string, args: object = {}) => pages.sort("s", `agent_browser_${tool}`, args, async (name, given) =>
-    text(name === "agent_browser_get_url" ? window.location.href : name === "agent_browser_get_text" ? recordsText("the page", window.document.querySelector(`[data-ref="${String(given.selector)}"]`)?.textContent ?? "") : JSON.stringify(window.eval(String(given.script)))));
+    name === "agent_browser_control" ? controlResult({ words: window.document.querySelector(`[data-ref="${String(given.selector)}"]`)?.textContent ?? "" }) : text(name === "agent_browser_get_url" ? window.location.href : JSON.stringify(window.eval(String(given.script)))));
   return { window, sort, kind: async (tool: string, args: object = {}): Promise<StepKind> => (await sort(tool, args)).kind };
 }
 
@@ -79,6 +79,20 @@ describe("a step in the browser", () => {
     const { sort } = onPage(MAIL, '<button data-ref="@e1">Send</button><button data-ref="@e2">⋮</button>', '- button "Show more" [ref=e1]\n- button "Options" [ref=e2]');
     expect(await sort("click", { ref: "e1" })).toMatchObject({ kind: "browser-commit", button: "Send" });
     expect(await sort("click", { ref: "e2" })).toMatchObject({ kind: "browser-move", button: "Options" });
+  });
+
+  it("knows a control by its name in every state the page can give it", async () => {
+    const { sort } = onPage(MAIL, "", [
+      '- heading "Team" [level=2, ref=e1]', '- checkbox "Newest first" [checked=mixed, ref=e2]', '- button "Team size" [expanded=false, ref=e3]', '- tab "Members" [selected, ref=e4]', '- button "Next" [disabled, ref=e5]',
+      '- textbox "Company" [required, ref=e6]: see [ref=e9]', '- combobox "Country" [expanded=true, disabled, required, ref=e7]', '- link "Help" [ref=e8, url=https://mail.example/help]',
+      String.raw`- button "Say \"hi\" [ref=e1] \\ now" [expanded=false, ref=e10] clickable [cursor:pointer]`, "- button [expanded=false, ref=e11]",
+    ].join("\n"));
+    const known = [];
+    for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 10, 11]) known.push(await sort("click", { ref: `e${n}` }));
+    expect(known.map(({ kind, button }) => [kind, button])).toEqual([
+      ["browser-move", "Team"], ["browser-move", "Newest first"], ["browser-move", "Team size"], ["browser-move", "Members"], ["browser-move", "Next"], ["browser-move", undefined], ["browser-move", undefined], ["browser-move", "Help"],
+      ["browser-move", String.raw`Say "hi" [ref=e1] \ now`], ["browser-commit", undefined],
+    ]);
   });
 
   it("commits for a button in a language its words don't cover, and not for a link to a page", async () => {

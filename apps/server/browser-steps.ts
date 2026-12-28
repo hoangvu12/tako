@@ -13,6 +13,7 @@ import { RelayPorts, RelayTimeout, relay, relayPorts, relayTarget, type RelayTar
 import type { BrowserSpawnSpec } from "./browser-runtime.ts";
 import { sanitizeUrl, scrubBrowserResult } from "./browser-tool-shape.ts";
 import { browserEgress } from "./browser/egress/registry.ts";
+import { snapshotLines } from "./browser/snapshot-line.ts";
 
 export interface StepContext {
   botId: string;
@@ -214,16 +215,10 @@ export class RefIndex {
     this.refs.clear();
     const frames: number[] = [];
     for (const text of texts) {
-      for (const line of text.split("\n")) {
-        const item = /^(\s*)- ([^\s"[\]]+)(?: "((?:[^"\\]|\\.)*)")?/u.exec(line);
-        if (!item) continue;
-        const indent = item[1]!.length;
+      for (const { indent, role, name, ref } of snapshotLines(text)) {
         while (frames.length && frames.at(-1)! >= indent) frames.pop();
-        const ref = /\[ref=(e\d+)\]/u.exec(line)?.[1];
-        let name = item[3] ?? "";
-        try { name = JSON.parse(`"${name}"`) as string; } catch {}
-        if (ref) this.refs.set(ref, { role: item[2]!, name, inFrame: frames.length > 0 });
-        if (item[2]!.toLowerCase() === "iframe") frames.push(indent);
+        if (ref) this.refs.set(ref, { role, name, inFrame: frames.length > 0 });
+        if (role.toLowerCase() === "iframe") frames.push(indent);
       }
     }
     for (const [ref, value] of Object.entries(record(refs) ?? {})) {

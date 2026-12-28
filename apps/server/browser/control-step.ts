@@ -20,6 +20,7 @@ const DIALOG = { dialog: z.literal("accept").optional(), promptText: TEXT.option
 const STEP = z.discriminatedUnion("do", [
   z.object({ do: z.literal("scene") }),
   z.object({ do: z.literal("nameless") }),
+  z.object({ do: z.literal("words"), selector: TEXT }),
   z.object({ do: z.literal("find"), wanted: WANTED, waitMs: WAIT, knownQuestion: TEXT.nullable() }),
   z.object({ do: z.literal("wait"), text: TEXT, waitMs: WAIT }),
   z.object({ do: z.literal("read"), near: TEXT.optional() }),
@@ -35,7 +36,7 @@ export const isThing = (at: Thing | z.output<typeof PLACE>): at is Thing => "num
 
 const ACTED = z.object({ isKnown: z.boolean(), said: TEXT.optional(), now: TEXT.optional() });
 const ANSWER = z.object({
-  scene: SCENE, found: z.object({ found: FOUND, question: TEXT.nullable(), isBusy: z.boolean() }), shows: z.object({ shows: z.boolean(), isBusy: z.boolean() }), read: z.object({ text: TEXT.nullable() }), nameless: NAMELESS, acted: ACTED,
+  scene: SCENE, found: z.object({ found: FOUND, question: TEXT.nullable(), isBusy: z.boolean() }), shows: z.object({ shows: z.boolean(), isBusy: z.boolean() }), read: z.object({ text: TEXT.nullable() }), nameless: NAMELESS, words: TEXT, acted: ACTED,
 }).partial();
 export type Acted = z.infer<typeof ACTED>;
 export type ControlAnswer = z.infer<typeof ANSWER>;
@@ -65,7 +66,7 @@ export function knownCall(name: string, args: Record<string, unknown>): ToolCall
   return step ? callOfStep(step) : { name, args };
 }
 
-export const looksOnly = (args: Record<string, unknown>): boolean => ["scene", "nameless", "find", "wait", "read"].includes(String(args.do));
+export const looksOnly = (args: Record<string, unknown>): boolean => ["scene", "nameless", "words", "find", "wait", "read"].includes(String(args.do));
 
 const MARK = "tako-control";
 export function controlAnswer(result: { content?: Array<{ type: string; text?: string }> }): { answer: ControlAnswer | null; notes: string[] } {
@@ -82,6 +83,7 @@ export function controlAnswer(result: { content?: Array<{ type: string; text?: s
 export interface ControlBrowser {
   page: AskPage;
   command(command: Record<string, unknown>): Promise<void>;
+  wordsOf(selector: string): Promise<string>;
   tool(name: string, args: Record<string, unknown>): Promise<{ isError?: boolean; text: string }>;
   before(): Promise<PageBefore | null>;
   after(tool: string): Promise<StepOutcome>;
@@ -182,6 +184,7 @@ async function run(step: z.output<typeof STEP>, browser: ControlBrowser): Promis
   switch (step.do) {
     case "scene": return { scene: await browser.page("scene") };
     case "nameless": return { nameless: await browser.page("nameless") };
+    case "words": return { words: await browser.wordsOf(step.selector) };
     case "find": {
       const look = async () => ({ found: await browser.page("find", step.wanted), question: await browser.page("question") });
       const seen = await until(look, ({ found, question }) => enough(found) || isNewQuestion(question, step.knownQuestion), step.waitMs, browser);

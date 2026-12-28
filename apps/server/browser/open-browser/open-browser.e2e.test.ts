@@ -49,6 +49,8 @@ const stuckPasswordLength: Record<string, number> = {};
 const caught: string[] = [];
 const moves: Array<{ to: string; inside?: true }> = [];
 let slowPageAsked = false;
+const secondAiLog = () => join(scratch, "second-ai.jsonl");
+const secondAiWasAsked = () => existsSync(secondAiLog()) ? readFileSync(secondAiLog(), "utf8").split("\n").filter((line) => line.includes("neverAskRules")) : [];
 const addresses = () => join(desk.dataDir, "browser-extension", "addresses");
 
 const GOES_WHERE_THE_SITE_SAYS = `<script>setInterval(async () => {
@@ -59,6 +61,9 @@ const GOES_WHERE_THE_SITE_SAYS = `<script>setInterval(async () => {
 const PAGES: Record<string, string> = {
   "/kettle": `<!doctype html><title>Kettle</title><h1>Kettle</h1>${GOES_WHERE_THE_SITE_SAYS}`,
   "/checkout": `<!doctype html><title>Your order</title><button>Pay</button>${GOES_WHERE_THE_SITE_SAYS}`,
+  "/team": `<!doctype html><html lang=en><title>Team</title><p>We keep an eye on suspicious activity.</p>
+    <button>Continue with Google</button><button aria-expanded=false>Team size</button><button aria-expanded=true>Show "all" [beta]</button><button aria-expanded=false>Publish</button>
+    <script>const pressed = []; onclick = ({ target }) => { pressed.push(target.textContent); document.title = pressed.join(", "); };</script>`,
   "/person": "<!doctype html><title>The person's own tab</title><h1>Mine</h1>",
   "/form": `<!doctype html><title>Form</title><form method=post enctype=multipart/form-data action=/send>
     <label>Name <input name=name></label><label>City <select name=city><option>Lima</option><option>Huế</option></select></label>
@@ -215,7 +220,7 @@ describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_0
       env: { ...checkerSaysYes(scratch), XDG_RUNTIME_DIR: scratch, TAKO_TEST_DESKTOP_COMPUTER_USE: "1", TAKO_AGENT_DESKTOP_PATH: join(TESTING, "fake-agent-desktop.ts"), ...(engine.kind === "ready" ? { TAKO_AGENT_BROWSER_PATH: engine.binaryPath } : {}) },
       instances: { claude: {
         driver: "claudeAgent", displayName: "Fixture", config: { cli: join(TESTING, "fake-claude-cli.ts") },
-        environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_DUMP_DIR: scratch, FAKE_CLAUDE_SLOW_FINISH_GATE: join(scratch, "finish"), FAKE_CLAUDE_VERSION: "2.1.296", FAKE_CLAUDE_TEXT_ROUTES: join(scratch, "second-ai.json") },
+        environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_DUMP_DIR: scratch, FAKE_CLAUDE_SLOW_FINISH_GATE: join(scratch, "finish"), FAKE_CLAUDE_VERSION: "2.1.296", FAKE_CLAUDE_TEXT_ROUTES: join(scratch, "second-ai.json"), FAKE_CLAUDE_TEXT_LOG: secondAiLog() },
       } },
     });
     [home, desk] = linked.servers as [LinkedServer, LinkedServer];
@@ -485,6 +490,22 @@ describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_0
     await soon(async () => (await tabs()).some(({ url }) => url === failedPage)).toEqual(true);
     expect(await pressEnterOnScreen(), "an error page after a checkout").toEqual(refused);
     expect((await tabs()).filter(({ attached }) => attached)).toEqual([]);
+    await end();
+  });
+
+  it("asks the second AI about a button by the button's own words, whatever its state and whatever Tako says about the page", async () => {
+    const bot = await botOnDesk("Kim");
+    const { use, end } = await startTurn(bot, "Set up the team");
+    await afterTheYes(bot, use("open", { url: `${origin}/team` }));
+    const { text: page } = await use("snapshot");
+    expect(page).toContain("Bot check: blocked");
+    const refOf = (name: string) => /ref=(e\d+)/u.exec(page.split("\n").find((line) => line.includes(`button ${JSON.stringify(name)}`))!)![1];
+    const before = secondAiWasAsked().length;
+    for (const name of ["Continue with Google", "Team size", 'Show "all" [beta]']) expect(await use("click", { selector: `@${refOf(name)}` })).toMatchObject({ failed: false });
+    expect(secondAiWasAsked().slice(before)).toEqual([]);
+    expect(await use("click", { selector: `@${refOf("Publish")}` })).toMatchObject({ failed: false });
+    expect(secondAiWasAsked().slice(before)).toEqual([expect.stringContaining("Publish")]);
+    expect((await use("eval", { script: "pressed.length" })).text).toContain("4");
     await end();
   });
 
