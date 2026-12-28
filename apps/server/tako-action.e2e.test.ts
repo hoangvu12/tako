@@ -79,6 +79,8 @@ describe("tako_action", () => {
     const [refused] = await takoBotTurn("T54-REMOVED", [{ tool: "tako_action", arguments: { action: "to-do.add", input: { name: "Newsletter offer" } }, expectError: true }]);
     expect(refused).toContain(id);
     expect((await api(serverA, "GET", "/api/to-do")).body.items).toEqual([]);
+    expect((await api(serverA, "GET", "/api/to-do/archive?q=offer%20newsletter")).body.items).toMatchObject([{ id }]);
+    expect((await api(serverA, "GET", "/api/to-do/archive?q=invoice")).body.items).toEqual([]);
     await takoBotTurn("T54-ASKED", [{ tool: "tako_action", arguments: { action: "to-do.change", input: { id, state: "to-do" } } }]);
     expect((await api(serverA, "GET", "/api/to-do")).body.items).toMatchObject([{ id, name: "Newsletter offer" }]);
   }, 120_000);

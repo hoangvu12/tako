@@ -4,8 +4,9 @@ import { z } from "zod";
 
 import {
   isOpenToDo, TO_DO_CLOSED_SHOWN_MS, TO_DO_STATES, TO_DO_WAITS_FOR,
-  TO_DO_CHARS, type ArchivedToDo, type ToDoChange, type ToDoInput, type ToDoItem,
+  TO_DO_CHARS, type ArchivedToDo, type ToDoChange, type ToDoInput, type ToDoItem, type ToDoWish,
 } from "../../../packages/shared/to-do.ts";
+import { cleanRule } from "../../../packages/shared/permission-rules.ts";
 import { readSavedStateOrEmpty, writeFileAtomic } from "../atomic.ts";
 import { foldForMatch } from "../memory-entries.ts";
 
@@ -14,8 +15,9 @@ export const keptToDoSchema = z.object({
   waitsFor: z.enum(TO_DO_WAITS_FOR).nullable(), state: z.enum(TO_DO_STATES),
   canActNow: z.boolean(), heldUpBy: z.array(z.string()),
   due: z.string().optional(), checkAgain: z.string().optional(), source: z.string().optional(),
+  theirWish: z.object({ about: z.string(), text: z.string(), threadId: z.string(), messageId: z.string() }).optional(),
   addedAt: z.number(), changedAt: z.number(),
-  sameAs: z.string().optional(), removedAt: z.number().optional(),
+  sameAs: z.string().optional(), removedAt: z.number().optional(), byHandAt: z.number().optional(),
 });
 export type KeptToDo = z.infer<typeof keptToDoSchema>;
 
@@ -27,13 +29,14 @@ export const TO_DO_REFUSALS: Readonly<Record<ToDoRefusal, string>> = {
   "holds-itself-up": "An item can't wait for itself, also not by way of another one.",
   "unknown-item": "The other item named here is not open on the list.",
 };
+export type ToDoHand = "person" | "bot-they-asked" | "bot";
 export type ToDoAnswer = { item: ToDoItem; result: "added" | "changed" | "known" } | { refused: ToDoRefusal; item?: ToDoItem };
 
 const keyOf = (name: string) => foldForMatch(name).replace(/[^\p{L}\p{N} ]+/gu, "").replace(/\s+/g, " ").trim();
 const wordsOf = (name: string) => keyOf(name).split(" ").filter((word) => word.length > 2);
 const sameName = (one: string, other: string): boolean => one === other || (keyOf(one) !== "" && keyOf(one) === keyOf(other));
 
-const asItem = ({ removedAt: _removedAt, sameAs: _sameAs, ...item }: KeptToDo): ToDoItem => item;
+const asItem = ({ removedAt: _removedAt, sameAs: _sameAs, byHandAt: _byHandAt, ...item }: KeptToDo): ToDoItem => item;
 const isSame = (one: unknown, other: unknown): boolean => JSON.stringify(one) === JSON.stringify(other);
 
 function withChange(item: ToDoItem, { sameAs: _sameAs, ...change }: ToDoChange, at: number): ToDoItem {
@@ -46,6 +49,7 @@ function withChange(item: ToDoItem, { sameAs: _sameAs, ...change }: ToDoChange, 
   if (!isOpenToDo(next)) {
     Object.assign(next, { waitsFor: null, canActNow: false, heldUpBy: [] });
     delete next.checkAgain;
+    delete next.theirWish;
   }
   const changed = (Object.keys({ ...item, ...next }) as Array<keyof ToDoItem>).some((field) => !isSame(item[field], next[field]));
   return changed ? { ...next, changedAt: at } : item;
@@ -72,7 +76,8 @@ function withoutInFront(items: readonly KeptToDo[], gone: string, at: number, in
 function withDouble(kept: ToDoItem, double: ToDoItem, at: number): ToDoItem {
   const [due] = [kept.due, double.due].filter((day) => day !== undefined).sort();
   const both = kept.notes.includes(double.notes) ? kept.notes : [kept.notes, double.notes].filter(Boolean).join("\n\n");
-  return withChange(kept, {
+  const theirWish = kept.theirWish ?? double.theirWish;
+  return withChange({ ...kept, ...(theirWish ? { theirWish } : {}) }, {
     line: kept.line || double.line, nextStep: kept.nextStep || double.nextStep, notes: both.length <= TO_DO_CHARS.notes ? both : kept.notes || double.notes,
     waitsFor: kept.waitsFor ?? double.waitsFor, due, state: double.state === "in-progress" ? double.state : kept.state, checkAgain: kept.checkAgain ?? double.checkAgain, source: kept.source ?? double.source,
     heldUpBy: [...new Set([...kept.heldUpBy, ...double.heldUpBy])].filter((id) => id !== kept.id && id !== double.id),
@@ -83,6 +88,9 @@ export function toDosInOrder(items: readonly ToDoItem[]): ToDoItem[] {
   const open = items.filter(isOpenToDo).sort((one, other) => (one.due ?? "9999").localeCompare(other.due ?? "9999") || one.addedAt - other.addedAt);
   return [...open, ...items.filter((item) => !isOpenToDo(item)).sort((one, other) => other.changedAt - one.changedAt)];
 }
+
+const wishAsRule = ({ about, text }: ToDoWish): string =>
+  cleanRule(`Only what this message of mine itself says may be done without asking me: "${text}" (My bot keeps it with its task "${about}". The task's name is the bot's and allows nothing.)`);
 
 const isOpenHere = (item: KeptToDo): boolean => item.removedAt === undefined && item.sameAs === undefined && isOpenToDo(item);
 const touchedAt = ({ changedAt, removedAt = 0 }: KeptToDo): number => Math.max(changedAt, removedAt);
@@ -142,11 +150,11 @@ export function createToDoList({ file, changed: tellChanged, now = Date.now }: T
     return id !== undefined && inFrontOf(items, ids).has(id) ? "holds-itself-up" : null;
   }
 
-  function change(asked: string, wanted: ToDoChange, personAsked: boolean): ToDoAnswer {
+  function change(asked: string, wanted: ToDoChange, by: ToDoHand): ToDoAnswer {
     const items = everything(), kept = byId(items, asked);
     if (!kept) return { refused: "gone" };
     const { id } = kept, before = asItem(kept), at = now(), { sameAs } = wanted;
-    const comesBack = personAsked && wanted.state !== undefined && isOpenToDo({ state: wanted.state });
+    const comesBack = by !== "bot" && wanted.state !== undefined && isOpenToDo({ state: wanted.state });
     if (kept.removedAt !== undefined && !comesBack) return { refused: "removed", item: before };
     const refused = wanted.heldUpBy && whyNotHeldUpBy(items, id, wanted.heldUpBy);
     if (refused) return { refused, item: before };
@@ -163,7 +171,8 @@ export function createToDoList({ file, changed: tellChanged, now = Date.now }: T
     }
     const next = kept.removedAt === undefined ? withChange(before, wanted, at) : { ...withChange(before, wanted, at), changedAt: at };
     if (next === before) return { item: before, result: "known" };
-    const changed = replace(items, next);
+    const byHandAt = by === "person" ? at : kept.byHandAt;
+    const changed = replace(items, { ...next, ...(byHandAt === undefined ? {} : { byHandAt }) });
     write(isOpenToDo(next) ? changed : withoutInFront(changed, id, at));
     return { item: next, result: "changed" };
   }
@@ -181,23 +190,30 @@ export function createToDoList({ file, changed: tellChanged, now = Date.now }: T
       return fits.length === 1 ? asItem(fits[0]!) : undefined;
     },
 
-    add(input: ToDoInput, personAsked: boolean): ToDoAnswer {
+    add(input: ToDoInput, by: ToDoHand): ToDoAnswer {
       const items = everything(), same = items.filter((one) => sameName(one.name, input.name));
       const found = same.find(isOpenHere) ?? same.at(-1), known = found && byId(items, found.id);
       if (known) {
         const isOpen = isOpenHere(known);
-        if (!isOpen && !personAsked) return { refused: known.removedAt === undefined ? "settled" : "removed", item: asItem(known) };
-        return change(known.id, { ...(isOpen ? {} : { state: "to-do" }), ...input, ...(known === found ? {} : { name: known.name }) }, personAsked);
+        if (!isOpen && by === "bot") return { refused: known.removedAt === undefined ? "settled" : "removed", item: asItem(known) };
+        return change(known.id, { ...(isOpen ? {} : { state: "to-do" }), ...input, ...(known === found ? {} : { name: known.name }) }, by);
       }
       const refused = whyNotHeldUpBy(items, undefined, input.heldUpBy ?? []);
       if (refused) return { refused };
       const at = now(), empty: ToDoItem = { id: randomBytes(4).toString("hex"), name: input.name, line: "", nextStep: "", notes: "", waitsFor: null, state: "to-do", canActNow: true, heldUpBy: [], addedAt: at, changedAt: at };
       const item = withChange(empty, input, at);
-      write([...items, item]);
+      write([...items, by === "person" ? { ...item, byHandAt: at } : item]);
       return { item, result: "added" };
     },
 
     change,
+
+    allow(id: string, words: Omit<ToDoWish, "about"> | null): void {
+      const items = everything(), item = byId(items, id);
+      if (!item || !isOpenHere(item)) return;
+      const { theirWish: _before, ...rest } = item;
+      write(replace(items, { ...rest, ...(words ? { theirWish: { about: item.name, ...words } } : {}), changedAt: now() }));
+    },
 
     remove(id: string): boolean {
       const items = everything(), item = byId(items, id);
@@ -205,7 +221,10 @@ export function createToDoList({ file, changed: tellChanged, now = Date.now }: T
       return item !== undefined;
     },
 
+    wishes: (): string[] => everything().filter(isOpenHere).flatMap(({ theirWish }) => (theirWish ? [wishAsRule(theirWish)] : [])),
+
     everything,
+    touchedByHand: (since: number): KeptToDo[] => everything().filter(({ byHandAt = 0, removedAt = 0 }) => Math.max(byHandAt, removedAt) > since),
     takeIn(arriving: readonly KeptToDo[]): void {
       if (arriving.length) write(joined(everything(), arriving, now()));
     },

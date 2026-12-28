@@ -86,14 +86,14 @@ function world({ bot: given, accounts: connected = EVERY, choices = { defaults: 
   const permissions = createDecide({
     reviewer: () => ({ model: "fake", review: async () => { checks.push(1); return JSON.stringify(await secondAi?.()); } }),
     around: () => ({ conversation: [{ by: "person", text: "Tidy my notes." }], startedBy: "person", readOutsideTextSincePersonWrote: false }),
-    rows: () => rows as never, wordsInOtherChats: () => [], rules: () => ({ askFirst: [], neverAsk: [] }), modeNow: () => mode, language: () => language, log: decide, limitMs: 200, scriptYeses: createScriptYeses(join(dataDir, "script-yeses.json")), blocks, folder: () => dataDir,
+    rows: () => rows as never, wordsInOtherChats: () => [], rules: () => ({ askFirst: [], neverAsk: [] }), modeNow: () => mode, allowedBeforehand: () => undefined, language: () => language, log: decide, limitMs: 200, scriptYeses: createScriptYeses(join(dataDir, "script-yeses.json")), blocks, folder: () => dataDir,
   });
   const door = createAppDoor({
     decideStep: (bot, threadId, step) => permissions.decide({ bot, threadId, mode }, step),
     declinedStep: (bot, threadId, step) => permissions.declined({ bot, threadId, mode }, step),
     refusedBeforeInSchedule: (bot, threadId, step) => permissions.refusedBeforeInSchedule({ bot, threadId, mode }, step),
     actions: apps.actions, accounts: home.accounts, bot: () => state.bot, choices: () => choices,
-    mode: () => mode, testRun: () => testRun, unattended: fence, hold,
+    mode: () => mode, testRun: () => testRun, unattended: { ...fence, actsUnderRules: () => false, appCallDone: () => {} }, hold,
     askForChange: createChangeCard({ store: store as never, requests, holdMs: 200, language: () => language, notify: () => {}, decide, read: (read) => door.runRead(read) }), recordUnasked: createUnaskedRecord({ store: store as never, language: () => language, read: (read) => door.runRead(read) }), decide,
     files: { read: (_bot, _thread, paths) => ({ files: paths.map((ref) => ({ ref, name: ref, bytes: new Uint8Array([1]) })), attachments: paths.map((path) => ({ filename: path, path, size: 1, sha256: "" })) }) },
   });

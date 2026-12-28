@@ -39,6 +39,8 @@ export interface Step {
   app?: string;
   target?: string;
   account?: string;
+  /** What the ids in the input stand for, looked up in the app. */
+  reaches?: unknown;
   identity?: unknown;
   sameAs?: { command: string; folder: string };
   asked?: { requestId: string; summary: string };
@@ -64,6 +66,15 @@ export type StepDecision = { outcome: "go"; underRule?: string; secondAiAllowed?
 export type Decide = (turn: DecidingTurn, step: Step) => Promise<StepDecision>;
 export type AroundTheStep = Pick<PermissionCheck, "conversation" | "startedBy" | "readOutsideTextSincePersonWrote">;
 
+export interface AllowedBeforehand {
+  mode: TurnMode;
+  wishes: readonly string[];
+  refused(step: Step): void;
+}
+const STAYS_WITH_THE_PERSON = "Giving a password or a code, signing, or declaring something in my name";
+const NOT_ALLOWED_BEFOREHAND = "Tako did not do this: the person did not clearly allow exactly this beforehand. Do not try another way. Prepare it, and ask them in your message or offer it as a job.";
+const NOBODY_ASKED: AroundTheStep = { conversation: [], startedBy: "routine", readOutsideTextSincePersonWrote: true };
+
 type TimedRow = Pick<SendRow, "card"> & { at: number };
 
 export interface PersonWord {
@@ -84,6 +95,7 @@ export interface DecideDeps {
   wordsInOtherChats(botId: string, threadId: string, key: string): readonly PersonWord[];
   rules(): PermissionRules;
   modeNow(turn: Pick<DecidingTurn, "bot" | "threadId">): TurnMode;
+  allowedBeforehand(turn: Pick<DecidingTurn, "bot" | "threadId">): AllowedBeforehand | undefined;
   now?(): number;
   language(threadId: string): string | undefined;
   log(row: Omit<DecisionRow, "at">): void;
@@ -132,7 +144,12 @@ export function createDecide(deps: DecideDeps) {
 
   const rulesMadeSince = ({ neverAskThen }: PersonWord): string[] => neverAskThen ? deps.rules().neverAsk.filter((rule) => !ruleIn(neverAskThen, rule)) : [];
 
-  const decide: Decide = async ({ mode, live = () => true, cardWaitMs = UNATTENDED_CARD_WAIT_MS, ...turn }, step) => {
+  const rulesBeforehand = ({ wishes }: AllowedBeforehand): PermissionRules => {
+    const { askFirst, neverAsk } = deps.rules();
+    return { askFirst: [...askFirst, STAYS_WITH_THE_PERSON], neverAsk: [...neverAsk, ...wishes] };
+  };
+
+  async function decideFor({ mode, live = () => true, cardWaitMs = UNATTENDED_CARD_WAIT_MS, ...turn }: DecidingTurn, step: Step, allowedBeforehand?: AllowedBeforehand): Promise<StepDecision> {
     const { asks, what } = ACTION_KINDS[step.kind];
     const { bot, threadId } = turn;
     if (asks !== "person") {
@@ -144,13 +161,13 @@ export function createDecide(deps: DecideDeps) {
       if (asks === "never" || mode === "read-only") return { outcome: "go" };
     }
 
-    const { input, target, account, click } = step, key = stepKey(step);
+    const { input, target, account, reaches, click } = step, key = stepKey(step);
     const sameStep = createHash("sha256").update(JSON.stringify([step.tool, inputOf(step), placeOf(step)])).digest("hex");
     const allowedBySecondAi = (underRule = "") => JSON.stringify(["second-ai", underRule, sameStep]);
-    const rules = deps.rules(), allowed = yesesFor(turn, step.kind, rules.askFirst);
+    const rules = allowedBeforehand ? rulesBeforehand(allowedBeforehand) : deps.rules(), allowed = allowedBeforehand ? new Set<string>() : yesesFor(turn, step.kind, rules.askFirst);
     const log = (decision: DecisionRow["decision"], rule: string, why?: string) =>
       deps.log({ threadId, botId: bot.id, botName: bot.name, tool: step.tool, decision, source: "second-ai", rule, ...step.asked, ...(why ? { why } : {}) });
-    const around = deps.around({ mode, ...turn }), scheduled = around.startedBy === "routine";
+    const around = allowedBeforehand ? NOBODY_ASKED : deps.around({ mode, ...turn }), scheduled = around.startedBy === "routine";
     const waits = around.startedBy === "person" || cardWaitMs === null ? {} : { waitsUntil: (deps.now ?? Date.now)() + Math.min(cardWaitMs, UNATTENDED_CARD_WAIT_MS) };
     const card = (held?: string, rule?: StoppedRule): StepCard => ({ outcome: "card", ...(held ? { held } : {}), ...(rule || waits.waitsUntil ? { rule: { ...rule, ...waits } } : {}), send: { key }, allowed: () => {
       if (CHECKED_EVERY_TIME.has(step.kind)) return;
@@ -187,11 +204,11 @@ export function createDecide(deps: DecideDeps) {
       ...around,
       askFirstRules: rules.askFirst,
       neverAskRules: neverAsk,
-      step: { kind: what, target: target ?? step.tool, details: account ? { account, input } : input, ...(step.app ? { app: step.app } : {}), ...(click ? { click } : {}), ...(step.belongsToBot ? { belongsToBot: step.belongsToBot } : {}), ...(drafted ? { goesOutAsWritten: true as const } : {}), ...(files.length ? { files } : {}) },
+      step: { kind: what, target: target ?? step.tool, details: account || reaches ? { ...(account ? { account } : {}), input, ...(reaches ? { reaches } : {}) } : input, ...(step.app ? { app: step.app } : {}), ...(click ? { click } : {}), ...(step.belongsToBot ? { belongsToBot: step.belongsToBot } : {}), ...(drafted ? { goesOutAsWritten: true as const } : {}), ...(files.length ? { files } : {}) },
     }, deps.limitMs);
     if (!live()) return refuse("stopped", STOPPED_STEP);
-    const now = deps.modeNow(turn);
-    if (now !== mode && stricterMode(now, mode) === now) return decide({ ...turn, mode: now, live, cardWaitMs }, step);
+    const now = allowedBeforehand ? mode : deps.modeNow(turn);
+    if (now !== mode && stricterMode(now, mode) === now) return decideFor({ ...turn, mode: now, live, cardWaitMs }, step);
     const meanwhile = standingAnswer({ bot, mode, threadId }, key, scheduled);
     const underNewerRule = meanwhile && result.outcome === "allow" && result.underRule && ruleIn(rulesMadeSince(meanwhile), result.underRule);
     if (meanwhile && !underNewerRule) return goBy(meanwhile);
@@ -212,6 +229,18 @@ export function createDecide(deps: DecideDeps) {
     return result.outcome === "block"
       ? block(result.why, serverLine(spoken, "server.approval.stopped", { why: result.why }), { stoppedBy: "second-ai", ...ruleOffer })
       : block(undefined, serverLine(spoken, "server.approval.unchecked"), { stoppedBy: "unchecked" });
+  }
+
+  const mayAct = ({ mode }: AllowedBeforehand): boolean => mode === "auto" || mode === "full";
+
+  const decide: Decide = async (turn, step) => {
+    const before = deps.allowedBeforehand(turn);
+    if (!before) return decideFor(turn, step);
+    if (ACTION_KINDS[step.kind].asks === "never") return { outcome: "go" };
+    const decided = mayAct(before) ? await decideFor({ ...turn, mode: "auto" }, step, before) : undefined, after = deps.allowedBeforehand(turn);
+    if (decided?.outcome === "go" && decided.underRule && after && mayAct(after) && ruleIn(rulesBeforehand(after).neverAsk, decided.underRule)) return decided;
+    before.refused(step);
+    return { outcome: "refused", text: NOT_ALLOWED_BEFOREHAND };
   };
 
   const declined = ({ bot, mode, threadId }: Pick<DecidingTurn, "bot" | "mode" | "threadId">, step: Step): SendDecline | undefined => {

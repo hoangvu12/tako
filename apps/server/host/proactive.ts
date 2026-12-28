@@ -77,8 +77,13 @@ export function createProactive(deps: ProactiveDeps) {
     refusesAppCall: (...asked: Parameters<typeof drafts.refusesAppCall>): boolean => doors.some((door) => door.refusesAppCall(...asked)),
     claimDraft: (...asked: Parameters<typeof drafts.claimDraft>): boolean => doors.every((door) => door.claimDraft(...asked)),
     refusesConnecting: (...asked: Parameters<typeof drafts.refusesConnecting>): boolean => doors.some((door) => door.refusesConnecting(...asked)),
+    refusesOwnStep: look.refusesOwnStep,
+    actsUnderRules: (threadId: string): boolean => looks.partOf(threadId) === "main-bot",
+    appCallDone: look.appCallDone,
+    emailDone: look.emailDone,
     refusedEmail: look.refusedEmail,
     noteAnsweredLookRoute: look.noteAnsweredRoute,
+    noteStep: look.noteStep,
     tools: (threadId: string): ReadonlySet<string> => (looks.isLookThread(threadId) ? LOOK_TOOLS : READ_AND_DRAFT_TOOLS),
     parts: (threadId: string): ReadonlySet<string> => (looks.isLookThread(threadId) ? LOOK_PARTS : READ_AND_DRAFT_PARTS),
   };

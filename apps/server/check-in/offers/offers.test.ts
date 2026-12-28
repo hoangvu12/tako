@@ -32,7 +32,7 @@ function fixture({ store, bot, file } = world()) {
     await new Promise((resolve) => setImmediate(resolve));
   };
   const offers = createJobOffers({
-    file, store, chatFree: () => chat.free, onAnswered: (threadId) => answered.push(threadId),
+    file, store, chatFree: () => chat.free, onAnswered: (threadId, title, press) => answered.push(`${threadId} ${press} ${title}`),
     later: (run, ms) => { timers.push({ at: now + ms, run }); },
     startJob: async (_botId, _threadId, job, engineRefused) => {
       if (chat.refuses) throw new Error("this chat can't take a turn");
@@ -73,7 +73,7 @@ it("Start marks the offer started, counts as the person's answer, and gives the 
   const { id } = offers.post(bot.id, bot.threadId, [HOTEL])!;
   const before = lines().length;
   expect(offers.start(bot.threadId, id, "offer-1")).toEqual({ offer: expect.objectContaining({ state: "started" }) });
-  expect(answered).toEqual([bot.threadId]);
+  expect(answered).toEqual([`${bot.threadId} start ${HOTEL.title}`]);
   expect(jobs).toEqual([expect.objectContaining({ title: HOTEL.title, note: expect.stringContaining(HOTEL.instructions) })]);
   turnBegins();
   await pass(JOB_OFFER_START_MS * 2);
@@ -94,7 +94,7 @@ it("Skip marks the offer skipped and counts as an answer, and Start still works 
   expect(offers.start(bot.threadId, id, "offer-2")).toEqual({ offer: expect.objectContaining({ state: "started" }) });
   expect(jobs[0]!.note).toContain("Pay it");
   expect(jobs[0]!.note).toContain(FINE.instructions);
-  expect(answered).toEqual([bot.threadId, bot.threadId]);
+  expect(answered).toEqual([`${bot.threadId} skip ${FINE.title}`, `${bot.threadId} start ${FINE.title}`]);
 });
 
 it("waits for a busy chat, and starts the job once the chat is free", async () => {

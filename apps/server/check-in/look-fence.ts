@@ -1,31 +1,41 @@
 // Security invariant: a look is unattended and reads mail and chats from outside beside the person's private data, so
-// it may only read. Everything is allow-only:
-// - the engine runs at Ask, and the server refuses every request in the look itself, never with a card;
+// it may only read. Everything is allow-only, with one way out: in the main bot's turn a change in a connected app or
+// Email goes on to permissions/decide.ts, which lets it through only under the person's own Never ask rule or standing wish.
+// - the engine runs at Ask, and the server refuses every request in the look itself but reading the web, never with a card;
 // - of Tako's own routes it reaches only the reads below, the relays to the connected apps and Email, which let only
-//   reading calls through, and the one route that hands over the message to the person;
+//   reading calls through, and the routes that end its turn: the helper's hand-in, or the main bot's own list, memory
+//   and the message to the person;
+// - both turns may read the web, so an address they open can carry words out: a known open risk;
 // - no browser, computer, phone, script or other tools are mounted.
+import { ACTION_KINDS, type ActionKind } from "../../../packages/shared/action-kinds.ts";
+import type { CheckInPart, CheckInRead } from "../../../packages/shared/check-in.ts";
 import { OWN_TOOL_STEP_PATH } from "../permissions/own-tool.ts";
 import { EMAIL_SLUG } from "../../../packages/shared/email.ts";
-import { changesApp, type AppCall } from "../../../packages/shared/app-calls.ts";
+import { buysWithApp, changesApp, type AppCall } from "../../../packages/shared/app-calls.ts";
 import type { RuntimeEvent } from "../../../packages/shared/runtime-events.ts";
+import { appMailOf } from "../../../packages/shared/app-mail.ts";
+import { messageReviewOf } from "../../../packages/shared/message-review.ts";
 import { isRecord } from "../../../packages/shared/json.ts";
 import type { ProviderAdapter } from "../contracts.ts";
 import type { DecisionRow } from "../decision-log.ts";
-import { CHECK_IN_MESSAGE_PATH } from "../drivers/agents-check-in-tool.ts";
+import { CHECK_IN_PATHS } from "../drivers/agents-check-in-tool.ts";
 import { EMAIL_INTERNAL_MCP_PATH } from "../email/host.ts";
 import { emailError, isEmailRead, isEmailToolName, type EmailToolResult } from "../email/tools.ts";
 import type { AllLookNotes } from "./look-notes.ts";
 
 type RequestOpened = Extract<RuntimeEvent, { type: "request.opened" }>;
+type StepStarted = Extract<RuntimeEvent, { type: "item.started" }>;
 type Bot = { id: string; name: string; modelSelection: { instanceId: string } };
 
+const WEB_READING: ReadonlySet<string> = new Set(["WebSearch", "WebFetch"]);
 export const LOOK_TOOLS: ReadonlySet<string> = new Set(["agents", "apps", "hooks", "email"]);
 export const LOOK_PARTS: ReadonlySet<string> = new Set(["user-profile", "files", "apps", "email", "recall", "memory", "memory-changes"]);
-const LOOK_REFUSAL = "A check-in only reads: Tako refused this. Offer it to the person in your message instead.";
+export const LOOK_REFUSAL = "A check-in only reads: Tako refused this. It is something to report, or to offer the person.";
 const RULE = "check-in";
+const WEB_STEP = /web_?search|web_?fetch|read_pages/i;
 const TAKO = "Tako";
 
-const ROUTES: ReadonlySet<string> = new Set([
+const READING_ROUTES = [
   `POST ${OWN_TOOL_STEP_PATH}`,
   "GET /api/internal/session-search",
   "GET /api/internal/session-read",
@@ -35,8 +45,13 @@ const ROUTES: ReadonlySet<string> = new Set([
   "POST /api/internal/hook",
   "POST /api/internal/connectors/mcp",
   `POST ${EMAIL_INTERNAL_MCP_PATH}`,
-  `POST ${CHECK_IN_MESSAGE_PATH}`,
-]);
+  "POST /api/internal/research/web-search-many",
+  `POST ${CHECK_IN_PATHS.check_in_read}`,
+];
+const ROUTES: Readonly<Record<CheckInPart, ReadonlySet<string>>> = {
+  helper: new Set([...READING_ROUTES, `POST ${CHECK_IN_PATHS.check_in_hand_in}`]),
+  "main-bot": new Set([...READING_ROUTES, "POST /api/internal/memory", `POST ${CHECK_IN_PATHS.check_in_list}`, `POST ${CHECK_IN_PATHS.check_in_message}`]),
+};
 
 export interface LookFenceDeps {
   looks: AllLookNotes;
@@ -48,6 +63,13 @@ export interface LookFenceDeps {
   bots(): ReadonlyArray<{ id: string; name: string }>;
 }
 
+const emailAction = (tool: string): string => tool.replace(/^EMAIL_/, "").replaceAll("_", " ").toLowerCase();
+
+function webRead(asked: string): CheckInRead {
+  const site = /https?:\/\/(?:www\.)?([^/\s"'?#]+)/i.exec(asked)?.[1];
+  return { kind: "app", app: "web", name: site ?? "Web" };
+}
+
 export function createLookFence(deps: LookFenceDeps) {
   const { looks } = deps;
   const confines = looks.isLookThread;
@@ -57,10 +79,10 @@ export function createLookFence(deps: LookFenceDeps) {
     return true;
   };
 
-  async function deny(event: RequestOpened, adapter: ReturnType<LookFenceDeps["adapter"]>): Promise<void> {
+  async function settle(event: RequestOpened, adapter: ReturnType<LookFenceDeps["adapter"]>, behavior: "allow" | "answer" | "deny"): Promise<void> {
     try {
       if (event.requestId === undefined || !adapter) throw new Error("no request to answer");
-      const decision = { behavior: event.requestType === "question" ? "answer" as const : "deny" as const, message: LOOK_REFUSAL, byTako: true as const };
+      const decision = behavior === "allow" ? { behavior } : { behavior, message: LOOK_REFUSAL, byTako: true as const };
       if (await adapter.respondToRequest(event.threadId, event.requestId, decision) === "unavailable") throw new Error("nobody took the answer");
     } catch {
       if (event.turnId && !deps.stale(event)) await adapter?.interruptTurn(event.threadId, event.turnId).catch(() => {});
@@ -70,22 +92,34 @@ export function createLookFence(deps: LookFenceDeps) {
 
   function answers(event: RequestOpened, asker: Bot): boolean {
     if (!confines(event.threadId)) return false;
-    const summary = event.summary.slice(0, 120);
-    refuse(asker, event.threadId, event.tool ?? summary, { app: TAKO, action: summary });
-    void deny(event, deps.adapter(event.providerInstanceId ?? asker.modelSelection.instanceId)).catch(() => console.error("[check-in] Could not refuse a request."));
+    const summary = event.summary.slice(0, 120), readsWeb = event.requestType === "permission" && WEB_READING.has(event.tool);
+    if (readsWeb) looks.didRead(event.threadId, webRead(event.summary));
+    else refuse(asker, event.threadId, event.tool ?? summary, { app: TAKO, action: summary });
+    const behavior = readsWeb ? "allow" : event.requestType === "question" ? "answer" : "deny";
+    void settle(event, deps.adapter(event.providerInstanceId ?? asker.modelSelection.instanceId), behavior).catch(() => console.error("[check-in] Could not answer a request."));
     return true;
   }
 
-  const refusesRoute = (bot: Pick<Bot, "id" | "name">, threadId: string, method: string, path: string): boolean =>
-    confines(threadId) && !ROUTES.has(`${method} ${path}`) && refuse(bot, threadId, `${method} ${path}`);
+  function refusesRoute(bot: Pick<Bot, "id" | "name">, threadId: string, method: string, path: string): boolean {
+    const part = looks.partOf(threadId);
+    return part !== undefined && !ROUTES[part].has(`${method} ${path}`) && refuse(bot, threadId, `${method} ${path}`);
+  }
+
+  const refusesOwnStep = (bot: Pick<Bot, "id" | "name">, threadId: string, tool: string, kind: ActionKind): boolean =>
+    confines(threadId) && ACTION_KINDS[kind].asks !== "never" && refuse(bot, threadId, tool);
 
   const refusesAppCall = (bot: Pick<Bot, "id" | "name">, threadId: string, call: AppCall): boolean =>
-    confines(threadId) && changesApp(call) && refuse(bot, threadId, call.slug, { app: deps.appName(call.app.id), action: call.app.label });
+    confines(threadId) && changesApp(call) && (call.app.raw === true || buysWithApp(call) || looks.partOf(threadId) === "helper") && refuse(bot, threadId, call.slug, { app: deps.appName(call.app.id), action: call.app.label });
 
   function claimDraft(threadId: string, call: AppCall): boolean {
-    looks.didRead(threadId, { kind: "app", app: call.app.id, name: deps.appName(call.app.id) });
+    if (!changesApp(call)) looks.didRead(threadId, { kind: "app", app: call.app.id, name: deps.appName(call.app.id) });
     return true;
   }
+
+  const appCallDone = (threadId: string, call: AppCall, how: "done" | "unknown"): void => {
+    const to = appMailOf(call)?.review?.to.join(", ") || messageReviewOf([call])?.to;
+    if (changesApp(call)) looks.did(threadId, { kind: "acted", app: deps.appName(call.app.id), action: call.app.label, ...(to ? { to } : {}), ...(how === "unknown" ? { isUnsure: true } : {}) });
+  };
 
   const refusesConnecting = (bot: Pick<Bot, "id" | "name">, threadId: string): boolean => confines(threadId) && refuse(bot, threadId, "connect_apps");
 
@@ -96,8 +130,14 @@ export function createLookFence(deps: LookFenceDeps) {
       looks.didRead(threadId, { kind: "app", app: EMAIL_SLUG, name: "Email" });
       return null;
     }
-    refuse(bot, threadId, name, { app: "Email", action: name.replace(/^EMAIL_/, "").replaceAll("_", " ").toLowerCase() });
+    if (looks.partOf(threadId) === "main-bot") return null;
+    refuse(bot, threadId, name, { app: "Email", action: emailAction(name) });
     return emailError(LOOK_REFUSAL);
+  }
+
+  function emailDone(threadId: string, body: Record<string, unknown>, result: unknown): void {
+    const name = body.method === "tools/call" && isRecord(body.params) ? body.params.name : undefined;
+    if (isEmailToolName(name) && !isEmailRead(name) && isRecord(result) && result.isError !== true) looks.did(threadId, { kind: "acted", app: "Email", action: emailAction(name) });
   }
 
   function noteAnsweredRoute(bot: Pick<Bot, "id" | "name">, threadId: string, path: string, asked: URLSearchParams): void {
@@ -109,5 +149,9 @@ export function createLookFence(deps: LookFenceDeps) {
     if (path.endsWith("/memory/recall")) looks.didRead(threadId, { kind: "memory" });
   }
 
-  return { confines, answers, refusesRoute, refusesAppCall, claimDraft, refusesConnecting, refusedEmail, noteAnsweredRoute };
+  function noteStep({ threadId, title = "", input = "" }: Pick<StepStarted, "threadId" | "title" | "input">): void {
+    if (WEB_STEP.test(title)) looks.didRead(threadId, webRead(input));
+  }
+
+  return { confines, answers, refusesRoute, refusesOwnStep, refusesAppCall, claimDraft, appCallDone, refusesConnecting, refusedEmail, emailDone, noteAnsweredRoute, noteStep };
 }

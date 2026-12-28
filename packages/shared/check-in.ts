@@ -1,5 +1,6 @@
-/** The check-in: the main bot looks at what is new a few times a day and writes first when something matters. Also the
- * job offer it may post (the Skip / Start card) and which bot is the main one. */
+/** The check-in: a few times a day a hidden helper that only reads finds out what matters to the person, and the main bot
+ * decides what to do with its report. Also the job offer it may post (the Skip / Start card) and which bot is the main
+ * one. */
 
 export const LOOKS_PER_DAY = [3, 1] as const;
 export type LooksPerDay = (typeof LOOKS_PER_DAY)[number];
@@ -32,14 +33,22 @@ export type CheckInWake =
   | { kind: "app"; app: string; name: string; from?: string; at: number }
   | { kind: "promise"; text: string; due: string };
 
+/** A web page or search is an `app` with the id `web`, named by its site. */
 export type CheckInRead =
   | { kind: "app"; app: string; name: string }
   | { kind: "chat"; botId: string; name: string }
   | { kind: "promises" }
   | { kind: "memory" };
 
-/** `told`: `about` finishes "Told you: ". `skipped`: no AI turn ran; `limit` means today's messages are used up and
- * `unanswered` that the first one waits for an answer. What is new then still counts for the next look. */
+/** What came of a report. `name` is the list item's, `text` the saved fact, `title` the offered job's. `acted`: done in
+ * an app because they had allowed it; `isUnsure` when the app did not confirm it. */
+export type CheckInDid =
+  | { kind: "listed" | "updated" | "finished" | "dropped"; name: string }
+  | { kind: "remembered"; text: string }
+  | { kind: "prepared"; title: string }
+  | { kind: "acted"; app: string; action: string; to?: string; isUnsure?: true };
+
+/** `told`: `about` finishes "Told you: ". `skipped`: no AI turn ran; only `nothing-new` is written now. */
 export type CheckInOutcome =
   | { kind: "told"; about: string; threadId: string; messageId: string }
   | { kind: "quiet" }
@@ -56,7 +65,12 @@ export interface CheckInLook {
   wokeBy: CheckInWake[];
   read: CheckInRead[];
   outcome: CheckInOutcome;
-  /** 0 when no AI turn ran; an estimate from its tokens when the engine gave no price; null when neither is known. */
+  /** The questions the helper asked itself, and what it found: short lines in the person's language. Missing on a look
+   * without a finished helper. */
+  asked?: string[];
+  found?: string[];
+  did?: CheckInDid[];
+  /** Both turns together. 0 when no AI turn ran; an estimate from its tokens when the engine gave no price; null when neither is known. */
   costUsd: number | null;
   /** Calls refused because a look only reads, by the app's and the action's names. */
   refused: Array<{ app: string; action: string }>;
@@ -142,14 +156,38 @@ export interface JobOfferAnswer {
   offer: JobOffer;
 }
 
-/** The tool a look writes to the person with. It is refused outside a look. */
+/** The two hidden turns of a look: the helper that only reads, and the main bot with its report. */
+export type CheckInPart = "helper" | "main-bot";
+export const CHECK_IN_READ_TOOL = "check_in_read";
+export const CHECK_IN_HAND_IN_TOOL = "check_in_hand_in";
+export const CHECK_IN_LIST_TOOL = "check_in_list";
 export const CHECK_IN_MESSAGE_TOOL = "check_in_message";
+
+export const CHECK_IN_READABLE = ["notes", "list", "archive"] as const;
+export interface CheckInReadArgs {
+  what: (typeof CHECK_IN_READABLE)[number];
+  query?: string;
+}
+
+export const CHECK_IN_NOTE_CHARS = 12_000;
+export const CHECK_IN_REPORT_CHARS = 16_000;
+/** How the helper ends its look: with a report for the main bot, or with why there is none. */
+export interface CheckInHandIn {
+  asked: string[];
+  found: string[];
+  note: { found: string; checked: string; goOn: string };
+  report?: string;
+  quietBecause?: string;
+}
+
 export interface CheckInMessageArgs {
   /** The message, as the bot's own words in its chat. */
   text: string;
   /** A few words that finish "Told you: ", for the list of looks. */
   about: string;
   offers?: JobOfferInput[];
+  /** Waiting for the next chance costs money, misses a deadline or breaks a plan. */
+  urgent?: boolean;
 }
 
 /** `GET` and `PUT /api/main-bot`, both ways. null: nobody chose, so mainBotOf's rule decides. */

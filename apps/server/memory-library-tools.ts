@@ -11,7 +11,7 @@ export interface MemoryTurn {
   scope: Scope;
   shared: Scope;
   writer: Writer;
-  trust: WriteTrust;
+  trust: WriteTrust | { from: "check-in-report" };
   personMessageId?: string;
   typedByHand?: boolean;
   profileWrites: boolean;

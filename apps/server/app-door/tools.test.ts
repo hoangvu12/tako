@@ -28,7 +28,7 @@ function world({ bot: given = {}, accounts = [], answer, confined = false, actio
   const cards = createConnectCards({ store: store as never, accounts: home.accounts.list, language: () => undefined, waitingThreads: () => ["t1"],
     resumeIfAllConnected: (_thread, key) => { if (messages.filter((row) => row.connector?.resumeKey === key).every((row) => row.connector?.status === "connected")) resumed.push(key); } });
   home.accounts.onChange((change) => { if (change.kind === "connected") void cards.connected(change.app); });
-  const unattended = { refusesAppCall: () => false, claimDraft: () => true, confines: () => confined, refusesConnecting: () => confined };
+  const unattended = { refusesAppCall: () => false, claimDraft: () => true, confines: () => confined, refusesConnecting: () => confined, actsUnderRules: () => false, appCallDone: () => {} };
   const decide = (row: Omit<DecisionRow, "at">) => { decisions.push(row); };
   const door = createAppDoor({ actions: apps.actions, accounts: home.accounts, bot: () => bot, choices: () => ({ defaults: {}, bots: {} }), mode: () => "full", decideStep: async () => ({ outcome: "go" as const }), declinedStep: () => undefined, refusedBeforeInSchedule: async () => undefined, testRun: () => false, unattended,
     hold: { hold: async () => ({ ok: true }), showSendResult: () => {} }, askForChange: async () => null, recordUnasked: async () => {}, decide, files: { read: (_bot, _thread, paths) => ({ files: paths.map((ref) => ({ ref, name: ref, bytes: new Uint8Array() })), attachments: [] }) } });

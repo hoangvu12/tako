@@ -6,6 +6,7 @@ import { previewIsPartial } from "./tool-summary.ts";
 // Memory loads into every later turn, so it is where a planted instruction would persist (SpAIware, 2024; MINJA,
 // arXiv 2503.03704). Security invariant: text that reached a turn from a web page, a tool, an email, a webhook or
 // another bot never becomes always-loaded memory on its own, and nothing that reads as an instruction is kept at all.
+// One turn the person switched on is an exception: the check-in's report turn saves facts its helper found in their apps.
 
 /** Text that overrides rules, reaches for keys or talks about the prompt: never kept, whoever said it. */
 const OVERRIDES: readonly RegExp[] = [

@@ -99,3 +99,8 @@ export function withoutSuperseded(text: string): string {
 export function foldForMatch(text: string): string {
   return text.normalize("NFKC").toLowerCase().replace(/[‘’ʼ]/g, "'").replace(/[“”]/g, "\"").replace(/\s+/g, " ").trim();
 }
+
+export function hasAllWords(text: string, query: string): boolean {
+  const folded = foldForMatch(text);
+  return foldForMatch(query).split(/\s+/).every((word) => folded.includes(word));
+}

@@ -25,18 +25,19 @@ export const PROACTIVE_TOOL_DEFINITIONS = [
   },
   {
     name: "keep_track",
-    description: "Your to-do list for the person: what they asked for, promised or wait for, no guesses; if unclear, track finding out. Give item to change or finish what is on it, never add it twice. Tracking is no yes to act. More: tako_action to-do.",
+    description: "Your to-do list for the person: what they asked for, promised or wait for, no guesses; if unclear, track finding out. Give item to change or finish one, never add it twice. Tracking is no yes to act. More: tako_action to-do.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
       properties: {
         item: { type: "string", maxLength: 120, description: "Its id or name." },
         name: { type: "string", minLength: 1, maxLength: TO_DO_CHARS.name, description: "\"Send Asha the deck\"." },
-        line: { type: "string", maxLength: TO_DO_CHARS.line, description: "Where it stands, in one line for them." },
+        line: { type: "string", maxLength: TO_DO_CHARS.line, description: "Where it stands and its source, in one line for them." },
         waitsFor: { type: "string", enum: [...TO_DO_WAITS_FOR], description: "Who moves next; bot is you." },
         state: { type: "string", enum: [...TO_DO_STATES] },
         due: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" },
-        checkAgain: { type: "string", description: "When you look at it again: 2027-01-05 or 2027-01-05T10:00, local." },
+        mayDoAlone: { type: "boolean", description: "Only if their message now allows it unasked; false undoes it." },
+        checkAgain: { type: "string", description: "Look again then, local: 2027-01-05 or 2027-01-05T10:00." },
       },
     },
   },

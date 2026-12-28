@@ -1,19 +1,23 @@
-import type { CheckInLook, CheckInRead } from "../../../packages/shared/check-in.ts";
+import type { CheckInDid, CheckInLook, CheckInPart, CheckInRead } from "../../../packages/shared/check-in.ts";
 
-export type LookNotes = Pick<CheckInLook, "read" | "refused" | "costUsd">;
+export type LookNotes = Pick<CheckInLook, "read" | "refused" | "costUsd" | "did">;
 
 interface OpenLook {
   read: CheckInRead[];
   refused: LookNotes["refused"];
+  did: CheckInDid[];
   endedTurns: Array<number | null>;
   runningTurn: number | null;
   changed(notes: LookNotes): void;
 }
 
-function notesOf({ read, refused, endedTurns, runningTurn }: OpenLook): LookNotes {
+function notesOf({ read, refused, did, endedTurns, runningTurn }: OpenLook): LookNotes {
   const costs = runningTurn === null ? endedTurns : [...endedTurns, runningTurn];
   const known = costs.filter((cost) => cost !== null);
-  return { read: [...read], refused: [...refused], costUsd: known.length > 0 && known.length === costs.length ? known.reduce((sum, cost) => sum + cost, 0) : null };
+  return {
+    read: [...read], refused: [...refused], ...(did.length ? { did: [...did] } : {}),
+    costUsd: known.length > 0 && known.length === costs.length ? known.reduce((sum, cost) => sum + cost, 0) : null,
+  };
 }
 
 const addOnce = <Item>(list: Item[], item: Item): void => {
@@ -21,20 +25,30 @@ const addOnce = <Item>(list: Item[], item: Item): void => {
 };
 
 export function createLookNotes() {
-  const looks = new Map<string, OpenLook>();
+  const threads = new Map<string, { look: OpenLook; part: CheckInPart }>();
   const note = (threadId: string, change: (look: OpenLook) => void): void => {
-    const look = looks.get(threadId);
+    const look = threads.get(threadId)?.look;
     if (!look) return;
     change(look);
     look.changed(notesOf(look));
   };
   return {
     open(threadId: string, read: CheckInRead[], changed: OpenLook["changed"]): void {
-      looks.set(threadId, { read: [...read], refused: [], endedTurns: [], runningTurn: null, changed });
+      threads.set(threadId, { part: "helper", look: { read: [...read], refused: [], did: [], endedTurns: [], runningTurn: null, changed } });
     },
-    isLookThread: (threadId: string): boolean => looks.has(threadId),
+    goOnWithMainBot(helperThreadId: string, threadId: string): void {
+      threads.set(threadId, { part: "main-bot", look: threads.get(helperThreadId)!.look });
+    },
+    isLookThread: (threadId: string): boolean => threads.has(threadId),
+    partOf: (threadId: string): CheckInPart | undefined => threads.get(threadId)?.part,
     didRead(threadId: string, what: CheckInRead): void {
       note(threadId, (look) => addOnce(look.read, what));
+    },
+    did(threadId: string, what: CheckInDid): void {
+      note(threadId, (look) => {
+        if (what.kind === "acted") look.did.push(what);
+        else addOnce(look.did, what);
+      });
     },
     wasRefused(threadId: string, call: LookNotes["refused"][number]): void {
       note(threadId, (look) => addOnce(look.refused, call));

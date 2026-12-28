@@ -20,5 +20,6 @@ const MORE = {
 
 export const TO_DO_INPUT = { name, ...MORE };
 export const TO_DO_CHANGE = { name: name.optional(), ...MORE, sameAs: z.string().optional() };
+export const TO_DO_SEARCH = { q: z.string().optional().describe("Only items with all of these words") };
 export const toDoInputSchema: z.ZodType<ToDoInput> = z.strictObject(TO_DO_INPUT);
 export const toDoChangeSchema: z.ZodType<ToDoChange> = z.strictObject(TO_DO_CHANGE).refine((change) => Object.keys(change).length > 0, "Send at least one field.");

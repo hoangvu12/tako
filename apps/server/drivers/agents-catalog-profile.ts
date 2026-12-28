@@ -1,3 +1,5 @@
+import type { CheckInPart } from "../../../packages/shared/check-in.ts";
+
 /** Which tools a conversation is shown, the same on every one of its turns. Presentation only: the server still
  * authenticates and scopes every call. */
 export interface CatalogProfile {
@@ -20,7 +22,7 @@ export interface CatalogProfile {
   builtInBrowser?: boolean;
   workerThread?: boolean;
   scripts?: boolean;
-  checkIn?: boolean;
+  checkIn?: CheckInPart;
 }
 
 export function catalogProfileFromEnv(env: NodeJS.ProcessEnv): CatalogProfile {
@@ -37,6 +39,6 @@ export function catalogProfileFromEnv(env: NodeJS.ProcessEnv): CatalogProfile {
     nativeWeb: env.TAKO_NATIVE_WEB === "1",
     pageReader: env.TAKO_PAGE_READER === "1",
     ...(env.TAKO_DEVICES === "1" ? { devices: true } : {}), ...(env.TAKO_BUILT_IN_BROWSER === "1" ? { builtInBrowser: true } : {}), ...(env.TAKO_OPENED_THREAD === "1" ? { workerThread: true } : {}),
-    ...(env.TAKO_SCRIPTS === "1" ? { scripts: true } : {}), ...(env.TAKO_CHECK_IN === "1" ? { checkIn: true } : {}),
+    ...(env.TAKO_SCRIPTS === "1" ? { scripts: true } : {}), ...(env.TAKO_CHECK_IN === "helper" || env.TAKO_CHECK_IN === "main-bot" ? { checkIn: env.TAKO_CHECK_IN } : {}),
   };
 }

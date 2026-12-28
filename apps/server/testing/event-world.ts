@@ -30,7 +30,7 @@ export function createEventWorld(app: StandInApp, bot: Partial<DoorBot> = {}, in
   const door = createAppDoor({
     actions, accounts: { ...home.accounts, access: async () => ({ access: actions.accessFor("stand-in", { way: "key", values: { ...app.key } }), connectedAt: 1 }) },
     bot: (id) => ({ id, name: "Scout", color: "green", ...bot }) as DoorBot, choices: () => ({ defaults: {}, bots: {} }),
-    mode: () => "full", testRun: () => false, unattended: { refusesAppCall: () => false, claimDraft: () => true, confines: () => false },
+    mode: () => "full", testRun: () => false, unattended: { refusesAppCall: () => false, claimDraft: () => true, confines: () => false, actsUnderRules: () => false, appCallDone: () => {} },
     hold: { hold: unused, showSendResult: () => {} }, askForChange: unused, recordUnasked: unused, decideStep: unused, declinedStep: unused, refusedBeforeInSchedule: unused, decide: () => {}, files: { read: () => ({ files: [], attachments: [] }) },
   });
   async function runReadingScript(botId: string, code: string): Promise<ScriptOutcome> {

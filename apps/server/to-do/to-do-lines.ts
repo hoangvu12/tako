@@ -1,4 +1,4 @@
-import { isOpenToDo, type ToDoItem, type ToDoWaitsFor } from "../../../packages/shared/to-do.ts";
+import { isOpenToDo, type ArchivedToDo, type ToDoItem, type ToDoWaitsFor } from "../../../packages/shared/to-do.ts";
 
 const SHOWN = 8;
 const SOON_DAYS = 7;
@@ -15,6 +15,20 @@ function toDoLine(item: ToDoItem, today: string): string {
     ...(item.due ? [`due ${item.due}${item.due < today ? ", overdue" : ""}`] : []),
   ];
   return `- [${item.id}] ${item.name}${item.line ? ` (${item.line})` : ""}${facts.length ? `: ${facts.join(", ")}` : ""}`;
+}
+
+const day = (at: number): string => new Date(at).toISOString().slice(0, 10);
+
+export function toDoInFull(item: ArchivedToDo, today: string, notesShown = Infinity): string {
+  const notes = item.notes.length > notesShown ? `${item.notes.slice(0, notesShown)}... (cut here)` : item.notes;
+  const more = [
+    ["state", item.state === "to-do" ? "" : item.state], ["next step", item.nextStep], ["from", item.source ?? ""],
+    ["they allowed you to do this yourself, in their words", item.theirWish?.text ?? ""],
+    ["added", `${day(item.addedAt)}, last changed ${day(item.changedAt)}`],
+    ["removed by them", item.removedAt === undefined ? "" : day(item.removedAt)], ["same as", item.sameAs ?? ""],
+    ["notes", notes.replace(/\n/g, "\n    ")],
+  ].filter(([, text]) => text);
+  return [toDoLine(item, today), ...more.map(([name, text]) => `  ${name}: ${text}`)].join("\n");
 }
 
 export function toDoBlock(items: readonly ToDoItem[], today: string, now: number): string {

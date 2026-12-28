@@ -10,7 +10,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { agentToolsDir, deleteThreadToolOutputs, expireDeletedChatMarkers, readToolOutput, resumeChatDeletions, savedOutputBytes, savedOutputText, savePictureOutput, saveToolOutput } from "./tool-output.ts";
 import { FILE_MAX_BYTES } from "./tool-output-file.ts";
 import { scratchRoot, touchScratchFolder, sweepScratchFolders } from "./scratch-folders.ts";
-import { basename, join } from "node:path";
+import { basename, join } from "node:path"; import { isDeepStrictEqual } from "node:util";
 import { aboutYouPrompt } from "./about-you.ts";
 import { authorizeExternalRuntime, externalRuntimeIsActive, type ExternalRuntimeGrant } from "./external-runtime.ts";
 import { z } from "zod";
@@ -465,9 +465,9 @@ import { createCheckIn } from "./check-in/check-in.ts";
 import { createNews, lastWrittenOneOnOne, mailboxesOf } from "./check-in/news.ts";
 import { createCheckInRoutes } from "./routes/check-in.ts";
 import { createTellMeRoutes } from "./routes/tell-me.ts";
-import { createToDoRoutes } from "./routes/to-do.ts"; import { isOpenToDo } from "../../packages/shared/to-do.ts"; import { moveInOldPromises } from "./to-do/old-promises.ts"; import { toDoOnHome } from "./to-do/to-do-on-home.ts";
+import { createToDoRoutes } from "./routes/to-do.ts"; import { moveInOldPromises } from "./to-do/old-promises.ts"; import { toDoOnHome } from "./to-do/to-do-on-home.ts";
 import { createInternalCheckInRoutes } from "./routes/internal-check-in.ts";
-import { checkInToolsEnv } from "./drivers/agents-check-in-tool.ts";
+import { checkInToolsEnv } from "./drivers/agents-check-in-tool.ts"; import { createHelperNotes } from "./check-in/helper-notes.ts"; import { LOOK_REFUSAL } from "./check-in/look-fence.ts";
 import { localDate } from "./host/check-plan.ts";
  import { listChanged, listTold, onListChanged } from "./list-changes.ts"; import { createCutOffContinue } from "./host/cut-off-continue.ts"; import { connectedTools, createToolFirst } from "./tools-before-computer.ts"; import { createTurnWorkers } from "./host/turn-workers.ts"; import { runsCommands } from "./bot-reach.ts"; import { createLimitHold, probeEngine, refusedStartWaits } from "./host/limit-hold.ts"; import { createBatchContinue } from "./host/batch-continue.ts"; import { checklistDir, readChecklist } from "./batch-checklist.ts"; import { createChecklistRoutes } from "./routes/checklist.ts"; import { createDocumentRoutes } from "./routes/bot-documents.ts"; import { BotDocuments } from "./bot-documents.ts"; import { carryIntoNextTurn } from "./drivers/openai-chat-carry.ts";
 import { createBrowserLoops } from "./host/browser-loops.ts"; import { createBotMessageRoutes, type CompactOutcome } from "./routes/bot-messages.ts";
@@ -718,13 +718,14 @@ function memoryTurn(bot: Pick<BotRecord, "id" | "name">, threadId: string): Memo
   const task = store.taskByThread(bot.id, threadId);
   const worker = Boolean(task?.openedBy || task?.parent);
   const direct = !worker && ownersOwnAsk(path);
+  const lookPart = proactive.looks.partOf(threadId), isReportTurn = lookPart === "main-bot";
   const asked = direct ? path.findLast((line) => line.role === "user" && line.kind === "text" && !line.peerAsk)?.id : undefined;
   return {
     scope: botScope(bot.id), shared: userScope(ABOUT_OWNER),
-    writer: { id: bot.id, name: bot.name }, trust: memoryWriteTrust(bot.id, threadId),
-    ...(asked ? { personMessageId: asked } : {}),
-    profileWrites: Boolean(asked) && !isUnattended(bot.id, threadId),
-    ...(worker ? { readOnlyBecause: "work handed to a thread reports back; put what is worth keeping in your result." } : {}),
+    writer: { id: bot.id, name: bot.name }, trust: isReportTurn ? { from: "check-in-report" } : memoryWriteTrust(bot.id, threadId),
+    ...(asked && !isReportTurn ? { personMessageId: asked } : {}),
+    profileWrites: Boolean(asked) && !isUnattended(bot.id, threadId) || isReportTurn,
+    ...(worker ? { readOnlyBecause: "work handed to a thread reports back; put what is worth keeping in your result." } : lookPart === "helper" ? { readOnlyBecause: "a check-in's helper only reads; put what is worth keeping, or what is wrong here, in its report." } : {}),
   };
 }
 
@@ -2367,8 +2368,9 @@ async function botOverview(bot: BotRecord): Promise<BotOverview> {
 
 const modeInSettings = () => permissionModeOf(cfg.permissions?.mode ?? process.env.TAKO_DEFAULT_PERMISSION_MODE);
 
+const ownMode = (botId: string, threadId: string): TurnMode => turnModeOf(modeInSettings(), store.approvalsSetting(botId, threadId));
 function turnMode(bot: Pick<BotRecord, "id" | "approvals">, threadId: string): TurnMode {
-  const own = turnModeOf(modeInSettings(), store.bot(bot.id) ? store.approvalsSetting(bot.id, threadId) : bot.approvals), handed = coordinator.handedLevel(threadId);
+  const own = store.bot(bot.id) ? ownMode(bot.id, threadId) : turnModeOf(modeInSettings(), bot.approvals), handed = coordinator.handedLevel(threadId);
   const mode = askedByReadOnlyBot(threadId) ? "read-only" : handed ? stricterMode(own, handed) : own;
   return mode !== "read-only" && (lockedThread(threadId) || proactive.fence.confines(threadId)) ? "supervised" : mode;
 }
@@ -3223,6 +3225,10 @@ const scriptYeses = createScriptYeses(join(DATA_DIR, "script-yeses.json"));
 const blockedSteps = createBlockedSteps(); const permissions = createDecide({
   scriptYeses, blocks: blockedSteps, folder: ({ bot, threadId }) => store.taskByThread(bot.id, threadId)?.cwd ?? store.bot(bot.id)?.cwd ?? workspaceDir(bot.id),
   reviewer: sideJobs.permissionReviewer, rules: savedRules.read, around: aroundTheStep, modeNow: ({ bot, threadId }) => turnMode(bot, threadId),
+  allowedBeforehand: ({ bot, threadId }) => proactive.fence.actsUnderRules(threadId) ? {
+    mode: ownMode(bot.id, threadId), wishes: proactive.toDo.wishes(),
+    refused: ({ app = "Email", target, tool }) => proactive.looks.wasRefused(threadId, { app, action: target ?? tool }),
+  } : undefined,
   rows: (threadId) => store.activePath(threadId), wordsInOtherChats: (botId, threadId, key) => cardsAbout(key).flatMap((row) => row.threadId !== threadId && store.botByThread(row.threadId)?.id === botId ? wordOn(row, row.threadId, key) : []), language: threadLanguage, log: (row) => appendDecision(DATA_DIR, { ...row, unattended: isUnattended(row.botId, row.threadId) || undefined }),
 });
 bus.subscribe((event: RuntimeEvent) => { if (event.type === "turn.completed") permissions.turnEnded(event.threadId); });
@@ -3254,9 +3260,14 @@ const libraryMemoryWriters = {
   writeTopic: (botId: string, name: string, text: string) => importMemoryText(botId, `memory/${name}`, text, memoryDate()),
 };
 
+function messageBehind(turn: InternalCapability): { threadId: string; messageId: string; text: string } | undefined {
+  const { threadId } = turn, messageId = personsOwnAsk(turn), text = store.activePath(threadId).find(({ id }) => id === messageId)?.text;
+  return messageId && text ? { threadId, messageId, text } : undefined;
+}
+
 function proactiveCall(turn: InternalCapability, bot: BotRecord, body: Record<string, unknown>): ReturnType<typeof proactiveUpdate> {
   return proactiveUpdate({ trust: memoryWriteTrust(bot.id, turn.threadId), personBegan: turnOrigin(turn).kind === "user",
-    rule: (rule, text) => proactive.prefs.rule(rule, text), toDo: personsToDo }, body);
+    rule: (rule, text) => proactive.prefs.rule(rule, text), toDo: personsToDo, theirMessage: messageBehind(turn) }, body);
 }
 
 function contactCall(bot: BotRecord, threadId: string, body: Record<string, unknown>): { text: string } | { error: string } {
@@ -3630,11 +3641,12 @@ const proactive = createProactive({ store, registry,
   reads: createConnectedReads({ accounts: () => appAccounts.list(), choices: () => readAccountChoices(DATA_DIR), mayRead: (...asked) => appsHost.mayRead(...asked), read: (asked) => appsHost.runRead(asked) }),
   dataDir: DATA_DIR, routines: () => routines, timeZone: personZone.zone, decide: (row) => appendDecision(DATA_DIR, row), stale: shouldIgnoreProviderEvent, release: (threadId) => watchdog.setWaitingOnHuman(threadId, false) }); quietNow = (kind) => routineNewsHeld(kind, proactive.prefs.get().quiet, localMinute(Date.now(), personZone.zone()));
 const personsToDo = toDoOnHome(proactive.toDo, homeVaults.runOnHome);
+const helperNotes = createHelperNotes(join(DATA_DIR, "check-in-notes.json"));
 const checkIn = createCheckIn({
   file: join(DATA_DIR, "check-in.json"), store, looks: proactive.looks, owner: () => (homeElsewhere(home?.home() ?? null, deviceLink.id) ? null : proactiveOwner(store)), mainThread: botMainThread,
   busy: (botId, threadId) => threadBusy(botId, threadId) || hasQueuedPersonMessage(botId, threadId),
   timeZone: personZone.zone, quiet: () => proactive.prefs.get().quiet, language: threadLanguage,
-  promptBlock: proactive.promptBlock, hasToDos: () => proactive.toDo.shown().some(isOpenToDo),
+  wishes: proactive.prefs.block, toDo: proactive.toDo, helperNotes,
   news: createNews({
     chats: () => lastWrittenOneOnOne(store.bots.filter((bot) => !bot.hidden), lockedThread),
     toDo: proactive.toDo.shown, today: (at) => localDate(at, personZone.zone()), reads: proactive.reads,
@@ -4756,7 +4768,7 @@ bus.subscribe((event: RuntimeEvent) => {
       break;
     case "item.started":
       if (event.itemType === "tool") {
-        turnSends.tool(event.threadId); const name = bridgedToolTitle(event.threadId, event.title ?? "tool", event.input);
+        turnSends.tool(event.threadId); const name = bridgedToolTitle(event.threadId, event.title ?? "tool", event.input); proactive.fence.noteStep({ threadId: event.threadId, title: name, input: event.input });
         const message = pushMessage({
           role: "bot",
           kind: "activity",
@@ -6215,7 +6227,7 @@ async function beginTurn(
     gmailDrafts: opts?.coordination ? gmailDrafts.forNode(opts.coordination.id) :
       continuation && previousRequest && !previousRequest.stopped && (!requestMessageId || previousRequest.messageId === requestMessageId)
         ? previousRequest.gmailDrafts ?? new Set<string>() : new Set<string>(),
-    generations: requestGenerations, turnId: null, ...(opts?.automationSource ? { automation: opts.automationSource } : {}), origin: requestOrigin, ...(personLine || (continued && previousRequest?.personLine) ? { personLine: true as const } : {}),
+    generations: requestGenerations, turnId: null, ...(opts?.automationSource ? { automation: opts.automationSource } : {}), origin: requestOrigin, ...(personLine || (continued && previousRequest?.personLine && (!opts?.origin || isDeepStrictEqual(opts.origin, continued))) ? { personLine: true as const } : {}),
     kind: requestKind });
   // An unknown control-plane wake must never acquire authority by guessing the latest user as its origin.
   const pendingSource = requestMessageId ?? store.activePath(threadId).findLast(message => message.role === "user")?.id;
@@ -6650,7 +6662,8 @@ async function beginTurn(
       }
       // The tool bridge is decided here: the folder the turn is launched in is known, and the prompt is not built yet.
       applyAgentsBridge(threadId, integrations, cfg, bot, turnEngine(instance, instanceConfigs(cfg), registry.lastSnapshot(instance.instanceId), cwd));
-      if (integrations.agents && proactive.looks.isLookThread(threadId)) integrations.agents = { ...integrations.agents, env: checkInToolsEnv(integrations.agents.env) };
+      const lookPart = proactive.looks.partOf(threadId);
+      if (integrations.agents && lookPart) integrations.agents = { ...integrations.agents, env: checkInToolsEnv(integrations.agents.env, lookPart) };
       const confined = proactive.fence.confines(threadId), groupFenced = lockedThread(threadId); if (confined || groupFenced) for (const key of Object.keys(integrations) as Array<keyof typeof integrations>) if (!(groupFenced ? GROUP_ALLOWED_TOOLS : proactive.fence.tools(threadId)).has(key)) delete integrations[key];
       const heldTurnMemory = memoryParts(bot, threadId, { tools: Boolean(integrations.agents), compacting: Boolean(opts?.compact) });
       const vaultSays = await vaultRead;
@@ -9428,6 +9441,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
       const ownStep = (tool: string, args: Record<string, unknown>, shown?: object) => ownToolStep(tool, args, threadLanguage(internalCapability.threadId), shown ?? withNames(args, (id) => nameOnDevices("bot", id) ?? nameOnDevices("automation", id) ?? nameOnDevices("conversation", id)), ownersNamedIn(args, (kind, id) => kind === "bot" && namesTeammate(internalSender, id) ? undefined : otherOwnerOf(kind, id, internalSender.id)));
       const ownToolGate = async (tool: string, args: Record<string, unknown>, shown?: object) => {
         const turn = decidingTurn(internalCapability), { step, card } = ownStep(tool, args, shown);
+        if (proactive.fence.refusesOwnStep(internalSender, internalCapability.threadId, tool, step.kind)) return LOOK_REFUSAL;
         if (turn.mode === "read-only" && tool === "attach_file" && changesOwnChatFile(DATA_DIR, internalSender.id, internalCapability.threadId, args)) return null;
         if (!asksOnSupervised(turn, tool, step.kind)) return stepGate(turn, { step, card }, { signal: ended.signal, script: scriptRun });
         return refusalOf(await askPerson({ ...card, kind: step.kind, input: step.input }));
@@ -9593,6 +9607,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         if (internalSender.memoryEnabled === false) return json(res, 403, { error: "Memory is disabled for this bot." });
         const body = await readInternalBody();
         const result = memoryUpdate(memoryTurn(internalSender, internalCapability.threadId), body);
+        if (result.ok && result.status === "saved") proactive.looks.did(internalCapability.threadId, { kind: "remembered", text: redactSecretsInText(String(body.fact)) });
         return json(res, result.ok ? 200 : 400, result);
       }
       if (path === "/api/internal/memory/recall" && method === "GET") {
@@ -9638,7 +9653,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         const answer = async () => proactive.fence.refusedEmail(internalSender, internalCapability.threadId, asked)
           ?? (change ? await askPerson({ tool: TAKO_ACTION_CARD, kind: "app-change", subject: change.title, change: change.text, input: change.input }, (stepKey) => queued([{ kind: "mail", what: "changes", title: change.title, text: change.text, frame: asked }], stepKey)).then((answered) => { if (answered === "queued") return emailText({ queued: true }); const refusal = refusalOf(answered); return refusal ? emailError(refusal) : undefined; }) : undefined)
           ?? emailHost.handle(asked, internalCapability, requireActiveInternalCapability, scriptRun);
-        return jsonWhenReady(res, answer().then((result) => ({ result })));
+        return jsonWhenReady(res, answer().then((result) => { proactive.fence.emailDone(internalCapability.threadId, asked, result); return { result }; }));
       }
       if (await dispatchRoutes([createInternalThreadRoutes({
         store, coordinator, from: internalSender, fromThreadId: internalCapability.threadId,
@@ -10259,7 +10274,10 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
           modelSelection: created.modelSelection, ...(botNameClash.warning(created.name) ? { warning: botNameClash.warning(created.name) } : {}),
         });
       }
-      if (await dispatchRoutes([createInternalCheckInRoutes({ checkIn, threadId: internalCapability.threadId, readBody: readInternalBody })], { req, res, url, path, method, auth, json, readBody })) return;
+      if (await dispatchRoutes([createInternalCheckInRoutes({
+        checkIn, looks: proactive.looks, list: personsToDo, threadId: internalCapability.threadId, readBody: readInternalBody,
+        readable: { notes: helperNotes.newestFirst, list: personsToDo.toDosShown, archive: personsToDo.toDoArchive, timeZone: personZone.zone, today: () => localDate(Date.now(), personZone.zone()) },
+      })], { req, res, url, path, method, auth, json, readBody })) return;
       if (await dispatchRoutes([createInternalMcpRoutes({
         ...mcpServerDeps(internalSender, internalCapability.threadId), step: async (asked) => ({ refused: await ownToolGate("mcp_server", asked) }),
         readBody: readInternalBody, withSecrets: (asked) => vaultPlaceholders.swappedOrRefused(internalCapability, asked, mcpSecretField),

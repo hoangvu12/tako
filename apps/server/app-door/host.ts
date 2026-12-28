@@ -39,7 +39,7 @@ export interface AppsHostDeps {
   declinedStep: AppDoorDeps["declinedStep"];
   refusedBeforeInSchedule: AppDoorDeps["refusedBeforeInSchedule"];
   testRun(threadId: string): boolean;
-  unattended: Pick<ReturnType<typeof createReadAndDraft>, "confines" | "refusesAppCall" | "claimDraft" | "refusesConnecting">;
+  unattended: Pick<ReturnType<typeof createReadAndDraft>, "confines" | "refusesAppCall" | "claimDraft" | "refusesConnecting"> & Pick<AppDoorDeps["unattended"], "actsUnderRules" | "appCallDone">;
   attachableFolders(botId: string, threadId: string): string[];
   language(threadId: string): string | undefined;
   waitingThreads(): Iterable<string>;

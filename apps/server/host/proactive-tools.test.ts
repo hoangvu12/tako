@@ -8,10 +8,11 @@ const DECK: ToDoItem = { id: "d1", name: "Send Asha the deck", line: "", nextSte
 function turn(overrides: Partial<ProactiveTurn> = {}) {
   const rules: Array<[string, string]> = [], saved: unknown[] = [];
   const base: ProactiveTurn = {
-    trust: { from: "person" }, personBegan: true,
+    trust: { from: "person" }, personBegan: true, theirMessage: undefined,
     rule: (rule, text) => { rules.push([rule, text]); return "saved"; },
     toDo: {
       findToDo: async (words) => (words === DECK.id ? DECK : undefined),
+      allowToDo: async () => {},
       addToDo: async (input) => { saved.push(input); return { result: "added", item: { ...DECK, id: "n1", name: input.name } }; },
       changeToDo: async (id, change) => { saved.push({ id, ...change }); return { result: "changed", item: DECK }; },
     },

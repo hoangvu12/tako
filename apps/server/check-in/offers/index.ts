@@ -27,7 +27,7 @@ export interface JobOffersDeps {
   store: Pick<Store, "appendMessage" | "patchMessage" | "messagesFor" | "bot" | "botByThread">;
   chatFree(botId: string, threadId: string): boolean;
   startJob(botId: string, threadId: string, job: { title: string; note: string }, engineRefused: () => void): Promise<unknown>;
-  onAnswered(threadId: string): void;
+  onAnswered(threadId: string, title: string, press: "start" | "skip"): void;
   later?: (run: () => void, ms: number) => void;
 }
 
@@ -157,7 +157,7 @@ export function createJobOffers(deps: JobOffersDeps) {
       saved.waiting.push(at);
       save();
       const offer = set(at, "started")!;
-      deps.onAnswered(threadId);
+      deps.onAnswered(threadId, offer.title, "start");
       begin(threadId);
       return { offer };
     },
@@ -167,7 +167,7 @@ export function createJobOffers(deps: JobOffersDeps) {
       if (!found) return { refused: "unknown" };
       if (found.offer.state === "started") return { refused: "started" };
       const offer = set({ threadId, messageId, offerId }, "skipped")!;
-      deps.onAnswered(threadId);
+      deps.onAnswered(threadId, offer.title, "skip");
       return { offer };
     },
 

@@ -54,7 +54,7 @@ export interface AppDoorDeps {
   choices(): AccountChoices;
   mode(botId: string, threadId: string): TurnMode;
   testRun(threadId: string): boolean;
-  unattended: { refusesAppCall(bot: DoorBot, threadId: string, call: AppCall): boolean; claimDraft(threadId: string, call: AppCall): boolean; confines(threadId: string): boolean };
+  unattended: { refusesAppCall(bot: DoorBot, threadId: string, call: AppCall): boolean; claimDraft(threadId: string, call: AppCall): boolean; confines(threadId: string): boolean; actsUnderRules(threadId: string): boolean; appCallDone(threadId: string, call: AppCall, how: "done" | "unknown"): void };
   hold: Pick<OutboundHold, "hold" | "showSendResult">;
   askForChange: AskForChange;
   recordUnasked: RecordUnasked;
@@ -211,9 +211,21 @@ export function createAppDoor(deps: AppDoorDeps) {
   const signedOut = (app: AppListing, account?: ConnectedAccount): Extract<DoorAnswer, { ok: false }> =>
     ({ ok: false, app, reconnect: account ? { account } : {}, text: `${app.id} is signed out (its sign-in expired or was revoked), so this did not run.` });
 
+  async function whatItReaches(botId: string, call: AppCall, attachments: Attachment[]): Promise<Record<string, unknown> | null> {
+    const from = call.app.from ? { from: call.app.from } : {}, mail = appMailOf(call);
+    if (!mail) return { ...from, ...await thingNamed(botId, call, runRead) };
+    const { savedDraft, reviewOverrides } = await appMailDetails({ runRead }, botId, call, attachments), email = savedDraft ?? { ...mail.review, ...reviewOverrides };
+    return email.to?.length ? { ...from, email } : null;
+  }
+
   async function approval(turn: DoorTurn, bot: DoorBot, app: AppListing, call: AppCall, attachments: Attachment[]): Promise<{ card?: string; underRule?: string; notAskedBecause?: NotAskedBecause; text?: string; waits?: true; asked?: true }> {
     const mode = deps.mode(turn.botId, turn.threadId);
     const step: Step = { kind: appActionKind(call), tool: call.slug, input: call.arguments ?? {}, app: app.label, target: call.app.label, ...(call.app.account ? { account: call.app.account } : {}) };
+    if (deps.unattended.actsUnderRules(turn.threadId) && changesApp(call)) {
+      const reaches = await whatItReaches(turn.botId, call, attachments);
+      if (!reaches) return { text: "Tako did not do this: it can't tell who gets this email. Name the receiver, or leave it to the person." };
+      step.reaches = reaches;
+    }
     const { script } = turn, holdForTheEnd = script?.holdForTheEnd;
     const repeats = !call.app.raw;
     const onceForScript = repeats ? `${call.slug} ${call.app.account}` : undefined;
@@ -233,7 +245,7 @@ export function createAppDoor(deps: AppDoorDeps) {
       if (!answer.ok) return { text: answer.text, ...(answer.waits ? { waits: answer.waits } : {}) };
       return answer.approvedCardId ? { card: answer.approvedCardId, asked: true } : answer.underRule ? { underRule: answer.underRule } : answer.notAskedBecause ? { notAskedBecause: answer.notAskedBecause } : {};
     }
-    const answeredByFence = deps.unattended.confines(turn.threadId);
+    const answeredByFence = deps.unattended.confines(turn.threadId) && !deps.unattended.actsUnderRules(turn.threadId);
     if (answeredByFence || !changesApp(call)) return {};
     if (mode === "full") return { notAskedBecause: "full-access" };
     const checked = await decide();
@@ -295,7 +307,9 @@ export function createAppDoor(deps: AppDoorDeps) {
         if (repeated) throw new Error(repeated);
         if (!deps.unattended.claimDraft(turn.threadId, call)) throw new Error(READ_AND_DRAFT_REFUSAL);
       });
-      showOnCard({ state: result.ok ? "sent" : unsent(call, result) });
+      const state = result.ok ? "sent" : unsent(call, result);
+      showOnCard({ state });
+      if (state !== "failed") deps.unattended.appCallDone(turn.threadId, call, state === "sent" ? "done" : "unknown");
       if (result.ok) {
         const kind = appActionKind(call);
         if (!asked && !(turn.script && !turn.script.alone && notAskedBecause === "full-access") && (kind === "app-send" || kind === "app-delete" || kind === "message")) await deps.recordUnasked({ botId: bot.id, threadId: turn.threadId, call, app, ...(underRule ? { underRule } : {}), ...(notAskedBecause ? { notAskedBecause } : {}) });
