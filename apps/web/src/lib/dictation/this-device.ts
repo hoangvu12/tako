@@ -1,6 +1,6 @@
 import { useMemo, useSyncExternalStore } from "react";
 
-import { useStore } from "@/state/store";
+import { useStoreRef } from "@/state/store-ref";
 import type { DictationServiceId } from "../../../../../packages/shared/voice-services";
 import { activeLocale } from "../i18n";
 import { phoneApp } from "../store-app";
@@ -30,8 +30,9 @@ function unchangedWords(before: string, now: string): number {
   return same === now.length || now[same] === " " ? same : now.lastIndexOf(" ", same) + 1;
 }
 
-export function recogniserTake(recogniser: VoiceBridge, terms: readonly VocabTerm[], locale: string | undefined): OpenTake {
+function recogniserTake(recogniser: VoiceBridge, knownNow: () => { terms: readonly VocabTerm[]; locale: string | undefined }): OpenTake {
   return (on) => {
+    const { terms, locale } = knownNow();
     let over = false;
     let heard = "";
     const close = () => {
@@ -78,16 +79,17 @@ export function recogniserTake(recogniser: VoiceBridge, terms: readonly VocabTer
 
 export function useThisDeviceTake(): OpenTake | null {
   useSyncExternalStore(onPhoneVoice, phoneVoice, () => null);
-  const { state: { bots, config } } = useStore();
+  const store = useStoreRef();
   const recogniser = recogniserHere();
-  const person = config?.profile?.name;
-  const spoken = config?.voice?.language;
-  return useMemo(() => {
-    if (!recogniser) return null;
+  return useMemo(() => recogniser && recogniserTake(recogniser, () => {
+    const { bots, config } = store.state();
+    const spoken = config?.voice?.language;
     const chosen = spoken && spoken !== "auto" ? spoken : "";
-    const locale = chosen || phoneVoice() ? dictationLocale(chosen || activeLocale(), navigator.languages ?? []) : undefined;
-    return recogniserTake(recogniser, voiceVocabulary({ bots, person }), locale);
-  }, [recogniser, bots, person, spoken]);
+    return {
+      terms: voiceVocabulary({ bots, person: config?.profile?.name }),
+      locale: chosen || phoneVoice() ? dictationLocale(chosen || activeLocale(), navigator.languages ?? []) : undefined,
+    };
+  }), [recogniser, store]);
 }
 
 export function serviceForTakesHere(choice: VoicePrefs["dictateThrough"], service: DictationServiceId | null, listensHere: boolean): DictationServiceId | null {
