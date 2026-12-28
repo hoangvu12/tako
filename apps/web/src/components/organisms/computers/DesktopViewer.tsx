@@ -8,6 +8,7 @@ import { Button } from "@/components/atoms/Button";
 import { IconButton } from "@/components/atoms/IconButton";
 import { TextArea } from "@/components/atoms/TextArea";
 import { useHeldMenuMotion, useMenuMotion } from "@/components/molecules/MenuMotion";
+import { Notice } from "@/components/molecules/Notice";
 
 function subscribeLocation(listener: () => void) {
   window.addEventListener("hashchange", listener);
@@ -130,10 +131,10 @@ export function DesktopViewer() {
 
       <main className={cn("relative flex min-w-0 flex-1 items-center justify-center overflow-hidden bg-inset", !fullscreen && "my-2 mr-2 rounded-2xl border border-transparent", !fullscreen && !expanded && "ml-2")}>
         <div id="screen" ref={screen} role="application" aria-label={t("desktopViewer.title")} className={cn("overflow-hidden", fullscreen ? "h-full w-full" : "h-[95%] w-[95%]")} />
-        <div className={connected ? "sr-only" : "pointer-events-none absolute inset-x-3 top-3 flex justify-center"}>
-          <span id="status" role="status" className="max-w-full rounded-full border border-transparent bg-panel/95 px-3 py-1.5 text-center text-xs text-ink-secondary shadow-sm">{status}</span>
+        <div id="status" className={connected ? "sr-only" : "pointer-events-none absolute inset-x-3 top-3 flex justify-center"}>
+          <Notice tone={connected || connection === "connecting" ? "info" : "danger"} isWorking={connection === "connecting"}>{status}</Notice>
         </div>
-        {controlError && <p role="alert" className="absolute inset-x-3 bottom-3 rounded-xl border border-transparent bg-panel p-3 text-ink">{controlError}</p>}
+        {controlError && <div className="absolute inset-x-3 bottom-3 flex justify-center"><Notice tone="danger" onDismiss={() => setControlError("")}>{controlError}</Notice></div>}
       </main>
 
       <a id="viewer-notice" href="/novnc-NOTICE.txt" target="_blank" rel="license noopener noreferrer" title={t("desktopViewer.notice")} aria-label={t("desktopViewer.notice")} className="absolute bottom-2 right-2 z-10 flex min-h-6 w-11 items-center justify-center rounded-lg bg-app/80 text-[10px] text-ink-secondary hover:text-ink hover:underline" style={{ marginRight: "env(safe-area-inset-right)", marginBottom: "env(safe-area-inset-bottom)" }}>noVNC</a>

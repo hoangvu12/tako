@@ -3,7 +3,7 @@ import { act, createElement, Fragment, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { Toasts } from "@/components/molecules/Toasts";
+import { takeToastBack, Toasts } from "@/components/molecules/Toasts";
 import { setLocale } from "@/lib/i18n";
 import { publishLiveFrame } from "@/lib/live-events";
 import { forgetAnswers } from "@/state/server-data/kept-answers";
@@ -274,6 +274,10 @@ describe("a model for all bots", () => {
     await press("All bots");
     await press("new-model");
   }
+  afterEach(async () => {
+    act(() => takeToastBack("model"));
+    await vi.waitFor(async () => { await settle(); expect(document.querySelector("[data-toast]")).toBeNull(); });
+  });
 
   it("changes the bots of every device that answers, each on its own device, and names the ones that kept theirs", async () => {
     await pickForAll([atlas, near, away]);

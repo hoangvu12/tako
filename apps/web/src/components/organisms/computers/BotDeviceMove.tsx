@@ -1,5 +1,7 @@
 import type { Ask } from "@/components/organisms/app-frame/AskConfirm";
 import { askConfirm, type ConfirmRequest } from "@/components/molecules/ConfirmDialog";
+import { groupHeadCls } from "@/components/molecules/RowGroup";
+import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
 import { ApiError } from "@/state/api";
 import { sendBotToDevice, useDevices } from "@/state/server-data/devices";
@@ -24,7 +26,7 @@ function StaysBehindGroup({ heading, kinds, items }: { heading: string; kinds: r
   const names = new Intl.ListFormat(activeLocale(), { type: "conjunction" });
   return (
     <section>
-      <h3 className="m-0 text-label font-medium text-ink">{heading}</h3>
+      <h3 className={cn(groupHeadCls, "m-0")}>{heading}</h3>
       <ul className="m-0 mt-1 flex list-none flex-col gap-1 p-0">
         {shown.map((item) => (
           <li key={item.kind} className="grid grid-cols-[8.5rem_1fr] gap-x-3">

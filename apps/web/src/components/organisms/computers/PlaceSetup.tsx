@@ -80,8 +80,8 @@ export function OwnServerSetup({ inline, onClose }: { inline?: boolean; onClose:
       <span id="setup-code-hint" className="px-2.5 text-small text-ink-secondary drawer:px-(--field-x,16px)">{t("placeSetup.codeHint")}</span>
     </div>}
     {error && <Problem id="setup-error" className="wrap-anywhere">{error.text}</Problem>}
-    <div className={DRAWER_STUCK_ACTIONS}><Button type="submit" look="primary" busy={busy} busyLabel={t("placeSetup.connecting")} disabled={!address.trim()}>{t("placeSetup.connect")}</Button></div>
   </>;
+  const connect = <div className={cn("flex justify-start", DRAWER_STUCK_ACTIONS)}><Button type="submit" look="primary" busy={busy} busyLabel={t("placeSetup.connecting")} disabled={!address.trim()}>{t("placeSetup.connect")}</Button></div>;
   if (inline) return <form data-place-setup-way="address" noValidate onSubmit={(event) => void submit(event)} className={FORM}>
     <p className="m-0 px-3.5 max-sm:px-4 text-small text-ink-secondary [text-wrap:pretty]">{t("placeSetup.own.sub")}</p>
     <Card>
@@ -89,6 +89,7 @@ export function OwnServerSetup({ inline, onClose }: { inline?: boolean; onClose:
       <NoteRow>{`4. ${t("placeSetup.own.paste")}`}</NoteRow>
       <div className={fieldRowCls}>{fields}</div>
     </Card>
+    {connect}
   </form>;
   return <form data-place-setup-way="address" noValidate onSubmit={(event) => void submit(event)} className={FORM}>
     <ol data-setup-steps="" className="flex list-none flex-col gap-3 text-label text-ink-secondary">
@@ -99,5 +100,6 @@ export function OwnServerSetup({ inline, onClose }: { inline?: boolean; onClose:
       <li className="flex gap-2"><span aria-hidden="true" className="w-3 shrink-0 tabular-nums text-ink-tertiary">4</span><span className="[text-wrap:pretty]">{t("placeSetup.own.paste")}</span></li>
     </ol>
     {fields}
+    {connect}
   </form>;
 }

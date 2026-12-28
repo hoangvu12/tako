@@ -12,7 +12,7 @@ import { BotDmsCard } from "./BotDms";
 import { OffWhileOffline } from "@/components/organisms/app-frame/OfflineDevice";
 import { ConversationsCard } from "./ConversationsCard";
 import { Card, PanelSections } from "@/components/molecules/RowGroup";
-import { ItemRow, RowText, rowCls } from "@/components/molecules/Row";
+import { HintOrError, ItemRow, RowText, rowCls } from "@/components/molecules/Row";
 import { ModelPicker } from "@/components/organisms/model-picker/ModelPicker";
 import { ModelRowSlot } from "./model-row-slot";
 import { BackupPill } from "./OwnModelPills";
@@ -132,11 +132,12 @@ export function ChannelsCard({ bot }: { bot: Bot }) {
         const logo = appLogo(platform);
         const app = value?.platforms.find((one) => one.platform === platform);
         const unread = !app && failed;
+        const state = app && stateLine(app), problem = unread ? t("chatApps.loadFailed") : app?.state === "error" && state;
         const action = unread ? t("common.tryAgain") : t(!app || app.state === "not_connected" ? "placeSetup.connect" : "connectApps.manageApp");
         return (
           <div key={platform} data-panel-row={platform} className={cn(rowCls, "gap-2.5")}>
             <ServiceTile size={28} card={{ label: name, image: logo?.src, padded: logo?.padded }} />
-            <RowText title={name} hint={<span className={cn((unread || app?.state === "error") && "text-danger")}>{(app && stateLine(app)) || (unread && t("chatApps.loadFailed")) || "\u00a0"}</span>} />
+            <RowText title={name} hint={problem ? <HintOrError error={problem} /> : state || "\u00a0"} />
             <span className={cn("inline-flex", !app && !unread && "invisible")}>
             <Button size="row" data-panel-action={platform} aria-label={`${action}: ${name}`}
               onClick={() => (unread ? void askAgain() : open(platform))} disabled={!app && !unread} className="min-w-20">
