@@ -6,6 +6,7 @@ import { BROWSER_UPLOAD_TOOL } from "../browser-runtime.ts";
 import { BrowserUploadRefusal, eachUploadable, uploadableFiles } from "../browser-upload.ts";
 import { BROWSER_GUIDE_TOOL, browserGuide } from "../browser/guide.ts";
 import { ACTION_KINDS } from "../../../packages/shared/action-kinds.ts";
+import { knownCall, type ToolCall } from "../browser/control-step.ts";
 import { withPasskeyNotice } from "../browser/passkey-notice.ts";
 import type { UploadInDevice } from "../browser/open-browser/device-uploads.ts";
 import { browserPages, type BrowserStep, type CallBrowserTool } from "../browser/step-kind.ts";
@@ -32,7 +33,6 @@ export interface BrowserFrame { method?: unknown; params?: { name?: unknown; arg
 
 type BrowserHost = Pick<ReturnType<typeof createBrowserHost>, "browserToolCall" | "browserIntegration" | "currentBrowserSession" | "uploadPaths">;
 
-interface AskedCall { name: string; args: Record<string, unknown> }
 
 export interface BrowserCallDeps<Turn extends BrowserTurn> extends BrowserHost {
   cfg: AppConfig;
@@ -43,7 +43,7 @@ export interface BrowserCallDeps<Turn extends BrowserTurn> extends BrowserHost {
   withSecrets(turn: Turn, frame: BrowserFrame): Promise<BrowserFrame>;
   requireActive(turn: Turn): void;
   modeOf(turn: Turn): TurnMode;
-  stopped(turn: Turn, sorted: BrowserStep, call: AskedCall, signal: AbortSignal): Promise<string | null>;
+  stopped(turn: Turn, sorted: BrowserStep, call: ToolCall, signal: AbortSignal): Promise<string | null>;
   onVirtualComputer(turn: Turn): boolean;
   wakeOrSayWhyNot(turn: Turn, signal: AbortSignal): Promise<string | null>;
   computerCallGate(turn: Turn, signal: AbortSignal): Promise<ControlState>;
@@ -89,10 +89,10 @@ export function createBrowserCall<Turn extends BrowserTurn>({
     return { files: uploads };
   }
 
-  async function whyStopped(turn: Turn, session: string, asked: AskedCall, callBrowserTool: CallBrowserTool, signal: AbortSignal): Promise<string | null> {
+  async function whyStopped(turn: Turn, session: string, asked: ToolCall, callBrowserTool: CallBrowserTool, signal: AbortSignal): Promise<string | null> {
     const mode = modeOf(turn);
     if (mode === "full") return null;
-    const sorted = await browserPages.sort(session, asked.name, asked.args, callBrowserTool);
+    const sorted = await browserPages.sort(session, asked.name, asked.args, callBrowserTool, asked.control);
     requireActive(turn);
     if (mode === "read-only") return stopped(turn, sorted, asked, signal);
     if (ACTION_KINDS[sorted.kind].asks === "never") return null;
@@ -102,8 +102,8 @@ export function createBrowserCall<Turn extends BrowserTurn>({
     return why;
   }
 
-  async function onDevice(turn: Turn, target: ComputerTarget, asked: AskedCall, args: Record<string, unknown>, signal: AbortSignal): Promise<ToolResult> {
-    const session = turn.browserSession!, { name } = asked;
+  async function onDevice(turn: Turn, target: ComputerTarget, asked: ToolCall, { name, args }: Pick<ToolCall, "name" | "args">, signal: AbortSignal): Promise<ToolResult> {
+    const session = turn.browserSession!;
     const why = await whyStopped(turn, session, asked, (tool, given) => target.call(tool, given, signal), signal);
     if (why) return refused(why);
     let sent = args;
@@ -132,7 +132,7 @@ export function createBrowserCall<Turn extends BrowserTurn>({
       : uploadPaths(allowed(askedUploads(turn, files)));
   }
 
-  async function atHome(turn: Turn, bot: BotRecord, frame: { method: "tools/list" | "tools/call"; params: BrowserFrame["params"] }, asked: AskedCall, signal: AbortSignal): Promise<unknown> {
+  async function atHome(turn: Turn, bot: BotRecord, frame: { method: "tools/list" | "tools/call"; params: BrowserFrame["params"] }, asked: ToolCall, signal: AbortSignal): Promise<unknown> {
     if (frame.method === "tools/call" && turn.browserSession) {
       const waits = await browserSeats.take(turn, turn.browserSession, signal); requireActive(turn);
       if (waits) return refused(waits);
@@ -199,20 +199,20 @@ export function createBrowserCall<Turn extends BrowserTurn>({
       requireActive(internalCapability);
       if (control.held) return { isError: true, content: [{ type: "text", text: controlRefusal(control) }], endsScript: true };
     }
-    const asked = { name, args: frame.params?.arguments ?? {} };
+    const asked = knownCall(name, frame.params?.arguments ?? {});
     let result: unknown;
     try {
-      result = computer ? await onDevice(internalCapability, computer, asked, args, signal) : await atHome(internalCapability, bot, { method: body.method, params: body.params }, asked, signal);
+      result = computer ? await onDevice(internalCapability, computer, asked, { name, args }, signal) : await atHome(internalCapability, bot, { method: body.method, params: body.params }, asked, signal);
     } finally {
       if (internalCapability.browserSession) purchaseGate.stepEnded(internalCapability.browserSession, (result as { isError?: unknown } | undefined)?.isError !== true);
     }
     requireActive(internalCapability);
     if (name === "agent_browser_screenshot" || name === BATCH_TOOL) browserChat.screenshot(internalCapability.threadId, internalCapability.generation, result);
-    const site = body.method === "tools/call" ? landingSite(name, args) : null;
+    const site = body.method === "tools/call" ? landingSite(asked.name, asked.args) : null;
     // Security: notes are read for the capability's own bot only, and never into a chat-app group's turn.
     const notes = site && bot.memoryEnabled !== false && !lockedThread(internalCapability.threadId)
       ? siteNotes({ memoryIds: (id) => [id], lines: factLines }, internalCapability.botId, site) : null;
     const landed = withSiteNotes(result, notes);
-    return maskHeld(body.method === "tools/call" && landed && typeof landed === "object" ? browserLoops.answer(internalCapability.threadId, name, args, landed) : landed);
+    return maskHeld(body.method === "tools/call" && landed && typeof landed === "object" ? browserLoops.answer(internalCapability.threadId, asked.name, asked.args, landed) : landed);
   };
 }

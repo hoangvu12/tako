@@ -289,6 +289,7 @@ const WATCH = String.raw`(ask) => {
 
     watch(document);
     return {
+      page: { read, nameOf, roleOf, stateOf, words, scrolled },
       before() {
         sort();
         const shown = read();
@@ -328,8 +329,10 @@ const WATCH = String.raw`(ask) => {
   };
   const BUSY = ${JSON.stringify(BUSY)};
   if (!document[NAME]) Object.defineProperty(document, NAME, { value: start() });
+  if (ask.do === "page") return document[NAME].page;
   if (ask.do === "before") return JSON.stringify(document[NAME].before());
   if (ask.do === "after") return document[NAME].after(ask).then(JSON.stringify);
 }`;
 
 export const watchScript = (ask: WatchAsk): string => `(${WATCH})(${JSON.stringify(ask)})`;
+export const WATCHED_PAGE = `(${WATCH})({ do: "page" })`;

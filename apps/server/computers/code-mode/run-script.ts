@@ -18,7 +18,7 @@ const SANDBOX_START_TIMEOUT_MS = 30_000;
 const LISTED_STEPS = 30;
 const SHORTEST_RECHECK_MS = 100;
 
-export type ScriptCommands = "computer" | "tako";
+export type ScriptCommands = "computer" | "tako" | "control";
 export interface WorkerInput { script: string; commands: ScriptCommands }
 export interface Picture { data: string; mimeType: string }
 export interface ScriptStep { program: string; command: string; args: Record<string, unknown> }

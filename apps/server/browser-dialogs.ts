@@ -2,6 +2,7 @@
 // headless Chrome, which holds every input to that page until it is answered. A second DevTools client sees and answers
 // it; it must enable the Page domain before the dialog opens, since a page blocked by one answers nothing. On Windows
 // alerts stay open too: agent-browser logs each one first, to a pipe nobody reads any more, and that ends its answering.
+import { BROWSER_CONTROL_TOOL, knownCall } from "./browser/control-step.ts";
 import { isDeepStrictEqual } from "node:util";
 import { connectCdp, type Cdp, type CdpListeners } from "./browser-sites.ts";
 import { BROWSER_DIALOG_TOOL } from "./browser-relayed-tools.ts";
@@ -174,10 +175,12 @@ export function withoutInlineDialogAnswer(params: unknown): unknown {
   return { ...record, arguments: rest };
 }
 
-export function dialogNote(dialog: PageDialog, answer: DialogAnswer): string {
+const CANCELLED = "and Tako answered Cancel so the page would not stay stuck";
+export const wasCancelled = (note: string): boolean => note.includes(CANCELLED);
+export function dialogNote(dialog: PageDialog, answer: DialogAnswer, again = "make this same call again"): string {
   const asked = `The page asked ${JSON.stringify(dialog.message)} (a ${dialog.type} dialog)`;
   if (answer.accept) return `${asked} and Tako answered OK${dialog.type === "prompt" ? ` with ${JSON.stringify(answer.promptText ?? dialog.defaultValue)}` : ""}, as this call asked.`;
-  return `${asked} and Tako answered Cancel so the page would not stay stuck, so it did not get a yes. To answer OK instead, make this same call again with "dialog": "accept"${dialog.type === "prompt" ? ' and "promptText": "your answer"' : ""}.`;
+  return `${asked} ${CANCELLED}, so it did not get a yes. To answer OK instead, ${again} with "dialog": "accept"${dialog.type === "prompt" ? ' and "promptText": "your answer"' : ""}.`;
 }
 
 /** agent-browser 0.45.1 warns that a dialog is open and how to answer it, inside a JSON answer and after every answer;
@@ -253,7 +256,8 @@ export class BotDialogs {
   }
 
   async during(session: string, params: unknown, devTools: DevToolsOf | null, run: () => Promise<unknown>, stopAfterMs = SITE_ANSWER_MS): Promise<unknown> {
-    const name = (params as { name?: unknown } | null)?.name;
+    const { name: asked, arguments: args } = (params ?? {}) as { name?: unknown; arguments?: Record<string, unknown> };
+    const name = knownCall(String(asked), args ?? {}).name;
     const watched = devTools ? await this.#watch(session, devTools) : null;
     const call = { ...dialogAnswerOf(params), asked: [] as PageDialog[] };
     if (watched && name !== BROWSER_DIALOG_TOOL) {
@@ -270,7 +274,7 @@ export class BotDialogs {
       stoppedAfter = waitedMs;
       await watching.watch.stopLoading();
     };
-    const timer = devTools && typeof name === "string" && NAVIGATIONS.has(name) ? setTimeout(() => void stop(stopAfterMs), stopAfterMs) : null;
+    const timer = devTools && NAVIGATIONS.has(name) ? setTimeout(() => void stop(stopAfterMs), stopAfterMs) : null;
     try {
       const result = await run();
       const gaveUp = GAVE_UP.exec(String((result as { content?: Array<{ text?: unknown }> } | null)?.content?.[0]?.text ?? ""));
@@ -278,7 +282,7 @@ export class BotDialogs {
       // agent-browser 0.45.1 answers a stopped back or forward as if it had gone there, naming the page it stayed on
       if (stoppedAfter) return { isError: true, content: [{ type: "text", text: siteDidNotAnswer(stoppedAfter) }] };
       if (!watched && (name === "agent_browser_open" || name === "agent_browser_tab_new")) this.#tried.delete(session);
-      return call.asked.length ? withNote(withoutDialogWarning(result), call.asked.map((dialog) => dialogNote(dialog, call)).join("\n")) : result;
+      return call.asked.length ? withNote(withoutDialogWarning(result), call.asked.map((dialog) => dialogNote(dialog, call, asked === BROWSER_CONTROL_TOOL ? "give only that step again" : undefined)).join("\n")) : result;
     } finally {
       over = true;
       if (timer) clearTimeout(timer);

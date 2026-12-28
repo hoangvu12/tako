@@ -24,7 +24,21 @@ const PRELUDE = `(ask, sleep, log, commands) => {
     throw failure;
   };
   if (commands === "tako") globalThis.tako = run("tako");
-  else {
+  else if (commands === "control") {
+    const step = run("control"), beside = (more) => typeof more === "string" ? { near: more } : more ?? {};
+    const named = (name, more) => ({ ...(typeof name === "number" ? { number: name } : { name }), ...beside(more) });
+    Object.assign(globalThis, {
+      open: (url) => step("open", { url }),
+      press: (name, more) => step("press", named(name, more)),
+      type: (name, value, more) => step("type", { ...named(name, more), text: text(value) }),
+      choose: (name, option, more) => step("choose", { ...named(name, more), text: text(option) }),
+      key: (key) => step("key", { text: text(key) }),
+      waitFor: (shown, seconds) => step("wait", { text: text(shown), ...(seconds === undefined ? {} : { seconds }) }),
+      read: (near) => step("read", near === undefined ? {} : { near: text(near) }),
+      list: () => step("list"),
+      question: () => step("question"),
+    });
+  } else {
     globalThis.desktop = run("desktop");
     globalThis.browser = run("browser");
   }

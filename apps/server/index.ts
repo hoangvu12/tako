@@ -116,7 +116,7 @@ import {
   saveConfig,
   advancedStatus, quickUpdatesEnabled,
   skillAuthoringEnabled,
-  browserToolsEnabled, builtInBrowserEnabled,
+  browserToolsEnabled, builtInBrowserEnabled, oneControlToolEnabled,
   builtInBrowserOffered,
   persistableInstanceConfigs, withProviderChosen,
   type AppConfig,
@@ -333,7 +333,7 @@ import { recentTabs } from "./browser-recent-tabs.ts";
 import { browserEvidence, stepContext } from "./browser-steps.ts"; import { WakeGate } from "./wake-gate.ts"; import { startRunHealth } from "./run-health.ts";
 import { parseLoginFields, parseTotpField, createLoginRoutes } from "./routes/logins.ts";
 import { loginSite } from "../../packages/shared/logins.ts";
-import { BUILT_IN_BROWSER_SYSTEM_PROMPT, browserEngineStatus, browserMissingPrompt, browserMissingWhy, type BrowserMissing, whichBrowserLine } from "./browser-engine.ts";
+import { BUILT_IN_BROWSER_SYSTEM_PROMPT, CONTROL_BROWSER_SYSTEM_PROMPT, browserEngineStatus, browserMissingPrompt, browserMissingWhy, type BrowserMissing, whichBrowserLine } from "./browser-engine.ts";
 import { chromeLauncher } from "./browser/chrome/launcher.ts"; import { chromeHost } from "./browser/chrome/resolve.ts";
 import { botThreadLimitText, maxConcurrentBotThreads } from "./bot-thread-limits.ts"; import { createBrowserSeats } from "./host/browser-seats.ts"; import { createBrowserCall } from "./host/browser-call.ts"; import { createBrowserHost } from "./host/browser.ts";import { createScreenFrameSource, rememberTurnFrame, type ScreenCapture } from "./screen-frame-source.ts";
 import { screenFrameHash, settledFrameIsNews } from "./screen-frame-gate.ts"; import { screenSurfaceForTool, screenTouchingTool } from "../../packages/shared/tool-surface.ts";
@@ -352,7 +352,7 @@ import type { TeamSetupRequest } from "../../packages/shared/team-setup.ts";
 import { profileRevision, profileSnapshot } from "./profile-revision.ts";
 import { flushAllProfileHistory, flushProfileHistory, readHistory, recordProfileChange } from "./profile-versions.ts";
 import { OutboundRequestService } from "./outbound-requests.ts";
-import { createEmailCards, type EmailCards, type EmailCardsDeps } from "./email/cards.ts"; import type { WaitingCardsDeps } from "./waiting-cards.ts"; import { sendThroughApp } from "./email/app-mail.ts"; import { createOutboundHold, holdOwnEmail, OUTBOUND_HOLD_MS } from "./outbound-hold.ts"; import { createXAccountCards } from "./host/x-account-cards.ts"; import { createServerXRouter } from "./x-providers/index.ts"; import { computerScreens } from "./computers/step-kind.ts"; import { seeTabsOrSayWhyNot } from "./browser/open-browser/tab-addresses.ts"; import { browserPages } from "./browser/step-kind.ts"; import { purchaseGate } from "./purchase-gate.ts"; import { createAppsHost } from "./app-door/host.ts";
+import { createControlTools } from "./control/control-tools.ts"; import { createEmailCards, type EmailCards, type EmailCardsDeps } from "./email/cards.ts"; import type { WaitingCardsDeps } from "./waiting-cards.ts"; import { sendThroughApp } from "./email/app-mail.ts"; import { createOutboundHold, holdOwnEmail, OUTBOUND_HOLD_MS } from "./outbound-hold.ts"; import { createXAccountCards } from "./host/x-account-cards.ts"; import { createServerXRouter } from "./x-providers/index.ts"; import { computerScreens } from "./computers/step-kind.ts"; import { seeTabsOrSayWhyNot } from "./browser/open-browser/tab-addresses.ts"; import { browserPages } from "./browser/step-kind.ts"; import { purchaseGate } from "./purchase-gate.ts"; import { createAppsHost } from "./app-door/host.ts";
 import { listenWebhookIngress, type WebhookIngress } from "./webhook-ingress.ts"; import { GROUP_ENGINE_REFUSAL, GROUP_ALLOWED_PARTS, GROUP_REFUSAL, GROUP_ALLOWED_TOOLS, groupRouteRefused } from "./group-fence.ts"; import type { MessengerPlatform } from "../../packages/shared/messengers.ts";
 import { addressFor } from "./webhook-address.ts";
 import { assertModelVariantSupported } from "./member-turn.ts";
@@ -8095,7 +8095,7 @@ async function saveLoginFromCard(botId: string, threadId: string, messageId: str
 
 /** Saved logins appear by site and username only. */
 function browserPromptFor(place: Surface | null, agentsMounted: boolean, vaultSays: VaultLines): string {
-  return BUILT_IN_BROWSER_SYSTEM_PROMPT + (hasItsOwnBrowser(place) ? "" : whichBrowserLine(chromeLauncher.describe())) + (agentsMounted ? vaultSays.logins : "");
+  return (oneControlToolEnabled(cfg) ? CONTROL_BROWSER_SYSTEM_PROMPT : BUILT_IN_BROWSER_SYSTEM_PROMPT) + (hasItsOwnBrowser(place) ? "" : whichBrowserLine(chromeLauncher.describe())) + (agentsMounted ? vaultSays.logins : "");
 }
 
 type VaultLines = { logins: string; secrets: string };
@@ -8485,6 +8485,10 @@ const computerTools = createComputerTools<InternalCapability>({
   withSecrets: (turn, args) => vaultPlaceholders.swappedOrRefused(turn, args, () => true),
   masked: maskHeld, requireActive: requireActiveCapability,
   used: (turn, _name, _args, result) => { purchaseGate.stepEnded(turn.threadId, !result.isError); computerScreens.seen(turn.threadId, result); noteVpsTurnActivity(turn); },
+});
+const controlTools = createControlTools<InternalCapability>({
+  isOn: () => oneControlToolEnabled(cfg),
+  browser: async (turn, name, args, signal) => await browserCall(turn, { method: "tools/call", params: { name, arguments: args } }, signal) as ToolResult,
 });
 const secretRefusal = (error: Error & { status?: number }): ToolResult => { if (error.status !== 400) throw error; return { content: [{ type: "text", text: error.message }], isError: true }; };
 ROUTES.push(createPermissionRulesRoute({ rules: cardRules, person: (auth, req) => pressedByPerson(auth, req, DESKTOP_MANAGED) }));
@@ -9585,7 +9589,10 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
       if (method === "POST" && path === "/api/internal/browser/mcp") {
         const frame = await readInternalBody(), abort = new AbortController();
         res.once("close", () => { if (!res.writableEnded) abort.abort(); });
-        return json(res, 200, { result: await browserCall({ ...internalCapability, scriptRun }, frame, abort.signal) });
+        const turn = { ...internalCapability, scriptRun };
+        if (frame.method === "tools/call" && controlTools.takes(frame.params?.name)) return json(res, 200, { result: await controlTools.call(turn, frame.params?.name, frame.params?.arguments, abort.signal) });
+        const result = await browserCall(turn, frame, abort.signal);
+        return json(res, 200, { result: frame.method === "tools/list" ? controlTools.browserTools(result) : result });
       }
       // The CRM tokens stay here; the agent process holds only the turn's capability, and every call gets the live bot's verdict.
       if (method === "POST" && path === EMAIL_INTERNAL_MCP_PATH) {

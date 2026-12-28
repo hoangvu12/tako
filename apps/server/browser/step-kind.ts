@@ -166,8 +166,8 @@ export class BrowserPages {
     return CHECKOUT_PAGE.test(this.#page(session).address);
   }
 
-  async sort(session: string, name: string, args: unknown, callBrowserTool: CallBrowserTool): Promise<BrowserStep> {
-    const asked = callsOf(name, record(args)), { controls } = this.#page(session);
+  async sort(session: string, name: string, args: unknown, callBrowserTool: CallBrowserTool, control?: Control): Promise<BrowserStep> {
+    const asked = control ? [{ name, args: record(args), given: record(args), control }] : callsOf(name, record(args)), { controls } = this.#page(session);
     const shown = withoutTypedSecrets(name, record(args), (_tool, given) => fieldIn(given, controls));
     this.#keepTyped(session, asked);
     if (asked.some(answersDialog)) return { ...this.#strongest(session, asked), shown };
@@ -216,6 +216,7 @@ async function withControlsFromThePage(calls: Call[], controls: ReadonlyMap<stri
   const read: Call[] = [];
   let samePage = true, sameRefs = true;
   for (const call of calls) {
+    if (call.control) { read.push(call); continue; }
     const target = READS_ITS_CONTROL.has(call.name) ? targetOf(call.name === "agent_browser_click" ? call.args : { selector: call.args.selector }) : null;
     const known = target && "ref" in target ? knownControl(call, controls) : null;
     let control: Control | null | undefined;

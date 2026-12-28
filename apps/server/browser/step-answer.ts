@@ -41,26 +41,28 @@ export async function answerOfStep(tool: string, page: StepPage): Promise<StepOu
   return { after, isLoading: false, waitedMs: STEP_ANSWER_MS };
 }
 
-interface LiveStep extends Pick<StepPage, "stopped" | "remainingMs"> {
+export interface LiveStep extends Pick<StepPage, "stopped" | "remainingMs"> {
   actedAt: number;
   ask(ask: WatchAsk): Promise<unknown>;
   requests(): Promise<{ data?: Record<string, unknown> | null } | null>;
-  snapshot(): Promise<string>;
 }
 
 export const pageBeforeStep = (answer: unknown): PageBefore | null => PAGE_BEFORE.safeParse(answer).data ?? null;
 
-export async function tellStep(tool: string, before: PageBefore, step: LiveStep): Promise<string> {
-  const outcome = await answerOfStep(tool, {
+export const seeStep = (tool: string, step: LiveStep): Promise<StepOutcome> =>
+  answerOfStep(tool, {
     after: async (waitMs, pending) => PAGE_AFTER.safeParse(await step.ask({ do: "after", waitMs, ...(pending ? { pending } : {}) })).data ?? null,
     pending: async () => openRequests((await step.requests())?.data?.requests, step.actedAt),
     stopped: step.stopped,
     remainingMs: step.remainingMs,
   });
+
+export async function tellStep(tool: string, before: PageBefore, step: LiveStep & { snapshot(): Promise<string> }): Promise<string> {
+  const outcome = await seeStep(tool, step);
   return stepAnswer(tool, before, outcome, newControls(outcome).length ? await step.snapshot() : "");
 }
 
-const openRequests = (requests: unknown, since: number): PendingRequest[] =>
+export const openRequests = (requests: unknown, since: number): PendingRequest[] =>
   (Array.isArray(requests) ? requests as Array<{ url?: unknown; status?: unknown; error?: unknown; resourceType?: unknown; timestamp?: unknown }> : [])
     .flatMap(({ url, status, error, resourceType, timestamp }) => typeof url === "string" && error === undefined && !(resourceType === "Document" && status !== undefined) && typeof timestamp === "number" && timestamp >= since ? [{ url, at: timestamp, isAnswered: status !== undefined }] : []);
 

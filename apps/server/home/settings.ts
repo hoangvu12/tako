@@ -20,7 +20,7 @@ const TRY_AGAIN_MS = 60_000;
 
 const PICTURE = "profile.avatarUrl";
 const FEATURES = ["skillAuthoring", "showToolCalls", "advancedMode", ...ADVANCED_FEATURE_KEYS, "browser", "llmThreadTitles", "quickUpdates", "compactIdleChats", "smartSetupChoices",
-  "acpPlanLines", "threadSteps", "agentsToolBridge", "routineWakeAgain"] as const;
+  "acpPlanLines", "threadSteps", "agentsToolBridge", "oneControlTool", "routineWakeAgain"] as const;
 export const SHARED_SETTINGS = [
   "mainBotId",
   "language", "talkingStyle", "voiceInput", "newBots", "mcp", "context", "loopGuard", "permissions.mode", "permissions.checkingModel", "permissions.rules",

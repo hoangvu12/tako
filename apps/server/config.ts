@@ -104,7 +104,7 @@ const featureConfigSchema = z.object({
   smartSetupChoices: z.boolean().optional(),
   threadSteps: z.boolean().optional(),
   acpPlanLines: z.boolean().optional(), // An ACP agent's plan as activity lines. Off unless true.
-}).extend({ agentsToolBridge: z.boolean().optional(), routineWakeAgain: z.number().int().min(0).max(24).optional() });
+}).extend({ agentsToolBridge: z.boolean().optional(), oneControlTool: z.boolean().optional(), routineWakeAgain: z.number().int().min(0).max(24).optional() });
 const onboardingConfigSchema = z.object({
   completedAt: z.string().trim().max(40).optional(),
   version: z.number().int().min(0).max(1000).optional(),
@@ -304,7 +304,7 @@ export interface AppConfig extends HelperConfig {
   mcp?: { callTimeoutMinutes?: number };
   threads?: { maxConcurrentPerBot: number; eventLogMaxBytes?: number; eventLogRetentionDays?: number };
   context?: { replayToolHistory?: boolean };
-  features?: { skillAuthoring?: boolean; showToolCalls?: boolean; advancedMode?: boolean; advancedSteps?: boolean; replySources?: boolean; advancedStopStep?: boolean; advancedStopInComposer?: boolean; advancedTrace?: boolean; advancedModelName?: boolean; advancedTurnUsage?: boolean; advancedTurnTiming?: boolean; browser?: boolean; llmThreadTitles?: boolean; quickUpdates?: boolean; compactIdleChats?: boolean; smartSetupChoices?: boolean; acpPlanLines?: boolean; threadSteps?: boolean; agentsToolBridge?: boolean; routineWakeAgain?: number };
+  features?: { skillAuthoring?: boolean; showToolCalls?: boolean; advancedMode?: boolean; advancedSteps?: boolean; replySources?: boolean; advancedStopStep?: boolean; advancedStopInComposer?: boolean; advancedTrace?: boolean; advancedModelName?: boolean; advancedTurnUsage?: boolean; advancedTurnTiming?: boolean; browser?: boolean; llmThreadTitles?: boolean; quickUpdates?: boolean; compactIdleChats?: boolean; smartSetupChoices?: boolean; acpPlanLines?: boolean; threadSteps?: boolean; agentsToolBridge?: boolean; oneControlTool?: boolean; routineWakeAgain?: number };
   onboarding?: { completedAt?: string; version?: number; reelSeen?: boolean; hintsSeen?: string[]; firstTurnAt?: string };
   browserProfiles?: BrowserProfile[];
   browserEngine?: BrowserEngineConfig;
@@ -427,6 +427,8 @@ export const advancedModeEnabled = (cfg: Pick<AppConfig, "features">): boolean =
 export function builtInBrowserOffered(env: NodeJS.ProcessEnv = process.env): boolean {
   return Boolean(env.TAKO_AGENT_BROWSER_PATH?.trim());
 }
+
+export const oneControlToolEnabled = (cfg: AppConfig): boolean => cfg.features?.oneControlTool === true;
 
 export const browserToolsEnabled = (cfg: AppConfig): boolean => cfg.features?.browser !== false;
 

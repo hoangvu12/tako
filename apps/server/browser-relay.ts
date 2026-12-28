@@ -180,7 +180,7 @@ export async function typeText(ports: RelayPorts, target: RelayTarget, text: str
 
 export async function runCommand(ports: RelayPorts, target: RelayTarget, command: Record<string, unknown>, timeoutMs: number): Promise<RelayAnswer> {
   const port = await openPort(ports, target);
-  try { return await relay(port, command, { timeoutMs, maxBytes: 65_536 }); }
+  try { return await relay(port, command, command.action === "evaluate" ? { timeoutMs } : { timeoutMs, maxBytes: 65_536 }); }
   catch (error) {
     if (error instanceof RelayTimeout) ports.trip(target.session);
     throw error;

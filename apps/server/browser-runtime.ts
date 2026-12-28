@@ -18,13 +18,14 @@ import { BotDialogs, localDevToolsUrl, stoppedLoad, withoutInlineDialogAnswer } 
 import { answerMisses, plainWait } from "./browser/agent-browser-misses.ts";
 import { watchScript, type PageBefore, type WatchAsk } from "./browser/page-watch.ts";
 import { pageBeforeStep, tellStep } from "./browser/step-answer.ts";
+import { BROWSER_CONTROL_TOOL, knownCall, looksOnly } from "./browser/control-step.ts"; import { controlByRelay, toolByRelay, type RelayedBrowser } from "./browser/relayed-steps.ts";
 import { settleNote, settlePage, type PageReader } from "./browser/cdp/settle.ts";
 
 import { ThreadTabs, type ClosedThreadTab } from "./browser-thread-tabs.ts";
 import { agentBrowserTypeInLines, FOCUSED_FIELD_TAKES_LINES, runAgentBrowserTypeInLines, saysItTakesLines } from "./line-break-typing.ts";
 import { asToolResult, firstText, idleClosedNote, PERSON_ACTED, PERSON_RESTARTED, resultChars, type BrowserTiming, lostCallToolError, recoveredResult, stillBusyToolError, stuckBrowserToolError, toolNameOf, type ToolResult } from "./browser-runtime-results.ts";
 import { BATCH_TOOL } from "./browser/tools.ts";
-import { BROWSER_HOVER_TOOL, BROWSER_UPLOAD_TOOL, RELAYED_TOOLS, type RelayedToolSpec } from "./browser-relayed-tools.ts";
+import { BROWSER_HOVER_TOOL, BROWSER_UPLOAD_TOOL, RELAYED_TOOLS } from "./browser-relayed-tools.ts";
 import { withTakoTools } from "./browser/offered-tools.ts";
 import { agentBrowserArguments, NAVIGATING, newTabNavigated, openStillShowing, refusesAutomatedSignIn, withNote, snapshotMissedSelector, WHOLE_PAGE_NOTE, pickPageSelector, readAfterOpen, withAgentBrowserArguments, withPickNote } from "./browser/agent-browser-args.ts";
 
@@ -567,8 +568,10 @@ export class BrowserRuntime {
         beforeDispatch?.();
         const args = (picked.params as { arguments?: unknown } | null)?.arguments;
         const request = toolName === "agent_browser_eval" ? withMarkedScript(picked.params) : picked.params;
-        const call: StepCall | null = this.steps && method === "tools/call" && toolName !== undefined ? {
-          session, spec, tool: toolName, args: args && typeof args === "object" ? args as Record<string, unknown> : {}, ctx,
+        const controls = toolName === BROWSER_CONTROL_TOOL, given = args && typeof args === "object" ? args as Record<string, unknown> : {};
+        const known = controls ? knownCall(toolName, (params as { arguments?: Record<string, unknown> }).arguments ?? {}) : { name: toolName, args: given };
+        const call: StepCall | null = this.steps && method === "tools/call" && known.name !== undefined && !(controls && looksOnly(given)) ? {
+          session, spec, tool: known.name, args: known.args, ctx,
           stopped: () => gate.owner !== null || gate.uncertain || gate.closing,
           alive: () => { try { beforeDispatch?.(); return true; } catch { return false; } },
           resize: () => this.pageSizes.again(session),
@@ -607,10 +610,11 @@ export class BrowserRuntime {
         const relayed = method === "tools/call" && toolName !== undefined ? RELAYED_TOOLS.get(toolName) : undefined;
         const inLines = method === "tools/call" && toolName !== undefined ? agentBrowserTypeInLines(toolName, args) : null;
         const engineEnd = Date.now() + engineTimeoutMs;
+        const relayedBrowser = () => this.relayed(session, spec, entry.client, aliveBefore !== false, () => engineEnd - Date.now());
         const devTools = method === "tools/call" && this.relayCommand
           ? async () => localDevToolsUrl(spec.env.AGENT_BROWSER_CDP) ?? (await this.relayCommand!(spec, session, { action: "cdp_url" }, 3_000)).data?.cdpUrl as string | undefined ?? null : null;
-        let result = method !== "tools/call" ? await entry.client.rpc(method, request, engineTimeoutMs) : await this.dialogs.during(session, params, devTools, async () => relayed
-          ? this.relayTool(session, spec, relayed, args, engineTimeoutMs)
+        let result = method !== "tools/call" ? await entry.client.rpc(method, request, engineTimeoutMs) : await this.dialogs.during(session, params, devTools, async () => controls ? controlByRelay(given, relayedBrowser()) : relayed
+          ? toolByRelay(relayed, given, relayedBrowser(), engineTimeoutMs)
           : inLines
             ? runAgentBrowserTypeInLines(inLines, (step) => {
               beforeDispatch?.();
@@ -621,7 +625,7 @@ export class BrowserRuntime {
         phases.engineMs = performance.now() - engineStarted;
         if (stoppedLoad(result)) result = withNote(result, `The page showing now: ${await pageUrl() || "unknown"}.`);
         result = withPickNote(result, picked);
-        if (toolName && !relayed && !inLines) {
+        if (toolName && !relayed && !inLines && !controls) {
           const engineRpc = (name: string, rpcArgs: Record<string, unknown>, ms: number) => entry.client.rpc("tools/call", { name, arguments: rpcArgs }, ms)
             .catch((error: unknown) => { if (error instanceof TransportError) throw error; return null; });
           result = await answerMisses(result, { name: toolName, args: args as Record<string, unknown> | undefined, rpc: engineRpc, batched,
@@ -657,6 +661,7 @@ export class BrowserRuntime {
           const action = result as { content?: unknown[] };
           result = { ...action, content: [...(Array.isArray(action.content) ? action.content : []), ...told.content] };
         }
+        if (controls && known.name === "agent_browser_open" && (result as { isError?: boolean }).isError !== true) settled = await this.settle(entry.client, gate, deadline, true);
         const showing = toolName === "agent_browser_open" ? openStillShowing(result) : null;
         const navigated = (toolName === "agent_browser_open" || (toolName === "agent_browser_tab_new" && typeof (args as { url?: unknown } | undefined)?.url === "string"));
         if (navigated && result && typeof result === "object" && ((result as { isError?: boolean }).isError !== true || showing)) {
@@ -697,13 +702,13 @@ export class BrowserRuntime {
             ...(!observed ? { isError: true } : {}),
           };
         }
-        if (this.refusedSignIn && toolName && NAVIGATING.has(toolName) && refusesAutomatedSignIn(await pageUrl())) result = withNote(result, this.refusedSignIn);
+        if (this.refusedSignIn && known.name && NAVIGATING.has(known.name) && refusesAutomatedSignIn(await pageUrl())) result = withNote(result, this.refusedSignIn);
         if (ctx && toolName !== undefined) this.threadTabs.refs.saw(session, ctx.threadId, toolName, args, result);
         const afterStarted = performance.now();
         const extra = call && stepState ? await this.steps!.after(call, result, stepState, phases.engineMs) : null;
         phases.stepsMs = (phases.stepsMs ?? 0) + performance.now() - afterStarted;
         beforeDispatch?.();
-        const shaped = shapeBrowserToolResult(result, { budget: this.options.resultBudget, ...(ctx ? { save: (text: string) => saveToolOutput({ botId: ctx.botId, threadId: ctx.threadId }, text).text } : {}) }) as { content?: unknown[] };
+        const shaped = controls ? result as { content?: unknown[] } : shapeBrowserToolResult(result, { budget: this.options.resultBudget, ...(ctx ? { save: (text: string) => saveToolOutput({ botId: ctx.botId, threadId: ctx.threadId }, text).text } : {}) }) as { content?: unknown[] };
         const withSteps = extra?.parts.length && Array.isArray(shaped?.content) ? { ...shaped, content: [...shaped.content, ...extra.parts] } : shaped;
         const final = settled && Array.isArray(withSteps?.content) && (withSteps as { isError?: unknown }).isError !== true
           ? { ...withSteps, content: [{ type: "text", text: settled }, ...withSteps.content] } : withSteps;
@@ -774,20 +779,13 @@ export class BrowserRuntime {
     return settleNote(await settlePage(reader, { deadline: deadline - 2 * this.options.followUpReserveMs, fresh, cleared }));
   }
 
-  private async relayTool(session: string, spec: BrowserSpawnSpec, tool: RelayedToolSpec, args: unknown, timeoutMs: number): Promise<unknown> {
-    const action = tool.name.replace("agent_browser_", "");
-    const given = args && typeof args === "object" ? args as Record<string, unknown> : {};
-    const fields = Object.keys(tool.inputSchema.properties).filter((field) => field in given);
-    const command = Object.fromEntries([["action", action], ...fields.map((field) => [field, given[field]])]);
-    try {
-      if (!this.relayCommand) throw new Error(`This browser cannot ${action} here.`);
-      const answer = await this.relayCommand(spec, session, command, timeoutMs);
-      if (!answer.success) return { isError: true, content: [{ type: "text", text: answer.error ?? `The browser could not ${action} that element.` }] };
-      return { content: [{ type: "text", text: JSON.stringify({ success: true, data: answer.data }) }] };
-    } catch (error) {
-      if (error instanceof TransportError) throw error;
-      return { isError: true, content: [{ type: "text", text: error instanceof Error ? error.message : String(error) }] };
-    }
+  private relayed(session: string, spec: BrowserSpawnSpec, client: BrowserClient, isRunning: boolean, remainingMs: () => number): RelayedBrowser {
+    const gate = this.gate(session);
+    return {
+      relay: (command, timeoutMs) => this.relayCommand ? this.relayCommand(spec, session, command, timeoutMs) : Promise.reject(new Error("This browser cannot do that here.")),
+      engine: (name, given, timeoutMs) => client.rpc("tools/call", { name, arguments: given }, timeoutMs),
+      isRunning, isStopped: () => gate.owner !== null || gate.uncertain || gate.closing, whyStopped: () => this.taken(session), isLost: (error) => error instanceof TransportError, remainingMs,
+    };
   }
 
   private connect(session: string, spec: BrowserSpawnSpec, listing = false): ClientEntry {

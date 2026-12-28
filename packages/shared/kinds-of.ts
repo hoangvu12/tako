@@ -156,6 +156,7 @@ export const BROWSER_TOOL_KINDS: Readonly<Record<string, ToolKind>> = {
   agent_browser_dialog: "browser-commit",
   agent_browser_eval: "browser-commit",
   agent_browser_batch: "by what it calls",
+  control: "by what it calls",
 };
 
 export const COMPUTER_COMMAND_KINDS: Readonly<Record<string, ActionKind>> = {

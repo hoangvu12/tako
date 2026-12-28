@@ -5,6 +5,7 @@ import { browserGuide } from "./browser/guide.ts";
 import { withTakoTools } from "./browser/offered-tools.ts";
 import { AGENT_BROWSER_VERSION } from "./browser-engine-release.ts";
 import { BUILT_IN_BROWSER_SYSTEM_PROMPT } from "./browser-engine.ts";
+import { CONTROL_DEFINITION } from "./control/control-tool.ts";
 import { BROWSER_HOVER_TOOL, BROWSER_UPLOAD_TOOL } from "./browser-runtime.ts";
 import { DEFAULT_BROWSER_RESULT_BUDGET, HARNESS_OWNED_BROWSER_PARAMS, readsAroundBrowser, sanitizeUrl, scrubBrowserResult, shapeBrowserToolResult, slimBrowserToolList, stripHarnessOwnedArguments, withoutLifecycle } from "./browser-tool-shape.ts";
 
@@ -101,7 +102,7 @@ describe("browser tool shaping", () => {
 
   it("offers no tool without a row in the table of kinds, and keeps no row for a tool it doesn't offer", () => {
     const { tools } = withTakoTools({ tools: [...ADVERTISED].map((name) => ({ name })) }) as { tools: { name: string }[] };
-    expect(Object.keys(BROWSER_TOOL_KINDS).toSorted(), "give it a row in BROWSER_TOOL_KINDS, packages/shared/kinds-of.ts, or delete the row").toEqual(tools.map(({ name }) => name).toSorted());
+    expect(Object.keys(BROWSER_TOOL_KINDS).toSorted(), "give it a row in BROWSER_TOOL_KINDS, packages/shared/kinds-of.ts, or delete the row").toEqual([CONTROL_DEFINITION, ...tools].map(({ name }) => name).toSorted());
   });
 
   it("names only tools the pinned engine advertises", () => {

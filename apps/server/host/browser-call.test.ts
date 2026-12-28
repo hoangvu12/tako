@@ -175,6 +175,23 @@ describe("a press in the browser", () => {
     expect(reached).toEqual(looked);
   });
 
+  it("asks about the button a step of the control tool found, as about the same click by hand", async () => {
+    const found = (name: string, kind = "button") => ({ number: 1, page: 1, kind, name, beside: "", language: "en", twins: false, x: 5, y: 5 });
+    const asked: string[] = [];
+    const { use, reached } = pageAt("https://shop.example/checkout", YES, {
+      stopped: async (_turn, { kind, button }, { name, args }) => { asked.push([kind, button, name, args.text].filter(Boolean).join(" ")); return "Ask first."; },
+    });
+    await use("control", { do: "scene" });
+    await use("control", { do: "find", wanted: { name: "Pay now" }, waitMs: 0, knownQuestion: null });
+    await use("control", { do: "type", at: found("Note", "textbox"), text: "Ring twice" });
+    expect(reached).toEqual(["control", "control", "control"]);
+    await use("control", { do: "press", at: found("Pay now") });
+    await use("control", { do: "press", at: found("Delete account") });
+    await use("control", { do: "key", key: "Enter" });
+    expect(asked).toEqual(["buy Pay now agent_browser_click Pay now", "browser-commit Delete account agent_browser_click Delete account", "buy Enter agent_browser_press"]);
+    expect(reached).toHaveLength(3);
+  });
+
   it("uses up the yes when the call breaks off after the press", async () => {
     const { session, use } = pageAt("https://shop.example/checkout", Promise.resolve("Show the order first."), {
       browserToolCall: async (_session, _spec, _method, params) => {

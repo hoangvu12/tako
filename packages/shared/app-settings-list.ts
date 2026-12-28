@@ -168,6 +168,7 @@ export const CONFIG_SETTINGS = {
     llmThreadTitles: NO_ROW,
     smartSetupChoices: NO_ROW,
     agentsToolBridge: NO_ROW,
+    oneControlTool: NO_ROW,
     routineWakeAgain: NO_ROW,
   } },
   browserEngine: { notOnCard: "how bots' browsers run, with its own card" },
