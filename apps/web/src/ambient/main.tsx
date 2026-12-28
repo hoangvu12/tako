@@ -1,8 +1,8 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { MotionConfig } from "motion/react";
-import { Dock } from "./Dock";
-import { Island } from "./Island";
+import { Dock } from "./dock/Dock";
+import { Island } from "./island/Island";
 import { Point } from "./point/Point";
 import { watchStaleChunks } from "../lib/stale-chunks";
 import "@fontsource-variable/geist";

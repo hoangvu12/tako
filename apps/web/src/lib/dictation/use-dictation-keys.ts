@@ -1,7 +1,8 @@
 import { useEffect, useRef, type RefObject } from "react";
 
 import { chatPane, isKeyForChat } from "../chat-pane";
-import { imeComposing, sendsMessage, type SendKey } from "../send-key";
+import { imeComposing } from "../ime-composing";
+import { sendsMessage, type SendKey } from "../send-key";
 import { voiceShortcut } from "../voice-input/shortcut";
 
 const HOLD_TO_TALK_MS = 500;

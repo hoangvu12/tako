@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { WAKE, wakeCount, wakeOf, wakesOf } from "./wake";
-import type { AmbientBot } from "./types";
-import { ambientBot as bot } from "./test-bot";
+import type { AmbientBot } from "../types";
+import { ambientBot as bot } from "../test-bot";
 
 const none = new Set<string>();
 

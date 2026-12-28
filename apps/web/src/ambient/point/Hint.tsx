@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { DRAWER } from "./motion";
+import { EASE } from "@/lib/motion-presets";
 
 const FIRST_AFTER_MS = 4_000, EVERY_MS = 3_500;
-const SWAP = { duration: 0.7, ease: DRAWER } as const;
+const SWAP = { duration: 0.7, ease: EASE.drawer } as const;
 
 export function Hint({ lines, cycles }: { lines: readonly string[]; cycles: boolean }) {
   const [step, setStep] = useState(0);

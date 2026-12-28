@@ -2,15 +2,18 @@
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { CHAT_MAX_H, CHAT_SHARE, DWELL_MS, Dock, keepHistory } from "./Dock";
+import { CHAT_MAX_H, CHAT_SHARE } from "./card-place";
+import { Dock } from "./Dock";
 import { REVEAL } from "./edge-intent";
-import { sentSince } from "./MiniChat";
-import type { AmbientAct, AmbientBot, AmbientBridge, AmbientMessage, AmbientSnapshot, DockLayout } from "./types";
-import { ambientBot as bot } from "./test-bot";
+import { keepHistory } from "./use-chat-history";
+import { DWELL_MS } from "./use-dock-visit";
+import { sentSince } from "../on-its-way";
+import type { AmbientAct, AmbientBot, AmbientBridge, AmbientMessage, AmbientSnapshot, DockLayout } from "../types";
+import { ambientBot as bot } from "../test-bot";
 
 const marks = vi.hoisted(() => ({ drawn: 0 }));
-vi.mock("./shared", async (original) => {
-  const shared = await original<typeof import("./shared")>();
+vi.mock("../shared", async (original) => {
+  const shared = await original<typeof import("../shared")>();
   return { ...shared, BotMark: (props: Parameters<typeof shared.BotMark>[0]) => { marks.drawn += 1; return shared.BotMark(props); } };
 });
 
@@ -19,7 +22,7 @@ globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {
 
 const msg = (id: string, from: "you" | "bot", text: string): AmbientMessage => ({ id, from, text, at: 1 });
 const wait = (ms: number) => act(async () => new Promise((resolve) => setTimeout(resolve, ms)));
-const LABELS = { send: "Send", replyTo: "Reply to {name}" };
+const LABELS = { answer: "Answer", send: "Send", replyTo: "Reply to {name}" };
 const LAYOUT: DockLayout = { surface: "dock", width: 408, height: 945, body: 853, top: 46, dock: { cell: 56, tile: 36, column: 64, open: 404, pad: 8, ear: 18, sliver: 6, margin: 28, overhang: 4 }, order: [] };
 
 async function mount(bots: AmbientBot[]) {
@@ -59,7 +62,9 @@ async function mount(bots: AmbientBot[]) {
     });
     await act(async () => card().querySelector<HTMLFormElement>(".amb-reply")!.requestSubmit());
   };
-  return { host, acts, show, hover, card, bubbles, type, unmount: () => act(async () => root.unmount()) };
+  const press = (name: string) => act(async () => [...card().querySelectorAll("button")].find((button) => button.textContent === name)!.click());
+  const answerField = () => card().querySelector<HTMLInputElement>('input[aria-label="Answer"]');
+  return { host, acts, show, hover, card, bubbles, type, press, answerField, unmount: () => act(async () => root.unmount()) };
 }
 
 afterEach(() => { document.body.innerHTML = ""; });
@@ -105,7 +110,6 @@ describe("chatting from the dock", () => {
     await wait(DWELL_MS + 60);
     const page = card().querySelector(".amb-card-page")!;
     const list = card().querySelector<HTMLElement>(".amb-chat-list")!;
-    // happy-dom lays nothing out: a tall chat in a shorter list, as a browser would have it
     let top = 0;
     Object.defineProperties(list, {
       scrollHeight: { get: () => 2000 }, clientHeight: { get: () => 500 },
@@ -126,10 +130,29 @@ describe("chatting from the dock", () => {
     await unmount();
   });
 
+  it("keeps the opened answer field, and the keyboard in it, through another bot's chat and a newer question", async () => {
+    const asking = (requestId: string) => bot("Ada", { status: "needs-you", waits: "question", question: { threadId: "t-Ada", requestId, title: "Which one?", choices: ["The first"], custom: true } });
+    const { show, hover, press, answerField, unmount } = await mount([asking("q1"), bot("Rivet")]);
+    await hover("Ada");
+    await wait(DWELL_MS + 60);
+    expect(answerField()).toBeNull();
+    await press("Answer");
+    expect(document.activeElement).toBe(answerField());
+    await hover("Rivet");
+    await wait(600);
+    await hover("Ada");
+    await wait(60);
+    expect(answerField()).not.toBeNull();
+    expect(document.activeElement).toBe(answerField());
+    await show([asking("q2"), bot("Rivet")]);
+    expect(answerField()).not.toBeNull();
+    expect(document.activeElement).toBe(answerField());
+    await unmount();
+  });
+
   it("opens nothing when focus comes back to a mascot with the window, only when the keyboard moves it there", async () => {
     const { host, card, unmount } = await mount([bot("Ada"), bot("Rivet")]);
     const mascot = (id: string) => host.querySelector<HTMLButtonElement>(`[data-row="${id}"] .amb-dock-bot`)!;
-    // macOS gives the dock the key as the island lets it go, and the page puts focus back on the last mascot
     await act(async () => mascot("Ada").focus());
     await wait(DWELL_MS + 60);
     expect(card().getAttribute("data-card")).toBeNull();

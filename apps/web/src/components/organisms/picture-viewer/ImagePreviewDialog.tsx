@@ -6,7 +6,7 @@ import { canonicalDownloadFilename } from "@/lib/download-filename";
 import { t } from "@/lib/i18n";
 import { placeInMessage } from "@/lib/place-in-message";
 import { phoneBridge } from "@/lib/phone-bridge";
-import { imeComposing } from "@/lib/send-key";
+import { imeComposing } from "@/lib/ime-composing";
 import { IconButton, IconLink } from "@/components/atoms/IconButton";
 import { Button } from "@/components/atoms/Button";
 import { Spinner } from "@/components/atoms/Spinner";

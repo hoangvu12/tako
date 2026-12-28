@@ -3,7 +3,7 @@ import { ChevronDown, ChevronUp, Search, X } from "@/icons";
 
 import { landOnSearchHit } from "@/lib/focus-message";
 import { t } from "@/lib/i18n";
-import { imeComposing } from "@/lib/send-key";
+import { imeComposing } from "@/lib/ime-composing";
 import { useMessageSearch } from "@/state/server-data/message-search";
 import { useStore } from "@/state/store";
 import { friendlyError } from "@/lib/plain-error";

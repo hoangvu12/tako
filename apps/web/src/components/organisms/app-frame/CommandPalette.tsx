@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 import type { SearchHit } from "@/lib/search-hit";
 import { landOnSearchHit } from "@/lib/focus-message";
 import { isMacPlatform } from "@/lib/keyboard-shortcuts";
-import { imeComposing } from "@/lib/send-key";
+import { imeComposing } from "@/lib/ime-composing";
 import { botShowsUnread } from "@/lib/bot-unread";
 import { shortcutBots, shortcutTargets, shownBotIds } from "@/lib/sidebar-shortcut-order";
 import { applySkinChoice, THEME_SKINS } from "@/lib/skins";

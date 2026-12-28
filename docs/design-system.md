@@ -20,7 +20,7 @@ A new part, look or size goes on that page.
 
 ## Atoms
 
-`className` only places an atom (margin, width, position), except on `Pressable`, `RadioRow`, `CheckboxRow`, `BareField` and `BareTextArea`, whose look is their content's. How it looks is chosen with these:
+`className` only places an atom (margin, width, position), except on `Pressable`, `BareButton`, `RadioRow`, `CheckboxRow`, `BareField` and `BareTextArea`, whose look is their content's. How it looks is chosen with these:
 
 | Part | For | Looks | Sizes |
 |---|---|---|---|
@@ -34,6 +34,7 @@ A new part, look or size goes on that page.
 | `TextButton` | A small action inside text | `quiet`, `accent`, `danger` | `small` 12, `label` 13, `inline` as the words around it |
 | `TextLink` | A link inside text, underlined: a page that opens in the browser | | the words around it |
 | `Pressable` | A whole row, card or picture that acts when pressed; `className` and `style` lay out what is in it | `plain`, `row` | its content |
+| `BareButton` | A button of the island, the dock or the box for pointing. Those windows load neither the app's styles nor its words, so `className` names a rule of `ambient/ambient.css` or `ambient/point/point.css`. Every other button brings the app's words; the bare fields don't | | its content |
 | `Switch` | On or off, at once; return the save from `onCheckedChange`, or pass `busy`, and it shows the new state until the save ends; `disabled` is for what can't be switched now | `tint` for another colour | one |
 | `Checkbox` | Yes, no or `"some"`, saved later | `wrong` | one |
 | `ChoiceLabel` | A `Checkbox` or `Radio` as `box` with its words, one line of a list; on touch the whole line is pressed, and the lines stand without a gap (`touch:gap-0`) | | `window`, `card` |
@@ -121,6 +122,12 @@ In the phone app, and in a browser narrower than 640 px, every one but `screen` 
 - Rows are 52 px and stand in a card (`DRAWER_CARD`).
 
 The first focus goes to the field with `autoFocus`, else to `data-autofocus`, else to the window itself.
+
+## The windows at the screen's edge
+
+The island, the dock and the box for pointing (`apps/web/src/ambient/`) are pages of their own over the whole screen. They have their own look, in `ambient.css` and `point/point.css`, and load neither Tailwind nor the app's words: their words come from the app in each summary. Their buttons and fields are `BareButton`, `BareField` and `BareTextArea`.
+
+`windows/previews/ambient-fixture.html` on the dev server draws the island and the dock on a pretend desktop. `?scene=` picks what the bots do (the names stand in `ambient/fixture.tsx`), `?display=external` a screen without a notch, `?size=small` or `large` the island's size, `?island=0` only the dock, and `?seen=1` news already seen. `node apps/web/src/ambient/island/notch-layout.check.mjs` measures the open island with 40 bots in a real browser.
 
 ## Tokens
 

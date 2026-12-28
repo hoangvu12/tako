@@ -1,19 +1,14 @@
-// The open notch as Chromium really lays it out: the real page and stylesheet at the island window's size, 40 bots, a
-// fake bridge. Catches what DOM tests cannot see: cells spread apart, names or states not drawn, a row cut in half.
-// Headless only. `node apps/web/src/ambient/notch-layout.check.mjs` (TAKO_VERIFY_PLAYWRIGHT: a playwright module to load,
-// TAKO_VERIFY_BROWSER_CHROME: a Chromium to use, TAKO_NOTCH_SHOT: where to save a screenshot).
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 
-const root = fileURLToPath(new URL("../../../..", import.meta.url));
+const root = fileURLToPath(new URL("../../../../..", import.meta.url));
 const { chromium } = await import(process.env.TAKO_VERIFY_PLAYWRIGHT || "playwright");
 const server = await createServer({ cacheDir: `${root}/.tako-scratch/vite-notch-layout`, configFile: `${root}/apps/web/vite.config.ts`, logLevel: "error", server: { host: "127.0.0.1", port: 0, strictPort: false } });
 await server.listen();
 const { port } = server.httpServer.address();
 const browser = await chromium.launch({ executablePath: process.env.TAKO_VERIFY_BROWSER_CHROME || undefined, headless: true, args: ["--use-mock-keychain", "--password-store=basic"] });
 
-// apps/desktop/ambient-geometry.mjs: the island window, and a 14-inch MacBook Pro's notch
 const WINDOW = { width: 560, height: 680 };
 const COLLAPSED = { kind: "notch", width: 270, height: 37, top: 0, notch: 186 };
 
@@ -39,7 +34,6 @@ try {
   }, { collapsed: COLLAPSED, window: WINDOW });
   await page.goto(`http://127.0.0.1:${port}/ambient.html`);
   await page.waitForSelector(".amb-strip-bot");
-  // the pointer on the notch opens it; then let the spring settle
   await page.mouse.move(WINDOW.width / 2, 12);
   await page.waitForFunction(() => document.querySelector(".amb-stage")?.hasAttribute("data-open"));
   await page.waitForTimeout(900);
@@ -54,7 +48,6 @@ try {
         const node = cell.querySelector(selector);
         const area = node.getBoundingClientRect();
         const style = getComputedStyle(node);
-        // what is actually on top at the text's middle: clipped, covered or hidden text is not this node
         const hit = document.elementFromPoint(area.left + Math.min(area.width, 8) / 2 + 1, area.top + area.height / 2);
         return { text: node.textContent, width: area.width, height: area.height, size: parseFloat(style.fontSize), alpha: alpha(style.color) * Number(style.opacity), drawn: hit === node || node.contains(hit) };
       });
@@ -71,7 +64,6 @@ try {
     assert.ok(across <= 52, `${when}: cells ${across}px apart across`);
     assert.ok(down <= 70, `${when}: rows ${down}px apart`);
     for (const [index, cell] of cells.entries()) {
-      // every row is wholly in view or wholly scrolled away
       assert.ok(cell.inside || cell.outside, `${when}: cell ${index} cut by the grid's edge`);
       if (!cell.inside) continue;
       for (const line of cell.text) {
@@ -88,7 +80,6 @@ try {
   const before = await measure();
   check(before, "opened");
   assert.ok(before.scrollable, "40 bots should scroll past four rows");
-  // scrolled all the way down, the last rows are whole too
   await page.mouse.move(WINDOW.width / 2, 120);
   await page.mouse.wheel(0, 2000);
   await page.waitForTimeout(700);

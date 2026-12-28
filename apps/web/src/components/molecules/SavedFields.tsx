@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 
 import { TextField, type TextFieldProps } from "@/components/atoms/TextField";
 import { cn } from "@/lib/cn";
-import { imeComposing } from "@/lib/send-key";
+import { imeComposing } from "@/lib/ime-composing";
 import { phoneApp } from "@/lib/store-app";
 import { TimeField } from "./RoutineForm";
 

@@ -15,12 +15,11 @@ import { useAmbientAwayValue } from "./away";
 import { sendPointed } from "./send-pointed";
 import type { AmbientAct, AmbientViewing } from "./types";
 
-export const PUBLISH_MS = 250;
+const PUBLISH_MS = 250;
 
 type Dispatch = ReturnType<typeof useStore>["dispatch"];
 
-/** Checked again here: the surfaces may only answer a plain approval, or a question with one of its own choices (or typed,
- * where it takes that), that the page itself still shows as open, and stop only a bot that is working. */
+/** Security: another window asks for this, so the page answers only what it still shows as open itself. */
 export function runAmbientAct(act: AmbientAct, state: AppState, dispatch: Dispatch): void {
   if (act.kind === "new-bot") return openCreateBot();
   const bot = state.bots.find((entry) => entry.id === act.botId);

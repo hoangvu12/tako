@@ -1,11 +1,7 @@
 {
   "apps/web/src/App.tsx": {"control":1},
-  "apps/web/src/ambient/Dock.tsx": {"control":2,"popup":1},
-  "apps/web/src/ambient/Island.tsx": {"control":3},
-  "apps/web/src/ambient/MiniChat.tsx": {"control":3},
+  "apps/web/src/ambient/dock/DockCard.tsx": {"popup":1},
   "apps/web/src/ambient/point/Frame.tsx": {"popup":1},
-  "apps/web/src/ambient/point/Point.tsx": {"control":7},
-  "apps/web/src/ambient/rows.tsx": {"control":12},
   "apps/web/src/components/atoms/Segmented.tsx": {"control":1,"popup":2},
   "apps/web/src/components/atoms/SegmentedTabs.tsx": {"control":1,"popup":5},
   "apps/web/src/components/molecules/ConfirmDialog.tsx": {"popup":1},

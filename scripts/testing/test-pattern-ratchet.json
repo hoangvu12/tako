@@ -97,7 +97,7 @@
   "packages/shared/app-frame/jsx-page.test.ts": {"markup": 1},
   "packages/shared/app-frame/point.test.ts": {"markup": 2},
   "packages/shared/failed-turn.test.ts": {"source": 1},
-  "apps/web/src/ambient/dock-chat.dom.test.ts": {"fake": 1},
+  "apps/web/src/ambient/dock/dock-chat.dom.test.ts": {"fake": 1},
   "apps/web/src/components/organisms/settings/AboutDialog.test.ts": {"fake": 1},
   "apps/web/src/components/organisms/settings/AdvancedSettings.dom.test.ts": {"fake": 1},
   "apps/web/src/components/organisms/app-frame/AppEmptyMain.dom.test.ts": {"fake": 1},

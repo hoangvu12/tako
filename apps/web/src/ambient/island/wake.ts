@@ -1,5 +1,5 @@
-import { isFresh } from "./seen";
-import type { AmbientBot, AmbientWait } from "./types";
+import { isFresh } from "../seen";
+import type { AmbientBot, AmbientWait } from "../types";
 import type { MarkReaction, MarkState } from "@/components/atoms/tako/mascot-engine";
 
 export const WAKE = Object.freeze({

@@ -1,8 +1,7 @@
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
-import type { AmbientLabel } from "./say";
 
-export const AMBIENT_LABELS = {
+const AMBIENT_LABELS = {
   idle: "ambient.status.idle",
   thinking: "ambient.status.thinking",
   working: "ambient.status.working",
@@ -52,6 +51,8 @@ export const AMBIENT_LABELS = {
   pointAgain: "ambient.point.again",
   pointClose: "common.close",
 } as const satisfies Record<string, LocaleKey>;
+
+export type AmbientLabel = keyof typeof AMBIENT_LABELS;
 
 export function ambientLabels(): Record<AmbientLabel, string> {
   return Object.fromEntries(Object.entries(AMBIENT_LABELS).map(([key, locale]) => [key, t(locale)])) as Record<AmbientLabel, string>;

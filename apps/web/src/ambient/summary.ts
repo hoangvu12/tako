@@ -56,7 +56,6 @@ export function waitsOnPerson(bot: Bot, visible: Message[] = sidebarPreviewMessa
   return bot.activity === "waiting-on-you" || (bot.tasks ?? []).some((task) => task.activity === "waiting-on-you") || pendingApprovals(visible).length > 0 || Boolean(openWait(bot, visible));
 }
 
-
 export const CHAT_MESSAGES = 6;
 const CHAT_CHARS = 500;
 export const VIEWED_CHARS = 2000;

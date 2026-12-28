@@ -1,5 +1,5 @@
 import type { KeyboardEvent } from "react";
-import { imeComposing } from "@/lib/send-key";
+import { imeComposing } from "@/lib/ime-composing";
 
 export interface SubmitKeys {
   onSubmit?: (value: string) => void;

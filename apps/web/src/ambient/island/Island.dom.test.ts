@@ -3,8 +3,8 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it } from "vite-plus/test";
 import { GRACE, HOVER_OUT_MS, Island } from "./Island";
-import type { AmbientAct, AmbientBridge, AmbientSnapshot } from "./types";
-import { ambientBot as bot } from "./test-bot";
+import type { AmbientAct, AmbientBridge, AmbientSnapshot } from "../types";
+import { ambientBot as bot } from "../test-bot";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;

@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { useReducedMotion } from "motion/react";
-import { ArrowUp, ArrowUpRight, Plus, X } from "../../icons";
+import { BareButton } from "@/components/atoms/BareButton";
+import { BareTextArea } from "@/components/atoms/BareField";
+import { ArrowUp, ArrowUpRight, Plus, X } from "@/icons";
 import { randomUuid } from "@/lib/random-uuid";
-import { useRowMoments } from "../rows";
+import { useAnswers } from "../asks";
 import { say } from "../say";
 import type { AmbientBot, AmbientSnapshot } from "../types";
 import { Frame } from "./Frame";
@@ -51,7 +53,7 @@ function Opened({ bridge, snapshot, state, place, bot }: { bridge: PointBarBridg
   const work = edgesOf(place.work), area = put ? work : insetOf(work);
   const seat = put ? bringInto(work, put) : seatBeside(place.anchor && edgesOf(place.anchor), work, barHeight);
   const { size, measure } = useBarSize(isChat ? "" : text, !picks.length, area.right - seat.left);
-  const { sent: answered, markSent } = useRowMoments(bots);
+  const { sent: answered, act } = useAnswers(bots, bridge.act);
   const canSend = Boolean(text.trim() || picks.length);
   const message = say(labels, "pointMessage", { name: bot.name });
 
@@ -115,16 +117,11 @@ function Opened({ bridge, snapshot, state, place, bot }: { bridge: PointBarBridg
     held: (keys) => { if (isPointing) bridge.held(keys); },
     isSpaceFree: isPointing && !text,
   });
-  const onFieldKey = (event: KeyboardEvent) => {
-    if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
-    event.preventDefault();
-    send();
-  };
-  const input = { field, text, message, onText: setText, onKeyDown: onFieldKey };
+  const input = { field, text, message, onText: setText, onSend: send };
   const sendButton = (
-    <button type="button" className="point-round point-send" data-shown={canSend || undefined} disabled={!canSend} aria-label={say(labels, "send")} onClick={send}>
+    <BareButton className="point-round point-send" data-shown={canSend || undefined} disabled={!canSend} aria-label={say(labels, "send")} onClick={send}>
       <ArrowUp size={16} strokeWidth={2} aria-hidden />
-    </button>
+    </BareButton>
   );
   const keepSize = (next: typeof chosenSize) => {
     if (next === chosenSize) return;
@@ -144,20 +141,20 @@ function Opened({ bridge, snapshot, state, place, bot }: { bridge: PointBarBridg
         <div className="point-bar" data-stacked={size.isStacked || undefined}>
           <Field {...input} width={size.isStacked ? size.width - 32 : undefined}
             hints={[message, say(labels, picks.length ? "pointMore" : "pointTeach"), say(labels, "pointTab")]} cycles={isPointing} />
-          <button type="button" className="point-bot" title={say(labels, "pointSwitch")} aria-label={say(labels, "pointSwitch")} onClick={() => switchBot(1)}>
+          <BareButton className="point-bot" title={say(labels, "pointSwitch")} aria-label={say(labels, "pointSwitch")} onClick={() => switchBot(1)}>
             <span ref={face}><LevelMark key={bot.id} bot={bot} state={isHappy ? "happy" : "idle"} awake /></span>
-          </button>
+          </BareButton>
           {sendButton}
         </div>
       )}
       {isChat && (
         <>
           <header className="point-head">
-            <button type="button" className="point-corner" title={say(labels, "pointClose")} aria-label={say(labels, "pointClose")} onClick={() => bridge.close()}><X size={14} strokeWidth={2} aria-hidden /></button>
-            <button type="button" className="point-who" title={say(labels, "pointSwitch")} onClick={() => switchBot(1)}>
+            <BareButton className="point-corner" title={say(labels, "pointClose")} aria-label={say(labels, "pointClose")} onClick={() => bridge.close()}><X size={14} strokeWidth={2} aria-hidden /></BareButton>
+            <BareButton className="point-who" title={say(labels, "pointSwitch")} onClick={() => switchBot(1)}>
               <span ref={face}><LevelMark key={bot.id} bot={bot} state={isHappy ? "happy" : "idle"} awake /></span>{bot.name}
-            </button>
-            <button type="button" className="point-corner" title={say(labels, "openShort")} aria-label={say(labels, "open", { name: bot.name })} onClick={() => bridge.openChat()}><ArrowUpRight size={14} strokeWidth={2} aria-hidden /></button>
+            </BareButton>
+            <BareButton className="point-corner" title={say(labels, "openShort")} aria-label={say(labels, "open", { name: bot.name })} onClick={() => bridge.openChat()}><ArrowUpRight size={14} strokeWidth={2} aria-hidden /></BareButton>
           </header>
           <TalkList
             key={bot.id}
@@ -166,12 +163,12 @@ function Opened({ bridge, snapshot, state, place, bot }: { bridge: PointBarBridg
             talk={talks[bot.id] ?? { newestAtFirstSend: Infinity, sent: [] }}
             takeFlightStart={takeFlightStart}
             wasJustAnswered={answered.has(bot.id)}
-            onAct={(act) => { if (act.kind === "allow" || act.kind === "deny" || act.kind === "answer") markSent(bot); bridge.act(act); }}
+            onAct={(next) => act(bot, next)}
             onOpen={() => bridge.openChat()}
             onLink={bridge.openLink}
           />
           <div className="point-dock">
-            <button type="button" className="point-round point-plus" data-on={isPointing || undefined} title={say(labels, "pointAgain")} aria-label={say(labels, "pointAgain")} onClick={() => bridge.pointAgain()}><Plus size={16} strokeWidth={2} aria-hidden /></button>
+            <BareButton className="point-round point-plus" data-on={isPointing || undefined} title={say(labels, "pointAgain")} aria-label={say(labels, "pointAgain")} onClick={() => bridge.pointAgain()}><Plus size={16} strokeWidth={2} aria-hidden /></BareButton>
             <Field {...input} hints={[message]} cycles={false} />
             {sendButton}
           </div>
@@ -181,14 +178,14 @@ function Opened({ bridge, snapshot, state, place, bot }: { bridge: PointBarBridg
   );
 }
 
-function Field({ field, text, message, onText, onKeyDown, width, hints, cycles }: {
-  field: RefObject<HTMLTextAreaElement | null>; text: string; message: string; onText: (text: string) => void; onKeyDown: (event: KeyboardEvent) => void;
+function Field({ field, text, message, onText, onSend, width, hints, cycles }: {
+  field: RefObject<HTMLTextAreaElement | null>; text: string; message: string; onText: (text: string) => void; onSend: () => void;
   width?: number; hints: readonly string[]; cycles: boolean;
 }) {
   return (
     <div className="point-field" style={{ width }}>
       {!text && <Hint lines={hints} cycles={cycles} />}
-      <textarea ref={field} rows={1} value={text} aria-label={message} maxLength={32_000} spellCheck={false} onChange={(event) => onText(event.target.value)} onKeyDown={onKeyDown} />
+      <BareTextArea ref={field} rows={1} grows={false} value={text} aria-label={message} maxLength={32_000} spellCheck={false} onValueChange={onText} submitsWith="enter" onSubmit={onSend} />
     </div>
   );
 }
@@ -214,7 +211,7 @@ function useKeys(keys: { onTab: (step: number) => void; held: PointBarBridge["he
   const latest = useRef(keys);
   latest.current = keys;
   useEffect(() => {
-    const down = (event: globalThis.KeyboardEvent) => {
+    const down = (event: KeyboardEvent) => {
       const { onTab, held, isSpaceFree } = latest.current;
       if (event.isComposing) return;
       if (event.key === "Control") held({ adds: true, away: false });
@@ -227,7 +224,7 @@ function useKeys(keys: { onTab: (step: number) => void; held: PointBarBridge["he
       }
     };
     const letGo = () => latest.current.held({ adds: false, away: false });
-    const up = (event: globalThis.KeyboardEvent) => { if (event.key === "Control" || event.key === " ") letGo(); };
+    const up = (event: KeyboardEvent) => { if (event.key === "Control" || event.key === " ") letGo(); };
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
     window.addEventListener("blur", letGo);

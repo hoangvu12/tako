@@ -2,22 +2,18 @@
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vite-plus/test";
-import { CARD_LEAVE_MS, DWELL_MS, Dock, HIDE_MS } from "./Dock";
+import { Dock } from "./Dock";
 import { REVEAL } from "./edge-intent";
-import { HISTORY } from "./MiniChat";
-import { SETTLED_MS } from "./shared";
-import type { AmbientAct, AmbientBot, AmbientBridge, AmbientSnapshot } from "./types";
+import { HISTORY } from "./use-chat-history";
+import { CARD_LEAVE_MS, DWELL_MS, HIDE_MS } from "./use-dock-visit";
+import { SETTLED_MS } from "../shared";
+import { ambientBot as bot } from "../test-bot";
+import type { AmbientAct, AmbientBot, AmbientBridge, AmbientSnapshot } from "../types";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
 
-const bot = (id: string, fields: Partial<AmbientBot>): AmbientBot => ({
-  id, threadId: `t-${id}`, name: id, color: "blue", look: null, face: null, avatar: null, status: "idle", detail: "", line: "", at: 1, unread: false, asks: 0,
-  approval: null, waits: null, question: null, ...fields,
-});
 const wait = (ms: number) => act(async () => new Promise((resolve) => setTimeout(resolve, ms)));
-/** as a person reaching for the dock: the pointer comes across the screen to the edge and rests there until it slides out
- * (a point inside the dock's edge zone here, where happy-dom lays nothing out) */
 const arrive = async () => {
   await act(async () => {
     document.dispatchEvent(new MouseEvent("mousemove", { clientX: 100, clientY: 360 }));
@@ -42,7 +38,6 @@ async function mount(bots: AmbientBot[]) {
   await act(async () => root.render(createElement(Dock, { bridge })));
   await act(async () => feed({ lang: "en", labels: LABELS, bots }));
   const cell = (id: string) => host.querySelector<HTMLElement>(`[data-row="${id}"]`)!;
-  // as a browser does: the pointer brings the column out, reaches the mascot, then moves
   const hover = async (id: string) => {
     if (host.querySelector(".amb-dock[data-hidden]")) await arrive();
     await act(async () => {
@@ -62,7 +57,6 @@ it("is a column of every bot in the person's order, with a bubble only for news"
     bot("Quill", { status: "needs-you", waits: "approval", asks: 2 }),
     bot("Rivet", { status: "done", unread: true, line: "The footer is fixed." }),
     bot("Echo", { status: "error", unread: true, line: "Couldn't reach Gmail." }),
-    // what the person is watching in the app: nothing to point at here
     bot("Juno", { status: "done", unread: true, line: "Booked.", quiet: true }),
   ]);
   expect([...host.querySelectorAll("[data-row]")].map((row) => row.getAttribute("data-row"))).toEqual(["Moss", "Nova", "Quill", "Rivet", "Echo", "Juno"]);
@@ -71,10 +65,8 @@ it("is a column of every bot in the person's order, with a bubble only for news"
   expect([bubble("Quill")?.getAttribute("data-kind"), bubble("Quill")?.textContent]).toEqual(["ask", "2"]);
   expect(bubble("Rivet")).toBeNull();
   expect(bubble("Echo")?.getAttribute("data-kind")).toBe("error");
-  // how each is doing, in the island's colours: blue while working, green for a reply not yet seen, nothing at rest
   const dot = (id: string) => cell(id).querySelector(".amb-state-dot")?.getAttribute("data-state") ?? null;
   expect(["Moss", "Nova", "Quill", "Rivet", "Echo", "Juno"].map(dot)).toEqual([null, "working", null, "done", null, null]);
-  // no list of words in the column itself
   expect(host.querySelector(".amb-dock-column .amb-row")).toBeNull();
   await unmount();
 });
@@ -83,7 +75,6 @@ it("keeps one card for the whole visit: it waits for a rest before the first bot
   const { host, hover, unmount } = await mount(["Nova", "Rivet", "Juno"].map((id) => bot(id, { status: "done", unread: true, line: `${id} replied.` })));
   const card = host.querySelector(".amb-card")!;
   await hover("Nova");
-  // landing on a bot as the dock comes out is not choosing it
   expect(card.getAttribute("data-card")).toBeNull();
   await wait(DWELL_MS + 60);
   expect(card.getAttribute("data-card")).toBe("Nova");
@@ -139,7 +130,6 @@ it("shows the hovered bot's recent chat, even an idle one's, and a reply sent th
   });
   await act(async () => card.querySelector<HTMLFormElement>(".amb-chat-compose .amb-reply")!.requestSubmit());
   expect(acts).toEqual([{ kind: "reply", botId: "Ada", threadId: "t-Ada", text: "Thanks, file it under taxes" }]);
-  // the field is ready for the next message
   expect(input.value).toBe("");
   await unmount();
 });
@@ -230,7 +220,6 @@ it("while main traces, says when the pointer crosses, the column and the card co
   });
   await wait(DWELL_MS + 60);
   await act(async () => { document.dispatchEvent(new MouseEvent("mousemove", { clientX: 5000, clientY: 5000 })); });
-  // in steps, as it happens: React holds a test's updates until each step ends
   await wait(CARD_LEAVE_MS + 40);
   await wait(HIDE_MS - CARD_LEAVE_MS);
   await wait(SETTLED_MS + 80);
@@ -269,17 +258,14 @@ it("chats for real: the card asks for a long stretch of the bot it shows, shows 
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
   await act(async () => card.querySelector<HTMLFormElement>(".amb-chat-compose .amb-reply")!.requestSubmit());
-  // there at once, before the chat's own copy comes back
   expect(card.querySelector(".amb-bubble-msg[data-pending]")?.textContent).toBe("and the next one?");
   expect(acts.at(-1)).toMatchObject({ kind: "reply", botId: "Ada", text: "and the next one?" });
-  // the chat's copy arrives, the bot works, then writes
   await act(async () => feed({ lang: "en", labels: LABELS, bots: [ada({ status: "working", chat: [{ id: "m1", from: "bot", text: "Paid on Saturday.", at: 1 }, { id: "m2", from: "you", text: "and the next one?", at: Date.now() }] })] }));
   expect(card.querySelector(".amb-bubble-msg[data-pending]")).toBeNull();
   expect(card.querySelector(".amb-typing")).not.toBeNull();
   await act(async () => feed({ lang: "en", labels: LABELS, bots: [ada({ status: "talking", streaming: "The next one is due", chat: [{ id: "m1", from: "bot", text: "Paid on Saturday.", at: 1 }, { id: "m2", from: "you", text: "and the next one?", at: Date.now() }] })] }));
   expect(card.querySelector(".amb-bubble-msg[data-streaming]")?.textContent).toBe("The next one is due");
   expect(card.querySelector(".amb-typing")).toBeNull();
-  // gone from the card: nothing viewed
   await act(async () => { document.dispatchEvent(new MouseEvent("mousemove", { clientX: 5000, clientY: 5000 })); });
   await wait(CARD_LEAVE_MS + 60);
   expect(viewing.at(-1)).toBeNull();
@@ -290,22 +276,18 @@ it("comes out only on purpose: not for a pointer that slides along the edge or d
   const { host, opened, unmount } = await mount([bot("Ada", {})]);
   const hidden = () => host.querySelector(".amb-dock")!.hasAttribute("data-hidden");
   const move = (x: number, y: number, buttons = 0) => act(async () => { document.dispatchEvent(new MouseEvent("mousemove", { clientX: x, clientY: y, buttons })); });
-  // dragging something to the edge
   await move(100, 360);
   await move(400, 360, 1);
   await wait(REVEAL.dwellMs + 60);
   expect(hidden()).toBe(true);
-  // sliding along it (happy-dom lays nothing out, so the zone beside the empty body is only the ears' height)
   await move(100, 360);
   for (const y of [344, 356, 368, 356, 344, 356, 368]) { await move(400, y); await wait(120); }
   expect(hidden()).toBe(true);
-  // then resting
   await wait(REVEAL.dwellMs + 40);
   expect(hidden()).toBe(false);
   await move(5000, 5000);
   await wait(HIDE_MS + 60);
   expect(hidden()).toBe(true);
-  // a click on the sliver: out at once, and the hidden mascot under it is not clicked
   await move(100, 360);
   await move(400, 360);
   const target = host.querySelector<HTMLElement>('[data-row="Ada"] .amb-dock-bot')!;
@@ -322,7 +304,6 @@ it("comes out for a rest at the edge even when the panel takes focus as the poin
   const { host, unmount } = await mount([bot("Ada", {})]);
   const hidden = () => host.querySelector(".amb-dock")!.hasAttribute("data-hidden");
   const move = (x: number, y: number) => act(async () => { document.dispatchEvent(new MouseEvent("mousemove", { clientX: x, clientY: y })); });
-  // the pointer reaches the edge, the panel gets focus right after, and the pointer rests without another move
   await move(100, 360);
   await move(400, 360);
   await act(async () => { window.dispatchEvent(new FocusEvent("focus")); });
@@ -331,7 +312,6 @@ it("comes out for a rest at the edge even when the panel takes focus as the poin
   await move(5000, 5000);
   await wait(HIDE_MS + 60);
   expect(hidden()).toBe(true);
-  // focus arriving while the pointer is elsewhere: a window switch, so reaching the edge just then opens nothing yet
   await move(100, 360);
   await act(async () => { window.dispatchEvent(new FocusEvent("focus")); });
   await move(400, 360);
@@ -354,21 +334,18 @@ it("takes clicks only where it is drawn: the edge zone and the grace around the 
   const hidden = () => host.querySelector(".amb-dock")!.hasAttribute("data-hidden");
   const move = (x: number, y: number) => act(async () => { document.dispatchEvent(new MouseEvent("mousemove", { clientX: x, clientY: y })); });
   const solid = () => pointer.at(-1) === true;
-  // the stage is 408 wide with the screen's edge at 404: the sliver is the last 6px, the edge zone the last 14
   await move(100, 360);
   await move(394, 360);
   expect(solid()).toBe(false);
   await wait(REVEAL.dwellMs + 40);
   expect(hidden()).toBe(false);
   expect(solid()).toBe(false);
-  // out, the column (340 to 404) takes clicks; the grace left of it keeps it out but lets clicks through
   await move(350, 360);
   expect(solid()).toBe(true);
   await move(330, 360);
   expect(solid()).toBe(false);
   await wait(HIDE_MS + 60);
   expect(hidden()).toBe(false);
-  // gone past the grace, it goes away; the sliver itself still takes a click
   await move(5000, 5000);
   await wait(HIDE_MS + 60);
   expect(hidden()).toBe(true);

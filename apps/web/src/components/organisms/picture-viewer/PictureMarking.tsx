@@ -6,7 +6,7 @@ import { useFollowUpDefault } from "@/lib/follow-up";
 import { EMPTY_DRAWING, editsOf, isFull, isKept, isNoted, nextColour, notesText, paintedPicture, placeMark, removeMarks, writeNote, type Drawing, type Edit, type Mark, type MarkShape, type NotedMark } from "@/lib/picture-marks";
 import { removePlacedAttachment } from "@/lib/placed-upload";
 import { randomUuid } from "@/lib/random-uuid";
-import { imeComposing } from "@/lib/send-key";
+import { imeComposing } from "@/lib/ime-composing";
 import { changeMarkedPicture, markedPicture, redrawPicture, takeMarkedPictures, useMarkedPicture } from "@/lib/unsent-marks";
 import type { Size } from "@/mobile/viewers/image-gesture";
 import { optimisticMessageId } from "@/state/optimistic-id";

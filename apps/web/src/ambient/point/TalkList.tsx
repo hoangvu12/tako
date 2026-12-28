@@ -1,9 +1,9 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { CircleAlert } from "../../icons";
-import { PENDING_MS } from "../MiniChat";
+import { CircleAlert } from "@/icons";
+import { AskTray, Reveal, lineOf, useAnswerField } from "../asks";
 import { isBusy } from "../mood";
-import { Reveal, rowLine, trayFor } from "../rows";
+import { PENDING_MS } from "../on-its-way";
 import { say, type AmbientLabels } from "../say";
 import type { AmbientAct, AmbientBot } from "../types";
 import { Answer } from "./Answer";
@@ -41,14 +41,13 @@ const HEADER = 76;
 export function TalkList({ bot, labels, talk, takeFlightStart, wasJustAnswered, onAct, onOpen, onLink }: TalkListProps) {
   const reduced = useReducedMotion() === true;
   const list = useRef<HTMLDivElement>(null);
-  const [field, setField] = useState<"reply" | "answer" | null>(null);
+  const { isAnswering, setAnswering } = useAnswerField(bot);
   const rows = talkRows(bot.chat ?? [], talk);
   const busy = isBusy(bot.status), last = rows.at(-1), sentId = talk.sent.at(-1)?.id;
   const turn = useTurn(sentId, busy);
   const isAsking = bot.status === "needs-you" && !wasJustAnswered;
   const isWorking = busy || (turn === "sent" && last?.from === "you" && last.isSent && !isAsking);
-  const failure = turn === "over" && bot.status === "error" ? rowLine(bot, labels).text : "";
-  const tray = isAsking ? trayFor(bot, labels, field, setField, onAct, onOpen, () => {}) : null;
+  const failure = turn === "over" && bot.status === "error" ? lineOf(bot, labels) : "";
 
   useLayoutEffect(() => {
     const node = list.current!;
@@ -83,13 +82,13 @@ export function TalkList({ bot, labels, talk, takeFlightStart, wasJustAnswered, 
       {isWorking && (
         <div className="point-working">
           <span className="point-working-face"><LevelMark bot={bot} state={busy ? undefined : "computing"} /></span>
-          <Doing words={rowLine(busy ? bot : { ...bot, status: "thinking", detail: "" }, labels).text} />
+          <Doing words={lineOf(busy ? bot : { ...bot, status: "thinking", detail: "" }, labels)} />
         </div>
       )}
       <AnimatePresence initial={false}>
-        {tray && (
-          <Reveal key="ask" className="amb-tray-wrap">
-            <div className="point-ask"><p dir="auto">{rowLine(bot, labels).text}</p><div className="amb-tray">{tray}</div></div>
+        {isAsking && (
+          <Reveal key="ask">
+            <div className="point-ask"><p dir="auto">{lineOf(bot, labels)}</p><div className="amb-tray"><AskTray bot={bot} labels={labels} isAnswering={isAnswering} onAnswering={setAnswering} onAct={onAct} onOpen={onOpen} /></div></div>
           </Reveal>
         )}
       </AnimatePresence>

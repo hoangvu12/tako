@@ -6,7 +6,7 @@ import { activeLocale, t } from "@/lib/i18n";
 import { isMacPlatform } from "@/lib/keyboard-shortcuts";
 import { waitsOnPerson } from "./summary";
 
-export const QUIT_HINT_MS = 2_400;
+const QUIT_HINT_MS = 2_400;
 const NAMED = 3;
 
 export function busyBotNames(bots: readonly Pick<Bot, "name" | "busy" | "hidden" | "movedTo">[]): string[] {
@@ -17,9 +17,15 @@ export function quitHintText(names: readonly string[], mac: boolean, locale = ac
   const key = mac ? "⌘Q" : "Ctrl+Q";
   if (names.length === 1) return t("ambient.quitHint.one", { name: names[0]!, key });
   if (names.length > NAMED) return t("ambient.quitHint.many", { count: names.length, key });
-  let list = names.join(", ");
-  try { list = new Intl.ListFormat(locale || undefined, { type: "conjunction" }).format(names); } catch { /* the plain list */ }
-  return t("ambient.quitHint.some", { names: list, key });
+  return t("ambient.quitHint.some", { names: listed(names, locale), key });
+}
+
+function listed(names: readonly string[], locale: string): string {
+  try {
+    return new Intl.ListFormat(locale || undefined, { type: "conjunction" }).format(names);
+  } catch {
+    return names.join(", ");
+  }
 }
 
 type StopAction = { type: "interrupt"; botId: string; threadId: string };
@@ -77,7 +83,7 @@ export function DesktopBots() {
       role="status"
       aria-live="polite"
       data-quit-hint=""
-      className="pointer-events-none fixed bottom-[88px] left-1/2 z-[70] max-w-[calc(100vw-32px)] -translate-x-1/2 truncate rounded-full bg-menu px-3.5 py-1.5 text-[13px] leading-[18px] text-ink shadow-[var(--shadow-popover)]"
+      className="pointer-events-none fixed bottom-[88px] left-1/2 z-viewer max-w-[calc(100vw-32px)] -translate-x-1/2 truncate rounded-full bg-menu px-3.5 py-1.5 text-label text-ink shadow-[var(--shadow-popover)]"
     >
       {quitHintText(hint.names, isMacPlatform())}
     </div>,

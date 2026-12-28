@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 import { activeLocale } from "./i18n";
+import { imeComposing } from "./ime-composing";
 import { isMacPlatform } from "./keyboard-shortcuts";
 import { savedHereIfAllowed } from "@/lib/saved";
 
@@ -15,11 +16,6 @@ export function defaultSendKey(locale: string = activeLocale()): SendKey {
 
 export function parseSendKey(value: string | null | undefined, fallback: SendKey = defaultSendKey()): SendKey {
   return SEND_KEYS.find((mode) => mode === value) ?? fallback;
-}
-
-/** WebKit delivers the Enter that confirms a conversion after compositionend, with keyCode 229. */
-export function imeComposing(event: Pick<KeyboardEvent, "isComposing" | "keyCode">): boolean {
-  return event.isComposing || event.keyCode === 229;
 }
 
 export function sendsMessage(

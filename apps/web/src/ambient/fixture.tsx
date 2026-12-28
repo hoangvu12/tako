@@ -1,13 +1,9 @@
-// Development only: the notch island and the bot dock on a pretend desktop, each in a frame of its own as in the app,
-// fed fixture bots (apps/web/src/windows/previews/ambient-fixture.html). ?display=external draws a display without a notch, ?island=0 leaves
-// the island off as a new install does. The page takes
-// { type: "scene", scene } messages.
 import { StrictMode, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { MotionConfig } from "motion/react";
 import { DOCK, dockLayout, islandLayout } from "../../../desktop/ambient-geometry.mjs";
-import { Dock } from "./Dock";
-import { Island } from "./Island";
+import { Dock } from "./dock/Dock";
+import { Island } from "./island/Island";
 import { ambientLabels } from "./labels";
 import type { AmbientBot, AmbientBridge, AmbientMessage, AmbientSnapshot, AmbientStatus, DockLayout, IslandLayout } from "./types";
 import type { TakoLookId } from "../../../../packages/shared/tako-looks";

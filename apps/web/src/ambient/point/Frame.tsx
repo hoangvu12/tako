@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
-import { usePointerRegion } from "../shared";
+import { useHeight, usePointerRegion } from "../shared";
 import { glide, ZOOM } from "./motion";
 import { BAR, bringInto, distanceOutside, edgeUnder, placeChat, reachOf, resize, seatWherePut, type ChosenSize, type Direction, type Edges, type Seat, type Stand } from "./placement";
 import type { PointBarBridge } from "./types";
@@ -154,7 +154,7 @@ export function Frame({ bridge, shell, label, isDark, ink, isChat, isClosing, re
       document.documentElement.style.cursor = "";
     };
   }, []);
-  usePointerRegion(bridge, (x, y) => isPressed.current || distanceOutside(boxNow(), radius, x + work.left, y + work.top) <= (isChat ? RING : 0), () => {}, () => {});
+  usePointerRegion(bridge, { isNear: (x, y) => isPressed.current || distanceOutside(boxNow(), radius, x + work.left, y + work.top) <= (isChat ? RING : 0) });
   useLayoutEffect(() => { if (isClosing) latest.current.letGo(); }, [isClosing]);
 
   useLayoutEffect(() => {
@@ -192,19 +192,4 @@ const onPixel = (dip: number) => Math.round(dip * devicePixelRatio) / devicePixe
 function isEmptySpot(target: Element, isOnTop: boolean): boolean {
   const taken = target.closest(isOnTop ? "button" : "button, a, input, textarea, .point-row, .point-ask, .point-failure, .point-lost");
   return !taken || taken.matches(".point-who") || (taken.matches(".point-field textarea") && !(taken as HTMLTextAreaElement).value);
-}
-
-function useHeight() {
-  const [height, setHeight] = useState(0);
-  const node = useRef<HTMLElement | null>(null);
-  const ref = useCallback((next: HTMLElement | null) => {
-    node.current = next;
-    if (!next) return;
-    const read = () => setHeight(next.offsetHeight);
-    read();
-    const watch = new ResizeObserver(read);
-    watch.observe(next);
-    return () => watch.disconnect();
-  }, []);
-  return { height, node, ref };
 }

@@ -1,7 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
 import { Input, InputGroup } from "@ui-sdk/react/input";
 import { cn } from "@/lib/cn";
-import { imeComposing } from "@/lib/send-key";
+import { imeComposing } from "@/lib/ime-composing";
 import { FIELD_WORDS, fieldBox, fieldSize, type FieldLook } from "./field-look";
 
 export interface TextFieldProps extends FieldLook, Omit<ComponentProps<"input">, "size" | "className" | "style" | "value" | "defaultValue" | "onChange"> {

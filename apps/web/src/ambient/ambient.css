@@ -1,5 +1,4 @@
 .amb-root {
-  /* the island alone is true black: it has to read as one piece with the camera housing */
   --amb-notch: #000;
   --amb-panel: #0c0c0c;
   --amb-raised: rgb(245 245 245 / 0.06);
@@ -48,7 +47,6 @@
 .amb-island-hit:focus { outline: none; }
 .amb-panel { position: absolute; inset: 0 0 auto 0; }
 .amb-compact { position: absolute; left: 0; display: grid; place-items: center; pointer-events: none; transition: opacity var(--amb-fast) var(--amb-ease-out); }
-/* open, the notch row stays plain black, one piece with the camera housing; the header below says it all */
 .amb-stage[data-open] .amb-compact { opacity: 0; }
 .amb-compact-mark { display: grid; place-items: center; }
 .amb-more {
@@ -59,9 +57,6 @@
 .amb-emoji-glyph { display: block; line-height: 1; font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
 
 .amb-panel-body { padding: 4px 10px 10px; }
-/* the open island: every bot in a tight grid, about eight to a row, that wraps onto as many rows as it needs (the last
-   one centred); past four rows it scrolls inside, exactly four rows tall, so at rest no row shows cut in half (scroll
-   snapping is left out: Chromium re-snaps it to a later row as the panel opens) */
 .amb-strip-wrap { position: relative; }
 .amb-strip {
   --amb-cell-w: 48px; --amb-cell-h: 64px; --amb-strip-gap: 12px;
@@ -95,7 +90,7 @@
 .amb-row-time { margin-inline-start: auto; font-size: 11px; line-height: 16px; color: var(--amb-ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .amb-row-words { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @keyframes amb-shimmer { 0%, 100% { opacity: 0.52; } 50% { opacity: 1; } }
-:is(.amb-card:not([inert]), .amb-island[data-open]) :is(.amb-row-line[data-kind="busy"], .amb-chat-note[data-kind="busy"]) .amb-row-words {
+:is(.amb-card:not([inert]), .amb-island[data-open]) .amb-chat-note[data-kind="busy"] .amb-row-words {
   color: var(--amb-ink-2); animation: amb-shimmer 2.2s ease-in-out infinite;
 }
 .amb-tray-wrap { overflow: hidden; }
@@ -106,7 +101,6 @@
   background: transparent; color: var(--amb-ink-3); transition: background-color var(--amb-fast) ease, color var(--amb-fast) ease, opacity var(--amb-fast) ease;
 }
 .amb-icon::before { content: ""; position: absolute; inset: -6px; }
-.amb-icon[data-on] { background: var(--amb-raised-hover); color: var(--amb-ink); }
 .amb-pill {
   height: 28px; max-width: 100%; padding: 0 12px; border: 0; border-radius: 999px; font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   background: var(--amb-raised-hover); color: var(--amb-ink);
@@ -219,5 +213,5 @@
   .amb-lift { transition: none; }
   .amb-breathe[data-on] { animation: none; }
   .amb-pill:active, .amb-send:active:enabled, .amb-dock-plus:active, .amb-strip-plus:active { transform: none; }
-  :is(.amb-card:not([inert]), .amb-island[data-open]) :is(.amb-row-line[data-kind="busy"], .amb-chat-note[data-kind="busy"]) .amb-row-words { animation: none; background: none; color: var(--amb-ink-2); }
+  :is(.amb-card:not([inert]), .amb-island[data-open]) .amb-chat-note[data-kind="busy"] .amb-row-words { animation: none; background: none; color: var(--amb-ink-2); }
 }

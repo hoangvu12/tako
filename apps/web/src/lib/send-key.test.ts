@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { imeComposing, SEND_KEYS, sendKeyLabel, sendsMessage, type SendKey } from "./send-key";
+import { SEND_KEYS, sendKeyLabel, sendsMessage, type SendKey } from "./send-key";
 
 const hook = vi.hoisted(() => ({
   subscribe: undefined as undefined | ((listener: () => void) => () => void),
@@ -67,14 +67,6 @@ describe("which Enter sends", () => {
     expect(sendKeyLabel("shift-enter", false)).toBe("Shift+Enter");
     expect(sendKeyLabel("mod-enter", true)).toBe("⌘+Enter");
     expect(sendKeyLabel("mod-enter", false)).toBe("Ctrl+Enter");
-  });
-
-  it("leaves an input method's keys to it, Enter or not", () => {
-    for (const other of ["Enter", "ArrowDown", "Tab", "Escape"]) {
-      expect(imeComposing(key({ key: other, isComposing: true }))).toBe(true);
-      expect(imeComposing(key({ key: other, keyCode: 229 }))).toBe(true);
-      expect(imeComposing(key({ key: other }))).toBe(false);
-    }
   });
 });
 

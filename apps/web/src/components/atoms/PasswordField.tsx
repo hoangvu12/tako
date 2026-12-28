@@ -2,7 +2,7 @@ import type { ComponentProps } from "react";
 import { PasswordInput, PasswordInputControl, PasswordInputToggle } from "@ui-sdk/react/password-input";
 import { Eye, EyeOff } from "@/icons";
 import { cn } from "@/lib/cn";
-import { imeComposing } from "@/lib/send-key";
+import { imeComposing } from "@/lib/ime-composing";
 import { FIELD_WORDS, fieldBox, fieldSize, type FieldLook } from "./field-look";
 
 type FromInput = "id" | "ref" | "placeholder" | "autoFocus" | "spellCheck" | "readOnly" | "required" | "dir" | "maxLength" | "title" | "onPaste" | "onKeyDown" | "aria-label" | "aria-labelledby" | "aria-describedby";
