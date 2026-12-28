@@ -219,10 +219,7 @@ describe("WaitManager", () => {
     h.stamp = { size: 1, mtimeMs: 1 }; h.postOk = false; h.advance(5_000); await h.manager.tick();
     expect(h.manager.list("bot-1")).toEqual([]);
     expect(h.manager.owners()).toEqual(["bot-1"]);
-    const storedAtFollowUp: number[] = [];
-    h.followUp.mockImplementation(() => { storedAtFollowUp.push(JSON.parse(readFileSync(h.file, "utf8")).waits.length); });
     const reloaded = h.reload(); h.postOk = true; await reloaded.tick();
-    expect(storedAtFollowUp).toEqual([0]);
     expect(h.post).toHaveBeenCalledTimes(2);
     expect(h.posts).toHaveLength(1);
     expect(h.followUp).toHaveBeenCalledTimes(1);

@@ -1,0 +1,69 @@
+import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { expect, it } from "vite-plus/test";
+
+import { removeTempDir } from "./testing/cleanup.ts";
+import { launchRestartableServer } from "./testing/restartable-server.ts";
+
+const POLL = { timeout: 45_000, interval: 200 };
+const FOLLOW_UP = "Stretch along.";
+
+const killsItselfOnceAfterSaving = (file: string, saved: string, killed: string) => `
+import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
+import { basename } from "node:path";
+const rename = fs.renameSync;
+fs.renameSync = (from, to) => {
+  rename(from, to);
+  if (basename(String(to)) !== ${JSON.stringify(file)} || fs.existsSync(${JSON.stringify(killed)})) return;
+  if (!new RegExp(${JSON.stringify(saved)}).test(fs.readFileSync(to, "utf8"))) return;
+  fs.writeFileSync(${JSON.stringify(killed)}, "");
+  process.kill(process.pid, "SIGKILL");
+};
+syncBuiltinESMExports();
+`;
+
+it.skipIf(process.platform === "win32").each([
+  ["the reminder is taken off the list", "waits.json", String.raw`"waits": \[\]`],
+  ["the follow-up is queued", "routines.json", String.raw`\[Wait finished: `],
+])("a reminder's follow-up runs exactly once when the server is killed as soon as %s", async (_moment, file, saved) => {
+  const folder = mkdtempSync(join(tmpdir(), "tako-wait-crash-"));
+  const report = join(folder, "report.txt"), killed = join(folder, "killed"), hook = join(folder, "hook.mjs");
+  writeFileSync(hook, killsItselfOnceAfterSaving(file, saved, killed));
+  const server = await launchRestartableServer({ scripted: true, env: { NODE_OPTIONS: `--import=${pathToFileURL(hook).href}` } });
+  const api = async (method: string, path: string, body?: unknown): Promise<any> => {
+    const response = await fetch(`${server.url}/api/${path}`, { method, headers: { "content-type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });
+    const answer = await response.json();
+    expect(response.ok, `${method} ${path}: ${JSON.stringify(answer)}`).toBe(true);
+    return answer;
+  };
+  try {
+    const { bot } = await api("POST", "bots", { name: "Dotterel" });
+    writeFileSync(server.planPath, JSON.stringify({ [bot.id]: { script: [
+      { key: "wait", match: ["Tell me when"], steps: [{ tool: "wait_until", arguments: { label: "the report", kind: "file_exists", path: report, follow_up: FOLLOW_UP } }], reply: "Done." },
+      { key: "stretch", match: [FOLLOW_UP], steps: [], reply: "Stretching." },
+    ] } }));
+    await api("POST", `bots/${bot.id}/messages`, { text: "Tell me when the report is there." });
+    await expect.poll(async () => (await api("GET", "waits")).waits.length, POLL).toBe(1);
+    await expect.poll(async () => (await api("GET", "bots?messages=0")).bots.find((one: any) => one.id === bot.id).busy, POLL).toBeFalsy();
+
+    writeFileSync(report, "done");
+    await expect.poll(() => existsSync(killed), POLL).toBe(true);
+    await server.stop();
+    await server.start();
+
+    const chat = async (): Promise<any[]> => (await api("GET", `threads/${bot.threadId}/messages?limit=100`)).messages;
+    const answers = async () => (await chat()).filter(({ text }) => text === "Stretching.").length;
+    await expect.poll(answers, POLL).toBe(1);
+    await new Promise((resolve) => setTimeout(resolve, 12_000));
+    expect(await answers()).toBe(1);
+    expect((await chat()).filter(({ wait }) => wait)).toHaveLength(1);
+    expect((await chat()).find(({ card }) => card?.waitRequest).card.waitRequest.settled).toBe("fired");
+    expect((await api("GET", "waits")).waits).toEqual([]);
+  } finally {
+    await server.close();
+    await removeTempDir(folder);
+  }
+}, 180_000);
