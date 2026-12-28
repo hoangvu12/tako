@@ -59,6 +59,8 @@ const PAGES: Record<string, string> = {
   "/owners": `<ul><li>Joann <button onclick="tell('Joann')">Remove</button><li>Grace (owner)</ul><p>Unpaid, 1,250</p>`,
   "/upload": `<label><span role=button onclick="tell('asked')">Upload</span><input type=file hidden onclick="tell('went on');event.preventDefault()"></label>`,
   "/many": `<ul id=list></ul><script>list.innerHTML=[...Array(5000)].map((_,at)=>'<li>Mail '+(at+1)+' <button onclick="tell(this.parentElement.firstChild.data.trim())">Delete</button>').join('')</script>`,
+  "/opens": `<a href="/opened?link" target=_blank>Read more</a><button onclick="window.open('/opened?window')">Compare</button>`,
+  "/opened": `<h1>The other page</h1><button onclick="tell('there from the '+location.search.slice(1))">Go on</button>`,
   "/dead": `<button>Nothing</button>`,
   "/house": `<meta property="og:site_name" content="Game house"><div style="display:flex;gap:40px"><h1>Games</h1><span id=tools style="display:flex;gap:40px"></span><p id=who></p></div><div id=main></div><script>
     const show=(html)=>{main.innerHTML=html},add=(name,run,to=main)=>{const one=document.createElement('button');one.innerHTML=name;one.onclick=run;to.append(one)};
@@ -90,7 +92,7 @@ describe("the one tool on websites, on the real browser", () => {
   let request = { id: "r1", text: "" }, change = "", takenAfter = Infinity, isRoutine = false;
   const tools = createControlTools<ControlTurn>({
     isOn: () => true, isWithoutAi: () => isRoutine, goToOneOf() {}, hasBrowser: () => true, computer: async () => { throw new Error("there is no program here"); }, jobs, request: () => request, place: () => ({ computerId: "studio", computerName: "Studio PC", system: "linux" }), told: (_turn, what, { title }) => { lines.push(`${what} ${title}`); },
-    browser: async (_turn, name, args) => did.length >= takenAfter ? { content: [{ type: "text", text: "The person has the browser, so this call did not run." }], isError: true, endsScript: true } : await runtime.agentRpc(session, spec, "tools/call", { name, arguments: args }, undefined, ctx) as ToolResult,
+    browser: async (turn, name, args) => did.length >= takenAfter ? { content: [{ type: "text", text: "The person has the browser, so this call did not run." }], isError: true, endsScript: true } : await runtime.agentRpc(session, spec, "tools/call", { name, arguments: args }, undefined, { ...ctx, threadId: turn.threadId }) as ToolResult,
   });
   const control = (...steps: Step[]) => give({ steps });
   const give = async (asked: Record<string, unknown>): Promise<{ said: string; isError: boolean; hasPicture: boolean }> => {
@@ -172,6 +174,21 @@ describe("the one tool on websites, on the real browser", () => {
     expect(did).toEqual([]);
     await control({ do: "press", name: "No" });
     await expect.poll(() => did).toEqual(["no"]);
+  });
+
+  for (const [name, how] of [["Read more", "link"], ["Compare", "window"]] as const) job(`goes on in the tab a ${how} opened`, async () => {
+    const { said, isError } = await control(open("/opens"), { do: "press", name }, { do: "press", name: "Go on" });
+    expect(isError, said).toBe(false);
+    expect((await control({ do: "read" })).said).toContain("The other page");
+    await expect.poll(() => did).toEqual([`there from the ${how}`]);
+  });
+
+  job("leaves the page of another chat alone", async () => {
+    const other = async (step: Step) => (await tools.call({ ...ctx, threadId: "other-e2e" }, CONTROL_TOOL, { steps: [step] }, new AbortController().signal)).content.map((part) => part.type === "text" ? part.text : "").join("\n");
+    await control(open("/opens"), { do: "press", name: "Compare" });
+    expect(await other(open("/shop"))).toContain("Mugs");
+    expect((await control({ do: "read" })).said).toContain("The other page");
+    expect(await other({ do: "read" })).toContain("Mugs");
   });
 
   job("asks which one when two things have the same name, and takes the one beside the text", async () => {

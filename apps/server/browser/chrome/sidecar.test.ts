@@ -97,6 +97,26 @@ describe("the identity sidecar", () => {
     expect(browser.sent.find((message) => message.sessionId === "page-1" && message.method === "Target.setAutoAttach")?.params).toEqual({ autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
   });
 
+  it("lets a page go that answers its identity only once it runs, as a tab opened by a link does", async () => {
+    const sent: string[] = [];
+    let listeners: CdpListeners = {}, run = () => {};
+    const running = new Promise<void>((resolve) => { run = resolve; });
+    const cdp: Cdp = {
+      send: async (method, _params, sessionId) => {
+        if (!sessionId) return {};
+        sent.push(method);
+        if (method === "Runtime.runIfWaitingForDebugger") run();
+        await running;
+        return {};
+      },
+      close: () => listeners.closed?.(),
+    };
+    await startIdentitySidecar("ws://127.0.0.1:9/devtools/browser/x", IDENTITY, async (_url, _timeoutMs, given = {}) => { listeners = given; return cdp; });
+    listeners.event?.({ method: "Target.attachedToTarget", params: { sessionId: "page-1", targetInfo: { type: "page", url: "" }, waitingForDebugger: true } });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(sent).toEqual(["Emulation.setUserAgentOverride", "Target.setAutoAttach", "Runtime.runIfWaitingForDebugger"]);
+  });
+
   it("gives a headless browser's pages an authenticator with no passkey before they run, so a passkey request ends at once", async () => {
     const headless = fakeBrowser();
     await startIdentitySidecar("ws://127.0.0.1:9/devtools/browser/x", IDENTITY, headless.connect, { noPasskeys: true });

@@ -180,6 +180,10 @@ export class ChromeLauncher implements BrowserLaunch {
     this.sidecars.forget(session);
   }
 
+  releasesNewPages(session: string): boolean {
+    return this.sidecars.attached(session);
+  }
+
   describe(): string {
     const state = this.state;
     if (state.kind === "ready") return `${product(state.chrome, state.identity)} ${state.identity.userAgentMetadata.fullVersion.split(".")[0]} (${SOURCES[state.chrome.source]})`;

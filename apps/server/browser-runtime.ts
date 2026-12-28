@@ -246,6 +246,7 @@ export interface BrowserLaunch {
   /** Once the engine runs the browser, again after every start. */
   started(session: string, spec: LaunchSpec): Promise<void>;
   stopped(session: string): void;
+  releasesNewPages(session: string): boolean;
 }
 
 interface Gate {
@@ -295,8 +296,8 @@ export class BrowserRuntime {
   private relayCommand?: RelayCommand;
   private steps?: Pick<BrowserSteps, "before" | "after" | "signIn" | "note" | "forget" | "recentFrame" | "personTook"> & Partial<Pick<BrowserSteps, "alive">>;
   private lanes = new BrowserLanes(({ call, waitedMs, holder }) => trail("browser.lane.busy", { call, waitedMs, holder: holder?.call ?? null, heldMs: holder ? Date.now() - holder.since : null }));
-  private threadTabs = new ThreadTabs();
-  private dialogs = new BotDialogs((session) => this.gate(session).owner !== null);
+  private dialogs = new BotDialogs((session) => this.gate(session).owner !== null, (session) => this.launch?.releasesNewPages(session) ?? false);
+  private threadTabs = new ThreadTabs((session, targetId) => this.dialogs.openerOf(session, targetId));
   /** The page size people's views want; the agent-browser live view sets it, and every bot call applies it first. */
   readonly pageSizes = new PageSizes({
     apply: (session, size) => { const spec = this.gates.get(session)?.spec; return spec && this.applyViewport ? this.applyViewport(spec, size) : Promise.resolve(); },
@@ -549,7 +550,7 @@ export class BrowserRuntime {
       const aliveBefore = method === "tools/call" && ctx && toolName !== undefined ? await this.steps?.alive?.({ session, spec }) : undefined;
       try {
         if (method === "tools/call" && ctx && toolName !== undefined) {
-          await this.threadTabs.front(session, ctx, toolName, (name, args) => entry.client.rpc("tools/call", { name, arguments: args }, Math.max(1, followUpMs())));
+          await this.threadTabs.front(session, ctx, knownCall(toolName, (params as { arguments?: Record<string, unknown> }).arguments ?? {}).name, (name, args) => entry.client.rpc("tools/call", { name, arguments: args }, Math.max(1, followUpMs())));
           beforeDispatch?.();
           if (this.gate(session).owner !== null) throw this.taken(session);
         }

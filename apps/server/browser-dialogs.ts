@@ -2,6 +2,8 @@
 // headless Chrome, which holds every input to that page until it is answered. A second DevTools client sees and answers
 // it; it must enable the Page domain before the dialog opens, since a page blocked by one answers nothing. On Windows
 // alerts stay open too: agent-browser logs each one first, to a pipe nobody reads any more, and that ends its answering.
+// It also has Chrome hold every new page until it has set it up, which it does only between commands, so a click whose
+// window.open is held waits 30 s for itself; a release by any client ends that (Chrome 156).
 import { BROWSER_CONTROL_TOOL, knownCall } from "./browser/control-step.ts";
 import { isDeepStrictEqual } from "node:util";
 import { connectCdp, type Cdp, type CdpListeners } from "./browser-sites.ts";
@@ -36,30 +38,36 @@ export class PageWatch {
   readonly #onChange: (dialog: PageDialog | null) => void;
   readonly #closesAlerts: boolean;
   readonly #onPage: (() => void) | undefined;
+  readonly #releasesNewPages: () => boolean;
   #cdp: Cdp | null = null;
   #open: Open = null;
   #waiters = new Set<() => void>();
   #closed = false;
   #opened = 0;
+  readonly #openers = new Map<string, string>();
   readonly #pages = new Map<string, { targetId: unknown; isLoading: boolean; entry?: PageEntry }>();
 
-  constructor(onChange: (dialog: PageDialog | null) => void, { closesAlerts = false, onPage }: { closesAlerts?: boolean; onPage?: () => void } = {}) {
+  constructor(onChange: (dialog: PageDialog | null) => void, { closesAlerts = false, onPage, releasesNewPages = () => false }: { closesAlerts?: boolean; onPage?: () => void; releasesNewPages?: () => boolean } = {}) {
     this.#onChange = onChange;
     this.#closesAlerts = closesAlerts;
     this.#onPage = onPage;
+    this.#releasesNewPages = releasesNewPages;
   }
 
   get dialog(): PageDialog | null { return this.#open?.dialog ?? null; }
   get closed(): boolean { return this.#closed; }
   get opened(): number { return this.#opened; }
+  openerOf(targetId: string): string | undefined { return this.#openers.get(targetId); }
 
   async start(url: string, connect: (url: string, timeoutMs: number, listeners: CdpListeners) => Promise<Cdp> = connectCdp): Promise<void> {
     const cdp = await connect(url, 10_000, {
       event: ({ method, params, sessionId }) => {
         if (method === "Target.attachedToTarget" && (params?.targetInfo as { type?: unknown } | undefined)?.type === "page" && typeof params?.sessionId === "string") {
-          const session = params.sessionId;
-          this.#pages.set(session, { targetId: (params.targetInfo as { targetId?: unknown }).targetId, isLoading: false });
+          const session = params.sessionId, { targetId, openerId } = params.targetInfo as { targetId: string; openerId?: string };
+          this.#pages.set(session, { targetId, isLoading: false });
+          if (openerId) this.#openers.set(targetId, openerId);
           void cdp.send("Page.enable", {}, session).catch(() => undefined).then(() => this.#readEntry(session));
+          if (this.#releasesNewPages()) void cdp.send("Runtime.runIfWaitingForDebugger", {}, session).catch(() => undefined);
         } else if ((method === "Page.frameNavigated" || method === "Page.navigatedWithinDocument") && sessionId) {
           void this.#readEntry(sessionId);
         } else if ((method === "Page.frameStartedLoading" || method === "Page.frameStoppedLoading") && sessionId) {
@@ -224,10 +232,12 @@ export class BotDialogs {
   readonly #watched = new Map<string, Watched>();
   readonly #tried = new Map<string, number>();
   readonly #personHolds: (session: string) => boolean;
+  readonly #pagesAreReleased: (session: string) => boolean;
   readonly #connect: Connect | undefined;
 
-  constructor(personHolds: (session: string) => boolean, connect?: Connect) {
+  constructor(personHolds: (session: string) => boolean, pagesAreReleased: (session: string) => boolean, connect?: Connect) {
     this.#personHolds = personHolds;
+    this.#pagesAreReleased = pagesAreReleased;
     this.#connect = connect;
   }
 
@@ -249,7 +259,7 @@ export class BotDialogs {
       if (!dialog || !call || this.#personHolds(session)) return;
       call.asked.push(dialog);
       void entry.watch.answer(call.accept, call.promptText);
-    }, { closesAlerts: process.platform === "win32" }), call: null };
+    }, { closesAlerts: process.platform === "win32", releasesNewPages: () => !this.#pagesAreReleased(session) }), call: null };
     this.#watched.set(session, entry);
     await entry.watch.start(url, this.#connect).catch(() => entry.watch.close());
     return entry.watch.closed ? null : entry;
@@ -288,6 +298,10 @@ export class BotDialogs {
       if (timer) clearTimeout(timer);
       if (watched?.call === call) watched.call = null;
     }
+  }
+
+  openerOf(session: string, targetId: string): string | undefined {
+    return this.#watched.get(session)?.watch.openerOf(targetId);
   }
 
   forget(session: string): void {

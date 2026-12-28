@@ -50,7 +50,7 @@ const blank = (): Tab => ({ tabId: "t1", targetId: "T1", label: null, url: "abou
 describe("a conversation's own tabs", () => {
   it("opens a conversation's first page in a new tab of its own and goes back to it on its next turn", async () => {
     const browser = engine([blank()]);
-    const tabs = new ThreadTabs();
+    const tabs = new ThreadTabs(() => undefined);
     await tabs.front("s", { threadId: "a", generation: "g1" }, "agent_browser_open", browser.rpc);
     expect(browser.tabs.find((tab) => tab.active)?.label).toBe(threadTabLabel("a"));
     await tabs.front("s", { threadId: "a", generation: "g1" }, "agent_browser_click", browser.rpc);
@@ -63,7 +63,7 @@ describe("a conversation's own tabs", () => {
 
   it("never switches to a tab already in front, which would clear the engine's refs, and goes back to its own after someone moved the front", async () => {
     const browser = engine([blank()]);
-    const tabs = new ThreadTabs();
+    const tabs = new ThreadTabs(() => undefined);
     await tabs.front("s", { threadId: "a", generation: "g1" }, "agent_browser_open", browser.rpc);
     tabs.refs.saw("s", "a", "agent_browser_snapshot", {}, { content: [{ type: "text", text: '- textbox "Message" [ref=e5]' }] });
     await tabs.front("s", { threadId: "a", generation: "g2" }, "agent_browser_type", browser.rpc);
@@ -80,9 +80,35 @@ describe("a conversation's own tabs", () => {
     ]);
   });
 
+  it("stays on a tab its own page opened, and another conversation neither uses nor closes that tab", async () => {
+    const browser = engine([blank()]), openers = new Map([["T9", "T2"]]), tabs = new ThreadTabs((_session, target) => openers.get(target)), a = { threadId: "a", generation: "g1" }, b = { threadId: "b", generation: "g2" };
+    const inFront = () => browser.tabs.find((tab) => tab.active)?.targetId;
+    await tabs.front("s", a, "agent_browser_open", browser.rpc);
+    await tabs.front("s", a, "agent_browser_click", browser.rpc);
+    for (const tab of browser.tabs) tab.active = false;
+    browser.tabs.push({ tabId: "t9", targetId: "T9", label: null, url: "https://example.com/", active: true });
+
+    await tabs.front("s", b, "agent_browser_open", browser.rpc);
+    expect(inFront()).not.toBe("T9");
+    expect((await tabs.close("s", "b", browser.rpc)).closed).toHaveLength(1);
+    await tabs.front("s", a, "agent_browser_click", browser.rpc);
+    expect(inFront()).toBe("T9");
+    expect((await tabs.close("s", "a", browser.rpc)).closed.map((tab) => tab.url)).toEqual(["about:blank", "https://example.com/"]);
+  });
+
+  it("leaves a tab a person opened alone", async () => {
+    const browser = engine([blank()]), tabs = new ThreadTabs(() => undefined), a = { threadId: "a", generation: "g1" };
+    await tabs.front("s", a, "agent_browser_open", browser.rpc);
+    await browser.rpc("agent_browser_tab_new", {});
+    await tabs.front("s", a, "agent_browser_click", browser.rpc);
+    expect(browser.tabs.find((tab) => tab.active)?.label).toBe("chat-a");
+    await tabs.close("s", "a", browser.rpc);
+    expect(browser.tabs.map((tab) => tab.targetId)).toEqual(["T1", "T3"]);
+  });
+
   it("leaves a read with no tab of its own on the page in front, and tab tools alone", async () => {
     const browser = engine([blank()]);
-    const tabs = new ThreadTabs();
+    const tabs = new ThreadTabs(() => undefined);
     await tabs.front("s", { threadId: "a", generation: "g1" }, "agent_browser_snapshot", browser.rpc);
     await tabs.front("s", { threadId: "a", generation: "g1" }, "agent_browser_tab_list", browser.rpc);
     expect(browser.tabs).toHaveLength(1);
@@ -90,7 +116,7 @@ describe("a conversation's own tabs", () => {
 
   it("closes only that conversation's tabs, each pictured first, opening a blank one before closing the last", async () => {
     const browser = engine([{ ...blank(), label: "chat-a", active: true }, { tabId: "t2", targetId: "T2", label: "chat-a__x1", url: "https://example.com/", active: false }]);
-    const tabs = new ThreadTabs();
+    const tabs = new ThreadTabs(() => undefined);
     expect(await tabs.close("s", "b", browser.rpc)).toEqual({ closed: [] });
     const { closed } = await tabs.close("s", "a", browser.rpc);
     expect(closed.map((tab) => [tab.url, tab.image?.toString()])).toEqual([["about:blank", "shot-T1"], ["https://example.com/", "shot-T2"]]);
@@ -98,9 +124,9 @@ describe("a conversation's own tabs", () => {
   });
 
   it("labels a bot's own new tab as its conversation's", () => {
-    const label = new ThreadTabs().labelNewTab("a", { url: "https://example.com/", label: "chat-b" }).label;
+    const label = new ThreadTabs(() => undefined).labelNewTab("a", { url: "https://example.com/", label: "chat-b" }).label;
     expect(threadOfTabLabel(label)).toBe("a");
-    const uuid = "21eddb13-14c0-4708-b5bb-bcdefd2e6b39", own = new ThreadTabs().labelNewTab(uuid, {}).label;
+    const uuid = "21eddb13-14c0-4708-b5bb-bcdefd2e6b39", own = new ThreadTabs(() => undefined).labelNewTab(uuid, {}).label;
     // the only labels agent-browser 0.45.1 accepts; anything else fails every new tab
     expect(own).toMatch(/^[A-Za-z][A-Za-z0-9_-]*$/u);
     expect(threadOfTabLabel(own)).toBe(uuid);

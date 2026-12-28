@@ -95,7 +95,7 @@ describe("a page question a bot call brought up", () => {
       closed = resolve;
       listeners.event?.({ method: "Page.javascriptDialogOpening", sessionId: "page-1", params: { type, message, defaultPrompt: "" } });
     });
-    return { dialogs: new BotDialogs(() => false, connect), devTools: async () => "ws://127.0.0.1:9222/devtools/browser/x", sent, asksAndIsAnswered };
+    return { dialogs: new BotDialogs(() => false, () => true, connect), devTools: async () => "ws://127.0.0.1:9222/devtools/browser/x", sent, asksAndIsAnswered };
   }
 
   it("is left to agent_browser_dialog when the bot answers with that, its text included", async () => {
@@ -145,7 +145,7 @@ describe("a navigation to a site that never answers", () => {
         return {};
       }), close: vi.fn() } as unknown as Cdp;
     };
-    const dialogs = new BotDialogs(() => false, connect);
+    const dialogs = new BotDialogs(() => false, () => true, connect);
     const devTools = async () => "ws://127.0.0.1:9222/devtools/browser/x";
     return { dialogs, devTools, stopped, sent };
   }

@@ -63,19 +63,18 @@ async function identityLanded(applying: ReadonlySet<Promise<void>>): Promise<voi
   clearTimeout(timer);
 }
 
-/** A paused worker answers its overrides only once it runs, so a worker is sent them and released at once. */
+/** Chrome 156: a paused worker, and a page a link opened in a new tab, answers its overrides only once it runs, so each is sent
+ * them and released at once; Chrome takes a session's commands in order. */
 async function applyIdentity(cdp: Cdp, sessionId: string, type: string, identity: SidecarIdentity, options: SidecarOptions): Promise<void> {
-  try {
-    if (type === "page" && options.noPasskeys) for (const [method, params] of NO_PASSKEY_COMMANDS) await cdp.send(method, params, sessionId).catch(() => undefined);
-    if (type === "page" || type === "iframe") {
-      await cdp.send("Emulation.setUserAgentOverride", { ...identity }, sessionId);
-      await cdp.send("Target.setAutoAttach", PAUSED_ON_START, sessionId);
-    } else if (type.endsWith("worker")) {
-      if (type !== "worker") void cdp.send("Emulation.setUserAgentOverride", { ...identity }, sessionId).catch(() => undefined);
-      void cdp.send("Network.setUserAgentOverride", { ...identity }, sessionId).catch(() => undefined);
-    }
-  } catch {}
-  await cdp.send("Runtime.runIfWaitingForDebugger", {}, sessionId).catch(() => undefined);
+  const commands: Array<readonly [string, object]> = [];
+  if (type === "page" && options.noPasskeys) commands.push(...NO_PASSKEY_COMMANDS);
+  if (type === "page" || type === "iframe") commands.push(["Emulation.setUserAgentOverride", identity], ["Target.setAutoAttach", PAUSED_ON_START]);
+  else if (type.endsWith("worker")) {
+    if (type !== "worker") commands.push(["Emulation.setUserAgentOverride", identity]);
+    commands.push(["Network.setUserAgentOverride", identity]);
+  }
+  commands.push(["Runtime.runIfWaitingForDebugger", {}]);
+  await Promise.allSettled(commands.map(([method, params]) => cdp.send(method, { ...params }, sessionId)));
 }
 
 type LaunchSpec = { command: string; env?: Record<string, string | undefined> };

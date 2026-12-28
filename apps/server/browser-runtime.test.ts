@@ -887,6 +887,7 @@ describe("server-owned browser MCP runtime", () => {
       ready: vi.fn(async () => { order.push("ready"); }),
       started: vi.fn(async () => { order.push("started"); }),
       stopped: vi.fn(),
+      releasesNewPages: () => true,
     };
     const value = runtime({ launch, applyViewport: async () => { order.push("viewport"); } });
     await value.agentRpc("s", spec(), "tools/list", {});
@@ -901,7 +902,7 @@ describe("server-owned browser MCP runtime", () => {
   });
 
   it("answers a call with the launcher's reason while the browser cannot start yet, without starting the engine", async () => {
-    const launch = { ready: vi.fn(async () => { throw new Error("Getting the browser ready (52 of 182 MB). Try again in a minute."); }), started: vi.fn(), stopped: vi.fn() };
+    const launch = { ready: vi.fn(async () => { throw new Error("Getting the browser ready (52 of 182 MB). Try again in a minute."); }), started: vi.fn(), stopped: vi.fn(), releasesNewPages: () => true };
     const value = runtime({ launch });
     const missing: BrowserSpawnSpec = { command: join(tmpdir(), "no-such-engine"), args: [], env: {} };
     await expect(value.agentRpc("s", missing, "tools/call", { name: "agent_browser_open", arguments: { url: "https://example.com" } }))
@@ -911,13 +912,13 @@ describe("server-owned browser MCP runtime", () => {
   });
 
   it("still runs the bot's command when the browser's identity cannot be attached", async () => {
-    const launch = { ready: async () => {}, started: async () => { throw new Error("no DevTools address"); }, stopped: vi.fn() };
+    const launch = { ready: async () => {}, started: async () => { throw new Error("no DevTools address"); }, stopped: vi.fn(), releasesNewPages: () => true };
     await expect(runtime({ launch }).agentRpc("s", spec(), "tools/call", { name: "echo", arguments: { text: "works" } })).resolves.toMatchObject({ content: [{ type: "text" }] });
   });
 
   it("lets the launcher drop a browser's identity connection whenever the browser is closed", async () => {
     const stopped = vi.fn();
-    const value = runtime({ launch: { ready: async () => {}, started: async () => {}, stopped }, closeBrowser: async () => true });
+    const value = runtime({ launch: { ready: async () => {}, started: async () => {}, stopped, releasesNewPages: () => true }, closeBrowser: async () => true });
     await value.agentRpc("s", spec(), "tools/call", { name: "echo" });
     await value.agentRpc("s", spec(), "tools/call", { name: "restart_browser" });
     expect(stopped).toHaveBeenLastCalledWith("s");
@@ -1146,7 +1147,7 @@ describe("browser launch settings", () => {
   });
 
   it("runs the first call when Chrome became ready, and its settings changed, after the tools were listed", async () => {
-    const value = runtime({ launch: { ready: async (given) => { given.env!.AGENT_BROWSER_EXECUTABLE_PATH = "chrome.exe"; }, started: async () => {}, stopped: () => {} } });
+    const value = runtime({ launch: { ready: async (given) => { given.env!.AGENT_BROWSER_EXECUTABLE_PATH = "chrome.exe"; }, started: async () => {}, stopped: () => {}, releasesNewPages: () => true } });
     const preparing = (): BrowserSpawnSpec => ({ ...spec(), env: { ...spec().env, AGENT_BROWSER_EXECUTABLE_PATH: "chrome-launcher.cmd" } });
     await value.agentRpc("preparing", preparing(), "tools/list", {});
     await expect(value.agentRpc("preparing", preparing(), "tools/call", { name: "echo" })).resolves.not.toMatchObject({ isError: true });

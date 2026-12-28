@@ -59,10 +59,26 @@ async function lastScreen(tab: ListedTab, rpc: TabRpc): Promise<Buffer | null> {
 
 const TAB_TOOLS = new Set(["agent_browser_tab_new", "agent_browser_tab_list", "agent_browser_tab_switch", "agent_browser_tab_close", "agent_browser_close"]);
 
+type OpenerOf = (session: string, targetId: string) => string | undefined;
+
 export class ThreadTabs {
+  readonly #openerOf: OpenerOf;
   readonly #front = new Map<string, string>();
   readonly #last = new Map<string, string>();
   readonly refs = new CarriedRefs();
+
+  constructor(openerOf: OpenerOf) {
+    this.#openerOf = openerOf;
+  }
+
+  #threadOf(session: string, tabs: ListedTab[], tab: ListedTab): string | null {
+    if (tab.label !== null) return threadOfTabLabel(tab.label);
+    for (let opener = this.#openerOf(session, tab.targetId); opener; opener = this.#openerOf(session, opener)) {
+      const label = tabs.find(({ targetId }) => targetId === opener)?.label;
+      if (label) return threadOfTabLabel(label);
+    }
+    return null;
+  }
 
   labelNewTab(threadId: string, args: Record<string, unknown>): Record<string, unknown> {
     return { ...args, label: threadTabLabel(threadId, Date.now().toString(36)) };
@@ -72,16 +88,17 @@ export class ThreadTabs {
     if (TAB_TOOLS.has(tool)) return;
     const key = `${turn.threadId}:${turn.generation}`;
     const label = threadTabLabel(turn.threadId);
-    const last = `${session}\u0000${turn.threadId}`;
+    const lastOf = (threadId: string) => `${session}\u0000${threadId}`, last = lastOf(turn.threadId);
     const tabs = listedTabs(await rpc("agent_browser_tab_list", {}).catch(() => null));
     if (tabs) {
       const active = tabs.find((tab) => tab.active);
-      if (active && threadOfTabLabel(active.label) === turn.threadId) {
-        this.#last.set(last, active.targetId);
+      const inFront = active && this.#threadOf(session, tabs, active);
+      if (inFront) this.#last.set(lastOf(inFront), active.targetId);
+      if (inFront === turn.threadId) {
         this.#front.set(session, key);
         return;
       }
-      const own = tabs.find((tab) => tab.targetId === this.#last.get(last) && threadOfTabLabel(tab.label) === turn.threadId) ?? tabs.find((tab) => tab.label === label);
+      const own = tabs.find((tab) => tab.targetId === this.#last.get(last) && this.#threadOf(session, tabs, tab) === turn.threadId) ?? tabs.find((tab) => tab.label === label);
       if (own && succeeded(await rpc("agent_browser_tab_switch", { tab: own.targetId }).catch(() => null))) {
         this.#last.set(last, own.targetId);
         this.#front.set(session, key);
@@ -106,7 +123,7 @@ export class ThreadTabs {
   async close(session: string, threadId: string, rpc: TabRpc): Promise<{ closed: ClosedThreadTab[] }> {
     const tabs = listedTabs(await rpc("agent_browser_tab_list", {}));
     if (!tabs) return { closed: [] };
-    const owned = tabs.filter((tab) => threadOfTabLabel(tab.label) === threadId);
+    const owned = tabs.filter((tab) => this.#threadOf(session, tabs, tab) === threadId);
     if (!owned.length) return { closed: [] };
     const pictured: Array<ListedTab & { image: Buffer | null }> = [];
     for (const tab of owned) pictured.push({ ...tab, image: await lastScreen(tab, rpc) });

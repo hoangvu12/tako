@@ -60,7 +60,7 @@ const said = (result: { content: Array<{ text?: string }> }) => result.content.m
 
 describe("a plain wait", () => {
   it("is waited out by Tako while the browser is still getting ready, without reaching the engine", async () => {
-    const launch = { ready: async () => { throw new Error("Getting the browser ready. Try again in a moment."); }, started: async () => {}, stopped: () => {} };
+    const launch = { ready: async () => { throw new Error("Getting the browser ready. Try again in a moment."); }, started: async () => {}, stopped: () => {}, releasesNewPages: () => true };
     const { call, calls } = engine({ launch });
     const started = Date.now();
     const waited = await call("agent_browser_wait_ms", { ms: "300" });
