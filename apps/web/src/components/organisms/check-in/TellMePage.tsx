@@ -6,9 +6,7 @@ import { useCheckIn, useTellMeSaves, type TellMeSaves } from "@/state/server-dat
 import type { Bot } from "@/state/store";
 import { PROACTIVE_LINE_CHARS, type ProactivePrefs, type QuietHours } from "../../../../../../packages/shared/check-in";
 import { TextField } from "@/components/atoms/TextField";
-import { Trash2 } from "@/icons";
 import { Button } from "@/components/atoms/Button";
-import { IconButton } from "@/components/atoms/IconButton";
 import { Rows } from "@/components/molecules/RowGroup";
 import { ItemRow, rowCls } from "@/components/molecules/Row";
 import { Heading } from "@/components/molecules/Heading";
@@ -16,6 +14,7 @@ import { SidePageHead } from "@/components/molecules/PageHead";
 import { LoadFailed, NotRefreshed } from "@/components/molecules/LoadFailed";
 import { BotSwitch } from "@/components/molecules/BotSwitch";
 import { SavedTime } from "@/components/molecules/SavedFields";
+import { RemoveButton } from "./RemoveButton";
 
 function Lines({ rule, lines, saves, end }: { rule: "tell" | "never"; lines: string[] | undefined; saves: TellMeSaves; end?: ReactNode }) {
   const [text, setText] = useState("");
@@ -38,8 +37,8 @@ function Lines({ rule, lines, saves, end }: { rule: "tell" | "never"; lines: str
         {lines?.length === 0 && <p className={cn(rowCls, "m-0 text-label text-ink-secondary")}>{t("tellMe.empty")}</p>}
         {lines?.map((line) => (
           <div key={line} data-tell-me-line={rule} className={rowCls}>
-            <span data-selectable="" className="min-w-0 flex-1 text-pretty text-label text-ink [overflow-wrap:anywhere]">{line}</span>
-            <IconButton size="tight" label={t("tellMe.remove", { line })} disabled={saves.busy} onClick={() => void saves.removeLine(rule, line)}><Trash2 size={14} /></IconButton>
+            <span data-selectable="" className="min-w-0 flex-1 text-pretty text-label touch:text-(length:--row-title-size,13px)/(--row-title-line,18px) text-ink [overflow-wrap:anywhere]">{line}</span>
+            <RemoveButton label={t("tellMe.remove", { line })} disabled={saves.busy} onClick={() => void saves.removeLine(rule, line)} />
           </div>
         ))}
       </Rows>

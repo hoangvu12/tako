@@ -3,14 +3,13 @@ import { friendlyError } from "@/lib/plain-error";
 import { useToDoList, useToDoRemovals } from "@/state/server-data/to-do";
 import type { Bot } from "@/state/store";
 import { TO_DO_GROUPS, toDoGroup, type ToDoItem } from "../../../../../../packages/shared/to-do";
-import { Trash2 } from "@/icons";
-import { IconButton } from "@/components/atoms/IconButton";
 import { EmptyNote } from "@/components/molecules/EmptyNote";
 import { Heading } from "@/components/molecules/Heading";
 import { NotRefreshed, UntilLoaded } from "@/components/molecules/LoadFailed";
 import { SidePageHead } from "@/components/molecules/PageHead";
 import { HintOrError, ItemRow } from "@/components/molecules/Row";
 import { Rows } from "@/components/molecules/RowGroup";
+import { RemoveButton } from "./RemoveButton";
 import { toDoWhen } from "./to-do-words";
 
 function Thing({ item, notRemoved, onRemove }: { item: ToDoItem; notRemoved: boolean; onRemove: () => void }) {
@@ -20,7 +19,7 @@ function Thing({ item, notRemoved, onRemove }: { item: ToDoItem; notRemoved: boo
   return (
     <ItemRow title={item.name} hint={underTheName}>
       {when && <span className="tabular-nums @max-[420px]:hidden">{when}</span>}
-      <IconButton size="tight" label={t("toDo.remove", { name: item.name })} onClick={onRemove} className="-me-[5px] ms-1"><Trash2 size={14} /></IconButton>
+      <RemoveButton label={t("toDo.remove", { name: item.name })} onClick={onRemove} className="-me-[5px] ms-1" />
     </ItemRow>
   );
 }
