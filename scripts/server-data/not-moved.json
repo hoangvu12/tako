@@ -2,7 +2,6 @@
   "reads": [
     "apps/web/src/components/BringBots.tsx",
     "apps/web/src/components/VoiceSettings.tsx",
-    "apps/web/src/components/designs/design-exports.ts",
     "apps/web/src/components/onboarding/SignInPill.tsx",
     "apps/web/src/components/onboarding/WelcomeGate.tsx",
     "apps/web/src/components/voice/call/CallNotice.tsx",

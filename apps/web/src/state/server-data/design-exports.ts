@@ -1,10 +1,12 @@
 import { useSyncExternalStore } from "react";
+import { THIS_DEVICE } from "@/lib/device-facts";
 import { t } from "@/lib/i18n";
 import { phoneBridge } from "@/lib/phone-bridge";
 import { friendlyError } from "@/lib/plain-error";
-import { api, ApiError } from "@/state/store";
 import type { DesignExport, DesignExportRequest } from "../../../../../packages/shared/design/export";
 import { designExportFilePath, designExportPath, designExportsPath } from "../../../../../packages/shared/design/routes";
+import { ApiError } from "../api";
+import { sendTo } from "./changes";
 
 export type ShownExport =
   | { state: "working"; done: number; of: number; cancel(): void }
@@ -57,14 +59,14 @@ export async function exportDesign(botId: string, designId: string, request: Des
   };
   show(designId, { state: "working", done: 0, of: 0, cancel });
   try {
-    let now = await api<DesignExport>(designExportsPath(botId, designId), { method: "POST", body: JSON.stringify(request) });
+    let now = await sendTo<DesignExport>(THIS_DEVICE, { path: designExportsPath(botId, designId), method: "POST", body: request });
     const path = designExportPath(botId, designId, now.id);
     while (isWanted && now.state === "working") {
       show(designId, { state: "working", done: now.done, of: now.of, cancel });
       await new Promise<void>((resolve) => { askNow = resolve; setTimeout(resolve, ASK_EVERY_MS); });
-      if (isWanted) now = await api<DesignExport>(path).catch((error: unknown) => { if (error instanceof ApiError) throw error; return now; });
+      if (isWanted) now = await sendTo<DesignExport>(THIS_DEVICE, { path, method: "GET" }).catch((error: unknown) => { if (error instanceof ApiError) throw error; return now; });
     }
-    if (!isWanted) return void api(path, { method: "DELETE" }).catch(() => undefined);
+    if (!isWanted) return void sendTo(THIS_DEVICE, { path, method: "DELETE" }).catch(() => undefined);
     if (now.state === "failed") throw new Error(now.error);
     if (now.state !== "ready") return;
     await save(designExportFilePath(botId, designId, now.id), now.file);

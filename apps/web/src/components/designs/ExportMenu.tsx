@@ -2,6 +2,7 @@ import { useEffect, useRef, type RefObject } from "react";
 import { usePopoverDismiss } from "@/hooks/use-popover-dismiss";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import { exportDesign, type ShownExport } from "@/state/server-data/design-exports";
 import { inWrittenOrder } from "../../../../../packages/shared/design/canvas-order";
 import type { Design } from "../../../../../packages/shared/design/design";
 import { DESIGN_EXPORT_FORMATS, DESIGN_EXPORT_SCALES, isPictureFormat, type DesignExportFormat, type DesignExportScale } from "../../../../../packages/shared/design/export";
@@ -10,7 +11,6 @@ import { MENU_SHEET } from "../menu-recipe";
 import type { MenuMotion } from "../MenuMotion";
 import { Reveal } from "../onboarding/ConnectMotion";
 import { Segmented } from "../ui/Segmented";
-import { exportDesign, type ShownExport } from "./design-exports";
 
 export const ALL_SCREENS = "";
 export interface ExportChoice { screen: string; format: DesignExportFormat; scale: DesignExportScale }
