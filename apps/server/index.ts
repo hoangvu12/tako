@@ -7528,7 +7528,7 @@ type UndoResult =
   | { claimed: true; state: "already_undone" | "undone" }
   | { claimed: true; state: "invalid"; error: string; status: number; stale?: true };
 
-function undoSkillCard(botId: string, threadId: string, messageId: string): UndoResult {
+function undoSkillCard(botId: string, threadId: string, messageId: string, byPerson: boolean): UndoResult {
   const message = store.messagesFor(threadId).find((candidate) => candidate.id === messageId);
   const card = message?.card;
   const request = card?.skillRequest;
@@ -7544,7 +7544,7 @@ function undoSkillCard(botId: string, threadId: string, messageId: string): Undo
     stagedId: request.stagedId,
     action: request.action,
     previous: request.previous,
-  });
+  }, byPerson ? "person" : { botId });
   if (!undone) return { claimed: true, state: "invalid", error: UNDO_STALE, status: 409, stale: true };
   if ("error" in undone) return { claimed: true, state: "invalid", error: undone.error, status: 409 };
   store.patchMessage(threadId, message.id, { card: { ...card, undone: true } });
@@ -7574,7 +7574,7 @@ async function undoAppliedChange(res: ServerResponse, threadId: string, requestI
     }
     result = undone;
   } else if (card.skillRequest) {
-    result = undoSkillCard(botId, threadId, message.id);
+    result = undoSkillCard(botId, threadId, message.id, byPerson);
   } else if (card.skillsChange && !card.undone) {
     const refused = await botSkillManage.undo(botId, card.skillsChange);
     if (!refused) store.patchMessage(threadId, message.id, { card: { ...card, undone: true } });

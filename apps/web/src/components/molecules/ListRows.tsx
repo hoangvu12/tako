@@ -193,7 +193,7 @@ export function ItemRow({ title, hint, value, icon, leading, tone, children, ...
   );
 }
 
-export function OpenRow({ as: Row = "div", title, hint, value, leading, label, tooltip, onOpen, disabled, children, ...rest }: {
+export function OpenRow({ as: Row = "div", title, hint, value, leading, label, tooltip, onOpen, expanded, disabled, children, ...rest }: {
   as?: "div" | "li";
   title: ReactNode;
   hint?: ReactNode;
@@ -202,6 +202,7 @@ export function OpenRow({ as: Row = "div", title, hint, value, leading, label, t
   label?: string;
   tooltip?: string;
   onOpen?: () => void;
+  expanded?: boolean;
   disabled?: boolean;
   children?: ReactNode;
   "data-panel-row"?: string;
@@ -221,14 +222,14 @@ export function OpenRow({ as: Row = "div", title, hint, value, leading, label, t
     <Row {...rest} className={cn(rowCls, "relative", onOpen && !disabled && "hover:bg-ink/[0.035]")}>
       {onOpen ? (
         <button type="button" title={tooltip} aria-label={label} aria-labelledby={label ? undefined : value ? `${id}-title ${id}-value` : `${id}-title`} aria-describedby={hint ? `${id}-hint` : undefined}
-          disabled={disabled} onClick={onOpen}
+          disabled={disabled} onClick={onOpen} aria-expanded={expanded}
           className={cn(wordsCls, "cursor-pointer outline-none after:absolute after:inset-0 after:rounded-[inherit] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus disabled:cursor-default")}>
           {words}
         </button>
       ) : <div title={tooltip} className={wordsCls}>{words}</div>}
       <RowValue value={value} id={`${id}-value`} />
       <div className={cn(rowEndCls, "relative shrink-0")}>{children}</div>
-      {onOpen && <ChevronRight size={14} className="-me-0.5 shrink-0 text-ink-tertiary rtl:-scale-x-100" aria-hidden="true" />}
+      {onOpen && <ChevronRight size={14} className={cn("-me-0.5 shrink-0 text-ink-tertiary rtl:-scale-x-100", expanded && "rotate-90 rtl:rotate-90")} aria-hidden="true" />}
     </Row>
   );
 }

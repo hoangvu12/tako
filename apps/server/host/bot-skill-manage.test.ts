@@ -99,7 +99,7 @@ describe("manage_bot_skills: what a person asks for", () => {
     await ask(chief, { action: "enable", skills: ["travel"], bots: ["Nova", "Quill"] });
     expect([uses(nova), uses(quill)]).toEqual([["travel"], ["travel"]]);
     expect(ownSkillText(nova.id, "travel")!.files).toMatchObject([{ path: "prices.md", content: "Look twice.\n" }]);
-    replaceOwnSkill(nova.id, "travel", { skillMd: skillMd("travel", "Nova's way."), files: [] });
+    replaceOwnSkill(nova.id, "travel", { skillMd: skillMd("travel", "Nova's way."), files: [] }, { by: "person" });
     expect([ownSkill(chief.id, "travel")!.description, ownSkill(quill.id, "travel")!.description]).toEqual(["Does travel.", "Does travel."]);
 
     await ask(chief, { action: "disable", skills: ["travel"], bots: ["Quill"] });
@@ -150,7 +150,7 @@ describe("Undo", () => {
   it("changes nothing when the text changed since", async () => {
     const nova = newBot({ name: "Nova" }), { ask, undoLast } = conversation([nova]);
     await ask(nova, { action: "add", skillMd: skillMd("travel") });
-    replaceOwnSkill(nova.id, "travel", { skillMd: skillMd("travel", "Our words."), files: [] });
+    replaceOwnSkill(nova.id, "travel", { skillMd: skillMd("travel", "Our words."), files: [] }, { by: "person" });
     expect(await undoLast(nova)).toEqual({ error: UNDO_STALE });
     expect(uses(nova)).toEqual(["travel"]);
   });

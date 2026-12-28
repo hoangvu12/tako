@@ -3,12 +3,13 @@ import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { z } from "zod";
 
+import type { ChangedBy } from "../../../packages/shared/app-skills.ts";
 import { isSkillName, parseSkillMd, scanSkillText } from "../../../packages/shared/skill-md.ts";
 import { readSavedStateOrEmpty, writeFileAtomic } from "../atomic.ts";
 import { DATA_DIR } from "../config.ts";
 import { redactSecretsInText } from "../redact.ts";
 import { LEARN_SOURCE_PREFIX } from "../skill-learn.ts";
-import { addOwnSkill, hash, inUse, ownSkill, ownSkills, ownSkillText, putBackOwnSkill, removeOwnSkill, replaceOwnSkill, type OwnSkill } from "./own-skills.ts";
+import { addOwnSkill, hash, inUse, ownSkill, ownSkills, ownSkillText, removeOwnSkill, replaceOwnSkill, returnOwnSkillTo, type OwnSkill } from "./own-skills.ts";
 import { sha256Hex, type SkillText } from "./files.ts";
 
 export const MAX_STAGED_SKILLS = 20;
@@ -29,6 +30,7 @@ const stagedSchema = z.object({
   action: z.enum(["create", "update"]),
   name: z.string().refine(isSkillName),
   gist: z.string(),
+  line: z.string().optional(),
   source: z.string(),
   files: z.array(z.object({ path: z.string(), content: z.string() })),
   sha256: hash,
@@ -129,11 +131,13 @@ export function stageSkillWrite(botId: string, input: {
   const writes = Object.fromEntries(Object.entries(readStaged(botId)).filter(([id]) => !appliedBy(botId, id)));
   if (Object.keys(writes).length >= MAX_STAGED_SKILLS) return { error: `confirm or reject an existing staged skill first (max ${MAX_STAGED_SKILLS})` };
   if (Object.values(writes).some((one) => one.name === parsed.name)) return { error: `a learned skill named "${parsed.name}" is already waiting for confirmation` };
+  const line = redactSecretsInText(input.gist ?? "").replace(/\s+/g, " ").trim().slice(0, STAGED_GIST_MAX);
   const staged: StagedSkillWrite = {
     id: randomUUID(),
     action: input.action,
     name: parsed.name,
-    gist: redactSecretsInText(input.gist ?? parsed.description).replace(/\s+/g, " ").trim().slice(0, STAGED_GIST_MAX) || parsed.description.slice(0, STAGED_GIST_MAX),
+    gist: line || parsed.description.slice(0, STAGED_GIST_MAX),
+    ...(line ? { line } : {}),
     source: redactSecretsInText(input.source?.trim() || `${LEARN_SOURCE_PREFIX}${parsed.name}`),
     files,
     sha256: sha256Hex(skillMd),
@@ -178,7 +182,7 @@ export function applyStagedSkillWrite(botId: string, id: string, settleCard?: ()
 
 function createWritten(botId: string, staged: StagedSkillWrite, text: SkillText): OwnSkill | { error: string } {
   if (ownSkill(botId, staged.name)) return { error: `you already have a skill named "${staged.name}": choose a different name` };
-  const added = addOwnSkill(botId, { text, source: staged.source, appliedStageId: staged.id, trusted: true });
+  const added = addOwnSkill(botId, { text, source: staged.source, appliedStageId: staged.id, trusted: true, writtenBy: { botId } });
   return "error" in added ? added : added.skill;
 }
 
@@ -186,13 +190,13 @@ function updateWritten(botId: string, staged: StagedSkillWrite, text: SkillText)
   const held = ownSkill(botId, staged.name);
   if (!held || held.revision !== staged.baseRevision) return { error: "the installed skill changed after this update was proposed: review a fresh update" };
   const others = ownSkillText(botId, held.name)?.files.filter((file) => !isReference(file)) ?? [];
-  return replaceOwnSkill(botId, held.name, { skillMd: text.skillMd, files: [...text.files, ...others] }, { ...(learned(held) ? { source: staged.source } : {}), appliedStageId: staged.id, trusted: true });
+  return replaceOwnSkill(botId, held.name, { skillMd: text.skillMd, files: [...text.files, ...others] }, { ...(learned(held) ? { source: staged.source } : {}), appliedStageId: staged.id, trusted: true, by: { botId }, ...(staged.line ? { line: staged.line } : {}) });
 }
 
-export function undoSkillWrite(botId: string, write: { stagedId: string; action: StagedSkillAction; previous?: { revision: string } }): OwnSkill | { error: string } | null {
+export function undoSkillWrite(botId: string, write: { stagedId: string; action: StagedSkillAction; previous?: { revision: string } }, by: ChangedBy): OwnSkill | { error: string } | null {
   const held = appliedBy(botId, write.stagedId);
   if (!held) return null;
   if (write.action === "create") return removeOwnSkill(botId, held.name);
   if (!write.previous) return { error: "This change can't be undone here." };
-  return putBackOwnSkill(botId, held.name, write.previous.revision, held);
+  return returnOwnSkillTo(botId, held.name, write.previous.revision, held, by);
 }

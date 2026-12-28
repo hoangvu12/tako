@@ -6,7 +6,7 @@ import { SKILL_WARNINGS } from "../../../packages/shared/skill-md.ts";
 import { allowsTool } from "../../../packages/shared/tool-scope.ts";
 import { filesIntact, readFileNoFollow, skillFolder } from "../app-skills/files.ts";
 import type { LinkedSkill } from "../app-skills/links.ts";
-import { addOwnSkill, inUse, ownSkill, ownSkills, ownSkillText, switchOwnSkill, waitsFor, type NewSkill, type OwnSkill } from "../app-skills/own-skills.ts";
+import { addOwnSkill, inUse, keptChanges, ownSkill, ownSkills, ownSkillText, switchOwnSkill, waitsFor, type NewSkill, type OwnSkill } from "../app-skills/own-skills.ts";
 import { takeInFolderSkills } from "../app-skills/folder-skills.ts";
 import { personalSkills, projectSkills, type ProjectSkill, type SkillEngine } from "../app-skills/project-skills.ts";
 import { editableByBot } from "../app-skills/written.ts";
@@ -105,7 +105,7 @@ export function createAppSkillsHost(deps: AppSkillsHostDeps) {
   const listing = (skill: OwnSkill): SkillListing => {
     const { name, description, source, personOnly } = skill, waiting = waitsFor(skill);
     return {
-      name, description, source, enabled: inUse(skill), warnings: filesIntact(skill) ? skill.warnings : [SKILL_WARNINGS.changed], editable: editableByBot(skill),
+      name, description, source, enabled: inUse(skill), warnings: filesIntact(skill) ? skill.warnings : [SKILL_WARNINGS.changed], editable: editableByBot(skill), changes: keptChanges(skill).length,
       ...(personOnly ? { personOnly } : {}),
       ...(waiting ? { waiting } : {}),
       ...(skill.license ? { license: skill.license } : {}),

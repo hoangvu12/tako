@@ -722,7 +722,7 @@ const TOOL_DEFINITIONS = [
         },
         gist: {
           type: "string",
-          description: "Optional one-line summary of the skill change, included in its applied result or pending review.",
+          description: "Optional: what you changed, in one line, as the person reads it in the list of the skill's changes.",
         },
         source: {
           type: "string",

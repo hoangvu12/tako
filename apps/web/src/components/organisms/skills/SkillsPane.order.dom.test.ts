@@ -137,7 +137,7 @@ it("a text that was replaced while it was on its way never shows", async () => {
 
 it("a text cannot be edited or saved over while a newer one is on its way", async () => {
   await openToRead();
-  await press("Edit");
+  await press("Edit Instructions");
   type(await until(() => document.querySelector("textarea")), "My own text.");
   expect(offers("Save")).toBe(true);
   skillsChanged();
@@ -241,10 +241,10 @@ it("a burst of changes and the end of the save that made them ask once", async (
 
 it("saving a skill's text reads it once more, not twice", async () => {
   await openToRead();
-  await press("Edit");
+  await press("Edit Instructions");
   type(await until(() => document.querySelector("textarea")), "My own text.");
   await press("Save");
-  await reply(`PATCH ${TEXT}`, { ok: true });
+  await reply(`PUT ${TEXT}/file`, { ok: true });
   await reply(`GET ${LIST}`, toRead, { nth: 2 });
   await reply(`GET ${TEXT}`, textOf("My own text."), { nth: 2 });
   await until(() => !document.querySelector("textarea"));
@@ -254,10 +254,10 @@ it("saving a skill's text reads it once more, not twice", async () => {
 
 it("a saved text stays in its field until the newest read shows it, also when another change interrupts that read", async () => {
   await openToRead();
-  await press("Edit");
+  await press("Edit Instructions");
   type(await until(() => document.querySelector("textarea")), "My own text.");
   await press("Save");
-  await reply(`PATCH ${TEXT}`, { ok: true });
+  await reply(`PUT ${TEXT}/file`, { ok: true });
   await reply(`GET ${LIST}`, toRead, { nth: 2 });
   await request(`GET ${TEXT}`, 2);
   skillsChanged();

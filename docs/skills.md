@@ -21,6 +21,12 @@ About its own skills:
   `*.env`) and files holding a provider key stay out.
 - **Changed on disk:** the app's copies are read-only; one whose files changed
   outside the app reaches no bot.
+- **Editing:** the page of a skill shows each of its files, with **Edit** beside
+  each. A saved file counts from the bot's next turn.
+- **Changes:** the same page lists what the bot or a person changed in the last 30
+  days, line by line. **Roll back** returns every file to how it was before that
+  change, so it also undoes the changes made after it. A roll back is a change in
+  the list too. The list starts empty for a bot that moved to another device.
 
 ## What a turn is told
 
@@ -132,6 +138,8 @@ once, with one line and Undo in the chat.
 - Undo puts back everything that line changed, or nothing when one part can't be.
 - A link the person did not type comes in off, until the person says yes.
 - `skill_manage` changes a skill's text: one a bot wrote, or any the person names.
+- The Actions `skill.changes`, `skill.edit-file` and `skill.roll-back` do what the
+  skill's page does.
 
 A bot's skills and its switch live where the bot lives, and go along when it
 moves and into a backup.

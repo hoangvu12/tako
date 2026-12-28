@@ -39,6 +39,7 @@ const NAMED_BY_SEGMENT: Readonly<Record<string, NamedKind>> = {
 
 const NAMED_BY_FIELD: Readonly<Record<string, NamedKind>> = { home: "device", deviceId: "device", conversation: "conversation" };
 const IN_THE_ASKING_CHAT: ReadonlySet<string> = new Set(["backup.make"]);
+const SAYS_WHICH_BOT_ASKED: ReadonlySet<string> = new Set(["skill.edit-file", "skill.roll-back"]);
 const PLAN_SHOWN_FIRST: Readonly<Record<string, string>> = { "device-move.start": "device-move.plan", "home.set": "home.plan" };
 
 const PUTS_A_BOT_ON_A_DEVICE: Readonly<Record<string, { bot?: string; device: string; takesItAway?: true }>> = {
@@ -63,7 +64,7 @@ const ANSWERS_A_CARD = "A 👍 or 👎 on a card is the person's answer to it, n
 
 export interface HeldAction extends ScriptListItem { kind: "action"; action: string; input: Record<string, unknown>; device?: string; staysBehind: string; settingsWere?: SettingChange[] }
 
-interface PreparedCall extends SettingStep { worksOn: readonly string[]; staysBehind: DeviceMovePlan["staysBehind"]; confirm?: string; title: string }
+interface PreparedCall extends SettingStep { worksOn: readonly string[]; staysBehind: DeviceMovePlan["staysBehind"]; confirm?: string; askedBy?: { botId: string }; title: string }
 type Prepared = PreparedCall | { status: number; error: string };
 
 export interface GoneForGood { kind: ActionKind; title: string; change: string }
@@ -199,7 +200,7 @@ export function createTakoActions(deps: TakoActionsDeps) {
     const plan = planAction ? await deps.answer(auth, routeCall(planAction, input.data, device?.id)) : null;
     if (plan && plan.status !== 200) return { status: plan.status, error: `${action.title}: ${errorOf(plan)}` };
     const { staysBehind, confirm } = (plan?.body ?? { staysBehind: [] }) as Partial<DeviceMovePlan> & Pick<DeviceMovePlan, "staysBehind">;
-    return { action, input: { ...input.data, ...(IN_THE_ASKING_CHAT.has(action.id) ? { botId: ctx.bot.id, threadId: ctx.threadId } : {}) }, title: action.title, staysBehind, worksOn, ...(confirm ? { confirm } : {}), ...(device ? { device } : {}) };
+    return { action, input: { ...input.data, ...(IN_THE_ASKING_CHAT.has(action.id) ? { botId: ctx.bot.id, threadId: ctx.threadId } : {}) }, title: action.title, staysBehind, worksOn, ...(confirm ? { confirm } : {}), ...(SAYS_WHICH_BOT_ASKED.has(action.id) ? { askedBy: { botId: ctx.bot.id } } : {}), ...(device ? { device } : {}) };
   }
 
   async function mayBeCard(auth: RequestAuth, { id, messageId }: Record<string, unknown>, device?: string): Promise<boolean> {
@@ -208,7 +209,7 @@ export function createTakoActions(deps: TakoActionsDeps) {
     return !target || liveCardKind(target.card) !== null;
   }
 
-  const run = (auth: RequestAuth, { action, input, device, confirm }: PreparedCall) => deps.answer(auth, routeCall(action, { ...input, ...(confirm ? { confirm } : {}) }, device?.id));
+  const run = (auth: RequestAuth, { action, input, device, confirm, askedBy }: PreparedCall) => deps.answer(auth, routeCall(action, { ...input, ...(confirm ? { confirm } : {}), ...askedBy }, device?.id));
   const went = (answer: RouteAnswer) => answer.status >= 200 && answer.status < 300;
   const leftBehind = (calls: readonly PreparedCall[]) => calls.flatMap(({ staysBehind }) => (staysBehind.length ? [`Does not move along:\n${staysBehindText(staysBehind)}`] : [])).join("\n");
 

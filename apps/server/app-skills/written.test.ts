@@ -126,7 +126,7 @@ describe("a skill no bot wrote", () => {
     expect(ownSkill(nova.id, "travel")).toMatchObject({ description: "Plans trips and checks prices.", source: travel.source });
     expect(texts(nova.id, "travel").map((file) => file.path).sort()).toEqual(["SKILL.md", "references/Old Notes.md", "scripts/prices.py"]);
     expect(uses(nova.id)).toEqual([]);
-    expect(undoSkillWrite(nova.id, { stagedId: staged.id, action: "update", previous: { revision: travel.revision } })).toMatchObject({ revision: travel.revision });
+    expect(undoSkillWrite(nova.id, { stagedId: staged.id, action: "update", previous: { revision: travel.revision } }, "person")).toMatchObject({ revision: travel.revision });
     expect(texts(nova.id, "travel")).toHaveLength(3);
     expect(texts(nova.id, "travel")[0]!.content).toBe(skillMd("travel"));
   });
@@ -136,7 +136,7 @@ describe("Undo of a skill a bot saved", () => {
   it("takes a new one from the bot", () => {
     const { newBot, write, uses } = writers(), nova = newBot();
     const one = write(nova.id, "create", [md()]);
-    expect(undoSkillWrite(nova.id, { stagedId: one.id, action: "create" })).toMatchObject({ name: "file-expense" });
+    expect(undoSkillWrite(nova.id, { stagedId: one.id, action: "create" }, "person")).toMatchObject({ name: "file-expense" });
     expect(ownSkill(nova.id, "file-expense")).toBeUndefined();
     expect(uses(nova.id)).toEqual([]);
   });
@@ -146,12 +146,12 @@ describe("Undo of a skill a bot saved", () => {
     write(nova.id, "create", [md(), reference("edge-cases")]);
     const previous = { revision: ownSkill(nova.id, "file-expense")!.revision };
     const update = write(nova.id, "update", [md("Moved.")]);
-    expect(undoSkillWrite(nova.id, { stagedId: update.id, action: "update", previous })).toMatchObject({ name: "file-expense" });
+    expect(undoSkillWrite(nova.id, { stagedId: update.id, action: "update", previous }, "person")).toMatchObject({ name: "file-expense" });
     expect(texts(nova.id)).toEqual([md(), reference("edge-cases")]);
-    expect(undoSkillWrite(nova.id, { stagedId: update.id, action: "update", previous })).toBeNull();
+    expect(undoSkillWrite(nova.id, { stagedId: update.id, action: "update", previous }, "person")).toBeNull();
     const second = write(nova.id, "update", [md("Second.")]);
     write(nova.id, "update", [md("Third.")]);
-    expect(undoSkillWrite(nova.id, { stagedId: second.id, action: "update", previous })).toBeNull();
+    expect(undoSkillWrite(nova.id, { stagedId: second.id, action: "update", previous }, "person")).toBeNull();
     expect(texts(nova.id)).toMatchObject([md("Third."), {}]);
   });
 });

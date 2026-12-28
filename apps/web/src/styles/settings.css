@@ -442,7 +442,7 @@
   line-height: 18px;
   letter-spacing: -0.08px;
 }
-:root .settings-dialog .settings-pane [data-row-title]:not(.text-warning) { color: var(--color-ink); }
+:root .settings-dialog .settings-pane [data-row-title]:not(.text-warning, .text-danger) { color: var(--color-ink); }
 :root .settings-dialog .settings-pane [data-row-note] {
   font-size: 12px;
   font-weight: var(--font-weight-normal, 425);

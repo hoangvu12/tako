@@ -97,6 +97,8 @@ export const ACTION_LABELS = {
   "bot.set-limit-mode": ["botPanel.limitMode.title"],
   "bot.set-threads-use": ["appSkills.threads.title"],
   "bot.set-engine-skills": ["appSkills.engine.title"],
+  "skill.edit-file": [["botPanel.ui.botSettingsSimpleSkills", "appSkills.edit"]],
+  "skill.roll-back": ["appSkills.rollBack"],
   "bot.set-helper-model": { noControl: "no screen has this switch" },
   "bot.set-cache-keep-warm": { noControl: "no screen has this switch" },
   "bot.set-memory": ["botPanel.ui.memoryEnable"],

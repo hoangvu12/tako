@@ -3,11 +3,12 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { publishLiveFrame, publishMissedFrames } from "@/lib/live-events";
 import { noteRefusedRequest, resetSessionEnded, sessionEnded } from "@/lib/session-ended";
 import { forgetAnswers } from "@/state/server-data/kept-answers";
+import type { SkillChange } from "../../../../../../packages/shared/app-skills";
 import type { BotSkill } from "@/state/server-data/bot-skills";
 import type { Bot } from "@/state/store";
-import { botNamed, close, closeScreen, control, isOn, openScreen, press, says, settled, show as showing, skill, type, until } from "@/components/organisms/skills/testing/skills-screen";
+import { botNamed, close, closeScreen, control, isOn, offers, openScreen, press, says, settled, show as showing, skill, type, until } from "@/components/organisms/skills/testing/skills-screen";
 
-let nova: Bot, skills: BotSkill[], refused: string | undefined, texts: Record<string, string>;
+let nova: Bot, skills: BotSkill[], refused: string | undefined, texts: Record<string, string>, files: Record<string, string>, changes: SkillChange[], rolledBack: string[];
 let asked: string[], held: Promise<void> | null, device: { id: string; name: string; offline: boolean } | null;
 const LIST = "GET /api/bots/nova/skills";
 const lists = () => asked.filter((one) => one.startsWith(LIST) && !one.startsWith(`${LIST}/`)).length;
@@ -21,14 +22,18 @@ function answer(method: string, path: string, body: any): { status?: number; bod
   if (path === "/api/bots/nova" && method === "PATCH") { nova = { ...nova, ...body }; return { body: { bot: nova } }; }
   const [, name] = /^\/api\/bots\/nova\/skills\/?(.*)$/.exec(path) ?? [];
   if (name === undefined) return { body: {} };
+  const [, changed] = /^(.+)\/changes$/.exec(name) ?? [], [, of, act] = /^(.+)\/(file|roll-back)$/.exec(name) ?? [];
+  if (changed) return { body: { changes } };
+  if (of && refused) return { status: 409, body: { error: refused } };
+  if (of && act === "file") { (files[body.file] === undefined ? texts : files)[body.file === "SKILL.md" ? of : body.file] = body.text; return { body: { ok: true } }; }
+  if (of) { rolledBack.push(body.change); return { body: { ok: true } }; }
   if (!name) {
     if (method === "POST") skills = [...skills, skill("packing")];
     return { body: { skills, engineSkills: [], errors: [] } };
   }
-  if (method === "GET") return { body: { text: texts[name] ?? `The whole text of ${name}`, files: [{ path: "prices.md", content: "Look twice." }] } };
+  if (method === "GET") return { body: { text: texts[name] ?? `The whole text of ${name}`, files: Object.entries(files).map(([path, content]) => ({ path, content })) } };
   if (refused) return { status: 409, body: { error: refused } };
   if (method === "DELETE") skills = skills.filter((one) => one.name !== name);
-  else if (body.text) texts[name] = body.text;
   else skills = skills.map((one) => (one.name === name ? (body.read ? { ...one, waiting: undefined } : { ...one, enabled: body.enabled }) : one));
   return { body: { ok: true } };
 }
@@ -37,6 +42,9 @@ beforeEach(() => {
   nova = botNamed("nova", "Nova");
   skills = [skill("pdf", { enabled: false }), skill("travel")];
   texts = {};
+  files = { "prices.md": "Look twice." };
+  changes = [];
+  rolledBack = [];
   refused = undefined;
   resetSessionEnded();
   forgetAnswers();
@@ -88,7 +96,7 @@ it("a skill opens with its text and files, changes in place, and leaves after a 
   await press(/^travel/);
   await says("The whole text of travel");
   await says("Look twice.");
-  await press("Edit");
+  await press("Edit Instructions");
   type(await until(() => document.querySelector("textarea")), "Plans trips.");
   await press("Save");
   await until(() => !document.querySelector("textarea"));
@@ -98,6 +106,63 @@ it("a skill opens with its text and files, changes in place, and leaves after a 
   await press("Remove");
   await until(() => control("Use pdf") && !control(/^travel/));
   expect(skills.map((one) => one.name)).toEqual(["pdf"]);
+});
+
+it("a file beside the instructions is edited in place, and says on the spot why it was not saved", async () => {
+  await open("travel");
+  await press(/^travel/);
+  await press("Edit prices.md");
+  type(await until(() => document.querySelector("textarea")), "Look three times.");
+  refused = "Nova is busy right now.";
+  await press("Save");
+  await says("Nova is busy right now.");
+  expect(document.querySelector("textarea")!.value).toBe("Look three times.");
+  await press("Cancel");
+  await until(() => offers("Edit prices.md"));
+  await press("Edit prices.md");
+  expect(document.body.textContent).not.toContain("Nova is busy right now.");
+  type(await until(() => document.querySelector("textarea")), "Look three times.");
+  refused = undefined;
+  await until(() => offers("Save"));
+  await press("Save");
+  await until(() => !document.querySelector("textarea"));
+  await says("Look three times.");
+  await says("The whole text of travel");
+});
+
+it("a file that changed while it was open for editing is not saved over", async () => {
+  await open("travel");
+  await press(/^travel/);
+  await press("Edit prices.md");
+  type(await until(() => document.querySelector("textarea")), "Look three times.");
+  files["prices.md"] = "Nova's newer text.";
+  publishLiveFrame({ kind: "skills" });
+  await says("This file changed while you were editing it.");
+  expect([document.querySelector("textarea")!.value, offers("Save")]).toEqual(["Look three times.", false]);
+  await press("Cancel");
+  await says("Nova's newer text.");
+});
+
+it("the changes of a skill open line by line, and rolling back an older one says what goes with it", async () => {
+  const change = (id: string, more: Partial<SkillChange>): SkillChange => ({ id, at: Date.now(), by: "person", did: "edited", canRollBack: true, files: [{ path: "prices.md", before: "one\ntwo\n", after: "one\nthree\n" }], ...more });
+  changes = [change("c3", {}), change("c2", { by: { botId: "nova" }, line: "Added a Risks section" }), change("c1", { by: { botId: "nova" }, did: "wrote", canRollBack: false })];
+  skills = [skill("travel", { changes: 3 })];
+  await open("travel");
+  await press(/^travel/);
+  await press("Changes 3");
+  await says("Changes are kept for 30 days.");
+  await says("Wrote the skill");
+  expect([...document.querySelectorAll("button")].filter((one) => one.textContent === "Roll back")).toHaveLength(2);
+  expect(document.body.textContent).not.toContain("three");
+  await press("You edited prices.md");
+  await says("three");
+  const older = [...document.querySelectorAll("button")].filter((one) => one.textContent === "Roll back")[1]!;
+  older.click();
+  await says("The change made after it is undone too.");
+  await until(() => document.querySelector('[role="alertdialog"], [role="dialog"]'));
+  [...document.querySelector('[role="alertdialog"], [role="dialog"]')!.querySelectorAll("button")].find((one) => one.textContent === "Roll back")!.click();
+  await until(() => rolledBack.length);
+  expect(rolledBack).toEqual(["c2"]);
 });
 
 it("a flagged skill stays off until the person has read it", async () => {

@@ -6,6 +6,9 @@ import type { BotSkill, SkillSaves } from "@/state/server-data/bot-skills";
 import { ItemRow, NoteRow, pillCls, rowCls } from "@/components/molecules/ListRows";
 import { skillWarning } from "./use-skills";
 
+export const INSTRUCTIONS_FILE = "SKILL.md";
+export const fileLabel = (path: string) => (path === INSTRUCTIONS_FILE ? t("appSkills.instructions") : path);
+
 export const Waiting = () => <div aria-busy="true" className={rowCls} />;
 
 export const UntilLoaded = ({ failed, askAgain }: { failed: boolean; askAgain: () => Promise<void> }) => (

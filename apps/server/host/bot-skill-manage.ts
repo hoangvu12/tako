@@ -125,7 +125,7 @@ export function createBotSkillManage(deps: {
   function whyNotUndone(bot: BotRecord, step: SkillUndoStep): Refused | null {
     const held = ownSkill(bot.id, step.name);
     if (step.step === "added") return held && held.revision !== step.revision ? { error: UNDO_STALE } : null;
-    if (step.step === "removed") return held?.revision === step.revision ? null : whyNotPutBack(bot.id, step.name, step.revision, "removed");
+    if (step.step === "removed") return held?.revision === step.revision ? null : whyNotPutBack(bot.id, step.name, step.revision);
     return null;
   }
 
@@ -135,7 +135,7 @@ export function createBotSkillManage(deps: {
     for (const step of steps) {
       const held = ownSkill(bot.id, step.name);
       if (step.step === "added" && held) removeOwnSkill(bot.id, step.name);
-      if (step.step === "removed" && !held) putBackOwnSkill(bot.id, step.name, step.revision, "removed");
+      if (step.step === "removed" && !held) putBackOwnSkill(bot.id, step.name, step.revision);
       if (step.step === "switch" && isOn(bot, step.name) !== undefined) host.setBotSkillEnabled(bot, step.name, step.was);
     }
     return { name: "", undo: [] };

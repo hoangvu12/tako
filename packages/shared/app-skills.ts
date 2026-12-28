@@ -19,6 +19,19 @@ export interface SkillListing {
   compatibility?: string;
   uses?: number;
   lastUsedAt?: number;
+  changes?: number;
+}
+
+export type ChangedBy = "person" | { botId: string };
+
+export interface SkillChange {
+  id: string;
+  at: number;
+  by: ChangedBy;
+  did: "wrote" | "edited" | "rolled-back";
+  line?: string;
+  canRollBack: boolean;
+  files: { path: string; before: string; after: string }[] | null;
 }
 
 export interface SkillSwitches {

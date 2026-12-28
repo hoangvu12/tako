@@ -89,7 +89,7 @@ it("an old list that comes back after it was shared out changes nothing a bot ho
   update();
   giveSkill(nova, "written-since");
   removeOwnSkill(nova.id, "minutes");
-  expect(replaceOwnSkill(nova.id, "house", { skillMd: skillMd("house", "Better rules."), files: [] })).not.toHaveProperty("error");
+  expect(replaceOwnSkill(nova.id, "house", { skillMd: skillMd("house", "Better rules."), files: [] }, { by: "person" })).not.toHaveProperty("error");
   const held = () => [main, nova].map((bot) => ownSkills(bot.id));
   const before = held();
   savedList([...list, savedSkill("new-on-the-list")]);

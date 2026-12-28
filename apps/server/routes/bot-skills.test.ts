@@ -44,14 +44,28 @@ it("a person switches a bot's own skill off and on, changes its text and removes
   await api("PATCH", at, { enabled: true });
   expect(uses(nova)).toEqual(["pdf", "travel"]);
 
-  expect((await api("PATCH", at, { text: skillMd("travel", "Checks prices too.") })).status).toBe(200);
+  expect((await api("PUT", `${at}/file`, { file: "SKILL.md", text: skillMd("travel", "Checks prices too.") })).status).toBe(200);
   expect((await api("GET", at)).body.text).toContain("Checks prices too.");
-  expect(await api("PATCH", at, { text: skillMd("trips") })).toMatchObject({ status: 409, body: { error: expect.stringContaining('named "trips"') } });
+  expect(await api("PUT", `${at}/file`, { file: "SKILL.md", text: skillMd("trips") })).toMatchObject({ status: 409, body: { error: expect.stringContaining('named "trips"') } });
 
   expect((await api("DELETE", at)).status).toBe(200);
   expect((await api("GET", at)).status).toBe(404);
   expect((await api("GET", `/bots/${nova.id}/skills`)).body.skills.map((skill: { name: string }) => skill.name)).toEqual(["pdf"]);
   expect((await api("GET", `/bots/${quill.id}/skills/travel`)).body.text).toBe(skillMd("travel"));
+});
+
+it("an edit of any file reaches the bot's skill, and a roll back undoes it and every change after it, with who did each", async () => {
+  const nova = newBot(), at = `/bots/${nova.id}/skills/weekly`;
+  giveSkill(nova, "weekly", { files: { "template.md": "# Week\n" } });
+  await api("PUT", `${at}/file`, { file: "template.md", text: "# Week\n\n## Risks\n" });
+  await api("PUT", `${at}/file`, { file: "SKILL.md", text: skillMd("weekly", "Writes it."), botId: nova.id });
+  expect((await api("GET", at)).body).toEqual({ text: skillMd("weekly", "Writes it."), files: [{ path: "template.md", content: "# Week\n\n## Risks\n" }] });
+  expect((await api("GET", `/bots/${nova.id}/skills`)).body.skills).toMatchObject([{ name: "weekly", changes: 2 }]);
+  const { changes } = (await api("GET", `${at}/changes`)).body;
+  expect(changes).toMatchObject([{ by: { botId: nova.id }, files: [{ path: "SKILL.md" }] }, { by: "person", files: [{ path: "template.md" }] }]);
+  expect((await api("POST", `${at}/roll-back`, { change: changes[1].id })).status).toBe(200);
+  expect((await api("GET", at)).body).toEqual({ text: skillMd("weekly"), files: [{ path: "template.md", content: "# Week\n" }] });
+  expect(await api("POST", `${at}/roll-back`, { change: "gone" })).toMatchObject({ status: 409, body: { error: expect.stringContaining("no longer kept") } });
 });
 
 it("a link brings in every skill it holds with the notes beside it, for that bot", async () => {

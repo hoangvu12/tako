@@ -377,7 +377,20 @@ function patchDiff(patch: string): DiffLine[] {
 const MAX_LCS = 400;
 
 export function lineDiff(before: string, after: string): DiffLine[] {
-  const a = before ? before.split("\n") : [], b = after ? after.split("\n") : [];
+  const old = before ? before.split("\n") : [], now = after ? after.split("\n") : [];
+  let head = 0, tail = 0;
+  while (head < old.length && head < now.length && old[head] === now[head]) head++;
+  while (tail < old.length - head && tail < now.length - head && old[old.length - 1 - tail] === now[now.length - 1 - tail]) tail++;
+  const same = (text: string, at: number): DiffLine => ({ type: "ctx", text, oldNo: at + 1, newNo: at + 1 + (at < head ? 0 : now.length - old.length) });
+  const changed = changedLines(old.slice(head, old.length - tail), now.slice(head, now.length - tail));
+  return [
+    ...old.slice(0, head).map(same),
+    ...changed.map((line) => ({ ...line, ...(line.oldNo ? { oldNo: line.oldNo + head } : {}), ...(line.newNo ? { newNo: line.newNo + head } : {}) })),
+    ...old.slice(old.length - tail).map((text, at) => same(text, old.length - tail + at)),
+  ];
+}
+
+function changedLines(a: readonly string[], b: readonly string[]): DiffLine[] {
   if (a.length > MAX_LCS || b.length > MAX_LCS) {
     return [...a.map((text, i) => ({ type: "del" as const, text, oldNo: i + 1 })), ...b.map((text, i) => ({ type: "add" as const, text, newNo: i + 1 }))];
   }

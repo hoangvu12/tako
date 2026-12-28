@@ -1,9 +1,10 @@
+import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 
-import type { SkillListing } from "../../../packages/shared/app-skills.ts";
+import type { ChangedBy, SkillChange, SkillListing } from "../../../packages/shared/app-skills.ts";
 import { isSkillName, parseSkillMd, readSkillFrontmatter, SKILL_FILE_MAX_BYTES, SKILL_NAME_MAX } from "../../../packages/shared/skill-md.ts";
 import { writeFileAtomic } from "../atomic.ts";
 import { DATA_DIR } from "../config.ts";
@@ -15,6 +16,14 @@ const LISTS_DIR = join(DATA_DIR, "skill-state");
 const KEEP_EARLIER_MS = 30 * 24 * 60 * 60_000;
 
 export const hash = z.string().regex(/^[a-f0-9]{64}$/);
+
+const changedBy: z.ZodType<ChangedBy> = z.union([z.literal("person"), z.object({ botId: z.string() })]);
+const changeSchema = z.object({ id: z.string(), at: z.number(), by: changedBy, after: hash });
+const loggedChangeSchema = z.discriminatedUnion("did", [
+  changeSchema.extend({ did: z.literal("wrote") }),
+  changeSchema.extend({ did: z.enum(["edited", "rolled-back"]), before: hash, line: z.string().optional() }),
+]);
+type LoggedChange = z.infer<typeof loggedChangeSchema>;
 
 export const ownSkillSchema = z.object({
   name: z.string().refine(isSkillName),
@@ -30,6 +39,7 @@ export const ownSkillSchema = z.object({
   readRevision: hash.optional(),
   folder: z.string().optional(),
   appliedStageId: z.string().optional(),
+  changes: z.array(loggedChangeSchema).default([]),
 });
 export type OwnSkill = z.infer<typeof ownSkillSchema>;
 
@@ -144,13 +154,15 @@ const readMark = (trusted: boolean | undefined, text: Pick<OwnSkill, "warnings" 
 export interface NewSkill extends Pick<OwnSkill, "source" | "off" | "folder" | "appliedStageId"> {
   text: SkillText;
   trusted?: boolean;
+  writtenBy?: ChangedBy;
 }
 
-export function addOwnSkill(botId: string, { text: given, trusted, ...extras }: NewSkill): { skill: OwnSkill; added: boolean } | Refused {
+export function addOwnSkill(botId: string, { text: given, trusted, writtenBy, ...extras }: NewSkill): { skill: OwnSkill; added: boolean } | Refused {
   const text = withDistinctPaths(given), read = fromText(text);
   if ("error" in read) return read;
   return change(botId, (list) => {
-    const placed = place(list, { ...read, ...extras, addedAt: Date.now() });
+    const at = Date.now(), changes: LoggedChange[] = writtenBy ? [{ id: randomUUID(), at, by: writtenBy, did: "wrote", after: read.revision }] : [];
+    const placed = place(list, { ...read, ...extras, addedAt: at, changes });
     Object.assign(placed.skill, readMark(trusted, placed.skill));
     keepSkillFiles(placed.skill, text);
     return placed;
@@ -177,7 +189,21 @@ export const markSkillRead = (botId: string, name: string): OwnSkill | Refused =
   if (skill.warnings.length) skill.readRevision = skill.revision;
 });
 
-export function replaceOwnSkill(botId: string, name: string, given: SkillText, { trusted, ...extras }: Partial<Pick<NewSkill, "source" | "appliedStageId" | "trusted">> = {}): OwnSkill | Refused {
+function swapVersion(list: List, current: OwnSkill, next: OwnSkill, change: { by: ChangedBy; did: "edited" | "rolled-back"; line?: string }): OwnSkill {
+  const at = Date.now(), isSameText = next.revision === current.revision;
+  const { changes, ...replaced } = current;
+  list.earlier.push({ skill: { ...replaced, changes: [] }, at });
+  const swapped = { ...next, changes: isSameText ? changes : [...changes, { id: randomUUID(), at, ...change, before: current.revision, after: next.revision }] };
+  list.skills = list.skills.map((one) => (one === current ? swapped : one));
+  return swapped;
+}
+
+interface Replacement extends Partial<Pick<NewSkill, "source" | "appliedStageId" | "trusted">> {
+  by: ChangedBy;
+  line?: string;
+}
+
+export function replaceOwnSkill(botId: string, name: string, given: SkillText, { by, line, trusted, ...extras }: Replacement): OwnSkill | Refused {
   return change(botId, (list) => {
     const skill = list.skills.find((one) => one.name === name);
     if (!skill) return missing(name);
@@ -185,10 +211,23 @@ export function replaceOwnSkill(botId: string, name: string, given: SkillText, {
     if ("error" in read) return read;
     if (read.name !== name) return { error: `The skill is named "${read.name}", not "${name}".` };
     keepSkillFiles(read, text);
-    list.earlier.push({ skill: { ...skill }, at: Date.now() });
-    for (const key of ["personOnly", "license", "compatibility", "appliedStageId"] as const) delete skill[key];
-    return Object.assign(skill, read, readMark(trusted, read), extras);
+    const { personOnly: _personOnly, license: _license, compatibility: _compatibility, appliedStageId: _stage, ...kept } = skill;
+    return swapVersion(list, skill, { ...kept, ...read, ...readMark(trusted, read), ...extras }, { by, did: "edited", ...(line ? { line } : {}) });
   });
+}
+
+const withLineEndsOf = (before: string, text: string) => (before.includes("\r\n") ? text.replace(/\r?\n/g, "\r\n") : text);
+
+export function editOwnSkillFile(botId: string, name: string, path: string, text: string, by: ChangedBy): OwnSkill | Refused {
+  const skill = ownSkill(botId, name);
+  if (!skill) return missing(name);
+  const held = ownSkillText(botId, name);
+  if (!held) return { error: "This skill's text can't be read right now, so nothing was changed." };
+  const before = path === "SKILL.md" ? held.skillMd : held.files.find((file) => file.path === path)?.content;
+  if (before === undefined) return { error: `"${name}" has no file "${path}".` };
+  const content = withLineEndsOf(before, text);
+  const edited = path === "SKILL.md" ? { ...held, skillMd: content } : { ...held, files: held.files.map((file) => (file.path === path ? { ...file, content } : file)) };
+  return replaceOwnSkill(botId, name, edited, { by, trusted: by === "person" && !waitsFor(skill) });
 }
 
 export function removeOwnSkill(botId: string, name: string): OwnSkill | Refused {
@@ -201,25 +240,60 @@ export function removeOwnSkill(botId: string, name: string): OwnSkill | Refused 
   });
 }
 
-type AsItIsNow = { revision: string } | "removed";
-function earlierToPutBack({ skills, earlier }: List, name: string, revision: string, now: AsItIsNow): OwnSkill | Refused {
-  const current = skills.find((one) => one.name === name);
-  if (now === "removed" ? current : current?.revision !== now.revision) return { error: UNDO_STALE };
+function earlierVersion({ earlier }: List, name: string, revision: string): OwnSkill | Refused {
   const before = earlier.findLast(({ skill }) => skill.name === name && skill.revision === revision)?.skill;
   return before && filesIntact(before) ? before : { error: "The earlier text is no longer kept, so this can't be undone." };
 }
-export function whyNotPutBack(botId: string, name: string, revision: string, now: AsItIsNow): Refused | null {
-  const earlier = earlierToPutBack(loadOrNone(botId), name, revision, now);
-  return "error" in earlier ? earlier : null;
+const removedToPutBack = (list: List, name: string, revision: string): OwnSkill | Refused =>
+  (list.skills.some((one) => one.name === name) ? { error: UNDO_STALE } : earlierVersion(list, name, revision));
+
+export function whyNotPutBack(botId: string, name: string, revision: string): Refused | null {
+  const removed = removedToPutBack(loadOrNone(botId), name, revision);
+  return "error" in removed ? removed : null;
 }
 
-export function putBackOwnSkill(botId: string, name: string, revision: string, now: AsItIsNow): OwnSkill | Refused {
+export function putBackOwnSkill(botId: string, name: string, revision: string): OwnSkill | Refused {
   return change(botId, (list) => {
-    const earlier = earlierToPutBack(list, name, revision, now);
-    if ("error" in earlier) return earlier;
-    const current = list.skills.find((one) => one.name === name), back = { ...earlier, off: current ? current.off : earlier.off };
-    list.skills = [...list.skills.filter((one) => one !== current), back];
-    return back;
+    const removed = removedToPutBack(list, name, revision);
+    if (!("error" in removed)) list.skills.push(removed);
+    return removed;
+  });
+}
+
+export function returnOwnSkillTo(botId: string, name: string, revision: string, now: { revision: string }, by: ChangedBy): OwnSkill | Refused {
+  return change(botId, (list) => {
+    const current = list.skills.find((one) => one.name === name);
+    if (current?.revision !== now.revision) return { error: UNDO_STALE };
+    const earlier = earlierVersion(list, name, revision);
+    return "error" in earlier ? earlier : swapVersion(list, current, { ...earlier, off: current.off }, { by, did: "rolled-back" });
+  });
+}
+
+export function rollBackOwnSkill(botId: string, name: string, changeId: string, by: ChangedBy): OwnSkill | Refused {
+  const skill = ownSkill(botId, name);
+  if (!skill) return missing(name);
+  const undone = skill.changes.find((one) => one.id === changeId);
+  if (!undone) return { error: "That change is no longer kept, so it can't be rolled back." };
+  if (undone.did === "wrote") return { error: "Nothing comes before the first version. Remove the skill instead." };
+  return returnOwnSkillTo(botId, name, undone.before, skill, by);
+}
+
+const isKept = ({ at }: { at: number }, now = Date.now()) => now - at < KEEP_EARLIER_MS;
+export const keptChanges = (skill: OwnSkill): readonly LoggedChange[] => skill.changes.filter((one) => isKept(one));
+
+const contentsOf = ({ skillMd, files }: SkillText) => new Map([["SKILL.md", skillMd], ...files.map((file) => [file.path, file.content] as const)]);
+
+export function ownSkillChanges(botId: string, name: string): SkillChange[] | null {
+  const skill = ownSkill(botId, name);
+  if (!skill) return null;
+  const textAt = (revision: string) => readKeptText({ name, revision });
+  return keptChanges(skill).toReversed().map((one) => {
+    const { id, at, by, did } = one, after = textAt(one.after), before = one.did === "wrote" ? { skillMd: "", files: [] } : textAt(one.before);
+    const listed = { id, at, by, did, ...(one.did !== "wrote" && one.line ? { line: one.line } : {}), canRollBack: one.did !== "wrote" && before !== null && one.before !== skill.revision };
+    if (!before || !after) return { ...listed, files: null };
+    const was = contentsOf(before), is = contentsOf(after);
+    const files = [...new Set([...was.keys(), ...is.keys()])].map((path) => ({ path, before: was.get(path) ?? "", after: is.get(path) ?? "" }));
+    return { ...listed, files: files.filter((file) => file.before !== file.after) };
   });
 }
 
@@ -234,7 +308,7 @@ export const carriedSkills = (botId: string): CarriedSkill[] => ownSkills(botId)
 
 export function takeInSkills(botId: string, carried: readonly CarriedSkill[]): void {
   const taken = change(botId, (list) => {
-    for (const { text, ...skill } of carried) keepSkillFiles(place(list, skill).skill, text);
+    for (const { text, ...skill } of carried) keepSkillFiles(place(list, { ...skill, changes: [] }).skill, text);
   });
   if (isRefused(taken)) throw new Error(taken.error);
 }
@@ -259,7 +333,8 @@ function botsWithLists(): string[] {
 
 export function forgetEarlierSkills(now = Date.now()): void {
   const kept = botsWithLists().map((botId) => change(botId, (list) => {
-    list.earlier = list.earlier.filter(({ skill, at }) => skill.folder || now - at < KEEP_EARLIER_MS);
+    list.earlier = list.earlier.filter((one) => one.skill.folder || isKept(one, now));
+    for (const skill of list.skills) skill.changes = skill.changes.filter((one) => isKept(one, now));
     return [...list.skills, ...list.earlier.map((one) => one.skill)];
   }));
   const everyListRead = kept.every((skills) => !isRefused(skills));

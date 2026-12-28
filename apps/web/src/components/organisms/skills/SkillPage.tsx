@@ -2,25 +2,24 @@ import { useState } from "react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { useSkillText, type BotSkill, type SkillSaves } from "@/state/server-data/bot-skills";
+import { fileSave, useSkillText, type BotSkill, type SkillSaves } from "@/state/server-data/bot-skills";
 import type { Bot } from "@/state/store";
 import { askConfirm } from "@/components/molecules/ConfirmDialog";
 import { Card, LabelAction, NavRow, NoteRow, pillCls, pillPrimaryCls, rowCls, SwitchRow, useSubPage } from "@/components/molecules/ListRows";
-import { FailureOr, UntilLoaded, Warnings } from "./parts";
+import { FailureOr, fileLabel, INSTRUCTIONS_FILE, UntilLoaded, Warnings } from "./parts";
+import { changesPageOf } from "./SkillChangesPage";
 
 const textCls = "m-0 min-w-0 flex-1 whitespace-pre-wrap font-mono text-[12px] leading-[18px] text-ink [overflow-wrap:anywhere]";
 
+const ownFolderFirst = <File extends { path: string }>(files: File[]) => files.toSorted((a, b) => Number(a.path.includes("/")) - Number(b.path.includes("/")));
+
 export function SkillPage({ bot, skill, saves }: { bot: Bot; skill: BotSkill; saves: SkillSaves }) {
-  const { back } = useSubPage();
+  const { back, open } = useSubPage();
   const { name } = skill, busy = saves.busy(name), toRead = skill.waiting === "read";
   const { value, isNewest, failed, askAgain } = useSkillText(bot, name);
-  const [draft, setDraft] = useState<string | null>(null);
 
   async function remove() {
     if (await askConfirm({ title: t("appSkills.delete.title", { name }), body: t("appSkills.delete.body", { bot: bot.name }), confirmLabel: t("confirm.remove") }) && await saves.remove(name)) back();
-  }
-  async function save(text: string) {
-    if (await saves.write(name, text)) setDraft(null);
   }
 
   return (
@@ -29,6 +28,7 @@ export function SkillPage({ bot, skill, saves }: { bot: Bot; skill: BotSkill; sa
         <SwitchRow title={t("appSkills.use")} hint={<FailureOr of={skill} saves={saves}>{skill.description}</FailureOr>} checked={skill.enabled} disabled={busy || toRead} onChange={() => void saves.switchTo(name, !skill.enabled)} />
         {toRead && <NoteRow tone="warn">{t("appSkills.waits.read")}</NoteRow>}
         {skill.personOnly && <NoteRow>{t("appSkills.personOnly", { command: `/${name}` })}</NoteRow>}
+        <NavRow title={t("appSkills.changes")} value={skill.changes || t("botPanel.none")} onClick={() => open(changesPageOf(name), t("appSkills.changes"))} />
         <NavRow title={t("appSkills.delete.row")} drill={false} danger disabled={busy} onClick={() => void remove()} />
       </Card>
       {toRead && (
@@ -36,26 +36,52 @@ export function SkillPage({ bot, skill, saves }: { bot: Bot; skill: BotSkill; sa
           <Warnings of={skill} />
         </Card>
       )}
-      <Card label={t("appSkills.instructions")} action={value && failed ? <LabelAction onClick={() => void askAgain()}>{t("common.notRefreshed")}</LabelAction>
-        : draft === null && value?.text != null && <LabelAction disabled={!isNewest} onClick={() => setDraft(value.text)}>{t("appSkills.edit")}</LabelAction>}>
-        <div className="min-h-60">
-          {!value && <UntilLoaded failed={failed} askAgain={askAgain} />}
-          {value?.text === null && <NoteRow>{t("appSkills.unreadable")}</NoteRow>}
-          {value?.text != null && (
-            <div className={rowCls}>
-              {draft === null ? <pre className={textCls}>{value.text}</pre>
-                : <textarea autoFocus aria-label={t("appSkills.instructions")} value={draft} onChange={(event) => setDraft(event.target.value)} className={cn(textCls, "field-sizing-content resize-none bg-transparent outline-none")} />}
-            </div>
-          )}
-          {draft !== null && (
-            <div className="flex justify-end gap-2 p-1">
-              <button type="button" className={pillCls} disabled={busy} onClick={() => setDraft(null)}>{t("common.cancel")}</button>
-              <button type="button" className={pillPrimaryCls} disabled={busy || !isNewest || !draft.trim() || draft === value?.text} onClick={() => void save(draft)}>{t("common.save")}</button>
-            </div>
-          )}
-        </div>
-      </Card>
-      {value?.files.map((file) => <Card key={file.path} label={file.path}><div className={rowCls}><pre className={textCls}>{file.content}</pre></div></Card>)}
+      {value?.text != null
+        ? [{ path: INSTRUCTIONS_FILE, content: value.text }, ...ownFolderFirst(value.files)].map((file) => (
+          <FileCard key={file.path} skill={name} file={file} saves={saves} isNewest={isNewest} askAgain={failed ? askAgain : undefined} />
+        ))
+        : (
+          <Card label={t("appSkills.instructions")}>
+            <div className="min-h-60 max-sm:bg-menu">{value ? <NoteRow>{t("appSkills.unreadable")}</NoteRow> : <UntilLoaded failed={failed} askAgain={askAgain} />}</div>
+          </Card>
+        )}
     </>
+  );
+}
+
+function FileCard({ skill, file: { path, content }, saves, isNewest, askAgain }: {
+  skill: string;
+  file: { path: string; content: string };
+  saves: SkillSaves;
+  isNewest: boolean;
+  askAgain?: () => Promise<void>;
+}) {
+  const [draft, setDraft] = useState<{ from: string; text: string; wasSent?: true } | null>(null);
+  const label = fileLabel(path), ofFile = fileSave(skill, path), busy = saves.busy(ofFile), failed = saves.failed(ofFile);
+  const isOutdated = draft !== null && !busy && content !== draft.from, problem = isOutdated ? t("appSkills.changedMeanwhile") : !busy && draft?.wasSent && failed;
+
+  async function save(sent: { from: string; text: string }) {
+    setDraft({ ...sent, wasSent: true });
+    if (await saves.writeFile(skill, path, sent.text)) setDraft(null);
+  }
+
+  return (
+    <Card label={label} action={askAgain ? <LabelAction onClick={() => void askAgain()}>{t("common.notRefreshed")}</LabelAction>
+      : draft === null && <LabelAction aria-label={t("appSkills.editNamed", { name: label })} disabled={!isNewest} onClick={() => setDraft({ from: content, text: content })}>{t("appSkills.edit")}</LabelAction>}>
+      <div className={cn("max-sm:bg-menu", path === INSTRUCTIONS_FILE && "min-h-60")}>
+        <div className={rowCls}>
+          {draft === null ? <pre className={textCls}>{content}</pre>
+            : <textarea autoFocus aria-label={label} readOnly={busy} value={draft.text} onChange={(event) => setDraft({ ...draft, text: event.target.value })} className={cn(textCls, "field-sizing-content resize-none bg-transparent outline-none")} />}
+        </div>
+        {draft !== null && (
+          <div className="flex items-center justify-end gap-2 p-1 ps-[var(--row-x,8px)]">
+            {problem && <p role="alert" className="min-w-0 flex-1 text-[13px] leading-[18px] text-danger [overflow-wrap:anywhere]">{problem}</p>}
+            <button type="button" className={pillCls} disabled={busy} onClick={() => setDraft(null)}>{t("common.cancel")}</button>
+            <button type="button" className={pillPrimaryCls} disabled={busy || isOutdated || !isNewest || !draft.text.trim() || draft.text === content}
+              onClick={() => void save(draft)}>{t("common.save")}</button>
+          </div>
+        )}
+      </div>
+    </Card>
   );
 }

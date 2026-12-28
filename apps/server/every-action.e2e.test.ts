@@ -9,6 +9,7 @@ import type { Action } from "./action-catalog/action.ts";
 import { requiredFields, routeCall } from "./action-catalog/call.ts";
 import { ACTION_CATALOG } from "./action-catalog/index.ts";
 import { AGENT_BROWSER_VERSION } from "./browser-engine-release.ts";
+import { skillMd } from "./testing/app-skills.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { launchRestartableServer, type RestartableServer } from "./testing/restartable-server.ts";
 
@@ -55,6 +56,7 @@ const DAY = new Date().toISOString().slice(0, 10);
 
 const onMessage = async (world: World) => ({ messageId: await world.message() });
 const mcp = async () => { await send("POST", "/api/mcp/servers", JSON.stringify({ name: "sample", command: "true" })); return {}; };
+const skillOf = async ({ bot }: World) => { await made(`/api/bots/${bot}/skill-template`, { text: skillMd("sample") }); return "sample"; };
 const savedPreset = async () => ({ id: (await made("/api/voice/presets", { name: "Sample", parts: { live: "gemini" } })).id });
 const doc = { docId: `d_${DEVICE}` };
 const telegram = { platform: "telegram" };
@@ -71,6 +73,13 @@ const INPUT: Readonly<Record<string, Input | ((world: World) => Input | Promise<
     await send("PATCH", `/api/bots/${bot}`, JSON.stringify({ soul: "Be brief." }));
     const { rows, revision } = await read(`/api/bots/${bot}/history`);
     return { id: rows.find((row: { field: string }) => row.field === "soul").id, expectedRevision: revision };
+  },
+  "skill.changes": async (world) => ({ name: await skillOf(world) }),
+  "skill.edit-file": async (world) => ({ name: await skillOf(world), file: "SKILL.md", text: skillMd("sample", "Does more.") }),
+  "skill.roll-back": async (world) => {
+    const name = await skillOf(world), at = `/api/bots/${world.bot}/skills/${name}`;
+    await send("PUT", `${at}/file`, JSON.stringify({ file: "SKILL.md", text: skillMd(name, "Does more.") }));
+    return { name, change: (await read(`${at}/changes`)).changes[0].id };
   },
   "memory.search": { query: "tea" },
   "memory.add": { type: "world", fact: "The Tea room opens at four.", meta: { kind: "place", name: "Tea room" } },
