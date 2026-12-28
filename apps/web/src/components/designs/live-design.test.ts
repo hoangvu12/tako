@@ -185,6 +185,14 @@ it("opens a Design that was deleted while it was closed as gone, without asking"
   expect(asked).toBe(1);
 });
 
+it("opens a Design that was deleted while it was closed and the connection was gone as gone", async () => {
+  await show(false);
+  onServer = null;
+  await send({ kind: "hello", resumed: false, cursor: `run:${++cursor}` });
+  await show(true);
+  expect(shown.problem).toBe("gone");
+});
+
 it("draws the first answer even when a block too big to send landed on its way, and then the newest", async () => {
   await show(false);
   forgetAnswers();

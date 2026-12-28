@@ -308,6 +308,7 @@ describe.skipIf(!enabled)("a Design in the chat", () => {
     await app.click(CLOSE);
     await closed();
 
+    await app.frame({ kind: "design.deleted", botId: app.botId, designId: app.design!.id });
     app.design = null;
     await app.click(CARD);
     await app.until(`document.querySelector('${CANVAS}')?.innerText.includes("This design was deleted")`, "word of the deleted Design");
