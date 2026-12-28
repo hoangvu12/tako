@@ -13,7 +13,9 @@ const LOOKS = {
 } as const;
 
 const SIZES = {
+  tight: "h-6 px-2.5 text-small touch:h-9 touch:px-3 max-sm:text-lead touch:before:-inset-y-1",
   row: "h-7 px-3 text-label touch:h-9 max-sm:text-lead touch:before:-inset-y-1",
+  lines: "min-h-7 px-3 py-0.5 text-label whitespace-normal touch:min-h-9 max-sm:text-lead touch:before:-inset-y-1",
   window: "h-8 px-3 text-label touch:h-11 touch:px-4 max-sm:text-body drawer:h-12 drawer:text-base drawer:font-medium",
   card: "h-9 px-4 text-body font-medium touch:h-11",
   page: "h-11 px-5 text-lead font-medium touch:h-12",
@@ -23,7 +25,7 @@ const JOINED_TO_A_MENU = "rounded-e-none pe-2 active:[scale:none]!";
 const ROOM_FOR_THE_ARROW = "pe-[34px] touch:pe-[52px]";
 const ARROW = "w-[26px] rounded-s-none px-0 active:[scale:none]! touch:w-11 shadow-[inset_0.5px_0_0_color-mix(in_srgb,currentColor_12%,transparent)] rtl:shadow-[inset_-0.5px_0_0_color-mix(in_srgb,currentColor_12%,transparent)]";
 
-const ICON_SIZES = { row: "size-3.5", window: "size-4", card: "size-4", page: "size-4.5" } as const;
+const ICON_SIZES = { tight: "size-3", row: "size-3.5", lines: "size-3.5", window: "size-4", card: "size-4", page: "size-4.5" } as const;
 
 export type ButtonLook = keyof typeof LOOKS;
 export type ButtonSize = keyof typeof SIZES;
@@ -67,7 +69,7 @@ export function Button({ look = "secondary", size = "window", icon, opensOutside
         return (
           <>
             {icon && <span aria-hidden="true" className={iconCls(size)}>{busy ? <Spinner /> : icon}</span>}
-            <span className={cn("min-w-0 truncate", hidesLabel && "opacity-0")}>
+            <span className={cn("min-w-0", size === "lines" ? "text-balance" : "truncate", hidesLabel && "opacity-0")}>
               {typeof children === "string" && busyLabel
                 ? <SteadyLabel words={[children, busyLabel]}><span className="truncate">{busy ? busyLabel : children}</span></SteadyLabel>
                 : children}

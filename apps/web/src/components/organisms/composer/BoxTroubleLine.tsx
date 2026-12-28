@@ -2,14 +2,15 @@ import { useEffect, useRef } from "react";
 
 import type { DictationProblem } from "@/lib/dictation/use-dictation";
 import { activeLocale, t } from "@/lib/i18n";
+import { openSettings, openVoiceService } from "@/lib/open-settings";
 import { phoneApp } from "@/lib/store-app";
 import { phoneVoice } from "@/lib/voice-input/device";
+import type { LocaleKey } from "@/locales";
+import { useStore } from "@/state/store";
 import { VOICE_COMPANIES, type DictationServiceId } from "../../../../../../packages/shared/voice-services";
-import { OpenVoiceSettings } from "@/components/organisms/voice/OpenVoiceSettings";
-import { useVoiceServices } from "@/components/organisms/voice/choose/services";
+import { Notice, type NoticeAction } from "@/components/molecules/Notice";
+import { useVoiceServices, type ServiceId } from "@/components/organisms/voice/choose/services";
 import { languageNamerIn } from "@/components/organisms/voice/presets/hearing-languages";
-
-const FIX = "shrink-0 rounded text-label text-accent-text hover:underline";
 
 const SERVICE_NAMES: Partial<Record<DictationServiceId, { name: string }>> = VOICE_COMPANIES;
 
@@ -43,23 +44,36 @@ function useLeavesOnceTheKeyIsAdded({ why, service }: DictationProblem, onLeave:
   }, [hasItsKey, onLeave]);
 }
 
-export function BoxTroubleLine({ problem, onLeave, onRetry, onThisDevice }: { problem: DictationProblem; onLeave(): void; onRetry?: () => void; onThisDevice?: () => void }) {
-  useLeavesOnceTheKeyIsAdded(problem, onLeave);
-  const fix = problem.refusedModel ? "voice.call.changeModel" as const : problem.why === "nothing-set-up" || problem.why === "english-only" ? "call.trouble.openVoiceSettings" as const : problem.why === "no-key" ? "voice.key.add" as const : problem.why === "refused" ? "call.trouble.checkKey" as const : null;
-  const unreachable = problem.why === "home-computer";
-  const phoneSettings = problem.why === "mic-refused" && Boolean(phoneVoice()?.openSettings);
+function useWaysOut({ why, service, refusedModel }: DictationProblem, { onLeave, onRetry, onThisDevice }: { onLeave(): void; onRetry?: () => void; onThisDevice?: () => void }): NoticeAction[] {
+  const { dispatch } = useStore();
+  const settings = (label: LocaleKey, of?: ServiceId): NoticeAction[] => [{
+    label: t(label),
+    "data-open-voice-settings": "",
+    onClick: () => { dispatch(of ? openVoiceService(of) : openSettings("voice")); onLeave(); },
+  }];
+  if (refusedModel) return settings("voice.call.changeModel", refusedModel.service);
+  switch (why) {
+    case "nothing-set-up": case "english-only": return settings("call.trouble.openVoiceSettings");
+    case "no-key": return settings("voice.key.add", service);
+    case "refused": return settings("call.trouble.checkKey", phoneApp() ? service : undefined);
+    case "mic-refused": {
+      const openPhoneSettings = phoneVoice()?.openSettings;
+      return openPhoneSettings ? [{ label: t("settings.voice.mic.openSettings"), onClick: () => { void openPhoneSettings(); } }] : [];
+    }
+    case "home-computer": return [
+      ...(onRetry ? [{ label: t("common.tryAgain"), onClick: onRetry }] : []),
+      ...(onThisDevice ? [{ label: t("dictation.useThisPhone"), onClick: onThisDevice }] : []),
+    ];
+    default: return [];
+  }
+}
+
+export function BoxTroubleLine({ problem, ...ways }: { problem: DictationProblem; onLeave(): void; onRetry?: () => void; onThisDevice?: () => void }) {
+  useLeavesOnceTheKeyIsAdded(problem, ways.onLeave);
+  const actions = useWaysOut(problem, ways);
   return (
-    <div role="alert" data-dictation-trouble={problem.why} onClick={(event) => { if ((event.target as Element).closest("[data-open-voice-settings]")) onLeave(); }}
-      className="flex items-center justify-between gap-x-3 px-2 pb-[9px] text-label text-danger">
-      <span dir="auto" className="min-w-0">{words(problem)}</span>
-      {fix && <OpenVoiceSettings labelKey={fix} className={FIX} service={problem.refusedModel?.service ?? (problem.why === "no-key" || (problem.why === "refused" && phoneApp()) ? problem.service : undefined)} />}
-      {phoneSettings && <button type="button" data-dictation-fix="settings" className={FIX} onClick={() => void phoneVoice()?.openSettings?.()}>{t("settings.voice.mic.openSettings")}</button>}
-      {unreachable && (onRetry || onThisDevice) && (
-        <span className="ms-auto flex gap-x-4">
-          {onRetry && <button type="button" data-dictation-fix="retry" className={FIX} onClick={onRetry}>{t("common.tryAgain")}</button>}
-          {onThisDevice && <button type="button" data-dictation-fix="this-device" className={FIX} onClick={onThisDevice}>{t("dictation.useThisPhone")}</button>}
-        </span>
-      )}
+    <div data-dictation-trouble={problem.why} className="mb-2">
+      <Notice tone="danger" actions={actions}>{words(problem)}</Notice>
     </div>
   );
 }

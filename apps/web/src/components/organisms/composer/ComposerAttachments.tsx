@@ -1,13 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from "react";
 import { ClipboardPaste, MessageSquareText, RotateCcw, X } from "@/icons";
 import { IconButton } from "@/components/atoms/IconButton";
+import { Pressable } from "@/components/atoms/Pressable";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { cn } from "@/lib/cn";
 import type { AttachNotice } from "@/lib/intake-files";
 import {
   attachmentImageUrl,
   formatSize,
-  pasteSummary,
   type Attachment,
   type PasteAttachment,
 } from "@/lib/composer-attachments";
@@ -23,6 +23,10 @@ const GLOW_MS = 1_200;
 
 function attachmentLabel(attachment: Attachment): string {
   return attachment.kind === "paste" ? t("composer.pastedText") : attachment.name;
+}
+
+function pasteSummary({ lines, size }: PasteAttachment): string {
+  return `${t(lines === 1 ? "scriptCard.lines.one" : "scriptCard.lines.other", { count: lines })}, ${formatSize(size)}`;
 }
 
 function AttachmentGlow({ lit }: { lit: boolean }) {
@@ -138,20 +142,19 @@ export function ComposerAttachmentStrip({ items, onRemove, onRetry, onDisplayInC
         {items.map((a) => a.kind === "image" ? (
           <div key={a.id} role="listitem" aria-label={a.failed ? `${a.name}, ${t("attach.uploadFailed")}` : a.name} data-composer-attachment data-attachment-id={a.id} data-attachment-kind="image" data-attachment-failed={a.failed ? "" : undefined} aria-busy={a.uploading || undefined} onKeyDown={removeByKey(a.id)}
             className="group/tile relative size-14 shrink-0 overflow-hidden rounded-field border-[0.5px] border-ink/12 bg-composer">
-            <button
-              type="button"
+            <Pressable
               data-attachment-action="preview"
               onClick={() => {
                 const index = images.findIndex((entry) => entry.id === a.id);
                 if (index >= 0) setPreview({ images: images.map((entry) => entry.image), index });
               }}
               aria-label={t("attach.openFullScreen")}
-              className="block size-full rounded-[inherit] transition-[filter] duration-[160ms] ease-[ease] hover:brightness-[1.04] focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-focus"
+              className="block size-full rounded-[inherit] transition-[filter] duration-[160ms] ease-[ease] hover:brightness-[1.04] focus-visible:inset-ring-2 focus-visible:inset-ring-focus"
             >
               <img src={attachmentImageUrl(a.path) ?? a.previewUrl} alt="" loading="eager" fetchPriority="high"
                 onLoad={(event) => rememberImageSize(event.currentTarget.getAttribute("src") ?? "", { width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })}
                 className={cn("block size-full object-cover transition-opacity duration-[180ms] ease-[ease]", (a.uploading || a.failed) && "opacity-60")} />
-            </button>
+            </Pressable>
             <UploadRing id={a.id} name={a.name} uploading={Boolean(a.uploading)} failed={Boolean(a.failed)} radius={9.5}
               percentClassName="end-1 bottom-1 rounded-[5px] bg-(--composer-picture-note) px-1 text-[10px] leading-[14px] font-medium text-(--composer-picture-note-ink)" />
             {a.failed && (
@@ -160,10 +163,10 @@ export function ComposerAttachmentStrip({ items, onRemove, onRetry, onDisplayInC
               </IconButton>
             )}
             <AttachmentGlow lit={lit.ids.has(a.id)} />
-            <button type="button" data-attachment-action="remove" onClick={() => remove(a.id)} aria-label={t("attach.removeNamed", { name: a.name })}
+            <Pressable data-attachment-action="remove" onClick={() => remove(a.id)} aria-label={t("attach.removeNamed", { name: a.name })}
               className={cn("absolute end-0.5 top-0.5 flex size-5 items-center justify-center rounded-full bg-ink text-app hover:bg-[color-mix(in_srgb,var(--color-ink),white_12%)]", !a.failed && TILE_REMOVE)}>
               <Icon name="close" size={12} />
-            </button>
+            </Pressable>
           </div>
         ) : (
           <div key={a.id} role="listitem" aria-label={attachmentLabel(a)} title={a.kind === "paste" ? undefined : a.path || undefined}

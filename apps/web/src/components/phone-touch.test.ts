@@ -11,7 +11,7 @@ describe("on a touch screen", () => {
   it("every small chat and composer control takes a 44px press around it without changing its look", () => {
     const rule = /@media \(hover: none\), \(pointer: coarse\) \{\s*:is\(([^)]*(?:\([^)]*\))?[^)]*)\)::after \{([^}]*)\}/.exec(styles);
     expect(rule).not.toBeNull();
-    for (const control of ["[data-composer-actions] button", "button[data-composer-plus]", "[data-composer-attachment] button", "[data-code-plate] button", "[data-table-card] button"]) {
+    for (const control of ["[data-composer-attachment] button", "[data-code-plate] button", "[data-table-card] button"]) {
       expect(rule![1]).toContain(control);
     }
     expect(rule![2]).toMatch(/width: max\(100%, 44px\);\s*height: max\(100%, 44px\);/);

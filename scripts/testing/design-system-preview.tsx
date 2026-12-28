@@ -34,12 +34,14 @@ import { Dropdown, type DropdownOption } from "../../apps/web/src/components/mol
 import { FormDialog } from "../../apps/web/src/components/molecules/ListRows";
 import { FoldingList, FoldingRow } from "../../apps/web/src/components/molecules/FoldingList";
 import { Menu, MenuContextTrigger, menuGroups, MenuTrigger } from "../../apps/web/src/components/molecules/Menu";
+import { Notice } from "../../apps/web/src/components/molecules/Notice";
 import { Popover } from "../../apps/web/src/components/molecules/Popover";
 import { TimePicker } from "../../apps/web/src/components/molecules/TimePicker";
 import { TitleTooltips } from "../../apps/web/src/components/molecules/TitleTooltips";
 import { say, sayWithUndo, Toasts } from "../../apps/web/src/components/molecules/Toasts";
 import { WeekdayPicker } from "../../apps/web/src/components/molecules/WeekdayPicker";
 import { ArrowDown, ArrowUp, Copy, Download, Plus, Search, Settings, Trash2, X } from "../../apps/web/src/icons";
+import { botButtonStyle } from "../../apps/web/src/lib/bot-button";
 import { cn } from "../../apps/web/src/lib/cn";
 import { setLocale } from "../../apps/web/src/lib/i18n";
 import { applySkin, SKINS } from "../../apps/web/src/lib/skins";
@@ -117,8 +119,10 @@ const BUTTONS: { look: ButtonLook; name: string; words: string }[] = [
 const ICON_BUTTONS: { look: IconButtonLook; name: string; label: string; icon: ReactNode }[] = [
   { look: "quiet", name: "Quiet", label: "Copy", icon: <Copy size={16} /> },
   { look: "filled", name: "Filled", label: "Add", icon: <Plus size={16} /> },
+  { look: "muted", name: "Muted", label: "Attach files", icon: <Plus size={16} /> },
   { look: "floating", name: "Floating", label: "Settings", icon: <Settings size={16} /> },
   { look: "primary", name: "Primary", label: "Add a bot", icon: <Plus size={16} /> },
+  { look: "bot", name: "In a bot's colour", label: "Send", icon: <ArrowUp size={16} /> },
   { look: "danger", name: "Danger", label: "Hang up", icon: <X size={16} /> },
 ];
 const nothing = () => undefined;
@@ -138,7 +142,9 @@ function Buttons({ allBusy }: { allBusy: boolean }) {
         <Button look="danger" busy busyLabel="Deleting…">Delete</Button>
       </Line>
       <Line name="Sizes">
+        <Button size="tight" busy={allBusy}>In a line of words</Button>
         <Button size="row" busy={allBusy}>In a row</Button>
+        <Button size="lines" busy={allBusy}>In a notice</Button>
         <Button size="window" busy={allBusy}>In a window</Button>
         <Button size="card" busy={allBusy}>In a chat card</Button>
         <Button size="page" look="primary" icon={<Plus />} busy={allBusy}>The next step of a phone page</Button>
@@ -164,7 +170,7 @@ function IconButtons({ allBusy }: { allBusy: boolean }) {
     <Group title="Icon buttons" columns={PRESS_COLUMNS}>
       {ICON_BUTTONS.map(({ look, name, label, icon }) => (
         <StateLine key={look} name={name} columns={PRESS_COLUMNS}>
-          {(column) => <IconButton look={look} label={label} disabled={column.off} busy={column.busy || allBusy}>{icon}</IconButton>}
+          {(column) => <IconButton look={look} label={label} style={look === "bot" ? botButtonStyle("blue") : undefined} disabled={column.off} busy={column.busy || allBusy}>{icon}</IconButton>}
         </StateLine>
       ))}
       <Line name="Sizes">
@@ -541,6 +547,30 @@ function Popups() {
   );
 }
 
+function Notices({ allBusy }: { allBusy: boolean }) {
+  const retry = { label: "Try again", busy: allBusy }, other = { label: "Not now" };
+  return (
+    <Group title="Notices">
+      <div className="grid grid-cols-1 gap-x-12 gap-y-3 xl:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-3">
+          <Notice tone="danger" title="Pepper couldn’t answer" details="Error 529: the service is overloaded" actions={[retry, other]} onDismiss={nothing}>The service is busy. Try again in a minute.</Notice>
+          <Notice icon="key" title="Sign in again" actions={[{ label: "Sign in" }]}>Your sign-in has ended.</Notice>
+          <Notice tone="reached" icon="gauge" title="Pepper hit its limit" actions={[{ label: "Continue at 3:52 PM when your weekly limit resets", busy: allBusy }]} />
+          <Notice title="Reading the file" isWorking>This can take a minute.</Notice>
+        </div>
+        <div className="flex min-w-0 flex-col gap-3">
+          <Notice>Replies wait until your computer is back.</Notice>
+          <Notice icon="gauge" actions={[{ label: "See usage" }]} onDismiss={nothing}>90% of this week is used up.</Notice>
+          <Notice tone="reached" icon="gauge" actions={[{ label: "Saver mode", busy: allBusy }]}>Weekly limit reached</Notice>
+          <Notice tone="danger" title="The server did not answer" onDismiss={nothing} />
+          <Notice tone="danger" actions={[retry, other]} onDismiss={nothing}>Couldn’t load the notes.</Notice>
+          <Notice isWorking actions={[{ label: "Stop" }]}>Waiting for the notes of the call…</Notice>
+        </div>
+      </div>
+    </Group>
+  );
+}
+
 function Windows() {
   const [shown, setShown] = useState<"form" | "list" | "question" | null>(null);
   const [name, setName] = useState("Office");
@@ -607,6 +637,7 @@ function Page() {
           <div className="flex min-w-0 flex-col gap-12"><Buttons allBusy={allBusy} /><IconButtons allBusy={allBusy} /><TextButtons allBusy={allBusy} /><Rows /><Marks /></div>
           <div className="flex min-w-0 flex-col gap-12"><Choices /><Strips /><Fields /><CardFields /><Amounts /></div>
         </div>
+        <Notices allBusy={allBusy} />
         <Popups />
         <Windows />
         <Tokens />

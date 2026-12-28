@@ -33,7 +33,7 @@ describe("the browser blocker card", () => {
     expect(buttons.map((button) => button.textContent)).toEqual(["Take over", "Skip", "Stop"]);
     await act(async () => buttons[1]!.click());
     expect(fixture.dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "send", botId: "echo", threadId: "main", text: "Skip that step and carry on with the rest." }));
-    expect(document.querySelector("[data-chat-error]")).toBeNull();
+    expect(document.querySelector("[data-notice-tone]")).toBeNull();
   });
 
   it("offers no take-over where the site itself said no", async () => {

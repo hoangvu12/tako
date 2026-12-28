@@ -1,4 +1,6 @@
 import { useEffect } from "react";
+import { TextButton } from "@/components/atoms/TextButton";
+import { Notice } from "@/components/molecules/Notice";
 import { t } from "@/lib/i18n";
 import { resetWhen } from "@/lib/spend";
 import { useLimitReached } from "@/state/server-data/usage-allowance";
@@ -14,20 +16,15 @@ export function WeeklyLimitLine({ onSeeUsage, error, clearError }: { onSeeUsage:
   const refused = Boolean(limit) && isLimitRefusal(error);
   useEffect(() => { if (refused) clearError?.(); }, [refused, clearError]);
   if (!limit) return null;
+  const failed = limit.notTurnedOn && !limit.saver;
+  const turnOn = { label: t("composer.limit.saver"), title: t("composer.limit.until", { when: resetWhen(limit.resetAt) }), busy: limit.isTurningOn, onClick: limit.turnSaverOn };
   return (
-    <div role="status" data-weekly-limit={limit.saver ? "saver" : "waiting"} className="mb-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-[12px] bg-(--color-notice) px-3 py-2 text-small text-ink-secondary">
-      <span className="whitespace-nowrap">{t("composer.limit.reached")}</span>
-      <span aria-hidden="true">·</span>
-      {limit.saver
-        ? <button type="button" onClick={onSeeUsage} className="cursor-pointer whitespace-nowrap text-ink-secondary hover:text-ink">{t("composer.limit.saverOn")}</button>
-        : (
-          <button type="button" disabled={limit.isTurningOn} title={t("composer.limit.until", { when: resetWhen(limit.resetAt) })}
-            onClick={limit.turnSaverOn}
-            className="cursor-pointer whitespace-nowrap text-ink hover:underline disabled:opacity-50">
-            {t("composer.limit.saver")}
-          </button>
-        )}
-      {limit.notTurnedOn && !limit.saver && <span role="alert" className="ms-auto text-danger">{t("composer.limit.saverFailed")}</span>}
+    <div data-weekly-limit={limit.saver ? "saver" : "waiting"} className="mb-2">
+      <Notice tone={failed ? "danger" : "reached"} icon="gauge" actions={limit.saver ? [] : [turnOn]}>
+        {t("composer.limit.reached")}
+        {failed && ` · ${t("composer.limit.saverFailed")}`}
+        {limit.saver && <>{" · "}<TextButton size="inline" className="-my-px -ms-1.5" onClick={onSeeUsage}>{t("composer.limit.saverOn")}</TextButton></>}
+      </Notice>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { IconButton } from "@/components/atoms/IconButton";
+import { TextButton } from "@/components/atoms/TextButton";
 import { Clock, CornerDownRight, Pencil, Trash2 } from "@/icons";
 
 import type { SteerQueueReason } from "../../../../../../packages/shared/wire";
@@ -60,11 +61,6 @@ export function QueuedComposerMessages({
   const reason = items.find((item) => item.reason)?.reason;
   const steerable = items.filter((item) => !item.runsAlone);
   const multiple = steerable.length > 1;
-  const steerLabel = steering
-    ? t("composer.queued.steering")
-    : multiple
-      ? t("composer.queued.steerAll")
-      : t("composer.queued.steer");
   const steerDescription = steerInterrupts
     ? multiple
       ? t("composer.queued.steerAllInterruptHint", { count: steerable.length })
@@ -100,11 +96,9 @@ export function QueuedComposerMessages({
             />
             <QueuedLabel label={label} />
             {item === steerable[0] && onSteer && (
-              <button type="button" disabled={steering} aria-label={steering ? t("composer.queued.steeringAria") : steerDescription} title={steerDescription} onClick={onSteer}
-                className="flex h-7 shrink-0 items-center gap-1 rounded-lg px-2 text-label font-medium text-ink-secondary outline-none hover:bg-raised-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-wait disabled:opacity-60">
-                <CornerDownRight size={13} strokeWidth={2} className={steering ? "animate-pulse" : undefined} aria-hidden="true" />
-                {steerLabel}
-              </button>
+              <TextButton busy={steering} busyLabel={t("composer.queued.steeringAria")} aria-label={steerDescription} title={steerDescription} onClick={onSteer}>
+                <span className="flex items-center gap-1"><CornerDownRight size={13} aria-hidden="true" />{t(multiple ? "composer.queued.steerAll" : "composer.queued.steer")}</span>
+              </TextButton>
             )}
             {onEdit && (
               <IconButton size="row" square label={t("composer.queued.editAria", { index: index + 1, count: items.length })} title={t("composer.queued.editTitle")} onClick={() => onEdit(item.queueId)}>

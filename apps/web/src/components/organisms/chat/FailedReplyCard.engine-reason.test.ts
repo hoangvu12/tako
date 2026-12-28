@@ -40,7 +40,7 @@ const show = async (on: InstanceInfo, message: Message) => {
   document.body.innerHTML = "";
   root = createRoot(document.body.appendChild(document.createElement("div")));
   await act(async () => draw());
-  const shown = document.querySelector("[data-chat-error]")!;
+  const shown = document.querySelector("[data-notice-tone]")!;
   return { text: shown.textContent ?? "", buttons: [...shown.querySelectorAll<HTMLButtonElement>("button:not([aria-label])")] };
 };
 const labels = (buttons: HTMLButtonElement[]) => buttons.map((button) => button.textContent);

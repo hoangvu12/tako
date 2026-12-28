@@ -3,13 +3,12 @@ import { WindowPresence } from "@/components/molecules/Window";
 import { Button } from "@/components/atoms/Button";
 import { TextField } from "@/components/atoms/TextField";
 import { t } from "@/lib/i18n";
-import { cn } from "@/lib/cn";
 import { friendlyError } from "@/lib/plain-error";
 import { ApiError } from "@/state/api";
 import { maskKey } from "@/lib/composer-secret";
 import { vaultSecretName } from "../../../../../../packages/shared/vault-ref";
 import type { FollowUp } from "../../../../../../packages/shared/follow-up";
-import { CARD_ACTION, ChatErrorCard } from "@/components/organisms/chat/ChatErrorBanner";
+import { Notice } from "@/components/molecules/Notice";
 import { FormField } from "@/components/molecules/ListRows";
 import { Dialog } from "@/components/molecules/Dialog";
 import { fieldLabelCls } from "@/components/molecules/GrokDialog";
@@ -24,18 +23,17 @@ function ComposerKeyWarning({ botName, cardLabel, onKeepOut, onSendAnyway, onDis
 }) {
   return (
     <div data-composer-key-warning="" className="mb-2" onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); onDismiss(); } }}>
-      <ChatErrorCard
-        tone="warning"
+      <Notice
         icon="key"
         title={t("composer.key.title")}
         onDismiss={onDismiss}
-        actions={<>
-          <button type="button" autoFocus data-key-keep-out onClick={onKeepOut} className={cn(CARD_ACTION, "font-medium")}>{t("composer.key.toCard")}</button>
-          <button type="button" data-key-send-anyway onClick={onSendAnyway} className={CARD_ACTION}>{t("composer.key.sendAnyway")}</button>
-        </>}
+        actions={[
+          { label: t("composer.key.toCard"), autoFocus: true, "data-key-keep-out": "", onClick: onKeepOut },
+          { label: t("composer.key.sendAnyway"), "data-key-send-anyway": "", onClick: onSendAnyway },
+        ]}
       >
-        <span className="mt-0.5 block text-ink-secondary">{t("composer.key.cardBody", { label: cardLabel, name: botName })}</span>
-      </ChatErrorCard>
+        {t("composer.key.cardBody", { label: cardLabel, name: botName })}
+      </Notice>
     </div>
   );
 }

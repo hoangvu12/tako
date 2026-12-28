@@ -2,9 +2,12 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { ChevronDown, CircleAlert, SquareTerminal } from "@/icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import { friendlyError } from "@/lib/plain-error";
 import { formatElapsed } from "@/lib/working-time";
 import { stopCommand, useCommandOutput } from "@/state/server-data/bot-work";
 import type { Task } from "@/state/store";
+import { useStoreRef } from "@/state/store-ref";
+import { Pressable } from "@/components/atoms/Pressable";
 import { FoldTree } from "@/components/molecules/FoldTree";
 import { ICON, ICON_SLOT, LINE, ROW, StopButton, STRIP_NAMES_AT, StripRows, TIME, TRAILING_SLOT, useStripMotion } from "@/components/organisms/chat/strip-rows";
 import { LoadFailedRow } from "@/components/molecules/LoadFailedRow";
@@ -46,24 +49,25 @@ function CommandOutput({ threadId, command }: { threadId: string; command: Comma
                 followsEnd.current = box.scrollHeight - box.scrollTop - box.clientHeight < NEAR_END;
                 setLinesAbove(box.scrollTop > 0);
               }}>{text}</pre>
-          : isGone || output ? <p className="adv-empty">{t(isGone ? "commands.gone" : "commands.noOutput")}</p>
-          : failed && <LoadFailedRow text={t("common.loadFailed")} onRetry={() => void askAgain()} />}
+          : (isGone || output) && <p className="adv-empty">{t(isGone ? "commands.gone" : "commands.noOutput")}</p>}
+        {failed && !isGone && <LoadFailedRow text={t("common.loadFailed")} onRetry={() => void askAgain()} />}
       </div>
     </div>
   );
 }
 
 function CommandRow({ threadId, command, open, onOpen, now }: { threadId: string; command: Command; open: boolean; onOpen: (open: boolean) => void; now: number }) {
+  const { dispatch } = useStoreRef();
   const [stopping, setStopping] = useState(false);
   const running = command.state === "running";
   const stop = () => {
     setStopping(true);
-    stopCommand(threadId, command.id).catch(() => {}).finally(() => setStopping(false));
+    stopCommand(threadId, command.id).catch((cause) => dispatch({ type: "error", message: friendlyError(cause), threadId })).finally(() => setStopping(false));
   };
   return (
     <div data-started-command={command.id} data-state={command.state}>
       <div className={cn(ROW, "hover:bg-ink/[0.04]")}>
-        <button type="button" aria-expanded={open} onClick={() => onOpen(!open)} className={cn(LINE, "flex-1", running ? "text-ink" : "text-ink-tertiary")}>
+        <Pressable aria-expanded={open} onClick={() => onOpen(!open)} className={cn(LINE, "flex-1", running ? "text-ink" : "text-ink-tertiary")}>
           <span className={ICON_SLOT}>
             {command.state === "failed"
               ? <CircleAlert size={ICON} aria-label={t("ambient.status.error")} />
@@ -74,7 +78,7 @@ function CommandRow({ threadId, command, open, onOpen, now }: { threadId: string
             {!open && command.label !== command.command && <code dir="ltr" className="min-w-[8ch] flex-1 truncate font-mono text-[12px] text-ink-tertiary">{command.command}</code>}
           </span>
           <ChevronDown size={10} aria-hidden="true" className={cn("shrink-0 text-ink-tertiary", open && "rotate-180")} />
-        </button>
+        </Pressable>
         {running && <span className={cn(TIME, "min-w-[8ch] text-end text-ink-tertiary")}>{formatElapsed(now - command.startedAt)}</span>}
         {running && command.canStop
           ? <StopButton label={t("commands.stop", { name: command.label })} disabled={stopping} onStop={stop} />

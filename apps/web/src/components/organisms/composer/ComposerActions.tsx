@@ -12,25 +12,24 @@ import { BoxCallButton } from "./BoxCallButton";
 import { BoxMic } from "./BoxMic";
 import { ComposerContextRing } from "./ComposerContextRing";
 import { ComposerSendButton, ComposerStopButton, FollowUpKeyHint } from "./ComposerSendButton";
-import { sendLabels, type slotColors } from "./composer-simple";
+import { sendLabels } from "./composer-simple";
 import type { useBoxDictation } from "./use-box-dictation";
 import { hasWords, wordsOf } from "./use-composer-field";
 import { useGlyphSwap, type SlotGlyph } from "./use-glyph-swap";
 import { useSlotHandoff } from "./use-slot-handoff";
 
-function LeavingGlyph({ glyph, ink }: { glyph: SlotGlyph; ink: string }) {
+function LeavingGlyph({ glyph }: { glyph: SlotGlyph }) {
   return (
-    <span aria-hidden="true" data-composer-glyph-ghost className="pointer-events-none absolute bottom-0 right-0 z-[1] flex size-7 items-center justify-center" style={{ color: ink }}>
+    <span aria-hidden="true" data-composer-glyph-ghost className="pointer-events-none absolute bottom-0 right-0 z-[1] flex size-7 items-center justify-center text-(--bot-button-ink)">
       <Icon name={glyph} variant="filled" size={16} className="composer-glyph-out" />
     </span>
   );
 }
 
-export function ComposerActions({ bot, draftId, contextOf, slot, take, sendKey, isPhoneLayout, isOwnRow, isLocked, hasAttachments, isHeld, waitsForUpload, steers, keyHintId, onSend, onStop }: {
+export function ComposerActions({ bot, draftId, contextOf, take, sendKey, isPhoneLayout, isOwnRow, isLocked, hasAttachments, isHeld, waitsForUpload, steers, keyHintId, onSend, onStop }: {
   bot: Bot | undefined;
   draftId: string;
   contextOf: Task | undefined;
-  slot: ReturnType<typeof slotColors>;
   take: ReturnType<typeof useBoxDictation>;
   sendKey: SendKey;
   isPhoneLayout: boolean;
@@ -62,21 +61,20 @@ export function ComposerActions({ bot, draftId, contextOf, slot, take, sendKey, 
   const { marks, leaving } = useGlyphSwap({ shape: `${filled}|${isSending}|${restsOnCall}`, glyph, held: isSending });
   const actionsRef = useSlotHandoff(isPhoneLayout);
   const names = sendLabels({ busy, canSteer: steers, name: bot?.name ?? t("composer.busy.theBot"), sendLabel: sendKeyLabel(sendKey) });
-  const round = { fill: slot.fill, ink: slot.ink, plain: isPhoneLayout };
 
   return (
     <div ref={actionsRef} data-composer-actions {...marks} className={cn("relative flex items-center", isPhoneLayout ? "gap-1" : "gap-2", isOwnRow && "ml-auto")}>
       {keyHintId && hasContent && <FollowUpKeyHint id={keyHintId} enter={steers ? "steer" : "queue"} sendKey={sendKey} />}
       {contextOf && !givesRoomToWords && <ComposerContextRing key={contextOf.threadId} threadId={contextOf.threadId} usage={contextOf.usage} hiddenUnderDictation={take.phase === "listening"} />}
-      {!isLocked && <BoxMic phase={take.phase} startedAt={take.startedAt} levels={take.levels} onCall={onCall !== null} narrowLayout={isPhoneLayout} buttonRef={take.micRef} onPress={take.toggle} />}
-      {restsOnCall && (stops ? <ComposerStopButton onStop={onStop} {...round} />
-        : calls ? <BoxCallButton bot={bot} onCall={calling} {...round} />
+      {!isLocked && <BoxMic phase={take.phase} startedAt={take.startedAt} levels={take.levels} onCall={onCall !== null} isPhoneLayout={isPhoneLayout} buttonRef={take.micRef} onPress={take.toggle} />}
+      {restsOnCall && (stops ? <ComposerStopButton onStop={onStop} isPhoneLayout={isPhoneLayout} />
+        : calls ? <BoxCallButton bot={bot} onCall={calling} isPhoneLayout={isPhoneLayout} />
         : <span aria-hidden="true" data-round-spacer="" className={cn("shrink-0", isPhoneLayout ? "size-8" : "size-7")} />)}
       {!restsOnCall && !isLocked && (
-        <ComposerSendButton compact={!isPhoneLayout} waits={!isSending && busy && !steers && !phoneApp()} label={names.label} title={names.title} look={slot.button}
+        <ComposerSendButton isPhoneLayout={isPhoneLayout} waits={!isSending && busy && !steers && !phoneApp()} label={names.label} title={names.title}
           disabled={(isSending && !isPhoneLayout) || waitsForUpload || !filled} onSend={(alternate) => { if (!isSending) onSend(alternate); }} holdAlternate={busy && (isPhoneLayout || phoneApp())} />
       )}
-      {leaving && <LeavingGlyph key={leaving.key} glyph={leaving.glyph} ink={slot.ink} />}
+      {leaving && <LeavingGlyph key={leaving.key} glyph={leaving.glyph} />}
     </div>
   );
 }

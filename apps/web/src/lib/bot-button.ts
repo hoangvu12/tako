@@ -5,8 +5,6 @@ import { bothSchemes, grokFill, type Scheme } from "./user-bubble-tone";
 
 const PRESSED_MIX = 0.12;
 
-export const BOT_BUTTON = "bot-button";
-
 export type BotButtonTone = { fill: string; ink: string; hover: string; pressed: string };
 
 export function botButtonTone(color: TakoColor, scheme?: Scheme): BotButtonTone {
@@ -42,5 +40,3 @@ export function botButtonStyle(color: TakoColor): CSSProperties {
     "--bot-button-pressed": tone.pressed,
   } as CSSProperties;
 }
-
-export type BotButton = { className: string; style?: CSSProperties };

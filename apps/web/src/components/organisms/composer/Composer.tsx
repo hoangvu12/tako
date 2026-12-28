@@ -1,5 +1,7 @@
 import { memo, useId, useMemo, useRef, useState } from "react";
 import { ELEVATED_FLOAT } from "@/components/atoms/elevated";
+import { IconButton } from "@/components/atoms/IconButton";
+import { useRedrawInANewLanguage } from "@/components/organisms/chat/chat-language";
 import { ComposerReplyStrip, ComposerSelectionQuote } from "@/components/organisms/chat/ReplyQuote";
 import { SelectionAskPill } from "@/components/organisms/chat/SelectionAskPill";
 import { StartedWorkCard, useStartedWorkJoined } from "@/components/organisms/chat/StartedWork";
@@ -8,6 +10,7 @@ import { approvalsByPlace } from "@/components/organisms/message-cards/PendingAp
 import { SetupRequestChip, setupRequestPlaceholder } from "@/components/organisms/message-cards/SetupOffer";
 import { PointedChips } from "@/components/organisms/mini-apps/PointedChips";
 import { X } from "@/icons";
+import { botButtonStyle } from "@/lib/bot-button";
 import { useOnCall } from "@/lib/call";
 import { cn } from "@/lib/cn";
 import { pasteAttachment } from "@/lib/composer-attachments";
@@ -39,7 +42,7 @@ import { ComposerPlusMenu, GoalChip } from "./ComposerPlusMenu";
 import { QueuedComposerMessages } from "./ComposerQueuedMessages";
 import { ComposerResendNotice } from "./ComposerResendNotice";
 import { ComposerResizeEdge } from "./ComposerResizeEdge";
-import { composerPlaceholder, pendingQuestion, SIMPLE_COMPOSER, slotColors } from "./composer-simple";
+import { composerPlaceholder, pendingQuestion, SIMPLE_COMPOSER } from "./composer-simple";
 import { useHintFits, usePillHeight, useSlideOnChange, useStackedField } from "./composer-wrap";
 import { FileDropZone } from "./FileDropZone";
 import { MentionList } from "./MentionList";
@@ -65,6 +68,7 @@ export const Composer = memo(function Composer({ bot: profile, onEditLast, reply
   onRestoreReply?: (message: Message, threadId: string) => void;
   invitation?: string;
 }) {
+  useRedrawInANewLanguage();
   const { state, dispatch } = useStore();
   const bot = profile && currentTaskBot(profile);
   const threadId = bot?.threadId ?? "", draftId = `bot:${bot?.id ?? ""}:${threadId}`;
@@ -116,7 +120,7 @@ export const Composer = memo(function Composer({ bot: profile, onEditLast, reply
   const draggedHeight = useComposerFieldHeight(), height = isPhoneLayout ? null : draggedHeight;
   const { stacked: wraps, measure: measureWrap } = useStackedField(field.inputRef, !isPhoneLayout || isPhoneApp, draftId, !isPhoneLayout);
   const isOwnRow = wraps || (!isPhoneLayout && (attachments.length > 0 || height !== null));
-  const isTall = !isPhoneLayout && (isOwnRow || Boolean(replyTo) || Boolean(quote) || Boolean(take.problem));
+  const isTall = !isPhoneLayout && (isOwnRow || Boolean(replyTo) || Boolean(quote));
   const composing = useRef(false), [resizing, setResizing] = useState(false), [draggedOver, setDraggedOver] = useState(false);
   const { height: pillHeight, measure: measurePill } = usePillHeight(shellRef, contentRef, !isPhoneLayout, isTall, resizing, composing);
   useSlideOnChange(() => field.inputRef.current?.parentElement, isOwnRow, !isPhoneLayout);
@@ -128,7 +132,7 @@ export const Composer = memo(function Composer({ bot: profile, onEditLast, reply
   const queued = useQueuedMessages({ bot, threadId, field, locked: isLocked, blocking: Boolean(approval.shown) });
   const stopTurn = () => { if (bot) dispatch({ type: "interrupt", botId: bot.id, threadId }); };
   const quoteWords = (next: string | null) => { markDraftEdited(draftId); setSelectionQuote(draftId, next); };
-  const color = bot?.color, slot = useMemo(() => slotColors(color), [color]);
+  const color = bot?.color ?? "green", ownButton = useMemo(() => botButtonStyle(color), [color]);
 
   const hint = (shortHint: boolean) => composerPlaceholder({
     approval: Boolean(approval.shown ?? asks.inChat), attaching: isAttaching, attached: attachments.length > 0, listening: take.hearing, transcribing: take.phase === "finishing",
@@ -152,6 +156,7 @@ export const Composer = memo(function Composer({ bot: profile, onEditLast, reply
         {bot && <SetupRequestChip bot={bot} threadId={threadId} />}
         <FileDropZone onFiles={(dropped) => void files.bringIn(dropped)} onDraggingChange={setDraggedOver} />
         <NotesWaitingLine botId={bot?.id} />
+        {take.problem && <BoxTroubleLine problem={take.problem} onLeave={take.dismissProblem} onRetry={isPhoneApp ? take.toggle : undefined} onThisDevice={take.startOnThisDevice} />}
         <QueuedComposerMessages {...queued} />
         <StartedWorkCard threadId={threadId} botId={bot?.id} joined={!isPhoneLayout} />
         <div className="relative">
@@ -168,12 +173,11 @@ export const Composer = memo(function Composer({ bot: profile, onEditLast, reply
                 field.focusEnd();
               }} />
               <ComposerAttachmentStrip items={attachments} onRemove={files.remove} onRetry={files.retry} onDisplayInChatBox={files.typeOut} onNotice={files.setNotice} flash={files.flash} />
-              {take.problem && <BoxTroubleLine problem={take.problem} onLeave={take.dismissProblem} onRetry={isPhoneApp ? take.toggle : undefined} onThisDevice={take.startOnThisDevice} />}
-              <div data-composer-row style={isPhoneLayout ? undefined : slot.vars} className={cn("flex items-end", isPhoneLayout ? "gap-1" : "gap-2", isOwnRow && "flex-wrap gap-y-2")}>
+              <div data-composer-row style={ownButton} className={cn("flex items-end", isPhoneLayout ? "gap-1" : "gap-2", isOwnRow && "flex-wrap gap-y-2")}>
                 {pickers.inputs}
                 {!isLocked && (isPhoneLayout
                   ? isPhoneApp && take.hearing
-                    ? <button type="button" data-dictation-cancel="" onClick={take.cancel} aria-label={t("composer.dictation.discard")} className="flex size-8 shrink-0 items-center justify-center rounded-full text-ink"><X size={22} aria-hidden="true" /></button>
+                    ? <IconButton data-dictation-cancel="" onClick={take.cancel} label={t("composer.dictation.discard")}><X size={22} /></IconButton>
                     : <ComposerPlusMenu onAttach={pickers.files} attachChoices={pickers.choices} circle />
                   : (
                     <div className="flex shrink-0 items-center gap-1">
@@ -186,7 +190,7 @@ export const Composer = memo(function Composer({ bot: profile, onEditLast, reply
                   hint={hint(isPhoneApp || !longHintFits)} label={invitation ?? t("composer.placeholder.bot", { name: bot?.name ?? "" })} keyHintId={hintsKeys ? keyHintId : undefined}
                   attachments={attachments} isReplying={Boolean(replyTo)} onTyped={typedYes.noteInput} composing={composing} onLaidOut={() => { measureWrap(); measurePill(); }} onPaste={(event) => paste.onPaste(event, keyGate.holdsPaste)}
                   onSend={sendTyped} onRemoveAttachment={files.remove} onClearReply={onClearReply} onEditLast={onEditLast} />
-                <ComposerActions bot={bot} draftId={draftId} contextOf={isLocked ? undefined : contextOf} slot={slot} take={take} sendKey={sendKey}
+                <ComposerActions bot={bot} draftId={draftId} contextOf={isLocked ? undefined : contextOf} take={take} sendKey={sendKey}
                   isPhoneLayout={isPhoneLayout} isOwnRow={isOwnRow} isLocked={isLocked} hasAttachments={attachments.length > 0} isHeld={Boolean(sendHeld)} waitsForUpload={waitsForUpload}
                   steers={followUp(false) === "steer"} keyHintId={hintsKeys ? keyHintId : undefined} onSend={sendTyped} onStop={stopTurn} />
               </div>

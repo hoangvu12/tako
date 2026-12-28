@@ -14,7 +14,7 @@ const LINK_CARD = "[data-link-preview]";
 const MIC = "[data-voice-mic]";
 const TROUBLE = "[data-dictation-trouble]";
 const STILL = { composer: ".composer-pill", dock: "[data-grok-inset]", chat: FIRST_LINK };
-const CONTROLS = { plus: "[data-composer-plus]", ring: "[data-context-ring]", microphone: "[data-dictation-seat]", round: "[data-composer-actions] :is([data-call-button], [data-composer-send], [data-round-spacer])" };
+const CONTROLS = { plus: "[data-composer-plus]", ring: "[data-context-ring]", microphone: MIC, round: "[data-composer-actions] :is([data-call-button], [data-composer-send], [data-round-spacer])" };
 const LINK_LEADS_TO = "https://tracker.example.net/landing?from=chat";
 
 (enabled ? it : it.skip)("moves neither the composer nor the chat while menus, dictation and a link's card come and go", async () => {

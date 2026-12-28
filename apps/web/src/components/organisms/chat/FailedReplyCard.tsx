@@ -17,9 +17,7 @@ import { freeFallback } from "../../../../../../packages/shared/ai-ranking";
 import { engineReady } from "@/components/organisms/engines/EngineLibrary";
 import { ConnectAiDialog } from "@/components/organisms/onboarding/ConnectAi";
 import { aiTileOf, type AiTileId } from "@/components/organisms/onboarding/funnel";
-import { CARD_ACTION, ChatErrorCard } from "./ChatErrorBanner";
-
-const QUIET_CARD_ACTION = "ui-button ui-button-sm ui-button-pill border-transparent bg-transparent text-ink-secondary hover:bg-ink/[0.06] hover:text-ink";
+import { Notice } from "@/components/molecules/Notice";
 import { ClaudeUpdatePrompt } from "@/components/organisms/message-cards/ClaudeUpdatePrompt";
 import { aiRunsOnServer } from "@/components/organisms/composer/ComposerSignInNotice";
 import { useDesktopCapabilities } from "@/components/organisms/app-frame/DesktopCapabilities";
@@ -81,7 +79,6 @@ export function FailedReplyCard({ rows, botId: ownBotId, threadId, onRetry, rout
   const { state, dispatch } = useStore();
   const { capabilities } = useDesktopCapabilities();
   const device = useOtherDevice();
-  // a test or an older desktop may hand over no host facts
   const platform = capabilities.host?.platform;
   const seat = usePlaceSeat(platform);
   const [, setClosed] = useState(0);
@@ -103,6 +100,7 @@ export function FailedReplyCard({ rows, botId: ownBotId, threadId, onRetry, rout
   const tool = lead?.message.tool;
   const leadBotId = lead?.bot?.id ?? ownBotId;
   const resume = useLimitResetContinue(leadBotId, threadId, lead?.kind === "usage_limit" ? tool?.limitResetsAt : undefined);
+  const offered = (actions: CardAction[]) => device?.offline ? [] : actions;
   const signInNotice = notices.find((m) => m.tool?.setup === true || m.tool?.signIn === true);
   const close = () => {
     for (const item of items) dismissed.add(item.message.id);
@@ -117,10 +115,8 @@ export function FailedReplyCard({ rows, botId: ownBotId, threadId, onRetry, rout
       : t("failedReply.limitHold.pausedUnknown", { ai });
     return (
       <div className="mb-2 w-full px-5" data-failed-reply="" data-limit-hold="">
-        <ChatErrorCard tone="info" icon="gauge" title={title} onDismiss={close}
-          actions={leadBotId && threadId && (
-            <button type="button" onClick={() => dispatch({ type: "interrupt", botId: leadBotId, threadId })} className={QUIET_CARD_ACTION}>{t("failedReply.stopWaiting")}</button>
-          )} />
+        <Notice tone="reached" icon="gauge" title={title} onDismiss={close}
+          actions={leadBotId && threadId ? offered([{ label: t("failedReply.stopWaiting"), onClick: () => dispatch({ type: "interrupt", botId: leadBotId, threadId }) }]) : []} />
       </div>
     );
   }
@@ -131,8 +127,8 @@ export function FailedReplyCard({ rows, botId: ownBotId, threadId, onRetry, rout
     const signIn = signInNotice?.tool?.signIn ? () => setConnecting(true) : () => dispatch(openEngines);
     return (
       <div className="mb-2 w-full px-5" data-failed-reply="">
-        <ChatErrorCard tone="info" icon={signInNotice ? "key" : undefined} title={noticeText(notice)} onDismiss={close}
-          actions={signInNotice && <button type="button" onClick={signIn} className={CARD_ACTION}>{t("chat.notice.signIn")}</button>} />
+        <Notice icon={signInNotice ? "key" : undefined} title={noticeText(notice)} onDismiss={close}
+          actions={signInNotice ? offered([{ label: t("chat.notice.signIn"), onClick: signIn }]) : []} />
         <WindowPresence>{connecting && <ConnectAiDialog key="connect-ai" tested={null} onClose={() => setConnecting(false)} />}</WindowPresence>
       </div>
     );
@@ -147,10 +143,10 @@ export function FailedReplyCard({ rows, botId: ownBotId, threadId, onRetry, rout
     const bot = lead.bot;
     return (
       <div className="mb-2 w-full px-5" data-failed-reply="" data-free-limit-own-ai="">
-        <ChatErrorCard tone="info" icon="key" title={t("failedReply.freeOut.title")} onDismiss={close}
-          actions={<button type="button" onClick={() => { close(); switchTo(bot, instead, instead.models.default); }} className={CARD_ACTION}>{t("failedReply.freeOut.use", { ai: instead.displayName })}</button>}>
-          <p dir="auto" className="text-ink-secondary">{t("failedReply.freeOut", { bot: bot.name, ai: instead.displayName })}</p>
-        </ChatErrorCard>
+        <Notice tone="danger" icon="key" title={t("failedReply.freeOut.title")} onDismiss={close}
+          actions={offered([{ label: t("failedReply.freeOut.use", { ai: instead.displayName }), onClick: () => { close(); switchTo(bot, instead, instead.models.default); } }])}>
+          {t("failedReply.freeOut", { bot: bot.name, ai: instead.displayName })}
+        </Notice>
       </div>
     );
   }
@@ -158,13 +154,13 @@ export function FailedReplyCard({ rows, botId: ownBotId, threadId, onRetry, rout
   if (lead.kind === "no_ai") {
     return (
       <div className="mb-2 w-full px-5" data-failed-reply="" data-connect-ai-card="">
-        <ChatErrorCard tone="info" icon="key" title={t("failedReply.noAi.title")} onDismiss={close}
-          actions={<>
-            <button type="button" onClick={() => setConnecting(true)} className={CARD_ACTION}>{t("composer.freeBackup.connect")}</button>
-            {onRetry && <button type="button" onClick={onRetry} className={QUIET_CARD_ACTION}>{t("failedReply.tryAgain")}</button>}
-          </>}>
-          <p dir="auto" className="text-ink-secondary">{t("failedReply.noAi")}</p>
-        </ChatErrorCard>
+        <Notice tone="danger" icon="key" title={t("failedReply.noAi.title")} onDismiss={close}
+          actions={offered([
+            { label: t("composer.freeBackup.connect"), onClick: () => setConnecting(true) },
+            ...(onRetry ? [{ label: t("failedReply.tryAgain"), onClick: onRetry }] : []),
+          ])}>
+          {t("failedReply.noAi")}
+        </Notice>
         <WindowPresence>{connecting && <ConnectAiDialog key="connect-ai" tested={null} onClose={() => setConnecting(false)} />}</WindowPresence>
       </div>
     );
@@ -225,7 +221,6 @@ export function FailedReplyCard({ rows, botId: ownBotId, threadId, onRetry, rout
         return signInAction(canOfferSignIn(kind, lead.engine) || signInNotice !== undefined);
       }
       if (action === "verify_account") return { label: t("failedReply.verifyAccount"), onClick: () => void openExternalLink(verifyPage(tool.verifyUrl)) };
-      // a key saved in Settings never reaches an AI that keeps its own: its setup shows the command that changes it
       if (action === "update_key") return ownKeys ? { label: t("failedReply.setUp", { engine: engineName }), onClick: () => dispatch(openEngines) }
         : { label: t("failedReply.updateKey"), onClick: () => dispatch(lead.engine?.addedConnection ? openEngines : openKeys) };
       if (action === "open_folder") return leadBotId ? { label: t("botPanel.page.folder"), onClick: () => openBotSettings(dispatch, "access", { botId: leadBotId, page: "folder" }) } : null;
@@ -251,25 +246,23 @@ export function FailedReplyCard({ rows, botId: ownBotId, threadId, onRetry, rout
     : t("failedReply.title");
   return (
     <div className="mb-2 w-full px-5" data-failed-reply="" {...(limited ? { "data-limit-notice": "" } : {})}>
-      <ChatErrorCard
-        tone={limited ? "info" : undefined}
+      <Notice
+        tone={limited ? "reached" : "danger"}
         icon={limited ? "gauge" : signInNotice ? "key" : lead.kind === "place" ? "display-x" : undefined}
         title={title}
         onDismiss={close}
-        actions={actions.length > 0 && actions.slice(0, lead.kind === "blocker" ? 3 : 2).map((action, index) => (
-          <button key={action.label} type="button" onClick={action.onClick} className={index > 0 && lead.kind !== "blocker" ? QUIET_CARD_ACTION : CARD_ACTION}>{action.label}</button>
-        ))}
+        actions={offered(actions.slice(0, lead.kind === "blocker" ? 3 : 2))}
       >
         {detail && (
-          <p dir="auto" className="text-ink-secondary">
+          <p dir="auto">
             {detail}
             {tool.errorRef && !limited && <span data-error-ref="" title={t("failedReply.refTitle")} className="ms-1.5 whitespace-nowrap text-[12px] text-ink-tertiary tabular-nums">{t("failedReply.ref", { ref: tool.errorRef })}</span>}
           </p>
         )}
-        {did && <p dir="auto" className="text-ink-secondary">{t("failedReply.restartedDid", { done: did })}</p>}
-        {routine && (routine.state === "paused" || routine.state === "gone") && <p dir="auto" className="text-ink-secondary" data-routine-retry={routine.state}>{t(`failedReply.routine.${routine.state}`, { name: routine.name })}</p>}
+        {did && <p dir="auto">{t("failedReply.restartedDid", { done: did })}</p>}
+        {routine && (routine.state === "paused" || routine.state === "gone") && <p dir="auto" data-routine-retry={routine.state}>{t(`failedReply.routine.${routine.state}`, { name: routine.name })}</p>}
         {update}
-      </ChatErrorCard>
+      </Notice>
       <WindowPresence>{connecting && <ConnectAiDialog key="connect-ai" tested={null} start={typeof connecting === "string" ? connecting : undefined} onClose={() => setConnecting(false)} />}</WindowPresence>
     </div>
   );

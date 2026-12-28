@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import { TURN_IMAGE_MAX_BYTES as SERVER_TURN_IMAGE_MAX_BYTES, TURN_IMAGE_MAX_COUNT as SERVER_TURN_IMAGE_MAX_COUNT } from "../../../server/turn-images";
 import { AttachmentEmptyError, AttachmentTooLargeError, fitImagesToSlots, IMAGE_MAX_BYTES, imageBytesLeft, imageSlotsLeft, TURN_IMAGE_MAX_BYTES, TURN_IMAGE_MAX_COUNT, type Attachment } from "./composer-attachments";
-import { imagesThatFit, intakeFiles } from "./intake-files";
+import { imageLimitNotice, imagesThatFit, intakeFiles } from "./intake-files";
+import { loadLocale } from "./i18n";
 import { FILE_MAX_BYTES } from "../../../../packages/shared/upload-limits";
 
 type Fake = { name: string; size: number; type: string; text: () => Promise<string> };
@@ -162,7 +163,7 @@ describe("intakeFiles", () => {
       },
     });
     expect(out.attachments.map((a) => "name" in a ? a.name : "")).toEqual(["notes.pdf"]);
-    expect(out.notice).toEqual({ text: "empty.txt is empty, so it wasn't attached.", tone: "warning" });
+    expect(out.notice).toEqual({ text: "empty.txt is empty, so it wasn't attached.", tone: "danger" });
   });
 
   it("splits pasted images by the slots left, passing oversized ones through", () => {
@@ -189,15 +190,25 @@ describe("intakeFiles", () => {
     );
   });
 
+  it("says what was left out in the language the person switches to", async () => {
+    const out = await intakeFiles([file("film.mov", "video/quicktime")], { allowImages: true, getPath: onDisk, uploadImage: upload, uploadFile: async () => { throw new AttachmentTooLargeError("film.mov", FILE_MAX_BYTES); } });
+    const english = out.notice!.text;
+    await loadLocale("de");
+    const german = out.notice!.text;
+    await loadLocale("en");
+    expect(german).toContain("film.mov");
+    expect(german).not.toBe(english);
+  });
+
   it("counts the images already in the draft, and names pasted images past the slots left", () => {
     const draft = [{ kind: "image" }, { kind: "file" }, { kind: "image" }] as unknown as Attachment[];
     expect(imageSlotsLeft(draft)).toBe(TURN_IMAGE_MAX_COUNT - 2);
     expect(imageSlotsLeft(Array.from({ length: TURN_IMAGE_MAX_COUNT + 1 }, () => ({ kind: "image" })) as unknown as Attachment[])).toBe(0);
     const notices: string[] = [];
     const pasted = [file("a.png", "image/png"), file("b.png", "image/png"), file("c.png", "image/png")];
-    expect(imagesThatFit(pasted, 2, (notice) => notices.push(notice)).map((image) => image.name)).toEqual(["a.png", "b.png"]);
+    expect(imagesThatFit(pasted, 2, (names) => notices.push(imageLimitNotice(names))).map((image) => image.name)).toEqual(["a.png", "b.png"]);
     expect(notices).toEqual([`A message takes up to ${TURN_IMAGE_MAX_COUNT} images, 40 MB in all. c.png wasn't attached.`]);
-    expect(imagesThatFit(pasted, 3, (notice) => notices.push(notice))).toHaveLength(3);
+    expect(imagesThatFit(pasted, 3, (names) => notices.push(imageLimitNotice(names)))).toHaveLength(3);
     expect(notices).toHaveLength(1);
   });
 
@@ -216,7 +227,7 @@ describe("intakeFiles", () => {
     expect(out.attachments.map((a) => "name" in a ? a.name : "")).toEqual(["1.png", "2.png", "3.png"]);
     expect(out.notice?.text).toBe("A message takes up to 10 images, 40 MB in all. 4.png, 5.png weren't attached.");
     const notices: string[] = [];
-    expect(imagesThatFit([file("a.png", "image/png", big)], 9, (notice) => notices.push(notice), big - 1)).toEqual([]);
+    expect(imagesThatFit([file("a.png", "image/png", big)], 9, (names) => notices.push(imageLimitNotice(names)), big - 1)).toEqual([]);
     expect(notices).toEqual(["A message takes up to 10 images, 40 MB in all. a.png wasn't attached."]);
   });
 });

@@ -47,14 +47,30 @@ describe("the composer's pickers on the phone app", () => {
     const picked: File[][] = [];
     const app = mount((files) => picked.push(Array.from(files ?? [])));
     app.pickers().choices!.photos();
-    await vi.waitFor(() => expect(app.pickers().problem).toMatchObject({ failed: 2, tooLarge: [] }));
+    await vi.waitFor(() => expect(app.pickers().problem?.cause).toMatchObject({ failed: 2, tooLarge: [] }));
     expect(picked).toEqual([]);
-    app.pickers().pickPhotosAgain();
-    await vi.waitFor(() => expect(app.pickers().problem).toMatchObject({ failed: 0, tooLarge: ["IMG_0001"] }));
+    app.pickers().problem!.pickAgain();
+    await vi.waitFor(() => expect(app.pickers().problem?.cause).toMatchObject({ failed: 0, tooLarge: ["IMG_0001"] }));
     expect(picked).toEqual([[photo]]);
-    app.pickers().pickPhotosAgain();
+    app.pickers().problem!.pickAgain();
     await vi.waitFor(() => expect(picked).toHaveLength(2));
     expect(app.pickers().problem).toBeNull();
+    app.unmount();
+  });
+
+  it("tries the camera again after a shot that did not load, not the photo library", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: true, media: query, addEventListener() {}, removeEventListener() {} }));
+    const shot = new File(["x"], "shot.jpg", { type: "image/jpeg" });
+    const camera = vi.fn<() => Promise<File[]>>().mockRejectedValueOnce(new PickProblem([], 1, [])).mockResolvedValueOnce([shot]);
+    const photos = vi.fn(async () => []);
+    setNativeAttach({ photos, files: vi.fn(async () => []), camera });
+    const picked: File[][] = [];
+    const app = mount((files) => picked.push(Array.from(files ?? [])));
+    app.pickers().choices!.camera();
+    await vi.waitFor(() => expect(app.pickers().problem).not.toBeNull());
+    app.pickers().problem!.pickAgain();
+    await vi.waitFor(() => expect(picked).toEqual([[shot]]));
+    expect(photos).not.toHaveBeenCalled();
     app.unmount();
   });
 

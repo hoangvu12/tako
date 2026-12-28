@@ -16,7 +16,6 @@ vi.mock("@/state/api", async (original) => ({
 }));
 
 import { initialState, StoreContext, type AppState, type Bot } from "@/state/store";
-import { BOT_BUTTON } from "@/lib/bot-button";
 import { readInboxLine, setInboxView, useInboxLoader } from "@/state/inbox";
 import { approvalRow, inboxView, messageRow, questionRow, reportRow } from "@/testing/inbox-fixture";
 import type { InboxView } from "../../../../../../packages/shared/inbox";
@@ -90,9 +89,7 @@ describe("answer buttons on an ask", () => {
   const answer = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].find((button) => !button.closest("[data-inbox-row]"))!;
   const ink = (selector: string) => {
     const button = answer(selector);
-    expect(button.className.split(" ")).toContain("bg-primary");
-    expect(button.className.split(" ")).not.toContain(BOT_BUTTON);
-    expect(button.style.getPropertyValue("--bot-button")).toBe("");
+    expect(button.dataset.buttonLook).toBe("primary");
   };
 
   it("paints Allow in ink like grok, even for a bot this app knows", async () => {
@@ -105,7 +102,6 @@ describe("answer buttons on an ask", () => {
     await act(async () => { readInboxLine(messageRow.id); });
     await mount(createElement(InboxPanel), [reporter]);
     const send = document.querySelector<HTMLElement>('[data-inbox-reading] button[type="submit"]')!;
-    expect(send.className.split(" ")).not.toContain(BOT_BUTTON);
     expect(send.dataset.buttonLook).toBe("primary");
   });
 });

@@ -49,10 +49,11 @@ const sent: Action[] = [];
 const asked: Array<{ method: string; path: string }> = [];
 const outputs: Record<string, { text: string; truncated: boolean; state?: "done" } | undefined> = {};
 
+const storeOf = (of: AppState) => ({ state: of, dispatch: (action: Action) => { sent.push(action); }, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} });
+
 function show(bots: Bot[], threadId = "chat", panelOf?: Bot) {
   state = { ...initialState, bots };
-  const value = { state, dispatch: (action: Action) => { sent.push(action); }, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
-  flushSync(() => root.render(createElement(BotEditorStore, { value, children: [
+  flushSync(() => root.render(createElement(BotEditorStore, { value: storeOf(state), children: [
     createElement(StartedWorkPill, { key: "pill", threadId, jumpShown: false, jump: null }),
     createElement(StartedWorkCard, { key: "card", threadId, botId: bots[0]!.id, joined: true }),
     createElement(Frame, { key: "frame" }),
@@ -86,8 +87,8 @@ beforeEach(() => {
   vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
     asked.push({ method: init?.method ?? "GET", path });
     const output = /\/commands\/([^/]+)\/output$/.exec(path);
-    if (!output) return Response.json({ stopped: true, stopping: true });
     if (failing) return Response.json({ error: "busy" }, { status: 503 });
+    if (!output) return Response.json({ stopped: true, stopping: true });
     const found = outputs[output[1]!];
     return found ? Response.json({ state: "running", ...found }) : Response.json({ error: "gone" }, { status: 404 });
   });
@@ -207,6 +208,20 @@ describe("what a chat started that still runs", () => {
     expect(asked).toEqual([{ method: "POST", path: "/api/threads/chat/commands/j2/stop" }]);
   });
 
+  it("says so when a command could not be stopped, and offers Stop again", async () => {
+    show(fleet([], JOBS));
+    openPill("commands");
+    failing = true;
+    click(named("Stop test watch"));
+    await vi.waitFor(() => expect(sent).toContainEqual({ type: "error", message: expect.any(String), threadId: "chat" }));
+    failing = false;
+    asked.length = 0;
+    await vi.waitFor(() => {
+      click(named("Stop test watch"));
+      expect(asked).toContainEqual({ method: "POST", path: "/api/threads/chat/commands/j2/stop" });
+    });
+  });
+
   it("opens a command's output under its row and keeps reading it while it is open", async () => {
     outputs.j2 = { text: "1 passed\n", truncated: false };
     show(fleet([], JOBS));
@@ -229,7 +244,7 @@ describe("what a chat started that still runs", () => {
     outputs.j1 = { text: "installed\n", truncated: false, state: "done" };
     const shell = document.body.appendChild(document.createElement("div"));
     const again = createRoot(shell);
-    const draw = (shown: boolean) => flushSync(() => again.render(shown ? createElement(CommandsTab, { threadId: "chat", commands: [JOBS[0]!], read: new Map([["j1", "done" as const]]), onRead: () => {}, now: 5 }) : null));
+    const draw = (shown: boolean) => flushSync(() => again.render(shown ? createElement(BotEditorStore, { value: storeOf(initialState), children: createElement(CommandsTab, { threadId: "chat", commands: [JOBS[0]!], read: new Map([["j1", "done" as const]]), onRead: () => {}, now: 5 }) }) : null));
     const unfold = () => click(shell.querySelector("[data-fold-show]"));
     draw(true);
     unfold();
@@ -256,6 +271,21 @@ describe("what a chat started that still runs", () => {
     outputs.j2 = { text: "1 passed\n", truncated: false };
     click(row.querySelector("[role=alert] + button"));
     await vi.waitFor(() => expect(row.textContent).toContain("1 passed"));
+  });
+
+  it("keeps the output it has when a later read fails, says so, and offers Try again", async () => {
+    outputs.j2 = { text: "1 passed\n", truncated: false };
+    show(fleet([], JOBS));
+    openPill("commands");
+    const row = host.querySelector('[data-started-command="j2"]')!;
+    click(row.querySelector("button"));
+    await vi.waitFor(() => expect(row.textContent).toContain("1 passed"));
+    failing = true;
+    await vi.waitFor(() => expect(row.querySelector("[role=alert]")).not.toBeNull(), { timeout: 5000 });
+    expect(row.textContent).toContain("1 passed");
+    failing = false;
+    click(row.querySelector("[role=alert] + button"));
+    await vi.waitFor(() => expect(row.querySelector("[role=alert]")).toBeNull());
   });
 
   it("says so when a command has printed nothing yet, and when its output is gone", async () => {

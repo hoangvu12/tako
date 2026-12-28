@@ -5,7 +5,7 @@ import { FILE_MAX_BYTES } from "@/lib/composer-attachments";
 import type { AttachNotice } from "@/lib/intake-files";
 import { t } from "@/lib/i18n";
 import { nativeAttach, onAttachToComposer, PickProblem } from "@/lib/native-attach";
-import { CARD_ACTION, ChatErrorCard } from "@/components/organisms/chat/ChatErrorBanner";
+import { Notice } from "@/components/molecules/Notice";
 import { PHONE_LAYOUT, TOUCH_ONLY, useMediaQuery } from "@/lib/use-media-query";
 
 const TOUCH_ATTACH = `${PHONE_LAYOUT}, ${TOUCH_ONLY}`;
@@ -22,16 +22,15 @@ export function useComposerFilePickers(onPick: (files: ArrayLike<File> | null) =
   const photos = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
   const touch = useMediaQuery(TOUCH_ATTACH);
-  const [problem, setProblem] = useState<PickProblem | null>(null);
-  const pickNative = (pick: () => Promise<File[]>) => () => {
+  const [problem, setProblem] = useState<{ cause: PickProblem; pickAgain: () => void } | null>(null);
+  const pickNative = (pick: () => Promise<File[]>) => {
     setProblem(null);
-    void pick().then(onPick, (error: unknown) => {
-      if (!(error instanceof PickProblem)) return;
-      if (error.files.length) onPick(error.files);
-      setProblem(error);
+    void pick().then(onPick, (cause: unknown) => {
+      if (!(cause instanceof PickProblem)) return;
+      if (cause.files.length) onPick(cause.files);
+      setProblem({ cause, pickAgain: () => pickNative(pick) });
     });
   };
-  const pickPhotos = native ? pickNative(() => native.photos()) : () => photos.current?.click();
   const picker = (ref: RefObject<HTMLInputElement | null>, props: InputHTMLAttributes<HTMLInputElement>) => (
     <input
       ref={ref}
@@ -50,46 +49,40 @@ export function useComposerFilePickers(onPick: (files: ArrayLike<File> | null) =
       {touch && picker(photos, { multiple: true, accept: "image/*,video/*" })}
       {touch && picker(camera, { accept: "image/*", capture: "environment" })}
     </>,
-    files: native ? () => void native.files().then(onPick, () => {}) : () => files.current?.click(),
+    files: native ? () => pickNative(() => native.files()) : () => files.current?.click(),
     choices: touch ? {
-      photos: pickPhotos,
-      camera: native?.camera ? pickNative(() => native.camera!()) : () => camera.current?.click(),
+      photos: native ? () => pickNative(() => native.photos()) : () => photos.current?.click(),
+      camera: native?.camera ? () => pickNative(() => native.camera!()) : () => camera.current?.click(),
     } satisfies AttachChoices : undefined,
     problem,
     dismissProblem: () => setProblem(null),
-    pickPhotosAgain: pickPhotos,
   };
 }
 
-export function PickProblemCard({ pickers }: { pickers: Pick<ReturnType<typeof useComposerFilePickers>, "problem" | "dismissProblem" | "pickPhotosAgain"> }) {
-  const { problem } = pickers;
+export function PickProblemCard({ pickers: { problem, dismissProblem } }: { pickers: Pick<ReturnType<typeof useComposerFilePickers>, "problem" | "dismissProblem"> }) {
   if (!problem) return null;
-  const tooLarge = problem.tooLarge.length > 0;
+  const { cause, pickAgain } = problem, tooLarge = cause.tooLarge.length > 0;
   return (
     <div className="pointer-events-auto mb-2 w-full">
-      <ChatErrorCard tone="warning" title={t(tooLarge ? "composer.attach.pickTooLargeTitle" : "composer.attach.pickFailedTitle")}
-        onDismiss={pickers.dismissProblem}
-        actions={<button type="button" className={CARD_ACTION} onClick={pickers.pickPhotosAgain}>
-          {t(tooLarge ? "composer.attach.pickAgain" : "common.tryAgain")}
-        </button>}>
-        <p dir="auto" className="text-ink-secondary">
-          {tooLarge
-            ? t("composer.attach.tooLarge", { name: problem.tooLarge.join(", "), mb: FILE_MAX_BYTES / (1024 * 1024) })
-            : t("composer.attach.pickFailedBody")}
-        </p>
-      </ChatErrorCard>
+      <Notice tone="danger" title={t(tooLarge ? "composer.attach.pickTooLargeTitle" : "composer.attach.pickFailedTitle")}
+        onDismiss={dismissProblem}
+        actions={[{ label: t(tooLarge ? "composer.attach.pickAgain" : "common.tryAgain"), onClick: pickAgain }]}>
+        {tooLarge
+          ? t("composer.attach.tooLarge", { name: cause.tooLarge.join(", "), mb: FILE_MAX_BYTES / (1024 * 1024) })
+          : t("composer.attach.pickFailedBody")}
+      </Notice>
     </div>
   );
 }
 
 export function AttachNoticeCard({ notice, onDismiss, onPick }: { notice: AttachNotice; onDismiss: () => void; onPick: () => void }) {
-  const problem = notice.tone === "warning";
+  const problem = notice.tone === "danger";
   return (
     <div className="pointer-events-auto mb-2 w-full" data-attach-notice={notice.tone}>
-      <ChatErrorCard tone={notice.tone} title={t(problem ? "composer.attach.noticeTitle" : "composer.attach.noticeInfoTitle")} onDismiss={onDismiss}
-        actions={problem ? <button type="button" className={CARD_ACTION} onClick={onPick}>{t("composer.attach.chooseFiles")}</button> : undefined}>
-        <p dir="auto" className="text-ink-secondary">{notice.text}</p>
-      </ChatErrorCard>
+      <Notice tone={notice.tone} title={t(problem ? "composer.attach.noticeTitle" : "composer.attach.noticeInfoTitle")} onDismiss={onDismiss}
+        actions={problem ? [{ label: t("composer.attach.chooseFiles"), onClick: onPick }] : []}>
+        {notice.text}
+      </Notice>
     </div>
   );
 }

@@ -24,12 +24,12 @@ A new part, look or size goes on that page.
 
 | Part | For | Looks | Sizes |
 |---|---|---|---|
-| `Button` | An action in words; `busy` shows a spinner, and with `busyLabel` a word ("Saving…") when the wait is worth naming. `opensOutside` ends it in the arrow that says the page opens outside Tako. `joinsMenu` is for one that ends in a menu's arrow (`MenuArrow`); `later` keeps the arrow's room where a menu may still come | `primary` (one per view), `secondary`, `quiet`, `danger` | `row` 28, `window` 32 and 48 in a phone drawer, `card` 36; `page` 44, the one next step of a whole phone page |
+| `Button` | An action in words; `busy` shows a spinner, and with `busyLabel` a word ("Saving…") when the wait is worth naming. `opensOutside` ends it in the arrow that says the page opens outside Tako. `joinsMenu` is for one that ends in a menu's arrow (`MenuArrow`); `later` keeps the arrow's room where a menu may still come | `primary` (one per view), `secondary`, `quiet`, `danger` | `tight` 24 (36 on touch), in a line of words; `row` 28; `lines`, as `row` for words that may need two lines on a phone; `window` 32 and 48 in a phone drawer, `card` 36; `page` 44, the one next step of a whole phone page |
 | `MenuArrow` | The arrow beside a `Button` with `joinsMenu`: other ways to do the same thing. `label` names them | `primary` | `card` 36 |
 | `ButtonLink` | The same look on a link: a page to open, a file to save, a number to call | as `Button` | as `Button` |
 | `ButtonMark` | Only the drawn button, in a whole row that is pressed | as `Button` | as `Button` |
 | `PickerPill` | The button that shows what is picked and opens a list to pick another; `mark` stands before the words | | one |
-| `IconButton` | An action with an icon; `label` names it. In a bar marked `data-raised` an open one is lighter | `quiet`, `filled`, `floating`, `primary`, `danger` | `tight` 24, `row` 28, `window` 32, `card` 36, `large` 40, `day` 32 and 36 on touch; `square` in rows and strips |
+| `IconButton` | An action with an icon; `label` names it. In a bar marked `data-raised` an open one is lighter | `quiet`, `filled`, `muted` (filled, but grey until pointed at: the message box's plus and microphone), `floating`, `primary`, `danger`; `bot`, in the colours `botButtonStyle` puts on it or on a part around it | `tight` 24, `row` 28, `window` 32, `card` 36, `large` 40, `day` 32 and 36 on touch; `square` in rows and strips |
 | `IconLink` | The same look on a link with only an icon: a file to save, a page to open; `label` names it | as `IconButton` | as `IconButton` |
 | `TextButton` | A small action inside text | `quiet`, `accent`, `danger` | `small` 12, `label` 13, `inline` as the words around it |
 | `TextLink` | A link inside text, underlined: a page that opens in the browser | | the words around it |
@@ -69,6 +69,7 @@ In `molecules/`. Each opens above everything else on the page, stays inside the 
 | `TimePicker` | A time of day, one every `step` minutes from `min` to `max`; it opens near now |
 | `WeekdayPicker` | Any of the seven days |
 | `Popover` | A small card at a button, with anything in it |
+| `Notice` | A message that stays where it is about: with a `title` and more to say a card, otherwise a line, all lines of one height. `tone`: `info`; `reached`, for a limit; `danger`, which a screen reader says at once. The last two have a red mark. `icon` or `isWorking` in place of the usual mark, up to two `actions`, `details` to copy, `onDismiss` for a cross |
 | `FoldingList`, `FoldingRow` | A list to pick from whose rows can open to rows of their own; `landsOn` is the row that takes the focus |
 | `say`, `sayWithUndo` | A passing message; one of the same `kind` replaces the last. `<Toast>` shows one for as long as a part is on the page |
 | `title=` | Hover text, on any element |

@@ -3,7 +3,7 @@ import { t } from "@/lib/i18n";
 import { compactThread, useResendNotice } from "@/lib/thread-compaction";
 import { formatTokens } from "@/lib/usage";
 import { useStore, type Task } from "@/state/store";
-import { CARD_ACTION, ChatErrorCard } from "@/components/organisms/chat/ChatErrorBanner";
+import { Notice } from "@/components/molecules/Notice";
 
 export function ComposerResendNotice({ botId, task, busy, draftId }: { botId: string; task: Task; busy: boolean; draftId: string }) {
   const { state, dispatch } = useStore();
@@ -15,8 +15,8 @@ export function ComposerResendNotice({ botId, task, busy, draftId }: { botId: st
   if (!notice) return null;
   return (
     <div className="pointer-events-auto mb-2 w-full" data-resend-notice="">
-      <ChatErrorCard tone="info" title={t("composer.resend.title", { tokens: formatTokens(notice.tokens) })} onDismiss={notice.dismiss}
-        actions={<button type="button" className={CARD_ACTION} onClick={() => compactThread(botId, task.threadId, "", dispatch)}>{t("chat.compact.menu")}</button>} />
+      <Notice title={t("composer.resend.title", { tokens: formatTokens(notice.tokens) })} onDismiss={notice.dismiss}
+        actions={[{ label: t("chat.compact.menu"), onClick: () => compactThread(botId, task.threadId, "", dispatch) }]} />
     </div>
   );
 }

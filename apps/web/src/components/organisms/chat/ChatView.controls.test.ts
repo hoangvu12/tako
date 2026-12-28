@@ -191,9 +191,9 @@ describe("thread control placement", () => {
       { id: "digest", role: "bot", kind: "digest", at: T0 + 3, text: "no tool activity" },
     ];
     const render = () => renderToStaticMarkup(createElement(ChatView, { bot: { ...bot, busy: false, messages } }));
-    expect(render()).toContain("Try again</button>");
+    expect(render()).toContain(">Try again<");
     messages.push({ id: "next", role: "user", kind: "text", at: T0 + 4, text: "A different request" });
-    expect(render()).not.toContain("Try again</button>");
+    expect(render()).not.toContain(">Try again<");
   });
   it("keeps Retry on a failed turn after hanging up, when the call's record is the last row", () => {
     const T0 = Date.now();
@@ -206,10 +206,10 @@ describe("thread control placement", () => {
       },
     ];
     const render = () => renderToStaticMarkup(createElement(ChatView, { bot: { ...bot, busy: false, messages } }));
-    expect(render()).toContain("Try again</button>");
+    expect(render()).toContain(">Try again<");
     expect(render()).toContain('data-testid="call-record"');
     messages.push({ id: "next", role: "user", kind: "text", at: T0 + 4, text: "A different request" });
-    expect(render()).not.toContain("Try again</button>");
+    expect(render()).not.toContain(">Try again<");
   });
   it.each([false, true])("keeps recovery visible and outside tool folds when tool calls are %s", (showToolCalls) => {
     fixture.showToolCalls = showToolCalls;
@@ -224,7 +224,7 @@ describe("thread control placement", () => {
     try {
       const markup = renderToStaticMarkup(createElement(ChatView, { bot: { ...bot, busy: false, messages } }));
       expect(markup).toMatch(/data-line-of="recovery"[^>]*data-event-line=""/);
-      expect(markup).not.toContain("data-chat-error");
+      expect(markup).not.toContain("data-notice-tone");
       expect(markup).toContain(explanation);
       expect(markup).not.toContain(`recovery: ${explanation}`);
       expect(markup.match(/automatic recovery:/g)).toHaveLength(1);

@@ -1,25 +1,11 @@
-import type { Bot, Message } from "@/state/store";
+import type { Message } from "@/state/store";
 import { isQuestionCard } from "@/lib/question-card";
 import { t } from "@/lib/i18n";
 import { followUpKeyGlyphs } from "@/lib/follow-up";
 import type { SendKey } from "@/lib/send-key";
 import type { FollowUpDefault } from "../../../../../../packages/shared/follow-up";
-import type { CSSProperties } from "react";
-import { BOT_BUTTON, botButtonStyle, botButtonTone, type BotButton } from "@/lib/bot-button";
-import { cn } from "@/lib/cn";
-import { GROK_BOT_FILLS } from "@/lib/user-bubble-tone";
 
 export const SIMPLE_COMPOSER = "composer-pill flex flex-col justify-end bg-composer px-[9px] pt-[7px] pb-[9px] inset-ring-[0.5px] inset-ring-ink/[0.12] hover:inset-ring-ink/[0.24] focus-within:inset-ring-ink/[0.24] data-[drag-over]:inset-ring-accent shadow-(--composer-shadow)";
-
-export const SIMPLE_CONTROL = "composer-press size-7 rounded-full bg-fill inset-ring-[0.5px] inset-ring-ink/[0.08] text-ink/[0.56] hover:bg-fill-hover hover:text-ink";
-
-export function slotColors(color: Bot["color"] | undefined): { fill: string; ink: string; button: BotButton; vars?: CSSProperties } {
-  const own = color ?? "green";
-  const tone = botButtonTone(own);
-  const grok = GROK_BOT_FILLS[own];
-  const vars = grok ? { "--grok-cta-fill": grok.button, "--grok-cta-hover": grok.hover } as CSSProperties : undefined;
-  return { fill: grok ? `var(--grok-cta, ${tone.fill})` : tone.fill, ink: tone.ink, button: { className: cn(BOT_BUTTON, grok && "grok-cta"), style: { ...botButtonStyle(own), ...vars } }, vars };
-}
 
 export function composerPlaceholder({ approval, attaching, attached = false, listening, transcribing = false, replying, busy, goal, botName, invitation, setupHint, question = false, shortHint = false }: {
   question?: boolean;

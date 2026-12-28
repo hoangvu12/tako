@@ -1,15 +1,13 @@
 import { useState } from "react";
 
 import { cn } from "@/lib/cn";
-import { t } from "@/lib/i18n";
+import { activeLocale, t } from "@/lib/i18n";
 import { upperFirst } from "@/lib/lower-first";
 import { reportsUsage, rowShare, usageRows, windowLabel, type EngineLimit } from "@/lib/limit-resets";
 import { shownShare, useUsageDisplay } from "@/lib/usage-display";
 import { useEngineLimits } from "@/state/server-data/usage-limits";
 import { NEAR_LIMIT_PERCENT } from "../../../../../../packages/shared/limit-reset";
-import { IconButton } from "@/components/atoms/IconButton";
-import { Button } from "@/components/atoms/Button";
-import { Icon } from "@/components/atoms/icons/Icon";
+import { Notice } from "@/components/molecules/Notice";
 import { useRelativeNow } from "@/components/organisms/sidebar/SidebarThreadRow";
 
 const MINUTE = 60_000;
@@ -18,7 +16,7 @@ const DAY = 24 * HOUR;
 
 function relative(at: number, now: number): string {
   const left = Math.max(0, at - now);
-  const format = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+  const format = new Intl.RelativeTimeFormat(activeLocale(), { numeric: "auto" });
   const when = left >= DAY ? format.format(Math.round(left / DAY), "day")
     : left >= HOUR ? format.format(Math.round(left / HOUR), "hour")
       : format.format(Math.max(1, Math.round(left / MINUTE)), "minute");
@@ -85,20 +83,14 @@ export function UsageBanner({ engine, onSeeUsage }: { engine: string | undefined
   const out = limit.blocked || used >= 100;
   const reset = limit.resetsAt !== null && limit.resetsAt > now ? resetsIn(limit.resetsAt, now) : null;
   return (
-    <div role="status" data-usage-banner={out ? "danger" : "warning"}
-      className={cn("flex items-center gap-2.5 rounded-window py-2 pe-2 ps-3 backdrop-blur-md", out ? "bg-[color-mix(in_srgb,color-mix(in_srgb,var(--color-danger)_7%,var(--color-app))_85%,transparent)]" : "bg-[color-mix(in_srgb,color-mix(in_srgb,var(--color-ink)_4%,var(--color-app))_85%,transparent)]")}>
-      <Icon name="gauge" size={16} className={out ? "text-danger" : "text-ink-secondary"} />
-      <div className="min-w-0 flex-1">
-        <div className="text-label tracking-[-0.08px] text-ink">
+    <div data-usage-banner={out ? "danger" : "warning"} className="mb-2">
+      <Notice tone={out ? "reached" : "info"} icon="gauge" dismissLabel={t("nativeUsage.banner.dismiss")} onDismiss={() => { dismissed.add(dismissKey(limit)); setHidden((count) => count + 1); }}
+        actions={[{ label: t("nativeUsage.banner.see"), onClick: onSeeUsage }]}>
+        <span className="text-ink">
           {out ? t("nativeUsage.banner.out", { engine: limit.name })
             : t(display === "left" ? "nativeUsage.banner.nearLeft" : "nativeUsage.banner.near", { engine: limit.name, percent: shownShare(used, display) })}
-        </div>
-        {reset && <div className="text-label tracking-[-0.08px] text-ink-secondary">{reset}</div>}
-      </div>
-      <Button size="row" data-usage-see="" onClick={onSeeUsage}>{t("nativeUsage.banner.see")}</Button>
-      <IconButton size="tight" label={t("nativeUsage.banner.dismiss")} onClick={() => { dismissed.add(dismissKey(limit)); setHidden((count) => count + 1); }}>
-        <Icon name="close" size={12} />
-      </IconButton>
+        </span>{reset && <span className="text-ink-secondary">{` ${reset}`}</span>}
+      </Notice>
     </div>
   );
 }

@@ -52,7 +52,7 @@ const press = (label: string, within?: ParentNode) => {
 const said = () => host.querySelector("[role=status]")!;
 
 function CallButtonOfTheMessageBox({ bot }: { bot: Bot }) {
-  return createElement(BoxCallButton, { bot, fill: "#000000", ink: "#ffffff", plain: false, onCall: useOnCall() === bot.id });
+  return createElement(BoxCallButton, { bot, isPhoneLayout: false, onCall: useOnCall() === bot.id });
 }
 
 const storeOf = (open: Bot, liveCall: LiveCallState | null = null, sideOpen = false) => ({ state: { ...initialState, bots: [ada, bea], selectedId: open.id, liveCall, rightSide: sideOpen ? reduceRightSide(emptyRightSide, { type: "showSide" }, open.id) : emptyRightSide }, dispatch, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} });

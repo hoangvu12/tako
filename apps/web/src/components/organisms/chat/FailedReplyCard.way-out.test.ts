@@ -102,18 +102,20 @@ describe("Update key", () => {
 });
 
 describe("the card says what really stopped the reply", () => {
-  const text = () => document.querySelector("[data-chat-error]")?.textContent ?? "";
+  const text = () => document.querySelector("[data-notice-tone]")?.textContent ?? "";
 
   it("a turn a restart cut says so, and Try again warns before it can repeat what already ran", async () => {
     const onRetry = vi.fn();
     const buttons = await show(failed("Interrupted by another Tako restart after resuming once; not resumed again. Some of its steps may already have taken effect."), onRetry);
     expect(text()).toContain("Tako restarted while this was running");
     expect(labels(buttons)).toEqual(["Try again"]);
+    buttons[0]!.focus();
     await act(async () => buttons[0]!.click());
     expect(onRetry).not.toHaveBeenCalled();
     expect(text()).toContain("could happen twice");
-    const confirm = [...document.querySelectorAll<HTMLButtonElement>("[data-chat-error] button:not([aria-label])")];
+    const confirm = [...document.querySelectorAll<HTMLButtonElement>("[data-notice-tone] button:not([aria-label])")];
     expect(labels(confirm)).toEqual(["Try again anyway", "Don't retry"]);
+    expect(document.activeElement, "a second Enter does not confirm it").not.toBe(confirm[0]);
     await act(async () => confirm[0]!.click());
     expect(onRetry).toHaveBeenCalledOnce();
   });
@@ -128,7 +130,7 @@ describe("a notice that asks for an AI", () => {
   it("is the card above the composer, short, with Sign in that opens the connect flow", async () => {
     const notice: Message = { id: "paused", role: "bot", kind: "activity", at: T0 + 2, tool: { name: "notice: Routines are paused. Sign in to your AI to turn them back on.", ok: true, signIn: true } };
     const buttons = await show(notice);
-    expect(document.querySelector("[data-chat-error]")!.textContent).toContain("Routines are paused. Sign in to your AI to turn them back on.");
+    expect(document.querySelector("[data-notice-tone]")!.textContent).toContain("Routines are paused. Sign in to your AI to turn them back on.");
     expect(labels(buttons)).toEqual(["Sign in"]);
     await act(async () => { buttons[0]!.click(); });
     expect(fixture.dispatch, "the connect flow, not Settings").not.toHaveBeenCalled();
@@ -142,7 +144,7 @@ it("offers to continue again when the same open chat hits a later limit", async 
   const buttons = await show(limited(Date.now() + 3_600_000));
   expect(labels(buttons)[0]).toMatch(/^Continue at /);
   await act(async () => { buttons[0]!.click(); });
-  const now = () => labels([...document.querySelectorAll<HTMLButtonElement>("[data-chat-error] button:not([aria-label])")]);
+  const now = () => labels([...document.querySelectorAll<HTMLButtonElement>("[data-notice-tone] button:not([aria-label])")]);
   await vi.waitFor(async () => { await act(async () => {}); expect(now().join()).not.toContain("Continue at"); });
   await rerender(createElement(FailedReplyCard, { rows: trailingRows([ask, limited(Date.now() + 7_200_000)]), botId: "echo", threadId: "main" }));
   expect(now().join()).toContain("Continue at");

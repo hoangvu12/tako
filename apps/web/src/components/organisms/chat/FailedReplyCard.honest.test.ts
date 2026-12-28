@@ -33,7 +33,7 @@ async function show(cause: string, reason: FailedReplyReason | undefined, onRetr
   const failed: Message = { id: `failed-${++seq}`, role: "bot", kind: "activity", at: T0 + 2,
     tool: { name: `error: ${cause}`, ok: false, ...(reason ? { reason } : {}) } };
   await showFailedReply([ask, failed], { onRetry });
-  const card = document.querySelector("[data-chat-error]");
+  const card = document.querySelector("[data-notice-tone]");
   return {
     card,
     title: card?.querySelector(".font-medium")?.textContent ?? "",

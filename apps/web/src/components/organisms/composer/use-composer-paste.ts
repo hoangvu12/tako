@@ -4,7 +4,7 @@ import { useThreadRefs } from "@/components/organisms/chat/ThreadRefs";
 import { looksLikeNotes } from "@/lib/assistant-notes";
 import { attachedPaste, clipboardHasImages, clipboardImageFiles, imageBytesLeft, imageSentAsFile, imageSlotsLeft, isImageFile, isLongPaste, pasteAttachment, pastedTextFile } from "@/lib/composer-attachments";
 import { t } from "@/lib/i18n";
-import { attachNotice, imagesAsFilesNotice, imagesThatFit, uploadFailure } from "@/lib/intake-files";
+import { attachNotice, imageLimitNotice, imagesAsFilesNotice, imagesThatFit, uploadFailure } from "@/lib/intake-files";
 import { threadTokenFromPaste, threadTokenSpacing } from "@/lib/thread-refs";
 import { useStore } from "@/state/store";
 import type { ComposerField } from "./use-composer-field";
@@ -26,9 +26,9 @@ export function useComposerPaste({ field, files, threadId, botId, takesImages }:
     if (!takesImages) return sayError(t("composer.error.noImages"));
     if (!images.length) return sayError(t("composer.error.clipboardImage"));
     const leftOut: string[] = [], attached = files.attached();
-    const kept = imagesThatFit(images, imageSlotsLeft(attached), (notice) => leftOut.push(notice), imageBytesLeft(attached));
+    const kept = imagesThatFit(images, imageSlotsLeft(attached), (names) => leftOut.push(...names), imageBytesLeft(attached));
     const asFiles = kept.filter(imageSentAsFile);
-    files.setNotice(attachNotice(leftOut, asFiles.length ? [imagesAsFilesNotice(asFiles.map((file) => file.name))] : []));
+    files.setNotice(attachNotice(() => leftOut.length ? [imageLimitNotice(leftOut)] : [], () => asFiles.length ? [imagesAsFilesNotice(asFiles.map((file) => file.name))] : []));
     void files.whilePending(async () => {
       const uploads = await Promise.allSettled(kept.map((file) => imageSentAsFile(file) ? files.uploadFile(file) : files.uploadImage(file)));
       uploads.forEach((upload, index) => { if (upload.status === "rejected") sayError(uploadFailure(kept[index]!.name, upload.reason)); });
@@ -56,7 +56,7 @@ export function useComposerPaste({ field, files, threadId, botId, takesImages }:
       field.caret.move(start);
     }
     const file = pastedTextFile(pasted);
-    if (file) void files.whilePending(async () => { await files.uploadFile(file); }).catch((error: unknown) => files.setNotice(attachNotice([uploadFailure(t("composer.pastedText"), error)])));
+    if (file) void files.whilePending(async () => { await files.uploadFile(file); }).catch((error: unknown) => files.setNotice(attachNotice(() => [uploadFailure(t("composer.pastedText"), error)])));
     else files.edit((all) => [...all, pasteAttachment(pasted)]);
     return true;
   };

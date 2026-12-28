@@ -27,9 +27,9 @@ export const ComposerNotices = memo(function ComposerNotices({ botId, threadId, 
   const clearError = useSteadyHandler(() => dispatch({ type: "error", message: null }));
   const seeUsage = useSteadyHandler(() => dispatch(openSettings("usage")));
   return (
-    <ComposerNoticeSlot>
+    <div className="px-4"><ComposerNoticeSlot>
       {showsUsage && (
-        <div className="pointer-events-auto px-5 pb-2 empty:hidden">
+        <div className="pointer-events-auto">
           <WeeklyLimitLine onSeeUsage={seeUsage} error={error} clearError={clearError} />
           <UsageBanner engine={engine} onSeeUsage={seeUsage} />
         </div>
@@ -37,7 +37,7 @@ export const ComposerNotices = memo(function ComposerNotices({ botId, threadId, 
       <div className="pointer-events-auto"><ChatNotice notice={notice} /></div>
       <div className="pointer-events-auto"><ChatErrorBanner message={error} botId={botId} onDismiss={clearError} /></div>
       <div className="pointer-events-auto">{showsSignIn && <OpenBotSignIn />}</div>
-    </ComposerNoticeSlot>
+    </ComposerNoticeSlot></div>
   );
 });
 

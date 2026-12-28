@@ -178,8 +178,8 @@ describe("what an attach leaves out", () => {
     Object.defineProperty(drop, "dataTransfer", { value: { types: ["Files"], files: [new File(["MZ"], "setup.exe", { type: "application/x-msdownload" })] } });
     window.dispatchEvent(drop);
     await settle();
-    const card = container.querySelector("[data-attach-notice=warning]");
-    expect(card?.querySelector("[data-chat-error]")?.getAttribute("role")).toBe("status");
+    const card = container.querySelector("[data-attach-notice=danger]");
+    expect(card?.querySelector("[data-notice-tone]")?.getAttribute("role")).toBe("alert");
     expect(card?.textContent).toContain("Couldn't attach everything");
     expect(card?.textContent).toContain("Unable to attach setup.exe.");
     expect([...card!.querySelectorAll("button")].map((button) => button.textContent || button.getAttribute("aria-label"))).toEqual(["Choose files", "Dismiss"]);
@@ -194,7 +194,7 @@ describe("what an attach leaves out", () => {
     Object.defineProperty(drop, "dataTransfer", { value: { types: ["Files"], files: [new File(["MZ"], "setup.exe", { type: "application/x-msdownload" })] } });
     window.dispatchEvent(drop);
     await settle();
-    expect(container.querySelector("[data-attach-notice=warning]")).not.toBeNull();
+    expect(container.querySelector("[data-attach-notice=danger]")).not.toBeNull();
     flushSync(() => restoreComposerDraft(`bot:${bot.id}:${bot.threadId}`, { text: "here it is", attachments: [] }));
     const box = container.querySelector("textarea")!;
     flushSync(() => box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
@@ -238,7 +238,7 @@ describe("notes pasted into a chat", () => {
     expect(card?.contains(box), "the card sits above the message box, not in it").toBe(false);
     const rest = (container.textContent ?? "").replace(card?.textContent ?? "", "");
     expect(rest, "no import words inside the message box").not.toMatch(/bringing|brought|notes/i);
-    expect([...container.querySelectorAll("[role=status]")].filter((node) => node !== card && node.textContent), "no status line in the box").toEqual([]);
+    expect([...container.querySelectorAll("[role=status]")].filter((node) => !card?.contains(node) && node.textContent), "no status line in the box").toEqual([]);
     expect(fixture.api).toHaveBeenCalledWith("/api/bots/atlas/import-note", expect.objectContaining({ body: JSON.stringify({ from: ["ChatGPT"], start: true }) }));
     expect(fixture.api).not.toHaveBeenCalledWith("/api/bots/juniper/import-note", expect.anything());
   });

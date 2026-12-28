@@ -41,7 +41,7 @@ describe("a signed-out AI reads signed out everywhere, from the workspace's own 
   it("the card's Sign in opens Connect an AI on that AI's card with nothing running, never a terminal step or Settings", async () => {
     fixture.instances = [copilot(false)];
     await showFailedReply([ask, refused], { onRetry: vi.fn() });
-    const card = document.querySelector("[data-chat-error]")!;
+    const card = document.querySelector("[data-notice-tone]")!;
     expect(card.textContent).not.toMatch(/terminal|copilot login/i);
     const buttons = [...card.querySelectorAll<HTMLButtonElement>("button:not([aria-label])")];
     expect(buttons.map((button) => button.textContent)).toEqual(["Sign in", "Try again"]);
@@ -77,7 +77,7 @@ describe("a bot on the signed-out ChatGPT account while the other one is signed 
     fixture.bots = [{ id: "tako", name: "Tako", threadId: "main", modelSelection: selection } as Bot];
     const retry = vi.fn();
     await showFailedReply([ask, signedOut()], { onRetry: retry });
-    const signIn = [...document.querySelectorAll<HTMLButtonElement>("[data-chat-error] button")].find((button) => button.textContent === "Sign in")!;
+    const signIn = [...document.querySelectorAll<HTMLButtonElement>("[data-notice-tone] button")].find((button) => button.textContent === "Sign in")!;
     await act(async () => { signIn.click(); vi.runAllTimers(); });
     vi.useRealTimers();
     return retry;
@@ -112,7 +112,7 @@ describe("a failure for no named reason beside a sign-out notice", () => {
     const notice: Message = { id: "notice-401", role: "bot", kind: "activity", at: T0 + 3,
       tool: { name: "error: GitHub Copilot needs you to sign in again.", ok: false, setup: true } };
     await showFailedReply([], { rows: { failures: [failed], notices: [notice] }, onRetry: vi.fn() });
-    const card = document.querySelector("[data-chat-error]")!;
+    const card = document.querySelector("[data-notice-tone]")!;
     expect(card.textContent).not.toMatch(/couldn't finish this reply/);
     expect(card.textContent).toMatch(/isn't signed in/);
     expect([...card.querySelectorAll<HTMLButtonElement>("button:not([aria-label])")].map((button) => button.textContent)).toContain("Sign in");

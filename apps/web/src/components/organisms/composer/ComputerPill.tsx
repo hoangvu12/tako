@@ -4,6 +4,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useStore } from "@/state/store";
 import { Monitor } from "@/icons";
+import { Pressable } from "@/components/atoms/Pressable";
 import { StopSquare, useWorkInView } from "@/components/organisms/message-cards/ComputerCard";
 import { jumpRoom, PILL, PILL_PART } from "@/components/organisms/chat/StartedWork";
 import { ICON } from "@/components/organisms/chat/strip-rows";
@@ -39,12 +40,12 @@ export function ComputerPill({ work, onShow }: { work: ComputerAtWork; onShow: (
   useLayoutEffect(() => hideWordsWithoutRoom(pill.current!), []);
   return (
     <div ref={pill} data-computer-pill="" role="group" aria-label={title} className={PILL}>
-      <button type="button" aria-label={title} title={title} aria-expanded={isOpen} onClick={isOpen ? () => dispatch({ type: "closeSide" }) : opens?.open ?? onShow} className={cn(PILL_PART, "justify-center gap-1.5 px-2 font-medium")}>
+      <Pressable aria-label={title} title={title} aria-expanded={isOpen} onClick={isOpen ? () => dispatch({ type: "closeSide" }) : opens?.open ?? onShow} className={cn(PILL_PART, "justify-center gap-1.5 px-2 font-medium")}>
         <Monitor size={ICON} aria-hidden="true" className="shrink-0 text-ink-secondary" /><span data-pill-words="" dir="auto" className="max-w-[180px] truncate">{title}</span>
-      </button>
-      <button type="button" aria-label={t("chat.stop")} disabled={isStopping} onClick={work.stop} className={cn(PILL_PART, "justify-center gap-1.5 px-2 text-ink-secondary hover:text-ink disabled:opacity-40")}>
+      </Pressable>
+      <Pressable aria-label={t("chat.stop")} disabled={isStopping} onClick={work.stop} className={cn(PILL_PART, "justify-center gap-1.5 px-2 text-ink-secondary hover:text-ink disabled:opacity-40")}>
         <StopSquare pulses={isStopping} /><span data-pill-words="">{t("chat.stop")}</span>
-      </button>
+      </Pressable>
     </div>
   );
 }

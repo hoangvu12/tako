@@ -8,6 +8,7 @@ import { openBot } from "@/state/thread-navigation";
 import { openBotSettingsPage } from "@/components/organisms/bot-panel/panel-link";
 import { appLogo } from "@/components/organisms/connect-apps/logos";
 import { BotAvatar } from "@/components/atoms/Avatar";
+import { Pressable } from "@/components/atoms/Pressable";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { ServiceTile } from "@/components/atoms/icons/ServiceIcon";
 import { TileStack } from "@/components/molecules/TileStack";
@@ -86,9 +87,9 @@ function Row({ line, behind, beside, data, onPress, leads = onPress }: RowProps 
     <div {...data} data-event-line="" data-line-tone={line.tone} aria-busy={line.ring || undefined} className={ROW}>
       <div className="flex max-w-full min-w-0 items-center justify-center gap-0.5">
         {press
-          ? <button type="button" title={leads ? line.words : undefined} onClick={press} data-thread-chip={line.opens?.kind === "thread" ? line.opens.threadId : undefined}
+          ? <Pressable title={leads ? line.words : undefined} onClick={press} data-thread-chip={line.opens?.kind === "thread" ? line.opens.threadId : undefined}
               {...(leads ? {} : { "aria-expanded": unfolded, "aria-controls": unfolded ? behindId : undefined })}
-              className={cn(LINE, tone, PRESSABLE, line.tone !== "failed" && "hover:text-ink")}>{body}</button>
+              className={cn(LINE, tone, PRESSABLE, line.tone !== "failed" && "hover:text-ink")}>{body}</Pressable>
           : <span title={line.words} className={cn(LINE, tone)}>{body}</span>}
         {beside}
       </div>

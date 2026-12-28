@@ -1,4 +1,3 @@
-// primary. Deny, Cancel and the quiet actions stay neutral.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, describe, expect, it, vi } from "vite-plus/test";
@@ -15,7 +14,6 @@ vi.mock("@/state/store", async (importOriginal) => ({
   useStore: () => ({ state: { computerControl: {} }, dispatch: fixture.dispatch }),
 }));
 
-const { BOT_BUTTON } = await import("@/lib/bot-button");
 const { t } = await import("@/lib/i18n");
 const { pendingApprovals, PendingApprovalActions } = await import("./PendingApproval");
 const { QuestionCard } = await import("./QuestionCard");
@@ -34,11 +32,9 @@ const classes = (tag: string) => (/class="([^"]*)"/.exec(tag)?.[1] ?? "").split(
 
 function expectInk(tag: string) {
   expect(classes(tag)).toContain("bg-primary");
-  expect(classes(tag)).not.toContain(BOT_BUTTON);
   expect(tag).not.toContain("--bot-button");
 }
 function expectPlain(tag: string) {
-  expect(classes(tag)).not.toContain(BOT_BUTTON);
   expect(tag).not.toContain("--bot-button");
 }
 

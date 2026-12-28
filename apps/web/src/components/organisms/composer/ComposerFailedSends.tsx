@@ -2,7 +2,7 @@
 import type { FailedComposerSend } from "@/lib/drafts";
 import { t } from "@/lib/i18n";
 import { changeMarkedPicture, useMarksNotSent } from "@/lib/unsent-marks";
-import { CARD_ACTION, ChatErrorCard } from "@/components/organisms/chat/ChatErrorBanner";
+import { Notice } from "@/components/molecules/Notice";
 
 export function ComposerFailedSends({ sends, onRetry, onEdit, onDismiss }: {
   sends: FailedComposerSend[];
@@ -12,13 +12,14 @@ export function ComposerFailedSends({ sends, onRetry, onEdit, onDismiss }: {
 }) {
   return sends.map((failed) => (
     <div key={failed.id} data-failed-send="" className="mb-2">
-      <ChatErrorCard
+      <Notice
+        tone="danger"
         title={<span className="block truncate">{t("composer.failed.notSent", { text: failed.text.trim() || t("composer.failed.attachment") })}</span>}
         onDismiss={() => onDismiss(failed)}
-        actions={<>
-          <button type="button" onClick={() => onRetry(failed)} className={CARD_ACTION}>{t("chat.retry")}</button>
-          <button type="button" data-failed-edit onClick={() => onEdit(failed)} className={CARD_ACTION}>{t("composer.failed.edit")}</button>
-        </>}
+        actions={[
+          { label: t("chat.retry"), onClick: () => onRetry(failed) },
+          { label: t("composer.failed.edit"), "data-failed-edit": "", onClick: () => onEdit(failed) },
+        ]}
       />
     </div>
   ));
@@ -27,12 +28,13 @@ export function ComposerFailedSends({ sends, onRetry, onEdit, onDismiss }: {
 export function ComposerMarksNotSent({ draftId }: { draftId: string }) {
   return useMarksNotSent(draftId).map(({ key, name }) => (
     <div key={key} data-failed-send="" className="mb-2">
-      <ChatErrorCard
+      <Notice
+        tone="danger"
         title={<span className="block truncate">{t("composer.failed.notSent", { text: name })}</span>}
         onDismiss={() => changeMarkedPicture(key, { notSent: null })}
       >
-        <span className="mt-0.5 block text-ink-secondary">{t("attach.markUp.notSent")}</span>
-      </ChatErrorCard>
+        {t("attach.markUp.notSent")}
+      </Notice>
     </div>
   ));
 }

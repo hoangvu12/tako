@@ -132,8 +132,7 @@ describe("QueuedComposerMessages", () => {
       }),
     );
 
-    expect(markup).toContain("Sending…");
-    expect(markup).toContain('disabled=""');
+    expect(markup).toMatch(/<button[^>]*aria-disabled="true"[^>]*>/);
   });
 
   it("renders nothing when the queue is empty", () => {

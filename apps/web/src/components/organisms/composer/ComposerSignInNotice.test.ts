@@ -49,7 +49,7 @@ describe("the sign-in notice above the composer", () => {
   it("says the bot's AI is signed out, with Sign in, once it refused a message of this chat", () => {
     const html = show(bot(refused()));
     expect(html).toContain("Claude isn&#x27;t signed in on this computer");
-    expect(html).toContain("Sign in</button>");
+    expect(html).toContain(">Sign in<");
     expect(html).toContain('role="status"');
   });
 
@@ -66,7 +66,7 @@ describe("the sign-in notice above the composer", () => {
 
   it("still shows when the only backup is signed out too", () => {
     fixture.instances = [engine("claude", "Claude", false), engine("codex", "Codex", false)];
-    expect(show(bot({ ...refused(), fallback: [{ instanceId: "codex", model: "gpt" }] }))).toContain("Sign in</button>");
+    expect(show(bot({ ...refused(), fallback: [{ instanceId: "codex", model: "gpt" }] }))).toContain(">Sign in<");
   });
 
   it("is said in the reader's language", () => {
@@ -83,7 +83,7 @@ describe("the free backup line above the composer", () => {
     fixture.instances = [engine("claude", "Claude", false), free()];
     const html = show(bot({ ...wrote, modelSelection: { instanceId: "opencode", model: "free" } }));
     expect(html).toContain("A free backup model from OpenCode is answering");
-    expect(html).toContain("Connect your AI</button>");
+    expect(html).toContain(">Connect your AI<");
     expect(show(bot({ messages: [], modelSelection: { instanceId: "opencode", model: "free" } }))).toBe("");
   });
 

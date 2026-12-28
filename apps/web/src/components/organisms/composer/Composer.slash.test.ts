@@ -72,8 +72,22 @@ describe("the / menu in the composer", () => {
     expect(skillsFailed).toBe(false);
     skillsFailed = true;
     fill("/sta");
-    expect(labels()).toEqual(["/standup"]);
+    expect(labels()).toEqual(["/standup", "Couldn't load your skills."]);
     skillsFailed = false;
+  });
+
+  it("takes Enter for trying again only once the person has moved to it", () => {
+    const press = (input: HTMLTextAreaElement, key: string) =>
+      flushSync(() => input.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
+    skillsFailed = true;
+    const input = fill("/nothing");
+    expect(labels()).toEqual(["Couldn't load your skills."]);
+    press(input, "Enter");
+    expect(skillsFailed).toBe(true);
+    const again = fill("/nothing");
+    press(again, "ArrowDown");
+    press(again, "Enter");
+    expect(skillsFailed).toBe(false);
   });
 
   it("offers the built-in commands and skills at the start of a message", () => {

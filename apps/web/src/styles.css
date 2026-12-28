@@ -35,17 +35,17 @@
 @custom-variant icon-tab (:where([data-tabs-named="none"], [data-tabs-named="front"] [data-side-tab]:not([data-front])) &);
 @custom-variant dock-pill-active (:where(.group\/dock):has(.composer-pill:is(:hover, :focus-within)) &);
 /* Small controls keep their look on a touch screen but take a press 44px across around their centre (WCAG 2.5.5): the
-   composer's round buttons, an attachment's remove and retry, and the copy and full-screen keys on code and tables.
+   remove and retry of an attachment, and the copy and full-screen keys on code and tables.
    Only a control not placed by a utility is made `relative`; base is the lowest layer, so `absolute` still wins. */
 @layer base {
   @media (hover: none), (pointer: coarse) {
-    :is([data-composer-actions] button, button[data-composer-plus], [data-composer-attachment] button, [data-code-plate] button, [data-table-card] button) {
+    :is([data-composer-attachment] button, [data-code-plate] button, [data-table-card] button) {
       position: relative;
     }
   }
 }
 @media (hover: none), (pointer: coarse) {
-  :is([data-composer-actions] button, button[data-composer-plus], [data-composer-attachment] button, [data-code-plate] button, [data-table-card] button)::after {
+  :is([data-composer-attachment] button, [data-code-plate] button, [data-table-card] button)::after {
     content: "";
     position: absolute;
     left: 50%;
@@ -270,26 +270,6 @@ a.link-pill:focus-visible {
 }
 :root:is([data-skin="daylight"], [data-skin="grok"]) .ui-button-primary:disabled {
   background: color-mix(in srgb, var(--color-ink) 15%, transparent);
-}
-
-/* A primary action that belongs to one bot wears that bot's flat bubble tone in every skin. Unlayered, like the
-   neutral pill above, so no utility repaints it. Its focus ring is the global one, 2px off the fill, so it reads on
-   any bot colour; a disabled one takes the same quiet colours as a disabled accent button. */
-.bot-button {
-  border-color: transparent;
-  background-color: var(--bot-button);
-  color: var(--bot-button-ink);
-}
-.bot-button:enabled:hover:where(:not(html[data-mobile-app] *)) {
-  background-color: var(--bot-button-hover);
-}
-.bot-button:enabled:active:where(:not(html[data-mobile-app] *)) {
-  background-color: var(--bot-button-pressed);
-}
-.bot-button:disabled {
-  background-color: var(--color-raised-hover);
-  color: var(--color-ink-secondary);
-  opacity: 1;
 }
 
 /* Shiki emits both palettes so cached blocks follow the nearest skin without
@@ -828,7 +808,8 @@ body {
 /* the tint shows only while someone moves with the keyboard (lib/focus-nav sets the flag on Tab or an arrow key):
    focus a dialog puts on its first button when it opens, or that a click or Enter leaves behind, draws nothing.
    Text fields keep the caret as their only cue. */
-:root[data-focus-nav] :focus-visible:not(:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="image"]), textarea, select, [contenteditable="true"], [role="textbox"])) {
+:root[data-focus-nav] :focus-visible:not(:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="image"]), textarea, select, [contenteditable="true"], [role="textbox"])),
+[data-shows-focus]:focus {
   background-image: linear-gradient(var(--focus-tint, color-mix(in srgb, var(--color-ink) 10%, transparent)) 0 0);
 }
 /* native checkboxes, radios, sliders, colour wells and file pickers paint no background, so their tint is a halo */

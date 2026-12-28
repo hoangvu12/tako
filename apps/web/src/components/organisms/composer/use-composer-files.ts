@@ -71,7 +71,7 @@ export function useComposerFiles({ field, threadId, botId, setAttachments, takes
     retry: (id: string) => {
       const failed = attached().find((attachment) => attachment.id === id);
       if (!failed || failed.kind === "paste") return;
-      void whilePending(() => retryPlacedUpload(draftId, failed, threadId)).catch((error: unknown) => setNotice(attachNotice([uploadFailure(failed.name, error)])));
+      void whilePending(() => retryPlacedUpload(draftId, failed, threadId)).catch((error: unknown) => setNotice(attachNotice(() => [uploadFailure(failed.name, error)])));
     },
     typeOut: (paste: PasteAttachment) => {
       const text = appendPastedText(field.read(), paste.text);

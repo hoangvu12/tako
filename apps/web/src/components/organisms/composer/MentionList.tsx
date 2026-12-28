@@ -39,7 +39,7 @@ function refRow({ id, name, ref }: { id: string; name: string; ref: RefChoice },
 }
 
 const retryRow = (): MentionRow => ({
-  id: "retry-files", name: t("documents.error.list"), description: t("common.tryAgain"),
+  id: "retry-files", name: t("documents.error.list"), description: t("common.tryAgain"), isRetry: true,
   icon: () => <span className="flex size-6 items-center justify-center text-ink-secondary"><RefreshCw size={14} aria-hidden="true" /></span>,
 });
 
@@ -74,7 +74,7 @@ export function MentionList({ keys, field, bot, threadId }: {
       ...mentionChoicesForQuery(others, asked).map(botRow),
       ...refs.choices.map((choice, index) => refRow(choice, refs.choices[index - 1]?.ref)),
     ];
-    return refs.filesFailed && !asked ? [...found, retryRow()] : found;
+    return refs.filesFailed ? [...found, retryRow()] : found;
   };
 
   const pick = (row: MentionRow) => {

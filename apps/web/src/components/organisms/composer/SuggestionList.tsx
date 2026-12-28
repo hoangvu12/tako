@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useImperativeHandle, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref } from "react";
+import { Pressable } from "@/components/atoms/Pressable";
 import { useMenuMotion, useRoomHeldFromFirstWait } from "@/components/molecules/MenuMotion";
 import { HEADING, LIST, popupRow } from "@/components/molecules/popup-look";
 import { cn } from "@/lib/cn";
@@ -11,6 +12,7 @@ export interface SuggestionRow {
   tag?: string;
   description?: string;
   kind?: string;
+  isRetry?: boolean;
 }
 
 export interface SuggestionKeys {
@@ -45,10 +47,11 @@ export function SuggestionList<Row extends SuggestionRow>({ keys, look, label, t
   const motion = useMenuMotion(open);
   const holdsRoom = useRoomHeldFromFirstWait(motion.shown, isWaiting) && (isWaiting || !isNarrowed);
   const shownFor = open ? trigger : null;
-  const [marked, setMarked] = useState({ shownFor, index: 0 });
-  if (marked.shownFor !== shownFor) setMarked({ shownFor, index: 0 });
+  const [marked, setMarked] = useState({ shownFor, index: 0, byPerson: false });
+  if (marked.shownFor !== shownFor) setMarked({ shownFor, index: 0, byPerson: false });
   const highlight = marked.shownFor === shownFor ? Math.max(0, Math.min(marked.index, rows.length - 1)) : 0;
-  const mark = (index: number) => { onMoved(); setMarked({ shownFor, index }); };
+  const isMarked = (row: Row, index: number) => index === highlight && (!row.isRetry || marked.byPerson);
+  const mark = (index: number) => { onMoved(); setMarked({ shownFor, index, byPerson: true }); };
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (open) list.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
@@ -61,7 +64,7 @@ export function SuggestionList<Row extends SuggestionRow>({ keys, look, label, t
       const row = rows[highlight]!;
       if (event.key === "ArrowDown") mark((highlight + 1) % rows.length);
       else if (event.key === "ArrowUp") mark((highlight - 1 + rows.length) % rows.length);
-      else if (event.key === "Tab" || (event.key === "Enter" && enterTakes(row))) onPick(row);
+      else if (isMarked(row, highlight) && (event.key === "Tab" || (event.key === "Enter" && enterTakes(row)))) onPick(row);
       else if (event.key === "Escape") onClose();
       else return false;
       event.preventDefault();
@@ -74,7 +77,7 @@ export function SuggestionList<Row extends SuggestionRow>({ keys, look, label, t
     const from = pointer.current;
     pointer.current = { x: event.clientX, y: event.clientY };
     const moved = from && (from.x !== event.clientX || from.y !== event.clientY);
-    if (moved && index !== highlight) mark(index);
+    if (moved && !isMarked(rows[index]!, index)) mark(index);
   };
 
   if (!motion.shown) return null;
@@ -87,17 +90,16 @@ export function SuggestionList<Row extends SuggestionRow>({ keys, look, label, t
         {rows.map((row, index) => (
           <Fragment key={row.id}>
             {row.heading && <div role="presentation" className={HEADING}>{row.heading}</div>}
-            <button
-              type="button"
+            <Pressable
               role="option"
-              aria-selected={index === highlight}
-              data-highlighted={index === highlight ? "" : undefined}
+              aria-selected={isMarked(row, index)}
+              data-highlighted={isMarked(row, index) ? "" : undefined}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => onPick(row)}
               onPointerMove={markWhenPointerReallyMoved(index)}
               className={popupRow(false)}
             >
-              <span className="shrink-0">{row.icon(index === highlight)}</span>
+              <span className="shrink-0">{row.icon(isMarked(row, index))}</span>
               <span className="min-w-0 flex-1">
                 <span className="flex min-w-0 items-center gap-2">
                   <span className="truncate text-body tracking-[0.01em] text-ink">{row.name}</span>
@@ -106,7 +108,7 @@ export function SuggestionList<Row extends SuggestionRow>({ keys, look, label, t
                 {row.description && <span dir="auto" className={cn("text-small text-ink-tertiary", fold)}>{row.description}</span>}
               </span>
               {row.kind && <span className="shrink-0 text-end text-small text-ink-tertiary">{row.kind}</span>}
-            </button>
+            </Pressable>
           </Fragment>
         ))}
       </div>

@@ -65,7 +65,7 @@ describe("the notes card above the message box", () => {
     await show();
     const offer = host.querySelector<HTMLElement>("[data-notes-offer]");
     expect(offer?.textContent).toBe("Found tako-notes.md from Tuesday. Bring it in?Bring it in");
-    expect(offer?.querySelector("[data-notes-dismiss]")?.getAttribute("aria-label")).toBe("Not this file");
+    expect(offer?.querySelector('button[aria-label="Not this file"]')).not.toBeNull();
     await show("atlas");
     expect(host.querySelector("[data-notes-offer]"), "only in the first bot's chat").toBeNull();
     await show();
@@ -81,7 +81,7 @@ describe("the notes card above the message box", () => {
     await show();
     expect(card()?.dataset.notesWaiting).toBe("");
     expect(card()?.textContent).toBe("Waiting for your notes. Paste or drop the file here.Copy the prompt");
-    expect(card()?.querySelector("[data-notes-stop]")?.getAttribute("aria-label")).toBe("Stop waiting");
+    expect(card()?.querySelector('button[aria-label="Stop waiting"]')).not.toBeNull();
     await show("atlas");
     expect(card(), "no waiting card in another bot's chat").toBeNull();
   });
@@ -140,7 +140,7 @@ describe("the notes card above the message box", () => {
     expect(card()?.textContent).toMatch(/^That's the prompt itself/);
     await act(async () => { vi.advanceTimersByTime(ARRIVAL_SHOWN_MS); });
     expect(card(), "a failure stays long enough to read").not.toBeNull();
-    await act(async () => (card()!.querySelector("[data-notes-dismiss]") as HTMLButtonElement).click());
+    await act(async () => (card()!.querySelector('button[aria-label="Dismiss"]') as HTMLButtonElement).click());
     expect(card()).toBeNull();
   });
 });

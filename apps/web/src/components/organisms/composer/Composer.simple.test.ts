@@ -46,11 +46,12 @@ const click = (element: Element | null) => {
   flushSync(() => (element as HTMLElement).click());
 };
 function expectBotButton(button: HTMLElement | null, color: Bot["color"]) {
-  const tone = botButtonTone(color);
-  expect(button?.style.getPropertyValue("--bot-button")).toBe(tone.fill);
-  expect(button?.style.getPropertyValue("--bot-button-ink")).toBe(tone.ink);
-  expect(button?.style.getPropertyValue("--bot-button-hover")).toBe(tone.hover);
-  expect(button?.style.getPropertyValue("--bot-button-pressed")).toBe(tone.pressed);
+  const tone = botButtonTone(color), row = button!.closest<HTMLElement>("[data-composer-row]")!.style;
+  expect(button!.dataset.buttonLook).toBe("bot");
+  expect(row.getPropertyValue("--bot-button")).toBe(tone.fill);
+  expect(row.getPropertyValue("--bot-button-ink")).toBe(tone.ink);
+  expect(row.getPropertyValue("--bot-button-hover")).toBe(tone.hover);
+  expect(row.getPropertyValue("--bot-button-pressed")).toBe(tone.pressed);
 }
 const sendButton = () => container.querySelector<HTMLButtonElement>('button[aria-label="Send message"]');
 const callButton = () => container.querySelector<HTMLButtonElement>('button[aria-label="Call Atlas"]');

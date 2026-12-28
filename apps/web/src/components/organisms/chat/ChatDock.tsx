@@ -7,6 +7,7 @@ import { t } from "@/lib/i18n";
 import type { useReplyDraft } from "@/lib/drafts";
 import type { Bot, Message, Task } from "@/state/store";
 import { useStoreRef } from "@/state/store-ref";
+import { useRedrawInANewLanguage } from "./chat-language";
 import { SubagentReadOnly } from "./ChildThreads";
 import { JumpToLatestButton } from "./JumpToLatestButton";
 import { StartedWorkPill } from "./StartedWork";
@@ -45,6 +46,7 @@ export function ChatDock({ dockRef, bot, profile, subagent, canWrite, besideTheC
 }
 
 export const PillsAboveComposer = memo(function PillsAboveComposer({ threadId, work, workRowId, atLatest, onJump }: { threadId: string; work: ComputerAtWork | null; workRowId: string | undefined; atLatest: boolean; onJump: () => void }) {
+  useRedrawInANewLanguage();
   const { dispatch } = useStoreRef();
   return (
     <StartedWorkPill

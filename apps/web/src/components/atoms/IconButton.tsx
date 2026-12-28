@@ -7,8 +7,10 @@ import { HALFWAY_TO_A_NEIGHBOUR, NOT_INTO_A_NEIGHBOUR } from "./touch-area";
 const LOOKS = {
   quiet: "text-ink-secondary ready:hover:bg-fill ready:hover:text-ink keyboard:text-ink ready:active:bg-fill-hover aria-expanded:bg-fill aria-expanded:text-ink aria-pressed:bg-fill aria-pressed:text-ink off:text-ink-off",
   filled: "bg-fill text-ink ready:hover:bg-fill-hover ready:active:bg-fill-pressed aria-expanded:bg-fill-hover aria-pressed:bg-fill-pressed off:text-ink-off",
+  muted: "bg-fill text-ink/56 ready:hover:bg-fill-hover ready:hover:text-ink keyboard:text-ink ready:active:bg-fill-pressed aria-expanded:bg-fill-hover aria-expanded:text-ink aria-pressed:bg-fill-pressed aria-pressed:text-ink off:text-ink-off",
   floating: "border-[0.5px] border-edge bg-composer text-ink ready:hover:bg-linear-to-b ready:hover:from-fill ready:hover:to-fill aria-expanded:bg-linear-to-b aria-expanded:from-fill aria-expanded:to-fill aria-pressed:bg-linear-to-b aria-pressed:from-fill-pressed aria-pressed:to-fill-pressed aria-pressed:ready:hover:from-fill-pressed aria-pressed:ready:hover:to-fill-pressed off:text-ink-off",
   primary: "[--focus-tint:var(--color-focus-on-primary)] bg-primary text-primary-ink ready:hover:bg-primary-hover off:bg-fill-pressed off:text-ink-off",
+  bot: "[--focus-tint:color-mix(in_srgb,var(--bot-button-ink)_30%,transparent)] bg-(--bot-button) text-(--bot-button-ink) ready:hover:bg-(--bot-button-hover) ready:active:bg-(--bot-button-pressed) off:bg-fill-pressed off:text-ink-off",
   danger: "bg-danger-fill text-danger-ink ready:hover:bg-danger-fill-hover off:bg-fill-pressed off:text-ink-off",
 } as const;
 

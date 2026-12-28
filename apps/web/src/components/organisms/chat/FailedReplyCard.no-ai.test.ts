@@ -35,7 +35,6 @@ const noReply: Message = {
 };
 
 let root: ReturnType<typeof createRoot> | null = null;
-// the owner's 75 s wait: the turn ended on the reply watchdog, with nothing that says the free backup was the cause
 const timedOut: Message = {
   id: "timed-out", role: "bot", kind: "activity", at: T0 + 2,
   tool: { name: "error: The reply timed out.", ok: false, reason: "timeout" },
@@ -46,12 +45,12 @@ const show = async (instances: InstanceInfo[], failed: Message = noReply) => {
   document.body.innerHTML = "";
   root = createRoot(document.body.appendChild(document.createElement("div")));
   await act(async () => { root!.render(createElement(FailedReplyCard, { rows: trailingRows([ask, failed]), botId: "echo", threadId: "main", onRetry: retry })); });
-  return document.querySelector("[data-chat-error]");
+  return document.querySelector("[data-notice-tone]");
 };
 const showAgain = async (instances: InstanceInfo[], failed: Message) => {
   fixture.instances = instances;
   await act(async () => { root!.render(createElement(FailedReplyCard, { rows: trailingRows([ask, failed]), botId: "echo", threadId: "main", onRetry: retry })); });
-  return document.querySelector("[data-chat-error]");
+  return document.querySelector("[data-notice-tone]");
 };
 const echo = fixture.bots[0]!;
 afterEach(async () => { await act(async () => root?.unmount()); root = null; fixture.sideData = "syncing"; fixture.bots = [echo]; });
@@ -64,7 +63,7 @@ describe("a first reply with no AI connected", () => {
     expect(card?.textContent).not.toContain("failed to respond");
     const buttons = [...card!.querySelectorAll<HTMLButtonElement>("button:not([aria-label])")];
     expect(buttons.map((button) => button.textContent)).toEqual(["Connect your AI", "Try again"]);
-    expect(buttons[1]!.className).toContain("bg-transparent");
+    expect(buttons.map((button) => button.dataset.buttonLook)).toEqual(["secondary", "quiet"]);
     await act(async () => buttons[1]!.click());
     expect(retry).toHaveBeenCalledOnce();
     await act(async () => buttons[0]!.click());

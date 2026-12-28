@@ -25,6 +25,7 @@ function commandRow(command: ComposerSlashCommand): CommandRow {
     name: command.label,
     description: command.description,
     tag: command.kind === "skill" ? t("composer.command.skillTag") : undefined,
+    isRetry: command.kind === "retry",
     icon: () => <span className="flex size-4 items-center justify-center text-ink-secondary"><Glyph size={16} aria-hidden="true" /></span>,
   };
 }
@@ -49,7 +50,7 @@ export function CommandList({ keys, field, bot, threadId, builtIn, onPicked }: {
     const atStart = slash.start === 0 ? builtIn : [];
     const found = slashMenuRows(atStart, skillSlashCommands(skills), slash.query, allSkillsAt === slash.start,
       () => ({ label: t("composer.commands.more"), description: t("composer.commands.moreHint") }));
-    if (failed && !slash.query) found.push({ kind: "retry", id: "retry", label: t("appSkills.loadFailed"), description: t("common.tryAgain") });
+    if (failed) found.push({ kind: "retry", id: "retry", label: t("appSkills.loadFailed"), description: t("common.tryAgain") });
     return found.map(commandRow);
   };
 

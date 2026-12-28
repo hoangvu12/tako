@@ -27,14 +27,6 @@
 .composer-press:active:not(:disabled) {
   transform: scale(0.98);
 }
-.composer-press[data-voice-mic] {
-  transition-property: filter, transform;
-  transition-duration: 100ms, 50ms;
-  transition-timing-function: ease, var(--tako-ease-sharp);
-}
-.composer-press[data-composer-send]:active:not(:disabled) {
-  transform: scale(0.96);
-}
 
 [data-glyph-swap] .composer-glyph {
   animation: composer-glyph-in 200ms var(--composer-glyph-ease);
@@ -97,7 +89,7 @@
     transition-duration: 120ms, 120ms, 150ms;
     transition-timing-function: ease;
   }
-  .composer-press:active:not(:disabled), .composer-press[data-composer-send]:active:not(:disabled) { transform: none; }
+  .composer-press:active:not(:disabled) { transform: none; }
   [data-glyph-swap] .composer-glyph { animation: composer-glyph-fade 200ms var(--composer-glyph-ease) !important; }
   [data-glyph-from-held] [data-voice-mic] { animation: composer-fill-in 200ms var(--composer-glyph-ease) !important; }
   .composer-pill[data-snap] { transition-duration: 0s, 120ms, 150ms; }
@@ -107,8 +99,7 @@
   transition-duration: 120ms, 120ms, 150ms;
   transition-timing-function: ease;
 }
-:root[data-reduced-motion="true"] .composer-press:active:not(:disabled),
-:root[data-reduced-motion="true"] .composer-press[data-composer-send]:active:not(:disabled) { transform: none; }
+:root[data-reduced-motion="true"] .composer-press:active:not(:disabled) { transform: none; }
 :root[data-reduced-motion="true"] [data-glyph-swap] .composer-glyph { animation-name: composer-glyph-fade; }
 :root[data-reduced-motion="true"] .composer-pill[data-snap] { transition-duration: 0s, 120ms, 150ms; }
 :root[data-reduced-motion="true"] .composer-glyph-out { animation-name: composer-glyph-fade-out; }

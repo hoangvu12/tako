@@ -9,7 +9,7 @@ import { freeFallback } from "../../../../../../packages/shared/ai-ranking";
 import { rowFailureKind } from "../../../../../../packages/shared/failure-plan";
 import { engineReady } from "@/components/organisms/engines/EngineLibrary";
 import { ConnectAiDialog } from "@/components/organisms/onboarding/ConnectAi";
-import { NOTICE_LINE } from "@/components/organisms/chat/ChatErrorBanner";
+import { Notice } from "@/components/molecules/Notice";
 import { useDesktopCapabilities } from "@/components/organisms/app-frame/DesktopCapabilities";
 
 export function aiRunsOnServer(capabilities: ReturnType<typeof useDesktopCapabilities>["capabilities"]): boolean {
@@ -31,15 +31,8 @@ export function ComposerSignInNotice({ bot }: { bot: Bot }) {
   const backup = !engine && bot.messages.some((message) => message.role === "user") ? freeBackupAnswering(bot, state.instances) : undefined;
   if (backup) {
     return (
-      <div className="w-full px-5" data-free-backup-notice="">
-        <div role="status" className={`mb-2 ${NOTICE_LINE} text-ink-secondary`}>
-          <span dir="auto" className="min-w-0">{t("composer.freeBackup", { engine: backup.displayName })}</span>
-          <span aria-hidden="true">·</span>
-          <button type="button" onClick={() => setConnecting(true)}
-            className="shrink-0 cursor-pointer rounded-sm font-medium text-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus">
-            {t("composer.freeBackup.connect")}
-          </button>
-        </div>
+      <div className="mb-2" data-free-backup-notice="">
+        <Notice actions={[{ label: t("composer.freeBackup.connect"), onClick: () => setConnecting(true) }]}>{t("composer.freeBackup", { engine: backup.displayName })}</Notice>
         <WindowPresence>{connecting && <ConnectAiDialog key="connect-ai" tested={null} onClose={() => setConnecting(false)} />}</WindowPresence>
       </div>
     );
@@ -47,15 +40,8 @@ export function ComposerSignInNotice({ bot }: { bot: Bot }) {
   if (!engine) return null;
   const line = device ? t("failedReply.signedOutDevice", { engine: engine.displayName, device: device.name }) : t(aiRunsOnServer(capabilities) ? "failedReply.signedOutServer" : "failedReply.signedOutHere", { engine: engine.displayName });
   return (
-    <div className="w-full px-5" data-sign-in-notice="">
-      <div role="status" className={`mb-2 ${NOTICE_LINE} text-ink-secondary`}>
-        <span dir="auto" className="min-w-0">{line}</span>
-        <span aria-hidden="true">·</span>
-        <button type="button" onClick={() => dispatch({ type: "toggleAppSettings", open: true, section: "engines" })}
-          className="shrink-0 cursor-pointer rounded-sm font-medium text-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus">
-          {t("chat.notice.signIn")}
-        </button>
-      </div>
+    <div className="mb-2" data-sign-in-notice="">
+      <Notice actions={[{ label: t("chat.notice.signIn"), onClick: () => dispatch({ type: "toggleAppSettings", open: true, section: "engines" }) }]}>{line}</Notice>
     </div>
   );
 }

@@ -30,5 +30,5 @@ export async function unmount() {
 
 export async function showFailedReply(messages: Message[], props: Partial<ComponentProps<typeof FailedReplyCard>> = {}) {
   await mount(createElement(FailedReplyCard, { rows: trailingRows(messages), botId: fixture.bots[0]!.id, threadId: "main", ...props }));
-  return [...document.querySelectorAll<HTMLButtonElement>("[data-chat-error] button:not([aria-label])")];
+  return [...document.querySelectorAll<HTMLButtonElement>("[data-notice-tone] button:not([aria-label])")];
 }

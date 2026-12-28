@@ -19,11 +19,11 @@ import {
 const MB = 1024 * 1024;
 const ARCHIVE_NAME = /\.(?:rar|7z|tar|gz|tgz|bz2|xz)$/i;
 
-export interface AttachNotice { text: string; tone: "warning" | "info" }
+export interface AttachNotice { text: string; tone: "danger" | "info" }
 
-export function attachNotice(problems: readonly string[], info: readonly string[] = []): AttachNotice | null {
-  const text = [...problems, ...info].filter(Boolean).join(" ");
-  return text ? { text, tone: problems.some(Boolean) ? "warning" : "info" } : null;
+export function attachNotice(problems: () => readonly string[], info: () => readonly string[] = () => []): AttachNotice | null {
+  const inTheLanguageOfNow = () => [...problems(), ...info()].filter(Boolean).join(" ");
+  return inTheLanguageOfNow() ? { get text() { return inTheLanguageOfNow(); }, tone: problems().some(Boolean) ? "danger" : "info" } : null;
 }
 
 export function imageLimitNotice(leftOut: readonly string[]): string {
@@ -38,9 +38,9 @@ export function imagesAsFilesNotice(names: readonly string[]): string {
   });
 }
 
-export function imagesThatFit<T extends { name: string; size: number }>(images: readonly T[], slots: number, onNotice: (notice: string) => void, bytes = Infinity): T[] {
+export function imagesThatFit<T extends { name: string; size: number }>(images: readonly T[], slots: number, onLeftOut: (names: string[]) => void, bytes = Infinity): T[] {
   const { kept, leftOut } = fitImagesToSlots(images, slots, bytes);
-  if (leftOut.length) onNotice(imageLimitNotice(leftOut.map((image) => image.name)));
+  if (leftOut.length) onLeftOut(leftOut.map((image) => image.name));
   return kept;
 }
 
@@ -73,7 +73,7 @@ export async function intakeFiles<T extends DroppedFile & { type: string }>(
   const results = await Promise.all(files.map(async (file): Promise<{
     attachments: Attachment[];
     rejectedNames: string[];
-    uploadError?: string;
+    uploadError?: { name: string; cause: unknown };
     asFile?: string;
   }> => {
     if (asImage(file)) {
@@ -84,7 +84,7 @@ export async function intakeFiles<T extends DroppedFile & { type: string }>(
         return {
           attachments: [],
           rejectedNames: [],
-          uploadError: uploadFailure(file.name, err),
+          uploadError: { name: file.name, cause: err },
         };
       }
     }
@@ -99,7 +99,7 @@ export async function intakeFiles<T extends DroppedFile & { type: string }>(
       return {
         attachments: [],
         rejectedNames: [],
-        uploadError: uploadFailure(file.name, err),
+        uploadError: { name: file.name, cause: err },
       };
     }
     const result = await attachmentsFromDroppedFiles([file], getPath);
@@ -111,11 +111,11 @@ export async function intakeFiles<T extends DroppedFile & { type: string }>(
   const unsupported = rejectedNames.filter((name) => !ARCHIVE_NAME.test(name));
   const uploadErrors = results.flatMap((result) => result.uploadError ? [result.uploadError] : []);
   const asFiles = results.flatMap((result) => result.asFile ? [result.asFile] : []);
-  const notice = attachNotice([
+  const notice = attachNotice(() => [
     leftOut.length ? imageLimitNotice(leftOut) : "",
     unsupported.length ? t("composer.attach.unsupported", { names: unsupported.join(", ") }) : "",
     archives.length ? t("composer.attach.archives", { names: archives.join(", ") }) : "",
-    ...uploadErrors,
-  ], [asFiles.length ? imagesAsFilesNotice(asFiles) : ""]);
+    ...uploadErrors.map(({ name, cause }) => uploadFailure(name, cause)),
+  ], () => [asFiles.length ? imagesAsFilesNotice(asFiles) : ""]);
   return { attachments, notice };
 }
