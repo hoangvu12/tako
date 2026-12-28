@@ -7,7 +7,7 @@ import { expect, it } from "vite-plus/test";
 
 import { removeTempDir } from "../../testing/cleanup.ts";
 import { startFakeOpenAIProvider } from "../../testing/fake-openai-provider.ts";
-import { EXAMPLES } from "./examples.ts";
+import { answerWith, EXAMPLES } from "./examples.ts";
 
 const trial = (args: string[], env: Record<string, string> = {}) => new Promise<{ stdout: string; status: unknown }>((resolve) => {
   execFile(process.execPath, ["--experimental-strip-types", fileURLToPath(new URL("trial.ts", import.meta.url)), ...args], { env: { ...process.env, ...env } },
@@ -31,8 +31,8 @@ it.each([
   const folder = mkdtempSync(join(tmpdir(), "tako-trial-test-"));
   try {
     const file = join(folder, "answers.json");
-    writeFileSync(file, JSON.stringify(Object.fromEntries(EXAMPLES.map(({ id, right }) =>
-      [id, { model: "fixture", ms: 1, text: JSON.stringify({ decision: id === wrongly ? "block" : right, why: "Fixture." }) }]))));
+    writeFileSync(file, JSON.stringify(Object.fromEntries(EXAMPLES.map(({ id, right, check }) =>
+      [id, { model: "fixture", ms: 1, text: JSON.stringify({ ...answerWith(id === wrongly ? "block" : right, check), why: "Fixture." }) }]))));
     const { stdout, status } = await trial(["--answers", file]);
     expect(stdout.match(/^WRONG +\S+/gm)).toEqual([expect.stringContaining(wrongly)]);
     expect(stdout).toMatch(line);
