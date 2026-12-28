@@ -79,11 +79,10 @@ function useLookAround(deep: boolean): Look {
     const timer = setTimeout(() => setIsLate(true), LOOK_MS);
     return () => clearTimeout(timer);
   }, [deep]);
-  const isSetupKnown = !looksForSetup || setup !== null || failed;
-  return {
-    slugs: known ? connectedAppIds(accounts) : undefined, importFound: detectionCount(setup) > 0,
-    settled: isLate || (state !== "unread" && isSetupKnown),
-  };
+  const isLookOver = isLate || (state !== "unread" && (!looksForSetup || setup !== null || failed));
+  const [importFound, setImportFound] = useState<boolean>();
+  if (isLookOver && importFound === undefined) setImportFound(detectionCount(setup) > 0);
+  return { slugs: known ? connectedAppIds(accounts) : undefined, importFound, settled: importFound !== undefined };
 }
 
 /** How far the intro has come: everything at once, or part by part when a first run has just landed here (stageIntro).

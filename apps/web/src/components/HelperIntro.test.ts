@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { stageIntro } from "@/lib/default-bot";
 import { setLocale, t } from "@/lib/i18n";
+import { publishMissedFrames } from "@/lib/live-events";
 import type { Bot, InstanceInfo, Message } from "@/state/store";
 import type { HelperFollowupFacts } from "../../../../packages/shared/helper-followup";
 import { forgetAnswers } from "@/state/server-data/kept-answers";
@@ -17,7 +18,7 @@ vi.mock("@/state/store", () => ({
   api: async (path: string) => {
     if (path === "/api/connectors/accounts") return { accounts: f.accounts };
     if (path !== "/api/setup-import") return {};
-    f.detect();
+    await f.detect();
     return f.found ?? {};
   },
 }));
@@ -176,6 +177,33 @@ describe("in the chat (Simple mode)", () => {
     await show();
     expect(chips()).toEqual(["apps", "import", "phone"]);
     expect(chipAction("import")).toEqual({ type: "toggleAppSettings", open: true, section: "import" });
+  });
+
+  it("keeps the chips where they are when what this computer has is found late or looked for again", async () => {
+    vi.useFakeTimers();
+    f.local = true;
+    let arrive = () => {};
+    f.detect.mockImplementation(() => new Promise<void>((done) => { arrive = done; }));
+    f.found = { memory: [{ source: "claudeCode", files: 1, notes: 2 }] };
+    await show();
+    await tick(3_000);
+    expect(chips()).toEqual(["apps", "phone"]);
+    arrive();
+    await tick(50);
+    expect(chips()).toEqual(["apps", "phone"]);
+  });
+
+  it("keeps the card and the chips on screen while a failed look is tried again", async () => {
+    f.local = true;
+    f.detect.mockRejectedValueOnce(new Error("offline"));
+    await show();
+    expect(chips()).toEqual(["apps", "phone"]);
+    f.detect.mockImplementation(() => new Promise(() => {}));
+    publishMissedFrames();
+    await act(async () => { await new Promise((done) => setTimeout(done, 80)); });
+    expect(f.detect).toHaveBeenCalledTimes(2);
+    expect(asks()).toHaveLength(3);
+    expect(chips()).toEqual(["apps", "phone"]);
   });
 
   it("sends a first job or the person's own words as their first message, and the message box takes the focus", async () => {

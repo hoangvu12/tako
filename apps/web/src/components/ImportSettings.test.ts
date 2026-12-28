@@ -60,6 +60,7 @@ beforeEach(() => {
   root = createRoot(host);
 });
 afterEach(async () => {
+  vi.useRealTimers();
   await act(async () => root.unmount());
   host.remove();
   vi.unstubAllGlobals();
@@ -159,6 +160,59 @@ describe("Settings → bring in from other apps", () => {
     await settle();
     expect(host.querySelector('[role="alert"]')).toBeNull();
     expect(host.querySelector('[data-bring-import="setup:claudeCode"]')).toBeTruthy();
+  });
+
+  it("keeps what it found and the line in place while it looks again, for the tool servers too", async () => {
+    const answer = f.api.getMockImplementation()!;
+    let isDown = true;
+    f.api.mockImplementation(async (path: string, init?: object) => {
+      if (isDown && path === "/api/mcp/servers") throw new Error("offline");
+      return answer(path, init);
+    });
+    f.detect.mockRejectedValueOnce(new Error("offline"));
+    await show();
+    isDown = false;
+    let arrive: (found: SetupDetection) => void = () => {};
+    f.detect.mockImplementationOnce(() => new Promise((done) => { arrive = done; }));
+    await act(async () => { button("Try again")!.click(); });
+    await settle();
+    expect(host.querySelector('[data-bring-import="bots:openclaw"]')).toBeTruthy();
+    expect(button("Try again")!.disabled).toBe(true);
+    arrive(SETUP);
+    await settle();
+    expect(button("Try again")).toBeUndefined();
+    expect(host.querySelector('[data-bring-import="setup:claudeCode"]')).toBeTruthy();
+    expect(asked("/api/mcp/servers")).toBe(2);
+  });
+
+  it("lists what it has after four seconds when one look hangs, and adds the rest when it comes", async () => {
+    vi.useFakeTimers();
+    let arrive: (found: SetupDetection) => void = () => {};
+    f.detect.mockImplementationOnce(() => new Promise((done) => { arrive = done; }));
+    vi.stubGlobal("takoDesktop", { app: { ownPage: true } });
+    const pass = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+    await act(async () => root.render(createElement(ImportSettings)));
+    await pass(3_900);
+    expect(host.querySelector("[data-bring-looking]")).not.toBeNull();
+    await pass(200);
+    expect(host.querySelector('[data-bring-import="bots:openclaw"]')).toBeTruthy();
+    expect(button("Try again")).toBeTruthy();
+    arrive(SETUP);
+    await pass(50);
+    expect(host.querySelector('[data-bring-import="setup:claudeCode"]')).toBeTruthy();
+    expect(button("Try again")).toBeUndefined();
+  });
+
+  it("no longer offers what was just brought in when opened again, before the new look answers", async () => {
+    await show();
+    await act(async () => { host.querySelector<HTMLButtonElement>('[data-bring-import="setup:claudeCode"]')!.click(); });
+    await settle();
+    f.detect.mockImplementation(() => new Promise(() => {}));
+    await openAgain();
+    expect(host.querySelector('[data-bring-import="bots:openclaw"]')).toBeTruthy();
+    expect(host.querySelector('[data-bring-find="setup:claudeCode"]')).toBeNull();
+    await settle();
+    expect(asked("/api/setup-import")).toBe(2);
   });
 
   it("says when the look for other apps' bots failed", async () => {

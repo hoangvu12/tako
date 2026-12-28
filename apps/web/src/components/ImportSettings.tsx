@@ -20,7 +20,7 @@ export function ImportSettings() {
   const first = myDefaultBot(state.bots);
   const [botsWhenLooked, setBotsWhenLooked] = useState(state.bots);
   const local = localSetupImport();
-  const { found, incomplete, lookAgain } = useOtherApps(local, botsWhenLooked);
+  const { found, incomplete, isLookingAgain, lookAgain } = useOtherApps(local, botsWhenLooked);
   const apply = useBringSetupIn();
   const finds = useMemo(() => (local ? found && localFinds(found.moves, found.setup, { grokExports: true }) : NONE), [local, found]);
   useEffect(() => forgetBringRun(), []);
@@ -41,7 +41,7 @@ export function ImportSettings() {
       {finds !== null && incomplete && (
         <div role="alert" className="flex items-center justify-between gap-3 px-3.5 max-sm:px-4 text-[13px] leading-[18px] text-ink-secondary">
           <span className="min-w-0 text-pretty">{t("bring.lookFailed")}</span>
-          <button type="button" className="ui-button shrink-0" onClick={() => { setBotsWhenLooked(state.bots); lookAgain(); }}>{t("common.tryAgain")}</button>
+          <button type="button" className="ui-button shrink-0" disabled={isLookingAgain} onClick={() => { setBotsWhenLooked(state.bots); void lookAgain(); }}>{t("common.tryAgain")}</button>
         </div>
       )}
       <BringIn finds={finds} choice={choice} grokWaiting={found?.moves.grokWaiting ?? []} run={run} onImport={(find) => bring([find])} />
