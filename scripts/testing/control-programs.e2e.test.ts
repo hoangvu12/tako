@@ -25,7 +25,7 @@ describe("the one tool on programs, on the real desktop", () => {
   let request = { id: "r1", text: "" };
   const jobs = createKnownJobs(createJobStore(() => join(home, "bot")), () => undefined);
   const tools = createControlTools<ControlTurn>({
-    isOn: () => true, hasBrowser: () => false, jobs, request: () => request, place: () => ({ computerId: "studio", computerName: "Studio PC", system: process.platform }), told() {},
+    isOn: () => true, isWithoutAi: () => false, goToOneOf() {}, hasBrowser: () => false, jobs, request: () => request, place: () => ({ computerId: "studio", computerName: "Studio PC", system: process.platform }), told() {},
     browser: async () => { throw new Error("there is no browser here"); },
     computer: async (_turn, name, args, signal) => {
       const call = programCall(name as DesktopTool, args);

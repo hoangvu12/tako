@@ -28,7 +28,7 @@ export interface Screen {
   find(wanted: Numbered, waitMs: number, knownQuestion: string | null): Promise<{ found: Found; question: string | null; isBusy: boolean }>;
   shows(text: string, waitMs: number): Promise<{ shows: boolean; isBusy: boolean }>;
   read(near?: string): Promise<string | null>;
-  open(where?: string): Promise<Acted>;
+  open(where?: string): Promise<Acted & { isFresh?: true }>;
   press(at: Thing | Place, how: How): Promise<Acted>;
   type(at: Thing | Place, text: string, how: How): Promise<Acted>;
   choose(at: Thing, text: string, how: How): Promise<Acted>;

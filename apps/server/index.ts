@@ -904,6 +904,7 @@ const INTERNAL_CAPABILITY_ORPHAN_MS = 30 * 24 * 60 * 60_000;
 const internalCapabilities = new Map<string, InternalCapability>();
 const turnlessPasses = new Map<string, InternalCapability>();
 const activeInternalGenerationByThread = new Map<string, string>();
+const isAtWork = ({ threadId, generation }: TurnOwner): boolean => activeInternalGenerationByThread.get(threadId) === generation || [...turnlessPasses.values()].some((one) => one.savedScript && one.generation === generation);
 const internalGenerationByProviderTurn = new ProviderTurnGenerationRegistry();
 const computerSelectionTurns = new Map<string, {
   generation: string;
@@ -990,7 +991,7 @@ function mintInternalCapability(capability: Omit<InternalCapability, "orphanExpi
 }
 
 function serverOfTurn({ threadId, generation }: InternalCapability, kind: HarnessMcpKind): ScriptServer | undefined {
-  const mounted = [...internalCapabilities].find(([, one]) => one.threadId === threadId && one.generation === generation && one.kind === kind);
+  const mounted = [...internalCapabilities, ...turnlessPasses].find(([, one]) => one.threadId === threadId && one.generation === generation && one.kind === kind);
   return mounted && { kind, token: mounted[0] };
 }
 
@@ -1119,13 +1120,14 @@ function connectSavedScript(run: ScriptRun, from: ScriptsTurn, live: () => boole
   const turn = { generation: from.generation, depth: from.depth, handoffId: from.handoffId, skillAuthoring: skillAuthoringEnabled(cfg) }, tokens: string[] = [];
   const pass = (kind: InternalCapability["kind"]) => {
     const token = randomBytes(24).toString("hex");
-    turnlessPasses.set(token, { botId, threadId, ...turn, kind, createdBots: 0, orphanExpiresAt: Number.MAX_SAFE_INTEGER, savedScript: { ...run.saved!, live } });
+    turnlessPasses.set(token, { botId, threadId, ...turn, kind, createdBots: 0, orphanExpiresAt: Number.MAX_SAFE_INTEGER, savedScript: { ...run.saved!, live }, ...(kind === "browser" ? { browserSession: currentBrowserSession(botId, bot.browserProfile) } : {}) });
     tokens.push(token);
     return token;
   };
   const servers = [
     ...(bot.composio !== false && appsHost.available() ? [{ kind: "connectors" as const, token: pass("connectors") }] : []),
     ...(emailHost.mounts(bot) ? [{ kind: "email" as const, token: pass("email") }] : []),
+    ...screensForScript(bot, from, run.alone).map((kind) => ({ kind, token: pass(kind) })),
   ];
   return {
     turn: {
@@ -1133,8 +1135,15 @@ function connectSavedScript(run: ScriptRun, from: ScriptsTurn, live: () => boole
       toolScope: remoteThreads.limitsOf(bot, threadId).toolScope,
     },
     host: { showStatus: () => {}, server: (kind: HarnessMcpKind) => servers.find((server) => server.kind === kind), usedScreen: () => {} },
-    end: () => { for (const token of tokens) turnlessPasses.delete(token); },
+    end: () => { for (const token of tokens) turnlessPasses.delete(token); if (run.alone) releaseTurnResources(from); },
   };
+}
+
+function screensForScript(bot: BotRecord, turn: ScriptsTurn, isWithoutAi: boolean): Array<"browser" | "computer"> {
+  const plan = turnSurfacePlan(bot, undefined, turn.threadId), worksOnComputer = plan.computer !== "off";
+  if (!oneControlToolEnabled(cfg) || turnProvider(bot, undefined, turn.threadId) === "vps" || (isWithoutAi && activeInternalGenerationByThread.has(turn.threadId))) return [];
+  if (isWithoutAi && plan.computer === "local") deviceComputers.open(turn, chosenDevice(bot.id, turn.threadId) ?? deviceLink.id);
+  return [...(plan.browser || plan.computer === "local" ? ["browser" as const] : []), ...(worksOnComputer ? ["computer" as const] : [])];
 }
 
 function runScheduledScript(routine: Routine, code: string, onlyLooks: boolean): Promise<ScriptOutcome> {
@@ -1714,7 +1723,7 @@ const {
   browserRuntime, browserToolCall, browserLive, deviceBrowser, usedBrowserSessions, browserSweep, temporaryBrowserSessions,
   currentBrowserSession, forgetTemporaryBrowser, browserIntegration,
   browserReady, hostBrowserUsable, currentBrowserSpec, xSessionTarget, xSessionRead, browserRunning, loginInput, closeBrowser, eraseDeletedBrowser, engineSummary, signedInSitesTarget, uploadPaths, flushBrowsers,
-} = createBrowserHost({ cfg, rememberSecret: (value, kind) => heldSecrets.remember(value, kind), store: () => store, webAddresses: () => deviceLink.webAddresses(), boxChrome: botBoxChrome, onVirtualComputer, turnResources, activeInternalGenerationByThread, mintInternalCapability: capability => mintInternalCapability({ ...capability,
+} = createBrowserHost({ cfg, rememberSecret: (value, kind) => heldSecrets.remember(value, kind), store: () => store, webAddresses: () => deviceLink.webAddresses(), boxChrome: botBoxChrome, onVirtualComputer, turnResources, isAtWork, mintInternalCapability: capability => mintInternalCapability({ ...capability,
   ...(sharedComputerTurns.get(capability.threadId) ? { sharedComputerId: sharedComputerTurns.get(capability.threadId)!.computerId } : {}),
   ...(turnVpsTargets.get(capability.threadId)?.screenLease ? { screenGeneration: turnVpsTargets.get(capability.threadId)!.screenLease!.target.generation } : {}),
 }), DESKTOP_MANAGED, PORT, signingIn: (botId) => computerControl.snapshot(botId).help?.place === "browser",
@@ -3647,7 +3656,7 @@ const autoVmClaims: AutoVmClaimTable = new Map();
 const COMPUTER_CALL_WAIT_MS = Math.min(CONTROL_WAIT_MS, Math.max(500, Number(process.env.TAKO_COMPUTER_CALL_WAIT_MS) || CONTROL_WAIT_MS));
 const COMPUTER_CALL_ACT_WITHIN_MS = Math.min(CONTROL_ACT_WITHIN_MS, Math.max(100, Number(process.env.TAKO_COMPUTER_CALL_ACT_WITHIN_MS) || CONTROL_ACT_WITHIN_MS));
 const COMPUTER_CALL_POLL_MS = 250;
-const browserSeats = createBrowserSeats({ resources: turnResources, claim: claimTurnResource, active: (owner) => activeInternalGenerationByThread.get(owner.threadId) === owner.generation, working: (session) => browserRuntime.working(session), holderOf: holderOfTurn, language: threadLanguage, callWaitMs: COMPUTER_CALL_WAIT_MS, actWithinMs: COMPUTER_CALL_ACT_WITHIN_MS, ...(Number(process.env.TAKO_BROWSER_IDLE_HANDOVER_MS) > 0 ? { idleHandoverMs: Number(process.env.TAKO_BROWSER_IDLE_HANDOVER_MS) } : {}),
+const browserSeats = createBrowserSeats({ resources: turnResources, claim: claimTurnResource, active: isAtWork, working: (session) => browserRuntime.working(session), holderOf: holderOfTurn, language: threadLanguage, callWaitMs: COMPUTER_CALL_WAIT_MS, actWithinMs: COMPUTER_CALL_ACT_WITHIN_MS, ...(Number(process.env.TAKO_BROWSER_IDLE_HANDOVER_MS) > 0 ? { idleHandoverMs: Number(process.env.TAKO_BROWSER_IDLE_HANDOVER_MS) } : {}),
   row: appLines.browserWait,
   waitStarted: (threadId, resource, position, holder) => bus.publish({ ...waitEventBase(threadId), type: "turn.wait_started", resource, position, ...(holder ? { holder } : {}) }),
   waitEnded: (threadId, resource, outcome, waitedMs, holder) => bus.publish({ ...waitEventBase(threadId), type: "turn.wait_ended", resource, outcome, waitedMs, ...(holder ? { holder } : {}) }) });
@@ -8497,7 +8506,13 @@ function placeOfControl(turn: InternalCapability, isWebsite: boolean): JobPlace 
 }
 const controlTools = createControlTools<InternalCapability>({
   jobs: knownJobs, place: placeOfControl, told: (turn, what, job) => appLines.knownJob(turn.threadId, what, job),
-  request: ({ botId, threadId, generation }) => {
+  isWithoutAi: ({ scriptRun }) => scriptRun?.alone === true,
+  goToOneOf: (turn, computerIds) => {
+    const there = deviceLink.devices().find(({ id }) => computerIds.includes(id));
+    if (there && !deviceComputers.deviceOf(turn) && !activeInternalGenerationByThread.has(turn.threadId)) deviceComputers.open(turn, there.id);
+  },
+  request: ({ botId, threadId, generation, savedScript }) => {
+    if (savedScript) return { id: generation, text: "" };
     const id = memoryTurn(store.bot(botId)!, threadId).personMessageId, message = id && store.activePath(threadId).find((line) => line.id === id);
     return message ? { id: message.id, text: message.text ?? "" } : { id: generation, text: "" };
   },

@@ -53,7 +53,7 @@ export interface BrowserHostDeps {
   cfg: AppConfig;
   store(): Pick<Store, "bots" | "bot" | "botByThread">;
   turnResources: Pick<TurnResources, "free" | "holder" | "onClaim" | "onRelease">;
-  activeInternalGenerationByThread: ReadonlyMap<string, string>;
+  isAtWork(turn: Pick<BrowserTurn, "threadId" | "generation">): boolean;
   mintInternalCapability(capability: {
     botId: string; threadId: string; generation: string; browserSession: string; kind: "browser";
     depth: number; skillAuthoring: boolean; createdBots: number;
@@ -116,7 +116,7 @@ export function loginInput(session: string, spec: Spec, env: NodeJS.ProcessEnv):
 }
 
 export function createBrowserHost(deps: BrowserHostDeps) {
-  const { cfg, turnResources, activeInternalGenerationByThread, mintInternalCapability, DESKTOP_MANAGED, PORT } = deps;
+  const { cfg, turnResources, isAtWork, mintInternalCapability, DESKTOP_MANAGED, PORT } = deps;
   const store: Pick<Store, "bots" | "bot" | "botByThread"> = { get bots() { return deps.store().bots; }, bot: (id: string) => deps.store().bot(id),
     botByThread: (threadId: string) => deps.store().botByThread(threadId) };
 
@@ -279,7 +279,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
       const current = store.bot(botId);
       return !!current && current.browser !== false && browserToolsEnabled(cfg)
         && current.browserProfile === assignedProfile && currentBrowserSession(current.id, profile) === session
-        && (!turn || activeInternalGenerationByThread.get(turn.threadId) === turn.generation);
+        && (!turn || isAtWork(turn));
     };
     const assertCurrent = () => {
       if (turn && !isCurrent()) throw Object.assign(new Error("Browser access changed while connecting."), { status: 409 });
@@ -303,7 +303,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     await prepareBrowserSessionState(status.binaryPath, session, { env: spec.env, persistent: !onlyLists && profile !== "guest" && !attachesToChrome(spec.env), isCurrent });
     assertCurrent();
     if (!onlyLists) usedBrowserSessions.set(session, spec);
-    return { profile: partitionId, session, spec, integration: turn ? turnIntegration(botId, session, turn) : spec };
+    return { profile: partitionId, session, spec, get integration() { return turn ? turnIntegration(botId, session, turn) : spec; } };
   }
   async function currentBrowserSpec(botId: string, profile: string | undefined): Promise<{ session: string; spec: Spec } | null> {
     const inBox = await boxChromeOf(botId);

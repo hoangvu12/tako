@@ -49,7 +49,7 @@ function setup({ server = false, holder, bots: botIds = ["scout"], turnResources
     cfg,
     store: () => ({ bots, bot: (id: string) => bots.find((bot) => bot.id === id), botByThread: () => bots[0] }) as unknown as Pick<Store, "bots" | "bot" | "botByThread">,
     turnResources: turnResources ?? { free: () => true, holder: holder ?? (() => undefined), onClaim: () => () => {}, onRelease: () => () => {} },
-    activeInternalGenerationByThread: generations ?? new Map([turn.threadId, "side-chat"].map((threadId) => [threadId, turn.generation])),
+    isAtWork: ({ threadId, generation }) => (generations ?? new Map([turn.threadId, "side-chat"].map((one) => [one, turn.generation]))).get(threadId) === generation,
     mintInternalCapability: (capability) => { minted.push(capability); return "capability-token"; },
     rememberSecret: () => {}, DESKTOP_MANAGED: !server, broadcast: () => {},
     PORT: 4100,
@@ -112,14 +112,19 @@ describe("the browser on an assigned VPS computer", () => {
         return endpoint;
       },
     });
-    const first = await host.browserIntegration("scout", undefined, turn);
+    const mounted = async (botId: string, owner: typeof turn) => {
+      const browser = await host.browserIntegration(botId, undefined, owner);
+      expect(browser?.integration).toBeDefined();
+      return browser;
+    };
+    const first = await mounted("scout", turn);
     expect(first?.spec.env.AGENT_BROWSER_CDP).toBe(relayAddressForAgentBrowser(endpoint));
-    expect((await host.browserIntegration("scout", undefined, turn))?.spec.env.AGENT_BROWSER_CDP).toBe(relayAddressForAgentBrowser(endpoint));
+    expect((await mounted("scout", turn))?.spec.env.AGENT_BROWSER_CDP).toBe(relayAddressForAgentBrowser(endpoint));
     expect(resources.holder(resource)).toEqual(turn);
-    await expect(host.browserIntegration("quill", undefined, second)).rejects.toThrow("computer is in use");
+    await expect(mounted("quill", second)).rejects.toThrow("computer is in use");
     expect(minted).toHaveLength(2);
     resources.release(turn);
-    const next = await host.browserIntegration("quill", undefined, second);
+    const next = await mounted("quill", second);
     expect(next?.spec.env.AGENT_BROWSER_CDP).toBe(relayAddressForAgentBrowser(endpoint));
     expect(next?.session).not.toBe(first?.session);
     expect(resources.holder(resource)).toEqual(second);

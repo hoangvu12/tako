@@ -19,7 +19,9 @@ export interface ControlTurn { botId: string; threadId: string; generation: stri
 
 export interface ControlToolsDeps<Turn extends ControlTurn> {
   isOn(): boolean;
-  jobs: Pick<KnownJobs, "prepare" | "learn" | "wentThrough" | "stopped">;
+  jobs: Pick<KnownJobs, "prepare" | "learn" | "wentThrough" | "stopped" | "readyOn">;
+  isWithoutAi(turn: Turn): boolean;
+  goToOneOf(turn: Turn, computerIds: readonly string[]): void;
   request(turn: Turn): JobRequest;
   place(turn: Turn, isWebsite: boolean): JobPlace;
   told(turn: Turn, what: "learned" | "used", job: { id: string; title: string }): void;
@@ -70,9 +72,13 @@ export function createControlTools<Turn extends ControlTurn>(deps: ControlToolsD
   const keyOf = (turn: Turn, at: string | undefined) => `${turn.threadId} ${plainName(at ?? "")}`;
 
   async function call(turn: Turn, { window, steps, job: use, learn }: z.output<typeof CONTROL_INPUT>, signal: AbortSignal, calledAt: number): Promise<ToolResult> {
+    const isWithoutAi = deps.isWithoutAi(turn);
+    if (isWithoutAi && (!use || use.again)) return refused(`A script of a routine can only do a job you know, once in a run: ${CONTROL_TOOL} with job.`);
+    if (isWithoutAi) deps.goToOneOf(turn, deps.jobs.readyOn(turn.botId, use!.name));
     const request = deps.request(turn), done = (at: string | undefined) => recorderFor(keyOf(turn, at), request.id);
     const ready = use && deps.jobs.prepare(turn.botId, use, request, (job, name) => done(job.window).hasPressed(name, job.site), (at) => deps.place(turn, at === undefined));
     if (ready && "refused" in ready) return refused(`The job was not started: ${ready.refused}.`);
+    if (isWithoutAi && !ready!.hasGoneThrough) return refused(`The job was not started: it has not gone through a second time on ${ready!.place.computerName}, and only after that a script may do it. Do it yourself this time.`);
     const at = ready ? ready.job.window : window, key = keyOf(turn, at), recorder = done(at);
     if (at === undefined && !deps.hasBrowser(turn)) return refused(`${CONTROL_TOOL} ran nothing: there is no browser in this conversation. Give window, the title of a program's window.`);
     const run = <Answer>(work: (screen: Screen) => (runner: StepRunner) => Promise<Answer>) => {
@@ -96,6 +102,7 @@ export function createControlTools<Turn extends ControlTurn>(deps: ControlToolsD
       const { stoppedAt } = ran!;
       if (stoppedAt === null) { recorders.delete(key); deps.jobs.wentThrough(turn.botId, ready, ran!, Date.now() - began); }
       else deps.jobs.stopped(turn.botId, ready, stoppedAt);
+      if (isWithoutAi) return stoppedAt === null ? result : { ...result, isError: true };
       deps.told(turn, "used", { id: ready.job.id, title: ready.job.title });
       return { ...result, content: [{ type: "text", text: `Job: ${JSON.stringify(ready.job.title)}` }, ...result.content] };
     }
@@ -118,12 +125,12 @@ export function createControlTools<Turn extends ControlTurn>(deps: ControlToolsD
     },
     async call(turn: Turn, name: unknown, args: unknown, signal: AbortSignal): Promise<ToolResult> {
       if (name !== CONTROL_TOOL) return refused(`There is no tool ${String(name)}.`);
-      const input = CONTROL_INPUT.safeParse(args);
-      if (!input.success) return refused(`${CONTROL_TOOL} ran nothing: ${z.prettifyError(input.error)}`);
-      const calledAt = Date.now();
-      try { return await inTurn(turn.generation, () => call(turn, input.data, signal, calledAt)); }
+      const input = CONTROL_INPUT.safeParse(args), calledAt = Date.now(), isWithoutAi = deps.isWithoutAi(turn);
+      const ending = (result: ToolResult, endsScript: boolean): ToolResult => endsScript && result.isError ? { ...result, endsScript: true } : result;
+      if (!input.success) return ending(refused(`${CONTROL_TOOL} ran nothing: ${z.prettifyError(input.error)}`), isWithoutAi);
+      try { return ending(await inTurn(turn.generation, () => call(turn, input.data, signal, calledAt)), isWithoutAi); }
       catch (error) {
-        if (error instanceof StepFailed) return { ...refused(error.message), ...(error.endsList ? { endsScript: true as const } : {}) };
+        if (error instanceof StepFailed) return ending(refused(error.message), error.endsList || isWithoutAi);
         throw error;
       }
     },

@@ -3,6 +3,8 @@ import { BROWSER_CONTROL_TOOL, controlAnswer, type ControlAnswer, type ControlSt
 import { textOf, type ToolResult } from "../computers/code-mode/script-tool.ts";
 import { partOf, StepFailed, type Screen } from "./screen.ts";
 
+const wasCutOff = (error: unknown): boolean => error instanceof StepFailed && error.message.includes("net::ERR_ABORTED") && !/download/iu.test(error.message);
+
 export type CallBrowser = (name: string, args: Record<string, unknown>) => Promise<ToolResult>;
 
 export function websiteScreen(call: CallBrowser): Screen {
@@ -22,7 +24,8 @@ export function websiteScreen(call: CallBrowser): Screen {
     read: async (near) => (await ask("read", { do: "read", near })).text,
     async open(url) {
       if (!url) throw new StepFailed("url is missing");
-      return ask("acted", { do: "open", url });
+      const opened = () => ask("acted", { do: "open", url });
+      return { ...await opened().catch((error: unknown) => { if (wasCutOff(error)) return opened(); throw error; }), isFresh: true };
     },
     press: (at, { answer }) => ask("acted", { do: "press", at, ...answer }),
     type: (at, text) => ask("acted", { do: "type", at, text }),

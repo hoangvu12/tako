@@ -23,7 +23,7 @@ import { realBrowser } from "./real-browser.ts";
 const enabled = process.env.TAKO_UI_E2E === "1" || Boolean(resolveAgentBrowserBinary({ dataDir: UI_TOOLS_DIR, env: process.env }));
 const run = enabled ? it : it.skip;
 
-const TELL = `<script>window.tell=(what)=>{const send=()=>fetch('/did?'+encodeURIComponent(what),{method:'POST'});return send().catch(send)}</script>`;
+const TELL = `<script>window.tell=(what)=>{const send=(tries)=>fetch('/did?'+encodeURIComponent(what),{method:'POST'}).catch((error)=>{if(!tries)throw error;return new Promise((next)=>setTimeout(next,50)).then(()=>send(tries-1))});return send(5)}</script>`;
 const PAGES: Record<string, string> = {
   "/shop": `<h1>Mugs</h1><button onclick="fetch('/slow').then(()=>{tell('add');const b=document.createElement('button');b.textContent='Check out';b.onclick=()=>{tell('order');document.body.innerHTML='<h1>Thank you</h1>'};document.body.append(b)})">Add to cart</button>`,
   "/form": `<form onsubmit="event.preventDefault();tell([...new FormData(this)].map((pair)=>pair.join('=')).join('&'));out.textContent='Sent'"><label>First name <input name=first value=Old></label>
@@ -87,15 +87,14 @@ describe("the one tool on websites, on the real browser", () => {
   const session = `tako-ct-${randomBytes(3).toString("hex")}`;
   const ctx: StepContext = { botId: "bot-e2e", botName: "Ava", threadId: "thread-e2e", generation: "g1", turnId: () => null, record: false };
   const folder = mkdtempSync(join(tmpdir(), "tako-jobs-")), jobs = createKnownJobs(createJobStore(() => folder), () => undefined), lines: string[] = [];
-  let request = { id: "r1", text: "" }, change = "", takenAfter = Infinity;
+  let request = { id: "r1", text: "" }, change = "", takenAfter = Infinity, isRoutine = false;
   const tools = createControlTools<ControlTurn>({
-    isOn: () => true, hasBrowser: () => true, computer: async () => { throw new Error("there is no program here"); }, jobs, request: () => request, place: () => ({ computerId: "studio", computerName: "Studio PC", system: "linux" }), told: (_turn, what, { title }) => { lines.push(`${what} ${title}`); },
+    isOn: () => true, isWithoutAi: () => isRoutine, goToOneOf() {}, hasBrowser: () => true, computer: async () => { throw new Error("there is no program here"); }, jobs, request: () => request, place: () => ({ computerId: "studio", computerName: "Studio PC", system: "linux" }), told: (_turn, what, { title }) => { lines.push(`${what} ${title}`); },
     browser: async (_turn, name, args) => did.length >= takenAfter ? { content: [{ type: "text", text: "The person has the browser, so this call did not run." }], isError: true, endsScript: true } : await runtime.agentRpc(session, spec, "tools/call", { name, arguments: args }, undefined, ctx) as ToolResult,
   });
   const control = (...steps: Step[]) => give({ steps });
   const give = async (asked: Record<string, unknown>): Promise<{ said: string; isError: boolean; hasPicture: boolean }> => {
     const result = await tools.call(ctx, CONTROL_TOOL, asked, new AbortController().signal);
-    if (asked.steps && result.content.some((part) => part.type === "text" && part.text.includes("net::ERR_ABORTED"))) return give(asked);
     return { said: result.content.map((part) => part.type === "text" ? part.text : "").join("\n"), isError: result.isError === true, hasPicture: result.content.some((part) => part.type === "image") };
   };
   const open = (path: string): Step => ({ do: "open", url: base + path });
@@ -140,7 +139,7 @@ describe("the one tool on websites, on the real browser", () => {
     await removeTempDir(sockets);
   }, 60_000);
 
-  const job = (name: string, work: () => Promise<void>) => run(name, async () => { did = []; takenAfter = Infinity; await work(); }, 60_000);
+  const job = (name: string, work: () => Promise<void>) => run(name, async () => { did = []; takenAfter = Infinity; isRoutine = false; await work(); }, 60_000);
 
   job("starts the browser by itself, waits for a button that comes late, and orders once", async () => {
     const { said, isError } = await control(open("/shop"), { do: "press", name: "Add to cart" }, { do: "press", name: "Check out" });
@@ -426,6 +425,30 @@ describe("the one tool on websites, on the real browser", () => {
     return content.map((part) => part.type === "text" ? part.text : "").join("\n");
   };
 
+  job("lets a routine do only a job that went through twice, and stops its script when something is not as it was", async () => {
+    const news = { job: { name: "get-the-news" } };
+    const raw = (asked: Record<string, unknown>) => tools.call(ctx, CONTROL_TOOL, asked, new AbortController().signal);
+    request = { id: "routine-1", text: "Get me the news" };
+    expect((await give({ steps: [open("/news"), press("Subscribe")], learn: { title: "Get the news", lists: 1 } })).said).toContain("Saved as the job");
+    did = [];
+    isRoutine = true;
+    for (const refused of [{ steps: [open("/news")] }, { job: {} }, { job: { name: "get-the-news", again: true } }]) expect(await raw(refused)).toMatchObject({ isError: true, endsScript: true });
+    request = { id: "routine-2", text: "" };
+    expect(await raw(news)).toMatchObject({ isError: true, endsScript: true });
+    expect(did).toEqual([]);
+    isRoutine = false;
+    expect((await give(news)).isError).toBe(false);
+    isRoutine = true;
+    request = { id: "routine-3", text: "" };
+    lines.length = 0;
+    expect((await raw(news)).endsScript).toBeUndefined();
+    expect(did).toEqual(["subscribed", "subscribed"]);
+    expect(lines).toEqual([]);
+    takenAfter = 0;
+    request = { id: "routine-4", text: "" };
+    expect(await raw(news)).toMatchObject({ isError: true, endsScript: true });
+  });
+
   job("says what was done before the person took the browser over", async () => {
     await control(open("/twins"));
     takenAfter = 1;
@@ -444,7 +467,7 @@ describe("the one tool on websites, on the real browser", () => {
     takenAfter = 0;
     expect((await give({ job: { name: "subscribe-to-the-news" } })).isError).toBe(true);
     takenAfter = Infinity;
-    expect((await give({ job: { name: "subscribe-to-the-news" } })).said).toContain('press "Subscribe": done');
+    expect((await give({ job: { name: "subscribe-to-the-news" } })).said).toContain("You are on the list");
     expect((await give({ job: { name: "subscribe-to-the-news" } })).said).toContain("already done or started");
     expect(did).toEqual(["subscribed"]);
   });

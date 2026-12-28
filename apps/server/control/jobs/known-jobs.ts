@@ -63,15 +63,19 @@ export function createKnownJobs(store: JobStore, nameNow: (computerId: string) =
     list: (botId: string): KnownJob[] => store.list(botId).map(withNamesNow).map(jobView),
     view: (botId: string, id: string): KnownJob | null => { const job = store.read(botId, id); return job && jobView(withNamesNow(job)); },
     remove: store.remove,
+    readyOn(botId: string, id: string): string[] {
+      const job = store.read(botId, id);
+      return job?.window === undefined ? [] : job.ways.flatMap((way) => way.places.map(({ computerId }) => computerId).filter((computerId) => isReadyOn(way, computerId)));
+    },
 
     promptList(botId: string): string {
       const jobs = store.list(botId).map(withNamesNow);
       if (!jobs.length) return "";
       const lines = jobs.slice(0, MOST_LISTED).map((job) => {
         const blanks = [...new Set(job.ways.flatMap((way) => way.blanks))], places = [...new Set(job.ways.flatMap((way) => way.places.map(({ computerName, system }) => `${computerName} (${systemName(system)})`)))];
-        return `- ${job.id}: ${clean(job.title, TITLE_CHARS)} (${clean(job.window ?? job.site ?? "a website", TITLE_CHARS)}${job.window === undefined ? "" : `; worked on ${clean(places.join(", "), TITLE_CHARS)}`})${blanks.length ? `; fill: ${blanks.map((name) => clean(name, 60)).join(", ")}` : ""}`;
+        return `- ${job.id}: ${clean(job.title, TITLE_CHARS)} (${clean(job.window ?? job.site ?? "a website", TITLE_CHARS)}${job.window === undefined ? "" : `; worked on ${clean(places.join(", "), TITLE_CHARS)}`})${blanks.length ? `; fill: ${blanks.map((name) => clean(name, 60)).join(", ")}` : ""}${jobView(job).isReadyForRoutines ? "; ready for routines" : ""}`;
       });
-      return `\n\nJobs you have done before and know the steps of. When the request is one of these, do it with control and job (its name, and fill for what changes), before any other step:\n${lines.join("\n")}${jobs.length > MOST_LISTED ? `\nand ${jobs.length - MOST_LISTED} more: list them with the action known-job.list` : ""}\n`;
+      return `\n\nJobs you have done before and know the steps of. When the request is one of these, do it with control and job (its name, and fill for what changes), before any other step:\n${lines.join("\n")}${jobs.length > MOST_LISTED ? `\nand ${jobs.length - MOST_LISTED} more: list them with the action known-job.list` : ""}\nA routine can do one that is ready for routines without waking you: its script calls await tako("control", { job: { name, fill } }) and gets the answer as text. When something is not as it was, the script stops there and you wake with what was done and what is left.\n`;
     },
 
     learn(botId: string, { recorder, request, window, place, ...toLearn }: Omit<ToLearn, "request"> & { recorder: Recorder; request: JobRequest; window?: string; place: JobPlace }): { said: string; learned?: { id: string; title: string } } {

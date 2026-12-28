@@ -74,6 +74,7 @@ export class StepRunner {
   readonly #recorder: Recorder;
   #question: string | null;
   #listed: Listed;
+  hasFreshPage = false;
 
   constructor({ screen, signal, deadline, question, listed, recorder }: RunnerSetup) {
     this.#screen = screen; this.#signal = signal; this.#deadline = deadline; this.#question = question; this.#listed = listed; this.#recorder = recorder;
@@ -138,7 +139,11 @@ export class StepRunner {
     this.#checkTime();
     const screen = this.#screen, how = howOf(step);
     switch (step.do) {
-      case "open": return this.#said(await this.#recorded(step, null, () => screen.open(step.url)));
+      case "open": return this.#said(await this.#recorded(step, null, async () => {
+        const opened = await screen.open(step.url);
+        this.hasFreshPage ||= opened.isFresh === true;
+        return opened;
+      }));
       case "wait": return this.#said(await this.#recorded(step, null, () => this.#wait(step)));
       case "scroll": return this.#said(await this.#recorded(step, null, () => screen.scroll(step.text === "up" ? "up" : "down")));
       case "read": {
@@ -249,7 +254,7 @@ export async function runOnScreen({ screen, listed = NOTHING_LISTED, signal, bud
   const last = await screen.scene().then((scene) => afterProgress(screen, scene, recorder.lastBefore)).catch((error: unknown) => { if (error instanceof StepFailed) return error; throw error; });
   if (last instanceof StepFailed) return { listed, isThrough: false, result: { content: [{ type: "text", text: [stopped, `What is there now could not be looked at: ${last.message}`, recordsText(screen.source, said.join("\n"))].filter(Boolean).join("\n") }], isError: true } };
   recorder.close(last);
-  const came = onlyNew(last.lines, first.lines), went = last.address === first.address ? onlyNew(first.lines, last.lines) : [];
+  const came = runner.hasFreshPage ? last.lines : onlyNew(last.lines, first.lines), went = last.address === first.address ? onlyNew(first.lines, last.lines) : [];
   const shows = [
     last.question && `Question open now: ${last.question}`,
     `Now at ${last.address} ${quoted(last.title)}`,

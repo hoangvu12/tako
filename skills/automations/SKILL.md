@@ -42,8 +42,8 @@ posted. When the gap depends on what a run finds, make one `once` schedule whose
 ## A script that runs without you
 `check` with kind `script` and `code` runs before the AI wakes: nothing new, no run. It is the same kind of script as
 `run_tako_script`: JavaScript that calls Tako's tools with `await tako(tool, args)`, so it can run a command on any of
-the person's computers, read and change their apps and mail, and use your other tools. The browser and a computer's
-screen, and secrets, are for you alone. Pages, feeds, prices, mail and calendar also have ready-made checks.
+the person's computers, read and change their apps and mail, and use your other tools. Secrets are for you alone,
+and so are the browser and a computer's screen, except for a job you know that is ready for routines. Pages, feeds, prices, mail and calendar also have ready-made checks.
 
 ```js
 const found = await tako("run_command", { device: "My PC", command: "Get-ChildItem ~/Downloads/*invoice*.pdf -Name" });
