@@ -32,8 +32,7 @@ vi.mock("@/state/store", () => ({
   api: vi.fn(),
 }));
 vi.mock("../Avatar", () => ({ BotAvatar: () => null }));
-vi.mock("@/lib/local-browser", async (importOriginal) => ({
-  ...await importOriginal<typeof import("@/lib/local-browser")>(),
+vi.mock("@/state/server-data/local-browser", () => ({
   useLocalBrowser: () => ({ open: f.open, known: true }),
   closeLocalBrowser: async (botId: string, threadId: string | undefined) => { f.closes.push([botId, threadId]); return true; },
 }));

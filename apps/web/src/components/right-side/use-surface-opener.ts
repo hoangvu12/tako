@@ -1,4 +1,4 @@
-import { useComputerInUse } from "@/lib/computer-in-use";
+import { useComputerInUse } from "@/state/server-data/computer-in-use";
 import { t } from "@/lib/i18n";
 import { hasOwnComputer } from "@/lib/place";
 import { tabOfWork } from "@/state/right-side";

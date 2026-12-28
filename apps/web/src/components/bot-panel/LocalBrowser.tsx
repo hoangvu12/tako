@@ -9,8 +9,9 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { phoneApp } from "@/lib/store-app";
 import {
-  blankPage, browserHeadline, closeLocalBrowser, keepView, keptKey, keptView, localBrowserFixture, shownPagePicture, useLocalBrowser,
+  blankPage, browserHeadline, keepView, keptKey, keptView, localBrowserFixture, shownPagePicture,
 } from "@/lib/local-browser";
+import { closeLocalBrowser, useLocalBrowser } from "@/state/server-data/local-browser";
 import { usePageVisible } from "@/lib/page-visible";
 import { withBrowserScope } from "@/lib/team-browser";
 import { api, useStore, type Bot } from "@/state/store";

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { useComputerInUse } from "@/lib/computer-in-use";
+import { useComputerInUse } from "@/state/server-data/computer-in-use";
 import { configOf, THIS_DEVICE, useDeviceFacts } from "@/lib/device-facts";
 import { filePreviewKind, isHtmlFile } from "@/lib/file-preview-kind";
 import { t } from "@/lib/i18n";

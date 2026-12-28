@@ -4,7 +4,7 @@ import type { SurfaceOpener } from "@/components/right-side/use-surface-opener";
 import { openWait } from "@/components/sidebar-preview";
 import { useLingering } from "@/hooks/use-lingering";
 import { useReached } from "@/hooks/use-reached";
-import { useComputerInUse } from "@/lib/computer-in-use";
+import { useComputerInUse } from "@/state/server-data/computer-in-use";
 import { outgrowsShortJob, screenWork, stillRuns, workStartedAt } from "@/lib/screen-work";
 import { useStopPress } from "@/lib/stop-turn";
 import { callView } from "@/lib/tool-call-view";

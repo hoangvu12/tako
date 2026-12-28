@@ -5,7 +5,7 @@ import { ChatView } from "@/components/ChatView";
 import { BotAvatar } from "@/components/Avatar";
 import { botConversations, conversationLabel } from "@/lib/bot-conversations";
 import { ConversationSwitcher } from "@/components/ConversationSwitcher";
-import { useComputerInUse } from "@/lib/computer-in-use";
+import { useComputerInUse } from "@/state/server-data/computer-in-use";
 import { t } from "@/lib/i18n";
 import { useOwnerRecord } from "@/lib/owner-record";
 import { OnBotDevice } from "@/components/OnBotDevice";

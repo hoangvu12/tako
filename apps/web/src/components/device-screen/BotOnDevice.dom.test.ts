@@ -23,14 +23,14 @@ const using = (watch: ComputerInUse["watch"]): ComputerInUse => ({ deviceId: "d1
 let root: Root;
 let now: ComputerInUse | null;
 let watched: string[];
-let pressed: string[], stepRuns: boolean;
+let pressed: string[], stepRuns: boolean, askedWhatItUses: number;
 beforeEach(() => {
   setLocale("en");
   forgetAnswers();
   vi.useFakeTimers();
   now = using("tab");
   watched = [];
-  pressed = []; stepRuns = false;
+  pressed = []; stepRuns = false; askedWhatItUses = 0;
   window.takoDesktop = {} as typeof window.takoDesktop;
   vi.stubGlobal("EventSource", class { constructor(address: string) { watched.push(address); } close() {} addEventListener() {} removeEventListener() {} });
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -40,7 +40,7 @@ beforeEach(() => {
       if (type === "take") return Response.json({ ok: true, waited: stepRuns });
       pressed.push(type);
     }
-    if (path === "/api/bots/nova/computer-use?threadId=t1") return Response.json({ using: now });
+    if (path === "/api/bots/nova/computer-use?threadId=t1") { askedWhatItUses += 1; return Response.json({ using: now }); }
     if (path === "/api/devices") return Response.json({ tailnet: true, devices: [workshop] });
     if (path === "/api/screens/d1/open") return Response.json({ state: "locked" });
     return Response.json({});
@@ -57,16 +57,22 @@ afterEach(() => {
 });
 
 const pass = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
-async function show(children: ReactNode, state: Partial<AppState> = {}) {
+const page = (children: ReactNode, state: Partial<AppState> = {}) => {
   const value = { state: { ...initialState, hydrated: true, bots: [nova], selectedId: nova.id, rightSide: emptyRightSide, ...state } as AppState,
     dispatch: vi.fn(), flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
-  await act(async () => root.render(createElement(BotEditorStore, { value, children })));
+  return createElement(BotEditorStore, { value, children });
+};
+async function show(children: ReactNode, state: Partial<AppState> = {}) {
+  await act(async () => root.render(page(children, state)));
   await pass(50);
 }
-const showTab = () => show(createElement(ComputerTab, { tab: { kind: "computer", botId: nova.id } }));
+const tab = createElement(ComputerTab, { tab: { kind: "computer", botId: nova.id } });
+const showTab = () => show(tab);
+const openAtOnce = () => act(() => root.render(page(tab)));
 const hears = async (next: ComputerInUse | null) => {
+  now = next;
   await act(async () => publishLiveFrame({ kind: "computer-use", botId: nova.id, threadId: nova.threadId, using: next }));
-  await pass(50);
+  await pass(100);
 };
 const browser = () => document.querySelector<HTMLElement>('[aria-label="Nova’s browser"]');
 const screen = () => document.querySelector<HTMLElement>('[aria-label="Workshop\'s screen"]');
@@ -80,6 +86,29 @@ describe("the Computer tab of a bot that works on one of the person's computers"
     await hears(using("screen"));
     expect(browser()).toBeNull();
     expect(screen()).not.toBeNull();
+  });
+
+  it("opened again, shows the computer at once and asks nothing", async () => {
+    await showTab();
+    await show(null);
+    expect(browser()).toBeNull();
+    openAtOnce();
+    expect(browser()).not.toBeNull();
+    await pass(1_000);
+    expect(askedWhatItUses).toBe(1);
+  });
+
+  it("opened again after the bot went to another computer, never shows the one it left", async () => {
+    await showTab();
+    await show(null);
+    await hears(using("screen"));
+    await hears(null);
+    openAtOnce();
+    expect(browser()).toBeNull();
+    await pass(100);
+    expect(browser()).toBeNull();
+    expect(screen()).toBeNull();
+    expect(askedWhatItUses).toBe(2);
   });
 
   it("watches the browser of this chat, since each chat can work on another computer", async () => {

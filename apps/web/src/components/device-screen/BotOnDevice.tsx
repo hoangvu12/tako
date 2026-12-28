@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
-import { useComputerInUse } from "@/lib/computer-in-use";
+import { listenLiveFrames } from "@/lib/live-events";
+import { useComputerInUse } from "@/state/server-data/computer-in-use";
 import { canWatchScreens, hasWatchableScreen } from "@/lib/devices";
 import { useDevices } from "@/state/server-data/devices";
 import { t } from "@/lib/i18n";
@@ -56,7 +57,10 @@ function OwnTab({ bot, wide, using }: { bot: Bot; wide: boolean; using: Computer
   const [ended, setEnded] = useState(false);
   const [last, setLast] = useState<{ hadPicture: boolean; refusal?: string }>({ hadPicture: true });
   const noAnswer = !last.hadPicture && !last.refusal;
-  useEffect(() => setEnded(false), [using]);
+  useEffect(() => {
+    const again = () => setEnded(false);
+    return listenLiveFrames({ onFrame: (frame) => { if (frame.kind === "computer-use" && frame.threadId === bot.threadId) again(); }, onMissedFrames: again });
+  }, [bot.threadId]);
   useEffect(() => {
     if (!ended) return;
     const again = () => setEnded(false);
