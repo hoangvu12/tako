@@ -327,12 +327,15 @@ export function carriedSkills(botId: string): CarriedSkill[] {
 export function takeInSkills(botId: string, carried: readonly CarriedSkill[]): void {
   const taken = change(botId, (list) => {
     for (const { text, earlier, ...skill } of carried) {
-      const { skill: placed, added } = place(list, skill);
+      const { skill: placed } = place(list, skill);
+      const listed = new Set(placed.changes.map(({ id }) => id));
+      placed.changes = [...placed.changes, ...skill.changes.filter(({ id }) => !listed.has(id))].sort((a, b) => a.at - b.at);
       keepSkillFiles(placed, text);
       for (const { text: earlierText, ...before } of earlier) {
         const version = { ...before, skill: { ...before.skill, name: placed.name } };
         keepSkillFiles(version.skill, earlierText);
-        if (added) list.earlier.push(version);
+        const isKeptHere = list.earlier.some((one) => one.at === version.at && one.skill.name === placed.name && one.skill.revision === version.skill.revision);
+        if (!isKeptHere) list.earlier.push(version);
       }
     }
   });

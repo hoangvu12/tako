@@ -5,7 +5,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { DATA_DIR } from "../config.ts";
 import { botsWithSkills, giveSkill, skillMd, switchedOn } from "../testing/app-skills.ts";
 import { dropFilesExcept } from "./files.ts";
-import { addOwnSkill, carriedSkills, editOwnSkillFile, forgetEarlierSkills, markSkillRead, ownSkill, ownSkillChanges, ownSkills, ownSkillText, putBackOwnSkill, removeOwnSkill, replaceOwnSkill, returnOwnSkillTo, rollBackOwnSkill, switchOwnSkill, takeInSkills, waitsFor } from "./own-skills.ts";
+import { addOwnSkill, carriedSkills, editOwnSkillFile, forgetEarlierSkills, markSkillRead, ownSkill, ownSkillChanges, ownSkills, ownSkillsEver, ownSkillText, putBackOwnSkill, removeOwnSkill, replaceOwnSkill, returnOwnSkillTo, rollBackOwnSkill, switchOwnSkill, takeInSkills, waitsFor } from "./own-skills.ts";
 
 const { skills, newBot } = botsWithSkills();
 const named = (bot: { id: string }) => ownSkills(bot.id).map((skill) => skill.name);
@@ -183,6 +183,28 @@ describe("the changes of a skill", () => {
     expect(rollBackOwnSkill(to.id, "travel-2", first.id, "person")).toMatchObject({ name: "travel-2" });
     expect(contents(to, "travel-2")).toEqual({ "a.md": "one\n" });
     expect(listed(to, "travel")).toEqual([]);
+  });
+
+  it("stand in one list by time, each once, when a bot joins one that has the same skill, and a joining text can be put back", async () => {
+    const from = newBot(), to = newBot();
+    giveSkill(from, "travel", { files: { "a.md": "theirs\n" } });
+    giveSkill(to, "travel", { files: { "a.md": "ours\n" } });
+    edited(to, "travel", "a.md", "ours, longer\n");
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    edited(from, "travel", "a.md", "same\n");
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    edited(to, "travel", "a.md", "same\n");
+    const carried = structuredClone(carriedSkills(from.id));
+    removeOwnSkill(from.id, "travel");
+    dropFilesExcept(ownSkillsEver(to.id));
+
+    takeInSkills(to.id, carried);
+    takeInSkills(to.id, carried);
+    const changes = listed(to, "travel");
+    expect(changes.map(({ files }) => files?.[0]?.before)).toEqual(["ours, longer\n", "theirs\n", "ours\n"]);
+    expect(ownSkills(to.id)).toHaveLength(1);
+    rollBackOwnSkill(to.id, "travel", changes[1]!.id, "person");
+    expect(contents(to, "travel")).toEqual({ "a.md": "theirs\n" });
   });
 });
 

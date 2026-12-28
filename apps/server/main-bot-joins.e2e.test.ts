@@ -78,6 +78,11 @@ it("hands an old main bot's routines, waits and memory to the main bot on Home o
   await ok(serverA, "POST", `/api/bots/${old.id}/library/facts`, { type: "world", fact: "Sam drinks green tea.", meta: { kind: "person", name: "Sam" } });
   await ok(serverA, "POST", `/api/bots/${old.id}/skill-template`, { text: skillMd("prune") });
   await ok(home, "POST", `/api/bots/${main.id}/skill-template`, { text: skillMd("bins") });
+  const compost = { ours: skillMd("compost", "Turn it weekly."), theirs: skillMd("compost", "Keep it wet."), now: skillMd("compost", "Turn it weekly and keep it wet.") };
+  for (const [server, bot, first] of [[serverA, old.id, compost.theirs], [home, main.id, compost.ours]] as const) {
+    await ok(server, "POST", `/api/bots/${bot}/skill-template`, { text: first });
+    await ok(server, "PUT", `/api/bots/${bot}/skills/compost/file`, { file: "SKILL.md", text: compost.now });
+  }
   write(serverA, old.id, "plans/beds.txt", "Bed one: basil");
   write(serverA, old.id, "empty.txt", "");
   write(serverA, old.id, "MEMORY.md", "# Garden\n\nThe gate code is on the fridge.\n");
@@ -137,7 +142,12 @@ it("hands an old main bot's routines, waits and memory to the main bot on Home o
 
   expect(await routines(serverA)).toEqual({});
   const { skills } = await ok(home, "GET", `/api/bots/${main.id}/skills`);
-  expect((skills as any[]).filter((skill) => skill.enabled).map((skill) => skill.name)).toEqual(["bins", "prune"]);
+  expect((skills as any[]).filter((skill) => skill.enabled).map((skill) => skill.name)).toEqual(["bins", "compost", "prune"]);
+  const compostOnHome = (path = "") => `/api/bots/${main.id}/skills/compost${path}`;
+  const { changes } = await ok(home, "GET", compostOnHome("/changes"));
+  expect((changes as any[]).map((change) => [change.canRollBack, change.files[0].before])).toEqual([[true, compost.ours], [true, compost.theirs]]);
+  await ok(home, "POST", compostOnHome("/roll-back"), { change: changes[1].id });
+  expect((await ok(home, "GET", compostOnHome())).text).toBe(compost.theirs);
   const folder = "From server-a";
   const prompt = ((await ok(home, "GET", "/api/routines")).routines as any[]).find((one) => one.name === "Seeds on").prompt;
   expect(prompt).toBe(`Read ${inFolder(home, main.id, `${folder}/Files/plans/beds.txt`)}`);
