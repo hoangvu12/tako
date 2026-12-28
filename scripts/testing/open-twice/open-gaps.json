@@ -10,7 +10,5 @@
   "settings-sign-ins",
   "settings-phone",
   "settings-backups",
-  "settings-storage",
-  "settings-usage",
-  "settings-usage-breakdown"
+  "settings-storage"
 ]

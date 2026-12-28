@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { setLocale } from "@/lib/i18n";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { BotEditorStore, initialState } from "@/state/store";
 import { UsageSection } from "./UsageSection";
 
@@ -25,6 +26,7 @@ const text = () => document.body.textContent ?? "";
 
 beforeEach(async () => {
   setLocale("en");
+  forgetAnswers();
   moreFails = false;
   held = null;
   vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input) => {

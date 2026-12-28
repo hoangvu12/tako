@@ -39,12 +39,12 @@ interface List {
 
 export function useHeldList(key: SavedName, { known, rows, fixedRows = 0, asking, firstGuess = 0 }: List): { shows: "list" | "checking" | "none"; places: number } {
   const [lastTime] = useState(() => lastCount(key));
-  const held = useRef(false), started = useRef(false);
-  if (known && asking) held.current = true;
+  const hadToWait = useRef(false), started = useRef(false);
+  if (!known || asking) hadToWait.current = true;
   if (known && (rows || asking)) started.current = true;
   const shown = known && started.current ? fixedRows + rows : 0;
   useEffect(() => { if (known && !asking) remember(key, shown); }, [key, known, asking, shown]);
   if (known && !asking && !shown) return { shows: "none", places: 0 };
-  const places = !known ? lastTime ?? firstGuess : held.current ? Math.max(0, (lastTime ?? 0) - shown) : 0;
+  const places = hadToWait.current ? Math.max(0, (lastTime ?? firstGuess) - shown) : 0;
   return { shows: shown + places ? "list" : "checking", places };
 }

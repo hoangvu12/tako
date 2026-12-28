@@ -1,18 +1,20 @@
 import { cn } from "@/lib/cn";
 import { partAge, unheardDevices } from "@/lib/device-parts";
 import { t } from "@/lib/i18n";
+import type { Bot } from "@/state/store";
 import type { DeviceName, MissingDevices } from "../../../../../packages/shared/device-link";
 import { rowCls } from "../ListRows";
 
 type Part = DeviceName & { amount: string };
 
-export function devicesInSplit(devices: readonly DeviceName[] | undefined, heard: MissingDevices): number {
-  const all = new Set([...devices ?? [], ...unheardDevices(heard)].map(({ id }) => id)).size;
-  return all < 2 ? 0 : all;
-}
+const withTotal = (devices: number) => (devices < 2 ? 0 : devices + 1);
+
+export const rowsInSplit = (devices: readonly DeviceName[] | undefined, heard: MissingDevices) => withTotal(new Set([...devices ?? [], ...unheardDevices(heard)].map(({ id }) => id)).size);
+
+export const likelyRowsInSplit = (bots: readonly Bot[]) => withTotal(new Set(["", ...bots.flatMap(({ device }) => device?.id ?? [])]).size);
 
 export function DeviceSplit({ total, devices = [], heard }: { total: string; devices: readonly Part[] | undefined; heard: MissingDevices }) {
-  if (!devicesInSplit(devices, heard)) return null;
+  if (!rowsInSplit(devices, heard)) return null;
   const unheard = unheardDevices(heard);
   const [own, ...others] = devices.map((device) => {
     const from = unheard.find(({ id }) => id === device.id)?.partFrom;
@@ -29,7 +31,7 @@ export function DeviceSplit({ total, devices = [], heard }: { total: string; dev
       {[...(own ? [own] : []), ...rows].map((device) => (
         <li key={device.id} data-usage-device={device.id} className={cn(rowCls, "justify-between ps-[calc(var(--row-x,8px)+12px)] text-[13px] leading-[18px] text-ink-secondary")}>
           <span className="min-w-0 truncate" title={device.name}>{device.name}</span>
-          <span className="shrink-0 tabular-nums">{device.amount}</span>
+          <span className="flex-1 whitespace-nowrap text-end tabular-nums">{device.amount}</span>
         </li>
       ))}
     </>

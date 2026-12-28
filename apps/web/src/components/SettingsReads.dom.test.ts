@@ -35,6 +35,7 @@ let asked: string[];
 beforeEach(() => {
   forgetAnswers();
   setLocale("en");
+  forgetAnswers();
   down = false;
   asked = [];
   vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input, init) => {

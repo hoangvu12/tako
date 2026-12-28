@@ -5,8 +5,8 @@ import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { traceRootTitle } from "@/lib/usage-trace";
 import { ApiError } from "@/state/api";
-import { useRun } from "@/state/server-data/usage-runs";
-import { LabelAction } from "../ListRows";
+import { useRun } from "@/state/server-data/usage";
+import { NotRefreshed } from "../NotRefreshed";
 import { formCloseCls } from "../ui/GrokDialog";
 import { LiveBadge, StatStrip, totalsComing, TraceFrame, TraceWaterfall } from "./TraceWaterfall";
 
@@ -33,20 +33,19 @@ function RunNotLoaded({ why, onRetry }: { why: Error; onRetry: () => void }) {
 }
 
 export function TraceView({ id, at, actions }: { id: string; at?: number; actions?: ReactNode }) {
-  const { value, whyFailed, askAgain } = useRun(id, at);
+  const { value, failed, whyFailed, askAgain } = useRun(id, at);
   const detail = isUnknownRun(whyFailed) ? null : value;
   const isLive = detail?.root.running === true;
   const now = useSecondHand(isLive, detail);
-  const retry = () => void askAgain();
   return (
     <TraceFrame title={detail ? traceRootTitle(detail.root) : whyFailed ? "" : t("trace.loading")} isBusy={!detail && !whyFailed} actions={(
       <>
-        {detail && whyFailed && <LabelAction onClick={retry}>{t("common.notRefreshed")}</LabelAction>}
+        <NotRefreshed of={{ value: detail, failed, askAgain }} />
         {isLive && <LiveBadge />}
         {actions}
       </>
     )}>
-      {detail ? <TraceWaterfall key={id} detail={detail} now={now} /> : whyFailed ? <RunNotLoaded why={whyFailed} onRetry={retry} /> : <StatStrip items={totalsComing(t("trace.stat.duration"))} />}
+      {detail ? <TraceWaterfall key={id} detail={detail} now={now} /> : whyFailed ? <RunNotLoaded why={whyFailed} onRetry={() => void askAgain()} /> : <StatStrip items={totalsComing(t("trace.stat.duration"))} />}
     </TraceFrame>
   );
 }

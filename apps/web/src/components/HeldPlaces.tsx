@@ -6,7 +6,7 @@ const barCls = "rounded-md bg-ink/[0.06]";
 
 export function HeldPlaces({ count, coming, twoLines = false }: { count: number; coming: boolean; twoLines?: boolean }) {
   return Array.from({ length: count }, (_, row) => (
-    <li key={`held ${row}`} aria-hidden="true" data-held-place="">
+    <li key={`held ${count - row}`} aria-hidden="true" data-held-place="">
       <div className={cn(rowCls, coming ? "motion-safe:animate-pulse" : "invisible")}>
         <span className="size-6 shrink-0 rounded-full bg-ink/[0.06]" />
         <span className="text-[13px] leading-[18px]">

@@ -1,4 +1,5 @@
 import type { ChangedList } from "../../../../../packages/shared/list-changes";
+import type { MissingDevices } from "../../../../../packages/shared/device-link";
 import type { ServerFrame } from "../../../../../packages/shared/wire";
 
 export type LiveChange = ChangedList | ServerFrame["kind"];
@@ -13,6 +14,7 @@ export interface Read<Answer> {
   answer(body: unknown): Answer;
   workedOutFrom?: string;
   neverRemembered?: true;
+  fromSeveralDevices?: Answer extends MissingDevices ? "known first" | "all heard" : never;
   whileRunning?: { isRunning(answer: Answer): boolean; askEveryMs: number };
   alwaysOfThisServer?: true;
 }

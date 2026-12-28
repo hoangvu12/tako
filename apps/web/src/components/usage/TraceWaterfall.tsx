@@ -19,7 +19,9 @@ export function LiveBadge() {
   );
 }
 
-export function StatStrip({ items }: { items: Array<{ label: string; value: string; tone?: "danger"; hint?: string }> }) {
+interface Stat { label: string; value: string; tone?: "danger"; hint?: string }
+
+export function StatStrip({ items }: { items: Stat[] }) {
   return (
     <dl className="grid grid-cols-3 sm:grid-cols-6">
       {items.map((item, index) => (
@@ -36,7 +38,7 @@ export function StatStrip({ items }: { items: Array<{ label: string; value: stri
   );
 }
 
-export function totalsStats(totals: TraceTotals & { usageStatus?: TraceRootSummary["usageStatus"] }, timeLabel: string) {
+export function totalsStats(totals: TraceTotals & { usageStatus?: TraceRootSummary["usageStatus"] }, timeLabel: string): Stat[] {
   const partial = totals.usageStatus === "partial" || totals.usageStatus === "unavailable";
   return [
     { label: timeLabel, value: formatDuration(totals.durationMs) || "-" },
@@ -48,12 +50,12 @@ export function totalsStats(totals: TraceTotals & { usageStatus?: TraceRootSumma
     },
     { label: t("trace.stat.steps"), value: String(totals.steps) },
     { label: t("trace.stat.tools"), value: String(totals.tools) },
-    { label: t("trace.stat.errors"), value: String(totals.errors), ...(totals.errors ? { tone: "danger" as const } : {}) },
+    { label: t("trace.stat.errors"), value: String(totals.errors), ...(totals.errors ? { tone: "danger" } : {}) },
   ];
 }
 
 const NOTHING_COUNTED: TraceTotals = { durationMs: 0, costUsd: null, tokens: 0, input: 0, cachedInput: 0, output: 0, steps: 0, tools: 0, errors: 0 };
-export const totalsComing = (timeLabel: string) => totalsStats(NOTHING_COUNTED, timeLabel).map(({ label }) => ({ label, value: "-" }));
+export const totalsComing = (timeLabel: string): Stat[] => totalsStats(NOTHING_COUNTED, timeLabel).map(({ label }) => ({ label, value: "-" }));
 
 function rowFailed(node: TraceNode): boolean {
   if (node.kind === "tool" || node.kind === "turn") return node.status === "error";

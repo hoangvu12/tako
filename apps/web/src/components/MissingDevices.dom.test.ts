@@ -183,7 +183,7 @@ it("the battery shows one total, each device's part under it, and the device tha
   const row = (bot: Bot, tokens: number) => ({ kind: "bot", id: bot.id, name: bot.name, usd: 0, tokens, share: tokens / 5000 });
   answers["GET /api/usage/battery"] = { from: "", to: "", basis: "tokens", totalUsd: 0, totalTokens: 5000, rows: [row(juniper, 3000), row(atlas, 2000)],
     devices: [{ id: "desk-a", name: "desk-a", usd: 0, tokens: 2000 }, { ...LAPTOP, usd: 0, tokens: 3000 }], missingDevices: [{ id: "server-a", name: "server-a" }] };
-  const text = await show(createElement(BatteryCard, { version: 1 }));
+  const text = await show(createElement(BatteryCard));
   expect(text()).toMatch(/Total\s*5K.*desk-a\s*2K.*laptop-c\s*3K/i);
   expect(text()).toContain("server-a can't be reached");
 });
@@ -227,7 +227,7 @@ describe("while the other devices are still asked", () => {
       devices: [{ ...DESK, usd: 0, tokens: 2000 }, { ...LAPTOP, usd: 0, tokens: 3000 }] };
     const server = { id: "server-a", name: "server-a" };
     knownFirst("/api/usage/battery", { ...report, missingDevices: [], notAskedYet: [{ ...LAPTOP, partFrom }, server] });
-    const text = await show(createElement(BatteryCard, { version: 1 }));
+    const text = await show(createElement(BatteryCard));
     expect(text()).toMatch(/Checking….*Total\s*5K.*desk-a\s*2K.*laptop-c\s*3K · 1 hour ago.*server-a\s*Checking…/i);
     await answerNow({ ...report, missingDevices: [{ ...LAPTOP, partFrom }, server] });
     expect(text()).toContain("laptop-c and server-a can't be reached");
@@ -238,7 +238,7 @@ describe("while the other devices are still asked", () => {
   const nothingYet = { "/api/storage/bot-files": { folder: "/here", measuring: false, bots: [] }, "/api/usage/battery": { from: "", to: "", basis: "tokens", totalUsd: 0, totalTokens: 0, rows: [] } };
   it.each<[string, keyof typeof nothingYet, ReactElement, string]>([
     ["the bots' files", "/api/storage/bot-files", createElement(StoragePane), "Couldn't measure"],
-    ["the battery", "/api/usage/battery", createElement(BatteryCard, { version: 1 }), "Couldn't"],
+    ["the battery", "/api/usage/battery", createElement(BatteryCard), "Couldn't"],
   ])("%s stop checking when the question fails", async (_what, path, screen, failure) => {
     knownFirst(path, { ...nothingYet[path], missingDevices: [], notAskedYet: [LAPTOP] });
     const text = await show(screen);
@@ -246,7 +246,7 @@ describe("while the other devices are still asked", () => {
     await answerNow(new Response(JSON.stringify({ error: "down" }), { status: 400 }));
     expect(text()).toContain(failure);
     expect(text()).not.toContain("Checking…");
-    expect(button("Try again")).toBeTruthy();
+    expect(button(/Try again/)).toBeTruthy();
   });
 
   it("the bots' files say so when nothing is left of what was there last time", async () => {
@@ -260,18 +260,6 @@ describe("while the other devices are still asked", () => {
     await answerNow({ ...nothingYet["/api/storage/bot-files"], missingDevices: [] });
     expect(document.querySelectorAll("[data-held-place]")).toHaveLength(0);
     expect(text()).toContain(t("storage.empty.title"));
-  });
-
-  it("the battery shows an answer that comes after it was asked again", async () => {
-    const battery = nothingYet["/api/usage/battery"];
-    knownFirst("/api/usage/battery", { ...battery, missingDevices: [], notAskedYet: [LAPTOP] });
-    const text = await show(createElement(BatteryCard, { version: 1 }));
-    const firstAnswer = answerNow;
-    knownFirst("/api/usage/battery", { ...battery, missingDevices: [], notAskedYet: [LAPTOP] });
-    await rerender(createElement(BatteryCard, { version: 2 }));
-    await firstAnswer({ ...battery, missingDevices: [LAPTOP] });
-    expect(text()).toContain("laptop-c can't be reached");
-    expect(text()).not.toContain("Checking…");
   });
 });
 

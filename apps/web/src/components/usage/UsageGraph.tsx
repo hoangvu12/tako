@@ -2,18 +2,20 @@ import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEven
 import { motion, useReducedMotion } from "motion/react";
 
 import { cn } from "@/lib/cn";
-import { isAsking, useDeviceParts } from "@/lib/device-parts";
+import { isAsking } from "@/lib/device-parts";
 import { activeLocale, t } from "@/lib/i18n";
 import { useLastOrder } from "@/lib/kept-rows";
 import { missingDevicesText } from "@/lib/missing-devices";
 import { MASCOT_INK } from "@/lib/mascot";
 import { EASE } from "@/lib/motion-presets";
-import type { DailyUsageReport, DailyUsageSeries } from "@/lib/spend";
+import type { DailyUsageSeries } from "@/lib/spend";
 import { formatTokens } from "@/lib/usage";
 import { formatCost } from "@/lib/usage-trace";
+import { useDailyUsage } from "@/state/server-data/usage";
 import { useStore, type Bot } from "@/state/store";
 import { BotAvatar } from "../Avatar";
 import { DevicesHeard } from "../DevicesHeard";
+import { NotRefreshed } from "../NotRefreshed";
 import { Card as RowsCard } from "../ListRows";
 import { LoadFailedRow } from "./LoadFailedRow";
 
@@ -76,7 +78,7 @@ const HeldNames = ({ names }: { names: readonly string[] }) => names.map((name) 
 
 export function UsageGraph() {
   const { state } = useStore();
-  const { value: report, failed, retry } = useDeviceParts<DailyUsageReport>(`/api/usage/daily?days=${DAYS}&tz=${new Date().getTimezoneOffset()}`, 0);
+  const daily = useDailyUsage(DAYS), report = daily.value;
   const reduce = useReducedMotion();
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(560);
@@ -98,14 +100,17 @@ export function UsageGraph() {
   }, [report !== null]);
 
   const amount = (value: number) => (report?.basis === "tokens" ? formatTokens(Math.round(value)) : formatCost(value));
-  const action = report && report.total > 0
-    ? <><DevicesHeard of={report} /><span className="shrink-0 tabular-nums text-ink-secondary">{t("usage.graph.total", { amount: amount(report.total) })}</span></>
-    : undefined;
+  const action = (
+    <>
+      {report && report.total > 0 && <><DevicesHeard of={report} /><span className="-my-px shrink-0 tabular-nums text-ink-secondary">{t("usage.graph.total", { amount: amount(report.total) })}</span></>}
+      <NotRefreshed of={daily} />
+    </>
+  );
 
-  if (failed) {
+  if (!report && daily.failed) {
     return (
       <RowsCard label={t("usage.graph.title")} data-settings-block="usage-graph">
-        <LoadFailedRow text={t("usage.graph.failed")} onRetry={retry} />
+        <LoadFailedRow text={t("usage.graph.failed")} onRetry={() => void daily.askAgain()} />
       </RowsCard>
     );
   }

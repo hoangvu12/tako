@@ -278,7 +278,7 @@ it("turns off cleaning up the chat folders of an offline device only", async () 
 it("turns off the weekly cap of an offline device's bot only", async () => {
   const row = (bot: Bot) => ({ kind: "bot", id: bot.id, name: bot.name, usd: 0, tokens: 2500, share: 0.5 });
   answers["GET /api/usage/battery"] = { from: "", to: "", basis: "tokens", totalUsd: 0, totalTokens: 5000, rows: [row(juniper), row(atlas)] };
-  await show(createElement(BatteryCard, { version: 1 }), { bots: [atlas, away] });
+  await show(createElement(BatteryCard), { bots: [atlas, away] });
   const cap = async (name: RegExp, id: string) => { await press(name); return usable(document.querySelector(`[data-spend-cap="${id}"] button`)!); };
   expect(await cap(/Juniper/, juniper.id)).toBe(false);
   expect(await cap(/Atlas/, atlas.id)).toBe(true);

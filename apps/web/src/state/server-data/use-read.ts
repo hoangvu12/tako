@@ -4,10 +4,12 @@ import { skipToken, useMutationState, useQuery, type MutationStatus, type Query 
 import { pageHidden } from "@/lib/cloud-power";
 import { apiOf } from "@/lib/device-api";
 import { THIS_DEVICE } from "@/lib/device-facts";
+import { readPath } from "@/lib/device-parts";
 import { useOtherDevice } from "@/lib/other-device";
 import type { Change } from "./changes";
-import { useKeptAnswers } from "./kept-answers";
+import { forgetChangeWhileAsked, hasChangedWhileAsked, useKeptAnswers } from "./kept-answers";
 import { keyOf, type Kept, type Read } from "./read";
+import { isStillAsking, isWithoutSomeDevice, withNobodyLeftToAsk } from "./several-devices";
 
 const ANSWER_WITHIN_MS = 30_000;
 
@@ -42,24 +44,53 @@ const NOTHING_TO_READ = { path: "" };
 export function useRead<Answer>(read: Read<Answer> | null): Shown<Answer> {
   const device = useAskedDevice(read), answers = useKeptAnswers();
   const queryKey = keyOf(device, read ?? NOTHING_TO_READ);
-  const workedOutFromNow = () => answers.getQueryCache().find({ queryKey, exact: true })?.meta?.read.workedOutFrom;
+  const queryNow = () => answers.getQueryCache().find({ queryKey, exact: true });
+  const workedOutFromNow = () => queryNow()?.meta?.read.workedOutFrom;
   const askEveryMs = ({ state }: Query<Kept<Answer>>) => {
     const { whileRunning } = read ?? {};
     return whileRunning && state.data && whileRunning.isRunning(state.data.answer) ? whileRunning.askEveryMs : undefined;
   };
+  const dueAfterMs = (query: Query<Kept<Answer>>) => {
+    const kept = query.state.data;
+    return kept && read?.fromSeveralDevices && isWithoutSomeDevice(kept.answer) ? 0 : askEveryMs(query) ?? read?.due.afterMs ?? Infinity;
+  };
   const { data, isError, error, isFetching, isStale, refetch } = useQuery<Kept<Answer>>({
     queryKey,
     ...(read ? { meta: { read } } : {}),
-    ...(read?.neverRemembered ? { staleTime: Infinity, refetchOnMount: "always", gcTime: 0 } : { staleTime: (query) => askEveryMs(query) ?? read?.due.afterMs ?? Infinity }),
+    ...(read?.neverRemembered ? { staleTime: Infinity, refetchOnMount: "always", gcTime: 0 } : { staleTime: dueAfterMs }),
     refetchInterval: askEveryMs,
     queryFn: read ? async ({ signal }) => {
       const isRefresh = answers.getQueryData(queryKey) !== undefined;
-      let workedOutFrom: string | undefined, body: unknown;
-      do {
-        workedOutFrom = workedOutFromNow();
-        body = await apiOf(device)<unknown>(read.path, { background: isRefresh || pageHidden(), timeoutMs: ANSWER_WITHIN_MS, signal });
-      } while (workedOutFrom !== workedOutFromNow());
-      return { answer: read.answer(body), workedOutFrom };
+      const ask = async (path: string): Promise<Kept<Answer>> => {
+        let workedOutFrom: string | undefined, body: unknown;
+        do {
+          workedOutFrom = workedOutFromNow();
+          body = await apiOf(device)<unknown>(path, { background: isRefresh || pageHidden(), timeoutMs: ANSWER_WITHIN_MS, signal });
+        } while (workedOutFrom !== workedOutFromNow());
+        return { answer: read.answer(body), workedOutFrom };
+      };
+      const askThemAll = () => {
+        forgetChangeWhileAsked(queryNow());
+        return ask(readPath(read.path, "now"));
+      };
+      if (!read.fromSeveralDevices) return ask(read.path);
+      if (!isRefresh && read.fromSeveralDevices === "known first") {
+        const known = await ask(readPath(read.path, "known"));
+        if (!isStillAsking(known.answer)) return known;
+        signal.throwIfAborted();
+        answers.setQueryData(queryKey, known);
+      }
+      try {
+        let heard = await askThemAll();
+        while (hasChangedWhileAsked(queryNow())) {
+          answers.setQueryData(queryKey, heard);
+          heard = await askThemAll();
+        }
+        return heard;
+      } catch (error) {
+        if (!signal.aborted) answers.setQueryData<Kept<Answer>>(queryKey, (kept) => kept && { ...kept, answer: withNobodyLeftToAsk(kept.answer) });
+        throw error;
+      }
     } : skipToken,
   }, answers);
 

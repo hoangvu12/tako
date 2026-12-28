@@ -344,7 +344,7 @@ export function UsagePane() {
   return (
     <>
       <ProviderSummary limits={limits} />
-      <AdminOnly note="settings.adminOnly.usage"><BatteryCard version={0} /><UsageGraph /></AdminOnly>
+      <AdminOnly note="settings.adminOnly.usage"><BatteryCard /><UsageGraph /></AdminOnly>
       <RowsCard label={t("settings.docs.usageMore")} data-settings-block={showsFigures ? undefined : "usage"}>
         {showsFigures ? <UsageDisplayRow /> : <ItemRow title={t("settings.usage.empty.title")} hint={t("settings.s2.usage.emptyHint")} />}
         <PageRow page="breakdown" title={t("settings.usage.breakdown")} hint={t("settings.hint.breakdown")} />

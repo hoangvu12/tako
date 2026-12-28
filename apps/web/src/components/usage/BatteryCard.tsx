@@ -2,39 +2,42 @@ import { useState } from "react";
 import { ChevronDown, ChevronRight, Repeat } from "../../icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { isAsking, useDeviceParts } from "@/lib/device-parts";
+import { isAsking } from "@/lib/device-parts";
 import { useHeldList, useKeptOrder } from "@/lib/kept-rows";
-import { sharePercent, type BatteryReport, type BatteryRow } from "@/lib/spend";
+import { botsAskedSince, sharePercent, type BatteryRow } from "@/lib/spend";
 import { formatTokens } from "@/lib/usage";
 import { formatCost } from "@/lib/usage-trace";
 import { MASCOT_INK } from "@/lib/mascot";
+import { useBattery } from "@/state/server-data/usage";
 import { useStore } from "@/state/store";
 import { BotAvatar } from "../Avatar";
 import { Card as RowsCard, NavRow, NoteRow, rowCls } from "../ListRows";
 import { DevicesHeard } from "../DevicesHeard";
 import { HeldPlaces } from "../HeldPlaces";
+import { NotRefreshed } from "../NotRefreshed";
 import { MissingDevicesRow } from "../MissingDevicesLine";
 import { OffWhen } from "../OfflineDevice";
-import { DeviceSplit, devicesInSplit } from "./DeviceSplit";
+import { DeviceSplit, likelyRowsInSplit, rowsInSplit } from "./DeviceSplit";
 import { SpendCap } from "./SpendCap";
 import { LoadFailedRow } from "./LoadFailedRow";
 import { EmptyNote } from "../ui/TakoPicture";
 
 const SHOWN = 6;
+const WEEK_MS = 7 * 24 * 3_600_000;
 
-export function BatteryCard({ version }: { version: number }) {
+export function BatteryCard() {
   const { state } = useStore();
-  const [saved, setSaved] = useState(0);
   const [open, setOpen] = useState<string | null>(null);
   const [all, setAll] = useState(false);
-  const { value: report, failed, retry } = useDeviceParts<BatteryReport>("/api/usage/battery", `${version}:${saved}`);
+  const battery = useBattery(), report = battery.value;
   const bots = report?.rows.filter((row) => row.kind === "bot") ?? [];
   const routinesOf = (botId: string) => report?.rows.filter((row) => row.kind === "routine" && row.botId === botId) ?? [];
   const withRoutines = (row: BatteryRow) => [row, ...routinesOf(row.id)];
   const shown = useKeptOrder(all ? bots : bots.slice(0, SHOWN), (bot) => bot.id);
   const asking = isAsking(report);
   const { shows, places } = useHeldList("tako-usage-rows", {
-    known: report !== null, asking, rows: bots.slice(0, SHOWN).flatMap(withRoutines).length, fixedRows: report ? devicesInSplit(report.devices, report) : 0,
+    known: report !== null, asking, rows: bots.slice(0, SHOWN).flatMap(withRoutines).length, fixedRows: report ? rowsInSplit(report.devices, report) : 0,
+    firstGuess: likelyRowsInSplit(state.bots) + Math.min(SHOWN, botsAskedSince(state.bots, Date.now() - WEEK_MS)),
   });
   const amount = (row: Pick<BatteryRow, "usd" | "tokens">) => (report?.basis === "usd" ? formatCost(row.usd) : formatTokens(row.tokens));
 
@@ -49,7 +52,7 @@ export function BatteryCard({ version }: { version: number }) {
           <span className={cn("flex min-w-0 items-center text-ink", nested ? "gap-2 ps-[calc(24px+var(--row-gap,8px))]" : "gap-[var(--row-gap,8px)]")}>
             {bot ? <BotAvatar bot={bot} state="idle" size={24} animated={false} /> : row.kind === "routine" ? <Repeat size={13} aria-hidden="true" className="shrink-0 text-ink-tertiary" /> : null}
             <span className="min-w-0">
-              <span className="flex items-baseline gap-1.5"><span className="truncate">{row.name}</span></span>
+              <span className="flex items-baseline gap-1.5"><span className="truncate">{bot?.name ?? row.name}</span></span>
               {row.capUsd !== undefined && <span className="block truncate text-[12px] leading-4 text-ink-secondary">{t("usage.cap.amount", { amount: formatCost(row.capUsd) })}</span>}
             </span>
           </span>
@@ -65,7 +68,7 @@ export function BatteryCard({ version }: { version: number }) {
         {open === key && (
           <div className="px-[var(--row-x,8px)] pb-2 ps-[calc(var(--row-x,8px)+24px+var(--row-gap,8px))]">
             <OffWhen off={state.bots.find((one) => one.id === (row.kind === "bot" ? row.id : row.botId))?.deviceOffline}>
-              <SpendCap kind={row.kind} id={row.id} capUsd={row.capUsd} onSaved={() => setSaved((n) => n + 1)} />
+              <SpendCap kind={row.kind} id={row.id} capUsd={row.capUsd} />
             </OffWhen>
           </div>
         )}
@@ -74,8 +77,8 @@ export function BatteryCard({ version }: { version: number }) {
   };
 
   return (
-    <RowsCard label={t("usage.battery.title")} footnote={report?.basis === "tokens" && report.rows.length ? t("usage.battery.tokensNote") : undefined} data-settings-block="battery" action={shows === "list" && <DevicesHeard of={report} />}>
-      {failed ? <LoadFailedRow text={t("usage.battery.failed")} onRetry={retry} />
+    <RowsCard label={t("usage.battery.title")} footnote={report?.basis === "tokens" && report.rows.length ? t("usage.battery.tokensNote") : undefined} data-settings-block="battery" action={<>{shows === "list" && <DevicesHeard of={report} />}<NotRefreshed of={battery} /></>}>
+      {!report && battery.failed ? <LoadFailedRow text={t("usage.battery.failed")} onRetry={() => void battery.askAgain()} />
         : shows === "list" ? (
           <ul className="contents">
             {report && <DeviceSplit total={amount({ usd: report.totalUsd, tokens: report.totalTokens })} devices={report.devices?.map((device) => ({ ...device, amount: amount(device) }))} heard={report} />}

@@ -55,9 +55,18 @@ function askOnceFor(answers: QueryClient, changed: Query[]): Promise<void> {
   return asked;
 }
 
-function makeDue(answers: QueryClient, isChanged: (read: Read<unknown>) => boolean): Promise<void> {
+const changedWhileAsked = new WeakSet<Query>();
+export const hasChangedWhileAsked = (query: Query | undefined) => query !== undefined && changedWhileAsked.has(query);
+export const forgetChangeWhileAsked = (query: Query | undefined) => { if (query) changedWhileAsked.delete(query); };
+const waitsForASlowDevice = ({ meta, state }: Query) => meta?.read.fromSeveralDevices !== undefined && state.fetchStatus === "fetching";
+
+function makeDue(answers: QueryClient, isChanged: (read: Read<unknown>) => boolean, { letsSlowDevicesAnswer = false } = {}): Promise<void> {
   const changed = answers.getQueryCache().findAll({ predicate: ({ meta }) => meta !== undefined && isChanged(meta.read) });
   for (const query of changed) {
+    if (letsSlowDevicesAnswer && waitsForASlowDevice(query)) {
+      changedWhileAsked.add(query);
+      continue;
+    }
     void query.cancel({ revert: true });
     query.invalidate();
     if (!query.isActive() && query.state.data === undefined) answers.getQueryCache().remove(query);
@@ -65,7 +74,7 @@ function makeDue(answers: QueryClient, isChanged: (read: Read<unknown>) => boole
   return changed.length ? askOnceFor(answers, changed) : Promise.resolve();
 }
 
-export const makeDueOn = (answers: QueryClient, change: string) => makeDue(answers, ({ due }) => due.on?.some((one) => one === change) === true);
+export const makeDueOn = (answers: QueryClient, change: string) => makeDue(answers, ({ due }) => due.on?.some((one) => one === change) === true, { letsSlowDevicesAnswer: true });
 const makeEverythingDue = () => makeDue(ofThisServer, () => true);
 
 listenLiveFrames({

@@ -1,50 +1,32 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { ChevronRight } from "../icons";
 import { cn } from "@/lib/cn";
-import { isAsking, readPath, useDeviceParts } from "@/lib/device-parts";
+import { isAsking } from "@/lib/device-parts";
 import { useHeldList, useKeptOrder } from "@/lib/kept-rows";
 import { activeLocale, documentLanguage, t } from "@/lib/i18n";
-import { listenLiveFrames } from "@/lib/live-events";
 import { formatTokens, hasFiniteCost, headlineTokens } from "@/lib/usage";
-import { formatCost, formatDuration, tracesPath, traceRootTitle, USAGE_PERIODS, usageExportHref, usagePeriodRange, type UsagePeriod } from "@/lib/usage-trace";
-import { api } from "@/state/api";
+import { formatCost, formatDuration, traceRootTitle, USAGE_PERIODS, usageExportHref, usagePeriodRange, type UsagePeriod } from "@/lib/usage-trace";
+import { useRuns, useUsageBy, type UsageGroup, type UsageGroupBy, type UsageRange } from "@/state/server-data/usage";
 import { useStore } from "@/state/store";
 import type { LocaleKey } from "@/locales";
 import type { TraceList, TraceRootSummary } from "../../../../packages/shared/usage-trace";
 import { BotAvatar } from "./Avatar";
-import type { DeviceName, MissingDevices } from "../../../../packages/shared/device-link";
+import { NotRefreshed } from "./NotRefreshed";
 import { MissingDevicesRow } from "./MissingDevicesLine";
 import { DevicesHeard } from "./DevicesHeard";
 import { HeldPlaces } from "./HeldPlaces";
-import { DeviceSplit, devicesInSplit } from "./usage/DeviceSplit";
+import { DeviceSplit, likelyRowsInSplit, rowsInSplit } from "./usage/DeviceSplit";
 import { SettingsSelect } from "./SettingsSelect";
 import { Card as RowsCard, ItemRow, NavRow, NoteRow, RowText, rowCls } from "./ListRows";
 import { TraceView } from "./usage/TraceView";
 import { modelName } from "@/lib/model-label";
-import { LiveBadge, totalsStats } from "./usage/TraceWaterfall";
+import { LiveBadge, totalsComing, totalsStats } from "./usage/TraceWaterfall";
 import { friendlyError } from "@/lib/plain-error";
+import { botsAskedSince } from "@/lib/spend";
 import { LoadFailedRow } from "./usage/LoadFailedRow";
 import { EmptyNote } from "./ui/TakoPicture";
 
-export type UsageGroupBy = "bot" | "model" | "day" | "engine" | "routine";
 const OTHER_GROUPINGS: readonly UsageGroupBy[] = ["model", "day", "engine", "routine"];
-
-export interface UsageGroup {
-  key: string;
-  label: string;
-  turns: number;
-  input: number;
-  output: number;
-  cachedInput: number;
-  costUsd: number | null;
-}
-
-interface UsageSummary extends MissingDevices {
-  groupBy: UsageGroupBy;
-  groups: UsageGroup[];
-  total: UsageGroup;
-  devices?: Array<DeviceName & { total: UsageGroup }>;
-}
 
 const GROUP_LABEL_KEYS: Record<UsageGroupBy, LocaleKey> = {
   bot: "usage.history.byBot",
@@ -62,14 +44,8 @@ const PERIOD_LABEL_KEYS: Record<UsagePeriod, LocaleKey> = {
   days30: "usage.history.last30Days",
 };
 
-const LIVE_REFRESH_MS = 2_000;
-
 export function usageGroupLabel(groupBy: UsageGroupBy, group: Pick<UsageGroup, "key" | "label">): string {
   return groupBy === "routine" && group.key === "manual" ? t("usage.history.notRoutine") : group.label;
-}
-
-function useUsageGroups(range: { from: string; to: string }, groupBy: UsageGroupBy, version: number) {
-  return useDeviceParts<UsageSummary>(`/api/usage?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}&groupBy=${groupBy}`, version);
 }
 
 function usageAmount(group: UsageGroup): string {
@@ -77,8 +53,10 @@ function usageAmount(group: UsageGroup): string {
   return hasFiniteCost(group.costUsd) && group.costUsd > 0 ? `${tokens} · ${formatCost(group.costUsd)}` : tokens;
 }
 
+const GROUPS_SHOWN = 6;
+
 function topGroups(groups: readonly UsageGroup[]): UsageGroup[] {
-  const top = [...groups].sort((a, b) => headlineTokens(b) - headlineTokens(a)).slice(0, 6);
+  const top = [...groups].sort((a, b) => headlineTokens(b) - headlineTokens(a)).slice(0, GROUPS_SHOWN);
   return top.some((group) => headlineTokens(group) > 0) ? top : [];
 }
 
@@ -94,7 +72,7 @@ export function GroupBars({ groupBy, groups }: { groupBy: UsageGroupBy; groups: 
           <li key={group.key} className={cn(rowCls, "grid grid-cols-[minmax(0,9rem)_1fr_auto] text-[13px] leading-[18px]")} title={t("usage.page.turns", { count: String(group.turns) })}>
             <span className="flex min-w-0 items-center gap-2 text-ink">
               {bot && <BotAvatar bot={bot} state="idle" size={18} animated={false} />}
-              <span className="truncate">{groupBy === "model" ? modelName(group.label, state.instances) : usageGroupLabel(groupBy, group)}</span>
+              <span className="truncate">{bot?.name ?? (groupBy === "model" ? modelName(group.label, state.instances) : usageGroupLabel(groupBy, group))}</span>
             </span>
             <span className="h-1 overflow-hidden rounded-full bg-ink/[0.06]">
               <span className="block h-full rounded-full bg-ink/40" style={{ width: `${Math.max(2, (headlineTokens(group) / max) * 100)}%` }} />
@@ -109,13 +87,19 @@ export function GroupBars({ groupBy, groups }: { groupBy: UsageGroupBy; groups: 
   );
 }
 
-function GroupRows({ period, range, groupBy, version, split }: { period: UsagePeriod; range: { from: string; to: string }; groupBy: UsageGroupBy; version: number; split: boolean }) {
-  const { value: usage, failed, retry } = useUsageGroups(range, groupBy, version);
+function GroupsCard({ period, range, groupBy, label, tabs, split = false }: { period: UsagePeriod; range: UsageRange; groupBy: UsageGroupBy; label: string; tabs?: ReactNode; split?: boolean }) {
+  const answer = useUsageBy(range, groupBy);
+  return <RowsCard label={label} action={<><NotRefreshed of={answer} />{tabs}</>}><GroupRows key={`${groupBy} ${range.from} ${range.to}`} period={period} range={range} groupBy={groupBy} answer={answer} split={split} /></RowsCard>;
+}
+
+function GroupRows({ period, range, groupBy, answer: { value: usage, failed, askAgain }, split }: { period: UsagePeriod; range: UsageRange; groupBy: UsageGroupBy; answer: ReturnType<typeof useUsageBy>; split: boolean }) {
+  const { state } = useStore();
   const asking = isAsking(usage);
   const { shows, places } = useHeldList(`tako-usage-rows-${groupBy}-${period}`, {
-    known: usage !== null, asking, rows: usage ? topGroups(usage.groups).length : 0, fixedRows: usage && split ? devicesInSplit(usage.devices, usage) : 0,
+    known: usage !== null, asking, rows: usage ? topGroups(usage.groups).length : 0, fixedRows: usage && split ? rowsInSplit(usage.devices, usage) : 0,
+    firstGuess: (split ? likelyRowsInSplit(state.bots) : 0) + Math.min(groupBy === "bot" ? GROUPS_SHOWN : 1, botsAskedSince(state.bots, Date.parse(`${range.from}T00:00`))),
   });
-  if (failed) return <LoadFailedRow text={t("common.loadFailed")} onRetry={retry} />;
+  if (!usage && failed) return <LoadFailedRow text={t("common.loadFailed")} onRetry={() => void askAgain()} />;
   if (shows === "list") {
     return (
       <>
@@ -130,15 +114,12 @@ function GroupRows({ period, range, groupBy, version, split }: { period: UsagePe
   return <EmptyNote tako={groupBy === "bot" ? { look: "suit" } : undefined} title={t("empty.where.title")} className="py-6">{t("empty.where.hint")}</EmptyNote>;
 }
 
-function WhereItWent({ period, range, version }: { period: UsagePeriod; range: { from: string; to: string }; version: number }) {
+function WhereItWent({ period, range }: { period: UsagePeriod; range: UsageRange }) {
   const [other, setOther] = useState<UsageGroupBy>("model");
-  const rowsOf = (groupBy: UsageGroupBy, split = false) => <GroupRows key={`${groupBy} ${range.from} ${range.to}`} period={period} range={range} groupBy={groupBy} version={version} split={split} />;
   return (
     <>
-      <RowsCard label={t("usage.page.where")}>
-        {rowsOf("bot", true)}
-      </RowsCard>
-      <RowsCard label={t(GROUP_LABEL_KEYS[other])} action={(
+      <GroupsCard period={period} range={range} groupBy="bot" label={t("usage.page.where")} split />
+      <GroupsCard period={period} range={range} groupBy={other} label={t(GROUP_LABEL_KEYS[other])} tabs={(
         <div role="tablist" aria-label={t("usage.history.groupBy")} className="flex flex-wrap justify-end gap-0.5">
           {OTHER_GROUPINGS.map((option) => (
             <button key={option} type="button" role="tab" aria-selected={other === option} onClick={() => setOther(option)}
@@ -147,9 +128,7 @@ function WhereItWent({ period, range, version }: { period: UsagePeriod; range: {
             </button>
           ))}
         </div>
-      )}>
-        {rowsOf(other)}
-      </RowsCard>
+      )} />
     </>
   );
 }
@@ -187,35 +166,37 @@ export function RunRow({ root, onOpen }: { root: TraceRootSummary; onOpen: () =>
   );
 }
 
+interface Runs { range: UsageRange; pages: number; onMore: () => void; onOpen: (run: TraceRootSummary) => void }
+
+function LaterRuns({ offset, ...runs }: Runs & { offset: number }) {
+  const later = useRuns(runs.range, offset);
+  return (
+    <>
+      {later.value && <RunRows list={later.value} {...runs} />}
+      {later.whyFailed ? <LoadFailedRow text={friendlyError(later.whyFailed)} onRetry={() => void later.askAgain()} /> : !later.value && <NoteRow>{t("common.checking")}</NoteRow>}
+    </>
+  );
+}
+
+function RunRows({ list, pages, ...runs }: Runs & { list: TraceList }) {
+  return (
+    <>
+      <ul className="contents">
+        {list.roots.map((root) => <RunRow key={root.id} root={root} onOpen={() => runs.onOpen(root)} />)}
+      </ul>
+      {list.next !== undefined && (pages > 1 ? <LaterRuns offset={list.next} pages={pages - 1} {...runs} />
+        : !isAsking(list) && <NavRow drill={false} title={t("usage.page.more")} onClick={runs.onMore} />)}
+    </>
+  );
+}
+
 export function UsageSection() {
   const [period, setPeriod] = useState<UsagePeriod>("month");
   const range = useMemo(() => usagePeriodRange(period), [period]);
-  const [version, setVersion] = useState(0);
-  const { value: first, failed, retry } = useDeviceParts<TraceList>(tracesPath(range, 0), version);
-  const [longer, setLonger] = useState<{ startsWith: TraceList; list: TraceList } | null>(null);
-  const [moreError, setMoreError] = useState<{ range: typeof range; text: string } | null>(null);
+  const runs = useRuns(range, 0), list = runs.value;
   const [open, setOpen] = useState<{ id: string; at: number } | null>(null);
-  const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const list = longer?.startsWith === first ? longer.list : first;
-
-  useEffect(() => listenLiveFrames({
-    onFrame: (frame) => {
-      if (frame.kind !== "runtime" || pending.current) return;
-      const type = (frame.event as { type?: string } | undefined)?.type;
-      if (type !== "turn.started" && type !== "turn.completed") return;
-      pending.current = setTimeout(() => { pending.current = null; setVersion((value) => value + 1); }, LIVE_REFRESH_MS);
-    },
-    onMissedFrames: () => setVersion((value) => value + 1),
-  }), []);
-  useEffect(() => () => { if (pending.current) clearTimeout(pending.current); }, []);
-
-  const more = () => {
-    if (!first || !list?.next) return;
-    setMoreError(null);
-    void api<TraceList>(readPath(tracesPath(range, list.next), "now"))
-      .then((page) => setLonger({ startsWith: first, list: { ...page, roots: [...list.roots, ...page.roots] } }))
-      .catch((cause) => setMoreError({ range, text: friendlyError(cause) }));
-  };
+  const [longer, setLonger] = useState({ range, pages: 1 });
+  const pages = longer.range === range ? longer.pages : 1;
   const runsUnknown = list?.notAskedYet?.some(({ partFrom }) => partFrom === undefined);
   const untimed = list?.roots.some((root) => !root.timed);
 
@@ -229,7 +210,6 @@ export function UsageSection() {
           </SettingsSelect>
           <a href={usageExportHref(range)} download className="ui-button">{t("usage.history.export")}</a>
         </div>
-        {failed && list && <NoteRow tone="danger">{t("common.loadFailed")}</NoteRow>}
       </RowsCard>
       {open ? (
         <TraceView id={open.id} at={open.at} actions={(
@@ -238,26 +218,21 @@ export function UsageSection() {
       ) : (
         <>
           <section data-testid="usage-totals" className="contents">
-            <RowsCard label={t("settings.s2.usage.totals")} action={<DevicesHeard of={list} />}>
-              {list ? totalsStats(list.totals, t("trace.stat.time")).map((item) => (
-                <div key={item.label} title={item.hint} className="contents">
-                  <ItemRow title={item.label} value={<span className={cn("tabular-nums", "tone" in item && item.tone === "danger" && "text-danger")}>{item.value}</span>} />
-                </div>
-              )) : failed ? <LoadFailedRow text={t("common.loadFailed")} onRetry={retry} /> : <NoteRow>{t("common.checking")}</NoteRow>}
+            <RowsCard label={t("settings.s2.usage.totals")} action={<><DevicesHeard of={list} /><NotRefreshed of={runs} /></>}>
+              {!list && runs.failed ? <LoadFailedRow text={t("common.loadFailed")} onRetry={() => void runs.askAgain()} />
+                : (list ? totalsStats(list.totals, t("trace.stat.time")) : totalsComing(t("trace.stat.time"))).map((item) => (
+                  <div key={item.label} title={item.hint} className="contents">
+                    <ItemRow title={item.label} value={list && <span className={cn("tabular-nums", item.tone === "danger" && "text-danger")}>{item.value}</span>} />
+                  </div>
+                ))}
             </RowsCard>
           </section>
-          <WhereItWent period={period} range={range} version={version} />
-          {list && <section aria-label={t("usage.page.runs")} className="contents">
+          <WhereItWent period={period} range={range} />
+          {(list || !runs.failed) && <section aria-label={t("usage.page.runs")} aria-busy={!list} className="contents">
             <RowsCard label={t("usage.page.runs")} footnote={untimed ? t("usage.page.untimedNote") : undefined}>
-              {runsUnknown ? <NoteRow>{t("common.checking")}</NoteRow>
-                : !list.roots.length ? list.missingDevices?.length ? <MissingDevicesRow devices={list.missingDevices} /> : <EmptyNote title={t("empty.runs.title")} className="py-6">{t("empty.runs.hint")}</EmptyNote>
-                : (
-                  <ul className="contents">
-                    {list.roots.map((root) => <RunRow key={root.id} root={root} onOpen={() => setOpen({ id: root.id, at: root.startedAt })} />)}
-                  </ul>
-                )}
-              {!isAsking(list) && list.next !== undefined && <NavRow drill={false} title={t("usage.page.more")} onClick={more} />}
-              {moreError?.range === range && <NoteRow tone="danger">{moreError.text}</NoteRow>}
+              {!list || runsUnknown ? <NoteRow>{t("common.checking")}</NoteRow>
+                : list.roots.length === 0 ? list.missingDevices?.length ? <MissingDevicesRow devices={list.missingDevices} /> : <EmptyNote title={t("empty.runs.title")} className="py-6">{t("empty.runs.hint")}</EmptyNote>
+                : <RunRows list={list} pages={pages} range={range} onMore={() => setLonger({ range, pages: pages + 1 })} onOpen={({ id, startedAt }) => setOpen({ id, at: startedAt })} />}
             </RowsCard>
           </section>}
         </>

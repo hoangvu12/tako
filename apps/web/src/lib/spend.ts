@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { activeLocale, t } from "@/lib/i18n";
 import { formatCost } from "@/lib/usage-trace";
-import { api } from "@/state/store";
-import type { AllowanceReport, RoutineForecast, SpendCapInput } from "../../../../packages/shared/spend";
+import { api, type Bot } from "@/state/store";
+import type { AllowanceReport, RoutineForecast } from "../../../../packages/shared/spend";
 import type { RoutineSchedule } from "../../../../packages/shared/routines";
 import type { RoutinePause } from "../../../../packages/shared/routines";
 import { deviceHourCycle } from "@/lib/format-time";
 
 export type { AllowanceReport, BatteryReport, BatteryRow, DailyUsageReport, DailyUsageSeries, RoutineForecast } from "../../../../packages/shared/spend";
 
-export const saveCap = (input: SpendCapInput): Promise<unknown> => api("/api/usage/caps", { method: "PUT", body: JSON.stringify(input) });
 export const setSaver = (on: boolean): Promise<AllowanceReport> => api("/api/usage/allowance/saver", { method: "POST", body: JSON.stringify({ on }) });
+
+export const botsAskedSince = (bots: readonly Bot[], since: number) => bots.filter((bot) => bot.messages.some((message) => message.role === "user" && message.at >= since)).length;
 
 /** "Monday 12:00 AM" for a reset time, in the app's language. */
 export function resetWhen(at: number): string {

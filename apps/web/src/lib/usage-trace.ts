@@ -29,10 +29,6 @@ export function usageExportHref(range: { from: string; to: string }): string {
   return `/api/usage.csv?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`;
 }
 
-export function tracesPath(range: { from: string; to: string }, offset: number): string {
-  return `/api/usage/traces?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}&offset=${offset}&limit=50`;
-}
-
 const JOB_TITLES = { "skill-review": "trace.job.skillReview", compaction: "trace.job.compaction" } as const;
 
 export function traceRootTitle(root: Pick<TraceRootSummary, "title" | "source" | "job" | "bots">): string {
