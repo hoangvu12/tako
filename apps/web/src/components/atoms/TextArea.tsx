@@ -28,7 +28,7 @@ export function TextArea({ value, onValueChange, onSubmit, submitsWith, onKeyDow
       rows={rows}
       aria-invalid={wrong || undefined}
       style={grows ? { minHeight: heightOf(rows), maxHeight: heightOf(maxRows) } : undefined}
-      className={cn("block resize-none [scrollbar-width:thin] disabled:opacity-50", FIELD_WORDS, fieldBox({ wrong }), SIZES[size], className)}
+      className={cn("block resize-none [scrollbar-width:thin] disabled:opacity-[var(--answer-strength,50%)]", FIELD_WORDS, fieldBox({ wrong }), SIZES[size], className)}
     />
   );
 }

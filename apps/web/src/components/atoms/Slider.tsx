@@ -35,7 +35,7 @@ export function Slider({ value, onValueChange, onRelease, min = 0, max = 100, st
       thumbAlignment="edge"
       disabled={disabled}
       style={{ "--slider-share": share(value), "--slider-tint": `color-mix(in srgb, ${tint} 82%, black)` } as CSSProperties}
-      className={cn("[--slider-knob:16px] touch:[--slider-knob:20px] off:opacity-45", className)}
+      className={cn("[--slider-knob:16px] touch:[--slider-knob:20px] off:opacity-[var(--answer-strength,45%)]", className)}
     >
       <SliderControl
         data-stop-slider=""

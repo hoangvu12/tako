@@ -8,6 +8,7 @@ import { t } from "@/lib/i18n";
 export const CARD_CAPTION = "ms-0.5 block text-small text-ink-secondary";
 export const CARD_FIELD_SHARE = "1 1 160px";
 export const ROOM_FOR_A_TIME = "min(190px, 100%)";
+export const ANSWERED = "[--answer-strength:72%]";
 
 export function CardCaption({ id, htmlFor, children }: { id?: string; htmlFor?: string; children: ReactNode }) {
   return htmlFor
@@ -29,6 +30,10 @@ function rightAnswer(type: string | undefined, name: string): string {
   return t("uiCard.checkFailed");
 }
 
+export function saysItIsWrong(field: HTMLInputElement): boolean {
+  return !field.validity.valueMissing && !field.checkValidity();
+}
+
 export function CardTextField({ wrong, type, ...field }: Omit<ComponentProps<typeof TextField>, "size" | "onBlur" | "dir" | "step" | "aria-label"> & { "aria-label": string }) {
   const [isIllTyped, setIllTyped] = useState(false);
   const problemId = useId();
@@ -43,6 +48,7 @@ export function CardTextField({ wrong, type, ...field }: Omit<ComponentProps<typ
         dir="auto"
         wrong={wrong || isIllTyped}
         aria-describedby={isIllTyped ? problemId : field["aria-describedby"]}
+        onInvalid={({ currentTarget }) => check(currentTarget)}
         onInput={({ currentTarget }) => { if (isIllTyped) check(currentTarget); }}
         onBlur={({ currentTarget }) => {
           const isPressingAButton = document.querySelector("button:active") !== null;

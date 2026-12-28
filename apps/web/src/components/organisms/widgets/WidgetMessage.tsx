@@ -17,6 +17,7 @@ import { TextButton } from "@/components/atoms/TextButton";
 import { ASK_CARD, AskSettledLine, choiceLetter, returnFocusToComposer } from "@/components/organisms/message-cards/AskCard";
 import { AnsweredQuestion } from "@/components/organisms/message-cards/QuestionCard";
 import { plainBotBubble } from "@/components/organisms/chat/chat-bubble";
+import { ANSWERED, saysItIsWrong } from "./CardFields";
 import { WidgetBody } from "./WidgetBody";
 import { WIDGET_COMPACT_BELOW, widgetActionUrl, widgetThreadTarget, WidgetButton, WidgetFormProvider, WidgetGlyph, type WidgetForm } from "./WidgetControls";
 import { kids } from "./widget-style";
@@ -24,7 +25,7 @@ import { forgetUnsent, keepUnsent, unsentAnswers, type Answers } from "./unsent-
 import { sendWidgetAction, type WidgetSendResult } from "./widget-send";
 
 const WIDTH: Record<string, string> = { sm: "max-w-[360px]", md: "max-w-[440px]", lg: "max-w-[560px]", full: "max-w-[560px]" };
-const SURFACE = `w-full overflow-hidden transition-opacity ${ASK_CARD}`;
+const SURFACE = `w-full overflow-hidden ${ASK_CARD}`;
 const SENT_MS = 1600;
 
 function labelledFields(node: WidgetNode, into = new Set<string>()): Set<string> {
@@ -127,6 +128,14 @@ function WidgetCard({ botId, threadId, messageId, payload }: { botId: string; th
         frame.current?.querySelector<HTMLElement>(`[${where}="${empty.name}"]`)?.focus();
         return;
       }
+      const wrong = scope.filter((field) => field.type === "Input")
+        .map((field) => frame.current?.querySelector<HTMLInputElement>(`input[data-widget-field="${field.name}"]`))
+        .find((input) => input && saysItIsWrong(input));
+      if (wrong) {
+        setProblem(undefined);
+        wrong.focus();
+        return;
+      }
       const typed = scope.filter((field) => Object.hasOwn(other, field.name) && other[field.name]!.trim());
       sending = Object.fromEntries(scope.map((field) => [field.name, Object.hasOwn(other, field.name) ? "" : values[field.name] ?? (field.type === "Checkbox" ? false : "")]));
       if (typed.length) sendingOther = Object.fromEntries(typed.map((field) => [field.name, other[field.name]!]));
@@ -219,7 +228,7 @@ function WidgetCard({ botId, threadId, messageId, payload }: { botId: string; th
         data-widget-compact={compact || undefined}
         className={cn("w-full text-start", WIDTH[widgetString(root, "size") ?? "lg"] ?? WIDTH.lg)}
       >
-        <div className={cn(SURFACE, pending !== undefined && "opacity-[0.55]")}>
+        <div className={cn(SURFACE, (settled || pending !== undefined) && ANSWERED)}>
           {headed && (
             <div className={cn("flex items-start gap-3 px-4 pt-3.5", kids(root).length ? "pb-3" : "pb-3.5")}>
               <div className="min-w-0 flex-1">

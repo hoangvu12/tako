@@ -272,7 +272,7 @@ export function WidgetRadioGroup({ node, labelledBy }: { node: WidgetNode; label
   const isOther = field.other !== undefined;
   const { isChosenByPress, chose, hands } = useChosenByPress();
   return (
-    <div className="flex min-w-0 flex-col gap-2" {...hands}>
+    <div className={cn("flex min-w-0 flex-col gap-2 touch:-mt-3", !isOther && "touch:-mb-3")} {...hands}>
       <RadioGroup
         id={id}
         {...(labelledBy ? { "aria-labelledby": labelledBy } : { label })}

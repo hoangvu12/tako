@@ -139,7 +139,7 @@ export function placeContextMenu(anchor: { top: number; left: number; width: num
   const floor = view.height - SAFE_BOTTOM - MARGIN;
   const ceiling = SAFE_TOP + MARGIN;
   const room = floor - ceiling - bar - GAP - menuH;
-  const height = Math.max(48, Math.min(anchor.height, room));
+  const height = Math.min(anchor.height, Math.max(48, room));
   let top = anchor.top;
   let above = false;
   if (top + height + GAP + menuH > floor) {

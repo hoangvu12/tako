@@ -35,7 +35,7 @@ const TOUCH_LOOKS: Record<keyof typeof LOOKS, string> = {
   bare: "",
   heading: "touch:h-11",
 };
-const FILLED = "relative bg-fill hover:bg-fill-hover aria-expanded:bg-fill-hover not-forced-colors:outline-none disabled:opacity-50";
+const FILLED = "relative bg-fill hover:bg-fill-hover aria-expanded:bg-fill-hover not-forced-colors:outline-none disabled:opacity-[var(--answer-strength,50%)]";
 
 const TYPED_WHILE_CLOSED = "list-navigation";
 

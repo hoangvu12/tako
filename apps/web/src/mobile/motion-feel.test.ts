@@ -70,6 +70,10 @@ describe("placeContextMenu", () => {
     expect(at.menuTop + 3 * 46 + 12).toBeLessThanOrEqual(at.top);
   });
 
+  it("lifts a message of one line at its own height", () => {
+    expect(placeContextMenu({ top: 300, left: 16, width: 240, height: 40 }, 3, view, { reactions: 6 }).height).toBe(40);
+  });
+
   it("cuts a message taller than the room left, and lines menus up with a sent message's right edge", () => {
     const at = placeContextMenu({ top: 80, left: 120, width: 260, height: 900 }, 6, view, { reactions: 6, end: true });
     expect(at.height).toBeLessThan(900);

@@ -23,7 +23,7 @@ export function Checkbox({ checked, onCheckedChange, wrong, className, ...button
       aria-invalid={wrong || undefined}
       className={cn(
         "relative inline-flex size-4 shrink-0 items-center justify-center rounded-[5px] not-forced-colors:outline-none transition-[background-color] duration-fast ease-[ease] forced-colors:border",
-        AROUND_A_BOX_ALONE, "off:opacity-50",
+        AROUND_A_BOX_ALONE, "off:opacity-[var(--answer-strength,50%)]",
         wrong ? CHOICE_WRONG : "bg-fill-pressed ready:hover:bg-ink/18",
         "data-checked:[--focus-tint:var(--color-focus-on-primary)] data-checked:bg-primary data-checked:text-primary-ink data-checked:ready:hover:bg-primary-hover data-indeterminate:[--focus-tint:var(--color-focus-on-primary)] data-indeterminate:bg-primary data-indeterminate:text-primary-ink",
         className,

@@ -10,6 +10,7 @@ import { t } from "@/lib/i18n";
 import { useAnswerFailed, type AnswerFailed } from "@/lib/use-answer-failed";
 import { UI_INPUTS, UI_ROOT_SCOPE, uiButtonLink, uiChildIds, uiFailedCheck, uiInputWrite, type UiCardPayload, type UiScope } from "../../../../../../packages/shared/ui-card";
 import { ASK_CARD } from "@/components/organisms/message-cards/AskCard";
+import { ANSWERED } from "./CardFields";
 import { tapKey, UiNode } from "./UiCardNodes";
 
 export function UiCardMessage({ botId, threadId, message }: { botId: string; threadId?: string; message: Message }) {
@@ -170,7 +171,7 @@ function UiCard({ botId, threadId, messageId, card: stored, name, notice, onStal
   const body = root?.component === "Card" ? uiChildIds(root)[0] ?? "root" : "root";
   return (
     <div role="group" aria-label={name || t("widget.aria.card")} aria-busy={pending !== undefined || undefined} data-ui-card={messageId} className="@container/uicard -mt-1 w-full max-w-[560px] text-start">
-      <div className={cn("w-full overflow-hidden", ASK_CARD)}>
+      <div className={cn("w-full overflow-hidden", ASK_CARD, card.done && ANSWERED)}>
         <div className="flex min-w-0 flex-col p-4">
           <UiNode id={body} scope={UI_ROOT_SCOPE} at={{ components, card, pending, tap, imagesAllowed, allowImages: () => setImagesAllowed(true), uid, enter }} />
         </div>

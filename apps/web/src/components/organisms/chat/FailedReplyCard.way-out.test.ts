@@ -120,9 +120,9 @@ describe("the card says what really stopped the reply", () => {
     expect(onRetry).toHaveBeenCalledOnce();
   });
 
-  it("names what a cut turn had already done outside", async () => {
-    await show(failed("Interrupted by a Tako restart after it already sent an email (gmail_send); not resumed, so nothing is done twice."), vi.fn());
-    expect(text()).toContain("Already done: sent an email (gmail_send)");
+  it("says in everyday words what a cut turn had already done outside, each once", async () => {
+    await show(failed("Interrupted by a Tako restart after it already sent an email (GMAIL_SEND_EMAIL), sent an email (GMAIL_SEND_DRAFT), pushed (git push) and 2 more; not resumed, so nothing is done twice."), vi.fn());
+    expect(text()).toContain("Already done: Email sent, Code pushed, 2 more");
   });
 });
 

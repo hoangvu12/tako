@@ -30,7 +30,7 @@ export function DateField({ label, value, onValueChange, onClear, placeholder = 
   const shown = value ? inWords(value) : placeholder;
   const canClear = onClear && value && !disabled;
   return (
-    <span className={cn("relative flex items-center has-disabled:opacity-50", fieldBox({ wrong }), fieldSize(size), "px-0", canClear && "pe-10", className)}>
+    <span className={cn("relative flex items-center has-disabled:opacity-[var(--answer-strength,50%)]", fieldBox({ wrong }), fieldSize(size), "px-0", canClear && "pe-10", className)}>
       <Pressable {...hooks} {...button} id={id} disabled={disabled} aria-label={`${label}: ${shown}`} aria-describedby={describedBy}
         className={cn("flex h-full min-w-0 flex-1 items-center gap-2 rounded-field text-start tabular-nums phone-typing:text-base", size === "card" ? "px-3 text-body" : "px-2.5 text-label", value ? "text-ink" : "text-ink-tertiary", canClear && "pe-0")}>
         <Calendar aria-hidden="true" size={14} className="shrink-0 text-ink-secondary" />

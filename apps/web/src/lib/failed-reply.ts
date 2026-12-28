@@ -51,6 +51,17 @@ export function trailingRows(messages: readonly Message[], scan = 200, now = Dat
 }
 
 const RESTART_DID = /\bafter it already (.+?); not resumed\b/;
+const DID: Readonly<Record<string, LocaleKey>> = {
+  "pushed": "failedReply.did.pushed",
+  "committed": "failedReply.did.committed",
+  "made a payment": "failedReply.did.paid",
+  "sent an email": "failedReply.did.emailed",
+  "sent a message": "failedReply.did.messaged",
+  "posted": "failedReply.did.posted",
+  "completed an outward action": "failedReply.did.other",
+};
+const DID_STEP = new RegExp(`(?:^|, )(${Object.keys(DID).join("|")}) \\(`, "g");
+const DID_MORE = / and (\d+) more$/;
 
 const OLD_IMAGE = /^The VPS container uses an incompatible or untrusted Tako image\b/i;
 
@@ -60,7 +71,11 @@ export function currentFailureWords(text: string): string {
 }
 
 export function restartAlreadyDid(cause: string): string | null {
-  return RESTART_DID.exec(cause)?.[1]?.trim() || null;
+  const steps = RESTART_DID.exec(cause)?.[1];
+  if (!steps) return null;
+  const done = [...new Set([...steps.matchAll(DID_STEP)].map((step) => t(DID[step[1]!]!)))];
+  const more = DID_MORE.exec(steps)?.[1];
+  return [...done, ...(more ? [t("failedReply.did.more", { count: more })] : [])].join(", ") || null;
 }
 
 const FREE_BACKUP_DOWN: ReadonlySet<ErrorKind> = new Set(["out_of_credit", "usage_limit", "busy", "no_reply", "model", "ai_setup", "other"]);

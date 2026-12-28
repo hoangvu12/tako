@@ -213,7 +213,7 @@ function AppliedChangeLine({
   const lines = appliedLines(card);
   const last = lines.length - 1;
   return (
-    <div className="flex w-full flex-col items-center gap-1" data-applied-change="">
+    <div className="flex w-full flex-col items-center gap-4" data-applied-change="">
       {lines.map((line, index) => <EventRow key={index} line={line} botId="" behind={skill?.preview ? (
         <div className="w-full max-w-[560px] text-start">
           {skill.previous
@@ -221,7 +221,7 @@ function AppliedChangeLine({
             : <div className="rounded-[12px] bg-(--card-code-fill) px-3 pb-2"><SkillFiles request={skill} /></div>}
         </div>
       ) : undefined} beside={index === last && <UndoSlot undone={undone && !card.waitRequest} undoing={undoing} onUndo={canUndo ? undo : undefined} />} />)}
-      {error && <div role="alert" className="text-center text-small text-warning">{error}</div>}
+      {error && <div role="alert" className="-mt-3 text-center text-small text-warning">{error}</div>}
     </div>
   );
 }

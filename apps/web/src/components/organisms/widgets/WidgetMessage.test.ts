@@ -464,6 +464,21 @@ describe("pressing", () => {
     expect(posted().body.widgetAction.values.at).toBe("09:00");
   });
 
+  it("never sends an email address that can't be right: it says why, goes back to the field, and sends once it is right", async () => {
+    mount(row(tree({ type: "Card", children: [{ type: "Input", name: "email", label: "Email", inputType: "email" }], confirm: { label: "Save", action: { type: "x.save" } } })));
+    const email = field<HTMLInputElement>("email");
+    type(email, "ana@example.com ana@");
+    await press(button("Save")!);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(find('[role="alert"]')!.textContent).toBe(t("settings.profile.emailShape"));
+    expect(document.activeElement).toBe(email);
+
+    type(email, "ana@example.com");
+    await press(button("Save")!);
+    expect(posted().body.widgetAction.values.email).toBe("ana@example.com");
+  });
+
   it("sends a cancel with no values, past an empty required field", async () => {
     mount(row(emptyTimeForm()));
     await press(button("Never mind")!);
