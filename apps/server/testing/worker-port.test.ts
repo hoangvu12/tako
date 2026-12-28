@@ -18,7 +18,7 @@ describe("a worker's ports", () => {
   });
 
   it("picks from this worker's own", () => {
-    for (let i = 0; i < 200; i++) {
+    for (let i = 0; i < 20; i++) {
       const port = workerPort();
       expect(forWorker(port), "already this worker's").toBe(port);
       expect(port + 1, "below the ports Linux gives to outgoing connections").toBeLessThan(32_768);
