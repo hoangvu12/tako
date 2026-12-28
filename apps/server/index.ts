@@ -471,7 +471,7 @@ import { checkInToolsEnv } from "./drivers/agents-check-in-tool.ts"; import { cr
 import { localDate } from "./host/check-plan.ts";
  import { listChanged, listTold, onListChanged } from "./list-changes.ts"; import { createCutOffContinue } from "./host/cut-off-continue.ts"; import { connectedTools, createToolFirst } from "./tools-before-computer.ts"; import { createTurnWorkers } from "./host/turn-workers.ts"; import { runsCommands } from "./bot-reach.ts"; import { createLimitHold, probeEngine, refusedStartWaits } from "./host/limit-hold.ts"; import { createBatchContinue } from "./host/batch-continue.ts"; import { checklistDir, readChecklist } from "./batch-checklist.ts"; import { createChecklistRoutes } from "./routes/checklist.ts"; import { createDocumentRoutes } from "./routes/bot-documents.ts"; import { BotDocuments } from "./bot-documents.ts"; import { carryIntoNextTurn } from "./drivers/openai-chat-carry.ts";
 import { createBrowserLoops } from "./host/browser-loops.ts"; import { createBotMessageRoutes, type CompactOutcome } from "./routes/bot-messages.ts";
-import { clearInternalTurn, isInternalTurn, markInternalTurn, speaksToPerson } from "./internal-turns.ts"; import { createFirstReplyRescue } from "./first-reply-rescue.ts"; import { createTurnBeats } from "./turn-beats.ts"; import { createQuickReplies, whyNoQuickReply, type QuickReplyRequest } from "./host/quick-replies.ts"; import { derivedLabel } from "./harness/derived-status.ts";
+import { clearInternalTurn, isInternalTurn, markInternalTurn, speaksToPerson } from "./internal-turns.ts"; import { createFirstReplyRescue } from "./first-reply-rescue.ts"; import { createTurnBeats, earlierMessages } from "./turn-beats.ts"; import { createQuickReplies, whyNoQuickReply, type QuickReplyRequest } from "./host/quick-replies.ts"; import { derivedLabel } from "./harness/derived-status.ts";
 import { createReactionRoutes } from "./routes/reactions.ts";
 import { createReactions, withReactionNotes } from "./reactions.ts"; import { createBotReactionRoutes } from "./bot-reactions.ts";
 import { createPersonReplies } from "./person-replies.ts";
@@ -6142,7 +6142,7 @@ async function beginTurn(
   const instanceId = instance.instanceId;
   const automated = commsDepth > 0 || opts?.automationSource !== undefined
     || Boolean(opts?.unattended || opts?.cardContinuation || opts?.peerAsk || opts?.coordination || opts?.computerSelectionContinuation || opts?.compact);
-  const route = routeDirectTurn(bot.modelSelection, instance, !automated && routineHost.allowance.saverOn(), task.usage?.context?.tokens, turnFallback.refused(instance.instanceId), turnFallback.withoutFastMode(instance.instanceId)); turnBeats.start({ botId: bot.id, threadId, text: resolvedImages.text, attachments: resolvedImages.images.length, unattended: automated || spoken || Boolean(answer.quiet) || isUnattended(bot.id, threadId) });
+  const route = routeDirectTurn(bot.modelSelection, instance, !automated && routineHost.allowance.saverOn(), task.usage?.context?.tokens, turnFallback.refused(instance.instanceId), turnFallback.withoutFastMode(instance.instanceId));
   const normalSpeed = (id: string) => task.fastModeSent?.includes(instanceId) && hasFastMode(instance.models, id) ? false : undefined;
   const { model, effort, variant } = route, fastMode = route.fastMode ?? normalSpeed(route.model);
   assertModelVariantSupported({ variant, effort }, instance.adapter.capabilities);
@@ -6180,6 +6180,8 @@ async function beginTurn(
           ...(opts?.automationSource !== undefined ? { routineStart: routineStartMark(activeRoutineRunForThread(threadId), text) } : {}),
         });
   }
+  const newestIds = new Set([userMessage.id, ...turnLineIds, ...unreadQueuedRowIds(threadId)]);
+  turnBeats.start({ botId: bot.id, threadId, text: resolvedImages.text, attachments: resolvedImages.images.length, earlier: earlierMessages(sinceCleared(store.activePath(threadId)).filter((message) => !newestIds.has(message.id)), bot.name), repliesTo: opts?.replyTo && earlierMessages([opts.replyTo], bot.name), unattended: automated || spoken || Boolean(answer.quiet) || isUnattended(bot.id, threadId) });
   const personLine = !opts?.coordination && !opts?.cardContinuation && !opts?.automationSource && !opts?.compact
     && !opts?.computerSelectionContinuation && !opts?.editedMessageId && !commsDepth && !opts?.peerAsk && !userMessage.peerAsk;
   if (personLine && !userMessage.relayed) { askCards.movedOn(threadId); if (limitHold.cancel(threadId)) carryIntoNextTurn(threadId); }

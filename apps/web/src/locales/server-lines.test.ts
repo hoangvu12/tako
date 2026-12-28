@@ -329,6 +329,7 @@ const readTree = (path: string) => (existsSync(path) ? readFileSync(path, "utf8"
 
 /** English on purpose: what reaches a line here is not words a person reads in it. */
 const ALLOWED: ReadonlyArray<{ file: string; snippet: string; why: string }> = [
+  { file: "apps/server/turn-beats.ts", snippet: "[a card, a report or another bot's message", why: "stands in the writer's prompt for a message it may not read" },
   { file: "packages/shared/client-cancel.ts", snippet: "You stopped this.", why: "a stopped turn's marker: the app says it in the reader's language (chat.turnStopped)" },
 ];
 

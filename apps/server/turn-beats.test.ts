@@ -2,8 +2,9 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { RuntimeEvent } from "./contracts.ts";
 import { toolStep } from "./step-summary.ts";
+import type { Message } from "./store.ts";
 import {
-  ACK_IDLE_MS, ACK_SILENT_MS, GENERAL_ACKS, RETRY_BUSY_MS, beatPrompt, beatsNote, cleanBeat, cleanBeatLine, createTurnBeats, parrotsAsk, pickGeneralAck, looksLikeWork, MILESTONE_QUIET_MS, PLAN_MIN_MS, PLAN_WRITE_MS, type BeatKind,
+  ACK_IDLE_MS, ACK_SILENT_MS, GENERAL_ACKS, RETRY_BUSY_MS, beatPrompt, beatsNote, cleanBeat, cleanBeatLine, createTurnBeats, earlierMessages, parrotsAsk, pickGeneralAck, looksLikeWork, MILESTONE_QUIET_MS, PLAN_MIN_MS, PLAN_WRITE_MS, type BeatKind,
 } from "./turn-beats.ts";
 
 const THREAD = "th1";
@@ -172,7 +173,7 @@ describe("turn beats", () => {
     expect(posts.map((p) => p.kind)).toEqual(["ack"]);
   });
 
-  it("never posts a question as the ack: the writer sees only this message, so the engine asks when a detail is missing", async () => {
+  it("never posts a question as the ack: the engine asks when a detail is missing", async () => {
     const { beats, posts, send, prompts } = setup({ replies: { ack: "ASK: Which area or landmark are you near?" } });
     beats.start({ botId: "b", threadId: THREAD, text: "find the closest pharmacy open right now", attachments: 0, unattended: false });
     expect(prompts[0]!.prompt).not.toContain("ASK:");
@@ -532,6 +533,48 @@ describe("beat text", () => {
 
   it("is nothing for the engine when nothing was sent", () => {
     expect(beatsNote([])).toBe("");
+  });
+});
+
+describe("the messages before the newest one", () => {
+  const row = (fields: Partial<Message>): Message => ({ id: `m${Math.random()}`, at: 1, role: "bot", kind: "text", ...fields });
+
+  it("are what the person and the bot wrote, never a step or a page it read", () => {
+    const earlier = earlierMessages([
+      row({ role: "user", text: "any free credits for me?" }),
+      row({ kind: "activity", tool: { name: "WebFetch", itemId: "f1", ok: true, input: "https://example.com", output: "PAGE TEXT" } }),
+      row({ text: "There is a $50 credit. Want me to claim it?" }),
+    ], "Nova");
+    expect(earlier).toBe("Person: any free credits for me?\nNova: There is a $50 credit. Want me to claim it?");
+  });
+
+  it("show that a card, a report or another bot's message stood there, never its words", () => {
+    const earlier = earlierMessages([
+      row({ text: "The keyboard list is ready." }),
+      row({ text: "MAIL CARD", kind: "widget", serverCard: true }),
+      row({ text: "OTHER BOT", from: { botId: "b2", name: "Echo", color: "#fff" } }),
+    ], "Nova");
+    expect(earlier).toContain("The keyboard list is ready.");
+    expect(earlier.match(/you can't see what it says/g)).toHaveLength(2);
+    expect(earlier).not.toMatch(/MAIL CARD|OTHER BOT/);
+  });
+
+  it("stay short however long the chat is, and keep the newest", () => {
+    const earlier = earlierMessages(Array.from({ length: 40 }, (_, index) => row({ role: index % 2 ? "bot" : "user", text: `message ${index} ${"word ".repeat(2_000)}end ${index}` })), "Nova");
+    expect(earlier.length).toBeLessThanOrEqual(1_600);
+    expect(earlier).toContain("end 39");
+    expect(earlier).not.toContain("message 30 ");
+  });
+
+  it("never push out what the person asked, however long the message it quotes", () => {
+    const { beats, prompts } = setup();
+    beats.start({ botId: "b", threadId: THREAD, text: `[replying to: "${"word ".repeat(1_000)}"]\nok grab it for me`, attachments: 0, unattended: false });
+    expect(prompts[0]!.prompt).toContain("ok grab it for me");
+    vi.useRealTimers();
+  });
+
+  it("name a picture without its file", () => {
+    expect(earlierMessages([row({ role: "user", text: 'look <attached-image path="/data/leaf.png" name="leaf.png" />' })], "Nova")).toBe("Person: look [image]");
   });
 });
 

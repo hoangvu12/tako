@@ -1,10 +1,11 @@
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, vi } from "vite-plus/test";
 import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { openSse } from "./testing/sse.ts";
+import { GENERAL_ACKS } from "./turn-beats.ts";
 
 const ACK = "I'll compare this week's fares and find the cheapest";
 
@@ -59,6 +60,66 @@ it("acks real work once its first tool runs, labels the status line from the cal
     expect((await messages(threadId)).filter((message) => message.text === ACK)).toHaveLength(1);
   } finally {
     stream.close();
+    await fixture.close();
+    removeTempDir(scratch);
+  }
+}, 120_000);
+
+it("tells the writer what the chat was about and that a picture came along, and sends a general line when it can't tell", async () => {
+  const scratch = mkdtempSync(join(tmpdir(), "tako-turn-beats-"));
+  const release = join(scratch, "release");
+  const beatLog = join(scratch, "beats.jsonl");
+  const offer = "There is a $50 credit for new accounts. Want me to claim it?";
+  const fixture = await launchVerificationServer({
+    ...process.env,
+    FAKE_CLAUDE_BEAT: "GENERAL",
+    FAKE_CLAUDE_BEAT_LOG: beatLog,
+    FAKE_CLAUDE_RELEASE: release,
+    FAKE_CLAUDE_TOOL_CALLS: JSON.stringify([{ name: "WebSearch", input: { query: "credits" }, hold: true }]),
+    FAKE_CLAUDE_REPLIES: JSON.stringify([offer, "Claimed.", "It is a leaf.", "Looks fine."]),
+  });
+  const { url } = fixture.info;
+  const control = (args: string[]) => runControlTako([...args, "--url", url]) as Promise<any>;
+  const newBot = async (name: string) => (await control(["new-bot", "--name", name])).bot;
+  const turn = async (bot: any, text: string) => {
+    rmSync(release, { force: true });
+    rmSync(beatLog, { force: true });
+    const task = ["--bot", bot.id, "--task", bot.activeTaskId];
+    expect((await control(["send", ...task, "--text", text])).success).toBe(true);
+    const line = await vi.waitFor(async () => {
+      const response = await fetch(`${url}/api/threads/${bot.activeTaskId}/messages?limit=100`, { headers: { origin: url } });
+      const rows = ((await response.json()) as any).messages as any[];
+      const asked = rows.findLastIndex((message) => message.role === "user");
+      const row = rows.slice(asked).find((message) => message.role === "bot" && message.kind === "text");
+      if (!row) throw new Error("waiting for the first line");
+      return row.text as string;
+    }, { timeout: 20_000, interval: 200 });
+    const asked = (JSON.parse(readFileSync(beatLog, "utf8").split("\n")[0]!) as { prompt: string }).prompt;
+    writeFileSync(release, "go");
+    expect((await control(["wait", ...task, "--timeout", "30"])).status).toBe("settled");
+    return { asked, line };
+  };
+  try {
+    const quickUpdatesOn = await fetch(`${url}/api/config`, { method: "PATCH", headers: { "content-type": "application/json", origin: url }, body: JSON.stringify({ features: { quickUpdates: true } }) });
+    expect(quickUpdatesOn.status).toBe(200);
+    const juno = await newBot("Juno");
+    const first = await turn(juno, "Find free credits I can get");
+    expect(first.asked).not.toContain("$50 credit");
+
+    const grab = await turn(juno, "ok grab it for me, control my pc");
+    expect(grab.asked).toContain("Person: Find free credits I can get");
+    expect(grab.asked).toContain(`Juno: ${offer}`);
+    expect(grab.asked.split("ok grab it for me, control my pc")).toHaveLength(2);
+    expect(GENERAL_ACKS).toContain(grab.line);
+
+    const pixel = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+    const upload = await fetch(`${url}/api/attachments`, { method: "POST", headers: { "content-type": "image/png", origin: url }, body: pixel });
+    const { path } = (await upload.json()) as { path: string };
+    const check = await turn(await newBot("Quill"), `can u check this\n<attached-image path="${path}" name="photo.png" />`);
+    expect(check.asked).toContain("A picture or file came with it. You have not seen what is in it.");
+    expect(check.asked).not.toContain("$50 credit");
+    expect(GENERAL_ACKS).toContain(check.line);
+  } finally {
     await fixture.close();
     removeTempDir(scratch);
   }

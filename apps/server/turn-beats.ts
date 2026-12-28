@@ -3,6 +3,11 @@ import type { RuntimeEvent } from "./contracts.ts";
 import { redactSecretsInText } from "./redact.ts";
 import { DEFAULT_VOICE } from "./character.ts";
 import { BRIDGE_TOOL } from "./drivers/openai-chat-habits.ts";
+import { contextText, saysText } from "./delta-context.ts";
+import { quotedText } from "./replies.ts";
+import type { Message } from "./store.ts";
+import { sideTranscript } from "./host/side-transcript.ts";
+import { typedInThisChat } from "./memory-trust.ts";
 
 const CARD_TOOL = /(?:^|_)(?:create_document|update_document|create_page|publish_page|attach_file|show_html)$/;
 
@@ -47,8 +52,14 @@ const SOUL_CHARS = 1_200;
 /** A setup that has the bot ask before it uses tools: its ack waits for a tool to run. */
 const ASKS_FIRST = /\b(?:ask|check with|confirm with)\b[^.]{0,80}\b(?:before|first)\b|\bbefore (?:using|running|calling) any tool/i;
 const ASK_CHARS = 1_500;
+const ATTACHED_FILE = /<attached-(?:file|zip)\b/;
 const STEP_CHARS = 90;
 const SAID_CHARS = 300;
+const EARLIER_MESSAGES = 6;
+const EARLIER_MESSAGE_CHARS = 400;
+const EARLIER_CHARS = 1_600;
+const LEFT_OUT = "[a card, a report or another bot's message; you can't see what it says]";
+const NO_RESULTS = { bytes: () => null, redactedText: () => null };
 const MAX_SAID_BEFORE_PLAN = 2;
 const MAX_WORDS = { ack: 26, plan: 55, milestone: 45 } as const;
 const MIN_WORDS = { ack: 1, plan: 3, milestone: 3 } as const;
@@ -99,6 +110,18 @@ export function parrotsAsk(ack: string, ask: string): boolean {
   return false;
 }
 
+const saidByBot = (message: Message): boolean => message.role === "bot" && message.kind === "text" && !message.from && !message.automation && !message.webhookPost &&
+  !message.serverCard && !message.botJob && !message.jobPart;
+
+const isShown = (message: Message): boolean => saysText(message) && !message.forModel && !message.autoSummary && !message.routineStart;
+
+export function earlierMessages(chat: readonly Message[], name: string): string {
+  const rows = chat.filter(isShown).slice(-EARLIER_MESSAGES).map((message) => typedInThisChat(message) || saidByBot(message)
+    ? { ...message, text: quotedText(contextText(message), EARLIER_MESSAGE_CHARS) }
+    : { ...message, role: "bot", kind: "text", text: LEFT_OUT });
+  return sideTranscript(rows, name, NO_RESULTS, EARLIER_CHARS);
+}
+
 export type BeatWriter = (prompt: string, options: { signal: AbortSignal; timeoutMs: number }) => Promise<string>;
 
 export interface TurnBeatsDeps {
@@ -121,6 +144,8 @@ export interface BeatStart {
   threadId: string;
   text: string;
   attachments: number;
+  earlier?: string;
+  repliesTo?: string;
   /** A routine, webhook, teammate, card continuation, voice call or any other turn nobody reads live as it runs. */
   unattended: boolean;
 }
@@ -137,6 +162,9 @@ interface Watch {
   botId: string;
   threadId: string;
   ask: string;
+  attached: boolean;
+  earlier?: string;
+  repliesTo?: string;
   work: boolean;
   /** Its setup has it ask before using tools. */
   asksFirst: boolean;
@@ -206,8 +234,8 @@ const SHARED_RULES = (name: string) => [
   "Reply with the message only.",
 ].join("\n");
 
-export function beatPrompt(kind: BeatKind, input: { name: string; soul?: string; title?: string; description?: string; apps?: readonly string[]; ask: string; steps: string[]; said: string[]; minutes?: number }): string {
-  const ask = input.ask.slice(0, ASK_CHARS);
+export function beatPrompt(kind: BeatKind, input: { name: string; soul?: string; title?: string; description?: string; apps?: readonly string[]; ask: string; attached?: boolean; earlier?: string; repliesTo?: string; steps: string[]; said: string[]; minutes?: number }): string {
+  const ask = quotedText(input.ask, ASK_CHARS);
   const steps = input.steps.slice(-10).map((step) => `- ${step}`).join("\n") || "- (none yet)";
   const said = input.said.map((line) => `- ${line}`).join("\n");
   const head = [
@@ -215,17 +243,20 @@ export function beatPrompt(kind: BeatKind, input: { name: string; soul?: string;
     personaLines(input),
     `Connected apps ${input.name} can use: ${input.apps?.length ? input.apps.join(", ") : "none"}.`,
     "",
+    ...(input.earlier ? ["Earlier in this chat, only to understand the person's message:", "<<<", input.earlier, ">>>", ""] : []),
+    ...(input.repliesTo ? ["Their message is a reply to:", "<<<", input.repliesTo, ">>>", ""] : []),
     "The person's message:",
     "<<<",
     ask,
     ">>>",
+    ...(input.attached ? ["A picture or file came with it. You have not seen what is in it."] : []),
   ];
   if (kind === "ack") {
     return [...head, "",
       "Write the acknowledgement they see first.",
-      "- A small ask (one quick lookup or question): reply exactly GENERAL and the app picks a short ack. Only when their message is not in English, write a two to four word ack in their language instead.",
+      "- A small ask (one quick lookup or question), or a message that points to something (\"it\", \"this\") when you can't tell what from the above: reply exactly GENERAL and the app picks a short ack. Only when their message is not in English, write a two to four word ack in their language instead.",
       "- A bigger ask (several steps: research and compare, go through something long, build or fix something, plan) or one that sets up, changes, sends or schedules something: one line under 14 words saying what you will do, from their request, starting with \"I'll\" or a verb, no full stop at the end (\"I'll check the website and compare the options\", \"I'll go through the logs and find what broke\", \"Setting a reminder for 7\"). Name the goal, not their whole message said back, never the steps, never a promise of a result, a time or a check you cannot see you can do.",
-      "- Never \"On it\", never a stock phrase like \"I'd be happy to help\" or \"Great question\". Write names and products exactly as the person did (EndNote, not \"the endnote\").",
+      "- Never \"On it\", never a stock phrase like \"I'd be happy to help\" or \"Great question\". Write names and products exactly as the person did (EndNote, not \"the endnote\"). Never say that you assume something.",
       "- When the work needs their own inbox, files, computer, account or a booking, name the check, never the work as underway: \"Checking your support inbox.\", not \"Going through your inbox now.\"",
       `- Reply exactly SKIP only if the message is a greeting, thanks, small talk, the person venting or sharing how they feel, or teasing or complaining about you, or ${input.name}'s setup says it asks before using tools. Any other ask for work gets an ack: a correction or a change ("wait, it's in Rust") gets one naming the change, and setting up a watch or an automation names what is being set up.`,
       SHARED_RULES(input.name),
@@ -322,7 +353,7 @@ export function createTurnBeats(deps: TurnBeatsDeps) {
     beat.phase = "writing";
     beat.abort = new AbortController();
     const steps = kind === "milestone" ? watch.steps.slice(watch.stepsAtLastWord) : watch.steps;
-    const prompt = beatPrompt(kind, { name: bot.name, soul: bot.soul, title: bot.title, description: bot.description, apps: bot.apps, ask: watch.ask, steps, said: watch.said.slice(-4), minutes: Math.round((now() - watch.startedAt) / 60_000) });
+    const prompt = beatPrompt(kind, { name: bot.name, soul: bot.soul, title: bot.title, description: bot.description, apps: bot.apps, ask: watch.ask, attached: watch.attached, earlier: watch.earlier, repliesTo: watch.repliesTo, steps, said: watch.said.slice(-4), minutes: Math.round((now() - watch.startedAt) / 60_000) });
     const signal = beat.abort.signal;
     const askedAt = now();
     const once = () => writer(prompt, { signal, timeoutMs: WRITE_TIMEOUT_MS });
@@ -432,7 +463,7 @@ export function createTurnBeats(deps: TurnBeatsDeps) {
       if (old) end(old);
       if (input.unattended || !input.text.trim() || !deps.enabled()) return;
       const watch: Watch = {
-        botId: input.botId, threadId: input.threadId, ask: input.text, work: looksLikeWork(input.text, input.attachments), startedAt: now(),
+        botId: input.botId, threadId: input.threadId, ask: input.text, attached: input.attachments > 0 || ATTACHED_FILE.test(input.text), earlier: input.earlier, repliesTo: input.repliesTo, work: looksLikeWork(input.text, input.attachments), startedAt: now(),
         asksFirst: ASKS_FIRST.test(deps.bot(input.botId)?.soul ?? ""),
         tools: 0, toolsDone: 0, engineTextAt: 0, engineMessages: 0, said: [], streaming: false, thinking: false, planRewritten: false, delivered: false, steps: [], stepsAtLastWord: 0, lastWordAt: 0, waiting: false,
         ack: { phase: "idle" }, plan: { phase: "idle" }, milestone: { phase: "idle" }, milestones: 0, milestoneTriedAt: 0, posted: [],

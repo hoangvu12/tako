@@ -551,7 +551,10 @@ if (["text", "json"].includes(argAfter("--output-format") ?? "")) {
   // below too: FAKE_CLAUDE_SETUP_DUMP records it, FAKE_CLAUDE_SETUP_FILE holds its reply, and without one it fails at once.
   // FAKE_CLAUDE_SETUP_DELAY_MS holds the reply back, so a recipe can see the card while it waits.
   // A turn beat is declined unless a test scripts one, so each turn keeps only its own messages.
-  if (prompt.startsWith("You write one short chat message for")) replyText(process.env.FAKE_CLAUDE_BEAT ?? "SKIP");
+  if (prompt.startsWith("You write one short chat message for")) {
+    if (process.env.FAKE_CLAUDE_BEAT_LOG) appendFileSync(process.env.FAKE_CLAUDE_BEAT_LOG, `${JSON.stringify({ prompt })}\n`);
+    replyText(process.env.FAKE_CLAUDE_BEAT ?? "SKIP");
+  }
   if (prompt.startsWith("You write the answer options for the first message of a new bot")) {
     if (process.env.FAKE_CLAUDE_SETUP_DUMP) writeDumpAtomic(process.env.FAKE_CLAUDE_SETUP_DUMP, JSON.stringify({ argv, env: process.env, prompt }, null, 2));
     const delay = Number(process.env.FAKE_CLAUDE_SETUP_DELAY_MS);
