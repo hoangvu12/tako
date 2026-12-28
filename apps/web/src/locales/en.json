@@ -3940,7 +3940,6 @@
   "backup.skipDrafts": "Continue without restoring drafts",
   "backup.skipDraftsHint": "Keep this browser’s current drafts and preferences. This does not undo the installation restore.",
   "backup.serverBusy": "An installation backup operation is already running.",
-  "backup.checkStatus": "Checking backup availability…",
   "companyBackup.scheduleStatus.error": "The last attempt did not complete. Your existing backups are unchanged.",
   "companyBackup.phase.ready": "Backup transfer complete.",
   "window.minimize": "Minimize",

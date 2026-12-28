@@ -30,7 +30,7 @@ import { preloadConnectedApps } from "@/lib/connected-apps";
 import { startKeptValues } from "@/lib/kept-values";
 import { ConnectAppsHost, connectAppsPageFor, openConnectApps } from "@/components/connect-apps";
 import { KeyboardShortcutsModal, preloadScreens, SettingsModal } from "@/components/desktop-screens";
-import { WorkspaceBackupRecovery } from "@/components/WorkspaceBackupSettings";
+import { WorkspaceBackupRecovery } from "@/components/WorkspaceBackupRecovery";
 import { AppNotices } from "@/components/AppNotices";
 import { FailedAnswerToast } from "@/components/FailedAnswerToast";
 import { ConfigFileStrip } from "@/components/ConfigFileStrip";

@@ -1962,7 +1962,6 @@
   "backup.skipDrafts": "Tiếp tục mà không khôi phục bản nháp",
   "backup.skipDraftsHint": "Giữ lại các bản nháp và tùy chọn hiện tại của trình duyệt này. Thao tác này không hoàn tác việc khôi phục bản cài đặt.",
   "backup.serverBusy": "Một tiến trình sao lưu bản cài đặt đang chạy.",
-  "backup.checkStatus": "Đang kiểm tra tính khả dụng của bản sao lưu…",
   "companyBackup.scheduleStatus.error": "Lần thử gần nhất chưa hoàn tất. Các bản sao lưu hiện có của bạn không thay đổi.",
   "companyBackup.phase.ready": "Truyền tải sao lưu hoàn tất.",
   "window.minimize": "Thu nhỏ",

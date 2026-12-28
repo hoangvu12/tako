@@ -2585,7 +2585,6 @@
   "backup.skipDrafts": "继续，但不还原草稿",
   "backup.skipDraftsHint": "保留此浏览器目前的草稿与偏好设置。这不会复原安装的还原。",
   "backup.serverBusy": "已有安装备份作业正在运行。",
-  "backup.checkStatus": "正在检查备份可用性…",
   "companyBackup.scheduleStatus.error": "上次尝试未完成。现有备份不受影响。",
   "companyBackup.phase.ready": "备份传输完成。",
   "window.minimize": "最小化",

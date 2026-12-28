@@ -2168,7 +2168,6 @@
   "backup.skipDrafts": "Continua senza ripristinare le bozze",
   "backup.skipDraftsHint": "Mantieni le bozze e le preferenze attuali di questo browser. Non annulla il ripristino dell'installazione.",
   "backup.serverBusy": "È già in corso un'operazione di backup dell'installazione.",
-  "backup.checkStatus": "Controllo della disponibilità dei backup…",
   "companyBackup.scheduleStatus.error": "L'ultimo tentativo non è stato completato. I backup esistenti sono invariati.",
   "companyBackup.phase.ready": "Trasferimento del backup completato.",
   "window.minimize": "Riduci a icona",

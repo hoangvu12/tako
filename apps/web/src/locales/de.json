@@ -3282,7 +3282,6 @@
   "backup.skipDrafts": "Ohne Wiederherstellung der Entwürfe fortfahren",
   "backup.skipDraftsHint": "Die aktuellen Entwürfe und Einstellungen dieses Browsers behalten. Die Wiederherstellung der Installation wird dadurch nicht rückgängig gemacht.",
   "backup.serverBusy": "Es läuft bereits ein Backup-Vorgang für die Installation.",
-  "backup.checkStatus": "Backup-Verfügbarkeit wird geprüft…",
   "companyBackup.scheduleStatus.error": "Der letzte Versuch wurde nicht abgeschlossen. Deine vorhandenen Backups sind unverändert.",
   "companyBackup.phase.ready": "Backup-Übertragung abgeschlossen.",
   "window.minimize": "Minimieren",

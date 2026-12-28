@@ -2206,7 +2206,6 @@
   "backup.skipDrafts": "Continuar sem restaurar rascunhos",
   "backup.skipDraftsHint": "Mantém os rascunhos e preferências atuais deste navegador. Isso não desfaz a restauração da instalação.",
   "backup.serverBusy": "Já há uma operação de backup da instalação em andamento.",
-  "backup.checkStatus": "Verificando a disponibilidade do backup…",
   "companyBackup.scheduleStatus.error": "A última tentativa não foi concluída. Seus backups existentes não mudaram.",
   "companyBackup.phase.ready": "Transferência do backup concluída.",
   "window.minimize": "Minimizar",

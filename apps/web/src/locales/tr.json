@@ -1962,7 +1962,6 @@
   "backup.skipDrafts": "Taslakları geri yüklemeden devam et",
   "backup.skipDraftsHint": "Bu tarayıcının mevcut taslaklarını ve tercihlerini koruyun. Bu işlem kurulumun geri yüklenmesini geri almaz.",
   "backup.serverBusy": "Bir kurulum yedekleme işlemi zaten çalışıyor.",
-  "backup.checkStatus": "Yedekleme durumu kontrol ediliyor…",
   "companyBackup.scheduleStatus.error": "Son deneme tamamlanamadı. Mevcut yedekleriniz değişmedi.",
   "companyBackup.phase.ready": "Yedek aktarımı tamamlandı.",
   "window.minimize": "Simge durumuna küçült",

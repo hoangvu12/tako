@@ -2254,7 +2254,6 @@
   "backup.skipDrafts": "Kontynuuj bez przywracania wersji roboczych",
   "backup.skipDraftsHint": "Zachowaj bieżące wersje robocze i preferencje tej przeglądarki. Nie cofa to przywrócenia instalacji.",
   "backup.serverBusy": "Operacja tworzenia kopii zapasowej instalacji już trwa.",
-  "backup.checkStatus": "Sprawdzanie dostępności kopii zapasowych…",
   "companyBackup.scheduleStatus.error": "Ostatnia próba nie została ukończona. Twoje istniejące kopie zapasowe pozostały bez zmian.",
   "companyBackup.phase.ready": "Przesyłanie kopii zapasowej zakończone.",
   "window.minimize": "Minimalizuj",

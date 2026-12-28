@@ -2283,7 +2283,6 @@
   "backup.skipDrafts": "下書きを復元せずに続ける",
   "backup.skipDraftsHint": "このブラウザーの現在の下書きと環境設定を維持します。インストール環境の復元は元に戻りません。",
   "backup.serverBusy": "インストール環境のバックアップ処理がすでに実行中です。",
-  "backup.checkStatus": "バックアップを利用できるか確認中…",
   "companyBackup.scheduleStatus.error": "前回の試行は完了しませんでした。既存のバックアップに変更はありません。",
   "companyBackup.phase.ready": "バックアップの転送が完了しました。",
   "window.minimize": "最小化",

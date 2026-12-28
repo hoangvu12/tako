@@ -3132,7 +3132,6 @@
   "backup.skipDrafts": "Continuar sin restaurar los borradores",
   "backup.skipDraftsHint": "Conserva los borradores y preferencias actuales de este navegador. Esto no deshace la restauración de la instalación.",
   "backup.serverBusy": "Ya hay una operación de copia de seguridad de la instalación en curso.",
-  "backup.checkStatus": "Comprobando la disponibilidad de copias de seguridad…",
   "companyBackup.scheduleStatus.error": "El último intento no se completó. Tus copias existentes no cambian.",
   "companyBackup.phase.ready": "Transferencia de la copia completada.",
   "window.minimize": "Minimizar",

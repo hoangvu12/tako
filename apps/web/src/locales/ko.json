@@ -2395,7 +2395,6 @@
   "backup.skipDrafts": "초안을 복원하지 않고 계속",
   "backup.skipDraftsHint": "이 브라우저의 현재 초안과 환경설정을 유지해요. 설치 복원을 되돌리지는 않아요.",
   "backup.serverBusy": "이미 설치 백업 작업이 실행 중이에요.",
-  "backup.checkStatus": "백업 사용 가능 여부 확인 중…",
   "companyBackup.scheduleStatus.error": "마지막 시도가 완료되지 않았어요. 기존 백업은 그대로예요.",
   "companyBackup.phase.ready": "백업 전송 완료.",
   "window.minimize": "최소화",

@@ -2088,7 +2088,6 @@
   "backup.skipDrafts": "繼續，但不還原草稿",
   "backup.skipDraftsHint": "保留此瀏覽器目前的草稿與偏好設定。這不會復原安裝實例的還原。",
   "backup.serverBusy": "已有安裝實例備份作業正在執行。",
-  "backup.checkStatus": "正在檢查備份可用性…",
   "companyBackup.scheduleStatus.error": "上次嘗試未完成。現有備份不受影響。",
   "companyBackup.phase.ready": "備份傳輸完成。",
   "window.minimize": "最小化",

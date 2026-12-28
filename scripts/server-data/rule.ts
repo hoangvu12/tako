@@ -29,6 +29,7 @@ export const REVIEWED: Readonly<Record<string, readonly string[]>> = {
     "apps/web/src/mobile/refresh.ts",
   ],
   "runs before the page knows its server or its person, or keeps the phone's link to them": [
+    "apps/web/src/components/WorkspaceBackupRecovery.tsx",
     "apps/web/src/lib/server-compat.ts",
     "apps/web/src/lib/session.ts",
     "apps/web/src/lib/phone-pairing.ts",

@@ -5,7 +5,6 @@
     "apps/web/src/components/OnBotDevice.tsx",
     "apps/web/src/components/SidebarProfileMenu.tsx",
     "apps/web/src/components/VoiceSettings.tsx",
-    "apps/web/src/components/WorkspaceBackupSettings.tsx",
     "apps/web/src/components/connect-apps/account-choices.ts",
     "apps/web/src/components/connect-apps/use-mailboxes.ts",
     "apps/web/src/components/connect-apps/use-remote-apps.ts",
