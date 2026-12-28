@@ -1,9 +1,16 @@
 import { LOOK_TEXT_MAX_CHARS, type CheckInLook, type CheckInWake } from "../../../packages/shared/check-in.ts";
+import type { PurchaseSummary } from "../../../packages/shared/purchase.ts";
+import type { Step } from "../permissions/decide.ts";
 import { localTime as localClock } from "./clock.ts";
 import type { HelperNote } from "./helper-notes.ts";
 
 const OUTSIDE_CHARS = 160;
 const TOLD_SHOWN = 12;
+
+export function orderInWords({ input, target = "" }: Pick<Step, "input" | "target">): string {
+  const { items, total } = input as PurchaseSummary;
+  return oneLine(`${target}, ${total}: ${items.map(({ name, quantity }) => `${name} x${quantity}`).join(", ")}`);
+}
 
 export const oneLine = (text: string): string => text.replace(/\s+/g, " ").trim().slice(0, OUTSIDE_CHARS);
 

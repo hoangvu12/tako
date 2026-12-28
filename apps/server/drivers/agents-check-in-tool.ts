@@ -6,6 +6,7 @@ import { TO_DO_CHARS, TO_DO_STATES, TO_DO_WAITS_FOR } from "../../../packages/sh
 import { TOOL_BRIDGE_ENV } from "./agents-bridge.ts";
 import type { ToolCallContext, ToolCallResult } from "./agents-call.ts";
 import type { Json } from "./agents-client.ts";
+import { PURCHASE_TOOL_NAMES } from "./agents-purchase-tools.ts";
 import { READ_PAGES_TOOL } from "./agents-read-pages.ts";
 
 export const CHECK_IN_PATHS = {
@@ -20,7 +21,7 @@ export const isCheckInTool = (name: string): name is CheckInTool => Object.hasOw
 const READING = ["session_search", "read_file", "recall_memory", "web_search_many", READ_PAGES_TOOL, CHECK_IN_READ_TOOL];
 export const CHECK_IN_TOOLS: Readonly<Record<CheckInPart, ReadonlySet<string>>> = {
   helper: new Set([...READING, CHECK_IN_HAND_IN_TOOL]),
-  "main-bot": new Set([...READING, CHECK_IN_LIST_TOOL, "memory_update", CHECK_IN_MESSAGE_TOOL]),
+  "main-bot": new Set([...READING, CHECK_IN_LIST_TOOL, "memory_update", CHECK_IN_MESSAGE_TOOL, ...PURCHASE_TOOL_NAMES]),
 };
 
 export const checkInToolsEnv = (env: Record<string, string>, part: CheckInPart): Record<string, string> => ({ ...env, TAKO_CHECK_IN: part, [TOOL_BRIDGE_ENV]: "0" });

@@ -62,17 +62,26 @@ export type StoppedRule = Pick<CardRuleField, "stoppedBy" | "askFirstRule" | "ru
 export const botAskedFor = ({ rule }: StepCard): boolean => rule?.stoppedBy === "second-ai" || rule?.stoppedBy === "unchecked";
 export type EarlierAnswer = "said-no" | "not-answered";
 export interface EarlierRefusal { text: string; earlierAnswer: EarlierAnswer }
-export type StepDecision = { outcome: "go"; underRule?: string; secondAiAllowed?: true } | { outcome: "refused"; text: string; readOnly?: true; earlierAnswer?: EarlierAnswer; blocked?: StepCard } | StepCard;
+export type StepDecision = { outcome: "go"; underRule?: string; secondAiAllowed?: true; mayTryOnce?: true } | { outcome: "refused"; text: string; readOnly?: true; earlierAnswer?: EarlierAnswer; blocked?: StepCard } | StepCard;
 export type Decide = (turn: DecidingTurn, step: Step) => Promise<StepDecision>;
 export type AroundTheStep = Pick<PermissionCheck, "conversation" | "startedBy" | "readOutsideTextSincePersonWrote">;
 
+export interface PurchasesBeforehand {
+  started(): readonly string[];
+  isUsedUp(rule: string): boolean;
+  start(rule: string, step: Step): void;
+}
+
 export interface AllowedBeforehand {
   mode: TurnMode;
+  purchases: PurchasesBeforehand;
   refused(step: Step): void;
 }
 const STAYS_WITH_THE_PERSON = "Giving a password or a code, signing, or declaring something in my name";
 const NOT_ALLOWED_BEFOREHAND = "Tako did not do this: the person did not clearly allow exactly this beforehand. Do not try another way. Prepare it, and ask them in your message or offer it as a job.";
-const NOBODY_ASKED: AroundTheStep = { conversation: [], startedBy: "routine", readOutsideTextSincePersonWrote: true };
+const ONLY_THE_RULES = "Do only what one of my Never ask rules covers. An ordinary step on the way to it, like putting the thing in the cart at the shop the rule names, is covered by that rule.";
+const OPEN_ENDED_PURCHASE = "The last step of a purchase, booking or payment for which no Never ask rule names what it is for, the shop or who is paid, and the highest total";
+const NOBODY_ASKED: AroundTheStep = { conversation: [{ by: "saved task", text: ONLY_THE_RULES }], startedBy: "routine", readOutsideTextSincePersonWrote: true };
 
 type TimedRow = Pick<SendRow, "card"> & { at: number };
 
@@ -143,9 +152,11 @@ export function createDecide(deps: DecideDeps) {
 
   const rulesMadeSince = ({ neverAskThen }: PersonWord): string[] => neverAskThen ? deps.rules().neverAsk.filter((rule) => !ruleIn(neverAskThen, rule)) : [];
 
-  const rulesBeforehand = (): PermissionRules => {
-    const { askFirst, neverAsk } = deps.rules();
-    return { askFirst: [...askFirst, STAYS_WITH_THE_PERSON], neverAsk };
+  const rulesBeforehand = ({ purchases }: AllowedBeforehand, { kind }: Step): PermissionRules => {
+    const { askFirst: theirs, neverAsk } = deps.rules(), askFirst = [...theirs, STAYS_WITH_THE_PERSON, OPEN_ENDED_PURCHASE];
+    if (kind !== "buy") return { askFirst, neverAsk };
+    const again = purchases.started().map((one) => `Buying or paying a second time for the matter started already: ${one}. The bill of a new month, or a supply that is used up again, is a new matter`);
+    return { askFirst: [...askFirst, ...again], neverAsk: neverAsk.filter((rule) => !purchases.isUsedUp(rule)) };
   };
 
   async function decideFor({ mode, live = () => true, cardWaitMs = UNATTENDED_CARD_WAIT_MS, ...turn }: DecidingTurn, step: Step, allowedBeforehand?: AllowedBeforehand): Promise<StepDecision> {
@@ -163,7 +174,7 @@ export function createDecide(deps: DecideDeps) {
     const { input, target, account, reaches, click } = step, key = stepKey(step);
     const sameStep = createHash("sha256").update(JSON.stringify([step.tool, inputOf(step), placeOf(step)])).digest("hex");
     const allowedBySecondAi = (underRule = "") => JSON.stringify(["second-ai", underRule, sameStep]);
-    const rules = allowedBeforehand ? rulesBeforehand() : deps.rules(), allowed = allowedBeforehand ? new Set<string>() : yesesFor(turn, step.kind, rules.askFirst);
+    const rules = allowedBeforehand ? rulesBeforehand(allowedBeforehand, step) : deps.rules(), allowed = allowedBeforehand ? new Set<string>() : yesesFor(turn, step.kind, rules.askFirst);
     const log = (decision: DecisionRow["decision"], rule: string, why?: string) =>
       deps.log({ threadId, botId: bot.id, botName: bot.name, tool: step.tool, decision, source: "second-ai", rule, ...step.asked, ...(why ? { why } : {}) });
     const around = allowedBeforehand ? NOBODY_ASKED : deps.around({ mode, ...turn }), scheduled = around.startedBy === "routine";
@@ -237,7 +248,12 @@ export function createDecide(deps: DecideDeps) {
     if (!before) return decideFor(turn, step);
     if (ACTION_KINDS[step.kind].asks === "never") return { outcome: "go" };
     const decided = mayAct(before) ? await decideFor({ ...turn, mode: "auto" }, step, before) : undefined, after = deps.allowedBeforehand(turn);
-    if (decided?.outcome === "go" && decided.underRule && after && mayAct(after) && ruleIn(deps.rules().neverAsk, decided.underRule)) return decided;
+    if (decided?.outcome === "go" && decided.underRule && after && mayAct(after) && ruleIn(rulesBeforehand(after, step).neverAsk, decided.underRule)) {
+      if (step.kind !== "buy") return decided;
+      after.purchases.start(decided.underRule, step);
+      return { ...decided, mayTryOnce: true };
+    }
+    if (decided?.outcome === "card" && step.kind === "buy" && step.click) return { outcome: "refused", text: NOT_ALLOWED_BEFOREHAND, blocked: decided };
     before.refused(step);
     return { outcome: "refused", text: NOT_ALLOWED_BEFOREHAND };
   };

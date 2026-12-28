@@ -139,6 +139,13 @@ export function couldFinishPurchaseOnUnreadCheckout(step: BatchStepOf): boolean 
   return sortCall(call, { address: UNREAD_CHECKOUT, controls: new Map() }, true).kind === "buy";
 }
 
+/** Security: with nobody watching, a press on a checkout page whose name says nothing known is still judged, and a pay button counts as one on any page. */
+function sortedWithNobodyWatching(step: BrowserStep): BrowserStep {
+  const { kind, button = "", page } = step;
+  if (kind === "browser-commit" && namesPurchase(button)) return { ...step, kind: "buy", purchases: 1 };
+  return kind === "browser-move" && button && CHECKOUT_PAGE.test(page) ? { ...step, kind: "browser-commit" } : step;
+}
+
 export class BrowserPages {
   readonly #pages = new Map<string, Page>();
   readonly #typed = new Map<string, TypedWords>();
@@ -167,16 +174,20 @@ export class BrowserPages {
     return CHECKOUT_PAGE.test(this.#page(session).address);
   }
 
-  async sort(session: string, name: string, args: unknown, callBrowserTool: CallBrowserTool, control?: Control): Promise<BrowserStep> {
+  async sort(session: string, name: string, args: unknown, callBrowserTool: CallBrowserTool, control?: Control, nobodyWatches = false): Promise<BrowserStep> {
     const asked = control ? [{ name, args: record(args), given: record(args), control }] : callsOf(name, record(args)), { controls } = this.#page(session);
     const shown = withoutTypedSecrets(name, record(args), (_tool, given) => fieldIn(given, controls));
     this.#keepTyped(session, asked);
-    if (asked.some(answersDialog)) return { ...this.#strongest(session, asked), shown };
+    if (asked.some(answersDialog)) {
+      const step = { ...this.#strongest(session, asked), shown };
+      return nobodyWatches ? sortedWithNobodyWatching(step) : step;
+    }
     const calls = await withControlsFromThePage(asked, controls, callBrowserTool);
     const sorted = { ...this.#strongest(session, calls), shown };
-    if (sorted.kind !== "browser-commit" && sorted.kind !== "buy") return sorted;
+    if (sorted.kind !== "browser-commit" && sorted.kind !== "buy" && !(nobodyWatches && sorted.button)) return sorted;
     this.observe(session, await callBrowserTool("agent_browser_get_url", {}).catch(() => null));
-    return { ...this.#strongest(session, calls), shown };
+    const step = { ...this.#strongest(session, calls), shown };
+    return nobodyWatches ? sortedWithNobodyWatching(step) : step;
   }
 
   #strongest(session: string, calls: Call[]): Omit<BrowserStep, "shown"> {

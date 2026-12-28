@@ -26,8 +26,6 @@ export interface PurchaseRouteContext {
   botId: string;
   threadId: string;
   readBody: () => Promise<unknown>;
-  /** The browser session this turn drives, which a confirmation lets finish the purchase. */
-  browserSession: string;
   active?: () => boolean;
   script?: Pick<ScriptRun, "alone" | "needsYes" | "refusals">;
 }
@@ -49,7 +47,7 @@ export function createPurchaseRoutes(deps: PurchaseRouteDeps) {
       if (before) script.refusals.push(before);
       return { outcome: "refused", text: before?.text ?? script.needsYes() };
     };
-    const answer = await deps.hold.confirmPurchase({ bot, threadId, browserSession: ctx.browserSession, summary, mode: deps.mode(bot.id, threadId), active: ctx.active ?? (() => true), ...(typeof body.order_id === "string" ? { appOrder: body.order_id } : {}), decide });
+    const answer = await deps.hold.confirmPurchase({ bot, threadId, summary, mode: deps.mode(bot.id, threadId), active: ctx.active ?? (() => true), ...(typeof body.order_id === "string" ? { appOrder: body.order_id } : {}), decide });
     if (!answer.ok) return void ctx.json(ctx.res, 409, { error: answer.text });
     return void ctx.json(ctx.res, 200, {
       text: `${answer.approvedCardId ? "The person confirmed this purchase." : "This purchase is confirmed."} Take the final step now, once, then tell the person it is done with the order number if the page shows one.`,

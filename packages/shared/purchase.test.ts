@@ -44,6 +44,10 @@ describe("a purchase's last step on a page", () => {
     ["Start free trial", "https://app.example/checkout"],
     ["결제하기", "https://shop.example/checkout"],
     ["提交订单", "https://shop.example/cart"],
+    ["Complete your order", "https://shop.example/bag"],
+    ["Finalize order", "https://shop.example/checkout"],
+    ["Jetzt bezahlen", "https://laden.example/warenkorb"],
+    ["Bestellung abschließen", "https://laden.example/kasse"],
   ])("%s on %s", (name, page) => {
     expect(finishesPurchase(name, page)).toBe(true);
   });

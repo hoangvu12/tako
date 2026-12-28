@@ -492,7 +492,7 @@ describe("what waits for the person", () => {
     const { call, hold, state, cards, ran } = world(CHECKED);
     expect(text(await call("shop", "create_payment", { amount: 5 }))).toContain("Call confirm_purchase with the order summary");
     expect(cards).toEqual([]);
-    await hold.confirmPurchase({ bot: state.bot, threadId: "t1", browserSession: "s1", summary: { merchant: "Shop", items: [{ name: "Tea", quantity: 1 }], total: "$5" }, mode: "auto", active: () => true, decide: async () => ({ outcome: "go", secondAiAllowed: true }) });
+    await hold.confirmPurchase({ bot: state.bot, threadId: "t1", summary: { merchant: "Shop", items: [{ name: "Tea", quantity: 1 }], total: "$5" }, mode: "auto", active: () => true, decide: async () => ({ outcome: "go", secondAiAllowed: true }) });
     expect(await call("shop", "create_payment", { amount: 5 })).toMatchObject({ ok: true });
     expect(await call("shop", "create_payment", { amount: 5 })).toMatchObject({ ok: false });
     expect(ran()).toEqual(["shop/create_payment"]);
@@ -500,7 +500,7 @@ describe("what waits for the person", () => {
 
   it("a schedule's script does not use up the purchase the person confirmed in the chat", async () => {
     const { door, turn, call, hold, state, ran } = world(CHECKED);
-    await hold.confirmPurchase({ bot: state.bot, threadId: "t1", browserSession: "s1", summary: { merchant: "Shop", items: [{ name: "Shoes", quantity: 1 }], total: "$90" }, mode: "auto", active: () => true, decide: async () => ({ outcome: "go", secondAiAllowed: true }) });
+    await hold.confirmPurchase({ bot: state.bot, threadId: "t1", summary: { merchant: "Shop", items: [{ name: "Shoes", quantity: 1 }], total: "$90" }, mode: "auto", active: () => true, decide: async () => ({ outcome: "go", secondAiAllowed: true }) });
     const script = new ScriptRun("Scout", { title: "Milk", code: "" }, { saved: { id: "s1", scheduleInstructions: "Order milk." } });
     expect(text(await door.run({ ...turn, script }, { app: "shop", action: "create_payment", input: { amount: 5 } }))).toContain("needs the person's yes");
     expect(ran()).toEqual([]);

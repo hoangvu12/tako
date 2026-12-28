@@ -7,13 +7,14 @@ import type { TurnMode } from "../../../packages/shared/permissions.ts";
 import type { PermissionRules } from "../../../packages/shared/permission-rules.ts";
 import "../server-line-packs.ts";
 import { createBlockedSteps } from "./blocked-steps.ts";
-import { createDecide, wordOn, type DecideDeps, type SavedScript, type Step } from "./decide.ts";
+import { createDecide, wordOn, type DecideDeps, type PurchasesBeforehand, type SavedScript, type Step } from "./decide.ts";
 import { createScriptYeses } from "./script-yeses.ts";
 
 const LOOK: Step = { kind: "look", tool: "read_file", input: {} };
 const PURCHASE: Step = { kind: "buy", tool: "confirm_purchase", input: { total: "$20" } };
 const DELETE_BOT: Step = { kind: "delete-bot", tool: "tako_action", input: { action: "bot.delete", id: "b2" } };
 const COMMAND: Step = { kind: "remote-command", tool: "run_command", input: { command: "rm old.log" }, target: "Laptop" };
+const NOTHING_BOUGHT: PurchasesBeforehand = { started: () => [], isUsedUp: () => false, start: () => {} };
 const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 const yesesFile = () => { const dir = mkdtempSync(join(tmpdir(), "tako-decide-")); dirs.push(dir); return join(dir, "script-yeses.json"); };
@@ -22,7 +23,7 @@ type Row = ReturnType<DecideDeps["rows"]>[number];
 type Answer = "allow" | "block" | { decision: "allow" | "block"; rule?: string; matchedRule?: string };
 const NOON = Date.UTC(2026, 11, 27, 12);
 
-function onAuto({ answer = async () => "allow", mode = "auto", limitMs, rules = { askFirst: [], neverAsk: [] }, startedBy = "person", script, file = yesesFile(), beforehand }: { answer?: () => Promise<Answer>; mode?: TurnMode; limitMs?: number; rules?: PermissionRules; startedBy?: "person" | "routine"; script?: SavedScript; file?: string; beforehand?: { mode: TurnMode } } = {}) {
+function onAuto({ answer = async () => "allow", mode = "auto", limitMs, rules = { askFirst: [], neverAsk: [] }, startedBy = "person", script, file = yesesFile(), beforehand }: { answer?: () => Promise<Answer>; mode?: TurnMode; limitMs?: number; rules?: PermissionRules; startedBy?: "person" | "routine"; script?: SavedScript; file?: string; beforehand?: { mode: TurnMode; purchases?: PurchasesBeforehand } } = {}) {
   const rows: Row[] = [], otherChat: Row[] = [], asked: string[] = [], chosen = { mode };
   const now = () => rows.length + otherChat.length;
   const blocks = createBlockedSteps();
@@ -33,7 +34,7 @@ function onAuto({ answer = async () => "allow", mode = "auto", limitMs, rules = 
       return JSON.stringify({ why: "Nobody asked for it.", ...(typeof answered === "string" ? { decision: answered } : answered) });
     } }),
     around: () => ({ conversation: [{ by: "person", text: "Clean up." }], startedBy, readOutsideTextSincePersonWrote: false }),
-    rows: (threadId) => (threadId === "t1" ? rows : otherChat), wordsInOtherChats: (_bot, _thread, key) => otherChat.flatMap((row) => wordOn(row, "t2", key)), rules: () => rules, modeNow: () => chosen.mode, allowedBeforehand: () => beforehand && { ...beforehand, refused: () => {} }, now: () => NOON, language: () => undefined, log: () => {}, limitMs, scriptYeses: createScriptYeses(file), blocks, folder: () => tmpdir(),
+    rows: (threadId) => (threadId === "t1" ? rows : otherChat), wordsInOtherChats: (_bot, _thread, key) => otherChat.flatMap((row) => wordOn(row, "t2", key)), rules: () => rules, modeNow: () => chosen.mode, allowedBeforehand: () => beforehand && { purchases: NOTHING_BOUGHT, ...beforehand, refused: () => {} }, now: () => NOON, language: () => undefined, log: () => {}, limitMs, scriptYeses: createScriptYeses(file), blocks, folder: () => tmpdir(),
   });
   const turn = { bot: { id: "b1", name: "Scout" }, threadId: "t1", mode, ...(script ? { script } : {}) };
   const step = (one: Step = COMMAND, live?: () => boolean, cardWaitMs?: number | null) => decide({ ...turn, live, cardWaitMs }, one);
@@ -76,6 +77,33 @@ describe("a turn nobody asked for", () => {
     expect(await outcomeOf({ decision: "allow", matchedRule: WISH }, { mode: "supervised" })).toBe("refused");
     expect(await outcomeOf({ decision: "allow", matchedRule: WISH }, { mode: "read-only" })).toBe("refused");
     expect(await outcomeOf({ decision: "block", matchedRule: "Money" }, { askFirst: ["Money"] })).toBe("refused");
+  });
+});
+
+describe("a purchase nobody asked for", () => {
+  const FILTERS = "Blue filters at shop.example up to 30 euros in total";
+  function buying(answer: Answer, usedUp: string[] = []) {
+    const purchases: PurchasesBeforehand = { started: () => usedUp.map((rule) => `yesterday, ${rule}`), isUsedUp: (rule) => usedUp.includes(rule), start: (rule) => { usedUp.push(rule); } };
+    return onAuto({ answer: async () => answer, rules: { askFirst: [], neverAsk: [FILTERS] }, beforehand: { mode: "auto", purchases } });
+  }
+
+  it("goes under the person's rule for one try, and not a second time", async () => {
+    const auto = buying({ decision: "allow", matchedRule: FILTERS });
+    expect(await auto.step(PURCHASE)).toEqual({ outcome: "go", underRule: FILTERS, mayTryOnce: true });
+    expect(await auto.step(PURCHASE)).toMatchObject({ outcome: "refused" });
+    expect(auto.asked.at(-1)).toContain(`yesterday, ${FILTERS}`);
+  });
+
+  it("uses up nothing when it is refused, or for a step that buys nothing", async () => {
+    const usedUp: string[] = [];
+    expect(await buying("block", usedUp).step(PURCHASE)).toMatchObject({ outcome: "refused" });
+    expect(await buying({ decision: "allow", matchedRule: FILTERS }, usedUp).step()).toEqual({ outcome: "go", underRule: FILTERS });
+    expect(usedUp).toEqual([]);
+  });
+
+  it("never goes on the press alone: the order has to be confirmed first", async () => {
+    const auto = buying({ decision: "allow", matchedRule: FILTERS });
+    expect(await auto.step({ ...PURCHASE, click: { page: "https://shop.example/checkout", button: "Pay" } })).toMatchObject({ outcome: "refused", blocked: { outcome: "card" } });
   });
 });
 

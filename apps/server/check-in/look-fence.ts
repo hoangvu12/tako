@@ -1,17 +1,19 @@
 // Security invariant: a look is unattended and reads mail and chats from outside beside the person's private data, so
 // it may only read. Everything is allow-only, with one way out: in the main bot's turn a change in a connected app or
-// Email goes on to permissions/decide.ts, which lets it through only under the person's own Never ask rule.
+// Email, a press in the browser and a purchase go on to permissions/decide.ts, which lets them through only under the
+// person's own Never ask rule.
 // - the engine runs at Ask, and the server refuses every request in the look itself but reading the web, never with a card;
 // - of Tako's own routes it reaches only the reads below, the relays to the connected apps and Email, which let only
 //   reading calls through, and the routes that end its turn: the helper's hand-in, or the main bot's own list, memory
-//   and the message to the person;
+//   the message to the person, the browser and the confirmation of a purchase;
 // - both turns may read the web, so an address they open can carry words out: a known open risk;
-// - no browser, computer, phone, script or other tools are mounted.
+// - the browser is mounted only for the main bot, by day, and only when it has a Never ask rule to act under;
+// - no computer, phone, script or other tools are mounted.
 import { ACTION_KINDS, type ActionKind } from "../../../packages/shared/action-kinds.ts";
 import type { CheckInPart, CheckInRead } from "../../../packages/shared/check-in.ts";
 import { OWN_TOOL_STEP_PATH } from "../permissions/own-tool.ts";
 import { EMAIL_SLUG } from "../../../packages/shared/email.ts";
-import { buysWithApp, changesApp, type AppCall } from "../../../packages/shared/app-calls.ts";
+import { changesApp, type AppCall } from "../../../packages/shared/app-calls.ts";
 import type { RuntimeEvent } from "../../../packages/shared/runtime-events.ts";
 import { appMailOf } from "../../../packages/shared/app-mail.ts";
 import { messageReviewOf } from "../../../packages/shared/message-review.ts";
@@ -19,6 +21,9 @@ import { isRecord } from "../../../packages/shared/json.ts";
 import type { ProviderAdapter } from "../contracts.ts";
 import type { DecisionRow } from "../decision-log.ts";
 import { CHECK_IN_PATHS } from "../drivers/agents-check-in-tool.ts";
+import { CONFIRM_PURCHASE_PATH } from "../drivers/agents-purchase-tools.ts";
+import type { BrowserStep } from "../browser/step-kind.ts";
+import type { Step } from "../permissions/decide.ts";
 import { EMAIL_INTERNAL_MCP_PATH } from "../email/host.ts";
 import { emailError, isEmailRead, isEmailToolName, type EmailToolResult } from "../email/tools.ts";
 import type { AllLookNotes } from "./look-notes.ts";
@@ -30,6 +35,8 @@ type Bot = { id: string; name: string; modelSelection: { instanceId: string } };
 const WEB_READING: ReadonlySet<string> = new Set(["WebSearch", "WebFetch"]);
 export const LOOK_TOOLS: ReadonlySet<string> = new Set(["agents", "apps", "hooks", "email"]);
 export const LOOK_PARTS: ReadonlySet<string> = new Set(["user-profile", "files", "apps", "email", "recall", "memory", "memory-changes"]);
+export const LOOK_TOOLS_WITH_BROWSER: ReadonlySet<string> = new Set([...LOOK_TOOLS, "browser"]);
+export const LOOK_PARTS_WITH_BROWSER: ReadonlySet<string> = new Set([...LOOK_PARTS, "browser"]);
 export const LOOK_REFUSAL = "A check-in only reads: Tako refused this. It is something to report, or to offer the person.";
 const RULE = "check-in";
 const WEB_STEP = /web_?search|web_?fetch|read_pages/i;
@@ -50,7 +57,7 @@ const READING_ROUTES = [
 ];
 const ROUTES: Readonly<Record<CheckInPart, ReadonlySet<string>>> = {
   helper: new Set([...READING_ROUTES, `POST ${CHECK_IN_PATHS.check_in_hand_in}`]),
-  "main-bot": new Set([...READING_ROUTES, "POST /api/internal/memory", `POST ${CHECK_IN_PATHS.check_in_list}`, `POST ${CHECK_IN_PATHS.check_in_message}`]),
+  "main-bot": new Set([...READING_ROUTES, "POST /api/internal/memory", "POST /api/internal/browser/mcp", `POST ${CONFIRM_PURCHASE_PATH}`, `POST ${CHECK_IN_PATHS.check_in_list}`, `POST ${CHECK_IN_PATHS.check_in_message}`]),
 };
 
 export interface LookFenceDeps {
@@ -61,6 +68,16 @@ export interface LookFenceDeps {
   release(threadId: string): void;
   appName(app: string): string;
   bots(): ReadonlyArray<{ id: string; name: string }>;
+}
+
+const siteOf = (page: string): string => {
+  const [address = ""] = page.split(" ");
+  return URL.canParse(address) ? new URL(address).host.replace(/^www\./, "") : "Web";
+};
+
+export function shownStep({ kind, app, target, tool, click }: Step): { app: string; action: string } {
+  if (click) return { app: siteOf(click.page), action: click.button };
+  return { app: app ?? (kind === "buy" && target ? target : "Email"), action: kind === "buy" ? "Purchase" : target ?? tool };
 }
 
 const emailAction = (tool: string): string => tool.replace(/^EMAIL_/, "").replaceAll("_", " ").toLowerCase();
@@ -109,7 +126,7 @@ export function createLookFence(deps: LookFenceDeps) {
     confines(threadId) && ACTION_KINDS[kind].asks !== "never" && refuse(bot, threadId, tool);
 
   const refusesAppCall = (bot: Pick<Bot, "id" | "name">, threadId: string, call: AppCall): boolean =>
-    confines(threadId) && changesApp(call) && (call.app.raw === true || buysWithApp(call) || looks.partOf(threadId) === "helper") && refuse(bot, threadId, call.slug, { app: deps.appName(call.app.id), action: call.app.label });
+    confines(threadId) && changesApp(call) && (call.app.raw === true || looks.partOf(threadId) === "helper") && refuse(bot, threadId, call.slug, { app: deps.appName(call.app.id), action: call.app.label });
 
   function claimDraft(threadId: string, call: AppCall): boolean {
     if (!changesApp(call)) looks.didRead(threadId, { kind: "app", app: call.app.id, name: deps.appName(call.app.id) });
@@ -120,6 +137,9 @@ export function createLookFence(deps: LookFenceDeps) {
     const to = appMailOf(call)?.review?.to.join(", ") || messageReviewOf([call])?.to;
     if (changesApp(call)) looks.did(threadId, { kind: "acted", app: deps.appName(call.app.id), action: call.app.label, ...(to ? { to } : {}), ...(how === "unknown" ? { isUnsure: true } : {}) });
   };
+
+  const pressed = (threadId: string, { page, button }: BrowserStep, isSure: boolean): void =>
+    looks.did(threadId, { kind: "acted", app: siteOf(page), action: button ?? "Press", ...(isSure ? {} : { isUnsure: true }) });
 
   const refusesConnecting = (bot: Pick<Bot, "id" | "name">, threadId: string): boolean => confines(threadId) && refuse(bot, threadId, "connect_apps");
 
@@ -153,5 +173,5 @@ export function createLookFence(deps: LookFenceDeps) {
     if (WEB_STEP.test(title)) looks.didRead(threadId, webRead(input));
   }
 
-  return { confines, answers, refusesRoute, refusesOwnStep, refusesAppCall, claimDraft, appCallDone, refusesConnecting, refusedEmail, emailDone, noteAnsweredRoute, noteStep };
+  return { confines, answers, refusesRoute, refusesOwnStep, refusesAppCall, claimDraft, appCallDone, pressed, refusesConnecting, refusedEmail, emailDone, noteAnsweredRoute, noteStep };
 }

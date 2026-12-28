@@ -8,8 +8,9 @@ import { removeTempDir } from "./cleanup.ts";
 import { FakeLoginPage, LOGIN_FORM } from "./fake-login-page.ts";
 import { freePortBlock } from "./ports.ts";
 
-export async function fakeAgentBrowser(url: string) {
-  const page = new FakeLoginPage(url, LOGIN_FORM);
+export async function fakeAgentBrowser(url: string, html = LOGIN_FORM) {
+  const page = new FakeLoginPage(url, html);
+  const freezes = { onClick: false };
   const tabs = [page];
   let front = page;
   const port = await freePortBlock([0], 19_960, 40);
@@ -30,7 +31,13 @@ export async function fakeAgentBrowser(url: string) {
         return reply({ success: true, data: {} });
       }
       if (req.url === "/mcp") {
-        const call = JSON.parse(raw) as { name: string; arguments?: { script?: string } };
+        const call = JSON.parse(raw) as { name: string; arguments?: { script?: string; selector?: string } };
+        if (call.name === "agent_browser_click") {
+          const selector = call.arguments!.selector!;
+          if (!front.window.document.querySelector(selector)) return reply({ isError: true, content: [{ type: "text", text: `Element not found: ${selector}` }] });
+          await front.click(selector);
+          return reply(freezes.onClick ? { isError: true, content: [{ type: "text", text: "The page did not answer in time." }] } : { content: [{ type: "text", text: "Clicked." }] });
+        }
         if (call.name === "agent_browser_get_url") return reply({ content: [{ type: "text", text: front.window.location.href }] });
         if (call.name === "agent_browser_eval") return reply({ content: [{ type: "text", text: JSON.stringify(front.window.eval(call.arguments?.script ?? "")) }] });
         return reply({ isError: true, content: [{ type: "text", text: `unknown tool ${call.name}` }] });
@@ -72,7 +79,7 @@ else if (args[0] === "mcp") {
     const message = JSON.parse(line);
     if (message.id === undefined) return;
     if (message.method === "initialize") answer(message.id, { protocolVersion: "2024-11-05", capabilities: { tools: {} } });
-    else if (message.method === "tools/list") answer(message.id, { tools: [tool("agent_browser_get_url"), tool("agent_browser_eval")] });
+    else if (message.method === "tools/list") answer(message.id, { tools: [tool("agent_browser_get_url"), tool("agent_browser_eval"), tool("agent_browser_click")] });
     else bridge("/mcp", message.params).then((text) => answer(message.id, JSON.parse(text)));
   });
 }
@@ -81,7 +88,7 @@ else bridge("/engine", { args, proxy: process.env.AGENT_BROWSER_PROXY }).then((t
 
   const executablePath = join(tools, "chrome");
   return {
-    page, engineArgs, proxies, binaryPath, executablePath,
+    page, freezes, engineArgs, proxies, binaryPath, executablePath,
     env: { TAKO_AGENT_BROWSER_PATH: binaryPath, AGENT_BROWSER_EXECUTABLE_PATH: executablePath },
     openTab: (at: string): FakeLoginPage => {
       front = new FakeLoginPage(at, LOGIN_FORM);

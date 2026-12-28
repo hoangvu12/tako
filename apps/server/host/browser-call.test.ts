@@ -40,6 +40,7 @@ function browserCalls(more: Partial<BrowserCallDeps<BrowserTurn>> = {}) {
     withSecrets: async (_turn, frame) => frame,
     requireActive() {},
     modeOf: () => "full",
+    nobodyWatches: () => false,
     device: () => null,
     whyNoBrowser: () => null,
     onVirtualComputer: (turn) => computers.target(turn) !== null,
@@ -107,7 +108,7 @@ describe("a press in the browser", () => {
       ...more,
     });
     const use = async (tool: string, args: object = {}) => {
-      const answered = await call({ ...turnIn("chat"), browserSession: session }, { method: "tools/call", params: { name: tool === "restart_browser" ? tool : `agent_browser_${tool}`, arguments: { ...args } } }, new AbortController().signal);
+      const answered = await call({ ...turnIn(session), browserSession: session }, { method: "tools/call", params: { name: tool === "restart_browser" ? tool : `agent_browser_${tool}`, arguments: { ...args } } }, new AbortController().signal);
       return (answered as { content: { text: string }[] }).content[0]!.text;
     };
     return { session, reached, asked, use };

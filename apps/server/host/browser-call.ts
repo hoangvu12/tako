@@ -6,9 +6,10 @@ import { BROWSER_UPLOAD_TOOL } from "../browser-runtime.ts";
 import { BrowserUploadRefusal, eachUploadable, uploadableFiles } from "../browser-upload.ts";
 import { BROWSER_GUIDE_TOOL, browserGuide } from "../browser/guide.ts";
 import { ACTION_KINDS } from "../../../packages/shared/action-kinds.ts";
-import { knownCall, type ToolCall } from "../browser/control-step.ts";
+import { controlAnswer, knownCall, type ToolCall } from "../browser/control-step.ts";
 import { withPasskeyNotice } from "../browser/passkey-notice.ts";
 import type { UploadInDevice } from "../browser/open-browser/device-uploads.ts";
+import { surelyDidNothing } from "../browser/step-answer.ts";
 import { browserPages, type BrowserStep, type CallBrowserTool } from "../browser/step-kind.ts";
 import { BATCH_TOOL } from "../browser/tools.ts";
 import type { ToolResult } from "../computers/code-mode/script-tool.ts";
@@ -43,6 +44,8 @@ export interface BrowserCallDeps<Turn extends BrowserTurn> extends BrowserHost {
   withSecrets(turn: Turn, frame: BrowserFrame): Promise<BrowserFrame>;
   requireActive(turn: Turn): void;
   modeOf(turn: Turn): TurnMode;
+  nobodyWatches(turn: Turn): boolean;
+  pressed(turn: Turn, step: BrowserStep, isSure: boolean): void;
   stopped(turn: Turn, sorted: BrowserStep, call: ToolCall, signal: AbortSignal): Promise<string | null>;
   onVirtualComputer(turn: Turn): boolean;
   wakeOrSayWhyNot(turn: Turn, signal: AbortSignal): Promise<string | null>;
@@ -64,7 +67,7 @@ export interface BrowserCallDeps<Turn extends BrowserTurn> extends BrowserHost {
 
 export function createBrowserCall<Turn extends BrowserTurn>({
   cfg, store, browserToolCall, browserIntegration, currentBrowserSession, uploadPaths, browserSeats, browserChat, browserLoops,
-  withSecrets, requireActive, modeOf, stopped, onVirtualComputer, wakeOrSayWhyNot, computerCallGate, computerResource, botComputerControlSnapshot, claimTurnResource, noteVpsTurnActivity, liveTurn,
+  withSecrets, requireActive, modeOf, stopped, nobodyWatches, pressed, onVirtualComputer, wakeOrSayWhyNot, computerCallGate, computerResource, botComputerControlSnapshot, claimTurnResource, noteVpsTurnActivity, liveTurn,
   device, uploadToDevice, computerOfBrowser, whyNoBrowser, messageFileRootsForThread, attachmentNameInThread, lockedThread, factLines,
 }: BrowserCallDeps<Turn>) {
   const refused = (text: string): ToolResult => ({ content: [{ type: "text", text }], isError: true });
@@ -89,22 +92,23 @@ export function createBrowserCall<Turn extends BrowserTurn>({
     return { files: uploads };
   }
 
-  async function whyStopped(turn: Turn, session: string, asked: ToolCall, callBrowserTool: CallBrowserTool, signal: AbortSignal): Promise<string | null> {
+  async function whyStopped(turn: Turn, session: string, asked: ToolCall, callBrowserTool: CallBrowserTool, signal: AbortSignal, letThrough: (step: BrowserStep) => void): Promise<string | null> {
     const mode = modeOf(turn);
     if (mode === "full") return null;
-    const sorted = await browserPages.sort(session, asked.name, asked.args, callBrowserTool, asked.control);
+    const sorted = await browserPages.sort(session, asked.name, asked.args, callBrowserTool, asked.control, nobodyWatches(turn));
     requireActive(turn);
     if (mode === "read-only") return stopped(turn, sorted, asked, signal);
     if (ACTION_KINDS[sorted.kind].asks === "never") return null;
     if (sorted.purchases > 1) return ONE_PURCHASE_A_CALL;
-    const why = await purchaseGate.askBeyondYes(session, sorted, (step) => stopped(turn, step, asked, signal));
+    const why = await purchaseGate.askBeyondYes(turn.threadId, sorted, (step) => stopped(turn, step, asked, signal));
     requireActive(turn);
+    if (why === null && nobodyWatches(turn)) letThrough(sorted);
     return why;
   }
 
-  async function onDevice(turn: Turn, target: ComputerTarget, asked: ToolCall, { name, args }: Pick<ToolCall, "name" | "args">, signal: AbortSignal): Promise<ToolResult> {
+  async function onDevice(turn: Turn, target: ComputerTarget, asked: ToolCall, { name, args }: Pick<ToolCall, "name" | "args">, signal: AbortSignal, letThrough: (step: BrowserStep) => void): Promise<ToolResult> {
     const session = turn.browserSession!;
-    const why = await whyStopped(turn, session, asked, (tool, given) => target.call(tool, given, signal), signal);
+    const why = await whyStopped(turn, session, asked, (tool, given) => target.call(tool, given, signal), signal, letThrough);
     if (why) return refused(why);
     let sent = args;
     if (name === BROWSER_UPLOAD_TOOL) {
@@ -132,7 +136,7 @@ export function createBrowserCall<Turn extends BrowserTurn>({
       : uploadPaths(allowed(askedUploads(turn, files)));
   }
 
-  async function atHome(turn: Turn, bot: BotRecord, frame: { method: "tools/list" | "tools/call"; params: BrowserFrame["params"] }, asked: ToolCall, signal: AbortSignal): Promise<unknown> {
+  async function atHome(turn: Turn, bot: BotRecord, frame: { method: "tools/list" | "tools/call"; params: BrowserFrame["params"] }, asked: ToolCall, signal: AbortSignal, letThrough: (step: BrowserStep) => void): Promise<unknown> {
     if (frame.method === "tools/call" && turn.browserSession) {
       const waits = await browserSeats.take(turn, turn.browserSession, signal); requireActive(turn);
       if (waits) return refused(waits);
@@ -163,7 +167,7 @@ export function createBrowserCall<Turn extends BrowserTurn>({
     const context = stepContext(bot, turn, () => liveTurn(turn.threadId));
     if (calls) {
       const look: CallBrowserTool = (tool, given) => browserToolCall(browser.session, browser.spec, "tools/call", { name: tool, arguments: given }, requireAccess, { ...context, record: false });
-      const why = await whyStopped(turn, browser.session, asked, look, signal);
+      const why = await whyStopped(turn, browser.session, asked, look, signal, letThrough);
       if (why) return refused(why);
     }
     let params = frame.params;
@@ -201,10 +205,13 @@ export function createBrowserCall<Turn extends BrowserTurn>({
     }
     const asked = knownCall(name, frame.params?.arguments ?? {});
     let result: unknown;
+    const steps: BrowserStep[] = [], letThrough = (step: BrowserStep): void => { steps.push(step); };
     try {
-      result = computer ? await onDevice(internalCapability, computer, asked, { name, args }, signal) : await atHome(internalCapability, bot, { method: body.method, params: body.params }, asked, signal);
+      result = computer ? await onDevice(internalCapability, computer, asked, { name, args }, signal, letThrough) : await atHome(internalCapability, bot, { method: body.method, params: body.params }, asked, signal, letThrough);
     } finally {
-      if (internalCapability.browserSession) purchaseGate.stepEnded(internalCapability.browserSession, (result as { isError?: unknown } | undefined)?.isError !== true);
+      const { isError, content = [] } = (result ?? {}) as Partial<ToolResult>, didNothing = isError === true && content.some((part) => part.type === "text" && surelyDidNothing(part.text));
+      purchaseGate.stepEnded(internalCapability.threadId, isError !== true, didNothing);
+      if (!didNothing) for (const step of steps) pressed(internalCapability, step, result !== undefined && !isError && controlAnswer({ content }).answer?.acted?.isKnown !== false);
     }
     requireActive(internalCapability);
     if (name === "agent_browser_screenshot" || name === BATCH_TOOL) browserChat.screenshot(internalCapability.threadId, internalCapability.generation, result);

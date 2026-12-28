@@ -42,6 +42,13 @@ export interface PassAsked {
   threadId: string;
 }
 
+export interface StartedPurchase {
+  at: number;
+  rule: string;
+  what: string;
+  isUnclear?: true;
+}
+
 export interface CheckInState {
   enabled: boolean;
   looksPerDay: LooksPerDay;
@@ -57,6 +64,7 @@ export interface CheckInState {
   pressed: PressedOffer[];
   passes: PassAsked[];
   itemsLookedInto: string[];
+  purchases: StartedPurchase[];
   running?: RunningLook;
   waiting?: WaitingMessage;
   looks: CheckInLook[];
@@ -79,6 +87,7 @@ const schema: z.ZodType<CheckInState, unknown> = z.object({
   pressed: z.array(z.object({ at, title: z.string(), press: z.enum(["start", "skip"]) })).default([]),
   passes: z.array(z.object({ itemId: z.string(), lookInto: z.string(), threadId: z.string() })).default([]),
   itemsLookedInto: z.array(z.string()).default([]),
+  purchases: z.array(z.object({ at, rule: z.string(), what: z.string(), isUnclear: z.literal(true).optional() })).default([]),
   running: z.object({
     look: z.custom<RunningLook["look"]>((value) => Boolean(value)),
     threadId: z.string(),
@@ -91,7 +100,7 @@ const schema: z.ZodType<CheckInState, unknown> = z.object({
   looks: z.array(z.custom<CheckInLook>((value) => Boolean(value))),
 });
 
-const EMPTY: CheckInState = { ...CHECK_IN_OFF, slotsHandledUntil: 0, reviewedUntil: 0, hasPlaceToGoOn: false, hasAskedWhatTheyDo: false, startingPointsKnown: false, seen: { since: 0, unansweredSince: {}, apps: {}, wokenPromiseKeys: [] }, sent: [], answeredAt: 0, pressed: [], passes: [], itemsLookedInto: [], looks: [] };
+const EMPTY: CheckInState = { ...CHECK_IN_OFF, slotsHandledUntil: 0, reviewedUntil: 0, hasPlaceToGoOn: false, hasAskedWhatTheyDo: false, startingPointsKnown: false, seen: { since: 0, unansweredSince: {}, apps: {}, wokenPromiseKeys: [] }, sent: [], answeredAt: 0, pressed: [], passes: [], itemsLookedInto: [], purchases: [], looks: [] };
 
 export const readCheckIn = (file: string): CheckInState => readSavedStateOrEmpty(file, schema, EMPTY);
 export const writeCheckIn = (file: string, state: CheckInState): void => writeFileAtomic(file, JSON.stringify(state), { mode: 0o600 });

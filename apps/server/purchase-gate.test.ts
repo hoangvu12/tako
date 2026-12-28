@@ -6,7 +6,7 @@ const ELEVEN_MINUTES = 11 * 60_000;
 afterEach(() => { vi.useRealTimers(); });
 
 describe("a yes to a purchase", () => {
-  it("lets the browser take one step, and is given back when that step failed", () => {
+  it("lets the conversation take one step, and is given back when that step failed", () => {
     const gate = new PurchaseGate();
     expect(gate.spend("s1")).toBe(false);
     gate.grant("s1");
@@ -17,26 +17,24 @@ describe("a yes to a purchase", () => {
     expect(gate.spend("s1")).toBe(false);
   });
 
-  it("lasts ten minutes and stays with its own browser", () => {
+  it("is not given back when nobody watches and the step ran, but is when it was stopped before it ran", async () => {
+    const gate = new PurchaseGate();
+    gate.grant("s1", { mayTryOnce: true });
+    await gate.askBeyondYes("s1", { kind: "buy", besidesBuying: { kind: "browser-commit" } }, async () => "Not now.");
+    expect(gate.spend("s1")).toBe(true);
+    gate.stepEnded("s1", false, true);
+    expect(gate.spend("s1")).toBe(true);
+    gate.stepEnded("s1", false);
+    expect(gate.spend("s1")).toBe(false);
+  });
+
+  it("lasts ten minutes and stays with its own conversation", () => {
     vi.useFakeTimers();
     const gate = new PurchaseGate();
     gate.grant("s1");
     expect(gate.spend("s2")).toBe(false);
     vi.advanceTimersByTime(ELEVEN_MINUTES);
     expect(gate.spend("s1")).toBe(false);
-  });
-
-  it("covers one purchase, whether the conversation or its browser buys first", () => {
-    const gate = new PurchaseGate();
-    for (const [first, other] of [["chat", "browser"], ["browser", "chat"]] as const) {
-      gate.grant("chat", "browser");
-      expect(gate.spend(first)).toBe(true);
-      expect(gate.spend(other)).toBe(false);
-      gate.stepEnded(first, false);
-      expect(gate.spend(other)).toBe(true);
-      gate.stepEnded(other, true);
-      expect([gate.spend(first), gate.spend(other)]).toEqual([false, false]);
-    }
   });
 });
 

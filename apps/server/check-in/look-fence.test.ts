@@ -12,7 +12,7 @@ function world(part: CheckInPart) {
   const looks = createLookNotes(), answered: string[] = [];
   let notes: LookNotes | undefined;
   looks.open("helper", [], (next) => { notes = next; });
-  looks.goOnWithMainBot("helper", "main-bot");
+  looks.goOnWithMainBot("helper", "main-bot", false);
   const engine: Pick<ProviderAdapter, "respondToRequest" | "interruptTurn"> = {
     respondToRequest: async (_threadId, _requestId, { behavior }) => { answered.push(behavior); return behavior === "allow" ? "allowed-once" : "rejected"; },
     interruptTurn: async () => {},

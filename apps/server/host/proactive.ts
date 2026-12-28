@@ -4,7 +4,7 @@ import type { RuntimeEvent } from "../../../packages/shared/runtime-events.ts";
 import type { ConnectedReads, ReadSession } from "../connected-reads.ts";
 import type { DecisionRow } from "../decision-log.ts";
 import type { ProviderAdapter } from "../contracts.ts";
-import { createLookFence, LOOK_PARTS, LOOK_TOOLS } from "../check-in/look-fence.ts";
+import { createLookFence, LOOK_PARTS, LOOK_PARTS_WITH_BROWSER, LOOK_TOOLS, LOOK_TOOLS_WITH_BROWSER } from "../check-in/look-fence.ts";
 import { createLookNotes } from "../check-in/look-notes.ts";
 import { createReadAndDraft, READ_AND_DRAFT_PARTS, READ_AND_DRAFT_TOOLS } from "../read-and-draft.ts";
 import type { RoutineManager, RoutineRun } from "../routines.ts";
@@ -82,12 +82,13 @@ export function createProactive(deps: ProactiveDeps) {
     refusesOwnStep: look.refusesOwnStep,
     actsUnderRules: (threadId: string): boolean => looks.partOf(threadId) === "main-bot",
     appCallDone: look.appCallDone,
+    pressed: look.pressed,
     emailDone: look.emailDone,
     refusedEmail: look.refusedEmail,
     noteAnsweredLookRoute: look.noteAnsweredRoute,
     noteStep: look.noteStep,
-    tools: (threadId: string): ReadonlySet<string> => (looks.isLookThread(threadId) ? LOOK_TOOLS : READ_AND_DRAFT_TOOLS),
-    parts: (threadId: string): ReadonlySet<string> => (looks.isLookThread(threadId) ? LOOK_PARTS : READ_AND_DRAFT_PARTS),
+    tools: (threadId: string): ReadonlySet<string> => (looks.isLookThread(threadId) ? (looks.mayBrowse(threadId) ? LOOK_TOOLS_WITH_BROWSER : LOOK_TOOLS) : READ_AND_DRAFT_TOOLS),
+    parts: (threadId: string): ReadonlySet<string> => (looks.isLookThread(threadId) ? (looks.mayBrowse(threadId) ? LOOK_PARTS_WITH_BROWSER : LOOK_PARTS) : READ_AND_DRAFT_PARTS),
   };
   return { checks, fence, looks, prefs, toDo, promptBlock, reads, ownerReads };
 }

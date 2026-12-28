@@ -25,7 +25,7 @@ const addOnce = <Item>(list: Item[], item: Item): void => {
 };
 
 export function createLookNotes() {
-  const threads = new Map<string, { look: OpenLook; part: CheckInPart }>();
+  const threads = new Map<string, { look: OpenLook; part: CheckInPart; mayBrowse?: boolean }>();
   const note = (threadId: string, change: (look: OpenLook) => void): void => {
     const look = threads.get(threadId)?.look;
     if (!look) return;
@@ -36,11 +36,12 @@ export function createLookNotes() {
     open(threadId: string, read: CheckInRead[], changed: OpenLook["changed"]): void {
       threads.set(threadId, { part: "helper", look: { read: [...read], refused: [], did: [], endedTurns: [], runningTurn: null, changed } });
     },
-    goOnWithMainBot(helperThreadId: string, threadId: string): void {
-      threads.set(threadId, { part: "main-bot", look: threads.get(helperThreadId)!.look });
+    goOnWithMainBot(helperThreadId: string, threadId: string, mayBrowse: boolean): void {
+      threads.set(threadId, { part: "main-bot", mayBrowse, look: threads.get(helperThreadId)!.look });
     },
     isLookThread: (threadId: string): boolean => threads.has(threadId),
     partOf: (threadId: string): CheckInPart | undefined => threads.get(threadId)?.part,
+    mayBrowse: (threadId: string): boolean => threads.get(threadId)?.mayBrowse === true,
     didRead(threadId: string, what: CheckInRead): void {
       note(threadId, (look) => addOnce(look.read, what));
     },

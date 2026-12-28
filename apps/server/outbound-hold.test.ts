@@ -220,19 +220,19 @@ describe("the mode the person picked", () => {
 
   it("a purchase is confirmed at once at Full access, waits on its card at Supervised, and a Read-only bot is refused in words", async () => {
     const full = setup(bot());
-    await expect(full.hold.confirmPurchase({ bot: bot(), threadId: "t1", browserSession: "s1", summary, mode: "full", active: () => true, decide: asksThem })).resolves.toEqual({ ok: true });
+    await expect(full.hold.confirmPurchase({ bot: bot(), threadId: "t1", summary, mode: "full", active: () => true, decide: asksThem })).resolves.toEqual({ ok: true });
     await expect(full.hold.hold({ ...full.input, tool: "SHOPIFY_CREATE_ORDER", calls: order, mode: "full", active: () => true })).resolves.toEqual({ ok: true, notAskedBecause: "full-access" });
     expect(full.appended).toEqual([]);
 
     const supervised = setup(bot());
-    const waiting = supervised.hold.confirmPurchase({ bot: bot(), threadId: "t1", browserSession: "s1", summary, mode: "supervised", active: () => true, decide: asksThem });
+    const waiting = supervised.hold.confirmPurchase({ bot: bot(), threadId: "t1", summary, mode: "supervised", active: () => true, decide: asksThem });
     await cardShown(supervised);
     expect(supervised.appended[0]?.message.card).toMatchObject({ title: "Confirm purchase", purchase: summary });
     supervised.outboundRequests.resolve({ threadId: "t1", requestId: supervised.appended[0]!.message.card!.requestId as string, behavior: "allow" });
     await expect(waiting).resolves.toMatchObject({ ok: true });
 
     const readOnly = setup(bot());
-    await expect(readOnly.hold.confirmPurchase({ bot: bot(), threadId: "t1", browserSession: "s1", summary, mode: "read-only", active: () => true, decide: asksThem })).resolves.toEqual({ ok: false, text: READ_ONLY_STEP });
+    await expect(readOnly.hold.confirmPurchase({ bot: bot(), threadId: "t1", summary, mode: "read-only", active: () => true, decide: asksThem })).resolves.toEqual({ ok: false, text: READ_ONLY_STEP });
     await expect(readOnly.hold.hold({ ...readOnly.input, tool: "SHOPIFY_CREATE_ORDER", calls: order, mode: "read-only", active: () => true })).resolves.toEqual({ ok: false, text: READ_ONLY_STEP });
     expect(readOnly.appended).toEqual([]);
   });
@@ -257,7 +257,7 @@ describe("purchases and emails on their own cards", () => {
     const held = setup(bot());
     const order = [{ slug: "SHOPIFY_CREATE_ORDER", arguments: { line_items: [{ title: "Mug", quantity: 2 }] } }];
     const summary = { merchant: "Acme", items: [{ name: "Mug", quantity: 2, price: "$9.00" }], total: "$23.00" };
-    const confirming = held.hold.confirmPurchase({ bot: bot(), threadId: "t1", browserSession: "s1", summary, mode: "auto", active: () => true, decide: asksThem });
+    const confirming = held.hold.confirmPurchase({ bot: bot(), threadId: "t1", summary, mode: "auto", active: () => true, decide: asksThem });
     await cardShown(held);
     expect(held.appended[0]?.message.card).toMatchObject({ title: "Confirm purchase", options: ["Confirm purchase", "Cancel"], purchase: summary });
     held.outboundRequests.resolve({ threadId: "t1", requestId: requestOf(held), behavior: "allow" });
@@ -274,12 +274,12 @@ describe("purchases and emails on their own cards", () => {
     const held = setup(bot());
     const order = [{ slug: "STRIPE_CREATE_PAYMENT_INTENT", arguments: { amount: 500 } }];
     const summary = { merchant: "Acme", items: [{ name: "Mug", quantity: 1 }], total: "$5.00" };
-    const cancelled = held.hold.confirmPurchase({ bot: bot(), threadId: "t1", browserSession: "s1", summary, mode: "auto", active: () => true, decide: asksThem });
+    const cancelled = held.hold.confirmPurchase({ bot: bot(), threadId: "t1", summary, mode: "auto", active: () => true, decide: asksThem });
     await cardShown(held);
     held.outboundRequests.resolve({ threadId: "t1", requestId: requestOf(held), behavior: "deny" });
     await expect(cancelled).resolves.toMatchObject({ ok: false });
     await expect(held.hold.hold({ ...held.input, tool: order[0]!.slug, calls: order, active: () => true })).resolves.toEqual({ ok: false, text: ASKS_TO_CONFIRM });
-    const confirmed = held.hold.confirmPurchase({ bot: bot(), threadId: "t1", browserSession: "s1", summary, mode: "auto", active: () => true, decide: asksThem });
+    const confirmed = held.hold.confirmPurchase({ bot: bot(), threadId: "t1", summary, mode: "auto", active: () => true, decide: asksThem });
     await cardShown(held);
     held.outboundRequests.resolve({ threadId: "t1", requestId: requestOf(held), behavior: "allow" });
     await confirmed;
@@ -410,7 +410,7 @@ describe("purchases and emails on their own cards", () => {
   it("confirm_purchase waits on its summary card", async () => {
     const held = setup(bot());
     const summary = { merchant: "Acme", items: [{ name: "Kettle", quantity: 1, price: "$40.00" }], total: "$45.00", shipping: "$5.00", paymentMethod: "Visa •••• 4242", address: "1 Main St" };
-    const pending = held.hold.confirmPurchase({ bot: bot(), threadId: "t1", browserSession: "s1", summary, mode: "auto", active: () => true, decide: asksThem });
+    const pending = held.hold.confirmPurchase({ bot: bot(), threadId: "t1", summary, mode: "auto", active: () => true, decide: asksThem });
     await cardShown(held);
     expect(held.appended[0]?.message.card).toMatchObject({ title: "Confirm purchase", purchase: summary, tool: "confirm_purchase" });
     held.outboundRequests.resolve({ threadId: "t1", requestId: requestOf(held), behavior: "allow" });
@@ -423,7 +423,7 @@ describe("purchases and emails on their own cards", () => {
     [{ outcome: "go", underRule: "Ordering from Acme up to $50" }, { underRule: "Ordering from Acme up to $50" }],
   ] as const)("an order allowed without asking (%j) leaves one answered line and lets one buying call through", async (decided, because) => {
     const held = setup(bot()), summary = { merchant: "Acme", items: [{ name: "Kettle", quantity: 1 }], total: "$45.00" };
-    await expect(held.hold.confirmPurchase({ bot: bot(), threadId: "t1", browserSession: "s1", summary, mode: "auto", active: () => true, decide: async () => decided })).resolves.toEqual({ ok: true });
+    await expect(held.hold.confirmPurchase({ bot: bot(), threadId: "t1", summary, mode: "auto", active: () => true, decide: async () => decided })).resolves.toEqual({ ok: true });
     expect(held.appended.map(({ message }) => message.card)).toMatchObject([{ purchase: summary, answered: "allow", autoApplied: true, ...because }]);
     expect(held.notified).toEqual([]);
     const buy = { ...held.input, tool: "SHOPIFY_CREATE_ORDER", calls: [{ slug: "SHOPIFY_CREATE_ORDER", arguments: {} }], active: () => true };
@@ -432,7 +432,7 @@ describe("purchases and emails on their own cards", () => {
   });
 
   it("an order that is refused, or whose work has ended, buys nothing and shows no card", async () => {
-    const held = setup(bot()), order = { bot: bot(), threadId: "t1", browserSession: "s1", summary: { merchant: "Acme", items: [{ name: "Kettle", quantity: 1 }], total: "$45.00" }, mode: "auto" as const };
+    const held = setup(bot()), order = { bot: bot(), threadId: "t1", summary: { merchant: "Acme", items: [{ name: "Kettle", quantity: 1 }], total: "$45.00" }, mode: "auto" as const };
     await expect(held.hold.confirmPurchase({ ...order, active: () => true, decide: async () => ({ outcome: "refused", text: "You said no." }) })).resolves.toEqual({ ok: false, text: "You said no." });
     await expect(held.hold.confirmPurchase({ ...order, active: () => false, decide: async () => ({ outcome: "go" }) })).resolves.toMatchObject({ ok: false });
     expect(held.appended).toEqual([]);

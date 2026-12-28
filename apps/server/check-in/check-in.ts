@@ -16,6 +16,8 @@ import { noteOf, type HelperNotes } from "./helper-notes.ts";
 import { helperPrompt, type CatchUp } from "./helper-prompt.ts";
 import type { AllLookNotes } from "./look-notes.ts";
 import type { News } from "./news.ts";
+import type { PurchasesBeforehand } from "../permissions/decide.ts";
+import { localTime, orderInWords } from "./look-text.ts";
 import { reportPrompt, WHY_LATER, type MessagesLeft } from "./report-prompt.ts";
 import { readCheckIn, writeCheckIn, type CheckInState, type PassAsked, type PressedOffer, type RunningLook } from "./state.ts";
 
@@ -23,6 +25,8 @@ const PRESSES_KEPT_MS = 14 * 24 * 60 * 60_000;
 const NOTES_IN_PROMPT = 600;
 const QUIET_CHAT_MS = 5 * 60_000;
 const CATCH_UP_MS = 28 * 24 * 60 * 60_000;
+const PURCHASES_KEPT_MS = 90 * 24 * 60 * 60_000;
+const UNCLEAR_PURCHASE_MS = 14 * 24 * 60 * 60_000;
 const REVIEWED_AT_MOST_MS = 36 * 60 * 60_000;
 
 interface Reason {
@@ -193,6 +197,7 @@ export function createCheckIn(deps: CheckInDeps) {
     const counts = outcome.kind !== "failed" && state.enabled;
     const hasPlaceToGoOn = look.kind === "review" || look.kind === "follow-up" ? state.hasPlaceToGoOn : Boolean(handIn?.note.goOn) && !isOnlyGoingOn;
     if (handIn) deps.helperNotes.add(noteOf(look, handIn, wasCut));
+    if (wasCut || look.did?.some((one) => one.kind === "acted" && one.isUnsure)) save({ purchases: state.purchases.map((one) => (one.at >= look.at ? { ...one, isUnclear: true } : one)) });
     write({ ...look, outcome }, counts ? { seen, hasPlaceToGoOn } : {});
     if (store.taskByThread(look.botId, threadId)) store.deleteTask(look.botId, threadId);
   }
@@ -204,6 +209,18 @@ export function createCheckIn(deps: CheckInDeps) {
     deps.forgetCutTurn(cut.threadId, error);
     end(cut, { kind: "failed", error });
   }
+
+  const startedPurchases = (): string[] => state.purchases.map(({ at, what, isUnclear }) => `${localTime(at, deps.timeZone())}, ${what}${isUnclear ? " (not clear whether it went through)" : ""}`);
+
+  const purchases: PurchasesBeforehand = {
+    started: () => startedPurchases().map((one) => `${one} (now it is ${localTime(now(), deps.timeZone())})`),
+    isUsedUp: (rule) => state.running?.look.kind === "review" || state.purchases.some((one) => one.rule === rule
+      && (day(one.at) === day(now()) || (one.isUnclear && now() - one.at <= UNCLEAR_PURCHASE_MS) || deps.toDo.shown().some(({ allowedRules }) => allowedRules?.includes(rule)))),
+    start(rule, step) {
+      const at = now();
+      save({ purchases: [...state.purchases.filter((one) => at - one.at <= PURCHASES_KEPT_MS), { at, rule, what: orderInWords(step) }] });
+    },
+  };
 
   const openHiddenThread = (bot: BotRecord): string =>
     store.createTask(bot.id, serverLine(deps.language(mainThreadOf(bot)), "server.checkIn.title"), false, undefined, undefined, undefined, undefined, false, true)!.threadId;
@@ -239,11 +256,12 @@ export function createCheckIn(deps: CheckInDeps) {
 
   function mainBotTurn(bot: BotRecord, helperThreadId: string, report: string): Promise<string | undefined> {
     const threadId = openHiddenThread(bot), at = now();
-    looks.goOnWithMainBot(helperThreadId, threadId);
+    const neverAskRules = deps.neverAskRules(bot);
+    looks.goOnWithMainBot(helperThreadId, threadId, neverAskRules.length > 0 && state.running!.look.kind !== "review");
     save({ running: { ...state.running!, threadId } });
     store.deleteTask(bot.id, helperThreadId);
     return hiddenTurn(bot, threadId, reportPrompt({
-      at, timeZone: deps.timeZone(), report, messagesLeft: messagesLeft(at), ...(goesOutAt(at) === at ? {} : { quietUntil: goesOutAt(at) }), stillWaiting: state.waiting?.message.text, looksNewestFirst: state.looks, wishes: deps.wishes(), openToDos: openToDos(), neverAskRules: deps.neverAskRules(bot), hasMemory: bot.memoryEnabled !== false,
+      at, timeZone: deps.timeZone(), report, messagesLeft: messagesLeft(at), ...(goesOutAt(at) === at ? {} : { quietUntil: goesOutAt(at) }), stillWaiting: state.waiting?.message.text, looksNewestFirst: state.looks, wishes: deps.wishes(), openToDos: openToDos(), neverAskRules, startedPurchases: startedPurchases(), hasMemory: bot.memoryEnabled !== false,
     }));
   }
 
@@ -324,6 +342,7 @@ export function createCheckIn(deps: CheckInDeps) {
 
   return {
     status,
+    purchases,
     view: (): Omit<CheckInView, "tellMe"> => ({ status: status(), looks: state.looks, running: runningNow(), weekUsd: weekCost(state.looks, now()) }),
 
     change({ enabled, looksPerDay }: CheckInChange): CheckInStatus {

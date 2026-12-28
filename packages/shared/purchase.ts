@@ -111,8 +111,8 @@ export function isPurchaseTool(slug: string): boolean {
 }
 
 const BUYS_ANYWHERE = new RegExp(`${wholeWords(
-  "place (?:your |my |an )?order|buy now|buy it now|buy|complete (?:order|purchase|checkout|payment|booking)|confirm (?:and pay|order|purchase|payment|booking)|submit (?:order|payment)|order now|checkout now|book now|reserve now|send money|send payment|purchase",
-  "comprar(?: ahora)?|realizar (?:el )?pedido|finalizar (?:la )?(?:compra|pedido)|confirmar (?:la |el )?(?:compra|pedido|pago)|jetzt kaufen|kaufen|zahlungspflichtig bestellen|passer (?:la |ma )?commande|acheter|acheter maintenant",
+  "place (?:your |my |an )?order|buy now|buy it now|buy|(?:complete|finish|finali[sz]e) (?:your |my |the )?(?:order|purchase|checkout|payment|booking)|confirm (?:and pay|order|purchase|payment|booking)|submit (?:order|payment)|order now|checkout now|book now|reserve now|send money|send payment|purchase",
+  "comprar(?: ahora)?|realizar (?:el )?pedido|finalizar (?:la )?(?:compra|pedido)|confirmar (?:la |el )?(?:compra|pedido|pago)|jetzt (?:kaufen|bestellen|bezahlen)|kaufen|zahlungspflichtig bestellen|bestellung (?:aufgeben|abschließen|abschicken)|passer (?:la |ma )?commande|acheter|acheter maintenant",
   "acquista(?: ora)?|compra(?: ora)?|ordina ora|conferma (?:l['’])?ordine|effettua (?:l['’])?ordine|comprar agora|finalizar (?:a )?compra|finalizar pedido|fazer pedido|confirmar pedido|kup(?: teraz)?|kupuję|zamawiam|złóż zamówienie|zamawiam i płacę|satın al|hemen al|sipariş ver|siparişi (?:tamamla|onayla)",
   "đặt hàng|mua ngay|mua|đặt mua|купить(?: сейчас)?|оформить заказ|подтвердить заказ|заказать|купити(?: зараз)?|оформити замовлення|підтвердити замовлення|замовити",
 )}|注文を確定|注文する|購入(?!履歴)|下单|下單|(?:购买|購買)(?![记記紀][录錄])|提交订单|提交訂單|送出訂單|주문하기|구매(?! ?내역)|ऑर्डर करें|खरीदें`, "iu");
@@ -126,7 +126,7 @@ const BUYS_AT_A_CHECKOUT = new RegExp(`${wholeWords(
 const NOT_YET = /\b(?:add to (?:cart|bag|basket)|go to (?:cart|checkout)|proceed to checkout|continue shopping|order by|sort order|view (?:cart|order)|continue to (?:shipping|payment)|save (?:card|address)|apply|purchase (?:history|details|protection)|order (?:history|details|status|summary|number)|buy (?:it )?again|subscribe to (?:our |the )?newsletter|pay (?:bills|in \d+(?: payments)?|later))\b/giu;
 
 /** A page that is the last steps of a purchase, by its address or title. */
-export const CHECKOUT_PAGE = /(?:checkout|\/buy\/|\/payment|\/pay\b|\/order[-_/]?review|place[-_]?order|\/purchase|\/billing|\/subscribe|\/booking|\/reserve|\/cart\/confirm|spc\b|gp\/buy)/iu;
+export const CHECKOUT_PAGE = /(?:checkout|\/buy\/|\/payment|\/pay\b|\/order[-_/]?review|place[-_]?order|\/purchase|\/billing|\/subscribe|\/booking|\/reserve|\/cart\/confirm|\/kasse\b|spc\b|gp\/buy)/iu;
 
 const PAYS_AMOUNT = /\b(?:pay(?: now| securely)?|pagar|payer) +(?:[a-z]{0,3} ?[$€£₹¥] ?\d|(?:usd|eur|gbp|inr|jpy) ?\d|\d[\d.,]* ?(?:[$€£₹¥]|(?:usd|eur|gbp|inr|jpy)\b))|\d ?(?:€|eur) bezahlen\b/iu;
 

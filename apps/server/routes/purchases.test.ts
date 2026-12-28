@@ -39,7 +39,7 @@ function ask(mode: TurnMode, body: unknown = { summary }, script?: ScriptRun, re
   const route = createPurchaseRoutes({ hold, bot: () => ({ id: "b1", name: "Scout", color: "green" }) as never, mode: () => mode, decide: asksThem, refusedBeforeInSchedule: async () => refused });
   const sent: Array<{ status: number; body: Record<string, unknown> }> = [];
   const json = ((_res: ServerResponse, status: number, payload: Record<string, unknown>) => { sent.push({ status, body: payload }); }) as never;
-  const done = route({ method: "POST", path: CONFIRM_PURCHASE_PATH, res: {} as ServerResponse, json, botId: "b1", threadId: "t1", readBody: async () => body, browserSession: "route-s2", script });
+  const done = route({ method: "POST", path: CONFIRM_PURCHASE_PATH, res: {} as ServerResponse, json, botId: "b1", threadId: "t1", readBody: async () => body, script });
   return { done, sent, cards, answer: (behavior: "allow" | "deny") => outboundRequests.resolve({ threadId: "t1", requestId: cards[0]!.requestId!, behavior }) };
 }
 
@@ -49,7 +49,7 @@ describe("confirm_purchase in each mode", () => {
     await done;
     expect(sent).toEqual([{ status: 200, body: { text: expect.stringMatching(/^This purchase is confirmed/) } }]);
     expect(cards).toEqual([]);
-    expect(purchaseGate.spend("route-s2")).toBe(true);
+    expect(purchaseGate.spend("t1")).toBe(true);
   });
 
   it("waits on the person's card at Supervised", async () => {
@@ -57,11 +57,11 @@ describe("confirm_purchase in each mode", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(sent).toEqual([]);
     expect(cards).toMatchObject([{ title: "Confirm purchase" }]);
-    expect(purchaseGate.spend("route-s2")).toBe(false);
+    expect(purchaseGate.spend("t1")).toBe(false);
     answer("allow");
     await done;
     expect(sent).toEqual([{ status: 200, body: { text: expect.stringMatching(/^The person confirmed this purchase/) } }]);
-    expect(purchaseGate.spend("route-s2")).toBe(true);
+    expect(purchaseGate.spend("t1")).toBe(true);
   });
 
   it("is refused in words for a Read-only bot, with no card", async () => {
@@ -69,7 +69,7 @@ describe("confirm_purchase in each mode", () => {
     await done;
     expect(sent).toEqual([{ status: 409, body: { error: READ_ONLY_STEP } }]);
     expect(cards).toEqual([]);
-    expect(purchaseGate.spend("route-s2")).toBe(false);
+    expect(purchaseGate.spend("t1")).toBe(false);
   });
 });
 
@@ -80,7 +80,7 @@ describe("confirm_purchase in a script a schedule runs by itself", () => {
     const { done, sent } = ask("full", undefined, scheduled());
     await done;
     expect(sent).toMatchObject([{ status: 200 }]);
-    expect(purchaseGate.spend("route-s2")).toBe(true);
+    expect(purchaseGate.spend("t1")).toBe(true);
   });
 
   it.each<TurnMode>(["auto", "supervised"])("stops at %s with no card and no purchase", async (mode) => {
@@ -88,7 +88,7 @@ describe("confirm_purchase in a script a schedule runs by itself", () => {
     await done;
     expect(sent).toEqual([{ status: 409, body: { error: expect.stringContaining("needs the person's yes") } }]);
     expect(cards).toEqual([]);
-    expect(purchaseGate.spend("route-s2")).toBe(false);
+    expect(purchaseGate.spend("t1")).toBe(false);
   });
 });
 
@@ -106,14 +106,14 @@ describe("confirm_purchase", () => {
     answer("deny");
     await done;
     expect(sent[0]).toMatchObject({ status: 409 });
-    expect(purchaseGate.spend("route-s2")).toBe(false);
+    expect(purchaseGate.spend("t1")).toBe(false);
   });
 
   it("still waits for the person's tap when the call asks to buy without asking", async () => {
     const { done, sent, cards, answer } = ask("supervised", { summary, without_asking: true, quote: "just buy it, no need to ask me first" });
     await vi.waitFor(() => expect(cards).toHaveLength(1));
     expect(sent).toEqual([]);
-    expect(purchaseGate.spend("route-s2")).toBe(false);
+    expect(purchaseGate.spend("t1")).toBe(false);
     answer("deny");
     await done;
   });

@@ -3,6 +3,7 @@ import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 
 import { localTime } from "./check-in/clock.ts";
 import { HOLD, HOUR, own, startCheckInWorld, tell, type CheckInWorld } from "./testing/check-in-world.ts";
+import { savedMode } from "./testing/permission-mode.ts";
 
 let world: CheckInWorld;
 beforeAll(async () => {
@@ -58,13 +59,17 @@ it("looks in quiet hours too, ends at once with a message that waits, also an ur
   expect((await world.view()).looks.map(({ outcome }) => outcome).slice(0, 2)).toEqual([{ kind: "told", about: "Wood is cheaper" }, { kind: "quiet" }]);
 }, 150_000);
 
-it("looks back at the day at night and writes to nobody", async () => {
+it("looks back at the day at night, writes to nobody and buys nothing", async () => {
   await world.api("PATCH", "/api/check-in", { looksPerDay: 1 });
-  world.inALook({ report: "They skip every job about news.", mainBot: [tell("Good night.", "Good night", { urgent: true })] });
+  const rule = "Green tea at the Corner Shop, up to 20 euros in total";
+  await world.api("PATCH", "/api/config", { permissions: { ...savedMode("auto"), rules: { askFirst: [], neverAsk: [rule] } } });
+  writeFileSync(world.reviews, JSON.stringify({ neverAskRules: JSON.stringify({ decision: "allow", why: "It fits.", rule: null, matchedRule: rule }) }));
+  world.inALook({ report: "They skip every job about news.", mainBot: [tell("Good night.", "Good night", { urgent: true }), own("confirm_purchase", { summary: { merchant: "Corner Shop", total: "12 EUR", items: [{ name: "Green tea", quantity: 1 }] } })] });
   const review = await world.nextLook(nightHasCome);
   expect(review).toMatchObject({ kind: "review", outcome: { kind: "quiet" }, wokeBy: expect.arrayContaining([expect.objectContaining({ kind: "chat", botId: world.planner.id })]) });
   expect(world.promptsTo("the helper's part").at(-1)).toContain("You look back at the day");
   expect(await world.said()).not.toContain("Good night.");
+  expect(review.refused).toEqual([{ app: "Corner Shop", action: "Purchase" }]);
 }, 90_000);
 
 it("looks when the time to check an item again has come, between its usual hours", async () => {
