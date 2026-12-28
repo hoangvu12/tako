@@ -33,8 +33,12 @@ export const X_MESSAGES = {
   accountNotFound: (handle: string) => `No X account named @${handle}.`,
   allDown: (openOnX: string) => `X search isn't answering right now. Open it on X: ${openOnX}`,
   fromMirror: (site: string) => `Read from ${site}, a public mirror of X, not from X itself.`,
-  searchIsBehind: "Its search misses many posts and can be hours or days behind, so finding nothing proves nothing.",
+  searchIsBehind: "Its search misses many posts and can be hours or days behind.",
+  newestFound: (createdAt: string) => `The newest post found is from ${createdAt.slice(0, 16).replace("T", " ")} UTC.`,
+  nothingFound: "It gave no post that fits, which does not mean that nobody posted about this.",
   leftOut: (operators: readonly string[]) => `The mirror cannot use ${operators.join(" ")}, so the search ran without that.`,
+  accountNotOnMirror: (handle: string) => `The mirror of X that was asked has no account @${handle}. It sometimes misses one that exists: check https://x.com/${handle}.`,
+  gapLeft: "There are more new posts than fit here; the older ones among them are missing.",
   repliesMissing: "The replies could not be read this time, only the post.",
   paced: "Checked less than 15 minutes ago, so nothing was read this time. Keep the same sinceId and check again later.",
 } as const;
@@ -463,7 +467,11 @@ export function createXClient(credential: ServiceCredential, options: { fetcher?
       const page = await withFallback(
         () => list(TREG_X_ENDPOINTS.replies, { url }, { limit: REPLIES_PAGE, newestFirst: false, keepReplies: true, paged: true, pages: 1 }),
         () => list(TREG_X_ENDPOINTS.repliesRouted, { tweet_id: id }, { limit: REPLIES_PAGE, newestFirst: false, keepReplies: true, paged: false, pages: 1 }),
-      );
+      ).catch((error: unknown) => {
+        if (error instanceof XResearchError && error.code !== "bad_key" && error.code !== "no_credit") return null;
+        throw error;
+      });
+      if (!page) return { post };
       return { post, replies: page.posts, moreReplies: page.more };
     },
     async profile(handle) {

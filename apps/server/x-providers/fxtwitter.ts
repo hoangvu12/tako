@@ -48,11 +48,11 @@ export function createFxTwitterProvider(options: HttpOptions = {}): XProvider {
       if (!input.replies) return { note, post };
       const listed = at(body, "replies");
       const replies = (Array.isArray(listed) ? listed : []).filter(isRow).map(toMirroredPost).filter((reply) => reply !== null);
-      if (!replies.length && post.replies !== 0) throw unavailable();
+      if (!replies.length && post.replies !== 0) return { note, post };
       return { note, post, replies, moreReplies: firstText(at(body, "cursor", "bottom")) !== undefined };
     },
     async profile(handle: string): Promise<XProfile> {
-      const user = mirrorUser(await ask(mirrorAccountUrl(handle), X_MESSAGES.accountNotFound(handle), options), handle);
+      const user = mirrorUser(await ask(mirrorAccountUrl(handle), X_MESSAGES.accountNotOnMirror(handle), options), handle);
       if (!user) throw unavailable();
       const verified = at(user, "verification", "verified");
       return {

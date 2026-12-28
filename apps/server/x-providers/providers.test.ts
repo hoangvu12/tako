@@ -82,9 +82,11 @@ describe("FxTwitter's mirror", () => {
     expect(read).toMatchObject({ moreReplies: true, note: expect.stringContaining("not from X itself") });
   });
 
-  it("fails when it leaves out replies the post has, and answers none for a post that has none", async () => {
+  it("gives the post without replies when it leaves out replies the post has, and none for a post that has none", async () => {
     const path = `2/conversation/${status.id}`;
-    await expect(mirror(path, 200, { status, replies: [] }).post!({ ...ask, replies: true }, call)).rejects.toMatchObject({ code: "unavailable" });
+    const alone = await mirror(path, 200, { status, replies: [] }).post!({ ...ask, replies: true }, call);
+    expect(alone.post.text).toBe("Harbour lights are on.");
+    expect(alone.replies).toBeUndefined();
     expect(await mirror(path, 200, { status: { ...status, replies: 0 }, replies: null }).post!({ ...ask, replies: true }, call)).toMatchObject({ replies: [], moreReplies: false });
   });
 
@@ -101,7 +103,7 @@ describe("FxTwitter's mirror", () => {
   });
 
   it("says not found on a 404, and fails on an outage or a page that is no answer", async () => {
-    await expect(mirror("quietcove", 404, {}).profile!("quietcove", call)).rejects.toMatchObject({ code: "not_found" });
+    await expect(mirror("quietcove", 404, {}).profile!("quietcove", call)).rejects.toMatchObject({ code: "not_found", message: expect.stringContaining("sometimes misses one") });
     await expect(mirror("quietcove", 500, {}).profile!("quietcove", call)).rejects.toMatchObject({ code: "unavailable" });
     await expect(mirror("quietcove", 200, "<html>busy</html>").profile!("quietcove", call)).rejects.toMatchObject({ code: "unavailable" });
   });
@@ -126,12 +128,28 @@ describe("Nitter's mirror", () => {
     });
   });
 
-  it("searches an account's posts on its own page, and names the operators it had to leave out", async () => {
-    const list = await nitter("/harrowbayferry/search?f=tweets&q=tide%20OR%20%22late%20boat%22", 200, FERRY).search!({ ...search, query: 'from:@harrowbayferry tide OR "late boat" since:2026-12-01 -filter:replies' }, call);
+  it("searches an account's posts on its own page, and names an operator it had to leave out", async () => {
+    const list = await nitter("/harrowbayferry/search?f=tweets&q=tide%20OR%20%22late%20boat%22", 200, FERRY).search!({ ...search, query: 'from:@harrowbayferry tide OR "late boat" lang:en' }, call);
     expect(list.posts.length).toBeGreaterThan(0);
-    expect(list.note).toContain("since:2026-12-01 -filter:replies");
+    expect(list.note).toContain("cannot use lang:en,");
     expect(list.note).not.toContain("from:");
-    expect((await nitter("/harrowbayferry", 200, FERRY).search!({ ...search, query: "from:harrowbayferry" }, call)).posts.length).toBeGreaterThan(0);
+    const alone = await nitter("/harrowbayferry", 200, FERRY).search!({ ...search, query: "from:harrowbayferry" }, call);
+    expect(new Set([...list.posts, ...alone.posts].map((post) => post.author))).toEqual(new Set(["@harrowbayferry"]));
+  });
+
+  it.each([
+    ["since:2026-12-25", ["9", "8", "7", "6"]], ["until:2026-12-25", ["1"]], ["min_faves:100", ["9"]], ["min_retweets:3 min_replies:2", ["9"]], ["-filter:replies", ["9", "8", "6", "1"]], ["filter:replies", ["7"]],
+  ])("keeps %s out of what it asks and applies it to the posts", async (filter, kept) => {
+    const list = await nitter("/search?f=tweets&q=tide", 200, FERRY).search!({ ...search, query: `tide ${filter}` }, call);
+    expect(list.posts.map((post) => post.id.slice(-1))).toEqual(kept);
+    expect(list.note).not.toContain("cannot use");
+  });
+
+  it("says from when its newest post is, and that finding none proves nothing", async () => {
+    expect((await nitter("/search", 200, FERRY).search!({ ...search, query: "tide" }, call)).note).toContain("from 2026-12-25 19:40 UTC");
+    for (const [page, query] of [[NOTHING, "tide"], [FERRY, "tide min_faves:9000"]] as const) {
+      expect(await nitter("/search", 200, page).search!({ ...search, query }, call)).toMatchObject({ posts: [], note: expect.stringContaining("does not mean that nobody posted") });
+    }
   });
 
   it("says its search is behind, and leaves a watch by words to other routes, but watches an account", async () => {
@@ -155,7 +173,7 @@ describe("Nitter's mirror", () => {
   it("tells a watch whether the page reaches back to the post it last saw, whatever is pinned", async () => {
     const reading = nitter("/HarrowBayFerry", 200, FERRY);
     expect(await reading.userPosts!({ ...posts, sinceId: "2136000000000000006" }, call)).toMatchObject({ newestId: "2136000000000000009", more: false, posts: [{ id: "2136000000000000009" }] });
-    expect(await reading.userPosts!({ ...posts, sinceId: "2136000000000000002" }, call)).toMatchObject({ more: true });
+    expect(await reading.userPosts!({ ...posts, sinceId: "2136000000000000002" }, call)).toMatchObject({ more: true, note: expect.stringContaining("more new posts than fit") });
   });
 
   it("asks once more when it is busy", async () => {

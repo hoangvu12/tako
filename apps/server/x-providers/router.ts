@@ -1,5 +1,5 @@
 // x_search's routes in order, per ask. Each route has a breaker per kind of ask: five failures in a row, or half of the
-// last twenty within five minutes, open it for five minutes, then one real ask tries it again. Answers are kept
+// last twenty within five minutes on a steady route, open it for five minutes, then one real ask tries it again. Answers are kept
 // briefly and identical asks in flight share one read. An empty list from a route that cannot vouch for it is looked
 // past; when every route fails the answer is an error, never an empty list, so a watch keeps its sinceId and catches
 // up next time.
@@ -22,6 +22,8 @@ export const X_CHAINS: Readonly<Record<XAsk, readonly XProviderId[]>> = {
 
 const TIMEOUT_MS: Readonly<Record<XProviderId, number>> = { session: 60_000, treg: 36_000, nitter: 14_000, fxtwitter: 8_000, syndication: 10_000, oembed: 10_000 };
 const BREAKER = { streak: 5, window: 20, minCalls: 10, rate: 0.5, windowMs: 5 * 60_000, openMs: 5 * 60_000 };
+/** Routes that fail about half the time while they work, so only a streak says they are down. */
+const UNSTEADY: ReadonlySet<XProviderId> = new Set(["nitter"]);
 const CACHE_ENTRIES = 500;
 /** Failures that say a route is unwell; others (a bad query, a missing post, a key to fix) are the ask's. */
 const UNWELL: ReadonlySet<XResearchErrorCode> = new Set(["unavailable", "rate_limited", "in_progress"]);
@@ -54,6 +56,8 @@ function isList(answer: Answer): answer is XPostList {
 }
 
 const joined = (...notes: Array<string | undefined>) => notes.filter(Boolean).join(" ");
+
+const withoutReplies = (alone: XPostWithReplies): XPostWithReplies => ({ ...alone, note: joined(alone.note, X_MESSAGES.repliesMissing) });
 
 function isEmpty(answer: Answer): boolean {
   return isList(answer) && answer.posts.length === 0;
@@ -101,7 +105,7 @@ export class XRouter {
       return await read(input);
     } catch (error) {
       const alone = await read({ ...input, replies: false }).catch(() => { throw error; });
-      return { ...alone, note: joined(alone.note, X_MESSAGES.repliesMissing) };
+      return withoutReplies(alone);
     }
   }
 
@@ -128,7 +132,8 @@ export class XRouter {
       this.#cache.delete(key);
       if ("error" in walked) return walked;
       const { answer } = walked;
-      if (!(isList(answer) && answer.note === X_MESSAGES.paced)) this.#cache.set(key, { until: this.#now() + cacheMs(action, input as { sort?: string; replies?: boolean }), answer });
+      const isWhole = !(isList(answer) && answer.note === X_MESSAGES.paced) && !(answer.note?.endsWith(X_MESSAGES.repliesMissing));
+      if (isWhole) this.#cache.set(key, { until: this.#now() + cacheMs(action, input as { sort?: string; replies?: boolean }), answer });
       for (const [oldest] of this.#cache) {
         if (this.#cache.size <= CACHE_ENTRIES) break;
         this.#cache.delete(oldest);
@@ -142,6 +147,7 @@ export class XRouter {
   async #chain(action: XAction, input: object, call: XCall, link: string, run: (provider: XProvider, call: XCall) => Promise<Answer> | undefined, personal: boolean): Promise<Walked> {
     const ask: XAsk = action === "post" && (input as { replies?: boolean }).replies ? "postReplies" : action;
     let emptyAnswer: Answer | null = null;
+    let postAlone: XPostWithReplies | null = null;
     let notFound: XResearchError | null = null;
     let refused: XResearchError | null = null;
     let actionable: XResearchError | null = null;
@@ -175,6 +181,11 @@ export class XRouter {
       breaker.trying = false;
       if (answer === undefined) continue;
       const withNote = tell ? { ...answer, note: joined(tell, answer.note) } : answer;
+      if (ask === "postReplies" && !(withNote as XPostWithReplies).replies) {
+        this.#outcome(breaker, id, ask, "empty", started);
+        postAlone ??= withNote as XPostWithReplies;
+        continue;
+      }
       // An empty list is an answer when the ask was for what is new since a post, or when the route speaks for X.
       if (isEmpty(answer) && !provider.emptyIsAnswer && (input as { sinceId?: string }).sinceId === undefined) {
         this.#outcome(breaker, id, ask, "empty", started);
@@ -184,6 +195,7 @@ export class XRouter {
       this.#outcome(breaker, id, ask, "ok", started);
       return { answer: withNote };
     }
+    if (postAlone) return { answer: withoutReplies(postAlone) };
     if (emptyAnswer) return { answer: emptyAnswer };
     if (notFound) return { error: notFound };
     if (refused) return { error: refused };
@@ -246,7 +258,7 @@ export class XRouter {
     }
     const recent = this.#recent(breaker);
     const failed = recent.filter((result) => !result.ok).length;
-    if (wasOpen || breaker.streak >= BREAKER.streak || (recent.length >= BREAKER.minCalls && failed / recent.length >= BREAKER.rate)) {
+    if (wasOpen || breaker.streak >= BREAKER.streak || (!UNSTEADY.has(id) && recent.length >= BREAKER.minCalls && failed / recent.length >= BREAKER.rate)) {
       breaker.openUntil = this.#now() + BREAKER.openMs;
       trail("x.provider.breaker", { provider: id, action: ask, state: "open", streak: breaker.streak, failed, recent: recent.length });
     }

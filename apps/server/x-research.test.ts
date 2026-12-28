@@ -359,6 +359,13 @@ describe("post", () => {
     expect(result.moreReplies).toBe(true);
   });
 
+  it("gives the paid post alone when only its replies fail", async () => {
+    const { fetcher } = fakeFetch({ body: { output: { found: true, data: tweet } } }, { status: 503, body: {} }, { status: 503, body: {} });
+    const result = await clientWith(fetcher).post({ id: "42", handle: "milo", replies: true });
+    expect(result.post.text).toBe("hello");
+    expect(result.replies).toBeUndefined();
+  });
+
   it("makes one request when replies are not asked for, by a canonical link when the handle is unknown", async () => {
     const { fetcher, calls } = fakeFetch({ body: { output: { found: true, data: tweet } } });
     const result = await clientWith(fetcher).post({ id: "42", replies: false });

@@ -112,6 +112,19 @@ describe("x_search router", () => {
     expect(router.health().find((row) => row.id === "syndication")).toMatchObject({ state: "open", streak: 1 });
   });
 
+  it("keeps asking the Nitter mirror while it fails every other time, and stops after five failures in a row", async () => {
+    const time = clock();
+    let n = 0;
+    const search = vi.fn(async () => { if (n++ % 2 === 0) throw down(); return list("1"); });
+    const router = new XRouter({ providers: [provider("nitter", { search })], now: time.now });
+    const ask = (query: string) => router.client(call).search({ query, sort: "latest", limit: 5 }).catch(() => null);
+    for (let i = 0; i < 20; i++) await ask(`q${i}`);
+    expect(search).toHaveBeenCalledTimes(20);
+    search.mockImplementation(async () => { throw down(); });
+    for (let i = 20; i < 30; i++) await ask(`q${i}`);
+    expect(search).toHaveBeenCalledTimes(25);
+  });
+
   it("gives up on a route that hangs, as a failure", async () => {
     const hang = vi.fn(() => new Promise<{ post: XPost }>(() => {}));
     const router = new XRouter({ providers: [provider("syndication", { post: hang }), provider("fxtwitter", { post: async () => ({ post: post("1") }) })], timeoutMs: { syndication: 20 } });
@@ -178,6 +191,13 @@ describe("x_search router", () => {
     const mirror = provider("fxtwitter", { post: async (input) => { if (input.replies) throw down(); return { note: "From a mirror.", post: post(input.id) }; } });
     const router = new XRouter({ providers: [mirror] });
     for (let i = 0; i < 6; i++) expect(await router.client(call).post({ id: String(i + 1), replies: true })).toEqual({ note: `From a mirror. ${X_MESSAGES.repliesMissing}`, post: post(String(i + 1)) });
+    const half = provider("fxtwitter", { post: async (input) => ({ post: post(input.id) }) });
+    const treg = vi.fn(async (input: { id: string }): Promise<{ post: XPost; replies?: XPost[] }> => ({ post: post(input.id) }));
+    const paying = new XRouter({ providers: [half, provider("treg", { post: treg })] });
+    expect(await paying.client(call).post({ id: "7", replies: true })).toEqual({ note: X_MESSAGES.repliesMissing, post: post("7") });
+    expect(treg).toHaveBeenCalledOnce();
+    treg.mockImplementation(async (input) => ({ post: post(input.id), replies: [post("8")] }));
+    expect((await paying.client(call).post({ id: "7", replies: true })).replies).toHaveLength(1);
     const missing = new XRouter({ providers: [provider("fxtwitter", { post: async () => { throw new XResearchError("not_found", X_MESSAGES.postNotFound); } })] });
     await expect(missing.client(call).post({ id: "9", replies: true })).rejects.toMatchObject({ code: "not_found" });
   });
