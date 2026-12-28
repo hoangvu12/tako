@@ -5,7 +5,7 @@ import { Photo } from "./Photo";
 import { HAIRLINE, TILE_SURFACE } from "./Shell";
 import { Pressable } from "@/components/atoms/Pressable";
 
-const ROW = "relative flex w-full min-w-0 items-center px-4 text-start before:absolute before:inset-x-1.5 before:inset-y-0 before:rounded-[16px] before:transition-colors before:duration-fast hover:before:bg-fill";
+const ROW = "relative flex w-full min-w-0 items-center px-4 text-start before:absolute before:inset-x-1.5 before:inset-y-0 before:rounded-[calc(var(--radius-tile)-6px)] before:transition-colors before:duration-fast hover:before:bg-fill";
 
 export function List({ label, lastRow, children }: { label: string; lastRow?: ReactNode; children: ReactNode }) {
   return (

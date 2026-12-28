@@ -59,7 +59,7 @@ function Times({ offer, close = false, className }: { offer: FlightOffer; close?
     <span className={cn("flex min-w-0 items-center font-medium tabular-nums", className)}>
       <span className={cn("shrink-0", close ? "pe-1.5" : "min-w-20")}>{clockTime(firstOf(offer).depart)}</span>
       <ArrowRight size={14} aria-hidden="true" className="shrink-0 text-ink-tertiary rtl:rotate-180" />
-      <span className={cn("truncate", close ? "ms-1.5" : "ms-3")}>{clockTime(lastOf(offer).arrive)}{later > 0 && <sup className="ms-0.5 text-[10px] font-normal text-ink-secondary">{t("cards.flights.daysLater", { days: later })}</sup>}</span>
+      <span className={cn("truncate", close ? "ms-1.5" : "ms-3")}>{clockTime(lastOf(offer).arrive)}{later > 0 && <sup className="ms-0.5 text-note leading-0 font-normal text-ink-secondary">{t("cards.flights.daysLater", { days: later })}</sup>}</span>
     </span>
   );
 }
@@ -193,7 +193,7 @@ function Single({ card, openItem, sendAsPerson, layout, unfolded, unfold }: Card
           {layout.marked && <AirlineMark offer={offer} size={32} className="mt-0.5" />}
           <span className="flex min-w-0 flex-1 flex-col">
             <Times offer={offer} close className="text-lead leading-5" />
-            <span dir="auto" title={facts} className="truncate text-label leading-[17px] text-ink-secondary">{facts}</span>
+            <span dir="auto" title={facts} className="truncate text-label text-ink-secondary">{facts}</span>
           </span>
         </div>
         <div style={{ height: singleTotalHeight(card, layout.narrow) }} className={FACT_ROW}>

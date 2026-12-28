@@ -28,7 +28,7 @@ function Peek({ card }: { card: ChatDocumentCard }) {
   if (card.kind === "sheet" && card.grid?.length) {
     const columns = Math.max(1, card.grid[0]?.length ?? 1);
     return (
-      <span aria-hidden="true" data-document-peek="sheet" className={cn(PEEK, "grid text-small leading-[26px] tabular-nums")} style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+      <span aria-hidden="true" data-document-peek="sheet" className={cn(PEEK, "grid text-small leading-6.5 tabular-nums")} style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
         {card.grid.map((row, at) => row.map((cell, index) => (
           <span key={`${at}:${index}`} className={cn("truncate px-3", at === 0 ? "font-medium text-ink-secondary" : "text-ink shadow-[inset_0_0.5px_0_color-mix(in_srgb,var(--color-ink)_8%,transparent)]")}>{cell}</span>
         )))}

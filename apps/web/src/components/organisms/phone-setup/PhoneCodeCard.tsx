@@ -52,15 +52,14 @@ function Notice({ art, action, onAction, role, children, ...rest }: { art: React
 }
 
 function CodeToScan({ link, onNewCode }: { link: PhoneLink; onNewCode: () => void }) {
-  const copied = useCopyFeedback(link.qr ?? "");
+  const { state, copy } = useCopyFeedback(link.qr ?? "");
+  const words = { idle: t("settings.mobile.copyLink"), copied: t("settings.mobile.copied"), failed: t("common.notCopied") };
   return <>
     <QrTile value={link.qr} />
     <div className="mt-4 flex min-h-11 items-center justify-center">
       <Button look="quiet" data-phone-new-code="" onClick={onNewCode} disabled={link.busy || !link.qr}>{t("settings.mobile.newCode")}</Button>
-      <Button look="quiet" data-phone-copy="" onClick={copied.copy} disabled={!link.qr}>
-        <SteadyLabel words={[t("settings.mobile.copied"), t("settings.mobile.copyLink")]}>
-          {t(copied.state === "copied" ? "settings.mobile.copied" : copied.state === "failed" ? "common.copyFailed" : "settings.mobile.copyLink")}
-        </SteadyLabel>
+      <Button look="quiet" data-phone-copy="" onClick={copy} disabled={!link.qr}>
+        <SteadyLabel words={Object.values(words)}>{words[state]}</SteadyLabel>
       </Button>
     </div>
     <div role="status" className="mt-2 flex w-full flex-col items-center gap-0.5 text-center">

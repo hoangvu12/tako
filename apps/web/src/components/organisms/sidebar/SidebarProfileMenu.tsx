@@ -60,7 +60,7 @@ export interface Account {
   needsYou: AutomationNeedingYou | null;
 }
 
-export function SidebarProfileMenu({ account, named = false, nameHidden = false }: { account?: Account; named?: boolean; nameHidden?: boolean }) {
+export function SidebarProfileMenu({ account, named = false }: { account?: Account; named?: boolean }) {
   const { dispatch } = useStoreRef();
   const savedProfile = useStorePart((state) => state.config?.profile);
   const simple = account !== undefined;
@@ -127,18 +127,17 @@ export function SidebarProfileMenu({ account, named = false, nameHidden = false 
           aria-label={label}
           title={named ? undefined : label}
           data-tour={account?.place.switchable ? "server-switcher" : undefined}
-          className={simple && named ? cn("group/account flex max-w-full items-center rounded-full pe-1 text-label tracking-[0.015em] text-ink transition-[background-color,color,width,padding] duration-300 ease-[cubic-bezier(.2,0,0,1)] hover:text-ink-secondary aria-expanded:text-ink-secondary not-forced-colors:outline-none", nameHidden && "pe-0") : "group/acct flex shrink-0 rounded-full"}
+          className={simple && named ? "group/account flex max-w-full items-center rounded-full pe-1 text-label tracking-[0.015em] text-ink transition-colors hover:text-ink-secondary aria-expanded:text-ink-secondary not-forced-colors:outline-none" : "group/acct flex shrink-0 rounded-full"}
         >
           {simple ? (<>
             <span
               data-sidebar-account="" data-morph="account"
-              className={cn("relative flex size-10 items-center justify-center rounded-full", !named && "hover:bg-ink/[0.06] group-aria-expanded/acct:bg-ink/[0.06]")}
+              className={cn("relative flex size-10 shrink-0 items-center justify-center rounded-full", !named && "hover:bg-ink/[0.06] group-aria-expanded/acct:bg-ink/[0.06]")}
             >
               <ProfileFace face={face} initials={initials} size={face ? 36 : 40} fallback={nameless} fontSize={14} className="bg-composer leading-[14px] tracking-[-0.35px] text-ink-secondary inset-ring inset-ring-ink/[0.08] group-hover/acct:bg-[color-mix(in_srgb,var(--color-ink)_5%,var(--color-composer))] group-aria-expanded/acct:bg-[color-mix(in_srgb,var(--color-ink)_7%,var(--color-composer))]" />
               {dot && <span aria-hidden data-account-dot={dot} className={cn("absolute -right-0.5 -top-0.5 size-2.5 rounded-full ring-2 ring-panel", DOT_COLOR[dot])} />}
             </span>
-            {named && <span aria-hidden="true" data-sidebar-account-name="" className={cn("min-w-0 truncate text-body font-medium tracking-[0.01em] transition-[opacity,margin,max-width] ease-[cubic-bezier(.2,0,0,1)] motion-reduce:transition-none",
-              nameHidden ? "ms-0 max-w-0 opacity-0 [transition-duration:150ms,300ms,300ms]" : "ms-2 max-w-[200px] opacity-100 [transition-delay:120ms,0ms,0ms] [transition-duration:150ms,300ms,300ms]")}>{name}</span>}
+            {named && <span aria-hidden="true" data-sidebar-account-name="" className="ms-2 min-w-0 max-w-[200px] truncate text-body font-medium tracking-[0.01em]">{name}</span>}
           </>) : (
             <span className="relative flex size-10 items-center justify-center rounded-full border border-hairline bg-card transition-colors hover:bg-raised/50 group-aria-expanded/acct:bg-raised!">
               <ProfileFace face={face} initials={initials} size={26} />

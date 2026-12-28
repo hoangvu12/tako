@@ -3,7 +3,7 @@ import { ArrowLeft, Search } from "@/icons";
 import { openExternalLink } from "@/lib/app-links";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
-import { grokImportPreview, grokOpening, teamImportPreview, withRoutineTime, type PendingTeamImport } from "@/lib/team-import";
+import { grokImportPreview, grokOpening, NotATeamFile, teamImportPreview, withRoutineTime, type PendingTeamImport } from "@/lib/team-import";
 import { addTemplate } from "@/lib/template-add";
 import type { LocaleKey } from "@/locales";
 import { loadGithubTemplate, loadGrokTemplate } from "@/state/server-data/team-library";
@@ -56,7 +56,7 @@ async function manifestIn(file: File): Promise<unknown> {
   try {
     return JSON.parse(raw);
   } catch {
-    throw new Error("That team file is not valid JSON.");
+    throw new NotATeamFile();
   }
 }
 
@@ -104,7 +104,7 @@ export function TeamLibraryPanel({ onClose, onImported, initialUrl }: {
     setError("");
   };
 
-  const readFile = (file: File) => void manifestIn(file).then((manifest) => preview(teamImportPreview(manifest))).catch((cause) => setError(friendlyError(cause)));
+  const readFile = (file: File) => void manifestIn(file).then((manifest) => preview(teamImportPreview(manifest))).catch((cause) => setError(cause instanceof NotATeamFile ? t("templates.notATeamFile") : friendlyError(cause)));
 
   const loadLink = async (wanted: string) => {
     const url = wanted.trim();

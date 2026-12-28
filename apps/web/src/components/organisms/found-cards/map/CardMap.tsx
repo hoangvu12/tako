@@ -227,7 +227,7 @@ export function CardMap({ inChatSize, pins, countLabel, tint, clear, activeId, o
               </IconButton>
             </span>
             {creditsOpen && (
-              <span className={cn("pointer-events-auto flex flex-col items-start gap-1 rounded-[12px] px-3 py-2 text-small text-ink-secondary", BOX_SURFACE)}>
+              <span className={cn("pointer-events-auto flex flex-col items-start gap-1 rounded-xl px-3 py-2 text-small text-ink-secondary", BOX_SURFACE)}>
                 {CREDITS.map(({ words, url }) => <CreditLink key={url} url={url} className="whitespace-nowrap touch:py-1.5">{words}</CreditLink>)}
               </span>
             )}

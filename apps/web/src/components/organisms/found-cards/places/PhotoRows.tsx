@@ -17,7 +17,7 @@ export function PhotoRow({ onOpen, photo, missing: Missing, rating, name, childr
     <li>
       <Pressable onClick={onOpen} style={{ minHeight: PHOTO_ROWS.row }} className="flex w-full min-w-0 items-center gap-3.5 rounded-menu px-2.5 text-start transition-colors duration-fast hover:bg-fill">
         <span className="relative size-[76px] shrink-0">
-          <Photo src={photo} fit="cover" missing={Missing} fallback={rating && <Missing size={18} aria-hidden="true" className="-translate-y-2 text-ink-tertiary" />} className="size-full rounded-[12px]" />
+          <Photo src={photo} fit="cover" missing={Missing} fallback={rating && <Missing size={18} aria-hidden="true" className="-translate-y-2 text-ink-tertiary" />} className="size-full rounded-xl" />
           <RatingPill rating={rating} />
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5 py-3">

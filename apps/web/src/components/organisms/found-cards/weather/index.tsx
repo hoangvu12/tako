@@ -196,7 +196,7 @@ export function Card({ card, layout: { width, sidePadding, tight }, unfold }: Ca
           </div>
           <div className="flex h-[52px] min-w-0 items-center gap-3">
             <SkyPicture sky={headline.sky} night={headline.night} size={44} />
-            <span className="text-[40px] font-medium leading-[44px] tabular-nums">{degrees(headline.big, unit)}</span>
+            <span className="text-[40px] font-medium leading-11 tabular-nums">{degrees(headline.big, unit)}</span>
             <div className="flex min-w-0 flex-col">
               <span className="truncate text-label font-medium">{words[headline.sky]}</span>
               {headline.lines.filter(Boolean).map((line) => <span key={line} className="truncate text-small text-ink-secondary">{line}</span>)}

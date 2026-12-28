@@ -68,8 +68,8 @@ function LinkTile({ link, noteLines }: { link: Link; noteLines: number }) {
   const site = siteOf(link.url);
   const title = page?.title ?? site;
   return (
-    <Opener link={link} className={cn("flex size-full flex-col overflow-hidden rounded-[20px]", BOX_SURFACE)}>
-      <Picture page={page} site={site} icon={{ size: 32, missingSize: 20, className: "rounded-[8px]" }} className="h-[126px] w-full" />
+    <Opener link={link} className={cn("flex size-full flex-col overflow-hidden rounded-tile", BOX_SURFACE)}>
+      <Picture page={page} site={site} icon={{ size: 32, missingSize: 20, className: "rounded-lg" }} className="h-[126px] w-full" />
       <span className="flex min-h-0 w-full flex-1 flex-col pb-[11px] pe-4 ps-3 pt-2.5">
         <span dir="auto" title={title} className="truncate text-body font-medium">{title}</span>
         {noteLines > 0 && <span dir="auto" style={{ WebkitLineClamp: noteLines }} className="mt-1 [display:-webkit-box] overflow-hidden text-body text-ink-secondary [-webkit-box-orient:vertical]">{link.note}</span>}
@@ -90,7 +90,7 @@ function Row({ link, focused }: { link: Link; focused: boolean }) {
   return (
     <li ref={row}>
       <Opener link={link} className={cn("flex h-16 w-full items-center gap-2.5 rounded-open-card p-2.5 ps-3", BOX_SURFACE)}>
-        <Picture page={page} site={siteOf(link.url)} icon={{ size: 20, missingSize: 16, className: "rounded-[5px]" }} className={cn("size-10 rounded-[8px]", HAIRLINE)} />
+        <Picture page={page} site={siteOf(link.url)} icon={{ size: 20, missingSize: 16, className: "rounded-square" }} className={cn("size-10 rounded-lg", HAIRLINE)} />
         <Words link={link} page={page} />
         <Price link={link} className="min-w-9 pe-1.5 text-end" />
       </Opener>

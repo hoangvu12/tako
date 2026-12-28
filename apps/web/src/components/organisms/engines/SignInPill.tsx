@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Check } from "@/icons";
 import { openSignInPage } from "@/lib/app-links";
 import { useCopyFeedback } from "@/lib/copy-text";
+import { downloadMegabytes } from "@/lib/download-size";
 import { t } from "@/lib/i18n";
 import { installFailedText } from "@/lib/install-failure";
 import { useOtherDevice } from "@/lib/other-device";
@@ -110,14 +111,12 @@ function Busy({ label, hint, seconds }: { label: string; hint?: string | null; s
   );
 }
 
-const MB = 1024 * 1024;
-
 export function InstallBusy({ label, progress, align = "center" }: { label: string; progress: InstallProgress & { total: number }; align?: "center" | "start" }) {
   const setup = progress.phase === "setup";
   const fraction = setup ? 1 : progress.received / progress.total;
   const percent = Math.min(99, Math.floor(fraction * 100));
-  const totalMb = Math.max(1, Math.round(progress.total / MB));
-  const detail = setup ? t("connect.stage.settingUp") : t("connect.stage.downloaded", { received: Math.min(totalMb, Math.floor(progress.received / MB)), total: totalMb });
+  const totalMb = downloadMegabytes(progress.total);
+  const detail = setup ? t("connect.stage.settingUp") : t("connect.stage.downloaded", { received: Math.min(totalMb, Math.floor(progress.received / 1_000_000)), total: totalMb });
   return (
     <div role="status" aria-live="polite" className={align === "start" ? "flex flex-col items-start gap-1 text-left" : "flex flex-col items-center gap-1 text-center"}>
       <p className="m-0 flex items-center gap-2 text-body text-ink">
@@ -174,7 +173,7 @@ function CodeStep({ code, site, link, onOpen, cancel, guide, seconds, onTrouble,
   </>;
   const [before, after = ""] = t("connect.stage.enterCode", { site: "\u0000" }).split("\u0000");
   return <>
-    <Pressable onClick={copy} data-sign-in="code" aria-label={t("connect.copyCode")} className="rounded-xl bg-composer px-4 py-1.5 font-mono text-[20px] font-medium tracking-[0.12em] text-ink ready:hover:bg-fill-hover">{code}</Pressable>
+    <Pressable onClick={copy} data-sign-in="code" aria-label={t("connect.copyCode")} className="rounded-xl bg-composer px-4 py-1.5 font-mono text-heading font-medium tracking-[0.12em] text-ink ready:hover:bg-fill-hover">{code}</Pressable>
     <p className="m-0 text-center text-label text-ink-secondary">
       {before}{link && onOpen
         ? <TextButton look="accent" onClick={onOpen} className="-mx-1.5">{linkText(link, true)}</TextButton>
@@ -214,7 +213,7 @@ export function ConnectPanel({ flow, name, driverKind, onTrouble }: {
       break;
     case "installing": {
       const hint = state.downloadBytes
-        ? t("connect.stage.downloadSize", { name, mb: Math.max(1, Math.round(state.downloadBytes / MB)) })
+        ? t("connect.stage.downloadSize", { name, mb: downloadMegabytes(state.downloadBytes) })
         : t("connect.stage.download", { name });
       const progress = measured(state.progress);
       body = <>{progress

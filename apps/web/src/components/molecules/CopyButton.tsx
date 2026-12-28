@@ -7,9 +7,10 @@ import { t } from "@/lib/i18n";
 
 export function CopyButton({ text, children, copied = t("engineSetup.copied"), ...button }: Omit<ButtonProps, "icon" | "onClick" | "children" | "busyLabel"> & { text: string; children: string; copied?: string }) {
   const { state, copy } = useCopyFeedback(text);
+  const words = { idle: children, copied, failed: t("common.notCopied") };
   return (
     <Button {...button} icon={state === "copied" ? <Check /> : state === "failed" ? <X /> : <Copy />} onClick={copy}>
-      <SteadyLabel words={[children, copied]}>{state === "copied" ? copied : state === "failed" ? t("common.copyFailed") : children}</SteadyLabel>
+      <SteadyLabel words={Object.values(words)}>{words[state]}</SteadyLabel>
     </Button>
   );
 }

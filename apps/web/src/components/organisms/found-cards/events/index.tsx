@@ -30,7 +30,7 @@ function Seller({ listing }: { listing: EventListing }) {
 
 function ListingTile({ listing, layout: { picture, titleLines, lineShown, sellerShown }, onOpen }: { listing: EventListing; layout: EventsLayout; onOpen(): void }) {
   return (
-    <div className={cn("flex w-full min-w-0 flex-col overflow-hidden rounded-[20px]", BOX_SURFACE)}>
+    <div className={cn("flex w-full min-w-0 flex-col overflow-hidden rounded-tile", BOX_SURFACE)}>
       <TileOpener onOpen={onOpen} className="h-full">
         <Photo src={listing.photo} fit="cover" missing={iconOf(listing)} style={{ height: picture }} className="w-full shadow-[0_0.5px_0_color-mix(in_srgb,var(--color-ink)_10%,transparent)]" />
         <span className="mt-[0.5px] flex w-full min-w-0 flex-1 flex-col px-4 py-3.5">
@@ -86,7 +86,7 @@ function EventPage({ listing, sendAsPerson }: { listing: EventListing; sendAsPer
   return (
     <NarrowPage>
       <Photo src={photo} fit="cover" missing={iconOf(listing)} photoClassName={cn(category === "film" && "object-top")}
-        className={cn("rounded-[16px]", category === "film" ? "aspect-[2/3] w-[200px] max-w-full" : "aspect-[1200/630] w-full")} />
+        className={cn("rounded-card", category === "film" ? "aspect-[2/3] w-[200px] max-w-full" : "aspect-[1200/630] w-full")} />
       <div className="flex min-w-0 flex-col gap-1">
         <SiteLine name={sellerOf(listing)} url={url} />
         <NarrowTitle>{name}</NarrowTitle>

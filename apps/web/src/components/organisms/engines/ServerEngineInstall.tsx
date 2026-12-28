@@ -3,13 +3,12 @@ import { Download } from "@/icons";
 import { type InstanceInfo, useStore } from "@/state/store";
 import { useAiAppActions } from "@/state/server-data/ai-apps";
 import { t } from "@/lib/i18n";
+import { downloadMegabytes } from "@/lib/download-size";
 import { installFailedText, installReasonOf } from "@/lib/install-failure";
 import { AppCopyNotice } from "./EngineAppCopy";
 import { noteAppCopySwitch } from "@/state/engine-install";
 import { Button } from "@/components/atoms/Button";
 import { CopyRow, ItemRow, NoteRow, rowCls } from "@/components/molecules/Row";
-
-const DISPLAYED_MB = 1_000_000;
 
 export function ServerEngineInstall({ instance, mode, rows }: { instance: InstanceInfo; mode: "install" | "update"; rows?: { title: string; hint: string } }) {
   const { install } = useAiAppActions();
@@ -64,7 +63,7 @@ export function ServerEngineInstall({ instance, mode, rows }: { instance: Instan
       </Button>
       {standalone && mode === "install" && !busy && !done && (
         <p className="text-center text-note text-ink-tertiary">
-          {t("engineSetup.standaloneDownloadNote", { mb: Math.max(1, Math.round(standalone.downloadBytes / DISPLAYED_MB)) })}
+          {t("engineSetup.standaloneDownloadNote", { mb: downloadMegabytes(standalone.downloadBytes) })}
         </p>
       )}
       {done && !busy && <p role="status" className="text-center text-note text-success">{t("engineSetup.installVerified")}</p>}

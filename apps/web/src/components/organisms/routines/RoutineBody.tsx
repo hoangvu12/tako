@@ -127,7 +127,7 @@ function Attention({ shown: { automation, routine }, warning, slower, slowerErro
       {notes.map(({ text, action }) => (
         <div key={text} role="status" className={cn(rowCls, "in-[.tako-mobile]:bg-[color-mix(in_srgb,var(--color-warning)_12%,var(--color-menu))]!")}>
           <AlertTriangle size={18} aria-hidden="true" className="shrink-0 text-warning" />
-          <span className="min-w-0 flex-1 text-pretty wrap-anywhere text-label font-medium text-ink in-[.tako-mobile]:text-[15px]">{text}</span>
+          <span className="min-w-0 flex-1 text-pretty wrap-anywhere text-label font-medium text-ink in-[.tako-mobile]:text-lead">{text}</span>
           {action}
         </div>
       ))}
@@ -147,7 +147,7 @@ function Words({ draft, error, onSave, onCancel }: { draft: RoutineDraft; error?
           onValueChange={(prompt) => draft.change({ prompt })}
           submitsWith="mod+enter"
           onSubmit={() => { if (draft.isChanged && !draft.isSaving) void onSave(); }}
-          className="text-body leading-[21px]"
+          className="text-body"
         />
         {draft.isChanged && (
           <div className="mt-2.5 flex items-center justify-end gap-2">
@@ -172,7 +172,7 @@ function Heading({ children, end }: { children: ReactNode; end?: ReactNode }) {
   );
 }
 
-const quietRowCls = cn(rowCls, "text-label text-ink-secondary in-[.tako-mobile]:text-[15px]");
+const quietRowCls = cn(rowCls, "text-label text-ink-secondary in-[.tako-mobile]:text-lead");
 
 function Runs({ runs, usage }: { runs: readonly RoutineRun[]; usage?: { week: UsagePeriod; month: UsagePeriod } }) {
   const [all, setAll] = useState(false);
@@ -196,14 +196,14 @@ function Runs({ runs, usage }: { runs: readonly RoutineRun[]; usage?: { week: Us
 const lineCls = cn(
   rowCls,
   "grid w-full grid-cols-[minmax(0,1fr)_auto_44px] gap-x-4 text-start text-label text-ink @max-[420px]:grid-cols-[minmax(0,1fr)_auto] @max-[420px]:gap-y-0",
-  "in-[.tako-mobile]:text-[16px] in-[.tako-mobile]:leading-[22px]",
+  "in-[.tako-mobile]:text-base in-[.tako-mobile]:leading-5.5",
 );
-const whenCls = "tabular-nums text-ink-tertiary @max-[420px]:col-start-1 @max-[420px]:row-start-2 @max-[420px]:text-small in-[.tako-mobile]:text-[14px]! in-[.tako-mobile]:leading-5!";
+const whenCls = "tabular-nums text-ink-tertiary @max-[420px]:col-start-1 @max-[420px]:row-start-2 @max-[420px]:text-small in-[.tako-mobile]:text-body!";
 
 function Run({ run }: { run: RoutineRun }) {
   const { when, at, failed, text, detail } = pastRunLine(run);
   return (
-    <li data-routine-run={run.id} className={cn(quietRowCls, "grid grid-cols-[76px_minmax(0,1fr)] content-center items-baseline gap-x-2 in-[.tako-mobile]:grid-cols-[92px_minmax(0,1fr)] in-[.tako-mobile]:leading-[20px]")}>
+    <li data-routine-run={run.id} className={cn(quietRowCls, "grid grid-cols-[76px_minmax(0,1fr)] content-center items-baseline gap-x-2 in-[.tako-mobile]:grid-cols-[92px_minmax(0,1fr)] in-[.tako-mobile]:leading-5")}>
       <time dateTime={new Date(at).toISOString()} title={new Date(at).toLocaleString(activeLocale(), { dateStyle: "long", timeStyle: "short" })} className="whitespace-nowrap tabular-nums text-ink-tertiary">{when}</time>
       <span className="flex min-w-0 gap-1.5" title={detail}>
         {failed && <AlertTriangle size={14} className="mt-0.5 shrink-0 text-warning" aria-hidden="true" />}

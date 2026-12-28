@@ -70,43 +70,28 @@ function AppFaceIcon({ face, className }: { face: AppFace; className?: string })
   );
 }
 
-export function ConnectAppsButton({ circle, apps: { faces }, engaged = false, onEngage }: {
-  circle: boolean; apps: SidebarApps;
-  engaged?: boolean; onEngage?: (engaged: boolean) => void;
-}) {
+export function ConnectAppsButton({ circle, faces }: { circle: boolean; faces: AppFace[] }) {
   const open = useConnectApps().open;
   const label = t("sidebar.connectApps");
-  const logos = circle && onEngage ? faces : [];
   return (
     <>
     <Pressable
       data-tour="nav-apps"
       data-sidebar-nav="apps"
       aria-pressed={circle ? undefined : open}
-      title={circle && !onEngage ? label : undefined}
+      title={circle ? label : undefined}
       aria-label={circle ? label : undefined}
-      onPointerEnter={() => { preloadConnectApps(); onEngage?.(true); }}
-      onFocus={(event) => { preloadConnectApps(); if (event.currentTarget.matches(":focus-visible")) onEngage?.(true); }}
-      onBlur={() => onEngage?.(false)}
+      onPointerEnter={preloadConnectApps}
+      onFocus={preloadConnectApps}
       onClick={() => openConnectApps()}
-      className={circle ? cn(SIMPLE_TOP_BUTTON, "group/apps h-10 min-w-10 w-auto shrink text-body font-medium text-ink transition-[flex-grow,padding] duration-300 ease-[cubic-bezier(.2,0,0,1)] motion-reduce:transition-none",
-        engaged ? cn("grow basis-auto", logos.length ? "ps-3 pe-[9px]" : "ps-4 pe-3") : "grow-0 basis-10 px-2")
-        : cn("group/apps flex h-9 min-w-0 flex-1 items-center justify-center rounded-full border border-ink/[0.08] bg-composer ps-3.5 text-label font-medium leading-5 tracking-[0.01em] text-ink", faces.length ? "pe-3" : "pe-4", GROK_HOVER_TINT)}
+      className={circle ? SIMPLE_TOP_BUTTON
+        : cn("flex h-9 max-w-[calc(100%-46px)] shrink-0 grow items-center justify-center rounded-full border border-ink/[0.08] bg-composer ps-3.5 text-label font-medium leading-5 tracking-[0.01em] text-ink", faces.length ? "pe-3" : "pe-4", GROK_HOVER_TINT)}
     >
-      {circle ? <>
-        <span aria-hidden="true" data-connect-apps-icon="" className={cn("flex h-5 shrink-0 items-center justify-center overflow-hidden transition-[max-width,opacity] duration-300 ease-[cubic-bezier(.2,0,0,1)] motion-reduce:transition-none",
-          engaged && logos.length ? "max-w-0 opacity-0" : "w-5 max-w-5 opacity-100")}><Icon name="grid-plus" size={16} /></span>
-        <span aria-hidden="true" data-connect-apps-label="" className={cn("min-w-0 overflow-hidden whitespace-nowrap transition-[max-width,opacity,margin] duration-300 ease-[cubic-bezier(.2,0,0,1)] motion-reduce:transition-none",
-          engaged ? cn(!logos.length && "ms-1.5", "max-w-[200px] opacity-100 [transition-duration:300ms,150ms,300ms] [transition-delay:0ms,120ms,0ms]") : "ms-0 max-w-0 opacity-0")}>{t("sidebar.connectApps")}</span>
-        {logos.length > 0 && <span aria-hidden="true" data-connect-apps-faces="" className={cn("flex shrink-0 items-center [overflow-clip-margin:5px] [overflow:clip] transition-[max-width,opacity,margin] duration-300 ease-[cubic-bezier(.2,0,0,1)] motion-reduce:transition-none",
-          engaged ? "ms-1.5 w-9 max-w-9 opacity-100" : "ms-0 w-9 max-w-0 opacity-0")}>
-          {logos.map((face, index) => <AppFaceIcon key={face.slug} face={face} className={cn(index > 0 && "-ms-[6px]")} />)}
-        </span>}
-      </> : <>
+      {circle ? <span aria-hidden="true" className="flex size-5 items-center justify-center"><Icon name="grid-plus" size={16} /></span> : <>
         <span className="min-w-0 truncate">{label}</span>
-        <span aria-hidden="true" className="ms-1.5 flex shrink-0 items-center">
+        {faces.length > 0 && <span aria-hidden="true" className="flex h-[22px] w-0 max-w-15 grow flex-wrap overflow-hidden before:h-full before:w-1.5">
           {faces.map((face, index) => <AppFaceIcon key={face.slug} face={face} className={cn(index > 0 && "-ms-[6px]")} />)}
-        </span>
+        </span>}
       </>}
     </Pressable>
     <ConnectAppsHost />

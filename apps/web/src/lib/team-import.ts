@@ -26,15 +26,17 @@ export interface PendingTeamImport {
   grok?: GrokReview;
 }
 
+export class NotATeamFile extends Error {}
+
 /** Security: a preview only; the server remains the trust boundary. */
 export function teamImportPreview(manifest: unknown): PendingTeamImport {
   if (typeof manifest === "string") manifest = markdownPackage(manifest);
   if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) {
-    throw new Error("This file does not contain a team.");
+    throw new NotATeamFile("This file does not contain a team.");
   }
   const root = manifest as Record<string, unknown>;
   if (root.format === "tako.package") return packagePreview(root, manifest);
-  if (root.format !== "tako.team") throw new Error("This is not a BotMRR playbook or a team file.");
+  if (root.format !== "tako.team") throw new NotATeamFile("This is not a BotMRR playbook or a team file.");
   if (root.version !== 1 && root.version !== 2) throw new Error(`Team file version ${String(root.version)} is not supported.`);
   if (!root.team || typeof root.team !== "object" || Array.isArray(root.team)) {
     throw new Error("This team file is missing its team definition.");
@@ -70,7 +72,7 @@ export function teamImportPreview(manifest: unknown): PendingTeamImport {
 
 function markdownPackage(markdown: string): unknown {
   const frontmatter = markdown.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
-  if (!frontmatter) throw new Error("This Markdown is missing its BotMRR frontmatter.");
+  if (!frontmatter) throw new NotATeamFile("This Markdown is missing its BotMRR frontmatter.");
   let metadata: unknown;
   try {
     metadata = parseYaml(frontmatter[1]);

@@ -98,7 +98,7 @@ function ChangedLines({ label, lines }: { label: string; lines: readonly DiffLin
   return (
     <div>
       <p className="mb-1.5 text-label text-ink-secondary [overflow-wrap:anywhere]">{label}</p>
-      <div dir="ltr" className="overflow-hidden rounded-[8px] bg-ink/[0.04] py-1.5 font-mono text-small leading-[18px]">
+      <div dir="ltr" className="overflow-hidden rounded-lg bg-ink/[0.04] py-1.5 font-mono text-small leading-4.5">
         {lines.map((line, at) => {
           const { sign, label: said, row, mark } = LINE[line.type];
           return (

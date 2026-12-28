@@ -16,7 +16,7 @@ import { FailureOr, fileLabel, INSTRUCTIONS_FILE, Warnings } from "./parts";
 import { changesPageOf } from "./SkillChangesPage";
 import { NotRefreshed, UntilLoaded } from "@/components/molecules/LoadFailed";
 
-const textCls = "m-0 min-w-0 flex-1 whitespace-pre-wrap font-mono text-small leading-[18px] text-ink [overflow-wrap:anywhere]";
+const textCls = "m-0 min-w-0 flex-1 whitespace-pre-wrap font-mono text-small leading-4.5 text-ink [overflow-wrap:anywhere]";
 
 const ownFolderFirst = <File extends { path: string }>(files: File[]) => files.toSorted((a, b) => Number(a.path.includes("/")) - Number(b.path.includes("/")));
 

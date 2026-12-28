@@ -47,9 +47,9 @@ export function TileMap({ inChatSize, pins, tiles, tile, countLabel, label, botC
           <li key={id} style={{ width: tile.width }} className="shrink-0">
             <Pressable data-map-tile={id} onClick={onOpen} style={{ height: tile.height }}
               onPointerEnter={() => setActive(id)} onPointerLeave={() => setActive(undefined)} onFocus={() => setActive(id)} onBlur={() => setActive(undefined)}
-              className={cn("relative flex w-full items-center gap-3 overflow-hidden rounded-[20px] bg-card pe-3 text-start shadow-[0_6px_6px_rgb(0_0_0/0.04),0_1px_2px_rgb(0_0_0/0.07)] transition-colors duration-fast",
+              className={cn("relative flex w-full items-center gap-3 overflow-hidden rounded-tile bg-card pe-3 text-start shadow-[0_6px_6px_rgb(0_0_0/0.04),0_1px_2px_rgb(0_0_0/0.07)] transition-colors duration-fast",
                 "hover:bg-card-fill focus-visible:bg-card-fill",
-                "after:pointer-events-none after:absolute after:inset-0 after:rounded-[20px]", picked === id ? "after:shadow-[inset_0_0_0_2px_var(--color-ink)]" : "focus-visible:after:shadow-[inset_0_0_0_2px_var(--color-ink)]")}>
+                "after:pointer-events-none after:absolute after:inset-0 after:rounded-tile", picked === id ? "after:shadow-[inset_0_0_0_2px_var(--color-ink)]" : "focus-visible:after:shadow-[inset_0_0_0_2px_var(--color-ink)]")}>
               <span style={{ width: tile.height }} className="relative h-full shrink-0">{photo}</span>
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span dir="auto" title={name} className="truncate text-body font-medium">{name}</span>

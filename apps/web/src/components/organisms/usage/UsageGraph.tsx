@@ -116,7 +116,7 @@ export function UsageGraph() {
     return (
       <RowsCard label={t("usage.graph.title")} data-settings-block="usage-graph">
         <div className="px-[var(--row-x,8px)] pb-1 pt-2">
-          <div aria-busy="true" aria-label={t("common.checking")} className="animate-pulse rounded-[9px] bg-ink/[0.035]" style={{ height: H }} />
+          <div aria-busy="true" aria-label={t("common.checking")} className="animate-pulse rounded-field bg-ink/[0.035]" style={{ height: H }} />
           <ul aria-hidden="true" className={legendCls}><HeldNames names={heldNames} /></ul>
         </div>
       </RowsCard>
@@ -156,7 +156,7 @@ export function UsageGraph() {
         <div
           ref={box}
           data-usage-graph={empty ? "empty" : "data"}
-          className="relative rounded-[9px] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          className="relative rounded-field outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           tabIndex={empty ? -1 : 0}
           role="group"
           aria-label={empty ? nothing : t("usage.graph.label", { amount: amount(report.total) })}

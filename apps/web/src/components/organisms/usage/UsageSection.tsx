@@ -149,7 +149,7 @@ export function RunRow({ root, onOpen }: { root: TraceRootSummary; onOpen: () =>
       <Pressable look="row" onClick={onOpen} className={cn(rowCls, "grid grid-cols-[minmax(0,1fr)_auto]")} data-testid="usage-run">
         <span className="flex min-w-0 items-center gap-2">
           {lead && (bot ? <BotAvatar bot={bot} state="idle" size={18} animated={false} />
-            : <span className="flex size-[18px] shrink-0 items-center justify-center rounded-full bg-raised text-[10px] font-semibold text-ink-secondary">{lead.name.slice(0, 1).toUpperCase()}</span>)}
+            : <span className="flex size-[18px] shrink-0 items-center justify-center rounded-full bg-raised text-note font-semibold text-ink-secondary">{lead.name.slice(0, 1).toUpperCase()}</span>)}
           <span className="min-w-0">
             <span data-row-title="" className={cn(rowTitleCls, "block truncate")}>{title}</span>
             <span data-row-hint="" className={cn(rowHintLineCls, "block")}>{startedLabel(root.startedAt)} · {root.bots.map((entry) => entry.name).join(", ")}</span>

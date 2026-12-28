@@ -40,6 +40,12 @@ describe("managed engine setup errors", () => {
     return renderToStaticMarkup(createElement(StoreProvider, null, createElement(EngineSetup, { instance: engine })));
   }
 
+  it("gives a download the size every other place gives it", () => {
+    const engine = managed({ state: "unavailable", reason: "`agy` CLI not found" });
+    engine.install!.managed!.downloadBytes = 79_667_571;
+    expect(render(engine)).toContain("80 MB download from Google");
+  });
+
   it("shows profile failures without claiming the runtime is missing", () => {
     const reason = "Cannot write Antigravity profile settings (EACCES).";
     const engine = managed({ state: "unavailable", reason });

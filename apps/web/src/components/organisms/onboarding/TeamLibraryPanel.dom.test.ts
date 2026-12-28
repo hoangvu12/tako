@@ -32,6 +32,19 @@ afterEach(() => {
   opened.connectApps = 0;
 });
 
+async function pick(content: string, name: string) {
+  await act(async () => document.querySelectorAll<HTMLButtonElement>("[role=tab]")[1]!.click());
+  const input = document.querySelector<HTMLInputElement>("input[type=file]")!;
+  Object.defineProperty(input, "files", { configurable: true, value: [new File([content], name)] });
+  await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); await new Promise((resolve) => setTimeout(resolve, 0)); });
+  return document.querySelector("[role=alert]")?.textContent;
+}
+
+it.each([["broken JSON", "{ nope", "notes.json"], ["another app's file", '{"name":"notes"}', "package.json"], ["any Markdown", "# Notes", "notes.md"]])("asks for the exported team file when given %s", async (_, content, name) => {
+  await open(false);
+  expect(await pick(content, name)).toBe("This isn't a Tako team file. Pick the one you exported.");
+});
+
 describe("Templates opened from Connect apps", () => {
   it("is that window's next page: the page sliding in, and an arrow back that slides Connect apps back in", async () => {
     const onClose = await open(true);

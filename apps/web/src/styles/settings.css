@@ -207,7 +207,6 @@
   line-height: 16px;
 }
 [data-settings-look] .settings-pane :is(.font-semibold, .font-bold):not([class*="settings-look=simple"]) { font-weight: 500; }
-[data-settings-look] .settings-pane .text-\[11px\].uppercase { font-size: 12px; line-height: 16px; font-weight: inherit; }
 
 [data-settings-look] .settings-pane :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], .bg-transparent, .rounded-field), textarea:not(.bg-transparent, .rounded-field)) {
   box-sizing: border-box;
@@ -236,8 +235,6 @@
   border-radius: 14px;
   box-shadow: none;
 }
-
-[data-settings-look] .settings-pane dd.text-\[20px\] { font-size: 17px; line-height: 24px; font-weight: var(--font-weight-normal, 425); }
 
 :root .settings-look .settings-pane { letter-spacing: -0.08px; }
 :root .settings-look .settings-pane,

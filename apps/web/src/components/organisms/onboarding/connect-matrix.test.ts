@@ -192,7 +192,7 @@ describe("the connect panel after an install", () => {
   });
 
   it("shows a measured install as a percent, one bar and the megabytes, then setting up", () => {
-    const MB = 1024 * 1024;
+    const MB = 1_000_000;
     panel({ stage: "installing", since: Date.now() - 20_000, downloadBytes: 321 * MB, progress: { phase: "download", received: 142.6 * MB, total: 321 * MB } });
     const stage = host.querySelector<HTMLElement>('[data-connect-stage="installing"]')!;
     expect(stage.querySelector("p")?.textContent).toBe("Getting Cursor ready…44%");
@@ -210,7 +210,7 @@ describe("the connect panel after an install", () => {
   });
 
   it("falls back to elapsed time with no bar when the total is unknown", () => {
-    panel({ stage: "installing", since: Date.now() - 20_000, downloadBytes: 321 * 1024 * 1024, progress: { phase: "download", received: 5, total: null } });
+    panel({ stage: "installing", since: Date.now() - 20_000, downloadBytes: 321_000_000, progress: { phase: "download", received: 5, total: null } });
     const stage = host.querySelector<HTMLElement>('[data-connect-stage="installing"]')!;
     expect(stage.textContent).toContain("20 s");
     expect(stage.textContent).toContain("about 321\u00a0MB");

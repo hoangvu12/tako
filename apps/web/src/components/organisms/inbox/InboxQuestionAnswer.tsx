@@ -13,7 +13,7 @@ import { recommendedOf } from "./inbox-answer";
 import { closeResponse } from "./inbox-view";
 
 const KEYED_CHOICES = 9;
-const OPTION = "flex w-full items-start gap-2.5 rounded-[12px] bg-fill px-3 py-2.5 ready:hover:bg-fill-hover data-checked:bg-fill-hover";
+const OPTION = "flex w-full items-start gap-2.5 rounded-xl bg-fill px-3 py-2.5 ready:hover:bg-fill-hover data-checked:bg-fill-hover";
 
 export function questionResponse(row: InboxRow, question: AskQuestion, picked: readonly string[], note: string): CardResponse | null {
   const words = note.trim();

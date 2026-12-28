@@ -13,7 +13,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useStorePart } from "@/state/store-part";
 
-const ROW = "flex min-h-13 w-full items-center gap-3 bg-menu px-4 py-2.5 text-base font-medium leading-[22px] text-ink";
+const ROW = "flex min-h-13 w-full items-center gap-3 bg-menu px-4 py-2.5 text-base font-medium leading-5.5 text-ink";
 
 interface WhoCanUseProps {
   value: LoginBots;
@@ -56,7 +56,7 @@ function WhoCanUseDialog({ value, choices, onChange, onClose }: WhoCanUseProps &
                 <CheckboxRow key={choice.id} checked={isPicked} onCheckedChange={(isOn) => onChange(isOn ? [...picked, choice.id] : picked.filter((id) => id !== choice.id))} className={ROW}>
                   {bot && <BotAvatar bot={bot} size={32} label="" animated={false} />}
                   <span className="min-w-0 flex-1 truncate" dir="auto">{choice.name}</span>
-                  <span aria-hidden="true" className={cn("flex size-5.5 shrink-0 items-center justify-center rounded-[7px]", isPicked ? "bg-primary text-primary-ink" : "bg-fill-pressed")}>
+                  <span aria-hidden="true" className={cn("flex size-5.5 shrink-0 items-center justify-center rounded-square", isPicked ? "bg-primary text-primary-ink" : "bg-fill-pressed")}>
                     {isPicked && <Check size={15} />}
                   </span>
                 </CheckboxRow>

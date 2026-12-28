@@ -159,7 +159,7 @@ export function FilesPage({ bot, onOpen }: { bot: Bot; onOpen: (page: PanelPage)
       </Card>
     );
   }
-  if (documents === null) return <div role="status" aria-label={t("documents.loading")} className="h-32 animate-pulse rounded-[12px] bg-ink/[0.04]" />;
+  if (documents === null) return <div role="status" aria-label={t("documents.loading")} className="h-32 animate-pulse rounded-xl bg-ink/[0.04]" />;
   if (!documents.length) return <EmptyNote data-panel-empty="files">{t("documents.empty", { name: bot.name })}</EmptyNote>;
   return (
     <>

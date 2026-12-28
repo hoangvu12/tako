@@ -20,7 +20,7 @@ export const stopsText = (stops: number): string => stops === 0 ? t("cards.fligh
 
 export function AirlineMark({ offer, size, className }: { offer: FlightOffer; size: 32 | 40; className?: string }) {
   return (
-    <span style={{ width: size, height: size }} className={cn("flex shrink-0 items-center justify-center overflow-hidden bg-field", HAIRLINE, size === 40 ? "rounded-square" : "rounded-[8px]", className)}>
+    <span style={{ width: size, height: size }} className={cn("flex shrink-0 items-center justify-center overflow-hidden bg-field", HAIRLINE, size === 40 ? "rounded-square" : "rounded-lg", className)}>
       <SiteIcon site={offer.airlineUrl && siteOf(offer.airlineUrl)} size={size} missing={Plane} missingSize={size / 2} className="bg-white object-cover shadow-none" />
     </span>
   );

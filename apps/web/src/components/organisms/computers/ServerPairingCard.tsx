@@ -8,6 +8,7 @@ import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { createSignInCode, usePublicAddress, useSignedInBrowsers, useSignOut, type SignedInBrowser, type SignInCode } from "@/state/server-data/signed-in-browsers";
 import { lastSeen, minutesLeft } from "@/lib/pairing-time";
 import { Button } from "@/components/atoms/Button";
+import { SteadyLabel } from "@/components/atoms/SteadyLabel";
 import { PageIntro } from "@/components/molecules/PageHead";
 import { Dropdown } from "@/components/molecules/Dropdown";
 import { Card as RowsCard } from "@/components/molecules/RowGroup";
@@ -72,6 +73,7 @@ export function ServerPairingCard() {
     const result = await copyText(`${base}/pair#code=${live.code}`);
     if (result !== "empty") setCopied(result);
   };
+  const words = { idle: t("settings.mobile.copyLink"), copied: t("remote.serverPairing.copied"), failed: t("common.notCopied") };
   return (
     <div data-settings-elsewhere="" className="flex flex-col gap-5">
       {intro}
@@ -85,7 +87,7 @@ export function ServerPairingCard() {
           <div className="flex flex-wrap items-center gap-2">
             {live && (
               <Button look="primary" size="row" data-pairing-copy="" onClick={() => void copyCode()}>
-                {t(copied === "copied" ? "remote.serverPairing.copied" : copied === "failed" ? "common.copyFailed" : "settings.mobile.copyLink")}
+                <SteadyLabel words={Object.values(words)}>{words[copied]}</SteadyLabel>
               </Button>
             )}
             <Button look={live ? "secondary" : "primary"} size="row" busy={busy} busyLabel={t("remote.serverPairing.creating")} onClick={() => void create()}>

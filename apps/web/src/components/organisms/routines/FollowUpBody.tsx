@@ -61,8 +61,8 @@ export function FollowUpBody({ bot, item, onOpenChat }: { bot: Bot; item: WaitFo
       {followUp && (
         <Rows look="page" data-routine-card="then" className="mt-4">
           <div className="px-3.5 py-2 in-[.tako-mobile]:px-4 in-[.tako-mobile]:py-3">
-            <h3 className="m-0 text-label font-medium text-ink in-[.tako-mobile]:text-[15px]">{t("followUp.then")}</h3>
-            <p dir="auto" className="m-0 mt-1 whitespace-pre-wrap wrap-anywhere text-body leading-[21px] text-ink-secondary in-[.tako-mobile]:text-[16px]">{followUp}</p>
+            <h3 className="m-0 text-label font-medium text-ink in-[.tako-mobile]:text-lead">{t("followUp.then")}</h3>
+            <p dir="auto" className="m-0 mt-1 whitespace-pre-wrap wrap-anywhere text-body text-ink-secondary in-[.tako-mobile]:text-base in-[.tako-mobile]:leading-5.5">{followUp}</p>
           </div>
         </Rows>
       )}

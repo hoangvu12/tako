@@ -30,7 +30,7 @@ export function NarrowPage({ children }: { children: ReactNode }) {
 }
 
 export function PagePhoto(photo: Pick<ComponentProps<typeof Photo>, "src" | "fit" | "missing">) {
-  return <Photo {...photo} className="aspect-[4/3] w-full rounded-[16px]" />;
+  return <Photo {...photo} className="aspect-[4/3] w-full rounded-card" />;
 }
 
 export function PageTitle({ children }: { children: string }) {
@@ -46,7 +46,7 @@ export function PagePrice({ className, children }: { className?: string; childre
 }
 
 export function PageNote({ children }: { children: string }) {
-  return <p dir="auto" className="rounded-[16px] bg-fill px-4 py-3.5 text-body">{children}</p>;
+  return <p dir="auto" className="rounded-card bg-fill px-4 py-3.5 text-body">{children}</p>;
 }
 
 export function Reviewed({ rating }: { rating: Rating }) {

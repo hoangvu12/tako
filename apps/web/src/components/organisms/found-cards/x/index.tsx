@@ -17,7 +17,7 @@ import { FACE_BELOW_BANNER, GAP, INNER_PAD, PAD, PHOTO_GAP, textParts, type Link
 const PICTURE = { decoding: "async", referrerPolicy: "no-referrer", draggable: false } as const;
 const EDGE = "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:shadow-[inset_0_0_0_0.5px_color-mix(in_srgb,var(--color-ink)_12%,transparent)]";
 const PRESSED = "pointer-events-auto transition-colors duration-fast";
-const INSIDE_BOX = cn(PRESSED, EDGE, "relative flex w-full min-w-0 flex-col overflow-hidden rounded-[16px] text-start hover:bg-fill");
+const INSIDE_BOX = cn(PRESSED, EDGE, "relative flex w-full min-w-0 flex-col overflow-hidden rounded-card text-start hover:bg-fill");
 const VERIFIED_COLOURS: Record<XVerified, string> = { blue: "#1d9bf0", business: "#e2b719", government: "#829aab" };
 const DAY = 86_400_000;
 
@@ -83,7 +83,7 @@ function PostPhoto({ photo: { url, alt } }: { photo: XPhoto }) {
 
 function Photos({ photos, height }: { photos: XPhoto[]; height: number }) {
   return (
-    <span style={{ height, gap: PHOTO_GAP }} className={cn(EDGE, "relative grid w-full shrink-0 overflow-hidden rounded-[16px]", photos.length > 1 && "grid-cols-2", photos.length > 2 && "grid-rows-2")}>
+    <span style={{ height, gap: PHOTO_GAP }} className={cn(EDGE, "relative grid w-full shrink-0 overflow-hidden rounded-card", photos.length > 1 && "grid-cols-2", photos.length > 2 && "grid-rows-2")}>
       {photos.map((photo) => <PostPhoto key={photo.url} photo={photo} />)}
     </span>
   );

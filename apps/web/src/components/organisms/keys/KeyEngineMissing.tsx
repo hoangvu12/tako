@@ -45,10 +45,10 @@ export function KeyEngineMissing({ of: { missing: engine, installing, error, ins
         <TriangleAlert size={13} aria-hidden="true" className="mt-px shrink-0" />
         <span>{t("keys.row.engineMissing", { engine: engine.displayName })}</span>
       </p>
-      <Button size="row" busy={installing} busyLabel={t("engineSetup.serverInstalling")} data-key-engine-check
-        onClick={() => void install(engine)} className="self-start">
+      <Button size="row" busy={installing} data-key-engine-check onClick={() => void install(engine)} className="self-start">
         {error ? t("common.tryAgain") : t("engineSetup.serverInstall", { name: engine.displayName })}
       </Button>
+      {installing && <p role="status" className="text-ink-secondary">{t("engineSetup.serverInstalling")}</p>}
       <Problem at="inline">{error}</Problem>
     </div>
   );

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Download, LogIn } from "@/icons";
 import { type InstanceInfo, useStore } from "@/state/store";
 import { t } from "@/lib/i18n";
+import { downloadMegabytes } from "@/lib/download-size";
 import { useAiAppActions } from "@/state/server-data/ai-apps";
 import { installFailedText, installReasonOf } from "@/lib/install-failure";
 import { TextField } from "@/components/atoms/TextField";
@@ -104,7 +105,7 @@ export function ManagedEngineSetup({ instance, signInOnly, autoStart = false, on
           {managed.label}
         </Button>
         <p className="mt-1.5 text-center text-note text-ink-tertiary">
-          {t("engineSetup.downloadNote", { mb: Math.ceil(managed.downloadBytes / 1024 / 1024) })}
+          {t("engineSetup.downloadNote", { mb: downloadMegabytes(managed.downloadBytes) })}
         </p>
         {error?.from === "install" && <p className="mt-2 min-w-0 text-small text-danger [overflow-wrap:anywhere]">{error.text}</p>}
       </div>

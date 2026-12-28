@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "../components/atoms/Button";
 import { TextField } from "../components/atoms/TextField";
+import { TextLink } from "../components/atoms/TextButton";
 import { DesktopWorkspaceSwitcher } from "../components/organisms/sidebar/DesktopWorkspaceSwitcher";
 import { productName } from "../lib/brand";
 
@@ -96,22 +97,20 @@ export function PairPage({ initialCode, reason }: { initialCode: string | null; 
       <div className="absolute left-3 top-12 max-w-[280px]"><DesktopWorkspaceSwitcher /></div>
       <div className="w-full max-w-[420px]">
         {opening ? (
-          <p role="status" className="text-[20px] font-semibold">{`Connecting to ${environment?.label ?? `this ${productName()}`}…`}</p>
+          <p role="status" className="text-heading font-semibold">{`Connecting to ${environment?.label ?? `this ${productName()}`}…`}</p>
         ) : <>
-        <h1 className="text-[20px] font-semibold">{pairTitle(environment)}</h1>
-        <p className="mt-1.5 text-[14px] leading-relaxed text-ink-secondary">
+        <h1 className="text-heading font-semibold">{pairTitle(environment)}</h1>
+        <p className="mt-1.5 text-body leading-relaxed text-ink-secondary">
           {environment ? `Version ${environment.version} on ${environment.platform}. ` : ""}
           {PAIR_INTRO}
         </p>
-        {inIphoneTab() && !connected ? <p data-pair-home-screen="" className="mt-3 text-[13px] leading-relaxed text-ink-secondary">{IPHONE_HOME_SCREEN_HINT}</p> : null}
-        {reasonWorthShowing(reason) && !connected ? <p className="mt-3 text-[13px] text-ink-secondary">{reasonWorthShowing(reason)}</p> : null}
+        {inIphoneTab() && !connected ? <p data-pair-home-screen="" className="mt-3 text-label leading-relaxed text-ink-secondary">{IPHONE_HOME_SCREEN_HINT}</p> : null}
+        {reasonWorthShowing(reason) && !connected ? <p className="mt-3 text-label text-ink-secondary">{reasonWorthShowing(reason)}</p> : null}
         </>}
         {opening ? null : connected ? (
-          <p className="mt-4 text-[14px]">
+          <p className="mt-4 text-body">
             This browser is already connected.{" "}
-            <a href="/" className="text-accent underline">
-              Open the app
-            </a>
+            <TextLink href="/">Open the app</TextLink>
           </p>
         ) : (
           <form onSubmit={submitCode}>
@@ -135,7 +134,7 @@ export function PairPage({ initialCode, reason }: { initialCode: string | null; 
               This device
             </label>
             <TextField id="pair-label" size="card" value={label} onValueChange={setLabel} maxLength={80} />
-            {error ? <p className="mt-3 text-[13px] text-danger" role="alert">{error}</p> : null}
+            {error ? <p className="mt-3 text-label text-danger" role="alert">{error}</p> : null}
             <Button type="submit" look="primary" size="card" busy={busy} busyLabel="Connecting…" className="mt-5 w-full">Connect</Button>
           </form>
         )}

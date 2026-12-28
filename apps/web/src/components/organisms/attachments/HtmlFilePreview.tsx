@@ -20,9 +20,21 @@ export const HTML_PREVIEW_CSP = "default-src 'none'; img-src data:; style-src 'u
 
 const ChatMarkdown = lazy(() => import("@/components/organisms/chat/ChatMarkdown").then((module) => ({ default: module.ChatMarkdown })));
 
-/** Security: `<base target="_blank">` turns a plain link into a popup, which the empty sandbox blocks. */
+function aimLinksAtPopups(page: ParentNode) {
+  for (const link of page.querySelectorAll("a, area")) link.setAttribute("target", "_blank");
+  for (const template of page.querySelectorAll("template")) aimLinksAtPopups(template.content);
+}
+
+function withLinksAtPopups(source: string): string {
+  if (!/target|<svg/i.test(source)) return source;
+  const page = new DOMParser().parseFromString(source, "text/html");
+  aimLinksAtPopups(page);
+  return page.documentElement.outerHTML;
+}
+
+/** Security: every link asks for a popup, which the empty sandbox blocks. A link drawn in an SVG ignores `<base target>`. */
 export function htmlPreviewDocument(source: string): string {
-  return `<meta http-equiv="Content-Security-Policy" content="${HTML_PREVIEW_CSP}"><base target="_blank">${source}`;
+  return `<meta http-equiv="Content-Security-Policy" content="${HTML_PREVIEW_CSP}"><base target="_blank">${withLinksAtPopups(source)}`;
 }
 
 export function htmlBrowserBridge(): ((source: string, name: string) => Promise<unknown>) | undefined {

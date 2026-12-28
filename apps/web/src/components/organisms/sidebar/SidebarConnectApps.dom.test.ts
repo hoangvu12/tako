@@ -15,7 +15,7 @@ vi.mock("@/state/store", async (original) => ({ ...await original<typeof import(
 
 import { ConnectAppsButton, useSidebarApps } from "./SidebarConnectApps";
 
-const SidebarConnectApps = ({ circle }: { circle: boolean }) => createElement(ConnectAppsButton, { circle, apps: useSidebarApps() });
+const SidebarConnectApps = ({ circle }: { circle: boolean }) => createElement(ConnectAppsButton, { circle, faces: useSidebarApps().faces });
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

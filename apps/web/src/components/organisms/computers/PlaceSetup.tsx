@@ -4,6 +4,7 @@ import { useCopyFeedback } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
 import { pairingLink, serverInstallCommand } from "@/lib/place-setup";
 import { Button } from "@/components/atoms/Button";
+import { SteadyLabel } from "@/components/atoms/SteadyLabel";
 import { TextField } from "@/components/atoms/TextField";
 import { Card } from "@/components/molecules/RowGroup";
 import { CopyRow, fieldRowCls, NoteRow } from "@/components/molecules/Row";
@@ -24,10 +25,11 @@ export function PlaceSetup({ onClose }: { onClose: () => void }) {
 function CopyLine({ text, label }: { text: string; label: string }) {
   const { state, copy } = useCopyFeedback(text);
   const oneLine = text.length <= 64;
+  const words = { idle: t("vpsLink.copy"), copied: t("vpsLink.copied"), failed: t("common.notCopied") };
   return <div className="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-[12px] bg-inset py-1.5 pe-1.5 ps-3.5">
     <code data-setup-command="" className={`min-w-0 flex-1 select-all py-1 font-mono text-ink ${oneLine ? "overflow-x-auto whitespace-nowrap text-small" : "text-label [overflow-wrap:anywhere]"}`}>{text}</code>
     <Button size="row" onClick={copy} aria-label={state === "copied" ? t("vpsLink.copied") : label}>
-      {state === "copied" ? t("vpsLink.copied") : state === "failed" ? t("common.copyFailed") : t("vpsLink.copy")}
+      <SteadyLabel words={Object.values(words)}>{words[state]}</SteadyLabel>
     </Button>
   </div>;
 }

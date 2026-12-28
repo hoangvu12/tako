@@ -36,7 +36,7 @@ function OldPrice({ product }: { product: Product }) {
 const DottedSpace = () => <span className="bg-[radial-gradient(circle,currentColor_1px,transparent_1.5px)] [word-spacing:0.52em]">{" "}</span>;
 
 function Badge({ children }: { children: string }) {
-  return <span dir="auto" className="absolute start-2 top-2 max-w-[calc(100%-16px)] truncate rounded-full bg-[#00000073] px-2 text-small font-semibold leading-[22px] text-white backdrop-blur-[4px]">{children}</span>;
+  return <span dir="auto" className="absolute start-2 top-2 max-w-[calc(100%-16px)] truncate rounded-full bg-[#00000073] px-2 text-small font-semibold leading-5.5 text-white backdrop-blur-[4px]">{children}</span>;
 }
 
 function ProductTile({ product, photoHeight, priceLines, onOpen, children }: { product: Product; photoHeight?: number; priceLines: 1 | 2; onOpen: () => void; children?: ReactNode }) {
@@ -77,7 +77,7 @@ function Rows({ products, openItem, unfolded, unfold }: Pick<CardProps<"shopping
       {(unfolded ? products : products.slice(0, LIST_ROWS.folded)).map((product) => (
         <ListRow key={product.id} onOpen={() => openItem(itemOf(product))} title={product.title} line={storeOf(product)}
           picture={<RowPhoto src={product.photo} fit="whole" />}>
-          {product.badge && <span dir="auto" className="hidden min-w-0 truncate px-2 text-small font-semibold leading-[22px] @[360px]:inline">{product.badge}</span>}
+          {product.badge && <span dir="auto" className="hidden min-w-0 truncate px-2 text-small font-semibold leading-5.5 @[360px]:inline">{product.badge}</span>}
           <span className="shrink-0 tabular-nums">{priceText(product)}<span className="hidden @[360px]:inline"><OldPrice product={product} /></span></span>
         </ListRow>
       ))}

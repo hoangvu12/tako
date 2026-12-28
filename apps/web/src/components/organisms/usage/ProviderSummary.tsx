@@ -45,7 +45,7 @@ function ProviderCell({ limit, display }: { limit: EngineLimit; display: UsageDi
   const share = rowShare(lead, display);
   const when = resetDistance(lead.resetsAt, now);
   return (
-    <div data-usage-provider={limit.engine} data-tone={lead.tone} className="flex min-w-0 flex-col gap-2 rounded-[9px] px-[var(--row-x,10px)] py-2.5">
+    <div data-usage-provider={limit.engine} data-tone={lead.tone} className="flex min-w-0 flex-col gap-2 rounded-field px-[var(--row-x,10px)] py-2.5">
       <div className="flex min-w-0 items-center gap-2">
         <ProviderMark driverKind={DRIVER_MARK[limit.driver]} size={15} className="shrink-0" />
         <span className="min-w-0 flex-1 truncate text-label text-ink">{limit.name}</span>
@@ -53,10 +53,10 @@ function ProviderCell({ limit, display }: { limit: EngineLimit; display: UsageDi
       </div>
       <div className="flex items-baseline gap-1.5">
         {out ? (
-          <span className="text-[20px] font-medium leading-6 text-danger">{t("usage.summary.atLimit")}</span>
+          <span className="text-heading font-medium leading-6 text-danger">{t("usage.summary.atLimit")}</span>
         ) : (
           <>
-            <span className="text-[20px] font-medium leading-6 tabular-nums text-ink">{share}%</span>
+            <span className="text-heading font-medium leading-6 tabular-nums text-ink">{share}%</span>
             <span className="text-label text-ink-secondary">{t(display === "left" ? "usage.summary.left" : "usage.summary.used")}</span>
           </>
         )}

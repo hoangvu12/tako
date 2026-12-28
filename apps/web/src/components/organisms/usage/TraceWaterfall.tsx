@@ -32,8 +32,8 @@ export function StatStrip({ items }: { items: Stat[] }) {
           className={cn("min-w-0 px-4 py-3.5 sm:px-5", index % 3 !== 0 && "border-l border-transparent", index >= 3 && "border-t border-transparent sm:border-t-0", index === 3 && "sm:border-l")}
           title={item.hint}
         >
-          <dt className="truncate text-[11px] font-medium uppercase tracking-[0.08em] text-ink-secondary">{item.label}</dt>
-          <dd className={cn("mt-1 truncate text-[20px] font-medium tabular-nums sm:text-[22px]", item.tone === "danger" ? "text-danger" : "text-ink")}>{item.value}</dd>
+          <dt className="truncate text-note font-medium uppercase tracking-[0.08em] text-ink-secondary">{item.label}</dt>
+          <dd className={cn("mt-1 truncate text-heading font-medium tabular-nums in-[.settings-pane]:text-title in-[.settings-pane]:font-normal", item.tone === "danger" ? "text-danger" : "text-ink")}>{item.value}</dd>
         </div>
       ))}
     </dl>
@@ -106,9 +106,9 @@ function RowName({ row, models }: { row: TraceRow; models: readonly InstanceInfo
   return (
     <>
       {icon}
-      <span className={cn("shrink-0 truncate text-[14px] drawer:text-lead", node.kind === "turn" ? "font-medium text-ink" : "text-ink", failed && "text-danger")}>{name}</span>
+      <span className={cn("shrink-0 truncate text-body in-[.settings-pane]:text-label drawer:text-lead", node.kind === "turn" ? "font-medium text-ink" : "text-ink", failed && "text-danger")}>{name}</span>
       {detail && <span className={cn("min-w-0 truncate text-label drawer:text-lead", failed ? "text-danger/80" : "text-ink-tertiary")}>{detail}</span>}
-      {node.kind === "turn" && !node.timed && <span className="shrink-0 rounded bg-raised px-1.5 text-[11px] text-ink-secondary">{t("trace.notTimed")}</span>}
+      {node.kind === "turn" && !node.timed && <span className="shrink-0 rounded bg-raised px-1.5 text-note text-ink-secondary">{t("trace.notTimed")}</span>}
     </>
   );
 }
@@ -125,7 +125,7 @@ function barClass(row: TraceRow): string {
 function Badge({ kind }: { kind: "slowest" | "costliest" }) {
   return (
     <span className={cn(
-      "ml-2 rounded-md px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.06em]",
+      "ml-2 rounded-md px-1.5 py-0.5 text-note font-semibold uppercase tracking-[0.06em]",
       kind === "slowest" ? "bg-warning/15 text-warning" : "bg-accent/12 text-accent",
     )}>{t(kind === "slowest" ? "trace.slowest" : "trace.costliest")}</span>
   );
@@ -161,7 +161,7 @@ function RowBar({ row, origin, axisMax, badges, now, trackPx }: {
   return (
     <>
       {point
-        ? <span className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rotate-45 rounded-[2px] bg-ink-tertiary" style={{ left: `${startPct}%` }} />
+        ? <span className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rotate-45 rounded-xs bg-ink-tertiary" style={{ left: `${startPct}%` }} />
         : <span className={cn("absolute top-1/2 h-[18px] -translate-y-1/2 rounded-md", barClass(row))} style={{ left: `${startPct}%`, width: `max(${width}%, 3px)` }} />}
       <span className={cn("absolute top-1/2 flex -translate-y-1/2 items-center whitespace-nowrap text-label tabular-nums", place === "inside" || place === "at the end" ? "text-ink" : "text-ink-secondary")} style={labelStyle}>
         {label}
@@ -177,8 +177,8 @@ export function TraceFrame({ title, isBusy, actions, children }: { title: string
     <section className="overflow-hidden rounded-2xl border border-transparent bg-card" data-testid="trace-waterfall" aria-label={t("trace.title")} aria-busy={isBusy}>
       <header className="flex items-center gap-3 border-b border-transparent px-5 py-4">
         <Sparkles size={16} className="shrink-0 text-accent" aria-hidden />
-        <span className="shrink-0 text-[15px] font-semibold text-ink">{t("trace.title")}</span>
-        <span className="min-w-0 flex-1 truncate text-[15px] text-ink-secondary" title={title}>{title}</span>
+        <span className="shrink-0 text-lead in-[.settings-pane]:text-label font-semibold text-ink">{t("trace.title")}</span>
+        <span className="min-w-0 flex-1 truncate text-lead in-[.settings-pane]:text-label text-ink-secondary" title={title}>{title}</span>
         {actions}
       </header>
       {children}
@@ -221,7 +221,7 @@ export function TraceWaterfall({ detail, now }: { detail: TraceDetail; now: numb
       <StatStrip items={totalsStats(root, t("trace.stat.duration"))} />
       <div role="tree" aria-label={t("trace.spans")} className="border-t border-transparent">
         <div className="grid grid-cols-1 border-b border-transparent sm:grid-cols-[minmax(220px,38%)_1fr]">
-          <div className="hidden px-5 py-2.5 text-[11px] font-medium uppercase tracking-[0.08em] text-ink-secondary sm:block">{t("trace.span")}</div>
+          <div className="hidden px-5 py-2.5 text-note font-medium uppercase tracking-[0.08em] text-ink-secondary sm:block">{t("trace.span")}</div>
           <div ref={track} className="relative mx-4 h-9 sm:ml-0 sm:mr-6 sm:border-l sm:border-transparent">
             {axis.ticks.map((tick, index) => (
               <span

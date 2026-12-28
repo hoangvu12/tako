@@ -42,7 +42,7 @@ export function SheetGrid({ grid, editing, title, onChange }: {
 
   return (
     <div ref={root} data-sheet-grid={editing ? "editing" : "view"} className="flex min-w-0 flex-col gap-2">
-      <div className="max-h-[calc(100dvh-180px)] min-w-0 overflow-auto rounded-[12px] bg-(--chat-card) [scrollbar-width:thin]">
+      <div className="max-h-[calc(100dvh-180px)] min-w-0 overflow-auto rounded-xl bg-(--chat-card) [scrollbar-width:thin]">
         <table data-selectable="" aria-label={title} className="border-separate border-spacing-0 tabular-nums">
           <thead className="sticky top-0 z-[1]">
             <tr>
@@ -76,7 +76,7 @@ export function SheetGrid({ grid, editing, title, onChange }: {
         </table>
       </div>
       {grid.length - 1 > SHEET_ROWS_SHOWN && (
-        <p className="px-1 text-small leading-[18px] text-ink-tertiary">{t("documents.sheet.more", { n: (grid.length - 1 - SHEET_ROWS_SHOWN).toLocaleString() })}</p>
+        <p className="px-1 text-small leading-4.5 text-ink-tertiary">{t("documents.sheet.more", { n: (grid.length - 1 - SHEET_ROWS_SHOWN).toLocaleString() })}</p>
       )}
       {editing && (
         <div className="flex gap-1.5">

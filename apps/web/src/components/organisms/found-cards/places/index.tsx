@@ -137,7 +137,7 @@ function PlacePage({ place, timeZone }: { place: Place; timeZone?: string }) {
   return (
     <NarrowPage>
       <div className="flex flex-col gap-1">
-        <Photo src={photo?.url} fit="cover" missing={kindIcon(place)} className="h-[132px] w-full rounded-[16px]" />
+        <Photo src={photo?.url} fit="cover" missing={kindIcon(place)} className="h-[132px] w-full rounded-card" />
         {photo?.credit && (
           <CreditLink url={photo.credit.page} className="self-end text-end">
             {t("cards.places.photoBy", { author: [photo.credit.author, photo.credit.licence].filter(Boolean).join(", ") })}
@@ -157,7 +157,7 @@ function PlacePage({ place, timeZone }: { place: Place; timeZone?: string }) {
       </div>
       {note && <PageNote>{note}</PageNote>}
       {(hours || address || phone) && (
-        <div className={cn("rounded-[16px] pt-1.5", TILE_SURFACE)}>
+        <div className={cn("rounded-card pt-1.5", TILE_SURFACE)}>
           <Facts>
             {hours && (
               <Fact label={t("cards.places.hours")}>
