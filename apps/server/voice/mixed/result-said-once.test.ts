@@ -100,7 +100,7 @@ async function onACallWithAJob(scene: Scene) {
   const deps: CallDeps = {
     store: { onChange: (listener) => { listeners.add(listener); return () => listeners.delete(listener); } },
     send: async ({ text }) => ({ kind: "started", messageId: `job-${jobs.push(text)}` }),
-    respond: async () => ({ ok: true }), queued: () => false, waitsForAnotherBot: () => false, signedIn: () => true, personKey: () => undefined, activity: () => "idle", broadcast: () => {},
+    respond: async () => ({ ok: true }), queued: () => false, hasMovedAway: () => false, waitsForAnotherBot: () => false, signedIn: () => true, personKey: () => undefined, activity: () => "idle", broadcast: () => {},
     service: () => ({ service, key: "speaking-key" }),
     settings: () => ({ readTypedReplies: true, idleMinutes: 5 }),
     voice: () => ({ voice: "ada", speed: 1, language: "en", picks: {}, pause: "eager", words: [] }),

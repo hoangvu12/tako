@@ -1,5 +1,6 @@
 import type { CallFrame, CallTrouble } from "../../../packages/shared/voice-call.ts";
 import type { LiveCallState, LiveEndReason } from "../../../packages/shared/wire.ts";
+import type { StoreChange } from "../store.ts";
 import type { CloseReason } from "./contract.ts";
 import type { SoundCall, SoundPage } from "./sound-socket.ts";
 
@@ -11,6 +12,9 @@ export const END_OF: Record<CloseReason, { reason: LiveEndReason; trouble?: Call
   expired: { reason: "expired" },
   service: { reason: "error", trouble: "service" },
 };
+
+export const takesCallAway = (change: StoreChange, { botId, threadId }: LiveCallState): boolean =>
+  change.type === "thread.deleted" ? change.threadId === threadId : (change.type === "bot.deleted" || change.type === "bot.left") && change.botId === botId;
 
 export const endedFrame = ({ trouble, failedService, failedThinker, need, refusedModel, endReason }: LiveCallState): CallFrame => ({ type: "ended", ...(endReason === "shutdown" ? { quit: true } : {}), ...(trouble ? { trouble } : {}), ...(failedService ? { failedService } : {}), ...(failedThinker ? { failedThinker } : {}), ...(need ? { need } : {}), ...(refusedModel ? { refusedModel } : {}) });
 

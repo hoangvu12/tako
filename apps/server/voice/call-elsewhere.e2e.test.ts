@@ -338,6 +338,14 @@ posixOnly("a call to a bot on another computer", () => {
     }, 90_000);
   });
 
+  it("says that the bot is moving when it goes to another computer during its call", async () => {
+    const mover = await make(here, "Scout");
+    const { page } = await talk(mover);
+    expect((await api(here, "POST", `device-moves/${mover.id}`, { deviceId: there.id })).status).toBe(202);
+    await expect.poll(() => page.of("ended"), { timeout: 45_000 }).toEqual([{ type: "ended", trouble: "bot-moving" }]);
+    await vi.waitFor(async () => expect((await start(mover)).status).toBe(201), { timeout: 30_000, interval: 500 });
+  }, 90_000);
+
   it("ends with the reason when Tako on the other computer closes", async () => {
     const { page } = await talk(quill);
     await there.stopKeepingTailscaleOnline();

@@ -11,7 +11,7 @@ import { fromBackgroundWork, setupIsOwed } from "./chat-on-a-call.ts";
 import type { CallResult } from "./call-results.ts";
 import { CallRefused, LanguageRefused, ModelRefused, type CallLine, type SayUpdate, type ServiceEvent } from "./contract.ts";
 import { CallBusyError, CallSignedOutError, CallTroubleError, endedWhileOpening } from "./call-errors.ts";
-import { END_OF, endedFrame, soundOfEnded } from "./ended-call.ts";
+import { END_OF, endedFrame, soundOfEnded, takesCallAway } from "./ended-call.ts";
 import { withLastWords } from "./call-task.ts";
 import { landedOf, MAX_TASK_CHARS, NOT_LOOKED_UP, nothingStarted, ONLY_SMALL_TALK, SAY_NOTHING, SAY_YOU_ARE_ON_IT, TOO_LONG } from "./job-tools.ts";
 import { kindOfTalk, newCall, type Call, type Timer } from "./running-call.ts";
@@ -667,8 +667,7 @@ export class CallController {
   }
 
   private onStoreChange(call: Call, change: StoreChange): void {
-    if (change.type === "thread.deleted" && change.threadId === call.state.threadId) this.afterStoreWrite(call, () => this.finish(call, "deleted"));
-    else if ((change.type === "bot.deleted" || change.type === "bot.left") && change.botId === call.state.botId) this.afterStoreWrite(call, () => this.finish(call, "deleted"));
+    if (takesCallAway(change, call.state)) this.afterStoreWrite(call, () => this.finish(call, "deleted", this.deps.hasMovedAway(call.state.botId) ? "bot-moving" : undefined));
     else if ((change.type === "message" || change.type === "message.patch") && change.threadId === call.state.threadId) {
       const { type, message } = change;
       this.afterStoreWrite(call, () => this.onMessage(call, type, message));

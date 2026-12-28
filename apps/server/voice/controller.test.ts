@@ -84,6 +84,7 @@ function setup(overrides: Partial<CallDeps> = {}, kind: Partial<KeyedCallService
     store: { onChange: (listener) => { listeners.add(listener); return () => listeners.delete(listener); } },
     send, respond,
     queued: (_bot, _thread, id) => queue.has(id),
+    hasMovedAway: () => false,
     waitsForAnotherBot: () => false,
     signedIn: () => true,
     personKey: (auth) => (auth.kind === "session" ? `p_${auth.session.id}` : undefined),

@@ -19,6 +19,7 @@ export interface CallDeps {
   store: { onChange(listener: (change: StoreChange) => void): () => void };
   send(input: { auth: RequestAuth; botId: string; threadId: string; text: string; callId: string }): Promise<CallSendResult>;
   respond(input: { auth: RequestAuth; threadId: string; requestId: string; behavior: "allow" | "deny" | "answer"; message?: string; callId?: string }): Promise<CallRespondResult>;
+  hasMovedAway(botId: string): boolean;
   waitsForAnotherBot(threadId: string): boolean;
   queued(botId: string, threadId: string, queueId: string): boolean;
   signedIn(auth: RequestAuth): boolean;

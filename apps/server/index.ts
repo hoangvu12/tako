@@ -8905,6 +8905,7 @@ const calls = new CallController({
     if (result.status === 401) throw new CallSignedOutError();
     return { ok: false, error: result.error };
   },
+  hasMovedAway: (botId) => movedOut.get(botId) !== null,
   waitsForAnotherBot: (threadId) => coordinator.awaitingTeammateThreads().has(threadId),
   queued: isSteeredMessageQueued,
   signedIn: callerSignedIn,
