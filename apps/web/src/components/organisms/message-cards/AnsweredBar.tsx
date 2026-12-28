@@ -18,6 +18,7 @@ import { BotAvatar } from "@/components/atoms/Avatar";
 import { appLogo } from "@/components/organisms/connect-apps/logos";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { RevealedText } from "@/components/molecules/RevealedText";
+import { RuleToBeSaved, useRuleOffer } from "./PermissionCard";
 import { sendOutcome } from "./ReviewCards";
 import { ServiceTile } from "@/components/atoms/icons/ServiceIcon";
 import { UndoSlot } from "./UndoSlot";
@@ -130,9 +131,9 @@ function EditRule({ rule, className }: { rule: string; className?: string }) {
   );
 }
 
-export function RuleLine({ title, rule, editOnBar = false }: { title: string; rule: string; editOnBar?: boolean }) {
+export function RuleLine({ title, rule, editOnBar = false, undo, className }: { title: string; rule: string; editOnBar?: boolean; undo?: ReactNode; className?: string }) {
   return (
-    <div data-under-rule="" className="mt-3 flex items-end gap-3">
+    <div data-under-rule="" className={cn("mt-3 flex items-end gap-3", className)}>
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1.5 text-[13px] leading-[18px] text-ink-tertiary">
           <ShieldCheck size={14} aria-hidden="true" className="shrink-0" />
@@ -140,7 +141,7 @@ export function RuleLine({ title, rule, editOnBar = false }: { title: string; ru
         </p>
         <p dir="auto" className="break-words text-[14px] leading-5 text-ink">{rule}</p>
       </div>
-      <EditRule rule={rule} className={editOnBar ? "sm:hidden" : undefined} />
+      <span className="flex shrink-0 items-center gap-1">{undo}<EditRule rule={rule} className={editOnBar ? "sm:hidden" : undefined} /></span>
     </div>
   );
 }
@@ -262,12 +263,8 @@ export function barFor(card: OptionCardData, botName: string, allowed: boolean, 
 
 function RuleToSave({ rule, busy, onSave, onCancel }: { rule: string; busy: boolean; onSave: () => void; onCancel: () => void }) {
   return (
-    <div data-rule-to-save="">
-      <p className="flex items-center gap-1.5 text-[13px] leading-[18px] text-ink-tertiary">
-        <ShieldCheck size={14} aria-hidden="true" className="shrink-0" />
-        {t("permCard.always.adding")}
-      </p>
-      <p dir="auto" className="break-words text-[14px] leading-5 text-ink">{rule}</p>
+    <div>
+      <RuleToBeSaved rule={rule} />
       <div className="mt-3 flex flex-wrap justify-end gap-2">
         <button type="button" onClick={onCancel} className={cardTertiary(CARD_BUTTON_MD)}>{t("approval.action.cancel")}</button>
         <button type="button" data-save-rule="" disabled={busy} onClick={onSave} className={cardPrimary(CARD_BUTTON_MD)}>{t("approval.action.alwaysAllow")}</button>
@@ -276,16 +273,47 @@ function RuleToSave({ rule, busy, onSave, onCancel }: { rule: string; busy: bool
   );
 }
 
-export function AnsweredBar({ card, botName, allowedWords, threadId }: { card: OptionCardData; botName: string; allowedWords?: string; threadId?: string }) {
+export function useCardRule(card: OptionCardData, threadId: string | undefined, didNotWork = false) {
   const [busy, setBusy] = useState(false);
   const [showsRule, setShowsRule] = useState(false);
+  const person = useOwnerOrAdmin() !== false;
+  const { ruleSaved, requestId } = card;
+  const mayChange = person && Boolean(threadId && requestId);
+  const change = (save: boolean) => {
+    setBusy(true);
+    void saveCardRule(threadId!, requestId!, save).catch(() => {}).finally(() => { setBusy(false); setShowsRule(false); });
+  };
+  const saved = ruleSaved && !ruleSaved.undone ? ruleSaved.rule : undefined;
+  const offer = mayChange && card.expired && !ruleSaved ? card.ruleOffer : undefined;
+  const nextTime = (className?: string) => offer && !showsRule
+    ? <button type="button" data-always-next-time="" onClick={() => setShowsRule(true)} className={cn(cardSecondary(CARD_BUTTON_MD), className)}>{t("permCard.alwaysNextTime")}</button> : undefined;
+  const undo = mayChange && ruleSaved && !ruleSaved.wasThere
+    ? <UndoSlot undone={ruleSaved.undone === true} undoing={busy} onUndo={() => change(false)} className="text-[13px] leading-[18px]" /> : undefined;
+  if (didNotWork) return { undo, below: saved && <RuleLine title={t("permCard.ruleSaved")} rule={saved} undo={undo} /> };
+  return {
+    saved,
+    undo,
+    line: saved && <RuleLine title={t("permCard.ruleSaved")} rule={saved} editOnBar={Boolean(undo)} />,
+    nextTimeOnPhone: offer && !showsRule && <div className="mt-3 flex justify-end sm:hidden">{nextTime()}</div>,
+    action: undo ? <span className="flex items-center gap-1">{undo}{saved && <EditRule rule={saved} className="max-sm:hidden" />}</span> : nextTime("max-sm:hidden"),
+    below: offer && showsRule ? <RuleToSave rule={offer} busy={busy} onSave={() => change(true)} onCancel={() => setShowsRule(false)} /> : undefined,
+  };
+}
+
+export function RuleOnOpenCard({ card, requestId, threadId, className }: { card: OptionCardData; requestId: string; threadId: string; className?: string }) {
+  const { offer, always } = useRuleOffer(card, requestId);
+  const { saved, undo } = useCardRule(card, threadId);
+  if (offer && always) return <RuleToBeSaved rule={offer} className={className} />;
+  return saved ? <RuleLine title={t("permCard.ruleSaved")} rule={saved} undo={undo} className={className} /> : null;
+}
+
+export function AnsweredBar({ card, botName, allowedWords, threadId }: { card: OptionCardData; botName: string; allowedWords?: string; threadId?: string }) {
   const expired = card.expired === true;
   const allowed = card.answered === "allow" && !expired;
   const proposal = isProposal(card);
   const elsewhere = useOtherDevice(), here = useThisDevice();
   const bar = barFor(card, botName, allowed, elsewhere?.name ?? here?.name ?? "");
-  const { ruleSaved } = card;
-  const saved = ruleSaved && !ruleSaved.undone ? ruleSaved.rule : undefined;
+  const { saved, line, nextTimeOnPhone, action, below } = useCardRule(card, threadId, bar.did?.tone === "failed");
   const answered = bar.did?.words ?? (expired ? t(card.computer ? "chat.bar.expired" : "chat.bar.expiredNotDone")
     : !allowed ? t(proposal ? "approval.status.cancelled" : "approval.status.denied")
     : card.computer ? t(card.computer.answer === "always" ? "chat.bar.alwaysAllowed" : "chat.bar.allowedChat")
@@ -294,25 +322,12 @@ export function AnsweredBar({ card, botName, allowedWords, threadId }: { card: O
   const tone = bar.did?.tone ?? (allowed || saved ? "done" : expired ? "expired" : "closed");
   const via = card.answeredBy?.via;
   const how = via ? t(via === "call" ? "approval.status.byVoice" : "approval.status.byReaction") : "";
-  const person = useOwnerOrAdmin() !== false;
-  const place = person && threadId && card.requestId ? { threadId, requestId: card.requestId } : undefined;
-  const change = (save: boolean) => {
-    if (!place) return;
-    setBusy(true);
-    void saveCardRule(place.threadId, place.requestId, save).catch(() => {}).finally(() => { setBusy(false); setShowsRule(false); });
-  };
-  const offer = place && expired && !ruleSaved ? card.ruleOffer : undefined;
-  const nextTime = (className?: string) => offer && !showsRule
-    ? <button type="button" data-always-next-time="" onClick={() => setShowsRule(true)} className={cn(cardSecondary(CARD_BUTTON_MD), className)}>{t("permCard.alwaysNextTime")}</button> : undefined;
-  const undo = place && ruleSaved && !ruleSaved.wasThere
-    ? <UndoSlot undone={ruleSaved.undone === true} undoing={busy} onUndo={() => change(false)} className="text-[13px] leading-[18px]" /> : undefined;
   const summary = saved ? [saved] : [answered, bar.what, how];
   return (
     <CardSettledRow key={tone} icon={bar.icon} label={saved ? t("permCard.ruleSaved") : bar.label} tone={tone} ariaLabel={`${bar.label}: ${saved ? t("permCard.ruleSaved") : answered}`}
       summary={summary.filter(Boolean).join(" · ")} title={bar.title}
-      detail={saved ? <>{bar.detail}<RuleLine title={t("permCard.ruleSaved")} rule={saved} editOnBar={Boolean(undo)} /></> : expired && !card.computer ? <><p>{t("permCard.didnt", { name: botName })}</p>{bar.detail}{offer && !showsRule && <div className="mt-3 flex justify-end sm:hidden">{nextTime()}</div>}</> : bar.detail}
-      action={undo ? <span className="flex items-center gap-1">{undo}{saved && <EditRule rule={saved} className="max-sm:hidden" />}</span> : nextTime("max-sm:hidden")}
-      below={offer && showsRule ? <RuleToSave rule={offer} busy={busy} onSave={() => change(true)} onCancel={() => setShowsRule(false)} /> : undefined} />
+      detail={saved ? <>{bar.detail}{line}</> : expired && !card.computer ? <><p>{t("permCard.didnt", { name: botName })}</p>{bar.detail}{nextTimeOnPhone}</> : bar.detail}
+      action={action} below={below} />
   );
 }
 

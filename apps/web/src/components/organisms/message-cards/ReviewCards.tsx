@@ -5,6 +5,7 @@ import type { OptionCardData } from "@/state/store";
 import type { EmailEdits, EmailReview } from "../../../../../../packages/shared/email-review";
 import type { MessageEdits, MessageReview } from "../../../../../../packages/shared/message-review";
 import type { PurchaseSummary } from "../../../../../../packages/shared/purchase";
+import { useCardRule } from "./AnsweredBar";
 import { AskDetail, CardSettledRow } from "./AskCard";
 
 const ADDRESS = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/u;
@@ -134,12 +135,14 @@ const OUTCOME_MARK = {
   warning: <TriangleAlert size={14} className="shrink-0 text-warning" aria-hidden="true" />,
 };
 
-export function ReviewRecord({ card }: { card: OptionCardData }) {
+export function ReviewRecord({ card, threadId }: { card: OptionCardData; threadId?: string }) {
   const outcome = reviewOutcome(card);
+  const { saved, line: savedRule, nextTimeOnPhone, action, below } = useCardRule(card, threadId, outcome.mark === "not-done" || outcome.mark === "warning");
+  const title = t("emailReview.recordTitle", { app: appOf(card) });
   return (
-    <CardSettledRow key={outcome.mark} icon={<Mail size={13} />} label={appOf(card)} summary={outcome.line} ariaLabel={t("emailReview.recordTitle", { app: appOf(card) })}
+    <CardSettledRow key={outcome.mark} icon={<Mail size={13} />} label={saved ? t("permCard.ruleSaved") : appOf(card)} summary={saved ?? outcome.line} ariaLabel={title}
       tone={outcome.mark === "done" ? "done" : outcome.mark === "waiting" ? "expired" : outcome.mark === "not-done" ? "closed" : "failed"}
-      title={t("emailReview.recordTitle", { app: appOf(card) })} detail={<div className="pt-2"><AskDetail text={card.subtitle} /></div>} />
+      title={saved ? outcome.line : title} action={action} below={below} detail={<div className="pt-2"><AskDetail text={card.subtitle} />{savedRule}{nextTimeOnPhone}</div>} />
   );
 }
 

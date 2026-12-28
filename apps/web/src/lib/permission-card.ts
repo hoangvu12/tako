@@ -38,10 +38,11 @@ export function pickAlways(requestId: string, picked: boolean): void {
 }
 
 export function useAlwaysPicked(requestId: string): boolean {
+  const picked = () => alwaysPicked.has(requestId);
   return useSyncExternalStore((watch) => {
     watchers.add(watch);
     return () => { watchers.delete(watch); };
-  }, () => alwaysPicked.has(requestId));
+  }, picked, picked);
 }
 
 export const saveCardRule = (threadId: string, requestId: string, save: boolean): Promise<unknown> =>

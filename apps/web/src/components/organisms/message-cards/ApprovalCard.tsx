@@ -277,7 +277,7 @@ export function ApprovalCard({
 }) {
   const card = message.card;
   if (!card) return null;
-  if (showsReviewRecord(card)) return card.scriptList && card.script ? <ScriptRecord card={card} items={card.scriptList.items} script={card.script} name={bot?.name ?? t("approval.someone")} /> : isDraftCard(card) ? <DraftRecord card={card} /> : card.purchase ? <PurchaseRecord card={card} /> : <ReviewRecord card={card} />;
+  if (showsReviewRecord(card)) return card.scriptList && card.script ? <ScriptRecord card={card} items={card.scriptList.items} script={card.script} name={bot?.name ?? t("approval.someone")} /> : isDraftCard(card) ? <DraftRecord card={card} threadId={threadId} /> : card.purchase ? <PurchaseRecord card={card} /> : <ReviewRecord card={card} threadId={threadId} />;
   if (cardAutomation(card)) return <TriggerCard card={card} threadId={threadId} />;
   if (card.deletedBot) return <DeletedBotBar name={card.deletedBot.name} />;
   if (showsSettledChange(card) && (card.autoApplied === true || card.settingsChange)) return <SettledChangeEvent message={message} threadId={threadId} />;

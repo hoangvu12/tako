@@ -307,3 +307,59 @@ describe("the message card", () => {
     for (const part of ["Shipping at 5", "2 attachments"]) expect(container.textContent).toContain(part);
   });
 });
+
+describe("Always allow on something a bot wants to send", () => {
+  const RULE = "Sending the weekly report to Sam";
+  const slack = { app: "Slack", to: "#team", text: "Report is up." };
+  const waitingEmail = { title: "Send this email?", tool: "gmail/gmail_send_email", outboundRequest: { tool: "gmail/gmail_send_email", app: "Gmail" }, waits: true as const, revision: 1, ruleOffer: RULE };
+  const named = (label: string) => [...document.querySelectorAll<HTMLElement>("button, [role^=menuitem]")].find((one) => one.textContent?.startsWith(label) || one.getAttribute("aria-label") === label);
+  const press = (label: string) => act(async () => { named(label)!.click(); });
+
+  it.each([
+    ["an email", "Send email", { ...waitingEmail, email }],
+    ["an email the card can't show whole", "Send email", waitingEmail],
+    ["a message", "Send message", { tool: "slack/slack_post_message", outboundRequest: { tool: "slack/slack_post_message", app: "Slack" }, messageReview: slack, ruleOffer: RULE }],
+    ["a post", "Post", { tool: "twitter/create-tweet", outboundRequest: { tool: "twitter/create-tweet", app: "X" }, messageReview: { app: "X", to: "", text: "We launched.", post: true as const }, ruleOffer: RULE }],
+  ])("shows the rule for %s before it is saved, and saves it with the send", async (_what, send, sending) => {
+    draw(card(sending));
+    expect(container.textContent).not.toContain(RULE);
+    await press("More ways to allow");
+    await press("Always allow");
+    expect(container.textContent).toContain("Adding to your Never ask rules");
+    expect(container.textContent).toContain(RULE);
+    expect(fixture.dispatch).not.toHaveBeenCalled();
+    await act(async () => { container.querySelector<HTMLElement>("[data-approval-allow]")!.click(); });
+    expect(container.querySelector("[data-approval-allow]")?.textContent).toBe(send);
+    expect(fixture.dispatch).toHaveBeenLastCalledWith(expect.objectContaining({ type: "decideRequest", requestId: "r1", behavior: "allow", saveRule: true }));
+  });
+
+  it("saves no rule with a plain send", () => {
+    const button = draw(card({ ...waitingEmail, requestId: "r2", email }));
+    act(() => button("Send email")!.click());
+    expect(fixture.dispatch.mock.calls.at(-1)![0]).not.toHaveProperty("saveRule");
+  });
+
+  it("keeps the saved rule and its Undo in sight when the email comes back unsent", () => {
+    draw(card({ ...waitingEmail, email, ruleSaved: { rule: RULE }, emailProblem: { kind: "failed", reason: "The mailbox is full." } }));
+    expect(container.textContent).toContain(RULE);
+    expect(named("Undo")).toBeDefined();
+    expect(named("More ways to allow")).toBeUndefined();
+  });
+
+  it("leaves the rule with Undo and Edit rule once the email went out", () => {
+    draw(card({ ...waitingEmail, email, answered: "allow", sendResult: { state: "sent" }, ruleSaved: { rule: RULE } }));
+    expect(container.textContent).toContain(`Added to your Never ask rules${RULE}`);
+    for (const label of ["Undo", "Edit rule"]) expect(named(label)).toBeDefined();
+  });
+
+  it.each([
+    [{ answered: "allow", sendResult: { state: "failed" } }, "GmailCouldn't send"],
+    [{ answered: "allow", sendResult: { state: "unknown" } }, "GmailNot sure it was sent"],
+    [{ answered: "deny" }, "GmailDiscarded"],
+  ] as const)("says first that the email did not go out (%j), with the saved rule, Undo and Edit rule below", (state, said) => {
+    draw(card({ ...waitingEmail, email, ...state, ruleSaved: { rule: RULE } }));
+    expect(container.textContent!.startsWith(said)).toBe(true);
+    expect(container.textContent).toContain(`Added to your Never ask rules${RULE}`);
+    for (const label of ["Undo", "Edit rule"]) expect(named(label)).toBeDefined();
+  });
+});

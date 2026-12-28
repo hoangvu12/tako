@@ -23,8 +23,9 @@ import { RUN_COMMAND_TOOL } from "../../../../../../packages/shared/ask-first";
 import { EmailProblemLine, PurchaseSummaryView } from "./ReviewCards";
 import { isDraftCard } from "./DraftCard";
 import { ScriptCard } from "./ScriptCard";
-import { PermissionCardActions, PermissionCardPanel } from "./PermissionCard";
-import { isStepCard } from "@/lib/permission-card";
+import { RuleOnOpenCard } from "./AnsweredBar";
+import { BESIDE_ARROW, PermissionCardActions, PermissionCardPanel, useRuleOffer, WaysToAllow } from "./PermissionCard";
+import { isStepCard, pickAlways } from "@/lib/permission-card";
 
 interface ApprovalLabels {
   [tool: string]: LocaleKey;
@@ -276,7 +277,10 @@ export function PendingApprovalActions({
   const purchase = pending.message.card?.purchase ?? pending.message.card?.outboundRequest?.purchase;
   const waits = waitsAsEmail(pending.message.card), list = pending.message.card?.scriptList ? pending.message.card : undefined;
   const computer = pending.message.card?.computer;
-  const decide = (behavior: "allow" | "deny", always = false) =>
+  const byRule = useRuleOffer(pending.message.card!, pending.requestId);
+  const ways = waits ? byRule.ways : [], savesRule = waits && byRule.always;
+  const decide = (behavior: "allow" | "deny", always = false) => {
+    pickAlways(pending.requestId, false);
     dispatch({
       type: "decideRequest",
       threadId,
@@ -285,8 +289,10 @@ export function PendingApprovalActions({
       message: behavior === "deny" ? "Denied by the user." : undefined,
       always: always && (pending.allowSession || pending.allowTask || computer) ? true : undefined,
       ...(waits ? { revision: pending.message.card?.revision } : {}),
+      ...(behavior === "allow" && savesRule ? { saveRule: true } : {}),
       onError: (_, showBanner) => answerFailed({ botId: bot?.id, threadId, messageId: pending.message.id }, showBanner),
     });
+  };
 
   const allow = cardPrimary(CARD_BUTTON_MD);
   const marked = (action: string) => (tag ? { [`data-${tag}-action`]: action } : {});
@@ -318,6 +324,7 @@ export function PendingApprovalActions({
   );
   return (
     <Fragment key={pending.requestId}>
+      {waits && <RuleOnOpenCard card={pending.message.card!} requestId={pending.requestId} threadId={threadId} className="w-full basis-full" />}
       {!computer && alwaysButton}
       <span data-approval-column={computer ? "" : undefined} className="flex flex-wrap items-center justify-end gap-2">
         <button
@@ -336,13 +343,13 @@ export function PendingApprovalActions({
             data-approval-allow=""
             type="button"
             onClick={() => decide("allow")}
-            className={cn(allow, allowAll ? "rounded-e-none pe-2 active:[scale:none]!" : arrowSpace === "inside" && "pe-[34px] pointer-coarse:pe-[52px]")}
+            className={cn(allow, allowAll || ways.length > 0 ? BESIDE_ARROW : arrowSpace === "inside" && "pe-[34px] pointer-coarse:pe-[52px]")}
           >
             {list ? list.options[0] : titled ? pending.message.card?.options[0] : purchase ? t("purchase.confirm") : waits ? t("emailReview.send") : isRoutineRequest || isProfileRequest
                 ? t("approval.action.confirm")
                 : t(allowLabel(pending.message.card))}
           </button>
-          {allowAll && <AllowAllMenu {...allowAll} />}
+          {ways.length > 0 ? <WaysToAllow rows={ways} /> : allowAll && <AllowAllMenu {...allowAll} />}
         </span>
       </span>
     </Fragment>

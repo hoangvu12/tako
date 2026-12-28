@@ -2,13 +2,14 @@ import type { ReactNode } from "react";
 import { Mail, Pencil, Send } from "@/icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import { pickAlways } from "@/lib/permission-card";
 import { useAnswerFailed } from "@/lib/use-answer-failed";
 import { useStore, type Bot, type OptionCardData } from "@/state/store";
 import type { EmailEdits, EmailReview } from "../../../../../../packages/shared/email-review";
 import type { MessageEdits, MessageReview } from "../../../../../../packages/shared/message-review";
 import { formatAppBytes } from "@/components/organisms/mini-apps/AppChrome";
-import { AppLogo, RuleLine, Unasked, unaskedWords } from "./AnsweredBar";
-import { PausedByRule, WaitsUntil } from "./PermissionCard";
+import { AppLogo, RuleLine, RuleOnOpenCard, Unasked, unaskedWords, useCardRule } from "./AnsweredBar";
+import { BESIDE_ARROW, PausedByRule, useRuleOffer, WaitsUntil, WaysToAllow } from "./PermissionCard";
 import { ASK_CARD_LIFT, ASK_CARD_RING, CardSettledRow, CardTitlebar, cardPrimary, cardSecondary, cardTertiary } from "./AskCard";
 import { appLogo } from "@/components/organisms/connect-apps/logos";
 import type { Pending } from "./PendingApproval";
@@ -130,16 +131,21 @@ export function DraftCard({ pending, threadId, bot, tag, pager }: { pending: Pen
   const edits: EmailEdits | MessageEdits | null = draft ? email ? draftEdits(email, draft) : messageDraftEdits(draft) : null;
   const editable = email ? !email.draft : !messageReview!.fixed;
   const waits = card.waits === true;
-  const decide = (behavior: "allow" | "deny" | "answer") => dispatch({
-    type: "decideRequest",
-    threadId,
-    requestId: pending.requestId,
-    behavior,
-    message: behavior === "deny" ? "Denied by the user." : undefined,
-    edits: behavior === "deny" ? undefined : edits ?? undefined,
-    ...(waits ? { revision: card.revision } : {}),
-    onError: (_, showBanner) => answerFailed({ botId: bot?.id, threadId, messageId: pending.message.id }, showBanner),
-  });
+  const { offer, always, ways } = useRuleOffer(card, pending.requestId);
+  const decide = (behavior: "allow" | "deny" | "answer") => {
+    if (behavior !== "answer") pickAlways(pending.requestId, false);
+    dispatch({
+      type: "decideRequest",
+      threadId,
+      requestId: pending.requestId,
+      behavior,
+      message: behavior === "deny" ? "Denied by the user." : undefined,
+      edits: behavior === "deny" ? undefined : edits ?? undefined,
+      ...(behavior === "allow" && always ? { saveRule: true } : {}),
+      ...(waits ? { revision: card.revision } : {}),
+      onError: (_, showBanner) => answerFailed({ botId: bot?.id, threadId, messageId: pending.message.id }, showBanner),
+    });
+  };
   const marked = (action: string) => (tag ? { [`data-${tag}-action`]: action } : {});
   const title = t(email ? "emailReview.title" : messageReview!.post ? "messageReview.postTitle" : "messageReview.title");
   return (
@@ -157,6 +163,7 @@ export function DraftCard({ pending, threadId, bot, tag, pager }: { pending: Pen
           : <DraftText card={card} />}
         <WhatGoesWithIt card={card} />
         {card.emailProblem && <div className="pt-3"><EmailProblemLine problem={card.emailProblem} /></div>}
+        <RuleOnOpenCard card={card} requestId={pending.requestId} threadId={threadId} className="pt-3" />
       </div>
       <div className="flex flex-wrap items-center justify-end gap-1.5 px-4 pb-4 pt-5">
         {pager}
@@ -170,9 +177,12 @@ export function DraftCard({ pending, threadId, bot, tag, pager }: { pending: Pen
           {draft && waits && <button type="button" disabled={!edits} onClick={() => decide("answer")} className={cardSecondary()}>{t("common.save")}</button>}
         </div>
         <button type="button" {...marked("deny")} data-approval-deny="" onClick={() => { decide("deny"); setDraft(null); }} className={cardTertiary()}>{t("emailReview.dontSend")}</button>
-        <button type="button" {...marked("allow")} data-approval-allow="" disabled={Boolean(draft && !edits)} onClick={() => { decide("allow"); setDraft(null); }} className={cardPrimary()}>
-          {t(email ? "emailReview.send" : messageReview!.post ? "messageReview.post" : "draft.sendMessage")}
-        </button>
+        <span className="inline-flex shrink-0">
+          <button type="button" {...marked("allow")} data-approval-allow="" disabled={Boolean(draft && !edits)} onClick={() => { decide("allow"); setDraft(null); }} className={cn(cardPrimary(), offer && BESIDE_ARROW)}>
+            {t(email ? "emailReview.send" : messageReview!.post ? "messageReview.post" : "draft.sendMessage")}
+          </button>
+          {offer && <WaysToAllow rows={ways} buttonClassName={cardPrimary()} />}
+        </span>
       </div>
     </div>
   );
@@ -188,13 +198,15 @@ function draftOutcome(card: DraftCardData): { line: string; tone: "done" | "clos
   return { line: t("draft.discarded"), tone: "closed" };
 }
 
-export function DraftRecord({ card }: { card: OptionCardData }) {
-  if (!isDraftCard(card)) return null;
+export function DraftRecord({ card, threadId }: { card: DraftCardData; threadId?: string }) {
   const { line, tone } = draftOutcome(card);
+  const { saved, line: savedRule, nextTimeOnPhone, action, below } = useCardRule(card, threadId, tone === "failed" || tone === "closed");
   const sentEmail = Boolean(card.email) && tone === "done" && card.sendResult?.state === "sent" && !card.sendResult.refused?.length;
+  const happened = sentEmail ? t("emailReview.sentTo", { to: placeOf(card) }) : `${line} · ${placeOf(card)}`;
   return (
-    <CardSettledRow icon={<AppMark card={card} />} label={appName(card)} summary={sentEmail ? t("emailReview.sentTo", { to: placeOf(card) }) : `${line} · ${placeOf(card)}`} tone={tone}
+    <CardSettledRow icon={<AppMark card={card} />} label={saved ? t("permCard.ruleSaved") : appName(card)} summary={saved ?? happened} tone={tone}
       ariaLabel={t(card.email ? "emailReview.recordTitle" : card.messageReview!.post ? "messageReview.postRecordTitle" : "messageReview.recordTitle", { app: appName(card) })}
-      title={sentEmail ? undefined : placeOf(card)} detail={<div className="pt-0.5">{notesOf(card, "record")}<div className="pt-3"><DraftText card={card} /><WhatGoesWithIt card={card} />{card.underRule ? <RuleLine title={t("permCard.underRule")} rule={card.underRule} /> : card.autoApplied && tone === "done" && <Unasked words={unaskedWords("sent", card.notAskedBecause)} />}</div></div>} />
+      title={saved ? happened : sentEmail ? undefined : placeOf(card)} action={action} below={below}
+      detail={<div className="pt-0.5">{notesOf(card, "record")}<div className="pt-3"><DraftText card={card} /><WhatGoesWithIt card={card} />{card.underRule ? <RuleLine title={t("permCard.underRule")} rule={card.underRule} /> : card.autoApplied && tone === "done" && <Unasked words={unaskedWords("sent", card.notAskedBecause)} />}{savedRule}{nextTimeOnPhone}</div></div>} />
   );
 }
