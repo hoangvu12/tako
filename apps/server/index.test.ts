@@ -4467,7 +4467,7 @@ describe("harness HTTP API", () => {
       const pinnedCloud = await readJsonFileWhenReady<Dump>(fakeClaudeDump, 10_000);
       expect(pinnedCloud.argv[pinnedCloud.argv.indexOf("--model") + 1]).toBe("claude-sonnet-5");
       expect(pinnedCloud.mcpConfig.mcpServers.computer?.url, "the VPS computer's tools, reached on their first call").toMatch(/\/api\/internal\/mcp-http\/computer$/);
-      expect(pinnedCloud.systemPrompt).toContain(computerPrompt("vps"));
+      expect(pinnedCloud.systemPrompt).toContain(computerPrompt("vps", undefined, true));
       expect((await api("GET", `/api/bots/${bot.id}/computer?threadId=${bot.threadId}`)).body.surface).toBe("cloud");
       const joined = await api("POST", `/api/bots/${bot.id}/computer/join?threadId=${bot.threadId}`, {});
       // the viewer runs the fixture's ssh shim, an ssh.cmd that spawn on Windows never finds (it looks for .exe), so it opens off Windows
@@ -5706,10 +5706,10 @@ describe("harness HTTP API", () => {
       await idle(bot.id);
 
       expect((await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "shared" } })).status).toBe(200);
-      expect((await computerSection(bot.id)).text).toContain(computerPrompt("vps"));
+      expect((await computerSection(bot.id)).text).toContain(computerPrompt("vps", undefined, true));
       expect((await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "per-bot" } })).status).toBe(200);
       expect((await api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface: "cloud" })).status).toBe(200);
-      expect(await turnPrompt(messagesPath)).toContain(computerPrompt("vps"));
+      expect(await turnPrompt(messagesPath)).toContain(computerPrompt("vps", undefined, true));
       await api("POST", `/api/bots/${bot.id}/interrupt`, {});
       await idle(bot.id);
     } finally {
