@@ -35,6 +35,7 @@ import { usePanelLink } from "@/components/organisms/bot-panel/panel-link";
 import { panelOpenAction, SheetHost } from "./SheetHost";
 import { backLayerCount, closeTopSheet, Sheet, subscribeBackLayers } from "./Sheet";
 import { t } from "@/lib/i18n";
+import { whenMayLeave } from "@/lib/leave-guard";
 import { systemDialogs } from "@/lib/system-dialog";
 import { dismissKeyboard, useKeyboardDismiss, useKeyboardSync } from "./keyboard";
 import { useNativeGlass } from "./native-glass";
@@ -131,13 +132,13 @@ function Shell() {
   const backToList = useCallback(() => { haptic("back"); setChat(null); }, []);
   const keepChat = useCallback((id: string) => setChat({ id, entrance: "slide" }), []);
 
-  const openSheet = useCallback((next: MobileSheet) => {
+  const openSheet = useCallback((next: MobileSheet) => whenMayLeave(() => {
     const panel = panelOpenAction(next);
     if (panel) dispatch(panel);
     setSheet(next);
     setSheetOpen(true);
-  }, [dispatch]);
-  const closeSheet = useCallback(() => setSheetOpen(false), []);
+  }), [dispatch]);
+  const closeSheet = useCallback(() => whenMayLeave(() => setSheetOpen(false)), []);
 
   const panelLink = usePanelLink();
   const followedLink = useRef(panelLink?.nonce);
@@ -215,7 +216,7 @@ function Shell() {
     wasSheetOpen.current = sheetOpen;
   }, [sheetOpen]);
 
-  const openTarget = useCallback((target: MobileOpenTarget) => {
+  const openTarget = useCallback((target: MobileOpenTarget) => whenMayLeave(() => {
     const id = target.botId;
     const elsewhere = id ? placeForTarget(target.environmentId, saved.current.connections, place) : null;
     if (id && elsewhere) { rememberOpenChat(id, elsewhere); void saved.current.switchTo(elsewhere); return; }
@@ -235,7 +236,7 @@ function Shell() {
     else if (target.view === "settings") openSheet({ kind: "settings" });
     else if (target.view === "notifications") openSheet({ kind: "notifications" });
     else if (target.view === "routines") openSheet({ kind: "routines", botId: target.botId });
-  }, [dispatch, openBrowserTakeover, openChat, openSheet, place]);
+  }), [dispatch, openBrowserTakeover, openChat, openSheet, place]);
 
   useEffect(() => platform.onAppUrl?.((url) => {
     const target = parseMobileOpenLink(url);
@@ -386,7 +387,7 @@ function Shell() {
         />,
       )}
       <SheetHost sheet={sheet} open={sheetOpen} onClose={closeSheet} onOwnerGone={sayWhyClosed} onOpenSheet={openSheet} onOpenChat={(id) => { closeSheet(); tapChat(id); }} />
-      <FailedAnswerToast onOpen={(place) => { closeSheet(); openTarget(place); }} />
+      <FailedAnswerToast onOpen={(place) => whenMayLeave(() => { closeSheet(); openTarget(place); })} />
       <ConnectAppsHost />
       <MessageHold rootRef={rootRef} />
       <ViewerHost rootRef={rootRef} />

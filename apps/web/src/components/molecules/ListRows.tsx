@@ -4,6 +4,7 @@ import { Check, ChevronRight, Copy, type GlyphIcon } from "@/icons";
 import { cn } from "@/lib/cn";
 import { useCopyFeedback } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
+import { whenMayLeave } from "@/lib/leave-guard";
 import { reducedMotion } from "@/lib/onboarding";
 import { plainDialogText, systemDialogs, type SystemFormOptions } from "@/lib/system-dialog";
 import { BAR_RANK, useChrome, useNativeBar, useSheetPushDepth } from "@/mobile/chrome";
@@ -14,7 +15,7 @@ import { Button } from "@/components/atoms/Button";
 import { IconButton } from "@/components/atoms/IconButton";
 import { Pressable } from "@/components/atoms/Pressable";
 import { RadioRow } from "@/components/atoms/Radio";
-import { DialogPane, fieldLabelCls, GrokDialog, pillCls, pillPrimaryCls } from "./GrokDialog";
+import { DialogPane, fieldLabelCls, GrokDialog } from "./GrokDialog";
 import { Switch } from "@/components/atoms/Switch";
 import { TextButton } from "@/components/atoms/TextButton";
 import { Dropdown, type DropdownOption } from "./Dropdown";
@@ -27,8 +28,6 @@ export const fieldRowCls = cn(rowCls, "flex-col items-stretch gap-2 px-[calc(var
 const titleCls = "text-[13px] leading-[18px] tracking-[0.015em] wrap-break-word text-ink";
 const hintCls = "text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary";
 const valueCls = "min-w-0 max-w-[50%] shrink-0 truncate has-[[role=img]]:overflow-visible text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary";
-
-export { pillCls, pillPrimaryCls };
 
 export const sectionGapCls = (labelled: boolean) => (labelled ? "mt-[22px]" : "mt-3");
 
@@ -500,17 +499,17 @@ function NativeOwnSheetPane({ chrome, title, footer, children, ...rest }: {
   const [committed, setCommitted] = useState<SubPage[]>([]);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
-  const trail = useNativeTrail<SubPage>(chrome, (_removed, remaining) => setCommitted(remaining));
+  const trail = useNativeTrail<SubPage>(chrome, (_removed, remaining) => whenMayLeave(() => setCommitted(remaining)));
 
   const open = useCallback((id: string, pageTitle: string) => {
-    trail.push(() => ({ id, title: pageTitle }), (page, pushedTrail) => {
+    whenMayLeave(() => trail.push(() => ({ id, title: pageTitle }), (page, pushedTrail) => {
       setCommitted(pushedTrail ?? ((current) => [...current, page]));
       scrollerRef.current?.scrollTo({ top: 0 });
-    });
+    }));
   }, [trail]);
 
   const back = useCallback(() => {
-    if (!trail.back()) setCommitted((current) => current.slice(0, -1));
+    whenMayLeave(() => { if (!trail.back()) setCommitted((current) => current.slice(0, -1)); });
   }, [trail]);
 
   const top = committed.at(-1);
@@ -552,8 +551,8 @@ function WebOwnSheetPane({ title, footer, children, ...rest }: { title: string; 
     const top = pages.at(-1);
     const nav: SubPageNav = {
       at: top?.id,
-      open: (id, pageTitle) => setStack([...pages, { id, title: pageTitle }]),
-      back: () => setStack(pages.slice(0, -1)),
+      open: (id, pageTitle) => whenMayLeave(() => setStack([...pages, { id, title: pageTitle }])),
+      back: () => whenMayLeave(() => setStack(pages.slice(0, -1))),
     };
     return (
       <>

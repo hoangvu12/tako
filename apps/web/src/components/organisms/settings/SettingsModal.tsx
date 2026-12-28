@@ -19,7 +19,7 @@ import { ServerPairingCard } from "@/components/organisms/computers/ServerPairin
 import { MobilePairingCard } from "@/components/organisms/phone-setup/MobilePairingCard";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { SIMPLE_BUTTONS } from "@/components/molecules/SettingsPrimitives";
-import { leavingIsHeld, mayLeave } from "@/lib/leave-guard";
+import { leavingIsHeld, whenMayLeave } from "@/lib/leave-guard";
 import { PaneHeader, PanelSections, SubPageContext, WipeStack, type SubPage } from "@/components/molecules/ListRows";
 import {
   AdvancedIndex, AdvancedPageView, ComputerPane, GeneralPane, ModelsPane, TextingPane, UpdatesPane, UsagePane, VaultPane,
@@ -27,7 +27,7 @@ import {
 } from "./SettingsPanes";
 import { PAGE_OPENED_BY_SECTION } from "../../../../../../packages/shared/app-places";
 import { MarkedLabelContext } from "./settings-spot";
-import { ADVANCED_PAGES, SETTINGS_PANES, consumeBotTarget, consumeVoiceServiceTarget, settingsLocation, useBotTarget, type AdvancedPage, type SettingsPane } from "@/lib/open-settings";
+import { ADVANCED_PAGES, SETTINGS_PANES, consumeBotTarget, consumeVoiceServiceTarget, openBotSettings, settingsLocation, useBotTarget, type AdvancedPage, type SettingsPane } from "@/lib/open-settings";
 import type { LocaleKey } from "@/locales";
 import { VaultNewItem } from "@/components/organisms/keys/LoginsSettings";
 import { PermissionsPane } from "@/components/organisms/permissions/PermissionsSettings";
@@ -116,23 +116,26 @@ export function SettingsModal() {
 
   const panes = SETTINGS_PANES.filter((pane) => pane.id !== "texting" || phoneAppEnabled());
 
-  const [followed, setFollowed] = useState({ request: state.appSettingsRequest, section: state.appSettingsSection, markedLabel: state.appSettingsMarkedLabel, otherDevice: state.appSettingsOtherDevice });
+  const wanted = { request: state.appSettingsRequest, section: state.appSettingsSection, markedLabel: state.appSettingsMarkedLabel, otherDevice: state.appSettingsOtherDevice };
+  const [followed, setFollowed] = useState(wanted);
   const [refused, setRefused] = useState<number | null>(null);
   const asked = state.appSettingsRequest;
   if (asked !== followed.request && asked !== refused) {
     if (leavingIsHeld()) setRefused(asked);
-    else setFollowed({ request: asked, section: state.appSettingsSection, markedLabel: state.appSettingsMarkedLabel, otherDevice: state.appSettingsOtherDevice });
+    else setFollowed(wanted);
   }
+  const wantedBot = useBotTarget();
+  const botTarget = leavingIsHeld() ? null : wantedBot;
   useEffect(() => {
     if (refused === null) return;
-    mayLeave();
+    consumeBotTarget();
     consumeVoiceServiceTarget();
+    whenMayLeave(() => { if (wantedBot) dispatch(openBotSettings(wantedBot)); else setFollowed(wanted); });
   }, [refused]);
   const [localNav, setLocalNav] = useState<{ request: number; section: AppSettingsSection } | null>(null);
   const moved = localNav?.request === followed.request ? localNav : null;
   const requested = moved ? moved.section : followed.section;
   const spot = moved ? undefined : followed.markedLabel;
-  const botTarget = useBotTarget();
   const [botId, setBotId] = useState(botTarget?.id);
   const bot = state.bots.find((entry) => entry.id === (botTarget?.id ?? botId));
   const at = settingsLocation(requested !== "bots" || bot ? requested : "general");
@@ -190,9 +193,10 @@ export function SettingsModal() {
 
   const close = () => dispatch({ type: "toggleAppSettings", open: false });
   const go = (section: AppSettingsSection) => {
-    if (!mayLeave()) return;
-    setPhoneList(false);
-    setLocalNav({ request: followed.request, section });
+    whenMayLeave(() => {
+      setPhoneList(false);
+      setLocalNav({ request: followed.request, section });
+    });
   };
   const reduced = useMotionReduced();
 
@@ -260,8 +264,8 @@ export function SettingsModal() {
     const nav = {
       at: top?.id,
       stack: pages,
-      open: (id: string, title: string, inPlaceOfThisPage = false) => { if (mayLeave()) setSub({ key: paneKey, stack: [...pages.slice(0, inPlaceOfThisPage ? -1 : undefined).filter((page) => page.id !== id), { id, title }] }); },
-      back: () => { if (mayLeave()) setSub({ key: paneKey, stack: pages.slice(0, -1) }); },
+      open: (id: string, title: string, inPlaceOfThisPage = false) => whenMayLeave(() => setSub({ key: paneKey, stack: [...pages.slice(0, inPlaceOfThisPage ? -1 : undefined).filter((page) => page.id !== id), { id, title }] })),
+      back: () => whenMayLeave(() => setSub({ key: paneKey, stack: pages.slice(0, -1) })),
     };
     const onBack = top && pane === "bots" && pages.length === 1 ? close : top ? nav.back : at ? () => go("advanced") : phone ? () => setPhoneList(true) : undefined;
     return (

@@ -11,9 +11,11 @@ import { useStore, type Bot, type OptionCardData } from "@/state/store";
 import { ChevronDown, Clock, ShieldCheck, TriangleAlert } from "@/icons";
 import type { AllowAll } from "./AllowAllMenu";
 import { barFor } from "./AnsweredBar";
-import { AskDetail, CARD_BUTTON_MD, CardTitlebar, cardPrimary, cardTertiary } from "./AskCard";
+import { AllowButton, DenyButton, WaysToAllow, type ArrowSpace } from "./AnswerButtons";
+import { AskDetail, CardTitlebar } from "./AskCard";
 import type { Pending } from "./PendingApproval";
-import { Menu, MenuTrigger, type MenuRow } from "@/components/molecules/Menu";
+import { TextButton } from "@/components/atoms/TextButton";
+import type { MenuRow } from "@/components/molecules/Menu";
 
 export function PausedByRule({ rule }: { rule: string }) {
   const [before, after] = t("permCard.pausedBy", { rule: "\u0000" }).split("\u0000");
@@ -91,11 +93,11 @@ export function PermissionCardPanel({ pending, name, pager, actions }: { pending
         {command && <AskDetail text={command} mono label={t("approval.aria.reviewDetails")} />}
         {why && <WhyStopped why={why} className="mt-2.5" />}
         {bar.detail && !command && (
-          <button type="button" aria-expanded={open} aria-controls={detailsId} onClick={() => setOpen((value) => !value)}
-            className="-ms-1.5 mt-2 inline-flex min-h-6 items-center gap-1 rounded-full px-1.5 text-[13px] leading-[18px] text-ink-secondary hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus pointer-coarse:min-h-9">
-            {t("approval.applied.details")}
-            <ChevronDown size={14} aria-hidden="true" className={cn(open && "rotate-180")} />
-          </button>
+          <div className="mt-2 flex min-h-6 items-center text-label touch:min-h-9">
+            <TextButton size="inline" aria-expanded={open} aria-controls={detailsId} onClick={() => setOpen((value) => !value)} className="-ms-1.5">
+              <span className="flex items-center gap-1">{t("approval.applied.details")}<ChevronDown size={14} aria-hidden="true" className={cn(open && "rotate-180")} /></span>
+            </TextButton>
+          </div>
         )}
         {bar.detail && !command && <div id={detailsId} hidden={!open} className="break-words text-[14px] leading-5 text-ink-secondary">{bar.detail}</div>}
         {always && <RuleToBeSaved rule={card.ruleOffer!} className="mt-2.5" />}
@@ -105,25 +107,13 @@ export function PermissionCardPanel({ pending, name, pager, actions }: { pending
   );
 }
 
-const ARROW = "w-[26px] rounded-s-none active:[scale:none]! px-0 shadow-[inset_0.5px_0_0_color-mix(in_srgb,currentColor_12%,transparent)] rtl:shadow-[inset_-0.5px_0_0_color-mix(in_srgb,currentColor_12%,transparent)] pointer-coarse:w-11";
-
-export const BESIDE_ARROW = "rounded-e-none pe-2 active:[scale:none]!";
-
-export function WaysToAllow({ rows, buttonClassName = cardPrimary(CARD_BUTTON_MD) }: { rows: readonly MenuRow[]; buttonClassName?: string }) {
-  return (
-    <Menu label={t("approval.allowAll.more")} rows={rows} side="top" wide>
-      <MenuTrigger aria-label={t("approval.allowAll.more")} className={cn(buttonClassName, ARROW)}><ChevronDown size={12} aria-hidden="true" /></MenuTrigger>
-    </Menu>
-  );
-}
-
 export function PermissionCardActions({ pending, threadId, bot, tag, allowAll, arrowSpace }: {
   pending: Pending;
   threadId: string;
   bot?: Bot;
   tag?: string;
   allowAll?: AllowAll;
-  arrowSpace?: "inside" | "beside";
+  arrowSpace?: ArrowSpace;
 }) {
   const { dispatch } = useStore();
   const answerFailed = useAnswerFailed();
@@ -139,27 +129,18 @@ export function PermissionCardActions({ pending, threadId, bot, tag, allowAll, a
       onError: (_, showBanner) => answerFailed({ botId: bot?.id, threadId, messageId: pending.message.id }, showBanner),
     });
   };
-  const marked = (action: string) => (tag ? { [`data-${tag}-action`]: action } : {});
   const ways: MenuRow[] = [
     ...byRule,
     ...(pending.allowTask && !card.stoppedBy ? [{ key: "task", label: t("approval.action.allowTask"), note: t("approval.action.allowTaskHint"), onSelect: () => decide("allow", { always: true }) }] : []),
     ...(pending.allowSession && !card.stoppedBy ? [{ key: "session", label: t("approval.action.alwaysAllowSession"), note: t("approval.action.alwaysAllowSessionHint"), onSelect: () => decide("allow", { always: true }) }] : []),
     ...(allowAll && !ownRule ? [{ key: "allow-all", label: t("approval.allowAll.action"), note: allowAllNames(allowAll.covers), onSelect: () => allowAll.run(allowAll.covers) }] : []),
   ];
-  const menu = ways.length > 0;
-  const allow = cardPrimary(CARD_BUTTON_MD);
   return (
     <span key={pending.requestId} className="flex flex-wrap items-center justify-end gap-2">
-      <button {...marked("deny")} data-approval-deny="" type="button" onClick={() => decide("deny")} className={cardTertiary(CARD_BUTTON_MD)}>
-        {ownRule ? t("notice.notNow") : t("approval.action.deny")}
-      </button>
-      <span className={cn("inline-flex shrink-0", !menu && arrowSpace === "beside" && "ps-5 pointer-coarse:ps-[38px]")}>
-        <button {...marked("allow")} data-approval-allow="" type="button" onClick={() => decide("allow", always ? { saveRule: true } : {})}
-          className={cn(allow, menu ? BESIDE_ARROW : arrowSpace === "inside" && "pe-[34px] pointer-coarse:pe-[52px]")}>
-          {offer && !always ? t("approval.action.allowOnce") : t("permCard.allow")}
-        </button>
-        {menu && <WaysToAllow rows={ways} />}
-      </span>
+      <DenyButton tag={tag} onClick={() => decide("deny")}>{ownRule ? t("notice.notNow") : t("approval.action.deny")}</DenyButton>
+      <AllowButton tag={tag} arrowSpace={arrowSpace} menu={ways.length > 0 && <WaysToAllow rows={ways} />} onClick={() => decide("allow", always ? { saveRule: true } : {})}>
+        {offer && !always ? t("approval.action.allowOnce") : t("permCard.allow")}
+      </AllowButton>
     </span>
   );
 }

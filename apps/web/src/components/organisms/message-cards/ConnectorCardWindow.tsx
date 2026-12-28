@@ -5,8 +5,9 @@ import { t } from "@/lib/i18n";
 import { phoneApp } from "@/lib/store-app";
 import { Icon, type IconName } from "@/components/atoms/icons/Icon";
 import { ServiceTile, type TileArt } from "@/components/atoms/icons/ServiceIcon";
-import { GrokDialog, mdPrimaryCls } from "@/components/molecules/GrokDialog";
+import { GrokDialog } from "@/components/molecules/GrokDialog";
 import { TakoPicture } from "@/components/molecules/TakoPicture";
+import { Button } from "@/components/atoms/Button";
 import { Checkbox } from "@/components/atoms/Checkbox";
 import { TileStack } from "@/components/molecules/TileStack";
 import { listingIcon } from "@/components/organisms/connect-apps/native-entries";
@@ -51,7 +52,7 @@ function ConnectWindow({ title, about, mark, action, onContinue, onClose, childr
       <p className="m-0 px-2.5 text-center text-[14px] leading-5 tracking-[0.01em] text-ink/[0.68] text-pretty">{about}</p>
       {children}
       <p className="m-0 mt-4 text-center text-[12px] leading-4 tracking-[0.01em] text-ink/[0.56] text-pretty">{whereToManage}</p>
-      <button type="button" data-autofocus onClick={onContinue} className={cn(mdPrimaryCls, "mb-2 mt-4 w-full text-[14px] font-medium leading-5")}>{action}</button>
+      <Button look="primary" data-autofocus onClick={onContinue} className="mb-2 mt-4 w-full">{action}</Button>
     </GrokDialog>
   );
 }

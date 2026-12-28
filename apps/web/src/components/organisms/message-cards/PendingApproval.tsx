@@ -9,9 +9,12 @@ import type { LocaleKey } from "@/locales";
 import { RevealedText } from "@/components/molecules/RevealedText";
 import { allowLabel, AppActionLogo, titledCard, toolLabel } from "./ApprovalCard";
 import { appActionLine } from "@/lib/app-action";
-import { AskDetail, CARD_BUTTON_MD, CardTitlebar, cardPrimary, cardSecondary, cardTertiary, type Asker } from "./AskCard";
+import { AllowButton, DenyButton, WaysToAllow, type ArrowSpace } from "./AnswerButtons";
+import { AskDetail, CardTitlebar, type Asker } from "./AskCard";
 import { AllowAllMenu, type AllowAll } from "./AllowAllMenu";
 import { BotAvatar } from "@/components/atoms/Avatar";
+import { Button } from "@/components/atoms/Button";
+import { IconButton } from "@/components/atoms/IconButton";
 import { outboundSummary } from "@/lib/approval-summary";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { yourComputerAsk } from "@/lib/your-computer";
@@ -24,7 +27,7 @@ import { EmailProblemLine, PurchaseSummaryView } from "./ReviewCards";
 import { isDraftCard } from "./DraftCard";
 import { ScriptCard } from "./ScriptCard";
 import { RuleOnOpenCard } from "./AnsweredBar";
-import { BESIDE_ARROW, PermissionCardActions, PermissionCardPanel, useRuleOffer, WaysToAllow, WhyStopped } from "./PermissionCard";
+import { PermissionCardActions, PermissionCardPanel, useRuleOffer, WhyStopped } from "./PermissionCard";
 import { isStepCard, pickAlways } from "@/lib/permission-card";
 
 interface ApprovalLabels {
@@ -191,17 +194,9 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
     >
       {titled && <CardTitlebar icon={askerNamedAbove ? null : icon} label={askerNamedAbove ? "" : source} trailing={hasMore ? <>
         {(hidden || more) && (
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls={detailsId}
-            aria-label={open ? t("approval.applied.hideDetails") : t("approval.applied.details")}
-            title={open ? t("approval.applied.hideDetails") : t("approval.applied.details")}
-            onClick={() => setOpenFor(open ? undefined : pending.requestId)}
-            className="-me-1 flex size-6 shrink-0 items-center justify-center rounded-full text-ink-tertiary hover:bg-ink/[0.07] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus pointer-coarse:size-9"
-          >
-            <ChevronDown size={16} aria-hidden="true" className={cn(open && "rotate-180")} />
-          </button>
+          <IconButton size="tight" label={open ? t("approval.applied.hideDetails") : t("approval.applied.details")} aria-expanded={open} aria-controls={detailsId} onClick={() => setOpenFor(open ? undefined : pending.requestId)} className="-me-1">
+            <ChevronDown size={16} className={cn(open && "rotate-180")} />
+          </IconButton>
         )}
       </> : undefined} />}
       <div key={pending.requestId} data-approval-body="" className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -260,7 +255,7 @@ export function PendingApprovalActions({
   part: "primary" | "more";
   tag?: string;
   allowAll?: AllowAll;
-  arrowSpace?: "inside" | "beside";
+  arrowSpace?: ArrowSpace;
 }) {
   const { dispatch } = useStore();
   const answerFailed = useAnswerFailed();
@@ -288,8 +283,6 @@ export function PendingApprovalActions({
     });
   };
 
-  const allow = cardPrimary(CARD_BUTTON_MD);
-  const marked = (action: string) => (tag ? { [`data-${tag}-action`]: action } : {});
   const always = (durableRequest && !(titled && pending.allowTask)) || purchase || (computer && ownerOrAdmin === false) ? null
     : computer ? { name: t("approval.action.alwaysAllow"), hint: t("approval.computer.alwaysHint"), run: () => decide("allow", true) }
     : pending.allowTask
@@ -300,51 +293,24 @@ export function PendingApprovalActions({
   if (part === "primary" && isStepCard(pending.message.card)) return <PermissionCardActions pending={pending} threadId={threadId} bot={bot} tag={tag} allowAll={allowAll} arrowSpace={arrowSpace} />;
   if (part === "more") return durableRequest ? null : (
     <div className="flex flex-wrap items-center gap-2">
-      <button type="button" onClick={onCancelTurn} className={cardTertiary(CARD_BUTTON_MD)}>
-        {t("approval.action.cancelTurn")}
-      </button>
+      <Button look="quiet" size="card" onClick={onCancelTurn}>{t("approval.action.cancelTurn")}</Button>
     </div>
   );
-  const alwaysButton = always && (
-    <button
-      type="button"
-      onClick={always.run}
-      aria-label={always.name}
-      title={always.hint}
-      className={cardSecondary(CARD_BUTTON_MD)}
-    >
-      {always.name}
-    </button>
-  );
+  const alwaysButton = always && <Button size="card" title={always.hint} onClick={always.run}>{always.name}</Button>;
   return (
     <Fragment key={pending.requestId}>
       <RuleOnOpenCard card={pending.message.card!} requestId={pending.requestId} threadId={threadId} className="w-full basis-full" />
       {!computer && alwaysButton}
       <span data-approval-column={computer ? "" : undefined} className="flex flex-wrap items-center justify-end gap-2">
-        <button
-          {...marked("deny")}
-          data-approval-deny=""
-          type="button"
-          onClick={() => decide("deny")}
-          className={cardTertiary(CARD_BUTTON_MD)}
-        >
+        <DenyButton tag={tag} stacked={Boolean(computer)} onClick={() => decide("deny")}>
           {list ? list.options[1] : isRoutineRequest || isProfileRequest || titled || purchase ? t("approval.action.cancel") : waits ? t("emailReview.dontSend") : t("approval.action.deny")}
-        </button>
+        </DenyButton>
         {computer && alwaysButton}
-        <span className={cn("inline-flex shrink-0", arrowSpace === "beside" && "ps-5 pointer-coarse:ps-[38px]")}>
-          <button
-            {...marked("allow")}
-            data-approval-allow=""
-            type="button"
-            onClick={() => decide("allow")}
-            className={cn(allow, allowAll || byRule.offer ? BESIDE_ARROW : arrowSpace === "inside" && "pe-[34px] pointer-coarse:pe-[52px]")}
-          >
-            {list ? list.options[0] : titled ? pending.message.card?.options[0] : purchase ? t("purchase.confirm") : waits ? t("emailReview.send") : isRoutineRequest || isProfileRequest
-                ? t("approval.action.confirm")
-                : t(allowLabel(pending.message.card))}
-          </button>
-          {byRule.offer ? <WaysToAllow rows={byRule.ways} /> : allowAll && <AllowAllMenu {...allowAll} />}
-        </span>
+        <AllowButton tag={tag} arrowSpace={arrowSpace} menu={byRule.offer ? <WaysToAllow rows={byRule.ways} /> : allowAll && <AllowAllMenu {...allowAll} />} onClick={() => decide("allow")}>
+          {list ? list.options[0] : titled ? pending.message.card?.options[0] : purchase ? t("purchase.confirm") : waits ? t("emailReview.send") : isRoutineRequest || isProfileRequest
+              ? t("approval.action.confirm")
+              : t(allowLabel(pending.message.card))}
+        </AllowButton>
       </span>
     </Fragment>
   );

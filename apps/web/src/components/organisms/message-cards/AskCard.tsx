@@ -337,12 +337,6 @@ const ASK_LOOK = "focus-visible:outline-none focus-visible:ring-2 focus-visible:
 
 export const ASK_SECONDARY_BUTTON = `${ASK_BUTTON_SHAPE} ${ASK_LOOK} bg-ink/[0.07] text-ink enabled:hover:bg-ink/[0.11] enabled:active:bg-ink/[0.15]`;
 
-export const CARD_BUTTON_MD =
-  "tako-press relative inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 text-body font-medium not-forced-colors:outline-none forced-colors:border touch:h-11";
-export const cardPrimary = (size: string = CARD_BUTTON_MD) => `${size} [--focus-tint:var(--color-focus-on-primary)] bg-primary text-primary-ink ready:hover:bg-primary-hover off:bg-fill-pressed off:text-ink-off`;
-export const cardSecondary = (size: string = CARD_BUTTON_MD) => `${size} bg-fill text-ink ready:hover:bg-fill-hover ready:active:bg-fill-pressed off:text-ink-off`;
-export const cardTertiary = (size: string = CARD_BUTTON_MD) => `${size} text-ink-secondary ready:hover:bg-fill ready:hover:text-ink keyboard:text-ink ready:active:bg-fill-hover off:text-ink-off`;
-
 export const ASK_CHOICE = "tako-press-soft flex min-h-10 w-full items-center gap-2.5 rounded-[16px] border border-transparent p-[7px] pe-3 text-start text-body text-ink ready:hover:bg-fill off:opacity-40 touch:min-h-11";
 
 export function returnFocusToComposer(): void {

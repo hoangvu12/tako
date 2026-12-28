@@ -1,12 +1,11 @@
 import { useRef } from "react";
-import { ChevronDown, Pencil, Trash2 } from "@/icons";
+import { Pencil, Trash2 } from "@/icons";
 import { t } from "@/lib/i18n";
 import { TextButton } from "@/components/atoms/TextButton";
 import { Pressable } from "@/components/atoms/Pressable";
 import { IconButton } from "@/components/atoms/IconButton";
-import { Button } from "@/components/atoms/Button";
+import { Button, MenuArrow } from "@/components/atoms/Button";
 import { Popover } from "@/components/molecules/Popover";
-import { JOINED_ARROW } from "@/components/organisms/message-cards/AllowAllMenu";
 import type { PictureMarks } from "./PictureMarking";
 
 function EditList({ marks }: { marks: PictureMarks }) {
@@ -57,10 +56,7 @@ export function PictureMarkActions({ marks, ready }: { marks: PictureMarks; read
             {t("chat.send")}
           </span>
         </Button>
-        <button ref={editsButton} type="button" onClick={() => setListed(!listed && !sending)} aria-disabled={sending} aria-haspopup="dialog" aria-expanded={listed} aria-label={t("attach.markUp.edits")} title={t("attach.markUp.edits")}
-          className={JOINED_ARROW}>
-          <ChevronDown size={12} />
-        </button>
+        <MenuArrow ref={editsButton} label={t("attach.markUp.edits")} onClick={() => setListed(!listed && !sending)} aria-disabled={sending} aria-haspopup="dialog" aria-expanded={listed} />
       </div>
       <Popover open={listed && !sending} onClose={(refocus) => { setListed(false); if (refocus) editsButton.current?.focus(); }} anchor={group} label={t("attach.markUp.edits")} initialFocus="content" data-picture-edits="">
         <div className="flex max-h-[60vh] w-max min-w-[min(260px,calc(100vw-112px))] max-w-[min(400px,calc(100vw-112px))] flex-col overflow-y-auto p-1.5 text-[14px] leading-5 text-ink">

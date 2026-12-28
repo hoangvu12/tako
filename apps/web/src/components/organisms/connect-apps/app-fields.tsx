@@ -4,6 +4,7 @@ import { t } from "@/lib/i18n";
 import type { AppField } from "../../../../../../packages/shared/connected-apps";
 import { PasswordField } from "@/components/atoms/PasswordField";
 import { TextArea } from "@/components/atoms/TextArea";
+import { TextLink } from "@/components/atoms/TextButton";
 import { TextField } from "@/components/atoms/TextField";
 import { Dropdown } from "@/components/molecules/Dropdown";
 import { Switch } from "@/components/atoms/Switch";
@@ -43,7 +44,7 @@ export function HelpText({ text }: { text: string }) {
       {parts.map((part, index) => {
         const named = /^\[([^\]]+)\]\((https:\/\/[^)\s]+)\)$/.exec(part);
         const url = named?.[2] ?? (part.startsWith("https://") ? part : null);
-        return url ? <a key={index} className="ca-link" href={url} target="_blank" rel="noopener noreferrer">{named?.[1] ?? url}</a> : part;
+        return url ? <TextLink key={index} href={url} target="_blank" rel="noopener noreferrer">{named?.[1] ?? url}</TextLink> : part;
       })}
     </>
   );

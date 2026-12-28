@@ -1,17 +1,18 @@
-export interface Holder { holds(): boolean; leavingWasTried(): void }
+export interface Holder { holds(): boolean; leavingWasTried(leaveAnyway: () => void): void }
 
 const holders = new Set<Holder>();
 
-export function holdLeaving(holder: Holder): void {
+export function holdLeaving(holder: Holder): () => void {
   holders.add(holder);
+  return () => { holders.delete(holder); };
 }
 
-export function leavingIsHeld(): boolean {
-  return [...holders].some((holder) => holder.holds());
-}
+const whoHolds = (): Holder | undefined => [...holders].find((holder) => holder.holds());
 
-export function mayLeave(): boolean {
-  const holding = [...holders].filter((holder) => holder.holds());
-  for (const holder of holding) holder.leavingWasTried();
-  return holding.length === 0;
+export const leavingIsHeld = (): boolean => whoHolds() !== undefined;
+
+export function whenMayLeave(leave: () => void): void {
+  const holder = whoHolds();
+  if (holder) holder.leavingWasTried(() => whenMayLeave(leave));
+  else leave();
 }

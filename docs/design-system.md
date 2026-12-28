@@ -24,11 +24,13 @@ A new part, look or size goes on that page.
 
 | Part | For | Looks | Sizes |
 |---|---|---|---|
-| `Button` | An action in words; `busy` shows a spinner, and with `busyLabel` a word ("Saving…") when the wait is worth naming. `opensOutside` ends it in the arrow that says the page opens outside Tako. `joinsMenu` is for one that ends in a menu's arrow | `primary` (one per view), `secondary`, `quiet`, `danger` | `row` 28, `window` 32, `card` 36; `page` 44, the one next step of a whole phone page |
+| `Button` | An action in words; `busy` shows a spinner, and with `busyLabel` a word ("Saving…") when the wait is worth naming. `opensOutside` ends it in the arrow that says the page opens outside Tako. `joinsMenu` is for one that ends in a menu's arrow (`MenuArrow`); `later` keeps the arrow's room where a menu may still come | `primary` (one per view), `secondary`, `quiet`, `danger` | `row` 28, `window` 32, `card` 36; `page` 44, the one next step of a whole phone page |
+| `MenuArrow` | The arrow beside a `Button` with `joinsMenu`: other ways to do the same thing. `label` names them | `primary` | `card` 36 |
 | `ButtonLink` | The same look on a link: a page to open, a file to save, a number to call | as `Button` | as `Button` |
 | `IconButton` | An action with an icon; `label` names it | `quiet`, `filled`, `floating`, `primary` | `tight` 24, `row` 28, `window` 32, `card` 36, `large` 40; `square` in rows and strips |
 | `IconLink` | The same look on a link with only an icon: a file to save, a page to open; `label` names it | as `IconButton` | as `IconButton` |
 | `TextButton` | A small action inside text | `quiet`, `accent`, `danger` | `small` 12, `label` 13, `inline` as the words around it |
+| `TextLink` | A link inside text, underlined: a page that opens in the browser | | the words around it |
 | `Pressable` | A whole row, card or picture that acts when pressed; `className` and `style` lay out what is in it | `plain`, `row` | its content |
 | `Switch` | On or off, at once; return the save from `onCheckedChange`, or pass `busy`, and it shows the new state until the save ends; `disabled` is for what can't be switched now | `tint` for another colour | one |
 | `Checkbox` | Yes, no or `"some"`, saved later | `wrong` | one |

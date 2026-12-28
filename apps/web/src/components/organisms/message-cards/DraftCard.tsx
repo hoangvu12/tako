@@ -9,8 +9,13 @@ import type { EmailEdits, EmailReview } from "../../../../../../packages/shared/
 import type { MessageEdits, MessageReview } from "../../../../../../packages/shared/message-review";
 import { formatAppBytes } from "@/components/organisms/mini-apps/AppChrome";
 import { AppLogo, RuleLine, RuleOnOpenCard, Unasked, unaskedWords, useCardRule } from "./AnsweredBar";
-import { BESIDE_ARROW, PausedByRule, useRuleOffer, WaitsUntil, WaysToAllow } from "./PermissionCard";
-import { ASK_CARD_LIFT, ASK_CARD_RING, CardSettledRow, CardTitlebar, cardPrimary, cardSecondary, cardTertiary } from "./AskCard";
+import { PausedByRule, useRuleOffer, WaitsUntil } from "./PermissionCard";
+import { AllowButton, DenyButton, WaysToAllow } from "./AnswerButtons";
+import { ASK_CARD_LIFT, ASK_CARD_RING, CardSettledRow, CardTitlebar } from "./AskCard";
+import { Button } from "@/components/atoms/Button";
+import { TextArea } from "@/components/atoms/TextArea";
+import { TextButton } from "@/components/atoms/TextButton";
+import { TextField } from "@/components/atoms/TextField";
 import { appLogo } from "@/components/organisms/connect-apps/logos";
 import type { Pending } from "./PendingApproval";
 import { draftEdits, draftKey, draftOf, EmailProblemLine, messageDraftEdits, messageDraftOf, sendOutcome, useEmailDraft, type EmailDraft } from "./ReviewCards";
@@ -99,13 +104,11 @@ function WhatGoesWithIt({ card }: { card: DraftCardData }) {
   return attachments ? <p className="pt-2 text-[13px] leading-5 text-ink-secondary">{t(attachments === 1 ? "messageReview.attachments.one" : "messageReview.attachments", { count: attachments })}</p> : null;
 }
 
-const FIELD = "w-full min-w-0 rounded-[10px] bg-(--card-fill) px-2.5 py-1.5 text-[14px] leading-5 text-ink placeholder:text-ink-tertiary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus";
-
 function EditRow({ label, dir, value, onChange }: { label: string; dir: "ltr" | "auto"; value: string; onChange: (value: string) => void }) {
   return (
     <label className="flex min-w-0 items-center gap-3 text-[13px] leading-5">
       <span className="w-16 shrink-0 text-ink-tertiary">{label}</span>
-      <input aria-label={label} dir={dir} value={value} onChange={(event) => onChange(event.target.value)} className={FIELD} />
+      <TextField size="card" aria-label={label} dir={dir} value={value} onValueChange={onChange} />
     </label>
   );
 }
@@ -119,8 +122,6 @@ function EmailAddressFields({ email, draft, setDraft }: { email: EmailReview; dr
     </div>
   );
 }
-
-const QUIET_WORD = "-ms-2 inline-flex h-[30px] shrink-0 items-center gap-1.5 rounded-full px-2 text-[13px] leading-[18px] text-ink-secondary hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
 
 export function DraftCard({ pending, threadId, bot, tag, pager }: { pending: Pending; threadId: string; bot?: Bot; tag?: string; pager?: ReactNode }) {
   const { dispatch } = useStore();
@@ -146,7 +147,6 @@ export function DraftCard({ pending, threadId, bot, tag, pager }: { pending: Pen
       onError: (_, showBanner) => answerFailed({ botId: bot?.id, threadId, messageId: pending.message.id }, showBanner),
     });
   };
-  const marked = (action: string) => (tag ? { [`data-${tag}-action`]: action } : {});
   const title = t(email ? "emailReview.title" : messageReview!.post ? "messageReview.postTitle" : "messageReview.title");
   return (
     <div role="group" aria-label={title} data-ask-card="draft" className={cn("w-full max-w-[560px] rounded-[24px] text-start", ASK_CARD_RING, ASK_CARD_LIFT)}>
@@ -159,7 +159,7 @@ export function DraftCard({ pending, threadId, bot, tag, pager }: { pending: Pen
       </div>
       <div className="px-4 pt-3">
         {draft
-          ? <textarea aria-label={t(email ? "emailReview.body" : "messageReview.text")} dir="auto" rows={email ? 8 : 6} value={draft.body} onChange={(event) => setDraft({ ...draft, body: event.target.value })} className={cn(FIELD, "mt-1 max-h-72 resize-y")} />
+          ? <TextArea size="card" aria-label={t(email ? "emailReview.body" : "messageReview.text")} dir="auto" grows rows={email ? 8 : 6} maxRows={13} value={draft.body} onValueChange={(body) => setDraft({ ...draft, body })} className="mt-1" />
           : <DraftText card={card} />}
         <WhatGoesWithIt card={card} />
         {card.emailProblem && <div className="pt-3"><EmailProblemLine problem={card.emailProblem} /></div>}
@@ -167,22 +167,18 @@ export function DraftCard({ pending, threadId, bot, tag, pager }: { pending: Pen
       </div>
       <div className="flex flex-wrap items-center justify-end gap-1.5 px-4 pb-4 pt-5">
         {pager}
-        <div className="me-auto flex items-center gap-1.5">
+        <div className="-ms-1.5 me-auto flex items-center gap-1.5 text-label">
           {editable && (
-            <button type="button" aria-pressed={Boolean(draft)} onClick={() => setDraft(draft ? null : email ? draftOf(email) : messageDraftOf(messageReview!))} className={QUIET_WORD}>
-              {!draft && <Pencil size={13} aria-hidden="true" />}
-              {draft ? t("emailReview.undoEdits") : t("emailReview.edit")}
-            </button>
+            <TextButton size="inline" onClick={() => setDraft(draft ? null : email ? draftOf(email) : messageDraftOf(messageReview!))}>
+              {draft ? t("emailReview.undoEdits") : <span className="flex items-center gap-1.5"><Pencil size={13} aria-hidden="true" />{t("emailReview.edit")}</span>}
+            </TextButton>
           )}
-          {draft && waits && <button type="button" disabled={!edits} onClick={() => decide("answer")} className={cardSecondary()}>{t("common.save")}</button>}
+          {draft && waits && <Button size="card" disabled={!edits} onClick={() => decide("answer")}>{t("common.save")}</Button>}
         </div>
-        <button type="button" {...marked("deny")} data-approval-deny="" onClick={() => { decide("deny"); setDraft(null); }} className={cardTertiary()}>{t("emailReview.dontSend")}</button>
-        <span className="inline-flex shrink-0">
-          <button type="button" {...marked("allow")} data-approval-allow="" disabled={Boolean(draft && !edits)} onClick={() => { decide("allow"); setDraft(null); }} className={cn(cardPrimary(), offer && BESIDE_ARROW)}>
-            {t(email ? "emailReview.send" : messageReview!.post ? "messageReview.post" : "chat.send")}
-          </button>
-          {offer && <WaysToAllow rows={ways} buttonClassName={cardPrimary()} />}
-        </span>
+        <DenyButton tag={tag} onClick={() => { decide("deny"); setDraft(null); }}>{t("emailReview.dontSend")}</DenyButton>
+        <AllowButton tag={tag} menu={offer && <WaysToAllow rows={ways} />} disabled={Boolean(draft && !edits)} onClick={() => { decide("allow"); setDraft(null); }}>
+          {t(email ? "emailReview.send" : messageReview!.post ? "messageReview.post" : "chat.send")}
+        </AllowButton>
       </div>
     </div>
   );

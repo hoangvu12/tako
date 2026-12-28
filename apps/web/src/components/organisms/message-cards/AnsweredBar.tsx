@@ -13,8 +13,9 @@ import { editRuleNext, saveCardRule } from "@/lib/permission-card";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import type { LocaleKey } from "@/locales";
 import { useStore, type OptionCardData } from "@/state/store";
-import { CARD_BUTTON_MD, cardPrimary, cardSecondary, CardSettledRow, cardTertiary, type AskSettledTone } from "./AskCard";
+import { CardSettledRow, type AskSettledTone } from "./AskCard";
 import { BotAvatar } from "@/components/atoms/Avatar";
+import { Button } from "@/components/atoms/Button";
 import { appLogo } from "@/components/organisms/connect-apps/logos";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { RevealedText } from "@/components/molecules/RevealedText";
@@ -125,9 +126,7 @@ export function Unasked({ words }: { words: string }) {
 function EditRule({ rule, className }: { rule: string; className?: string }) {
   const { dispatch } = useStore();
   return (
-    <button type="button" data-edit-rule="" onClick={() => { editRuleNext(rule); dispatch(openSettings("permissions")); }} className={cn(cardSecondary(CARD_BUTTON_MD), "shrink-0", className)}>
-      {t("permCard.editRule")}
-    </button>
+    <Button size="card" onClick={() => { editRuleNext(rule); dispatch(openSettings("permissions")); }} className={className}>{t("permCard.editRule")}</Button>
   );
 }
 
@@ -266,8 +265,8 @@ function RuleToSave({ rule, busy, onSave, onCancel }: { rule: string; busy: bool
     <div>
       <RuleToBeSaved rule={rule} />
       <div className="mt-3 flex flex-wrap justify-end gap-2">
-        <button type="button" onClick={onCancel} className={cardTertiary(CARD_BUTTON_MD)}>{t("approval.action.cancel")}</button>
-        <button type="button" data-save-rule="" disabled={busy} onClick={onSave} className={cardPrimary(CARD_BUTTON_MD)}>{t("approval.action.alwaysAllow")}</button>
+        <Button look="quiet" size="card" onClick={onCancel}>{t("approval.action.cancel")}</Button>
+        <Button look="primary" size="card" busy={busy} onClick={onSave}>{t("approval.action.alwaysAllow")}</Button>
       </div>
     </div>
   );
@@ -286,7 +285,7 @@ export function useCardRule(card: OptionCardData, threadId: string | undefined, 
   const saved = ruleSaved && !ruleSaved.undone ? ruleSaved.rule : undefined;
   const offer = mayChange && card.expired && !ruleSaved ? card.ruleOffer : undefined;
   const nextTime = (className?: string) => offer && !showsRule
-    ? <button type="button" data-always-next-time="" onClick={() => setShowsRule(true)} className={cn(cardSecondary(CARD_BUTTON_MD), className)}>{t("permCard.alwaysNextTime")}</button> : undefined;
+    ? <Button size="card" onClick={() => setShowsRule(true)} className={className}>{t("permCard.alwaysNextTime")}</Button> : undefined;
   const undo = mayChange && ruleSaved && !ruleSaved.wasThere
     ? <UndoSlot undone={ruleSaved.undone === true} undoing={busy} onUndo={() => change(false)} takesBack="rule" className="text-[13px] leading-[18px]" /> : undefined;
   if (ruleStandsBelow) return { below: ruleSaved && <RuleLine title={t(saved ? "permCard.ruleSaved" : "permCard.ruleRemoved")} rule={ruleSaved.rule} removed={!saved} undo={undo} /> };

@@ -2,7 +2,7 @@ import { sep } from "node:path";
 import { expect, it } from "vite-plus/test";
 import { classesGiven, jsxTags, pageFiles } from "@/testing/jsx-tags";
 
-const FINISHED = ["Badge", "Button", "ButtonLink", "Checkbox", "IconButton", "IconLink", "Kbd", "Meter", "PasswordField", "Progress", "Radio", "SegmentedControl", "Slider", "Spinner", "StatusDot", "Switch", "TextArea", "TextButton", "TextField"];
+const FINISHED = ["Badge", "Button", "ButtonLink", "Checkbox", "IconButton", "IconLink", "Kbd", "MenuArrow", "Meter", "PasswordField", "Progress", "Radio", "SegmentedControl", "Slider", "Spinner", "StatusDot", "Switch", "TextArea", "TextButton", "TextField", "TextLink"];
 const PLACES = /^(?:@?[a-z-]+(?:\[[^\]]+\])?:)*-?(?:m[trblxyse]?|w|min-w|max-w|flex|grow|shrink|basis|self|justify-self|order|col|row|top|bottom|start|end|left|right|inset|inset-x|inset-y|z)-\S+$|^(?:@?[a-z-]+(?:\[[^\]]+\])?:)*(?:absolute|relative|sticky|grow|shrink|hidden|block|flex|inline-flex)$/;
 
 function restyled(file: string, source: string): string[] {

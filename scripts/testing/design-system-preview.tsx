@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { Badge } from "../../apps/web/src/components/atoms/Badge";
 import { BareField, BareTextArea } from "../../apps/web/src/components/atoms/BareField";
-import { Button, ButtonLink, type ButtonLook } from "../../apps/web/src/components/atoms/Button";
+import { Button, ButtonLink, MenuArrow, type ButtonLook } from "../../apps/web/src/components/atoms/Button";
 import { Checkbox, CheckboxMark, CheckboxRow } from "../../apps/web/src/components/atoms/Checkbox";
 import { ChoiceLabel } from "../../apps/web/src/components/atoms/ChoiceLabel";
 import { IconButton, IconLink, type IconButtonLook } from "../../apps/web/src/components/atoms/IconButton";
@@ -21,7 +21,7 @@ import { StatusDot } from "../../apps/web/src/components/atoms/StatusDot";
 import { Switch } from "../../apps/web/src/components/atoms/Switch";
 import { TabList, TabPanel, Tabs } from "../../apps/web/src/components/atoms/Tabs";
 import { TextArea } from "../../apps/web/src/components/atoms/TextArea";
-import { TextButton } from "../../apps/web/src/components/atoms/TextButton";
+import { TextButton, TextLink } from "../../apps/web/src/components/atoms/TextButton";
 import { TextField } from "../../apps/web/src/components/atoms/TextField";
 import { RichTable } from "../../apps/web/src/components/molecules/RichTable";
 import { Dropdown, type DropdownOption } from "../../apps/web/src/components/molecules/Dropdown";
@@ -133,7 +133,8 @@ function Buttons({ allBusy }: { allBusy: boolean }) {
         <Button size="page" look="primary" icon={<Plus />} busy={allBusy}>The next step of a phone page</Button>
       </Line>
       <Line name="With a menu's arrow">
-        <Button size="card" look="primary" joinsMenu busy={allBusy}>Allow once</Button>
+        <span className="flex"><Button size="card" look="primary" joinsMenu busy={allBusy}>Allow once</Button><MenuArrow label="More ways to allow" /></span>
+        <Button size="card" look="primary" joinsMenu="later" busy={allBusy}>Allow once</Button>
       </Line>
       <Line name="On a link"><ButtonLink href="https://example.com" icon={<Search />}>Open the page</ButtonLink></Line>
       <Line name="With icon">
@@ -205,6 +206,7 @@ function TextButtons({ allBusy }: { allBusy: boolean }) {
       <StateLine name="Danger" columns={PRESS_COLUMNS}>
         {(column) => <TextButton look="danger" className="-ms-1.5" disabled={column.off} busy={column.busy || allBusy}>Remove</TextButton>}
       </StateLine>
+      <Line name="A link in a sentence"><p className="m-0 text-label text-ink-secondary">Make a key on <TextLink href="https://example.com">the service's page</TextLink> and paste it here.</p></Line>
     </Group>
   );
 }

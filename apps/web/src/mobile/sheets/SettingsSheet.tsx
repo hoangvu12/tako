@@ -23,7 +23,7 @@ import { SIMPLE_BUTTONS } from "@/components/molecules/SettingsPrimitives";
 import { VoiceInputSettings } from "@/components/organisms/voice/VoiceInputSettings";
 import { servicePage } from "@/components/organisms/voice/choose/VoicePages";
 import { usePlatform } from "../platform";
-import { mayLeave } from "@/lib/leave-guard";
+import { whenMayLeave } from "@/lib/leave-guard";
 import { useUnsavedPresetOpen } from "@/components/organisms/voice/presets/draft";
 import { closesOnBack, closeTopSheet, Sheet, SheetStack, StackPage } from "../Sheet";
 import { NavStack } from "../NavStack";
@@ -241,7 +241,7 @@ function VoicePage({ onClose, onHold }: { onClose: () => void; onHold: (holds: b
   const [pages, setPages] = useState<SubPage[]>(() => (service ? [servicePage(service)] : []));
   useEffect(() => {
     if (!service) return;
-    if (mayLeave()) setPages([servicePage(service)]);
+    whenMayLeave(() => setPages([servicePage(service)]));
     consumeVoiceServiceTarget();
   }, [service]);
   const holds = useUnsavedPresetOpen();
@@ -250,12 +250,12 @@ function VoicePage({ onClose, onHold }: { onClose: () => void; onHold: (holds: b
     onHold(true);
     return () => onHold(false);
   }, [holds, onHold]);
-  const back = useCallback(() => { if (mayLeave()) setPages((opened) => opened.slice(0, -1)); }, []);
+  const back = useCallback(() => whenMayLeave(() => setPages((opened) => opened.slice(0, -1))), []);
   const onSubPage = pages.length > 0;
   useEffect(() => (onSubPage ? closesOnBack(back) : undefined), [onSubPage, back]);
-  const nav = { at: pages.at(-1)?.id, stack: pages, back, open: (id: string, title: string, inPlaceOfThisPage = false) => { if (mayLeave()) setPages([...pages.slice(0, inPlaceOfThisPage ? -1 : undefined).filter((page) => page.id !== id), { id, title }]); } };
+  const nav = { at: pages.at(-1)?.id, stack: pages, back, open: (id: string, title: string, inPlaceOfThisPage = false) => whenMayLeave(() => setPages([...pages.slice(0, inPlaceOfThisPage ? -1 : undefined).filter((page) => page.id !== id), { id, title }])) };
   return (
-    <Sheet open onClose={() => { if (mayLeave()) onClose(); }} back={onSubPage ? back : undefined} title={pages.at(-1)?.title ?? t("settings.voice.title")}>
+    <Sheet open onClose={() => whenMayLeave(onClose)} back={onSubPage ? back : undefined} title={pages.at(-1)?.title ?? t("settings.voice.title")}>
       <div data-settings-look="simple" data-phone-voice-page="" data-no-swipe={holds ? "" : undefined} className={`flex flex-col gap-6 px-4 pt-2 ${SIMPLE_BUTTONS}`}>
         <SubPageContext.Provider value={nav}><VoiceInputSettings /></SubPageContext.Provider>
       </div>

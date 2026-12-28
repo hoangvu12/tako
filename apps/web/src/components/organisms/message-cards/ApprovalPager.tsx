@@ -8,9 +8,8 @@ import { ChevronLeft, ChevronRight } from "@/icons";
 import { DraftCard, isDraftCard } from "./DraftCard";
 import { IconButton } from "@/components/atoms/IconButton";
 import { ELEVATED_CARD } from "@/components/atoms/elevated";
+import type { ArrowSpace } from "./AnswerButtons";
 import { PendingApprovalActions, PendingApprovalPanel, type Pending } from "./PendingApproval";
-
-type ArrowSpace = "inside" | "beside" | undefined;
 
 interface Place {
   requestId: string;

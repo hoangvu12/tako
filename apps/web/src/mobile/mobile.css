@@ -139,11 +139,6 @@ html[data-mobile-app] [data-selectable] :is(button, [role="button"]) { -webkit-u
   }
 }
 
-/* the safe answer to an approval is a real button on a phone, not a bare word beside the filled one */
-.tako-mobile [data-approval-deny]:not([data-approval-column] *) {
-  background-color: var(--color-fill);
-  color: var(--color-ink);
-}
 .tako-mobile fieldset:has(> [data-approval-column]) { flex: 1 0 100%; }
 .tako-mobile [data-approval-column] { flex: 1; flex-direction: column-reverse; flex-wrap: nowrap; align-items: stretch; }
 .tako-mobile [data-approval-column] > span { padding-inline-start: 0; }

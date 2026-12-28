@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { VoicePresets, WirePreset } from "../../../../../../packages/shared/voice-presets";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { mayLeave } from "@/lib/leave-guard";
+import { whenMayLeave } from "@/lib/leave-guard";
 import { phoneApp } from "@/lib/store-app";
 import { friendlyError } from "@/lib/plain-error";
 import { Warning } from "@/components/organisms/voice/choose/ModelRow";
@@ -77,7 +77,7 @@ export function VoiceStep({ onNext }: { onNext: () => void }) {
           <button type="button" data-voice-skip="" onClick={skip} className={cn(QUIET, "-mt-2")}>{t("voice.setup.skip")}</button>
         </>}>
         <SetupList rows={rows} presets={presets} offers={offers} services={services} picked={picked}
-          onPick={(id) => { if (id === picked || mayLeave()) { setTrouble(null); setPicked(id); } }}
+          onPick={(id) => { if (id === picked) setTrouble(null); else whenMayLeave(() => { setTrouble(null); setPicked(id); }); }}
           onSaved={(saved, madeFrom) => {
             setSavedHere((before) => [...before, { preset: saved, madeFrom }]);
             setPicked(saved.id);

@@ -6,6 +6,7 @@ import { useDeviceApi } from "@/lib/other-device";
 import { t } from "@/lib/i18n";
 import { Button } from "@/components/atoms/Button";
 import { PasswordField } from "@/components/atoms/PasswordField";
+import { TextLink } from "@/components/atoms/TextButton";
 import { keyEntry } from "@/components/organisms/keys/key-catalog";
 import { looksLikeKey, tregVerdict } from "@/components/organisms/keys/key-save";
 import { AccountRow, FormField, SubmitRow } from "./detail-kit";
@@ -86,7 +87,7 @@ export function XCard() {
                     onValueChange={(next) => { setError(null); setKey(next); }} onPaste={() => { saveAfterPaste.current = true; }} />
                 )}
               </FormField>
-              <a href={TREG.href} target="_blank" rel="noopener noreferrer" className="ca-link">{t("keys.treg.link")}</a>
+              <div><TextLink href={TREG.href} target="_blank" rel="noopener noreferrer">{t("keys.treg.link")}</TextLink></div>
             </div>
             <SubmitRow problem={error} busy={busy === "save"} busyHint={t("tokenApps.checking")} label={t("connectors.action.connect")} />
           </form>

@@ -1,5 +1,5 @@
 import { cn } from "@/lib/cn";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { BusyButton, type BusyButtonProps } from "./BusyButton";
 import { Spinner } from "./Spinner";
 
@@ -33,4 +33,8 @@ export function TextButton({ look = "quiet", size = "label", children, className
       )}
     </BusyButton>
   );
+}
+
+export function TextLink({ className, ...link }: Omit<ComponentProps<"a">, "style">) {
+  return <a {...link} className={cn("rounded-square text-ink-secondary underline underline-offset-2 not-forced-colors:outline-none ready:hover:text-ink", className)} />;
 }

@@ -3,7 +3,7 @@ import type { LocaleKey } from "@/locales";
 import type { SettingsSection } from "../../../../packages/shared/app-places";
 import { refreshInbox } from "./inbox";
 import { trailAction } from "@/lib/trail-actions";
-import { leavingIsHeld, mayLeave } from "@/lib/leave-guard";
+import { leavingIsHeld, whenMayLeave } from "@/lib/leave-guard";
 import { cloudAsleep, onCloudPower } from "../lib/cloud-power";
 import { cloudWakingLoad, WAKING_LOAD_MS } from "./waking-load"; import { onDeviceBack } from "./device-back";
 import { awayFromChat, chatInFront, noteChatInFront, onChatCoverChange } from "@/lib/chat-in-front";
@@ -1848,7 +1848,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     };
 
     const wrapped: React.Dispatch<Action> = (action) => {
-      if (leavingIsHeld() && stateRef.current.appSettingsOpen && !reducer(stateRef.current, action).appSettingsOpen) { mayLeave(); return; }
+      if (leavingIsHeld() && stateRef.current.appSettingsOpen && !reducer(stateRef.current, action).appSettingsOpen) { whenMayLeave(() => wrapped(action)); return; }
       const showError = showErrorIn("threadId" in action ? action.threadId : undefined);
       // a saved setting re-renders the whole app: as a transition, so the switch that saved it and the next click never wait
       if (action.type === "configStatus") { startTransition(() => rawDispatch(action)); return; }

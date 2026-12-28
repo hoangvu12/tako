@@ -5,6 +5,7 @@ import { useAppAccountSaves } from "@/state/server-data/connected-apps";
 import { t } from "@/lib/i18n";
 import { phoneApp } from "@/lib/store-app";
 import type { AppListing, ConnectedAccount } from "../../../../../../packages/shared/connected-apps";
+import { TextButton } from "@/components/atoms/TextButton";
 import { AppFieldsForm, HelpText } from "./app-fields";
 import { Pill } from "./AppRow";
 import { ActionRow, FormField, Note, SubmitRow } from "./detail-kit";
@@ -87,7 +88,7 @@ function KeyHelp({ text }: { text: string }) {
   return (
     <div className="ca-help">
       <p ref={note} id={id} data-folded={open ? undefined : ""} onFocus={() => setOpen(true)}><HelpText text={text} /></p>
-      {long && <button type="button" className="ca-link" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>{t(open ? "chat.showLess" : "usage.page.more")}</button>}
+      {long && <TextButton aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} className="-ms-1.5">{t(open ? "chat.showLess" : "usage.page.more")}</TextButton>}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/cn";
-import { ExternalLink } from "@/icons";
+import { ChevronDown, ExternalLink } from "@/icons";
 import { SteadyLabel } from "./SteadyLabel";
 import { BusyButton, type BusyButtonProps } from "./BusyButton";
 import { Spinner } from "./Spinner";
@@ -20,6 +20,8 @@ const SIZES = {
 } as const;
 
 const JOINED_TO_A_MENU = "rounded-e-none pe-2 active:[scale:none]!";
+const ROOM_FOR_THE_ARROW = "pe-[34px] touch:pe-[52px]";
+const ARROW = "w-[26px] rounded-s-none px-0 active:[scale:none]! touch:w-11 shadow-[inset_0.5px_0_0_color-mix(in_srgb,currentColor_12%,transparent)] rtl:shadow-[inset_-0.5px_0_0_color-mix(in_srgb,currentColor_12%,transparent)]";
 
 const ICON_SIZES = { row: "size-3.5", window: "size-4", card: "size-4", page: "size-4.5" } as const;
 
@@ -31,7 +33,7 @@ export type ButtonProps = BusyButtonProps & {
   size?: ButtonSize;
   icon?: ReactNode;
   opensOutside?: boolean;
-  joinsMenu?: boolean;
+  joinsMenu?: boolean | "later";
 } & ({ children: string; busyLabel?: string } | { children: ReactNode; busyLabel?: undefined });
 
 const lookOf = (look: ButtonLook, size: ButtonSize, className?: string) => cn(
@@ -58,7 +60,7 @@ export function Button({ look = "secondary", size = "window", icon, opensOutside
       {...button}
       busyLabel={busyLabel}
       data-button-look={look}
-      className={lookOf(look, size, cn(joinsMenu && JOINED_TO_A_MENU, className))}
+      className={lookOf(look, size, cn(joinsMenu === "later" ? ROOM_FOR_THE_ARROW : joinsMenu && JOINED_TO_A_MENU, className))}
     >
       {(busy) => {
         const hidesLabel = busy && !icon && !busyLabel;
@@ -75,6 +77,14 @@ export function Button({ look = "secondary", size = "window", icon, opensOutside
           </>
         );
       }}
+    </BusyButton>
+  );
+}
+
+export function MenuArrow({ label, ...button }: Omit<BusyButtonProps, "aria-label" | "busy" | "busyLabel" | "className"> & { label: string }) {
+  return (
+    <BusyButton {...button} aria-label={label} title={label} data-button-look="primary" className={lookOf("primary", "card", ARROW)}>
+      {() => <span aria-hidden="true" className="inline-flex"><ChevronDown size={12} /></span>}
     </BusyButton>
   );
 }
