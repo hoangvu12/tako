@@ -16,6 +16,7 @@ export interface AutomationsHere {
 }
 
 const KEPT_ROWS = 2_000;
+const WHOLE_LIST = "";
 const RUNS_WINDOW_MS = 7 * 24 * 60 * 60_000;
 const LIST_OF = { routine: "/api/routines", run: "/api/routines", wait: "/api/waits", webhook: "/api/webhooks" } as const;
 const FIELDS = { routine: "routines", run: "runs", wait: "waits", webhook: "webhooks", attempt: "attempts" } as const;
@@ -64,7 +65,7 @@ export function createRemoteAutomations(deps: {
       const newerByFrame = (kind: RowKind, id: string) => (changedByFrame.get(deviceId)?.get(`${kind} ${id}`) ?? 0) > askedAt;
       for (const kind of KINDS) {
         const list = lists[FIELDS[kind]];
-        if (!list) continue;
+        if (!list || newerByFrame(kind, WHOLE_LIST)) continue;
         const rows = rowsOf(deviceId)[kind];
         if (kind !== "run") for (const id of rows.keys()) if (!newerByFrame(kind, id)) rows.delete(id);
         for (const row of list.toReversed()) if (!newerByFrame(kind, row.id)) keep(rows, row);
@@ -169,7 +170,10 @@ export function createRemoteAutomations(deps: {
         return isHere(kind, String(id)) || holder(kind, String(id)) ? "drop" : payload;
       };
       switch (payload.kind) {
-        case "waits": return payload;
+        case "waits":
+          noteChange(deviceId, "wait", WHOLE_LIST);
+          rows.wait = new Map((payload.waits as Row[]).toReversed().map((wait) => [wait.id, wait]));
+          return payload;
         case "routine": return changed("routine", "routine");
         case "routine.run": return changed("run", "run");
         case "routine.deleted": return gone("routine", payload.routineId);

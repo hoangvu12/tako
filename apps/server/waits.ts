@@ -132,6 +132,8 @@ function waitsFor(condition: WaitCondition): WaitsFor {
   }
 }
 
+export const openWaitViews = (waits: readonly WaitRecord[]): BotWaitView[] => waits.filter((wait) => !wait.ending).map(waitView);
+
 export function waitView({ id, botId, threadId, label, condition, followUp, expiresAt }: WaitRecord): BotWaitView {
   return { id, botId, threadId, label, waitsFor: waitsFor(condition), ...(followUp ? { followUp } : {}), until: expiresAt };
 }

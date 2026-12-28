@@ -1,4 +1,4 @@
-import { waitView, type WaitManager } from "../waits.ts";
+import { openWaitViews, type WaitManager } from "../waits.ts";
 import { PASS, type RouteContext, type RouteHandler } from "./table.ts";
 
 export interface WaitListRouteDeps {
@@ -8,7 +8,7 @@ export interface WaitListRouteDeps {
 export function createWaitListRoutes({ waits }: WaitListRouteDeps): RouteHandler {
   return async ({ res, path, method, json }: RouteContext) => {
     if (path === "/api/waits" && method === "GET") {
-      return json(res, 200, { waits: waits.all().filter((wait) => !wait.ending).map(waitView) });
+      return json(res, 200, { waits: openWaitViews(waits.all()) });
     }
     const cancel = method === "POST" ? /^\/api\/waits\/([\w-]{1,128})\/cancel$/.exec(path) : null;
     if (!cancel) return PASS;

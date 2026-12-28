@@ -39,6 +39,7 @@ import type { TRACKED_TASKS_FRAME } from "./tracked-task-view.ts";
 import type { SKILLS_FRAME } from "./app-skills.ts";
 import type { LiveCallRecord, LiveCallState } from "./live-call-wire.ts";
 import { VOICE_SERVICE_IDS, type SpeedChoice, type Voice } from "./voice-services.ts";
+import type { BotWaitView } from "./waits.ts";
 
 export type { LiveCallRecord, LiveCallState, LiveCallStatus, LiveClient, LiveEndReason } from "./live-call-wire.ts";
 
@@ -908,7 +909,8 @@ export type ServerFrame =
   | { kind: "webhook.deleted"; webhookId: string }
   /** Another Device's routines and webhooks may have changed unseen: read the lists again. */
   | { kind: "automations.stale" }
-  | { kind: "waits" }
+  /** `waits`: every open wait of the Device that sent it; absent when another Device's may have changed unseen. */
+  | { kind: "waits"; waits?: BotWaitView[] }
   | { kind: "ui-prefs" }
   | { kind: typeof LIST_CHANGED_FRAME; list: ChangedList }
   /** Another Device answered late, stopped answering, came back or was unlinked: read notifications, the inbox and Needs you again.
