@@ -7,7 +7,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { AttachedFileChip } from "./AttachedFileChip";
-import type { MessageAttachmentContext } from "./message-file";
+import { fileGone, type MessageAttachmentContext } from "./message-file";
 import type { GalleryFile } from "./message-files";
 import { loadMessageVideo } from "./message-media";
 
@@ -15,6 +15,7 @@ export function VideoAttachment({ file, message }: { file: GalleryFile; message:
   const [preview, setPreview] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [gone, setGone] = useState(false);
   const request = useRef<AbortController | null>(null);
   const playButton = useRef<HTMLButtonElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -35,7 +36,9 @@ export function VideoAttachment({ file, message }: { file: GalleryFile; message:
       const blob = await loadMessageVideo(file, message, controller.signal);
       if (!controller.signal.aborted) setPreview(URL.createObjectURL(blob));
     } catch (reason) {
-      if (!controller.signal.aborted) setError(friendlyError(reason, t("attach.videoUnavailable")));
+      if (controller.signal.aborted) return;
+      setError(friendlyError(reason, t("attach.videoUnavailable")));
+      setGone(fileGone(reason));
     } finally {
       if (!controller.signal.aborted) setLoading(false);
       if (request.current === controller) request.current = null;
@@ -65,6 +68,8 @@ export function VideoAttachment({ file, message }: { file: GalleryFile; message:
             className="block h-auto max-h-[70vh] w-full"
             onError={() => setError(t("attach.videoUnavailable"))}
           />
+        ) : gone ? (
+          <Film size={24} className="text-ink-tertiary" aria-hidden="true" />
         ) : (
           <Pressable
             ref={playButton}
@@ -78,15 +83,15 @@ export function VideoAttachment({ file, message }: { file: GalleryFile; message:
             {!error && !loading && <span className="text-note leading-[inherit]">{t("attach.videoHint")}</span>}
           </Pressable>
         )}
-        {(preview || loading || error) && (
+        {(preview || loading || error) && !gone && (
           <IconButton look="floating" size="row" label={t("attach.closeVideo")} onClick={close} className="absolute end-2 top-2">
             <X size={14} />
           </IconButton>
         )}
-        {!preview && !loading && <Film size={13} className="pointer-events-none absolute start-2 top-2 text-ink-secondary/50" />}
+        {!preview && !loading && !gone && <Film size={13} className="pointer-events-none absolute start-2 top-2 text-ink-secondary/50" />}
       </div>
-      {error && <div role="alert" className="px-3 py-2 text-note leading-[inherit] text-danger">{error}</div>}
-      <AttachedFileChip file={file} linked={file.linked} message={message} className="max-w-none rounded-none border-0 border-t border-transparent bg-transparent" />
+      {error && <div role="alert" className="px-3 py-2 text-note text-danger">{error}</div>}
+      <AttachedFileChip file={file} linked={file.linked} message={gone ? undefined : message} className="max-w-none rounded-none border-0 border-t border-transparent bg-transparent" />
     </div>
   );
 }

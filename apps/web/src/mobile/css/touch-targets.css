@@ -10,7 +10,7 @@
   @media (pointer: coarse) {
     .tako-mobile :where(button, a[href], [role="button"], [role="switch"], [data-ui-card] input.sr-only + label):not([class*="after:"]) { position: relative; }
     .tako-mobile :where(button, a[href], [role="button"], [role="switch"], [data-ui-card] input.sr-only + label):not([class*="after:"])::after {
-      content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%);
+      content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); translate: -50% -50%;
     }
   }
 }

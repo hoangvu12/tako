@@ -41,13 +41,13 @@ export function LocalFileButtonWithoutHref({ filePath, name, children, message }
           ) : save.state === "saved" ? (
             <Check size={12} className="shrink-0 text-success" aria-hidden="true" />
           ) : save.state === "failed" ? (
-            !save.outsideWorkspace && <RotateCcw size={12} className="shrink-0" aria-hidden="true" />
+            save.retryable && <RotateCcw size={12} className="shrink-0" aria-hidden="true" />
           ) : (
             <Download size={12} className="shrink-0" aria-hidden="true" />
           )}
         </Pressable>
         {preview.opens
-          && <SaveIconButton name={name ?? fileName(filePath)} save={save} retryable={save.state === "failed" && !save.outsideWorkspace} size="tight" className="-m-1" />}
+          && <SaveIconButton name={name ?? fileName(filePath)} save={save} size="tight" className="-m-1" />}
         {label && (
           <span role="status" title={save.state === "saved" ? save.savedTo : undefined} className={`text-small ${save.state === "saved" ? "text-success" : "text-ink-secondary"}`}>{label}</span>
         )}

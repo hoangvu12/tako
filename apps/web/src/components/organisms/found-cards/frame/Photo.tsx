@@ -1,12 +1,12 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
-import { Image as ImageIcon, type GlyphIcon } from "@/icons";
+import { ImageOff, type GlyphIcon } from "@/icons";
 import { cn } from "@/lib/cn";
 
 const PHOTO = { decoding: "async", referrerPolicy: "no-referrer", draggable: false } as const;
 
 const FITS = { whole: "object-contain", padded: "object-contain", cover: "object-cover" };
 
-export function Photo({ src, alt = "", fit, missing: Missing = ImageIcon, style, className, photoClassName, fallback }: {
+export function Photo({ src, alt = "", fit, missing: Missing = ImageOff, style, className, photoClassName, fallback }: {
   src?: string;
   alt?: string;
   fit: keyof typeof FITS;

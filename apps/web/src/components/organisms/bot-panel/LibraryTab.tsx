@@ -126,7 +126,7 @@ function FileRow({ reference, age }: { reference: LibraryItems["shared"][number]
       </div>
     );
   }
-  const action = chipNameAction(preview, save, file.name, save.state === "failed" && !save.outsideWorkspace);
+  const action = chipNameAction(preview, save, file.name);
   return (
     <>
       <Pressable

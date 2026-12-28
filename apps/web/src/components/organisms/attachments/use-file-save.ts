@@ -4,7 +4,7 @@ import { canonicalDownloadFilename } from "@/lib/download-filename";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { saveFile } from "@/lib/save-file";
-import { requestMessageFile, type MessageAttachmentContext } from "./message-file";
+import { fileGone, requestMessageFile, type MessageAttachmentContext } from "./message-file";
 
 export interface MessageFolderListing {
   name: string;
@@ -17,7 +17,7 @@ export function useLocalFileSave(filePath: string, name?: string, message?: Mess
   const [folder, setFolder] = useState<MessageFolderListing | null>(null);
   const [reason, setReason] = useState("");
   const [savedTo, setSavedTo] = useState("");
-  const [outsideWorkspace, setOutsideWorkspace] = useState(false);
+  const [refusal, setRefusal] = useState<unknown>(null);
   const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const request = useRef<AbortController | null>(null);
   const saving = useRef(false);
@@ -35,7 +35,7 @@ export function useLocalFileSave(filePath: string, name?: string, message?: Mess
     saving.current = false;
     setReason("");
     setSavedTo("");
-    setOutsideWorkspace(false);
+    setRefusal(null);
     setFolder(null);
     setState("idle");
   }, [filePath, entry, message?.messageId, message?.threadId]);
@@ -48,7 +48,7 @@ export function useLocalFileSave(filePath: string, name?: string, message?: Mess
       resetTimer.current = null;
     }
     setReason("");
-    setOutsideWorkspace(false);
+    setRefusal(null);
     setState("saving");
     request.current?.abort();
     const controller = new AbortController();
@@ -85,7 +85,7 @@ export function useLocalFileSave(filePath: string, name?: string, message?: Mess
     } catch (error) {
       if (controller.signal.aborted) return;
       setReason(friendlyError(error, t("attach.saveFailed")));
-      setOutsideWorkspace((error as { code?: unknown } | null)?.code === "outside_workspace");
+      setRefusal(error);
       setState("failed");
     } finally {
       if (request.current === controller) {
@@ -95,7 +95,8 @@ export function useLocalFileSave(filePath: string, name?: string, message?: Mess
     }
   }, [filePath, entry, message?.messageId, message?.threadId, name]);
 
-  return { state, reason, savedTo, outsideWorkspace, folder, save };
+  const outsideWorkspace = (refusal as { code?: unknown } | null)?.code === "outside_workspace";
+  return { state, reason, savedTo, outsideWorkspace, retryable: state === "failed" && !outsideWorkspace && !fileGone(refusal), folder, save };
 }
 
 export function saveFailureText(save: { reason: string; outsideWorkspace: boolean }): string {

@@ -11,11 +11,10 @@ import type { MessageAttachmentContext } from "./message-file";
 import { OutsideWorkspaceFile } from "./OutsideWorkspaceFile";
 import { saveFailureText, useLocalFileSave } from "./use-file-save";
 
-function FileCard({ file, save, preview, retryable, className }: {
+function FileCard({ file, save, preview, className }: {
   file: TranscriptFileAttachment;
   save: ReturnType<typeof useLocalFileSave>;
   preview: ReturnType<typeof useFilePreview>;
-  retryable: boolean;
   className?: string;
 }) {
   const failed = save.state === "failed";
@@ -27,14 +26,14 @@ function FileCard({ file, save, preview, retryable, className }: {
   return <>
     <section data-file-card="" className={cn("chat-file-card relative flex min-h-[72px] w-[354px] max-w-full items-center gap-[14px] rounded-tile bg-composer px-5 py-3", className)}
       title={save.state === "saved" && save.savedTo ? t("attach.savedTo", { path: save.savedTo }) : file.name}>
-      <Pressable {...chipNameAction(preview, save, file.name, retryable)} className="absolute inset-0 rounded-tile" />
+      <Pressable {...chipNameAction(preview, save, file.name)} className="absolute inset-0 rounded-tile" />
       <FileGlyph name={file.name} />
       <span className="pointer-events-none flex min-w-0 flex-1 flex-col">
         <span className="flex min-w-0 text-body font-medium text-ink"><span className="min-w-0 truncate">{base}</span><span className="shrink-0">{ext}</span></span>
         <span role={failed ? "alert" : save.state === "idle" ? undefined : "status"} className={cn("text-label", failed ? "text-danger" : "truncate text-ink-secondary")}>{meta}</span>
       </span>
       <span className="relative flex shrink-0">
-        {preview.opens && <SaveIconButton name={file.name} save={save} retryable={retryable} />}
+        {preview.opens && <SaveIconButton name={file.name} save={save} />}
       </span>
       {preview.dialog}
     </section>
@@ -52,8 +51,7 @@ export function AttachedFileChip({ file, message, linked = false, card = false, 
   const save = useLocalFileSave(file.path, file.name, message);
   const preview = useFilePreview(file.path, file.name, message);
   const failed = save.state === "failed";
-  const retryable = failed && !save.outsideWorkspace;
-  if (card && message && (file.private || linked)) return <FileCard file={file} save={save} preview={preview} retryable={retryable} className={className} />;
+  if (card && message && (file.private || linked)) return <FileCard file={file} save={save} preview={preview} className={className} />;
   if (!message || (!file.private && !linked)) {
     return (
       <div title={t("attach.legacyFile", { name: file.name })} className={cn("flex max-w-[280px] items-center gap-2 overflow-hidden rounded-lg border border-transparent bg-inset/70 px-2.5 py-2 text-small leading-[inherit] text-ink-secondary", className)}>
@@ -70,7 +68,7 @@ export function AttachedFileChip({ file, message, linked = false, card = false, 
     >
       <div className="flex items-center pe-1">
         <Pressable
-          {...chipNameAction(preview, save, file.name, retryable)}
+          {...chipNameAction(preview, save, file.name)}
           className="flex min-h-10 min-w-0 flex-1 items-center gap-2 px-2.5 py-2 text-start transition-colors ready:hover:bg-raised/70"
         >
           <FileText size={14} className="shrink-0" aria-hidden="true" />
@@ -80,12 +78,12 @@ export function AttachedFileChip({ file, message, linked = false, card = false, 
           ) : save.state === "saved" ? (
             <Check size={13} className="shrink-0 text-success" />
           ) : failed ? (
-            retryable && <RotateCcw size={13} className="shrink-0 text-danger" />
+            save.retryable && <RotateCcw size={13} className="shrink-0 text-danger" />
           ) : (
             <Download size={13} className="shrink-0" />
           )}
         </Pressable>
-        {preview.opens && <SaveIconButton name={file.name} save={save} retryable={retryable} />}
+        {preview.opens && <SaveIconButton name={file.name} save={save} />}
         {preview.dialog}
       </div>
       {save.state !== "idle" && (

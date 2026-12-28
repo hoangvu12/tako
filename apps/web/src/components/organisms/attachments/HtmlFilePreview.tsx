@@ -60,16 +60,16 @@ export function FilePreviewContent({ path, name, message }: { path: string; name
   }
 }
 
-export function chipNameAction(preview: ReturnType<typeof useFilePreview>, save: ReturnType<typeof useLocalFileSave>, name: string, retryable: boolean) {
+export function chipNameAction(preview: ReturnType<typeof useFilePreview>, save: ReturnType<typeof useLocalFileSave>, name: string) {
   if (preview.opens) return { onClick: preview.show, disabled: false, "aria-label": preview.label };
-  return { onClick: () => void save.save(), disabled: save.state === "saving", "aria-label": retryable ? t("attach.retrySaveAria", { name }) : t("attach.saveAria", { name }) };
+  return { onClick: () => void save.save(), disabled: save.state === "saving", "aria-label": save.retryable ? t("attach.retrySaveAria", { name }) : t("attach.saveAria", { name }) };
 }
 
-export function SaveIconButton({ name, save, retryable, size, className }: { name: string; save: ReturnType<typeof useLocalFileSave>; retryable: boolean; size?: IconButtonSize; className?: string }) {
+export function SaveIconButton({ name, save, size, className }: { name: string; save: ReturnType<typeof useLocalFileSave>; size?: IconButtonSize; className?: string }) {
   return (
-    <IconButton size={size} className={className} label={retryable ? t("attach.retrySaveAria", { name }) : t("attach.saveAria", { name })} busy={save.state === "saving"} onClick={() => void save.save()}>
+    <IconButton size={size} className={className} label={save.retryable ? t("attach.retrySaveAria", { name }) : t("attach.saveAria", { name })} busy={save.state === "saving"} onClick={() => void save.save()}>
       {save.state === "saved" ? <Check size={14} className="text-success" />
-        : retryable ? <RotateCcw size={14} className="text-danger" />
+        : save.retryable ? <RotateCcw size={14} className="text-danger" />
           : <Download size={14} />}
     </IconButton>
   );
@@ -143,7 +143,7 @@ export function TextFileContent({ path, name, message, markdown }: { path: strin
   return <div className="flex flex-col gap-2">
     <div className="flex items-center justify-end gap-1">
       {markdown && <IconButton pressed={showSource} label={t(showSource ? "filePreview.formatted" : "html.source")} onClick={() => setShowSource(!showSource)}>{showSource ? <Eye size={14} /> : <Code2 size={14} />}</IconButton>}
-      <SaveIconButton name={name} save={save} retryable={save.state === "failed" && !save.outsideWorkspace} />
+      <SaveIconButton name={name} save={save} />
     </div>
     {save.state === "failed" && <p role="alert" className="text-end text-small text-danger">{save.reason}</p>}
     {formatted

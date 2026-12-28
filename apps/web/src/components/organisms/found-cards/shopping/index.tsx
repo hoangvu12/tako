@@ -33,6 +33,8 @@ function OldPrice({ product }: { product: Product }) {
   return old && <>{" "}<s aria-label={t("cards.shopping.oldPrice", { price: old })} className="text-ink-tertiary">{old}</s></>;
 }
 
+const DottedSpace = () => <span className="bg-[radial-gradient(circle,currentColor_1px,transparent_1.5px)] [word-spacing:0.52em]">{" "}</span>;
+
 function Badge({ children }: { children: string }) {
   return <span dir="auto" className="absolute start-2 top-2 max-w-[calc(100%-16px)] truncate rounded-full bg-[#00000073] px-2 text-small font-semibold leading-[22px] text-white backdrop-blur-[4px]">{children}</span>;
 }
@@ -40,7 +42,6 @@ function Badge({ children }: { children: string }) {
 function ProductTile({ product, photoHeight, priceLines, onOpen, children }: { product: Product; photoHeight?: number; priceLines: 1 | 2; onOpen: () => void; children?: ReactNode }) {
   const { title, photo, note, badge, rating } = product;
   const price = priceText(product);
-  const dot = price && "·\u00a0";
   return (
     <Tile className="w-full">
       <TileOpener onOpen={onOpen}>
@@ -51,7 +52,7 @@ function ProductTile({ product, photoHeight, priceLines, onOpen, children }: { p
         <span style={{ height: BODY + (priceLines - 1) * LINE }} className="flex w-full min-w-0 flex-col pb-2.5 pe-4 ps-3 pt-2.5">
           <span dir="auto" title={title} className="truncate text-body font-medium">{title}</span>
           <span dir="auto" className={cn("mt-1 text-body text-ink-secondary", priceLines === 2 ? "line-clamp-2" : "truncate")}>
-            {price}<OldPrice product={product} />{note ? <> {dot}{note}</> : rating && <> <span className="whitespace-nowrap">{dot}<Score rating={rating} /></span></>}
+            {price}<OldPrice product={product} />{price && (note || rating) && <DottedSpace />}{note ?? (rating && <Score rating={rating} />)}
           </span>
           <SiteLine name={storeOf(product)} url={product.url} className="mt-auto" />
         </span>
