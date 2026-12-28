@@ -26,6 +26,7 @@ let root: Root, asked: string[], said: string[], isAway: boolean, held: Promise<
 const withoutWhatFadesOut = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].filter((one) => !one.closest("[data-exit-ghost]"));
 const text = () => withoutWhatFadesOut("body > div").map((one) => one.textContent).join(" ");
 const wait = (ms: number) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
+const untilTheAnswerIsDropped = () => wait(0);
 const says = (words: string) => vi.waitFor(async () => { await wait(20); expect(text()).toContain(words); }, { timeout: 3_000 });
 const reply = (words: string) => {
   const hits = said.flatMap((snippet) => {
@@ -114,7 +115,7 @@ it("the phone's search shows what it found at once when it is opened again, and 
   await type("fer");
   await says(FERN);
   await show(phone(false));
-  await wait(20);
+  await untilTheAnswerIsDropped();
   said = [FERRY];
   const release = hold();
   await show(phone(true));
