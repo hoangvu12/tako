@@ -289,17 +289,19 @@ describe.skipIf(process.platform === "win32")("the voice services on the home se
 
   it("holds the next call, and one that goes on, with the picked model, the pause and the words, and names a model the service refuses", async () => {
     await saveKeys();
-    const { bot } = (await request("POST", "/api/bots", {})).body as { bot: { id: string } }, start = (running: { callId?: string } = {}) => request("POST", "/api/voice/call/start", { botId: bot.id, client: "desktop", ...running });
+    const { bot } = (await request("POST", "/api/bots", { name: "Quill" })).body as { bot: { id: string } }, start = (running: { callId?: string } = {}) => request("POST", "/api/voice/call/start", { botId: bot.id, client: "desktop", ...running });
     expect(await settle({ callService: "gemini", pause: "eager", words: ["Nguyễn"], models: { gemini: { answering: "gemini-4-live" } } })).toMatchObject({ pause: "eager", words: ["Nguyễn"], models: { gemini: { answering: "gemini-4-live" } } });
     const opening = standIns.gemini.nextCall(), { body: { call: { callId } } } = await start();
     const [{ setup }] = (await opening).received as [{ setup: Record<string, any> }];
-    expect([setup.model, setup.inputAudioTranscription.customVocabulary, setup.realtimeInputConfig?.automaticActivityDetection.silenceDurationMs]).toEqual(["models/gemini-4-live", ["Nguyễn"], 500]);
+    expect([setup.model, setup.inputAudioTranscription.customVocabulary, setup.realtimeInputConfig?.automaticActivityDetection.silenceDurationMs]).toEqual(["models/gemini-4-live", expect.arrayContaining(["Nguyễn", "Quill"]), 500]);
 
     await settle({ pause: "patient", words: ["Tako"], models: { gemini: { answering: null } } });
     const goingOn = standIns.gemini.nextCall();
     expect(await start({ callId })).toMatchObject({ body: { call: { callId, status: "live" } } });
     const [{ setup: later }] = (await goingOn).received as [{ setup: Record<string, any> }];
-    expect([later.model, later.inputAudioTranscription.customVocabulary, later.realtimeInputConfig?.automaticActivityDetection.silenceDurationMs]).toEqual(["models/gemini-live-1", ["Tako"], 1200]);
+    expect([later.model, later.inputAudioTranscription.customVocabulary, later.realtimeInputConfig?.automaticActivityDetection.silenceDurationMs]).toEqual(["models/gemini-live-1", expect.arrayContaining(["Tako", "Quill"]), 1200]);
+
+    expect(later.inputAudioTranscription.customVocabulary).not.toContain("Nguyễn");
 
     await settle({ models: { gemini: { answering: "gemini-4-live" } } });
     standIns.gemini.listedButRefused.add("gemini-4-live");

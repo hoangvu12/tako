@@ -63,6 +63,7 @@ type PiAnswer = "allow" | "deny" | "answer";
 const DRIVER_KIND = "piAgent";
 const PI_ARGS = ["--mode", "rpc"];
 const PI_UNSAVED_ARGS = [...PI_ARGS, "--no-session"];
+const CALL_PI_ARGS = ["--no-extensions", "--no-context-files", "--no-prompt-templates", "--append-system-prompt", ""];
 const PI_MODEL_UPDATE_ARGS = ["update", "--models", "--no-approve"];
 /** omp's RPC transport caps a frame at 1 MiB and chunks bigger ones only after the client
  *  negotiates protocol 2. Vanilla pi has no handshake frame to wait for. */
@@ -400,7 +401,8 @@ export const PiDriver: ProviderDriver<PiConfig> = {
       const askUser = toolScope === undefined || allowsTool(toolScope, { kind: "native", name: ASK_USER_TOOL });
       const pi = reused?.pi ?? startPi({
         cli: config.cli,
-        args: [...(turn.onCall || threadId.startsWith(HIDDEN_TURN_PREFIX) ? PI_UNSAVED_ARGS : PI_ARGS), ...(turn.onCall ? ["--no-extensions"] : []), ...piSkillArgs({ ...process.env, ...input.environment }, turn), "-e", SPAWNED_PROXIES.piMcpExtension],
+        args: [...(turn.onCall || threadId.startsWith(HIDDEN_TURN_PREFIX) ? PI_UNSAVED_ARGS : PI_ARGS), ...(turn.onCall ? CALL_PI_ARGS : []), ...piSkillArgs({ ...process.env, ...input.environment }, turn), "-e", SPAWNED_PROXIES.piMcpExtension],
+        ...(turn.onCall ? { systemPrompt: turn.system } : {}),
         cwd: turn.cwd,
         env: piEnvironment({ ...process.env, ...input.environment, ...secretRunEnv(turn.integrations?.secretRun) }),
         mcp: { mcpServers: buildMcpServers(turn) ?? {}, toolScope, approvalMode: turn.approvalMode, askUser },
@@ -842,7 +844,7 @@ export const PiDriver: ProviderDriver<PiConfig> = {
         message = composed.text;
         pendingReceipt = { key: receiptKey, receipt: composed.receipt };
       } else {
-        message = turn.system && !reused ? `${turn.system}\n\n${session.textToSend}` : session.textToSend;
+        message = turn.system && !reused && !turn.onCall ? `${turn.system}\n\n${session.textToSend}` : session.textToSend;
       }
       try {
         if (reused) await piIsIdle({ send, awaitResponse });

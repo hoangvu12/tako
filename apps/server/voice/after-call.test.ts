@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import type { StoreChange } from "../store.ts";
+import type { Message, StoreChange } from "../store.ts";
 import { callEndedNote, createAfterCall } from "./after-call.ts";
 
 describe("what the bot reads when a call ended", () => {
@@ -36,5 +36,36 @@ describe("waking the bot after a call", () => {
     changed({ type: "bot", botId: "bot1" });
     await vi.advanceTimersByTimeAsync(5_000);
     expect(woken).toEqual(["bot1 t1"]);
+  });
+
+  describe("that still worked when it ended", () => {
+    const endedWhileWorking = async (call: { saidSinceTask?: string[]; unheardResults?: string[] }, answer?: Partial<Message>) => {
+      let busy = true, changed: (change: StoreChange) => void = () => {};
+      const notes: string[] = [];
+      const afterCall = createAfterCall({
+        store: { onChange: (listener) => { changed = listener; return () => {}; } },
+        busy: () => busy, log: () => {}, start: async (_bot, _thread, note) => { notes.push(note); },
+      });
+      afterCall.ended({ botId: "bot1", threadId: "t1", saidSinceTask: [], unheardResults: [], ...call });
+      if (answer) changed({ type: "message.patch", threadId: "t1", message: { id: "a1", role: "bot", kind: "text", text: "All 12 are in.", at: 0, turnTerminal: true, ...answer } as Message });
+      busy = false;
+      changed({ type: "bot", botId: "bot1" });
+      await vi.advanceTimersByTimeAsync(5_000);
+      return notes;
+    };
+
+    it("is not woken when it then wrote its final answer, also when a result was cut short on the call or the person only said goodbye", async () => {
+      expect(await endedWhileWorking({ unheardResults: ["Ten are in."], saidSinceTask: ["thanks", "bye"] }, {})).toEqual([]);
+    });
+
+    it("is woken when what it wrote was no final answer, or was for the call", async () => {
+      for (const answer of [undefined, { turnTerminal: undefined }, { via: "call" as const }]) expect(await endedWhileWorking({ unheardResults: ["Ten are in."] }, answer)).toHaveLength(1);
+    });
+
+    it("hears of what the person asked last, and is not asked to sum up again", async () => {
+      const [note] = await endedWhileWorking({ unheardResults: ["Ten are in."], saidSinceTask: ["remind me about the dentist"] }, {});
+      expect(note).toContain("remind me about the dentist");
+      expect(note).not.toContain("Ten are in.");
+    });
   });
 });

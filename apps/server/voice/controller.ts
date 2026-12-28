@@ -1,13 +1,13 @@
-import { spokenConsent } from "../../../packages/shared/call-consent.ts";
+import { isOnlyYesOrNo, spokenConsent } from "../../../packages/shared/call-consent.ts";
 import { LIVE_COPY, liveCardKind, liveStepLabel } from "../../../packages/shared/live-approval.ts";
 import { commentaryChunks } from "../../../packages/shared/live-call.ts";
-import { signInWaits } from "../../../packages/shared/sign-in-request.ts";
 import type { CallStart, CallTrouble, CallTurn } from "../../../packages/shared/voice-call.ts";
 import type { LiveCallState, LiveClient, LiveEndReason } from "../../../packages/shared/wire.ts";
 import { sameCaller, type RequestAuth } from "../request-auth.ts";
 import { isStopCommand } from "../stop-command.ts";
 import type { Message, StoreChange } from "../store.ts";
 import type { CallDeps, CallRespondResult } from "./call-deps.ts";
+import { fromBackgroundWork, setupIsOwed } from "./chat-on-a-call.ts";
 import type { CallResult } from "./call-results.ts";
 import { CallRefused, LanguageRefused, ModelRefused, type CallLine, type SayUpdate, type ServiceEvent } from "./contract.ts";
 import { CallBusyError, CallSignedOutError, CallTroubleError, endedWhileOpening } from "./call-errors.ts";
@@ -567,7 +567,7 @@ export class CallController {
   private async delegate(call: Call, job: CalledJob): Promise<void> {
     if (call.state.status !== "live" || call.goodbye) return;
     const { id: jobId, request } = job, { text: said, withoutEcho } = call.heard.take();
-    const onlyYesOrNo = !request || spokenConsent(request) !== null, decision = call.lastDecision;
+    const onlyYesOrNo = !request || isOnlyYesOrNo(request), decision = call.lastDecision;
     if (!said && onlyYesOrNo && decision && this.now() - decision.at <= DECISION_ECHO_MS) {
       this.take(call, job);
       call.line?.note(decision.copy);
@@ -576,7 +576,8 @@ export class CallController {
     if (!this.mayStart(call, job, said)) return this.startNothing(call, jobId, said);
     this.take(call, job);
     if (spokenHangUp(withoutEcho) && spokenHangUp(said)) return this.sayGoodbye(call);
-    if (call.approval && !call.approval.submitted && (said || onlyYesOrNo)) return this.decide(call, withoutEcho, jobId, said);
+    const asksPermission = call.approval !== null && !call.approval.submitted;
+    if (asksPermission && (onlyYesOrNo || isOnlyYesOrNo(withoutEcho))) return this.decide(call, withoutEcho, jobId, said);
     const question = call.question;
     if (question && !question.submitted && said) {
       question.submitted = true;
@@ -593,13 +594,15 @@ export class CallController {
     }
     call.activeJob = jobId;
     call.line?.note(call.pendingCall.size ? LIVE_COPY.workingOnBoth : LIVE_COPY.working);
+    if (asksPermission) call.line?.note(LIVE_COPY.stillAsks);
     await this.handOver(call, job, said);
   }
 
   private async handOverLast(call: Call, job: CalledJob): Promise<void> {
     const { request } = job;
-    if ((call.goodbye && !request) || (call.approval && !call.approval.submitted)) return;
-    const { text: said } = call.heard.take();
+    if (call.goodbye && !request) return;
+    const { text: said, withoutEcho } = call.heard.take();
+    if (call.approval && !call.approval.submitted && (!request || isOnlyYesOrNo(request) || isOnlyYesOrNo(withoutEcho))) return;
     if (spokenHangUp(request ?? said) || !this.mayStart(call, job, said)) return;
     await this.handOver(call, job, said);
   }
@@ -628,7 +631,7 @@ export class CallController {
     if (!open || open.submitted) return;
     const decision = spokenConsent(said);
     if (!decision) {
-      if (heard.trim()) this.say(call, "line", call.say.notClear(), jobId);
+      if (heard.trim()) this.say(call, "line", call.say.notClear(), jobId, () => this.cardIsOpen(call, open.requestId));
       return;
     }
     this.forgetHeard(call);
@@ -656,9 +659,10 @@ export class CallController {
     call.consentTimer = this.later(call, () => {
       call.consentTimer = null;
       if (!call.approval || call.approval.submitted) return;
-      const pending = call.heard.pendingWithoutEcho(), decision = spokenConsent(pending);
+      const pending = call.heard.pendingWithoutEcho();
+      if (!isOnlyYesOrNo(pending)) return;
       const voiceTookIt = call.service.tellsSilence && call.voiceAnswered;
-      return decision === "deny" || (decision === "allow" && voiceTookIt) ? this.decide(call, pending, call.activeJob) : undefined;
+      return spokenConsent(pending) === "deny" || voiceTookIt ? this.decide(call, pending, call.activeJob) : undefined;
     }, CONSENT_SETTLE_MS);
   }
 
@@ -688,7 +692,7 @@ export class CallController {
     if (!call.pendingCall.size && !call.claimNextTerminal) return;
     call.pendingCall.clear();
     call.claimNextTerminal = false;
-    if (told) return;
+    if (told || this.deps.waitsForAnotherBot(call.state.threadId)) return;
     this.say(call, "line", call.say.noAnswer());
   }
 
@@ -859,29 +863,30 @@ export class CallController {
       if (!call.waitingCards.some((waiting) => waiting.card?.requestId === card.requestId)) call.waitingCards.push(message);
       return;
     }
-    call.announced.add(card.requestId);
-    if (kind === "review") return this.say(call, "line", call.say.review(card));
+    const { requestId } = card, isStillOpen = () => this.cardIsOpen(call, requestId);
+    call.announced.add(requestId);
+    call.openCards.add(requestId);
+    if (kind === "review") return this.say(call, "line", call.say.review(card), undefined, isStillOpen);
     const asks = call.say[kind](card);
-    call[kind] = { requestId: card.requestId, asks: asks.full, submitted: false };
+    call[kind] = { requestId, asks: asks.full, submitted: false };
     this.forgetHeard(call);
-    this.say(call, kind, asks);
+    this.say(call, kind, asks, undefined, isStillOpen);
+  }
+
+  private cardIsOpen(call: Call, requestId: string): boolean {
+    return call.openCards.has(requestId) && ![call.approval, call.question].some((card) => card?.requestId === requestId && card.submitted);
   }
 
   /** A credential must never be spoken into the call. */
   private onSetupCard(call: Call, message: Message): void {
-    const { connector, secret, signIn } = message;
-    const waiting = message.kind === "connector"
-      ? Boolean(connector && connector.status !== "connected" && !connector.dismissed && !connector.resumed)
-      : message.kind === "signin"
-        ? Boolean(signIn && signInWaits(signIn))
-        : Boolean(secret && !secret.provided && !secret.dismissed && !secret.superseded && !secret.resumed);
-    const key = `${message.kind}:${message.id}`;
-    if (!waiting || call.announced.has(key)) return;
+    const { connector, secret, signIn } = message, key = `${message.kind}:${message.id}`;
+    if (!setupIsOwed(message) || call.announced.has(key)) return;
     call.announced.add(key);
     this.say(call, "line", connector ? call.say.connector(connector.label) : signIn ? call.say.signIn(signIn.site) : call.say.secret(secret?.label ?? ""));
   }
 
   private onCardSettled(call: Call, requestId: string): void {
+    call.openCards.delete(requestId);
     call.waitingCards = call.waitingCards.filter((waiting) => waiting.card?.requestId !== requestId);
     const open = call.approval?.requestId === requestId ? call.approval : call.question?.requestId === requestId ? call.question : null;
     if (!open) return;
@@ -913,8 +918,8 @@ export class CallController {
     return this.deps.settings().readTypedReplies || call.pendingCall.size > 0 || call.claimNextTerminal;
   }
 
-  private say(call: Call, kind: SayUpdate["kind"], { full, gist }: Spoken, jobId?: string): void {
-    call.line?.say({ kind, full, gist, when: "at-a-pause", ...(jobId ? { jobId } : {}) });
+  private say(call: Call, kind: SayUpdate["kind"], { full, gist }: Spoken, jobId?: string, isStillOpen?: () => boolean): void {
+    call.line?.say({ kind, full, gist, when: "at-a-pause", ...(jobId ? { jobId } : {}), ...(isStillOpen ? { isStillOpen } : {}) });
   }
 
   private sayGoodbye(call: Call): void {
@@ -991,8 +996,4 @@ export class CallController {
   private now(): number {
     return this.deps.now?.() ?? Date.now();
   }
-}
-
-function fromBackgroundWork({ automation }: Message): boolean {
-  return automation?.trigger === "post" || automation?.trigger === "thread" || automation?.trigger === "teammate";
 }

@@ -13,6 +13,13 @@ const LIVE_HEDGES = /^(?:(?:um+|uh+|er+|so|well|hmm+|ok|okay|sure|fine)(?:[\s,.!
 // questions or corrections are not permission for that unchanged action.
 const LIVE_YES = /^(?:yes|yeah|yep|yup|go ahead|do it|allow(?: it)?|approve(?: it)?|approved|please do)(?:[\s,]+(?:please|go ahead|do it))*[.!]*$/i;
 
+const ONLY_NO = /^(?:no|nope|don'?t|do not|stop|deny(?: it)?|denied|cancel(?: it)?|never|skip it)(?:[\s,]+(?:no|thanks|thank you|please|don'?t|do not|do (?:it|that)|stop(?: it)?|cancel(?: it)?|it|that))*[.!]*$/i;
+
+export function isOnlyYesOrNo(text: string): boolean {
+  const said = text.trim().replace(LIVE_HEDGES, "");
+  return LIVE_YES.test(said) || ONLY_NO.test(said);
+}
+
 /** "allow", "deny", or null when the words are not a clear decision. The
  * answer must open the utterance; filler before it ("uh, yes") is dropped.
  * A call's microphone stays open while the voice speaks and it decides

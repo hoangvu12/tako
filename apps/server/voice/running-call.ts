@@ -69,6 +69,7 @@ export interface Call {
   question: OpenCard | null;
   waitingCards: Message[];
   announced: Set<string>;
+  openCards: Set<string>;
   pendingCall: Set<string>;
   followedRequests: Set<string>;
   claimNextTerminal: boolean;
@@ -146,6 +147,7 @@ export function newCall(input: NewCall, service: CallService, deps: CallDeps, no
     question: null,
     waitingCards: [],
     announced: new Set(),
+    openCards: new Set(),
     pendingCall: new Set(),
     followedRequests: new Set(),
     claimNextTerminal: false,

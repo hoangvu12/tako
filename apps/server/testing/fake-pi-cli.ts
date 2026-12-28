@@ -59,6 +59,7 @@ if (process.env.FAKE_PI_DUMP) {
           (k) => process.env[k] !== undefined,
         ),
         mcpConfig,
+        systemPrompt: argv.includes("--system-prompt") ? readFileSync(argv[argv.indexOf("--system-prompt") + 1]!, "utf8") : null,
         cwd: process.cwd(),
       }) + "\n",
     );

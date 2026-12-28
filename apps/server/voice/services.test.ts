@@ -285,6 +285,18 @@ describe("what one service does on its own", () => {
     await remote.asksToSay("and a ship");
   });
 
+  it.each(["deepgram", "gemini", "xai", "elevenlabs", "separate parts"] as const)("%s does not ask a question that was settled while it waited for a quiet moment", async (way) => {
+    const { line, remote, of, sees } = await call(await kits[way]());
+    remote.say("Once there was a sea.", 1);
+    await sees(() => of("sound").length).toBeGreaterThan(0);
+    let isOpen = true;
+    line.say({ kind: "approval", full: "May I run it?", gist: "May I run it?", when: "at-a-pause", isStillOpen: () => isOpen });
+    line.say({ kind: "question", full: "Which account?", gist: "Which account?", when: "at-a-pause", isStillOpen: () => true });
+    isOpen = false;
+    await remote.asksToSay("Which account?");
+    expect(remote.askedToSay.join(" ")).not.toContain("May I run it?");
+  }, 20_000);
+
   it("Deepgram tells a result once that lands while it still owes the person an answer", async () => {
     const standIn = await using(startDeepgramStandIn());
     const { line, remote, of, sees } = await call({ standIn, service: serviceAt("deepgram", standIn) });

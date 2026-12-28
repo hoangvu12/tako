@@ -25,7 +25,7 @@ export function spokenIn(language: string | undefined) {
     sendFailed: (detail: string): Spoken => ({ full: `The request could not be sent${detail ? `: ${detail}` : "."}`, gist: line("server.call.sendFailed") }),
     approval: (card: OptionCardData): Spoken => ({
       full: LIVE_COPY.permissionRequest(spokenApprovalPrompt(card)),
-      gist: line("server.call.approval", { request: clipped(card.subtitle || card.title) }),
+      gist: line("server.call.approval", { request: clipped(card.computer ? card.title : card.subtitle || card.title) }),
     }),
     question: (card: OptionCardData): Spoken => ({
       full: spokenQuestionPrompt(card),

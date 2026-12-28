@@ -211,7 +211,7 @@ describe("a whole engine, on a call", () => {
     const outside = recordEvents(apps.adapter);
     line = await engineThinker({ driver, input, model, used: (usage) => used.push(usage) }).open(OPEN, never());
     const otherBotWorks = async () => {
-      await apps.adapter.sendTurn({ threadId: "another-chat", text: "Work.", cwd: home });
+      await apps.adapter.sendTurn({ threadId: "another-chat", text: "Work.", cwd: home, system: "You are Ada." });
       await outside.until(({ type }) => type === "turn.completed");
     };
     return { outside: outside.events, otherBotWorks, closeApps: () => apps.dispose() };
@@ -305,6 +305,19 @@ describe("a whole engine, on a call", () => {
       expect(launch!.argv[launch!.argv.indexOf("--setting-sources") + 1]).toBe("project");
       expect(launch!.argv[launch!.argv.indexOf("--tools") + 1]).toBe("");
       expect(Object.keys(launch!.mcpConfig!.mcpServers).sort()).toEqual(["tako_voice_call"]);
+      await closeApps();
+    }, 60_000);
+
+    it("starts from the call's own text, without the person's own instructions, which another bot's chat keeps", async () => {
+      const { otherBotWorks, closeApps } = await claude(["Yes.", "Done."]);
+      await otherBotWorks();
+      const launches = launchDumps(home) as Array<LaunchDump & { argv: string[]; env: Record<string, string>; systemPromptFile: string }>;
+      const call = launches.find(({ argv }) => argv.includes("--system-prompt-file"))!, chat = launches.find((launch) => launch !== call)!;
+      expect(call.env.CLAUDE_CODE_DISABLE_CLAUDE_MDS).toBe("1");
+      expect(call.systemPromptFile).toBe(OPEN.instructions);
+      expect(chat.env.CLAUDE_CODE_DISABLE_CLAUDE_MDS).toBeUndefined();
+      expect(chat.argv).toContain("--append-system-prompt-file");
+      expect(chat.systemPromptFile).toBe("You are Ada.");
       await closeApps();
     }, 60_000);
 
@@ -446,6 +459,15 @@ describe("a whole engine, on a call", () => {
       { why: "applies a wider one", environment: { FAKE_CODEX_RESOLVED_SANDBOX: JSON.stringify({ type: "dangerFullAccess" }) } },
     ])("does not answer when Codex $why", async ({ environment }) => {
       await expect(codexThatRanBefore({ FAKE_CODEX_MODE: "stream", ...environment })).rejects.toThrow();
+    }, 60_000);
+
+    it("starts from the call's own text, without the person's instructions in Codex's settings, which another bot's chat keeps", async () => {
+      const { otherBotWorks, closeApps } = await codexThatRanBefore({ FAKE_CODEX_MODE: "stream", FAKE_CODEX_INSTRUCTIONS: "Write like me." });
+      const told = () => (dump() as { calls: Array<{ method: string; params: any }> }).calls.find(({ method }) => method === "thread/start")!.params.developerInstructions;
+      expect(told()).toBe(OPEN.instructions);
+      await otherBotWorks();
+      expect(told()).toBe("You are Ada.\n\nWrite like me.");
+      await closeApps();
     }, 60_000);
 
     it("has none of Codex's own tools", async () => {

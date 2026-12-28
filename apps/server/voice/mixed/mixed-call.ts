@@ -67,8 +67,8 @@ const closedBy = (error: unknown): Closed => {
   return { why: "service", detail: `a part of the call failed: ${error instanceof Error ? error.name : typeof error}` };
 };
 
-const hearingOf = ({ hears: { key, model } }: MixedParts, { language, likely, words }: MixedCall): OpenDictation =>
-  ({ key, language, likelyLanguages: likely, vocabulary: words, personWroteWords: words.length > 0, ...(model ? { picked: model } : {}) });
+const hearingOf = ({ hears: { key, model } }: MixedParts, { language, likely, words, personWroteWords = false }: MixedCall): OpenDictation =>
+  ({ key, language, likelyLanguages: likely, vocabulary: words, personWroteWords, ...(model ? { picked: model } : {}) });
 
 const hearingFailed = ({ hears: { service: { id } } }: MixedParts): Pick<Closed, "failedService"> => id === "local" ? {} : { failedService: id };
 

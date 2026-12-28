@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { spokenConsent } from "./call-consent.ts";
+import { isOnlyYesOrNo, spokenConsent } from "./call-consent.ts";
 
 describe("spokenConsent", () => {
   it("reads a clear yes or no at the start of the answer", () => {
@@ -46,5 +46,15 @@ describe("spokenConsent", () => {
       expect(spokenConsent("Yes, go ahead.")).toBe("allow");
       expect(spokenConsent("yes please")).toBe("allow");
     });
+  });
+});
+
+describe("isOnlyYesOrNo", () => {
+  it("is so for an answer and nothing else", () => {
+    for (const said of ["Yes.", "okay, yes", "Go ahead, please.", "No", "No, thanks.", "No, don't do that.", "Stop.", "Don't do it", "cancel it"]) expect(isOnlyYesOrNo(said), said).toBe(true);
+  });
+
+  it("is not so when the answer brings a change, a question or work", () => {
+    for (const said of ["No, use the other folder.", "Don't send it to Sam, send it to Kim.", "Stop the export and start the backup.", "Yes, but not the invoices.", "Only the receipts.", "okay", ""]) expect(isOnlyYesOrNo(said), said).toBe(false);
   });
 });

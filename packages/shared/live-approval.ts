@@ -99,7 +99,7 @@ function brief(text: string, limit = DETAIL_LIMIT): string {
 
 export function spokenApprovalPrompt(card: OptionCardData): string {
   const detail = brief(card.subtitle);
-  return `I want to ${toolPhrase(card.tool)}.${detail ? ` ${detail}.` : ""} May I?`;
+  return `I want to ${card.computer ? `use ${card.computer.name}` : toolPhrase(card.tool)}.${detail ? ` ${detail}.` : ""} May I?`;
 }
 
 export function spokenReviewPrompt(card: OptionCardData): string {
@@ -133,6 +133,7 @@ export function spokenQuestionPrompt(card: OptionCardData): string {
 
 export const LIVE_COPY = {
   notClear: "That was not a clear yes or no. Ask the user again for a clear yes or no.",
+  stillAsks: "Your request for the user's permission is still open: what they said went to your work and was no yes or no to it.",
   deniedMessage: "Denied by the user, on a live call.",
   answeredInChat: "The user answered that request in the chat. Do not ask about it again.",
   working: "You are working on the request now. Nothing is done until the result comes back; do not guess it.",

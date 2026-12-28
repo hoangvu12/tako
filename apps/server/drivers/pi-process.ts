@@ -25,6 +25,7 @@ export interface PiProcess {
 export function startPi(input: {
   cli: string;
   args: string[];
+  systemPrompt?: string;
   cwd: string | undefined;
   env: Record<string, string | undefined>;
   mcp: { toolScope?: unknown; [setting: string]: unknown };
@@ -37,11 +38,12 @@ export function startPi(input: {
     } catch {}
   };
   const scopeReadyPath = input.mcp.toolScope !== undefined ? join(directory, "scope-ready.json") : undefined;
-  const configPath = join(directory, "mcp.json");
+  const configPath = join(directory, "mcp.json"), promptPath = join(directory, "prompt.txt");
   const child = (() => {
     try {
       writeFileSync(configPath, JSON.stringify({ ...input.mcp, scopeReadyPath }), { mode: 0o600 });
-      return spawnCli(input.cli, input.args, { stdio: ["pipe", "pipe", "pipe"], cwd: input.cwd, env: { ...input.env, TAKO_MCP_CONFIG: configPath } }, "bot");
+      if (input.systemPrompt) writeFileSync(promptPath, input.systemPrompt, { mode: 0o600 });
+      return spawnCli(input.cli, [...input.args, ...(input.systemPrompt ? ["--system-prompt", promptPath] : [])], { stdio: ["pipe", "pipe", "pipe"], cwd: input.cwd, env: { ...input.env, TAKO_MCP_CONFIG: configPath } }, "bot");
     } catch (error) {
       forget();
       throw error;

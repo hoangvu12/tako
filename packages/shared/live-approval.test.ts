@@ -54,6 +54,10 @@ describe("liveDecisionRefusal", () => {
 });
 
 describe("spoken prompts", () => {
+  it("names the computer a bot wants to use", () => {
+    const asks = card({ requestId: "r1", tool: "use_your_computer", title: "Ada wants to use Workshop PC", subtitle: "It can run commands there.", computer: { deviceId: "d1", name: "Workshop PC" } as OptionCardData["computer"] });
+    expect(spokenApprovalPrompt(asks)).toBe("I want to use Workshop PC. It can run commands there. May I?");
+  });
   it("names the tool as a verb phrase, never the raw tool id", () => {
     expect(toolPhrase("Bash")).toBe("run a command");
     expect(toolPhrase("PowerShell")).toBe("run a command");

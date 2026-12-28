@@ -60,16 +60,16 @@ const running = () => launchDumps(home).map(({ pid }) => pid).filter(isAlive);
 const NOTHING_HERE = voiceHereStandIn(), SPEAKING_MODEL_HERE = voiceHereStandIn({ states: { kokoro: { phase: "ready" } } });
 const speakingModel = (state: LocalModelState, programBytesLeft = BYTES_OF.program) => voiceHereStandIn({ states: { kokoro: state }, programBytesLeft });
 
-async function through(parts: PresetParts, { replies = [] as string[], keys = { tts: { key: STAND_IN_KEYS.good as string, deepgramKey: STAND_IN_KEYS.good as string } } as Partial<AppConfig>, authenticated = true, here = NOTHING_HERE, alsoHere = [] as SelectableInstance[] } = {}) {
+async function through(parts: PresetParts, { replies = [] as string[], keys = { tts: { key: STAND_IN_KEYS.good as string, deepgramKey: STAND_IN_KEYS.good as string } } as Partial<AppConfig>, authenticated = true, here = NOTHING_HERE, names = [] as string[], words = [] as string[], alsoHere = [] as SelectableInstance[] } = {}) {
   const onThisComputer = voiceOnThisComputerStandIn();
   const cfg: AppConfig = {
-    ...keys, voice: { ownServerUrl: `${hearing.url}/own`, ownServerKey: STAND_IN_KEYS.good, callPreset: "mine", presets: [{ id: "mine", name: "Mine", parts }] },
+    ...keys, voice: { words, ownServerUrl: `${hearing.url}/own`, ownServerKey: STAND_IN_KEYS.good, callPreset: "mine", presets: [{ id: "mine", name: "Mine", parts }] },
     instances: { claude: { driver: "claudeAgent", config: { cli: FAKE_CLAUDE }, environment: {
       FAKE_CLAUDE_VERSION: "2.1.257", FAKE_CLAUDE_DUMP_DIR: home, FAKE_CLAUDE_REPLIES: JSON.stringify(replies), FAKE_CLAUDE_REPLY_STATE: join(home, "replies"), FAKE_CLAUDE_STREAM_CADENCE: "8:5",
       FAKE_CLAUDE_MCP_TOOLS_FILE: join(home, "tools.json"), FAKE_CLAUDE_MCP_REPLY: "1", FAKE_CLAUDE_PROMPTS: join(home, "prompts"),
     } } },
   };
-  const engines: SelectableInstance[] = [{ instanceId: "claude", driverKind: "claudeAgent", snapshot: { state: "available", authenticated }, models: MODELS }, ...alsoHere];
+  const engines: SelectableInstance[] = [{ instanceId: "claude", driverKind: "claudeAgent", snapshot: { state: "available", authenticated }, models: MODELS, capabilities: { effortLevels: ["low", "medium", "high"] } }, ...alsoHere];
   const mixed = createMixedCalls({
     dictation: createDictationServices({ ownServer: () => ({ url: cfg.voice!.ownServerUrl!, model: "", key: serviceKey(cfg, "own-server") }), env: { TAKO_DICTATION_API: hearing.url }, hearing: { engine: { transcribe: async () => "" } } }),
     speaking: createSpeakingServices(speaking.env, { kokoro: onThisComputer.engine, shelf: onThisComputer.shelf, usedWithoutPick: () => "kokoro" }),
@@ -84,8 +84,8 @@ async function through(parts: PresetParts, { replies = [] as string[], keys = { 
   const controller = new CallController({
     store: { onChange: (listener) => { listeners.add(listener); return () => listeners.delete(listener); } },
     send: async ({ text }) => ({ kind: "started", messageId: `m${sent.push(text)}` }), respond: async () => ({ ok: true }),
-    queued: () => false, signedIn: () => true, personKey: () => undefined, activity: () => activity, broadcast: () => {}, service,
-    settings: () => ({ readTypedReplies: true, idleMinutes: 5 }), voice: (_bot, { id }) => ({ voice: "", speed: 1, language: "auto", ...callSettingsFor(cfg, id), pause: "eager" }),
+    queued: () => false, waitsForAnotherBot: () => false, signedIn: () => true, personKey: () => undefined, activity: () => activity, broadcast: () => {}, service,
+    settings: () => ({ readTypedReplies: true, idleMinutes: 5 }), voice: (_bot, { id }) => ({ voice: "", speed: 1, language: "auto", ...callSettingsFor(cfg, id, names), pause: "eager" }),
     opening: () => ({ instructions: "You are Ada.", history: [], likely: ["en"] }), language: () => "en", lookUp: async ({ name }, { soFar }) => `${name}: ${soFar}`, speakable: (text) => [text],
     gist: async (_bot, answer) => answer, writeTask: async () => null, callEnded: () => {}, words: { put: () => {} }, recordCall: () => {}, log: () => {},
   });
@@ -124,6 +124,21 @@ describe.skipIf(process.platform === "win32")("a call through a preset of the pe
     const [{ argv }] = launchDumps(home) as unknown as [{ argv: string[] }];
     expect(argv[argv.indexOf("--model") + 1]).toBe("claude-haiku-5-5");
     expect(argv[argv.indexOf("--effort") + 1]).toBe("low");
+  }, 60_000);
+
+  it("thinks at the lowest level the engine has when none was picked", async () => {
+    const t = await through({ ...MINE, thinks: { by: "tako" } });
+    await t.start();
+    const [{ argv }] = launchDumps(home) as unknown as [{ argv: string[] }];
+    expect(argv[argv.indexOf("--effort") + 1]).toBe("low");
+  }, 60_000);
+
+  it.each([["the names of the person and their bots, and their own words", ["Falcon"], ["Falcon", "Sam", "Ada"]], ["no names where they cost extra and the person wrote no words", [], []]])("tells the hearing service what dictation tells it: %s", async (_what, words, told) => {
+    const t = await through(MINE, { names: ["Sam", "Ada"], words });
+    await t.start();
+    t.says(t.join(), "how are you");
+    await t.sees(() => hearing.asked.length).toBeGreaterThan(0);
+    expect(hearing.asked.at(-1)!.query.getAll("keyterm")).toEqual(told);
   }, 60_000);
 
   it.each([["on for a model that has it", "claude-haiku-5-5", true], ["not asked of a model without it", "claude-opus-5-6", false]])("thinks in fast mode when it was picked: %s", async (_what, model, isFast) => {

@@ -98,7 +98,7 @@ export function speaksOnCalls(cfg: KeyedConfig, { services, speaking }: Speakers
   const held = callServiceOf(cfg, services.map(({ id }) => id)), service = services.find(({ id }) => id === held);
   if (!service) return null;
   const key = serviceKey(cfg, service.id), part = speaking.find(({ id }) => id === service.id);
-  return { ...(part && key ? { saysSamples: { part, model: callSettingsFor(cfg, service.id).picks.voice, key } } : {}), list: service.id, speeds: service.speeds({ language: cfg.voice?.language ?? "auto", voice: "" }), usualVoice: service.usualVoice, hasKey: key !== "", voices: (signal) => service.voices(key, signal) };
+  return { ...(part && key ? { saysSamples: { part, model: callSettingsFor(cfg, service.id, []).picks.voice, key } } : {}), list: service.id, speeds: service.speeds({ language: cfg.voice?.language ?? "auto", voice: "" }), usualVoice: service.usualVoice, hasKey: key !== "", voices: (signal) => service.voices(key, signal) };
 }
 
 export function voiceSettingsFor(cfg: KeyedConfig, speakers: Speakers): VoiceSettings {
@@ -127,8 +127,13 @@ export function picksWithWhatDictationHears(cfg: KeyedConfig, id: AnyService, av
   return { ...picksFor(cfg, id), ...(hears?.from === id && hears.model ? { hearing: hears.model } : {}) };
 }
 
-export const callSettingsFor = (cfg: KeyedConfig, id: SpeakingId): Pick<OpenCall, "picks" | "pause" | "words"> =>
-  ({ picks: id === "local" ? {} : callChoice(cfg, [id])?.ownPicks ?? picksFor(cfg, id), pause: cfg.voice?.pause ?? "normal", words: wordsToHear(cfg.voice?.words ?? []) });
+export function wordsFor(cfg: KeyedConfig, names: ReadonlyArray<string | undefined>): { words: string[]; personWroteWords: boolean } {
+  const own = cfg.voice?.words ?? [];
+  return { words: wordsToHear([...own, ...names]), personWroteWords: own.length > 0 };
+}
+
+export const callSettingsFor = (cfg: KeyedConfig, id: SpeakingId, names: ReadonlyArray<string | undefined>): Pick<OpenCall, "picks" | "pause" | "words" | "personWroteWords"> =>
+  ({ picks: id === "local" ? {} : callChoice(cfg, [id])?.ownPicks ?? picksFor(cfg, id), pause: cfg.voice?.pause ?? "normal", ...wordsFor(cfg, names) });
 
 export function withPicks(saved: ModelChoices, changes: z.output<typeof modelPickChangesSchema>): ModelChoices {
   const picks = VOICE_SERVICE_IDS.map((id) => [id, Object.entries({ ...saved[id], ...changes[id] }).flatMap(([use, model]) => model ? [[use, model]] : [])] as const);

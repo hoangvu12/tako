@@ -1368,7 +1368,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           ? turn.systemStable
           : null;
         const promptSplit = stableInstructions !== null;
-        const developerInstructions = codexDeveloperInstructions(
+        const developerInstructions = turn.onCall ? turn.system ?? "" : codexDeveloperInstructions(
           effectiveConfig,
           stableInstructions ?? turn.system ?? "",
         );

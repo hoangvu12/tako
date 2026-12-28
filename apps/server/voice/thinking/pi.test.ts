@@ -9,6 +9,7 @@ import { CustomAcpDriver } from "../../drivers/acp/custom.ts";
 import { MuseCodeDriver } from "../../drivers/muse-code.ts";
 import { PiDriver } from "../../drivers/pi.ts";
 import { removeTempDir } from "../../testing/cleanup.ts";
+import { recordEvents } from "../../testing/events.ts";
 import { serveSessionRoutes } from "../../testing/session-routes.ts";
 import { firstWordsAfterMs, hearOn, isAlive, talkOverOn } from "../../testing/thinker-line.ts";
 import { CALL_TOOLS } from "../job-tools.ts";
@@ -48,6 +49,7 @@ const prompts = () => heard().flatMap(({ prompt }) => prompt ?? []);
 const processes = () => [...new Set(heard().map(({ pid }) => pid))];
 const put = (name: string, content = "") => writeFileSync(join(home, name), content);
 const take = (name: string) => rmSync(join(home, name));
+const launches = () => readFileSync(join(home, "pi.jsonl"), "utf8").split("\n").filter(Boolean).map((row) => JSON.parse(row) as { argv?: string[]; systemPrompt?: string | null });
 const abortedAtOnce = async (said: string) => {
   const stop = new AbortController(), reply = line!.reply(said, () => {}, stop.signal);
   setTimeout(() => stop.abort(), 50);
@@ -63,7 +65,6 @@ describe("Pi, on a call", () => {
     expect(await hearOn(line!, "And now?")).toEqual({ text: 'Let me see: I know "Started.".', calls: [] });
     expect(await firstWordsAfterMs(line!, "And then?")).toBeLessThan(150);
     expect(processes()).toHaveLength(1);
-    expect(prompts()[0]).toContain(OPEN.instructions);
     expect(used).toHaveLength(4);
   }, 60_000);
 
@@ -89,8 +90,22 @@ describe("Pi, on a call", () => {
 
   it("keeps no history of the call", async () => {
     await open();
-    const launches = readFileSync(join(home, "pi.jsonl"), "utf8").split("\n").filter(Boolean).map((row) => JSON.parse(row) as { argv?: string[] });
-    expect(launches.findLast(({ argv }) => argv?.includes("-e"))!.argv).toContain("--no-session");
+    expect(launches().findLast(({ argv }) => argv?.includes("-e"))!.argv).toContain("--no-session");
+  }, 60_000);
+
+  it("starts from the call's own text, without the person's own instructions, skills and prompts, which another chat keeps", async () => {
+    const input = { instanceId: "chat", displayName: "Chat", enabled: true, config: { ...PiDriver.defaultConfig(), cli: FAKE_PI }, environment: { FAKE_PI_DUMP: join(home, "pi.jsonl") } };
+    const chat = await PiDriver.create(input), events = recordEvents(chat.adapter);
+    await chat.adapter.sendTurn({ threadId: "chat", text: "Hi.", cwd: home, system: "You are Ada.", model: "openai/gpt-4o" });
+    await events.until(({ type }) => type === "turn.completed");
+    await chat.dispose();
+    const theirs = launches().findLast(({ argv }) => argv?.includes("-e"))!;
+    for (const flag of ["--no-context-files", "--system-prompt", "--append-system-prompt"]) expect(theirs.argv).not.toContain(flag);
+    await open();
+    const { argv, systemPrompt } = launches().findLast(({ argv }) => argv?.includes("-e"))!;
+    expect(argv).toEqual(expect.arrayContaining(["--no-context-files", "--no-skills", "--no-prompt-templates"]));
+    expect(argv![argv!.indexOf("--append-system-prompt") + 1]).toBe("");
+    expect(systemPrompt).toBe(OPEN.instructions);
   }, 60_000);
 
   it("stops when talked over and answers the next question on the same process", async () => {

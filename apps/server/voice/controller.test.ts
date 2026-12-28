@@ -83,6 +83,7 @@ function setup(overrides: Partial<CallDeps> = {}, kind: Partial<KeyedCallService
     store: { onChange: (listener) => { listeners.add(listener); return () => listeners.delete(listener); } },
     send, respond,
     queued: (_bot, _thread, id) => queue.has(id),
+    waitsForAnotherBot: () => false,
     signedIn: () => true,
     personKey: (auth) => (auth.kind === "session" ? `p_${auth.session.id}` : undefined),
     activity: () => activity,
@@ -756,6 +757,21 @@ describe("work handed to the bot", () => {
     await t.setActivity("working");
     await t.setActivity("idle");
     expect(t.said()).toEqual([LIVE_COPY.noAnswer]);
+  });
+
+  it("says nothing when the work ends without an answer because it waits for another bot, and then says that one's result", async () => {
+    let isWaiting = true;
+    const t = await onCall({ waitsForAnotherBot: () => isWaiting });
+    t.hear("ask Bo for the totals");
+    await t.ask("j1", "Ask Bo for the totals.");
+    await t.setActivity("working");
+    await t.setActivity("idle");
+    expect(t.said()).toEqual([]);
+    isWaiting = false;
+    await t.setActivity("working");
+    t.message({ id: "a1", text: "Bo counts 12.", turnTerminal: true, requestMessageId: "m1" });
+    await t.setActivity("idle");
+    expect(t.said()).toEqual([expect.stringContaining("Bo counts 12.")]);
   });
 
   it("answers spoken lines that ran together once, even when a typed one came last", async () => {
@@ -1501,6 +1517,56 @@ describe("the bot's questions", () => {
     await t.ask("j1");
     expect(t.respond).not.toHaveBeenCalled();
     expect(t.said().at(-1)).toBe(LIVE_COPY.notClear);
+  });
+
+  it.each([
+    ["leave the invoices out, only the receipts", "Leave the invoices out, only the receipts."],
+    ["don't take the invoices, only the receipts", "Take only the receipts."],
+    ["what does that delete", "What does that delete?"],
+  ])("hands the bot what is no answer to an open approval, and takes the yes that follows: %s", async (words, request) => {
+    const t = await asked(approval());
+    t.hear(words);
+    await vi.advanceTimersByTimeAsync(CONSENT_SETTLE_MS + 1);
+    await t.ask("j1", request);
+    expect(t.sent()).toEqual([request]);
+    expect(t.respond).not.toHaveBeenCalled();
+    expect(t.said()).not.toContain(LIVE_COPY.notClear);
+    expect(t.line().notes).toContain(LIVE_COPY.stillAsks);
+    t.hear("yes");
+    await t.ask("j2", "Yes");
+    expect(t.respond.mock.calls).toEqual([[expect.objectContaining({ requestId: "r1", behavior: "allow" })]]);
+    expect(t.sent()).toEqual([request]);
+  });
+
+  it("hands over a change to the work when the call ends while an approval is open", async () => {
+    const t = await asked(approval());
+    t.hear("only the receipts please");
+    t.line().tell({ type: "job", jobId: "j1", writtenTask: "Only the receipts." });
+    t.controller.end(t.controller.current()!.callId);
+    await vi.advanceTimersByTimeAsync(TRAILING_WORDS_MS);
+    expect(t.sent()).toEqual(["Only the receipts."]);
+    expect(t.respond).not.toHaveBeenCalled();
+  });
+
+  it("lets no question be spoken any more once it is settled", async () => {
+    const isOpen = (t: Awaited<ReturnType<typeof onCall>>) => t.line().said.map((update) => update.isStillOpen?.());
+    const inChat = await asked(approval());
+    expect(isOpen(inChat)).toEqual([true]);
+    inChat.patch(approval({ answered: "allow" }));
+    await inChat.settle();
+    expect(isOpen(inChat)).toEqual([false]);
+    const aloud = await asked(approval());
+    aloud.hear("hmm what does that do");
+    await aloud.ask("j1");
+    expect(isOpen(aloud)).toEqual([true, true]);
+    aloud.hear("yes");
+    await aloud.ask("j2");
+    expect(isOpen(aloud)).toEqual([false, false, undefined]);
+    const review = approval({ tool: "stage_skill", title: "Enable the invoice skill", skillRequest: { action: "create" } as never });
+    const onScreen = await asked(review);
+    onScreen.patch({ ...review, card: { ...review.card, answered: "allow" } });
+    await onScreen.settle();
+    expect(isOpen(onScreen)).toEqual([false]);
   });
 
   it("does not take the voice's own words, heard back, for the person's answer", async () => {

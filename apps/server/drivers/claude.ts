@@ -990,7 +990,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         if (process.versions.electron) env.ELECTRON_RUN_AS_NODE = "1";
       }
       const secretRun = turn.integrations?.secretRun;
-      Object.assign(env, secretRunEnv(secretRun));
+      Object.assign(env, secretRunEnv(secretRun), turn.onCall ? { CLAUDE_CODE_DISABLE_CLAUDE_MDS: "1" } : {});
       const cwd = turn.cwd ?? homedir();
       const toolSearch = claudeToolSearchSetting(cwd, env);
       const own: Record<string, unknown> = { ...(apiKeyHelper ? { apiKeyHelper } : {}), env: { ENABLE_TOOL_SEARCH: toolSearch, ...claudeMcpWait(cliVersion), ...(isolated ? CLAUDE_OWN_MEMORY_OFF : {}) } };
@@ -1094,7 +1094,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         if (launchSystem) {
           systemPromptPath = join(turnTempDir("tako-system-"), "prompt.txt");
           writeTurnFile(systemPromptPath, launchSystem);
-          args.push("--append-system-prompt-file", systemPromptPath);
+          args.push(turn.onCall ? "--system-prompt-file" : "--append-system-prompt-file", systemPromptPath);
         }
         const asks = createAskBroker({
           isActive: () => Boolean(sessions.get(threadId)?.turn),

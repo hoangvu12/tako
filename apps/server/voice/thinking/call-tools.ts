@@ -2,7 +2,9 @@ import { randomUUID } from "node:crypto";
 
 import { isRecord } from "../../../../packages/shared/json.ts";
 import type { ThinksPick } from "../../../../packages/shared/voice-presets.ts";
-import type { ModelCatalog, ModelSelection } from "../../contracts.ts";
+import { EFFORT_LEVELS, type EffortLevel } from "../../../../packages/shared/wire.ts";
+import type { ModelSelection } from "../../contracts.ts";
+import type { SelectableInstance } from "../../default-model-selection.ts";
 import type { ChatToolDefinition } from "../../drivers/chat-mcp-tools.ts";
 import type { McpAnswer } from "../../session-mcp.ts";
 import { hasFastMode } from "../../turn-route.ts";
@@ -14,12 +16,22 @@ export class NotHeard extends Error {}
 export const TALKED_OVER = "The user talked over you before this function answered. What it started goes on.";
 
 export type PickedModel = Pick<ModelSelection, "model" | "effort" | "variant" | "fastMode">;
-export const pickedModel = ({ models }: { models: ModelCatalog }, model: string, pick?: ThinksPick): PickedModel => ({
-  model,
-  ...(pick?.effort ? { effort: pick.effort } : {}),
-  ...(pick?.variant ? { variant: pick.variant } : {}),
-  ...(pick?.fastMode && hasFastMode(models, model) ? { fastMode: true } : {}),
-});
+type Engine = Pick<SelectableInstance, "models" | "capabilities">;
+
+function lowestLevel({ models, capabilities }: Engine, model: string): EffortLevel | undefined {
+  const levels = capabilities?.effortByModel ? models.options.find(({ id }) => id === model)?.effortLevels : capabilities?.effortLevels;
+  return EFFORT_LEVELS.find((level) => levels?.includes(level));
+}
+
+export function pickedModel(engine: Engine, model: string, pick?: ThinksPick): PickedModel {
+  const effort = pick?.effort ?? (pick?.variant ? undefined : lowestLevel(engine, model));
+  return {
+    model,
+    ...(effort ? { effort } : {}),
+    ...(pick?.variant ? { variant: pick.variant } : {}),
+    ...(pick?.fastMode && hasFastMode(engine.models, model) ? { fastMode: true } : {}),
+  };
+}
 
 export const noSuchFunction = (name: string): string => `no such function: ${name}`;
 

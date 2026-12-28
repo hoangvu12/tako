@@ -73,6 +73,7 @@ export interface OpenCall {
   picks: Picks;
   pause: PauseStep;
   words: readonly string[];
+  personWroteWords?: boolean;
   /** The page's connection offer; "direct" only. */
   offer?: string;
 }
@@ -112,6 +113,7 @@ export interface SayUpdate {
   /** The short version; for "exact". */
   gist: string;
   when: "at-a-pause" | "now";
+  isStillOpen?(): boolean;
 }
 
 export type CloseReason = "done" | "refused" | "allowance" | "network" | "expired" | "service";

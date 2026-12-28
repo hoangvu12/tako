@@ -740,7 +740,7 @@ const readLaunchFiles = (): Record<string, unknown> => {
       mcpConfig = JSON.parse(readFileSync(configPath, "utf8"));
     } catch {}
   }
-  const systemPromptPath = argAfter("--append-system-prompt-file");
+  const systemPromptPath = argAfter("--append-system-prompt-file") ?? argAfter("--system-prompt-file");
   const settingsArg = argAfter("--settings");
   const inlineSettings = settingsArg?.trimStart().startsWith("{");
   const settings = settingsArg ? JSON.parse(inlineSettings ? settingsArg : readFileSync(settingsArg, "utf8")) : null;

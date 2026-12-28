@@ -89,7 +89,7 @@ export abstract class SpokenLine implements CallLine {
 
   say(update: SayUpdate): void {
     const results = update.resultId ? [update.resultId] : [];
-    const speak = () => this.askToSpeak(reportOf(update), { results });
+    const speak = () => { if (update.isStillOpen?.() ?? true) this.askToSpeak(reportOf(update), { results }); };
     if (update.when === "now") return speak();
     if (!update.again) {
       if (update.kind !== "result" || this.isFree) return void this.typing.then(() => this.atAPause(speak));

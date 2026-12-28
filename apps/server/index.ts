@@ -221,7 +221,7 @@ import {
 } from "./store.ts";
 import * as tts from "./tts/index.ts";
 import { CallController } from "./voice/controller.ts"; import { serveCallSound } from "./voice/calls-elsewhere.ts"; import { CallSignedOutError } from "./voice/call-errors.ts"; import { callHistory, callInstructions, TASK_NOTE, TASK_NOTE_WITHOUT_SENDS } from "./voice/opening.ts"; import { writeMissingTask } from "./voice/call-task.ts"; import { createAfterCall } from "./voice/after-call.ts"; import { likelyLanguages } from "./voice/likely-languages.ts";
-import { createCallServices, elevenLabsApi, voiceTrace } from "./voice/registry.ts"; import { heardOnThisComputer } from "./voice/languages.ts"; import { agentInUse, createElevenLabsAgents } from "./voice/elevenlabs-agents.ts"; import { createElevenLabsAgentRoutes } from "./routes/elevenlabs-agent.ts"; import { callMixOf, callServiceOf, callSettingsFor, dictationHearsOf, isSetUp, lacksAgent, ownAgent, picksWithWhatDictationHears, serviceKey, serviceKeyHint, serviceKeyIsAway, speaksOnCalls, speedFor, voiceSettingsFor, choosing, withoutLocalVoice, withPicks } from "./voice/settings.ts"; import { wordsToHear } from "./voice/words.ts"; import { readPickedLists, shelfOf, type Shelves } from "./voice/models.ts";
+import { createCallServices, elevenLabsApi, voiceTrace } from "./voice/registry.ts"; import { heardOnThisComputer } from "./voice/languages.ts"; import { agentInUse, createElevenLabsAgents } from "./voice/elevenlabs-agents.ts"; import { createElevenLabsAgentRoutes } from "./routes/elevenlabs-agent.ts"; import { callMixOf, callServiceOf, callSettingsFor, dictationHearsOf, isSetUp, lacksAgent, ownAgent, picksWithWhatDictationHears, serviceKey, serviceKeyHint, serviceKeyIsAway, speaksOnCalls, speedFor, voiceSettingsFor, choosing, withoutLocalVoice, withPicks, wordsFor } from "./voice/settings.ts"; import { readPickedLists, shelfOf, type Shelves } from "./voice/models.ts";
 import { createVoicePresetRoutes } from "./routes/voice-presets.ts"; import { createVoiceSampleRoute } from "./routes/voice-samples.ts"; import { saysSamplesHere } from "./voice/samples/on-computer.ts"; import { createCallVoiceRoutes } from "./routes/call-voice.ts"; import { createThinkers } from "./voice/thinking/thinkers.ts"; import { thinksWithoutPick } from "./voice/thinking/without-pick.ts"; import type { VoiceConfig } from "./voice/config.ts"; import { createCallWords } from "./voice/call-words.ts"; import { createLookUps } from "./voice/look-ups/look-ups.ts"; import { callUsage } from "./voice/thinking/call-usage.ts"; import { createMixedCalls } from "./voice/mixed/service.ts"; import { createSpeakingServices } from "./voice/speaking/registry.ts"; import { phononOn } from "./voice/speaking/phonon.ts"; import { gistOf } from "./voice/gist.ts"; import { createSoundSocket } from "./voice/sound-socket.ts";
 import { createDictationServices } from "./voice/dictation/registry.ts"; import { createDictationRoute } from "./voice/dictation/route.ts"; import { modelUsedHere } from "./voice/presets/models-here.ts"; import { MODEL_USES } from "../../packages/shared/voice-services.ts";
 import { recordLiveCall, lineViaFields, titleLiveCall } from "./live-call-record.ts";
@@ -8850,6 +8850,7 @@ const mixedCallFor = createMixedCalls({
   language: callLanguageOf, computer: () => thisDevice().name, engines: describeInstances, modelWithoutPick: thinksUnpicked,
   thinkers, usageOf: (botId) => { const { callId } = calls.current()!; return (engine) => callUsage({ callId, bot: { id: botId, name: calledBot(botId)?.name ?? "" }, engine, book: bookTurnUsage }); }, ...voiceTrace(),
 });
+const namesToHear = () => [cfg.profile?.name, ...store.bots.map(({ name }) => name)];
 const calls = new CallController({
   store,
   send: async ({ auth, botId, threadId, text, callId }) => {
@@ -8873,6 +8874,7 @@ const calls = new CallController({
     if (result.status === 401) throw new CallSignedOutError();
     return { ok: false, error: result.error };
   },
+  waitsForAnotherBot: (threadId) => coordinator.awaitingTeammateThreads().has(threadId),
   queued: isSteeredMessageQueued,
   signedIn: callerSignedIn,
   personKey: (auth) => messageSender(auth)?.id,
@@ -8900,7 +8902,7 @@ const calls = new CallController({
     const bot = calledBot(botId);
     const voice = bot?.voices?.[service.voiceList ?? service.id] ?? "";
     const language = callLanguageOf(botId);
-    return { voice, language, speed: speedFor(bot?.voiceSpeed, service.speeds({ language, voice })), ...callSettingsFor(cfg, service.id) };
+    return { voice, language, speed: speedFor(bot?.voiceSpeed, service.speeds({ language, voice })), ...callSettingsFor(cfg, service.id, namesToHear()) };
   },
   lookUp: createLookUps({
     visibleThreads: ({ botId, threadId: called }) => {
@@ -8983,10 +8985,9 @@ ROUTES.push(createElevenLabsAgentRoutes({ key: elevenLabsKey, agents: createElev
       if (onThisComputer.id === MOONSHINE.id && !heardOnThisComputer(language)) return { trouble: "english-only" };
     }
     if (!isSetUp(cfg, service.id)) return { trouble: serviceKeyIsAway(service.id) ? "network" : "no-key" };
-    const words = cfg.voice?.words ?? [];
+    const { words, personWroteWords } = wordsFor(cfg, namesToHear());
     return {
-      service, key: serviceKey(cfg, service.id), language,
-      vocabulary: wordsToHear([...words, cfg.profile?.name, ...store.bots.map(({ name }) => name)]), personWroteWords: words.length > 0,
+      service, key: serviceKey(cfg, service.id), language, vocabulary: words, personWroteWords,
       picked: onThisComputer?.id ?? hears?.model, likelyLanguages: likelyLanguages([], [appLanguage(), Intl.DateTimeFormat().resolvedOptions().locale]),
     };
   },

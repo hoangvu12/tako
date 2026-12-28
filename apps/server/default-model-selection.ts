@@ -6,7 +6,7 @@ export interface SelectableInstance {
   driverKind: string;
   snapshot: ProviderSnapshot;
   models: ModelCatalog;
-  capabilities?: { effortLevels?: readonly EffortLevel[]; modelVariants?: boolean };
+  capabilities?: { effortLevels?: readonly EffortLevel[]; effortByModel?: boolean; modelVariants?: boolean };
   access?: EngineAccess;
   enabled?: boolean;
   /** Found on this computer, never chosen by the person: offered in every list, never picked on its own. */

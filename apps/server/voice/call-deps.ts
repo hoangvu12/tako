@@ -11,7 +11,7 @@ import type { AnswerLookUp } from "./look-ups/look-ups.ts";
 export type CallActivity = "idle" | "working" | "waiting";
 export type CallSendResult = { kind: "started" | "steered"; messageId: string } | { kind: "queued"; queueId: string };
 export type CallRespondResult = { ok: true } | { ok: false; error: string };
-export type VoiceChoice = Pick<OpenCall, "voice" | "speed" | "language" | "picks" | "pause" | "words">;
+export type VoiceChoice = Pick<OpenCall, "voice" | "speed" | "language" | "picks" | "pause" | "words" | "personWroteWords">;
 
 export type ChosenService = { service: CallService; key: string; presetName?: string } | { trouble: CallTrouble; language?: string; need?: PresetNeed; device?: string };
 
@@ -19,6 +19,7 @@ export interface CallDeps {
   store: { onChange(listener: (change: StoreChange) => void): () => void };
   send(input: { auth: RequestAuth; botId: string; threadId: string; text: string; callId: string }): Promise<CallSendResult>;
   respond(input: { auth: RequestAuth; threadId: string; requestId: string; behavior: "allow" | "deny" | "answer"; message?: string; callId?: string }): Promise<CallRespondResult>;
+  waitsForAnotherBot(threadId: string): boolean;
   queued(botId: string, threadId: string, queueId: string): boolean;
   signedIn(auth: RequestAuth): boolean;
   personKey(auth: RequestAuth): string | undefined;
