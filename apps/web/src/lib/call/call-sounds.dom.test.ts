@@ -12,6 +12,7 @@ const nameOf = (audio: HTMLAudioElement) => /call-(\w+)\.mp3/.exec(audio.src)?.[
 let started: Array<string | undefined>;
 let speakers: HTMLAudioElement[];
 let start: () => Response | Promise<Response>;
+let running: () => Response | Promise<Response>;
 let microphone: { connect(): void; disconnect(): void; onaudioprocess: ((event: unknown) => void) | null };
 let lines: Line[];
 let hungUp: unknown[];
@@ -62,6 +63,7 @@ beforeEach(() => {
   lines = [];
   hungUp = [];
   start = answered;
+  running = () => Response.json({ call: null });
   setNotificationSounds(false);
   const Speaker = window.Audio;
   vi.stubGlobal("Audio", class extends Speaker {
@@ -75,7 +77,7 @@ beforeEach(() => {
   vi.stubGlobal("WebSocket", Line);
   vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
     if (path === "/api/voice/call/end") hungUp.push(JSON.parse(String(init!.body)));
-    return path === "/api/voice/call/start" ? start() : Response.json({ call: null });
+    return path === "/api/voice/call/start" ? start() : path === "/api/voice/call" ? running() : Response.json({ call: null });
   });
   Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: async () => ({ getTracks: () => [] }) } });
 });
@@ -175,6 +177,19 @@ it("hangs up a call that waits for Try again when its page is closed or reloaded
   expect(hungUp).toEqual([]);
   window.dispatchEvent(new Event("pagehide"));
   expect(hungUp).toEqual([{ callId: "c1" }]);
+});
+
+it("starts no call when the person hangs up while Try again still asks whether the old one is there", async () => {
+  const link = await connectedCall();
+  line().onclose!();
+  let answer!: (answer: Response) => void, starts = 0;
+  running = () => new Promise((resolve) => { answer = resolve; });
+  start = () => { starts += 1; return answered(); };
+  link.retry();
+  link.hangUp();
+  answer(Response.json({ call: { callId: "c1" } }));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect({ starts, ringing: isRinging(), lines: lines.length }).toEqual({ starts: 0, ringing: false, lines: 1 });
 });
 
 it("starts the next call only once the server has let go of the one hung up while it rang", async () => {

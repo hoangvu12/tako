@@ -253,6 +253,7 @@ export function openCall(target: CallTarget): CallLink {
 
   async function reconnect(): Promise<void> {
     if (view.phase !== "trouble") return;
+    const mine = attempt;
     try {
       if (view.callId && view.trouble !== "bot-away" && !await onServer(view.callId)) {
         started = null;
@@ -260,7 +261,7 @@ export function openCall(target: CallTarget): CallLink {
         set({ callId: undefined, startedAt: undefined });
       }
     } catch { return; }
-    if (view.phase === "trouble") await connect();
+    if (mine === attempt) await connect();
   }
 
   const link: CallLink = {
