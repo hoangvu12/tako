@@ -1,4 +1,4 @@
-import { useContext, useId, useState } from "react";
+import { useContext, useId, useState, type ReactNode } from "react";
 import { ArrowRight, ChevronRight, SlidersHorizontal } from "@/icons";
 import { cn } from "@/lib/cn";
 import type { EventLine } from "@/lib/event-of";
@@ -149,7 +149,7 @@ export function SettingsChangedLine({ change, threadId, requestId, undone }: Set
   );
 }
 
-export function SettingsAnsweredBar({ change, threadId, requestId, undone, answer }: Settled & { answer: "allowed" | "denied" | "expired" }) {
+export function SettingsAnsweredBar({ change, threadId, requestId, undone, answer, below }: Settled & { answer: "allowed" | "denied" | "expired"; below?: ReactNode }) {
   const words = useSettingWords();
   const { undo, undoing, error } = useUndo(threadId, requestId);
   const said = changedSettingsWords(change, words);
@@ -159,7 +159,7 @@ export function SettingsAnsweredBar({ change, threadId, requestId, undone, answe
       <CardSettledRow icon={<SlidersHorizontal size={13} />} label={t("settings.title")} tone={allowed ? "done" : answer === "expired" ? "expired" : "closed"}
         summary={`${t(allowed ? "approval.status.allowed" : answer === "expired" ? "chat.bar.expired" : "approval.status.denied")} · ${said}`} ariaLabel={said}
         title={said} detail={<div className="pt-2"><ChangedSettings change={change} label={said} /></div>}
-        action={allowed ? <UndoSlot undone={undone} undoing={undoing} onUndo={threadId && canUndoSettings(change) ? undo : undefined} at="end" className="text-[13px] leading-[18px]" /> : undefined} />
+        action={allowed ? <UndoSlot undone={undone} undoing={undoing} onUndo={threadId && canUndoSettings(change) ? undo : undefined} at="end" className="text-[13px] leading-[18px]" /> : undefined} below={below} />
       {error && <div role="alert" className="px-4 text-[12px] leading-4 text-warning">{error}</div>}
     </div>
   );

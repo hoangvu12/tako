@@ -2535,7 +2535,6 @@
   "voice.every.noEffect.both": "Sans effet avec les services utilisés.",
   "voice.call.refusedModel": "{service} n'a pas démarré avec {model}.",
   "voice.call.changeModel": "Changer de modèle",
-  "purchase.bought": "Acheté",
   "purchase.confirmedBar": "Confirmé",
   "purchase.arrivesOn": "Arrivée : {date}",
   "settings.pane.permissions": "Autorisations",

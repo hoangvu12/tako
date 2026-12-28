@@ -64,13 +64,34 @@ describe("the purchase card", () => {
   });
 
   it("stays in the chat as a bar named after the shop, which opens to the order", () => {
-    act(() => root.render(createElement(ApprovalCard, { message: card({ purchase: { ...purchase, recorded: true }, answered: "allow" }) })));
-    expect(container.textContent).toBe("Acme KitchenBought · $85.00");
+    act(() => root.render(createElement(ApprovalCard, { message: card({ purchase, answered: "allow", autoApplied: true, notAskedBecause: "second-ai" }) })));
+    expect(container.textContent).toBe("Acme KitchenConfirmed · $85.00");
     act(() => container.querySelector("button")!.click());
-    for (const part of ["Order at Acme Kitchen", "2 ×", "Electric kettle", "Shipping", "$5.00", "Visa •••• 4242", "1 Main St, Springfield", "Arrives Fri, Nov 21", "Bought without asking first, as you said"]) expect(container.textContent).toContain(part);
+    for (const part of ["Order at Acme Kitchen", "2 ×", "Electric kettle", "Shipping", "$5.00", "Visa •••• 4242", "1 Main St, Springfield", "Arrives Fri, Nov 21", "Confirmed without asking first: the second AI allowed it"]) expect(container.textContent).toContain(part);
   });
 
-  it("says Confirmed, not Bought, until the purchase is known to have gone through", () => {
+  it("shows the rule before it is saved, saves it with the yes, and keeps it with Undo and Edit rule", async () => {
+    const RULE = "Ordering from Acme Kitchen up to $100";
+    const press = (label: string) => act(async () => { [...document.querySelectorAll<HTMLElement>("button, [role^=menuitem]")].find((one) => one.textContent?.startsWith(label) || one.getAttribute("aria-label") === label)!.click(); });
+    draw(card({ purchase, ruleOffer: RULE, stoppedBy: "second-ai", held: "The second AI stopped this: You did not name a price." }));
+    expect(container.textContent).toContain("The second AI stopped this: You did not name a price.");
+    await press("More ways to allow");
+    await press("Always allow");
+    expect(container.textContent).toContain(`Adding to your Never ask rules${RULE}`);
+    await act(async () => { container.querySelector<HTMLElement>("[data-approval-allow]")!.click(); });
+    expect(fixture.dispatch).toHaveBeenLastCalledWith(expect.objectContaining({ type: "decideRequest", behavior: "allow", saveRule: true }));
+    const button = draw(card({ purchase, answered: "allow", ruleSaved: { rule: RULE } }));
+    expect(container.textContent).toContain(`Added to your Never ask rules${RULE}`);
+    for (const label of ["Undo rule", "Edit rule"]) expect(button(label)).toBeDefined();
+  });
+
+  it("names the rule a purchase went out under", () => {
+    draw(card({ purchase, answered: "allow", autoApplied: true, underRule: "Ordering from Acme Kitchen up to $100" }));
+    act(() => container.querySelector("button")!.click());
+    expect(container.textContent).toContain("Auto-approved by your ruleOrdering from Acme Kitchen up to $100");
+  });
+
+  it("says Confirmed once the person said yes", () => {
     act(() => root.render(createElement(ApprovalCard, { message: card({ purchase, answered: "allow" }) })));
     expect(container.textContent).toBe("Acme KitchenConfirmed · $85.00");
   });
@@ -271,9 +292,9 @@ describe("the message card", () => {
     expect(button("Always allow")).toBeUndefined();
     act(() => button("Edit")!.click());
     type("Message text", "  ");
-    expect(button("Send message")!.disabled).toBe(true);
+    expect(button("Send")!.disabled).toBe(true);
     type("Message text", "Shipping at 6");
-    act(() => button("Send message")!.click());
+    act(() => button("Send")!.click());
     expect(fixture.dispatch).toHaveBeenLastCalledWith(expect.objectContaining({ behavior: "allow", edits: { text: "Shipping at 6" } }));
   });
 
@@ -288,7 +309,7 @@ describe("the message card", () => {
   it("offers no Edit for app-formatted text", () => {
     const button = draw(card({ title: "Send this message?", messageReview: { app: "Microsoft Teams", to: "19:abc", text: "Hi team", fixed: true }, outboundRequest: { tool: "MICROSOFT_TEAMS_TEAMS_POST_CHAT_MESSAGE", app: "Microsoft Teams" } }));
     expect(button("Edit")).toBeUndefined();
-    expect(button("Send message")).toBeDefined();
+    expect(button("Send")).toBeDefined();
   });
 
   it("names the account it goes out from under where it goes, when the server knows it", () => {
@@ -318,7 +339,7 @@ describe("Always allow on something a bot wants to send", () => {
   it.each([
     ["an email", "Send email", { ...waitingEmail, email }],
     ["an email the card can't show whole", "Send email", waitingEmail],
-    ["a message", "Send message", { tool: "slack/slack_post_message", outboundRequest: { tool: "slack/slack_post_message", app: "Slack" }, messageReview: slack, ruleOffer: RULE }],
+    ["a message", "Send", { tool: "slack/slack_post_message", outboundRequest: { tool: "slack/slack_post_message", app: "Slack" }, messageReview: slack, ruleOffer: RULE }],
     ["a post", "Post", { tool: "twitter/create-tweet", outboundRequest: { tool: "twitter/create-tweet", app: "X" }, messageReview: { app: "X", to: "", text: "We launched.", post: true as const }, ruleOffer: RULE }],
   ])("shows the rule for %s before it is saved, and saves it with the send", async (_what, send, sending) => {
     draw(card(sending));
@@ -333,6 +354,28 @@ describe("Always allow on something a bot wants to send", () => {
     expect(fixture.dispatch).toHaveBeenLastCalledWith(expect.objectContaining({ type: "decideRequest", requestId: "r1", behavior: "allow", saveRule: true }));
   });
 
+  it("offers the same on a change to a setting, and keeps the rule with Undo and Edit rule under the changed setting", async () => {
+    const change = { title: "Change settings", tool: "tako_action_card", outboundRequest: undefined, settingsChange: { rows: [{ setting: "bot.composio", owner: { id: "b1", name: "Pepper" }, from: true, to: false }], byBotId: "b1" }, ruleOffer: RULE } as const;
+    draw(card(change as never));
+    await press("More ways to allow");
+    await press("Always allow");
+    expect(container.textContent).toContain(`Adding to your Never ask rules${RULE}`);
+    await act(async () => { container.querySelector<HTMLElement>("[data-approval-allow]")!.click(); });
+    expect(fixture.dispatch).toHaveBeenLastCalledWith(expect.objectContaining({ behavior: "allow", saveRule: true }));
+    draw(card({ ...change, answered: "allow", ruleSaved: { rule: RULE } } as never));
+    expect(container.textContent).toContain(`Added to your Never ask rules${RULE}`);
+    for (const label of ["Undo rule", "Edit rule"]) expect(named(label)).toBeDefined();
+  });
+
+  it.each([
+    ["an email that did not go out", { ...waitingEmail, email, answered: "allow", sendResult: { state: "failed" } }],
+    ["a changed setting", { title: "Change settings", tool: "tako_action_card", outboundRequest: undefined, answered: "allow", settingsChange: { rows: [{ setting: "bot.composio", owner: { id: "b1", name: "Pepper" }, from: true, to: false }], byBotId: "b1" } }],
+  ])("says under %s that the rule was removed, once it was", (_what, left) => {
+    draw(card({ ...left, ruleSaved: { rule: RULE, undone: true } } as never));
+    expect(container.textContent).toContain(`Rule removed${RULE}`);
+    for (const label of ["Undo rule", "Edit rule"]) expect(named(label)).toBeUndefined();
+  });
+
   it("saves no rule with a plain send", () => {
     const button = draw(card({ ...waitingEmail, requestId: "r2", email }));
     act(() => button("Send email")!.click());
@@ -342,14 +385,14 @@ describe("Always allow on something a bot wants to send", () => {
   it("keeps the saved rule and its Undo in sight when the email comes back unsent", () => {
     draw(card({ ...waitingEmail, email, ruleSaved: { rule: RULE }, emailProblem: { kind: "failed", reason: "The mailbox is full." } }));
     expect(container.textContent).toContain(RULE);
-    expect(named("Undo")).toBeDefined();
+    expect(named("Undo rule")).toBeDefined();
     expect(named("More ways to allow")).toBeUndefined();
   });
 
   it("leaves the rule with Undo and Edit rule once the email went out", () => {
     draw(card({ ...waitingEmail, email, answered: "allow", sendResult: { state: "sent" }, ruleSaved: { rule: RULE } }));
     expect(container.textContent).toContain(`Added to your Never ask rules${RULE}`);
-    for (const label of ["Undo", "Edit rule"]) expect(named(label)).toBeDefined();
+    for (const label of ["Undo rule", "Edit rule"]) expect(named(label)).toBeDefined();
   });
 
   it.each([
@@ -360,6 +403,6 @@ describe("Always allow on something a bot wants to send", () => {
     draw(card({ ...waitingEmail, email, ...state, ruleSaved: { rule: RULE } }));
     expect(container.textContent!.startsWith(said)).toBe(true);
     expect(container.textContent).toContain(`Added to your Never ask rules${RULE}`);
-    for (const label of ["Undo", "Edit rule"]) expect(named(label)).toBeDefined();
+    for (const label of ["Undo rule", "Edit rule"]) expect(named(label)).toBeDefined();
   });
 });

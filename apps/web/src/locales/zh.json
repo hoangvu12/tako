@@ -4332,7 +4332,6 @@
   "voice.every.noEffect.both": "对使用中的服务没有作用。",
   "voice.call.refusedModel": "{service} 无法使用 {model} 启动。",
   "voice.call.changeModel": "更换模型",
-  "purchase.bought": "已购买",
   "purchase.confirmedBar": "已确认",
   "purchase.arrivesOn": "送达时间：{date}",
   "settings.pane.permissions": "权限",

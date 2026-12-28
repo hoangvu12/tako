@@ -2658,7 +2658,6 @@
   "voice.every.noEffect.both": "Не діє для сервісів, що використовуються.",
   "voice.call.refusedModel": "{service} не запустився з моделлю {model}.",
   "voice.call.changeModel": "Змінити модель",
-  "purchase.bought": "Куплено",
   "purchase.confirmedBar": "Підтверджено",
   "purchase.arrivesOn": "Доставка: {date}",
   "settings.pane.permissions": "Дозволи",

@@ -16,7 +16,7 @@ import { uploadsOnComputer, type RunOnComputer } from "../computers/virtual/page
 import { browserToolsEnabled, DATA_DIR, type AppConfig } from "../config.ts";
 import { controlRefusal, type ControlState } from "../control-client.ts";
 import type { TurnMode } from "../../../packages/shared/permissions.ts";
-import { computerPurchases, ONE_PURCHASE_A_CALL, purchaseGate } from "../purchase-gate.ts";
+import { ONE_PURCHASE_A_CALL, purchaseGate } from "../purchase-gate.ts";
 import type { BotRecord, Store } from "../store.ts";
 import { trailError } from "../trail.ts";
 import type { TurnOwner } from "../turn-resources.ts";
@@ -98,7 +98,6 @@ export function createBrowserCall<Turn extends BrowserTurn>({
     if (ACTION_KINDS[sorted.kind].asks === "never") return null;
     if (sorted.purchases > 1) return ONE_PURCHASE_A_CALL;
     const { besidesBuying } = sorted, confirmed = sorted.kind === "buy" && purchaseGate.spend(session);
-    if (confirmed) computerPurchases.revoke(turn.threadId);
     if (confirmed && !besidesBuying) return null;
     const why = await stopped(turn, confirmed && besidesBuying ? { ...sorted, button: undefined, ...besidesBuying } : sorted, asked, signal);
     requireActive(turn);

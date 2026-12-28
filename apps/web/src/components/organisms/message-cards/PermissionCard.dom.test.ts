@@ -112,7 +112,7 @@ describe("the bar a card leaves", () => {
     await bar({ answered: "allow", ruleSaved: { rule: RULE } });
     expect(text()).toContain("Added to your Never ask rules");
     expect(text()).toContain(RULE);
-    expect(labelled("Undo")).toBeDefined();
+    expect(labelled("Undo rule")).toBeDefined();
     await press("Added to your Never ask rules");
     await press("Edit rule");
     expect(sent).toEqual([expect.objectContaining({ type: "toggleAppSettings", open: true, section: "permissions" })]);
@@ -121,7 +121,8 @@ describe("the bar a card leaves", () => {
   it("drops the rule from the line once it was taken back", async () => {
     await bar({ answered: "allow", ruleSaved: { rule: RULE, undone: true } });
     expect(text()).not.toContain("Added to your Never ask rules");
-    expect(labelled("Undo")).toBeUndefined();
+    expect(labelled("Undo rule")).toBeUndefined();
+    expect(text()).toContain("Rule removed");
   });
 
   it("shows the rule of a card that ran out in a routine before Always allow saves it", async () => {
@@ -147,12 +148,12 @@ describe("the bar a card leaves", () => {
   it("has no Undo for a rule that was in the list before the card", async () => {
     await bar({ answered: "allow", ruleSaved: { rule: RULE, wasThere: true } });
     expect(text()).toContain("Added to your Never ask rules");
-    expect(labelled("Undo")).toBeUndefined();
+    expect(labelled("Undo rule")).toBeUndefined();
   });
 
   it("offers nothing on a plain yes or no", async () => {
     await bar({ answered: "allow" });
-    expect(labelled("Undo")).toBeUndefined();
+    expect(labelled("Undo rule")).toBeUndefined();
     expect(labelled("Always allow next time")).toBeUndefined();
   });
 });

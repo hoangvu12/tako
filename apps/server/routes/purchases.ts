@@ -1,11 +1,9 @@
-// POST /api/internal/purchase/confirm: the "Confirm purchase" card a bot posts before a purchase's final step, answered
-// by the person's tap. A confirmation lets the bot's browser take that one step (apps/server/purchase-gate.ts).
 import type { ServerResponse } from "node:http";
 
 import type { TurnMode } from "../../../packages/shared/permissions.ts";
 import { parsePurchaseSummary } from "../../../packages/shared/purchase.ts";
-import type { OutboundHold, OutboundHoldBot } from "../outbound-hold.ts";
-import { computerPurchases, purchaseGate } from "../purchase-gate.ts";
+import { CONFIRM_PURCHASE_TOOL, type OutboundHold, type OutboundHoldBot } from "../outbound-hold.ts";
+import type { Step, StepDecision } from "../permissions/decide.ts";
 import type { json as sendJson } from "../harness/http.ts";
 import { PASS } from "./table.ts";
 
@@ -15,6 +13,7 @@ export interface PurchaseRouteDeps {
   hold: Pick<OutboundHold, "confirmPurchase">;
   bot(id: string): OutboundHoldBot | undefined;
   mode(botId: string, threadId: string): TurnMode;
+  decide(bot: OutboundHoldBot, threadId: string, step: Step): Promise<StepDecision>;
 }
 
 export interface PurchaseRouteContext {
@@ -39,12 +38,12 @@ export function createPurchaseRoutes(deps: PurchaseRouteDeps) {
     if (!body || typeof body !== "object") return void ctx.json(ctx.res, 400, { error: "Send {summary}." });
     const parsed = parsePurchaseSummary(body.summary);
     if (!parsed.ok) return void ctx.json(ctx.res, 400, { error: parsed.error });
-    const answer = await deps.hold.confirmPurchase({ bot, threadId: ctx.threadId, summary: parsed.value, mode: deps.mode(bot.id, ctx.threadId), active: ctx.active ?? (() => true) });
+    const summary = parsed.value;
+    const answer = await deps.hold.confirmPurchase({ bot, threadId: ctx.threadId, browserSession: ctx.browserSession, summary, mode: deps.mode(bot.id, ctx.threadId), active: ctx.active ?? (() => true),
+      decide: () => deps.decide(bot, ctx.threadId, { kind: "buy", tool: CONFIRM_PURCHASE_TOOL, target: summary.merchant, input: summary }) });
     if (!answer.ok) return void ctx.json(ctx.res, 409, { error: answer.text });
-    purchaseGate.grant(ctx.browserSession);
-    computerPurchases.grant(ctx.threadId);
     return void ctx.json(ctx.res, 200, {
-      text: deps.mode(bot.id, ctx.threadId) === "full" ? "This purchase is confirmed. Take the final step now, once, then tell the person it is done with the order number if the page shows one." : "The person confirmed this purchase. Take the final step now, once, then tell them it is done with the order number if the page shows one.",
+      text: `${answer.approvedCardId ? "The person confirmed this purchase." : "This purchase is confirmed."} Take the final step now, once, then tell the person it is done with the order number if the page shows one.`,
     });
   };
 }

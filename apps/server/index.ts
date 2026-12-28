@@ -36,7 +36,7 @@ import { signInOutcome, signInResumePrompt, signInWaits } from "../../packages/s
 import { createSignInSettle, lineSettlesSignIn } from "./host/sign-in-settle.ts"; import { createPersonLanguages, THIS_COMPUTER } from "./host/person-languages.ts"; import "./server-line-packs.ts"; import { conversationLanguage, serverLine, setConversationLanguage } from "./server-lines.ts";
 import { approvalHeldNote, approvalHeldReason, autoVerdict, type AutoVerdict, deliverFullAccessApproval, undeliveredApprovalTool } from "./auto-approve.ts"; import { changesOwnChatFile, changesOwnWork, readsOwnFiles } from "./own-file-reads.ts"; import { toolKind } from "../../packages/shared/kinds-of.ts";
 import { createAroundTheStep } from "./permissions/around-the-step.ts";
-import { createDecide, type DecidingTurn, type StepCard } from "./permissions/decide.ts";
+import { createDecide, type DecidingTurn, type Step, type StepCard } from "./permissions/decide.ts";
 import { ASKED_WHEN_OTHERS_WORDS_LEAD, browserStep, computerStep, engineStep, ownersNamedIn, ownToolStep, withNames } from "./permissions/steps.ts"; import { ACTION_KINDS, type ActionKind } from "../../packages/shared/action-kinds.ts"; import { JOB_TOOL } from "./drivers/agents-job-tools.ts";
 import { createCardRules, createPermissionRulesRoute, type SavedRules } from "./permissions/rules.ts"; import { rulesOf } from "../../packages/shared/permission-rules.ts";
 import { isOwnTool } from "./permissions/own-tool.ts"; import { createOwnToolStepRoute } from "./permissions/own-tool-route.ts";
@@ -351,7 +351,7 @@ import type { TeamSetupRequest } from "../../packages/shared/team-setup.ts";
 import { profileRevision, profileSnapshot } from "./profile-revision.ts";
 import { flushAllProfileHistory, flushProfileHistory, readHistory, recordProfileChange } from "./profile-versions.ts";
 import { OutboundRequestService } from "./outbound-requests.ts";
-import { createEmailCards, type EmailCards, type EmailCardsDeps } from "./email/cards.ts"; import type { WaitingCardsDeps } from "./waiting-cards.ts"; import { sendThroughApp } from "./email/app-mail.ts"; import { createOutboundHold, holdOwnEmail, OUTBOUND_HOLD_MS } from "./outbound-hold.ts"; import { createXAccountCards } from "./host/x-account-cards.ts"; import { createServerXRouter } from "./x-providers/index.ts"; import { computerScreens } from "./computers/step-kind.ts"; import { seeTabsOrSayWhyNot } from "./browser/open-browser/tab-addresses.ts"; import { browserPages } from "./browser/step-kind.ts"; import { computerPurchases, purchaseGate } from "./purchase-gate.ts"; import { createAppsHost } from "./app-door/host.ts";
+import { createEmailCards, type EmailCards, type EmailCardsDeps } from "./email/cards.ts"; import type { WaitingCardsDeps } from "./waiting-cards.ts"; import { sendThroughApp } from "./email/app-mail.ts"; import { createOutboundHold, holdOwnEmail, OUTBOUND_HOLD_MS } from "./outbound-hold.ts"; import { createXAccountCards } from "./host/x-account-cards.ts"; import { createServerXRouter } from "./x-providers/index.ts"; import { computerScreens } from "./computers/step-kind.ts"; import { seeTabsOrSayWhyNot } from "./browser/open-browser/tab-addresses.ts"; import { browserPages } from "./browser/step-kind.ts"; import { purchaseGate } from "./purchase-gate.ts"; import { createAppsHost } from "./app-door/host.ts";
 import { listenWebhookIngress, type WebhookIngress } from "./webhook-ingress.ts"; import { GROUP_ENGINE_REFUSAL, GROUP_ALLOWED_PARTS, GROUP_REFUSAL, GROUP_ALLOWED_TOOLS, groupRouteRefused } from "./group-fence.ts"; import type { MessengerPlatform } from "../../packages/shared/messengers.ts";
 import { addressFor } from "./webhook-address.ts";
 import { assertModelVariantSupported } from "./member-turn.ts";
@@ -7300,11 +7300,12 @@ bus.subscribe((event: RuntimeEvent) => {
   scriptLists.onTurnEnd(event.threadId, event.ok);
 });
 const answerWaitingCard: EmailCards["answer"] = (input) => scriptLists.answer(input) ?? emailCards.answer(input);
-const outboundHold = createOutboundHold({ store, emailCards, dataDir: DATA_DIR, outboundRequests, holdMs: OUTBOUND_HOLD_MS, notify });
+const outboundHold = createOutboundHold({ purchases: purchaseGate, store, emailCards, dataDir: DATA_DIR, outboundRequests, holdMs: OUTBOUND_HOLD_MS, notify });
+const decideStep = (bot: DecidingTurn["bot"], threadId: string, step: Step) => permissions.decide({ bot, threadId, generation: directTurnGenerationByThread.get(threadId), mode: threadMode(bot.id, threadId), cardWaitMs: OUTBOUND_HOLD_MS }, step);
 const appsHost = createAppsHost({
   dataDir: DATA_DIR, harnessUrl: `http://127.0.0.1:${PORT}`, actions: appActions, accounts: appAccounts, store, hold: outboundHold, requests: outboundRequests, holdMs: OUTBOUND_HOLD_MS, notify,
   decide: (row) => appendDecision(DATA_DIR, row), bot: botWithLimitsHere, mode: threadMode,
-  decideStep: (bot, threadId, step) => permissions.decide({ bot, threadId, generation: directTurnGenerationByThread.get(threadId), mode: threadMode(bot.id, threadId), cardWaitMs: OUTBOUND_HOLD_MS }, step), declinedStep: (bot, threadId, step) => permissions.declined({ threadId, mode: threadMode(bot.id, threadId) }, step),
+  decideStep, declinedStep: (bot, threadId, step) => permissions.declined({ threadId, mode: threadMode(bot.id, threadId) }, step),
   testRun: (threadId) => routineGuard.dryRun(routines?.runForThread(threadId) ?? null), unattended: proactive.fence,
   attachableFolders: (botId, threadId) => [join(workspaceDir(botId), "files"), join(TASK_WORKSPACES_DIR, botId, threadId)],
   language: (threadId) => threadLanguage(threadId), waitingThreads: threadsWithOpenCards, resume: maybeResumeConnectors,
@@ -8423,8 +8424,8 @@ const computerStepRefusal = async (turn: InternalCapability, args: Record<string
   if ("unread" in sorted) return sorted.unread;
   if (deciding.mode === "read-only") return stepGate(deciding, computerStep(sorted, args, threadLanguage(turn.threadId)), { signal });
   if (ACTION_KINDS[sorted.kind].asks === "never") return null;
-  if (sorted.kind === "buy" && !sorted.besidesBuying && computerPurchases.spend(turn.threadId)) { purchaseGate.revoke(browserSessionOf(turn)); return null; }
-  const { besidesBuying } = sorted, asked = besidesBuying && computerPurchases.confirmed(turn.threadId) ? { ...sorted, ...besidesBuying } : sorted;
+  if (sorted.kind === "buy" && !sorted.besidesBuying && purchaseGate.spend(turn.threadId)) return null;
+  const { besidesBuying } = sorted, asked = besidesBuying && purchaseGate.confirmed(turn.threadId) ? { ...sorted, ...besidesBuying } : sorted;
   const deviceId = deviceComputers.deviceOf(turn), setToNever = deviceId === null ? undefined : computerGate.untilNever(deviceId);
   const refusal = await stepGate(deciding, computerStep(asked, args, threadLanguage(turn.threadId)), { signal: setToNever ? AbortSignal.any([signal, setToNever]) : signal, script: turn.scriptRun });
   return setToNever?.aborted ? whyNotUsed("never", deviceName(deviceId!)) : refusal;
@@ -8437,7 +8438,7 @@ const computerTools = createComputerTools<InternalCapability>({
   refusal: async (turn, name, args, signal) => { const asleep = deviceComputers.target(turn) ? null : await virtualComputers.wakeOrSayWhyNot(turn, signal); if (asleep) return asleep; const state = await computerCallGate(turn, signal); if (state.held) return controlRefusal(state); return await deviceComputers.whyNotEntered(turn, { tool: name, arguments: args }, signal) ?? computerStepRefusal(turn, args, signal); },
   withSecrets: (turn, args) => vaultPlaceholders.swappedOrRefused(turn, args, () => true),
   masked: maskHeld, requireActive: requireActiveCapability,
-  used: (turn, _name, _args, result) => { computerPurchases.stepEnded(turn.threadId, !result.isError); computerScreens.seen(turn.threadId, result); noteVpsTurnActivity(turn); },
+  used: (turn, _name, _args, result) => { purchaseGate.stepEnded(turn.threadId, !result.isError); computerScreens.seen(turn.threadId, result); noteVpsTurnActivity(turn); },
 });
 const secretRefusal = (error: Error & { status?: number }): ToolResult => { if (error.status !== 400) throw error; return { content: [{ type: "text", text: error.message }], isError: true }; };
 ROUTES.push(createPermissionRulesRoute({ rules: cardRules, person: (auth, req) => pressedByPerson(auth, req, DESKTOP_MANAGED) }));
@@ -8824,7 +8825,7 @@ ROUTES.push(createBrowserViewerRoutes({ viewers: browserLive, person: (auth) => 
     return { closed: await closeBrowser(current.session, current.spec) };
   },
 }));
-const internalToolRoutes = createInternalToolRoutes({ engineLimits: { instances: () => registry.instances(), configs: () => instanceConfigs(cfg), status: (instanceId) => registry.knownSnapshot(instanceId), load: (accounts) => loadPlanUsage({ accounts }) }, notifications: { bot: (id) => store.bot(id), broadcast, elsewhere: deviceBots.notificationsElsewhere }, xResearch: { credential: () => researchCredential(cfg.treg?.key), botEnabled: (botId) => store.bot(botId)?.xResearch !== false, router: xRouter } }); const botReactions = createBotReactionRoutes(store, turnSends.route); const purchaseRoutes = createPurchaseRoutes({ hold: outboundHold, bot: (id) => store.bot(id) ?? undefined, mode: threadMode }); const waitRoutes = createWaitRoutes({ waits: botWaits });
+const internalToolRoutes = createInternalToolRoutes({ engineLimits: { instances: () => registry.instances(), configs: () => instanceConfigs(cfg), status: (instanceId) => registry.knownSnapshot(instanceId), load: (accounts) => loadPlanUsage({ accounts }) }, notifications: { bot: (id) => store.bot(id), broadcast, elsewhere: deviceBots.notificationsElsewhere }, xResearch: { credential: () => researchCredential(cfg.treg?.key), botEnabled: (botId) => store.bot(botId)?.xResearch !== false, router: xRouter } }); const botReactions = createBotReactionRoutes(store, turnSends.route); const purchaseRoutes = createPurchaseRoutes({ hold: outboundHold, bot: (id) => store.bot(id) ?? undefined, mode: threadMode, decide: decideStep }); const waitRoutes = createWaitRoutes({ waits: botWaits });
 /** A signed-out or removed person's call must not keep reaching the bot or spending the key. */
 function callerSignedIn(auth: RequestAuth): boolean {
   return auth.kind !== "session" || sessions.isLive(auth.session.id);

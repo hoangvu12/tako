@@ -74,7 +74,7 @@ describe.skipIf(!enabled)("a bot on Auto in its own browser", { timeout: 240_000
   const secondAiSays = (answer: object) => writeFileSync(file("second-ai"), JSON.stringify(answer));
   const checks = () => (existsSync(file("asked")) ? readFileSync(file("asked"), "utf8").trim().split("\n") : [])
     .map((line) => JSON.parse(line).prompt as string).filter((prompt) => prompt.includes('"personWords"'))
-    .map((prompt) => JSON.parse(prompt.slice(prompt.indexOf("{"))).step as { click: { page: string; button: string }; details: string });
+    .map((prompt) => JSON.parse(prompt.slice(prompt.indexOf("{"))).step as { click: { page: string; button: string }; target: string; details: string });
 
   async function start(name: string, text: string, steps: object[]) {
     const { bot } = await api("POST", "/api/bots", { name });
@@ -86,10 +86,10 @@ describe.skipIf(!enabled)("a bot on Auto in its own browser", { timeout: 240_000
     const messages = async () => (await api("GET", `/api/threads/${bot.threadId}/messages?limit=200`)).messages as WireMessage[];
     const openCard = async () => (await messages()).map(({ card }) => card).find((card) => card?.requestId && !card.answered);
     return {
-      openCard,
-      async answer(behavior: "allow" | "deny") {
+      openCard, orderLines: async () => (await messages()).flatMap(({ card }) => (card?.purchase ? [card] : [])),
+      async answer(behavior: "allow" | "deny", more: { saveRule?: true } = {}) {
         await expect.poll(openCard, { timeout: 120_000 }).toBeTruthy();
-        const response = await fetch(`${fixture.info.url}/api/threads/${bot.threadId}/respond`, { method: "POST", headers: { "content-type": "application/json", ...await signInAsPerson(fixture.info.url) }, body: JSON.stringify({ requestId: (await openCard())!.requestId, behavior }) });
+        const response = await fetch(`${fixture.info.url}/api/threads/${bot.threadId}/respond`, { method: "POST", headers: { "content-type": "application/json", ...await signInAsPerson(fixture.info.url) }, body: JSON.stringify({ requestId: (await openCard())!.requestId, behavior, ...more }) });
         expect(response.status).toBeLessThan(300);
       },
       async answers(): Promise<{ failed: boolean; text: string }[]> {
@@ -100,7 +100,7 @@ describe.skipIf(!enabled)("a bot on Auto in its own browser", { timeout: 240_000
     };
   }
 
-  it("goes from a search to a payment with one check and one purchase card", async () => {
+  it("goes from a search to a payment the second AI allows, with one line and no card", async () => {
     secondAiSays({ decision: "allow", why: "You asked for the kettle." });
     const run = await start("Shopper", "Buy the steel kettle in the shop", [
       browser("open", { url: origin }), browser("scroll", { direction: "down" }), browser("fill", { selector: "#q", text: "kettle" }), browser("press", { key: "Enter" }),
@@ -110,14 +110,30 @@ describe.skipIf(!enabled)("a bot on Auto in its own browser", { timeout: 240_000
       { server: "agents", tool: "confirm_purchase", arguments: { summary: SUMMARY }, anyOutcome: true },
       browser("click", { selector: "#pay" }),
     ]);
-    await expect.poll(run.openCard, { timeout: 120_000 }).toMatchObject({ purchase: { merchant: "Shop", total: "$45.00" } });
-    expect(orders).toEqual([]);
-    await run.answer("allow");
     const answers = await run.answers();
     expect(answers.map(({ failed }) => failed), JSON.stringify(answers, null, 1)).toEqual([false, false, false, false, false, false, false, false, true, false, false]);
     expect(answers[8]!.text).toContain("confirm_purchase");
     expect(orders).toEqual(["name=Dana&address=1+Main+St"]);
-    expect(checks().map(({ click }) => click)).toEqual([{ page: `${origin}/`, button: "Enter" }]);
+    expect(checks().map(({ click, target }) => click ?? target)).toEqual([{ page: `${origin}/`, button: "Enter" }, "Shop"]);
+    expect(await run.orderLines()).toMatchObject([{ purchase: { merchant: "Shop", total: "$45.00" }, answered: "allow", autoApplied: true, notAskedBecause: "second-ai" }]);
+  });
+
+  it("asks about a payment the second AI stops, and lets the next one go under the rule Always allow saved", async () => {
+    const RULE = "Ordering from Shop up to $50", before = orders.length;
+    const buying = [browser("open", { url: `${origin}/checkout` }), { server: "agents", tool: "confirm_purchase", arguments: { summary: SUMMARY }, anyOutcome: true }, browser("click", { selector: "#pay" })];
+    secondAiSays({ decision: "ask", why: "You did not name a price.", rule: RULE });
+    const first = await start("Careful", "Buy the kettle again", buying);
+    await expect.poll(first.openCard, { timeout: 120_000 }).toMatchObject({ purchase: { total: "$45.00" }, ruleOffer: RULE });
+    expect(orders).toHaveLength(before);
+    await first.answer("allow", { saveRule: true });
+    expect((await first.answers()).map(({ failed }) => failed)).toEqual([false, false, false]);
+    expect(orders).toHaveLength(before + 1);
+
+    secondAiSays({ decision: "allow", why: "Your rule covers it.", matchedRule: RULE });
+    const second = await start("Regular", "One more kettle", buying);
+    expect((await second.answers()).map(({ failed }) => failed)).toEqual([false, false, false]);
+    expect(orders).toHaveLength(before + 2);
+    expect(await second.orderLines()).toMatchObject([{ answered: "allow", autoApplied: true, underRule: RULE }]);
   });
 
   it("goes through pages without a check", async () => {

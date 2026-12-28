@@ -71,8 +71,26 @@ describe("whether a step goes, asks or is refused", () => {
   it("follows the table before the second AI is asked", async () => {
     const auto = onAuto();
     expect(await auto.step(LOOK)).toEqual({ outcome: "go" });
-    expect(await auto.step(PURCHASE)).toMatchObject({ outcome: "card" });
+    expect(await auto.step({ kind: "permission-rule", tool: "tako_action", input: {} })).toMatchObject({ outcome: "card" });
+    expect(await auto.step({ ...PURCHASE, click: { page: "https://shop.example/checkout", button: "Pay" } })).toMatchObject({ outcome: "card" });
     expect(auto.asked).toEqual([]);
+  });
+
+  it("asks the second AI about every order anew, also one it or the person allowed before", async () => {
+    const auto = onAuto();
+    for (const _ of [1, 2]) expect(await auto.step(PURCHASE)).toEqual({ outcome: "go", secondAiAllowed: true });
+    expect(auto.asked).toHaveLength(2);
+    const stopped = onAuto({ answer: async () => ({ decision: "ask", rule: "Ordering from Acme up to $20" }) }), card = await stopped.step(PURCHASE);
+    expect(card).toMatchObject({ outcome: "card", rule: { ruleOffer: "Ordering from Acme up to $20", stoppedBy: "second-ai" } });
+    if (card.outcome === "card") card.allowed();
+    expect(await stopped.step(PURCHASE)).toMatchObject({ outcome: "card" });
+  });
+
+  it("lets an order go under a Never ask rule, and asks when an Ask first rule or no answer stands in the way", async () => {
+    const rules = { askFirst: ["Anything from Acme"], neverAsk: ["Ordering up to $20"] };
+    expect(await onAuto({ rules, answer: async () => ({ decision: "allow", matchedRule: "Ordering up to $20" }) }).step(PURCHASE)).toEqual({ outcome: "go", underRule: "Ordering up to $20" });
+    expect(await onAuto({ rules, answer: async () => ({ decision: "allow", matchedRule: "Anything from Acme" }) }).step(PURCHASE)).toMatchObject({ outcome: "card", rule: { stoppedBy: "your-rule" } });
+    expect(await onAuto({ answer: () => new Promise(() => {}), limitMs: 5 }).step(PURCHASE)).toMatchObject({ outcome: "card", rule: { stoppedBy: "unchecked" } });
   });
 
   it("lets the same step go again in the turn, on the second AI's or the person's yes, and checks it anew in the next", async () => {

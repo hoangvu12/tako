@@ -297,6 +297,84 @@ it("saves the rule the second AI offers on Always allow, shows it to the next ch
   expect(questions().at(-1)).not.toContain(RULE);
 }, 60_000);
 
+const order = (merchant: string, total: string) => ({ summary: { merchant, items: [{ name: "Kettle", quantity: 1, price: total }], total } });
+
+it("lets an order the second AI allows go with one line and no card, and asks when it never answers clearly", async () => {
+  const turn = await turnOf("auto");
+  secondAi("allow", "You asked for the kettle.");
+  const said = await turn.calls("confirm_purchase", order("Acme", "$40.00"));
+  expect(said.content![0]!.text).toContain("This purchase is confirmed");
+  expect(await turn.cards()).toMatchObject([{ purchase: { merchant: "Acme", total: "$40.00" }, answered: "allow", autoApplied: true, notAskedBecause: "second-ai" }]);
+  writeFileSync(answers, JSON.stringify({ personWords: "Sounds fine to me!" }));
+  const unclear = turn.calls("confirm_purchase", order("Acme", "$41.00")), card = await turn.waiting();
+  expect(card).toMatchObject({ purchase: { total: "$41.00" }, stoppedBy: "unchecked" });
+  await turn.respond(card.requestId, "deny");
+  expect(await unclear).toMatchObject({ isError: true });
+}, 60_000);
+
+it("saves an order's rule on Always allow, gives it to the second AI with the next order, and still asks for what it stops", async () => {
+  const RULE = "Ordering from Acme up to $50", neverAsk = async () => (await api("GET", "/api/config")).permissions.rules.neverAsk;
+  const turn = await turnOf("auto");
+  secondAi("ask", "You did not name a price.", RULE);
+  const first = turn.calls("confirm_purchase", order("Acme", "$40.00")), card = await turn.waiting();
+  expect(card).toMatchObject({ purchase: { merchant: "Acme" }, stoppedBy: "second-ai", ruleOffer: RULE });
+  await turn.respond(card.requestId, "allow", { saveRule: true });
+  expect((await first).content![0]!.text).toContain("The person confirmed this purchase");
+  expect(await neverAsk()).toEqual([RULE]);
+
+  secondAi("allow", "Your rule covers it.", null, RULE);
+  await turn.calls("confirm_purchase", order("Acme", "$45.00"));
+  expect(questions().at(-1)).toContain(RULE);
+  expect(questions().at(-1)).toContain("$45.00");
+  expect((await turn.cards()).at(-1)).toMatchObject({ purchase: { total: "$45.00" }, answered: "allow", underRule: RULE });
+
+  for (const [merchant, total] of [["Other Shop", "$40.00"], ["Acme", "$80.00"]] as const) {
+    secondAi("ask", "Your rule does not cover this.");
+    const stopped = turn.calls("confirm_purchase", order(merchant, total)), asking = await turn.waiting();
+    expect(asking).toMatchObject({ purchase: { merchant, total }, held: expect.stringContaining("Your rule does not cover this.") });
+    await turn.respond(asking.requestId, "deny");
+    expect(await stopped).toMatchObject({ isError: true });
+  }
+
+  await api("POST", `/api/threads/${turn.bot.threadId}/card-rule`, { requestId: card.requestId, save: false });
+  expect(await neverAsk()).toEqual([]);
+  secondAi("allow", "You asked for it.");
+  await turn.calls("confirm_purchase", order("Acme", "$46.00"));
+  expect(questions().at(-1)).not.toContain(RULE);
+}, 60_000);
+
+it("saves the rule of a security setting's card on Always allow, and Undo of the rule leaves the setting changed", async () => {
+  const RULE = "Turning connected apps off for a bot", neverAsk = async () => (await api("GET", "/api/config")).permissions.rules.neverAsk;
+  const turn = await turnOf("auto");
+  await api("PATCH", `/api/bots/${turn.bot.id}`, { composio: true });
+  secondAi("ask", "This changes what the bot may use.", RULE);
+  const changing = turn.calls("tako_action", { action: "bot.set-composio", input: { id: turn.bot.id, composio: false } }), card = await turn.waiting();
+  expect(card).toMatchObject({ settingsChange: { rows: [{ setting: "bot.composio" }] }, stoppedBy: "second-ai", ruleOffer: RULE });
+  await turn.respond(card.requestId, "allow", { saveRule: true });
+  await changing;
+  expect(await neverAsk()).toEqual([RULE]);
+  expect((await turn.cards()).find(({ requestId }) => requestId === card.requestId)).toMatchObject({ answered: "allow", settingsChange: { applied: true }, ruleSaved: { rule: RULE } });
+  await api("POST", `/api/threads/${turn.bot.threadId}/card-rule`, { requestId: card.requestId, save: false });
+  expect(await neverAsk()).toEqual([]);
+  expect(await turn.now()).toMatchObject({ composio: false });
+}, 60_000);
+
+it("asks before an order an Ask first rule covers, with no Always allow, whatever the second AI decides", async () => {
+  const RULE = "Anything that costs money";
+  const turn = await turnOf("auto");
+  await api("PATCH", "/api/config", { permissions: { rules: { askFirst: [RULE], neverAsk: [] } } });
+  try {
+    secondAi("allow", "You asked for it.", "Ordering from Acme", RULE);
+    const buying = turn.calls("confirm_purchase", order("Acme", "$40.00")), card = await turn.waiting();
+    expect(card).toMatchObject({ purchase: { merchant: "Acme" }, stoppedBy: "your-rule", askFirstRule: RULE });
+    expect(card.ruleOffer).toBeUndefined();
+    await turn.respond(card.requestId, "deny");
+    expect(await buying).toMatchObject({ isError: true });
+  } finally {
+    await api("PATCH", "/api/config", { permissions: { rules: { askFirst: [], neverAsk: [] } } });
+  }
+}, 60_000);
+
 it.each([
   { what: "an email", app: "gmail", action: "gmail_send_email", written: (body: string) => ({ receiver: ["anna@example.com"], subject: "Weekly report", body, body_type: "plain_text" }), edits: { to: ["anna@example.com"], subject: "Weekly report", body: "As the person wrote it" } },
   { what: "a message", app: "slack", action: "slack_post_message", written: (text: string) => ({ channel: "team", text }), edits: { text: "As the person wrote it" } },

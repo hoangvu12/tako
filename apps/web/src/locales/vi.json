@@ -3315,7 +3315,6 @@
   "voice.every.noEffect.both": "Không có tác dụng với các dịch vụ đang dùng.",
   "voice.call.refusedModel": "{service} không khởi động được với {model}.",
   "voice.call.changeModel": "Đổi mô hình",
-  "purchase.bought": "Đã mua",
   "purchase.confirmedBar": "Đã xác nhận",
   "purchase.arrivesOn": "Giao: {date}",
   "settings.pane.permissions": "Quyền",

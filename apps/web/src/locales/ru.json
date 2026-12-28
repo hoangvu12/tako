@@ -3661,7 +3661,6 @@
   "voice.every.noEffect.both": "Не действует для используемых сервисов.",
   "voice.call.refusedModel": "{service} не запустился с моделью {model}.",
   "voice.call.changeModel": "Сменить модель",
-  "purchase.bought": "Куплено",
   "purchase.confirmedBar": "Подтверждено",
   "purchase.arrivesOn": "Доставка: {date}",
   "settings.pane.permissions": "Разрешения",

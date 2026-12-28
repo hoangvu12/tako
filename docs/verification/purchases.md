@@ -1,10 +1,13 @@
 # Purchases and email review
 
-A purchase (an order, a booking, a subscription, a payment, money sent) waits on a
-**Confirm purchase** card with its order summary in Auto and Supervised, whether
-the bot buys through a connected app, its browser or a computer: an app call that
-buys is refused until the person confirmed a `confirm_purchase` summary in that
-conversation, which lets one such call through. At Full access nothing asks: the
+A purchase (an order, a booking, a subscription, a payment, money sent) needs a
+confirmed `confirm_purchase` summary in that conversation, whether the bot buys
+through a connected app, its browser or a computer: buying is refused until then,
+and one confirmation lets one buying step through. At Supervised the summary waits
+on a **Confirm purchase** card. On Auto the second AI judges it with what the
+person asked and their rules: allowed, it is confirmed with one line in the chat
+and no card; otherwise, or when it gives no clear answer, the card waits, with
+**Always allow** where it proposes a rule. An Ask first rule always shows the card. At Full access nothing asks: the
 browser and the computer press Pay, an app call that buys runs, and
 `confirm_purchase` confirms at once with no card. A Read-only bot is refused in
 words. In Auto and Supervised an email a bot sends through Gmail, Outlook or a
@@ -48,27 +51,28 @@ shop in a real browser; `TAKO_UI_E2E=1` installs the pinned one when none is the
   committing one is asked about once, and a refused one never reaches the page;
   two purchases in one call are refused, and a press that breaks off uses the yes up.
 - `scripts/testing/browser-shop-ui.e2e.test.ts`: the real server and browser with a
-  stand-in bot and second AI, from a search in a small shop to its payment: one
-  check, one purchase card, one order; and a page of menus, links, sorting and a
+  stand-in bot and second AI, from a search in a small shop to its payment: allowed,
+  one order, one line and no card; stopped, a card whose Always allow lets the next
+  order go under the saved rule; and a page of menus, links, sorting and a
   cookie notice with no check at all. A button named by a part of its words
   (`text=$45.00` for **Pay $45.00**) counts by all of them, a renamed one by its new
   name, and a line break typed into a field for one line goes in as a space.
 - `apps/server/routes/purchases.test.ts`: `confirm_purchase` grants the browser its
-  one step only after the person's tap; Cancel leaves the browser refusing;
-  "buy without asking" stands only on a quote of the person's own latest
-  message, and still posts the card as a record; at Full access it confirms
+  one step only after a yes from the person or, on Auto, the second AI; Cancel leaves the browser refusing;
+  a call that asks to buy without asking still waits; at Full access it confirms
   with no card, at Supervised it waits on the card, and a Read-only bot is
   refused in words.
 - `apps/server/outbound-hold.test.ts`: an app tool that buys is refused, with no card,
-  until the person confirmed an order summary in that conversation, also when
-  the second AI would allow it, and runs at once at Full access; one confirmation (or a recorded "without
-  asking" one) lets exactly one such call through within ten minutes, a
+  until an order summary was confirmed in that conversation, also when
+  the second AI would allow the call itself, and runs at once at Full access; one confirmation
+  lets exactly one such call through within ten minutes, a
   cancelled one none; an email from the person's own mailbox waits on the same
   review card in Auto and Supervised, named by its address, and goes out as edited;
   at Full access an email and a 26th send in a row go out with no card.
 - `apps/web/src/components/organisms/message-cards/ReviewCards.dom.test.ts`: the cards as the composer and the
   transcript draw them, on desktop and phone alike (the phone renders the same
-  chat): the whole order with Cancel and Confirm purchase and no Always allow;
+  chat): the whole order with Cancel and Confirm purchase, and Always allow only
+  when the card brings a rule;
   the email with Edit and Send email carrying the edits; the record once
   answered.
 - `apps/server/computers/step-kind.test.ts`: on a computer, the window titles and
@@ -87,7 +91,7 @@ shop in a real browser; `TAKO_UI_E2E=1` installs the pinned one when none is the
 
 ## In the real renderer
 
-Start `apps/server/testing/fake-apps.ts` from a small script, then launch with
+Start `apps/server/testing/fake-apps.ts` from a small script, then launch at Supervised with
 `TAKO_APP_CATALOG_DIR` set to its `catalogDir` and `FAKE_CLAUDE_MCP_TOOLS_FILE` pointing at a JSON
 list the fake engine calls each turn (`node --experimental-strip-types
 scripts/control-tako.ts ui launch --tool-calls '[]'`). Rewrite the file before

@@ -13,6 +13,7 @@ import type { DecisionRow } from "../decision-log.ts";
 import { flushDecisionLog } from "../decision-log.ts";
 import { HomeOffline } from "../home/vault.ts";
 import { APP_PURCHASE_REFUSAL, createOutboundHold, type OutboundHoldDeps } from "../outbound-hold.ts";
+import { PurchaseGate } from "../purchase-gate.ts";
 import { OutboundRequestService } from "../outbound-requests.ts";
 import { createDecide } from "../permissions/decide.ts";
 import { createReadAndDraft } from "../read-and-draft.ts";
@@ -70,7 +71,7 @@ function world({ bot: given, accounts: connected = EVERY, choices = { defaults: 
     patchMessage: (_thread: string, id: string, patch: object) => { Object.assign(rows.find((row) => row.id === id)!, patch); return null; },
     setTaskActivity: () => null, taskByThread: () => ({ busy: true }),
   };
-  const hold = createOutboundHold({ emailCards: { ask: (email) => { waiting.push(email); return "It waits for the person."; } }, store: store as unknown as OutboundHoldDeps["store"], dataDir, outboundRequests: requests, holdMs: 200, notify: () => {} });
+  const hold = createOutboundHold({ purchases: new PurchaseGate(), emailCards: { ask: (email) => { waiting.push(email); return "It waits for the person."; } }, store: store as unknown as OutboundHoldDeps["store"], dataDir, outboundRequests: requests, holdMs: 200, notify: () => {} });
   const run = { access: "read-and-draft", threadId: "t1", checkKey: "k1" } as RoutineRun;
   const decide = (row: Omit<DecisionRow, "at">) => { decisions.push(row); };
   const fence = createReadAndDraft({
@@ -468,7 +469,7 @@ describe("what waits for the person", () => {
     const { call, hold, state, cards, ran } = world(CHECKED);
     expect(text(await call("shop", "create_payment", { amount: 5 }))).toBe(APP_PURCHASE_REFUSAL);
     expect(cards).toEqual([]);
-    await hold.confirmPurchase({ bot: state.bot, threadId: "t1", summary: { merchant: "Shop", items: [{ name: "Tea", quantity: 1 }], total: "$5" }, mode: "auto", active: () => true });
+    await hold.confirmPurchase({ bot: state.bot, threadId: "t1", browserSession: "s1", summary: { merchant: "Shop", items: [{ name: "Tea", quantity: 1 }], total: "$5" }, mode: "auto", active: () => true, decide: async () => ({ outcome: "go", secondAiAllowed: true }) });
     expect(await call("shop", "create_payment", { amount: 5 })).toMatchObject({ ok: true });
     expect(await call("shop", "create_payment", { amount: 5 })).toMatchObject({ ok: false });
     expect(ran()).toEqual(["shop/create_payment"]);

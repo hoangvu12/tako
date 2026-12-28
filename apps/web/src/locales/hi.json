@@ -2534,7 +2534,6 @@
   "voice.every.noEffect.both": "उपयोग में ली जा रही सेवाओं पर कोई असर नहीं.",
   "voice.call.refusedModel": "{service} {model} के साथ शुरू नहीं हुआ.",
   "voice.call.changeModel": "मॉडल बदलें",
-  "purchase.bought": "खरीदा गया",
   "purchase.confirmedBar": "पुष्टि की गई",
   "purchase.arrivesOn": "पहुँचेगा: {date}",
   "settings.pane.permissions": "अनुमतियाँ",

@@ -179,7 +179,7 @@ export function DraftCard({ pending, threadId, bot, tag, pager }: { pending: Pen
         <button type="button" {...marked("deny")} data-approval-deny="" onClick={() => { decide("deny"); setDraft(null); }} className={cardTertiary()}>{t("emailReview.dontSend")}</button>
         <span className="inline-flex shrink-0">
           <button type="button" {...marked("allow")} data-approval-allow="" disabled={Boolean(draft && !edits)} onClick={() => { decide("allow"); setDraft(null); }} className={cn(cardPrimary(), offer && BESIDE_ARROW)}>
-            {t(email ? "emailReview.send" : messageReview!.post ? "messageReview.post" : "draft.sendMessage")}
+            {t(email ? "emailReview.send" : messageReview!.post ? "messageReview.post" : "chat.send")}
           </button>
           {offer && <WaysToAllow rows={ways} buttonClassName={cardPrimary()} />}
         </span>
@@ -200,13 +200,13 @@ function draftOutcome(card: DraftCardData): { line: string; tone: "done" | "clos
 
 export function DraftRecord({ card, threadId }: { card: DraftCardData; threadId?: string }) {
   const { line, tone } = draftOutcome(card);
-  const { saved, line: savedRule, nextTimeOnPhone, action, below } = useCardRule(card, threadId, tone === "failed" || tone === "closed");
+  const { saved, onPhone, action, below } = useCardRule(card, threadId, tone === "failed" || tone === "closed");
   const sentEmail = Boolean(card.email) && tone === "done" && card.sendResult?.state === "sent" && !card.sendResult.refused?.length;
   const happened = sentEmail ? t("emailReview.sentTo", { to: placeOf(card) }) : `${line} · ${placeOf(card)}`;
   return (
-    <CardSettledRow icon={<AppMark card={card} />} label={saved ? t("permCard.ruleSaved") : appName(card)} summary={saved ?? happened} tone={tone}
+    <CardSettledRow icon={<AppMark card={card} />} label={saved ? t("permCard.ruleSaved") : appName(card)} summary={saved ?? happened} summaryWraps={Boolean(saved)} tone={tone}
       ariaLabel={t(card.email ? "emailReview.recordTitle" : card.messageReview!.post ? "messageReview.postRecordTitle" : "messageReview.recordTitle", { app: appName(card) })}
       title={saved ? happened : sentEmail ? undefined : placeOf(card)} action={action} below={below}
-      detail={<div className="pt-0.5">{notesOf(card, "record")}<div className="pt-3"><DraftText card={card} /><WhatGoesWithIt card={card} />{card.underRule ? <RuleLine title={t("permCard.underRule")} rule={card.underRule} /> : card.autoApplied && tone === "done" && <Unasked words={unaskedWords("sent", card.notAskedBecause)} />}{savedRule}{nextTimeOnPhone}</div></div>} />
+      detail={<div className="pt-0.5">{notesOf(card, "record")}<div className="pt-3"><DraftText card={card} /><WhatGoesWithIt card={card} />{card.underRule ? <RuleLine title={t("permCard.underRule")} rule={card.underRule} /> : card.autoApplied && tone === "done" && <Unasked words={unaskedWords("sent", card.notAskedBecause)} />}{onPhone}</div></div>} />
   );
 }

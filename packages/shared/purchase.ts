@@ -1,6 +1,6 @@
 // Purchases and other money moves (checkout, payment, booking, subscribing, sending money): the order summary a bot
 // shows on the "Confirm purchase" card, and how the harness recognises such a step in an app tool or on a web page.
-// Security: below Full access a purchase waits for the person's tap.
+// Security: on Supervised a purchase waits for the person's tap; on Auto the second AI or the person's own rule may confirm it.
 
 import { cleanedName, wholeWords } from "./words-in-names.ts";
 
@@ -29,10 +29,8 @@ export interface PurchaseSummary {
   kind?: "order" | "booking" | "subscription" | "payment";
 }
 
-/** On a card that holds a purchase. `recorded`: the person said in their own words to go ahead without asking, so the
- * card is the receipt and was never waited on. */
 export interface PurchaseCardField {
-  purchase?: PurchaseSummary & { recorded?: true };
+  purchase?: PurchaseSummary;
 }
 
 const MAX_ITEMS = 30;

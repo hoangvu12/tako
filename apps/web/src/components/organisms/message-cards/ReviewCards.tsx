@@ -5,7 +5,7 @@ import type { OptionCardData } from "@/state/store";
 import type { EmailEdits, EmailReview } from "../../../../../../packages/shared/email-review";
 import type { MessageEdits, MessageReview } from "../../../../../../packages/shared/message-review";
 import type { PurchaseSummary } from "../../../../../../packages/shared/purchase";
-import { useCardRule } from "./AnsweredBar";
+import { RuleLine, useCardRule } from "./AnsweredBar";
 import { AskDetail, CardSettledRow } from "./AskCard";
 
 const ADDRESS = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/u;
@@ -137,27 +137,28 @@ const OUTCOME_MARK = {
 
 export function ReviewRecord({ card, threadId }: { card: OptionCardData; threadId?: string }) {
   const outcome = reviewOutcome(card);
-  const { saved, line: savedRule, nextTimeOnPhone, action, below } = useCardRule(card, threadId, outcome.mark === "not-done" || outcome.mark === "warning");
+  const { saved, onPhone, action, below } = useCardRule(card, threadId, outcome.mark === "not-done" || outcome.mark === "warning");
   const title = t("emailReview.recordTitle", { app: appOf(card) });
   return (
-    <CardSettledRow key={outcome.mark} icon={<Mail size={13} />} label={saved ? t("permCard.ruleSaved") : appOf(card)} summary={saved ?? outcome.line} ariaLabel={title}
+    <CardSettledRow key={outcome.mark} icon={<Mail size={13} />} label={saved ? t("permCard.ruleSaved") : appOf(card)} summary={saved ?? outcome.line} summaryWraps={Boolean(saved)} ariaLabel={title}
       tone={outcome.mark === "done" ? "done" : outcome.mark === "waiting" ? "expired" : outcome.mark === "not-done" ? "closed" : "failed"}
-      title={saved ? outcome.line : title} action={action} below={below} detail={<div className="pt-2"><AskDetail text={card.subtitle} />{savedRule}{nextTimeOnPhone}</div>} />
+      title={saved ? outcome.line : title} action={action} below={below} detail={<div className="pt-2"><AskDetail text={card.subtitle} />{onPhone}</div>} />
   );
 }
 
 const ORDER_ROW = "flex min-h-[34px] items-center justify-between gap-3 py-1.5";
 const ORDER_FACT = "flex items-start gap-2 text-[13px] leading-[18px]";
 
-export function PurchaseRecord({ card }: { card: OptionCardData }) {
+export function PurchaseRecord({ card, threadId }: { card: OptionCardData; threadId?: string }) {
   const purchase = card.purchase!;
-  const bought = purchase.recorded === true, agreed = bought || (card.answered === "allow" && !card.expired);
+  const agreed = card.answered === "allow" && !card.expired;
+  const { saved, onPhone, action, below } = useCardRule(card, threadId, !agreed && !card.expired);
   const ranOut = card.answered === "unavailable" || card.expired === true;
   const notBought = t(ranOut ? "purchase.expired" : "purchase.cancelled");
   const title = t("purchase.recordTitle", { merchant: purchase.merchant });
   return (
-    <CardSettledRow icon={<Store size={13} />} label={<bdi dir="auto">{purchase.merchant}</bdi>} tone={agreed ? "done" : ranOut ? "expired" : "closed"} ariaLabel={title}
-      summary={agreed ? `${t(bought ? "purchase.bought" : "purchase.confirmedBar")} · ${purchase.total}` : notBought} title={title}
+    <CardSettledRow icon={<Store size={13} />} label={saved ? t("permCard.ruleSaved") : <bdi dir="auto">{purchase.merchant}</bdi>} tone={agreed ? "done" : ranOut ? "expired" : "closed"} ariaLabel={title}
+      summary={saved ?? (agreed ? `${t("purchase.confirmedBar")} · ${purchase.total}` : notBought)} summaryWraps={Boolean(saved)} title={title} action={action} below={below}
       detail={(
         <div data-purchase-summary="" className="space-y-3 pt-2">
           <div className="rounded-[14px] bg-(--card-code-fill) px-3.5 py-1.5 text-[14px] leading-5 text-ink">
@@ -179,10 +180,13 @@ export function PurchaseRecord({ card }: { card: OptionCardData }) {
               {purchase.delivery && <p dir="auto" className={ORDER_FACT}><Clock size={14} aria-hidden="true" className="mt-0.5 shrink-0" />{t("purchase.arrivesOn", { date: purchase.delivery })}</p>}
             </div>
           )}
-          <p className="flex items-center gap-1.5 pt-[3px] text-[13px] leading-[18px]">
-            {OUTCOME_MARK[agreed ? "done" : "not-done"]}
-            <span className="min-w-0 break-words">{agreed ? t(bought ? "purchase.recorded" : "purchase.confirmed") : notBought}</span>
-          </p>
+          {card.underRule ? <RuleLine title={t("permCard.underRule")} rule={card.underRule} /> : (
+            <p className="flex items-center gap-1.5 pt-[3px] text-[13px] leading-[18px]">
+              {OUTCOME_MARK[agreed ? "done" : "not-done"]}
+              <span className="min-w-0 break-words">{agreed ? t(card.autoApplied ? "purchase.notAsked" : "purchase.confirmed") : notBought}</span>
+            </p>
+          )}
+          {onPhone}
         </div>
       )} />
   );

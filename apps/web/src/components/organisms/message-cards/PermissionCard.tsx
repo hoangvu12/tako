@@ -26,6 +26,15 @@ export function PausedByRule({ rule }: { rule: string }) {
   );
 }
 
+export function WhyStopped({ why, className }: { why: string; className?: string }) {
+  return (
+    <p data-permission-why="" className={cn("flex items-start gap-2 text-[14px] leading-5 text-ink", className)}>
+      <TriangleAlert size={14} fill="currentColor" aria-hidden="true" className="mt-[3px] shrink-0 text-warning" />
+      <span dir="auto" className="max-h-[100px] min-w-0 overflow-y-auto break-words">{why}</span>
+    </p>
+  );
+}
+
 export function WaitsUntil({ at }: { at: number }) {
   return (
     <span data-waits-until="" className="flex items-center gap-1.5 text-[13px] leading-[18px] text-ink-secondary">
@@ -80,12 +89,7 @@ export function PermissionCardPanel({ pending, name, pager, actions }: { pending
           </p>
         )}
         {command && <AskDetail text={command} mono label={t("approval.aria.reviewDetails")} />}
-        {why && (
-          <p data-permission-why="" className="mt-2.5 flex items-start gap-2 text-[14px] leading-5 text-ink">
-            <TriangleAlert size={14} fill="currentColor" aria-hidden="true" className="mt-[3px] shrink-0 text-warning" />
-            <span dir="auto" className="max-h-[100px] min-w-0 overflow-y-auto break-words">{why}</span>
-          </p>
-        )}
+        {why && <WhyStopped why={why} className="mt-2.5" />}
         {bar.detail && !command && (
           <button type="button" aria-expanded={open} aria-controls={detailsId} onClick={() => setOpen((value) => !value)}
             className="-ms-1.5 mt-2 inline-flex min-h-6 items-center gap-1 rounded-full px-1.5 text-[13px] leading-[18px] text-ink-secondary hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus pointer-coarse:min-h-9">

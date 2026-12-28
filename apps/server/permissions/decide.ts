@@ -67,7 +67,7 @@ const DECLINED_STEP = "Tako did not do this: the person already said no to this 
 
 const STOPPED_STEP = "Tako did not do this: the turn was stopped.";
 export const UNATTENDED_CARD_WAIT_MS = 30 * 60_000;
-const PRESSES: ReadonlySet<ActionKind> = new Set<ActionKind>(["browser-commit", "computer-commit"]);
+const CHECKED_EVERY_TIME: ReadonlySet<ActionKind> = new Set<ActionKind>(["browser-commit", "computer-commit", "message", "buy"]);
 
 const placeOf = ({ target, account, identity, click }: Step) => ({ target, account, identity, click });
 const keyOf = (step: Step) => sendKey([{ slug: step.tool, arguments: { input: step.input, ...placeOf(step) } }]);
@@ -100,7 +100,7 @@ export function createDecide(deps: DecideDeps) {
       deps.log({ threadId, botId: bot.id, botName: bot.name, tool: step.tool, decision, source: "second-ai", rule, ...step.asked, ...(why ? { why } : {}) });
     const around = deps.around({ mode, ...turn });
     const waits = around.startedBy === "person" || cardWaitMs === null ? {} : { waitsUntil: (deps.now ?? Date.now)() + Math.min(cardWaitMs, UNATTENDED_CARD_WAIT_MS) };
-    const card = (held?: string, rule?: StoppedRule): StepCard => ({ outcome: "card", ...(held ? { held } : {}), ...(rule || waits.waitsUntil ? { rule: { ...rule, ...waits } } : {}), send: { key }, allowed: () => { if (!PRESSES.has(step.kind)) allowed.add(sameStep); } });
+    const card = (held?: string, rule?: StoppedRule): StepCard => ({ outcome: "card", ...(held ? { held } : {}), ...(rule || waits.waitsUntil ? { rule: { ...rule, ...waits } } : {}), send: { key }, allowed: () => { if (!CHECKED_EVERY_TIME.has(step.kind)) allowed.add(sameStep); } });
     const refuse = (rule: string, text: string): StepDecision => {
       log("auto-denied", rule);
       return { outcome: "refused", text };
@@ -110,9 +110,9 @@ export function createDecide(deps: DecideDeps) {
     const before = decline();
     if (before === "refused-until-person-writes") return refuse("declined-before", DECLINED_STEP);
     if (before === "needs-new-card") return card(serverLine(deps.language(threadId), "server.approval.saidNo"));
-    const drafted = step.kind === "message";
-    if ((asks !== "checked" && !drafted) || mode !== "auto") return card();
-    if (!drafted && allowed.has(sameStep)) return { outcome: "go" };
+    const drafted = step.kind === "message", orderToConfirm = step.kind === "buy" && !step.click;
+    if ((asks !== "checked" && !drafted && !orderToConfirm) || mode !== "auto") return card();
+    if (allowed.has(sameStep)) return { outcome: "go" };
 
     const rules = deps.rules(), spoken = deps.language(threadId);
     const result = await checkStep(deps.reviewer(bot.id), {
@@ -126,7 +126,7 @@ export function createDecide(deps: DecideDeps) {
     if (now !== mode && stricterMode(now, mode) === now) return decide({ ...turn, mode: now, live, cardWaitMs }, step);
     if (decline() === "refused-until-person-writes") return refuse("declined-before", DECLINED_STEP);
     if (result.outcome === "allow") {
-      if (!PRESSES.has(step.kind) && !drafted) allowed.add(sameStep);
+      if (!CHECKED_EVERY_TIME.has(step.kind)) allowed.add(sameStep);
       log("auto-approved", result.underRule ? "never-ask-rule" : "allowed", result.underRule ?? result.why);
       return { outcome: "go", ...(result.underRule ? { underRule: result.underRule } : { secondAiAllowed: true }) };
     }

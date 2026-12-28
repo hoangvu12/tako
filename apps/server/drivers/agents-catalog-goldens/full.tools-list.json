@@ -1256,7 +1256,7 @@
     },
     {
       "name": "confirm_purchase",
-      "description": "Required before any purchase's final step, in a browser, an app or an API (Place order, Buy now, Pay, Book, Subscribe, sending money): shows them the order summary and waits for their tap (in a browser it blocks that step until they confirm). Money as shown; payment masked to its last four. Confirmed: take the step once. Cancelled: do not buy; that cancel is final for this purchase. Not for a free calendar invite.",
+      "description": "Required before any purchase's final step, in a browser, an app or an API (Place order, Buy now, Pay, Book, Subscribe, sending money): confirms at once if already allowed, else waits for their tap on an order card (a browser step is blocked until then). Money as shown; payment masked to its last four. Confirmed: take the step once. Cancelled: do not buy; that is final. Not for a free calendar invite.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,

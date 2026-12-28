@@ -18,20 +18,26 @@ export function useUndo(threadId: string | undefined, requestId: string | undefi
   return { undo, undoing, error };
 }
 
+const WORDS = {
+  change: { undo: "automations.card.undo", undone: "approval.applied.undone" },
+  rule: { undo: "permCard.undoRule", undone: "permCard.ruleRemoved" },
+} as const;
+
 const PLACE = "col-start-1 row-start-1 inline-flex min-h-6 items-center justify-center rounded-full px-2 whitespace-nowrap";
 
-export function UndoSlot({ undone, undoing, onUndo, at = "start", className }: { undone: boolean; undoing: boolean; onUndo?: () => void; at?: "start" | "end"; className?: string }) {
+export function UndoSlot({ undone, undoing, onUndo, at = "start", takesBack = "change", className }: { undone: boolean; undoing: boolean; onUndo?: () => void; at?: "start" | "end"; takesBack?: keyof typeof WORDS; className?: string }) {
   if (!undone && !onUndo) return null;
+  const words = WORDS[takesBack];
   const side = at === "end" ? "justify-self-end" : "justify-self-start";
   return (
     <span data-undo-slot="" className={cn("inline-grid shrink-0 text-ink-secondary", className)}>
-      <span aria-hidden="true" className={cn(PLACE, "invisible")}>{t("automations.card.undo")}</span>
-      <span aria-hidden="true" className={cn(PLACE, "invisible")}>{t("approval.applied.undone")}</span>
+      <span aria-hidden="true" className={cn(PLACE, "invisible")}>{t(words.undo)}</span>
+      <span aria-hidden="true" className={cn(PLACE, "invisible")}>{t(words.undone)}</span>
       {undone
-        ? <span className={cn(PLACE, side, "text-ink-tertiary")}>{t("approval.applied.undone")}</span>
+        ? <span className={cn(PLACE, side, "text-ink-tertiary")}>{t(words.undone)}</span>
         : <button type="button" onClick={onUndo} disabled={undoing}
             className={cn(PLACE, side, "cursor-pointer transition-[background-color,color] duration-[120ms] ease-out hover:bg-menu-hover hover:text-ink active:bg-menu-active focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-focus disabled:opacity-60 motion-reduce:transition-none")}>
-            {t(undoing ? "automations.card.undoing" : "automations.card.undo")}
+            {t(undoing ? "automations.card.undoing" : words.undo)}
           </button>}
     </span>
   );

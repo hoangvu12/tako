@@ -9,19 +9,13 @@ import { READ_ONLY_STEP } from "../ask-first.ts";
 import { flushDecisionLog } from "../decision-log.ts";
 import { createOutboundHold } from "../outbound-hold.ts";
 import { OutboundRequestService } from "../outbound-requests.ts";
+import type { StepDecision } from "../permissions/decide.ts";
 import { purchaseGate } from "../purchase-gate.ts";
 import { CONFIRM_PURCHASE_PATH, createPurchaseRoutes } from "./purchases.ts";
 
-const summary = { merchant: "Acme", items: [{ name: "Kettle", quantity: 1 }], total: "$45.00" };
+const asksThem = async (): Promise<StepDecision> => ({ outcome: "card", send: { key: "order" }, allowed: () => {} });
 
-function call(body: unknown, answer: Promise<{ ok: true; approved: true } | { ok: false; text: string }> = Promise.resolve({ ok: true, approved: true })) {
-  const confirmPurchase = vi.fn(() => answer);
-  const route = createPurchaseRoutes({ hold: { confirmPurchase }, bot: () => ({ id: "b1", name: "Scout", color: "green" }) as never, mode: () => "auto" });
-  const sent: Array<{ status: number; body: Record<string, unknown> }> = [];
-  const json = ((_res: ServerResponse, status: number, payload: Record<string, unknown>) => { sent.push({ status, body: payload }); }) as never;
-  const done = route({ method: "POST", path: CONFIRM_PURCHASE_PATH, res: {} as ServerResponse, json, botId: "b1", threadId: "t1", readBody: async () => body, browserSession: "route-s1" });
-  return { done, sent, confirmPurchase };
-}
+const summary = { merchant: "Acme", items: [{ name: "Kettle", quantity: 1 }], total: "$45.00" };
 
 const folders: string[] = [];
 afterEach(async () => {
@@ -31,7 +25,7 @@ afterEach(async () => {
   }
 });
 
-function ask(mode: TurnMode) {
+function ask(mode: TurnMode, body: unknown = { summary }) {
   const dataDir = mkdtempSync(join(tmpdir(), "purchase-route-"));
   folders.push(dataDir);
   const cards: Array<{ title?: string; requestId?: string }> = [];
@@ -40,12 +34,12 @@ function ask(mode: TurnMode) {
     messagesFor: () => [], patchMessage: () => null, setTaskActivity: () => null, taskByThread: () => ({ busy: true }),
   };
   const outboundRequests = new OutboundRequestService();
-  const hold = createOutboundHold({ emailCards: { ask: () => "" }, store: store as never, dataDir, outboundRequests, holdMs: 1_000, notify: () => {} });
-  const route = createPurchaseRoutes({ hold, bot: () => ({ id: "b1", name: "Scout", color: "green" }) as never, mode: () => mode });
+  const hold = createOutboundHold({ purchases: purchaseGate, emailCards: { ask: () => "" }, store: store as never, dataDir, outboundRequests, holdMs: 1_000, notify: () => {} });
+  const route = createPurchaseRoutes({ hold, bot: () => ({ id: "b1", name: "Scout", color: "green" }) as never, mode: () => mode, decide: asksThem });
   const sent: Array<{ status: number; body: Record<string, unknown> }> = [];
   const json = ((_res: ServerResponse, status: number, payload: Record<string, unknown>) => { sent.push({ status, body: payload }); }) as never;
-  const done = route({ method: "POST", path: CONFIRM_PURCHASE_PATH, res: {} as ServerResponse, json, botId: "b1", threadId: "t1", readBody: async () => ({ summary }), browserSession: "route-s2" });
-  return { done, sent, cards, allow: () => outboundRequests.resolve({ threadId: "t1", requestId: cards[0]!.requestId!, behavior: "allow" }) };
+  const done = route({ method: "POST", path: CONFIRM_PURCHASE_PATH, res: {} as ServerResponse, json, botId: "b1", threadId: "t1", readBody: async () => body, browserSession: "route-s2" });
+  return { done, sent, cards, answer: (behavior: "allow" | "deny") => outboundRequests.resolve({ threadId: "t1", requestId: cards[0]!.requestId!, behavior }) };
 }
 
 describe("confirm_purchase in each mode", () => {
@@ -58,12 +52,12 @@ describe("confirm_purchase in each mode", () => {
   });
 
   it("waits on the person's card at Supervised", async () => {
-    const { done, sent, cards, allow } = ask("supervised");
+    const { done, sent, cards, answer } = ask("supervised");
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(sent).toEqual([]);
     expect(cards).toMatchObject([{ title: "Confirm purchase" }]);
     expect(purchaseGate.confirmed("route-s2")).toBe(false);
-    allow();
+    answer("allow");
     await done;
     expect(sent).toEqual([{ status: 200, body: { text: expect.stringMatching(/^The person confirmed this purchase/) } }]);
     expect(purchaseGate.spend("route-s2")).toBe(true);
@@ -79,38 +73,28 @@ describe("confirm_purchase in each mode", () => {
 });
 
 describe("confirm_purchase", () => {
-  it("lets the browser take the purchase's last step once the person confirmed", async () => {
-    expect(purchaseGate.spend("route-s1")).toBe(false);
-    const { done, sent, confirmPurchase } = call({ summary });
-    await done;
-    expect(confirmPurchase).toHaveBeenCalledWith(expect.objectContaining({ summary: expect.objectContaining({ merchant: "Acme" }) }));
-    expect(sent).toEqual([{ status: 200, body: { text: expect.stringMatching(/confirmed/) } }]);
-    expect(purchaseGate.spend("route-s1")).toBe(true);
-  });
-
   it("a Cancel gives the browser nothing", async () => {
-    const { done, sent } = call({ summary }, Promise.resolve({ ok: false, text: "Tako did not buy this: the user declined." }));
+    const { done, sent, cards, answer } = ask("supervised");
+    await vi.waitFor(() => expect(cards).toHaveLength(1));
+    answer("deny");
     await done;
     expect(sent[0]).toMatchObject({ status: 409 });
-    expect(purchaseGate.spend("route-s1")).toBe(false);
+    expect(purchaseGate.spend("route-s2")).toBe(false);
   });
 
   it("still waits for the person's tap when the call asks to buy without asking", async () => {
-    let tap: (answer: { ok: true; approved: true }) => void = () => {};
-    const { done, sent } = call({ summary, without_asking: true, quote: "just buy it, no need to ask me first" }, new Promise((resolve) => { tap = resolve; }));
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    const { done, sent, cards, answer } = ask("supervised", { summary, without_asking: true, quote: "just buy it, no need to ask me first" });
+    await vi.waitFor(() => expect(cards).toHaveLength(1));
     expect(sent).toEqual([]);
-    expect(purchaseGate.spend("route-s1")).toBe(false);
-    tap({ ok: true, approved: true });
+    expect(purchaseGate.spend("route-s2")).toBe(false);
+    answer("deny");
     await done;
-    expect(sent).toEqual([{ status: 200, body: { text: expect.stringMatching(/confirmed/) } }]);
-    expect(purchaseGate.spend("route-s1")).toBe(true);
   });
 
-  it("refuses a summary without a total", async () => {
-    const { done, sent, confirmPurchase } = call({ summary: { merchant: "Acme", items: [{ name: "Kettle", quantity: 1 }] } });
+  it("refuses a summary without a total, with no card", async () => {
+    const { done, sent, cards } = ask("supervised", { summary: { merchant: "Acme", items: [{ name: "Kettle", quantity: 1 }] } });
     await done;
     expect(sent[0]).toMatchObject({ status: 400, body: { error: expect.stringMatching(/total/) } });
-    expect(confirmPurchase).not.toHaveBeenCalled();
+    expect(cards).toEqual([]);
   });
 });

@@ -260,12 +260,12 @@ const RAW_SCENARIOS: GalleryScenario[] = [
   },
   {
     id: "shopping-records",
-    title: "A confirmed purchase, one bought without asking as the person said, and a sent email, kept as records",
+    title: "A confirmed purchase, one the second AI allowed without asking, and a sent email, kept as records",
     messages: () => [
       row("options", { card: { title: "Confirm purchase", subtitle: "", options: ["Confirm purchase", "Cancel"], requestId: "gallery-p1", tool: "confirm_purchase", purchase: PURCHASE, answered: "allow" } }),
       bot("Ordered. Your kettle arrives Friday, order #A-10422."),
       user("Reorder the descaling tablets, no need to ask me."),
-      row("options", { card: { title: "Purchase", subtitle: "", options: [], requestId: "gallery-p2", tool: "confirm_purchase", purchase: { ...PURCHASE, items: [PURCHASE.items[1]!], total: "$19.99", recorded: true }, answered: "allow" } }),
+      row("options", { card: { title: "Purchase", subtitle: "", options: [], requestId: "gallery-p2", tool: "confirm_purchase", purchase: { ...PURCHASE, items: [PURCHASE.items[1]!], total: "$19.99" }, answered: "allow", autoApplied: true, notAskedBecause: "second-ai" } }),
       row("options", { card: { title: "Send this email?", subtitle: "", options: [], requestId: "gallery-e1", tool: "GMAIL_SEND_EMAIL", email: EMAIL, answered: "allow" } }),
       bot("Sent to Sam."),
     ],

@@ -104,10 +104,11 @@ export function CardSourceIcon({ children }: { children: ReactNode }) {
   );
 }
 
-export function CardSettledRow({ icon, label, summary, tone = "done", title, detail, action, below, ariaLabel }: {
+export function CardSettledRow({ icon, label, summary, summaryWraps = false, tone = "done", title, detail, action, below, ariaLabel }: {
   icon: ReactNode;
   label: ReactNode;
   summary: ReactNode;
+  summaryWraps?: boolean;
   tone?: AskSettledTone | "failed";
   title?: ReactNode;
   detail?: ReactNode;
@@ -120,8 +121,10 @@ export function CardSettledRow({ icon, label, summary, tone = "done", title, det
   const row = (
     <>
       <CardSourceIcon>{icon}</CardSourceIcon>
-      <span className="shrink-0 font-medium text-ink">{label}</span>
-      <span dir="auto" aria-live="polite" data-settled-summary="" className={cn("min-w-0 truncate", tone === "failed" ? "text-danger" : "text-ink-tertiary")}>{summary}</span>
+      <span className={cn("flex min-w-0 gap-x-2", summaryWraps && "max-sm:flex-col")}>
+        <span className={cn("font-medium text-ink", summaryWraps ? "sm:shrink-0" : "shrink-0")}>{label}</span>
+        <span dir="auto" aria-live="polite" data-settled-summary="" className={cn("min-w-0", summaryWraps ? "break-words" : "truncate", tone === "failed" ? "text-danger" : summaryWraps ? "text-ink-secondary" : "text-ink-tertiary")}>{summary}</span>
+      </span>
     </>
   );
   const rowClass = "flex min-h-[52px] min-w-0 flex-1 items-center gap-2 px-4 py-3.5 text-start text-[13px] leading-[18px]";

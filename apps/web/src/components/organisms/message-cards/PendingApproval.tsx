@@ -1,6 +1,6 @@
 import { Fragment, memo, useState, type ReactNode } from "react";
 import { lowerFirst, upperFirst } from "@/lib/lower-first";
-import { ChevronDown, Send, ShieldCheck, TriangleAlert } from "@/icons";
+import { ChevronDown, Send, ShieldCheck } from "@/icons";
 import { useStore, type Bot, type Message } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { t, tFromServer } from "@/lib/i18n";
@@ -24,7 +24,7 @@ import { EmailProblemLine, PurchaseSummaryView } from "./ReviewCards";
 import { isDraftCard } from "./DraftCard";
 import { ScriptCard } from "./ScriptCard";
 import { RuleOnOpenCard } from "./AnsweredBar";
-import { BESIDE_ARROW, PermissionCardActions, PermissionCardPanel, useRuleOffer, WaysToAllow } from "./PermissionCard";
+import { BESIDE_ARROW, PermissionCardActions, PermissionCardPanel, useRuleOffer, WaysToAllow, WhyStopped } from "./PermissionCard";
 import { isStepCard, pickAlways } from "@/lib/permission-card";
 
 interface ApprovalLabels {
@@ -164,7 +164,7 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
   const settings = pending.message.card?.settingsChange;
   const waits = waitsAsEmail(pending.message.card), problem = pending.message.card?.emailProblem;
   const buys = Boolean(purchase || waits || pending.message.card?.outboundRequest?.purchase);
-  const heldNote = buys ? undefined : outbound?.opaque && pending.heldCode === "approval.held.outbound"
+  const heldNote = buys && !(purchase && pending.message.card?.stoppedBy) ? undefined : outbound?.opaque && pending.heldCode === "approval.held.outbound"
     ? t("approval.outbound.directNote")
     : tFromServer(pending.heldCode, pending.held);
   const { line: asked, summary, inline, detail } = approvalWords(pending, botName ?? asker?.name);
@@ -225,12 +225,7 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
               <Send size={13} aria-hidden="true" className="shrink-0" />
               <span title={heldNote}>{t("approval.compact.maySend")}</span>
             </p>
-          ) : (
-            <p className="flex items-start gap-1.5 text-[13px] leading-[18px] text-warning">
-              <TriangleAlert size={13} aria-hidden="true" className="mt-0.5 shrink-0" />
-              <span className="max-h-[90px] min-w-0 overflow-y-auto break-words">{heldNote}</span>
-            </p>
-          ))}
+          ) : <WhyStopped why={heldNote} />)}
           <div id={detailsId} hidden={!open} className="space-y-2">
             {hidden && (
               <pre tabIndex={0} aria-label={t("approval.aria.reviewDetails")}
@@ -278,7 +273,6 @@ export function PendingApprovalActions({
   const waits = waitsAsEmail(pending.message.card), list = pending.message.card?.scriptList ? pending.message.card : undefined;
   const computer = pending.message.card?.computer;
   const byRule = useRuleOffer(pending.message.card!, pending.requestId);
-  const ways = waits ? byRule.ways : [], savesRule = waits && byRule.always;
   const decide = (behavior: "allow" | "deny", always = false) => {
     pickAlways(pending.requestId, false);
     dispatch({
@@ -289,7 +283,7 @@ export function PendingApprovalActions({
       message: behavior === "deny" ? "Denied by the user." : undefined,
       always: always && (pending.allowSession || pending.allowTask || computer) ? true : undefined,
       ...(waits ? { revision: pending.message.card?.revision } : {}),
-      ...(behavior === "allow" && savesRule ? { saveRule: true } : {}),
+      ...(behavior === "allow" && byRule.always ? { saveRule: true } : {}),
       onError: (_, showBanner) => answerFailed({ botId: bot?.id, threadId, messageId: pending.message.id }, showBanner),
     });
   };
@@ -324,7 +318,7 @@ export function PendingApprovalActions({
   );
   return (
     <Fragment key={pending.requestId}>
-      {waits && <RuleOnOpenCard card={pending.message.card!} requestId={pending.requestId} threadId={threadId} className="w-full basis-full" />}
+      <RuleOnOpenCard card={pending.message.card!} requestId={pending.requestId} threadId={threadId} className="w-full basis-full" />
       {!computer && alwaysButton}
       <span data-approval-column={computer ? "" : undefined} className="flex flex-wrap items-center justify-end gap-2">
         <button
@@ -343,13 +337,13 @@ export function PendingApprovalActions({
             data-approval-allow=""
             type="button"
             onClick={() => decide("allow")}
-            className={cn(allow, allowAll || ways.length > 0 ? BESIDE_ARROW : arrowSpace === "inside" && "pe-[34px] pointer-coarse:pe-[52px]")}
+            className={cn(allow, allowAll || byRule.offer ? BESIDE_ARROW : arrowSpace === "inside" && "pe-[34px] pointer-coarse:pe-[52px]")}
           >
             {list ? list.options[0] : titled ? pending.message.card?.options[0] : purchase ? t("purchase.confirm") : waits ? t("emailReview.send") : isRoutineRequest || isProfileRequest
                 ? t("approval.action.confirm")
                 : t(allowLabel(pending.message.card))}
           </button>
-          {ways.length > 0 ? <WaysToAllow rows={ways} /> : allowAll && <AllowAllMenu {...allowAll} />}
+          {byRule.offer ? <WaysToAllow rows={byRule.ways} /> : allowAll && <AllowAllMenu {...allowAll} />}
         </span>
       </span>
     </Fragment>

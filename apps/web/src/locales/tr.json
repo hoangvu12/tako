@@ -3315,7 +3315,6 @@
   "voice.every.noEffect.both": "Kullanılan hizmetlerde etkisi yok.",
   "voice.call.refusedModel": "{service}, {model} ile başlamadı.",
   "voice.call.changeModel": "Modeli değiştir",
-  "purchase.bought": "Satın alındı",
   "purchase.confirmedBar": "Onaylandı",
   "purchase.arrivesOn": "Teslim: {date}",
   "settings.pane.permissions": "İzinler",

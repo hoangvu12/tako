@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { buysWithApp, type AppCall } from "../../packages/shared/app-calls.ts";
 import { DECLINED_BEFORE, sendDecline, sendKey, type SendDecline } from "../../packages/shared/declined-sends.ts";
 
@@ -21,7 +23,7 @@ import type { OutboundRequestService } from "./outbound-requests.ts";
 import { outboundCard } from "./outbound-requests.ts";
 import type { BotRecord, Store } from "./store.ts";
 import { turnWaitedOnPerson } from "./waiting-on-person.ts";
-import { PURCHASE_PASS_MS } from "./purchase-gate.ts";
+import type { PurchaseGate } from "./purchase-gate.ts";
 import type { NotAskedBecause } from "../../packages/shared/permission-rules.ts";
 
 export const OUTBOUND_HOLD_MS = Number(process.env.TAKO_OUTBOUND_HOLD_MS) || 9 * 60_000;
@@ -29,6 +31,7 @@ export const OUTBOUND_HOLD_MS = Number(process.env.TAKO_OUTBOUND_HOLD_MS) || 9 *
 export type OutboundHoldBot = Pick<BotRecord, "id" | "name" | "color" | "avatarUrl" | "notifications">;
 
 export interface OutboundHoldDeps {
+  purchases: PurchaseGate;
   store: Pick<Store, "appendMessage" | "bot" | "messagesFor" | "patchMessage" | "setTaskActivity" | "taskByThread">;
   dataDir: string;
   outboundRequests: OutboundRequestService;
@@ -57,9 +60,9 @@ const POST_OPTIONS = ["Post", "Don't send"];
 const SEND_TITLE = "Send on your behalf?";
 export const QUEUED = JSON.stringify({ queued: true });
 const QUEUED_SEND = { ok: false, waits: true, text: QUEUED } as const;
-const TURN_ENDED = "Tako did not send this: the work that asked for it had already ended.";
+const TURN_ENDED = "Tako did not do this: the work that asked for it had already ended.";
 export const EMAIL_ALONE = "Tako did not run this call: an email goes out in a call of its own, so the person can read each one. Send each email in its own call, and make the other calls separately.";
-export const APP_PURCHASE_REFUSAL = "Tako did not do this: it buys, books, subscribes or pays, which needs the person's confirmation first. Call confirm_purchase with the order summary (items and quantities, total with shipping, masked payment method, delivery address, expected delivery; a total of Free when nothing is paid). It shows the person a card and waits for their tap; once they confirm, make this call again, once. If they cancel, do not buy.";
+export const APP_PURCHASE_REFUSAL = "Tako did not do this: it buys, books, subscribes or pays, which has to be confirmed first. Call confirm_purchase with the order summary (items and quantities, total with shipping, masked payment method, delivery address, expected delivery; a total of Free when nothing is paid). It confirms at once when the person already allowed this purchase, else it shows them a card and waits for their tap; once it is confirmed, make this call again, once. If they cancel, do not buy.";
 
 type Sending = { kind: "purchase" } | { kind: "email"; review: EmailReview | null } | { kind: "email-with-other-calls" } | { kind: "message"; message: MessageReview } | { kind: "send" };
 
@@ -94,14 +97,13 @@ export interface OutboundHold {
     emailDetails?: () => Promise<EmailCardDetails>;
     appAction?: () => Promise<OptionCardData["appAction"]> }): Promise<OutboundHoldAnswer>;
   showSendResult(threadId: string, cardId: string | undefined, result: SendResult): void;
-  confirmPurchase(input: { bot: OutboundHoldBot; threadId: string; summary: PurchaseSummary; mode: TurnMode; active: () => boolean }): Promise<OutboundHoldAnswer>;
+  confirmPurchase(input: { bot: OutboundHoldBot; threadId: string; browserSession: string; summary: PurchaseSummary; mode: TurnMode; active: () => boolean; decide(): Promise<StepDecision> }): Promise<OutboundHoldAnswer>;
 }
 
 export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
-  const { store, outboundRequests, notify } = deps;
+  const { store, outboundRequests, notify, purchases } = deps;
   const DATA_DIR = deps.dataDir;
   const { holdMs } = deps;
-  const purchasePasses = new Map<string, number>();
 
   function patchCard(threadId: string, messageId: string, patch: Partial<OptionCardData>): void {
     const card = store.messagesFor(threadId).find((message) => message.id === messageId)?.card;
@@ -173,9 +175,8 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
       }
       if (mode === "full") return { ok: true, notAskedBecause: "full-access" };
       if (ask.kind === "purchase") {
-        const until = purchasePasses.get(threadId);
-        purchasePasses.delete(threadId);
-        const confirmed = until !== undefined && until > Date.now();
+        const confirmed = purchases.spend(threadId);
+        purchases.stepEnded(threadId, true);
         appendDecision(DATA_DIR, { threadId, botId: currentSender.id, botName: currentSender.name, tool: outboundTool,
           decision: confirmed ? "auto-approved" : "auto-denied", source: "outbound", rule: confirmed ? "purchase-confirmed" : "purchase-needs-summary" });
         return confirmed ? { ok: true } : refuseOutbound(APP_PURCHASE_REFUSAL);
@@ -228,19 +229,26 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
     showSendResult(threadId, cardId, result) {
       if (cardId) patchCard(threadId, cardId, { sendResult: result });
     },
-    async confirmPurchase({ bot, threadId, summary, mode, active }) {
+    async confirmPurchase({ bot, threadId, browserSession, summary, mode, active, decide }) {
       if (mode === "read-only") return { ok: false, text: READ_ONLY_STEP };
       if (mode === "full") {
-        purchasePasses.set(threadId, Date.now() + PURCHASE_PASS_MS);
+        purchases.grant(threadId, browserSession);
         return { ok: true };
       }
+      const decided = await decide();
+      if (!active()) return { ok: false, text: TURN_ENDED };
+      if (decided.outcome === "refused") return { ok: false, text: decided.text };
       const text = purchaseText(summary);
-      const asked = await askOnCard(bot, threadId, CONFIRM_PURCHASE_TOOL, text, active, {
-        title: PURCHASE_TITLE, subtitle: text, options: PURCHASE_OPTIONS, purchase: summary, outboundRequest: { tool: CONFIRM_PURCHASE_TOOL, app: null, purchase: true },
-      });
+      const order = { title: PURCHASE_TITLE, subtitle: text, purchase: summary, outboundRequest: { tool: CONFIRM_PURCHASE_TOOL, app: null, purchase: true as const } };
+      if (decided.outcome === "go") {
+        store.appendMessage(threadId, { role: "bot", kind: "options", card: { ...order, options: [], requestId: randomUUID(), tool: CONFIRM_PURCHASE_TOOL, answered: "allow", autoApplied: true, ...(decided.underRule ? { underRule: decided.underRule } : { notAskedBecause: "second-ai" }) } });
+        purchases.grant(threadId, browserSession);
+        return { ok: true };
+      }
+      const asked = await askOnCard(bot, threadId, CONFIRM_PURCHASE_TOOL, text, active, { ...order, options: PURCHASE_OPTIONS, send: decided.send, ...(decided.held ? { held: decided.held } : {}), ...decided.rule });
       if (!asked.ok) return { ok: false, text: asked.text };
-      purchasePasses.set(threadId, Date.now() + PURCHASE_PASS_MS);
-      return { ok: true };
+      purchases.grant(threadId, browserSession);
+      return { ok: true, approvedCardId: asked.messageId };
     },
   };
 }

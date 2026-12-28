@@ -3674,7 +3674,6 @@
   "voice.every.noEffect.both": "使用中のサービスには効果がありません。",
   "voice.call.refusedModel": "{service} は {model} では開始できませんでした。",
   "voice.call.changeModel": "モデルを変更",
-  "purchase.bought": "購入済み",
   "purchase.confirmedBar": "確認済み",
   "purchase.arrivesOn": "到着予定: {date}",
   "settings.pane.permissions": "権限",

@@ -3664,7 +3664,6 @@
   "voice.every.noEffect.both": "Bez wpływu na usługi w użyciu.",
   "voice.call.refusedModel": "{service} nie wystartował z modelem {model}.",
   "voice.call.changeModel": "Zmień model",
-  "purchase.bought": "Kupiono",
   "purchase.confirmedBar": "Potwierdzono",
   "purchase.arrivesOn": "Dostawa: {date}",
   "settings.pane.permissions": "Uprawnienia",
