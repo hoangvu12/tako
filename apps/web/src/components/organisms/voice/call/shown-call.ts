@@ -71,10 +71,11 @@ export function useCallPlace(bot: Pick<Bot, "id" | "threadId">, call: CallView |
 
 export function useCallClock(since: number | undefined): string | null {
   const [, secondPassed] = useReducer((count: number) => count + 1, 0);
+  const heldAt = useShownCall()?.call.heldAt;
   useEffect(() => {
-    if (since === undefined) return;
+    if (since === undefined || heldAt !== undefined) return;
     const timer = setInterval(secondPassed, 1_000);
     return () => clearInterval(timer);
-  }, [since]);
-  return since === undefined ? null : formatCallDuration((Date.now() - since) / 1_000);
+  }, [since, heldAt]);
+  return since === undefined ? null : formatCallDuration(((heldAt ?? Date.now()) - since) / 1_000);
 }

@@ -8,7 +8,7 @@ import { forgetAnswers } from "@/state/server-data/kept-answers";
 import type { Bot } from "@/state/store";
 import type { LiveCallState } from "../../../../../../../packages/shared/wire";
 
-const { CallElsewhere, CallInName, CallOnMessageBox } = await import("./places");
+const { CallElsewhere, CallInName, CallOnMessageBox, OnCallMark } = await import("./places");
 const { PhoneCallOnHome } = await import("@/mobile/call/PhoneCall");
 const { BoxCallButton } = await import("@/components/organisms/composer/BoxCallButton");
 const { OnBotDevice } = await import("@/components/organisms/app-frame/OnBotDevice");
@@ -67,6 +67,7 @@ function chat(open: Bot, { liveCall = null as LiveCallState | null, sideOpen = f
   flushSync(() => root.render(createElement(BotEditorStore, { value: storeOf(open, liveCall, sideOpen), children: createElement(OnBotDevice, { of: open, children }) })));
 }
 
+const sidebarRow = () => flushSync(() => root.render(createElement(OnCallMark, { size: "row", bot: ada })));
 const phoneHome = () => flushSync(() => root.render(createElement(BotEditorStore, { value: storeOf(ada), children: createElement(PhoneCallOnHome, { top: "0", onOpenChat: dispatch }) })));
 
 beforeEach(() => {
@@ -446,6 +447,15 @@ describe("a running call", () => {
     expect(named("Back to the call with Ada")?.textContent).toBe("1:05");
     press("Back to the call with Ada");
     expect(dispatch).toHaveBeenCalledWith({ type: "revealThread", threadId: "thread-ada" });
+  });
+
+  it.each([["another chat", () => chat(bea)], ["the phone's home screen", phoneHome], ["the bot's row in the sidebar", sidebarRow]])("stands still at the time it was put on hold, in %s", (_where, look) => {
+    const call = openStandInCall({ botId: "ada", threadId: "thread-ada" }), now = Date.now();
+    look();
+    flushSync(() => call.show({ callId: "c1", phase: "quiet", startedAt: now - 65_000 }));
+    expect(text()).toContain("1:05");
+    flushSync(() => call.show({ phase: "trouble", trouble: "network", heldAt: now - 60_000 }));
+    expect(text()).toContain("0:05");
   });
 
   it("asks before another bot's call button ends it, and only calls the other bot on a yes", async () => {

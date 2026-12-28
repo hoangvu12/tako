@@ -41,6 +41,7 @@ export interface CallView extends CallTarget {
   refusedModel?: RefusedModel;
   device?: string;
   startedAt?: number;
+  heldAt?: number;
   muted: boolean;
   turns: readonly CallViewTurn[];
 }
@@ -155,7 +156,6 @@ export function openCall(target: CallTarget): CallLink {
   let started: CallStart | null = null;
   let asking: Promise<unknown> | null = null;
   let attempt = 0;
-  let heldAt = 0;
 
   const set = (patch: Partial<CallView>) => {
     view = { ...view, ...patch };
@@ -170,7 +170,7 @@ export function openCall(target: CallTarget): CallLink {
   const hold = () => {
     closeSound(true);
     started = null;
-    heldAt ||= Date.now();
+    view = { ...view, heldAt: view.heldAt ?? Date.now() };
   };
   const trouble = (why: CallTrouble, details: TroubleDetails) => {
     const held = isHeld({ trouble: why, callId: view.callId });
@@ -210,10 +210,7 @@ export function openCall(target: CallTarget): CallLink {
         const answer = await asked.finally(() => { if (live()) asking = null; });
         if (!("call" in answer) || !live()) return answer;
         started = answer;
-        if (answer.call.callId !== view.callId) {
-          heldAt = 0;
-          set({ turns: [], startedAt: undefined });
-        }
+        if (answer.call.callId !== view.callId) set({ turns: [], startedAt: undefined, heldAt: undefined });
         set({ callId: answer.call.callId, service: answer.call.service, presetName: answer.call.presetName, picksFrom: answer.call.picksFrom, pickWaits: undefined });
         return answer;
       },
@@ -235,8 +232,7 @@ export function openCall(target: CallTarget): CallLink {
       sound = opened;
       stopRinging();
       setTimeout(() => { if (live()) opened.mute(view.muted); }, RING_FADES_FROM_ROOM_MS);
-      set({ ...(view.phase === "connecting" ? { phase: "quiet" as const } : {}), startedAt: view.startedAt === undefined ? Date.now() : view.startedAt + (heldAt && Date.now() - heldAt) });
-      heldAt = 0;
+      set({ ...(view.phase === "connecting" ? { phase: "quiet" as const } : {}), startedAt: view.startedAt === undefined ? Date.now() : view.startedAt + (view.heldAt === undefined ? 0 : Date.now() - view.heldAt), heldAt: undefined });
     } catch (error) {
       if (!live()) return;
       if (!(error instanceof CallFailed)) console.warn("call: could not start", error);
@@ -257,8 +253,7 @@ export function openCall(target: CallTarget): CallLink {
     try {
       if (view.callId && view.trouble !== "bot-away" && !await onServer(view.callId)) {
         started = null;
-        heldAt = 0;
-        set({ callId: undefined, startedAt: undefined });
+        set({ callId: undefined, startedAt: undefined, heldAt: undefined });
       }
     } catch { return; }
     if (mine === attempt) await connect();
