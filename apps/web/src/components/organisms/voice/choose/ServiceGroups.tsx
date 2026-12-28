@@ -59,10 +59,10 @@ export function KeyGroup({ service, agentStays, startsFocused = false, onItsWay 
       footnote={keyWasTypedHere.current && (
       <span className="flex min-h-5 flex-wrap content-start items-center gap-x-2 text-label max-sm:min-h-[42px]">
         {entry.problem && <span role="alert" className="flex items-center gap-1.5 text-danger"><CircleAlert size={13} fill="currentColor" aria-hidden="true" />{entry.problem}</span>}
-        {(!entry.problem || entry.refusedByService) && <GetKeyLink id={service.id} />}
+        {(!entry.problem || entry.refusedByService) && <GetKeyLink id={service.id} className="-ms-1.5" />}
       </span>
       )}>
-      <div className={cn(rowCls, "min-h-[52px]")}>
+      <div className={cn(rowCls, "min-h-[52px] gap-x-2")}>
         {editing ? (
           <KeyForm id={service.id} entry={entry} action={t("voice.key.save")} busyAction={t("voice.key.checking")} autoFocus={replacing || startsFocused}>
             {replacing && <Button size="card" onClick={() => setReplacing(false)}>{t("voice.key.cancel")}</Button>}

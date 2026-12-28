@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { CircleAlert } from "@/icons";
-import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { modelsPageHere, openSettings } from "@/lib/open-settings";
 import { putConfig } from "@/lib/sealed-send";
@@ -19,7 +18,7 @@ import { SwitchRow } from "@/components/molecules/ControlRows";
 import { useSubPage } from "@/components/molecules/sub-page";
 import { ModelOrAutomatic } from "@/components/organisms/model-picker/ModelOrAutomatic";
 import { OpenSystemSettings } from "@/components/organisms/permissions/OpenSystemSettings";
-import { ItemRow, rowValueCls } from "@/components/molecules/Row";
+import { ItemRow } from "@/components/molecules/Row";
 import { Dropdown } from "@/components/molecules/Dropdown";
 import { Card } from "@/components/molecules/RowGroup";
 import { IdleRow, VoiceHome, voiceSubPage } from "@/components/organisms/voice/choose/VoicePages";
@@ -102,14 +101,13 @@ function MicrophoneRow({ device }: { device: VoiceDevice }) {
       : state === "denied" && phoneSettings ? <Button size="row" onClick={() => void phoneSettings().catch(() => {})}>{t("settings.voice.mic.openSettings")}</Button>
         : null;
   return (
-    <ItemRow title={t("settings.voice.mic")} hint={state === "denied" ? t("settings.voice.mic.deniedHint") : undefined}>
-      <span className="flex flex-wrap items-center justify-end gap-2">
-        <span data-voice-mic={state} data-panel-value="" className={cn(rowValueCls, "flex items-center gap-1")}>
-          {state === "denied" && <CircleAlert size={13} aria-hidden="true" className="text-danger" />}
-          {t(`settings.voice.mic.${state}`)}
-        </span>
-        {action}
+    <ItemRow title={t("settings.voice.mic")} hint={state === "denied" ? t("settings.voice.mic.deniedHint") : undefined} value={(
+      <span data-voice-mic={state} className="flex items-center gap-1">
+        {state === "denied" && <CircleAlert size={13} aria-hidden="true" className="shrink-0 text-danger" />}
+        <span className="truncate">{t(`settings.voice.mic.${state}`)}</span>
       </span>
+    )}>
+      {action}
     </ItemRow>
   );
 }

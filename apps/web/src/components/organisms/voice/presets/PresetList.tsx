@@ -30,7 +30,7 @@ const InUse = () => <State done>{t("voice.use.title")}</State>;
 
 const TextThenState = ({ children }: { children: ReactNode }) => <span className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 max-sm:grid-cols-1 max-sm:gap-y-1">{children}</span>;
 
-const Arrow = () => <ChevronRight size={14} aria-hidden="true" className={cn(rowArrowCls, "rtl:-scale-x-100")} />;
+const Arrow = () => <ChevronRight size={14} aria-hidden="true" className={cn(rowArrowCls, "sm:-ms-1 rtl:-scale-x-100")} />;
 
 const secondLineOf = (preset: WirePreset, trouble: string | null) => (trouble
   ? <span className="flex flex-wrap items-center gap-x-2 max-sm:flex-col max-sm:items-start"><span className="min-w-0">{partsLine(preset)}</span><span data-preset-trouble="" className="shrink-0"><Warning>{trouble}</Warning></span></span>

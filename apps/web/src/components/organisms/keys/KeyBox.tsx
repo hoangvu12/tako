@@ -6,6 +6,7 @@ import { openExternalLink } from "@/lib/app-links";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
+import { usePhoneLayout } from "@/lib/use-media-query";
 import { useStore } from "@/state/store";
 import { TextButton } from "@/components/atoms/TextButton";
 import { Button, type ButtonSize } from "@/components/atoms/Button";
@@ -82,6 +83,7 @@ export function KeyForm({ id, entry, action, busyAction, autoFocus, buttonSize =
   children?: ReactNode;
 }) {
   const field = useId();
+  const isTight = usePhoneLayout();
   const label = id === "own-server" ? t("voice.settings.key") : t("voice.key.paste", { service: serviceName(id) });
   return (
     <form data-voice-key={id} className={cn("flex min-h-9 w-full min-w-0 items-center gap-2", className)} onSubmit={(event) => { event.preventDefault(); if (entry.draft.trim()) entry.submit(); else document.getElementById(field)?.focus(); }}>
@@ -98,7 +100,7 @@ export function KeyForm({ id, entry, action, busyAction, autoFocus, buttonSize =
             autoFocus={autoFocus}
             value={entry.draft}
             disabled={entry.checking}
-            placeholder={label}
+            placeholder={isTight ? t("settings.voice.keyPlaceholder") : label}
             aria-label={label}
             aria-invalid={entry.refusedByService || undefined}
             onValueChange={entry.type}

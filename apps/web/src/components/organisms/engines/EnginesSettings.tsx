@@ -455,7 +455,7 @@ function EnginePages({ rows, isReady, renderEngine }: {
       )}
       {(cards.length > leaveOut.size || others.length > 0) && (
         <Card label={t("onboarding.meet.connectAi")} data-settings-block="connect-ai">
-          {cards.length > leaveOut.size && <div className="p-2 max-sm:px-4 max-sm:py-3"><AiCards tested={null} leaveOut={leaveOut} onManage={openEngine} /></div>}
+          {cards.length > leaveOut.size && <div className="px-(--row-x) py-(--row-y)"><AiCards tested={null} leaveOut={leaveOut} onManage={openEngine} /></div>}
           {others.length > 0 && <NavRow data-panel-page="more-engines" title={moreTitle} hint={t("settings.simple.ai.more.hint", { names: someOthers })} onClick={() => open("more-engines", moreTitle)} />}
         </Card>
       )}

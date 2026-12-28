@@ -12,10 +12,10 @@ import { useBattery } from "@/state/server-data/usage";
 import { useStore } from "@/state/store";
 import { Pressable } from "@/components/atoms/Pressable";
 import { BotAvatar } from "@/components/atoms/Avatar";
-import { Card as RowsCard } from "@/components/molecules/RowGroup";
+import { Rows, RowSection } from "@/components/molecules/RowGroup";
 import { NavRow, NoteRow, rowCls } from "@/components/molecules/Row";
 import { DevicesHeard } from "@/components/organisms/computers/DevicesHeard";
-import { HeldPlaces } from "@/components/molecules/HeldPlaces";
+import { HeldPlaces, RoomBelow } from "@/components/molecules/HeldPlaces";
 import { MissingDevicesRow } from "@/components/molecules/MissingDevicesLine";
 import { OffWhen } from "@/components/organisms/app-frame/OfflineDevice";
 import { DeviceSplit, likelyRowsInSplit, rowsInSplit } from "./DeviceSplit";
@@ -36,7 +36,7 @@ export function BatteryCard() {
   const withRoutines = (row: BatteryRow) => [row, ...routinesOf(row.id)];
   const shown = useKeptOrder(all ? bots : bots.slice(0, SHOWN), (bot) => bot.id);
   const asking = isAsking(report);
-  const { shows, places } = useHeldList("tako-usage-rows", {
+  const { shows, places, roomBelow } = useHeldList("tako-usage-rows", {
     known: report !== null, asking, rows: bots.slice(0, SHOWN).flatMap(withRoutines).length, fixedRows: report ? rowsInSplit(report.devices, report) : 0,
     firstGuess: likelyRowsInSplit(state.bots) + Math.min(SHOWN, botsAskedSince(state.bots, Date.now() - WEEK_MS)),
   });
@@ -49,7 +49,7 @@ export function BatteryCard() {
     return (
       <li key={key}>
         <Pressable look="row" aria-expanded={open === key} onClick={() => setOpen(open === key ? null : key)} data-battery-row={key}
-          className={cn(rowCls, "grid grid-cols-[minmax(0,11rem)_1fr_auto_auto] gap-3 text-label")}>
+          className={cn(rowCls, "grid grid-cols-[minmax(0,1fr)_auto_auto] gap-3 text-label sm:grid-cols-[minmax(0,11rem)_1fr_auto_auto]")}>
           <span className={cn("flex min-w-0 items-center text-ink", nested ? "gap-2 ps-[calc(24px+var(--row-gap,8px))]" : "gap-[var(--row-gap,8px)]")}>
             {bot ? <BotAvatar bot={bot} state="idle" size={24} animated={false} /> : row.kind === "routine" ? <Repeat size={13} aria-hidden="true" className="shrink-0 text-ink-tertiary" /> : null}
             <span className="min-w-0">
@@ -57,14 +57,14 @@ export function BatteryCard() {
               {row.capUsd !== undefined && <span className="block truncate text-small text-ink-secondary">{t("usage.cap.amount", { amount: formatCost(row.capUsd) })}</span>}
             </span>
           </span>
-          <span className={cn("overflow-hidden rounded-full bg-ink/[0.06]", nested ? "h-1" : "h-1.5")} aria-hidden="true">
+          <span className={cn("overflow-hidden rounded-full bg-ink/[0.06] max-sm:hidden", nested ? "h-1" : "h-1.5")} aria-hidden="true">
             <span className="block h-full rounded-full" style={{ width: `${Math.max(2, row.share * 100)}%`, background: bot ? MASCOT_INK[bot.color] ?? MASCOT_INK.blue : "color-mix(in srgb, var(--color-ink) 35%, transparent)", opacity: nested ? 0.55 : 0.85 }} />
           </span>
           <span className="min-w-[6.5rem] text-end tabular-nums text-ink-secondary">
             <span className={nested ? "text-ink-secondary" : "text-ink"}>{amount(row)}</span>
             <span className="ms-1.5 inline-block min-w-[2.5rem] text-small text-ink-tertiary">{sharePercent(row.share)}</span>
           </span>
-          <Chevron size={14} aria-hidden="true" className="-me-0.5 text-ink-tertiary rtl:-scale-x-100" />
+          <Chevron size={14} aria-hidden="true" className="-ms-1 -me-0.5 text-ink-tertiary rtl:-scale-x-100" />
         </Pressable>
         {open === key && (
           <div className="px-[var(--row-x,8px)] pb-2 ps-[calc(var(--row-x,8px)+24px+var(--row-gap,8px))]">
@@ -78,19 +78,22 @@ export function BatteryCard() {
   };
 
   return (
-    <RowsCard label={t("usage.battery.title")} footnote={report?.basis === "tokens" && report.rows.length ? t("usage.battery.tokensNote") : undefined} data-settings-block="battery" action={<>{shows === "list" && <DevicesHeard of={report} />}<NotRefreshed of={battery} /></>}>
-      {!report && battery.failed ? <LoadFailed askAgain={battery.askAgain}>{t("usage.battery.failed")}</LoadFailed>
-        : shows === "list" ? (
-          <ul className="contents">
-            {report && <DeviceSplit total={amount({ usd: report.totalUsd, tokens: report.totalTokens })} devices={report.devices?.map((device) => ({ ...device, amount: amount(device) }))} heard={report} />}
-            {shown.flatMap(withRoutines).map((row) => line(row, row.kind === "routine"))}
-            <HeldPlaces count={places} coming={!report || asking} />
-          </ul>
-        )
-        : !report || shows === "checking" ? <NoteRow>{t("common.checking")}</NoteRow>
-        : report.missingDevices?.length ? <MissingDevicesRow devices={report.missingDevices} />
-        : <EmptyNote tako={{ look: "mug", state: "sleeping" }} title={t("empty.battery.title")} className="py-6">{t("empty.battery.hint")}</EmptyNote>}
-      {bots.length > SHOWN && !all && <NavRow drill={false} title={t("usage.battery.all", { count: String(bots.length) })} onClick={() => setAll(true)} />}
-    </RowsCard>
+    <RowSection className="flex flex-col" label={t("usage.battery.title")} footnote={report?.basis === "tokens" && report.rows.length ? t("usage.battery.tokensNote") : undefined} data-settings-block="battery" action={<>{shows === "list" && <DevicesHeard of={report} />}<NotRefreshed of={battery} /></>}>
+      <Rows>
+        {!report && battery.failed ? <LoadFailed askAgain={battery.askAgain}>{t("usage.battery.failed")}</LoadFailed>
+          : shows === "list" ? (
+            <ul className="contents">
+              {report && <DeviceSplit total={amount({ usd: report.totalUsd, tokens: report.totalTokens })} devices={report.devices?.map((device) => ({ ...device, amount: amount(device) }))} heard={report} />}
+              {shown.flatMap(withRoutines).map((row) => line(row, row.kind === "routine"))}
+              <HeldPlaces count={places} />
+            </ul>
+          )
+          : !report || shows === "checking" ? <NoteRow>{t("common.checking")}</NoteRow>
+          : report.missingDevices?.length ? <MissingDevicesRow devices={report.missingDevices} />
+          : <EmptyNote tako={{ look: "mug", state: "sleeping" }} title={t("empty.battery.title")} className="py-6">{t("empty.battery.hint")}</EmptyNote>}
+        {bots.length > SHOWN && !all && <NavRow drill={false} title={t("usage.battery.all", { count: String(bots.length) })} onClick={() => setAll(true)} />}
+      </Rows>
+      <RoomBelow rows={roomBelow} />
+    </RowSection>
   );
 }

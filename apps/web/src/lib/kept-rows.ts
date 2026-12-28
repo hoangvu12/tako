@@ -37,14 +37,15 @@ interface List {
   firstGuess?: number;
 }
 
-export function useHeldList(key: SavedName, { known, rows, fixedRows = 0, asking, firstGuess = 0 }: List): { shows: "list" | "checking" | "none"; places: number } {
+export function useHeldList(key: SavedName, { known, rows, fixedRows = 0, asking, firstGuess = 0 }: List): { shows: "list" | "checking" | "none"; places: number; roomBelow: number } {
   const [lastTime] = useState(() => lastCount(key));
   const hadToWait = useRef(false), started = useRef(false);
-  if (!known || asking) hadToWait.current = true;
+  const isWaiting = !known || asking;
+  if (isWaiting) hadToWait.current = true;
   if (known && (rows || asking)) started.current = true;
   const shown = known && started.current ? fixedRows + rows : 0;
-  useEffect(() => { if (known && !asking) remember(key, shown); }, [key, known, asking, shown]);
-  if (known && !asking && !shown) return { shows: "none", places: 0 };
-  const places = hadToWait.current ? Math.max(0, (lastTime ?? firstGuess) - shown) : 0;
-  return { shows: shown + places ? "list" : "checking", places };
+  useEffect(() => { if (!isWaiting) remember(key, shown); }, [key, isWaiting, shown]);
+  if (!isWaiting && !shown) return { shows: "none", places: 0, roomBelow: 0 };
+  const spare = hadToWait.current ? Math.max(0, (lastTime ?? firstGuess) - shown) : 0;
+  return { shows: shown + spare ? "list" : "checking", places: isWaiting ? spare : 0, roomBelow: isWaiting ? 0 : spare };
 }

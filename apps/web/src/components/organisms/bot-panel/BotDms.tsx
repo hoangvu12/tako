@@ -29,7 +29,7 @@ function BotDmRow({ bot, dm, now, menu }: { bot: Bot; dm: BotDm; now: number; me
           <span dir="auto" className="min-w-0 flex-1 truncate">{dm.withBot.name}</span>
           {!dm.working && <time className="shrink-0 text-[12px] leading-4 text-ink-tertiary">{threadUpdatedLabel(dm.at, stampClock(dm.at, now) ?? now)}</time>}
         </Pressable>
-        <span className="flex size-7 shrink-0 items-center justify-center">
+        <span className="flex size-7 shrink-0 items-center justify-center touch:size-11">
           {dm.working && <Loader2 size={12} aria-label={t("ambient.status.working")} className="animate-spin text-success" />}
         </span>
       </div>

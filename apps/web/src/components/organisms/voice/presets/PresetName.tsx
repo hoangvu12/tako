@@ -43,7 +43,7 @@ export function PresetName({ name, startsFocused, onRename }: { name: string; st
     }
   };
   return (
-    <form data-voice-preset-name="" className={cn(rowCls, "min-h-[52px] flex-wrap")} onSubmit={(event) => { event.preventDefault(); if (typed) void save(); }}>
+    <form data-voice-preset-name="" className={cn(rowCls, "min-h-[52px] flex-wrap gap-x-2")} onSubmit={(event) => { event.preventDefault(); if (typed) void save(); }}>
       <TextField aria-label={t("voice.presets.nameField")} autoFocus autoComplete="off" spellCheck={false} value={draft} disabled={saving}
         onFocus={(event) => event.target.select()} onValueChange={setDraft}
         onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); setDraft(null); } }} className="min-w-0 flex-1" />

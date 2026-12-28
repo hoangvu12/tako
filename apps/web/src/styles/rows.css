@@ -4,6 +4,7 @@
   --row-min: 48px;
   --row-gap: 16px;
   --row-radius: 10px;
+  --row-arrow-pull: 8px;
   --row-quiet: color-mix(in srgb, var(--color-ink) 56%, transparent);
   --row-tracking: -0.08px;
   --row-title-weight: var(--font-weight-normal, 425);
@@ -78,9 +79,9 @@
 
 [data-settings-look="simple"], .settings-look { @apply rows-wrap-hints; }
 .settings-look { @apply rows-in-settings; }
-@layer components { [data-rows="page"] { @apply rows-on-page rows-wrap-hints; } }
+@layer components { [data-rows="page"] { @apply rows-on-page rows-wrap-hints; --row-arrow-out: 0px; } }
 @media (min-width: 640px) { [data-settings-sheet] .settings-look > .settings-pane { --row-x: 6px; --group-words-x: 10px; } }
-.tako-mobile, .tako-mobile :is(.settings-look, [data-rows="page"]) { @apply rows-on-phone rows-wrap-hints; }
+.tako-mobile, .tako-mobile :is(.settings-look, [data-rows="page"]) { @apply rows-on-phone rows-wrap-hints; --row-arrow: 18px; --row-arrow-out: 0px; --row-arrow-pull: 10px; }
 @media (max-width: 767.98px) { .side-panel { @apply rows-on-phone rows-wrap-hints; } }
 @media (max-width: 639.98px) { .settings-look { @apply rows-on-phone; --group-head-gap: 6px; } }
 

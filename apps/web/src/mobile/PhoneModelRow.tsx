@@ -4,7 +4,7 @@ import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
 import { SheetPush } from "./SheetPush";
 
-const ROW = "mobile-row flex min-h-[52px] w-full items-center gap-3 rounded-[inherit] px-4 py-2 text-left text-ink";
+const ROW = "mobile-row flex min-h-[52px] w-full items-center gap-1.5 rounded-[inherit] px-4 py-2 text-left text-ink";
 
 export function PhoneModelRow({ bot }: { bot: Bot }) {
   return (

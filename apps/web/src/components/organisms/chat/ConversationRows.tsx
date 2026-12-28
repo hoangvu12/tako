@@ -130,7 +130,7 @@ function ConversationRow({ conversation, menu, now, hasActions, isRenaming, onOp
         {ago && <time className="shrink-0 text-small font-normal leading-4 text-ink-tertiary">{ago}</time>}
       </Pressable>}
       {conversation.main ? (
-        <span className="flex size-7 shrink-0 items-center justify-center text-ink-secondary" title={t("chat.conversations.main")}>
+        <span className="flex size-7 shrink-0 items-center justify-center text-ink-secondary touch:size-11" title={t("chat.conversations.main")}>
           <Star size={13} fill="currentColor" aria-hidden="true" />
         </span>
       ) : onSetMain && !conversation.group ? (
@@ -138,7 +138,7 @@ function ConversationRow({ conversation, menu, now, hasActions, isRenaming, onOp
           className="flex size-7 shrink-0 items-center justify-center rounded-full text-ink-secondary opacity-0 transition-opacity duration-fast hover:text-ink focus-visible:opacity-100 group-hover/conversation:opacity-100 touch:size-11 touch:opacity-100">
           <Star size={13} aria-hidden="true" />
         </Pressable>
-      ) : <span className="size-7 shrink-0" aria-hidden="true" />}
+      ) : <span className="size-7 shrink-0 touch:size-11" aria-hidden="true" />}
     </MenuContextTrigger>
   );
 }

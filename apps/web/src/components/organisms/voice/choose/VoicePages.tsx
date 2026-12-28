@@ -42,7 +42,7 @@ function ServiceRow({ id, hint, value, onOpen }: { id: ServiceId; hint: string; 
       <ServiceTile id={id} />
       <RowText title={serviceName(id)} hint={hint} />
       {value && <span className={cn("flex shrink-0 items-center gap-1.5", QUIET_NOTE)}>{value}</span>}
-      <ChevronRight size={14} aria-hidden="true" className={cn(rowArrowCls, "rtl:-scale-x-100")} />
+      <ChevronRight size={14} aria-hidden="true" className={cn(rowArrowCls, value && "-ms-1", "rtl:-scale-x-100")} />
     </Pressable>
   );
 }

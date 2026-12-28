@@ -107,7 +107,7 @@ export function ListeningOrSpeakingRow({ part, from, name, size, keyMissing, can
 
 export function LiveRows({ service, warning, children }: { service: string; warning?: string; children: ReactNode }) {
   return (
-    <div role="group" aria-label={t("voice.presets.wholeWith", { service })} data-voice-live-rows="" className="flex items-stretch max-sm:flex-col">
+    <div role="group" aria-label={t("voice.presets.wholeWith", { service })} data-voice-live-rows="" className="flex items-stretch [--row-radius:0px] max-sm:flex-col">
       <div className="flex min-w-0 flex-1 flex-col">
         <InColumns.Provider value={false}>{PARTS.map((part) => <PartRow key={part} part={part} warning={part === "thinks" ? warning : undefined} />)}</InColumns.Provider>
       </div>

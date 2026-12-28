@@ -117,7 +117,7 @@ function FollowUpRow({ item, color, onOpen }: { item: FollowUp; color: Bot["colo
     return cancelFollowUp(item).catch((cause: unknown) => setError(friendlyError(cause)));
   };
   return (
-    <div data-panel-follow-up={item.id} className="rounded-lg">
+    <div data-panel-follow-up={item.id} className="rounded-(--row-radius,8px) bg-(--row-fill,transparent)">
       <div className={openRowCls}>
         <OpenButton name={item.name} hint={followUpWhen(item)} onOpen={onOpen} />
         <OffWhileOffline>
@@ -145,7 +145,7 @@ function AutomationRow({ bot, automation, onOpen }: { bot: Bot; automation: Auto
   const name = automation.name.trim() || automationSentence(automation, bot.name);
 
   return (
-    <div data-panel-routine={automation.id} className="rounded-lg">
+    <div data-panel-routine={automation.id} className="rounded-(--row-radius,8px) bg-(--row-fill,transparent)">
       <div className={openRowCls}>
         <OpenButton name={name} hint={hint} tone={status.state === "needs-you" ? "text-warning" : undefined} onOpen={onOpen} />
         <OffWhileOffline>

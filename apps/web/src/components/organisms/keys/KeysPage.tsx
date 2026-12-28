@@ -8,7 +8,7 @@ import { t } from "@/lib/i18n";
 import { Pressable } from "@/components/atoms/Pressable";
 import { Button } from "@/components/atoms/Button";
 import { FormDialog } from "@/components/molecules/FormDialog";
-import { rowCls, rowTitleCls, rowValueCls } from "@/components/molecules/Row";
+import { rowArrowCls, rowCls, rowTitleCls, rowValueCls } from "@/components/molecules/Row";
 import { SearchField } from "@/components/molecules/SearchField";
 import { BuiltInReplyWait, LmStudioServer } from "@/components/organisms/engines/OpenAiCompatServers";
 import { KEY_CATALOG, KEY_SECTIONS, keyMatches, savedState, type KeyEntry, type KeyId, type KeySectionId } from "./key-catalog";
@@ -98,7 +98,7 @@ function KeySection({ id, rows, open, onToggle }: { id: KeySectionId; rows: KeyE
         onClick={onToggle} className={rowCls}>
         <span id={headId} data-row-title="" className={cn(rowTitleCls, "min-w-0 flex-1 truncate")}>{t(section.titleKey)}</span>
         {count > 0 && <span data-panel-value="" className={rowValueCls}>{t("keys.section.connected", { count })}</span>}
-        <ChevronRight size={14} aria-hidden="true" className={cn("-mr-0.5 shrink-0 text-ink-tertiary", open && "rotate-90")} />
+        <ChevronRight size={14} aria-hidden="true" className={cn(rowArrowCls, open && "rotate-90")} />
       </Pressable>
       <div id={bodyId} hidden={!open} className="flex flex-col gap-0.5">
         {rows.map((entry) => <KeyCatalogRow key={entry.id} entry={entry} />)}

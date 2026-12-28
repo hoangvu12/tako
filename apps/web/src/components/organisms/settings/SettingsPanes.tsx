@@ -90,7 +90,7 @@ export function AccountRows() {
   const email = profile?.email?.trim() ?? "";
   return (
     <>
-      <Pressable look="row" data-settings-account="" data-settings-open="profile" onClick={() => setEditing(true)} className={cn(rowCls, "gap-x-3")}>
+      <Pressable look="row" data-settings-account="" data-settings-open="profile" onClick={() => setEditing(true)} className={cn(rowCls, "gap-x-3 [--row-arrow-pull:4px]")}>
         <ProfileFace face={personFace(profile)} initials={profileInitials(profile)} size={28} />
         <RowText title={name || t("settings.simple.account.noName")} hint={email} />
         <RowValue value={t(name ? "settings.simple.account.edit" : "settings.simple.account.add")} />

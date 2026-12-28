@@ -27,7 +27,7 @@ function KeptRow({ label, underMark, insideRow, ...kept }: Kept & { label?: stri
       <span id={id} role={problem ? "alert" : undefined} className={cn("line-clamp-2 min-w-0 flex-1 text-label tracking-[0.015em] wrap-break-word max-sm:basis-36", problem ? "text-danger" : "text-ink-secondary")}>
         {problem ?? [label, keptWords(kept)].filter(Boolean).join(" · ")}
       </span>
-      <div className={cn(rowEndCls, insideRow && "gap-x-2!")}>
+      <div className={rowEndCls}>
         <Button size="row" disabled={busy} aria-describedby={id} onClick={() => void answer(true)}>{t("kept.use")}</Button>
         <Button size="row" disabled={busy} aria-describedby={id} onClick={() => void answer(false)}>{t("kept.remove")}</Button>
       </div>

@@ -13,7 +13,7 @@ import { NotRefreshed, UntilLoaded } from "@/components/molecules/LoadFailed";
 export function ComputersGroup() {
   const listed = useDevices();
   return (
-    <Card label={t("permissionComputers.title")} hint={t("permissionComputers.hint")} data-settings-block="permission-computers" className="[--row-gap:8px]" action={<NotRefreshed of={listed} />}>
+    <Card label={t("permissionComputers.title")} hint={t("permissionComputers.hint")} data-settings-block="permission-computers" className="[--row-gap:8px] [--row-mark:16px]" action={<NotRefreshed of={listed} />}>
       {listed.value ? listed.value.devices.map((device) => <ComputerRow key={device.id} device={device} />) : <UntilLoaded of={listed} lines={2} />}
     </Card>
   );

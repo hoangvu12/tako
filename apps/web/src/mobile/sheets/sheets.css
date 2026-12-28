@@ -102,6 +102,7 @@ html[data-scheme="dark"] .tako-mobile [data-app-face] {
   font-size: 15px;
   line-height: 20px;
 }
+.tako-mobile :where(.mobile-panel-sheet, [data-phone-bot-page], [data-settings-look="simple"]:not([data-presentation="sheet"])) [data-dropdown] > svg { margin-inline: 4px; }
 
 .tako-mobile [data-phone-bot-page] .settings-pane-header { display: none; }
 .tako-mobile [data-phone-bot-page] .settings-wipe { background-color: var(--m-sheet-page); }
@@ -130,6 +131,7 @@ html[data-scheme="dark"] .tako-mobile [data-app-face] {
 .tako-mobile [data-phone-voice-page] [data-dropdown] > svg {
   width: 18px;
   height: 18px;
+  margin-inline: 0;
   rotate: -90deg;
   color: var(--color-ink-tertiary);
 }

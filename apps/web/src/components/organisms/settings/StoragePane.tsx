@@ -19,8 +19,8 @@ import { BotAvatar } from "@/components/atoms/Avatar";
 import { Button } from "@/components/atoms/Button";
 import { ConfirmDialog } from "@/components/molecules/ConfirmDialog";
 import { DevicesHeard } from "@/components/organisms/computers/DevicesHeard";
-import { HeldPlaces } from "@/components/molecules/HeldPlaces";
-import { Card as RowsCard } from "@/components/molecules/RowGroup";
+import { HeldPlaces, RoomBelow } from "@/components/molecules/HeldPlaces";
+import { Card as RowsCard, Rows, RowSection } from "@/components/molecules/RowGroup";
 import { NoteRow, rowCls, rowHintCls, RowText, rowTitleCls } from "@/components/molecules/Row";
 import { MissingDevicesRow } from "@/components/molecules/MissingDevicesLine";
 import { OffWhen } from "@/components/organisms/app-frame/OfflineDevice";
@@ -205,7 +205,7 @@ function BotFilesPage() {
   const biggestFirst = [...report?.bots ?? []].sort((a, b) => botBytes(b) - botBytes(a));
   const lastOrder = useLastOrder("tako-storage-order", sized && !asking ? biggestFirst.map(filesKey) : null);
   const bots = useKeptOrder(biggestFirst, filesKey, sized ? [] : lastOrder);
-  const { shows, places } = useHeldList("tako-storage-rows", {
+  const { shows, places, roomBelow } = useHeldList("tako-storage-rows", {
     known: report !== null, asking, rows: bots.length, firstGuess: state.bots.filter((bot) => bot.messages.some((message) => message.role === "user")).length,
   });
 
@@ -249,47 +249,50 @@ function BotFilesPage() {
         </div>
       </RowsCard>
 
-      <RowsCard label={t("storage.bots.title")}>
-        {shows === "checking" ? <NoteRow>{t("common.checking")}</NoteRow>
-          : shows === "none" ? report?.missingDevices?.length ? <MissingDevicesRow devices={report.missingDevices} />
-            : <EmptyNote tako={{ look: "plain", body: "tiny" }} title={t("storage.empty.title")} className="py-6">{t("storage.empty.hint")}</EmptyNote> : (
-          <ul className="contents">
-            {bots.map((one) => {
-              const bot = botOf(one);
-              const expanded = open === filesKey(one);
-              const Chevron = expanded ? ChevronDown : ChevronRight;
-              return (
-                <li key={filesKey(one)} data-storage-bot={one.botId}>
-                  <Pressable look="row" aria-expanded={expanded} onClick={() => setOpen(expanded ? null : filesKey(one))} className={cn(rowCls, "grid grid-cols-[minmax(0,11rem)_minmax(0,1fr)_auto] gap-3 text-label max-sm:grid-cols-[minmax(0,1fr)_auto]")}>
-                    <span className="flex min-w-0 items-center gap-[var(--row-gap,8px)] text-ink">
-                      {bot ? <BotAvatar bot={bot} state="idle" size={24} animated={false} /> : <span aria-hidden="true" className="size-6 shrink-0 rounded-full bg-ink/[0.08]" />}
-                      <span className="min-w-0">
-                        <span data-row-title="" className={cn(rowTitleCls, "block truncate")}>{one.name ?? t("storage.bot.removed")}</span>
-                        {one.device && <span data-row-hint="" title={one.device.name} className={cn(rowHintCls, "block truncate")}>
-                          <DeviceAndAge device={one.device.name} heardAt={one.partFrom} />
-                        </span>}
+      <RowSection label={t("storage.bots.title")}>
+        <Rows>
+          {shows === "checking" ? <NoteRow>{t("common.checking")}</NoteRow>
+            : shows === "none" ? report?.missingDevices?.length ? <MissingDevicesRow devices={report.missingDevices} />
+              : <EmptyNote tako={{ look: "plain", body: "tiny" }} title={t("storage.empty.title")} className="py-6">{t("storage.empty.hint")}</EmptyNote> : (
+            <ul className="contents">
+              {bots.map((one) => {
+                const bot = botOf(one);
+                const expanded = open === filesKey(one);
+                const Chevron = expanded ? ChevronDown : ChevronRight;
+                return (
+                  <li key={filesKey(one)} data-storage-bot={one.botId}>
+                    <Pressable look="row" aria-expanded={expanded} onClick={() => setOpen(expanded ? null : filesKey(one))} className={cn(rowCls, "grid grid-cols-[minmax(0,11rem)_minmax(0,1fr)_auto] gap-3 text-label max-sm:grid-cols-[minmax(0,1fr)_auto]")}>
+                      <span className="flex min-w-0 items-center gap-[var(--row-gap,8px)] text-ink">
+                        {bot ? <BotAvatar bot={bot} state="idle" size={24} animated={false} /> : <span aria-hidden="true" className="size-6 shrink-0 rounded-full bg-ink/[0.08]" />}
+                        <span className="min-w-0">
+                          <span data-row-title="" className={cn(rowTitleCls, "block truncate")}>{one.name ?? t("storage.bot.removed")}</span>
+                          {one.device && <span data-row-hint="" title={one.device.name} className={cn(rowHintCls, "block truncate")}>
+                            <DeviceAndAge device={one.device.name} heardAt={one.partFrom} />
+                          </span>}
+                        </span>
                       </span>
-                    </span>
-                    <span aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-ink/[0.06] max-sm:hidden">
-                      <span className="block h-full rounded-full" style={{ width: `${Math.max(2, (botBytes(one) / biggest) * 100)}%`, background: inkOf(one), opacity: 0.85 }} />
-                    </span>
-                    <span className={trailingCls}>
-                      <Size bytes={isSized(one) ? botBytes(one) : undefined} />
-                      <span className={arrowSlotCls}><Chevron size={14} aria-hidden="true" className="-me-0.5 text-ink-tertiary rtl:-scale-x-100" /></span>
-                    </span>
-                  </Pressable>
-                  {expanded && (
-                    <OffWhen off={state.bots.some((other) => other.deviceOffline && other.device?.id === one.device?.id)}>
-                      <BotRows bot={one} isCurrent={wasAskedOnThisVisit} folders={folders} onClean={(target) => setAsked({ target, open: true })} />
-                    </OffWhen>
-                  )}
-                </li>
-              );
-            })}
-            <HeldPlaces count={places} coming={!report || asking} twoLines={several} />
-          </ul>
-        )}
-      </RowsCard>
+                      <span aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-ink/[0.06] max-sm:hidden">
+                        <span className="block h-full rounded-full" style={{ width: `${Math.max(2, (botBytes(one) / biggest) * 100)}%`, background: inkOf(one), opacity: 0.85 }} />
+                      </span>
+                      <span className={trailingCls}>
+                        <Size bytes={isSized(one) ? botBytes(one) : undefined} />
+                        <span className={arrowSlotCls}><Chevron size={14} aria-hidden="true" className="-me-0.5 text-ink-tertiary rtl:-scale-x-100" /></span>
+                      </span>
+                    </Pressable>
+                    {expanded && (
+                      <OffWhen off={state.bots.some((other) => other.deviceOffline && other.device?.id === one.device?.id)}>
+                        <BotRows bot={one} isCurrent={wasAskedOnThisVisit} folders={folders} onClean={(target) => setAsked({ target, open: true })} />
+                      </OffWhen>
+                    )}
+                  </li>
+                );
+              })}
+              <HeldPlaces count={places} twoLines={several} />
+            </ul>
+          )}
+        </Rows>
+        <RoomBelow rows={roomBelow} twoLines={several} />
+      </RowSection>
 
       <ScratchFiles bytes={report?.scratchBytes} />
       {status}

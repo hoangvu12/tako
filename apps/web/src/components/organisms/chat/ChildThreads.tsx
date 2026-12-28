@@ -17,7 +17,7 @@ import { WORK_STATE } from "./strip-rows";
 const LIST_NAMES_AT = 8;
 const TREE_ROW = "flex min-h-[30px] min-w-0 items-center rounded-field hover:bg-ink/[0.06] has-[:focus-visible]:bg-ink/[0.06] touch:min-h-11";
 const TREE_NAME = "flex min-h-[30px] min-w-0 flex-1 items-center gap-2 rounded-field ps-2 pe-1 text-left text-label leading-[18px] touch:min-h-11";
-const TREE_END = "flex size-7 shrink-0 items-center justify-center";
+const TREE_END = "flex size-7 shrink-0 items-center justify-center touch:size-11";
 
 export interface SwitcherMenu {
   bot: Bot;
@@ -47,7 +47,7 @@ function ThreadRow({ node, branch, named, menu }: { node: WorkNode; branch: Tree
       </Pressable>
       {branch
         ? <Pressable data-branch-toggle={node.id} aria-label={t("threads.children")} aria-expanded={branch.open} onClick={branch.toggle}
-            className={cn(TREE_END, "rounded-full text-ink-tertiary hover:text-ink touch:size-11")}>
+            className={cn(TREE_END, "rounded-full text-ink-tertiary hover:text-ink")}>
             <ChevronDown size={12} aria-hidden="true" className={cn(branch.open && "rotate-180")} />
           </Pressable>
         : <span className={TREE_END}>{mark}</span>}

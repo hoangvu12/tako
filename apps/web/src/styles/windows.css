@@ -60,7 +60,6 @@
   }
   [data-skin="grok-dark"] .ui-window[data-presentation="sheet"] { --color-menu: #2a2a2d; }
   .ui-window[data-presentation="sheet"][data-full] { height: 100dvh; }
-  .ui-window[data-presentation="sheet"]:has([data-over-actions]) { --over-actions: 8px; }
   @media (max-width: 639.98px) { .ui-window[data-full] { height: 100dvh; } }
   .ui-window[data-presentation="sheet"]:is([data-open], [data-ending-style]) {
     opacity: 1;
