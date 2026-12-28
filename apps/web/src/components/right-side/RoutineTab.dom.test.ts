@@ -359,6 +359,24 @@ describe("a routine's tab", () => {
       expect(text()).toContain("$0.75");
     });
 
+    it("takes no new weekly cap until the one that is set is known, and says when it could not load", async () => {
+      answers["GET /api/routines/r1/forecast"] = refuse("not now");
+      await open();
+      await press("MoreAI, weekly cap, late start, address");
+      expect(() => named("Weekly cap")).toThrow();
+      expect(alerts()).toEqual(["Couldn't load this."]);
+      let answer = () => {};
+      answers["GET /api/routines/r1/forecast"] = () => new Promise((resolve) => { answer = () => resolve({ ...forecast, capUsd: 5 }); });
+      await press("Try again");
+      expect(named("Weekly cap").disabled).toBe(true);
+      expect(named("Weekly cap").placeholder).toBe("");
+      await act(async () => answer());
+      await settle();
+      expect(named("Weekly cap").disabled).toBe(false);
+      expect(named("Weekly cap").value).toBe("5");
+      expect(alerts()).toEqual([]);
+    });
+
     it("keeps a new weekly cap in its field, and puts the old one back with the reason when it is refused", async () => {
       let capUsd = 5;
       answers["GET /api/routines/r1/forecast"] = () => ({ ...forecast, capUsd });

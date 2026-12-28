@@ -205,7 +205,7 @@ function MoreNames({ routine, once }: { routine: Routine; once: boolean }) {
 }
 
 function More({ bot, routine, saves, when }: { bot: Bot; routine: Routine; saves: RowSaves; when: WhenDraft }) {
-  const cost = useRoutineCost(routine.id), cap = useWeeklyCap(routine.id);
+  const cost = useRoutineCost(routine.id), cap = useWeeklyCap(routine.id), capUnknown = !cost.value && cost.failed;
   const [main, pickMain] = useOptimisticPick(routine.modelSelection, (next) => saves.routine("ai", routine.id, { modelSelection: next ?? null }));
   const [backups, pickBackups] = useOptimisticPick(routine.fallback, (next) => saves.routine("backup", routine.id, { fallback: next ?? null }));
   const saveWeekly = (text: string) => {
@@ -222,10 +222,12 @@ function More({ bot, routine, saves, when }: { bot: Bot; routine: Routine; saves
           <Row name="backup" label={t("model.backup.row")} error={saves.errors.backup}><BackupPill bot={bot} main={main} value={backups} onChange={pickBackups} className={selectCls} /></Row>
         </>
       )}
-      <Row name="cap" label={t("usage.cap.label")} hint={t("usage.cap.routineHint")} error={saves.errors.cap ?? cap.error}>
-        <span aria-hidden="true">$</span>
-        <SavedField inputMode="decimal" aria-label={t("usage.cap.label")} disabled={!cost.value && !cost.failed} placeholder={t("usage.cap.none")}
-          value={cost.value?.capUsd ? String(cost.value.capUsd) : ""} onSave={saveWeekly} className="w-20" />
+      <Row name="cap" label={t("usage.cap.label")} hint={t("usage.cap.routineHint")} error={capUnknown ? t("common.loadFailed") : saves.errors.cap ?? cap.error}>
+        <span aria-hidden="true" className={cn(capUnknown && "invisible")}>$</span>
+        {capUnknown ? <button type="button" onClick={() => void cost.askAgain()} className={cn(pillCls, "min-w-20 px-1.5")}>{t("usage.graph.retry")}</button> : (
+          <SavedField inputMode="decimal" aria-label={t("usage.cap.label")} disabled={!cost.value} placeholder={cost.value ? t("usage.cap.none") : undefined}
+            value={cost.value?.capUsd ? String(cost.value.capUsd) : ""} onSave={saveWeekly} className="w-20" />
+        )}
       </Row>
       {mayStartLate(routine, when.preset === "once") && (
         <Row name="late" label={t("routines.catchUp.label")} hint={t("routines.catchUp.hint")} error={saves.errors.late}>
