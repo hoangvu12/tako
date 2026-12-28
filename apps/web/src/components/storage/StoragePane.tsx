@@ -197,8 +197,9 @@ function BotFilesPage() {
   const several = state.bots.some((bot) => bot.device);
   const asking = isAsking(report);
   const sized = report !== null && report.bots.every(isSized);
-  const lastOrder = useLastOrder("tako-storage-order", sized && !asking ? report.bots.map(filesKey) : null);
-  const bots = useKeptOrder(report?.bots ?? [], filesKey, sized ? [] : lastOrder);
+  const biggestFirst = [...report?.bots ?? []].sort((a, b) => botBytes(b) - botBytes(a));
+  const lastOrder = useLastOrder("tako-storage-order", sized && !asking ? biggestFirst.map(filesKey) : null);
+  const bots = useKeptOrder(biggestFirst, filesKey, sized ? [] : lastOrder);
   const { shows, places } = useHeldList("tako-storage-rows", {
     known: report !== null, asking, rows: bots.length, firstGuess: state.bots.filter((bot) => bot.messages.some((message) => message.role === "user")).length,
   });

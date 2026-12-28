@@ -15,7 +15,7 @@ const fixture = vi.hoisted(() => ({
 const owner = vi.hoisted(() => ({ value: true as boolean | null }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => owner.value }));
 vi.mock("@/state/store", () => ({
-  api: fixture.api,
+  api: (path: string, ...rest: unknown[]) => path === "/api/kept-values" ? Promise.resolve({ kept: [] }) : fixture.api(path, ...rest),
   useStore: () => ({ state: { config: fixture.config }, dispatch: fixture.dispatch }),
 }));
 
