@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Connect, type Plugin } from "vite-plus";
 import react from "@vitejs/plugin-react";
+import reactOxc from "@vitejs/plugin-react-oxc";
 import tailwindcss from "@tailwindcss/vite";
 import { devApiProxy } from "../../scripts/testing/dev-api-proxy.ts";
 import { formulaFonts } from "../../scripts/formula-fonts.ts";
@@ -90,10 +91,18 @@ function preloadApp(): Plugin {
   };
 }
 
+const compiler = process.env.TAKO_REACT_COMPILER;
+const source = { include: /\/apps\/web\/src\/.*\.tsx?$/, exclude: /\.test\.tsx?$/ };
+const reactPlugins = compiler === "babel"
+  ? react({ ...source, babel: { plugins: ["babel-plugin-react-compiler"] } })
+  : compiler === "oxc" || compiler === "oxc-control"
+    ? reactOxc({ ...source, compiler: compiler === "oxc" })
+    : react();
+
 export default defineConfig({
   root: page("."),
   envDir: root,
-  plugins: [react(), tailwindcss(), formulaFonts, localesWithoutKeys(), windowPages(), preloadApp(), thirdPartyNotices()],
+  plugins: [reactPlugins, tailwindcss(), formulaFonts, localesWithoutKeys(), windowPages(), preloadApp(), thirdPartyNotices()],
   worker: { format: "es" },
   build: {
     outDir: fileURLToPath(new URL("../../dist", import.meta.url)),
