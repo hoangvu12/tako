@@ -82,4 +82,15 @@ function AppsWindow() {
   return useConnectApps().open ? <ConnectAppsHost /> : null;
 }
 
-createRoot(document.getElementById("root")!).render(<DesktopCapabilitiesProvider><StoreProvider><Gallery /><AppsWindow /></StoreProvider></DesktopCapabilitiesProvider>);
+function SettingsOpenings() {
+  const { state, dispatch } = useStore();
+  const [openings, setOpenings] = useState(0);
+  useEffect(() => {
+    if (!state.appSettingsOpen) return;
+    setOpenings((before) => before + 1);
+    dispatch({ type: "toggleAppSettings", open: false });
+  }, [state.appSettingsOpen, dispatch]);
+  return <output hidden data-settings-openings={openings} />;
+}
+
+createRoot(document.getElementById("root")!).render(<DesktopCapabilitiesProvider><StoreProvider><Gallery /><AppsWindow /><SettingsOpenings /></StoreProvider></DesktopCapabilitiesProvider>);
