@@ -86,6 +86,7 @@ export const BOT_PLACES: Readonly<Record<string, Where>> = {
   "script-lists.json": "stays: only the app uses it",
   "owner-routines.json": "stays: only the app uses it",
   "routine-probes.json": "stays: only the app uses it",
+  "script-yeses.json": "stays: only the app uses it",
   "browser-uploads": "stays: only the app uses it",
   "remote-threads.json": "stays: only the app uses it",
   "index.json": "stays: only the app uses it",

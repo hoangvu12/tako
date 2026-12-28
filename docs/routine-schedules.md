@@ -190,7 +190,7 @@ This is Hermes Agent's `context_from` plus its `bot-chat` delivery.
 Script-only and preflight routines are the cheap end of a chain: a script with
 `post` and `hand_to` sends its output to another bot without any AI turn on the
 first bot, and a script with `save_to` keeps its output in the bot's folder
-(docs/proactive-routines.md "Script-only routines").
+(docs/proactive-routines.md "A routine's script").
 
 ## Proof of life and quiet hours
 

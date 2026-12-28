@@ -20,7 +20,7 @@ function harness() {
   let answer: PublicPage = page("<p>hello</p>");
   const failed: string[] = [];
   let now = 1_800_000_000_000, reads = 0;
-  const probes = createRoutineProbes({ dataDir, now: () => now, fetch: async () => { reads++; return answer; }, failed: (_routine, sentence, count) => failed.push(`${count}: ${sentence}`) });
+  const probes = createRoutineProbes({ script: async () => ({ outcome: "returned", output: "" }), dataDir, now: () => now, fetch: async () => { reads++; return answer; }, failed: (_routine, sentence, count) => failed.push(`${count}: ${sentence}`) });
   return { probes, failed, set: (next: PublicPage) => { answer = next; }, advance: (ms: number) => { now += ms; }, reads: () => reads };
 }
 

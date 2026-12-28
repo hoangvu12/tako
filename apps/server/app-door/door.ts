@@ -1,4 +1,4 @@
-import { appSlug, changesApp, sendsWithApp, type AppCall } from "../../../packages/shared/app-calls.ts";
+import { appSlug, buysWithApp, changesApp, sendsWithApp, type AppCall } from "../../../packages/shared/app-calls.ts";
 import { appMailOf } from "../../../packages/shared/app-mail.ts";
 import type { AppActionListing, AppListing, ConnectedAccount } from "../../../packages/shared/connected-apps.ts";
 import { ERROR_DUMP_REFUSAL, sendsErrorDump } from "../../../packages/shared/failed-turn.ts";
@@ -18,7 +18,7 @@ import { DRY_RUN_REFUSAL } from "../host/routine-guard.ts";
 import { QUEUED, type EmailCardDetails, type OutboundHold, type OutboundHoldBot } from "../outbound-hold.ts";
 import { READ_AND_DRAFT_REFUSAL } from "../read-and-draft.ts";
 import type { SendDecline } from "../../../packages/shared/declined-sends.ts";
-import type { Step, StepDecision } from "../permissions/decide.ts";
+import type { SavedScript, Step, StepDecision } from "../permissions/decide.ts";
 import { redactSecretsInText } from "../redact.ts";
 import { needsNoAccount, pickAccount } from "./account.ts";
 import type { AskForChange, RecordUnasked } from "./change-card.ts";
@@ -37,7 +37,7 @@ export interface DoorTurn {
   active(): boolean;
   drafts: Set<string>;
   onlyReads?: true;
-  script?: Pick<ScriptRun, "askOnce" | "hasAnswerFor" | "heldForTheEnd" | "whileCardIsOpen" | "words">;
+  script?: Pick<ScriptRun, "alone" | "askOnce" | "computerOff" | "decided" | "hasAnswerFor" | "holdForTheEnd" | "needsYes" | "onlyLooks" | "saved" | "words" | "wouldChange">;
 }
 
 export interface AppRequest {
@@ -58,7 +58,7 @@ export interface AppDoorDeps {
   hold: Pick<OutboundHold, "hold" | "showSendResult">;
   askForChange: AskForChange;
   recordUnasked: RecordUnasked;
-  decideStep(bot: DoorBot, threadId: string, step: Step): Promise<StepDecision>;
+  decideStep(bot: DoorBot, threadId: string, step: Step, script?: SavedScript): Promise<StepDecision>;
   declinedStep(bot: DoorBot, threadId: string, step: Step): SendDecline | undefined;
   decide(row: Omit<DecisionRow, "at">): void;
   files: {
@@ -213,12 +213,14 @@ export function createAppDoor(deps: AppDoorDeps) {
   async function approval(turn: DoorTurn, bot: DoorBot, app: AppListing, call: AppCall, attachments: Attachment[]): Promise<{ card?: string; underRule?: string; notAskedBecause?: NotAskedBecause; text?: string; waits?: true; asked?: true }> {
     const mode = deps.mode(turn.botId, turn.threadId);
     const step: Step = { kind: appActionKind(call), tool: call.slug, input: call.arguments ?? {}, app: app.label, target: call.app.label, ...(call.app.account ? { account: call.app.account } : {}) };
+    const { script } = turn, holdForTheEnd = script?.holdForTheEnd;
     const decide = () => {
-      const deciding = deps.decideStep(bot, turn.threadId, step);
-      return turn.script ? turn.script.whileCardIsOpen(deciding) : deciding;
+      const deciding = deps.decideStep(bot, turn.threadId, step, script?.saved);
+      return script ? script.decided(deciding) : deciding;
     };
+    if (script?.alone && buysWithApp(call) && (mode === "auto" || mode === "supervised")) return { text: script.needsYes() };
     if (sendsWithApp(call)) {
-      const answer = await deps.hold.hold({ bot, threadId: turn.threadId, tool: call.slug, calls: [call], mode, active: turn.active, attachments, step: { declined: deps.declinedStep(bot, turn.threadId, step), decide }, ...(turn.script ? { holdForScriptEnd: (held) => { turn.script!.heldForTheEnd.push(held); } } : {}), appAction: async () => { const named = await thingNamed(turn.botId, call, runRead); return named.share ? appAction(call, app, named) : undefined; }, emailDetails: async () => sayingWhichAccount(await appMailDetails({ runRead }, turn.botId, call, attachments), (await accounts.list()).filter((one) => one.app === app.id).length > 1) });
+      const answer = await deps.hold.hold({ bot, threadId: turn.threadId, tool: call.slug, calls: [call], mode, active: turn.active, attachments, step: { declined: deps.declinedStep(bot, turn.threadId, step), decide }, ...(holdForTheEnd ? { holdForScriptEnd: holdForTheEnd } : {}), appAction: async () => { const named = await thingNamed(turn.botId, call, runRead); return named.share ? appAction(call, app, named) : undefined; }, emailDetails: async () => sayingWhichAccount(await appMailDetails({ runRead }, turn.botId, call, attachments), (await accounts.list()).filter((one) => one.app === app.id).length > 1) });
       if (!answer.ok) return { text: answer.text, ...(answer.waits ? { waits: answer.waits } : {}) };
       return answer.approvedCardId ? { card: answer.approvedCardId, asked: true } : answer.underRule ? { underRule: answer.underRule } : answer.notAskedBecause ? { notAskedBecause: answer.notAskedBecause } : {};
     }
@@ -226,13 +228,13 @@ export function createAppDoor(deps: AppDoorDeps) {
     if (answeredByFence || !changesApp(call)) return {};
     if (mode === "full") return { notAskedBecause: "full-access" };
     const checked = await decide();
-    if (turn.script && call.app.effect === "delete" && checked.outcome === "card") {
-      turn.script.heldForTheEnd.push({ kind: "change", what: "changes", app: app.label, title: `${call.app.label} in ${app.label}`, text: redactSecretsInText(JSON.stringify(call.arguments ?? {}, null, 1)), call, files: attachments });
+    if (holdForTheEnd && call.app.effect === "delete" && checked.outcome === "card") {
+      holdForTheEnd({ kind: "change", what: "changes", app: app.label, title: `${call.app.label} in ${app.label}`, text: redactSecretsInText(JSON.stringify(call.arguments ?? {}, null, 1)), call, files: attachments });
       return { text: QUEUED, waits: true };
     }
     const repeats = !call.app.raw;
     const onceForScript = repeats ? `${call.slug} ${call.app.account}` : undefined;
-    const alreadyAnswered = turn.script?.hasAnswerFor(onceForScript) === true;
+    const alreadyAnswered = script?.hasAnswerFor(onceForScript) === true;
     const ownRule = checked.outcome === "card" && checked.rule?.stoppedBy === "your-rule";
     const refusedReadOnly = checked.outcome === "refused" && checked.readOnly === true;
     const decided = alreadyAnswered && !ownRule && !refusedReadOnly ? undefined : checked;
@@ -240,8 +242,8 @@ export function createAppDoor(deps: AppDoorDeps) {
     if (decided?.outcome === "go") return decided.underRule ? { underRule: decided.underRule } : decided.secondAiAllowed ? { notAskedBecause: "second-ai" } : {};
     const stopped = decided;
     let changeCard: string | undefined;
-    const askOnCard = () => deps.askForChange({ bot, threadId: turn.threadId, call, app, active: turn.active, stopped, shown: (cardId) => { changeCard = cardId; }, ...(turn.script && repeats && !ownRule ? { script: turn.script.words } : {}) });
-    const refused = await (turn.script ? turn.script.askOnce(ownRule ? undefined : onceForScript, askOnCard, (answer) => answer !== null) : askOnCard());
+    const askOnCard = () => deps.askForChange({ bot, threadId: turn.threadId, call, app, active: turn.active, stopped, shown: (cardId) => { changeCard = cardId; }, ...(script && repeats && !ownRule ? { script: script.words } : {}) });
+    const refused = await (script ? script.askOnce(ownRule ? undefined : onceForScript, askOnCard, (answer) => answer !== null) : askOnCard());
     if (!refused) stopped?.allowed();
     return refused ? { text: refused } : { asked: true, ...(changeCard ? { card: changeCard } : {}) };
   }
@@ -264,6 +266,7 @@ export function createAppDoor(deps: AppDoorDeps) {
     const detour = draftDetour(asked);
     if (detour) return { ok: false, text: detour };
     if (deps.unattended.refusesAppCall(bot, turn.threadId, asked)) return { ok: false, text: READ_AND_DRAFT_REFUSAL };
+    if (changesApp(asked) && turn.script?.onlyLooks) return { ok: false, text: turn.script.wouldChange() };
     if (changesApp(asked) && deps.testRun(turn.threadId)) return refuse("test-run", DRY_RUN_REFUSAL);
     if (sendsWithApp(asked) && sendsErrorDump([asked])) return refuse("error-dump", ERROR_DUMP_REFUSAL);
     let account: ConnectedAccount | undefined, card: string | undefined;
@@ -288,7 +291,7 @@ export function createAppDoor(deps: AppDoorDeps) {
       showOnCard({ state: result.ok ? "sent" : unsent(call, result) });
       if (result.ok) {
         const kind = appActionKind(call);
-        if (!asked && !(turn.script && notAskedBecause === "full-access") && (kind === "app-send" || kind === "app-delete" || kind === "message")) await deps.recordUnasked({ botId: bot.id, threadId: turn.threadId, call, app, ...(underRule ? { underRule } : {}), ...(notAskedBecause ? { notAskedBecause } : {}) });
+        if (!asked && !(turn.script && !turn.script.alone && notAskedBecause === "full-access") && (kind === "app-send" || kind === "app-delete" || kind === "message")) await deps.recordUnasked({ botId: bot.id, threadId: turn.threadId, call, app, ...(underRule ? { underRule } : {}), ...(notAskedBecause ? { notAskedBecause } : {}) });
         return { ok: true, call, output: result.output, files: result.files };
       }
       return result.reconnect ? signedOut(app, account) : failed(app, call, result);
@@ -298,6 +301,7 @@ export function createAppDoor(deps: AppDoorDeps) {
       if (error instanceof Changed) return { ok: false, text: `Not done: ${error.message}. Make the call again.` };
       if (error instanceof Refused) return { ok: false, text: `Not done: ${error.message}` };
       const away = accountsAway(error);
+      if (away && turn.script && error instanceof HomeOffline) turn.script.computerOff = away;
       if (away) return { ok: false, text: away };
       throw error;
     }
@@ -369,15 +373,6 @@ export function createAppDoor(deps: AppDoorDeps) {
     }
   }
 
-  async function readChosen(botId: string, { app: appId, action, input }: Omit<AppRequest, "account">, signal: AbortSignal): Promise<unknown> {
-    const bot = deps.bot(botId), app = listingOf(appId);
-    if (!bot || !app) throw new AppReadError("refused", bot ? `Tako has no app "${appId}".` : "This bot no longer exists.");
-    const found = await accountFor(bot, app);
-    if ("ok" in found) throw new AppReadError(found.reconnect ? "signed-out" : "refused", found.text);
-    if (!found.account) throw new AppReadError("refused", `${app.label} has no account, so no script reads it.`);
-    return runRead({ botId, app: appId, account: found.account.id, action, input, signal });
-  }
-
   async function eventAccount(botId: string, { app: appId, account: wanted }: EventAsk, signsUp: boolean): Promise<{ app: AppListing; account: string }> {
     const bot = deps.bot(botId), app = listingOf(appId);
     if (!bot || !app) throw new AppReadError("refused", bot ? `Tako has no app "${appId}".` : "This bot no longer exists.");
@@ -444,7 +439,7 @@ export function createAppDoor(deps: AppDoorDeps) {
     return Boolean(bot && app && action?.effect === "read" && open(bot, app)(action));
   }
 
-  return { run, runApproved, runRead, readChosen, runEvent, eventChoices, mayRead, withAccountNow, choices, open, listingOf, actionOf };
+  return { run, runApproved, runRead, runEvent, eventChoices, mayRead, withAccountNow, choices, open, listingOf, actionOf };
 }
 
 export type AppDoor = ReturnType<typeof createAppDoor>;

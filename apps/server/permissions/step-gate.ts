@@ -8,7 +8,7 @@ export interface StepAsk {
   insteadOfCard?: string;
 }
 
-export type StepGate = (turn: DecidingTurn, asked: StepAsk, options: { signal: AbortSignal; script?: Pick<ScriptRun, "askOnce" | "whileCardIsOpen"> }) => Promise<string | null>;
+export type StepGate = (turn: DecidingTurn, asked: StepAsk, options: { signal: AbortSignal; script?: Pick<ScriptRun, "askOnce" | "decided"> }) => Promise<string | null>;
 
 function whyNotAnswered(error: unknown): CardNotAnswered {
   if (error instanceof CardNotAnswered) return error;
@@ -18,7 +18,7 @@ function whyNotAnswered(error: unknown): CardNotAnswered {
 export function createStepGate(deps: { decide: Decide; showCard(turn: DecidingTurn, card: AskFirstCardRequest, ended: AbortSignal): Promise<AskFirstAnswer> }): StepGate {
   return async (turn, { step, card, insteadOfCard }, { signal, script }) => {
     const deciding = deps.decide(turn, step);
-    const decided = await (script ? script.whileCardIsOpen(deciding) : deciding);
+    const decided = await (script ? script.decided(deciding) : deciding);
     if (decided.outcome === "refused") return decided.text;
     if (insteadOfCard && decided.outcome !== "go") return insteadOfCard;
     if (decided.outcome !== "card") return null;

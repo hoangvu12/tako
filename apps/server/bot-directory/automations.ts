@@ -4,8 +4,7 @@ import type { WireDevice } from "../../../packages/shared/device-link.ts";
 import { whyNotOnline, type DeviceLink } from "../device-link/link.ts";
 import { DeviceLinkError, linkRoute, type LinkRoute } from "../device-link/route.ts";
 import { canReach, type RosterMember } from "../peer-roster.ts";
-import { appScriptIn, appScriptRefusal } from "../routine-app-script.ts";
-import { setsScript } from "../routine-script.ts";
+import { scriptIn, scriptRefusal } from "../routine-script.ts";
 import type { UsageParts } from "../routine-usage-report.ts";
 import type { JsonValue } from "../schema.ts";
 import type { BotRecord } from "../store.ts";
@@ -117,8 +116,7 @@ export function createAutomationsAcross(deps: AutomationsAcrossDeps) {
         return { ...read, trigger: { ...read.trigger, addressRefused: `${member.name} runs on ${member.device}: its address is on the automation's card there, under Copy address.` } };
       },
       async change(request, fromThreadId) {
-        if (setsScript(request)) return { status: 403, body: { error: `A check that runs a command is set up from ${member.name}'s own chat on ${member.device}, where the person allows the command.` } };
-        if (appScriptIn(request)) return { status: 403, body: { error: appScriptRefusal({ otherBot: true, outside: false, removed: false }) } };
+        if (scriptIn(request) !== undefined) return { status: 403, body: { error: scriptRefusal({ otherBot: true, removed: false }) } };
         const answer = await ask(member.owner, member.device, automationChange, { botId: member.id, from: { botId: from.id, name: from.name, threadId: fromThreadId }, request });
         if (typeof answer === "string") return { status: 503, body: { error: `${answer} ${member.name} runs there, so nothing was changed. Read it back with trigger_info before trying again.` } };
         return { status: answer.status, body: { ...answer.body, device: member.device } };

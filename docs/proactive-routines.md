@@ -51,32 +51,30 @@ turn them back on when the person returns (`apps/server/host/away-guard.ts`).
    answerer (Claude today). On any other engine its checks hand it no mail
    and no meeting.
 
-## Script-only routines
+## A routine's script
 
-A script check (`probe.kind: "script"`) with `post: true` runs its command on
-schedule and posts what it prints as the bot's reply. No AI turn runs.
+A script (`probe.kind: "script"`, `probe.code`) is the JavaScript a bot runs in a
+chat with `run_tako_script`, run on the schedule with no AI turn. It calls Tako's
+tools with `tako(name, args)`: commands on any linked computer, apps, email.
 
-- **Posts.** Any output, as written.
-- **Quiet.** Empty output, or a last line of `{"wakeAgent": false}`.
-- **Fails.** A non-zero exit or a timeout. The routine's `timeoutMinutes` sets
-  the limit; without it the limit is 60 seconds.
-- **Fence.** The script runs read-only by default.
-- **`access: "full"`.** Runs it outside the fence, as the server's user, so it can
-  write files. A bot cannot grant this alone: the person approves it on a card.
-  The card also says the script posts without the AI.
+- **Something new.** What it returns differs from last time: the bot wakes with
+  it. With `post: true` it goes out as the bot's reply instead, with no AI turn.
+- **Quiet.** Nothing, `""`, `null` or `[]`.
+- **Fails.** The bot wakes with the error and can mend the script. The routine's
+  `timeoutMinutes` sets the limit; without it the limit is 10 minutes.
+- **A computer is off.** The run is skipped and says so on the routine's strip.
+- **Permissions.** The bot's own, decided in one place for chats and scripts
+  (`apps/server/permissions/decide.ts`). Nobody is there to answer a card, so a step
+  that needs a yes stops the script and wakes the bot, which makes the call itself.
+  A yes to a command holds for the saved script until its code or the person's
+  Ask first rules change.
+- **Saving** tries it once and stops before the first step that changes or sends.
 - **`saveTo` (tool: `check.save_to`).** Tako writes each new output to a file in
-  the bot's own folder (`workspaces/<bot>/<path>`), so a script's results can be
-  used locally with no full access card. The path must stay inside the folder,
-  is never followed through a link, and never lands on `MEMORY.md`, `memory/`,
-  `SOUL.md` or `skills/`. It replaces the file each time, or with
+  the bot's own folder (`workspaces/<bot>/<path>`). The path must stay inside the
+  folder, is never followed through a link, and never lands on `MEMORY.md`,
+  `memory/`, `SOUL.md` or `skills/`. It replaces the file each time, or with
   `saveMode: "append"` (`check.save_mode`) adds a `## <time>` line and the output,
   keeping the newest 1 MB. A test run saves nothing (`apps/server/routine-save.ts`).
-- **On Tako cloud.** Script checks run there too, in the bot's box exactly as
-  background jobs do (docs/background-jobs.md "Where it runs": its mounts,
-  egress gate, seccomp filter and environment allow-list, `HOME` in
-  `workspaces/<bot>/.jobs/home`). Only the owner's own chat may set one up, as on
-  a desktop. `access: "full"` is refused on a Cloud, and a box that is off fails
-  the check with one plain sentence instead of running the script bare.
 
 ## Reliability, for every routine with checks
 

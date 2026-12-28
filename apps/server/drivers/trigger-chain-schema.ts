@@ -1,5 +1,5 @@
 export const SCRIPT_SAVE_SCHEMA = {
-  save_to: { type: "string", description: "script only: file in your folder its output is written to (no card needed)." },
+  save_to: { type: "string", description: "script only: file in your folder what it returns is written to." },
   save_mode: { type: "string", enum: ["append"] },
 } as const;
 

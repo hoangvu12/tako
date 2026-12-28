@@ -193,7 +193,7 @@ export function createEmailHost(deps: EmailHostDeps) {
       // Before anything comes back: a failure halfway must not leave mail in a conversation not marked as outside work.
       let files: MailFile[] = [], inReplyToId: string | undefined, asked = true, underRule: string | undefined, notAskedBecause: NotAskedBecause | undefined;
       if (name === "EMAIL_MARK_MESSAGES" && args.read === undefined && args.flagged === undefined) return emailError("Say how to mark them, in read or flagged.");
-      if (isEmailRead(name)) deps.markOutside(capability.threadId);
+      if (isEmailRead(name) && !script?.alone) deps.markOutside(capability.threadId);
       if (name === "EMAIL_SEND_MESSAGE") {
         if (![args.to, args.cc, args.bcc].some(Boolean)) return emailError("Say who it goes to, in to, cc or bcc.");
         const attached = emailAttachments(args.attachments, [...(deps.attachableRoots?.(capability.botId, capability.threadId) ?? []), savedFilesDir(deps.dataDir, capability.botId, capability.threadId)]);
@@ -228,7 +228,7 @@ export function createEmailHost(deps: EmailHostDeps) {
         deps.appendMessage(capability.threadId, {
           role: "bot", kind: "activity", tool: { name: `mcp__${EMAIL_MCP_SERVER}__${name}`, ok: true, summary: `Sent from ${mailbox.address} to ${to.length} recipient(s)` },
         });
-        if (!asked && !(script && notAskedBecause === "full-access")) deps.appendMessage(capability.threadId, {
+        if (!asked && !(script && !script.alone && notAskedBecause === "full-access")) deps.appendMessage(capability.threadId, {
           role: "bot", kind: "options",
           card: { title: "", subtitle: JSON.stringify({ from: mailbox.address, to: to.join(", "), subject: args.subject, text: args.text }), options: [], requestId: randomUUID(), requestType: "permission", tool: `mcp__${EMAIL_MCP_SERVER}__${name}`,
             actionKind: "message", appAction: { app: mailbox.address, action: "Send email", target: to.join(", ") }, answered: "allow", autoApplied: true, sendResult: { state: "sent" }, ...(underRule ? { underRule } : {}), ...(notAskedBecause ? { notAskedBecause } : {}) },

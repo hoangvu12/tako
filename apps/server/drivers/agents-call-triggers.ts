@@ -314,7 +314,7 @@ function routineChain(args: Json): { chain?: Json | null; error?: string } {
 function routineEvent(raw: unknown, script: Json | null | undefined): { probe?: Json; error?: string } {
   const event = typeof raw === "string" ? parsedJson(raw) : raw;
   if (!isRecord(event)) return { error: 'event must be an object: {"app":"gmail","name":"...","input":{...},"says":"When Rosa writes"}. find_app_actions with events true gives the names.' };
-  if (script && script.kind !== "apps") return { error: "Beside an event only a check of kind apps goes." };
+  if (script && script.kind !== "script") return { error: "Beside an event only a check of kind script goes." };
   return { probe: { kind: "event", url: "", event, ...(script ? { code: script.code } : {}) } };
 }
 
@@ -326,19 +326,15 @@ function routineCheck(raw: unknown, clear: unknown): { probe?: Json | null; erro
   if (raw == null) return {};
   let value = raw;
   if (typeof value === "string") { try { value = JSON.parse(value); } catch { return { error: "check must be an object." }; } }
-  if (!isRecord(value)) return { error: 'check must be an object such as {"kind":"page","url":"https://example.com/status"} or {"kind":"script","command":"..."}.' };
+  if (!isRecord(value)) return { error: 'check must be an object such as {"kind":"page","url":"https://example.com/status"} or {"kind":"script","code":"..."}.' };
   const kind = value.kind;
   if (kind === "script") {
-    if (typeof value.command !== "string" || !value.command.trim()) return { error: "A script check needs command: one shell command line." };
+    if (typeof value.code !== "string" || !value.code.trim()) return { error: "A script check needs code: JavaScript that calls tako(...). The automations skill shows one." };
     if (value.save_to !== undefined && (typeof value.save_to !== "string" || !value.save_to.trim())) return { error: "save_to must be a file path inside your own folder, such as reports/prices.md." };
-    return { probe: { kind, url: "", command: value.command.trim(), ...(value.post !== undefined ? { post: value.post } : {}), ...(value.access !== undefined ? { access: value.access } : {}),
+    return { probe: { kind, url: "", code: value.code.trim(), ...(value.post !== undefined ? { post: value.post } : {}),
       ...(typeof value.save_to === "string" ? { saveTo: value.save_to.trim() } : {}), ...(value.save_mode !== undefined ? { saveMode: value.save_mode } : {}) } };
   }
-  if (kind === "apps") {
-    if (typeof value.code !== "string" || !value.code.trim()) return { error: "An apps check needs code: JavaScript that reads the apps and returns what is there. The automations skill shows one." };
-    return { probe: { kind, url: "", code: value.code.trim() } };
-  }
-  if (kind !== "page" && kind !== "feed" && kind !== "price") return { error: "check.kind must be page, feed, price, script or apps." };
+  if (kind !== "page" && kind !== "feed" && kind !== "price") return { error: "check.kind must be page, feed, price or script." };
   if (typeof value.url !== "string" || !value.url.trim()) return { error: `A ${kind} check needs url: the full https address.` };
   const selector = typeof value.selector === "string" && value.selector.trim() ? value.selector.trim() : undefined;
   return { probe: { kind, url: value.url.trim(), ...(selector ? { selector } : {}) } };
@@ -404,13 +400,20 @@ async function readBack(id: string, action: string, forBotId: unknown, context: 
   return `\n\n${at}: "${String(r.trigger.name)}" is stored, ${r.trigger.enabled === false ? "paused" : "on"}${next}.`;
 }
 
+function triedScript(r: Json): string {
+  if (typeof r.scriptTriedUpTo === "string") return `\n\nThe script was tried and works up to its first step that changes or sends something outside its commands. Trying it stopped before that step: ${r.scriptTriedUpTo}\nThe schedule runs all of it.`;
+  if (typeof r.scriptNotTried === "string") return `\n\nThe script is saved but could not be tried: ${r.scriptNotTried}`;
+  if (typeof r.scriptReturned !== "string") return "";
+  return r.scriptReturned
+    ? `\n\nThe script ran once and works. It returned what is below, which counts as seen: runs wake you only for what is new after it. Tell the person now if it matters to them.\n${r.scriptReturned}`
+    : "\n\nThe script ran once and works. It found nothing now; runs wake you once it does.";
+}
+
 function appliedText(r: Json, done: string, action: string, forOtherBot: boolean, stored: string): ToolCallResult {
   const summary = typeof r.summary === "string" && r.summary.trim() ? `\n\n${r.summary.trim()}` : "";
   const detail = typeof r.detail === "string" && r.detail.trim() ? `\n\n${r.detail.trim()}` : "";
   const id = resultIdOf(r);
-  const script = typeof r.scriptReturned !== "string" ? "" : r.scriptReturned
-    ? `\n\nThe script ran once and works. It returned what is below, which counts as seen: runs wake you only for what is new after it. Tell the person now if it matters to them.\n${r.scriptReturned}`
-    : "\n\nThe script ran once and works. It found nothing now; runs wake you once it does.";
+  const script = triedScript(r);
   const attention = r.settlementPending && typeof r.message === "string" ? `\n\nNeeds attention: ${r.message}`
     : isRecord(r.result) && typeof r.result.message === "string" ? `\n\nNeeds attention: ${r.result.message}` : "";
   return {
@@ -427,7 +430,6 @@ async function request(body: Json, context: ToolCallContext, done: string): Prom
     const error = typeof r.error === "string" ? r.error : `HTTP ${status}`;
     return { text: `The trigger change did not apply: ${error}\n\nDo not claim it was applied. Fix what the error says, or tell the person plainly what is missing.`, isError: true };
   }
-  if (r.state === "pending") return { text: "Not applied yet: this check runs a command with no AI, so a card in this chat now asks the person to allow it, showing the exact command. It applies once they confirm. Tell them in one sentence and end your turn; do not set it up again." };
   if (r.state === "suggested") return { text: "Nothing is set up yet: this chat now shows it as a Suggested routine card with Add and Dismiss. Say in one sentence what you suggest, and don't bring it up again. If they say yes in words, create it without suggest." };
   const action = String(body.action ?? "");
   const id = typeof body.triggerId === "string" ? body.triggerId : resultIdOf(r);
@@ -568,7 +570,7 @@ async function createTrigger(args: Json, forBotId: string | undefined, context: 
   const { fields, error } = triggerFields(args);
   if (error) return { text: error, isError: true };
   if (!fields.name || !fields.instructions) return { text: "trigger action=create needs name and instructions.", isError: true };
-  if (args.suggest === true && (when === "webhook" || forBotId || (isRecord(fields.probe) && ["script", "apps", "event"].includes(String(fields.probe.kind))))) return { text: "suggest is for your own schedules without a script check or app event. Tell the person in words what you would set up.", isError: true };
+  if (args.suggest === true && (when === "webhook" || forBotId || (isRecord(fields.probe) && ["script", "event"].includes(String(fields.probe.kind))))) return { text: "suggest is for your own schedules without a script or app event. Tell the person in words what you would set up.", isError: true };
   const suggest = args.suggest === true ? { suggest: true } : {};
   if (when === "limit_reset") {
     const misplaced = ["schedule", "webhook_event_types", "run_on_startup", "runOnStartup", "watch"].find((key) => args[key] !== undefined && args[key] !== null);

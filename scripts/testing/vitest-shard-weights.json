@@ -300,7 +300,6 @@
   "apps/server/respond-replay.e2e.test.ts": 1,
   "apps/server/routes/desktop-viewer.test.ts": 44,
   "apps/server/routine-address.e2e.test.ts": 4,
-  "apps/server/routine-app-script.test.ts": 15,
   "apps/server/routine-continuity.e2e.test.ts": 4,
   "apps/server/routine-cron.e2e.test.ts": 4,
   "apps/server/routine-delegation.e2e.test.ts": 48,

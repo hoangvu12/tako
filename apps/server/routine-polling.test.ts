@@ -1,13 +1,12 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { CHECK_BOOT_HOLD_MS } from "./routine-check-pacing.ts";
 import { continuityCarry } from "./routine-execution.ts";
-import { createRoutineProbes, NO_SCRIPTS, sectionOf, withProbes } from "./routine-probe.ts";
+import { createRoutineProbes, sectionOf, withProbes } from "./routine-probe.ts";
 import { cleanProbe } from "./routine-quiet.ts";
-import { bwrapArgs, runCheckScript, sandboxProfile, setsScript, wakeAsked } from "./routine-script.ts";
 import { RoutineManager, type RoutineRun } from "./routines.ts";
 import type { PublicPage } from "./wait-probes.ts";
 
@@ -29,7 +28,7 @@ function polling(read: (tick: number) => { output?: string; page?: string; error
   };
   const probes = createRoutineProbes({
     dataDir: dir, now: () => now, fetch: page,
-    script: async () => { const found = read(tick); return found.error ? { ok: false, error: found.error } : { ok: true, output: found.output ?? "" }; },
+    script: async () => ({ outcome: "returned", output: read(tick).output ?? "" }),
   });
   let thread = 0;
   const manager = new RoutineManager({
@@ -57,24 +56,14 @@ describe("a polling routine with a plain check", () => {
     let version = 0;
     const h = polling((tick) => { if (changesAt.has(tick)) version++; return { output: `last message id: ${100 + version}` }; });
     h.manager.create({ name: "Telegram watch", prompt: "Tell me about new messages in the group.", botId: "b", continuity: true,
-      schedule: { type: "interval", everyMinutes: 60, anchorAt: START + HOUR }, probe: { kind: "script", url: "", command: "tg-last-id" } });
+      schedule: { type: "interval", everyMinutes: 60, anchorAt: START + HOUR }, probe: { kind: "script", url: "", code: "return last;" } });
     h.boot();
     for (let hour = 0; hour < 24; hour++) await h.hour();
     expect(h.prompts).toHaveLength(2);
     expect(h.prompts[0]).toContain("last message id: 101");
-    expect(h.prompts[0]).toContain("What it printed at the last check");
+    expect(h.prompts[0]).toContain("What it returned last time");
     expect(h.prompts[0]).toContain("last message id: 100");
     expect(h.prompts[1]).toContain("last message id: 102");
-  });
-
-  it("stays asleep on {\"wakeAgent\": false} and always wakes on true", async () => {
-    const h = polling((tick) => ({ output: tick === 5 ? "{\"wakeAgent\": true, \"why\": \"due\"}" : "{\"wakeAgent\": false}" }));
-    h.manager.create({ name: "Due check", prompt: "Act on what is due.", botId: "b",
-      schedule: { type: "interval", everyMinutes: 60, anchorAt: START + HOUR }, probe: { kind: "script", url: "", command: "due" } });
-    h.boot();
-    for (let hour = 0; hour < 10; hour++) await h.hour();
-    expect(h.prompts).toHaveLength(1);
-    expect(h.prompts[0]).toContain("asked for this run");
   });
 
   it("watches only the part a selector names", async () => {
@@ -85,15 +74,6 @@ describe("a polling routine with a plain check", () => {
     for (let hour = 0; hour < 8; hour++) await h.hour();
     expect(h.prompts).toHaveLength(1);
     expect(h.prompts[0]).toContain("shipped");
-  });
-
-  it("never reports a failing script as quiet", async () => {
-    const failures: string[] = [];
-    const dir = tempDir();
-    const probes = createRoutineProbes({ dataDir: dir, failed: (_routine, sentence) => failures.push(sentence) });
-    const routine = { id: "r1", probe: { kind: "script", url: "", command: "x" }, checks: ["probe"], prompt: "p" } as never;
-    for (let i = 0; i < 3; i++) expect(await probes.check(routine, { manual: false })).toEqual({ trouble: `Couldn't check its script: ${NO_SCRIPTS}` });
-    expect(failures).toHaveLength(1);
   });
 });
 
@@ -107,69 +87,11 @@ describe("check parts", () => {
   });
 
   it("cleans a script or selector probe and refuses a bad one", () => {
-    expect(cleanProbe({ kind: "script", command: "  ./check.sh  " })).toEqual({ kind: "script", url: "", command: "./check.sh" });
+    expect(cleanProbe({ kind: "script", code: "  return 1;  " })).toEqual({ kind: "script", url: "", code: "return 1;" });
     expect(cleanProbe({ kind: "page", url: "https://a.example/", selector: "div.status" })).toEqual({ kind: "page", url: "https://a.example/", selector: "div.status" });
-    expect(() => cleanProbe({ kind: "script", command: "a\nb" })).toThrow(/one command line/);
+    expect(() => cleanProbe({ kind: "script", code: " " })).toThrow(/its code/);
     expect(() => cleanProbe({ kind: "feed", url: "https://a.example/", selector: "#x" })).toThrow(/only to a page/);
     expect(() => cleanProbe({ kind: "page", url: "https://a.example/", selector: "div > p" })).toThrow(/selector/);
-  });
-
-  it("reads wakeAgent only from a JSON last line", () => {
-    expect(wakeAsked("{\"wakeAgent\": false}")).toBe(false);
-    expect(wakeAsked("3 new\n{\"wakeAgent\":true}")).toBe(true);
-    expect(wakeAsked("wakeAgent false")).toBeUndefined();
-  });
-
-  it.skipIf(process.platform === "win32")("runs a script with only the base environment", async () => {
-    const result = await runCheckScript("echo \"$TAKO_SECRET_TEST:$HOME\"", { env: { TAKO_SECRET_TEST: "leak", HOME: "/tmp", PATH: process.env.PATH }, sandbox: false });
-    expect(result).toEqual({ ok: true, output: ":/tmp\n" });
-    expect(await runCheckScript("exit 3", { env: { PATH: process.env.PATH, HOME: "/tmp" }, sandbox: false })).toMatchObject({ ok: false, error: expect.stringMatching(/exit code 3/) });
-  });
-
-  it("runs a command that quotes a path with a space in it", async () => {
-    const file = join(tempDir(), "look here.mjs");
-    writeFileSync(file, "console.log('two new')");
-    expect(await runCheckScript(`"${process.execPath}" "${file}"`, { sandbox: false })).toEqual({ ok: true, output: "two new\n" });
-  });
-
-  it("knows a change that sets a script check", () => {
-    expect(setsScript({ action: "create", routine: { probe: { kind: "script" } } })).toBe(true);
-    expect(setsScript({ action: "update", changes: { probe: { kind: "page" } } })).toBe(false);
-  });
-});
-
-describe("the script sandbox on macOS", () => {
-  it("allows writes only to its scratch folder and no reads of the person's keys", () => {
-    const profile = sandboxProfile("/private/tmp/scratch", "/Users/a", "/Volumes/tako-data");
-    expect(profile).toContain("(deny file-write*)");
-    expect(profile).toContain('(allow file-write* (subpath "/private/tmp/scratch")');
-    for (const hidden of ["/Users/a/.ssh", "/Users/a/.codex/auth.json", "/Users/a/.kube", "/Users/a/.docker", "/Users/a/.config/tako-link", "/Volumes/tako-data"]) expect(profile).toContain(`(subpath "${hidden}")`);
-    expect(profile).not.toContain("network");
-  });
-
-  it.runIf(process.platform === "darwin")("blocks a write to the home folder and a read of ~/.ssh, and lets the scratch folder and the network be used", async () => {
-    const home = mkdtempSync(join(tmpdir(), "tako-sbx-home-"));
-    dirs.push(home);
-    const env = { HOME: home, PATH: process.env.PATH };
-    expect(await runCheckScript("echo ok > \"$TMPDIR/x\" && cat \"$TMPDIR/x\"", { env })).toEqual({ ok: true, output: "ok\n" });
-    expect(await runCheckScript("echo no > \"$HOME/written\"", { env })).toMatchObject({ ok: false, error: expect.stringMatching(/not permitted/) });
-    expect(await runCheckScript("mkdir -p \"$HOME/.ssh\"", { env })).toMatchObject({ ok: false });
-  });
-});
-
-describe("the script fence on Linux", () => {
-  it("binds the filesystem read-only, scratch writable, hides key folders and files, and keeps the network", () => {
-    const kinds: Record<string, "dir" | "file"> = { "/home/a/.ssh": "dir", "/home/a/.netrc": "file", "/home/a/.codex/auth.json": "file", "/home/a/.kube": "dir", "/home/a/.docker": "dir", "/home/a/.config/tako-link": "dir", "/srv/tako-data": "dir" };
-    const args = bwrapArgs("/tmp/tako-script-checks", "/home/a", "/srv/tako-data", "echo hi", (path) => kinds[path] ?? null);
-    expect(args.slice(0, 3)).toEqual(["--ro-bind", "/", "/"]);
-    expect(args.join(" ")).toContain("--bind /tmp/tako-script-checks /tmp/tako-script-checks");
-    for (const hidden of [".ssh", ".kube", ".docker", ".config/tako-link"]) expect(args.join(" ")).toContain(`--tmpfs /home/a/${hidden}`);
-    expect(args.join(" ")).toContain("--ro-bind /dev/null /home/a/.netrc");
-    expect(args.join(" ")).toContain("--ro-bind /dev/null /home/a/.codex/auth.json");
-    expect(args.join(" ")).toContain("--tmpfs /srv/tako-data");
-    expect(args).toContain("--share-net");
-    expect(args).not.toContain("--unshare-net");
-    expect(args.slice(-3)).toEqual(["/bin/sh", "-c", "echo hi"]);
   });
 });
 

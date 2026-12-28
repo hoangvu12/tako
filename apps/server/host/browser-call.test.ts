@@ -148,7 +148,7 @@ describe("a press in the browser", () => {
   it("is refused to a Read-only bot, as is typing, ticking, picking and any other step that doesn't only look", async () => {
     const { decide } = createDecide({
       reviewer: () => null, around: () => ({ personWordsOldestFirst: [], startedBy: "person", readOutsideTextSincePersonWrote: false }), rows: () => [],
-      rules: () => ({ askFirst: [], neverAsk: [] }), modeNow: () => "read-only", language: () => undefined, log() {},
+      rules: () => ({ askFirst: [], neverAsk: [] }), modeNow: () => "read-only", language: () => undefined, log() {}, scriptYeses: { of: () => new Set<string>(), keepOnly: () => {} },
     });
     const gate = createStepGate({ decide, showCard: async () => "allow" });
     const { session, use, reached } = pageAt("https://shop.example/office", YES, {

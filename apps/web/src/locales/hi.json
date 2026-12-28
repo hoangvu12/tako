@@ -775,7 +775,6 @@
   "approval.card.wantsTo": "{action} चाहता है",
   "approval.card.profileWantsToOwn": "{name} अपनी प्रोफ़ाइल अपडेट करना चाहता है",
   "approval.card.profileWantsToOther": "{name} @{target} की प्रोफ़ाइल अपडेट करना चाहता है",
-  "approval.aria.routineDetails": "रूटीन का विवरण",
   "approval.aria.profileChange": "प्रोफ़ाइल में बदलाव",
   "approval.aria.details": "मंज़ूरी का विवरण",
   "approval.status.routineScheduled": "रूटीन शेड्यूल हुआ",

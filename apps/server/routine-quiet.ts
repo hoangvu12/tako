@@ -4,6 +4,7 @@ import { runStrip, STRIP_RUNS, type RoutineAppEvent, type RoutineCheckTick, type
 export { SELF_CAP_STOP } from "../../packages/shared/routines.ts";
 import type { Routine, RoutineCheckResult, RoutineRun } from "./routines.ts";
 import { intervalHasRestrictions } from "./routine-intervals.ts";
+import { probeWithTheOneKindOfScript } from "./routine-script-carry-over.ts";
 
 const MAX_URL = 2_000;
 
@@ -11,8 +12,7 @@ let freeRerun: (runId: string) => boolean = () => false;
 let limitSkip: (runId: string) => boolean = () => false;
 export function useFreeReruns(isFree: (runId: string) => boolean, isSkipped: (runId: string) => boolean = () => false): void { freeRerun = isFree; limitSkip = isSkipped; }
 
-const MAX_COMMAND = 2_000;
-export const MAX_CODE = 10_000;
+export const MAX_CODE = 20_000;
 const SELECTOR = /^[a-z][a-z0-9-]*$|^[a-z][a-z0-9-]*[#.][\w-]+$|^[#.][\w-]+$/i;
 
 const MAX_EVENT_INPUT = 10_000;
@@ -35,21 +35,17 @@ function cleanEvent(value: unknown): RoutineAppEvent {
 
 export function cleanProbe(value: unknown): RoutineProbe | undefined {
   if (value == null) return undefined;
-  const { kind, url, selector, command, post, access, saveTo, saveMode, code, event } = value as Partial<RoutineProbe>;
-  if (kind !== "script" && (post !== undefined || access !== undefined || saveTo !== undefined || saveMode !== undefined)) throw new Error("A page, feed or price check cannot post what it reads, save it to a file or run with full access; only a script check can");
-  if (kind === "apps" || kind === "event") {
-    const script = typeof code === "string" ? code.trim() : "";
-    if ((!script && kind === "apps") || script.length > MAX_CODE) throw new Error(`Give the apps check its code, at most ${MAX_CODE} characters`);
-    return { kind, url: "", ...(kind === "event" ? { event: cleanEvent(event) } : {}), ...(script ? { code: script } : {}) };
-  }
+  const { kind, url, selector, post, saveTo, saveMode, code, event } = value as Partial<RoutineProbe>;
+  if (kind !== "script" && (post !== undefined || saveTo !== undefined || saveMode !== undefined)) throw new Error("A page, feed or price check cannot post what it reads or save it to a file; only a script can");
+  const script = typeof code === "string" ? code.trim() : "";
+  if (script.length > MAX_CODE) throw new Error(`A script has at most ${MAX_CODE} characters`);
+  if (kind === "event") return { kind, url: "", event: cleanEvent(event), ...(script ? { code: script } : {}) };
   if (kind === "script") {
-    const line = typeof command === "string" ? command.trim() : "";
-    if (!line || line.length > MAX_COMMAND || /[\0\r\n]/.test(line)) throw new Error("Give the script check one command line of at most 2,000 characters");
-    if (post !== undefined && post !== true) throw new Error("A script check's post can only be true");
-    if (access !== undefined && access !== "full") throw new Error("A script check's access can only be full");
+    if (!script) throw new Error("Give the script its code");
+    if (post !== undefined && post !== true) throw new Error("A script's post can only be true");
     const file = saveTo === undefined ? undefined : workspaceRelative(saveTo);
     if (saveMode !== undefined && (saveMode !== "append" || !file)) throw new Error("save_mode can only be append, and only with save_to");
-    return { kind, url: "", command: line, ...(post ? { post } : {}), ...(access ? { access } : {}), ...(file ? { saveTo: file } : {}), ...(saveMode ? { saveMode } : {}) };
+    return { kind, url: "", code: script, ...(post ? { post } : {}), ...(file ? { saveTo: file } : {}), ...(saveMode ? { saveMode } : {}) };
   }
   if (kind !== "page" && kind !== "feed" && kind !== "price") throw new Error("Choose a page, a feed, a price or a script to check");
   const text = typeof url === "string" ? url.trim() : "";
@@ -76,7 +72,7 @@ export function workspaceRelative(value: unknown): string {
 }
 
 export function loadProbe(value: unknown): RoutineProbe | undefined {
-  try { return cleanProbe(value); } catch { return undefined; }
+  try { return cleanProbe(probeWithTheOneKindOfScript(value)); } catch { return undefined; }
 }
 
 /** The probe a patch leaves: its own, or the routine's when it names none. */
@@ -86,11 +82,11 @@ export function quietPatch(patch: { probe?: RoutineProbe | null; prompt?: string
   };
 }
 
-export const checkFitsInstructions = (probe: RoutineProbe | undefined, before: string, after: string): boolean => probe?.kind !== "apps" || before.trim() === after.trim();
+export const checkFitsInstructions = (probe: RoutineProbe | undefined, before: string, after: string): boolean => probe?.kind !== "script" || probe.post === true || before.trim() === after.trim();
 
 /** Drops the quiet fields an update cleared, and the probe's ticks once it has no checks. */
 export function dropQuietFields(routine: Routine, clean: Pick<Routine, "probe" | "checks">, removed: RoutineProbe | undefined): void {
-  if (removed?.kind === "apps") routine.scriptRemoved = true;
+  if (removed?.kind === "script") routine.scriptRemoved = true;
   if (clean.probe) delete routine.scriptRemoved;
   if (!clean.probe) delete routine.probe;
   if (!clean.checks) delete routine.ticks;

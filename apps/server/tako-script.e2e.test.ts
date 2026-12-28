@@ -9,6 +9,7 @@ import { removeTempDir } from "./testing/cleanup.ts";
 import { connectMcp, type McpMount } from "./testing/mounted-mcp.ts";
 import { setMode } from "./testing/permission-mode.ts";
 import { launchRestartableServer, type RestartableServer } from "./testing/restartable-server.ts";
+import { alwaysAllowBotsOn } from "./testing/your-computer.ts";
 
 type Bot = { id: string; threadId: string };
 
@@ -329,6 +330,15 @@ it("deletes at once where the bot has full access", async () => {
   expect(ok, text).toBe(true);
   expect(await lists(finn)).toEqual([]);
   expect(await stillThere(olds)).toBe(0);
+}, 90_000);
+
+it("runs a command on its own computer without Tailscale", async () => {
+  const [here] = (await api<{ devices: Array<{ id: string }> }>("/api/devices")).body.devices;
+  await alwaysAllowBotsOn([{ url: server.url, id: here!.id }]);
+  await setMode(server.url, "full");
+  const { ok, text } = await script(await create("Hal"), `return await tako("run_command", { command: "echo heron" });`);
+  expect(ok, text).toBe(true);
+  expect(text).toContain("exit code 0\n--- stdout ---\nheron");
 }, 90_000);
 
 it("refuses a tool the person took from the bot", async () => {

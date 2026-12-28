@@ -4,11 +4,10 @@ import { join } from "node:path";
 import { createAllowance } from "../allowance.ts";
 import { writeFileAtomic } from "../atomic.ts";
 import { ledgerCost } from "../model-prices.ts";
-import { appsProbe, runAppScript, type ReadApp } from "../routine-app-script.ts";
 import { createRoutineEvents, withEvents, type RoutineEventsDeps } from "../routine-events.ts";
 import { createRoutineProbes, withProbes } from "../routine-probe.ts";
 import { saveScriptOutput } from "../routine-save.ts";
-import { runCheckScript, scriptRunOptions } from "../routine-script.ts";
+import { scriptProbe, type ScriptOutcome } from "../routine-script.ts";
 import type { RunHold } from "../routine-outcomes.ts";
 import { useFreeReruns } from "../routine-quiet.ts";
 import { nextOccurrence } from "../routine-schedules.ts";
@@ -43,7 +42,7 @@ export interface RoutineHostDeps {
   language(threadId: string | undefined): string | undefined;
   /** The bot's own folder (workspaces/<bot>). */
   workspace(botId: string): string;
-  readApp: ReadApp;
+  runScript(routine: Routine, code: string, dryRun: boolean): Promise<ScriptOutcome>;
   appEvents: Pick<RoutineEventsDeps, "runEvent" | "wayOf" | "appName" | "instant">;
   /** Only a verification fixture sets this (control-tako): one loopback origin its probes may read. */
   probeLoopbackOrigin?: string;
@@ -86,15 +85,14 @@ export function createRoutineHost(deps: RoutineHostDeps) {
   const probes = createRoutineProbes({
     dataDir: deps.dataDir,
     fetch: (url) => fetchPublicPage(url, loopback && url.startsWith(`${loopback}/`) ? { allow: () => true } : {}),
-    script: async (routine: Routine, command: string, dryRun: boolean) => {
-      const result = await runCheckScript(command, scriptRunOptions(routine, dryRun));
-      if (result.ok && !dryRun && routine.probe?.saveTo) {
-        const saved = saveScriptOutput(deps.workspace(routine.botId), routine.probe.saveTo, result.output, routine.probe.saveMode);
+    script: async (routine, code, dryRun) => {
+      const result = await deps.runScript(routine, code, dryRun);
+      if (result.outcome === "returned" && !dryRun && routine.probe?.saveTo) {
+        const saved = saveScriptOutput(deps.workspace(routine.botId), routine.probe.saveTo, result.onlySave ?? result.output, routine.probe.saveMode);
         if (saved) console.warn(`routines: ${routine.id} could not save its script's output: ${saved}`);
       }
       return result;
     },
-    apps: (botId, code) => runAppScript(botId, code, deps.readApp),
     failed: (routine, sentence, count) => {
       const thread = resultsThread(routine);
       deps.tell(routine.botId, thread, translatedLine({ kind: "routine", state: "could-not-check", name: routine.name }, deps.language(thread), "server.routine.probeStuck", { routine: routine.name, count, reason: sentence }));
@@ -147,10 +145,9 @@ export function createRoutineHost(deps: RoutineHostDeps) {
         deps.routines()?.deferNextRun(routineId, Date.now() + 60_000, true);
       }
     },
-    tryAppScript: (botId: string, code: string) => runAppScript(botId, code, deps.readApp),
     keepTrialAsBaseline(routineId: string, output: string): void {
       const routine = list().find((one) => one.id === routineId);
-      if (routine?.probe?.code) probes.keepBaseline({ ...routine, probe: appsProbe(routine.probe.code) }, output);
+      if (routine?.probe?.code) probes.keepBaseline({ ...routine, probe: scriptProbe(routine.probe.code) }, output);
     },
     /** Runs a rolled-back version failed (apps/server/update-state.ts `takeFreeReruns()`): each of their routines runs
      * again once, never held by or charged to the allowance, and its strip says so. A run already re-run, or whose

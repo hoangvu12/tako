@@ -2225,7 +2225,7 @@
         "properties": {
           "device": {
             "type": "string",
-            "description": "The Device's name or id."
+            "description": "The Device's name or id. Without it, the one you run on."
           },
           "command": {
             "type": "string"
@@ -2237,7 +2237,6 @@
           }
         },
         "required": [
-          "device",
           "command"
         ]
       }
@@ -2726,8 +2725,7 @@
                   "page",
                   "feed",
                   "price",
-                  "script",
-                  "apps"
+                  "script"
                 ]
               },
               "url": {
@@ -2737,43 +2735,32 @@
                 "type": "string",
                 "description": "page: #id, .class, tag, tag#id or tag.class."
               },
-              "command": {
+              "code": {
                 "type": "string",
-                "description": "script: one shell command. Without post, the same output as last time = nothing new; last line {\"wakeAgent\":false} = skip, true = run."
+                "description": "script: JavaScript that calls Tako's tools as run_tako_script does: await tako(\"run_command\", { device, command }), await tako(\"run_app_action\", { app, action, input }) and the rest. You wake with what it returns when that is new; nothing, \"\" or [] is nothing new. The automations skill has more."
               },
               "post": {
                 "type": "boolean",
                 "enum": [
                   true
                 ],
-                "description": "script only: true posts what the script prints as your reply with no AI turn (for \"run this script on a schedule and post what it prints\"). Empty output stays quiet."
-              },
-              "access": {
-                "type": "string",
-                "enum": [
-                  "full"
-                ],
-                "description": "script only: full runs it outside the read-only fence, so it can write files (for \"it needs to write files\"). Always asks the person on a card."
+                "description": "script only: true posts what it returns as your reply with no AI turn."
               },
               "save_to": {
                 "type": "string",
-                "description": "script only: file in your folder its output is written to (no card needed)."
+                "description": "script only: file in your folder what it returns is written to."
               },
               "save_mode": {
                 "type": "string",
                 "enum": [
                   "append"
                 ]
-              },
-              "code": {
-                "type": "string",
-                "description": "apps: JavaScript that only reads connected apps, as the automations skill shows."
               }
             },
             "required": [
               "kind"
             ],
-            "description": "Schedules: a plain check before each run, no AI; the run happens only when it found something new."
+            "description": "Schedules: what happens before each run without AI; the run happens only when it found something new."
           },
           "clear_check": {
             "type": "boolean",

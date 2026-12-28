@@ -1,159 +1,92 @@
-// A routine's script check (RoutineProbe kind "script"): one command line run without any AI, its output compared
-// with the last run's or, with `post`, posted as the bot's reply. Only Tako's base environment reaches it, never its
-// keys. Security: under sandbox-exec on macOS and bubblewrap on Linux it writes only to a scratch folder and reads none
-// of the person's keys; it runs bare only where neither exists, and a bwrap the kernel refuses fails the check instead.
-// With `access: "full"` (set only through the person's card) it runs with no fence at all, as the server's user, able
-// to read and write whatever that user can; a test run (dry run) still runs it inside the fence.
-import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, realpathSync, statSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
-import { join, posix } from "node:path";
+import { createHash } from "node:crypto";
 
-import { DATA_DIR } from "./config.ts";
-import { whichOnPath } from "./which-on-path.ts";
+import { runsOnce } from "../../packages/shared/limit-reset.ts";
+import type { RoutineProbe } from "../../packages/shared/routines.ts";
+import { runScript, type ScriptStep } from "./computers/code-mode/run-script.ts";
+import { callFromScript, type ScriptHost, type ScriptTurn } from "./drivers/agents-script-call.ts";
+import { TAKO_SCRIPT_TIME } from "./drivers/agents-script-tool.ts";
+import { redactSecretsInText } from "./redact.ts";
 import type { Routine } from "./routines.ts";
+import { ScriptRun } from "./script-run.ts";
 
-export const SCRIPT_TIMEOUT_MS = 60_000;
 export const SCRIPT_OUTPUT_MAX = 64 * 1024;
-const BASE_NAMES = ["PATH", "LANG", "LANGUAGE", "LC_ALL", "TZ", "TERM", "USER", "LOGNAME", "SHELL", "TMPDIR", "SSL_CERT_FILE", "SSL_CERT_DIR"];
+const NOTHING: ReadonlySet<string> = new Set(["", "[]", "null"]);
+const SHOWN_STEP_CHARS = 1_000;
 
-export type ScriptResult = { ok: true; output: string } | { ok: false; error: string };
+export type ScriptOutcome =
+  | { outcome: "returned"; output: string; onlySave?: string }
+  | { outcome: "would-change"; step: string }
+  | { outcome: "needs-yes"; step: string; said: string }
+  | { outcome: "computer-off"; said: string }
+  | { outcome: "failed"; said: string };
 
-/** What a script's output asks for: `false` keeps the run asleep, `true` wakes it whatever changed, undefined compares. */
-export function wakeAsked(output: string): boolean | undefined {
-  const last = output.trim().split(/\r?\n/).at(-1)?.trim() ?? "";
-  if (!last.startsWith("{")) return undefined;
+export const savedScriptId = (botId: string, code: string): string => createHash("sha256").update(JSON.stringify([botId, code])).digest("hex").slice(0, 32);
+
+export interface SavedScriptRun {
+  bot: { id: string; name: string };
+  code: string;
+  title: string;
+  scheduleInstructions?: string;
+  onlyLooks: boolean;
+  timeoutMs?: number;
+  live(): boolean;
+}
+
+const inWords = ({ command, args }: ScriptStep): string => redactSecretsInText(`${command} ${JSON.stringify(args)}`).slice(0, SHOWN_STEP_CHARS);
+
+export async function runSavedScript({ bot, code, title, scheduleInstructions, onlyLooks, timeoutMs = TAKO_SCRIPT_TIME.maxMs, live }: SavedScriptRun, connect: (run: ScriptRun) => { turn: ScriptTurn; host: ScriptHost; end(): void }): Promise<ScriptOutcome> {
+  const saved = { id: savedScriptId(bot.id, code), ...(scheduleInstructions === undefined ? {} : { scheduleInstructions }) };
+  const run = new ScriptRun(bot.name, { title, code: redactSecretsInText(code) }, { saved, onlyLooks }), { turn, host, end } = connect(run);
+  let stoppedAt = "";
   try {
-    const value = JSON.parse(last) as unknown;
-    const wake = value && typeof value === "object" && !Array.isArray(value) ? (value as { wakeAgent?: unknown }).wakeAgent : undefined;
-    return typeof wake === "boolean" ? wake : undefined;
+    const { ok, text, returned } = await runScript({
+      script: code, commands: "tako", timeoutMs, signal: new AbortController().signal, clock: run.clockWithoutWaits,
+      async runStep(step, signal) {
+        if (!live()) return { ends: "The work that started this script ended, so it was stopped." };
+        const answer = await callFromScript(turn, run, step, signal, host);
+        if (run.stop) stoppedAt ||= inWords(step);
+        return answer;
+      },
+    });
+    if (run.stop?.why === "would-change") return { outcome: "would-change", step: stoppedAt };
+    if (run.stop) return { outcome: "needs-yes", step: stoppedAt, said: [run.stop.because, text].filter(Boolean).join("\n") };
+    if (!ok) return run.computerOff ? { outcome: "computer-off", said: run.computerOff } : { outcome: "failed", said: text };
+    const output = returned?.trim() ?? "", onlySave = onlySaveIn(output);
+    if (output.length > SCRIPT_OUTPUT_MAX) return { outcome: "failed", said: `It returned more than ${SCRIPT_OUTPUT_MAX} characters.` };
+    if (onlySave !== undefined) return { outcome: "returned", output: "", onlySave };
+    return { outcome: "returned", output: NOTHING.has(output) ? "" : output };
+  } finally {
+    run.end();
+    end();
+  }
+}
+
+function onlySaveIn(output: string): string | undefined {
+  try {
+    const { onlySave } = JSON.parse(output) as { onlySave?: unknown };
+    return typeof onlySave === "string" ? onlySave : undefined;
   } catch {
     return undefined;
   }
 }
 
-const SANDBOX_EXEC = "/usr/bin/sandbox-exec";
-const PRIVATE_PATHS_UNDER_HOME = [
-  ".ssh", ".gnupg", ".aws", ".config/tako", ".tako", ".netrc", ".npmrc", ".kube", ".docker", ".config/tako-link", "Library/Keychains", "Library/Cookies",
-  ".claude/.credentials.json", ".codex/auth.json", ".gemini/oauth_creds.json", ".grok/auth.json", ".cursor/auth.json", ".config/cursor/auth.json",
-  ".config/muse/auth.json", ".local/share/opencode/auth.json",
-];
-const privatePaths = (home: string, dataDir: string) => [...new Set([...PRIVATE_PATHS_UNDER_HOME.map((part) => posix.join(home, part)), dataDir])];
-const quoted = (path: string) => JSON.stringify(path);
+export const scriptProbe = (code: string): RoutineProbe => ({ kind: "script", url: "", code });
 
-/** The macOS sandbox profile (sandbox-exec, Seatbelt SBPL): everything allowed but writes outside `scratch` and reads
- * of the person's keys. Network stays open: a check reads pages and APIs. */
-export function sandboxProfile(scratch: string, home: string, dataDir: string): string {
-  return [
-    "(version 1)", "(allow default)",
-    "(deny file-write*)",
-    `(allow file-write* (subpath ${quoted(scratch)}) (literal "/dev/null") (literal "/dev/zero") (regex #"^/dev/(fd/|tty|stdout|stderr)"))`,
-    `(deny file-read* ${privatePaths(home, dataDir).map((path) => `(subpath ${quoted(path)})`).join(" ")})`,
-  ].join("\n");
+type AsksForScript = { probe?: { code?: unknown } | null; routine?: unknown; changes?: unknown };
+
+export function scriptIn(request: unknown): string | undefined {
+  if (!request || typeof request !== "object") return undefined;
+  const { probe, routine, changes } = request as AsksForScript;
+  return typeof probe?.code === "string" ? probe.code : scriptIn(routine) ?? scriptIn(changes);
 }
 
-/** bubblewrap arguments for the same fence on Linux: the whole filesystem read-only, `scratch` writable, the person's
- * key folders hidden behind empty ones (key files behind /dev/null), its own pid namespace, the network shared. */
-export function bwrapArgs(scratch: string, home: string, dataDir: string, command: string, exists: (path: string) => "dir" | "file" | null = kindOf): string[] {
-  const hidden = privatePaths(home, dataDir).flatMap((path) => {
-    const kind = exists(path);
-    return kind === "dir" ? ["--tmpfs", path] : kind === "file" ? ["--ro-bind", "/dev/null", path] : [];
-  });
-  return ["--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--bind", scratch, scratch, ...hidden,
-    "--unshare-pid", "--share-net", "--die-with-parent", "--chdir", scratch, "/bin/sh", "-c", command];
+export function scriptRefusal({ otherBot, removed }: { otherBot: boolean; removed: boolean }): string | null {
+  if (otherBot) return "A bot writes its own scripts: leave check out, and that bot can save one in its next run.";
+  return removed ? "This routine's script was removed. Save a new one only when the person asks for it in their own chat." : null;
 }
 
-function kindOf(path: string): "dir" | "file" | null {
-  try { return statSync(path).isDirectory() ? "dir" : "file"; } catch { return null; }
-}
+export const scriptRoutineRefusal = (body: unknown, owner: boolean): string | null =>
+  scriptIn(body) !== undefined && !owner ? "Only this computer's owner can set up a script." : null;
 
-function probeBwrap(bwrap: string): boolean {
-  const result = spawnSync(bwrap, [
-    "--unshare-user", "--unshare-pid", "--unshare-net", "--unshare-ipc", "--unshare-uts", "--die-with-parent",
-    "--ro-bind", "/usr", "/usr", "--symlink", "usr/bin", "/bin", "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib64", "/lib64",
-    "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp", "/bin/true",
-  ], { timeout: 5_000, stdio: "ignore" });
-  return result.status === 0;
-}
-
-let linuxBox: { bwrap: string; works: boolean } | null | undefined;
-/** bwrap when it is installed, and whether this kernel lets it make namespaces; checked once. */
-const linuxFence = () => {
-  if (linuxBox === undefined) { const found = whichOnPath("bwrap"); linuxBox = found ? { bwrap: found, works: probeBwrap(found) } : null; }
-  return linuxBox;
-};
-export const BWRAP_REFUSED = "bubblewrap is installed but this computer will not let it make the namespaces a script check runs in (on Ubuntu 24.04 it needs an AppArmor profile for bwrap: https://github.com/hoangvu12/tako/blob/main/docs/deploy-vps.md#ubuntu-2404-script-check-sandbox).";
-
-export function runCheckScript(command: string, options: { env?: NodeJS.ProcessEnv; cwd?: string; timeoutMs?: number; sandbox?: boolean } = {}): Promise<ScriptResult> {
-  const source = options.env ?? process.env;
-  const env: Record<string, string> = { HOME: source.HOME ?? homedir() };
-  for (const name of BASE_NAMES) if (source[name]) env[name] = source[name]!;
-  const windows = process.platform === "win32";
-  // an app opened from the Dock or Finder gets launchd's short PATH, without Homebrew's tools
-  if (!windows) env.PATH = [...new Set([...(env.PATH ?? "").split(":").filter(Boolean), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"])].join(":");
-  const sandbox = options.sandbox ?? true;
-  const seatbelt = sandbox && process.platform === "darwin" && existsSync(SANDBOX_EXEC);
-  const fence = sandbox && process.platform === "linux" ? linuxFence() : null;
-  if (fence && !fence.works) return Promise.resolve({ ok: false, error: BWRAP_REFUSED });
-  const bwrap = fence?.bwrap ?? null;
-  const boxed = seatbelt || bwrap !== null;
-  let scratch: string | undefined;
-  if (boxed) {
-    scratch = join(tmpdir(), "tako-script-checks");
-    mkdirSync(scratch, { recursive: true, mode: 0o700 });
-    scratch = realpathSync(scratch);
-    env.TMPDIR = scratch;
-  }
-  const [home, dataDir] = [env.HOME!, DATA_DIR].map((path) => existsSync(path) ? realpathSync(path) : path) as [string, string];
-  const [file, args] = windows ? ["cmd.exe", ["/d", "/s", "/c", `"${command}"`]]
-    : seatbelt ? [SANDBOX_EXEC, ["-p", sandboxProfile(scratch!, home, dataDir), "/bin/sh", "-c", command]]
-      : bwrap ? [bwrap, bwrapArgs(scratch!, home, dataDir, command)]
-        : ["/bin/sh", ["-c", command]];
-  return collect(() => spawn(file, args, {
-    cwd: options.cwd ?? scratch ?? env.HOME, env, stdio: ["ignore", "pipe", "pipe"], detached: !windows, windowsHide: true, windowsVerbatimArguments: true,
-  }), options.timeoutMs ?? SCRIPT_TIMEOUT_MS);
-}
-
-function collect(start: () => ChildProcess, timeoutMs: number): Promise<ScriptResult> {
-  const windows = process.platform === "win32";
-  return new Promise((resolve) => {
-    let out = "", err = "", settled = false;
-    const done = (result: ScriptResult) => { if (!settled) { settled = true; clearTimeout(timer); resolve(result); } };
-    const child = start();
-    const kill = () => { try { if (!windows && child.pid) process.kill(-child.pid, "SIGKILL"); else child.kill("SIGKILL"); } catch { /* already gone */ } };
-    const timer = setTimeout(() => { kill(); done({ ok: false, error: `The script ran longer than ${Math.round(timeoutMs / 1000)} seconds.` }); }, timeoutMs);
-    child.stdout!.setEncoding("utf8").on("data", (chunk: string) => { if (out.length < SCRIPT_OUTPUT_MAX) out += chunk; });
-    child.stderr!.setEncoding("utf8").on("data", (chunk: string) => { if (err.length < 2_000) err += chunk; });
-    child.on("error", (error) => done({ ok: false, error: `The script could not start: ${error.message}` }));
-    child.on("close", (code) => {
-      if (code === 0) return done({ ok: true, output: out.slice(0, SCRIPT_OUTPUT_MAX) });
-      const why = err.trim().split(/\r?\n/).at(-1)?.slice(0, 300);
-      done({ ok: false, error: `The script stopped with exit code ${code ?? "unknown"}${why ? `: ${why}` : "."}` });
-    });
-  });
-}
-
-/** How a routine's script check runs: outside the fence only with `access: "full"` and never in a test run; a posting
- * script, and a full-access script outside a test run, for the routine's own time limit when it has one. */
-export function scriptRunOptions(routine: Pick<Routine, "probe" | "timeoutMinutes">, dryRun = false): { sandbox: boolean; timeoutMs: number } {
-  const sandbox = dryRun || routine.probe?.access !== "full";
-  return { sandbox, timeoutMs: (routine.probe?.post || !sandbox) && routine.timeoutMinutes ? routine.timeoutMinutes * 60_000 : SCRIPT_TIMEOUT_MS };
-}
-
-export const SCRIPT_REFUSALS = {
-  owner: "Only this computer's owner can set up a script check.",
-} as const;
-
-/** A routine, a change to one or a trigger request that sets a script check. */
-export function setsScript(value: unknown): boolean {
-  if (!value || typeof value !== "object") return false;
-  const record = value as { probe?: { kind?: unknown } | null; routine?: unknown; changes?: unknown };
-  return record.probe?.kind === "script" || setsScript(record.routine) || setsScript(record.changes);
-}
-
-export function scriptRoutineRefusal(body: unknown, owner: boolean): string | null {
-  return setsScript(body) && !owner ? SCRIPT_REFUSALS.owner : null;
-}
-
-/** The turn a confirmed script-check card starts, so the bot tells the person the watch is on. */
-export const SCRIPT_CHECK_ON_NOTE = "[Tako app: the person allowed the script check you asked for, and the automation is on now. Tell them so in one short line, nothing more.]";
+export const runMaySaveScript = (routine: Routine): boolean =>
+  !routine.checks?.length && !routine.scriptRemoved && !routine.access && routine.target === "bot" && !runsOnce(routine.schedule);

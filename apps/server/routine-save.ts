@@ -1,26 +1,18 @@
-// A script check's output kept in the bot's own folder (RoutineProbe.saveTo). Tako writes it, not the script, so the
-// script stays in its fence. Security: the file must resolve inside the folder, and a link at its name is never followed.
+// A script's output kept in the bot's own folder (RoutineProbe.saveTo). Security: the file must resolve inside the folder, and a link at its name is never followed.
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, sep } from "node:path";
 
 import { writeFileAtomic } from "./atomic.ts";
 import { localIso } from "./local-time.ts";
-import { wakeAsked } from "./routine-script.ts";
 import { workspaceRelative } from "./routine-quiet.ts";
 
 /** An appended file keeps its newest bytes up to this. */
 export const SAVED_MAX_BYTES = 1024 * 1024;
 const OUTSIDE = "its folder leads outside the bot's own folder";
 
-export function savedText(output: string): string {
-  const lines = output.replace(/\s+$/, "").split(/\r?\n/);
-  if (wakeAsked(output) !== undefined) lines.pop();
-  return lines.join("\n").trim();
-}
-
 /** Writes the output, replacing the file or added to its end; null once written (or with nothing to write), else why not. */
 export function saveScriptOutput(workspace: string, relative: string, output: string, mode?: "append", now = Date.now()): string | null {
-  const text = savedText(output);
+  const text = output.trim();
   if (!text) return null;
   try {
     const path = workspaceRelative(relative);

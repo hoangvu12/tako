@@ -15,7 +15,7 @@ import { startInstantEvents, type InstantEventsHost } from "./instant-events.ts"
 
 const SOON = { timeout: 20_000, interval: 50 };
 const NOTE_ADDED = { app: "stand-in", name: "note_added", input: { list: "Groceries" } };
-const SCRIPT = `return (await app("stand-in", "list_notes", {})).map((note) => note.text).join("\\n");`;
+const SCRIPT = `return (await tako("run_app_action", { app: "stand-in", action: "list_notes", input: {} })).map((note) => note.text).join("\\n");`;
 
 interface Served { Web?: Record<string, { Handlers: Record<string, { Proxy: string }> }>; AllowFunnel?: Record<string, boolean> }
 

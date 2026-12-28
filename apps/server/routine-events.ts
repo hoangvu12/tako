@@ -12,7 +12,7 @@ import { writeFileAtomic } from "./atomic.ts";
 import { DeviceLinkError } from "./device-link/route.ts";
 import type { InstantEventsHost } from "./instant-events/instant-events.ts";
 import type { SentRequest } from "./instant-events/receiver.ts";
-import { appsProbe } from "./routine-app-script.ts";
+import { scriptProbe } from "./routine-script.ts";
 import { dealtWith } from "./routine-outcomes.ts";
 import type { Routine, RoutineCheckResult, RoutineChecks, RoutineRun } from "./routines.ts";
 
@@ -340,7 +340,7 @@ export function withEvents(inner: RoutineChecks, { checks, checkPushed, lookAgai
       const { event, code } = routine.probe ?? {};
       if (!event) return inner.check(routine, context);
       if (wayOf(event.app, event.name) === "check") return checks.check(routine, context);
-      return checkPushed(routine, context, code === undefined ? undefined : () => inner.check({ ...routine, probe: appsProbe(code) }, context));
+      return checkPushed(routine, context, code === undefined ? undefined : () => inner.check({ ...routine, probe: scriptProbe(code) }, context));
     },
     release(key) {
       if (key.startsWith(KEY_PREFIX)) return checks.release(key);

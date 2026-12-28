@@ -9,7 +9,7 @@ import { newId } from "./contracts.ts";
 import { UNDO_STALE, type DirectApply, type DirectApplyCheck } from "./direct-apply.ts";
 import { redactSecretsInText } from "./redact.ts";
 import type { ResolveRoutineRequestResult, UndoRoutineRequestResult } from "./routine-request-receipt.ts";
-import { appsInCode, MAX_CATCH_UP_MINUTES, runMinutesOf } from "../../packages/shared/routines.ts";
+import { MAX_CATCH_UP_MINUTES, runMinutesOf } from "../../packages/shared/routines.ts";
 import { parseJson, schemaIssue, type JsonObject, type JsonValue } from "./schema.ts";
 import {
   cronRule, ENGINE_ID, intervalWindowMinutes, jsonObjectSchema, MAX_DATE_MS, ROUTINE_ID, routineProposalSchema, routineRequestCardDataSchema, storedScheduleSchema,
@@ -657,7 +657,7 @@ function cardCopy(
       `Runs on: ${destination}`,
       `Run limit: ${definition.timeoutMinutes === undefined ? "No limit" : `${definition.timeoutMinutes} minutes`}`,
       ...(definition.catchUpMinutes === undefined ? [] : [definition.catchUpMinutes === 0 ? serverLine(undefined, "server.routine.lateStartNever") : serverLine(undefined, "server.routine.lateStartUpTo", { minutes: definition.catchUpMinutes })]),
-      `Continuity: ${definition.continuity ? "Carries the previous run's report into the next run" : "Each run starts fresh"}`, ...(definition.probe?.kind === "script" ? [(definition.probe.post ? serverLine(undefined, "server.routine.scriptPost", { command: redactSecretsInText(definition.probe.command ?? "") }) : serverLine(undefined, "server.routine.scriptCheck", { command: redactSecretsInText(definition.probe.command ?? "") })), ...(definition.probe.access === "full" ? [serverLine(undefined, "server.routine.scriptFullAccess")] : [])] : []), ...(definition.probe?.event ? [definition.probe.event.says] : []), ...(definition.probe?.kind === "apps" ? [serverLine(undefined, "server.routine.appsCheck", { apps: appsInCode(definition.probe.code ?? "").join(", ") })] : []),
+      `Continuity: ${definition.continuity ? "Carries the previous run's report into the next run" : "Each run starts fresh"}`, ...(definition.probe?.kind === "script" ? [serverLine(undefined, definition.probe.post ? "server.routine.postingScript" : "server.routine.script")] : []), ...(definition.probe?.event ? [definition.probe.event.says] : []),
       `While busy: ${definition.overlap === "queue" ? "Queue one scheduled run; skip further occurrences until it starts" : "Skip overlapping scheduled occurrences"}`,
       ...(definition.runOnStartup || (operation.action === "update" && operation.changes.runOnStartup !== undefined)
         ? [`On startup: ${definition.runOnStartup ? "Also runs once each time Tako starts" : "Runs only on its schedule"}`]

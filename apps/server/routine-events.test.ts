@@ -197,7 +197,7 @@ describe("the trigger tool", () => {
 
   it("sends the event with its script, and tells the bot how soon it starts", async () => {
     const event = { app: "stand-in", name: "note_added", says: "When a note is added" };
-    const { text, sent } = await create({ when: "app_event", event, check: { kind: "apps", code: "return 1;" } });
+    const { text, sent } = await create({ when: "app_event", event, check: { kind: "script", code: "return 1;" } });
     expect(sent[0]).toMatchObject({ action: "create", kind: "schedule", routine: { probe: { kind: "event", event, code: "return 1;" } } });
     expect(text).toContain("right away: Stand-in tells Tako the moment it happens.");
   });
@@ -211,7 +211,7 @@ describe("the trigger tool", () => {
 
 describe("setting one up", () => {
   it("keeps a setting by the name the person sees, and shows it that way", async () => {
-    const asked = await world.prepare({ app: "stand-in", name: "note_added", input: { list: "groceries" } }, `return await app("stand-in", "list_notes", {});`);
+    const asked = await world.prepare({ app: "stand-in", name: "note_added", input: { list: "groceries" } }, `return await tako("run_app_action", { app: "stand-in", action: "list_notes", input: {} });`);
     expect(asked).toMatchObject({ proposal: { routine: { probe: { event: { input: { list: { id: "l1" } }, shown: [{ label: "List", value: "Groceries" }] } } } }, prepared: { starts: expect.stringContaining("within about a minute") } });
   });
 

@@ -24,6 +24,7 @@ export function createAroundTheStep(deps: AroundDeps): (turn: DecidingTurn) => A
     return personWords ?? (task ? [task] : []);
   };
   const whoAsked = (turn: DecidingTurn): Omit<AroundTheStep, "readOutsideTextSincePersonWrote"> => {
+    if (turn.script?.scheduleInstructions !== undefined) return { startedBy: "routine", personWordsOldestFirst: [turn.script.scheduleInstructions] };
     const run = deps.activeRun(turn.threadId);
     if (run) {
       return { startedBy: run.eventSource === "routine" ? "another bot" : run.triggerSource === "webhook" ? "outside event" : "routine", personWordsOldestFirst: wordsBehind(run) };
@@ -41,7 +42,7 @@ export function createAroundTheStep(deps: AroundDeps): (turn: DecidingTurn) => A
   };
   return (turn) => ({
     ...whoAsked(turn),
-    readOutsideTextSincePersonWrote: readOutsideContent(deps.path(turn.threadId).filter(({ kind, tool }) => kind !== "activity" || tool?.ok !== undefined || isScript(tool?.name))) || deps.outsideDriven(turn.threadId)
+    readOutsideTextSincePersonWrote: turn.script?.scheduleInstructions !== undefined || readOutsideContent(deps.path(turn.threadId).filter(({ kind, tool }) => kind !== "activity" || tool?.ok !== undefined || isScript(tool?.name))) || deps.outsideDriven(turn.threadId)
       || [deps.activeRun(turn.threadId), deps.handedOnByRun(turn)].some((run) => run?.checkKey !== undefined),
   });
 }

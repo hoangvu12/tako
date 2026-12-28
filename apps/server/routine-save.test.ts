@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { cleanProbe } from "./routine-quiet.ts";
 import { localIso } from "./local-time.ts";
-import { saveScriptOutput, savedText, SAVED_MAX_BYTES } from "./routine-save.ts";
+import { saveScriptOutput, SAVED_MAX_BYTES } from "./routine-save.ts";
 
 const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
@@ -13,21 +13,20 @@ const tempDir = () => { const dir = mkdtempSync(join(tmpdir(), "tako-save-")); d
 
 describe("a script check's save_to", () => {
   it("is a plain path inside the bot's folder, never its memory, personality or skills", () => {
-    expect(cleanProbe({ kind: "script", url: "", command: "x", saveTo: "./reports/prices.md", saveMode: "append" })).toMatchObject({ saveTo: "reports/prices.md", saveMode: "append" });
+    expect(cleanProbe({ kind: "script", url: "", code: "return 1;", saveTo: "./reports/prices.md", saveMode: "append" })).toMatchObject({ saveTo: "reports/prices.md", saveMode: "append" });
     for (const bad of ["../out.md", "/etc/x", "a/../../b", ".jobs/x", "MEMORY.md", "memory/notes.md", "SOUL.md", "skills/x/SKILL.md", "a//b", "c:\\x"]) {
-      expect(() => cleanProbe({ kind: "script", url: "", command: "x", saveTo: bad })).toThrow(/save_to/);
+      expect(() => cleanProbe({ kind: "script", url: "", code: "return 1;", saveTo: bad })).toThrow(/save_to/);
     }
-    expect(() => cleanProbe({ kind: "page", url: "https://example.com", saveTo: "a.md" })).toThrow(/only a script check/);
-    expect(() => cleanProbe({ kind: "script", url: "", command: "x", saveMode: "append" })).toThrow(/only with save_to/);
+    expect(() => cleanProbe({ kind: "page", url: "https://example.com", saveTo: "a.md" })).toThrow(/only a script can/);
+    expect(() => cleanProbe({ kind: "script", url: "", code: "return 1;", saveMode: "append" })).toThrow(/only with save_to/);
   });
 
-  it("replaces the file with each output, without a wakeAgent line", () => {
+  it("replaces the file with each output; one that is empty changes nothing", () => {
     const workspace = tempDir();
-    expect(savedText("price 4\n{\"wakeAgent\": true}\n")).toBe("price 4");
-    expect(saveScriptOutput(workspace, "reports/p.md", "price 4\n{\"wakeAgent\": true}")).toBeNull();
+    expect(saveScriptOutput(workspace, "reports/p.md", "price 4")).toBeNull();
     expect(saveScriptOutput(workspace, "reports/p.md", "price 5")).toBeNull();
     expect(readFileSync(join(workspace, "reports/p.md"), "utf8")).toBe("price 5\n");
-    expect(saveScriptOutput(workspace, "reports/p.md", "{\"wakeAgent\": false}")).toBeNull();
+    expect(saveScriptOutput(workspace, "reports/p.md", "")).toBeNull();
     expect(readFileSync(join(workspace, "reports/p.md"), "utf8")).toBe("price 5\n");
   });
 

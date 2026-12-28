@@ -529,7 +529,6 @@
   "approval.outbound.more": "+{count} más",
   "approval.outbound.direct": "¿Enviar una solicitud directa a {app}?",
   "approval.outbound.directNote": "Esto puede leer, cambiar o eliminar todo lo que tu cuenta puede, así que siempre pregunta antes.",
-  "approval.aria.routineDetails": "Detalles de la rutina",
   "approval.aria.profileChange": "Cambio de perfil",
   "approval.aria.details": "Detalles de la aprobación",
   "approval.status.routineScheduled": "Rutina programada",

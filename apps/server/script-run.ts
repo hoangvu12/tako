@@ -5,6 +5,7 @@ import { RUN_COMMAND_TOOL } from "../../packages/shared/ask-first.ts";
 import type { ScriptWords } from "../../packages/shared/script-list.ts";
 import type { AskFirstCardRequest, AskFirstOutcome, AskFirstRequest } from "./ask-first.ts";
 import type { HeldCall } from "./script-lists.ts";
+import type { SavedScript, StepDecision } from "./permissions/decide.ts";
 import { serverLine } from "./server-lines.ts";
 
 export const SCRIPT_RUN_HEADER = "x-tako-script-run";
@@ -15,20 +16,31 @@ export const scriptRunOf = (headers: IncomingHttpHeaders): ScriptRun | undefined
 
 export const mayRepeat = (name: string, language?: string): string => serverLine(language, "server.approval.forScript", { name });
 
+export type ScriptStop = { why: "needs-yes"; says: string; because?: string } | { why: "would-change"; says: string };
+
+const NEEDS_YES = "The script stopped here: this step needs the person's yes, and nobody is asked while a schedule runs a script by itself.";
+const WOULD_CHANGE = "The script stopped here: a try-out changes and sends nothing.";
+
 export class ScriptRun {
   readonly id = randomUUID();
   private readonly botName: string;
   readonly words: ScriptWords;
   private readonly answers = new Map<string, Promise<unknown>>();
   readonly heldForTheEnd: HeldCall[] = [];
+  readonly saved?: SavedScript;
+  readonly onlyLooks: boolean;
+  stop?: ScriptStop;
+  computerOff?: string;
   private openCards = 0;
   private waitingSince = 0;
   private waitedMs = 0;
   private declined = false;
 
-  constructor(botName: string, words: ScriptWords) {
+  constructor(botName: string, words: ScriptWords, { saved, onlyLooks = false }: { saved?: SavedScript; onlyLooks?: boolean } = {}) {
     this.botName = botName;
     this.words = words;
+    this.saved = saved;
+    this.onlyLooks = onlyLooks;
     running.set(this.id, this);
   }
 
@@ -36,8 +48,31 @@ export class ScriptRun {
     running.delete(this.id);
   }
 
-  get personSaidNo(): boolean {
-    return this.declined;
+  get mustStop(): boolean {
+    return this.declined || this.stop !== undefined;
+  }
+
+  get alone(): boolean {
+    return this.saved?.scheduleInstructions !== undefined;
+  }
+
+  get holdForTheEnd(): ((call: HeldCall) => void) | undefined {
+    return this.saved ? undefined : (call) => { this.heldForTheEnd.push(call); };
+  }
+
+  needsYes(because?: string): string {
+    this.stop ??= { why: "needs-yes", says: NEEDS_YES, ...(because ? { because } : {}) };
+    return NEEDS_YES;
+  }
+
+  wouldChange(): string {
+    this.stop ??= { why: "would-change", says: WOULD_CHANGE };
+    return WOULD_CHANGE;
+  }
+
+  async decided(deciding: Promise<StepDecision>): Promise<StepDecision> {
+    const decision = await this.whileCardIsOpen(deciding);
+    return this.alone && decision.outcome === "card" ? { outcome: "refused", text: this.needsYes(decision.held) } : decision;
   }
 
   readonly clockWithoutWaits = (): number => (this.openCards ? this.waitingSince : Date.now()) - this.waitedMs;

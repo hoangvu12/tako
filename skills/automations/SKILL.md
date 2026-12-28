@@ -21,7 +21,7 @@ posted. When the gap depends on what a run finds, make one `once` schedule whose
 - A follow-up days later is a `wait_until kind=time` for each item, or one daily check that covers them all.
 
 ## Watches
-- Something you can poll (a page, a price, a feed, a script's output) is a schedule with `check`: no AI runs until
+- Something you can poll (a page, a price, a feed, an app, a computer) is a schedule with `check`: no AI runs until
   the check finds something new.
 - A live source that pushes (a Telegram or Discord bot, a websocket, a stream), or checks more often than every 5 minutes, is
   `background_job`; for Telegram use the ready `telegram_watch` template.
@@ -34,36 +34,38 @@ posted. When the gap depends on what a run finds, make one `once` schedule whose
   covers more than they asked is narrowed the same way: GitHub's New Pull Request also comes for edits and closings,
   so `filter` "opened" keeps the new ones. The answer says how soon it starts; tell the person that, never something
   faster. Some apps can't be asked and only call an address: those start right away with instant events on, and
-  otherwise need a script beside the event (`check` with kind `apps`), about once a minute. With instant events on the
+  otherwise need a script beside the event (`check` with kind `script`), about once a minute. With instant events on the
   script still helps: it catches up on what happened while Tako was off. When the person wants it
   right away, turn instant events on with `tako_action` `events.set-instant`. If Tailscale has to allow it first, or
   isn't there, say so in plain words and give them the link.
 
-## A script that reads apps first
-When a routine watches connected apps for something new, `check` with kind `apps` and `code` reads them before the AI
-wakes: nothing new, no run. Save it when you set the routine up, or with `action=update` at the end of a run whose
-reading is the same every time. Mail, calendar, pages, feeds and prices have their own checks. Work that needs
-judgement to find anything stays without one.
+## A script that runs without you
+`check` with kind `script` and `code` runs before the AI wakes: nothing new, no run. It is the same kind of script as
+`run_tako_script`: JavaScript that calls Tako's tools with `await tako(tool, args)`, so it can run a command on any of
+the person's computers, read and change their apps and mail, and use your other tools. The browser and a computer's
+screen, and secrets, are for you alone. Pages, feeds, prices, mail and calendar also have ready-made checks.
 
 ```js
-const { rows } = await app("googlesheets", "sheets_get_all_rows", { spreadsheetId: "1AbC", sheetId: 0 });
-if (rows.length && !("Address" in rows[0])) throw new Error("No Address column");
-return rows.filter((row) => !row.Address).map((row) => `${row.Order}, ${row.Name}`);
+const found = await tako("run_command", { device: "My PC", command: "Get-ChildItem ~/Downloads/*invoice*.pdf -Name" });
+const { rows } = await tako("run_app_action", { app: "googlesheets", action: "sheets_get_all_rows", input: { spreadsheet_id: "1AbC", sheet_id: 0, first_row_headers: true } });
+const files = found.split("\n").map((line) => line.trim()).filter((line) => line.endsWith(".pdf"));
+const done = rows.map(({ values }) => values.File);
+return files.filter((file) => !done.includes(file));
 ```
 
-- Do the reading once with `run_app_action` first, then write the code for the answer you really got. `app` takes the
-  same app, action and input, and only reading actions; it takes no web address but one that app just answered, such as
-  its next page, so name things by id. There is no network, file or `console`.
-- `return` what the job needs to know, short and in the same order each time, without times or counters that change by
-  themselves. Return `[]` when there is nothing. You wake when it differs from the last time and isn't empty, and get
-  both.
-- Never let a part pass for the whole: read every page of a list, and throw when an answer says there is more that you
-  can't get, or when a column or field you filter by is missing. Reading a missing field throws by itself; test one
-  that may be absent with `"Address" in row`. Don't catch a failed read: the run then counts as failed anyway.
-- Saving runs it once; if that fails nothing is saved and you get the error. If it fails later, that run is an ordinary
-  one: you get the error, do the job yourself and mend the script.
-- New instructions remove the script, so send `check` along when you change them. The person sees the script on the
-  routine and can remove it; don't bring it back unless they ask.
+- You wake with what it returns when that differs from last time, and get both. Nothing, `""`, `null` or `[]` is
+  nothing new, so a time or a counter in it would wake you every run. With `post` it goes out as your reply, no AI.
+  `{ onlySave: text }` goes in the `save_to` file and wakes nobody.
+- `run_command` returns its text; leave out `device` for the computer you run on. `run_app_action` returns the app's
+  answer as data.
+- Saving tries it once: its commands really run, and it stops before the first other step that changes or sends
+  something. If that fails nothing is saved and you get the error.
+- It has your permissions. A command is approved once, when you save it, until the script changes. When a step needs
+  the person's yes, the script stops there and you wake with it: make that call yourself and they get the card.
+- When it fails you wake with the error and can save a mended one. When a computer it needs is off, that run is
+  skipped and the next one tries again.
+- New instructions remove a script without `post`, so send `check` along when you change them. The person sees the
+  script on the routine and can remove it; don't bring it back unless they ask.
 
 ## Times and calendars
 - A calendar rule (the last day of each month, the second Monday) is a `cron` schedule, never a daily run that checks

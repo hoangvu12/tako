@@ -406,7 +406,6 @@
   "approval.outbound.more": "ほか {count} 件",
   "approval.outbound.direct": "{app} に直接リクエストを送信しますか？",
   "approval.outbound.directNote": "アカウントでできることはすべて読み取り、変更、削除できるため、必ず事前に確認します。",
-  "approval.aria.routineDetails": "ルーティンの詳細",
   "approval.aria.profileChange": "プロフィールの変更",
   "approval.aria.details": "承認の詳細",
   "approval.status.routineScheduled": "ルーティンを予約しました",

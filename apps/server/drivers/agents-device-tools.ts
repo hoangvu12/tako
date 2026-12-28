@@ -38,11 +38,11 @@ export const DEVICE_TOOL_DEFINITIONS = [
       type: "object",
       additionalProperties: false,
       properties: {
-        device: { type: "string", description: "The Device's name or id." },
+        device: { type: "string", description: "The Device's name or id. Without it, the one you run on." },
         command: { type: "string" },
         timeout_seconds: { type: "integer", minimum: 1, maximum: RUN_COMMAND_MAX_SECONDS, description: `Default ${RUN_COMMAND_DEFAULT_SECONDS}.` },
       },
-      required: ["device", "command"],
+      required: ["command"],
     },
   },
 ];

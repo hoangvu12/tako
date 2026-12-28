@@ -405,7 +405,6 @@
   "approval.outbound.more": "+ещё {count}",
   "approval.outbound.direct": "Отправить запрос напрямую в {app}?",
   "approval.outbound.directNote": "Это может читать, менять и удалять всё, что доступно вашему аккаунту, поэтому всегда сначала спрашивает.",
-  "approval.aria.routineDetails": "Подробности процедуры",
   "approval.aria.profileChange": "Изменение профиля",
   "approval.aria.details": "Подробности подтверждения",
   "approval.status.routineScheduled": "Процедура запланирована",

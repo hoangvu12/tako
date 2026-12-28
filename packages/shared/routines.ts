@@ -74,29 +74,22 @@ export type RoutineRunTrigger = "schedule" | "manual" | "webhook" | "startup";
 
 /** A check a routine runs on each tick before any AI turn, in plain code: `calendar` reads the next 36 hours, `mail`
  * new inbox mail since the last check, `runs` other routines' finished runs, `probe` one public page, feed or price, or
- * a script's output (`Routine.probe`). Nothing new means no AI turn. */
+ * what a script returns (`Routine.probe`). Nothing new means no AI turn. */
 export type RoutineCheck = "calendar" | "mail" | "runs" | "probe";
 export const ROUTINE_CHECKS: readonly RoutineCheck[] = ["calendar", "mail", "runs", "probe"];
 
 /** What a `probe` check reads: a page's words (or only the part `selector` names), a feed's newest items, the first
- * price on a page, what `command` prints on the computer the routine runs on, or what `code` returns from connected apps. A script's output is compared with
- * the last; a script that prints {"wakeAgent": false} keeps the run asleep and {"wakeAgent": true} always wakes it.
- * With `post`, a script's output is the run's report as written and no AI turn runs (see `post`). */
+ * price on a page, or what the script in `code` returns: the same kind of script a bot runs in a chat, on Tako's own
+ * tools. What it returns is compared with the last time; nothing, "" or [] is nothing new. */
 export interface RoutineProbe {
-  kind: "page" | "feed" | "price" | "script" | "apps" | "event";
+  kind: "page" | "feed" | "price" | "script" | "event";
   url: string;
   /** page only: `#id`, `.class`, `tag`, `tag#id` or `tag.class`; the first element it names. */
   selector?: string;
-  /** script only: one shell command line, run without the bot's AI. */
-  command?: string;
-  /** script only: what it prints becomes the bot's reply as written, every time, with no AI turn. Empty output or a last
-   * line of {"wakeAgent": false} is a quiet run; a failed or timed-out script is a failed run. */
+  /** script only: what it returns, unless nothing, becomes the bot's reply as written, with no AI turn. */
   post?: true;
-  /** script only: `full` runs it outside the read-only fence, as the server's user. Set only through the person's card.
-   * Missing means the fence. */
-  access?: "full";
   /** script only: a file in the bot's own folder (workspaces/<bot>) that Tako writes each new output to, never a path
-   * outside it. The script itself stays inside its fence. */
+   * outside it. */
   saveTo?: string;
   /** script only, with `saveTo`: add each output to the end of the file (it keeps the newest 1 MB) instead of replacing it. */
   saveMode?: "append";
@@ -117,7 +110,7 @@ export interface RoutineAppEvent {
   shown?: { label: string; value: string; /** The setting to choose anew, where the app lists what it can be. */ field?: string }[];
 }
 
-export const appsInCode = (code: string): string[] => [...new Set([...code.matchAll(/\bapp\(\s*(["'`])([\w-]+)\1/g)].map((match) => match[2]!))];
+export const appsInCode = (code: string): string[] => [...new Set([...code.matchAll(/\bapp(?:\(\s*|["']?\s*:\s*)(["'`])([\w-]+)\1/g)].map((match) => match[2]!))];
 
 /** The most routines a routine reads from or runs after. */
 export const MAX_CHAIN_LINKS = 5;

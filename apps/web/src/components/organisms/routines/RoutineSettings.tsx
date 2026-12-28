@@ -79,7 +79,7 @@ export function RoutineSettings({ bot, shown: { automation, routine }, saves, ac
         </Row>
       )}
       {!event && runsByInterval && <OnlyBetween routine={routine} saves={saves} />}
-      {event && routine.probe?.code && <AppScript routine={routine} code={routine.probe.code} saves={saves} />}
+      {event && routine.probe?.code && <RoutineScript routine={routine} code={routine.probe.code} saves={saves} />}
       {!event && !onlyOnce && <ChecksFirst routine={routine} saves={saves} />}
       <ExpandRow name="more" label={t("automations.more")} value={<MoreNames routine={routine} once={onlyOnce} />}>
         <More bot={bot} routine={routine} saves={saves} when={when} />
@@ -130,7 +130,7 @@ function OnlyBetween({ routine, saves }: { routine: Routine; saves: RowSaves }) 
   );
 }
 
-function AppScript({ routine, code, saves }: { routine: Routine; code: string; saves: RowSaves }) {
+function RoutineScript({ routine, code, saves }: { routine: Routine; code: string; saves: RowSaves }) {
   useAppListings();
   return (
     <ExpandRow name="checks" label={t("routines.probe.first")} value={(
@@ -139,7 +139,7 @@ function AppScript({ routine, code, saves }: { routine: Routine; code: string; s
           const logo = appLogo(app);
           return <ServiceTile key={app} size={18} card={{ label: appLabel(app), image: logo?.src, padded: logo?.padded }} />;
         })}
-        <span className="truncate">{probeLine({ kind: "apps", url: "", code })}</span>
+        <span className="truncate">{probeLine({ ...routine.probe, kind: "script", url: "", code })}</span>
       </span>
     )}>
       <div data-routine-script="" className="px-3.5 pb-2">
@@ -162,9 +162,9 @@ function ChecksFirst({ routine, saves }: { routine: Routine; saves: RowSaves }) 
   const save = (next: RoutineProbe | null) => void saves.routine("checks", routine.id, { probe: next }).then(() => setPicked(null));
   const pick = (next: ProbePick) => {
     setPicked(next);
-    if (next === "none" ? probe : probe && probe.kind !== "script") save(next === "none" ? null : { kind: next, url: probe!.url });
+    if (probe) save(next === "none" ? null : { kind: next, url: probe.url });
   };
-  if (probe?.kind === "apps") return <AppScript routine={routine} code={probe.code ?? ""} saves={saves} />;
+  if (probe?.kind === "script") return <RoutineScript routine={routine} code={probe.code ?? ""} saves={saves} />;
   const looksAt = [
     ...(routine.checks ?? []).filter((check) => check !== "probe").map((check) => t(`routines.inline.check.${check}`)),
     ...(probe ? [probeLine(probe)] : []),
@@ -175,14 +175,13 @@ function ChecksFirst({ routine, saves }: { routine: Routine; saves: RowSaves }) 
         <Dropdown label={t("routines.probe.kind")} value={kind}
           options={[
             { value: "none", label: t("routines.probe.nothing") },
-            ...(probe?.kind === "script" ? [{ value: "script" as const, label: probeLine(probe) }] : []),
             ...PROBE_KINDS.map((one) => ({ value: one, label: t(`routines.probe.kind.${one}`) })),
           ]}
           onValueChange={pick} />
       </Row>
-      {kind !== "none" && kind !== "script" && (
+      {kind !== "none" && (
         <Row name="probe-url" label={t("routines.address.term")}>
-          <SavedField type="url" inputMode="url" aria-label={t("routines.probe.url")} placeholder="https://" value={probe && probe.kind !== "script" ? probe.url : ""}
+          <SavedField type="url" inputMode="url" aria-label={t("routines.probe.url")} placeholder="https://" value={probe?.url ?? ""}
             onSave={(url) => (url ? save({ kind, url }) : probe && save(null))} className="w-[min(320px,50cqw)]" />
         </Row>
       )}

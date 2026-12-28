@@ -9,29 +9,19 @@ const SHOWN_LINE_CHARS = 120;
 
 const PRELUDE = `(ask, sleep, log, commands) => {
   const { stringify, parse } = JSON, text = String, Failed = Error;
-  const { keys, setPrototypeOf } = Object, { get } = Reflect, { isArray } = Array;
   const shown = (value) => {
     if (typeof value === "string") return value;
     try { return stringify(value) ?? text(value); } catch { return text(value); }
   };
-  const throwsOnMissingField = new Proxy(Object.prototype, { get: (prototype, field, record) => {
-    if (typeof field === "symbol" || field in prototype || field === "toJSON" || field === "then") return get(prototype, field, record);
-    throw new Failed('no field "' + field + '" here, only: ' + keys(record).join(", "));
-  } });
-  const strict = (_name, value) => typeof value === "object" && value && !isArray(value) ? setPrototypeOf(value, throwsOnMissingField) : value;
   const run = (program) => async (command, args = {}) => {
     const { stack } = new Failed();
-    const raw = await ask(program, text(command), stringify(args)), answer = parse(raw);
-    if (answer.ok) return commands === "apps" ? parse(raw, strict).value : answer.value;
+    const answer = parse(await ask(program, text(command), stringify(args)));
+    if (answer.ok) return answer.value;
     const failure = new Failed(program + " " + command + ": " + answer.error);
     failure.stack = stack;
     if (answer.details !== undefined) failure.details = answer.details;
     throw failure;
   };
-  if (commands === "apps") {
-    globalThis.app = (name, action, input) => run(text(name))(action, input);
-    return shown;
-  }
   if (commands === "tako") globalThis.tako = run("tako");
   else {
     globalThis.desktop = run("desktop");

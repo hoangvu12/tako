@@ -50,7 +50,7 @@ describe("what a duplicated routine is created with", () => {
       chain: { readFrom: ["routine-0"], handTo: { botId: "bot-b" } },
       attachments: [{ id: "file-1", kind: "file", name: "notes.md", path: "notes.md", size: 12 }],
     });
-    const script = { kind: "script" as const, url: "", command: "./check.sh", post: true as const };
+    const script = { kind: "script" as const, url: "", code: "return 1;", post: true as const };
     expect(duplicateRoutineInput({ ...source, checks: ["probe"], probe: script })).toMatchObject({ checks: ["probe"], probe: script });
   });
 

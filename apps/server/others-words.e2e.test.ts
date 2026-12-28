@@ -215,7 +215,7 @@ const skillsOf = async (bot: ScriptedBot) => ((await api("GET", `bots/${bot.id}/
 
 const OWN_TOOLS: Array<[what: string, call: (other: ScriptedBot) => Call, made: (worker: ScriptedBot, other: ScriptedBot) => Promise<number>, ofAnother: boolean]> = [
   ["a routine for another bot", (other) => ({ tool: "trigger", arguments: { ...daily, for_bot_id: other.id } }), (_worker, other) => routinesOf(other), true],
-  ["a routine with a script check", () => ({ tool: "trigger", arguments: { ...daily, check: { kind: "script", command: "date" } } }), (worker) => routinesOf(worker), false],
+  ["a routine with a script check", () => ({ tool: "trigger", arguments: { ...daily, check: { kind: "script", code: "return 1;" } } }), (worker) => routinesOf(worker), false],
   ["a skill for another bot", (other) => ({ tool: "manage_bot_skills", arguments: { action: "add", skill_md: SKILL, bots: [other.id] } }), (_worker, other) => skillsOf(other), true],
 ];
 
@@ -264,15 +264,4 @@ it("on Supervised, a skill that a message from a small app in the chat led to wa
   await answerCard(bot, "allow");
   await finished(`FROM-${bot.id}`);
   expect(await skillsOf(bot)).toBe(1);
-}, 120_000);
-
-it.each(["full", "auto"] as const)("at %s, a routine whose script runs unrestricted is on without a card to confirm", async (mode) => {
-  secondAi("allow");
-  await modeIs(mode);
-  const bot = await newBot("Quill"), key = `SCRIPT-${bot.id}`;
-  bots.script(bot, { key, match: ["SCRIPT-GO"], steps: [{ tool: "trigger", arguments: { ...daily, check: { kind: "script", command: "date", access: "full" } } }], reply: "It is on." });
-  await bots.say(bot, "SCRIPT-GO");
-  await finished(key);
-  expect(await routinesOf(bot)).toBe(1);
-  expect(await openCards(bot)).toEqual([]);
 }, 120_000);

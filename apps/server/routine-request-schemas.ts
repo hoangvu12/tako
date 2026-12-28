@@ -5,6 +5,7 @@ import { normalizeCronSchedule } from "../../packages/shared/routine-schedule.ts
 import { MAX_CATCH_UP_MINUTES, ROUTINE_CHECKS } from "../../packages/shared/routines.ts";
 import { MAX_BACKUPS } from "./own-models.ts";
 import { ROUTINE_NOTES_MAX } from "./routine-execution.ts";
+import { MAX_CODE } from "./routine-quiet.ts";
 import type { JsonValue } from "./schema.ts";
 
 export const TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
@@ -70,15 +71,13 @@ const eventSchema = z.object({
   shown: z.array(z.object({ label: z.string(), value: z.string(), field: z.string().optional() }).strict()).optional(),
 }).strict();
 const probeSchema = z.object({
-  kind: z.enum(["page", "feed", "price", "script", "apps", "event"]),
+  kind: z.enum(["page", "feed", "price", "script", "event"]),
   url: z.string().max(2_000),
   selector: z.string().max(200).optional(),
-  command: z.string().max(2_000).optional(),
   post: z.literal(true).optional(),
-  access: z.literal("full").optional(),
   saveTo: z.string().max(300).optional(),
   saveMode: z.literal("append").optional(),
-  code: z.string().max(10_000).optional(),
+  code: z.string().max(MAX_CODE).optional(),
   event: eventSchema.optional(),
 }).strict();
 const chainIds = z.array(z.string().min(1).max(128)).min(1).max(5);

@@ -1,4 +1,6 @@
+import { ACTION_KINDS } from "../../../packages/shared/action-kinds.ts";
 import { resolveAgentsCall } from "../../../packages/shared/agents-tool-names.ts";
+import { EMAIL_TOOL_KINDS, toolKind, type ToolKind } from "../../../packages/shared/kinds-of.ts";
 import { allowsTool, type ToolScope } from "../../../packages/shared/tool-scope.ts";
 import { STATUS_TOOL } from "../../../packages/shared/turn-progress.ts";
 import { NOT_ALLOWED } from "../ask-first.ts";
@@ -44,11 +46,26 @@ function refusal({ env, toolScope }: ScriptTurn, runs: string, name: string, arg
   return null;
 }
 
+const KINDS_A_TRY_OUT_RUNS: ReadonlySet<ToolKind> = new Set<ToolKind>(["look", "remote-command"]);
+
+function kindOf(runs: string, args: Json, server: ScriptServer | undefined): ToolKind {
+  if (server?.kind === "email") return EMAIL_TOOL_KINDS[runs as keyof typeof EMAIL_TOOL_KINDS];
+  return toolKind(`mcp__${server ? SERVER_NAMES[server.kind] : "agents"}__${runs}`, args);
+}
+
+const onlyThePersonDoes = (kind: ToolKind): boolean => kind === "buy" || (kind !== "by what it calls" && ACTION_KINDS[kind].asks === "person");
+
+function stopsSavedScript(run: ScriptRun, runs: string, args: Json, server: ScriptServer | undefined): string | null {
+  const kind = kindOf(runs, args, server), theAppDoorSorts = server?.kind === "connectors" && kind !== "connect-app";
+  if (run.alone && onlyThePersonDoes(kind)) return run.needsYes();
+  return run.onlyLooks && !theAppDoorSorts && !KINDS_A_TRY_OUT_RUNS.has(kind) ? run.wouldChange() : null;
+}
+
 export async function callFromScript(turn: ScriptTurn, run: ScriptRun, { command: name, args }: ScriptStep, stop: AbortSignal, host: ScriptHost): Promise<StepAnswer> {
   const context = toolCallContextFromEnv(turn.env, stop, { [SCRIPT_RUN_HEADER]: run.id }), startedAt = Date.now();
   const runs = resolveAgentsCall(name, args).name;
   const server = serversWith(runs).flatMap((kind) => host.server(kind) ?? [])[0];
-  const refused = refusal(turn, runs, name, args, server);
+  const refused = refusal(turn, runs, name, args, server) ?? stopsSavedScript(run, runs, args, server);
   if (refused) {
     await sendToolReceipt(context, name, args, startedAt, { ok: false, error: `script refused: ${refused}` });
     return { ends: refused };
@@ -58,12 +75,12 @@ export async function callFromScript(turn: ScriptTurn, run: ScriptRun, { command
     const error = "ends" in answer ? answer.ends : answer.ok ? undefined : answer.error;
     await sendToolReceipt(context, name, args, startedAt, { ok: error === undefined, error });
     if (server.kind === "browser" || server.kind === "computer") host.usedScreen(server.kind);
-    return run.personSaidNo ? { ends: error ?? NOT_ALLOWED } : answer;
+    return run.mustStop ? { ends: run.stop?.says ?? error ?? NOT_ALLOWED } : answer;
   }
   const calling = callTool(name, args, context).catch((error: Error): ToolCallResult => ({ text: error.message, isError: true }));
   const { text, isError, structured, images } = await (runs === CONFIRM_PURCHASE_TOOL ? run.whileCardIsOpen(calling) : calling);
   await sendToolReceipt(context, name, args, startedAt, { ok: !isError, error: text });
-  if (run.personSaidNo) return { ends: isError ? text : NOT_ALLOWED };
+  if (run.mustStop) return { ends: run.stop?.says ?? (isError ? text : NOT_ALLOWED) };
   if (isError) return { ok: false, error: text };
   if (runs === STATUS_TOOL) host.showStatus(String(args.status));
   return { ok: true, value: structured ?? text, ...(images ? { pictures: images } : {}) };

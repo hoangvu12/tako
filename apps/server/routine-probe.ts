@@ -3,12 +3,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import type { RoutineProbe } from "../../packages/shared/routines.ts";
-import { failureOf } from "../../packages/shared/usage-signals.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import { clean, recordsBlock, recordsText } from "./records-block.ts";
 import type { Routine, RoutineCheckResult, RoutineChecks, RoutineRun } from "./routines.ts";
 import { dealtWith } from "./routine-outcomes.ts";
-import { SCRIPT_OUTPUT_MAX, wakeAsked, type ScriptResult } from "./routine-script.ts";
+import type { ScriptOutcome } from "./routine-script.ts";
 import { fetchPublicPage, pageText, type PublicPage } from "./wait-probes.ts";
 
 export const PROBES_FILE = "routine-probes.json";
@@ -16,21 +15,15 @@ const KEY_PREFIX = "prb-";
 const EXCERPT = 6_000;
 const FEED_ITEMS = 30;
 export const PENDING_MS = 3 * 60 * 60_000;
-const LAST_KEPT = 2_000;
 export const STUCK_AFTER = 3;
 const RETRY_FIRST_MS = 15 * 60_000;
 export const RETRY_MAX_MS = 4 * 60 * 60_000;
-export const SCRIPT_RETRY_MS = 15_000;
-const PASSING = new Set(["network", "timeout", "provider_down", "rate_limit"]);
-const passingScriptError = (error: string) => !error.startsWith("The script ran longer than") && PASSING.has(failureOf(error).reason);
-export const NO_SCRIPTS = "Script checks run only on the person's own computer, not here.";
 
 export interface ProbeReading {
   value: string;
   items?: Array<{ id: string; title: string; link?: string }>;
   text?: string;
   price?: string;
-  wake?: true;
 }
 
 interface Kept {
@@ -109,18 +102,8 @@ export function sectionOf(html: string, selector: string): string | null {
   return null;
 }
 
-export function scriptReading(output: string): ProbeReading {
-  const text = output.trim();
-  return { value: sha(text), text, ...(wakeAsked(text) === true ? { wake: true as const } : {}) };
-}
-
-export function scriptPost(output: string): string {
-  const text = output.trim().slice(0, SCRIPT_OUTPUT_MAX);
-  return wakeAsked(text) === true ? text.split(/\r?\n/).slice(0, -1).join("\n").trim() : text;
-}
-
 export const probeSource = (probe: RoutineProbe) =>
-  probe.kind === "script" ? `script:${sha(probe.command ?? "")}` : probe.kind === "apps" ? `apps:${sha(probe.code ?? "")}` : probe.selector ? `${probe.url} ${probe.selector}` : probe.url;
+  probe.kind === "script" ? `code:${sha(probe.code ?? "")}` : probe.selector ? `${probe.url} ${probe.selector}` : probe.url;
 
 export function readingOf(probe: RoutineProbe, page: Extract<PublicPage, { ok: true }>): ProbeReading | { error: string } {
   const whole = page.body.toString("utf8");
@@ -138,13 +121,13 @@ export function readingOf(probe: RoutineProbe, page: Extract<PublicPage, { ok: t
   return text ? { value: sha(text), text } : { error: "The page has no words to compare." };
 }
 
+type StoppedScript = Exclude<ScriptOutcome, { outcome: "returned" | "computer-off" }>;
+
 export interface RoutineProbesDeps {
   dataDir: string;
   now?: () => number;
   fetch?: (url: string) => Promise<PublicPage>;
-  script?: (routine: Routine, command: string, dryRun: boolean) => Promise<ScriptResult>;
-  apps?: (botId: string, code: string) => Promise<ScriptResult>;
-  pause?: (ms: number) => Promise<void>;
+  script: (routine: Routine, code: string, dryRun: boolean) => Promise<ScriptOutcome>;
   failed?(routine: Routine, sentence: string, count: number): void;
 }
 
@@ -164,40 +147,18 @@ export function createRoutineProbes(deps: RoutineProbesDeps) {
   };
   const ownerOf = (key: string): Kept | undefined => Object.values(state).find((kept) => kept.pending?.[key]);
   const host = (url: string) => { try { return new URL(url).hostname; } catch { return url; } };
-  const where = (probe: RoutineProbe) => probe.kind === "script" ? "its script" : host(probe.url);
 
-  async function read(routine: Routine, probe: RoutineProbe, dryRun: boolean): Promise<ProbeReading | { error: string } | { asleep: true }> {
-    if (probe.kind === "script" || probe.kind === "apps") {
-      const { script, apps } = deps;
-      const run = probe.kind === "apps" ? apps && (() => apps(routine.botId, probe.code ?? "")) : script && (() => script(routine, probe.command ?? "", dryRun));
-      if (!run) return { error: NO_SCRIPTS };
-      let result = await run();
-      if (!result.ok && passingScriptError(result.error)) {
-        await (deps.pause ?? ((ms) => new Promise<void>((resolve) => setTimeout(resolve, ms).unref?.())))(SCRIPT_RETRY_MS);
-        result = await run();
-      }
-      if (!result.ok) return { error: result.error };
-      if (probe.kind === "apps") return { value: sha(result.output), text: result.output };
-      return wakeAsked(result.output) === false ? { asleep: true } : scriptReading(result.output);
-    }
+  async function read(probe: RoutineProbe): Promise<ProbeReading | { error: string }> {
     const page = await fetchPage(probe.url);
     return page.ok ? readingOf(probe, page) : { error: page.error };
   }
 
   function prompt(routine: Routine, probe: RoutineProbe, kept: Kept, reading: ProbeReading, newItems: NonNullable<ProbeReading["items"]>): string {
-    const source = probe.kind === "script" ? "the routine's own script check" : `${host(probe.url)}, a public web page`;
+    const source = probe.kind === "script" ? "the routine's own script" : `${host(probe.url)}, a public web page`;
     const lines = [routine.prompt.trim(), ""];
-    if (probe.kind === "apps") {
-      const from = "the connected apps, read by the routine's own script";
-      lines.push("The routine's script already read the apps and found something new. What it returned now:", recordsText(from, reading.text!));
-      if (kept.last) lines.push("What it returned at the last check, already dealt with:", recordsText(from, kept.last));
-      lines.push("Work from this and read the apps again only for what is missing. If nothing in it matters for these instructions, send nothing.");
-      return lines.join("\n");
-    }
     if (probe.kind === "script") {
-      lines.push(reading.wake ? "The routine's script check asked for this run. What it printed:" : "The routine's script check printed something new. What it printed now:",
-        recordsText(source, reading.text!.slice(0, EXCERPT)));
-      if (kept.last && !reading.wake) lines.push("What it printed at the last check:", recordsText(source, kept.last));
+      lines.push("The routine's script ran without you and returned something new. What it returned now:", recordsText(source, reading.text!));
+      if (kept.last) lines.push("What it returned last time, already dealt with:", recordsText(source, kept.last));
     } else if (probe.kind === "price") {
       lines.push(`The routine's price check found that the price at ${probe.url} changed from ${clean(kept.price ?? kept.value, 60)} to ${clean(reading.price!, 60)}.`);
     } else if (probe.kind === "feed") {
@@ -211,12 +172,21 @@ export function createRoutineProbes(deps: RoutineProbesDeps) {
     return lines.join("\n");
   }
 
-  const brokenPrompt = (routine: Routine, code: string, error: string) => [routine.prompt.trim(), "",
-    "Before each run a script of yours reads the apps, so you wake only for something new. This time it failed, so nothing was checked: do the whole job yourself now. Why it failed:",
-    error,
-    `If the script is at fault (a renamed column, an answer in another shape), save a mended one: trigger action=update, trigger_id "${routine.id}", check {"kind":"apps","code":"..."}. If the app is signed out or away, leave the script as it is. The script:`,
-    recordsText("the routine's own script", code),
-  ].join("\n");
+  function whyItStopped(routineId: string, stopped: StoppedScript): string[] {
+    const save = `trigger action=update, trigger_id "${routineId}", check {"kind":"script","code":"..."}`;
+    if (stopped.outcome === "would-change") return ["This is a test run, so the routine's script was only tried out. It worked up to its first step that changes or sends something, and stopped there:", stopped.step];
+    if (stopped.outcome === "failed") return [
+      "The routine's script runs without you and wakes you only for something new. This time it failed, so its work isn't done; steps listed as done are done. What went wrong:", stopped.said,
+      `If the script is at fault, save a mended one: ${save}.`,
+    ];
+    return [
+      "The routine's script runs without you. This time it stopped before a step that needs the person's yes; steps listed as done are done. The step:", stopped.step, stopped.said,
+      `Make that call yourself and the person gets the card for it. A command the script runs every time is allowed for later runs too when you save the script again as it is: ${save}.`,
+    ];
+  }
+
+  const stoppedPrompt = (routine: Routine, code: string, stopped: StoppedScript) =>
+    [routine.prompt.trim(), "", ...whyItStopped(routine.id, stopped), "The script:", recordsText("the routine's own script", code)].join("\n");
 
   const checks: RoutineChecks & { keepBaseline(routine: Routine, output: string): void; startOver(routineId: string): void } = {
     startOver(routineId) {
@@ -242,29 +212,28 @@ export function createRoutineProbes(deps: RoutineProbesDeps) {
       const keep = context.dryRun ? () => {} : save;
       let kept: Kept | undefined = entries[routine.id];
       const from = probeSource(probe);
+      if (kept && probe.kind === "script" && /^(?:apps|script):/.test(kept.url)) Object.assign(kept, { url: from, kind: probe.kind });
       if (kept && (kept.url !== from || kept.kind !== probe.kind)) kept = undefined;
       for (const [key, pending] of Object.entries(kept?.pending ?? {})) if (now() - pending.at > PENDING_MS) delete kept!.pending![key];
       if (!context.dryRun && kept?.pending && Object.keys(kept.pending).length) return { held: true };
       if (!context.manual && kept?.retryAt !== undefined && now() < kept.retryAt) return { held: true, ...(kept.trouble ? { trouble: kept.trouble } : {}) };
-      const reading = await read(routine, probe, context.dryRun === true);
-      if (probe.kind === "script" && probe.post) {
-        const post = "error" in reading ? { error: reading.error } : "asleep" in reading ? "" : scriptPost(reading.text!);
-        kept ??= entries[routine.id] = { url: from, kind: probe.kind, value: "" };
-        if (!post) { keep(); return {}; }
-        const key = `${KEY_PREFIX}${randomUUID()}`;
-        kept.pending = { [key]: { at: now(), value: "" } };
-        keep();
-        return { run: { key, prompt: routine.prompt, post } };
-      }
-      if ("error" in reading && probe.kind === "apps") {
+      const wake = (value: string, run: Omit<NonNullable<RoutineCheckResult["run"]>, "key">): RoutineCheckResult => {
         kept ??= entries[routine.id] = { url: from, kind: probe.kind, value: "" };
         const key = `${KEY_PREFIX}${randomUUID()}`;
-        kept.pending = { [key]: { at: now(), value: kept.value } };
+        kept.pending = { [key]: { at: now(), value } };
         keep();
-        return { run: { key, prompt: brokenPrompt(routine, probe.code ?? "", reading.error) } };
-      }
+        return { run: { key, ...run } };
+      };
+      let reading: ProbeReading | { error: string };
+      if (probe.kind === "script") {
+        const code = probe.code!, ran = await deps.script(routine, code, context.dryRun === true);
+        if (ran.outcome === "computer-off") return { trouble: ran.said };
+        if (ran.outcome !== "returned") return wake(kept?.value ?? "", { prompt: stoppedPrompt(routine, code, ran) });
+        if (probe.post) return ran.output ? wake("", { prompt: routine.prompt, post: ran.output }) : {};
+        reading = { value: sha(ran.output), text: ran.output };
+      } else reading = await read(probe);
       if ("error" in reading) {
-        const sentence = `Couldn't check ${where(probe)}: ${reading.error}`;
+        const sentence = `Couldn't check ${host(probe.url)}: ${reading.error}`;
         kept ??= entries[routine.id] = { url: from, kind: probe.kind, value: "" };
         const fails = (kept.fails ?? 0) + 1;
         Object.assign(kept, { fails, trouble: sentence }, fails >= STUCK_AFTER ? { retryAt: now() + Math.min(RETRY_FIRST_MS * 2 ** (fails - STUCK_AFTER), RETRY_MAX_MS) } : {});
@@ -273,21 +242,16 @@ export function createRoutineProbes(deps: RoutineProbesDeps) {
         return { trouble: sentence };
       }
       if (kept) for (const field of ["fails", "retryAt", "trouble"] as const) delete kept[field];
-      if ("asleep" in reading) {
-        if (kept) keep();
-        return {};
-      }
-      const last = probe.kind === "apps" ? reading.text : probe.kind === "script" ? reading.text!.slice(0, LAST_KEPT) : undefined;
+      const last = probe.kind === "script" ? reading.text : undefined;
       const seen = reading.items?.map((item) => item.id);
-      if ((!kept || !kept.value) && !reading.wake) {
+      if (!kept?.value) {
         entries[routine.id] = { url: from, kind: probe.kind, value: reading.value, ...(seen ? { seen } : {}), ...(reading.price ? { price: reading.price } : {}), ...(last ? { last } : {}) };
         keep();
         return {};
       }
-      kept ??= entries[routine.id] = { url: from, kind: probe.kind, value: "" };
-      const fresh = reading.items?.filter((item) => !kept!.seen?.includes(item.id)) ?? [];
-      const nothing = probe.kind === "apps" && reading.text === "";
-      const changed = !nothing && (reading.wake || (probe.kind === "feed" ? fresh.length > 0 : reading.value !== kept.value));
+      const { seen: before } = kept, fresh = reading.items?.filter((item) => !before?.includes(item.id)) ?? [];
+      const nothing = probe.kind === "script" && reading.text === "";
+      const changed = !nothing && (probe.kind === "feed" ? fresh.length > 0 : reading.value !== kept.value);
       if (!changed) {
         if (nothing) Object.assign(kept, { value: reading.value, last: "" });
         if (seen) kept.seen = seen;

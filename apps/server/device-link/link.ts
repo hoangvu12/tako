@@ -181,14 +181,25 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
     if (!entry) return json(res, 404, { error: "No such device link route." });
     if (typeof caller !== "string" || !caller) return json(res, 400, { error: `Send the calling device's id in ${CALLER_HEADER}.` });
     if (typeof entry === "function") return entry(req, res, { id: caller, address, ownAddress });
+    const answer = await answerFrom(entry, () => readBody(req, LINK_BODY_MAX), { id: caller, address, ownAddress });
+    json(res, answer.status, answer.body);
+  }
+
+  async function answerFrom({ input: expected, handler }: { input: z.ZodType; handler: Handler }, body: () => Promise<unknown>, caller: LinkCaller): Promise<{ status: number; body: unknown }> {
     try {
-      const input = entry.input.safeParse(await readBody(req, LINK_BODY_MAX));
-      if (!input.success) return json(res, 400, { error: `${saved.peers[caller]?.name ?? "The calling device"} and ${selfIdentity().name} run different versions of Tako. Update Tako on both, then try again.` });
-      json(res, 200, await entry.handler(input.data, { id: caller, address, ownAddress }));
+      const input = expected.safeParse(await body());
+      if (!input.success) return { status: 400, body: { error: `${saved.peers[caller.id]?.name ?? "The calling device"} and ${selfIdentity().name} run different versions of Tako. Update Tako on both, then try again.` } };
+      return { status: 200, body: await handler(input.data, caller) };
     } catch (error) {
       const status = error instanceof DeviceLinkError ? error.status : Number(Reflect.get(Object(error), "status")) || 500;
-      json(res, status, { error: error instanceof Error ? error.message : String(error) });
+      return { status, body: { error: error instanceof Error ? error.message : String(error) } };
     }
+  }
+
+  function answerHere(route: string, input: unknown): Promise<{ status: number; body: unknown }> {
+    const entry = handlers.get(route), address = tailnet?.self.address ?? "";
+    if (!entry) throw new DeviceLinkError(404, "No such device link route.");
+    return answerFrom(entry, async () => input, { id, address, ownAddress: address });
   }
 
   function openRequest(to: Recipient, route: string, options: { headers: OutgoingHttpHeaders; signal?: AbortSignal }): ClientRequest {
@@ -271,14 +282,11 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
     });
   }
 
-  async function call<In extends z.ZodType, Out extends z.ZodType>(deviceId: string, route: LinkRoute<In, Out>, input: z.input<In>, options: { timeoutMs?: number } = {}): Promise<z.output<Out>> {
-    const to = reach(deviceId);
-    const { name } = to;
-    const timeoutMs = options.timeoutMs ?? 30_000;
+  async function askPeer(to: Required<Recipient>, route: string, input: unknown, timeoutMs: number): Promise<{ status: number; body: unknown }> {
     await sureItIs(to, timeoutMs);
     let answer: { status: number; body: unknown };
     try {
-      answer = await send(to, route.name, input, timeoutMs);
+      answer = await send(to, route, input, timeoutMs);
     } catch (error) {
       if (error instanceof DeviceLinkError) throw error;
       gate.doubt(to.address);
@@ -288,6 +296,12 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
       gate.doubt(to.address);
       throw notThere(to);
     }
+    return answer;
+  }
+
+  async function call<In extends z.ZodType, Out extends z.ZodType>(deviceId: string, route: LinkRoute<In, Out>, input: z.input<In>, options: { timeoutMs?: number } = {}): Promise<z.output<Out>> {
+    const answer = deviceId === id ? await answerHere(route.name, input) : await askPeer(reach(deviceId), route.name, input, options.timeoutMs ?? 30_000);
+    const name = saved.peers[deviceId]?.name ?? selfIdentity().name;
     if (answer.status !== 200) throw new DeviceLinkError(answer.status, errorText(answer.body) ?? `${name} answered ${answer.status}.`);
     const output = route.output.safeParse(answer.body);
     if (!output.success) throw new DeviceLinkError(502, `${name} answered ${route.name} with something else: ${z.prettifyError(output.error)}`);

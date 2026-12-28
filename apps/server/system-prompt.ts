@@ -235,7 +235,7 @@ export const READ_ONLY_ROUTINE_EXECUTION_PROMPT = " Execute this automation now 
 export const ROUTINE_EXECUTION_PROMPT =
   " Execute this routine now. These instructions already run on a schedule: do the work now, never set up an automation because they mention a time or a repeat and never save them as a skill, and use coordinate_bots for work another bot must do rather than merely announcing that you will wait; once it is sent, end this turn: the answer resumes you. Report a concrete blocker if it can't be sent. This run sends to other people only what its saved instructions name, to the people they name; anything else goes in your reply as a draft." + ROUTINE_FAIL_PROMPT + AUTOMATION_COMPLETION_PROMPT;
 export const SAVE_SCRIPT_PROMPT =
-  " If this routine watches connected apps for something new and reads them the same way every time, save that reading as its script once the job is done (trigger action=update with check kind apps, as the automations skill shows), so Tako reads first and wakes you only for something new.";
+  " When every run of this routine takes the same steps, a script can take them without you and wake you only for something new: trigger action=update with check kind script, as the automations skill shows.";
 export const LEARN_PROMPT =
   "\n\nSkills: when a job with several steps is clearly worth reusing, save the method with skill_manage, without asking, and mention it; if you can't tell, ask first. Apply a learned rule only to the situation it describes." +
   " A correction goes to one place, changing the wrong part of what is saved: a job's detail to its automation, how work is done to its skill, what holds for all your work to memory.";

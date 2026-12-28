@@ -451,7 +451,6 @@
   "approval.outbound.more": "另有 {count} 项",
   "approval.outbound.direct": "直接向 {app} 发送请求？",
   "approval.outbound.directNote": "它可以读取、更改或删除你的账号能操作的任何内容，所以每次都会先询问。",
-  "approval.aria.routineDetails": "例行任务详情",
   "approval.aria.profileChange": "资料变更",
   "approval.aria.details": "批准详情",
   "approval.status.routineScheduled": "已安排例行任务",

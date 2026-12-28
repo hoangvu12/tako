@@ -20,25 +20,20 @@ describe("sanitizeInput", () => {
     expect(status({ name: "Morning", prompt: "Check mail", botId: "b1", overlap: "both" })).toMatchObject({ status: 400 });
   });
 
-  describe("script check post and access", () => {
+  describe("a script's post", () => {
     const base = { name: "Report", prompt: "Post it", botId: "b1", runOn: "here", schedule: { type: "interval", everyMinutes: 60 } };
     const kept = (probe: unknown) => sanitizeInput({ ...base, probe } as unknown as RoutineInput, Date.now()).probe;
 
-    it("keeps post and access on a script check", () => {
-      expect(kept({ kind: "script", url: "", command: "date", post: true, access: "full" })).toEqual({ kind: "script", url: "", command: "date", post: true, access: "full" });
-      expect(kept({ kind: "script", url: "", command: "date" })).toEqual({ kind: "script", url: "", command: "date" });
+    it("is kept", () => {
+      expect(kept({ kind: "script", url: "", code: "return 1;", post: true })).toEqual({ kind: "script", url: "", code: "return 1;", post: true });
+      expect(kept({ kind: "script", url: "", code: "return 1;" })).toEqual({ kind: "script", url: "", code: "return 1;" });
     });
 
-    it("refuses them on a page, feed or price check", () => {
+    it("is refused on a page, feed or price check, and with any value but true", () => {
       for (const kind of ["page", "feed", "price"]) {
         expect(status({ ...base, probe: { kind, url: "https://example.com", post: true } })).toMatchObject({ status: 400, message: expect.stringMatching(/^A page, feed or price check cannot/) });
-        expect(status({ ...base, probe: { kind, url: "https://example.com", access: "full" } })).toMatchObject({ status: 400 });
       }
-    });
-
-    it("refuses other values", () => {
-      expect(status({ ...base, probe: { kind: "script", url: "", command: "date", post: false } })).toMatchObject({ status: 400 });
-      expect(status({ ...base, probe: { kind: "script", url: "", command: "date", access: "read" } })).toMatchObject({ status: 400 });
+      expect(status({ ...base, probe: { kind: "script", url: "", code: "return 1;", post: false } })).toMatchObject({ status: 400 });
     });
   });
 });

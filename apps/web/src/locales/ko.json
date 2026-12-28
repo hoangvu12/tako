@@ -415,7 +415,6 @@
   "approval.outbound.more": "+{count}개 더",
   "approval.outbound.direct": "{app}에 요청을 바로 보낼까요?",
   "approval.outbound.directNote": "계정으로 할 수 있는 모든 것을 읽고, 바꾸고, 삭제할 수 있어서 항상 먼저 물어봐요.",
-  "approval.aria.routineDetails": "루틴 세부 정보",
   "approval.aria.profileChange": "프로필 변경",
   "approval.aria.details": "승인 세부 정보",
   "approval.status.routineScheduled": "루틴 예약됨",

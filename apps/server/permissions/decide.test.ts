@@ -1,20 +1,27 @@
-import { describe, expect, it } from "vite-plus/test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import type { TurnMode } from "../../../packages/shared/permissions.ts";
 import type { PermissionRules } from "../../../packages/shared/permission-rules.ts";
 import "../server-line-packs.ts";
-import { createDecide, type DecideDeps, type Step } from "./decide.ts";
+import { createDecide, type DecideDeps, type SavedScript, type Step } from "./decide.ts";
+import { createScriptYeses } from "./script-yeses.ts";
 
 const LOOK: Step = { kind: "look", tool: "read_file", input: {} };
 const PURCHASE: Step = { kind: "buy", tool: "confirm_purchase", input: { total: "$20" } };
 const DELETE_BOT: Step = { kind: "delete-bot", tool: "tako_action", input: { action: "bot.delete", id: "b2" } };
 const COMMAND: Step = { kind: "remote-command", tool: "run_command", input: { command: "rm old.log" }, target: "Laptop" };
+const dirs: string[] = [];
+afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
+const yesesFile = () => { const dir = mkdtempSync(join(tmpdir(), "tako-decide-")); dirs.push(dir); return join(dir, "script-yeses.json"); };
 type Row = ReturnType<DecideDeps["rows"]>[number];
 
 type Answer = "allow" | "ask" | { decision: "allow" | "ask"; rule?: string; matchedRule?: string };
 const NOON = Date.UTC(2026, 11, 27, 12);
 
-function onAuto({ answer = async () => "allow", mode = "auto", limitMs, rules = { askFirst: [], neverAsk: [] }, startedBy = "person" }: { answer?: () => Promise<Answer>; mode?: TurnMode; limitMs?: number; rules?: PermissionRules; startedBy?: "person" | "routine" } = {}) {
+function onAuto({ answer = async () => "allow", mode = "auto", limitMs, rules = { askFirst: [], neverAsk: [] }, startedBy = "person", script, file = yesesFile() }: { answer?: () => Promise<Answer>; mode?: TurnMode; limitMs?: number; rules?: PermissionRules; startedBy?: "person" | "routine"; script?: SavedScript; file?: string } = {}) {
   const rows: Row[] = [], asked: string[] = [], chosen = { mode };
   const { decide, turnEnded, ruleTakenBack } = createDecide({
     reviewer: () => ({ model: "fake", review: async (question) => {
@@ -23,9 +30,9 @@ function onAuto({ answer = async () => "allow", mode = "auto", limitMs, rules = 
       return JSON.stringify({ why: "Nobody asked for it.", ...(typeof answered === "string" ? { decision: answered } : answered) });
     } }),
     around: () => ({ personWordsOldestFirst: ["Clean up."], startedBy, readOutsideTextSincePersonWrote: false }),
-    rows: () => rows, rules: () => rules, modeNow: () => chosen.mode, now: () => NOON, language: () => undefined, log: () => {}, limitMs,
+    rows: () => rows, rules: () => rules, modeNow: () => chosen.mode, now: () => NOON, language: () => undefined, log: () => {}, limitMs, scriptYeses: createScriptYeses(file),
   });
-  const turn = { bot: { id: "b1", name: "Scout" }, threadId: "t1", mode };
+  const turn = { bot: { id: "b1", name: "Scout" }, threadId: "t1", mode, ...(script ? { script } : {}) };
   return {
     asked, turnEnded, ruleTakenBack,
     personPicks: (picked: TurnMode) => { chosen.mode = picked; },
@@ -266,4 +273,58 @@ it("promises no longer a wait than the call that carries the card has", async ()
   expect(await routine.step(COMMAND, undefined, 110_000)).toMatchObject({ rule: { waitsUntil: NOON + 110_000 } });
   expect(await routine.step(COMMAND, undefined, 45 * 60_000)).toMatchObject({ rule: { waitsUntil: NOON + 30 * 60_000 } });
   expect(await routine.step(COMMAND, undefined, null)).not.toHaveProperty("rule.waitsUntil");
+});
+
+describe("the steps of a script a schedule keeps", () => {
+  const script: SavedScript = { id: "s1", scheduleInstructions: "Clean up every hour." };
+  const MAIL: Step = { kind: "message", tool: "gmail_send_email", input: { to: "a@example.com", body: "Hi" } };
+
+  it("checks a command once, also after a restart, and again in another script", async () => {
+    const file = yesesFile(), checksIn = async (one: SavedScript) => {
+      const auto = onAuto({ script: one, file });
+      for (let times = 0; times < 2; times++) expect(await auto.step()).toMatchObject({ outcome: "go" });
+      return auto.asked.length;
+    };
+    expect([await checksIn(script), await checksIn(script), await checksIn({ ...script, id: "s2" })]).toEqual([1, 0, 1]);
+  });
+
+  it("checks a changed command, and the same one again once the person has a new Ask first rule", async () => {
+    const file = yesesFile(), before = onAuto({ script, file });
+    await before.step();
+    await before.step({ ...COMMAND, input: { command: "rm new.log" } });
+    const after = onAuto({ script, file, rules: { askFirst: ["Deleting files"], neverAsk: [] } });
+    await after.step();
+    expect([before.asked.length, after.asked.length]).toEqual([2, 1]);
+  });
+
+  it("checks a command again once the Never ask rule that allowed it is gone, and not because another one is new", async () => {
+    const file = yesesFile(), checksUnder = async (neverAsk: string[]) => {
+      const auto = onAuto({ script, file, rules: { askFirst: [], neverAsk }, answer: async () => neverAsk.length ? { decision: "allow", matchedRule: "Cleaning logs" } : "ask" });
+      const { outcome } = await auto.step();
+      return [outcome, auto.asked.length];
+    };
+    expect(await checksUnder(["Cleaning logs"])).toEqual(["go", 1]);
+    expect(await checksUnder(["Cleaning logs", "Reading files"])).toEqual(["go", 0]);
+    expect(await checksUnder([])).toEqual(["card", 1]);
+  });
+
+  it("checks a mail every time", async () => {
+    const auto = onAuto({ script });
+    for (let times = 0; times < 3; times++) expect(await auto.step(MAIL)).toMatchObject({ outcome: "go" });
+    expect(auto.asked).toHaveLength(3);
+  });
+
+  it("asks the person once for a command on Supervised, and goes on with their yes", async () => {
+    const supervised = onAuto({ script, mode: "supervised" }), decided = await supervised.step();
+    if (decided.outcome !== "card") throw new Error(decided.outcome);
+    decided.allowed();
+    expect(await supervised.step()).toEqual({ outcome: "go" });
+    expect(await supervised.step({ ...COMMAND, input: { command: "rm new.log" } })).toMatchObject({ outcome: "card" });
+  });
+
+  it("asks the person on Supervised about a command only the second AI allowed", async () => {
+    const file = yesesFile();
+    await onAuto({ script, file }).step();
+    expect(await onAuto({ script, file, mode: "supervised" }).step()).toMatchObject({ outcome: "card" });
+  });
 });

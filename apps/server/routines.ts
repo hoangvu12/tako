@@ -131,7 +131,7 @@ export interface RoutineRun {
   report?: RoutineRunReport;
   access?: RoutineAccess;
   checkKey?: string; chainHops?: number; /** trigger action=again: the run that set this one, and how many such runs in a row it is. */ againOf?: string; againHops?: number;
-  /** A posting script's output: the run's reply as written, posted with no AI turn; or why the script failed. */ post?: string | { error: string };
+  /** A posting script's output: the run's reply as written, posted with no AI turn. */ post?: string;
   /** Its script answers it: it never starts an AI turn and never counts toward the checks' daily AI runs. */ scriptOnly?: true;
   createdAt: number;
   seenAt?: number;
@@ -162,7 +162,7 @@ export type RoutineRequestOwner = Pick<RoutineRequestReceipt, "requestId" | "mes
 
 /** What a routine's checks found: items for one AI run, a sentence while an app cannot be read, and the next time they
  * have something to do on time. */
-export interface RoutineCheckResult { run?: { prompt: string; key: string; /** Posted as the reply, with no AI turn; an error fails the run. */ post?: string | { error: string }; /** Its place down a chain (RoutineRun.chainHops). */ hops?: number }; trouble?: string; wakeAt?: number; /** It read nothing: a run holds its last change, or none may start now. */ held?: true }
+export interface RoutineCheckResult { run?: { prompt: string; key: string; /** Posted as the reply, with no AI turn. */ post?: string; /** Its place down a chain (RoutineRun.chainHops). */ hops?: number }; trouble?: string; wakeAt?: number; /** It read nothing: a run holds its last change, or none may start now. */ held?: true }
 
 export interface RoutineChecks {
   /** Runs a routine's checks. With `hold` they may do only what needs no AI, and their items wait. */
@@ -542,7 +542,7 @@ export class RoutineManager {
       access: Object.hasOwn(patch, "access") ? patch.access : routine.access,
       ...quietPatch(patch, routine),
       chain: Object.hasOwn(patch, "chain") ? patch.chain : routine.chain,
-    }, now);
+    }, now, routine);
     clean.schedule = this.timedSchedule(clean.schedule, routine.id);
     if (editNeedsTarget(routine, clean) && this.targetState(clean) === "missing") throw new Error(missingTargetMessage(clean.target));
     const scheduleChanged = JSON.stringify(clean.schedule) !== JSON.stringify(routine.schedule);
@@ -1121,7 +1121,8 @@ export class RoutineManager {
       if (result.run) hook.release(result.run.key);
       return;
     }
-    if (current.updatedAt !== revision) {
+    const ranTheSameScript = routine.probe?.code !== undefined && routine.probe.code === current.probe?.code;
+    if (current.updatedAt !== revision && !ranTheSameScript) {
       if (result.run) hook.release(result.run.key);
       return this.runChecks(routineId, hold, manual);
     }
@@ -1210,11 +1211,10 @@ export class RoutineManager {
     return cloneRun(run);
   }
 
-  /** A run whose script wrote its reply: posted with no AI turn, and complete like a turn that said it. A failed script,
-   * or a text lost to a restart, fails it directly: never engine recovery, never a retry into a turn. */
+  /** A run whose script wrote its reply: posted with no AI turn, and complete like a turn that said it. A text lost to a restart fails it directly: never engine recovery, never a retry into a turn. */
   private postRun(run: RoutineRun, threadId: string): void {
     const text = run.post; delete run.post;
-    if (typeof text !== "string" || !this.options.postReply) { this.failRun(run, typeof text !== "string" ? text?.error ?? ROUTINE_RESTARTED : "This server cannot post a script's output as a reply", "failed", undefined, typeof text === "string" || text ? "script" : "restarted"); return queueMicrotask(() => this.tickInBackground()); }
+    if (typeof text !== "string" || !this.options.postReply) { this.failRun(run, typeof text !== "string" ? ROUTINE_RESTARTED : "This server cannot post a script's output as a reply", "failed", undefined, typeof text === "string" ? "script" : "restarted"); return queueMicrotask(() => this.tickInBackground()); }
     Object.assign(run, { status: "completed", output: redactSecretsInText(text).trim().slice(0, 2_000), attention: undefined, error: undefined, finishedAt: this.now() } satisfies Partial<RoutineRun>);
     try { this.options.postReply(run.botId, threadId, text, cloneRun(run)); } catch (error) { return this.rejectResult(run.id, error instanceof Error ? error.message : String(error)); }
     this.ownerNotices = this.ownerNotices.filter((notice) => notice.botId !== run.botId); this.saveLater(); this.emitRun(run); queueMicrotask(() => this.tickInBackground());

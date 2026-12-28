@@ -88,7 +88,6 @@ export function createAppsHost(deps: AppsHostDeps) {
   return {
     runApproved: door.runApproved,
     runRead: door.runRead,
-    readChosen: door.readChosen,
     runEvent: door.runEvent,
     eventChoices: door.eventChoices,
     appName: (id: string): string => door.listingOf(id)?.label ?? id,

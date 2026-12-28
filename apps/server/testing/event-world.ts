@@ -5,12 +5,13 @@ import { join } from "node:path";
 import type { RoutineAppEvent } from "../../../packages/shared/routines.ts";
 import { createAppActions } from "../app-actions/service.ts";
 import { createAppDoor, type DoorBot } from "../app-door/door.ts";
+import { runScript } from "../computers/code-mode/run-script.ts";
 import { prepareEvent } from "../routine-event-request.ts";
 import { createRoutineEvents, withEvents, type RoutineEventsDeps } from "../routine-events.ts";
 import type { InstantEventsHost } from "../instant-events/instant-events.ts";
 import type { InstantEvents } from "../../../packages/shared/instant-events.ts";
-import { runAppScript } from "../routine-app-script.ts";
 import { createRoutineProbes, withProbes } from "../routine-probe.ts";
+import type { ScriptOutcome } from "../routine-script.ts";
 import { RoutineManager, type RoutineChecks } from "../routines.ts";
 import { account, accountsForTests } from "./fake-app-door.ts";
 import type { StandInApp } from "./stand-in-app.ts";
@@ -30,15 +31,25 @@ export function createEventWorld(app: StandInApp, bot: Partial<DoorBot> = {}, in
     actions, accounts: { ...home.accounts, access: async () => ({ access: actions.accessFor("stand-in", { way: "key", values: { ...app.key } }), connectedAt: 1 }) },
     bot: (id) => ({ id, name: "Scout", color: "green", ...bot }) as DoorBot, choices: () => ({ defaults: {}, bots: {} }),
     mode: () => "full", testRun: () => false, unattended: { refusesAppCall: () => false, claimDraft: () => true, confines: () => false },
-    hold: { hold: unused, showSendResult: unused }, askForChange: unused, recordUnasked: unused, decideStep: unused, declinedStep: unused, decide: () => {}, files: { read: unused },
+    hold: { hold: unused, showSendResult: () => {} }, askForChange: unused, recordUnasked: unused, decideStep: unused, declinedStep: unused, decide: () => {}, files: { read: () => ({ files: [], attachments: [] }) },
   });
+  async function runReadingScript(botId: string, code: string): Promise<ScriptOutcome> {
+    const { ok, text, returned } = await runScript({
+      script: code, commands: "tako", timeoutMs: 30_000, signal: new AbortController().signal,
+      async runStep({ args }) {
+        const answer = await door.run({ botId, threadId: "t1", active: () => true, drafts: new Set() }, args as never);
+        return answer.ok ? { ok: true, value: answer.output } : { ok: false, error: answer.text };
+      },
+    });
+    return ok ? { outcome: "returned", output: returned?.trim() ?? "" } : { outcome: "failed", said: text };
+  }
   let now = START, thread = 0;
   const prompts: string[] = [], stuck: string[] = [], running: Promise<unknown>[] = [];
   const wayOf: RoutineEventsDeps["wayOf"] = (id, name) => actions.events(id).find((one) => one.name === name)?.way;
   const appName = (id: string) => actions.apps().find((one) => one.id === id)?.label ?? id;
 
   function boot() {
-    const probes = createRoutineProbes({ dataDir, now: () => now, pause: async () => {}, apps: (botId, code) => runAppScript(botId, code, door.readChosen) });
+    const probes = createRoutineProbes({ dataDir, now: () => now, script: ({ botId }, code) => runReadingScript(botId, code) });
     const events = createRoutineEvents({
       dataDir, now: () => now, runEvent: door.runEvent, wayOf, appName, instant, scriptStartsOver: probes.startOver, stuck: (_routine, name, reason) => stuck.push(`${name}: ${reason}`),
       routine: (id) => manager.listRoutines().find((one) => one.id === id), wake: (id) => { manager.deferNextRun(id, now, true); },

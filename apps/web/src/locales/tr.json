@@ -353,7 +353,6 @@
   "approval.outbound.more": "+{count} tane daha",
   "approval.outbound.direct": "{app} uygulamasına doğrudan istek gönderilsin mi?",
   "approval.outbound.directNote": "Bu, hesabının yapabildiği her şeyi okuyabilir, değiştirebilir veya silebilir; bu yüzden her zaman önce sorar.",
-  "approval.aria.routineDetails": "Rutin ayrıntıları",
   "approval.aria.profileChange": "Profil değişikliği",
   "approval.aria.details": "Onay ayrıntıları",
   "approval.status.routineScheduled": "Rutin zamanlandı",

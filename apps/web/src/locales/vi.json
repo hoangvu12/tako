@@ -353,7 +353,6 @@
   "approval.outbound.more": "+{count} mục nữa",
   "approval.outbound.direct": "Gửi yêu cầu trực tiếp tới {app}?",
   "approval.outbound.directNote": "Thao tác này có thể đọc, thay đổi hoặc xóa mọi thứ mà tài khoản của bạn có thể, nên luôn hỏi trước.",
-  "approval.aria.routineDetails": "Chi tiết tác vụ định kỳ",
   "approval.aria.profileChange": "Thay đổi hồ sơ",
   "approval.aria.details": "Chi tiết phê duyệt",
   "approval.status.routineScheduled": "Đã lên lịch tác vụ định kỳ",

@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { RoutineProbe } from "../../packages/shared/routines.ts";
 import { CHECK_BOOT_HOLD_MS, CHECK_RUNS_PER_DAY, checkRunsLeft, type RoutineCheckContext } from "./routine-check-pacing.ts";
 import { createRoutineProbes } from "./routine-probe.ts";
-import { scriptRunOptions, SCRIPT_TIMEOUT_MS, type ScriptResult } from "./routine-script.ts";
+import type { ScriptOutcome } from "./routine-script.ts";
 import { ROUTINE_RESTARTED, RoutineManager, type Routine, type RoutineChecks, type RoutineManagerOptions, type RoutineRun } from "./routines.ts";
 
 const HOUR = 60 * 60_000;
@@ -16,22 +16,21 @@ afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: tru
 const tempDir = () => { const dir = mkdtempSync(join(tmpdir(), "tako-script-only-")); dirs.push(dir); return dir; };
 const settle = async () => { for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0)); };
 
-const postingProbe: RoutineProbe = { kind: "script", url: "", command: "report", post: true };
+const postingProbe: RoutineProbe = { kind: "script", url: "", code: "return report;", post: true };
 const posting = { id: "r1", probe: postingProbe, checks: ["probe"], prompt: "p" } as Routine;
 
-function probesPrinting(result: () => ScriptResult) {
+function probesReturning(result: () => ScriptOutcome) {
   return createRoutineProbes({ dataDir: tempDir(), now: () => START, script: async () => result() });
 }
 
 describe("a script check that starts a run on new output", () => {
-  it("shows only what the check before it printed, also when that was nothing", async () => {
+  it("shows only what the check before it returned, also when that was nothing", async () => {
     let output = "3 open orders";
-    const probes = probesPrinting(() => ({ ok: true, output }));
-    const watching = { ...posting, probe: { kind: "script", url: "", command: "orders" } } as Routine;
+    const probes = probesReturning(() => ({ outcome: "returned", output }));
+    const watching = { ...posting, probe: { kind: "script", url: "", code: "return orders;" } } as Routine;
     expect(await probes.check(watching, { manual: false })).toEqual({});
     output = "";
-    const emptied = await probes.check(watching, { manual: false });
-    probes.settled({ id: "run-1", status: "completed", checkKey: emptied.run!.key } as never);
+    expect(await probes.check(watching, { manual: false })).toEqual({});
     output = "1 open order";
     const again = await probes.check(watching, { manual: false });
     expect(again.run?.prompt).toContain("1 open order");
@@ -40,8 +39,8 @@ describe("a script check that starts a run on new output", () => {
 });
 
 describe("a posting script check", () => {
-  it("starts a run that carries the output as printed, even when it is the same as last time", async () => {
-    const probes = probesPrinting(() => ({ ok: true, output: "  BTC 97,000\nETH 3,400\n{\"wakeAgent\": true}\n" }));
+  it("starts a run that carries the output as returned, even when it is the same as last time", async () => {
+    const probes = probesReturning(() => ({ outcome: "returned", output: "BTC 97,000\nETH 3,400" }));
     for (const id of ["run-1", "run-2"]) {
       const result = await probes.check(posting, { manual: false });
       expect(result.run?.post).toBe("BTC 97,000\nETH 3,400");
@@ -50,32 +49,24 @@ describe("a posting script check", () => {
   });
 
   it("holds the next read while a run is in flight", async () => {
-    const probes = probesPrinting(() => ({ ok: true, output: "news" }));
+    const probes = probesReturning(() => ({ outcome: "returned", output: "news" }));
     expect((await probes.check(posting, { manual: false })).run?.post).toBe("news");
     expect(await probes.check(posting, { manual: false })).toEqual({ held: true });
   });
 
-  it("is quiet on empty output and on {\"wakeAgent\": false}", async () => {
-    for (const output of ["", "  \n", "nothing today\n{\"wakeAgent\": false}"]) {
-      expect(await probesPrinting(() => ({ ok: true, output })).check(posting, { manual: false })).toEqual({});
-    }
+  it("is quiet when the script returned nothing", async () => {
+    expect(await probesReturning(() => ({ outcome: "returned", output: "" })).check(posting, { manual: false })).toEqual({});
   });
 
-  it("starts a run that fails with the script's error when the script fails, never quiet", async () => {
-    const probes = probesPrinting(() => ({ ok: false, error: "The script stopped with exit code 2." }));
-    expect((await probes.check(posting, { manual: false })).run?.post).toEqual({ error: "The script stopped with exit code 2." });
-  });
-
-  it("runs the script inside the fence in a test run", async () => {
-    const asked: boolean[] = [];
-    const probes = createRoutineProbes({ dataDir: tempDir(), now: () => START, script: async (_routine, _command, dryRun) => { asked.push(dryRun); return { ok: true, output: "x" }; } });
-    await probes.check({ ...posting, probe: { ...postingProbe, access: "full" } }, { manual: true, dryRun: true });
-    expect(asked).toEqual([true]);
+  it("wakes the bot with the error when the script fails, and posts nothing", async () => {
+    const { run } = await probesReturning(() => ({ outcome: "failed", said: "The shop's page has no prices." })).check(posting, { manual: false });
+    expect(run).not.toHaveProperty("post");
+    expect(run?.prompt).toContain("The shop's page has no prices.");
   });
 });
 
 describe("a run with a post", () => {
-  function manager(options: Partial<RoutineManagerOptions> = {}, post: string | { error: string } = "Line one\n\nLine two") {
+  function manager(options: Partial<RoutineManagerOptions> = {}, post = "Line one\n\nLine two") {
     let now = START;
     const startTurn = vi.fn(async () => {});
     const contexts: RoutineCheckContext[] = [];
@@ -85,7 +76,7 @@ describe("a run with a post", () => {
       file, now: () => now, botState: () => "ready",
       createTask: () => ({ threadId: "thread-1" }), startTurn, checks, ...options,
     });
-    const routine = routines.create({ name: "Prices", prompt: "p", botId: "b", schedule: { type: "interval", everyMinutes: 60, anchorAt: START + HOUR }, probe: { kind: "script", url: "", command: "report" } });
+    const routine = routines.create({ name: "Prices", prompt: "p", botId: "b", schedule: { type: "interval", everyMinutes: 60, anchorAt: START + HOUR }, probe: { kind: "script", url: "", code: "return report;" } });
     return {
       routines, startTurn, contexts, routine, file, now: () => now,
       async hour() { now += CHECK_BOOT_HOLD_MS + HOUR; await routines.tick(); await settle(); },
@@ -99,17 +90,6 @@ describe("a run with a post", () => {
     expect(posts).toEqual(["thread-1|Line one\n\nLine two|completed"]);
     expect(h.startTurn).not.toHaveBeenCalled();
     expect(h.routines.listRuns()[0]).toMatchObject({ status: "completed", output: "Line one\n\nLine two" });
-  });
-
-  it.each(["curl: (28) Operation timed out", "401 Unauthorized"])("fails on the script's error %j as it is, never retried into a turn", async (error) => {
-    const postReply = vi.fn(), onRunFailed = vi.fn();
-    const h = manager({ postReply, onRunFailed }, { error });
-    await h.hour();
-    await h.hour();
-    expect(postReply).not.toHaveBeenCalled();
-    expect(h.startTurn).not.toHaveBeenCalled();
-    expect(h.routines.listRuns()[0]).toMatchObject({ status: "failed", error });
-    expect(onRunFailed.mock.calls[0]?.[1]).toBeUndefined();
   });
 
   it("fails a run whose text a restart lost, with no AI turn", async () => {
@@ -150,23 +130,5 @@ describe("the checks' daily AI runs", () => {
     const runs = (scriptOnly: boolean) => Array.from({ length: 30 }, (_, i) => ({ routineId: "r1", checkKey: `prb-${i}`, manual: false, createdAt: START - i * 30 * 60_000, ...(scriptOnly ? { scriptOnly: true } : {}) }) as RoutineRun);
     expect(checkRunsLeft(runs(true), "r1", START)).toBe(CHECK_RUNS_PER_DAY);
     expect(checkRunsLeft(runs(false), "r1", START)).toBe(0);
-  });
-});
-
-describe("how a script check runs", () => {
-  it("leaves the fence only with access full outside a test run, and a posting or full-access script takes the routine's time limit", () => {
-    const full = { ...postingProbe, access: "full" as const };
-    const readOnly = { kind: "script" as const, url: "", command: "x" };
-    expect(scriptRunOptions({ probe: postingProbe })).toEqual({ sandbox: true, timeoutMs: SCRIPT_TIMEOUT_MS });
-    expect(scriptRunOptions({ probe: full })).toEqual({ sandbox: false, timeoutMs: SCRIPT_TIMEOUT_MS });
-    expect(scriptRunOptions({ probe: full, timeoutMinutes: 5 })).toEqual({ sandbox: false, timeoutMs: 5 * 60_000 });
-    expect(scriptRunOptions({ probe: full, timeoutMinutes: 5 }, true)).toEqual({ sandbox: true, timeoutMs: 5 * 60_000 });
-    expect(scriptRunOptions({ probe: readOnly, timeoutMinutes: 5 })).toEqual({ sandbox: true, timeoutMs: SCRIPT_TIMEOUT_MS });
-  });
-
-  it("a full-access check that only wakes the AI takes the time limit, but not in a test run", () => {
-    const wakeCheck = { kind: "script" as const, url: "", command: "x", access: "full" as const };
-    expect(scriptRunOptions({ probe: wakeCheck, timeoutMinutes: 5 })).toEqual({ sandbox: false, timeoutMs: 5 * 60_000 });
-    expect(scriptRunOptions({ probe: wakeCheck, timeoutMinutes: 5 }, true)).toEqual({ sandbox: true, timeoutMs: SCRIPT_TIMEOUT_MS });
   });
 });

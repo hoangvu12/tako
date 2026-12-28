@@ -52,15 +52,12 @@ export const clockText = (time: string) => {
 
 /** "Changes to example.com", "New posts in example.com/feed", "The price on shop.example". */
 export function probeLine(probe: NonNullable<Routine["probe"]>): string {
-  if (probe.kind === "apps") {
+  if (probe.kind === "script") {
+    if (probe.post) return t("routines.probe.scriptPost");
     const apps = appsInCode(probe.code ?? "").map(appLabel).join(", ");
     return apps ? t("routines.probe.apps", { apps }) : t("routines.probe.appsUnnamed");
   }
   if (probe.event) return probe.event.says;
-  if (probe.kind === "script") {
-    const line = probe.post ? t("routines.probe.scriptPost", { place: probe.command ?? "" }) : t("routines.probe.script", { place: probe.command ?? "" });
-    return probe.access === "full" ? `${line}. ${t("routines.probe.scriptFullAccess")}` : line;
-  }
   let place = probe.url;
   try { const url = new URL(probe.url); place = url.hostname + (url.pathname.length > 1 ? url.pathname : ""); } catch { /* as given */ }
   return t(`routines.probe.${probe.kind as "feed" | "page" | "price"}`, { place });

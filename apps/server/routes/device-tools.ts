@@ -16,7 +16,7 @@ import { PASS, type RouteHandler } from "./table.ts";
 const LINK_GRACE_MS = 15_000;
 
 const body = z.object({
-  device: z.string().trim().min(1),
+  device: z.string().trim().min(1).optional(),
   command: z.string().min(1),
   timeout_seconds: z.number().int().min(1).max(RUN_COMMAND_MAX_SECONDS).default(RUN_COMMAND_DEFAULT_SECONDS),
 });
@@ -45,7 +45,9 @@ export function devicesText(devices: readonly WireDevice[], home: string | null)
 
 export function createDeviceToolRoutes(deps: {
   link: Pick<DeviceLink, "devices" | "call">;
+  here: string;
   home(): string | null;
+  computerOff(why: string): void;
   refusal(deviceId: string): Promise<string | null>;
   ask(request: AskFirstRequest): Promise<AskFirstOutcome>;
   secretsFor(command: string): Promise<{ error: string } | { secrets: CommandSecrets }>;
@@ -58,9 +60,10 @@ export function createDeviceToolRoutes(deps: {
     if (method !== "POST" || path !== "/api/internal/run-command") return PASS;
     const parsed = body.safeParse(await readBody(req));
     if (!parsed.success) return json(res, 400, { error: z.prettifyError(parsed.error) });
-    const { device: wanted, command, timeout_seconds: seconds } = parsed.data;
+    const { device: wanted = deps.here, command, timeout_seconds: seconds } = parsed.data;
     if (plainPlaceholder(command)) return json(res, 400, { error: PLAIN_PLACEHOLDER_REFUSAL });
     const device = onlineDevice(deps.link, wanted);
+    if (device instanceof DeviceLinkError && device.status === 503) deps.computerOff(device.message);
     if (device instanceof DeviceLinkError) return json(res, device.status, { error: device.message });
     const refused = await deps.refusal(device.id);
     if (refused) return json(res, 403, { error: refused });
@@ -76,6 +79,7 @@ export function createDeviceToolRoutes(deps: {
       return json(res, 200, resultText(device.name, seconds, ran));
     } catch (error) {
       if (!(error instanceof DeviceLinkError)) throw error;
+      if (error.status === 503 || error.status === 504) deps.computerOff(error.message);
       return json(res, 502, { error: error.status === 504 ? `${device.name} did not answer, so whether the command ran is unknown.` : error.message });
     }
   };

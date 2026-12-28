@@ -4,10 +4,8 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import type { RuntimeEvent } from "../../packages/shared/runtime-events.ts";
-import type { RoutineProbe } from "../../packages/shared/routines.ts";
 import { createRoutineProbes } from "./routine-probe.ts";
-import type { ScriptResult } from "./routine-script.ts";
-import { RoutineManager, type Routine, type RoutineManagerOptions, type RoutineRun } from "./routines.ts";
+import { RoutineManager, type RoutineManagerOptions, type RoutineRun } from "./routines.ts";
 import { runOutcome } from "../../packages/shared/usage-signals.ts";
 
 const dirs: string[] = [];
@@ -105,16 +103,6 @@ describe("why a routine run did not work, as the workspace reports it", () => {
     expect(h.run(run.id).status).toBe("failed");
     expect(h.reported(h.run(run.id))).toEqual({ outcome: "failed", reason: "unanswered" });
   });
-
-  it("a script that failed is the script's failure, whatever its words", async () => {
-    const h = harness({ checks: { check: async () => ({ run: { key: "prb-k", prompt: "p", post: { error: "The script stopped with exit code 6: curl: (6) Could not resolve host: shop.example" } } }), release: () => {}, settled: () => {} }, postReply: () => {} });
-    h.manager.create({ name: "Prices", prompt: "p", botId: "b", schedule: { type: "interval", everyMinutes: 60, anchorAt: START + HOUR }, probe: { kind: "script", url: "", command: "report" } });
-    await h.advance(3 * HOUR);
-    for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0));
-    const run = h.manager.listRuns().find((one) => one.status === "failed")!;
-    expect(run).toBeDefined();
-    expect(h.reported(run)).toEqual({ outcome: "failed", reason: "script" });
-  });
 });
 
 describe("a routine whose AI was not ready to start", () => {
@@ -204,7 +192,7 @@ describe("a page check whose run the person stopped", () => {
     const manager = new RoutineManager({
       file: join(dir, "routines.json"), now: () => now, botState: () => "ready", createTask: () => ({ threadId: `thread-${prompts.length}` }),
       startTurn: async (_botId, _threadId, prompt) => { prompts.push(prompt); },
-      checks: createRoutineProbes({ dataDir: dir, now: () => now, fetch: async () => ({ ok: true, url: new URL("https://example.com/"), headers: {}, body: Buffer.from(`<p>${page}</p>`) }) }),
+      checks: createRoutineProbes({ script: async () => ({ outcome: "returned", output: "" }), dataDir: dir, now: () => now, fetch: async () => ({ ok: true, url: new URL("https://example.com/"), headers: {}, body: Buffer.from(`<p>${page}</p>`) }) }),
     });
     const { id } = manager.create({ name: "Releases", prompt: "Tell me what changed.", botId: "b", schedule: { type: "interval", everyMinutes: 60, anchorAt: START + HOUR }, probe: { kind: "page", url: "https://example.com/" } });
     const checkNow = async () => {
@@ -233,7 +221,7 @@ describe("a page check whose run two restarts cut", () => {
     const boot = () => new RoutineManager({
       file: join(dir, "routines.json"), now: () => now, botState: () => "ready", createTask: () => ({ threadId: `thread-${++threads}` }),
       startTurn: async (_botId, _threadId, prompt) => { prompts.push(prompt); },
-      checks: createRoutineProbes({ dataDir: dir, now: () => now, fetch: async () => ({ ok: true, url: new URL("https://example.com/"), headers: {}, body: Buffer.from(`<p>${page}</p>`) }) }),
+      checks: createRoutineProbes({ script: async () => ({ outcome: "returned", output: "" }), dataDir: dir, now: () => now, fetch: async () => ({ ok: true, url: new URL("https://example.com/"), headers: {}, body: Buffer.from(`<p>${page}</p>`) }) }),
     });
     let manager = boot();
     const { id } = manager.create({ name: "Releases", prompt: "Tell me what changed.", botId: "b", schedule: { type: "interval", everyMinutes: 60, anchorAt: START + HOUR }, probe: { kind: "page", url: "https://example.com/" } });
@@ -254,27 +242,5 @@ describe("a page check whose run two restarts cut", () => {
     await checkNow();
     expect(prompts).toHaveLength(3);
     expect(prompts[2]).toContain("Version 1.1");
-  });
-});
-
-describe("a routine's script that met a network blip", () => {
-  const posting: RoutineProbe = { kind: "script", url: "", command: "report", post: true };
-  const routine = { id: "r1", probe: posting, checks: ["probe"], prompt: "p" } as Routine;
-
-  it("runs once more and posts what it printed then", async () => {
-    const results: ScriptResult[] = [{ ok: false, error: "The script stopped with exit code 6: curl: (6) Could not resolve host: shop.example" }, { ok: true, output: "BTC 97,000" }];
-    const pauses: number[] = [];
-    const dir = mkdtempSync(join(tmpdir(), "tako-routine-causes-")); dirs.push(dir);
-    const probes = createRoutineProbes({ dataDir: dir, now: () => START, script: async () => results.shift()!, pause: async (ms) => { pauses.push(ms); } });
-    expect((await probes.check(routine, { manual: false })).run?.post).toBe("BTC 97,000");
-    expect(pauses).toEqual([15_000]);
-  });
-
-  it("never runs again a script that failed on its own", async () => {
-    let runs = 0;
-    const dir = mkdtempSync(join(tmpdir(), "tako-routine-causes-")); dirs.push(dir);
-    const probes = createRoutineProbes({ dataDir: dir, now: () => START, script: async () => { runs += 1; return { ok: false, error: "The script stopped with exit code 1: KeyError: 'price'" }; }, pause: async () => {} });
-    expect((await probes.check(routine, { manual: false })).run?.post).toEqual({ error: "The script stopped with exit code 1: KeyError: 'price'" });
-    expect(runs).toBe(1);
   });
 });

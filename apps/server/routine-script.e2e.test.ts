@@ -1,0 +1,238 @@
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, expect, it } from "vite-plus/test";
+
+import type { PermissionMode } from "../../packages/shared/permissions.ts";
+import type { Routine, RoutineRun } from "../../packages/shared/routines.ts";
+import type { OptionCardData } from "../../packages/shared/wire.ts";
+import { removeTempDir } from "./testing/cleanup.ts";
+import { startFakeApps, type FakeApps } from "./testing/fake-apps.ts";
+import { setMode } from "./testing/permission-mode.ts";
+import { launchScriptedBots, soon, type ScriptedBot, type ScriptedBots } from "./testing/scripted-bots.ts";
+import { alwaysAllowBotsOn, signInAsPerson } from "./testing/your-computer.ts";
+
+const RULE = "Putting old supplier files in the bin", WHY = "Nobody asked for this.", SHARED_WHY = "The person's rule covers it.";
+const folder = mkdtempSync(join(tmpdir(), "tako-schedule-script-")), answers = join(folder, "answers.json"), asked = join(folder, "asked.jsonl");
+let bots: ScriptedBots, apps: FakeApps, mails: string[] = [], count = 0;
+
+function secondAi(decision: "allow" | "ask"): void {
+  const underRule = JSON.stringify({ decision: "allow", why: SHARED_WHY, rule: null, matchedRule: RULE });
+  writeFileSync(answers, JSON.stringify({ [RULE]: underRule, personWords: JSON.stringify({ decision, why: WHY, rule: decision === "ask" ? RULE : null }) }));
+}
+const checks = () => readFileSync(asked, "utf8").split("\n").filter((line) => line.includes("personWords")).length;
+
+beforeAll(async () => {
+  writeFileSync(asked, "");
+  secondAi("allow");
+  apps = await startFakeApps();
+  apps.answer = ({ action }) => action === "gmail_search_email" ? { mails } : { ok: true };
+  bots = await launchScriptedBots(["desk", "laptop"], { env: { ...process.env, TAKO_APP_CATALOG_DIR: apps.catalogDir, FAKE_CLAUDE_VERSION: "2.1.296", FAKE_CLAUDE_TEXT_ROUTES: answers, FAKE_CLAUDE_TEXT_LOG: asked } });
+  await alwaysAllowBotsOn(bots.servers);
+  for (const app of ["gmail", "googledrive"]) await api("POST", `connectors/apps/${app}/key`, { values: apps.key });
+}, 120_000);
+afterAll(async () => {
+  await bots?.close();
+  await apps?.close();
+  await removeTempDir(folder);
+}, 60_000);
+
+const desk = () => bots.servers[0]!;
+const modeIs = (mode: PermissionMode) => setMode(desk().url, mode);
+const calls = (action: string) => apps.calls.filter((call) => call.action === action).length;
+
+async function api(method: string, path: string, body?: unknown): Promise<any> {
+  const response = await fetch(`${desk().url}/api/${path}`, { method, headers: { "content-type": "application/json", ...await signInAsPerson(desk().url) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  const said = await response.json();
+  expect(response.status, `${method} ${path}: ${JSON.stringify(said)}`).toBeLessThan(300);
+  return said;
+}
+
+interface Scheduled {
+  bot: ScriptedBot;
+  instructions: string;
+  told: string;
+  routine: Routine | undefined;
+}
+
+async function schedule(code: string, whenItWakes: object[] = [], { asksWhenSaved = false } = {}): Promise<Scheduled> {
+  const number = count += 1, name = `Watch ${number}`, instructions = `Tell me what is new, job ${number}.`;
+  const bot = await bots.bot(desk(), `Scout ${number}`);
+  bots.script(bot,
+    { key: `SAVE-${number}`, match: [`SAVE-${number}-NOW`], timeoutMs: 60_000, reply: "Saved.", steps: [{ anyOutcome: true, tool: "trigger", arguments: { action: "create", when: "schedule", name, instructions, schedule: { type: "interval", every_minutes: 1440 }, check: { kind: "script", code } } }] },
+    { key: `WOKEN-${number}`, match: [instructions], repeat: true, timeoutMs: 60_000, reply: "Here is what is new.", steps: whenItWakes });
+  await bots.say(bot, `SAVE-${number}-NOW`);
+  if (asksWhenSaved) await answer(await openCard(bot));
+  await soon(() => bots.ran(`SAVE-${number}`)).toEqual(1);
+  await bots.settled(bot);
+  const routine = ((await api("GET", "routines")).routines as Routine[]).find((one) => one.name === name);
+  return { bot, instructions, routine, told: bots.told(`SAVE-${number}`).join("\n") };
+}
+
+const wakes = ({ bot, instructions }: Scheduled) => bots.turns(desk()).filter((turn) => turn.botId === bot.id && JSON.stringify(turn.prompt).includes(instructions) && !turn.planKey?.startsWith("SAVE-")).map(({ prompt }) => JSON.stringify(prompt));
+
+async function runNow({ routine }: Scheduled): Promise<RoutineRun> {
+  const { run } = await api("POST", `routines/${routine!.id}/run`);
+  const now = async (): Promise<RoutineRun> => (await api("GET", "routines")).runs.find((one: RoutineRun) => one.id === run.id);
+  await soon(async () => ["completed", "failed"].includes((await now()).status)).toEqual(true);
+  return now();
+}
+
+async function openCard(bot: ScriptedBot): Promise<{ threadId: string; card: OptionCardData }> {
+  const open = async () => (await Promise.all((await bots.tasks(bot)).map(async ({ threadId }) => (await bots.messages(desk(), threadId)).flatMap(({ card }) => (card?.requestId && !card.answered && !card.dismissed ? [{ threadId, card }] : []))))).flat();
+  await soon(async () => (await open()).length > 0).toEqual(true);
+  return (await open())[0]!;
+}
+
+const answer = ({ threadId, card }: { threadId: string; card: OptionCardData }, more: { saveRule?: true } = {}) =>
+  api("POST", `threads/${threadId}/respond`, { requestId: card.requestId, behavior: "allow", ...more });
+
+const quiet = { status: "completed", report: { state: "quiet" } };
+const onLaptop = (command: string) => `await tako("run_command", { device: "laptop", command: ${JSON.stringify(command)} })`;
+const BIN = { app: "googledrive", action: "drive_trash_file", input: { file_id: "supplier-2019" } };
+
+it("reads the other computer and an app in one go, and wakes the bot only for something new", async () => {
+  await modeIs("full");
+  const file = join(folder, "downloads.txt");
+  writeFileSync(file, "invoice-1.pdf\n");
+  mails = ["Order 1041"];
+  const watch = await schedule(`
+    const files = ${onLaptop(`cat ${file}`)};
+    const { mails } = await tako("run_app_action", { app: "gmail", action: "gmail_search_email", input: { subject: "Order" } });
+    return [...files.split("\\n").filter((line) => line.endsWith(".pdf")), ...mails];`);
+  expect(watch.routine, watch.told).toBeDefined();
+  expect(watch.told).toContain("invoice-1.pdf");
+  for (let times = 0; times < 2; times++) expect(await runNow(watch)).toMatchObject(quiet);
+  expect(wakes(watch)).toEqual([]);
+
+  writeFileSync(file, "invoice-1.pdf\ninvoice-2.pdf\n");
+  mails = [...mails, "Order 1042"];
+  expect(await runNow(watch)).toMatchObject({ status: "completed" });
+  expect(wakes(watch)).toEqual([expect.stringMatching(/invoice-2\.pdf.*Order 1042/su)]);
+  expect(await runNow(watch)).toMatchObject(quiet);
+  expect(wakes(watch)).toHaveLength(1);
+}, 180_000);
+
+it("saves nothing when the first try fails, and wakes the bot with the error when it fails later", async () => {
+  await modeIs("full");
+  const broken = await schedule("return missing.value;");
+  expect(broken.routine).toBeUndefined();
+  expect(broken.told).toContain("'missing' is not defined");
+
+  mails = [];
+  const watch = await schedule(`const { mails } = await tako("run_app_action", { app: "gmail", action: "gmail_search_email", input: {} });
+    if (mails.includes("Odd one")) throw new Error("That mail has no order number");
+    return mails;`);
+  mails = ["Odd one"];
+  await runNow(watch);
+  expect(wakes(watch)).toEqual([expect.stringContaining("That mail has no order number")]);
+}, 180_000);
+
+it("writes what a script only saves to the bot's file and wakes nobody", async () => {
+  await modeIs("full");
+  const file = join(folder, "log.txt"), bot = await bots.bot(desk(), "Rivet");
+  writeFileSync(file, "first");
+  const { routine } = await api("POST", "routines", { name: "Keep the log", prompt: "Keep the log.", botId: bot.id, schedule: { type: "interval", everyMinutes: 1440 },
+    probe: { kind: "script", url: "", saveTo: "reports/log.md", saveMode: "append", code: `return { onlySave: (await tako("run_command", { command: ${JSON.stringify(`cat ${file}`)} })).split("--- stdout ---")[1].trim() };` } });
+  const keeps = { bot, instructions: "Keep the log.", routine, told: "" };
+  for (const words of ["first", "second", "third"]) {
+    writeFileSync(file, words);
+    expect(await runNow(keeps)).toMatchObject(quiet);
+  }
+  expect(wakes(keeps)).toEqual([]);
+  expect(readFileSync(join(desk().dataDir, "workspaces", bot.id, "reports", "log.md"), "utf8")).toMatch(/first\n[^]*second\n[^]*third\n$/);
+}, 120_000);
+
+it("skips a run while the computer it needs is off, and works again the next time", async () => {
+  await modeIs("full");
+  const laptop = bots.servers[1]!, file = join(folder, "laptop.txt");
+  writeFileSync(file, "first");
+  const watch = await schedule(`return (${onLaptop(`cat ${file}`)}).includes("second") ? "second" : "";`);
+  expect(watch.routine, watch.told).toBeDefined();
+  writeFileSync(file, "second");
+  await laptop.stop();
+  expect(await runNow(watch)).toMatchObject({ status: "failed", error: expect.stringContaining("laptop") });
+  expect(wakes(watch)).toEqual([]);
+  await laptop.start();
+  await runNow(watch);
+  expect(wakes(watch)).toEqual([expect.stringContaining("second")]);
+}, 180_000);
+
+it("on Auto, asks the second AI once about a command it repeats, and every time about a mail", async () => {
+  await modeIs("auto");
+  secondAi("allow");
+  mails = ["Order 1041"];
+  const looks = await schedule(`await tako("run_app_action", { app: "gmail", action: "gmail_search_email", input: {} });
+    return (${onLaptop(`touch ${join(folder, "seen")} && echo heron`)}).includes("heron") ? ["heron"] : [];`);
+  expect(looks.routine, looks.told).toBeDefined();
+  const before = checks();
+  for (let times = 0; times < 3; times++) expect(await runNow(looks)).toMatchObject(quiet);
+  expect(checks()).toBe(before);
+
+  const sends = await schedule(`await tako("run_app_action", { app: "gmail", action: "gmail_send_email", input: { "receiver": ["me@example.test"], subject: "Hourly", body: "Still fine" } });`);
+  expect(sends.routine, sends.told).toBeDefined();
+  expect(calls("gmail_send_email")).toBe(0);
+  for (const times of [1, 2, 3]) {
+    const earlier = checks();
+    expect(await runNow(sends)).toMatchObject(quiet);
+    expect([checks() - earlier, calls("gmail_send_email")]).toEqual([1, times]);
+  }
+  expect(wakes(sends)).toEqual([]);
+}, 180_000);
+
+it("wakes the bot with a step the second AI stops, and shares Always allow between scripts and chats both ways", async () => {
+  await modeIs("auto");
+  secondAi("allow");
+  const inScript = `await tako("run_app_action", ${JSON.stringify(BIN)});`, inChat = { server: "apps", tool: "run_app_action", arguments: BIN, anyOutcome: true };
+  const forgetRules = () => api("PATCH", "config", { permissions: { rules: { askFirst: [], neverAsk: [] } } });
+  const alwaysAllow = async (bot: ScriptedBot) => {
+    const open = await openCard(bot);
+    expect(open.card.held).toContain(WHY);
+    await answer(open, { saveRule: true });
+    await bots.settled(bot);
+  };
+  const askInChat = async (bot: ScriptedBot) => {
+    const key = `CHAT-${count += 1}`;
+    bots.script(bot, { key, match: [key], timeoutMs: 60_000, steps: [inChat], reply: "Done." });
+    await bots.say(bot, `${key}: put the old supplier file in the bin.`);
+    return key;
+  };
+
+  const first = await schedule(inScript, [inChat]);
+  expect(first.routine, first.told).toBeDefined();
+  secondAi("ask");
+  const { run } = await api("POST", `routines/${first.routine!.id}/run`);
+  await alwaysAllow(first.bot);
+  await soon(async () => (await api("GET", "routines")).runs.find((one: RoutineRun) => one.id === run.id).status).toEqual("completed");
+  expect(wakes(first)).toEqual([expect.stringContaining("drive_trash_file")]);
+  expect(calls("drive_trash_file")).toBe(1);
+  const other = await bots.bot(desk(), "Nova");
+  const said = await askInChat(other);
+  await soon(() => bots.ran(said)).toEqual(1);
+  expect(calls("drive_trash_file")).toBe(2);
+  expect(await runNow(first)).toMatchObject(quiet);
+  expect(calls("drive_trash_file")).toBe(3);
+
+  await forgetRules();
+  secondAi("allow");
+  const second = await schedule(inScript, [inChat]);
+  secondAi("ask");
+  await askInChat(other);
+  await alwaysAllow(other);
+  expect(calls("drive_trash_file")).toBe(4);
+  expect(await runNow(second)).toMatchObject(quiet);
+  expect(calls("drive_trash_file")).toBe(5);
+  expect(wakes(second)).toEqual([]);
+}, 240_000);
+
+it("on Supervised, wakes the bot before a change and the person gets the card", async () => {
+  await modeIs("supervised");
+  const before = calls("drive_trash_file");
+  const watch = await schedule(`await tako("run_app_action", ${JSON.stringify(BIN)});`, [{ server: "apps", tool: "run_app_action", arguments: BIN, anyOutcome: true }], { asksWhenSaved: true });
+  expect(watch.routine, watch.told).toBeDefined();
+  await api("POST", `routines/${watch.routine!.id}/run`);
+  const card = await openCard(watch.bot);
+  expect(calls("drive_trash_file")).toBe(before);
+  await answer(card);
+  await soon(() => calls("drive_trash_file")).toEqual(before + 1);
+}, 180_000);

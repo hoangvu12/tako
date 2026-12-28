@@ -149,7 +149,7 @@ describe("a chain in the routine manager", () => {
 
   it("wakes the routine that runs after it and hands the report to another bot as an outside event", async () => {
     const { routines, later, checked } = setup();
-    const scraper = routines.create({ name: "Scraper", prompt: "p", botId: "b1", schedule: every, probe: { kind: "script", url: "", command: "scrape" }, chain: { handTo: { botId: "b2" } } });
+    const scraper = routines.create({ name: "Scraper", prompt: "p", botId: "b1", schedule: every, probe: { kind: "script", url: "", code: "return scrape;" }, chain: { handTo: { botId: "b2" } } });
     const digest = routines.create({ name: "Digest", prompt: "Summarise", botId: "b1", schedule: { type: "interval", everyMinutes: 1440, anchorAt: START + 48 * HOUR }, chain: { after: [scraper.id] } });
     expect(digest.checks).toEqual(["runs"]);
     await later();
@@ -188,6 +188,6 @@ describe("a chain in the routine manager", () => {
     const unlinked = routines.update(linked.id, { chain: null })!;
     expect(unlinked.chain).toBeUndefined();
     expect(unlinked.checks).toBeUndefined();
-    expect(() => routines.create({ name: "Both", prompt: "p", botId: "b1", schedule: every, chain: { after: [plain.id] }, probe: { kind: "script", url: "", command: "x" } })).toThrow(/cannot also have/);
+    expect(() => routines.create({ name: "Both", prompt: "p", botId: "b1", schedule: every, chain: { after: [plain.id] }, probe: { kind: "script", url: "", code: "return 1;" } })).toThrow(/cannot also have/);
   });
 });

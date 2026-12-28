@@ -35,7 +35,7 @@ function whyUnreachable({ on, address, allowAt, trouble }: InstantEvents): strin
 }
 
 export function eventRefusal({ label, way }: AppEventListing, app: string): string | null {
-  if (way === "owner") return `${app} sends "${label}" only to whoever made its app, so Tako can't start on it. Use a schedule with a check of kind apps instead.`;
+  if (way === "owner") return `${app} sends "${label}" only to whoever made its app, so Tako can't start on it. Use a schedule with a check of kind script instead.`;
   if (way === "by-hand") return `${app} tells of "${label}" only at an address set in its own settings. Use when=webhook, and put its address there yourself.`;
   return null;
 }
@@ -48,7 +48,7 @@ export async function prepareEvent<P extends Proposal>(deps: EventRequestDeps, {
   const { probe } = fields;
   if (before && fields.schedule !== undefined && probe !== null) return { error: "This automation starts on an app event, not at a time. To put it on a time instead, send clear_check with the schedule." };
   if (before && probe === null && fields.schedule === undefined) return { error: "Without its app event this automation needs a schedule: send one along." };
-  if (before && probe?.kind === "apps") return { proposal: { ...proposal, [key]: { ...fields, probe: { ...before, code: probe.code } } } };
+  if (before && probe?.kind === "script") return { proposal: { ...proposal, [key]: { ...fields, probe: { ...before, code: probe.code } } } };
   if (probe?.kind !== "event") return { proposal };
   if (outside) return { error: "Work that came from outside can't make an automation start on an app event." };
   try {
@@ -58,11 +58,11 @@ export async function prepareEvent<P extends Proposal>(deps: EventRequestDeps, {
     const refused = eventRefusal(listing, app);
     if (refused) return { error: refused };
     const { hooksBase, missing } = listing.way === "push" ? await reachable(deps) : { hooksBase: undefined, missing: null };
-    if (missing && code === undefined) return { error: `${app} can't be asked for "${listing.label}", it only calls an address. ${missing} Then create this again. Or send check {"kind":"apps","code":"..."} along, a script that reads what is new there, as the automations skill shows: then it starts within about a minute without instant events.` };
+    if (missing && code === undefined) return { error: `${app} can't be asked for "${listing.label}", it only calls an address. ${missing} Then create this again. Or send check {"kind":"script","code":"..."} along, a script that reads what is new there, as the automations skill shows: then it starts within about a minute without instant events.` };
     const event = await withSettings(deps, botId, asked);
     const started = listing.way === "check" ? await deps.events.start(botId, event) : undefined;
     const starts = started ? `Tako asks ${app} about once a minute and starts it for each new one, so within about a minute, while this computer is on. What is there now doesn't count. ${app} can't tell Tako of this by itself, so nothing makes it faster.`
-      : hooksBase ? `right away: ${app} tells Tako the moment it happens. ${code === undefined ? "What happens while Tako is off may be lost, since not every app sends it again. A script beside the event (check of kind apps) would catch it up." : "What happens while Tako is off your script finds once it is back."}`
+      : hooksBase ? `right away: ${app} tells Tako the moment it happens. ${code === undefined ? "What happens while Tako is off may be lost, since not every app sends it again. A script beside the event (check of kind script) would catch it up." : "What happens while Tako is off your script finds once it is back."}`
       : `your script reads ${app} about once a minute, so within about a minute, while this computer is on. It could start right away: ${missing}`;
     return { proposal: { ...proposal, [key]: { ...fields, schedule: SCHEDULE, probe: { kind: "event", url: "", event, ...(code ? { code } : {}) } } }, prepared: { event, started, hooksBase, starts } };
   } catch (error) {

@@ -23,6 +23,8 @@ import "../server-line-packs.ts";
 import { createChangeCard, createUnaskedRecord } from "./change-card.ts";
 import { NAME_LOOKUP_MS } from "./named-thing.ts";
 import { AppReadError, createAppDoor, type AppRequest, type DoorAnswer, type DoorBot } from "./door.ts";
+import { createScriptYeses } from "../permissions/script-yeses.ts";
+import { ScriptRun } from "../script-run.ts";
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -81,7 +83,7 @@ function world({ bot: given, accounts: connected = EVERY, choices = { defaults: 
   const permissions = createDecide({
     reviewer: () => ({ model: "fake", review: async () => { checks.push(1); return JSON.stringify(await secondAi?.()); } }),
     around: () => ({ personWordsOldestFirst: ["Tidy my notes."], startedBy: "person", readOutsideTextSincePersonWrote: false }),
-    rows: () => rows as never, rules: () => ({ askFirst: [], neverAsk: [] }), modeNow: () => mode, language: () => language, log: decide, limitMs: 200,
+    rows: () => rows as never, rules: () => ({ askFirst: [], neverAsk: [] }), modeNow: () => mode, language: () => language, log: decide, limitMs: 200, scriptYeses: createScriptYeses(join(dataDir, "script-yeses.json")),
   });
   const door = createAppDoor({
     decideStep: (bot, threadId, step) => permissions.decide({ bot, threadId, mode }, step),
@@ -213,9 +215,9 @@ describe("a bot on Auto", () => {
   it("keeps the person's no to a call when the bot tries it again in a script", async () => {
     const { door, turn, call, cards, ran } = world({ level: "auto", secondAi: says("ask", "Not asked for."), person: () => "deny" }), wanted = { app: "phone", action: "makePhoneCall", input: { to: "+1 555 0100" } };
     await call(wanted.app, wanted.action, wanted.input);
-    const heldForTheEnd: unknown[] = [];
-    expect(text(await door.run({ ...turn, script: { heldForTheEnd, whileCardIsOpen: <T>(work: Promise<T>) => work } } as never, wanted))).toContain("already said no");
-    expect(heldForTheEnd).toEqual([]);
+    const script = new ScriptRun("Scout", { title: "Calls", code: "" });
+    expect(text(await door.run({ ...turn, script }, wanted))).toContain("already said no");
+    expect(script.heldForTheEnd).toEqual([]);
     expect(cards).toHaveLength(1);
     expect(ran()).toEqual([]);
   });
@@ -236,15 +238,14 @@ describe("a bot on Auto", () => {
 describe("a Read-only bot", () => {
   it("is refused a delete, a change and a mail in a script at once, with nothing left to approve at the end", async () => {
     const { door, turn, cards, ran, waiting } = world({ level: "read-only" });
-    const heldForTheEnd: unknown[] = [];
-    const script = { heldForTheEnd, hasAnswerFor: () => false, whileCardIsOpen: <T>(work: Promise<T>) => work, askOnce: (_key: unknown, ask: () => unknown) => ask(), words: "the script" };
-    const inScript = { ...turn, script } as never;
+    const script = new ScriptRun("Scout", { title: "Changes", code: "" });
+    const inScript = { ...turn, script };
     for (const wanted of [
       { app: "notes", action: "delete_note", input: { id: "n1" } },
       { app: "notes", action: "addNote", input: { title: "Launch plan" } },
       { app: "gmail", action: "gmail_send_email", input: { to: "a@example.com", subject: "Hi", body: "Hello" } },
     ]) expect(text(await door.run(inScript, wanted))).toContain("this bot is set to Read-only");
-    expect(heldForTheEnd).toEqual([]);
+    expect(script.heldForTheEnd).toEqual([]);
     expect(cards).toEqual([]);
     expect(waiting).toEqual([]);
     expect(ran()).toEqual([]);
@@ -252,8 +253,8 @@ describe("a Read-only bot", () => {
 
   it("is refused a change in a script that already has the person's yes for that kind of change", async () => {
     const { door, turn, ran } = world({ level: "read-only" });
-    const script = { heldForTheEnd: [], hasAnswerFor: () => true, whileCardIsOpen: <T>(work: Promise<T>) => work, askOnce: () => "allow", words: "the script" };
-    expect(text(await door.run({ ...turn, script } as never, { app: "notes", action: "addNote", input: { title: "Launch plan" } }))).toContain("this bot is set to Read-only");
+    const script = Object.assign(new ScriptRun("Scout", { title: "Changes", code: "" }), { hasAnswerFor: () => true });
+    expect(text(await door.run({ ...turn, script }, { app: "notes", action: "addNote", input: { title: "Launch plan" } }))).toContain("this bot is set to Read-only");
     expect(ran()).toEqual([]);
   });
 });
@@ -473,6 +474,15 @@ describe("what waits for the person", () => {
     expect(await call("shop", "create_payment", { amount: 5 })).toMatchObject({ ok: true });
     expect(await call("shop", "create_payment", { amount: 5 })).toMatchObject({ ok: false });
     expect(ran()).toEqual(["shop/create_payment"]);
+  });
+
+  it("a schedule's script does not use up the purchase the person confirmed in the chat", async () => {
+    const { door, turn, call, hold, state, ran } = world(CHECKED);
+    await hold.confirmPurchase({ bot: state.bot, threadId: "t1", browserSession: "s1", summary: { merchant: "Shop", items: [{ name: "Shoes", quantity: 1 }], total: "$90" }, mode: "auto", active: () => true, decide: async () => ({ outcome: "go", secondAiAllowed: true }) });
+    const script = new ScriptRun("Scout", { title: "Milk", code: "" }, { saved: { id: "s1", scheduleInstructions: "Order milk." } });
+    expect(text(await door.run({ ...turn, script }, { app: "shop", action: "create_payment", input: { amount: 5 } }))).toContain("needs the person's yes");
+    expect(ran()).toEqual([]);
+    expect(await call("shop", "create_payment", { amount: 90 })).toMatchObject({ ok: true });
   });
 });
 
