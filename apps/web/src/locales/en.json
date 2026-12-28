@@ -947,7 +947,6 @@
   "sidebar.aria": "Bots and navigation",
   "sidebar.search": "Search",
   "sidebar.searchAria": "Search bots and messages",
-  "sidebar.searchClose": "Close search",
   "sidebar.noMatch": "Nothing matches “{query}”",
   "sidebar.empty.title": "No bots in the sidebar.",
   "sidebar.empty.show": "Show {name}",

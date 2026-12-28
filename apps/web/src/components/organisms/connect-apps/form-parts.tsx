@@ -3,7 +3,7 @@ import { useId, type FormEvent, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { Button } from "@/components/atoms/Button";
-import { FIELD_LABEL } from "@/components/atoms/field-look";
+import { BESIDE_A_FIELD, FIELD_LABEL } from "@/components/atoms/field-look";
 import { Problem } from "@/components/molecules/Problem";
 import { fieldRowCls, HintOrError, rowCls, rowEndCls, rowHintCls } from "@/components/molecules/Row";
 
@@ -28,7 +28,7 @@ export function FormField({ label, help, problem, id: given, children }: {
     <div className="flex min-w-0 flex-col gap-1">
       <label htmlFor={id} className={FIELD_LABEL}>{label}</label>
       {children({ id, "aria-describedby": [help ? `${id}-help` : "", problem ? `${id}-problem` : ""].filter(Boolean).join(" ") || undefined, wrong: Boolean(problem) })}
-      {help && <p id={`${id}-help`} className={cn(rowHintCls, "m-0 px-2.5 wrap-anywhere drawer:px-(--field-x,16px)")}>{help}</p>}
+      {help && <p id={`${id}-help`} className={cn(rowHintCls, BESIDE_A_FIELD, "m-0 wrap-anywhere")}>{help}</p>}
       <Problem id={`${id}-problem`}>{problem}</Problem>
     </div>
   );

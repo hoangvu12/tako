@@ -581,7 +581,6 @@
   "sidebar.aria": "Bot e navigazione",
   "sidebar.search": "Cerca",
   "sidebar.searchAria": "Cerca bot e messaggi",
-  "sidebar.searchClose": "Chiudi ricerca",
   "sidebar.noMatch": "Nessun risultato per «{query}»",
   "sidebar.preview.waitingOnTeammate": "In attesa di un collega…",
   "sidebar.preview.sent.pdf.one": "Inviato 1 PDF",

@@ -588,7 +588,6 @@
   "sidebar.aria": "ボットとナビゲーション",
   "sidebar.search": "検索",
   "sidebar.searchAria": "ボットとメッセージを検索",
-  "sidebar.searchClose": "検索を閉じる",
   "sidebar.noMatch": "「{query}」に一致するものはありません",
   "sidebar.preview.waitingOnTeammate": "チームメイトを待っています…",
   "sidebar.preview.sent.pdf.one": "PDFを1件送信",

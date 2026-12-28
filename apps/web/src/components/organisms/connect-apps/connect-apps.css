@@ -22,8 +22,6 @@
 .ca-dialog[data-compact] .settings-pane-header { padding-inline-end: 72px; }
 .ca-dialog[data-compact] .settings-pane-header:not(:has([data-settings-back])) { padding-inline-start: 20px; }
 .ca-dialog[data-compact] .settings-close { top: 4px; inset-inline-end: 16px; }
-.ca-dialog[data-compact] [data-sign-in-row] > :has(> [data-row-title]) { flex-basis: calc(100% - var(--row-mark) - var(--row-gap)); max-width: none; }
-.ca-dialog[data-compact] [data-sign-in-row] [data-row-hint] { min-height: 40px; }
 
 .tako-mobile :is([data-phone-pushed-page], .mobile-sheet) .ca-dialog {
   position: relative;

@@ -129,7 +129,7 @@ export function ListAccounts({ listing, accounts, bots, connections, onGone }: {
 
 export function WaitingRow({ name, mark, onCancel, ...rest }: { name: string; mark?: ReactNode; onCancel: () => void } & Record<`data-${string}`, string | undefined>) {
   return (
-    <ItemRow data-sign-in-row="" leading={mark} title={t("connectApps.signIn.waitingFor", { name })} hint={<span role="status">{t("connectApps.signIn.finishHere")}</span>} {...rest}>
+    <ItemRow wholeLine leading={mark} title={t("connectApps.signIn.waitingFor", { name })} hint={<span role="status">{t("connectApps.signIn.finishHere")}</span>} {...rest}>
       <Button size="row" className="min-w-[124px]" onClick={onCancel}>{t("common.cancel")}</Button>
     </ItemRow>
   );

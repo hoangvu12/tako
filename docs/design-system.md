@@ -31,7 +31,7 @@ A new part, look or size goes on that page, unless it draws nothing by itself or
 | `ButtonLink` | The same look on a link: a page to open, a file to save, a number to call | as `Button` | as `Button` |
 | `ButtonMark` | Only the drawn button, in a whole row that is pressed | as `Button` | as `Button` |
 | `PickerPill` | The button that shows what is picked and opens a list to pick another; `mark` stands before the words, a `level` quieter behind them. It goes with `usePicker` | | 28, 36 on touch |
-| `IconButton` | An action with an icon; `label` names it. In a bar marked `data-raised` an open one is lighter | `quiet`, `filled`, `muted` (filled, but grey until pointed at: the message box's plus and microphone), `floating`, `primary`, `danger`; `bot`, in the colours `botButtonStyle` puts on it or on a part around it | `tight` 24, `row` 28, `window` 32, `card` 36, `large` 40, `corner` 32 and a round 44 in a drawer, `day` 32 and 36 on touch; `square` in rows and strips, for `tight`, `row` and `large` |
+| `IconButton` | An action with an icon; `label` names it. In a bar marked `data-raised` an open one is lighter | `quiet`, `filled`, `muted` (filled, but grey until pointed at: the message box's plus and microphone), `floating`, `primary`, `danger`; `bot`, in the colours `botButtonStyle` puts on it or on a part around it | `tight` 24, `row` 28, `window` 32, `card` 36, `large` 40, `page` 44 and 48 under a finger, as high as a field of that size beside it, `corner` 32 and a round 44 in a drawer, `day` 32 and 36 on touch; `square` in rows and strips, for `tight`, `row` and `large` |
 | `IconLink` | The same look on a link with only an icon: a file to save, a page to open; `label` names it | as `IconButton` | as `IconButton` |
 | `TextButton` | A small action inside text | `quiet`, `accent`, `danger` | by its words: `small` 12, `label` 13 and 15 on a phone, `inline` as the words around it |
 | `TextLink` | A link to a page that opens in the browser; `opensOutside` ends it in the arrow that says so | `quiet`, underlined, inside a sentence; `accent`, alone: blue, with a line under the mouse and the keyboard | as `TextButton` |
@@ -59,6 +59,8 @@ A new part, look or size goes on that page, unless it draws nothing by itself or
 | `Spinner`, `Kbd`, `Separator` | Waiting, a key to press, a line | | spinner: `note` 12, `text` 14, `icon` 16, `page` 24; key 20 |
 | `ShortcutHint` | The keys of one of the app's own shortcuts at the end of a menu's row, by its `id`; nothing where it has none | | the row |
 | `SteadyLabel` | The words of a button that change: it is as wide as the longest of `words`, so nothing beside it moves | | the words around it |
+
+In Settings, Connect apps and drawers the words outside a field's box line up with the page's other words and with the words typed in the box, so the box sticks out. In a card of the chat a field's box stands in line with the card's other boxes and buttons, and the words outside it (label, hint, red line, link) start where the card's other words start. The place decides it with `--field-row-x` and `--field-words-x` in `apps/web/src/styles/rows.css`, never a screen.
 
 On a touch screen each one can be pressed in an area of at least 44 px. Two areas may meet but never overlap: icon buttons under each other stand `touch:gap-4` apart in size `row`.
 
@@ -111,7 +113,7 @@ In `molecules/`. A row and a group take their size from where they stand: in Set
 | `Card` | A group of rows with its `label`, an `action` beside it, a `hint` under it and a `footnote` below; an `error` takes the footnote's place and keeps its room. `withAbove` when it belongs to the card above it: half the gap. `RowSection` is the same without the surface, `Rows` the surface alone (`look="page"` for a page that is all one text), `CardLabel` the heading alone, `LabelAction` a small action for its end |
 | `PanelSections`, `SettingsLook` | The cards of a page under each other, in a panel and in Settings |
 | `NavRow` | A row that opens a page; `external` when it opens outside Tako |
-| `ItemRow` | A thing with its `value` or its own controls at the end; `error` and `message` say what went wrong with it. `wide` puts a wide control under the words, over the whole row, where the page is narrow |
+| `ItemRow` | A thing with its `value` or its own controls at the end; `error` and `message` say what went wrong with it. `wide` puts a wide control under the words, over the whole row, where the page is narrow; `wholeLine` gives the words the whole line in a narrow window and puts the buttons under them |
 | `OpenRow` | A thing that opens and also has controls of its own |
 | `SwitchRow`, `SelectRow`, `CheckRow`, `ChoiceRow` | On or off, one from a list, ticked, one of these. In the first two an `error` takes the place of the `hint`. `SwitchRow` with `wholeRow` turns when it is pressed anywhere, as on the phone |
 | `CopyRow`, `NoteRow`, `ColRow` | Text to copy, a sentence, anything as high as it needs |

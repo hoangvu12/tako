@@ -58,7 +58,7 @@ function SignInRow({ listing, target = {}, connections, mark, onStop }: {
     const hint = <span role="status">{t(flow.step === "opening" ? "connectApps.signIn.opening" : flow.step === "finishing" ? "connectApps.address.finishing" : "connectApps.signIn.finishHere")}</span>;
     return (
       <div data-app-sign-in="waiting" className="contents">
-        <ItemRow data-sign-in-row="" leading={mark} title={t("connectApps.signIn.waitingFor", { name })} hint={hint} error={flow.popupBlocked && t("connectApps.signIn.blocked")}>
+        <ItemRow wholeLine leading={mark} title={t("connectApps.signIn.waitingFor", { name })} hint={hint} error={flow.popupBlocked && t("connectApps.signIn.blocked")}>
           <Button look="quiet" size="row" onClick={connections.cancel}>{t("common.cancel")}</Button>
           <Button look={flow.popupBlocked ? "primary" : "secondary"} size="row" className="min-w-[124px]" disabled={flow.step === "opening"} onClick={reopenAppSignIn}>{oneWidth(openAgain)}</Button>
         </ItemRow>
@@ -67,7 +67,7 @@ function SignInRow({ listing, target = {}, connections, mark, onStop }: {
     );
   }
   return (
-    <ItemRow leading={mark} title={t("connectors.card.signInTo", { label: name })} data-sign-in-row="" data-app-sign-in={problem ? "failed" : "ready"}
+    <ItemRow leading={mark} title={t("connectors.card.signInTo", { label: name })} wholeLine data-app-sign-in={problem ? "failed" : "ready"}
       hint={problem && !flow ? <span role="alert" className="text-warning">{problem}</span> : t("connectApps.signIn.about", { name })} error={flow && problem}>
       {flow && onStop && <Button look="quiet" size="row" onClick={onStop}>{t("common.cancel")}</Button>}
       <Button look="primary" size="row" className="min-w-[124px]" disabled={connections.state === "unread"}

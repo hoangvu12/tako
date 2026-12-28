@@ -18,10 +18,13 @@ export const rowHintLineCls = cn(rowHintCls, oneLineWhereItIsTight);
 export const rowValueCls = "min-w-0 max-w-[50%] shrink-0 truncate has-[[role=img]]:overflow-visible text-(length:--row-value-size,13px)/(--row-value-line,18px) tracking-(--row-tracking,0.015em) text-(--row-quiet,var(--color-ink-secondary))";
 export const rowArrowCls = "size-(--row-arrow,14px) -me-(--row-arrow-out,2px) shrink-0 text-ink-tertiary [:is([data-panel-value],[data-panel-value]+:empty)+&]:-ms-(--row-arrow-pull,0px)";
 
-export function RowText({ title, hint, tone, titleId, hintId }: { title: ReactNode; hint?: ReactNode; tone?: "danger" | "warn" | "quiet"; titleId?: string; hintId?: string }) {
+const besideItsControl = "max-sm:basis-36 max-sm:has-[+.ms-auto]:max-w-max";
+const aboveItsControl = "max-sm:basis-[calc(100%-var(--row-mark,24px)-var(--row-gap,8px))] max-sm:*:data-row-hint:min-h-[calc(2*var(--row-hint-line,18px))]";
+
+export function RowText({ title, hint, tone, titleId, hintId, wholeLine = false }: { title: ReactNode; hint?: ReactNode; tone?: "danger" | "warn" | "quiet"; titleId?: string; hintId?: string; wholeLine?: boolean }) {
   const spot = useSpot(title);
   return (
-    <div className="min-w-0 flex-1 max-sm:basis-36 max-sm:has-[+.ms-auto]:max-w-max">
+    <div className={cn("min-w-0 flex-1", wholeLine ? aboveItsControl : besideItsControl)}>
       <div id={titleId} {...spot} data-row-title="" className={cn(rowTitleCls, tone === "danger" && "text-danger", tone === "warn" && "text-warning", tone === "quiet" && "text-ink-secondary")}>{title}</div>
       {hint && <div id={hintId} data-row-hint="" className={rowHintLineCls}>{hint}</div>}
     </div>
@@ -109,7 +112,7 @@ export function HintOrError({ hint, error, centred = false }: { hint?: ReactNode
 
 const underTheWordsWhereItIsNarrow = "@max-[480px]:max-w-full @max-[480px]:basis-full @max-[480px]:*:w-full";
 
-export function ItemRow({ title, hint, error, value, icon, leading, tone, message, wide = false, children, ...rest }: {
+export function ItemRow({ title, hint, error, value, icon, leading, tone, message, wide = false, wholeLine = false, children, ...rest }: {
   title: ReactNode;
   hint?: ReactNode;
   error?: ReactNode;
@@ -119,6 +122,7 @@ export function ItemRow({ title, hint, error, value, icon, leading, tone, messag
   tone?: "danger" | "warn";
   message?: ReactNode;
   wide?: boolean;
+  wholeLine?: boolean;
   children?: ReactNode;
   onClick?: MouseEventHandler<HTMLDivElement>;
   "data-panel-row"?: string;
@@ -133,7 +137,7 @@ export function ItemRow({ title, hint, error, value, icon, leading, tone, messag
       <div role={children ? "group" : undefined} aria-labelledby={children ? titleId : undefined} data-setting-row="" {...rest} className={cn(rowCls, "flex-wrap")}>
         {icon && <RowIcon icon={icon} />}
         {leading && <RowMark>{leading}</RowMark>}
-        <RowText title={title} hint={error ? <HintOrError hint={hint} error={error} /> : hint} tone={tone} titleId={titleId} />
+        <RowText title={title} hint={error ? <HintOrError hint={hint} error={error} /> : hint} tone={tone} titleId={titleId} wholeLine={wholeLine} />
         <RowValue value={value} />
         <div className={cn(rowEndCls, "sm:max-w-[60%]", wide && underTheWordsWhereItIsNarrow)}>{children}</div>
         {message && <div className="basis-full text-(length:--row-hint-size,12px)/(--row-hint-line,16px)">{message}</div>}

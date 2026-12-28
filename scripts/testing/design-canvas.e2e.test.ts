@@ -355,7 +355,7 @@ describe.skipIf(!enabled)("a Design in the chat", () => {
     await app.until(`document.querySelector('${CANVAS}')?.innerText.includes("Couldn't open Weekend trips")`, "word of the failure");
     app.unreadable = false;
     await app.settled();
-    await app.click(`${CANVAS} [role=status] button`);
+    await app.click(`${CANVAS} [role=alert] button`);
     await app.until(`document.querySelector("[data-canvas-screen]")`, "the Design after another try");
     await app.click(CLOSE);
     await closed();

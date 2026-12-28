@@ -661,7 +661,6 @@
   "sidebar.aria": "机器人与导航",
   "sidebar.search": "搜索",
   "sidebar.searchAria": "搜索机器人和消息",
-  "sidebar.searchClose": "关闭搜索",
   "sidebar.noMatch": "没有与「{query}」匹配的内容",
   "sidebar.preview.waitingOnTeammate": "正在等待队友…",
   "sidebar.preview.sent.pdf.one": "发送了 1 个 PDF",

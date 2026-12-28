@@ -41,7 +41,7 @@ function RemoteConnect({ entry, apps }: { entry: AppEntry; apps: Apps }) {
   const [connect, retry] = [t("connectors.action.connect"), t("connectApps.retry")];
   if (remote.busy[id]) return <WaitingRow data-way="remote" name={name} onCancel={() => remote.cancel(id)} />;
   return (
-    <ItemRow data-sign-in-row="" data-way="remote" title={auth === "none" ? t("connectApps.connectApp", { name }) : t("connectApps.way.server", { name })} hint={t(auth === "none" ? "connectApps.remote.open" : "connectApps.remote.note", { name })}>
+    <ItemRow wholeLine data-way="remote" title={auth === "none" ? t("connectApps.connectApp", { name }) : t("connectApps.way.server", { name })} hint={t(auth === "none" ? "connectApps.remote.open" : "connectApps.remote.note", { name })}>
       <Button look="primary" size="row" className="min-w-[124px]" disabled={remote.connection(id) === "unknown"} aria-label={t("connectApps.connectAria", { name })} onClick={() => void remote.connect(vendor)}><SteadyLabel words={[connect, retry]}>{remote.stalled[id] ? retry : connect}</SteadyLabel></Button>
     </ItemRow>
   );

@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
+import { BESIDE_A_FIELD } from "@/components/atoms/field-look";
 
 const PLACE = {
-  fields: "px-2.5 drawer:px-(--field-x,16px) in-[.tako-mobile]:px-(--field-x,16px)",
+  fields: `${BESIDE_A_FIELD} in-[.tako-mobile]:px-(--field-words-x,var(--field-x,16px))`,
   words: "px-2.5 drawer:px-1 in-[.tako-mobile]:px-1",
   row: "px-(--row-x,8px) pb-1.5",
   inline: "",

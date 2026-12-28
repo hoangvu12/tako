@@ -588,7 +588,6 @@
   "sidebar.aria": "Боты и навигация",
   "sidebar.search": "Поиск",
   "sidebar.searchAria": "Поиск ботов и сообщений",
-  "sidebar.searchClose": "Закрыть поиск",
   "sidebar.noMatch": "Ничего не найдено по запросу «{query}»",
   "sidebar.preview.waitingOnTeammate": "Ожидает коллегу…",
   "sidebar.preview.sent.pdf.one": "Отправлен 1 PDF",
