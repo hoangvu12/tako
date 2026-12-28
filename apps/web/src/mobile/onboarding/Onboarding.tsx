@@ -171,7 +171,7 @@ export function Onboarding({ initial = null, reason = null, startAtLink = false,
             </>}>
               {reason === "revoked" && <ErrorLine>{t("mobile.pair.revoked")}</ErrorLine>}
               <h1 className={`${HEADLINE} ${reason === "revoked" ? "mt-5" : ""}`}>{t(startAtLink ? "mobile.entry.addTitle" : "mobile.entry.title")}</h1>
-              <p className={LINE}>{t("mobile.entry.body")}</p>
+              <p className={LINE}>{t("mobile.entry.body").replace(" › ", "\u00a0›\u00a0")}</p>
               {cameraLine}
               {download}
             </Screen>
