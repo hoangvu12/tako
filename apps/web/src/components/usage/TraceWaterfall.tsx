@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, Sparkles, X } from "../../icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -195,10 +195,11 @@ export function TraceWaterfall({ detail, now }: { detail: TraceDetail; now: numb
   const span = Math.max((live ? now : root.endedAt) - origin, 1);
   const axis = timeAxis(span);
   const track = useRef<HTMLDivElement>(null);
-  const [trackPx, setTrackPx] = useState(600);
-  useEffect(() => {
-    const node = track.current;
-    if (!node || typeof ResizeObserver === "undefined") return;
+  const [trackPx, setTrackPx] = useState(0);
+  useLayoutEffect(() => {
+    const node = track.current!;
+    setTrackPx(node.clientWidth);
+    if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(([entry]) => { if (entry) setTrackPx(entry.contentRect.width); });
     observer.observe(node);
     return () => observer.disconnect();
