@@ -112,6 +112,17 @@ export function programScreen(call: CallComputer, title: string): Screen {
     }
   }
 
+  async function pressPlace({ x, y }: Place, seen: Look, isReal: boolean): Promise<void> {
+    const window_id = front(seen).id, click = () => act({ command: "mouse-click", window_id, window_xy: `${x},${y}` }, isReal);
+    try { await click(); }
+    catch (error) {
+      if (!(isReal && error instanceof NotDelivered)) throw error;
+      const programThenItsDialog = new Set([seen.main.id, window_id]);
+      for (const id of programThenItsDialog) await act({ command: "focus-window", window_id: id }, true);
+      await click();
+    }
+  }
+
   const windowsNow = async () => z.array(WINDOW).parse(await ask("desktop_observe", { command: "list-windows" }));
 
   async function treeOf({ id, title: name }: Window, open: string): Promise<Element> {
@@ -278,8 +289,7 @@ export function programScreen(call: CallComputer, title: string): Screen {
       for (const end = Date.now() + STARTING_MS; Date.now() < end; await pause(5 * POLL_MS)) if (await lookIfOpen()) { await settle(null); return { isKnown: true }; }
       throw new StepFailed(`it was started, and no window called ${JSON.stringify(title)} came up; open are: ${(await windowsNow()).map((one) => JSON.stringify(one.title)).join(", ") || "none"}`);
     },
-    press: (at, { isReal }) => acted(() => "number" in at ? act({ command: "click", ref_id: itemOf(at).ref }, isReal)
-      : act({ command: "mouse-click", window_id: front(last!).id, window_xy: `${at.x},${at.y}` }, isReal)),
+    press: (at, { isReal }) => acted(() => "number" in at ? act({ command: "click", ref_id: itemOf(at).ref }, isReal) : pressPlace(at, last!, isReal)),
     async type(at, text, { isReal }) {
       if (!("number" in at)) throw new StepFailed("no field is at that place");
       const item = itemOf(at), { ref, name, kind, beside } = item;
