@@ -30,11 +30,8 @@ export function sendArrived(messages: readonly Message[] | undefined, sendId: st
   return Boolean(messages?.some((message) => message.sendId === sendId && message.id !== optimisticMessageId(sendId)));
 }
 
-/** Long enough to ride out a linked server's tunnel stalling for most of a minute (seen live: 39 s over the relay). */
 export const LOST_SEND_RETRY_MS = [1_000, 2_000, 4_000, 8_000, 15_000, 20_000] as const;
 
-/** A proxy in front of the server answered (the link to a VPS is down or timed out, a Cloud edge is waking it): the
- * send may have reached the server or may reach it soon, and the server never delivers one sendId twice. */
 export function sendAnswerLost(error: unknown): boolean {
   if (error instanceof ApiError) return error.status === 502 || error.status === 503 || error.status === 504;
   return (error as { name?: unknown } | null)?.name !== "AbortError";
@@ -65,16 +62,13 @@ export class SendAttemptCutError extends Error {
   constructor() { super("The send was asked again on a fresh request."); this.name = "SendAttemptCutError"; }
 }
 
-/** How long a send waits for a Cloud to wake before it gives up, and how often it asks meanwhile. */
 export const CLOUD_WAKE_SEND_MS = 3 * 60_000;
 export const CLOUD_WAKE_RETRY_MS = 5_000;
 
-/** The Cloud's edge is starting its stopped machine: the send never reached the server yet. */
 export function cloudWakingAnswer(error: unknown): boolean {
   return error instanceof ApiError && error.status === 503 && error.body?.error === "waking";
 }
 
-/** A Cloud that did not wake within CLOUD_WAKE_SEND_MS: the send was not delivered. */
 export class CloudWakeTimeoutError extends Error {
   constructor() { super(t("send.cloudWakeTimeout")); this.name = "CloudWakeTimeoutError"; }
 }

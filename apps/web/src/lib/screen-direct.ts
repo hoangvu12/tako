@@ -7,7 +7,6 @@ export type DirectScreen = { channel: RTCDataChannel; close(): void; path?: Scre
 
 let blocked: { until: number } | null = null;
 
-/** Forgets an earlier failure (tests, and a changed network). */
 export function resetDirectScreen(): void { blocked = null; }
 
 export function directScreenWanted(hostname: string): boolean {
@@ -19,7 +18,6 @@ export async function openDirectScreen(url: string, options: {
   fetch?: typeof fetch;
   RTCPeerConnection?: typeof RTCPeerConnection;
   connectMs?: number;
-  /** STUN for both sides (tests pass none). */
   iceServers?: readonly string[];
 }): Promise<DirectScreen> {
   const Peer = options.RTCPeerConnection ?? (typeof RTCPeerConnection === "function" ? RTCPeerConnection : undefined);
@@ -114,7 +112,6 @@ function opened(pc: RTCPeerConnection, channel: RTCDataChannel, ms: number, sign
   });
 }
 
-/** which pair the peer settled on: a TURN candidate on either end is Cloudflare's relay, anything else is direct */
 async function settledPath(pc: RTCPeerConnection): Promise<ScreenPath> {
   try {
     const stats = await pc.getStats();

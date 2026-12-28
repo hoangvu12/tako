@@ -15,8 +15,6 @@ export function greetNewBot(bot: Pick<Bot, "id">, request: typeof api = api, tem
   void request(`/api/bots/${bot.id}/intro`, { method: "POST", ...(template ? { body: JSON.stringify({ template }) } : {}) }).catch(() => {});
 }
 
-/** A bot just made joins the sidebar and, unless the caller keeps its own place, its chat opens and the bot greets
- * the person there. */
 export function announceNewBot(dispatch: (action: Action) => void, bot: Bot, warnings: readonly string[],
   { preserveSelection = false, template, request = api }: { preserveSelection?: boolean; template?: string; request?: typeof api }) {
   if (!preserveSelection) greetNewBot(bot, request, template);

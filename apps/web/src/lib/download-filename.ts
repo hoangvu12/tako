@@ -33,7 +33,6 @@ export function safeDownloadFilename(value: string | null | undefined): string {
   return /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/.test(stem) ? `_${bounded}` : bounded;
 }
 
-/** Prefers RFC 5987's UTF-8 filename* form. */
 export function contentDispositionFilename(header: string | null): string | null {
   if (!header) return null;
   const encoded = /(?:^|;)\s*filename\*\s*=\s*(?:UTF-8'[^']*')?([^;]*)/i.exec(header)?.[1]?.trim();

@@ -6,9 +6,7 @@ export interface ElsewhereView { places: ElsewherePlace[]; chosen?: boolean }
 export interface ElsewhereBridge {
   state(): Promise<ElsewhereView>;
   open(id: string): Promise<boolean>;
-  /** This computer, picked on the page: it stays here and the places stop being offered. */
   stay(): Promise<boolean>;
-  /** Each saved place's own bots by its id, where main could ask it. */
   counts(): Promise<Record<string, number>>;
 }
 

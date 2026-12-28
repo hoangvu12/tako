@@ -10,7 +10,6 @@ export type { AllowanceReport, BatteryReport, BatteryRow, DailyUsageReport, Dail
 
 export const botsAskedSince = (bots: readonly Bot[], since: number) => bots.filter((bot) => bot.messages.some((message) => message.role === "user" && message.at >= since)).length;
 
-/** "Monday 12:00 AM" for a reset time, in the app's language. */
 export function resetWhen(at: number): string {
   return new Date(at).toLocaleString(activeLocale(), { weekday: "long", hour: "numeric", minute: "2-digit", hourCycle: deviceHourCycle() });
 }
@@ -27,14 +26,12 @@ export function pauseLine(pause: RoutinePause): string {
 
 const LESS_OFTEN_MINUTES = [15, 30, 60, 120, 240, 480, 1440] as const;
 
-/** The next slower step for an every-N-minutes schedule; null for one that is not, or already runs once a day. */
 export function lessOften(schedule: RoutineSchedule): RoutineSchedule | null {
   if (schedule.type !== "interval") return null;
   const next = LESS_OFTEN_MINUTES.find((minutes) => minutes > schedule.everyMinutes);
   return next ? { ...schedule, everyMinutes: next } : null;
 }
 
-/** The one warning worth reading, with the numbers it rests on: a spike first, then a share, then a pace. */
 export function forecastWarning(forecast: RoutineForecast): string | null {
   if (forecast.warnings.includes("spike")) return t("routines.cost.spike");
   if (forecast.warnings.includes("costly") && forecast.shareOfWeek !== null) return t("routines.cost.costlyShare", { percent: sharePercent(forecast.shareOfWeek) });

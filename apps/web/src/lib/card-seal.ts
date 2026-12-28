@@ -9,7 +9,6 @@ import { currentSealPin, type ServerIdentityPin } from "./seal-pin.ts";
 // signed it and that identity is the one saved when this device paired: a relay that hands over a key of its own gets
 // nothing. Another of the person's devices is reached over Tailscale, which proves who it is, and has no pairing.
 
-/** The server's key was not signed by the identity this app trusts for it; nothing was sealed. */
 export class SealTrustError extends Error {
   constructor(message = "this server could not prove it is the one this app linked, so nothing was sent.") {
     super(message);
@@ -80,7 +79,6 @@ export async function sealCardSecret(
   return hpkeSeal(new TextEncoder().encode(value), key, CARD_SECRET_INFO, cardSecretAAD({ keyId: key.keyId, ...context }), pin);
 }
 
-/** Named values sealed together for one purpose and target (packages/shared/saved-secrets.ts sealedValueAAD). */
 export async function sealValues(values: Record<string, string>, key: CardSealKey, purpose: SealPurpose, target: readonly string[], pin: ServerIdentityPin | null = currentSealPin()): Promise<SealedCardSecret> {
   return hpkeSeal(new TextEncoder().encode(JSON.stringify({ values })), key, SEALED_VALUE_INFO, sealedValueAAD(key.keyId, purpose, target), pin);
 }

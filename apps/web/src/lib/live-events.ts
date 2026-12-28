@@ -1,4 +1,4 @@
-// EventSource hides SSE comment keepalives, so liveness comes from the server's visible `ping` frame.
+// EventSource hides SSE comment keepalives
 import type { BotThreadsFrame, ServerFrame } from "../../../../packages/shared/wire";
 import { asleepAnswer, BACKGROUND_HEADERS, cloudAsleep, markCloudAsleep, noteCloudAwake, onCloudPower, sleepingFrame } from "./cloud-power";
 import { recordBotTextMessage, recordRuntimeEvent } from "./voice-latency-probe";
@@ -10,19 +10,11 @@ export const LIVE_EVENTS_PATH = "/api/events";
 export const LIVE_EVENTS_STALE_MS = 40_000;
 export const LIVE_EVENTS_RETRY_MIN_MS = 500;
 export const LIVE_EVENTS_RETRY_MAX_MS = 10_000;
-/** the server pings every 15s: a page hidden this long that heard nothing meanwhile holds a socket the OS suspended */
 export const LIVE_EVENTS_RESUME_SILENT_MS = 15_000;
-/** The server writes its hello as the stream opens. A WKWebView fetch made just after a resume or a network change can
- * stay pending with no answer and no error, so a dial that has not heard its hello by then is dialed again, each wait
- * twice the one before, up to the stale limit. */
+/** A WKWebView fetch made just after a resume or a network change can stay pending with no answer and no error. */
 export const LIVE_EVENTS_OPEN_MS = 8_000;
-/** a dial this old that has not heard its hello is dialed again when the place is seen answering other requests */
 export const LIVE_EVENTS_KICK_AFTER_MS = 3_000;
-/** The server pings every 15s, so a stream silent this long has lost a ping. A route that dropped without closing the
- * stream (a relay or tunnel that lost the computer) leaves it open and silent: the place is asked once whether it
- * answers, and a place that does gets a new stream at once instead of after the stale limit. */
 export const LIVE_EVENTS_PING_OVERDUE_MS = 18_000;
-/** how long that question waits for its answer, so an unanswered one never holds a connection the stream needs */
 export const LIVE_EVENTS_ANSWER_WAIT_MS = 5_000;
 
 export interface LiveFrame {
@@ -56,30 +48,24 @@ export interface LiveEventsPlatform {
   isVisible: () => boolean;
   isOnline: () => boolean;
   now: () => number;
-  /** 0 to 1; a reconnect waits between half and all of its backoff step by it (Math.random when not given) */
   random?: () => number;
-  /** A background read that never wakes a sleeping Cloud: true when it answers, so it was woken elsewhere. */
   cloudAnswers?: () => Promise<boolean>;
 }
 
-/** How often a page that saw its Cloud go to sleep checks, while shown, whether something else woke it. */
 export const CLOUD_AWAKE_CHECK_MS = 30_000;
 
 export interface LiveEventsHandlers {
   onFrame: (frame: LiveFrame) => void;
-  /** The transport commits the new cursor only after this resolves true. */
   onSnapshotRequired: () => Promise<boolean>;
   onOpen?: () => void;
   onError?: () => void;
   changedThreads?: boolean;
-  /** Resume from this cursor (a snapshot already drawn) instead of asking for a snapshot first. */
   since?: string | null;
   staleMs?: number;
   retryMinMs?: number;
   retryMaxMs?: number;
 }
 
-/** `screens: false` asks the server to leave out live screen frames. */
 export function liveEventsUrl(options?: { since?: string | null; screens?: boolean; changedThreads?: boolean }): string {
   const params = new URLSearchParams();
   if (options?.since) params.set("since", options.since);
@@ -94,7 +80,6 @@ export type PageFrame = ServerFrame | BotThreadsFrame;
 export interface LiveFrameListener {
   onFrame: (frame: PageFrame) => void;
   onMissedFrames?: () => void;
-  /** Draws live screens: while a listener with this is registered the stream carries screen frames; with none it does not. */
   screens?: boolean;
 }
 
@@ -104,19 +89,15 @@ const retryListeners = new Set<(redial: boolean) => void>();
 const openListeners = new Set<() => void>();
 let lastLiveAt: number | null = null;
 
-/** When any live stream last opened or carried a frame (a ping too), in this page's clock; null before the first. */
 export function liveEventsHeardAt(): number | null {
   return lastLiveAt;
 }
 
-/** A live stream to the place opened: the place answers again, whatever an older request is still waiting on. */
 export function onLiveEventsOpen(listener: () => void): () => void {
   openListeners.add(listener);
   return () => { openListeners.delete(listener); };
 }
 
-/** The person asked to try again: every open stream that is not connected tries now, from the shortest wait.
- * `redial`: the way to the place changed, so a stream still open on the old one dials again too. */
 export function retryLiveEventsNow(options: { redial?: boolean } = {}): void {
   for (const retry of retryListeners) retry(options.redial === true);
 }
@@ -133,7 +114,6 @@ export function listenLiveFrames(listener: LiveFrameListener): () => void {
   };
 }
 
-/** A frame kept for later (before the first snapshot is drawn) needs no pixels: viewers saw them as it arrived. */
 export function withoutScreenPixels(frame: PageFrame): PageFrame {
   if (frame.kind !== "screen") return frame;
   const { png: _png, ...rest } = frame;
@@ -152,7 +132,6 @@ export function isLivePing(frame: Pick<LiveFrame, "kind">): boolean {
   return frame.kind === "ping";
 }
 
-/** A clock set back since the stream was last heard counts as stale: the gap since then is unknown. */
 export function shouldReconnectLiveEvents(
   lastHeardAt: number,
   now: number,
@@ -183,7 +162,6 @@ function parseLiveFrame(data: string): LiveFrame | null {
 
 function tapLiveFrame(frame: ServerFrame): void {
   if (frame.kind === "runtime") {
-    // The chat's status line reads every live runtime frame; none of them is stored.
     noteTurnEvent(frame.event);
     noteReplyEvent(frame.event);
     noteContextEvent(frame.event);
@@ -328,10 +306,8 @@ export function openLiveEvents(
 
   let connect: () => void;
   const scheduleReconnect = () => {
-    // A Cloud home that went to sleep: reconnecting would wake it. The person's next action does (apps/web/src/lib/cloud-power.ts).
     if (stopped || retryTimer !== null || !mayReconnectUnprompted()) return;
     const exponent = Math.min(retryAttempt, 20);
-    // between half and all of the step, so phones that lost the same place do not all dial it in the same instant
     const delay = Math.round(Math.min(retryMaxMs, retryMinMs * 2 ** exponent) * (0.5 + (platform.random ?? Math.random)() / 2));
     retryAttempt += 1;
     retryTimer = setTimeout(() => {
@@ -391,7 +367,6 @@ export function openLiveEvents(
       if (!frame) return;
 
       if (isLivePing(frame)) {
-        // An open event only proves a handshake; a ping proves the stream stayed usable.
         retryAttempt = 0;
         return;
       }
@@ -442,8 +417,7 @@ export function openLiveEvents(
       }
 
       if (sleepingFrame(frame as LiveFrame & { state?: unknown })) {
-        // The home agreed to sleep: close quietly (not a lost connection) and stay closed until the person is back. The
-        // cursor is past this frame by now, so waking never resumes before it: a Cloud that replays it would close us again.
+        // The cursor is past this frame by now: a Cloud that replays it would close the stream again
         clearRetry();
         closeSource();
         markCloudAsleep();
@@ -480,7 +454,6 @@ export function openLiveEvents(
   };
 
   const recover = () => {
-    // Background tabs suspend timers and network delivery: recover once on wake.
     if (stopped || !mayReconnectUnprompted()) return;
     if (!source || shouldReconnectLiveEvents(lastHeardAt, platform.now(), staleMs)) {
       reconnectNow(source !== null);
@@ -517,7 +490,6 @@ export function openLiveEvents(
   retryListeners.add(onRetryNow);
   connect();
   const staleTimer = setInterval(recover, staleCheckMs);
-  // The person is back after the Cloud slept: reconnect at once, which wakes it.
   const stopPower = onCloudPower((asleep) => { if (!asleep) reconnectNow(false); });
   let checking = false;
   const awakeCheck = setInterval(() => {

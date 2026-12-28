@@ -5,17 +5,10 @@
 @import "./styles/windows.css";
 @import "./styles/rows.css";
 
-/* the composer's live height (apps/web/src/lib/composer-dock.ts): set on each element that reads it, never inherited, so a change
-   restyles those elements alone instead of the whole transcript under the scroller */
 @property --composer-dock { syntax: "*"; inherits: false; }
 @property --side-w { syntax: "*"; inherits: false; }
 @property --sidebar-width { syntax: "*"; inherits: false; }
 
-/* Phones and tablets have no hover, and Tailwind only applies `hover:` and
-   `group-hover:` under `@media (hover: hover)`. A control revealed on hover
-   (`opacity-0 group-hover:opacity-100`) is therefore invisible there. Pair
-   every such reveal with `touch:` so it stays visible on touch screens; mouse
-   users see no change. apps/web/src/components/touch-actions.test.ts enforces it. */
 @custom-variant touch {
   @media (hover: none), (pointer: coarse) {
     @slot;
@@ -28,16 +21,13 @@
   }
 }
 @custom-variant drawer (&:where([data-presentation="sheet"], [data-presentation="sheet"] *));
-/* Use these instead of Tailwind's `group-has-*`: that selector ends in `*`, and Chrome (159) then restyles the whole page
-   whenever a row or the focus changes. */
+/* Chrome (159) restyles the whole page for Tailwind's `group-has-*`, which ends in `*`, whenever a row or the focus changes. */
 @custom-variant group-focus-seen (:where(.group):has(:focus-visible) &);
 @custom-variant section-focus-seen (:where(.group\/section):has(:focus-visible) &);
 @custom-variant job-focus-seen (:where(.group\/job):has(:focus-visible) &);
 @custom-variant icon-tab (:where([data-tabs-named="none"], [data-tabs-named="front"] [data-side-tab]:not([data-front])) &);
 @custom-variant dock-pill-active (:where(.group\/dock):has(.composer-pill:is(:hover, :focus-within)) &);
-/* Small controls keep their look on a touch screen but take a press 44px across around their centre (WCAG 2.5.5): the
-   remove and retry of an attachment, and the copy and full-screen keys on code and tables.
-   Only a control not placed by a utility is made `relative`; base is the lowest layer, so `absolute` still wins. */
+/* WCAG 2.5.5: 44px under a finger. */
 @layer base {
   @media (hover: none), (pointer: coarse) {
     :is([data-composer-attachment] button, [data-code-plate] button, [data-table-card] button) {
@@ -59,16 +49,12 @@
 @custom-variant ready (&:not(:disabled, [data-disabled], [data-busy], [aria-disabled="true"]));
 @custom-variant keyboard (:where(:root[data-focus-nav]) &:focus-visible);
 @custom-variant off (&:is(:disabled, [data-disabled]):not([data-busy]));
-/* the phone app answers a press with its own scale or ripple (apps/web/src/mobile/press.ts), never a pressed fill */
 @custom-variant active (&:active:where(:not(html[data-mobile-app] *)));
 
-/* Inline mentions keep the surrounding font metrics, including in the
-   textarea mirror. No padding/border/font-weight changes that shift the caret. */
 .mention-highlight {
   color: var(--color-ink);
   font-weight: 500;
 }
-/* a bot mention as a chip, tinted with its own ink: the bot's identity colour, or the bubble's text on a coloured bubble */
 .mention-chip {
   display: inline-flex;
   align-items: center;
@@ -106,12 +92,10 @@ button.place-chip {
 button.place-chip:is(:hover, :focus-visible) {
   background-color: color-mix(in srgb, currentColor 20%, transparent);
 }
-/* the composer's mirror: a bot's face over the unseen "@" of its mention, the text itself unmoved */
 .mention-at {
   position: relative;
   color: transparent;
 }
-/* centred on the "@" and no wider than it, so the face stays inside the mirror's box, which is the field's own */
 .mention-at-face {
   display: flex;
   position: absolute;
@@ -120,7 +104,6 @@ button.place-chip:is(:hover, :focus-visible) {
   justify-content: center;
   pointer-events: none;
 }
-/* kept in the text, unseen, so a copy of the message still reads "@Name" */
 .mention-chip-at {
   position: absolute;
   width: 1px;
@@ -136,9 +119,6 @@ button.place-chip:is(:hover, :focus-visible) {
   color: var(--color-ink);
   background-color: color-mix(in srgb, var(--color-accent) 35%, transparent);
 }
-/* a web address, in the composer, a sent message or a reply: the skin's link colour, and a soft pill of it while the
-   pointer is over it. The pill's ends are side shadows, not padding, so the composer's mirror keeps every glyph exactly
-   under the field's caret. */
 :root {
   --link-pill-wash: 14%;
 }
@@ -168,7 +148,6 @@ a.link-pill:focus-visible {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-/* a coloured bubble can be the link colour itself, so its link keeps the bubble's text colour and is underlined */
 .user-bubble-colored .link-pill {
   color: inherit;
   text-decoration: underline 1px color-mix(in srgb, currentColor 40%, transparent);
@@ -181,7 +160,6 @@ a.link-pill:focus-visible {
   .link-pill { box-shadow: none; }
 }
 .mention-editor-mirror {
-  /* Match the native textarea's direction independently for each paragraph. */
   unicode-bidi: plaintext;
   white-space: pre-wrap;
   overflow-wrap: break-word;
@@ -191,7 +169,6 @@ a.link-pill:focus-visible {
   -webkit-text-size-adjust: none;
   text-size-adjust: none;
 }
-/* a command with its argument still empty is one line: the hint after it trails off instead of wrapping under it */
 .mention-editor-mirror[data-command-hint] {
   white-space: pre;
   text-overflow: ellipsis;
@@ -200,9 +177,6 @@ a.link-pill:focus-visible {
   color: color-mix(in srgb, var(--color-ink) 40%, transparent);
   font-weight: 400;
 }
-/* a heavier command without moving a glyph: the plain text holds the command's width and the semibold copy is drawn over
-   it, tightened by what its weight adds (about 0.3px a letter at 14px, measured for every command), so the text after it
-   stays exactly under the field's caret */
 .mention-editor-mirror .slash-command {
   position: relative;
   color: transparent;
@@ -224,9 +198,6 @@ a.link-pill:focus-visible {
   color: var(--color-ink);
   background: var(--color-raised-hover);
 }
-/* Safari zooms smaller form text on focus. In a standalone phone window that
-   can leave the header under the status bar after the keyboard closes. Keep
-   the native editor at a readable touch size. */
 @media (pointer: coarse) {
   .mention-editor textarea { font-size: 16px; }
 }
@@ -236,15 +207,12 @@ a.link-pill:focus-visible {
   .mention-editor textarea { color: CanvasText; caret-color: CanvasText; }
 }
 
-/* Every popover and menu in the menu tone, flat in Midnight and on a soft lift in Daylight. A popover's rim is its
-   border, never a ring, so clearing box-shadow leaves the rim. */
 .popover-surface {
   background-color: var(--color-menu);
 }
 :root:is([data-skin="midnight"], [data-skin="grok-dark"]) .popover-surface {
   box-shadow: none;
 }
-/* grok's dark menus edge in ink/10 */
 :root[data-skin="grok-dark"] .popover-surface {
   border-color: transparent;
 }
@@ -252,8 +220,6 @@ a.link-pill:focus-visible {
   box-shadow: 0 10px 20px -3px rgb(28 28 28 / 0.1), 0 4px 6px -4px rgb(28 28 28 / 0.1);
 }
 
-/* In Midnight and Daylight a primary action is a neutral pill: white on dark, black on light. Unlayered, so it wins
-   over the accent fill a call site may still carry. */
 :root:is([data-skin="midnight"], [data-skin="daylight"], [data-skin="grok"], [data-skin="grok-dark"]) .ui-button-primary {
   border-color: transparent;
   background: var(--color-ink);
@@ -273,14 +239,10 @@ a.link-pill:focus-visible {
   background: color-mix(in srgb, var(--color-ink) 15%, transparent);
 }
 
-/* Shiki emits both palettes so cached blocks follow the nearest skin without
-   re-tokenizing. Scope the scheme to code; native controls keep their styling. */
 .chat-md .shiki {
   color-scheme: var(--code-color-scheme);
 }
 
-/* Keep KaTeX's formula layout intact, but scroll long formulas inside the
-   bubble instead of letting them overflow it. */
 .chat-md .katex-display {
   overflow-x: auto;
   overflow-y: hidden;
@@ -293,23 +255,11 @@ a.link-pill:focus-visible {
   vertical-align: middle;
 }
 
-/* Plain-text message bodies (user turns, webhook tasks, error fallbacks) are
-   written in whatever language the person used, which is independent of the
-   UI language. `plaintext` resolves direction per line from its own first
-   strong character, so a pasted block that mixes an Arabic sentence with an
-   English stack trace lays each line out correctly instead of letting the
-   first line decide for all of them, which is what a single dir="auto"
-   would do. `start` then follows that per-line direction. */
 .chat-text {
   unicode-bidi: plaintext;
   text-align: start;
 }
 
-/* Chat copy. 15px stays; the line box goes from Tailwind's leading-relaxed
-   (1.625) to 1.75 so Arabic and Latin both get a little more air without
-   moving the surrounding chrome. Arabic and Hebrew use a local face when
-   the machine has one. Geist and the UI stack do not carry those glyphs,
-   and a generic family listed later would otherwise win. */
 @font-face {
   font-family: "tako-chat";
   src: local("Noto Naskh Arabic"), local("Noto Sans Arabic"), local("Geeza Pro"), local("SF Arabic");
@@ -320,8 +270,6 @@ a.link-pill:focus-visible {
   src: local("Noto Sans Hebrew"), local("Arial Hebrew"), local("SF Hebrew");
   unicode-range: U+0590-05FF, U+FB1D-FB4F;
 }
-/* A reply's long unbroken text (a URL, a run of letters) wraps inside its bubble instead of running past the window.
-   Code blocks keep scrolling sideways; table cells keep their widths. */
 .chat-md :is(p, li, h1, h2, h3, h4, blockquote) { overflow-wrap: anywhere; }
 
 .chat-text,
@@ -342,20 +290,15 @@ a.link-pill:focus-visible {
 [data-chat-bubble="simple"] .chat-md > :where(:not(:first-child)) {
   margin-top: 10px;
 }
-/* A card under its own bot's bubble (and a bubble under its card) sits 12px below it, not the 16px between senders. */
 [data-simple-rows] > [data-tuck] > :first-child {
   margin-top: -4px;
 }
-/* Hand-off rows one after another sit 4px apart, one short list. */
 [data-simple-rows] > [data-handoff-next] > :first-child {
   margin-top: -12px;
 }
-/* Arabic and Hebrew script needs the taller line the rest of the app gives it. */
 [data-chat-bubble="simple"] .chat-md [dir="rtl"] {
   line-height: 1.75;
 }
-/* a message still on its way: after a beat (a send that lands at once never shows it) it dims and says so, under the
-   bubble and outside its box, so the bubble keeps one size from the composer to the server's copy */
 @keyframes m-sending { to { opacity: 1; } }
 @keyframes m-sending-dim { to { opacity: .6; } }
 [data-chat-bubble][data-sending] { position: relative; animation: m-sending-dim .2s ease-out 1.2s forwards; }
@@ -407,22 +350,15 @@ body,
   height: 100%;
 }
 
-/* the widest dialog (900px) reaches under the Windows caption buttons in a window narrower than this */
 @media (max-width: 1172px) {
   :root { --dialog-edge: max(16px, var(--caption-top, 0px)); }
 }
 
-/* Standalone phone windows can reach behind the notch and home indicator.
-   Keep the app's existing h-full layout inside the usable area. Desktop
-   browsers and Electron report zero insets. */
 #root {
   padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
     env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
 }
 
-/* the phone layout: the app ends on top of the software keyboard (apps/web/src/lib/phone-viewport.ts sets the inset, and the
-   home indicator hides under an open keyboard), the page itself never rubber-bands, and a tap gets a press state in
-   place of the browser's grey flash. */
 @media (max-width: 767.98px) {
   html, body { overscroll-behavior: none; }
   #root { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--keyboard-inset, 0px)); }
@@ -433,7 +369,7 @@ body,
     opacity: 0.6;
   }
 }
-/* safari zooms the page into any field under 16px when it takes focus; fields already sized 16px or more keep theirs */
+/* Safari zooms the page into any field under 16px when it takes focus. */
 @media (hover: none), (pointer: coarse) {
   :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea, select):not([class*="text-[16px]"], [class*="text-[17px]"], [class*="text-[18px]"], [class*="text-[19px]"], [class*="text-[2"], [class*="text-[3"], [class*="text-base"], [class*="text-lg"], [class*="text-xl"], [class*="text-2xl"], [class*="text-3xl"]) {
     font-size: 16px;
@@ -444,23 +380,17 @@ body {
   background-color: var(--color-app);
   color: var(--color-ink);
   font-family: var(--font-sans);
-  /* Chromium on macOS thickens every stem under the default (`auto`)
-     smoothing, so regular text reads close to semibold on dark skins.
-     Windows ignores both properties. */
+  /* Chromium on macOS thickens every stem under `auto`, so regular text reads close to semibold on dark skins. */
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow: hidden;
 }
 
-/* Grok's text: 425 regular and 0.01em tracking (sand-letter-spacing-base). */
 :root:is([data-skin="grok"], [data-skin="grok-dark"]) body {
   font-weight: 425;
   letter-spacing: 0.01em;
 }
 
-/* Shared action rhythm. Existing skin tokens supply the colors and radius;
-   use utilities for placement and the control scale below for size, rather
-   than inventing another button size. */
 @layer components {
   .ui-button {
     display: inline-flex;
@@ -475,18 +405,11 @@ body {
     transition: background-color 120ms ease, color 120ms ease;
   }
   .ui-button {
-    /* 4px + 20px line + 4px + a 1px border each side = 30px, so the 32px
-       min-height decides the box and the label sits on its center. */
     padding: 0.25rem 0.75rem;
     border: 1px solid transparent;
     background: var(--color-control);
     color: var(--color-ink);
   }
-  /* Control scale. `.ui-button` is the 32px default; the size classes step
-     it down for dense rows and inline actions. Every step keeps weight 500
-     and a line box equal to its text height plus leading, so the label sits
-     on the box center. Radii reuse the skin tokens: rounded-lg for buttons,
-     full for pills and chips. */
   .ui-button-md {
     min-height: 1.75rem;
     gap: 0.375rem;
@@ -501,7 +424,6 @@ body {
     font-size: 12px;
     line-height: 1rem;
   }
-  /* Longhands only: the `font` shorthand would reset the family. */
   .ui-button-pill {
     border-radius: 9999px;
     font-size: 14px;
@@ -523,8 +445,6 @@ body {
     color: var(--color-accent-ink);
     filter: brightness(1.1);
   }
-  /* A pill-shaped action in the transcript: run and conversation chips,
-     "load earlier", the failed-turn Retry. Same 28px as `.ui-button-md`. */
   .ui-pill {
     display: inline-flex;
     max-width: 100%;
@@ -548,7 +468,6 @@ body {
     color: var(--color-ink);
   }
   button.ui-pill:disabled { opacity: 0.6; }
-  /* A static label: a digest, a count, a status. */
   .ui-chip {
     display: inline-flex;
     max-width: 100%;
@@ -562,11 +481,6 @@ body {
     font-weight: 500;
     line-height: 1rem;
   }
-  /* Inline code inside prose. Sized off the surrounding text so it reads at
-     the same optical size in a 15px bubble or a 13px note. It stays an
-     inline box, not inline-flex, so a long path can still wrap mid-line;
-     an inline background already centers on the glyphs, and `clone` keeps
-     the padding on every wrapped piece. */
   .ui-code-chip {
     padding: 0.125em 0.35em;
     border-radius: 0.25rem;
@@ -588,8 +502,6 @@ body {
     cursor: not-allowed;
     opacity: 0.45;
   }
-  /* A secondary action in Midnight and Daylight: a faint ink wash with a hairline of ink. Layered, so a
-     call site's own fill (an ink pill, a danger outline) still wins. */
   :root:is([data-skin="midnight"], [data-skin="grok-dark"]) .ui-button {
     border-color: transparent;
     background: color-mix(in srgb, var(--color-ink) 8%, transparent);
@@ -626,18 +538,6 @@ body {
   background-color: transparent;
   border-color: transparent;
 }
-/* Glass bars (GlassScrollFrame): the sidebar's head and foot and the chat
-   header float over their scroller, which runs on underneath them. The glass
-   is a layer behind the bar's own controls: the tint of the surface the bar
-   sits on, so at rest the bar reads as that surface, over a blur of whatever
-   scrolls beneath. A top bar's inner edge fades out across --glass-edge, so
-   content melts into the glass instead of meeting a hard line. A bottom bar
-   can be one short row (Simple mode's profile row), where a fade inside it
-   left a half-sharp strip of text showing above the row: its glass is solid
-   to the bar's edge and reaches --glass-reach past it instead, fading there,
-   and the list gets that much more room at its end so a resting row is never
-   blurred. The layer is a pseudo-element, so the bar itself never becomes a
-   containing block for the fixed-position menus it opens. */
 [data-glass-frame] {
   --glass-reach: 24px;
 }
@@ -665,9 +565,6 @@ body {
   top: calc(-1 * var(--glass-reach, 0px));
   mask-image: linear-gradient(to top, black calc(100% - var(--glass-reach, 0px)), transparent);
 }
-/* A fading bar has no tint and no blur. What scrolls under it fades straight into the canvas: hidden
-   at the window edge, back to full strength over the last --glass-fade of the bar, which is the whole
-   of Simple mode's 60px header. A taller bar (find, a notice) stays plain canvas above that stretch. */
 .glass-bar[data-glass-fade] {
   --glass-fade: 60px;
 }
@@ -677,12 +574,7 @@ body {
   backdrop-filter: none;
   mask-image: none;
 }
-/* the top fade reaches a little past the bar, so a row scrolled up to the floating name pill has already gone soft by
-   the time it meets it (at the smallest window the pill sat on full-strength rows) */
 .glass-bar[data-glass-bar="top"][data-glass-fade]::before { bottom: -16px; }
-/* The frame publishes its bars' heights. Rows rest clear of the glass,
-   keyboard focus scrolls them clear, and the scrollbar runs only between the
-   bars (a bar over it would swallow the drag). */
 .glass-scroller {
   isolation: isolate;
   scroll-padding-top: var(--glass-top, 0px);
@@ -696,9 +588,6 @@ body {
   padding-top: var(--glass-top, 0px);
   padding-bottom: calc(var(--glass-bottom, 0px) + var(--glass-bottom-reach, 0px));
 }
-/* A scrolling list fades its own content out at an edge only while more of it lies past that edge, on an eased curve
-   so a row is clear again within a few pixels: rows and their hover and selected fills melt into whatever is behind
-   the list, with no band of colour laid over them. Put `scroll-fade-list` on the element that scrolls. */
 @property --fade-top { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @property --fade-bottom { syntax: "<length>"; inherits: false; initial-value: 0px; }
 :is(.scroll-fade-list, .settings-scroll, .settings-nav, .ca-scroll) {
@@ -712,9 +601,6 @@ body {
 @media (prefers-reduced-motion: reduce) {
   :is(.scroll-fade-list, .settings-scroll, .settings-nav, .ca-scroll) { transition: none; }
 }
-/* Where the engine runs animations on the scroll position (Chromium 115+), the edges follow the scroll itself: no
-   script listens, any scroller gets them from the class alone, and an edge grows with the first 16px or last 24px of
-   scrolling instead of switching on. A list that does not overflow has no timeline, so it keeps clean edges. */
 @keyframes scroll-fade-top { from { --fade-top: 0px; } to { --fade-top: 16px; } }
 @keyframes scroll-fade-bottom { from { --fade-bottom: 24px; } to { --fade-bottom: 0px; } }
 @supports (animation-timeline: scroll()) {
@@ -725,9 +611,6 @@ body {
     animation-range: 0 16px, calc(100% - 24px) 100%;
   }
 }
-/* The transcript and its composer share one centered column with a fixed cap. The transcript sits
-   inside the scroller's px-5; the dock spans the pane and holds the composer's own px-5, so it adds
-   that padding to the same cap and the composer's edges meet the transcript's. */
 .chat-column {
   margin-inline: auto;
   max-width: var(--chat-column-max);
@@ -752,11 +635,6 @@ body {
   }
 }
 
-/* The brand draws no lines, so keyboard focus is a tint, never a ring: the focused control darkens (or, on a dark
-   skin, lightens) by a tenth of the ink over its own fill. Unlayered and !important on the line colours, so no
-   outline-*, ring-* or inset-ring-* utility, nor a component's own focus outline, can draw one. Forced colours keep
-   the system ring, which is what those users rely on. A slider is the one exception: its fill shows its value, so only
-   a ring can show that the arrow keys move it. */
 @media not (forced-colors: active) {
   :focus-visible,
   :focus-visible::before,
@@ -770,8 +648,6 @@ body {
   :focus { --tw-ring-color: transparent !important; --tw-inset-ring-color: transparent !important; }
   [data-stop-slider]:has(:focus-visible) { outline-color: var(--color-focus) !important; }
 }
-/* the bot panel's model pill keeps one look: its 7% hairline at rest and after a pick (the focus reset above would clear
-   it), swapped for a 6% fill on hover, open or keyboard focus, never both */
 [data-panel-row="model"] [data-tour="model"] { --tw-inset-ring-color: color-mix(in oklab, var(--color-ink) 7%, transparent) !important; }
 [data-panel-row="model"] [data-tour="model"]:is([aria-expanded="true"], :focus-visible) {
   --tw-inset-ring-color: transparent !important;
@@ -783,42 +659,24 @@ body {
     background-color: color-mix(in oklab, var(--color-ink) 6%, transparent);
   }
 }
-/* the tint shows only while someone moves with the keyboard (lib/focus-nav sets the flag on Tab or an arrow key):
-   focus a dialog puts on its first button when it opens, or that a click or Enter leaves behind, draws nothing.
-   Text fields keep the caret as their only cue. */
 :root[data-focus-nav] :focus-visible:not(:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="image"]), textarea, select, [contenteditable="true"], [role="textbox"])),
 [data-shows-focus]:focus {
   background-image: linear-gradient(var(--focus-tint, color-mix(in srgb, var(--color-ink) 10%, transparent)) 0 0);
 }
-/* native checkboxes, radios, sliders, colour wells and file pickers paint no background, so their tint is a halo */
 :root[data-focus-nav] input:is([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]):focus-visible {
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-ink) 22%, transparent);
 }
-/* A menu row shows keyboard focus as its hover fill. */
 [role="menu"] :is(button, [role^="menuitem"]):focus-visible {
   outline: none;
   background-color: var(--color-menu-hover);
 }
 
-/* Text fields already sit in a bordered card (the composer pill especially).
-   Chromium treats a pointer click as :focus-visible on inputs, so the
-   global ring above becomes a sharp blue rectangle inside the rounded
-   chrome. Buttons still use the :focus-visible ring. Checkboxes, radios,
-   sliders, colour wells and file pickers are not text fields: they have no
-   border to repaint, so they keep the ring, or a keyboard user tabbing onto
-   one sees nothing. */
+/* Chromium treats a pointer click on an input as :focus-visible. */
 :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea, select):focus,
 :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea, select):focus-visible {
   outline: none;
 }
 
-/* Text fields carry no line: a field drawn with a border (its own `border`
-   class, or a bordered wrapper holding it directly, as search pills do) is a
-   quiet ink-tinted fill instead (8%: a step darker than a card in a light
-   skin, lighter in a dark one, so a field never reads as a plain card), and nothing changes on hover, focus or
-   active (the caret is the focus cue). The border keeps its width, transparent,
-   so nothing reflows. Unlayered, so it wins over every bg-*, border-*, focus:*
-   and ring utility. */
 :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="image"]), textarea, select)[class~="border"],
 :is(div, label, form, span)[class~="border"]:has(> :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="image"]), textarea, select)),
 :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="image"]), textarea, select)[class~="border"]:is(:hover, :focus, :active),
@@ -838,15 +696,6 @@ body {
 
 .side-panel :is(input, textarea, [contenteditable="true"], [role="alert"], [data-selectable]) { user-select: text; }
 
-/* Scrollbars: a slim pill in each skin's own --color-scrollbar, never a
-   full-height slab. At rest it is a 2px line, enough to say "this scrolls";
-   with the pointer on it (anywhere across the 8px gutter, since the
-   transparent border is part of the thumb) or while dragged it widens to a
-   6px pill and darkens, as macOS and Windows 11 scrollbars do. The gutter
-   never changes width, so nothing reflows, and the track stays clear, so no
-   gray rail runs down a panel. (Widening on hover of the scrolling area
-   instead, via `*:hover::-webkit-scrollbar-thumb`, does not repaint in
-   Chromium, so it is not used.) */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -859,7 +708,6 @@ body {
 }
 ::-webkit-scrollbar-thumb:vertical { min-height: 40px; }
 ::-webkit-scrollbar-thumb:horizontal { min-width: 40px; }
-/* the thumb was inert, it never acknowledged the pointer */
 ::-webkit-scrollbar-thumb:hover,
 ::-webkit-scrollbar-thumb:active {
   border-width: 1px;
@@ -884,17 +732,14 @@ body {
   from { transform: scale(1) translateY(0); opacity: 1; }
   to { transform: scale(0.96) translateY(6px); opacity: 0; }
 }
-/* streaming caret: a true typing blink (step, not fade) */
 @keyframes caret-blink {
   0%, 100% { opacity: 1; }
   50% { opacity: 0; }
 }
-/* new message settle-in: subtle, fast, GPU-only */
 @keyframes msg-in {
   from { transform: translateY(4px); opacity: 0; }
   to { transform: translateY(0); opacity: 1; }
 }
-/* the transcript's one row entrance (use-arrival-flow.ts rowEnter): a 12px rise at full opacity */
 @keyframes bubble-in {
   from { transform: translateY(12px); }
 }
@@ -905,7 +750,6 @@ body {
   from { opacity: 0; }
   to { opacity: 1; }
 }
-/* The first screen's demo caret: on for the first half of each second, off for the rest. */
 @keyframes meet-caret {
   0%, 45% { opacity: 1; }
   55%, 100% { opacity: 0; }
@@ -938,16 +782,9 @@ body {
   40% { transform: translateX(6px) scale(1.05); opacity: 1; }
   100% { transform: translateX(22px) scale(0.85); opacity: 0; }
 }
-/* Siblings of a `.stagger` group arrive 40ms apart. Each child sets `--i`
-   (its index) inline; the delay is decorative and never blocks input. */
 .stagger > * {
   animation-delay: calc(var(--stagger, 40ms) * var(--i, 0));
 }
-/* Cloud setup (CloudEngineSignIn, CloudSetup) shares the welcome flow's
-   rare, first-time motion. A step's details open on grid rows, the one
-   height animation allowed because an accordion has no transform
-   equivalent. A finished step's check lands with a small overshoot, then
-   its tick draws in. */
 .step-open {
   display: grid;
   animation: step-open 0.3s cubic-bezier(0.23, 1, 0.32, 1) both;
@@ -977,21 +814,11 @@ body {
 @keyframes check-draw {
   to { stroke-dashoffset: 0; }
 }
-/* Cloud intent (CloudIntent.tsx): the first-job box, the job waiting above
-   the sign-in, and the chat's composer are one element across each change,
-   so the box rises into the sign-in and then settles into the composer. The
-   composer takes the name only while that hand-off runs. */
 html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: cloud-intent; }
 ::view-transition-group(cloud-intent) {
   animation-duration: 0.5s;
   animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
 }
-/* Cloud setup progress: each segment fills left to right on clip-path, so
-   its rounded ends stay round, on a 160/22 spring. A segment that fills (on
-   arrival, or when a step finishes) waits for the step's check to land, and
-   the ones after it run on one by one (--fill-delay), so the bar reads as one
-   fill passing its notches. Transitions, so a change mid-fill retargets.
-   Emptying is quick. */
 .progress-fill {
   clip-path: inset(0 100% 0 0 round 999px);
   transition: clip-path 0.2s cubic-bezier(0.23, 1, 0.32, 1), background-color 0.3s ease;
@@ -1007,9 +834,6 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
   0%, 100% { opacity: 0.45; }
   50% { opacity: 1; }
 }
-/* Long-lived activity dots: steps() + holds draw a handful of compositor
-   frames per cycle instead of one per vsync. Indicators that run for
-   minutes must not continuously repaint; stagger via animation-delay. */
 @keyframes status-pulse {
   0%, 100% { opacity: 0.25; }
   30% { opacity: 1; }
@@ -1043,12 +867,8 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
   .animate-rise { animation: none; }
   .animate-ripple, .animate-bolt { animation: none; }
   .step-open, .check-in, .progress-fill { animation: none; transition: none; }
-  /* The drawer still moves, it just arrives instantly. */
   aside { transition: none; }
 }
-/* The onboarding preview page flips this to show the reduced variant
-   without touching system settings; the welcome flow also reads it to skip
-   its view transitions. Mirrors the media block above for its own classes. */
 :root[data-reduced-motion="true"] .animate-rise,
 :root[data-reduced-motion="true"] .animate-pop-in,
 :root[data-reduced-motion="true"] .animate-pop-out,
@@ -1060,9 +880,6 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
   transition: none !important;
 }
 
-/* SupaTako vector motion. The fast horizontal compression is the edge-on
-   moment of a turn; face parallax, surface lighting, and orbiting vector marks
-   sell the 3D rotation without duplicate silhouettes, raster frames, or WebGL. */
 .tako-character,
 .tako-orbit,
 .tako-face,
@@ -1136,8 +953,6 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
 }
 
 .tako-speed-line--two {
-  /* the mascot's own --tako-color is set per motion; this line reads against
-     the app ground instead, so it follows the skin */
   stroke: var(--color-tako-line);
   stroke-width: 2.5px;
 }
@@ -1526,9 +1341,6 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
 
   .tako-eyes { transform: none; }
 
-  /* Stop spatial motion instead of accelerating infinite animations. Loading
-     icons keep a slow opacity pulse, so progress remains visible without
-     rotation, bounce, or flicker. */
   *,
   *::before,
   *::after {
@@ -1543,16 +1355,6 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
   }
 }
 
-/* ─────────────────────────────────────────────────────────────────────────
-   Filled accent / danger / success surfaces
-
-   Components hardcode `text-white` on these fills (~20 call sites). That works
-   only as long as every skin's accent is dark enough to carry white, which
-   rules out any skin whose accent is meant to glow. Rather than edit twenty
-   components, the ink is taken from a token here; `text-white` and this rule
-   have equal specificity, and this file is loaded after Tailwind's utilities.
-   Midnight sets the token to #ffffff, so its rendering is unchanged.
-   ───────────────────────────────────────────────────────────────────────── */
 .bg-accent {
   color: var(--color-accent-ink);
 }
@@ -1562,16 +1364,10 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
 .bg-success {
   color: var(--color-success-ink);
 }
-/* Same mechanism, one skin deeper: Daylight paints the user's own bubble in
-   near-black on a near-white page, and the `text-ink` the composer and the
-   thread hardcode would be black on black. */
 .bg-bubble-user {
   color: var(--color-bubble-user-ink);
 }
 
-/* Pop's sticker look: ink outlines and hard offset shadows with no blur.
-   Unlayered, so it wins over the utilities it restyles. A picker miniature
-   is not a scope root, so its few pixels keep the plain palette. */
 @scope ([data-skin="pop"]:not([data-skin-preview])) to ([data-skin]) {
   .bg-bubble-user {
     box-shadow: 3px 3px 0 var(--color-accent-border);
@@ -1681,8 +1477,6 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
   box-shadow: 1.5px 1.5px 0 var(--color-accent-border);
 }
 
-/* The main pane only, and never the picker miniature. Isolation keeps the
-   bats behind the conversation. */
 @scope ([data-skin="halloween"]:not([data-skin-preview])) to ([data-skin]) {
   main.bg-app {
     isolation: isolate;
@@ -1728,12 +1522,6 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
   }
 }
 
-/* Disabled buttons.
-   Upstream fades them with `disabled:opacity-40`. On a dark ground that holds:
-   the button stays darker than the page and the white label survives. On a
-   light ground it inverts, Atelier's #a05f25 at 40% over white lands on
-   #d9bfa8, where white lettering measures 1.75:1 and effectively disappears.
-   So the disabled state gets its own colours instead of transparency. */
 button:disabled.bg-accent,
 button:disabled.bg-danger {
   background-color: var(--color-raised-hover);
@@ -1741,9 +1529,7 @@ button:disabled.bg-danger {
   opacity: 1;
 }
 
-/* Tailwind v4 does not provide pointer cursors for buttons by default.
-   Restore them for enabled interactive controls across the app.
-   Keep specificity low so component cursor styles can override this. */
+/* Tailwind v4 gives buttons no pointer cursor. */
 
 @layer base {
   :where(
@@ -1756,18 +1542,7 @@ button:disabled.bg-danger {
   }
 }
 
-/* Window drag regions. A header marked by useCaptionChrome().dragProps is
-   the window's title bar on macOS and frameless Windows; every control in it
-   opts back out so it stays clickable, and so do menus and dialogs, which
-   may overlap a header from a portal later in the DOM (Blink resolves
-   regions in DOM order, so a later no-drag cuts into an earlier drag). The
-   property inherits, so a select's or input's wrapper is cut out too: its
-   chevron or icon overlay would otherwise drag over the field. A window's
-   backdrop is cut out with it, so a press on it over a
-   header still closes the dialog instead of moving the window. The
-   full-screen live desktop covers the headers beneath it the same way. A
-   full-window screen's WindowDragStrip comes first in it, so every control
-   after the strip is cut back out of it the same way. */
+/* Window drag regions. Blink resolves them in DOM order, and the property inherits. */
 [data-window-drag] :has(> :is(select, input)),
 [data-window-drag] :is(button, a[href], input, select, textarea, label, summary, [role="button"], [role="link"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"], [role="combobox"], [role="slider"], [role="separator"], [contenteditable]:not([contenteditable="false"]), [tabindex]:not([tabindex="-1"])),
 [data-window-drag-strip] ~ :is(button, a[href], input, select, textarea, label, summary, [role="button"], [role="link"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"], [role="combobox"], [role="slider"], [role="separator"], [contenteditable]:not([contenteditable="false"]), [tabindex]:not([tabindex="-1"])),
@@ -1778,8 +1553,6 @@ button:disabled.bg-danger {
   -webkit-app-region: no-drag;
 }
 
-/* A bot's name in its own colour. Each skin sets a tone of the bot's palette that clears
-   4.5:1 on the thread (--color-app). The class below only picks the token. */
 .bot-identity[data-bot-color="green"] { color: var(--identity-green); }
 .bot-identity[data-bot-color="blue"] { color: var(--identity-blue); }
 .bot-identity[data-bot-color="red"] { color: var(--identity-red); }
@@ -1814,7 +1587,6 @@ button:disabled.bg-danger {
   color: var(--bubble-selection-ink, #ffffff);
 }
 
-/* Tako cloud's plans: the landing's pricing cards, a pastel underlip on the picked one, the pixel art dimmed after dark. */
 .cloud-plans {
   color-scheme: var(--code-color-scheme);
   --cloud-plan-dim: light-dark(transparent, rgb(0 0 0 / 0.26));
@@ -1826,7 +1598,6 @@ button:disabled.bg-danger {
 .cloud-plan[data-plan-on] { box-shadow: inset 0 -6px 0 var(--cloud-plan-lip); }
 .cloud-plan-art { image-rendering: pixelated; }
 .cloud-plan-dim { background: var(--cloud-plan-dim); }
-/* the radio is hidden, so the card it fills takes the keyboard tint */
 :root[data-focus-nav] .cloud-plan:has(:focus-visible) {
   background-image: linear-gradient(color-mix(in srgb, var(--color-ink) 10%, transparent), color-mix(in srgb, var(--color-ink) 10%, transparent));
 }
@@ -1834,7 +1605,6 @@ button:disabled.bg-danger {
   .cloud-plan { transition: none; }
 }
 
-/* Trace waterfall: AI steps lavender, tools pale teal, errors red, each mixed into the skin's card so every skin keeps its contrast. */
 .trace-bar { border: 1px solid transparent; }
 .trace-bar-step {
   --trace-hue: #8b7cf6;
@@ -1860,13 +1630,10 @@ button:disabled.bg-danger {
 .trace-step-box { background: color-mix(in srgb, #8b7cf6 14%, var(--color-card)); border-color: color-mix(in srgb, #8b7cf6 30%, var(--color-card)); }
 .trace-step-ink { color: color-mix(in srgb, #7c6cf0 85%, var(--color-ink)); }
 .trace-tool-ink { color: color-mix(in srgb, #1f9a8c 80%, var(--color-ink)); }
-/* the composer's mirror must keep the textarea's metrics, so no weight change there */
 .mention-editor-mirror .mention-highlight {
   font-weight: inherit;
 }
 
-/* the chosen option of a segmented control: the card colour lifted off a soft track in a light skin. Dark skins have no
-   lighter card to lift to (the menu colour is the track's own surface), so the chosen pill is a lighter tone of ink. */
 .segmented-fill {
   background-color: var(--color-menu);
   box-shadow: 0 1px 2px rgb(28 28 28 / 0.08), 0 0 0 0.5px rgb(28 28 28 / 0.04);

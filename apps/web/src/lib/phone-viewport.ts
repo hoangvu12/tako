@@ -1,23 +1,19 @@
 import { useEffect } from "react";
 
-/** The part of the layout viewport an on-screen keyboard covers, in css px. Pinch zoom shrinks the visual viewport too,
- * so its height is scaled back first; anything under 80px is browser chrome moving, not a keyboard. */
+const LEAST_KEYBOARD_PX = 80;
+
+/** Pinch zoom shrinks the visual viewport too, and browser chrome that moves covers less than a keyboard. */
 export function keyboardInset(layoutHeight: number, visual: { height: number; scale: number }): number {
   const covered = Math.round(layoutHeight - visual.height * (visual.scale || 1));
-  return covered >= 80 ? covered : 0;
+  return covered >= LEAST_KEYBOARD_PX ? covered : 0;
 }
 
-/** Whether the page was slid up under the keyboard and must go back: the app already sits above an open keyboard, and
- * iOS can leave the page slid after the keyboard closes, a band of empty space under the composer. With no keyboard,
- * only the page's own scroll counts: a pinch-zoomed view pans by moving the visual viewport alone. */
+/** iOS can leave the page slid up after the keyboard closes. A pinch-zoomed view pans by moving the visual viewport alone. */
 export function pageSlid(inset: number, scrollY: number, visualOffsetTop: number): boolean {
   return scrollY > 0 || (inset > 0 && visualOffsetTop > 0);
 }
 
-/** Keeps the phone layout above the software keyboard. iOS (and Android without a resizing keyboard) leaves the layout
- * viewport full height and slides the page up under the keyboard instead; this sets `--keyboard-inset` on the root so
- * the app's bottom edge, and with it the composer, sits on top of the keyboard, and undoes the page slide. It also
- * registers the touch listener iOS needs before `:active` press styles apply. */
+/** iOS, and Android without a resizing keyboard, keeps the layout viewport at full height and slides the page up under the keyboard. iOS applies `:active` styles only once a touch listener is registered. */
 export function usePhoneViewport(enabled: boolean) {
   useEffect(() => {
     if (!enabled) return;

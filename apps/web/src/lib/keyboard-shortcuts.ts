@@ -182,11 +182,7 @@ export function isSidebarToggle(event: Pick<KeyboardEvent, "key" | "metaKey" | "
   return !event.defaultPrevented && event.key === "\\" && (event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey;
 }
 
-/**
- * The step of ⌘⇧] / ⌘⇧[ (Ctrl+Shift outside macOS) through the bots: 1, -1, or null for any other key. Outside
- * macOS, Shift turns the key into "}" / "{", so those count too. The physical key (`code`) is not used: on many
- * layouts BracketRight types another character.
- */
+/** Outside macOS, Shift turns the keys into "}" and "{". On many layouts the physical BracketRight types another character. */
 export function botCycleStep(event: Pick<KeyboardEvent, "key">): 1 | -1 | null {
   if (event.key === "]" || event.key === "}") return 1;
   if (event.key === "[" || event.key === "{") return -1;
@@ -201,7 +197,6 @@ export function shouldOpenKeyboardShortcuts(event: KeyboardEvent): boolean {
   const target = event.target;
   if (!(target instanceof HTMLElement)) return true;
   if (target.closest("dialog, [role=dialog]")) return false;
-  // a bare ? is typing in a field; the ⌘/ chord isn't, and focus sits in the composer most of the time
   return helpChord || !(target.isContentEditable || target.closest("input, textarea, select"));
 }
 

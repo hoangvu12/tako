@@ -25,7 +25,7 @@ function over(color: string, background: string): string {
   return mixSrgb(color.slice(0, 7), background, alpha);
 }
 
-/** A focus ring against what it sits on: WCAG 1.4.11. */
+/** WCAG 1.4.11 */
 const RING_MIN = 3;
 
 const EXPECTED_BUTTON: Record<TakoColor, Record<Scheme, { fill: string; hover: string }>> = {

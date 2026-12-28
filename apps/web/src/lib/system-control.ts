@@ -8,15 +8,11 @@ export interface SystemPopupOption {
   separated?: boolean;
 }
 
-/** A system control drawn where the page leaves room for it. */
 export type SystemControl =
   | { kind: "segmented"; items: string[]; selected: number; disabled?: boolean; label?: string }
-  /** `tint`: the colour of the switch when on, any css colour; the device's own (green) without one. */
   | { kind: "switch"; on: boolean; tint?: string; disabled?: boolean; label?: string }
   | { kind: "popup"; title: string; value: string; options: SystemPopupOption[]; disabled?: boolean; label?: string };
 
-/** Where the room is. `room` is in the coordinates of the scrolling area's content, `clip` is that area in the viewport
- * and `inset` how much of its top a bar covers; with no scrolling area, room and clip are in the viewport. All css px. */
 export interface ControlPlace {
   room: { x: number; y: number; width: number; height: number };
   clip: { x: number; y: number; width: number; height: number };
@@ -24,16 +20,11 @@ export interface ControlPlace {
   scrollTop: number;
   scrollHeight: number;
   scrollable: boolean;
-  /** Something of the page's own lies over the room. */
   hidden: boolean;
-  /** Combined opacity of the room's ancestors (0..1), so a control fades in lockstep with a transitioning view. */
   alpha: number;
-  /** Leading edge (in viewport CSS px) of a sliding pushed page over this control, so the native clip masks right at it. */
   maskRight?: number;
 }
 
-/** The device's own segmented control, switch and pop-up menu button, in the page. `place` resolves false when the device
- * cannot follow the page's scrolling there. */
 export interface SystemControls {
   place(id: string, control: SystemControl, place: ControlPlace): Promise<boolean>;
   trigger?(id: string): Promise<boolean>;
@@ -41,19 +32,13 @@ export interface SystemControls {
   onChange(listener: (id: string, value: number | boolean | string) => void): () => void;
 }
 
-/** The room a control leaves for the device's switch: the system's size (63 by 28 from iOS 26), drawn as nothing. */
+/** The system's switch is 63 by 28 from iOS 26. */
 export const SYSTEM_SWITCH_ROOM = { width: 63, height: 28, visibility: "hidden" } as const;
 
-/** What the page knows of its own layers and the device cannot see: whether something of the page's lies over a room. */
 export interface ControlCover {
-  /** The left edge, in viewport css px, of a page sliding in over `el`: -Infinity when a layer covers it whole, null
-   * when nothing slides over it. */
   coveringLeft(el: HTMLElement): number | null;
-  /** What is drawn at a point inside the room `el` (`hit`, from `elementFromPoint`) is the room's own. */
   ownHit(el: HTMLElement, hit: Element | null): boolean;
-  /** What is drawn in the middle of the scrolling area is the area itself, not a layer over it. */
   areaUncovered(area: HTMLElement, hit: Element | null): boolean;
-  /** A page is sliding now, so rooms move with every frame. */
   sliding(): boolean;
 }
 
@@ -61,22 +46,15 @@ interface Device { controls: SystemControls; cover: ControlCover }
 
 let installed: Device | null = null;
 
-/** The phone app installs its platform's controls and its own layers here, so shared controls use them without
- * knowing the phone layer. */
 export function installSystemControls(controls: SystemControls | null, cover: ControlCover): void {
   installed = controls ? { controls, cover } : null;
 }
 
-/** A room that moved, or whose ancestors' opacity changed, by more than this between two reads is in a transition. */
 const MOVED_PX = 0.25;
 const FADED_STEP = 0.005;
-/** Under this combined opacity a room is still fading in or out. */
 const OPAQUE = 0.995;
-/** Frames a room holds still before it stops being read every frame. */
 const STEADY_FRAMES = 4;
 const REST_READ_MS = 250;
-/** The device learns of a scrolling area a moment after the page draws it: only an area it still cannot follow after
- * this many misses, counted at most once per MISS_SPACING_MS, is given up on. */
 const MISSES_BEFORE_REFUSAL = 6;
 const MISS_SPACING_MS = 200;
 
@@ -90,7 +68,6 @@ function scrollingArea(el: HTMLElement): HTMLElement | null {
 
 const hexColours = new Map<string, string | undefined>();
 
-/** A css colour as #rrggbb, read in `el`'s place in the page so its custom properties resolve. */
 function hexColour(css: string, el: HTMLElement): string | undefined {
   const skin = document.documentElement.dataset.skin ?? "";
   const key = `${skin}|${css}`;
@@ -115,7 +92,7 @@ function hexColour(css: string, el: HTMLElement): string | undefined {
 
 let safeTopProbe: HTMLElement | null = null;
 
-/** Where the system's bar ends, in css px: the top safe area, which a custom property cannot be read back as. */
+/** A custom property cannot be read back as the top safe area. */
 function safeTop(): number {
   if (!safeTopProbe?.isConnected) {
     safeTopProbe = document.createElement("div");
@@ -157,12 +134,10 @@ function syncDomObserver(): void {
   }
 }
 
-/** Tells mounted system controls to track frame-by-frame while a view transition (such as a tab swap) runs. */
 export function wakeSystemControls(): void {
   for (const wake of waiters) wake();
 }
 
-/** Syncs every mounted system control immediately and resolves once their native placements commit (or `timeoutMs` passes). */
 export function flushSystemControls(timeoutMs = 150): Promise<void> {
   if (flushers.size === 0) return Promise.resolve();
   const pending = [...flushers].map((flush) => flush().catch(() => {}));
@@ -179,7 +154,6 @@ export function flushSystemControls(timeoutMs = 150): Promise<void> {
   });
 }
 
-/** Triggers a mounted native control's primary action (e.g. opening a pop-up button's menu from a row tap). */
 export async function triggerSystemControl(el: HTMLElement | null): Promise<boolean> {
   if (!el) return false;
   const run = triggers.get(el);
@@ -261,18 +235,12 @@ function placeOf(el: HTMLElement, lastHidden: boolean, cover: ControlCover): Con
 }
 
 interface RoomFollower {
-  /** Reads the room's place now. */
   poke(): void;
-  /** Reads it now and with every frame until it holds still. */
   wake(): void;
-  /** As `wake`, resolving once the device has drawn what was last sent. */
   flush(): Promise<void>;
   stop(): void;
 }
 
-/** Keeps the device's control `id` over `room`: sends the control and the room's place whenever either changes, with
- * every frame while the room moves or fades and a few times a second at rest. `onRefused` once the device cannot
- * follow the page's scrolling there. */
 function followRoom(
   { controls, cover }: Device,
   id: string,
@@ -303,7 +271,6 @@ function followRoom(
     syncing = true;
     let needNext = false;
     try {
-      // the room left the page while its owner stays (a sheet's content closed): the control goes with it
       if (!el) { if (sent) { sent = ""; controls.remove(id); } return; }
       if (controls.trigger) triggers.set(el, () => controls.trigger!(id));
       const prevHidden = hidden;
@@ -368,9 +335,6 @@ function followRoom(
   };
 }
 
-/** Draws the system's own control in the room `ref` leaves for it, and hears its changes. False where the device has
- * none, or cannot keep it in step with the page there: the caller draws its own control then. The room's place is read
- * again a few times a second, since nothing tells a page that something above the room grew. */
 export function useSystemControl(ref: RefObject<HTMLElement | null>, control: SystemControl | null, onChange: (value: number | boolean | string) => void): boolean {
   const device = control ? installed : null;
   const id = useId();

@@ -30,7 +30,6 @@ export interface CallView extends CallTarget {
   service?: LiveCallState["service"];
   presetName?: string;
   picksFrom?: VoiceListId;
-  /** A pick made during this call is heard from the next one on. */
   pickWaits?: true;
   phase: CallPhase;
   trouble?: CallTrouble;

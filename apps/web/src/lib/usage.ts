@@ -23,7 +23,6 @@ export function formatUsd(usd: number): string {
   return `$${usd.toFixed(2)}`;
 }
 
-/** Clamped to `input`: some providers report cache reads outside their input figure. */
 export function cachedInput(u: TokenUsage): number {
   return hasFiniteCost(u.cachedInput) ? Math.min(Math.max(0, u.cachedInput), u.input) : 0;
 }

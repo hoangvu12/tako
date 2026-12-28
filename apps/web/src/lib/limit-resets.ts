@@ -12,7 +12,6 @@ export function engineName(engine: string): string {
   return names.get(engine) ?? (engine.charAt(0).toUpperCase() + engine.slice(1));
 }
 
-// a server that sends an engine's id as its name ("opencodeGo") reads as the product's own name
 const KNOWN: Record<string, string> = { opencodeGo: "OpenCode Go", opencode: "OpenCode" };
 function displayName(engine: string, name: string | undefined): string {
   return KNOWN[engine] && (!name || name === engine) ? KNOWN[engine] : name || engine;
@@ -69,8 +68,6 @@ export function usageRow({ window, usedPercent, resetsAt }: LimitWindowUsage): U
   return { window, left: tone === "out" ? 0 : Math.max(0, 100 - Math.round(usedPercent)), resetsAt, tone };
 }
 
-/** One row per window the engine reported, or the deciding window alone from a server that sends no list. A blocked
- * engine's deciding window is at its limit until the engine's own reset, which a refusal can name apart from usage. */
 export function usageRows(limit: EngineLimit): UsageRow[] {
   const windows = limit.windows?.length ? limit.windows : reportsUsage(limit)
     ? [{ window: limit.window ?? "other", usedPercent: limit.usedPercent ?? 100, resetsAt: limit.resetsAt }] : [];

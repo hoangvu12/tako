@@ -16,7 +16,6 @@ export function usePlaceSwitchQuiet(): boolean {
   return switching || openedBySwitch();
 }
 
-/** Tests only. */
 export function forgetPlaceSwitch(): void {
   opened = undefined;
 }

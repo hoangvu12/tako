@@ -20,7 +20,6 @@ const scout: Bot = {
 const loading: AppState = { ...initialState, bots: [], selectedId: "" };
 const loaded: AppState = { ...initialState, bots: [scout], selectedId: "scout", hydrated: true };
 
-/** One render: run its effects in order, as React would after commit. */
 function render(state: AppState, dispatch: (action: Action) => void) {
   fixture.effects = [];
   useExternalChatLinks(state, dispatch);

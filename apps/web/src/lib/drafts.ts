@@ -9,7 +9,6 @@ const ATTACHMENTS_KEY = "tako-draft-attachments";
 const SEND_IDS_KEY = "tako-draft-send-ids";
 const CHANNEL_MODES_KEY = "tako-draft-channel-modes";
 const FAILED_SENDS_KEY = "tako-draft-failed-sends";
-// Outside React, so a late failure from an unmounted composer cannot overwrite a newer draft.
 const draftRevisions = new Map<string, number>();
 const replyDrafts = new Map<string, string>();
 type ChannelMode = "chat" | "goal";
@@ -28,11 +27,8 @@ export interface FailedComposerSend {
   replyToId?: string;
   threadId: string;
   channelMode?: "chat" | "goal";
-  /** Bot ids picked from the @ list. */
   mentions?: string[];
-  /** Chats, documents, artifacts and files picked from the @ list. */
   refs?: MessageRef[];
-  /** The files it carried, so Edit can hand them back to the composer. */
   attachments?: Attachment[];
 }
 type FailedComposerSendInput = Omit<FailedComposerSend, "id">;
@@ -50,7 +46,6 @@ let failedSendSequence = 0;
 type Values = Record<string, unknown>;
 type Store = Pick<SavedStorage, "getItem" | "setItem"> | undefined;
 
-// localStorage can be unavailable or reject writes (private browsing, a full quota); memory answers every read.
 const fallbackTextDrafts = new Map<string, string>();
 const fallbackAttachmentDrafts = new Map<string, Attachment[]>();
 const textDraftsByStore = new WeakMap<object, Map<string, string>>();
@@ -198,7 +193,6 @@ export function setDraftAttachments(store: Store, id: string, attachments: Attac
   }
 }
 
-// Blob URLs exist only for this document: persist only upload-complete attachments.
 function durableAttachments(attachments: readonly Attachment[]): Attachment[] {
   return attachments.flatMap((attachment): Attachment[] => {
     if (attachment.kind === "paste") return [attachment];
@@ -326,7 +320,6 @@ export function useReplyDraft<T extends { id: string }>(
   const restoreReply = useCallback((message: T, targetThreadId: string) => {
     const currentId = replyDraft(targetThreadId);
     if (currentId && currentId !== message.id) return;
-    // Persist before touching React state: this view may have unmounted mid-request.
     rememberReplyDraft(targetThreadId, message.id);
     if (threadId === targetThreadId) {
       setReplyState((current) =>
@@ -411,7 +404,6 @@ export function prependComposerDraft(id: string, text: string): void {
   });
 }
 
-/** Leads the draft with `text` once: asking again does not stack it. */
 export function leadComposerDraft(id: string, text: string): void {
   if (!getDraft(savedHereIfAllowed(), id).startsWith(text)) prependComposerDraft(id, text);
 }
@@ -540,16 +532,12 @@ export function recoverFailedComposerSend(sent: ComposerSendSnapshot): "restored
     attachments: sent.attachments,
     channelMode: sent.channelMode,
   });
-  // The response may have vanished after the server accepted it: the next Send reuses this identity.
   const retry = { sendId: sent.sendId, requestText: sent.requestText };
   restoredSends.set(sent.draftId, retry);
   setStoredSendId(savedHereIfAllowed(), sent.draftId, retry);
   return "restored";
 }
 
-/** Edit on a failed send: it leaves the list and its words and files go back in the composer, ahead of anything typed
- * since. Into an empty composer it goes whole, so Send without a change still reuses its identity. Returns the
- * composer's text. */
 export function editFailedComposerSend(id: string, failed: FailedComposerSend): string {
   forgetFailedComposerSend(id, failed.id);
   const store = savedHereIfAllowed();
@@ -586,7 +574,6 @@ export function useFailedComposerSends(id: string): FailedComposerSend[] {
   return sends;
 }
 
-/** A draft's channel mode, the same in every place that shows it: the composer's chip and the bot panel's switch. */
 export function useComposerChannelMode(id: string): [ChannelMode, (next: SetStateAction<ChannelMode>) => void] {
   const store = savedHereIfAllowed();
   const [mode, setMode] = useState(() => getDraftChannelMode(store, id));
@@ -647,7 +634,6 @@ export function useDraftAttachments(id: string, oldId?: string): [Attachment[], 
   const setAttachments = useCallback(
     (next: SetStateAction<Attachment[]>) => {
       if (typeof next !== "function") {
-        // Persist before rendering: this component may have unmounted while the request ran.
         setDraftAttachments(store, id, next);
         setAttachmentState(next);
         return;

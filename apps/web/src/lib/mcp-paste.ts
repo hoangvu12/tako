@@ -1,16 +1,13 @@
 import { importedMcpServerName, slugMcpName } from "../../../../packages/shared/mcp-name.ts";
 
-/** A value the paste could not give: a variable from the person's terminal, or a placeholder from the instructions. */
 export interface PastedGap {
   kind: "variable" | "placeholder";
-  /** What to ask for: CF_ID, YOUR_API_KEY. */
   names: string[];
-  /** The text around a single gap, so "Bearer $TOKEN" is saved as "Bearer " plus what they paste. */
   before: string;
   after: string;
 }
 
-/** A header or an environment variable. Security: its value is a secret and never goes into a message. */
+/** Security: its value is a secret and never goes into a message. */
 export interface PastedSecret {
   name: string;
   value: string;
@@ -55,11 +52,6 @@ const HEADER_PAIR = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+:/;
 const LAUNCHERS = new Set(["npx", "uvx", "bunx"]);
 const DLX = new Set(["pnpm", "yarn"]);
 
-/**
- * Reads what someone pasted to add an MCP server: a server's address, a `claude mcp add` or `claude mcp add-json`
- * command (several, one per line, are several servers), an `npx`/`uvx`/`docker run` command, or an `mcpServers` JSON
- * block. Null for blank text. `taken` are the names already in use, so a name made up from an address doesn't clash.
- */
 export function readMcpPaste(text: string, taken: readonly string[] = []): McpPaste | null {
   const trimmed = normalizeTypography(text).trim();
   if (!trimmed) return null;
@@ -74,12 +66,10 @@ export function readMcpPaste(text: string, taken: readonly string[] = []): McpPa
   }
 }
 
-/** Word processors and chat apps turn quotes and `--` into typographic ones. */
 function normalizeTypography(text: string): string {
   return text.replace(/[“”„]/g, "\"").replace(/[‘’]/g, "'").replace(/(^|\s)[–—](?=[a-z])/g, "$1--");
 }
 
-/** POSIX-shell words, split into commands at newlines, `;` and `&&`. Backslash-, backtick- and caret-newline continue a line. */
 export function shellCommands(text: string): string[][] {
   const commands: string[][] = [];
   let words: string[] = [];
@@ -152,7 +142,6 @@ function fromCommands(text: string): PastedMcpServer[] {
   });
 }
 
-/** `claude mcp add [options] <name> <commandOrUrl> [args...]`, with options anywhere before `--`, as Claude Code's parser takes them. */
 function fromClaudeAdd(args: string[]): PastedMcpServer {
   let transport: string | undefined;
   let clientId: string | undefined;
@@ -188,7 +177,6 @@ function fromClaudeAdd(args: string[]): PastedMcpServer {
   return { transport: "stdio", name: importedMcpServerName(name), command: target, args: run.args, env: run.env };
 }
 
-/** `claude mcp add-json [options] <name> <json>`: one server's entry. */
 function fromClaudeAddJson(args: string[]): PastedMcpServer {
   const positionals: string[] = [];
   for (let i = 0; i < args.length; i += 1) {
@@ -204,7 +192,6 @@ function fromClaudeAddJson(args: string[]): PastedMcpServer {
   return server;
 }
 
-/** A bare `npx …`, `uvx …`, `pnpm dlx …` or `docker run …` line, with any `KEY=value` before it. */
 function fromLauncher(words: string[]): PastedMcpServer {
   let at = 0;
   const env: PastedSecret[] = [];
@@ -263,8 +250,6 @@ function parseJson(text: string): unknown {
 
 const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
-/** `{"mcpServers": {...}}` (Claude Code, Cursor, Claude Desktop), `{"servers": {...}}` (VS Code), a bare `{name: entry}`
- * map, or one entry, with or without a `name`. */
 function fromJson(text: string): PastedMcpServer[] {
   const root = parseJson(text);
   if (!isRecord(root)) throw new PasteError("mcp.paste.notRecognized");
@@ -330,8 +315,6 @@ function secret(name: string, value: string): PastedSecret {
 const VARIABLE = /\$\{([^}]*)\}|\$\(([^)]*)\)|(?<![^\s=:/.,;?&@"'-])\$(?:env:)?([A-Z_][A-Z0-9_]*)(?![^\s=:/.,;?&@"'-])/g;
 const PLACEHOLDER = /<([^<>\s][^<>]{0,63})>|\b(YOUR[_-][A-Za-z0-9_-]+|your[_-][a-z0-9_-]+)\b/g;
 
-/** A shell variable (`$CF_ID`, `${CF_ID}`, `$(…)`), a config variable (`${env:X}`, `${input:x}`), or a placeholder
- * (`<api-key>`, `YOUR_API_KEY`): nothing that could be a real value. */
 export function gapIn(value: string): PastedGap | undefined {
   const found: Array<{ start: number; end: number; name: string; kind: PastedGap["kind"] }> = [];
   for (const match of value.matchAll(VARIABLE)) {
@@ -351,7 +334,6 @@ export function gapIn(value: string): PastedGap | undefined {
 
 const GENERIC_LABELS = new Set(["www", "mcp", "api", "server", "servers", "app", "remote", "sse", "gateway", "co", "com", "org", "net", "ac", "gov"]);
 
-/** A name from an address: mcp.acme.example is "acme". */
 function hostName(url: string): string {
   let host: string;
   try { host = new URL(url).hostname; } catch { return ""; }
@@ -361,7 +343,6 @@ function hostName(url: string): string {
   return importedMcpServerName(labels.filter((label) => !GENERIC_LABELS.has(label)).at(-1) ?? labels.at(-1) ?? "server");
 }
 
-/** A name from a package or image: @modelcontextprotocol/server-github is "github", mcp-server-fetch is "fetch". */
 function packageName(spec: string): string {
   const parts = spec.replace(/(?!^)@[^/@]*$/, "").split("/");
   const base = parts.at(-1) ?? spec;
@@ -370,7 +351,6 @@ function packageName(spec: string): string {
   return importedMcpServerName(GENERIC_LABELS.has(stem) && scope ? scope : stem || base) || "server";
 }
 
-/** A taken name gets -2, -3…, so adding never overwrites a server already there. */
 function uniqueNames(servers: PastedMcpServer[], taken: readonly string[]): PastedMcpServer[] {
   const used = new Set(taken);
   return servers.map((server) => {

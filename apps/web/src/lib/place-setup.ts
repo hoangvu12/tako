@@ -6,8 +6,8 @@ const CODE = /^([A-Z0-9]{4})-?([A-Z0-9]{4})-?([A-Z0-9]{4})$/;
 
 function serverOrigin(typed: string): URL | null {
   let url: URL;
-  // a bare loopback address is an SSH tunnel, which speaks plain http
-  const scheme = /^(?:localhost|127\.0\.0\.1|\[::1\])(?:[:/]|$)/i.test(typed) ? "http" : "https";
+  const isSshTunnel = /^(?:localhost|127\.0\.0\.1|\[::1\])(?:[:/]|$)/i.test(typed);
+  const scheme = isSshTunnel ? "http" : "https";
   try { url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(typed) ? typed : `${scheme}://${typed}`); } catch { return null; }
   const loopback = LOOPBACK.has(url.hostname);
   if (url.username || url.password || url.search || !(url.protocol === "https:" || (url.protocol === "http:" && loopback))) return null;

@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-// One connection path for every in-app desktop: the panel's live desktop and the full-page viewer.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const paint = vi.hoisted(() => ({ opaque: true }));
@@ -78,7 +77,6 @@ describe("connecting to a desktop", () => {
   it("opens a VPS's tunnel for this conversation first", async () => {
     await connectDesktop(document.createElement("div"), "vps/scout", { threadId: "thread", signal: new AbortController().signal, events: events() });
     expect(asked).toEqual(["POST /api/bots/scout/computer/join?viewer=proxy&threadId=thread", "GET /api/desktop-viewer/vps/scout?threadId=thread"]);
-    // the server answers the desktop's handshake for a VPS viewer
     expect(clients[0]!.url).toBe(`ws://${location.host}/api/desktop-viewer/vps/scout/websockify?threadId=thread&rfb=server`);
   });
 
@@ -160,7 +158,6 @@ describe("connecting to a desktop", () => {
   });
 
   it("never draws the desktop's own pointer, so the person keeps theirs over the picture", async () => {
-    // noVNC 1.7's own cursor, as RFB keeps it until it attaches on the next tick
     const { default: Cursor } = await import("../../../../node_modules/@novnc/novnc/core/util/cursor.js" as string);
     const cursor = new Cursor();
     hideDesktopPointer({ _cursor: cursor } as never);
@@ -189,7 +186,7 @@ describe("connecting to a desktop", () => {
     expect(isPasteShortcut(key({ metaKey: true, key: "c", code: "KeyC" }), true)).toBe(false);
   });
 
-  // what noVNC 1.7 tracks: Cmd on a Mac is held on the guest as Alt
+  // noVNC 1.7 holds Cmd on a Mac as Alt on the guest
   const guest = (viewOnly = false) => {
     const sent: Array<[number, string, boolean]> = [];
     const pasted: string[] = [];

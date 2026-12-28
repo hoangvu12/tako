@@ -52,7 +52,6 @@ export function presetGroups(presets: readonly BotPreset[]): PresetGroup[] {
   return groups;
 }
 
-/** Never a model, computer, folder, approval level or connected apps: the draft keeps its own. */
 export function presetDraftPatch(preset: BotPreset): Partial<BotDefaultsProfile> {
   const patch: Partial<BotDefaultsProfile> = {
     name: preset.bot.name ?? preset.name,

@@ -18,11 +18,9 @@ export interface PreviewStreamControl {
     readonly message: string;
     readonly defaultValue: string;
   };
-  /** The person watching holds the browser, from this view or another of theirs: they may hand it back from here. */
   readonly owned?: boolean;
 }
 
-/** Client-to-server messages. Coordinates are page CSS px. */
 export type PreviewStreamInput =
   | { readonly type: "dialog"; readonly accept: boolean; readonly promptText?: string }
   | {
@@ -31,7 +29,7 @@ export type PreviewStreamInput =
       readonly x: number;
       readonly y: number;
       readonly button: PreviewStreamMouseButton;
-      /** Pressed buttons: left 1, right 2, middle 4. */
+      /** Chrome DevTools Protocol bitmask: left 1, right 2, middle 4. */
       readonly buttons: number;
       readonly clickCount: number;
       readonly modifiers: number;
@@ -49,9 +47,8 @@ export type PreviewStreamInput =
       readonly action: "down" | "up";
       readonly key: string;
       readonly code: string;
-      /** Windows virtual key code (DOM `keyCode`); Enter, Backspace, and arrows need it. */
+      /** Windows virtual key code, which the Chrome DevTools Protocol needs for Enter, Backspace and arrows. */
       readonly keyCode?: number;
-      /** Only for printable keys without Ctrl or Meta. */
       readonly text?: string;
       readonly modifiers: number;
     }
@@ -65,7 +62,7 @@ export type PreviewStreamInput =
   | { readonly type: "tabNew"; readonly url?: string }
   | { readonly type: "tabClose"; readonly tabId: string };
 
-/** CDP modifier bitmask: Alt 1, Ctrl 2, Meta 4, Shift 8. */
+/** Chrome DevTools Protocol bitmask: Alt 1, Ctrl 2, Meta 4, Shift 8. */
 export const previewStreamModifiers = (event: {
   readonly altKey: boolean;
   readonly ctrlKey: boolean;
@@ -81,12 +78,9 @@ export interface PreviewStreamEvents {
   readonly onFrame: (frame: ArrayBuffer) => void;
   readonly onViewport: (viewport: PreviewStreamViewport) => void;
   readonly onControl?: (control: PreviewStreamControl) => void;
-  /** Text the page just copied or cut while this viewer had control. */
   readonly onClipboard?: (text: string) => void;
   readonly onMessage?: (message: Readonly<Record<string, unknown>>) => void;
-  /** Input sent while disconnected is dropped. */
   readonly onConnectedChange: (connected: boolean) => void;
-  /** The browser this view showed is gone. The client has stopped. `refusal`: the server's own sentence when it won't open this view, so asking again is no use. */
   readonly onGone?: (refusal?: string) => void;
 }
 
@@ -95,7 +89,6 @@ export interface PreviewFramePainter {
   readonly stop: () => void;
 }
 
-/** One decode at a time, keeping only the latest waiting frame for slow viewers. */
 export function createPreviewFramePainter(
   canvas: HTMLCanvasElement,
   onPainted?: () => void,
@@ -120,7 +113,6 @@ export function createPreviewFramePainter(
         onPainted?.();
         bitmap.close();
       })
-      // A frame that fails to decode is skipped; the next one repaints.
       .catch(() => undefined)
       .finally(() => {
         decoding = false;

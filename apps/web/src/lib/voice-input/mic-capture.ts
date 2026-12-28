@@ -1,5 +1,3 @@
-// The page's own microphone, for services the page streams to and for the waveform where the recognizer cannot say how
-// loud the voice is. 16 kHz mono, small frames so the waveform keeps up with the voice.
 export const MIC_SAMPLE_RATE = 16_000;
 const FRAME_SAMPLES = 512;
 
@@ -54,7 +52,6 @@ export async function openMic(onFrame: (frame: Float32Array) => void): Promise<M
   }
 }
 
-/** 16-bit little-endian PCM, what the services take. */
 export function toPcm16(frame: Float32Array): Int16Array {
   const out = new Int16Array(frame.length);
   for (let i = 0; i < frame.length; i += 1) {

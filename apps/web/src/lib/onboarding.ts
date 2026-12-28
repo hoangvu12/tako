@@ -51,11 +51,8 @@ export function completionPatch(now: Date = new Date()): { onboarding: { complet
   return { onboarding: { completedAt: now.toISOString(), version: WELCOME_VERSION } };
 }
 
-/** Kept by an install whose first run ended by meeting its Chief of Staff: its first conversation stays quiet (no
- * corner notices until a reply, no spotlights). */
 export const MET_CHIEF_HINT = "met-chief-v1";
 
-/** The first run's record: done, and marked as the one that met the Chief (MET_CHIEF_HINT). */
 export function firstRunPatch(
   record: OnboardingStatus | undefined,
   now: Date = new Date(),
@@ -80,10 +77,8 @@ export function hintSeenPatch(
 export const BEAT_ORDER = ["welcome", "ai", "voice"] as const;
 export type BeatId = (typeof BEAT_ORDER)[number];
 
-/** Screens earlier first runs had, which a saved run may still be on: each comes after the hello, so it resumes on the AI. */
 const RETIRED_BEATS = ["account", "checkout", "bring", "making", "place", "phone", "permissions", "skills"] as const;
 
-/** A saved screen as this first run knows it: a retired one becomes the AI choice; anything else is no screen. */
 export function knownBeat(saved: unknown): BeatId | undefined {
   if (BEAT_ORDER.includes(saved as BeatId)) return saved as BeatId;
   return RETIRED_BEATS.includes(saved as (typeof RETIRED_BEATS)[number]) ? "ai" : undefined;
@@ -110,15 +105,11 @@ export function welcomeOnScreen(): boolean {
 export function useWelcomeOnScreen(): boolean {
   return useSyncExternalStore((listener) => { welcomeListeners.add(listener); return () => welcomeListeners.delete(listener); }, welcomeOnScreen, () => false);
 }
-/** Props for the app behind the welcome: inert while it shows, so focus and screen readers stay in the welcome. */
 export function useBehindWelcome(): { inert?: true; "aria-hidden"?: true } {
   return useWelcomeOnScreen() ? { inert: true, "aria-hidden": true } : {};
 }
 
 const WELCOME_FINISHED_KEY = "tako.onboarding.welcomeFinished";
-/** The first-run welcome ended in this app session (never a replay): the full-screen Cloud Pro popup waits for a later
- * launch rather than following it. Kept for the window's session, so a reload counts as the same launch. */
-// Where browser storage is blocked, this page's memory stands in for it.
 let welcomeFinishedRemembered = false;
 export function markWelcomeFinished(): void {
   try {
@@ -141,16 +132,12 @@ interface AiChoice {
   snapshot?: { freeFallback?: boolean };
 }
 
-/** The one way the welcome recommends to connect an AI, in the new-bot default's own order (packages/shared/ai-ranking.ts: a Claude
- * account first, then a ChatGPT plan), and every other way. */
 export function aiChoices<Instance extends AiChoice>(instances: readonly Instance[]): { recommended?: Instance; others: Instance[] } {
   const plan = (instance: Instance) => instance.access !== "api" && instance.access !== "custom";
   const recommended = rankAis(instances.filter(plan))[0] ?? instances[0];
   return { recommended, others: instances.filter((instance) => instance !== recommended) };
 }
 
-/** The AI the welcome's Connect an AI step stands on: the best ready AI (the same ranking) that isn't OpenCode's free
- * backup, passing over one whose test message got no answer. An AI not tested yet is `testing`; none ready is null. */
 export function welcomeAi<Instance extends RankableAi>(
   instances: readonly Instance[],
   ready: (instance: Instance) => boolean,
@@ -165,7 +152,6 @@ export function welcomeAi<Instance extends RankableAi>(
   return silent ? { instance: silent, state: "failed" } : null;
 }
 
-/** It answered its test, or has no way to be tested and is trusted as before. */
 export function aiWorks(found: { state: AiTestState } | null): boolean {
   return found?.state === "passed" || found?.state === "untestable";
 }
@@ -176,8 +162,6 @@ interface SignInStep {
   install?: { server?: unknown; managed?: unknown };
 }
 
-/** Whether the welcome's plain sign-in line fits this setup: a sign-in on the provider's own website, or a setup the app
- * does by itself before one. A step finished in Terminal keeps the setup's own instructions. */
 export function plainSignIn(instance: SignInStep): boolean {
   return instance.snapshot.state === "available" && instance.snapshot.authenticated === false
     ? Boolean(instance.authentication)

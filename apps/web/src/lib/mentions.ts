@@ -49,7 +49,6 @@ export function mentionRanges(text: string, peers: readonly MentionPeer[], perso
     }
     const length = peer?.name.length;
     if (length === undefined) continue;
-    // Only palette names reach the data-bot-color attribute.
     const bot = peer && isMentionBot(peer) ? peer : undefined;
     ranges.push({ start: at, end: at + length + 1, ...(bot ? { bot } : {}) });
     at += length;

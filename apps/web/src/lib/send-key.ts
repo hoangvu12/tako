@@ -6,7 +6,6 @@ import { savedHereIfAllowed } from "@/lib/saved";
 
 export const SEND_KEY_KEY = "tako-send-key";
 
-/** The Enter-adds-a-line modes are for input methods that confirm a conversion with Enter (Japanese). */
 export const SEND_KEYS = ["enter", "shift-enter", "mod-enter"] as const;
 export type SendKey = (typeof SEND_KEYS)[number];
 
@@ -18,7 +17,7 @@ export function parseSendKey(value: string | null | undefined, fallback: SendKey
   return SEND_KEYS.find((mode) => mode === value) ?? fallback;
 }
 
-/** isComposing, or keyCode 229: WebKit delivers the confirming Enter after compositionend. */
+/** WebKit delivers the Enter that confirms a conversion after compositionend, with keyCode 229. */
 export function imeComposing(event: Pick<KeyboardEvent, "isComposing" | "keyCode">): boolean {
   return event.isComposing || event.keyCode === 229;
 }

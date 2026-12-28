@@ -13,16 +13,14 @@ export function reusableConnectionUrl(page: PendingAuthorization | null | undefi
 
 export const opensPagesExternally = () => Boolean(window.takoDesktop);
 
-/** Reserve the tab during the click, before an authorization request consumes the browser's user activation. */
+/** A browser opens a tab only during the click, before a request consumes its user activation. */
 export function reserveConnectionPage() {
   const openExternal = externalOpener();
-  // a workspace page in the desktop app has no openExternal, and its window.open always comes back null because the
-  // app hands the link to the system browser (no popup blocker there), so it opens the real link, never a blank
-  const handsOff = !openExternal && opensPagesExternally();
+  const appOpensLinks = !openExternal && opensPagesExternally();
   let page: Window | null = null;
   let navigated = false;
   let cancelled = false;
-  if (!openExternal && !handsOff) {
+  if (!openExternal && !appOpensLinks) {
     try {
       page = window.open("", "_blank");
       if (page) page.opener = null;
@@ -38,7 +36,7 @@ export function reserveConnectionPage() {
         await openExternal(url);
         return !cancelled;
       }
-      if (handsOff) {
+      if (appOpensLinks) {
         window.open(url, "_blank", "noopener,noreferrer");
         return true;
       }

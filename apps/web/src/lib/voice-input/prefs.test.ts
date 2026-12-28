@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-// a page's storage: one per origin, so a new port, a place's page or a wiped web view starts empty
 function pageStorage(seed: Record<string, string> = {}): Storage {
   const items = new Map(Object.entries(seed));
   return {

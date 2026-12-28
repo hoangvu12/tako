@@ -7,8 +7,6 @@ const SHOWN_KEPT = 100;
 
 export type SystemIdle = { idleSeconds: number; locked: boolean } | null;
 
-/** At this computer: input within the minute (the system's, or in a browser the page's own) and not locked, so a
- * window left in front of a sleeping display is not; and the window has focus, or a banner would reach them. */
 export function personHere(focused: boolean, idle: SystemIdle, permission: string | null, pageIdleMs: number): boolean {
   const recent = idle !== null ? !idle.locked && idle.idleSeconds * 1000 < DESKTOP_HERE_IDLE_MS : pageIdleMs < DESKTOP_HERE_IDLE_MS;
   return recent && (focused || (idle !== null && permission === "granted"));
@@ -18,7 +16,6 @@ export interface DesktopPresenceDeps {
   focused(): boolean;
   idle?: () => Promise<SystemIdle>;
   permission(): string | null;
-  /** since the last pointer or key input in this page */
   pageIdleMs?: () => number;
   send(report: DesktopPresenceReport, keepalive: boolean): Promise<{ status: number; person?: string }>;
   client?: string;
@@ -27,7 +24,6 @@ export interface DesktopPresenceDeps {
 export interface DesktopPresence {
   check(): Promise<void>;
   shown(id: string): void;
-  /** this person's phone app for a notify frame's `phones` */
   phone(phones: Readonly<Record<string, NotifyPhoneState>> | undefined): NotifyPhoneState | undefined;
   leave(): void;
   stop(): void;
@@ -77,13 +73,10 @@ export function createDesktopPresence(deps: DesktopPresenceDeps): DesktopPresenc
 
 let active: DesktopPresence | null = null;
 
-/** A notification reached the person on this computer: a banner went up, or the app had focus as it came. Nothing on
- * the phone app, which never starts presence. */
 export function reportShown(id: string): void {
   active?.shown(id);
 }
 
-/** This computer's person's phone app in a notify frame's `phones`; unknown until the server said whose this desktop is. */
 export function ownPhone(phones: Readonly<Record<string, NotifyPhoneState>> | undefined): NotifyPhoneState | undefined {
   return active?.phone(phones);
 }
@@ -100,7 +93,6 @@ function sendReport(report: DesktopPresenceReport, keepalive: boolean): Promise<
   });
 }
 
-/** Tells the server, for as long as this page is open, whether the person is at this computer. */
 export function startDesktopPresence(): () => void {
   const bridge = window.takoDesktop?.desktopNotifications?.presence;
   let inputAt = Date.now();

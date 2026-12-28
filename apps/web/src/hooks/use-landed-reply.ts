@@ -5,7 +5,6 @@ import { useReached } from "./use-reached";
 const MAX_SEEN = 200;
 const seen = new Map<string, { id: string | null; at: number }>();
 
-/** Tests only. */
 export function resetLandedReplies(): void {
   seen.clear();
 }

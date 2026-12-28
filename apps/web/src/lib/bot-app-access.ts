@@ -8,7 +8,6 @@ interface AccessBot {
   connectorTools?: Record<string, ConnectorToolGrant>;
 }
 
-/** A tool list without the app gives the bot none of its tools, whatever its scope. */
 function toolsLeaveOut(bot: AccessBot, slug: string): boolean {
   return isConnectorToolsRecordShape(bot.connectorTools) && !Object.hasOwn(bot.connectorTools, slug);
 }

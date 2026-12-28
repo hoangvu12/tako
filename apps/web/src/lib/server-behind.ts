@@ -1,5 +1,3 @@
-// The one quiet line a place's page shows in the desktop app when that place's server is older than the app: the page
-// already hides what the server cannot answer, and this says why, once per server and app version.
 import { useState } from "react";
 
 import { localDesktopPage } from "@/components/organisms/onboarding/WelcomeGate";
@@ -15,7 +13,6 @@ export interface ServerBehindHint { text: string; action?: { label: string; onCl
 
 const seenKey = () => `tako-server-behind:${location.origin}:${appVersion()}` as const;
 
-/** What the hint says for a server whose update check answered `check` (null: it did not); null for no hint at all. */
 export function serverBehindHint(check: ServerUpdateCheck | null, copy: (text: string) => void): Omit<ServerBehindHint, "seen"> | null {
   if (check?.install === "desktop") return null;
   const command = check?.command?.trim();

@@ -3,7 +3,6 @@ import { savedHere, savedInWindow } from "@/lib/saved";
 
 export const WHATS_NEW_NOTICE = "whats-new-2026-11";
 export const ROUTINE_SLEEP_NOTICE = "routine-sleep-v1";
-/** The Move from Grok Bot popup: each person sees it once, first of all, after their welcome. */
 export const GROK_MOVE_NOTICE = "grok-move-2026-11";
 export const BRING_NOTICE = "bring-tools-v1";
 
@@ -28,7 +27,6 @@ export function nextNotice(facts: NoticeFacts, launch: NoticeId | null = null): 
 }
 
 const LAUNCH_KEY = "tako.launch.notice";
-// Where browser storage is blocked, this page's memory stands in for it, so a claim still holds for the page.
 let launchMemory: NoticeId | null = null;
 const isNotice = (id: unknown): id is NoticeId => (NOTICES as readonly unknown[]).includes(id);
 

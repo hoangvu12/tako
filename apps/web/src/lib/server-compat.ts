@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import { levelHas, SERVER_API_LEVEL, serverApiLevel, type ServerFeature } from "../../../../packages/shared/server-api";
 
 export interface ServerCompat {
-  /** `capabilities.api`, or null for a server that did not say. */
   level: number | null;
   version: string | null;
 }
@@ -35,7 +34,6 @@ export async function serverHas(feature: ServerFeature, fetchImpl: typeof fetch 
   return levelHas(level, feature) !== false;
 }
 
-/** `read`, when the server can answer it: null when it cannot. */
 export async function whenServerHas<T>(feature: ServerFeature, read: () => Promise<T>): Promise<T | null> {
   return (await serverHas(feature)) ? read() : null;
 }
@@ -55,7 +53,6 @@ export function useServerCompat(): ServerCompat {
   return compat;
 }
 
-/** Tests only. */
 export function resetServerCompat(): void {
   reading = null;
   described = null;

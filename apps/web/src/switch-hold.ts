@@ -17,4 +17,4 @@ function hold() {
   document.body.append(cover);
 }
 
-try { hold(); } catch { /* the boot cover still shows once the app loads */ }
+try { hold(); } catch {}

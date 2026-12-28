@@ -12,7 +12,7 @@ export function collectWorkspaceClientState(storage: Pick<SavedStorage, "getItem
   return result;
 }
 
-/** Replace only allowlisted keys; authentication and unrelated app state survive. */
+/** Security: replaces only allowlisted keys, so authentication survives. */
 export function applyWorkspaceClientState(value: unknown, storage: Pick<SavedStorage, "getItem" | "setItem" | "removeItem"> = savedHere()): void {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid backup browser state");
   const values = value as Record<string, unknown>;

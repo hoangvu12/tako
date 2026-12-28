@@ -166,7 +166,7 @@ export function parseBotRefUrl(value: string): { botId: string } | null {
   return link && ![...link.query.keys()].length ? { botId: link.id } : null;
 }
 
-/** Even a link that fails strict parsing must never reach the shell as an external link. */
+/** Security: even a link that fails strict parsing never reaches the shell as an external link. */
 export function looksLikeThreadRefUrl(value: string): boolean {
   return value.trim().toLowerCase().startsWith(THREAD_URL_PREFIX);
 }
@@ -181,7 +181,7 @@ export function resolveThreadRefAddress(
   const pinned = address.botId ? candidates.filter((thread) => thread.botId === address.botId) : [];
   if (pinned.length === 1) return { ...pinned[0], title: pinned[0].title.trim(), ambiguous: false };
   if (pinned.length > 1) return pick(pinned, currentBotId);
-  // A pinned owner missing from the visible threads is a dead reference; never fall through to another bot's thread.
+  // Security: an owner missing from the visible threads is a dead reference, never another bot's thread
   if (address.botId) return null;
   return pick(candidates, currentBotId);
 }
@@ -203,7 +203,6 @@ interface MarkdownLinkSpan {
 const MARKDOWN_LINK_LABEL = /\[((?:\\.|[^\\\]])*)\]\(/y;
 const INLINE_LINK_SPACE = " \t\n\r";
 
-/** The CommonMark inline-link tail after "[label](", or null when no complete link closes here. */
 function inlineLinkTail(rest: string, from: number): { tail: number; destination: string } | null {
   let at = from;
   while (at < rest.length && INLINE_LINK_SPACE.includes(rest.charAt(at))) at += 1;

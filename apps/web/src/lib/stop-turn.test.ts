@@ -41,7 +41,6 @@ describe("Stop", () => {
     runtimeFrameAction(frame("turn.started", "turn-1"));
     const action = { type: "interrupt", botId: "bot-1", threadId: "thread-1" } as const;
     sendStop(api, action, vi.fn());
-    // The stopped turn ends and the queued message starts before the second click lands.
     runtimeFrameAction(frame("turn.completed", "turn-1"));
     runtimeFrameAction(frame("turn.started", "turn-2"));
     vi.advanceTimersByTime(STOP_REPEAT_MS - 1);
@@ -64,7 +63,6 @@ describe("Stop", () => {
   it("forgets a turn the server says is already over, so a missed frame never blocks the next Stop", async () => {
     const api = vi.fn().mockResolvedValueOnce({ ok: true, outcome: "already-stopped" }).mockResolvedValue({ ok: true });
     const action = { type: "interrupt", botId: "bot-1", threadId: "thread-1" } as const;
-    // This client never saw turn-1 end or turn-2 start (a dropped connection).
     runtimeFrameAction(frame("turn.started", "turn-1"));
     sendStop(api, action, vi.fn());
     await vi.waitFor(() => expect(api).toHaveBeenCalledTimes(1));

@@ -120,7 +120,6 @@ function openEar(peer: RTCPeerConnection) {
 const endOnServer = (callId: string) => api("/api/voice/call/end", { method: "POST", body: JSON.stringify({ callId }) }).catch(() => undefined);
 
 export const openDirectSound: OpenSound = async (host, started) => {
-  // A new connection cannot join the service's earlier session.
   if ("call" in started) await endOnServer(started.call.callId);
   const talk = new DirectTalk(host);
   const peer = new RTCPeerConnection();

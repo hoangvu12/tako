@@ -54,7 +54,7 @@ export function numericColumns(count: number, rows: readonly (readonly string[])
   });
 }
 
-/** Saves a table as a .csv named after it, with a byte order mark so Excel reads it as UTF-8. */
+/** Excel reads a .csv as UTF-8 only with a byte order mark. */
 export function downloadTableCsv(name: string, csv: string): void {
   const file = new File(["﻿", csv], `${name.replace(/\.(csv|tsv)$/i, "").replace(/[\\/:*?"<>|]/g, "_").slice(0, 150) || "table"}.csv`, { type: "text/csv;charset=utf-8" });
   const phone = phoneBridge();
@@ -88,7 +88,7 @@ export function tableRowOrder(rows: readonly (readonly string[])[], query: strin
   return order;
 }
 
-/** A cell a spreadsheet would read as a formula; a plain number such as -12.50 is a number, not a formula. */
+/** Security: a spreadsheet runs a cell that reads as a formula. */
 const FORMULA = /^(?![+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$)[=+\-@\t\r]/i;
 
 export function tableCsv(headers: readonly string[], rows: readonly (readonly string[])[]): string {

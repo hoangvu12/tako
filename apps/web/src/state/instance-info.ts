@@ -7,7 +7,6 @@ export interface InstanceInfo {
   instanceId: string;
   driverKind: string;
   displayName: string;
-  /** The provider a saved API key connection belongs to (minimax, groq...), named by the server. */
   providerId?: string;
   icon?: import("../../../../packages/shared/provider-icon").ProviderIcon;
   snapshot: {
@@ -15,7 +14,6 @@ export interface InstanceInfo {
     reason?: string;
     authenticated?: boolean;
     chatgptPlan?: boolean;
-    /** Ready only through OpenCode's free no-login models: a backup, never "an AI already works". */
     freeFallback?: boolean;
     authenticationUnavailableReason?: string;
     account?: { email?: string; organization?: string; method?: "login" | "api-key" };
@@ -24,9 +22,7 @@ export interface InstanceInfo {
     billing?: "metered" | "subscription";
     warning?: { title: string; message: string };
   };
-  /** What one tiny test message through this AI showed, for its current sign-in; absent until one is sent. */
   aiTest?: import("../../../../packages/shared/ai-ranking").AiTestState;
-  /** Why it didn't answer, in plain words, when it said (signed out, a used-up limit…). */
   aiTestError?: string;
   models: { default: string; options: Array<{ id: string; label: string; custom?: boolean; loaded?: boolean; provider?: string; variants?: ModelVariantOption[]; effortLevels?: readonly EffortLevel[]; orgBlocked?: true; fastMode?: true; fastModeCost?: "usage-credits" | "plan-faster" }> };
   quickCheckModel?: string;
@@ -38,7 +34,6 @@ export interface InstanceInfo {
     browserMcp?: boolean;
     images?: boolean;
     effortLevels?: readonly EffortLevel[];
-    /** only a model listing its own `effortLevels` takes a level */
     effortByModel?: boolean;
     modelVariants?: boolean;
     queueing?: boolean;
@@ -56,11 +51,8 @@ export interface InstanceInfo {
   cliCandidates?: string[];
   claudeAccount?: { configDir: string; signInCommand: string; signInShell: "powershell" | "sh"; isDefault: boolean };
   freeUpSpace?: boolean; replyWaitMinutes?: number; modelsUnconfirmed?: true;
-  /** Why its model list didn't load, while it lists none: it still shows in the pickers with that reason. */
   modelsProblem?: ModelsProblem;
   addedConnection?: { key: "saved" | "none" };
-  /** Found on this computer, never chosen: listed, never used on its own until the person says so. */
   found?: true;
-  /** Its saved driver is one this build doesn't have (a typo, or a config from another version): kept, never usable here. */
   unknownDriver?: true;
 }

@@ -74,7 +74,7 @@ export function formatTranscriptMarkdown(options: ExportTranscriptOptions): stri
       messageLines.push(text);
     }
 
-    // Export display names, never private storage paths or actionable image URLs.
+    // Security: what the person attached goes by its display name, never its private storage path
     for (const attachment of [...(userContent?.images ?? []), ...(userContent?.files ?? [])]) {
       messageLines.push(`📎 _Attachment:_ ${inlineCode(attachment.name)}`);
     }

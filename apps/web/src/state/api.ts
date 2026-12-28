@@ -29,10 +29,6 @@ function plainOrRaw(raw: string): { message: string; detail?: string } {
 type ApiInit = RequestInit & { timeoutMs?: number; background?: boolean };
 const heldReads = new Map<string, Promise<unknown>>();
 
-/** `background`: a poll nobody asked for just now. It never wakes a Cloud home that went to sleep (it is refused here
- * instead, apps/web/src/lib/cloud-power.ts) and the home doesn't count it as someone using it. Anything else wakes it. While the
- * page is hidden (a background tab, a minimized window) a background request waits until it shows again, so a page out of
- * sight never reaches a Cloud home on its own: a Cloud home asleep is woken by any request that reaches it. */
 export async function api<T = any>(path: string, init?: ApiInit): Promise<T> {
   const { timeoutMs, signal, background, headers, ...rest } = init ?? {};
   if (background && pageHidden()) return heldUntilShown<T>(path, init!);
@@ -86,8 +82,6 @@ function heldUntilShown<T>(path: string, init: ApiInit): Promise<T> {
   return sent;
 }
 
-/** A 200 that isn't the snapshot: `api` turns a non-JSON answer into `{}`, and the reducer can't take a missing list. The part
- * fails instead, which keeps what's on screen. */
 export function snapshotArrays<T>(answer: T, ...keys: (keyof T)[]): T {
   for (const key of keys) if (!Array.isArray(answer[key])) throw new Error(`Invalid snapshot: ${String(key)} is not a list`);
   return answer;

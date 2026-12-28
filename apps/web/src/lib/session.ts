@@ -24,7 +24,6 @@ export function profileForSession(profile: SessionProfile | undefined, sessionSt
 
 let inflight: { fetchImpl: typeof fetch; read: Promise<SessionState> } | null = null;
 
-/** Reads the session. Calls made while one read is on its way share its answer: launch asks from a dozen places at once. */
 export function readSessionState(fetchImpl: typeof fetch = fetch): Promise<SessionState> {
   if (inflight?.fetchImpl === fetchImpl) return inflight.read;
   const read = fetchSessionState(fetchImpl).finally(() => {
@@ -77,14 +76,12 @@ export function takePairingCodeFromLocation(): string | null {
   try { return decodeURIComponent(m[1]); } catch { return m[1]; }
 }
 
-/** Never trusted on its own; the one-time code still goes to the address itself. */
 export function defaultDeviceLabel(userAgent: string = navigator.userAgent): string {
   const browser = /Edg\//.test(userAgent) ? "Edge" : /OPR\//.test(userAgent) ? "Opera" : /Chrome\//.test(userAgent) ? "Chrome" : /Firefox\//.test(userAgent) ? "Firefox" : /Safari\//.test(userAgent) ? "Safari" : "browser";
   const os = /iPhone/.test(userAgent) ? "iPhone" : /iPad/.test(userAgent) ? "iPad" : /Android/.test(userAgent) ? "Android" : /Mac OS X/.test(userAgent) ? "Mac" : /Windows/.test(userAgent) ? "Windows" : /Linux/.test(userAgent) ? "Linux" : "";
   return os ? `${browser} on ${os}` : browser;
 }
 
-/** A retry with the same id returns the same session, and nobody who merely shares this address can guess it. */
 export function newAttemptId(): string {
   return typeof crypto?.randomUUID === "function" ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 14)}`;
 }

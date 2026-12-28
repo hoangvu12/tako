@@ -1,6 +1,3 @@
-// Inert voice-latency recorder. Every exported function is a no-op unless the
-// measurement harness installed a sink array at `window.__takoVoiceProbe`, with
-// the probe off, the speak path runs exactly as it did before the probe existed.
 import type { RuntimeEvent, ThreadId } from "../../../../packages/shared/runtime-events";
 import type { VoiceProbeSample } from "../../../../packages/shared/voice-latency-probe";
 
@@ -24,9 +21,6 @@ const sampleFor = (probe: VoiceProbeSample[], messageId: string): VoiceProbeSamp
   return created;
 };
 
-/** t0 candidates for each thread's next completed message: the first
- * assistant_text delta of that thread's turn. `turn.started` clears only its
- * own thread's entry, matching how turns own replies. */
 const pendingFirstDeltaAt = new Map<ThreadId, number>();
 
 export function recordRuntimeEvent(event: RuntimeEvent): void {

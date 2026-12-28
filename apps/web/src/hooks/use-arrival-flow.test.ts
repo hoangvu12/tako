@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { FOLLOW, OWN_ENTRANCE, PHONE_SEND_FLOW, ROW_ENTER_EASE, ROW_ENTER_MS, ROW_RISE_PX, sendFlow, springTiming, useArrivalFlow } from "./use-arrival-flow";
 
-// happy-dom has no layout: each element reports the offsets the test gives it, and animations are recorded
 type Recorded = { el: Element; keyframes: Keyframe[]; options: KeyframeAnimationOptions };
 let recorded: Recorded[] = [];
 let finishers: (() => void)[] = [];
@@ -85,11 +84,9 @@ describe("useArrivalFlow", () => {
 
     expect(scroller.scrollTop).toBe(scrollHeight - CLIENT);
     expect(holds).toBe(0);
-    // the rows already on screen start where they were drawn, 60px lower, and glide into place: no one-frame jump
     const [glide] = moved(column);
     expect(glide?.keyframes).toEqual([{ transform: `translateY(${scroller.scrollTop - before}px)` }, { transform: "translateY(0px)" }]);
     expect(glide?.options).toEqual({ duration: FOLLOW.duration, easing: FOLLOW.easing });
-    // the reply rides the column: no rise, fade or clip reveal of its own, and the status line is left alone
     expect(rises(reply)).toHaveLength(0);
     expect(glide?.keyframes.every((frame) => frame.opacity === undefined && frame.clipPath === undefined)).toBe(true);
     expect(rises(slot)).toHaveLength(0);
@@ -182,7 +179,6 @@ describe("useArrivalFlow", () => {
     place(slot, 1040, column);
     scrollHeight = 1140;
     draw(true, 2);
-    // the person's bubble (its optimistic copy's node, kept when the server's copy replaces it) is never animated alone
     expect(rises(sent)).toHaveLength(0);
     expect(rises(reply)).toHaveLength(0);
     expect(moved(column)).toHaveLength(2);
@@ -219,7 +215,6 @@ describe("useArrivalFlow", () => {
 
   it("lands history in place: rows that are not live arrivals never move the transcript", () => {
     draw(true, 0);
-    // a thread's snapshot (or a cached tail catching up) appends rows with no arrival mark
     addRow(900);
     addRow(960);
     place(slot, 1020, column);
@@ -308,7 +303,6 @@ describe("two sends in a row", () => {
 });
 
 describe("a chat too short to scroll", () => {
-  /** The rows rest on the list's foot: the card above them goes with a send, so the newest row drops by `drop`. */
   const sendDropping = (drop: number) => {
     scrollHeight = CLIENT;
     scroller.scrollTop = 0;

@@ -38,8 +38,6 @@ function sameRecord(before: Bot | undefined, after: Bot | undefined): boolean {
   return Object.keys({ ...was, ...is }).every((field) => was[field] === is[field] || JSON.stringify(was[field]) === JSON.stringify(is[field]));
 }
 
-/** An answer asked for before the bot's last frame may be older or newer than that frame. When it changes what the page
- * holds, the snapshot is read again, so neither has to be guessed right. */
 export const rereadsAfterLateAnswers = (reducer: (state: AppState, action: Action) => AppState) => (state: AppState, action: Action): AppState => {
   const next = reducer(state, action);
   if (action.type === "botFrame") return { ...next, lastBotFrames: { ...next.lastBotFrames, [action.bot.id]: action.frame } };

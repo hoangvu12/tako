@@ -10,7 +10,6 @@ export interface DesktopConnectionEvents {
   clipboard?(text: string): void;
 }
 
-/** The connection never came up: the link was wrong, the desktop is gone, or it did not answer in time. */
 export class DesktopUnreachable extends Error {
   readonly invalid: boolean;
   constructor(invalid = false) {
@@ -19,13 +18,11 @@ export class DesktopUnreachable extends Error {
   }
 }
 
-/** Security: only desktop pixels and input cross the desktop's boundary. The app's own noVNC client talks RFB through the
- * desktop proxy; the desktop never supplies page code. */
+/** Security: only pixels, input and clipboard text cross the desktop's boundary. The desktop never supplies page code. */
 export async function connectDesktop(screen: HTMLElement, target: string, options: {
   threadId?: string | null;
   signal: AbortSignal;
   viewOnly?: boolean;
-  /** The computer is being woken right now: the server opens its picture as soon as the container runs. */
   wake?: boolean;
   events: DesktopConnectionEvents;
 }): Promise<RFB> {
@@ -48,9 +45,7 @@ export async function connectDesktop(screen: HTMLElement, target: string, option
     config = await response.json();
   }
   cancelled.throwIfAborted();
-  // a VPS server answers the desktop's handshake itself, so the first picture is one round trip away, not five
   const socketQuery = `?${new URLSearchParams({ ...(options.threadId ? { threadId: options.threadId } : {}), rfb: "server" })}`;
-  // a server on another machine is asked for a direct (WebRTC) path first; whatever fails, the relay carries it as before
   let direct: Extract<DirectScreen, { channel: RTCDataChannel }> | undefined;
   let fallback: string | undefined;
   if (directScreenWanted(location.hostname)) {
@@ -62,7 +57,6 @@ export async function connectDesktop(screen: HTMLElement, target: string, option
   const websocket = new URL(`${path}/websockify${socketQuery}`, location.href);
   websocket.protocol = location.protocol === "https:" ? "wss:" : "ws:";
   if (fallback) websocket.searchParams.set("direct", fallback);
-  // the trail: which way this screen goes (webrtc direct, cloudflare's turn, or the websocket over the link)
   const screenPath = direct ? direct.path ?? "direct" : "websocket";
   const openedAt = performance.now();
   noteScreen(screenPath, fallback);
@@ -130,10 +124,7 @@ export async function connectDesktop(screen: HTMLElement, target: string, option
 
 type DrawsPointer = { _cursor?: { change?: unknown; clear?: unknown } };
 
-/** noVNC draws the desktop's own pointer image under the person's mouse (on a phone, where they last tapped), not where
- * the desktop's pointer is: a frozen second pointer beside the bot's. The bot's pointer is drawn over the view instead
- * and a person keeps their own. noVNC 1.7 has no public switch, so its cursor's draw calls are emptied before it
- * attaches, on the next tick. */
+/** noVNC 1.7 has no public switch for the desktop's own pointer. */
 export function hideDesktopPointer(client: RFB): void {
   const cursor = (client as unknown as DrawsPointer)._cursor;
   if (!cursor) return;
@@ -147,18 +138,15 @@ const XK_INSERT = 0xff63;
 const XK_C = 0x0063;
 type HeldKeys = { _keyboard?: { _keyDownList?: Record<string, number>; _sendKeyEvent?(keysym: number, code: string, down: boolean): void } };
 
-/** The paste shortcut of the person's own machine: Cmd+V on a Mac, Ctrl+V elsewhere (with or without Shift). */
 export function isPasteShortcut(event: Pick<KeyboardEvent, "key" | "code" | "metaKey" | "ctrlKey" | "altKey">, mac: boolean): boolean {
   if (event.altKey || !(event.code === "KeyV" || event.key.toLowerCase() === "v")) return false;
   return mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
 }
 
-/** Pastes text into the focused app on the desktop: the guest clipboard (and with it the X selection) takes the text,
- * then Shift+Insert, the one paste key Linux text fields, browsers and terminals all answer. The shortcut's modifier
- * is released first, as the guest saw it (Cmd arrives as Alt), so the guest gets a bare Shift+Insert. */
+/** Shift+Insert is the one paste key that Linux text fields, browsers and terminals all answer. */
 export function pasteOnDesktop(client: RFB, text: string): void {
   if (!text || client.viewOnly) return;
-  // noVNC 1.7 keeps no public way to release held keys without also dropping input; this is its own release path
+  // noVNC 1.7 has no public way to release held keys without also dropping input
   const keyboard = (client as unknown as HeldKeys)._keyboard;
   const held = keyboard?._keyDownList;
   if (held && keyboard?._sendKeyEvent) for (const code of Object.keys(held)) keyboard._sendKeyEvent(held[code]!, code, false);
@@ -169,7 +157,6 @@ export function pasteOnDesktop(client: RFB, text: string): void {
   client.sendKey(XK_SHIFT_L, "ShiftLeft", false);
 }
 
-/** Sends Ctrl+C to the focused app on the desktop so its selection reaches the clipboard event. */
 export function copyFromDesktop(client: RFB): void {
   if (client.viewOnly) return;
   client.sendKey(XK_CONTROL_L, "ControlLeft", true);
@@ -178,7 +165,6 @@ export function copyFromDesktop(client: RFB): void {
   client.sendKey(XK_CONTROL_L, "ControlLeft", false);
 }
 
-/** Explicit text entry works with phone keyboards without reading the clipboard; non-Latin text uses Unicode keysyms. */
 export function typeOnDesktop(client: RFB, text: string): void {
   for (const char of text) {
     const code = char.codePointAt(0)!;
@@ -189,15 +175,12 @@ export function typeOnDesktop(client: RFB, text: string): void {
 type SendsPointer = { _sock?: unknown; _rfbConnectionState?: string; _fbWidth?: number; _fbHeight?: number };
 type PointerMessages = { messages?: { pointerEvent?(sock: unknown, x: number, y: number, mask: number): void } };
 
-/** The desktop's own size in pixels, once connected. */
 export function desktopSize(client: RFB): { width: number; height: number } | null {
   const { _fbWidth: width, _fbHeight: height } = client as unknown as SendsPointer;
   return width && height ? { width, height } : null;
 }
 
-/** A pointer event at a desktop pixel, on the same RFB channel noVNC's own mouse uses. noVNC 1.7 only sends pointer
- * events from its canvas's mouse and touch handlers, which take element coordinates, so the phone's trackpad writes the
- * protocol message itself. */
+/** noVNC 1.7 sends pointer events only from its canvas's own handlers, which take element coordinates. */
 export function pointerOnDesktop(client: RFB, x: number, y: number, mask: number): void {
   const internals = client as unknown as SendsPointer;
   const send = (RFB as unknown as PointerMessages).messages?.pointerEvent;

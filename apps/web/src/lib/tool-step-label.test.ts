@@ -11,7 +11,6 @@ describe("toolStepLabel", () => {
     [{ name: "manage_task" }, "Checking a background task"],
     [{ name: "Run manage_task" }, "Checking a background task"],
     [{ name: "Run another tool" }, "Run another tool"],
-    // other Antigravity calls titled with their bare tool id
     [{ name: "Run command_status" }, "Checking a background task"],
     [{ name: "Run invoke_subagent" }, "Hand a task to a helper"],
     [{ name: "Run send_message" }, "Send message"],

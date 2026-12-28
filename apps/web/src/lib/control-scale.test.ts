@@ -4,7 +4,6 @@ import { dirname, join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 
 const src = join(dirname(fileURLToPath(import.meta.url)), "..");
-// windows checkouts can carry crlf line endings
 const css = readFileSync(join(src, "styles.css"), "utf8").replace(/\r\n/g, "\n");
 
 function rule(selector: string): Record<string, string> {

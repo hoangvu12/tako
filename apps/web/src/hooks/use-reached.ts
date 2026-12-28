@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 
-/** When a turn's status line comes, after its send (ms): Grok Bot's mark mounts 0.55 to 1.2 s later, drawn per turn. */
 export const STATUS_MOUNT_MS = { min: 550, max: 1200 } as const;
 
 export function useReached(at: number | null): boolean {

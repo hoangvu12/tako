@@ -1,4 +1,4 @@
-// styles.css strips the outline from text fields (Chromium matches :focus-visible on click) and draws them borderless, so a field shows focus as a deeper fill (WCAG 2.4.7).
+// Chromium matches :focus-visible on a pointer click, and WCAG 2.4.7 asks for a visible focus
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join, relative } from "node:path";
@@ -7,7 +7,6 @@ import { describe, expect, it } from "vite-plus/test";
 const src = join(dirname(fileURLToPath(import.meta.url)), "..");
 const css = readFileSync(join(src, "styles.css"), "utf8");
 
-/** Cut every `@layer` block: unlayered CSS outranks Tailwind's utilities. */
 function unlayered(source: string): string {
   let out = "";
   let i = 0;

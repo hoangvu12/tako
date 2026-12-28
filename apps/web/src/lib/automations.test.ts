@@ -8,7 +8,7 @@ import {
 } from "./automations";
 import type { WebhookAttempt } from "@/lib/webhooks";
 
-const NOW = new Date(2026, 9, 17, 12, 0).getTime(); // Saturday Oct 17 2026, noon local
+const NOW = new Date(2026, 9, 17, 12, 0).getTime();
 const at = (days: number, hours: number, minutes = 0) => { const day = new Date(NOW); day.setDate(day.getDate() + days); day.setHours(hours, minutes, 0, 0); return day.getTime(); };
 const routine = (overrides: Partial<Routine> = {}): Routine => ({
   id: "brief", name: "Morning summary", prompt: "Send me a summary of my inbox: who wrote and what they need.", target: "bot", botId: "scout", runOn: "here", enabled: true,

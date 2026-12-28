@@ -21,7 +21,6 @@ const chief: Bot = {
 const loading: AppState = { ...initialState, bots: [], selectedId: "" };
 const loaded: AppState = { ...initialState, bots: [chief], selectedId: "chief", hydrated: true };
 
-/** One render with changed dependencies: run its effects in order, as React would after commit. */
 function render(state: AppState) {
   fixture.effects = [];
   fixture.refAt = 0;

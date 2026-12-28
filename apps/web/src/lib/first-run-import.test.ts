@@ -72,7 +72,6 @@ describe("the first run's list of what this Mac holds", () => {
     const topics = { preferences: true, aboutYou: true, workStyle: false, projects: 4 };
     const detection = {
       memory: [{ source: "claudeCode" as const, files: 9, notes: 40, topics }, { source: "codex" as const, files: 1, notes: 60 }, { source: "gemini" as const, files: 1, notes: 30 }],
-      // Gemini knows a lot but was barely used; Hermes's files were touched today but it hasn't been talked to
       usage: { claudeCode: 31, codex: 22, gemini: 2 }, activity: { hermes: NOW, gemini: NOW },
     };
     const hermes = app("Hermes Agent", ["Hermes"], "~/.hermes");

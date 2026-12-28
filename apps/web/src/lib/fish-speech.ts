@@ -143,7 +143,6 @@ async function upload(gen: number, frames: Float32Array[], abort: AbortControlle
     });
     if (gen !== generation) return;
     session = { phase: "idle" };
-    // An empty final would make a call listen twice: once for it, once for the end.
     if (text?.trim()) emitTranscript({ partial: false, text });
     emitEnd(completed());
   } catch (error) {

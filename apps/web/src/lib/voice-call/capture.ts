@@ -10,9 +10,7 @@ export interface CallMic {
   close(): void;
 }
 
-/** Chromium's echo canceller hears everything the app plays (Chrome-wide echo cancellation, on by default on macOS,
- * Windows and Linux), so the bot's voice is taken out of the microphone and the person can talk over it. Plain `true`:
- * `echoCancellation: "all"` delivered only silence in headless Chromium 151. */
+/** Chromium's echo canceller hears everything the app plays. `echoCancellation: "all"` delivered only silence in headless Chromium 151. */
 const CONSTRAINTS: MediaStreamConstraints = {
   audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
 };
@@ -28,7 +26,6 @@ export async function openCallMic(onFrame: (frame: Float32Array) => void, onLost
     stream = await navigator.mediaDevices.getUserMedia(CONSTRAINTS);
     const context = new AudioContext({ sampleRate: CAPTURE_RATE });
     const source = context.createMediaStreamSource(stream);
-    // ScriptProcessor rather than an AudioWorklet: no extra module to load, and 32 ms frames are plenty for turn-taking.
     const processor = context.createScriptProcessor(FRAME_SAMPLES, 1, 1);
     let open = true;
     let muted = false;

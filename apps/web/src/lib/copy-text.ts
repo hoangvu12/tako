@@ -6,7 +6,7 @@ export type CopyFeedback = "idle" | "copied" | "failed";
 
 export const COPY_FEEDBACK_MS = 1200;
 
-/** Bounds a web write that never settles; Chromium rejects an unfocused write at once. */
+/** Chromium may never settle a write, and rejects an unfocused one at once. */
 export const WEB_WRITE_TIMEOUT_MS = 3000;
 
 function writeWeb(write: () => Promise<void> | undefined): Promise<boolean> {
@@ -29,13 +29,11 @@ function writeWeb(write: () => Promise<void> | undefined): Promise<boolean> {
   });
 }
 
-/** The web Clipboard API rejects unfocused, denied and insecure-context writes; then the desktop bridge runs. Never throws. */
 export async function copyText(text: string): Promise<CopyResult> {
   if (!text.trim()) return "empty";
   return felt(await writePlain(text) ? "copied" : await copyThroughDesktop(text));
 }
 
-/** On the phone a copy is felt as well as shown. */
 function felt(result: CopyResult): CopyResult {
   phoneBridge()?.haptic(result === "copied" ? "success" : "error");
   return result;
@@ -43,7 +41,6 @@ function felt(result: CopyResult): CopyResult {
 
 const writePlain = (text: string) => writeWeb(() => navigator.clipboard?.writeText?.(text));
 
-/** text/html beside text/plain, so mail and documents paste formatting; the desktop bridge takes the plain text alone. */
 export async function copyRichText(text: string, html: string): Promise<CopyResult> {
   if (!text.trim()) return "empty";
   const rich = () => typeof ClipboardItem === "function" && navigator.clipboard?.write

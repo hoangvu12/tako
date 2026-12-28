@@ -1,4 +1,3 @@
-// The bridge that speaks for the engine a device listens through.
 import { fishSpeech } from "../fish-speech";
 import type { VoiceBridge } from "./bridge";
 import { phoneVoice } from "./device";

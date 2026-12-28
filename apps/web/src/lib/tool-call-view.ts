@@ -101,7 +101,7 @@ function parsed(input: string | undefined): { fields: Record<string, unknown> | 
     try {
       const value: unknown = JSON.parse(trimmed);
       if (value && typeof value === "object" && !Array.isArray(value)) return { fields: value as Record<string, unknown> };
-    } catch { /* a shortened preview is text */ }
+    } catch {}
   }
   return { fields: null, text: trimmed };
 }

@@ -42,7 +42,7 @@ function sources(dir: string): string[] {
   });
 }
 
-// WCAG 1.4.11 asks nothing of a purely decorative mark; each exemption is named so a new one must be argued for.
+// WCAG 1.4.11 asks nothing of a purely decorative mark
 const DECORATIVE: Record<string, string> = {
   "components/TeamCanvas.tsx text-ink-secondary/35": "decorative connector",
   "components/routines/CalendarSidebar.tsx text-ink-secondary/35": "decorative drag grip",
@@ -79,7 +79,6 @@ describe("faded text", () => {
   it("never fades the secondary ink with an opacity modifier", () => {
     const faded: string[] = [];
     for (const file of sources(src)) {
-      // DECORATIVE names files with "/"; relative() joins with "\" on Windows
       const where = relative(src, file).split(sep).join("/");
       readFileSync(file, "utf8").split("\n").forEach((line, index) => {
         for (const [utility, variants] of line.matchAll(/(?<![\w-])((?:[\w-]+:)*)text-ink-secondary\/[\w.[\]]+/g)) {

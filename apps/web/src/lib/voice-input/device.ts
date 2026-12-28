@@ -1,5 +1,3 @@
-// Where voice input runs: the desktop app, the phone app, or a browser tab. The phone registers itself when it boots
-// (apps/web/src/mobile/MobileApp.tsx), so shared code never imports the native plugins.
 import { desktopCapabilitiesNow } from "../desktop";
 import type { DeviceSpeaker } from "../device-voice";
 import type { SavedName } from "../saved-names";
@@ -14,15 +12,10 @@ export interface PhoneSecrets {
 
 export interface PhoneVoice {
   os: "ios" | "android";
-  /** The phone's own recognizer through the app's native plugin; absent in a build without it. */
   speech?: VoiceBridge;
-  /** The phone's own voice through the app's native plugin; absent in a build without it. */
   voice?: DeviceSpeaker;
-  /** Keychain or Keystore. */
   secrets: PhoneSecrets;
-  /** The app's own preferences, which outlast the web view's storage; absent in a build without them. */
   prefs?: { get: (key: SavedName) => Promise<string | null>; set: (key: SavedName, value: string) => Promise<void> };
-  /** Opens the app's page in the phone's Settings, for a refused microphone. */
   openSettings?(): Promise<void>;
 }
 
@@ -79,6 +72,5 @@ export function currentVoiceDevice(): VoiceDevice {
     const system = capabilities.dictation.available ? DESKTOP_SYSTEM[capabilities.dictation.engine] ?? null : null;
     return { kind: "desktop", os, system };
   }
-  // Electron's own Web Speech needs Google keys it does not ship, so only a real browser offers it
   return { kind: "browser", system: webRecognition() ? "web-speech" : null };
 }

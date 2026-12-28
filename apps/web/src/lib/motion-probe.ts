@@ -1,12 +1,8 @@
-// dev builds only: after a send, writes where the transcript's last rows sit on every frame that moved them to the debug
-// trail as "dev.motion", for 10s, so a jump seen in the real app can be read frame by frame. Positions and sizes only,
-// never text.
 import { trail } from "@/lib/trail";
 
 const PROBE_MS = 10_000;
 let running = 0;
 
-/** u: the person's bubble, b: a bot bubble, x: any other row (a card, a tool line, a notice) */
 const kind = (row: Element): string => !row.querySelector("[data-chat-bubble]") ? "x" : row.classList.contains("items-end") ? "u" : "b";
 
 export function probeMotion(scroller: HTMLElement, column: HTMLElement): void {

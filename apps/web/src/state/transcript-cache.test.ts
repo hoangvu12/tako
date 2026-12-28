@@ -305,7 +305,6 @@ it("holds only the newest chats a notification read ahead and nobody opened, nev
   expect(Array.from({ length: PREFETCHED_KEPT - 1 }, (_, index) => held(`p-${index + 11}`))).toEqual(Array(PREFETCHED_KEPT - 1).fill(true));
   expect(held("opened"), "a chat that was opened is never one of them").toBe(true);
 
-  // opening one takes it out of the read-ahead set (freeing its place); past the cap again the oldest left goes
   cache.touch("p-11");
   cache.prefetched("p-new", page("p-new"), [], kept);
   expect(held("p-12")).toBe(true);

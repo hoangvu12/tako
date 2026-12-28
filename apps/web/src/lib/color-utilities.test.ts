@@ -10,10 +10,8 @@ const css = readFileSync(join(src, "styles.css"), "utf8");
 const theme = [...readFileSync(join(src, "styles/tokens.css"), "utf8").matchAll(/@theme(?: inline)?\s*\{([^}]*)\}/g)].map(([, body]) => body).join("\n");
 const defined = new Set([...theme.matchAll(/--color-([\w-]+)\s*:/g)].map(([, name]) => name));
 
-// Only names that read like the app's own tokens, so Tailwind's built-in palette never trips it.
 const families = new Set([...[...defined].map((name) => name.split("-")[0]), "line", "surface"]);
 
-// Declared outside `@theme` on purpose: each sits on a fill whose styles.css rule paints the ink.
 const inkCarriedByFill: Record<string, RegExp> = {
   "accent-ink": /\.bg-accent\s*\{\s*color:\s*var\(--color-accent-ink\)/,
   "danger-ink": /\.bg-danger\s*\{\s*color:\s*var\(--color-danger-ink\)/,

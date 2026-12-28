@@ -82,7 +82,7 @@ export function useLoginSaves(): LoginSaves {
 }
 
 export interface OnePasswordSaves {
-  /** The server checks the token reaches 1Password before keeping it, and never sends it back. */
+  /** Security: the server never sends the token back. */
   connect(token: string): Promise<void>;
   refresh(): Promise<void>;
   disconnect(): Promise<void>;

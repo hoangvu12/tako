@@ -1,5 +1,4 @@
-// What the person did in the app, read from the store's actions: ids, counts and choices only. A message, an answer, a
-// name or a setting's text is never read here; a bot setting's new value only when it is a switch or a number.
+// Security: no words of a message, an answer, a name or a setting go into the trail, only ids, lengths and choices.
 import { safeSettingValue, trail, type TrailFields } from "@/lib/trail";
 
 type Action = { type: string } & Record<string, unknown>;
@@ -28,7 +27,6 @@ export function trailForAction(action: Action): { ev: string; fields: TrailField
       const patch = action.patch && typeof action.patch === "object" ? action.patch as Record<string, unknown> : {};
       const keys = Object.keys(patch).slice(0, 10);
       const values: Record<string, string | number | boolean | null> = {};
-      // the key is always kept; the value only for a switch, a number or a choice, never for a field of words
       for (const key of keys) { const value = PERSONAL_FIELD.test(key) ? undefined : safeSettingValue(patch[key]); if (value !== undefined) values[key] = value; }
       return { ev: "settings.change", fields: { bot: str(action.botId), key: keys.join(","), values } };
     }
@@ -40,5 +38,5 @@ export function trailAction(action: Action): void {
   try {
     const event = trailForAction(action);
     if (event) trail(event.ev, event.fields);
-  } catch { /* never */ }
+  } catch {}
 }

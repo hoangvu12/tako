@@ -1,8 +1,4 @@
-/**
- * A random v4 UUID. `crypto.randomUUID` exists only in secure contexts (https
- * or localhost), so a self-hosted server opened by its IP over plain http has
- * none; `crypto.getRandomValues` works there and builds the same format.
- */
+/** `crypto.randomUUID` exists only in secure contexts (https or localhost); `crypto.getRandomValues` works on plain http too. */
 export function randomUuid(): string {
   const webCrypto = globalThis.crypto;
   if (typeof webCrypto?.randomUUID === "function") return webCrypto.randomUUID();

@@ -38,7 +38,6 @@ function browser(voices: SpeechSynthesisVoice[] = [voice("Samantha", "en-US", { 
     addEventListener: (_: string, fn: () => void) => listeners.push(fn),
   };
   vi.stubGlobal("window", { speechSynthesis: synth, SpeechSynthesisUtterance: FakeUtterance });
-  /** the browser starts and finishes the oldest queued utterance */
   const play = () => {
     const utterance = queue.shift()!;
     utterance.onstart?.();
@@ -188,7 +187,6 @@ describe("the phone app's own voice", () => {
     const speaker = new Speaker();
     const states: Array<string | undefined> = [];
     speaker.subscribe((state) => states.push(state.status === "speaking" ? state.caption : state.status));
-    // a server that can't speak: the device's voice takes the reply
     const { noteHostVoice } = await import("./local-voice");
     noteHostVoice({ configured: false, ready: false });
     const done = speaker.speak("First one. Second one.", { botId: "bot", messageId: "m1" });

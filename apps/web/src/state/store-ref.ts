@@ -4,12 +4,10 @@ import { StoreRefContext, type StoreRef } from "./store-ref-context";
 
 const scopedRef = ({ dispatch, state }: Pick<Store, "dispatch" | "state">): StoreRef => ({ dispatch, state: () => state });
 
-/** Inside a scoped store (a bot editor's) this is that store's, followed like useStore(). Throws outside any store. */
 export function useStoreRef(): StoreRef {
   return useOptionalStoreRef() ?? scopedRef(failOutsideAnyStore());
 }
 
-/** The same for what may be drawn outside any store: null there. */
 export function useOptionalStoreRef(): StoreRef | null {
   const ref = useContext(StoreRefContext);
   if (ref) return ref;

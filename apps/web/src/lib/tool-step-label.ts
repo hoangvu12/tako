@@ -113,9 +113,9 @@ export function toolStepLabel(tool: StepTool): string {
 function stepWords(tool: StepTool): string {
   const { name } = tool;
   if (tool.label) return tool.label;
-  // Codex and ACP title a command's chip with the command line; only a command carries a summary.
+  // Codex and ACP title a command's chip with the command line, and only a command carries a summary
   if (tool.summary) return t("toolStep.runCommand");
-  // Antigravity titles a call with no summary of its own "Run <tool id>"; a phrase like "Run tests" stays as it is.
+  // Antigravity titles a call that has no summary "Run <tool id>"
   const ran = /^Run ([a-z][a-z0-9_]*)$/.exec(name)?.[1];
   const id = ran && (ran.includes("_") || STEP_KEYS[ran] || isControlTool(ran)) ? ran : name;
   // Claude names a call mcp__agents__tool; the chat runtime names it agents_tool.

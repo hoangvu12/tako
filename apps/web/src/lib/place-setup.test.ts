@@ -17,7 +17,6 @@ describe("connecting by address", () => {
     expect(pairingLink("bots.example.com", "abcd 2345 efgh")).toEqual({ link: "https://bots.example.com/pair#code=ABCD-2345-EFGH" });
     expect(pairingLink("https://box.tail1234.ts.net/", "")).toEqual({ link: "https://box.tail1234.ts.net" });
     expect(pairingLink("http://127.0.0.1:8790", "ABCD-2345-EFGH")).toEqual({ link: "http://127.0.0.1:8790/pair#code=ABCD-2345-EFGH" });
-    // an SSH tunnel typed without its scheme is plain http, not https
     expect(pairingLink("127.0.0.1:8790", "ABCD-2345-EFGH")).toEqual({ link: "http://127.0.0.1:8790/pair#code=ABCD-2345-EFGH" });
     expect(pairingLink("localhost:8790", "")).toEqual({ link: "http://localhost:8790" });
     expect(pairingLink("box.tail1234.ts.net", "")).toEqual({ link: "https://box.tail1234.ts.net" });
@@ -41,7 +40,6 @@ describe("connecting by address", () => {
       localUrl: "http://127.0.0.1:8799/pair#code=ABCD-2345-EFGH", expiresAt: Date.now() + 60_000,
     });
     expect(pairingLink(printed, "")).toEqual({ link: "https://bots.example.com/pair#code=ABCD-2345-EFGH" });
-    // a one-line field drops the line breaks of a paste
     expect(pairingLink(printed.replace(/\n/g, ""), "")).toEqual({ link: "https://bots.example.com/pair#code=ABCD-2345-EFGH" });
     expect(pastedPairingLink("open or scan:  https://bots.example.com/pair#code=abcd2345efgh")).toBe("https://bots.example.com/pair#code=ABCD-2345-EFGH");
   });

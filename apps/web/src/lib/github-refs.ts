@@ -1,6 +1,5 @@
 import { GITHUB_OWNER, GITHUB_REPO, type PullRequestAddress } from "../../../../packages/shared/pull-request";
 
-/** owner/repo#N: GitHub numbers issues and pull requests together, so the text cannot say which. */
 export type GithubRefKind = "pull" | "issue" | "commit" | "ref";
 
 export type GithubRef = {
@@ -55,7 +54,7 @@ const SHORT_REF = new RegExp(`(?<![\\w/.@-])(${GITHUB_OWNER})/(${GITHUB_REPO})#(
 
 export type TextSpan = { text: string; ref?: GithubRef };
 
-/** GitHub redirects /issues/N to the pull request when N is one, so the link always works. */
+/** GitHub redirects /issues/N to the pull request when N is one. */
 export function splitShortRefs(text: string): TextSpan[] {
   const spans: TextSpan[] = [];
   let last = 0;

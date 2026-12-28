@@ -231,7 +231,6 @@ describe("canonical thread links", () => {
   });
 
   it("treats an unterminated inline link as a plain run instead of hanging", () => {
-    // vitest's 5s timeout turns a scanner hang on a truncated paste into a failure.
     const truncated = [
       "[a](x,",
       "[a](",

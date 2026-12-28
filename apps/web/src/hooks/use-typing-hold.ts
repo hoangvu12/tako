@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from "react";
 import { isBotTextRow } from "@/components/organisms/chat/chat-bubble";
 import type { Message } from "@/state/store";
 
-/** Grok Bot shows "Typing…" at least this long before each bot bubble lands (ms). */
 export const TYPING_MIN_MS = 500;
 
 export interface TypingHoldState {

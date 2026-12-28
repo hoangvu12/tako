@@ -9,7 +9,6 @@ export type TranscriptItem =
   | { kind: "message"; message: Message }
   | { kind: "run"; id: string; messages: Message[] }
   | { kind: "turn"; id: string; turnId: string; label: string; messages: Message[]; startedAt: number;
-      /** No reply has ended this turn yet: it may still be running. */
       unended?: true };
 
 export function statusActivity(message: Message): { kind: "recovery" | "notice" | "stopped"; text: string } | null {

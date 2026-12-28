@@ -16,7 +16,7 @@ export function hasUnreadNotification(feed: readonly Pick<NotificationLogEntry, 
   return feed.some((entry) => entry.threadId === threadId && !entry.read);
 }
 
-/** Call from the click: browsers may reject a permission request made later from an SSE frame. Resolves to the permission now in force. */
+/** Browsers may reject a permission request that does not come from a click. */
 export async function requestNotificationPermission(): Promise<NotificationPermission | null> {
   if (typeof Notification === "undefined") return null;
   try {

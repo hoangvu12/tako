@@ -23,10 +23,8 @@ export interface MenuModelRow {
   route?: string;
   current: boolean;
   blocked: boolean;
-  /** What a star on this model is kept under (starKey). */
   star: string;
   starred: boolean;
-  /** OpenCode's Free model row, which follows the free model it lists now: no star, that pins one model. */
   auto?: true;
 }
 
@@ -39,7 +37,6 @@ export interface MenuStarredRow {
 export type MenuGroupBody =
   | { kind: "setUp" }
   | { kind: "signIn" }
-  /** problem: why its model list didn't load, with the one line that says what to do */
   | { kind: "empty"; loading: boolean; failed?: boolean; problem?: { kind: ModelsProblem; line: string } }
   | {
     kind: "models";
@@ -60,7 +57,6 @@ export interface MenuGroup {
 
 export interface PickerGroups {
   starred: MenuStarredRow[];
-  /** The models picked last that can be picked now, newest first: never a starred one. */
   recent: MenuStarredRow[];
   follow: boolean;
   groups: MenuGroup[];
@@ -78,33 +74,24 @@ export interface PickerGroupsInput {
   probing: ReadonlySet<string>;
   loading: boolean;
   refreshing?: string | null;
-  /** The engine whose last Check again failed. */
   refreshFailed?: string | null;
-  /** The person's starred models (starKey), in starred order. */
   starred?: readonly string[];
-  /** The models picked last on this device (starKey), newest first. */
   recent?: readonly string[];
-  /** The person's own order of their AIs (instance ids), favourite first. */
   order?: readonly string[];
-  /** The AIs this device has seen connected (instance ids). */
 }
 
 export const RECENT_SHOWN = 3;
 
-/** Tako's own free model: OpenCode ready through its free models alone, with no login of the person's own. */
 export const isFreeModel = (instance: InstanceInfo | undefined): boolean => Boolean(instance && freeFallback(instance));
 
-/** OpenCode's CLI names its free models with a `-free` suffix, which is the only price it reports over ACP (V2); the
- * driver reads the same suffix (opencode-go.ts), so free here is the set the free backup answers on. */
+/** OpenCode's CLI marks a free model only with a `-free` suffix; over ACP (V2) it reports no price. */
 export const isFreeModelId = (id: string): boolean => /(?:^|[-_/])free$/iu.test(id);
 
-/** "Zen · Beam Free" reads as "Beam Free" under an OpenCode heading: the provider in the label repeats the group. */
 const ownModelLabel = (label: string): string => {
   const separator = label.indexOf(" · ");
   return separator < 0 ? label : label.slice(separator + 3).trim() || label;
 };
 
-/** The model the Free model row runs on: the one OpenCode picks as its free model now (the driver's default). */
 const freeModelNow = (instance: InstanceInfo): string => instance.models.default.trim()
   || instance.models.options.find((option) => !option.custom)?.id || "";
 
@@ -135,8 +122,6 @@ export function modelName(instance: InstanceInfo | undefined, model: string, var
   return displayModelLabel(option.label, providerName(instance), option.custom) + variantSuffix(instance, model, variant);
 }
 
-/** Why a model can't answer now, in a few words (Sign-in required, Unavailable...); null while it can, and until the AIs
- * are read. A model on an AI that isn't connected never answers, so its name alone would mislead. */
 export function unansweredReason(instances: readonly InstanceInfo[], selection: ModelSelection | undefined): string | null {
   if (!selection || (!selection.instanceId && !selection.model) || !instances.length) return null;
   const instance = instances.find((candidate) => candidate.instanceId === selection.instanceId);
@@ -148,8 +133,6 @@ export function unansweredReason(instances: readonly InstanceInfo[], selection: 
   return null;
 }
 
-/** A bot's model where only a short value fits: its name while its AI can answer, else why it can't; "" until the AIs
- * are read. */
 export function answeringModelName(instances: readonly InstanceInfo[], selection: ModelSelection | undefined): string {
   if (!selection || (!selection.instanceId && !selection.model) || !instances.length) return "";
   const instance = instances.find((candidate) => candidate.instanceId === selection.instanceId);
@@ -213,8 +196,6 @@ function modelRow(instance: InstanceInfo, all: readonly ModelChoice[], option: M
   };
 }
 
-/** A provider the app found by itself that signs in to an account another listed one already uses (Codex on this
- * computer and the ChatGPT plan sign-in, both on one ChatGPT subscription) would list the same models twice. */
 export function withoutFoundTwins(listed: readonly InstanceInfo[], keep: string): InstanceInfo[] {
   const email = (instance: InstanceInfo) => instance.snapshot.account?.email?.trim().toLowerCase() || null;
   return listed.filter((instance) => {
@@ -245,13 +226,10 @@ export function pickerGroups(input: PickerGroupsInput): PickerGroups {
     const row = (option: ModelChoice) => modelRow(instance, all, option, selection, starred);
     const mixed = own.length > 0 && own.length < all.length;
     if (isFreeModel(instance)) {
-      // Free model first, then the models the CLI marks free (`-free`) by name; its paid models answer 402 without a
-      // login, so they are never listed. A catalog that marks none (an older CLI) is the Free model row alone.
       const nowId = freeModelNow(instance);
       const now = all.find((option) => option.id === nowId && !option.custom);
       const auto: MenuModelRow[] = now ? [{ ...row(now), option: { ...now, label: t("model.free.name") }, label: t("model.free.name"), auto: true }] : [];
       const named = all.filter((option) => option !== now && (option.custom || isFreeModelId(option.id)));
-      // the Free model row answers to its name, never to the id of the model behind it
       const rows = query
         ? [...auto.filter((one) => filterCustomModels([{ id: "", label: one.label }], query).length > 0), ...filterCustomModels(named, query).map(row)]
         : [...auto, ...named.map(row)];

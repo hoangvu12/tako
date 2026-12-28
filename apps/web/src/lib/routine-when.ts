@@ -1,5 +1,3 @@
-// The routine editor's one "when" picker: a few plain presets and a time, mapped to and from the schedules the server
-// keeps. A schedule no preset can say (another cron line, another interval, after a limit resets) stays as it is.
 import type { LocaleKey } from "@/locales";
 import { cronAsDaily, sameZoneHere } from "@/lib/automations";
 import { toLocalDateInput, toLocalTimeInput } from "@/lib/routine-calendar";
@@ -9,11 +7,8 @@ export type WhenPreset = "daily" | "weekdays" | "weekly" | "hourly" | "once" | "
 
 export interface WhenDraft {
   preset: WhenPreset;
-  /** "HH:MM", local; "" while the typed time reads as none. */
   time: string;
-  /** Sunday = 0, for "weekly". */
   day: number;
-  /** "YYYY-MM-DD", local, for "once". */
   date: string;
   window: RoutineIntervalWindow | null;
 }
@@ -26,22 +21,17 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const sameDays = (days: readonly number[], expected: readonly number[]) =>
   days.length === expected.length && [...days].sort().every((day, index) => day === expected[index]);
 
-/** The draft a new routine starts from: every day at 9 AM, the weekly day today, the one-time date tomorrow. */
 export function newWhenDraft(now = Date.now()): WhenDraft {
   const tomorrow = new Date(now);
   tomorrow.setDate(tomorrow.getDate() + 1);
   return { preset: "daily", time: "09:00", day: new Date(now).getDay(), date: toLocalDateInput(tomorrow.getTime()), window: null };
 }
 
-/** A cron line that runs at one clock time on some days, read on this computer's clock; null for any other line, or one
- * kept in another zone, whose clock time here differs. */
 function cronClock(expression: string, timeZone: string, now: number): { time: string; weekdays: number[] } | null {
   const daily = cronAsDaily(expression);
   return daily && sameZoneHere(timeZone, now) ? { time: daily.time.padStart(5, "0"), weekdays: daily.weekdays } : null;
 }
 
-/** The preset a saved schedule reads as, or "keep" when none says it exactly (with its time and day when it has one, so
- * picking a preset starts from them). */
 export function whenDraftFor(schedule: RoutineSchedule | undefined, now = Date.now()): WhenDraft {
   const draft = newWhenDraft(now);
   if (!schedule) return draft;
@@ -75,19 +65,16 @@ function sameWhen(a: WhenDraft, b: WhenDraft): boolean {
   }
 }
 
-/** The schedule an edit saves: none while the draft still says the saved one, so its anchor and next run stay. */
 export function editedSchedule(saved: WhenDraft, draft: WhenDraft, now = Date.now()): ReturnType<typeof scheduleFromDraft> {
   return sameWhen(saved, draft) ? {} : scheduleFromDraft(draft, now);
 }
 
-/** The next local hour's start: an hourly routine runs on the hour. */
 export function nextLocalHour(now = Date.now()): number {
   const date = new Date(now);
   date.setMinutes(0, 0, 0);
   return date.getTime() + HOUR_MS;
 }
 
-/** The schedule a draft saves as. `keep` returns no schedule: the saved one stays untouched. */
 export function scheduleFromDraft(draft: WhenDraft, now = Date.now()): { schedule?: RoutineScheduleInput; error?: LocaleKey } {
   if (draft.preset === "keep") return {};
   if (draft.preset === "hourly") {
@@ -108,7 +95,6 @@ export function scheduleFromDraft(draft: WhenDraft, now = Date.now()): { schedul
 
 const NAME_CHARS = 48;
 
-/** A name for a routine saved without one: the first clause of what it does. */
 export function autoRoutineName(prompt: string): string {
   const clause = prompt.trim().replace(/^please\s+/i, "").split(/[.!?:;](?=\s|$)|\n/)[0]?.trim() ?? "";
   if (!clause) return "";

@@ -21,7 +21,6 @@ export interface InnerLine {
 
 export interface TakoKey {
   outline: Point[];
-  /** Where a worn item sits, and which way is up for it. */
   head: Point;
   up: Point;
   face: FaceMarks;

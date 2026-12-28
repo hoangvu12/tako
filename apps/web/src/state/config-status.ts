@@ -1,20 +1,14 @@
-// What GET /api/config tells the app about the server and its settings (re-exported by store.tsx).
 import type { EffortLevel } from "../../../../packages/shared/wire";
 import type { OnboardingStatus } from "@/lib/onboarding";
 import type { ConfigStatusFrame, ModelSelection } from "./store";
 
-/** A saved credential: whether it is set and, for admins, its last four characters. The key itself never comes back. */
+/** Security: the key itself never comes back, only its last four characters, and only to admins. */
 export interface SavedKey { configured: boolean; last4?: string }
 
 export type NestedKeyName = "ttsKey" | "fishAudioKey" | "geminiTtsKey" | "deepgramKey" | "cartesiaKey" | "assemblyAiKey" | "sarvamKey" | "sonioxKey" | "ownServerKey";
 
-/** GET /api/config, configured flags only; secrets are never echoed. */
 export interface ConfigStatus {
-  /** config.json could not be read: `lastGood` says its last good copy is in use, otherwise the defaults are. Absent or
-   * null while it reads fine. */
   configFile?: { file: string; reason: string; lastGood: boolean } | null;
-  /** The server reads chats, documents and files a message points at with @; absent on an older server.
-   * `files`: this person may point at the bot's files (the owner or an admin). */
   references?: { files: boolean };
   xai?: SavedKey;
   mistral?: SavedKey;
@@ -23,21 +17,14 @@ export interface ConfigStatus {
   greenference?: SavedKey;
   deepseek?: SavedKey;
   meta?: SavedKey;
-  /** The person's own treg key for research: configured or not, never the key. */
   treg?: SavedKey;
-  /** `everyClaudeBot`: the key runs every Claude bot, not only "Claude (API key)". */
   anthropic?: SavedKey & { everyClaudeBot?: boolean };
   openai?: SavedKey;
   openrouter?: SavedKey;
   openaiCompat?: SavedKey & { url?: string };
-  /** what this server is entitled to; Settings shows only what works here.
-   * `license` reaches admins only, and only while the key is inside its
-   * warning window or grace period. */
-  /** `included`: cloud computers come with Cloud Pro, no key is saved. */
   box: SavedKey & { included?: boolean };
   vps: {
     configured: boolean;
-    /** A bot set to Cloud desktop gets one without naming a computer: the default one, or one from the person's list. */
     anyBot?: boolean;
     sshAlias: string;
     mode?: "shared" | "per-bot";
@@ -47,21 +34,12 @@ export interface ConfigStatus {
     idleTimeoutMinutes?: 0 | 5 | 10 | 30;
     workspaceShared?: boolean;
   };
-  /** Per-call ceiling (minutes) for a bot's MCP tools. Absent from servers older than the setting. */
   mcp?: { callTimeoutMinutes: number };
-  /** Workspace defaults for new bots; absent effort = no level is sent. */
   newBots?: { effort?: EffortLevel };
-  /** The model new bots start on, when one was chosen. The provider it names can't be removed while it is. */
   defaultModelSelection?: ModelSelection;
   threads?: { maxConcurrentPerBot: number; eventLogMaxBytes?: number; eventLogRetentionDays?: number };
   automaticRecovery?: { enabled: boolean; backup?: ModelSelection };
-  /** `providerKeys`: names of the keys saved for OpenCode's other
-   * providers, never the keys. */
   opencodeGo?: SavedKey & { providerKeys?: string[] };
-  /** Voice. `configured` = the engine has what it needs (an ElevenLabs or
-   * Fish Audio, Gemini or xAI key, or a Chatterbox server address); `ready` = that AND a voice, which is
-   * what it takes to actually speak. The key itself is never echoed back;
-   * `baseUrl` is the Chatterbox address; `model` selects Chatterbox or Gemini speech. */
   tts?: {
     configured: boolean;
     ready: boolean;
@@ -69,38 +47,23 @@ export interface ConfigStatus {
     provider?: "elevenlabs" | "fish" | "system" | "chatterbox" | "xai" | "gemini" | "openai" | "deepgram" | "cartesia";
     baseUrl?: string;
     model?: string;
-    /** Fish Audio speech model; present only while Fish is the provider. */
     fishModel?: "s2.1-pro" | "s2.1-pro-free";
-    /** The provider picked has no key or server address yet, so the computer's own voice speaks for it. */
     standIn?: "system";
-    /** Whether POST /api/tts/transcribe can hear speech, and the service name it would use. */
     listen?: { ready: boolean; provider?: string };
   };
   voice?: import("../../../../packages/shared/voice-services").VoiceSettings;
   savedKeys?: Partial<Record<NestedKeyName, SavedKey>>;
   apiKeys?: import("../../../../packages/shared/api-keys").ApiKeysStatus;
-  /** who's using the app, collected in onboarding, shown in the sidebar */
   profile?: { name: string; email: string; aboutMe?: string; avatarUrl?: string; accountName?: string };
   checkIn?: import("../../../../packages/shared/check-in").CheckInStatus;
-  /** The bot the person chose as the main one; null while the app picks it. */
   mainBotId?: string | null;
-  /** UI language override; "" (or absent) follows the system language. */
   language?: string;
-  /** What a paired phone calls this computer; "" uses the default. */
-  /** How every bot talks; the server sends warm when none was chosen. */
   talkingStyle?: import("../../../../packages/shared/talking-style").TalkingStyle;
-  /** Dictation choices that follow the person; null while none were shared, absent from older servers. */
   voiceInput?: import("../../../../packages/shared/voice-input-sync").SyncedVoiceInput | null;
   permissions?: import("../../../../packages/shared/permissions").PermissionSettings;
-  /** Opt-in flags. Absent means off. */
   features?: { skillAuthoring: boolean; showToolCalls?: boolean; advancedMode?: boolean; browser?: boolean; acpPlanLines?: boolean; threadSteps?: boolean; oneControlTool?: boolean; advancedSteps?: boolean; replySources?: boolean; advancedStopStep?: boolean; advancedStopInComposer?: boolean; advancedTrace?: boolean; advancedModelName?: boolean; advancedTurnUsage?: boolean; advancedTurnTiming?: boolean; llmThreadTitles?: boolean; quickUpdates?: boolean; compactIdleChats?: boolean; };
-  /** First-run progress: whether the welcome tour was finished and which
-   * one-time hints were dismissed. Server-owned so it follows the workspace. */
   onboarding?: OnboardingStatus;
-  /** Which browser this server can give bots: the desktop app's surface, the
-   * agent-browser engine, or nothing yet (with the reason). */
   browserEngine?: BrowserEngineSummary;
-  /** Named browser sessions any bot can be pointed at. */
   browserProfiles?: BrowserProfile[];
 }
 
@@ -110,21 +73,15 @@ export interface BrowserEngineSummary {
   installable?: boolean;
   offered?: boolean;
   version?: string;
-  /** The browser the engine starts, e.g. "Google Chrome 153 (installed)", or while Chrome for Testing downloads,
-   * "Chrome for Testing 153.0.8010.47 (downloading: 52 of 182 MB)". */
   chrome?: string;
   installing?: boolean;
   installError?: string;
-  /** Self-hosted servers only: whether bots' browsers may open this server's own sites and its local network
-   * (browserEngine.egress.localNetwork, off by default). Absent on the desktop and on Tako cloud. */
   serverSites?: boolean;
 }
 
 export interface BrowserProfile {
   id: string;
   name: string;
-  /** Read-only durable Electron routing inherited from legacy profiles.
-   * Config PATCH payloads must omit it. */
   partitionId?: string;
 }
 

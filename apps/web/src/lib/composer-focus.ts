@@ -37,9 +37,7 @@ export function isEditable(active: FocusLike | null | undefined): boolean {
 
 export function keyTypesIntoComposer(event: KeyLike, active: FocusLike | null | undefined, overlayOpen: boolean): boolean {
   if (event.defaultPrevented || event.isComposing || event.metaKey || event.ctrlKey || event.altKey) return false;
-  // one character only: Enter, Tab, arrows, "Dead" and "Process" (an input method starting) stay where they are
   if ([...event.key].length !== 1) return false;
-  // space presses buttons and scrolls the conversation
   if (event.key === " ") return false;
   if (overlayOpen) return false;
   if (isEditable(active)) return false;
@@ -126,7 +124,6 @@ export function watchComposerFocus(win: Window = window): () => void {
     if (!keyTypesIntoComposer(event, active, openOverlays(doc, true) > 0)) return;
     const field = composerField(doc);
     if (!field || field === active) return;
-    // focus moves before the key lands, so the browser types the letter into the chat box itself
     focusField(field);
   };
   const closing = (event: KeyboardEvent) => event.key === "Escape" || event.key === "Enter";

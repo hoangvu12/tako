@@ -1,4 +1,3 @@
-/** Completes "Tako wants to …" in the OS prompt. */
 export const PAIRING_PRESENCE_REASON = "show a code that links a phone";
 
 type PresenceBridge = {
@@ -9,11 +8,7 @@ function currentBridge(): PresenceBridge | undefined {
   return typeof window === "undefined" ? undefined : (window.takoDesktop as PresenceBridge | undefined);
 }
 
-/**
- * Asks the desktop app to check that a person is at this computer before a pairing code is shown. Outside the desktop
- * app (a browser tab, the phone app) there is no OS check to ask for, so it answers true. A check that errors answers
- * false.
- */
+/** Security: a check that errors answers false. Outside the desktop app there is no OS check to ask for, so it answers true. */
 export async function requireUserPresence(
   reason: string = PAIRING_PRESENCE_REASON,
   bridge: PresenceBridge | undefined = currentBridge(),

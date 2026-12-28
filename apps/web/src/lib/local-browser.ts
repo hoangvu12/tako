@@ -1,7 +1,6 @@
 export interface ClosedTabView {
   title: string;
   url: string;
-  /** The last screen's address, or null when none was kept. */
   image: string | null;
 }
 
@@ -33,13 +32,11 @@ export function parseLocalBrowser(value: unknown, botId: string, threadId: strin
   return { open: reply?.open === true, closed };
 }
 
-/** What the Computer tab last knew of a bot's browser, kept while the app runs: leaving the tab, closing the panel or
- * switching bots and coming back shows it at once, and the server's answer and the live page only confirm it. */
 export interface KeptView {
   tabs?: readonly { tabId: string; title: string; url: string; active: boolean }[];
-  /** The page as last painted, as an image address. */
   frame?: string;
 }
+const MOST_KEPT_VIEWS = 24;
 const keptViews = new Map<string, KeptView>();
 export const keptKey = (botId: string, threadId: string | undefined) => `${botId}\n${threadId ?? ""}`;
 export function keptView(key: string): KeptView { return keptViews.get(key) ?? {}; }
@@ -48,35 +45,30 @@ export function shownPagePicture(): string | null {
 }
 export function keepView(key: string, patch: KeptView): void {
   keptViews.set(key, { ...keptViews.get(key), ...patch });
-  // a handful of bots is all a person switches between
-  if (keptViews.size > 24) keptViews.delete(keptViews.keys().next().value!);
+  if (keptViews.size > MOST_KEPT_VIEWS) keptViews.delete(keptViews.keys().next().value!);
 }
 
-/** The site a person recognises: the host without a leading www. */
 export function siteOf(url: string): string {
   try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; }
 }
 
-/** A page's own title; agent-browser names a page it has no title for by its address, which is no title at all. */
+/** agent-browser names a page without a title by its address. */
 export function pageTitle(title: string, url: string): string {
   const trimmed = title.trim();
   const bare = (value: string) => value.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/$/, "");
   return trimmed && bare(trimmed) !== bare(url) && bare(trimmed) !== siteOf(url) ? trimmed : "";
 }
 
-/** A tab with nothing on it yet, which the strip leaves out. */
 export function blankPage(url: string): boolean {
   const bare = url.trim().toLowerCase();
   return !bare || bare === "about:blank" || bare.startsWith("chrome://newtab") || bare.startsWith("chrome://new-tab-page") || bare.startsWith("chrome-search://");
 }
 
-/** One letter for a tab with no icon: the site's, else the title's. */
 export function tabLetter(title: string, url: string): string {
   const source = siteOf(url) || title;
   return (source.match(/[\p{L}\p{N}]/u)?.[0] ?? "·").toUpperCase();
 }
 
-/** What the line above the browser says: the bot browsing while its turn has acted in the browser, else that it is open. */
 export function browserHeadline({ busy, turnStartedAt, actedAt, working }: { busy: boolean; turnStartedAt: number | undefined; actedAt: number | null; working?: boolean }): "browsing" | "open" {
   if (working) return "browsing";
   return busy && actedAt !== null && actedAt >= (turnStartedAt ?? 0) ? "browsing" : "open";

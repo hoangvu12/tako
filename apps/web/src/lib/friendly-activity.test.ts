@@ -101,7 +101,6 @@ describe("Simple mode's working line", () => {
 
 describe("the plain line's words over a turn", () => {
   const fun = funWords();
-  /** A turn's words, one every 3 s from its opening, as the line says them. */
   const walk = (seed: string, seconds: number) => {
     const said: string[] = [];
     for (let step = 0; step * 3 <= seconds; step++) said.push(workingWord(NORMAL, fun, seed, step, step * 3_000, said.at(-1)));

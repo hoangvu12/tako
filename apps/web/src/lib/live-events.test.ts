@@ -601,7 +601,6 @@ describe("a Cloud home that goes to sleep", () => {
   });
 
   it("wakes after its sleeping frame, so a Cloud that replays what follows a cursor never sends it back to sleep", async () => {
-    // Such a Cloud: a resuming stream gets every frame after its cursor, the sleeping one included.
     const sent: { kind: string }[] = [];
     const serve = (source: FakeEventSource) => {
       const since = new URLSearchParams(source.url.split("?")[1]).get("since");
@@ -630,7 +629,6 @@ describe("a Cloud home that goes to sleep", () => {
     expect(onFrame).toHaveBeenLastCalledWith({ kind: "message", reply: "Here." });
     stop();
 
-    // A sleeping frame before the snapshot loaded: waking starts over with a new snapshot, never past the one it missed.
     const loading = harness();
     const stopLoading = openLiveEvents({ onFrame: vi.fn(), onSnapshotRequired: () => new Promise<boolean>(() => {}) }, loading.platform);
     loading.sources[0].message({ kind: "hello", cursor: "run00000:3", resumed: false });

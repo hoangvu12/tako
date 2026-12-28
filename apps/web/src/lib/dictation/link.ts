@@ -4,15 +4,12 @@ import { MicError, openMic, toPcm16, type MicCapture } from "../voice-input/mic-
 
 export type DictationTrouble = "nothing-set-up" | "english-only" | "mic-refused" | "mic-missing" | "no-key" | "refused" | "allowance" | "network" | "service" | "home-computer" | "language" | "recogniser";
 
-/** The dictation socket's text frames to the page. Its binary frames from the page are the microphone: 16-bit mono PCM at 16 kHz. */
 export type DictationFrame =
   | { type: "open" }
-  /** The whole take so far: the part that will not change, then the part that still may. */
   | { type: "words"; settled: string; loose: string }
   | { type: "done"; text: string }
   | { type: "failed"; why: "nothing-set-up" | "english-only" | "no-key" | "refused" | "allowance" | "network" | "service"; refusedModel?: RefusedModel; missingLanguage?: string; cannotRunHere?: true };
 
-/** The page's one text frame: no more sound comes, the last words are wanted. Closing the socket instead drops the take. */
 export type DictationPageFrame = { type: "finish" };
 
 export interface DictationReason {
@@ -76,7 +73,6 @@ export const openSocketTake: OpenTake = (on) => {
       on.done(frame.text);
     }
   };
-  // A page that is not on a secure address has no microphone to ask for.
   const asked = navigator.mediaDevices ? openMic((frame) => {
     if (over || finishing) return;
     on.level(loudness(frame));

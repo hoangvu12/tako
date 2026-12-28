@@ -97,7 +97,6 @@ it("says the load failed once a cloud has been waking for WAKING_LOAD_MS", async
   expect(app.state().loadWaking).toBe(true);
   for (let at = 0; at < 30_000; at += 2_000) await waited(2_000);
   expect(app.state().loadFailed).toBe(true);
-  // the failure stays while the reads go on behind it; asking again waits on the wake again
   for (let at = 0; at < 60_000; at += 2_000) { await waited(2_000); expect(app.state().loadFailed).toBe(true); }
   await act(async () => { retryLoad(); await vi.advanceTimersByTimeAsync(100); });
   expect(app.state().loadWaking).toBe(true);

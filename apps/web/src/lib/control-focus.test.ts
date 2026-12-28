@@ -1,4 +1,4 @@
-// Chromium matches :focus-visible on a pointer click, so styles.css drops the outline on text fields only (WCAG 2.4.7).
+// Chromium matches :focus-visible on a pointer click, and WCAG 2.4.7 asks for a visible focus
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -6,7 +6,6 @@ import { describe, expect, it } from "vite-plus/test";
 
 const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../styles.css"), "utf8");
 
-/** Cut every `@layer` block: unlayered CSS outranks Tailwind's utilities. */
 function unlayered(source: string): string {
   let out = "";
   let i = 0;

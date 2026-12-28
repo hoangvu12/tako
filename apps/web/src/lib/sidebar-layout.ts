@@ -89,8 +89,6 @@ export function withPrimaryTile<T extends SidebarBot>(parts: ReturnType<typeof p
   return { ...parts, primary, unsectionedChief: null, pinnedBots: others(parts.pinnedBots), unsectionedBots: others(parts.unsectionedBots) };
 }
 
-/** Bots that are working or waiting on the person move to the top of their own list (pinned, main, each department),
- * keeping the person's order among them; the rest follow in that same order. Only how the list is shown changes. */
 export function activeBotsFirst<T>(parts: { pinnedBots: T[]; sectionedBots: T[]; unsectionedBots: T[] }, active: (bot: T) => boolean) {
   const first = (bots: T[]) => {
     const flags = bots.map(active);
@@ -101,8 +99,6 @@ export function activeBotsFirst<T>(parts: { pinnedBots: T[]; sectionedBots: T[];
 
 type ActivityTask = { createdAt?: number; updatedAt?: number; lastThreadOrderAt?: number; routineRunId?: string; background?: true; archivedAt?: number; chatGroup?: unknown };
 
-/** When a bot last had something new in a conversation the person sees: what moves a thread to the top, else its last
- * change, else when it began. */
 export function botActivityAt(bot: { tasks?: readonly ActivityTask[]; createdAt?: number }): number {
   let latest = 0;
   for (const task of bot.tasks ?? []) {
@@ -112,8 +108,6 @@ export function botActivityAt(bot: { tasks?: readonly ActivityTask[]; createdAt?
   return latest || bot.createdAt || 0;
 }
 
-/** Bots with something for the person (unread, or waiting on them) first, then the most recently active; ties keep the
- * order they came in. */
 export function byRecentActivity<T>(bots: readonly T[], attention: (bot: T) => boolean, at: (bot: T) => number): T[] {
   const keyed = bots.map((bot, index) => ({ bot, index, attention: attention(bot), at: at(bot) }));
   keyed.sort((a, b) => Number(b.attention) - Number(a.attention) || b.at - a.at || a.index - b.index);
@@ -152,7 +146,6 @@ export function orderedSidebarSections(
 
 export const SIMPLE_FIRST_SECTION_IDS: readonly SidebarSectionId[] = [PINNED_SECTION_ID];
 
-/** After the departments, as grok puts its Unassigned. */
 export const SIMPLE_LAST_SECTION_IDS: readonly SidebarSectionId[] = [BOTS_SECTION_ID];
 
 export function simpleSidebarSections(ids: SidebarSectionId[]): SidebarSectionId[] {

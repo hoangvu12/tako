@@ -52,8 +52,7 @@ export type HostedConnections = Readonly<Record<HostedMcpAppId, boolean>>;
 
 interface ServerAddress { type?: string; url?: string }
 
-/** The hosted app this server is, by exact address: type "http", https, the app's origin, its path with or without a
- * trailing slash, no query, hash or userinfo. A look-alike host or a URL carrying a key is never branded. */
+/** Security: by exact address. A look-alike host, or a URL with a query, a hash or userinfo, is never branded. */
 export function hostedMcpApp(server: ServerAddress): HostedApp | undefined {
   if (server.type !== "http" || !server.url) return undefined;
   let address: URL;

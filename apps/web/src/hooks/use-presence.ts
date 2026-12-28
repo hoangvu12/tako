@@ -5,7 +5,6 @@ import { api, type AppState } from "@/state/store";
 
 const ACTIVITY = ["focus", "pointerdown", "keydown"] as const;
 
-/** The bot conversation open in front of the person, if one is. */
 function openChat(state: AppState): string | undefined {
   const bot = state.bots.find((candidate) => candidate.id === state.selectedId);
   return bot ? bot.switchingTo ?? bot.threadId : undefined;

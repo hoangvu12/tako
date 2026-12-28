@@ -2,30 +2,20 @@ import { cssBezier, MOTION, pacedMs, springTiming } from "./motion-speed";
 
 export type DesktopMotionPick = "a" | "b" | "c";
 
-/** A surface arriving: `ms` before the global speed scales it; `curve` null takes the global ease-out. */
 export type Enter = { ms: number; curve: Curve | null; scale: number; blur: number };
-/** A spring (mass 1): its shape as a CSS linear() over the surface's ms; motion plays it as physics. */
 type Spring = { stiffness: number; damping: number };
 type Curve = readonly [number, number, number, number] | Spring;
 type Swap = { ms: number; y: number; blur: number; from: number };
 
 export type DesktopMotion = {
   pick: DesktopMotionPick;
-  /** the ⌘K palette: `enter` null opens it at once */
   palette: { enter: Enter | null };
-  /** menus, listboxes and popovers, growing out of their trigger */
   menu: { enter: Pick<Enter, "ms" | "scale">; leave: { ms: number; scale: number } };
-  /** centred dialogs and Settings; `scrimMs` before the global speed */
   dialog: { enter: Enter; leave: { ms: number }; scrimMs: number };
-  /** another Settings section or panel tab: the new content comes in this way, the old goes at once */
   swap: Swap;
-  /** the sidebar between names and avatars, before the global speed */
   sidebar: { ms: number; curve: Curve | "soft" };
-  /** another chat opened: the transcript comes in this way; null shows it at once */
   chatSwitch: Swap | null;
-  /** a passing toast rising in; null puts it there at once */
   toast: { ms: number; curve: Curve | "ease"; y: string; scale: number } | null;
-  /** a press: down to `scale`, back over `upMs` on `up` */
   press: { scale: number; soft: number; downMs: number; upMs: number; up: Curve | "release" };
 };
 
@@ -69,12 +59,10 @@ export const DESKTOP_MOTIONS: Record<DesktopMotionPick, DesktopMotion> = {
   },
 };
 
-/** The desktop's motion. At A every surface keeps the motion it ships with. */
 export const DESKTOP_MOTION: DesktopMotion = DESKTOP_MOTIONS.b;
 
 const SOFT = "var(--tako-spring-soft)";
 
-/** A curve as CSS: a bezier, the global ease-out (null), a spring as linear(), or the app's soft spring. */
 export function cssCurve(curve: Curve | null | "soft" | "ease" | "release"): string {
   if (curve === "soft") return SOFT;
   if (curve === "ease") return "ease";
@@ -84,7 +72,6 @@ export function cssCurve(curve: Curve | null | "soft" | "ease" | "release"): str
   return cssBezier(curve);
 }
 
-/** The custom properties the desktop stylesheet reads; set only for a pick other than A. */
 export function desktopMotionVars(motion: DesktopMotion = DESKTOP_MOTION): Record<string, string> {
   const ms = (value: number) => `${pacedMs(value)}ms`;
   const enter = (prefix: string, e: Enter) => ({
@@ -106,14 +93,12 @@ export function desktopMotionVars(motion: DesktopMotion = DESKTOP_MOTION): Recor
   return vars;
 }
 
-/** Marks the desktop root with the pick and its properties. The phone app keeps its own motion. */
 export function applyDesktopMotion(root: HTMLElement, motion: DesktopMotion = DESKTOP_MOTION): void {
   if (motion.pick === "a" || root.dataset.mobileApp) return;
   root.dataset.desktopMotion = motion.pick;
   for (const [name, value] of Object.entries(desktopMotionVars(motion))) root.style.setProperty(name, value);
 }
 
-/** The motion a desktop surface plays now: A on the phone. */
 export function desktopMotion(): DesktopMotion {
   if (typeof document !== "undefined" && document.documentElement?.dataset?.mobileApp) return DESKTOP_MOTIONS.a;
   return DESKTOP_MOTION;

@@ -1,8 +1,5 @@
 import { savedInWindow, type SavedStorage } from "@/lib/saved";
 
-// After the app or the dev server swaps its built files, a page that loaded the old ones can no longer fetch a part
-// it loads later ("Failed to fetch dynamically imported module"). One quiet reload brings the page onto the new files;
-// a second failure within a minute is left alone so a real outage never turns into a reload loop.
 const KEY = "tako.staleChunkReloadAt";
 const WINDOW_MS = 60_000;
 
@@ -22,7 +19,6 @@ export function reloadForStaleChunks(storage: Pick<SavedStorage, "getItem" | "se
 }
 
 export function watchStaleChunks(target: Window = window) {
-  // swallowed only while a reload is on its way: a second failure reaches the screen that asked, which offers a reload
   target.addEventListener("vite:preloadError", (event) => { if (reloadForStaleChunks()) event.preventDefault(); });
   target.addEventListener("unhandledrejection", (event) => { if (isStaleChunkError(event.reason)) reloadForStaleChunks(); });
 }

@@ -6,8 +6,6 @@ import { upperFirst } from "./lower-first";
 import type { RoutineRun } from "./routines";
 import { cancelRunAgain, useCancelWait, useOpenWaits } from "@/state/server-data/open-waits";
 
-/** Something a bot set to happen later on its own, beside its routines: a wait it set (wait_until), or one more run of a
- * routine it asked for (trigger action=again). */
 export type FollowUp =
   | { kind: "wait"; id: string; botId: string; name: string; at?: number; until: number; wait: BotWaitView }
   | { kind: "again"; id: string; botId: string; name: string; at: number; routineId: string };

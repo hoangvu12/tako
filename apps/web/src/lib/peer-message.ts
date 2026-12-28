@@ -10,7 +10,6 @@ export interface PeerLine {
   unattended?: boolean;
 }
 
-/** The one note, `[From @X (bot) · message | assignment · …]`, and the openings rows stored before it carry. */
 const PROVENANCE_NOTE =
   /^\[(?:From @([^·\]]+?) \(bot\) · (message|assignment|consultation)(?: [^·\]]*)? · |(Message from|Delegated by) @([^,\]]+), another bot in this Tako workspace)[^\]]*\]\s*/i;
 

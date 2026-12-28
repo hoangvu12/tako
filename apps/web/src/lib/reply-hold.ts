@@ -15,7 +15,6 @@ const px = (style: CSSStyleDeclaration, name: string) => {
   return Number.isFinite(value) ? value : 0;
 };
 
-/** How much of the transcript's top the person does not see: the header the glass skins draw over it. */
 export function readingInset(scroller: HTMLElement): number {
   const style = getComputedStyle(scroller);
   return px(style, "--glass-top");

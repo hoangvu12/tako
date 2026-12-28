@@ -11,16 +11,12 @@ export function cornerPopupWaits(state: AppState,
     || state.appSettingsOpen || state.settingsOpen || state.pluginsOpen || state.shortcutsOpen;
 }
 
-/** No bot has finished a turn yet: a new install's first chat. Promotions wait for its first reply. Unknown (null)
- * until the first snapshot has loaded the bots. */
 export function firstReplyPending(state: Pick<AppState, "bots" | "hydrated">): boolean | null {
   if (!state.hydrated) return null;
   const answered = (usage: { turns: number } | undefined) => (usage?.turns ?? 0) > 0;
   return !state.bots.some((bot) => bot.tasks?.some((task) => answered(task.usage)));
 }
 
-/** After a first run that met the Chief, its first conversation stays the person's: every corner notice waits until
- * they have written and had a reply. */
 export function firstChatQuiet(state: Pick<AppState, "bots" | "hydrated" | "config">): boolean {
   return hintSeen(state.config?.onboarding, MET_CHIEF_HINT) && firstReplyPending(state) !== false;
 }

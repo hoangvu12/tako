@@ -1,6 +1,3 @@
-// One contract for every recognizer, the same five methods window.takoDesktop's speech helper always spoke, plus the
-// input level the waveform draws. `text` is the whole session so far; `partial: false` ends the session's words.
-
 export type VoiceLine = {
   partial?: boolean;
   text?: string;
@@ -12,26 +9,20 @@ export type VoiceLine = {
 export type VoiceEnd = { code: number | null; reason?: string; message?: string };
 
 export interface VoiceStartOptions {
-  /** Call mode: quiet this long after speech ends the turn. Unset: the person stops it. */
   endpointMs?: number;
-  /** A BCP 47 tag; unset follows the device. */
   locale?: string;
-  /** Names to listen for (the person's bots, the person, products), for recognizers that take hints. */
   vocabulary?: string[];
 }
 
 export interface VoiceBridge {
   speechStart(options?: VoiceStartOptions): Promise<void>;
   speechStop(): Promise<void>;
-  /** End capture and deliver the final words. */
   speechFinish?(): Promise<void>;
   onSpeechTranscript(cb: (line: VoiceLine) => void): () => void;
   onSpeechEnd(cb: (info: VoiceEnd) => void): () => void;
-  /** Input loudness from 0 to 1, about twenty times a second while listening. Absent where the engine cannot tell. */
   onSpeechLevel?(cb: (level: number) => void): () => void;
 }
 
-/** A tiny event hub for bridges written in the page. */
 export function createVoiceEvents() {
   const transcripts = new Set<(line: VoiceLine) => void>();
   const ends = new Set<(info: VoiceEnd) => void>();
@@ -52,11 +43,9 @@ export function createVoiceEvents() {
   };
 }
 
-/** Root mean square of a frame, scaled so normal speech fills most of the waveform's height. */
 export function levelOf(frame: Float32Array): number {
   let sum = 0;
   for (const sample of frame) sum += sample * sample;
   const rms = Math.sqrt(sum / (frame.length || 1));
-  // speech sits around 0.02 to 0.2 rms; a square root lifts the quiet end so a soft voice still moves the bars
   return Math.min(1, Math.sqrt(rms * 6));
 }

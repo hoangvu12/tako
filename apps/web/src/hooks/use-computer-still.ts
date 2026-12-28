@@ -7,8 +7,6 @@ export const STILL_EVERY_MS = 5_000;
 const ASK_AGAIN_MS = 1_000;
 const QUICK_ASKS = 3;
 
-/** The picture on the computer card: one at most every five seconds, and only after a step (`change`) or while one that
- * works on by itself is running. While there is none yet, it asks sooner for the first few times. */
 export function useComputerStill({ id, threadId }: Pick<Bot, "id" | "threadId">, { wanted, change, running, pageIsShown }: { wanted: boolean; change: string; running: boolean; pageIsShown: boolean }): string | null {
   const [still, setStill] = useState<string | null>(null);
   const [missedLate, setMissedLate] = useState(0);

@@ -1,6 +1,3 @@
-// Voices arrive at very different loudness (ElevenLabs, Fish, OpenAI, the built-in one): every spoken clip goes
-// through one gentle chain so a quiet voice is heard and a loud one never clips.
-
 let shared: { context: AudioContext; input: AudioNode } | null = null;
 
 function loudnessChain(context: BaseAudioContext, destination: AudioNode): AudioNode {
@@ -24,7 +21,6 @@ function loudnessChain(context: BaseAudioContext, destination: AudioNode): Audio
   return compressor;
 }
 
-/** Plays an <audio> element through the chain. Where the page has no Web Audio it plays as it is. */
 export function playLouder(audio: HTMLAudioElement): void {
   try {
     if (typeof globalThis.AudioContext !== "function") return;

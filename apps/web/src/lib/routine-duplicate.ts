@@ -4,7 +4,6 @@ import type { Routine, RoutineInput } from "./routines";
 
 const NAME_LIMIT = 80;
 
-/** The request that creates a paused copy of a routine: what it does, when and how, with none of its runs or state. */
 export function duplicateRoutineInput(source: Routine): RoutineInput {
   const room = NAME_LIMIT - t("automations.duplicateName", { name: "" }).length;
   return {

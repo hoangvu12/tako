@@ -17,7 +17,6 @@ export const TAKO_STATES = [
 
 export type TakoState = MarkState;
 
-/** Each bot colour's base paint for avatars, messages, mentions, and identity tokens. */
 export const TAKO_COLORS: Record<TakoColor, string> = MASCOT_INK;
 
 export const TAKO_COLOR_LABEL: Record<TakoColor, LocaleKey> = {
@@ -59,7 +58,6 @@ export function normalizeState(value: string | null | undefined): TakoState | nu
   return value && KNOWN_STATES.has(value) ? (value as TakoState) : null;
 }
 
-/** Pinned faces older versions saved under other names. */
 const PINNED_ALIASES: Record<string, TakoState> = { focused: "working", sleepy: "drowsy", worried: "scared" };
 
 type MascotMessage = {

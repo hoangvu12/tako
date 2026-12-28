@@ -1,5 +1,4 @@
-// A browser tab's own recognizer (the Web Speech API), for the web app. Chrome ends a continuous session on its own
-// after a quiet spell, so an unasked end starts it again and keeps what was already heard.
+// Chrome ends a continuous session on its own after a quiet spell.
 import { createVoiceEvents, levelOf, type VoiceBridge, type VoiceEnd } from "./bridge";
 import { webRecognition, type SpeechRecognitionLike } from "./device";
 import { openMic, type MicCapture } from "./mic-capture";
@@ -95,7 +94,6 @@ export function createWebSpeech(): VoiceBridge {
       committed = latest = "";
       finishing = false;
       listen(gen, options?.locale);
-      // the waveform only: the recognizer listens on its own, and a refused meter must not stop the words
       void openMic((frame) => events.level(levelOf(frame))).then((opened) => {
         if (gen === generation) mic = opened;
         else opened.close();

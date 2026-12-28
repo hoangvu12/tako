@@ -14,8 +14,6 @@ export function chiefFor<T extends ChiefCandidate>(bots: readonly T[]): T | unde
   return bots.find((bot) => bot.chiefOfStaff && !bot.hidden);
 }
 
-/** The first run shows its Chief step only for a Tako not yet introduced, where no other bot is the Chief;
- * otherwise the first run ends in the chat. */
 export function chiefStepFits<T extends ChiefCandidate>(bots: readonly T[], tako: (T & { welcomed?: boolean }) | undefined): boolean {
   if (!tako || tako.welcomed || tako.hidden) return false;
   const chief = chiefFor(bots);
@@ -32,8 +30,6 @@ export function useChiefStepOpen(): boolean {
   }, () => chiefStep, () => false);
 }
 
-/** What Create saves on Tako: seen, in the sidebar, and the Chief only where there is none, so a Chief someone
- * already has is never replaced. */
 export function createChiefPatch(tako: DefaultBotFields, chief: { id: string } | undefined): { welcomed: true; sidebarHidden?: false; chiefOfStaff?: true } {
   return { welcomed: true, ...(tako.sidebarHidden ? { sidebarHidden: false as const } : {}), ...(chief ? {} : { chiefOfStaff: true as const }) };
 }
@@ -43,19 +39,13 @@ export type IntroChip = "ai" | "apps" | "import" | "phone";
 export interface IntroFacts {
   aiReady: boolean;
   ownBots: number;
-  /** Known to have a connected app or a paired phone; unknown counts as not yet. */
   appsConnected?: boolean;
-  /** The phone app is offered (phoneAppEnabled); without it there is no phone chip. */
   phoneApp?: boolean;
-  /** This computer has skills or MCP servers from another AI tool to bring in. */
   importFound?: boolean;
 }
 
-/** At most this many chips under Tako's look around: a step done or tapped leaves, and the next takes its place. */
 export const INTRO_CHIPS = 3;
 
-/** The chips under Tako's look around (Simple mode), in order, before the cap: what is still missing, and on a place
- * with bots of the person's own only an AI. Adding a bot lives on the sidebar's +. */
 export function introChips(input: IntroFacts): IntroChip[] {
   const fresh = input.ownBots === 0;
   return [
@@ -70,8 +60,6 @@ export type IntroAsk = "inboxSummary" | "today" | "week" | "price" | "research";
 
 const MAIL = new Set(["gmail", "outlook"]), CALENDAR = new Set(["googlecalendar", "outlook"]);
 
-/** The three first jobs on Tako's starter card, each one real job one bot can finish in the first chat: a connected inbox
- * or calendar first, then jobs that need nothing connected. */
 export function introAsks(apps: readonly string[]): IntroAsk[] {
   return [
     ...(apps.some((app) => MAIL.has(app)) ? ["inboxSummary" as const] : []),
@@ -80,15 +68,12 @@ export function introAsks(apps: readonly string[]): IntroAsk[] {
   ].slice(0, 3);
 }
 
-/** The first jobs show while any AI answers, OpenCode's free backup included (most new people start on it); none while
- * the bot has no AI to send them to. */
 export function introAsksOffered(ai: "own" | "backup" | "none"): boolean {
   return ai !== "none";
 }
 
 let staged: string | null = null;
 
-/** The bot whose first messages arrive one at a time, as a first run lands in its chat; null once they have. */
 export function stageIntro(botId: string | null): void {
   staged = botId;
 }

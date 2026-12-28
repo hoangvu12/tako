@@ -26,7 +26,7 @@ export interface PendingTeamImport {
   grok?: GrokReview;
 }
 
-/** Client-side preview only; the server remains the trust boundary. */
+/** Security: a preview only; the server remains the trust boundary. */
 export function teamImportPreview(manifest: unknown): PendingTeamImport {
   if (typeof manifest === "string") manifest = markdownPackage(manifest);
   if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) {

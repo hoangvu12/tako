@@ -1,7 +1,6 @@
 type Box = { getBoundingClientRect(): { top: number } };
 
-/** Moves `scroller` alone so `target` sits at its top or centre. Element.scrollIntoView would also scroll every
- * overflow-hidden ancestor, sliding a dialog's frame and its header out of view. */
+/** Element.scrollIntoView also scrolls every overflow-hidden ancestor. */
 export function scrollWithin(
   scroller: Box & { scrollTop: number; clientHeight: number },
   target: Box & { offsetHeight?: number },

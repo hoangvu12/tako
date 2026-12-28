@@ -15,9 +15,6 @@ interface FakeHandle {
   failure: string | null;
 }
 
-/** Mirrors the committed splitter's contract: the whole text is redacted
- * first, blocks close at sentence separators, and the trailing piece stays
- * open until a later block exists. */
 function fakeSpeech(prepareOverride?: (text: string) => string[] | Promise<string[]>) {
   const handles: FakeHandle[] = [];
   const sink: ReplySpeechSink = {
@@ -128,7 +125,6 @@ describe("SpokenReplyStream", () => {
   });
 
   it("redacts credentials and private keys in the authoritative completed frame", async () => {
-    // A splitter that does no redaction of its own: the stream must.
     const { sink, handles } = fakeSpeech((text) => text.split(/(?<=[.!?])\s+/).filter(Boolean));
     const stream = new SpokenReplyStream(sink);
     const secret = "sk-ant-api03-" + "B".repeat(30);
@@ -155,13 +151,13 @@ describe("SpokenReplyStream", () => {
     const stream = new SpokenReplyStream(sink);
     stream.onRuntimeEvent(delta("Item one done. Tail "), owner);
     await settle();
-    expect(handles[0].pushes).toEqual([]); // still preparing: nothing closed yet
+    expect(handles[0].pushes).toEqual([]);
     stream.completeBotText("t", "turn-1", "Item one done. Full text.", owner, "m1");
     stream.onRuntimeEvent(delta("Item two opens. Second sentence. "), owner);
-    await release(0); // buffered prepare lands; the authoritative branch keeps the item-two tail
+    await release(0);
     await release(1);
     expect(handles[0].pushes).toEqual(["Item one done.", "Full text."]);
-    await release(2); // the surviving tail becomes a dirty pump
+    await release(2);
     expect(handles[0].inputs).toContain("Item two opens. Second sentence. ");
     expect(handles[0].pushes).toEqual(["Item one done.", "Full text.", "Item two opens."]);
     stream.onRuntimeEvent(turnDone(true), owner);

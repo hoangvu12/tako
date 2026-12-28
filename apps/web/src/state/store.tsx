@@ -307,10 +307,8 @@ export interface Bot extends DefaultBotFields, Pick<WireBot, "approvals" | "masc
   hasMore?: boolean;
   awaitingThreadSnapshot?: boolean;
   transcriptLoaded?: boolean;
-  /** `messages` came from this device's cache (or outlived a snapshot) and wait for the newest page to confirm them. */
   transcriptStale?: boolean;
   previewMessages?: Message[];
-  /** The server announces a switch before its snapshot lands; until then this, not threadId, is on screen. */
   switchingTo?: string;
   activeLeafId?: string | null;
 }
@@ -341,7 +339,6 @@ export function currentTaskBot(bot: Bot, threadId = bot.threadId): Bot {
 
 export type TaskUpdatePatch = Partial<Pick<Task, "modelSelection" | "pinnedMessageId">> & {
   updateBotDefault?: boolean;
-  /** with modelSelection: the pick lands while the thread works, for its next message */
   nextTurn?: boolean;
   projectId?: string | null;
   archivedAt?: number | null;
@@ -443,7 +440,6 @@ export interface AppState {
   notifications: NotificationLogEntry[];
   appSettingsOpen: boolean;
   appSettingsSection: AppSettingsSection;
-  /** Counts requests to open Settings: Settings moves between its panes locally and still follows the next request. */
   appSettingsRequest: number;
   appSettingsMarkedLabel?: LocaleKey;
   appSettingsOtherDevice?: Bot["device"];
@@ -453,7 +449,6 @@ export interface AppState {
   botSettingsExpandAccordion: boolean;
   botSettingsSectionStored: boolean;
   botSettingsExpandRemembered: boolean;
-  /** Counts requests to show a bot's computer: the bot panel lands on its Computer tab again even when already open. */
   computerTabRequest: number;
   browserPart: BrowserPart | null;
   deletingBots: Record<string, true>;
@@ -465,19 +460,13 @@ export interface AppState {
   unreadDividerPending?: string;
   connected: boolean;
   hydrated?: true;
-  /** the first chat snapshot failed; it is being asked for again (`retryLoad` asks now) */
   loadFailed?: true;
-  /** the first chat snapshot is waiting for the person's Tako cloud to wake; asked for again every moment meanwhile */
   loadWaking?: true;
-  /** what still loads after the open chat is drawn: the side data (engines, settings, routines, notifications,
-   *  webhooks) and the other chats' messages; a loading mark shows beside the name while either is syncing */
   sync: Record<SyncPart, SyncState>;
-  /** where the list and open chat on screen came from; `hydrated` is set with "fresh" only */
   source: DataSource;
   error: string | null;
   errorHelperThreadId?: string;
   notice: { kind: "thread-gone" | "bot-gone" | "steer-images" | "note"; botName: string | null; text?: string; threadId?: string;
-    /** an AI found on this computer the note offers to turn on; `connect`: none, so the note opens the connect flow */
     found?: { instanceId: string; name: string }; connect?: true } | null;
   revealThread: { threadId: string; nonce: number } | null;
   mascotMotion: {
@@ -491,7 +480,6 @@ export interface AppState {
   sideThread: SideThread | null;
   dm: OpenedDm | null;
   loadingOlder: Record<string, true>;
-  /** Bumped when a transcript is replaced or its branch moves, never on append; stale scrollback pages are dropped. */
   transcriptGeneration: Record<string, number>;
 }
 
@@ -546,10 +534,9 @@ export type Action =
   | { type: "instances"; instances: InstanceInfo[] }
   | { type: "configStatus"; config: ConfigStatus; ofThisDevice?: true }
   | { type: "liveCall"; call: LiveCallState | null }
-  /** Applied only if no live.call frame landed and no later lookup answered while it was out. */
   | { type: "liveCallLookup"; call: LiveCallState | null; since: number; seq: number }
   | { type: "profileSaved"; profile: Partial<NonNullable<ConfigStatus["profile"]>> }
-  | { type: "select"; id: string; /** opened again as the server's copy lands: no hop, and its New line though it is on screen */ quiet?: true }
+  | { type: "select"; id: string; quiet?: true }
   | {
       type: "send";
       botId: string;
@@ -559,7 +546,6 @@ export type Action =
       threadId?: string;
       pointed?: import("../../../../packages/shared/design/pick").Pointed[]; inView?: import("../../../../packages/shared/design/pick").DesignInView; mode?: "chat" | "goal";
       followUp?: import("../../../../packages/shared/follow-up").FollowUp; mentions?: string[]; refs?: import("../../../../packages/shared/references").MessageRefInput[]; onError?: () => void;
-      /** The server answered the send, or it failed: the composer lets go of its Send button. */
       onSettled?: () => void;
     }
   | { type: "pendingQueued"; threadId: string; queueId: string; text: string; reason?: SteerQueueReason }
@@ -616,7 +602,6 @@ export type Action =
   | { type: "browserPart"; part: BrowserPart | null }
   | ({ type: "computerControl"; botId: string } & ComputerControlState)
   | { type: "modelVariantRuntime"; event: RuntimeEvent }
-  /** `nextTurn`: picked while the thread works, so the running reply keeps its model and the next message uses this one. */
   | ({ type: "setModel"; botId: string; selection: ModelSelection; updateBotDefault?: boolean; nextTurn?: boolean }
     & ({ threadId?: string; onSettled?: undefined } | { threadId: string; onSettled: (answer: SaveAnswer) => void }))
   | { type: "interrupt"; botId: string; threadId?: string; onError?: () => void }
@@ -801,7 +786,6 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
       const owner = loaded.bots.find((candidate) => candidate.threadId === action.threadId);
       if (owner && (state.unreadDivider?.threadId === action.threadId || state.unreadDividerPending === action.threadId)) {
         const cursor = threadReadCursor(owner);
-        // a line already drawn stays where it is: opening the chat moved the read cursor past it
         const drawn = state.unreadDivider?.threadId === action.threadId && owner.messages.some((message) => message.id === state.unreadDivider?.messageId);
         const messageId = drawn ? state.unreadDivider!.messageId : firstUnreadMessageId(owner.messages, cursor);
         loaded.unreadDivider = messageId ? { threadId: action.threadId, messageId } : null;
@@ -839,7 +823,6 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
         const held = new Set(owner.messages.map((message) => message.id));
         return {
           ...owner,
-          // A page that raced an edit can overlap held rows; the held copy is newer.
           messages: [...action.messages.filter((message) => !held.has(message.id)), ...owner.messages],
           hasMore: action.hasMore,
         };
@@ -860,7 +843,6 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
     case "sharedList":
       return { ...state, sharedList: action.gap };
     case "botsOrdered": {
-      // The server's fleet order (PUT /api/bots/order): a stable partial reorder, so the sidebar shows what a phone just did.
       const bots = reorderStable(state.bots, action.botIds);
       return bots.every((bot, index) => bot === state.bots[index]) ? state : { ...state, bots };
     }
@@ -881,7 +863,6 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
       return { ...state, routinesLoadState: "error" };
     case "routinePatched": {
       const existing = state.routines.find((routine) => routine.id === action.routine.id);
-      // A PATCH's answer and the server's broadcast of it can arrive in either order: never step back to an older edit.
       if (existing && existing.updatedAt > action.routine.updatedAt) return state;
       return {
         ...state,
@@ -984,7 +965,6 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
     case "botAdded":
       return withMascotMotion({
         ...state,
-        // The HTTP response and its SSE broadcast race; fold both without showing the bot twice.
         bots: [action.bot.messages ? action.bot : { ...action.bot, messages: [] }, ...state.bots.filter((bot) => bot.id !== action.bot.id)],
         ...(action.preserveSelection ? {} : { activeView: "chat" as const, selectedId: action.bot.id }),
       }, action.bot.id, "arrive");
@@ -1039,7 +1019,6 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
       }
       if ((switchedThread || (before.awaitingThreadSnapshot && action.bot.threadId === before.threadId)) &&
           Array.isArray(action.bot.messages)) {
-        // The slim deletion broadcast can beat the full snapshot; later duplicate snapshots must not overwrite newer messages.
         return reducer(switching, { type: "taskSwitched", bot: { ...before, ...action.bot, ...clearedSettings(action.bot, before), messages: action.bot.messages } });
       }
       const patched = updateBot(switching, action.bot.id, (b) => ({
@@ -1048,10 +1027,9 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
         threadId: switchedThread ? action.bot.threadId : b.threadId,
         activeLeafId: switchedThread ? null : b.activeLeafId,
         awaitingThreadSnapshot: switchedThread || b.awaitingThreadSnapshot,
-        // Complete frames omit cleared optional fields; copy them so the spread cannot keep stale values.
         ...clearedSettings(action.bot, b),
         tasks: action.bot.tasks ? mergeTaskStamps(b.tasks, action.bot.fromIndex ? withTaskSettings(b.tasks, action.bot.tasks) : action.bot.tasks) : b.tasks,
-        // Old approvals must never be sent to the replacement thread while its transcript loads.
+        // Security: old approvals must never be sent to the replacement thread while its transcript loads
         messages: switchedThread ? [] : b.messages,
         hasMore: switchedThread ? undefined : b.hasMore,
         transcriptStale: switchedThread ? undefined : b.transcriptStale, ...(switchedThread ? {} : firstLivePage(before, action.bot)),
@@ -1061,7 +1039,6 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
     case "messageAdded": {
       const bot = state.bots.find((b) => b.threadId === action.threadId);
       if (!bot) return state;
-      // The POST response and its SSE frame race; moving the leaf back to a repeat can hide a newer reply.
       if (bot.messages.some((message) => message.id === action.message.id)) return state;
       const stamped = bumpThreadUpdatedAt(state, action.threadId, action.message.at, movesThreadToTop(action.message), action.message.turnCompletedAt ?? action.message.at);
       const optimisticId = action.message.sendId
@@ -1076,14 +1053,12 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
           messages: current.messages.map((message, index) =>
             index === optimisticIndex ? action.message : message
           ),
-          // a leaf moved back to the send's parent (a snapshot older than the send) still follows the send
           activeLeafId: current.activeLeafId === optimisticId || (current.activeLeafId ?? null) === (action.message.parentId ?? null)
             ? action.message.id
             : current.activeLeafId,
         }));
       }
       const next = updateBot(stamped, bot.id, (b) => {
-        // A message parented off the leaf is a late chain-insert; the leaf stays put.
         const adoptsLeaf = (action.message.parentId ?? null) === (b.activeLeafId ?? null);
         return { ...b, messages: [...b.messages, action.message], activeLeafId: adoptsLeaf ? action.message.id : b.activeLeafId };
       });
@@ -1299,7 +1274,6 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
       const open = action.open ?? !state.appSettingsOpen;
       return {
         ...state,
-        // Settings is a modal over the window: whatever side panel was open stays open under it, as in Grok Bot.
         appSettingsOpen: open,
         appSettingsSection: action.section ?? (open && state.appSettingsSection === "bots" ? "general" : state.appSettingsSection),
         appSettingsRequest: open ? state.appSettingsRequest + 1 : state.appSettingsRequest,
@@ -1412,8 +1386,6 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
       const threadId = action.threadId ?? bot?.threadId;
       if (!bot || threadId !== bot.threadId) return animated;
       if (bot.messages.some((message) => message.sendId === action.sendId)) return animated;
-      // a leaf the transcript does not hold (none yet, or a pointer ahead of its message) would leave the send alone on
-      // screen until the server's copy lands: it chains onto the last row shown instead
       const leaf = bot.activeLeafId && bot.messages.some((message) => message.id === bot.activeLeafId)
         ? bot.activeLeafId : visibleMessages(bot).at(-1)?.id ?? null;
       const message = optimisticUserMessage(
@@ -1458,7 +1430,6 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
       return action.cwd !== undefined ? state : { ...state, selectedId: action.botId, activeView: "chat" };
     case "switchTask": {
       const { [action.threadId]: _old, ...backgroundThreadEvents } = state.backgroundThreadEvents;
-      // a conversation the cache holds current shows at once; the switch's own page then confirms the same rows
       const { cached } = action, moved = updateBot({ ...state, backgroundThreadEvents, selectedId: action.botId, activeView: "chat", revealThread: { threadId: action.threadId, nonce: (state.revealThread?.nonce ?? 0) + 1 } }, action.botId,
         (bot) => (cached ? { ...bot, ...rowPreviewFor(bot, action.threadId), threadId: action.threadId, messages: cached.messages, hasMore: cached.hasMore, activeLeafId: cached.activeLeafId, transcriptLoaded: true, transcriptStale: undefined, switchingTo: action.threadId } : { ...bot, switchingTo: action.threadId }));
       const shown = cached && moved.bots.find((bot) => bot.id === action.botId);
@@ -1500,7 +1471,6 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
       const opened = switched.bots.find((bot) => bot.id === action.bot.id);
       if (opened && opened.id === switched.selectedId) {
         switched = { ...switched, unreadDivider: state.unreadDivider?.threadId === opened.threadId ? state.unreadDivider : openedUnreadDivider(switched, opened.threadId, threadOpensUnread(opened), visibleMessages(opened), threadReadCursor(opened)) };
-        // The snapshot predates the switch's own announcement and must not put the unread dot back.
         if (switched.activeView === "chat") switched = updateBot(switched, opened.id, (bot) => ({ ...bot,
           unread: Boolean(bot.tasks?.some((task) => task.threadId !== bot.threadId && task.unread && onBotRow(task))),
           tasks: bot.tasks?.map((task) => task.threadId === bot.threadId ? { ...task, unread: false } : task) }));
@@ -1587,7 +1557,6 @@ export const initialState: AppState = {
 
 export { api, ApiError, liveCallFromFrame };
 
-/** Messages per snapshot thread and per scrollback page: the server's own page maximum. */
 export { MESSAGE_PAGE_SIZE };
 
 
@@ -1603,7 +1572,6 @@ export async function persistBotUpdate(
   return result.bot;
 }
 
-/** Non-optimistic: local state changes only after the server removed the bot and any computer only it owned. */
 const pendingBotDeletions = new Map<string, Promise<void>>();
 
 export async function requestConfirmedBotDeletion<Answer>(
@@ -1642,7 +1610,6 @@ export interface Store {
 export const StoreContext = createContext<Store | null>(null);
 
 let retryHydrate: (() => void) | null = null;
-/** Asks for the chat snapshot again now, when the first one failed (`AppState.loadFailed`). */
 export function retryLoad(): void {
   retryHydrate?.();
 }
@@ -1651,8 +1618,6 @@ const storeReducer = rereadsAfterLateAnswers(reducer);
 const asShown = (state: AppState): AppState => withStartedWorkWaits(withoutOfflineWork(state));
 
 let rereadSnapshot: ((alsoAfterThisOne?: boolean) => void) | null = null;
-/** Reads the whole snapshot again while the live stream cannot open, so what it would have brought (a reply, a turn
- * ending) still arrives. A no-op while a read is already under way. */
 export function rereadWithoutStream(): void {
   rereadSnapshot?.();
 }
@@ -1744,7 +1709,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
-    // StrictMode runs this cleanup once against the same memoized queue; revive undoes it.
     botPatchQueue.revive();
     const stopFlushing = flushWhenLeaving(botPatchQueue, window);
     return () => { stopFlushing(); botPatchQueue.dispose(); };
@@ -1777,7 +1741,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       api(`/api/bots/${botId}/cards/${messageId}`, { method: "PATCH", body: JSON.stringify(patch) });
 
     const waitForExecutionSettings = async (expectedBots: Bot[], threadId?: string) => {
-      // Capture this send's task save before waiting on slower profile saves.
       const taskWrite = threadId ? taskWrites.get(threadId)?.execution : undefined;
       const defaultWrites = [...taskWrites.values()].filter((write) => write.updatesDefault && expectedBots.some((bot) => bot.id === write.botId));
       await Promise.all([taskWrite, ...defaultWrites.map((write) => write.execution), ...expectedBots.map(async (expected) => {
@@ -1815,7 +1778,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }).catch((error) => {
         if (onSettled) onSettled({ saved: false, reason: friendlyError(error) });
         else showErrorIn(threadId)(error);
-        // Keep blocking sends while reconciliation fails or a newer write owns this lane.
         if (taskWrites.get(threadId) === pending) {
           pending.patch = {};
           const reconcile = (retryMs = RECONCILE_RETRY_MS): Promise<void> => api<{ bots: BotAnnouncement[] }>(`/api/bots?messages=${MESSAGE_PAGE_SIZE}`).then((answer) => {
@@ -1834,7 +1796,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       });
     };
 
-    /** Capture before the optimistic reducer runs, so approval/model writes cannot race a resuming response. */
+    /** Security: captured before the optimistic reducer runs, so approval writes cannot race a resuming response. */
     const executionBotsForThread = (threadId: string): Bot[] => {
       const snapshot = stateRef.current;
       const botIds = new Set<string>();
@@ -1849,7 +1811,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const wrapped: React.Dispatch<Action> = (action) => {
       if (leavingIsHeld() && stateRef.current.appSettingsOpen && !reducer(stateRef.current, action).appSettingsOpen) { whenMayLeave(() => wrapped(action)); return; }
       const showError = showErrorIn("threadId" in action ? action.threadId : undefined);
-      // a saved setting re-renders the whole app: as a transition, so the switch that saved it and the next click never wait
       if (action.type === "configStatus") { startTransition(() => rawDispatch(action)); return; }
       if (["select", "newTask", "switchTask", "showChat"].includes(action.type)) selectionRevision.current++;
       // Pin before any await or optimistic state change.
@@ -1899,7 +1860,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       trailAction(action);
       switch (action.type) {
         case "loadOlderMessages": {
-          // The guard, not the reducer flag: stateRef still holds the pre-dispatch state.
           if (olderPagesInFlight.has(action.threadId)) break;
           olderPagesInFlight.add(action.threadId);
           const current = stateRef.current;
@@ -2002,7 +1962,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           if (threadId) noteSentHere(threadId);
           const arrived = () => sendArrived(messagesIn(action.botId, threadId), sendId);
           const outbox = threadId && !action.pointed?.length && !action.refs?.length && !action.followUp ? sendOutbox() : null;
-          // the bot's working row shows with the bubble, not when the server answers the send
           if (threadId && botBeforeSend?.threadId === threadId && !botBeforeSend.busy) { forgetStopPress(threadId); noteSentTurn(threadId, sendId); }
           if (threadId) outbox?.hold({ ownerId: action.botId, threadId, sendId, text: action.text, at: Date.now(), ...(action.replyToId ? { replyToId: action.replyToId } : {}), ...(action.mode ? { mode: action.mode } : {}), ...(action.mentions?.length ? { mentions: action.mentions } : {}) });
           void inThreadOrder(threadId, () => outbox?.waitBehind(sendId) ? Promise.reject(new QueuedBehindError()) : waitForExecutionSettings(botBeforeSend ? [botBeforeSend] : [], threadId)
@@ -2126,9 +2085,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           break;
         }
         case "newBot": {
-          // A plain New Bot is Grok Bot's Create New Bot dialog; it comes back here with the person's name, shape and colour.
           if (!action.choices && !action.onCreated && !action.onError && !action.preserveSelection) { openCreateBot(action.section); break; }
-          // A double click lands before React paints the pending state.
           if (creatingBot || stateRef.current.botCreationPending) break;
           creatingBot = true;
           rawDispatch({ type: "botCreationPending", on: true });
@@ -2383,13 +2340,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       refresh.timer = setTimeout(() => {
         refresh.timer = null;
         const retry = () => void loadPeripheral(part, true).catch((nextError) => schedulePeripheralRetry(part, nextError));
-        // A Cloud home asleep: retry once it is awake again, never wake it for this.
         if (!cloudAsleep()) return retry();
         const stop = onCloudPower((asleep) => { if (!asleep) { stop(); if (alive) retry(); } });
       }, delay);
     };
     const ownRoute = (): PartSource => ({ since: Date.now() - ROUTINE_RUNS_WINDOW_MS, read: readSnapshot });
-    // the side data is syncing while any of its reads is under way
     let peripheralReads = 0;
     const loadPeripheral = (part: PeripheralPart, protectLiveFrames: boolean, source = ownRoute()): Promise<void> => {
       if (peripheralReads++ === 0) rawDispatch({ type: "sync", part: "peripherals", sync: "syncing" });
@@ -2406,7 +2361,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       try {
         const apply = await part.request(source);
         if (!alive || refresh.generation !== generation) return;
-        // A retry must never replace a live patch that arrived after its request began.
         if (protectLiveFrames && refresh.version !== version) {
           schedulePeripheralRetry(part);
           return;
@@ -2414,7 +2368,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         apply();
         refresh.attempt = 0;
       } catch (error) {
-        // A newer refresh owns this lane now.
         if (!alive || refresh.generation !== generation) return;
         throw normalizeSnapshotFailure(error);
       }
@@ -2474,7 +2427,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return alive && chatReady;
     };
 
-    // Hydrate only after the stream's hello; queue frames during the REST snapshot and apply them on top.
+    // Hydrate only after the stream's hello, with the frames that come meanwhile applied on top
     let hydrated = false;
     let hydrationPromise: Promise<boolean> | null = null;
     let loadRetry: ReturnType<typeof setTimeout> | undefined, loadAttempts = 0, wakingSince = 0, wakeGaveUp = false;
@@ -2495,7 +2448,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         } while (alive && rehydrateRequested);
         if (!alive) return false;
         if (!loaded) {
-          // a Tako cloud waking up answers nothing useful for a while: keep asking every moment, not as a failure
           if (!wakeGaveUp && cloudWakingLoad(chatError, wakingSince > 0) && Date.now() - (wakingSince ||= Date.now()) < WAKING_LOAD_MS) {
             rawDispatch({ type: "loadWaking" });
             clearTimeout(loadRetry);
@@ -2520,7 +2472,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     let hydrationFallback: ReturnType<typeof setTimeout> | undefined;
 
     handleFrame = (frame) => {
-      // a preference changed at this place, maybe at another of the person's
       if ((frame as { kind: string }).kind === "ui-prefs") { void pullSyncedPrefs(); return; }
       if (frame.kind === "config") bumpPeripheralVersion("config", "instances");
       else if (frame.kind === "routine" || frame.kind === "routine.deleted" || frame.kind === "routine.run") {
@@ -2677,7 +2628,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       onSnapshotRequired: () => {
         releaseSendHold(); clearTimeout(hydrationFallback);
         publishMissedFrames();
-        // Frames buffered before a non-resumable stream belong to an abandoned generation, and so do the turns they named.
         pendingFrames.splice(0);
         forgetLiveTurns(); forgetTurnStatuses(); forgetLiveReplies(); forgetLiveContexts();
         return hydrate();
@@ -2693,8 +2643,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const navigationBeforeFirstRead = { navigationAtStart: selectionRevision.current, navigationSince: stateRef.current.transcriptGeneration };
     void readOnCurrentRoute((signal) => readFirstChat<ChatSnapshot>(selectedChat(), <T,>(path: string) => readSnapshot<T>(path, signal)), lifecycle.signal).then((first) => {
       if (!alive) return;
-      // the stream resumes after the snapshot's own cursor, so nothing between the two is lost; a server that cannot
-      // replay that far says so in its hello and the store reads a snapshot as it always did
       if (first?.chat.cursor && !hydrated && !hydrationPromise) {
         applyChat(first.chat, { ...beginLoad(), ...navigationBeforeFirstRead });
         hydrated = true;
@@ -2746,7 +2694,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const onFocus = () => {
       const now = Date.now();
-      if (now - lastFocusProbe.current < 30_000) return; // a status read can run engine CLIs, and a Keychain prompt refocuses the window
+      if (now - lastFocusProbe.current < 30_000) return; // macOS refocuses the window after a Keychain prompt, which an engine CLI's status read can raise
       lastFocusProbe.current = now;
       void refreshInstances({ cached: true }); nudgeModelLists();
     };

@@ -4,8 +4,6 @@ import {
   type ReorderSnapshot,
 } from "./sidebar-reorder";
 
-// Work: a 30px heading over dodo and echo; then unassigned: a heading over atlas, bea and cleo; then a zone that takes no bots.
-// Rows are 54px with a 4px gap, so each row's pitch is 58.
 const row = (id: string, list: string, top: number) => ({ id, list, top, height: 54 });
 const snapshot: ReorderSnapshot = {
   gap: 4,
@@ -73,7 +71,6 @@ describe("where a dragged row goes", () => {
   });
 
   it("by recent activity, only changes section: over its own it stays, in another it sorts by its rank", () => {
-    // newest first: dodo, atlas, echo, bea, cleo
     const ranks = new Map([["dodo", 0], ["atlas", 1], ["echo", 2], ["bea", 3], ["cleo", 4]]);
     expect(reorderTarget(snapshot, lists, "atlas", 340, ranks)).toBeNull();
     expect(releaseMove(lists, "atlas", reorderTarget(snapshot, lists, "atlas", 340, ranks), false)).toBeNull();
@@ -108,7 +105,6 @@ describe("the rows making room", () => {
   it("close the gap and open one in another section when the row goes up into it", () => {
     const target = reorderTarget(snapshot, lists, "bea", 100)!;
     const shifts = reorderShifts(snapshot, "bea", target);
-    // echo makes room; unassigned's heading and atlas come down with it; cleo, past bea's old place, stays put
     expect(shifts.rows).toEqual(new Map([["echo", 58], ["cleo", -58]]));
     expect(shifts.zones).toEqual(new Map([["bots", 58]]));
     expect(landingTop(snapshot, "bea", target, shifts)).toBe(92);
@@ -122,7 +118,6 @@ describe("the rows making room", () => {
     expect(target).toEqual({ list: "Late", index: 1, folded: false });
     const shifts = reorderShifts(moved, "echo", target);
     expect(shifts.zones).toEqual(new Map([["bots", -58], ["chats", -58], ["late", -58]]));
-    // gus is past the gap: its section rises and it comes back down, so it stays where it was
     expect(shifts.rows).toEqual(new Map([["gus", 58]]));
     expect(landingTop(moved, "echo", target, shifts)).toBe(474);
     expect(releaseMove(withLate, "echo", target, false)).toEqual({ section: "Late", order: ["fig", "echo", "gus"] });

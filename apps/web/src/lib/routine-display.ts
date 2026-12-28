@@ -8,7 +8,6 @@ export function routineRunTime(run: RoutineRun): number {
   return run.createdAt || run.startedAt || run.scheduledFor;
 }
 
-/** A run that failed only because a step did, after its reply came back. */
 export function partlyDone(run: RoutineRun): boolean {
   return run.status === "failed" && run.partial === true && !run.goalStatus;
 }
@@ -50,7 +49,6 @@ export const clockText = (time: string) => {
   return new Date(2026, 0, 1, hour ?? 0, minute ?? 0).toLocaleTimeString(activeLocale(), { hour: "numeric", minute: "2-digit", hourCycle: deviceHourCycle() });
 };
 
-/** "Changes to example.com", "New posts in example.com/feed", "The price on shop.example". */
 export function probeLine(probe: NonNullable<Routine["probe"]>): string {
   if (probe.kind === "script") {
     if (probe.post) return t("routines.probe.scriptPost");
@@ -59,12 +57,10 @@ export function probeLine(probe: NonNullable<Routine["probe"]>): string {
   }
   if (probe.event) return probe.event.says;
   let place = probe.url;
-  try { const url = new URL(probe.url); place = url.hostname + (url.pathname.length > 1 ? url.pathname : ""); } catch { /* as given */ }
+  try { const url = new URL(probe.url); place = url.hostname + (url.pathname.length > 1 ? url.pathname : ""); } catch {}
   return t(`routines.probe.${probe.kind as "feed" | "page" | "price"}`, { place });
 }
 
-/** The strip from the runs the app holds, so it moves the moment a run ends; the server's own says which were free
- * re-runs after an update problem and which the weekly limit skipped. */
 export function liveStrip(routine: Routine, runs: readonly RoutineRun[]): RoutineStripEntry[] {
   const server = routine.strip ?? [];
   const reruns = new Set(server.filter((entry) => entry.rerun).map((entry) => entry.at));
@@ -76,7 +72,6 @@ export function liveStrip(routine: Routine, runs: readonly RoutineRun[]): Routin
   }));
 }
 
-/** A run the account's weekly limit skipped: no failure, nothing to fix, only "skipped: weekly limit" on its strip. */
 export function isLimitSkip(run: Pick<RoutineRun, "status" | "weeklyLimit">): boolean {
   return run.status === "missed" && run.weeklyLimit === true;
 }

@@ -8,7 +8,6 @@ export type UploadInit = {
   signal?: AbortSignal;
 };
 
-/** A transport that carries the page's API calls elsewhere; null leaves the url to the default path. */
 export type UploadRoute = (url: string, init: UploadInit, onProgress: UploadProgress) => Promise<Response> | null;
 
 type XhrProgress = { loaded: number; total: number; lengthComputable: boolean };

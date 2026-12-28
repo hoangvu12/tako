@@ -6,9 +6,7 @@ import type { Point, TakoKey } from "./puppet/key.ts";
 import { REST } from "./puppet/rest.ts";
 import { STROKE, onBody } from "./puppet/style.ts";
 
-/** How far past its box a tako may draw before something cuts it off, per side, in view units (the box is 84 across). */
 export type Room = readonly [left: number, top: number, right: number, bottom: number];
-/** How much of a move's travel away from standing is kept, across and up and down. */
 export type Fit = readonly [shareKeptAcross: number, shareKeptUpDown: number];
 
 export const ANY_ROOM: Room = [Infinity, Infinity, Infinity, Infinity];
@@ -37,10 +35,6 @@ export function shareBelowMiddle(body: TakoBodyId, growth: number): number {
   return (((low[1] + high[1]) / 2) * growth - (BOX.low[1] + BOX.high[1]) / 2) / TAKO_VIEW.size;
 }
 
-/**
- * How far to move a key's drawing so it stays in the room: the share of its travel the fit drops, then whatever still sticks out pushed
- * back in. Nothing is asked of the standing drawing (a tall tako's ears may already pass the box), so standing never moves.
- */
 export function shiftInRoom(key: TakoKey, body: TakoBodyId, fit: Fit, room: Room): Point {
   const home = standingOf(body), now = drawnOf(key, body), low = [BOX.low[0] - room[0], BOX.low[1] - room[1]], high = [BOX.high[0] + room[2], BOX.high[1] + room[3]];
   const along = (axis: 0 | 1) => {
@@ -53,10 +47,6 @@ export function shiftInRoom(key: TakoKey, body: TakoBodyId, fit: Fit, room: Room
   return [along(0), along(1)];
 }
 
-/**
- * The room between a mark's box and the nearest thing that clips it (a scrolling list, or the window), in view units of a tako drawn
- * `growth` times its size about the view's origin.
- */
 export function roomAround(mark: Element, unitsPerPixel: number, growth: number): Room {
   const box = mark.getBoundingClientRect();
   let left = 0, top = 0, right = innerWidth, bottom = innerHeight;

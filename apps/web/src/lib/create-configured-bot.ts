@@ -3,7 +3,6 @@ import type { Routine } from "./routines";
 import type { BotCreationDraft } from "./bot-creation-draft";
 import type { TakoBodyId, TakoLookId } from "../../../../packages/shared/tako-looks";
 
-/** File setup and native consent finish before Chief handover or routine activation can affect other work. */
 export async function createConfiguredBot(
   draft: BotCreationDraft,
   request: typeof api = api,
@@ -20,7 +19,6 @@ export async function createConfiguredBot(
   const response = await request<{ bot: Bot }>("/api/bots", {
     method: "POST", body: JSON.stringify({ name: profile.name, title: profile.title,
       description: profile.description, ...chosenAi, section: profile.section,
-      // A new bot's chat starts empty, as Grok Bot's does: no greeting and no setup card.
       useDefaults: false, greeting: false, ...(look ? { look } : {}), ...(takoBody ? { takoBody } : {}),
       ...(Object.hasOwn(template.profile, "toolScope") ? { settings: { toolScope } } : {}),
       ...(preset ? { preset: preset.id } : {}) }),
@@ -56,7 +54,7 @@ export async function createConfiguredBot(
     const message = error instanceof Error ? error.message : String(error);
     throw new Error(cleanup.length ? `${message}. Cleanup failed for ${cleanup.join(", ")}; remove them before retrying.` : message);
   }
-  // Creation is complete: never delete a bot whose routine may have run, undo a Chief handover, or invite a duplicate retry.
+  // Its routine may have run by now, so a failed handover never deletes the bot
   if (chiefOfStaff) {
     try {
       const result = await request<{ bot: Bot }>(`/api/bots/${bot.id}`, {

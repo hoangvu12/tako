@@ -1,17 +1,8 @@
-// A Cloud home on a plan that sleeps tells its pages it is going to sleep (a `power` frame on the event stream, or an
-// "asleep" answer). Nobody is ever shown that: a page someone is using wakes it at once (one POST the home counts as
-// someone using it, which through the public edge also starts a stopped machine) and only says it is connecting. A page
-// left untouched stays quiet so the home can sleep, and wakes on the person's next touch, key press or return to it.
-// On every other Cloud, and on a computer's own server, nothing here ever changes state.
-
-/** Background requests (polls nobody asked for just now) carry this header, so the home doesn't count them as someone
- * using it (server/cloud-power.ts `countsAsActivity`). */
 export const BACKGROUND_HEADER = "x-tako-background";
 export const BACKGROUND_HEADERS: Record<string, string> = { [BACKGROUND_HEADER]: "1" };
 export const CLOUD_POWER_HEADER = "x-tako-cloud-power";
 const WAKE_PATH = "/api/cloud/wake";
 export type PageWakeIntent = "type" | "click";
-/** A page with no touch, key press or return to it for this long is left alone, so its home can sleep. */
 export const IDLE_PAGE_MS = 10 * 60_000;
 
 type Listener = (asleep: boolean) => void;
@@ -21,7 +12,6 @@ let detach: (() => void) | null = null;
 let lastActive = Date.now();
 const now = () => Date.now();
 
-/** The person did something on this page (a touch, a key press, the page showing again). */
 export function noteCloudPageActivity(at = now()): void {
   lastActive = at;
 }
@@ -41,17 +31,14 @@ export function onCloudPower(listener: Listener): () => void {
   return () => { listeners.delete(listener); };
 }
 
-/** The person acted and the home hasn't answered yet, or a send waits for it to wake: the page says it is waking. */
 export function cloudWaking(): boolean {
   return waking || sendsHeld > 0;
 }
 
-/** A send is waiting for the Cloud to wake. */
 export function cloudSendWaiting(): boolean {
   return sendsHeld > 0;
 }
 
-/** Keeps the page saying the Cloud is waking while a send waits for it; the returned function ends this hold. */
 export function holdCloudWaking(): () => void {
   sendsHeld++;
   notifyWaking();
@@ -85,9 +72,6 @@ function set(next: boolean) {
   for (const listener of listeners) listener(next);
 }
 
-/** The person is back: wake the Cloud by using it. One request the home counts as someone using it (the event stream
- * reconnecting is not one) also ends a sleep it agreed to but has not carried out, so its held polls stop answering
- * "asleep". */
 export function markCloudAwake(intent: PageWakeIntent = "click"): void {
   if (!asleep) return;
   setWaking(true);
@@ -98,7 +82,6 @@ export function markCloudAwake(intent: PageWakeIntent = "click"): void {
   set(false);
 }
 
-/** The Cloud answered a background read, so something else woke it: back to normal without counting as use. */
 export function noteCloudAwake(): void {
   if (!asleep) return;
   detach?.();
@@ -106,7 +89,6 @@ export function noteCloudAwake(): void {
   set(false);
 }
 
-/** The home agreed to sleep. A page in use wakes it straight back; an untouched one waits for the person's next action. */
 export function markCloudAsleep(
   target: Pick<Window, "addEventListener" | "removeEventListener"> | undefined = globalThis.window,
   visibility: Pick<Document, "addEventListener" | "removeEventListener" | "visibilityState"> | undefined = globalThis.document,
@@ -128,12 +110,10 @@ export function markCloudAsleep(
   };
 }
 
-/** The page is out of sight: a background tab, a minimized or hidden window. */
 export function pageHidden(): boolean {
   return typeof document !== "undefined" && document.visibilityState === "hidden";
 }
 
-/** Resolves once the page shows again (at once when it isn't hidden); rejects if `signal` aborts first. */
 export function pageShown(signal?: AbortSignal): Promise<void> {
   if (!pageHidden()) return Promise.resolve();
   return new Promise((resolve, reject) => {
@@ -146,22 +126,18 @@ export function pageShown(signal?: AbortSignal): Promise<void> {
   });
 }
 
-/** The Cloud's edge answers this way while it starts a stopped machine: the request never reached the home. */
 export function wakingAnswer(response: Pick<Response, "status" | "headers">): boolean {
   return response.status === 503 && (response.headers.get(CLOUD_POWER_HEADER) === "waking" || response.headers.has("retry-after"));
 }
 
-/** An "asleep" answer from the home (held polls and refused background requests carry it). */
 export function asleepAnswer(response: Pick<Response, "status" | "headers">): boolean {
   return response.status === 503 && response.headers.get(CLOUD_POWER_HEADER) === "asleep";
 }
 
-/** The event stream's frame for it. */
 export function sleepingFrame(frame: { kind: string; state?: unknown }): boolean {
   return frame.kind === "power" && frame.state === "sleeping";
 }
 
-/** Tests only. */
 export function resetCloudPowerForTests(): void {
   detach?.();
   detach = null;

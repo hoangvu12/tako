@@ -24,7 +24,6 @@ async function openChat(botId: string, opening?: TemplateOpening): Promise<void>
 }
 
 export async function addTemplate(manifest: unknown, dispatch: (action: Action) => void, opening?: TemplateOpening): Promise<AddedTemplate> {
-  // SAFETY: this endpoint is owned by the app and returns the imported records.
   const response = (await api("/api/teams/import?mode=add", { method: "POST", body: JSON.stringify(manifest) })) as AddedTemplate;
   if (response.alreadyAdded) return { bots: [], alreadyAdded: true };
   for (const bot of response.bots) dispatch({ type: "botAdded", bot });

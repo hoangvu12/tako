@@ -3,7 +3,6 @@ export const COLUMN_MAX_CHARS = 12;
 export const CHAR_PX = 7.5;
 const SAMPLE_ROWS = 100;
 
-/** The browser gives every column at least this and shares the rest of the row by how much each column has to say. */
 export function columnMinimums(header: readonly string[], rows: readonly (readonly string[])[], besideTitle = 0): number[] {
   const floor = (texts: readonly string[]) => {
     const longest = longestOf(texts.flatMap((text) => text.split(/\s+/)));

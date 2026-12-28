@@ -125,8 +125,7 @@ export function useLiveReplyActive(threadId: string | null | undefined): boolean
   );
 }
 
-/** What a streaming reply may show: secrets masked as the stored message masks them, and a private key that has
- * begun but not ended held back whole. */
+/** Security: text shaped like a key is masked as in the stored message, and a private key that has begun but not ended is held back whole. */
 export function shownReplyText(text: string): string {
   const redacted = redactSecretsInText(text);
   for (const match of redacted.matchAll(/-----BEGIN [A-Z ]*PRIVATE KEY-----/g)) {

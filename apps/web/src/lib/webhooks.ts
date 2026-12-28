@@ -28,8 +28,7 @@ export function webhookMaxPendingRunsInput(text: string): number | null | undefi
 
 export const RECENT_DELIVERIES = 5;
 
-/** One delivery as the webhook's sheet lists it. Built from the outcome and status code alone: a rejected delivery's
- * payload preview and the server's own wording never reach the page, and the secret is never part of an attempt. */
+/** Security: a rejected delivery's payload preview and the server's own wording never reach the page, and the secret is never part of an attempt. */
 export interface DeliveryLine {
   id: string;
   at: number;

@@ -1,5 +1,3 @@
-/** Asks for Create New Bot (components/organisms/sidebar/CreateBotDialog.tsx), from anywhere: the sidebar's +, ⌘N, search's New Bot, a
- * plain `newBot` action. `section`: the sidebar section the bot is made in. */
 export const CREATE_BOT_EVENT = "tako:open-create-bot";
 
 let pendingSection: string | undefined;

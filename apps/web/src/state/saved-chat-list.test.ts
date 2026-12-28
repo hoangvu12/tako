@@ -13,8 +13,6 @@ import { LAST_CONVERSATION_KEY } from "../lib/last-conversation";
 
 type Rows = Map<IDBValidKey, unknown>;
 
-/** Just enough of IndexedDB for the shelf: databases of key-value stores, every request answered on a later tick, a
- * transaction done after its requests. An open of a name in `blocked` waits on an older tab and never succeeds. */
 function memoryIndexedDb(blocked = new Set<string>()) {
   const databases = new Map<string, Map<string, { keyPath?: string; rows: Rows }>>();
   const opened: Array<{ onversionchange: null | (() => void); closed: boolean }> = [];
@@ -154,8 +152,6 @@ afterEach(() => {
   forgetChatsInFront();
 });
 
-/** A store over a device that saved `place`'s list and the open chat, with a server whose boot read answers only when
- * told and whose other reads fail. */
 async function savedDevice(place: string | null, { scope = place, server = "env-a" }: { scope?: string | null; server?: string } = {}) {
   const factory = memoryIndexedDb();
   const saved = new Map<string, string>([[LAST_CONVERSATION_KEY, "one"]]);

@@ -31,7 +31,6 @@ export function stillTakoMarkup(state: string, paint: TakoPaint, id: string, hov
 
 export const takoSourceId = (who: string) => `tako-${seedOf(who).toString(36)}`;
 
-/** Whether idle takos in the sidebar's rows and pinned tiles blink, breathe and glance now and then. */
 export const SIDEBAR_IDLE_BEATS = true;
 
 export interface TakoHold {
@@ -319,10 +318,6 @@ function born(who: string, state: MarkState, paint: TakoPaint): Live {
   return live;
 }
 
-/**
- * Holds a bot's tako on the page while a mark shows it. `surface` is the mark's own element: the tako stops while every mark showing it
- * is off screen. `room` measures the space around the mark: each move is fitted to the smallest room among the tako's marks as it starts.
- */
 export function holdTako(who: string, options: { state: MarkState; paint: TakoPaint; surface?: Element; room?: () => Room }): TakoHold {
   const live = lives.get(who) ?? born(who, options.state, options.paint);
   live.paint = options.paint;

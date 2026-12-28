@@ -94,7 +94,6 @@ export function markdownKeyOf(event: Pick<KeyboardEvent, "key" | "shiftKey" | "a
   return null;
 }
 
-/** Applies `edit` as typing would, so the browser's own undo takes it back. */
 export function applyTextEdit(field: HTMLTextAreaElement, edit: TextEdit): void {
   field.focus();
   field.setSelectionRange(edit.from, edit.to);

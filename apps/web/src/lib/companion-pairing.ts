@@ -82,7 +82,7 @@ export function companionPairingRoute(
   ]);
 }
 
-/** Frozen per QR, so a later refresh cannot reinterpret the one-time credential as Tailscale or plain LAN. */
+/** Security: frozen per QR, so a later refresh cannot reinterpret the one-time credential as Tailscale or plain LAN. */
 export function companionPairingRoutePin(
   source: CompanionPairingRouteSource,
   mode: CompanionPairingRouteMode,
@@ -93,7 +93,7 @@ export function companionPairingRoutePin(
   return { route, protectedEndpoint: mode === "local" ? null : route.endpoints[0]! };
 }
 
-/** No silent substitution of another protected endpoint: a new transport needs a fresh pairing credential. */
+/** Security: no silent substitution of another protected endpoint. A new transport needs a fresh pairing credential. */
 export function companionPairingRoutePinAvailable(
   source: Pick<CompanionPairingRouteSource, "endpoints">,
   pin: CompanionPairingRoutePin,

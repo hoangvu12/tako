@@ -25,7 +25,5 @@ export function applyChatWidth(id: ChatWidthId): void {
   else document.documentElement.dataset.chatWidth = id;
   try {
     savedHereIfAllowed()?.setItem(KEY, id);
-  } catch {
-    // Storage can be full or blocked in private mode; the width still applies this session.
-  }
+  } catch {}
 }

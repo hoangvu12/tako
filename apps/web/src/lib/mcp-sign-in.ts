@@ -21,10 +21,9 @@ const POLL_MS = 1_500;
 
 const refusedForGood = (status: number | undefined) => status !== undefined && status >= 400 && status < 500 && status !== 408 && status !== 429;
 
-// Same rule as the server's isAllowedAuthUrl: a sign-in page on this machine may be plain http.
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
-/** Only an https page, or an http page on a loopback host, may be opened as a sign-in link. */
+/** Security: only an https page, or an http page on a loopback host, may be opened as a sign-in link. */
 export function mcpSignInLink(value: string | null | undefined): string | null {
   if (!value) return null;
   try {
@@ -68,7 +67,6 @@ export async function runMcpSignIn(name: string, deps: Deps): Promise<McpSignInS
   try {
     deps.onStarted?.(started, complete);
     if (deps.signal?.aborted) return cancelledStatus;
-    // Cancellation must not wait for a popup or status request to settle.
     await Promise.race([Promise.resolve().then(() => deps.open(link)).catch(() => undefined), cancelled]);
     if (deps.signal?.aborted) return cancelledStatus;
     let status = started;
@@ -96,7 +94,7 @@ export async function runMcpSignIn(name: string, deps: Deps): Promise<McpSignInS
   }
 }
 
-/** Send the callback as a JSON body, never as a query parameter or a fetch target. */
+/** Security: the callback goes as a JSON body, never as a query parameter or a fetch target. */
 export async function completeMcpSignIn(name: string, flowId: string, callbackUrl: string, api: Deps["api"]): Promise<McpSignInStatus> {
   const result = await api(`/api/mcp/servers/${encodeURIComponent(name)}/sign-in/${encodeURIComponent(flowId)}`, {
     method: "POST", body: JSON.stringify({ callbackUrl: callbackUrl.trim() }),

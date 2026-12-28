@@ -45,7 +45,6 @@ describe("friendlyError", () => {
   it("uses the caller's words when the failure says nothing a person can use", () => {
     expect(friendlyError(new TypeError("x.y is not a function"), "Could not save the skill.")).toBe("Could not save the skill.");
     expect(friendlyError(null, "Could not save the skill.")).toBe("Could not save the skill.");
-    // a kind with its own advice beats the generic stand-in
     expect(friendlyError(new TypeError("Failed to fetch"), "Could not save the skill.")).toBe("Couldn't reach Tako. Check that it's running, then try again.");
   });
 

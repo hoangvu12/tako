@@ -4,7 +4,6 @@ import { installSendOutbox } from "./send-outbox";
 import { useStore } from "./store";
 import { savedHereIfAllowed, type SavedStorage } from "@/lib/saved";
 
-/** localStorage as an outbox's prefs. A storage that refuses a write (private browsing, a full quota) fails it. */
 export function storagePrefs(storage: Pick<SavedStorage, "getItem" | "setItem" | "removeItem"> | undefined = savedHereIfAllowed()): OutboxPrefs {
   return {
     get: async (key) => { try { return storage?.getItem(key) ?? null; } catch { return null; } },

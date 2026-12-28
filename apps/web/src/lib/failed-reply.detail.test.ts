@@ -43,7 +43,6 @@ describe("a failed reply's line", () => {
     const line = failurePreviewLine(tool, hermes);
     expect(line).toContain("hermes setup");
     expect(line).not.toMatch(/Update the key/u);
-    // an AI on a key saved in Tako keeps the Settings line
     const keyed = { ...claude, access: "api" } as InstanceInfo;
     expect(failurePreviewLine(tool, keyed)).toMatch(/Update the key/u);
   });

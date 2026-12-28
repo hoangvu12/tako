@@ -1,23 +1,17 @@
-// Unsent messages kept until the server has them: each goes again with its own sendId once the live stream is back,
-// and the server never delivers one sendId twice.
 import { splitTranscriptAttachments } from "@/lib/composer-attachments";
 import { rememberFailedComposerSend } from "@/lib/drafts";
 import type { SavedName } from "@/lib/saved-names";
 import type { Action } from "./store";
 import type { OutboxSend, SendOutbox } from "./send-outbox";
 
-/** Where a client keeps its list: the phone's preferences, the desktop's localStorage. */
 export interface OutboxPrefs {
   get: (key: SavedName) => Promise<string | null>;
   set: (key: SavedName, value: string) => Promise<void>;
   remove: (key: SavedName) => Promise<void>;
 }
 
-/** a send older than this is given up on rather than delivered into a conversation that has moved on */
 export const OUTBOX_MAX_AGE_MS = 24 * 60 * 60_000;
-/** how many times a send may come back without an answer before it is handed back to the person */
 export const OUTBOX_MAX_TRIES = 6;
-/** how many sends wait here at most; past it the oldest goes back to its chat */
 export const OUTBOX_MAX_WAITING = 50;
 
 type Entry = OutboxSend & { tries: number };
@@ -33,7 +27,6 @@ export function replayAction(send: OutboxSend): Action {
   return { type: "send", botId: send.ownerId, threadId: send.threadId, text: send.text, sendId: send.sendId, ...extra };
 }
 
-/** Shows a send the outbox no longer keeps as "Not sent" in its own chat, with Retry and Edit. */
 function returnToChat({ ownerId, threadId, sendId, text, replyToId, mode, mentions }: OutboxSend): void {
   const { display, images, files } = splitTranscriptAttachments(text);
   rememberFailedComposerSend(`bot:${ownerId}:${threadId}`, {
@@ -45,7 +38,6 @@ function returnToChat({ ownerId, threadId, sendId, text, replyToId, mode, mentio
   });
 }
 
-/** A client's copy of its unsent messages, one list per workspace, kept in `prefs`. */
 export function createOutbox(prefs: OutboxPrefs, key: SavedName, now: () => number = Date.now) {
   let entries: Entry[] = [];
   const inFlight = new Set<string>();
@@ -79,13 +71,11 @@ export function createOutbox(prefs: OutboxPrefs, key: SavedName, now: () => numb
     try {
       const saved: unknown = JSON.parse(await prefs.get(key) ?? "[]");
       const known = new Set(entries.map((entry) => entry.sendId));
-      // sends held before the saved list was read stay, after the older ones
       const older = Array.isArray(saved) ? saved.filter(valid).filter((entry) => !known.has(entry.sendId)) : [];
       entries = [...older, ...entries];
     } catch {}
   })();
 
-  /** one at a time, oldest first, so a conversation gets its messages in the order they were written */
   function next() {
     if (!send) { flushing = false; return; }
     const expired = waiting().filter((entry) => !fresh(entry));
@@ -123,7 +113,6 @@ export function createOutbox(prefs: OutboxPrefs, key: SavedName, now: () => numb
         return false;
       }
       persist();
-      // the connection is still out: the next flush (reconnect, resume) picks up from here
       flushing = false;
       return true;
     },

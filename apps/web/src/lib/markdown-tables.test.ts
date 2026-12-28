@@ -93,7 +93,6 @@ describe("repairMarkdownTables", () => {
   });
 
   it("repairs the run-on research table verbatim from a bot message", () => {
-    // Nine headers, an eight-cell delimiter, and every row welded onto one line.
     const text = [
       "India — core research / screener / filings",
       "| Company | What they sell | Round | Amount | Investors | Post-money if public | Date | India/G | Source |",

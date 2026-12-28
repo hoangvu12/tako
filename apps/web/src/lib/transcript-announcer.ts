@@ -1,4 +1,4 @@
-// The transcript is not a live region: a polite log would re-read every ticking timer and chip.
+// A screen reader re-reads every ticking timer and chip of a polite live region.
 import { t } from "@/lib/i18n";
 import { failedTurnCause } from "../../../../packages/shared/failed-turn";
 import type { Message } from "@/state/store";
@@ -96,7 +96,6 @@ export function replySummary(text: string): string {
     .replace(/[*_`#>~|]/g, "")
     .replace(/\s+/g, " ")
     .trim();
-  // ASCII stops need a following space ("1.2" stays whole); Arabic and CJK stops do not.
   const sentence = /^(.+?(?:[.!?](?=\s|$)|[؟。！？]))/u.exec(plain)?.[1] ?? plain;
   if (sentence.length <= SUMMARY_LIMIT) return sentence;
   const cut = sentence.slice(0, SUMMARY_LIMIT);

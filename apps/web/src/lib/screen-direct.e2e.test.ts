@@ -13,7 +13,6 @@ const RATE = 320 * 1024;
 const MEASURE_MS = 2_000;
 const Peer = NodePeer as unknown as typeof RTCPeerConnection;
 const base = "/api/desktop-viewer/vps/test-bot";
-/** the app's own RFB opening: version, security choice, ClientInit; the server already gave the desktop these */
 const CLIENT_OPENING = Buffer.concat([Buffer.from("RFB 003.008\n"), Buffer.from([1, 1])]);
 let child: ChildProcess;
 let port = 0;
@@ -49,7 +48,6 @@ function linkFetch(rewrite: (sdp: string) => string = (sdp) => sdp): typeof fetc
   }) as typeof fetch;
 }
 
-/** an SDP with no way to reach its side: ICE has nothing to check and cannot connect */
 const noCandidates = (sdp: string) => sdp.split(/\r?\n/).filter((line) => !line.startsWith("a=candidate") && line !== "a=end-of-candidates").join("\r\n");
 
 async function rate(read: () => number): Promise<number> {
@@ -94,7 +92,6 @@ it("carries the screen and the person's input peer to peer", async () => {
   });
   await expect.poll(() => messages.length, { timeout: 5_000 }).toBeGreaterThanOrEqual(2);
   expect(messages[0]!.toString("latin1")).toBe("RFB 003.008\n");
-  // security: None only, an OK result, then the desktop's ServerInit
   expect([...messages[1]!.subarray(0, 6)]).toEqual([1, 1, 0, 0, 0, 0]);
   channel.send(CLIENT_OPENING);
   channel.send(Buffer.from("key-a"));

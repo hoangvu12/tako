@@ -7,8 +7,6 @@ export const LANGUAGE_KEY = "tako-language";
 let sessionChoice: string | null | undefined;
 const listeners = new Set<() => void>();
 
-// Storage is per origin: this computer's page on each of its ports, My Cloud, a team and a saved server each have
-// their own, so in the desktop app the choice lives in the app.
 const desktop = () => globalThis.window?.takoDesktop?.desktopLanguage;
 
 function storedChoice(): string | null {

@@ -1,18 +1,14 @@
 import { planBotDrop, type BotDrop, type BotLists, type BotMove } from "./sidebar-bot-drop";
 
-/** A mouse or pen press turns into a drag once it moves this far, so a plain click still opens the chat. */
 export const DRAG_SLOP = 5;
-/** A finger holds this long before the row lifts; moving further than TOUCH_SLOP first is a scroll. */
 export const TOUCH_HOLD_MS = 250;
 export const TOUCH_SLOP = 8;
 export const SLIDE_MS = 180;
 export const SLIDE_EASE = "cubic-bezier(.22,1,.36,1)";
 
 export type ReorderRow = { id: string; list: string; top: number; height: number };
-/** A section's box. `list` null: bots cannot be dropped there (pins). */
 export type ReorderZone = { id: string; list: string | null; top: number; bottom: number };
 export type ReorderSnapshot = { rows: ReorderRow[]; zones: ReorderZone[]; gap: number };
-/** Where the dragged bot would go: `index` among its new list's other rows. A folded section takes it at its end. */
 export type ReorderTarget = { list: string; index: number; folded: boolean };
 export type ReorderShifts = { rows: Map<string, number>; zones: Map<string, number> };
 
@@ -38,10 +34,6 @@ function zoneAt(zones: readonly ReorderZone[], y: number): ReorderZone | undefin
   return best;
 }
 
-/** Where the dragged row's centre at `y` puts it. Rows are compared at the places they had when the drag began, so the
- * answer never wobbles as they slide. Null over a section that takes no bots. A section whose rows are all hidden is
- * folded: the bot goes in at its end. With `ranks` (lists sorted by recent activity) a bot only changes section: over
- * its own it stays, and in another it goes where its rank sorts it. */
 export function reorderTarget(snapshot: ReorderSnapshot, lists: BotLists, botId: string, y: number, ranks?: ReadonlyMap<string, number>): ReorderTarget | null {
   const zone = zoneAt(snapshot.zones, y);
   if (!zone || zone.list === null || !lists.has(zone.list)) return null;
@@ -61,8 +53,6 @@ export function sameTarget(a: ReorderTarget | null, b: ReorderTarget | null): bo
   return a.list === b.list && a.index === b.index && a.folded === b.folded;
 }
 
-/** How far each row and section slides to open a gap at `target` and close the one the dragged row left. A section is
- * moved whole when everything in it sits between the two; its rows past the gap are moved back by the same amount. */
 export function reorderShifts(snapshot: ReorderSnapshot, botId: string, target: ReorderTarget | null): ReorderShifts {
   const shifts: ReorderShifts = { rows: new Map(), zones: new Map() };
   const dragged = snapshot.rows.find((row) => row.id === botId);
@@ -101,8 +91,6 @@ export function shiftedTop(snapshot: ReorderSnapshot, shifts: ReorderShifts, row
   return row.top + (shifts.rows.get(row.id) ?? 0) + (zone ? shifts.zones.get(zone.id) ?? 0 : 0);
 }
 
-/** The top of the gap the dragged row drops into: where it animates to, and where the insertion line is drawn. Null when
- * it would not land in a list (a folded section takes it out of sight). */
 export function landingTop(snapshot: ReorderSnapshot, botId: string, target: ReorderTarget | null, shifts: ReorderShifts): number | null {
   const dragged = snapshot.rows.find((row) => row.id === botId);
   if (!dragged || !target || target.folded) return null;
@@ -135,7 +123,6 @@ export function autoScrollStep(y: number, top: number, bottom: number): number {
   return 0;
 }
 
-/** Keeps the lifted row's centre within the sections, so it can still pass the middle of the very last row. */
 export function clampLift(top: number, height: number, zones: readonly ReorderZone[]): number {
   if (!zones.length) return top;
   const min = Math.min(...zones.map((zone) => zone.top)) - height / 2, max = Math.max(...zones.map((zone) => zone.bottom)) - height / 2;

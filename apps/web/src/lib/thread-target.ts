@@ -6,7 +6,7 @@ interface ThreadOwner {
 
 const ownsThread = (owner: ThreadOwner, threadId: string) => owner.threadId === threadId || (owner.tasks ?? []).some((task) => task.threadId === threadId);
 
-/** The ids on a card are written by a bot: act only on a bot the viewer has, and never on a thread that is another's. */
+/** Security: the ids on a card are written by a bot. Act only on a bot the viewer has, and never on another bot's thread. */
 export function resolvedThreadTarget(
   target: { botId: string; threadId: string } | undefined,
   state: { bots: ThreadOwner[] },

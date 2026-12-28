@@ -3,7 +3,6 @@ import { z } from "zod";
 import { savedHere, type SavedStorage } from "./saved.ts";
 import type { SavedName } from "./saved-names.ts";
 
-/** The sidebar as it is, or "icons": the column of avatars the person dragged its edge down to. */
 export type SidebarDensity = "comfortable" | "icons";
 
 export const SIDEBAR_DENSITY_KEY = "tako.sidebarDensity";
@@ -14,8 +13,6 @@ export const SIDEBAR_SECTION_ORDER_KEY = "tako.sidebarSectionOrder.v1";
 export const SIMPLE_SIDEBAR_SECTION_ORDER_KEY = "tako.sidebarSectionOrder.simple.v1";
 export const PINNED_CIRCLE_ORDER_KEY = "tako.pinnedCircleOrder.v1";
 
-/** What the sidebar's key keeps for the column of avatars. The values an older app kept there ("compact", "icons") open
- * the sidebar as it is. */
 const AVATARS = "avatars";
 
 export function parseSidebarDensity(value: string | null): SidebarDensity {
@@ -254,7 +251,7 @@ export function setSidebarBotOrder(order: SidebarBotOrder): void {
   try {
     savedHere()?.setItem(SIDEBAR_BOT_ORDER_KEY, order);
     window.dispatchEvent(new Event(BOT_ORDER_CHANGED));
-  } catch { /* storage blocked */ }
+  } catch {}
 }
 
 export function useSidebarBotOrder(): SidebarBotOrder {

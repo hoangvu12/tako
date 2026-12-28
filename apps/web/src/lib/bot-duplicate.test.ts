@@ -18,7 +18,6 @@ describe("what a duplicated bot is created with", () => {
 
   it("keeps a copy off the helper model when its source is kept off it", () => {
     expect(restrictedCopyRequest({ helperModel: false })).toEqual({ settings: { helperModel: false } });
-    // a value only a hand-edited bots.json could hold reads as never, as it does on the server
     for (const odd of ["false", 0, null]) {
       expect(restrictedCopyRequest({ helperModel: odd as unknown as boolean }), JSON.stringify(odd)).toEqual({ settings: { helperModel: false } });
     }

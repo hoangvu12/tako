@@ -40,8 +40,6 @@ export const SKINS: readonly Skin[] = [
   { id: "halloween", name: "Halloween", tagline: "Plum after dark, lit in pumpkin orange. Bats optional." },
 ];
 
-/** Whether a skin is dark or light. The page's root says it as `data-scheme`, which the rules that differ between
- * the two key off, so no stylesheet names the dark skins one by one. */
 export const SKIN_SCHEME: Record<SkinId, "light" | "dark"> = {
   midnight: "dark",
   atelier: "light",
@@ -58,7 +56,6 @@ export const SKIN_SCHEME: Record<SkinId, "light" | "dark"> = {
   halloween: "dark",
 };
 
-/** "system" follows the OS between the light and dark skins below; anything else pins one skin. */
 export type SkinChoice = SkinId | "system";
 export const THEME_SKINS = { light: "grok", dark: "grok-dark" } as const satisfies Record<"light" | "dark", SkinId>;
 
@@ -66,7 +63,6 @@ const DEFAULT_SKIN_CHOICE: SkinChoice = "system";
 export const PRIOR_INSTALL_SKIN: SkinId = "midnight";
 
 const KEY = "tako-skin";
-// set once every install has been moved onto the Grok look; a pick made after that sticks
 const GROK_MOVE_KEY = "tako-skin-grok";
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
@@ -130,7 +126,6 @@ function wear(id: SkinId): void {
 
 function paintSkin(id: SkinId): void {
   wear(id);
-  // On Windows the caption buttons sit in a native overlay the main process paints, out of CSS's reach.
   try {
     void window.takoDesktop?.applySkin?.(id)?.catch(() => undefined);
   } catch {
@@ -152,8 +147,6 @@ function followSystem(follow: boolean): void {
   }
 }
 
-/** Wears a skin another page chose, without keeping it as this page's own choice or telling the app (the window's rail
- * wearing the skin of the page beside it). */
 export function wearSkin(value: unknown): void {
   if (isSkinId(value)) wear(value);
 }

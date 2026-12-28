@@ -1,6 +1,4 @@
-// What the Browser panel's address bar opens for what a person typed: an
-// address, or else a web search. Ported from t3code's resolveAddressBarInput
-// (packages/shared/src/preview.ts, MIT, Copyright (c) 2026 T3 Tools Inc.).
+// Ported from t3code's resolveAddressBarInput (packages/shared/src/preview.ts, MIT, Copyright (c) 2026 T3 Tools Inc.).
 
 const SEARCH_URL = "https://duckduckgo.com/?q=";
 const ADDRESS_HOST = /^(?:localhost|\d{1,3}(?:\.\d{1,3}){3}|\[[\da-f:.]+\])$/i;

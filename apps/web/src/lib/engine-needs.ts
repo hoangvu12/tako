@@ -25,7 +25,6 @@ export function isApiKeyEngine(instance: InstanceInfo | undefined): boolean {
 
 export function apiKeySetup(instance: InstanceInfo): boolean {
   if (!(isApiKeyEngine(instance) || instance.install?.settings === "connections") || instance.snapshot.authenticationUnavailableReason) return false;
-  // A key engine with its own CLI (DeepSeek Harness) is installed first, then given the key.
   if (instance.snapshot.state !== "available") return !installsHere(instance.install) && !installCommandFor(instance.install);
   return instance.snapshot.authenticated === false;
 }

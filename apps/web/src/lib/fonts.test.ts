@@ -14,7 +14,6 @@ const blocks = new Set(
 );
 
 describe("fonts", () => {
-  // Vitest runs in node here: stand in the two globals the module touches.
   beforeEach(() => {
     const store = new Map<string, string>();
     vi.stubGlobal("localStorage", {

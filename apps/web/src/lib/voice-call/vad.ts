@@ -1,18 +1,11 @@
 export interface VadTuning {
-  /** dB over the room's noise floor that counts as a voice. */
   marginDb: number;
-  /** Stricter while the bot talks, so what is left of its echo never cuts it off. */
   bargeMarginDb: number;
-  /** Voice must last this long to start a turn. */
   startMs: number;
   bargeStartMs: number;
-  /** Quiet this long ends the turn. */
   endMs: number;
-  /** Below this a sound is never a voice, however quiet the room. */
   minLevelDb: number;
-  /** The first moments only learn the room. */
   calibrateMs: number;
-  /** A frame whose peak stands this far over its average is a click or a tap, not a voice. */
   maxCrest: number;
 }
 
@@ -27,7 +20,6 @@ export const DEFAULT_TUNING: VadTuning = {
   maxCrest: 9,
 };
 
-/** The room's floor follows this low share of the quiet frames heard over the last few seconds. */
 const FLOOR_PERCENTILE = 0.2;
 const FLOOR_FRAMES = 96;
 
@@ -40,7 +32,6 @@ export function levelDb(frame: Float32Array): number {
   return rms > 0 ? 20 * Math.log10(rms) : -100;
 }
 
-/** Peak over RMS: about 1.4 for a steady tone, 3 to 6 for a voice, far higher for a click. */
 export function crestOf(frame: Float32Array): number {
   let sum = 0;
   let peak = 0;

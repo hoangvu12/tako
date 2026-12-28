@@ -19,7 +19,6 @@ const deferred = () => {
 };
 const flush = async () => { for (let i = 0; i < 30; i++) await Promise.resolve(); };
 
-// Server rendering avoids mounting live event effects; every HTTP request is an offline fixture.
 function mount(request: typeof fetch) {
   vi.useFakeTimers();
   vi.stubGlobal("fetch", request);

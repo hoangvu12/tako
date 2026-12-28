@@ -136,10 +136,10 @@ export function fileAttachment(name: string, path: string, size: number): FileAt
 
 /** Must match the server's IMAGE_MAX_BYTES. */
 export const IMAGE_MAX_BYTES = 10 * 1024 * 1024;
-/** Must match the server's TURN_IMAGE_MAX_COUNT: a message carrying more images is refused at send. */
+/** Must match the server's TURN_IMAGE_MAX_COUNT. */
 export const TURN_IMAGE_MAX_COUNT = 10;
 
-/** Must match the server's TURN_IMAGE_MAX_BYTES: a message whose images total more is refused at send. */
+/** Must match the server's TURN_IMAGE_MAX_BYTES. */
 export const TURN_IMAGE_MAX_BYTES = 4 * IMAGE_MAX_BYTES;
 
 export function imageSentAsFile(file: { type: string; size: number }): boolean {
@@ -192,7 +192,7 @@ const DOCUMENT_MIMES: Readonly<Record<string, string>> = {
 };
 
 const ACCEPTED_DOCUMENT_MIMES = new Set(Object.values(DOCUMENT_MIMES));
-/** Windows names a zip this; the server stores it as application/zip. */
+/** Windows names a zip this. */
 const ZIP_ALIASES = new Set(["application/x-zip-compressed", "application/x-zip"]);
 
 const AUDIO_MIMES_BY_EXTENSION: Readonly<Record<string, string>> = {
@@ -441,7 +441,7 @@ export function pendingFileAttachment(file: Pick<File, "name" | "type" | "size">
   return { kind: "file", id: randomUuid(), path: "", name: file.name, size: file.size, uploading: true };
 }
 
-/** Copied into the private store so the companion route never sees an arbitrary Finder path. */
+/** Security: copied into the private store so the companion route never sees an arbitrary Finder path. */
 export async function fileAttachmentFromFile(file: File, transfer?: UploadTransfer & { id?: string }): Promise<FileAttachment | ImageAttachment | null> {
   const mime = uploadableFileMime(file);
   if (!mime) return null;
@@ -552,7 +552,7 @@ export function composeMessage(text: string, attachments: Attachment[]): string 
   return parts.filter(Boolean).join("\n\n");
 }
 
-/** File paths are untrusted prompt content: keep them inside the quoted attribute. */
+/** Security: file paths are untrusted prompt content. */
 export function escapeAttribute(value: string): string {
   return value
     .replaceAll("&", "&amp;")
@@ -583,7 +583,7 @@ export type TranscriptAttachments = {
   files: TranscriptFileAttachment[];
 };
 
-/** A second encoded pass stays encoded rather than turning attacker-controlled text into markup. */
+/** Security: a second encoded pass stays encoded rather than turning attacker-controlled text into markup. */
 export function decodeAttachmentAttribute(value: string): string {
   return value.replace(/&(quot|lt|gt|amp);|&#(9|10|13);/g, (entity, named: string | undefined, numeric: string | undefined) => {
     if (numeric === "9") return "\t";
@@ -597,7 +597,7 @@ export function decodeAttachmentAttribute(value: string): string {
   });
 }
 
-/** Control and bidi characters can make an untrusted name misleading. */
+/** Security: control and bidi characters can make an untrusted name misleading. */
 function transcriptFileName(path: string, suppliedName?: string): string {
   const decoded = suppliedName ? decodeAttachmentAttribute(suppliedName) : attachmentBasename(path);
   const clean = (value: string) => Array.from(value, (character) => {
@@ -628,7 +628,6 @@ type TranscriptBlock =
 const PASTED_TEXT_OPEN = /^ {0,3}<pasted-text(?:[\t ]+index="\d+")?[\t ]*>[\t ]*$/i;
 const PASTED_TEXT_CLOSE = /^[\t ]*<\/pasted-text>[\t ]*$/i;
 
-/** An unterminated fence protects the rest of the message: examples must never become actionable attachments. */
 function transcriptFenceMarker(line: string): (TranscriptFence & { remainder: string }) | null {
   let index = 0;
   while (index < line.length && index < 4 && line[index] === " ") index += 1;
@@ -740,6 +739,7 @@ export function splitTranscriptAttachments(
     const marker = transcriptFenceMarker(line);
     let consumed = false;
 
+    // Security: an unterminated fence protects the rest of the message, so an example never becomes an actionable attachment
     if (fence) {
       if (
         marker &&
@@ -835,7 +835,7 @@ export function releaseAttachmentImagePreview(attachment: ImageAttachment): void
   revokeBlobUrl(attachment.previewUrl);
 }
 
-/** The renderer never loads a transcript-provided URL directly; only server-generated names become same-origin URLs. */
+/** Security: never a URL from the transcript itself, only a plain file name among this server's own attachments. */
 export function attachmentImageUrl(path: string): string | null {
   const local = previewHandoffs.get(path);
   if (local) return local.url;

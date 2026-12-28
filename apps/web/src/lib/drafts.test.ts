@@ -2,7 +2,6 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vite-
 import { createElement, type EffectCallback } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-// Server rendering never runs effects; keep them so a test can mount and unmount a hook as a thread switch does.
 const effects = vi.hoisted(() => [] as EffectCallback[]);
 vi.mock("react", async (original) => ({
   ...await original<typeof import("react")>(),
@@ -456,7 +455,6 @@ describe("editing a failed send", () => {
     expect(getDraft(store, draftId)).toBe("check the log");
     expect(getDraftAttachments(store, draftId)).toEqual([file]);
     expect(getDraftChannelMode(store, draftId)).toBe("goal");
-    // Send with no change reuses the identity, so a send the server did take is not doubled; any edit starts fresh
     expect(restoredSendId(draftId)).toBe("edit-send");
     expect(restoredRequestText(draftId)).toBe(requestText);
     markDraftEdited(draftId);

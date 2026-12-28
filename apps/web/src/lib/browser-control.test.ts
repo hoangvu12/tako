@@ -7,7 +7,6 @@ const deferred = () => {
   const promise = new Promise<void>((done) => { resolve = done; });
   return { promise, resolve };
 };
-// Takes, flushes and hand-backs chain several promises; let them all run.
 const settle = async () => { for (let turn = 0; turn < 50; turn++) await Promise.resolve(); };
 const ACTIONS = { mousePressed: "down", mouseReleased: "up", mouseMoved: "move" } as const;
 const mouse = (eventType: keyof typeof ACTIONS, button: "left" | "none" = "left"): PreviewStreamInput => ({ type: "mouse", action: ACTIONS[eventType], x: 10, y: 20, button, buttons: eventType === "mousePressed" ? 1 : 0, clickCount: 1, modifiers: 0 });
@@ -275,7 +274,6 @@ describe("handing browser control back", () => {
 
   it("hands back a hold the server kept after a timed-out take, but never another person's", async () => {
     vi.useFakeTimers();
-    // The server gives up waiting for the bot after 15s and keeps the hold.
     const timedOut = () => new Promise<void>((_, reject) => { setTimeout(() => reject(new Error(refused)), 15_000); });
     const kept = harness();
     kept.transport.take.mockImplementationOnce(timedOut);

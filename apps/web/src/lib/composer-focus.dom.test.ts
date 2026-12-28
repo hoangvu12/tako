@@ -48,7 +48,6 @@ describe("watchComposerFocus", () => {
   let field: HTMLTextAreaElement;
   beforeEach(() => {
     vi.useFakeTimers();
-    // happy-dom lays nothing out; everything attached counts as shown
     vi.spyOn(Element.prototype, "getClientRects").mockImplementation(function (this: Element) {
       return (this.isConnected ? [{}] : []) as unknown as DOMRectList;
     });

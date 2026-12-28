@@ -90,7 +90,7 @@ export type ListAnswer = ({ ok: true; models: string[]; source: "provider" | "ca
 const filledIn = (fields: ProviderFields): ProviderFields =>
   Object.fromEntries(Object.entries(fields).map(([id, value]) => [id, value?.trim() ?? ""]).filter(([, value]) => value));
 
-/** A key is always sealed for that server before it leaves the app. */
+/** Security: a key is always sealed for that server before it leaves the app. */
 export function useProviderActions(provider: string) {
   const device = useAskedDevice();
   const post = <Reply>(path: string, key: string, body: object) => sendSealed("model-provider", [provider], { key: key.trim() },

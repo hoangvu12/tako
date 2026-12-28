@@ -13,8 +13,7 @@ export function onChatCoverChange(listener: () => void): () => void {
   return () => { coverChanged = noteChatInFront; };
 }
 
-/** The phone app went to the background or came back. Android keeps a backgrounded page running, its stream open and
- * its focus as it was, so only the app's own pause says nobody is reading. */
+/** Android keeps a backgrounded page running, with its stream open and its focus as it was. */
 export function setAppAway(value: boolean): void {
   away = value;
   noteChatInFront();
@@ -26,7 +25,6 @@ export function appAway(): boolean {
 
 let appSaysAway = false;
 
-/** The app reports its own pauses through `setAppAway`. */
 export function setAppSaysAway(value: boolean): void {
   appSaysAway = value;
   noteChatInFront();

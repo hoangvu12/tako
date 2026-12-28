@@ -10,7 +10,6 @@ let clock: { locale: string; offset: number; format: Intl.DateTimeFormat } | nul
 
 export function formatTime(at: number) {
   const date = new Date(at);
-  // toLocaleTimeString's output, where Intl.DateTimeFormat.format would throw
   if (Number.isNaN(date.getTime())) return "Invalid Date";
   const locale = activeLocale();
   const offset = new Date().getTimezoneOffset();

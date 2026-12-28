@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from "react";
 
-/** Scrolls the sidebar just enough to show the row of the open bot. Returns whether that row is drawn. */
 export function revealSidebarRow(root: ParentNode | null | undefined, id: string | null | undefined): boolean {
   if (!root || !id) return false;
   const row = [...root.querySelectorAll<HTMLElement>("[data-sidebar-bot-row]")]

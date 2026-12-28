@@ -38,8 +38,6 @@ const offeredKey = (error: unknown): CardSealKey | undefined => {
   return offered && typeof offered === "object" ? offered as CardSealKey : undefined;
 };
 
-/** Sends `values` sealed for the server `request` reaches, for this purpose and target only, through `send`; nothing to seal sends none.
- * A server that restarted since its key was fetched answers with its new one, and this seals once more for that. */
 export async function sendSealed<T>(
   purpose: SealPurpose,
   target: readonly string[],
@@ -66,7 +64,6 @@ export async function sendSealed<T>(
   }
 }
 
-/** PUT /api/config with every API key in it sealed (packages/shared/saved-secrets.ts CONFIG_SECRET_PATHS); "" removes a key. */
 export async function putConfig(patch: Record<string, unknown>, request: typeof api = api): Promise<ConfigStatus> {
   const secrets = configSecrets(patch);
   if (!secrets.size) return request<ConfigStatus>("/api/config", { method: "PUT", body: JSON.stringify(patch) });

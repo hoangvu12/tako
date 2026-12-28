@@ -36,8 +36,6 @@ import { isOptimisticId, optimisticMessageId, sentHereLately } from "@/state/opt
 export const AUTO_EXPAND_TOP_THRESHOLD = 250;
 const UNREAD_LINE_GAP = 12;
 
-/** A row's drawn box: a `display: contents` row has none of its own, so its last drawn child stands for it, the
- * message itself rather than a day line or stamp above it, which a page landing above can take away. */
 function rowBox(row: Element, depth = 0): DOMRect | null {
   const box = layoutBoxOf(row);
   if (box.height > 0 || box.width > 0) return box;
@@ -85,8 +83,7 @@ function anchorShift(el: HTMLElement, anchor: ScrollAnchor, lift: number): numbe
   return rowShift(el, anchor, lift) ?? (anchor.edge === "bottom" ? 0 : el.scrollHeight - anchor.height);
 }
 
-/** WebKit on iOS drops a scrollTop written while a finger or a fling is moving the list (the fling carries on from where
- * it was), so there the content is drawn shifted until the list comes to rest. */
+/** WebKit on iOS drops a scrollTop written while a finger or a fling is moving the list. */
 const scrollWritesLostMidFling = () =>
   /iP(hone|ad|od)/.test(globalThis.navigator?.userAgent ?? "");
 const FLING_REST_MS = 120;
@@ -203,8 +200,7 @@ export function useTranscriptViewport<T extends { id: string; role?: string; sen
     if (glide.current !== undefined) globalThis.cancelAnimationFrame?.(glide.current);
     glide.current = undefined;
   };
-  /** Rows that grew under a reader at the latest are scrolled to on the page's own clock, aimed at the end again each
-   * frame: on iOS a scroll written beside a transform lands a frame apart from it, and the rows were seen to step back. */
+  /** On iOS a scroll written beside a transform lands a frame apart from it. */
   const glideToEnd = (from: number) => {
     const el = scrollRef.current;
     if (!el || motionReduced()) return;
@@ -242,8 +238,6 @@ export function useTranscriptViewport<T extends { id: string; role?: string; sen
     }, FLING_REST_MS);
   };
   const scrollBy = (el: HTMLElement, shift: number, from: ScrollAnchor) => {
-    // rows let go above the reader can leave the list shorter than where it was scrolled, and the browser pulls the
-    // scroll back to the new end before this runs
     const clamped = el.scrollTop < from.scroll && el.scrollTop >= el.scrollHeight - el.clientHeight - 1;
     if (clamped) {
       el.scrollTop = from.scroll + shift;
@@ -268,8 +262,7 @@ export function useTranscriptViewport<T extends { id: string; role?: string; sen
   };
   const releaseRef = useRef(releaseAnchor);
   releaseRef.current = releaseAnchor;
-  // with no scroll anchoring in WebKit, a reader off the latest keeps the row on screen held, so rows above it that
-  // change height (a picture, a card, an older page) never move what they are reading
+  // WebKit has no scroll anchoring
   const holdRowOnScreen = () => {
     const el = scrollRef.current;
     if (el && !anchorRef.current) anchorRef.current = scrollAnchor(el, transcriptKey, "top", lift.current);
@@ -373,8 +366,6 @@ export function useTranscriptViewport<T extends { id: string; role?: string; sen
     }
   }, [transcriptWindow.start, transcriptWindow.end, oldestId, transcriptKey]);
 
-  // `follow` is omitted on purpose: re-arming only arms future content and never scrolls. Before paint, so an opened
-  // chat's first frame is already at its newest row; a switch re-arms following here rather than a frame later.
   useLayoutEffect(() => {
     if (seenNewest.current.key !== transcriptKey) {
       releaseAnchor();
@@ -565,7 +556,6 @@ export function useTranscriptViewport<T extends { id: string; role?: string; sen
   const scrollHandlers = {
     onPointerDown: (e: PointerEvent<HTMLDivElement>) => {
       stopGlide();
-      // Grabbing the scrollbar is a scroll gesture: its lane lies past clientWidth.
       const el = scrollRef.current;
       if (el && e.target === el && e.nativeEvent.offsetX >= el.clientWidth) setBottomFollow(false);
     },
@@ -622,7 +612,7 @@ export function useTranscriptViewport<T extends { id: string; role?: string; sen
       });
       previousScrollTop.current = scrollTop;
       if (scrollTop > AUTO_EXPAND_TOP_THRESHOLD && settleSeqRef.current === 0) suppressEarlierRef.current = false;
-      // a jump up by more than a screen with no finger or wheel on the list: iOS's tap on the status bar, VoiceOver
+      // iOS's tap on the status bar and VoiceOver scroll the list with no finger or wheel on it
       if (glide.current === undefined && followRef.current && scrollTop < previousTop && el.scrollHeight - scrollTop - el.clientHeight > el.clientHeight) setBottomFollow(false);
       if (resume) {
         setBottomFollow(true);

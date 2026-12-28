@@ -1,7 +1,7 @@
 import type { ConnectorToolGrant } from "../../../../packages/shared/wire";
 import type { AppActionListing } from "../../../../packages/shared/connected-apps";
 
-/** A newer server may widen the shape: render unknown grants read-only, never round-trip a guess through a PATCH. */
+/** Security: a newer server may widen the shape. An unknown grant is read-only and never goes back through a PATCH as a guess. */
 export function isConnectorToolGrantShape(value: unknown): value is ConnectorToolGrant {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const tools = (value as { tools?: unknown }).tools;

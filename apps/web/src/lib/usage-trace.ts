@@ -19,7 +19,6 @@ export function usagePeriodRange(period: UsagePeriod, now = new Date()): { from:
   return { from: day(new Date(year, month, now.getDate() - 29)), to: day(now) };
 }
 
-/** A cost as the trace prints it: a sliver of a cent reads "<$0.001", never "$0.000". */
 export function formatCost(usd: number | null | undefined): string {
   if (!hasFiniteCost(usd)) return "-";
   return usd > 0 && usd < 0.001 ? "<$0.001" : formatUsd(usd);

@@ -1,7 +1,4 @@
-// The narrow bridge the Electron preload exposes. Absent in the browser.
-
 declare global {
-/** The package.json version, inlined by Vite's define at build time. */
 const __APP_VERSION__: string;
 
   type VoiceInputProvider = import("../../../desktop/voice-catalog.mjs").VoiceProvider;
@@ -10,12 +7,9 @@ const __APP_VERSION__: string;
     /** A BCP 47 tag; unset lets the service detect the language. */
     language?: string;
     model?: string;
-    /** ElevenLabs: stream words while talking. */
     realtime?: boolean;
-    /** OpenAI-compatible: the service's address, such as https://example.com/v1. */
     baseUrl?: string;
     whisperCpp?: { binary: string; model: string };
-    /** Names to listen for, for the services that take hints. */
     vocabulary?: string[];
   }
   interface VoiceInputBridge {
@@ -25,27 +19,23 @@ const __APP_VERSION__: string;
       set(provider: VoiceInputProvider, key: string): Promise<void>;
       clear(provider: VoiceInputProvider): Promise<void>;
     };
-    /** Rejects with a plain message when the service is not set up. */
+    /** Rejects when the service is not set up. */
     start(options: VoiceInputSessionOptions): Promise<{ id: string }>;
     /** 16 kHz mono 16-bit little-endian PCM. */
     audio(id: string, pcm: ArrayBuffer): void;
-    /** Stop listening and deliver the last words, then end. */
     finish(id: string): Promise<void>;
-    /** Drop the session without words. */
     stop(id: string): Promise<void>;
     /** `text` is everything heard in the session so far. */
     onTranscript(cb: (event: { id: string; text: string; partial: boolean }) => void): () => void;
     onEnd(cb: (event: { id: string; code: number; reason?: string; message?: string }) => void): () => void;
-    /** whisper.cpp programs and models found in the usual places. */
     findWhisperCpp(): Promise<{ binaries: string[]; models: string[] }>;
-    /** Settings > Voice's choices (no keys), kept by this app whichever port or place its window shows. */
+    /** Never keys. */
     prefs?: { read(): Promise<string | null>; write(raw: string): Promise<void> };
   }
 
   type DesktopCapabilities = {
     host: {
       platform: "darwin" | "linux" | "win32" | "other";
-      /** The user's home folder, for showing paths as ~/… */
       homeDir?: string;
       label: string;
       session: "x11" | "wayland" | "headless" | "unknown";
@@ -62,17 +52,13 @@ const __APP_VERSION__: string;
     };
   };
 
-  /** Whether the desktop is holding this computer awake for routines. */
   interface DesktopRoutineWake {
-    /** the toggle */
     keepAwake: boolean;
-    /** a power assertion is held right now */
     hold: boolean;
     /** keep awake while plugged in, whenever a routine is enabled here */
     pluggedIn?: boolean;
     /** "due" | "running" | "plugged-in" while held; "off" | "battery" | "idle" | "stopped" otherwise */
     reason: string;
-    /** the due routine's time, when the hold is for a due routine */
     at: number | null;
     onBattery: boolean;
     /** when this computer last went to sleep, in this app run, with a routine enabled here and keep awake while plugged in off */
@@ -82,14 +68,11 @@ const __APP_VERSION__: string;
   interface Window {
     takoDesktop?: {
       platform: NodeJS.Platform;
-      /** This app's own version, and whether this page is this app's own: false on a server added in the Server menu,
-       * whose page carries that server's version. */
+      /** `ownPage` is false on a server added in the Server menu, whose page carries that server's version. */
       app?: { version: string; ownPage: boolean };
-      /** Settings > Vault: copy chosen items to another of the person's own places. */
       vaultCopy?: {
-        /** This page's place and the person's other places; `here` is null on any page that is not one of their own. */
+        /** `here` is null on a page that is not one of the person's own places. */
         places(): Promise<{ here: string | null; places: Array<{ key: string; kind: string; label: string }> }>;
-        /** A place's bots, who a copy may be for there. */
         bots(dest: string): Promise<Array<{ id: string; name: string }>>;
         /** Each copied item keeps those of its bots that are at `dest`, plus `bots` there. Values never reach the page. */
         run(items: {
@@ -101,7 +84,7 @@ const __APP_VERSION__: string;
           bots?: "all" | string[];
         }): Promise<{ kept: Array<{ kind: string; label: string }>; failed: Array<{ kind: string; label: string; error: string }> }>;
       };
-      /** The bot panel's Start fresh: deletes everything this person has with Tako (apps/desktop/start-fresh.mjs). */
+      /** Deletes everything this person has with Tako. */
       startFresh?: {
         available(): Promise<boolean>;
         preview(): Promise<import("../../../desktop/start-fresh.mjs").StartFreshView>;
@@ -110,44 +93,38 @@ const __APP_VERSION__: string;
         finish(): Promise<import("../../../desktop/start-fresh.mjs").StartFreshView>;
         onChanged(cb: (view: import("../../../desktop/start-fresh.mjs").StartFreshView) => void): () => void;
       };
-      /** This computer's page while the chosen server isn't answering: its last-seen chats and the next look. */
+      /** On this computer's page while the chosen server isn't answering. */
       reconnect?: import("../../../desktop/workspace-reconnect.mjs").ReconnectBridge;
-      /** This computer's page only: a downloaded update of this app waiting for a restart. */
+      /** On this computer's page and on a place the person chose: a downloaded update waiting for a restart. */
       appUpdate?: import("../../../desktop/app-update.mjs").AppUpdateBridge;
       desktopNotifications?: import("../../../desktop/desktop-notifications.mjs").DesktopNotificationsBridge;
-      /** This computer's own page only: the account's full name, for a first run's profile (system-name.mjs), and its login. */
+      /** On this computer's own page only. */
       desktopProfile?: { systemName(): Promise<string | null>; loginName?(): Promise<string | null> };
       desktopLanguage?: import("../../../desktop/desktop-prefs.mjs").DesktopLanguageBridge;
-      /** The window's own rail of places: its page at /rail (a sheet of its own covers the window while open; the skin of
-       * the page beside it comes from main), and the button on the page beside it that hides and shows it. */
+      /** On this computer's page only. */
       rail?: import("../../../desktop/chrome-rail.mjs").ChromeRailBridge;
       workspaces?: {
-        /** `color`: a saved server's colour name. */
         state: () => Promise<{ local: boolean; name: string; origin?: string; color?: string }>;
-        /** The native server menu; resolves when it closes. `from: "howto"`: the Show me how tip opened it. */
+        /** Resolves when the menu closes. */
         menu: (options?: { from?: "howto" }) => Promise<void>;
-        /** The list of places, for this app's page only (empty elsewhere, and with fewer than two places). */
+        /** Empty on another server's page, and with fewer than two places. */
         places?: () => Promise<import("../../../desktop/cloud-rail.mjs").RailState>;
-        /** Opens a circle main listed, by its id, through main's own switch: only from the person's click. */
+        /** On a server's page only from the person's click. */
         open?: (id: string) => Promise<unknown>;
         /** ＋'s fixed choices: a server's pairing link (`link`: the one pasted on the
          * sheet; without it, the clipboard's), or type its address. Resolves false when the person cancels Connect. */
         add?: (choice: "link" | "address", link?: string) => Promise<unknown>;
-        /** The colour of the place this page is (This computer's too). */
         look?: () => Promise<import("../../../desktop/place-look.mjs").PlaceLook | null>;
-        /** That place's colour, from the person's click: one of the six swatches, or null for none. */
+        /** On a server's page only from the person's click; null for no colour. */
         color?: (swatch: import("../../../desktop/place-look.mjs").PlaceSwatch | null) => Promise<{ outcome: import("../../../desktop/place-look.mjs").PlaceColorOutcome; look: import("../../../desktop/place-look.mjs").PlaceLook | null }>;
-        /** Remove from list: a server listed with `forget`, by its id, once the person said yes. */
+        /** A server listed with `forget`, once the person said yes. */
         remove?: (id: string) => Promise<{ outcome: import("../lib/places").PlaceRemoveOutcome }>;
-        /** Main's word that the places or the sign-in changed: read them again. */
         onChanged?: (callback: () => void) => () => void;
         /** Main's word that a switch to another place began (true) or ended without a new page (false). */
         onSwitching?: (callback: (on: boolean) => void) => () => void;
-        /** The loading mascot this page shows, handed on to the page the switch opens. */
         handLook?: (look: import("../lib/mascot-loading").HandedLook) => void;
-        /** The mascot the page before handed on, once, while it is fresh. */
+        /** Once, while it is fresh. */
         takeLook?: () => import("../lib/mascot-loading").HandedLook | null;
-        /** Whether a switch of place opened this page just now. */
         arrived?: () => boolean;
       };
       /** Present on this app's own page only; a remote server's page sees a reduced bridge. */
@@ -159,32 +136,28 @@ const __APP_VERSION__: string;
        * `reason` completes "Tako wants to …". */
       requireUserPresence?(reason: string): Promise<boolean>;
       getCapabilities(): Promise<DesktopCapabilities>;
-      /** Keep this computer awake for scheduled routines; absent on remote server pages. */
+      /** Absent on remote server pages. */
       routines?: {
         wakeState(): Promise<DesktopRoutineWake>;
         keepAwake(enabled: boolean): Promise<DesktopRoutineWake>;
-        /** Hold this computer awake whenever a routine is enabled here, on AC power only. */
+        /** On AC power only. */
         keepAwakePluggedIn(enabled: boolean): Promise<DesktopRoutineWake>;
       };
       /** While held, the reload and menu shortcuts go to the page. */
       holdKeys?(held: boolean): void;
-      /** Start native dictation. Call mode supplies endpointMs so silence
-       * finalizes a turn; composer dictation omits it and remains manual. */
+      /** Without `endpointMs` the person ends dictation; with it, silence does. */
       speechStart(options?: { endpointMs?: number; locale?: string; vocabulary?: string[] }): Promise<void>;
-      /** Whether this computer's spelling dictionary knows a lowercase word; null where it cannot tell. */
+      /** Null where it cannot tell. */
       spellingKnows?(word: string): boolean | null;
       speechStop(): Promise<void>;
-      /** Finish capture and emit the recognizer's final transcript. */
       speechFinish?(): Promise<void>;
-      /** The notch island and the bot dock: their choices, and this page's summary of its bots for them. */
       ambient?: import("../ambient/types").AmbientAppBridge;
-      /** Point and Chat; only the Windows app has it. */
+      /** Only in the Windows app. */
       point?: import("../../../desktop/point/point-shortcut.mjs").PointBridge;
-      /** The working bots for ⌘Q, and the menu's Stop commands (apps/desktop/desktop-bots.mjs). */
       desktopBots?: import("../ambient/types").DesktopBotsBridge;
-      /** This computer's page only: where the person's bots live while it has none. */
+      /** On this computer's page only. */
       elsewhere?: import("../lib/bots-elsewhere").ElsewhereBridge;
-      /** This computer's page only: Settings → General's talk shortcut. */
+      /** On this computer's page only. */
       talkShortcut?: import("../../../desktop/talk-shortcut.mjs").TalkShortcutBridge;
       /** A call holds the microphone, so the talk shortcut waits. */
       callActive?(active: boolean): Promise<void>;
@@ -192,33 +165,24 @@ const __APP_VERSION__: string;
         cb: (line: { partial?: boolean; text?: string; error?: string }) => void,
       ): () => void;
       onSpeechEnd(cb: (info: { code: number | null; reason?: string; message?: string }) => void): () => void;
-      /** Input loudness from 0 to 1 while the native helper listens. */
+      /** From 0 to 1, while the native helper listens. */
       onSpeechLevel?(cb: (level: number) => void): () => void;
-      /** Voice input through a speech-to-text service the person set up in Settings > Voice (apps/desktop/voice-input-main.mjs).
-       * On this computer's page and on a place the person chose. Keys stay in this computer's credential store; the page
-       * sends audio and hears words. */
+      /** On this computer's page and on a place the person chose. Keys stay in this computer's credential store; the page sends audio and hears words. */
       voiceInput?: VoiceInputBridge;
-      /** Absolute path of a dropped File ("" when the drag carried no file on disk). */
+      /** "" when the drag carried no file on disk. */
       getPathForFile?(file: File): string;
-      /** {mic} TCC status: granted|denied|not-determined|unknown. Screen
-       * status is deliberately absent, macOS 15+ caches it per-process,
-       * so it lies for the whole session after a grant. `pageMic`: whether
-       * this app lets the asking page use the microphone (this computer's
-       * page always; a server's page only where the person chose it). */
+      /** `mic`: granted, denied, restricted, not-determined or unknown, and unsupported anywhere but macOS. Screen status is absent because macOS 15 and later caches it per process, so it is wrong for the whole session after a grant. `pageMic`: whether this app lets the asking page use the microphone. */
       permStatus(): Promise<{ mic: string; pageMic?: "allowed" | "refused" }>;
       /** Triggers the macOS microphone prompt; resolves true when granted. */
       permRequestMic(): Promise<boolean>;
       permOpenSettings(pane: "mic" | "speech"): Promise<void>;
-      /** Relaunch the local desktop app through its normal shutdown cleanup. */
       relaunch?(): Promise<boolean>;
-      /** This computer's own page only: hands the local server the desktop key again; false while the server is not ready, null when this window's page is not this computer's own server. */
+      /** This computer's own page only: hands the local server the desktop key again; false while the server is not ready. */
       ownerResync?(): Promise<boolean>;
-      /** Copies an engine install command and opens a blank terminal. False
-       * when no terminal could be launched; the clipboard still has it. */
+      /** False when no terminal could be launched; the clipboard still has the command. */
       openInstallTerminal?(command: string): Promise<boolean>;
-      /** Writes plain text to the system clipboard; false on failure. */
+      /** False on failure. */
       copyText?(text: string): Promise<boolean>;
-      /** Opens an http(s) link in the user's default browser. */
       openExternal?(url: string): Promise<boolean>;
       /** A provider's browser sign-in that returns to localhost on a remote workspace: this computer listens on that
        * port, hands back the callback, then answers the browser. */
@@ -228,12 +192,9 @@ const __APP_VERSION__: string;
         done(port: number, result: { ok: boolean; location?: string | null }): Promise<unknown>;
         close(port: number): Promise<unknown>;
       };
-      /** Brings this window back to the front, after a sign-in finished in the browser. */
       focusWindow?(): Promise<boolean>;
-      /** Recolor the native window chrome for a skin. */
       applySkin?(skin: string): Promise<boolean>;
-      /** The renderer-drawn Windows caption buttons; absent outside the
-       * frameless Windows shell (macOS/Linux/browser keep native chrome). */
+      /** For the caption buttons that the page draws on Windows; macOS and Linux keep their own. */
       windowControls?: {
         minimize(): Promise<boolean>;
         toggleMaximize(): Promise<boolean>;
@@ -241,32 +202,25 @@ const __APP_VERSION__: string;
         state(): Promise<{ maximized: boolean }>;
         onMaximizedChanged(cb: (maximized: boolean) => void): () => void;
       };
-      /** Receives a GitHub package URL opened through tako://install. */
       onPackageInstall?(cb: (url: string) => void): () => void;
-      /** Receives a chat link (tako://thread/… or tako://bot/…)
-       * opened from outside the app. */
+      /** A tako://thread/… or tako://bot/… link opened from outside the app. */
       onChatLink?(cb: (link: string) => void): () => void;
-      /** The desktop shell's app-menu Preferences… item was activated; open
-       * app Settings. Every server's page in the window receives it, and the
-       * bridge is absent in the browser. */
+      /** Every server's page in the window receives it. */
       onOpenAppSettings?(cb: () => void): () => void;
-      /** Updates the native Dock/taskbar unread indicator. */
       setUnreadCount?(count: number): void;
-      /** Opens a live desktop as a sandboxed window owned by Tako. */
       desktopViewer?: {
         open(url: string, title: string, contextId: string): Promise<boolean>;
-        /** Closes the live-desktop window, but only when it belongs to this bot. */
+        /** Only when the window belongs to this bot. */
         close(contextId: string): Promise<boolean>;
-        /** The current viewer state, for a panel to initialize from on mount. */
         currentState(): Promise<{ open: boolean; contextId: string | null }>;
         onState(cb: (state: { open: boolean; contextId: string | null }) => void): () => void;
       };
-      /** Native folder picker; resolves null when the user cancels. */
+      /** Null when the person cancels. */
       pickFolder?(current?: string): Promise<string | null>;
       /** Writes the redacted logs and the scrubbed debug trail to one user-chosen file;
        * resolves the path, or null when cancelled. */
       exportDiagnostics?(): Promise<string | null>;
-      /** The debug trail (apps/desktop/trail.mjs): events go to main's trail file, redacted again there. */
+      /** Events are redacted again in the main process. */
       trail?: {
         write(events: Array<{ ev: string; ts?: string } & Record<string, unknown>>): void;
       };
@@ -275,16 +229,14 @@ const __APP_VERSION__: string;
       /** Points this computer's file manager at a file a bot linked outside
        * its workspace, without opening or reading it. Local app only. */
       revealInFolder?(filePath: string): Promise<"shown" | "missing" | "invalid">;
-      /** Opens this app's logs folder in Explorer or Finder and says where it is. */
       openLogsFolder?(): Promise<{ folder: string; opened: boolean; error?: string }>;
-      /** This app's own login item, which opens the window. `available`: false in a build that cannot add one. */
+      /** `available` is false in a build that cannot add a login item. */
       openAtLogin?: {
         state(): Promise<{ available: boolean; on: boolean }>;
         set(on: boolean): Promise<{ available: boolean; on: boolean }>;
-        /** Changed from anywhere: this switch, the app menu, or this computer's own server. */
         onChanged?(cb: (state: { available: boolean; on: boolean }) => void): () => void;
       };
-      /** An AppImage's entry in this computer's app menu. `available`: false anywhere else (and with the .deb installed). */
+      /** `available` is false anywhere but an AppImage. */
       appMenuEntry?: { state(): Promise<{ available: boolean; on: boolean }>; set(on: boolean): Promise<{ available: boolean; on: boolean }> };
     };
   }

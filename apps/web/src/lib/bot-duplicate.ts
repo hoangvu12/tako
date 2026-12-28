@@ -1,4 +1,4 @@
-// A copy's restrictions go in the request that creates it: a later patch that failed would leave it unrestricted.
+// Security: a copy's restrictions go in the request that creates it. A later patch that failed would leave it unrestricted.
 import { takoBodyId, takoLookId } from "../../../../packages/shared/tako-looks";
 import { helperModelAllowed } from "../../../../packages/shared/wire";
 import type { api } from "@/state/api";

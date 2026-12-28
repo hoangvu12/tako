@@ -755,7 +755,6 @@ describe("private image intake", () => {
 });
 
 describe("composerShouldRefocus", () => {
-  // No DOM here: plain objects stand in for the few Element members the rule reads.
   type Fake = { name: string; parent?: Fake; closest: (sel: string) => Fake | null; contains: (el: unknown) => boolean };
   const node = (name: string, parent?: Fake): Fake => {
     const self: Fake = {

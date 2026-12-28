@@ -7,7 +7,6 @@ import type { AmbientAppBridge, AmbientPrefs } from "@/ambient/types";
 import "./font-faces.css";
 import "./styles.css";
 
-/** ?skin=daylight&reduced=1&fail=1&lang=de&w=1338&h=870 */
 const params = new URLSearchParams(location.search);
 const prefs: AmbientPrefs = { available: true, platform: "darwin", island: false, dock: true, size: "medium", display: "active", order: [], displays: [] };
 const listeners = new Set<() => void>();

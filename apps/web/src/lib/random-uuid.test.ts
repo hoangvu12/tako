@@ -23,9 +23,6 @@ describe("randomUuid", () => {
   });
 });
 
-// A self-hosted server opened by its IP over plain http is not a secure
-// context, so a bare crypto.randomUUID() call there throws and, in the
-// composer, stopped every message from sending.
 describe("browser code", () => {
   it("never calls crypto.randomUUID() without a fallback", () => {
     const src = join(import.meta.dirname, "..");

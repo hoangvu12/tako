@@ -1,4 +1,4 @@
-// Audio comes from the harness, which holds the voice keys: the renderer never sees them or calls a voice provider.
+// Security: the server holds the voice keys. The renderer never sees them or calls a voice provider.
 
 import { deviceSpeaker, speakableChunks, webSpeaker } from "@/lib/device-voice";
 import { localSystemVoiceActive } from "@/lib/local-voice";
@@ -278,8 +278,6 @@ export class Speaker {
     };
   }
 
-  /** One sentence at a time, so the caption follows the voice and no utterance runs long enough for a browser to cut
-   * it off. */
   private async speakWithLocalSystem(text: string, opts: SpeakOptions, live: () => boolean): Promise<void> {
     const device = deviceSpeaker();
     const chunks = speakableChunks(text);

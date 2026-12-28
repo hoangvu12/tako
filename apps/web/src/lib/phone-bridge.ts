@@ -38,7 +38,7 @@ export function phoneBridge(): PhoneBridge | null {
   return bridge;
 }
 
-/** Web Share with files, where the web view has it (iOS WebKit does; Android's WebView has no Web Share). */
+/** iOS WebKit shares files through Web Share; Android's WebView has no Web Share. */
 export function webFileShare(): ((file: File) => Promise<void>) | undefined {
   if (typeof navigator === "undefined" || typeof navigator.canShare !== "function" || typeof navigator.share !== "function") return undefined;
   try {

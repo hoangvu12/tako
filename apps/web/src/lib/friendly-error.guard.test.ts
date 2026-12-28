@@ -1,5 +1,3 @@
-// A caught error's own text never reaches a person: every screen shows it through friendlyError (apps/web/src/lib/plain-error.ts),
-// which keeps a plain sentence and turns a stack, a module address, an errno or a bare status into plain words.
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join, sep } from "node:path";
@@ -9,17 +7,12 @@ const src = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SCANNED = ["components", "mobile", "pair"];
 
 const RAW: RegExp[] = [
-  // `cause instanceof Error ? cause.message : …`
   /\b(\w+) instanceof Error (?:&& \1\.message )?\? \1\.message\b/,
-  // `String(error)` turned into words
   /\bString\((?:e|err|error|cause|reason|failure)(?: \?\? "")?\)/,
-  // `{error.message}` rendered straight into the page
   /\{(?:e|err|error|cause|reason|failure)\.message\}/,
-  // `.catch((e) => setError(e.message))`
   /\((\w+)(?:: (?:Error|unknown|any))?\) => (?:[\w()]+ && )?set\w+\(\1\.message\b/,
 ];
 
-// where the raw words are fine, and why
 const ALLOWED: Array<{ file: string; line: RegExp; why: string }> = [
   { file: join("components", "connect-apps", "use-connectors.ts"), line: /plainConnectError\(|const message = cause instanceof Error/, why: "raw words only tell failures apart; plainConnectError gives the line a person reads" },
   { file: join("components", "organisms", "app-frame", "PageBoundary.tsx"), line: /new Error\(String\(error\)\)/, why: "wraps a thrown non-Error; the page shows plain words, never its message" },

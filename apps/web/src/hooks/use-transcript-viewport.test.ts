@@ -1,4 +1,3 @@
-// Runs against a small stand-in for React's hooks (no DOM) and a scroller whose height is its mounted row count.
 import type { DependencyList } from "react";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -48,7 +47,6 @@ const react = vi.hoisted(() => {
     useEffect: effect(false),
     useLayoutEffect: effect(true),
   };
-  /** A render-phase update re-renders before committing, as React does; layout effects run before passive ones. */
   function render(draw: () => void, commit: () => void) {
     for (let pass = 0; pass < 20; pass++) {
       runtime.cursor = 0;
@@ -78,9 +76,7 @@ const store = vi.hoisted(() => ({
   dispatch: (() => {}) as (action: unknown) => void,
 }));
 vi.mock("@/state/store", () => ({ useStore: () => store }));
-// Scrolling a hit into view needs the real DOM; this suite checks the window around it.
 vi.mock("@/lib/focus-message", () => ({ useFocusMessage: () => {} }));
-// arrival motion reads real layout and runs Web Animations; it has its own test
 vi.mock("@/hooks/use-arrival-flow", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/hooks/use-arrival-flow")>()), useArrivalFlow: () => {} }));
 
 import { noteSentHere } from "@/state/optimistic-id";
@@ -156,7 +152,6 @@ function mount(initial: Partial<Props> = {}) {
   const draw = () => {
     result = useTranscriptViewport(props);
   };
-  // React's commit before layout effects; a browser clamps scrollTop when content gets shorter.
   const commit = () => {
     result.scrollRef.current = scroller as unknown as HTMLDivElement;
     result.transcriptRef.current = transcript as unknown as HTMLDivElement;
@@ -233,7 +228,6 @@ beforeEach(() => {
   return () => vi.unstubAllGlobals();
 });
 
-/** Runs the frames Jump to latest's glide asks for, 16 ms apart, and returns where the list was after each. */
 const glideFrames = (until = 2_000) => {
   const seen: number[] = [];
   for (let now = 16; frames.length > 0 && now <= until; now += 16) {
@@ -498,7 +492,6 @@ describe("transcript viewport", () => {
     view.act(() => view.current.loadOlder());
     store.state.loadingOlder = { thread: true };
     view.rerender({});
-    // a fling carries on up while the page is on its way
     scroller.scrollTop = 100;
     view.current.scrollHandlers.onScroll();
 
@@ -513,11 +506,9 @@ describe("transcript viewport", () => {
     view.act(() => view.current.loadOlder());
     view.rerender({ messages: [...rows(50, 50), ...rows(50, 100)] });
     expect(scroller.scrollTop).toBe(300 + 50 * ROW);
-    // a picture in an older row loads and the row grows by 200
     scroller.heights = new Map([["m60", ROW + 200]]);
     for (const callback of resized) callback();
     expect(scroller.scrollTop).toBe(300 + 50 * ROW + 200);
-    // growth below the row on screen leaves it where it is
     scroller.heights = new Map([["m60", ROW + 200], ["m140", ROW + 300]]);
     for (const callback of resized) callback();
     expect(scroller.scrollTop).toBe(300 + 50 * ROW + 200);
@@ -533,11 +524,9 @@ describe("transcript viewport", () => {
       view.current.scrollHandlers.onTouchEnd();
     });
     expect(view.current.following).toBe(false);
-    // a picture above the reader loads
     scroller.heights = new Map([["m3", ROW + 240]]);
     for (const callback of resized) callback();
     expect(scroller.scrollTop).toBe(1_000 + 240);
-    // and a reply growing below moves nothing
     scroller.extra = 600;
     for (const callback of resized) callback();
     expect(scroller.scrollTop).toBe(1_000 + 240);
@@ -565,7 +554,6 @@ describe("transcript viewport", () => {
       return () => vi.useRealTimers();
     });
 
-    // a phone mounts 60 rows, so 30 of the 50 that land are drawn above the reader
     it("draws an older page in place during the fling and moves the scroll once it stops", () => {
       const view = mount({ messages: rows(50, 100) });
       scroller.scrollTop = 300;
@@ -804,18 +792,15 @@ describe("transcript viewport", () => {
     expect(view.current.following).toBe(false);
     view.act(() => view.current.jumpToLatest());
     const halfway = glideFrames(80);
-    // a glide, not a cut: it is on its way down over several frames
     expect(new Set(halfway).size).toBe(halfway.length);
     expect(halfway.every((top, index) => index === 0 || top > halfway[index - 1]!)).toBe(true);
     expect(halfway.at(-1)).toBeLessThan(scroller.bottom);
-    // the reply grows: the follow observer leaves the list to the glide instead of cutting it to the end
     scroller.extra = 900;
     for (const callback of resized) callback();
     expect(scroller.scrollTop).toBe(halfway.at(-1));
     glideFrames();
     expect(view.current.following).toBe(true);
     expect(scroller.scrollTop).toBe(scroller.bottom);
-    // and once there it follows on as before
     scroller.extra = 1_400;
     for (const callback of resized) callback();
     expect(scroller.scrollTop).toBe(scroller.bottom);
@@ -887,7 +872,6 @@ describe("transcript viewport", () => {
   });
 
   it("reveals earlier rows on an upward scroll when the shown rows are too short to scroll (#4365)", () => {
-    // Hidden tool steps can leave a whole window shorter than the screen: no scrollbar, so no scroll events.
     scroller.clientHeight = 20_000;
     const view = mount({ messages: rows(300) });
     expect(view.current.hiddenCount).toBe(180);
@@ -982,7 +966,6 @@ describe("transcript viewport", () => {
     expect(view.current.windowedMessages.map((r) => r.id)).toContain("m0");
     expect(view.current.windowedMessages.at(-1)?.id).toBe("reply2");
 
-    // In a longer thread, paging counts only visible rows, never hidden tool steps.
     const longThread: Row[] = [];
     for (let i = 0; i < 200; i++) {
       longThread.push({ id: `v${i}`, role: i % 2 === 0 ? "user" : "bot" });
@@ -1006,24 +989,19 @@ describe("transcript viewport", () => {
 
   it("anchors forward paging to the bottom visible row and does not ping-pong back to pageEarlier (#205)", () => {
     const thread = rows(240);
-    // Tall bubbles in the oldest page (unmounted by pageLater) and short tool chips in the newer pages.
     scroller.heights = new Map(thread.map((row, index) => [row.id, index < 60 ? 200 : 10]));
     store.state.focusMessage = { threadId: "thread", messageId: "m10", nonce: 1, consumed: false };
     const view = mount({ messages: thread });
     expect(view.current.windowedMessages[0]?.id).toBe("m0");
     expect(view.current.laterCount).toBe(120);
 
-    // Scroll to the bottom of [m0..m119] (rows m80..m119 visible, each 10px = 400px viewport), then click Show later.
     scroller.scrollTop = scroller.bottom;
     view.act(() => view.current.showLater());
 
     expect(view.current.windowedMessages[0]?.id).toBe("m60");
     expect(view.current.laterCount).toBe(60);
-    // m119 was at the bottom of the 400px viewport (top=390); after unmounting m0..m59 it stays at top=390 -> scrollTop=200.
     expect(scroller.scrollTop).toBe(200);
 
-    // Even though scrollTop=200 is inside AUTO_EXPAND_TOP_THRESHOLD (250), neither IntersectionObserver nor a
-    // non-upward scroll event may bounce the window back to m0..m119.
     view.act(() => {
       for (const callback of intersectionCallbacks) callback([{ isIntersecting: true }]);
       view.current.scrollHandlers.onScroll();
@@ -1031,7 +1009,6 @@ describe("transcript viewport", () => {
     expect(view.current.windowedMessages[0]?.id).toBe("m60");
     expect(view.current.laterCount).toBe(60);
 
-    // An explicit upward gesture re-enables paging earlier as expected.
     view.act(() => view.current.scrollHandlers.onWheel({ deltaY: -40 } as never));
     expect(view.current.windowedMessages[0]?.id).toBe("m0");
     expect(view.current.laterCount).toBe(120);

@@ -6,7 +6,7 @@ type ModelOption = InstanceInfo["models"]["options"][number];
 
 export type ModelChoice = ModelOption & { nativeModel?: string; variant?: string };
 
-/** Antigravity exposes one model plus a thinking level; present its levels wherever models are picked. */
+/** Antigravity exposes one model plus a thinking level. */
 export function modelChoices(instance: InstanceInfo, options: readonly ModelOption[]): ModelChoice[] {
   if (instance.driverKind !== "antigravityAgent") return [...options];
   return options.flatMap((option) => option.variants?.length
@@ -37,7 +37,7 @@ export function takesTypedModels(instance: InstanceInfo | undefined): boolean {
   return instance?.driverKind === "opencodeGo";
 }
 
-/** OpenCode runs a `provider/model` id its catalog lacks: offer the one in the search box, and keep the selected one listed. */
+/** OpenCode runs a `provider/model` id that its catalog lacks. */
 export function withTypedModels(instances: readonly InstanceInfo[], selection: ModelSelection, query: string): InstanceInfo[] {
   return instances.map((instance) => {
     if (!takesTypedModels(instance)) return instance;

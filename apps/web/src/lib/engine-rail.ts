@@ -3,16 +3,13 @@ import { phoneApp } from "./store-app";
 
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 
-/** Whether this screen runs on the machine its server does: a ChatGPT plan sign-in opens a browser there and waits for it
- * on that machine's loopback, so a phone or a page from another host never completes one. */
+/** A ChatGPT plan sign-in opens a browser on the server's machine and waits on that machine's loopback. */
 function onServerMachine(): boolean {
   if (phoneApp()) return false;
   const host = globalThis.location?.hostname;
   return !host || LOOPBACK.has(host);
 }
 
-/** A ChatGPT plan account that is not signed in and cannot be signed in from here: offered nowhere, since it would only
- * refuse. Signed in, it works from anywhere and stays. */
 export function signInRefusedHere(instance: Pick<InstanceInfo, "snapshot">, here = onServerMachine()): boolean {
   if (instance.snapshot.chatgptPlan !== true || instance.snapshot.authenticated === true) return false;
   return Boolean(instance.snapshot.authenticationUnavailableReason) || !here;
@@ -29,7 +26,6 @@ export function isCustomOnly(instance: { access?: InstanceInfo["access"] } | und
   return instance?.access === "custom";
 }
 
-/** A signed-in engine whose list it never gave is worth asking: a signed-out one would only refuse. */
 export function modelsAwaitEngine(instance: Pick<InstanceInfo, "modelsUnconfirmed" | "snapshot"> | undefined): boolean {
   return instance?.modelsUnconfirmed === true
     && instance.snapshot.state === "available"

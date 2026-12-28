@@ -50,7 +50,6 @@ describe("skins", () => {
       .flatMap((file) => [...readFileSync(join(src, file), "utf8").matchAll(/([^{}]+)\{([^{}]*)\}/g)]
         .filter(([, selector]) => dark.every((id) => selector.includes(`[data-skin="${id}"]`)))
         .map(([, , body]) => `${file}: ${body.trim().split("\n")[0]}`));
-    // the menu's tokens sit on the skin's own element, wherever in the page it is, which the root's scheme cannot say
     expect(listed).toEqual(["styles/tokens.css: --radius-menu: 12px;"]);
   });
 

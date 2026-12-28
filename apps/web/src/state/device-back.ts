@@ -1,5 +1,4 @@
-/** Calls `again` whenever the device comes back online or back in front; returns the way to stop. A phone's timers sleep
- * in the background, so work waiting on a timer would otherwise wait out the rest of its backoff after the person returns. */
+/** A phone's timers sleep in the background. */
 export function onDeviceBack(again: () => void): () => void {
   const back = () => { if (globalThis.document?.visibilityState !== "hidden") again(); };
   globalThis.window?.addEventListener("online", back);

@@ -1,7 +1,4 @@
-// The renderer's side of the debug trail (apps/desktop/trail.mjs): what the person did (controls by their locale key, never
-// what they typed), where they went, and how the screen and take-over connected. Events are batched to main over IPC,
-// where they are redacted again and written beside main's own. Outside the desktop app (a browser, the phone) nothing
-// is recorded. Nothing here may throw into the page.
+// Security: what the person typed never goes into the trail.
 import { en, type LocaleKey } from "@/locales";
 import { activeLocale, t } from "@/lib/i18n";
 
@@ -27,7 +24,7 @@ function flush(): void {
   const batch = queue;
   queue = [];
   if (!batch.length) return;
-  try { bridge()?.write(batch); } catch { /* the trail never breaks the page */ }
+  try { bridge()?.write(batch); } catch {}
 }
 
 export function trail(ev: string, fields: TrailFields = {}): void {
@@ -37,7 +34,7 @@ export function trail(ev: string, fields: TrailFields = {}): void {
     queue.push({ ...fields, ev, ts: new Date().toISOString() });
     if (queue.length >= 100) flush();
     else if (!timer) timer = setTimeout(flush, FLUSH_MS);
-  } catch { /* never */ }
+  } catch {}
 }
 
 export function newTrailId(): string {
@@ -54,10 +51,8 @@ export function trailError(code: string, error: unknown, fields: TrailFields = {
   const message = error instanceof Error ? error.message : typeof error === "string" ? error : "";
   trail("error", { code, msg: message.slice(0, 300), ...fields });
 }
-// A control is named without reading what a person wrote.
 
 let labels: { locale: string; byText: Map<string, LocaleKey> } | null = null;
-/** the locale key whose text this is, in the language the page shows: only words the app itself wrote match */
 export function uiKeyFor(text: string | null | undefined): LocaleKey | null {
   const wanted = text?.replace(/\s+/g, " ").trim().toLowerCase();
   if (!wanted || wanted.length > 80) return null;
@@ -75,7 +70,6 @@ export function uiKeyFor(text: string | null | undefined): LocaleKey | null {
 
 const CONTROL = "button,[role=button],[role=menuitem],[role=menuitemradio],[role=menuitemcheckbox],[role=tab],[role=switch],[role=option],[role=link],a[href],summary,input[type=checkbox],input[type=radio],select";
 
-/** what a control is called: its data-trail or test id, else the locale key of its label; never free text */
 export function controlName(element: Element): string {
   const own = element.getAttribute("data-trail") ?? element.getAttribute("data-testid");
   if (own) return own.slice(0, 60);
@@ -111,7 +105,7 @@ export function installTrailCapture(): void {
       const role = target.getAttribute("role") ?? target.tagName.toLowerCase();
       const checked = target.getAttribute("aria-checked") ?? (target instanceof HTMLInputElement ? String(!target.checked) : null);
       trail("ui.click", { control: controlName(target), role, ...(checked === "true" || checked === "false" ? { to: checked !== "true" } : {}) });
-    } catch { /* never */ }
+    } catch {}
   }, { capture: true, passive: true });
 
   const names = new WeakMap<Element, string>();
@@ -121,7 +115,7 @@ export function installTrailCapture(): void {
       for (const dialog of now) if (!tracked.has(dialog)) { names.set(dialog, dialogName(dialog)); trail("ui.dialog.open", { dialog: names.get(dialog) }); }
       for (const dialog of tracked) if (!now.has(dialog) || !dialog.isConnected) { tracked.delete(dialog); trail("ui.dialog.close", { dialog: names.get(dialog) ?? "unnamed" }); }
       for (const dialog of now) tracked.add(dialog);
-    } catch { /* never */ }
+    } catch {}
   };
   const tracked = new Set<Element>();
   let pending = false;
@@ -156,7 +150,6 @@ export async function saveLogs(): Promise<string | null> {
 
 const PERSONAL = /name|title|prompt|instruction|description|about|persona|avatar|email|note|path|folder|url|host|key|token|secret|password|text/i;
 
-/** a plain value of a setting that holds no private text: a switch, a number, a short lowercase choice */
 export function safeSettingValue(value: unknown): string | number | boolean | null | undefined {
   if (typeof value === "boolean" || value === null) return value;
   if (typeof value === "number" && Number.isFinite(value)) return value;
@@ -164,7 +157,6 @@ export function safeSettingValue(value: unknown): string | number | boolean | nu
   return undefined;
 }
 
-/** the keys a settings write changed, and the new value of each that is a switch, a number or a short choice */
 export function settingsChange(body: unknown): { key: string; values: Record<string, string | number | boolean | null> } | null {
   let parsed: unknown = body;
   if (typeof body === "string") { try { parsed = JSON.parse(body); } catch { return null; } }
@@ -191,12 +183,11 @@ export function trailApiCall(path: string, method: string, status: number, start
     else if (bare === "/api/config" && (method === "PUT" || method === "PATCH")) trail("settings.change", { ...base, ...settingsChange(body) });
     else trail("api.call", base);
     if (!cancelled && (!status || status >= 500)) trailError(status ? "api.server-error" : "api.unreachable", error ?? `${status}`, { method, path: bare, status });
-  } catch { /* never */ }
+  } catch {}
 }
 
 type Screen = { path: string; fallback?: string; at: string };
 let screen: Screen | null = null;
-/** how the live desktop last connected: webrtc (direct or cloudflare-turn) or the websocket over the link */
 export function noteScreen(path: string, fallback?: string): void {
   screen = { path, ...(fallback ? { fallback } : {}), at: new Date().toISOString() };
 }

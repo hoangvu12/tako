@@ -51,7 +51,6 @@ export function resetPhonePairingAccess(): void {
   pending = null;
 }
 
-/** `?desktop-settings=phone` only opens Settings on the phone pairing; it never makes a code by itself. */
 export function takePhonePairingRequest(href: string): string | null {
   const url = new URL(href);
   if (url.searchParams.get("desktop-settings") !== "phone") return null;
@@ -59,7 +58,6 @@ export function takePhonePairingRequest(href: string): string | null {
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
-/** Where a page signed in by the app goes next: the phone pairing, or back to a path of this same server. */
 export function pairedDestination(search: string): string {
   const params = new URLSearchParams(search);
   if (params.get("desktop-settings") === "phone") return "/?desktop-settings=phone";
@@ -70,8 +68,6 @@ export function pairedDestination(search: string): string {
 const pairsPhone = (action: unknown): boolean =>
   typeof action === "object" && action !== null && (action as { type?: unknown }).type === PHONE_PAIRING_WIDGET_ACTION;
 
-/** A bot's card without its phone-pairing buttons and rows, for while the phone app is hidden: nothing to press that
- * goes nowhere. */
 export function withoutPhonePairing(root: WidgetRoot): WidgetRoot {
   const prune = (node: WidgetNode): WidgetNode => {
     if (!Array.isArray(node.children)) return node;

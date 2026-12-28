@@ -86,7 +86,6 @@ export function fromOklch({ l, c, h }: Oklch): string {
   return toHex({ r: r!, g: g!, b: b! });
 }
 
-/** `weight` of `foreground` over `background`, matching CSS `color-mix(in srgb, A weight, B)`. */
 export function mixSrgb(foreground: string, background: string, weight: number): string {
   const from = parseHex(foreground);
   const onto = parseHex(background);

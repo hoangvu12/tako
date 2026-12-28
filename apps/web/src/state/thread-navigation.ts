@@ -59,9 +59,6 @@ export function workingThread(bot: Pick<NotificationThreadOwner, "threadId" | "m
   return newestOf(bot, (task) => task.archivedAt === undefined && (task.busy === true || task.activity === "working"));
 }
 
-/** A click on a bot's row or tile opens the thread its mark is about, else the one it is working in; with neither, or with
- * that thread already on screen, the bot as ever. Every other way into a bot is `openBot`. Returns
- * the thread it opened. */
 export function openBotRow(
   dispatch: (action: Action) => void,
   bot: Pick<NotificationThreadOwner, "id" | "threadId" | "mainThreadId" | "tasks">,

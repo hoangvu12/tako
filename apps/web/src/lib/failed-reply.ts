@@ -132,8 +132,6 @@ export function failurePreviewLine(tool: NonNullable<Message["tool"]>, engine: I
   return failedReplyDetail(kind, engine?.displayName ?? t("failedReply.yourAi"), false, ownKeyCommand(engine));
 }
 
-/** An AI that keeps its own keys (Hermes, pi, a custom agent): a key saved in Tako's Settings never reaches it, so a
- * key it turns down is changed with its own command. */
 export function ownKeyCommand(engine: InstanceInfo | undefined): string | null {
   const command = engine?.access === "custom" ? engine.install?.signInCommand?.trim() : undefined;
   return command && !/\s(?:in|on) (?:Settings|the server)\b/.test(command) ? command : null;

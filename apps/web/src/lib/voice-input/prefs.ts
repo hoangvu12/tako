@@ -1,6 +1,3 @@
-// Settings > Voice, kept on this device: voice input runs where the person is, so a phone and a Mac can each hear
-// differently. Keys are never here. The page's storage is only a copy: the desktop app keeps the choices whichever port or place its window shows, and the phone in its own
-// preferences, which iOS never clears the way it can a web view's storage.
 import { useSyncExternalStore } from "react";
 import { isVoiceProvider, type VoiceProvider } from "../../../../desktop/voice-catalog.mjs";
 import type { SyncedVoiceInput } from "../../../../../packages/shared/voice-input-sync";
@@ -8,23 +5,15 @@ import { onPhoneVoice, phoneVoice } from "./device";
 import { savedHereIfAllowed } from "@/lib/saved";
 
 export interface VoicePrefs {
-  /** "system": the device's own recognizer. */
   engine: "system" | VoiceProvider;
-  /** A BCP 47 tag such as "en-US"; "" follows the device's language. */
   language: string;
-  /** A model per service; unset uses the service's default. */
   models: Partial<Record<VoiceProvider, string>>;
-  /** ElevenLabs: stream words while talking (true) or send each piece when it ends. */
   realtime: boolean;
-  /** An OpenAI-compatible service's address, such as https://example.com/v1. */
   compatBaseUrl: string;
   whisperCpp: { binary: string; model: string };
-  /** Off by default: a quick model tidies punctuation and filler words after the words land. */
   cleanup: { on: boolean; instanceId: string; model: string };
-  /** The first tap's sheet was seen. */
   firstRunSeen: boolean;
   dictateThrough: "service" | "this-device";
-  /** When the choices that follow the person last changed (ms); 0 when never changed here. */
   at: number;
 }
 
@@ -46,7 +35,6 @@ const LANGUAGE = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
 
 const text = (value: unknown, max = 500) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 
-/** A stored document read defensively: anything mistyped falls back to its default rather than breaking voice. */
 export function parseVoicePrefs(raw: unknown): VoicePrefs {
   const value = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   const models: Partial<Record<VoiceProvider, string>> = {};
@@ -74,7 +62,6 @@ export function parseVoicePrefs(raw: unknown): VoicePrefs {
 }
 
 let cached: { raw: string | null; prefs: VoicePrefs } | null = null;
-// where storage is missing or refuses writes, the choices still hold for this session
 let memory: string | null = null;
 const listeners = new Set<() => void>();
 
@@ -95,7 +82,7 @@ export function voicePrefs(): VoicePrefs {
   return cached.prefs;
 }
 
-/** Where this device keeps the choices beyond the page's own storage. */
+/** iOS can clear a web view's storage, never the app's own preferences. */
 export interface VoicePrefsStore {
   read(): Promise<string | null>;
   write(raw: string): Promise<void>;
@@ -120,8 +107,6 @@ function adopt(raw: string): void {
   for (const listener of listeners) listener();
 }
 
-/** Reads the device's kept choices into this page; a page that has choices the device never kept (an older app's)
- * hands them over instead, as does a change made here while the read was under way. */
 export async function keepVoicePrefsIn(store: VoicePrefsStore | null): Promise<void> {
   durable = store;
   if (!store) return;
@@ -165,7 +150,6 @@ function attachDeviceStore(): void {
   onPhoneVoice(phone);
 }
 
-/** The part of the choices that follows the person to their other devices. */
 export function syncedVoicePrefs(prefs: VoicePrefs): SyncedVoiceInput {
   const { engine, language, models, realtime, compatBaseUrl, cleanup, at } = prefs;
   return { engine, language, models, realtime, compatBaseUrl, cleanup, at };
@@ -183,8 +167,6 @@ export function setVoicePrefs(change: Partial<VoicePrefs> | ((current: VoicePref
   return keep(next);
 }
 
-/** Wears another device's newer choices; this device's own (whisper.cpp, the first-run sheet) stay. It is no change made
- * here, so the device's kept copy, read later, still lands and gets them on top again. */
 export function adoptSyncedVoicePrefs(synced: SyncedVoiceInput): VoicePrefs {
   return keep(parseVoicePrefs({ ...voicePrefs(), ...synced }));
 }

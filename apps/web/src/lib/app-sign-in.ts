@@ -12,7 +12,6 @@ import { friendlyError } from "@/lib/plain-error";
 import type { AppSignIn, ConnectedAccount } from "../../../../packages/shared/connected-apps";
 import { savedInWindow } from "@/lib/saved";
 
-/** Where every app sends the person back to: this page hands the code to the window that opened it. */
 const RETURN_ORIGIN = "https://secrets.activepieces.com";
 export const SIGN_IN_MS = 15 * 60_000;
 const CHECK_MS = 2_500;
@@ -58,7 +57,7 @@ function keep(): void {
   try {
     if (flow && attempt) savedInWindow().setItem(KEPT, JSON.stringify({ attempt, app: flow.request.app, label: flow.request.label, replaces: flow.request.replaces, also: flow.request.also }));
     else savedInWindow().removeItem(KEPT);
-  } catch { /* site data is blocked: a reload starts over */ }
+  } catch {}
 }
 
 const place = (): "desktop" | "phone" | "browser" => opensPagesExternally() ? "desktop" : externalOpener() ? "phone" : "browser";
@@ -163,7 +162,7 @@ function wait(mine: Attempt): void {
   };
 }
 
-/** Call it from the click itself: a browser opens a window only then. */
+/** A browser opens a window only from the click itself. */
 export async function startAppSignIn(request: AppSignInRequest, device: string): Promise<boolean> {
   cancelAppSignIn();
   if (place() === "browser") popup = openWindow("");

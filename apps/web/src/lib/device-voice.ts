@@ -1,29 +1,21 @@
-// The device's own voice, for when the window's server has none that can speak: the phone app's native speech
-// (AVSpeechSynthesizer, Android TextToSpeech), else the page's Web Speech voices in the desktop app or a browser.
 import { phoneVoice } from "./voice-input/device";
 
 export type DeviceSpeakResult = "done" | "stopped" | "failed";
 
 export interface DeviceSpeakOptions {
-  /** A BCP 47 tag; unset follows the device. */
   language?: string;
-  /** 1 is the voice's normal pace. */
   rate?: number;
   onStart?: () => void;
 }
 
 export interface DeviceSpeaker {
-  /** Says one stretch of text; settles when it is done, stopped or failed. */
   speak(text: string, options?: DeviceSpeakOptions): Promise<DeviceSpeakResult>;
-  /** Stops at once and settles every pending speak as stopped. */
   stop(): void;
 }
 
-// about 13 s at a normal pace: chrome cuts an utterance off around 15 s
+// Chrome cuts an utterance off around 15 s, and this many characters take about 13 s
 const CHUNK_CHARS = 180;
 
-/** Sentences, with any long one split at its last comma or space before the cutoff, so each piece is short enough
- * for every browser to finish and the caption can follow along. */
 export function speakableChunks(text: string, language?: string): string[] {
   const value = text.replace(/\s+/g, " ").trim();
   if (!value) return [];
@@ -49,20 +41,14 @@ export function speakableChunks(text: string, language?: string): string[] {
   return out;
 }
 
-// apple's novelty and eloquence voices are listed beside the natural ones in every browser on a mac
 const NOVELTY = /^(albert|bad news|bahh|bells|boing|bubbles|cellos|deranged|eddy|flo|good news|grandma|grandpa|hysterical|jester|organ|reed|rocko|sandy|shelley|superstar|trinoids|whisper|wobble|zarvox|pipe organ)\b/i;
 
-/** The most natural voice installed for a language: Premium or Enhanced on Apple devices, a Natural online voice in
- * Edge, Google's voices in Chrome, else the voice the person chose in their system settings while it speaks that
- * language. */
 export function bestSystemVoice(voices: readonly SpeechSynthesisVoice[], language = globalThis.navigator?.language ?? "en-US"): SpeechSynthesisVoice | null {
   const wanted = language.replace("_", "-").toLowerCase();
   const base = wanted.split("-")[0]!;
   const langOf = (voice: SpeechSynthesisVoice) => voice.lang.replace("_", "-").toLowerCase();
   const regionOf = (tag: string) => tag.split("-").find((part, index) => index > 0 && /^[a-z]{2}$|^\d{3}$/.test(part)) ?? "";
   const device = (globalThis.navigator?.language ?? "").replace("_", "-").toLowerCase();
-  // a voice from another region of the language speaks it with that region's accent (pt-PT for a Brazilian), whatever its
-  // quality, unless it is the voice the person chose for their computer
   const region = regionOf(wanted) || (device.split("-")[0] === base ? regionOf(device) : "");
   const usable = voices.filter((voice) => !NOVELTY.test(voice.name));
   const matching = usable.filter((voice) => langOf(voice).startsWith(base));
@@ -79,7 +65,7 @@ function synth(): SpeechSynthesis | null {
   return typeof window.speechSynthesis !== "undefined" && typeof window.SpeechSynthesisUtterance !== "undefined" ? window.speechSynthesis : null;
 }
 
-// a page's voices arrive late in chrome: none known yet counts as some, until they have had time to come
+// Chrome lists a page's voices late
 type VoiceList = "unknown" | "some" | "none";
 let voiceList: VoiceList = "unknown";
 let watched: SpeechSynthesis | null = null;
@@ -105,7 +91,6 @@ function watchVoices(speech: SpeechSynthesis): void {
   }, VOICES_WAIT_MS);
 }
 
-/** Calls back when it turns out whether the page has any voices. */
 export function onDeviceVoiceChange(fn: () => void): () => void {
   listWatchers.add(fn);
   const speech = synth();
@@ -115,8 +100,7 @@ export function onDeviceVoiceChange(fn: () => void): () => void {
   };
 }
 
-/** Whether this page can speak through Web Speech: the desktop app on a Mac or a Windows PC, or a browser. Electron on
- * Linux lists no voices, and a browser with none (no speech-dispatcher, say) is left out once its list has come. */
+/** Electron on Linux lists no voices. */
 export function webVoiceAvailable(): boolean {
   const speech = synth();
   if (!speech) return false;
@@ -126,7 +110,7 @@ export function webVoiceAvailable(): boolean {
   return voiceList !== "none";
 }
 
-// chrome drops an utterance that is garbage collected mid-speech, and with it its end event
+// Chrome drops an utterance that is garbage collected mid-speech, and with it its end event
 const speaking = new Set<SpeechSynthesisUtterance>();
 const pendingWeb = new Set<(result: DeviceSpeakResult) => void>();
 
@@ -151,7 +135,6 @@ export const webSpeaker: DeviceSpeaker = {
         speaking.delete(utterance);
         resolve(result);
       };
-      // an end that never comes must not hold a call in speaking forever
       const watchdog = (ms: number) => {
         clearTimeout(guard);
         guard = setTimeout(() => done(started ? "done" : "failed"), ms);
@@ -167,7 +150,7 @@ export const webSpeaker: DeviceSpeaker = {
       speaking.add(utterance);
       watchdog(6_000);
       try {
-        // a paused queue (safari after a tab switch) never starts the next utterance
+        // Safari pauses the queue after a tab switch, and a paused queue never starts the next utterance
         if (speech.paused) speech.resume();
         speech.speak(utterance);
       } catch {
@@ -181,11 +164,10 @@ export const webSpeaker: DeviceSpeaker = {
   },
 };
 
-/** The voice this device speaks with when the server can't: the phone app's own, else the page's. */
 export function deviceSpeaker(): DeviceSpeaker | null {
   const phone = phoneVoice();
   if (phone?.voice) return phone.voice;
-  // a phone app build without the native voice: its web view's speech is muted by the silent switch, so it waits
+  // iOS mutes a web view's speech with the silent switch
   if (phone) return null;
   return webVoiceAvailable() ? webSpeaker : null;
 }

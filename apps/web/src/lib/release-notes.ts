@@ -21,13 +21,12 @@ export function updatedFrom(surface: string, current: string, store: SavedStorag
   let before: string | null = null;
   try { before = store.getItem(seenKey(surface)); } catch { return null; }
   if (before === current) return null;
-  try { store.setItem(seenKey(surface), current); } catch { /* says it again next launch */ }
+  try { store.setItem(seenKey(surface), current); } catch {}
   return before && compareVersions(current, before) > 0 ? before : null;
 }
 
 const launches = new Map<string, string | null>();
 
-/** updatedFrom, asked once per page load: a second ask (React's strict mode runs effects twice) gets the same answer */
 export function updatedThisLaunch(surface: string, current: string): string | null {
   if (!launches.has(surface)) launches.set(surface, updatedFrom(surface, current));
   return launches.get(surface) ?? null;
@@ -106,7 +105,7 @@ export function updateTold(surface: string, version: string, store: SavedStorage
     store?.setItem(toldKey(surface), version);
     store?.removeItem(pendingKey(surface));
     store?.setItem(digestKey(surface), JSON.stringify({ from: null, last: version }));
-  } catch { /* asks again next launch */ }
+  } catch {}
 }
 
 export const NOTES_SHOWN_FIRST = 5;
