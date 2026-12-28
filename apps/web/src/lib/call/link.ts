@@ -239,7 +239,8 @@ export function openCall(target: CallTarget): CallLink {
       if (!live()) return;
       if (!(error instanceof CallFailed)) console.warn("call: could not start", error);
       const failed = error instanceof CallFailed ? error : new CallFailed("app-failed");
-      if (view.callId && !COMES_BACK.has(failed.trouble)) {
+      const serviceNeverJoined = failed.details.serviceLineLost && view.startedAt === undefined;
+      if (view.callId && (serviceNeverJoined || !COMES_BACK.has(failed.trouble))) {
         void endOnServer(view.callId);
         started = null;
         set({ callId: undefined });
