@@ -1,13 +1,14 @@
 import { use, useContext } from "react";
-import { StoreContext, useStore as readStore } from "./store";
+import { StoreContext, type Store } from "./store";
 import { StoreRefContext, type StoreRef } from "./store-ref-context";
 
-const scopedRef = ({ dispatch, state }: Pick<ReturnType<typeof readStore>, "dispatch" | "state">): StoreRef => ({ dispatch, state: () => state });
+const scopedRef = ({ dispatch, state }: Pick<Store, "dispatch" | "state">): StoreRef => ({ dispatch, state: () => state });
 
-/** Inside a scoped store (a bot editor's) this is that store's, followed like useStore(). Throws outside any store.
- * A component stays on one side of this branch, so calling readStore here is safe. */
+/** Inside a scoped store (a bot editor's) this is that store's, followed like useStore(). Throws outside any store. */
 export function useStoreRef(): StoreRef {
-  return useContext(StoreRefContext) ?? scopedRef(readStore());
+  const ref = useOptionalStoreRef();
+  if (!ref) throw new Error("useStoreRef outside provider");
+  return ref;
 }
 
 /** The same for what may be drawn outside any store: null there. */

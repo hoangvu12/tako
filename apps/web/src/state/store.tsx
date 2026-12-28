@@ -1667,14 +1667,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [[preread, transcriptCache]] = useState(() => { const read = takeSavedStart(shelfScope); return [read, createTranscriptCache(read?.shelf ?? indexedDbShelf(undefined, shelfScope), { opensOn: (saved) => savedSelection(saved, readLastConversation()), started: read?.started })] as const; });
   const [state, setState] = useState(() => withSavedStart(withLastBotSection({ ...initialState, rightSide: phoneApp() ? null : savedRightSide(), sideWidth: phoneApp() ? null : savedSideWidth() }), preread?.value, reducer));
   const newest = useRef(state), changeListeners = useRef(new Set<(next: AppState) => void>()).current;
+  const tellReaders = useCallback((next: AppState) => { for (const listener of changeListeners) listener(asShown(next)); }, [changeListeners]);
   const rawDispatch = useCallback((action: Action) => {
     const next = storeReducer(newest.current, action);
     if (next === newest.current) return;
     newest.current = next;
     setState(next);
-    for (const listener of changeListeners) listener(asShown(next));
-  }, [changeListeners]);
-  useLayoutEffect(() => { for (const listener of changeListeners) listener(asShown(state)); }, [state, changeListeners]);
+    tellReaders(next);
+  }, [tellReaders]);
+  useLayoutEffect(function tellReadersThatDrewWhileThisStateWaited() { tellReaders(state); }, [state, tellReaders]);
   const stateRef = useRef(state), selectionRevision = useRef(0);
   stateRef.current = state; const hostTts = state.config?.tts; useEffect(() => noteHostVoice(hostTts), [hostTts]); const sharedVoiceInput = state.config?.voiceInput; useEffect(() => noteServerVoiceInput(sharedVoiceInput), [sharedVoiceInput]);
   const { invalidate: invalidateTranscripts, heldChats } = useSelectedTranscript(state, rawDispatch, MESSAGE_PAGE_SIZE, transcriptCache);

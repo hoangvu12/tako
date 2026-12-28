@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { createElement, type ReactNode } from "react";
+import { createElement, startTransition, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -67,6 +67,16 @@ describe("store ref", () => {
     expect(isOpen).toBe(false);
     flushSync(() => store.dispatch({ type: "toggleShortcuts", open: true }));
     expect(isOpen).toBe(true);
+  });
+
+  it("ends on the newest value when a reader first shows a part while a change to it still waits to be drawn", async () => {
+    let show!: (on: boolean) => void, isOpen: boolean | undefined;
+    const Late = () => { const { state } = useStore(), [shows, setShows] = useState(false); show = setShows; if (shows) isOpen = state.shortcutsOpen; return null; };
+    mount(createElement(Late));
+    startTransition(() => store.dispatch({ type: "toggleShortcuts", open: true }));
+    flushSync(() => show(true));
+    expect(isOpen).toBe(false);
+    await vi.waitFor(() => expect(isOpen).toBe(true));
   });
 
   it("draws a reader of a worked-out part again only when that part comes out different", () => {
