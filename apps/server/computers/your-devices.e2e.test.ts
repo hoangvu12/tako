@@ -1003,7 +1003,7 @@ describe("a bot on one of the person's devices", { timeout: 90_000 }, () => {
     const bot = await botOn(desk, "Ada");
     const computer = await turn(bot, "Press the button on my computer");
     const { result } = await askMountedComputer(computer, "tools/list");
-    expect(result.tools.map(({ name }: { name: string }) => name)).toEqual(["desktop_observe", "desktop_act", "run_script"]);
+    expect(result.tools.map(({ name }: { name: string }) => name)).toEqual(["control", "desktop_observe", "desktop_act"]);
 
     const first = call(computer, CLICK);
     await openYourComputerCard(home.url, bot.threadId);

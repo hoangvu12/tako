@@ -115,7 +115,7 @@ describe.skipIf(process.platform === "win32")("an Auto bot whose SSH computer do
     expect(callsToBox().slice(before)).toEqual([]);
     const [listed] = toolResults();
     expect(listed).toMatchObject({ server: "computer", ok: false });
-    for (const tool of ["desktop_observe", "desktop_act", "run_script"]) expect(String(listed.content)).toContain(tool);
+    for (const tool of ["control", "desktop_observe", "desktop_act"]) expect(String(listed.content)).toContain(tool);
   }, 120_000);
 
   it("answers hi with the computer's tools offered and the box never contacted", async () => {
