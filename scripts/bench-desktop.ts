@@ -14,8 +14,6 @@
 // big: a seeded workspace (bots, threads, one long conversation): start-up routes, page load, scrolling, memory,
 //   thread switch and read-marker writes, and a streamed reply there.
 // interactions: frame work, missed intervals and React renders while dragging all three edges, navigating and chatting.
-// renders: the moments a person feels, --runs times: components rendered, those that changed nothing on the page, and the
-//   time it took, as a Markdown table. Each --app is a checkout whose page is built and measured in turn with the others.
 // routines: routines.json with a full run history: its route, and the bytes one run rewrites.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync, createReadStream } from "node:fs";
@@ -70,6 +68,7 @@ const LONG_REPLY = Array.from({ length: 14 }, (_, i) => [
   i % 4 === 1 ? "| Name | Count | Share |\n|---|---:|---:|\n| Alpha | 12 | 40% |\n| Beta | 9 | 30% |\n| Gamma | 9 | 30% |" : "",
 ].filter(Boolean).join("\n\n")).join("\n\n");
 const TOOL_CALLS = ["Bash", "Read", "Grep", "WebFetch", "Edit", "Bash"].map((name, i) => ({ name, input: { command: `step ${i}` }, ok: true }));
+const NO_VOICES_IN_ANY_CHROME = "Object.defineProperty(window, 'speechSynthesis', { value: undefined })";
 const STREAM_ENV = {
   FAKE_CLAUDE_REPLIES: JSON.stringify([LONG_REPLY, LONG_REPLY, LONG_REPLY]),
   FAKE_CLAUDE_STREAM_CADENCE: "6:10",
@@ -666,7 +665,7 @@ async function main() {
         const { dataDir, seeded } = seedWorkspace();
         const fixture = await startFixture({ dataDir, staticDir: join(work, `renders-${name}`), fake: STREAM_ENV });
         const page = await chrome.newPage({ storage: PAST_ONBOARDING_STORAGE });
-        await page.send("Page.addScriptToEvaluateOnNewDocument", { source: "Object.defineProperty(window, 'speechSynthesis', { value: undefined })" });
+        await page.send("Page.addScriptToEvaluateOnNewDocument", { source: NO_VOICES_IN_ANY_CHROME });
         await pageLoad(page, fixture.url);
         runs[name]!.push(await moments(page, seeded, async (botIds) => {
           await Promise.all(botIds.map((botId) => runControlTako(["send", "--bot", botId, "--text", "Write the long report, please.", "--url", fixture.url])));

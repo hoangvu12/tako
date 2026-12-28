@@ -56,10 +56,9 @@ export async function moments(page: Page, seed: { bigBotId: string; otherBotId: 
   await expect("document.querySelector('[role=menuitem]')");
   await measure("Open Settings", () => page.evaluate("[...document.querySelectorAll('[role=menuitem]')].find((item) => item.textContent.includes('Settings')).click()"));
   await expect(`document.querySelector('${SWITCH}')`);
-  const isOn = () => page.evaluate<string>(`document.querySelector('${SWITCH}').getAttribute('aria-checked')`);
-  const before = await isOn();
+  const before = await page.evaluate<string>(`document.querySelector('${SWITCH}').getAttribute('aria-checked')`);
   await measure("Change one switch in Settings", () => click(SWITCH));
-  if (await isOn() === before) throw new Error("The switch in Settings did not change");
+  await expect(`document.querySelector('${SWITCH}').getAttribute('aria-checked') !== '${before}'`);
   await page.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
   await expect("!document.querySelector('[data-settings-sheet]')");
   await sleep(600);
