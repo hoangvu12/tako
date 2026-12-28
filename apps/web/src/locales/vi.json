@@ -2044,6 +2044,7 @@
   "call.live.micMissing": "Không tìm thấy micrô. Hãy kết nối một micrô, sau đó thử lại.",
   "call.live.connecting": "Đang kết nối…",
   "call.live.onPhone": "{name} đang trong cuộc gọi Live từ {device}",
+  "call.live.onHold": "Cuộc gọi với {name} từ {device} đang tạm giữ",
   "call.live.mute": "Tắt tiếng",
   "call.live.unmute": "Bật tiếng",
   "call.live.hangUp": "Kết thúc cuộc gọi",

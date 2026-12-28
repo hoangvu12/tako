@@ -2473,6 +2473,7 @@
   "call.live.micMissing": "마이크를 찾지 못했어요. 마이크를 연결한 뒤 다시 시도하세요.",
   "call.live.connecting": "연결하는 중…",
   "call.live.onPhone": "{name}이(가) {device}에서 실시간 통화 중이에요",
+  "call.live.onHold": "{device}에서 건 {name}와(과)의 통화가 대기 중이에요",
   "call.live.mute": "음소거",
   "call.live.unmute": "음소거 해제",
   "call.live.hangUp": "통화 끊기",

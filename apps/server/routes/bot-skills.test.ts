@@ -68,6 +68,14 @@ it("an edit of any file reaches the bot's skill, and a roll back undoes it and e
   expect(await api("POST", `${at}/roll-back`, { change: "gone" })).toMatchObject({ status: 409, body: { error: expect.stringContaining("no longer kept") } });
 });
 
+it("saves a file of a skill empty, but not its instructions", async () => {
+  const nova = newBot(), at = `/bots/${nova.id}/skills/weekly`;
+  giveSkill(nova, "weekly", { files: { "template.md": "# Week\n" } });
+  expect((await api("PUT", `${at}/file`, { file: "template.md", text: "" })).status).toBe(200);
+  expect((await api("PUT", `${at}/file`, { file: "SKILL.md", text: "" })).status).toBe(409);
+  expect((await api("GET", at)).body).toEqual({ text: skillMd("weekly"), files: [{ path: "template.md", content: "" }] });
+});
+
 it("a link brings in every skill it holds with the notes beside it, for that bot", async () => {
   const bot = newBot({}, ["review"]);
   const repo = "https://api.github.com/repos/acme/skills/contents", raw = "https://raw.githubusercontent.com/acme/skills/main";

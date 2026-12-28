@@ -2044,6 +2044,7 @@
   "call.live.micMissing": "Mikrofon bulunamadı. Bir mikrofon bağlayın, ardından tekrar deneyin.",
   "call.live.connecting": "Bağlanıyor…",
   "call.live.onPhone": "{name}, {device} üzerinden Canlı aramada",
+  "call.live.onHold": "{name} ile {device} üzerinden yapılan arama beklemede",
   "call.live.mute": "Sesi kapat",
   "call.live.unmute": "Sesi aç",
   "call.live.hangUp": "Aramayı kapat",

@@ -2321,6 +2321,7 @@
   "call.live.unmute": "Réactiver le micro",
   "call.live.hangUp": "Raccrocher",
   "call.live.onPhone": "{name} est en appel depuis {device}",
+  "call.live.onHold": "L'appel avec {name} depuis {device} est en attente",
   "call.live.device.ios": "un iPhone",
   "call.live.device.android": "un téléphone Android",
   "call.live.device.desktop": "une autre fenêtre",

@@ -2320,6 +2320,7 @@
   "call.live.unmute": "अनम्यूट करें",
   "call.live.hangUp": "कॉल काटें",
   "call.live.onPhone": "{name} {device} से कॉल पर है",
+  "call.live.onHold": "{device} से {name} के साथ कॉल होल्ड पर है",
   "call.live.device.ios": "iPhone",
   "call.live.device.android": "Android फ़ोन",
   "call.live.device.desktop": "दूसरी विंडो",

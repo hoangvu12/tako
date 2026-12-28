@@ -18,7 +18,7 @@ export function BackButton({ onBack, label = t("common.back") }: { onBack: () =>
 }
 
 export function PageIntro({ children }: { children: ReactNode }) {
-  return <p className="m-0 px-(--group-words-x,14px) text-pretty text-(length:--row-hint-size,13px)/(--row-hint-line,18px) text-ink-secondary">{children}</p>;
+  return <p className="m-0 sm:in-[[data-settings-scroll]]:-mt-[18px] px-(--group-words-x,14px) text-pretty text-(length:--row-hint-size,13px)/(--row-hint-line,18px) text-ink-secondary">{children}</p>;
 }
 
 export function PaneHeader({ title, onBack, backLabel, headingId, children }: { title: ReactNode; onBack?: () => void; backLabel?: string; headingId?: string; children?: ReactNode }) {

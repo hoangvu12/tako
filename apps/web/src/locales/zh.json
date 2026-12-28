@@ -2640,6 +2640,7 @@
   "call.live.micMissing": "未找到麦克风。请连接麦克风后重试。",
   "call.live.connecting": "正在连接…",
   "call.live.onPhone": "{name} 正在 {device} 上进行实时通话",
+  "call.live.onHold": "与 {name} 在 {device} 上的通话已暂停",
   "call.live.mute": "静音",
   "call.live.unmute": "取消静音",
   "call.live.hangUp": "挂断",

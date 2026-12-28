@@ -2180,6 +2180,7 @@
   "call.live.micMissing": "找不到麥克風。請連接麥克風後再試一次。",
   "call.live.connecting": "正在連線…",
   "call.live.onPhone": "{name} 正在 {device} 上進行即時通話",
+  "call.live.onHold": "與 {name} 在 {device} 上的通話已暫停",
   "call.live.mute": "靜音",
   "call.live.unmute": "取消靜音",
   "call.live.hangUp": "掛斷",

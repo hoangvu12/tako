@@ -2338,6 +2338,7 @@
   "call.live.micMissing": "Микрофон не найден. Подключите его и попробуйте снова.",
   "call.live.connecting": "Соединение…",
   "call.live.onPhone": "{name} говорит по звонку Live с устройства {device}",
+  "call.live.onHold": "Звонок с {name} с устройства {device} на удержании",
   "call.live.mute": "Выключить микрофон",
   "call.live.unmute": "Включить микрофон",
   "call.live.hangUp": "Завершить вызов",
