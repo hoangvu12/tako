@@ -4,6 +4,7 @@ import { Button } from "@/components/atoms/Button";
 import { Pressable } from "@/components/atoms/Pressable";
 import { BotAvatar } from "@/components/atoms/Avatar";
 import { MissingDevicesLine } from "@/components/molecules/MissingDevicesLine";
+import { Problem } from "@/components/molecules/Problem";
 import { OffWhen } from "@/components/organisms/app-frame/OfflineDevice";
 import { EVERY_BOT, followUpWhen, useBotFollowUps, useCancelFollowUp, type FollowUp } from "@/lib/bot-follow-ups";
 import { rowCls, rowTitleCls } from "@/components/molecules/Row";
@@ -38,7 +39,7 @@ export function RoutinesSheet({ sheet, open, onClose, onOpenChat }: SheetPagePro
   const [armed, setArmed] = useState<string | null>(null);
   const [busy, setBusy] = useState<string[]>([]);
   const pending = useRef(new Set<string>());
-  const [error, setError] = useState<string | null>(null);
+  const [notSaved, setNotSaved] = useState<{ id: string; reason: string } | null>(null);
   const bot = state.bots.find((entry) => entry.id === sheet.botId);
   const routines = state.routines.filter((routine) => !sheet.botId || routine.botId === sheet.botId);
   const { followUps, missing: missingFollowUps, failed: followUpsFailed, retry: readFollowUps } = useBotFollowUps(sheet.botId ?? EVERY_BOT, state.routineRuns);
@@ -50,38 +51,38 @@ export function RoutinesSheet({ sheet, open, onClose, onOpenChat }: SheetPagePro
     if (pending.current.has(item.id)) return;
     pending.current.add(item.id);
     setBusy([...pending.current]);
-    setError(null);
+    setNotSaved(null);
     try { await cancel(item); }
-    catch (cause) { setError(friendlyError(cause)); haptic("error"); }
+    catch (cause) { setNotSaved({ id: item.id, reason: friendlyError(cause) }); haptic("error"); }
     finally { pending.current.delete(item.id); setBusy([...pending.current]); }
   };
   const { routinesLoadState } = state, isLoading = isAsking || routinesLoadState === "loading";
   useEffect(() => { if (open && routinesLoadState === "error") void ask(); }, [open]);
-  useEffect(() => { if (open) { setSelectedId(null); setArmed(null); setError(null); } }, [open, sheet.botId]);
+  useEffect(() => { if (open) { setSelectedId(null); setArmed(null); setNotSaved(null); } }, [open, sheet.botId]);
   useEffect(() => { if (!armed) return; const timer = window.setTimeout(() => setArmed(null), 3000); return () => window.clearTimeout(timer); }, [armed]);
   const work = async (routine: Routine, action: "toggle" | "delete") => {
     if (pending.current.has(routine.id)) return;
     if (action === "delete" && armed !== routine.id) { setArmed(routine.id); return; }
     pending.current.add(routine.id);
     setBusy([...pending.current]);
-    setError(null);
+    setNotSaved(null);
     try {
       if (action === "toggle") await sends.change(routine.id, { enabled: !routine.enabled });
       else {
         await sends.remove(routine.id);
         setArmed(null);
       }
-    } catch (cause) { setError(friendlyError(cause, t(`mobile.routines.${action}Error`))); haptic("error"); }
+    } catch (cause) { setNotSaved({ id: routine.id, reason: friendlyError(cause, t(`mobile.routines.${action}Error`)) }); haptic("error"); }
     finally { pending.current.delete(routine.id); setBusy([...pending.current]); }
   };
   const askBot = bot ?? state.bots.find((entry) => entry.defaultBot && !entry.hidden) ?? state.bots.find((entry) => !entry.hidden);
   const loadFailed = state.routinesLoadState === "error" || followUpsFailed;
-  const listError = error ?? (loadFailed ? t("mobile.routines.loadError") : null);
+  const whyNotSaved = (id: string) => <Problem at="row">{notSaved?.id === id && notSaved.reason}</Problem>;
   const title = bot ? t("mobile.routines.botTitle", { name: bot.name }) : t("mobile.routines.title");
   return (
     <Sheet open={open} onClose={onClose} full title={title}>
       <div className="px-4">
-        {listError && (!loadFailed || routines.length > 0) && <p role="alert" className="px-4 py-3 text-body text-danger">{listError}</p>}
+        {loadFailed && routines.length > 0 && <p role="alert" className="px-4 py-3 text-body text-danger">{t("mobile.routines.loadError")}</p>}
         {loadFailed && routines.length === 0 && !isLoading && <EmptyState tone="error" tako={{ look: "sunflower", state: "sad" }} title={t("mobile.routines.loadErrorTitle")} body={t("mobile.routines.loadErrorBody")} action={{ label: t("mobile.routines.retry"), onClick: () => { void ask(); void readFollowUps(); } }} className="pt-16" />}
         {isLoading && !routines.length && !followUps.length ? <LoadingRows label={t("mobile.routines.loading")} /> : routines.length || followUps.length ? (
           <Rows><ul>{routines.map((routine) => {
@@ -89,13 +90,14 @@ export function RoutinesSheet({ sheet, open, onClose, onOpenChat }: SheetPagePro
             return <li key={routine.id} className={itemCls} aria-busy={busy.includes(routine.id)}>
               <SwipeRow actions={owner?.deviceOffline ? [] : [{ label: armed === routine.id ? t("mobile.routines.confirmDelete") : t("mobile.routines.delete"), danger: true, onPress: () => void work(routine, "delete") }]}>
                 <div className={cn("flex items-center", owner?.deviceOffline && "pe-12")}>
-                  <Pressable onClick={() => { setSelectedId(routine.id); setError(null); setArmed(null); }} className={openCls}>
+                  <Pressable onClick={() => { setSelectedId(routine.id); setNotSaved(null); setArmed(null); }} className={openCls}>
                     {owner && <BotAvatar bot={owner} size={28} animated={false} label="" />}
                     <span className="min-w-0 flex-1"><span className={cn(rowTitleCls, "block truncate")}>{routine.name}</span><span className="block text-body text-ink-secondary">{upperFirst(scheduleLabel(routine.schedule))}</span><span className="block text-body text-ink-secondary">{routineNextLabel(routine)}</span></span>
                   </Pressable>
                   <div className="flex w-[68px] shrink-0 justify-center"><OffWhen off={owner?.deviceOffline}><Switch aria-label={t("mobile.routines.enable", { name: routine.name })} checked={routine.enabled} onCheckedChange={() => { if (!pending.current.has(routine.id)) { haptic("toggle"); void work(routine, "toggle"); } }} /></OffWhen></div>
                 </div>
               </SwipeRow>
+              {whyNotSaved(routine.id)}
             </li>;
           })}{followUps.map((item) => {
             const owner = state.bots.find((entry) => entry.id === item.botId);
@@ -105,9 +107,9 @@ export function RoutinesSheet({ sheet, open, onClose, onOpenChat }: SheetPagePro
               <span className="min-w-0 flex-1"><span className={cn(rowTitleCls, "block truncate")}>{item.name}</span><span className="block text-body text-ink-secondary">{followUpWhen(item)}</span></span>
               </Pressable>
               <OffWhen off={owner?.deviceOffline}><Button disabled={busy.includes(item.id)} aria-label={t("botPanel.followUp.cancel", { name: item.name })} onClick={() => void cancelFollowUp(item)}>{t("common.cancel")}</Button></OffWhen>
-            </div></li>;
+            </div>{whyNotSaved(item.id)}</li>;
           })}</ul></Rows>
-        ) : !error && !loadFailed && !missing.length && state.routinesLoadState === "ready" ? <EmptyState tako={{ look: "sunflower" }} title={t("mobile.routines.empty")} body={bot ? t("mobile.routines.emptyHintBot", { name: bot.name }) : t("mobile.routines.emptyHint")} action={askBot ? { label: t("mobile.routines.ask", { name: askBot.name }), onClick: () => { onClose(); onOpenChat(askBot.id); } } : undefined} className="pt-16" /> : null}
+        ) : !loadFailed && !missing.length && state.routinesLoadState === "ready" ? <EmptyState tako={{ look: "sunflower" }} title={t("mobile.routines.empty")} body={bot ? t("mobile.routines.emptyHintBot", { name: bot.name }) : t("mobile.routines.emptyHint")} action={askBot ? { label: t("mobile.routines.ask", { name: askBot.name }), onClick: () => { onClose(); onOpenChat(askBot.id); } } : undefined} className="pt-16" /> : null}
         {!loadFailed && <MissingDevicesLine devices={missing} className="px-4 py-3 text-body" />}
       </div>
       <RoutinePage id={selectedId} onClose={() => setSelectedId(null)} onOpenCopy={setSelectedId} closeSheetForChat={(owner) => { onClose(); onOpenChat(owner.id); }} />
