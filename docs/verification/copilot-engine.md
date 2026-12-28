@@ -2,7 +2,7 @@
 
 ```sh
 pnpm exec vp test run apps/server/drivers/acp/copilot.test.ts apps/server/drivers/acp/custom-model-catalog.test.ts
-pnpm exec vp test run apps/server/copilot-engine.e2e.test.ts apps/web/src/components/organisms/model-picker/CopilotModelPicker.test.ts
+pnpm exec vp test run apps/server/copilot-engine.e2e.test.ts apps/web/src/components/organisms/model-picker/DiscoveredModels.dom.test.ts
 ```
 
 The driver tests run `copilotAgent` against the repository's `fake-acp-cli.ts`.

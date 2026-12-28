@@ -4,7 +4,7 @@ import { Icon } from "@/components/atoms/icons/Icon";
 import { BusyButton, type BusyButtonProps } from "./BusyButton";
 import { Spinner } from "./Spinner";
 
-export function PickerPill({ value, mark, end, className, ...button }: BusyButtonProps & { value: string; mark?: ReactNode; end?: ReactNode }) {
+export function PickerPill({ value, level, mark, end, className, ...button }: BusyButtonProps & { value: string; level?: string; mark?: ReactNode; end?: ReactNode }) {
   return (
     <BusyButton
       {...button}
@@ -17,7 +17,10 @@ export function PickerPill({ value, mark, end, className, ...button }: BusyButto
       {(busy) => (
         <>
           {mark && <span aria-hidden="true" className="flex size-4 shrink-0 items-center justify-center">{mark}</span>}
-          <span title={value} className="min-w-0 flex-1 truncate text-start">{value}</span>
+          <span className="flex min-w-0 flex-1">
+            <span title={button.title ? undefined : value} className="min-w-0 truncate">{value}</span>
+            {level && <span className="shrink-0 whitespace-pre text-ink-secondary">{level}</span>}
+          </span>
           {end}
           {busy ? <Spinner size="note" /> : <Icon name="chevron-down" size={10} className="shrink-0 text-ink-secondary transition-[rotate] duration-150 ease-out group-aria-expanded:rotate-180 motion-reduce:transition-none" />}
         </>

@@ -48,7 +48,7 @@
     position: relative;
     inset: auto;
     width: 100%;
-    max-height: calc(var(--available-height, 100dvh) - var(--m-safe-top, env(safe-area-inset-top, 0px)) - 10px);
+    max-height: calc(var(--available-height, 100dvh) - max(var(--m-safe-top, env(safe-area-inset-top, 0px)) + 10px, var(--window-stays-under, 0px)));
     margin: 0;
     border: 0;
     border-radius: 28px 28px 0 0;

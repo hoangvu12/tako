@@ -1,8 +1,8 @@
-import { useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 
 import type { PartsServiceId, Thinks, ThinksOffer, ThinksPick } from "../../../../../../../packages/shared/voice-presets";
 import type { VoiceModels } from "../../../../../../../packages/shared/voice-services";
-import { Check, Zap } from "@/icons/index";
+import { Zap } from "@/icons/index";
 import { useAiOrder } from "@/lib/ai-order";
 import { cn } from "@/lib/cn";
 import { configuredModelInstances, signInRefusedHere } from "@/lib/engine-rail";
@@ -14,16 +14,16 @@ import { modelsPageHere, openSettings } from "@/lib/open-settings";
 import { useRecentModels } from "@/lib/recent-models";
 import { variantSuffix, type MenuGroup, type MenuStarredRow } from "@/lib/simple-model-menu";
 import { useStarredModels } from "@/lib/starred-models";
-import { phoneApp } from "@/lib/store-app";
-import { SheetPush } from "@/mobile/SheetPush";
 import { useOfferedParts } from "@/state/server-data/voice";
 import { useStore, type InstanceInfo } from "@/state/store";
 import { roomBelow } from "@/components/molecules/popup";
+import { usePicker } from "@/components/molecules/PickerFrame";
 import { effortLevelsFor, variantChoices } from "@/components/organisms/model-picker/model-picker-reasoning";
-import { MENU_GUTTER, MENU_LABEL, MENU_NOTE, ModelPickerFace, SIMPLE_MENU_ROW } from "@/components/organisms/model-picker/ModelPickerFace";
-import { PickerPopover, usePickerKeys } from "@/components/organisms/model-picker/PickerPopover";
+import { ModelPickerFace } from "@/components/organisms/model-picker/ModelPickerFace";
+import { PickedTick } from "@/components/organisms/model-picker/ModelRow";
+import { MENU_GUTTER, MENU_LABEL, MENU_NOTE, MENU_ROWS, SIMPLE_MENU_ROW } from "@/components/organisms/model-picker/picker-look";
+import { PickerPopover } from "@/components/organisms/model-picker/PickerPopover";
 import { effortLabel, type PickerFast, type PickerThinking } from "@/components/organisms/model-picker/PickerThinking";
-import { useCloseWhenOff } from "@/components/atoms/off";
 import { PickerPill } from "@/components/atoms/PickerPill";
 import { Pressable } from "@/components/atoms/Pressable";
 import { TextButton } from "@/components/atoms/TextButton";
@@ -83,22 +83,22 @@ function ItsOwnModelRows({ own: { service, list }, models, thinks, onPick }: { o
         <span className="min-w-0 flex-1 truncate">{t("voice.parts.fromService", { service: serviceName(service) })}</span>
         <span className="shrink-0 font-normal">{t("voice.parts.onlyOwnCalls")}</span>
       </div>
-      {noLongerOffered && <p className={cn(MENU_NOTE, "pl-8 pt-0")}><Warning>{t("voice.models.droppedCalls", { model: noLongerOffered })}</Warning></p>}
+      {noLongerOffered && <p className={cn(MENU_NOTE, "pl-8 pt-0 drawer:pl-4")}><Warning>{t("voice.models.droppedCalls", { model: noLongerOffered })}</Warning></p>}
       {list.trouble && (
-        <p className={cn(MENU_NOTE, "flex items-start gap-2 pl-8 pt-0")}>
+        <p className={cn(MENU_NOTE, "flex items-start gap-2 pl-8 pt-0 drawer:pl-4")}>
           <span className="min-w-0 flex-1"><Warning>{t("voice.models.unreadCalls")}</Warning></span>
           <TextButton look="accent" data-thinks-own-models-again="" busy={reading} onClick={() => void readAgain()}>{t("common.tryAgain")}</TextButton>
         </p>
       )}
-      {models.filter(({ id }) => id !== noLongerOffered).map(({ id, name }) => (
+      <div className={MENU_ROWS}>{models.filter(({ id }) => id !== noLongerOffered).map(({ id, name }) => (
         <Pressable key={id} data-menu-row="" data-thinks-own-model={id} aria-pressed={id === answers} tabIndex={-1} className={cn(SIMPLE_MENU_ROW, "min-h-8 aria-pressed:bg-ink/[0.06]")}
           onClick={() => onPick({ by: "service", service, ...(id === list.recommended ? {} : { model: id }) })}>
           <span className={MENU_GUTTER} />
           <span className="min-w-0 flex-1 truncate">{name}</span>
-          {id === list.recommended && <span className="shrink-0 text-[12px] leading-4 text-ink-tertiary">{t("voice.models.recommended")}</span>}
-          {id === answers && <Check size={14} className="shrink-0 text-accent-text" aria-hidden="true" />}
+          {id === list.recommended && <span className="shrink-0 text-[12px] leading-4 text-ink-tertiary drawer:order-last drawer:text-body drawer:font-normal">{t("voice.models.recommended")}</span>}
+          {id === answers && <PickedTick />}
         </Pressable>
-      ))}
+      ))}</div>
     </div>
   );
 }
@@ -114,35 +114,26 @@ export function ThinksPicker(props: Props) {
 
 function Picker({ thinks, answersUnpicked, pickHere, isBeingTried, name, label, own, leavesWithAnotherAi, onPick }: Props & { own: ItsOwnModels | null }) {
   const { state, dispatch, refreshInstances, refreshModels } = useStore();
-  const [open, setOpen] = useState(false);
   const [maxHeight, setMaxHeight] = useState<number>();
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState<string | null>(null);
   const [refreshFailed, setRefreshFailed] = useState<string | null>(null);
   const offers = useOfferedParts().value?.thinks ?? NOTHING_OFFERED;
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const menuId = useId();
-  const phone = phoneApp();
   const { starred, toggle: toggleStar } = useStarredModels();
   const recent = useRecentModels();
   const aiOrder = useAiOrder();
 
-  const close = (refocus: boolean) => {
-    setOpen(false);
-    if (refocus) triggerRef.current?.focus({ preventScroll: true });
-  };
-  useCloseWhenOff(open, close);
-  const onSheetKey = usePickerKeys({ query, onQuery: setQuery, close: () => close(true) });
-  const openMenu = () => {
-    const below = roomBelow(triggerRef.current!);
-    setMaxHeight(below < ROOM_FOR_A_FEW_MODELS ? undefined : below);
-    setQuery("");
-    setOpen(true);
-    setLoading(true);
-    nudgeModelLists();
-    void refreshInstances().catch(() => {}).finally(() => setLoading(false));
-  };
+  const { button, frame, close } = usePicker({
+    onOpen: () => {
+      const below = roomBelow(button.ref.current!);
+      setMaxHeight(below < ROOM_FOR_A_FEW_MODELS ? undefined : below);
+      setQuery("");
+      setLoading(true);
+      nudgeModelLists();
+      void refreshInstances().catch(() => {}).finally(() => setLoading(false));
+    },
+  });
   const signIn = modelsPageHere() ? () => {
     close(false);
     dispatch(openSettings("models"));
@@ -162,7 +153,7 @@ function Picker({ thinks, answersUnpicked, pickHere, isBeingTried, name, label, 
 
   const pick = (next: Thinks) => {
     onPick(next);
-    close(!phone);
+    close(true);
   };
   const pickModel = (instance: InstanceInfo, model: string, variant?: string) => {
     pick({ by: "tako", pick: { ...modelSelectionForPick(selection, instance, model), engine: instance.driverKind, ...(variant === undefined ? {} : { variant }) } });
@@ -205,7 +196,6 @@ function Picker({ thinks, answersUnpicked, pickHere, isBeingTried, name, label, 
       }}
       thinking={picked ? thinking : undefined}
       fast={fast}
-      idPrefix={menuId}
       onQuery={setQuery}
       onPick={pickModel}
       onToggleStar={toggleStar}
@@ -224,38 +214,17 @@ function Picker({ thinks, answersUnpicked, pickHere, isBeingTried, name, label, 
   return (
     <>
       <PickerPill
-        ref={triggerRef}
+        {...button}
         mark={mark}
         value={shown}
         end={fast?.on && <Zap size={12} fill="currentColor" aria-label={t("model.picker.fastMode")} className="shrink-0 text-accent-text" />}
         data-voice-thinks-picker=""
         aria-label={`${label}: ${shown}`}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-controls={open ? menuId : undefined}
-        aria-owns={open ? menuId : undefined}
         busy={isBeingTried}
-        onClick={() => (open ? close(false) : openMenu())}
-        onKeyDown={(event) => {
-          if (event.key === "Escape" && open) {
-            event.preventDefault();
-            event.stopPropagation();
-            close(false);
-          } else if ((event.key === "ArrowDown" || event.key === "ArrowUp") && !open && !isBeingTried) {
-            event.preventDefault();
-            openMenu();
-          }
-        }}
       />
-      {phone ? (
-        <SheetPush open={open} onClose={() => close(false)} title={label} flush>
-          <div data-model-picker-content="" data-presented="" onKeyDown={onSheetKey} className="flex min-h-0 flex-1 flex-col">{content}</div>
-        </SheetPush>
-      ) : (
-        <PickerPopover open={open} anchor={triggerRef} maxHeight={maxHeight} id={menuId} label={t("model.choose")} query={query} onQuery={setQuery} onClose={close}>
-          {content}
-        </PickerPopover>
-      )}
+      <PickerPopover {...frame} maxHeight={maxHeight} label={label} query={query} onQuery={setQuery}>
+        {content}
+      </PickerPopover>
     </>
   );
 }

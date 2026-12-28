@@ -14,10 +14,10 @@ import { Card } from "@/components/molecules/RowGroup";
 import { NavRow, NoteRow, rowCls, RowMark, rowTitleCls, rowValueCls } from "@/components/molecules/Row";
 import { SheetPane } from "@/components/molecules/SheetPane";
 import { IconButton } from "@/components/atoms/IconButton";
+import { Pressable } from "@/components/atoms/Pressable";
 import { BackupChooser, MAX_BACKUPS, modelKey, type Backup } from "@/components/organisms/bot-panel/BackupAis";
 import { LimitModeCard } from "@/components/organisms/bot-panel/SettingsPage";
 
-const addRowCls = cn(rowCls, "w-full cursor-pointer text-left outline-none hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus aria-expanded:bg-ink/[0.035] disabled:cursor-default");
 const nameCls = cn(rowTitleCls, "min-w-0 flex-1 truncate");
 
 export function BackupsModal({ bot, derived }: {
@@ -79,16 +79,17 @@ export function BackupsModal({ bot, derived }: {
                     current={entry}
                     exclude={others(index)}
                     onPick={(picked) => onChange(chain.map((candidate, at) => (at === index ? picked : candidate)))}
-                    label={t("botPanel.backups.row", { position: index + 1, model: name })}
-                    title={instance ? `${instance.displayName}: ${name}` : name}
-                    data-panel-action="backup-change"
-                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-x-[var(--row-gap,8px)] text-left outline-none after:absolute after:inset-0 after:rounded-[inherit] after:content-[''] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus disabled:cursor-default"
                   >
-                    {mark(instance)}
-                    <span data-row-title="" className={nameCls}>{short}</span>
-                    {instance
-                      ? <span data-panel-value="" className={rowValueCls}>{instance.displayName}</span>
-                      : <span className="shrink-0 text-small text-warning">{t("botPanel.ui.modelSimpleUnavailable")}</span>}
+                    {(button) => (
+                      <Pressable {...button} data-panel-action="backup-change" aria-label={t("botPanel.backups.row", { position: index + 1, model: name })} title={instance ? `${instance.displayName}: ${name}` : name}
+                        className="flex min-w-0 flex-1 items-center gap-x-[var(--row-gap,8px)] text-start after:absolute after:inset-0 after:rounded-[inherit] after:content-['']">
+                        {mark(instance)}
+                        <span data-row-title="" className={nameCls}>{short}</span>
+                        {instance
+                          ? <span data-panel-value="" className={rowValueCls}>{instance.displayName}</span>
+                          : <span className="shrink-0 text-small text-warning">{t("botPanel.ui.modelSimpleUnavailable")}</span>}
+                      </Pressable>
+                    )}
                   </BackupChooser>
                   <span className="relative flex shrink-0 items-center">
                     {chain.length > 1 && (
@@ -122,13 +123,14 @@ export function BackupsModal({ bot, derived }: {
             current={null}
             exclude={others(null)}
             onPick={(picked) => onChange([...chain, picked])}
-            label={t("botPanel.ui.modelFallbackAdd")}
             buttonRef={addRef}
-            data-panel-action="backup-add"
-            className={addRowCls}
           >
-            <span data-row-title="" className={nameCls}>{t("botPanel.ui.modelFallbackAdd")}</span>
-            <span aria-hidden="true" className="-me-0.5 flex shrink-0 text-ink-tertiary"><Icon name={phoneApp() ? "chevron-right" : "chevron-down-small"} size={14} /></span>
+            {(button) => (
+              <Pressable {...button} look="row" data-panel-action="backup-add" className={cn(rowCls, "aria-expanded:bg-ink/[0.035]")}>
+                <span data-row-title="" className={nameCls}>{t("botPanel.ui.modelFallbackAdd")}</span>
+                <span aria-hidden="true" className="-me-0.5 flex shrink-0 text-ink-tertiary"><Icon name={phoneApp() ? "chevron-right" : "chevron-down-small"} size={14} /></span>
+              </Pressable>
+            )}
           </BackupChooser>
         )}
         {!automatic && (

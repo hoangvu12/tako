@@ -584,7 +584,6 @@ export type Action =
       choices?: { name: string; color: TakoColor; look: TakoLookId; body: TakoBodyId }; defaults?: import("./server-data/bot-defaults").BotDefaultsAnswer }
   | { type: "botCreationPending"; on: boolean }
   | { type: "updateTask"; botId: string; threadId: string; patch: TaskUpdatePatch }
-  | { type: "followBotModel"; botId: string; onSettled?: (result: { busy: number }) => void }
   | { type: "createProject"; botId: string; name: string; emoji?: string | null; onCreated?: (project: BotProject) => void; onError?: (message: string) => void }
   | { type: "updateProject"; botId: string; projectId: string; patch: ProjectUpdatePatch; onSaved?: () => void; onError?: (message: string) => void }
   | { type: "deleteProject"; botId: string; projectId: string; onDeleted?: () => void; onError?: (message: string) => void }
@@ -1492,7 +1491,6 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
     case "cancelRoutineRun":
     case "markRoutineRunSeen":
     case "markAllRoutineRunsSeen":
-    case "followBotModel":
       return state;
   }
 }
@@ -2154,11 +2152,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           break;
         case "updateTask":
           persistTaskPatch(action.botId, action.threadId, action.patch);
-          break;
-        case "followBotModel":
-          void api<{ bot: BotAnnouncement; busy?: number }>(`/api/bots/${action.botId}/threads/follow-model`, { method: "POST", body: "{}" })
-            .then(({ bot, busy }) => { rawDispatch({ type: "botPatched", bot: withTaskWrites(bot) }); action.onSettled?.({ busy: busy ?? 0 }); })
-            .catch(showError);
           break;
         case "createProject":
           api(`/api/bots/${action.botId}/projects`, { method: "POST", body: JSON.stringify({ name: action.name, emoji: action.emoji }) })

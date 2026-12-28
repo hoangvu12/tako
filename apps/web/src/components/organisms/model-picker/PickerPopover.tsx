@@ -1,6 +1,6 @@
 import { useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from "react";
 import type { Typeahead } from "@/lib/menu-keys";
-import { Popover } from "@/components/molecules/Popover";
+import { PickerFrame } from "@/components/molecules/PickerFrame";
 import { modelMenuKey, modelMenuPointerMove } from "./model-menu-keys";
 
 export function usePickerKeys({ query, onQuery, close }: { query: string; onQuery: (query: string) => void; close: () => void }) {
@@ -16,10 +16,9 @@ export function usePickerKeys({ query, onQuery, close }: { query: string; onQuer
   };
 }
 
-export function PickerPopover({ open, anchor, alsoInside, maxHeight, menuRef, id, label, query, onQuery, onClose, children }: {
+export function PickerPopover({ open, anchor, maxHeight, menuRef, id, label, query, onQuery, onClose, children }: {
   open: boolean;
   anchor: RefObject<HTMLElement | null>;
-  alsoInside?: RefObject<HTMLElement | null>;
   maxHeight?: number;
   menuRef?: RefObject<HTMLDivElement | null>;
   id: string;
@@ -31,11 +30,10 @@ export function PickerPopover({ open, anchor, alsoInside, maxHeight, menuRef, id
 }) {
   const onKeyDown = usePickerKeys({ query, onQuery, close: () => onClose(true) });
   return (
-    <Popover
+    <PickerFrame
       open={open}
       onClose={onClose}
       anchor={anchor}
-      alsoInside={alsoInside}
       label={label}
       sheet={menuRef}
       id={id}
@@ -47,6 +45,6 @@ export function PickerPopover({ open, anchor, alsoInside, maxHeight, menuRef, id
       className="h-[440px] w-80 max-w-[calc(100vw-16px)] touch:h-[520px]"
     >
       {children}
-    </Popover>
+    </PickerFrame>
   );
 }

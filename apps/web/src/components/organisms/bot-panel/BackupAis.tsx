@@ -3,7 +3,7 @@ import { useStore, type Bot, type InstanceInfo } from "@/state/store";
 import { ModelChooser, type ModelChooserProps } from "@/components/organisms/model-picker/ModelChooser";
 import { effortLabel, type PickerThinking } from "@/components/organisms/model-picker/PickerThinking";
 import { effortLevelsFor, variantChoices } from "@/components/organisms/model-picker/model-picker-reasoning";
-import { variantLabel } from "@/components/organisms/model-picker/ModelPicker";
+import { variantLabel } from "@/components/organisms/model-picker/model-in-use";
 
 export type Backup = NonNullable<Bot["fallback"]>[number];
 
@@ -19,7 +19,7 @@ export function backupLevelName(backup: Backup, instance: InstanceInfo | undefin
   return backup.effort && effortLevelsFor(instance, backup.model)?.includes(backup.effort) ? effortLabel(backup.effort) : undefined;
 }
 
-export function BackupChooser({ bot, current, exclude, ownRows, onPick, ...button }: Pick<ModelChooserProps, "ownRows" | "label" | "title" | "buttonRef" | "className" | "children" | "disabled" | "data-panel-action"> & {
+export function BackupChooser({ bot, current, exclude, ownRows, onPick, buttonRef, children }: Pick<ModelChooserProps, "ownRows" | "buttonRef" | "children"> & {
   bot: Bot;
   current: Backup | null;
   exclude: ReadonlySet<string>;
@@ -39,7 +39,7 @@ export function BackupChooser({ bot, current, exclude, ownRows, onPick, ...butto
   } : { kind: "none" };
   return (
     <ModelChooser
-      {...button}
+      buttonRef={buttonRef}
       bot={bot}
       current={current}
       offers={(listed) => listed.flatMap((instance) => {
@@ -55,7 +55,8 @@ export function BackupChooser({ bot, current, exclude, ownRows, onPick, ...butto
         const keptLevel = current?.effort && current.instanceId === instance.instanceId && effortLevelsFor(instance, picked)?.includes(current.effort);
         onPick({ instanceId: instance.instanceId, model: picked, ...(keptLevel ? { effort: current.effort } : {}) });
       }}
-    />
+    >
+      {children}
+    </ModelChooser>
   );
 }
-

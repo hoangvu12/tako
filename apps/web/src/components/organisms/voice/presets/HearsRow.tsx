@@ -1,5 +1,5 @@
 import type { PresetParts, VoiceParts, WirePreset } from "../../../../../../../packages/shared/voice-presets";
-import { ListedPartRow } from "./PartList";
+import { ListedPartRow } from "./ListedPartRow";
 import { ListeningOrSpeakingRow, type AddKey } from "./PartRow";
 import { sizeOfTheModelItStillDownloads } from "./part-list";
 

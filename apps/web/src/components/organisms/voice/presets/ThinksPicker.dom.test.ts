@@ -64,7 +64,7 @@ async function show(thinks: Thinks, name: string, itsOwnModels: PartsServiceId |
 }
 
 const thinksButton = () => document.querySelector<HTMLButtonElement>('button[aria-label^="Thinks: "]')!;
-const pickerOpen = () => [...document.querySelectorAll('[role="dialog"][aria-label="Choose model"]')].at(-1) ?? null;
+const pickerOpen = () => [...document.querySelectorAll('[role="dialog"][aria-label="Thinks"]')].at(-1) ?? null;
 const offered = () => [...pickerOpen()!.querySelectorAll<HTMLButtonElement>("button[data-menu-row]:not([data-picker-more])")];
 const row = (label: string) => offered().find((one) => (one.getAttribute("aria-label") ?? one.textContent) === label)!;
 const press = async (target: Element) => { await act(async () => (target as HTMLElement).click()); await settle(); };

@@ -6,6 +6,8 @@ import { changePartsOfPreset, serviceModelsNow } from "@/state/server-data/voice
 import { downloadModel, downloadSize, type ModelOnThisComputer, type ServiceId } from "@/components/organisms/voice/choose/services";
 import { isHereOrComing, languagesToAdd, type LanguageToAdd } from "./hearing-languages";
 
+export const OWN_SERVER: ServiceId = "own-server";
+
 export type ListedPart = "hears" | "speaks";
 export type Offer = PartOffer<ServiceId>;
 export interface PartPick { from: ServiceId; model?: string }
@@ -16,7 +18,7 @@ export type ListedRow =
   | { kind: "language-file"; offer: Offer; model: OfferedModel; file: ModelOnThisComputer }
   | { kind: "add-language"; offer: Offer; model: OfferedModel; count: number; open: boolean }
   | { kind: "language"; offer: Offer; model: OfferedModel; language: LanguageToAdd<ModelOnThisComputer> }
-  | { kind: "service"; offer: Offer; shows: string; opens: boolean; open: boolean }
+  | { kind: "service"; offer: Offer; shows: string; opens: boolean; open: boolean; holdsThePick: boolean }
   | { kind: "service-model"; offer: Offer; model: OfferedModel }
   | { kind: "unread"; offer: Offer };
 
@@ -58,9 +60,10 @@ export function rowsOf(offers: readonly Offer[], picked: Picked, { row: opened, 
   }));
   const services = offers.filter(({ from }) => from !== ON_COMPUTER).flatMap((offer): ListedRow[] => {
     const models = modelsOf(offer, picked, read), open = opened === offer.from, isPickedOne = picked.from === offer.from;
+    const itsModelIsListed = models.some((model) => isPicked({ kind: "service-model", offer, model }, picked));
     const shows = isPickedOne ? picked.nameOnTheServer ?? models.find(({ id }) => id === picked.model)?.name ?? offer.recommended.name : offer.recommended.name;
     return [
-      { kind: "service", offer, shows, opens: models.length > 1 || readsItsModelsWhenOpened(offer), open },
+      { kind: "service", offer, shows, opens: models.length > 1 || readsItsModelsWhenOpened(offer), open, holdsThePick: isPickedOne && !(open && itsModelIsListed) },
       ...(open ? models.map((model): ListedRow => ({ kind: "service-model", offer, model })) : []),
       ...(open && read.unread.includes(offer.from) ? [{ kind: "unread", offer } as const] : []),
     ];
@@ -94,7 +97,7 @@ export const isSamePick = (one: PartPick, two: Pick<Picked, "from" | "model">): 
 
 export function isPicked(row: ListedRow, picked: Picked): boolean {
   if (!isPickable(row) || row.offer.from !== picked.from) return false;
-  if (row.kind === "service") return !row.open;
+  if (row.kind === "service") return row.holdsThePick;
   if (picked.model) return row.model.id === picked.model;
   if (picked.inItsServicesOwnCall?.length === 1) return row.model.id === picked.inItsServicesOwnCall[0];
   return picked.nameOnTheServer ? row.model.name === picked.nameOnTheServer : row.model.id === row.offer.recommended.id;

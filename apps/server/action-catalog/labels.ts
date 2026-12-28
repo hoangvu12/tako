@@ -200,7 +200,7 @@ export const ACTION_LABELS = {
   "thread.set-folder": ["folder.move"],
   "thread.delete": ["chat.conversations.delete", "task.deleteAria"],
   "thread.set-model": ["model.choose"],
-  "thread.follow-model": ["model.switchThemToo", "model.switchItToo"],
+  "thread.follow-model": { noControl: "no screen has this button" },
   "thread.set-fallback": ["model.backup.thisChat"],
   "thread.set-surface": { noControl: "no screen chooses where one conversation works" },
   "device-thread.start": ["deviceMenu.newThread"],

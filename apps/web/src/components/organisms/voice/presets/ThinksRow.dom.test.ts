@@ -84,7 +84,7 @@ async function show(preset: MixOnTheWire): Promise<void> {
 }
 
 const thinksButton = () => document.querySelector<HTMLButtonElement>('button[aria-label^="Thinks: "]');
-const pickerOpen = () => [...document.querySelectorAll('[role="dialog"][aria-label="Choose model"]')].at(-1)!;
+const pickerOpen = () => [...document.querySelectorAll('[role="dialog"][aria-label="Thinks"]')].at(-1)!;
 const row = (label: string) => [...pickerOpen().querySelectorAll<HTMLButtonElement>("button[data-menu-row]")].find((one) => (one.getAttribute("aria-label") ?? one.textContent) === label)!;
 const press = async (target: Element) => { await act(async () => (target as HTMLElement).click()); await settle(); };
 

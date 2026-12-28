@@ -101,7 +101,7 @@ describe("the model pill names what answers", () => {
   const pill = (instances: InstanceInfo[], modelSelection: Bot["modelSelection"]) => {
     fixture.instances = instances;
     const markup = renderToStaticMarkup(createElement(ModelPicker, { bot: { ...bot(), modelSelection }, threadId: "thread-atlas" }));
-    return /<span class="min-w-0 max-w-\[160px\] truncate">([^<]*)<\/span>/.exec(markup)?.[1];
+    return /data-tour="model".*?<\/button>/s.exec(markup)?.[0].replace(/^[^>]*>|<[^>]*>/g, "");
   };
   const onSol = { instanceId: "codex", model: sol.id };
 

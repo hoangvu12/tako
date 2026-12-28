@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useConfigSave } from "@/components/organisms/settings/AppSettingsRows";
 import { ModelOrAutomatic, useModelOrAutomatic } from "@/components/organisms/model-picker/ModelOrAutomatic";
 import { InstanceProviderMark } from "@/components/atoms/icons/ProviderIcons";
+import { Pressable } from "@/components/atoms/Pressable";
 import { computerMayOptions, stateOfComputer } from "@/lib/computer-use";
 import { useComputerChoice } from "@/state/server-data/computer-use";
 import { useDevices } from "@/state/server-data/devices";
@@ -69,17 +70,19 @@ export function PermissionsPage({ onClose }: { onClose: () => void }) {
               automaticHint={t("permissionMode.checkingModel.automatic.hint")}
               label={t("permissionMode.checkingModel")}
               onPick={(picked) => void save({ permissions: { checkingModel: picked } })}
-              className={cn(rowCls, "w-full text-start")}
-            >
-              <RowText title={t("permissionMode.checkingModel")} hint={account} />
-              <RowValue value={checkingModel && instance ? (
-                <span className="flex items-center gap-1.5 whitespace-normal leading-5 [&>svg]:shrink-0">
-                  <InstanceProviderMark instance={instance} size={14} />
-                  <span className="min-w-0 wrap-break-word">{modelNameBesideLogo(instance, checkingModel.model)}</span>
-                </span>
-              ) : name} />
-              <ChevronRight aria-hidden size={14} className={rowArrowCls} />
-            </ModelOrAutomatic>
+              row={(button) => (
+                <Pressable {...button} className={cn(rowCls, "w-full text-start")}>
+                  <RowText title={t("permissionMode.checkingModel")} hint={account} />
+                  <RowValue value={checkingModel && instance ? (
+                    <span className="flex items-center gap-1.5 whitespace-normal leading-5 [&>svg]:shrink-0">
+                      <InstanceProviderMark instance={instance} size={14} />
+                      <span className="min-w-0 wrap-break-word">{modelNameBesideLogo(instance, checkingModel.model)}</span>
+                    </span>
+                  ) : name} />
+                  <ChevronRight aria-hidden size={14} className={rowArrowCls} />
+                </Pressable>
+              )}
+            />
           </Card>
           <PhoneRuleLists resting={mode !== "auto"} />
           {devices.length > 0 && (

@@ -461,15 +461,13 @@ function Picks() {
   const [day, setDay] = useState("Monday");
   const [model, setModel] = useState("quick");
   const [voice, setVoice] = useState("Cedar");
-  const [query, setQuery] = useState("");
   return (
     <Line name="Dropdowns">
       <Dropdown label="Day" value={day} options={DAYS} onValueChange={setDay} />
       <Dropdown label="Thinking" value={model} options={MODELS} onValueChange={setModel} />
-      <Dropdown label="Voice" value={voice} options={VOICES.filter((one) => one.label.toLowerCase().includes(query.toLowerCase()))} onValueChange={setVoice} search={{ query, onQuery: setQuery, label: "Search voices", loading: false, empty: "No voice has that name" }} unlistedLabel={voice} />
+      <Dropdown label="Voice" value={voice} options={VOICES} onValueChange={setVoice} />
       <Dropdown label="Nothing yet" value="" placeholder="Choose…" options={DAYS} onValueChange={noop} />
       <Dropdown label="Off" value="Monday" options={DAYS} disabled onValueChange={noop} />
-      <Dropdown label="Waiting" value="Monday" options={DAYS} waitingFor="Loading…" onValueChange={noop} />
       <span className="w-60"><Dropdown look="field" label="Day in a form" value={day} options={DAYS} onValueChange={setDay} /></span>
     </Line>
   );

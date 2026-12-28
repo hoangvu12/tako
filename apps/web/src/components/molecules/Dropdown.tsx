@@ -1,10 +1,9 @@
 import { Fragment, useRef, useState, type ReactNode } from "react";
-import { Select, SelectContent, SelectEmpty, SelectInput, SelectItem, SelectList, SelectTrigger } from "@ui-sdk/react/select";
+import { Select, SelectContent, SelectItem, SelectList, SelectTrigger } from "@ui-sdk/react/select";
 import { ClearField } from "@/components/atoms/ClearField";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { FIELD_IN_A_DRAWER, fieldSize } from "@/components/atoms/field-look";
 import { useOpenWhileOn } from "@/components/atoms/off";
-import { Spinner } from "@/components/atoms/Spinner";
 import { cn } from "@/lib/cn";
 import { triggerSystemControl, useSystemControl } from "@/lib/system-control";
 import { systemMenu } from "@/lib/system-menu";
@@ -68,26 +67,6 @@ function GroupHeading({ label, end, hint, first, above }: { label: string; end?:
   );
 }
 
-interface DropdownSearch {
-  query: string;
-  onQuery: (query: string) => void;
-  label: string;
-  loading: boolean;
-  empty: ReactNode;
-}
-
-function SearchField({ label, loading }: DropdownSearch) {
-  return (
-    <div className="shrink-0 p-1.5">
-      <div className="flex h-8 items-center gap-2 rounded-field border border-transparent bg-inset px-2.5 focus-within:border-focus">
-        {loading ? <span className="flex text-ink-secondary"><Spinner size="note" /></span> : <Icon name="search" size={13} className="shrink-0 text-ink-secondary" />}
-        <SelectInput enterKeyHint="search" placeholder={label} aria-label={label} spellCheck={false}
-          className="min-w-0 flex-1 bg-transparent text-label text-ink outline-none placeholder:text-ink-secondary" />
-      </div>
-    </div>
-  );
-}
-
 export interface DropdownProps<V extends string> {
   label?: string;
   value: V | "";
@@ -97,9 +76,6 @@ export interface DropdownProps<V extends string> {
   look?: keyof typeof LOOKS;
   disabled?: boolean;
   reportsSamePick?: boolean;
-  unlistedLabel?: string;
-  waitingFor?: string;
-  search?: DropdownSearch;
   start?: ReactNode;
   onClear?: () => void;
   opensAt?: () => V | undefined;
@@ -114,7 +90,7 @@ export interface DropdownProps<V extends string> {
   [hook: `data-${string}`]: string | undefined;
 }
 
-export function Dropdown<V extends string>({ label, value, options, onValueChange, placeholder, look = "pill", disabled, reportsSamePick, unlistedLabel, waitingFor, search, start, onClear, opensAt, focusAfterPick, required, title, className, listClassName, ...rest }: DropdownProps<V>) {
+export function Dropdown<V extends string>({ label, value, options, onValueChange, placeholder, look = "pill", disabled, reportsSamePick, start, onClear, opensAt, focusAfterPick, required, title, className, listClassName, ...rest }: DropdownProps<V>) {
   const [open, setOpen] = useOpenWhileOn();
   useClosesOnBack(open, () => setOpen(false));
   const home = usePopupHome();
@@ -124,7 +100,7 @@ export function Dropdown<V extends string>({ label, value, options, onValueChang
   const list = useRef<HTMLDivElement>(null);
   const hasPicked = useRef(false);
   const chosen = options.find((option) => option.value === value);
-  const plain = !search && !opensAt && canPhoneDrawIt(options);
+  const plain = !opensAt && canPhoneDrawIt(options);
 
   const pick = (next: unknown) => {
     const option = options.find((one) => one.value === next);
@@ -133,7 +109,7 @@ export function Dropdown<V extends string>({ label, value, options, onValueChang
     onValueChange(option.value);
   };
   const phoneOptions = options.map((option) => ({ key: option.value, label: wordsOf(option), disabled: option.disabled }));
-  const drawnByPhone = useSystemControl(trigger, plain && look !== "card" ? { kind: "popup", title: String(chosen?.label ?? unlistedLabel ?? placeholder ?? value), value, options: phoneOptions, disabled, label } : null, pick);
+  const drawnByPhone = useSystemControl(trigger, plain && look !== "card" ? { kind: "popup", title: String(chosen?.label ?? placeholder ?? value), value, options: phoneOptions, disabled, label } : null, pick);
 
   const show = () => {
     const phoneMenu = plain ? systemMenu() : null;
@@ -144,13 +120,9 @@ export function Dropdown<V extends string>({ label, value, options, onValueChang
     hasPicked.current = false;
     setOpen(true);
   };
-  const change = (next: boolean, details: { reason: string; cancel: () => void }) => {
-    if (!next) {
-      if (details.reason === "escape-key" && search?.query) {
-        details.cancel();
-        search.onQuery("");
-      } else setOpen(false);
-    } else if (drawnByPhone) void triggerSystemControl(trigger.current).then((shown) => { if (!shown) show(); });
+  const change = (next: boolean) => {
+    if (!next) setOpen(false);
+    else if (drawnByPhone) void triggerSystemControl(trigger.current).then((shown) => { if (!shown) show(); });
     else show();
   };
 
@@ -186,9 +158,9 @@ export function Dropdown<V extends string>({ label, value, options, onValueChang
     >
       {start && <span className="flex shrink-0 text-ink-secondary">{start}</span>}
       {chosen?.preview && <span data-select-preview="" className={cn("flex shrink-0 items-center", look === "pill" && "size-4 justify-center")}>{chosen.preview}</span>}
-      <span className={cn("min-w-0 flex-1 truncate text-start", !chosen && !unlistedLabel && !waitingFor && placeholder && (look === "card" ? "text-ink-tertiary" : "text-ink-secondary"))}>{waitingFor ?? chosen?.label ?? unlistedLabel ?? placeholder ?? value}</span>
+      <span className={cn("min-w-0 flex-1 truncate text-start", !chosen && placeholder && (look === "card" ? "text-ink-tertiary" : "text-ink-secondary"))}>{chosen?.label ?? placeholder ?? value}</span>
       {onClear && <span aria-hidden="true" className="w-7 shrink-0" />}
-      {waitingFor !== undefined ? <span className="flex text-ink-secondary"><Spinner size="note" /></span> : <Icon name="chevron-down" size={drawnByPhone ? 16 : 10} className="shrink-0 text-ink-secondary transition-[rotate] duration-150 ease-out group-aria-expanded:rotate-180 motion-reduce:transition-none" />}
+      <Icon name="chevron-down" size={drawnByPhone ? 16 : 10} className="shrink-0 text-ink-secondary transition-[rotate] duration-150 ease-out group-aria-expanded:rotate-180 motion-reduce:transition-none" />
     </SelectTrigger>
   );
 
@@ -200,9 +172,8 @@ export function Dropdown<V extends string>({ label, value, options, onValueChang
       onOpenChange={change}
       onOpenChangeComplete={(isOpen) => { if (!isOpen) setDrawn(false); }}
       modal="pointer"
-      disabled={disabled || waitingFor !== undefined}
+      disabled={disabled}
       required={required}
-      {...(search && { query: search.query, onQueryChange: search.onQuery, filter: false, status: search.loading ? "loading" as const : "idle" as const })}
       onValueChange={(next, { reason }) => { if (reason !== TYPED_WHILE_CLOSED) pick(next); }}
     >
       {onClear ? (
@@ -213,9 +184,7 @@ export function Dropdown<V extends string>({ label, value, options, onValueChang
       ) : field}
       <SelectContent container={home} align="end" sideOffset={4} collisionPadding={POPUP_EDGE} data-dropdown-list="" initialFocus={opensAt && rowToOpenAt} finalFocus={focusAfterPick && (() => (hasPicked.current && focusAfterPick()) || trigger.current)} onKeyDown={keepEscapeInside}
         className={cn("tako-popup flex w-max min-w-[max(200px,var(--anchor-width))] max-w-[min(320px,calc(100vw-16px))] flex-col max-h-[min(360px,var(--available-height))]", look === "card" && "tabular-nums", listClassName)}>
-        {search && <SearchField {...search} />}
-        {search && <SelectEmpty className="not-empty:px-3 not-empty:pb-6 not-empty:pt-4 text-center text-label text-ink">{search.empty}</SelectEmpty>}
-        <SelectList ref={list} className={cn(LIST, search && "pt-0")}>{isDrawn ? drawRows() : null}</SelectList>
+        <SelectList ref={list} className={LIST}>{isDrawn ? drawRows() : null}</SelectList>
       </SelectContent>
     </Select>
   );

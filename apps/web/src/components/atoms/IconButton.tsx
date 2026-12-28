@@ -27,7 +27,7 @@ export type IconButtonProps = Omit<BusyButtonProps, "aria-label" | "aria-pressed
   size?: IconButtonSize;
   pressed?: boolean;
   children: ReactNode;
-} & ({ square?: false } | { square: true; size: "tight" | "row" });
+} & ({ square?: false } | { square: true; size: "tight" | "row" | "large" });
 
 const lookOf = (look: IconButtonLook, size: IconButtonSize, square: boolean, className?: string) => cn(
   "tako-press relative inline-flex shrink-0 items-center justify-center not-forced-colors:outline-none forced-colors:border forced-colors:aria-pressed:border-3",

@@ -2,7 +2,7 @@ import type { VoiceParts } from "../../../../../../../packages/shared/voice-pres
 import { ModelRow } from "@/components/organisms/voice/choose/ModelRow";
 import { ServiceLogo } from "@/components/organisms/voice/choose/ServiceLogo";
 import { isOwn, type MixOnTheWire } from "./HearsRow";
-import { ListedPartRow } from "./PartList";
+import { ListedPartRow } from "./ListedPartRow";
 import { ListeningOrSpeakingRow, PartRow, partTitle, type AddKey } from "./PartRow";
 import { sizeOfTheModelItStillDownloads } from "./part-list";
 

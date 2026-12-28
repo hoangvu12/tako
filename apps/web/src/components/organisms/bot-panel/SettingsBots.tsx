@@ -2,7 +2,6 @@ import { useOwnerRecord } from "@/lib/owner-record";
 import { OwnerRecordNotice } from "@/components/organisms/computers/FromOwner";
 import { OfflineLine, OffWhileOffline } from "@/components/organisms/app-frame/OfflineDevice";
 import { OnBotDevice } from "@/components/organisms/app-frame/OnBotDevice";
-import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { SettingsBotTarget } from "@/lib/open-settings";
 import { useNewBotModel } from "@/state/server-data/bot-defaults";
@@ -41,15 +40,6 @@ export function BotDefaultsRows() {
   );
 }
 
-const MODEL_AS_SELECT = cn(
-  "[&_[data-tour=model]]:h-7! [&_[data-tour=model]]:max-w-[240px]! [&_[data-tour=model]]:gap-1.5! [&_[data-tour=model]]:ps-3! [&_[data-tour=model]]:pe-2! [&_[data-tour=model]]:tracking-[-0.08px]",
-  "[&_[data-tour=model]]:bg-ink/[0.06] [&_[data-tour=model]]:text-ink! [&_[data-tour=model]]:inset-ring-0! [&_[data-tour=model]:hover]:bg-ink/[0.09] [&_[data-tour=model][aria-expanded=true]]:bg-ink/[0.09]",
-  "[&_[data-tour=model]>span:first-child]:hidden [&_[data-tour=model]_[data-usage-bars]]:hidden",
-  "[&_[data-model-level]]:-ms-1.5",
-  "max-sm:[&_[data-tour=model]]:max-w-full!",
-  "[&_[data-tour=model]>svg:last-child]:ms-0! [&_[data-tour=model]>svg:last-child]:size-2.5! [&_[data-tour=model]>svg:last-child]:text-ink/[0.66]!",
-);
-
 const DEFAULTS_ID = "new-bot-defaults";
 
 function NewBotModelRow() {
@@ -77,8 +67,8 @@ function NewBotModelRow() {
   return (
     <>
       <BotEditorStore value={scoped}>
-        <div className={cn(rowCls, MODEL_AS_SELECT)}>
-          <ModelPicker bot={bot} threadId={bot.threadId} contained forThisOnly label={<RowText title={t("settings.newBotModel.title")} />} />
+        <div className={rowCls}>
+          <ModelPicker bot={bot} threadId={bot.threadId} forThisOnly label={<RowText title={t("settings.newBotModel.title")} />} />
         </div>
       </BotEditorStore>
       {notSaved && <p role="alert" className="px-2 pb-1.5 text-label text-danger">{notSaved}</p>}

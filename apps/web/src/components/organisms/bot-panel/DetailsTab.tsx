@@ -12,8 +12,8 @@ import { BotDmsCard } from "./BotDms";
 import { OffWhileOffline } from "@/components/organisms/app-frame/OfflineDevice";
 import { ConversationsCard } from "./ConversationsCard";
 import { Card, PanelSections } from "@/components/molecules/RowGroup";
-import { ItemRow, RowText, rowCls, smallRowsCls } from "@/components/molecules/Row";
-import { ModelSelectRow } from "@/components/organisms/model-picker/ModelSelectRow";
+import { ItemRow, RowText, rowCls } from "@/components/molecules/Row";
+import { ModelPicker } from "@/components/organisms/model-picker/ModelPicker";
 import { ModelRowSlot } from "./model-row-slot";
 import { BackupPill } from "./OwnModelPills";
 import { UsageMeterRow } from "@/components/organisms/usage/UsageMeter";
@@ -43,8 +43,8 @@ export function ModelCard({ bot }: { bot: Bot }) {
   return (
     <Card anchor="model">
       {HostRow ? <HostRow bot={bot} /> : (
-        <div className={cn("flex min-h-(--row-min,30px) flex-col justify-center [&_[data-tour=model]>span:first-child]:flex! [&_[data-provider-mark]]:opacity-100!", smallRowsCls)}>
-          <ModelSelectRow bot={bot} threadId={bot.threadId} title={t("botPanel.page.model")} />
+        <div data-panel-row="model" className={rowCls}>
+          <ModelPicker bot={bot} threadId={bot.threadId} label={<RowText title={t("botPanel.page.model")} />} />
         </div>
       )}
       {!HostRow && <ConversationBackupRow bot={bot} />}
@@ -66,7 +66,7 @@ function ConversationBackupRow({ bot }: { bot: Bot }) {
         main={own.follows === false ? own.selection : undefined}
         value={task.fallback}
         onChange={(fallback) => dispatch({ type: "updateTask", botId: bot.id, threadId: bot.threadId, patch: { fallback: fallback ?? null } })}
-        className="-my-[3px] -me-[5px] max-sm:ms-auto"
+        className="max-sm:ms-auto"
       />
     </div>
   );

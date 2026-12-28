@@ -8,7 +8,7 @@ import type { DictationServiceId, LocalModelState } from "../../../../../../../p
 import { setLocale } from "@/lib/i18n";
 import { StoreProvider } from "@/state/store";
 import type { MixOnTheWire } from "./HearsRow";
-import { ListedPartRow } from "./PartList";
+import { ListedPartRow } from "./ListedPartRow";
 import type { PartPick } from "./part-list";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

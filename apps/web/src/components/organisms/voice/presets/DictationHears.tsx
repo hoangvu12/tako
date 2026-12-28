@@ -8,7 +8,8 @@ import { secondLine } from "@/components/organisms/voice/choose/ModelRow";
 import { downloadModel, serviceName, useVoiceSettings, type KeyedServiceId, type ServiceId } from "@/components/organisms/voice/choose/services";
 import { servicePage } from "@/components/organisms/voice/choose/VoicePages";
 import type { MixOnTheWire } from "./HearsRow";
-import { DictationRowShell, ListedPartRow, PartList, type FollowsCalls, type ThisPhone } from "./PartList";
+import { DictationRowShell, ListedPartRow } from "./ListedPartRow";
+import { PartList, type FollowsCalls, type ThisPhone } from "./PartList";
 import { fileToDownloadFor, type PartPick } from "./part-list";
 
 const NBSP = "\u00a0";

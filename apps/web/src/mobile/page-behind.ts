@@ -1,26 +1,29 @@
-import { useEffect, type RefObject } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import { prefersReducedMotion } from "./motion";
 import { recedeStyle } from "./sheet/sheet-slide";
 
 const STILL_FRAMES = 12;
 
 export function usePageStepsBack(drawer: RefObject<HTMLElement | null>, isFull: boolean, isPresent: boolean) {
+  const movesThePage = useRef(false);
   useEffect(() => {
     const shell = isFull ? document.querySelector<HTMLElement>(".tako-mobile") : null;
     const page = shell?.querySelector<HTMLElement>(":scope > .mobile-nav");
-    if (!shell || !page || shell.dataset.pageBehind !== undefined || prefersReducedMotion()) return;
+    if (!shell || !page || shell.dataset.pageBehind !== undefined || page.style.transform !== "" || prefersReducedMotion()) return;
     shell.dataset.pageBehind = "";
+    movesThePage.current = true;
     page.style.borderRadius = recedeStyle(1)!.borderRadius;
     page.style.transformOrigin = "50% 0";
     return () => {
       delete shell.dataset.pageBehind;
+      movesThePage.current = false;
       page.style.transform = "";
       page.style.borderRadius = "";
     };
   }, [isFull]);
   useEffect(() => {
     const element = drawer.current;
-    const page = isFull ? document.querySelector<HTMLElement>(".tako-mobile[data-page-behind] > .mobile-nav") : null;
+    const page = movesThePage.current ? document.querySelector<HTMLElement>(".tako-mobile[data-page-behind] > .mobile-nav") : null;
     if (!element || !page) return;
     let frame = 0;
     let still = 0;
@@ -41,5 +44,5 @@ export function usePageStepsBack(drawer: RefObject<HTMLElement | null>, isFull: 
       element.removeEventListener("touchmove", wake);
       element.removeEventListener("pointermove", wake);
     };
-  }, [drawer, isFull, isPresent]);
+  }, [drawer, isPresent]);
 }

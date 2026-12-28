@@ -1,19 +1,11 @@
-import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { shortModelLabel } from "@/lib/model-friendly";
 import { modelName, providerName } from "@/lib/simple-model-menu";
 import { useStore, type Bot } from "@/state/store";
-import { Icon } from "@/components/atoms/icons/Icon";
+import { PickerPill } from "@/components/atoms/PickerPill";
 import { ModelChooser } from "@/components/organisms/model-picker/ModelChooser";
 import { InstanceProviderMark } from "@/components/atoms/icons/ProviderIcons";
 import { BackupChooser, backupLevelName, modelKey, type Backup } from "./BackupAis";
-
-const PILL = cn(
-  "group inline-flex h-6 min-w-0 max-w-[240px] shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-ink/6 bg-transparent py-0.5 pl-1.5 pr-1 text-label tracking-[-0.08px] text-ink",
-  "transition-[color,background-color] duration-100 ease-[ease] hover:bg-ink/6 aria-expanded:bg-ink/6",
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
-  "disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent",
-);
 
 function useShortName() {
   const { state } = useStore();
@@ -25,25 +17,13 @@ function useShortName() {
   };
 }
 
-function PillFace({ text, pick }: { text: string; pick?: Backup }) {
+function MarkOf({ pick }: { pick: Backup }) {
   const { state } = useStore();
-  const instance = pick && state.instances.find((candidate) => candidate.instanceId === pick.instanceId);
-  return (
-    <>
-      {instance && <InstanceProviderMark instance={instance} size={14} className="me-0.5" />}
-      <span className="min-w-0 truncate">{text}</span>
-      <Icon name="chevron-down-small" size={10} className="shrink-0 text-ink/[0.66]" />
-    </>
-  );
+  const instance = state.instances.find((candidate) => candidate.instanceId === pick.instanceId);
+  return instance && <InstanceProviderMark instance={instance} size={14} />;
 }
 
-export function MainAiPill({ bot, value, onChange, disabled, className }: {
-  bot: Bot;
-  value: Backup | undefined;
-  onChange: (next: Backup | undefined) => void;
-  disabled?: boolean;
-  className?: string;
-}) {
+export function MainAiPill({ bot, value, onChange }: { bot: Bot; value: Backup | undefined; onChange: (next: Backup | undefined) => void }) {
   const short = useShortName();
   const follow = t("model.backup.follow", { name: bot.name });
   const text = value ? short(value) : follow;
@@ -55,23 +35,18 @@ export function MainAiPill({ bot, value, onChange, disabled, className }: {
       ownRows={[{ id: "automatic", avatar: true, label: follow, picked: !value, onPick: () => onChange(undefined) }]}
       aiHeading={() => ({})}
       thinking={{ kind: "none" }}
-      label={t("model.main.rowLabel", { value: text })}
       menuLabel={t("model.choose")}
-      disabled={disabled}
-      data-panel-action="own-main"
-      className={cn(PILL, className)}
     >
-      <PillFace text={text} pick={value} />
+      {(button) => <PickerPill {...button} data-panel-action="own-main" aria-label={t("model.main.rowLabel", { value: text })} value={text} mark={value && <MarkOf pick={value} />} />}
     </ModelChooser>
   );
 }
 
-export function BackupPill({ bot, main, value, onChange, disabled, className }: {
+export function BackupPill({ bot, main, value, onChange, className }: {
   bot: Bot;
   main?: Backup;
   value: Backup[] | undefined;
   onChange: (next: Backup[] | undefined) => void;
-  disabled?: boolean;
   className?: string;
 }) {
   const short = useShortName();
@@ -90,12 +65,8 @@ export function BackupPill({ bot, main, value, onChange, disabled, className }: 
         { id: "automatic", avatar: true, label: follow, picked: value === undefined, onPick: () => onChange(undefined) },
         { id: "none", label: t("botPanel.backupModel.none"), picked: value?.length === 0, onPick: () => onChange([]) },
       ]}
-      label={t("model.backup.rowLabel", { value: text })}
-      disabled={disabled}
-      data-panel-action="own-backup"
-      className={cn(PILL, className)}
     >
-      <PillFace text={text} pick={first} />
+      {(button) => <PickerPill {...button} data-panel-action="own-backup" aria-label={t("model.backup.rowLabel", { value: text })} value={text} mark={first && <MarkOf pick={first} />} className={className} />}
     </BackupChooser>
   );
 }

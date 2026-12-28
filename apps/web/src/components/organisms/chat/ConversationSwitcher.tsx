@@ -15,6 +15,7 @@ import { BotDmRows } from "@/components/organisms/bot-panel/BotDms";
 import { confirmConversationDelete, ConversationRows } from "./ConversationRows";
 import { useNewDeviceThread } from "@/components/organisms/computers/DeviceMenu";
 import { Popover } from "@/components/molecules/Popover";
+import { typesWithoutOnScreenKeyboard } from "@/lib/on-screen-keyboard";
 import { HEADING } from "@/components/molecules/popup-look";
 
 function SwitcherRow({ icon, isOn, label, onClick, ...hook }: {
@@ -32,8 +33,6 @@ function SwitcherRow({ icon, isOn, label, onClick, ...hook }: {
     </Pressable>
   );
 }
-
-const typesWithoutOnScreenKeyboard = () => window.matchMedia?.("(pointer: fine)").matches;
 
 function firstFocus(sheet: HTMLElement | null) {
   const search = typesWithoutOnScreenKeyboard() ? sheet?.querySelector<HTMLElement>("[data-conversation-search]") : null;

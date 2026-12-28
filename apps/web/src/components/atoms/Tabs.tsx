@@ -11,17 +11,18 @@ interface Chosen {
 
 const ChosenTab = createContext<Chosen | null>(null);
 
-export function Tabs<V extends string>({ value, onValueChange, children, className }: {
+export function Tabs<V extends string>({ value, onValueChange, children, className, ...hooks }: {
   value: V | null;
   onValueChange: (value: V) => void;
   children: ReactNode;
   className?: string;
+  [hook: `data-${string}`]: string | undefined;
 }) {
   const choose = (next: string | null) => {
     if (next !== null && next !== value) onValueChange(next as V);
   };
   return (
-    <TabsPart value={value} onValueChange={choose} className={className}>
+    <TabsPart {...hooks} value={value} onValueChange={choose} className={className}>
       <ChosenTab value={{ value, choose }}>{children}</ChosenTab>
     </TabsPart>
   );
@@ -79,6 +80,6 @@ export function BareTab({ className, ...tab }: Omit<ComponentProps<"button">, "r
   return <TabsTab {...tab} className={cn("cursor-pointer not-forced-colors:outline-none off:cursor-default", className)} />;
 }
 
-export function TabPanel({ value, label, children, className }: { value: string; label?: string; children: ReactNode; className?: string }) {
-  return <TabsPanel value={value} aria-label={label} className={cn("not-forced-colors:outline-none", className)}>{children}</TabsPanel>;
+export function TabPanel({ value, label, tabIndex, children, className }: { value: string; label?: string; tabIndex?: -1; children: ReactNode; className?: string }) {
+  return <TabsPanel value={value} aria-label={label} tabIndex={tabIndex} className={cn("not-forced-colors:outline-none", className)}>{children}</TabsPanel>;
 }

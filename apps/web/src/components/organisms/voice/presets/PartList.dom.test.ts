@@ -12,7 +12,7 @@ import { StoreProvider, useStore } from "@/state/store";
 import { SubPageContext } from "@/components/molecules/sub-page";
 import { voiceSubPage } from "../choose/VoicePages";
 import type { MixOnTheWire } from "./HearsRow";
-import { ListedPartRow } from "./PartList";
+import { ListedPartRow } from "./ListedPartRow";
 import { downloadWhatItMisses, rememberItWasRemoved } from "./part-list";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -288,6 +288,15 @@ describe("the list of what hears or speaks, on a preset of the person's own", ()
     await press(pill());
     await press(row("Deepgram"));
     expect(ticked()).toEqual(["Nova-3 Medical"]);
+  });
+
+  it("keeps the tick on the open service while none of its listed models is the one that hears", async () => {
+    home.itsOwnCallHearsWith = FLUX;
+    await openThePreset({ hears: { from: "deepgram" }, thinks: { by: "service", service: "deepgram" }, speaks: { from: "deepgram" } });
+    await press(pill());
+    await press(row("Deepgram"));
+    expect(said()).toContain("Nova-3 Medical");
+    expect(ticked()).toEqual(["DeepgramFluxKey added"]);
   });
 
   it("shows thinking with the person's own model at once when a part leaves the service whose model was thinking", async () => {

@@ -55,7 +55,7 @@ let root: Root;
 const settle = async () => {
   for (let i = 0; i < 4; i++) await new Promise((resolve) => setTimeout(resolve, 0));
 };
-const render = (bot: Bot) => flushSync(() => root.render(createElement(ModelPicker, { bot, threadId: bot.threadId, contained: true })));
+const render = (bot: Bot) => flushSync(() => root.render(createElement(ModelPicker, { bot, threadId: bot.threadId })));
 const open = async (bot: Bot) => {
   render(bot);
   flushSync(() => host.querySelector<HTMLButtonElement>('[data-tour="model"]')!.click());

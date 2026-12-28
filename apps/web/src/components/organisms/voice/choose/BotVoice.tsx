@@ -3,13 +3,12 @@ import { useRef, useState } from "react";
 import { VOICE_LANGUAGES } from "../../../../../../../packages/shared/voice-chat";
 import type { SpeedChoice, Voice } from "../../../../../../../packages/shared/voice-services";
 import type { VoiceListId, VoicesInUse } from "../../../../../../../packages/shared/wire";
-import { Popover } from "@/components/molecules/Popover";
+import { PickerFrame, useOpensAsDrawer, usePicker } from "@/components/molecules/PickerFrame";
 import { roomBelow } from "@/components/molecules/popup";
 import { Button } from "@/components/atoms/Button";
 import { PickerPill } from "@/components/atoms/PickerPill";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { phoneApp } from "@/lib/store-app";
 import { useStore, type Bot } from "@/state/store";
 import { useCanSaySamples } from "@/state/server-data/call-voice";
 import { serviceName, speaks, useCallVoices, useLocalVoice, type CallChoice } from "./services";
@@ -100,32 +99,24 @@ const MOST_ROWS = 10;
 const FEWEST_ROWS_SHOWN = 3;
 const NAMES_FIT_THREE_COLUMNS_FROM = 420;
 
-const ROWS_IN_ROW = 4;
-const NEXT_ROW_PEEK = 28;
-
 export function BotVoicePicker({ own, onPick }: { own: OwnVoice; onPick: (voice: Voice) => void }) {
-  const [open, setOpen] = useState(false);
   const [card, setCard] = useState<{ columns: 2 | 3; height: number }>({ columns: 3, height: 0 });
   const row = useRef<HTMLElement>(null);
-  const opener = useRef<HTMLButtonElement>(null);
   const { phaseOf, press } = useVoiceSample();
   const { inUse, offered } = own;
   const phase = inUse && phaseOf(inUse);
-  const inRow = phoneApp();
-  const close = (refocus: boolean) => {
-    setOpen(false);
-    if (refocus) opener.current?.focus({ preventScroll: true });
-  };
+  const isDrawer = useOpensAsDrawer();
+  const { button, frame, close } = usePicker({
+    onOpen: () => {
+      row.current = button.ref.current!.closest<HTMLElement>("[data-panel-row]")!;
+      const columns = row.current.offsetWidth < NAMES_FIT_THREE_COLUMNS_FROM ? 2 : 3;
+      const heightOf = (rows: number) => gridHeight(offered.length, columns, rows);
+      setCard({ columns, height: Math.min(heightOf(MOST_ROWS), Math.max(heightOf(FEWEST_ROWS_SHOWN), roomBelow(row.current) - 2 * LIST_PADDING)) });
+    },
+  });
   const pick = (voice: Voice) => {
     onPick(voice);
     close(true);
-  };
-  const openOrClose = () => {
-    row.current = opener.current!.closest<HTMLElement>("[data-panel-row]")!;
-    const columns = row.current.offsetWidth < NAMES_FIT_THREE_COLUMNS_FROM ? 2 : 3;
-    const heightOf = (rows: number) => gridHeight(offered.length, columns, rows);
-    setCard({ columns, height: Math.min(heightOf(MOST_ROWS), Math.max(heightOf(FEWEST_ROWS_SHOWN), roomBelow(row.current) - 2 * LIST_PADDING)) });
-    setOpen(!open);
   };
   return (
     <>
@@ -133,16 +124,11 @@ export function BotVoicePicker({ own, onPick }: { own: OwnVoice; onPick: (voice:
         {inUse && canBeHeard(inUse) && (
           <Button size="row" icon={<SampleMark phase={phase} />} data-voice-hear="" aria-pressed={phase === "playing"} busy={phase === "waiting"} onClick={() => press(inUse)}>{t("voice.bot.hear")}</Button>
         )}
-        <PickerPill ref={opener} value={inUse?.name ?? t("voice.pick")} data-voice-open="" aria-expanded={open} onClick={openOrClose} />
+        <PickerPill {...button} value={inUse?.name ?? t("voice.pick")} data-voice-open="" />
       </span>
-      {inRow && open && (
-        <div data-voice-panel="" className="basis-full pt-1.5">
-          <VoiceGrid voices={offered} value={inUse?.id} columns={2} height={gridHeight(offered.length, 2, ROWS_IN_ROW) + (offered.length > 2 * ROWS_IN_ROW ? NEXT_ROW_PEEK : 0)} onPick={pick} />
-        </div>
-      )}
-      <Popover open={open && !inRow} onClose={close} anchor={row} label={t("voice.bot.voice")} data-voice-panel="" initialFocus="[aria-checked=true]" className="w-(--anchor-width) p-3">
-        <VoiceGrid voices={offered} value={inUse?.id} columns={card.columns} height={card.height} onPick={pick} />
-      </Popover>
+      <PickerFrame {...frame} anchor={row} label={t("voice.bot.voice")} data-voice-panel="" initialFocus="[aria-checked=true]" className="w-(--anchor-width) p-3">
+        <VoiceGrid voices={offered} value={inUse?.id} {...(isDrawer ? { columns: 1 } : card)} onPick={pick} />
+      </PickerFrame>
     </>
   );
 }

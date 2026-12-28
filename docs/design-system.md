@@ -29,7 +29,7 @@ A new part, look or size goes on that page.
 | `ButtonLink` | The same look on a link: a page to open, a file to save, a number to call | as `Button` | as `Button` |
 | `ButtonMark` | Only the drawn button, in a whole row that is pressed | as `Button` | as `Button` |
 | `PickerPill` | The button that shows what is picked and opens a list to pick another; `mark` stands before the words | | one |
-| `IconButton` | An action with an icon; `label` names it. In a bar marked `data-raised` an open one is lighter | `quiet`, `filled`, `muted` (filled, but grey until pointed at: the message box's plus and microphone), `floating`, `primary`, `danger`; `bot`, in the colours `botButtonStyle` puts on it or on a part around it | `tight` 24, `row` 28, `window` 32, `card` 36, `large` 40, `corner` 32 and a round 44 in a drawer, `day` 32 and 36 on touch; `square` in rows and strips |
+| `IconButton` | An action with an icon; `label` names it. In a bar marked `data-raised` an open one is lighter | `quiet`, `filled`, `muted` (filled, but grey until pointed at: the message box's plus and microphone), `floating`, `primary`, `danger`; `bot`, in the colours `botButtonStyle` puts on it or on a part around it | `tight` 24, `row` 28, `window` 32, `card` 36, `large` 40, `corner` 32 and a round 44 in a drawer, `day` 32 and 36 on touch; `square` in rows and strips, for `tight`, `row` and `large` |
 | `IconLink` | The same look on a link with only an icon: a file to save, a page to open; `label` names it | as `IconButton` | as `IconButton` |
 | `TextButton` | A small action inside text | `quiet`, `accent`, `danger` | `small` 12, `label` 13, `inline` as the words around it |
 | `TextLink` | A link inside text, underlined: a page that opens in the browser | | the words around it |
@@ -44,6 +44,7 @@ A new part, look or size goes on that page.
 | `CheckboxMark`, `RadioMark` | Only the drawn box or circle, in a whole row that is pressed | `wrong` (circle) | one |
 | `SegmentedControl` | One of two to four short words | an option's `hint` shows on hover | `width`: `fit`, `equal` |
 | `Tabs`, `TabList`, `TabPanel` | Which view shows below; a tab's `count` stands quieter behind its words | | one |
+| `IconTabList`, `IconTab` | Tabs that show only an icon, inside `Tabs`; `label` names each | | one |
 | `BareTabList`, `BareTab` | Tabs with a look of their own, inside `Tabs`: ones that close, or carry a picture | | its content |
 | `TextField`, `PasswordField` | One line | `wrong`; `start` and `end` for an icon or a key | `row` 28, `window` 32 and 48 in a phone drawer, `card` 40; `page` 44, on a whole phone page |
 | `DateField` | A date; a press anywhere on it opens the device's own calendar. With `onClear` it can be emptied again | `wrong` | `card` 40 |
@@ -71,10 +72,11 @@ In `molecules/`. Each opens above everything else on the page, stays inside the 
 |---|---|
 | `Menu` | Actions behind a button. `rows` are plain data: `icon`, `note`, `end`, `checked`, `danger`, `submenu`, `heading`, `startsGroup`; `dense` for long lists. `MenuTrigger` opens it, `MenuContextTrigger` opens it on a right click or a hold |
 | `SharedMenu` | One menu for many rows of a list: the row that opens it says what it is about |
-| `Dropdown` | One of several values, with groups, notes, previews and `search`; `look`: `pill`, `field`, `card` 40 in a chat card, `bare`. `start` is an icon before the words; with `onClear` the pick can be taken back; `opensAt` says where a long list starts when nothing is picked. `focusAfterPick` names what takes the focus after a pick. Its rows are built when it opens. The phone apps draw their own list |
+| `Dropdown` | One of several values, with groups, notes and previews; `look`: `pill`, `field`, `card` 40 in a chat card, `bare`. `start` is an icon before the words; with `onClear` the pick can be taken back; `opensAt` says where a long list starts when nothing is picked. `focusAfterPick` names what takes the focus after a pick. Its rows are built when it opens. The phone apps draw their own list |
 | `TimePicker` | A time of day, one every `step` minutes from `min` to `max`; it opens near now |
 | `WeekdayPicker` | Any of the seven days |
 | `Popover` | A small card at a button, with anything in it |
+| `PickerFrame`, `usePicker` | Where every picker opens: a card at its button, a drawer on a phone and in a narrow window. `usePicker` gives the button (`PickerPill` or a row) and the frame what they need |
 | `Notice` | A message that stays where it is about: with a `title` and more to say a card, otherwise a line, all lines of one height. `tone`: `info`; `reached`, for a limit; `danger`, which a screen reader says at once. The last two have a red mark. `icon` or `isWorking` in place of the usual mark, up to two `actions`, `details` to copy, `onDismiss` for a cross |
 | `FoldingList`, `FoldingRow` | A list to pick from whose rows can open to rows of their own; `landsOn` is the row that takes the focus |
 | `SearchList`, `SearchListField`, `SearchListRows`, `SearchListRow` | A field that finds things of several kinds: the arrows move the mark, Enter picks the marked row. The caller finds the rows and holds the mark; `lateRows` are found ones that come in later, after which the marked row is brought back into view |

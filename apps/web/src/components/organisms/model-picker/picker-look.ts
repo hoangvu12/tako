@@ -1,0 +1,12 @@
+export const MENU_GUTTER = "flex size-4 shrink-0 items-center justify-center drawer:size-5 drawer:empty:hidden";
+const IN_THE_CARD = "drawer:gap-3 drawer:rounded-none drawer:bg-menu drawer:px-4 drawer:text-[16px] drawer:font-medium drawer:leading-[22px] drawer:aria-pressed:bg-menu drawer:active:bg-fill-hover";
+export const MENU_ROWS = "flex shrink-0 flex-col gap-0.5 drawer:overflow-hidden drawer:rounded-[16px]";
+export const MENU_ICON = "shrink-0 text-ink-secondary";
+export const MENU_LABEL = "flex h-6 shrink-0 items-end gap-2 px-2 pb-0.5 text-[12px] font-medium leading-4 text-ink-tertiary drawer:h-9 drawer:items-center drawer:px-4 drawer:pb-2 drawer:pt-3 drawer:text-body";
+export const MENU_LINE = "flex h-[30px] w-full min-w-0 shrink-0 items-center gap-2 px-2 text-[13px] leading-[18px] touch:h-10 drawer:h-13 drawer:gap-3 drawer:px-4 drawer:text-[16px] drawer:leading-[22px]";
+export const MENU_NOTE = "px-2 py-1 text-[12px] leading-4 text-ink-tertiary drawer:px-4 drawer:pb-2.5 drawer:text-body";
+export const MENU_ROW = "group flex h-[30px] w-full min-w-0 shrink-0 items-center gap-2 rounded-[10px] px-2 text-left text-[13px] leading-[18px] text-ink hover:bg-ink/[0.06] focus:bg-ink/[0.06] active:bg-ink/[0.08] disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent touch:h-10 drawer:h-13 " + IN_THE_CARD;
+export const MENU_STROKE = 1.75;
+export const SIMPLE_MENU_META = "min-w-0 max-w-full truncate text-[12px] leading-4 text-ink-tertiary drawer:text-body drawer:font-normal drawer:text-ink-secondary";
+export const SIMPLE_MENU_ROW = "group flex min-h-[30px] w-full min-w-0 shrink-0 items-center gap-2 rounded-[10px] px-2 py-1 text-left text-[13px] leading-[18px] text-ink hover:bg-ink/[0.06] focus:bg-ink/[0.06] active:bg-ink/[0.08] disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent touch:min-h-10 drawer:min-h-13 drawer:py-2.5 " + IN_THE_CARD;
+export const PICKED_ROW = "aria-pressed:bg-ink/[0.06]";

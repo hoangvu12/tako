@@ -26,6 +26,7 @@ interface FrameProps {
   alwaysOnFooter?: ReactNode;
   footer?: ReactNode;
   nativeAction?: { label: string; role: "done" | "confirm"; disabled: boolean; onPress: () => void };
+  fills?: boolean;
   children?: ReactNode;
 }
 
@@ -36,7 +37,7 @@ export function Dialog(props: DialogProps) {
   return phoneApp() && chrome ? <PhoneSheet {...props} /> : <FramedWindow {...props} />;
 }
 
-function PhoneSheet({ title, description, art, banner, leading, actions, alwaysOnFooter, footer, nativeAction, children, dismissible = true, onClose, role: _role, size: _size, closeOnOutsidePress: _closeOnOutsidePress, initialFocus: _initialFocus, ...hooks }: DialogProps) {
+function PhoneSheet({ title, description, art, banner, leading, actions, alwaysOnFooter, footer, nativeAction, fills, children, dismissible = true, onClose, role: _role, size: _size, closeOnOutsidePress: _closeOnOutsidePress, initialFocus: _initialFocus, ...hooks }: DialogProps) {
   const [isPresent, leave] = usePresence();
   const off = useOff();
   const [pushesOnASheet] = useState(() => sheetsUp.system);
@@ -50,7 +51,11 @@ function PhoneSheet({ title, description, art, banner, leading, actions, alwaysO
     return () => window.clearTimeout(timer);
   }, [isPresent, leave]);
 
-  const body = (
+  const body = fills ? (
+    <div {...hooks} data-presentation="sheet" className="flex min-h-0 flex-1 flex-col pb-[var(--m-kb,0px)] [--window-end:16px] [--window-page:var(--m-sheet-page)]">
+      <InDrawer value>{children}</InDrawer>
+    </div>
+  ) : (
     <div {...hooks} data-presentation="sheet" className="flex flex-col gap-3 px-4 pb-8 pt-2 [--window-end:0px] [--window-page:var(--m-sheet-page)]">
       {banner}
       {art && <div className="flex justify-center pt-2">{art}</div>}
@@ -65,22 +70,22 @@ function PhoneSheet({ title, description, art, banner, leading, actions, alwaysO
 
   if (pushesOnASheet) {
     return (
-      <SheetPush open={isPresent} onClose={close} title={plainTitle} pageId={String(hooks["data-panel-modal"] ?? "dialog")} primaryAction={action} childrenHandleOffline>
+      <SheetPush open={isPresent} onClose={close} title={plainTitle} pageId={String(hooks["data-panel-modal"] ?? "dialog")} primaryAction={action} flush={fills} childrenHandleOffline>
         {body}
       </SheetPush>
     );
   }
   return (
-    <Sheet open={isPresent} onClose={close} title={plainTitle ?? title} actions={action && [{ ...action, key: "primary", title: action.label }]} full>
+    <Sheet open={isPresent} onClose={close} title={plainTitle ?? title} actions={action && [{ ...action, key: "primary", title: action.label }]} full bodyClassName={fills ? "flex flex-col overflow-hidden" : undefined}>
       {body}
     </Sheet>
   );
 }
 
-function FramedWindow({ title, description, art, banner, leading, actions, alwaysOnFooter, footer, nativeAction: _nativeAction, children, size = "form", dismissible = true, onClose, ...rest }: DialogProps) {
+function FramedWindow({ title, description, art, banner, leading, actions, alwaysOnFooter, footer, nativeAction: _nativeAction, fills, children, size = "form", dismissible = true, onClose, ...rest }: DialogProps) {
   const hasFooter = Boolean(alwaysOnFooter || footer);
   return (
-    <Window {...rest} size={size} dismissible={dismissible} onClose={onClose} data-settings-sheet="" data-settings-look="simple">
+    <Window {...rest} size={size} dismissible={dismissible} onClose={onClose} data-settings-sheet="" data-settings-look="simple" className="drawer:[--window-stays-under:var(--caption-top)]">
       {banner}
       <header className={cn("flex shrink-0 items-start gap-2 pb-1.5 pt-4", leading ? "ps-4" : "ps-6", banner ? "pe-6" : "pe-3", "drawer:min-h-13 drawer:px-4 drawer:pb-2 drawer:pt-1.5", !art && "drawer:items-center")}>
         {leading}
@@ -91,11 +96,11 @@ function FramedWindow({ title, description, art, banner, leading, actions, alway
         {actions && <div className="flex min-h-8 shrink-0 items-center gap-1">{actions}</div>}
         <WindowClose look={banner ? "floating" : "quiet"} disabled={!dismissible} onClick={onClose} className={cn(banner && "absolute end-3 top-3")} />
       </header>
-      <div className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-6 pt-2 [--row-x:10px] [scrollbar-width:none]", "drawer:px-4 drawer:pt-0.5 drawer:[--row-x:16px]", hasFooter ? "pb-2" : "pb-4 drawer:pb-(--window-end)")}>
+      {fills ? <StaysOff>{children}</StaysOff> : <div className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-6 pt-2 [--row-x:10px] [scrollbar-width:none]", "drawer:px-4 drawer:pt-0.5 drawer:[--row-x:16px]", hasFooter ? "pb-2" : "pb-4 drawer:pb-(--window-end)")}>
         {description && <DialogDescription className={cn("m-0 mb-3 text-pretty drawer:mb-4", RUNNING_WORDS)}>{description}</DialogDescription>}
         <OffReason />
         <StaysOff>{children}</StaysOff>
-      </div>
+      </div>}
       {hasFooter && <div className={cn("flex shrink-0 items-center justify-end gap-2 px-6 pb-5 pt-3", DRAWER_ACTIONS)}>{alwaysOnFooter}<StaysOff>{footer}</StaysOff></div>}
     </Window>
   );

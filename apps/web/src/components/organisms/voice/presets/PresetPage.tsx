@@ -24,7 +24,8 @@ import {
 import { DictationHears } from "./DictationHears";
 import { changeDraft, draftOnTheWire, dropDraft, nameDraft, NEW_PRESET, rememberCallsRefused, saveDraft, startDraftFrom, useDraft, useDraftLivesWithItsPage, wasSavedJustNow, whyCallsWereRefused, type Draft } from "./draft";
 import { HearsRow, type MixOnTheWire } from "./HearsRow";
-import { ListedPartRow, ProgramTheModelsRunOn } from "./PartList";
+import { ListedPartRow } from "./ListedPartRow";
+import { ProgramTheModelsRunOn } from "./ProgramTheModelsRunOn";
 import { downloadWhatItMisses, isDownloadingFor, PROGRAM_THE_MODELS_RUN_ON, type ListedPart, type PartPick, type ThinkingThatLeft } from "./part-list";
 import { CalmUntilInUse, LiveRows, PartRow, partTitle, PartValue, type AddKey } from "./PartRow";
 import { PresetName, UnsavedHead } from "./PresetName";

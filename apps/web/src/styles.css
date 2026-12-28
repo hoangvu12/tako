@@ -21,6 +21,7 @@
   }
 }
 @custom-variant drawer (&:where([data-presentation="sheet"], [data-presentation="sheet"] *));
+@custom-variant over-keyboard (:where([data-slot="dialog-viewport"][data-keyboard], .tako-mobile[data-keyboard="open"] [data-presentation="sheet"]) &);
 /* Chrome (159) restyles the whole page for Tailwind's `group-has-*`, which ends in `*`, whenever a row or the focus changes. */
 @custom-variant group-focus-seen (:where(.group):has(:focus-visible) &);
 @custom-variant section-focus-seen (:where(.group\/section):has(:focus-visible) &);
@@ -647,17 +648,6 @@ body {
   }
   :focus { --tw-ring-color: transparent !important; --tw-inset-ring-color: transparent !important; }
   [data-stop-slider]:has(:focus-visible) { outline-color: var(--color-focus) !important; }
-}
-[data-panel-row="model"] [data-tour="model"] { --tw-inset-ring-color: color-mix(in oklab, var(--color-ink) 7%, transparent) !important; }
-[data-panel-row="model"] [data-tour="model"]:is([aria-expanded="true"], :focus-visible) {
-  --tw-inset-ring-color: transparent !important;
-  background-color: color-mix(in oklab, var(--color-ink) 6%, transparent);
-}
-@media (hover: hover) and (pointer: fine) {
-  [data-panel-row="model"] [data-tour="model"]:enabled:hover {
-    --tw-inset-ring-color: transparent !important;
-    background-color: color-mix(in oklab, var(--color-ink) 6%, transparent);
-  }
 }
 :root[data-focus-nav] :focus-visible:not(:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="image"]), textarea, select, [contenteditable="true"], [role="textbox"])),
 [data-shows-focus]:focus {
