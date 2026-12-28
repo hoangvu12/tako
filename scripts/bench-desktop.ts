@@ -666,6 +666,7 @@ async function main() {
         const { dataDir, seeded } = seedWorkspace();
         const fixture = await startFixture({ dataDir, staticDir: join(work, `renders-${name}`), fake: STREAM_ENV });
         const page = await chrome.newPage({ storage: PAST_ONBOARDING_STORAGE });
+        await page.send("Page.addScriptToEvaluateOnNewDocument", { source: "Object.defineProperty(window, 'speechSynthesis', { value: undefined })" });
         await pageLoad(page, fixture.url);
         runs[name]!.push(await moments(page, seeded, async (botIds) => {
           await Promise.all(botIds.map((botId) => runControlTako(["send", "--bot", botId, "--text", "Write the long report, please.", "--url", fixture.url])));
