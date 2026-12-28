@@ -4,7 +4,8 @@ import { automationFor, type Automation } from "@/lib/automations";
 import { friendlyError } from "@/lib/plain-error";
 import type { Routine, RoutineInput } from "@/lib/routines";
 import type { WebhookTrigger, WebhookTriggerInput } from "@/lib/webhooks";
-import { api, useStore } from "@/state/store";
+import { useRoutineSends } from "@/state/server-data/routines";
+import { useStore } from "@/state/store";
 
 export interface ShownRoutine { automation: Automation; routine?: Routine; webhook?: WebhookTrigger }
 
@@ -27,7 +28,7 @@ export interface RowSaves {
 }
 
 export function useRowSaves(): RowSaves {
-  const { dispatch } = useStore();
+  const sends = useRoutineSends();
   const [errors, setErrors] = useState<RowSaves["errors"]>({});
   const last = useRef<Promise<unknown>>(Promise.resolve());
   const fail = (row: string, error: string | undefined) => setErrors((all) => ({ ...all, [row]: error }));
@@ -41,14 +42,8 @@ export function useRowSaves(): RowSaves {
   };
   return {
     errors, fail, run,
-    routine: (row, id, change) => run(row, async () => {
-      const { routine } = await api<{ routine: Routine }>(`/api/routines/${id}`, { method: "PATCH", body: JSON.stringify(change) });
-      dispatch({ type: "routinePatched", routine });
-    }),
-    webhook: (row, id, change) => run(row, async () => {
-      const { webhook } = await api<{ webhook: WebhookTrigger }>(`/api/webhooks/${id}`, { method: "PATCH", body: JSON.stringify(change) });
-      dispatch({ type: "webhookPatched", webhook });
-    }),
+    routine: (row, id, change) => run(row, () => sends.change(id, change)),
+    webhook: (row, id, change) => run(row, () => sends.changeWebhook(id, change)),
   };
 }
 

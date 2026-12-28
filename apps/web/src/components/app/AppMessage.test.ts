@@ -11,6 +11,7 @@ import { APP_SAMPLES, MCP_APP_SAMPLES } from "../../../../../packages/shared/app
 import { botHtmlDocument, mcpAppDocument } from "../../../../../packages/shared/app-frame/document";
 import { createAppPool, type AppPool } from "./app-pool";
 import { AppMessage, forgetAppRows } from "./AppMessage";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -93,6 +94,7 @@ beforeEach(() => {
   vi.stubGlobal("IntersectionObserver", undefined);
   pool = createAppPool({ limit: 3 });
   forgetAppRows();
+  forgetAnswers();
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
@@ -103,6 +105,7 @@ afterEach(() => {
   host.remove();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
 describe("the row before its frame runs", () => {
@@ -222,6 +225,29 @@ describe("a bot's page", () => {
     expect(frame()).not.toBe(old);
     expect(frame().getAttribute("srcdoc")).toContain("Cups today");
     expect(find<HTMLElement>("[data-app-box]")!.style.height).toBe("260px");
+  });
+
+  it("shows its page at once when the chat is opened again minutes later, and asks nothing", async () => {
+    await mount(row(htmlPayload()));
+    act(() => root.unmount());
+    root = createRoot(host);
+    pool = createAppPool({ limit: 3 });
+    const asked = fetchMock.mock.calls.length;
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 120_000 });
+    await act(async () => { root.render(view(row(htmlPayload()))); });
+    expect(frame().getAttribute("srcdoc")).toContain("Cups of coffee today");
+    await settle();
+    expect(fetchMock.mock.calls.slice(asked).map(([path]) => path)).toEqual([]);
+  });
+
+  it("starts its page over once on Reload, and keeps it when the server does not answer", async () => {
+    await mount(row(htmlPayload()));
+    const before = frame();
+    fetchMock.mockImplementation(async () => { throw new TypeError("Failed to fetch"); });
+    await act(async () => button("Reload app")!.click());
+    await vi.waitFor(async () => { await settle(); expect(frame()).not.toBe(before); });
+    expect(frame().getAttribute("srcdoc")).toContain("Cups of coffee today");
+    expect(find("[data-app-strip]")!.textContent).toContain("Reconnect to use this app");
   });
 
   it("folds to its header when the View asks to be closed, and opens again", async () => {

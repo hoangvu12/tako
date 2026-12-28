@@ -6,14 +6,14 @@ import { t } from "@/lib/i18n";
 import { copyText } from "@/lib/copy-text";
 import type { Routine, RoutineRun } from "@/lib/routines";
 import { duplicateRoutineInput } from "@/lib/routine-duplicate";
-import { keptWebhookAddress, loadWebhookCredentials, removeWebhookCredential, saveWebhookCredential, webhookCredentialStore } from "@/lib/webhook-credentials";
-import type { WebhookCredential } from "@/lib/webhooks";
-import { api, openBot, openBotThread, useStore, type Bot } from "@/state/store";
+import { useRoutineSends } from "@/state/server-data/routines";
+import { openBot, openBotThread, useStore, type Bot } from "@/state/store";
 import { friendlyError } from "@/lib/plain-error";
 import { apartThread } from "../../../../../packages/shared/wire";
 
 export function useAutomationActions() {
   const { state, dispatch } = useStore();
+  const sends = useRoutineSends();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [errorFor, setErrorFor] = useState<string | null>(null);
@@ -32,13 +32,9 @@ export function useAutomationActions() {
   };
 
   const toggle = (automation: Automation) => attempt(`toggle:${automation.id}`, async () => {
-    if (automation.kind === "schedule") {
-      const response = await api(`/api/routines/${automation.id}`, { method: "PATCH", body: JSON.stringify({ enabled: !automation.enabled }) });
-      dispatch({ type: "routinePatched", routine: response.routine });
-      return;
-    }
-    const response = await api(`/api/webhooks/${automation.id}`, { method: "PATCH", body: JSON.stringify({ enabled: !automation.enabled, verificationPending: false }) });
-    dispatch({ type: "webhookPatched", webhook: response.webhook });
+    const enabled = !automation.enabled;
+    if (automation.kind === "schedule") await sends.change(automation.id, { enabled });
+    else await sends.changeWebhook(automation.id, { enabled, verificationPending: false });
   });
 
   const test = (automation: Automation) => attempt(`test:${automation.id}`, () =>
@@ -46,16 +42,13 @@ export function useAutomationActions() {
 
   const runNow = (automation: Automation) => automation.kind === "schedule" && runUnderway(automation) ? Promise.resolve() : attempt(`run:${automation.id}`, () => automation.kind === "schedule"
     ? new Promise<void>((resolve, reject) => dispatch({ type: "runRoutine", routineId: automation.id, onStarted: () => resolve(), onError: reject }))
-    : api(`/api/webhooks/${automation.id}/test`, { method: "POST", body: JSON.stringify({ event: "tako.test", message: "A test run from Automations" }) }));
+    : sends.testWebhook(automation.id));
 
   const remove = async (automation: Automation): Promise<boolean> => {
     let removed = false;
     await attempt(`delete:${automation.id}`, async () => {
-      await api(`/api/${automation.kind === "schedule" ? "routines" : "webhooks"}/${automation.id}`, { method: "DELETE" });
+      await (automation.kind === "schedule" ? sends.remove(automation.id) : sends.removeWebhook(automation.id));
       removed = true;
-      if (automation.kind === "schedule") return dispatch({ type: "routineDeleted", routineId: automation.id });
-      dispatch({ type: "webhookDeleted", webhookId: automation.id });
-      removeWebhookCredential(webhookCredentialStore(), automation.id);
     });
     return removed;
   };
@@ -63,29 +56,15 @@ export function useAutomationActions() {
   /** Makes a paused copy of a routine; resolves to the copy, or null when it could not be made. */
   const duplicate = async (routine: Routine): Promise<Routine | null> => {
     let copy: Routine | null = null;
-    await attempt(`duplicate:${routine.id}`, async () => {
-      const response = await api<{ routine: Routine }>("/api/routines", { method: "POST", body: JSON.stringify(duplicateRoutineInput(routine)) });
-      dispatch({ type: "routinePatched", routine: response.routine });
-      copy = response.routine;
-    });
+    await attempt(`duplicate:${routine.id}`, async () => { copy = await sends.add(duplicateRoutineInput(routine)); });
     return copy;
   };
 
   /** The address another app sends to, as the server keeps it: the owning bot may already have given it to an app, so
    * copying never replaces it. Only one from before addresses were kept, and not copied here before, gets a new one. */
   const copyAddress = (webhookId: string, replace = false) => attempt(`copy:${webhookId}`, async () => {
-    let credential: WebhookCredential | undefined;
-    if (!replace) {
-      credential = await keptWebhookAddress(() => api(`/api/webhooks/${webhookId}/address`), loadWebhookCredentials(webhookCredentialStore())[webhookId]);
-      if (credential) saveWebhookCredential(webhookCredentialStore(), webhookId, credential);
-    }
-    if (!credential) {
-      const response = await api(`/api/webhooks/${webhookId}/rotate`, { method: "POST" });
-      credential = response.credential as WebhookCredential;
-      dispatch({ type: "webhookPatched", webhook: response.webhook });
-      saveWebhookCredential(webhookCredentialStore(), webhookId, credential);
-    }
-    if (await copyText(credential.url) !== "copied") throw new Error(t("common.copyFailed"));
+    const { url } = (replace ? undefined : await sends.keptAddress(webhookId)) ?? await sends.newAddress(webhookId);
+    if (await copyText(url) !== "copied") throw new Error(t("common.copyFailed"));
     setCopied(webhookId);
     setTimeout(() => setCopied((current) => (current === webhookId ? null : current)), 1_800);
   });
@@ -94,11 +73,8 @@ export function useAutomationActions() {
   const copyRoutineAddress = (automation: Automation) => automation.addressId
     ? copyAddress(automation.addressId)
     : attempt(`copy:${automation.id}`, async () => {
-      const response = await api("/api/webhooks", { method: "POST", body: JSON.stringify({ name: automation.name.slice(0, 80) || "Routine", prompt: "", botId: automation.botId, routineId: automation.id }) });
-      const credential = response.credential as WebhookCredential;
-      dispatch({ type: "webhookPatched", webhook: response.webhook });
-      saveWebhookCredential(webhookCredentialStore(), response.webhook.id, credential);
-      if (await copyText(credential.url) !== "copied") throw new Error(t("common.copyFailed"));
+      const { url } = await sends.addWebhook({ name: automation.name.slice(0, 80) || "Routine", prompt: "", botId: automation.botId, routineId: automation.id });
+      if (await copyText(url) !== "copied") throw new Error(t("common.copyFailed"));
       setCopied(automation.id);
       setTimeout(() => setCopied((current) => (current === automation.id ? null : current)), 1_800);
     });

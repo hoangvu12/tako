@@ -4,7 +4,7 @@ import { openExternalLink } from "@/lib/app-links";
 import { t } from "@/lib/i18n";
 import type { Routine } from "@/lib/routines";
 import type { LocaleKey } from "@/locales";
-import { api } from "@/state/store";
+import { useEventChoices } from "@/state/server-data/routines";
 import type { RoutineAppEvent, RoutineStarts } from "../../../../../packages/shared/routines";
 import { appLogo } from "../connect-apps/logos";
 import { ServiceTile } from "../ServiceIcon";
@@ -55,16 +55,15 @@ function Starts({ starts, saves }: { starts: RoutineStarts; saves: RowSaves }) {
 }
 
 type Setting = NonNullable<RoutineAppEvent["shown"]>[number];
-interface Choice { label: string; value: unknown }
 
 function Setting({ routine, event, setting, saves }: { routine: Routine; event: RoutineAppEvent; setting: Setting; saves: RowSaves }) {
   const { label, value, field } = setting, row = `event-${field ?? label}`;
-  const [choices, setChoices] = useState<Choice[] | null>(null);
+  const [isLooking, setIsLooking] = useState(false);
+  const { value: choices, failed, askAgain } = useEventChoices(isLooking && field ? { routineId: routine.id, field, event } : null);
   if (!field) return <Row name={row} label={label}><span className="min-w-0 wrap-anywhere text-end">{value}</span></Row>;
   const look = () => {
-    if (choices) return;
-    setChoices([]);
-    api<{ choices: Choice[] }>(`/api/routines/${routine.id}/event-choices?field=${encodeURIComponent(field)}`).then((found) => setChoices(found.choices), () => setChoices(null));
+    setIsLooking(true);
+    if (failed) void askAgain();
   };
   const pick = (next: string) => {
     const choice = choices?.find((one) => one.label === next);

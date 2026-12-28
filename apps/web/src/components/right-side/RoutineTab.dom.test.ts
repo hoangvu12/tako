@@ -299,6 +299,23 @@ describe("a routine's tab", () => {
     expect(named("What to do").value).toBe(typed);
   });
 
+  it("asks once what an event's setting can be, and has the choices at once when the tab opens again", async () => {
+    const event = { app: "github", name: "pull_request", says: "When a pull request opens", input: { repo: "tako" }, shown: [{ label: "Repository", value: "tako", field: "repo" }] };
+    const asksForChoices = "GET /api/routines/r1/event-choices?field=repo";
+    answers[asksForChoices] = () => ({ choices: [{ label: "tako", value: "tako" }, { label: "docs", value: "docs" }] });
+    await open({ routines: [{ ...routine, probe: { event } } as unknown as Routine] });
+    const look = () => act(async () => named("Repository").focus());
+    const asked = () => vi.mocked(fetch).mock.calls.filter(([path]) => asksForChoices.endsWith(String(path))).length;
+    await look();
+    await settle();
+    await act(async () => update({ type: "frontTab", id: "bot" }));
+    await act(async () => update({ type: "openRoutine", routineId: "r1" }));
+    await look();
+    await press("Repository");
+    expect(named("docs")).toBeDefined();
+    expect(asked()).toBe(1);
+  });
+
   describe("what it costs", () => {
     const spent = (usd: number) => ({ ...forecast, usage: { week: { runs: 1, usd, tokens: 1 }, month: { runs: 1, usd, tokens: 1 } } });
     const asked = () => vi.mocked(fetch).mock.calls.filter(([path]) => String(path).endsWith("/forecast")).length;

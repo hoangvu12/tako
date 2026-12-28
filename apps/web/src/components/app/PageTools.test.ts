@@ -12,6 +12,7 @@ import { botHtmlDocument } from "../../../../../packages/shared/app-frame/docume
 import { POINT_LIMITS, POINTED_METHOD } from "../../../../../packages/shared/app-frame/point";
 import { createAppPool, type AppPool } from "./app-pool";
 import { AppMessage, forgetAppRows } from "./AppMessage";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { PAGE_HEIGHT } from "./PageTools";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -69,6 +70,7 @@ beforeEach(() => {
   vi.stubGlobal("IntersectionObserver", undefined);
   pool = createAppPool({ limit: 3 });
   forgetAppRows();
+  forgetAnswers();
   forgetPointedChips();
   host = document.createElement("div");
   document.body.appendChild(host);

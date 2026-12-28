@@ -4,7 +4,7 @@ import { useStore } from "@/state/store";
 import type { AppBlockedReason, AppDocument } from "../../../../../packages/shared/app";
 import { RPC_HOST_REFUSED, type JsonRpcError } from "../../../../../packages/shared/app-frame/bridge";
 import { randomUuid } from "@/lib/random-uuid";
-import { callAppRpc, postAppContext, sendAppMessage } from "./app-api";
+import { callAppRpc, postAppContext, sendAppMessage } from "@/state/server-data/app-pages";
 import { mountAppFrame } from "./app-frame-host";
 import { appHostContext, appMaxHeight, appThemeContext } from "./app-host-context";
 

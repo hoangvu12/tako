@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 import type { AppDocument, AppPayload } from "../../../../../packages/shared/app";
 import { appBlockedText } from "../../../../../packages/shared/app";
 import { APP_FRAME_LIMITS } from "../../../../../packages/shared/app-frame/bridge";
-import { AppDocumentError, fetchAppDocument, type AppFetchFailure } from "./app-api";
+import { useAppPage } from "@/state/server-data/app-pages";
 import { APP_POOL_LIMITS, useAppPoolSlot, type AppPool } from "./app-pool";
 import { AppHeader, AppInfo, AppOpenButton, AppPlaceholder, AppStrip, APP_SURFACE } from "./AppChrome";
 import { AppFrame, type AppFrameHandle, type AppFrameProblem } from "./AppFrame";
@@ -13,19 +13,11 @@ import { PAGE_HEIGHT, PageFullScreen, PageNotes, PageToolbar, usePagePoint, useP
 import { SIMPLE_BUBBLE_MAX } from "../chat-bubble";
 
 const WIDTH = SIMPLE_BUBBLE_MAX;
-const DOC_REUSE_MS = 60_000;
 
 const heights = new Map<string, number>();
-const docs = new Map<string, { doc: AppDocument; at: number }>();
 
 export function forgetAppRows(): void {
   heights.clear();
-  docs.clear();
-}
-
-function rememberDoc(key: string, doc: AppDocument) {
-  docs.set(key, { doc, at: Date.now() });
-  while (docs.size > 8) docs.delete(docs.keys().next().value!);
 }
 
 function useAutoMount(botId: string, threadId: string | undefined, messageId: string): boolean {
@@ -56,10 +48,6 @@ export function AppMessage({ botId, botName, threadId, message, pool }: {
   return <AppRow botId={botId} botName={botName} threadId={threadId} message={message} payload={payload} pool={pool} />;
 }
 
-type Loaded =
-  | { key: string; doc: AppDocument; failure?: undefined }
-  | { key: string; doc?: undefined; failure: AppFetchFailure };
-
 function AppRow({ botId, botName, threadId, message, payload, pool }: {
   botId: string;
   botName: string;
@@ -79,9 +67,8 @@ function AppRow({ botId, botName, threadId, message, payload, pool }: {
     ?? (page ? PAGE_HEIGHT.start : APP_FRAME_LIMITS.defaultHeight));
   const [infoOpen, setInfoOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-  const [reload, setReload] = useState(0);
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const [fetching, setFetching] = useState(false);
+  const [mountedPage, setMountedPage] = useState<{ key: number; doc: AppDocument } | null>(null);
+  const [reloading, setReloading] = useState(false);
   const [problem, setProblem] = useState<AppFrameProblem | null>(null);
   const frame = useRef<AppFrameHandle | null>(null);
   const wide = useRef<AppFrameHandle | null>(null);
@@ -100,46 +87,27 @@ function AppRow({ botId, botName, threadId, message, payload, pool }: {
   }, []);
   const slot = useAppPoolSlot({ key: `${threadId}:${message.id}`, target: row, auto, evict, ...(pool ? { pool } : {}) });
 
-  const wanted = slot.live && docKey ? `${docKey}:${reload}` : "";
+  const { page: newest, failure, askAgain } = useAppPage(slot.live && docKey
+    ? { threadId, messageId: message.id, source: payload.source, doc: payload.doc, ...(page && !version.latest ? { olderRev: rev } : {}) } : null);
   useEffect(() => {
-    if (!wanted) return;
-    const controller = new AbortController();
-    setFetching(true);
-    const reuse = reload === 0 ? docs.get(docKey) : undefined;
-    const fetched = reuse && Date.now() - reuse.at < DOC_REUSE_MS
-      ? Promise.resolve(reuse.doc)
-      : fetchAppDocument(threadId, message.id, controller.signal, page && !version.latest ? rev : undefined).then((doc) => { rememberDoc(docKey, doc); return doc; });
-    void fetched.then(
-      async (doc) => {
-        if (frame.current) await evict();
-        if (!controller.signal.aborted && mounted.current) {
-          setProblem(null);
-          setFetching(false);
-          setLoaded({ key: wanted, doc });
-        }
-      },
-      (error: unknown) => {
-        if (controller.signal.aborted || !mounted.current) return;
-        setFetching(false);
-        setLoaded({ key: wanted, failure: error instanceof AppDocumentError ? error.failure : { offline: true } });
-      },
-    );
-    return () => {
-      controller.abort();
-      setFetching(false);
-    };
-  }, [wanted, docKey, reload, threadId, message.id, evict, page, version.latest, rev]);
-
-  useEffect(() => {
-    if (!slot.live) setLoaded(null);
-  }, [slot.live]);
+    if (!slot.live) setMountedPage(null);
+    if (!slot.live || !newest || reloading) return;
+    let isWanted = true;
+    void (async () => {
+      if (frame.current) await evict();
+      if (!isWanted) return;
+      setProblem(null);
+      setMountedPage((last) => ({ key: (last?.key ?? 0) + 1, doc: newest }));
+    })();
+    return () => { isWanted = false; };
+  }, [slot.live, newest, reloading, evict]);
 
   const onHeight = useCallback((next: number) => {
     heights.set(`${message.id}:${rev}`, next);
     if (mounted.current) setHeight(next);
   }, [message.id, rev]);
 
-  const current = slot.live ? loaded?.doc : undefined;
+  const current = slot.live ? mountedPage?.doc : undefined;
   const point = usePagePoint({
     frame: () => (fullScreen ? wide.current : frame.current)?.iframe,
     threadId, appId: message.id, rev, title: payload.title, picked: () => setFullScreen(false),
@@ -149,8 +117,9 @@ function AppRow({ botId, botName, threadId, message, payload, pool }: {
   const reloadNow = () => {
     setProblem(null);
     setCollapsed(false);
-    setReload((count) => count + 1);
-    if (!slot.live) slot.open();
+    if (!slot.live) return slot.open();
+    setReloading(true);
+    void askAgain().finally(() => setReloading(false));
   };
 
   const { close } = slot;
@@ -172,10 +141,10 @@ function AppRow({ botId, botName, threadId, message, payload, pool }: {
     if (problem?.kind === "sign-in") return { text: t("app.strip.signIn", { server: serverName || problem.server }), action: { label: t("app.strip.signInAction"), onClick: signIn } };
     if (problem?.kind === "offline") return { text: t("app.strip.offline"), action: { label: t("app.strip.retry"), onClick: reloadNow } };
     if (problem?.kind === "blocked") return { text: problem.text || appBlockedText(problem.reason, serverName) };
-    if (loaded?.failure) {
-      return loaded.failure.offline
+    if (failure) {
+      return failure.offline
         ? { text: t("app.strip.offline"), action: { label: t("app.strip.retry"), onClick: reloadNow } }
-        : { text: loaded.failure.error };
+        : { text: failure.error };
     }
     const blocked = current?.blocked;
     if (blocked) return blocked.reason === "signed-out" ? { text: blocked.text, action: { label: t("app.strip.signInAction"), onClick: signIn } } : { text: blocked.text };
@@ -183,7 +152,7 @@ function AppRow({ botId, botName, threadId, message, payload, pool }: {
     return null;
   })();
 
-  const noPage = !docKey || Boolean(loaded?.failure && !loaded.failure.offline);
+  const noPage = !docKey || Boolean(!current && failure && !failure.offline);
   const state = collapsed ? "collapsed" : current ? "live" : noPage ? "unavailable" : slot.live ? "loading" : "idle";
   const infoId = `${uid}-info`;
 
@@ -197,7 +166,7 @@ function AppRow({ botId, botName, threadId, message, payload, pool }: {
     <div data-app-box className={cn("relative w-full", bordered && "border-t border-transparent", point.pointing && "inset-ring-2 inset-ring-accent/60")} style={{ height }}>
       {current ? (
         <AppFrame
-          key={loaded!.key}
+          key={mountedPage!.key}
           doc={current}
           botId={botId}
           threadId={threadId}
@@ -234,7 +203,7 @@ function AppRow({ botId, botName, threadId, message, payload, pool }: {
           infoOpen={infoOpen}
           onInfo={() => setInfoOpen((open) => !open)}
           onReload={docKey ? reloadNow : undefined}
-          reloading={fetching && Boolean(current)}
+          reloading={reloading && Boolean(current)}
           bordered={bordered}
         />
         {page && <PageToolbar {...tools} className={bordered ? "px-4 pb-3" : "pb-2"} />}

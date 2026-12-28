@@ -7,11 +7,11 @@ import { friendlyError } from "@/lib/plain-error";
 import { t } from "@/lib/i18n";
 import { lowerFirst, upperFirst } from "@/lib/lower-first";
 import { phoneApp } from "@/lib/store-app";
-import { isPassedOnceRoutine, type RoutinesAnswer } from "@/lib/routines";
+import { isPassedOnceRoutine } from "@/lib/routines";
 import { FollowUpPage } from "@/mobile/FollowUpPage";
 import { RoutinePage } from "@/mobile/RoutinePage";
-import { api, useStore, type Bot } from "@/state/store";
-import { ROUTINE_RUNS_WINDOW_MS } from "@/state/routine-runs";
+import { useAskForRoutines } from "@/state/server-data/routines";
+import { useStore, type Bot } from "@/state/store";
 import { useAutomationActions } from "../automations/actions";
 import { BotSwitch, buttonCls, Card, NoteRow, PanelEmpty, rowCls, RowText } from "../bot-panel/rows";
 import { MissingDevicesLine } from "../MissingDevicesLine";
@@ -130,14 +130,11 @@ function FollowUpRow({ item, color, onOpen }: { item: FollowUp; color: Bot["colo
 }
 
 function RoutinesLoadFailed({ readFollowUps }: { readFollowUps: () => Promise<void> }) {
-  const { dispatch } = useStore();
+  const { ask } = useAskForRoutines();
   const [trying, setTrying] = useState(false);
   const retry = () => {
-    const since = Date.now() - ROUTINE_RUNS_WINDOW_MS;
     setTrying(true);
-    const routines = api<RoutinesAnswer>(`/api/routines?since=${since}`)
-      .then(({ routines, runs, missingDevices }) => dispatch({ type: "routinesHydrated", routines, runs, since, missingDevices }), () => {});
-    void Promise.all([routines, readFollowUps()]).finally(() => setTrying(false));
+    void Promise.all([ask(), readFollowUps()]).finally(() => setTrying(false));
   };
   return (
     <div role="alert" data-panel-empty="routines-error" className="flex flex-col items-center gap-2.5 px-4 py-4">
