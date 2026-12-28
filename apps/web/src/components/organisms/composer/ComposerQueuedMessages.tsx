@@ -4,6 +4,7 @@ import { TextButton } from "@/components/atoms/TextButton";
 import { Clock, CornerDownRight, Pencil, Trash2 } from "@/icons";
 
 import type { SteerQueueReason } from "../../../../../../packages/shared/wire";
+import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { usePhoneLayout } from "@/lib/use-media-query";
 import { replySnippet } from "@/lib/replies";
@@ -82,7 +83,7 @@ export function QueuedComposerMessages({
 
   return (
     <div
-      className="relative z-[1] mx-3 -mb-3 max-h-36 overflow-y-auto rounded-t-2xl border-[0.5px] border-b-0 border-ink/10 bg-composer pb-3"
+      className={cn("relative z-[1] mx-3 -mb-3 overflow-y-auto rounded-t-2xl border-[0.5px] border-b-0 border-ink/10 bg-composer pb-3", hasOwnLine ? "max-h-46" : "max-h-36")}
       aria-label={count}
       aria-live="polite"
     >

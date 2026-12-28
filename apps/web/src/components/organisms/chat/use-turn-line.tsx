@@ -111,7 +111,7 @@ export function useTurnLine({ bot, messages, windowed, lastTyped, showsRows, sho
   return {
     line: shown && (!stepsSayIt || live.lastSurface) && (
       <TurnPresence
-        key={chatKey}
+        key={`${chatKey}|${locale}`}
         avatar={<WorkingMascot bot={bot} size={onPhone ? 24 : 26} />}
         className={cn(!hasSlot && isUnderBubble && SIMPLE_STACKED)}
         label={ownWords}

@@ -1,8 +1,11 @@
-.adv-turn {
+.adv-turn,
+.adv-call {
   --adv-ease: cubic-bezier(0.23, 1, 0.32, 1);
   --adv-icon: 16px;
   --adv-gap: 8px;
   --adv-indent: calc(var(--adv-icon) + var(--adv-gap));
+}
+.adv-turn {
   display: flex;
   width: min(42rem, 100%);
   min-width: 0;
