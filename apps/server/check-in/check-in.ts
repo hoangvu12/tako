@@ -24,8 +24,8 @@ export interface CheckInDeps {
   busy(botId: string, threadId: string): boolean;
   timeZone(): string;
   quiet(): QuietHours | null;
-  promptBlocks(): string[];
-  hasPromises(botId: string): boolean;
+  promptBlock(): string;
+  hasToDos(): boolean;
   news: News;
   looks: AllLookNotes;
   startTurn(botId: string, threadId: string, prompt: string, ended: (how: { ok: boolean; text: string }) => void): Promise<unknown>;
@@ -121,14 +121,14 @@ export function createCheckIn(deps: CheckInDeps) {
   async function look(bot: BotRecord, at: number, wokeBy: CheckInLook["wokeBy"], seen: RunningLook["seen"]): Promise<void> {
     const language = deps.language(mainThreadOf(bot));
     const threadId = store.createTask(bot.id, serverLine(language, "server.checkIn.title"), false, undefined, undefined, undefined, undefined, false, true)!.threadId;
-    const read: CheckInRead[] = deps.hasPromises(bot.id) ? [{ kind: "promises" }] : [];
+    const read: CheckInRead[] = deps.hasToDos() ? [{ kind: "promises" }] : [];
     save({ running: { look: { id: randomUUID(), at, botId: bot.id, wokeBy, read, costUsd: null, refused: [] }, threadId, seen } });
     looks.open(threadId, read, (notes) => {
       const running = state.running;
       if (running?.threadId === threadId) save({ running: { ...running, look: { ...running.look, ...notes } } });
     });
     const prompt = lookPrompt({
-      wokeBy, looksNewestFirst: state.looks, timeZone: deps.timeZone(), promptBlocks: deps.promptBlocks(),
+      wokeBy, looksNewestFirst: state.looks, timeZone: deps.timeZone(), promptBlock: deps.promptBlock(),
       otherBotNames: bot.readsOtherChats === false ? [] : store.bots.filter((one) => !one.hidden && one.id !== bot.id).map((one) => one.name),
     });
     const error = await new Promise<string | undefined>((resolve) => {

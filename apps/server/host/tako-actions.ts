@@ -330,7 +330,7 @@ export function createTakoActions(deps: TakoActionsDeps) {
       const changed = Array.isArray(afterTheirAnswer) && afterTheirAnswer[index]!.some((row, at) => !same(row.from, perCall[index]![at]!.from));
       return changed ? { status: 409, body: { error: CHANGED_WHILE_ASKING } } : undefined;
     };
-    const inThisChat: RequestAuth = auth.kind === "loopback" ? { ...auth, askedInThread: ctx.threadId } : auth, by = asked === "allow" ? allowedByPerson(inThisChat) : inThisChat;
+    const by = asked === "allow" ? allowedByPerson(auth) : auth;
     const outcomes = new Map<PreparedCall, SettingChange[]>(), made: PreparedCall[] = [], notes: string[] = [];
     let refused: { status: number; error: string } | undefined;
     const inOrder = finishingAfterTheirAnswerLast(calls.map((call, index) => ({ call, rows: perCall[index]!, refusal: leftAlone(index) })), ({ rows }) => rows[0]!);
@@ -361,7 +361,7 @@ export function createTakoActions(deps: TakoActionsDeps) {
         const found = [...searchActions(body.search, reader.language).map(({ action, choices }) => describeAction(action, reader, choices, ctx.mode)), ...findPlaces(body.search, reader)];
         return ctx.json(ctx.res, 200, { text: found.length ? found.join("\n") : `Nothing matches "${body.search}". Try other words, or search "places" for every place in the app.` });
       }
-      const auth = deps.actingAs();
+      const owner = deps.actingAs(), auth: RequestAuth = owner.kind === "loopback" ? { ...owner, askedInThread: ctx.threadId } : owner;
       const calls: PreparedCall[] = [];
       for (const call of "changes" in body ? body.changes : [body]) {
         const prepared = await prepare(ctx, call, auth);

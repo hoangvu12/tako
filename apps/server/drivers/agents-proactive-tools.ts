@@ -1,7 +1,8 @@
+import { TO_DO_CHARS, TO_DO_STATES, TO_DO_WAITS_FOR } from "../../../packages/shared/to-do.ts";
 import type { ToolCallContext, ToolCallResult } from "./agents-call.ts";
 import type { Json } from "./agents-client.ts";
 
-export const PROACTIVE_TOOL_NAMES: ReadonlySet<string> = new Set(["tell_me_about", "commitment"]);
+export const PROACTIVE_TOOL_NAMES: ReadonlySet<string> = new Set(["tell_me_about", "keep_track"]);
 
 export async function callProactiveTool(name: string, args: Json, context: ToolCallContext): Promise<ToolCallResult> {
   const { ok, body } = await context.client.apiResponse("/api/internal/proactive", { method: "POST", body: JSON.stringify({ tool: name, ...args }) });
@@ -23,18 +24,20 @@ export const PROACTIVE_TOOL_DEFINITIONS = [
     },
   },
   {
-    name: "commitment",
-    description: "Track an explicit promise to or from someone, in the person's words: text, who is waiting or owes it, and due when there is a date. done with the text as saved closes it. Their automations read these.",
+    name: "keep_track",
+    description: "Your to-do list for the person: what they asked for, promised or wait for, no guesses; if unclear, track finding out. Give item to change or finish what is on it, never add it twice. Tracking is no yes to act. More: tako_action to-do.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
       properties: {
-        text: { type: "string", minLength: 1, maxLength: 300 },
-        who: { type: "string", maxLength: 120, description: "\"Asha is waiting\", \"Iberia owes me\"." },
+        item: { type: "string", maxLength: 120, description: "Its id or name." },
+        name: { type: "string", minLength: 1, maxLength: TO_DO_CHARS.name, description: "\"Send Asha the deck\"." },
+        line: { type: "string", maxLength: TO_DO_CHARS.line, description: "Where it stands, in one line for them." },
+        waitsFor: { type: "string", enum: [...TO_DO_WAITS_FOR], description: "Who moves next; bot is you." },
+        state: { type: "string", enum: [...TO_DO_STATES] },
         due: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" },
-        done: { type: "boolean", description: "Closes the open commitment with this text." },
+        checkAgain: { type: "string", description: "When you look at it again: 2027-01-05 or 2027-01-05T10:00, local." },
       },
-      required: ["text"],
     },
   },
 ];

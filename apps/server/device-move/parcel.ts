@@ -8,6 +8,7 @@ import type { RoutineManager } from "../routines.ts";
 import type { Clock, SkillCurator } from "../skill-curator.ts";
 import { carriedCapSchema, type Spend } from "../spend.ts";
 import type { BotRecord, Store } from "../store.ts";
+import { keptToDoSchema, type ToDoListStore } from "../to-do/to-do-list.ts";
 import { BOT_FIELDS } from "./bot-fields.ts";
 import { exportBotLedger, mergeBotLedger } from "../tracked-task-move.ts";
 import { waitRecordSchema, type WaitManager, type WaitRecord } from "../waits.ts";
@@ -33,6 +34,7 @@ export const parcelSchema = z.object({
   skillClocks: z.record(z.string(), z.unknown()),
   memory: memoryRowsSchema,
   notices: noticesSchema,
+  toDo: z.array(keptToDoSchema),
 });
 export type Parcel = z.infer<typeof parcelSchema>;
 
@@ -40,6 +42,7 @@ export interface ParcelDeps {
   dataDir: string;
   deviceId: string;
   store: Pick<Store, "ownBot" | "patchBot">;
+  toDo: Pick<ToDoListStore, "everything" | "takeIn">;
   routines(): Pick<RoutineManager, "listRoutines"> | null;
   waits(): Pick<WaitManager, "all" | "adoptArrived" | "closeCardAsCancelled"> | null;
   heldTurns: Pick<LimitHold, "waitingOf" | "adopt">;
@@ -78,6 +81,7 @@ export function createParcels(deps: ParcelDeps) {
         skills: carriedSkills(botId),
         skillClocks: deps.skillCurator.clocksOf(botId),
         memory: memoryRowsOf(botId),
+        toDo: bot.defaultBot ? deps.toDo.everything() : [],
         notices: noticesIn((bot.tasks ?? []).map(({ threadId }) => threadId)),
       });
     },
@@ -91,6 +95,7 @@ export function createParcels(deps: ParcelDeps) {
       keepRoutineLimits(parcel.routines);
       deps.skillCurator.keepClocks(botId, parcel.skillClocks as Record<string, Clock>);
       replaceMemoryRows(botId, parcel.memory);
+      deps.toDo.takeIn(parcel.toDo);
       if (parcel.ledger && !mergeBotLedger(botId, parcel.ledger)) throw new Error("The bot's tasks could not be read.");
       deps.waits()?.adoptArrived(parcel.waits as WaitRecord[]);
       return parcel;

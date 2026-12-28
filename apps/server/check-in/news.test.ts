@@ -3,15 +3,17 @@ import { expect, it, vi } from "vite-plus/test";
 import { AppReadError } from "../app-door/door.ts";
 import { CALENDAR, GMAIL, googleReads } from "../testing/fake-google.ts";
 import { account } from "../testing/fake-app-door.ts";
+import type { ToDoItem } from "../../../packages/shared/to-do.ts";
 import { createNews, type NewsDeps } from "./news.ts";
 
 const NOW = Date.parse("2026-12-26T08:00:00Z"), HOUR = 3_600_000, SINCE = NOW - 5 * HOUR;
 const seen = { since: SINCE, unansweredSince: {}, apps: {}, wokenPromiseKeys: [] };
 
+const toDo = (id: string, name: string, due?: string): ToDoItem => ({ id, name, line: "", nextStep: "", notes: "", waitsFor: null, state: "to-do", canActNow: true, heldUpBy: [], ...(due ? { due } : {}), addedAt: 1, changedAt: 1 });
 function world(change: Partial<NewsDeps> = {}) {
   const { reads, google } = googleReads();
   const news = createNews({
-    chats: () => [], promises: () => [], today: () => "2026-12-26", reads, choices: () => ({ defaults: {}, bots: {} }),
+    chats: () => [], toDo: () => [], today: () => "2026-12-26", reads, choices: () => ({ defaults: {}, bots: {} }),
     accounts: async () => [GMAIL, CALENDAR],
     read: async ({ app, get }) => { const { status, body } = google.get(app, get!); if (status !== 200) throw new AppReadError("failed", "down"); return { body }; },
     events: () => [], eventInput: async () => ({}), runEvent: async () => { throw new Error("no such event"); }, appName: (app) => app.toUpperCase(), mailboxes: () => [],
@@ -68,7 +70,7 @@ it("keeps what came in while an app or a mailbox did not answer for the next loo
 });
 
 it("wakes once for a promise whose day has come", async () => {
-  const { news } = world({ promises: () => [{ text: "Send Asha the deck", due: "2026-12-26" }, { text: "Call Bo", due: "2026-12-27" }, { text: "Someday" }] });
+  const { news } = world({ toDo: () => [toDo("a", "Send Asha the deck", "2026-12-26"), toDo("b", "Call Bo", "2026-12-27"), { ...toDo("c", "Paid", "2026-12-20"), state: "done" }, toDo("d", "Someday")] });
   const first = await news.since("tako", seen, NOW);
   expect(first.wokeBy).toEqual([{ kind: "promise", text: "Send Asha the deck", due: "2026-12-26" }]);
   expect((await news.since("tako", first.seen, NOW + HOUR)).wokeBy).toEqual([]);

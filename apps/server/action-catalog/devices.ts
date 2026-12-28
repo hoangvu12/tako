@@ -4,6 +4,7 @@ import { ADVANCED_FEATURE_KEYS } from "../../../packages/shared/advanced-feature
 import { LOOKS_PER_DAY } from "../../../packages/shared/check-in.ts";
 import { PERMISSION_MODES } from "../../../packages/shared/permissions.ts";
 import { SYNCED_UI_PREFS } from "../../../packages/shared/synced-prefs.ts";
+import { TO_DO_CHANGE, TO_DO_INPUT } from "../to-do/to-do-fields.ts";
 import { action, modelForBots, type Action } from "./action.ts";
 
 const EVERYDAY_FEATURES = z.strictObject({
@@ -30,6 +31,12 @@ export const DEVICES: readonly Action[] = [
   action("check-in.get", "GET /api/check-in", "See whether the main bot's check-in is on, its recent looks and what they cost, and what the person said to tell them about", {}, { kind: "look" }),
   action("check-in.set", "PATCH /api/check-in", "Turn the check-in on or off (the main bot looks at what is new and writes first when something matters), or choose how often it looks", { enabled: z.boolean().optional(), looksPerDay: z.union(LOOKS_PER_DAY.map((count) => z.literal(count))).optional() }, { kind: "access-setting" }),
   action("tell-me.remove", "DELETE /api/check-in/tell-me", "Remove a line from What to tell me about (Tell me about or Never tell me about), or clear the quiet hours", { rule: z.enum(["tell", "never", "quiet"]), text: z.string().optional() }, { kind: "access-setting" }),
+  action("to-do.list", "GET /api/to-do", "See what the main bot keeps track of for the person: its to-do list, who each thing waits for and when it is due", {}, { kind: "look" }),
+  action("to-do.archive", "GET /api/to-do/archive", "See what left the to-do list: things settled a while ago, and what the person removed", {}, { kind: "look" }),
+  action("to-do.add", "POST /api/to-do", "Put something on the to-do list the main bot keeps for the person", TO_DO_INPUT, { kind: "own-memory" }),
+  action("to-do.change", "PATCH /api/to-do/:id", "Change something on the to-do list the main bot keeps", { ...TO_DO_CHANGE, state: z.enum(["to-do", "in-progress"]).optional() }, { kind: "own-memory" }),
+  action("to-do.finish", "PATCH /api/to-do/:id", "Finish something on the to-do list the main bot keeps: done, or dropped when it no longer matters", { state: z.enum(["done", "dropped"]), line: TO_DO_CHANGE.line, notes: TO_DO_CHANGE.notes }, { kind: "own-memory" }),
+  action("to-do.remove", "DELETE /api/to-do/:id", "Remove something the person doesn't care about from the to-do list the main bot keeps; it does not come back by itself", {}, { kind: "own-memory" }),
   action("device-move.status", "GET /api/device-moves/:botId", "See a bot's move to another device", {}, { kind: "look" }),
   action("bot.create-on-device", "POST /api/bots", "Create a bot on another device", { onDevice: z.string(), name: z.string(), title: z.string().optional(), description: z.string().optional(), soul: z.string().optional(), color: z.string().optional(), section: z.string().optional(), modelSelection: modelForBots.optional() }, { kind: "other-device", otherDevice: true, query: ["onDevice"], answerNeeded: true }),
   action("session.list", "GET /api/auth/sessions", "See signed-in devices", {}, { kind: "look" }),

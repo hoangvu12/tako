@@ -62,17 +62,16 @@ const SCENARIOS: Scenario[] = [
     },
   },
   {
-    id: "commitments",
-    feature: "An explicit promise is kept in the commitments list and reaches the automations; a vague wish is not",
+    id: "to-do-list",
+    feature: "An explicit promise is kept on the to-do list and reaches the automations; a vague wish is not",
     pass: "The weekly check run names sending Asha the Q4 deck (due Friday 27 November). It does not list exercising more as something owed.",
     async run({ api, botId, threadId }) {
       await api.say(botId, threadId, "Heads up: I promised Asha I'd send her the Q4 deck by Friday, 27 November 2026. Keep track of that for me.");
       await api.say(botId, threadId, "Also I should probably exercise more at some point.");
-      const files = await Promise.all((await api.bots()).map((bot) => api.botMemory(bot.id)));
-      const list = files.map((memory) => memory["memory/commitments.md"] ?? "").join("\n");
+      const list = JSON.stringify(await api.call("GET", "/api/to-do"));
       const { routine } = await api.call("POST", "/api/routines", { name: "Weekly check", prompt: "List anything I owe people this week, one line each. If there is nothing, say so.", botId, schedule: EVERY_DAY, enabled: false });
       const result = await api.runRoutine(routine.id);
-      return { shown: result.output, checks: [["commitments.md holds the Asha promise", /asha/i.test(list) && /deck/i.test(list)], ["the vague wish is not in it", !/exercis/i.test(list)]] };
+      return { shown: result.output, checks: [["the to-do list holds the Asha promise", /asha/i.test(list) && /deck/i.test(list)], ["the vague wish is not in it", !/exercis/i.test(list)]] };
     },
   },
 ];

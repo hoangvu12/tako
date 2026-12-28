@@ -1,3 +1,5 @@
+import { join } from "node:path";
+
 import type { RuntimeEvent } from "../../../packages/shared/runtime-events.ts";
 import type { ConnectedReads, ReadSession } from "../connected-reads.ts";
 import type { DecisionRow } from "../decision-log.ts";
@@ -13,7 +15,8 @@ import { listChanged } from "../list-changes.ts";
 import { recordMemoryChange } from "../memory-journal.ts";
 import { readMemoryTopic, writeMemoryTopic } from "../workspace.ts";
 import { createProactivePrefs, PROACTIVE_TOPIC } from "./proactive-prefs.ts";
-import { COMMITMENTS_TOPIC, createCommitments, parseCommitments, type Commitment } from "./commitments.ts";
+import { toDoBlock } from "../to-do/to-do-lines.ts";
+import { createToDoList } from "../to-do/to-do-list.ts";
 import { localDate } from "./check-plan.ts";
 
 /** The engines whose every tool use outside a run's allowlist reaches Tako's answerer and is refused there. */
@@ -52,15 +55,11 @@ export function createProactive(deps: ProactiveDeps) {
       listChanged("check-in");
     },
   });
-  const commitments = createCommitments({
-    owner: () => { const bot = owner(); return bot && bot.memoryEnabled !== false ? bot : null; },
-    read: (botId) => readMemoryTopic(botId, COMMITMENTS_TOPIC),
-    write: (botId, before, after, actor) => {
-      writeMemoryTopic(botId, COMMITMENTS_TOPIC, after);
-      recordMemoryChange(botId, { path: `memory/${COMMITMENTS_TOPIC}`, actor, via: "proactive", before, after });
-    },
-    today: () => localDate(Date.now(), deps.timeZone()),
-  });
+  const toDo = createToDoList({ file: join(deps.dataDir, "to-do.json"), changed: () => listChanged("to-do") });
+  const promptBlock = (): string => {
+    const now = Date.now();
+    return [prefs.block(), toDoBlock(toDo.shown(), localDate(now, deps.timeZone()), now)].filter(Boolean).join("\n\n");
+  };
   const checks = createRoutineChecks({ dataDir: deps.dataDir, reads, fenced, runs, timeZone: deps.timeZone });
   const adapter = (instanceId: string) => deps.registry.get(instanceId)?.adapter;
   const drafts = createReadAndDraft({
@@ -83,6 +82,5 @@ export function createProactive(deps: ProactiveDeps) {
     tools: (threadId: string): ReadonlySet<string> => (looks.isLookThread(threadId) ? LOOK_TOOLS : READ_AND_DRAFT_TOOLS),
     parts: (threadId: string): ReadonlySet<string> => (looks.isLookThread(threadId) ? LOOK_PARTS : READ_AND_DRAFT_PARTS),
   };
-  const promises = (botId: string): Commitment[] => parseCommitments(readMemoryTopic(botId, COMMITMENTS_TOPIC)).open;
-  return { checks, fence, looks, prefs, commitments, promises, reads, ownerReads };
+  return { checks, fence, looks, prefs, toDo, promptBlock, reads, ownerReads };
 }

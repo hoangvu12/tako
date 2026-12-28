@@ -73,6 +73,16 @@ afterAll(async () => {
 }, 60_000);
 
 describe("tako_action", () => {
+  it("leaves off the to-do list what the person removed when a bot adds it again, until the person asked for it", async () => {
+    const { id } = (await api(serverA, "POST", "/api/to-do", { name: "Newsletter offer" })).body;
+    await api(serverA, "DELETE", `/api/to-do/${id}`);
+    const [refused] = await takoBotTurn("T54-REMOVED", [{ tool: "tako_action", arguments: { action: "to-do.add", input: { name: "Newsletter offer" } }, expectError: true }]);
+    expect(refused).toContain(id);
+    expect((await api(serverA, "GET", "/api/to-do")).body.items).toEqual([]);
+    await takoBotTurn("T54-ASKED", [{ tool: "tako_action", arguments: { action: "to-do.change", input: { id, state: "to-do" } } }]);
+    expect((await api(serverA, "GET", "/api/to-do")).body.items).toMatchObject([{ id, name: "Newsletter offer" }]);
+  }, 120_000);
+
   it("is refused adding an SSH computer, which takes a secret, and told where the person does it", async () => {
     const [found, refused] = await takoBotTurn("T30-SSH", [
       { tool: "tako_action", arguments: { search: "add ssh computer" } },

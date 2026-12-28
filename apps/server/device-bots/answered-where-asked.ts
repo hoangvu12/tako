@@ -211,6 +211,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     routes: [
       "GET /api/instant-events", "PUT /api/instant-events",
       "GET /api/check-in", "PATCH /api/check-in", "POST /api/check-in/tell-me", "DELETE /api/check-in/tell-me",
+      "GET /api/to-do", "GET /api/to-do/archive", "POST /api/to-do", "PATCH /api/to-do/([\\w-]+)", "DELETE /api/to-do/([\\w-]+)",
     ],
   },
   {

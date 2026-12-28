@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 
 import { launchVerificationServer } from "../../scripts/control-tako.ts";
-import { parseCommitments } from "./host/commitments.ts";
+import type { ToDoList } from "../../packages/shared/to-do.ts";
 import { parsePrefs } from "./host/proactive-prefs.ts";
 
 let fixture: Awaited<ReturnType<typeof launchVerificationServer>>;
@@ -19,29 +19,27 @@ function remembers(botId: string, topic: string, text: string): void {
   mkdirSync(join(fixture.info.dataDir, "workspaces", botId, "memory"), { recursive: true });
   writeFileSync(memoryFile(botId, topic), text);
 }
-const promises = (botId: string) => parseCommitments(readFileSync(memoryFile(botId, "commitments.md"), "utf8"));
+const toDo = async () => (await (await send("GET", "/api/to-do")).json() as ToDoList).items;
 const wishes = (botId: string) => parsePrefs(readFileSync(memoryFile(botId, "proactive.md"), "utf8"));
 const chosen = async () => (await (await send("GET", "/api/config")).json() as { mainBotId: string | null }).mainBotId;
 
 beforeAll(async () => { fixture = await launchVerificationServer({ ...process.env }); }, 60_000);
 afterAll(async () => { await fixture?.close(); });
 
-it("makes the chosen bot the main one, with the person's promises and wishes joined to its own", async () => {
+it("makes the chosen bot the main one, with the person's to-do list kept and their wishes joined to its own", async () => {
   const planner = await made("Planner"), ledger = await made("Ledger");
   expect((await send("PUT", "/api/main-bot", { botId: planner })).status).toBe(200);
   expect(await chosen()).toBe(planner);
-  remembers(planner, "commitments.md", "## Open\n- Send the deck · due 2030-01-02 · since 2029-12-01\n- Call the bank\n");
+  for (const item of [{ name: "Send the deck", due: "2030-01-02" }, { name: "Call the bank" }]) expect((await send("POST", "/api/to-do", item)).status).toBe(200);
+  const before = await toDo();
   remembers(planner, "proactive.md", "## Tell me about\n- flight changes\n\n## Quiet hours\n- 22:00 to 07:00\n");
-  remembers(ledger, "commitments.md", "## Open\n- call the bank\n- Pay the rent\n");
   remembers(ledger, "proactive.md", "## Never tell me about\n- flight changes\n- newsletters\n\n## Quiet hours\n- 20:00 to 06:00\n");
 
   expect((await send("PUT", "/api/main-bot", { botId: ledger })).status).toBe(200);
 
-  expect(promises(ledger).open).toEqual([
-    { text: "Send the deck", due: "2030-01-02", since: "2029-12-01" }, { text: "Call the bank" }, { text: "Pay the rent" },
-  ]);
+  expect(before.map(({ name }) => name)).toEqual(["Send the deck", "Call the bank"]);
+  expect(await toDo()).toEqual(before);
   expect(wishes(ledger)).toEqual({ tell: ["flight changes"], never: ["newsletters"], quiet: { from: "22:00", to: "07:00" } });
-  expect(() => promises(planner)).toThrow(/ENOENT/);
   expect(() => wishes(planner)).toThrow(/ENOENT/);
 }, 60_000);
 

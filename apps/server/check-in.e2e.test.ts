@@ -127,6 +127,8 @@ it("with no app connected, a due promise and a line to another bot wake a look, 
     { kind: "promise", text: "Send Asha the deck", due: "2026-01-05" },
   ]);
   expect(look.read).toEqual([{ kind: "promises" }, { kind: "chat", botId: planner.id, name: "Planner" }, { kind: "memory" }]);
+  expect((await api("GET", "/api/to-do")).items).toMatchObject([{ name: "Send Asha the deck", line: "Asha is waiting", waitsFor: "person", due: "2026-01-05" }]);
+  expect(existsSync(join(notes, "commitments.md"))).toBe(false);
   expect(await threadsOfMain()).toEqual(before);
   expect(await api("GET", "/api/routines")).toMatchObject({ routines: [], runs: [] });
   expect(Object.keys(JSON.parse(readFileSync(dump, "utf8")).mcpConfig.mcpServers).sort()).toEqual(["agents", "apps", "tako"]);

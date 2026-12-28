@@ -73,7 +73,7 @@ export const BOT_TOOL_KINDS: Readonly<Record<string, ToolKind>> = {
   list_unread_notifications: "look",
   mark_notifications_read: "small-change",
   tell_me_about: "own-memory",
-  commitment: "own-memory",
+  keep_track: "own-memory",
   app_settings: "by what it calls",
   manage_tako: "look",
   tako_action: "by what it calls",

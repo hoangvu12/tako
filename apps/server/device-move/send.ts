@@ -19,6 +19,7 @@ import type { BotRecord, Store } from "../store.ts";
 import { conversationLanguage, serverLine } from "../server-lines.ts";
 import { moveAbandon, moveBegin, moveChats, moveDone, moveFiles, moveJoin, moveLive, movePart, moveRequest, nameHere, PARCEL_UPLOAD, UNANSWERED_MS } from "./link-routes.ts";
 import { chatsToCarry, pagesShown } from "./chats.ts";
+import type { ToDoListStore } from "../to-do/to-do-list.ts";
 import { stageMainBot } from "./main-bot-parcel.ts";
 import { memoryRowsOf } from "./memory-rows.ts";
 import type { Parcels } from "./parcel.ts";
@@ -42,6 +43,7 @@ export interface SendDeps extends Omit<BotMovesDeps, "now" | "store"> {
   desktopManaged: boolean;
   autoChoice(botId: string): AutoChoice | undefined;
   parcels: Pick<Parcels, "pack">;
+  toDo: Pick<ToDoListStore, "leave">;
   staysBehind(bot: BotRecord, deviceId: string, joinsMainBot?: boolean): Promise<StaysBehind[]>;
   closeFiles(botId: string): Promise<void>;
   stopUsing(botId: string): Promise<void>;
@@ -218,6 +220,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
       const record = deps.store.bot(bot);
       if (record?.movedTo?.team.id === move.to) {
         await deps.stopUsing(bot);
+        if (record.defaultBot) deps.toDo.leave();
         setFoldersAside(deps.dataDir, move.aside, [...(move.into ? foldersBesideChats(bot) : foldersOf(bot)), ...singleFilesOf(bot)]);
         if (move.into) await deps.joined(bot, { ownerDeviceId: move.to, botId: move.into }).catch((error: unknown) => { throw new Error(sentence(error)); });
         else leaveForGood(deps, record, move.to, Date.now());

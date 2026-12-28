@@ -1,4 +1,5 @@
 import type { CheckInWake } from "../../../packages/shared/check-in.ts";
+import { isOpenToDo, type ToDoItem } from "../../../packages/shared/to-do.ts";
 import type { AppEventListing, ConnectedAccount } from "../../../packages/shared/connected-apps.ts";
 import { EMAIL_SLUG } from "../../../packages/shared/email.ts";
 import { isRecord } from "../../../packages/shared/json.ts";
@@ -10,7 +11,6 @@ import type { AccountChoices } from "../connector-account-choice.ts";
 import { listMessages, type MessageSummary } from "../email/client.ts";
 import { emailAccess, type EmailBot } from "../email/host.ts";
 import type { EmailService } from "../email/service.ts";
-import type { Commitment } from "../host/commitments.ts";
 import type { BotRecord } from "../store.ts";
 import type { EventMemories, SeenNews } from "./state.ts";
 
@@ -24,7 +24,7 @@ const ASK_LIMIT_MS = 60_000;
 
 export interface NewsDeps {
   chats(): Array<{ botId: string; name: string; at: number }>;
-  promises(botId: string): Commitment[];
+  toDo(): ToDoItem[];
   today(at: number): string;
   reads: ConnectedReads;
   accounts(): Promise<ConnectedAccount[]>;
@@ -53,7 +53,7 @@ export function mailboxesOf(bot: EmailBot, { store, guard }: Pick<EmailService, 
   return store.list().map((account) => ({ address: account.address, newest: async () => (await listMessages(account, guard, { mailbox: "INBOX", limit: MAILS_PER_BOX })).messages }));
 }
 
-const promiseKey = ({ text, due }: Commitment): string => `${due} ${text}`;
+const dueKey = ({ id, due }: ToDoItem): string => `${due} ${id}`;
 
 export function createNews(deps: NewsDeps) {
   const couldNotAsk = (what: string, error: unknown): void => console.warn(`check-in: ${what} could not be asked: ${error instanceof Error ? error.message : String(error)}`);
@@ -139,8 +139,8 @@ export function createNews(deps: NewsDeps) {
     async since(botId: string, seen: SeenNews, at: number): Promise<FoundNews> {
       const chats: CheckInWake[] = deps.chats().filter((chat) => chat.at > seen.since).map((chat) => ({ kind: "chat", ...chat }));
       const today = deps.today(at);
-      const due = deps.promises(botId).filter((promise) => promise.due !== undefined && promise.due <= today);
-      const promises: CheckInWake[] = due.filter((promise) => !seen.wokenPromiseKeys.includes(promiseKey(promise))).map(({ text, due: day }) => ({ kind: "promise", text, due: day! }));
+      const due = deps.toDo().filter((item) => isOpenToDo(item) && item.due !== undefined && item.due <= today);
+      const promises: CheckInWake[] = due.filter((item) => !seen.wokenPromiseKeys.includes(dueKey(item))).map(({ name, due: day }) => ({ kind: "promise", text: name, due: day! }));
       const unansweredSince: Record<string, number> = {};
       const ask = async (source: string, newsSince: (since: number) => Promise<CheckInWake[]>): Promise<CheckInWake[]> => {
         const since = seen.unansweredSince[source] ?? seen.since;
@@ -158,7 +158,7 @@ export function createNews(deps: NewsDeps) {
       ]);
       return {
         wokeBy: [...chats, ...mails, ...meetings, ...ownMail.flat(), ...others.wakes, ...promises],
-        seen: { since: at, unansweredSince, apps: others.apps, wokenPromiseKeys: due.map(promiseKey) },
+        seen: { since: at, unansweredSince, apps: others.apps, wokenPromiseKeys: due.map(dueKey) },
       };
     },
   };

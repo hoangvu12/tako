@@ -5,8 +5,8 @@ the app and starting the server leave the list of routines as it is. A routine
 the person or a bot makes can check mail, the calendar and other routines before
 it runs, and can be held to reading and drafting.
 
-What the person said they want to hear about, their quiet hours and their
-promises (`apps/server/host/proactive-prefs.ts`, `apps/server/host/commitments.ts`)
+What the person said they want to hear about, their quiet hours and the to-do
+list kept for them (`apps/server/host/proactive-prefs.ts`, `apps/server/to-do/`)
 live with the bot `proactiveOwner` names (`apps/server/host/proactive-owner.ts`):
 the place's Tako, shown in the sidebar or not, and the main Chief only where
 there is no Tako.

@@ -14,7 +14,6 @@ import type { DecisionRow } from "../decision-log.ts";
 import { CHECK_IN_MESSAGE_PATH } from "../drivers/agents-check-in-tool.ts";
 import { EMAIL_INTERNAL_MCP_PATH } from "../email/host.ts";
 import { emailError, isEmailRead, isEmailToolName, type EmailToolResult } from "../email/tools.ts";
-import { COMMITMENTS_TOPIC } from "../host/commitments.ts";
 import type { AllLookNotes } from "./look-notes.ts";
 
 type RequestOpened = Extract<RuntimeEvent, { type: "request.opened" }>;
@@ -108,7 +107,6 @@ export function createLookFence(deps: LookFenceDeps) {
       if (whose) looks.didRead(threadId, { kind: "chat", botId: whose.id, name: whose.name });
     }
     if (path.endsWith("/memory/recall")) looks.didRead(threadId, { kind: "memory" });
-    if (path.endsWith("/read-file") && asked.get("path")?.endsWith(`memory/${COMMITMENTS_TOPIC}`)) looks.didRead(threadId, { kind: "promises" });
   }
 
   return { confines, answers, refusesRoute, refusesAppCall, claimDraft, refusesConnecting, refusedEmail, noteAnsweredRoute };

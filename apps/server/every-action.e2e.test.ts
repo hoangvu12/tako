@@ -62,6 +62,7 @@ const savedPreset = async () => ({ id: (await made("/api/voice/presets", { name:
 const doc = { docId: `d_${DEVICE}` };
 const telegram = { platform: "telegram" };
 
+const toDoItem = async (name: string): Promise<string> => (await made("/api/to-do", { name })).id;
 const jobOf = ({ bot }: World) => {
   createJobStore((id) => join(server.dataDir, "bots", id)).save(bot, { id: "start-a-game", title: "Start a game", window: "Game house", learnedAt: 1, firstTookMs: 1, requests: [], ways: [{ system: "linux", blanks: [], steps: [{ do: "open", shown: [] }], places: [] }] });
   return { jobId: "start-a-game" };
@@ -109,6 +110,8 @@ const INPUT: Readonly<Record<string, Input | ((world: World) => Input | Promise<
   "section.delete": { section: "Desk" }, "section.rename": { section: "Desk", name: "Front desk" }, "section.set-members": { section: "Desk" },
   "custom-domain.set": { domain: "https://tako.example.com" },
   "events.set-instant": { on: false }, "check-in.set": { enabled: false }, "tell-me.remove": { rule: "quiet" },
+  "to-do.add": { name: "Renew the passport" }, "to-do.change": async () => ({ id: await toDoItem("Call the bank"), line: "They open at nine" }),
+  "to-do.finish": async () => ({ id: await toDoItem("Pay the rent"), state: "done" }), "to-do.remove": async () => ({ id: await toDoItem("Buy a lamp") }),
   "computer-host.remove": { computerId: DEVICE },
   "config.set-browser-engine": { browserEngine: { idleTimeoutMinutes: 30 } },
   "config.set-browser-profiles": { browserProfiles: [], expectedBrowserProfiles: [] },

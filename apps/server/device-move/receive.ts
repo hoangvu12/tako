@@ -22,6 +22,7 @@ import { carriedComputer, moveAbandon, moveBegin, moveChats, moveDone, moveFiles
 import type { MovedOutEntries } from "./moved-out.ts";
 import { attachmentsMissing, carriedChatsSchema, chatsThatDiffer, placeChats, placeTranscriptIfWhole } from "./chats.ts";
 import { checkRoutines, joinMemory, OWN_FILES, takeInFiles, takeInRoutine, unusedFolder } from "./join-main-bot.ts";
+import type { ToDoListStore } from "../to-do/to-do-list.ts";
 import { mainBotParcelSchema } from "./main-bot-parcel.ts";
 import { parcelSchema, type Parcels } from "./parcel.ts";
 import { openSelfApi, type SelfApi, type SelfSessions } from "./self-api.ts";
@@ -41,6 +42,7 @@ export interface ReceiveDeps {
   keepAutoChoice(botId: string, choice: AutoChoice): void;
   movedOut: Pick<MovedOutEntries, "get" | "remove">;
   parcels: Pick<Parcels, "unpack" | "startWaiting" | "takeOver">;
+  toDo: Pick<ToDoListStore, "takeIn">;
   closeFiles(botId: string): Promise<void>;
   stopUsing(botId: string): Promise<void>;
   tell(botId: string, text: string): void;
@@ -335,6 +337,7 @@ export function createDeviceMoveReceiver(deps: ReceiveDeps): { start(): void } {
     await once("memory", async () => { joins!.notes = await joinMemory(into, folder, parcel.memory); });
     await once("skills", () => takeInSkills(into, parcel.skills));
     await once("known-jobs", () => createJobStore(botFolder).takeIn(into, parcel.knownJobs));
+    await once("to-do", () => deps.toDo.takeIn(parcel.toDo));
     await once("waits", () => deps.parcels.takeOver(main, parcel));
     await once("on", () => switchOn(into, parcel.on));
     const onlyInFolder = joins!.notes ?? [];

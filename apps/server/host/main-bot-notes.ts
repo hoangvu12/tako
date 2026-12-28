@@ -2,25 +2,10 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 
 import type { ProactivePrefs } from "../../../packages/shared/check-in.ts";
-import { foldForMatch } from "../memory-entries.ts";
 import { recordMemoryChange } from "../memory-journal.ts";
 import { removeMemoryFile } from "../message-db.ts";
 import { readMemoryTopic, workspaceDir, writeMemoryTopic } from "../workspace.ts";
-import { COMMITMENTS_TOPIC, parseCommitments, renderCommitments, type Commitment } from "./commitments.ts";
 import { parsePrefs, PROACTIVE_TOPIC, renderPrefs, withRule } from "./proactive-prefs.ts";
-
-function withoutDoubles(list: readonly Commitment[]): Commitment[] {
-  const seen = new Set<string>();
-  return list.filter(({ text }) => {
-    const words = foldForMatch(text);
-    return !seen.has(words) && Boolean(seen.add(words));
-  });
-}
-
-function mergedCommitments(arriving: string, there: string): string {
-  const [from, into] = [parseCommitments(arriving), parseCommitments(there)];
-  return renderCommitments({ open: withoutDoubles([...from.open, ...into.open]), done: withoutDoubles([...from.done, ...into.done]) });
-}
 
 function mergedPrefs(arriving: string, there: string): string {
   const from = parsePrefs(arriving), into = parsePrefs(there);
@@ -29,29 +14,25 @@ function mergedPrefs(arriving: string, there: string): string {
   return renderPrefs({ ...merged, quiet: from.quiet ?? into.quiet });
 }
 
-const NOTES = [{ topic: COMMITMENTS_TOPIC, merged: mergedCommitments }, { topic: PROACTIVE_TOPIC, merged: mergedPrefs }];
+const PATH = `memory/${PROACTIVE_TOPIC}`;
 
-function change(botId: string, topic: string, before: string | null, after: string | null): void {
-  recordMemoryChange(botId, { path: `memory/${topic}`, actor: "person", via: "proactive", before, after });
+function change(botId: string, before: string | null, after: string | null): void {
+  recordMemoryChange(botId, { path: PATH, actor: "person", via: "proactive", before, after });
 }
 
 export function copyMainBotNotes(fromId: string, toId: string): { removeFromOldBot(): void } {
-  const notes = NOTES.flatMap(({ topic, merged }) => {
-    const text = readMemoryTopic(fromId, topic);
-    return text === null ? [] : [{ topic, text, merged }];
-  });
-  for (const { topic, text, merged } of notes) {
-    const there = readMemoryTopic(toId, topic), after = there === null ? text : merged(text, there);
-    writeMemoryTopic(toId, topic, after);
-    change(toId, topic, there, after);
+  const text = readMemoryTopic(fromId, PROACTIVE_TOPIC);
+  if (text !== null) {
+    const there = readMemoryTopic(toId, PROACTIVE_TOPIC), after = there === null ? text : mergedPrefs(text, there);
+    writeMemoryTopic(toId, PROACTIVE_TOPIC, after);
+    change(toId, there, after);
   }
   return {
     removeFromOldBot() {
-      for (const { topic, text } of notes) {
-        rmSync(join(workspaceDir(fromId), "memory", topic), { force: true });
-        removeMemoryFile(fromId, `memory/${topic}`);
-        change(fromId, topic, text, null);
-      }
+      if (text === null) return;
+      rmSync(join(workspaceDir(fromId), PATH), { force: true });
+      removeMemoryFile(fromId, PATH);
+      change(fromId, text, null);
     },
   };
 }

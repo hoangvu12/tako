@@ -18,7 +18,7 @@ import { hasOwnSettings } from "./stays-behind.ts";
 const upload = z.string().regex(/^[\w-]{1,64}$/u);
 const row = z.record(z.string(), z.unknown());
 
-export const mainBotParcelSchema = parcelSchema.pick({ routines: true, waits: true, skills: true }).extend({
+export const mainBotParcelSchema = parcelSchema.pick({ routines: true, waits: true, skills: true, toDo: true }).extend({
   dataDir: z.string(),
   knownJobs: z.array(JOB),
   on: z.array(z.string()),
@@ -70,5 +70,5 @@ export async function stageMainBot(deps: {
     await stage(upload, createReadStream(path));
     attachments.push({ name: basename(path), upload });
   }
-  return { dataDir: deps.dataDir, on: bot.movedTo?.held ?? [], routines: packed.routines, waits: packed.waits, skills: packed.skills, knownJobs: createJobStore(botFolder).list(bot.id), automations, memory: { files: memoryFiles, journal, library }, written, attachments };
+  return { dataDir: deps.dataDir, on: bot.movedTo?.held ?? [], routines: packed.routines, waits: packed.waits, skills: packed.skills, knownJobs: createJobStore(botFolder).list(bot.id), toDo: packed.toDo, automations, memory: { files: memoryFiles, journal, library }, written, attachments };
 }

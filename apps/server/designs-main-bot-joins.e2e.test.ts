@@ -40,7 +40,7 @@ afterAll(async () => {
   else process.env.TAKO_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
 }, 60_000);
 
-it("gives the Designs and the saved jobs of a main bot that joins the one on Home to that bot, and its old chat still shows and opens them", async () => {
+it("gives the Designs, the saved jobs and the to-do list of a main bot that joins the one on Home to that bot, and its old chat still shows and opens them", async () => {
   const [home, serverA] = linked.servers as [LinkedServer, LinkedServer];
   const main = (await ownMainBot(home))!, old = (await ownMainBot(serverA))!;
   const photo = join(serverA.dataDir, "workspaces", old.id, "photo.png"), photoBytes = encodePng(30, 20, () => [255, 0, 0]);
@@ -59,12 +59,17 @@ it("gives the Designs and the saved jobs of a main bot that joins the one on Hom
   mkdirSync(jobs, { recursive: true });
   writeFileSync(join(jobs, "order-a-mug.json"), JSON.stringify(job));
 
+  const { bot: ledger } = await api(serverA, "POST", "/api/bots", { name: "Ledger" });
+  await api(serverA, "PUT", "/api/main-bot", { botId: ledger.id });
+  await api(serverA, "POST", "/api/to-do", { name: "Order more mugs" });
+
   const { confirm } = await api(home, "GET", `/api/home/plan?home=${home.id}`);
   await api(home, "PUT", "/api/home", { home: home.id, confirm });
   await expect.poll(() => ownMainBot(serverA), POLL).toBeUndefined();
 
   await expect.poll(async () => (await api(home, "GET", designsPath(main.id))).designs as DesignSummary[], POLL).toMatchObject([{ id: card.designId, name: "Shop app", picture: { file: expect.stringMatching(/-1\.png$/) } }]);
   expect((await api(home, "GET", `/api/bots/${main.id}/known-jobs`)).jobs).toMatchObject([{ id: "order-a-mug", title: "Order a mug", where: "shop.example", ways: [{ steps: [{ do: "open", address: ["https://shop.example/"] }] }] }]);
+  await expect.poll(async () => (await api(home, "GET", "/api/to-do")).items, POLL).toMatchObject([{ name: "Order more mugs" }]);
   for (const time of ["first", "second"]) expect(await api(home, "DELETE", `/api/bots/${main.id}/known-jobs/order-a-mug`), time).toEqual({ ok: true });
   expect((await api(home, "GET", `/api/bots/${main.id}/known-jobs`)).jobs).toEqual([]);
   const shown = (await cardIn(home, old.threadId))!;
@@ -75,4 +80,9 @@ it("gives the Designs and the saved jobs of a main bot that joins the one on Hom
   const image = Object.values(design.nodes).find(({ type }) => type === "image")!;
   expect(await bytesAt(home, designFilePath(main.id, String(image.src)))).toEqual(photoBytes);
   expect(await api(home, "PATCH", designPath(main.id, design.id), { name: "Corner shop" })).toMatchObject({ name: "Corner shop", revision: 2 });
-}, 180_000);
+
+  const plan = await api(home, "GET", `/api/home/plan?home=${serverA.id}`);
+  await api(home, "PUT", "/api/home", { home: serverA.id, confirm: plan.confirm });
+  await expect.poll(async () => (await ownMainBot(serverA))?.id, POLL).toBe(main.id);
+  await expect.poll(async () => (await api(serverA, "GET", "/api/to-do")).items, POLL).toMatchObject([{ name: "Order more mugs" }]);
+}, 240_000);
