@@ -13,13 +13,10 @@
     "apps/web/src/lib/allowance-notice.ts",
     "apps/web/src/lib/bot-move.ts",
     "apps/web/src/lib/first-run-import.ts",
-    "apps/web/src/lib/kept-values.ts",
     "apps/web/src/lib/limit-resets.ts",
-    "apps/web/src/lib/owner-record.ts",
     "apps/web/src/lib/sealed-send.ts",
     "apps/web/src/lib/setup-import.ts",
     "apps/web/src/lib/spend.ts",
-    "apps/web/src/lib/synced-prefs.ts",
     "apps/web/src/lib/voice-call/session.ts",
     "apps/web/src/mobile/onboarding/Success.tsx"
   ],

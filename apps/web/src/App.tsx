@@ -4,6 +4,7 @@ import { OnBotDevice } from "@/components/OnBotDevice";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ChevronLeft, Menu } from "./icons";
 import { AnimatePresence } from "motion/react";
+import { useKeptValuesAhead } from "@/state/server-data/kept-values";
 import { useOpenWaitsAhead } from "@/state/server-data/open-waits";
 import { openBot, StoreProvider, useStore } from "@/state/store";
 
@@ -26,7 +27,6 @@ import { ChatView } from "@/components/ChatView";
 import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
 import { useEdgeSwipeOpen } from "@/components/SidebarDrawer";
 import { usePhoneViewport } from "@/lib/phone-viewport";
-import { startKeptValues } from "@/lib/kept-values";
 import { ConnectAppsHost, connectAppsPageFor, openConnectApps } from "@/components/connect-apps";
 import { KeyboardShortcutsModal, preloadScreens, SettingsModal } from "@/components/desktop-screens";
 import { WorkspaceBackupRecovery } from "@/components/WorkspaceBackupRecovery";
@@ -76,11 +76,11 @@ const BotsElsewhere = lazyScreen("BotsElsewhere", async () => (await import("@/c
 function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   const { state, dispatch } = useStore();
   useEffect(() => forgetMarkedPictures, []);
-  useEffect(startKeptValues, []);
   useDesktopOutbox();
   useInboxLoader(needsYouVersion(state.bots, state.notifications));
   useWarmChatImages(state.bots);
   useOpenWaitsAhead();
+  useKeptValuesAhead();
   const { capabilities } = useDesktopCapabilities();
   const captionChrome = useCaptionChrome();
   const unreadCount = state.bots.filter((bot) => !bot.hidden && botShowsUnread(bot)).length;

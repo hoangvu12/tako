@@ -1,10 +1,9 @@
-import { useId, useState } from "react";
+import { useId } from "react";
 
 import { lastWhen } from "@/lib/automations";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { answerKept, useKeptChoices, useKeptVersions } from "@/lib/kept-values";
-import { friendlyError } from "@/lib/plain-error";
+import { useKeptAnswer, useKeptChoices, useKeptVersions } from "@/state/server-data/kept-values";
 import { rowCls, rowEndCls, RowMark } from "./ListRows";
 import { rowButtonCls } from "./ui/GrokDialog";
 
@@ -19,18 +18,7 @@ function keptWords({ from: device, at, value, ownKey }: Kept): string {
 
 function KeptRow({ label, underMark, insideRow, ...kept }: Kept & { label?: string; underMark?: boolean; insideRow?: boolean }) {
   const id = useId();
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const answer = async (use: boolean) => {
-    setBusy(true);
-    setProblem(null);
-    try {
-      await answerKept(kept.ids, use);
-    } catch (cause) {
-      setProblem(friendlyError(cause));
-      setBusy(false);
-    }
-  };
+  const { busy, problem, answer } = useKeptAnswer(kept.ids);
   return (
     <div data-kept-value="" className={cn(rowCls, "flex-wrap", insideRow && "min-h-0! px-0! pt-1! pb-0!")}>
       {underMark && <RowMark>{null}</RowMark>}

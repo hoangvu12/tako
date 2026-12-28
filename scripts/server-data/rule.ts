@@ -26,7 +26,11 @@ export const REVIEWED: Readonly<Record<string, readonly string[]>> = {
     "apps/web/src/state/transcript-cache.ts",
     "apps/web/src/state/use-selected-transcript.ts",
     "apps/web/src/lib/focus-message.ts",
+    "apps/web/src/lib/owner-record.ts",
     "apps/web/src/mobile/refresh.ts",
+  ],
+  "copies the person's saved choices between this page and the server, and every view shows the saved copy": [
+    "apps/web/src/lib/synced-prefs.ts",
   ],
   "runs before the page knows its server or its person, or keeps the phone's link to them": [
     "apps/web/src/components/WorkspaceBackupRecovery.tsx",
