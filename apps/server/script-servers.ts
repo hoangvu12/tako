@@ -6,6 +6,7 @@ import { plainToolRequest } from "./app-door/plain-tools.ts";
 import type { StepAnswer } from "./computers/code-mode/run-script.ts";
 import { jsonIn, RUN_SCRIPT_TOOL, stepAnswer, textOf, type ToolResult } from "./computers/code-mode/script-tool.ts";
 import { SAID_NO, STILL_ASKING } from "./computers/device-computers.ts";
+import { CONTROL_TOOL } from "./control/control-tool.ts";
 import { APPS_PROXY_TIMEOUT_MS } from "./harness-budget.ts";
 import { harnessMcpRequest, type HarnessMcpKind } from "./harness-mcp-request.ts";
 import { SCRIPT_RUN_HEADER, type ScriptRun } from "./script-run.ts";
@@ -19,7 +20,7 @@ const replied = z.object({ result: z.custom<ToolResult>((value) => Array.isArray
 export function serversWith(tool: string): readonly HarnessMcpKind[] {
   if ((EMAIL_TOOL_NAMES as readonly string[]).includes(tool)) return ["email"];
   if (APP_TOOLS.some(({ name }) => name === tool) || plainToolRequest(tool, {})) return ["connectors"];
-  if (tool.startsWith("agent_browser_")) return ["browser", "computer"];
+  if (tool.startsWith("agent_browser_") || tool === CONTROL_TOOL) return ["browser", "computer"];
   return tool.startsWith("desktop_") || tool === RUN_SCRIPT_TOOL ? ["computer"] : [];
 }
 

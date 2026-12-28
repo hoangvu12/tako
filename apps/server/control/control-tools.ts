@@ -1,47 +1,128 @@
 import { z } from "zod";
 
 import type { ToolResult } from "../computers/code-mode/script-tool.ts";
+import { DESKTOP_TOOLS_BESIDE_CONTROL } from "../computers/device-control/desktop-tools.ts";
 import { HARNESS_CALL_BUDGET_MS } from "../harness-budget.ts";
+import { oneAtATime } from "../one-at-a-time.ts";
 import { BROWSER_CONTROL_TOOL } from "../browser/control-step.ts";
 import { CONTROL_DEFINITION, CONTROL_INPUT, CONTROL_TOOL } from "./control-tool.ts";
-import { StepFailed } from "./screen.ts";
-import { runStepList, type Listed } from "./step-list.ts";
+import type { JobPlace, JobRequest, KnownJobs } from "./jobs/known-jobs.ts";
+import { Recorder } from "./jobs/recorder.ts";
+import { runJob, type JobRun } from "./jobs/run-job.ts";
+import { StepFailed, type Screen } from "./screen.ts";
+import { doJob, doSteps, runOnScreen, type Listed, type StepRunner } from "./step-list.ts";
+import { programScreen } from "./program.ts";
 import { websiteScreen } from "./website.ts";
+import { plainName } from "./words.ts";
 
-export interface ControlTurn { threadId: string }
+export interface ControlTurn { botId: string; threadId: string; generation: string }
 
 export interface ControlToolsDeps<Turn extends ControlTurn> {
   isOn(): boolean;
+  jobs: Pick<KnownJobs, "prepare" | "learn" | "wentThrough">;
+  request(turn: Turn): JobRequest;
+  place(turn: Turn, isWebsite: boolean): JobPlace;
+  told(turn: Turn, what: "learned" | "used", job: { id: string; title: string }): void;
+  hasBrowser(turn: Turn): boolean;
   browser(turn: Turn, name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<ToolResult>;
+  computer(turn: Turn, name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<ToolResult>;
 }
 
-const ANSWER_RESERVE_MS = 15_000, MOST_THREADS = 500;
-const STAY_BESIDE_IT: ReadonlySet<string> = new Set([
-  "agent_browser_screenshot", "agent_browser_hover", "agent_browser_upload", "agent_browser_dialog", "agent_browser_close", "restart_browser",
-  "agent_browser_tab_new", "agent_browser_tab_list", "agent_browser_tab_switch", "agent_browser_tab_close",
-]);
+const ANSWER_RESERVE_MS = 15_000, MOST_LISTS = 500;
+const AS_IT_IS = "";
+const STAY_BESIDE_IT: Readonly<Record<string, string>> = {
+  agent_browser_screenshot: AS_IT_IS, agent_browser_hover: AS_IT_IS, agent_browser_upload: AS_IT_IS, agent_browser_dialog: AS_IT_IS, agent_browser_close: AS_IT_IS, restart_browser: AS_IT_IS,
+  agent_browser_tab_new: AS_IT_IS, agent_browser_tab_list: AS_IT_IS, agent_browser_tab_switch: AS_IT_IS, agent_browser_tab_close: AS_IT_IS,
+  agent_browser_snapshot: "for the refs or selectors that hover, upload and the tools here need, and for the addresses of links",
+  agent_browser_read: "for a long page, only a part of it, or its outline",
+  agent_browser_eval: "for what no step can do or read",
+  agent_browser_click: "for another mouse button, held keys or a link in a new tab",
+  agent_browser_type: "for a field that needs its keys one by one",
+  agent_browser_select: "for choosing several options at once",
+  agent_browser_scroll: "for scrolling sideways or inside one part of the page",
+  agent_browser_wait_for_selector: "for something without a text to wait for",
+};
+const ONLY_LOOK: ReadonlySet<string> = new Set(["agent_browser_screenshot", "agent_browser_tab_list", "agent_browser_snapshot", "agent_browser_read", "agent_browser_wait_for_selector", "desktop_observe"]);
 
 const refused = (text: string): ToolResult => ({ content: [{ type: "text", text }], isError: true });
 const toolsIn = (listed: unknown) => z.object({ tools: z.array(z.looseObject({ name: z.string() })) }).parse(listed).tools;
 
+function besideControl(tool: ReturnType<typeof toolsIn>[number]) {
+  const when = STAY_BESIDE_IT[tool.name];
+  return when === undefined ? [] : [when ? { ...tool, description: `Only ${when}; otherwise use ${CONTROL_TOOL}. ${String(tool.description)}` } : tool];
+}
+
 export function createControlTools<Turn extends ControlTurn>(deps: ControlToolsDeps<Turn>) {
-  const listedIn = new Map<string, Listed>();
+  const listedIn = new Map<string, Listed>(), recorders = new Map<string, { requestId: string; recorder: Recorder }>(), otherActs = new Map<string, { requestId: string; at: number }>();
+  const inTurn = oneAtATime();
+  const keep = <Kept>(map: Map<string, Kept>, key: string, kept: Kept) => {
+    map.delete(key);
+    map.set(key, kept);
+    if (map.size > MOST_LISTS) map.delete(map.keys().next().value!);
+    return kept;
+  };
+  const recorderFor = (key: string, requestId: string): Recorder => {
+    const known = recorders.get(key);
+    return (known?.requestId === requestId ? known : keep(recorders, key, { requestId, recorder: new Recorder() })).recorder;
+  };
+
+  const surfaceOf = (turn: Turn, isWebsite: boolean) => `${turn.threadId} ${isWebsite ? "website" : "program"}`;
+  const keyOf = (turn: Turn, at: string | undefined) => `${turn.threadId} ${plainName(at ?? "")}`;
+
+  async function call(turn: Turn, { window, steps, job: use, learn }: z.output<typeof CONTROL_INPUT>, signal: AbortSignal, calledAt: number): Promise<ToolResult> {
+    const request = deps.request(turn), done = (at: string | undefined) => recorderFor(keyOf(turn, at), request.id);
+    const ready = use && deps.jobs.prepare(turn.botId, use, request, (job, name) => done(job.window).hasPressed(name, job.site), (at) => deps.place(turn, at === undefined));
+    if (ready && "refused" in ready) return refused(`The job was not started: ${ready.refused}.`);
+    const at = ready ? ready.job.window : window, key = keyOf(turn, at), recorder = done(at);
+    if (at === undefined && !deps.hasBrowser(turn)) return refused(`${CONTROL_TOOL} ran nothing: there is no browser in this conversation. Give window, the title of a program's window.`);
+    const run = <Answer>(work: (screen: Screen) => (runner: StepRunner) => Promise<Answer>) => {
+      const screen = at === undefined ? websiteScreen((tool, given) => deps.browser(turn, tool, given, signal)) : programScreen((tool, given) => deps.computer(turn, tool, given, signal), at);
+      return { screen, listed: listedIn.get(key), signal, budgetMs: calledAt + HARNESS_CALL_BUDGET_MS - ANSWER_RESERVE_MS - Date.now(), recorder, run: work(screen) };
+    };
+    const learned = (): string => {
+      const other = otherActs.get(surfaceOf(turn, at === undefined));
+      const { said, learned: job } = deps.jobs.learn(turn.botId, { recorder, ...learn!, otherActAt: other?.requestId === request.id ? other.at : 0, request, window: at, place: deps.place(turn, at === undefined) });
+      if (job) { recorders.delete(key); deps.told(turn, "learned", job); }
+      return said;
+    };
+    if (ready) {
+      const began = Date.now();
+      let through: JobRun | null = null;
+      const { result, listed } = await runOnScreen(run((screen) => doJob(async (runner) => {
+        ready.begins();
+        const ran = await runJob({ way: ready.way, fill: use!.fill, hasGoneThrough: ready.hasGoneThrough, screen, runner });
+        if (ran.stoppedAt === null) through = ran;
+        return ran;
+      })));
+      keep(listedIn, key, listed);
+      if (through) { recorders.delete(key); deps.jobs.wentThrough(turn.botId, ready, through, Date.now() - began); }
+      deps.told(turn, "used", { id: ready.job.id, title: ready.job.title });
+      return result;
+    }
+    if (!steps) return { content: [{ type: "text", text: learned() }] };
+    const { result, listed, isThrough } = await runOnScreen(run(() => doSteps(steps)));
+    keep(listedIn, key, listed);
+    if (!learn) return result;
+    const said = isThrough ? learned() : "The job was not saved, because the list did not go through. Give learn again when the job is done.";
+    return { ...result, content: [{ type: "text", text: said }, ...result.content] };
+  }
+
   return {
     takes: (name: unknown): boolean => name === CONTROL_TOOL && deps.isOn() || name === BROWSER_CONTROL_TOOL,
     browserTools: (listed: unknown): unknown =>
-      deps.isOn() ? { tools: [CONTROL_DEFINITION, ...toolsIn(listed).filter(({ name }) => STAY_BESIDE_IT.has(name))] } : listed,
+      deps.isOn() ? { tools: [CONTROL_DEFINITION, ...toolsIn(listed).flatMap(besideControl)] } : listed,
+    computerTools: (turn: Turn, listed: { tools: unknown[] }): { tools: unknown[] } =>
+      deps.isOn() ? { tools: [...(deps.hasBrowser(turn) ? [] : [CONTROL_DEFINITION]), ...DESKTOP_TOOLS_BESIDE_CONTROL] } : listed,
+    usedOther(turn: Turn, name: unknown, isWebsite: boolean): void {
+      if (deps.isOn() && !ONLY_LOOK.has(String(name))) keep(otherActs, surfaceOf(turn, isWebsite), { requestId: deps.request(turn).id, at: Date.now() });
+    },
     async call(turn: Turn, name: unknown, args: unknown, signal: AbortSignal): Promise<ToolResult> {
       if (name !== CONTROL_TOOL) return refused(`There is no tool ${String(name)}.`);
       const input = CONTROL_INPUT.safeParse(args);
       if (!input.success) return refused(`${CONTROL_TOOL} ran nothing: ${z.prettifyError(input.error)}`);
-      const screen = websiteScreen((name, given) => deps.browser(turn, name, given, signal));
-      try {
-        const { result, listed } = await runStepList({ screen, steps: input.data.steps, listed: listedIn.get(turn.threadId), signal, budgetMs: HARNESS_CALL_BUDGET_MS - ANSWER_RESERVE_MS });
-        listedIn.delete(turn.threadId);
-        listedIn.set(turn.threadId, listed);
-        if (listedIn.size > MOST_THREADS) listedIn.delete(listedIn.keys().next().value!);
-        return result;
-      } catch (error) {
+      const calledAt = Date.now();
+      try { return await inTurn(turn.generation, () => call(turn, input.data, signal, calledAt)); }
+      catch (error) {
         if (error instanceof StepFailed) return { ...refused(error.message), ...(error.endsList ? { endsScript: true as const } : {}) };
         throw error;
       }

@@ -20,11 +20,14 @@ export function websiteScreen(call: CallBrowser): Screen {
     find: (wanted, waitMs, knownQuestion) => ask("found", { do: "find", wanted, waitMs, knownQuestion }),
     shows: (text, waitMs) => ask("shows", { do: "wait", text, waitMs }),
     read: async (near) => (await ask("read", { do: "read", near })).text,
-    open: (url) => ask("acted", { do: "open", url }),
-    press: (at, answer) => ask("acted", { do: "press", at, ...answer }),
+    async open(url) {
+      if (!url) throw new StepFailed("url is missing");
+      return ask("acted", { do: "open", url });
+    },
+    press: (at, { answer }) => ask("acted", { do: "press", at, ...answer }),
     type: (at, text) => ask("acted", { do: "type", at, text }),
-    choose: (at, text, answer) => ask("acted", { do: "choose", at, text, ...answer }),
-    key: (key, answer) => ask("acted", { do: "key", key, ...answer }),
+    choose: (at, text, { answer }) => ask("acted", { do: "choose", at, text, ...answer }),
+    key: (key, { answer }) => ask("acted", { do: "key", key, ...answer }),
     scroll: (direction) => ask("acted", { do: "scroll", direction }),
     async picture() {
       const result = await call("agent_browser_screenshot", {}), image = result.content.find((part) => part.type === "image");
@@ -32,6 +35,11 @@ export function websiteScreen(call: CallBrowser): Screen {
       notes.push(textOf(result));
       return null;
     },
+    async drawnAt(at) {
+      const nameless = "number" in at ? await ask("nameless", { do: "nameless" }) : [], own = nameless.find(({ thing }) => "number" in at && thing.number === at.number);
+      return own ? { drawn: own.drawn, isOnly: nameless.filter(({ drawn }) => drawn === own.drawn).length === 1 } : null;
+    },
+    alike: async (drawn) => (await ask("nameless", { do: "nameless" })).filter((one) => one.drawn === drawn).map(({ thing }) => thing),
     takeNotes() { const taken = [...new Set(notes)]; notes = []; return taken; },
   };
 }

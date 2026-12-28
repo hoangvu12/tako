@@ -53,6 +53,7 @@ export function createComputerTools<Turn extends ComputerTurn>(deps: ComputerToo
   }
 
   return {
+    onComputer,
     list: (): { tools: unknown[] } => ({ tools: [...deps.desktopTools, RUN_SCRIPT_DEFINITION] }),
     async call(turn: Turn, name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<Pick<ToolResult, "content" | "isError">> {
       const result = await (name === RUN_SCRIPT_TOOL ? script(turn, args, signal) : onComputer(turn, name, args, signal));

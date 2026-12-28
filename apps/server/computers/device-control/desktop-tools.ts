@@ -50,13 +50,14 @@ const readable = (schema: Schema): Schema =>
 const inCommon = (one: Schema, other: Schema): Schema =>
   Object.fromEntries(Object.entries(one).filter(([key, value]) => isDeepStrictEqual(value, other[key])));
 
-function definitions(released: readonly ProgramTool[]) {
+const RELEASED = shipped.tools as unknown as readonly ProgramTool[];
+function definitions(commands: Record<DesktopTool, readonly string[]>) {
   return DESKTOP_TOOLS.map((tool) => {
     const properties: Record<string, Schema> = {};
     const offered: string[] = [];
     const lines: string[] = [];
-    for (const command of DESKTOP_COMMANDS[tool]) {
-      const program = released.find((one) => one.name === programTool(command));
+    for (const command of commands[tool]) {
+      const program = RELEASED.find((one) => one.name === programTool(command));
       if (!program) continue;
       const taken = Object.entries(program.inputSchema.properties).filter(([name]) => !SAVES_A_FILE.includes(name));
       for (const [name, schema] of taken) properties[name] = properties[name] ? inCommon(properties[name], readable(schema)) : readable(schema);
@@ -76,7 +77,15 @@ function definitions(released: readonly ProgramTool[]) {
 }
 
 /** What a bot is told of its two tools: agent-desktop 1.4.1 itself lists one tool per command. */
-export const DESKTOP_TOOL_DEFINITIONS = definitions(shipped.tools as unknown as ProgramTool[]);
+export const DESKTOP_TOOL_DEFINITIONS = definitions(DESKTOP_COMMANDS);
+const BESIDE_CONTROL: Record<DesktopTool, string> = { desktop_observe: "for what the answers of control do not show", desktop_act: "for what control has no step for" };
+export const DESKTOP_TOOLS_BESIDE_CONTROL = definitions({
+  desktop_observe: ["snapshot", "screenshot", "wait", "list-windows", "list-apps", "list-displays", "list-surfaces", "list-notifications", "clipboard-get", "status", "skills get"],
+  desktop_act: [
+    "double-click", "triple-click", "right-click", "type", "expand", "collapse", "scroll", "scroll-to", "press", "hover", "drag", "mouse-move", "mouse-click", "mouse-wheel", "launch", "close-app", "focus-window", "resize-window", "move-window", "minimize", "maximize", "restore",
+    "open-system-surface", "dismiss-notification", "dismiss-all-notifications", "notification-action", "clipboard-set", "clipboard-clear",
+  ],
+}).map((tool) => ({ ...tool, description: `Only ${BESIDE_CONTROL[tool.name]}. ${tool.description}` }));
 
 /** Security: an allow list. Everything else the program can do (batch, sessions, sandboxes, traces, saving to a file while
  * only observing) is refused here. */

@@ -176,13 +176,13 @@ export function surfacePrompt(
   opts: { note?: string; canSelect?: boolean; botOpened?: boolean;
     deviceName?: string;
     /** A Browser tab beside the chat shows this host's built-in browser: the desktop app on this computer, never a server's or a cloud's. */
-    browserInComputerTab?: boolean } = {},
+    browserInComputerTab?: boolean; hasControl?: boolean } = {},
 ): string {
   const { computer, browser } = mounted;
   const where = computer && (computer === "local" && opts.deviceName ? opts.deviceName : surfaceLabel(computer));
   let text = "";
   if (where && browser) {
-    text = ` Everything you do on screen happens on ${where}: web pages through agent_browser_*, ${computer === "local" ? "in a tab of your own in the browser the person has open there" : "in its own Chromium"}, everything else through desktop_observe and desktop_act.`;
+    text = ` Everything you do on screen happens on ${where}: web pages through ${opts.hasControl ? "control without window" : "agent_browser_*"}, ${computer === "local" ? "in a tab of your own in the browser the person has open there" : "in its own Chromium"}, everything else through ${opts.hasControl ? "control with window" : "desktop_observe and desktop_act"}.`;
   } else if (where) {
     text = ` Everything you do on screen happens on ${where}, web pages included, through its own browser.`;
   } else if (browser) {

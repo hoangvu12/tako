@@ -155,7 +155,7 @@ const PHRASES: ReadonlyArray<readonly [RegExp, string]> = [
   [/^(web_?search|websearch)$/, "searching the web"],
   [/^(web_?fetch|fetch)$/, "reading a page"],
   [/^(screenshot|desktop_observe)$/, "looking at the screen"],
-  [/^(click|type_text|press_key|scroll|computer_batch|desktop_act|run_script)$/, "using the computer"],
+  [/^(click|type_text|press_key|scroll|computer_batch|desktop_act|run_script|control)$/, "using the computer"],
   [/^open_url$/, "opening a page"],
   [/^list_bots$/, "checking who's around"],
   [/^trigger$/, "working on an automation"],

@@ -40,7 +40,7 @@ afterAll(async () => {
   else process.env.TAKO_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
 }, 60_000);
 
-it("gives the Designs of a main bot that joins the one on Home to that bot, and its old chat still shows and opens them", async () => {
+it("gives the Designs and the saved jobs of a main bot that joins the one on Home to that bot, and its old chat still shows and opens them", async () => {
   const [home, serverA] = linked.servers as [LinkedServer, LinkedServer];
   const main = (await ownMainBot(home))!, old = (await ownMainBot(serverA))!;
   const photo = join(serverA.dataDir, "workspaces", old.id, "photo.png"), photoBytes = encodePng(30, 20, () => [255, 0, 0]);
@@ -54,11 +54,17 @@ it("gives the Designs of a main bot that joins the one on Home to that bot, and 
   const card = (await cardIn(serverA, old.threadId))!;
   const picture = await bytesAt(serverA, designPicturePath(old.id, card.picture!.file));
 
+  const job = { id: "order-a-mug", title: "Order a mug", site: "shop.example", ways: [{ system: "website", blanks: [], steps: [{ do: "open", url: "https://shop.example/", shown: [] }], places: [] }], learnedAt: 1, firstTookMs: 1, requests: [] };
+  const jobs = join(serverA.dataDir, "bots", old.id, "jobs");
+  mkdirSync(jobs, { recursive: true });
+  writeFileSync(join(jobs, "order-a-mug.json"), JSON.stringify(job));
+
   const { confirm } = await api(home, "GET", `/api/home/plan?home=${home.id}`);
   await api(home, "PUT", "/api/home", { home: home.id, confirm });
   await expect.poll(() => ownMainBot(serverA), POLL).toBeUndefined();
 
   await expect.poll(async () => (await api(home, "GET", designsPath(main.id))).designs as DesignSummary[], POLL).toMatchObject([{ id: card.designId, name: "Shop app", picture: { file: expect.stringMatching(/-1\.png$/) } }]);
+  expect((await api(home, "GET", `/api/bots/${main.id}/known-jobs`)).jobs).toMatchObject([{ id: "order-a-mug", title: "Order a mug", where: "shop.example" }]);
   const shown = (await cardIn(home, old.threadId))!;
   expect(shown).toEqual({ ...card, botId: main.id });
   expect(await bytesAt(home, designPicturePath(shown.botId, shown.picture!.file))).toEqual(picture);

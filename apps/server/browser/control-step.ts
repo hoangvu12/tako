@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { agentBrowserArguments } from "./agent-browser-args.ts";
 import { useOfRole, type Control } from "./page-control.ts";
-import { FOUND, SCENE, THING, type AskPage, type Scene, type Thing } from "./page-things.ts";
+import { FOUND, NAMELESS, SCENE, THING, type AskPage, type Scene, type Thing } from "./page-things.ts";
 import type { PageAfter, PageBefore } from "./page-watch.ts";
 import { LAST_STEP_DID_NOTHING, NOT_KNOWN, type StepOutcome } from "./step-answer.ts";
 
@@ -19,6 +19,7 @@ const PLACE = z.object({ x: z.number(), y: z.number() });
 const DIALOG = { dialog: z.literal("accept").optional(), promptText: TEXT.optional() };
 const STEP = z.discriminatedUnion("do", [
   z.object({ do: z.literal("scene") }),
+  z.object({ do: z.literal("nameless") }),
   z.object({ do: z.literal("find"), wanted: WANTED, waitMs: WAIT, knownQuestion: TEXT.nullable() }),
   z.object({ do: z.literal("wait"), text: TEXT, waitMs: WAIT }),
   z.object({ do: z.literal("read"), near: TEXT.optional() }),
@@ -34,7 +35,7 @@ export const isThing = (at: Thing | z.output<typeof PLACE>): at is Thing => "num
 
 const ACTED = z.object({ isKnown: z.boolean(), said: TEXT.optional(), now: TEXT.optional() });
 const ANSWER = z.object({
-  scene: SCENE, found: z.object({ found: FOUND, question: TEXT.nullable(), isBusy: z.boolean() }), shows: z.object({ shows: z.boolean(), isBusy: z.boolean() }), read: z.object({ text: TEXT.nullable() }), acted: ACTED,
+  scene: SCENE, found: z.object({ found: FOUND, question: TEXT.nullable(), isBusy: z.boolean() }), shows: z.object({ shows: z.boolean(), isBusy: z.boolean() }), read: z.object({ text: TEXT.nullable() }), nameless: NAMELESS, acted: ACTED,
 }).partial();
 export type Acted = z.infer<typeof ACTED>;
 export type ControlAnswer = z.infer<typeof ANSWER>;
@@ -64,7 +65,7 @@ export function knownCall(name: string, args: Record<string, unknown>): ToolCall
   return step ? callOfStep(step) : { name, args };
 }
 
-export const looksOnly = (args: Record<string, unknown>): boolean => ["scene", "find", "wait", "read"].includes(String(args.do));
+export const looksOnly = (args: Record<string, unknown>): boolean => ["scene", "nameless", "find", "wait", "read"].includes(String(args.do));
 
 const MARK = "tako-control";
 export function controlAnswer(result: { content?: Array<{ type: string; text?: string }> }): { answer: ControlAnswer | null; notes: string[] } {
@@ -180,6 +181,7 @@ async function run(step: z.output<typeof STEP>, browser: ControlBrowser): Promis
   const { name: tool, args } = callOfStep(step);
   switch (step.do) {
     case "scene": return { scene: await browser.page("scene") };
+    case "nameless": return { nameless: await browser.page("nameless") };
     case "find": {
       const look = async () => ({ found: await browser.page("find", step.wanted), question: await browser.page("question") });
       const seen = await until(look, ({ found, question }) => enough(found) || isNewQuestion(question, step.knownQuestion), step.waitMs, browser);

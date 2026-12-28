@@ -16,6 +16,9 @@ const theirs = ({ name, platform, self }: DeviceInUse) =>
 const HOW_TO_WORK =
   " Read the guide of desktop_observe once in a conversation before you start. Take single calls while you still find out what is on the screen; steps you already know, the same steps for many rows or files, and waiting for something go in one run_script. An OK only says that the action was sent: one app answered OK to Save five times and no file was there. Look at the result itself (the file, the value, the sent message) before you say it is done.";
 
-export function computerPage(kind: ComputerPromptKind, device: DeviceInUse = GONE): string {
-  return (kind === "local" ? theirs(device) : VPS) + HOW_TO_WORK;
+const HOW_TO_WORK_WITH_CONTROL =
+  " Work its programs with the control tool: window is the title of the program's window or the program's name, and steps the whole list of steps you can foresee, over several windows of that program too. Give single steps only while you still find out what is on the screen. desktop_observe and desktop_act are for what control has no step for, such as a right click, dragging, the clipboard or a window's size. \"done\" says that the window changed: look at the result itself (the file, the value, the sent message) before you say it is done.";
+
+export function computerPage(kind: ComputerPromptKind, device: DeviceInUse = GONE, hasControl = false): string {
+  return (kind === "local" ? theirs(device) : VPS) + (hasControl ? HOW_TO_WORK_WITH_CONTROL : HOW_TO_WORK);
 }

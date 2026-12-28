@@ -31,7 +31,7 @@ export function userProfileSystemPrompt(profile?: { aboutMe?: string }): string 
 /** Sections that change between turns of one conversation. A driver keys its per-thread CLI process on the rest;
  * otherwise every change relaunches it and the provider re-uploads the conversation at the cache-write rate. */
 const VOLATILE_SECTIONS = new Set(["mentions",
-  "plan", "assignment", "routine-execution", "skill-instructions", "skill-changes", "playbooks", "device-place", "files", "sandbox", "own-files", "just-do-it", "automation-reply", "memory-changes"]);
+  "plan", "assignment", "routine-execution", "skill-instructions", "skill-changes", "known-jobs", "playbooks", "device-place", "files", "sandbox", "own-files", "just-do-it", "automation-reply", "memory-changes"]);
 
 /** One standing rule for a bridged turn, so every tool name the prompt, a description or a result gives
  * stays reachable. It names no tools, so it is the same for every turn, and it holds only if the bridge
@@ -151,8 +151,8 @@ export function savedSecretsPrompt(labels: readonly string[], logins: ReadonlyAr
   return ` Saved in the person's Vault for you: ${shown.join(", ")}${more}. Use one in a command, typed text or an mcp_server field through use_secret (field for a login): it gives a placeholder, never the value; run a command holding one as ${SECRET_RUN_COMMAND} <command>. If a service refuses it, call request_credential with failed: its error.`;
 }
 
-export function computerPrompt(kind: ComputerPromptKind | null, device?: Parameters<typeof computerPage>[1]): string {
-  return kind ? computerPage(kind, device) + SIGN_IN_PROMPT : "";
+export function computerPrompt(kind: ComputerPromptKind | null, device?: Parameters<typeof computerPage>[1], hasControl = false): string {
+  return kind ? computerPage(kind, device, hasControl) + SIGN_IN_PROMPT : "";
 }
 
 export const APPS_PROMPT =

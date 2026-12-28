@@ -3,6 +3,8 @@ import { join } from "node:path";
 import { z } from "zod";
 
 import { takeInSkills } from "../app-skills/own-skills.ts";
+import { botFolder } from "../bot-folder.ts";
+import { createJobStore } from "../control/jobs/job-store.ts";
 import { BotDocuments } from "../bot-documents.ts";
 import { switchRoutineOn } from "../bot-moves.ts";
 import type { AutoChoice } from "../computers/auto-computer.ts";
@@ -332,6 +334,7 @@ export function createDeviceMoveReceiver(deps: ReceiveDeps): { start(): void } {
     for (const automation of parcel.automations) await once(`routine:${automation.id}`, () => takeInRoutine(api(bot), { bot, into, folder, parcel }, automation));
     await once("memory", async () => { joins!.notes = await joinMemory(into, folder, parcel.memory); });
     await once("skills", () => takeInSkills(into, parcel.skills));
+    await once("known-jobs", () => createJobStore(botFolder).takeIn(into, parcel.knownJobs));
     await once("waits", () => deps.parcels.takeOver(main, parcel));
     await once("on", () => switchOn(into, parcel.on));
     const onlyInFolder = joins!.notes ?? [];

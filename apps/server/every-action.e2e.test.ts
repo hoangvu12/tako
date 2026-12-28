@@ -9,6 +9,7 @@ import type { Action } from "./action-catalog/action.ts";
 import { requiredFields, routeCall } from "./action-catalog/call.ts";
 import { ACTION_CATALOG } from "./action-catalog/index.ts";
 import { AGENT_BROWSER_VERSION } from "./browser-engine-release.ts";
+import { createJobStore } from "./control/jobs/job-store.ts";
 import { skillMd } from "./testing/app-skills.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { launchRestartableServer, type RestartableServer } from "./testing/restartable-server.ts";
@@ -61,6 +62,10 @@ const savedPreset = async () => ({ id: (await made("/api/voice/presets", { name:
 const doc = { docId: `d_${DEVICE}` };
 const telegram = { platform: "telegram" };
 
+const jobOf = ({ bot }: World) => {
+  createJobStore((id) => join(server.dataDir, "bots", id)).save(bot, { id: "start-a-game", title: "Start a game", window: "Game house", learnedAt: 1, firstTookMs: 1, requests: [], ways: [{ system: "linux", blanks: [], steps: [{ do: "open", shown: [] }], places: [] }] });
+  return { jobId: "start-a-game" };
+};
 const INPUT: Readonly<Record<string, Input | ((world: World) => Input | Promise<Input>)>> = {
   "bot.set-model": ({ model }) => ({ modelSelection: model }), "thread.set-model": ({ model }) => ({ modelSelection: model }),
   "bot.set-cloud-backend": { cloudBackend: "vps" }, "bot.set-helper-model": { helperModel: true }, "bot.set-reply-style": { replyStyle: "default" },
@@ -74,6 +79,7 @@ const INPUT: Readonly<Record<string, Input | ((world: World) => Input | Promise<
     const { rows, revision } = await read(`/api/bots/${bot}/history`);
     return { id: rows.find((row: { field: string }) => row.field === "soul").id, expectedRevision: revision };
   },
+  "known-job.get": jobOf, "known-job.delete": jobOf,
   "skill.changes": async (world) => ({ name: await skillOf(world) }),
   "skill.edit-file": async (world) => ({ name: await skillOf(world), file: "SKILL.md", text: skillMd("sample", "Does more.") }),
   "skill.roll-back": async (world) => {

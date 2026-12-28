@@ -5,7 +5,7 @@ import type { BlockMedia, ReadFile, Uncopied } from "./block-media.ts";
 import { NotCopied } from "./block-media.ts";
 import { runBlock, type NodeOrWholeDesign } from "./block.ts";
 import type { DesignCards } from "./cards.ts";
-import { oneAtATimePerDesign } from "./in-turn.ts";
+import { oneAtATime } from "../one-at-a-time.ts";
 import type { KeptFiles } from "./kept-files.ts";
 import { newDesignId, summaryOf, type DesignStore } from "./store.ts";
 
@@ -46,7 +46,7 @@ const refused = (status: Refused["status"], error: string): Refused => ({ ok: fa
 const tidied = (name: string) => name.replace(/\s+/g, " ").trim();
 
 export function createDesignWriter({ store, cards, files, media, broadcast }: DesignWriterDeps) {
-  const inTurn = oneAtATimePerDesign();
+  const inTurn = oneAtATime();
 
   async function run(call: DrawCall, copies: Record<string, string>, seed: number, id: string, design: Uint8Array, name?: string): Promise<DrawResult | { uncopied: Uncopied }> {
     const { botId, threadId } = call;

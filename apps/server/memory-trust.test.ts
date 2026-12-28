@@ -57,7 +57,7 @@ describe("whether a turn read outside content", () => {
   });
 
   it("counts what a bot read in the apps of a computer, under any engine's spelling", () => {
-    for (const name of ["desktop_observe", "run_script", "mcp__computer__desktop_observe", "computer.run_script"]) {
+    for (const name of ["desktop_observe", "run_script", "control", "mcp__computer__desktop_observe", "computer.run_script"]) {
       expect(readOutsideContent([ask, { role: "bot", kind: "activity", tool: { name } }]), name).toBe(true);
     }
   });

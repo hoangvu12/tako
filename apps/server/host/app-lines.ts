@@ -100,6 +100,9 @@ export function createAppLines({ store, language, notify }: AppLinesDeps) {
       if (line.kind === "paused") say(threadId, "recovery", translatedLine({ kind: "batch", done: line.done, total: line.total, until: line.until },
         language(threadId), "server.batch.paused", { progress: line.progress, minutes: line.minutes }));
     },
+    knownJob: (threadId: string, state: "learned" | "used", { id, title }: { id: string; title: string }) => {
+      store.appendMessage(threadId, row({ name: `notice: ${serverLine(undefined, state === "learned" ? "server.knownJob.learned" : "server.knownJob.used", { title })}`, ok: true }, { event: { kind: "known-job", state, job: id, name: title } }));
+    },
     reconnected: (threadId: string) => { store.appendMessage(threadId, row({ name: `recovery: ${serverLine(undefined, "server.reconnect.carryOn")}`, ok: true }, { event: { kind: "ai", state: "reconnected" } })); },
 
     carriedOn(threadId: string, rows: readonly CarriedOnRow[]) {

@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { mkdirSync, mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,7 +13,9 @@ import { openGate, type EgressGate } from "../../apps/server/browser/egress/gate
 import { refusalFor } from "../../apps/server/browser/egress/policy.ts";
 import type { ToolResult } from "../../apps/server/computers/code-mode/script-tool.ts";
 import { CONTROL_TOOL, type Step } from "../../apps/server/control/control-tool.ts";
-import { createControlTools } from "../../apps/server/control/control-tools.ts";
+import { createControlTools, type ControlTurn } from "../../apps/server/control/control-tools.ts";
+import { createJobStore } from "../../apps/server/control/jobs/job-store.ts";
+import { createKnownJobs } from "../../apps/server/control/jobs/known-jobs.ts";
 import { removeTempDir } from "../../apps/server/testing/cleanup.ts";
 import { UI_TOOLS_DIR } from "./control-tako-ui.ts";
 import { realBrowser } from "./real-browser.ts";
@@ -42,6 +44,7 @@ const PAGES: Record<string, string> = {
   "/secret": `<label>Password <input type=password></label>`,
   "/reused": `<ul id=list></ul><script>let names=['Ada','Bob','Cleo'];list.innerHTML=names.map(()=>'<li><span></span> <button>Remove</button>').join('');const draw=()=>[...list.children].forEach((row,at)=>{row.hidden=!names[at];row.firstChild.textContent=names[at]||'';row.lastChild.onclick=()=>{tell(names[at]);names.splice(at,1);draw()}});draw()</script>`,
   "/grabbed": `<button onpointerdown="tell('sent');cover.hidden=false;setTimeout(()=>cover.hidden=true,150)">Send money</button><div id=cover hidden style="position:fixed;inset:0;background:#fff">Sending</div>`,
+  "/extras": `<select id=toppings multiple onchange="tell([...this.selectedOptions].map((one)=>one.text).join())"><option>Olives<option>Ham<option>Basil</select><p id=row oncontextmenu="event.preventDefault();tell('menu')">Pizza</p><button onclick="out.textContent='Order placed'">Order</button><p id=out></p><div id=long></div><script>long.innerHTML=[...Array(500)].map((_,at)=>'<p>Line '+(at+1)+' of the long text</p>').join('')</script>`,
   "/unnamed": `<div onclick="tell('paid')" style="position:absolute;left:0;top:0;width:300px;height:200px">Pay</div>`,
   "/nested": `<div role=button aria-label="Open Ada" style="width:300px;padding:20px;text-align:center" onclick="tell('open')"><button onclick="event.stopPropagation();tell('delete')">Delete</button></div>`,
   "/behind": `<button onclick="ask.showModal()">Save</button><button onclick="tell('went on')">Continue</button><dialog id=ask><p>This deletes 12 older versions.</p><button onclick="tell('deleted')">Continue</button></dialog>`,
@@ -56,6 +59,25 @@ const PAGES: Record<string, string> = {
   "/upload": `<label><span role=button onclick="tell('asked')">Upload</span><input type=file hidden onclick="tell('went on');event.preventDefault()"></label>`,
   "/many": `<ul id=list></ul><script>list.innerHTML=[...Array(5000)].map((_,at)=>'<li>Mail '+(at+1)+' <button onclick="tell(this.parentElement.firstChild.data.trim())">Delete</button>').join('')</script>`,
   "/dead": `<button>Nothing</button>`,
+  "/house": `<div style="display:flex;gap:40px"><h1>Games</h1><span id=tools style="display:flex;gap:40px"></span><p id=who></p></div><div id=main></div><script>
+    const show=(html)=>{main.innerHTML=html},add=(name,run,to=main)=>{const one=document.createElement('button');one.innerHTML=name;one.onclick=run;to.append(one)};
+    let account=change==='signed-in'?'Marlin 2':'Kestrel';const accounts=['Kestrel','Marlin','Marlin 2','Osprey'],games=['Comet Run','Star Harbor','Star Harbor Demo'];
+    const me=()=>{who.textContent='Signed in as '+account},library=()=>{show('<h2>Library</h2>');for(const game of games)add(game,()=>page(game))};
+    const page=(game)=>{show('<h2>'+game+'</h2><p>'+(1000+Math.floor(Math.random()*999))+' play now</p>');add(change==='start'?'Start':'Play',()=>{tell(game+' as '+account);show('<p>Now playing '+game+'</p>')});
+      if(change==='question')main.insertAdjacentHTML('beforeend','<dialog id=ask><p>Share this with friends?</p><button onclick="ask.close()">Keep it private</button></dialog>'),setTimeout(()=>ask.showModal(),60)};
+    const pick=()=>{show('<h2>Choose an account</h2>');for(const one of accounts)add(one,()=>change==='locked'?show('<h2>'+one+' is signed out</h2><label>Password <input type=password></label>'):(account=one,me(),library()))};
+    const face=()=>{show('');add('Switch account',pick);add('Friends',()=>tell('friends'))},gear=()=>{show('');add('Clear everything',()=>tell('cleared'))};
+    const icons=[['<svg width=20 height=20><circle cx=10 cy=10 r=8 /></svg>',face],['<svg width=20 height=20><path d="M2 2h16v16z"/></svg>',gear]];if(change==='swap')icons.reverse();if(change==='order'){accounts.reverse();games.reverse()}
+    for(const [icon,run] of icons)add(icon,run,tools);me();library();if(change==='banner')main.insertAdjacentHTML('afterbegin','<p>Give to the fund today</p>')</script>`,
+  "/people": `<ul id=list></ul><script>for(const name of (change||"Ada,Bob").split(",")){const row=document.createElement("li");row.innerHTML="<span>"+name+"</span> <button><svg width=20 height=20><path d='M2 2l16 16'/></svg></button>";row.lastChild.onclick=()=>{tell(name);row.remove()};list.append(row)}</script>`,
+  "/news": `<button onclick="tell('subscribed');out.textContent='You are on the list'">Subscribe</button><p id=out></p>`,
+  "/blind": `<div id=main></div><button onclick="tell('ordered '+item);out.textContent='Order placed'">Order</button><p id=out></p><script>let item='';for(const one of ['Mug','Plate']){const b=document.createElement('button');b.textContent=one;b.onclick=()=>{item=one;out.textContent='Chosen'};main.append(b)}</script>`,
+  "/gift": `<label><input type=checkbox id=gift> Gift wrap</label><button onclick="tell(gift.checked?'wrapped':'bare');out.textContent='Order placed'">Order</button><p id=out></p><script>gift.checked=change==='ticked'</script>`,
+  "/draft": `<button onclick="q.textContent=change||'Save the draft?';ask.showModal()">Save</button><p id=out></p><dialog id=ask><p id=q></p><button onclick="tell('yes');ask.close();out.textContent='Saved'">Yes</button></dialog>`,
+  "/pin": `<div id=pad></div><p id=out></p><script>for(const one of '1234567890'){const b=document.createElement('button');b.textContent=one;b.onclick=()=>out.textContent+='*';pad.append(b)}</script>`,
+  "/table": `<label>Quantity <input id=quantity></label><label>Table <input id=table></label><button onclick="tell(quantity.value+' to '+table.value);out.textContent='Order placed'">Order</button><p id=out></p>`,
+  "/pay": `<p id=sum></p><label>Amount <input id=amount></label><label>Note <input id=note></label><button onclick="tell('paid '+amount.value+' '+note.value);out.textContent='Paid'">Pay</button><p id=out></p><script>sum.textContent='Open amount: $'+(change||'1,240.50')</script>`,
+  "/sign-in": `<label>Name <input id=name></label><label>Password <input id=word type=password></label><button onclick="document.body.innerHTML='<h1>Welcome</h1>'">Sign in</button>`,
 };
 
 describe("the one tool on websites, on the real browser", () => {
@@ -63,13 +85,16 @@ describe("the one tool on websites, on the real browser", () => {
   let did: string[] = [];
   const session = `tako-ct-${randomBytes(3).toString("hex")}`;
   const ctx: StepContext = { botId: "bot-e2e", botName: "Ava", threadId: "thread-e2e", generation: "g1", turnId: () => null, record: false };
-  const tools = createControlTools<{ threadId: string }>({
-    isOn: () => true,
-    browser: async (_turn, name, args) => await runtime.agentRpc(session, spec, "tools/call", { name, arguments: args }, undefined, ctx) as ToolResult,
+  const folder = mkdtempSync(join(tmpdir(), "tako-jobs-")), jobs = createKnownJobs(createJobStore(() => folder)), lines: string[] = [];
+  let request = { id: "r1", text: "" }, change = "", takenAfter = Infinity;
+  const tools = createControlTools<ControlTurn>({
+    isOn: () => true, hasBrowser: () => true, computer: async () => { throw new Error("there is no program here"); }, jobs, request: () => request, place: () => ({ computerId: "studio", computerName: "Studio PC", system: "linux" }), told: (_turn, what, { title }) => { lines.push(`${what} ${title}`); },
+    browser: async (_turn, name, args) => did.length >= takenAfter ? { content: [{ type: "text", text: "The person has the browser, so this call did not run." }], isError: true, endsScript: true } : await runtime.agentRpc(session, spec, "tools/call", { name, arguments: args }, undefined, ctx) as ToolResult,
   });
-  const control = async (...steps: Step[]): Promise<{ said: string; isError: boolean; hasPicture: boolean }> => {
-    const result = await tools.call({ threadId: ctx.threadId }, CONTROL_TOOL, { steps }, new AbortController().signal);
-    if (result.content.some((part) => part.type === "text" && part.text.includes("net::ERR_ABORTED"))) return control(...steps);
+  const control = (...steps: Step[]) => give({ steps });
+  const give = async (asked: Record<string, unknown>): Promise<{ said: string; isError: boolean; hasPicture: boolean }> => {
+    const result = await tools.call(ctx, CONTROL_TOOL, asked, new AbortController().signal);
+    if (asked.steps && result.content.some((part) => part.type === "text" && part.text.includes("net::ERR_ABORTED"))) return give(asked);
     return { said: result.content.map((part) => part.type === "text" ? part.text : "").join("\n"), isError: result.isError === true, hasPicture: result.content.some((part) => part.type === "image") };
   };
   const open = (path: string): Step => ({ do: "open", url: base + path });
@@ -82,7 +107,7 @@ describe("the one tool on websites, on the real browser", () => {
       if (pathname === "/did") { did.push(decodeURIComponent(search.slice(1))); return void res.end(); }
       if (pathname === "/slow") return void setTimeout(() => res.end("ok"), 300);
       res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
-      res.end(`<!doctype html><html lang=en><title>${pathname}</title><body>${TELL}${PAGES[pathname] ?? ""}`);
+      res.end(`<!doctype html><html lang=en><title>${pathname}</title><body>${TELL}<script>const change=${JSON.stringify(change)}</script>${PAGES[pathname] ?? ""}`);
     });
     server.keepAliveTimeout = 120_000;
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -114,7 +139,7 @@ describe("the one tool on websites, on the real browser", () => {
     await removeTempDir(sockets);
   }, 60_000);
 
-  const job = (name: string, work: () => Promise<void>) => run(name, async () => { did = []; await work(); }, 60_000);
+  const job = (name: string, work: () => Promise<void>) => run(name, async () => { did = []; takenAfter = Infinity; await work(); }, 60_000);
 
   job("starts the browser by itself, waits for a button that comes late, and orders once", async () => {
     const { said, isError } = await control(open("/shop"), { do: "press", name: "Add to cart" }, { do: "press", name: "Check out" });
@@ -286,4 +311,202 @@ describe("the one tool on websites, on the real browser", () => {
     await expect.poll(() => did, { message: said }).toEqual(["Ada", "Grace"]);
     expect(said).toContain("Returned: 2");
   });
+
+  const press = (name: string): Step => ({ do: "press", name });
+  const fresh = (text = "") => { did = []; request = { id: randomBytes(4).toString("hex"), text }; };
+  const START = "Start a game with an account", start = { name: "start-a-game-with-an-account" };
+  async function learnGame(): Promise<void> {
+    for (const { id } of jobs.rows("bot-e2e")) jobs.remove("bot-e2e", id);
+    change = ""; fresh("Start Star Harbor with the account Marlin 2");
+    const { said } = await control(open("/house")), face = numberOf(said, /no name/u);
+    const done = await give({ steps: [{ do: "press", number: face }, press("Switch account"), press("Marlin 2"), press("Star Harbor"), press("Play")], learn: { title: START, lists: 2, changes: { account: "Marlin 2", game: "Star Harbor" } } });
+    expect(done.said).toContain("Saved as the job");
+    expect(did).toEqual(["Star Harbor as Marlin 2"]);
+  }
+  const play = (account = "Marlin 2", game = "Star Harbor") => { fresh(`Start ${game} with ${account}`); return give({ job: { ...start, fill: { account, game } } }); };
+
+  for (const [what, account, game] of [["", "Marlin 2", "Star Harbor"], ["swap", "Marlin 2", "Star Harbor"], ["signed-in", "Marlin 2", "Star Harbor"], ["order", "Marlin 2", "Star Harbor"], ["banner", "Marlin 2", "Star Harbor"], ["another account and game", "Osprey", "Comet Run"]] as const)
+    run(`does a job it learned by itself${what && `: ${what}`}`, async () => {
+      await learnGame();
+      change = what;
+      const { said, isError } = await play(account, game);
+      expect(isError, said).toBe(false);
+      expect(said).not.toContain("The job stopped");
+      await expect.poll(() => did, { message: said }).toEqual([`${game} as ${account}`]);
+      expect(jobs.rows("bot-e2e")).toMatchObject([{ title: START, isReadyForRoutines: true }]);
+      expect(lines.slice(-2)).toEqual([`learned ${START}`, `used ${START}`]);
+    }, 60_000);
+
+  for (const [what, why] of [["locked", "should show and does not"], ["start", "nothing with exactly this name"], ["question", "Share this with friends?"]] as const)
+    run(`stops a job it learned where something is not as it was: ${what}`, async () => {
+      await learnGame();
+      change = what;
+      const { said } = await play();
+      expect(said).toContain("The job stopped at step ");
+      expect(said).toContain(why);
+      expect(did, said).toEqual([]);
+      expect(jobs.rows("bot-e2e")).toMatchObject([{ isReadyForRoutines: false }]);
+    }, 60_000);
+
+  run("starts no saved job twice for one request, and none with something left open", async () => {
+    await learnGame();
+    fresh();
+    expect((await give({ job: { ...start, fill: { account: "Osprey" } } })).said).toContain('fill in "game"');
+    expect(did).toEqual([]);
+    await play();
+    const again = await give({ job: { ...start, fill: { account: "Marlin 2", game: "Star Harbor" } } });
+    expect(again.isError).toBe(true);
+    expect(did).toEqual(["Star Harbor as Marlin 2"]);
+    await give({ job: { ...start, fill: { account: "Marlin 2", game: "Star Harbor" }, again: true } });
+    expect(did).toHaveLength(2);
+  }, 60_000);
+
+  run("presses the nameless button of the person it was told, and of nobody else", async () => {
+    change = ""; fresh("Remove Ada from the list");
+    const { said } = await control(open("/people")), of = numberOf(said, /^\d+ button.*Ada/u);
+    const learned = await give({ steps: [{ do: "press", number: of }], learn: { title: "Remove someone from the list", lists: 2, changes: { person: "Ada" } } });
+    expect(learned.said).toContain("Saved as the job");
+    did = []; change = "Bob"; fresh();
+    expect((await give({ job: { name: "remove-someone-from-the-list", fill: { person: "Ada" } } })).said).toContain("The job stopped at step ");
+    expect(did).toEqual([]);
+    change = ""; fresh();
+    await give({ job: { name: "remove-someone-from-the-list", fill: { person: "Bob" } } });
+    await expect.poll(() => did).toEqual(["Bob"]);
+  }, 60_000);
+
+  run("asks for a name for what the request named and a step used", async () => {
+    change = ""; fresh("Start Comet Run");
+    const { said } = await give({ steps: [open("/house"), press("Comet Run"), press("Play")], learn: { title: "Start a game", lists: 1 } });
+    expect(said).toContain("was not saved");
+    expect(said).toContain('"Comet Run"');
+    expect((await give({ learn: { title: "Start a game", lists: 1, changes: { game: "Comet Run" } } })).said).toContain('Saved as the job "start-a-game"');
+  }, 60_000);
+
+  run("reads an amount from the page each time and saves neither it nor what was typed", async () => {
+    change = ""; fresh("Pay what is open, with the note June rent");
+    const learned = await give({ steps: [open("/pay"), { do: "type", name: "Amount", text: "1240.50" }, { do: "type", name: "Note", text: "June rent" }, press("Pay")], learn: { title: "Pay the open amount", lists: 1, changes: { note: "June rent" } } });
+    expect(learned.said).toContain("Saved as the job");
+    expect(did).toEqual(["paid 1240.50 June rent"]);
+    expect(readFileSync(join(folder, "jobs", "pay-the-open-amount.json"), "utf8")).not.toMatch(/1240|1,240|June/u);
+    change = "87.20"; fresh();
+    const { said } = await give({ job: { name: "pay-the-open-amount", fill: { note: "July rent" } } });
+    expect(did, said).toEqual(["paid 87.20 July rent"]);
+  }, 60_000);
+
+  run("keeps no password in a saved job", async () => {
+    fresh("Sign in");
+    await give({ steps: [open("/sign-in"), { do: "type", name: "Name", text: "ada" }, { do: "type", name: "Password", text: "correct horse" }, press("Sign in")], learn: { title: "Sign in", lists: 1, changes: { name: "ada", password: "correct horse" } } });
+    const [saved] = readdirSync(join(folder, "jobs")).filter((name) => name.startsWith("sign-in"));
+    expect(readFileSync(join(folder, "jobs", saved!), "utf8")).not.toMatch(/correct|horse|ada/u);
+  }, 60_000);
+
+  const today = async (name: string, args: Record<string, unknown>) => {
+    tools.usedOther(ctx, name, true);
+    const { content } = await runtime.agentRpc(session, spec, "tools/call", { name, arguments: args }, undefined, ctx) as ToolResult;
+    return content.map((part) => part.type === "text" ? part.text : "").join("\n");
+  };
+
+  job("says what was done before the person took the browser over", async () => {
+    await control(open("/twins"));
+    takenAfter = 1;
+    const { said, isError } = await control({ do: "press", name: "Remove", near: "Ada" }, { do: "press", name: "Remove", near: "Grace" });
+    expect(isError).toBe(true);
+    expect(said).toMatch(/1 press "Remove" near "Ada": /u);
+    expect(said).toContain("The person has the browser");
+    expect(did).toEqual(["Ada"]);
+  });
+
+  job("does a job later that could not start because the browser was taken", async () => {
+    request = { id: "news-1", text: "Subscribe me to the news" };
+    expect((await give({ steps: [open("/news"), press("Subscribe")], learn: { title: "Subscribe to the news", lists: 1 } })).said).toContain("Saved as the job");
+    did = [];
+    request = { id: "news-2", text: "Subscribe me to the news" };
+    takenAfter = 0;
+    expect((await give({ job: { name: "subscribe-to-the-news" } })).isError).toBe(true);
+    takenAfter = Infinity;
+    expect((await give({ job: { name: "subscribe-to-the-news" } })).said).toContain('press "Subscribe": done');
+    expect((await give({ job: { name: "subscribe-to-the-news" } })).said).toContain("already done or started");
+    expect(did).toEqual(["subscribed"]);
+  });
+
+  job("leaves today's tools for what its steps cannot do", async () => {
+    const { tools: listed } = tools.browserTools(await runtime.agentRpc(session, spec, "tools/list", undefined, undefined, ctx)) as { tools: Array<{ name: string }> };
+    const names = listed.map(({ name }) => name);
+    expect(names).toEqual(expect.arrayContaining([CONTROL_TOOL, "agent_browser_eval", "agent_browser_read", "agent_browser_snapshot", "agent_browser_click", "agent_browser_select", "agent_browser_upload"]));
+    expect(names).not.toContain("agent_browser_fill");
+    await control(open("/extras"));
+    await today("agent_browser_select", { selector: "#toppings", values: ["Olives", "Basil"] });
+    await today("agent_browser_click", { selector: "#row", button: "right" });
+    expect(await today("agent_browser_eval", { script: "new Promise((done) => setTimeout(() => done(toppings.selectedOptions.length + ' chosen'), 300))" })).toContain("2 chosen");
+    expect(await today("agent_browser_read", {})).toContain("Line 500 of the long text");
+    await expect.poll(() => did).toEqual(["Olives,Basil", "menu"]);
+  });
+
+  job("saves no job of which a part was done with another tool", async () => {
+    request = { id: "extras", text: "Order a pizza" };
+    await control(open("/extras"));
+    await today("agent_browser_select", { selector: "#toppings", values: ["Olives", "Basil"] });
+    const { said } = await give({ steps: [press("Order")], learn: { title: "Order a pizza", lists: 2 } });
+    expect(said).toContain("a part of it was done with another tool");
+    expect((await give({ steps: [open("/extras"), press("Order")], learn: { title: "Order a pizza", lists: 1 } })).said).toContain("Saved as the job");
+  });
+
+  const learnIt = (title: string, steps: Step[], lists = 1, changes = {}) => give({ steps, learn: { title, lists, changes } });
+
+  run("saves only the lists that did the job, not what was done before for the same request", async () => {
+    change = ""; fresh("Order a mug and put me on the newsletter");
+    await control(open("/blind"), press("Mug"), press("Order"));
+    expect((await learnIt("Join the newsletter", [open("/news"), press("Subscribe")])).said).toContain("Saved as the job");
+    fresh();
+    await give({ job: { name: "join-the-newsletter" } });
+    expect(did).toEqual(["subscribed"]);
+  }, 60_000);
+
+  run("does no job whose button was already pressed by hand for the same request", async () => {
+    change = ""; fresh("Put me on the newsletter");
+    await learnIt("Join the newsletter", [open("/news"), press("Subscribe")]);
+    fresh("Put me on the newsletter");
+    await control(open("/news"), press("Subscribe"));
+    expect((await give({ job: { name: "join-the-newsletter" } })).said).toContain("was already pressed for this request");
+    expect(did).toEqual(["subscribed"]);
+  }, 60_000);
+
+  run("does two jobs asked for at the same moment one after the other", async () => {
+    change = ""; fresh("Order the Mug");
+    await learnIt("Order something", [open("/blind"), press("Mug"), press("Order")], 1, { item: "Mug" });
+    fresh("Order a mug and a plate");
+    await Promise.all([give({ job: { name: "order-something", fill: { item: "Mug" } } }), give({ job: { name: "order-something", fill: { item: "Plate" }, again: true } })]);
+    expect(did).toEqual(["ordered Mug", "ordered Plate"]);
+  }, 60_000);
+
+  run("leaves a box alone that is ticked already", async () => {
+    change = ""; fresh("Order it as a gift");
+    await learnIt("Order as a gift", [open("/gift"), press("Gift wrap"), press("Order")]);
+    change = "ticked"; fresh();
+    const { said } = await give({ job: { name: "order-as-a-gift" } });
+    expect(did, said).toEqual(["wrapped"]);
+  }, 60_000);
+
+  run("answers no other question the first time it does a job again", async () => {
+    change = ""; fresh("Save it");
+    await learnIt("Save the draft", [open("/draft"), press("Save"), press("Yes")]);
+    for (const other of ["Delete all older versions?", "Save the draft of 12 pages?"]) {
+      change = other; fresh();
+      expect((await give({ job: { name: "save-the-draft" } })).said).toContain("The job stopped at step 2");
+      expect(did).toEqual([]);
+    }
+  }, 60_000);
+
+  for (const [why, title, path, steps, changes] of [
+    ["a code was put in", "Unlock it", "/pin", [press("4"), press("7"), press("2"), press("9")], {}],
+    ["were the same this time", "Order to a table", "/table", [{ do: "type", name: "Quantity", text: "2" }, { do: "type", name: "Table", text: "2" }, press("Order")], { quantity: "2", table: "2" }],
+    ["nothing changed after", "Press nothing", "/dead", [press("Nothing")], {}],
+    ["nothing in these steps has to do with", "Join the newsletter", "/news", [press("Subscribe")], { account: "Osprey" }],
+  ] as const satisfies ReadonlyArray<readonly [string, string, string, readonly Step[], Record<string, string>]>)
+    run(`saves no job when it can't be done right again: ${why}`, async () => {
+      change = ""; fresh();
+      const { said } = await learnIt(title, [open(path), ...steps], 1, changes);
+      expect(said).toContain("The job was not saved");
+      expect(said).toContain(why);
+    }, 60_000);
 });

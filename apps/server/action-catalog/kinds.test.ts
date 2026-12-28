@@ -9,6 +9,7 @@ import { builtInCatalog } from "../app-actions/catalog.ts";
 import { APP_TOOLS } from "../app-door/tools.ts";
 import { createComputerTools } from "../computers/computer-tools.ts";
 import { DESKTOP_COMMANDS, DESKTOP_TOOL_DEFINITIONS } from "../computers/device-control/desktop-tools.ts";
+import { CONTROL_TOOL } from "../control/control-tool.ts";
 import { availableTools } from "../drivers/agents-catalog.ts";
 import { ACTION_CATALOG } from "./index.ts";
 
@@ -51,7 +52,7 @@ describe("the one table of kinds", () => {
 
   it("has a kind for every tool of the computer server", () => {
     const { list } = createComputerTools({ desktopTools: DESKTOP_TOOL_DEFINITIONS } as unknown as Parameters<typeof createComputerTools>[0]);
-    expect(rollCall(namesOf(list()), COMPUTER_TOOL_KINDS), HOW_TO_ANSWER).toEqual(NOTHING_WRONG);
+    expect(rollCall([...namesOf(list()), CONTROL_TOOL], COMPUTER_TOOL_KINDS), HOW_TO_ANSWER).toEqual(NOTHING_WRONG);
   });
 
   it("has a kind for every action of a bot tool that does several things", () => {

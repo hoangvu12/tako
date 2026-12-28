@@ -9,7 +9,7 @@ export const PAGE_TEXT_MIN_CHARS = 2_000;
 export const SCREENSHOT_DROPPED = "[older screenshot dropped to keep this run small; take a new one if you need to see the page]";
 export const PAGE_TEXT_DROPPED = "[older page snapshot dropped to keep this run small; its refs are stale, so take a new snapshot if you need the page]";
 
-const PAGE_TOOL = /(?:^|[_.:-])(?:agent_browser_(?:snapshot|open|navigate|read|batch|scroll)|browser_snapshot)$/;
+const PAGE_TOOL = /(?:^|[_.:-])(?:agent_browser_(?:snapshot|open|navigate|read|batch|scroll)|browser_snapshot|(?<!assignment_)control)$/;
 
 const isScreenshotMessage = (message: OpenAIChatMessage): message is OpenAIChatMessage & { content: ChatContentPart[] } =>
   message.role === "user" && Array.isArray(message.content) && message.content[0]?.type === "text" && message.content[0].text.startsWith(SCREENSHOT_LEAD)

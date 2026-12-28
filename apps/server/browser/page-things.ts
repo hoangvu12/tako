@@ -14,6 +14,7 @@ export const FOUND = z.discriminatedUnion("is", [
   z.object({ is: z.literal("missing"), similar: z.array(TEXT) }),
   z.object({ is: z.literal("outdated") }),
 ]);
+export const NAMELESS = z.array(z.object({ thing: THING, drawn: TEXT }));
 export const LISTED = z.object({ number: z.number(), kind: TEXT, name: TEXT, value: TEXT, state: TEXT, near: TEXT });
 export const SCENE = z.object({ address: TEXT, title: TEXT, page: z.number(), question: TEXT.nullable(), lines: z.array(TEXT), things: z.array(LISTED), leftOut: z.number(), isThin: z.boolean() });
 const AIM = z.object({ x: z.number(), y: z.number() }).or(z.object({ covered: TEXT })).or(z.object({ hasScrolled: z.literal(true) })).or(z.object({ refused: TEXT })).nullable();
@@ -184,7 +185,9 @@ const THINGS = String.raw`(page) => {
     }
     if (wanted.x !== undefined) return atPlace(wanted, seen, all);
     let fits = all.filter((element) => (!wanted.kind || isKind(element, wanted.kind)) && (wanted.name ? plain(named(element)) === plain(wanted.name) : wanted.near && wanted.kind));
-    if (wanted.near && fits.length) {
+    const sameRow = wanted.near ? fits.filter((element) => plain(besideOf(element, named(element), seen)) === plain(wanted.near)) : [];
+    if (sameRow.length) fits = sameRow;
+    else if (wanted.near && fits.length) {
       const ways = waysTo(wanted.near, seen.texts), far = fits.map((element) => stepsToText(element, ways)), least = Math.min(...far);
       fits = least === FAR ? [] : fits.filter((_, at) => far[at] === least);
     }
@@ -309,6 +312,24 @@ const THINGS = String.raw`(page) => {
       })),
     };
   };
+  const drawingOf = (element) => {
+    const parts = [];
+    for (const part of [element, ...element.querySelectorAll("*")]) {
+      const attributes = ["src", "href", "xlink:href", "d", "points", "viewBox", "cx", "cy", "r", "x", "y", "x1", "x2", "y1", "y2"].map((name) => part.getAttribute(name)).filter(Boolean);
+      const styles = [getComputedStyle(part), getComputedStyle(part, "::before"), getComputedStyle(part, "::after")].flatMap(({ backgroundImage, maskImage, content }) => [backgroundImage, maskImage, content]).filter((value) => value && !["none", "normal", '""'].includes(value));
+      if (attributes.length || styles.length) parts.push(part.tagName, ...attributes, ...styles);
+    }
+    return parts.join(" ");
+  };
+  const shortened = (text) => {
+    let one = 7, other = 11;
+    for (let at = 0; at < text.length; at++) { one = Math.imul(one ^ text.charCodeAt(at), 2654435761); other = Math.imul(other ^ text.charCodeAt(at), 1597334677); }
+    return text && (one >>> 0).toString(36) + (other >>> 0).toString(36);
+  };
+  const nameless = () => {
+    const seen = read(), all = usable(seen);
+    return all.filter((element) => !named(element)).slice(0, MOST_THINGS).map((element) => ({ thing: describe(element, "", seen, false), drawn: shortened(drawingOf(element)) }));
+  };
   const readNear = (near) => {
     const { texts } = read();
     if (!near) return [...texts.values()].join("\n");
@@ -321,7 +342,7 @@ const THINGS = String.raw`(page) => {
     return holds([...seen.texts.values()].join(" "), text) || [...seen.controls.keys()].some((element) => holds(named(element), text));
   };
   return {
-    find, takesTextAt, aim, inTheWay, landed, enter, choose, scene, readNear, shows,
+    find, takesTextAt, aim, inTheWay, landed, enter, choose, scene, nameless, readNear, shows,
     question: () => { const open = questionOpen(); return open ? words(open.innerText).slice(0, LINE_CHARS) : null; },
     valueOf: (wanted) => { const element = same(wanted); return element ? valueOf(element) : null; },
   };
@@ -329,10 +350,10 @@ const THINGS = String.raw`(page) => {
 
 type Ask =
   | ["find", Wanted & { page?: number; beside?: string }] | ["takesTextAt", { x: number; y: number }] | ["aim", Thing] | ["inTheWay", { x: number; y: number }] | ["landed"] | ["enter", Thing, string] | ["choose", Thing, string]
-  | ["scene"] | ["readNear", string | null] | ["shows", string] | ["question"] | ["valueOf", Thing];
+  | ["scene"] | ["nameless"] | ["readNear", string | null] | ["shows", string] | ["question"] | ["valueOf", Thing];
 
 const ANSWERS = {
-  find: FOUND, takesTextAt: z.boolean(), aim: AIM, inTheWay: z.object({ gone: z.literal(true) }).or(z.object({ missed: TEXT.nullable() })), landed: z.object({ missed: TEXT.nullable() }), enter: SAID, choose: SAID, scene: SCENE, readNear: TEXT.nullable(), shows: z.boolean(),
+  find: FOUND, takesTextAt: z.boolean(), aim: AIM, inTheWay: z.object({ gone: z.literal(true) }).or(z.object({ missed: TEXT.nullable() })), landed: z.object({ missed: TEXT.nullable() }), enter: SAID, choose: SAID, scene: SCENE, nameless: NAMELESS, readNear: TEXT.nullable(), shows: z.boolean(),
   question: TEXT.nullable(), valueOf: TEXT.nullable(),
 } as const;
 export type AnswerTo<What extends Ask[0]> = z.infer<(typeof ANSWERS)[What]>;

@@ -279,7 +279,7 @@ import { personTypedAWordOf, expandLearnTurnText, learnSource } from "./skill-le
 import { skillCurator, skillsReadInTurn } from "./skill-curator.ts"; import { createSkillLearning } from "./host/skill-learning.ts"; import { withThreadMcp } from "./thread-picks.ts"; import { createThreadStart } from "./host/thread-start.ts";
 import { connectedAppsForSetup, expandSetupTurnText, setupModeActive, setupSystemPrompt, type SetupConnectedApps } from "./setup-mode.ts"; import { setupTurnText, takeSetupRequest } from "./setup-request.ts"; import { setupSuggestionsFor } from "./setup-suggestions.ts"; import { createSetupRequestRoutes } from "./routes/setup-request.ts";
 import type { SkillRequestCardData } from "../../packages/shared/skill-request.ts";
-import { checkSoulDrift, readSoulDrift, soulFile, writeSoulMirror } from "./bot-folder.ts";
+import { botFolder, checkSoulDrift, readSoulDrift, soulFile, writeSoulMirror } from "./bot-folder.ts";
 import {
   botPersona,
   buildSystemPrompt,
@@ -352,7 +352,7 @@ import type { TeamSetupRequest } from "../../packages/shared/team-setup.ts";
 import { profileRevision, profileSnapshot } from "./profile-revision.ts";
 import { flushAllProfileHistory, flushProfileHistory, readHistory, recordProfileChange } from "./profile-versions.ts";
 import { OutboundRequestService } from "./outbound-requests.ts";
-import { createControlTools } from "./control/control-tools.ts"; import { createEmailCards, type EmailCards, type EmailCardsDeps } from "./email/cards.ts"; import type { WaitingCardsDeps } from "./waiting-cards.ts"; import { sendThroughApp } from "./email/app-mail.ts"; import { createOutboundHold, holdOwnEmail, OUTBOUND_HOLD_MS } from "./outbound-hold.ts"; import { createXAccountCards } from "./host/x-account-cards.ts"; import { createServerXRouter } from "./x-providers/index.ts"; import { computerScreens } from "./computers/step-kind.ts"; import { seeTabsOrSayWhyNot } from "./browser/open-browser/tab-addresses.ts"; import { browserPages } from "./browser/step-kind.ts"; import { purchaseGate } from "./purchase-gate.ts"; import { createAppsHost } from "./app-door/host.ts";
+import { createControlTools } from "./control/control-tools.ts"; import { createJobStore } from "./control/jobs/job-store.ts"; import { createKnownJobs, type JobPlace } from "./control/jobs/known-jobs.ts"; import { createKnownJobRoutes } from "./routes/known-jobs.ts"; import { createEmailCards, type EmailCards, type EmailCardsDeps } from "./email/cards.ts"; import type { WaitingCardsDeps } from "./waiting-cards.ts"; import { sendThroughApp } from "./email/app-mail.ts"; import { createOutboundHold, holdOwnEmail, OUTBOUND_HOLD_MS } from "./outbound-hold.ts"; import { createXAccountCards } from "./host/x-account-cards.ts"; import { createServerXRouter } from "./x-providers/index.ts"; import { computerScreens } from "./computers/step-kind.ts"; import { seeTabsOrSayWhyNot } from "./browser/open-browser/tab-addresses.ts"; import { browserPages } from "./browser/step-kind.ts"; import { purchaseGate } from "./purchase-gate.ts"; import { createAppsHost } from "./app-door/host.ts";
 import { listenWebhookIngress, type WebhookIngress } from "./webhook-ingress.ts"; import { GROUP_ENGINE_REFUSAL, GROUP_ALLOWED_PARTS, GROUP_REFUSAL, GROUP_ALLOWED_TOOLS, groupRouteRefused } from "./group-fence.ts"; import type { MessengerPlatform } from "../../packages/shared/messengers.ts";
 import { addressFor } from "./webhook-address.ts";
 import { assertModelVariantSupported } from "./member-turn.ts";
@@ -727,7 +727,8 @@ function memoryTurn(bot: Pick<BotRecord, "id" | "name">, threadId: string): Memo
   };
 }
 
-const heldMemory = createHeldMemory();
+const heldMemory = createHeldMemory(), knownJobs = createKnownJobs(createJobStore(botFolder));
+const knownJobsPrompt = (botId: string, worksScreens: boolean) => oneControlToolEnabled(cfg) && worksScreens ? knownJobs.promptList(botId) : "";
 function memoryParts(bot: BotRecord, threadId: string, shape: { tools: boolean; compacting: boolean }): { about: string } & HeldMemory {
   const turn = memoryTurn(bot, threadId);
   const core = bot.memoryEnabled === false ? "" : memoryProjection(turn, { tools: shape.tools, omitSharedProfile: lockedThread(threadId), ...(turn.readOnlyBecause ? { readOnlyBecause: turn.readOnlyBecause } : {}) });
@@ -2270,12 +2271,12 @@ async function previewSystemPrompt(bot: BotRecord) {
     { id: "user-profile", label: "About the user", text: userProfileSystemPrompt(cfg.profile) },
     { id: "setup", label: "Setup", text: "" },
     { id: "shell", label: "Long-running commands", text: privateWorkspace ? LONG_COMMANDS_PROMPT : "" },
-    { id: "computer", label: "Computer", text: computerPrompt(computerPromptKind, deviceInUse(bot.id, bot.threadId)) + (computerPromptKind === "vps" && !previewBrowser && agentsMounted ? vaultSays.logins : "") },
+    { id: "computer", label: "Computer", text: computerPrompt(computerPromptKind, deviceInUse(bot.id, bot.threadId), oneControlToolEnabled(cfg)) + (computerPromptKind === "vps" && !previewBrowser && agentsMounted ? vaultSays.logins : "") },
     { id: "shared-computer", label: "Shared computer", text: sharedComputerPrompt(sharedComputer) },
     { id: "plan", label: "Surface", text: previewPlan.computer === undefined ? agentsMounted && caps?.computerMcp ? computersToPick(bot, previewBrowser ? "browser" : null) : "" : surfacePrompt({
       computer: previewPlan.computer && previewPlan.computer !== "off" && computerPromptKind ? previewPlan.computer : null,
       browser: previewPlan.computer !== undefined && previewBrowser,
-    }, { note: previewPlan.note, deviceName: deviceInUse(bot.id, bot.threadId)?.name, browserInComputerTab }) },
+    }, { note: previewPlan.note, deviceName: deviceInUse(bot.id, bot.threadId)?.name, browserInComputerTab, hasControl: oneControlToolEnabled(cfg) }) },
     { id: "apps", label: "Connected apps", text: appsMounted ? connectedAppsPrompt(bot, previewPlan.computer !== undefined && previewBrowser) : "" },
     { id: "email", label: "Email", text: caps?.emailMcp === true ? emailHost.prompt(bot) : "" },
     { id: "mcp", label: "MCP servers", text: caps?.customMcp ? mcpPrompt(bot, engineMcpServers(bot)) : "" }, { id: "to-connect", label: "Connections to make", text: await cloudConnections.prompt(bot) },
@@ -6643,12 +6644,12 @@ async function beginTurn(
       const heldTurnMemory = memoryParts(bot, threadId, { tools: Boolean(integrations.agents), compacting: Boolean(opts?.compact) });
       const vaultSays = await vaultRead;
       const canSelect = picksComputers || computerSelectionTurns.has(threadId);
-      const screenRules = (at: typeof mountedComputer, note = "") => surfacePrompt({ computer: at, browser: Boolean(integrations.browser) }, { deviceName: deviceInUse(bot.id, threadId)?.name, note, canSelect, botOpened: plan.botOpened, browserInComputerTab });
+      const screenRules = (at: typeof mountedComputer, note = "") => surfacePrompt({ computer: at, browser: Boolean(integrations.browser) }, { deviceName: deviceInUse(bot.id, threadId)?.name, note, canSelect, botOpened: plan.botOpened, browserInComputerTab, hasControl: oneControlToolEnabled(cfg) });
       const browserRules = (at: Surface | null) => integrations.browser ? browserPromptFor(at, Boolean(integrations.agents), vaultSays) : "";
       const startsOnNone = picksComputers && !startsAt;
       if (integrations.localComputer) turnComputers.set(threadId, {
         generation: dispatchClaimId,
-        guide: (at) => [computerPage(at === "cloud" ? "vps" : at, deviceInUse(bot.id, threadId)), screenRules(at), browserRules(at) || SIGN_IN_PROMPT].join("").trim(),
+        guide: (at) => [computerPage(at === "cloud" ? "vps" : at, deviceInUse(bot.id, threadId), oneControlToolEnabled(cfg)), screenRules(at), browserRules(at) || SIGN_IN_PROMPT].join("").trim(),
         mountOwnCloud: async () => {
           const chosen = turnBot(bot.id, threadId)!;
           if (sharedComputer || sharedComputerOf(chosen)) return false;
@@ -6669,7 +6670,7 @@ async function beginTurn(
         { id: "files", label: "File locations", text: worksInWorkspace ? workspaceLocationsPrompt(bot.id, cwd, liveBot?.cwd ?? bot.cwd, { attachFile: Boolean(integrations.agents), lostFolder: settledFolder?.lost, scratchFolder: touchScratchFolder(bot.id, threadId) }) : "" },
         { id: "shell", label: "Long-running commands", text: worksInWorkspace ? LONG_COMMANDS_PROMPT : integrations.shell ? HOST_SHELL_PROMPT : "" },
         { id: "sandbox", label: "Sandbox", text: worksInWorkspace && instance.driverKind === "codex" && turnMode(bot, threadId) !== "full" ? SANDBOX_ESCALATION_PROMPT : "" },
-        { id: "computer", label: "Computer", text: computerPrompt(computerKind, deviceInUse(bot.id, threadId)) + (computerKind === "vps" && !integrations.browser && Boolean(integrations.agents) ? vaultSays.logins : "") },
+        { id: "computer", label: "Computer", text: computerPrompt(computerKind, deviceInUse(bot.id, threadId), oneControlToolEnabled(cfg)) + (computerKind === "vps" && !integrations.browser && Boolean(integrations.agents) ? vaultSays.logins : "") },
         { id: "shared-computer", label: "Shared computer", text: sharedComputerPrompt(sharedComputer) },
         { id: "plan", label: "Surface", text: (picksComputers ? computersToPick(bot, startsAt) : "") + (startsOnNone ? vpsUnavailableNote
           : screenRules(mountedComputer, plan.note + vpsUnavailableNote + (computerSkipped && plan.computer !== "off" ? computerSkippedNote(redactSecretsInText(computerSkipped), answer.incident, computerGone) : ""))) },
@@ -6690,6 +6691,7 @@ async function beginTurn(
         { id: "memory", label: "Memory", text: heldTurnMemory.asFirstSent }, { id: "memory-changes", label: "Memory changes", text: heldTurnMemory.savedSince },
         // liveBot predates awaited setup work; an assignment PUT in that window must still reach this prompt.
         { id: "skills", label: "Skills index", text: ownSkills.list }, { id: "skill-changes", label: "Skill changes", text: ownSkills.changes },
+        { id: "known-jobs", label: "Jobs it knows", text: knownJobsPrompt(bot.id, Boolean(integrations.browser || mountedComputer)) },
         { id: "skill-instructions", label: "Skill instructions", text: skillInstructions },
         { id: "playbooks", label: "Playbooks", text: packagePlaybooks },
         { id: "webhook", label: "Webhook provenance", text: opts?.automationSource === "webhook" || activeMessages.some((line) => line.routineStart?.fromEvent) ? WEBHOOK_PROMPT : "" }, { id: "channel", label: "Chat app", text: groupPrompt(groupOf(threadId)?.app) }, { id: "execution", label: "Checking facts", text: supportsWorkspaceFiles(instance.driverKind) ? "" : EXECUTION_PROMPT },
@@ -8486,8 +8488,21 @@ const computerTools = createComputerTools<InternalCapability>({
   masked: maskHeld, requireActive: requireActiveCapability,
   used: (turn, _name, _args, result) => { purchaseGate.stepEnded(turn.threadId, !result.isError); computerScreens.seen(turn.threadId, result); noteVpsTurnActivity(turn); },
 });
+function placeOfControl(turn: InternalCapability, isWebsite: boolean): JobPlace {
+  const devices = deviceLink.devices(), used = devices.find(({ id }) => id === deviceComputers.deviceOf(turn));
+  if (!used && !isWebsite) { const name = placeName("cloud", turn.botId, turn.threadId); return { computerId: `cloud:${name}`, computerName: name, system: "linux" }; }
+  const { id, name, platform = process.platform } = used ?? devices.find((device) => device.self)!;
+  return { computerId: id, computerName: name, system: platform };
+}
 const controlTools = createControlTools<InternalCapability>({
+  jobs: knownJobs, place: placeOfControl, told: (turn, what, job) => appLines.knownJob(turn.threadId, what, job),
+  request: ({ botId, threadId, generation }) => {
+    const id = memoryTurn(store.bot(botId)!, threadId).personMessageId, message = id && store.activePath(threadId).find((line) => line.id === id);
+    return message ? { id: message.id, text: message.text ?? "" } : { id: generation, text: "" };
+  },
   isOn: () => oneControlToolEnabled(cfg),
+  hasBrowser: (turn) => serverOfTurn(turn, "browser") !== undefined,
+  computer: computerTools.onComputer,
   browser: async (turn, name, args, signal) => await browserCall(turn, { method: "tools/call", params: { name, arguments: args } }, signal) as ToolResult,
 });
 const secretRefusal = (error: Error & { status?: number }): ToolResult => { if (error.status !== 400) throw error; return { content: [{ type: "text", text: error.message }], isError: true }; };
@@ -8589,6 +8604,7 @@ ROUTES.push(createBotLifecycleRoutes({
 }));
 onOwnSkillsChange(() => broadcast({ kind: SKILLS_FRAME })); ROUTES.push(createBotSkillsRoutes({ store, skills: skillsHost, stagedSkillListing }));
 ROUTES.push(createEmailRoutes({ service: emailService, sealer }), messengerHost.routes);
+ROUTES.push(createKnownJobRoutes({ jobs: knownJobs, bot: (id) => Boolean(store.bot(id)) }));
 ROUTES.push(createMemoryLibraryRoutes({
   bot: (id) => store.bot(id), owner: () => ABOUT_OWNER, today: () => memoryDate(),
   changed: () => broadcast({ kind: "config", ...configStatus() }),
@@ -9581,9 +9597,11 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
       }
       if (method === "POST" && path === "/api/internal/computer/mcp") {
         const frame = await readInternalBody(), abort = new AbortController();
-        if (frame.method === "tools/list") return json(res, 200, { result: computerTools.list() });
+        if (frame.method === "tools/list") return json(res, 200, { result: controlTools.computerTools(internalCapability, computerTools.list()) });
         res.once("close", () => { if (!res.writableEnded) abort.abort(); });
         const { name, arguments: args } = frame.params as { name: string; arguments?: Record<string, unknown> };
+        if (controlTools.takes(name)) return json(res, 200, { result: await controlTools.call({ ...internalCapability, scriptRun }, name, args, abort.signal).catch(secretRefusal) });
+        controlTools.usedOther(internalCapability, name, false);
         return json(res, 200, { result: await computerTools.call({ ...internalCapability, scriptRun }, name, args ?? {}, abort.signal).catch(secretRefusal) });
       }
       if (method === "POST" && path === "/api/internal/browser/mcp") {
@@ -9591,6 +9609,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         res.once("close", () => { if (!res.writableEnded) abort.abort(); });
         const turn = { ...internalCapability, scriptRun };
         if (frame.method === "tools/call" && controlTools.takes(frame.params?.name)) return json(res, 200, { result: await controlTools.call(turn, frame.params?.name, frame.params?.arguments, abort.signal) });
+        if (frame.method === "tools/call") controlTools.usedOther(turn, frame.params?.name, true);
         const result = await browserCall(turn, frame, abort.signal);
         return json(res, 200, { result: frame.method === "tools/list" ? controlTools.browserTools(result) : result });
       }

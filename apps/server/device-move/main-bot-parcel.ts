@@ -9,6 +9,8 @@ import { exportBotLedger, type BotLedger } from "../tracked-task-move.ts";
 import type { BotRecord } from "../store.ts";
 import type { Routine } from "../routines.ts";
 import { ATTACHMENTS_DIR } from "../attachments.ts";
+import { botFolder } from "../bot-folder.ts";
+import { createJobStore, JOB } from "../control/jobs/job-store.ts";
 import { parcelSchema, type Parcels } from "./parcel.ts";
 import type { SelfApi } from "./self-api.ts";
 import { hasOwnSettings } from "./stays-behind.ts";
@@ -18,6 +20,7 @@ const row = z.record(z.string(), z.unknown());
 
 export const mainBotParcelSchema = parcelSchema.pick({ routines: true, waits: true, skills: true }).extend({
   dataDir: z.string(),
+  knownJobs: z.array(JOB),
   on: z.array(z.string()),
   automations: z.array(z.object({ id: z.string(), record: row, runs: z.array(row) })),
   memory: z.object({ files: z.array(z.object({ path: z.string(), text: z.string() })), journal: z.array(z.unknown()), library: z.array(carriedFactSchema) }),
@@ -67,5 +70,5 @@ export async function stageMainBot(deps: {
     await stage(upload, createReadStream(path));
     attachments.push({ name: basename(path), upload });
   }
-  return { dataDir: deps.dataDir, on: bot.movedTo?.held ?? [], routines: packed.routines, waits: packed.waits, skills: packed.skills, automations, memory: { files: memoryFiles, journal, library }, written, attachments };
+  return { dataDir: deps.dataDir, on: bot.movedTo?.held ?? [], routines: packed.routines, waits: packed.waits, skills: packed.skills, knownJobs: createJobStore(botFolder).list(bot.id), automations, memory: { files: memoryFiles, journal, library }, written, attachments };
 }

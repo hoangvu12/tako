@@ -1,5 +1,5 @@
 import type { DesignPictureFile, DesignSummary } from "../../../packages/shared/design/design.ts";
-import { oneAtATimePerDesign } from "./in-turn.ts";
+import { oneAtATime } from "../one-at-a-time.ts";
 import type { pictureOf } from "./picture.ts";
 import type { DesignStore } from "./store.ts";
 
@@ -13,7 +13,7 @@ export interface ListPictureDeps {
 }
 
 export function createListPictures({ store, pictureOf, during, ready }: ListPictureDeps) {
-  const inTurn = oneAtATimePerDesign();
+  const inTurn = oneAtATime();
 
   async function draw(botId: string, designId: string): Promise<void> {
     const listed = store.summary(botId, designId);

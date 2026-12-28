@@ -125,6 +125,7 @@ export const ACTION_LABELS = {
   "memory.change": [["botPanel.memoryRow", "botPanel.memories.changeOne"]],
   "memory.keep": [["reviewLearnings.title", "reviewLearnings.approve"]],
   "memory.seen": { noControl: "opening the Review learnings tab marks it; no button does" },
+  "known-job.delete": { noControl: "the list of jobs has no page yet" },
   "memory.forget": [["botPanel.memoryRow", "botPanel.memories.forget"], ["reviewLearnings.title", "reviewLearnings.reject"]],
   "memory.forget-many": [["botPanel.memories.selectAll", "botPanel.memories.forget"]],
   "memory.undo": [["botPanel.memories.forgotten", "common.undo"]],

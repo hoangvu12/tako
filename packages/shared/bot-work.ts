@@ -60,5 +60,6 @@ export type WireEvent =
   | { kind: "app"; state: "added" | "updated" | "removed"; name: string; why?: string }
   | { kind: "routine"; state: "paused" | "stopped" | "done" | "could-not-check"; name: string; why?: string }
   | { kind: "same-name"; name: string; why?: string }
+  | { kind: "known-job"; state: "learned" | "used"; job: string; name: string; why?: string }
   | { kind: "computer"; state: ComputerUnavailable | "lost" | "stopped" | "interrupted" | "failed"; name: string; why?: string }
   | { kind: "answered-for-you"; peer: BotRef };

@@ -216,6 +216,7 @@ export const COMPUTER_TOOL_KINDS: Readonly<Record<string, ToolKind>> = {
   desktop_observe: "computer-look",
   desktop_act: "by what it calls",
   run_script: "by what it calls",
+  control: "by what it calls",
 };
 
 type Args = Readonly<Record<string, unknown>>;
@@ -327,6 +328,7 @@ export const EVENT_KINDS: Readonly<Record<WireEvent["kind"], ActionKind>> = {
   "app": "access-setting",
   "routine": "app-note",
   "same-name": "app-note",
+  "known-job": "app-note",
   "computer": "app-note",
   "answered-for-you": "message-bot",
 };

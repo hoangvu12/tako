@@ -120,6 +120,8 @@ const WAIT_STOPPED = { computer: "chat.line.computerStopped", browser: "chat.lin
 const APP = { added: "chat.line.appAdded", updated: "chat.line.appUpdated", removed: "chat.line.appRemoved" } as const;
 const ROUTINE = { paused: "chat.line.routinePaused", stopped: "chat.line.routineStopped", done: "chat.line.routineDone", "could-not-check": "chat.line.routineCouldntCheck" } as const;
 
+const KNOWN_JOB = { learned: "chat.line.jobLearned", used: "chat.line.jobUsed" } as const;
+
 const COMPUTER = {
   offline: "chat.line.deviceOff", lost: "chat.line.deviceLost", locked: "chat.line.deviceLocked", stopped: "chat.line.deviceStopped",
   interrupted: "chat.line.deviceInterrupted", failed: "chat.line.deviceFailed",
@@ -154,6 +156,7 @@ export function appLine(event: WireEvent): EventLine | null {
       return line(glyph("clock"), t(ROUTINE[event.state], { name: event.name }), why);
     case "computer": return line(glyph("display"), t(COMPUTER[event.state], { name: event.name }), why);
     case "same-name": return line(glyph("person"), t("chat.line.sameName", { name: event.name }), why);
+    case "known-job": return line(glyph("check"), t(KNOWN_JOB[event.state], { name: event.name }), why);
     case "answered-for-you": return line(face(event.peer), t("chat.line.answeredForYou", { name: event.peer.name }));
   }
 }
