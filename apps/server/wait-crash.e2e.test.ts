@@ -68,6 +68,50 @@ it.skipIf(process.platform === "win32").each([
   }
 }, 180_000);
 
+it("a reminder's follow-up runs once there is room again when the disk is full as the reminder fires", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "tako-wait-full-"));
+  const report = join(folder, "report.txt"), full = join(folder, "full"), refused = join(folder, "refused"), hook = join(folder, "hook.mjs");
+  writeFileSync(full, "");
+  writeFileSync(hook, `
+import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
+import { basename } from "node:path";
+const rename = fs.renameSync;
+fs.renameSync = (from, to) => {
+  if (basename(String(to)) === "routines.json" && fs.existsSync(${JSON.stringify(full)}) && fs.readFileSync(from, "utf8").includes("[Wait finished: ")) {
+    fs.appendFileSync(${JSON.stringify(refused)}, "x");
+    throw Object.assign(new Error("ENOSPC: no space left on device, rename"), { code: "ENOSPC" });
+  }
+  rename(from, to);
+};
+syncBuiltinESMExports();
+`);
+  const server = await launchRestartableServer({ scripted: true, env: { NODE_OPTIONS: `--import=${pathToFileURL(hook).href}` } });
+  const api = async (method: string, path: string, body?: unknown): Promise<any> => {
+    const response = await fetch(`${server.url}/api/${path}`, { method, headers: { "content-type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });
+    return response.json();
+  };
+  try {
+    const { bot } = await api("POST", "bots", { name: "Dotterel" });
+    writeFileSync(server.planPath, JSON.stringify({ [bot.id]: { script: [
+      { key: "wait", match: ["Tell me when"], steps: [{ tool: "wait_until", arguments: { label: "the report", kind: "file_exists", path: report, follow_up: FOLLOW_UP } }], reply: "Done." },
+      { key: "stretch", match: [FOLLOW_UP], steps: [], reply: "Stretching." },
+    ] } }));
+    await api("POST", `bots/${bot.id}/messages`, { text: "Tell me when the report is there." });
+    await expect.poll(async () => (await api("GET", "waits")).waits.length, POLL).toBe(1);
+    await expect.poll(async () => (await api("GET", "bots?messages=0")).bots.find((one: any) => one.id === bot.id).busy, POLL).toBeFalsy();
+    writeFileSync(report, "done");
+    await expect.poll(() => (existsSync(refused) ? readFileSync(refused, "utf8").length : 0), POLL).toBeGreaterThan(1);
+    await removeTempDir(full);
+    const chat = async (): Promise<any[]> => (await api("GET", `threads/${bot.threadId}/messages?limit=100`)).messages;
+    await expect.poll(async () => (await chat()).filter(({ text }) => text === "Stretching.").length, POLL).toBe(1);
+    expect((await chat()).filter(({ wait }) => wait)).toHaveLength(1);
+  } finally {
+    await server.close();
+    await removeTempDir(folder);
+  }
+}, 180_000);
+
 it("a follow-up cut off half-way goes on once, told what it had already done, and one that already sent something does not run again", async () => {
   const folder = mkdtempSync(join(tmpdir(), "tako-wait-cut-"));
   const server = await launchRestartableServer({ scripted: true });

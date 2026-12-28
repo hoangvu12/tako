@@ -397,7 +397,12 @@ export class WaitManager {
         if (!posted) try { posted = this.options.post(wait, wait.ending); } catch (error) { console.error(`wait ${wait.id}: could not post`, error); }
         if (!posted) continue;
         const status = wait.ending.status;
-        if (status === "fired" && wait.followUp) this.safely(() => this.options.followUp(wait as WaitRecord & { followUp: string }));
+        if (status === "fired" && wait.followUp) {
+          try { this.options.followUp(wait as WaitRecord & { followUp: string }); } catch (error) {
+            console.error(`wait ${wait.id}: could not save its follow-up, trying again`, error);
+            continue;
+          }
+        }
         if (wait.cardMessageId) this.safely(() => this.options.settleCard(wait, status === "fired" ? "fired" : "expired"));
         this.commit(() => { this.waits = this.waits.filter((w) => w !== wait); });
       }

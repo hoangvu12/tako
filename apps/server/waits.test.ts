@@ -212,6 +212,22 @@ describe("WaitManager", () => {
     expect(h.reload().owners()).toEqual([]);
   });
 
+  it("keeps a fired wait until its follow-up is saved, then runs it once", async () => {
+    const h = harness();
+    await h.create({ kind: "file_exists", path: "/r.txt" }, { followUp: "Summarise it." });
+    h.followUp.mockImplementationOnce(() => { throw new Error("ENOSPC: no space left on device"); });
+    h.stamp = { size: 1, mtimeMs: 1 };
+    h.advance(5_000);
+    await h.manager.tick();
+    h.advance(5_000);
+    await h.manager.tick();
+    expect(h.followUp).toHaveBeenCalledTimes(2);
+    h.advance(5_000);
+    await h.manager.tick();
+    expect(h.followUp).toHaveBeenCalledTimes(2);
+    expect(h.manager.all()).toEqual([]);
+  });
+
   it("holds the line while a turn runs in the chat, then posts it once, even across a restart", async () => {
     const h = harness();
     await h.create({ kind: "file_exists", path: "/r.txt" }, { followUp: "Go." });
