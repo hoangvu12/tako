@@ -3594,6 +3594,7 @@
   "call.trouble.homeComputerAtStart": "Нет связи с домашним компьютером. Звонок не начался.",
   "voice.bot.ownVoice": "Собственный голос {name} в звонках, на любом устройстве.",
   "call.trouble.serviceLine": "Связь с {service} потеряна. Звонок на удержании.",
+  "call.trouble.serviceAtStart": "Нет связи с {service}. Звонок не начался.",
   "dictation.thisPhone.hint": "Работает без домашнего компьютера",
   "dictation.trouble.homeComputer": "Нет связи с домашним компьютером.",
   "dictation.useThisPhone": "Использовать этот телефон",

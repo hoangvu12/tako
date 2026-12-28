@@ -3559,6 +3559,7 @@
   "call.trouble.homeComputerAtStart": "無法連線到你家裡的電腦。通話沒有開始。",
   "voice.bot.ownVoice": "{name} 在通話中的專屬聲音，所有裝置都適用。",
   "call.trouble.serviceLine": "與 {service} 的連線中斷。通話已保留。",
+  "call.trouble.serviceAtStart": "無法連線到 {service}。通話沒有開始。",
   "dictation.thisPhone.hint": "不需要家裡的電腦也能用",
   "dictation.trouble.homeComputer": "無法連線到你家裡的電腦。",
   "dictation.useThisPhone": "使用這支手機",

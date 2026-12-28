@@ -3809,6 +3809,7 @@
   "call.trouble.homeComputerAtStart": "집 컴퓨터에 연결할 수 없습니다. 통화가 시작되지 않았습니다.",
   "voice.bot.ownVoice": "통화에서 쓰는 {name}만의 목소리입니다. 모든 기기에서 같습니다.",
   "call.trouble.serviceLine": "{service} 연결이 끊겼습니다. 통화가 보류 중입니다.",
+  "call.trouble.serviceAtStart": "{service}에 연결할 수 없습니다. 통화가 시작되지 않았습니다.",
   "dictation.thisPhone.hint": "집 컴퓨터 없이도 작동해요",
   "dictation.trouble.homeComputer": "집 컴퓨터에 연결할 수 없습니다.",
   "dictation.useThisPhone": "이 휴대폰 사용",

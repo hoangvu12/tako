@@ -3607,6 +3607,7 @@
   "call.trouble.homeComputerAtStart": "自宅のコンピューターに接続できません。通話は開始されませんでした。",
   "voice.bot.ownVoice": "通話での{name}専用の声。どのデバイスからでも同じです。",
   "call.trouble.serviceLine": "{service}との回線が切れました。通話は保留中です。",
+  "call.trouble.serviceAtStart": "{service}に接続できません。通話は開始されませんでした。",
   "dictation.thisPhone.hint": "自宅のコンピューターがなくても使えます",
   "dictation.trouble.homeComputer": "自宅のコンピューターに接続できません。",
   "dictation.useThisPhone": "このスマートフォンを使う",

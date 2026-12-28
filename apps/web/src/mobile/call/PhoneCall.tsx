@@ -54,7 +54,8 @@ function CallInThisChat({ bot, shown: { call, foldingAway } }: { bot: Bot; shown
     return <PhoneCallCard bot={bot} foldingAway={foldingAway} data-call-trouble="mic-refused" text={t("call.trouble.micRefused")} fix={fix} last={close} />;
   }
   if (call.trouble === "network") {
-    return <PhoneCallCard bot={bot} foldingAway={foldingAway} data-call-trouble="network" text={call.serviceLineLost && call.service ? t("call.trouble.serviceLine", { service: serviceName(call.service) }) : t(call.callId === undefined ? "call.trouble.homeComputerAtStart" : "call.trouble.homeComputer")} fix={tryAgain} last={close} />;
+    const service = call.serviceLineLost && (call.failedService ?? call.service), neverBegan = call.callId === undefined;
+    return <PhoneCallCard bot={bot} foldingAway={foldingAway} data-call-trouble="network" text={service ? t(neverBegan ? "call.trouble.serviceAtStart" : "call.trouble.serviceLine", { service: serviceName(service) }) : t(neverBegan ? "call.trouble.homeComputerAtStart" : "call.trouble.homeComputer")} fix={tryAgain} last={close} />;
   }
   if (call.trouble) return <TroubleNotice bot={bot} call={call} trouble={call.trouble} seat="dock" foldingAway={foldingAway} />;
   return <CallBar bot={bot} call={call} seat="dock" foldingAway={foldingAway} />;

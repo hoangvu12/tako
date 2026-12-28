@@ -3597,6 +3597,7 @@
   "call.trouble.homeComputerAtStart": "Nie można połączyć się z komputerem w domu. Rozmowa się nie rozpoczęła.",
   "voice.bot.ownVoice": "Własny głos bota {name} w rozmowach, na każdym urządzeniu.",
   "call.trouble.serviceLine": "Utracono połączenie z {service}. Rozmowa jest wstrzymana.",
+  "call.trouble.serviceAtStart": "Nie można połączyć się z {service}. Rozmowa się nie rozpoczęła.",
   "dictation.thisPhone.hint": "Działa bez komputera w domu",
   "dictation.trouble.homeComputer": "Nie można połączyć się z komputerem w domu.",
   "dictation.useThisPhone": "Użyj tego telefonu",

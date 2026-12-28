@@ -4273,6 +4273,7 @@
   "call.trouble.homeComputerAtStart": "无法连接到你家里的电脑。通话没有开始。",
   "voice.bot.ownVoice": "{name} 在通话中的专属声音，所有设备都适用。",
   "call.trouble.serviceLine": "与 {service} 的连接已断开。通话已保持。",
+  "call.trouble.serviceAtStart": "无法连接到 {service}。通话没有开始。",
   "dictation.thisPhone.hint": "不需要家里的电脑也能用",
   "dictation.trouble.homeComputer": "无法连接到你家里的电脑。",
   "dictation.useThisPhone": "使用此手机",

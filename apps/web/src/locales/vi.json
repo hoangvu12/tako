@@ -3246,6 +3246,7 @@
   "call.trouble.homeComputerAtStart": "Không kết nối được với máy tính ở nhà. Cuộc gọi chưa bắt đầu.",
   "voice.bot.ownVoice": "Giọng riêng của {name} trong cuộc gọi, trên mọi thiết bị.",
   "call.trouble.serviceLine": "Mất đường truyền tới {service}. Cuộc gọi đang được giữ.",
+  "call.trouble.serviceAtStart": "Không kết nối được với {service}. Cuộc gọi chưa bắt đầu.",
   "dictation.thisPhone.hint": "Hoạt động không cần máy tính ở nhà",
   "dictation.trouble.homeComputer": "Không kết nối được với máy tính ở nhà.",
   "dictation.useThisPhone": "Dùng điện thoại này",

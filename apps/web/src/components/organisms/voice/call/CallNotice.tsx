@@ -81,6 +81,7 @@ const TROUBLES: Record<CallTrouble, Told> = {
   "app-failed": { text: "call.trouble.app" },
 };
 const SERVICE_LINE_LOST: Told = { ...TROUBLES.network, text: "call.trouble.serviceLine" };
+const SERVICE_NOT_REACHED: Told = { ...TROUBLES.network, text: "call.trouble.serviceAtStart" };
 const CHAT_AWAY: Told = { ...TROUBLES["bot-away"], text: "call.trouble.chatAway" };
 const NEVER_BEGAN: Told = { ...TROUBLES.network, text: "call.trouble.networkAtStart" };
 const NO_LANGUAGE: Told = { text: "voice.call.noLanguage", remedy: "voice-settings", label: "call.trouble.openVoiceSettings" };
@@ -155,7 +156,7 @@ function OtherTroubleNotice({ call, need, trouble, ...placed }: Placed & { call:
   const refused = call.refusedLanguage;
   const model = call.refusedModel;
   const chatRunsOn = placed.bot.tasks?.find(({ threadId }) => threadId === call.threadId)?.hostedOn;
-  const { text, remedy, label: labelKey } = need && trouble !== "key-away" ? toldOfNeed(need, call.device) : call.failedThinker ? toldOfAi(call.failedThinker) : model ? NO_MODEL : refused ? (!call.service ? ENGLISH_ONLY : (placed.bot.voiceLanguage ?? "auto") !== "auto" ? NO_LANGUAGE_OF_THE_BOT : NO_LANGUAGE) : call.serviceLineLost ? SERVICE_LINE_LOST : trouble === "network" && call.callId === undefined ? NEVER_BEGAN : trouble === "bot-away" && chatRunsOn ? CHAT_AWAY : TROUBLES[trouble];
+  const { text, remedy, label: labelKey } = need && trouble !== "key-away" ? toldOfNeed(need, call.device) : call.failedThinker ? toldOfAi(call.failedThinker) : model ? NO_MODEL : refused ? (!call.service ? ENGLISH_ONLY : (placed.bot.voiceLanguage ?? "auto") !== "auto" ? NO_LANGUAGE_OF_THE_BOT : NO_LANGUAGE) : call.serviceLineLost ? (call.callId === undefined ? SERVICE_NOT_REACHED : SERVICE_LINE_LOST) : trouble === "network" && call.callId === undefined ? NEVER_BEGAN : trouble === "bot-away" && chatRunsOn ? CHAT_AWAY : TROUBLES[trouble];
   const label = labelKey && t(labelKey);
   const language = VOICE_LANGUAGES.find(([code]) => code === refused)?.[1] ?? refused ?? "";
   const failed = call.failedService ?? call.service, uses = model?.service ?? (need?.kind === "key" ? need.service : failed);

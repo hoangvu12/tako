@@ -2445,6 +2445,7 @@
   "call.trouble.homeComputerAtStart": "आपके घर के कंप्यूटर से संपर्क नहीं हो पा रहा है। कॉल शुरू नहीं हुई।",
   "voice.bot.ownVoice": "कॉल पर {name} की अपनी आवाज़, हर डिवाइस से।",
   "call.trouble.serviceLine": "{service} से लाइन कट गई। कॉल होल्ड पर है।",
+  "call.trouble.serviceAtStart": "{service} से संपर्क नहीं हो पा रहा है। कॉल शुरू नहीं हुई।",
   "dictation.thisPhone.hint": "आपके घर के कंप्यूटर के बिना काम करता है",
   "dictation.trouble.homeComputer": "आपके घर के कंप्यूटर से संपर्क नहीं हो पा रहा है।",
   "dictation.useThisPhone": "यह फ़ोन इस्तेमाल करें",

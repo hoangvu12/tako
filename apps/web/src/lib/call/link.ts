@@ -132,7 +132,7 @@ async function askToStart(target: CallTarget, held: string | undefined, offer?: 
   } catch (error) {
     if (!(error instanceof ApiError)) throw new CallFailed("network");
     const { trouble, language, service, refusedModel, failedService, failedThinker, need, device } = (error.body ?? {}) as Partial<CallStartRefusal>;
-    throw new CallFailed(trouble ?? troubleWithoutReason(error), { service, refusedLanguage: language, refusedModel, failedService, failedThinker, need, device });
+    throw new CallFailed(trouble ?? troubleWithoutReason(error), { service, serviceLineLost: trouble === "network", refusedLanguage: language, refusedModel, failedService, failedThinker, need, device });
   }
 }
 

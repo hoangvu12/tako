@@ -340,6 +340,14 @@ describe("a call that cannot go on", () => {
     await vi.waitFor(() => expect(sent("/api/voice/call/start")).toHaveLength(2));
   });
 
+  it("names the voice service, not this computer's internet, when the computer answers that it can't reach that service", async () => {
+    answers["/api/voice/call/start"] = () => json({ error: "no", trouble: "network", service: "elevenlabs", failedService: "deepgram" }, 502);
+    chat(ada);
+    press("Call Ada");
+    await vi.waitFor(() => expect(text()).toContain("Can't reach Deepgram. The call didn't start."));
+    expect(named("Try again")).toBeDefined();
+  });
+
   it("frees the line when this page has no microphone to give the call", async () => {
     answers["/api/voice/call/start"] = () => json({ call: { ...CALL, status: "connecting" }, sound: { kind: "relay", outputRate: 24_000 } }, 201);
     chat(ada);

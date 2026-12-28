@@ -3495,6 +3495,7 @@
   "call.trouble.homeComputerAtStart": "Impossibile raggiungere il computer di casa. La chiamata non è partita.",
   "voice.bot.ownVoice": "La voce propria di {name} nelle chiamate, da ogni dispositivo.",
   "call.trouble.serviceLine": "La linea con {service} è caduta. La chiamata è in attesa.",
+  "call.trouble.serviceAtStart": "Impossibile raggiungere {service}. La chiamata non è partita.",
   "dictation.thisPhone.hint": "Funziona senza il computer di casa",
   "dictation.trouble.homeComputer": "Impossibile raggiungere il computer di casa.",
   "dictation.useThisPhone": "Usa questo telefono",

@@ -3246,6 +3246,7 @@
   "call.trouble.homeComputerAtStart": "Evdeki bilgisayarınıza ulaşılamıyor. Arama başlamadı.",
   "voice.bot.ownVoice": "{name} için aramalardaki kendi sesi, her cihazda.",
   "call.trouble.serviceLine": "{service} ile hat koptu. Arama beklemede.",
+  "call.trouble.serviceAtStart": "{service} hizmetine ulaşılamıyor. Arama başlamadı.",
   "dictation.thisPhone.hint": "Evdeki bilgisayarın olmadan çalışır",
   "dictation.trouble.homeComputer": "Evdeki bilgisayarınıza ulaşılamıyor.",
   "dictation.useThisPhone": "Bu telefonu kullan",

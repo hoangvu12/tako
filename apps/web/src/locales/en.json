@@ -6944,6 +6944,7 @@
   "call.trouble.homeComputerAtStart": "Can't reach your home computer. The call didn't start.",
   "voice.bot.ownVoice": "{name}'s own voice on calls, from every device.",
   "call.trouble.serviceLine": "Lost the line to {service}. The call is on hold.",
+  "call.trouble.serviceAtStart": "Can't reach {service}. The call didn't start.",
   "dictation.thisPhone.hint": "Works without your home computer",
   "dictation.trouble.homeComputer": "Can't reach your home computer.",
   "dictation.useThisPhone": "Use this phone",

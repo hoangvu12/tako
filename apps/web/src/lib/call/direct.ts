@@ -80,12 +80,12 @@ function connected(peer: RTCPeerConnection): Promise<void> {
   return new Promise((resolve, reject) => {
     const settle = () => {
       if (peer.connectionState === "connected") resolve();
-      else if (peer.connectionState === "failed") reject(new CallFailed("network"));
+      else if (peer.connectionState === "failed") reject(new CallFailed("network", { serviceLineLost: true }));
       else return;
       clearTimeout(timer);
       peer.removeEventListener("connectionstatechange", settle);
     };
-    const timer = setTimeout(() => reject(new CallFailed("network")), CONNECT_MS);
+    const timer = setTimeout(() => reject(new CallFailed("network", { serviceLineLost: true })), CONNECT_MS);
     peer.addEventListener("connectionstatechange", settle);
     settle();
   });

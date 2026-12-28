@@ -99,7 +99,7 @@ const thinkerRefused = (error: unknown, { isOpening = false } = {}): CallRefused
 
 const KEY_FAILS: Partial<Record<Extract<KeyVerdict, { ok: false }>["reason"], CallRefused["why"]>> = { refused: "refused", allowance: "allowance", "no-access": "refused", unreachable: "network" };
 
-async function refuseWrongKeys(parts: MixedParts, call: MixedCall, signal: AbortSignal): Promise<void> {
+async function refuseWrongKeys(parts: MixedParts, call: MixedCall, signal: AbortSignal, heard: () => void): Promise<void> {
   const hears = async () => {
     const { service } = parts.hears, input = hearingOf(parts, call);
     try {
@@ -122,7 +122,7 @@ async function refuseWrongKeys(parts: MixedParts, call: MixedCall, signal: Abort
     if (why) throw new CallRefused(why, "the speaking service's key");
   };
   codeForCall(parts.speaks.service.languages?.(parts.speaks.model, parts.speaks.key) ?? [call.language], call.language);
-  await Promise.all([hears(), speaks()]);
+  await Promise.all([hears().then(heard), speaks()]);
 }
 
 class MixedLine extends SpokenLine {
@@ -413,15 +413,15 @@ class MixedLine extends SpokenLine {
 
 export async function openMixedCall(parts: MixedParts, call: MixedCall, on: (event: ServiceEvent) => void, signal: AbortSignal): Promise<MixedLine> {
   const refused = new AbortController(), either = AbortSignal.any([signal, refused.signal, AbortSignal.timeout(OPENS_WITHIN_MS)]);
-  let thinks = false;
+  let thinks = false, hears = false;
   parts.speaks.service.warm?.(parts.speaks.model);
   const opening = parts.thinks.open({ instructions: `${briefOf({ ...call, speed: "normal" })}\n${HOW_TO_WRITE}`, tools: callTools(call.lookUps).map((tool) => WITHOUT_A_WORD.has(tool.name) ? tool : withWordsToSay(tool)) }, either)
     .then((thinker) => { thinks = true; return thinker; }, (error: unknown) => { throw thinkerRefused(error, { isOpening: true }); });
   const tooLate = new Promise<never>((_, reject) => {
-    either.addEventListener("abort", () => reject(thinks ? new CallRefused("network", "a voice service did not answer in time") : thinkerFailed("it did not answer in time")), { once: true });
+    either.addEventListener("abort", () => reject(thinks ? new CallRefused("network", "a voice service did not answer in time", hears ? {} : hearingFailed(parts)) : thinkerFailed("it did not answer in time")), { once: true });
   });
   try {
-    const [thinker] = await Promise.race([Promise.all([opening, refuseWrongKeys(parts, call, either)]), tooLate]);
+    const [thinker] = await Promise.race([Promise.all([opening, refuseWrongKeys(parts, call, either, () => { hears = true; })]), tooLate]);
     const line = new MixedLine(parts, call, thinker, on);
     on({ type: "open" });
     return line;

@@ -2569,6 +2569,7 @@
   "call.trouble.homeComputerAtStart": "Немає зв'язку з домашнім комп'ютером. Дзвінок не почався.",
   "voice.bot.ownVoice": "Власний голос {name} у дзвінках, на будь-якому пристрої.",
   "call.trouble.serviceLine": "Зв'язок із {service} втрачено. Дзвінок на утриманні.",
+  "call.trouble.serviceAtStart": "Немає зв'язку з {service}. Дзвінок не почався.",
   "dictation.thisPhone.hint": "Працює без домашнього комп'ютера",
   "dictation.trouble.homeComputer": "Немає зв'язку з домашнім комп'ютером.",
   "dictation.useThisPhone": "Використати цей телефон",

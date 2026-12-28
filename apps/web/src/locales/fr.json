@@ -2446,6 +2446,7 @@
   "call.trouble.homeComputerAtStart": "Impossible de joindre votre ordinateur à la maison. L'appel n'a pas commencé.",
   "voice.bot.ownVoice": "La voix propre à {name} pour les appels, depuis chaque appareil.",
   "call.trouble.serviceLine": "La ligne avec {service} est coupée. L'appel est en attente.",
+  "call.trouble.serviceAtStart": "Impossible de joindre {service}. L'appel n'a pas commencé.",
   "dictation.thisPhone.hint": "Fonctionne sans votre ordinateur à la maison",
   "dictation.trouble.homeComputer": "Impossible de joindre votre ordinateur à la maison.",
   "dictation.useThisPhone": "Utiliser ce téléphone",

@@ -3548,6 +3548,7 @@
   "call.trouble.homeComputerAtStart": "Não foi possível acessar o computador de casa. A chamada não começou.",
   "voice.bot.ownVoice": "A voz própria de {name} nas chamadas, em qualquer dispositivo.",
   "call.trouble.serviceLine": "A linha com {service} caiu. A chamada está em espera.",
+  "call.trouble.serviceAtStart": "Não foi possível conectar ao {service}. A chamada não começou.",
   "dictation.thisPhone.hint": "Funciona sem o computador de casa",
   "dictation.trouble.homeComputer": "Não foi possível acessar o computador de casa.",
   "dictation.useThisPhone": "Usar este celular",
