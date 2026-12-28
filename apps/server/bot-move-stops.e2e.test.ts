@@ -12,6 +12,7 @@ const GONE = { status: 503, error: "Gone." };
 let linked: LinkedServers;
 let laptopC: LinkedServer;
 let desktopF: LinkedServer;
+let deskA: LinkedServer;
 const lettingThrough: Array<() => void> = [];
 
 async function api(server: LinkedServer, method: string, path: string, body?: unknown): Promise<{ status: number; body: any }> {
@@ -48,8 +49,8 @@ const startMove = (bot: { id: string }) => ok(laptopC, "POST", `device-moves/${b
 
 beforeAll(async () => {
   process.env.TAKO_VERIFY_HOME_OUTSIDE = "1";
-  linked = await launchLinkedServers(["laptop-c", "desktop-f"], { scripted: true, wires: true, env: { TAKO_TEST_MOVE_UNANSWERED_MS: "6000" } });
-  [laptopC, desktopF] = linked.servers as [LinkedServer, LinkedServer];
+  linked = await launchLinkedServers(["laptop-c", "desktop-f", "desk-a"], { scripted: true, wires: true, env: { TAKO_TEST_MOVE_UNANSWERED_MS: "6000" } });
+  [laptopC, desktopF, deskA] = linked.servers as [LinkedServer, LinkedServer, LinkedServer];
   await vi.waitFor(() => ok(laptopC, "PUT", "home", { home: laptopC.id }), POLL);
 }, 120_000);
 afterEach(() => { for (const letThrough of lettingThrough.splice(0)) letThrough(); });
@@ -93,6 +94,29 @@ it("a bot whose new device disappears as it arrives lives on where it was, and t
   await expect.poll(() => moveState(bot.id), POLL).toBe("moved");
   expect(await botOn(desktopF, bot.id)).toMatchObject({ name: "Kes" });
   expect(await heard(desktopF, bot.id)).toContain("Done.");
+}, 240_000);
+
+it("a reminder cancelled and a routine deleted after a failed move leave every list, though the new device is off with its copies", async () => {
+  const bot = await botWithItsThings("Whimbrel");
+  const listed = async (server: LinkedServer) => {
+    const lists = await Promise.all(["waits", "routines"].map(async (list) => (await fetch(`${server.url}/api/${list}`)).json() as Promise<any>));
+    return { away: lists[0].missingDevices.map((device: any) => device.name), names: [...lists[0].waits, ...lists[1].routines].filter((row) => row.botId === bot.id).map((row) => row.name ?? row.label) };
+  };
+  lettingThrough.push(wireTo(desktopF).replaceAnswer(({ route }) => route === "bot-move-done", { status: 504, error: "Too slow." }));
+  gone(desktopF, ["bot-move-abandon"]);
+  await startMove(bot);
+  await expect.poll(() => moveState(bot.id), POLL).toBe("failed");
+  expect(await waitsOn(desktopF, bot.id)).toEqual(["lunch"]);
+  for (const server of [laptopC, deskA]) await expect.poll(() => listed(server), POLL).toEqual({ away: [], names: ["lunch", "Morning note"] });
+  await desktopF.stop();
+  for (const server of [laptopC, deskA]) await expect.poll(() => listed(server), POLL).toEqual({ away: ["desktop-f"], names: ["lunch", "Morning note"] });
+
+  const [wait] = ((await ok(laptopC, "GET", "waits")).waits as any[]).filter((one) => one.botId === bot.id);
+  const [routine] = ((await ok(laptopC, "GET", "routines")).routines as any[]).filter((one) => one.botId === bot.id);
+  await ok(laptopC, "POST", `waits/${wait.id}/cancel`);
+  await ok(laptopC, "DELETE", `routines/${routine.id}`);
+  for (const server of [laptopC, deskA]) await expect.poll(() => listed(server), { timeout: 15_000, interval: 250 }).toEqual({ away: ["desktop-f"], names: [] });
+  await desktopF.start();
 }, 240_000);
 
 it("a restart of the old device before the bot is handed over leaves the bot there, working", async () => {

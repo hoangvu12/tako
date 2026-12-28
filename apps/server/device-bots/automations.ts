@@ -71,19 +71,24 @@ export function createRemoteAutomations(deps: {
       }
     };
   };
+  const isLeftoverOnOfflineDevice = (deviceId: string, row: Row) => {
+    const owner = deps.botOwner(String(row.botId));
+    return owner !== undefined && owner !== deviceId && !deps.devices().some((device) => device.id === deviceId && device.online);
+  };
+  const listedRows = (deviceId: string, kind: (typeof LISTED_WHOLE)[number]) => [...rowsOf(deviceId)[kind].values()].filter((row) => !isLeftoverOnOfflineDevice(deviceId, row));
   const holder = (kind: AutomationKind, id: string) => {
-    const listing = linked(known).flatMap(([deviceId, rows]) => { const row = rows[kind].get(id); return row ? [{ deviceId, row }] : []; });
+    const listing = linked(known).flatMap(([deviceId, rows]) => { const row = rows[kind].get(id); return row && !isLeftoverOnOfflineDevice(deviceId, row) ? [{ deviceId, row }] : []; });
     return (listing.find(({ deviceId, row }) => deps.botOwner(String(row.botId)) === deviceId) ?? listing[0])?.deviceId;
   };
 
   const lastKnownOf = (deviceId: string, path: string, query: URLSearchParams): Lists => {
     const rows = rowsOf(deviceId);
-    const list = (kind: RowKind) => [...rows[kind].values()].toReversed();
-    if (path === LIST_OF.wait) return { waits: list("wait") };
-    if (path === LIST_OF.webhook) return { webhooks: list("webhook"), attempts: list("attempt") };
-    const runs = (list("run") as RoutineRun[]).sort((a, b) => b.scheduledFor - a.scheduledFor);
+    const whole = (kind: (typeof LISTED_WHOLE)[number]) => listedRows(deviceId, kind).toReversed();
+    if (path === LIST_OF.wait) return { waits: whole("wait") };
+    if (path === LIST_OF.webhook) return { webhooks: whole("webhook"), attempts: [...rows.attempt.values()].toReversed() };
+    const runs = ([...rows.run.values()] as RoutineRun[]).toReversed().sort((a, b) => b.scheduledFor - a.scheduledFor);
     const between = (from = -Infinity, to = Infinity) => runs.filter((run) => run.scheduledFor >= from && run.scheduledFor < to);
-    return { routines: list("routine"), runs: routineRunsFor(between, query) };
+    return { routines: whole("routine"), runs: routineRunsFor(between, query) };
   };
 
   const holdsAny = (deviceId: string) => deps.hasBots(deviceId) || Object.values(rowsOf(deviceId)).some((rows) => rows.size > 0);
@@ -93,7 +98,7 @@ export function createRemoteAutomations(deps: {
     const search = query.size ? `?${query}` : "";
     const devices = onlineOrHolding();
     const kinds = LISTED_WHOLE.filter((kind) => LIST_OF[kind] === path);
-    const before = kinds.map((kind) => ({ kind, ids: [...deps.here.ids(kind), ...linked(known).flatMap(([, rows]) => [...rows[kind].keys()])] }));
+    const before = kinds.map((kind) => ({ kind, ids: [...deps.here.ids(kind), ...linked(known).flatMap(([deviceId]) => listedRows(deviceId, kind).map((row) => row.id))] }));
     const read = await Promise.all(devices.map(async (device) => {
       const { missing } = await deps.reads.soon<Lists>(device, `${path}${search}`, { atOnce, learn: learnFrom(device.id), lastKnown: () => lastKnownOf(device.id, path, query) });
       return { device, missing };
