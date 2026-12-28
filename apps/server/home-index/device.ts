@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { SharedListGap } from "../../../packages/shared/home.ts";
 import { writeFileAtomicIfChanged } from "../atomic.ts";
 import type { DeviceLink } from "../device-link/link.ts";
-import { indexOrder, indexRead, indexView, indexWrite, withoutOwners, type IndexView, type WrittenRows } from "./rows.ts";
+import { indexOrder, indexRead, indexWrite, savedView, withoutOwners, type IndexView, type KnownView, type WrittenRows } from "./rows.ts";
 
 const WRITE_AFTER_MS = 150;
 const WATCH_WAIT_MS = 15_000;
@@ -13,7 +13,7 @@ const READ_TIMEOUT_MS = 2_500;
 const RETRY_MS = 2_000;
 const HOME_CHECK_MS = 200;
 
-const lastListSchema = z.object({ home: z.string(), view: indexView });
+const lastListSchema = z.object({ home: z.string(), view: savedView });
 
 function readLastList(file: string): z.infer<typeof lastListSchema> | null {
   try {
@@ -31,7 +31,7 @@ export function indexHome(link: Pick<DeviceLink, "devices">, chosen: string | nu
 }
 
 export interface HomeIndex {
-  lastRead(): IndexView | null;
+  lastRead(): KnownView | null;
   gap(): SharedListGap;
   awaitsRows(): boolean;
   readNow(): Promise<void>;
@@ -44,12 +44,12 @@ export function startHomeIndex(deps: {
   lastListFile: string;
   home(): string | null;
   ownRows(): Promise<WrittenRows>;
-  changed(view: IndexView | null, before: IndexView | null): void;
+  changed(view: KnownView | null, before: KnownView | null): void;
 }): HomeIndex {
   const { link } = deps;
   const lastList = readLastList(deps.lastListFile);
-  let fromHome: IndexView | null = lastList?.view ?? null;
-  let mirror: IndexView | null = fromHome && withoutOwners(fromHome, link.hasLeft);
+  let fromHome: KnownView | null = lastList?.view ?? null;
+  let mirror: KnownView | null = fromHome && withoutOwners(fromHome, link.hasLeft);
   let rowsFrom: string | null = lastList?.home ?? null;
   let reachedHome: string | null = null;
   let written: { home: string; rows: string } | null = null;
@@ -67,7 +67,7 @@ export function startHomeIndex(deps: {
     return { ...view, bots: [...view.bots, ...without(bots, view.bots)], threads: [...view.threads, ...without(threads, view.threads)] };
   }
 
-  const take = (view: IndexView | null) => {
+  const take = (view: KnownView | null) => {
     const before = mirror;
     fromHome = view;
     mirror = view && withoutOwners(view, link.hasLeft);
@@ -107,9 +107,9 @@ export function startHomeIndex(deps: {
       });
   };
 
-  function keepLastList(home: string): void {
+  function keepLastList(home: string, view: KnownView): void {
     try {
-      writeFileAtomicIfChanged(deps.lastListFile, `${JSON.stringify({ home, view: fromHome })}\n`, { durable: false });
+      writeFileAtomicIfChanged(deps.lastListFile, `${JSON.stringify({ home, view: savedView.parse(view) })}\n`, { durable: false });
     } catch (error) {
       console.error("the list from Home could not be saved for the next start", error);
     }
@@ -121,9 +121,12 @@ export function startHomeIndex(deps: {
       const unchanged = "unchanged" in answer;
       if (deps.home() !== home || (unchanged && rowsFrom !== home)) return false;
       reachedHome = home;
-      if (!unchanged) take(withRowsNotWrittenThereYet(answer, home));
+      if (!unchanged) {
+        const view = withRowsNotWrittenThereYet(answer, home);
+        take(view);
+        keepLastList(home, view);
+      }
       rowsFrom = home;
-      if (!unchanged) keepLastList(home);
       if (!fromHome?.devices.some((device) => device.id === link.id)) {
         written = null;
         writeOwnRowsSoon();

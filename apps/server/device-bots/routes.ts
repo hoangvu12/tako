@@ -29,7 +29,7 @@ import { LIST_CHANGED_FRAME } from "../../../packages/shared/list-changes.ts";
 import type { LiveCallState, ServerFrame } from "../../../packages/shared/wire.ts";
 import { CallsElsewhere } from "../voice/calls-elsewhere.ts";
 import { startHomeIndex, type HomeIndex } from "../home-index/device.ts";
-import { botRow, type BotRow, type IndexView, type ThreadRow, type WrittenRows } from "../home-index/rows.ts";
+import { botRow, type BotRow, type KnownView, type ThreadRow, type WrittenRows } from "../home-index/rows.ts";
 import type { BotRecord, Store, StoreChange } from "../store.ts";
 import type { NotificationsElsewhere } from "../routes/tako-notifications.ts";
 import { bodyOf, createAnswers, mayHaveGoneThrough } from "./answers.ts";
@@ -119,7 +119,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     broadcast({ kind: "waits", [RELAYED_FIELD]: deviceId });
   };
 
-  const hostedMap = (view: IndexView | null) => {
+  const hostedMap = (view: KnownView | null) => {
     const byBot = new Map<string, Task[]>();
     for (const row of view?.threads ?? []) {
       if (row.hostedTask) byBot.set(row.botId, [...byBot.get(row.botId) ?? [], { ...row.hostedTask, hostedOn: row.owner }]);
@@ -136,7 +136,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     return { ...bot, tasks: [...tasks, ...hosted] };
   }
 
-  const ownerMaps = (view: IndexView | null) => {
+  const ownerMaps = (view: KnownView | null) => {
     for (const map of [...Object.values(owners), threadBots]) map.clear();
     for (const bot of remoteBots(view)) {
       owners.bots.set(bot.id, bot.owner);
@@ -153,11 +153,11 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
 
   const deviceName = (id: string) => [...link.devices(), ...index.lastRead()?.devices ?? []].find((device) => device.id === id)?.name ?? id;
   const shown = ({ owner, ...row }: BotRow): Wire => ({ ...elsewhere(row, owner), chiefOfStaff: undefined, device: { id: owner, name: deviceName(owner) }, deviceOffline: !isOnline(owner), fromIndex: true });
-  const remoteBots = (view: IndexView | null) => (view?.bots ?? [])
+  const remoteBots = (view: KnownView | null) => (view?.bots ?? [])
     .map((row) => (row.owner === link.id ? { ...row, owner: movedAway(row.id)?.to ?? link.id } : row))
     .filter((row) => row.owner !== link.id && !here(row.id));
-  const inOrder = <T extends { id: string }>(bots: readonly T[], view: IndexView | null) => reorderStable(bots, view?.order ?? []);
-  const everyBot = (view: IndexView | null) => inOrder([...store.bots.filter((bot) => here(bot.id)), ...remoteBots(view)].map(({ id }) => ({ id })), view);
+  const inOrder = <T extends { id: string }>(bots: readonly T[], view: KnownView | null) => reorderStable(bots, view?.order ?? []);
+  const everyBot = (view: KnownView | null) => inOrder([...store.bots.filter((bot) => here(bot.id)), ...remoteBots(view)].map(({ id }) => ({ id })), view);
 
   const showOrder = (botIds: string[]) => {
     const local = botIds.filter(here);
@@ -165,7 +165,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     broadcast({ kind: "bots.order", botIds });
   };
 
-  function indexChanged(view: IndexView | null, before: IndexView | null): void {
+  function indexChanged(view: KnownView | null, before: KnownView | null): void {
     ownerMaps(view);
     if (!view) return;
     const hosted = hostedMap(view);
