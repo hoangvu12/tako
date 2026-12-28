@@ -3,10 +3,11 @@ import { WebSocketServer, type RawData, type WebSocket } from "ws";
 
 import { isMobileOrigin, mobileBearer } from "../mobile/request.ts";
 import { isSameOrigin, type RequestAuth } from "../request-auth.ts";
+import { CALL_ALIVE_MS } from "../../../packages/shared/voice-call.ts";
 import type { Upgrades } from "../routes/upgrades.ts";
 
 const LARGEST_FRAME_BYTES = 24_000 * Int16Array.BYTES_PER_ELEMENT;
-const PING_MS = 15_000;
+const UNANSWERED_PINGS = 2;
 
 export const bytesOf = (data: RawData): Buffer => Array.isArray(data) ? Buffer.concat(data) : data instanceof ArrayBuffer ? Buffer.from(data) : data;
 
@@ -24,14 +25,14 @@ export function createPageSockets(upgrades: Upgrades, owns: (path: string) => bo
         res.detachSocket(pending.socket);
         pending.release();
         sockets.handleUpgrade(req, pending.socket, pending.head, (ws) => {
-          let alive = true;
+          let unanswered = 0;
           const ping = setInterval(() => {
-            if (!alive) return ws.terminate();
-            alive = false;
+            if (unanswered === UNANSWERED_PINGS) return ws.terminate();
+            unanswered += 1;
             ws.ping();
-          }, PING_MS);
+          }, CALL_ALIVE_MS);
           ping.unref();
-          ws.on("pong", () => { alive = true; });
+          ws.on("pong", () => { unanswered = 0; });
           ws.on("error", () => ws.terminate());
           ws.on("close", () => clearInterval(ping));
           joined(ws);

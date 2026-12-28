@@ -200,6 +200,24 @@ describe("a call's start and end", () => {
     await expect(t.start({ offer: "offer-sdp" })).resolves.toMatchObject({ call: { callId, status: "live" } });
   });
 
+  it("stops the clock as soon as the caller's page is gone, and takes no time off when that page comes back to the same line", async () => {
+    const t = setup({}, { sound: "direct" });
+    await t.start({ offer: "offer-sdp" });
+    const page = t.join();
+    await vi.advanceTimersByTimeAsync(10_000);
+    page.call.gone(false);
+    const goneAt = Date.now();
+    expect(t.states.at(-1)).toMatchObject({ status: "live", heldAt: goneAt });
+    await vi.advanceTimersByTimeAsync(5_000);
+    const back = t.join();
+    expect(t.states.at(-1)).not.toHaveProperty("heldAt");
+    expect(t.states.at(-1)).not.toHaveProperty("heldMs");
+    back.call.gone(false);
+    const goneAgainAt = Date.now();
+    await vi.advanceTimersByTimeAsync(PAGE_RETURN_MS);
+    expect(t.states.at(-1)).toMatchObject({ paused: true, heldAt: goneAgainAt });
+  });
+
   it("ends a call whose sound goes straight to the service when its page never came, and leaves no record of it", async () => {
     const t = setup({}, { sound: "direct" });
     await t.start({ offer: "offer-sdp" });

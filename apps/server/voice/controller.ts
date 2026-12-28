@@ -142,6 +142,10 @@ export class CallController {
       call.wentLive = true;
       if (call.holdTimer) this.clear(call, call.holdTimer);
       call.holdTimer = null;
+      if (call.state.heldAt !== undefined) {
+        delete call.state.heldAt;
+        this.emit(call);
+      }
       page.tell({ type: "open" });
       this.tellWaitingResults(call);
       return {
@@ -154,7 +158,9 @@ export class CallController {
           if (call.state.status === "ended") return;
           if (left) return this.finish(call, "hung-up");
           this.hold(call);
+          call.state.heldAt ??= this.now();
           if (call.service.sound === "relay") this.pause(call);
+          else this.emit(call);
         },
       };
     };

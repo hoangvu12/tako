@@ -432,6 +432,15 @@ posixOnly("a call through a voice service", () => {
     await expect.poll(async () => (await lines(bot.threadId)).filter(({ kind }) => kind === "call").map((row) => row.call?.callId), { timeout: 5_000 }).toEqual([call.callId]);
   }, 30_000);
 
+  it("holds the call within seconds when the caller's connection goes dead without closing", async () => {
+    const { page } = await startCall(await createBot());
+    page.socket.pause();
+    const deadSince = Date.now();
+    await expect.poll(async () => (await current())?.paused, { timeout: 40_000 }).toBe(true);
+    expect((await current())!.heldAt! - deadSince).toBeLessThan(13_500);
+    page.socket.terminate();
+  }, 60_000);
+
   it("tells the page its line is alive as soon as it joins", async () => {
     const { page, hangUp } = await startCall(await createBot());
     const answered = once(page.socket, "pong");
