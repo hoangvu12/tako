@@ -46,7 +46,7 @@ function useSize(ref: RefObject<HTMLElement | null>): Size | null {
 
 export function LiveStage({ card, playsBlocksSince, shownSince, hasPicture, mustLeave, onCovers, onWord, onOver, onLeft }: LiveStageProps) {
   const reduced = useMotionReduced();
-  const drawing = useRef<HTMLCanvasElement>(null);
+  const drawing = useRef<HTMLSpanElement>(null);
   const { renderer, boxesRead, failed } = useRenderer(drawing);
   const live = usePlayedDesign(card.botId, card.designId, card.revision);
   const { play, problem, playsNow, playSince, isChecking } = live;
@@ -109,7 +109,7 @@ export function LiveStage({ card, playsBlocksSince, shownSince, hasPicture, must
 
   return (
     <span data-live-stage={covers ? "shown" : "hidden"} className={cn("absolute inset-0 overflow-hidden bg-canvas", !reduced && "transition-opacity duration-200 ease-out", !covers && "opacity-0")}>
-      <canvas ref={drawing} className="block size-full" />
+      <span ref={drawing} className="block size-full" />
       {renderer && view && <WorkerCursors live={live} now={now} view={view} renderer={renderer} />}
     </span>
   );

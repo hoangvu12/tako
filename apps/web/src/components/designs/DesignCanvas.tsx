@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { useElapsed } from "@/lib/app-loading";
 import { cn } from "@/lib/cn";
 import { COMPOSER_FIELD, escapeIsUnclaimed, leaveCaretInComposer } from "@/lib/composer-focus";
@@ -28,7 +28,7 @@ type DesignTab = TabOf<"design">;
 
 const NARROWEST_NAME = 40;
 const ENDS_SOFTLY = "transition-opacity duration-200 ease-out motion-reduce:transition-none";
-const ZOOM_BUTTON = "flex h-7 min-w-7 cursor-pointer items-center justify-center rounded-full px-1.5 text-[13px] text-ink-secondary hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus touch:h-9 touch:min-w-9";
+const ZOOM_BUTTON = "flex h-7 min-w-7 cursor-pointer items-center justify-center rounded-full px-1.5 text-[13px] text-ink-secondary hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus touch:h-9 touch:min-w-9 disabled:pointer-events-none disabled:opacity-40";
 
 export function DesignCanvas({ tab, bot }: { tab: DesignTab; bot: Bot | undefined }) {
   const { state, dispatch } = useStore();
@@ -85,11 +85,14 @@ function Surface({ played, tab, name, picksGoTo }: { played: PlayedDesign; tab: 
   const { play, design, now, problem } = played;
   const isGone = problem === "gone";
   const surface = useRef<HTMLDivElement>(null);
-  const drawing = useRef<HTMLCanvasElement>(null);
-  const { renderer, boxesRead, failed, retry } = useRenderer(drawing);
+  const drawing = useRef<HTMLDivElement>(null);
+  const { renderer, boxesRead, failed, retry } = useRenderer(drawing, tab.designId);
+  const [opensDrawn] = useState(renderer !== null);
   const canvas = useCanvasView(surface);
   const { view } = canvas;
   const boxes = useMemo(() => new Map(design && renderer ? renderer.screens(design) : []), [design, renderer, boxesRead]);
+  const isEmpty = design !== null && renderer !== null && !boxes.size, canMove = view !== null && boxes.size > 0;
+  const percent = canMove ? Math.round(view.zoom * 100) : null;
   const { look } = tab;
   const id = tabId(tab);
   const shownFor = useRef<{ look: DesignLook | undefined } | null>(null);
@@ -141,7 +144,7 @@ function Surface({ played, tab, name, picksGoTo }: { played: PlayedDesign; tab: 
         onKeyDown={onKeyDown}
         className={cn("@container absolute inset-0 touch-none select-none overflow-hidden focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus", ENDS_SOFTLY, isGone && "opacity-0", canvas.dragging ? "cursor-grabbing" : "cursor-grab")}
       >
-        <canvas ref={drawing} aria-hidden="true" className="block size-full" />
+        <div ref={drawing} className="size-full" />
         {picksGoTo && play && renderer && view && !isGone && <CanvasPicks surface={surface} design={play.design} renderer={renderer} boxes={boxes} view={view} pointAt={canvas.pointAt} threadId={picksGoTo} />}
         {view && design && [...boxes].map(([id, box]) => {
           const screen = design.nodes[id]?.name, width = box.w * view.zoom;
@@ -163,15 +166,15 @@ function Surface({ played, tab, name, picksGoTo }: { played: PlayedDesign; tab: 
         })}
         {view && renderer && <WorkerCursors live={played} now={now} view={view} renderer={renderer} withNames />}
       </div>
-      <CanvasCover canDraw={Boolean(design && renderer) || failed || problem !== null} />
+      {!opensDrawn && <CanvasCover canDraw={Boolean(design && renderer) || failed || problem !== null} />}
       {boxes.size > 0 && <GoneScreens look={look} screens={boxes} />}
       {failed && <Says title={t("design.canvas.undrawable")} onRetry={retry} />}
-      {design && renderer && !boxes.size && <Says title={t("design.canvas.empty")} />}
-      {view && boxes.size > 0 && (
-        <div className={cn("absolute bottom-4 right-3.5 flex h-9 items-center gap-0.5 rounded-full px-1 touch:h-11", ELEVATED_FLOAT, ENDS_SOFTLY, isGone ? "pointer-events-none opacity-0" : "animate-fade-in")}>
-          <button type="button" onClick={canvas.zoomOut} aria-label={t("design.canvas.zoomOut")} title={t("design.canvas.zoomOut")} className={ZOOM_BUTTON}><Icon name="minus" size={14} /></button>
-          <button type="button" data-canvas-fit onClick={fitAll} aria-label={t("design.canvas.fitAll", { percent: Math.round(view.zoom * 100) })} title={t("design.canvas.fitAllShort")} className={cn(ZOOM_BUTTON, "min-w-[46px] tabular-nums")}>{Math.round(view.zoom * 100)}%</button>
-          <button type="button" onClick={canvas.zoomIn} aria-label={t("design.canvas.zoomIn")} title={t("design.canvas.zoomIn")} className={ZOOM_BUTTON}><Icon name="plus" size={14} /></button>
+      {isEmpty && <Says title={t("design.canvas.empty")} />}
+      {!failed && !isEmpty && (design || !problem) && (
+        <div className={cn("absolute bottom-4 right-3.5 flex h-9 items-center gap-0.5 rounded-full px-1 touch:h-11", ELEVATED_FLOAT, ENDS_SOFTLY, isGone && "pointer-events-none opacity-0")}>
+          <button type="button" disabled={!canMove} onClick={canvas.zoomOut} aria-label={t("design.canvas.zoomOut")} title={t("design.canvas.zoomOut")} className={ZOOM_BUTTON}><Icon name="minus" size={14} /></button>
+          <button type="button" data-canvas-fit disabled={!canMove} onClick={fitAll} aria-label={percent === null ? t("design.canvas.fitAllShort") : t("design.canvas.fitAll", { percent })} title={t("design.canvas.fitAllShort")} className={cn(ZOOM_BUTTON, "min-w-[46px] tabular-nums")}>{percent !== null && `${percent}%`}</button>
+          <button type="button" disabled={!canMove} onClick={canvas.zoomIn} aria-label={t("design.canvas.zoomIn")} title={t("design.canvas.zoomIn")} className={ZOOM_BUTTON}><Icon name="plus" size={14} /></button>
         </div>
       )}
     </>

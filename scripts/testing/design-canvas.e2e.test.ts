@@ -296,6 +296,58 @@ describe.skipIf(!enabled)("a Design in the chat", () => {
     await expect.poll(names).toEqual(["today", "trip", "packing"]);
   }, 120_000);
 
+  it("shows the drawing and its zoom buttons in the first frame when it is opened again", async () => {
+    await app.load();
+    const seen = `(() => {
+      const canvas = document.querySelector('${SURFACE} canvas'), small = new OffscreenCanvas(60, 60).getContext("2d");
+      if (canvas.width) small.drawImage(canvas, 0, 0, 60, 60);
+      return {
+        isDrawn: small.getImageData(0, 0, 60, 60).data.some((value) => value > 0),
+        isCovered: Boolean(document.querySelector("[data-canvas-cover]")),
+        zoom: document.querySelector("[data-canvas-fit]")?.textContent,
+        buttons: [...document.querySelectorAll('${CANVAS} button:enabled')].map((one) => one.ariaLabel ?? one.textContent),
+      };
+    })()`;
+    const inTheFirstFrame = (press: string) => app.evaluate(`new Promise((done) => {
+      document.querySelector(${JSON.stringify(press)}).click();
+      requestAnimationFrame(() => done(${seen}));
+    })`);
+    await open();
+    await app.until(`!document.querySelector("[data-canvas-cover]")`, "the drawing");
+    const shown = await app.evaluate(seen);
+    expect(shown).toMatchObject({ isDrawn: true, zoom: expect.stringMatching(/^\d+%$/) });
+
+    await app.click("[data-side-tab=bot]");
+    await closed();
+    expect(await inTheFirstFrame("[data-side-tab=design] [role=tab]")).toEqual(shown);
+  }, 120_000);
+
+  it("shows what the bot changed meanwhile when it is opened again, drawn as on a first opening", async () => {
+    await app.load();
+    const picture = async () => {
+      await app.settled();
+      await delay(700);
+      const { x, y, width, height } = await app.box(SURFACE);
+      return (await app.request("Page.captureScreenshot", { format: "png", clip: { x, y, width, height, scale: 1 } })).data as string;
+    };
+    await open();
+    const before = await picture();
+    await app.click(CLOSE);
+    await closed();
+    const trip = app.design!.nodes.trip!;
+    app.design = { ...app.design!, revision: app.design!.revision + 1, nodes: { ...app.design!.nodes, trip: { ...trip, background: "#d04030" } as typeof trip } };
+    const { screens, nodes: _nodes, ...summary } = app.design;
+    await app.frame({ kind: "design.changed", botId: app.botId, design: { ...summary, screens: screens.length } });
+    await open();
+    const again = await picture();
+    expect(again).not.toBe(before);
+    const { design } = app;
+    await app.load();
+    app.design = design;
+    await open();
+    expect(again).toBe(await picture());
+  }, 120_000);
+
   it("says that a Design is gone, and offers another try when it can't be read", async () => {
     await app.load();
     app.unreadable = true;
