@@ -11,18 +11,19 @@ import { setMode } from "./testing/permission-mode.ts";
 import { launchRestartableServer, type RestartableServer } from "./testing/restartable-server.ts";
 
 type Bot = { id: string; threadId: string };
-interface Card { requestId: string; title: string; subtitle: string; tool?: string; answered?: string; revision?: number; email?: unknown; script?: { first?: string }; scriptList?: { items: Array<{ title: string; text: string; state?: string }> } }
+interface Card { requestId: string; title: string; subtitle: string; autoApplied?: boolean; notAskedBecause?: string;  tool?: string; answered?: string; revision?: number; email?: unknown; script?: { first?: string }; scriptList?: { items: Array<{ title: string; text: string; state?: string }> } }
 
 const root = mkdtempSync(join(tmpdir(), "tako-script-apps-"));
-const calls = join(root, "calls.json"), results = join(root, "results.jsonl");
+const calls = join(root, "calls.json"), results = join(root, "results.jsonl"), secondAi = join(root, "second-ai.json"), checks = join(root, "checks.jsonl");
 let apps: FakeApps, browser: Awaited<ReturnType<typeof fakeAgentBrowser>>, server: RestartableServer;
 
 beforeAll(async () => {
+  writeFileSync(secondAi, "{}");
   apps = await startFakeApps();
   browser = await fakeAgentBrowser("https://accounts.example.com/login");
   server = await launchRestartableServer({ env: { TAKO_APP_CATALOG_DIR: apps.catalogDir, ...browser.env }, instances: {
     claude: { driver: "claudeAgent", displayName: "Fixture Claude", config: { cli: join(import.meta.dirname, "testing", "fake-claude-cli.ts") },
-      environment: { FAKE_CLAUDE_TOOL_CALLS_FILE: calls, FAKE_CLAUDE_TOOL_RESULTS: results } },
+      environment: { FAKE_CLAUDE_TOOL_CALLS_FILE: calls, FAKE_CLAUDE_TOOL_RESULTS: results, FAKE_CLAUDE_VERSION: "2.1.296", FAKE_CLAUDE_TEXT_ROUTES: secondAi, FAKE_CLAUDE_TEXT_LOG: checks } },
   } });
   for (const app of ["gmail", "googlecalendar", "slack"]) await api(`/api/connectors/apps/${app}/key`, { body: { values: apps.key } }, 201);
 }, 120_000);
@@ -122,6 +123,36 @@ it("sends messages at once where the bot has full access", async () => {
   expect(ran()).toEqual([["slack", "slack_post_message", { channel: "C1", text: "one" }], ["slack", "slack_post_message", { channel: "C1", text: "two" }]]);
   expect(await cards(fay)).toEqual([]);
 }, 90_000);
+
+it("on Auto, sends and deletes at once what the second AI allows, and lists at the end only what it stops", async () => {
+  const verdict = (decision: "allow" | "ask") => JSON.stringify({ decision, why: decision === "ask" ? "Nobody asked for this." : "They asked for it.", rule: null });
+  writeFileSync(secondAi, JSON.stringify({ "stranger@example.test": verdict("ask"), "pinned-note": verdict("ask"), personWords: verdict("allow") }));
+  writeFileSync(checks, "");
+  await setMode(server.url, "auto");
+  const dee = await create("Dee");
+  const { ok, text } = await script(dee, `
+    const sent = [];
+    for (const to of ["bo", "stranger", "cy"]) sent.push(await tako("run_app_action", { app: "gmail", action: "gmail_send_email", input: { receiver: [to + "@example.test"], subject: "Friday", body: "Hi", body_type: "plain_text" } }));
+    for (const ts of ["17", "pinned-note"]) sent.push(await tako("run_app_action", { app: "slack", action: "slack_delete_message", input: { ts } }));
+    return sent.map((one) => one.queued === true);`);
+  expect(ok, text).toBe(true);
+  expect(text).toContain("Returned: [false,true,false,false,true]");
+  expect(readFileSync(checks, "utf8").split("\n").filter((line) => line.includes("personWords"))).toHaveLength(5);
+  const target = ({ input }: { input: unknown }) => { const { receiver, ts } = input as { receiver?: string[]; ts?: string }; return receiver?.[0] ?? ts; };
+  expect(apps.calls.map(target)).toEqual(["bo@example.test", "cy@example.test", "17"]);
+
+  const shown = await cards(dee), list = shown.find((card) => card.scriptList);
+  expect(shown.filter((card) => card !== list)).toMatchObject(Array(3).fill({ autoApplied: true, notAskedBecause: "second-ai" }));
+  expect(list!.scriptList!.items).toMatchObject([{ email: { to: "stranger@example.test" } }, { title: "Delete Message in Slack", text: expect.stringContaining('"ts": "pinned-note"') }]);
+  apps.calls.length = 0;
+  const callInTheNewsTurn = [{ server: "agents", name: "list_bots", input: {} }];
+  writeFileSync(calls, JSON.stringify(callInTheNewsTurn));
+  rmSync(results, { force: true });
+  await answer(dee, list!, "allow");
+  await expect.poll(() => existsSync(results) && readFileSync(results, "utf8").endsWith("\n"), { timeout: 40_000 }).toBe(true);
+  writeFileSync(calls, "[]");
+  expect(apps.calls.map(target)).toEqual(["stranger@example.test", "pinned-note"]);
+}, 120_000);
 
 it("changes nothing in an app the bot may only read", async () => {
   const gus = await create("Gus", { connectorScopes: { apps: { googlecalendar: "read" } } });

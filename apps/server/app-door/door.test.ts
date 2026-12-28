@@ -213,7 +213,7 @@ describe("a bot on Auto", () => {
     const { door, turn, call, cards, ran } = world({ level: "auto", secondAi: says("ask", "Not asked for."), person: () => "deny" }), wanted = { app: "phone", action: "makePhoneCall", input: { to: "+1 555 0100" } };
     await call(wanted.app, wanted.action, wanted.input);
     const heldForTheEnd: unknown[] = [];
-    expect(text(await door.run({ ...turn, script: { heldForTheEnd } } as never, wanted))).toContain("already said no");
+    expect(text(await door.run({ ...turn, script: { heldForTheEnd, whileCardIsOpen: <T>(work: Promise<T>) => work } } as never, wanted))).toContain("already said no");
     expect(heldForTheEnd).toEqual([]);
     expect(cards).toHaveLength(1);
     expect(ran()).toEqual([]);

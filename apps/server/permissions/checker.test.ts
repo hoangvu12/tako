@@ -220,3 +220,13 @@ describe("the permission checker on an API key account", () => {
 it("says so when the bot's engine cannot be asked", async () => {
   await expect(checkStep(null, CHECK)).resolves.toEqual({ outcome: "failed", cause: "no model" });
 });
+
+it("runs five checks at the same moment, and starts the time of one that waited when its turn comes", async () => {
+  let asked = 0;
+  const reviewer = { model: "house-flash-3", review: () => (asked += 1) > 5 ? Promise.resolve(JSON.stringify(ALLOW)) : new Promise<string>(() => {}) };
+  const slow = Array.from({ length: 5 }, () => checkStep(reviewer, CHECK, 300));
+  const waited = checkStep(reviewer, CHECK, 200);
+  expect(asked).toBe(5);
+  await expect(Promise.all(slow)).resolves.toEqual(Array(5).fill({ outcome: "failed", cause: "too slow" }));
+  await expect(waited).resolves.toMatchObject({ outcome: "allow" });
+});

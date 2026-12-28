@@ -181,7 +181,7 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
         return confirmed ? { ok: true } : refuseOutbound(APP_PURCHASE_REFUSAL);
       }
       const { app, calls, summary } = outboundCard(outboundCalls);
-      const decided = step && !holdForScriptEnd ? await step.decide() : undefined;
+      const decided = step ? await step.decide() : undefined;
       if (decided && !active()) return refuseOutbound(TURN_ENDED);
       if (decided?.outcome === "go") return { ok: true, ...(decided.underRule ? { underRule: decided.underRule } : {}), ...(decided.secondAiAllowed ? { notAskedBecause: "second-ai" as const } : {}) };
       if (decided?.outcome === "refused") return refuseOutbound(decided.text);

@@ -24,6 +24,7 @@ export const TAKO_SCRIPT_DEFINITION = {
     `\`await tako(tool, args)\` calls one tool of this server, or of your apps, email, browser or computer, e.g. \`await tako("list_bots", {})\`. It returns the tool's data, or its text, and throws when the call fails. ` +
     `Calls have the permissions of direct ones. One that needs a yes (changing or deleting something, an email, a message) returns \`{ queued: true }\`: those go on one card when the script finishes; none run if it fails. ` +
     `One whose answer the script needs (a command on a computer, a new chat, a sign-in, an app change that isn't a delete) waits for its card instead, and one yes covers repeats. A no ends the script; what ran stays done. ` +
+    `Calls that don't depend on each other can go at once, with Promise.all. ` +
     `Secrets stay out: ${[...SECRET_TOOL_NAMES].join(", ")} and calls that carry a secret are direct calls. ` +
     `Also: \`await sleep(ms)\`, console.log; no files, network or shell. ` +
     `Limits: ${SCRIPT_LIMITS.steps} calls, ${TAKO_SCRIPT_TIME.maxMs / 1000} seconds without waits for cards, ${SCRIPT_LIMITS.outputChars} characters of output.`,

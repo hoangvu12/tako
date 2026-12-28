@@ -291,11 +291,13 @@ describe("purchases and emails on their own cards", () => {
     expect(held.waiting).toHaveLength(1);
   });
 
-  it("keeps a script's email from the person's own mailbox for the end, whole, and shows no card yet", async () => {
+  it("keeps a script's email from the person's own mailbox that is stopped for the end, whole, and shows no card yet", async () => {
     const held = setup(bot()), kept: HeldCall[] = [];
     const call = { slug: "EMAIL_SEND_MESSAGE", arguments: { to: ["ana@example.com"], subject: "Friday", text: "See you at 5." } };
     const mail = { files: [], ownMailbox: "me@shop.example", inReplyToId: "<1@x>", reviewOverrides: { app: "me@shop.example", from: "me@shop.example" } };
-    await expect(holdOwnEmail(held.hold, { bot: bot(), threadId: "t1", call, mail, mode: "auto", active: () => true, holdForScriptEnd: (one) => kept.push(one) })).resolves.toEqual({ ok: false, waits: true, text: '{"queued":true}' });
+    await expect(holdOwnEmail(held.hold, { bot: bot(), threadId: "t1", call, mail, mode: "auto", active: () => true, decide: decides({ outcome: "go", secondAiAllowed: true }).decide, holdForScriptEnd: (one) => kept.push(one) })).resolves.toEqual({ ok: true, asked: false, notAskedBecause: "second-ai" });
+    expect(kept).toEqual([]);
+    await expect(holdOwnEmail(held.hold, { bot: bot(), threadId: "t1", call, mail, mode: "auto", active: () => true, decide: decides({ outcome: "card", send: { key: "k" }, allowed: () => {} }).decide, holdForScriptEnd: (one) => kept.push(one) })).resolves.toEqual({ ok: false, waits: true, text: '{"queued":true}' });
     expect(kept).toMatchObject([{ kind: "send", call, title: "Send an email from me@shop.example", mail: { ownMailbox: "me@shop.example", inReplyToId: "<1@x>" } }]);
     expect(kept[0]!.text).toContain("See you at 5.");
     expect([held.waiting, held.appended]).toEqual([[], []]);

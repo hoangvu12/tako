@@ -98,8 +98,7 @@ export interface TakoActionsContext {
   generation: string;
   readBody: () => Promise<unknown>;
   mode?: TurnMode;
-  ask: (request: AskFirstRequest) => Promise<AskFirstOutcome>;
-  holdForScriptEnd?: (request: AskFirstRequest, calls: HeldAction[]) => boolean;
+  ask: (request: AskFirstRequest, forScriptEnd?: () => HeldAction[]) => Promise<AskFirstOutcome | "queued">;
   withStoredAvatar: (auth: RequestAuth, input: Record<string, unknown>) => Promise<Record<string, unknown>>;
 }
 
@@ -283,10 +282,8 @@ export function createTakoActions(deps: TakoActionsDeps) {
       ...(deletedName ? { requestId } : {}),
     };
     const asksFirst = action.asksFirst(input) || (ctx.mode === "read-only" && action.method !== "GET"), gone = goneAfter(call, conversationLanguage(ctx.threadId));
-    if (asksFirst && !action.answerNeeded && ctx.holdForScriptEnd?.(request, [held(call, { title: action.title, text: request.change })])) {
-      return ctx.json(ctx.res, 200, { text: HELD_FOR_THE_END, data: { queued: true } });
-    }
-    const asked = asksFirst ? await ctx.ask(request) : undefined;
+    const asked = asksFirst ? await ctx.ask(request, action.answerNeeded ? undefined : () => [held(call, { title: action.title, text: request.change })]) : undefined;
+    if (asked === "queued") return ctx.json(ctx.res, 200, { text: HELD_FOR_THE_END, data: { queued: true } });
     if (asked === "deny" || asked === "refused-read-only") return ctx.json(ctx.res, 403, { error: refusalOf(asked) });
     const keptOff = asksFirst ? await keptOffNow(ctx, [call]) : null;
     if (keptOff) return ctx.json(ctx.res, 403, { error: keptOff });
@@ -322,10 +319,8 @@ export function createTakoActions(deps: TakoActionsDeps) {
       tool: TAKO_ACTION_CARD, kind: firstToAsk?.action.kind ?? "access-setting", subject: words.title, change: words.subtitle, requestId, settingsChange: wanted, input: calls.map(({ action, input, device }) => ({ action: action.id, ...input, ...(device ? { on: device.name } : {}) })),
       ...(leavesBehind ? {} : { oncePerScript: JSON.stringify([[...new Set(wanted.rows.map(({ setting }) => setting))].sort(), widens]) }),
     };
-    if (mustAsk && !goesOnAfterwards && ctx.holdForScriptEnd?.(request, calls.map((call, index) => heldSetting(ctx, call, perCall[index]!)))) {
-      return ctx.json(ctx.res, 200, { text: HELD_FOR_THE_END, data: { queued: true } });
-    }
-    const asked = mustAsk ? await ctx.ask(request) : undefined;
+    const asked = mustAsk ? await ctx.ask(request, goesOnAfterwards ? undefined : () => calls.map((call, index) => heldSetting(ctx, call, perCall[index]!))) : undefined;
+    if (asked === "queued") return ctx.json(ctx.res, 200, { text: HELD_FOR_THE_END, data: { queued: true } });
     if (asked === "deny" || asked === "refused-read-only") return ctx.json(ctx.res, 403, { error: refusalOf(asked) });
     const keptOff = mustAsk ? await keptOffNow(ctx, calls) : null;
     if (keptOff) return ctx.json(ctx.res, 403, { error: keptOff });

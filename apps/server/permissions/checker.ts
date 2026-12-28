@@ -14,6 +14,7 @@ export type CheckResult =
   | { outcome: "failed"; cause: CheckFailure; detail?: string };
 
 const CHECK_LIMIT_MS = 10_000;
+const CHECKS_AT_ONCE = 5;
 const DETAIL_MAX_CHARS = 300;
 const NO_KEY = /\bsave an? .{1,40} API key\b|\bno .{1,40}\bkey\b|\bneeds a .{1,20} account\b|authentication required/i;
 
@@ -54,8 +55,27 @@ function failed(error: unknown): CheckResult {
   };
 }
 
+let running = 0;
+const waiting: Array<() => void> = [];
+
+async function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  if (running < CHECKS_AT_ONCE) running += 1;
+  else await new Promise<void>((start) => { waiting.push(start); });
+  try {
+    return await work();
+  } finally {
+    const next = waiting.shift();
+    if (next) next();
+    else running -= 1;
+  }
+}
+
 export async function checkStep(reviewer: PermissionReviewer | null, check: PermissionCheck, limitMs = CHECK_LIMIT_MS): Promise<CheckResult> {
   if (!reviewer) return { outcome: "failed", cause: "no model" };
+  return inTurn(() => runCheck(reviewer, check, limitMs));
+}
+
+async function runCheck(reviewer: PermissionReviewer, check: PermissionCheck, limitMs: number): Promise<CheckResult> {
   const stop = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const tooSlow = new Promise<CheckResult>((resolve) => {

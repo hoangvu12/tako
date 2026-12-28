@@ -213,7 +213,10 @@ export function createAppDoor(deps: AppDoorDeps) {
   async function approval(turn: DoorTurn, bot: DoorBot, app: AppListing, call: AppCall, attachments: Attachment[]): Promise<{ card?: string; underRule?: string; notAskedBecause?: NotAskedBecause; text?: string; waits?: true; asked?: true }> {
     const mode = deps.mode(turn.botId, turn.threadId);
     const step: Step = { kind: appActionKind(call), tool: call.slug, input: call.arguments ?? {}, app: app.label, target: call.app.label, ...(call.app.account ? { account: call.app.account } : {}) };
-    const decide = () => deps.decideStep(bot, turn.threadId, step);
+    const decide = () => {
+      const deciding = deps.decideStep(bot, turn.threadId, step);
+      return turn.script ? turn.script.whileCardIsOpen(deciding) : deciding;
+    };
     if (sendsWithApp(call)) {
       const answer = await deps.hold.hold({ bot, threadId: turn.threadId, tool: call.slug, calls: [call], mode, active: turn.active, attachments, step: { declined: deps.declinedStep(bot, turn.threadId, step), decide }, ...(turn.script ? { holdForScriptEnd: (held) => { turn.script!.heldForTheEnd.push(held); } } : {}), appAction: async () => { const named = await thingNamed(turn.botId, call, runRead); return named.share ? appAction(call, app, named) : undefined; }, emailDetails: async () => sayingWhichAccount(await appMailDetails({ runRead }, turn.botId, call, attachments), (await accounts.list()).filter((one) => one.app === app.id).length > 1) });
       if (!answer.ok) return { text: answer.text, ...(answer.waits ? { waits: answer.waits } : {}) };
@@ -222,14 +225,14 @@ export function createAppDoor(deps: AppDoorDeps) {
     const answeredByFence = deps.unattended.confines(turn.threadId);
     if (answeredByFence || !changesApp(call)) return {};
     if (mode === "full") return { notAskedBecause: "full-access" };
-    if (turn.script && call.app.effect === "delete" && mode !== "read-only") {
+    const checked = await decide();
+    if (turn.script && call.app.effect === "delete" && checked.outcome === "card") {
       turn.script.heldForTheEnd.push({ kind: "change", what: "changes", app: app.label, title: `${call.app.label} in ${app.label}`, text: redactSecretsInText(JSON.stringify(call.arguments ?? {}, null, 1)), call, files: attachments });
       return { text: QUEUED, waits: true };
     }
     const repeats = !call.app.raw;
     const onceForScript = repeats ? `${call.slug} ${call.app.account}` : undefined;
     const alreadyAnswered = turn.script?.hasAnswerFor(onceForScript) === true;
-    const checked = await (turn.script ? turn.script.whileCardIsOpen(decide()) : decide());
     const ownRule = checked.outcome === "card" && checked.rule?.stoppedBy === "your-rule";
     const refusedReadOnly = checked.outcome === "refused" && checked.readOnly === true;
     const decided = alreadyAnswered && !ownRule && !refusedReadOnly ? undefined : checked;
@@ -285,7 +288,7 @@ export function createAppDoor(deps: AppDoorDeps) {
       showOnCard({ state: result.ok ? "sent" : unsent(call, result) });
       if (result.ok) {
         const kind = appActionKind(call);
-        if (!asked && !turn.script && (kind === "app-send" || kind === "app-delete" || kind === "message")) await deps.recordUnasked({ botId: bot.id, threadId: turn.threadId, call, app, ...(underRule ? { underRule } : {}), ...(notAskedBecause ? { notAskedBecause } : {}) });
+        if (!asked && !(turn.script && notAskedBecause === "full-access") && (kind === "app-send" || kind === "app-delete" || kind === "message")) await deps.recordUnasked({ botId: bot.id, threadId: turn.threadId, call, app, ...(underRule ? { underRule } : {}), ...(notAskedBecause ? { notAskedBecause } : {}) });
         return { ok: true, call, output: result.output, files: result.files };
       }
       return result.reconnect ? signedOut(app, account) : failed(app, call, result);
