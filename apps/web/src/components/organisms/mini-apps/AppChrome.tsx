@@ -1,8 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { AppWindow, CircleAlert, Info, Loader2, RotateCw } from "@/icons";
+import { AppWindow, CircleAlert, Info, RotateCw } from "@/icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { AppNetwork } from "../../../../../../packages/shared/app";
+import { Spinner } from "@/components/atoms/Spinner";
 import { TextButton } from "@/components/atoms/TextButton";
 import { IconButton } from "@/components/atoms/IconButton";
 import { Button } from "@/components/atoms/Button";
@@ -120,7 +121,7 @@ export function AppPlaceholder({ height, loading, open, label }: {
     <div data-app-placeholder className="flex w-full flex-col items-center justify-center gap-2 px-4 text-center" style={{ height }}>
       {loading && slow && (
         <span role="status" className="flex items-center gap-1.5 text-[13px] text-ink-tertiary">
-          <Loader2 aria-hidden="true" size={14} className="animate-spin motion-reduce:animate-none" />
+          <Spinner />
           {t("app.loading")}
         </span>
       )}

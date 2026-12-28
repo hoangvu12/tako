@@ -19,13 +19,15 @@ function parsed(input: unknown): WidgetRoot {
 
 const dinner = () => parsed({ ...(WIDGET_SAMPLES.dinnerChoice as Record<string, unknown>), allowOther: false });
 const openDinner = () => parsed(WIDGET_SAMPLES.dinnerChoice);
-const row = (root: WidgetRoot, more: Partial<WidgetPayload> = {}): Message => ({ id: "w1", role: "bot", kind: "widget", at: 1, text: "fallback", widget: { v: 1, root, ...more } });
+const row = (root: WidgetRoot, more: Partial<WidgetPayload> = {}): Message => ({ id: cardId, role: "bot", kind: "widget", at: 1, text: "fallback", widget: { v: 1, root, ...more } });
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const fetchMock = vi.fn<(path: string, init?: RequestInit) => Promise<Response>>();
 const store = { state: {}, dispatch: vi.fn(), flushBotPatches: async () => null } as unknown as ReturnType<typeof useStore>;
 
 let host: HTMLDivElement;
 let root: Root;
+let cardsMade = 0;
+let cardId: string;
 
 function mount(message: Message) {
   act(() => root.render(createElement(BotEditorStore, { value: store, children: createElement(WidgetMessage, { botId: "scout", threadId: "t1", message }) })));
@@ -33,6 +35,7 @@ function mount(message: Message) {
 
 const find = <T extends Element = HTMLElement>(selector: string) => host.querySelector<T>(selector);
 const radios = () => Array.from(host.querySelectorAll<HTMLElement>('[role="radio"]'));
+const rowOf = (radio: HTMLElement) => radio.closest("label")!;
 const checked = () => radios().map((radio) => radio.getAttribute("aria-checked"));
 const button = (label: string) => Array.from(host.querySelectorAll<HTMLButtonElement>("button")).find((element) => element.textContent?.trim() === label)!;
 const press = (element: HTMLElement) => act(async () => { element.click(); });
@@ -46,6 +49,7 @@ const type = (input: HTMLInputElement, value: string) => act(() => {
 });
 
 beforeEach(() => {
+  cardId = `card-${++cardsMade}`;
   fetchMock.mockReset();
   fetchMock.mockImplementation(async () => reply(200, { ok: true }));
   vi.stubGlobal("fetch", fetchMock);
@@ -66,7 +70,7 @@ describe("a list the person picks one row from", () => {
     const group = find('[role="radiogroup"]')!;
     expect(group.getAttribute("aria-label")).toBe("Dinner tonight");
     expect(group.getAttribute("aria-required")).toBe("true");
-    expect(radios().map((radio) => radio.textContent)).toEqual([
+    expect(radios().map((radio) => rowOf(radio).textContent)).toEqual([
       "Butter chicken with naanRich, creamy, classic comfort food45 min",
       "Grilled veggie bowl with quinoaLight, healthy, quick to prepare20 min",
       "Margherita pizzaEasy, crowd-pleasing, order-in friendlyOrder in",
@@ -74,19 +78,18 @@ describe("a list the person picks one row from", () => {
     expect(checked()).toEqual(["false", "false", "false"]);
     expect(radios().map((radio) => radio.tabIndex)).toEqual([0, -1, -1]);
     expect(find('[role="listitem"]')).toBeNull();
-    expect(host.querySelectorAll('[role="radiogroup"] button')).toHaveLength(0);
   });
 
   it("chooses the row that is clicked, marks it, and sends its value with confirm", async () => {
     mount(row(dinner()));
-    await press(radios()[1]!.querySelector<HTMLElement>("div div")!);
+    await press(rowOf(radios()[1]!).querySelector<HTMLElement>("div div")!);
     expect(checked()).toEqual(["false", "true", "false"]);
     expect(radios().map((radio) => radio.tabIndex)).toEqual([-1, 0, -1]);
     expect(fetchMock).not.toHaveBeenCalled();
 
     await press(button("Pick this"));
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(sent()).toEqual({ messageId: "w1", ref: "confirm", rev: 0, values: { dish: "veggie-bowl" } });
+    expect(sent()).toEqual({ messageId: cardId, ref: "confirm", rev: 0, values: { dish: "veggie-bowl" } });
     act(() => button(t("question.details")).click());
     expect(checked()).toEqual(["false", "true", "false"]);
     await press(radios()[0]!);
@@ -113,13 +116,13 @@ describe("a list the person picks one row from", () => {
   it("sends a cancel with nothing chosen, and no values", async () => {
     mount(row(dinner()));
     await press(button("None of these"));
-    expect(sent()).toEqual({ messageId: "w1", ref: "cancel", rev: 0 });
+    expect(sent()).toEqual({ messageId: cardId, ref: "cancel", rev: 0 });
   });
 
-  it("moves the choice with the arrow keys, and chooses with Space or Enter", () => {
+  it("moves the choice with the arrow keys, and chooses with Enter", () => {
     mount(row(dinner()));
     act(() => radios()[0]!.focus());
-    key(radios()[0]!, " ");
+    key(radios()[0]!, "Enter");
     expect(checked()).toEqual(["true", "false", "false"]);
     key(radios()[0]!, "ArrowDown");
     expect(checked()).toEqual(["false", "true", "false"]);
@@ -148,9 +151,8 @@ describe("a list the person picks one row from", () => {
     mount(row(dinner()));
     await press(radios()[0]!);
     await press(button("Pick this"));
-    expect(find('[data-widget="w1"]')!.getAttribute("data-widget-state")).toBe("sending");
-    expect(radios().map((radio) => radio.getAttribute("aria-disabled"))).toEqual(["true", "true", "true"]);
-    expect(radios().map((radio) => radio.tabIndex)).toEqual([-1, -1, -1]);
+    expect(find('[data-widget]')!.getAttribute("data-widget-state")).toBe("sending");
+    expect(radios().every((radio) => radio.matches(":disabled"))).toBe(true);
     await press(radios()[2]!);
     key(radios()[0]!, "ArrowDown");
     expect(checked()).toEqual(["true", "false", "false"]);
@@ -161,8 +163,7 @@ describe("a list the person picks one row from", () => {
     expect(find('[role="radiogroup"]')).toBeNull();
     act(() => button(t("question.details")).click());
     expect(checked()).toEqual(["false", "false", "true"]);
-    expect(radios().map((radio) => radio.getAttribute("aria-disabled"))).toEqual(["true", "true", "true"]);
-    expect(radios().map((radio) => radio.tabIndex)).toEqual([-1, -1, -1]);
+    expect(radios().every((radio) => radio.matches(":disabled"))).toBe(true);
     await press(radios()[0]!);
     key(radios()[2]!, "ArrowUp");
     expect(checked()).toEqual(["false", "false", "true"]);
@@ -197,7 +198,7 @@ describe("a list the person picks one row from", () => {
     const rows = Array.from(host.querySelectorAll<HTMLButtonElement>('[role="listitem"] > button'));
     expect(rows).toHaveLength(3);
     await press(rows[1]!);
-    expect(sent()).toEqual({ messageId: "w1", ref: widgetActions(list)[1]!.ref, rev: 0, values: {} });
+    expect(sent()).toEqual({ messageId: cardId, ref: widgetActions(list)[1]!.ref, rev: 0, values: {} });
     expect(rows[1]!.getAttribute("aria-checked")).toBeNull();
   });
 });
@@ -208,7 +209,7 @@ describe("a list the person may answer in their own words", () => {
   it("offers Other after the rows as one more choice, with no field until it is chosen", () => {
     mount(row(openDinner()));
     expect(radios()).toHaveLength(4);
-    expect(radios()[3]!.textContent).toBe(t("question.other"));
+    expect(rowOf(radios()[3]!).textContent).toBe(t("question.other"));
     expect(checked()).toEqual(["false", "false", "false", "false"]);
     expect(other()).toBeNull();
   });
@@ -221,7 +222,7 @@ describe("a list the person may answer in their own words", () => {
     expect(other()!.placeholder).toBe(t("question.otherPlaceholder"));
     type(other()!, "Leftover dal");
     await press(button("Pick this"));
-    expect(sent()).toEqual({ messageId: "w1", ref: "confirm", rev: 0, values: { dish: "" }, other: { dish: "Leftover dal" } });
+    expect(sent()).toEqual({ messageId: cardId, ref: "confirm", rev: 0, values: { dish: "" }, other: { dish: "Leftover dal" } });
   });
 
   it("drops their words when a row is chosen after all", async () => {
@@ -231,7 +232,7 @@ describe("a list the person may answer in their own words", () => {
     await press(radios()[0]!);
     expect(other()).toBeNull();
     await press(button("Pick this"));
-    expect(sent()).toEqual({ messageId: "w1", ref: "confirm", rev: 0, values: { dish: "butter-chicken" } });
+    expect(sent()).toEqual({ messageId: cardId, ref: "confirm", rev: 0, values: { dish: "butter-chicken" } });
   });
 
   it("will not send Other with nothing typed when the list is required, and puts the focus in the field", async () => {

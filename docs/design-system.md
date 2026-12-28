@@ -29,21 +29,23 @@ A new part, look or size goes on that page.
 | `ButtonLink` | The same look on a link: a page to open, a file to save, a number to call | as `Button` | as `Button` |
 | `ButtonMark` | Only the drawn button, in a whole row that is pressed | as `Button` | as `Button` |
 | `PickerPill` | The button that shows what is picked and opens a list to pick another; `mark` stands before the words | | one |
-| `IconButton` | An action with an icon; `label` names it. In a bar marked `data-raised` an open one is lighter | `quiet`, `filled`, `floating`, `primary`, `danger` | `tight` 24, `row` 28, `window` 32, `card` 36, `large` 40; `square` in rows and strips |
+| `IconButton` | An action with an icon; `label` names it. In a bar marked `data-raised` an open one is lighter | `quiet`, `filled`, `floating`, `primary`, `danger` | `tight` 24, `row` 28, `window` 32, `card` 36, `large` 40, `day` 32 and 36 on touch; `square` in rows and strips |
 | `IconLink` | The same look on a link with only an icon: a file to save, a page to open; `label` names it | as `IconButton` | as `IconButton` |
 | `TextButton` | A small action inside text | `quiet`, `accent`, `danger` | `small` 12, `label` 13, `inline` as the words around it |
 | `TextLink` | A link inside text, underlined: a page that opens in the browser | | the words around it |
 | `Pressable` | A whole row, card or picture that acts when pressed; `className` and `style` lay out what is in it | `plain`, `row` | its content |
 | `Switch` | On or off, at once; return the save from `onCheckedChange`, or pass `busy`, and it shows the new state until the save ends; `disabled` is for what can't be switched now | `tint` for another colour | one |
 | `Checkbox` | Yes, no or `"some"`, saved later | `wrong` | one |
-| `ChoiceLabel` | A `Checkbox` or `Radio` as `box` with its words, one line of a list; on touch the whole line is pressed, and the lines stand without a gap (`touch:gap-0`) | | one |
+| `ChoiceLabel` | A `Checkbox` or `Radio` as `box` with its words, one line of a list; on touch the whole line is pressed, and the lines stand without a gap (`touch:gap-0`) | | `window`, `card` |
 | `CheckboxRow` | A whole row, card or chip that is ticked, several at once; `className` lays out what is in it | | its content |
-| `RadioGroup`, `Radio` | One of a few, each with room for words | `wrong` | one |
+| `RadioGroup`, `Radio` | One of a few, each with room for words; `fades={false}` where it stays as easy to see when it is off | `wrong` | one |
 | `RadioRow` | A whole row or card that is one of a few, inside a `RadioGroup`; `className` lays out what is in it | | its content |
 | `CheckboxMark`, `RadioMark` | Only the drawn box or circle, in a whole row that is pressed | `wrong` (circle) | one |
 | `SegmentedControl` | One of two to four short words | an option's `hint` shows on hover | `width`: `fit`, `equal` |
 | `Tabs`, `TabList`, `TabPanel` | Which view shows below; a tab's `count` stands quieter behind its words | | one |
 | `TextField`, `PasswordField` | One line | `wrong`; `start` and `end` for an icon or a key | `row` 28, `window` 32 and 48 in a phone drawer, `card` 40; `page` 44, on a whole phone page |
+| `DateField` | A date; a press anywhere on it opens the device's own calendar. With `onClear` it can be emptied again | `wrong` | `card` 40 |
+| `NumberField` | A small number with a step down and up beside it | | `card` 40 |
 | `BareField`, `BareTextArea` | Text typed in place, without a box: a name in a heading, a search inside a bar, a sentence in a card | | its place |
 | `TextArea` | Several lines; `grows` with them | `wrong` | `window`, `card` |
 | `Slider` | An amount to drag; `dots` mark stops | `tint` | one |
@@ -63,7 +65,9 @@ In `molecules/`. Each opens above everything else on the page, stays inside the 
 |---|---|
 | `Menu` | Actions behind a button. `rows` are plain data: `icon`, `note`, `end`, `checked`, `danger`, `submenu`, `heading`, `startsGroup`; `dense` for long lists. `MenuTrigger` opens it, `MenuContextTrigger` opens it on a right click or a hold |
 | `SharedMenu` | One menu for many rows of a list: the row that opens it says what it is about |
-| `Dropdown` | One of several values, with groups, notes, previews and `search`; `look`: `pill`, `field`, `bare`. The phone apps draw their own list |
+| `Dropdown` | One of several values, with groups, notes, previews and `search`; `look`: `pill`, `field`, `card` 40 in a chat card, `bare`. `start` is an icon before the words; with `onClear` the pick can be taken back; `opensAt` says where a long list starts when nothing is picked. `focusAfterPick` names what takes the focus after a pick. Its rows are built when it opens. The phone apps draw their own list |
+| `TimePicker` | A time of day, one every `step` minutes from `min` to `max`; it opens near now |
+| `WeekdayPicker` | Any of the seven days |
 | `Popover` | A small card at a button, with anything in it |
 | `FoldingList`, `FoldingRow` | A list to pick from whose rows can open to rows of their own; `landsOn` is the row that takes the focus |
 | `say`, `sayWithUndo` | A passing message; one of the same `kind` replaces the last. `<Toast>` shows one for as long as a part is on the page |

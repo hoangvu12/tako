@@ -1,12 +1,12 @@
-import { Fragment, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { widgetNumber, widgetString, widgetTakesOther, type WidgetNode } from "../../../../../../packages/shared/widget";
 import { isChoiceList, WidgetChoices, widgetPieces } from "./WidgetChoices";
-import { useWidgetForm, WidgetOtherInput } from "./WidgetControls";
-import { WIDGET_ROW, WIDGET_ROW_CONTROLS, WidgetListRow, WidgetNodeView } from "./WidgetNodes";
+import { OTHER_OPTION, useChosenByPress, useWidgetForm, WidgetOtherInput } from "./WidgetControls";
+import { WIDGET_ROW, WidgetListRow, WidgetNodeView } from "./WidgetNodes";
 import { ALIGN, fourSides, kids } from "./widget-style";
-import { RadioMark } from "@/components/atoms/Radio";
+import { Radio, RadioGroup } from "@/components/atoms/Radio";
 import { Pressable } from "@/components/atoms/Pressable";
 
 const isRow = (node: WidgetNode | undefined): boolean => node?.type === "Row" || node?.type === "Checkbox";
@@ -87,95 +87,47 @@ function ListBody({ root, items, headed }: { root: WidgetNode; items: WidgetNode
 
 function ChoiceRows({ rows, name, required, takesOther, more }: { rows: WidgetNode[]; name: string; required: boolean; takesOther: boolean; more: ReactNode }) {
   const form = useWidgetForm();
-  const group = useRef<HTMLDivElement>(null);
-  const otherField = useRef<HTMLInputElement>(null);
-  const [focusOther, setFocusOther] = useState(false);
-  const chosen = form.values[name];
-  const choosingOther = Object.hasOwn(form.other, name);
+  const { isChosenByPress, chose, hands } = useChosenByPress();
+  const isOther = Object.hasOwn(form.other, name);
+  const chosen = isOther ? OTHER_OPTION : form.values[name];
   const invalid = form.invalid === name;
-  const count = rows.length + (takesOther ? 1 : 0);
-  const stop = choosingOther ? rows.length : Math.max(0, rows.findIndex((row) => row.value === chosen));
-  const choose = (index: number, pointer: boolean) => {
-    if (form.locked) return;
-    if (index === rows.length) {
-      if (choosingOther && pointer) otherField.current?.focus();
-      setFocusOther(pointer);
-      form.chooseOther(name);
-      return;
-    }
-    const row = rows[index];
-    if (typeof row?.value === "string") form.setValue(name, row.value);
-  };
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>, index: number) => {
-    if (form.locked || event.target !== event.currentTarget) return;
-    const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
-    const step = event.key === "ArrowDown" || event.key === (rtl ? "ArrowLeft" : "ArrowRight") ? 1
-      : event.key === "ArrowUp" || event.key === (rtl ? "ArrowRight" : "ArrowLeft") ? -1 : 0;
-    const next = event.key === " " || event.key === "Enter" ? index
-      : event.key === "Home" ? 0 : event.key === "End" ? count - 1 : step ? (index + step + count) % count : -1;
-    if (next < 0) return;
-    event.preventDefault();
-    choose(next, false);
-    group.current?.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
-  };
-  const choice = (index: number, checked: boolean) => ({
-    role: "radio",
-    "aria-checked": checked,
-    "aria-disabled": form.locked || undefined,
-    tabIndex: index === stop && !form.locked ? 0 : -1,
-    "data-widget-field": index === stop ? name : undefined,
-    onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => onKeyDown(event, index),
-  });
+  const first = rows.some((row) => row.value === chosen) || isOther ? chosen : rows[0]!.value;
+  const drawRow = (value: string, align: string, gap: number, content: ReactNode) => (
+    <label
+      key={value}
+      data-chosen={value === chosen || undefined}
+      className={cn(WIDGET_ROW, align, "data-chosen:bg-inset", (value === chosen || !form.locked) && "group/row", !form.locked && "cursor-pointer hover:bg-inset")}
+      style={{ gap }}
+    >
+      <Radio value={value} fades={false} wrong={invalid} data-widget-field={value === first ? name : undefined} />
+      {content}
+    </label>
+  );
   return (
-    <>
-      <div
-        ref={group}
-        role="radiogroup"
-        aria-label={form.fields.get(name)?.label ?? name}
-        aria-required={required || undefined}
-        aria-invalid={invalid || undefined}
+    <div className="flex min-w-0 flex-col" {...hands}>
+      <RadioGroup
+        label={form.fields.get(name)?.label ?? name}
+        required={required}
+        wrong={invalid}
         aria-describedby={invalid ? form.errorId : undefined}
+        disabled={form.locked}
+        value={typeof chosen === "string" && chosen ? chosen : null}
+        onValueChange={(value) => {
+          chose();
+          if (value === OTHER_OPTION) form.chooseOther(name);
+          else form.setValue(name, value);
+        }}
         className="flex min-w-0 flex-col"
       >
-        {rows.map((row, index) => {
-          const checked = !choosingOther && typeof row.value === "string" && row.value === chosen;
+        {rows.map((row) => {
           const gap = widgetNumber(row, "gap") ?? 12;
-          return (
-            <div
-              key={row.id ?? index}
-              {...choice(index, checked)}
-              onClick={(event) => {
-                const inner = (event.target as Element).closest(WIDGET_ROW_CONTROLS);
-                if (!inner) choose(index, true);
-              }}
-              className={cn(
-                WIDGET_ROW, ALIGN[widgetString(row, "align") ?? "center"],
-                checked && "bg-inset", (checked || !form.locked) && "group/row", !form.locked && "cursor-pointer hover:bg-inset",
-              )}
-              style={{ gap }}
-            >
-              <RadioMark chosen={checked} wrong={invalid} />
-              {kids(row).map((child, at) => <WidgetNodeView key={child.id ?? at} node={child} where={{ axis: "row", gap, item: true, lead: at === 0 }} />)}
-            </div>
-          );
+          return drawRow(String(row.value), ALIGN[widgetString(row, "align") ?? "center"]!, gap,
+            kids(row).map((child, at) => <WidgetNodeView key={child.id ?? at} node={child} where={{ axis: "row", gap, item: true, lead: at === 0 }} />));
         })}
         {more}
-        {takesOther && (
-          <div
-            {...choice(rows.length, choosingOther)}
-            onClick={() => choose(rows.length, true)}
-            className={cn(WIDGET_ROW, ALIGN.center, "gap-3", choosingOther && "bg-inset", !form.locked && "cursor-pointer hover:bg-inset")}
-          >
-            <RadioMark chosen={choosingOther} wrong={invalid} />
-            <span dir="auto" className="min-w-0 text-body text-ink">{t("question.other")}</span>
-          </div>
-        )}
-      </div>
-      {choosingOther && (
-        <div className="px-3 pb-1 pt-1.5">
-          <WidgetOtherInput ref={otherField} name={name} disabled={form.locked} focus={focusOther} />
-        </div>
-      )}
-    </>
+        {takesOther && drawRow(OTHER_OPTION, ALIGN.center!, 12, <span dir="auto" className="min-w-0 text-body text-ink">{t("question.other")}</span>)}
+      </RadioGroup>
+      {isOther && <div className="px-3 pb-1 pt-1.5"><WidgetOtherInput name={name} focus={isChosenByPress} /></div>}
+    </div>
   );
 }

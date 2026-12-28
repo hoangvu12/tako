@@ -9,7 +9,8 @@ import { WidgetChart } from "./WidgetChart";
 import { WidgetChoices, widgetPieces } from "./WidgetChoices";
 import { WidgetBadge, WidgetImage, WidgetProgress } from "./WidgetContent";
 import { useWidgetForm, widgetActionUrl, widgetCanPress, widgetFieldId, WidgetButton, WidgetGlyph, type WidgetForm } from "./WidgetControls";
-import { WIDGET_CAPTION, WIDGET_FIELD_TYPES, WidgetFieldView } from "./WidgetFields";
+import { CARD_CAPTION } from "./CardFields";
+import { WIDGET_FIELD_TYPES, WidgetFieldView } from "./WidgetFields";
 import { WidgetTable } from "./WidgetTable";
 import {
   ALIGN, BACKGROUND, boxStyle, CAPTION_SIZE, ICON_SIZE, INK, JUSTIFY, kids, TEXT_ALIGN, TEXT_SIZE, TITLE_SIZE, WEIGHT, widthStyle,
@@ -63,7 +64,7 @@ export function WidgetNodeView({ node, where }: { node: WidgetNode; where: Widge
       const ink = INK[widgetString(node, "color") ?? ""];
       if (!(where.item && where.lead)) return <WidgetGlyph name={node.name} size={size} className={ink} />;
       return (
-        <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-inset group-hover/row:bg-composer group-aria-checked/row:bg-composer", ink ?? "text-ink-secondary")}>
+        <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-inset group-hover/row:bg-composer group-data-chosen/row:bg-composer", ink ?? "text-ink-secondary")}>
           <WidgetGlyph name={node.name} size={size} />
         </span>
       );
@@ -131,7 +132,7 @@ function Layout({ node, where }: { node: WidgetNode; where: WidgetWhere }) {
     axis === "row" && (node.wrap === true || flows(shown)) && "flex-wrap",
     BACKGROUND[widgetString(node, "background") ?? ""],
     widgetNumber(node, "border") ? "border-solid border-transparent" : null,
-    where.card && node.type === "Row" && (stacked ? "py-2.5" : "min-h-[44px]"),
+    where.card && node.type === "Row" && (stacked ? "py-2.5" : cn("min-h-[44px]", pairsField(node) && "py-1.5")),
   );
   const style: CSSProperties = { gap, ...boxStyle(node) };
   const children = <WidgetChildren nodes={shown} where={{ axis, gap, item: where.item, form: where.form || isForm, room: gap > 0 ? [0, 0] : [8, 8] }} />;
@@ -147,7 +148,7 @@ function Layout({ node, where }: { node: WidgetNode; where: WidgetWhere }) {
 }
 
 export const WIDGET_ROW = "flex min-h-[60px] w-full min-w-0 rounded-2xl px-2 py-2.5 text-start";
-export const WIDGET_ROW_CONTROLS = "button, a, input, select, textarea, label, [role='button']";
+const ROW_CONTROLS = "button, a, input, textarea, label, [role='button']";
 
 export function WidgetListRow({ node }: { node: WidgetNode }) {
   const form = useWidgetForm();
@@ -176,8 +177,8 @@ export function WidgetListRow({ node }: { node: WidgetNode }) {
       aria-busy={busy || undefined}
       {...shared}
       onClick={(event) => {
-        const inner = (event.target as Element).closest(WIDGET_ROW_CONTROLS);
-        if (live && (!inner || inner === event.currentTarget)) form.press(node.id);
+        const touched = event.target as Element;
+        if (live && event.currentTarget.contains(touched) && touched.closest(ROW_CONTROLS) === event.currentTarget) form.press(node.id);
       }}
       onKeyDown={(event) => {
         if (!live || event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
@@ -252,7 +253,7 @@ function LabelNode({ node, where }: { node: WidgetNode; where: WidgetWhere }) {
       htmlFor={field && field.type !== "RadioGroup" && field.type !== "DayPicker" ? widgetFieldId(form, field.name) : undefined}
       dir="auto"
       className={cn(
-        "min-w-0", above ? WIDGET_CAPTION : "shrink-0 text-[14px] leading-5 text-ink-secondary",
+        "min-w-0", above ? CARD_CAPTION : "shrink-0 text-[14px] leading-5 text-ink-secondary",
         TEXT_SIZE[widgetString(node, "size") ?? ""]?.[0], WEIGHT[widgetString(node, "weight") ?? ""], INK[widgetString(node, "color") ?? ""],
         TEXT_ALIGN[widgetString(node, "textAlign") ?? ""],
       )}

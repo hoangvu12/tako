@@ -64,6 +64,7 @@ const OPENED = [
   { name: "dropdown", press: "Day", shows: "[data-dropdown-list]:not([hidden])" },
   { name: "dropdown-groups", press: "Thinking", shows: "[data-dropdown-list]:not([hidden])" },
   { name: "dropdown-search", press: "Voice", shows: "[data-dropdown-list]:not([hidden])" },
+  { name: "time", press: "Time in a card", shows: "[data-dropdown-list]:not([hidden])" },
   { name: "window-form", press: "A form", shows: "[role=dialog]" },
   { name: "window-list", press: "A list", shows: "[role=dialog]" },
   { name: "window-question", press: "A question", shows: "[role=alertdialog]" },

@@ -2,7 +2,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { BusyButton, type BusyButtonProps } from "./BusyButton";
 import { Spinner } from "./Spinner";
-import { NOT_INTO_A_NEIGHBOUR } from "./touch-area";
+import { HALFWAY_TO_A_NEIGHBOUR, NOT_INTO_A_NEIGHBOUR } from "./touch-area";
 
 const LOOKS = {
   quiet: "text-ink-secondary ready:hover:bg-fill ready:hover:text-ink keyboard:text-ink ready:active:bg-fill-hover aria-expanded:bg-fill aria-expanded:text-ink aria-pressed:bg-fill aria-pressed:text-ink off:text-ink-off",
@@ -14,7 +14,7 @@ const LOOKS = {
 
 const OPEN_ON_A_RAISED_BAR = "in-data-raised:aria-expanded:bg-fill-pressed";
 
-const SIZES = { tight: "size-6", row: "size-7", window: "size-8", card: "size-9", large: "size-10" } as const;
+const SIZES = { tight: "size-6", row: "size-7", window: "size-8", card: "size-9", large: "size-10", day: `size-8 touch:size-9 ${HALFWAY_TO_A_NEIGHBOUR}` } as const;
 
 export type IconButtonLook = keyof typeof LOOKS;
 export type IconButtonSize = keyof typeof SIZES;

@@ -1,13 +1,14 @@
 import { useState } from "react";
 
 import type { JobOffer, JobOfferAnswer, JobOfferIcon } from "../../../../../../packages/shared/check-in";
-import { Bell, Box, Calendar, Check, ChevronLeft, ChevronRight, CreditCard, FileText, Heart, House, Lightbulb, Mail, MessageSquare, Plane, Search, Store, type GlyphIcon } from "@/icons";
+import { Bell, Box, Calendar, ChevronLeft, ChevronRight, CreditCard, FileText, Heart, House, Lightbulb, Mail, MessageSquare, Plane, Search, Store, type GlyphIcon } from "@/icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { listingDomain, siteIconUrl } from "@/lib/site-icon";
 import { useAnswerFailed } from "@/lib/use-answer-failed";
 import { api, type Message } from "@/state/store";
 import { ASK_CARD_LIFT, ASK_CARD_RING } from "./AskCard";
+import { Badge } from "@/components/atoms/Badge";
 import { IconButton } from "@/components/atoms/IconButton";
 import { Button } from "@/components/atoms/Button";
 
@@ -72,12 +73,10 @@ export function JobOfferCard({ threadId, botName, message }: { threadId: string;
           </div>
         )}
         {state === "started" ? (
-          <span className="inline-flex h-[22px] items-center gap-1 rounded-full bg-success/15 px-2 text-[13px] font-medium leading-[18px] text-success">
-            <Check size={13} strokeWidth={2.4} aria-hidden="true" />{t("jobOffer.started")}
-          </span>
+          <Badge tone="success">{t("jobOffer.started")}</Badge>
         ) : state === "skipped" ? (
           <>
-            <span className="inline-flex h-[22px] items-center rounded-full bg-(--card-fill) px-2 text-[13px] font-medium leading-[18px] text-ink-tertiary">{t("jobOffer.skipped")}</span>
+            <Badge>{t("jobOffer.skipped")}</Badge>
             {start}
           </>
         ) : (

@@ -8,6 +8,7 @@ import { parseShowUi, uiCardFallbackText } from "../../../../../../packages/shar
 import { UI_ICON_NAMES } from "../../../../../../packages/shared/ui-icons";
 import { UiCardMessage } from "./UiCardMessage";
 import { pressBesideWindow } from "@/testing/window-input";
+import { pickFromList, saysTime } from "@/testing/pick-from-list";
 
 vi.mock("vega-embed", async (importOriginal) => {
   const actual = await importOriginal<typeof import("vega-embed")>();
@@ -314,15 +315,9 @@ describe("inputs on a UI card", () => {
     });
   }
 
-  it("picks a time with the keyboard and keeps the date picked with it", async () => {
+  it("keeps the date when a time is picked with it", async () => {
     mount(stored(FORM, 1, { form: { when: "2026-12-18" } }));
-    const time = control<HTMLButtonElement>("when", 'button[role="combobox"]');
-    time.focus();
-    await press(time, "1");
-    await press(time, "9");
-    await press(time, ":");
-    await press(time, "3");
-    await press(time, "Enter");
+    await pickFromList(control("when", 'button[role="combobox"]'), saysTime("19:30"));
     expect(seen()).toEqual({ when: "2026-12-18T19:30" });
   });
 
@@ -387,8 +382,8 @@ describe("inputs on a UI card", () => {
     expect(control<HTMLInputElement>("budget", 'input[type="range"]').value).toBe("45");
     expect(part("budget")!.querySelector("output")!.textContent).toBe("45");
     expect(control<HTMLInputElement>("when", 'input[type="date"]').value).toBe("2026-12-18");
-    expect(control("when", 'button[role="combobox"]').textContent).toMatch(/7:30|19:30/);
-    expect(control<HTMLInputElement>("party", 'input[inputmode="decimal"]').value).toBe("3");
+    expect(control("when", 'button[role="combobox"]').textContent).toBe(saysTime("19:30"));
+    expect(control<HTMLInputElement>("party", 'input[aria-label="Party size"]').value).toBe("3");
   });
 
   it("names every input for a screen reader and lets the keyboard reach it", () => {
@@ -409,18 +404,19 @@ describe("inputs on a UI card", () => {
       ["Budget per person", true],
       ["Date for When", true],
       ["Time for When", true],
-      ["One fewer", true],
+      ["One fewer", false],
       ["Party size", true],
-      ["One more", true],
+      ["One more", false],
     ]);
-    expect(part("seating")!.querySelector("legend")!.textContent).toBe("Seating");
-    expect(part("extras")!.querySelector('[role="group"]')!.getAttribute("aria-labelledby")).toBe(part("extras")!.querySelector("[id$=-label]")!.id);
+    const groupName = (id: string) => document.getElementById(part(id)!.querySelector("[role=radiogroup], [role=group]")!.getAttribute("aria-labelledby")!)!.textContent;
+    expect(groupName("seating")).toBe("Seating");
+    expect(groupName("extras")).toBe("Extras");
   });
 
   it("draws every input of a done card disabled, still showing what was entered", () => {
     mount(stored(FORM, 2, { form: ENTERED }, true));
     const controls = [...host.querySelectorAll<HTMLInputElement>("input, textarea, select, button")];
-    expect(controls.filter((element) => !element.disabled && !element.closest("fieldset:disabled"))).toEqual([]);
+    expect(controls.filter((element) => !element.disabled && !element.hidden && element.getAttribute("aria-hidden") !== "true")).toEqual([]);
     expect(control<HTMLTextAreaElement>("note", "textarea").value).toBe("Window seat");
     expect(control<HTMLInputElement>("party", "input").value).toBe("3");
   });

@@ -2,7 +2,6 @@ import {
   CheckCircle2,
   CircleAlert,
   Hand,
-  Loader2,
   Square,
   XCircle,
 } from "@/icons";
@@ -13,6 +12,7 @@ import type { LocaleKey } from "@/locales";
 import { useStore, type Message } from "@/state/store";
 import type { GroupGoalRunCardData } from "../../../../../../packages/shared/group-goal-run";
 import { Button } from "@/components/atoms/Button";
+import { Spinner } from "@/components/atoms/Spinner";
 
 const DETAIL_LIMIT = 280;
 
@@ -38,7 +38,7 @@ function StatusIcon({ status }: { status: GroupGoalRunCardData["status"] }) {
   const className = "size-4 shrink-0";
   switch (status) {
     case "working":
-      return <Loader2 aria-hidden="true" className={cn(className, "animate-spin text-ink-tertiary motion-reduce:animate-none")} />;
+      return <span className="flex text-ink-tertiary"><Spinner size="icon" /></span>;
     case "completed":
       return <CheckCircle2 aria-hidden="true" className={cn(className, "text-success")} />;
     case "needs-input":
@@ -85,11 +85,7 @@ export function GoalRunCard({ message, onStop }: { message: Message; onStop?: ()
           </p>
         </div>
         {onStop && run.status === "working" && (
-          <Button size="row"
-            onClick={onStop}
-          >
-            {t("chat.stop")}
-          </Button>
+          <Button size="row" onClick={onStop}>{t("chat.stop")}</Button>
         )}
       </div>
     </section>

@@ -6,6 +6,7 @@ import { t } from "@/lib/i18n";
 import type { UiComponent } from "../../../../../../packages/shared/ui-card";
 import { Pressable } from "@/components/atoms/Pressable";
 import { IconButton } from "@/components/atoms/IconButton";
+import { BareSlider } from "@/components/atoms/Slider";
 import { ChatMarkdown } from "@/components/organisms/chat/ChatMarkdown";
 import { CodeBlock } from "@/components/organisms/chat/CodeBlock";
 import { WidgetBadge, WidgetImage, WidgetProgress } from "./WidgetContent";
@@ -207,22 +208,18 @@ export function UiAudioPlayer({ component, style }: { component: UiComponent; st
       {media.failed ? (
         <span className="min-w-0 flex-1 truncate text-[13px] leading-[18px] text-danger">{t("uiCard.audio.failed")}</span>
       ) : (
-        <span className="relative me-2.5 flex h-8 min-w-0 flex-1 items-center">
-          <Waveform bars={bars} progress={progress} className="overflow-hidden" />
-          <input
-            type="range"
-            aria-label={t("uiCard.media.seek")}
-            min={0}
-            max={media.duration}
-            step={0.1}
-            value={Math.min(media.time, media.duration)}
-            disabled={!media.duration}
-            onChange={(event) => {
-              if (media.ref.current) media.ref.current.currentTime = Number(event.currentTarget.value);
-            }}
-            className="absolute inset-0 h-full w-full cursor-pointer opacity-0 pointer-coarse:-inset-y-1.5 pointer-coarse:h-auto disabled:cursor-default"
-          />
-        </span>
+        <BareSlider
+          label={t("uiCard.media.seek")}
+          max={media.duration || 1}
+          step={0.1}
+          value={Math.min(media.time, media.duration)}
+          valueText={clock}
+          disabled={!media.duration}
+          onValueChange={(at) => { if (media.ref.current) media.ref.current.currentTime = at; }}
+          className="me-2.5 min-w-0 flex-1"
+        >
+          <span className="block h-8 w-full"><Waveform bars={bars} progress={progress} className="overflow-hidden" /></span>
+        </BareSlider>
       )}
       <span className="shrink-0 text-[13px] leading-[18px] tabular-nums text-ink-secondary">{clock(media.playing || media.time > 0 ? media.time : media.duration)}</span>
     </div>

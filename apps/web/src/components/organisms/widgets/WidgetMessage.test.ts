@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { BotEditorStore, type Message, type useStore } from "@/state/store";
 import { t } from "@/lib/i18n";
+import { listed, pickFromList, saysTime } from "@/testing/pick-from-list";
 import { WIDGET_SAMPLES } from "../../../../../../packages/shared/widget-samples";
 import { parseWidgetInput, widgetActions, type WidgetPayload, type WidgetRoot } from "../../../../../../packages/shared/widget";
 import { WidgetMessage } from "./WidgetMessage";
@@ -24,7 +25,7 @@ function tree(input: unknown): WidgetRoot {
 const sample = (name: string) => tree(WIDGET_SAMPLES[name]);
 
 const row = (root: WidgetRoot, more: Partial<WidgetPayload> = {}): Message => ({
-  id: "w1", role: "bot", kind: "widget", at: 1, text: "the readable fallback", widget: { v: 1, root, ...more },
+  id: cardId, role: "bot", kind: "widget", at: 1, text: "the readable fallback", widget: { v: 1, root, ...more },
 });
 
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -36,6 +37,8 @@ const inStore = (message: Message) => createElement(BotEditorStore, { value: sto
 
 let host: HTMLDivElement;
 let root: Root;
+let cardsMade = 0;
+let cardId: string;
 
 function mount(message: Message) {
   act(() => root.render(inStore(message)));
@@ -55,14 +58,10 @@ function type(element: HTMLInputElement | HTMLTextAreaElement, value: string) {
   });
 }
 
-function pickTime(name: string, time: string) {
-  act(() => field<HTMLButtonElement>(name).click());
-  const option = document.querySelector<HTMLElement>(`[role="option"][data-value="${time}"]`);
-  if (!option) throw new Error(`no ${time} in the list of ${name}`);
-  act(() => option.click());
-}
-
-const daysOn = () => all<HTMLButtonElement>('[data-day][aria-pressed="true"]').map((day) => day.dataset.day);
+const pickTime = (name: string, time: string) => pickFromList(field(name), saysTime(time));
+const isOff = (control: HTMLElement) => control.matches(":disabled, [aria-disabled=true]");
+const days = () => all<HTMLButtonElement>('button[aria-pressed]');
+const daysOn = () => days().filter((day) => day.getAttribute("aria-pressed") === "true").map((day) => day.getAttribute("aria-label"));
 
 function emptyTimeForm(): WidgetRoot {
   return tree({
@@ -78,6 +77,7 @@ function posted(call = 0): { path: string; method?: string; body: Record<string,
 }
 
 beforeEach(() => {
+  cardId = `card-${++cardsMade}`;
   fetchMock.mockReset();
   fetchMock.mockImplementation(async () => reply(200, { ok: true }));
   flushBotPatches.mockReset();
@@ -102,16 +102,16 @@ describe("drawing a widget", () => {
     const warned = vi.spyOn(console, "error").mockImplementation(() => {});
     const message = row(sample(name));
     const markup = renderToStaticMarkup(inStore(message));
-    expect(markup).toContain('data-widget="w1"');
+    expect(markup).toContain(`data-widget="${cardId}"`);
     mount(message);
-    expect(find('[data-widget="w1"]')!.getAttribute("data-widget-state")).toBe("live");
+    expect(find('[data-widget]')!.getAttribute("data-widget-state")).toBe("live");
     for (const entry of widgetActions(message.widget!.root)) expect(find(`[data-widget-ref="${entry.ref}"]`), entry.label).not.toBeNull();
     expect(warned).not.toHaveBeenCalled();
   });
 
   it("draws the header, the rows and the actions of the list sample", () => {
     mount(row(sample("pullRequests")));
-    const card = find('[data-widget="w1"]')!;
+    const card = find('[data-widget]')!;
     expect(card.getAttribute("aria-label")).toBe("Pull requests");
     expect(card.textContent).toContain("tako-mobile");
     expect(card.textContent).toContain("3 open");
@@ -146,12 +146,12 @@ describe("drawing a widget", () => {
     expect(button("Goes nowhere")!.disabled).toBe(true);
     for (const bare of [{ type: "Card", id: "n1" }, { type: "ListView", id: "n1" }, { type: "ListView", id: "n1", children: [{ type: "ListViewItem", id: "n2" }] }, { type: "Mystery", id: "n1" }]) {
       mount(row(bare as unknown as WidgetRoot));
-      expect(find('[data-widget="w1"]')).not.toBeNull();
+      expect(find('[data-widget]')).not.toBeNull();
     }
   });
 
   it("falls back to the row's text when there is no tree to draw", () => {
-    mount({ id: "w1", role: "bot", kind: "widget", at: 1, text: "the readable fallback" });
+    mount({ id: cardId, role: "bot", kind: "widget", at: 1, text: "the readable fallback" });
     expect(host.textContent).toBe("the readable fallback");
     expect(find("[data-widget]")).toBeNull();
   });
@@ -221,24 +221,23 @@ describe("drawing a widget", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("ties a label to its field, and names a field that has none", () => {
+  it("ties a label to its field, and names a field that has none", async () => {
     mount(row(sample("routineForm")));
-    const report = field<HTMLSelectElement>("report");
+    const report = field("report");
     expect(all<HTMLLabelElement>("label").find((label) => label.textContent === "Report to")!.htmlFor).toBe(report.id);
     expect(report.getAttribute("aria-label")).toBe("Report to");
     expect(find('[role="group"][aria-label="Runs on"]')).not.toBeNull();
     expect(all<HTMLLabelElement>("label").find((label) => label.textContent === "Runs on")!.htmlFor).toBe("");
-    const at = field<HTMLButtonElement>("at");
+    const at = field("at");
     expect(at.getAttribute("role")).toBe("combobox");
-    expect(at.value).toBe("09:00");
+    expect(at.textContent).toBe(saysTime("09:00"));
     expect(all<HTMLLabelElement>("label").find((label) => label.textContent === "At")!.htmlFor).toBe(at.id);
     expect(field<HTMLInputElement>("starts").type).toBe("date");
     expect(field<HTMLInputElement>("starts").min).toBe("2026-10-13");
     expect(field("stopOnRed").getAttribute("aria-checked")).toBe("true");
-    expect(Array.from(report.options).map((option) => option.value).slice(0, 3)).toEqual(["", "discord:releases", "chat"]);
-    expect(Array.from(report.options).map((option) => option.textContent).slice(3)).toEqual([t("question.other")]);
-    expect(report.options[0]!.disabled).toBe(true);
-    expect(report.value).toBe("");
+    expect(report.textContent).toBe("Choose a channel");
+    await press(report);
+    expect(listed().map((option) => option.textContent)).toEqual(["Discord · #releases", "This chat", t("question.other")]);
   });
 });
 
@@ -257,13 +256,13 @@ describe("a settled widget", () => {
 
     act(() => details.click());
     expect(details.getAttribute("aria-expanded")).toBe("true");
-    const card = find('[data-widget="w1"]')!;
+    const card = find('[data-widget]')!;
     expect(card.parentElement!.id).toBe(details.getAttribute("aria-controls"));
     expect(card.getAttribute("data-widget-state")).toBe("settled");
     expect(card.textContent).toContain("New routine: release check");
-    const controls = all<HTMLInputElement | HTMLSelectElement>("[data-widget-field]");
+    const controls = all("[data-widget-field]");
     expect(controls.length).toBe(5);
-    expect(controls.every((control) => control.disabled)).toBe(true);
+    expect(controls.every(isOff)).toBe(true);
     expect(find('[data-widget-ref="confirm"]')).toBeNull();
     expect(find('[data-widget-ref="cancel"]')).toBeNull();
 
@@ -275,15 +274,15 @@ describe("a settled widget", () => {
     const sent = { days: "mon,thu", starts: "2026-11-02", at: "07:15", report: "chat", stopOnRed: false };
     mount(row(sample("routineForm"), { settled: { ref: "confirm", label: "Create routine", tone: "confirm", at: 2, values: sent } }));
     act(() => button(t("question.details"))!.click());
-    expect(daysOn()).toEqual(["mon", "thu"]);
+    expect(daysOn()).toEqual(["Monday", "Thursday"]);
     expect(field<HTMLInputElement>("starts").value).toBe("2026-11-02");
-    expect(field<HTMLButtonElement>("at").value).toBe("07:15");
-    expect(field<HTMLSelectElement>("report").value).toBe("chat");
+    expect(field("at").textContent).toBe(saysTime("07:15"));
+    expect(field("report").textContent).toBe("This chat");
     expect(field("stopOnRed").getAttribute("aria-checked")).toBe("false");
-    expect(all<HTMLInputElement>("[data-widget-field]").every((control) => control.disabled)).toBe(true);
+    expect(all("[data-widget-field]").every(isOff)).toBe(true);
 
     mount(row(sample("routineForm"), { settled: { ref: "confirm", label: "Create routine", tone: "confirm", at: 2 } }));
-    expect(daysOn()).toEqual(["mon", "tue", "wed", "thu", "fri"]);
+    expect(daysOn()).toEqual(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]);
     expect(field("stopOnRed").getAttribute("aria-checked")).toBe("true");
   });
 
@@ -301,8 +300,8 @@ describe("pressing", () => {
     let answer!: (response: Response) => void;
     fetchMock.mockImplementationOnce(() => new Promise<Response>((resolve) => { answer = resolve; }));
     mount(row(sample("routineForm")));
-    act(() => find<HTMLButtonElement>('[data-day="sat"]')!.click());
-    pickTime("at", "08:30");
+    act(() => days()[5]!.click());
+    await pickTime("at", "08:30");
     act(() => field<HTMLInputElement>("stopOnRed").click());
     await press(button("Create routine")!);
 
@@ -313,17 +312,17 @@ describe("pressing", () => {
     expect(body).toEqual({
       threadId: "t1",
       sendId: expect.stringMatching(/^[0-9a-f-]{36}$/),
-      widgetAction: { messageId: "w1", ref: "confirm", rev: 0, values: { days: "mon,tue,wed,thu,fri,sat", starts: "2026-10-14", at: "08:30", report: "", stopOnRed: false } },
+      widgetAction: { messageId: cardId, ref: "confirm", rev: 0, values: { days: "mon,tue,wed,thu,fri,sat", starts: "2026-10-14", at: "08:30", report: "", stopOnRed: false } },
     });
     expect("text" in body).toBe(false);
 
-    const card = find('[data-widget="w1"]')!;
+    const card = find('[data-widget]')!;
     expect(card.getAttribute("aria-busy")).toBe("true");
     expect(card.getAttribute("data-widget-state")).toBe("sending");
     expect(button("Create routine")!.getAttribute("aria-busy")).toBe("true");
     expect(button("Create routine")!.querySelector(".animate-spin")).not.toBeNull();
     expect(button("Discard")!.disabled).toBe(true);
-    expect(all<HTMLInputElement>("[data-widget-field]").every((control) => control.disabled)).toBe(true);
+    expect(all("[data-widget-field]").every(isOff)).toBe(true);
     await press(button("Discard")!);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(find('[data-ask-card="settled"]')).toBeNull();
@@ -334,10 +333,10 @@ describe("pressing", () => {
     expect(line.querySelector("svg.gi-check")).not.toBeNull();
     expect(find("[data-widget]")).toBeNull();
     act(() => button(t("question.details"))!.click());
-    expect(daysOn()).toEqual(["mon", "tue", "wed", "thu", "fri", "sat"]);
-    expect(field<HTMLButtonElement>("at").value).toBe("08:30");
+    expect(daysOn()).toEqual(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]);
+    expect(field("at").textContent).toBe(saysTime("08:30"));
     expect(field("stopOnRed").getAttribute("aria-checked")).toBe("false");
-    expect(all<HTMLInputElement>("[data-widget-field]").every((control) => control.disabled)).toBe(true);
+    expect(all("[data-widget-field]").every(isOff)).toBe(true);
     expect(find('[data-widget-ref="confirm"]')).toBeNull();
 
   });
@@ -367,7 +366,7 @@ describe("pressing", () => {
     expect(find('[data-ask-card="settled"]')).not.toBeNull();
     mount(row(sample("pullRequests")));
     expect(find('[data-ask-card="settled"]')).toBeNull();
-    expect(find('[data-widget="w1"]')!.getAttribute("data-widget-state")).toBe("live");
+    expect(find('[data-widget]')!.getAttribute("data-widget-state")).toBe("live");
     expect(button("Merge the two ready")!.disabled).toBe(false);
     expect(button("Fix #719 first")!.disabled).toBe(false);
 
@@ -458,9 +457,9 @@ describe("pressing", () => {
     expect(alert.textContent).toBe(t("widget.required", { label: "At" }));
     expect(at.getAttribute("aria-describedby")).toBe(alert.id);
     expect(document.activeElement).toBe(at);
-    expect(find('[data-widget="w1"]')!.getAttribute("data-widget-state")).toBe("live");
+    expect(find('[data-widget]')!.getAttribute("data-widget-state")).toBe("live");
 
-    pickTime("at", "09:00");
+    await pickTime("at", "09:00");
     expect(at.getAttribute("aria-invalid")).toBeNull();
     expect(find('[role="alert"]')).toBeNull();
     await press(button("Save time")!);
@@ -470,7 +469,7 @@ describe("pressing", () => {
   it("sends a cancel with no values, past an empty required field", async () => {
     mount(row(emptyTimeForm()));
     await press(button("Never mind")!);
-    expect(posted().body).toEqual({ threadId: "t1", sendId: expect.any(String), widgetAction: { messageId: "w1", ref: "cancel", rev: 0 } });
+    expect(posted().body).toEqual({ threadId: "t1", sendId: expect.any(String), widgetAction: { messageId: cardId, ref: "cancel", rev: 0 } });
     const line = find('[data-ask-card="settled"]')!;
     expect(line.textContent).toContain("Never mind");
     expect(line.querySelector("svg.gi-x")).not.toBeNull();
@@ -497,9 +496,9 @@ describe("pressing", () => {
     mount(row(sample("routineForm")));
     await press(button("Create routine")!);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    const alert = find('[data-widget="w1"] [role="alert"]')!;
+    const alert = find('[data-widget] [role="alert"]')!;
     expect(alert.textContent).toBe("this was already answered.");
-    expect(find('[data-widget="w1"]')!.getAttribute("data-widget-state")).toBe("live");
+    expect(find('[data-widget]')!.getAttribute("data-widget-state")).toBe("live");
     expect(button("Create routine")!.disabled).toBe(false);
     expect(field<HTMLInputElement>("at").disabled).toBe(false);
   });
@@ -515,15 +514,15 @@ describe("pressing", () => {
     type(find<HTMLTextAreaElement>("textarea")!, "Slow on the second step");
     await press(button("Send feedback")!);
     const submit = widgetActions(sample("kitchenSink")).find((entry) => entry.tone === "submit")!;
-    expect(posted().body.widgetAction).toEqual({ messageId: "w1", ref: submit.ref, rev: 0, values: { rating: "mixed", email: "", note: "Slow on the second step" } });
+    expect(posted().body.widgetAction).toEqual({ messageId: cardId, ref: submit.ref, rev: 0, values: { rating: "mixed", email: "", note: "Slow on the second step" } });
   });
 
   it("ticks a button whose press leaves the widget live, and unlocks", async () => {
     mount(row(sample("kitchenSink")));
     await press(button("Ask me later")!);
     const later = widgetActions(sample("kitchenSink")).find((entry) => entry.label === "Ask me later")!;
-    expect(posted().body.widgetAction).toEqual({ messageId: "w1", ref: later.ref, rev: 0, values: { rating: "", email: "", note: "" } });
-    expect(find('[data-widget="w1"]')!.getAttribute("data-widget-state")).toBe("live");
+    expect(posted().body.widgetAction).toEqual({ messageId: cardId, ref: later.ref, rev: 0, values: { rating: "", email: "", note: "" } });
+    expect(find('[data-widget]')!.getAttribute("data-widget-state")).toBe("live");
     expect(button("Ask me later")!.querySelector("svg.gi-check")).not.toBeNull();
     expect(find('[role="status"]')!.textContent).toBe(t("widget.sent"));
     expect(button("Send feedback")!.disabled).toBe(false);
@@ -539,7 +538,7 @@ describe("pressing", () => {
     await press(button("Merge the two ready")!);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(posted(1).body.sendId).toBe(posted(0).body.sendId);
-    expect(posted(1).body.widgetAction).toEqual({ messageId: "w1", ref: "confirm", rev: 0, values: {} });
+    expect(posted(1).body.widgetAction).toEqual({ messageId: cardId, ref: "confirm", rev: 0, values: {} });
     expect(find('[role="alert"]')).toBeNull();
   });
 
@@ -555,17 +554,25 @@ describe("pressing", () => {
     expect(find('[role="status"]')!.textContent).toBe("");
 
     mount(row(sample("routineForm")));
-    pickTime("at", "06:00");
+    await pickTime("at", "06:00");
     await press(button("Create routine")!);
     expect(find('[data-ask-card="settled"]')!.textContent).toContain("Create routine");
     mount(row(sample("routineForm"), { rev: 1 }));
     expect(find('[data-ask-card="settled"]')).toBeNull();
-    expect(find('[data-widget="w1"]')!.getAttribute("data-widget-state")).toBe("live");
-    expect(field<HTMLButtonElement>("at").value).toBe("09:00");
+    expect(find('[data-widget]')!.getAttribute("data-widget-state")).toBe("live");
+    expect(field("at").textContent).toBe(saysTime("09:00"));
     expect(button("Create routine")!.disabled).toBe(false);
-    pickTime("at", "07:00");
+    await pickTime("at", "07:00");
     mount(row(sample("routineForm"), { rev: 1 }));
-    expect(field<HTMLButtonElement>("at").value).toBe("07:00");
+    expect(field("at").textContent).toBe(saysTime("07:00"));
+  });
+
+  it("keeps what the person entered when they leave the chat and come back, until it is sent", async () => {
+    mount(row(sample("kitchenSink")));
+    type(find<HTMLTextAreaElement>("textarea")!, "Slow on the second step");
+    act(() => root.render(null));
+    mount(row(sample("kitchenSink")));
+    expect(find<HTMLTextAreaElement>("textarea")!.value).toBe("Slow on the second step");
   });
 
   it("saves the bot's pending settings before it posts a press, and posts nothing when that save fails", async () => {
@@ -575,11 +582,11 @@ describe("pressing", () => {
     await press(find<HTMLButtonElement>('[role="listitem"] > button')!);
     expect(flushBotPatches).toHaveBeenCalledWith("scout");
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(find('[data-widget="w1"]')!.getAttribute("data-widget-state")).toBe("sending");
+    expect(find('[data-widget]')!.getAttribute("data-widget-state")).toBe("sending");
     await act(async () => { saved(); });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(flushBotPatches.mock.invocationCallOrder[0]!).toBeLessThan(fetchMock.mock.invocationCallOrder[0]!);
-    expect(find('[data-widget="w1"]')!.getAttribute("data-widget-state")).toBe("live");
+    expect(find('[data-widget]')!.getAttribute("data-widget-state")).toBe("live");
 
     fetchMock.mockClear();
     flushBotPatches.mockImplementationOnce(async () => { throw new Error("The model could not be saved"); });
@@ -587,7 +594,7 @@ describe("pressing", () => {
     expect(fetchMock).not.toHaveBeenCalled();
     expect(find('[role="alert"]')!.textContent).toBe(t("widget.sendFailed"));
     expect(find('[data-ask-card="settled"]')).toBeNull();
-    expect(find('[data-widget="w1"]')!.getAttribute("data-widget-state")).toBe("live");
+    expect(find('[data-widget]')!.getAttribute("data-widget-state")).toBe("live");
     expect(button("Merge the two ready")!.disabled).toBe(false);
   });
 
@@ -595,7 +602,7 @@ describe("pressing", () => {
     mount(row(sample("pullRequests")));
     const first = widgetActions(sample("pullRequests"))[0]!;
     await press(find<HTMLButtonElement>(`[data-widget-ref="${first.ref}"]`)!);
-    expect(posted().body.widgetAction).toEqual({ messageId: "w1", ref: first.ref, rev: 0, values: {} });
+    expect(posted().body.widgetAction).toEqual({ messageId: cardId, ref: first.ref, rev: 0, values: {} });
 
     const parsed = tree({ type: "ListView", children: [{ type: "ListViewItem", onClickAction: { type: "row.open" }, children: [{ type: "Text", value: "A row" }, { type: "Button", label: "More", onClickAction: { type: "row.more" } }] }] });
     mount(row(parsed));
@@ -641,7 +648,7 @@ describe("a pick-one", () => {
   it("sends the tapped option's own press, and once answered keeps only that option with its letter", async () => {
     mount(row(pickOne()));
     await press(all("[data-ask-choice]")[1]!);
-    expect(posted().body.widgetAction).toMatchObject({ messageId: "w1", ref: "n4", rev: 0 });
+    expect(posted().body.widgetAction).toMatchObject({ messageId: cardId, ref: "n4", rev: 0 });
     expect(find('[data-ask-card="answered"]')!.textContent).toBe(`Holiday email subject line${t("ask.settled.chose")} ${subjects[1]}`);
 
     mount(row(pickOne(), { settled: { ref: "n5", label: subjects[2]!, tone: "confirm", at: 2 } }));

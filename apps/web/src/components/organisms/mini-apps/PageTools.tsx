@@ -7,6 +7,7 @@ import type { AppDocument, AppPayload } from "../../../../../../packages/shared/
 import { pointMessage, readPointEvent } from "../../../../../../packages/shared/app-frame/point";
 import { Window } from "@/components/molecules/Window";
 import { AppFrame, type AppFrameHandle } from "./AppFrame";
+import { Badge } from "@/components/atoms/Badge";
 import { TextButton } from "@/components/atoms/TextButton";
 import { IconButton } from "@/components/atoms/IconButton";
 import { Button } from "@/components/atoms/Button";
@@ -94,7 +95,7 @@ export function PageToolbar({ version, point, ready, fullScreen, className }: Pa
         <span data-page-version className="min-w-6 text-center tabular-nums">{label}</span>
         <IconButton size="row" label={t("chat.preview.newer")} disabled={version.latest} onClick={() => version.show(version.rev + 1)}><ChevronRight size={15} className="rtl:rotate-180" /></IconButton>
         {!version.latest && <TextButton look="accent" onClick={() => version.show(null)}>{t("chat.preview.latest")}</TextButton>}
-        {version.flash && <span role="status" data-page-updated className="ms-1 rounded-full bg-accent/15 px-2 py-px font-medium text-accent-text">{t("chat.preview.updated")}</span>}
+        {version.flash && <span role="status" data-page-updated className="ms-1 flex"><Badge tone="accent">{t("chat.preview.updated")}</Badge></span>}
       </div>
       <div className="ms-auto flex items-center gap-1">
         <Button size="row" look={point.pointing ? "primary" : "secondary"} icon={<Crosshair />} aria-pressed={point.pointing} onClick={point.toggle} disabled={!ready} title={t("chat.preview.pointHint")}>{t("chat.preview.point")}</Button>

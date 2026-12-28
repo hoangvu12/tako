@@ -60,9 +60,10 @@ export function RadioGroup<V extends string>({ value, onValueChange, label, choo
   );
 }
 
-export function Radio({ value, disabled, wrong, id, className, ...named }: {
+export function Radio({ value, disabled, fades = true, wrong, id, className, ...named }: {
   value: string;
   disabled?: boolean;
+  fades?: boolean;
   wrong?: boolean;
   id?: string;
   "aria-label"?: string;
@@ -79,7 +80,7 @@ export function Radio({ value, disabled, wrong, id, className, ...named }: {
       value={value}
       className={cn(
         CIRCLE, "relative not-forced-colors:outline-none transition-[background-color] duration-fast ease-[ease] forced-colors:border",
-        AROUND_A_BOX_ALONE, "off:opacity-50",
+        AROUND_A_BOX_ALONE, fades && "off:opacity-50",
         wrong ? CHOICE_WRONG : "bg-fill-pressed ready:hover:bg-ink/18",
         "data-checked:[--focus-tint:var(--color-focus-on-primary)] data-checked:bg-primary data-checked:text-primary-ink data-checked:ready:hover:bg-primary-hover",
         className,

@@ -7,9 +7,11 @@ import { BareField, BareTextArea } from "../../apps/web/src/components/atoms/Bar
 import { Button, ButtonLink, ButtonMark, MenuArrow, type ButtonLook } from "../../apps/web/src/components/atoms/Button";
 import { Checkbox, CheckboxMark, CheckboxRow } from "../../apps/web/src/components/atoms/Checkbox";
 import { ChoiceLabel } from "../../apps/web/src/components/atoms/ChoiceLabel";
+import { DateField } from "../../apps/web/src/components/atoms/DateField";
 import { IconButton, IconLink, type IconButtonLook } from "../../apps/web/src/components/atoms/IconButton";
 import { Kbd } from "../../apps/web/src/components/atoms/Kbd";
 import { Meter } from "../../apps/web/src/components/atoms/Meter";
+import { NumberField } from "../../apps/web/src/components/atoms/NumberField";
 import { PasswordField } from "../../apps/web/src/components/atoms/PasswordField";
 import { PickerPill } from "../../apps/web/src/components/atoms/PickerPill";
 import { Pressable } from "../../apps/web/src/components/atoms/Pressable";
@@ -33,8 +35,10 @@ import { FormDialog } from "../../apps/web/src/components/molecules/ListRows";
 import { FoldingList, FoldingRow } from "../../apps/web/src/components/molecules/FoldingList";
 import { Menu, MenuContextTrigger, menuGroups, MenuTrigger } from "../../apps/web/src/components/molecules/Menu";
 import { Popover } from "../../apps/web/src/components/molecules/Popover";
+import { TimePicker } from "../../apps/web/src/components/molecules/TimePicker";
 import { TitleTooltips } from "../../apps/web/src/components/molecules/TitleTooltips";
 import { say, sayWithUndo, Toasts } from "../../apps/web/src/components/molecules/Toasts";
+import { WeekdayPicker } from "../../apps/web/src/components/molecules/WeekdayPicker";
 import { ArrowDown, ArrowUp, Copy, Download, Plus, Search, Settings, Trash2, X } from "../../apps/web/src/icons";
 import { cn } from "../../apps/web/src/lib/cn";
 import { setLocale } from "../../apps/web/src/lib/i18n";
@@ -358,6 +362,40 @@ function Fields() {
   );
 }
 
+const WEEK = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].map((name) => ({ value: name, letter: name[0]!, name }));
+const ROOMS = ["Window", "Terrace", "Bar"].map((room) => ({ value: room, label: room }));
+
+function CardFields() {
+  const [room, setRoom] = useState("Terrace");
+  const [date, setDate] = useState("2026-10-14");
+  const [time, setTime] = useState("19:30");
+  const [guests, setGuests] = useState(2);
+  const [days, setDays] = useState(["Monday", "Thursday"]);
+  const [length, setLength] = useState("30");
+  return (
+    <Group title="In a chat card">
+      <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 md:grid-cols-3">
+        <FieldCell caption="Choice"><Dropdown look="card" label="Table" value={room} options={ROOMS} onValueChange={setRoom} onClear={() => setRoom("")} placeholder="Choose" /></FieldCell>
+        <FieldCell caption="Choice, empty"><Dropdown look="card" label="Table, empty" value="" options={ROOMS} onValueChange={nothing} placeholder="Choose" /></FieldCell>
+        <FieldCell caption="Choice, wrong value"><Dropdown look="card" label="Table, missing" aria-invalid value="" options={ROOMS} onValueChange={nothing} placeholder="Choose" /></FieldCell>
+        <FieldCell caption="Date"><DateField aria-label="Date in a card" value={date} onValueChange={setDate} onClear={() => setDate("")} /></FieldCell>
+        <FieldCell caption="Date, empty"><DateField aria-label="Date, empty" value="" onValueChange={nothing} placeholder="Any day" /></FieldCell>
+        <FieldCell caption="Date, off"><DateField aria-label="Date, off" disabled value="2026-10-14" onValueChange={nothing} /></FieldCell>
+        <FieldCell caption="Time"><TimePicker label="Time in a card" value={time} onValueChange={setTime} onClear={() => setTime("")} /></FieldCell>
+        <FieldCell caption="Time, empty"><TimePicker label="Time, empty" value="" onValueChange={nothing} /></FieldCell>
+        <FieldCell caption="Time, off"><TimePicker label="Time, off" disabled value="19:30" onValueChange={nothing} /></FieldCell>
+        <FieldCell caption="Number"><div className="flex gap-3"><NumberField label="Guests" value={guests} onValueChange={setGuests} min={1} max={8} /><NumberField label="Guests, off" disabled value={2} onValueChange={nothing} /></div></FieldCell>
+        <FieldCell caption="Days"><WeekdayPicker aria-label="Repeat on" days={WEEK} picked={days} onPick={setDays} /></FieldCell>
+        <FieldCell caption="One of a few">
+          <RadioGroup label="Length" value={length} onValueChange={setLength} className="flex flex-wrap gap-x-[18px] gap-y-2">
+            {["15", "30", "60"].map((minutes) => <ChoiceLabel key={minutes} size="card" box={<Radio value={minutes} />}>{minutes} min</ChoiceLabel>)}
+          </RadioGroup>
+        </FieldCell>
+      </div>
+    </Group>
+  );
+}
+
 const Wave = ({ played }: { played: number }) => (
   <span aria-hidden="true" className="flex h-8 w-full items-center justify-between">
     {Array.from({ length: 32 }, (_, bar) => <span key={bar} className={cn("w-0.5 rounded-full", bar * 100 < played * 32 ? "bg-ink" : "bg-ink/25")} style={{ height: `${30 + 70 * Math.abs(Math.sin(bar))}%` }} />)}
@@ -567,7 +605,7 @@ function Page() {
         <h1 className="text-heading font-medium">Tako’s controls</h1>
         <div className="grid grid-cols-1 gap-x-12 gap-y-12 xl:grid-cols-[55fr_45fr]">
           <div className="flex min-w-0 flex-col gap-12"><Buttons allBusy={allBusy} /><IconButtons allBusy={allBusy} /><TextButtons allBusy={allBusy} /><Rows /><Marks /></div>
-          <div className="flex min-w-0 flex-col gap-12"><Choices /><Strips /><Fields /><Amounts /></div>
+          <div className="flex min-w-0 flex-col gap-12"><Choices /><Strips /><Fields /><CardFields /><Amounts /></div>
         </div>
         <Popups />
         <Windows />

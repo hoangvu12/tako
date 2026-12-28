@@ -20,6 +20,7 @@ import { plainBotBubble } from "@/components/organisms/chat/chat-bubble";
 import { WidgetBody } from "./WidgetBody";
 import { WIDGET_COMPACT_BELOW, widgetActionUrl, widgetThreadTarget, WidgetButton, WidgetFormProvider, WidgetGlyph, type WidgetForm } from "./WidgetControls";
 import { kids } from "./widget-style";
+import { forgetUnsent, keepUnsent, unsentAnswers, type Answers } from "./unsent-answers";
 import { sendWidgetAction, type WidgetSendResult } from "./widget-send";
 
 const WIDTH: Record<string, string> = { sm: "max-w-[360px]", md: "max-w-[440px]", lg: "max-w-[560px]", full: "max-w-[560px]" };
@@ -72,8 +73,12 @@ function WidgetCard({ botId, threadId, messageId, payload }: { botId: string; th
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  const [edits, setEdits] = useState<WidgetValues>({});
-  const [otherEdits, setOtherEdits] = useState<WidgetOther>({});
+  const cardId = `${messageId}@${payload.rev ?? 0}`;
+  const [answers, setAnswers] = useState(() => unsentAnswers(cardId));
+  useEffect(() => {
+    if (isSettled) forgetUnsent(cardId);
+    else keepUnsent(cardId, answers);
+  }, [answers, cardId, isSettled]);
   const [pending, setPending] = useState<string>();
   const [sent, setSent] = useState<string>();
   const [problem, setProblem] = useState<{ text: string; field?: string }>();
@@ -96,8 +101,8 @@ function WidgetCard({ botId, threadId, messageId, payload }: { botId: string; th
   const fields = useMemo(() => new Map(widgetFields(root).map((field) => [field.name, field])), [root]);
   const labelled = useMemo(() => labelledFields(root), [root]);
   const choices = useMemo(() => new Map(widgetChoiceRuns(root).flatMap((run) => run.map((ref) => [ref, run] as const))), [root]);
-  const values = useMemo(() => ({ ...widgetInitialValues(root), ...edits, ...settled?.values }), [root, edits, settled]);
-  const other = settled ? settled.other ?? {} : otherEdits;
+  const values = useMemo(() => ({ ...widgetInitialValues(root), ...answers.values, ...settled?.values }), [root, answers, settled]);
+  const other = settled ? settled.other ?? {} : answers.other;
 
   const press = (ref: string) => {
     const entry = actions.get(ref);
@@ -158,6 +163,11 @@ function WidgetCard({ botId, threadId, messageId, payload }: { botId: string; th
     });
   };
 
+  const answer = (name: string, change: (current: Answers) => Answers) => {
+    setAnswers(change);
+    if (problem?.field === name) setProblem(undefined);
+  };
+
   const errorId = `${uid}-problem`;
   const title = widgetString(root, "title");
   const caption = widgetString(root, "caption");
@@ -170,19 +180,14 @@ function WidgetCard({ botId, threadId, messageId, payload }: { botId: string; th
     uid,
     values,
     setValue: (name, value) => {
-      setEdits((current) => ({ ...current, [name]: value }));
-      setOtherEdits(({ [name]: _dropped, ...rest }) => rest);
-      if (problem?.field === name) setProblem(undefined);
+      answer(name, ({ values, other: { [name]: _dropped, ...rest } }) => ({ values: { ...values, [name]: value }, other: rest }));
     },
     other,
     chooseOther: (name) => {
-      setEdits((current) => ({ ...current, [name]: "" }));
-      setOtherEdits((current) => ({ ...current, [name]: current[name] ?? "" }));
-      if (problem?.field === name) setProblem(undefined);
+      answer(name, ({ values, other }) => ({ values: { ...values, [name]: "" }, other: { ...other, [name]: other[name] ?? "" } }));
     },
     setOther: (name, text) => {
-      setOtherEdits((current) => ({ ...current, [name]: text }));
-      if (problem?.field === name) setProblem(undefined);
+      answer(name, ({ values, other }) => ({ values, other: { ...other, [name]: text } }));
     },
     locked: isSettled || pending !== undefined,
     invalid: problem?.field,

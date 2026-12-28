@@ -1,17 +1,22 @@
-import { createContext, useContext, useState, type MouseEvent, type Ref } from "react";
-import { Calendar, Check, ChevronsUpDown, X } from "@/icons";
+import { createContext, useContext, useRef, useState, type MouseEvent, type Ref } from "react";
+import { Check } from "@/icons";
 import { cn } from "@/lib/cn";
 import { Button, type ButtonLook } from "@/components/atoms/Button";
-import { Checkbox } from "@/components/atoms/Checkbox";
-import { FIELD_WORDS, fieldBox, fieldSize } from "@/components/atoms/field-look";
+import { ChoiceLabel } from "@/components/atoms/ChoiceLabel";
+import { DateField } from "@/components/atoms/DateField";
 import { IconButton } from "@/components/atoms/IconButton";
 import { Radio, RadioGroup } from "@/components/atoms/Radio";
 import { TextArea } from "@/components/atoms/TextArea";
 import { TextField } from "@/components/atoms/TextField";
+import { Dropdown } from "@/components/molecules/Dropdown";
+import { TimePicker } from "@/components/molecules/TimePicker";
+import { WeekdayPicker } from "@/components/molecules/WeekdayPicker";
 import { t } from "@/lib/i18n";
 import {
-  WIDGET_LIMITS, threadActionTarget, widgetFieldOptions, widgetNumber, widgetString, widgetTakesOther, type WidgetActionEntry, type WidgetField, type WidgetNode, type WidgetOther, type WidgetValues,
+  WIDGET_LIMITS, WIDGET_WEEKDAYS, threadActionTarget, widgetFieldOptions, widgetNumber, widgetString, widgetTakesOther, type WidgetActionEntry, type WidgetField, type WidgetNode, type WidgetOther, type WidgetValues,
 } from "../../../../../../packages/shared/widget";
+import { CardCheckbox, CardTextField } from "./CardFields";
+import { widgetDaysCaption, widgetWeekdays } from "./widget-days";
 import { isWidgetDot, widgetIcon, widgetIconFilled } from "./widget-icons";
 
 export interface WidgetForm {
@@ -111,16 +116,7 @@ export function WidgetButton({ actionRef, label, look, iconStart, iconEnd, block
     </Button>
   );
 }
-export const widgetPickerLook = (bare: boolean, wrong: boolean): string => cn(
-  "disabled:cursor-default disabled:opacity-50",
-  bare
-    ? cn("h-9 min-w-0 max-w-full cursor-pointer rounded-field text-body font-medium text-ink not-forced-colors:outline-none ready:hover:bg-fill touch:h-11", wrong && "bg-danger-wash")
-    : cn("block", FIELD_WORDS, fieldBox({ wrong }), fieldSize("card")),
-);
-
-export function WidgetClear({ label, onClear }: { label: string; onClear: () => void }) {
-  return <IconButton label={t("widget.clear", { label })} size="row" onClick={onClear}><X size={14} /></IconButton>;
-}
+export const OTHER_OPTION = " other";
 
 export function useWidgetField(node: WidgetNode) {
   const form = useWidgetForm();
@@ -128,23 +124,25 @@ export function useWidgetField(node: WidgetNode) {
   const invalid = form.invalid === name;
   const disabled = form.locked || node.disabled === true;
   const required = node.required === true;
+  const set = (value: string | boolean) => form.setValue(name, value);
+  const label = spokenName(node, form.fields.get(name)?.label, name);
+  const marks = {
+    id: widgetFieldId(form, name),
+    disabled,
+    required,
+    "data-widget-field": name,
+    "aria-invalid": invalid || undefined,
+    "aria-describedby": invalid ? form.errorId : undefined,
+  };
   return {
-    form, name, disabled, invalid,
-    set: (value: string | boolean) => form.setValue(name, value),
+    form, name, disabled, invalid, set,
+    clear: node.clearable === true ? () => set("") : undefined,
+    choose: (value: string) => (value === OTHER_OPTION ? form.chooseOther(name) : set(value)),
     text: typeof form.values[name] === "string" ? form.values[name] as string : "",
     takesOther: widgetTakesOther(node),
     other: Object.hasOwn(form.other, name) ? form.other[name] : undefined,
-    chooseOther: () => form.chooseOther(name),
-    control: {
-      id: widgetFieldId(form, name),
-      name,
-      disabled,
-      required,
-      "data-widget-field": name,
-      "aria-invalid": invalid || undefined,
-      "aria-describedby": invalid ? form.errorId : undefined,
-      "aria-label": spokenName(node, form.fields.get(name)?.label, name),
-    },
+    picker: { ...marks, label },
+    control: { ...marks, name, "aria-label": label },
   };
 }
 
@@ -152,37 +150,17 @@ function spokenName(node: WidgetNode, recorded: string | undefined, name: string
   return recorded && recorded !== name ? recorded : widgetString(node, "ariaLabel") ?? widgetString(node, "placeholder") ?? name;
 }
 
-const OTHER_OPTION = " other";
-
-export function WidgetSelect({ node, bare }: { node: WidgetNode; bare: boolean }) {
-  const field = useWidgetField(node);
-  const open = node.clearable === true;
-  const choosingOther = field.other !== undefined;
-  const select = (
-    <span className={cn("relative min-w-0 items-center", bare ? "inline-flex" : "flex w-full")}>
-      <select
-        {...field.control}
-        value={choosingOther ? OTHER_OPTION : field.text}
-        onChange={(event) => (event.target.value === OTHER_OPTION ? field.chooseOther() : field.set(event.target.value))}
-        className={cn(widgetPickerLook(bare, field.invalid), "appearance-none", bare ? "ps-2 pe-7 text-end [field-sizing:content]" : "pe-9", !field.text && !choosingOther && "text-ink-tertiary")}
-      >
-        <option value="" disabled={!open} hidden={!open}>{widgetString(node, "placeholder") ?? t("widget.choose")}</option>
-        {widgetFieldOptions(node).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-        {field.takesOther && <option value={OTHER_OPTION}>{t("question.other")}</option>}
-      </select>
-      <ChevronsUpDown aria-hidden="true" size={14} className={cn("pointer-events-none absolute text-ink-tertiary", bare ? "end-2" : "end-3")} />
-    </span>
-  );
-  if (!field.takesOther) return select;
-  return (
-    <span className={cn("min-w-0 flex-col gap-2", bare ? "inline-flex items-end" : "flex w-full")}>
-      {select}
-      {choosingOther && <WidgetOtherInput name={field.name} disabled={field.disabled} focus />}
-    </span>
-  );
+export function useChosenByPress() {
+  const isByKey = useRef(false);
+  const [isChosenByPress, setChosenByPress] = useState(false);
+  return {
+    isChosenByPress,
+    chose: () => setChosenByPress(!isByKey.current),
+    hands: { onKeyDownCapture: () => { isByKey.current = true; }, onPointerDownCapture: () => { isByKey.current = false; } },
+  };
 }
 
-export function WidgetOtherInput({ name, disabled, focus, ref }: { name: string; disabled: boolean; focus: boolean; ref?: Ref<HTMLInputElement> }) {
+export function WidgetOtherInput({ ref, name, focus }: { ref?: Ref<HTMLInputElement>; name: string; focus: boolean }) {
   const form = useWidgetForm();
   const invalid = form.invalid === name;
   return (
@@ -192,9 +170,9 @@ export function WidgetOtherInput({ name, disabled, focus, ref }: { name: string;
       wrong={invalid}
       dir="auto"
       data-widget-other={name}
-      autoFocus={focus && !disabled}
+      autoFocus={focus && !form.locked}
       value={form.other[name] ?? ""}
-      disabled={disabled}
+      disabled={form.locked}
       maxLength={WIDGET_LIMITS.fieldValue}
       placeholder={t("question.otherPlaceholder")}
       aria-label={t("question.otherPlaceholder")}
@@ -204,104 +182,130 @@ export function WidgetOtherInput({ name, disabled, focus, ref }: { name: string;
   );
 }
 
-const DATE_INDICATOR =
-  "[&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:size-full [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0";
-
-export function WidgetDatePicker({ node, bare }: { node: WidgetNode; bare: boolean }) {
+export function WidgetSelect({ node }: { node: WidgetNode }) {
   const field = useWidgetField(node);
-  const placeholder = !field.text ? widgetString(node, "placeholder") : undefined;
+  const ownWords = useRef<HTMLInputElement>(null);
+  const [hasPicked, setPicked] = useState(false);
+  const isOther = field.other !== undefined;
+  const options = widgetFieldOptions(node);
   return (
-    <span className={cn("min-w-0 items-center gap-1", bare ? "inline-flex" : "flex w-full")}>
-      <span className={cn("relative flex min-w-0 items-center", !bare && "flex-1")}>
-        <Calendar aria-hidden="true" size={14} className={cn("pointer-events-none absolute z-[1] text-ink-secondary", bare ? "start-2" : "start-3")} />
-        <input
-          {...field.control}
-          type="date"
-          value={field.text}
-          min={widgetString(node, "min")}
-          max={widgetString(node, "max")}
-          onChange={(event) => field.set(event.target.value)}
-          className={cn(
-            widgetPickerLook(bare, field.invalid), "peer relative tabular-nums [color-scheme:var(--code-color-scheme)]", bare ? "ps-7 pe-2" : "ps-8", DATE_INDICATOR,
-            placeholder && "text-transparent focus:text-ink",
-          )}
-        />
-        {placeholder && (
-          <span aria-hidden="true" className={cn("pointer-events-none absolute truncate text-body text-ink-tertiary peer-focus:hidden phone-typing:text-base", bare ? "start-7 end-2" : "start-8 end-3")}>
-            {placeholder}
-          </span>
-        )}
-      </span>
-      {node.clearable === true && field.text && !field.disabled && (
-        <WidgetClear label={field.control["aria-label"]} onClear={() => field.set("")} />
-      )}
-    </span>
+    <div className="flex w-full min-w-0 flex-col gap-2">
+      <Dropdown
+        {...field.picker}
+        look="card"
+        value={isOther ? OTHER_OPTION : field.text}
+        placeholder={widgetString(node, "placeholder") ?? t("widget.choose")}
+        options={field.takesOther ? [...options, { value: OTHER_OPTION, label: t("question.other") }] : options}
+        onValueChange={(value) => { setPicked(true); field.choose(value); }}
+        onClear={field.clear}
+        focusAfterPick={() => ownWords.current}
+      />
+      {isOther && <WidgetOtherInput ref={ownWords} name={field.name} focus={hasPicked} />}
+    </div>
+  );
+}
+
+export function WidgetTimePicker({ node }: { node: WidgetNode }) {
+  const field = useWidgetField(node);
+  return (
+    <TimePicker
+      {...field.picker}
+      value={field.text}
+      min={widgetString(node, "min")}
+      max={widgetString(node, "max")}
+      step={widgetNumber(node, "step")}
+      placeholder={widgetString(node, "placeholder")}
+      onValueChange={field.set}
+      onClear={field.clear}
+    />
+  );
+}
+
+export function WidgetDatePicker({ node }: { node: WidgetNode }) {
+  const field = useWidgetField(node);
+  return (
+    <DateField
+      {...field.control}
+      wrong={field.invalid}
+      value={field.text}
+      min={widgetString(node, "min")}
+      max={widgetString(node, "max")}
+      placeholder={widgetString(node, "placeholder")}
+      onValueChange={field.set}
+      onClear={field.clear}
+    />
+  );
+}
+
+export function WidgetDayPicker({ node, labelledBy, end }: { node: WidgetNode; labelledBy?: string; end: boolean }) {
+  const field = useWidgetField(node);
+  const { id, "aria-describedby": describedBy, "aria-label": label } = field.control;
+  const picked = field.text.split(",").filter((day) => WIDGET_WEEKDAYS.includes(day));
+  return (
+    <div className={cn("flex min-w-0 flex-col gap-1.5", end ? "items-end" : "items-start")}>
+      <WeekdayPicker
+        id={id}
+        {...(labelledBy ? { "aria-labelledby": labelledBy } : { "aria-label": label })}
+        aria-describedby={describedBy}
+        days={widgetWeekdays()}
+        picked={picked}
+        onPick={(days) => field.set(days.join(","))}
+        wrong={field.invalid}
+        disabled={field.disabled}
+        firstDay={{ "data-widget-field": field.name }}
+      />
+      <span aria-live="polite" className={cn("text-small", picked.length ? "text-ink-secondary" : field.invalid ? "text-danger" : "text-ink-tertiary")}>{widgetDaysCaption(field.text)}</span>
+    </div>
   );
 }
 
 export function WidgetCheckbox({ node }: { node: WidgetNode }) {
   const field = useWidgetField(node);
-  const checked = field.form.values[field.name] === true;
-  const label = widgetString(node, "label");
-  return (
-    <label className={cn("flex min-h-11 min-w-0 items-center gap-3 text-body", field.disabled ? "text-ink-secondary" : "cursor-pointer text-ink")}>
-      <Checkbox {...field.control} checked={checked} wrong={field.invalid} onCheckedChange={field.set} />
-      {label && <span dir="auto" className="min-w-0 flex-1">{label}</span>}
-    </label>
-  );
+  return <CardCheckbox {...field.control} label={widgetString(node, "label")} checked={field.form.values[field.name] === true} wrong={field.invalid} onCheckedChange={field.set} />;
 }
 
 export function WidgetRadioGroup({ node, labelledBy }: { node: WidgetNode; labelledBy?: string }) {
   const field = useWidgetField(node);
-  const { id, required, disabled, "aria-describedby": describedBy, "aria-label": ariaLabel } = field.control;
+  const { id, required, disabled, "aria-describedby": describedBy, "aria-label": label } = field.control;
   const options = widgetFieldOptions(node);
-  const choosingOther = field.other !== undefined;
-  const group = (
-    <RadioGroup
-      id={id}
-      {...(labelledBy ? { "aria-labelledby": labelledBy } : { label: ariaLabel })}
-      required={required}
-      wrong={field.invalid}
-      aria-describedby={describedBy}
-      disabled={disabled}
-      value={choosingOther ? OTHER_OPTION : field.text || null}
-      onValueChange={(value) => (value === OTHER_OPTION ? field.chooseOther() : field.set(value))}
-      className={cn("flex min-w-0", node.direction === "col" ? "flex-col gap-2.5" : "flex-wrap gap-x-[18px] gap-y-2")}
-    >
-      {(field.takesOther ? [...options, { value: OTHER_OPTION, label: t("question.other") }] : options).map((option, index) => (
-        <label key={option.value} className={cn("inline-flex min-w-0 items-center gap-2 text-body touch:min-h-11", disabled ? "text-ink-secondary" : "cursor-pointer text-ink")}>
-          <Radio value={option.value} wrong={field.invalid} data-widget-field={index === 0 ? field.name : undefined} />
-          <span dir="auto" className="min-w-0">{option.label}</span>
-        </label>
-      ))}
-    </RadioGroup>
-  );
-  if (!field.takesOther) return group;
+  const isOther = field.other !== undefined;
+  const { isChosenByPress, chose, hands } = useChosenByPress();
   return (
-    <div className="flex min-w-0 flex-col gap-2">
-      {group}
-      {choosingOther && <WidgetOtherInput name={field.name} disabled={field.disabled} focus />}
+    <div className="flex min-w-0 flex-col gap-2" {...hands}>
+      <RadioGroup
+        id={id}
+        {...(labelledBy ? { "aria-labelledby": labelledBy } : { label })}
+        required={required}
+        wrong={field.invalid}
+        aria-describedby={describedBy}
+        disabled={disabled}
+        value={isOther ? OTHER_OPTION : field.text || null}
+        onValueChange={(value) => { chose(); field.choose(value); }}
+        className={cn("flex min-w-0", node.direction === "col" ? "flex-col gap-2.5 touch:gap-0" : "flex-wrap gap-x-[18px] gap-y-2")}
+      >
+        {(field.takesOther ? [...options, { value: OTHER_OPTION, label: t("question.other") }] : options).map((option, index) => (
+          <ChoiceLabel key={option.value} size="card" box={<Radio value={option.value} wrong={field.invalid} data-widget-field={index === 0 ? field.name : undefined} />}>
+            <span dir="auto" className="min-w-0">{option.label}</span>
+          </ChoiceLabel>
+        ))}
+      </RadioGroup>
+      {isOther && <WidgetOtherInput name={field.name} focus={isChosenByPress} />}
     </div>
   );
 }
 
-export function WidgetInput({ node, bare }: { node: WidgetNode; bare: boolean }) {
+export function WidgetInput({ node }: { node: WidgetNode }) {
   const field = useWidgetField(node);
-  const [illTyped, setIllTyped] = useState(false);
   return (
-    <TextField
+    <CardTextField
       {...field.control}
-      size="card"
-      wrong={field.invalid || illTyped}
+      wrong={field.invalid}
       type={widgetString(node, "inputType") ?? "text"}
-      dir="auto"
       value={field.text}
       maxLength={WIDGET_LIMITS.fieldValue}
       placeholder={widgetString(node, "placeholder")}
       pattern={widgetString(node, "pattern")}
       onValueChange={field.set}
-      onBlur={({ currentTarget: { validity } }) => setIllTyped(!validity.valid && !validity.valueMissing)}
-      className={bare ? "w-44 max-w-[60%]" : undefined}
     />
   );
 }

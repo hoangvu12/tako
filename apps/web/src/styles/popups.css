@@ -21,11 +21,8 @@
   transition: opacity var(--popup-in) var(--motion-ease-out, var(--tako-ease-out)), transform var(--popup-in) var(--motion-ease-out, var(--tako-ease-out));
 }
 .tako-popup > * { --focus-tint: initial; }
-:root:is([data-skin="midnight"], [data-skin="grok-dark"]) .tako-popup { box-shadow: none; }
-:root:not([data-mobile-app]):is([data-skin="midnight"], [data-skin="grok-dark"]) .tako-popup {
-  --popup-surface: #262626;
-  box-shadow: 0 0 0 0.5px rgb(245 245 245 / 0.1), 0 18px 44px -16px rgb(0 0 0 / 0.93);
-}
+:root:is([data-skin="midnight"], [data-skin="grok-dark"]) .tako-popup { box-shadow: 0 0 0 0.5px rgb(245 245 245 / 0.1), 0 18px 44px -16px rgb(0 0 0 / 0.93); }
+:root:not([data-mobile-app]):is([data-skin="midnight"], [data-skin="grok-dark"]) .tako-popup { --popup-surface: #262626; }
 :root .ui-window[data-presentation="sheet"] .tako-popup { --popup-surface: var(--color-menu); }
 .tako-popup[data-open] {
   animation: popup-fade-in var(--popup-in) var(--motion-ease-out, var(--tako-ease-out)), popup-grow-in var(--popup-in) var(--motion-ease-out, var(--tako-ease-out));
