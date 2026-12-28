@@ -18,7 +18,7 @@ export const LOOKED = "This is where it stands.";
 const NEWS_TOLD_IN_S = 1.5;
 const LEADS_TO_A_RESULT = [landedOf(""), reportOf({ kind: "result", full: "" })];
 const LEADS_TO_WISHES = `\n${wishesNow({ words: "", isQuietWhileWorking: false })}`;
-const HAND_OVERS_AT_ONCE = 3, HAND_OVERS_APART_MS = 270, NEXT_HAND_OVER_AFTER_MS = 100;
+const HAND_OVERS_AT_ONCE = 3, HAND_OVERS_APART_MS = 270, NEXT_HAND_OVER_AFTER_MS = 100, QUICKEST_HAND_OVER_AFTER_MS = 20;
 const ASKS_FOR_SILENCE = /Say nothing now/;
 const REPLY_TO_TOOL = /^It (is under way|goes to the work)/, RECEIPT_TO_SAY = /^\[[^\]]*\] It (is under way|goes to the work)/;
 
@@ -160,10 +160,12 @@ export abstract class StandInCall {
       open += 1;
       void this.handsOverNothing().then(() => {
         const isLastOverlapping = how === "overlapping" && open === 1;
-        if (isLastOverlapping) handOver();
-        open -= 1;
+        if (!isLastOverlapping) open -= 1;
         if (!open) gaps += 1;
-        if (!isLastOverlapping) setTimeout(handOver, NEXT_HAND_OVER_AFTER_MS);
+        setTimeout(() => {
+          if (isLastOverlapping) open -= 1;
+          handOver();
+        }, isLastOverlapping ? QUICKEST_HAND_OVER_AFTER_MS : NEXT_HAND_OVER_AFTER_MS);
       }, (error: unknown) => {
         open -= 1;
         failure ??= error;
