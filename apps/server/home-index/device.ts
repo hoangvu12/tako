@@ -38,6 +38,7 @@ export function startHomeIndex(deps: {
   let written: { home: string; rows: string } | null = null;
   let writing = false;
   let writeAgain = false;
+  let lastWriteLost = false;
   let waitingForRead: Array<() => void> = [];
   let retryNow = () => {};
 
@@ -64,12 +65,9 @@ export function startHomeIndex(deps: {
     const text = JSON.stringify(rows);
     if (written?.home === home && written.rows === text) return;
     const self = link.devices().find((device) => device.self)!;
-    try {
-      await link.call(home, indexWrite, { device: { name: self.name, alwaysOn: self.alwaysOn }, ...rows }, { timeoutMs: READ_TIMEOUT_MS * 2 });
-      written = { home, rows: text };
-    } catch {
-      written = null;
-    }
+    await link.call(home, indexWrite, { device: { name: self.name, alwaysOn: self.alwaysOn }, ...rows }, { timeoutMs: READ_TIMEOUT_MS * 2 });
+    written = { home, rows: text };
+    lastWriteLost = false;
   }
   const writeOwnRowsSoon = () => {
     if (writing) {
@@ -79,7 +77,11 @@ export function startHomeIndex(deps: {
     writing = true;
     void new Promise((resolve) => setTimeout(resolve, WRITE_AFTER_MS))
       .then(write)
-      .catch(() => { written = null; })
+      .catch(() => {
+        written = null;
+        setTimeout(writeOwnRowsSoon, lastWriteLost ? RETRY_MS : 0);
+        lastWriteLost = true;
+      })
       .finally(() => {
         writing = false;
         if (!writeAgain) return;
@@ -123,10 +125,11 @@ export function startHomeIndex(deps: {
     for (;;) {
       const home = deps.home();
       if (home && written?.home !== home) writeOwnRowsSoon();
+      const reachedBefore = home !== null && reachedHome === home;
       const answered = home ? await untilHomeMoves(home, read(home, mirror && reachedHome === home ? mirror.version : 0, WATCH_WAIT_MS)) : false;
       if (deps.home() !== home) continue;
       for (const goOn of waitingForRead.splice(0)) goOn();
-      if (!answered) await untilHomeMoves(home, new Promise<void>((resolve) => {
+      if (!answered && !reachedBefore) await untilHomeMoves(home, new Promise<void>((resolve) => {
         retryNow = resolve;
         setTimeout(resolve, RETRY_MS);
       }));

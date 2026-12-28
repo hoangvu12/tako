@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import type { DeviceLink } from "../device-link/link.ts";
 import { startHomeIndex } from "./device.ts";
-import type { IndexView } from "./rows.ts";
+import { indexWrite, type IndexView } from "./rows.ts";
 
 type Answer = IndexView | { unchanged: true };
 
@@ -10,7 +10,7 @@ const SCOUT_ON_LAPTOP: IndexView = {
   version: 1, devices: [{ id: "self", name: "Self", alwaysOn: true }], bots: [{ id: "scout", owner: "laptop", name: "Scout" }], threads: [], order: [], sections: [],
 };
 
-function indexWith(home: () => string, readFrom: (home: string) => Promise<IndexView>, { online = [], laterFrom = () => new Promise<Answer>(() => {}) }: { online?: string[]; laterFrom?: () => Promise<Answer> } = {}) {
+function indexWith(home: () => string | null, readFrom: (home: string) => Promise<IndexView>, { online = [], laterFrom = () => new Promise<Answer>(() => {}) }: { online?: string[]; laterFrom?: () => Promise<Answer> } = {}) {
   const link = {
     id: "self", devices: () => online.map((id) => ({ id, online: true, self: false })), hasLeft: () => false, onLeftChanged: () => {},
     call: (from: string, _route: unknown, { after }: { after: number }) => (after ? laterFrom() : readFrom(from)),
@@ -65,6 +65,40 @@ describe("reading Home's list at once", () => {
     expect(done).toBe(false);
     await vi.advanceTimersByTimeAsync(200);
     expect(done).toBe(true);
+  });
+
+  it("asks again without a pause when one read got lost on the way", async () => {
+    const answers = [{ ...SCOUT_ON_LAPTOP, bots: [] }];
+    const index = indexWith(() => "server", async () => answers.shift() ?? SCOUT_ON_LAPTOP, { laterFrom: vi.fn(() => new Promise<Answer>(() => {})).mockRejectedValueOnce(new Error("lost")) });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(index.lastRead()?.bots).toMatchObject([{ id: "scout", owner: "laptop" }]);
+  });
+
+  it("tells Home a change again without a pause when it got lost on the way", async () => {
+    let onHome: string[] = [], lost = false;
+    const link = {
+      id: "self", devices: () => [{ id: "self", name: "Self", alwaysOn: true, online: true, self: true }], hasLeft: () => false, onLeftChanged: () => {},
+      call: async (_home: string, route: unknown, input: { bots: Array<{ name: string }> }) => {
+        if (route !== indexWrite) return new Promise(() => {});
+        if (!lost) { lost = true; throw new Error("lost"); }
+        onHome = input.bots.map((bot) => bot.name);
+        return { version: 1 };
+      },
+    } as unknown as DeviceLink;
+    startHomeIndex({ link, home: () => "server", ownRows: async () => ({ bots: [{ id: "scout", owner: "self", name: "Ranger" }], threads: [] }), changed: () => {} });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(onHome).toEqual(["Ranger"]);
+  });
+
+  it("waits between looks for a Home while there is none", async () => {
+    let looks = 0;
+    const stopLooking = 1_000;
+    indexWith(() => {
+      if (++looks > stopLooking) throw new Error("looked without a pause");
+      return null;
+    }, async () => SCOUT_ON_LAPTOP);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(looks).toBeLessThan(stopLooking);
   });
 
   it("does not take a first Home's late \"unchanged\" for the list a second Home sent since", async () => {
