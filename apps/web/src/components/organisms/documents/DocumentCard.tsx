@@ -87,7 +87,7 @@ export function DocumentCard({ message, threadId }: { message: Message; threadId
     if (phone && bot) {
       phone.haptic("light");
       const onClose = () => {};
-      const show = (title: string) => phone.view({ kind: "page", title, body: <div className="px-3 pb-6"><DocumentPage bot={bot} id={card.id} name={card.title} onTitle={(now) => { if (now !== title) show(now); }} /></div> }, onClose);
+      const show = (title: string) => phone.view({ kind: "page", title, body: <div className="px-3 pb-6"><DocumentPage titleIsAbove bot={bot} id={card.id} name={card.title} onTitle={(now) => { if (now !== title) show(now); }} /></div> }, onClose);
       show(card.title);
       return;
     }

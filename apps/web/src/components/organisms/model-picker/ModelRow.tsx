@@ -27,7 +27,7 @@ export function StillLooking({ children }: { children: string }) {
 export function RowLines({ label, children }: { label: ReactNode; children?: ReactNode }) {
   return (
     <span className="flex min-w-0 flex-1 flex-col">
-      <span className="truncate">{label}</span>
+      <span className="truncate drawer:line-clamp-2 drawer:whitespace-normal drawer:wrap-anywhere">{label}</span>
       {children}
     </span>
   );

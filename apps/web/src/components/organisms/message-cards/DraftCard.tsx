@@ -175,10 +175,12 @@ export function DraftCard({ pending, threadId, bot, tag, pager }: { pending: Pen
           )}
           {draft && waits && <Button size="card" disabled={!edits} onClick={() => decide("answer")}>{t("common.save")}</Button>}
         </div>
-        <DenyButton tag={tag} onClick={() => { decide("deny"); setDraft(null); }}>{t("emailReview.dontSend")}</DenyButton>
-        <AllowButton tag={tag} menu={offer && <WaysToAllow rows={ways} />} disabled={Boolean(draft && !edits)} onClick={() => { decide("allow"); setDraft(null); }}>
-          {t(email ? "emailReview.send" : messageReview!.post ? "messageReview.post" : "chat.send")}
-        </AllowButton>
+        <div className="flex flex-wrap items-center justify-end gap-1.5">
+          <DenyButton tag={tag} onClick={() => { decide("deny"); setDraft(null); }}>{t("emailReview.dontSend")}</DenyButton>
+          <AllowButton tag={tag} menu={offer && <WaysToAllow rows={ways} />} disabled={Boolean(draft && !edits)} onClick={() => { decide("allow"); setDraft(null); }}>
+            {t(email ? "emailReview.send" : messageReview!.post ? "messageReview.post" : "chat.send")}
+          </AllowButton>
+        </div>
       </div>
     </div>
   );
