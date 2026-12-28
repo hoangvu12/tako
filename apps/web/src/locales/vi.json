@@ -2495,8 +2495,6 @@
   "mobile.search.recent": "Gần đây",
   "mobile.search.loading": "Đang tìm tin nhắn",
   "mobile.search.noResults": "Không có kết quả cho “{query}”",
-  "mobile.search.error": "Không thể tải tìm kiếm. Hãy thử lại.",
-  "mobile.search.retry": "Thử lại",
   "mobile.search.openError": "Không thể mở tin nhắn này. Hãy thử lại.",
   "mobile.pair.tagline": "Bot của bạn, trên điện thoại của bạn.",
   "mobile.pair.scan": "Quét mã QR",

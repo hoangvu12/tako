@@ -5274,8 +5274,6 @@
   "mobile.search.loading": "Searching messages",
   "mobile.search.noResults": "No matches for \"{query}\"",
   "mobile.search.noResultsHint": "Search looks through bot names and every message. Try a shorter word.",
-  "mobile.search.error": "Search could not load. Try again.",
-  "mobile.search.retry": "Retry",
   "mobile.search.openError": "This message could not be opened. Try again.",
   "mobile.pair.tagline": "Your bots, on your phone.",
   "mobile.pair.scan": "Scan QR code",

@@ -35,13 +35,14 @@ beforeEach(() => {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
+  document.documentElement.dataset.mobileApp = "android";
 });
-afterEach(() => { act(() => root.unmount()); host.remove(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+afterEach(() => { act(() => root.unmount()); host.remove(); delete document.documentElement.dataset.mobileApp; vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-async function launch(id: string, kept: string | null, platform: Partial<MobilePlatform> = {}, saved = transcripts) {
+async function launch(id: string, kept: string | null, platform: Partial<MobilePlatform> = {}, saved = transcripts, bots = [nova, moss]) {
   if (kept) rememberOpenChat(kept, id);
   await preloadSavedStart(id, (list) => (kept && list.bots.some((bot) => bot.id === kept) ? kept : list.bots[0]!.id), {
-    read: async () => Object.values(saved), readList: async () => ({ bots: [nova, moss], sections: [] }),
+    read: async () => Object.values(saved), readList: async () => ({ bots, sections: [] }),
     readOne: async (threadId) => saved[threadId], write: async () => {},
   })!.started;
   await act(async () => {
@@ -94,22 +95,35 @@ it("opens the bot's page from the chat line that says its model was switched", a
   await launch(nextPlace(), "moss", {}, withLine);
   const pick = [...host.querySelectorAll("button")].find((one) => one.textContent === t("chat.refused.pickModel"))!;
   await act(async () => { pick.click(); });
-  expect(host.querySelector('[aria-modal="true"]')?.getAttribute("aria-label")).toBe("Moss");
+  expect(sheet()?.getAttribute("aria-label")).toBe("Moss");
+});
+
+const sheet = () => host.querySelector('[aria-modal="true"]');
+const press = async (label: string) => {
+  const button = [...document.querySelectorAll("button")].findLast((one) => one.textContent?.includes(label) || one.getAttribute("aria-label") === label);
+  await act(async () => { button!.click(); });
+};
+const finishAnimationsAtOnce = () => {
+  vi.spyOn(Element.prototype, "animate").mockImplementation(() => {
+    const run = { onfinish: null as (() => void) | null, finished: Promise.resolve(), commitStyles() {}, cancel() {} };
+    setTimeout(() => run.onfinish?.());
+    return run as unknown as Animation;
+  });
+};
+
+it("closes a bot's page when a chat with another bot is opened from it", async () => {
+  finishAnimationsAtOnce();
+  const withMoss = { threadId: "nova-with-moss", title: "The ferry", createdAt: 1, openedBy: { kind: "ask", botId: "moss", name: "Moss", threadId: moss.threadId } };
+  await launch(nextPlace(), "moss", {}, transcripts, [{ ...nova, tasks: [...nova.tasks!, withMoss] } as unknown as Bot, moss]);
+  await press(t("mobile.chat.openProfile", { name: "Moss" }));
+  const row = await vi.waitFor(() => { const found = sheet()!.querySelector<HTMLButtonElement>('[data-bot-dm="nova"] button'); expect(found).not.toBeNull(); return found!; }, { timeout: 10_000 });
+  await act(async () => { row.click(); });
+  expect(host.textContent).toContain(t("dm.title", { a: "Moss", b: "Nova" }));
+  await vi.waitFor(() => expect(sheet()).toBeNull(), { timeout: 3_000 });
 });
 
 describe("a notification for another chat, tapped over an open sheet", () => {
-  const sheet = () => host.querySelector('[aria-modal="true"]');
-  const press = async (label: string) => {
-    const button = [...document.querySelectorAll("button")].findLast((one) => one.textContent?.includes(label) || one.getAttribute("aria-label") === label);
-    await act(async () => { button!.click(); });
-  };
-  beforeEach(() => {
-    vi.spyOn(Element.prototype, "animate").mockImplementation(() => {
-      const run = { onfinish: null as (() => void) | null, finished: Promise.resolve(), commitStyles() {}, cancel() {} };
-      setTimeout(() => run.onfinish?.());
-      return run as unknown as Animation;
-    });
-  });
+  beforeEach(finishAnimationsAtOnce);
   const openSettingsOverMoss = async () => {
     let tap: ((target: MobileOpenTarget) => void) | undefined;
     await launch(nextPlace(), "moss", { onNotificationOpen: (listener) => { tap = listener; return () => {}; } });

@@ -3061,8 +3061,6 @@
   "mobile.search.recent": "최근 검색",
   "mobile.search.loading": "메시지 검색 중",
   "mobile.search.noResults": "“{query}” 검색 결과가 없어요",
-  "mobile.search.error": "검색을 불러오지 못했어요. 다시 시도하세요.",
-  "mobile.search.retry": "다시 시도",
   "mobile.search.openError": "이 메시지를 열지 못했어요. 다시 시도하세요.",
   "mobile.pair.tagline": "내 봇을 휴대폰에서 만나 보세요.",
   "mobile.pair.scan": "QR 코드 스캔",

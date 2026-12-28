@@ -2736,8 +2736,6 @@
   "mobile.search.recent": "Recenti",
   "mobile.search.loading": "Ricerca dei messaggi",
   "mobile.search.noResults": "Nessun risultato per «{query}»",
-  "mobile.search.error": "Impossibile caricare la ricerca. Riprova.",
-  "mobile.search.retry": "Riprova",
   "mobile.search.openError": "Impossibile aprire questo messaggio. Riprova.",
   "mobile.pair.tagline": "I tuoi bot, sul tuo telefono.",
   "mobile.pair.scan": "Scansiona codice QR",

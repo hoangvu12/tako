@@ -2833,8 +2833,6 @@
   "mobile.search.recent": "Ostatnie",
   "mobile.search.loading": "Wyszukiwanie wiadomości",
   "mobile.search.noResults": "Brak wyników dla „{query}”",
-  "mobile.search.error": "Nie udało się wczytać wyszukiwania. Spróbuj ponownie.",
-  "mobile.search.retry": "Spróbuj ponownie",
   "mobile.search.openError": "Nie udało się otworzyć tej wiadomości. Spróbuj ponownie.",
   "mobile.pair.tagline": "Twoje boty w twoim telefonie.",
   "mobile.pair.scan": "Zeskanuj kod QR",

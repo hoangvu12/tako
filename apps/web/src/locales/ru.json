@@ -2833,8 +2833,6 @@
   "mobile.search.recent": "Недавние",
   "mobile.search.loading": "Поиск сообщений",
   "mobile.search.noResults": "Нет совпадений для «{query}»",
-  "mobile.search.error": "Не удалось загрузить поиск. Попробуйте ещё раз.",
-  "mobile.search.retry": "Повторить",
   "mobile.search.openError": "Не удалось открыть это сообщение. Попробуйте ещё раз.",
   "mobile.pair.tagline": "Ваши боты в вашем телефоне.",
   "mobile.pair.scan": "Сканировать QR-код",

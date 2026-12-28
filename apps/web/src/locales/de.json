@@ -4634,8 +4634,6 @@
   "mobile.search.loading": "Nachrichten werden gesucht",
   "mobile.search.noResults": "Keine Treffer für „{query}“",
   "mobile.search.noResultsHint": "Die Suche durchsucht Botnamen sowie alle Nachrichten. Versuch es mit einem kürzeren Wort.",
-  "mobile.search.error": "Die Suche konnte nicht geladen werden. Versuch es erneut.",
-  "mobile.search.retry": "Erneut versuchen",
   "mobile.search.openError": "Diese Nachricht konnte nicht geöffnet werden. Versuch es erneut.",
   "mobile.pair.tagline": "Deine Bots auf deinem Handy.",
   "mobile.pair.scan": "QR-Code scannen",

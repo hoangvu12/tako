@@ -19,6 +19,7 @@ import { Sheet } from "../Sheet";
 import { listTime } from "../time";
 import { cn } from "@/lib/cn";
 import { rowCls } from "@/components/molecules/Row";
+import { LoadFailed } from "@/components/molecules/LoadFailed";
 import { Card } from "@/components/molecules/RowGroup";
 import { EmptyState } from "../Illustration";
 import type { SheetPageProps } from "./registry";
@@ -147,10 +148,7 @@ export const SearchSheet = ({ open, onClose, onOpenChat }: SheetPageProps<"searc
         </Card>}
         {isWaiting && !hits.length ? <div role="status" aria-label={t("mobile.search.loading")} className="px-1 py-2">
           {[0, 1, 2].map((i) => <div key={i} aria-hidden className="flex min-h-[64px] items-center gap-3"><span className="size-10 shrink-0 rounded-full bg-ink/[0.05]" /><span className="flex-1 space-y-2"><span className="block h-3 w-1/3 rounded-full bg-ink/[0.05]" /><span className="block h-3 w-4/5 rounded-full bg-ink/[0.05]" /><span className="block h-3 w-2/3 rounded-full bg-ink/[0.05]" /></span></div>)}
-        </div> : whyFailed ? <div role="alert" className="px-2 py-5">
-          <p className="text-lead text-danger">{t("mobile.search.error")}</p>
-          <Button look="primary" onClick={() => void askAgain()} className="mt-3">{t("mobile.search.retry")}</Button>
-        </div> : hits.length > 0 ? <Card label={t("mobile.search.messages")}>
+        </div> : whyFailed ? <Card label={t("mobile.search.messages")}><LoadFailed askAgain={askAgain} /></Card> : hits.length > 0 ? <Card label={t("mobile.search.messages")}>
           <ul aria-busy={opening}>
             {hits.map((hit) => {
               const bot = state.bots.find((candidate) => candidate.id === hit.botId);

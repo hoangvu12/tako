@@ -1701,8 +1701,6 @@
   "mobile.search.recent": "हाल की खोजें",
   "mobile.search.loading": "संदेश खोजे जा रहे हैं",
   "mobile.search.noResults": "“{query}” से कोई मेल नहीं मिला",
-  "mobile.search.error": "खोज लोड नहीं हो सकी। फिर से कोशिश करें।",
-  "mobile.search.retry": "फिर से कोशिश करें",
   "mobile.search.openError": "यह संदेश नहीं खोला जा सका। फिर से कोशिश करें।",
   "mobile.pair.tagline": "आपके बॉट, आपके फ़ोन पर।",
   "mobile.pair.scan": "QR कोड स्कैन करें",

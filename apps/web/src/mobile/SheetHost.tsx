@@ -34,6 +34,13 @@ function PanelSheet({ sheet, open, onClose }: { sheet: Extract<MobileSheet, { ki
     wasOpen.current = false;
     if (state.settingsOpen) dispatch({ type: "toggleSettings", open: false });
   }, [open]);
+  const { revealThread, dm } = state;
+  const last = useRef({ revealThread, dm, open });
+  useEffect(() => {
+    const before = last.current;
+    last.current = { revealThread, dm, open };
+    if (open && before.open && (before.revealThread !== revealThread || dm && before.dm !== dm)) onClose();
+  }, [revealThread, dm, open, onClose]);
 
   return (
     <Sheet

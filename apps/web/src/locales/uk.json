@@ -1829,8 +1829,6 @@
   "mobile.search.recent": "Нещодавні",
   "mobile.search.loading": "Пошук повідомлень",
   "mobile.search.noResults": "Немає збігів для «{query}»",
-  "mobile.search.error": "Не вдалося завантажити пошук. Спробуйте ще раз.",
-  "mobile.search.retry": "Повторити",
   "mobile.search.openError": "Не вдалося відкрити це повідомлення. Спробуйте ще раз.",
   "mobile.pair.tagline": "Ваші боти у вашому телефоні.",
   "mobile.pair.scan": "Сканувати QR-код",

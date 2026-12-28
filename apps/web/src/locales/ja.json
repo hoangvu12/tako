@@ -2845,8 +2845,6 @@
   "mobile.search.recent": "最近の検索",
   "mobile.search.loading": "メッセージを検索中",
   "mobile.search.noResults": "「{query}」に一致する結果はありません",
-  "mobile.search.error": "検索を読み込めませんでした。もう一度お試しください。",
-  "mobile.search.retry": "再試行",
   "mobile.search.openError": "このメッセージを開けませんでした。もう一度お試しください。",
   "mobile.pair.tagline": "あなたのボットをスマートフォンで。",
   "mobile.pair.scan": "QRコードをスキャン",

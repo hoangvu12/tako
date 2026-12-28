@@ -2786,8 +2786,6 @@
   "mobile.search.recent": "最近",
   "mobile.search.loading": "正在搜尋訊息",
   "mobile.search.noResults": "沒有符合「{query}」的結果",
-  "mobile.search.error": "無法載入搜尋。請再試一次。",
-  "mobile.search.retry": "重試",
   "mobile.search.openError": "無法開啟這則訊息。請再試一次。",
   "mobile.pair.tagline": "在手機上使用你的機器人。",
   "mobile.pair.scan": "掃描 QR 碼",

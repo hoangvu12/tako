@@ -2495,8 +2495,6 @@
   "mobile.search.recent": "Son aramalar",
   "mobile.search.loading": "Mesajlar aranıyor",
   "mobile.search.noResults": "“{query}” için sonuç yok",
-  "mobile.search.error": "Arama yüklenemedi. Tekrar dene.",
-  "mobile.search.retry": "Tekrar dene",
   "mobile.search.openError": "Bu mesaj açılamadı. Tekrar dene.",
   "mobile.pair.tagline": "Botların telefonunda.",
   "mobile.pair.scan": "QR kodunu tara",

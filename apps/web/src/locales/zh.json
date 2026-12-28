@@ -3462,8 +3462,6 @@
   "mobile.search.recent": "最近",
   "mobile.search.loading": "正在搜索消息",
   "mobile.search.noResults": "没有与“{query}”匹配的结果",
-  "mobile.search.error": "无法加载搜索。请重试。",
-  "mobile.search.retry": "重试",
   "mobile.search.openError": "无法打开此消息。请重试。",
   "mobile.pair.tagline": "在手机上使用你的机器人。",
   "mobile.pair.scan": "扫描二维码",

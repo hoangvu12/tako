@@ -4270,8 +4270,6 @@
   "mobile.search.loading": "Buscando mensajes",
   "mobile.search.noResults": "No hay coincidencias para «{query}»",
   "mobile.search.noResultsHint": "La búsqueda revisa los nombres de los bots y todos los mensajes. Prueba con una palabra más corta.",
-  "mobile.search.error": "No se pudo cargar la búsqueda. Inténtalo de nuevo.",
-  "mobile.search.retry": "Reintentar",
   "mobile.search.openError": "No se pudo abrir este mensaje. Inténtalo de nuevo.",
   "mobile.pair.tagline": "Tus bots, en tu teléfono.",
   "mobile.pair.scan": "Escanear código QR",
