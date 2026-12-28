@@ -10,6 +10,7 @@ import { chromeToUse } from "./open-twice/app.ts";
 import { measureWith } from "./open-twice/measure.ts";
 import gaps from "./open-twice/open-gaps.json" with { type: "json" };
 import { PLACES, type Place } from "./open-twice/places.ts";
+import { selfContainedPageProbe, type Seen } from "./open-twice/probe.ts";
 import { openEachTwice } from "./open-twice/run.ts";
 import { lineOf, problemsOf } from "./open-twice/table.ts";
 
@@ -85,5 +86,25 @@ describe.runIf(process.env.TAKO_UI_E2E === "1")("opening a place a second time",
       expect(await problems("good")).toEqual([]);
       expect(await problems("burst")).toEqual(["burst: the second opening asked GET /api/burst again (1 of 1 runs)"]);
     }, 60_000);
+
+    it("counts what moves after the place was drawn, not what the opening itself moved", async () => {
+      await load();
+      await tab.evaluate(`(${selfContainedPageProbe.toString()})()`);
+      const seen = await tab.evaluate(`(async () => {
+        const frames = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        const main = document.querySelector("main");
+        main.innerHTML = '<section><p style="margin:0">Words</p></section>';
+        const words = main.querySelector("p");
+        await frames();
+        window.__openTwice.arm();
+        words.style.marginTop = "9px";
+        await window.__openTwice.watch("section");
+        await frames();
+        words.style.marginTop = "29px";
+        await frames();
+        return window.__openTwice.finish();
+      })()`) as Seen;
+      expect(seen.shifts.map(({ px }) => px)).toEqual([20]);
+    });
   });
 });

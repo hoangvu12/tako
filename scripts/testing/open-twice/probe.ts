@@ -6,7 +6,7 @@ export interface Seen { moved: Moved[]; appeared: string[]; vanished: string[]; 
 export interface OpenTwiceProbe {
   arm(): void;
   isStill(area: string): boolean;
-  watch(area: string): void;
+  watch(area: string): Promise<void>;
   finish(): Seen;
 }
 
@@ -79,6 +79,7 @@ export function selfContainedPageProbe(): void {
       known.last = box;
     }
   };
+  const drawn = () => new Promise<void>((resolve) => { requestAnimationFrame(() => setTimeout(resolve)); });
   const everyFrame = () => { look(); frame = requestAnimationFrame(everyFrame); };
 
   w.__openTwice = {
@@ -88,7 +89,8 @@ export function selfContainedPageProbe(): void {
       [armedAt, areaSelector, wordsBefore, shifts, watched, clocks] = [performance.now(), "", "", [], new Map(), new Map()];
     },
     isStill: (area) => Boolean(document.querySelector(area)) && !document.getAnimations().some((one) => one.playState === "running" && one.effect?.getComputedTiming().iterations !== Infinity),
-    watch(area) {
+    async watch(area) {
+      await drawn();
       observer.takeRecords();
       shifts = [];
       areaSelector = area;
