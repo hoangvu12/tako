@@ -4,8 +4,9 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { fileSave, useSkillText, type BotSkill, type SkillSaves } from "@/state/server-data/bot-skills";
 import type { Bot } from "@/state/store";
+import { Button } from "@/components/atoms/Button";
 import { askConfirm } from "@/components/molecules/ConfirmDialog";
-import { Card, LabelAction, NavRow, NoteRow, pillCls, pillPrimaryCls, rowCls, SwitchRow, useSubPage } from "@/components/molecules/ListRows";
+import { Card, LabelAction, NavRow, NoteRow, rowCls, SwitchRow, useSubPage } from "@/components/molecules/ListRows";
 import { FailureOr, fileLabel, INSTRUCTIONS_FILE, UntilLoaded, Warnings } from "./parts";
 import { changesPageOf } from "./SkillChangesPage";
 
@@ -76,9 +77,9 @@ function FileCard({ skill, file: { path, content }, saves, isNewest, askAgain }:
         {draft !== null && (
           <div className="flex items-center justify-end gap-2 p-1 ps-[var(--row-x,8px)]">
             {problem && <p role="alert" className="min-w-0 flex-1 text-[13px] leading-[18px] text-danger [overflow-wrap:anywhere]">{problem}</p>}
-            <button type="button" className={pillCls} disabled={busy} onClick={() => setDraft(null)}>{t("common.cancel")}</button>
-            <button type="button" className={pillPrimaryCls} disabled={busy || isOutdated || !isNewest || !draft.text.trim() || draft.text === content}
-              onClick={() => void save(draft)}>{t("common.save")}</button>
+            <Button size="row" disabled={busy} onClick={() => setDraft(null)}>{t("common.cancel")}</Button>
+            <Button look="primary" size="row" busy={busy} disabled={isOutdated || !isNewest || !draft.text.trim() || draft.text === content}
+              onClick={() => void save(draft)}>{t("common.save")}</Button>
           </div>
         )}
       </div>

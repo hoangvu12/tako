@@ -9,8 +9,9 @@ import { dayLabel, localDay } from "@/lib/transcript-derivations";
 import { useSkillChanges, useSkillSaves, type SkillSaves } from "@/state/server-data/bot-skills";
 import { useStore, type Bot } from "@/state/store";
 import { BotAvatar } from "@/components/atoms/Avatar";
+import { Button } from "@/components/atoms/Button";
 import { askConfirm } from "@/components/molecules/ConfirmDialog";
-import { Card, NoteRow, OpenRow, pillCls } from "@/components/molecules/ListRows";
+import { Card, NoteRow, OpenRow } from "@/components/molecules/ListRows";
 import type { ChangedBy, SkillChange } from "../../../../../../packages/shared/app-skills";
 import { fileLabel, INSTRUCTIONS_FILE, UntilLoaded } from "./parts";
 
@@ -43,7 +44,7 @@ function ChangeRow({ bot, skill, change, laterChanges, saves }: { bot: Bot; skil
     <div className={cn("rounded-[var(--row-radius,8px)]", isOpen && "bg-ink/[0.04] max-sm:bg-menu")}>
       <OpenRow leading={<ChangedByFace by={change.by} owner={bot} />} title={titleOf(change, skill)} hint={failed ? <span role="alert" className="text-danger">{failed}</span> : whenOf(change.at)}
         expanded={isOpen} onOpen={() => setOpen(!isOpen)}>
-        {change.canRollBack && <button type="button" className={pillCls} disabled={saves.busy(change.id)} onClick={() => void rollBack()}>{t("appSkills.rollBack")}</button>}
+        {change.canRollBack && <Button size="row" busy={saves.busy(change.id)} onClick={() => void rollBack()}>{t("appSkills.rollBack")}</Button>}
       </OpenRow>
       {isOpen && (
         <div className="flex flex-col gap-2 px-[var(--row-x,8px)] pt-1 pb-2 sm:ps-[calc(var(--row-x,8px)+24px+var(--row-gap,8px))]">
