@@ -23,8 +23,8 @@ export interface McpServerSubmission {
 }
 
 const LABEL = cn(fieldLabelCls, "block");
-const NOTE = "mt-1 block px-2.5 text-small text-ink-secondary";
-const MISSING = "mt-1 block px-2.5 text-small text-warning";
+const NOTE = "mt-1 block px-2.5 drawer:px-4 text-small text-ink-secondary";
+const MISSING = "mt-1 block px-2.5 drawer:px-4 text-small text-warning";
 
 function where(draft: McpDraft): string {
   if (draft.transport === "stdio") return draft.command;
@@ -80,10 +80,10 @@ export function McpServerEditor({ server, fixKeys = false, taken, botChoices, sa
 
   return (
     <div data-mcp-editor className="mt-4 rounded-window bg-card px-1 py-3 max-sm:rounded-2xl max-sm:px-1.5">
-      <div className="px-2.5 text-label font-medium text-ink">{adding ? t("mcp.editorNew") : t(keysOnly ? "mcp.fixKeys.title" : "mcp.editorEdit", { name: server.name })}</div>
+      <div className="px-2.5 drawer:px-4 text-label font-medium text-ink">{adding ? t("mcp.editorNew") : t(keysOnly ? "mcp.fixKeys.title" : "mcp.editorEdit", { name: server.name })}</div>
       {keysOnly && draft && !details && (
         <div className="mt-3 space-y-3">
-          <p className="m-0 px-2.5 text-small text-ink-secondary">{t("mcp.fixKeys.hint")}</p>
+          <p className="m-0 px-2.5 drawer:px-4 text-small text-ink-secondary">{t("mcp.fixKeys.hint")}</p>
           {draft.headers.some((row) => row.name.trim())
             ? <McpSecretRows kind="header" valuesOf="named" placeholder={t("mcp.fixKeys.placeholder")} rows={draft.headers} onChange={(headers) => setDraft((current) => ({ ...current, headers }))} />
             : <McpSecretRows kind="header" rows={draft.headers} onChange={(headers) => setDraft((current) => ({ ...current, headers }))} />}
@@ -95,9 +95,9 @@ export function McpServerEditor({ server, fixKeys = false, taken, botChoices, sa
           <TextArea autoFocus aria-label={t("mcp.paste.label")} value={text} onValueChange={paste} spellCheck={false} rows={3} placeholder="https://mcp.example.com/mcp" className="mt-1" />
         </label>
       )}
-      {pasteError && <p role="alert" className="m-0 mt-2 px-2.5 text-small text-danger">{t(pasteError)}</p>}
+      {pasteError && <p role="alert" className="m-0 mt-2 px-2.5 drawer:px-4 text-small text-danger">{t(pasteError)}</p>}
       {adding && text.trim() && drafts.length > 0 && !pasteError && (
-        <p role="status" className="m-0 mt-2 px-2.5 text-small text-ink-secondary">
+        <p role="status" className="m-0 mt-2 px-2.5 drawer:px-4 text-small text-ink-secondary">
           {draft ? t("mcp.paste.foundOne", { name: draft.name, where: where(draft) }) : t("mcp.paste.foundMany", { count: drafts.length, names: drafts.map((each) => each.name).join(", ") })}
         </p>
       )}
@@ -105,7 +105,7 @@ export function McpServerEditor({ server, fixKeys = false, taken, botChoices, sa
         <div className="mt-3 space-y-3">
           {drafts.map((each, index) => (
             <div key={each.name} className="space-y-3">
-              {drafts.length > 1 && (each.urlGap || each.headers.some((row) => row.gap) || each.env.some((row) => row.gap)) && <div className="px-2.5 text-small font-medium text-ink">{each.name}</div>}
+              {drafts.length > 1 && (each.urlGap || each.headers.some((row) => row.gap) || each.env.some((row) => row.gap)) && <div className="px-2.5 drawer:px-4 text-small font-medium text-ink">{each.name}</div>}
               {each.urlGap && (
                 <label className="block">
                   <span className={LABEL}>{t("mcp.field.url")}</span>
@@ -120,7 +120,7 @@ export function McpServerEditor({ server, fixKeys = false, taken, botChoices, sa
         </div>
       )}
       {(adding || keysOnly) && drafts.length <= 1 && (
-        <div className="mt-3 px-1">
+        <div className="mt-3 px-1 drawer:px-2.5">
           <TextButton size="small" aria-expanded={details} onClick={() => { setDetails(!details); if (!drafts.length) setDrafts([emptyDraft()]); }}>
             <span className="inline-flex items-center gap-1">{details ? <ChevronDown size={14} /> : <ChevronRight size={14} />} {t("mcp.details")}</span>
           </TextButton>
@@ -157,8 +157,8 @@ export function McpServerEditor({ server, fixKeys = false, taken, botChoices, sa
                   <span className={NOTE}>{t("mcp.headersHint")}</span>
                 </div>
                 <div className="sm:col-span-2">
-                  <div className="px-2.5 text-small font-medium text-ink">{t("mcp.oauth.title")}</div>
-                  <p className="m-0 mt-1 px-2.5 text-small text-ink-secondary">{savedOAuth ? t("mcp.oauth.hintRedirect", { uri: savedOAuth.redirectUri }) : t("mcp.oauth.hint")}</p>
+                  <div className="px-2.5 drawer:px-4 text-small font-medium text-ink">{t("mcp.oauth.title")}</div>
+                  <p className="m-0 mt-1 px-2.5 drawer:px-4 text-small text-ink-secondary">{savedOAuth ? t("mcp.oauth.hintRedirect", { uri: savedOAuth.redirectUri }) : t("mcp.oauth.hint")}</p>
                   <div className="mt-2 grid gap-4 sm:grid-cols-2">
                     <label className="block">
                       <span className={LABEL}>{t("mcp.oauth.clientId")}</span>
@@ -213,7 +213,7 @@ export function McpServerEditor({ server, fixKeys = false, taken, botChoices, sa
             options={[{ value: "", label: t("mcp.bots.every") }, ...choices.map((bot) => ({ value: bot.id, label: t("mcp.bots.only", { bot: bot.name }) }))]} />
         </label>
       )}
-      {error && <p role="alert" className="m-0 mt-3 px-2.5 text-small text-danger">{t(error.key, error.params)}</p>}
+      {error && <p role="alert" className="m-0 mt-3 px-2.5 drawer:px-4 text-small text-danger">{t(error.key, error.params)}</p>}
       <div className="mt-4 flex justify-end gap-2 px-2.5">
         <Button onClick={onCancel}>{t("mcp.cancel")}</Button>
         <Button look="primary" busy={saving} disabled={locked || !drafts.length} onClick={submit}>{t(adding ? "mcp.add" : "mcp.save")}</Button>

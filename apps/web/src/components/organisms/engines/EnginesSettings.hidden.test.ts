@@ -119,6 +119,17 @@ describe("disconnecting a provider", () => {
   const confirmButton = (label: string) => [...document.querySelectorAll<HTMLButtonElement>("button")]
     .find((button) => button.textContent === label && !button.hasAttribute("data-disconnect-engine"))!;
 
+  it("offers to hide an AI that isn't installed, never to disconnect it, and then leaves it out of every list", async () => {
+    flushSync(() => root.render(createElement(DisconnectProvider, { instance: instance({ snapshot: { state: "unavailable", reason: "Grok isn't installed" } }) })));
+    expect(host.textContent).toContain("Hide Grok");
+    expect(host.textContent).not.toContain("Disconnect");
+    flushSync(() => host.querySelector<HTMLButtonElement>('[data-disconnect-engine="grok"]')!.click());
+    expect(document.body.textContent).toContain("Hide Grok?");
+    flushSync(() => confirmButton("Hide").click());
+    await settle();
+    expect(fixture.calls).toEqual([{ path: "/api/instances/grok", body: { hidden: true } }]);
+  });
+
   it("signs out first where Tako can, so the signed-in app cannot bring it back", async () => {
     flushSync(() => root.render(createElement(DisconnectProvider, { instance: instance({ authentication: { method: "device-code", signOut: true } }) })));
     flushSync(() => host.querySelector<HTMLButtonElement>('[data-disconnect-engine="grok"]')!.click());

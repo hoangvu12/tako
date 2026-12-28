@@ -7,6 +7,7 @@ import { ItemRow, NoteRow } from "@/components/molecules/Row";
 import { Card } from "@/components/molecules/RowGroup";
 import { friendlyError } from "@/lib/plain-error";
 import { useAiAppActions } from "@/state/server-data/ai-apps";
+import { engineReady } from "./EngineLibrary";
 
 export function FoundProvider({ instance }: { instance: InstanceInfo }) {
   const { takeFound } = useAiAppActions();
@@ -41,6 +42,12 @@ export function DisconnectProvider({ instance }: { instance: InstanceInfo }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const signsOut = instance.authentication?.signOut === true && instance.snapshot.authenticated === true;
+  const name = { name: instance.displayName };
+  const words = engineReady(instance)
+    ? { title: t("engines.disconnect"), hint: t("engines.disconnectHint"), act: t("engines.disconnect"), actName: t("engines.disconnectName", name),
+      ask: t("engines.disconnectTitle", name), body: t(signsOut ? "engines.disconnectSignOutBody" : "engines.disconnectBody", name) }
+    : { title: t("engines.hideName", name), hint: t("engines.hideHint"), act: t("engines.hide"), actName: t("engines.hideName", name),
+      ask: t("engines.hideTitle", name), body: t("engines.hideBody", name) };
   const disconnect = async (signOut: boolean) => {
     setBusy(true);
     setError(null);
@@ -58,15 +65,13 @@ export function DisconnectProvider({ instance }: { instance: InstanceInfo }) {
   };
   return (
     <Card>
-      <ItemRow title={t("engines.disconnect")} hint={t("engines.disconnectHint")}>
-        <Button size="row" busy={busy} data-disconnect-engine={instance.instanceId} aria-label={t("engines.disconnectName", { name: instance.displayName })} onClick={() => setConfirming(true)}>
-          {t("engines.disconnect")}
+      <ItemRow title={words.title} hint={words.hint}>
+        <Button size="row" busy={busy} data-disconnect-engine={instance.instanceId} aria-label={words.actName} onClick={() => setConfirming(true)}>
+          {words.act}
         </Button>
       </ItemRow>
       {error && <NoteRow tone="danger">{error}</NoteRow>}
-      <ConfirmDialog open={confirming} title={t("engines.disconnectTitle", { name: instance.displayName })}
-        body={t(signsOut ? "engines.disconnectSignOutBody" : "engines.disconnectBody", { name: instance.displayName })}
-        confirmLabel={t("engines.disconnect")} tone="neutral" pending={busy}
+      <ConfirmDialog open={confirming} title={words.ask} body={words.body} confirmLabel={words.act} tone="neutral" pending={busy}
         alternative={signsOut ? { label: t("engines.disconnectKeepSignIn"), onClick: () => void disconnect(false) } : undefined}
         onCancel={() => { if (!busy) setConfirming(false); }} onConfirm={() => void disconnect(signsOut)} />
     </Card>

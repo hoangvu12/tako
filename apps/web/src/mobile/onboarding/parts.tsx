@@ -45,7 +45,7 @@ export function ErrorLine({ children, action }: { children: ReactNode; action?: 
   return (
     <div role="alert" className="mt-3 flex w-full items-start gap-2 text-left text-lead leading-[1.45] text-danger">
       <CircleAlert size={18} aria-hidden className="mt-px shrink-0" />
-      <div className="min-w-0 flex-1">{children}{action}</div>
+      <div className="min-w-0 flex-1">{children}{action && <div>{action}</div>}</div>
     </div>
   );
 }

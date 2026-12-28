@@ -46,8 +46,9 @@ export function ServerEngineInstall({ instance, mode, rows }: { instance: Instan
     return (
       <>
         <ItemRow title={rows.title} hint={rows.hint} tone="warn">
-          <Button size="row" busy={busy} busyLabel={t("engineSetup.serverInstalling")} onClick={() => void run()}>{label}</Button>
+          <Button size="row" busy={busy} onClick={() => void run()}>{label}</Button>
         </ItemRow>
+        {busy && <NoteRow><span role="status">{t("engineSetup.serverInstalling")}</span></NoteRow>}
         {done && !busy && <NoteRow>{t("engineSetup.installVerified")}</NoteRow>}
         {!busy && <AppCopyNotice instance={instance} className={rowCls} />}
         {error && <NoteRow tone="danger">{error}</NoteRow>}

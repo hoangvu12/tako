@@ -41,7 +41,7 @@ export function McpSecretRows({ kind, rows, onChange, valuesOf, placeholder }: {
         <div key={row.id}>
           {valuesOf ? (
             <>
-              <label htmlFor={`${place}-${row.id}`} className="mb-1 block px-2.5 text-small text-ink-secondary">{row.name}</label>
+              <label htmlFor={`${place}-${row.id}`} className="mb-1 block px-2.5 drawer:px-4 text-small text-ink-secondary">{row.name}</label>
               {valueField(row)}
             </>
           ) : (
@@ -54,7 +54,7 @@ export function McpSecretRows({ kind, rows, onChange, valuesOf, placeholder }: {
                 onClick={() => onChange(rows.length > 1 ? rows.filter((other) => other.id !== row.id) : [secretRow()])}><X size={14} /></IconButton>
             </div>
           )}
-          {row.gap && !row.value.trim() && <p className="m-0 mt-1 px-2.5 text-small text-warning">{gapHint(row.gap)}</p>}
+          {row.gap && !row.value.trim() && <p className="m-0 mt-1 px-2.5 drawer:px-4 text-small text-warning">{gapHint(row.gap)}</p>}
         </div>
       ))}
       {!valuesOf && (

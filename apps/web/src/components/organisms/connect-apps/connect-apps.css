@@ -232,8 +232,8 @@
 .ca-hero > div { min-width: 0; }
 .ca-hero p { margin: 0; color: var(--color-ink-secondary); overflow-wrap: anywhere; }
 .ca-note { margin: 0; padding: 8px 14px; color: var(--color-ink-secondary); font-size: var(--text-small); line-height: var(--text-small--line-height); }
-.ca-foot { display: flex; flex-wrap: wrap; margin: 0; padding: 10px 14px 0; color: var(--color-ink-tertiary); font-size: var(--text-small); line-height: var(--text-small--line-height); }
-.ca-foot > span:not(:first-child)::before { content: "\00b7"; margin-inline: 4px; }
+.ca-foot { margin: 0; padding: 10px 14px 0; color: var(--color-ink-tertiary); font-size: var(--text-small); line-height: var(--text-small--line-height); }
+.ca-foot > span:not(:first-child)::before { content: " \00b7  "; }
 
 .ca-form { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: 12px 10px; padding: 10px 14px 12px; }
 .ca-form > * { grid-column: 1 / -1; justify-self: stretch; }

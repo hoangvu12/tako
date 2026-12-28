@@ -88,9 +88,9 @@ export function PasteSlot({ name, onSubmit, problem = null, guide = "" }: { name
   const guideId = useId();
   const label = t("onboarding.meet.paste", { name });
   return (
-    <form data-sign-in="paste" className="flex w-[288px] max-w-full flex-col items-center gap-2" onSubmit={(event) => { event.preventDefault(); onSubmit(code); }}>
-      {guide && <p id={guideId} data-connect-guide="" className="m-0 mb-1 w-[360px] max-w-[90vw] text-center text-body text-ink">{guide}</p>}
-      <TextField size="card" autoFocus value={code} onValueChange={setCode} aria-label={label} aria-describedby={guide ? guideId : undefined} placeholder={label} wrong={Boolean(problem)} spellCheck={false} autoCorrect="off" autoCapitalize="off" />
+    <form data-sign-in="paste" className="flex w-[360px] max-w-full flex-col items-center gap-2" onSubmit={(event) => { event.preventDefault(); onSubmit(code); }}>
+      {guide && <p id={guideId} data-connect-guide="" className="m-0 mb-1 text-center text-body text-ink">{guide}</p>}
+      <TextField size="card" className="w-[288px] max-w-full" autoFocus value={code} onValueChange={setCode} aria-label={label} aria-describedby={guide ? guideId : undefined} placeholder={label} wrong={Boolean(problem)} spellCheck={false} autoCorrect="off" autoCapitalize="off" />
       {problem && <p role="alert" data-paste-problem="" className="m-0 max-w-[400px] text-center text-label text-danger">{problem}</p>}
       <Button type="submit" disabled={!code.trim()}>{t("onboarding.meet.pasteSubmit")}</Button>
     </form>
