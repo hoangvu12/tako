@@ -2,7 +2,11 @@ import { CHECK_IN_HAND_IN_TOOL, CHECK_IN_READ_TOOL, type CheckInLook, type Check
 import type { HelperNote } from "./helper-notes.ts";
 import { block, helperNoteText, localTime, newsLine, toldLines } from "./look-text.ts";
 
+export type CatchUp = { kind: "everything"; since: number } | { kind: "apps"; names: readonly string[]; since: number };
+
 export interface HelperPrompt {
+  kind: CheckInLook["kind"];
+  catchUp: CatchUp | undefined;
   at: number;
   lastLookAt: number;
   timeZone: string;
@@ -15,17 +19,37 @@ export interface HelperPrompt {
   openToDos: readonly string[];
 }
 
-export function helperPrompt({ at, lastLookAt, timeZone, wokeBy, byTheirHand, lastNote, looksNewestFirst, otherBotNames, wishes, openToDos }: HelperPrompt): string {
+const DAY_NOTES = `${CHECK_IN_READ_TOOL} with notes`;
+const REVIEW = `This time you don't look for news. You look back at the day, so that tomorrow's looks and the main bot know this person better:
+
+- What did they like, correct, start, skip, turn down or leave without a word? Read the chats of the day, also what the main bot wrote there by itself.
+- What did today's reports hold (${DAY_NOTES}) that the main bot left out, placed too low or made too much of?
+- What counts most for them now, and did that move today?
+- What on the list should change: its next step, who moves, the day to check it, done, doubles, no longer wanted?
+- Which saved facts are wrong or out of date by now?
+
+One skipped job or one short answer is a weak sign. Say how many signs there are and what they suggest. Only what they said themselves, or did again and again, is settled. Open an app only when one of these questions needs it.`;
+
+function catchUpText(catchUp: CatchUp, timeZone: string): string {
+  const since = localTime(catchUp.since, timeZone);
+  if (catchUp.kind === "apps") return `Connected since your last look: ${catchUp.names.join(", ")}. Besides the rest, go through what matters there since ${since}, this once.`;
+  return `This is your first look at this person, so get the broad picture first: who they are, what they work on, which people and projects count for them, what is open. Go through their chats and every connected app since ${since}, take samples of what is older where it explains something, and read what the memory holds. A long list of small things helps less than the few that matter.`;
+}
+
+export function helperPrompt({ kind, catchUp, at, lastLookAt, timeZone, wokeBy, byTheirHand, lastNote, looksNewestFirst, otherBotNames, wishes, openToDos }: HelperPrompt): string {
+  const isReview = kind === "review";
   return [
-    `[Tako app: a check-in, the helper's part. Nobody wrote to you. It is ${localTime(at, timeZone)}, ${timeZone}.]`,
+    `[Tako app: ${isReview ? "the check-in's review at night" : "a check-in"}, the helper's part. Nobody wrote to you. It is ${localTime(at, timeZone)}, ${timeZone}.]`,
     `For this turn you are the hidden helper of the person's main bot. Find out what matters to this person now, so the main bot can be of real use to them. You only read. You don't write to anyone, do anything for them, or change the list or the memory: you say what is worth it, and the main bot decides.`,
-    ...block(`New since the last look (${localTime(lastLookAt, timeZone)}):`, wokeBy.map((wake) => newsLine(wake, timeZone))),
+    ...block(`New since the last ${isReview ? "review" : "look"} (${localTime(lastLookAt, timeZone)}):`, wokeBy.map((wake) => newsLine(wake, timeZone))),
     ...block("What they did by hand since then:", byTheirHand),
-    lastNote ? `Your last note to yourself:\n<note>\n${helperNoteText(lastNote, timeZone)}\n</note>` : `There is no earlier note: this is your first look. Get a broad picture of the person first.`,
+    lastNote ? `Your last note to yourself:\n<note>\n${helperNoteText(lastNote, timeZone)}\n</note>` : "There is no earlier note.",
+    ...(catchUp ? [catchUpText(catchUp, timeZone)] : []),
     ...block("Already told them:", toldLines(looksNewestFirst, timeZone)),
     openToDos.length ? `The to-do list the main bot keeps for them, open items:\n${openToDos.join("\n")}` : "The to-do list the main bot keeps for them has nothing open.",
     ...(wishes ? [wishes] : []),
-    `How to look:
+    ...(isReview ? [REVIEW] : []),
+    `${isReview ? "How a look by day works, for whatever you still have to look up:" : "How to look:"}
 
 1. Read what was said in their chats since the last look: yours with them${otherBotNames.length ? ` and theirs with ${otherBotNames.join(", ")} (add bot)` : ""}. session_search shows only the newest hits, cut short, so list the chats first (scope chats, since) and read each one on from there (thread_id with after). Go to older chats where they fill a gap. See what they asked, corrected, agreed to and turned down. recall_memory tells what is known about the people and plans you meet; ${CHECK_IN_READ_TOOL} opens your older notes and what left the list.
 2. Write yourself a few questions this look has to answer. They depend on the person. To give an idea, not a limit:

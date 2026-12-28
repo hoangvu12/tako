@@ -1,6 +1,6 @@
 import {
   CHECK_IN_HAND_IN_TOOL, CHECK_IN_LIST_TOOL, CHECK_IN_MESSAGE_TOOL, CHECK_IN_NOTE_CHARS, CHECK_IN_READ_TOOL, CHECK_IN_READABLE, CHECK_IN_REPORT_CHARS,
-  JOB_OFFER_ACTION_CHARS, JOB_OFFER_ICONS, MAX_JOB_OFFERS, type CheckInPart,
+  JOB_OFFER_ACTION_CHARS, JOB_OFFER_ICONS, LOOK_TEXT_CHARS, LOOK_TEXTS, MAX_JOB_OFFERS, type CheckInPart,
 } from "../../../packages/shared/check-in.ts";
 import { TO_DO_CHARS, TO_DO_STATES, TO_DO_WAITS_FOR } from "../../../packages/shared/to-do.ts";
 import { TOOL_BRIDGE_ENV } from "./agents-bridge.ts";
@@ -30,7 +30,7 @@ export async function callCheckInTool(name: CheckInTool, args: Json, context: To
   return ok ? { text: String(body.text) } : { text: String(body.error ?? "That did not work."), isError: true };
 }
 
-const lines = (maxItems: number, maxLength: number, description: string) => ({ type: "array", maxItems, items: { type: "string", minLength: 1, maxLength }, description });
+const linesForThem = (description: string) => ({ type: "array", maxItems: LOOK_TEXTS, items: { type: "string", minLength: 1 }, description: `${description} Each under ${LOOK_TEXT_CHARS} characters.` });
 
 const READ_DEFINITION = {
   name: CHECK_IN_READ_TOOL,
@@ -48,13 +48,13 @@ const READ_DEFINITION = {
 
 const HAND_IN_DEFINITION = {
   name: CHECK_IN_HAND_IN_TOOL,
-  description: "End your look, once, as the last thing you do. Give report, or quietBecause when nothing is new and useful. asked and found are what the person can read about this look, in their language.",
+  description: "End your look, once, as the last thing you do. Give report, or quietBecause when nothing is new and useful. asked and found are for the person to read: plain text in their language, spoken to them as \"you\", never \"they\".",
   inputSchema: {
     type: "object",
     additionalProperties: false,
     properties: {
-      asked: { ...lines(6, 160, "The questions this look had, each in a few plain words: \"What changed since 8 AM?\"."), minItems: 1 },
-      found: lines(8, 200, "What you found, one short plain line each. Empty when nothing."),
+      asked: { ...linesForThem("The questions this look had: \"Can I save you time or money?\"."), minItems: 1 },
+      found: linesForThem("What you found: \"The desk you bought is $80 cheaper now\". Empty when nothing."),
       note: {
         type: "object",
         additionalProperties: false,
@@ -99,13 +99,14 @@ const LIST_DEFINITION = {
 
 const MESSAGE_DEFINITION = {
   name: CHECK_IN_MESSAGE_TOOL,
-  description: "Write to the person from this check-in, once: it reaches your chat with them when this turn ends. offers are jobs you could do about it, each with a Start and a Skip button; nothing is done until they press Start.",
+  description: "Write to the person from this check-in, once: it reaches your chat with them when this turn ends, or when their quiet hours are over. Give text and about, or only takeBack. offers are jobs you could do about it, each with a Start and a Skip button; nothing is done until they press Start.",
   inputSchema: {
     type: "object",
     additionalProperties: false,
     properties: {
       text: { type: "string", minLength: 1, maxLength: 4000, description: "The message, in your own words." },
-      about: { type: "string", minLength: 1, maxLength: 120, description: "A few words that finish \"Told you: \", like \"Asha moved Thursday's call\"." },
+      about: { type: "string", minLength: 1, description: "A few words in their language that finish \"Told you: \", like \"Asha moved Thursday's call\"." },
+      takeBack: { type: "boolean", enum: [true], description: "Takes back your message that still waits to go out." },
       urgent: { type: "boolean", description: "Only when waiting for a later chance costs money, misses a deadline or breaks a plan. It goes out also when today's messages are used up." },
       offers: {
         type: "array",
@@ -125,7 +126,6 @@ const MESSAGE_DEFINITION = {
         },
       },
     },
-    required: ["text", "about"],
   },
 };
 

@@ -23,17 +23,18 @@ export function lookWhen(at: number, now = Date.now()): string {
 export const lookCost = (usd: number | null): string => (usd === 0 ? "$0.00" : formatCost(usd));
 
 export function lookHours(looksPerDay: LooksPerDay): string {
+  if (looksPerDay === 12) return t("checkIn.looks.dayAndNight");
   const hours = LOOK_HOURS[looksPerDay].map((hour) => clock(new Date(2000, 0, 1, hour).getTime(), true).replace(" ", "\u00a0"));
   return t("checkIn.looks.around", { times: listed(hours, "conjunction") });
 }
 
-const SKIPPED = { "nothing-new": "checkIn.outcome.nothingNew", limit: "checkIn.outcome.limit", unanswered: "checkIn.outcome.unanswered" } as const;
-
 export function outcomeLine({ outcome }: Pick<CheckInLook, "outcome">): string {
   switch (outcome.kind) {
     case "told": return t("checkIn.outcome.told", { about: outcome.about });
+    case "waits": return outcome.until === undefined ? t("checkIn.outcome.waitsForChat", { about: outcome.about }) : t("checkIn.outcome.waits", { time: clock(outcome.until), about: outcome.about });
+    case "did": return t("checkIn.outcome.did");
     case "quiet": return t("checkIn.outcome.quiet");
-    case "skipped": return t(SKIPPED[outcome.why]);
+    case "skipped": return t("checkIn.outcome.nothingNew");
     case "failed": return t("checkIn.outcome.failed", { error: outcome.error });
     case "paused": return t("checkIn.paused");
   }

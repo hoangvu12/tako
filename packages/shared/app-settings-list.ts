@@ -268,7 +268,7 @@ export const MAIN_BOT_SETTING = { label: "sidebar.grok.mainBot", shows: "named",
 export const INSTANT_EVENTS_SETTING = { label: "settings.instant.title", settingsPage: COMPUTER, shows: "switch" } as const satisfies AppSetting;
 export const CHECK_IN_SETTINGS = {
   enabled: { label: "server.checkIn.title", shows: "switch" },
-  looksPerDay: { label: "server.checkIn.looksPerDay", shows: { 3: "server.checkIn.looksPerDay.three", 1: "server.checkIn.looksPerDay.one" } },
+  looksPerDay: { label: "server.checkIn.looksPerDay", shows: { 12: "server.checkIn.looksPerDay.twelve", 3: "server.checkIn.looksPerDay.three", 1: "server.checkIn.looksPerDay.one" } },
 } as const satisfies Record<keyof CheckInChange, AppSetting>;
 export const BOT_DEVICE_SETTING = { label: "deviceMenu.device", shows: "named" } as const satisfies AppSetting;
 

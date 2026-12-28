@@ -10,7 +10,7 @@ beforeAll(async () => {
 afterAll(() => world?.close());
 
 it("holds a look's message back while the person's quiet hours last, and sends it once they are cleared", async () => {
-  const { planner, release, api, view, messages, said, saved, restart, write, inALook, switchOn } = world;
+  const { planner, release, api, view, said, saved, restart, write, inALook, switchOn } = world;
   await switchOn();
   inALook({ report: "A room moved.", mainBot: [tell("Held back.", "Held back"), HOLD] });
   await write(planner, "Move the room to Monday.");
@@ -18,13 +18,13 @@ it("holds a look's message back while the person's quiet hours last, and sends i
   await expect.poll(() => saved().running?.message?.about, { timeout: 20_000 }).toBe("Held back");
   await api("POST", "/api/check-in/tell-me", { rule: "quiet", text: "09:00 to 12:30" });
   writeFileSync(release, "");
-  const lookThread = saved().running.threadId;
-  await expect.poll(async () => (await messages(lookThread)).some((message) => message.turnTerminal), { timeout: 20_000 }).toBe(true);
-  await new Promise((resolve) => setTimeout(resolve, 4_500));
+  await expect.poll(async () => (await view()).looks[0]?.outcome, { timeout: 20_000 }).toMatchObject({ kind: "waits", about: "Held back", until: expect.any(Number) });
+  expect((await view()).running).toBeNull();
   expect(await said()).not.toContain("Held back.");
   await api("DELETE", "/api/check-in/tell-me", { rule: "quiet" });
+  await restart((state) => { state.slotsHandledUntil = Date.now(); });
   await expect.poll(said, { timeout: 10_000 }).toContain("Held back.");
-  await expect.poll(async () => (await view()).looks[0]!.outcome, { timeout: 10_000 }).toMatchObject({ kind: "told", about: "Held back" });
+  expect((await view()).looks[0]!.outcome).toEqual({ kind: "told", about: "Held back" });
   rmSync(release);
 }, 90_000);
 

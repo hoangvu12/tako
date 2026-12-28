@@ -13,7 +13,7 @@ import { NotRefreshed, UntilLoaded } from "@/components/molecules/LoadFailed";
 
 const RECENT_LOOKS = 3;
 const quietRowCls = cn(rowCls, "text-label text-ink-secondary in-[.tako-mobile]:text-lead");
-const TONE: Record<CheckInLook["outcome"]["kind"], string> = { told: "text-ink", quiet: "text-ink-secondary", failed: "text-ink-secondary", paused: "text-ink-secondary", skipped: "text-ink-tertiary" };
+const TONE: Record<CheckInLook["outcome"]["kind"], string> = { told: "text-ink", waits: "text-ink-secondary", did: "text-ink-secondary", quiet: "text-ink-secondary", failed: "text-ink-secondary", paused: "text-ink-secondary", skipped: "text-ink-tertiary" };
 
 interface Looks {
   view: CheckInView | null;

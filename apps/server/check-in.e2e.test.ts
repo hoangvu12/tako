@@ -19,14 +19,19 @@ it("does nothing until it is switched on", async () => {
   await api("PATCH", "/api/check-in", { looksPerDay: 1 });
   await restart();
   await new Promise((resolve) => setTimeout(resolve, 2_000));
-  expect(await view()).toEqual({ status: { enabled: false, looksPerDay: 1 }, tellMe: NOTHING_SAID, looks: [], weekUsd: 0 });
+  expect(await view()).toEqual({ status: { enabled: false, looksPerDay: 1 }, tellMe: NOTHING_SAID, looks: [], running: null, weekUsd: 0 });
   expect(existsSync(dump)).toBe(false);
   await switchOn();
   expect((await api("GET", "/api/config")).checkIn).toEqual({ enabled: true, looksPerDay: 3 });
 }, 60_000);
 
-it("skips a look without an AI turn when nothing is new", async () => {
-  const { main, dump, nextLook } = world;
+it("covers four weeks in its first look, goes on once from its note, and then skips a look without an AI turn when nothing is new", async () => {
+  const { main, planner, dump, nextLook, promptsTo } = world;
+  expect(await nextLook()).toMatchObject({ outcome: { kind: "quiet" }, wokeBy: [{ kind: "chat", botId: planner.id }] });
+  expect(promptsTo("the helper's part").at(-1)).toContain("This is your first look at this person");
+  expect(await nextLook()).toMatchObject({ outcome: { kind: "quiet" }, wokeBy: [] });
+  expect(promptsTo("the helper's part").at(-1)).not.toContain("This is your first look at this person");
+  rmSync(dump, { force: true });
   expect(await nextLook()).toMatchObject({ botId: main.id, wokeBy: [], read: [], outcome: { kind: "skipped", why: "nothing-new" }, costUsd: 0 });
   expect(existsSync(dump)).toBe(false);
 }, 60_000);
@@ -102,13 +107,16 @@ it("app news wakes a helper that may only read, and the main bot turns its repor
   });
   apps.calls.length = 0;
   const look = await nextLook();
-  expect(look.wokeBy).toEqual([{ kind: "app", app: "gmail", name: "Gmail", from: "Ada <ada@example.test>", at: expect.any(Number) }]);
-  expect(look.outcome).toEqual({ kind: "told", about: "Ada needs the Q3 numbers", threadId: main.threadId, messageId: expect.any(String) });
+  expect(look.wokeBy).toEqual([
+    { kind: "app", app: "gmail", name: "Gmail", from: "Ada <ada@example.test>", at: expect.any(Number) },
+    { kind: "app", app: "slack", name: "Slack", at: expect.any(Number) },
+  ]);
+  expect(look.outcome).toEqual({ kind: "told", about: "Ada needs the Q3 numbers", });
   expect(look.read).toContainEqual({ kind: "app", app: "gmail", name: "Gmail" });
   expect(look.refused).toContainEqual({ app: "Slack", action: "Post Message" });
   expect(apps.calls.map((call) => call.action).filter((action) => action !== "custom_api_call")).toEqual(["gmail_search_email"]);
-  const told = (await messages(main.threadId)).find((message) => message.id === (look.outcome as { messageId: string }).messageId);
-  expect(told).toMatchObject({ role: "bot", text: "Ada needs the Q3 numbers by Friday." });
+  const told = (await messages(main.threadId)).find((message) => message.text === "Ada needs the Q3 numbers by Friday.");
+  expect(told).toMatchObject({ role: "bot" });
   expect((await said()).join("\n")).not.toMatch(/One more thing|Hello from a look|From the helper|hello from fake claude/);
   expect(look.costUsd).toBeCloseTo(0.02, 9);
   expect(look.did).toEqual([
@@ -121,6 +129,7 @@ it("app news wakes a helper that may only read, and the main bot turns its repor
   expect(items.map((item: { name: string }) => item.name)).not.toEqual(expect.arrayContaining(["From the helper"]));
   const [lastHelper] = promptsTo("the helper's part").slice(-1), [toMainBot] = promptsTo("a report from your check-in").slice(-1);
   expect(lastHelper).toContain("See whether the sheet is ready");
+  expect(lastHelper).toMatch(/Connected since your last look: (Gmail, Slack|Slack, Gmail)/);
   expect(toMainBot).toContain("Ada asked on Monday for the Q3 numbers by Friday");
 }, 90_000);
 

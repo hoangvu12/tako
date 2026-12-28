@@ -29,7 +29,7 @@ const planner = bot("planner", "Planner");
 const OFF: CheckInStatus = { enabled: false, looksPerDay: 3 };
 const ON: CheckInStatus = { enabled: true, looksPerDay: 3 };
 const look = (id: string, outcome: CheckInOutcome, extra: Partial<CheckInLook> = {}): CheckInLook => ({ id, at: LOOKED_AT, botId: "tako", wokeBy: [], read: [], outcome, costUsd: 0, refused: [], ...extra });
-const view = (status: CheckInStatus, looks: CheckInLook[] = []): CheckInView => ({ status, looks, tellMe: { tell: [], never: [], quiet: null }, weekUsd: looks.reduce((sum, one) => sum + (one.costUsd ?? 0), 0) });
+const view = (status: CheckInStatus, looks: CheckInLook[] = []): CheckInView => ({ status, looks, tellMe: { tell: [], never: [], quiet: null }, running: null, weekUsd: looks.reduce((sum, one) => sum + (one.costUsd ?? 0), 0) });
 const daysAfterTheLook = (days: number) => {
   const day = new Date(LOOKED_AT + days * 24 * HOUR);
   return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
@@ -176,30 +176,30 @@ describe("the check-in's page", () => {
 
   it("lists three looks with the week's cost, then all of them, each with what came out", async () => {
     kept = view(ON, [
-      look("a", { kind: "told", about: "your flight to SF is delayed", threadId: "tako-main", messageId: "m1" }, { costUsd: 0.06 }),
+      look("a", { kind: "told", about: "your flight to SF is delayed" }, { costUsd: 0.06 }),
       look("b", { kind: "skipped", why: "nothing-new" }),
       look("c", { kind: "quiet" }, { costUsd: 0.03 }),
-      look("d", { kind: "skipped", why: "limit" }),
+      look("d", { kind: "did" }, { costUsd: 0.04 }),
       look("e", { kind: "failed", error: "Gmail didn't answer" }, { costUsd: null }),
-      look("f", { kind: "skipped", why: "unanswered" }),
+      look("f", { kind: "waits", about: "the deck is due" }),
     ]);
     await openPage();
     expect(lines()).toHaveLength(3);
-    expect(text()).toContain("$0.09 in 7 days");
+    expect(text()).toContain("$0.13 in 7 days");
     await press("Show all 6");
     expect(lines().map((line) => line!.replace(/^.*?(AM|PM|\d)(?=[A-Z])/, ""))).toEqual([
       "Told you: your flight to SF is delayed$0.06",
       "Nothing changed, skipped$0.00",
       "Looked, nothing worth telling you$0.03",
-      "Message limit reached, skipped$0.00",
+      "Looked and did something, without a message$0.04",
       "Failed: Gmail didn't answer-",
-      "Waiting for your answer, skipped$0.00",
+      "Tells you soon: the deck is due$0.00",
     ]);
   });
 
   it("opens a look on what woke it, what it read and what it was refused", async () => {
     kept = view(ON, [
-      look("a", { kind: "told", about: "the deck is due", threadId: "tako-main", messageId: "m1" }, {
+      look("a", { kind: "told", about: "the deck is due" }, {
         wokeBy: [{ kind: "app", app: "gmail", name: "Gmail", from: "Skyline Air <trips@skyline.example>", at: now - 2 * HOUR }, { kind: "chat", botId: "planner", name: "Planner", at: now - 2 * HOUR }, { kind: "promise", text: "Send Dana the deck", due: daysAfterTheLook(2) }],
         read: [{ kind: "app", app: "gmail", name: "Gmail" }, { kind: "promises" }, { kind: "chat", botId: "planner", name: "Planner" }, { kind: "memory" }],
         refused: [{ app: "Gmail", action: "Send email" }],
@@ -219,7 +219,7 @@ describe("the check-in's page", () => {
   });
 
   it("says no AI turn ran only for a look where none did", async () => {
-    kept = view(ON, [look("a", { kind: "quiet" }, { costUsd: 0.03 }), look("b", { kind: "skipped", why: "unanswered" })]);
+    kept = view(ON, [look("a", { kind: "quiet" }, { costUsd: 0.03 }), look("b", { kind: "skipped", why: "nothing-new" })]);
     await openPage();
     const read = () => [...document.querySelectorAll("dd")].map((one) => one.textContent);
     await press(lines()[0]!);
@@ -381,7 +381,7 @@ describe("What to tell me about", () => {
 
 describe("opening the check-in again", () => {
   const checkInChanged = async () => { await act(async () => publishLiveFrame({ kind: LIST_CHANGED_FRAME, list: "check-in" })); };
-  const told = (id: string, about: string) => look(id, { kind: "told", about, threadId: "tako-main", messageId: "m1" });
+  const told = (id: string, about: string) => look(id, { kind: "told", about });
 
   it("shows what it showed at once and asks nothing", async () => {
     kept = view(ON, [told("a", "the deck is due")]);

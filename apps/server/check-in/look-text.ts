@@ -1,6 +1,5 @@
-import type { CheckInLook, CheckInWake } from "../../../packages/shared/check-in.ts";
-import { localDate } from "../host/check-plan.ts";
-import { localMinute } from "../host/proactive-prefs.ts";
+import { LOOK_TEXT_MAX_CHARS, type CheckInLook, type CheckInWake } from "../../../packages/shared/check-in.ts";
+import { localTime as localClock } from "./clock.ts";
 import type { HelperNote } from "./helper-notes.ts";
 
 const OUTSIDE_CHARS = 160;
@@ -8,19 +7,24 @@ const TOLD_SHOWN = 12;
 
 export const oneLine = (text: string): string => text.replace(/\s+/g, " ").trim().slice(0, OUTSIDE_CHARS);
 
-export function localTime(at: number, timeZone: string): string {
-  const minute = localMinute(at, timeZone), pad = (part: number) => String(part).padStart(2, "0");
-  return `${localDate(at, timeZone)} ${pad(Math.floor(minute / 60))}:${pad(minute % 60)}`;
+export function cutForThem(text: string): string {
+  const line = text.replace(/\s+/g, " ").trim();
+  if (line.length <= LOOK_TEXT_MAX_CHARS) return line;
+  const cut = line.slice(0, LOOK_TEXT_MAX_CHARS), lastSpace = cut.lastIndexOf(" ");
+  return `${cut.slice(0, lastSpace > 0 ? lastSpace : LOOK_TEXT_MAX_CHARS - 1)}…`;
 }
+
+export const localTime = (at: number, timeZone: string): string => localClock(at, timeZone).replace("T", " ");
 
 export function newsLine(wake: CheckInWake, timeZone: string): string {
   if (wake.kind === "chat") return `They wrote to ${wake.name} (${localTime(wake.at, timeZone)})`;
+  if (wake.kind === "app" && wake.meeting) return `${oneLine(wake.meeting.title)}: ${wake.meeting.when === "soon" ? "starts" : "ended"} ${localTime(wake.at, timeZone)} (${wake.name})`;
   if (wake.kind === "app") return `${wake.name}${wake.from ? `, from ${oneLine(wake.from)}` : ""} (${localTime(wake.at, timeZone)})`;
-  return `On the list, due ${wake.due}: ${oneLine(wake.text)}`;
+  return `On the list, ${wake.checkAgain ? `to check again ${wake.checkAgain.replace("T", " ")}` : `due ${wake.due}`}: ${oneLine(wake.text)}`;
 }
 
 export function toldLines(looksNewestFirst: readonly CheckInLook[], timeZone: string): string[] {
-  return looksNewestFirst.flatMap(({ at, outcome }) => (outcome.kind === "told" ? [`${localTime(at, timeZone)}: ${oneLine(outcome.about)}`] : [])).slice(0, TOLD_SHOWN);
+  return looksNewestFirst.flatMap(({ at, outcome }) => (outcome.kind === "told" || outcome.kind === "waits" ? [`${localTime(at, timeZone)}: ${oneLine(outcome.about)}${outcome.kind === "waits" ? " (written, goes out later)" : ""}`] : [])).slice(0, TOLD_SHOWN);
 }
 
 export function helperNoteText(note: HelperNote, timeZone: string): string {

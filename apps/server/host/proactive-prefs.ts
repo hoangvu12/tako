@@ -76,7 +76,7 @@ export function withoutRule(prefs: ProactivePrefs, gone: TellMeRemoval): Proacti
   return { ...prefs, [gone.rule]: prefs[gone.rule].filter((line) => !same(line, clean(gone.text))) };
 }
 
-const minutes = (clock: string) => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5));
+export const minutes = (clock: string) => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5));
 
 export function localMinute(at: number, timeZone: string | undefined): number {
   const parts = new Intl.DateTimeFormat("en-US", { timeZone: validZone(timeZone) ?? "UTC", hour: "numeric", minute: "numeric", hourCycle: "h23" }).formatToParts(new Date(at));

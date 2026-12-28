@@ -17,6 +17,7 @@ import type { EventMemories, SeenNews } from "./state.ts";
 const DAY = 24 * 60 * 60_000;
 /** Google Calendar API v3 refuses an `updatedMin` too far back with 410; it names no limit, reports say about 28 days. */
 const CALENDAR_BACK_MS = 20 * DAY;
+const STILL_OPEN_AFTER_DAYS = 7;
 const EVENTS_PER_APP = 3;
 const MAILS_PER_BOX = 10;
 const APPS_AT_ONCE = 4;
@@ -25,7 +26,7 @@ const ASK_LIMIT_MS = 60_000;
 export interface NewsDeps {
   chats(): Array<{ botId: string; name: string; at: number }>;
   toDo(): ToDoItem[];
-  today(at: number): string;
+  localTime(at: number): string;
   reads: ConnectedReads;
   accounts(): Promise<ConnectedAccount[]>;
   choices(): AccountChoices;
@@ -39,7 +40,7 @@ export interface NewsDeps {
 
 export interface Mailbox { address: string; newest(): Promise<MessageSummary[]> }
 
-export interface FoundNews { wokeBy: CheckInWake[]; seen: SeenNews }
+export interface FoundNews { wokeBy: CheckInWake[]; seen: SeenNews; newApps: string[] }
 
 export function lastWrittenOneOnOne(bots: readonly BotRecord[], isGroup: (threadId: string) => boolean): Array<{ botId: string; name: string; at: number }> {
   return bots.flatMap((bot) => {
@@ -53,7 +54,28 @@ export function mailboxesOf(bot: EmailBot, { store, guard }: Pick<EmailService, 
   return store.list().map((account) => ({ address: account.address, newest: async () => (await listMessages(account, guard, { mailbox: "INBOX", limit: MAILS_PER_BOX })).messages }));
 }
 
-const dueKey = ({ id, due }: ToDoItem): string => `${due} ${id}`;
+const daysLater = (day: string, days: number): string => new Date(Date.parse(day) + days * DAY).toISOString().slice(0, 10);
+
+function daysThatCame(item: ToDoItem, localNow: string): Array<{ key: string; wake: CheckInWake }> {
+  const { id, name: text, due, checkAgain } = item, today = localNow.slice(0, 10);
+  if (!isOpenToDo(item)) return [];
+  return [
+    ...(checkAgain && checkAgain <= (checkAgain.includes("T") ? localNow : today) ? [{ key: `again ${checkAgain} ${id}`, wake: { kind: "promise" as const, text, due: checkAgain.slice(0, 10), checkAgain } }] : []),
+    ...(due && due <= today ? [{ key: `${due} ${id}`, wake: { kind: "promise" as const, text, due } }] : []),
+    ...(due && daysLater(due, STILL_OPEN_AFTER_DAYS) <= today ? [{ key: `late ${due} ${id}`, wake: { kind: "promise" as const, text, due } }] : []),
+  ];
+}
+
+const isDeclined = (attendees: unknown): boolean => Array.isArray(attendees) && attendees.some((one) => isRecord(one) && one.self === true && one.responseStatus === "declined");
+const hasOthers = (attendees: unknown): boolean => Array.isArray(attendees) && attendees.some((one) => isRecord(one) && one.self !== true);
+
+function meetingWake(event: Record<string, unknown>, since: number, at: number, until: number): CheckInWake[] {
+  const time = (edge: unknown): number => (isRecord(edge) ? Date.parse(String(edge.dateTime)) : NaN), starts = time(event.start), ended = time(event.end);
+  const isMeeting = event.status !== "cancelled" && (event.eventType ?? "default") === "default" && !isDeclined(event.attendees) && (hasOthers(event.attendees) || Boolean(event.location));
+  const when = starts > at && starts <= until ? "soon" : ended > since && ended <= at ? "over" : null;
+  if (!isMeeting || !when) return [];
+  return [{ kind: "app", app: "googlecalendar", name: READ_APP_NAMES.googlecalendar, at: when === "soon" ? starts : ended, meeting: { title: String(event.summary ?? "Meeting"), when } }];
+}
 
 export function createNews(deps: NewsDeps) {
   const couldNotAsk = (what: string, error: unknown): void => console.warn(`check-in: ${what} could not be asked: ${error instanceof Error ? error.message : String(error)}`);
@@ -71,20 +93,29 @@ export function createNews(deps: NewsDeps) {
     return newest ? [{ kind: "app", app: "gmail", name: READ_APP_NAMES.gmail, from: newest.from, at: newest.at }] : [];
   }
 
-  async function calendar(botId: string, since: number, at: number): Promise<CheckInWake[]> {
+  async function calendar(botId: string, since: number, at: number, until: number): Promise<CheckInWake[]> {
     const app = "googlecalendar", name = READ_APP_NAMES[app];
     if (!await readyToRead(botId, app)) return [];
     const picked = pickAccount({ app: { id: app, label: name }, botId, accounts: await deps.accounts(), choices: deps.choices() });
     if (!picked.ok) return [];
     const asked = new URLSearchParams({ updatedMin: new Date(Math.max(since, at - CALENDAR_BACK_MS)).toISOString(), singleEvents: "true", maxResults: "50", fields: "items(updated,organizer(displayName,email,self))" });
-    const answer = await deps.read({ botId, app, account: picked.account.id, action: "google_calendar_list_events", get: `/calendars/primary/events?${asked}`, signal: AbortSignal.timeout(ASK_LIMIT_MS) });
-    const items = isRecord(answer) && isRecord(answer.body) && Array.isArray(answer.body.items) ? answer.body.items.filter(isRecord) : [];
-    const newest = items.map((item) => ({ changedAt: Date.parse(String(item.updated)), organizer: isRecord(item.organizer) ? item.organizer : {} }))
+    const near = new URLSearchParams({ timeMin: new Date(since).toISOString(), timeMax: new Date(until).toISOString(), singleEvents: "true", maxResults: "50", fields: "items(summary,status,eventType,location,start,end,attendees(self,responseStatus))" });
+    const itemsOf = async (query: URLSearchParams): Promise<Record<string, unknown>[]> => {
+      const answer = await deps.read({ botId, app, account: picked.account.id, action: "google_calendar_list_events", get: `/calendars/primary/events?${query}`, signal: AbortSignal.timeout(ASK_LIMIT_MS) });
+      return isRecord(answer) && isRecord(answer.body) && Array.isArray(answer.body.items) ? answer.body.items.filter(isRecord) : [];
+    };
+    const [changed, around] = await Promise.all([itemsOf(asked), itemsOf(near)]), meetings = around.flatMap((event) => meetingWake(event, since, at, until));
+    const newest = changed.map((item) => ({ changedAt: Date.parse(String(item.updated)), organizer: isRecord(item.organizer) ? item.organizer : {} }))
       .filter(({ changedAt }) => changedAt > since).sort((a, b) => b.changedAt - a.changedAt)[0];
-    if (!newest) return [];
+    if (!newest) return meetings;
     const { displayName, email, self } = newest.organizer;
     const from = self === true ? undefined : displayName ?? email;
-    return [{ kind: "app", app, name, ...(typeof from === "string" ? { from } : {}), at: newest.changedAt }];
+    return [{ kind: "app", app, name, ...(typeof from === "string" ? { from } : {}), at: newest.changedAt }, ...meetings];
+  }
+
+  async function connectedApps(botId: string): Promise<string[]> {
+    const ready = (await deps.accounts()).filter((account) => !account.needsReconnect).map((account) => account.app);
+    return [...new Set([...ready, ...(deps.mailboxes(botId).length ? [EMAIL_SLUG] : [])])];
   }
 
   async function email(mailbox: Mailbox, since: number): Promise<CheckInWake[]> {
@@ -133,14 +164,19 @@ export function createNews(deps: NewsDeps) {
     return { wakes, apps };
   }
 
+  const nameOf = (app: string): string => (app === EMAIL_SLUG ? "Email" : (READ_APP_NAMES as Partial<Record<string, string>>)[app] ?? deps.appName(app));
+  const chatsSince = (since: number): CheckInWake[] => deps.chats().filter((chat) => chat.at > since).map((chat) => ({ kind: "chat", ...chat }));
+
   return {
     startingPoints: async (botId: string, at: number): Promise<EventMemories> => (await newsFromAppsWithoutOwnReader(botId, {}, at)).apps,
 
-    async since(botId: string, seen: SeenNews, at: number): Promise<FoundNews> {
-      const chats: CheckInWake[] = deps.chats().filter((chat) => chat.at > seen.since).map((chat) => ({ kind: "chat", ...chat }));
-      const today = deps.today(at);
-      const due = deps.toDo().filter((item) => isOpenToDo(item) && item.due !== undefined && item.due <= today);
-      const promises: CheckInWake[] = due.filter((item) => !seen.wokenPromiseKeys.includes(dueKey(item))).map(({ name, due: day }) => ({ kind: "promise", text: name, due: day! }));
+    chatsSince,
+
+    async since(botId: string, seen: SeenNews, at: number, until: number): Promise<FoundNews> {
+      const came = deps.toDo().map((item) => daysThatCame(item, deps.localTime(at)));
+      const promises = came.flatMap((days) => days.filter(({ key }) => !seen.wokenPromiseKeys.includes(key)).slice(0, 1).map(({ wake }) => wake));
+      const connected = await connectedApps(botId).catch((error: unknown) => { couldNotAsk("the connected apps", error); return seen.knownApps ?? []; });
+      const newApps = connected.filter((app) => !seen.knownApps?.includes(app));
       const unansweredSince: Record<string, number> = {};
       const ask = async (source: string, newsSince: (since: number) => Promise<CheckInWake[]>): Promise<CheckInWake[]> => {
         const since = seen.unansweredSince[source] ?? seen.since;
@@ -152,13 +188,15 @@ export function createNews(deps: NewsDeps) {
       };
       const [mails, meetings, others, ...ownMail] = await Promise.all([
         ask("gmail", (since) => gmail(botId, since)),
-        ask("googlecalendar", (since) => calendar(botId, since, at)),
+        ask("googlecalendar", (since) => calendar(botId, since, at, until)),
         newsFromAppsWithoutOwnReader(botId, seen.apps, at),
         ...deps.mailboxes(botId).map((mailbox) => ask(`mailbox/${mailbox.address}`, (since) => email(mailbox, since))),
       ]);
+      const news = [...mails, ...meetings, ...ownMail.flat(), ...others.wakes], heardOf = new Set(news.flatMap((wake) => (wake.kind === "app" ? [wake.app] : [])));
+      const justConnected = newApps.filter((app) => !heardOf.has(app)).map((app): CheckInWake => ({ kind: "app", app, name: nameOf(app), at }));
       return {
-        wokeBy: [...chats, ...mails, ...meetings, ...ownMail.flat(), ...others.wakes, ...promises],
-        seen: { since: at, unansweredSince, apps: others.apps, wokenPromiseKeys: due.map(dueKey) },
+        wokeBy: [...chatsSince(seen.since), ...news, ...justConnected, ...promises], newApps: newApps.map(nameOf),
+        seen: { since: at, unansweredSince, apps: others.apps, wokenPromiseKeys: came.flat().map(({ key }) => key), knownApps: [...new Set([...seen.knownApps ?? [], ...connected])] },
       };
     },
   };

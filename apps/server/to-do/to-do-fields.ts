@@ -5,6 +5,8 @@ import { TO_DO_CHARS, TO_DO_STATES, TO_DO_WAITS_FOR, type ToDoChange, type ToDoI
 const words = (max: number) => z.string().transform((text) => text.replace(/\s+/g, " ").trim()).pipe(z.string().max(max));
 const name = words(TO_DO_CHARS.name).pipe(z.string().min(1));
 
+const localMinute = z.string().regex(/T([01]\d|2[0-3]):[0-5]\d$/).refine((value) => z.iso.date().safeParse(value.slice(0, value.indexOf("T"))).success);
+
 const MORE = {
   line: words(TO_DO_CHARS.line).optional(),
   nextStep: words(TO_DO_CHARS.nextStep).optional(),
@@ -14,7 +16,7 @@ const MORE = {
   canActNow: z.boolean().optional(),
   heldUpBy: z.array(z.string()).max(20).optional(),
   due: z.iso.date().nullable().optional(),
-  checkAgain: z.union([z.iso.date(), z.string().regex(/^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/, "a local day or a local day and time, like 2027-01-05T10:00")]).nullable().optional(),
+  checkAgain: z.union([z.iso.date(), localMinute], "a local day or a local day and time, like 2027-01-05T10:00").nullable().optional(),
   source: words(TO_DO_CHARS.source).optional(),
 };
 

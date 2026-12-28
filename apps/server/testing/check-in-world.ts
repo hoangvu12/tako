@@ -3,14 +3,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect } from "vite-plus/test";
 
-import type { CheckInLook, CheckInView } from "../../../packages/shared/check-in.ts";
+import type { CheckInLook, CheckInView, LooksPerDay } from "../../../packages/shared/check-in.ts";
 import { startFakeApps } from "./fake-apps.ts";
 import { FakeGoogle } from "./fake-google.ts";
 import { launchRestartableServer } from "./restartable-server.ts";
 
 export const HOUR = 3_600_000, DAY = 24 * HOUR;
-const offset = (10 - new Date().getUTCHours() + 24) % 24;
-const ZONE_WHERE_IT_IS_10_AM = `Etc/GMT${offset > 14 ? `+${24 - offset}` : `-${offset}`}`;
+function zoneWhereItIs(hour: number): string {
+  const offset = (hour - new Date().getUTCHours() + 24) % 24;
+  return `Etc/GMT${offset > 14 ? `+${24 - offset}` : `-${offset}`}`;
+}
 
 type Call = Record<string, unknown>;
 export const own = (name: string, input: Record<string, unknown>): Call => ({ name, server: "agents", input });
@@ -23,15 +25,17 @@ const handIn = (more: { report: string } | { quietBecause: string }) => own("che
 });
 const during = (part: string, calls: Call[]): Call[] => calls.map((call) => ({ ...call, for: part }));
 
-export async function startCheckInWorld() {
+export async function startCheckInWorld({ hour = 10 } = {}) {
+  const zone = zoneWhereItIs(hour);
   const scratch = mkdtempSync(join(tmpdir(), "check-in-"));
   const callsFile = join(scratch, "calls.json"), dump = join(scratch, "dump.json"), release = join(scratch, "release"), prompts = join(scratch, "prompts.jsonl"), reviews = join(scratch, "reviews.json"), reviewed = join(scratch, "reviewed.jsonl");
   writeFileSync(callsFile, "[]");
   writeFileSync(reviews, "{}");
+  writeFileSync(prompts, "");
   const google = new FakeGoogle(), apps = await startFakeApps();
   apps.answer = (call) => (call.action === "custom_api_call" ? google.answer(call) : { ok: true });
   const server = await launchRestartableServer({ env: {
-    TZ: ZONE_WHERE_IT_IS_10_AM, FAKE_CLAUDE_VERSION: "2.1.296", TAKO_APP_CATALOG_DIR: apps.catalogDir, FAKE_CLAUDE_TOOL_CALLS_FILE: callsFile, FAKE_CLAUDE_DUMP: dump, FAKE_CLAUDE_RELEASE: release, FAKE_CLAUDE_PROMPTS: prompts, FAKE_CLAUDE_TEXT_ROUTES: reviews, FAKE_CLAUDE_TEXT_LOG: reviewed,
+    TZ: zone, FAKE_CLAUDE_VERSION: "2.1.296", TAKO_APP_CATALOG_DIR: apps.catalogDir, FAKE_CLAUDE_TOOL_CALLS_FILE: callsFile, FAKE_CLAUDE_DUMP: dump, FAKE_CLAUDE_RELEASE: release, FAKE_CLAUDE_PROMPTS: prompts, FAKE_CLAUDE_TEXT_ROUTES: reviews, FAKE_CLAUDE_TEXT_LOG: reviewed,
   } });
 
   async function api(method: string, path: string, body?: unknown, status = 200): Promise<any> {
@@ -74,7 +78,7 @@ export async function startCheckInWorld() {
     await api("POST", `/api/bots/${bot.id}/messages`, { threadId: bot.threadId, text }, 202);
     await expect.poll(replies, { timeout: 30_000 }).toBeGreaterThan(before);
   }
-  async function switchOn(looksPerDay = 3): Promise<void> {
+  async function switchOn(looksPerDay: LooksPerDay = 3): Promise<void> {
     expect(await api("PATCH", "/api/check-in", { enabled: true, looksPerDay })).toEqual({ enabled: true, looksPerDay });
     await expect.poll(() => saved().startingPointsKnown, { timeout: 10_000 }).toBe(true);
   }
@@ -85,7 +89,7 @@ export async function startCheckInWorld() {
   inALook();
 
   return {
-    server, apps, google, main, planner, callsFile, dump, release, prompts, reviews, reviewed,
+    zone, server, apps, google, main, planner, callsFile, dump, release, prompts, reviews, reviewed,
     api, view, messages, said, threadsOfMain, saved, restart, nextLook, write, switchOn, inALook,
     promptsTo: (part: string): string[] => readFileSync(prompts, "utf8").split("\n").filter((line) => line.includes(part)),
     async close(): Promise<void> {

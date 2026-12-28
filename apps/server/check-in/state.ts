@@ -13,14 +13,21 @@ export interface SeenNews {
   unansweredSince: Record<string, number>;
   apps: EventMemories;
   wokenPromiseKeys: string[];
+  knownApps?: string[];
 }
 
 export interface RunningLook {
   look: Omit<CheckInLook, "outcome">;
   threadId: string;
   seen: SeenNews;
+  isOnlyGoingOn?: true;
   handIn?: CheckInHandIn;
   message?: CheckInMessageArgs;
+}
+
+export interface WaitingMessage {
+  lookId: string;
+  message: CheckInMessageArgs;
 }
 
 export interface PressedOffer {
@@ -34,22 +41,29 @@ export interface CheckInState {
   looksPerDay: LooksPerDay;
   pausedAt?: number;
   slotsHandledUntil: number;
+  reviewedUntil: number;
+  hasPlaceToGoOn: boolean;
+  hasAskedWhatTheyDo: boolean;
   startingPointsKnown: boolean;
   seen: SeenNews;
   sent: Array<{ at: number; threadId: string }>;
   answeredAt: number;
   pressed: PressedOffer[];
   running?: RunningLook;
+  waiting?: WaitingMessage;
   looks: CheckInLook[];
 }
 
-const seen = z.object({ since: at, unansweredSince: z.record(z.string(), at), apps: z.record(z.string(), z.record(z.string(), z.unknown())), wokenPromiseKeys: z.array(z.string()) });
+const seen = z.object({ since: at, unansweredSince: z.record(z.string(), at), apps: z.record(z.string(), z.record(z.string(), z.unknown())), wokenPromiseKeys: z.array(z.string()), knownApps: z.array(z.string()).optional() });
 
 const schema: z.ZodType<CheckInState, unknown> = z.object({
   enabled: z.boolean(),
   looksPerDay,
   pausedAt: at.optional(),
   slotsHandledUntil: at,
+  reviewedUntil: at.default(0),
+  hasPlaceToGoOn: z.boolean().default(false),
+  hasAskedWhatTheyDo: z.boolean().default(false),
   startingPointsKnown: z.boolean(),
   seen,
   sent: z.array(z.object({ at, threadId: z.string() })),
@@ -59,13 +73,15 @@ const schema: z.ZodType<CheckInState, unknown> = z.object({
     look: z.custom<RunningLook["look"]>((value) => Boolean(value)),
     threadId: z.string(),
     seen,
+    isOnlyGoingOn: z.literal(true).optional(),
     handIn: z.custom<CheckInHandIn>((value) => Boolean(value)).optional(),
     message: z.custom<CheckInMessageArgs>((value) => Boolean(value)).optional(),
   }).optional(),
+  waiting: z.object({ lookId: z.string(), message: z.custom<CheckInMessageArgs>((value) => Boolean(value)) }).optional(),
   looks: z.array(z.custom<CheckInLook>((value) => Boolean(value))),
 });
 
-const EMPTY: CheckInState = { ...CHECK_IN_OFF, slotsHandledUntil: 0, startingPointsKnown: false, seen: { since: 0, unansweredSince: {}, apps: {}, wokenPromiseKeys: [] }, sent: [], answeredAt: 0, pressed: [], looks: [] };
+const EMPTY: CheckInState = { ...CHECK_IN_OFF, slotsHandledUntil: 0, reviewedUntil: 0, hasPlaceToGoOn: false, hasAskedWhatTheyDo: false, startingPointsKnown: false, seen: { since: 0, unansweredSince: {}, apps: {}, wokenPromiseKeys: [] }, sent: [], answeredAt: 0, pressed: [], looks: [] };
 
 export const readCheckIn = (file: string): CheckInState => readSavedStateOrEmpty(file, schema, EMPTY);
 export const writeCheckIn = (file: string, state: CheckInState): void => writeFileAtomic(file, JSON.stringify(state), { mode: 0o600 });

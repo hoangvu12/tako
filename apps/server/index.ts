@@ -462,7 +462,7 @@ import { createToolTimingRoute, createUsageRoutes } from "./routes/usage.ts"; im
 import { createReconnectResume } from "./host/reconnect-resume.ts"; import { createSilenceRestart } from "./host/silence-restart.ts"; import { mcpServerLabel } from "./remote-mcp-label.ts"; import { tokenApp as tokenAppSpec } from "../../packages/shared/app-tokens.ts";
 import { LIST_CHANGED_FRAME } from "../../packages/shared/list-changes.ts";
 import { createCheckIn } from "./check-in/check-in.ts";
-import { createNews, lastWrittenOneOnOne, mailboxesOf } from "./check-in/news.ts";
+import { createNews, lastWrittenOneOnOne, mailboxesOf } from "./check-in/news.ts"; import { localTime } from "./check-in/clock.ts";
 import { createCheckInRoutes } from "./routes/check-in.ts";
 import { createTellMeRoutes } from "./routes/tell-me.ts";
 import { createToDoRoutes } from "./routes/to-do.ts"; import { moveInOldPromises } from "./to-do/old-promises.ts"; import { toDoOnHome } from "./to-do/to-do-on-home.ts";
@@ -3649,7 +3649,7 @@ const checkIn = createCheckIn({
   wishes: proactive.prefs.block, toDo: proactive.toDo, helperNotes,
   news: createNews({
     chats: () => lastWrittenOneOnOne(store.bots.filter((bot) => !bot.hidden), lockedThread),
-    toDo: proactive.toDo.shown, today: (at) => localDate(at, personZone.zone()), reads: proactive.reads,
+    toDo: proactive.toDo.shown, localTime: (at) => localTime(at, personZone.zone()), reads: proactive.reads,
     accounts: () => appAccounts.list(), choices: () => readAccountChoices(DATA_DIR), read: (asked) => appsHost.runRead(asked),
     events: (app) => appActions.events(app), eventInput: (app, event) => appActions.describeEvent(app, event),
     runEvent: (...asked) => appsHost.runEvent(...asked), appName: (app) => appsHost.appName(app),

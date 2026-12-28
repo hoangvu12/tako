@@ -22,7 +22,7 @@ export function createCheckInRoutes(deps: { checkIn: CheckIn; prefs: Pick<Proact
     try {
       if (method === "GET") return json(res, 200, await checkInView());
       const change = changeSchema.safeParse(await readBody(req, 4_096));
-      if (!change.success) return json(res, 400, { error: "send enabled, looksPerDay (3 or 1), or both" });
+      if (!change.success) return json(res, 400, { error: "send enabled, looksPerDay (12, 3 or 1), or both" });
       return json(res, 200, await changeCheckIn(change.data));
     } catch (error) {
       if (error instanceof HomeOffline) return json(res, error.status, { error: "Your home device is offline, and the check-in runs there." });

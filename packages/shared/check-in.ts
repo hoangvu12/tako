@@ -2,15 +2,21 @@
  * decides what to do with its report. Also the job offer it may post (the Skip / Start card) and which bot is the main
  * one. */
 
-export const LOOKS_PER_DAY = [3, 1] as const;
+export const LOOKS_PER_DAY = [12, 3, 1] as const;
 export type LooksPerDay = (typeof LOOKS_PER_DAY)[number];
 /** Local hours a look is due at, in the person's time zone. */
-export const LOOK_HOURS: Readonly<Record<LooksPerDay, readonly number[]>> = { 3: [8, 13, 17], 1: [8] };
+export const LOOK_HOURS: Readonly<Record<LooksPerDay, readonly number[]>> = { 12: [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22], 3: [8, 13, 17], 1: [8] };
+/** The local hour of the review at night, at every setting. */
+export const REVIEW_HOUR = 3;
 export const MAX_CHECK_IN_MESSAGES_A_DAY = 2;
 /** Written to for this long without one answer, it pauses itself. */
 export const CHECK_IN_PAUSE_AFTER_MS = 14 * 24 * 60 * 60_000;
 export const CHECK_IN_COST_WINDOW_MS = 7 * 24 * 60 * 60_000;
-export const MAX_KEPT_LOOKS = 60;
+export const LOOKS_KEPT_MS = 14 * 24 * 60 * 60_000;
+/** The texts of a look that the person reads: how many of a kind, how long the bot is asked to stay, where they are cut. */
+export const LOOK_TEXTS = 5;
+export const LOOK_TEXT_CHARS = 150;
+export const LOOK_TEXT_MAX_CHARS = 300;
 
 /** `config.checkIn` on the page, and the answer to `PATCH /api/check-in`. */
 export interface CheckInStatus {
@@ -27,11 +33,12 @@ export interface CheckInChange {
   looksPerDay?: LooksPerDay;
 }
 
-/** What plain code found new since the last look. `at` is when it happened. */
+/** Why a look ran, found by plain code. `at` is when it happened, or for a meeting when it starts or ended. `due` is a
+ * list item's date, or the day of `checkAgain` when that is what came. */
 export type CheckInWake =
   | { kind: "chat"; botId: string; name: string; at: number }
-  | { kind: "app"; app: string; name: string; from?: string; at: number }
-  | { kind: "promise"; text: string; due: string };
+  | { kind: "app"; app: string; name: string; from?: string; at: number; meeting?: { title: string; when: "soon" | "over" } }
+  | { kind: "promise"; text: string; due: string; checkAgain?: string };
 
 /** A web page or search is an `app` with the id `web`, named by its site. */
 export type CheckInRead =
@@ -48,25 +55,33 @@ export type CheckInDid =
   | { kind: "prepared"; title: string }
   | { kind: "acted"; app: string; action: string; to?: string; isUnsure?: true };
 
-/** `told`: `about` finishes "Told you: ". `skipped`: no AI turn ran; only `nothing-new` is written now. */
+/** `told`: `about` finishes "Told you: ". `waits`: its message is written and goes out when quiet hours end (`until`) or
+ * the chat is free; then it becomes `told`. `did`: no message, but `did` on the look says what it did. `quiet`: neither.
+ * `skipped`: nothing was new, so no AI turn ran. */
 export type CheckInOutcome =
-  | { kind: "told"; about: string; threadId: string; messageId: string }
+  | { kind: "told"; about: string }
+  | { kind: "waits"; about: string; until?: number }
+  | { kind: "did" }
   | { kind: "quiet" }
-  | { kind: "skipped"; why: "nothing-new" | "limit" | "unanswered" }
+  | { kind: "skipped"; why: "nothing-new" }
   | { kind: "failed"; error: string }
   | { kind: "paused" };
 
 /** One line under Recent looks, written when the look ends. */
 export interface CheckInLook {
   id: string;
+  /** The first look (four weeks back), the catch-up on newly connected apps (`about` names them), or the review
+   * at night. Missing on a usual look. */
+  kind?: "first" | "new-app" | "review";
+  about?: string;
   at: number;
   /** The main bot at that time. */
   botId: string;
   wokeBy: CheckInWake[];
   read: CheckInRead[];
   outcome: CheckInOutcome;
-  /** The questions the helper asked itself, and what it found: short lines in the person's language. Missing on a look
-   * without a finished helper. */
+  /** The questions the helper asked itself, and what it found: plain text to the person ("you"), in their language, at
+   * most LOOK_TEXTS each. Missing on a look without a finished helper. */
   asked?: string[];
   found?: string[];
   did?: CheckInDid[];
@@ -102,8 +117,10 @@ export type TellMeRemoval = { rule: "tell" | "never"; text: string } | { rule: "
 export interface CheckInView {
   status: CheckInStatus;
   tellMe: ProactivePrefs;
-  /** Newest first, at most MAX_KEPT_LOOKS. */
+  /** Newest first, the last 14 days. */
   looks: CheckInLook[];
+  /** The look that runs now; `at` is its start. */
+  running: Pick<CheckInLook, "kind" | "about" | "at"> | null;
   /** The known costs of the last 7 days, added up. */
   weekUsd: number;
 }
@@ -188,6 +205,10 @@ export interface CheckInMessageArgs {
   offers?: JobOfferInput[];
   /** Waiting for the next chance costs money, misses a deadline or breaks a plan. */
   urgent?: boolean;
+}
+/** Takes back the message that still waits to go out. */
+export interface CheckInTakeBack {
+  takeBack: true;
 }
 
 /** `GET` and `PUT /api/main-bot`, both ways. null: nobody chose, so mainBotOf's rule decides. */
