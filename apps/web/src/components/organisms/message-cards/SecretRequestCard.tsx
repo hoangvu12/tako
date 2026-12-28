@@ -33,17 +33,17 @@ export function secretErrorLine(error: unknown): string {
   return t("secretCard.sendFailed");
 }
 
-export function SecretSettledRow({ label, status, tone = "done", title, action, detail }: {
+export function SecretSettledRow({ label, status, tone = "done", title, action, error }: {
   label: string;
   status: string;
   tone?: "done" | "off" | "failed";
   title?: string;
   action?: ReactNode;
-  detail?: ReactNode;
+  error?: string | null;
 }) {
   return (
     <CardSettledRow ariaLabel={label} icon={<Icon name="key" size={12} />} label={t("secretCard.title")} summary={status}
-      tone={tone === "off" ? "closed" : tone} title={title || detail ? label : undefined} detail={title || detail ? <>{title}{detail}</> : undefined} action={action} />
+      tone={tone === "off" ? "closed" : tone} title={title || error ? label : undefined} detail={title} error={error} action={action} />
   );
 }
 
@@ -238,7 +238,7 @@ function SecretRequestCardBody({
         title={description}
         status={status}
         action={retry}
-        detail={error && <span role="alert" className="mt-1 block text-label text-danger">{declined ? error : `${t("secretCard.resumeFailed")}: ${error}`}</span>}
+        error={error && (declined ? error : `${t("secretCard.resumeFailed")}: ${error}`)}
       />
     );
   }

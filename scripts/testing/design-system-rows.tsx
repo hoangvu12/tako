@@ -90,6 +90,7 @@ function AllRows() {
 const inSettings = (children: ReactNode) => <div className="w-full max-w-[560px]"><SettingsLook>{children}</SettingsLook></div>;
 
 export function RowsAndCards() {
+  const [trip, setTrip] = useState("Porto with the family");
   return (
     <Group title="Rows and cards">
       <Line name="In Settings" nameAtTop>
@@ -105,9 +106,10 @@ export function RowsAndCards() {
       <Line name="What happened" nameAtTop><Looks className="max-w-[560px]" /></Line>
       <Line name="What happened, narrow" nameAtTop><Looks className="max-w-[330px]" /></Line>
       <Line name="Top of a page beside a chat" nameAtTop>
-        <div className="grid w-full max-w-[330px] gap-6">
+        <div className="@container grid w-full max-w-[330px] gap-6">
           <SidePageHead title="Trips" about="Pepper looks for a better price every morning." error={null}><Switch aria-label="Trips" checked onCheckedChange={nothing} /></SidePageHead>
           <SidePageHead title="Trips" about="Pepper looks for a better price every morning." error="It wasn’t saved. Try again."><Switch aria-label="Trips, not saved" checked={false} onCheckedChange={nothing} /></SidePageHead>
+          <SidePageHead title="A trip without a name" rename={{ label: "Name of the trip", value: trip, maxLength: 80, onChange: setTrip }} about="Next on Friday at 8:00" wide><Button size="row" onClick={nothing}>Look now</Button><Switch aria-label="This trip" checked onCheckedChange={nothing} /></SidePageHead>
         </div>
       </Line>
     </Group>
@@ -140,6 +142,7 @@ export function EmptyAndFailed() {
       <Line name="Empty, with an icon" nameAtTop><EmptyNote icon="plug" title="Nothing connected yet">Apps you connect show here.</EmptyNote></Line>
       <Line name="Empty, beside a chat" nameAtTop><div className="w-full max-w-[330px]"><EmptyNote>Pepper has no files yet.</EmptyNote></div></Line>
       <Line name="Failed" nameAtTop>{inSettings(<Card label="Trips"><LoadFailed askAgain={() => new Promise((done) => setTimeout(done, 1500))}>Couldn’t load your trips.</LoadFailed></Card>)}</Line>
+      <Line name="Not saved, under a group" nameAtTop>{inSettings(<Card label="Trips" footnote="Pepper sees only the trips you add here. Everyone else sees none of them." error="It wasn’t saved. Try again."><NavRow title="Lisbon" onClick={nothing} /></Card>)}</Line>
       <Line name="Failed, a whole page" nameAtTop><div className="w-full max-w-[330px]"><PageNotLoaded askAgain={nothing}>Couldn’t load your files.</PageNotLoaded></div></Line>
       <Line name="Not saved" nameAtTop><div className="w-full max-w-[330px]"><Problem>The name is already taken.</Problem></div></Line>
       <Line name="Still loading" nameAtTop>{inSettings(<Card label="Trips"><Waiting /></Card>)}</Line>

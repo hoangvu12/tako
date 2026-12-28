@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import { BareField } from "@/components/atoms/BareField";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { IconButton } from "@/components/atoms/IconButton";
+import { HintOrError } from "./Row";
 
 export function BackButton({ onBack, label = t("common.back") }: { onBack: () => void; label?: string }) {
   return (
@@ -29,12 +31,19 @@ export function PaneHeader({ title, onBack, backLabel, headingId, children }: { 
   );
 }
 
-export function SidePageHead({ title, about, error, children }: { title: string; about: string; error: string | null | undefined; children?: ReactNode }) {
+interface Rename { label: string; value: string; maxLength: number; onChange: (name: string) => void }
+
+export function SidePageHead({ title, rename, about, error, wide = false, children }: { title: string; rename?: Rename; about?: string; error?: string | null; wide?: boolean; children?: ReactNode }) {
   return (
-    <header className="flex items-center gap-4 px-3.5">
-      <div className="min-w-0 flex-1">
-        <h2 className="m-0 text-title font-semibold leading-6 text-ink">{title}</h2>
-        <p role={error ? "alert" : undefined} className={cn("m-0 text-pretty text-label", error ? "text-danger" : "text-ink-secondary")}>{error ?? about}</p>
+    <header className={cn("flex items-center gap-x-4 gap-y-2 px-3.5", wide && "@max-[420px]:flex-wrap")}>
+      <div className={cn("min-w-0 flex-1", wide && "@max-[420px]:basis-full")}>
+        <h2 dir="auto" className="m-0 text-title font-semibold leading-6 text-ink">
+          {rename ? (
+            <BareField aria-label={rename.label} value={rename.value} placeholder={title} maxLength={rename.maxLength} onValueChange={rename.onChange}
+              className="-mx-1.5 block w-[calc(100%+12px)] truncate rounded-square px-1.5 hover:bg-quiet focus:bg-fill" />
+          ) : title}
+        </h2>
+        {(error || about) && <p className="m-0 text-pretty text-label text-ink-secondary">{error ? <HintOrError hint={about} error={error} /> : about}</p>}
       </div>
       {children}
     </header>

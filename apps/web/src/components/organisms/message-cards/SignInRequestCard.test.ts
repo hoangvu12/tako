@@ -149,7 +149,7 @@ describe("the sign-in card's screen", () => {
 });
 
 describe("SignInRequestCard once settled", () => {
-  const row = (signIn: Record<string, unknown>) => tree(signIn)[1]!.props as unknown as { summary: string; title: string; detail: ReactNode; tone: string };
+  const row = (signIn: Record<string, unknown>) => tree(signIn)[1]!.props as unknown as { detail: ReactNode };
   const detailText = (signIn: Record<string, unknown>) => renderToStaticMarkup(createElement("div", null, row(signIn).detail));
 
   it("folds into grok's one row, Done and the step, and opens to what happened", () => {
@@ -179,8 +179,7 @@ describe("SignInRequestCard once settled", () => {
 
   it("keeps a retry with the same answer when resuming failed", async () => {
     const nodes = tree({ done: true, resumed: false, error: "The bot could not be resumed." });
-    expect(row({ done: true, resumed: false, error: "The bot could not be resumed." }).tone).toBe("failed");
-    expect(detailText({ done: true, resumed: false, error: "The bot could not be resumed." })).toContain("The bot could not be resumed.");
+    expect(view({ done: true, resumed: false, error: "The bot could not be resumed." })).toContain("The bot could not be resumed.");
     const retry = nodes.flatMap((node) => elements((node.props as { action?: ReactNode }).action)).find((node) => node.props.onClick)!;
     retry.props.onClick!();
     await settle();

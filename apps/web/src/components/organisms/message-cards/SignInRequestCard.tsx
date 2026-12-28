@@ -118,9 +118,9 @@ export function SignInRequestCard({ botId, botName, threadId, message }: CardPro
   const source = { icon: <Icon name={card.place === "browser" ? "browser" : "laptop"} size={12} />, label: isThisPc ? t("signIn.source.local") : card.computer?.name ?? t(SOURCE[card.place]) };
   const instruction = t(card.check ? "signIn.humanCheck" : "signIn.instruction", { site: card.site });
   const settledLabel = card.check ? t("signIn.checkLabel", { site: card.site }) : instruction;
-  const settled = (status: string, more: { tone?: "done" | "closed" | "stopped" | "failed"; detail?: ReactNode; action?: ReactNode } = {}) => (
+  const settled = (status: string, more: { tone?: "done" | "closed" | "stopped" | "failed"; detail?: ReactNode; error?: string | null; action?: ReactNode } = {}) => (
     <CardSettledRow ariaLabel={t(card.check ? "signIn.cardLabelCheck" : "signIn.cardLabel", { name: botName, site: card.site })} icon={source.icon} label={source.label}
-      summary={`${status} · ${settledLabel}`} title={status} detail={more.detail ?? settledLabel} tone={more.tone} action={more.action} />
+      summary={`${status} · ${settledLabel}`} title={status} detail={more.detail ?? settledLabel} error={more.error} tone={more.tone} action={more.action} />
   );
 
   if (card.answeredInChat) return wrap(settled(t("signIn.answeredInChat")));
@@ -143,10 +143,8 @@ export function SignInRequestCard({ botId, botName, threadId, message }: CardPro
     return wrap(settled(status, {
       tone: error && !card.resumed && !stopped ? "failed" : outcome === "cancelled" ? "closed" : "done",
       action: retry,
-      detail: <>
-        <span>{what} · {after}</span>
-        {error && <span role="alert" className="mt-1 block text-label text-danger">{error}</span>}
-      </>,
+      detail: `${what} · ${after}`,
+      error,
     }));
   }
 

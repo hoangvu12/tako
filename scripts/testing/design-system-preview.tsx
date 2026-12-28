@@ -205,6 +205,7 @@ function TextButtons({ allBusy }: { allBusy: boolean }) {
         {(column) => <TextButton look="danger" className="-ms-1.5" disabled={column.off} busy={column.busy || allBusy}>Remove</TextButton>}
       </StateLine>
       <Line name="A link in a sentence"><p className="m-0 text-label text-ink-secondary">Make a key on <TextLink href="https://example.com">the service's page</TextLink> and paste it here.</p></Line>
+      <Line name="A link alone"><TextLink look="accent" size="small" opensOutside href="https://example.com">Get a key</TextLink><TextLink look="accent" size="label" href="https://example.com">Show all trips</TextLink></Line>
     </Group>
   );
 }

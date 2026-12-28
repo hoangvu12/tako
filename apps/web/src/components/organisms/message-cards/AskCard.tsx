@@ -10,6 +10,7 @@ import { Spinner } from "@/components/atoms/Spinner";
 import { Pressable } from "@/components/atoms/Pressable";
 import { IconButton } from "@/components/atoms/IconButton";
 import { BareTextArea } from "@/components/atoms/BareField";
+import { Problem } from "@/components/molecules/Problem";
 import { HiddenCharactersNote, RevealedText } from "@/components/organisms/message-cards/RevealedText";
 
 export type Asker = Pick<Bot, "name" | "color"> & Partial<Pick<Bot, "avatarUrl" | "avatarCrop" | "avatarZoom" | "avatarFocusX" | "avatarFocusY" | "look" | "mascotFaceColor">>;
@@ -101,7 +102,7 @@ export function CardSourceIcon({ children }: { children: ReactNode }) {
   );
 }
 
-export function CardSettledRow({ icon, label, summary, summaryWraps = false, tone = "done", title, detail, action, below, ariaLabel }: {
+export function CardSettledRow({ icon, label, summary, summaryWraps = false, tone = "done", title, detail, error, action, below, ariaLabel }: {
   icon: ReactNode;
   label: ReactNode;
   summary: ReactNode;
@@ -109,12 +110,13 @@ export function CardSettledRow({ icon, label, summary, summaryWraps = false, ton
   tone?: AskSettledTone | "failed";
   title?: ReactNode;
   detail?: ReactNode;
+  error?: ReactNode;
   action?: ReactNode;
   below?: ReactNode;
   ariaLabel?: string;
 }) {
   const [open, setOpen] = useState(tone === "failed");
-  const opens = Boolean(title || detail);
+  const opens = Boolean(title || detail || error);
   const row = (
     <>
       <CardSourceIcon>{icon}</CardSourceIcon>
@@ -145,6 +147,7 @@ export function CardSettledRow({ icon, label, summary, summaryWraps = false, ton
         <div className="w-0 min-w-full px-5 pb-4 pt-1">
           {title && <p className="break-words text-lead font-semibold text-ink">{title}</p>}
           {detail && <div className="break-words text-body text-ink-secondary">{detail}</div>}
+          <Problem at="inline" className="mt-1 break-words">{error}</Problem>
         </div>
       )}
       {below && <div className="w-0 min-w-full px-5 pb-4">{below}</div>}

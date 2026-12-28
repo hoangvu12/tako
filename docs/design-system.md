@@ -34,7 +34,7 @@ A new part, look or size goes on that page, unless it draws nothing by itself or
 | `IconButton` | An action with an icon; `label` names it. In a bar marked `data-raised` an open one is lighter | `quiet`, `filled`, `muted` (filled, but grey until pointed at: the message box's plus and microphone), `floating`, `primary`, `danger`; `bot`, in the colours `botButtonStyle` puts on it or on a part around it | `tight` 24, `row` 28, `window` 32, `card` 36, `large` 40, `corner` 32 and a round 44 in a drawer, `day` 32 and 36 on touch; `square` in rows and strips, for `tight`, `row` and `large` |
 | `IconLink` | The same look on a link with only an icon: a file to save, a page to open; `label` names it | as `IconButton` | as `IconButton` |
 | `TextButton` | A small action inside text | `quiet`, `accent`, `danger` | by its words: `small` 12, `label` 13 and 15 on a phone, `inline` as the words around it |
-| `TextLink` | A link inside text, underlined: a page that opens in the browser | | the words around it |
+| `TextLink` | A link to a page that opens in the browser; `opensOutside` ends it in the arrow that says so | `quiet`, underlined, inside a sentence; `accent`, alone: blue, with a line under the mouse and the keyboard | as `TextButton` |
 | `Pressable` | A whole row, card or picture that acts when pressed; `className` and `style` lay out what is in it | `plain`, `row` | its content |
 | `BareButton` | A button of the island, the dock or the box for pointing. Those windows load neither the app's styles nor its words, so `className` names a rule of `ambient/ambient.css` or `ambient/point/point.css`. Every other button brings the app's words; the bare fields don't | | its content |
 | `Switch` | On or off, at once; return the save from `onCheckedChange`, or pass `busy`, and it shows the new state until the save ends; `disabled` is for what can't be switched now | `tint` for another colour; `BotSwitch` in `molecules/` takes a bot's `color` | 20 high, 32 wide |
@@ -108,7 +108,7 @@ In `molecules/`. A row and a group take their size from where they stand: in Set
 
 | Part | For |
 |---|---|
-| `Card` | A group of rows with its `label`, an `action` beside it, a `hint` under it and a `footnote` below. `RowSection` is the same without the surface, `Rows` the surface alone (`look="page"` for a page that is all one text), `CardLabel` the heading alone, `LabelAction` a small action for its end |
+| `Card` | A group of rows with its `label`, an `action` beside it, a `hint` under it and a `footnote` below; an `error` takes the footnote's place and keeps its room. `RowSection` is the same without the surface, `Rows` the surface alone (`look="page"` for a page that is all one text), `CardLabel` the heading alone, `LabelAction` a small action for its end |
 | `PanelSections`, `SettingsLook` | The cards of a page under each other, in a panel and in Settings |
 | `NavRow` | A row that opens a page; `external` when it opens outside Tako |
 | `ItemRow` | A thing with its `value` or its own controls at the end; `error` and `message` say what went wrong with it. `wide` puts a wide control under the words, over the whole row, where the page is narrow |
@@ -126,7 +126,7 @@ In `molecules/`. A row and a group take their size from where they stand: in Set
 | `SavedField`, `SavedTime`, `SavedDate` | A field in a row that saves by itself: words and a time when you leave it, a date at once, and in the phone app a time at once too |
 | `GlassScrollFrame`, `GlassBar`, `GlassScroller` | A list that scrolls under a see-through bar at its `top` or `bottom` edge |
 | `PhotoStep` | A picture to drag and enlarge inside a round frame |
-| `SidePageHead` | The top of a page beside the chat: its title, one sentence `about` it that the `error` takes the place of, and a switch as its child |
+| `SidePageHead` | The top of a page beside the chat: its title, one sentence `about` it whose place the `error` takes and whose room it keeps, and a switch as its child. With `rename` the title is a field to type in; `wide` puts several controls under the words where the page is narrow |
 
 ## Empty and failed
 

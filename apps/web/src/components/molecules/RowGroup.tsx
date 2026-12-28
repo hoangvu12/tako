@@ -1,7 +1,7 @@
 import { createContext, useContext, useId, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { TextButton } from "@/components/atoms/TextButton";
-import { rowHintCls } from "./Row";
+import { HintOrError, rowHintCls } from "./Row";
 import { useSpot } from "./settings-spot";
 
 const sectionGapCls = (labelled: boolean) => (labelled ? "mt-[22px]" : "mt-3");
@@ -47,6 +47,7 @@ interface SectionProps {
   action?: ReactNode;
   anchor?: string;
   footnote?: ReactNode;
+  error?: ReactNode;
   className?: string;
   children: ReactNode;
   "data-settings-block"?: string;
@@ -55,7 +56,7 @@ interface SectionProps {
 
 export const groupNoteCls = "m-0 px-(--group-words-x,12px) text-(length:--group-note-size,12px)/(--group-note-line,16px) tracking-(--row-tracking,0.015em) text-(--group-note-color,var(--color-ink-tertiary))";
 
-export function RowSection({ label, hint, action, anchor, footnote, className, children, ...rest }: SectionProps) {
+export function RowSection({ label, hint, action, anchor, footnote, error, className, children, ...rest }: SectionProps) {
   const inSections = useContext(InSections);
   const labelId = useId();
   return (
@@ -67,7 +68,7 @@ export function RowSection({ label, hint, action, anchor, footnote, className, c
     >
       {(label || action) && <CardLabel id={labelId} action={action} hint={hint}>{label}</CardLabel>}
       {children}
-      {footnote && <p data-settings-footnote="" className={cn(groupNoteCls, "mt-(--group-note-gap,8px) empty:hidden")}>{footnote}</p>}
+      {(error || footnote) && <p data-settings-footnote="" className={cn(groupNoteCls, "mt-(--group-note-gap,8px) empty:hidden")}>{error ? <HintOrError hint={footnote} error={error} /> : footnote}</p>}
     </section>
   );
 }
