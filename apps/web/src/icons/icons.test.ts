@@ -41,7 +41,7 @@ describe("icon set", () => {
     expect(names.length).toBeGreaterThan(150);
     for (const name of names) {
       const Glyph = exported[name];
-      expect(Glyph, name).toBeTypeOf("function");
+      expect(Glyph?.slug, name).toBeTruthy();
       const html = renderToStaticMarkup(createElement(Glyph!, { size: 16 }));
       expect(html, name).toMatch(/^<svg [^>]*viewBox="[^"]+"/);
       expect(drawn(html), `${name} draws nothing`).toBe(true);
@@ -60,7 +60,7 @@ describe("icon set", () => {
 
   it("ships no page-global ids, which collide between copies of an icon", () => {
     for (const [name, Glyph] of Object.entries(exported)) {
-      if (typeof Glyph !== "function") continue;
+      if (!Glyph.slug) continue;
       for (const fill of [undefined, "currentColor"]) expect(renderToStaticMarkup(createElement(Glyph, { fill })), name).not.toMatch(/ id="/);
     }
   });

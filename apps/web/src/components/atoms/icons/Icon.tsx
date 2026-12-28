@@ -1,3 +1,4 @@
+import { memo } from "react";
 import {
   AlarmClock,
   AppWindow,
@@ -239,7 +240,7 @@ type Props = {
   "aria-label"?: string;
 };
 
-export function Icon({ name, size = 16, variant = "outline", className, "aria-label": label }: Props) {
+export const Icon = memo(function Icon({ name, size = 16, variant = "outline", className, "aria-label": label }: Props) {
   const Glyph = ICONS[name];
   const fill = variant !== "filled" ? undefined : Glyph.hasSolid ? "solid" : "bold";
   return (
@@ -255,4 +256,4 @@ export function Icon({ name, size = 16, variant = "outline", className, "aria-la
       aria-hidden={label ? undefined : true}
     />
   );
-}
+});

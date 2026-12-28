@@ -1,4 +1,4 @@
-import { cloneElement, type ReactElement, type ReactNode, type SVGProps } from "react";
+import { cloneElement, memo, type MemoExoticComponent, type ReactElement, type ReactNode, type SVGProps } from "react";
 import { cn } from "../lib/cn";
 
 export type Svg = (props: SVGProps<SVGSVGElement>) => ReactElement;
@@ -23,7 +23,7 @@ export type GlyphProps = Omit<SVGProps<SVGSVGElement>, "ref"> & {
   children?: ReactNode;
 };
 
-export type GlyphIcon = ((props: GlyphProps) => ReactElement) & { displayName: string; slug: string; hasSolid: boolean };
+export type GlyphIcon = MemoExoticComponent<(props: GlyphProps) => ReactElement> & { slug: string; hasSolid: boolean };
 
 const VIEW_WITH_AIR = "-0.5 -0.5 17 17";
 const VIEW_HEAVY = "0 0 16 16";
@@ -46,7 +46,5 @@ export function glyph(slug: string, outline: Art | Svg, filled?: Art | Svg): Gly
     return children ? cloneElement(el, undefined, children, el.props.children) : el;
   };
   Glyph.displayName = slug;
-  Glyph.slug = slug;
-  Glyph.hasSolid = solid != null;
-  return Glyph as GlyphIcon;
+  return Object.assign(memo(Glyph), { slug, hasSolid: solid != null });
 }
