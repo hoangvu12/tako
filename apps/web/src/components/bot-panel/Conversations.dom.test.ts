@@ -27,6 +27,7 @@ vi.mock("@/lib/use-media-query", async (importOriginal) => ({
 
 const { BotConversations, CONVERSATIONS_SHOWN } = await import("./Conversations");
 const { forgetAnswers } = await import("@/state/server-data/kept-answers");
+const { loadLocale, setLocale, t } = await import("@/lib/i18n");
 const { publishLiveFrame } = await import("@/lib/live-events");
 
 const now = Date.now();
@@ -86,6 +87,7 @@ beforeEach(() => {
   fixture.lines = { ...lines };
   fixture.fails = false;
   forgetAnswers();
+  setLocale("en");
   vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
     const path = new URL(String(input), "http://tako.test").href.replace("http://tako.test", "");
     const threadId = /^\/api\/threads\/([^/]+)\/messages/.exec(path)?.[1];
@@ -206,6 +208,39 @@ describe("a bot's conversations in its panel", () => {
     await settle();
     expect(row("launch").textContent).toContain("Translated the second post");
     expect(fixture.asked).toEqual(["/api/threads/launch/messages?limit=8"]);
+  });
+
+  it("asks nothing for each step of a bot at work, and shows its question when it waits and its last line when it is done", async () => {
+    const pricing = (minutesAgo: number, doing: Partial<Task>) => research({ tasks: [task("who", "Who am I?", 2), task("pricing", "Competitor pricing", minutesAgo, doing)] });
+    const working: Partial<Task> = { busy: true, activity: "working", turnStartedAt: now - 600_000 };
+    render(pricing(9, working));
+    await settle();
+    fixture.asked = [];
+    for (const minutesAgo of [8, 7, 6]) {
+      render(pricing(minutesAgo, working));
+      await settle();
+    }
+    expect(fixture.asked).toEqual([]);
+    fixture.lines.pricing = "Which currency should I use?";
+    render(pricing(5, { ...working, activity: "waiting-on-you" }));
+    await settle();
+    expect(row("pricing").textContent).toContain("Which currency should I use?");
+    fixture.lines.pricing = "The cheapest is twelve euros";
+    render(pricing(4, {}));
+    await settle();
+    expect(row("pricing").textContent).toContain("The cheapest is twelve euros");
+    expect(fixture.asked).toHaveLength(2);
+  });
+
+  it("says the last line in the language the person switched to", async () => {
+    vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ messages: [{ id: "photo", role: "bot", kind: "text", text: "", attachments: [{ kind: "image", mime: "image/png", name: "chart.png" }], at: now }], activeLeafId: null }), { status: 200, headers: { "content-type": "application/json" } }));
+    render(research());
+    await settle();
+    expect(row("launch").textContent).toContain(t("sidebar.preview.sent.image.one"));
+    await loadLocale("de");
+    render(research());
+    await settle();
+    expect(row("launch").textContent).toContain(t("sidebar.preview.sent.image.one"));
   });
 
   it("follows a conversation that was taken back to an earlier message", async () => {

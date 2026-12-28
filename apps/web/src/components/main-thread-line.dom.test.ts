@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
-import type { Bot } from "@/state/store";
+import { initialState, reducer, type Action, type AppState, type Bot, type Message } from "@/state/store";
 import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { useMainThreadLine } from "./main-thread-line";
 
@@ -54,4 +54,34 @@ it("shows the main chat's last line at once the second time, and asks again only
   await settle();
   expect(host.textContent).toBe("Two things were added.");
   expect(asked).toHaveLength(2);
+});
+
+it("asks once when a turn starts and once when it ends, however often its answer grows", async () => {
+  let state: AppState = { ...initialState, hydrated: true, bots: [awayFromMain(1)] };
+  const after = async (...actions: Action[]) => {
+    for (const action of actions) state = reducer(state, action);
+    show(state.bots[0]!);
+    await settle();
+  };
+  const working = (busy: boolean): Action => ({
+    type: "botPatched",
+    bot: { ...awayFromMain(1), tasks: awayFromMain(1).tasks!.map((task) => (task.threadId === "main" ? { ...task, busy, ...(busy ? { activity: "working", turnStartedAt: 5 } : {}) } : task)) },
+  } as Action);
+  const answer = (text: string, extra: Partial<Message> = {}): Message => ({ id: "m2", role: "bot", kind: "text", text, at: 6, turnId: "turn", ...extra });
+  await after();
+  expect(asked).toHaveLength(1);
+
+  line = "One";
+  await after(working(true));
+  await after({ type: "messageAdded", threadId: "main", message: answer(line) });
+  for (let grown = 0; grown < 20; grown++) {
+    line += " more";
+    await after({ type: "messagePatched", threadId: "main", message: answer(line) });
+  }
+  expect(asked).toHaveLength(2);
+
+  line = "All twenty are in.";
+  await after({ type: "messagePatched", threadId: "main", message: answer(line, { turnTerminal: true, turnCompletedAt: 9 }) }, working(false));
+  expect(host.textContent).toBe("All twenty are in.");
+  expect(asked).toHaveLength(3);
 });

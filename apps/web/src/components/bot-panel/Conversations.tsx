@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 import { llmThreadTitlesEnabled } from "@/lib/feature-flags";
 import { activeLocale, t } from "@/lib/i18n";
 import { usePhoneLayout } from "@/lib/use-media-query";
-import { useLastMessages } from "@/state/server-data/last-messages";
+import { useLastLine } from "@/state/server-data/last-line";
 import { currentTaskBot, openBotThread, useStore, visibleMessages, type Bot, type Task } from "@/state/store";
 import { lastLine } from "../sidebar-preview";
 import { isArchived, orderedThreadList, SidebarThreadRow, stampClock, threadRecency, threadRowActions, useRelativeNow } from "../SidebarThreadRow";
@@ -24,9 +24,8 @@ type RowProps = Omit<ComponentProps<typeof SidebarThreadRow>, "panel" | "preview
 function ConversationRow({ bot, task, now, onlyIfLineSays, ...actions }: { bot: Bot; task: PanelThread; now: number; onlyIfLineSays?: string } & RowProps) {
   const { instances } = useStore().state;
   const isOpen = task.threadId === bot.threadId;
-  const fetched = useLastMessages(isOpen ? null : { threadId: task.threadId, changedAt: threadRecency(task) });
-  const messages = isOpen ? visibleMessages(bot) : fetched;
-  const preview = messages ? lastLine(currentTaskBot(bot, task.threadId), messages, instances) : ROOM_FOR_THE_LINE;
+  const lineElsewhere = useLastLine(bot, isOpen ? null : task.threadId, instances);
+  const preview = isOpen ? lastLine(currentTaskBot(bot), visibleMessages(bot), instances) : lineElsewhere ?? ROOM_FOR_THE_LINE;
   if (onlyIfLineSays && !preview.toLowerCase().includes(onlyIfLineSays.toLowerCase())) return null;
   return (
     <div role="listitem" data-conversation={task.threadId}>
