@@ -99,7 +99,7 @@ const Hosts = memo<InLanguage>(function Hosts() {
   return <><FailedAnswerToast /><ConnectAppsHost /><PlaceSetupHost /><ComputerLingerHost /></>;
 });
 
-const Dialogs = memo(function Dialogs({ onPaletteOpen }: InLanguage & { onPaletteOpen: (open: boolean) => void }) {
+const DialogsAboveModals = memo(function DialogsAboveModals({ onPaletteOpen }: InLanguage & { onPaletteOpen: (open: boolean) => void }) {
   return <><CreateBotDialog /><NewDeviceThreadDialog /><CommandPalette onOpenChange={onPaletteOpen} /><TitleTooltips /></>;
 });
 
@@ -120,19 +120,17 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   const unreadCount = state.bots.filter((bot) => !bot.hidden && botShowsUnread(bot)).length;
   useEffect(() => {
     if (!window.takoDesktop?.environments) return;
-    const open = () => dispatch({ type: "toggleAppSettings", open: true, section: "desktopWorkspaces" });
-    // connect a server (the switcher, the rail's ＋): the guided setup at its ways to connect, never Settings; sharing this computer
-    // with one still lands on its Settings page
-    const connect = (computerId?: string | null) => (computerId ? open() : openPlaceSetup("server"));
+    const openSharingSettings = () => dispatch({ type: "toggleAppSettings", open: true, section: "desktopWorkspaces" });
+    const shareComputerOrConnectServer = (computerId?: string | null) => (computerId ? openSharingSettings() : openPlaceSetup("server"));
     const url = new URL(window.location.href);
     const requestedSettings = url.searchParams.get("desktop-settings");
     if (requestedSettings === "workspaces") {
       url.searchParams.delete("desktop-settings");
       window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
-      if (url.searchParams.has("share-computer")) open();
+      if (url.searchParams.has("share-computer")) openSharingSettings();
       else openPlaceSetup();
     }
-    return window.takoDesktop.environments.onOpenSettings?.(connect);
+    return window.takoDesktop.environments.onOpenSettings?.(shareComputerOrConnectServer);
   }, [dispatch]);
   useEffect(() => {
     const rest = takePhonePairingRequest(window.location.href);
@@ -140,7 +138,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
     window.history.replaceState(null, "", rest);
     if (phoneAppEnabled()) dispatch(phonePairingSettingsAction());
   }, [dispatch]);
-  useEffect(() => { // every way into the old Plugins screen opens Connect Apps
+  useEffect(() => {
     if (!state.pluginsOpen) return;
     openConnectApps(connectAppsPageFor(state.pluginsSurface));
     dispatch({ type: "togglePlugins", open: false });
@@ -182,8 +180,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
     state.instances.length > 0 &&
     !state.instances.some((i) => i.snapshot.state === "available");
   const welcomeIncoming = useWelcomeIncoming(viewer);
-  // a device past its welcome sees its app after a moment, waking, rather than the cover until every bot answers
-  const [returning] = useState(welcomeSettledHere);
+  const [isPastWelcome] = useState(welcomeSettledHere);
   const coverGraceOver = useElapsed(BOOT_COVER_GRACE_MS);
   const behindWelcome = useBehindWelcome();
 
@@ -304,7 +301,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
       <AnimatePresence>{macPrompt && macFrom && !noEngines && <MacEmptyMain key="mac-empty-main" from={macFrom} onClose={dismissMacPrompt} />}</AnimatePresence>
       </div>
       <AnimatePresence>{state.appSettingsOpen && <Settings key="settings" locale={locale} />}</AnimatePresence>
-      <BootCover busy={loading.busy && !bot && !noEngines && !(returning && coverGraceOver)} hold={welcomeIncoming} say={wakingLine && t(wakingLine)} />
+      <BootCover busy={loading.busy && !bot && !noEngines && !(isPastWelcome && coverGraceOver)} hold={welcomeIncoming} say={wakingLine && t(wakingLine)} />
       <Hosts locale={locale} />
       <AnimatePresence>
         {state.shortcutsOpen && (
@@ -315,8 +312,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
           />
         )}
       </AnimatePresence>
-      {/* After the modals: same z-50 tier, so DOM order keeps the palette on top. */}
-      <Dialogs locale={locale} onPaletteOpen={setPaletteOpen} />
+      <DialogsAboveModals locale={locale} onPaletteOpen={setPaletteOpen} />
       {/* Blink resolves -webkit-app-region in DOM order, so this no-drag twin after the headers cuts the drawer button back out. */}
       <span
         aria-hidden
@@ -331,8 +327,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   );
 }
 
-/** `children` sit inside the store beside the shell: a verification page's own probes (scripts/testing). */
-function Application({ children }: { children?: ReactNode }) {
+function Application({ probes }: { probes?: ReactNode }) {
   const viewer = useWelcomeViewer();
   return (
     <DesktopCapabilitiesProvider>
@@ -346,14 +341,14 @@ function Application({ children }: { children?: ReactNode }) {
         <IslandIntroHost />
         <LiveCallHost />
         <AmbientPublisher />
-        {children}
+        {probes}
       </StoreProvider>
     </DesktopCapabilitiesProvider>
   );
 }
 
-export default function App({ children }: { children?: ReactNode } = {}) {
+export default function App({ children: probes }: { children?: ReactNode } = {}) {
   const ended = useSessionEnded();
   if (ended) return <PairPage initialCode={null} reason={SESSION_ENDED_REASON} />;
-  return <WorkspaceBackupRecovery><Application>{children}</Application></WorkspaceBackupRecovery>;
+  return <WorkspaceBackupRecovery><Application probes={probes} /></WorkspaceBackupRecovery>;
 }
