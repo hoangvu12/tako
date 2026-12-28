@@ -2,9 +2,10 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { grokImportPreview, grokOpening, teamImportPreview, withRoutineTime, type PendingTeamImport } from "@/lib/team-import";
 import { addTemplate } from "@/lib/template-add";
-import { isGrokAddress, type GrokImportReply, type GrokMarketplaceErrorCode } from "../../../../packages/shared/grok-marketplace";
+import { isGrokAddress, type GrokMarketplaceErrorCode } from "../../../../packages/shared/grok-marketplace";
 import type { LocaleKey } from "@/locales";
-import { api, ApiError, useStore, type Bot } from "@/state/store";
+import { addProjectTeam, loadGithubTemplate, loadGrokTemplate, useMatchingCommunityBots, useScoutedFolder } from "@/state/server-data/team-library";
+import { ApiError, useStore } from "@/state/store";
 import { ArrowLeft, Compass, ExternalLink, FolderOpen, Link, Loader2, Search, UploadCloud, X } from "../icons";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -42,26 +43,6 @@ function linkError(cause: unknown): string {
 }
 const TABS = [["explore", "templates.explore"], ["import", "templates.import"], ["scout", "templates.fromFolder"]] as const;
 type TeamTab = (typeof TABS)[number][0];
-
-interface ScoutResult {
-  profile: { name: string; summary: string; stacks: string[] };
-  suggestion: {
-    manifest: {
-      team: { members: Array<{ key: string; name: string; title: string; description: string; appearance: { color: string } }> };
-    };
-    reasons: Record<string, string>;
-  };
-}
-
-interface DirectoryCandidate {
-  slug: string;
-  name: string;
-  category: string;
-  integrations: string[];
-  prompt: string;
-  detailUrl: string;
-  matched: string[];
-}
 
 const DIRECTORY_COLORS = ["cyan", "red", "purple", "green", "orange"] as const;
 
@@ -102,10 +83,13 @@ export function TeamLibraryPanel({
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
   const [scoutFolder, setScoutFolder] = useState("");
-  const [scouting, setScouting] = useState(false);
-  const [scouted, setScouted] = useState<ScoutResult | null>(null);
-  const [scoutedFolder, setScoutedFolder] = useState("");
-  const [directory, setDirectory] = useState<DirectoryCandidate[] | null>(null);
+  const [scoutedFolder, setScoutedFolder] = useState<string | null>(null);
+  const project = useScoutedFolder(scoutedFolder);
+  const { value: scouted } = project;
+  const communityBots = useMatchingCommunityBots(scouted ? scoutedFolder : null);
+  const { value: directory } = communityBots;
+  const folderError = error || (project.whyFailed && friendlyError(project.whyFailed));
+  const scouting = scoutedFolder !== null && !project.isNewest && !project.failed;
   const [pickedDirectory, setPickedDirectory] = useState<Set<string>>(new Set());
   const [creating, setCreating] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -118,7 +102,6 @@ export function TeamLibraryPanel({
     leaveTimer.current = window.setTimeout(() => closeRef.current(), LEAVE_MS);
   }, []);
   useEffect(() => () => { if (leaveTimer.current !== null) window.clearTimeout(leaveTimer.current); }, []);
-  const scoutRequest = useRef(0);
 
   const currentBotCount = state.bots.filter((bot) => !bot.hidden).length;
   const takenNames = new Set(state.bots.map((bot) => bot.name.trim().toLowerCase()));
@@ -186,15 +169,11 @@ export function TeamLibraryPanel({
     setError("");
     try {
       if (isGrokAddress(requestedUrl)) {
-        const loaded = (await api("/api/team-library/grok", { method: "POST", body: JSON.stringify({ url: requestedUrl.trim() }) })) as GrokImportReply;
+        const loaded = await loadGrokTemplate(requestedUrl.trim());
         previewManifest(grokImportPreview(loaded.document, loaded.grok));
         return;
       }
-      const manifest = await api("/api/team-library/github", {
-        method: "POST",
-        body: JSON.stringify({ url: requestedUrl.trim() }),
-      });
-      previewManifest(teamImportPreview(manifest));
+      previewManifest(teamImportPreview(await loadGithubTemplate(requestedUrl.trim())));
     } catch (cause) {
       setError(linkError(cause));
     } finally {
@@ -231,44 +210,23 @@ export function TeamLibraryPanel({
 
   const scoutTarget = scoutFolder.trim();
 
-  const runScout = async (folder: string) => {
-    const request = ++scoutRequest.current;
-    setScouting(true);
+  const runScout = (folder: string) => {
     setError("");
-    setScouted(null);
-    setDirectory(null);
     setPickedDirectory(new Set());
-    try {
-      // SAFETY: this endpoint is owned by the app and returns ScoutResult.
-      const result = (await api(`/api/teams/scout?cwd=${encodeURIComponent(folder)}`)) as ScoutResult;
-      if (request !== scoutRequest.current) return;
-      setScouted(result);
-      setScoutedFolder(folder);
-      void api(`/api/teams/scout/directory?cwd=${encodeURIComponent(folder)}`)
-        // SAFETY: this endpoint is owned by the app and returns candidates.
-        .then((extra) => {
-          if (request === scoutRequest.current) setDirectory((extra as { directory: DirectoryCandidate[] }).directory);
-        })
-        .catch(() => {
-          if (request === scoutRequest.current) setDirectory([]);
-        });
-    } catch (cause) {
-      if (request !== scoutRequest.current) return;
-      setError(friendlyError(cause));
-    } finally {
-      if (request === scoutRequest.current) setScouting(false);
-    }
+    if (folder !== scoutedFolder) return setScoutedFolder(folder);
+    void project.askAgain();
+    if (scouted) void communityBots.askAgain();
   };
 
   const pickScoutFolder = async () => {
     const chosen = await window.takoDesktop?.pickFolder?.(scoutTarget || undefined);
     if (!chosen) return;
     setScoutFolder(chosen);
-    await runScout(chosen);
+    runScout(chosen);
   };
 
   const createProject = async () => {
-    if (!scouted || creating) return;
+    if (!scouted || scoutedFolder === null || creating) return;
     setCreating(true);
     setError("");
     try {
@@ -290,11 +248,7 @@ export function TeamLibraryPanel({
           members: [...scouted.suggestion.manifest.team.members, ...extras],
         },
       };
-      // SAFETY: this endpoint is owned by the app and returns imported bots.
-      const response = (await api(
-        `/api/teams/import?mode=project&cwd=${encodeURIComponent(scoutedFolder)}`,
-        { method: "POST", body: JSON.stringify(manifest) },
-      )) as { bots: Bot[] };
+      const response = await addProjectTeam(scoutedFolder, manifest);
       for (const bot of response.bots) dispatch({ type: "botAdded", bot });
       const first = response.bots[0];
       if (first) dispatch({ type: "select", id: first.id });
@@ -543,7 +497,7 @@ export function TeamLibraryPanel({
                     <input
                       value={scoutFolder}
                       onChange={(event) => setScoutFolder(event.target.value)}
-                      onKeyDown={(event) => event.key === "Enter" && scoutTarget && void runScout(scoutTarget)}
+                      onKeyDown={(event) => event.key === "Enter" && scoutTarget && runScout(scoutTarget)}
                       placeholder="/path/to/your/project"
                       aria-label={t("templates.projectFolder")}
                       className="min-w-0 flex-1 rounded-xl bg-raised/80 px-3 py-2.5 text-[13px] text-ink placeholder:text-ink-secondary focus:outline-none"
@@ -559,7 +513,7 @@ export function TeamLibraryPanel({
                       </button>
                     )}
                     <button
-                      onClick={() => void runScout(scoutTarget)}
+                      onClick={() => runScout(scoutTarget)}
                       disabled={!scoutTarget || scouting}
                       className="flex items-center justify-center gap-1.5 rounded-full bg-ink px-4 py-2.5 text-[13px] font-medium text-app hover:bg-ink/85 disabled:opacity-40"
                     >
@@ -664,7 +618,7 @@ export function TeamLibraryPanel({
                       </p>
                     </div>
                   )}
-                  {error && <div role="alert" className="mt-4 text-[13px] text-danger">{error}</div>}
+                  {folderError && <div role="alert" className="mt-4 text-[13px] text-danger">{folderError}</div>}
                 </div>
               )}
             </div>

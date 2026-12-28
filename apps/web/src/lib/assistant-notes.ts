@@ -4,7 +4,8 @@
 import { useSyncExternalStore } from "react";
 import { activeLocale, t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
-import { api, type Action, type Bot, type ConfigStatus } from "@/state/store";
+import { addNotesToMemory, addPausedRoutine, addSwitchedOffSkill, notesInDownloadsNow, routinesNow, skillsNow, toolServersNow, writeAboutMe } from "@/state/server-data/notes-import";
+import type { Action, Bot } from "@/state/store";
 import {
   aboutMeWithNotes, isNotesPrompt, notesAboutFile, notesAboutText, NOTES_MAX_CHARS, looksLikeNotes, notesMemoryFile, notesMemoryText, notesThreadsFile, notesThreadsText, NOTES_PROMPT, parseNotes, type AssistantNotes,
 } from "../../../../packages/shared/assistant-notes";
@@ -159,9 +160,7 @@ export async function bringOfferedNotesIn(context: NotesContext): Promise<NotesO
 export async function takeNotesFromDownloads(context: NotesContext, now = Date.now()): Promise<NotesOutcome | null> {
   const watch = notesWatch();
   if (!watch || now > watch.until) return null;
-  const answer = await api<{ files?: NotesFile[] }>(
-    `/api/setup-import/notes?since=${watch.lookedBack ? Math.floor(watch.since) : 1}`, { timeoutMs: 10_000 },
-  ).catch(() => null);
+  const answer = await notesInDownloadsNow(watch.lookedBack ? Math.floor(watch.since) : 1).catch(() => null);
   if (!answer) return null;
   const unseen = (answer.files ?? []).filter((file) => !watch.taken.includes(fileKey(file)));
   if (!watch.lookedBack) {
@@ -238,8 +237,8 @@ export interface NotesOutcome {
   skills?: number;
 }
 
-async function writeAboutMe(text: string, context: Pick<NotesContext, "dispatch">): Promise<string> {
-  const { profile } = await api<ConfigStatus>("/api/config", { method: "PUT", body: JSON.stringify({ profile: { aboutMe: text } }), timeoutMs: 10_000 });
+async function changeAboutMe(text: string, context: Pick<NotesContext, "dispatch">): Promise<string> {
+  const { profile } = await writeAboutMe(text);
   const saved = profile?.aboutMe ?? text;
   context.dispatch({ type: "profileSaved", profile: { aboutMe: saved } });
   return saved;
@@ -257,7 +256,7 @@ export function aboutMeSaver(context: Pick<NotesContext, "aboutMe" | "dispatch">
       const { keep, later } = distillLines(facts, { cap: room, seen: aboutLines(current) });
       const about = aboutMeWithNotes(current, { from: { name: from, key: "" }, aboutMe: keep, instructions: "" });
       if (!about) return { noRoomFor: later };
-      if (about.added) current = await writeAboutMe(about.text, context);
+      if (about.added) current = await changeAboutMe(about.text, context);
       room -= about.added;
       return { noRoomFor: [...about.leftOut, ...later] };
     });
@@ -269,15 +268,14 @@ export function aboutMeSaver(context: Pick<NotesContext, "aboutMe" | "dispatch">
 async function saveAboutMe(notes: AssistantNotes, context: NotesContext): Promise<{ added: number; text: string; leftOut: string[] }> {
   const about = aboutMeWithNotes(context.aboutMe, notes);
   if (!about?.added) return { added: 0, text: context.aboutMe, leftOut: about?.leftOut ?? [] };
-  return { added: about.added, text: await writeAboutMe(about.text, context), leftOut: about.leftOut };
+  return { added: about.added, text: await changeAboutMe(about.text, context), leftOut: about.leftOut };
 }
 
 const headingsAndFacts = (text: string | null) => (text ?? "").split("\n").filter((line) => line.startsWith("#") || line.startsWith("- ")).join("\n");
 
 async function addNotes(botId: string, path: string, text: string): Promise<number> {
   if (!text.trim()) return 0;
-  const answer = await api<{ added: number }>(`/api/bots/${encodeURIComponent(botId)}/library/notes`, { method: "POST", body: JSON.stringify({ path, text }) });
-  return answer.added;
+  return (await addNotesToMemory(botId, path, text)).added;
 }
 
 async function keepAboutOverflowInFirstBot(notes: AssistantNotes, facts: readonly string[], botId: string | null): Promise<number> {
@@ -297,7 +295,7 @@ async function saveRoutines(notes: AssistantNotes, botId: string | null): Promis
   if (!botId || !notes.recurring.length) return { made: 0, kept: notes.recurring };
   const { notesRoutineSchedule } = await import("../../../../packages/shared/grok-import");
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const there = await api<{ routines?: Array<{ botId?: string; name?: string; prompt?: string }> }>("/api/routines").then((answer) => answer.routines ?? [], () => []);
+  const there = await routinesNow();
   const same = (a = "", b = "") => a.trim().toLowerCase() === b.trim().toLowerCase();
   let made = 0;
   const kept: AssistantNotes["recurring"] = [];
@@ -307,7 +305,7 @@ async function saveRoutines(notes: AssistantNotes, botId: string | null): Promis
     const name = (task.name || task.instruction.split(/\s+/).slice(0, 6).join(" ")).slice(0, 80);
     if (there.some((one) => one.botId === botId && same(one.name, name) && same(one.prompt, task.instruction))) { made += 1; continue; }
     try {
-      await api("/api/routines", { method: "POST", body: JSON.stringify({ botId, name, prompt: task.instruction, schedule, enabled: false }) });
+      await addPausedRoutine({ botId, name, prompt: task.instruction, schedule });
       made += 1;
     } catch { kept.push(task); }
   }
@@ -318,7 +316,7 @@ async function saveRoutines(notes: AssistantNotes, botId: string | null): Promis
 async function saveSkills(notes: AssistantNotes, botId: string | null): Promise<number> {
   if (!botId || !notes.skills.length) return 0;
   const { notesSkillTemplate } = await import("../../../../packages/shared/grok-import");
-  const there = await api<{ skills?: Array<{ name: string }> }>(`/api/bots/${encodeURIComponent(botId)}/skills`).then((answer) => answer.skills ?? [], () => []);
+  const there = await skillsNow(botId);
   const taken = new Set(there.map((skill) => skill.name));
   let added = 0;
   for (const skill of notes.skills) {
@@ -327,9 +325,7 @@ async function saveSkills(notes: AssistantNotes, botId: string | null): Promise<
     const entry = base && !taken.has(base) ? notesSkillTemplate(skill, taken) : null;
     if (!entry) continue;
     try {
-      await api(`/api/bots/${encodeURIComponent(botId)}/skill-template`, { method: "POST", body: JSON.stringify({
-        name: entry.name, description: entry.description, text: entry.instructions, source: `notes from ${notes.from.name}`, enabled: false,
-      }) });
+      await addSwitchedOffSkill(botId, { name: entry.name, description: entry.description, text: entry.instructions, source: `notes from ${notes.from.name}` });
       added += 1;
     } catch {}
   }
@@ -426,7 +422,7 @@ async function bringNotesIn(parsed: AssistantNotes, context: NotesContext, optio
   try { outcome.threads = await saveThreads({ ...notes, recurring: general }, context.firstBotId); } catch { outcome.lost!.push("memory"); }
   if (notes.bots.length) {
     const [{ runBotMove }, { previewGrokMove }] = await Promise.all([import("./bot-move"), import("./grok-move")]);
-    const servers = await api<{ servers?: Array<{ name: string }> }>("/api/mcp/servers").then((answer) => answer.servers ?? [], () => []);
+    const servers = await toolServersNow();
     const preview = previewGrokMove(notes.bots, {
       bots: context.bots, servers: new Set(servers.map((server) => server.name)), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, from: notes.from,
     });
