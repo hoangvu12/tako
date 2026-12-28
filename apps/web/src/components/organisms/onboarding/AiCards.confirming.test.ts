@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
 import type { InstanceInfo } from "@/state/store";
-import type { ConnectState } from "./connect-flow";
+import type { ConnectState } from "./connect-stages";
 
 const f = vi.hoisted(() => ({ instances: [] as InstanceInfo[], state: { stage: "idle" } as ConnectState, cancel: vi.fn() }));
 vi.mock("@/state/store", () => ({ api: async () => ({ instances: f.instances }), useStore: () => ({ state: { instances: f.instances }, dispatch: vi.fn() }) }));

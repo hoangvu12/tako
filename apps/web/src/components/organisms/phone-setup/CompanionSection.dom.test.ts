@@ -7,7 +7,7 @@ import { setLocale } from "@/lib/i18n";
 import { CompanionSection } from "./CompanionSection";
 import { SubPageContext } from "@/components/molecules/sub-page";
 import { PHONE_ADVANCED_PAGE } from "@/components/organisms/settings/settings-page-ids";
-import type { CompanionState } from "./PhoneSetupFlow";
+import type { CompanionState } from "./companion-types";
 
 const linked = (id: string, name: string) => ({ id, name, platform: "android", createdAt: 1, lastSeenAt: Date.now(), expiresAt: Date.now() + 86_400_000, push: null });
 const pairedHere = (id: string, name: string, more: object = {}) => ({ id, name, createdAt: 1, lastSeenAt: Date.now(), cloudDesktopAccess: true, browserControlAccess: false, ...more });

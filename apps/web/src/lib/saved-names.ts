@@ -92,6 +92,7 @@ export const SAVED_NAMES = {
   "tako.notesWaiting": { own: "since when notes from another AI are awaited" },
   "tako.notesWatch": { own: "how long Downloads is still checked for those notes" },
   "tako.appSignIn": { own: "an app sign-in under way, to go on after a reload" },
+  "tako.appsNotAllowed": { own: "apps a company did not allow at sign-in, to say so after a reload" },
   "tako-pending-workspace-restore": { own: "a backup restore under way" },
   "tako.screenReload": { own: "when a page last reloaded itself, against a loop" },
   "tako.staleChunkReloadAt": { own: "when the app last reloaded itself, against a loop" },

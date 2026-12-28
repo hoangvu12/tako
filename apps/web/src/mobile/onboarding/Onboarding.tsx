@@ -154,7 +154,7 @@ export function Onboarding({ initial = null, reason = null, startAtLink = false,
   const back = (to: Step = "welcome") => <BackButton onClick={() => go(to)} />;
   const close = startAtLink && onCancel ? <BackButton close onClick={leave} /> : null;
   const download = (
-    <p className="mt-5 text-[14px] leading-5 text-ink-secondary">
+    <p className="mt-5 text-body text-ink-secondary">
       {t("mobile.entry.noApp")}{" "}
       <TextButton look="accent" className="-ms-1.5" onClick={() => void platform.openExternal(RELEASES_PAGE)}>{t("mobile.entry.download")}</TextButton>
     </p>
@@ -200,7 +200,7 @@ export function Onboarding({ initial = null, reason = null, startAtLink = false,
                 <h1 className={HEADLINE}>{t("mobile.onboarding.pasteTitle")}</h1>
                 <p className={LINE}>{t("mobile.onboarding.pasteBody")}</p>
                 <div className="mt-7 w-full text-left in-data-[keyboard=open]:mt-4">
-                  <label htmlFor={fieldId} className="mb-1.5 block px-2.5 text-[15px] font-medium text-ink">{t("mobile.onboarding.pasteLabel")}</label>
+                  <label htmlFor={fieldId} className="mb-1.5 block px-2.5 text-lead font-medium text-ink">{t("mobile.onboarding.pasteLabel")}</label>
                   <div className="flex w-full items-center gap-2">
                     <TextField id={fieldId} autoFocus value={value} disabled={busy} onValueChange={(next) => { setValue(next); setFailure(null); }}
                       inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="tako://pair?..." wrong={Boolean(failure)}

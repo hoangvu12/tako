@@ -17,7 +17,7 @@ export function readConnectedCache(storage: Pick<SavedStorage, "getItem"> | null
 }
 
 export function writeConnectedCache(ids: ReadonlySet<AiTileId>, storage: Pick<SavedStorage, "setItem"> | null | undefined = savedHereIfAllowed()): void {
-  try { storage?.setItem(KEY, JSON.stringify([...ids].sort())); } catch { /* private mode or full: the next open reads live */ }
+  try { storage?.setItem(KEY, JSON.stringify([...ids].sort())); } catch {}
 }
 
 export function tilePending(tile: Tile): boolean {

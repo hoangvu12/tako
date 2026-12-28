@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-// The notch and dock step: the real island is on while it shows, the choice is saved, and leaving without one puts it back.
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";

@@ -58,6 +58,10 @@ A new part, look or size goes on that page.
 
 On a touch screen each one can be pressed in an area of at least 44 px. Two areas may meet but never overlap: icon buttons under each other stand `touch:gap-4` apart in size `row`.
 
+## Copying
+
+In `molecules/`: `CopyButton` is a `Button` that copies its `text`, and `CopyIconButton` the same as an `IconButton`. Each says for a moment that it did, in the same width, or that it could not.
+
 ## Menus, cards and messages
 
 In `molecules/`. Each opens above everything else on the page, stays inside the window, closes on Escape and gives the focus back.

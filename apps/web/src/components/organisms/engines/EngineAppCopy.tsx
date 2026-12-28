@@ -14,7 +14,7 @@ export function AppCopyNotice({ instance, className }: { instance: InstanceInfo;
   if (!useAppCopySwitch(instance.instanceId)) return null;
   return (
     <div data-app-copy-notice className={cn("flex items-start gap-2", className)}>
-      <p role="status" className="min-w-0 flex-1 text-[12px] leading-relaxed text-ink-secondary">
+      <p role="status" className="min-w-0 flex-1 text-small leading-relaxed text-ink-secondary">
         {t("engineSetup.usingAppCopy", { name: instance.displayName })}
       </p>
       <IconButton square size="tight"

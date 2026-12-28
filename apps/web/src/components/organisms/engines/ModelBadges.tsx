@@ -2,7 +2,7 @@ import { capabilityBadges, contextLabel, priceLabel, type SearchModel } from "..
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 
-const CHIP = "shrink-0 rounded-[5px] bg-ink/[0.06] px-1.5 text-[11px] leading-4 text-ink-secondary";
+const CHIP = "shrink-0 rounded-square bg-ink/[0.06] px-1.5 text-note text-ink-secondary";
 
 export function ModelBadges({ model, className }: { model: SearchModel; className?: string }) {
   const context = contextLabel(model.context);

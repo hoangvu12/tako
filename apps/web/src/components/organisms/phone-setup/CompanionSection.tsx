@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
-import {
-  PhoneSetupFlowView,
-  type CompanionState,
-  usePhoneSetupController,
-} from "./PhoneSetupFlow";
+import type { CompanionState } from "./companion-types";
+import { PhoneSetupFlowView } from "./PhoneSetupFlow";
+import { usePhoneSetupController } from "./use-phone-setup";
 import { ConnectionDetail } from "./ConnectionDetail";
 import { MobilePairingCard } from "./MobilePairingCard";
 import { Button } from "@/components/atoms/Button";
@@ -79,7 +77,7 @@ export function CompanionSection() {
   const problem = c.error ?? state.error;
 
   const pairing = (
-    <div ref={pairingFlow} tabIndex={-1} data-phone-pairing="computer" className="scroll-mt-4 rounded-[14px] focus:outline-none">
+    <div ref={pairingFlow} tabIndex={-1} data-phone-pairing="computer" className="scroll-mt-4 rounded-window focus:outline-none">
       <Rows><PhoneSetupFlowView controller={c} /></Rows>
     </div>
   );
@@ -122,7 +120,7 @@ export function CompanionSection() {
       {phones}
       {c.phase !== "intro" && pairing}
 
-      {c.phase === "intro" && c.error && <p role="alert" className="m-0 px-3.5 max-sm:px-4 text-[13px] leading-[18px] text-danger">{c.error}</p>}
+      {c.phase === "intro" && c.error && <p role="alert" className="m-0 px-3.5 max-sm:px-4 text-label text-danger">{c.error}</p>}
       {advancedRow}
     </>
   );

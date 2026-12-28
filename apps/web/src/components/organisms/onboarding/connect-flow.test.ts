@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { CONNECT_TIMEOUTS, ConnectFlow, INSTALL_POLL_MS, LOST_AFTER, POLL_MS, connectsInApp, loopbackOf, type ConnectDeps, type ConnectInstance, type ConnectState } from "./connect-flow";
+import { ConnectFlow } from "./connect-flow";
+import { CONNECT_TIMEOUTS, INSTALL_POLL_MS, LOST_AFTER, POLL_MS, connectsInApp, type ConnectDeps, type ConnectInstance, type ConnectState } from "./connect-stages";
+import { loopbackOf } from "./sign-in-links";
 
 type Route = (init?: { method?: string; body?: string; signal?: AbortSignal }) => unknown;
 

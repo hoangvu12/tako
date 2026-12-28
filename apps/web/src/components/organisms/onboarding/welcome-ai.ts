@@ -8,12 +8,9 @@ type Answer = { ok?: boolean | null; error?: string } | undefined;
 type Known = { state: AiTestState; error?: string };
 
 const keyOf = (instance: InstanceInfo) => `${instance.instanceId}\n${aiSignInKey(instance.snapshot)}`;
-/** As the new-bot default sees it: an AI that offers no model yet (OpenCode still listing them) can't run a bot. */
 const runs = (instance: InstanceInfo) =>
   engineReady(instance) && Boolean(instance.models.default.trim() || instance.models.options.some((option) => option.id.trim()));
 
-/** How long the first run waits on an AI's test message before it shows the cards instead: past the server's own 90 s
- * check, so a slow cold start (Claude Code on Windows) is answered by the server, never cut off here. */
 export const WELCOME_CHECK_MS = 100_000;
 
 export function checkFailed(error: unknown): Known {

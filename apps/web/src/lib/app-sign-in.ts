@@ -8,6 +8,7 @@ import { homeIsOffline, useAppAccountSaves, useConnectedApps } from "@/state/ser
 import { opensPagesExternally } from "@/lib/connector-oauth";
 import { t } from "@/lib/i18n";
 import { mcpSignInLink } from "@/lib/mcp-sign-in";
+import { pageServer } from "@/lib/page-server";
 import { friendlyError } from "@/lib/plain-error";
 import type { AppSignIn, ConnectedAccount } from "../../../../packages/shared/connected-apps";
 import { savedInWindow } from "@/lib/saved";
@@ -17,6 +18,7 @@ export const SIGN_IN_MS = 15 * 60_000;
 const CHECK_MS = 2_500;
 const RETURN_GRACE_MS = 4_000;
 const KEPT = "tako.appSignIn";
+const NOT_ALLOWED = "tako.appsNotAllowed";
 
 export interface AppSignInRequest {
   app: string;
@@ -41,11 +43,23 @@ interface Attempt extends SignInStart { since: number; device: string }
 
 let flow: AppSignInFlow | null = null;
 const NONE: readonly string[] = [];
-const notAllowedOn = new Map<string, readonly string[]>();
+const notAllowedOn = notAllowedBeforeReload();
 let attempt: Attempt | null = null;
 let popup: Window | null = null;
 let stopWaiting: (() => void) | null = null;
 const watchers = new Set<() => void>();
+
+function notAllowedBeforeReload(): Map<string, readonly string[]> {
+  try { return new Map(JSON.parse(savedInWindow().getItem(NOT_ALLOWED) ?? "[]") as [string, readonly string[]][]); } catch { return new Map(); }
+}
+
+const accountsOf = (device: string) => `${pageServer() ?? ""}|${device}`;
+const notAllowedBy = (device: string) => notAllowedOn.get(accountsOf(device)) ?? NONE;
+
+function keepNotAllowed(device: string, apps: readonly string[]): void {
+  notAllowedOn.set(accountsOf(device), apps);
+  try { savedInWindow().setItem(NOT_ALLOWED, JSON.stringify([...notAllowedOn])); } catch {}
+}
 
 const show = (next: AppSignInFlow | null) => {
   flow = next;
@@ -99,7 +113,7 @@ function take(answer: AppSignIn): void {
     if (flow) {
       const { device, request } = flow;
       const asked = [request.app, ...request.also ?? []];
-      notAllowedOn.set(device, [...(notAllowedOn.get(device) ?? NONE).filter((app) => !asked.includes(app)), ...answer.notAllowed]);
+      keepNotAllowed(device, [...notAllowedBy(device).filter((app) => !asked.includes(app)), ...answer.notAllowed]);
     }
     settle("connected", { account: answer.accounts[0] });
   } else if (answer.status === "failed") settle("failed", { problem: friendlyError(new Error(answer.message)) });
@@ -247,7 +261,7 @@ export function useAppSignIn(): AppSignInFlow | null {
 
 export function useNotAllowedApps(): readonly string[] {
   const device = useOtherDevice()?.id ?? THIS_DEVICE;
-  const now = () => notAllowedOn.get(device) ?? NONE;
+  const now = () => notAllowedBy(device);
   return useSyncExternalStore(subscribe, now, now);
 }
 

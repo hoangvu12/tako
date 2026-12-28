@@ -8,7 +8,7 @@ import { freeFallback } from "../../../../packages/shared/ai-ranking";
 import type { ModelsProblem } from "../../../../packages/shared/models-problem";
 import { engineReady } from "@/components/organisms/engines/EngineLibrary";
 import { aiTiles, type AiTileId } from "@/components/organisms/onboarding/funnel";
-import { connectsInApp } from "@/components/organisms/onboarding/connect-flow";
+import { connectsInApp } from "@/components/organisms/onboarding/connect-stages";
 import { displayModelLabel, shortModelLabel } from "./model-friendly";
 import { starKey } from "./starred-models";
 import { choiceIsSelected, modelChoices, type ModelChoice } from "./model-choices";

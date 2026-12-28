@@ -82,7 +82,7 @@ export function TokenCard({ app, tokens, replacing: startReplacing, preferToken 
     { key: "make", text: t(`tokenApps.how.${app}` as LocaleKey), done: filled },
     { key: "paste", text: t("tokenApps.line.paste"), done: false,
       action: (
-        <form data-token-form="" className="ca-guide-action" onSubmit={(event) => void submit(event)}>
+        <form data-token-form="" className="inline-flex flex-wrap items-center gap-2" onSubmit={(event) => void submit(event)}>
           {spec.fields.map((field) => {
             const label = t(FIELD_LABEL[field.key]);
             const common = {

@@ -13,14 +13,12 @@ import { friendlyError } from "@/lib/plain-error";
 import { useBringBackHidden } from "@/state/server-data/ai-apps";
 import { useStore, type InstanceInfo } from "@/state/store";
 import { AI_TILES, aiName, aiTiles, tileMatches, type AiTile, type AiTileId } from "./funnel";
-import { connectsInApp, type ConnectInstance } from "./connect-flow";
+import { connectsInApp, type ConnectInstance } from "./connect-stages";
 import { CONNECT_LEAVE_MS, Reveal, StageSwap } from "@/components/molecules/ConnectMotion";
 import { ConnectPanel, revealIfCovered, useConnectFlow, type ConnectFlowHandle } from "@/components/organisms/engines/SignInPill";
 import type { WelcomeAiNow } from "./welcome-ai";
 import { connectedCards, readConnectedCache, writeConnectedCache } from "./ai-connected-cache";
 import { disconnectedAi, useConnectedBefore } from "@/lib/ai-connected-before";
-
-const ready = (instance: InstanceInfo) => engineReady(instance);
 
 function TileMark({ tile, size }: { tile: { id: AiTileId }; size: number }) {
   switch (tile.id) {
@@ -42,7 +40,7 @@ function MissingCard({ tile, busy, onPick }: { tile: { id: AiTileId; label: stri
     <div role="listitem" className="flex">
       <Pressable data-funnel-ai={tile.id} data-missing="" busy={busy} onClick={onPick} className={cn(TILE, "data-busy:opacity-60")}>
         <span className="grid size-7 place-items-center"><TileMark tile={tile} size={26} /></span>
-        <span className="max-w-full truncate text-[13px] leading-[18px] text-ink">{label(tile)}</span>
+        <span className="max-w-full truncate text-label text-ink">{label(tile)}</span>
       </Pressable>
     </div>
   );
@@ -66,16 +64,15 @@ export function setupFor(instance: InstanceInfo) {
 }
 
 export const inAppConnect = (instance: InstanceInfo) => connectsInApp(instance as unknown as ConnectInstance);
-const inApp = inAppConnect;
-export const aiCardTiles = (instances: readonly InstanceInfo[]) => aiTiles(instances, ready, inApp);
+export const aiCardTiles = (instances: readonly InstanceInfo[]) => aiTiles(instances, engineReady, inAppConnect);
 
 export function AiConnect({ tile, flow }: { tile: AiTile<InstanceInfo>; flow: ConnectFlowHandle }) {
   const [trouble, setTrouble] = useState(false);
   const instance = tile.instance;
-  const inAppConnect = !trouble && tile.candidates.some(inApp);
+  const connectsHere = !trouble && tile.candidates.some(inAppConnect);
   return (
-    <StageSwap stage={inAppConnect ? "connect" : "setup"} className="w-full">
-      {inAppConnect
+    <StageSwap stage={connectsHere ? "connect" : "setup"} className="w-full">
+      {connectsHere
         ? <ConnectPanel flow={flow} name={aiName(instance)} driverKind={instance.driverKind} onTrouble={() => setTrouble(true)} />
         : <EngineSetupCard instance={instance} {...setupFor(instance)} className="w-full rounded-2xl border-0 bg-ink/[0.035] p-4 text-start" />}
     </StageSwap>
@@ -90,8 +87,8 @@ function AiCard({ tile, connected, arrived, picked, found = false, disconnected 
     const body = <>
         <span className="grid size-7 place-items-center"><TileMark tile={tile} size={26} /></span>
         <span className="flex max-w-full flex-col items-center">
-          <span className="max-w-full truncate text-[13px] leading-[18px] text-ink">{label(tile)}</span>
-          <span className={cn("flex items-center gap-1 text-[12px] leading-4 text-success", arrived && "connect-label-in")}>
+          <span className="max-w-full truncate text-label text-ink">{label(tile)}</span>
+          <span className={cn("flex items-center gap-1 text-small text-success", arrived && "connect-label-in")}>
             <Check size={12} strokeWidth={2.5} aria-hidden="true" className="shrink-0" />{t("funnel.ai.ready")}
           </span>
         </span>
@@ -110,8 +107,8 @@ function AiCard({ tile, connected, arrived, picked, found = false, disconnected 
         aria-label={disconnected ? t("model.picker.reconnectName", { name: label(tile) }) : undefined} className={cn(TILE, picked && "bg-ink/[0.08] ready:hover:bg-ink/[0.08]")}>
         <span className="grid size-7 place-items-center"><TileMark tile={tile} size={26} /></span>
         <span className="flex max-w-full flex-col items-center">
-          <span className="max-w-full truncate text-[13px] leading-[18px] text-ink">{label(tile)}</span>
-          {disconnected && <span className="flex max-w-full items-center gap-1.5 text-[12px] leading-4 text-ink-secondary">
+          <span className="max-w-full truncate text-label text-ink">{label(tile)}</span>
+          {disconnected && <span className="flex max-w-full items-center gap-1.5 text-small text-ink-secondary">
             <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-warning" />
             <span className="truncate">{t("model.picker.disconnectedStatus")}</span>
           </span>}
@@ -161,7 +158,7 @@ export function AiCards({ onMore, className, onConnected, onManage, leaveOut, fo
   const tiles = aiCardTiles(state.instances);
   const elsewhere = useOtherDevice() !== null;
   const [cached] = useState(() => (elsewhere ? new Set<AiTileId>() : readConnectedCache()));
-  const { shown, next } = connectedCards(tiles, (tile) => ready(tile.instance), cached);
+  const { shown, next } = connectedCards(tiles, (tile) => engineReady(tile.instance), cached);
   const nextKey = [...next].sort().join(",");
   useEffect(() => { if (!elsewhere) writeConnectedCache(new Set(nextKey ? nextKey.split(",") as AiTileId[] : [])); }, [nextKey, elsewhere]);
   useEffect(() => { void EngineSetupCard.preload().catch(() => {}); }, []);
@@ -178,8 +175,7 @@ export function AiCards({ onMore, className, onConnected, onManage, leaveOut, fo
     const tile = wanted ? tiles.find((one) => one.id === wanted) : undefined;
     if (!tile) return;
     setWanted(null);
-    if (!ready(tile.instance)) pick(tile);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (!engineReady(tile.instance)) pick(tile);
   }, [wanted, tiles.map((tile) => tile.id).join(",")]);
   const [restoreProblem, setRestoreProblem] = useState<string | null>(null);
   const restore = (id: AiTileId) => {
@@ -192,14 +188,14 @@ export function AiCards({ onMore, className, onConnected, onManage, leaveOut, fo
     flow.cancel();
     if (picked === tile.id) return setPicked(null);
     setPicked(tile.id);
-    if (tile.candidates.some(inApp)) flow.start({ tile: tile.id, candidates: tile.candidates.map((candidate) => candidate.instanceId) });
+    if (tile.candidates.some(inAppConnect)) flow.start({ tile: tile.id, candidates: tile.candidates.map((candidate) => candidate.instanceId) });
   };
   const chosen = tiles.find((tile) => tile.id === picked && !shown.has(tile.id));
   const connectPanel = useRef<HTMLDivElement>(null);
   useOpenedCard(connectPanel, chosen?.id);
-  useFocusOnConnect(tiles.filter((tile) => ready(tile.instance)).map((tile) => tile.id));
+  useFocusOnConnect(tiles.filter((tile) => engineReady(tile.instance)).map((tile) => tile.id));
   const told = useRef(false);
-  const pickedReady = Boolean(picked && tiles.some((tile) => tile.id === picked && ready(tile.instance)));
+  const pickedReady = Boolean(picked && tiles.some((tile) => tile.id === picked && engineReady(tile.instance)));
   const settled = flow.state.stage === "connected" || flow.state.stage === "idle" || flow.state.stage === "failed";
   useEffect(() => {
     if (told.current || !picked || !settled || !(pickedReady || flow.state.stage === "connected")) return;
@@ -219,7 +215,7 @@ export function AiCards({ onMore, className, onConnected, onManage, leaveOut, fo
             onManage={onManage && (() => onManage(tile.instance))} />
         ) : <MissingCard key={tile.id} tile={tile} busy={restoring === tile.id} onPick={() => restore(tile.id)} />)}
       </div>
-      {restoreProblem && <p role="alert" className="m-0 pt-3 text-center text-[13px] leading-[18px] text-danger">{restoreProblem}</p>}
+      {restoreProblem && <p role="alert" className="m-0 pt-3 text-center text-label text-danger">{restoreProblem}</p>}
       <Reveal className="pt-5">
         {chosen && (
           <StageSwap stage={chosen.id}>

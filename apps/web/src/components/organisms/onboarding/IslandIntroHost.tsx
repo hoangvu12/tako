@@ -7,7 +7,6 @@ const IslandIntro = lazyScreen("IslandIntro", async () => (await import("./Islan
 const OPEN = "tako:island-intro";
 let waiting: (() => void)[] = [];
 
-/** Plays the notch and dock step again over the app (Settings → Appearance); resolves once it closes. */
 export function openIslandIntro(): Promise<void> {
   return new Promise((resolve) => {
     waiting.push(resolve);
@@ -17,7 +16,6 @@ export function openIslandIntro(): Promise<void> {
 
 declare global {
   interface Window {
-    /** dev builds only: plays the notch and dock step from the console */
     takoIslandIntro?: () => Promise<void>;
   }
 }

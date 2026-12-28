@@ -40,7 +40,7 @@ export function ImportSettings() {
     <section data-import-section="bring" className="flex flex-col gap-4 pt-1">
       <PageIntro>{choice.found || finds === null ? t("bring.sub") : t("bring.subNone")}</PageIntro>
       {finds !== null && incomplete && (
-        <div role="alert" className="flex items-center justify-between gap-3 px-3.5 max-sm:px-4 text-[13px] leading-[18px] text-ink-secondary">
+        <div role="alert" className="flex items-center justify-between gap-3 px-3.5 max-sm:px-4 text-label text-ink-secondary">
           <span className="min-w-0 text-pretty">{t("bring.lookFailed")}</span>
           <Button size="row" busy={isLookingAgain} onClick={() => { setBotsWhenLooked(state.bots); void lookAgain(); }}>{t("common.tryAgain")}</Button>
         </div>

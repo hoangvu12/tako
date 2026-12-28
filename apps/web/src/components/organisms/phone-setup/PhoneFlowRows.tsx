@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import { t } from "@/lib/i18n";
-import type { PhoneSetupController } from "./PhoneSetupFlow";
+import type { PhoneSetupController } from "./use-phone-setup";
 import { Button } from "@/components/atoms/Button";
 
 const ROW = "flex min-h-12 flex-wrap items-center justify-between gap-x-5 gap-y-2 px-3.5 py-2.5";

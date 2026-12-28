@@ -7,7 +7,7 @@ import { setLocale } from "@/lib/i18n";
 import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { BotEditorStore, initialState, type InstanceInfo } from "@/state/store";
 import { AttachmentStorageSettings } from "./AttachmentStorageSettings";
-import { HiddenEngines } from "@/components/organisms/engines/EnginesSettings";
+import { HiddenEngines } from "@/components/organisms/engines/HiddenEngines";
 import { ModelDirectory } from "@/components/organisms/engines/ModelDirectory";
 import { OtherOpenAiCompatServers } from "@/components/organisms/engines/OpenAiCompatServers";
 import { StoragePane } from "./StoragePane";

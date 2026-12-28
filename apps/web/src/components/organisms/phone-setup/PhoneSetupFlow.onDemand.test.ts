@@ -1,18 +1,22 @@
 // @vitest-environment happy-dom
-import { createElement } from "react";
+import { createElement, Fragment } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { setLocale } from "@/lib/i18n";
-import { PhoneSetupFlowView, usePhoneSetupController, type CompanionState } from "./PhoneSetupFlow";
+import type { CompanionState } from "./companion-types";
+import { PhoneSetupFlowView } from "./PhoneSetupFlow";
+import { usePhoneSetupController } from "./use-phone-setup";
 
 vi.mock("@/state/store", async (actual) => ({ ...(await actual<object>()), useStore: () => ({ dispatch: vi.fn() }) }));
 
 function PhoneSetupFlow() {
   const controller = usePhoneSetupController();
   return controller.phase === "intro"
-    ? createElement("button", { disabled: !controller.state, onClick: controller.useLocal }, "Pair")
+    ? createElement(Fragment, null,
+      createElement("button", { disabled: !controller.state, onClick: controller.useLocal }, "Pair"),
+      createElement("button", { onClick: controller.useTailscale }, "Pair over Tailscale"))
     : createElement(PhoneSetupFlowView, { controller });
 }
 
@@ -87,6 +91,25 @@ describe("the person at the computer confirms it is them first", () => {
     await vi.waitFor(() => expect(host.querySelector('[aria-label="Device pairing QR code"]')).not.toBeNull());
     expect(fake.bridge.requireUserPresence).toHaveBeenCalledTimes(2);
     expect(fake.bridge.requireUserPresence).toHaveBeenCalledWith("show a code that links a phone");
+  });
+
+  it("asks again for the next code, by either way, once the person has cancelled", async () => {
+    const fake = desktop();
+    await startPairing(fake);
+    await vi.waitFor(() => expect(host.querySelector('[aria-label="Device pairing QR code"]')).not.toBeNull());
+    button("Cancel")!.click();
+    await vi.waitFor(() => expect(button("Pair")).not.toBeNull());
+    await vi.waitFor(() => expect(fake.bridge.companion.pairing).toHaveBeenLastCalledWith(false, expect.stringMatching(/^tako_pair_/)));
+    fake.bridge.companion.pairing.mockClear();
+
+    fake.bridge.requireUserPresence.mockResolvedValue(false);
+    for (const [asked, way] of [[2, "Pair"], [3, "Pair over Tailscale"]] as const) {
+      button(way)!.click();
+      await vi.waitFor(() => expect(fake.bridge.requireUserPresence).toHaveBeenCalledTimes(asked));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(fake.bridge.companion.pairing).not.toHaveBeenCalled();
+      expect(host.querySelector('[aria-label="Device pairing QR code"]')).toBeNull();
+    }
   });
 });
 

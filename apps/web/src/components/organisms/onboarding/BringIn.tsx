@@ -39,15 +39,15 @@ function MemorySource({ find, state, busy, said, onImport }: { find: LocalFind; 
   return (
     <div data-bring-find={find.id} data-bring-hero="" data-bring-state={state} className="flex flex-col gap-4 rounded-[20px] bg-ink/[0.035] p-5 text-start">
       <div className="flex min-w-0 items-start gap-3.5">
-        <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-[13px] bg-app"><FindMark find={find} size={22} /></span>
+        <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-window bg-app"><FindMark find={find} size={22} /></span>
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="text-[16px] font-medium leading-[22px] text-ink">{t("bring.knowsYou", { app: find.app })}</span>
           {done ? (
-            <span role="status" data-bring-said="" className="flex items-start gap-1.5 text-pretty text-[14px] leading-5 text-ink">
+            <span role="status" data-bring-said="" className="flex items-start gap-1.5 text-pretty text-body text-ink">
               <Check size={15} aria-hidden="true" className="mt-[3px] shrink-0" />{said ?? t("bring.imported")}
             </span>
           ) : (
-            <span data-bring-topics="" className="text-pretty text-[14px] leading-5 text-ink-secondary">{knowsLine(find)}</span>
+            <span data-bring-topics="" className="text-pretty text-body text-ink-secondary">{knowsLine(find)}</span>
           )}
         </span>
       </div>
@@ -63,7 +63,7 @@ function MemorySource({ find, state, busy, said, onImport }: { find: LocalFind; 
 
 function Imported() {
   return (
-    <span data-bring-imported="" className="inline-flex min-h-9 shrink-0 items-center gap-1 px-2 text-[13px] leading-[18px] text-ink-secondary">
+    <span data-bring-imported="" className="inline-flex min-h-9 shrink-0 items-center gap-1 px-2 text-label text-ink-secondary">
       <Check size={14} aria-hidden="true" />{t("bring.imported")}
     </span>
   );
@@ -71,11 +71,11 @@ function Imported() {
 
 function FindRow({ find, state, busy, onImport }: { find: LocalFind; state: RowState; busy: boolean; onImport: () => void }) {
   return (
-    <li data-bring-find={find.id} data-bring-state={state} className="flex min-w-0 items-center gap-3 rounded-[14px] px-3 py-2.5 text-start in-data-[import-section=bring]:gap-4 in-data-[import-section=bring]:px-3.5 max-sm:in-data-[import-section=bring]:px-4">
-      <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-[10px] bg-app in-data-[import-section=bring]:size-6 in-data-[import-section=bring]:rounded-md"><FindMark find={find} size={16} /></span>
+    <li data-bring-find={find.id} data-bring-state={state} className="flex min-w-0 items-center gap-3 rounded-window px-3 py-2.5 text-start in-data-[import-section=bring]:gap-4 in-data-[import-section=bring]:px-3.5 max-sm:in-data-[import-section=bring]:px-4">
+      <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-field bg-app in-data-[import-section=bring]:size-6 in-data-[import-section=bring]:rounded-md"><FindMark find={find} size={16} /></span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="truncate text-[14px] font-medium leading-5 text-ink">{find.app}</span>
-        <span className="truncate text-[12px] leading-4 text-ink-tertiary">{lineFor(find)}</span>
+        <span className="truncate text-body font-medium text-ink">{find.app}</span>
+        <span className="truncate text-small text-ink-tertiary">{lineFor(find)}</span>
       </span>
       {state === "done" ? <Imported /> : (
         <Button size="row" busy={state === "working"} busyLabel={t("bring.importing")} data-bring-import={find.id} disabled={busy && state !== "working"} onClick={onImport} aria-label={state === "working" ? undefined : t("bring.importApp", { app: find.app })}>
@@ -88,7 +88,7 @@ function FindRow({ find, state, busy, onImport }: { find: LocalFind; state: RowS
 
 function StatusLine({ state, line, ...rest }: { state: "working" | "done" | "failed"; line: string; "data-bring-run"?: string; "data-bring-notes"?: string }) {
   return (
-    <p role="status" aria-live="polite" {...rest} className="place-reveal m-0 mt-3 flex items-start gap-2 px-1 in-data-[import-section=bring]:px-3.5 max-sm:in-data-[import-section=bring]:px-4 text-start text-[13px] leading-[18px] text-ink-secondary">
+    <p role="status" aria-live="polite" {...rest} className="place-reveal m-0 mt-3 flex items-start gap-2 px-1 in-data-[import-section=bring]:px-3.5 max-sm:in-data-[import-section=bring]:px-4 text-start text-label text-ink-secondary">
       {state === "working"
         ? <span aria-hidden="true" className="funnel-wait mt-[6px] inline-block size-1.5 shrink-0 rounded-full bg-ink/60" />
         : state === "failed"
@@ -118,8 +118,8 @@ export type BringChoice = ReturnType<typeof useBringChoice>;
 function How({ n, children }: { n: number; children: ReactNode }) {
   return (
     <li className="flex items-start gap-3 in-data-[import-section=bring]:gap-4">
-      <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-full bg-ink/[0.06] text-[12px] font-medium leading-4 tabular-nums text-ink-secondary">{n}</span>
-      <span className="min-w-0 pt-[3px] text-pretty text-[13px] leading-[18px] text-ink-secondary">{children}</span>
+      <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-full bg-ink/[0.06] text-small font-medium tabular-nums text-ink-secondary">{n}</span>
+      <span className="min-w-0 pt-[3px] text-pretty text-label text-ink-secondary">{children}</span>
     </li>
   );
 }
@@ -134,7 +134,7 @@ export function BringPrompt({ grokWaiting, folded }: { grokWaiting: readonly str
   const copyPrompt = async () => setCopy((await copyNotesPrompt()) ? "copied" : "failed");
 
   const steps = (
-    <div className={cn("rounded-[18px] bg-ink/[0.035] p-4 sm:in-data-[import-section=bring]:p-3.5 transition-[background-color] duration-150 ease-[ease] motion-reduce:transition-none", notes.over && "bg-ink/[0.07]")}>
+    <div className={cn("rounded-card bg-ink/[0.035] p-4 sm:in-data-[import-section=bring]:p-3.5 transition-[background-color] duration-150 ease-[ease] motion-reduce:transition-none", notes.over && "bg-ink/[0.07]")}>
       <ol className="m-0 flex list-none flex-col gap-2.5 p-0">
         <How n={1}>{t("bring.howCopy")}</How>
         <How n={2}>{t("bring.howPaste")}</How>
@@ -150,20 +150,20 @@ export function BringPrompt({ grokWaiting, folded }: { grokWaiting: readonly str
         </Pressable>
       </div>
       {copy !== "idle" && (
-        <p role="status" data-bring-copied={copy} className={cn("place-reveal mb-0 mt-2 ps-9 in-data-[import-section=bring]:ps-10 text-pretty text-[12px] leading-4", copy === "failed" ? "text-danger" : "text-ink-tertiary")}>
+        <p role="status" data-bring-copied={copy} className={cn("place-reveal mb-0 mt-2 ps-9 in-data-[import-section=bring]:ps-10 text-pretty text-small", copy === "failed" ? "text-danger" : "text-ink-tertiary")}>
           {copy === "failed" ? t("bring.copyFailed") : t("bring.copied")}
         </p>
       )}
       <div id={`${promptId}-text`} inert={!open} className={cn("grid transition-[grid-template-rows,opacity] duration-[240ms] ease-[var(--tako-ease-out)] motion-reduce:transition-none", open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0")}>
         <div className="min-h-0 overflow-hidden">
           <pre tabIndex={open ? 0 : -1} aria-label={t("bring.promptLabel")}
-            className="m-0 mt-3 max-h-[200px] overflow-y-auto overscroll-contain whitespace-pre-wrap break-words rounded-[12px] bg-app px-3.5 py-3 font-mono text-[12px] leading-[18px] text-ink-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+            className="m-0 mt-3 max-h-[200px] overflow-y-auto overscroll-contain whitespace-pre-wrap break-words rounded-[12px] bg-app px-3.5 py-3 font-mono text-small leading-[18px] text-ink-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
             {NOTES_PROMPT}
           </pre>
         </div>
       </div>
       {grokWaiting.length > 0 && (
-        <p data-bring-grok="" className="mb-0 mt-3 ps-9 in-data-[import-section=bring]:ps-10 text-pretty text-[12px] leading-4 text-ink-tertiary">
+        <p data-bring-grok="" className="mb-0 mt-3 ps-9 in-data-[import-section=bring]:ps-10 text-pretty text-small text-ink-tertiary">
           {t("bring.grokLine", { names: listFormat([...grokWaiting]) })}{" "}
           <TextButton size="small" data-bring-grok-copy="" onClick={() => void copyPrompt()}>{t("bring.grokCopy")}</TextButton>
         </p>
@@ -250,14 +250,14 @@ export function BringIn({ finds, choice, grokWaiting, run, onImport }: {
 
   return (
     <div data-bring-in="" className="w-full">
-      {finds === null && <p role="status" data-bring-looking="" className="mb-6 in-data-[import-section=bring]:px-3.5 max-sm:in-data-[import-section=bring]:px-4 text-[13px] leading-[18px] text-ink-tertiary">{t("bring.looking")}</p>}
+      {finds === null && <p role="status" data-bring-looking="" className="mb-6 in-data-[import-section=bring]:px-3.5 max-sm:in-data-[import-section=bring]:px-4 text-label text-ink-tertiary">{t("bring.looking")}</p>}
       {source && (
         <MemorySource find={source} state={rowState(source)} busy={busy} said={said}
           onImport={() => { setSourceLast(true); onImport?.(source); }} />
       )}
       {others.length > 0 && (
         <section aria-labelledby="bring-others" className="mt-5 w-full text-start">
-          <h2 id="bring-others" className="m-0 mb-1 px-1 in-data-[import-section=bring]:px-3.5 max-sm:in-data-[import-section=bring]:px-4 text-[12px] font-normal leading-4 text-ink-tertiary">{source ? t("bring.alsoHere") : t("bring.onThis")}</h2>
+          <h2 id="bring-others" className="m-0 mb-1 px-1 in-data-[import-section=bring]:px-3.5 max-sm:in-data-[import-section=bring]:px-4 text-small font-normal text-ink-tertiary">{source ? t("bring.alsoHere") : t("bring.onThis")}</h2>
           <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
             {others.map((find) => <FindRow key={find.id} find={find} state={rowState(find)} busy={busy} onImport={() => { setSourceLast(false); onImport?.(find); }} />)}
           </ul>

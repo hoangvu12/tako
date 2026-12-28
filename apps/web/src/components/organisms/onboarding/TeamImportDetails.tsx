@@ -1,15 +1,8 @@
 import { BookOpen, CalendarClock, Check, Crown, NotebookPen, Plug, Users } from "@/icons";
 
-import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { PendingTeamImport } from "@/lib/team-import";
-
-export const TEAM_GLYPHS = [
-  "bg-purple-500/15 text-purple-300",
-  "bg-cyan-500/15 text-cyan-300",
-  "bg-orange-500/15 text-orange-300",
-  "bg-emerald-500/15 text-emerald-300",
-] as const;
+import { ImportFact, ImportNote, MemberLetter, PartTitle } from "./import-parts";
 
 export function TeamImportDetails({ pending, importedNames }: {
   pending: PendingTeamImport;
@@ -18,74 +11,65 @@ export function TeamImportDetails({ pending, importedNames }: {
   return (
     <>
       {pending.description && (
-        <p className="max-w-2xl text-[14px] leading-relaxed text-ink-secondary">{pending.description}</p>
+        <p className="max-w-2xl text-body leading-relaxed text-ink-secondary">{pending.description}</p>
       )}
       {pending.brief && (
-        <div className="mt-4 rounded-xl border border-transparent px-4 py-3 text-[13px] text-ink-secondary">
-          <div className="font-medium text-ink">{t("teamImport.brief")}</div>
+        <ImportNote title={t("teamImport.brief")}>
           <p className="mt-1 line-clamp-4 whitespace-pre-wrap break-words">{pending.brief}</p>
-        </div>
+        </ImportNote>
       )}
       {pending.kind === "package" && (
-        <div className="mt-5 flex flex-wrap gap-2 text-[12px] text-ink-secondary">
-          {pending.chiefOfStaff && <span className="flex items-center gap-1.5 rounded-full bg-raised px-3 py-1.5"><Crown size={13} />{t("templates.leads", { name: pending.chiefOfStaff })}</span>}
-          {!(pending.library && !pending.playbooks) && <span className="flex items-center gap-1.5 rounded-full bg-raised px-3 py-1.5"><BookOpen size={13} />{t("templates.playbooks", { count: pending.playbooks })}</span>}
-          {!pending.library && <span className="flex items-center gap-1.5 rounded-full bg-raised px-3 py-1.5"><CalendarClock size={13} />{pending.version === 2 ? t("teamImport.routinesPaused", { count: pending.routines }) : t("templates.pausedRoutines", { count: pending.routines })}</span>}
-          {pending.version !== 2 && <span className="flex items-center gap-1.5 rounded-full bg-raised px-3 py-1.5"><Plug size={13} />{t("templates.connections", { count: pending.apps.length })}</span>}
-          {Boolean(pending.connections?.length) && <span className="flex items-center gap-1.5 rounded-full bg-raised px-3 py-1.5"><Plug size={13} />{t("teamImport.connections", { count: pending.connections?.length ?? 0 })}</span>}
-          {Boolean(pending.notes) && <span className="flex items-center gap-1.5 rounded-full bg-raised px-3 py-1.5"><NotebookPen size={13} />{t("teamImport.notes", { count: pending.notes ?? 0 })}</span>}
-          {Boolean(pending.presets?.length) && <span className="flex items-center gap-1.5 rounded-full bg-raised px-3 py-1.5"><Users size={13} />{t("teamImport.presets", { count: pending.presets?.length ?? 0 })}</span>}
+        <div className="mt-5 flex flex-wrap gap-2 text-small text-ink-secondary">
+          {pending.chiefOfStaff && <ImportFact icon={Crown}>{t("templates.leads", { name: pending.chiefOfStaff })}</ImportFact>}
+          {!(pending.library && !pending.playbooks) && <ImportFact icon={BookOpen}>{t("templates.playbooks", { count: pending.playbooks })}</ImportFact>}
+          {!pending.library && <ImportFact icon={CalendarClock}>{pending.version === 2 ? t("teamImport.routinesPaused", { count: pending.routines }) : t("templates.pausedRoutines", { count: pending.routines })}</ImportFact>}
+          {pending.version !== 2 && <ImportFact icon={Plug}>{t("templates.connections", { count: pending.apps.length })}</ImportFact>}
+          {Boolean(pending.connections?.length) && <ImportFact icon={Plug}>{t("teamImport.connections", { count: pending.connections?.length ?? 0 })}</ImportFact>}
+          {Boolean(pending.notes) && <ImportFact icon={NotebookPen}>{t("teamImport.notes", { count: pending.notes ?? 0 })}</ImportFact>}
+          {Boolean(pending.presets?.length) && <ImportFact icon={Users}>{t("teamImport.presets", { count: pending.presets?.length ?? 0 })}</ImportFact>}
         </div>
       )}
       {Boolean(pending.skills?.length) && (
-        <div className="mt-4 rounded-xl border border-transparent px-4 py-3 text-[13px] text-ink-secondary">
-          <div className="font-medium text-ink">{pending.grok ? t("grokImport.skillsOn") : pending.version === 2 ? t("teamImport.skillsOff") : t("templates.skillsDisabled")}</div>
+        <ImportNote title={pending.grok ? t("grokImport.skillsOn") : pending.version === 2 ? t("teamImport.skillsOff") : t("templates.skillsDisabled")}>
           <p className="mt-1 break-words">{pending.skills?.join(", ")}</p>
           {!pending.grok && <p className="mt-1">{pending.version === 2 ? t("teamImport.skillsReview") : t("templates.skillsReview")}</p>}
-        </div>
+        </ImportNote>
       )}
       {pending.library && Boolean(pending.presets?.length) && (
-        <div className="mt-4 rounded-xl border border-transparent px-4 py-3 text-[13px] text-ink-secondary">
-          <div className="font-medium text-ink">{t("teamImport.presetList")}</div>
+        <ImportNote title={t("teamImport.presetList")}>
           <p className="mt-1 break-words">{pending.presets?.join(", ")}</p>
-        </div>
+        </ImportNote>
       )}
       {Boolean(pending.offeredSkills?.length) && (
-        <div className="mt-4 rounded-xl border border-transparent px-4 py-3 text-[13px] text-ink-secondary">
-          <div className="font-medium text-ink">{t("teamImport.offeredSkills")}</div>
+        <ImportNote title={t("teamImport.offeredSkills")}>
           <p className="mt-1 break-words">{pending.offeredSkills?.join(", ")}</p>
-        </div>
+        </ImportNote>
       )}
       {Boolean(pending.connections?.length) && (
-        <div className="mt-4 rounded-xl border border-transparent px-4 py-3 text-[13px] text-ink-secondary">
-          <div className="font-medium text-ink">{t("teamImport.connections", { count: pending.connections?.length ?? 0 })}</div>
+        <ImportNote title={t("teamImport.connections", { count: pending.connections?.length ?? 0 })}>
           <ul className="mt-1">
             {pending.connections?.map((connection, index) => (
               <li key={`${connection.label}-${index}`} className="truncate">{connection.label} · {connection.url}</li>
             ))}
           </ul>
-        </div>
+        </ImportNote>
       )}
-      {pending.members.length > 0 && <div className="mt-6 text-[12px] font-medium text-ink-secondary">{t("templates.teamMembers")}</div>}
+      {pending.members.length > 0 && <PartTitle className="mt-6">{t("templates.teamMembers")}</PartTitle>}
       <div className="mt-2 grid grid-cols-1 gap-x-10 md:grid-cols-2">
         {pending.members.map((member, index) => (
-          <div key={`${member.name}-${index}`} className="flex min-h-[72px] items-center gap-3 border-b border-transparent px-1 py-3">
+          <div key={`${member.name}-${index}`} className="flex min-h-[72px] items-center gap-3 px-1 py-3">
             {pending.pictures?.[index]
               ? <img src={pending.pictures[index]!} alt="" className="size-9 shrink-0 rounded-lg object-cover" />
-              : (
-                <div className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg text-[13px] font-semibold", TEAM_GLYPHS[index % TEAM_GLYPHS.length])}>
-                  {member.name.slice(0, 1).toUpperCase()}
-                </div>
-              )}
+              : <MemberLetter name={member.name} index={index} />}
             <div className="min-w-0">
-              <div className="truncate text-[14px] font-medium text-ink">{importedNames[index]}</div>
-              {importedNames[index] !== member.name && <div className="text-[12px] text-ink-secondary">{t("templates.newCopyOf", { name: member.name })}</div>}
-              <div className="mt-0.5 truncate text-[13px] text-ink-secondary">{member.title || t("templates.generalAssistant")}</div>
+              <div className="truncate text-body font-medium text-ink">{importedNames[index]}</div>
+              {importedNames[index] !== member.name && <div className="text-small text-ink-secondary">{t("templates.newCopyOf", { name: member.name })}</div>}
+              <div className="mt-0.5 truncate text-label text-ink-secondary">{member.title || t("templates.generalAssistant")}</div>
             </div>
           </div>
         ))}
       </div>
-      <div className="mt-6 flex items-start gap-2.5 text-[13px] leading-relaxed text-ink-secondary">
+      <div className="mt-6 flex items-start gap-2.5 text-label leading-relaxed text-ink-secondary">
         <Check size={15} className="mt-0.5 shrink-0 text-success" />
         <p>
           {pending.library

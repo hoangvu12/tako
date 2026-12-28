@@ -3,7 +3,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
-import type { ConnectState } from "@/components/organisms/onboarding/connect-flow";
+import type { ConnectState } from "@/components/organisms/onboarding/connect-stages";
 
 vi.mock("@/state/store", () => ({ api: vi.fn(), useStore: () => ({ dispatch: vi.fn(), refreshModels: vi.fn() }) }));
 const { ConnectPanel } = await import("./SignInPill");

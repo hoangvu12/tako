@@ -28,7 +28,7 @@ export function SetupHead({ rows, icon: Icon, title, description }: { rows: bool
       )}
       <div className="min-w-0">
         {title && <div data-row-title="" className={rows ? rowTitleCls : "text-label font-semibold text-ink"}>{title}</div>}
-        {description && <p data-row-hint="" className={rows ? cn(rowHintCls, "m-0") : "m-0 mt-0.5 text-[12px] leading-relaxed text-ink-secondary"}>{description}</p>}
+        {description && <p data-row-hint="" className={rows ? cn(rowHintCls, "m-0") : "m-0 mt-0.5 text-small leading-relaxed text-ink-secondary"}>{description}</p>}
       </div>
     </div>
   );

@@ -88,7 +88,7 @@ export function StepFrame({ art, title, sub, children, footer, wide = false, hea
     <div data-step-cascade="" className={cn("mx-auto flex w-full flex-col items-center px-6 text-center", headStaysPut ? "max-h-dvh pt-[116px] [@media(max-height:760px)]:pt-14" : "my-auto pt-20", headStaysPut ? "pb-0" : footer ? "pb-6" : "pb-12", wide ? "max-w-[640px]" : "max-w-[520px]")}>
       {art && <motion.div aria-hidden="true" className={cn("mb-6 flex h-16 shrink-0 items-end justify-center", headStaysPut && "[@media(max-height:640px)]:hidden")} {...rise(0)}>{art}</motion.div>}
       <motion.h1 id="welcome-title" tabIndex={-1} className="shrink-0 text-balance text-[28px] font-normal leading-[34px] tracking-[-0.02em] text-ink outline-none" {...rise(1)}>{title}</motion.h1>
-      {sub && <motion.p className="mt-2 max-w-[420px] shrink-0 text-pretty text-[15px] leading-[22px] text-ink-secondary" {...rise(2)}>{sub}</motion.p>}
+      {sub && <motion.p className="mt-2 max-w-[420px] shrink-0 text-pretty text-lead text-ink-secondary" {...rise(2)}>{sub}</motion.p>}
       {children && <motion.div className={cn("mt-8 flex w-full flex-col items-center", headStaysPut && "min-h-0")} {...rise(3)}>{children}</motion.div>}
       {footer && <motion.div data-step-footer="" className="sticky bottom-0 z-[1] mt-4 flex w-full shrink-0 flex-col items-center gap-2 bg-app pb-6 pt-4" {...rise(4)}>{footer}</motion.div>}
     </div>

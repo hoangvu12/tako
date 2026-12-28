@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { companionBridge } from "@/lib/companion-bridge";
-import type { CompanionState } from "@/components/organisms/phone-setup/PhoneSetupFlow";
+import type { CompanionState } from "@/components/organisms/phone-setup/companion-types";
 
 const SIDEBAR_PHONE_POLL_MS = 15_000;
 

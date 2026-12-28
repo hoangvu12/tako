@@ -9,6 +9,7 @@ import { RowWords } from "./AppRow";
 import type { SideCheck } from "./use-apps";
 import { CATEGORIES, CATEGORY_LABEL, type Category } from "./catalog";
 import type { AppListPage } from "./open";
+import { EmptyNote } from "@/components/molecules/EmptyNote";
 
 export const formatCount = (count: number) => new Intl.NumberFormat(activeLocale()).format(count);
 
@@ -67,16 +68,6 @@ export function AppSearch({ query, total, onQuery, onKeyDown }: {
   return <div className="ca-search"><SearchField enterKeyHint="search" autoCapitalize="none" label={label} value={query} onChange={onQuery} onKeyDown={onKeyDown} /></div>;
 }
 
-export function EmptyList({ icon, title, hint, oneLineEach = false }: { icon?: IconName; title: string; hint: ReactNode; oneLineEach?: boolean }) {
-  return (
-    <div className="ca-empty" data-one-line-each={oneLineEach ? "" : undefined}>
-      {icon && <span className="ca-empty-mark" aria-hidden="true"><Icon name={icon} size={16} /></span>}
-      <strong>{title}</strong>
-      <span>{hint}</span>
-    </div>
-  );
-}
-
 export const listedNames = (names: string[]) => new Intl.ListFormat(activeLocale(), { type: "conjunction" }).format(names);
 const uncheckedWords = (checks: readonly SideCheck[]) => t("connectApps.unchecked.some", { what: listedNames(checks.map(({ name }) => name)) });
 
@@ -93,7 +84,7 @@ function CheckAgain({ checks }: { checks: readonly SideCheck[] }) {
 }
 
 export function UncheckedList({ checks }: { checks: readonly SideCheck[] }) {
-  return <EmptyList oneLineEach icon="exclamation-circle" title={uncheckedWords(checks)} hint={<CheckAgain checks={checks} />} />;
+  return <EmptyNote title={uncheckedWords(checks)} action={<CheckAgain checks={checks} />} className="wrap-anywhere" />;
 }
 
 export function BesideConnected({ unchecked, foundLate }: { unchecked: readonly SideCheck[]; foundLate: string[] }) {

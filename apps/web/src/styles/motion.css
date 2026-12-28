@@ -27,3 +27,8 @@
 @media (prefers-reduced-motion: reduce) {
   :is(.tako-press, .tako-press-soft):active { scale: none; }
 }
+
+.funnel-wait { animation: funnel-wait 1.6s ease-in-out infinite; }
+@keyframes funnel-wait { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .funnel-wait { animation: none; } }
+:root[data-reduced-motion="true"] .funnel-wait { animation: none; }

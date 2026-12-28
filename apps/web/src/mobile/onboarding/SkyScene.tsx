@@ -19,18 +19,16 @@ export function useScreen(): { w: number; h: number } {
 function TrioMascot({ color, size, raise, delay }: { color: TakoColor; size: number; raise: number; delay: number }) {
   const ref = useRef<TakoAvatarHandle>(null);
   return (
-    <motion.button type="button" tabIndex={-1} aria-hidden className="relative touch-manipulation"
+    <motion.span tabIndex={-1} aria-hidden className="relative block touch-manipulation"
       style={{ marginBottom: raise }} whileTap={{ scale: 1.1, transition: spring.lively }}
       onPointerDown={() => { haptic("tap"); ref.current?.react?.("tap"); }}>
       <span className="tako-float block" style={{ animationDuration: "6.4s", animationDelay: `${delay}s` }}>
         <TakoAvatar ref={ref} color={color} size={size} state="idle" label="" />
       </span>
-    </motion.button>
+    </motion.span>
   );
 }
 
-/** The dashboard Home card's three mascots, the same colours, bodies and composition, scaled for the phone: orange, a
- * raised blue, green. Onboarding's only art; it floats gently and a tap pokes one. */
 export function MascotTrio({ scale = 1.6, className }: { scale?: number; className?: string }) {
   const reduced = useReducedMotion();
   return (

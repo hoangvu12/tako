@@ -34,3 +34,34 @@ it("leaves a newer sign-in and its window alone when the one before it fails lat
   expect(page.closed).toBe(false);
   await act(async () => root.unmount());
 });
+
+async function openedPage(server = "s1") {
+  vi.resetModules();
+  (await import("./page-server")).notePageServer(server);
+  const { act, createElement } = await import("react");
+  const { createRoot } = await import("react-dom/client");
+  const signIn = await import("./app-sign-in");
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const Refused = () => createElement("p", null, signIn.useNotAllowedApps().join(", "));
+  await act(async () => root.render(createElement(Refused)));
+  return { signIn, act, shown: () => host.textContent, close: () => act(async () => root.unmount()) };
+}
+
+it("still knows after a reload which apps the company did not allow", async () => {
+  vi.stubGlobal("fetch", (path: string) => Promise.resolve(Response.json(path.includes("/apps/")
+    ? { handle: "h1", url: "https://accounts.example/sign-in", page: "/connect" }
+    : { status: "connected", accounts: [{ id: "a1" }], notAllowed: ["googledrive"] })));
+  vi.stubGlobal("open", () => ({ closed: false, close() {}, location: { replace: vi.fn() } }));
+  const before = await openedPage();
+  await before.act(async () => { await before.signIn.startAppSignIn({ app: "gmail", also: ["googledrive"] }, THIS_DEVICE); });
+  await before.act(async () => { before.signIn.sendAppSignInAddress("https://back.example/?code=1"); await vi.advanceTimersByTimeAsync(0); });
+  expect(before.shown()).toBe("googledrive");
+  await before.close();
+  const after = await openedPage();
+  expect(after.shown()).toBe("googledrive");
+  await after.close();
+  const elsewhere = await openedPage("s2");
+  expect(elsewhere.shown()).toBe("");
+  await elsewhere.close();
+});

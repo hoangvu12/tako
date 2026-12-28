@@ -5,7 +5,7 @@ import {
   mutateCompanionBridgeState,
   phonePairingManualCodeMode,
 } from "@/lib/companion-state";
-import type { CompanionState } from "./PhoneSetupFlow";
+import type { CompanionState } from "./companion-types";
 import {
   deriveTailscalePairingStatus,
 } from "./CompanionSection";

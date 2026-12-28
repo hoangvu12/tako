@@ -61,19 +61,19 @@ export function ConnectAi({ tested, onMore, onConnected, opened }: { tested: Wel
   return (
     <div className="flex w-full flex-col">
       {connected ? (
-        <p role="status" data-ai-connected className="flex items-center gap-2 text-[14px] text-success">
+        <p role="status" data-ai-connected className="flex items-center gap-2 text-body text-success">
           <Check size={15} strokeWidth={2.5} aria-hidden="true" />
           {t(tested?.state === "passed" ? "onboarding.engines.answered" : "onboarding.engines.connected", { name: connected.displayName })}
         </p>
       ) : tested?.state === "testing" ? (
-        <p role="status" data-ai-checking className="flex items-center gap-2 text-[14px] text-ink-secondary">
+        <p role="status" data-ai-checking className="flex items-center gap-2 text-body text-ink-secondary">
           <LoaderCircle size={15} aria-hidden="true" className="shrink-0 animate-spin" />
           {t("onboarding.engines.checkingAnswer", { name: tested.instance.displayName })}
         </p>
       ) : (
         <>
           {tested?.state === "failed" && (
-            <div role="alert" data-ai-silent className="mb-3 w-full text-left text-[13px] leading-5 text-ink">
+            <div role="alert" data-ai-silent className="mb-3 w-full text-left text-label leading-5 text-ink">
               <p data-ai-reason>{tested.error ?? t("onboarding.engines.noAnswer", { name: tested.instance.displayName })}</p>
               {tested.error && <p className="mt-1 text-ink-secondary">{t("onboarding.engines.orAnother")}</p>}
               <Button size="row" icon={<RefreshCw />}
@@ -83,16 +83,16 @@ export function ConnectAi({ tested, onMore, onConnected, opened }: { tested: Wel
             </div>
           )}
           {!tested && backup && (
-            <p data-ai-backup className="mb-3 text-[13px] text-ink-secondary">
+            <p data-ai-backup className="mb-3 text-label text-ink-secondary">
               {t("onboarding.engines.freeBackup", { name: backup.displayName })}
             </p>
           )}
           {!tested && !backup && !failed && state.instances.length === 0 && (
-            <p className="mb-3 text-[13px] text-ink-secondary" aria-live="polite">{t("common.checking")}</p>
+            <p className="mb-3 text-label text-ink-secondary" aria-live="polite">{t("common.checking")}</p>
           )}
         </>
       )}
-      {failed && <p role="alert" className="mt-2 text-[13px] text-danger">{t("onboarding.engines.error")}</p>}
+      {failed && <p role="alert" className="mt-2 text-label text-danger">{t("onboarding.engines.error")}</p>}
 
       <AiCards tested={tested} onMore={onMore} onConnected={onConnected} opened={opened} className={connected || tested ? "mt-4" : undefined}
         onMissing={bringBackAi} />
@@ -125,7 +125,7 @@ export function ConnectAiDialog({ tested, directory = false, onClose, start, ope
           : <>
               <div className="mb-4 flex justify-center"><TakoPicture look="laptop" state="working" /></div>
               <ConnectAi tested={tested} onMore={device ? undefined : () => setMore(true)} onConnected={onConnected} opened={opened} />
-              {device && <p className="mt-3 text-center text-[13px] leading-[18px] text-ink-secondary">{t("connectAi.restThere", { device: device.name })}</p>}
+              {device && <p className="mt-3 text-center text-label text-ink-secondary">{t("connectAi.restThere", { device: device.name })}</p>}
             </>}
       </StageSwap>
     </Dialog>

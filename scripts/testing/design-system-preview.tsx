@@ -9,6 +9,7 @@ import { Checkbox, CheckboxMark, CheckboxRow } from "../../apps/web/src/componen
 import { ChoiceLabel } from "../../apps/web/src/components/atoms/ChoiceLabel";
 import { DateField } from "../../apps/web/src/components/atoms/DateField";
 import { IconButton, IconLink, type IconButtonLook } from "../../apps/web/src/components/atoms/IconButton";
+import { CopyButton, CopyIconButton } from "../../apps/web/src/components/molecules/CopyButton";
 import { Kbd } from "../../apps/web/src/components/atoms/Kbd";
 import { Meter } from "../../apps/web/src/components/atoms/Meter";
 import { NumberField } from "../../apps/web/src/components/atoms/NumberField";
@@ -133,6 +134,11 @@ function Buttons({ allBusy }: { allBusy: boolean }) {
         <Button size="row" opensOutside busy={allBusy}>Book flight</Button>
         <Button look="primary" icon={<Plus />} busy={allBusy}>New bot</Button>
         <Button size="card" look="danger" icon={<Trash2 />} busy={allBusy} busyLabel="Deleting…">Delete Pepper</Button>
+      </Line>
+      <Line name="That copies">
+        <CopyButton size="row" look="quiet" text="tako setup" busy={allBusy}>Copy</CopyButton>
+        <CopyButton text="https://example.com" busy={allBusy}>Copy link</CopyButton>
+        <CopyIconButton size="row" text="tako setup" label="Copy the command" />
       </Line>
     </Group>
   );

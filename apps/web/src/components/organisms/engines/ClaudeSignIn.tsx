@@ -157,7 +157,7 @@ export function ClaudeSignIn({ instanceId, autoStart = false, onDone }: {
         </div>
         {error && <p role="alert" className="text-small text-danger">{error}</p>}
         <div className="flex items-center justify-between gap-3">
-          <p className="text-[11px] leading-relaxed text-ink-secondary">{t("accounts.claude.security")}</p>
+          <p className="text-note leading-relaxed text-ink-secondary">{t("accounts.claude.security")}</p>
           <Button look="quiet" busy={busy === "cancel"} disabled={busy !== null} onClick={() => void cancel()}>
             {t("common.cancel")}
           </Button>

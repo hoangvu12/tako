@@ -10,8 +10,6 @@ import { useScreen } from "./SkyScene";
 const MIN_MS = 1900;
 const RING = 8;
 
-/** The linked moment: the computer's own bots fly in from the edges of the sky and gather round its name, then the
- * scene hands over to Home, which has been loading underneath the whole time. */
 export function Success({ name, onDone }: { name: string; onDone: () => void }) {
   const reduced = useReducedMotion();
   const { w, h } = useScreen();
@@ -68,7 +66,7 @@ export function Success({ name, onDone }: { name: string; onDone: () => void }) 
           <motion.div className="absolute w-[min(78vw,300px)] -translate-x-1/2 -translate-y-1/2 text-center"
             initial={{ opacity: 0, scale: reduced ? 1 : 0.94 }} animate={{ opacity: 1, scale: 1 }}
             transition={{ ...spring.modal, delay: reduced ? 0 : 0.28, opacity: { duration: dur.base, delay: reduced ? 0 : 0.28 } }}>
-            <p className="text-[15px] font-medium text-ink-secondary">{t("mobile.onboarding.linked")}</p>
+            <p className="text-lead font-medium text-ink-secondary">{t("mobile.onboarding.linked")}</p>
             <p className="mt-1.5 text-[30px] font-semibold leading-[1.15] tracking-tight text-ink">{name}</p>
             {bots && bots.length > 0 && <p className="mt-2 text-[16px] text-ink-secondary">{t("mobile.onboarding.botsReady", { count: bots.length })}</p>}
           </motion.div>

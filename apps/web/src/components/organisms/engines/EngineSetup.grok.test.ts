@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { setLocale } from "@/lib/i18n";
 import { BotEditorStore, type InstanceInfo, type useStore } from "@/state/store";
-import { EngineSetup, grokKeyInstead } from "./EngineSetup";
+import { EngineSetup } from "./EngineSetup";
+import { grokKeyInstead } from "./engine-setup-facts";
 
 const CURL = "curl -fsSL https://x.ai/cli/install.sh | bash";
 const NOT_INSTALLED = "Grok with your grok.com subscription isn't installed here. Use an xAI API key instead.";

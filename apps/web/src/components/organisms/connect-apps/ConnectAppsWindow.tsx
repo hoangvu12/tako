@@ -12,12 +12,13 @@ import { useMediaQuery } from "@/lib/use-media-query";
 import type { TokenAppId } from "../../../../../../packages/shared/app-tokens";
 import { REPLACED_BY_EMAIL } from "../../../../../../packages/shared/connected-apps";
 import { Button } from "@/components/atoms/Button";
+import { IconButton } from "@/components/atoms/IconButton";
 import { SignInTogetherWindow } from "@/components/organisms/message-cards/ConnectorCardWindow";
 import { PopupsHere } from "@/components/molecules/PopupsHere";
 import { NARROW_WINDOW, Window, WindowPresence } from "@/components/molecules/Window";
 import { EmailCard } from "./EmailCard";
+import { EmptyNote } from "@/components/molecules/EmptyNote";
 import { WindowClose } from "@/components/molecules/WindowClose";
-import { IconButton } from "@/components/atoms/IconButton";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { McpServersPanel } from "./McpServersPanel";
 import { takeConnectAppsReturn } from "@/components/organisms/onboarding/SidebarTemplates";
@@ -32,7 +33,7 @@ import { GmailPassword, TokenCard } from "./TokenCard";
 import { useApps } from "./use-apps";
 import { useConnectAppsNav } from "./use-nav";
 import { useConnectAppsPhoneBar } from "./use-phone-bar";
-import { AppsRail, BesideConnected, EmptyList, formatCount, Group, AppSearch, listedNames, UncheckedList } from "./window-parts";
+import { AppsRail, BesideConnected, formatCount, Group, AppSearch, listedNames, UncheckedList } from "./window-parts";
 import { ScrollThumb } from "@/components/atoms/ScrollThumb";
 import { say } from "@/components/molecules/Toasts";
 import { WindowedRows } from "@/components/molecules/WindowedRows";
@@ -224,7 +225,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
       {unreadCard}
       {hits.length > 0 ? <Group title={t("connectApps.section.apps")}>{rows(hits)}</Group> : (
         <>
-          <EmptyList title={t("connectApps.noApp", { query: trimmed })} hint={t("connectApps.noApp.hint")} />
+          <EmptyNote title={t("connectApps.noApp", { query: trimmed })} className="wrap-anywhere">{t("connectApps.noApp.hint")}</EmptyNote>
           <Group>
             {[EMAIL, CUSTOM_MCP].flatMap((id) => byId.get(id) ?? []).map(row)}
           </Group>
@@ -241,8 +242,8 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
       <>
         {unreadCard}
         {home && !connected.length && !unread && (unchecked.length > 0 ? <UncheckedList checks={unchecked} />
-          : mine.length > 0 ? <EmptyList icon="plug" title={t("apps.connected")} oneLineEach hint={listedNames(mine.map(({ label }) => label))} />
-          : <EmptyList icon="plug" title={t("connectApps.nothingYet")} hint={t("connectApps.nothingYet.hint")} />)}
+          : mine.length > 0 ? <EmptyNote title={t("apps.connected")} className="wrap-anywhere">{listedNames(mine.map(({ label }) => label))}</EmptyNote>
+          : <EmptyNote title={t("connectApps.nothingYet")}>{t("connectApps.nothingYet.hint")}</EmptyNote>)}
         {connected.length > 0 && <Group title={t("apps.connected")} beside={home && <BesideConnected unchecked={unchecked} foundLate={mine.filter((entry) => !connected.includes(entry) && !rest.includes(entry)).map(({ label }) => label)} />} data-list="connected">{rows(connected)}</Group>}
         {home && <Group tight={connected.length > 0}><LinkRow label={t("connectApps.ownServers")} value={apps.ownServerCount ? formatCount(apps.ownServerCount) : undefined} onOpen={openServers} data-own-servers="" /></Group>}
         {rest.length > 0 && <Group title={home ? t("connectApps.popular") : appCount(rest.length)} data-list="apps">{rows(rest)}</Group>}
@@ -318,7 +319,6 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
   </>);
   const frame = {
     ref: dialog,
-    "aria-label": t("connectApps.title"),
     "data-connect-apps": "",
     "data-tour": "apps-panel",
     "data-compact": compact ? "" : undefined,
@@ -326,9 +326,9 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
     onAnimationEnd: (event: AnimationEvent<HTMLDivElement>) => { if ((event.target as Element).parentElement?.parentElement === event.currentTarget) setSlidesOnArrival(false); },
     className: "ca-dialog",
   };
-  if (phone) return <div role="dialog" aria-modal="true" tabIndex={-1} onKeyDown={keepTabInside} {...frame}><PopupsHere>{content}</PopupsHere></div>;
+  if (phone) return <div tabIndex={-1} onKeyDown={keepTabInside} {...frame}><PopupsHere>{content}</PopupsHere></div>;
   return (
-    <Window size="page" initialFocus={() => dialog.current} onClose={onClose} onEscape={onEscape} entrance={!returning} exit={!handsOver} {...frame}>
+    <Window size="page" aria-label={t("connectApps.title")} initialFocus={() => dialog.current} onClose={onClose} onEscape={onEscape} entrance={!returning} exit={!handsOver} {...frame}>
       {content}
     </Window>
   );

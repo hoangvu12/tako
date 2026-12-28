@@ -43,14 +43,14 @@ export function AiStep({ tested, onNext }: { tested: WelcomeAiNow | null; onNext
       footer={<>
         <FunnelNext data-funnel-ai-continue="" autoFocus={goes} disabled={!goes}
           onClick={onNext}>{t("funnel.next")}</FunnelNext>
-        {!connected.length && free && <p data-funnel-free-line="" className="text-center text-[13px] leading-[18px] text-ink-tertiary">{t("funnel.ai.freeUntil")}</p>}
+        {!connected.length && free && <p data-funnel-free-line="" className="text-center text-label text-ink-tertiary">{t("funnel.ai.freeUntil")}</p>}
         {!goes && <FunnelLater data-funnel-later="" onClick={onNext}>{t("funnel.ai.later")}</FunnelLater>}
       </>}>
       <AiCards tested={tested} onMore={() => setMore(true)} foundFirst
         onMissing={bringBackAi} />
 
       {tested?.state === "failed" && (
-        <div role="alert" data-ai-silent="" className="mt-5 flex flex-col items-center gap-2 text-[13px] leading-5 text-ink">
+        <div role="alert" data-ai-silent="" className="mt-5 flex flex-col items-center gap-2 text-label leading-5 text-ink">
           <p>{tested.error ?? t("onboarding.engines.noAnswer", { name: tested.instance.displayName })}</p>
           <Button size="row" icon={<RefreshCw />} onClick={tested.retry}>{t("common.checkAgain")}</Button>
         </div>

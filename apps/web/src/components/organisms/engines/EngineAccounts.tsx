@@ -12,10 +12,13 @@ import { Button } from "@/components/atoms/Button";
 import { IconButton } from "@/components/atoms/IconButton";
 import { ConfirmDialog } from "@/components/molecules/ConfirmDialog";
 import { ClaudeSignIn } from "./ClaudeSignIn";
-import { DeviceSignIn, deviceSignInProvider } from "./DeviceSignIn";
+import { DeviceSignIn } from "./DeviceSignIn";
+import { signInProvider } from "@/components/organisms/onboarding/connect-stages";
 import { ChatGptPlanStatus } from "./ChatGptPlanStatus";
 import { EngineCard } from "./EngineLibrary";
-import { CommandRow, EngineSetup, EngineUpdateNotice, EngineWarningNotice } from "./EngineSetup";
+import { CommandRow } from "./CommandRow";
+import { EngineSetup } from "./EngineSetup";
+import { EngineUpdateNotice, EngineWarningNotice } from "./ServerEngineInstall";
 import { Menu, menuGroups, MenuTrigger } from "@/components/molecules/Menu";
 import { Card as RowsCard } from "@/components/molecules/RowGroup";
 import { FormDialog, FormField } from "@/components/molecules/FormDialog";
@@ -28,7 +31,7 @@ export function accountGroupOf(instance: InstanceInfo): AccountGroup | null {
   if (instance.access === "custom" || instance.access === "api") return null;
   if (instance.driverKind === "claudeAgent") return "claude";
   const method = instance.authentication?.method;
-  return instance.snapshot.chatgptPlan === true || ((method === "device-code" || method === "browser-pkce") && deviceSignInProvider(instance.driverKind) === "codex")
+  return instance.snapshot.chatgptPlan === true || ((method === "device-code" || method === "browser-pkce") && signInProvider(instance.driverKind) === "codex")
     ? "chatgpt" : null;
 }
 
@@ -95,7 +98,7 @@ function AccountMenu({ group, instance, onRename }: { group: AccountGroup; insta
       <Menu label={label} rows={rows}>
         <MenuTrigger disabled={busy} render={<IconButton busy={busy} label={label} className="-me-2"><MoreHorizontal size={16} /></IconButton>} />
       </Menu>
-      {error && <p role="alert" className="absolute right-0 top-full z-30 mt-1 w-[260px] rounded-lg bg-card p-2 text-[12px] text-danger shadow-lg">{error}</p>}
+      {error && <p role="alert" className="absolute right-0 top-full z-30 mt-1 w-[260px] rounded-lg bg-card p-2 text-small text-danger shadow-lg">{error}</p>}
       <ConfirmDialog
         open={confirm === "signOut"}
         art={<KeyRound size={24} className="text-ink-secondary" />}

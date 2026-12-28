@@ -222,7 +222,6 @@ describe("install from Settings on the server", () => {
     const standalone = render(opencode({ standalone: { version: "1.19.4", downloadBytes: 79_667_571 } }));
     expect(standalone).toContain("Install OpenCode here");
     expect(standalone).not.toContain("npm install -g opencode-ai");
-    // Decimal megabytes, as macOS and Windows show file sizes: 79,667,571 bytes is about 80 MB.
     expect(standalone).toContain("About 80 MB download");
     expect(render(opencode({ standalone: { version: "1.19.4", downloadBytes: 64_291_659 } }))).toContain("About 64 MB download");
     const withNpm = render(opencode({ standalone: { version: "1.19.4", downloadBytes: 79_667_571 }, package: "opencode-ai" }));

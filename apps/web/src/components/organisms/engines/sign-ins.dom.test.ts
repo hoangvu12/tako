@@ -8,7 +8,7 @@ import { mounted } from "@/testing/mounted";
 import { ClaudeSignIn } from "./ClaudeSignIn";
 import { DeviceSignIn } from "./DeviceSignIn";
 import { AddAccount } from "./EngineAccounts";
-import { ManagedEngineSetup } from "./EngineSetup";
+import { ManagedEngineSetup } from "./ManagedEngineSetup";
 
 interface Asked { to: string; body: unknown }
 interface Answer { body: object; status?: number }

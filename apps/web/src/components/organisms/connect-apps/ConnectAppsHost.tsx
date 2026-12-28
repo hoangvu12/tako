@@ -3,6 +3,7 @@ import { WindowPresence } from "@/components/molecules/Window";
 
 import { OnBotDevice } from "@/components/organisms/app-frame/OnBotDevice";
 import { lazyScreen, TeamLibraryPanel } from "@/components/organisms/app-frame/lazy-screens";
+import { t } from "@/lib/i18n";
 import { phoneApp } from "@/lib/store-app";
 import { sheetsUp } from "@/mobile/chrome";
 import { Sheet } from "@/mobile/Sheet";
@@ -70,11 +71,11 @@ export function ConnectAppsHost() {
       {idle && <AppsKeptReady />}
       {phone ? (
         shown && (phoneMode.current === "push" ? (
-          <SheetPush open={open} onClose={closeConnectApps} bare flush>
+          <SheetPush open={open} onClose={closeConnectApps} label={t("connectApps.title")} bare flush>
             {phoneWindow}
           </SheetPush>
         ) : (
-          <Sheet open={open} onClose={closeConnectApps} full flush bodyClassName="overflow-hidden pt-0! pb-0">
+          <Sheet open={open} onClose={closeConnectApps} label={t("connectApps.title")} full flush bodyClassName="overflow-hidden pt-0! pb-0">
             {phoneWindow}
           </Sheet>
         ))

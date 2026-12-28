@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
 
 vi.stubGlobal("window", {});
-const { connectedLabel } = await import("./McpServersPanel");
+const { connectedLabel } = await import("./tool-server-check");
 const tools = (count: number) => Array.from({ length: Math.min(count, 100) }, (_, index) => ({ name: `tool_${index}` }));
 
 beforeEach(() => setLocale("en"));

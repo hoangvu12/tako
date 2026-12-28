@@ -11,14 +11,12 @@ import { Window } from "@/components/molecules/Window";
 import { useNotesIntake } from "@/components/organisms/composer/NotesWaiting";
 import { WindowDragStrip } from "@/components/organisms/app-frame/DesktopCapabilities";
 import { AiStep } from "./AiStep";
-import { BringStatus } from "./BringStep";
 import { autoConnects, funnelSteps, nextStep, previousStep } from "./funnel";
 import { useFreeWarmup } from "./free-warmup";
 import { FunnelBar, WelcomeStep } from "./FunnelSteps";
 import { VoiceStep } from "./VoiceStep";
 import { useWelcomeAi } from "./welcome-ai";
 import { localDesktopPage } from "./WelcomeGate";
-import "@/styles/onboarding.css";
 import "@/styles/place-setup.css";
 
 type Config = ReturnType<typeof useStore>["state"]["config"];
@@ -31,8 +29,7 @@ async function nameFromComputer(config: Config, done: (config: NonNullable<Confi
   if (!name) return;
   try {
     done(await api<NonNullable<Config>>("/api/config", { method: "PUT", body: JSON.stringify({ profile: { name } }), signal: AbortSignal.timeout(10_000) }));
-  } catch {
-  }
+  } catch {}
 }
 
 export function WelcomeFlow({
@@ -69,7 +66,6 @@ export function WelcomeFlow({
 
   const [at, setAt] = useState<BeatId>(() => resumeBeat(steps, saved));
   atNow.current = at;
-  // the second click of a double click lands on the step it opened: it must not choose there
   const stepShownAt = useRef(0);
   useEffect(() => { stepShownAt.current = Date.now(); }, [at]);
   const swallowDoubleClick = (event: { detail: number; preventDefault(): void; stopPropagation(): void }) => {
@@ -86,7 +82,6 @@ export function WelcomeFlow({
   useEffect(() => showWelcome(), []);
   useEffect(() => {
     if (!replay) void nameFromComputer(state.config, (config) => dispatch({ type: "configStatus", config }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
     const title = root.current?.querySelector<HTMLElement>("#welcome-title");
@@ -107,8 +102,7 @@ export function WelcomeFlow({
         const run = replay ? completionPatch() : firstRunPatch(record.current, new Date());
         const config = await api("/api/config", { method: "PUT", body: JSON.stringify(run), signal: AbortSignal.timeout(10_000) });
         dispatch({ type: "configStatus", config });
-      } catch {
-      }
+      } catch {}
     },
     [dispatch, onDone, replay, keepsDraft],
   );
@@ -175,7 +169,6 @@ export function WelcomeFlow({
       onPaste={onPaste}
       className="welcome-screen left-[var(--rail-beside,0px)] w-auto flex-row overflow-y-auto"
     >
-      {/* first, so the back button and every control after it stay clickable (styles.css) */}
       <WindowDragStrip />
       {at !== "welcome" && steps.length > 1 && <FunnelBar at={index} count={steps.length} onBack={back ? () => go(back, "back") : null} />}
       <div key={at} data-from={from} className="place-step relative flex min-h-full w-full flex-col">
@@ -183,5 +176,15 @@ export function WelcomeFlow({
       </div>
       <BringStatus line={notesLine} />
     </Window>
+  );
+}
+
+function BringStatus({ line }: { line: string | null }) {
+  if (!line) return null;
+  return (
+    <p role="status" aria-live="polite" data-bring-status="done"
+      className="pointer-events-none fixed right-0 bottom-4 left-[var(--rail-beside,0px)] z-10 mx-auto flex w-fit max-w-[min(520px,calc(100%-32px))] items-center gap-2 rounded-window bg-ink/[0.05] px-3 py-1.5 text-small text-ink-secondary">
+      <span className="text-pretty">{line}</span>
+    </p>
   );
 }

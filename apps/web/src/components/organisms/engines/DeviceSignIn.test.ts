@@ -2,7 +2,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { api, ApiError } from "@/state/store";
-import { deviceFlowUnavailable, DeviceSignInProgress, deviceSignInProvider, startDeviceSignIn, type DeviceSignInStatus } from "./DeviceSignIn";
+import { deviceFlowUnavailable, DeviceSignInProgress, startDeviceSignIn, type DeviceSignInStatus } from "./DeviceSignIn";
+import { signInProvider } from "@/components/organisms/onboarding/connect-stages";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -108,8 +109,8 @@ describe("Grok Build device sign-in UI", () => {
   const renderGrok = (auth: DeviceSignInStatus) => renderToStaticMarkup(createElement(DeviceSignInProgress, { auth, provider: "grok" }));
 
   it("shows the code and xAI's own page, in Grok's words, not ChatGPT's", () => {
-    expect(deviceSignInProvider("grokAgent")).toBe("grok");
-    expect(deviceSignInProvider("codex")).toBe("codex");
+    expect(signInProvider("grokAgent")).toBe("grok");
+    expect(signInProvider("codex")).toBe("codex");
     const html = renderGrok(grok);
     expect(html).toContain("WDJB-MJHT");
     expect(html).toContain('href="https://accounts.x.ai/device"');
@@ -158,7 +159,6 @@ describe("Codex sign-in from a chat or Settings", () => {
   const browser: DeviceSignInStatus = { phase: "waiting", flowId: "browser-flow", authorizationUrl, expiresAt: "2030-01-01T12:00:00.000Z",
     loopback: { authorizationUrl, port: 1455, path: "/auth/callback" } };
 
-  // device-code sign-in fails unless the person enabled it in ChatGPT's security settings; onboarding uses the browser
   it("asks for the CLI's browser sign-in and keeps it when the browser is on the server's machine", async () => {
     const call = vi.fn(async () => ({ auth: browser, sameMachine: true }));
     expect(await startDeviceSignIn(call, "/api/instances/codex/auth")).toEqual(browser);

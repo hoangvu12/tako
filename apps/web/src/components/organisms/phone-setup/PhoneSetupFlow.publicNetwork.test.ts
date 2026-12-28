@@ -2,10 +2,10 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
 
-import { PhoneSetupFlowView, type CompanionState, type PhoneSetupController } from "./PhoneSetupFlow";
+import type { CompanionState } from "./companion-types";
+import { PhoneSetupFlowView } from "./PhoneSetupFlow";
+import type { PhoneSetupController } from "./use-phone-setup";
 
-// Windows Firewall drops a phone's connection on a network Windows calls Public, and Windows 11 calls a newly joined
-// Wi-Fi Public.
 const state: CompanionState = {
   enabled: true,
   keepAwake: false,

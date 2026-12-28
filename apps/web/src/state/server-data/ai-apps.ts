@@ -80,6 +80,10 @@ export interface ProgramTest {
   message?: string;
 }
 
+interface SignInStarted {
+  auth: { phase: string; flowId?: string | null; authorizationUrl?: string | null };
+}
+
 export function useAiAppActions() {
   const device = useAskedDevice(), answers = useKeptAnswers();
   const change = (instanceId: string, body: object) => sendTo<AiList>(device, { path: pathOf(instanceId), method: "PATCH", body });
@@ -91,6 +95,10 @@ export function useAiAppActions() {
     setProgram: (instanceId: string, cli: string) => change(instanceId, { cli }),
     testProgram: (cli: string, driver: string) => sendTo<ProgramTest>(device, { path: "/api/cli-test", method: "POST", body: { cli, driver } }),
     updateClaude: (instanceId: string) => sendTo<{ version: string }>(device, { path: `${pathOf(instanceId)}/claude-update`, method: "POST", body: {} }),
+    install: (instanceId: string) => sendTo<Partial<AiList> & { usingAppCopy?: boolean }>(device, { path: `${pathOf(instanceId)}/install`, method: "POST" }),
+    startSignIn: (instanceId: string) => sendTo<SignInStarted>(device, { path: `${pathOf(instanceId)}/auth/start`, method: "POST" }),
+    completeSignIn: (instanceId: string, flowId: string, code: string) => sendTo<unknown>(device, { path: `${pathOf(instanceId)}/auth/complete`, method: "POST", body: { flowId, code } }),
+    cancelSignIn: (instanceId: string, flowId: string) => sendTo<unknown>(device, { path: `${pathOf(instanceId)}/auth/cancel`, method: "POST", body: { flowId } }),
     takeFound: (instanceId: string) => change(instanceId, { chosen: true }),
     signOut: (instanceId: string) => sendTo<AiList>(device, { path: `${pathOf(instanceId)}/auth/sign-out`, method: "POST" }),
     removeAccount: (instanceId: string) => sendTo<AiList>(device, { path: pathOf(instanceId), method: "DELETE" }),

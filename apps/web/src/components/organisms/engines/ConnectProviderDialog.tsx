@@ -15,9 +15,9 @@ import { KeyCheckNote } from "@/components/organisms/keys/KeyCheckNote";
 import { cleanKey } from "@/components/organisms/keys/key-save";
 import { keyedInApiKeys } from "@/components/organisms/keys/key-catalog";
 import { FormDialog, FormField } from "@/components/molecules/FormDialog";
-import { DisconnectProvider } from "./EnginesSettings";
+import { DisconnectProvider } from "./ProviderConnection";
 import { engineReady } from "./EngineLibrary";
-import { connectsInApp } from "@/components/organisms/onboarding/connect-flow";
+import { connectsInApp } from "@/components/organisms/onboarding/connect-stages";
 import { aiTiles, type AiTileId } from "@/components/organisms/onboarding/funnel";
 import { ConnectPanel, useConnectFlow } from "./SignInPill";
 import { fieldLabelCls } from "@/components/molecules/GrokDialog";
@@ -114,7 +114,7 @@ export function ConnectProviderDialog({ provider, place, model, onClose }: {
       <FormDialog data-panel-modal="connect-provider" data-provider-connected="" title={provider.label} description={placeLine(place)} onClose={onClose}>
         {connected.map((instance) => (
           <div key={instance.instanceId} data-provider-connection={instance.instanceId} className="flex flex-col gap-1.5">
-            <p className="m-0 flex items-center gap-1.5 text-[13px] leading-[18px] text-ink">
+            <p className="m-0 flex items-center gap-1.5 text-label text-ink">
               <Check size={13} strokeWidth={2.5} aria-hidden="true" className="shrink-0 text-success" />{connectedVia(instance)}
             </p>
             <DisconnectProvider instance={instance} />
@@ -151,7 +151,7 @@ export function ConnectProviderDialog({ provider, place, model, onClose }: {
           <Button data-connect-sign-in onClick={openSignIn}>
             {provider.signIn.label}
           </Button>
-          <p className="m-0 text-center text-[12px] leading-4 text-ink-tertiary">{t("models.connect.orKey")}</p>
+          <p className="m-0 text-center text-small text-ink-tertiary">{t("models.connect.orKey")}</p>
         </div>
       )}
       {(provider.fields ?? []).map((field) => (
@@ -180,7 +180,7 @@ export function ConnectProviderDialog({ provider, place, model, onClose }: {
             placeholder={provider.keyPlaceholder ?? "…"} spellCheck={false} autoComplete="off" />
         </div>
       )}
-      <div className="flex min-h-5 flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] leading-4">
+      <div className="flex min-h-5 flex-wrap items-center gap-x-3 gap-y-1.5 text-small">
         {provider.keyUrl && needsKey && (
           <a href={provider.keyUrl} target="_blank" rel="noreferrer" className="whitespace-nowrap text-ink-secondary underline-offset-2 hover:text-ink hover:underline">
             {t("models.connect.getKey")}

@@ -30,7 +30,8 @@ vi.mock("@/state/store", async (original) => ({
   },
 }));
 
-const { DisconnectProvider, FoundProvider, HiddenEngines } = await import("./EnginesSettings");
+const { DisconnectProvider, FoundProvider } = await import("./ProviderConnection");
+const { HiddenEngines } = await import("./HiddenEngines");
 const instance = (extra: object) => ({ instanceId: "grok", driverKind: "grok", displayName: "Grok", snapshot: { state: "available", authenticated: true }, models: { default: "m", options: [] }, ...extra }) as never;
 
 let root: Root;

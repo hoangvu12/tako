@@ -16,7 +16,8 @@ vi.mock("motion/react", async (original) => {
 
 import { publishLiveFrame } from "@/lib/live-events";
 import { forgetAnswers } from "@/state/server-data/kept-answers";
-import { AUTO_RENEWALS, MINT_RETRY_MS, MobilePairingCard, RENEW_BEFORE_MS } from "./MobilePairingCard";
+import { MobilePairingCard } from "./MobilePairingCard";
+import { AUTO_RENEWALS, MINT_RETRY_MS, RENEW_BEFORE_MS } from "./use-phone-link";
 import { requireUserPresence } from "@/lib/user-presence";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -255,8 +256,6 @@ describe("no way for a phone to reach this workspace", () => {
 });
 
 describe("the presence check before a plain QR", () => {
-  // Windows Hello (or Touch ID) cancelled, failed or timed out: the card says so and offers another try, never a QR
-  // placeholder that waits for a phone forever
   it("a check that did not pass leaves a way to try again, and the next pass shows the QR", async () => {
     vi.mocked(requireUserPresence).mockResolvedValueOnce(false);
     await mount({});

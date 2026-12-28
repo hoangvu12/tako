@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Copy, LogIn, X } from "@/icons";
+import { LogIn } from "@/icons";
 import { api, ApiError, useStore } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { openExternalLink, openSignInPage } from "@/lib/app-links";
-import { useCopyFeedback } from "@/lib/copy-text";
 import type { LocaleKey } from "@/locales";
 import { deviceSignInLink, isDeviceSignInCode, type DeviceSignInProvider } from "../../../../../../packages/shared/device-sign-in";
 import { Spinner } from "@/components/atoms/Spinner";
-import { IconButton } from "@/components/atoms/IconButton";
 import { Button, ButtonLink } from "@/components/atoms/Button";
 import { CodexMark } from "@/components/atoms/icons/ProviderIcons";
+import { CopyIconButton } from "@/components/molecules/CopyButton";
+import { chatgptPlanLink, loopbackOf } from "@/components/organisms/onboarding/sign-in-links";
 import { friendlyError } from "@/lib/plain-error";
 
 export interface DeviceSignInStatus {
@@ -21,11 +21,6 @@ export interface DeviceSignInStatus {
   message?: string;
   loopback?: { authorizationUrl: string; port: number; path: string };
 }
-
-import { chatgptPlanLink, loopbackOf, signInProvider } from "@/components/organisms/onboarding/connect-flow";
-
-export { chatgptPlanLink };
-export const deviceSignInProvider = signInProvider;
 
 export const DEVICE_SIGN_IN_COPY: Record<DeviceSignInProvider, Record<"description" | "start" | "enterCode" | "open" | "security" | "connected" | "connectedAccount" | "failed" | "invalidChallenge", LocaleKey>> = {
   codex: {
@@ -120,11 +115,9 @@ const CODEX_MARK = <CodexMark className="fill-current" />;
 /** Security: never turn arbitrary process output into a sign-in link; the server validates this address too. */
 export function DeviceSignInProgress({ auth, browserPkce = false, provider = "codex", opened = true, onOpen }: { auth: DeviceSignInStatus; browserPkce?: boolean; provider?: DeviceSignInProvider;
   opened?: boolean; onOpen?: () => void }) {
-  const { state: codeCopy, copy: copyCode } = useCopyFeedback(auth.userCode ?? "");
   const copy = DEVICE_SIGN_IN_COPY[provider];
   const viaBrowser = !browserPkce ? loopbackLink(auth) : null;
   const link = browserPkce ? chatgptPlanLink(auth.authorizationUrl) : viaBrowser ?? deviceSignInLink(provider, auth.authorizationUrl, auth.userCode);
-  const copyLabel = t(codeCopy === "failed" ? "common.copyFailed" : "engineSetup.device.copyCode");
 
   if (auth.phase !== "waiting") {
     const label = auth.phase === "succeeded" ? t(copy.connected)
@@ -135,20 +128,15 @@ export function DeviceSignInProgress({ auth, browserPkce = false, provider = "co
   }
 
   if (!link || (!browserPkce && !viaBrowser && !isDeviceSignInCode(provider, auth.userCode))) {
-    return <p role="alert" className="text-[12px] text-danger">{t(browserPkce ? "engineSetup.chatgpt.invalidChallenge" : copy.invalidChallenge)}</p>;
+    return <p role="alert" className="text-small text-danger">{t(browserPkce ? "engineSetup.chatgpt.invalidChallenge" : copy.invalidChallenge)}</p>;
   }
 
   return (
     <div className="space-y-2 rounded-lg border border-transparent bg-app p-3">
-      {!browserPkce && !viaBrowser && <><p className="text-[12px] text-ink-secondary">{t(copy.enterCode)}</p>
+      {!browserPkce && !viaBrowser && <><p className="text-small text-ink-secondary">{t(copy.enterCode)}</p>
       <div className="flex items-center justify-between gap-2 rounded-lg bg-inset px-3 py-2">
         <code className="select-all font-mono text-lg font-semibold tracking-widest text-ink">{auth.userCode}</code>
-        <IconButton
-          label={copyLabel}
-          onClick={copyCode}
-        >
-          {codeCopy === "copied" ? <Check size={15} className="text-success" /> : codeCopy === "failed" ? <X size={15} className="text-danger" /> : <Copy size={15} />}
-        </IconButton>
+        <CopyIconButton text={auth.userCode ?? ""} label={t("engineSetup.device.copyCode")} />
       </div></>}
       <ButtonLink look="primary" icon={browserPkce ? CODEX_MARK : undefined} opensOutside={!browserPkce} href={link} target="_blank" rel="noopener noreferrer" data-device-open="" onClick={(event) => {
         onOpen?.();
@@ -156,13 +144,13 @@ export function DeviceSignInProgress({ auth, browserPkce = false, provider = "co
       }} className="w-full">
         {t(browserPkce ? "engineSetup.chatgpt.start" : copy.open)}
       </ButtonLink>
-      <p role="status" className="flex items-center gap-1.5 text-[12px] text-ink-secondary">
+      <p role="status" className="flex items-center gap-1.5 text-small text-ink-secondary">
         <Spinner size="note" /> {t(opened ? "engineSetup.device.waiting" : "engineSetup.device.notOpened")}
       </p>
       {auth.expiresAt && Number.isFinite(Date.parse(auth.expiresAt)) && (
-        <p className="text-[11px] text-ink-secondary">{t(browserPkce ? "engineSetup.chatgpt.expires" : "engineSetup.device.expires", { time: new Date(auth.expiresAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })}</p>
+        <p className="text-note text-ink-secondary">{t(browserPkce ? "engineSetup.chatgpt.expires" : "engineSetup.device.expires", { time: new Date(auth.expiresAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })}</p>
       )}
-      <p className="text-[11px] leading-relaxed text-ink-secondary">{t(browserPkce ? "engineSetup.chatgpt.security" : copy.security)}</p>
+      <p className="text-note leading-relaxed text-ink-secondary">{t(browserPkce ? "engineSetup.chatgpt.security" : copy.security)}</p>
     </div>
   );
 }
@@ -272,8 +260,8 @@ export function DeviceSignIn({ instanceId, browserPkce = false, provider = "code
           {auth || error ? t("engineSetup.device.tryAgain") : t(browserPkce ? "engineSetup.chatgpt.start" : copy.start)}
         </Button>
       )}
-      {error && <p role="alert" className="text-[12px] text-danger">{error}</p>}
-      {!browserPkce && provider === "codex" && <p className="text-[11px] leading-relaxed text-ink-secondary">{t("engineSetup.device.enableHint")}</p>}
+      {error && <p role="alert" className="text-small text-danger">{error}</p>}
+      {!browserPkce && provider === "codex" && <p className="text-note leading-relaxed text-ink-secondary">{t("engineSetup.device.enableHint")}</p>}
     </div>
   );
 }

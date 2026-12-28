@@ -8,7 +8,7 @@ import { AiCards } from "./AiCards";
 import { ConnectPanel, type ConnectFlowHandle } from "@/components/organisms/engines/SignInPill";
 import { ConnectProviderDialog } from "@/components/organisms/engines/ConnectProviderDialog";
 import type { ProviderInfo } from "@/state/server-data/model-companies";
-import type { ConnectState } from "./connect-flow";
+import type { ConnectState } from "./connect-stages";
 import { EngineSetupCard } from "@/components/organisms/app-frame/lazy-screens";
 
 await EngineSetupCard.preload();

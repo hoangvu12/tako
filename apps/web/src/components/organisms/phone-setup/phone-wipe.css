@@ -1,0 +1,5 @@
+.phone-wipe { display: grid; }
+.phone-wipe[data-wiping] { overflow: clip; }
+.phone-wipe-layer { position: relative; z-index: 0; grid-area: 1 / 1; min-width: 0; }
+.phone-wipe-layer[data-wipe] { animation: tako-fade-in 150ms var(--tako-ease-out); z-index: 1; }
+.phone-wipe-layer[data-wipe="out"] { animation: tako-fade-out 150ms var(--tako-ease-out) forwards; z-index: 0; pointer-events: none; }

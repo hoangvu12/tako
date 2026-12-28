@@ -6,8 +6,8 @@ import { routineTime, type PendingTeamImport } from "@/lib/team-import";
 import type { GrokReview } from "../../../../../../packages/shared/grok-marketplace";
 import type { PackageDocument } from "../../../../../../packages/shared/package-format";
 import { TextButton } from "@/components/atoms/TextButton";
-
-const SECTION = "mt-4 rounded-xl border border-transparent px-4 py-3 text-[13px] text-ink-secondary";
+import { TimeField } from "@/components/molecules/RoutineForm";
+import { ImportNote } from "./import-parts";
 
 export function GrokImportDetails({ pending, grok, retimed, onTime, onOpen }: {
   pending: PendingTeamImport;
@@ -19,25 +19,22 @@ export function GrokImportDetails({ pending, grok, retimed, onTime, onOpen }: {
   const routines = (pending.manifest as PackageDocument).package.routines ?? [];
   return (
     <>
-      <div className="mt-4 flex flex-wrap items-center gap-2 text-[13px] text-ink-secondary">
+      <div className="mt-4 flex flex-wrap items-center gap-2 text-label text-ink-secondary">
         <span>{t("grokImport.madeBy", { name: grok.creator })}</span>
         <TextButton look="accent" onClick={() => onOpen(grok.pageUrl)}>
           <span className="flex items-center gap-1">{t("grokImport.marketplacePage")}<ExternalLink size={12} /></span>
         </TextButton>
       </div>
-      <div className={SECTION}>
-        <div className="flex items-center gap-1.5 font-medium text-ink"><NotebookPen size={13} />{t("grokImport.memories", { profile: grok.memories.profile, log: grok.memories.log })}</div>
+      <ImportNote icon={NotebookPen} title={t("grokImport.memories", { profile: grok.memories.profile, log: grok.memories.log })}>
         <p className="mt-1">{t("grokImport.avatarShape", { shape: grok.avatarShape })}</p>
-      </div>
+      </ImportNote>
       {grok.startingSkill && (
-        <div className={SECTION}>
-          <div className="flex items-center gap-1.5 font-medium text-ink"><Sparkles size={13} />{t("grokImport.startingSkill", { skill: grok.startingSkill })}</div>
+        <ImportNote icon={Sparkles} title={t("grokImport.startingSkill", { skill: grok.startingSkill })}>
           {grok.flaggedSkills.length > 0 && <p className="mt-1">{t("grokImport.flaggedSkills", { names: grok.flaggedSkills.join(", ") })}</p>}
-        </div>
+        </ImportNote>
       )}
       {routines.length > 0 && (
-        <div className={SECTION}>
-          <div className="flex items-center gap-1.5 font-medium text-ink"><CalendarClock size={13} />{t("grokImport.routines")}</div>
+        <ImportNote icon={CalendarClock} title={t("grokImport.routines")}>
           <ul className="mt-2 flex flex-col gap-2">
             {routines.map((routine) => {
               const read = grok.routines.find((entry) => entry.key === routine.key);
@@ -48,27 +45,18 @@ export function GrokImportDetails({ pending, grok, retimed, onTime, onOpen }: {
                   <span>{noTime ? t("grokImport.noTime") : scheduleLabel(routine.schedule)}</span>
                   {read?.timing === "words" && !retimed.has(routine.key) && <span>· {t("grokImport.readFromWords")}</span>}
                   {read?.shipsDisabled && <span>· {t("grokImport.shipsDisabled")}</span>}
-                  <input
-                    type="time"
-                    value={noTime ? "" : routineTime(pending, routine.key)}
-                    onChange={(event) => event.target.value && onTime(routine.key, event.target.value)}
-                    aria-label={t("grokImport.routineTime", { name: routine.name })}
-                    className="rounded-lg bg-raised/80 px-2 py-1 text-[13px] text-ink focus:outline-none"
-                  />
+                  <TimeField label={t("grokImport.routineTime", { name: routine.name })} value={noTime ? "" : routineTime(pending, routine.key)} onChange={(time) => { if (time) onTime(routine.key, time); }} />
                 </li>
               );
             })}
           </ul>
-        </div>
+        </ImportNote>
       )}
       {grok.plugins.length > 0 && (
-        <div className={SECTION}>
-          <div className="flex items-center gap-1.5 font-medium text-ink"><Plug size={13} />{t("grokImport.plugins", { names: grok.plugins.join(", ") })}</div>
-        </div>
+        <ImportNote icon={Plug} title={t("grokImport.plugins", { names: grok.plugins.join(", ") })} />
       )}
       {grok.toolMentions.length > 0 && (
-        <div className={SECTION}>
-          <div className="font-medium text-ink">{t("grokImport.tools")}</div>
+        <ImportNote title={t("grokImport.tools")}>
           <ul className="mt-1">
             {grok.toolMentions.map((mention) => (
               <li key={`${mention.kind}-${mention.name}`}>
@@ -76,7 +64,7 @@ export function GrokImportDetails({ pending, grok, retimed, onTime, onOpen }: {
               </li>
             ))}
           </ul>
-        </div>
+        </ImportNote>
       )}
     </>
   );

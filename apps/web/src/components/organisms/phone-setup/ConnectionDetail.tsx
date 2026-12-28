@@ -1,10 +1,8 @@
 import { useState } from "react";
-import { Check, Copy, X } from "@/icons";
-import { useCopyFeedback } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
 import { SteadyLabel } from "@/components/atoms/SteadyLabel";
-import { IconButton } from "@/components/atoms/IconButton";
 import { Button } from "@/components/atoms/Button";
+import { CopyIconButton } from "@/components/molecules/CopyButton";
 
 export const addressPreview = (value: string): string => {
   if (value.length <= 3) return "…";
@@ -15,7 +13,6 @@ export const addressPreview = (value: string): string => {
 
 export function ConnectionDetail({ label, value }: { label: string; value: string }) {
   const [revealed, setRevealed] = useState(false);
-  const { state: copyState, copy } = useCopyFeedback(value);
 
   return (
     <div className="flex min-h-12 items-center gap-3 px-3.5 py-2.5">
@@ -26,9 +23,7 @@ export function ConnectionDetail({ label, value }: { label: string; value: strin
           {t(revealed ? "automations.address.hideSecret" : "automations.address.revealSecret")}
         </SteadyLabel>
       </Button>
-      <IconButton size="row" onClick={copy} label={copyState === "failed" ? t("common.copyFailed") : t("settings.domain.copyField", { field: label })}>
-        {copyState === "copied" ? <Check size={13} className="text-success" /> : copyState === "failed" ? <X size={13} className="text-danger" /> : <Copy size={13} />}
-      </IconButton>
+      <CopyIconButton size="row" text={value} label={t("settings.domain.copyField", { field: label })} />
     </div>
   );
 }

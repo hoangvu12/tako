@@ -6,7 +6,7 @@ import { useRoutineWake } from "@/lib/routine-sleep";
 import { Card } from "@/components/molecules/RowGroup";
 import { NoteRow } from "@/components/molecules/Row";
 import { SwitchRow } from "@/components/molecules/ControlRows";
-import type { CompanionState } from "@/components/organisms/phone-setup/PhoneSetupFlow";
+import type { CompanionState } from "@/components/organisms/phone-setup/companion-types";
 import { sleepDeviceWord } from "@/components/organisms/routines/RoutineSleepCard";
 
 export function KeepAwakeGroup({ phones }: { phones: boolean }) {

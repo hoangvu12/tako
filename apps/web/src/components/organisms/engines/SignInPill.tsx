@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { Check, Copy, X } from "@/icons";
+import { Check } from "@/icons";
 import { openSignInPage } from "@/lib/app-links";
 import { useCopyFeedback } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
@@ -15,7 +15,9 @@ import { Progress } from "@/components/atoms/Progress";
 import { Pressable } from "@/components/atoms/Pressable";
 import { Button } from "@/components/atoms/Button";
 import { StageSwap } from "@/components/molecules/ConnectMotion";
-import { ConnectFlow, measured, type ConnectInstance, type ConnectState, type ConnectTarget, type InstallProgress } from "@/components/organisms/onboarding/connect-flow";
+import { CopyButton } from "@/components/molecules/CopyButton";
+import { ConnectFlow } from "@/components/organisms/onboarding/connect-flow";
+import { measured, type ConnectInstance, type ConnectState, type ConnectTarget, type InstallProgress } from "@/components/organisms/onboarding/connect-stages";
 
 export function siteName(driverKind: string): string {
   switch (driverKind) {
@@ -87,9 +89,9 @@ export function PasteSlot({ name, onSubmit, problem = null, guide = "" }: { name
   const label = t("onboarding.meet.paste", { name });
   return (
     <form data-sign-in="paste" className="flex w-[288px] max-w-full flex-col items-center gap-2" onSubmit={(event) => { event.preventDefault(); onSubmit(code); }}>
-      {guide && <p id={guideId} data-connect-guide="" className="m-0 mb-1 w-[360px] max-w-[90vw] text-center text-[14px] leading-5 text-ink">{guide}</p>}
+      {guide && <p id={guideId} data-connect-guide="" className="m-0 mb-1 w-[360px] max-w-[90vw] text-center text-body text-ink">{guide}</p>}
       <TextField size="card" autoFocus value={code} onValueChange={setCode} aria-label={label} aria-describedby={guide ? guideId : undefined} placeholder={label} wrong={Boolean(problem)} spellCheck={false} autoCorrect="off" autoCapitalize="off" />
-      {problem && <p role="alert" data-paste-problem="" className="m-0 max-w-[400px] text-center text-[13px] leading-[18px] text-danger">{problem}</p>}
+      {problem && <p role="alert" data-paste-problem="" className="m-0 max-w-[400px] text-center text-label text-danger">{problem}</p>}
       <Button type="submit" disabled={!code.trim()}>{t("onboarding.meet.pasteSubmit")}</Button>
     </form>
   );
@@ -98,12 +100,12 @@ export function PasteSlot({ name, onSubmit, problem = null, guide = "" }: { name
 function Busy({ label, hint, seconds }: { label: string; hint?: string | null; seconds: number }) {
   return (
     <div role="status" aria-live="polite" className="flex flex-col items-center gap-1 text-center">
-      <p className="m-0 flex items-center gap-2 text-[14px] leading-5 text-ink">
+      <p className="m-0 flex items-center gap-2 text-body text-ink">
         <Spinner />
         {label}
         {seconds >= 5 && <span className="tabular-nums text-ink-tertiary">{t("connect.elapsed", { seconds })}</span>}
       </p>
-      {hint && <p className="m-0 max-w-[360px] text-[12px] leading-4 text-ink-secondary">{hint}</p>}
+      {hint && <p className="m-0 max-w-[360px] text-small text-ink-secondary">{hint}</p>}
     </div>
   );
 }
@@ -118,13 +120,13 @@ export function InstallBusy({ label, progress, align = "center" }: { label: stri
   const detail = setup ? t("connect.stage.settingUp") : t("connect.stage.downloaded", { received: Math.min(totalMb, Math.floor(progress.received / MB)), total: totalMb });
   return (
     <div role="status" aria-live="polite" className={align === "start" ? "flex flex-col items-start gap-1 text-left" : "flex flex-col items-center gap-1 text-center"}>
-      <p className="m-0 flex items-center gap-2 text-[14px] leading-5 text-ink">
+      <p className="m-0 flex items-center gap-2 text-body text-ink">
         <Spinner />
         {label}
         {!setup && <span className="tabular-nums text-ink-tertiary">{t("connect.stage.percent", { percent })}</span>}
       </p>
       <Progress label={label} value={setup ? 100 : percent} valueText={detail} className="my-1 w-[200px]" />
-      <p className="m-0 text-[12px] leading-4 tabular-nums text-ink-secondary">{detail}</p>
+      <p className="m-0 text-small tabular-nums text-ink-secondary">{detail}</p>
     </div>
   );
 }
@@ -134,8 +136,8 @@ const OTHER_WAY_AFTER = 45;
 function WaitHelp({ guide, seconds }: { guide: string; seconds: number }) {
   return (
     <div className="flex max-w-[380px] flex-col items-center gap-1 text-center">
-      {guide && <p data-connect-guide="" className="m-0 text-[12px] leading-4 text-ink-secondary">{guide}</p>}
-      {seconds >= STILL_WAITING_AFTER && <p data-connect-still="" className="m-0 text-[12px] leading-4 text-ink-tertiary tabular-nums">{t("connect.stillWaiting", { seconds })}</p>}
+      {guide && <p data-connect-guide="" className="m-0 text-small text-ink-secondary">{guide}</p>}
+      {seconds >= STILL_WAITING_AFTER && <p data-connect-still="" className="m-0 text-small text-ink-tertiary tabular-nums">{t("connect.stillWaiting", { seconds })}</p>}
     </div>
   );
 }
@@ -155,7 +157,7 @@ function CodeStep({ code, site, link, onOpen, cancel, guide, seconds, onTrouble,
   guide: string; seconds: number; onTrouble?: () => void; opened?: boolean }) {
   const { state, copy } = useCopyFeedback(code ?? "");
   const copied = state === "copied";
-  const waiting = <div role="status" aria-live="polite" className="flex items-center gap-2 text-[13px] leading-[18px] text-ink-secondary">
+  const waiting = <div role="status" aria-live="polite" className="flex items-center gap-2 text-label text-ink-secondary">
     <Spinner />
     {code ? t("connect.stage.waiting") : t("connect.stage.finishInBrowser", { site })}
   </div>;
@@ -173,7 +175,7 @@ function CodeStep({ code, site, link, onOpen, cancel, guide, seconds, onTrouble,
   const [before, after = ""] = t("connect.stage.enterCode", { site: "\u0000" }).split("\u0000");
   return <>
     <Pressable onClick={copy} data-sign-in="code" aria-label={t("connect.copyCode")} className="rounded-xl bg-composer px-4 py-1.5 font-mono text-[20px] font-medium tracking-[0.12em] text-ink ready:hover:bg-fill-hover">{code}</Pressable>
-    <p className="m-0 text-center text-[13px] leading-[18px] text-ink-secondary">
+    <p className="m-0 text-center text-label text-ink-secondary">
       {before}{link && onOpen
         ? <TextButton look="accent" onClick={onOpen} className="-mx-1.5">{linkText(link, true)}</TextButton>
         : site}{after}
@@ -188,18 +190,6 @@ function CodeStep({ code, site, link, onOpen, cancel, guide, seconds, onTrouble,
     <WaitHelp guide={guide} seconds={seconds} />
     <OtherWay seconds={seconds} onTrouble={onTrouble} />
   </>;
-}
-
-function CopyLinkButton({ link, prominent = false }: { link: string; prominent?: boolean }) {
-  const { state, copy } = useCopyFeedback(link);
-  return (
-    <Button look={prominent ? "secondary" : "quiet"} icon={state === "copied" ? <Check /> : state === "failed" ? <X /> : <Copy />}
-      onClick={copy}
-      data-connect-copy-link=""
-    >
-      {t(state === "copied" ? "engineSetup.copied" : state === "failed" ? "common.copyFailed" : "connect.copyLink")}
-    </Button>
-  );
 }
 
 export function ConnectPanel({ flow, name, driverKind, onTrouble }: {
@@ -240,7 +230,7 @@ export function ConnectPanel({ flow, name, driverKind, onTrouble }: {
       break;
     case "connected":
       body = (
-        <p role="status" className="m-0 flex items-center gap-1.5 text-[14px] leading-5 text-success">
+        <p role="status" className="m-0 flex items-center gap-1.5 text-body text-success">
           <Check size={14} strokeWidth={2.5} aria-hidden="true" className="connect-check-in" />{t("connect.stage.connected")}
         </p>
       );
@@ -263,7 +253,7 @@ export function ConnectPanel({ flow, name, driverKind, onTrouble }: {
               : state.opened
                 ? <Button look="quiet" onClick={() => void flow.openAgain()}>{t("connect.openAgain")}</Button>
                 : <Button opensOutside onClick={() => void flow.openAgain()} data-connect-open="">{t("connect.openSite", { site })}</Button>)}
-            {state.link && <CopyLinkButton link={state.link} prominent={manual} />}
+            {state.link && <CopyButton text={state.link} look={manual ? "secondary" : "quiet"} data-connect-copy-link="">{t("connect.copyLink")}</CopyButton>}
             {cancel}
           </div>
           <OtherWay seconds={seconds} onTrouble={onTrouble} />
@@ -281,7 +271,7 @@ export function ConnectPanel({ flow, name, driverKind, onTrouble }: {
           : installing ? (state.installReason && state.installReason !== "other" ? installFailedText(state.installReason, name) : t("connect.installFailed", { name }))
             : state.message ?? (state.reason === "unavailable" ? t("connect.unavailable", { name }) : t("connect.failed", { name }));
       body = <>
-        <p role="alert" className="m-0 max-w-[400px] text-center text-[13px] leading-[18px] text-danger">{plain}</p>
+        <p role="alert" className="m-0 max-w-[400px] text-center text-label text-danger">{plain}</p>
         <div className="flex items-center gap-1.5">
           <Button onClick={flow.retry}>{t("common.tryAgain")}</Button>
           {state.at === "waiting" && state.link && <Button look="quiet" onClick={() => void flow.openAgain()} data-connect-reopen="">{t("connect.openAgain")}</Button>}

@@ -33,7 +33,7 @@ export function RefreshEngines({ onChecked }: { onChecked?: () => void } = {}) {
     }}>
       {t("engines.library.refresh")}
     </Button>
-    {error && <p role="alert" className="mt-1 text-[12px] text-danger">{t("engineSetup.checkFailed", { reason: error })}</p>}
-    {checked && <p role="status" className="mt-1 text-[11px] text-ink-secondary">{t("engineSetup.checked")}</p>}
+    {error && <p role="alert" className="mt-1 text-small text-danger">{t("engineSetup.checkFailed", { reason: error })}</p>}
+    {checked && <p role="status" className="mt-1 text-note text-ink-secondary">{t("engineSetup.checked")}</p>}
   </div>;
 }

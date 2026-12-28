@@ -20,7 +20,8 @@ vi.mock("@/state/store", () => ({
 vi.mock("@/lib/app-links", () => ({ openExternalLink: vi.fn(async () => {}) }));
 
 import { forgetAnswers } from "@/state/server-data/kept-answers";
-import { McpServersPanel, SWITCH_SETTLE_MS } from "./McpServersPanel";
+import { McpServersPanel } from "./McpServersPanel";
+import { SWITCH_SETTLE_MS } from "./use-tool-servers-panel";
 
 const ID = "id-7f3a9c2e1b.access";
 const SECRET = "secret-9d8e7f6a5b4c3d2e1f";

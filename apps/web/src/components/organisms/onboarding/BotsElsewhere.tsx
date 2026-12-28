@@ -99,7 +99,7 @@ export function PlacesHub({ places, counts, lit, opening, failed, onOpen, onAdd 
     <Window size="screen" aria-labelledby="elsewhere-title" aria-busy={busy || undefined} data-elsewhere="bots-on" dismissible={false} onClose={() => {}} className="flex-row overflow-y-auto">
       <WindowDragStrip />
       <div className="m-auto w-full max-w-[480px] px-6 py-12">
-        <h1 id="elsewhere-title" className="px-3 text-[22px] font-semibold leading-snug text-ink">{t("elsewhere.pick.title")}</h1>
+        <h1 id="elsewhere-title" className="px-3 text-heading font-semibold leading-snug text-ink">{t("elsewhere.pick.title")}</h1>
         <div className={ROWS}>
           <Rows>
             {places.map((place) => (
@@ -107,7 +107,7 @@ export function PlacesHub({ places, counts, lit, opening, failed, onOpen, onAdd 
                 <PlaceRow place={place} count={counts[place.id]} lit={holds(place) && !place.active}
                   opening={opening === place.id} busy={busy} onOpen={() => onOpen(place.id)} />
                 {failed === place.id && !busy && (
-                  <p role="alert" data-row-note="" className="pb-1.5 pl-[52px] pr-3 text-[12px] leading-4 text-danger [overflow-wrap:anywhere]">
+                  <p role="alert" data-row-note="" className="pb-1.5 pl-[52px] pr-3 text-small text-danger [overflow-wrap:anywhere]">
                     {t("elsewhere.openFailed", { name: place.name })}
                   </p>
                 )}
@@ -136,7 +136,7 @@ function PlaceRow({ place, count, lit, opening, busy, onOpen }: {
       aria-label={[t("settings.s2.servers.switchTo", { name: place.name }), hint].filter(Boolean).join(" · ")} onClick={onOpen} className={cn(rowCls, lit && "bg-ink/[0.05] ready:hover:bg-ink/[0.075]", "off:opacity-60")}>
       {body}
       {opening
-        ? <span className="shrink-0 text-[12px] leading-4 text-ink-secondary">{t("reconnect.opening")}</span>
+        ? <span className="shrink-0 text-small text-ink-secondary">{t("reconnect.opening")}</span>
         : <ChevronRight size={14} aria-hidden="true" className="shrink-0 text-ink-tertiary" />}
     </Pressable>
   );

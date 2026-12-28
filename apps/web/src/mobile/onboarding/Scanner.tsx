@@ -135,14 +135,14 @@ export function Scanner({ platform, busy, onCode, onClose, onPaste, onDenied }: 
           <TakoAvatar color="blue" size={64} state={busy ? "working" : seen ? "happy" : "curious"} gaze={{ x: 0, y: 1 }} label="" />
         </div>
         {unavailable && (
-          <div className="absolute inset-0 flex items-center justify-center px-8 text-center text-[15px] leading-6 text-white/75">{t("mobile.onboarding.noCamera")}</div>
+          <div className="absolute inset-0 flex items-center justify-center px-8 text-center text-lead leading-6 text-white/75">{t("mobile.onboarding.noCamera")}</div>
         )}
         <AnimatePresence>
           {busy && (
             <motion.div className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-[44px] bg-[rgb(10_12_20/0.55)] text-white" role="status"
               initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: dur.fast }}>
               <WorkingDots size={5} />
-              <span className="text-[15px] font-medium">{t("mobile.onboarding.linking")}</span>
+              <span className="text-lead font-medium">{t("mobile.onboarding.linking")}</span>
             </motion.div>
           )}
         </AnimatePresence>
@@ -161,10 +161,10 @@ export function Scanner({ platform, busy, onCode, onClose, onPaste, onDenied }: 
         initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: dur.base, ease: ease.out, delay: 0.08 }}>
         <div>
           <p className="text-[19px] font-semibold text-white">{t("mobile.onboarding.scanTitle")}</p>
-          <p className="mt-1.5 text-[15px] leading-6 text-white/65">{t("mobile.onboarding.scanHint")}</p>
+          <p className="mt-1.5 text-lead leading-6 text-white/65">{t("mobile.onboarding.scanHint")}</p>
         </div>
         <div className="flex gap-2.5">
-          <Pressable onClick={() => leave(onPaste)} className="mobile-press flex h-11 items-center gap-2 rounded-full bg-white/[0.14] px-4 text-[15px] font-medium text-white backdrop-blur-md"><Link2 size={17} />{t("mobile.onboarding.pasteLink")}</Pressable>
+          <Pressable onClick={() => leave(onPaste)} className="mobile-press flex h-11 items-center gap-2 rounded-full bg-white/[0.14] px-4 text-lead font-medium text-white backdrop-blur-md"><Link2 size={17} />{t("mobile.onboarding.pasteLink")}</Pressable>
         </div>
       </motion.div>
       </>}

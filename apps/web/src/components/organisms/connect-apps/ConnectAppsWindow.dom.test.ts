@@ -129,7 +129,7 @@ const popup = { closed: false, at: [] as string[], close() { popup.closed = true
 let root: Root;
 let onClose: ReturnType<typeof vi.fn<() => void>>;
 let nonce = 0;
-const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]')!;
+const dialog = () => document.querySelector<HTMLElement>('[data-connect-apps]')!;
 const shownText = (element: Element) => [...element.querySelectorAll("span:not([aria-hidden])")].map((span) => span.textContent).join("") || element.textContent;
 const button = (name: string, within: ParentNode = dialog()) => [...within.querySelectorAll<HTMLButtonElement>("button")].find((element) => element.textContent?.trim() === name || element.getAttribute("aria-label") === name || shownText(element) === name);
 const titles = () => [...dialog().querySelectorAll("section h3")].map((heading) => heading.textContent);

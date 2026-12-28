@@ -72,8 +72,8 @@ export function BuiltInReplyWait() {
   return (
     <div className="flex flex-col gap-1">
       <ReplyWaitSelect server={server} disabled={busy !== null} onPick={(minutes) => run("other", () => setReplyWait(server.instanceId, minutes))} />
-      <p className="m-0 px-2.5 text-[12px] leading-4 text-ink-secondary">{t("apiInstances.replyWaitHint")}</p>
-      {error && <div role="alert" className="px-2.5 text-[12px] leading-4 text-danger">{error}</div>}
+      <p className="m-0 px-2.5 text-small text-ink-secondary">{t("apiInstances.replyWaitHint")}</p>
+      {error && <div role="alert" className="px-2.5 text-small text-danger">{error}</div>}
     </div>
   );
 }
@@ -151,7 +151,7 @@ export function OtherOpenAiCompatServers() {
           disabled={busy !== null} className="self-start">
           {t("apiInstances.geminiPreset")}
         </Button>
-        {url.trim() === GEMINI_PRESET.url && <p className="m-0 px-2.5 text-[12px] leading-4 text-ink-secondary">{t("apiInstances.geminiKeyHint")}</p>}
+        {url.trim() === GEMINI_PRESET.url && <p className="m-0 px-2.5 text-small text-ink-secondary">{t("apiInstances.geminiKeyHint")}</p>}
         <TextField value={name} onValueChange={edit(setName)} placeholder={t("apiInstances.name")} aria-label={t("apiInstances.name")}
           spellCheck={false} disabled={busy !== null} />
         <TextField type="url" value={url} onValueChange={edit(setUrl)} placeholder="https://api.example.com/v1" aria-label={t("apiInstances.url")}
@@ -160,7 +160,7 @@ export function OtherOpenAiCompatServers() {
           autoComplete="off" disabled={busy !== null} />
         <TextField value={models} onValueChange={edit(setModels)} placeholder={t("apiInstances.models")} aria-label={t("apiInstances.models")}
           spellCheck={false} disabled={busy !== null} />
-        <p className="m-0 px-2.5 text-[12px] leading-4 text-ink-secondary">{t("apiInstances.modelsHint")}</p>
+        <p className="m-0 px-2.5 text-small text-ink-secondary">{t("apiInstances.modelsHint")}</p>
         {check && (
           <KeyCheckNote view={check} busy={busy !== null} saveAnywayLabel={t("apiInstances.addAnyway")}
             onSaveAnyway={() => void add(true)} onUseModel={(model) => { setModels(model); setCheck(null); }} />
@@ -170,7 +170,7 @@ export function OtherOpenAiCompatServers() {
           disabled={busy !== null || !ready} className="self-start">
           {t("apiInstances.add")}
         </Button>
-        {error && <div role="alert" className="px-2.5 text-[12px] leading-4 text-danger">{error}</div>}
+        {error && <div role="alert" className="px-2.5 text-small text-danger">{error}</div>}
       </div>
     </div>
   );
@@ -200,7 +200,7 @@ export function LmStudioServer() {
 
   return (
     <div>
-      <p className="px-2.5 text-[12px] leading-4 text-ink-secondary">{t("lmStudio.desc")}</p>
+      <p className="px-2.5 text-small text-ink-secondary">{t("lmStudio.desc")}</p>
       <div className="mt-2 flex flex-col gap-1.5">
         <label className="flex flex-col gap-1">
           <span className={fieldLabelCls}>{t("lmStudio.port")}</span>
@@ -222,16 +222,16 @@ export function LmStudioServer() {
           autoComplete="off"
           disabled={busy !== null}
         />
-        <p className="m-0 px-2.5 text-[12px] leading-4 text-ink-secondary">{t("lmStudio.tokenHint")}</p>
-        {url && <p className="m-0 truncate px-2.5 font-mono text-[12px] leading-4 text-ink-secondary">{url}</p>}
+        <p className="m-0 px-2.5 text-small text-ink-secondary">{t("lmStudio.tokenHint")}</p>
+        {url && <p className="m-0 truncate px-2.5 font-mono text-small text-ink-secondary">{url}</p>}
         <Button icon={<Plus aria-hidden="true" />} busy={busy === "add"} busyLabel={t("lmStudio.adding")}
           onClick={add}
           disabled={busy !== null || !url || present} className="self-start">
           {t("lmStudio.add")}
         </Button>
-        {present && <p className="m-0 px-2.5 text-[12px] leading-4 text-ink-secondary">{t("lmStudio.added")}</p>}
+        {present && <p className="m-0 px-2.5 text-small text-ink-secondary">{t("lmStudio.added")}</p>}
       </div>
-      {error && <div role="alert" className="mt-1 px-2.5 text-[12px] leading-4 text-danger">{error}</div>}
+      {error && <div role="alert" className="mt-1 px-2.5 text-small text-danger">{error}</div>}
     </div>
   );
 }

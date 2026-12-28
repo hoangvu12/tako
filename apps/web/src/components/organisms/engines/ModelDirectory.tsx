@@ -15,7 +15,7 @@ import { ConnectProviderDialog } from "./ConnectProviderDialog";
 import { ModelBadges } from "./ModelBadges";
 import { LoadFailed, NotRefreshed } from "@/components/molecules/LoadFailed";
 
-const STATUS = "shrink-0 text-[12px] leading-4";
+const STATUS = "shrink-0 text-small";
 
 const moreProvider = (entry: ProvidersAnswer["more"][number]): ProviderInfo => ({
   id: entry.id, label: entry.label, section: "more", wire: "openai", baseUrl: "", listModels: "openai", offered: true, modelCount: entry.modelCount, connected: [],
@@ -38,7 +38,7 @@ export function ModelDirectory({ ownServers = true }: { ownServers?: boolean }) 
     return (
       <Card data-settings-block="model-directory">
         {failed ? <LoadFailed askAgain={askAgain} /> : (
-          <div role="status" className="flex items-center gap-2 px-2 py-2 text-[13px] text-ink-tertiary">
+          <div role="status" className="flex items-center gap-2 px-2 py-2 text-label text-ink-tertiary">
             <Spinner />{t("models.directory.loading")}
           </div>
         )}
@@ -60,7 +60,7 @@ export function ModelDirectory({ ownServers = true }: { ownServers?: boolean }) 
         <div className="flex flex-col gap-1.5 px-[var(--row-x,8px)] py-[var(--row-y,6px)]">
           <SearchField data-model-directory-search value={query} onChange={setQuery} label={t("models.directory.search")} />
           <div className="flex h-4 items-center justify-between gap-2">
-            <p data-model-directory-place className="m-0 text-[12px] leading-4 text-ink-tertiary">{placeLine(answer.place)}</p>
+            <p data-model-directory-place className="m-0 text-small text-ink-tertiary">{placeLine(answer.place)}</p>
             <NotRefreshed of={{ failed, askAgain }} />
           </div>
         </div>
@@ -126,12 +126,12 @@ function SearchResults({ hits, query, onConnect, providers }: { hits: SearchHit[
   const providerRows = providers.length > 0 && <ProviderRows heading={t("models.directory.providers")} data-model-directory-providers="" providers={providers} onOpen={onConnect} />;
   if (hits === null) {
     return (
-      <div role="status" className="flex items-center gap-2 px-[var(--row-x,8px)] py-2 text-[13px] text-ink-tertiary">
+      <div role="status" className="flex items-center gap-2 px-[var(--row-x,8px)] py-2 text-label text-ink-tertiary">
         <Spinner />{t("models.directory.searching")}
       </div>
     );
   }
-  if (!hits.length) return providerRows || <p role="status" className="m-0 px-[var(--row-x,8px)] py-3 text-[13px] text-ink-secondary">{t("model.noMatch", { query: query.trim() })}</p>;
+  if (!hits.length) return providerRows || <p role="status" className="m-0 px-[var(--row-x,8px)] py-3 text-label text-ink-secondary">{t("model.noMatch", { query: query.trim() })}</p>;
   return (
     <div data-model-directory-results className="flex flex-col">
       {providerRows}
@@ -149,10 +149,10 @@ function SearchResults({ hits, query, onConnect, providers }: { hits: SearchHit[
           </div>
           {hit.models.map((model) => (
             <ItemRow key={model.id} data-panel-row={model.id} title={model.name}
-              hint={<span className="flex min-w-0 items-center gap-2"><span className="truncate font-mono text-[11px]">{model.id}</span><ModelBadges model={model} /></span>} />
+              hint={<span className="flex min-w-0 items-center gap-2"><span className="truncate font-mono text-note">{model.id}</span><ModelBadges model={model} /></span>} />
           ))}
           {hit.total > hit.models.length && (
-            <p className="m-0 px-[var(--row-x,8px)] pb-1 text-[12px] leading-4 text-ink-tertiary">{t("models.directory.moreMatches", { count: hit.total - hit.models.length })}</p>
+            <p className="m-0 px-[var(--row-x,8px)] pb-1 text-small text-ink-tertiary">{t("models.directory.moreMatches", { count: hit.total - hit.models.length })}</p>
           )}
         </div>
       ))}

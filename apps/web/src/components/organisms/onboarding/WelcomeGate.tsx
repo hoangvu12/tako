@@ -69,7 +69,7 @@ function noteWelcomeSettled(settled: boolean): void {
   try {
     if (settled) savedHere().setItem(WELCOME_SETTLED_KEY, "1");
     else savedHere().removeItem(WELCOME_SETTLED_KEY);
-  } catch { /* storage blocked: every launch waits for the server, as before */ }
+  } catch {}
 }
 
 export function WelcomeGate({ viewer }: { viewer: WelcomeViewer | null }) {

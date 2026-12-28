@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { MobileDevice } from "../../../../../../packages/shared/mobile-link";
-import { newDeviceSince, noRouteFix, platformLabelKey } from "./MobilePairingCard";
+import { platformLabelKey } from "./PhoneCard";
+import { newDeviceSince, noRouteFix } from "./use-phone-link";
 
 const device = (id: string, name = id): MobileDevice => ({
   id, name, platform: "ios", createdAt: 0, lastSeenAt: 0, expiresAt: 1, push: null,

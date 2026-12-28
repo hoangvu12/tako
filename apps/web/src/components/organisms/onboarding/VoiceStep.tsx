@@ -74,7 +74,7 @@ export function VoiceStep({ onNext }: { onNext: () => void }) {
     <div className="contents" onKeyDown={(event) => { if (event.key === "Escape" && !event.defaultPrevented) { event.preventDefault(); skip(); } }}>
       <StepFrame art={<TourTako look="mic" />} title={t("voice.setup.title")} sub={t("voice.setup.lead")} wide headStaysPut
         footer={<>
-          {trouble && <p role="alert" className="m-0 text-[13px] leading-[18px]"><Warning>{trouble}</Warning></p>}
+          {trouble && <p role="alert" className="m-0 text-label"><Warning>{trouble}</Warning></p>}
           <FunnelNext data-voice-continue="" disabled={!ready} busy={busy} onClick={() => void carryOn()}>{t("voice.setup.continue")}</FunnelNext>
           <FunnelLater data-voice-skip="" onClick={skip}>{t("voice.setup.skip")}</FunnelLater>
         </>}>

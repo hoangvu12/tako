@@ -19,11 +19,8 @@ import { IntroChips, withVoiceChipShown } from "./HelperSetup";
 import { usePrefersReducedMotion } from "@/components/atoms/tako/mascot-clock";
 import { connectedAppIds, useConnectedApps } from "@/state/server-data/connected-apps";
 
-/** How long after the part before each part arrives, when a first run has just landed here: Tako's one message, then
- * its starter card and the chips. */
 export const INTRO_TIMING = { first: 300, card: 700 } as const;
 const LOOK_MS = 3_000;
-/** Parts in order: none, the message, the card and chips. */
 const ALL = 2;
 const DELAYS = [INTRO_TIMING.first, INTRO_TIMING.card];
 
@@ -35,16 +32,12 @@ const ASK_LABEL: Record<IntroAsk, LocaleKey> = {
   research: "helperIntro.ask.research",
 };
 
-/** Tako's one opening message: who it is and that it wants one real job. A Tako that is not the Chief keeps its helper's
- * hello and what it does. */
 export function introLine(input: { name: string; chief: boolean; person?: string }): string {
   if (input.chief) return t("helperIntro.single", { name: input.name });
   const [hello, lead] = introLines(input);
   return `${hello} ${lead}`;
 }
 
-/** Tako's three lines: who it is, what it does here, and that it is looking around. A Tako that is not the Chief
- * keeps its helper's lines. */
 export function introLines(input: { name: string; chief: boolean; person?: string }): string[] {
   const lead = input.chief ? t("helperIntro.lead.chiefOfStaff") : t("helperIntro.lead.notChief");
   const hello = input.chief ? t("helperIntro.hello", { name: input.name })
@@ -52,7 +45,6 @@ export function introLines(input: { name: string; chief: boolean; person?: strin
   return [hello, lead, t("helperIntro.lookingAround")];
 }
 
-/** The follow-up in the viewer's language. */
 export function followupLine(facts: HelperFollowupFacts): string {
   return followupText(facts, (key, params) => t(key, params), (items) => new Intl.ListFormat(activeLocale(), { style: "long", type: "conjunction" }).format(items));
 }
@@ -64,7 +56,6 @@ function thinksWith(bot: Bot | undefined, instances: readonly InstanceInfo[]): H
 }
 
 interface Look {
-  /** The connected apps' slugs, for fitting the first jobs (introAsks). */
   slugs?: string[];
   importFound?: boolean;
   settled: boolean;
@@ -85,9 +76,6 @@ function useLookAround(deep: boolean): Look {
   return { slugs: known ? connectedAppIds(accounts) : undefined, importFound, settled: importFound !== undefined };
 }
 
-/** How far the intro has come: everything at once, or part by part when a first run has just landed here (stageIntro).
- * The card waits for the look around. Staging starts when the intro is first seen, not when it mounts behind the Chief
- * step. Reduced motion shows everything at once. */
 function useArrival(first: boolean, ready: boolean): { shown: number; staged: boolean } {
   const reduced = usePrefersReducedMotion();
   const animate = first && !reduced;
@@ -103,7 +91,6 @@ function useArrival(first: boolean, ready: boolean): { shown: number; staged: bo
   return { shown: run ?? (animate ? 0 : ALL), staged: run !== null };
 }
 
-/** The first jobs, one tap each, and the person's own words: whichever they pick is sent as their first message. */
 function StarterCard({ asks, color, onSend }: { asks: readonly IntroAsk[]; color: Bot["color"] | undefined; onSend: (text: string) => void }) {
   const [own, setOwn] = useState("");
   const title = t("helperIntro.start");
@@ -119,9 +106,6 @@ function StarterCard({ asks, color, onSend }: { asks: readonly IntroAsk[]; color
   );
 }
 
-/** Tako's first messages in Simple mode, in the viewer's language: one message, then a starter card of three first jobs
- * and the person's own words, with chips for what is still missing. Card and chips go once the person writes anything
- * after it (`answered`). An older intro keeps the follow-up it already wrote (helperFollowup) under the message. */
 export function SimpleHelperIntro({ botId, threadId, message, answered, followup }: {
   botId: string; threadId: string; message: Message; answered: boolean; followup?: Message;
 }) {
@@ -142,10 +126,8 @@ export function SimpleHelperIntro({ botId, threadId, message, answered, followup
   const { shown, staged } = useArrival(first || due, look.settled);
 
   const saved = followup?.helperFollowup;
-  // with no AI to think with there is no card yet: the message says what is missing
   const after = saved ? saved : ai === "none" && look.settled ? { ai, apps: [], bots: 0, routines: 0 } : null;
   const bubbles = shown >= 1 ? [line, ...(after ? [followupLine(after)] : [])] : [];
-  // the card and chips belong under the message: none while the app connects, reconnects or the transcript is still loading
   const onScreen = state.connected && bot?.transcriptLoaded !== false && bubbles.length > 0;
   const open = !answered && onScreen && shown >= ALL && look.settled;
   const ownBots = state.bots.filter((candidate) => !candidate.hidden && !candidate.defaultBot).length;
