@@ -11,7 +11,7 @@ import { programTool } from "./device-control/desktop-tools.ts";
 
 type Args = Record<string, unknown>;
 
-export type ComputerStep = { kind: Extract<ActionKind, "computer-look" | "computer-move" | "computer-commit" | "buy">; window: string; button?: string; typed: Record<string, string>; shown: Args; besidesBuying?: { kind: "computer-commit" } };
+export type ComputerStep = { kind: Extract<ActionKind, "computer-look" | "computer-move" | "computer-commit" | "buy">; window: string; button?: string; typed: Record<string, string>; shown: Args; besidesBuying?: { kind: "computer-commit"; button?: string } };
 
 const KIND_OF_COMMAND = new Map(Object.entries(COMPUTER_COMMAND_KINDS).map(([command, kind]) => [programTool(command), kind as ComputerStep["kind"]]));
 const PRESSES = new Set(["click", "double-click", "triple-click", "mouse-click", "select", "toggle", "check", "uncheck"].map(programTool));
@@ -109,12 +109,12 @@ export function createComputerScreens() {
     async sort(threadId: string, args: Args, atCheckoutInBrowser: () => Promise<boolean | { unread: string }>): Promise<ComputerStep | { unread: string }> {
       const screen = screenOf(threadId);
       screen.keepTyped(args);
-      const step = screen.sort(args);
-      if (step.kind === "buy") return namesPurchase(step.button ?? "") ? step : { ...step, besidesBuying: { kind: "computer-commit" } };
+      const step = screen.sort(args), besidesBuying = { kind: "computer-commit" as const, ...(step.button ? { button: step.button } : {}) };
+      if (step.kind === "buy") return namesPurchase(step.button ?? "") ? step : { ...step, besidesBuying };
       if (screen.sort(args, "checkout").kind !== "buy") return step;
       const atCheckout = await atCheckoutInBrowser();
       if (typeof atCheckout === "object") return atCheckout;
-      return atCheckout ? { ...step, kind: "buy", besidesBuying: { kind: "computer-commit" } } : step;
+      return atCheckout ? { ...step, kind: "buy", besidesBuying } : step;
     },
   };
 }

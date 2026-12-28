@@ -8472,10 +8472,8 @@ const computerStepRefusal = async (turn: InternalCapability, args: Record<string
   if ("unread" in sorted) return sorted.unread;
   if (deciding.mode === "read-only") return stepGate(deciding, computerStep(sorted, args, threadLanguage(turn.threadId)), { signal });
   if (ACTION_KINDS[sorted.kind].asks === "never") return null;
-  if (sorted.kind === "buy" && !sorted.besidesBuying && purchaseGate.spend(turn.threadId)) return null;
-  const { besidesBuying } = sorted, asked = besidesBuying && purchaseGate.confirmed(turn.threadId) ? { ...sorted, ...besidesBuying } : sorted;
   const deviceId = deviceComputers.deviceOf(turn), setToNever = deviceId === null ? undefined : computerGate.untilNever(deviceId);
-  const refusal = await stepGate(deciding, computerStep(asked, args, threadLanguage(turn.threadId)), { signal: setToNever ? AbortSignal.any([signal, setToNever]) : signal, script: turn.scriptRun });
+  const refusal = await purchaseGate.askBeyondYes(turn.threadId, sorted, (step) => stepGate(deciding, computerStep(step, args, threadLanguage(turn.threadId)), { signal: setToNever ? AbortSignal.any([signal, setToNever]) : signal, script: turn.scriptRun }));
   return setToNever?.aborted ? whyNotUsed("never", deviceName(deviceId!)) : refusal;
 };
 const computerTools = createComputerTools<InternalCapability>({

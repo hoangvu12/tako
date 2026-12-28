@@ -1416,6 +1416,23 @@ describe("ACP turns (fake CLI)", () => {
     expect(recorder.events.filter((event) => event.type === "turn.completed")).toHaveLength(1);
   });
 
+  it.each(["goes on by itself", "waits to be cancelled"])("tells an agent that offers only an allow why Tako refused, when it %s", async (then) => {
+    const dump = join(scratch, "allow-only");
+    process.env.FAKE_ACP_DUMP = dump;
+    process.env.FAKE_ACP_DUMP_PROMPT = "1";
+    process.env.FAKE_ACP_PERMISSION_OPTIONS = JSON.stringify([{ optionId: "allow-once", kind: "allow_once" }]);
+    if (then === "waits to be cancelled") process.env.FAKE_ACP_HOLD_ON_CANCELLED = "1";
+    await create(GrokAgentDriver, "permission");
+    await instance.adapter.sendTurn({ threadId: "t-acp-allow-only", text: "go", cwd: scratch });
+    const first = await recorder.until((event) => event.type === "request.opened");
+    await instance.adapter.respondToRequest("t-acp-allow-only", first.requestId!, { behavior: "deny", message: "It would send the photos out.", byTako: true });
+    const next = await recorder.until((event) => event.type === "turn.completed" || (event.type === "request.opened" && event !== first));
+    if (next.type === "request.opened") await instance.adapter.respondToRequest("t-acp-allow-only", next.requestId!, { behavior: "allow" });
+    expect(await recorder.until((event) => event.type === "turn.completed")).toMatchObject({ ok: true });
+    const prompts = readFileSync(`${dump}.prompts.jsonl`, "utf8").trim().split("\n").map((line) => JSON.parse(line).prompt);
+    expect(prompts.slice(1)).toEqual([[{ type: "text", text: "[Tako app: It would send the photos out.]" }]]);
+  });
+
   it("ends the turn of an agent that keeps trying a step Tako refused", async () => {
     await create(GrokAgentDriver, "permission");
     const stopAnswering = instance.adapter.onEvent((event) => {

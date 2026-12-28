@@ -11,6 +11,12 @@ interface Pass {
   until: number;
 }
 
+interface PurchaseStep {
+  kind: string;
+  button?: string;
+  besidesBuying?: { kind: string; button?: string };
+}
+
 export class PurchaseGate {
   readonly #passes = new Map<string, Pass>();
   /** A pass a call is using: given back when that call fails, since nothing was bought. */
@@ -19,10 +25,6 @@ export class PurchaseGate {
   /** One purchase was confirmed: the first buying step goes ahead, once, whether it comes from the conversation's apps, its computer or its browser session. */
   grant(...keys: string[]): void {
     this.#store({ keys, until: Date.now() + PURCHASE_PASS_MS });
-  }
-
-  confirmed(key: string): boolean {
-    return (this.#passes.get(key)?.until ?? 0) > Date.now();
   }
 
   spend(key: string): boolean {
@@ -38,6 +40,14 @@ export class PurchaseGate {
     const using = this.#using.get(key);
     this.#using.delete(key);
     if (using && !worked) this.#store(using);
+  }
+
+  async askBeyondYes<Step extends PurchaseStep>(key: string, step: Step, ask: (step: Step) => Promise<string | null>): Promise<string | null> {
+    const confirmed = step.kind === "buy" && this.spend(key), { besidesBuying } = step;
+    if (confirmed && !besidesBuying) return null;
+    const refusal = await ask(confirmed ? { ...step, button: undefined, ...besidesBuying } : step);
+    if (confirmed && refusal !== null) this.stepEnded(key, false);
+    return refusal;
   }
 
   #store(pass: Pass): void {

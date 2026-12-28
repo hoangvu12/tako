@@ -27,6 +27,7 @@ const REFUSED_KEY = "stand-in-refused-key";
 const LONG_ANSWER = "The Falcon weighs nine hundred and eighty grams and costs one thousand four hundred dollars at two of the shops that I looked at today. The Heron weighs a little more than that and lasts for nineteen hours on one charge according to every review. The Wren is the cheapest one.";
 const SHORT_ANSWER = "The Falcon is the lightest and the Wren the cheapest.";
 const ALOUD_ANSWER = "The Falcon is the lighter one by far.";
+const BLOCKED_ANSWER = "I was not allowed to do that.";
 const BACKGROUND_ANSWER = "The comparison is back and the Falcon wins.";
 const posixOnly = describe.skipIf(process.platform === "win32");
 
@@ -44,6 +45,7 @@ posixOnly("a call through a voice service", () => {
   let prompts = "";
   let refuseSteer = "";
   let toolCalls = "";
+  let blockedResults = "";
   let trace = "";
 
   const request = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
@@ -94,6 +96,9 @@ posixOnly("a call through a voice service", () => {
     mkdirSync(join(home, ".tako"));
     const routes = join(home, "text-routes.json");
     writeFileSync(routes, JSON.stringify({ "in the language the requests are written in.": "Bảng cửu chương sáu", [LONG_ANSWER]: SHORT_ANSWER }));
+    const blocks = join(home, "blocks.json");
+    blockedResults = join(home, "blocked-results.jsonl");
+    writeFileSync(blocks, JSON.stringify({ neverAskRules: JSON.stringify({ decision: "block", why: "Nobody asked for another bot.", rule: null }) }));
     const markers = join(home, "marker-replies.json");
     writeFileSync(markers, JSON.stringify({ "finished [thread id": BACKGROUND_ANSWER, "finished job ": BACKGROUND_ANSWER, "[Tako app: the voice call": "You asked me to look at a page, and I am on it.", "Weigh the laptops": `aloud: ${ALOUD_ANSWER}`, "WEIGH-THEM": "The Falcon is the lightest.", "compare the three laptops": "I have someone on it." }));
     const claude = { driver: "claudeAgent", config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" } };
@@ -111,6 +116,10 @@ posixOnly("a call through a voice service", () => {
         hangs: { driver: "grokAgent", environment: { FAKE_ACP_MODE: "hang" }, config: { cli: FAKE_ACP, fullAuto: true } },
         parked: { driver: "codex", environment: { FAKE_CODEX_MODE: "question", FAKE_CODEX_ASK_HOLD: "1", FAKE_CODEX_STEER_ERROR_FILE: refuseSteer }, config: { cli: FAKE_CODEX } },
         asks: { driver: "grokAgent", environment: { FAKE_ACP_MODE: "permission" }, config: { cli: FAKE_ACP, fullAuto: false } },
+        blocked: { ...claude, environment: {
+          FAKE_CLAUDE_VERSION: "2.1.296", FAKE_CLAUDE_TEXT_ROUTES: blocks, FAKE_CLAUDE_TOOL_RESULTS: blockedResults, FAKE_CLAUDE_REPLIES: JSON.stringify([BLOCKED_ANSWER]),
+          FAKE_CLAUDE_TOOL_CALLS: JSON.stringify([{ server: "agents", name: "tako_action", input: { action: "bot.create", input: { name: "Helper" } } }]),
+        } },
         questions: { driver: "grokAgent", environment: { FAKE_ACP_MODE: "question" }, config: { cli: FAKE_ACP, fullAuto: false } },
       },
     }));
@@ -244,6 +253,21 @@ posixOnly("a call through a voice service", () => {
       const { requestId } = (await approved())!;
       const decision = async () => (await get("/api/decisions")).decisions.find((row: { requestId?: string; decision: string }) => row.requestId === requestId && row.decision === "user-approved");
       await expect.poll(decision, { timeout: 10_000 }).toMatchObject({ via: "call" });
+    } finally {
+      await setMode(base, "full");
+    }
+  }, 60_000);
+
+  it("tells the bot why the second AI blocked its step, asks the person nothing and goes on talking", async () => {
+    const bot = await createBot("blocked"), bots = async () => (await get("/api/bots")).bots.length, before = await bots();
+    await setMode(base, "auto");
+    try {
+      const { line, page } = await startCall(bot);
+      line.person("tidy up my bots", { delegate: "Tidy up my bots" });
+      await page.hearsToTheEnd(BLOCKED_ANSWER);
+      expect(readFileSync(blockedResults, "utf8")).toContain("Nobody asked for another bot.");
+      expect((await lines(bot.threadId)).filter(({ card }) => card?.requestId)).toEqual([]);
+      expect(await bots()).toBe(before);
     } finally {
       await setMode(base, "full");
     }

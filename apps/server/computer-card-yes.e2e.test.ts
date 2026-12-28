@@ -46,10 +46,12 @@ async function openCard(bot: ScriptedBot): Promise<CardMessage> {
 }
 
 const everyBot = async () => (await request(person, "GET", "bots?messages=0")).body.bots as WireBot[];
-function clicks(): number {
+function presses(tool: "desktop_click" | "desktop_press"): number {
   const file = join(`${desk.dataDir}-home`, ".agent-desktop", "asked.jsonl");
-  return existsSync(file) ? readFileSync(file, "utf8").split("\n").filter((line) => line.includes('"desktop_click"')).length : 0;
+  return existsSync(file) ? readFileSync(file, "utf8").split("\n").filter((line) => line.includes(`"${tool}"`)).length : 0;
 }
+
+const clicks = () => presses("desktop_click");
 
 let asked = 0;
 async function cardFor(bot: ScriptedBot, steps: object[], say: Say = (words) => bots.say(bot, words)): Promise<CardMessage> {
@@ -94,6 +96,22 @@ afterAll(async () => {
   await Promise.all([telegram?.close(), discord?.close()]);
   delete process.env.TAKO_VERIFY_HOME_OUTSIDE;
 }, 60_000);
+
+it("lets a yes to one order press Enter at a checkout once, though Enter may do something else there too", async () => {
+  const bot = await newBot("Shopper"), enter = { server: "computer", tool: "desktop_act", arguments: { command: "press", combo: "enter", window_id: "w-1" }, anyOutcome: true };
+  const before = presses("desktop_press");
+  bots.script(bot, { key: "ORDER", match: ["ORDER-TEA"], reply: "Ordered.", steps: [
+    CLICK_ON_THE_DESK[0]!,
+    { server: "computer", tool: "desktop_observe", arguments: { command: "find", name: "Place your order" } },
+    { tool: "confirm_purchase", arguments: { summary: { merchant: "Shop", items: [{ name: "Tea", quantity: 1 }], total: "$5" } } },
+    enter, enter,
+  ] });
+  await bots.say(bot, "ORDER-TEA");
+  await react(person, bot, await openCard(bot), "👍");
+  await soon(() => bots.ran("ORDER")).toEqual(1);
+  expect(presses("desktop_press") - before).toBe(1);
+  expect(bots.told("ORDER").at(-1)).toContain("confirm_purchase");
+}, 90_000);
 
 describe("a card that asks to use a computer", { timeout: 90_000 }, () => {
   it("take a 👍 as yes and a 👎 as no, and the bot goes on", async () => {

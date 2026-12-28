@@ -617,6 +617,12 @@ let pendingAskQuestionId: number | null = null;
 let onAskQuestionAnswered: (() => void) | null = null;
 
 let hangingPromptId: unknown = null;
+// FAKE_ACP_HOLD_ON_CANCELLED: a cancelled request holds the prompt until session/cancel, as Antigravity does.
+function heldUntilCancelled(promptId: unknown): boolean {
+  if (!process.env.FAKE_ACP_HOLD_ON_CANCELLED || !lastPermissionCancelled) return false;
+  hangingPromptId = promptId;
+  return true;
+}
 let replayTimers: ReturnType<typeof setTimeout>[] = [];
 let replayAfterCancel: any[] = [];
 let replayed = false;
@@ -1708,6 +1714,7 @@ function handle(msg: any) {
         }
         pendingPermissionId = 9001;
         onPermissionAnswered = (_allowed, optionId) => {
+          if (heldUntilCancelled(msg.id)) return;
           if (optionId === "allow-always") alwaysAllowedPrograms.add(programOf(toolCall));
           out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "agent_message_chunk", content: { text: "handled the permission decision" } } } });
           complete();
@@ -1731,11 +1738,7 @@ function handle(msg: any) {
       if (mode === "question") {
         pendingPermissionId = 9002;
         onPermissionAnswered = () => {
-          // FAKE_ACP_HOLD_ON_CANCELLED: a cancelled question holds the prompt until session/cancel, as Antigravity does.
-          if (process.env.FAKE_ACP_HOLD_ON_CANCELLED && lastPermissionCancelled) {
-            hangingPromptId = msg.id;
-            return;
-          }
+          if (heldUntilCancelled(msg.id)) return;
           out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "agent_message_chunk", content: { text: "answered the question" } } } });
           complete();
         };

@@ -57,7 +57,7 @@ describe("confirm_purchase in each mode", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(sent).toEqual([]);
     expect(cards).toMatchObject([{ title: "Confirm purchase" }]);
-    expect(purchaseGate.confirmed("route-s2")).toBe(false);
+    expect(purchaseGate.spend("route-s2")).toBe(false);
     answer("allow");
     await done;
     expect(sent).toEqual([{ status: 200, body: { text: expect.stringMatching(/^The person confirmed this purchase/) } }]);

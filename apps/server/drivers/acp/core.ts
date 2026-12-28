@@ -793,7 +793,8 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
               for (const key of operationKeys) remembered.add(key);
               sessionAllows.set(threadId, remembered);
             }
-            if (behavior !== "cancel" && !optionId) {
+            const takoRefusal = !isQuestion && behavior === "deny" && source === "system" && message ? message : undefined;
+            if (behavior !== "cancel" && !optionId && !takoRefusal) {
               if (!isQuestion) missing(want);
               else if (behavior === "answer") {
                 emit({ ...base(threadId, current.turnId), type: "runtime.error", message: QUESTION_NO_MATCH_NOTE });
@@ -804,10 +805,13 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
               id: msg.id,
               result: optionId ? { outcome: { outcome: "selected", optionId } } : cancelled,
             });
-            if (optionId && behavior === "deny" && source === "system" && message) current.unreadRefusals.push(message);
+            if (takoRefusal) current.unreadRefusals.push(takoRefusal);
             // ACP means "cancelled" only while cancelling the prompt turn, so an agent may then wait for
             // session/cancel (Antigravity does): end the turn.
-            if (!optionId && behavior !== "cancel" && session.current === current) active.get(threadId)?.interrupt();
+            if (!optionId && behavior !== "cancel" && session.current === current) {
+              if (takoRefusal) current.cancelPrompt();
+              else active.get(threadId)?.interrupt();
+            }
             emit({
               ...base(threadId, current.turnId),
               type: "request.resolved",
@@ -1189,11 +1193,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
           pushAssistantDelta: (delta) => harnessFilter.push(delta),
           flushAssistantText,
           receiveModelVariants,
-        };
-
-        const interrupt = () => {
-          state.stopped = true;
-          if (session.sessionId) {
+          cancelPrompt() {
             session.acp.send({ jsonrpc: "2.0", method: "session/cancel", params: { sessionId: session.sessionId } });
             // with no prompt open, Antigravity 1.5.13 still stops the timer or task the turn waits on
             if (current.backgroundWait) return void settle(threadId, session, true, "cancelled");
@@ -1203,9 +1203,13 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
               void endUncancelled(threadId, session).then((ended) => settle(threadId, session, ended, ended ? "cancelled" : "stop_failed"));
             }, 5_000);
             current.interruptTimer.unref?.();
-          } else {
-            closeSession(threadId, "stop");
-          }
+          },
+        };
+
+        const interrupt = () => {
+          state.stopped = true;
+          if (session.sessionId) current.cancelPrompt();
+          else closeSession(threadId, "stop");
         };
         active.set(threadId, { stop: () => {
           const waiting = current.backgroundWait;
@@ -1566,6 +1570,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
             reportUsage();
             for (let notes = 0; notes < MOST_REFUSAL_NOTES && current.unreadRefusals.length && !state.stopped && ENDS_A_REPLY.has(result?.stopReason); notes += 1) {
               current.flushAssistantText();
+              if (current.interruptTimer) clearTimeout(current.interruptTimer);
               result = await prompt([{ type: "text", text: current.unreadRefusals.splice(0).map(refusalNote).join("\n") }]);
               reportUsage();
             }

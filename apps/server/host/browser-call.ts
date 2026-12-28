@@ -97,9 +97,7 @@ export function createBrowserCall<Turn extends BrowserTurn>({
     if (mode === "read-only") return stopped(turn, sorted, asked, signal);
     if (ACTION_KINDS[sorted.kind].asks === "never") return null;
     if (sorted.purchases > 1) return ONE_PURCHASE_A_CALL;
-    const { besidesBuying } = sorted, confirmed = sorted.kind === "buy" && purchaseGate.spend(session);
-    if (confirmed && !besidesBuying) return null;
-    const why = await stopped(turn, confirmed && besidesBuying ? { ...sorted, button: undefined, ...besidesBuying } : sorted, asked, signal);
+    const why = await purchaseGate.askBeyondYes(session, sorted, (step) => stopped(turn, step, asked, signal));
     requireActive(turn);
     return why;
   }
