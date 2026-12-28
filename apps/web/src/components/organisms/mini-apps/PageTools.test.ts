@@ -1,6 +1,5 @@
 // @vitest-environment happy-dom
-// A bot's page inline in the chat, with its tools. happy-dom runs no script in the frame, so the page is played by
-// message events from the frame's window.
+// happy-dom runs no script in the frame, so the page is played by message events from the frame's window.
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";

@@ -1,6 +1,6 @@
 import { t } from "@/lib/i18n";
 import type { Car } from "../../../../../../../packages/shared/cards/cars";
-import { layoutByCount, ordinaryWidth, PAIR_GAP, pairColumn, type CountLayout } from "@/components/organisms/found-cards/frame/layout";
+import { layoutByCount, LIST_ROWS, ordinaryWidth, PAIR_GAP, pairColumn, type CountLayout } from "@/components/organisms/found-cards/frame/layout";
 import { siteOf } from "../../../../../../../packages/shared/cards/card";
 import { PHOTO_ROWS } from "@/components/organisms/found-cards/places/photo-rows";
 import { ACTION_ROW } from "@/components/organisms/found-cards/frame/action-row";
@@ -24,7 +24,6 @@ const BOX = 560;
 const PHOTO_PER_WIDTH = { single: 210 / 280, pair: 120 / 156, strip: 150 / 200 };
 const BODY = { withCompany: 115, bare: 85 };
 export const GAP = PAIR_GAP;
-export const ROWS = { width: 440, top: 4, row: 64, more: 52, folded: 5 };
 
 export const companyOf = ({ company, url }: Car): string => company ?? siteOf(url);
 
@@ -45,7 +44,7 @@ export const size: CardSize<"cars", CarsLayout> = (card, room) => {
   const form = layoutByCount(card.cars.length);
   const below = pricesOld ? REFRESH_ROOM : 0;
   const companyShown = form === "single" || new Set(card.cars.map(companyOf)).size > 1;
-  if (form === "rows") return { ...none, form, companyShown, pricesOld, width: Math.min(ROWS.width, most), height: ROWS.top + ROWS.folded * ROWS.row + ROWS.more + below };
+  if (form === "rows") return { ...none, form, companyShown, pricesOld, width: Math.min(LIST_ROWS.width, most), height: LIST_ROWS.top + LIST_ROWS.folded * LIST_ROWS.row + LIST_ROWS.more + below };
   const tile = form === "single" ? Math.min(SINGLE, most) : form === "pair" ? pairColumn(most) : Math.min(STRIP_TILE, room);
   const photo = Math.round(tile * PHOTO_PER_WIDTH[form]);
   const body = companyShown ? BODY.withCompany : BODY.bare;

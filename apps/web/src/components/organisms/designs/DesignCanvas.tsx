@@ -30,7 +30,7 @@ import { WorkerCursors } from "./WorkerCursors";
 type DesignTab = TabOf<"design">;
 
 const NARROWEST_NAME = 40;
-const ENDS_SOFTLY = "transition-opacity duration-200 ease-out motion-reduce:transition-none";
+const ENDS_SOFTLY = "transition-opacity duration-base ease-out motion-reduce:transition-none";
 
 export function DesignCanvas({ tab, bot }: { tab: DesignTab; bot: Bot | undefined }) {
   const { state, dispatch } = useStore();
@@ -51,7 +51,7 @@ export function DesignCanvas({ tab, bot }: { tab: DesignTab; bot: Bot | undefine
       style={noDragStyle}
       className="relative flex min-w-0 flex-1 overflow-hidden bg-canvas text-ink"
     >
-      <div data-canvas-bar className="pointer-events-none absolute inset-x-0 z-10 top-0 flex items-center gap-2 p-3">
+      <div data-canvas-bar className="pointer-events-none absolute inset-x-0 z-raised top-0 flex items-center gap-2 p-3">
         <DesignSwitcher tab={tab} name={name} />
         <ExportButton botId={tab.botId} designId={tab.designId} played={played} />
       </div>
@@ -190,8 +190,8 @@ function Opening({ name }: { name: string }) {
 function Says({ title, children, onRetry }: { title: string; children?: ReactNode; onRetry?: () => void }) {
   return (
     <div role="status" className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 px-6 text-center">
-      <p className="m-0 text-[15px] font-medium leading-5 text-ink">{title}</p>
-      {children && <div className="text-[13px] leading-[18px] text-ink-secondary">{children}</div>}
+      <p className="m-0 text-lead font-medium leading-5 text-ink">{title}</p>
+      {children && <div className="text-label text-ink-secondary">{children}</div>}
       {onRetry && <div className="pointer-events-auto mt-1"><Button onClick={onRetry}>{t("common.tryAgain")}</Button></div>}
     </div>
   );

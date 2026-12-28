@@ -75,7 +75,7 @@ function Reading() {
   const slow = useElapsed(1000);
   return slow && (
     <div role="status" aria-label={t("design.list.reading")} className={GRID}>
-      {[0, 1, 2, 3].map((tile) => <span key={tile} className={cn(TILE, "bg-ink/[0.06] motion-safe:animate-pulse")} />)}
+      {[0, 1, 2, 3].map((tile) => <span key={tile} className={cn(TILE, "bg-fill motion-safe:animate-pulse")} />)}
     </div>
   );
 }
@@ -112,13 +112,13 @@ const Tile = memo(function Tile({ botId, design, when, onOpen, onRename, onDelet
         onClick={(event) => onOpen(design, event)}
         className="flex w-full flex-col rounded-menu text-start"
       >
-        <span className={cn(TILE, "bg-canvas transition-colors duration-[120ms] group-hover:bg-[color-mix(in_srgb,var(--color-canvas),var(--color-ink)_10%)]")}>
+        <span className={cn(TILE, "bg-canvas transition-colors duration-fast group-hover:bg-[color-mix(in_srgb,var(--color-canvas),var(--color-ink)_10%)]")}>
           {design.picture && <CardPicture botId={botId} picture={design.picture} loading="lazy" className="p-2" />}
         </span>
-        <span dir="auto" data-tip-clipped={design.name} className="mt-2 max-w-full truncate px-0.5 text-[14px] font-medium leading-5 text-ink">{design.name}</span>
-        <span className="max-w-full truncate px-0.5 text-[13px] leading-[18px] text-ink-secondary">{when}</span>
+        <span dir="auto" data-tip-clipped={design.name} className="mt-2 max-w-full truncate px-0.5 text-body font-medium text-ink">{design.name}</span>
+        <span className="max-w-full truncate px-0.5 text-label text-ink-secondary">{when}</span>
       </Pressable>
-      <div className="absolute end-1.5 top-1.5 opacity-0 transition-opacity duration-[120ms] focus-within:opacity-100 group-hover:opacity-100 has-[[aria-expanded=true]]:opacity-100 touch:opacity-100">
+      <div className="absolute end-1.5 top-1.5 opacity-0 transition-opacity duration-fast focus-within:opacity-100 group-hover:opacity-100 has-[[aria-expanded=true]]:opacity-100 touch:opacity-100">
         <Menu
           label={t("design.list.menu", { name: design.name })}
           rows={[

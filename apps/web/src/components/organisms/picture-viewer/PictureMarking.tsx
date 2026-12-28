@@ -12,7 +12,7 @@ import type { Size } from "@/mobile/viewers/image-gesture";
 import { optimisticMessageId } from "@/state/optimistic-id";
 import { useStore, type Bot } from "@/state/store";
 import { sentFollowUp } from "../../../../../../packages/shared/follow-up";
-import { isExternalImageSource } from "@/components/organisms/attachments/AttachmentPreview";
+import { isExternalImageSource } from "@/components/organisms/attachments/external-images";
 import { KeyGateWarning } from "@/components/organisms/composer/ComposerKeyWarning";
 import { useKeyGate } from "@/components/organisms/composer/use-key-gate";
 import type { ViewerImage } from "@/components/organisms/attachments/MessageImages";

@@ -27,7 +27,6 @@ export interface AppFrameProps {
   handle: MutableRefObject<AppFrameHandle | null>;
   onHeight(height: number): void;
   onProblem(problem: AppFrameProblem | null): void;
-  /** ui/notifications/request-teardown */
   onTeardownRequested(): void;
   fill?: boolean;
   maxHeight?: number;

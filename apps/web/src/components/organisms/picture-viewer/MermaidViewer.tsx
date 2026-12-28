@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEve
 import { Download, RotateCcw, Scan } from "@/icons";
 
 import { activeLocale, t } from "@/lib/i18n";
+import { saveFile } from "@/lib/save-file";
 import { IconButton } from "@/components/atoms/IconButton";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { Window } from "@/components/molecules/Window";
@@ -28,20 +29,6 @@ const GROUP = "flex items-center gap-0.5 rounded-full border-[0.5px] border-tran
 
 const stop = (event: { stopPropagation: () => void }) => event.stopPropagation();
 const STOP = { onClick: stop, onDoubleClick: stop, onMouseDown: stop, onPointerDown: stop, onPointerUp: stop, onTouchStart: stop, onContextMenu: stop, onKeyDown: stop };
-
-function saveBlob(blob: Blob, name: string) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  try {
-    document.body.appendChild(link);
-    link.click();
-  } finally {
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-}
 
 async function diagramPng(svg: SVGSVGElement, width: number, height: number, background: string): Promise<Blob> {
   const copy = svg.cloneNode(true) as SVGSVGElement;
@@ -168,7 +155,8 @@ export function MermaidViewer({ svg, onClose }: { svg: string; onClose: () => vo
     if (!element || !size) return;
     try {
       const background = getComputedStyle(dialogRef.current ?? document.body).backgroundColor;
-      saveBlob(await diagramPng(element, size.width, size.height, background), "diagram.png");
+      const picture = await diagramPng(element, size.width, size.height, background);
+      await saveFile(new File([picture], "diagram.png", { type: picture.type }));
       setSaveFailed(false);
     } catch {
       setSaveFailed(true);
@@ -222,7 +210,7 @@ export function MermaidViewer({ svg, onClose }: { svg: string; onClose: () => vo
           </div>
         </div>
         {saveFailed && (
-          <p role="alert" className="absolute inset-x-0 bottom-5 text-center text-[12px] leading-4 text-danger">{t("mermaid.downloadFailed")}</p>
+          <p role="alert" className="absolute inset-x-0 bottom-5 text-center text-small text-danger">{t("mermaid.downloadFailed")}</p>
         )}
       </Window>
     </div>

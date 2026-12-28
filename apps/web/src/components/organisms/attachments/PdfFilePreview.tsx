@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from "pdfjs-dist";
-import { LoaderCircle } from "@/icons";
-import { fileGone, requestMessageFile, type MessageAttachmentContext } from "./AttachmentPreview";
+import { requestMessageFile, type MessageAttachmentContext } from "./message-file";
+import { previewErrorOf, PreviewLoading, PreviewTrouble, type PreviewError } from "./PreviewState";
 import { t } from "@/lib/i18n";
-import { Button } from "@/components/atoms/Button";
 
 export const PDF_PREVIEW_MAX_BYTES = 30 * 1024 * 1024;
 const FIRST_PAGES = 2;
+const LINES = { gone: "attach.gone", size: "pdf.tooLarge", load: "pdf.loadFailed" } as const;
 
 async function openPdf(data: ArrayBuffer): Promise<PDFDocumentLoadingTask> {
   const [pdfjs, worker] = await Promise.all([import("pdfjs-dist"), import("pdfjs-dist/build/pdf.worker.min.mjs?worker")]);
-  // a bundled .js worker: the app's own file server (Capacitor 8) types each file by its extension
+  // Capacitor 8 types each file by its extension, so the worker must be a bundled .js file.
   pdfjs.GlobalWorkerOptions.workerPort ??= new worker.default();
   return pdfjs.getDocument({ data });
 }
@@ -48,13 +48,13 @@ function PdfPageCanvas({ doc, number, width, eager }: { doc: PDFDocumentProxy; n
     return () => { alive = false; task?.cancel(); };
   }, [doc, number, width, near]);
   return <canvas ref={canvas} aria-label={t("pdf.page", { number, count: doc.numPages })} role="img"
-    className="block w-full rounded-[6px] bg-white shadow-[0_1px_4px_rgb(0_0_0/0.12)]" style={{ aspectRatio: String(1 / ratio) }} />;
+    className="block w-full rounded-square bg-white shadow-[0_1px_4px_rgb(0_0_0/0.12)]" style={{ aspectRatio: String(1 / ratio) }} />;
 }
 
 export function PdfFileContent({ path, message }: { path: string; message: MessageAttachmentContext }) {
   const box = useRef<HTMLDivElement>(null);
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
-  const [error, setError] = useState<"gone" | "size" | "load" | null>(null);
+  const [error, setError] = useState<PreviewError | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [width, setWidth] = useState(0);
   useEffect(() => {
@@ -73,7 +73,7 @@ export function PdfFileContent({ path, message }: { path: string; message: Messa
         const opened = await loading.promise;
         if (!controller.signal.aborted) setDoc(opened);
       } catch (reason) {
-        if (!controller.signal.aborted) setError(fileGone(reason) ? "gone" : (reason as Error)?.message === "size" ? "size" : "load");
+        if (!controller.signal.aborted) setError(previewErrorOf(reason));
       }
     })();
     return () => { controller.abort(); closePdf(loading); };
@@ -90,12 +90,9 @@ export function PdfFileContent({ path, message }: { path: string; message: Messa
   return (
     <div ref={box} data-pdf-preview="" className="flex flex-col gap-3 pb-4">
       {error ? (
-        <div className="p-8 text-center text-sm">
-          <p role="alert" className="mb-3 text-ink-secondary">{t(error === "gone" ? "attach.gone" : error === "size" ? "pdf.tooLarge" : "pdf.loadFailed")}</p>
-          {error === "load" && <Button onClick={() => setAttempt(attempt + 1)}>{t("chat.retry")}</Button>}
-        </div>
+        <PreviewTrouble line={t(LINES[error])} onRetry={error === "load" ? () => setAttempt(attempt + 1) : undefined} />
       ) : !doc ? (
-        <div role="status" className="flex items-center justify-center gap-2 p-12 text-sm text-ink-secondary"><LoaderCircle size={16} className="animate-spin" />{t("filePreview.loading")}</div>
+        <PreviewLoading line={t("filePreview.loading")} />
       ) : (
         Array.from({ length: doc.numPages }, (_, index) => <PdfPageCanvas key={index} doc={doc} number={index + 1} width={width} eager={index < FIRST_PAGES} />)
       )}

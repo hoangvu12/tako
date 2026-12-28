@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
-import { replyAttachmentGroup } from "./AttachmentGallery";
+import { replyAttachmentGroup } from "./message-files";
 
 setLocale("en");
 const deliver = (name: string, path = `/store/${name}`) => ({ kind: "file" as const, path, mime: "text/markdown", name });

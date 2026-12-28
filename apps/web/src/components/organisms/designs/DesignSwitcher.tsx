@@ -21,7 +21,7 @@ export function DesignSwitcher({ tab, name }: { tab: TabOf<"design">; name: stri
       <MenuTrigger
         data-canvas-name=""
         aria-label={t("design.switcher.open", { name: shown })}
-        className={cn("pointer-events-auto relative flex h-9 min-w-0 items-center cursor-pointer rounded-full pe-9 ps-4 text-[14px] font-medium leading-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus", ELEVATED_FLOAT, ELEVATED_HOVER)}
+        className={cn("pointer-events-auto relative flex h-9 min-w-0 items-center cursor-pointer rounded-full pe-9 ps-4 text-body font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus", ELEVATED_FLOAT, ELEVATED_HOVER)}
       >
         <span dir="auto" data-tip-clipped={shown} className="min-w-0 truncate">{shown}</span>
         <ChevronDown size={16} aria-hidden="true" className="absolute end-3 text-ink-secondary" />

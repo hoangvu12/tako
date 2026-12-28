@@ -1,25 +1,18 @@
 import type { AppDocument } from "../../../../../../packages/shared/app";
 import { APP_FRAME_LIMITS, createAppBridge, type AppBridgeAdapter, type AppHostContext } from "../../../../../../packages/shared/app-frame/bridge";
 
-/** Exactly these two tokens: never allow-same-origin, allow-popups or allow-top-navigation, and no `allow`
- * attribute. */
 export const APP_FRAME_SANDBOX = "allow-scripts allow-forms";
 
 const TAB_ENTRY_MS = 1_000;
-/** How close to the frame the host last saw the pointer, for a frame in a
- * process of its own (px). */
-const NEAR_PX = 40;
+const POINTER_NEAR_FRAME_PX = 40;
 
 export interface AppEngagement {
   engaged(): boolean;
   dispose(): void;
 }
 
-/** Focus moving into a frame is seen from outside as the window's `blur` (or the iframe element's own
- * `focus`) with the iframe as the active element; the pointer must be over it then, so a frame cannot focus
- * itself into being engaged. A frame Chromium puts in a process of its own (Chrome isolates sandboxed
- * frames) gives the page no pointer events once the pointer is inside it, so the page keeps where it last
- * saw the pointer: on its way in, that is at the frame's edge. */
+/** Security: focus counts only right after the pointer or Tab came to the frame, so a frame cannot focus itself into being engaged.
+ * Chrome isolates sandboxed frames and sends the page no pointer events once the pointer is inside one. */
 export function trackAppEngagement(iframe: HTMLIFrameElement): AppEngagement {
   const doc = iframe.ownerDocument;
   const win = doc.defaultView;
@@ -38,10 +31,9 @@ export function trackAppEngagement(iframe: HTMLIFrameElement): AppEngagement {
     if (!last) return false;
     const box = iframe.getBoundingClientRect();
     if (box.width <= 0 || box.height <= 0) return false;
-    return last.x >= box.left - NEAR_PX && last.x <= box.right + NEAR_PX && last.y >= box.top - NEAR_PX && last.y <= box.bottom + NEAR_PX;
+    return last.x >= box.left - POINTER_NEAR_FRAME_PX && last.x <= box.right + POINTER_NEAR_FRAME_PX && last.y >= box.top - POINTER_NEAR_FRAME_PX && last.y <= box.bottom + POINTER_NEAR_FRAME_PX;
   };
-  // The active element settles after the event: look on the next turn.
-  const soon = () => {
+  const checkOnceFocusSettled = () => {
     if (timer === undefined) timer = setTimeout(check, 0);
   };
   const onEnter = () => { over = true; };
@@ -52,12 +44,12 @@ export function trackAppEngagement(iframe: HTMLIFrameElement): AppEngagement {
   const onLeft = () => { entered = false; };
   iframe.addEventListener("pointerenter", onEnter);
   iframe.addEventListener("pointerleave", onLeave);
-  iframe.addEventListener("focus", soon);
+  iframe.addEventListener("focus", checkOnceFocusSettled);
   iframe.addEventListener("blur", onLeft);
   doc.addEventListener("keydown", onKey, true);
   doc.addEventListener("pointermove", onMove, { capture: true, passive: true });
   doc.documentElement.addEventListener("mouseleave", onGone);
-  win?.addEventListener("blur", soon);
+  win?.addEventListener("blur", checkOnceFocusSettled);
   win?.addEventListener("focus", onLeft);
   return {
     engaged: () => {
@@ -68,12 +60,12 @@ export function trackAppEngagement(iframe: HTMLIFrameElement): AppEngagement {
       if (timer !== undefined) clearTimeout(timer);
       iframe.removeEventListener("pointerenter", onEnter);
       iframe.removeEventListener("pointerleave", onLeave);
-      iframe.removeEventListener("focus", soon);
+      iframe.removeEventListener("focus", checkOnceFocusSettled);
       iframe.removeEventListener("blur", onLeft);
       doc.removeEventListener("keydown", onKey, true);
       doc.removeEventListener("pointermove", onMove, { capture: true });
       doc.documentElement.removeEventListener("mouseleave", onGone);
-      win?.removeEventListener("blur", soon);
+      win?.removeEventListener("blur", checkOnceFocusSettled);
       win?.removeEventListener("focus", onLeft);
     },
   };
@@ -97,10 +89,7 @@ export interface AppFrameHost {
   readonly iframe: HTMLIFrameElement;
   engaged(): boolean;
   contextChanged(partial: AppHostContext): void;
-  /** ui/resource-teardown (at most a second), then the frame is removed. */
   teardown(): Promise<void>;
-  /** The frame moves, running, to a hidden place to be torn down; a browser that cannot move a frame without
-   * reloading it removes it at once. */
   retire(): void;
 }
 
@@ -120,7 +109,6 @@ function parkingPlace(doc: Document): HTMLElement {
 
 type MovableParent = HTMLElement & { moveBefore?: (node: Node, child: Node | null) => void };
 
-/** The caller sets its srcdoc, verbatim, only once the bridge listens. */
 export function createAppIframe(doc: Document, title: string, height: number, theme?: "light" | "dark"): HTMLIFrameElement {
   const iframe = doc.createElement("iframe");
   iframe.setAttribute("sandbox", APP_FRAME_SANDBOX);
@@ -133,8 +121,7 @@ export function createAppIframe(doc: Document, title: string, height: number, th
   style.height = `${Math.max(APP_FRAME_LIMITS.minHeight, Math.round(height))}px`;
   style.border = "0";
   style.background = "transparent";
-  // The frame's page takes the theme on initialize; matching it here keeps
-  // the frame see-through instead of painting the other scheme's canvas.
+  // Chromium paints an opaque canvas behind a frame whose color scheme differs from its page's.
   if (theme) style.colorScheme = theme;
   return iframe;
 }
@@ -156,7 +143,7 @@ export function mountAppFrame(options: AppFrameHostOptions): AppFrameHost {
     ...(options.log ? { log: options.log } : {}),
     adapter: {
       ...options.adapter,
-      // An opaque origin cannot be named: "*" is the only target there is.
+      // A sandboxed frame has an opaque origin, which only "*" reaches.
       post: (message) => iframe.contentWindow?.postMessage(message, "*"),
       resize: (height) => {
         if (options.fill) return;
@@ -169,7 +156,6 @@ export function mountAppFrame(options: AppFrameHostOptions): AppFrameHost {
   });
   const onMessage = (event: MessageEvent) => bridge.handleMessage({ source: event.source, data: event.data });
   win?.addEventListener("message", onMessage);
-  // The router listens before the frame can speak: it loads on insertion.
   iframe.srcdoc = doc.srcdoc;
   container.appendChild(iframe);
 
@@ -186,9 +172,6 @@ export function mountAppFrame(options: AppFrameHostOptions): AppFrameHost {
     engaged: () => engagement.engaged(),
     contextChanged: (partial) => {
       if (gone) return;
-      // The frame's scheme follows the theme, as at creation: a View that
-      // adopts the new theme in a frame still marked with the old one gets an
-      // opaque canvas from Chromium instead of the card showing through.
       if (partial.theme) iframe.style.colorScheme = partial.theme;
       bridge.contextChanged(partial);
     },
@@ -200,10 +183,7 @@ export function mountAppFrame(options: AppFrameHostOptions): AppFrameHost {
     retire() {
       if (gone || leaving) return;
       leaving = true;
-      // A row leaving the page takes its element with it, and removing a
-      // frame unloads it before the View could answer. Element.moveBefore
-      // moves it with its page still running (Chromium 133 on); elsewhere,
-      // or before the View is initialized, it goes now.
+      // Removing a frame unloads its page; Element.moveBefore (Chromium 133) keeps it running.
       const movable = typeof (ownerDocument.body as MovableParent | null)?.moveBefore === "function";
       const place = movable && bridge.initialized && iframe.isConnected ? parkingPlace(ownerDocument) as MovableParent : null;
       if (!place?.moveBefore) {

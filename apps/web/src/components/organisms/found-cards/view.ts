@@ -3,6 +3,8 @@ import type { CardKind } from "../../../../../../packages/shared/cards/card";
 import type { CardOf } from "../../../../../../packages/shared/cards";
 import type { TakoColor } from "../../../../../../packages/shared/wire";
 
+export const ALL_ITEMS = "all";
+
 export interface CardItem {
   id: string;
   name: string;

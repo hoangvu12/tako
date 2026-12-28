@@ -9,7 +9,6 @@ import { TextButton } from "@/components/atoms/TextButton";
 import { IconButton } from "@/components/atoms/IconButton";
 import { ActionRow } from "@/components/organisms/found-cards/frame/ActionRow";
 import { Photo } from "@/components/organisms/found-cards/frame/Photo";
-import { reviewsText } from "@/components/organisms/found-cards/frame/rating";
 import { Score } from "@/components/organisms/found-cards/frame/Score";
 import { CardRoot } from "@/components/organisms/found-cards/frame/Shell";
 import { SiteLine } from "@/components/organisms/found-cards/frame/SiteLine";
@@ -20,15 +19,14 @@ import { TileMap } from "@/components/organisms/found-cards/map/TileMap";
 import { BookButton } from "@/components/organisms/found-cards/travel/BookButton";
 import { ItemRow } from "@/components/organisms/found-cards/travel/ItemRow";
 import { shortMoney } from "@/components/organisms/found-cards/travel/money";
-import { OpenPage, Page, PageTitle, RESULTS_GRID } from "@/components/organisms/found-cards/frame/Page";
+import { OpenPage, Page, PagePhoto, PagePrice, PageTitle, RESULTS_GRID, Reviewed } from "@/components/organisms/found-cards/frame/Page";
 import { KnownFacts, OldPrices } from "@/components/organisms/found-cards/travel/Page";
 import { arePricesOld } from "@/components/organisms/found-cards/travel/prices";
 import { RefreshPrices } from "@/components/organisms/found-cards/travel/RefreshPrices";
 import { daySpan, weekDay } from "@/components/organisms/found-cards/travel/when";
-import type { CardItem, CardProps, DetailProps } from "@/components/organisms/found-cards/view";
+import { ALL_ITEMS, type CardItem, type CardProps, type DetailProps } from "@/components/organisms/found-cards/view";
 import { GAP, hasStay, HEADER, MAP, PHOTO, placeUnder, priceText, SHOWN, type HotelsLayout } from "./size";
 
-const ALL = "all";
 const MAP_CLEAR = { top: 83, right: 80, bottom: MAP.height - 282, left: 45 };
 
 const itemOf = ({ id, name, url }: Hotel): CardItem => ({ id, name, url });
@@ -58,9 +56,9 @@ function HotelTile({ hotel, card, bodyHeight, onOpen, children }: { hotel: Hotel
       <TileOpener onOpen={onOpen}>
         <Photo src={hotel.photo} fit="cover" missing={Building2} style={{ height: PHOTO }} className="w-full" />
         <span style={{ height: bodyHeight }} className="flex w-full min-w-0 flex-col px-4 pb-3.5 pt-2.5">
-          <span dir="auto" title={hotel.name} className="truncate text-[14px] font-medium leading-5">{hotel.name}</span>
-          <span dir="auto" className="mt-1 line-clamp-2 min-h-10 text-[14px] leading-5 text-ink-secondary"><PriceAndScore hotel={hotel} /></span>
-          {place && <span dir="auto" title={place} className="mt-auto truncate pt-3 text-[13px] leading-[18px] text-ink-tertiary">{place}</span>}
+          <span dir="auto" title={hotel.name} className="truncate text-body font-medium">{hotel.name}</span>
+          <span dir="auto" className="mt-1 line-clamp-2 min-h-10 text-body text-ink-secondary"><PriceAndScore hotel={hotel} /></span>
+          {place && <span dir="auto" title={place} className="mt-auto truncate pt-3 text-label text-ink-tertiary">{place}</span>}
         </span>
       </TileOpener>
       {children}
@@ -72,7 +70,7 @@ function StayLine({ card, placeHeads, more }: { card: HotelsCard; placeHeads: bo
   const facts = [placeHeads ? card.place : undefined, card.checkIn && daySpan(card.checkIn, card.checkOut), guestsText(card)].filter(Boolean);
   return (
     <div style={{ height: HEADER.height, marginBottom: HEADER.gap }} className="flex min-w-0 items-center justify-between gap-3 ps-3 text-ink-secondary">
-      <p dir="auto" className="min-w-0 truncate text-[13px] leading-[18px] tabular-nums">{facts.join(" · ")}</p>
+      <p dir="auto" className="min-w-0 truncate text-label tabular-nums">{facts.join(" · ")}</p>
       <span className="flex shrink-0 items-center gap-1.5">{more}</span>
     </div>
   );
@@ -107,7 +105,7 @@ export function Card({ card, openItem, sendAsPerson, botColor, layout, unfold }:
         <StayLine card={card} placeHeads={placeHeads} more={<>
           {formSwitch}
           {folded && !onMap && (
-            <TextButton size="small" onClick={() => { if (!openItem({ id: ALL, name: labelOf(card) })) { unfold(); setAllShown(true); } }}>
+            <TextButton size="small" onClick={() => { if (!openItem({ id: ALL_ITEMS, name: labelOf(card) })) { unfold(); setAllShown(true); } }}>
               {total}<ChevronRight size={12} aria-hidden="true" className="ms-0.5 inline align-[-2px] rtl:rotate-180" />
             </TextButton>
           )}
@@ -120,8 +118,8 @@ export function Card({ card, openItem, sendAsPerson, botColor, layout, unfold }:
             id: hotel.id, name: hotel.name, onOpen: () => openItem(itemOf(hotel)),
             photo: <Photo src={hotel.photo} fit="cover" missing={Building2} className="size-full" />,
             lines: <>
-              {(priceText(hotel) || hotel.rating) && <span dir="auto" className="truncate text-[13px] leading-[18px] text-ink-secondary"><PriceAndScore hotel={hotel} /></span>}
-              {hotel.place && <span dir="auto" className="truncate text-[13px] leading-[18px] text-ink-tertiary">{hotel.place}</span>}
+              {(priceText(hotel) || hotel.rating) && <span dir="auto" className="truncate text-label text-ink-secondary"><PriceAndScore hotel={hotel} /></span>}
+              {hotel.place && <span dir="auto" className="truncate text-label text-ink-tertiary">{hotel.place}</span>}
             </>,
           }))} />
       ) : (
@@ -135,7 +133,7 @@ export function Card({ card, openItem, sendAsPerson, botColor, layout, unfold }:
           ))}
         </ul>
       )}
-      {pricesOld && <RefreshPrices message={t("cards.hotels.refreshMessage")} sendAsPerson={sendAsPerson} className="mt-4 touch:mt-2" />}
+      {pricesOld && <RefreshPrices message={t("cards.hotels.refreshMessage")} sendAsPerson={sendAsPerson} />}
     </CardRoot>
   );
 }
@@ -155,15 +153,15 @@ function HotelPage({ card, hotel, sendAsPerson, onBack }: { card: HotelsCard; ho
   const { name, url, perNight, total, rating, soldOut, address } = hotel;
   const source = (perNight ?? total ?? rating)?.source;
   return (
-    <Page back={onBack && { label: t("cards.hotels.backToAll"), go: onBack }} photo={<Photo src={hotel.photo} fit="cover" missing={Building2} className="aspect-[4/3] w-full rounded-[16px]" />}>
+    <Page back={onBack && { label: t("cards.hotels.backToAll"), go: onBack }} photo={<PagePhoto src={hotel.photo} fit="cover" missing={Building2} />}>
       <div className="flex min-w-0 flex-col gap-1">
         <div className="flex min-w-0 items-center justify-between gap-3">
           <SiteLine name={hotel.place ?? card.place ?? siteOf(url)} url={url} />
-          {rating && <span className="flex shrink-0 items-center gap-1.5 text-[13px] leading-[18px] text-ink-secondary"><Score rating={rating} />{rating.count !== undefined && <span aria-hidden="true">{reviewsText(rating.count)}</span>}</span>}
+          {rating && <Reviewed rating={rating} />}
         </div>
         <PageTitle>{name}</PageTitle>
-        {priceText(hotel) && <p className={cn("mt-1 text-[22px] font-medium leading-7 tabular-nums", soldOut && "text-ink-secondary")}>{priceText(hotel)}</p>}
-        {soldOut && <p className="text-[13px] leading-[18px] text-ink-secondary">{t("cards.hotels.noRooms")}</p>}
+        {priceText(hotel) && <PagePrice className={cn("mt-1", soldOut && "text-ink-secondary")}>{priceText(hotel)}</PagePrice>}
+        {soldOut && <p className="text-label text-ink-secondary">{t("cards.hotels.noRooms")}</p>}
       </div>
       <div className="flex flex-col gap-2">
         {soldOut ? <OpenPage url={url} /> : <BookButton label={t("cards.hotels.book")} url={url} />}

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode, type RefObject } from "react";
-import type { PreviewImage } from "./AttachmentPreview";
+import type { PreviewImage } from "./AttachmentThumbnail";
 import { AttachmentPreviewDialog } from "@/components/organisms/picture-viewer/ImagePreviewDialog";
 
 export interface ViewerImage extends PreviewImage {

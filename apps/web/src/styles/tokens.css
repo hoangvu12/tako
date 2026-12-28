@@ -107,6 +107,7 @@
   --color-field: color-mix(in srgb, var(--color-ink) 8%, transparent);
   --color-fill-hover: color-mix(in srgb, var(--color-ink) 10%, transparent);
   --color-fill-pressed: color-mix(in srgb, var(--color-ink) 14%, transparent);
+  --color-card-fill: color-mix(in srgb, var(--color-ink) 8%, var(--color-card));
   --color-ink-off: color-mix(in srgb, var(--color-ink) 30%, transparent);
   --color-primary-hover: color-mix(in srgb, var(--color-primary) 88.5%, var(--color-primary-ink));
   --color-focus-on-primary: color-mix(in srgb, var(--color-primary-ink) 30%, transparent);

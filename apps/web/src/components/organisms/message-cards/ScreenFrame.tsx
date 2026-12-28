@@ -1,6 +1,7 @@
 import { useState } from "react";
 
-import { AttachmentThumbnail, type MessageAttachmentContext, type PreviewImage } from "@/components/organisms/attachments/AttachmentPreview";
+import { AttachmentThumbnail, type PreviewImage } from "@/components/organisms/attachments/AttachmentThumbnail";
+import type { MessageAttachmentContext } from "@/components/organisms/attachments/message-file";
 import { AttachmentPreviewDialog } from "@/components/organisms/picture-viewer/ImagePreviewDialog";
 import { ALBUM_TILE } from "@/components/organisms/attachments/ImageAlbum";
 import { reservedAspect } from "@/lib/image-cache";

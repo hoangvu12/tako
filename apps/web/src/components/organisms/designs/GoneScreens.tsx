@@ -18,8 +18,8 @@ export function GoneScreens({ look, screens }: { look: DesignLook | undefined; s
   if (!said?.names.length) return null;
   const { names, isFading } = said;
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-16 z-10 flex justify-center px-3">
-      <p role="status" data-canvas-gone-screens dir="auto" className={cn("m-0 max-w-full truncate rounded-full px-4 text-[13px] leading-9 text-ink-secondary", ELEVATED_FLOAT, "animate-fade-in transition-opacity duration-200", isFading && "opacity-0")}>
+    <div className="pointer-events-none absolute inset-x-0 top-16 z-raised flex justify-center px-3">
+      <p role="status" data-canvas-gone-screens dir="auto" className={cn("m-0 max-w-full truncate rounded-full px-4 text-label leading-9 text-ink-secondary", ELEVATED_FLOAT, "animate-fade-in transition-opacity duration-base", isFading && "opacity-0")}>
         {names.length === 1 ? t("design.canvas.screenGone", { name: names[0]! }) : t("design.canvas.screensGone", { count: names.length })}
       </p>
     </div>

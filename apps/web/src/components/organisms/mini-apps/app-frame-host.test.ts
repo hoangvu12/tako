@@ -55,9 +55,6 @@ describe("the frame element", () => {
   });
 
   it("follows a skin change: the frame's color scheme becomes the new theme", () => {
-    // A View that adopts the dark theme inside a frame still marked light gets
-    // an opaque canvas from Chromium (the schemes differ), a dark slab on the
-    // card instead of the card showing through.
     const host = mountAppFrame({ container, doc, title: "Coffee counter", height: 200, hostContext: { theme: "light" }, hostVersion: "test", adapter: adapter() });
     expect(host.iframe.style.colorScheme).toBe("light");
     host.contextChanged({ theme: "dark" });
@@ -130,9 +127,7 @@ describe("a row leaving the page", () => {
     return { host, calls, send, teardownRequest };
   }
 
-  /** Chromium's state-keeping move. happy-dom has none, and re-inserting a
-   * frame there gives it a new window, so the stub records the move and
-   * leaves the frame (and its window) where it is. */
+  /** happy-dom has no moveBefore, and re-inserting a frame there gives it a new window. */
   function stubMove() {
     const moves: Array<{ place: HTMLElement; node: Node }> = [];
     proto.moveBefore = function (this: HTMLElement, node: Node) { moves.push({ place: this, node }); };

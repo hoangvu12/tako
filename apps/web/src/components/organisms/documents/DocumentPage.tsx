@@ -52,7 +52,7 @@ function Body({ doc, draft, onDraft }: { doc: DocumentWithContent; draft: Draft 
         spellCheck={doc.kind === "markdown"}
         onValueChange={(text) => onDraft({ text })}
         onKeyDown={keepEscape}
-        className="min-h-[calc(100dvh-220px)] flex-1 rounded-[12px] bg-(--chat-card) px-4 py-3 font-mono text-[13px] leading-[1.65]"
+        className="min-h-[calc(100dvh-220px)] flex-1 rounded-[12px] bg-(--chat-card) px-4 py-3 font-mono text-label leading-[1.65]"
       />
     );
   }
@@ -69,7 +69,7 @@ function Body({ doc, draft, onDraft }: { doc: DocumentWithContent; draft: Draft 
     );
   }
   return (
-    <article data-selectable="" data-document-view="markdown" className="mx-auto w-full max-w-[72ch] px-1 pb-6 text-[15px] leading-[1.65] text-ink">
+    <article data-selectable="" data-document-view="markdown" className="mx-auto w-full max-w-[72ch] px-1 pb-6 text-lead leading-[1.65] text-ink">
       <Suspense fallback={<Loading />}><ChatMarkdown text={doc.content} /></Suspense>
     </article>
   );
@@ -85,7 +85,7 @@ function Loading() {
 
 const headCls = "flex min-w-0 items-start gap-3 px-1";
 const iconCls = "mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-ink/[0.05]";
-const titleCls = "text-pretty break-words text-[17px] font-semibold leading-6 text-ink";
+const titleCls = "text-pretty break-words text-title font-semibold leading-6 text-ink";
 
 function WaitingDocument({ name }: { name?: string }) {
   return (
@@ -109,7 +109,7 @@ function WaitingDocument({ name }: { name?: string }) {
 function Trouble({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center gap-3 px-4 py-10 text-center">
-      <p role="alert" className="text-pretty text-[13px] leading-[18px] text-ink-secondary">{children}</p>
+      <p role="alert" className="text-pretty text-label text-ink-secondary">{children}</p>
       {action}
     </div>
   );
@@ -207,13 +207,13 @@ function OpenDocument({ bot, id, name: knownName, keepEditsFor, onTitle }: Opene
                 if (event.key === "Escape") { event.preventDefault(); setMode("view"); }
               }}
               onBlur={() => { if (!busy) void rename(); }}
-              className={cn(fieldBox({}), "h-8 px-2 text-[17px] font-semibold leading-6 phone-typing:text-[17px]")}
+              className={cn(fieldBox({}), "h-8 px-2 text-title font-semibold leading-6 phone-typing:text-[17px]")}
             />
           ) : (
             <h2 data-selectable="" dir="auto" className={titleCls}>{doc.title}</h2>
           )}
           <div className="mt-0.5 flex min-w-0 items-center gap-2">
-            <p className="min-w-0 truncate text-[12px] leading-[18px] text-ink-tertiary">
+            <p className="min-w-0 truncate text-small leading-[18px] text-ink-tertiary">
               {documentShapeLine(doc)} · {author} · {shortAge(doc.updatedAt, Date.now())}
             </p>
             {!editing && <NotRefreshed of={{ failed, askAgain }} />}

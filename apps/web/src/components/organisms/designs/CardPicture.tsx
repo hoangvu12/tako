@@ -51,7 +51,7 @@ export function CardPicture({ botId, picture, onShown, loading, className }: Car
         draggable={false}
         onLoad={() => { mark(own, "shown"); onShown?.(own); }}
         onError={() => mark(own, "missing")}
-        className={cn("absolute inset-0 size-full object-contain", className, !reduced && "transition-opacity duration-200", isOld && "delay-200", !isSeen && "opacity-0")}
+        className={cn("absolute inset-0 size-full object-contain", className, !reduced && "transition-opacity duration-base", isOld && "delay-200", !isSeen && "opacity-0")}
       />
     );
   });

@@ -22,7 +22,7 @@ function NumberOrCrosshair({ number }: { number: number | null }) {
   return (
     <span className="grid size-4 shrink-0 place-items-center *:col-start-1 *:row-start-1">
       <Crosshair size={13} aria-hidden="true" className={cn("text-ink-tertiary", fadesUnless(number === null))} />
-      <span className={cn("grid size-4 place-items-center rounded-full bg-accent text-[11px] font-semibold leading-none tabular-nums text-accent-ink", fadesUnless(number !== null))}>{number ?? 1}</span>
+      <span className={cn("grid size-4 place-items-center rounded-full bg-accent text-note font-semibold leading-none tabular-nums text-accent-ink", fadesUnless(number !== null))}>{number ?? 1}</span>
     </span>
   );
 }
@@ -40,7 +40,7 @@ export function PointedChips({ threadId }: { threadId: string }) {
             className={cn("inline-flex h-7 max-w-full items-center gap-1.5 rounded-full ps-2 pe-0.5 text-label text-ink-secondary", ELEVATED_FLOAT)}>
             <NumberOrCrosshair number={numbers[index]!} />
             <bdi dir="auto" className="min-w-0 truncate">{label}</bdi>
-            {beside && <bdi dir="auto" className="max-w-32 shrink-0 truncate text-[12px] text-ink-tertiary">{beside}</bdi>}
+            {beside && <bdi dir="auto" className="max-w-32 shrink-0 truncate text-small text-ink-tertiary">{beside}</bdi>}
             <IconButton size="tight" label={t("chat.preview.removePoint", { label })}
               onMouseDown={(event) => event.preventDefault()} onClick={() => removePointedChips(threadId, ({ id }) => id === chip.id)}>
               <X size={12} />

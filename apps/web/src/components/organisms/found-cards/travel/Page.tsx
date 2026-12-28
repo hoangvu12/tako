@@ -5,7 +5,7 @@ import { RefreshPrices } from "./RefreshPrices";
 
 export function OldPrices({ message, sendAsPerson }: { message: string; sendAsPerson(text: string): void }) {
   return (
-    <p className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 text-[13px] leading-[18px] text-ink-secondary">
+    <p className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 text-label text-ink-secondary">
       {t("cards.travel.pricesOld")}<RefreshPrices message={message} sendAsPerson={sendAsPerson} className="-me-3" />
     </p>
   );

@@ -1,5 +1,6 @@
 import { useMemo, type ReactNode } from "react";
-import { AttachmentGallery, collectMessageFiles, replyAttachmentGroup, splitMessageAttachments } from "@/components/organisms/attachments/AttachmentGallery";
+import { AttachmentGallery } from "@/components/organisms/attachments/AttachmentGallery";
+import { collectMessageFiles, replyAttachmentGroup, splitMessageAttachments } from "@/components/organisms/attachments/message-files";
 import { LinkAlone, linkAlone, LINK_ALONE_WIDTH } from "@/components/organisms/found-cards/links/alone";
 import { BackupFileCard } from "@/components/organisms/message-cards/BackupFileCard";
 import { PullRequestBlock } from "@/components/organisms/message-cards/PullRequestCard";

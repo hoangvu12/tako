@@ -1,0 +1,22 @@
+.glass-surface {
+  background: color-mix(in srgb, var(--color-menu) 62%, transparent);
+  -webkit-backdrop-filter: blur(28px) saturate(170%);
+  backdrop-filter: blur(28px) saturate(170%);
+  border: 1px solid transparent;
+  box-shadow:
+    0 16px 40px -16px color-mix(in srgb, black 35%, transparent),
+    0 2px 8px color-mix(in srgb, black 10%, transparent);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass-surface {
+    background: var(--color-menu);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (forced-colors: active) {
+  .glass-surface {
+    background: Canvas;
+    border-color: CanvasText;
+  }
+}

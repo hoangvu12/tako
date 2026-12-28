@@ -2,7 +2,7 @@ import { activeLocale } from "@/lib/i18n";
 import type { Product } from "../../../../../../../packages/shared/cards/shopping";
 import { moneyText } from "../../../../../../../packages/shared/cards/read";
 import { ACTION_ROW } from "@/components/organisms/found-cards/frame/action-row";
-import { layoutByCount, ordinaryWidth, PAIR_GAP, pairColumn, type CountLayout } from "@/components/organisms/found-cards/frame/layout";
+import { layoutByCount, LIST_ROWS, ordinaryWidth, PAIR_GAP, pairColumn, type CountLayout } from "@/components/organisms/found-cards/frame/layout";
 import { textWidth } from "@/components/organisms/found-cards/frame/measure";
 import { scoreText, STAR_GAP, STAR_SIZE } from "@/components/organisms/found-cards/frame/rating";
 import type { CardLayout, CardSize } from "@/components/organisms/found-cards/view";
@@ -22,7 +22,6 @@ export const LINE = 20;
 const BODY_SIDES = 28;
 export const GAP = PAIR_GAP;
 const VERDICT = 26;
-export const ROWS = { width: 440, top: 4, row: 64, more: 52, folded: 5 };
 
 export const priceText = ({ price }: Product): string | undefined => price && moneyText(price, activeLocale());
 
@@ -42,7 +41,7 @@ export const size: CardSize<"shopping", ShoppingLayout> = ({ verdict, products }
   const form = layoutByCount(products.length);
   const most = ordinaryWidth(room);
   const above = verdict && form !== "single" ? VERDICT : 0;
-  if (form === "rows") return { form, tile: 0, photo: 0, priceLines: 1, width: Math.min(ROWS.width, most), height: above + ROWS.top + ROWS.folded * ROWS.row + ROWS.more };
+  if (form === "rows") return { form, tile: 0, photo: 0, priceLines: 1, width: Math.min(LIST_ROWS.width, most), height: above + LIST_ROWS.top + LIST_ROWS.folded * LIST_ROWS.row + LIST_ROWS.more };
   const tile = form === "single" ? Math.min(SINGLE, most) : form === "pair" ? pairColumn(most) : Math.min(STRIP_TILE, room);
   const photo = Math.round(tile * PHOTO_PER_WIDTH[form]);
   const priceLines = products.some((product) => priceLineWidth(product) > tile - BODY_SIDES) ? 2 : 1;

@@ -108,7 +108,7 @@ export function LiveStage({ card, playsBlocksSince, shownSince, hasPicture, must
   }, [isDone, mustLeave, reduced, onOver, onLeft]);
 
   return (
-    <span data-live-stage={covers ? "shown" : "hidden"} className={cn("absolute inset-0 overflow-hidden bg-canvas", !reduced && "transition-opacity duration-200 ease-out", !covers && "opacity-0")}>
+    <span data-live-stage={covers ? "shown" : "hidden"} className={cn("absolute inset-0 overflow-hidden bg-canvas", !reduced && "transition-opacity duration-base ease-out", !covers && "opacity-0")}>
       <span ref={drawing} className="block size-full" />
       {renderer && view && <WorkerCursors live={live} now={now} view={view} renderer={renderer} />}
     </span>

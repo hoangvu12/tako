@@ -13,7 +13,7 @@ import { TabList, TabPanel, Tabs } from "@/components/atoms/Tabs";
 import { Box, CardRoot } from "@/components/organisms/found-cards/frame/Shell";
 import { SourceLine } from "@/components/organisms/found-cards/frame/SourceLine";
 import { BookButton } from "@/components/organisms/found-cards/travel/BookButton";
-import { Page, PageTitle } from "@/components/organisms/found-cards/frame/Page";
+import { Page, PagePrice, PageTitle } from "@/components/organisms/found-cards/frame/Page";
 import { OldPrices } from "@/components/organisms/found-cards/travel/Page";
 import { arePricesOld } from "@/components/organisms/found-cards/travel/prices";
 import { RefreshPrices } from "@/components/organisms/found-cards/travel/RefreshPrices";
@@ -26,7 +26,7 @@ const SOURCE_FITS = "flex min-w-0 [&>button]:min-w-0 [&>button]:max-w-full touch
 const ONE_LINE = cn(SOURCE_FITS, "[&>button]:self-center [&>button]:truncate");
 const TWO_LINES = cn(SOURCE_FITS, "[&>button]:line-clamp-2");
 const FACT_ROW = "flex min-w-0 items-start gap-5 px-4 pt-4";
-const FACT_LABEL = "w-[72px] shrink-0 text-[13px] leading-[18px] text-ink-secondary";
+const FACT_LABEL = "w-[72px] shrink-0 text-label text-ink-secondary";
 
 const titleOf = ({ from, to }: FlightsCard): string => t("cards.flights.title", { from, to });
 
@@ -47,7 +47,7 @@ const lowestOf = (offers: FlightOffer[]): FlightOffer => offers.reduce((lowest, 
 
 function PriceChanged({ card }: { card: FlightsCard }) {
   return card.previousTotal && (
-    <p className="flex min-w-0 items-center gap-1.5 text-[12px] leading-4 text-warning">
+    <p className="flex min-w-0 items-center gap-1.5 text-small text-warning">
       <TriangleAlert size={12} aria-hidden="true" className="shrink-0" /><span className="truncate">{t("cards.flights.priceChanged", { price: moneyText(card.previousTotal, activeLocale()) })}</span>
     </p>
   );
@@ -67,12 +67,12 @@ function Times({ offer, close = false, className }: { offer: FlightOffer; close?
 function Header({ from, to, lines, height }: { from: string; to: string; lines: string[]; height: number }) {
   return (
     <div style={{ height }} className="flex min-w-0 flex-col px-4 pt-3.5">
-      <h3 aria-label={t("cards.flights.title", { from, to })} className="flex min-w-0 items-center gap-1.5 text-[15px] font-semibold leading-[22px]">
+      <h3 aria-label={t("cards.flights.title", { from, to })} className="flex min-w-0 items-center gap-1.5 text-lead font-semibold">
         <span dir="auto" className="truncate">{from}</span>
         <ArrowRight size={14} aria-hidden="true" className="shrink-0 rtl:rotate-180" />
         <span dir="auto" className="truncate">{to}</span>
       </h3>
-      {lines.map((line, index) => <p key={line} dir="auto" className={cn("truncate text-[14px] leading-5 text-ink-secondary", index === 0 && "mt-0.5")}>{line}</p>)}
+      {lines.map((line, index) => <p key={line} dir="auto" className={cn("truncate text-body text-ink-secondary", index === 0 && "mt-0.5")}>{line}</p>)}
     </div>
   );
 }
@@ -80,30 +80,30 @@ function Header({ from, to, lines, height }: { from: string; to: string; lines: 
 function OfferRow({ offer, heading, narrow, marked, chosen, open, addsTo, onToggle }: {
   offer: FlightOffer; heading: string; narrow: boolean; marked: boolean; chosen: boolean; open: boolean; addsTo?: Money; onToggle(): void;
 }) {
-  const price = <span className={cn("shrink-0 text-[14px] font-medium leading-5 tabular-nums", chosen && "text-accent-text")}>{addsTo ? differenceText(offer.total, addsTo) : totalText(offer)}</span>;
+  const price = <span className={cn("shrink-0 text-body font-medium tabular-nums", chosen && "text-accent-text")}>{addsTo ? differenceText(offer.total, addsTo) : totalText(offer)}</span>;
   const way = (
-    <span dir="auto" className="truncate text-[12px] leading-4 text-ink-secondary">
+    <span dir="auto" className="truncate text-small text-ink-secondary">
       {wayText(offer)}{addsTo && <> · <span className="font-medium tabular-nums text-ink">{totalText(offer)}</span></>}
     </span>
   );
   return (
     <li>
-      <div style={{ height: narrow ? ROW.narrowHeight : ROW.height }} className={cn("flex min-w-0 items-center rounded-menu transition-colors duration-[120ms]", chosen ? "bg-accent/[0.14]" : "hover:bg-ink/[0.06]")}>
+      <div style={{ height: narrow ? ROW.narrowHeight : ROW.height }} className={cn("flex min-w-0 items-center rounded-menu transition-colors duration-fast", chosen ? "bg-accent/[0.14]" : "hover:bg-fill")}>
         <RadioRow value={offer.id} className={cn("flex h-full min-w-0 flex-1 items-center rounded-menu", narrow ? "gap-3 ps-3" : "gap-4 ps-4")}>
           {marked && <AirlineMark offer={offer} size={40} />}
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="flex min-w-0 items-baseline gap-1.5 text-[14px] leading-5">
+            <span className="flex min-w-0 items-baseline gap-1.5 text-body">
               <span dir="auto" title={offer.airline} className={cn("truncate font-medium", chosen && "text-accent-text")}>{offer.airline}</span>
               {offer.fare && !narrow && <span dir="auto" className="min-w-0 shrink-[2] truncate text-ink-secondary">{offer.fare}</span>}
               {narrow && <span className="ms-auto flex shrink-0">{price}</span>}
             </span>
-            <Times offer={offer} close={narrow} className="text-[15px] leading-[22px]" />
+            <Times offer={offer} close={narrow} className="text-lead" />
             {narrow && way}
           </span>
           {!narrow && <span className="flex min-w-0 shrink-0 flex-col items-end gap-1.5">{price}{way}</span>}
         </RadioRow>
         <IconButton label={t("cards.flights.details", { airline: offer.airline, time: clockTime(firstOf(offer).depart) })} aria-expanded={open} onClick={onToggle} className={narrow ? "mx-1.5" : "mx-2.5"}>
-          <ChevronDown size={16} className={cn("transition-transform duration-[120ms] motion-reduce:transition-none", open && "rotate-180")} />
+          <ChevronDown size={16} className={cn("transition-transform duration-fast motion-reduce:transition-none", open && "rotate-180")} />
         </IconButton>
       </div>
       {open && <div className="border-b-[0.5px] border-ink/[0.12] p-4"><Journey offer={offer} heading={heading} /></div>}
@@ -176,7 +176,7 @@ function Results({ card, sendAsPerson, layout, unfold }: Pick<CardProps<"flights
           </span>
         </div>
       </Box>
-      {layout.pricesOld && <RefreshPrices message={t("cards.flights.refreshMessage")} sendAsPerson={sendAsPerson} className="mt-4 touch:mt-2" />}
+      {layout.pricesOld && <RefreshPrices message={t("cards.flights.refreshMessage")} sendAsPerson={sendAsPerson} />}
     </>
   );
 }
@@ -192,14 +192,14 @@ function Single({ card, openItem, sendAsPerson, layout, unfolded, unfold }: Card
         <div style={{ height: SINGLE.leg }} className="flex min-w-0 items-start gap-3 px-4 pt-[17px]">
           {layout.marked && <AirlineMark offer={offer} size={32} className="mt-0.5" />}
           <span className="flex min-w-0 flex-1 flex-col">
-            <Times offer={offer} close className="text-[15px] leading-5" />
-            <span dir="auto" title={facts} className="truncate text-[13px] leading-[17px] text-ink-secondary">{facts}</span>
+            <Times offer={offer} close className="text-lead leading-5" />
+            <span dir="auto" title={facts} className="truncate text-label leading-[17px] text-ink-secondary">{facts}</span>
           </span>
         </div>
         <div style={{ height: singleTotalHeight(card, layout.narrow) }} className={FACT_ROW}>
           <span className={FACT_LABEL}>{t("cards.flights.total")}</span>
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="flex items-baseline gap-1.5 text-[13px] leading-[18px] tabular-nums">
+            <span className="flex items-baseline gap-1.5 text-label tabular-nums">
               {card.previousTotal && <s className="text-ink-tertiary">{moneyText(card.previousTotal, activeLocale())}</s>}
               <span className="font-semibold">{totalText(offer)}</span>
             </span>
@@ -211,8 +211,8 @@ function Single({ card, openItem, sendAsPerson, layout, unfolded, unfold }: Card
           <div style={{ height: SINGLE.fare }} className={cn(FACT_ROW, "relative before:absolute before:inset-x-4 before:top-0 before:h-[0.5px] before:bg-ink/[0.12]")}>
             <span className={FACT_LABEL}>{t("cards.flights.fare")}</span>
             <span className="flex min-w-0 flex-1 flex-col gap-px">
-              {offer.fare && <span dir="auto" className="truncate text-[14px] leading-5">{offer.fare}</span>}
-              {terms && <span dir="auto" title={terms} className="truncate text-[12px] leading-4 text-ink-secondary">{terms}</span>}
+              {offer.fare && <span dir="auto" className="truncate text-body">{offer.fare}</span>}
+              {terms && <span dir="auto" title={terms} className="truncate text-small text-ink-secondary">{terms}</span>}
             </span>
           </div>
         )}
@@ -222,7 +222,7 @@ function Single({ card, openItem, sendAsPerson, layout, unfolded, unfold }: Card
           <BookButton label={t("cards.flights.book")} url={offer.url} />
         </div>
       </Box>
-      {layout.pricesOld && <RefreshPrices message={t("cards.flights.refreshMessage")} sendAsPerson={sendAsPerson} className="mt-4 touch:mt-2" />}
+      {layout.pricesOld && <RefreshPrices message={t("cards.flights.refreshMessage")} sendAsPerson={sendAsPerson} />}
     </>
   );
 }
@@ -245,11 +245,11 @@ export function Detail({ card, itemId, sendAsPerson }: DetailProps<"flights">) {
           <AirlineMark offer={offer} size={40} />
           <div className="flex min-w-0 flex-col">
             <PageTitle>{titleOf(card)}</PageTitle>
-            <p dir="auto" className="text-[13px] leading-[18px] text-ink-secondary">{[offer.airline, wayText(offer), offer.fare].filter(Boolean).join(" · ")}</p>
+            <p dir="auto" className="text-label text-ink-secondary">{[offer.airline, wayText(offer), offer.fare].filter(Boolean).join(" · ")}</p>
           </div>
         </div>
         <div className="flex flex-col">
-          <p className="text-[22px] font-medium leading-7 tabular-nums">{totalText(offer)}</p>
+          <PagePrice>{totalText(offer)}</PagePrice>
           <PriceChanged card={card} />
         </div>
         <div className="flex flex-col gap-2">

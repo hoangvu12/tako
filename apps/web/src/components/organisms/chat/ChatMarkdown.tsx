@@ -1,7 +1,7 @@
 // Security: model output never reaches the DOM as raw HTML (no rehype-raw); Shiki's output is generator-escaped.
 import { memo, use, type ReactNode } from "react";
 import Markdown, { defaultUrlTransform } from "react-markdown";
-import type { MessageAttachmentContext } from "@/components/organisms/attachments/AttachmentPreview";
+import type { MessageAttachmentContext } from "@/components/organisms/attachments/message-file";
 import { MessageImageViewer } from "@/components/organisms/attachments/MessageImages";
 import { createMarkdownRenderCache } from "@/lib/markdown-render-cache";
 import { remarkMentions, sameMentionPerson, type MentionPeer, type MentionPerson } from "@/lib/mentions";

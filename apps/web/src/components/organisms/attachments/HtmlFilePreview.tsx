@@ -1,8 +1,9 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Check, Code2, Download, ExternalLink, Eye, LoaderCircle, RotateCcw } from "@/icons";
-import { fileGone, requestMessageFile, useLocalFileSave, type MessageAttachmentContext } from "./AttachmentPreview";
+import { Check, Code2, Download, ExternalLink, Eye, RotateCcw } from "@/icons";
+import { requestMessageFile, type MessageAttachmentContext } from "./message-file";
+import { previewErrorOf, PreviewLoading, PreviewTrouble, type PreviewError } from "./PreviewState";
+import { useLocalFileSave } from "./use-file-save";
 import { IconButton } from "@/components/atoms/IconButton";
-import { Button } from "@/components/atoms/Button";
 import { TableDialog } from "@/components/molecules/RichTable";
 import { PdfFileContent } from "./PdfFilePreview";
 import { readTableResponse, TableFileContent } from "./TableFilePreview";
@@ -19,7 +20,7 @@ export const HTML_PREVIEW_CSP = "default-src 'none'; img-src data:; style-src 'u
 
 const ChatMarkdown = lazy(() => import("@/components/organisms/chat/ChatMarkdown").then((module) => ({ default: module.ChatMarkdown })));
 
-/** Security: `<base target="_blank">` turns every link into a popup, which the empty sandbox blocks, so the frame never navigates. */
+/** Security: `<base target="_blank">` turns a plain link into a popup, which the empty sandbox blocks. */
 export function htmlPreviewDocument(source: string): string {
   return `<meta http-equiv="Content-Security-Policy" content="${HTML_PREVIEW_CSP}"><base target="_blank">${source}`;
 }
@@ -97,7 +98,7 @@ function useFileText(path: string, message: MessageAttachmentContext) {
         const text = await readTableResponse(response, controller.signal, HTML_PREVIEW_MAX_BYTES);
         if (!controller.signal.aborted) setSource(text);
       } catch (reason) {
-        if (!controller.signal.aborted) setError(fileGone(reason) ? "gone" : reason instanceof Error && reason.message === "size" ? "size" : "load");
+        if (!controller.signal.aborted) setError(previewErrorOf(reason));
       }
     })();
     return () => controller.abort();
@@ -105,26 +106,18 @@ function useFileText(path: string, message: MessageAttachmentContext) {
   return { source, error, reload: () => setAttempt(attempt + 1) };
 }
 
-type PreviewError = "size" | "load" | "gone";
+const PAGE_LINES = { gone: "attach.gone", size: "html.tooLarge", load: "html.loadFailed" } as const;
+const TEXT_LINES = { gone: "attach.gone", size: "filePreview.tooLarge", load: "filePreview.loadFailed" } as const;
 
-function PreviewTrouble({ error, page, reload }: { error: PreviewError; page: boolean; reload: () => void }) {
-  const line = error === "gone" ? "attach.gone" : page ? (error === "size" ? "html.tooLarge" : "html.loadFailed") : error === "size" ? "filePreview.tooLarge" : "filePreview.loadFailed";
-  return <div className="p-8 text-center text-sm"><p role="alert" className="mb-3 text-ink-secondary">{t(line)}</p>{error !== "gone" && <Button onClick={reload}>{t("chat.retry")}</Button>}</div>;
-}
-
-function PreviewLoading({ page }: { page: boolean }) {
-  return <div role="status" className="flex items-center justify-center gap-2 p-12 text-sm text-ink-secondary"><LoaderCircle size={16} className="animate-spin" />{t(page ? "html.loading" : "filePreview.loading")}</div>;
-}
-
-const SOURCE_CLASS = "max-h-[72dvh] in-data-[file-tab]:max-h-none overflow-auto rounded-lg border border-transparent bg-inset p-3 text-[12px] leading-5 whitespace-pre-wrap break-words text-ink";
+const SOURCE_CLASS = "max-h-[72dvh] in-data-[file-tab]:max-h-none overflow-auto rounded-lg border border-transparent bg-inset p-3 text-small leading-5 whitespace-pre-wrap break-words text-ink";
 
 function HtmlFileContent({ path, name, message }: { path: string; name: string; message: MessageAttachmentContext }) {
   const { source, error, reload } = useFileText(path, message);
   const [showSource, setShowSource] = useState(false);
   const [openFailed, setOpenFailed] = useState("");
   const save = useLocalFileSave(path, name, message);
-  if (error) return <PreviewTrouble error={error} page reload={reload} />;
-  if (source === null) return <PreviewLoading page />;
+  if (error) return <PreviewTrouble line={t(PAGE_LINES[error])} onRetry={error === "gone" ? undefined : reload} />;
+  if (source === null) return <PreviewLoading line={t("html.loading")} />;
   return <div className="flex flex-col gap-2">
     <div className="flex items-center justify-end gap-1">
       <IconButton pressed={showSource} label={t(showSource ? "html.rendered" : "html.source")} onClick={() => setShowSource(!showSource)}>{showSource ? <Eye size={14} /> : <Code2 size={14} />}</IconButton>
@@ -145,10 +138,10 @@ export function TextFileContent({ path, name, message, markdown }: { path: strin
   const [showSource, setShowSource] = useState(false);
   const save = useLocalFileSave(path, name, message);
   if (error) return <div className="flex flex-col gap-2">
-    <PreviewTrouble error={error} page={false} reload={reload} />
+    <PreviewTrouble line={t(TEXT_LINES[error])} onRetry={error === "gone" ? undefined : reload} />
     {error === "size" && <div className="flex justify-center"><SaveIconButton name={name} save={save} retryable={save.state === "failed" && !save.outsideWorkspace} /></div>}
   </div>;
-  if (source === null) return <PreviewLoading page={false} />;
+  if (source === null) return <PreviewLoading line={t("filePreview.loading")} />;
   const formatted = markdown && !showSource;
   return <div className="flex flex-col gap-2">
     <div className="flex items-center justify-end gap-1">
@@ -157,8 +150,8 @@ export function TextFileContent({ path, name, message, markdown }: { path: strin
     </div>
     {save.state === "failed" && <p role="alert" className="text-end text-small text-danger">{save.reason}</p>}
     {formatted
-      ? <div data-file-preview="markdown" data-selectable="" className="max-h-[72dvh] in-data-[file-tab]:max-h-none overflow-auto rounded-lg bg-inset px-4 py-3 text-[15px] leading-6 text-ink">
-        <Suspense fallback={<PreviewLoading page={false} />}><ChatMarkdown text={source} /></Suspense>
+      ? <div data-file-preview="markdown" data-selectable="" className="max-h-[72dvh] in-data-[file-tab]:max-h-none overflow-auto rounded-lg bg-inset px-4 py-3 text-lead leading-6 text-ink">
+        <Suspense fallback={<PreviewLoading line={t("filePreview.loading")} />}><ChatMarkdown text={source} /></Suspense>
       </div>
       : <pre data-file-preview="text" data-selectable="" className={`${SOURCE_CLASS} font-mono`}>{source}</pre>}
   </div>;

@@ -12,13 +12,14 @@ import { mostBytesToCover, createTiles } from "./renderer-tiles";
 const MOVING_MS = 4;
 const STILL_MS = 8;
 const SETTLE_MS = 100;
-/** Skia places a letter up to a quarter of a pixel elsewhere on a tile, so the view is drawn once without tiles when all is quiet. */
+/** Skia places a letter up to a quarter of a pixel elsewhere on a tile. */
 const REST_MS = 400;
 const MOST_ZOOM_STRETCH_LOG2 = 0.25;
 
 const SMALL_PICTURE_PIXELS = 16_384;
-/** A small picture is kept twice: as it was drawn, and with the smaller sizes Skia makes of it. */
-const SMALL_PICTURE_BYTES_PER_PIXEL = 4 + 4 * (4 / 3);
+const DRAWN_BYTES_PER_PIXEL = 4;
+const WITH_SMALLER_SIZES_BYTES_PER_PIXEL = 4 * (4 / 3);
+const SMALL_PICTURE_BYTES_PER_PIXEL = DRAWN_BYTES_PER_PIXEL + WITH_SMALLER_SIZES_BYTES_PER_PIXEL;
 
 export interface Tuning {
   tiled(size: PixelSize): boolean;

@@ -58,8 +58,8 @@ export const REVIEWED: Readonly<Record<string, readonly string[]>> = {
     "apps/web/src/lib/sealed-send.ts",
   ],
   "a stream, a call, an upload or a file's bytes": [
-    "apps/web/src/components/organisms/attachments/AttachmentPreview.tsx",
-    "apps/web/src/components/organisms/picture-viewer/ImagePreviewDialog.tsx",
+    "apps/web/src/components/organisms/attachments/message-file.ts",
+    "apps/web/src/components/organisms/picture-viewer/copy-picture.ts",
     "apps/web/src/components/organisms/found-cards/map/ground.ts",
     "apps/web/src/components/organisms/designs/renderer.ts",
     "apps/web/src/components/organisms/computers/screen-stream.ts",

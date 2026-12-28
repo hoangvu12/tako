@@ -1,7 +1,7 @@
 import type { Message } from "@/state/store";
 import type { Place } from "@/lib/place";
 import { callView, noticeLine } from "@/lib/tool-call-view";
-import type { MessageAttachmentContext } from "@/components/organisms/attachments/AttachmentPreview";
+import type { MessageAttachmentContext } from "@/components/organisms/attachments/message-file";
 import { ToolCallRow } from "@/components/organisms/advanced-turn/ToolCallRow";
 import { EventRow } from "./EventRow";
 

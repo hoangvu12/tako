@@ -21,7 +21,7 @@ const PICTURE_WAITS_MS = 4000;
 const BLOCK_COMES_FIRST_MS = 1000;
 
 const TAIL_OF_THE_GROUP = joinedCorners({ above: false, below: false });
-const CARD = cn("block w-[480px] max-w-full overflow-hidden rounded-[18px] bg-[color-mix(in_srgb,var(--color-app),var(--color-ink)_var(--chat-wash))] text-start text-ink", TAIL_OF_THE_GROUP);
+const CARD = cn("block w-[480px] max-w-full overflow-hidden rounded-card bg-[color-mix(in_srgb,var(--color-app),var(--color-ink)_var(--chat-wash))] text-start text-ink", TAIL_OF_THE_GROUP);
 
 function wordsFor(word: Word, screens: DesignCardPayload["screens"]): string {
   switch (word.says) {
@@ -53,7 +53,7 @@ export function DesignCard({ design, isArriving }: { design: DesignCardPayload; 
         onPointerEnter={() => void kindOf(tab(false)).Draw.preload().catch(() => undefined)}
         onMouseDown={leaveCaretInComposer}
         onClick={(event) => store.dispatch({ type: "openTab", tab: tab(event.detail === 0) })}
-        className={cn(CARD, "transition-colors duration-[120ms] ready:hover:bg-[color-mix(in_srgb,var(--color-app),var(--color-ink)_9%)]")}
+        className={cn(CARD, "transition-colors duration-fast ready:hover:bg-[color-mix(in_srgb,var(--color-app),var(--color-ink)_9%)]")}
       >
         {look}
       </Pressable>
@@ -99,7 +99,7 @@ function CardLook({ design }: { design: DesignCardPayload }) {
         )}
       </span>
       <span className="flex h-11 items-center justify-between gap-4 px-3.5">
-        <span dir="auto" className="min-w-0 truncate text-[15px] font-medium leading-5">{name}</span>
+        <span dir="auto" className="min-w-0 truncate text-lead font-medium leading-5">{name}</span>
         <CardWord says={wordsFor(said, screens)} state={state} isBusy={said.says !== "done" && said.says !== "stopped"} />
       </span>
     </>
@@ -112,9 +112,9 @@ function CardWord({ says, state, isBusy }: { says: string; state: DesignCardPayl
   const [hasDots, setHasDots] = useState(isBusy);
   if (isBusy && !hasDots) setHasDots(true);
   return (
-    <span data-design-state={state} className="flex min-w-0 max-w-[60%] shrink-0 items-center text-[13px] leading-[18px] text-ink-secondary">
-      <span key={says} dir="auto" className={cn("truncate", says !== first && !reduced && "turn-phrase-in")}>{says}</span>
-      <span onTransitionEnd={() => setHasDots(isBusy)} className={cn("flex shrink-0 justify-end overflow-hidden", !reduced && "transition-[width,opacity] duration-200 ease-(--tako-ease-out)", isBusy ? "w-[27px]" : "w-0 opacity-0")}>
+    <span data-design-state={state} className="flex min-w-0 max-w-[60%] shrink-0 items-center text-label text-ink-secondary">
+      <span key={says} dir="auto" className={cn("truncate", says !== first && !reduced && "animate-fade-in")}>{says}</span>
+      <span onTransitionEnd={() => setHasDots(isBusy)} className={cn("flex shrink-0 justify-end overflow-hidden", !reduced && "transition-[width,opacity] duration-base ease-(--tako-ease-out)", isBusy ? "w-[27px]" : "w-0 opacity-0")}>
         {(reduced ? isBusy : hasDots) && <WorkingDots size={3.5} />}
       </span>
     </span>

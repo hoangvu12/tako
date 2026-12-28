@@ -616,29 +616,6 @@ body {
   }
 }
 
-.glass-surface {
-  background: color-mix(in srgb, var(--color-menu) 62%, transparent);
-  -webkit-backdrop-filter: blur(28px) saturate(170%);
-  backdrop-filter: blur(28px) saturate(170%);
-  border: 1px solid transparent;
-  box-shadow:
-    0 16px 40px -16px color-mix(in srgb, black 35%, transparent),
-    0 2px 8px color-mix(in srgb, black 10%, transparent);
-}
-@media (prefers-reduced-transparency: reduce) {
-  .glass-surface {
-    background: var(--color-menu);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-}
-@media (forced-colors: active) {
-  .glass-surface {
-    background: Canvas;
-    border-color: CanvasText;
-  }
-}
-
 [data-settings-look] {
   --settings-edge: color-mix(in srgb, var(--color-ink) 8%, transparent);
 }
@@ -1038,12 +1015,6 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
   30% { opacity: 1; }
   60% { opacity: 0.25; }
 }
-/* rotating presence phrase: the new phrase fades in where the old one was;
-   only one is ever drawn */
-@keyframes turn-phrase-in {
-  from { opacity: 0; }
-}
-.turn-phrase-in { animation: turn-phrase-in 0.32s ease-out both; }
 .turn-now-toggle {
   display: flex;
   min-width: 0;
@@ -1068,7 +1039,6 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
   .turn-now-chevron { transition: none; }
   .animate-caret, .animate-msg-in, .animate-pop-in, .animate-pop-out { animation: none; }
   .animate-status-pulse { animation: none; opacity: 0.6; }
-  .turn-phrase-in { animation: none; }
   .reply-bubble-in { animation: none; }
   .animate-rise { animation: none; }
   .animate-ripple, .animate-bolt { animation: none; }

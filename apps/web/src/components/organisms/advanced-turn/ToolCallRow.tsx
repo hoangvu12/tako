@@ -9,7 +9,7 @@ import { formatDuration, type CallKind, type CallView } from "@/lib/tool-call-vi
 import { placeLabelKey, type Place } from "@/lib/place";
 import { IconButton } from "@/components/atoms/IconButton";
 import { Pressable } from "@/components/atoms/Pressable";
-import type { MessageAttachmentContext } from "@/components/organisms/attachments/AttachmentPreview";
+import type { MessageAttachmentContext } from "@/components/organisms/attachments/message-file";
 import { PlaceIcon } from "@/components/organisms/chat/PlaceIcon";
 import { Collapse } from "@/components/molecules/Collapse";
 import { LineStats, ToolCallBody, type SavedOutput } from "./ToolCallBody";

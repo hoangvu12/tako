@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { LoaderCircle } from "@/icons";
-import { fileGone, requestMessageFile, type MessageAttachmentContext } from "./AttachmentPreview";
-import { Button } from "@/components/atoms/Button";
+import { requestMessageFile, type MessageAttachmentContext } from "./message-file";
+import { previewErrorOf, PreviewLoading, PreviewTrouble } from "./PreviewState";
 import { RichTable } from "@/components/molecules/RichTable";
 import { TABLE_FILE_MAX_BYTES, type TextTable } from "@/lib/table-data";
 import { t } from "@/lib/i18n";
+import type { LocaleKey } from "@/locales";
+
+const LINES: Partial<Record<string, LocaleKey>> = { gone: "attach.gone", size: "table.tooLarge", columns: "table.invalid", format: "table.invalid" };
 
 export async function readTableResponse(response: Response, signal: AbortSignal, maxBytes = TABLE_FILE_MAX_BYTES): Promise<string> {
   if (Number(response.headers.get("content-length")) > maxBytes) {
@@ -55,12 +57,12 @@ export function TableFileContent({ path, name, message, delimiter }: {
         };
         worker.onerror = () => fail("format");
         worker.postMessage({ text, delimiter });
-      } catch (reason) { fail(fileGone(reason) ? "gone" : reason instanceof Error && reason.message === "size" ? "size" : "load"); }
+      } catch (reason) { fail(previewErrorOf(reason)); }
     })();
     return () => { controller.abort(); worker?.terminate(); };
   }, [path, message.threadId, message.messageId, delimiter, attempt]);
   const data = useMemo(() => table && ({ columns: table.headers.map((text) => ({ text })), rows: table.rows.map((row) => row.map((text) => ({ text }))) }), [table]);
-  if (error) return <div className="p-8 text-center text-sm"><p role="alert" className="mb-3 text-ink-secondary">{t(error === "gone" ? "attach.gone" : error === "size" ? "table.tooLarge" : error === "columns" || error === "format" ? "table.invalid" : "table.loadFailed")}</p>{error !== "gone" && <Button onClick={() => setAttempt(attempt + 1)}>{t("chat.retry")}</Button>}</div>;
-  if (!data) return <div role="status" className="flex items-center justify-center gap-2 p-12 text-sm text-ink-secondary"><LoaderCircle size={16} className="animate-spin" />{t("table.loading")}</div>;
+  if (error) return <PreviewTrouble line={t(LINES[error] ?? "table.loadFailed")} onRetry={error === "gone" ? undefined : () => setAttempt(attempt + 1)} />;
+  if (!data) return <PreviewLoading line={t("table.loading")} />;
   return <div data-selectable=""><RichTable {...data} name={name} expanded /></div>;
 }

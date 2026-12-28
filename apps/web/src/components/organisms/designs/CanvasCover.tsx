@@ -13,5 +13,5 @@ export function CanvasCover({ canDraw }: { canDraw: boolean }) {
     return () => clearTimeout(gone);
   }, [canDraw, reduced]);
   if (isGone) return null;
-  return <div aria-hidden="true" data-canvas-cover className={cn("pointer-events-none absolute inset-0 bg-canvas", !reduced && "transition-opacity duration-200 ease-out", canDraw && "opacity-0")} />;
+  return <div aria-hidden="true" data-canvas-cover className={cn("pointer-events-none absolute inset-0 bg-canvas", !reduced && "transition-opacity duration-base ease-out", canDraw && "opacity-0")} />;
 }

@@ -8,7 +8,7 @@ import { openStateAt, type OpenState } from "../../../../../../../packages/share
 import { scoreText } from "@/components/organisms/found-cards/frame/rating";
 
 const MINUTE_MS = 60_000;
-const DAY_MS = 86_400_000;
+export const DAY_MS = 86_400_000;
 
 export function useNow(): number {
   const [now, setNow] = useState(() => Date.now());
@@ -56,7 +56,7 @@ export function RatingPill({ rating }: { rating?: Rating }) {
   if (!rating || rating.value <= 0) return null;
   return (
     <span role="img" aria-label={t("cards.rating", { score: scoreText(rating.value) })}
-      className="absolute bottom-2 start-2 flex h-[22px] items-center gap-[3px] rounded-full bg-[#00000073] px-1.5 text-[13px] leading-[18px] text-[#fcfcfc] backdrop-blur-[10px]">
+      className="absolute bottom-2 start-2 flex h-[22px] items-center gap-[3px] rounded-full bg-[#00000073] px-1.5 text-label text-[#fcfcfc] backdrop-blur-[10px]">
       <Star size={10} fill="currentColor" aria-hidden="true" />{scoreText(rating.value)}
     </span>
   );

@@ -1,11 +1,11 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
 import { Info, Maximize2, Minus, Plus, Shrink, X, type GlyphIcon } from "@/icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { Pressable } from "@/components/atoms/Pressable";
 import { IconButton } from "@/components/atoms/IconButton";
 import { Separator } from "@/components/atoms/Separator";
+import { Window } from "@/components/molecules/Window";
 import { CreditLink } from "@/components/organisms/found-cards/frame/CreditLink";
 import { textWidth } from "@/components/organisms/found-cards/frame/measure";
 import { BOX_SURFACE, TILE_SURFACE } from "@/components/organisms/found-cards/frame/Shell";
@@ -34,7 +34,7 @@ const HOVER_MS = { open: 80, close: 160 };
 const EDGE = 12;
 const CONTROL = 32;
 const ZOOM_TOP = 52;
-const PILL = cn("pointer-events-auto flex h-8 items-center rounded-full text-[14px] font-medium leading-5 text-ink", BOX_SURFACE);
+const PILL = cn("pointer-events-auto flex h-8 items-center rounded-full text-body font-medium text-ink", BOX_SURFACE);
 
 const widthOf = (text: string): number => textWidth(text, LABEL.font) ?? text.length * 7;
 
@@ -85,7 +85,7 @@ function OpenPin({ pin: { photo, icon: Icon }, tint }: { pin: MapPin; tint: stri
   const [failed, setFailed] = useState(false);
   return (
     <span style={{ width: OPEN_PIN.width, height: OPEN_PIN.height, left: -OPEN_PIN.width / 2, top: -OPEN_PIN.height }}
-      className="absolute origin-bottom drop-shadow-[0_4px_8px_rgb(0_0_0/0.2)] transition-[scale,opacity] duration-300 ease-[cubic-bezier(0.2,1.4,0.4,1)] starting:scale-[0.45] starting:opacity-0 motion-reduce:transition-none">
+      className="absolute origin-bottom drop-shadow-[0_4px_8px_rgb(0_0_0/0.2)] transition-[scale,opacity] duration-slow ease-[cubic-bezier(0.2,1.4,0.4,1)] starting:scale-[0.45] starting:opacity-0 motion-reduce:transition-none">
       <svg width={OPEN_PIN.width} height={OPEN_PIN.height} viewBox={`0 0 ${OPEN_PIN.width} ${OPEN_PIN.height}`} aria-hidden="true" className="absolute inset-0">
         <clipPath id={clip}><path d={OPEN_PIN.outline} /></clipPath>
         <path d={OPEN_PIN.outline} fill={tint} />
@@ -150,13 +150,6 @@ export function CardMap({ inChatSize, pins, countLabel, tint, clear, activeId, o
     };
   }, [dark, full]);
 
-  useEffect(() => {
-    if (!full) return;
-    const leave = (event: KeyboardEvent) => { if (event.key === "Escape") setFull(false); };
-    window.addEventListener("keydown", leave);
-    return () => window.removeEventListener("keydown", leave);
-  }, [full]);
-
   const goTo = (next: Camera) => {
     const zoom = Math.min(MOST_ZOOM, Math.max(leastZoom(size.width), next.zoom));
     if (ground.current) ground.current.glideTo({ ...next, zoom });
@@ -179,7 +172,7 @@ export function CardMap({ inChatSize, pins, countLabel, tint, clear, activeId, o
 
   const map = (
     <div ref={root} role="group" aria-label={countLabel} style={full ? undefined : size}
-      className={cn("isolate overflow-hidden", full ? "fixed inset-0 z-[70] tracking-normal text-ink" : cn("relative rounded-[22px]", TILE_SURFACE), dark ? "bg-[#2a2a2a]" : "bg-[#f2f3f0]")}>
+      className={cn("isolate overflow-hidden", full ? "absolute inset-0 tracking-normal text-ink" : cn("relative rounded-tile", TILE_SURFACE), dark ? "bg-[#2a2a2a]" : "bg-[#f2f3f0]")}>
       <div ref={host} className="absolute inset-0" />
       <div className="pointer-events-none absolute inset-0">
         {spots.map(({ pins: here, at, label: name }) => {
@@ -190,7 +183,7 @@ export function CardMap({ inChatSize, pins, countLabel, tint, clear, activeId, o
               {here.length > 1 ? (
                 <Pressable aria-label={t("cards.map.group", { count: here.length })} onClick={() => atMost ? onPick(pin!.id) : goTo({ centre: pin!.position, zoom: camera.zoom + 1 })}
                   style={{ backgroundColor: tint, boxShadow: `0 0 0 4px color-mix(in srgb, ${tint} 30%, transparent)` }}
-                  className="pointer-events-auto absolute -left-[15px] -top-[15px] flex h-[30px] min-w-[30px] overflow-hidden rounded-full border-2 border-[#fcfcfc] text-[11px] font-semibold leading-4 text-[#fcfcfc] hover:opacity-85">
+                  className="pointer-events-auto absolute -left-[15px] -top-[15px] flex h-[30px] min-w-[30px] overflow-hidden rounded-full border-2 border-[#fcfcfc] text-note font-semibold text-[#fcfcfc] hover:opacity-85">
                   <span className="flex flex-1 items-center justify-center bg-[#00000052] px-1">{here.length}</span>
                 </Pressable>
               ) : (
@@ -199,7 +192,7 @@ export function CardMap({ inChatSize, pins, countLabel, tint, clear, activeId, o
                   className={cn("pointer-events-auto absolute flex items-center justify-center rounded-full touch:after:absolute touch:after:-inset-[9px]",
                     pin!.badge === undefined
                       ? "-left-[13px] -top-[13px] size-[26px] border-2 border-[#fcfcfc] shadow-[0_1px_6px_2px_rgb(0_0_0/0.16)]"
-                      : cn("-top-[13px] h-[26px] -translate-x-1/2 whitespace-nowrap px-[9px] text-[11px] font-semibold leading-4 text-ink hover:opacity-85", BOX_SURFACE),
+                      : cn("-top-[13px] h-[26px] -translate-x-1/2 whitespace-nowrap px-[9px] text-note font-semibold text-ink hover:opacity-85", BOX_SURFACE),
                     open && pin!.badge === undefined && "opacity-0")}>
                   {pin!.badge ?? <span className="size-2 rounded-full bg-[#fcfcfc]" />}
                 </Pressable>
@@ -207,7 +200,7 @@ export function CardMap({ inChatSize, pins, countLabel, tint, clear, activeId, o
               {open && pin!.badge === undefined && <OpenPin pin={pin!} tint={tint} />}
               {name && (
                 <span aria-hidden="true" style={{ top: name.top, left: name.left, maxWidth: LABEL.width, WebkitLineClamp: name.lines }}
-                  className={cn("absolute line-clamp-2 w-max text-center text-[13px] font-semibold leading-4 [paint-order:stroke_fill]", dark ? "text-[#fcfcfc] [-webkit-text-stroke:4px_#1c1c1c]" : "text-[#1c1c1c] [-webkit-text-stroke:4px_#fcfcfc]")}>
+                  className={cn("absolute line-clamp-2 w-max text-center text-label font-semibold leading-4 [paint-order:stroke_fill]", dark ? "text-[#fcfcfc] [-webkit-text-stroke:4px_#1c1c1c]" : "text-[#1c1c1c] [-webkit-text-stroke:4px_#fcfcfc]")}>
                   {pin!.name}
                 </span>
               )}
@@ -217,18 +210,18 @@ export function CardMap({ inChatSize, pins, countLabel, tint, clear, activeId, o
       </div>
       <div className="pointer-events-none absolute inset-x-3 top-3 flex items-start justify-between gap-2">
         {hasMoved
-          ? <Pressable onClick={() => goTo(fit)} className={cn(PILL, "shrink-0 whitespace-nowrap px-3 transition-colors duration-[120ms] hover:bg-[color-mix(in_srgb,var(--color-ink)_8%,var(--color-card))]")}>{countLabel}</Pressable>
+          ? <Pressable onClick={() => goTo(fit)} className={cn(PILL, "shrink-0 whitespace-nowrap px-3 transition-colors duration-fast hover:bg-card-fill")}>{countLabel}</Pressable>
           : <span className={cn(PILL, "shrink-0 whitespace-nowrap px-3")}>{countLabel}</span>}
         <div className="flex min-w-0 items-start gap-2">
           <div className="relative flex min-w-0 flex-col items-end gap-1">
-            <span className={cn(PILL, "min-w-0 max-w-full gap-1 pe-1 ps-2.5 text-[12px] font-normal leading-4 text-ink-secondary")}>
+            <span className={cn(PILL, "min-w-0 max-w-full gap-1 pe-1 ps-2.5 text-small font-normal text-ink-secondary")}>
               <span className="truncate">© OpenStreetMap</span>
               <IconButton label={t("cards.map.credits")} size="tight" aria-expanded={creditsOpen} onClick={() => setCreditsOpen(!creditsOpen)}>
                 {creditsOpen ? <X size={14} /> : <Info size={14} />}
               </IconButton>
             </span>
             {creditsOpen && (
-              <span className={cn("pointer-events-auto flex flex-col items-start gap-1 rounded-[12px] px-3 py-2 text-[12px] leading-4 text-ink-secondary", BOX_SURFACE)}>
+              <span className={cn("pointer-events-auto flex flex-col items-start gap-1 rounded-[12px] px-3 py-2 text-small text-ink-secondary", BOX_SURFACE)}>
                 {CREDITS.map(({ words, url }) => <CreditLink key={url} url={url} className="whitespace-nowrap touch:py-1.5">{words}</CreditLink>)}
               </span>
             )}
@@ -248,5 +241,11 @@ export function CardMap({ inChatSize, pins, countLabel, tint, clear, activeId, o
       {children}
     </div>
   );
-  return full ? <>{createPortal(map, document.body)}<div style={inChatSize} /></> : map;
+  if (!full) return map;
+  return (
+    <>
+      <Window size="screen" entrance={false} className="border-0! [font-weight:inherit]" aria-label={countLabel} onClose={() => setFull(false)}>{map}</Window>
+      <div style={inChatSize} />
+    </>
+  );
 }

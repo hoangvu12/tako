@@ -46,7 +46,7 @@ function sources(dir: string): string[] {
 const DECORATIVE: Record<string, string> = {
   "components/TeamCanvas.tsx text-ink-secondary/35": "decorative connector",
   "components/routines/CalendarSidebar.tsx text-ink-secondary/35": "decorative drag grip",
-  "components/organisms/attachments/AttachmentGallery.tsx text-ink-secondary/50": "decorative placeholder glyph",
+  "components/organisms/attachments/VideoAttachment.tsx text-ink-secondary/50": "decorative placeholder glyph",
 };
 
 describe("faded text", () => {

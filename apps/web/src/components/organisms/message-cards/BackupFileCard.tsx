@@ -3,7 +3,7 @@ import { cn } from "@/lib/cn";
 import { formatBytes } from "@/lib/format-bytes";
 import { t } from "@/lib/i18n";
 import { Download } from "@/icons";
-import { FileGlyph } from "@/components/organisms/attachments/AttachmentPreview";
+import { FileGlyph } from "@/components/organisms/attachments/FileGlyph";
 
 export function BackupFileCard({ threadId, backup }: { threadId: string; backup: NonNullable<WireMessage["backup"]> }) {
   const words = (

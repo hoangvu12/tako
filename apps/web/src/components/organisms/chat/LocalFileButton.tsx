@@ -1,7 +1,10 @@
 import type { ReactNode } from "react";
 import { Check, Download, Eye, LoaderCircle, RotateCcw } from "@/icons";
 import { Pressable } from "@/components/atoms/Pressable";
-import { MessageFolderFiles, OutsideWorkspaceFile, saveFailureText, useLocalFileSave, type MessageAttachmentContext } from "@/components/organisms/attachments/AttachmentPreview";
+import { MessageFolderFiles } from "@/components/organisms/attachments/FolderFiles";
+import { OutsideWorkspaceFile } from "@/components/organisms/attachments/OutsideWorkspaceFile";
+import { saveFailureText, useLocalFileSave } from "@/components/organisms/attachments/use-file-save";
+import type { MessageAttachmentContext } from "@/components/organisms/attachments/message-file";
 import { SaveIconButton, useFilePreview } from "@/components/organisms/attachments/HtmlFilePreview";
 import { t } from "@/lib/i18n";
 import { fileName } from "./markdown-addresses";

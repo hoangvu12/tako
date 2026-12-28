@@ -5,7 +5,8 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
-import { AttachedFileChip, AttachmentThumbnail } from "./AttachmentPreview";
+import { AttachedFileChip } from "./AttachedFileChip";
+import { AttachmentThumbnail } from "./AttachmentThumbnail";
 
 const src = "/api/threads/t/messages/m/file?preview=1&ref=24";
 let root: Root;

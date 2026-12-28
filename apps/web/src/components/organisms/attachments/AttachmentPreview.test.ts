@@ -3,14 +3,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
 
-import {
-  MarkdownImagePreview,
-  OutsideWorkspaceFile,
-  isExternalImageSource,
-  messageImagePreviewUrl,
-  previewImage,
-  saveFailureText,
-} from "./AttachmentPreview";
+import { MarkdownImagePreview } from "./MarkdownImagePreview";
+import { OutsideWorkspaceFile } from "./OutsideWorkspaceFile";
+import { isExternalImageSource } from "./external-images";
+import { messageImagePreviewUrl } from "./message-file";
+import { previewImage } from "./AttachmentThumbnail";
+import { saveFailureText } from "./use-file-save";
 import { canonicalDownloadFilename, contentDispositionFilename, safeDownloadFilename } from "@/lib/download-filename";
 
 describe("attachment download filenames", () => {

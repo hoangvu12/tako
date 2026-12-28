@@ -78,7 +78,7 @@ export function WorkerCursors({ live: { play, workers, isAtWork }, now, view, re
                   dir="auto"
                   data-worker-name
                   style={{ background: fill.bubble, color: fill.ink, translate: `clamp(-100%, calc(100cqw - ${(x - view.x) * view.zoom + NAME_BESIDE_ARROW + EDGE_GAP}px - 100%), 0px)` }}
-                  className={cn("-ml-[3px] mt-4 max-w-40 truncate rounded-[4px_14px_14px_14px] px-2.5 py-[3px] text-[13px] font-medium leading-[18px]", !reduced && GLIDES)}
+                  className={cn("-ml-[3px] mt-4 max-w-40 truncate rounded-[4px_14px_14px_14px] px-2.5 py-[3px] text-label font-medium", !reduced && GLIDES)}
                 >
                   {name}
                 </span>

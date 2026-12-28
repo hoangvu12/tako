@@ -62,7 +62,7 @@ function UnitSwitch({ unit, pick }: { unit: Unit; pick(unit: Unit): void }) {
 function Block({ heading, sidePadding, children }: { heading: string; sidePadding: number; children: ReactNode }) {
   return (
     <section style={{ paddingInline: sidePadding }} className={cn("flex flex-col gap-1.5 py-2", HAIRLINE)}>
-      <h4 className="truncate text-[12px] font-medium leading-4 text-ink-tertiary">{heading}</h4>
+      <h4 className="truncate text-small font-medium text-ink-tertiary">{heading}</h4>
       {children}
     </section>
   );
@@ -86,7 +86,7 @@ function RainGraph({ card, unit, width }: { card: WeatherCard; unit: Unit; width
   const levels = [1, 0.5, 0];
   const total = amount(hours.reduce((sum, { rain }) => sum + rain, 0), unit);
   return (
-    <div role="img" aria-label={t("cards.weather.rainAmount", { amount: total })} className="relative mt-2 text-[11px] leading-4 text-ink-tertiary" style={{ height: GRAPH.plot + 20 }}>
+    <div role="img" aria-label={t("cards.weather.rainAmount", { amount: total })} className="relative mt-2 text-note text-ink-tertiary" style={{ height: GRAPH.plot + 20 }}>
       <svg width={width} height={GRAPH.plot} viewBox={`0 0 ${width} ${GRAPH.plot}`} fill="none" aria-hidden="true" className="absolute start-0 top-0 overflow-visible text-accent-text">
         <defs><linearGradient id="rain-under" x1="0" y1="0" x2="0" y2="1"><stop stopColor="currentColor" stopOpacity={0.28} /><stop offset="1" stopColor="currentColor" stopOpacity={0} /></linearGradient></defs>
         {levels.map((level) => <path key={level} d={`M0 ${GRAPH.plot * (1 - level)}h${width}`} stroke="var(--color-ink)" strokeOpacity={0.1} strokeWidth={0.5} />)}
@@ -104,9 +104,9 @@ function RainGraph({ card, unit, width }: { card: WeatherCard; unit: Unit; width
 function HourCell({ first, label, strong, picture, children }: { first: boolean; label: string; strong?: boolean; picture: ReactNode; children: ReactNode }) {
   return (
     <li className={cn("group/hour -me-2 flex h-[74px] min-w-12 shrink-0 flex-col justify-between whitespace-nowrap last:me-0", first ? "items-start" : "items-center")}>
-      <span className={cn("text-[12px] leading-4 text-ink-secondary", strong && "font-medium")}>{label}</span>
+      <span className={cn("text-small text-ink-secondary", strong && "font-medium")}>{label}</span>
       {picture}
-      <span className="text-[13px] leading-[18px] tabular-nums">{children}</span>
+      <span className="text-label tabular-nums">{children}</span>
     </li>
   );
 }
@@ -139,14 +139,14 @@ function DayRow({ day, first, picked, rainShown, span, unit, onPick }: { day: We
   const across = Math.max(span.high - span.low, 1);
   return (
     <Pressable aria-pressed={picked} onClick={onPick}
-      className={cn("col-span-5 grid h-10 grid-cols-subgrid items-center rounded-square text-start text-label transition-colors duration-[120ms] hover:bg-ink/[0.06] touch:relative touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-px", picked && "bg-ink/[0.08] hover:bg-ink/[0.08]")}>
+      className={cn("col-span-5 grid h-10 grid-cols-subgrid items-center rounded-square text-start text-label transition-colors duration-fast hover:bg-fill touch:relative touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-px", picked && "bg-field hover:bg-field")}>
       <span className="truncate ps-2 font-medium">{first ? t("cards.weather.today") : weekdayOf(day.date, "short")}</span>
       <span className="flex flex-col items-center">
         <SkyPicture sky={day.sky} size={20} />
-        {rainShown && <span className="whitespace-nowrap text-[11px] leading-3 text-accent-text">{amount(day.rain, unit)}</span>}
+        {rainShown && <span className="whitespace-nowrap text-note leading-3 text-accent-text">{amount(day.rain, unit)}</span>}
       </span>
       <span className="text-end tabular-nums text-ink-tertiary">{degrees(day.low, unit)}</span>
-      <span className="relative h-1 rounded-full bg-ink/[0.08]">
+      <span className="relative h-1 rounded-full bg-field">
         <span className="absolute inset-y-0 rounded-full" style={{ insetInlineStart: `${(day.low - span.low) / across * 100}%`, width: `${Math.max((day.high - day.low) / across * 100, 4)}%`, background: warmthAcross(day.low, day.high) }} />
       </span>
       <span className="pe-2 text-end tabular-nums">{degrees(day.high, unit)}</span>
@@ -191,15 +191,15 @@ export function Card({ card, layout: { width, sidePadding, tight }, unfold }: Ca
       <Box>
         <div style={{ paddingInline: sidePadding }} className="flex flex-col gap-2 pb-2 pt-3">
           <div className="flex h-[26px] items-center justify-between gap-3">
-            <h3 dir="auto" title={place} className="truncate text-[13px] font-semibold leading-[18px]">{place}</h3>
+            <h3 dir="auto" title={place} className="truncate text-label font-semibold">{place}</h3>
             <UnitSwitch unit={unit} pick={pickUnit} />
           </div>
           <div className="flex h-[52px] min-w-0 items-center gap-3">
             <SkyPicture sky={headline.sky} night={headline.night} size={44} />
             <span className="text-[40px] font-medium leading-[44px] tabular-nums">{degrees(headline.big, unit)}</span>
             <div className="flex min-w-0 flex-col">
-              <span className="truncate text-[13px] font-medium leading-[18px]">{words[headline.sky]}</span>
-              {headline.lines.filter(Boolean).map((line) => <span key={line} className="truncate text-[12px] leading-4 text-ink-secondary">{line}</span>)}
+              <span className="truncate text-label font-medium">{words[headline.sky]}</span>
+              {headline.lines.filter(Boolean).map((line) => <span key={line} className="truncate text-small text-ink-secondary">{line}</span>)}
             </div>
           </div>
         </div>
@@ -222,7 +222,7 @@ export function Card({ card, layout: { width, sidePadding, tight }, unfold }: Ca
             </TextButton>
           )}
         </Block>
-        <div style={{ paddingInline: sidePadding }} className={cn("flex h-10 items-center justify-between gap-3 text-[12px] leading-4", HAIRLINE)}>
+        <div style={{ paddingInline: sidePadding }} className={cn("flex h-10 items-center justify-between gap-3 text-small", HAIRLINE)}>
           <CreditLink url={CREDIT_PAGE} className="truncate">{t("cards.weather.credit")}</CreditLink>
           <span className="shrink-0 text-ink-tertiary">{t("cards.weather.updated", { time: updatedText(sentAt) })}</span>
         </div>

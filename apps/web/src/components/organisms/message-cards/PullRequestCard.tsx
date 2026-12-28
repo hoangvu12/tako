@@ -7,7 +7,7 @@ import { GitBranch, Github } from "@/icons";
 import { GITHUB_REF_CLASS, LinkWithFavicon } from "@/components/organisms/chat/ChatLinks";
 import { LinkHoverCard } from "@/components/organisms/chat/LinkHoverCard";
 import { GITHUB_REF_ICONS } from "@/components/organisms/chat/LinkPreviewCard";
-import type { MessageAttachmentContext } from "@/components/organisms/attachments/AttachmentPreview";
+import type { MessageAttachmentContext } from "@/components/organisms/attachments/message-file";
 import "@/styles/pull-request.css";
 
 const TINTS = 4;

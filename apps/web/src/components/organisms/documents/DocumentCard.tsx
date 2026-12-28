@@ -28,7 +28,7 @@ function Peek({ card }: { card: ChatDocumentCard }) {
   if (card.kind === "sheet" && card.grid?.length) {
     const columns = Math.max(1, card.grid[0]?.length ?? 1);
     return (
-      <span aria-hidden="true" data-document-peek="sheet" className={cn(PEEK, "grid text-[12px] leading-[26px] tabular-nums")} style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+      <span aria-hidden="true" data-document-peek="sheet" className={cn(PEEK, "grid text-small leading-[26px] tabular-nums")} style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
         {card.grid.map((row, at) => row.map((cell, index) => (
           <span key={`${at}:${index}`} className={cn("truncate px-3", at === 0 ? "font-medium text-ink-secondary" : "text-ink shadow-[inset_0_0.5px_0_color-mix(in_srgb,var(--color-ink)_8%,transparent)]")}>{cell}</span>
         )))}
@@ -39,7 +39,7 @@ function Peek({ card }: { card: ChatDocumentCard }) {
 }
 
 const PEEK =
-  "pointer-events-none mx-1 mb-1 max-h-[108px] overflow-hidden rounded-menu bg-ink/[0.035] text-[13px] leading-5 [mask-image:linear-gradient(to_bottom,black_55%,transparent)]";
+  "pointer-events-none mx-1 mb-1 max-h-[108px] overflow-hidden rounded-menu bg-quiet text-label leading-5 [mask-image:linear-gradient(to_bottom,black_55%,transparent)]";
 
 function DownloadButton({ card }: { card: ChatDocumentCard }) {
   const readWhole = useDocumentToSave(card.botId);
@@ -97,10 +97,10 @@ export function DocumentCard({ message, threadId }: { message: Message; threadId
         data-document-card={card.id}
         onClick={open}
         aria-label={t("documents.openNamed", { title: card.title })}
-        className="tako-press-soft group block w-full max-w-md rounded-[18px] bg-(--chat-card) p-1 text-start transition-[background-color] duration-150 ease-out ready:hover:bg-[color-mix(in_srgb,var(--chat-card),var(--color-ink)_3%)]"
+        className="tako-press-soft group block w-full max-w-md rounded-card bg-(--chat-card) p-1 text-start transition-[background-color] duration-150 ease-out ready:hover:bg-[color-mix(in_srgb,var(--chat-card),var(--color-ink)_3%)]"
       >
         <span className="flex min-w-0 items-center gap-2.5 px-2.5 py-2">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-ink/[0.05]"><FileKindIcon name={glyphName(card.kind)} /></span>
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-field bg-ink/[0.05]"><FileKindIcon name={glyphName(card.kind)} /></span>
           <span className="flex min-w-0 flex-1 flex-col">
             <span dir="auto" className="truncate text-body font-medium text-ink">{card.title}</span>
             <span className="truncate text-small text-ink-tertiary">

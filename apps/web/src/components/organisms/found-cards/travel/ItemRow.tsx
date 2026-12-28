@@ -8,13 +8,13 @@ export function ItemRow({ onOpen, photo, title, price, line, status }: { onOpen:
   return (
     <Box>
       <Pressable onClick={onOpen} style={{ height: ITEM_ROW.height }}
-        className="flex w-full min-w-0 items-center gap-4 pe-4 text-start transition-colors duration-[120ms] hover:bg-fill">
+        className="flex w-full min-w-0 items-center gap-4 pe-4 text-start transition-colors duration-fast hover:bg-fill">
         {photo}
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span dir="auto" title={title} className="truncate text-[14px] font-medium leading-5">{title}</span>
-          {price && <span dir="auto" className="line-clamp-2 text-[14px] leading-5 text-ink-secondary">{price}</span>}
-          {line && <span dir="auto" title={line} className="truncate text-[13px] leading-[18px] text-ink-secondary">{line}</span>}
-          {status && <span dir="auto" className="truncate text-[13px] leading-[18px] text-ink-tertiary">{status}</span>}
+          <span dir="auto" title={title} className="truncate text-body font-medium">{title}</span>
+          {price && <span dir="auto" className="line-clamp-2 text-body text-ink-secondary">{price}</span>}
+          {line && <span dir="auto" title={line} className="truncate text-label text-ink-secondary">{line}</span>}
+          {status && <span dir="auto" className="truncate text-label text-ink-tertiary">{status}</span>}
         </span>
         <ChevronRight size={14} aria-hidden="true" className="shrink-0 text-ink-tertiary" />
       </Pressable>

@@ -1,5 +1,3 @@
-// Style variables are read resolved from the live document, so every skin maps without a table per skin: a
-// frame cannot see this document's custom properties.
 import { appVersion } from "@/lib/app-links";
 import { readColorScheme } from "@/lib/color-scheme";
 import { activeLocale } from "@/lib/i18n";

@@ -2,6 +2,7 @@ import type { Message } from "@/state/store";
 import { titledFileName } from "../../../../packages/shared/file-name";
 import { splitTranscriptAttachments } from "./composer-attachments";
 import { saidOnACall } from "./hidden-chat-line";
+import { downloadFile } from "./save-file";
 
 export interface ExportTranscriptOptions {
   title: string;
@@ -129,13 +130,5 @@ export function transcriptFilename(title: string, date = new Date()): string {
 }
 
 export function downloadMarkdownTranscript(filename: string, content: string): void {
-  const blob = new Blob([content], { type: "text/markdown;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  downloadFile(new File([content], filename, { type: "text/markdown;charset=utf-8" }));
 }

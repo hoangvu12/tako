@@ -130,7 +130,6 @@ export function useAppPoolSlot(args: {
   useEffect(() => {
     const element = target.current;
     if (!element) return;
-    // Without IntersectionObserver the row counts as in view.
     if (typeof IntersectionObserver === "undefined") {
       pool.seen(key, true);
       if (auto) open();

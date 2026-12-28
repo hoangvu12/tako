@@ -20,7 +20,8 @@ import { markdownImageName, markdownImageOpenUrl } from "@/lib/markdown-image";
 import { StoreProvider } from "@/state/store";
 import { setLocale } from "@/lib/i18n";
 import { ThreadRefsContext } from "./ThreadRefs";
-import * as AttachmentPreview from "@/components/organisms/attachments/AttachmentPreview";
+import * as MarkdownImagePreviewFile from "@/components/organisms/attachments/MarkdownImagePreview";
+import * as fileSave from "@/components/organisms/attachments/use-file-save";
 
 vi.mock("react", async (importOriginal) => {
   const react = await importOriginal<typeof React>();
@@ -171,7 +172,7 @@ describe("math rendering", () => {
     expect(html).not.toContain('class="katex"');
     expect(html).toContain(prices);
     const text = "$5 before \\(\r\nx+y\\)\n\n![diagram](/workspace/diagram.png)";
-    const preview = vi.spyOn(AttachmentPreview, "MarkdownImagePreview");
+    const preview = vi.spyOn(MarkdownImagePreviewFile, "MarkdownImagePreview");
     try {
       renderToStaticMarkup(createElement(ChatMarkdown, { text, message: { threadId: "thread-1", messageId: "message-1" } }));
       expect(preview.mock.calls[0][0].sourceOffset).toBe(text.indexOf("!["));
@@ -303,7 +304,7 @@ describe("math rendering", () => {
     "Price R$ 120.\n\n[![receipt](/workspace/receipt.png)][R$5]\n\n[R$5]: https://example.test",
     "Price R$ 120.\n\n[![receipt](/workspace/receipt.png)](https://shop.test/item/$5)",
   ])("keeps local image authorization offsets after prices: %s", (text) => {
-    const preview = vi.spyOn(AttachmentPreview, "MarkdownImagePreview");
+    const preview = vi.spyOn(MarkdownImagePreviewFile, "MarkdownImagePreview");
     try {
       renderToStaticMarkup(createElement(ChatMarkdown, {
         text, message: { threadId: "thread-1", messageId: "message-1" },
@@ -319,7 +320,7 @@ describe("math rendering", () => {
   it("keeps separate authorization offsets for repeated images after normalized math and code", () => {
     const image = "![receipt $5](/workspace/receipt.png)";
     const text = `Price R$ 120; \\( x^2 \\) and \`$5\`.\n\n${image}\n\nPay $10.\n\n${image}`;
-    const preview = vi.spyOn(AttachmentPreview, "MarkdownImagePreview");
+    const preview = vi.spyOn(MarkdownImagePreviewFile, "MarkdownImagePreview");
     try {
       for (const _render of ["first", "cached"]) {
         preview.mockClear();
@@ -362,7 +363,7 @@ describe("repaired tables", () => {
     "![outer [inner]](/workspace/preview.png)",
   ])("keeps attachment offsets intact for all image syntax: %s", (image) => {
     const text = `| A | B | C |\n|---|---|\n| 1 | 2 | 3 |\n\n${image}`;
-    const preview = vi.spyOn(AttachmentPreview, "MarkdownImagePreview");
+    const preview = vi.spyOn(MarkdownImagePreviewFile, "MarkdownImagePreview");
     try {
       const html = renderToStaticMarkup(createElement(ChatMarkdown, {
         text, message: { threadId: "thread-1", messageId: "message-1" },
@@ -738,7 +739,7 @@ describe("ChatMarkdown attachments", () => {
   });
 
   it("keeps delivered-file downloads scoped alongside GitHub reference pills", () => {
-    const save = vi.spyOn(AttachmentPreview, "useLocalFileSave");
+    const save = vi.spyOn(fileSave, "useLocalFileSave");
     const message = { threadId: "thread-1", messageId: "message-1" };
     try {
       const html = renderToStaticMarkup(createElement(ChatMarkdown, {
@@ -758,8 +759,8 @@ describe("ChatMarkdown attachments", () => {
   });
 
   it("routes a backslash Windows path through the scoped file handlers, every backslash intact", () => {
-    const save = vi.spyOn(AttachmentPreview, "useLocalFileSave");
-    const preview = vi.spyOn(AttachmentPreview, "MarkdownImagePreview");
+    const save = vi.spyOn(fileSave, "useLocalFileSave");
+    const preview = vi.spyOn(MarkdownImagePreviewFile, "MarkdownImagePreview");
     try {
       const html = renderToStaticMarkup(createElement(ChatMarkdown, {
         text: "[Report](C:\\Users\\Milo\\.tako\\report.md)\n\n![Chart](C:\\Users\\Milo\\.tako\\chart.png)",
@@ -777,7 +778,7 @@ describe("ChatMarkdown attachments", () => {
   });
 
   it("preserves dollar signs in Windows file destinations", () => {
-    const save = vi.spyOn(AttachmentPreview, "useLocalFileSave");
+    const save = vi.spyOn(fileSave, "useLocalFileSave");
     const filePath = "C:\\Users\\Milo\\R$5\\receipt.pdf";
     try {
       renderToStaticMarkup(createElement(ChatMarkdown, {
@@ -801,7 +802,7 @@ describe("ChatMarkdown attachments", () => {
   });
 
   it("lists the files of a linked folder under the link", () => {
-    const save = vi.spyOn(AttachmentPreview, "useLocalFileSave").mockReturnValue({
+    const save = vi.spyOn(fileSave, "useLocalFileSave").mockReturnValue({
       state: "idle",
       reason: "",
       savedTo: "",
@@ -828,7 +829,7 @@ describe("ChatMarkdown attachments", () => {
   describe("a file link outside the conversation's workspace", () => {
     const filePath = "C:\\Users\\Milo\\_draft\\ollama-gen.js";
     const render = (outsideWorkspace: boolean, href = filePath) => {
-      const save = vi.spyOn(AttachmentPreview, "useLocalFileSave").mockReturnValue({
+      const save = vi.spyOn(fileSave, "useLocalFileSave").mockReturnValue({
         state: "failed",
         reason: "the linked file is outside this conversation's workspace",
         savedTo: "",

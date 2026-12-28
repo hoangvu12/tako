@@ -1,5 +1,5 @@
 import { createContext } from "react";
-import type { MessageAttachmentContext } from "@/components/organisms/attachments/AttachmentPreview";
+import type { MessageAttachmentContext } from "@/components/organisms/attachments/message-file";
 import type { MentionPeer } from "@/lib/mentions";
 import { fileName } from "./markdown-addresses";
 import type { ThreadRefsValue } from "./ThreadRefs";

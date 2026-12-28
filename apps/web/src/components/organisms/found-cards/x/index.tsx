@@ -16,8 +16,8 @@ import { FACE_BELOW_BANNER, GAP, INNER_PAD, PAD, PHOTO_GAP, textParts, type Link
 
 const PICTURE = { decoding: "async", referrerPolicy: "no-referrer", draggable: false } as const;
 const EDGE = "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:shadow-[inset_0_0_0_0.5px_color-mix(in_srgb,var(--color-ink)_12%,transparent)]";
-const PRESSED = "pointer-events-auto transition-colors duration-[120ms]";
-const INSIDE_BOX = cn(PRESSED, EDGE, "relative flex w-full min-w-0 flex-col overflow-hidden rounded-[16px] text-start hover:bg-ink/[0.06]");
+const PRESSED = "pointer-events-auto transition-colors duration-fast";
+const INSIDE_BOX = cn(PRESSED, EDGE, "relative flex w-full min-w-0 flex-col overflow-hidden rounded-[16px] text-start hover:bg-fill");
 const VERIFIED_COLOURS: Record<XVerified, string> = { blue: "#1d9bf0", business: "#e2b719", government: "#829aab" };
 const DAY = 86_400_000;
 
@@ -46,7 +46,7 @@ function whenText({ postedAt, postedOn }: Pick<XPost, "postedAt" | "postedOn">):
 function Face({ person: { face, name }, size, className, style }: { person: XPerson; size: number; className?: string; style?: CSSProperties }) {
   const [failed, setFailed] = useState(false);
   return (
-    <span style={{ width: size, height: size, fontSize: size * 0.4, ...style }} className={cn("flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--color-ink)_8%,var(--color-card))] font-semibold text-ink-secondary", className)}>
+    <span style={{ width: size, height: size, fontSize: size * 0.4, ...style }} className={cn("flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-card-fill font-semibold text-ink-secondary", className)}>
       {face && !failed
         ? <img {...PICTURE} src={face} alt="" onError={() => setFailed(true)} className="size-full object-cover" />
         : <span aria-hidden="true">{Array.from(name)[0]?.toUpperCase()}</span>}
@@ -72,7 +72,7 @@ function More({ url, className, iconSize }: { url: string; className: string; ic
 
 function FailedPhoto({ alt }: { alt?: string }) {
   return (
-    <span className="flex min-h-0 min-w-0 items-start gap-1.5 overflow-hidden text-[13px] leading-[18px] text-ink-secondary">
+    <span className="flex min-h-0 min-w-0 items-start gap-1.5 overflow-hidden text-label text-ink-secondary">
       <ImageOff size={16} role="img" aria-label={t("cards.x.photoFailed")} className="mt-px shrink-0 text-ink-tertiary" />
       {alt && <span dir="auto" className="line-clamp-4 min-w-0">{alt}</span>}
     </span>
@@ -97,14 +97,14 @@ function Quoted({ quoted, layout }: { quoted: XQuotedPost; layout: QuotedLayout 
   const when = whenText(quoted);
   return (
     <Pressable onClick={() => open(url)} style={{ height: layout.height, padding: INNER_PAD }} className={cn(INSIDE_BOX, "gap-2")}>
-      <span className="flex h-5 w-full min-w-0 items-center gap-1.5 text-[14px] leading-5">
+      <span className="flex h-5 w-full min-w-0 items-center gap-1.5 text-body">
         <Face person={author} size={20} />
         <span dir="auto" className="min-w-0 shrink truncate font-semibold">{author.name}</span>
         <VerifiedMark verified={author.verified} size={14} />
         <span className="min-w-0 shrink-[2] truncate text-ink-secondary">@{author.handle}</span>
         {when && <span className="shrink-0 text-ink-secondary">· {when}</span>}
       </span>
-      {text && <span dir="auto" style={{ height: layout.textHeight }} className="line-clamp-6 w-full whitespace-pre-wrap text-[13px] leading-[18px] [overflow-wrap:anywhere]">{text}</span>}
+      {text && <span dir="auto" style={{ height: layout.textHeight }} className="line-clamp-6 w-full whitespace-pre-wrap text-label [overflow-wrap:anywhere]">{text}</span>}
       {photos && <Photos photos={photos} height={layout.photosHeight} />}
     </Pressable>
   );
@@ -114,7 +114,7 @@ function LinkBox({ linkBox: { url, site, title, picture }, layout }: { linkBox: 
   return (
     <Pressable onClick={() => open(url)} style={{ height: layout.height }} className={INSIDE_BOX}>
       {picture && <Photo src={picture} fit="cover" style={{ height: layout.picture }} className="w-full" />}
-      <span style={{ padding: INNER_PAD }} className="flex w-full min-w-0 flex-col gap-1.5 text-[13px] leading-[18px]">
+      <span style={{ padding: INNER_PAD }} className="flex w-full min-w-0 flex-col gap-1.5 text-label">
         <span className="truncate text-ink-secondary">{site}</span>
         <span dir="auto" className="line-clamp-2 font-semibold [overflow-wrap:anywhere]">{title}</span>
       </span>
@@ -124,7 +124,7 @@ function LinkBox({ linkBox: { url, site, title, picture }, layout }: { linkBox: 
 
 function PostText({ text, height }: { text: string; height: number }) {
   return (
-    <p dir="auto" style={{ height }} className="whitespace-pre-wrap text-[14px] leading-5 [overflow-wrap:anywhere]">
+    <p dir="auto" style={{ height }} className="whitespace-pre-wrap text-body [overflow-wrap:anywhere]">
       {textParts(text).map(({ shown, url }, index) => url
         ? <a key={index} href={url} onClick={(event) => { event.preventDefault(); open(url); }} className={cn(PRESSED, "cursor-pointer text-accent-text outline-none hover:underline focus-visible:underline")}>{shown}</a>
         : shown)}
@@ -157,7 +157,7 @@ function CountsRow({ counts, url }: { counts?: XPostCounts; url: string }) {
         {COUNTS.map(([name, Icon, spoken]) => {
           const count = counts?.[name];
           return count !== undefined && (
-            <span key={name} role="img" aria-label={spoken(short(count))} className={cn("flex min-w-0 flex-1 items-center gap-1 text-[13px] leading-[18px] tabular-nums", name === "views" && "hidden @[300px]:flex")}>
+            <span key={name} role="img" aria-label={spoken(short(count))} className={cn("flex min-w-0 flex-1 items-center gap-1 text-label tabular-nums", name === "views" && "hidden @[300px]:flex")}>
               <Icon size={14} aria-hidden="true" />{short(count)}
             </span>
           );
@@ -172,12 +172,12 @@ function PostCard({ post, layout }: { post: XPost; layout: XLayout }) {
   const { author, url, text, photos, quoted, linkBox, counts } = post;
   const when = whenText(post);
   return (
-    <Box className="@container relative h-full transition-colors duration-[120ms] has-[[data-post-opener]:hover]:bg-[color-mix(in_srgb,var(--color-ink)_4%,var(--color-card))] has-[[data-post-opener]:focus-visible]:bg-[color-mix(in_srgb,var(--color-ink)_4%,var(--color-card))]">
+    <Box className="@container relative h-full transition-colors duration-fast has-[[data-post-opener]:hover]:bg-[color-mix(in_srgb,var(--color-ink)_4%,var(--color-card))] has-[[data-post-opener]:focus-visible]:bg-[color-mix(in_srgb,var(--color-ink)_4%,var(--color-card))]">
       <Pressable data-post-opener="" aria-label={t("cards.x.openPost", { name: author.name })} onClick={() => open(url)} className="absolute inset-0" />
       <div style={{ padding: PAD, gap: GAP }} className="pointer-events-none relative flex flex-col">
         <div className="flex h-10 items-center gap-2">
           <Face person={author} size={40} />
-          <div className="flex min-w-0 flex-1 flex-col text-[14px] leading-5">
+          <div className="flex min-w-0 flex-1 flex-col text-body">
             <span className="flex min-w-0 items-center gap-0.5">
               <span dir="auto" className="truncate font-semibold">{author.name}</span>
               <VerifiedMark verified={author.verified} size={16} />
@@ -200,7 +200,7 @@ function PostCard({ post, layout }: { post: XPost; layout: XLayout }) {
 }
 
 function ProfileLine({ children }: { children: ReactNode }) {
-  return <div className="flex h-[18px] min-w-0 items-center text-[13px] leading-[18px] text-ink-secondary">{children}</div>;
+  return <div className="flex h-[18px] min-w-0 items-center text-label text-ink-secondary">{children}</div>;
 }
 
 const COUNT_PLACE = "\u0000";
@@ -216,7 +216,7 @@ function ProfileCard({ profile, layout }: { profile: XProfile; layout: XLayout }
   const joined = joinedAt === undefined ? undefined : t("cards.x.joined", { date: new Date(joinedAt).toLocaleDateString(activeLocale(), { month: "long", year: "numeric" }) });
   return (
     <Box className="relative h-full">
-      <div style={{ height: layout.bannerHeight }} className="bg-[color-mix(in_srgb,var(--color-ink)_8%,var(--color-card))]">
+      <div style={{ height: layout.bannerHeight }} className="bg-card-fill">
         {banner && !bannerFailed && <img {...PICTURE} src={banner} alt="" onError={() => setBannerFailed(true)} className="size-full object-cover" />}
       </div>
       <span className="absolute end-3 top-3"><More url={url} iconSize={16} className="size-7 bg-black/55 text-white hover:bg-black/80 focus-visible:bg-black/80" /></span>
@@ -224,10 +224,10 @@ function ProfileCard({ profile, layout }: { profile: XProfile; layout: XLayout }
       <div style={{ marginTop: FACE_BELOW_BANNER, gap: GAP }} className="flex flex-col px-4 pb-1.5 pt-3">
         <div>
           <h3 className="flex min-w-0 items-center gap-0.5">
-            <span dir="auto" className="truncate text-[22px] font-semibold leading-7 tracking-[-0.012em]">{person.name}</span>
+            <span dir="auto" className="truncate text-heading font-semibold tracking-[-0.012em]">{person.name}</span>
             <VerifiedMark verified={person.verified} size={18} />
           </h3>
-          <p className="truncate text-[14px] leading-5 text-ink-secondary">@{person.handle}</p>
+          <p className="truncate text-body text-ink-secondary">@{person.handle}</p>
         </div>
         {bio && <PostText text={bio} height={layout.textHeight} />}
         {(place !== undefined || joined !== undefined) && (

@@ -38,7 +38,7 @@ export function ImageAlbum({ names, className, tile }: {
               {folds && (
                 <Pressable aria-label={t("attach.openRemaining", { count: more + 1 })}
                   onClick={() => openFirst((element) => Boolean(fold.current?.contains(element) || rest.current?.contains(element)))}
-                  className="absolute inset-0 flex items-center justify-center bg-black/50 text-[22px] font-semibold tracking-[0.01em] text-white/96 tabular-nums">
+                  className="absolute inset-0 flex items-center justify-center bg-black/50 text-heading font-semibold tracking-[0.01em] text-white/96 tabular-nums">
                   +{more}
                 </Pressable>
               )}

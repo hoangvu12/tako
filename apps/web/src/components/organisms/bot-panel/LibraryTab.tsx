@@ -6,7 +6,7 @@ import { TOUCH_ONLY, useMediaQuery, usePhoneLayout } from "@/lib/use-media-query
 import { useStore, visibleMessages, type Bot, type Message } from "@/state/store";
 import { Pressable } from "@/components/atoms/Pressable";
 import { Button } from "@/components/atoms/Button";
-import { useLocalFileSave } from "@/components/organisms/attachments/AttachmentPreview";
+import { useLocalFileSave } from "@/components/organisms/attachments/use-file-save";
 import { useRelativeNow } from "@/components/organisms/sidebar/SidebarThreadRow";
 import { recentChangedFiles, sharedFileReferences } from "./ComputerFilesPane";
 import { Icon } from "@/components/atoms/icons/Icon";

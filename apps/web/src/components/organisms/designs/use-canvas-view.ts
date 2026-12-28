@@ -90,7 +90,7 @@ export function useCanvasView(surface: RefObject<HTMLElement | null>) {
       const pixels = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
       const dx = event.deltaX * pixels, dy = event.deltaY * pixels;
       if (event.ctrlKey || event.metaKey) {
-        // a trackpad's pinch arrives as a wheel with ctrl held, in steps of a few pixels
+        // Browsers report a trackpad pinch as a wheel with ctrl held, in steps of a few pixels.
         const step = -dy * (Math.abs(dy) < 40 ? 0.01 : 0.0022);
         if (glide.current || Math.abs(dy) > LARGEST_PINCH_STEP) zoomBy(Math.exp(step), at(event));
         else move((now) => zoomAt(now, at(event), Math.exp(step)));

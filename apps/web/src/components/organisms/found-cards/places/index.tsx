@@ -8,6 +8,7 @@ import type { TakoColor } from "../../../../../../../packages/shared/wire";
 import { Button, ButtonLink } from "@/components/atoms/Button";
 import { CreditLink } from "@/components/organisms/found-cards/frame/CreditLink";
 import { Fact, Facts } from "@/components/organisms/found-cards/frame/Facts";
+import { NarrowPage, NarrowTitle, PageNote } from "@/components/organisms/found-cards/frame/Page";
 import { Photo } from "@/components/organisms/found-cards/frame/Photo";
 import { reviewsText } from "@/components/organisms/found-cards/frame/rating";
 import { Score } from "@/components/organisms/found-cards/frame/Score";
@@ -18,7 +19,7 @@ import { Tile, TileOpener } from "@/components/organisms/found-cards/frame/Tile"
 import type { MapPin } from "@/components/organisms/found-cards/map/CardMap";
 import { TileMap, type MapTile } from "@/components/organisms/found-cards/map/TileMap";
 import type { CardItem, CardProps, DetailProps } from "@/components/organisms/found-cards/view";
-import { clockText, nextChangeText, OpenWord, openStateOf, PriceMarks, RatingPill, useNow } from "./facts";
+import { clockText, DAY_MS, nextChangeText, OpenWord, openStateOf, PriceMarks, RatingPill, useNow } from "./facts";
 import { kindIcon, kindWord } from "./kinds";
 import { PhotoRow, PhotoRows } from "./PhotoRows";
 import { addressShown, MAP, STRIP, type PlacesLayout } from "./size";
@@ -41,12 +42,12 @@ function StatusLine({ place, timeZone, now, withNext, className }: Pick<Shown, "
   const state = openStateOf(place, timeZone, now);
   const kind = kindWord(place);
   if (!state && !kind) return null;
-  return <span dir="auto" className={cn("truncate text-[13px] leading-[18px]", className)}><Dotted>{[state && <OpenWord state={state} />, state && withNext && nextChangeText(state, timeZone!, now), kind]}</Dotted></span>;
+  return <span dir="auto" className={cn("truncate text-label", className)}><Dotted>{[state && <OpenWord state={state} />, state && withNext && nextChangeText(state, timeZone!, now), kind]}</Dotted></span>;
 }
 
 function PriceLine({ place: { priceLevel }, address, className }: Pick<Shown, "place" | "address"> & { className: string }) {
   if (!priceLevel && !address) return null;
-  return <span dir="auto" title={address} className={cn("truncate text-[13px] leading-[18px]", className)}><Dotted>{[priceLevel && <PriceMarks level={priceLevel.level} />, address]}</Dotted></span>;
+  return <span dir="auto" title={address} className={cn("truncate text-label", className)}><Dotted>{[priceLevel && <PriceMarks level={priceLevel.level} />, address]}</Dotted></span>;
 }
 
 function Row({ place, timeZone, now, address, onOpen }: Shown) {
@@ -68,10 +69,10 @@ function StripTile({ place, timeZone, now, address, onOpen, width, height }: Sho
         <TileOpener onOpen={onOpen} className="h-full">
           <Photo src={place.photo?.url} fit="cover" missing={kindIcon(place)} style={{ height: STRIP.photo }} className="w-full" />
           <span className="flex w-full min-w-0 flex-1 flex-col gap-0.5 px-3 pb-3 pt-2.5">
-            <span dir="auto" title={place.name} className="truncate text-[14px] font-medium leading-5">{place.name}</span>
-            {(kind || priceLevel) && <span dir="auto" className="truncate text-[14px] leading-5 text-ink-secondary"><Dotted>{[kind, priceLevel && <PriceMarks level={priceLevel.level} />]}</Dotted></span>}
-            {(state || rating) && <span className="truncate text-[14px] leading-5 text-ink-secondary"><Dotted>{[state && <OpenWord state={state} />, rating && <Score rating={rating} />]}</Dotted></span>}
-            {address && <span dir="auto" title={address} className="mt-auto truncate text-[13px] leading-[18px] text-ink-tertiary">{address}</span>}
+            <span dir="auto" title={place.name} className="truncate text-body font-medium">{place.name}</span>
+            {(kind || priceLevel) && <span dir="auto" className="truncate text-body text-ink-secondary"><Dotted>{[kind, priceLevel && <PriceMarks level={priceLevel.level} />]}</Dotted></span>}
+            {(state || rating) && <span className="truncate text-body text-ink-secondary"><Dotted>{[state && <OpenWord state={state} />, rating && <Score rating={rating} />]}</Dotted></span>}
+            {address && <span dir="auto" title={address} className="mt-auto truncate text-label text-ink-tertiary">{address}</span>}
           </span>
         </TileOpener>
       </Tile>
@@ -112,7 +113,6 @@ export function Card({ card, openItem, botColor, layout }: CardProps<"places", P
 }
 
 const WEEK_STARTS = Date.UTC(2024, 0, 1);
-const DAY_MS = 86_400_000;
 
 function Week({ place: { hours } }: { place: Place }) {
   const day = new Intl.DateTimeFormat(activeLocale(), { weekday: "long", timeZone: "UTC" });
@@ -135,7 +135,7 @@ function PlacePage({ place, timeZone }: { place: Place; timeZone?: string }) {
   const kind = kindWord(place);
   const source = rating?.source ?? priceLevel?.source ?? hours?.source;
   return (
-    <article className="mx-auto flex w-full min-w-0 max-w-[680px] flex-col gap-4">
+    <NarrowPage>
       <div className="flex flex-col gap-1">
         <Photo src={photo?.url} fit="cover" missing={kindIcon(place)} className="h-[132px] w-full rounded-[16px]" />
         {photo?.credit && (
@@ -145,8 +145,8 @@ function PlacePage({ place, timeZone }: { place: Place; timeZone?: string }) {
         )}
       </div>
       <div className="flex min-w-0 flex-col gap-1">
-        <h2 dir="auto" className="break-words text-[22px] font-semibold leading-7">{name}</h2>
-        <p className="flex flex-wrap items-center gap-x-1 text-[14px] leading-5 text-ink-secondary">
+        <NarrowTitle>{name}</NarrowTitle>
+        <p className="flex flex-wrap items-center gap-x-1 text-body text-ink-secondary">
           <Dotted>{[kind, rating && <><Score rating={rating} />{rating.count !== undefined && <span aria-hidden="true"> ({reviewsText(rating.count)})</span>}</>, priceLevel && <PriceMarks level={priceLevel.level} />]}</Dotted>
         </p>
       </div>
@@ -155,7 +155,7 @@ function PlacePage({ place, timeZone }: { place: Place; timeZone?: string }) {
         {url && <Button size="card" opensOutside onClick={() => void openExternalLink(url)}>{t("cards.places.website")}</Button>}
         {phone && <ButtonLink size="card" icon={<Phone />} href={`tel:${phone.replace(/[^\d+]/gu, "")}`}>{t("cards.places.call")}</ButtonLink>}
       </div>
-      {note && <p dir="auto" className="rounded-[16px] bg-ink/[0.06] px-4 py-3.5 text-[14px] leading-5">{note}</p>}
+      {note && <PageNote>{note}</PageNote>}
       {(hours || address || phone) && (
         <div className={cn("rounded-[16px] pt-1.5", TILE_SURFACE)}>
           <Facts>
@@ -171,7 +171,7 @@ function PlacePage({ place, timeZone }: { place: Place; timeZone?: string }) {
         </div>
       )}
       {source && <SourceLine source={source} />}
-    </article>
+    </NarrowPage>
   );
 }
 

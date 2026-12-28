@@ -54,7 +54,7 @@ export function Strip({ label, scrollStep, gap = 12, arrows = "flush", arrowCent
     const release = (button: HTMLButtonElement) => { if (!button.matches(":hover, :focus-visible")) setHeld(undefined); };
     return (more[side] || held === side) && (
       <span style={{ top: arrowCentreY - size / 2, [side]: inset }}
-        className={cn("absolute flex touch:hidden opacity-0 transition-opacity duration-[120ms]",
+        className={cn("absolute flex touch:hidden opacity-0 transition-opacity duration-fast",
           more[side] ? "group-focus-within/strip:opacity-100 group-hover/strip:opacity-100" : "group-focus-within/strip:opacity-40 group-hover/strip:opacity-40")}>
         <IconButton label={t(back ? "cards.strip.back" : "cards.strip.more")} look="floating" size={button} aria-disabled={!more[side]}
           onClick={() => track.current!.scrollBy({ left: side === "left" ? -scrollStep : scrollStep })}

@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { AttachedFileChip } from "./AttachmentPreview";
+import { AttachedFileChip } from "./AttachedFileChip";
 import { HtmlPreviewFrame, OpenInBrowserButton, htmlPreviewDocument } from "./HtmlFilePreview";
 import { isHtmlFile } from "@/lib/file-preview-kind";
 

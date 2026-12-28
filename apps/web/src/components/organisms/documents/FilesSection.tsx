@@ -72,18 +72,18 @@ function FileRow({ bot, doc, now, saves, onOpen }: {
         />
         <Button look="quiet" size="row" disabled={busy} onClick={() => { setMode("idle"); setName(doc.title); }}>{t("common.cancel")}</Button>
         <Button look="primary" size="row" busy={busy} disabled={!name.trim()} onClick={() => void rename()}>{t("common.save")}</Button>
-        {error && <p role="alert" className="w-full px-8 text-[12px] text-danger">{error}</p>}
+        {error && <p role="alert" className="w-full px-8 text-small text-danger">{error}</p>}
       </div>
     );
   }
 
   if (mode === "delete") {
     return (
-      <div data-files-row="delete" role="group" aria-label={t("documents.delete.ask", { title: doc.title })} className={cn(rowCls, "flex-wrap bg-ink/[0.035]")}>
+      <div data-files-row="delete" role="group" aria-label={t("documents.delete.ask", { title: doc.title })} className={cn(rowCls, "flex-wrap bg-quiet")}>
         <span className="min-w-0 flex-1 text-pretty">{t("documents.delete.ask", { title: doc.title })}</span>
         <Button look="quiet" size="row" disabled={busy} onClick={() => setMode("idle")}>{t("common.cancel")}</Button>
         <Button look="danger" size="row" busy={busy} onClick={remove}>{t("common.delete")}</Button>
-        {error && <p role="alert" className="w-full text-[12px] text-danger">{error}</p>}
+        {error && <p role="alert" className="w-full text-small text-danger">{error}</p>}
       </div>
     );
   }
@@ -102,16 +102,16 @@ function FileRow({ bot, doc, now, saves, onOpen }: {
         <MenuContextTrigger
           render={<Pressable aria-haspopup="menu" />}
           onClick={() => onOpen(doc)}
-          className={cn(rowCls, "hover:bg-ink/[0.06] data-open:bg-ink/[0.06]")}
+          className={cn(rowCls, "hover:bg-fill data-open:bg-fill")}
         >
           <span className="flex size-6 shrink-0 items-center justify-center"><FileKindIcon name={glyphName(doc.kind)} /></span>
           <span className="flex min-w-0 flex-1 flex-col">
             <span dir="auto" data-tip-clipped={doc.title} className="truncate">{doc.title}</span>
-            <span className="truncate text-[12px] leading-4 text-ink-tertiary">{documentShapeLine(doc)} · {shortAge(doc.updatedAt, now)}</span>
+            <span className="truncate text-small text-ink-tertiary">{documentShapeLine(doc)} · {shortAge(doc.updatedAt, now)}</span>
           </span>
         </MenuContextTrigger>
       </Menu>
-      {error && <p role="alert" className="px-10 pb-1 text-[12px] text-danger">{error}</p>}
+      {error && <p role="alert" className="px-10 pb-1 text-small text-danger">{error}</p>}
     </div>
   );
 }

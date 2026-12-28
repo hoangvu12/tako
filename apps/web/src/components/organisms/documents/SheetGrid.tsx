@@ -3,6 +3,7 @@ import { useRef, type KeyboardEvent } from "react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { isTableNumber } from "@/lib/table-data";
+import { BareField } from "@/components/atoms/BareField";
 import { Button } from "@/components/atoms/Button";
 
 export const SHEET_ROWS_SHOWN = 1000;
@@ -13,7 +14,9 @@ const columnName = (index: number): string => {
   return name;
 };
 
-const cellCls = "h-8 min-w-[96px] max-w-[280px] px-2.5 text-[13px] leading-8 shadow-[inset_-0.5px_-0.5px_0_color-mix(in_srgb,var(--color-ink)_9%,transparent)]";
+const cellCls = "h-8 min-w-[96px] max-w-[280px] px-2.5 text-label leading-8 shadow-[inset_-0.5px_-0.5px_0_color-mix(in_srgb,var(--color-ink)_9%,transparent)]";
+
+const INPUT = "block h-8 w-full min-w-[96px] px-2.5 text-label leading-8 text-inherit focus:bg-accent/[0.08] focus:shadow-[inset_0_0_0_1.5px_var(--color-focus)]";
 
 export function SheetGrid({ grid, editing, title, onChange }: {
   grid: string[][];
@@ -43,11 +46,11 @@ export function SheetGrid({ grid, editing, title, onChange }: {
         <table data-selectable="" aria-label={title} className="border-separate border-spacing-0 tabular-nums">
           <thead className="sticky top-0 z-[1]">
             <tr>
-              <th scope="col" className={cn(cellCls, "sticky left-0 z-[2] w-10 min-w-10 bg-(--chat-card) px-0 text-center text-[11px] font-normal text-ink-tertiary")}><span className="sr-only">{t("documents.sheet.row")}</span></th>
+              <th scope="col" className={cn(cellCls, "sticky left-0 z-[2] w-10 min-w-10 bg-(--chat-card) px-0 text-center text-note font-normal text-ink-tertiary")}><span className="sr-only">{t("documents.sheet.row")}</span></th>
               {(shown[0] ?? []).map((cell, column) => (
                 <th key={column} scope="col" className={cn(cellCls, "bg-[color-mix(in_srgb,var(--chat-card),var(--color-ink)_4%)] text-start font-medium text-ink", editing && "p-0")}>
                   {editing
-                    ? <input data-cell={`0:${column}`} aria-label={t("documents.sheet.header", { column: columnName(column) })} value={cell} onChange={(event) => set(0, column, event.target.value)} onKeyDown={(event) => move(event, 0, column)} className={INPUT} />
+                    ? <BareField data-cell={`0:${column}`} aria-label={t("documents.sheet.header", { column: columnName(column) })} value={cell} onValueChange={(value) => set(0, column, value)} onKeyDown={(event) => move(event, 0, column)} className={INPUT} />
                     : <span className="block truncate" title={cell}>{cell}</span>}
                 </th>
               ))}
@@ -58,11 +61,11 @@ export function SheetGrid({ grid, editing, title, onChange }: {
               const row = at + 1;
               return (
                 <tr key={row}>
-                  <th scope="row" className={cn(cellCls, "sticky left-0 z-[1] w-10 min-w-10 bg-(--chat-card) px-0 text-center text-[11px] font-normal text-ink-tertiary")}>{row}</th>
+                  <th scope="row" className={cn(cellCls, "sticky left-0 z-[1] w-10 min-w-10 bg-(--chat-card) px-0 text-center text-note font-normal text-ink-tertiary")}>{row}</th>
                   {cells.map((cell, column) => (
                     <td key={column} className={cn(cellCls, "text-ink", editing && "p-0", !editing && isTableNumber(cell) && "text-end")}>
                       {editing
-                        ? <input data-cell={`${row}:${column}`} aria-label={t("documents.sheet.cell", { cell: `${columnName(column)}${row}` })} value={cell} onChange={(event) => set(row, column, event.target.value)} onKeyDown={(event) => move(event, row, column)} className={INPUT} />
+                        ? <BareField data-cell={`${row}:${column}`} aria-label={t("documents.sheet.cell", { cell: `${columnName(column)}${row}` })} value={cell} onValueChange={(value) => set(row, column, value)} onKeyDown={(event) => move(event, row, column)} className={INPUT} />
                         : <span className="block truncate" title={cell}>{cell}</span>}
                     </td>
                   ))}
@@ -73,7 +76,7 @@ export function SheetGrid({ grid, editing, title, onChange }: {
         </table>
       </div>
       {grid.length - 1 > SHEET_ROWS_SHOWN && (
-        <p className="px-1 text-[12px] leading-[18px] text-ink-tertiary">{t("documents.sheet.more", { n: (grid.length - 1 - SHEET_ROWS_SHOWN).toLocaleString() })}</p>
+        <p className="px-1 text-small leading-[18px] text-ink-tertiary">{t("documents.sheet.more", { n: (grid.length - 1 - SHEET_ROWS_SHOWN).toLocaleString() })}</p>
       )}
       {editing && (
         <div className="flex gap-1.5">
@@ -84,5 +87,3 @@ export function SheetGrid({ grid, editing, title, onChange }: {
     </div>
   );
 }
-
-const INPUT = "block h-8 w-full min-w-[96px] bg-transparent px-2.5 text-[13px] text-inherit outline-none focus:bg-accent/[0.08] focus:shadow-[inset_0_0_0_1.5px_var(--color-focus)]";

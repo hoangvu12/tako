@@ -11,7 +11,8 @@ import {
   type Attachment,
   type PasteAttachment,
 } from "@/lib/composer-attachments";
-import { FileGlyph, previewImage } from "@/components/organisms/attachments/AttachmentPreview";
+import { FileGlyph } from "@/components/organisms/attachments/FileGlyph";
+import { previewImage } from "@/components/organisms/attachments/AttachmentThumbnail";
 import { AttachmentPreviewDialog } from "@/components/organisms/picture-viewer/ImagePreviewDialog";
 import type { ViewerImage } from "@/components/organisms/attachments/MessageImages";
 import { movesLess } from "./composer-wrap";

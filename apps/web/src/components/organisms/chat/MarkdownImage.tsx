@@ -1,6 +1,7 @@
 import { useContext, type ComponentProps } from "react";
 import type { ExtraProps } from "react-markdown";
-import { LoadExternalButton, MarkdownImagePreview, needsExternalApproval, useExternalApproval } from "@/components/organisms/attachments/AttachmentPreview";
+import { LoadExternalButton, MarkdownImagePreview } from "@/components/organisms/attachments/MarkdownImagePreview";
+import { needsExternalApproval, useExternalApproval } from "@/components/organisms/attachments/external-images";
 import { ImageAlbum } from "@/components/organisms/attachments/ImageAlbum";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { __resetImageCacheForTests, knownImageSize, noteMediaSizes } from "@/lib/image-cache";
 import { AttachmentGallery } from "./AttachmentGallery";
-import { markdownImageBox, MarkdownImagePreview } from "./AttachmentPreview";
+import { markdownImageBox, MarkdownImagePreview } from "./MarkdownImagePreview";
 
 const wide = "77777777-7777-4777-8777-777777777777.png";
 const tall = "88888888-8888-4888-8888-888888888888.png";

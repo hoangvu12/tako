@@ -38,7 +38,7 @@ export function usePageVersion(app: AppPayload): { rev: number; first: number; l
   return { rev, first, last, latest: rev === last, flash, show: (next) => setViewing(next === null || next >= last ? null : next) };
 }
 
-/** Point mode on whichever frame shows the page. Security: a pick counts only from that frame's own window and only
+/** Security: a pick counts only from that frame's own window and only
  * while the person has Point on, so a page cannot fill the composer by itself. */
 export function usePagePoint(args: { frame(): HTMLIFrameElement | null | undefined; threadId: string; appId: string; rev: number; title: string; picked(): void }) {
   const [pointing, setPointing] = useState(false);

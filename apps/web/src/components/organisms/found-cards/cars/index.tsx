@@ -5,10 +5,9 @@ import { activeLocale, t } from "@/lib/i18n";
 import type { Car, CarCounters, CarOffers, CarsCard, Counter } from "../../../../../../../packages/shared/cards/cars";
 import { ActionRow } from "@/components/organisms/found-cards/frame/ActionRow";
 import { Fact, Facts } from "@/components/organisms/found-cards/frame/Facts";
-import { List, ListRow, MoreRow } from "@/components/organisms/found-cards/frame/List";
+import { LIST_ROWS } from "@/components/organisms/found-cards/frame/layout";
+import { List, ListRow, MoreRow, RowPhoto } from "@/components/organisms/found-cards/frame/List";
 import { Photo } from "@/components/organisms/found-cards/frame/Photo";
-import { reviewsText } from "@/components/organisms/found-cards/frame/rating";
-import { Score } from "@/components/organisms/found-cards/frame/Score";
 import { Box, CardRoot } from "@/components/organisms/found-cards/frame/Shell";
 import { SiteLine } from "@/components/organisms/found-cards/frame/SiteLine";
 import { SourceLine } from "@/components/organisms/found-cards/frame/SourceLine";
@@ -18,16 +17,14 @@ import { PhotoRow, PhotoRows } from "@/components/organisms/found-cards/places/P
 import { BookButton } from "@/components/organisms/found-cards/travel/BookButton";
 import { ItemRow } from "@/components/organisms/found-cards/travel/ItemRow";
 import { shortMoney } from "@/components/organisms/found-cards/travel/money";
-import { OpenPage, Page, PageTitle, RESULTS_GRID } from "@/components/organisms/found-cards/frame/Page";
+import { OpenPage, Page, PagePhoto, PagePrice, PageTitle, RESULTS_GRID, Reviewed } from "@/components/organisms/found-cards/frame/Page";
 import { KnownFacts, OldPrices } from "@/components/organisms/found-cards/travel/Page";
 import { arePricesOld } from "@/components/organisms/found-cards/travel/prices";
 import { RefreshPrices } from "@/components/organisms/found-cards/travel/RefreshPrices";
 import { clockSpan } from "@/components/organisms/found-cards/travel/when";
-import type { CardItem, CardProps, DetailProps } from "@/components/organisms/found-cards/view";
+import { ALL_ITEMS, type CardItem, type CardProps, type DetailProps } from "@/components/organisms/found-cards/view";
 import { CarIcon } from "./CarIcon";
-import { companyOf, GAP, priceText, ROWS, type CarsLayout } from "./size";
-
-const ALL = "all";
+import { companyOf, GAP, priceText, type CarsLayout } from "./size";
 
 const itemOf = ({ id, name, url }: Car | Counter): CardItem => ({ id, name, url });
 const labelOf = ({ place }: CarsCard): string => place ? t("cards.cars.labelNear", { place }) : t("cards.cars.label");
@@ -43,8 +40,8 @@ function CarTile({ car, photoHeight, bodyHeight, companyShown, onOpen, children 
       <TileOpener onOpen={onOpen}>
         <Photo src={car.photo} fit="padded" missing={CarIcon} style={{ height: photoHeight }} className={cn("w-full", photoHeight === undefined && "aspect-[4/3]")} />
         <span style={{ height: bodyHeight }} className="flex w-full min-w-0 flex-col pb-[11px] pe-4 ps-3 pt-2.5">
-          <span dir="auto" title={car.name} className="truncate text-[14px] font-medium leading-5">{car.name}</span>
-          <span className="mt-1 min-h-10 text-[14px] leading-5 text-ink-secondary">
+          <span dir="auto" title={car.name} className="truncate text-body font-medium">{car.name}</span>
+          <span className="mt-1 min-h-10 text-body text-ink-secondary">
             <span dir="auto" className={atCounter ? "block truncate" : "line-clamp-2"}>
               {price}{price && car.seats !== undefined && " · "}{car.seats !== undefined && <span className="whitespace-nowrap">{seatsText(car.seats)}</span>}
             </span>
@@ -63,8 +60,8 @@ function CounterRows({ card, openItem, unfolded, unfold }: Pick<CardProps<"cars"
     <PhotoRows label={t("cards.cars.counters")}>
       {card.counters.map((counter) => (
         <PhotoRow key={counter.id} onOpen={() => { if (!openItem(itemOf(counter))) unfold(); }} photo={counter.photo} missing={MapPin} rating={counter.rating} name={counter.name}>
-          {counter.address && <span dir="auto" title={counter.address} className={cn("text-[13px] leading-[18px] text-ink-secondary", unfolded ? "break-words" : "truncate")}>{counter.address}</span>}
-          {unfolded && [counter.phone, ...(counter.hours ?? [])].map((line) => line && <span key={line} dir="auto" className="break-words text-[13px] leading-[18px] text-ink-tertiary">{line}</span>)}
+          {counter.address && <span dir="auto" title={counter.address} className={cn("text-label text-ink-secondary", unfolded ? "break-words" : "truncate")}>{counter.address}</span>}
+          {unfolded && [counter.phone, ...(counter.hours ?? [])].map((line) => line && <span key={line} dir="auto" className="break-words text-label text-ink-tertiary">{line}</span>)}
         </PhotoRow>
       ))}
     </PhotoRows>
@@ -74,10 +71,10 @@ function CounterRows({ card, openItem, unfolded, unfold }: Pick<CardProps<"cars"
 function CarRows({ card, openItem, unfolded, unfold }: Pick<CardProps<"cars">, "openItem" | "unfolded" | "unfold"> & { card: CarOffers }) {
   const total = t("cards.cars.all", { total: new Intl.NumberFormat(activeLocale()).format(card.cars.length) });
   return (
-    <List label={labelOf(card)} lastRow={!unfolded && <MoreRow label={total} onOpen={() => { if (!openItem({ id: ALL, name: labelOf(card) })) unfold(); }} />}>
-      {(unfolded ? card.cars : card.cars.slice(0, ROWS.folded)).map((car) => (
+    <List label={labelOf(card)} lastRow={!unfolded && <MoreRow label={total} onOpen={() => { if (!openItem({ id: ALL_ITEMS, name: labelOf(card) })) unfold(); }} />}>
+      {(unfolded ? card.cars : card.cars.slice(0, LIST_ROWS.folded)).map((car) => (
         <ListRow key={car.id} onOpen={() => openItem(itemOf(car))} title={car.name} line={companyOf(car)}
-          picture={<Photo src={car.photo} fit="padded" missing={CarIcon} className="size-10 rounded-[6px] p-0.5 shadow-[0_0_0_0.5px_color-mix(in_srgb,var(--color-ink)_8%,transparent)]" />}>
+          picture={<RowPhoto src={car.photo} fit="padded" missing={CarIcon} className="p-0.5" />}>
           <span className="shrink-0 tabular-nums">{priceText(car)}</span>
         </ListRow>
       ))}
@@ -109,7 +106,7 @@ export function Card({ card, openItem, sendAsPerson, layout, unfolded, unfold }:
       {form === "pair" && <ul role="list" aria-label={labelOf(card)} style={{ gap: GAP }} className="flex">{tiles()}</ul>}
       {form === "strip" && <Strip label={labelOf(card)} scrollStep={tile + GAP} arrowCentreY={photo / 2}>{tiles()}</Strip>}
       {form === "rows" && <CarRows card={card} openItem={openItem} unfolded={unfolded} unfold={unfold} />}
-      {pricesOld && form !== "row" && <RefreshPrices message={t("cards.cars.refreshMessage")} sendAsPerson={sendAsPerson} className="mt-4 touch:mt-2" />}
+      {pricesOld && form !== "row" && <RefreshPrices message={t("cards.cars.refreshMessage")} sendAsPerson={sendAsPerson} />}
     </CardRoot>
   );
 }
@@ -128,11 +125,11 @@ function CarPage({ card, car, sendAsPerson, onBack }: { card: CarOffers; car: Ca
   const number = new Intl.NumberFormat(activeLocale());
   const source = (perDay ?? total ?? dueAtCounter)?.source;
   return (
-    <Page back={onBack && { label: t("cards.cars.backToAll"), go: onBack }} photo={<Photo src={car.photo} fit="padded" missing={CarIcon} className="aspect-[4/3] w-full rounded-[16px]" />}>
+    <Page back={onBack && { label: t("cards.cars.backToAll"), go: onBack }} photo={<PagePhoto src={car.photo} fit="padded" missing={CarIcon} />}>
       <div className="flex min-w-0 flex-col gap-1">
         <SiteLine name={companyOf(car)} url={car.url} />
         <PageTitle>{car.name}</PageTitle>
-        {priceText(car) && <p className="mt-1 text-[22px] font-medium leading-7 tabular-nums">{priceText(car)}</p>}
+        {priceText(car) && <PagePrice className="mt-1">{priceText(car)}</PagePrice>}
       </div>
       <div className="flex flex-col gap-2">
         <BookButton label={t("cards.cars.rent")} url={car.url} />
@@ -156,10 +153,10 @@ function CarPage({ card, car, sendAsPerson, onBack }: { card: CarOffers; car: Ca
 function CounterPage({ counter }: { counter: Counter }) {
   const { name, url, address, phone, hours, rating } = counter;
   return (
-    <Page photo={<Photo src={counter.photo} fit="cover" missing={MapPin} className="aspect-[4/3] w-full rounded-[16px]" />}>
+    <Page photo={<PagePhoto src={counter.photo} fit="cover" missing={MapPin} />}>
       <div className="flex min-w-0 flex-col gap-1">
         <PageTitle>{name}</PageTitle>
-        {rating && <p className="flex items-center gap-1.5 text-[13px] leading-[18px] text-ink-secondary"><Score rating={rating} />{rating.count !== undefined && <span aria-hidden="true">{reviewsText(rating.count)}</span>}</p>}
+        {rating && <Reviewed rating={rating} />}
       </div>
       {url && <OpenPage url={url} />}
       {(address || phone || hours) && (

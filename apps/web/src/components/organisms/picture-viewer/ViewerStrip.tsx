@@ -31,7 +31,7 @@ export const ViewerStrip = memo(function ViewerStrip({ images, index, onPick }: 
           aria-label={t("attach.viewMedia", { index: at + 1, count: images.length })}
           aria-current={at === index || undefined}
           className={cn(
-            "relative size-14 shrink-0 overflow-hidden rounded-square transition-opacity duration-[120ms] ease-out",
+            "relative size-14 shrink-0 overflow-hidden rounded-square transition-opacity duration-fast ease-out",
             image.messageId !== current.messageId && "opacity-35 ready:hover:opacity-70 keyboard:opacity-100",
           )}
         >

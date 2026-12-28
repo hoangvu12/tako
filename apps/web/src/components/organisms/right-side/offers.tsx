@@ -7,7 +7,7 @@ import { emptyRightSide, openTabs, tabOfWork } from "@/state/right-side";
 import { hasOwnBrowser, hasOwnComputer } from "@/lib/place";
 import { useStore, visibleMessages, type Bot } from "@/state/store";
 import { Pressable } from "@/components/atoms/Pressable";
-import { collectMessageFiles, splitMessageAttachments } from "@/components/organisms/attachments/AttachmentGallery";
+import { collectMessageFiles, splitMessageAttachments } from "@/components/organisms/attachments/message-files";
 import { kindOf, tabId, type SideTab } from "./tab-kinds";
 
 interface Offer { tab: SideTab; note?: string }

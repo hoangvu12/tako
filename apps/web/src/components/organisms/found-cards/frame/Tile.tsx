@@ -6,10 +6,10 @@ import { Pressable } from "@/components/atoms/Pressable";
 export function Tile({ className, style, children }: { className?: string; style?: CSSProperties; children: ReactNode }) {
   return (
     <div style={style} className={cn(
-      "flex min-w-0 flex-col overflow-hidden rounded-[22px] transition-colors duration-[120ms] ease-out",
+      "flex min-w-0 flex-col overflow-hidden rounded-tile transition-colors duration-fast ease-out",
       TILE_SURFACE,
-      "has-[[data-tile-opener]:hover]:bg-[color-mix(in_srgb,var(--color-ink)_8%,var(--color-card))]",
-      "has-[[data-tile-opener]:focus-visible]:bg-[color-mix(in_srgb,var(--color-ink)_8%,var(--color-card))]",
+      "has-[[data-tile-opener]:hover]:bg-card-fill",
+      "has-[[data-tile-opener]:focus-visible]:bg-card-fill",
       className,
     )}>{children}</div>
   );

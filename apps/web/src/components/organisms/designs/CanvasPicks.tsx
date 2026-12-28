@@ -125,7 +125,7 @@ function MarkNumber({ number, at, node }: { number: number | null; at: Point; no
   return (
     <g data-pick-number={node} transform={`translate(${at.x} ${at.y})`} className={fadesUnless(number !== null)}>
       <circle r={NUMBER_SIZE / 2} strokeWidth={1.5} className="fill-accent stroke-white/80" />
-      <text textAnchor="middle" dominantBaseline="central" className="fill-(--color-accent-ink) text-[11px] font-semibold tabular-nums">{number ?? 1}</text>
+      <text textAnchor="middle" dominantBaseline="central" className="fill-(--color-accent-ink) text-note font-semibold tabular-nums">{number ?? 1}</text>
     </g>
   );
 }

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { RichTable } from "./RichTable";
 import { ChatMarkdown } from "@/components/organisms/chat/ChatMarkdown";
-import { AttachedFileChip } from "@/components/organisms/attachments/AttachmentPreview";
+import { AttachedFileChip } from "@/components/organisms/attachments/AttachedFileChip";
 import { readTableResponse } from "@/components/organisms/attachments/TableFilePreview";
 import { TABLE_FILE_MAX_BYTES } from "@/lib/table-data";
 
