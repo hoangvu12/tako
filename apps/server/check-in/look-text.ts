@@ -1,4 +1,4 @@
-import { LOOK_TEXT_MAX_CHARS, type CheckInLook, type CheckInWake } from "../../../packages/shared/check-in.ts";
+import { LOOK_TEXT_MAX_CHARS, type CheckInDid, type CheckInLook, type CheckInWake } from "../../../packages/shared/check-in.ts";
 import type { PurchaseSummary } from "../../../packages/shared/purchase.ts";
 import type { Step } from "../permissions/decide.ts";
 import { localTime as localClock } from "./clock.ts";
@@ -6,6 +6,14 @@ import type { HelperNote } from "./helper-notes.ts";
 
 const OUTSIDE_CHARS = 160;
 const TOLD_SHOWN = 12;
+const ACTED_SHOWN = 12;
+
+type Acted = Extract<CheckInDid, { kind: "acted" }>;
+
+export function actedLines(looksNewestFirst: ReadonlyArray<Pick<CheckInLook, "at" | "did">>, timeZone: string, isListed: (did: Acted) => boolean = () => true): string[] {
+  return looksNewestFirst.flatMap(({ at, did = [] }) => [...did].reverse().flatMap((one) => (one.kind === "acted" && isListed(one)
+    ? [`${localTime(at, timeZone)}, ${oneLine(`${one.app}: ${one.action}${one.to ? ` to ${one.to}` : ""}`)}${one.isUnsure ? " (not clear whether it worked)" : ""}`] : []))).slice(0, ACTED_SHOWN);
+}
 
 export function orderInWords({ input, target = "" }: Pick<Step, "input" | "target">): string {
   const { items, total } = input as PurchaseSummary;

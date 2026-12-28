@@ -157,7 +157,9 @@ export function createLookFence(deps: LookFenceDeps) {
 
   function emailDone(threadId: string, body: Record<string, unknown>, result: unknown): void {
     const name = body.method === "tools/call" && isRecord(body.params) ? body.params.name : undefined;
-    if (isEmailToolName(name) && !isEmailRead(name) && isRecord(result) && result.isError !== true) looks.did(threadId, { kind: "acted", app: "Email", action: emailAction(name) });
+    if (!isEmailToolName(name) || isEmailRead(name) || !isRecord(result) || result.isError === true) return;
+    const { to } = isRecord(body.params) && isRecord(body.params.arguments) ? body.params.arguments : {}, receivers = [to].flat().filter((one) => typeof one === "string").join(", ");
+    looks.did(threadId, { kind: "acted", app: "Email", action: emailAction(name), ...(receivers ? { to: receivers } : {}) });
   }
 
   function noteAnsweredRoute(bot: Pick<Bot, "id" | "name">, threadId: string, path: string, asked: URLSearchParams): void {

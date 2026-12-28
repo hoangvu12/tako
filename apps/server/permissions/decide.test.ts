@@ -34,7 +34,7 @@ function onAuto({ answer = async () => "allow", mode = "auto", limitMs, rules = 
       return JSON.stringify({ why: "Nobody asked for it.", ...(typeof answered === "string" ? { decision: answered } : answered) });
     } }),
     around: () => ({ conversation: [{ by: "person", text: "Clean up." }], startedBy, readOutsideTextSincePersonWrote: false }),
-    rows: (threadId) => (threadId === "t1" ? rows : otherChat), wordsInOtherChats: (_bot, _thread, key) => otherChat.flatMap((row) => wordOn(row, "t2", key)), rules: () => rules, modeNow: () => chosen.mode, allowedBeforehand: () => beforehand && { purchases: NOTHING_BOUGHT, ...beforehand, refused: () => {} }, now: () => NOON, language: () => undefined, log: () => {}, limitMs, scriptYeses: createScriptYeses(file), blocks, folder: () => tmpdir(),
+    rows: (threadId) => (threadId === "t1" ? rows : otherChat), wordsInOtherChats: (_bot, _thread, key) => otherChat.flatMap((row) => wordOn(row, "t2", key)), rules: () => rules, modeNow: () => chosen.mode, allowedBeforehand: () => beforehand && { purchases: NOTHING_BOUGHT, done: () => [], ...beforehand, refused: () => {} }, now: () => NOON, language: () => undefined, log: () => {}, limitMs, scriptYeses: createScriptYeses(file), blocks, folder: () => tmpdir(),
   });
   const turn = { bot: { id: "b1", name: "Scout" }, threadId: "t1", mode, ...(script ? { script } : {}) };
   const step = (one: Step = COMMAND, live?: () => boolean, cardWaitMs?: number | null) => decide({ ...turn, live, cardWaitMs }, one);

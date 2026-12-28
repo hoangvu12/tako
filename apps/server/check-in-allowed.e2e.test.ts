@@ -68,6 +68,15 @@ it("saves the person's yes as a Never ask rule, acts under it, and takes it away
   expect(questions().at(-1)).toContain("care@airline.example");
   expect(world.promptsTo("a report from your check-in").at(-1)).toContain(asked);
 
+  await world.api("POST", "/api/to-do", { name: "Learn the harp" });
+  const removed = (await world.api("GET", "/api/to-do")).items.find(({ name }: { name: string }) => name === "Learn the harp");
+  await world.api("DELETE", `/api/to-do/${removed.id}`);
+  await lookThatTries([answerTo("care@airline.example")]);
+  expect(questions().at(-1)).toMatch(/what was done already: [^"]*Gmail: Send Email to care@airline\.example/);
+  const prompt = world.promptsTo("a report from your check-in").at(-1)!;
+  expect(prompt).toMatch(/Gmail: Send Email to care@airline\.example/);
+  expect(prompt).toContain("Learn the harp");
+
   await lookThatTries([app("gmail", "gmail_send_draft", { draft_id: "whose" })]);
   expect(world.apps.calls.map(({ action }) => action)).not.toContain("gmail_send_draft");
 

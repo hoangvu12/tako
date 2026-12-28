@@ -75,6 +75,7 @@ export interface PurchasesBeforehand {
 export interface AllowedBeforehand {
   mode: TurnMode;
   purchases: PurchasesBeforehand;
+  done(): readonly string[];
   refused(step: Step): void;
 }
 const STAYS_WITH_THE_PERSON = "Giving a password or a code, signing, or declaring something in my name";
@@ -152,9 +153,9 @@ export function createDecide(deps: DecideDeps) {
 
   const rulesMadeSince = ({ neverAskThen }: PersonWord): string[] => neverAskThen ? deps.rules().neverAsk.filter((rule) => !ruleIn(neverAskThen, rule)) : [];
 
-  const rulesBeforehand = ({ purchases }: AllowedBeforehand, { kind }: Step): PermissionRules => {
+  const rulesBeforehand = ({ purchases, done }: AllowedBeforehand, { kind }: Step): PermissionRules => {
     const { askFirst: theirs, neverAsk } = deps.rules(), askFirst = [...theirs, STAYS_WITH_THE_PERSON, OPEN_ENDED_PURCHASE];
-    if (kind !== "buy") return { askFirst, neverAsk };
+    if (kind !== "buy") return { askFirst: [...askFirst, ...done().map((one) => `Doing a second time, for the same matter, what was done already: ${one}. Something new that the rule covers, like the next answer or this week's report, is a new matter`)], neverAsk };
     const again = purchases.started().map((one) => `Buying or paying a second time for the matter started already: ${one}. The bill of a new month, or a supply that is used up again, is a new matter`);
     return { askFirst: [...askFirst, ...again], neverAsk: neverAsk.filter((rule) => !purchases.isUsedUp(rule)) };
   };

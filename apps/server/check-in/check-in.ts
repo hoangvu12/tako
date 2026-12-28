@@ -17,10 +17,12 @@ import { helperPrompt, type CatchUp } from "./helper-prompt.ts";
 import type { AllLookNotes } from "./look-notes.ts";
 import type { News } from "./news.ts";
 import type { PurchasesBeforehand } from "../permissions/decide.ts";
-import { localTime, orderInWords } from "./look-text.ts";
+import { actedLines, localTime, orderInWords } from "./look-text.ts";
 import { reportPrompt, WHY_LATER, type MessagesLeft } from "./report-prompt.ts";
 import { readCheckIn, writeCheckIn, type CheckInState, type PassAsked, type PressedOffer, type RunningLook } from "./state.ts";
 
+const RETRY_FOLLOW_UP_MS = 60 * 60_000;
+const REMOVED_SHOWN = 30;
 const PRESSES_KEPT_MS = 14 * 24 * 60 * 60_000;
 const NOTES_IN_PROMPT = 600;
 const QUIET_CHAT_MS = 5 * 60_000;
@@ -88,7 +90,7 @@ export function createCheckIn(deps: CheckInDeps) {
     .flatMap(({ checkAgain }) => (checkAgain?.includes("T") ? [atLocalTime(checkAgain, deps.timeZone())] : [])).filter((at) => at > state.slotsHandledUntil);
   const lookDueAt = (): number => Math.min(nextLookAt(state.slotsHandledUntil, now(), clock()), ...checkAgainTimes());
   const reviewDueAt = (): number => nextReviewAt(state.reviewedUntil, now(), deps.timeZone());
-  const readyPass = (bot: BotRecord): PassAsked | undefined => state.passes.find(({ threadId }) => !store.taskByThread(bot.id, threadId) || now() - deps.quietSince(bot.id, threadId) >= quietChatMs);
+  const readyPass = (bot: BotRecord): PassAsked | undefined => state.passes.find(({ threadId, retryAt = 0 }) => retryAt <= now() && (!store.taskByThread(bot.id, threadId) || now() - deps.quietSince(bot.id, threadId) >= quietChatMs));
   const day = (at: number): string => localDate(at, deps.timeZone());
 
   const mainThreadOf = (bot: BotRecord): string => deps.mainThread(bot.id) ?? bot.threadId;
@@ -195,7 +197,8 @@ export function createCheckIn(deps: CheckInDeps) {
 
   function end({ look, threadId, seen, handIn, isOnlyGoingOn }: RunningLook, outcome: CheckInOutcome, wasCut = outcome.kind === "failed"): void {
     const counts = outcome.kind !== "failed" && state.enabled;
-    const hasPlaceToGoOn = look.kind === "review" || look.kind === "follow-up" ? state.hasPlaceToGoOn : Boolean(handIn?.note.goOn) && !isOnlyGoingOn;
+    const goesOn = Boolean(handIn?.note.goOn) && !isOnlyGoingOn;
+    const hasPlaceToGoOn = look.kind === "follow-up" ? state.hasPlaceToGoOn : look.kind === "review" ? state.hasPlaceToGoOn || goesOn : goesOn;
     if (handIn) deps.helperNotes.add(noteOf(look, handIn, wasCut));
     if (wasCut || look.did?.some((one) => one.kind === "acted" && one.isUnsure)) save({ purchases: state.purchases.map((one) => (one.at >= look.at ? { ...one, isUnclear: true } : one)) });
     write({ ...look, outcome }, counts ? { seen, hasPlaceToGoOn } : {});
@@ -214,13 +217,19 @@ export function createCheckIn(deps: CheckInDeps) {
 
   const purchases: PurchasesBeforehand = {
     started: () => startedPurchases().map((one) => `${one} (now it is ${localTime(now(), deps.timeZone())})`),
-    isUsedUp: (rule) => state.running?.look.kind === "review" || state.purchases.some((one) => one.rule === rule
+    isUsedUp: (rule) => state.purchases.some((one) => one.rule === rule
       && (day(one.at) === day(now()) || (one.isUnclear && now() - one.at <= UNCLEAR_PURCHASE_MS) || deps.toDo.shown().some(({ allowedRules }) => allowedRules?.includes(rule)))),
     start(rule, step) {
       const at = now();
       save({ purchases: [...state.purchases.filter((one) => at - one.at <= PURCHASES_KEPT_MS), { at, rule, what: orderInWords(step) }] });
     },
   };
+
+  const mayAct = (): boolean => state.running?.look.kind !== "review";
+  const looksWithRunning = () => [...(state.running ? [state.running.look] : []), ...state.looks];
+  const sentTo = (): string[] => actedLines(looksWithRunning(), deps.timeZone(), ({ to }) => to !== undefined);
+  const removedByHand = (): string[] => deps.toDo.touchedByHand(0).filter((item) => item.removedAt !== undefined && isOpenToDo(item))
+    .sort((a, b) => b.removedAt! - a.removedAt!).slice(0, REMOVED_SHOWN).map(({ name }) => name);
 
   const openHiddenThread = (bot: BotRecord): string =>
     store.createTask(bot.id, serverLine(deps.language(mainThreadOf(bot)), "server.checkIn.title"), false, undefined, undefined, undefined, undefined, false, true)!.threadId;
@@ -256,12 +265,12 @@ export function createCheckIn(deps: CheckInDeps) {
 
   function mainBotTurn(bot: BotRecord, helperThreadId: string, report: string): Promise<string | undefined> {
     const threadId = openHiddenThread(bot), at = now();
-    const neverAskRules = deps.neverAskRules(bot);
-    looks.goOnWithMainBot(helperThreadId, threadId, neverAskRules.length > 0 && state.running!.look.kind !== "review");
+    const neverAskRules = mayAct() ? deps.neverAskRules(bot) : [];
+    looks.goOnWithMainBot(helperThreadId, threadId, neverAskRules.length > 0);
     save({ running: { ...state.running!, threadId } });
     store.deleteTask(bot.id, helperThreadId);
     return hiddenTurn(bot, threadId, reportPrompt({
-      at, timeZone: deps.timeZone(), report, messagesLeft: messagesLeft(at), ...(goesOutAt(at) === at ? {} : { quietUntil: goesOutAt(at) }), stillWaiting: state.waiting?.message.text, looksNewestFirst: state.looks, wishes: deps.wishes(), openToDos: openToDos(), neverAskRules, startedPurchases: startedPurchases(), hasMemory: bot.memoryEnabled !== false,
+      at, timeZone: deps.timeZone(), report, messagesLeft: messagesLeft(at), ...(goesOutAt(at) === at ? {} : { quietUntil: goesOutAt(at) }), stillWaiting: state.waiting?.message.text, looksNewestFirst: state.looks, wishes: deps.wishes(), openToDos: openToDos(), neverAskRules, startedPurchases: startedPurchases(), done: actedLines(looksWithRunning(), deps.timeZone()), removedByHand: removedByHand(), hasMemory: bot.memoryEnabled !== false,
     }));
   }
 
@@ -292,13 +301,16 @@ export function createCheckIn(deps: CheckInDeps) {
     await look(bot, at, { wokeBy, seen: state.seen, kind: "review" }, since);
   }
 
-  async function followUp(bot: BotRecord, at: number, { itemId, lookInto, threadId }: PassAsked): Promise<void> {
+  async function followUp(bot: BotRecord, at: number, asked: PassAsked): Promise<void> {
+    const { itemId, lookInto, threadId, retryAt } = asked;
     const openItem = () => deps.toDo.shown().find((one) => one.id === itemId && isOpenToDo(one));
     const item = store.taskByThread(bot.id, threadId) && openItem();
     const outcome = item && await look(bot, at, { wokeBy: [{ kind: "chat", botId: bot.id, name: bot.name, at: deps.quietSince(bot.id, threadId) }], seen: state.seen, kind: "follow-up", about: item.name, pass: { name: item.name, lookInto, threadId } }, at);
     const isLookedInto = outcome && outcome.kind !== "failed" && openItem();
     const openIds = new Set(deps.toDo.shown().filter(isOpenToDo).map(({ id }) => id));
-    save({ passes: state.passes.filter((one) => one.itemId !== itemId), itemsLookedInto: [...state.itemsLookedInto.filter((id) => openIds.has(id)), ...(isLookedInto ? [itemId] : [])] });
+    const isTriedAgain = outcome?.kind === "failed" && retryAt === undefined && state.enabled;
+    const askedMeanwhile = outcome?.kind === "failed" ? state.passes.find((one) => one.itemId === itemId && one !== asked) : undefined;
+    save({ passes: [...state.passes.filter((one) => one.itemId !== itemId), ...(askedMeanwhile ? [askedMeanwhile] : isTriedAgain ? [{ ...asked, retryAt: now() + RETRY_FOLLOW_UP_MS }] : [])], itemsLookedInto: [...state.itemsLookedInto.filter((id) => openIds.has(id)), ...(isLookedInto ? [itemId] : [])] });
   }
 
   function askWhatTheyDo(bot: BotRecord, at: number): void {
@@ -319,7 +331,7 @@ export function createCheckIn(deps: CheckInDeps) {
     if (pauseDueAt() <= at) return pause(bot, at);
     const asked = readyPass(bot);
     if (asked) return followUp(bot, at, asked);
-    if (reviewDueAt() <= at && reviewDueAt() <= lookDueAt()) return review(bot, at);
+    if (reviewDueAt() <= at && lookDueAt() > at) return review(bot, at);
     if (lookDueAt() > at) return;
     save({ slotsHandledUntil: at });
     const isFirst = state.seen.knownApps === undefined, since = isFirst ? at - CATCH_UP_MS : lastFinished() ?? state.seen.since;
@@ -343,6 +355,8 @@ export function createCheckIn(deps: CheckInDeps) {
   return {
     status,
     purchases,
+    mayAct,
+    done: sentTo,
     view: (): Omit<CheckInView, "tellMe"> => ({ status: status(), looks: state.looks, running: runningNow(), weekUsd: weekCost(state.looks, now()) }),
 
     change({ enabled, looksPerDay }: CheckInChange): CheckInStatus {
