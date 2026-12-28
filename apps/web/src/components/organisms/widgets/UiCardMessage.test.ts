@@ -287,7 +287,7 @@ describe("inputs on a UI card", () => {
     { id: "seating", component: "ChoicePicker", label: "Seating", displayStyle: "chips", options: [{ label: "Inside", value: "in" }, { label: "Terrace", value: "out" }], value: { "@path": "/form/seating" } },
     { id: "extras", component: "ChoicePicker", label: "Extras", variant: "multipleSelection", options: [{ label: "High chair", value: "chair" }, { label: "Cake", value: "cake" }], value: { "@path": "/form/extras" } },
     { id: "budget", component: "Slider", label: "Budget per person", min: 20, max: 120, steps: 20, value: { "@path": "/form/budget" } },
-    { id: "when", component: "DateTimeInput", label: "When", enableDate: true, enableTime: true, value: { "@path": "/form/when" } },
+    { id: "when", component: "DateTimeInput", label: "When", enableDate: true, enableTime: true, min: "2026-12-01", max: "2026-12-31", value: { "@path": "/form/when" } },
     { id: "party", component: "NumberStepper", "@catalogId": TAKO, label: "Party size", min: 1, max: 10, value: { "@path": "/form/party" } },
     { id: "seen", component: "Text", text: { "@path": "/form" } },
     { id: "book_label", component: "Text", text: "Book table" },
@@ -295,6 +295,8 @@ describe("inputs on a UI card", () => {
   ];
   const ENTERED = { party: 3, note: "Window seat", texts: true, seating: ["out"], extras: ["cake"], budget: 45, when: "2026-12-18T19:30" };
   const control = <T extends HTMLElement>(id: string, selector: string) => part(id)!.querySelector<T>(selector)!;
+  const DATE = 'button[aria-haspopup="dialog"]';
+  const tapOn = (element: Element) => act(async () => { (element as HTMLElement).click(); });
   const seen = () => JSON.parse(part("seen")!.textContent!);
   const posted = () => fetchMock.mock.calls.map(([path, init]) => [path, JSON.parse(String(init?.body))]);
 
@@ -304,7 +306,7 @@ describe("inputs on a UI card", () => {
     ["ChoicePicker chips", () => act(() => choice("seating", "Terrace").click()), { seating: ["out"] }],
     ["ChoicePicker of check boxes", () => act(() => part("extras")!.querySelectorAll("input")[1]!.click()), { extras: ["cake"] }],
     ["Slider", () => type(control("budget", 'input[type="range"]'), "45"), { budget: 45 }],
-    ["DateTimeInput date", () => type(control("when", 'input[type="date"]'), "2026-12-18"), { when: "2026-12-18" }],
+    ["DateTimeInput date", async () => { await tapOn(control("when", DATE)); await tapOn(document.querySelector('[data-value="2026-12-18"]')!); }, { when: "2026-12-18" }],
     ["NumberStepper", () => act(() => control("party", 'button[aria-label="One more"]').click()), { party: 3 }],
   ];
   for (const [name, change, written] of entries) {
@@ -381,7 +383,7 @@ describe("inputs on a UI card", () => {
     expect([...part("extras")!.querySelectorAll("input")].map((box) => box.checked)).toEqual([false, true]);
     expect(control<HTMLInputElement>("budget", 'input[type="range"]').value).toBe("45");
     expect(part("budget")!.querySelector("output")!.textContent).toBe("45");
-    expect(control<HTMLInputElement>("when", 'input[type="date"]').value).toBe("2026-12-18");
+    expect(control("when", DATE).textContent).toBe("Dec 18, 2026");
     expect(control("when", 'button[role="combobox"]').textContent).toBe(saysTime("19:30"));
     expect(control<HTMLInputElement>("party", 'input[aria-label="Party size"]').value).toBe("3");
   });
@@ -402,7 +404,7 @@ describe("inputs on a UI card", () => {
       ["High chair", true],
       ["Cake", true],
       ["Budget per person", true],
-      ["Date for When", true],
+      ["Date for When: Choose a date", true],
       ["Time for When", true],
       ["One fewer", false],
       ["Party size", true],

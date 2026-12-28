@@ -4,6 +4,7 @@ import { TextField, type TextFieldProps } from "@/components/atoms/TextField";
 import { cn } from "@/lib/cn";
 import { imeComposing } from "@/lib/ime-composing";
 import { phoneApp } from "@/lib/store-app";
+import { DateField } from "./DateField";
 import { TimeField } from "./RoutineForm";
 
 export function SavedField({ value, onSave, className, ...rest }: Omit<TextFieldProps, "value" | "onValueChange" | "size"> & { value: string; onSave: (text: string) => void }) {
@@ -41,5 +42,5 @@ export function SavedTime({ value, onSave, label }: { value: string; onSave: (ti
 }
 
 export function SavedDate({ value, onSave, label }: { value: string; onSave: (date: string) => void; label: string }) {
-  return <TextField size="row" type="date" aria-label={label} value={value} onValueChange={onSave} className="w-auto flex-none" />;
+  return <DateField size="row" label={label} value={value} onValueChange={onSave} className="w-auto flex-none" />;
 }

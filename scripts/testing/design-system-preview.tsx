@@ -7,7 +7,7 @@ import { BareField, BareTextArea } from "../../apps/web/src/components/atoms/Bar
 import { Button, ButtonLink, ButtonMark, MenuArrow, type ButtonLook } from "../../apps/web/src/components/atoms/Button";
 import { Checkbox, CheckboxMark, CheckboxRow } from "../../apps/web/src/components/atoms/Checkbox";
 import { ChoiceLabel } from "../../apps/web/src/components/atoms/ChoiceLabel";
-import { DateField } from "../../apps/web/src/components/atoms/DateField";
+import { DateField } from "../../apps/web/src/components/molecules/DateField";
 import { IconButton, IconLink, type IconButtonLook } from "../../apps/web/src/components/atoms/IconButton";
 import { CopyButton, CopyIconButton } from "../../apps/web/src/components/molecules/CopyButton";
 import { Kbd } from "../../apps/web/src/components/atoms/Kbd";
@@ -374,9 +374,9 @@ function CardFields() {
         <FieldCell caption="Choice"><Dropdown look="card" label="Table" value={room} options={ROOMS} onValueChange={setRoom} onClear={() => setRoom("")} placeholder="Choose" /></FieldCell>
         <FieldCell caption="Choice, empty"><Dropdown look="card" label="Table, empty" value="" options={ROOMS} onValueChange={nothing} placeholder="Choose" /></FieldCell>
         <FieldCell caption="Choice, wrong value"><Dropdown look="card" label="Table, missing" aria-invalid value="" options={ROOMS} onValueChange={nothing} placeholder="Choose" /></FieldCell>
-        <FieldCell caption="Date"><DateField aria-label="Date in a card" value={date} onValueChange={setDate} onClear={() => setDate("")} /></FieldCell>
-        <FieldCell caption="Date, empty"><DateField aria-label="Date, empty" value="" onValueChange={nothing} placeholder="Any day" /></FieldCell>
-        <FieldCell caption="Date, off"><DateField aria-label="Date, off" disabled value="2026-10-14" onValueChange={nothing} /></FieldCell>
+        <FieldCell caption="Date"><DateField label="Date in a card" value={date} onValueChange={setDate} onClear={() => setDate("")} /></FieldCell>
+        <FieldCell caption="Date, empty"><DateField label="Date, empty" value="" onValueChange={nothing} placeholder="Any day" /></FieldCell>
+        <FieldCell caption="Date, off"><DateField label="Date, off" disabled value="2026-10-14" onValueChange={nothing} /></FieldCell>
         <FieldCell caption="Time"><TimePicker label="Time in a card" value={time} onValueChange={setTime} onClear={() => setTime("")} /></FieldCell>
         <FieldCell caption="Time, empty"><TimePicker label="Time, empty" value="" onValueChange={nothing} /></FieldCell>
         <FieldCell caption="Time, off"><TimePicker label="Time, off" disabled value="19:30" onValueChange={nothing} /></FieldCell>

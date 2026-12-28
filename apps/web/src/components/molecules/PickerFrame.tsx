@@ -43,9 +43,9 @@ export function usePicker({ onOpen, button }: { onOpen?: () => void; button?: Re
 
 export type PickerButton = ReturnType<typeof usePicker>["button"];
 
-type PickerFrameProps = Omit<ComponentProps<typeof Popover>, "onMouseDown" | "role" | "id" | "initialFocus"> & { id: string; initialFocus: string };
+type PickerFrameProps = Omit<ComponentProps<typeof Popover>, "onMouseDown" | "role" | "id" | "initialFocus"> & { id: string; initialFocus: string; hugsItsContent?: boolean };
 
-export function PickerFrame(props: PickerFrameProps) {
+export function PickerFrame({ hugsItsContent = false, ...props }: PickerFrameProps) {
   const isDrawer = useOpensAsDrawer();
   if (!isDrawer) return <Popover {...props} />;
   const { open, onClose, label, sheet, id, onKeyDown, children, anchor: _anchor, side: _side, align: _align, initialFocus, onPointerMove: _onPointerMove, style: _style, className: _className, ...hooks } = props;
@@ -53,8 +53,8 @@ export function PickerFrame(props: PickerFrameProps) {
   return (
     <WindowPresence>
       {open && (
-        <Dialog key="picker" size="page" fills title={label} initialFocus={startsAt} onClose={() => onClose(false)}>
-          <div {...hooks} ref={sheet} id={id} onKeyDown={onKeyDown} className="flex min-h-0 flex-1 flex-col">{children}</div>
+        <Dialog key="picker" {...(!hugsItsContent && { size: "page", fills: true })} title={label} initialFocus={startsAt} onClose={() => onClose(false)}>
+          <div {...hooks} ref={sheet} id={id} onKeyDown={onKeyDown} className={hugsItsContent ? "rounded-[16px] bg-menu px-2 pb-3 pt-1" : "flex min-h-0 flex-1 flex-col"}>{children}</div>
         </Dialog>
       )}
     </WindowPresence>

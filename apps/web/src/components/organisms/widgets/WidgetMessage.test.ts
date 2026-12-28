@@ -232,8 +232,6 @@ describe("drawing a widget", () => {
     expect(at.getAttribute("role")).toBe("combobox");
     expect(at.textContent).toBe(saysTime("09:00"));
     expect(all<HTMLLabelElement>("label").find((label) => label.textContent === "At")!.htmlFor).toBe(at.id);
-    expect(field<HTMLInputElement>("starts").type).toBe("date");
-    expect(field<HTMLInputElement>("starts").min).toBe("2026-10-13");
     expect(field("stopOnRed").getAttribute("aria-checked")).toBe("true");
     expect(report.textContent).toBe("Choose a channel");
     await press(report);
@@ -275,7 +273,7 @@ describe("a settled widget", () => {
     mount(row(sample("routineForm"), { settled: { ref: "confirm", label: "Create routine", tone: "confirm", at: 2, values: sent } }));
     act(() => button(t("question.details"))!.click());
     expect(daysOn()).toEqual(["Monday", "Thursday"]);
-    expect(field<HTMLInputElement>("starts").value).toBe("2026-11-02");
+    expect(field("starts").textContent).toBe("Nov 2, 2026");
     expect(field("at").textContent).toBe(saysTime("07:15"));
     expect(field("report").textContent).toBe("This chat");
     expect(field("stopOnRed").getAttribute("aria-checked")).toBe("false");

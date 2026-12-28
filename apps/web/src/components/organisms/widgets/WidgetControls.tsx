@@ -3,11 +3,11 @@ import { Check } from "@/icons";
 import { cn } from "@/lib/cn";
 import { Button, type ButtonLook } from "@/components/atoms/Button";
 import { ChoiceLabel } from "@/components/atoms/ChoiceLabel";
-import { DateField } from "@/components/atoms/DateField";
 import { IconButton } from "@/components/atoms/IconButton";
 import { Radio, RadioGroup } from "@/components/atoms/Radio";
 import { TextArea } from "@/components/atoms/TextArea";
 import { TextField } from "@/components/atoms/TextField";
+import { DateField } from "@/components/molecules/DateField";
 import { Dropdown } from "@/components/molecules/Dropdown";
 import { TimePicker } from "@/components/molecules/TimePicker";
 import { WeekdayPicker } from "@/components/molecules/WeekdayPicker";
@@ -223,9 +223,10 @@ export function WidgetTimePicker({ node }: { node: WidgetNode }) {
 
 export function WidgetDatePicker({ node }: { node: WidgetNode }) {
   const field = useWidgetField(node);
+  const { required: _required, "aria-invalid": _wrong, ...picker } = field.picker;
   return (
     <DateField
-      {...field.control}
+      {...picker}
       wrong={field.invalid}
       value={field.text}
       min={widgetString(node, "min")}

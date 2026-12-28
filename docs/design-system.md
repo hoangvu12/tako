@@ -47,7 +47,6 @@ A new part, look or size goes on that page.
 | `IconTabList`, `IconTab` | Tabs that show only an icon, inside `Tabs`; `label` names each | | one |
 | `BareTabList`, `BareTab` | Tabs with a look of their own, inside `Tabs`: ones that close, or carry a picture | | its content |
 | `TextField`, `PasswordField` | One line | `wrong`; `start` and `end` for an icon or a key | `row` 28, `window` 32 and 48 in a phone drawer, `card` 40; `page` 44, on a whole phone page |
-| `DateField` | A date; a press anywhere on it opens the device's own calendar. With `onClear` it can be emptied again | `wrong` | `card` 40 |
 | `NumberField` | A small number with a step down and up beside it | | `card` 40 |
 | `BareField`, `BareTextArea` | Text typed in place, without a box: a name in a heading, a search inside a bar, a sentence in a card | | its place |
 | `TextArea` | Several lines; `grows` with them | `wrong` | `window`, `card` |
@@ -72,11 +71,12 @@ In `molecules/`. Each opens above everything else on the page, stays inside the 
 |---|---|
 | `Menu` | Actions behind a button. `rows` are plain data: `icon`, `note`, `end`, `checked`, `danger`, `submenu`, `heading`, `startsGroup`; `dense` for long lists. `MenuTrigger` opens it, `MenuContextTrigger` opens it on a right click or a hold |
 | `SharedMenu` | One menu for many rows of a list: the row that opens it says what it is about |
-| `Dropdown` | One of several values, with groups, notes and previews; `look`: `pill`, `field`, `card` 40 in a chat card, `bare`. `start` is an icon before the words; with `onClear` the pick can be taken back; `opensAt` says where a long list starts when nothing is picked. `focusAfterPick` names what takes the focus after a pick. Its rows are built when it opens. The phone apps draw their own list |
+| `Dropdown` | One of several values, with groups, notes and previews; `look`: `pill`, `field`, `card` 40 in a chat card, `bare`, `heading` (the month and year above a calendar). `start` is an icon before the words; with `onClear` the pick can be taken back; `opensAt` says where a long list starts when nothing is picked. `focusAfterPick` names what takes the focus after a pick. Its rows are built when it opens. The phone apps draw their own list |
 | `TimePicker` | A time of day, one every `step` minutes from `min` to `max`; it opens near now |
 | `WeekdayPicker` | Any of the seven days |
 | `Popover` | A small card at a button, with anything in it |
-| `PickerFrame`, `usePicker` | Where every picker opens: a card at its button, a drawer on a phone and in a narrow window. `usePicker` gives the button (`PickerPill` or a row) and the frame what they need |
+| `PickerFrame`, `usePicker` | Where every picker opens: a card at its button, a drawer on a phone and in a narrow window. `usePicker` gives the button (`PickerPill` or a row) and the frame what they need. `hugsItsContent` is a drawer as high as what is in it |
+| `DateField` | A date in Tako's own calendar: a card on the computer, a drawer on a phone. The month and the year above the days are lists to jump with, every month has six weeks, today is marked. With `onClear` it can be emptied again; `size` is `card` 40 or `row` 28 |
 | `Notice` | A message that stays where it is about: with a `title` and more to say a card, otherwise a line, all lines of one height. `tone`: `info`; `reached`, for a limit; `danger`, which a screen reader says at once. The last two have a red mark. `icon` or `isWorking` in place of the usual mark, up to two `actions`, `details` to copy, `onDismiss` for a cross |
 | `FoldingList`, `FoldingRow` | A list to pick from whose rows can open to rows of their own; `landsOn` is the row that takes the focus |
 | `SearchList`, `SearchListField`, `SearchListRows`, `SearchListRow` | A field that finds things of several kinds: the arrows move the mark, Enter picks the marked row. The caller finds the rows and holds the mark; `lateRows` are found ones that come in later, after which the marked row is brought back into view |

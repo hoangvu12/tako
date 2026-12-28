@@ -5,11 +5,11 @@ import type { JsonValue } from "../../../../../../packages/shared/json";
 import { uiAccessibleLabel, uiInputValue, uiString, type UiComponent, type UiScope } from "../../../../../../packages/shared/ui-card";
 import { WIDGET_LIMITS } from "../../../../../../packages/shared/widget";
 import { CheckboxRow } from "@/components/atoms/Checkbox";
-import { DateField } from "@/components/atoms/DateField";
 import { NumberField } from "@/components/atoms/NumberField";
 import { RadioGroup, RadioRow } from "@/components/atoms/Radio";
 import { Slider } from "@/components/atoms/Slider";
 import { TextArea } from "@/components/atoms/TextArea";
+import { DateField } from "@/components/molecules/DateField";
 import { Dropdown } from "@/components/molecules/Dropdown";
 import { TimePicker } from "@/components/molecules/TimePicker";
 import { CARD_FIELD_SHARE, CardCaption, CardCheckbox, CardTextField, ROOM_FOR_A_TIME } from "./CardFields";
@@ -144,7 +144,7 @@ export function UiCardInput({ component, scope, at, style }: { component: UiComp
           <div role={both ? "group" : undefined} aria-labelledby={both ? captionId : undefined} className="flex min-w-0 flex-wrap gap-2">
             {component.enableDate === true && (
               <div style={DATE_OR_TIME}>
-                <DateField id={both ? undefined : uid} aria-label={both ? t("uiCard.date", { label }) : label} value={date} min={dateIn(min)} max={dateIn(max)} disabled={disabled} onValueChange={(next) => join(next, time)} />
+                <DateField id={both ? undefined : uid} label={both ? t("uiCard.date", { label }) : label} value={date} min={dateIn(min)} max={dateIn(max)} disabled={disabled} onValueChange={(next) => join(next, time)} />
               </div>
             )}
             {component.enableTime === true && (

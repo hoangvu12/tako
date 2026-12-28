@@ -26,12 +26,14 @@ const LOOKS = {
   field: "h-8 w-full rounded-field pl-2.5 pr-2",
   card: `w-full rounded-field ${fieldSize("card")} tabular-nums bg-field aria-invalid:bg-danger-wash forced-colors:border`,
   bare: "",
+  heading: "h-8 text-body font-medium tabular-nums drawer:text-lead",
 } as const;
 const TOUCH_LOOKS: Record<keyof typeof LOOKS, string> = {
   pill: "touch:h-9 max-sm:text-lead touch:before:absolute touch:before:inset-x-0 touch:before:-inset-y-1 touch:before:content-['']",
   field: `touch:h-11 max-sm:text-base drawer:rounded-[12px] ${FIELD_IN_A_DRAWER}`,
   card: "phone-typing:text-base",
   bare: "",
+  heading: "touch:h-11",
 };
 const FILLED = "relative bg-fill hover:bg-fill-hover aria-expanded:bg-fill-hover not-forced-colors:outline-none disabled:opacity-50";
 
@@ -100,6 +102,7 @@ export function Dropdown<V extends string>({ label, value, options, onValueChang
   const list = useRef<HTMLDivElement>(null);
   const hasPicked = useRef(false);
   const chosen = options.find((option) => option.value === value);
+  const isHeading = look === "heading", isBare = isHeading || look === "bare";
   const plain = !opensAt && canPhoneDrawIt(options);
 
   const pick = (next: unknown) => {
@@ -152,7 +155,7 @@ export function Dropdown<V extends string>({ label, value, options, onValueChang
       title={title}
       className={cn(
         "group inline-flex min-w-0 cursor-pointer items-center gap-1.5 text-label text-ink transition-colors duration-100 disabled:cursor-default",
-        look !== "bare" && FILLED, LOOKS[look], look === "pill" && chosen?.preview && "pl-2", !drawnByPhone && TOUCH_LOOKS[look], className,
+        !isBare && FILLED, LOOKS[look], look === "pill" && chosen?.preview && "pl-2", !drawnByPhone && TOUCH_LOOKS[look], className,
         drawnByPhone && "h-auto min-h-6 max-w-[200px] rounded-none bg-transparent p-0 text-[17px] leading-[22px] opacity-0",
       )}
     >
@@ -182,7 +185,7 @@ export function Dropdown<V extends string>({ label, value, options, onValueChang
           {value && !disabled && <ClearField label={label} onClear={() => { onClear(); trigger.current?.focus(); }} className="end-7" />}
         </span>
       ) : field}
-      <SelectContent container={home} align="end" sideOffset={4} collisionPadding={POPUP_EDGE} data-dropdown-list="" initialFocus={opensAt && rowToOpenAt} finalFocus={focusAfterPick && (() => (hasPicked.current && focusAfterPick()) || trigger.current)} onKeyDown={keepEscapeInside}
+      <SelectContent container={home} align={isHeading ? "start" : "end"} sideOffset={4} collisionPadding={POPUP_EDGE} data-dropdown-list="" initialFocus={(isHeading || opensAt) && rowToOpenAt} finalFocus={focusAfterPick && (() => (hasPicked.current && focusAfterPick()) || trigger.current)} onKeyDown={keepEscapeInside}
         className={cn("tako-popup flex w-max min-w-[max(200px,var(--anchor-width))] max-w-[min(320px,calc(100vw-16px))] flex-col max-h-[min(360px,var(--available-height))]", look === "card" && "tabular-nums", listClassName)}>
         <SelectList ref={list} className={LIST}>{isDrawn ? drawRows() : null}</SelectList>
       </SelectContent>
