@@ -27,8 +27,11 @@ function summarize(events: Event[]) {
   return { frames: samples.length, p95: values[Math.ceil(values.length * .95)-1], worst: values.at(-1), dropped: samples.reduce((n,s) => n + Math.max(0, Math.round(s.interval / (1000/60))-1),0), samples };
 }
 
-export async function interactions(page: Page, seed: { bigBotId: string; otherBotId: string; bigLastMessageId: string }, stream: () => Promise<void>) {
-  const results: Record<string, unknown> = {};
+export interface Counters { rows: number; nodes: number; commits: number; components: number; renders: Record<string, number>; forNothing: Record<string, number>; why: Record<string, Record<string, number>>; mounts: Record<string, number>; self: Record<string, number>; react: number; probe: number }
+export type Measured = Counters & ReturnType<typeof summarize>;
+
+export function recorder(page: Page) {
+  const results: Record<string, Measured> = {};
   const click = (selector: string) => page.evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
   const expect = async (condition: string) => {
     if (!await page.waitFor(condition, 3000)) throw new Error(`${condition}: ${await page.evaluate(`JSON.stringify([...document.querySelectorAll('button,[role=menuitem]')].map(e=>e.ariaLabel||e.textContent.slice(0,30)).slice(-45))`)}`);
@@ -43,7 +46,7 @@ export async function interactions(page: Page, seed: { bigBotId: string; otherBo
     await page.evaluate(`new Promise(resolve => { const b=window.__bench; b.reset(); b.recording=true; function tick(){ performance.mark('bench-frame'); if(b.recording) requestAnimationFrame(tick); resolve(true) } requestAnimationFrame(tick) })`);
     await action();
     if (tail) await sleep(tail);
-    const counters = await page.evaluate<object>(`new Promise(resolve => requestAnimationFrame(() => { const b=window.__bench; b.recording=false; resolve({rows:document.querySelectorAll('[data-mid]').length, nodes:document.querySelectorAll('[role=log] *').length, commits:b.commits, components:b.renderedTotal, renders:b.renders, mounts:b.mounts, self:b.selfMs, probe:b.probeMs}) }))`);
+    const counters = await page.evaluate<Counters>(`new Promise(resolve => requestAnimationFrame(() => { const b=window.__bench; b.recording=false; resolve({rows:document.querySelectorAll('[data-mid]').length, nodes:document.querySelectorAll('[role=log] *').length, commits:b.commits, components:b.renderedTotal, renders:b.renders, mounts:b.mounts, forNothing:b.forNothing, why:b.why, self:b.selfMs, react:b.commitMs, probe:b.probeMs}) }))`);
     await page.send("Tracing.end");
     await complete;
     off(); stop();
@@ -51,6 +54,11 @@ export async function interactions(page: Page, seed: { bigBotId: string; otherBo
     console.error(name, summary);
     results[name] = { ...summary, ...counters, samples };
   }
+  return { results, click, expect, measure };
+}
+
+export async function interactions(page: Page, seed: { bigBotId: string; otherBotId: string; bigLastMessageId: string }, stream: () => Promise<void>) {
+  const { results, click, expect, measure } = recorder(page);
   const long = `document.querySelector('[data-mid="${seed.bigLastMessageId}"]')`;
   await click(`[data-sidebar-bot-row="${seed.bigBotId}"]`);
   await expect(long);

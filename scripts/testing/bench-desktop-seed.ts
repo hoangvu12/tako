@@ -86,6 +86,7 @@ process.stdout.write(`${JSON.stringify({
   otherBotId: created[0]!.id,
   otherThreadId: created[0]!.threadId,
   otherSideThreadId,
+  quietBotIds: created.slice(1, 5).map((bot) => bot.id),
   bots: store.bots.length,
   threads: store.bots.reduce((sum, bot) => sum + (bot.tasks?.length ?? 0), 0),
   unread: store.bots.filter((bot) => bot.tasks?.some((task) => task.unread)).length,
