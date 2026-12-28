@@ -4,11 +4,13 @@ import { cn } from "@/lib/cn";
 import { phoneAppPrompted } from "@/lib/feature-flags";
 import { DEFAULT_BOT_NAME, introAsks, introAsksOffered, introChips, introStaged, stageIntro, type IntroAsk } from "@/lib/default-bot";
 import { activeLocale, t } from "@/lib/i18n";
-import { detectSetupWithin, localSetupImport, setupImportApi } from "@/lib/setup-import";
+import { localSetupImport } from "@/lib/setup-import";
+import { useSetupFound } from "@/state/server-data/setup-import";
 import { useStore, type Bot, type InstanceInfo, type Message } from "@/state/store";
 import type { LocaleKey } from "@/locales";
 import { freeFallback } from "../../../../packages/shared/ai-ranking";
 import { greetingName } from "../../../../packages/shared/greeting-name";
+import { detectionCount } from "../../../../packages/shared/setup-import";
 import { followupText, type HelperFollowupFacts } from "../../../../packages/shared/helper-followup";
 import { joinedCorners, SIMPLE_BOT_BUBBLE, SIMPLE_BUBBLE_MAX } from "./chat-bubble";
 import { engineReady } from "./EngineLibrary";
@@ -70,22 +72,17 @@ interface Look {
 
 function useLookAround(deep: boolean): Look {
   const { accounts, known, state } = useConnectedApps();
-  const [imported, setImported] = useState<{ found: boolean } | null>(null);
-  const [waited, setWaited] = useState(false);
+  const [isLate, setIsLate] = useState(false);
+  const looksForSetup = deep && localSetupImport();
+  const { value: setup, failed } = useSetupFound(looksForSetup);
   useEffect(() => {
-    let active = true;
-    const look = deep && localSetupImport() ? detectSetupWithin(setupImportApi) : null;
-    const timer = setTimeout(() => setWaited(true), LOOK_MS);
-    void Promise.resolve(look?.found ?? null).then((detection) => { if (active) setImported({ found: Boolean(detection) }); });
-    return () => {
-      active = false;
-      clearTimeout(timer);
-      look?.cancel();
-    };
+    const timer = setTimeout(() => setIsLate(true), LOOK_MS);
+    return () => clearTimeout(timer);
   }, [deep]);
+  const isSetupKnown = !looksForSetup || setup !== null || failed;
   return {
-    slugs: known ? connectedAppIds(accounts) : undefined, importFound: imported?.found,
-    settled: waited || (imported !== null && state !== "unread"),
+    slugs: known ? connectedAppIds(accounts) : undefined, importFound: detectionCount(setup) > 0,
+    settled: isLate || (state !== "unread" && isSetupKnown),
   };
 }
 

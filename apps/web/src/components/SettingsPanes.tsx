@@ -61,7 +61,8 @@ import { WorkspaceBackupSettings } from "./WorkspaceBackupSettings";
 import { KeysPage } from "./keys/KeysPage";
 import { ModelDirectory } from "./models/ModelDirectory";
 import { OwnServerPage } from "./models/OwnServerPage";
-import { reportsUsage, useEngineLimits } from "@/lib/limit-resets";
+import { reportsUsage } from "@/lib/limit-resets";
+import { useEngineLimits } from "@/state/server-data/usage-limits";
 import {
   BotOrderRow, CompactIdleChatsRow, ExperimentalFeaturesRow, NeedsYouTopRow, FollowUpRow, LanguageRow, QuickUpdatesRow, SendKeyRow, TalkingStyleRow,
 } from "./AppSettingsRows";

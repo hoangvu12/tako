@@ -24,7 +24,7 @@ const TOOL_SERVERS: Read<ToolServers> = {
 };
 const pathOf = (name: string) => `${SERVERS}/${encodeURIComponent(name)}`;
 
-export const useToolServers = (): Shown<ToolServers> => useRead(TOOL_SERVERS);
+export const useToolServers = (isWanted = true): Shown<ToolServers> => useRead(isWanted ? TOOL_SERVERS : null);
 
 export interface ToolServerSaves {
   add(server: { name: string; [field: string]: unknown }): Promise<McpServerListing[]>;

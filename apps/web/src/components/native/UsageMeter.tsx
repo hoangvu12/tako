@@ -3,8 +3,9 @@ import { useState } from "react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { upperFirst } from "@/lib/lower-first";
-import { reportsUsage, rowShare, usageRows, useEngineLimits, windowLabel, type EngineLimit } from "@/lib/limit-resets";
+import { reportsUsage, rowShare, usageRows, windowLabel, type EngineLimit } from "@/lib/limit-resets";
 import { shownShare, useUsageDisplay } from "@/lib/usage-display";
+import { useEngineLimits } from "@/state/server-data/usage-limits";
 import { NEAR_LIMIT_PERCENT } from "../../../../../packages/shared/limit-reset";
 import { Icon } from "../Icon";
 

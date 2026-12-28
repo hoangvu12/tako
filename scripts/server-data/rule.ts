@@ -47,13 +47,16 @@ export const REVIEWED: Readonly<Record<string, readonly string[]>> = {
     "apps/web/src/pair/PairPage.tsx",
     "apps/web/src/lib/desktop-presence.ts",
   ],
-  "never remembered: sign-in progress, a key to seal with, or the right to control a computer": [
+  "never remembered: sign-in progress or the right to control a computer": [
     "apps/web/src/components/ClaudeSignIn.tsx",
     "apps/web/src/components/DeviceSignIn.tsx",
     "apps/web/src/components/SignInTakeover.tsx",
     "apps/web/src/components/SignInScreen.tsx",
     "apps/web/src/lib/app-sign-in.ts",
     "apps/web/src/components/computer-takeover.ts",
+  ],
+  "a key to seal with, kept until the server offers a newer one or the page goes to another server": [
+    "apps/web/src/lib/sealed-send.ts",
   ],
   "a stream, a call, an upload or a file's bytes": [
     "apps/web/src/components/AttachmentPreview.tsx",

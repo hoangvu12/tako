@@ -27,6 +27,8 @@ vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => null }));
 const { setLocale } = await import("@/lib/i18n");
 const limits = await import("@/lib/limit-resets");
 const { setUsageDisplay } = await import("@/lib/usage-display");
+const { forgetAnswers } = await import("@/state/server-data/kept-answers");
+const { publishLiveFrame } = await import("@/lib/live-events");
 const { automationSentence, isDone, statusLine } = await import("@/lib/automations");
 const { UsageAlert, UsageBars } = await import("./EngineUsage");
 
@@ -38,17 +40,18 @@ const HOUR = 3_600_000;
 const claude = (used: number, blocked = false): EngineLimit => ({ engine: "claude", name: "Claude", driver: "claude", window: "5-hour", usedPercent: used, resetsAt: RESET, blocked });
 const bot = { id: "scout", name: "Scout", hidden: false, threadId: "t-main", modelSelection: { instanceId: "claude", model: "claude-sonnet-5" }, tasks: [] } as unknown as Bot;
 let root: Root | null = null;
-function mount(element: ReturnType<typeof createElement>) {
+async function mount(element: ReturnType<typeof createElement>) {
   const container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
   flushSync(() => root!.render(element));
+  await wait(20);
   return container;
 }
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 const serve = (engines: EngineLimit[]) => {
   fixture.api.mockImplementation(async () => ({ checkedAt: NOW, engines }));
-  limits.rememberLimits({ checkedAt: NOW, engines });
+  forgetAnswers();
 };
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const hover = (target: Element, pointerType: string) => flushSync(() => target.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType })));
@@ -67,7 +70,7 @@ beforeEach(() => {
   fixture.api.mockReset();
   fixture.api.mockImplementation(async () => ({ checkedAt: NOW, engines: [claude(92)] }));
   fixture.state = { bots: [bot], routines: [], instances: [] as InstanceInfo[], config: {} };
-  limits.rememberLimits({ checkedAt: NOW, engines: [claude(92)] });
+  forgetAnswers();
 });
 afterEach(() => {
   setUsageDisplay("used");
@@ -111,12 +114,12 @@ describe("the bars", () => {
       .toEqual(["fine", "near", "out"]);
   });
 
-  it("show nothing for an engine that reports no usage", () => {
+  it("show nothing for an engine that reports no usage", async () => {
     expect(limits.reportsUsage({ ...claude(0), usedPercent: null })).toBe(false);
     expect(limits.reportsUsage({ ...claude(0), usedPercent: null, blocked: true })).toBe(true);
     serve([{ ...claude(0), engine: "codex", name: "Codex", usedPercent: null, window: null, resetsAt: null }]);
-    expect(mount(createElement(UsageBars, { engine: "codex" })).innerHTML).toBe("");
-    expect(mount(createElement(UsageBars, { engine: "openai" })).innerHTML).toBe("");
+    expect((await mount(createElement(UsageBars, { engine: "codex" }))).innerHTML).toBe("");
+    expect((await mount(createElement(UsageBars, { engine: "openai" }))).innerHTML).toBe("");
   });
 
   it("list each window, or the deciding one alone from a server that sends no list", () => {
@@ -135,9 +138,9 @@ describe("the bars", () => {
     expect(limits.usageRows({ ...claude(100, true), window: null, windows: [] })).toEqual([{ window: "other", left: 0, resetsAt: RESET, tone: "out" }]);
   });
 
-  it("say the deciding window's use and reset to a screen reader, and draw a struck-through empty set at the limit", () => {
+  it("say the deciding window's use and reset to a screen reader, and draw a struck-through empty set at the limit", async () => {
     serve([windows(38, 10)]);
-    const fine = mount(createElement(UsageBars, { engine: "claude" }));
+    const fine = await mount(createElement(UsageBars, { engine: "claude" }));
     expect(fine.querySelector("[data-usage-bars]")?.getAttribute("data-usage-bars")).toBe("fine");
     expect(fine.querySelector("[data-usage-glyph]")?.getAttribute("data-usage-glyph")).toBe("3");
     expect(fine.querySelector("[data-usage-warn]")).toBeNull();
@@ -145,7 +148,7 @@ describe("the bars", () => {
     expect(fine.querySelector("svg path")).toBeNull();
     root!.unmount();
     serve([claude(100, true)]);
-    const out = mount(createElement(UsageBars, { engine: "claude" }));
+    const out = await mount(createElement(UsageBars, { engine: "claude" }));
     expect(out.querySelector("[data-usage-glyph]")?.getAttribute("data-usage-glyph")).toBe("0");
     expect(out.querySelector("[data-usage-warn]")).not.toBeNull();
     expect(out.querySelector("svg path")).not.toBeNull();
@@ -155,7 +158,7 @@ describe("the bars", () => {
   it("open every window in a card on a mouse hover, never on a touch, and keep the card's clicks from the model button", async () => {
     serve([windows(38, 80)]);
     const opened = vi.fn();
-    const container = mount(createElement("button", { type: "button", onClick: opened }, createElement(UsageBars, { engine: "claude" })));
+    const container = await mount(createElement("button", { type: "button", onClick: opened }, createElement(UsageBars, { engine: "claude" })));
     const spot = container.querySelector("[data-usage-bars]")!;
     hover(spot, "touch");
     await wait(HOVER_MS);
@@ -177,7 +180,9 @@ describe("the bars", () => {
     await wait(HOVER_MS);
     expect(document.querySelector("[data-usage-card]")).toBeNull();
 
-    flushSync(() => serve([windows(100, 80, { blocked: true })]));
+    fixture.api.mockImplementation(async () => ({ checkedAt: NOW, engines: [windows(100, 80, { blocked: true })] }));
+    publishLiveFrame({ kind: "lists.stale" });
+    await wait(100);
     hover(spot, "mouse");
     await wait(HOVER_MS);
     const blocked = document.querySelector<HTMLElement>("[data-usage-card]")!;
@@ -186,25 +191,25 @@ describe("the bars", () => {
     fixture.api.mockClear();
     flushSync(() => blocked.querySelector<HTMLButtonElement>("[data-usage-check]")!.click());
     await settle();
-    expect(fixture.api).toHaveBeenCalledWith("/api/limit-resets?refresh=1");
+    expect(fixture.api).toHaveBeenCalledWith("/api/limit-resets?refresh=1", { method: "GET" });
     expect(opened).not.toHaveBeenCalled();
   });
 
-  it("read limits on their own as a background poll, so a sleeping Cloud home stays asleep", async () => {
+  it("ask for later limits as a background poll, so a sleeping Cloud home stays asleep", async () => {
+    await mount(createElement(UsageBars, { engine: "claude" }));
     fixture.api.mockClear();
-    mount(createElement(UsageBars, { engine: "claude" }));
-    await settle();
-    expect(fixture.api).toHaveBeenCalledWith("/api/limit-resets", { background: true });
-    expect(fixture.api).not.toHaveBeenCalledWith("/api/limit-resets");
+    publishLiveFrame({ kind: "lists.stale" });
+    await wait(100);
+    expect(fixture.api).toHaveBeenCalledExactlyOnceWith("/api/limit-resets", expect.objectContaining({ background: true }));
   });
 
-  it("stand alone in a phone's header only while near or at the limit, and open the bot's model there", () => {
-    const alert = mount(createElement(UsageAlert, { engine: "claude" })).querySelector<HTMLButtonElement>("[data-usage-alert]")!;
+  it("stand alone in a phone's header only while near or at the limit, and open the bot's model there", async () => {
+    const alert = (await mount(createElement(UsageAlert, { engine: "claude" }))).querySelector<HTMLButtonElement>("[data-usage-alert]")!;
     expect(alert.getAttribute("aria-label")).toBe("Claude: 92% used, resets 3:40 PM");
     flushSync(() => alert.click());
     expect(fixture.dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "toggleSettings", open: true, section: "model" }));
     root!.unmount();
     serve([claude(60)]);
-    expect(mount(createElement(UsageAlert, { engine: "claude" })).innerHTML).toBe("");
+    expect((await mount(createElement(UsageAlert, { engine: "claude" }))).innerHTML).toBe("");
   });
 });

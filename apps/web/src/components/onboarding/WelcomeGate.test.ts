@@ -39,10 +39,6 @@ function render(component: () => ReactNode) {
   return { html, tree: tree as Node | null };
 }
 const gate = (viewer: WelcomeViewer | null) => render(() => WelcomeGate({ viewer }));
-const flush = async () => {
-  for (let i = 0; i < 20; i++) await Promise.resolve();
-};
-
 function storage() {
   const values = new Map<string, string>();
   return {
@@ -186,6 +182,8 @@ describe("who gets the welcome flow", () => {
 });
 
 describe("useWelcomeViewer", () => {
+  const asked = vi.fn<typeof fetch>();
+  beforeEach(() => { asked.mockReset(); vi.stubGlobal("fetch", asked); });
   const viewer = () => {
     let value: WelcomeViewer | null = null;
     render(() => {
@@ -199,24 +197,24 @@ describe("useWelcomeViewer", () => {
     vi.stubGlobal("window", LOCAL_PAGE);
     expect(viewer()).toEqual(LOCAL_VIEWER);
     for (const effect of fixture.effects) effect();
-    expect(store.api).not.toHaveBeenCalled();
+    expect(asked).not.toHaveBeenCalled();
   });
 
   it("asks the server from a remote page the desktop app opened, whose bridge is reduced", async () => {
     vi.stubGlobal("window", REMOTE_PAGE);
-    store.api.mockResolvedValueOnce({ kind: "session", scopes: ["client"] });
+    asked.mockResolvedValueOnce(Response.json({ kind: "session", id: "s1", scopes: ["client"] }));
     expect(viewer()).toBeNull();
     for (const effect of fixture.effects) effect();
-    await flush();
-    expect(store.api).toHaveBeenCalledExactlyOnceWith("/api/auth/session", { timeoutMs: 10_000 });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(asked).toHaveBeenCalledOnce();
     expect(viewer()).toEqual({ canSave: false });
   });
 
   it("keeps today's behaviour when the answer does not come", async () => {
-    store.api.mockRejectedValueOnce(new Error("offline"));
+    asked.mockRejectedValueOnce(new Error("offline"));
     viewer();
     for (const effect of fixture.effects) effect();
-    await flush();
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(viewer()).toEqual(LOCAL_VIEWER);
   });
 });

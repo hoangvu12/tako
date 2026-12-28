@@ -4,11 +4,9 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const f = vi.hoisted(() => ({ config: { onboarding: { completedAt: "2026-11-01", version: 1, hintsSeen: [] as string[] } } }));
-vi.mock("@/state/store", () => ({ useStore: () => ({ state: { config: f.config }, dispatch: vi.fn() }), api: vi.fn() }));
+vi.mock("@/state/store", () => ({ useStore: () => ({ state: { config: f.config }, dispatch: vi.fn() }), api: async () => ({}) }));
 vi.mock("./setup-import", () => ({
-  setupImportApi: {},
   localSetupImport: () => true,
-  detectSetupWithin: () => ({ found: Promise.resolve({}), cancel: () => {} }),
 }));
 vi.mock("./first-run-import", () => ({
   localFinds: () => [],
@@ -17,6 +15,7 @@ vi.mock("./first-run-import", () => ({
 
 const { useBringNotice } = await import("./bring-notice");
 const { forgetPlaceSwitch } = await import("./place-switch");
+const { forgetAnswers } = await import("@/state/server-data/kept-answers");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -37,10 +36,10 @@ const desktop = (arrived: boolean) => {
 async function mount() {
   root = createRoot(document.createElement("div"));
   await act(async () => { root!.render(createElement(Probe)); });
-  await act(async () => { await Promise.resolve(); });
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
 }
 
-beforeEach(() => { forgetPlaceSwitch(); seen = null; sessionStorage.clear(); });
+beforeEach(() => { forgetPlaceSwitch(); forgetAnswers(); seen = null; sessionStorage.clear(); });
 afterEach(async () => { await act(async () => root?.unmount()); root = null; });
 
 describe("the bring card waits for a calm moment", () => {

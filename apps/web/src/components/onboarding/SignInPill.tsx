@@ -2,12 +2,12 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Check, Copy, ExternalLink, LoaderCircle, X } from "../../icons";
 import { openSignInPage } from "@/lib/app-links";
 import { useCopyFeedback } from "@/lib/copy-text";
-import { engineListPath } from "@/lib/engine-list-path";
 import { t } from "@/lib/i18n";
 import { installFailedText } from "@/lib/install-failure";
-import { useDeviceApi, useOtherDevice } from "@/lib/other-device";
+import { useOtherDevice } from "@/lib/other-device";
 import { trail } from "@/lib/trail";
-import { useStore, type InstanceInfo } from "@/state/store";
+import { useSignInRequests } from "@/state/server-data/ai-apps";
+import { useStore } from "@/state/store";
 import { StageSwap } from "./ConnectMotion";
 import { ConnectFlow, measured, type ConnectInstance, type ConnectState, type ConnectTarget, type InstallProgress } from "./connect-flow";
 
@@ -29,22 +29,22 @@ export function siteName(driverKind: string): string {
 
 export function useConnectFlow() {
   const { dispatch, refreshModels } = useStore();
-  const request = useDeviceApi();
+  const { ask, listAgain } = useSignInRequests();
   const elsewhere = useOtherDevice() !== null;
   const flow = useMemo(() => new ConnectFlow({
-    api: async (path, init) => {
-      const answer = await request(path, init);
+    api: async <Reply,>(path: string, init?: Parameters<typeof ask>[1]) => {
+      const answer = await ask<Reply & { sameMachine?: boolean }>(path, init);
       return elsewhere && answer?.sameMachine ? { ...answer, sameMachine: false } : answer;
     },
     refresh: async (onlyEngine) => {
-      const { instances } = await request<{ instances: InstanceInfo[] }>(engineListPath({ onlyEngine }), { timeoutMs: 120_000 });
-      if (Array.isArray(instances)) dispatch({ type: "instances", instances });
-      return (instances ?? []) as unknown as ConnectInstance[];
+      const instances = await listAgain(onlyEngine);
+      dispatch({ type: "instances", instances });
+      return instances as unknown as ConnectInstance[];
     },
     open: openSignInPage,
     ...(window.takoDesktop?.authRelay ? { relay: window.takoDesktop.authRelay } : {}),
     trail: (ev, fields) => trail(ev, fields),
-  }), [dispatch, request, elsewhere]);
+  }), [dispatch, ask, listAgain, elsewhere]);
   const [state, setState] = useState<ConnectState>(flow.state);
   const models = useRef(refreshModels);
   models.current = refreshModels;

@@ -52,7 +52,6 @@ import { usePlatform } from "./platform";
 import { usePhoneCallHold } from "./call/use-phone-call-hold";
 import type { MobileSheet } from "./sheets";
 import { PanelDetailsTab } from "@/components/bot-panel/PanelShell";
-import { loadLimits } from "@/lib/limit-resets";
 
 const SHEET_WARM_MS = 600;
 const GONE_MS = 20_000;
@@ -314,7 +313,7 @@ function Shell() {
   // landed, so the tap only has to draw it
   useEffect(() => {
     if (!chatId) return;
-    const warm = setTimeout(() => { void PanelDetailsTab.preload().catch(() => {}); void loadLimits(); }, SHEET_WARM_MS);
+    const warm = setTimeout(() => { void PanelDetailsTab.preload().catch(() => {}); }, SHEET_WARM_MS);
     return () => clearTimeout(warm);
   }, [chatId]);
 

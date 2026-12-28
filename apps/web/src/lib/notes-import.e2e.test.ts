@@ -27,9 +27,10 @@ vi.mock("@/state/store", async (original) => {
 vi.mock("@/lib/copy-text", () => ({ copyText: async () => "copied" }));
 
 import { copyNotesPrompt, importNotes, notesOutcomeLine, takeNotesFromDownloads, type NotesContext } from "@/lib/assistant-notes";
-import { lookForOtherBots, planBotMove } from "@/lib/bot-move";
+import { planBotMove } from "@/lib/bot-move";
 import { bringChosen, bringRunNow, localFinds } from "@/lib/first-run-import";
 import { setLocale } from "@/lib/i18n";
+import { readBotLook } from "../../../../packages/shared/bot-move";
 import type { LibraryView } from "@/lib/memory-library";
 
 const EXPORTS = join(import.meta.dirname, "..", "..", "..", "server", "testing", "notes-exports");
@@ -190,7 +191,7 @@ describe("bringing in what other AIs and agent apps hold, on a real server", () 
     const { plantHermes, plantOpenClawList } = await planters();
     plantOpenClawList(fixture.info.dataDir);
     plantHermes(fixture.info.dataDir);
-    const look = await lookForOtherBots(10_000, { downloads: false });
+    const look = { bots: readBotLook(await get<unknown>("/api/setup-import/bots")), grok: { files: [], bots: [] } };
     expect(look.bots.apps.map((app) => app.app).sort()).toEqual(["Hermes Agent", "OpenClaw"]);
     const plan = planBotMove(look, { bots: await bots() as never, servers: new Set(), timeZone: "Europe/Lisbon" });
     const finds = localFinds(plan, null);

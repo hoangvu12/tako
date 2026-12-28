@@ -3,7 +3,7 @@ import { api, useStore } from "@/state/store";
 import { cornerPopupWaits, firstChatQuiet } from "@/lib/corner-popup";
 import { BRING_NOTICE, dismissNotice, GROK_MOVE_NOTICE, launchNotice, markLaunchNotice, nextNotice, type NoticeId, noticeSeen, ROUTINE_SLEEP_NOTICE, WHATS_NEW_NOTICE } from "@/lib/notices";
 import { routineSleep, useRoutineWake } from "@/lib/routine-sleep";
-import { useAllowanceNotice } from "@/lib/allowance-notice";
+import { useAllowanceNotice } from "@/state/server-data/usage-allowance";
 import { useUpdateDigest } from "@/lib/update-digest";
 import { useServerBehindHint } from "@/lib/server-behind";
 import { useBringNotice } from "@/lib/bring-notice";

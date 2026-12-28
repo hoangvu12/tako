@@ -1,3 +1,7 @@
+import { useMemo } from "react";
+
+import { apiOf } from "@/lib/device-api";
+import { engineListPath } from "@/lib/engine-list-path";
 import { t } from "@/lib/i18n";
 import { snapshotArrays } from "../api";
 import { useStore, type InstanceInfo } from "../store";
@@ -126,4 +130,21 @@ export function useModelServerActions() {
     refreshModels: (instanceId: string) => sendTo<AiList>(device, { path: `${pathOf(instanceId)}/refresh-models`, method: "POST" }),
     setReplyWait: (instanceId: string, replyWaitMinutes: number | null) => sendTo<AiList>(device, { path: pathOf(instanceId), method: "PATCH", body: { replyWaitMinutes } }),
   };
+}
+
+const EVERY_AI_STARTS_ONCE_WITHIN_MS = 120_000;
+
+export interface SignInRequests {
+  ask<Reply>(path: string, init?: { method?: string; body?: string; signal?: AbortSignal }): Promise<Reply>;
+  listAgain(onlyEngine?: string): Promise<InstanceInfo[]>;
+}
+
+export function useSignInRequests(): SignInRequests {
+  const device = useAskedDevice();
+  return useMemo(() => ({
+    ask: (path, init) => apiOf(device)(path, init),
+    listAgain: async (onlyEngine) => snapshotArrays(
+      await apiOf(device)<AiList>(engineListPath({ onlyEngine }), { timeoutMs: EVERY_AI_STARTS_ONCE_WITHIN_MS }), "instances",
+    ).instances,
+  }), [device]);
 }

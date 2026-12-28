@@ -1,14 +1,13 @@
 import { useSyncExternalStore } from "react";
 import { activeLocale, t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
-import { api, type Action, type ConfigStatus } from "@/state/store";
+import { bringSetupIn } from "@/state/server-data/setup-import";
+import type { Action } from "@/state/store";
 import type { ActivitySource, InstructionsSource, MemoryTopics, SetupDetection } from "../../../../packages/shared/setup-import";
 import { factsBrought, movable, planCounts, runBotMove, type AppMove, type BotMovePlan } from "./bot-move";
 import { GROK_FROM } from "../../../../packages/shared/grok-import";
 import { aboutMeSaver } from "./assistant-notes";
 import { postImportNote } from "./import-note";
-import { BRING_NOTICE, dismissNotice } from "./notices";
-import { setupImportApi, type SetupImportClient } from "./setup-import";
 
 export interface LocalFind {
   id: `bots:${string}` | `setup:${InstructionsSource}`;
@@ -138,24 +137,15 @@ export const bringRunNow = (): BringRun => run;
 export function resetBringRunForTests() { run = { kind: "idle" }; }
 export function forgetBringRun() { if (run.kind === "done") set({ kind: "idle" }); }
 
-async function markBrought(dispatch: (action: Action) => void): Promise<void> {
-  try {
-    const current = await api<ConfigStatus>("/api/config");
-    const patch = dismissNotice(current?.onboarding, BRING_NOTICE);
-    if (!patch) return;
-    dispatch({ type: "configStatus", config: await api<ConfigStatus>("/api/config", { method: "PUT", body: JSON.stringify(patch) }) });
-  } catch {}
-}
-
 export async function bringChosen(finds: readonly LocalFind[], context: {
-  dispatch: (action: Action) => void; firstBotId: string | null; client?: SetupImportClient;
+  dispatch: (action: Action) => void; firstBotId: string | null; apply?: typeof bringSetupIn; onBrought?: () => void;
   aboutMe?: string; team?: boolean;
 }): Promise<void> {
   if (run.kind === "working" || !finds.length) return;
   const before = broughtIds(run);
   const ids = finds.map((find) => find.id);
   set({ kind: "working", ids, brought: [...before] });
-  const client = context.client ?? setupImportApi;
+  const apply = context.apply ?? bringSetupIn;
   const sources = finds.flatMap((find) => (find.source ? [find.source] : []));
   const apps = finds.flatMap((find) => (find.bots ? [find.bots] : []));
   let skills = 0, notes = 0, bots = 0, failed = false;
@@ -164,7 +154,7 @@ export async function bringChosen(finds: readonly LocalFind[], context: {
   const kept: string[] = [];
   if (sources.length) {
     try {
-      const result = await client.apply({ sources, memory: true, memoryBot: context.firstBotId ?? undefined });
+      const result = await apply({ sources, memory: true, memoryBot: context.firstBotId ?? undefined });
       notes = result.memory?.added ?? 0;
       if (notes) kept.push(...(result.memory?.sources ?? []).map((source) => t(`onboarding.import.source.${source}` as LocaleKey)));
       failed ||= Boolean(result.memory?.failed);
@@ -203,7 +193,7 @@ export async function bringChosen(finds: readonly LocalFind[], context: {
     : also.length ? [t("bring.done", { list: list(also) })] : failed ? [] : [t("bring.allHere")];
   const line = [...said, failed ? t("bring.failed") : ""].filter(Boolean).join(" ");
   set({ kind: "done", line, failed, brought: failed ? [...before] : [...new Set([...before, ...ids])], known });
-  if (known || bots || skills || routines) void markBrought(context.dispatch);
+  if (known || bots || skills || routines) context.onBrought?.();
   if (context.firstBotId && (bots || skills || notes)) {
     const from = [...new Set(finds.filter((find) => find.bots || find.source).map((find) => find.app))];
     void postImportNote(context.firstBotId, { from, bots: botNames, facts, memories: memories + notes, skills, routines, instructions: kept, reconnect, failed });

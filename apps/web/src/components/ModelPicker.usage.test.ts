@@ -40,21 +40,24 @@ const usage = (used: number, blocked = false): EngineLimit => ({
 });
 
 const { ModelPicker } = await import("./ModelPicker");
-const limits = await import("@/lib/limit-resets");
+const { forgetAnswers } = await import("@/state/server-data/kept-answers");
 
 let root: Root;
 let host: HTMLDivElement;
-const render = () => flushSync(() => root.render(createElement(ModelPicker, { bot: scout, threadId: scout.threadId })));
+const render = async () => {
+  flushSync(() => root.render(createElement(ModelPicker, { bot: scout, threadId: scout.threadId })));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+};
 const chip = () => host.querySelector<HTMLButtonElement>('[data-tour="model"]')!;
-const remember = (engines: EngineLimit[]) => flushSync(() => {
+const serve = (engines: EngineLimit[]) => {
   fixture.api.mockImplementation(async () => ({ checkedAt: NOW, engines }));
-  limits.rememberLimits({ checkedAt: NOW, engines });
-});
+  forgetAnswers();
+};
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
-  remember([usage(38)]);
+  serve([usage(38)]);
   document.documentElement.dataset.reducedMotion = "true";
   vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
   host = document.createElement("div");
@@ -68,8 +71,8 @@ afterEach(() => {
 });
 
 describe("the model button's usage bars", () => {
-  it("sit just after the model name and before the chevron, and name the usage for a screen reader", () => {
-    render();
+  it("sit just after the model name and before the chevron, and name the usage for a screen reader", async () => {
+    await render();
     const parts = [...chip().querySelectorAll("[data-usage-bars], svg.gi-chevron-down")];
     expect(parts.map((part) => part.hasAttribute("data-usage-bars") ? "bars" : "chevron")).toEqual(["bars", "chevron"]);
     expect(chip().textContent).toContain("Claude Sonnet 5");
@@ -78,9 +81,9 @@ describe("the model button's usage bars", () => {
     expect(chip().textContent!.indexOf(`Claude: 38% used, resets ${resets}`)).toBeGreaterThan(chip().textContent!.indexOf("Claude Sonnet 5"));
   });
 
-  it("draw nothing for an engine that reports no usage", () => {
-    remember([{ ...usage(0), usedPercent: null, window: null, resetsAt: null, windows: [] }]);
-    render();
+  it("draw nothing for an engine that reports no usage", async () => {
+    serve([{ ...usage(0), usedPercent: null, window: null, resetsAt: null, windows: [] }]);
+    await render();
     expect(chip().querySelector("[data-usage-bars]")).toBeNull();
     expect(chip().textContent).toBe("Claude Sonnet 5");
   });

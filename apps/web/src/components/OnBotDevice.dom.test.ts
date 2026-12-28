@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { setLocale } from "@/lib/i18n";
 import { publishLiveFrame } from "@/lib/live-events";
-import { useEngineLimits } from "@/lib/limit-resets";
 import { forgetAnswers } from "@/state/server-data/kept-answers";
+import { useEngineLimits } from "@/state/server-data/usage-limits";
 import { BotEditorStore, initialState, StoreProvider, useStore, type Action, type AppState, type Bot, type InstanceInfo } from "@/state/store";
 import { ConnectAppsHost } from "./connect-apps/ConnectAppsHost";
 import { closeConnectApps } from "./connect-apps/open";

@@ -1,13 +1,12 @@
-import { useEffect, useState } from "react";
+import { useMemo } from "react";
+import { useSetupFound } from "@/state/server-data/setup-import";
 import { useStore } from "@/state/store";
 import type { SetupDetection } from "../../../../packages/shared/setup-import";
 import { localFinds, memorySource, type LocalFind } from "./first-run-import";
 import { welcomeFinishedThisLaunch } from "./onboarding";
 import { usePlaceSwitchQuiet } from "./place-switch";
 import { BRING_NOTICE, noticeSeen } from "./notices";
-import { detectSetupWithin, localSetupImport, setupImportApi } from "./setup-import";
-
-const LOOK_MS = 4_000;
+import { localSetupImport } from "./setup-import";
 
 export function bringNoticeFind(detection: SetupDetection | null, now = Date.now()): LocalFind | null {
   return detection ? memorySource(localFinds(null, detection, { now })) : null;
@@ -19,14 +18,9 @@ export function useBringNotice(): { fact: boolean | null; find: LocalFind | null
   const switched = usePlaceSwitchQuiet();
   const due = !switched && Boolean(state.config && record?.completedAt) && localSetupImport()
     && !noticeSeen(record, BRING_NOTICE) && !welcomeFinishedThisLaunch();
-  const [find, setFind] = useState<LocalFind | null | undefined>(undefined);
-  useEffect(() => {
-    if (!due) return;
-    const look = detectSetupWithin(setupImportApi, LOOK_MS);
-    void look.found.then((detection) => setFind(bringNoticeFind(detection)));
-    return look.cancel;
-  }, [due]);
+  const { value: setup, failed } = useSetupFound(due);
+  const find = useMemo(() => bringNoticeFind(setup), [setup]);
   if (!due) return { fact: false, find: null };
-  if (find === undefined) return { fact: null, find: null };
+  if (!setup && !failed) return { fact: null, find: null };
   return { fact: find !== null, find };
 }

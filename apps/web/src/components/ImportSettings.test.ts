@@ -4,12 +4,13 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
 import { bringRunNow, resetBringRunForTests } from "@/lib/first-run-import";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { GROK_EXPORT_FORMAT } from "../../../../packages/shared/grok-import";
 import type { SetupDetection } from "../../../../packages/shared/setup-import";
 
-const f = vi.hoisted(() => ({ state: {} as Record<string, unknown>, dispatch: vi.fn(), api: vi.fn() }));
-vi.mock("@/state/store", () => ({ useStore: () => ({ state: f.state, dispatch: f.dispatch }), api: f.api }));
-vi.mock("@/state/api", () => ({ api: f.api }));
+const f = vi.hoisted(() => ({ state: {} as Record<string, unknown>, dispatch: vi.fn(), api: vi.fn(), found: {} as SetupDetection, detect: vi.fn(), apply: vi.fn() }));
+vi.mock("@/state/store", async (original) => ({ ...await original<typeof import("@/state/store")>(), useStore: () => ({ state: f.state, dispatch: f.dispatch }), api: f.api }));
+vi.mock("@/state/api", async (original) => ({ ...await original<typeof import("@/state/api")>(), api: f.api }));
 vi.mock("@/components/Avatar", () => ({ BotAvatar: () => null, TakoAvatar: () => null }));
 const { ImportSettings } = await import("./ImportSettings");
 
@@ -24,28 +25,33 @@ const SETUP: SetupDetection = { memory: [{ source: "claudeCode", files: 1, notes
 let host: HTMLDivElement, root: Root;
 const button = (label: string) => [...host.querySelectorAll("button")].find((node) => node.textContent === label);
 const settle = async () => { for (let i = 0; i < 8; i++) await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); }); };
-const client = (detection: SetupDetection) => ({
-  detect: vi.fn(async () => detection),
-  apply: vi.fn(async () => ({ memory: { added: 2, sources: ["claudeCode" as const], failed: false } })),
-});
 async function show(options: { local?: boolean; detection?: SetupDetection } = {}) {
   if (options.local !== false) vi.stubGlobal("takoDesktop", { app: { ownPage: true } });
-  const setup = client(options.detection ?? SETUP);
-  await act(async () => root.render(createElement(ImportSettings, { client: setup })));
+  f.found = options.detection ?? SETUP;
+  await act(async () => root.render(createElement(ImportSettings)));
   await settle();
-  return setup;
 }
+async function openAgain() {
+  await act(async () => root.unmount());
+  root = createRoot(host);
+  await act(async () => root.render(createElement(ImportSettings)));
+}
+const asked = (path: string) => f.api.mock.calls.filter(([one, init]) => one === path && (init?.method ?? "GET") === "GET").length;
 
 beforeEach(() => {
   setLocale("en");
   resetBringRunForTests();
+  forgetAnswers();
+  f.detect.mockReset().mockImplementation(async () => f.found);
+  f.apply.mockReset().mockResolvedValue({ memory: { added: 2, sources: ["claudeCode"], failed: false } });
   f.state = { bots: [milo], config: { profile: {} } };
   f.dispatch = vi.fn();
   f.api.mockReset();
   f.api.mockImplementation(async (path: string, init?: { body?: string; method?: string }) => {
+    if (path === "/api/setup-import") return init?.method === "POST" ? f.apply(JSON.parse(init.body!)) : f.detect();
     if (path === "/api/setup-import/bots") return { apps: [molty] };
     if (path.startsWith("/api/setup-import/grok")) return { files: [grokFile], bots: ["Drew", "Eggbot"] };
-    if (path === "/api/mcp/servers") return { servers: [] };
+    if (path === "/api/mcp/servers") return { servers: [], own: [] };
     if (path.startsWith("/api/teams/import")) return { bots: [{ id: `id-${JSON.parse(init!.body!).package.name}`, name: JSON.parse(init!.body!).package.name }], routines: [] };
     return {};
   });
@@ -77,10 +83,10 @@ describe("Settings → bring in from other apps", () => {
   });
 
   it("brings one app in on its own Bring in, says how it went on the page, and marks it imported", async () => {
-    const setup = await show();
+    await show();
     await act(async () => { host.querySelector<HTMLButtonElement>('[data-bring-import="bots:openclaw"]')!.click(); });
     await settle();
-    expect(setup.apply, "only that app's things").not.toHaveBeenCalled();
+    expect(f.apply, "only that app's things").not.toHaveBeenCalled();
     const imported = f.api.mock.calls.filter(([path]) => String(path).startsWith("/api/teams/import")).map(([, init]) => JSON.parse(init.body).package.name);
     expect(imported).toEqual(["Molty"]);
     expect(host.querySelector("[data-bring-run]")?.textContent).toBe("Your bots now know 1 thing about you. Also brought in 1 bot.");
@@ -88,21 +94,21 @@ describe("Settings → bring in from other apps", () => {
     expect(host.querySelector('[data-bring-import="bots:openclaw"]'), "no second import of the same").toBeNull();
     await act(async () => { host.querySelector<HTMLButtonElement>('[data-bring-import="setup:claudeCode"]')!.click(); });
     await settle();
-    expect(setup.apply).toHaveBeenCalledWith({ sources: ["claudeCode"], memory: true, memoryBot: milo.id });
+    expect(f.apply).toHaveBeenCalledWith({ sources: ["claudeCode"], memory: true, memoryBot: milo.id });
     expect(host.querySelector('[data-bring-find="setup:claudeCode"]')?.getAttribute("data-bring-state")).toBe("done");
   });
 
   it("leads with the app really used, its memory always coming, and its own confirmation", async () => {
     const detection: SetupDetection = { memory: [{ source: "claudeCode", files: 4, notes: 30, topics: { preferences: true, aboutYou: true, workStyle: false, projects: 0 } }],
       usage: { claudeCode: 14 } };
-    const setup = await show({ detection });
+    await show({ detection });
     const hero = host.querySelector("[data-bring-hero]")!;
     expect(hero.getAttribute("data-bring-find")).toBe("setup:claudeCode");
     expect(hero.textContent).toContain("It's learned your preferences and who you are.");
-    setup.apply.mockResolvedValueOnce({ memory: { added: 30, sources: ["claudeCode"], failed: false } });
+    f.apply.mockResolvedValueOnce({ memory: { added: 30, sources: ["claudeCode"], failed: false } });
     await act(async () => { hero.querySelector<HTMLButtonElement>("[data-bring-import]")!.click(); });
     await settle();
-    expect(setup.apply).toHaveBeenCalledWith({ sources: ["claudeCode"], memory: true, memoryBot: milo.id });
+    expect(f.apply).toHaveBeenCalledWith({ sources: ["claudeCode"], memory: true, memoryBot: milo.id });
     expect(host.querySelector("[data-bring-said]")?.textContent).toBe("Done. Your bots now know 30 things about you.");
   });
 
@@ -118,12 +124,35 @@ describe("Settings → bring in from other apps", () => {
     expect(host.querySelector('[data-bring-import="setup:claudeCode"]')).toBeTruthy();
   });
 
-  it("says when it couldn't look, keeps what it did find, and looks again when asked", async () => {
-    vi.stubGlobal("takoDesktop", { app: { ownPage: true } });
-    const setup = client(SETUP);
-    setup.detect.mockRejectedValueOnce(new Error("offline"));
-    await act(async () => root.render(createElement(ImportSettings, { client: setup })));
+  it("lists the same at once when opened again and looks for nothing, and looks again after something came in", async () => {
+    await show();
+    await openAgain();
+    expect(host.querySelector("[data-bring-looking]")).toBeNull();
+    expect(host.querySelector('[data-bring-import="bots:openclaw"]')).toBeTruthy();
     await settle();
+    expect(["/api/setup-import", "/api/setup-import/bots", "/api/setup-import/grok", "/api/mcp/servers"].map(asked)).toEqual([1, 1, 1, 1]);
+    await act(async () => { host.querySelector<HTMLButtonElement>('[data-bring-import="setup:claudeCode"]')!.click(); });
+    await settle();
+    expect(asked("/api/setup-import"), "the list stays as it is while the page is open").toBe(1);
+    f.found = {};
+    await openAgain();
+    await settle();
+    expect(asked("/api/setup-import")).toBe(2);
+    expect(host.querySelector('[data-bring-find="setup:claudeCode"]')).toBeNull();
+  });
+
+  it("records the bring card as seen once something came in, keeping the hints already saved", async () => {
+    f.state = { ...f.state, config: { profile: {}, onboarding: { hintsSeen: ["met-chief"] } } };
+    await show();
+    await act(async () => { host.querySelector<HTMLButtonElement>('[data-bring-import="setup:claudeCode"]')!.click(); });
+    await settle();
+    expect(f.api).toHaveBeenCalledWith("/api/config", { method: "PUT", body: JSON.stringify({ onboarding: { hintsSeen: ["met-chief", "bring-tools-v1"] } }) });
+    expect(f.dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "configStatus" }));
+  });
+
+  it("says when it couldn't look, keeps what it did find, and looks again when asked", async () => {
+    f.detect.mockRejectedValueOnce(new Error("offline"));
+    await show();
     expect(host.querySelector('[role="alert"]')?.textContent).toContain("Couldn't look at all the apps on this computer.");
     expect(host.querySelector('[data-bring-import="bots:openclaw"]')).toBeTruthy();
     await act(async () => { button("Try again")!.click(); });

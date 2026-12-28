@@ -1,40 +1,34 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { BotAvatar, TakoAvatar } from "@/components/Avatar";
-import type { Bot } from "@/state/store";
+import { GREETING_LASTS_AT_MOST_MS, useLinkedBots } from "@/state/server-data/linked-bots";
 import { t } from "@/lib/i18n";
 import { haptic } from "../haptics";
 import { dur, ease, spring } from "../motion";
 import { useScreen } from "./SkyScene";
 
 const MIN_MS = 1900;
-const CAP_MS = 3200;
 const RING = 8;
-
-type Snapshot = { bots?: Bot[] };
 
 /** The linked moment: the computer's own bots fly in from the edges of the sky and gather round its name, then the
  * scene hands over to Home, which has been loading underneath the whole time. */
 export function Success({ name, onDone }: { name: string; onDone: () => void }) {
   const reduced = useReducedMotion();
   const { w, h } = useScreen();
-  const [bots, setBots] = useState<Bot[] | null>(null);
+  const linked = useLinkedBots();
+  const bots = useMemo(() => linked?.slice(0, RING) ?? null, [linked]);
   const done = useRef(onDone);
   done.current = onDone;
   const loaded = useRef(false);
   loaded.current = bots !== null;
 
   useEffect(() => {
-    let alive = true;
     const started = performance.now();
-    void fetch("/api/bots?messages=0").then((r) => (r.ok ? r.json() : {})).then((body: Snapshot) => {
-      if (alive) setBots((body.bots ?? []).filter((bot) => !bot.hidden).slice(0, RING));
-    }).catch(() => { if (alive) setBots([]); });
     const finish = window.setInterval(() => {
       const elapsed = performance.now() - started;
-      if (alive && elapsed >= MIN_MS && (loaded.current || elapsed >= CAP_MS)) { window.clearInterval(finish); done.current(); }
+      if (elapsed >= MIN_MS && (loaded.current || elapsed >= GREETING_LASTS_AT_MOST_MS)) { window.clearInterval(finish); done.current(); }
     }, 100);
-    return () => { alive = false; window.clearInterval(finish); };
+    return () => window.clearInterval(finish);
   }, []);
 
   useEffect(() => {

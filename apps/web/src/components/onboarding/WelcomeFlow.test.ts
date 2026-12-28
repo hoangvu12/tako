@@ -10,7 +10,7 @@ import { stopWaiting } from "@/lib/assistant-notes";
 
 const f = vi.hoisted(() => ({ state: {} as Record<string, unknown>, dispatch: vi.fn(), api: vi.fn(), onDone: vi.fn()}));
 vi.mock("@/state/store", () => ({ useStore: () => ({ state: f.state, dispatch: f.dispatch, refreshInstances: vi.fn(async () => {}), refreshModels: vi.fn() }), api: f.api }));
-vi.mock("@/state/api", () => ({ api: f.api }));
+vi.mock("@/state/api", async (original) => ({ ...await original<typeof import("@/state/api")>(), api: f.api }));
 // the directory has its own tests; here only that More providers opens it
 vi.mock("@/components/models/ModelDirectory", () => ({ ModelDirectory: () => null }));
 vi.mock("@/lib/email-gate", () => ({ setEmailGateDone: vi.fn() }));

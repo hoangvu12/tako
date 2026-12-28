@@ -1,14 +1,12 @@
 import { activeLocale, t } from "@/lib/i18n";
 import { formatCost } from "@/lib/usage-trace";
-import { api, type Bot } from "@/state/store";
-import type { AllowanceReport, RoutineForecast } from "../../../../packages/shared/spend";
+import type { Bot } from "@/state/store";
+import type { RoutineForecast } from "../../../../packages/shared/spend";
 import type { RoutineSchedule } from "../../../../packages/shared/routines";
 import type { RoutinePause } from "../../../../packages/shared/routines";
 import { deviceHourCycle } from "@/lib/format-time";
 
 export type { AllowanceReport, BatteryReport, BatteryRow, DailyUsageReport, DailyUsageSeries, RoutineForecast } from "../../../../packages/shared/spend";
-
-export const setSaver = (on: boolean): Promise<AllowanceReport> => api("/api/usage/allowance/saver", { method: "POST", body: JSON.stringify({ on }) });
 
 export const botsAskedSince = (bots: readonly Bot[], since: number) => bots.filter((bot) => bot.messages.some((message) => message.role === "user" && message.at >= since)).length;
 

@@ -13,7 +13,7 @@ vi.mock("@/state/store", async (importOriginal) => ({
 }));
 
 const { setLocale } = await import("@/lib/i18n");
-const limits = await import("@/lib/limit-resets");
+const { forgetAnswers } = await import("@/state/server-data/kept-answers");
 const { USAGE_DISPLAY_KEY, setUsageDisplay } = await import("@/lib/usage-display");
 const { UsageBanner, UsageMeterRow } = await import("../native/UsageMeter");
 const { ProviderSummary } = await import("./ProviderSummary");
@@ -27,9 +27,9 @@ const engine = (usedPercent: number, weekly: number): EngineLimit => ({
 });
 
 let root: Root | null = null;
-function mount(limit: EngineLimit) {
+async function mount(limit: EngineLimit) {
   fixture.api.mockImplementation(async () => ({ checkedAt: NOW, engines: [limit] }));
-  limits.rememberLimits({ checkedAt: NOW, engines: [limit] });
+  forgetAnswers();
   const container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -39,6 +39,7 @@ function mount(limit: EngineLimit) {
     createElement(UsageMeterRow, { engine: "claude" }),
     createElement(UsageBanner, { engine: "claude", onSeeUsage: () => {} }),
   )));
+  await new Promise((resolve) => setTimeout(resolve, 20));
   return container;
 }
 
@@ -61,8 +62,8 @@ afterEach(() => {
 });
 
 describe("show usage as", () => {
-  it("flips every figure and its meter between used and remaining, and remembers the choice", () => {
-    const page = mount(engine(38, 12));
+  it("flips every figure and its meter between used and remaining, and remembers the choice", async () => {
+    const page = await mount(engine(38, 12));
     const radio = (value: string) => page.querySelector<HTMLButtonElement>(`[data-settings-select="usage-display"] [role="radio"][data-value="${value}"]`)!;
     const plan = () => page.querySelector("[data-usage-provider='claude']")!;
     const row = () => page.querySelector("[data-panel-row='usage']")!;
@@ -90,13 +91,13 @@ describe("show usage as", () => {
     expect(stored.get(USAGE_DISPLAY_KEY)).toBe("used");
   });
 
-  it("shows each model's own limit and the money spent on top on the plan's card, and neither for a plan without them", () => {
-    const plain = mount(engine(38, 12)).textContent!;
+  it("shows each model's own limit and the money spent on top on the plan's card, and neither for a plan without them", async () => {
+    const plain = (await mount(engine(38, 12))).textContent!;
     expect(plain).not.toContain("Opus");
     expect(plain).not.toContain("$");
     root!.unmount();
     document.body.innerHTML = "";
-    const page = mount({ ...engine(38, 12),
+    const page = await mount({ ...engine(38, 12),
       models: [{ name: "Opus", window: "weekly", usedPercent: 30, resetsAt: NOW + 72 * HOUR }, { name: "Fable", window: "other", usedPercent: 100, resetsAt: null }],
       spend: { usedMinor: 4_631, limitMinor: 50_000, currency: "USD", exponent: 2, kind: "onTop" } });
     const card = () => page.querySelector("[data-usage-provider='claude']")!.textContent;
@@ -109,8 +110,8 @@ describe("show usage as", () => {
     expect(card()).toContain("$46.31 of $500.00 extra");
   });
 
-  it("words the near-limit warning to match", () => {
-    const page = mount(engine(92, 40));
+  it("words the near-limit warning to match", async () => {
+    const page = await mount(engine(92, 40));
     const banner = () => page.querySelector("[data-usage-banner]")!.textContent;
     expect(banner()).toContain("You're at 92% of your Claude usage limit.");
     flushSync(() => setUsageDisplay("left"));

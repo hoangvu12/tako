@@ -14,7 +14,12 @@ const f = vi.hoisted(() => ({
 }));
 vi.mock("@/state/store", () => ({
   useStore: () => ({ state: f.state, dispatch: f.dispatch }),
-  api: async (path: string) => (path === "/api/connectors/accounts" ? { accounts: f.accounts } : {}),
+  api: async (path: string) => {
+    if (path === "/api/connectors/accounts") return { accounts: f.accounts };
+    if (path !== "/api/setup-import") return {};
+    f.detect();
+    return f.found ?? {};
+  },
 }));
 vi.mock("@/state/api", async (original) => ({ ...await original<typeof import("@/state/api")>(), api: async () => ({}) }));
 vi.mock("./Avatar", () => ({ BotAvatar: () => null }));
@@ -26,8 +31,6 @@ vi.mock("./onboarding/ConnectAi", async () => {
 vi.mock("./onboarding/welcome-ai", () => ({ useWelcomeAi: () => null }));
 vi.mock("@/lib/setup-import", () => ({
   localSetupImport: () => f.local,
-  setupImportApi: {},
-  detectSetupWithin: () => { f.detect(); return { found: Promise.resolve(f.found), cancel: () => {} }; },
 }));
 const { followupLine, INTRO_TIMING, introLine, introLines, SimpleHelperIntro } = await import("./SimpleHelperIntro");
 const { chipAction, withVoiceChipShown } = await import("./HelperSetup");

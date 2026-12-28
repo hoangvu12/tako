@@ -1,35 +1,12 @@
 import { lowerFirst } from "./lower-first";
-import { useEffect, useState } from "react";
 
-import { NEAR_LIMIT_PERCENT, nearLimit, type EngineLimit, type EngineLimitsReport, type LimitResetSchedule, type LimitWindowName, type LimitWindowUsage } from "../../../../packages/shared/limit-reset";
+import { NEAR_LIMIT_PERCENT, nearLimit, type EngineLimit, type LimitResetSchedule, type LimitWindowName, type LimitWindowUsage } from "../../../../packages/shared/limit-reset";
 import { t } from "@/lib/i18n";
-import { unlessRefused } from "@/lib/admin-scope";
 import { shownShare, type UsageDisplay } from "@/lib/usage-display";
-import { THIS_DEVICE } from "@/lib/device-facts";
-import { apiOf } from "@/lib/device-api";
-import { useOtherDevice } from "@/lib/other-device";
-import { listenLiveFrames } from "@/lib/live-events";
-import type { RuntimeEvent } from "../../../../packages/shared/runtime-events";
 
 export { AFTER_RESET_MS, nearLimit, NEAR_LIMIT_PERCENT, type EngineLimit, type LimitResetSchedule } from "../../../../packages/shared/limit-reset";
 
-const POLL_MS = 60_000;
 const names = new Map<string, string>();
-interface DeviceLimits {
-  report: EngineLimitsReport | null;
-  loading: Promise<void> | null;
-  timer: ReturnType<typeof setInterval> | null;
-  listeners: Set<(next: EngineLimitsReport) => void>;
-}
-const byDevice = new Map<string, DeviceLimits>();
-let unlisten: (() => void) | null = null;
-
-function limitsOf(deviceId: string): DeviceLimits {
-  let limits = byDevice.get(deviceId);
-  if (!limits) byDevice.set(deviceId, limits = { report: null, loading: null, timer: null, listeners: new Set() });
-  return limits;
-}
-const shownDevices = () => [...byDevice].filter(([, limits]) => limits.listeners.size > 0).map(([deviceId]) => deviceId);
 
 export function engineName(engine: string): string {
   return names.get(engine) ?? (engine.charAt(0).toUpperCase() + engine.slice(1));
@@ -41,54 +18,10 @@ function displayName(engine: string, name: string | undefined): string {
   return KNOWN[engine] && (!name || name === engine) ? KNOWN[engine] : name || engine;
 }
 
-export function rememberLimits(next: Partial<EngineLimitsReport> | null | undefined, deviceId = THIS_DEVICE): void {
-  const limits = limitsOf(deviceId);
-  const report = { checkedAt: next?.checkedAt ?? 0, engines: Array.isArray(next?.engines) ? next.engines : [] };
-  limits.report = report;
-  for (const limit of report.engines) { limit.name = displayName(limit.engine, limit.name); names.set(limit.engine, limit.name); }
-  for (const listener of limits.listeners) listener(report);
-}
-
-function readLimits(deviceId: string, request: () => Promise<EngineLimitsReport>): Promise<void> {
-  return unlessRefused("/api/limit-resets", request, null)
-    .then((next) => { if (next) rememberLimits(next, deviceId); }, () => undefined);
-}
-
-export function loadLimits(refresh = false, deviceId = THIS_DEVICE): Promise<void> {
-  const request = apiOf(deviceId);
-  if (refresh) return readLimits(deviceId, () => request<EngineLimitsReport>("/api/limit-resets?refresh=1"));
-  const limits = limitsOf(deviceId);
-  limits.loading ??= readLimits(deviceId, () => request<EngineLimitsReport>("/api/limit-resets", { background: true })).finally(() => { limits.loading = null; });
-  return limits.loading;
-}
-
-export function noteTurnForLimits(event: Pick<RuntimeEvent, "type" | "providerInstanceId"> & { ok?: boolean; limit?: string; limitResetsAt?: number }): void {
-  const refused = event.type === "runtime.error" && (event.limit !== undefined || event.limitResetsAt !== undefined);
-  for (const deviceId of new Set([THIS_DEVICE, ...shownDevices()])) {
-    const blockedEngineWorked = event.type === "turn.completed" && event.ok === true &&
-      limitsOf(deviceId).report?.engines.some((limit) => limit.blocked && limit.engine === event.providerInstanceId);
-    if (refused || blockedEngineWorked) void loadLimits(true, deviceId);
-  }
-}
-
-export function useEngineLimits(): EngineLimit[] {
-  const deviceId = useOtherDevice()?.id ?? THIS_DEVICE;
-  const [engines, setEngines] = useState<EngineLimit[]>(() => limitsOf(deviceId).report?.engines ?? []);
-  useEffect(() => {
-    const limits = limitsOf(deviceId);
-    const listener = (next: EngineLimitsReport) => setEngines(next.engines);
-    limits.listeners.add(listener);
-    setEngines(limits.report?.engines ?? []);
-    void loadLimits(false, deviceId);
-    limits.timer ??= setInterval(() => void loadLimits(false, deviceId), POLL_MS);
-    unlisten ??= listenLiveFrames({ onFrame: (frame) => { if (frame.kind === "runtime") noteTurnForLimits(frame.event); } });
-    return () => {
-      limits.listeners.delete(listener);
-      if (!limits.listeners.size && limits.timer) { clearInterval(limits.timer); limits.timer = null; }
-      if (!shownDevices().length && unlisten) { unlisten(); unlisten = null; }
-    };
-  }, [deviceId]);
-  return engines;
+export function limitsRememberingNames(reported: readonly EngineLimit[]): EngineLimit[] {
+  const limits = reported.map((limit) => ({ ...limit, name: displayName(limit.engine, limit.name) }));
+  for (const { engine, name } of limits) names.set(engine, name);
+  return limits;
 }
 
 export function resetTime(at: number, now = Date.now()): string {

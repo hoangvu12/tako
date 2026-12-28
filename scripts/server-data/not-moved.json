@@ -1,20 +1,9 @@
 {
   "reads": [
-    "apps/web/src/components/BringBots.tsx",
     "apps/web/src/components/VoiceSettings.tsx",
-    "apps/web/src/components/onboarding/SignInPill.tsx",
-    "apps/web/src/components/onboarding/WelcomeGate.tsx",
     "apps/web/src/components/voice/call/CallNotice.tsx",
     "apps/web/src/components/voice/choose/services.ts",
-    "apps/web/src/lib/allowance-notice.ts",
-    "apps/web/src/lib/bot-move.ts",
-    "apps/web/src/lib/first-run-import.ts",
-    "apps/web/src/lib/limit-resets.ts",
-    "apps/web/src/lib/sealed-send.ts",
-    "apps/web/src/lib/setup-import.ts",
-    "apps/web/src/lib/spend.ts",
-    "apps/web/src/lib/voice-call/session.ts",
-    "apps/web/src/mobile/onboarding/Success.tsx"
+    "apps/web/src/lib/voice-call/session.ts"
   ],
   "writes": [
     "apps/web/src/App.tsx",

@@ -144,3 +144,19 @@ export async function runGrokMove(preview: GrokPreview, dispatch: (action: Actio
   }
   return report;
 }
+
+/** One section named after the app for its bots, in place of the one each import made; a failure leaves them where
+ * they landed. */
+export async function groupUnder(name: string, bots: GrokReport["bots"], dispatch: (action: Action) => void): Promise<void> {
+  if (!bots.length) return;
+  try {
+    const moved = await api<{ bots?: Bot[] }>("/api/sidebar-sections", { method: "POST", body: JSON.stringify({ name, botIds: bots.map((bot) => bot.id) }) });
+    for (const bot of moved.bots ?? []) dispatch({ type: "botPatched", bot });
+    for (const section of new Set(bots.flatMap((bot) => (bot.section && bot.section !== name ? [bot.section] : [])))) {
+      const left = await api<{ sections: string[] }>(`/api/sidebar-sections?section=${encodeURIComponent(section)}`, { method: "DELETE" });
+      dispatch({ type: "sectionDeleted", section, sections: left.sections });
+    }
+  } catch {
+    // grouping is tidiness only
+  }
+}

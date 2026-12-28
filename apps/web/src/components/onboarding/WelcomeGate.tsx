@@ -5,10 +5,11 @@ import { clearWelcomeDraft } from "@/lib/welcome-draft";
 import { LOCAL_VIEWER, useWelcomeOnScreen, welcomeDue, welcomeViewer, type WelcomeViewer } from "@/lib/onboarding";
 import { ALL_COLUMNS_FIT } from "@/lib/column-widths";
 import { PHONE_LAYOUT } from "@/lib/use-media-query";
-import { api, useStore } from "@/state/store";
+import { useStore } from "@/state/store";
 import { focusComposerWhenShown } from "../AskCard";
 import { lazyScreen } from "../lazy-screen";
 import { savedHere } from "@/lib/saved";
+import { readSessionState } from "@/lib/session";
 
 export const WelcomeFlowScreen = lazyScreen("WelcomeFlow", async () => (await import("./WelcomeFlow")).WelcomeFlow);
 
@@ -22,13 +23,7 @@ export function useWelcomeViewer(): WelcomeViewer | null {
   useEffect(() => {
     if (local) return;
     let active = true;
-    void api("/api/auth/session", { timeoutMs: 10_000 })
-      .then((session) => {
-        if (active) setViewer(welcomeViewer(session));
-      })
-      .catch(() => {
-        if (active) setViewer(LOCAL_VIEWER);
-      });
+    void readSessionState().then((session) => { if (active) setViewer(welcomeViewer(session)); });
     return () => {
       active = false;
     };
