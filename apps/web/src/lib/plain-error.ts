@@ -94,6 +94,15 @@ function rawTextOf(reason: unknown): string {
 const SERVER_REFUSALS: Array<[RegExp, LocaleKey]> = [
   [/^the message being replied to is no longer available$/i, "chat.error.replyGone"],
   [/^body too large$/i, "error.plain.tooLarge"],
+  [/^nothing is waiting on an answer in this conversation$/i, "error.plain.cardClosed"],
+  [/^the request is no longer open\.$/i, "error.plain.cardClosed"],
+  [/^this request has already settled$/i, "error.plain.cardClosed"],
+  [/^this (?:credential request|(?:model|profile|routine) confirmation card) is no longer available$/i, "error.plain.cardClosed"],
+  [/^that (?:card|widget) is not in this conversation\.$/i, "error.plain.cardClosed"],
+  [/^no such card(?: in this chat\.)?$/i, "error.plain.cardClosed"],
+  [/^this sign-in request was already answered(?: in the chat)?$/i, "error.plain.cardAnswered"],
+  [/^this question has already been answered$/i, "error.plain.cardAnswered"],
+  [/^(?:this question|the bot that asked this question) is no longer available$/i, "ask.unavailable"],
 ];
 
 export function friendlyError(reason: unknown, fallback?: string): string {

@@ -16,6 +16,7 @@ import { ItemRow } from "@/components/molecules/Row";
 import { friendlyError } from "@/lib/plain-error";
 import { isLoopbackHost } from "../../../../../../packages/shared/logins";
 import { NotRefreshed, UntilLoaded } from "@/components/molecules/LoadFailed";
+import { Problem } from "@/components/molecules/Problem";
 
 export function ServerPairingCard() {
   const mayPair = useOwnerOrAdmin();
@@ -94,7 +95,7 @@ export function ServerPairingCard() {
               {offer ? t("settings.mobile.newCode") : t("settings.simple.computer.createCode")}
             </Button>
           </div>
-          {error ? <p role="alert" className="m-0 text-label text-danger">{error}</p> : null}
+          <Problem at="inline">{error}</Problem>
         </div>
         <ItemRow icon={Shield} title={t("settings.s2.pairing.access")} hint={t("settings.elsewhere.accessHint")}>
           <Dropdown data-settings-select="pairing-scope" value={scope} label={t("settings.s2.pairing.access")}
@@ -107,7 +108,8 @@ export function ServerPairingCard() {
           {!listed.value && <UntilLoaded of={listed} lines={2} />}
           {devices.map((device) => (
             <ItemRow key={device.id} icon={Globe} title={device.label}
-              hint={notSignedOut(device.id) ? <span role="alert" className="text-danger">{t("remote.serverPairing.error", { error: notSignedOut(device.id)! })}</span> : `${scopeName(device)} · ${t("remote.serverPairing.seen", { when: lastSeen(device.lastSeenAt, now) })}${device.id === current ? ` · ${t("remote.serverPairing.thisBrowser")}` : ""}`}>
+              error={notSignedOut(device.id) && t("remote.serverPairing.error", { error: notSignedOut(device.id)! })}
+              hint={`${scopeName(device)} · ${t("remote.serverPairing.seen", { when: lastSeen(device.lastSeenAt, now) })}${device.id === current ? ` · ${t("remote.serverPairing.thisBrowser")}` : ""}`}>
               {device.id === current ? null : (
                 <Button size="row" busy={isSigningOut(device.id)} disabled={isLocked} aria-label={`${t("remote.serverPairing.signOut")}: ${device.label}`} onClick={() => void signOut(device.id)}>{t("remote.serverPairing.signOut")}</Button>
               )}

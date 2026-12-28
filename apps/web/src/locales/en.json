@@ -1216,6 +1216,8 @@
   "error.plain.access": "Access was refused. Check the sign-in, then try again.",
   "error.plain.permission": "This computer didn't allow that. Check the file or folder permissions, then try again.",
   "error.plain.notFound": "That couldn't be found. It may have been removed.",
+  "error.plain.cardClosed": "This card is no longer open.",
+  "error.plain.cardAnswered": "This was already answered.",
   "error.plain.tooLarge": "That's too large to send. Try a smaller file or a shorter message.",
   "error.plain.server": "Something went wrong on the other end. Try again.",
   "error.plain.generic": "Something went wrong. Try again.",

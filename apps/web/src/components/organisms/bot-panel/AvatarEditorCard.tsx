@@ -18,6 +18,7 @@ import { BotAvatar } from "@/components/atoms/Avatar";
 import { Button } from "@/components/atoms/Button";
 import { Pressable } from "@/components/atoms/Pressable";
 import { TabList, TabPanel, Tabs } from "@/components/atoms/Tabs";
+import { Problem } from "@/components/molecules/Problem";
 
 const PART_NAME = "px-1 text-small text-ink-secondary drawer:px-[11px]";
 
@@ -162,7 +163,7 @@ function PictureDrop({ problem, onFile }: { problem: LocaleKey | null; onFile: (
           if (file) onFile(file);
         }} />
       </div>
-      {problem && <p role="alert" className="m-0 text-center text-small text-danger">{t(problem)}</p>}
+      {problem && <Problem at="inline" className="text-center">{t(problem)}</Problem>}
     </div>
   );
 }

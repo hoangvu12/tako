@@ -10,7 +10,7 @@ import { Pressable } from "@/components/atoms/Pressable";
 import { Button } from "@/components/atoms/Button";
 import { openBotSettingsPage } from "@/components/organisms/bot-panel/panel-link";
 import { Rows } from "@/components/molecules/RowGroup";
-import { rowCls } from "@/components/molecules/Row";
+import { NoteRow, rowCls } from "@/components/molecules/Row";
 import { Heading } from "@/components/molecules/Heading";
 import { SidePageHead } from "@/components/molecules/PageHead";
 import { ageOf } from "./age";
@@ -47,7 +47,7 @@ export function ReviewLearningsPage({ bot, memory }: { bot: Bot; memory: Shown<L
         </Heading>
         <Rows look="page">
           {!value && (failed ? <LoadFailed askAgain={askAgain}>{t("botPanel.memories.readFailed")}</LoadFailed> : <div aria-busy="true" className={rowCls} />)}
-          {value && review.length === 0 && <p className={cn(rowCls, "m-0 text-label text-ink-secondary")}>{t("reviewLearnings.none")}</p>}
+          {value && review.length === 0 && <NoteRow>{t("reviewLearnings.none")}</NoteRow>}
           {review.map((fact) => (
             <Learning key={fact.id} id={fact.id} text={fact.text} about={t("reviewLearnings.heldLine", { from: t(`reviewLearnings.from.${fact.from}`), age: ageOf(fact.learnedAt) })}>
               <div className="ms-auto flex shrink-0 gap-2">

@@ -3,6 +3,7 @@
 import { useCallback, useRef, useState } from "react";
 import { Button } from "@/components/atoms/Button";
 import { IconButton } from "@/components/atoms/IconButton";
+import { Problem } from "@/components/molecules/Problem";
 import { X } from "@/icons";
 import { copyText } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
@@ -38,7 +39,7 @@ export function PageNotices({ notices, dismiss }: Pick<ReturnType<typeof usePage
               <span className="min-w-0 truncate">{t("browser.stream.copiedText")}</span>
               <Button size="row" onClick={() => { void copyText(notice.text); dismiss(notice.id); }}>{t("engineSetup.copy")}</Button>
             </>
-          ) : <span role="alert" className="min-w-0 text-danger">{notice.message}</span>}
+          ) : <Problem at="sentence" className="min-w-0">{notice.message}</Problem>}
           <IconButton square size="tight" label={t("chat.error.dismiss")} onClick={() => dismiss(notice.id)}><X size={12} /></IconButton>
         </div>
       ))}

@@ -48,6 +48,7 @@ interface SectionProps {
   anchor?: string;
   footnote?: ReactNode;
   error?: ReactNode;
+  withAbove?: boolean;
   className?: string;
   children: ReactNode;
   "data-settings-block"?: string;
@@ -56,7 +57,7 @@ interface SectionProps {
 
 export const groupNoteCls = "m-0 px-(--group-words-x,12px) text-(length:--group-note-size,12px)/(--group-note-line,16px) tracking-(--row-tracking,0.015em) text-(--group-note-color,var(--color-ink-tertiary))";
 
-export function RowSection({ label, hint, action, anchor, footnote, error, className, children, ...rest }: SectionProps) {
+export function RowSection({ label, hint, action, anchor, footnote, error, withAbove = false, className, children, ...rest }: SectionProps) {
   const inSections = useContext(InSections);
   const labelId = useId();
   return (
@@ -64,7 +65,7 @@ export function RowSection({ label, hint, action, anchor, footnote, error, class
       {...rest}
       data-panel-card={anchor}
       aria-labelledby={typeof label === "string" ? labelId : undefined}
-      className={cn("scroll-mt-4 has-[>[data-rows]:empty]:not-has-[[data-not-refreshed]]:hidden", !inSections && cn(sectionGapCls(Boolean(label)), "first:mt-0"), className)}
+      className={cn("scroll-mt-4 has-[>[data-rows]:empty]:not-has-[[data-not-refreshed]]:hidden", !inSections && cn(sectionGapCls(Boolean(label)), "first:mt-0"), withAbove && "-mt-3", className)}
     >
       {(label || action) && <CardLabel id={labelId} action={action} hint={hint}>{label}</CardLabel>}
       {children}

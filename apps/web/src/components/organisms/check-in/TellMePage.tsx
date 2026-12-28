@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from "react";
 
-import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useCheckIn, useTellMeSaves, type TellMeSaves } from "@/state/server-data/check-in";
 import type { Bot } from "@/state/store";
@@ -8,7 +7,7 @@ import { PROACTIVE_LINE_CHARS, type ProactivePrefs, type QuietHours } from "../.
 import { TextField } from "@/components/atoms/TextField";
 import { Button } from "@/components/atoms/Button";
 import { Rows } from "@/components/molecules/RowGroup";
-import { ItemRow, rowCls } from "@/components/molecules/Row";
+import { ItemRow, NoteRow, rowCls } from "@/components/molecules/Row";
 import { Heading } from "@/components/molecules/Heading";
 import { SidePageHead } from "@/components/molecules/PageHead";
 import { LoadFailed, NotRefreshed } from "@/components/molecules/LoadFailed";
@@ -36,7 +35,7 @@ function Lines({ rule, lines, saves, end }: { rule: "tell" | "never"; lines: str
           <Button type="submit" size="row" busy={adding} disabled={!lines || !text.trim() || saves.busy}>{t("common.add")}</Button>
         </form>
         {!lines && <div aria-busy="true" className={rowCls} />}
-        {lines?.length === 0 && <p className={cn(rowCls, "m-0 text-label text-ink-secondary")}>{t("tellMe.empty")}</p>}
+        {lines?.length === 0 && <NoteRow>{t("tellMe.empty")}</NoteRow>}
         {lines?.map((line) => (
           <div key={line} data-tell-me-line={rule} className={rowCls}>
             <span data-selectable="" className="min-w-0 flex-1 text-pretty text-label touch:text-(length:--row-title-size,13px)/(--row-title-line,18px) text-ink [overflow-wrap:anywhere]">{line}</span>

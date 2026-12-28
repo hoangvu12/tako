@@ -5,17 +5,16 @@ import { useOwnerRecord, type OwnerRecord } from "@/lib/owner-record";
 import type { Bot } from "@/state/store";
 import { OfflineText } from "@/components/organisms/app-frame/OfflineDevice";
 import { OnBotDevice } from "@/components/organisms/app-frame/OnBotDevice";
+import { EmptyNote } from "@/components/molecules/EmptyNote";
 
 type Shown = Pick<Bot, "name" | "device" | "deviceOffline">;
 
 export function OwnerRecordNotice({ record, of }: { record: Exclude<OwnerRecord, "here">; of: Shown }) {
   if (of.deviceOffline) return <div className="px-6 pt-6"><OfflineText name={of.name} device={of.device?.name ?? ""} /></div>;
   return (
-    <div className="flex flex-1 justify-center">
-      <p role="status" className="max-w-sm px-6 py-8 text-center text-label text-ink-secondary">
-        {record === "reading" ? t("ownerRecord.reading") : t("otherDevice.unreachable", { name: of.name, device: of.device?.name ?? "" })}
-      </p>
-    </div>
+    <EmptyNote role="status" className="mx-auto max-w-sm flex-1">
+      {record === "reading" ? t("ownerRecord.reading") : t("otherDevice.unreachable", { name: of.name, device: of.device?.name ?? "" })}
+    </EmptyNote>
   );
 }
 

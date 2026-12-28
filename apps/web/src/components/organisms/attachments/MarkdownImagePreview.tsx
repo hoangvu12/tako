@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/atoms/Button";
+import { TextLink } from "@/components/atoms/TextButton";
 import { ImageLoading } from "@/components/organisms/attachments/ImageLoading";
 import { ImageOff } from "@/icons";
 import { canonicalDownloadFilename } from "@/lib/download-filename";
@@ -108,9 +109,7 @@ export function MarkdownImagePreview({
         <ImageLoading name={name} style={frame} className="w-full rounded-xl border border-transparent bg-inset" />
       )}
       {openUrl && !fillsTile && (
-        <a href={openUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex text-note leading-[inherit] text-accent hover:underline">
-          {t("attach.openOriginal")}
-        </a>
+        <TextLink look="accent" size="small" opensOutside href={openUrl} target="_blank" rel="noreferrer" className="mt-1">{t("attach.openOriginal")}</TextLink>
       )}
     </span>
   );

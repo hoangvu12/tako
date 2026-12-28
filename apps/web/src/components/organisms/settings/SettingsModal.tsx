@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence } from "motion/react";
 import { useStore, type AppSettingsSection } from "@/state/store";
 import { useStorePart } from "@/state/store-part";
@@ -45,6 +45,7 @@ import { useModelCompanies } from "@/state/server-data/model-companies";
 import "@/styles/settings.css";
 import { KeptChoices, KeptValuesUnread } from "./KeptRows";
 import { UnderRow } from "@/components/molecules/Row";
+import { ScrollThumb } from "@/components/molecules/ScrollThumb";
 
 const RAIL_GROUPS: ReadonlyArray<{ id: string; labelKey: LocaleKey; panes: readonly SettingsPane[] }> = [
   { id: "you", labelKey: "settings.rail.you", panes: ["general", "voice"] },
@@ -64,48 +65,6 @@ export function revealSettingsBlock(
   const top = block.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
   if (top + (block.offsetHeight ?? 0) <= scroller.clientHeight) scroller.scrollTop = 0;
   else scrollWithin(scroller, block);
-}
-
-function ScrollThumb({ scroller, watch }: { scroller: RefObject<HTMLDivElement | null>; watch: string }) {
-  const thumb = useScrollThumb(scroller, watch);
-  if (!thumb) return null;
-  return (
-    <div role="presentation" className="settings-scrollbar" data-scrolling={thumb.scrolling ? "" : undefined}>
-      <div style={{ top: thumb.top, height: thumb.height }} />
-    </div>
-  );
-}
-
-function useScrollThumb(scroller: RefObject<HTMLDivElement | null>, key: string) {
-  const [thumb, setThumb] = useState<{ top: number; height: number; scrolling: boolean } | null>(null);
-  useEffect(() => {
-    const element = scroller.current;
-    if (!element) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const measure = (scrolling: boolean) => {
-      const { scrollHeight, clientHeight, scrollTop } = element;
-      if (scrollHeight <= clientHeight + 1) { setThumb(null); return; }
-      const track = clientHeight - 6;
-      const height = Math.max(20, (clientHeight / scrollHeight) * track);
-      setThumb({ top: (scrollTop / (scrollHeight - clientHeight)) * (track - height), height, scrolling });
-    };
-    const onScroll = () => {
-      measure(true);
-      clearTimeout(timer);
-      timer = setTimeout(() => measure(false), 800);
-    };
-    measure(false);
-    element.addEventListener("scroll", onScroll, { passive: true });
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => measure(false));
-    observer?.observe(element);
-    if (element.firstElementChild) observer?.observe(element.firstElementChild);
-    return () => {
-      clearTimeout(timer);
-      element.removeEventListener("scroll", onScroll);
-      observer?.disconnect();
-    };
-  }, [scroller, key]);
-  return thumb;
 }
 
 const ofOneDevice = (pane: SettingsPane, page: AdvancedPage | undefined, subPage: string | undefined) => (pane === "models" && subPage !== "keys") || page !== undefined;

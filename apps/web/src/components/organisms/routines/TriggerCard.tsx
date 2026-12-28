@@ -10,6 +10,7 @@ import { useOtherDevice } from "@/lib/other-device";
 import { friendlyError } from "@/lib/plain-error";
 import { TextButton } from "@/components/atoms/TextButton";
 import { Pressable } from "@/components/atoms/Pressable";
+import { Problem } from "@/components/molecules/Problem";
 
 
 export function TriggerCard({ card, threadId }: { card: OptionCardData; threadId?: string }) {
@@ -76,7 +77,7 @@ export function TriggerCard({ card, threadId }: { card: OptionCardData; threadId
           {threadId && card.requestId && <><span aria-hidden="true">·</span><TextButton size="small" look="accent" onClick={undo} busy={undoing}>{t("automations.card.undo")}</TextButton></>}
         </span>
       </div>
-      {(error || actions.error) && <div role="alert" className="mt-1 pl-[22px] text-small text-warning">{error ?? actions.error}</div>}
+      <Problem at="inline" className="mt-1 pl-[22px]">{error ?? actions.error}</Problem>
     </section>
   );
 }

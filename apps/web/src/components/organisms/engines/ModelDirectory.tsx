@@ -8,7 +8,7 @@ import { useModelCompanies, useModelSearch, type ProviderInfo, type ProvidersAns
 import { TextButton } from "@/components/atoms/TextButton";
 import { Spinner } from "@/components/atoms/Spinner";
 import { Card, groupHeadCls } from "@/components/molecules/RowGroup";
-import { ItemRow, NavRow } from "@/components/molecules/Row";
+import { ItemRow, NavRow, NoteRow } from "@/components/molecules/Row";
 import { placeLine } from "./place-line";
 import { SearchField } from "@/components/molecules/SearchField";
 import { ConnectProviderDialog } from "./ConnectProviderDialog";
@@ -132,7 +132,7 @@ function SearchResults({ hits, query, onConnect, providers }: { hits: SearchHit[
       </div>
     );
   }
-  if (!hits.length) return providerRows || <p role="status" className="m-0 px-[var(--row-x,8px)] py-3 text-label text-ink-secondary">{t("model.noMatch", { query: query.trim() })}</p>;
+  if (!hits.length) return providerRows || <div role="status"><NoteRow>{t("model.noMatch", { query: query.trim() })}</NoteRow></div>;
   return (
     <div data-model-directory-results className="flex flex-col">
       {providerRows}

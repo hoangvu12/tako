@@ -34,7 +34,7 @@ export function BotDesktopRow({ desktop, saves, isLocked, where }: { desktop: Bo
     if (await askConfirm({ title: t("settings.computers.removeTitle", { name: title }), body: t("vm.desktop.removeBody"), confirmLabel: t("vm.vps.remove") })) await saves.remove(desktop);
   };
   return (
-    <ItemRow data-panel-row="bot-desktop" icon={CornerDownRight} title={title} hint={notDone ? <span role="alert" className="text-danger">{notDone}</span> : [desktop.device?.name, where, desktop.inUse && t("vm.vps.stopFirst")].filter(Boolean).join(" · ")}>
+    <ItemRow data-panel-row="bot-desktop" icon={CornerDownRight} title={title} error={notDone} hint={[desktop.device?.name, where, desktop.inUse && t("vm.vps.stopFirst")].filter(Boolean).join(" · ")}>
       <span role="status" className={cn("shrink-0 text-label", STATE_TONES[word])}>{t(STATE_LABELS[word])}</span>
       {!desktop.orphaned && (desktop.state === "running" || desktop.state === "restarting") && (
         <Button size="row" disabled={isLocked} title={t("vm.vps.restartTitle")} aria-label={t("vm.desktop.restartNamed", { name: title })} onClick={() => void restart()}>{t("vm.vps.restart")}</Button>

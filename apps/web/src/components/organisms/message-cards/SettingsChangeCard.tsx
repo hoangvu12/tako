@@ -11,6 +11,7 @@ import {
 import { CardSettledRow } from "./AskCard";
 import { Pressable } from "@/components/atoms/Pressable";
 import { BotAvatar } from "@/components/atoms/Avatar";
+import { Problem } from "@/components/molecules/Problem";
 import { EventRow } from "@/components/organisms/chat/EventRow";
 import { UndoSlot, useUndo } from "./UndoSlot";
 
@@ -144,7 +145,7 @@ export function SettingsChangedLine({ change, threadId, requestId, undone }: Set
     <div data-settings-change="" className="flex w-full flex-col items-center gap-1">
       <EventRow line={line} botId="" behind={<div className="w-full max-w-[560px] text-start"><ChangedSettings change={change} label={said} /></div>}
         beside={<UndoSlot undone={undone} undoing={undoing} onUndo={threadId && canUndoSettings(change) ? undo : undefined} />} />
-      {error && <div role="alert" className="text-center text-small text-warning">{error}</div>}
+      <Problem at="inline" className="text-center">{error}</Problem>
     </div>
   );
 }
@@ -160,7 +161,7 @@ export function SettingsAnsweredBar({ change, threadId, requestId, undone, answe
         summary={`${t(allowed ? "approval.status.allowed" : answer === "expired" ? "chat.bar.expired" : "approval.status.denied")} · ${said}`} ariaLabel={said}
         title={said} detail={<div className="pt-2"><ChangedSettings change={change} label={said} /></div>}
         action={allowed ? <UndoSlot undone={undone} undoing={undoing} onUndo={threadId && canUndoSettings(change) ? undo : undefined} at="end" className="text-label" /> : undefined} below={below} />
-      {error && <div role="alert" className="px-4 text-small text-warning">{error}</div>}
+      <Problem at="inline" className="px-4">{error}</Problem>
     </div>
   );
 }

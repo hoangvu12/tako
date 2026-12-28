@@ -12,7 +12,7 @@ export function InstantEventsRows({ homeName }: { homeName: string }) {
   if (!view && failed) return <LoadFailed askAgain={listed.askAgain} />;
   return (
     <>
-      <SwitchRow data-panel-row="instant-events" title={t("settings.instant.title")} hint={notTurned ? <span role="alert" className="text-danger">{notTurned}</span> : t("settings.instant.hint")}
+      <SwitchRow data-panel-row="instant-events" title={t("settings.instant.title")} hint={t("settings.instant.hint")} error={notTurned}
         checked={view?.on ?? false} disabled={!view} onChange={() => void turn(!view?.on)} />
       {view?.allowAt && (
         <div className={rowCls} data-panel-row="instant-events-allow">

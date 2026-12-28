@@ -10,7 +10,7 @@ import { useSpot } from "./settings-spot";
 
 export const rowCls = "list-row flex min-h-(--row-min,30px) items-center gap-x-(--row-gap,8px) gap-y-2 rounded-(--row-radius,8px) bg-(--row-fill,transparent) px-(--row-x,8px) py-(--row-y,6px)";
 export const smallRowsCls = "px-[calc(var(--row-x,8px)-8px)] py-[calc((var(--row-x,8px)-8px)/2)]";
-export const fieldRowCls = cn(rowCls, "flex-col items-stretch gap-2 [--field-x:10px] px-[calc(var(--row-x,10px)-10px)]");
+export const fieldRowCls = cn(rowCls, "flex-col items-stretch gap-2 [--field-x:10px] px-(--field-row-x,calc(var(--row-x,10px)-10px))");
 export const rowTitleCls = "text-(length:--row-title-size,13px)/(--row-title-line,18px) tracking-(--row-tracking,0.015em) [font-weight:var(--row-title-weight,inherit)] wrap-break-word text-ink";
 export const rowHintCls = "text-(length:--row-hint-size,13px)/(--row-hint-line,18px) tracking-(--row-tracking,0.015em) text-(--row-quiet,var(--color-ink-secondary))";
 const oneLineWhereItIsTight = "text-ellipsis wrap-anywhere [overflow:var(--row-hint-overflow,hidden)] [white-space:var(--row-hint-space,nowrap)]";

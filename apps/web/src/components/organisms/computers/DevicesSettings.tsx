@@ -67,7 +67,7 @@ function DeviceSettings({ device, saves, onRenamed }: {
     <RowSection data-settings-block="device">
       <Rows>
         <NavRow data-panel-row="device-name" title={t("settings.devices.name")} value={device.name} onClick={() => setNaming(true)} />
-        <SwitchRow data-panel-row="device-always-on" title={t("settings.devices.alwaysOn")} hint={alwaysOnFailed ? <span role="alert" className="text-danger">{saveError(alwaysOnFailed)}</span> : t("settings.devices.alwaysOnHint")}
+        <SwitchRow data-panel-row="device-always-on" title={t("settings.devices.alwaysOn")} hint={t("settings.devices.alwaysOnHint")} error={alwaysOnFailed && saveError(alwaysOnFailed)}
           checked={device.alwaysOn} onChange={() => void saves.setAlwaysOn(!device.alwaysOn)} />
         {device.platform === "win32" && <ShareScreenRow device={device} />}
       </Rows>

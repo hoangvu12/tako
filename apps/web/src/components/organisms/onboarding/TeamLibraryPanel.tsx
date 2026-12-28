@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Search } from "@/icons";
+import { ArrowLeft } from "@/icons";
 import { openExternalLink } from "@/lib/app-links";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
@@ -8,7 +8,6 @@ import { addTemplate } from "@/lib/template-add";
 import type { LocaleKey } from "@/locales";
 import { loadGithubTemplate, loadGrokTemplate } from "@/state/server-data/team-library";
 import { ApiError, useStore } from "@/state/store";
-import { BareField } from "@/components/atoms/BareField";
 import { Button } from "@/components/atoms/Button";
 import { IconButton } from "@/components/atoms/IconButton";
 import { TabList, Tabs } from "@/components/atoms/Tabs";
@@ -25,6 +24,7 @@ import { markConnectAppsReturn, takeTemplatesHandoff } from "./SidebarTemplates"
 import { TeamFileTab } from "./TeamFileTab";
 import { TeamImportDetails } from "./TeamImportDetails";
 import { Problem } from "@/components/molecules/Problem";
+import { SearchField } from "@/components/molecules/SearchField";
 import "@/styles/settings.css";
 
 export interface TeamImportResult {
@@ -220,10 +220,7 @@ export function TeamLibraryPanel({ onClose, onImported, initialUrl }: {
               <TabList label={t("templates.source")} tabs={TABS.map(([value, label]) => ({ value, label: t(label) }))} />
             </Tabs>
             {tab === "explore" && (
-              <label className="flex h-8 w-full items-center gap-1.5 px-[11px] sm:w-[280px]">
-                <Search size={14} aria-hidden="true" className="shrink-0 text-ink/56" />
-                <BareField value={search} onValueChange={setSearch} placeholder={t("templates.search")} aria-label={t("templates.search")} className="min-w-0 flex-1 text-label" />
-              </label>
+              <SearchField value={search} onChange={setSearch} label={t("templates.search")} className="w-full sm:w-[280px]" />
             )}
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-7 pt-3">

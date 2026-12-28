@@ -16,6 +16,7 @@ import { MESSENGER_LABELS } from "../../../../../../packages/shared/messengers";
 import { ModelPicker } from "@/components/organisms/model-picker/ModelPicker";
 import { Card } from "@/components/molecules/RowGroup";
 import { LoadFailed } from "@/components/molecules/LoadFailed";
+import { Problem } from "@/components/molecules/Problem";
 
 export function targetPages(target: SettingsBotTarget, bot: Bot): SubPage[] {
   const page = { id: `bot:${target.row}`, title: sheetLabel(target.row, bot) };
@@ -71,7 +72,7 @@ function NewBotModelRow() {
           <ModelPicker bot={bot} threadId={bot.threadId} forThisOnly label={<RowText title={t("settings.newBotModel.title")} />} />
         </div>
       </BotEditorStore>
-      {notSaved && <p role="alert" className="px-2 pb-1.5 text-label text-danger">{notSaved}</p>}
+      <Problem at="row">{notSaved}</Problem>
     </>
   );
 }

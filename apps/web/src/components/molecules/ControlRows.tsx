@@ -6,11 +6,12 @@ import { Pressable } from "@/components/atoms/Pressable";
 import { RadioRow } from "@/components/atoms/Radio";
 import { Switch } from "@/components/atoms/Switch";
 import { Dropdown, type DropdownOption } from "./Dropdown";
-import { rowCls, RowText, RowMark, RowIcon } from "./Row";
+import { HintOrError, rowCls, RowText, RowMark, RowIcon } from "./Row";
 
-export function SwitchRow({ title, hint, icon, leading, checked, onChange, disabled, label, tooltip, extra, wholeRow = false, "data-advanced-switch": advancedSwitch, ...rest }: {
+export function SwitchRow({ title, hint, error, icon, leading, checked, onChange, disabled, label, tooltip, extra, wholeRow = false, "data-advanced-switch": advancedSwitch, ...rest }: {
   title: ReactNode;
   hint?: ReactNode;
+  error?: ReactNode;
   icon?: GlyphIcon;
   leading?: ReactNode;
   checked: boolean;
@@ -30,11 +31,11 @@ export function SwitchRow({ title, hint, icon, leading, checked, onChange, disab
     <Row {...rest} className={cn(rowCls, wholeRow && "cursor-pointer")}>
       {icon && <RowIcon icon={icon} />}
       {leading && <RowMark>{leading}</RowMark>}
-      <RowText title={title} hint={hint} hintId={hintId} />
+      <RowText title={title} hint={error ? <HintOrError hint={hint} error={error} /> : hint} hintId={hintId} />
       {extra}
       <Switch
         data-advanced-switch={advancedSwitch}
-        aria-describedby={hint ? hintId : undefined}
+        aria-describedby={hint || error ? hintId : undefined}
         checked={checked}
         disabled={disabled}
         title={tooltip}
@@ -45,9 +46,10 @@ export function SwitchRow({ title, hint, icon, leading, checked, onChange, disab
   );
 }
 
-export function SelectRow<V extends string>({ title, hint, leading, value, options, onChange, disabled, label, tooltip, ...rest }: {
+export function SelectRow<V extends string>({ title, hint, error, leading, value, options, onChange, disabled, label, tooltip, ...rest }: {
   title: ReactNode;
   hint?: ReactNode;
+  error?: ReactNode;
   leading?: ReactNode;
   value: V;
   options: readonly DropdownOption<V>[];
@@ -71,7 +73,7 @@ export function SelectRow<V extends string>({ title, hint, leading, value, optio
       )}
     >
       {leading && <RowMark>{leading}</RowMark>}
-      <RowText title={title} hint={hint} />
+      <RowText title={title} hint={error ? <HintOrError hint={hint} error={error} /> : hint} />
       <Dropdown
         look="bare"
         data-panel-select={rest["data-panel-select"]}

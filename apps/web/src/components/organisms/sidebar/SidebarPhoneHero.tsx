@@ -5,6 +5,7 @@ import { useStoreRef } from "@/state/store-ref";
 import { BotAvatar } from "@/components/atoms/Avatar";
 import { Pressable } from "@/components/atoms/Pressable";
 import { MenuContextTrigger, MenuTrigger } from "@/components/molecules/Menu";
+import { IconButton } from "@/components/atoms/IconButton";
 import { useBotMarkState } from "./mascot-presence";
 import { openListedBot } from "./open-listed-bot";
 import { useBotRow, type BotRow } from "./use-bot-row";
@@ -37,8 +38,8 @@ function ShownHero({ row: { bot, selected } }: { row: BotRow }) {
         <span className="text-title font-semibold leading-6 text-ink">{bot.name}</span>
         <span className="text-label leading-4 text-ink-secondary">{t("sidebar.bot.chiefOfStaff")}</span>
       </MenuContextTrigger>
-      <MenuTrigger payload={bot.id} data-bot-actions={bot.id} aria-label={t("sidebar.bot.actions", { name: bot.name })} title={t("sidebar.bot.actions", { name: bot.name })}
-        className="absolute right-0 top-0 flex size-10 items-center justify-center rounded-full text-ink-secondary hover:bg-raised hover:text-ink"><MoreHorizontal size={16} /></MenuTrigger>
+      <MenuTrigger payload={bot.id} data-bot-actions={bot.id}
+        render={<IconButton size="large" label={t("sidebar.bot.actions", { name: bot.name })} className="absolute right-0 top-0"><MoreHorizontal size={16} /></IconButton>} />
     </div>
   );
 }

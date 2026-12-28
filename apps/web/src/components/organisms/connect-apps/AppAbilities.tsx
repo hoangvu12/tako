@@ -25,8 +25,8 @@ export function AppAbilities({ app, name, count }: { app: string; name: string; 
   const [query, setQuery] = useState("");
   const [whole, setWhole] = useState(false);
   const label = t("connectApps.botsCanDo", { name });
-  if (!actions && failed) return <Card className="-mt-3"><LoadFailed askAgain={askAgain}>{t("connectApps.canDo.failed", { name })}</LoadFailed></Card>;
-  if (!actions) return count === 0 ? null : <Card data-app-abilities="" className="-mt-3"><FoldRow title={label} value={count === undefined ? undefined : formatCount(count)}><NoteRow aria-busy="true">{t("common.checking")}</NoteRow></FoldRow></Card>;
+  if (!actions && failed) return <Card withAbove><LoadFailed askAgain={askAgain}>{t("connectApps.canDo.failed", { name })}</LoadFailed></Card>;
+  if (!actions) return count === 0 ? null : <Card data-app-abilities="" withAbove><FoldRow title={label} value={count === undefined ? undefined : formatCount(count)}><NoteRow aria-busy="true">{t("common.checking")}</NoteRow></FoldRow></Card>;
   if (!actions.length) return null;
   const needle = query.trim().toLowerCase();
   const matches = needle ? actions.filter((action) => `${action.label} ${action.about}`.toLowerCase().includes(needle)) : actions;
@@ -39,7 +39,7 @@ export function AppAbilities({ app, name, count }: { app: string; name: string; 
   }).filter((group) => group.shown.length > 0);
   const hidden = matches.length - groups.reduce((sum, group) => sum + group.shown.length, 0);
   return (
-    <Card data-app-abilities="" className="-mt-3"><FoldRow title={label} value={formatCount(actions.length)}>
+    <Card data-app-abilities="" withAbove><FoldRow title={label} value={formatCount(actions.length)}>
       <ColRow>
         {actions.length > SHOWN && <SearchField label={t("connectApps.botsCanDo.search", { name })} value={query} onChange={setQuery} />}
         {groups.map(({ effect, shown }) => (

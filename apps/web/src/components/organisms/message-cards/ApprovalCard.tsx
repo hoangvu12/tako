@@ -32,6 +32,7 @@ import { AnsweredBar, DeletedBotBar, useCardRule } from "./AnsweredBar";
 import { UndoSlot, useUndo } from "./UndoSlot";
 import { changedLines, type SettingsChange } from "../../../../../../packages/shared/settings-change";
 import { ServiceTile } from "@/components/atoms/icons/ServiceIcon";
+import { Problem } from "@/components/molecules/Problem";
 import { appLogo } from "@/components/organisms/connect-apps/logos";
 
 interface ToolLabels {
@@ -221,7 +222,7 @@ function AppliedChangeLine({
             : <div className="rounded-[12px] bg-(--card-code-fill) px-3 pb-2"><SkillFiles request={skill} /></div>}
         </div>
       ) : undefined} beside={index === last && <UndoSlot undone={undone && !card.waitRequest} undoing={undoing} onUndo={canUndo ? undo : undefined} />} />)}
-      {error && <div role="alert" className="-mt-3 text-center text-small text-warning">{error}</div>}
+      <Problem at="inline" className="-mt-3 text-center">{error}</Problem>
     </div>
   );
 }

@@ -20,6 +20,7 @@ import { BotPointer } from "./BotPointer";
 import { StreamSurface, type StreamSurfaceHandle, type SurfaceConnect } from "./StreamSurface";
 import { Pressable } from "@/components/atoms/Pressable";
 import { Spinner } from "@/components/atoms/Spinner";
+import { Problem } from "@/components/molecules/Problem";
 import { SignInBanner } from "@/components/organisms/message-cards/SignInRequestCard";
 import { COMPUTER_SCREEN_ASPECT } from "./ComputerScreenMascot";
 import { fixtureInput, fixtureTabs, tabsOf } from "./local-browser-tabs";
@@ -299,7 +300,7 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
           onSettled={phone ? () => dispatch?.({ type: "toggleSettings", open: false }) : undefined}
         />
       )}
-      {error && <p role="alert" className="m-0 ps-1 text-small text-danger">{error}</p>}
+      <Problem at="inline" className="ps-1">{error}</Problem>
     </section>
   );
 }

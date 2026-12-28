@@ -19,6 +19,7 @@ import { useOtherDevice } from "@/lib/other-device";
 import { useStore, type Bot } from "@/state/store";
 import { botOpensTo } from "@/state/thread-navigation";
 import { MessageSquare, MoreHorizontal } from "../icons";
+import { RoundButton } from "./RoundButton";
 import { SheetPush } from "./SheetPush";
 import { BotSwitch } from "@/components/molecules/BotSwitch";
 import { Rows } from "@/components/molecules/RowGroup";
@@ -70,7 +71,7 @@ function Page({ open, shown, bot, onClose, onOpenCopy, closeSheetForChat }: Page
       childrenHandleOffline
       webBarActions={!offline && (
         <Menu label={t("mobile.routines.actions")} rows={rows}>
-          <MenuTrigger aria-label={t("mobile.routines.actions")} className="mobile-press flex size-11 items-center justify-center rounded-full bg-menu text-ink"><MoreHorizontal size={20} aria-hidden="true" /></MenuTrigger>
+          <MenuTrigger render={<RoundButton label={t("mobile.routines.actions")}><MoreHorizontal size={20} aria-hidden="true" /></RoundButton>} />
         </Menu>
       )}
     >

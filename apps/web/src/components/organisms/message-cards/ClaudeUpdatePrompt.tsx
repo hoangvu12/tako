@@ -9,6 +9,7 @@ import { friendlyError } from "@/lib/plain-error";
 import { Spinner } from "@/components/atoms/Spinner";
 import { IconButton } from "@/components/atoms/IconButton";
 import { Button } from "@/components/atoms/Button";
+import { Problem } from "@/components/molecules/Problem";
 
 const UPDATE_COMMAND = "claude update";
 
@@ -89,7 +90,7 @@ export function ClaudeUpdatePrompt({
       )}
       {(phase.kind === "manual" || phase.kind === "failed") && (
         <>
-          {phase.kind === "failed" && <p className="mb-1.5 break-words text-danger">{phase.error}</p>}
+          {phase.kind === "failed" && <Problem at="inline" className="mb-1.5 wrap-anywhere">{phase.error}</Problem>}
           <p className="leading-relaxed text-ink-secondary">{t("chat.claudeUpdate.manual")}</p>
           <div className="mt-1.5 flex items-center gap-1 rounded-md bg-inset/60 px-2 py-1 font-mono text-[12px]">
             <span className="flex-1 select-all">{UPDATE_COMMAND}</span>

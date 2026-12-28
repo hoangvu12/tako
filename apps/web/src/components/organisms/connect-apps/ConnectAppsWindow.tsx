@@ -35,7 +35,7 @@ import { useApps } from "./use-apps";
 import { useConnectAppsNav } from "./use-nav";
 import { useConnectAppsPhoneBar } from "./use-phone-bar";
 import { AppsRail, BesideConnected, formatCount, AppSearch, listedNames, TopNote, UncheckedList } from "./window-parts";
-import { ScrollThumb } from "@/components/organisms/connect-apps/ScrollThumb";
+import { ScrollThumb } from "@/components/molecules/ScrollThumb";
 import { say } from "@/components/molecules/Toasts";
 import { WindowedRows } from "@/components/organisms/connect-apps/WindowedRows";
 import "./connect-apps.css";
@@ -217,7 +217,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
   };
 
   const unreadCard = unread && (
-    <Card className={page.kind === "detail" ? undefined : "-mt-3"}>
+    <Card withAbove={page.kind !== "detail"}>
       <div role="alert">
         <ItemRow title={t(offline ? "connectApps.homeOffline.short" : "connectApps.unchecked")} hint={t(offline ? "connectApps.homeOffline.hint" : "connectApps.unchecked.hint")}>
           <Button size="row" data-again="" onClick={connections.reload}>{t("connectApps.retry")}</Button>
@@ -249,7 +249,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
           : mine.length > 0 ? <TopNote title={t("apps.connected")}>{listedNames(mine.map(({ label }) => label))}</TopNote>
           : <TopNote title={t("connectApps.nothingYet")}>{t("connectApps.nothingYet.hint")}</TopNote>)}
         {connected.length > 0 && <Card label={t("apps.connected")} className={APP_ROWS[size]} action={home && <BesideConnected unchecked={unchecked} foundLate={mine.filter((entry) => !connected.includes(entry) && !rest.includes(entry)).map(({ label }) => label)} />} data-list="connected">{rows(connected)}</Card>}
-        {home && <Card className={connected.length > 0 ? "-mt-3" : undefined}><NavRow title={t("connectApps.ownServers")} value={apps.ownServerCount ? formatCount(apps.ownServerCount) : undefined} onClick={openServers} data-own-servers="" /></Card>}
+        {home && <Card withAbove={connected.length > 0}><NavRow title={t("connectApps.ownServers")} value={apps.ownServerCount ? formatCount(apps.ownServerCount) : undefined} onClick={openServers} data-own-servers="" /></Card>}
         {rest.length > 0 && <Card label={home ? t("connectApps.popular") : appCount(rest.length)} className={APP_ROWS[size]} data-list="apps">{rows(rest)}</Card>}
         {home && compact && (
           <Card label={t("connectApps.categories")}>
@@ -257,7 +257,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
             {categories.map(({ category, count }) => <NavRow key={category} title={t(CATEGORY_LABEL[category])} value={total === null ? undefined : formatCount(count)} onClick={() => pick({ kind: "category", category })} />)}
           </Card>
         )}
-        {home && compact && <Card className="-mt-3"><NavRow title={t("connectApps.templates")} onClick={toTemplates} data-bot-templates-link="" /></Card>}
+        {home && compact && <Card withAbove><NavRow title={t("connectApps.templates")} onClick={toTemplates} data-bot-templates-link="" /></Card>}
       </PanelSections>
     );
   };

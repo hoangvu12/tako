@@ -47,7 +47,7 @@ export function HomeGroup() {
   return (
     <Card label={t("settings.home.title")} hint={t("settings.home.hint")} data-settings-block="home" action={notRefreshed}>
       {!view && (listed.failed ? <UntilLoaded of={listed} lines={2} /> : <div aria-busy="true" className={rowCls}><RowText title={t("settings.home.device")} /></div>)}
-      {view && <SelectRow data-panel-row="home" title={t("settings.home.device")} hint={error && <span role="alert" className="text-danger">{error}</span>}
+      {view && <SelectRow data-panel-row="home" title={t("settings.home.device")} error={error}
         value={view.home ?? NONE} options={options} disabled={saving} onChange={(home) => void pick(home)} />}
       {view?.home && waits && <NavRow data-panel-row="home-waits" title={t("settings.home.waits")} value={t("settings.home.review")} disabled={saving} onClick={() => void pick(view.home!)} />}
       {view?.home && !view.reachable && <NoteRow tone="warn">{t("settings.home.unreachable", { name: homeName ?? t("settings.home.unknown") })}</NoteRow>}

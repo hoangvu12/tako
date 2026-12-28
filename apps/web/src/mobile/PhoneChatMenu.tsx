@@ -5,6 +5,7 @@ import { Menu, MenuTrigger, type MenuRow } from "@/components/molecules/Menu";
 import { formatTranscriptMarkdown } from "@/lib/export-transcript";
 import { t } from "@/lib/i18n";
 import { usePlatform } from "./platform";
+import { RoundButton } from "./RoundButton";
 
 const PHONE_LABEL: Record<string, Parameters<typeof t>[0]> = { find: "mobile.chat.find", copy: "mobile.chat.copyChat" };
 
@@ -30,14 +31,8 @@ export function PhoneChatMenu({ bot }: { bot: Bot }) {
   } : null;
   return (
     <Menu wide label={t("mobile.chat.more")} rows={phoneChatItems(items, share)}>
-      <MenuTrigger
-        aria-label={t("mobile.chat.more")}
-        title={t("mobile.chat.more")}
-        data-phone-chat-more=""
-        className="mobile-press m-glass pointer-events-auto relative inline-flex size-11 items-center justify-center rounded-full text-ink"
-      >
-        <MoreHorizontal size={20} strokeWidth={1.8} />
-      </MenuTrigger>
+      <MenuTrigger title={t("mobile.chat.more")} data-phone-chat-more=""
+        render={<RoundButton glass label={t("mobile.chat.more")} className="pointer-events-auto"><MoreHorizontal size={20} strokeWidth={1.8} /></RoundButton>} />
     </Menu>
   );
 }

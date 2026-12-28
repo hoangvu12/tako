@@ -375,29 +375,6 @@ body {
 }
 
 @layer components {
-  .ui-pill {
-    display: inline-flex;
-    max-width: 100%;
-    min-width: 0;
-    align-items: center;
-    gap: 0.5rem;
-    min-height: 1.75rem;
-    padding: 0.125rem 0.75rem;
-    border: 1px solid transparent;
-    border-radius: 9999px;
-    background: var(--color-control);
-    color: var(--color-ink-secondary);
-    font-size: 13px;
-    font-weight: 500;
-    line-height: 1.25rem;
-    transition: background-color 120ms ease, color 120ms ease;
-  }
-  button.ui-pill:enabled:hover:where(:not(html[data-mobile-app] *)),
-  a.ui-pill:hover:where(:not(html[data-mobile-app] *)) {
-    background: var(--color-raised-hover);
-    color: var(--color-ink);
-  }
-  button.ui-pill:disabled { opacity: 0.6; }
   .ui-chip {
     display: inline-flex;
     max-width: 100%;
@@ -423,9 +400,6 @@ body {
   }
   @container style(--code-color-scheme: dark) {
     body { --color-scrim: rgb(0 0 0 / 0.7); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .ui-pill { transition: none; }
   }
 }
 
@@ -830,12 +804,6 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
   [role="dialog"] {
     border: 2px solid var(--color-ink);
   }
-  .ui-pill {
-    border: 2px solid var(--color-ink);
-    box-shadow: 2px 2px 0 var(--color-ink);
-    font-weight: 700;
-    transition: transform 90ms ease, box-shadow 90ms ease, background-color 120ms ease, color 120ms ease;
-  }
   [data-button-look]:not([data-button-look="quiet"]) {
     border: 2px solid var(--color-ink);
     box-shadow: 2px 2px 0 var(--color-ink);
@@ -879,18 +847,6 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
   }
   :is([role="progressbar"], [role="meter"]).overflow-hidden > .bg-danger {
     background-color: #ff7a66;
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    button.ui-pill:enabled:hover,
-    a.ui-pill:hover {
-      transform: translate(-1px, -1px);
-      box-shadow: 3px 3px 0 var(--color-ink);
-    }
-    button.ui-pill:enabled:active,
-    a.ui-pill:active {
-      transform: translate(2px, 2px);
-      box-shadow: 0 0 0 var(--color-ink);
-    }
   }
 }
 

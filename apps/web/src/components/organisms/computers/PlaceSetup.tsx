@@ -11,6 +11,7 @@ import { CopyRow, fieldRowCls, NoteRow } from "@/components/molecules/Row";
 import { FIELD_LABEL } from "@/components/atoms/field-look";
 import { Dialog } from "@/components/molecules/Dialog";
 import { DRAWER_STUCK_ACTIONS, RUNNING_WORDS } from "@/components/molecules/drawer-look";
+import { Problem } from "@/components/molecules/Problem";
 import { message } from "./vps-link-parts";
 
 const FORM = "flex flex-col gap-5";
@@ -78,7 +79,7 @@ export function OwnServerSetup({ inline, onClose }: { inline?: boolean; onClose:
       </label>
       <span id="setup-code-hint" className="px-2.5 text-small text-ink-secondary drawer:px-(--field-x,16px)">{t("placeSetup.codeHint")}</span>
     </div>}
-    {error && <p id="setup-error" role="alert" className="m-0 px-2.5 text-small text-danger [overflow-wrap:anywhere] drawer:px-(--field-x,16px) drawer:text-body">{error.text}</p>}
+    {error && <Problem id="setup-error" className="wrap-anywhere">{error.text}</Problem>}
     <div className={DRAWER_STUCK_ACTIONS}><Button type="submit" look="primary" busy={busy} busyLabel={t("placeSetup.connecting")} disabled={!address.trim()}>{t("placeSetup.connect")}</Button></div>
   </>;
   if (inline) return <form data-place-setup-way="address" noValidate onSubmit={(event) => void submit(event)} className={FORM}>

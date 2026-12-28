@@ -108,12 +108,12 @@ In `molecules/`. A row and a group take their size from where they stand: in Set
 
 | Part | For |
 |---|---|
-| `Card` | A group of rows with its `label`, an `action` beside it, a `hint` under it and a `footnote` below; an `error` takes the footnote's place and keeps its room. `RowSection` is the same without the surface, `Rows` the surface alone (`look="page"` for a page that is all one text), `CardLabel` the heading alone, `LabelAction` a small action for its end |
+| `Card` | A group of rows with its `label`, an `action` beside it, a `hint` under it and a `footnote` below; an `error` takes the footnote's place and keeps its room. `withAbove` when it belongs to the card above it: half the gap. `RowSection` is the same without the surface, `Rows` the surface alone (`look="page"` for a page that is all one text), `CardLabel` the heading alone, `LabelAction` a small action for its end |
 | `PanelSections`, `SettingsLook` | The cards of a page under each other, in a panel and in Settings |
 | `NavRow` | A row that opens a page; `external` when it opens outside Tako |
 | `ItemRow` | A thing with its `value` or its own controls at the end; `error` and `message` say what went wrong with it. `wide` puts a wide control under the words, over the whole row, where the page is narrow |
 | `OpenRow` | A thing that opens and also has controls of its own |
-| `SwitchRow`, `SelectRow`, `CheckRow`, `ChoiceRow` | On or off, one from a list, ticked, one of these. `SwitchRow` with `wholeRow` turns when it is pressed anywhere, as on the phone |
+| `SwitchRow`, `SelectRow`, `CheckRow`, `ChoiceRow` | On or off, one from a list, ticked, one of these. In the first two an `error` takes the place of the `hint`. `SwitchRow` with `wholeRow` turns when it is pressed anywhere, as on the phone |
 | `CopyRow`, `NoteRow`, `ColRow` | Text to copy, a sentence, anything as high as it needs |
 | `FoldRow`, `FoldSection`, `FoldedWords`, `Fold` | A row that opens more rows, a whole section that does, a word in a card that opens the text under it, the moving part alone |
 | `HistoryRow` | Something that happened, in a `ul className="contents"`: when, what, and lines with a short name each once it is open; `quiet` when it needs no attention, `failed` for a warning sign, `value` for a short word before the arrow. On a narrow page the time stands under the words |

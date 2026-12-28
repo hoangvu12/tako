@@ -1,5 +1,5 @@
 import { memo, type CSSProperties, type HTMLAttributes, type ReactNode, type RefObject } from "react";
-import { Pressable } from "@/components/atoms/Pressable";
+import { Button } from "@/components/atoms/Button";
 import { TranscriptCardSlot } from "@/components/molecules/TranscriptCardSlot";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -68,7 +68,7 @@ export function LaterRows({ count, onShow }: { count: number; onShow: () => void
   if (count === 0) return null;
   return (
     <div className="mb-10 flex justify-center">
-      <Pressable onClick={onShow} className="ui-pill">{t("chat.showLater", { count })}</Pressable>
+      <Button size="row" onClick={onShow}>{t("chat.showLater", { count })}</Button>
     </div>
   );
 }

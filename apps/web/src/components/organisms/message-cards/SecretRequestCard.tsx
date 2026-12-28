@@ -283,7 +283,7 @@ function SecretRequestCardBody({
           <PasswordField size="card" showLabel={showLabel} autoComplete="new-password" dir="ltr" value={again} onValueChange={setAgain} maxLength={1024} wrong={passwordsDiffer}
             placeholder={t("backup.confirmPassword")} disabled={saving} aria-label={t("backup.confirmPassword")} className="mt-2" />
         )}
-        {needsServer && <div className="mt-2"><EmailServerInputs value={server} onChange={setServer} size="card" /></div>}
+        {needsServer && <div className="mt-3"><EmailServerInputs value={server} onChange={setServer} size="card" /></div>}
         {login && (
           <PasswordField size="card" showLabel={t("keys.row.show")} name="totp" autoComplete="off" dir="ltr" value={totp} onValueChange={setTotp}
             placeholder={t("logins.totp")} disabled={saving} aria-label={t("logins.totp")} title={t("logins.totpHint")} maxLength={2048} className="mt-2" />

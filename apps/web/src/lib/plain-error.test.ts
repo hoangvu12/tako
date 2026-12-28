@@ -83,3 +83,14 @@ it("says a reply's quoted message is gone in the app's own sentence, not the ser
 it("says a send over the server's size limit is too large in plain words, never the server's own 'body too large'", () => {
   expect(friendlyError(new Error("body too large"))).toBe("That's too large to send. Try a smaller file or a shorter message.");
 });
+
+it.each([
+  ["nothing is waiting on an answer in this conversation", "This card is no longer open."],
+  ["The request is no longer open.", "This card is no longer open."],
+  ["this credential request is no longer available", "This card is no longer open."],
+  ["This routine confirmation card is no longer available", "This card is no longer open."],
+  ["this sign-in request was already answered in the chat", "This was already answered."],
+  ["this question is no longer available", "This question isn't open any more, so your answer wasn't sent. Reply in the chat instead."],
+])("says what a card that is over means for the person, not the server's own '%s'", (server, person) => {
+  expect(friendlyError(new Error(server))).toBe(person);
+});

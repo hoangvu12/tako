@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Button } from "../components/atoms/Button";
 import { TextField } from "../components/atoms/TextField";
 import { TextLink } from "../components/atoms/TextButton";
+import { Problem } from "../components/molecules/Problem";
 import { DesktopWorkspaceSwitcher } from "../components/organisms/sidebar/DesktopWorkspaceSwitcher";
 import { productName } from "../lib/brand";
 
@@ -134,7 +135,7 @@ export function PairPage({ initialCode, reason }: { initialCode: string | null; 
               This device
             </label>
             <TextField id="pair-label" size="card" value={label} onValueChange={setLabel} maxLength={80} />
-            {error ? <p className="mt-3 text-label text-danger" role="alert">{error}</p> : null}
+            <Problem at="inline" className="mt-3">{error}</Problem>
             <Button type="submit" look="primary" size="card" busy={busy} busyLabel="Connecting…" className="mt-5 w-full">Connect</Button>
           </form>
         )}

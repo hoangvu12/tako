@@ -158,7 +158,7 @@ export function AppPage({ entry, apps, compact, unreadCard, ownBotsOnly, ownCard
       {result && <UnderTheCard role="status" data-result="">{result}</UnderTheCard>}
       {(listing || entry.id === EMAIL) && <AppAbilities app={listing?.id ?? entry.id} name={entry.label} count={listing?.actions} />}
       {(others.length > 0 || twoOwnWays) && (
-        <Card data-other-ways="" className="-mt-3"><FoldRow title={t("connectApps.otherWays")} open={waysShown} onToggle={() => setUnfolded(!waysShown)}>
+        <Card data-other-ways="" withAbove><FoldRow title={t("connectApps.otherWays")} open={waysShown} onToggle={() => setUnfolded(!waysShown)}>
           {others.map(other)}
           {twoOwnWays && (
             <div data-way="token" className="contents">
