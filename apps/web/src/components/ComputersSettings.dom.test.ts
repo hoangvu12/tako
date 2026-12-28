@@ -9,8 +9,9 @@ import { forgetAnswers } from "@/state/server-data/kept-answers";
 const { ComputersGroup } = await import("./ComputersSettings");
 
 beforeEach(forgetAnswers);
-afterEach(() => {
+afterEach(async () => {
   vi.unstubAllGlobals();
+  await vi.waitFor(() => expect(document.querySelector("[role=alertdialog]")).toBeNull(), { timeout: 5_000 });
   document.body.innerHTML = "";
 });
 
