@@ -54,7 +54,7 @@ function OptionFace({ option, chosen }: { option: DropdownOption; chosen: boolea
 function GroupHeading({ label, end, hint, first, above }: { label: string; end?: string; hint?: string; first: boolean; above: number }) {
   return (
     <div role="presentation" data-select-heading="" style={{ zIndex: above }}
-      className={cn("-mx-1.5 flex min-h-7 shrink-0 items-center justify-between gap-4 bg-menu px-3.5 text-small text-ink-tertiary", !first && "sticky -bottom-1.5 shadow-[0_-0.5px_0_var(--color-edge)]")}>
+      className={cn("-mx-1.5 flex min-h-7 shrink-0 items-center justify-between gap-4 bg-(--popup-surface) px-3.5 text-small text-ink-tertiary", !first && "sticky -bottom-1.5 shadow-[0_-0.5px_0_var(--color-edge)]")}>
       <span>
         <span className="block">{label}</span>
         {hint && <span className="block pb-1">{hint}</span>}

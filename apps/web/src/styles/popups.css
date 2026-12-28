@@ -8,12 +8,13 @@
   --popup-out: var(--dm-menu-out-ms, calc(80ms * var(--motion-scale, 1)));
   --popup-from: var(--dm-menu-scale, 0.97);
   --popup-slide: -4px;
+  --popup-surface: var(--color-menu);
   inset: auto;
   margin: 0;
   border: 0;
   border-radius: var(--radius-menu);
   outline: none;
-  background-color: var(--color-menu);
+  background-color: var(--popup-surface);
   color: var(--color-ink);
   box-shadow: var(--shadow-popover);
   transform-origin: var(--transform-origin);
@@ -21,6 +22,10 @@
 }
 .tako-popup > * { --focus-tint: initial; }
 :root:is([data-skin="midnight"], [data-skin="grok-dark"]) .tako-popup { box-shadow: none; }
+:root:not([data-mobile-app]):is([data-skin="midnight"], [data-skin="grok-dark"]) .tako-popup {
+  --popup-surface: #262626;
+  box-shadow: 0 0 0 0.5px rgb(245 245 245 / 0.1), 0 18px 44px -16px rgb(0 0 0 / 0.93);
+}
 .tako-popup[data-open] {
   animation: popup-fade-in var(--popup-in) var(--motion-ease-out, var(--tako-ease-out)), popup-grow-in var(--popup-in) var(--motion-ease-out, var(--tako-ease-out));
 }
