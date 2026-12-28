@@ -193,6 +193,7 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
     bar.setShape([]);
     if (reach) cutTimer = setTimeout(() => { if (bar && opening) bar.setShape([reach]); }, CUT_AFTER_STILL_MS);
   }
+  const letPointerThrough = () => bar.setIgnoreMouseEvents(true, { forward: opening !== 0 });
   function hideUntilDrawn() {
     bar.setOpacity(0);
     clearTimeout(drawnTimer);
@@ -245,6 +246,7 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
     openWindows();
     untilClosed = new AbortController();
     opening = ++openings;
+    letPointerThrough();
     isChatting = isClosing = false;
     display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
     const recent = lastUsed && Date.now() - lastUsed.at < SAME_BOT_WITHIN_MS ? lastUsed.botId : null;
@@ -315,7 +317,7 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
     bots.receive("ambient:viewing", null);
     askForBots();
     if (bar && !bar.isDestroyed()) {
-      bar.setIgnoreMouseEvents(true, { forward: true });
+      letPointerThrough();
       bar.blur();
       bar.hide();
       tellBar();
@@ -380,7 +382,7 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
       }
       showBar();
     },
-    "point:pointer": (isOnShape) => bar.setIgnoreMouseEvents(isOnShape !== true, { forward: true }),
+    "point:pointer": (isOnShape) => { if (isOnShape) bar.setIgnoreMouseEvents(false); else letPointerThrough(); },
     "point:reach": (part) => {
       reach = part;
       cutWhenStill();

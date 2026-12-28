@@ -43,6 +43,6 @@ export function openBar({ BrowserWindow, url, log }) {
   const win = open(BrowserWindow, { width: 1, height: 1, title: "Tako point and chat" }, {
     preload: "./bar-preload.cjs", log, load: (bar) => bar.loadURL(url),
   });
-  win.setIgnoreMouseEvents(true, { forward: true });
+  win.setIgnoreMouseEvents(true);
   return win;
 }
