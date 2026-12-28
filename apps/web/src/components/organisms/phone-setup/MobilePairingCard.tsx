@@ -394,7 +394,7 @@ export function MobilePairingCard({ direct, thisComputer }: {
     if (flow !== "link") return loadingStep;
     return (
       <div data-phone-link="" data-phone-direct="" className="flex w-full flex-col">
-        <p className="m-0 mb-3 text-pretty text-label tracking-[-0.08px] text-ink/68">{t("settings.phone.whichSub")}</p>
+        <p className="m-0 mb-3 text-pretty text-label tracking-[-0.08px] text-ink/68 drawer:px-1 drawer:text-lead">{t("settings.phone.whichSub")}</p>
         {linkCard()}
         <div className="mt-4">{steps}</div>
       </div>

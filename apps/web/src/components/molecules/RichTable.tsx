@@ -1,8 +1,7 @@
-import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Icon } from "@/components/atoms/icons/Icon";
-import { createPortal } from "react-dom";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { ArrowDown, ArrowUp, Check, Copy, Download, Maximize2, Search, WrapText, X } from "@/icons";
+import { ArrowDown, ArrowUp, Check, Copy, Download, Maximize2, Search, WrapText } from "@/icons";
 import { downloadTableCsv, numericColumns, SEARCHABLE_TABLE_ROWS, tableCsv, tableRowOrder, type TableSort } from "@/lib/table-data";
 import { t } from "@/lib/i18n";
 import { BareField } from "@/components/atoms/BareField";
@@ -11,7 +10,7 @@ import { copyText } from "@/lib/copy-text";
 import { columnMinimums, fitsColumns } from "@/lib/table-fit";
 import { cn } from "@/lib/cn";
 import { phoneBridge } from "@/lib/phone-bridge";
-import { WindowCaptionButtons } from "@/components/organisms/app-frame/WindowCaptionButtons";
+import { Dialog } from "./Dialog";
 
 export interface TableCell { text: string; content?: ReactNode; align?: TableAlign; vAlign?: "top" | "middle" | "bottom" }
 export type TableAlign = "left" | "center" | "right" | "start" | "end";
@@ -26,37 +25,15 @@ export interface RichTableProps {
   card?: boolean;
 }
 
-export function TableDialog(props: { title: string; closeLabel?: string; onClose: () => void; children: ReactNode; returnFocus: HTMLElement | null }) {
+export function TableDialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const phone = phoneBridge();
   const opened = useRef(false);
   useEffect(() => {
     if (!phone || opened.current) return;
     opened.current = true;
-    phone.view({ kind: "page", title: props.title, body: <div className="px-3">{props.children}</div> }, props.onClose);
+    phone.view({ kind: "page", title, body: <div className="px-3">{children}</div> }, onClose);
   }, []);
-  return phone ? null : <ModalTableDialog {...props} />;
-}
-
-function ModalTableDialog({ title, closeLabel = t("table.close"), onClose, children, returnFocus }: { title: string; closeLabel?: string; onClose: () => void; children: ReactNode; returnFocus: HTMLElement | null }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const id = useId();
-  useEffect(() => {
-    const dialog = ref.current!;
-    dialog.showModal();
-    return () => { dialog.close(); if (returnFocus?.isConnected) returnFocus.focus(); };
-  }, [returnFocus]);
-  return createPortal(
-    <dialog ref={ref} aria-labelledby={id} onCancel={onClose} onClose={() => { if (!ref.current?.open) onClose(); }}
-      onKeyDown={(event) => { if (event.key === "Escape") event.stopPropagation(); }}
-      className="m-auto flex max-h-[min(94dvh,calc(100dvh-2*var(--caption-top,0px)))] w-[min(96vw,1400px)] max-w-none flex-col overflow-hidden rounded-2xl border border-transparent bg-panel p-0 text-ink shadow-2xl backdrop:bg-black/55">
-      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-transparent px-4 py-3">
-        <h2 id={id} className="min-w-0 truncate text-sm font-medium">{title}</h2>
-        <IconButton autoFocus label={closeLabel} onClick={onClose}><X size={16} /></IconButton>
-      </header>
-      <div className="min-h-0 overflow-auto p-3 sm:p-5">{children}</div>
-      <WindowCaptionButtons />
-    </dialog>, document.body,
-  );
+  return phone ? null : <Dialog size="wide" title={title} onClose={onClose}>{children}</Dialog>;
 }
 
 const TABLE_CARD = "relative w-fit min-w-[min(100%,18rem)] max-w-full overflow-hidden rounded-2xl bg-(--chat-card) text-ink shadow-[0_2px_8px_var(--card-lift)]";
@@ -67,7 +44,6 @@ export function RichTable({ columns, rows, name = t("table.title"), expanded = f
   const [sort, setSort] = useState<TableSort>(null);
   const [wrap, setWrap] = useState(true);
   const [open, setOpen] = useState(false);
-  const trigger = useRef<HTMLElement | null>(null);
   const inChat = useRef<{ query: string; sort: TableSort }>({ query, sort });
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const values = useMemo(() => rows.map((row) => row.map((cell) => cell.text)), [rows]);
@@ -91,8 +67,7 @@ export function RichTable({ columns, rows, name = t("table.title"), expanded = f
     </label>
   );
   const phone = phoneBridge();
-  const openLarge = (opener: HTMLElement) => {
-    trigger.current = opener;
+  const openLarge = () => {
     inChat.current = { query, sort };
     setOpen(true);
   };
@@ -101,9 +76,9 @@ export function RichTable({ columns, rows, name = t("table.title"), expanded = f
     setQuery(inChat.current.query);
     setSort(inChat.current.sort);
   };
-  const expand = (opener: HTMLElement) => {
+  const expand = () => {
     if (phone) return phone.view({ kind: "table", columns, rows, name, direction });
-    openLarge(opener);
+    openLarge();
   };
   const sortBy = (column: number) => setSort(sort?.column !== column ? { column, descending: false } : !sort.descending ? { column, descending: true } : null);
   const long = rows.length > SEARCHABLE_TABLE_ROWS;
@@ -112,7 +87,7 @@ export function RichTable({ columns, rows, name = t("table.title"), expanded = f
       <IconButton {...(phone ? { size: "large" } : { square: true, size: "row" })} label={t("table.copyPlain")} onClick={() => void copy()}>
         {copyState === "copied" ? <Check size={phone ? 17 : 15} /> : <Icon name="copy" size={phone ? 17 : 15} />}
       </IconButton>
-      <IconButton {...(phone ? { size: "large" } : { square: true, size: "row" })} label={t("table.expand")} data-table-expand="" onClick={(event) => expand(event.currentTarget)}>
+      <IconButton {...(phone ? { size: "large" } : { square: true, size: "row" })} label={t("table.expand")} data-table-expand="" onClick={expand}>
         <Maximize2 size={phone ? 17 : 15} />
       </IconButton>
     </>
@@ -149,10 +124,10 @@ export function RichTable({ columns, rows, name = t("table.title"), expanded = f
         {!small && <IconButton square size="row" label={t("table.wrap")} pressed={wrap} onClick={() => setWrap(!wrap)}><WrapText size={14} /></IconButton>}
         <IconButton square size="row" label={t("table.copy")} onClick={() => void copy()}>{copyState === "copied" ? <Check size={14} /> : <Copy size={14} />}</IconButton>
         <IconButton square size="row" label={t("table.download")} onClick={download}><Download size={14} /></IconButton>
-        {!large && <IconButton square size="row" label={t("table.expand")} onClick={(event) => openLarge(event.currentTarget)}><Maximize2 size={14} /></IconButton>}
+        {!large && <IconButton square size="row" label={t("table.expand")} onClick={openLarge}><Maximize2 size={14} /></IconButton>}
     </>;
     return (
-    <div className="rich-table w-fit min-w-[min(100%,var(--chat-prose-max))] max-w-full overflow-hidden rounded-2xl bg-(--chat-card) text-ink" dir="ltr">
+    <div className={cn("rich-table w-fit min-w-[min(100%,var(--chat-prose-max))] max-w-full overflow-hidden rounded-2xl bg-(--chat-card) text-ink", large && "flex flex-col *:shrink-0")} dir="ltr">
       {!small && <div className="flex flex-wrap items-center gap-1 border-b border-(--table-line) px-2 py-1.5">
         {search("flex min-w-24 flex-1 items-center gap-2 px-1 text-ink-secondary")}
         {actions}
@@ -169,7 +144,7 @@ export function RichTable({ columns, rows, name = t("table.title"), expanded = f
     </div>
     );
   };
-  return <><div hidden={open} className="chat-table">{surface(expanded)}</div>{open && <TableDialog title={name} returnFocus={trigger.current} onClose={closeLarge}>{surface(true)}</TableDialog>}</>;
+  return <><div hidden={open} className="chat-table">{surface(expanded)}</div>{open && <TableDialog title={name} onClose={closeLarge}>{surface(true)}</TableDialog>}</>;
 }
 
 type TableLook = "quiet" | "card";
@@ -221,7 +196,7 @@ function TableViewport({ columns, rows, order, name, wrap, large, sort, onSort, 
   const header = (column: TableColumn, index: number) => column.content ?? (column.text || t("table.column", { number: index + 1 }));
   const arrow = (index: number) => sort?.column === index && sort.descending ? <ArrowDown size={12} /> : <ArrowUp size={12} className={sort?.column !== index ? "opacity-35" : undefined} />;
   return <div ref={scroll} tabIndex={0} role="region" aria-label={name}
-    className={cn("overflow-auto overscroll-x-contain focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-accent/60", card && !fit && "[mask-image:linear-gradient(90deg,#000_calc(100%-40px),transparent)]")}
+    className={cn("overflow-auto overscroll-x-contain focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-accent/60", large && "min-h-0 shrink!", card && !fit && "[mask-image:linear-gradient(90deg,#000_calc(100%-40px),transparent)]")}
     style={{ maxHeight: large ? "65dvh" : virtual || !wrap ? 400 : undefined }} data-fit={fit || undefined}>
     <table dir={direction} aria-label={name} aria-rowcount={order.length + 1} className={cn("w-full border-separate border-spacing-0 text-[14px] leading-5", fit ? "table-auto" : "table-fixed")} style={fit ? undefined : { minWidth: widths.reduce((a, b) => a + b, 0) }}>
       {!fit && <colgroup>{widths.map((width, index) => <col key={index} style={{ width }} />)}</colgroup>}

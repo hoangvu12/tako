@@ -1,14 +1,11 @@
-import { IconButton } from "@/components/atoms/IconButton";
-import { Button } from "@/components/atoms/Button";
-import { ModalLayer } from "@/components/molecules/ModalLayer";
-import { OffReason, StaysOff } from "@/components/organisms/app-frame/OfflineDevice";
-import "@/styles/settings.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { TakoPicture } from "@/components/molecules/TakoPicture";
-import { ArrowLeft, Check, LoaderCircle, RefreshCw, X } from "@/icons";
+import { ArrowLeft, Check, LoaderCircle, RefreshCw } from "@/icons";
+import { Button } from "@/components/atoms/Button";
+import { IconButton } from "@/components/atoms/IconButton";
+import { Dialog } from "@/components/molecules/Dialog";
 import { engineReady } from "@/components/organisms/engines/EngineLibrary";
 import { ModelDirectory } from "@/components/organisms/engines/ModelDirectory";
-import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useModelCompanies } from "@/state/server-data/model-companies";
 import { aiWorks } from "@/lib/onboarding";
@@ -108,72 +105,29 @@ export function ConnectAi({ tested, onMore, onConnected, opened }: { tested: Wel
   );
 }
 
-export const DIALOG_LEAVE_MS = 120;
-
 export function ConnectAiDialog({ tested, directory = false, onClose, start, opened, onConnected }: { tested: WelcomeAiNow | null; directory?: boolean;
   onClose: () => void; start?: AiTileId; opened?: AiTileId; onConnected?: (tile: AiTileId) => void }) {
   const device = useOtherDevice();
   const [more, setMore] = useState(directory);
-  const box = useRef<HTMLDivElement>(null);
-  const [leaving, setLeaving] = useState(false);
-  const close = () => {
-    if (leaving) return;
-    setLeaving(true);
-    setTimeout(onClose, DIALOG_LEAVE_MS);
-  };
-  useEffect(() => {
-    const card = start ? box.current?.querySelector<HTMLElement>(`button[data-funnel-ai="${start}"]`) : null;
-    (card ?? box.current)?.focus({ preventScroll: true });
-  }, []);
   return (
-    <ModalLayer><div
-      data-settings-sheet
-      className="settings-scrim"
-      data-leaving={leaving ? "" : undefined}
-      inert={leaving || undefined}
+    <Dialog
+      data-connect-ai=""
+      size="list"
+      closeOnOutsidePress={false}
+      initialFocus={() => start && document.querySelector<HTMLElement>(`[data-connect-ai] button[data-funnel-ai="${start}"]`)}
+      title={more ? t("connectAi.more") : device ? t("connectAi.onDevice", { device: device.name }) : t("onboarding.meet.connectAi")}
+      leading={more && <IconButton data-connect-ai-back="" label={t("common.back")} onClick={() => setMore(false)}><ArrowLeft size={16} /></IconButton>}
+      onClose={onClose}
     >
-      <div aria-hidden="true" className="settings-backdrop" style={{ opacity: leaving ? 0 : 1, transition: `opacity ${DIALOG_LEAVE_MS}ms ease-out` }} />
-      <div
-        ref={box}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="connect-ai-title"
-        data-connect-ai=""
-        onKeyDown={(event) => {
-          if (event.key !== "Escape") return;
-          event.preventDefault();
-          event.stopPropagation();
-          close();
-        }}
-        className={cn(leaving && "animate-pop-out", "settings-dialog text-left")}
-      >
-        <button type="button" onClick={close} aria-label={t("common.close")} title={t("common.close")} className="settings-close">
-          <X size={14} />
-        </button>
-        <div className="settings-pane-header" style={{ flexWrap: "nowrap", justifyContent: "flex-start", paddingInlineStart: more ? 14 : 24 }}>
-          {more && (
-            <IconButton label={t("common.back")} data-connect-ai-back="" onClick={() => setMore(false)}>
-              <ArrowLeft size={16} />
-            </IconButton>
-          )}
-          <h2 id="connect-ai-title" className="settings-pane-title min-w-0 truncate">
-            {more ? t("connectAi.more") : device ? t("connectAi.onDevice", { device: device.name }) : t("onboarding.meet.connectAi")}
-          </h2>
-        </div>
-        <div className="settings-scroll p-4 pt-2">
-          <OffReason />
-          <StaysOff><StageSwap stage={more ? "directory" : "grid"}>
-            {more
-              ? <div data-connect-ai-directory=""><ModelDirectory /></div>
-              : <>
-                  <div className="mb-4 flex justify-center"><TakoPicture look="laptop" state="working" /></div>
-                  <ConnectAi tested={tested} onMore={device ? undefined : () => setMore(true)} onConnected={onConnected} opened={opened} />
-                  {device && <p className="mt-3 text-center text-[13px] leading-[18px] text-ink-secondary">{t("connectAi.restThere", { device: device.name })}</p>}
-                </>}
-          </StageSwap></StaysOff>
-        </div>
-      </div>
-    </div></ModalLayer>
+      <StageSwap stage={more ? "directory" : "grid"}>
+        {more
+          ? <div data-connect-ai-directory=""><ModelDirectory /></div>
+          : <>
+              <div className="mb-4 flex justify-center"><TakoPicture look="laptop" state="working" /></div>
+              <ConnectAi tested={tested} onMore={device ? undefined : () => setMore(true)} onConnected={onConnected} opened={opened} />
+              {device && <p className="mt-3 text-center text-[13px] leading-[18px] text-ink-secondary">{t("connectAi.restThere", { device: device.name })}</p>}
+            </>}
+      </StageSwap>
+    </Dialog>
   );
 }

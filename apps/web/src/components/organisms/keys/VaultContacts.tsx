@@ -1,5 +1,5 @@
 import { Fragment, useState, type ReactNode } from "react";
-import { AnimatePresence } from "motion/react";
+import { WindowPresence } from "@/components/molecules/Window";
 
 import { randomUuid } from "@/lib/random-uuid";
 import { cn } from "@/lib/cn";
@@ -112,8 +112,8 @@ function ContactDialog({ contact, onClose }: { contact: VaultContact | null; onC
         const lines = draft[field];
         const words = FIELD_WORDS[field];
         return (
-          <fieldset key={field} data-contact-list={field} className="m-0 flex flex-col gap-1 border-0 p-0">
-            <legend className={cn(fieldLabelCls, "mb-1")}>{t(words.label)}</legend>
+          <fieldset key={field} data-contact-list={field} className="m-0 flex flex-col gap-1 border-0 p-0 drawer:gap-2">
+            <legend className={cn(fieldLabelCls, "mb-1 drawer:mb-1.5")}>{t(words.label)}</legend>
             {lines.map(({ id, value }, index) => (
               <div key={id} className="flex items-center gap-1">
                 <TextField data-contact-field={`${field}:${index}`} value={value} maxLength={CONTACT_VALUE_MAX}
@@ -124,13 +124,13 @@ function ContactDialog({ contact, onClose }: { contact: VaultContact | null; onC
               </div>
             ))}
             {lines.length < CONTACT_VALUES_MAX && (
-              <div className="ps-1"><LabelAction data-panel-action={`add-${field}`} onClick={() => setLines(field, (all) => [...all, lineOf("")])}>{t(words.add)}</LabelAction></div>
+              <div className="ps-1 drawer:ps-2.5"><LabelAction data-panel-action={`add-${field}`} onClick={() => setLines(field, (all) => [...all, lineOf("")])}>{t(words.add)}</LabelAction></div>
             )}
           </fieldset>
         );
       })}
       {contact && (
-        <div className="flex justify-start">
+        <div className="flex justify-start drawer:flex-col">
           <Button busy={isRemoving} data-contact-action="delete" disabled={isSaving} onClick={() => void remove()}>{t("settings.vault.contacts.delete")}</Button>
         </div>
       )}
@@ -143,9 +143,9 @@ export function useContactDialog(): { edit: (contact: VaultContact | "new") => v
   return {
     edit: setOpen,
     dialog: (
-      <AnimatePresence>
+      <WindowPresence>
         {open && <ContactDialog key={open === "new" ? "new" : open.id} contact={open === "new" ? null : open} onClose={() => setOpen(null)} />}
-      </AnimatePresence>
+      </WindowPresence>
     ),
   };
 }

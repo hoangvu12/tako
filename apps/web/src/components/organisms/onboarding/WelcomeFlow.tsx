@@ -1,14 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent as ReactClipboardEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent as ReactClipboardEvent, type ReactNode } from "react";
 import { setEmailGateDone } from "@/lib/email-gate";
 import { chiefFor, chiefStepFits, createChiefPatch, myDefaultBot, stageIntro } from "@/lib/default-bot";
 import { completionPatch, firstRunPatch, markWelcomeFinished, resumeBeat, showWelcome, type BeatId } from "@/lib/onboarding";
 import { clearWelcomeDraft, readWelcomeDraft, saveWelcomeDraft } from "@/lib/welcome-draft";
 import { looksLikeNotes } from "@/lib/assistant-notes";
 import { freeFallback } from "../../../../../../packages/shared/ai-ranking";
-import { usePlaceSetupOpen } from "@/lib/place-setup";
 import { api, useStore } from "@/state/store";
 import { engineReady } from "@/components/organisms/engines/EngineLibrary";
-import { trapTab } from "./trap-tab";
+import { Window } from "@/components/molecules/Window";
 import { useNotesIntake } from "@/components/organisms/composer/NotesWaiting";
 import { WindowDragStrip } from "@/components/organisms/app-frame/DesktopCapabilities";
 import { AiStep } from "./AiStep";
@@ -141,26 +140,12 @@ export function WelcomeFlow({
   const next = () => go(nextStep(steps, at), "next");
   const back = previousStep(steps, at);
 
-  const placeSheet = usePlaceSetupOpen();
-
   const takeNotes = useNotesIntake();
   const onPaste = (event: ReactClipboardEvent<HTMLDivElement>) => {
     const pasted = event.clipboardData.getData("text/plain");
     if (!looksLikeNotes(pasted)) return;
     event.preventDefault();
     takeNotes(pasted, setNotesLine);
-  };
-
-  const overlayOpen = Boolean(placeSheet);
-  const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (event.key === "Escape") {
-      if (event.defaultPrevented || overlayOpen) return;
-      event.preventDefault();
-      if (at === "welcome") return;
-      next();
-      return;
-    }
-    trapTab(event, root.current);
   };
 
   let body: ReactNode;
@@ -178,18 +163,17 @@ export function WelcomeFlow({
 
   const index = steps.indexOf(at);
   return (
-    <div
+    <Window
       ref={root}
-      role="dialog"
-      aria-modal
+      size="screen"
       aria-labelledby="welcome-title"
-      tabIndex={-1}
-      onKeyDown={onKeyDown}
+      data-welcome={at}
+      entrance={false}
+      onClose={() => {}}
+      onEscape={() => { if (at !== "welcome") next(); }}
       onClickCapture={swallowDoubleClick}
       onPaste={onPaste}
-      data-welcome={at}
-      data-screen=""
-      className={"welcome-screen flex overflow-y-auto bg-app outline-none fixed inset-y-0 left-[var(--rail-beside,0px)] right-0 z-50"}
+      className="welcome-screen left-[var(--rail-beside,0px)] w-auto flex-row overflow-y-auto"
     >
       {/* first, so the back button and every control after it stay clickable (styles.css) */}
       <WindowDragStrip />
@@ -198,6 +182,6 @@ export function WelcomeFlow({
         {body}
       </div>
       <BringStatus line={notesLine} />
-    </div>
+    </Window>
   );
 }

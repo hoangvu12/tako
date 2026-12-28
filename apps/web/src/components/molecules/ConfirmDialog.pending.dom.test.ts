@@ -3,7 +3,8 @@ import { act, createElement, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
-import { closeTopSheet } from "@/mobile/Sheet";
+import { closeTopLayer } from "@/mobile/back-layers";
+import { pressBesideWindow, pressEscape } from "@/testing/window-input";
 import { ConfirmDialog } from "./ConfirmDialog";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -28,15 +29,14 @@ const mount = async (pending: boolean, onCancel: () => void) => {
 it("Escape does not walk away from a confirm whose action is still running", async () => {
   const onCancel = vi.fn();
   await mount(true, onCancel);
-  await act(async () => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+  await act(async () => { pressEscape(); });
   expect(onCancel).not.toHaveBeenCalled();
 });
 
 it("a click outside does not walk away from a confirm whose action is still running", async () => {
   const onCancel = vi.fn();
   await mount(true, onCancel);
-  const backdrop = document.querySelector<HTMLElement>(".fixed.inset-0")!;
-  await act(async () => { backdrop.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); });
+  await act(async () => { pressBesideWindow(); });
   expect(onCancel).not.toHaveBeenCalled();
 });
 
@@ -48,7 +48,7 @@ function Asked({ pending }: { pending: boolean }) {
 it("going back on the phone keeps the window while its action still runs, and closes it after", async () => {
   document.documentElement.dataset.mobileApp = "true";
   const show = (pending: boolean) => act(async () => root.render(createElement(Asked, { pending })));
-  const back = () => act(async () => { closeTopSheet(); });
+  const back = () => act(async () => { closeTopLayer(); });
   const isLeaving = () => document.querySelector("[role=alertdialog]")?.closest("[inert]") !== null;
   await show(true);
   await back();
@@ -65,6 +65,6 @@ it("going back on the phone keeps the window while its action still runs, and cl
 it("Escape still cancels once nothing is running", async () => {
   const onCancel = vi.fn();
   await mount(false, onCancel);
-  await act(async () => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+  await act(async () => { pressEscape(); });
   expect(onCancel).toHaveBeenCalledTimes(1);
 });

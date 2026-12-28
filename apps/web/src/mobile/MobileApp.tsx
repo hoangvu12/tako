@@ -33,7 +33,8 @@ import { HomeScreen, lastAt, releasePressed } from "./HomeScreen";
 import { useSplitView } from "./split";
 import { usePanelLink } from "@/components/organisms/bot-panel/panel-link";
 import { panelOpenAction, SheetHost } from "./SheetHost";
-import { backLayerCount, closeTopSheet, Sheet, subscribeBackLayers } from "./Sheet";
+import { backLayerCount, closeTopLayer, subscribeBackLayers, uncoverChat } from "./back-layers";
+import { Sheet } from "./Sheet";
 import { t } from "@/lib/i18n";
 import { whenMayLeave } from "@/lib/leave-guard";
 import { systemDialogs } from "@/lib/system-dialog";
@@ -220,6 +221,7 @@ function Shell() {
     const id = target.botId;
     const elsewhere = id ? placeForTarget(target.environmentId, saved.current.connections, place) : null;
     if (id && elsewhere) { rememberOpenChat(id, elsewhere); void saved.current.switchTo(elsewhere); return; }
+    uncoverChat();
     if (id) {
       restoring.current = null;
       const bot = latest.current.bots.find((b) => b.id === id);
@@ -271,7 +273,7 @@ function Shell() {
   const openChatId = useRef(chatId);
   openChatId.current = chatId;
   const back = useRef(() => {
-    if (closeTopSheet()) return true;
+    if (closeTopLayer()) return true;
     if (latest.current.dm) { dispatch({ type: "closeDm" }); return true; }
     if (openChatId.current) { setChat(null); return true; }
     return false;
@@ -387,7 +389,7 @@ function Shell() {
         />,
       )}
       <SheetHost sheet={sheet} open={sheetOpen} onClose={closeSheet} onOwnerGone={sayWhyClosed} onOpenSheet={openSheet} onOpenChat={(id) => { closeSheet(); tapChat(id); }} />
-      <FailedAnswerToast onOpen={(place) => whenMayLeave(() => { closeSheet(); openTarget(place); })} />
+      <FailedAnswerToast onOpen={openTarget} />
       <ConnectAppsHost />
       <MessageHold rootRef={rootRef} />
       <ViewerHost rootRef={rootRef} />

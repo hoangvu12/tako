@@ -52,9 +52,13 @@ export async function moments(page: Page, seed: { bigBotId: string; otherBotId: 
   await page.evaluate("window.__benchScroller.scrollTop = window.__benchScroller.scrollHeight");
   await sleep(500);
 
-  await click("[data-sidebar-account]");
-  await expect("document.querySelector('[role=menuitem]')");
-  await measure("Open Settings", () => page.evaluate("[...document.querySelectorAll('[role=menuitem]')].find((item) => item.textContent.includes('Settings')).click()"));
+  const openAccountMenu = async () => {
+    await click("[data-sidebar-account]");
+    await expect("document.querySelector('[role=menuitem]')");
+  };
+  const chooseSettings = () => page.evaluate("[...document.querySelectorAll('[role=menuitem]')].find((item) => item.textContent.includes('Settings')).click()");
+  await openAccountMenu();
+  await measure("Open Settings", chooseSettings);
   await expect(`document.querySelector('${SWITCH}')`);
   const before = await page.evaluate<string>(`document.querySelector('${SWITCH}').getAttribute('aria-checked')`);
   await measure("Change one switch in Settings", () => click(SWITCH));
@@ -66,6 +70,12 @@ export async function moments(page: Page, seed: { bigBotId: string; otherBotId: 
   await measure("One bot elsewhere answers", () => turns(seed.quietBotIds.slice(0, 1)));
   await measure("Four bots elsewhere answer at once", () => turns(seed.quietBotIds));
   await measure("The open bot answers", () => turns([seed.bigBotId]));
+
+  await openAccountMenu();
+  await chooseSettings();
+  await expect(`document.querySelector('${SWITCH}')`);
+  await sleep(600);
+  await measure("One bot answers behind Settings", () => turns(seed.quietBotIds.slice(0, 1)));
   return results;
 }
 

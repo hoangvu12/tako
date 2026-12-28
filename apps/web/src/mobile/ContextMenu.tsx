@@ -1,9 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { createPortal } from "react-dom";
-import { AnimatePresence, motion } from "motion/react";
+import { motion } from "motion/react";
+import { Window, WindowPresence } from "@/components/molecules/Window";
 import { cn } from "@/lib/cn";
 import { haptic } from "./haptics";
-import { closesOnBack } from "./Sheet";
 import { ease, feel, holdPress, prefersReducedMotion, springKeyframes } from "./motion";
 
 export interface ContextAction {
@@ -171,8 +170,6 @@ export function ContextMenu({ open, anchor, preview, actions, label, onClose, re
   const menuRef = useRef<HTMLDivElement>(null);
   const [layout, setLayout] = useState<Layout | null>(null);
   const hidden = useRef<HTMLElement | null>(null);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
   const reduced = prefersReducedMotion();
   const barCount = reactions?.length ?? 0;
 
@@ -188,15 +185,6 @@ export function ContextMenu({ open, anchor, preview, actions, label, onClose, re
   };
   useEffect(() => () => reveal(), []);
 
-  useEffect(() => {
-    if (!open) return;
-    (menuRef.current?.parentElement?.querySelector<HTMLButtonElement>("[role='toolbar'] button, [role='menu'] button:not(:disabled)"))?.focus({ preventScroll: true });
-    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") { event.preventDefault(); closeRef.current(); } };
-    window.addEventListener("keydown", onKey);
-    const unback = closesOnBack(() => closeRef.current());
-    return () => { window.removeEventListener("keydown", onKey); unback(); };
-  }, [open, layout]);
-
   const fadeOut = { duration: feel.exit.fade, ease: ease.out };
   const item = {
     off: { opacity: 0, y: reduced ? 0 : 6 },
@@ -207,10 +195,19 @@ export function ContextMenu({ open, anchor, preview, actions, label, onClose, re
     on: { opacity: 1, scale: 1, y: 0, transition: { type: "spring" as const, stiffness: 600, damping: 30, opacity: { duration: feel.enter.fade } } },
   };
 
-  return createPortal(
-    <AnimatePresence onExitComplete={reveal}>
+  return (
+    <WindowPresence onExitComplete={reveal}>
       {open && anchor && layout && (
-        <div className="tako-mobile-overlay fixed inset-0 z-[75]" key="context">
+        <Window
+          key="context"
+          size="screen"
+          entrance={false}
+          exit="by-content"
+          aria-label={label}
+          onClose={onClose}
+          initialFocus={() => menuRef.current?.parentElement?.querySelector<HTMLElement>("[role='toolbar'] button, [role='menu'] button:not(:disabled)")}
+          className="tako-mobile-overlay bg-transparent"
+        >
           <motion.div
             aria-hidden
             className="absolute inset-0 bg-[rgb(23_24_26/0.22)] [-webkit-backdrop-filter:blur(8px)] [backdrop-filter:blur(8px)]"
@@ -291,9 +288,8 @@ export function ContextMenu({ open, anchor, preview, actions, label, onClose, re
               ))}
             </motion.div>
           </motion.div>
-        </div>
+        </Window>
       )}
-    </AnimatePresence>,
-    document.querySelector(".tako-mobile") ?? document.body,
+    </WindowPresence>
   );
 }

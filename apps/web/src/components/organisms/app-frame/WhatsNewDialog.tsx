@@ -1,18 +1,14 @@
-import { useMemo, useRef, useState } from "react";
-import { AnimatePresence } from "motion/react";
-import { createPortal } from "react-dom";
+import { useMemo, useState } from "react";
+import { WindowPresence } from "@/components/molecules/Window";
 
 import updateCrowd from "@/assets/whats-new/update-crowd.webp";
 import { RELEASES_URL, openExternalLink } from "@/lib/app-links";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { NOTES_SHOWN_FIRST, changesIn, groupChanges, type Release, type ReleaseIcon, type ReleaseItem, type ReleaseKind } from "@/lib/release-notes";
-import { Button } from "@/components/atoms/Button";
 import { Icon, type IconName } from "@/components/atoms/icons/Icon";
-import { useDialogKeys } from "@/components/molecules/GrokDialog";
-import "@/styles/settings.css";
-import { X } from "@/icons";
-import { ScrimMotion, SheetMotion, useDialogMotion } from "@/components/molecules/SheetMotion";
+import { Button } from "@/components/atoms/Button";
+import { Dialog } from "@/components/molecules/Dialog";
 
 const KIND_LABEL: Record<ReleaseKind, "whatsNew.kind.new" | "whatsNew.kind.better" | "whatsNew.kind.fixed"> = {
   new: "whatsNew.kind.new", better: "whatsNew.kind.better", fixed: "whatsNew.kind.fixed",
@@ -32,9 +28,9 @@ function ChangeIcon({ item }: { item: ReleaseItem }) {
   );
 }
 
-export function UpdateArt({ updated, className, children }: { updated: boolean; className?: string; children?: React.ReactNode }) {
+export function UpdateArt({ updated, className }: { updated: boolean; className?: string }) {
   return (
-    <div data-whats-new-art="" className={cn("relative h-[112px] shrink-0 overflow-hidden", className)}>
+    <div data-whats-new-art="" className={cn("relative h-[112px] shrink-0 overflow-hidden drawer:-mt-3.25", className)}>
       <img src={updateCrowd} alt="" aria-hidden="true" draggable={false}
         className="pointer-events-none absolute inset-0 size-full select-none object-cover" />
       {updated && (
@@ -42,21 +38,19 @@ export function UpdateArt({ updated, className, children }: { updated: boolean; 
           {t("whatsNew.pill")}
         </span>
       )}
-      {children}
     </div>
   );
 }
 
-export function UpdateNotes({ releases, label, heading, phone = false }: { releases: readonly Release[]; label: string; heading?: string; phone?: boolean }) {
+export function UpdateNotes({ releases, label, phone = false }: { releases: readonly Release[]; label: string; phone?: boolean }) {
   const all = useMemo(() => changesIn(releases), [releases]);
   const [expanded, setExpanded] = useState(false);
   const shown = expanded ? all : all.slice(0, NOTES_SHOWN_FIRST);
   const groups = groupChanges(shown);
-  const text = phone ? "text-[15px] leading-[21px]" : "text-[14px] leading-[20px]";
+  const text = phone ? "text-[15px] leading-[21px]" : "text-[14px] leading-[20px] drawer:text-lead";
   return (
     <div data-whats-new-notes="">
-      <p className="m-0 text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary">{label}</p>
-      {heading && <h2 id="whats-new-title" className={cn("m-0 mt-0.5 font-medium text-ink", phone ? "text-[20px] leading-[26px] tracking-[-0.01em]" : "text-[17px] leading-6 tracking-[-0.006em]")}>{heading}</h2>}
+      <p className="m-0 text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary drawer:text-lead drawer:tracking-normal">{label}</p>
       {groups.map((group) => (
         <section key={group.kind ?? "all"} data-change-kind={group.kind ?? "all"} className="mt-4">
           {group.kind && <h3 className="m-0 mb-1 text-[13px] leading-[18px] font-normal tracking-[0.015em] text-ink-secondary">{t(KIND_LABEL[group.kind])}</h3>}
@@ -71,7 +65,7 @@ export function UpdateNotes({ releases, label, heading, phone = false }: { relea
         </section>
       ))}
       {!expanded && all.length > NOTES_SHOWN_FIRST && (
-        <Button look="quiet" data-whats-new-all="" onClick={() => setExpanded(true)} className="-ms-3 mt-2">
+        <Button look="quiet" data-whats-new-all="" onClick={() => setExpanded(true)} className="-ms-3 mt-2 drawer:-ms-4">
           {t("whatsNew.seeAll", { count: all.length })}
         </Button>
       )}
@@ -80,35 +74,25 @@ export function UpdateNotes({ releases, label, heading, phone = false }: { relea
 }
 
 export function WhatsNewDialog({ open, releases, version, updated = false, onClose }: { open: boolean; releases: readonly Release[]; version: string; updated?: boolean; onClose: () => void }) {
-  return <AnimatePresence>{open && releases.length > 0 && <WhatsNewSheet key="whats-new" releases={releases} version={version} updated={updated} onClose={onClose} />}</AnimatePresence>;
+  return <WindowPresence>{open && releases.length > 0 && <WhatsNewSheet key="whats-new" releases={releases} version={version} updated={updated} onClose={onClose} />}</WindowPresence>;
 }
 
 function WhatsNewSheet({ releases, version, updated, onClose }: { releases: readonly Release[]; version: string; updated: boolean; onClose: () => void }) {
-  const sheet = useRef<HTMLDivElement>(null);
-  const close = useDialogKeys(sheet, onClose);
-  const played = useDialogMotion();
-  return createPortal(
-    <div {...played.layer} data-settings-sheet data-settings-look="simple" className="settings-scrim">
-      <ScrimMotion {...played.scrim} aria-hidden="true" className="settings-backdrop" onMouseDown={() => close.current()} />
-      <SheetMotion {...played.sheet} ref={sheet} role="dialog" aria-modal="true" aria-labelledby="whats-new-title" tabIndex={-1} data-whats-new=""
-        data-whats-new-updated={updated ? "" : undefined}
-        className="settings-dialog" style={{ width: "min(460px, 100vw - 32px)", maxHeight: "min(640px, 100dvh - 48px)" }}>
-        <UpdateArt updated={updated}>
-          <button type="button" aria-label={t("common.close")} onClick={() => close.current()}
-            className="absolute right-2.5 top-2.5 flex size-7 cursor-pointer items-center justify-center rounded-full border-0 bg-[#fdfdfd]/82 text-[#1c1c1c] transition-colors duration-[120ms] ease-[ease] hover:bg-[#fdfdfd] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus">
-            <X size={13} aria-hidden="true" />
-          </button>
-        </UpdateArt>
-        <div className="settings-scroll px-6 pb-2 pt-4">
-          <UpdateNotes releases={releases} label={updated ? t("updates.updated", { version }) : t("whatsNew.version", { version })}
-            heading={updated ? t("whatsNew.heading") : t("whatsNew.title")} />
-        </div>
-        <div className="flex shrink-0 items-center justify-between gap-2 px-6 pb-5 pt-3">
-          <Button onClick={() => void openExternalLink(RELEASES_URL)}>{t("whatsNew.allReleases")}</Button>
-          <Button look="primary" data-autofocus data-whats-new-done="" onClick={() => close.current()}>{t("whatsNew.gotIt")}</Button>
-        </div>
-      </SheetMotion>
-    </div>,
-    document.body,
+  return (
+    <Dialog
+      data-whats-new=""
+      data-whats-new-updated={updated ? "" : undefined}
+      banner={<UpdateArt updated={updated} />}
+      title={updated ? t("whatsNew.heading") : t("whatsNew.title")}
+      onClose={onClose}
+      alwaysOnFooter={<>
+        <Button onClick={() => void openExternalLink(RELEASES_URL)} className="me-auto">{t("whatsNew.allReleases")}</Button>
+        <Button look="primary" data-autofocus="" data-whats-new-done="" onClick={onClose}>{t("whatsNew.gotIt")}</Button>
+      </>}
+    >
+      <div className="px-2.5 drawer:px-1">
+        <UpdateNotes releases={releases} label={updated ? t("updates.updated", { version }) : t("whatsNew.version", { version })} />
+      </div>
+    </Dialog>
   );
 }

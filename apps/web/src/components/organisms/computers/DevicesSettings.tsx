@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AnimatePresence } from "motion/react";
+import { WindowPresence } from "@/components/molecules/Window";
 
 import { t } from "@/lib/i18n";
 import { useDevices, useDeviceSaves, type DeviceSaves } from "@/state/server-data/devices";
@@ -70,10 +70,10 @@ function DeviceSettings({ device, saves, onRenamed }: {
           checked={device.alwaysOn} onChange={() => void saves.setAlwaysOn(!device.alwaysOn)} />
         {device.platform === "win32" && <ShareScreenRow device={device} />}
       </SettingsRows>
-      <AnimatePresence>{naming && (
+      <WindowPresence>{naming && (
         <NameDialog key="name" name={device.name} failed={saves.notRenamed} onClose={() => setNaming(false)}
           save={async (name) => { const isSaved = await saves.rename(name); if (isSaved) onRenamed(name); return isSaved; }} />
-      )}</AnimatePresence>
+      )}</WindowPresence>
     </SettingsGroup>
   );
 }

@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useState } from "react";
 import { lazyScreen } from "@/components/organisms/app-frame/lazy-screen";
-import { trapTab } from "./trap-tab";
+import { Window } from "@/components/molecules/Window";
 
 const IslandIntro = lazyScreen("IslandIntro", async () => (await import("./IslandIntro")).IslandIntro);
 
@@ -24,14 +24,12 @@ declare global {
 
 export function IslandIntroHost() {
   const [run, setRun] = useState(0);
-  const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const open = () => setRun((now) => (now > 0 ? now : Date.now()));
     window.addEventListener(OPEN, open);
     if (import.meta.env.DEV) window.takoIslandIntro = openIslandIntro;
     return () => window.removeEventListener(OPEN, open);
   }, []);
-  useEffect(() => { if (run) root.current?.focus({ preventScroll: true }); }, [run]);
   if (!run) return null;
   const close = () => {
     setRun(0);
@@ -39,18 +37,9 @@ export function IslandIntroHost() {
     waiting = [];
     done.forEach((resolve) => resolve());
   };
-  const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      close();
-      return;
-    }
-    trapTab(event, root.current);
-  };
   return (
-    <div ref={root} role="dialog" aria-modal aria-labelledby="island-intro-title" tabIndex={-1} onKeyDown={onKeyDown}
-      className="fixed inset-0 z-[85] flex overflow-y-auto outline-none">
+    <Window size="screen" aria-labelledby="island-intro-title" onClose={close} className="flex-row overflow-y-auto bg-transparent">
       <IslandIntro key={run} titleId="island-intro-title" onDone={close} />
-    </div>
+    </Window>
   );
 }

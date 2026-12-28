@@ -75,16 +75,13 @@ describe("a file preview dialog", () => {
     root = createRoot(container);
     await act(async () => root!.render(createElement(Opener, { name })));
     await act(async () => container.querySelector("button")!.click());
-    return document.querySelector("dialog")!;
+    return document.querySelector<HTMLElement>("[role=dialog]")!;
   }
 
-  it.each(["notes.md", "run.txt", "report.html"])("names its close button for the preview it shows, not a table, for %s", async (name) => {
-    const dialog = await open(name, "hello");
-    expect(dialog.querySelector("header button")?.getAttribute("aria-label")).toBe("Close preview");
-  });
-
-  it("keeps Close table for a table file", async () => {
-    const dialog = await open("data.csv", "a,b\n1,2\n");
-    expect(dialog.querySelector("header button")?.getAttribute("aria-label")).toBe("Close table");
+  it.each(["notes.md", "run.txt", "report.html", "data.csv"])("is named after the file it shows and closes from its corner, for %s", async (name) => {
+    const dialog = await open(name, "a,b\n1,2\n");
+    expect(dialog.querySelector("h2")?.textContent).toBe(name);
+    await act(async () => dialog.querySelector<HTMLButtonElement>("button[aria-label=Close]")!.click());
+    expect(document.querySelector("[role=dialog]")).toBeNull();
   });
 });

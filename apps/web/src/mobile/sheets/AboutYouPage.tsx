@@ -1,19 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/atoms/Button";
-import { useProfileForm } from "@/components/organisms/settings/ProfileSettings";
+import { askToDiscardProfile, useProfileForm } from "@/components/organisms/settings/ProfileSettings";
+import { useAskBeforeLosing } from "@/components/molecules/ask-unsaved";
 import { t } from "@/lib/i18n";
-import { closesOnBack, Sheet } from "../Sheet";
+import { closesOnBack } from "../back-layers";
+import { Sheet } from "../Sheet";
 
 export function AboutYouPage({ onClose, onHold }: { onClose: () => void; onHold: (holds: boolean) => void }) {
   const [closed, setClosed] = useState(false);
-  const form = useProfileForm(() => { setClosed(true); onClose(); });
+  const hasLeft = useRef(false);
+  const close = () => { hasLeft.current = true; setClosed(true); onClose(); };
+  const form = useProfileForm(close);
   const holds = form.holds && !closed;
+  useAskBeforeLosing(holds, askToDiscardProfile, close);
   const leave = useRef(form.leave);
   leave.current = form.leave;
   useEffect(() => {
     if (!holds) return;
     onHold(true);
-    const release = closesOnBack(() => leave.current());
+    const release = closesOnBack(() => { if (!hasLeft.current) leave.current(); });
     return () => { release(); onHold(false); };
   }, [holds, onHold]);
   return (

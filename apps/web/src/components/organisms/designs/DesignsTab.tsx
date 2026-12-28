@@ -1,5 +1,6 @@
 import { memo, useCallback, useState, type MouseEvent } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { WindowPresence } from "@/components/molecules/Window";
 import { useElapsed } from "@/lib/app-loading";
 import { cn } from "@/lib/cn";
 import { leaveCaretInComposer } from "@/lib/composer-focus";
@@ -60,9 +61,9 @@ export function DesignsTab({ bot }: { bot: Bot }) {
           )}
         </motion.div>
       </AnimatePresence>
-      <AnimatePresence>
+      <WindowPresence>
         {renaming && <RenameDesign key={renaming.id} botId={bot.id} design={renaming} onClose={() => setRenaming(null)} />}
-      </AnimatePresence>
+      </WindowPresence>
       <DeleteDesign botId={bot.id} design={deleting} onClose={() => setDeleting(null)} />
     </div>
   );

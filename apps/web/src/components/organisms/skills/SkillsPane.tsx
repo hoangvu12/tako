@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AnimatePresence } from "motion/react";
+import { WindowPresence } from "@/components/molecules/Window";
 
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
@@ -52,7 +52,7 @@ export function SkillsPane({ bot, derived }: { bot: Bot; derived: ReturnType<typ
           ))}
         </Card>
       )}
-      <AnimatePresence>{adding && <AddSkillLink key="link" bot={bot} onClose={() => setAdding(false)} />}</AnimatePresence>
+      <WindowPresence>{adding && <AddSkillLink key="link" bot={bot} onClose={() => setAdding(false)} />}</WindowPresence>
     </>
   );
 }

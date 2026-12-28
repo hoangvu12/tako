@@ -14,6 +14,7 @@ vi.mock("@/components/organisms/sidebar/CreateBotDialog", () => ({ openCreateBot
 import { RELEASES_PAGE } from "../../../../../../packages/shared/release-notes";
 import { OwnServerSetup, PlaceSetup } from "./PlaceSetup";
 import { MacEmptyMain, useMacEmptyPrompt } from "@/components/organisms/onboarding/MacEmptyMain";
+import { pressBesideWindow, pressEscape } from "@/testing/window-input";
 
 let host: HTMLDivElement, root: Root;
 const settle = async () => { for (let i = 0; i < 6; i++) await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); }); };
@@ -116,10 +117,10 @@ it("the no-bots dialog shows once per place and closes on not now, Escape or a c
   expect(q("[data-mac-empty]")).toBeNull();
   await act(async () => { root.render(createElement(PromptHost, { id: "b" })); });
   expect(q("[data-mac-empty=b]")).toBeTruthy();
-  await act(async () => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
+  await act(async () => { pressEscape(); });
   expect(q("[data-mac-empty]")).toBeNull();
   await act(async () => { root.render(createElement(PromptHost, { id: "c" })); });
-  await act(async () => { q("[data-modal-scrim]")!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); });
+  await act(async () => { pressBesideWindow(); });
   expect(q("[data-mac-empty]")).toBeNull();
   await act(async () => { root.render(createElement(PromptHost, { id: "a" })); });
   expect(q("[data-mac-empty]")).toBeNull();

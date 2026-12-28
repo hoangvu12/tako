@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { WindowPresence } from "@/components/molecules/Window";
 import { Download, Mail, Mic, Smartphone, Sparkles, type GlyphIcon } from "@/icons";
 
 import { INTRO_CHIPS, type IntroChip } from "@/lib/default-bot";
@@ -62,7 +63,7 @@ export function IntroChips({ chips }: { chips: readonly SetupChip[] }) {
           })}
         </div>
       )}
-      {connecting && <IntroConnectAi onClose={() => setConnecting(false)} />}
+      <WindowPresence>{connecting && <IntroConnectAi key="connect-ai" onClose={() => setConnecting(false)} />}</WindowPresence>
     </>
   );
 }

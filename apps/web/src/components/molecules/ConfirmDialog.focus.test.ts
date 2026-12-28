@@ -9,8 +9,8 @@ import { ConfirmDialog, type ConfirmTone } from "./ConfirmDialog";
 let root: Root;
 let host: HTMLDivElement;
 
-function render(tone: ConfirmTone | undefined, pending = false) {
-  act(() => root.render(createElement(ConfirmDialog, {
+async function render(tone: ConfirmTone | undefined, pending = false) {
+  await act(async () => root.render(createElement(ConfirmDialog, {
     open: true, title: "Delete Nova?", body: "This can't be undone.", confirmLabel: "Delete", tone, pending, onCancel: () => {}, onConfirm: () => {},
   })));
 }
@@ -29,25 +29,25 @@ afterEach(() => {
 });
 
 describe("a confirm's first focus", () => {
-  it("lands on Cancel for a danger confirm, so Enter cannot delete", () => {
-    render("danger");
+  it("lands on Cancel for a danger confirm, so Enter cannot delete", async () => {
+    await render("danger");
     expect(focused()).toBe("Cancel");
   });
 
-  it("treats a confirm without a tone as danger", () => {
-    render(undefined);
+  it("treats a confirm without a tone as danger", async () => {
+    await render(undefined);
     expect(focused()).toBe("Cancel");
   });
 
-  it("lands on the confirm button for a neutral confirm", () => {
-    render("neutral");
+  it("lands on the confirm button for a neutral confirm", async () => {
+    await render("neutral");
     expect(focused()).toBe("Delete");
   });
 
-  it("goes back to Cancel when a danger confirm stops pending", () => {
-    render("danger", true);
+  it("goes back to Cancel when a danger confirm stops pending", async () => {
+    await render("danger", true);
     expect(document.activeElement?.getAttribute("role")).toBe("alertdialog");
-    render("danger", false);
+    await render("danger", false);
     expect(focused()).toBe("Cancel");
   });
 });

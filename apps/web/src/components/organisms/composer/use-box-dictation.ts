@@ -3,7 +3,7 @@ import { useDictation } from "@/lib/dictation/use-dictation";
 import { serviceForTakesHere, useThisDeviceTake } from "@/lib/dictation/this-device";
 import { phoneApp } from "@/lib/store-app";
 import { useVoicePrefs } from "@/lib/voice-input/prefs";
-import { closesOnBack } from "@/mobile/Sheet";
+import { closesOnBack } from "@/mobile/back-layers";
 import { useStore } from "@/state/store";
 import { opensKeyboardOnFocus, type ComposerField } from "./use-composer-field";
 
@@ -23,7 +23,7 @@ export function useBoxDictation({ field, onCall }: { field: ComposerField; onCal
   });
   const running = take.phase !== "idle", hearing = take.phase === "starting" || take.phase === "listening";
   const { cancel } = take;
-  useEffect(() => (phoneApp() && hearing ? closesOnBack(cancel) : undefined), [hearing, cancel]);
+  useEffect(() => (phoneApp() && hearing ? closesOnBack(cancel, { coversChat: false }) : undefined), [hearing, cancel]);
 
   const micRef = useRef<HTMLButtonElement>(null);
   const wasRunning = useRef(false);

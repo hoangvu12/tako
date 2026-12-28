@@ -63,8 +63,9 @@ describe("ArchivedBotRow", () => {
   });
 
   it("locks restore and delete while a deletion is in flight", () => {
-    const { restore, remove } = row({ deleting: true, disabled: false });
-    expect(restore.disabled).toBe(true);
-    expect(remove.disabled).toBe(true);
+    const { restore, remove, onRestore, onDelete } = row({ deleting: true, disabled: false });
+    act(() => { restore.click(); remove.click(); });
+    expect(onRestore).not.toHaveBeenCalled();
+    expect(onDelete).not.toHaveBeenCalled();
   });
 });

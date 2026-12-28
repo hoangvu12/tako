@@ -15,7 +15,6 @@ import {
   type PhonePairingAccess,
   type PhonePairingTarget,
 } from "@/lib/phone-pairing";
-import { PhoneAppDialog } from "@/components/organisms/phone-setup/PhoneAppDialog";
 import { InitialsAvatar } from "@/components/atoms/Avatar";
 
 describe("profileInitials", () => {
@@ -94,23 +93,6 @@ describe("the phone entries", () => {
     expect(items("computer", null, true).list[0]!.end).toBeTruthy();
     expect(items("computer", null, false).list[0]!.end).toBeUndefined();
     expect(items("server", admin, true).list[0]!.end).toBeUndefined();
-  });
-});
-
-describe("the Connect your phone dialog", () => {
-  const render = () => {
-    vi.stubGlobal("window", { addEventListener: () => {}, removeEventListener: () => {}, location: { href: "http://127.0.0.1/", origin: "http://127.0.0.1" } });
-    vi.stubGlobal("document", { body: {} });
-    try {
-      return renderToStaticMarkup(createElement(PhoneAppDialog, { onClose: () => {} }));
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  };
-
-  it("opens on the code itself", () => {
-    const html = render();
-    expect(html).toContain("Connect your phone");
   });
 });
 

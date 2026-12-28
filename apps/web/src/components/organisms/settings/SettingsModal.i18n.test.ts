@@ -1,19 +1,15 @@
+// @vitest-environment happy-dom
 import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { setLocale } from "@/lib/i18n";
 import { en, locales } from "@/locales";
 import { StoreProvider } from "@/state/store";
-
-beforeAll(() => {
-  (globalThis as { window?: unknown }).window ??= {};
-  (globalThis as { document?: unknown }).document ??= { addEventListener() {}, documentElement: { dataset: {} } };
-});
+import { drawnWindow } from "@/testing/drawn-window";
 
 async function renderSettings(): Promise<string> {
   const { SettingsModal } = await import("./SettingsModal");
-  return renderToStaticMarkup(createElement(StoreProvider, null, createElement(SettingsModal)));
+  return drawnWindow(createElement(StoreProvider, null, createElement(SettingsModal)));
 }
 
 afterEach(() => {

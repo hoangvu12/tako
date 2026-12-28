@@ -3,7 +3,7 @@ import { motion, type MotionStyle } from "motion/react";
 import { createPortal } from "react-dom";
 
 import { GlassBar, GlassScrollFrame } from "@/components/molecules/GlassScrollFrame";
-import { StartFreshHost } from "@/components/organisms/settings/StartFresh";
+import { StartFreshHost } from "@/components/organisms/settings/StartFreshHost";
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
 import { isSidebarToggle } from "@/lib/keyboard-shortcuts";
@@ -36,7 +36,6 @@ export function Sidebar({ open, onClose, beside }: {
   const { dispatch } = useStoreRef();
   const phone = useMediaQuery(PHONE_LAYOUT, false);
   const rail = useSidebarDensity() === "icons";
-  const newBotRef = useRef<HTMLButtonElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
   const drawer = usePhoneDrawer({ phone, open, onClose, ref: sidebarRef });
   const sizing = useSidebarWidth({ sidePanelOpen: false, sidebarRef });
@@ -74,9 +73,9 @@ export function Sidebar({ open, onClose, beside }: {
         !phone && !open && "max-md:-translate-x-full",
       )}
     >
-      <SidebarBotWindows rail={rail} drawerOpen={open} onCloseDrawer={onClose} sidebarRef={sidebarRef}>
+      <SidebarBotWindows rail={rail} drawerOpen={open} onCloseDrawer={onClose}>
         <GlassScrollFrame className="flex-1" fade>
-          <SidebarTop rail={rail} newBotRef={newBotRef} locale={locale} />
+          <SidebarTop rail={rail} locale={locale} />
           {!phone && <SidebarResizeHandle sizing={sizing} sidebarRef={sidebarRef} avatars={rail} avatarsWidth={RAIL_WIDTH}
             onAvatars={(avatars) => morph(() => {
               if (!avatars) dispatch({ type: "openSidebar" });
@@ -84,12 +83,12 @@ export function Sidebar({ open, onClose, beside }: {
             })} style={keeps} />}
           <SidebarList query={query} onLanded={clearQuery} sidebarRef={sidebarRef} locale={locale} />
           <GlassBar edge="bottom">
-            {rail && <div data-sidebar-rail-buttons className="flex flex-col items-start gap-2 pl-5 pt-2" style={keeps}><SearchAndNewBot newBotRef={newBotRef} /></div>}
+            {rail && <div data-sidebar-rail-buttons className="flex flex-col items-start gap-2 pl-5 pt-2" style={keeps}><SearchAndNewBot /></div>}
             {phone && !rail ? <SidebarPhoneBar query={query} onQuery={setQuery} /> : <SidebarFooter rail={rail} locale={locale} />}
           </GlassBar>
         </GlassScrollFrame>
       </SidebarBotWindows>
-      <SidebarTeamLibrary returnFocusRef={newBotRef} />
+      <SidebarTeamLibrary />
       {drawer.scrim && createPortal(drawer.scrim, document.body)}
       <StartFreshHost />
     </motion.aside>

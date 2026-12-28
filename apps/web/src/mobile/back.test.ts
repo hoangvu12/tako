@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { handleBack } from "./platform";
-import { backLayerCount, closesOnBack, subscribeBackLayers } from "./Sheet";
+import { backLayerCount, closesOnBack, subscribeBackLayers } from "./back-layers";
 
 describe("Android's back", () => {
   it("goes to the newest layer only, and to an older one only when it declines", () => {

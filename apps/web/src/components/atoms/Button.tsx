@@ -14,7 +14,7 @@ const LOOKS = {
 
 const SIZES = {
   row: "h-7 px-3 text-label touch:h-9 max-sm:text-lead touch:before:-inset-y-1",
-  window: "h-8 px-3 text-label touch:h-11 touch:px-4 max-sm:text-body",
+  window: "h-8 px-3 text-label touch:h-11 touch:px-4 max-sm:text-body drawer:h-12 drawer:text-base drawer:font-medium",
   card: "h-9 px-4 text-body font-medium touch:h-11",
   page: "h-11 px-5 text-lead font-medium touch:h-12",
 } as const;

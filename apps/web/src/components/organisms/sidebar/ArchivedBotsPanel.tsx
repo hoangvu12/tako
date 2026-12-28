@@ -1,25 +1,19 @@
-import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { Box, Loader2, Trash2, TriangleAlert, X } from "@/icons";
+import { useEffect, useState } from "react";
+import { Box, TriangleAlert } from "@/icons";
 
 import { activeLocale, t } from "@/lib/i18n";
 import { api, openBot, useStore, type Bot } from "@/state/store";
 
 import { BotAvatar } from "@/components/atoms/Avatar";
+import { Button } from "@/components/atoms/Button";
 import { archivableChief } from "./bot-archive";
 import { ConfirmDialog } from "@/components/molecules/ConfirmDialog";
-import { cn } from "@/lib/cn";
 import { rowCls, RowText } from "@/components/molecules/ListRows";
-import { PageIntro, SIMPLE_BUTTONS, SIMPLE_CARD, SettingsGroup } from "@/components/molecules/SettingsPrimitives";
-import { useDialogKeys } from "@/components/molecules/GrokDialog";
-import { SteadyLabel } from "@/components/atoms/SteadyLabel";
+import { PageIntro, SIMPLE_CARD, SettingsGroup, SettingsLook } from "@/components/molecules/SettingsPrimitives";
+import { Dialog } from "@/components/molecules/Dialog";
 import { useSteadyRows } from "@/lib/use-steady-rows";
-import { compactBackdropStyle, compactSheetStyle } from "@/components/molecules/compact-settings-sheet";
-import "@/styles/settings.css";
 import { friendlyError } from "@/lib/plain-error";
 import type { SaveAnswer } from "@/lib/model-for-all";
-
-const dangerPillCls = "ui-button text-danger! enabled:hover:bg-danger/10!";
 
 export type BotConfirmKind = "archive" | "delete";
 
@@ -101,19 +95,8 @@ export function ArchivedBotRow({
       <RowText title={bot.name} hint={bot.title || t("sidebar.archived.botFallback")} />
       {restored ? <span role="status" data-panel-value="" className="shrink-0 text-[13px] leading-[18px]">{t("sidebar.archived.restoredHere")}</span> : (
         <div className="flex shrink-0 items-center gap-2">
-          <button type="button" onClick={onRestore} disabled={disabled || deleting} className="ui-button">
-            <SteadyLabel words={[t("sidebar.archived.restore")]}>{restoring ? <Loader2 size={12} aria-label={t("sidebar.archived.restore")} className="animate-spin" /> : t("sidebar.archived.restore")}</SteadyLabel>
-          </button>
-          <button
-            type="button"
-            onClick={onDelete}
-            disabled={disabled || deleting}
-            aria-label={t("sidebar.archived.deleteAria", { name: bot.name })}
-            className={dangerPillCls}
-          >
-            {deleting ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
-            {t("common.delete")}
-          </button>
+          <Button size="row" busy={restoring} disabled={disabled || deleting} onClick={onRestore}>{t("sidebar.archived.restore")}</Button>
+          <Button size="row" busy={deleting} disabled={disabled} aria-label={t("sidebar.archived.deleteAria", { name: bot.name })} onClick={onDelete}>{t("common.delete")}</Button>
         </div>
       )}
     </div>
@@ -130,7 +113,6 @@ export function ArchivedBotsPanel({
   onDone: (message: string) => void;
 }) {
   const { state, dispatch } = useStore();
-  const dialogRef = useRef<HTMLDivElement>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [restoringAll, setRestoringAll] = useState(false);
   const [restoredIds, setRestoredIds] = useState<ReadonlySet<string>>(new Set());
@@ -138,14 +120,11 @@ export function ArchivedBotsPanel({
   const [pendingDelete, setPendingDelete] = useState<Bot | "all" | null>(null);
   const [error, setError] = useState("");
   const deleting = bots.some((bot) => Boolean(state.deletingBots[bot.id]));
-  const confirming = pendingDelete !== null;
-  const locked = restoringAll || Boolean(busyId) || deleting || confirming;
+  const locked = restoringAll || Boolean(busyId) || deleting;
 
   useEffect(() => {
     if (rows.length === 0) onClose();
   }, [rows.length, onClose]);
-
-  useDialogKeys(dialogRef, () => { if (!locked) onClose(); });
 
   const restore = async (bot: Bot) => {
     setBusyId(bot.id);
@@ -205,67 +184,38 @@ export function ArchivedBotsPanel({
     setError([...refused].map(([reason, kept]) => t("sidebar.archived.notDeleted", { names: namesOf(kept.map(({ bot }) => bot)), reason })).join(" "));
   };
 
-  return createPortal(
-    <div
-      data-settings-sheet
-      data-settings-look="simple"
-      className="settings-scrim z-50"
-      onMouseDown={(event) => event.target === event.currentTarget && !locked && onClose()}
+  return (
+    <Dialog
+      size="list"
+      title={t("sidebar.archived.title")}
+      dismissible={!locked}
+      onClose={onClose}
     >
-      <div aria-hidden="true" className="settings-backdrop" style={compactBackdropStyle} />
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="archived-bots-title"
-        tabIndex={-1}
-        className="settings-dialog"
-        style={{ ...compactSheetStyle(560), maxHeight: "min(640px, calc(100dvh - 2 * var(--dialog-edge, 16px)))" }}
-      >
-        <section className="settings-panel min-h-0">
-          <button type="button" onClick={onClose} disabled={locked} className="settings-close disabled:opacity-40" aria-label={t("sidebar.archived.close")}>
-            <X size={14} />
-          </button>
-          <header className="settings-pane-header max-sm:ps-8!">
-            <h2 id="archived-bots-title" className="settings-pane-title">{t("sidebar.archived.title")}</h2>
-            <div className={cn("flex min-h-8 items-center gap-1", SIMPLE_BUTTONS)}>
-              {bots.length > 1 && (
-                <button type="button" onClick={() => void restoreAll()} disabled={locked} className="ui-button">
-                  <SteadyLabel words={[t("sidebar.archived.restoreAll")]}>{restoringAll ? <Loader2 size={12} aria-label={t("sidebar.archived.restoreAll")} className="animate-spin" /> : t("sidebar.archived.restoreAll")}</SteadyLabel>
-                </button>
-              )}
-              {bots.length > 0 && (
-                <button type="button" onClick={() => setPendingDelete("all")} disabled={locked} className={dangerPillCls}>
-                  <Trash2 size={12} />
-                  {t("sidebar.archived.deleteAll")}
-                </button>
-              )}
-            </div>
-          </header>
-          <div className="settings-scroll">
-            <div className={cn("settings-pane", SIMPLE_BUTTONS)} style={{ gap: 20, paddingBottom: 20 }}>
-              <PageIntro>{t("sidebar.archived.subtitle")}</PageIntro>
-              <SettingsGroup label={t("sidebar.archived.count", { count: bots.length })}>
-                <div data-settings-rows="" className={SIMPLE_CARD}>
-                  {rows.map((bot) => (
-                    <ArchivedBotRow
-                      key={bot.id}
-                      bot={bot}
-                      restored={restoredIds.has(bot.id)}
-                      restoring={busyId === bot.id}
-                      deleting={Boolean(state.deletingBots[bot.id])}
-                      disabled={locked}
-                      onRestore={() => void restore(bot)}
-                      onDelete={() => setPendingDelete(bot)}
-                    />
-                  ))}
-                </div>
-              </SettingsGroup>
-              {error && <p role="alert" className="m-0 px-3.5 max-sm:px-4 text-[13px] leading-[18px] text-danger">{error}</p>}
-            </div>
+      <SettingsLook>
+        <PageIntro>{t("sidebar.archived.subtitle")}</PageIntro>
+        <SettingsGroup label={t("sidebar.archived.count", { count: bots.length })} actions={bots.length > 0 && (
+          <div className="flex gap-2">
+            {bots.length > 1 && <Button size="row" busy={restoringAll} disabled={locked} onClick={() => void restoreAll()}>{t("sidebar.archived.restoreAll")}</Button>}
+            <Button size="row" disabled={locked} onClick={() => setPendingDelete("all")}>{t("sidebar.archived.deleteAll")}</Button>
           </div>
-        </section>
-      </div>
+        )}>
+          <div data-settings-rows="" className={SIMPLE_CARD}>
+            {rows.map((bot) => (
+              <ArchivedBotRow
+                key={bot.id}
+                bot={bot}
+                restored={restoredIds.has(bot.id)}
+                restoring={busyId === bot.id}
+                deleting={Boolean(state.deletingBots[bot.id])}
+                disabled={locked}
+                onRestore={() => void restore(bot)}
+                onDelete={() => setPendingDelete(bot)}
+              />
+            ))}
+          </div>
+        </SettingsGroup>
+        {error && <p role="alert" className="m-0 px-3.5 max-sm:px-4 text-[13px] leading-[18px] text-danger">{error}</p>}
+      </SettingsLook>
       <ConfirmDialog
         open={pendingDelete !== null}
         {...(pendingDelete === "all"
@@ -280,7 +230,6 @@ export function ArchivedBotsPanel({
           dispatch({ type: "deleteBot", botId: target.id });
         }}
       />
-    </div>,
-    document.body,
+    </Dialog>
   );
 }

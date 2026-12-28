@@ -64,18 +64,22 @@ const OPENED = [
   { name: "dropdown", press: "Day", shows: "[data-dropdown-list]:not([hidden])" },
   { name: "dropdown-groups", press: "Thinking", shows: "[data-dropdown-list]:not([hidden])" },
   { name: "dropdown-search", press: "Voice", shows: "[data-dropdown-list]:not([hidden])" },
+  { name: "window-form", press: "A form", shows: "[role=dialog]" },
+  { name: "window-list", press: "A list", shows: "[role=dialog]" },
+  { name: "window-question", press: "A question", shows: "[role=alertdialog]" },
   { name: "message", press: "With Undo", shows: "[data-toast]" },
 ] as const;
 const buttonNamed = (name: string) => `[...document.querySelectorAll("[data-sheet] button")].find((el) => (el.getAttribute("aria-label") ?? el.textContent) === ${JSON.stringify(name)})`;
 const popupFaults = (shows: string) => `(() => {
   const popup = [...document.querySelectorAll(${JSON.stringify(shows)})].at(-1);
   const box = popup.getBoundingClientRect();
-  const outside = box.left < 7.5 || box.top < 7.5 || box.right > innerWidth - 7.5 || box.bottom > innerHeight - 7.5;
+  const isDrawer = innerWidth < 640 && popup.matches("[aria-modal=true]");
+  const outside = box.top < 7.5 || (isDrawer ? box.left !== 0 || box.right !== innerWidth || Math.abs(box.bottom - innerHeight) > 1 : box.left < 7.5 || box.right > innerWidth - 7.5 || box.bottom > innerHeight - 7.5);
   const rows = [...popup.querySelectorAll("[role^=menuitem], [role=option]")].filter((row) => row.checkVisibility());
   const edges = new Set(rows.map((row) => Math.round(row.getBoundingClientRect().left)));
   const cut = rows.filter((row) => row.scrollWidth > row.clientWidth + 1).map((row) => row.textContent);
   const offCentre = popup.matches("[data-toast]") && Math.abs(box.left + box.right - innerWidth) > 2;
-  return [...(offCentre ? ["it is off the middle"] : []), ...(outside ? ["it leaves the window: " + [box.left, box.top, box.right, box.bottom, innerWidth, innerHeight].map(Math.round).join(" ")] : []), ...(edges.size > 1 ? ["its rows start at different edges"] : []), ...cut.map((words) => "cut off: " + words)];
+  return [...(offCentre ? ["it is off the middle"] : []), ...(outside ? ["it stands in the wrong place: " + [box.left, box.top, box.right, box.bottom, innerWidth, innerHeight].map(Math.round).join(" ")] : []), ...(edges.size > 1 ? ["its rows start at different edges"] : []), ...cut.map((words) => "cut off: " + words)];
 })()`;
 const PILL_MISSES = `(() => { const pill = document.querySelector("[aria-label=Appearance] [data-segmented-pill]").getBoundingClientRect(); const chosen = document.querySelector("[aria-label=Appearance] [aria-checked=true]").getBoundingClientRect(); return Math.max(Math.abs(pill.left - chosen.left), Math.abs(pill.right - chosen.right)); })()`;
 

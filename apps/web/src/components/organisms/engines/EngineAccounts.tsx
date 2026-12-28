@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { AnimatePresence } from "motion/react";
+import { WindowPresence } from "@/components/molecules/Window";
 import { KeyRound, MoreHorizontal, Plus } from "@/icons";
 import { useStore, type InstanceInfo } from "@/state/store";
 import { useDeviceApi } from "@/lib/other-device";
@@ -179,7 +179,7 @@ function AccountRow({ group, instance, signingIn, onSignIn, onSignInDone }: {
         )}
         <AccountMenu group={group} instance={instance} onRename={() => setRenaming(true)} />
       </div>
-      <AnimatePresence>{renaming && <RenameForm key="rename-form" instance={instance} onDone={() => setRenaming(false)} />}</AnimatePresence>
+      <WindowPresence>{renaming && <RenameForm key="rename-form" instance={instance} onDone={() => setRenaming(false)} />}</WindowPresence>
       {signingIn && (
         <div className="ps-[calc(24px+var(--row-gap,8px))]">
           {group === "claude"
@@ -235,7 +235,7 @@ export function AddAccount({ label, endpoint, extra, folder: offerFolder = false
   return (
     <>
       <NavRow data-add-account-row={endpoint} icon={Plus} title={label} drill={false} onClick={() => setOpen(true)} />
-      <AnimatePresence>{open && (
+      <WindowPresence>{open && (
         <FormDialog key="add-account" data-panel-modal="add-account" title={label} description={offerFolder ? t("settings.s2.accounts.folderHint") : undefined}
           saveLabel={t("accounts.addSubmit")} canSave={Boolean(name.trim())} busy={saving} error={error ?? undefined}
           onSave={add} onClose={() => { setOpen(false); setError(null); }}>
@@ -251,7 +251,7 @@ export function AddAccount({ label, endpoint, extra, folder: offerFolder = false
             )}
           </div>
         </FormDialog>
-      )}</AnimatePresence>
+      )}</WindowPresence>
     </>
   );
 }

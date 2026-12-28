@@ -3,7 +3,7 @@ import { t } from "@/lib/i18n";
 import { phoneApp } from "@/lib/store-app";
 import { wakeSystemControls } from "@/lib/system-control";
 import { BAR_RANK, useNativeBar, useNativePush, useSheetPushDepth } from "@/mobile/chrome";
-import { closesOnBack } from "@/mobile/Sheet";
+import { closesOnBack } from "@/mobile/back-layers";
 
 export function useConnectAppsPhoneBar(title: string, trailDepth: number, back: () => void, onClose: () => void) {
   const phone = phoneApp();

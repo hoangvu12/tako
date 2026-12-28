@@ -6,7 +6,7 @@ import {
 import { Icon } from "@/components/atoms/icons/Icon";
 import { useOpenWhileOn } from "@/components/atoms/off";
 import { cn } from "@/lib/cn";
-import { keepEscapeInside, POPUP_EDGE, POPUP_GAP, popupHome } from "./popup";
+import { keepEscapeInside, POPUP_EDGE, POPUP_GAP, usePopupHome, useClosesOnBack } from "./popup";
 import { HEADING, popupRow, SHEET } from "./popup-look";
 import { submenuPatience } from "./submenu-patience";
 
@@ -129,8 +129,8 @@ interface MenuPlace {
   wide?: boolean;
 }
 
-const sheetProps = ({ side = "bottom", align = "end", wide = false }: MenuPlace) => ({
-  container: popupHome(), side, align, sideOffset: POPUP_GAP, collisionPadding: POPUP_EDGE, onKeyDown: keepEscapeInside, className: cn(SHEET, ROOM, wide ? WIDE : NARROW),
+const useSheetProps = ({ side = "bottom", align = "end", wide = false }: MenuPlace) => ({
+  container: usePopupHome(), side, align, sideOffset: POPUP_GAP, collisionPadding: POPUP_EDGE, onKeyDown: keepEscapeInside, className: cn(SHEET, ROOM, wide ? WIDE : NARROW),
 });
 
 export function Menu({ label, rows, dense, onOpenChange, children, ...place }: MenuPlace & {
@@ -141,10 +141,12 @@ export function Menu({ label, rows, dense, onOpenChange, children, ...place }: M
   children: ReactNode;
 }) {
   const [open, setOpen] = useOpenWhileOn();
+  useClosesOnBack(open, () => setOpen(false));
+  const sheet = useSheetProps(place);
   return (
     <MenuRoot modal="pointer" open={open} onOpenChange={(next) => { setOpen(next); onOpenChange?.(next); }}>
       {children}
-      <MenuContent aria-label={label} {...sheetProps(place)}><MenuRows rows={rows} dense={dense} /></MenuContent>
+      <MenuContent aria-label={label} {...sheet}><MenuRows rows={rows} dense={dense} /></MenuContent>
     </MenuRoot>
   );
 }
@@ -158,6 +160,7 @@ export function SharedMenu<Of>({ controller, label, triggerArea, onShow, onShown
   label: (of: Of) => string;
   children: (of: Of) => ReactNode;
 }) {
+  const sheet = useSheetProps({ align });
   return (
     <MenuRoot
       modal="pointer"
@@ -170,7 +173,7 @@ export function SharedMenu<Of>({ controller, label, triggerArea, onShow, onShown
     >
       {triggerArea}
       <MenuContent<Of>
-        {...sheetProps({ align })}
+        {...sheet}
         anchor={anchor}
         render={(props, { payload }) => <div {...props} aria-label={payload === undefined ? undefined : label(payload)} />}
       >

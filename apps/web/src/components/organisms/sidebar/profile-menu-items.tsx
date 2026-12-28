@@ -4,7 +4,7 @@ import { Icon, type IconName } from "@/components/atoms/icons/Icon";
 import { ShortcutHint } from "@/components/atoms/ShortcutHint";
 import { menuGroups, type MenuRow } from "@/components/molecules/Menu";
 import { CloudTile } from "@/components/organisms/computers/cloud-buy-parts";
-import { openStartFresh } from "@/components/organisms/settings/StartFresh";
+import { openStartFresh } from "@/components/organisms/settings/StartFreshHost";
 import { Check, Cloud, FileText, Gauge, Info, Keyboard, Laptop, Settings as SettingsIcon, Smartphone } from "@/icons";
 import { devToolsShown } from "@/lib/bots-elsewhere";
 import { cloudColor } from "@/lib/cloud-look";

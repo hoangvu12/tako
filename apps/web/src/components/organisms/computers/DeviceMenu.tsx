@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AnimatePresence } from "motion/react";
+import { WindowPresence } from "@/components/molecules/Window";
 
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
@@ -58,7 +58,7 @@ export function NewDeviceThreadDialog() {
     return () => window.removeEventListener(NEW_DEVICE_THREAD_EVENT, open);
   }, []);
   const bot = state.bots.find((one) => one.id === botId);
-  return <AnimatePresence>{bot && <NewDeviceThreadForm key={bot.id} bot={bot} onClose={() => setBotId(null)} />}</AnimatePresence>;
+  return <WindowPresence>{bot && <NewDeviceThreadForm key={bot.id} bot={bot} onClose={() => setBotId(null)} />}</WindowPresence>;
 }
 
 function NewDeviceThreadForm({ bot, onClose }: { bot: Bot; onClose: () => void }) {

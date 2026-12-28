@@ -11,6 +11,7 @@ vi.mock("@/state/store", async (importOriginal) => {
 });
 
 import { CreateBotDialog, openCreateBot } from "./CreateBotDialog";
+import { pressBesideWindow, pressEscape } from "@/testing/window-input";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -46,7 +47,7 @@ async function startCreating() {
 
 it("Escape while the bot is being made keeps the dialog, so a failure still shows", async () => {
   const made = await startCreating();
-  await act(async () => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+  await act(async () => { pressEscape(); });
   expect(dialog()).not.toBeNull();
   await act(async () => { made.onError!("Couldn't make a new bot: The bots folder is read-only"); });
   expect(document.querySelector("[role=alert]")?.textContent).toBe("Couldn't make a new bot: The bots folder is read-only");
@@ -54,8 +55,7 @@ it("Escape while the bot is being made keeps the dialog, so a failure still show
 
 it("a click outside while the bot is being made keeps the dialog", async () => {
   await startCreating();
-  const scrim = dialog()!.previousElementSibling as HTMLElement;
-  await act(async () => { scrim.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); });
+  await act(async () => { pressBesideWindow(); });
   expect(dialog()).not.toBeNull();
 });
 
@@ -63,7 +63,7 @@ it("Escape still closes the dialog while a bot from somewhere else is being made
   fixture.otherBotPending = true;
   await act(async () => { root.render(createElement(CreateBotDialog)); });
   await act(async () => { openCreateBot(); });
-  await act(async () => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+  await act(async () => { pressEscape(); });
   expect(dialog()).toBeNull();
 });
 

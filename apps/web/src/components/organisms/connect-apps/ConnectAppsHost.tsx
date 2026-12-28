@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { WindowPresence } from "@/components/molecules/Window";
 
 import { OnBotDevice } from "@/components/organisms/app-frame/OnBotDevice";
 import { lazyScreen, TeamLibraryPanel } from "@/components/organisms/app-frame/lazy-screens";
@@ -23,7 +23,6 @@ export function ConnectAppsHost() {
   const [first, setFirst] = useState(false);
   const [templates, setTemplates] = useState(false);
   const [idle, setIdle] = useState(false);
-  const back = useRef<HTMLButtonElement>(null);
   const lastOpen = useRef<ConnectAppsState | null>(null);
   const prevOpen = useRef(false);
   const phoneMode = useRef<"push" | "sheet">("sheet");
@@ -79,10 +78,10 @@ export function ConnectAppsHost() {
             {phoneWindow}
           </Sheet>
         ))
-      ) : open && createPortal(appsWindow, document.body)}
-      {templates && (
-        <TeamLibraryPanel returnFocusRef={back} onClose={() => setTemplates(false)} onImported={() => setTemplates(false)} />
-      )}
+      ) : <WindowPresence>{open && appsWindow}</WindowPresence>}
+      <WindowPresence>
+        {templates && <TeamLibraryPanel key="templates" onClose={() => setTemplates(false)} onImported={() => setTemplates(false)} />}
+      </WindowPresence>
     </>
   );
 }

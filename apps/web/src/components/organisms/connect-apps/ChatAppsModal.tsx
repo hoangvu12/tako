@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from "react";
-import { AnimatePresence } from "motion/react";
+import { WindowPresence } from "@/components/molecules/Window";
 
 import { openExternalLink } from "@/lib/app-links";
 import { cn } from "@/lib/cn";
@@ -155,7 +155,7 @@ function Rare({ bot, app }: Pick<AppProps, "bot" | "app">) {
     <Card data-sheet-group="rare">
       <NavRow drill={false} data-sheet-row="new-key" title={t("chatApps.newKey")} disabled={busy} onClick={() => setTyping(true)} />
       <NavRow drill={false} data-sheet-row="disconnect" title={t("chatApps.disconnect")} hint={error && <span role="alert" className="text-danger">{error}</span>} disabled={busy} onClick={() => void disconnect()} />
-      <AnimatePresence>{typing && <NewKeyDialog key="new-key" bot={bot} app={app.platform} onClose={() => setTyping(false)} />}</AnimatePresence>
+      <WindowPresence>{typing && <NewKeyDialog key="new-key" bot={bot} app={app.platform} onClose={() => setTyping(false)} />}</WindowPresence>
     </Card>
   );
 }

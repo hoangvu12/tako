@@ -1,4 +1,5 @@
 import { useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import { WindowPresence } from "@/components/molecules/Window";
 
 import { configWithOwnChoices, THIS_DEVICE, useDeviceFacts } from "@/lib/device-facts";
 import type { EngineListRead } from "@/lib/engine-list-path";
@@ -61,7 +62,7 @@ export function OnBotDevice({ of, children }: { of: Pick<Bot, "id" | "device" | 
           <BotEditorOn deviceId={id}>
             <DesktopContext value={capabilities}>
               <AsksOnDevice key={shown.moves} of={of}>{children}</AsksOnDevice>
-              {connecting && <ConnectAiDialog tested={null} onClose={() => setConnecting(false)} />}
+              <WindowPresence>{connecting && <ConnectAiDialog key="connect-ai" tested={null} onClose={() => setConnecting(false)} />}</WindowPresence>
             </DesktopContext>
           </BotEditorOn>
         </StoreContext>

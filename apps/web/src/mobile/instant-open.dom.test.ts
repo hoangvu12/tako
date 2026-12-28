@@ -1,13 +1,15 @@
 // @vitest-environment happy-dom
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { MobileApp } from "./MobileApp";
 import { PlatformContext, webPlatform, type MobilePlatform } from "./platform";
+import type { MobileOpenTarget } from "../../../../packages/shared/mobile-link";
 import { ActiveConnection } from "./connection/active";
 import { rememberOpenChat } from "./open-chat-restore";
 import { TranscriptShelfScope } from "@/state/transcript-scope";
 import { cacheEntry, preloadSavedStart } from "@/state/transcript-cache";
+import { t } from "@/lib/i18n";
 import type { Bot, Message } from "@/state/store";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -82,4 +84,51 @@ it("opens on the list, not on a chat kept for a place it has been unpaired from 
   await launch(nextPlace(), null);
   expect(shown()).toEqual([]);
   expect(listRows()).toBeGreaterThan(0);
+});
+
+describe("a notification for another chat, tapped over an open sheet", () => {
+  const sheet = () => host.querySelector('[aria-modal="true"]');
+  const press = async (label: string) => {
+    const button = [...document.querySelectorAll("button")].findLast((one) => one.textContent?.includes(label) || one.getAttribute("aria-label") === label);
+    await act(async () => { button!.click(); });
+  };
+  beforeEach(() => {
+    vi.spyOn(Element.prototype, "animate").mockImplementation(() => {
+      const run = { onfinish: null as (() => void) | null, finished: Promise.resolve(), commitStyles() {}, cancel() {} };
+      setTimeout(() => run.onfinish?.());
+      return run as unknown as Animation;
+    });
+  });
+  const openSettingsOverMoss = async () => {
+    let tap: ((target: MobileOpenTarget) => void) | undefined;
+    await launch(nextPlace(), "moss", { onNotificationOpen: (listener) => { tap = listener; return () => {}; } });
+    await press(t("mobile.home.you"));
+    await vi.waitFor(() => expect(host.querySelector("[data-settings-identity]")).not.toBeNull());
+    await act(async () => {});
+    return () => act(async () => tap!({ botId: "nova", threadId: nova.threadId }));
+  };
+  const endsUpInNova = () => vi.waitFor(() => { expect(shown()).toContain("n2"); expect(sheet()).toBeNull(); }, { timeout: 3_000 });
+
+  it("closes the sheet and shows that chat", async () => {
+    const tapNova = await openSettingsOverMoss();
+    await tapNova();
+    await endsUpInNova();
+  });
+
+  it("asks about unsaved text first, and shows that chat once the text may go", async () => {
+    const tapNova = await openSettingsOverMoss();
+    await act(async () => { host.querySelector("[data-settings-identity]")!.closest("button")!.click(); });
+    const name = await vi.waitFor(() => host.querySelector<HTMLInputElement>('input[autocomplete="name"]')!);
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(name, "Alex W");
+      name.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await tapNova();
+    await press(t("side.unsaved.keep"));
+    expect(name.value).toBe("Alex W");
+    expect(shown()).not.toContain("n2");
+    await tapNova();
+    await press(t("settings.profile.discard.confirm"));
+    await endsUpInNova();
+  });
 });

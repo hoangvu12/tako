@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from "react";
-import { AnimatePresence } from "motion/react";
+import { WindowPresence } from "@/components/molecules/Window";
 import { importFirst, previousOpenAt } from "@/lib/import-first";
 import { ChevronRight } from "@/icons";
-import { useStore } from "@/state/store";
+import { useStore, type Bot } from "@/state/store";
+import { useStorePart } from "@/state/store-part";
 import { useLogins } from "@/state/server-data/logins";
 import { useSavedSecrets } from "@/state/server-data/saved-secrets";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
@@ -95,7 +96,7 @@ export function AccountRows() {
         <ChevronRight size={14} aria-hidden="true" className="-mr-0.5 shrink-0 text-ink-tertiary rtl:-scale-x-100" />
       </Pressable>
       <KeptChoicesOf titles={[t("settings.profile.nameLabel"), t("phone.signIn.email"), t("settings.profile.forBots"), t("settings.profile.avatar.choose")]} />
-      <AnimatePresence>{editing && <ProfileDialog key="profile" onClose={() => setEditing(false)} />}</AnimatePresence>
+      <WindowPresence>{editing && <ProfileDialog key="profile" onClose={() => setEditing(false)} />}</WindowPresence>
     </>
   );
 }
@@ -123,8 +124,9 @@ function DressUpRow() {
 export function GeneralPane() {
   const { at } = useSubPage();
   const { state } = useStore();
+  const botCount = useStorePart(({ bots }) => bots?.length ?? 0);
   if (at === "import") return <AdminOnly><ImportSettings /></AdminOnly>;
-  const lead = importFirst({ completedAt: state.config?.onboarding?.completedAt, lastOpenAt: previousOpenAt(), bots: state.bots?.length ?? 0 });
+  const lead = importFirst({ completedAt: state.config?.onboarding?.completedAt, lastOpenAt: previousOpenAt(), bots: botCount });
   const bring = (
     <SettingsGroup label={tPreferred("settings.docs.bring", "settings.section.import")} block="import">
       <SettingsRows><ImportRow /></SettingsRows>
@@ -287,11 +289,12 @@ const ADVANCED_HINTS: Record<AdvancedPage, LocaleKey> = {
   backups: "settings.hint.backups",
 };
 
+const areSameBots = (before: readonly Bot[], after: readonly Bot[]) => before.length === after.length && before.every((bot, at) => bot === after[at]);
+
 export function AdvancedIndex({ onOpen }: { onOpen: (page: AdvancedPage) => void }) {
-  const { state } = useStore();
   const [archivedOpen, setArchivedOpen] = useState(false);
   const [archivedDone, setArchivedDone] = useState("");
-  const archived = state.bots.filter((bot) => bot.hidden && !bot.movedTo);
+  const archived = useStorePart(({ bots }) => bots.filter((bot) => bot.hidden && !bot.movedTo), areSameBots);
   return (
     <>
       <AdvancedSwitches />
@@ -302,7 +305,7 @@ export function AdvancedIndex({ onOpen }: { onOpen: (page: AdvancedPage) => void
         {archived.length > 0 && <NavRow data-settings-open="archived" title={t("settings.advanced.bots.archived")} hint={t("settings.hint.archived")} value={archived.length} onClick={() => { setArchivedDone(""); setArchivedOpen(true); }} />}
         {archivedDone && <NoteRow><span role="status">{archivedDone}</span></NoteRow>}
       </RowsCard>
-      {archivedOpen && <ArchivedBotsPanel bots={archived} onClose={() => setArchivedOpen(false)} onDone={setArchivedDone} />}
+      <WindowPresence>{archivedOpen && <ArchivedBotsPanel key="archived" bots={archived} onClose={() => setArchivedOpen(false)} onDone={setArchivedDone} />}</WindowPresence>
     </>
   );
 }

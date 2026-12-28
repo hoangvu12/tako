@@ -1,4 +1,4 @@
-import { AnimatePresence } from "motion/react";
+import { WindowPresence } from "@/components/molecules/Window";
 import { useState } from "react";
 
 import { cn } from "@/lib/cn";
@@ -10,18 +10,17 @@ import { RadioGroup, RadioRow } from "@/components/atoms/Radio";
 import { BotAvatar } from "@/components/atoms/Avatar";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { Button } from "@/components/atoms/Button";
-import { GrokDialog, listCardCls, rowHintCls, rowTitleCls } from "@/components/molecules/GrokDialog";
+import { Dialog } from "@/components/molecules/Dialog";
+import { listCardCls, rowHintCls, rowTitleCls } from "@/components/molecules/GrokDialog";
 import { SearchField } from "@/components/molecules/SearchField";
 
-const ROW_HEIGHT = 40;
-const LIST_PADDING = 8;
 const ROWS_IN_VIEW = 7;
 
 const mayReplace = (main: Bot | undefined) => (bot: Bot) =>
   bot.id !== main?.id && !bot.hidden && !bot.sidebarHidden && !bot.movedTo && bot.device?.id === main?.device?.id;
 
 export function ReplaceMainBot({ open, onClose }: { open: boolean; onClose: () => void }) {
-  return <AnimatePresence>{open && <ChooseMainBot key="choose" onClose={onClose} />}</AnimatePresence>;
+  return <WindowPresence>{open && <ChooseMainBot key="choose" onClose={onClose} />}</WindowPresence>;
 }
 
 function ChooseMainBot({ onClose }: { onClose: () => void }) {
@@ -50,23 +49,23 @@ function ChooseMainBot({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <GrokDialog
+    <Dialog
       title={t("mainBot.choose")}
       onClose={onClose}
       data-panel-modal="replace-main-bot"
       footer={<>
-        {failed && <p role="alert" className="m-0 me-auto ps-2.5 text-[13px] leading-[18px] text-danger">{t("mainBot.failed")}</p>}
-        <Button onClick={onClose}>{t("common.cancel")}</Button>
+        {failed && <p role="alert" className="m-0 me-auto ps-2.5 drawer:order-last text-[13px] leading-[18px] text-danger">{t("mainBot.failed")}</p>}
+        <Button className="drawer:hidden" onClick={onClose}>{t("common.cancel")}</Button>
         <Button look="primary" disabled={!choice} busy={saving} onClick={() => void confirm()}>{t("mainBot.confirm")}</Button>
       </>}
     >
       <SearchField value={query} onChange={setQuery} label={t("sidebar.grok.search")} autoFocus className="mb-2" />
-      <div className={cn(listCardCls, "overflow-y-auto overscroll-contain [scrollbar-width:thin]")} style={{ height: Math.min(Math.max(others.length, 1), ROWS_IN_VIEW) * ROW_HEIGHT + LIST_PADDING }}>
+      <div className={cn(listCardCls, "overflow-y-auto overscroll-contain [--around:8px] [--row:40px] [scrollbar-width:thin] drawer:rounded-[16px] drawer:bg-menu drawer:p-0 drawer:[--around:0px] drawer:[--row:52px]")} style={{ height: `calc(${Math.min(Math.max(others.length, 1), ROWS_IN_VIEW)} * var(--row) + var(--around))` }}>
         <RadioGroup label={t("mainBot.choose")} value={choice?.id ?? null} onValueChange={setPicked}>
           {found.map((bot) => (
-            <RadioRow key={bot.id} value={bot.id} className="flex h-10 w-full shrink-0 items-center gap-3 rounded-field px-3 ready:hover:bg-ink/6 data-checked:bg-ink/[0.08]">
+            <RadioRow key={bot.id} value={bot.id} className="flex h-(--row) w-full shrink-0 items-center gap-3 rounded-field px-3 drawer:rounded-none drawer:px-4 ready:hover:bg-ink/6 data-checked:bg-ink/[0.08]">
               <BotAvatar bot={bot} size={22} animated={false} />
-              <span dir="auto" className={cn("min-w-0 flex-1 truncate", rowTitleCls)}>{bot.name}</span>
+              <span dir="auto" className={cn("min-w-0 flex-1 truncate", rowTitleCls, "drawer:text-base")}>{bot.name}</span>
               <Icon name="check" size={14} className={cn("shrink-0 text-ink", bot.id !== picked && "invisible")} />
             </RadioRow>
           ))}
@@ -75,6 +74,6 @@ function ChooseMainBot({ onClose }: { onClose: () => void }) {
           <p className={cn("m-0 flex h-10 items-center px-3", rowHintCls)}>{others.length ? t("sidebar.noMatch", { query: query.trim() }) : t("mainBot.noOthers")}</p>
         )}
       </div>
-    </GrokDialog>
+    </Dialog>
   );
 }

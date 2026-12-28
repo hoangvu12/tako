@@ -1,13 +1,12 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { holdLeaving } from "@/lib/leave-guard";
 import { fileSave, useSkillText, type BotSkill, type SkillSaves } from "@/state/server-data/bot-skills";
 import type { Bot } from "@/state/store";
 import { BareTextArea } from "@/components/atoms/BareField";
 import { Button } from "@/components/atoms/Button";
-import { askToCloseUnsaved } from "@/components/molecules/ask-unsaved";
+import { askToCloseUnsaved, useAskBeforeLosing } from "@/components/molecules/ask-unsaved";
 import { askConfirm } from "@/components/molecules/ConfirmDialog";
 import { Card, LabelAction, NavRow, NoteRow, rowCls, SwitchRow, useSubPage } from "@/components/molecules/ListRows";
 import { FailureOr, fileLabel, INSTRUCTIONS_FILE, UntilLoaded, Warnings } from "./parts";
@@ -53,27 +52,6 @@ export function SkillPage({ bot, skill, saves }: { bot: Bot; skill: BotSkill; sa
   );
 }
 
-function useAskBeforeLosing(name: string, isChanged: boolean, drop: () => void) {
-  useEffect(() => {
-    if (!isChanged) return;
-    let isAsking = false;
-    const letGo = holdLeaving({
-      holds: () => true,
-      leavingWasTried: async (leaveAnyway) => {
-        if (isAsking) return;
-        isAsking = true;
-        const leaves = await askToCloseUnsaved(name);
-        isAsking = false;
-        if (!leaves) return;
-        letGo();
-        drop();
-        leaveAnyway();
-      },
-    });
-    return letGo;
-  }, [name, isChanged]);
-}
-
 function FileCard({ skill, file: { path, content }, saves, isNewest, askAgain }: {
   skill: string;
   file: { path: string; content: string };
@@ -84,7 +62,7 @@ function FileCard({ skill, file: { path, content }, saves, isNewest, askAgain }:
   const [draft, setDraft] = useState<{ from: string; text: string; wasSent?: true } | null>(null);
   const label = fileLabel(path), ofFile = fileSave(skill, path), busy = saves.busy(ofFile), failed = saves.failed(ofFile);
   const isOutdated = draft !== null && !busy && content !== draft.from, problem = isOutdated ? t("appSkills.changedMeanwhile") : !busy && draft?.wasSent && failed;
-  useAskBeforeLosing(label, draft !== null && draft.text !== draft.from, () => setDraft(null));
+  useAskBeforeLosing(draft !== null && draft.text !== draft.from, () => askToCloseUnsaved(label), () => setDraft(null));
 
   async function save(sent: { from: string; text: string }) {
     setDraft({ ...sent, wasSent: true });

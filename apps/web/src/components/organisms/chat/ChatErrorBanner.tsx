@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { WindowPresence } from "@/components/molecules/Window";
 import { useDeviceApi, useOtherDevice } from "@/lib/other-device";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
@@ -46,7 +47,7 @@ function ConnectAiButton() {
       className="-my-1 shrink-0 rounded-full bg-ink/[0.06] px-2.5 py-1 text-[12px] leading-4 text-ink hover:bg-ink/[0.1]">
       {t("onboarding.meet.connectAi")}
     </button>
-    {open && <ConnectAiDialog tested={null} onClose={close} />}
+    <WindowPresence>{open && <ConnectAiDialog key="connect-ai" tested={null} onClose={close} />}</WindowPresence>
   </>;
 }
 

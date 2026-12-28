@@ -1,7 +1,9 @@
+// @vitest-environment happy-dom
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
+import { drawnWindow } from "@/testing/drawn-window";
 
 const fixture = vi.hoisted(() => ({ config: undefined as import("@/state/store").ConfigStatus | undefined }));
 vi.mock("@/components/organisms/app-frame/DesktopCapabilities", async (original) => ({ ...await original<typeof import("@/components/organisms/app-frame/DesktopCapabilities")>(), useDesktopCapabilities: () => ({ capabilities: {} }) }));
@@ -13,13 +15,10 @@ vi.mock("@/state/store", async (importOriginal) => ({
 
 beforeEach(() => {
   fixture.config = undefined;
-  vi.stubGlobal("window", {});
-  vi.stubGlobal("document", { addEventListener() {}, documentElement: { dataset: {} } });
   setLocale("en");
 });
 
 afterEach(() => {
-  vi.unstubAllGlobals();
   setLocale("en");
 });
 
@@ -33,7 +32,7 @@ describe("Settings → Connections", () => {
 
   it("offers keys for other OpenCode providers next to the OpenCode key", async () => {
     const { SettingsModal } = await import("./SettingsModal");
-    const html = renderToStaticMarkup(createElement(SettingsModal));
+    const html = drawnWindow(createElement(SettingsModal));
     const opencode = html.indexOf('data-api-key-row="opencodeGo"');
     expect(opencode).toBeGreaterThan(0);
     expect(html.indexOf('data-key-row="opencodeProviders"')).toBeGreaterThan(opencode);

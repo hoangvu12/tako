@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useState, type ReactNode } from "react";
 import { X } from "@/icons";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
@@ -8,7 +7,9 @@ import { ApiError } from "@/state/api";
 import { useRun } from "@/state/server-data/usage";
 import { Button } from "@/components/atoms/Button";
 import { NotRefreshed } from "@/components/molecules/NotRefreshed";
-import { formCloseCls } from "@/components/molecules/GrokDialog";
+import { IconButton } from "@/components/atoms/IconButton";
+import { DRAWER_CLOSE } from "@/components/molecules/drawer-look";
+import { Window } from "@/components/molecules/Window";
 import { LiveBadge, StatStrip, totalsComing, TraceFrame, TraceWaterfall } from "./TraceWaterfall";
 
 function useSecondHand(isTicking: boolean, setBy: unknown): number {
@@ -52,42 +53,11 @@ export function TraceView({ id, at, actions }: { id: string; at?: number; action
 }
 
 export function TraceDialog({ id, at, onClose }: { id: string; at?: number; onClose: () => void }) {
-  const closeRef = useRef<HTMLButtonElement>(null);
-  const close = useRef(onClose);
-  close.current = onClose;
-  useEffect(() => {
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    closeRef.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      close.current();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      if (opener?.isConnected) opener.focus();
-    };
-  }, []);
-  return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-scrim p-3 pt-[max(0.75rem,var(--caption-top,0px))] sm:p-8 sm:pt-[max(2rem,var(--caption-top,0px))]"
-      onMouseDown={(event) => event.target === event.currentTarget && onClose()}
-    >
-      <div role="dialog" aria-modal="true" aria-label={t("trace.title")} className="w-full max-w-[1100px] shadow-2xl">
-        <TraceView id={id} at={at} actions={(
-          <button
-            ref={closeRef}
-            type="button"
-            onClick={onClose}
-            aria-label={t("trace.close")}
-            className={formCloseCls}
-          >
-            <X size={16} />
-          </button>
-        )} />
+  return (
+    <Window size="wide" aria-label={t("trace.title")} onClose={onClose} className="bg-card drawer:bg-(--window-page)">
+      <div className="min-h-0 overflow-y-auto overscroll-contain">
+        <TraceView id={id} at={at} actions={<IconButton data-autofocus="" label={t("trace.close")} onClick={onClose} className={DRAWER_CLOSE}><X size={16} /></IconButton>} />
       </div>
-    </div>,
-    document.body,
+    </Window>
   );
 }

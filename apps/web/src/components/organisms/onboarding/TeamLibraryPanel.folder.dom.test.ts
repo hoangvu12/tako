@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { createElement, createRef } from "react";
+import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
@@ -31,7 +31,7 @@ beforeEach(() => {
   });
   root = createRoot(document.body.appendChild(document.createElement("div")));
   const value = { state: initialState, dispatch: vi.fn(), flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
-  flushSync(() => root.render(createElement(BotEditorStore, { value, children: createElement(TeamLibraryPanel, { onClose: vi.fn(), onImported: vi.fn(), returnFocusRef: createRef<HTMLButtonElement>() }) })));
+  flushSync(() => root.render(createElement(BotEditorStore, { value, children: createElement(TeamLibraryPanel, { onClose: vi.fn(), onImported: vi.fn() }) })));
   flushSync(() => document.querySelectorAll<HTMLButtonElement>("[role=tab]")[2]!.click());
 });
 afterEach(() => {

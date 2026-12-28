@@ -267,7 +267,7 @@ try {
       const lines = (el) => { const range = document.createRange(); range.selectNodeContents(el); const tops = [...range.getClientRects()].filter((one) => one.width > 0).map((one) => one.top).sort((a, b) => a - b); return tops.filter((top, at) => at === 0 || top - tops[at - 1] > 6).length; };
       const said = [...document.querySelectorAll(".settings-pane *")].filter((el) => ownWords(el) && el.getClientRects().length);
       return { wraps: said.filter((el) => lines(el) > 1).map((el) => el.textContent.trim().slice(0, 90)), cut: said.filter((el) => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== "visible").map((el) => el.textContent.trim().slice(0, 90)) };
-    })(), dialog: box(document.querySelector(".settings-dialog")), windowButtons: document.querySelectorAll("[data-window-buttons] button").length })`;
+    })(), dialog: box(document.querySelector(".settings-window")), windowButtons: document.querySelectorAll("[data-window-buttons] button").length })`;
     const probe = flags["probe-each-state"] ? readFileSync(flags["probe-each-state"], "utf8") : null;
     const probed: Record<string, unknown> = {};
     report.probed = probed;

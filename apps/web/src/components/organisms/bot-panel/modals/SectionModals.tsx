@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AnimatePresence } from "motion/react";
+import { WindowPresence } from "@/components/molecules/Window";
 
 import { DEFAULT_BOT_NAME, myDefaultBot } from "@/lib/default-bot";
 import { t } from "@/lib/i18n";
@@ -61,7 +61,7 @@ export function IdentityModal({ bot, derived }: { bot: Bot; derived: Derived; on
           />
         </Card>
       )}
-      <AnimatePresence>{editing && <ProfileDialog key="profile-dialog" bot={bot} focus={editing} onSave={(patch) => { derived.patch(patch); setEditing(null); }} onClose={() => setEditing(null)} />}</AnimatePresence>
+      <WindowPresence>{editing && <ProfileDialog key="profile-dialog" bot={bot} focus={editing} onSave={(patch) => { derived.patch(patch); setEditing(null); }} onClose={() => setEditing(null)} />}</WindowPresence>
     </SheetPane>
   );
 }

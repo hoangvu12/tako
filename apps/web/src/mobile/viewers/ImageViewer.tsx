@@ -4,12 +4,12 @@ import { ViewerStrip } from "@/components/organisms/picture-viewer/ViewerStrip";
 import { placeInMessage } from "@/lib/place-in-message";
 import { animate, motion, useMotionValue, useTransform, type AnimationPlaybackControls, type MotionValue } from "motion/react";
 import { ImageOff, LoaderCircle, RotateCcw, Share, X } from "../../icons";
+import { Window } from "@/components/molecules/Window";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { PhoneBridge, PhoneImage } from "@/lib/phone-bridge";
 import { haptic } from "../haptics";
 import { dur, ease, prefersReducedMotion, velocityTracker } from "../motion";
-import { closesOnBack } from "../Sheet";
 import { ViewerNote } from "./ViewerNote";
 import { clampPan, dismisses, doubleTapZoom, dragAxis, elasticPan, fitted, MAX_ZOOM, panLimit, pageStep, pinchTo, type Point, type Size } from "./image-gesture";
 
@@ -67,7 +67,6 @@ export function ImageViewer({ images, initialIndex, onShow, bridge, onClose }: {
   const [note, setNote] = useState<{ text: string; failed: boolean } | null>(null);
   const [sharing, setSharing] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
-  const dialogRef = useRef<HTMLDivElement>(null);
   const [stage, setStage] = useState<Size>(() => ({ w: window.innerWidth, h: window.innerHeight }));
   const naturals = useRef(new Map<string, Size>());
   const reduced = prefersReducedMotion();
@@ -102,16 +101,12 @@ export function ImageViewer({ images, initialIndex, onShow, bridge, onClose }: {
     if (away && !reduced) animate(dragY, away, { type: "spring", stiffness: 300, damping: 36, velocity });
     animate(shown, 0, { duration: reduced ? dur.fast : dur.base, ease: ease.out, onComplete: onClose });
   };
-  const closeRef = useRef(close);
-  closeRef.current = close;
 
   useEffect(() => {
     animate(shown, 1, { duration: reduced ? dur.fast : dur.base, ease: ease.out });
-    dialogRef.current?.focus({ preventScroll: true });
-    const back = closesOnBack(() => closeRef.current());
     const onResize = () => setStage({ w: window.innerWidth, h: window.innerHeight });
     window.addEventListener("resize", onResize);
-    return () => { back(); window.removeEventListener("resize", onResize); };
+    return () => window.removeEventListener("resize", onResize);
   }, []);
   useLayoutEffect(() => { track.jump(-index * stage.w); }, [stage.w, images]);
 
@@ -294,11 +289,10 @@ export function ImageViewer({ images, initialIndex, onShow, bridge, onClose }: {
   const countText = inMessage.count > 1 ? t("mobile.image.count", inMessage) : null;
 
   return (
-    <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={t("attach.previewAria", { name: current.name })} tabIndex={-1} data-image-viewer=""
-      className="fixed inset-0 z-[60] outline-none"
+    <Window size="screen" entrance={false} data-image-viewer="" aria-label={t("attach.previewAria", { name: current.name })} className="bg-transparent"
+      onClose={() => close()}
       onKeyDown={(event) => {
-        if (event.key === "Escape") { event.stopPropagation(); close(); }
-        else if (event.key === "ArrowLeft") go(-1);
+        if (event.key === "ArrowLeft") go(-1);
         else if (event.key === "ArrowRight") go(1);
       }}>
       <motion.div aria-hidden className="absolute inset-0 bg-[rgb(10_10_12)]" style={{ opacity: backdrop }} />
@@ -326,7 +320,7 @@ export function ImageViewer({ images, initialIndex, onShow, bridge, onClose }: {
         {!STORED_NAME.test(current.name) && <span className="max-w-full truncate text-[13px] text-[rgb(245_245_245/0.66)]">{current.name}</span>}
       </div>
       <ViewerNote show={Boolean(note)} text={note?.text ?? ""} failed={note?.failed} dark />
-    </div>
+    </Window>
   );
 }
 

@@ -15,6 +15,7 @@ import { ChevronRight, Plus } from "@/icons";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { NavRow } from "@/components/molecules/ListRows";
 import { SIMPLE_CARD } from "@/components/molecules/SettingsPrimitives";
+import { Window } from "@/components/molecules/Window";
 import { KIND_ICON, kindWord } from "@/components/organisms/computers/WorkspacesSettings";
 
 const ROWS = cn(
@@ -100,8 +101,7 @@ export function PlacesHub({ places, counts, lit, opening, failed, onOpen, onAdd 
   const counted = places.some((place) => !place.active && (counts[place.id] ?? 0) > 0);
   const holds = (place: RailPlace) => (counted ? (counts[place.id] ?? 0) > 0 : place.id === lit);
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby="elsewhere-title" aria-busy={busy || undefined} data-elsewhere="bots-on" data-screen=""
-      className="fixed inset-0 z-[60] flex overflow-y-auto bg-app">
+    <Window size="screen" aria-labelledby="elsewhere-title" aria-busy={busy || undefined} data-elsewhere="bots-on" dismissible={false} onClose={() => {}} className="flex-row overflow-y-auto">
       <WindowDragStrip />
       <div className="m-auto w-full max-w-[480px] px-6 py-12">
         <h1 id="elsewhere-title" className="px-3 text-[22px] font-semibold leading-snug text-ink">{t("elsewhere.pick.title")}</h1>
@@ -122,7 +122,7 @@ export function PlacesHub({ places, counts, lit, opening, failed, onOpen, onAdd 
           </div>
         </div>
       </div>
-    </div>
+    </Window>
   );
 }
 

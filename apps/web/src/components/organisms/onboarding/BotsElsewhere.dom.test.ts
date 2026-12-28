@@ -22,8 +22,8 @@ const bridge = {
 };
 
 const render = async () => { await act(async () => { root.render(createElement(BotsElsewhere)); }); };
-const screen = () => host.querySelector("[data-elsewhere]");
-const primary = () => host.querySelector<HTMLButtonElement>("button[data-place-row=server]")!;
+const screen = () => document.querySelector("[data-elsewhere]");
+const primary = () => document.querySelector<HTMLButtonElement>("button[data-place-row=server]")!;
 
 const memoryStorage = () => { const kept = new Map<string, string>(); return { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => { kept.set(key, String(value)); }, removeItem: (key: string) => { kept.delete(key); }, clear: () => kept.clear() }; };
 beforeEach(() => {
@@ -39,8 +39,8 @@ afterEach(() => { act(() => root.unmount()); host.remove(); finish = null; vi.cl
 it("opening a place keeps this screen up until main answers, never this computer's empty page in between", async () => {
   await render();
   expect(screen()?.getAttribute("data-elsewhere")).toBe("bots-on");
-  expect(host.querySelector("h1")?.textContent).toBe("Pick where to open");
-  expect(host.querySelector("button[data-place-row=computer]")?.textContent).toContain("No bots");
+  expect(document.querySelector("h1")?.textContent).toBe("Pick where to open");
+  expect(document.querySelector("button[data-place-row=computer]")?.textContent).toContain("No bots");
   expect(primary().textContent).toContain("instance-1");
   expect(primary().textContent).toContain("3 bots");
   expect(primary().hasAttribute("data-lit")).toBe(true);
@@ -68,20 +68,20 @@ it("a place that fails to open says so under its row, and the row can be tried a
   await render();
   await act(async () => { primary().click(); });
   await act(async () => { finish?.(false); });
-  const note = host.querySelector("[data-row-note]");
+  const note = document.querySelector("[data-row-note]");
   expect(note?.getAttribute("Role")).toBe("alert");
   expect(note?.textContent).toBe("Couldn't open instance-1. Check it's online and try again.");
   expect(primary().getAttribute("aria-busy")).toBeNull();
   await act(async () => { primary().click(); });
   expect(bridge.open).toHaveBeenCalledTimes(2);
-  expect(host.querySelector("[data-row-note]")).toBeNull();
+  expect(document.querySelector("[data-row-note]")).toBeNull();
   await act(async () => { finish?.(true); });
-  expect(host.querySelector("[data-row-note]")).toBeNull();
+  expect(document.querySelector("[data-row-note]")).toBeNull();
 });
 
 it("this computer's row takes the person into this computer and stops offering the places", async () => {
   await render();
-  const mac = host.querySelector<HTMLButtonElement>("button[data-place-row=computer]")!;
+  const mac = document.querySelector<HTMLButtonElement>("button[data-place-row=computer]")!;
   expect(mac.disabled).toBe(false);
   await act(async () => { mac.click(); });
   expect(bridge.stay).toHaveBeenCalledTimes(1);
@@ -97,7 +97,7 @@ it("never shows the picker once main says a place was already chosen", async () 
 
 it("adding a place opens the guided setup, not Settings", async () => {
   await render();
-  await act(async () => { host.querySelector<HTMLButtonElement>("[data-settings-open=add-workspace]")!.click(); });
+  await act(async () => { document.querySelector<HTMLButtonElement>("[data-settings-open=add-workspace]")!.click(); });
   expect(fixture.dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: "toggleAppSettings" }));
   const { usePlaceSetupOpen, closePlaceSetup } = await import("@/lib/place-setup");
   let open: ReturnType<typeof usePlaceSetupOpen> = null;
@@ -109,7 +109,7 @@ it("adding a place opens the guided setup, not Settings", async () => {
 
 it("the add-a-place sheet opens over the picker and closing it returns there, not to this computer's empty app", async () => {
   await render();
-  await act(async () => { host.querySelector<HTMLButtonElement>("[data-settings-open=add-workspace]")!.click(); });
+  await act(async () => { document.querySelector<HTMLButtonElement>("[data-settings-open=add-workspace]")!.click(); });
   expect(screen()?.getAttribute("data-elsewhere")).toBe("bots-on");
   const { closePlaceSetup } = await import("@/lib/place-setup");
   await act(async () => { closePlaceSetup(); });

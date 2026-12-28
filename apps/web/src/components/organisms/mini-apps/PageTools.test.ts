@@ -14,6 +14,7 @@ import { createAppPool, type AppPool } from "./app-pool";
 import { AppMessage, forgetAppRows } from "./AppMessage";
 import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { PAGE_HEIGHT } from "./PageTools";
+import { pressEscape } from "@/testing/window-input";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -136,7 +137,7 @@ describe("a bot's page in the chat", () => {
     expect(overlay()?.getAttribute("role")).toBe("dialog");
     expect(wideFrame().style.height).toBe("100%");
     expect(card().querySelector("iframe")).toBeNull();
-    await act(async () => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
+    await act(async () => { pressEscape(); });
     expect(overlay()).toBeNull();
     await settle();
     expect(inlineFrame()).toBeTruthy();
@@ -144,7 +145,7 @@ describe("a bot's page in the chat", () => {
     await click("Full screen", card());
     vi.spyOn(wideFrame().contentWindow!, "postMessage").mockImplementation(() => {});
     await click("Point", overlay()!);
-    await act(async () => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
+    await act(async () => { pressEscape(); });
     expect(overlay()).not.toBeNull();
     await click("Point", overlay()!);
     await fromFrame(PICK, wideFrame().contentWindow);

@@ -1,5 +1,5 @@
 import { Fragment, useId, useState } from "react";
-import { AnimatePresence } from "motion/react";
+import { WindowPresence } from "@/components/molecules/Window";
 
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
@@ -86,7 +86,7 @@ export function ComputersGroup() {
         <NavRow data-panel-action="add-computer" icon={Plus} title={t("settings.computers.add")} onClick={() => open({ adding: EMPTY })} />
         <NavRow data-panel-action="add-e2b" icon={Plus} title={t("settings.computers.addE2b")} hint={t("settings.computers.e2bHint")} onClick={() => open({ adding: EMPTY_E2B })} />
       </SettingsRows>
-      <AnimatePresence>
+      <WindowPresence>
         {adding?.kind === "e2b" && (
           <FormDialog key="add-e2b" data-panel-modal="add-e2b" title={t("settings.computers.addE2b")} description={t("settings.computers.e2bAddHint")}
             saveLabel={t("settings.computers.save")} busy={busy} error={notSaved}
@@ -95,8 +95,8 @@ export function ComputersGroup() {
             <SecretField label={t("settings.computers.e2bKey")} showLabel={t("keys.row.show")} placeholder="e2b_…" {...field("secret")} />
           </FormDialog>
         )}
-      </AnimatePresence>
-      <AnimatePresence>
+      </WindowPresence>
+      <WindowPresence>
         {adding && adding.kind !== "e2b" && (
           <FormDialog key="add" data-panel-modal="add-computer" title={t("settings.computers.add")} description={t("settings.computers.addHint")}
             saveLabel={t("settings.computers.save")} busy={busy} error={notSaved}
@@ -119,8 +119,8 @@ export function ComputersGroup() {
             )}
           </FormDialog>
         )}
-      </AnimatePresence>
-      <AnimatePresence>
+      </WindowPresence>
+      <WindowPresence>
         {removing && (
           <FormDialog key="remove" data-panel-modal="remove-computer" title={t("settings.computers.removeTitle", { name: removing.name })}
             description={t(removing.kind === "e2b" ? "settings.computers.removeE2bHint" : "settings.computers.removeHint")} saveLabel={t("settings.computers.remove")} busy={busy} error={notSaved}
@@ -128,7 +128,7 @@ export function ComputersGroup() {
             {null}
           </FormDialog>
         )}
-      </AnimatePresence>
+      </WindowPresence>
     </SettingsGroup>
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AnimatePresence } from "motion/react";
+import { WindowPresence } from "@/components/molecules/Window";
 
 import { t } from "@/lib/i18n";
 import { shortPath } from "@/lib/short-path";
@@ -37,7 +37,7 @@ export function FolderModal({ bot }: { bot: Bot; onClose: () => void }) {
         </RadioGroup>
         {error && !typing && <NoteRow tone="warn">{error}</NoteRow>}
       </Card>
-      <AnimatePresence>{typing && (
+      <WindowPresence>{typing && (
         <FolderPathDialog key="folder-path-dialog"
           title={t("botPanel.ui.botAccessFolderTitle")}
           initial={bot.cwd ?? ""}
@@ -46,7 +46,7 @@ export function FolderModal({ bot }: { bot: Bot; onClose: () => void }) {
           onSave={(path) => save(path)}
           onClose={() => setTyping(false)}
         />
-      )}</AnimatePresence>
+      )}</WindowPresence>
     </SheetPane>
   );
 }

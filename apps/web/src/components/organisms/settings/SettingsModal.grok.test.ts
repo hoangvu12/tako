@@ -1,9 +1,11 @@
+// @vitest-environment happy-dom
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
 import type { AppSettingsSection } from "@/state/store";
 import { ADVANCED_PAGES, SETTINGS_PANES, openSettings, settingsLocation } from "@/lib/open-settings";
+import { drawnWindow } from "@/testing/drawn-window";
 import { SettingsModal } from "./SettingsModal";
 import { ComputerPane, TextingPane } from "./SettingsPanes";
 import { SubPageContext } from "@/components/molecules/ListRows";
@@ -38,8 +40,7 @@ beforeEach(() => {
   fixture.config = { features: { browser: false }, browserEngine: { kind: "bundled", installable: true } };
   fixture.ownerOrAdmin = null;
   vi.stubEnv("VITE_TAKO_PHONE_APP", "1");
-  vi.stubGlobal("window", { location: { hostname: "localhost" }, addEventListener: vi.fn(), removeEventListener: vi.fn(), takoDesktop: { environments: {} } });
-  vi.stubGlobal("document", { addEventListener: vi.fn(), removeEventListener: vi.fn(), documentElement: { dataset: {} } });
+  vi.stubGlobal("takoDesktop", { environments: {} });
   setLocale("en");
 });
 afterEach(() => {
@@ -48,7 +49,7 @@ afterEach(() => {
   setLocale("en");
 });
 
-const open = (section: AppSettingsSection) => { fixture.section = section; return renderToStaticMarkup(createElement(SettingsModal)); };
+const open = (section: AppSettingsSection) => { fixture.section = section; return drawnWindow(createElement(SettingsModal)); };
 const panes = (html: string) => [...html.matchAll(/data-settings-page="([^"]+)"/g)].map((match) => match[1]);
 const current = (html: string) => html.match(/data-settings-page="([^"]+)" aria-current="page"/)?.[1];
 const groups = (html: string) => [...html.matchAll(/<h3 id="[^"]*"[^>]*>([^<]+)<\/h3>/g)].map((match) => match[1]);

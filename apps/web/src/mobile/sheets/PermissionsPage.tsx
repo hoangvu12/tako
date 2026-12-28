@@ -15,7 +15,8 @@ import type { WireDevice } from "../../../../../packages/shared/device-link";
 import { permissionModeOf } from "../../../../../packages/shared/permissions";
 import { Check } from "../../icons";
 import { haptic } from "../haptics";
-import { closesOnBack, Sheet } from "../Sheet";
+import { closesOnBack } from "../back-layers";
+import { Sheet } from "../Sheet";
 import { PhoneRuleLists } from "./PermissionRuleLists";
 import { PRESSABLE_SETTINGS_ROW, SettingsRow, SettingsRowFace, SettingsSection } from "./SettingsRow";
 

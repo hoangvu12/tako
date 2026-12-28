@@ -10,7 +10,7 @@ import { t } from "@/lib/i18n";
 import { createVoiceEvents, type VoiceBridge, type VoiceEnd } from "@/lib/voice-input/bridge";
 import { registerPhoneVoice } from "@/lib/voice-input/device";
 import { DEFAULT_VOICE_PREFS, setVoicePrefs, voicePrefs } from "@/lib/voice-input/prefs";
-import { closeTopSheet } from "@/mobile/Sheet";
+import { closeTopLayer } from "@/mobile/back-layers";
 
 const fixture = vi.hoisted(() => {
   vi.stubGlobal("fetch", () => new Promise(() => {}));
@@ -165,10 +165,10 @@ describe("dictation in the phone app's message box", () => {
     await listenWithThePhone();
     phone.hears("then said this");
     let taken = false;
-    flushSync(() => { taken = closeTopSheet(); });
+    flushSync(() => { taken = closeTopLayer(); });
     expect(taken).toBe(true);
     expect(input().value).toBe("typed first");
-    expect(closeTopSheet()).toBe(false);
+    expect(closeTopLayer()).toBe(false);
   });
 
   it("with the home computer out of reach offers the phone for this once, and leaves this phone's choice as it was", async () => {

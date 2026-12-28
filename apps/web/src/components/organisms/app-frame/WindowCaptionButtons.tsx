@@ -2,10 +2,10 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { Minus, Square, Copy, X } from "@/icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import { staysAboveWindows } from "@/components/molecules/popup";
 import { useDesktopCapabilities } from "./DesktopCapabilities";
 
-/** Drawn by the renderer because the WCO overlay API cannot style hover. A native modal <dialog> makes the rest of the
- * page inert, so each one draws its own. */
+/** Drawn by the renderer because the WCO overlay API cannot style hover. */
 export function WindowCaptionButtons() {
   const { capabilities } = useDesktopCapabilities();
   const [maximized, setMaximized] = useState(false);
@@ -35,11 +35,13 @@ export function WindowCaptionButtons() {
 
   return (
     <div
+      ref={staysAboveWindows}
+      popover="manual"
       aria-hidden
       data-window-buttons=""
       style={noDrag}
       onMouseDown={(event) => event.preventDefault()}
-      className="fixed right-0 top-0 z-[110] flex h-[60px]"
+      className="fixed inset-[0_0_auto_auto] m-0 flex h-[60px] overflow-visible border-0 bg-transparent p-0"
     >
       <button
         type="button"

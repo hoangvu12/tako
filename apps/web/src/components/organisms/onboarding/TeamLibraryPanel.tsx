@@ -7,8 +7,8 @@ import type { LocaleKey } from "@/locales";
 import { addProjectTeam, loadGithubTemplate, loadGrokTemplate, useMatchingCommunityBots, useScoutedFolder } from "@/state/server-data/team-library";
 import { ApiError, useStore } from "@/state/store";
 import { ArrowLeft, Compass, ExternalLink, FolderOpen, Link, Search, UploadCloud, X } from "@/icons";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useRef, useState } from "react";
+import { Window } from "@/components/molecules/Window";
 import "@/styles/settings.css";
 
 import { TEAM_GLYPHS, TeamImportDetails } from "./TeamImportDetails";
@@ -24,7 +24,6 @@ import { ReadyBotGallery } from "@/components/organisms/sidebar/ReadyBotGallery"
 import { MAX_TEAM_FILE_BYTES } from "../../../../../../packages/shared/package-format";
 import { takeImportName } from "../../../../../../packages/shared/import-name";
 import { friendlyError } from "@/lib/plain-error";
-import { glassPopupTopInset } from "@/lib/glass-popup";
 import { markConnectAppsReturn, takeTemplatesHandoff } from "./SidebarTemplates";
 import { openConnectApps } from "@/components/organisms/connect-apps/open";
 
@@ -53,8 +52,6 @@ type TeamTab = (typeof TABS)[number][0];
 
 const DIRECTORY_COLORS = ["cyan", "red", "purple", "green", "orange"] as const;
 
-const LEAVE_MS = 120;
-
 async function openExternal(url: string): Promise<void> {
   if (window.takoDesktop?.openExternal) {
     await window.takoDesktop.openExternal(url);
@@ -67,12 +64,10 @@ async function openExternal(url: string): Promise<void> {
 export function TeamLibraryPanel({
   onClose,
   onImported,
-  returnFocusRef,
   initialUrl,
 }: {
   onClose: () => void;
   onImported: (result: TeamImportResult) => void;
-  returnFocusRef: React.RefObject<HTMLButtonElement | null>;
   initialUrl?: string;
 }) {
   const { state, dispatch } = useStore();
@@ -99,56 +94,11 @@ export function TeamLibraryPanel({
   const scouting = scoutedFolder !== null && !project.isNewest && !project.failed;
   const [pickedDirectory, setPickedDirectory] = useState<Set<string>>(new Set());
   const [creating, setCreating] = useState(false);
-  const [leaving, setLeaving] = useState(false);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  const leaveTimer = useRef<number | null>(null);
-  const leave = useCallback(() => {
-    if (leaveTimer.current !== null) return;
-    setLeaving(true);
-    leaveTimer.current = window.setTimeout(() => closeRef.current(), LEAVE_MS);
-  }, []);
-  useEffect(() => () => { if (leaveTimer.current !== null) window.clearTimeout(leaveTimer.current); }, []);
+  const [handsBack, setHandsBack] = useState(false);
 
   const currentBotCount = state.bots.filter((bot) => !bot.hidden).length;
   const takenNames = new Set(state.bots.map((bot) => bot.name.trim().toLowerCase()));
   const importedNames = pending?.members.map((member) => takeImportName(member.name, takenNames)) ?? [];
-
-  useEffect(() => {
-    dialogRef.current?.focus();
-    return () => returnFocusRef.current?.focus();
-  }, [returnFocusRef]);
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !importing) {
-        event.preventDefault();
-        event.stopPropagation();
-        if (pending) setPending(null);
-        else leave();
-        return;
-      }
-      if (event.key !== "Tab") return;
-      const dialog = dialogRef.current;
-      const items = Array.from(
-        dialog?.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), a[href], input:not([disabled], [tabindex="-1"]), [tabindex]:not([tabindex="-1"])',
-        ) ?? [],
-      );
-      if (!dialog || items.length === 0) return;
-      const first = items[0]!;
-      const last = items.at(-1)!;
-      if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [importing, leave, pending]);
 
   const previewManifest = (preview: PendingTeamImport) => {
     setPending(preview);
@@ -277,298 +227,294 @@ export function TeamLibraryPanel({
   };
 
 
-  return createPortal(
-    <div
-      className="ui-dialog-scrim templates-scrim fixed inset-0 z-50 flex items-center justify-center"
-      style={{ paddingTop: handoff ? 0 : glassPopupTopInset() }}
-      data-leaving={leaving ? "" : undefined}
-      data-handoff={handoff ? "" : undefined}
-      onMouseDown={(event) => event.target === event.currentTarget && !importing && leave()}
+  return (
+    <Window
+      ref={dialogRef}
+      size="page"
+      aria-labelledby="team-library-title"
+      initialFocus={() => dialogRef.current}
+      dismissible={!importing}
+      onClose={onClose}
+      onEscape={() => { if (pending) setPending(null); else onClose(); }}
+      entrance={!handoff}
+      exit={!handsBack}
+      data-settings-look="simple"
+      data-wipe-in={slideIn ? "push" : undefined}
+      onAnimationEnd={(event) => { if ((event.target as Element).parentElement === event.currentTarget) setSlideIn(false); }}
+      className="settings-window settings-look templates-sheet"
     >
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="team-library-title"
-        tabIndex={-1}
-        className="templates-sheet settings-dialog"
-        style={{ height: handoff ? "min(702px, 100vh - 32px)" : "min(700px, 100vh - 32px)" }}
-        data-wipe-in={slideIn ? "push" : undefined}
-        onAnimationEnd={(event) => { if ((event.target as Element).parentElement === event.currentTarget) setSlideIn(false); }}
-      >
-        <header className="settings-pane-header" style={{ flexWrap: "nowrap", alignItems: "flex-start" }}>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              {handoff && !pending && (
+      <header className="settings-pane-header" style={{ flexWrap: "nowrap", alignItems: "flex-start" }}>
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            {handoff && !pending && (
                 <IconButton label={t("connectApps.title")}
-                  onClick={() => {
-                    markConnectAppsReturn();
-                    onClose();
-                    openConnectApps();
-                  }}
-                  disabled={importing}
-                >
-                  <ArrowLeft size={18} />
-                </IconButton>
-              )}
-              {pending && (
-                <IconButton label={t("templates.back")}
-                  onClick={() => {
-                    setPending(null);
-                    setError("");
-                  }}
-                  disabled={importing}
-                >
-                  <ArrowLeft size={18} />
-                </IconButton>
-              )}
-              <h2 id="team-library-title" className="settings-pane-title truncate">
-                {pending ? pending.name : t("templates.title")}
-              </h2>
-            </div>
-            {pending && <p className="m-0 ml-9 mt-1 text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary">
-                {pending.kind === "package"
-                    ? pending.library
-                      ? t("teamImport.library")
-                      : pending.version === 2
-                      ? t("teamImport.sharedTeam", { count: pending.members.length })
-                      : t("templates.playbookSummary", { count: pending.members.length })
-                    : t("templates.readyBots", { count: pending.members.length })}
-            </p>}
-          </div>
-        </header>
-        <button type="button" onClick={leave} disabled={importing} aria-label={t("templates.close")} className="settings-close disabled:opacity-50">
-          <X size={14} />
-        </button>
-
-        {pending ? (
-          <>
-            <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6 pt-6 sm:px-8">
-              <TeamImportDetails pending={pending} importedNames={importedNames} />
-              {pending.grok && (
-                <GrokImportDetails
-                  pending={pending}
-                  grok={pending.grok}
-                  retimed={retimedRoutines}
-                  onTime={(key, time) => {
-                    setPending(withRoutineTime(pending, key, time));
-                    setRetimedRoutines(new Set([...retimedRoutines, key]));
-                  }}
-                  onOpen={(url) => void openExternal(url)}
-                />
-              )}
-              {error && <div role="alert" className="mt-4 text-[13px] text-danger">{error}</div>}
-            </div>
-
-            <footer className="flex flex-col gap-3 border-t border-transparent px-6 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-8">
-              <div className="text-[13px] text-ink-secondary">
-                {t(currentBotCount === 0 ? "templates.existingNone" : currentBotCount === 1 ? "templates.existingOne" : "templates.existingMany", { count: currentBotCount })}
-                {" "}{pending.library
-                  ? t("teamImport.libraryAdds")
-                  : pending.members.length === 0
-                  ? ""
-                  : t("teamImport.newSection", { name: pending.teamName ?? pending.name })}
-              </div>
-              <Button look="primary" busy={importing} busyLabel={t("templates.importing")}
-                onClick={() => void importTeam()}
+                onClick={() => {
+                  setHandsBack(true);
+                  markConnectAppsReturn();
+                  onClose();
+                  openConnectApps();
+                }}
+                disabled={importing}
               >
+                <ArrowLeft size={18} />
+                </IconButton>
+            )}
+            {pending && (
+                <IconButton label={t("templates.back")}
+                onClick={() => {
+                  setPending(null);
+                  setError("");
+                }}
+                disabled={importing}
+              >
+                <ArrowLeft size={18} />
+                </IconButton>
+            )}
+            <h2 id="team-library-title" className="settings-pane-title truncate">
+              {pending ? pending.name : t("templates.title")}
+            </h2>
+          </div>
+          {pending && <p className="m-0 ml-9 mt-1 text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary">
+              {pending.kind === "package"
+                  ? pending.library
+                    ? t("teamImport.library")
+                    : pending.version === 2
+                    ? t("teamImport.sharedTeam", { count: pending.members.length })
+                    : t("templates.playbookSummary", { count: pending.members.length })
+                  : t("templates.readyBots", { count: pending.members.length })}
+          </p>}
+        </div>
+      </header>
+      <button type="button" onClick={onClose} disabled={importing} aria-label={t("templates.close")} className="settings-close disabled:opacity-50">
+        <X size={14} />
+      </button>
+
+      {pending ? (
+        <>
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6 pt-6 sm:px-8">
+            <TeamImportDetails pending={pending} importedNames={importedNames} />
+            {pending.grok && (
+              <GrokImportDetails
+                pending={pending}
+                grok={pending.grok}
+                retimed={retimedRoutines}
+                onTime={(key, time) => {
+                  setPending(withRoutineTime(pending, key, time));
+                  setRetimedRoutines(new Set([...retimedRoutines, key]));
+                }}
+                onOpen={(url) => void openExternal(url)}
+              />
+            )}
+            {error && <div role="alert" className="mt-4 text-[13px] text-danger">{error}</div>}
+          </div>
+
+          <footer className="flex flex-col gap-3 border-t border-transparent px-6 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+            <div className="text-[13px] text-ink-secondary">
+              {t(currentBotCount === 0 ? "templates.existingNone" : currentBotCount === 1 ? "templates.existingOne" : "templates.existingMany", { count: currentBotCount })}
+              {" "}{pending.library
+                ? t("teamImport.libraryAdds")
+                : pending.members.length === 0
+                ? ""
+                : t("teamImport.newSection", { name: pending.teamName ?? pending.name })}
+            </div>
+              <Button look="primary" busy={importing} busyLabel={t("templates.importing")}
+              onClick={() => void importTeam()}
+            >
                 {pending.library ? t("teamImport.addPresets") : t("templates.addTeam")}
               </Button>
-            </footer>
-          </>
-        ) : (
-          <>
-            <div className="flex flex-col gap-3 px-6 pb-3 pt-2 sm:flex-row sm:items-center sm:justify-between">
+          </footer>
+        </>
+      ) : (
+        <>
+          <div className="flex flex-col gap-3 px-6 pb-3 pt-2 sm:flex-row sm:items-center sm:justify-between">
               <Tabs value={tab} onValueChange={(next) => { setTab(next); setError(""); }}>
                 <TabList label={t("templates.source")} tabs={TABS.map(([value, label]) => ({ value, label: t(label) }))} />
               </Tabs>
-              {tab === "explore" && (
+            {tab === "explore" && (
                 <label className="flex h-8 w-full items-center gap-1.5 px-[11px] sm:w-[280px]">
-                  <Search size={14} aria-hidden="true" className="shrink-0 text-ink/56" />
+                <Search size={14} aria-hidden="true" className="shrink-0 text-ink/56" />
                   <BareField value={search} onValueChange={setSearch} placeholder={t("templates.search")} aria-label={t("templates.search")} className="min-w-0 flex-1 text-label" />
-                </label>
-              )}
-            </div>
+              </label>
+            )}
+          </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-7 pt-3">
-              {tab === "explore" && (
-                <div>
-                  <ReadyBotGallery search={search} onAdded={onClose} />
-                </div>
-              )}
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-7 pt-3">
+            {tab === "explore" && (
+              <div>
+                <ReadyBotGallery search={search} onAdded={onClose} />
+              </div>
+            )}
 
-              {tab === "import" && (
-                <div>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept=".md,.json,text/markdown,application/json"
-                    className="hidden"
-                    onChange={(event) => {
-                      const file = event.currentTarget.files?.[0];
-                      event.currentTarget.value = "";
-                      if (!file) return;
-                      void readFile(file).catch((cause) => setError(friendlyError(cause)));
-                    }}
-                  />
-                  <div className="mb-3 text-[12px] font-medium text-ink-secondary">{t("templates.bringYourOwn")}</div>
-                  <div className="grid gap-5 md:grid-cols-2">
+            {tab === "import" && (
+              <div>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".md,.json,text/markdown,application/json"
+                  className="hidden"
+                  onChange={(event) => {
+                    const file = event.currentTarget.files?.[0];
+                    event.currentTarget.value = "";
+                    if (!file) return;
+                    void readFile(file).catch((cause) => setError(friendlyError(cause)));
+                  }}
+                />
+                <div className="mb-3 text-[12px] font-medium text-ink-secondary">{t("templates.bringYourOwn")}</div>
+                <div className="grid gap-5 md:grid-cols-2">
                     <Pressable
-                      onClick={() => fileInputRef.current?.click()}
-                      onDragEnter={(event) => {
-                        event.preventDefault();
-                        setDragging(true);
-                      }}
-                      onDragOver={(event) => event.preventDefault()}
-                      onDragLeave={() => setDragging(false)}
-                      onDrop={(event) => {
-                        event.preventDefault();
-                        setDragging(false);
-                        const file = event.dataTransfer.files[0];
-                        if (file) void readFile(file).catch((cause) => setError(friendlyError(cause)));
-                      }}
-                      className={cn(
-                        "flex min-h-56 flex-col items-center justify-center rounded-2xl border border-dashed px-6 text-center transition-colors",
-                        dragging ? "border-accent bg-accent/5" : "border-transparent bg-raised/20 hover:bg-raised/35",
-                      )}
-                    >
-                      <UploadCloud size={27} className="text-accent" />
-                      <span className="mt-3 text-[14px] font-medium text-ink">{t("templates.chooseFile")}</span>
-                      <span className="mt-1 text-[13px] text-ink-secondary">{t("templates.dropFile")}</span>
+                    onClick={() => fileInputRef.current?.click()}
+                    onDragEnter={(event) => {
+                      event.preventDefault();
+                      setDragging(true);
+                    }}
+                    onDragOver={(event) => event.preventDefault()}
+                    onDragLeave={() => setDragging(false)}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      setDragging(false);
+                      const file = event.dataTransfer.files[0];
+                      if (file) void readFile(file).catch((cause) => setError(friendlyError(cause)));
+                    }}
+                    className={cn(
+                      "flex min-h-56 flex-col items-center justify-center rounded-2xl border border-dashed px-6 text-center transition-colors",
+                      dragging ? "border-accent bg-accent/5" : "border-transparent bg-raised/20 hover:bg-raised/35",
+                    )}
+                  >
+                    <UploadCloud size={27} className="text-accent" />
+                    <span className="mt-3 text-[14px] font-medium text-ink">{t("templates.chooseFile")}</span>
+                    <span className="mt-1 text-[13px] text-ink-secondary">{t("templates.dropFile")}</span>
                     </Pressable>
 
-                    <div className="flex min-h-56 flex-col justify-center px-6">
-                      <Link size={25} className="text-ink-secondary" />
-                      <h3 className="mt-3 text-[14px] font-medium text-ink">{t("templates.loadLink")}</h3>
-                      <p className="mt-1 text-[13px] leading-relaxed text-ink-secondary">{t("templates.linkHint")}</p>
-                      <div className="mt-4 flex gap-2">
+                  <div className="flex min-h-56 flex-col justify-center px-6">
+                    <Link size={25} className="text-ink-secondary" />
+                    <h3 className="mt-3 text-[14px] font-medium text-ink">{t("templates.loadLink")}</h3>
+                    <p className="mt-1 text-[13px] leading-relaxed text-ink-secondary">{t("templates.linkHint")}</p>
+                    <div className="mt-4 flex gap-2">
                         <TextField value={linkUrl} onValueChange={setLinkUrl} onEnter={() => void loadLink(linkUrl)}
                           placeholder={t("templates.linkPlaceholder")} aria-label={t("templates.linkUrl")} className="min-w-0 flex-1" />
                         <Button look="primary" busy={linkLoading}
-                          onClick={() => void loadLink(linkUrl)}
+                        onClick={() => void loadLink(linkUrl)}
                           disabled={!linkUrl.trim()}
-                        >
-                          {t("templates.load")}
+                      >
+                        {t("templates.load")}
                         </Button>
-                      </div>
                     </div>
                   </div>
-                  {error && <div role="alert" className="mt-4 text-[13px] text-danger">{error}</div>}
                 </div>
-              )}
+                {error && <div role="alert" className="mt-4 text-[13px] text-danger">{error}</div>}
+              </div>
+            )}
 
-              {tab === "scout" && (
-                <div>
-                  <div className="mb-3 text-[12px] font-medium text-ink-secondary">{t("templates.startFolder")}</div>
-                  <p className="max-w-2xl text-[13px] leading-relaxed text-ink-secondary">
-                    {t("templates.scoutHint")}
-                  </p>
-                  <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+            {tab === "scout" && (
+              <div>
+                <div className="mb-3 text-[12px] font-medium text-ink-secondary">{t("templates.startFolder")}</div>
+                <p className="max-w-2xl text-[13px] leading-relaxed text-ink-secondary">
+                  {t("templates.scoutHint")}
+                </p>
+                <div className="mt-4 flex flex-col gap-2 sm:flex-row">
                     <TextField value={scoutFolder} onValueChange={setScoutFolder} onEnter={() => { if (scoutTarget) runScout(scoutTarget); }}
                       placeholder="/path/to/your/project" aria-label={t("templates.projectFolder")} className="min-w-0 flex-1" />
-                    {Boolean(window.takoDesktop?.pickFolder) && (
+                  {Boolean(window.takoDesktop?.pickFolder) && (
                       <Button icon={<FolderOpen />}
-                        onClick={() => void pickScoutFolder()}
-                        disabled={scouting}
-                      >
-                        {t("templates.browse")}
-                      </Button>
-                    )}
-                    <Button look="primary" icon={<Compass />} busy={scouting} busyLabel={t("templates.scouting")}
-                      onClick={() => runScout(scoutTarget)}
-                      disabled={!scoutTarget}
+                      onClick={() => void pickScoutFolder()}
+                      disabled={scouting}
                     >
+                      {t("templates.browse")}
+                      </Button>
+                  )}
+                    <Button look="primary" icon={<Compass />} busy={scouting} busyLabel={t("templates.scouting")}
+                    onClick={() => runScout(scoutTarget)}
+                      disabled={!scoutTarget}
+                  >
                       {t("templates.scout")}
                     </Button>
-                  </div>
+                </div>
 
-                  {scouted && (
-                    <div className="mt-6">
-                      <div className="rounded-2xl bg-raised/25 px-5 py-4">
-                        <div className="text-[15px] font-semibold text-ink">{scouted.profile.name}</div>
-                        {scouted.profile.summary && (
-                          <p className="mt-1 text-[13px] leading-relaxed text-ink-secondary">{scouted.profile.summary}</p>
-                        )}
-                        {scouted.profile.stacks.length > 0 && (
-                          <div className="mt-2.5 flex flex-wrap gap-1.5">
-                            {scouted.profile.stacks.map((stack) => (
-                              <span key={stack} className="rounded-full bg-raised px-2.5 py-1 text-[12px] text-ink-secondary">
-                                {stack}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="mt-5 text-[12px] font-medium text-ink-secondary">{t("templates.suggestedTeam")}</div>
-                      <div className="mt-1 grid grid-cols-1 gap-x-10 md:grid-cols-2">
-                        {scouted.suggestion.manifest.team.members.map((member, index) => (
-                          <div key={member.key} className="flex min-h-[64px] items-center gap-3 border-b border-transparent px-1 py-3">
-                            <div className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg text-[13px] font-semibold", TEAM_GLYPHS[index % TEAM_GLYPHS.length])}>
-                              {member.name.slice(0, 1).toUpperCase()}
-                            </div>
-                            <div className="min-w-0">
-                              <div className="truncate text-[14px] font-medium text-ink">
-                                {member.name} <span className="font-normal text-ink-secondary">· {member.title}</span>
-                              </div>
-                              <div className="mt-0.5 truncate text-[12px] text-ink-secondary">
-                                {scouted.suggestion.reasons[member.key] ?? ""}
-                              </div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-
-                      {directory && directory.length > 0 && (
-                        <>
-                          <div className="mt-5 text-[12px] font-medium text-ink-secondary">{t("templates.communityDirectory")}</div>
-                          <div className="mt-1 flex flex-col">
-                            {directory.map((candidate) => (
-                              <div key={candidate.slug} className="flex items-center gap-3 border-b border-transparent px-1">
-                                <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-3">
-                                  <Checkbox checked={pickedDirectory.has(candidate.slug)} onCheckedChange={() => togglePicked(candidate.slug)} />
-                                  <div className="min-w-0 flex-1">
-                                    <div className="truncate text-[14px] font-medium text-ink">
-                                      {candidate.name}
-                                      {candidate.category && <span className="font-normal text-ink-secondary"> · {candidate.category}</span>}
-                                    </div>
-                                    <div className="mt-0.5 truncate text-[12px] text-ink-secondary">
-                                      {t("templates.matches", { values: candidate.matched.join(", ") })}
-                                    </div>
-                                  </div>
-                                </label>
-                                <IconButton square size="row"
-                                  onClick={() => void openExternal(candidate.detailUrl)}
-                                  label={t("templates.openDirectory", { name: candidate.name })}
-                                  title={t("templates.readBeforeAdding")}
-                                >
-                                  <ExternalLink size={14} />
-                                </IconButton>
-                              </div>
-                            ))}
-                          </div>
-                        </>
+                {scouted && (
+                  <div className="mt-6">
+                    <div className="rounded-2xl bg-raised/25 px-5 py-4">
+                      <div className="text-[15px] font-semibold text-ink">{scouted.profile.name}</div>
+                      {scouted.profile.summary && (
+                        <p className="mt-1 text-[13px] leading-relaxed text-ink-secondary">{scouted.profile.summary}</p>
                       )}
+                      {scouted.profile.stacks.length > 0 && (
+                        <div className="mt-2.5 flex flex-wrap gap-1.5">
+                          {scouted.profile.stacks.map((stack) => (
+                            <span key={stack} className="rounded-full bg-raised px-2.5 py-1 text-[12px] text-ink-secondary">
+                              {stack}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
 
-                      <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
+                    <div className="mt-5 text-[12px] font-medium text-ink-secondary">{t("templates.suggestedTeam")}</div>
+                    <div className="mt-1 grid grid-cols-1 gap-x-10 md:grid-cols-2">
+                      {scouted.suggestion.manifest.team.members.map((member, index) => (
+                        <div key={member.key} className="flex min-h-[64px] items-center gap-3 border-b border-transparent px-1 py-3">
+                          <div className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg text-[13px] font-semibold", TEAM_GLYPHS[index % TEAM_GLYPHS.length])}>
+                            {member.name.slice(0, 1).toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="truncate text-[14px] font-medium text-ink">
+                              {member.name} <span className="font-normal text-ink-secondary">· {member.title}</span>
+                            </div>
+                            <div className="mt-0.5 truncate text-[12px] text-ink-secondary">
+                              {scouted.suggestion.reasons[member.key] ?? ""}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {directory && directory.length > 0 && (
+                      <>
+                        <div className="mt-5 text-[12px] font-medium text-ink-secondary">{t("templates.communityDirectory")}</div>
+                        <div className="mt-1 flex flex-col">
+                          {directory.map((candidate) => (
+                            <div key={candidate.slug} className="flex items-center gap-3 border-b border-transparent px-1">
+                              <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-3">
+                                  <Checkbox checked={pickedDirectory.has(candidate.slug)} onCheckedChange={() => togglePicked(candidate.slug)} />
+                                <div className="min-w-0 flex-1">
+                                  <div className="truncate text-[14px] font-medium text-ink">
+                                    {candidate.name}
+                                    {candidate.category && <span className="font-normal text-ink-secondary"> · {candidate.category}</span>}
+                                  </div>
+                                  <div className="mt-0.5 truncate text-[12px] text-ink-secondary">
+                                    {t("templates.matches", { values: candidate.matched.join(", ") })}
+                                  </div>
+                                </div>
+                              </label>
+                                <IconButton square size="row"
+                                onClick={() => void openExternal(candidate.detailUrl)}
+                                  label={t("templates.openDirectory", { name: candidate.name })}
+                                title={t("templates.readBeforeAdding")}
+                              >
+                                <ExternalLink size={14} />
+                                </IconButton>
+                            </div>
+                          ))}
+                        </div>
+                      </>
+                    )}
+
+                    <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
                         <Button look="primary" busy={creating} busyLabel={t("templates.creating")}
                           onClick={() => void createProject()} className="self-start">
                           {t("templates.addTeam")}
                         </Button>
-                      </div>
-                      <p className="mt-2 text-[12px] text-ink-secondary">
-                        {t("templates.addScoutedHint")}
-                      </p>
                     </div>
-                  )}
-                  {folderError && <div role="alert" className="mt-4 text-[13px] text-danger">{folderError}</div>}
-                </div>
-              )}
-            </div>
-          </>
-        )}
-      </div>
-    </div>,
-    document.body,
+                    <p className="mt-2 text-[12px] text-ink-secondary">
+                      {t("templates.addScoutedHint")}
+                    </p>
+                  </div>
+                )}
+                {folderError && <div role="alert" className="mt-4 text-[13px] text-danger">{folderError}</div>}
+              </div>
+            )}
+          </div>
+        </>
+      )}
+    </Window>
   );
 }

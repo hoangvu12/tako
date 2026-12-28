@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from "react";
-import { AnimatePresence } from "motion/react";
+import { WindowPresence } from "@/components/molecules/Window";
 import { ChevronRight, KeyRound, Plus } from "../../icons";
 import { t } from "@/lib/i18n";
 import { useLoginRemovals, useLogins } from "@/state/server-data/logins";
@@ -100,7 +100,7 @@ export function VaultSheet({ open, onClose }: SheetPageProps<"vault">) {
         <div className="relative h-6">{notRefreshed.length > 0 && <Pressable onClick={() => { for (const list of notRefreshed) void list.askAgain(); }} className="absolute inset-x-0 top-0 truncate px-4 pt-1 text-left text-[14px] leading-5 text-ink-secondary before:absolute before:-inset-y-2 before:inset-x-0">{t("common.notRefreshed")}</Pressable>}</div>
       </div>
       <VaultContactsSection isListAboveWaiting={isWaiting} />
-      <AnimatePresence>{adding && <AddLoginDialog bots={state.bots} onClose={() => setAdding(false)} />}</AnimatePresence>
+      <WindowPresence>{adding && <AddLoginDialog bots={state.bots} onClose={() => setAdding(false)} />}</WindowPresence>
       <SheetPush open={Boolean(selected)} onClose={back} title={shown ? title(shown) : undefined}>
         {shown && (
           <div className="px-4 pt-2">

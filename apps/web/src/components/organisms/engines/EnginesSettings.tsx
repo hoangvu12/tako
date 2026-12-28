@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AnimatePresence } from "motion/react";
+import { WindowPresence } from "@/components/molecules/Window";
 import { Check, KeyRound, RefreshCw } from "@/icons";
 
 import { useStore, type InstanceInfo } from "@/state/store";
@@ -87,7 +87,6 @@ function CustomPicker({ instance, cliDefault, onClose, onSaved }: {
       data-panel-modal="engine-cli"
       title={t("engines.setCli")}
       description={t("settings.s2.engine.setCliNote")}
-      width={460}
       saveLabel={failed ? t("engines.saveAnyway") : t("common.save")}
       canSave={Boolean(value) && dirty}
       busy={busy}
@@ -184,14 +183,14 @@ function EngineAdvanced({ instance }: { instance: InstanceInfo }) {
       <NavRow data-settings-open="engine-cli" title={t("engines.setCli")} hint={t("settings.s2.engine.setCliHint")} disabled={updating} onClick={() => setOpen(true)} />
       {updatedVersion && <NoteRow>{t("engines.claudeUpdated", { version: updatedVersion })}</NoteRow>}
       {error && <NoteRow tone="danger">{error}</NoteRow>}
-      <AnimatePresence>{open && (
+      <WindowPresence>{open && (
         <CustomPicker key="custom-picker"
           instance={instance}
           cliDefault={instance.cliDefault}
           onClose={() => setOpen(false)}
           onSaved={refreshInstances}
         />
-      )}</AnimatePresence>
+      )}</WindowPresence>
     </Card>
   );
 }

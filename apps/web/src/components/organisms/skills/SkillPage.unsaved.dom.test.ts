@@ -71,7 +71,7 @@ const WAYS_OFF: [way: string, go: () => unknown, isThere: () => unknown][] = [
   ["follows a link to another page of Settings", () => flushSync(() => dispatch(openSettings("usage"))), () => isTitled("Usage")],
   ["opens another bot's skills", () => openSkillsOf("juno"), () => control("Use cooking")],
   ["closes the window", () => press("Close"), () => !isOpen],
-  ["presses Escape", () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })), () => !isOpen],
+  ["presses Escape", () => document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })), () => !isOpen],
 ];
 
 describe.each(WAYS_OFF)("a person who changed a skill's file and %s", (_way, go, isThere) => {

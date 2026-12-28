@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { WindowPresence } from "@/components/molecules/Window";
 import { RefreshCw } from "@/icons";
 import { Button } from "@/components/atoms/Button";
 import { engineReady } from "@/components/organisms/engines/EngineLibrary";
@@ -54,7 +55,7 @@ export function AiStep({ tested, onNext }: { tested: WelcomeAiNow | null; onNext
           <Button size="row" icon={<RefreshCw />} onClick={tested.retry}>{t("common.checkAgain")}</Button>
         </div>
       )}
-      {more && <ConnectAiDialog tested={tested} directory onClose={() => setMore(false)} />}
+      <WindowPresence>{more && <ConnectAiDialog key="connect-ai" tested={tested} directory onClose={() => setMore(false)} />}</WindowPresence>
     </StepFrame>
   );
 }

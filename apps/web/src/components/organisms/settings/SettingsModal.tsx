@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { AnimatePresence, useIsPresent } from "motion/react";
+import { AnimatePresence } from "motion/react";
 import { useStore, type AppSettingsSection } from "@/state/store";
+import { useStorePart } from "@/state/store-part";
 import { t } from "@/lib/i18n";
 import { trailNavigation } from "@/lib/trail";
 import { cn } from "@/lib/cn";
 import { scrollWithin } from "@/lib/scroll-within";
 import { useMediaQuery } from "@/lib/use-media-query";
-import { REDUCED, SHEET_EXIT, sheetLeave, WIPE } from "@/lib/motion-presets";
+import { REDUCED, WIPE } from "@/lib/motion-presets";
 import { SettingsAhead } from "./SettingsAhead";
 import { Pressable } from "@/components/atoms/Pressable";
 import { MotionDiv, useMotionReduced } from "@/components/molecules/SheetMotion";
+import { NARROW_WINDOW, Window } from "@/components/molecules/Window";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { phoneAppEnabled } from "@/lib/feature-flags";
 import { useKeyFocus } from "@/components/organisms/keys/key-focus";
@@ -111,7 +113,6 @@ function ModelsAskedAhead() {
 
 export function SettingsModal() {
   const { state, dispatch } = useStore();
-  const present = useIsPresent();
   const ownerOrAdmin = useOwnerOrAdmin();
 
   const panes = SETTINGS_PANES.filter((pane) => pane.id !== "texting" || phoneAppEnabled());
@@ -137,7 +138,7 @@ export function SettingsModal() {
   const requested = moved ? moved.section : followed.section;
   const spot = moved ? undefined : followed.markedLabel;
   const [botId, setBotId] = useState(botTarget?.id);
-  const bot = state.bots.find((entry) => entry.id === (botTarget?.id ?? botId));
+  const bot = useStorePart(({ bots }) => bots.find((entry) => entry.id === (botTarget?.id ?? botId)));
   const at = settingsLocation(requested !== "bots" || bot ? requested : "general");
   const pane = panes.some((entry) => entry.id === at.pane) ? at.pane : "general";
   const railPanes = panes.filter((entry) => entry.rail !== false || entry.id === pane);
@@ -163,7 +164,7 @@ export function SettingsModal() {
   const [sub, setSub] = useState<{ key: string; stack: SubPage[] }>(() => ({ key: paneKey, stack: linkedPage(requested) }));
   const [device, setDevice] = useState({ request: followed.request, picked: followed.otherDevice });
   if (device.request !== followed.request) setDevice({ request: followed.request, picked: followed.otherDevice });
-  const phone = useMediaQuery(PHONE_SETTINGS);
+  const phone = useMediaQuery(NARROW_WINDOW);
   const [phoneList, setPhoneList] = useState(() => requested === "general");
   const [linked, setLinked] = useState(requested);
   if (linked !== requested) {
@@ -199,38 +200,6 @@ export function SettingsModal() {
     });
   };
   const reduced = useMotionReduced();
-
-  useEffect(() => {
-    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const dialog = dialogRef.current;
-    dialog?.focus();
-    const nested = () => Boolean(dialog && ([...dialog.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"], [aria-modal="true"]')]
-      .some((child) => child !== dialog && child.getClientRects().length)
-      || [...document.querySelectorAll<HTMLElement>('[aria-modal="true"]')].some((other) => !other.contains(dialog) && !dialog.contains(other) && other.getClientRects().length)));
-    const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || nested()) return;
-      if (event.key === "Escape") {
-        event.preventDefault();
-        dispatch({ type: "toggleAppSettings", open: false });
-        return;
-      }
-      if (event.key !== "Tab" || !dialog) return;
-      const focusable = Array.from(
-        dialog.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input:not([disabled], [tabindex="-1"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])'),
-      ).filter((element) => element.checkVisibility());
-      if (focusable.length === 0) { event.preventDefault(); dialog.focus(); return; }
-      const first = focusable[0]!;
-      const last = focusable[focusable.length - 1]!;
-      const active = document.activeElement;
-      if (event.shiftKey && (active === first || active === dialog || !dialog.contains(active))) { event.preventDefault(); last.focus(); }
-      else if (!event.shiftKey && (active === last || !dialog.contains(active))) { event.preventDefault(); first.focus(); }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      previousFocus?.focus();
-    };
-  }, [dispatch]);
 
   const remoteAccess: RemoteAccessCards = {
     // Security: the server decides who may pair (an owner or admin session), not this gate.
@@ -355,47 +324,20 @@ export function SettingsModal() {
   );
 
   return (
-    <div
-      className="settings-scrim"
-      data-settings-sheet
-      data-settings-look="simple"
-      data-leaving={present ? undefined : ""}
-      inert={!present}
-      onMouseDown={(event) => event.target === event.currentTarget && close()}
-    >
+    <Window ref={dialogRef} size="page" aria-label={t("settings.title")} initialFocus={() => dialogRef.current} onClose={close} data-settings-sheet="" data-settings-look="simple" className="settings-window">
       {ownerOrAdmin !== false && <ModelsAskedAhead />}
-      <MotionDiv
-        aria-hidden="true"
-        className="settings-backdrop"
-        initial={false}
-        exit={{ opacity: 0, transition: SHEET_EXIT }}
-        onMouseDown={close}
-      />
-      <MotionDiv
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label={t("settings.title")}
-        tabIndex={-1}
-        data-phone-view={phone ? (listShown ? "list" : "pane") : undefined}
-        className="settings-dialog"
-        initial={false}
-        exit={sheetLeave()}
-      >
-        <SettingsAhead />
-        <div className="settings-layout">
-          {phone ? (
-            <AnimatePresence initial={false} custom={listShown ? -1 : 1}>
-              {phoneView(listShown ? "list" : "pane")}
-            </AnimatePresence>
-          ) : <>{nav}{panel}</>}
-        </div>
-      </MotionDiv>
-    </div>
+      <SettingsAhead />
+      <div data-phone-view={phone ? (listShown ? "list" : "pane") : undefined} className="settings-look settings-layout">
+        {phone ? (
+          <AnimatePresence initial={false} custom={listShown ? -1 : 1}>
+            {phoneView(listShown ? "list" : "pane")}
+          </AnimatePresence>
+        ) : <>{nav}{panel}</>}
+      </div>
+    </Window>
   );
 }
 
-const PHONE_SETTINGS = "(max-width: 639.98px)";
 
 const PHONE_PUSH = {
   enter: (direction: number) => ({ x: direction > 0 ? WIPE.pushFrom : WIPE.popFrom, zIndex: direction > 0 ? 1 : 0 }),

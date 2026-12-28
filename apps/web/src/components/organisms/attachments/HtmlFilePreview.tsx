@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Check, Code2, Download, ExternalLink, Eye, LoaderCircle, RotateCcw } from "@/icons";
 import { fileGone, requestMessageFile, useLocalFileSave, type MessageAttachmentContext } from "./AttachmentPreview";
 import { IconButton } from "@/components/atoms/IconButton";
@@ -31,18 +31,16 @@ export function htmlBrowserBridge(): ((source: string, name: string) => Promise<
 export function useFilePreview(path: string, name: string, message?: MessageAttachmentContext) {
   const store = useOptionalStoreRef();
   const [open, setOpen] = useState(false);
-  const opener = useRef<HTMLElement | null>(null);
   const kind = message === undefined ? null : previewKind(path, name);
   return {
     opens: kind !== null,
     label: t(kind === "html" ? "html.preview" : kind === "table" ? "table.preview" : "filePreview.open", { name }),
-    show: (event: { currentTarget: HTMLElement }) => {
+    show: () => {
       if (message && store?.state().rightSide) return store.dispatch({ type: "openTab", tab: { kind: "file", ...message, path, name } });
-      opener.current = event.currentTarget;
       setOpen(true);
     },
     dialog: kind && open && message
-      ? <TableDialog title={name} closeLabel={t(kind === "table" ? "table.close" : "filePreview.close")} returnFocus={opener.current} onClose={() => setOpen(false)}>
+      ? <TableDialog title={name} onClose={() => setOpen(false)}>
         <FilePreviewContent key={`${message.threadId}:${message.messageId}:${path}`} path={path} name={name} message={message} />
       </TableDialog>
       : null,

@@ -151,14 +151,49 @@ describe("Settings Computers row 3-dots menu", () => {
     await act(async () => { removeItem.click(); });
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
 
-    expect(host.textContent).toContain("Remove Old Linux Box from this phone?");
-    const confirm = host.querySelector<HTMLButtonElement>("[data-confirm-action]")!;
+    const question = document.querySelector<HTMLElement>("[role=alertdialog]")!;
+    expect(question.textContent).toContain("Remove Old Linux Box from this phone?");
+    const confirm = [...question.querySelectorAll("button")].find((button) => button.textContent === "Remove")!;
     await act(async () => { confirm.click(); });
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
 
     const saved = JSON.parse(prefs.get("tako.mobile.connections.v1")!) as MobileConnectionRecord[];
     expect(saved.map((one) => one.id)).toEqual(["mac"]);
     expect([...host.querySelectorAll("[data-testid='mobile-place']")].map((el) => el.textContent)).toEqual(["Studio MacOnline"]);
+  });
+
+  it("offers no menu while a computer is being removed, and the next one can be removed after it", async () => {
+    makePlatform([record("mac", "Studio Mac"), record("old", "Old Linux Box"), record("attic", "Attic PC")], "mac");
+    const asked: string[] = [];
+    installSystemDialogs({
+      alert: async ({ title }) => { asked.push(title); return "confirm"; },
+      form: async () => ({ saved: false }),
+    });
+    let firstIsRemoved = () => {};
+    const firstAnswer = new Promise<Response>((answer) => { firstIsRemoved = () => answer(new Response("{}")); });
+    fetchSpy.mockImplementation((url: RequestInfo | URL) => String(url).includes("dev-old") ? firstAnswer : Promise.resolve(new Response("{}")));
+    const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 250)); });
+    const openMenuOf = async (name: string) => {
+      await act(async () => { moreButtons().find((button) => button.getAttribute("aria-label")!.endsWith(name))!.click(); });
+      await tick();
+    };
+    const remove = async (name: string) => {
+      await openMenuOf(name);
+      await act(async () => { menuRow("remove").click(); });
+      await settle();
+    };
+    await mountSettings();
+
+    await remove("Old Linux Box");
+    await openMenuOf("Attic PC");
+    expect(menuRow("remove")).toBeNull();
+
+    firstIsRemoved();
+    await settle();
+    await remove("Attic PC");
+    expect(asked).toEqual(["Remove Old Linux Box from this phone?", "Remove Attic PC from this phone?"]);
+    const saved = JSON.parse(prefs.get("tako.mobile.connections.v1")!) as MobileConnectionRecord[];
+    expect(saved.map((one) => one.id)).toEqual(["mac"]);
   });
 
   it("closes the menu on Escape, and the rename page clears the name and disables Save when blank", async () => {

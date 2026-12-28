@@ -351,7 +351,7 @@ export function focusComposerWhenShown(frames = 60): void {
     const active = document.activeElement;
     const elsewhere = active && active !== document.body && active !== document.documentElement && (
       /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName) || (active as HTMLElement).isContentEditable || active.closest("[role=dialog], [role=alertdialog], [aria-modal=true]"));
-    const closing = active?.closest("[data-welcome]");
+    const closing = active?.closest("[data-welcome], [data-leaving]");
     if (elsewhere && !closing) return;
     if (input && !input.disabled && !closing) { input.focus(); return; }
     if (left > 0) attempt(left - 1);

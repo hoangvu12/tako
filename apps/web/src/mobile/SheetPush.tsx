@@ -10,8 +10,10 @@ import { dur, ease, prefersReducedMotion, projectRelease, settleTo, sheetNav, sp
 import { dropNativePage, popNativePage, pushNativePage, type PushedPage } from "./native-push";
 import type { MobileChrome } from "./platform";
 import { BackGlyph, RoundButton } from "./RoundButton";
-import { closesOnBack, type SheetAction } from "./Sheet";
-import { StaysOff } from "@/components/organisms/app-frame/OfflineDevice";
+import { closesOnBack } from "./back-layers";
+import { type SheetAction } from "./Sheet";
+import { PopupsHere } from "@/components/molecules/PopupsHere";
+import { StaysOff } from "@/components/molecules/StaysOff";
 
 /** Matches UIKit UINavigationController's 30% horizontal parallax on the receding view controller. */
 const UNDER_SHIFT = 0.3;
@@ -255,22 +257,24 @@ function NativeSheetPush({
           }}
           className="fixed inset-0 flex flex-col bg-(--m-sheet-page) outline-none"
         >
-          {bare ? (
-            children
-          ) : (
-            <>
-              <div aria-hidden className={cn("mobile-edge mobile-sheet-edge pointer-events-none absolute inset-x-0 top-0 z-50 h-[calc(var(--m-safe-top)+20px)] transition-opacity duration-150", scrolled ? "opacity-100" : "opacity-0")} />
-              {flush ? (
-                <div className={cn("relative flex min-h-0 flex-1 flex-col overflow-hidden pb-[var(--m-safe-bottom)] pt-[max(var(--m-safe-top),16px)]", bodyClassName)}>
-                  {children}
-                </div>
-              ) : (
-                <div className={cn("mobile-sheet-body relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-[max(var(--m-safe-bottom),16px)] pt-[max(var(--m-safe-top),16px)]", bodyClassName)}>
-                  {children}
-                </div>
-              )}
-            </>
-          )}
+          <PopupsHere>
+            {bare ? (
+              children
+            ) : (
+              <>
+                <div aria-hidden className={cn("mobile-edge mobile-sheet-edge pointer-events-none absolute inset-x-0 top-0 z-50 h-[calc(var(--m-safe-top)+20px)] transition-opacity duration-150", scrolled ? "opacity-100" : "opacity-0")} />
+                {flush ? (
+                  <div className={cn("relative flex min-h-0 flex-1 flex-col overflow-hidden pb-[var(--m-safe-bottom)] pt-[max(var(--m-safe-top),16px)]", bodyClassName)}>
+                    {children}
+                  </div>
+                ) : (
+                  <div className={cn("mobile-sheet-body relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-[max(var(--m-safe-bottom),16px)] pt-[max(var(--m-safe-top),16px)]", bodyClassName)}>
+                    {children}
+                  </div>
+                )}
+              </>
+            )}
+          </PopupsHere>
         </div>
       </PushSettledContext.Provider>
     </PushDepthContext.Provider>,
@@ -548,31 +552,33 @@ function WebSheetPush({
           }}
           className="fixed inset-0 flex flex-col bg-(--m-sheet-page) shadow-[-12px_0_32px_rgb(10_10_12/0.14)] outline-none"
         >
-          {bare ? (
-            children
-          ) : (
-            <>
-              {systemBar && (
-                <div aria-hidden className={cn("mobile-edge mobile-sheet-edge pointer-events-none absolute inset-x-0 top-0 z-50 h-[calc(var(--m-safe-top)+20px)] transition-opacity duration-150", scrolled ? "opacity-100" : "opacity-0")} />
-              )}
-              {!systemBar && (
-                <div className="flex min-h-[52px] shrink-0 items-center gap-3 px-4 pb-2 pt-[max(var(--m-safe-top),16px)]">
-                  <RoundButton label={t("mobile.sheet.back")} onClick={handleBack}><BackGlyph /></RoundButton>
-                  {title && <div className="min-w-0 flex-1 truncate text-[17px] font-semibold text-ink">{title}</div>}
-                  {webBarActions}
-                </div>
-              )}
-              {flush ? (
-                <div className={cn("relative flex min-h-0 flex-1 flex-col overflow-hidden pb-[var(--m-safe-bottom)]", systemBar && "pt-[max(var(--m-safe-top),16px)]", bodyClassName)}>
-                  {children}
-                </div>
-              ) : (
-                <div className={cn("mobile-sheet-body relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-[max(var(--m-safe-bottom),16px)]", systemBar && "pt-[max(var(--m-safe-top),16px)]", bodyClassName)}>
-                  {children}
-                </div>
-              )}
-            </>
-          )}
+          <PopupsHere>
+            {bare ? (
+              children
+            ) : (
+              <>
+                {systemBar && (
+                  <div aria-hidden className={cn("mobile-edge mobile-sheet-edge pointer-events-none absolute inset-x-0 top-0 z-50 h-[calc(var(--m-safe-top)+20px)] transition-opacity duration-150", scrolled ? "opacity-100" : "opacity-0")} />
+                )}
+                {!systemBar && (
+                  <div className="flex min-h-[52px] shrink-0 items-center gap-3 px-4 pb-2 pt-[max(var(--m-safe-top),16px)]">
+                    <RoundButton label={t("mobile.sheet.back")} onClick={handleBack}><BackGlyph /></RoundButton>
+                    {title && <div className="min-w-0 flex-1 truncate text-[17px] font-semibold text-ink">{title}</div>}
+                    {webBarActions}
+                  </div>
+                )}
+                {flush ? (
+                  <div className={cn("relative flex min-h-0 flex-1 flex-col overflow-hidden pb-[var(--m-safe-bottom)]", systemBar && "pt-[max(var(--m-safe-top),16px)]", bodyClassName)}>
+                    {children}
+                  </div>
+                ) : (
+                  <div className={cn("mobile-sheet-body relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-[max(var(--m-safe-bottom),16px)]", systemBar && "pt-[max(var(--m-safe-top),16px)]", bodyClassName)}>
+                    {children}
+                  </div>
+                )}
+              </>
+            )}
+          </PopupsHere>
         </motion.div>
       </PushSettledContext.Provider>
     </PushDepthContext.Provider>,

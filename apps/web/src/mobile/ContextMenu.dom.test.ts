@@ -2,6 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it } from "vite-plus/test";
+import { pressEscape } from "@/testing/window-input";
 import { ContextMenu } from "./ContextMenu";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -20,6 +21,6 @@ it("keeps the focus where the person moved it while the page behind draws again,
   show("second");
   expect(document.activeElement).toBe(second);
 
-  act(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", cancelable: true })); });
+  act(() => pressEscape());
   expect(closedBy).toBe("second");
 });

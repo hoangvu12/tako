@@ -4,8 +4,10 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { StartFreshView } from "../../../../../desktop/start-fresh.mjs";
+import { pressBesideWindow, pressEscape } from "@/testing/window-input";
 
-const { StartFreshHost, StartFreshDialog, openStartFresh, startFreshTyped } = await import("./StartFresh");
+const { StartFreshDialog, startFreshTyped } = await import("./StartFresh");
+const { StartFreshHost, openStartFresh } = await import("./StartFreshHost");
 
 const pending: StartFreshView = { phase: "idle", steps: [
   { id: "ai", kind: "ai", label: "", status: "pending" },
@@ -107,9 +109,9 @@ describe("Start fresh", () => {
     expect(failed.dataset.status).toBe("failed");
     expect(failed.textContent).toContain("The keychain answered locked.");
     expect($("[data-start-fresh-step=local]")?.dataset.status).toBe("done");
-    expect($("[aria-label=Close]")).toBeNull();
-    act(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
-    act(() => { $("[data-modal-scrim]")!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); });
+    expect($<HTMLButtonElement>("[aria-label=Close]")!.disabled).toBe(true);
+    act(() => { pressEscape(); });
+    act(() => { pressBesideWindow(); });
     expect(onClose).not.toHaveBeenCalled();
     await act(async () => { $<HTMLButtonElement>("[data-start-fresh-retry]")!.click(); });
     await settle();

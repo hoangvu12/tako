@@ -22,6 +22,7 @@ const MOST_REDRAWS: Record<string, number> = {
   "Change one switch in Settings": 40,
   "One bot elsewhere answers": 620,
   "The open bot answers": 1200,
+  "One bot answers behind Settings": 830,
 };
 
 const total = (counts: Record<string, number>) => Object.values(counts).reduce((sum, count) => sum + count, 0);

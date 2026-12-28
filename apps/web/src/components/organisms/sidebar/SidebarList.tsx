@@ -160,7 +160,7 @@ export const SidebarList = memo(function SidebarList({ query, onLanded, sidebarR
         </GlassScroller>
       </RowFaces>
       <p className="sr-only" aria-live="polite" aria-atomic="true">{sections.announcement}</p>
-      <SidebarSectionMenu order={shownIds} onMove={sections.actions.move} onRename={naming.startRename} sidebarRef={sidebarRef} />
+      <SidebarSectionMenu order={shownIds} onMove={sections.actions.move} onRename={naming.startRename} />
     </>
   );
 });

@@ -3,23 +3,22 @@ import { cn } from "@/lib/cn";
 import { useCopyFeedback } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
 import { pairingLink, serverInstallCommand } from "@/lib/place-setup";
-import { Heading } from "./cloud-buy-parts";
 import { Button } from "@/components/atoms/Button";
 import { TextField } from "@/components/atoms/TextField";
 import { Card, CopyRow, fieldRowCls, NoteRow } from "@/components/molecules/ListRows";
 import { fieldLabelCls } from "@/components/molecules/GrokDialog";
-import { RailSheet } from "./PlaceAddSheet";
+import { Dialog } from "@/components/molecules/Dialog";
+import { DRAWER_STUCK_ACTIONS } from "@/components/molecules/drawer-look";
 import { message } from "./vps-link-parts";
 import "@/styles/place-setup.css";
 
-const BODY = "flex flex-col gap-5 px-[30px] pb-[26px] pt-7";
-const INLINE = "flex flex-col gap-5";
+const FORM = "flex flex-col gap-5";
 export function PlaceSetup({ onClose }: { onClose: () => void }) {
-  return <RailSheet onClose={onClose}>
-    <div data-place-setup="server" className="place-step">
+  return (
+    <Dialog data-place-setup="server" size="list" title={t("vpsLink.add")} description={t("placeSetup.own.sub")} onClose={onClose}>
       <OwnServerSetup onClose={onClose} />
-    </div>
-  </RailSheet>;
+    </Dialog>
+  );
 }
 
 function CopyLine({ text, label }: { text: string; label: string }) {
@@ -54,7 +53,7 @@ export function OwnServerSetup({ inline, onClose }: { inline?: boolean; onClose:
       setBusy(false);
     }
   };
-  if (!window.takoDesktop?.workspaces?.add) return <p data-setup-method="none" className={cn(inline ? "m-0 px-3.5 max-sm:px-4" : BODY, "text-label text-ink-secondary")}>{t("placeSetup.own.desktopOnly")}</p>;
+  if (!window.takoDesktop?.workspaces?.add) return <p data-setup-method="none" className={cn("m-0 text-label text-ink-secondary", inline ? "px-3.5 max-sm:px-4" : "px-2.5")}>{t("placeSetup.own.desktopOnly")}</p>;
   const steps = [
     { text: t("placeSetup.own.install"), line: serverInstallCommand(window.takoDesktop.app?.version ?? "") },
     { text: t("placeSetup.own.serve"), line: "tako service install --tailscale" },
@@ -67,7 +66,7 @@ export function OwnServerSetup({ inline, onClose }: { inline?: boolean; onClose:
           placeholder="https://my-server.tailnet.ts.net" autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false}
           wrong={error?.field === "address"} aria-describedby={error?.field === "address" ? "setup-error setup-address-hint" : "setup-address-hint"} />
       </label>
-      <span id="setup-address-hint" className="px-2.5 text-small text-ink-secondary">{t("placeSetup.addressHint")}</span>
+      <span id="setup-address-hint" className="px-2.5 text-small text-ink-secondary drawer:px-4">{t("placeSetup.addressHint")}</span>
     </div>
     {!linked && <div className="flex flex-col gap-1">
       <label className="flex flex-col gap-1"><span className={fieldLabelCls}>{t("placeSetup.codeLabel")}</span>
@@ -75,12 +74,12 @@ export function OwnServerSetup({ inline, onClose }: { inline?: boolean; onClose:
           placeholder="ABCD-2345-EFGH" autoCapitalize="characters" autoCorrect="off" autoComplete="off" spellCheck={false}
           wrong={error?.field === "code"} aria-describedby={error?.field === "code" ? "setup-error setup-code-hint" : "setup-code-hint"} />
       </label>
-      <span id="setup-code-hint" className="px-2.5 text-small text-ink-secondary">{t("placeSetup.codeHint")}</span>
+      <span id="setup-code-hint" className="px-2.5 text-small text-ink-secondary drawer:px-4">{t("placeSetup.codeHint")}</span>
     </div>}
-    {error && <p id="setup-error" role="alert" className="m-0 px-2.5 text-small text-danger [overflow-wrap:anywhere]">{error.text}</p>}
-    <div><Button type="submit" look="primary" busy={busy} busyLabel={t("placeSetup.connecting")} disabled={!address.trim()}>{t("placeSetup.connect")}</Button></div>
+    {error && <p id="setup-error" role="alert" className="m-0 px-2.5 text-small text-danger [overflow-wrap:anywhere] drawer:px-4 drawer:text-[14px] drawer:leading-5">{error.text}</p>}
+    <div className={DRAWER_STUCK_ACTIONS}><Button type="submit" look="primary" busy={busy} busyLabel={t("placeSetup.connecting")} disabled={!address.trim()}>{t("placeSetup.connect")}</Button></div>
   </>;
-  if (inline) return <form data-place-setup-way="address" noValidate onSubmit={(event) => void submit(event)} className={INLINE}>
+  if (inline) return <form data-place-setup-way="address" noValidate onSubmit={(event) => void submit(event)} className={FORM}>
     <p className="m-0 px-3.5 max-sm:px-4 text-small text-ink-secondary [text-wrap:pretty]">{t("placeSetup.own.sub")}</p>
     <Card>
       {steps.map((step, index) => <CopyRow key={index} title={`${index + 1}. ${step.text}`} text={step.line} multiline copyLabel={t("vpsLink.copyAria")} />)}
@@ -88,8 +87,7 @@ export function OwnServerSetup({ inline, onClose }: { inline?: boolean; onClose:
       <div className={fieldRowCls}>{fields}</div>
     </Card>
   </form>;
-  return <form data-place-setup-way="address" noValidate onSubmit={(event) => void submit(event)} className={BODY}>
-    <Heading title={t("vpsLink.add")} sub={t("placeSetup.own.sub")} />
+  return <form data-place-setup-way="address" noValidate onSubmit={(event) => void submit(event)} className={FORM}>
     <ol data-setup-steps="" className="flex list-none flex-col gap-3 text-label text-ink-secondary">
       {steps.map((step, index) => <li key={index} className="flex flex-col gap-1.5">
         <span className="flex gap-2"><span aria-hidden="true" className="w-3 shrink-0 tabular-nums text-ink-tertiary">{index + 1}</span><span className="[text-wrap:pretty]">{step.text}</span></span>

@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { use, useId, useState, type FormEvent, type ReactNode } from "react";
 import { LockKeyhole } from "@/icons";
 
 import type { LoginBots } from "../../../../../../packages/shared/logins";
@@ -11,13 +11,16 @@ import { Checkbox } from "@/components/atoms/Checkbox";
 import { ChoiceLabel } from "@/components/atoms/ChoiceLabel";
 import { Button } from "@/components/atoms/Button";
 import { fieldLabelCls } from "@/components/molecules/GrokDialog";
+import { DRAWER_CARD, DRAWER_STUCK_ACTIONS } from "@/components/molecules/drawer-look";
+import { InDrawer } from "@/components/molecules/Window";
 import type { LoginFieldsInput } from "@/state/server-data/logins";
 import { friendlyError } from "@/lib/plain-error";
+import { WhoCanUse } from "./WhoCanUse";
 
 // Security: the browser is asked not to fill or remember these fields, what was typed is dropped once saved, and a
 // saved password is never shown.
 
-const LINE = "flex flex-col gap-1";
+const LINE = "flex flex-col gap-1 drawer:gap-1.5";
 
 export function LoginForm({
   site,
@@ -43,6 +46,7 @@ export function LoginForm({
   compact?: boolean;
 }) {
   const id = useId();
+  const isInDrawer = use(InDrawer);
   const size = compact ? "window" : "card";
   const [user, setUser] = useState("");
   const [password, setPassword] = useState("");
@@ -68,12 +72,12 @@ export function LoginForm({
   };
 
   return (
-    <form onSubmit={(event) => void submit(event)} className={cn("flex flex-col", compact ? "gap-3" : "gap-2.5")} aria-busy={pending} data-login-form>
+    <form onSubmit={(event) => void submit(event)} className={cn("flex flex-col", compact ? "gap-3 drawer:gap-4" : "gap-2.5")} aria-busy={pending} data-login-form>
       {site && (
         <label className={LINE}>
           <span className={fieldLabelCls}>{t("logins.site")}</span>
           <TextField size={size} name="site" inputMode="url" autoComplete="off" spellCheck={false} required maxLength={2048}
-            placeholder={t("logins.sitePlaceholder")} value={site.value} onValueChange={site.onChange}
+            placeholder="accounts.example.com" value={site.value} onValueChange={site.onChange}
             disabled={pending} autoFocus={autoFocus} />
         </label>
       )}
@@ -96,17 +100,17 @@ export function LoginForm({
           onValueChange={setTotp} disabled={pending} aria-describedby={compact ? undefined : `${id}-totp`} />
         {!compact && <span id={`${id}-totp`} className="px-2.5 text-small text-ink-tertiary">{t("logins.totpHint")}</span>}
       </div>
-      {compact ? <div className="flex flex-col gap-2.5 px-2.5 empty:hidden">{children}</div> : children}
+      {compact ? <div data-settings-card="" className={cn("empty:hidden", isInDrawer ? DRAWER_CARD : "flex flex-col gap-2.5 px-2.5")}>{children}</div> : children}
       {!compact && (
         <p className="m-0 flex items-start gap-1 px-2.5 text-small text-ink-tertiary">
           <LockKeyhole size={11} aria-hidden="true" className="mt-[3px] shrink-0" /> {t("logins.private")}
         </p>
       )}
-      {error && <p role="alert" className="m-0 px-2.5 text-small text-danger">{error}</p>}
-      <div className="flex flex-wrap justify-end gap-2">
-        {remove && <div className="me-auto max-sm:order-last max-sm:basis-full">{remove}</div>}
+      {error && <p role="alert" className="m-0 px-2.5 text-small text-danger drawer:px-4 drawer:text-[14px] drawer:leading-5">{error}</p>}
+      <div className={cn("flex flex-wrap justify-end gap-2", DRAWER_STUCK_ACTIONS)}>
+        {remove && <div className="me-auto max-sm:order-last max-sm:basis-full drawer:contents">{remove}</div>}
         {onCancel && (
-          <Button size={size} onClick={onCancel} disabled={pending}>{t("logins.cancel")}</Button>
+          <Button size={size} onClick={onCancel} disabled={pending} className="drawer:hidden">{t("logins.cancel")}</Button>
         )}
         <Button size={size} look="primary" busy={pending} type="submit">{submitLabel}</Button>
       </div>
@@ -114,16 +118,19 @@ export function LoginForm({
   );
 }
 
-export function LoginBotPicker({ value, onChange, bots, disabled = false }: {
+interface LoginBotPickerProps {
   value: LoginBots;
   onChange: (value: LoginBots) => void;
   bots: ReadonlyArray<{ id: string; name: string }>;
   disabled?: boolean;
-}) {
+}
+
+export function LoginBotPicker({ value, onChange, bots, disabled = false }: LoginBotPickerProps) {
   const chosen = value === "all" ? [] : value;
   const [savedElsewhere] = useState(() => chosen.filter((id) => !bots.some((bot) => bot.id === id)));
   const unlisted = savedElsewhere.filter((id) => !bots.some((bot) => bot.id === id));
   const choices = [...bots, ...unlisted.map((id) => ({ id, name: t("settings.logins.unlistedBot") }))];
+  if (use(InDrawer)) return <WhoCanUse value={value} choices={choices} onChange={onChange} disabled={disabled} />;
   return (
     <fieldset className="flex flex-col gap-1.5 touch:gap-0" disabled={disabled}>
       <legend className="mb-1 text-label text-ink-secondary">{t("settings.logins.whoCanUse")}</legend>

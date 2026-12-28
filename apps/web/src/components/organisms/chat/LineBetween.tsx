@@ -1,4 +1,5 @@
 import { memo, useMemo, useState } from "react";
+import { WindowPresence } from "@/components/molecules/Window";
 import { RefreshCw } from "@/icons";
 import { cn } from "@/lib/cn";
 import { eventOf, type LinePlace } from "@/lib/event-of";
@@ -50,7 +51,7 @@ function SignInBeside() {
   return (
     <>
       <Pressable onClick={() => setConnecting(true)} className={LINE_ACTION}>{t("chat.notice.signIn")}</Pressable>
-      {connecting && <ConnectAiDialog tested={null} onClose={() => setConnecting(false)} />}
+      <WindowPresence>{connecting && <ConnectAiDialog key="connect-ai" tested={null} onClose={() => setConnecting(false)} />}</WindowPresence>
     </>
   );
 }

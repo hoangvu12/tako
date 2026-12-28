@@ -10,7 +10,7 @@ Atoms and molecules stand on [UI SDK](https://ui-sdk.dev) and are the only place
 
 ## See them all
 
-`scripts/testing/design-system-preview.tsx` shows every atom in every state, and every menu, card and message closed and open. This writes its pictures, wide and phone-sized, light and dark:
+`scripts/testing/design-system-preview.tsx` shows every atom in every state, and every menu, card, window and message closed and open. This writes its pictures, wide and phone-sized, light and dark:
 
 ```sh
 TAKO_UI_E2E=1 TAKO_DESIGN_SYSTEM_PICTURES=/tmp/controls pnpm exec vp test run scripts/testing/design-system.e2e.test.ts
@@ -24,7 +24,7 @@ A new part, look or size goes on that page.
 
 | Part | For | Looks | Sizes |
 |---|---|---|---|
-| `Button` | An action in words; `busy` shows a spinner, and with `busyLabel` a word ("Saving…") when the wait is worth naming. `opensOutside` ends it in the arrow that says the page opens outside Tako. `joinsMenu` is for one that ends in a menu's arrow (`MenuArrow`); `later` keeps the arrow's room where a menu may still come | `primary` (one per view), `secondary`, `quiet`, `danger` | `row` 28, `window` 32, `card` 36; `page` 44, the one next step of a whole phone page |
+| `Button` | An action in words; `busy` shows a spinner, and with `busyLabel` a word ("Saving…") when the wait is worth naming. `opensOutside` ends it in the arrow that says the page opens outside Tako. `joinsMenu` is for one that ends in a menu's arrow (`MenuArrow`); `later` keeps the arrow's room where a menu may still come | `primary` (one per view), `secondary`, `quiet`, `danger` | `row` 28, `window` 32 and 48 in a phone drawer, `card` 36; `page` 44, the one next step of a whole phone page |
 | `MenuArrow` | The arrow beside a `Button` with `joinsMenu`: other ways to do the same thing. `label` names them | `primary` | `card` 36 |
 | `ButtonLink` | The same look on a link: a page to open, a file to save, a number to call | as `Button` | as `Button` |
 | `ButtonMark` | Only the drawn button, in a whole row that is pressed | as `Button` | as `Button` |
@@ -43,7 +43,7 @@ A new part, look or size goes on that page.
 | `CheckboxMark`, `RadioMark` | Only the drawn box or circle, in a whole row that is pressed | `wrong` (circle) | one |
 | `SegmentedControl` | One of two to four short words | an option's `hint` shows on hover | `width`: `fit`, `equal` |
 | `Tabs`, `TabList`, `TabPanel` | Which view shows below; a tab's `count` stands quieter behind its words | | one |
-| `TextField`, `PasswordField` | One line | `wrong`; `start` and `end` for an icon or a key | `row` 28, `window` 32, `card` 40; `page` 44, on a whole phone page and in a phone drawer |
+| `TextField`, `PasswordField` | One line | `wrong`; `start` and `end` for an icon or a key | `row` 28, `window` 32 and 48 in a phone drawer, `card` 40; `page` 44, on a whole phone page |
 | `BareField`, `BareTextArea` | Text typed in place, without a box: a name in a heading, a search inside a bar, a sentence in a card | | its place |
 | `TextArea` | Several lines; `grows` with them | `wrong` | `window`, `card` |
 | `Slider` | An amount to drag; `dots` mark stops | `tint` | one |
@@ -68,6 +68,26 @@ In `molecules/`. Each opens above everything else on the page, stays inside the 
 | `FoldingList`, `FoldingRow` | A list to pick from whose rows can open to rows of their own; `landsOn` is the row that takes the focus |
 | `say`, `sayWithUndo` | A passing message; one of the same `kind` replaces the last. `<Toast>` shows one for as long as a part is on the page |
 | `title=` | Hover text, on any element |
+
+## Windows
+
+In `molecules/`. While one is open the page behind it takes no press and no focus. It closes on Escape, on a press beside it, on its close button and on the phone's Back, and gives the focus back to what opened it. Put it inside `<WindowPresence>` so that it can play its way out and is not drawn again while it is closed.
+
+| Part | For |
+|---|---|
+| `Dialog` | A window with a title, a close button and an optional `footer`; on an iPhone the system's own sheet. `dismissible={false}` while it must not close |
+| `FormDialog` | A `Dialog` with fields, Cancel and Save; `canSave`, `busy` and `error` say where the save stands |
+| `ConfirmDialog`, `askConfirm` | A question before something that can't be undone. It starts on the safe answer; on an iPhone the system's own alert |
+| `Window` | The bare frame, for a window that draws its own inside, such as Settings |
+
+One width per kind (`size`): `question` 360, `form` 440, `list` 560, `page` 900, `wide` 1200 for tables, `screen` for viewers.
+
+In the phone app, and in a browser narrower than 640 px, every one but `screen` is a drawer from the bottom edge. It closes on a drag down, stands above the keyboard, and is as high as its content; `page` and `wide` fill the screen. It is the same part with the same slots, so a window needs nothing extra to be one. Where its inside should differ, use the `drawer:` variant, or `InDrawer` when other parts are drawn:
+
+- Buttons and fields of size `window`, the one they have by themselves, are 48 px high. Buttons go in `footer`, where they are as wide as the drawer and under each other, the main one on top. A form that ends in its own buttons puts them in `DRAWER_STUCK_ACTIONS`. A form hides Cancel with `drawer:hidden`, since the X, a drag down and Back mean the same; a question keeps it.
+- Rows are 52 px and stand in a card (`DRAWER_CARD`).
+
+The first focus goes to the field with `autoFocus`, else to `data-autofocus`, else to the window itself.
 
 ## Tokens
 

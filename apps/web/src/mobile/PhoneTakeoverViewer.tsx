@@ -14,7 +14,8 @@ import { readSkinChoice, THEME_SKINS } from "@/lib/skins";
 import { haptic } from "./haptics";
 import { frameOf, safeInsetPx, useGlassPill, type TakeoverGlassButton, type TakeoverGlassButtonId, type TakeoverGlassMenuItem, type TakeoverGlassState } from "./native-glass";
 import type { MobilePlatform, SystemMenuAction } from "./platform";
-import { closesOnBack, Sheet } from "./Sheet";
+import { closesOnBack } from "./back-layers";
+import { Sheet } from "./Sheet";
 import { SettingsRow, SettingsSection } from "./sheets/SettingsRow";
 
 export interface TakeoverMenuItem extends SystemMenuAction {

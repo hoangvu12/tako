@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AnimatePresence } from "motion/react";
+import { WindowPresence } from "@/components/molecules/Window";
 import type { WorkspaceBackupSummary } from "../../../../../../packages/shared/workspace-backup";
 import { useBackups, type CheckedBackup, type MadeBackup } from "@/state/server-data/backups";
 import { useOtherDevice } from "@/lib/other-device";
@@ -144,7 +144,7 @@ export function WorkspaceBackupSettings() {
           : <LoadFailedRow text={friendlyError(status.whyFailed)} onRetry={() => void status.askAgain()} />)}
         {error && !exportOpen && !file && <NoteRow tone="danger">{error}</NoteRow>}
       </RowsCard>
-      <AnimatePresence>{exportOpen && <FormDialog key="backup-export" data-panel-modal="backup-export" title={t("backup.export")} description={t("backup.passwordHint")}
+      <WindowPresence>{exportOpen && <FormDialog key="backup-export" data-panel-modal="backup-export" title={t("backup.export")} description={t("backup.passwordHint")}
         saveLabel={t("settings.w6c.backup.exportTitle")} busyLabel={t("backup.exporting")} canSave={isFree && exportReady} busy={busy !== null} error={error ?? undefined}
         onSave={exportBackup} onClose={() => { setExportOpen(false); setExportPassword(""); setConfirmPassword(""); }}>
         <FormField label={t("backup.exportPassword")}>
@@ -153,15 +153,15 @@ export function WorkspaceBackupSettings() {
         <FormField label={t("backup.confirmPassword")}>
           <TextField type="password" autoComplete="new-password" minLength={12} maxLength={1024} required disabled={disabled} value={confirmPassword} onValueChange={setConfirmPassword} />
         </FormField>
-      </FormDialog>}</AnimatePresence>
-      <AnimatePresence>{file && !preview && <FormDialog key="backup-import" data-panel-modal="backup-import" title={t("backup.import")} description={file.name}
+      </FormDialog>}</WindowPresence>
+      <WindowPresence>{file && !preview && <FormDialog key="backup-import" data-panel-modal="backup-import" title={t("backup.import")} description={file.name}
         saveLabel={t("backup.validate")} busyLabel={t("backup.validating")} canSave={isFree && Boolean(importPassword)} busy={busy !== null} error={error ?? undefined}
         onSave={previewBackup} onClose={closeImport}>
         <FormField label={t("backup.importPassword")}>
           <TextField type="password" autoFocus autoComplete="off" maxLength={1024} required disabled={disabled} value={importPassword} onValueChange={setImportPassword} />
         </FormField>
-      </FormDialog>}</AnimatePresence>
-      <AnimatePresence>{preview && <FormDialog key="backup-restore" data-panel-modal="backup-restore" title={t("backup.preview")} description={t("backup.replaceWarning")} width={460}
+      </FormDialog>}</WindowPresence>
+      <WindowPresence>{preview && <FormDialog key="backup-restore" data-panel-modal="backup-restore" title={t("backup.preview")} description={t("backup.replaceWarning")}
         saveLabel={t("backup.replace")} busyLabel={t("backup.restoring")} canSave={isFree && confirmation === "REPLACE"} busy={busy !== null} error={error ?? undefined}
         onSave={restoreBackup} onClose={closeImport}>
         <WorkspaceBackupSummaryView summary={preview.summary} />
@@ -169,7 +169,7 @@ export function WorkspaceBackupSettings() {
         <FormField label={t("backup.confirmReplace")}>
           <TextField value={confirmation} autoComplete="off" spellCheck={false} disabled={disabled} onValueChange={setConfirmation} />
         </FormField>
-      </FormDialog>}</AnimatePresence>
+      </FormDialog>}</WindowPresence>
     </>}
   </>;
 }

@@ -1,10 +1,11 @@
+// @vitest-environment happy-dom
 import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
 import type { SendKey } from "@/lib/send-key";
 import { locales } from "@/locales";
 import type { AppSettingsSection } from "@/state/store";
+import { drawnWindow } from "@/testing/drawn-window";
 import { SettingsModal } from "./SettingsModal";
 import { themeOptions } from "./ThemeRow";
 
@@ -38,8 +39,6 @@ beforeEach(() => {
   fixture.section = "appearance";
   fixture.sendKey = "enter";
   fixture.colorUserBubbles = false;
-  vi.stubGlobal("window", {});
-  vi.stubGlobal("document", { addEventListener() {}, documentElement: { dataset: {} } });
   setLocale("en");
 });
 
@@ -48,7 +47,7 @@ afterEach(() => {
   setLocale("en");
 });
 
-const render = () => renderToStaticMarkup(createElement(SettingsModal));
+const render = () => drawnWindow(createElement(SettingsModal));
 
 const trigger = (html: string, label: string) => html.match(new RegExp(`aria-label="${label}"[^>]*role="combobox"[^>]*>(?:<[^>]+>)*([^<]+)<`))?.[1]
   ?? html.match(new RegExp(`aria-label="${label}"[^>]*role="radiogroup".*?role="radio"[^>]*aria-checked="true"[^>]*>(?:<[^>]+>)*([^<]+)<`))?.[1];
@@ -100,7 +99,7 @@ describe("Settings → General → Appearance", () => {
     expect(html).toContain("Send messages with");
     expect(trigger(html, "Send messages with")).toBe(label);
     expect(fixture.setSendKey).not.toHaveBeenCalled();
-    expect(fixture.api).not.toHaveBeenCalled();
+    expect(fixture.api.mock.calls.filter(([, request]) => request?.method)).toEqual([]);
     expect(fixture.dispatch).not.toHaveBeenCalled();
   });
 
@@ -124,7 +123,7 @@ describe("Settings → General → Appearance", () => {
     fixture.section = "backups";
     const html = render();
     expect(html).toContain("Export full backup");
-    expect(html).toContain('type="file" accept=".takobackup"');
+    expect(html).toMatch(/<input[^>]*accept="\.takobackup"/);
   });
 
   it("uses English fallback for new keys in an incomplete language pack", () => {
@@ -145,7 +144,7 @@ describe("Settings → General → Appearance", () => {
 
   it("offers desktop connections on Computer, open", () => {
     fixture.section = "desktopWorkspaces";
-    vi.stubGlobal("window", { takoDesktop: { environments: {} } });
+    vi.stubGlobal("takoDesktop", { environments: {} });
     expect(render()).toContain('data-settings-block="remote"');
   });
 });

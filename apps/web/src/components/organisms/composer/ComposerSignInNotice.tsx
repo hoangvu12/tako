@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { WindowPresence } from "@/components/molecules/Window";
 import { t } from "@/lib/i18n";
 import { useOtherDevice } from "@/lib/other-device";
 import { botEngine, signedOutWithoutBackup } from "@/lib/failed-turn";
@@ -39,7 +40,7 @@ export function ComposerSignInNotice({ bot }: { bot: Bot }) {
             {t("composer.freeBackup.connect")}
           </button>
         </div>
-        {connecting && <ConnectAiDialog tested={null} onClose={() => setConnecting(false)} />}
+        <WindowPresence>{connecting && <ConnectAiDialog key="connect-ai" tested={null} onClose={() => setConnecting(false)} />}</WindowPresence>
       </div>
     );
   }

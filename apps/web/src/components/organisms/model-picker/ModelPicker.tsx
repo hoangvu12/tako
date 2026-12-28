@@ -1,4 +1,5 @@
 import { useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { WindowPresence } from "@/components/molecules/Window";
 import { ChevronDown, ChevronRight, X, Zap } from "@/icons";
 import { THIS_DEVICE } from "@/lib/device-facts";
 import { apiOf } from "@/lib/device-api";
@@ -484,7 +485,7 @@ export function ModelPicker({
       )}
       {menu}
       {sheetMenu}
-      {handoff && <ConnectAiDialog tested={null} opened={handoff.tile} onClose={() => setHandoff(null)} onConnected={connected} />}
+      <WindowPresence>{handoff && <ConnectAiDialog key="connect-ai" tested={null} opened={handoff.tile} onClose={() => setHandoff(null)} onConnected={connected} />}</WindowPresence>
       {!contained && changedBotModel && !open && ownModelThreads > 0 && (
         <div data-thread-models-notice role="status"
           className="absolute right-0 top-full z-30 mt-1 flex w-max max-w-[min(300px,calc(100vw-2rem))] items-center gap-2 rounded-(--radius-menu) bg-menu py-1.5 pl-3 pr-1.5 text-[13px] leading-[18px] shadow-(--menu-shadow)">

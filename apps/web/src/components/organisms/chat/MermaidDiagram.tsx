@@ -1,11 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { WrapText } from "@/icons";
-import { MermaidViewer } from "@/components/organisms/picture-viewer/MermaidViewer";
+import { lazyScreen } from "@/components/organisms/app-frame/lazy-screen";
 import { useCopyFeedback } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
 import { rememberRenderedSize, renderedSize } from "@/lib/image-cache";
 import { friendlyError } from "@/lib/plain-error";
 import { CodePlate, codeHash } from "./CodeBlock";
+
+const MermaidViewer = lazyScreen("MermaidViewer", async () => (await import("@/components/organisms/picture-viewer/MermaidViewer")).MermaidViewer);
 
 const mermaidCache = new Map<string, string>();
 const MERMAID_CACHE_MAX = 50;

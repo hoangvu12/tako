@@ -5,7 +5,8 @@ import { t } from "@/lib/i18n";
 import { useOtherDevice } from "@/lib/other-device";
 import { useStore, type Bot } from "@/state/store";
 import { Card, NoteRow } from "@/components/molecules/ListRows";
-import { OffReason, OffWhileOffline } from "@/components/organisms/app-frame/OfflineDevice";
+import { OffReason } from "@/components/molecules/StaysOff";
+import { OffWhileOffline } from "@/components/organisms/app-frame/OfflineDevice";
 import { OnBotDevice } from "@/components/organisms/app-frame/OnBotDevice";
 import { Dropdown } from "@/components/molecules/Dropdown";
 

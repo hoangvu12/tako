@@ -1,4 +1,4 @@
-import { useState, type RefObject } from "react";
+import { useState } from "react";
 
 import { Icon } from "@/components/atoms/icons/Icon";
 import { ConfirmDialog } from "@/components/molecules/ConfirmDialog";
@@ -12,11 +12,10 @@ import { deleteDepartment } from "./bot-sections";
 import { sectionLabel } from "./section-label";
 import { sectionMenu } from "./SidebarSectionHeader";
 
-export function SidebarSectionMenu({ order, onMove, onRename, sidebarRef }: {
+export function SidebarSectionMenu({ order, onMove, onRename }: {
   order: readonly string[];
   onMove: (id: string, direction: -1 | 1) => void;
   onRename: (section: string) => void;
-  sidebarRef: RefObject<HTMLElement | null>;
 }) {
   const { dispatch } = useStoreRef();
   const [leaving, setLeaving] = useState<string | null>(null);
@@ -55,7 +54,7 @@ export function SidebarSectionMenu({ order, onMove, onRename, sidebarRef }: {
         {(id) => <MenuRows rows={rowsOf(id)} />}
       </SharedMenu>
       <ConfirmDialog open={leaving !== null} title={t("sidebar.grok.deleteSectionTitle", { name: leaving ?? "" })}
-        body={t("sidebar.grok.deleteSectionBody")} confirmLabel={t("sidebar.grok.delete")} returnFocusRef={sidebarRef}
+        body={t("sidebar.grok.deleteSectionBody")} confirmLabel={t("sidebar.grok.delete")}
         pending={isDeleting}
         onCancel={() => { if (!isDeleting) setLeaving(null); }}
         onConfirm={() => { if (leaving !== null && !isDeleting) void remove(leaving); }} />

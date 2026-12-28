@@ -62,6 +62,8 @@ export interface ProfileForm {
   holds: boolean;
 }
 
+export const askToDiscardProfile = () => askConfirm({ title: t("settings.profile.discard.title"), confirmLabel: t("settings.profile.discard.confirm"), cancelLabel: t("side.unsaved.keep") });
+
 export function useProfileForm(onClose: () => void): ProfileForm {
   const { state, dispatch } = useStore();
   const saved = state.config?.profile;
@@ -113,7 +115,7 @@ export function useProfileForm(onClose: () => void): ProfileForm {
   const leave = async () => {
     if (saving) return;
     if (adjusting) return setAdjusting(null);
-    if (changed && !await askConfirm({ title: t("settings.profile.discard.title"), confirmLabel: t("settings.profile.discard.confirm"), cancelLabel: t("side.unsaved.keep") })) return;
+    if (changed && !await askToDiscardProfile()) return;
     onClose();
   };
 
@@ -167,7 +169,7 @@ export function useProfileForm(onClose: () => void): ProfileForm {
 export function ProfileDialog({ onClose }: { onClose: () => void }) {
   const form = useProfileForm(onClose);
   return (
-    <FormDialog data-panel-modal="profile" title={form.title} width={440} saveLabel={form.submitLabel} busyLabel={t("settings.profile.saving")} canSave={form.canSubmit} busy={form.saving} error={form.error} onSave={form.submit} onClose={form.leave}>
+    <FormDialog data-panel-modal="profile" title={form.title} saveLabel={form.submitLabel} busyLabel={t("settings.profile.saving")} canSave={form.canSubmit} busy={form.saving} error={form.error} onSave={form.submit} onClose={form.leave}>
       {form.body}
     </FormDialog>
   );

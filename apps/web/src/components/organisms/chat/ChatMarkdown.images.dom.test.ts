@@ -67,7 +67,7 @@ async function press(key: string) {
 }
 
 const viewers = () => document.querySelectorAll("[role=dialog]");
-const shown = () => viewers()[0]?.getAttribute("aria-label");
+const shown = () => viewers()[0]?.getAttribute("aria-label") ?? document.getElementById(viewers()[0]?.getAttribute("aria-labelledby") ?? "")?.textContent;
 const counter = () => [...document.querySelectorAll("[role=dialog] [role=toolbar] span")].map((span) => span.textContent).find((text) => /^\d+ of \d+$/.test(text ?? ""));
 const alerts = () => [...host.querySelectorAll("[role=alert]")].map((alert) => alert.textContent);
 

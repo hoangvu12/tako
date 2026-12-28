@@ -25,6 +25,7 @@ import { PlatformContext, type MobilePlatform } from "./platform";
 import { ConnectionGate } from "./connection/ConnectionGate";
 import { MobileApp } from "./MobileApp";
 import { Toasts } from "@/components/molecules/Toasts";
+import { WindowStylesAtStart } from "@/components/molecules/Window";
 import { installNativeAbort } from "./transport/native-abort";
 import { LAUNCH_FADE_MS, noteLaunchScreenGone, whenContentShown } from "./first-content";
 import { startBootReads } from "@/state/boot-reads";
@@ -76,6 +77,7 @@ export function mountMobile(platform: MobilePlatform, firstPaint?: () => void | 
             <ConnectionGate forcePair={params.has("pair")}>
               <MobileApp />
               <Toasts />
+              <WindowStylesAtStart />
             </ConnectionGate>
           </PlatformContext>
         </PageBoundary>

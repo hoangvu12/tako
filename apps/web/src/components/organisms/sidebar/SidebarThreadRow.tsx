@@ -252,6 +252,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow({ task, ownerId, 
     </div>
     </Menu>
     <ConfirmDialog open={deleting} title={t("task.deleteConfirm")} body={t("confirm.threadDelete", { title: task.title })} confirmLabel={t("task.deleteAria")}
-      onCancel={() => setDeleting(false)} onConfirm={() => { if (!isWorking(task)) onDelete(task); setDeleting(false); }} returnFocusRef={actionRef} />
+      onCancel={() => setDeleting(false)} onConfirm={() => { if (!isWorking(task)) onDelete(task); setDeleting(false); }} />
   </>;
 }, sameThreadRow);

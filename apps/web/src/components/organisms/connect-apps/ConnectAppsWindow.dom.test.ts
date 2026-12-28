@@ -255,24 +255,20 @@ describe("the Connect Apps window", () => {
     expect(labelled("Subdomain").value).toBe("");
   });
 
-  it("back from Templates' arrow takes the dim over in place and slides its page in from the left; an open from anywhere else does neither", async () => {
-    const scrim = () => document.querySelector<HTMLElement>(".ca-scrim:not([data-exit-ghost])")!;
-    expect(scrim().hasAttribute("data-handoff")).toBe(false);
+  it("back from Templates' arrow slides its page in from the left; an open from anywhere else does not", async () => {
     expect(dialog().hasAttribute("data-wipe-in")).toBe(false);
     act(() => root.unmount());
     root = createRoot(document.body.appendChild(document.createElement("div")));
     markConnectAppsReturn();
     await act(async () => { root.render(createElement(ConnectAppsWindow, { page: { kind: "home" }, nonce: 2, onClose, onTemplates: vi.fn() })); });
-    expect(scrim().hasAttribute("data-handoff")).toBe(true);
     expect(dialog().getAttribute("data-wipe-in")).toBe("pop");
-    const inside = scrim().querySelector(".ca-layout > :not(.ca-close) *")!;
+    const inside = dialog().querySelector(".ca-layout > :not(.ca-close) *")!;
     const page = inside.closest(".ca-layout > *")!;
     const end = (target: Element) => act(async () => { target.dispatchEvent(new AnimationEvent("animationend", { bubbles: true, animationName: "window-page-pop-in" })); });
     await end(inside);
-    expect(scrim().querySelector(".ca-dialog")!.getAttribute("data-wipe-in"), "an animation inside a page is not the slide").toBe("pop");
+    expect(dialog().getAttribute("data-wipe-in"), "an animation inside a page is not the slide").toBe("pop");
     await end(page);
-    expect(scrim().querySelector(".ca-dialog")!.hasAttribute("data-wipe-in")).toBe(false);
-    expect(scrim().hasAttribute("data-handoff")).toBe(true);
+    expect(dialog().hasAttribute("data-wipe-in")).toBe(false);
   });
 
   it("opens on your apps with their accounts, then the popular ones to connect", () => {
@@ -775,10 +771,10 @@ describe("an app's accounts", () => {
     expect(dialog().textContent).not.toContain("Also remove Activepieces at Slack.");
   });
 
-  it("asks in the phone app's own sheet before it disconnects there", async () => {
+  it("asks in a question of its own before it disconnects there", async () => {
     document.documentElement.dataset.mobileApp = "ios";
     await open({ kind: "detail", id: "slack" });
-    const sheet = () => dialog().querySelector<HTMLElement>('[role="dialog"]')!;
+    const sheet = () => document.querySelector<HTMLElement>('[role="alertdialog"]')!;
     await press("Disconnect Acme from Slack");
     expect(sheet().textContent).toContain("Bots can't use it until you connect one again. Also remove Activepieces at Slack.");
     expect(home.sent).toEqual([]);

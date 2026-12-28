@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { Check, ChevronLeft, ChevronRight, Copy, Download, ExternalLink, ImageOff, Link, LoaderCircle, Minus, Plus, RotateCcw } from "@/icons";
 import { cn } from "@/lib/cn";
 import { COPY_FEEDBACK_MS, copyText } from "@/lib/copy-text";
@@ -18,7 +17,8 @@ import type { ViewerImage } from "@/components/organisms/attachments/MessageImag
 import { PictureMarkActions } from "./PictureMarkActions";
 import { PictureMarkLayer } from "./PictureMarkLayer";
 import { usePictureMarks } from "./PictureMarking";
-import { ScrimMotion, SheetMotion, useMotionReduced } from "@/components/molecules/SheetMotion";
+import { useMotionReduced } from "@/components/molecules/SheetMotion";
+import { Window, WindowTitle } from "@/components/molecules/Window";
 import { ViewerStrip } from "./ViewerStrip";
 
 type PreviewKeyAction = "close" | "previous" | "next" | "zoomIn" | "zoomOut" | "fit" | "actual" | "copy" | null;
@@ -113,7 +113,13 @@ function ToolbarDivider() {
   return <span aria-hidden="true" className="mx-1 h-4 w-px shrink-0 bg-ink/[0.12]" />;
 }
 
-function PreviewDialog({ items, initialIndex, onShow, onClose }: Pick<PreviewDialogProps, "onShow" | "onClose"> & { items: ViewerImage[]; initialIndex: number }) {
+type ViewerProps = Pick<PreviewDialogProps, "onShow" | "onClose"> & { items: ViewerImage[]; initialIndex: number };
+
+function PreviewDialog(props: ViewerProps) {
+  return <Window size="screen" entrance={false} data-media-viewer="" onClose={props.onClose}><PictureViewer {...props} /></Window>;
+}
+
+function PictureViewer({ items, initialIndex, onShow, onClose }: ViewerProps) {
   const [picked, setPicked] = useState(items[initialIndex]!);
   const index = Math.max(0, items.indexOf(picked));
   const current = items[index]!;
@@ -341,42 +347,13 @@ function PreviewDialog({ items, initialIndex, onShow, onClose }: Pick<PreviewDia
       else void copy();
       return;
     }
-    if (event.key !== "Tab") {
-      event.stopPropagation();
-      return;
-    }
-    event.stopPropagation();
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    const focusable = [...dialog.querySelectorAll<HTMLElement>(
-      'button:not([disabled]):not([tabindex="-1"]), textarea, [href], [tabindex]:not([tabindex="-1"])',
-    )];
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    if (event.shiftKey && (document.activeElement === dialog || document.activeElement === first)) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
+    if (event.key !== "Tab") event.stopPropagation();
   };
 
   useEffect(() => {
-    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    dialogRef.current?.focus();
     const key = (event: KeyboardEvent) => onKey.current(event);
-    const keepFocus = (event: FocusEvent) => {
-      const dialog = dialogRef.current;
-      if (dialog && !behindKeyDialog.current && !isInItsPopups(event.target) && !(event.target instanceof Node && dialog.contains(event.target))) dialog.focus();
-    };
     window.addEventListener("keydown", key, true);
-    document.addEventListener("focusin", keepFocus);
-    return () => {
-      window.removeEventListener("keydown", key, true);
-      document.removeEventListener("focusin", keepFocus);
-      previousFocus?.focus();
-    };
+    return () => window.removeEventListener("keydown", key, true);
   }, []);
 
   useEffect(() => {
@@ -455,20 +432,17 @@ function PreviewDialog({ items, initialIndex, onShow, onClose }: Pick<PreviewDia
   const percent = `${Math.round(view.scale * 100)}%`;
   const controlsHidden = resting && !menuOpen && !feedback;
 
-  return createPortal(
-    <ScrimMotion
+  return (
+    <div
       ref={dialogRef}
-      role="dialog"
-      aria-modal="true"
-      aria-label={t("attach.previewAria", { name: current.name })}
+      data-autofocus=""
       tabIndex={-1}
-      data-media-viewer
-      data-raw-dialog=""
-      className={cn("fixed inset-0 bg-app outline-none", marks?.keyDialogOpen ? "z-[59]" : "z-[70]")}
+      className="absolute inset-0 outline-none"
       onMouseDown={closeFromBackdrop}
       onPointerMove={wake}
     >
-      <SheetMotion
+      <WindowTitle className="sr-only">{t("attach.previewAria", { name: current.name })}</WindowTitle>
+      <div
         ref={stageRef}
         className="absolute inset-x-0 top-[var(--safe-area-inset-top,env(safe-area-inset-top,0px))] isolate overflow-hidden"
         style={aboveFoot(strip ? STRIP_BAND : 0)}
@@ -552,7 +526,7 @@ function PreviewDialog({ items, initialIndex, onShow, onClose }: Pick<PreviewDia
         {marks && natural && placed && !failed && (
           <PictureMarkLayer marks={marks} placement={{ natural, stage, view, fit: fitted.scale, picture: placed, zooming, reduced }} onContextMenu={openMenu} />
         )}
-      </SheetMotion>
+      </div>
       <span dir="auto" title={current.name}
         className="absolute left-1/2 top-[calc(var(--safe-area-inset-top,env(safe-area-inset-top,0px))+10px)] z-[1] h-10 max-w-[min(40%,calc(100%-480px-2*var(--caption-room,0px)))] -translate-x-1/2 truncate rounded-full bg-composer px-3.5 py-2.5 text-[14px] font-medium leading-5 text-ink inset-ring-[0.5px] inset-ring-ink/[0.08] [unicode-bidi:isolate] max-sm:hidden">
         {current.name}
@@ -634,7 +608,6 @@ function PreviewDialog({ items, initialIndex, onShow, onClose }: Pick<PreviewDia
           path ? { key: "copy-path", label: t("attach.copyPath"), icon: <Link size={16} />, onSelect: () => void copyPath(path) } : null,
         ]])} />}
       </SharedMenu>
-    </ScrimMotion>,
-    document.body,
+    </div>
   );
 }

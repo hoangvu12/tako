@@ -1,12 +1,11 @@
 import { useState } from "react";
-import { Loader2 } from "@/icons";
 import { BotCreationDraft } from "@/lib/bot-creation-draft";
 import { createConfiguredBot } from "@/lib/create-configured-bot";
 import { announceNewBot } from "@/lib/new-bot";
 import { startingTemplate, useNewestBotDefaults } from "@/state/server-data/bot-defaults";
 import { TakoAvatar } from "@/components/atoms/Avatar";
+import { Button } from "@/components/atoms/Button";
 import { READY_BOT_CATEGORIES, READY_BOTS, matchesReadyBot, readyBot, readyBotTemplate, type ReadyBotCategory } from "@/lib/ready-bots";
-import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import { useStore, type Bot } from "@/state/store";
@@ -53,12 +52,9 @@ export function ReadyBotGallery({ search, onAdded }: {
       <h3 id="ready-bots-title" className="m-0 text-[12px] font-normal leading-4 text-ink/56">{t("readyBots.title")}</h3>
     </div>
     <div className="mb-2 mt-1 flex flex-wrap gap-2" role="group" aria-label={t("readyBots.categories")}>
-      {[null, ...READY_BOT_CATEGORIES].map((value) => <button key={value ?? "all"} type="button" aria-pressed={category === value}
-        onClick={() => setCategory(value)}
-        className={cn("inline-flex h-7 items-center rounded-full px-2.5 text-[13px] leading-[18px] tracking-[0.015em] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus",
-          category === value ? "bg-ink text-app hover:bg-[color-mix(in_srgb,var(--color-ink)_88.5%,var(--color-menu))]" : "bg-ink/6 text-ink hover:bg-ink/10")}>
+      {[null, ...READY_BOT_CATEGORIES].map((value) => <Button key={value ?? "all"} size="row" look={category === value ? "primary" : "secondary"} aria-pressed={category === value} onClick={() => setCategory(value)}>
         {value ? t(CATEGORY_KEYS[value]) : t("readyBots.all")}
-      </button>)}
+      </Button>)}
     </div>
     <div className="-mx-3 grid grid-cols-1 md:grid-cols-2">
       {visible.map((bot) => <article key={bot.id} data-ready-bot={bot.id} title={bot.description} className="flex min-w-0 items-center gap-3 rounded-[16px] p-3 hover:bg-ink/[0.035]">
@@ -69,11 +65,7 @@ export function ReadyBotGallery({ search, onAdded }: {
             ? <p role="alert" className="m-0 break-words text-[13px] leading-[18px] text-danger">{failure.reason}</p>
             : <p className="m-0 truncate text-[13px] leading-[18px] text-ink/68">{bot.title} · {t(CATEGORY_KEYS[bot.category])}</p>}
         </div>
-        <button type="button" onClick={() => void add(bot.id)} disabled={making !== null} aria-busy={making === bot.id || undefined}
-          aria-label={t("readyBots.addAria", { name: bot.name, title: bot.title })}
-          className="inline-flex h-[26px] shrink-0 cursor-pointer items-center gap-1 rounded-[13px] bg-ink/6 px-2.5 text-[12px] leading-4 tracking-[0.015em] text-ink hover:bg-ink/10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:cursor-default disabled:hover:bg-ink/6">
-          {making === bot.id && <Loader2 size={12} className="animate-spin" />}{t("readyBots.add")}
-        </button>
+        <Button size="row" busy={making === bot.id} disabled={making !== null} aria-label={t("readyBots.addAria", { name: bot.name, title: bot.title })} onClick={() => void add(bot.id)}>{t("readyBots.add")}</Button>
       </article>)}
     </div>
   </section>;

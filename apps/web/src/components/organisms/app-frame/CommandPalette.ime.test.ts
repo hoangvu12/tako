@@ -73,11 +73,11 @@ describe("Command palette with an input method", () => {
     expect(onDocumentKey).not.toHaveBeenCalled();
   });
 
-  it("opens the match on the Enter after the text is committed", () => {
+  it("opens the match on the Enter after the text is committed", async () => {
     const input = open();
     typeInto(input, "设计");
     press(input, "Enter");
     expect(fixture.dispatch).toHaveBeenCalledWith({ type: "select", id: bot.id });
-    expect(dialog()).toBeNull();
+    await vi.waitFor(() => expect(dialog()).toBeNull());
   });
 });

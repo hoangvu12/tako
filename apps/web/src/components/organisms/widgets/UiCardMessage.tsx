@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
-import { AnimatePresence } from "motion/react";
+import { WindowPresence } from "@/components/molecules/Window";
 import { ChevronLeft, ChevronRight, CircleAlert } from "@/icons";
 import { api, ApiError, currentTaskBot, useStore, type Message } from "@/state/store";
 import { isRecord, type JsonValue } from "../../../../../../packages/shared/json";
@@ -13,7 +13,7 @@ import {
   UI_INPUTS, UI_ROOT_SCOPE, uiAccessibleLabel, uiButtonLabel, uiButtonLink, uiChildIds, uiChildren, uiFailedCheck, uiHeading, uiInputWrite, uiString, type UiCardPayload, type UiComponent, type UiScope,
 } from "../../../../../../packages/shared/ui-card";
 import { ASK_CARD_LIFT, ASK_CARD_RING } from "@/components/organisms/message-cards/AskCard";
-import { GrokDialog } from "@/components/molecules/GrokDialog";
+import { Dialog } from "@/components/molecules/Dialog";
 import { Button, type ButtonLook } from "@/components/atoms/Button";
 import { IconButton } from "@/components/atoms/IconButton";
 import { TabList, TabPanel, Tabs } from "@/components/atoms/Tabs";
@@ -202,24 +202,16 @@ function UiModal({ id, scope, at }: Place) {
       return went;
     },
   };
-  useEffect(() => {
-    if (!open) return;
-    const keepFocusOnScrimPress = (event: MouseEvent) => {
-      if (event.target instanceof Element && event.target.closest("[data-modal-scrim]")) event.preventDefault();
-    };
-    document.addEventListener("mousedown", keepFocusOnScrimPress, true);
-    return () => document.removeEventListener("mousedown", keepFocusOnScrimPress, true);
-  }, [open]);
   return (
     <>
       <UiNode id={trigger} scope={scope} at={at} opens={() => setOpen(true)} />
-      <AnimatePresence>{open && (
-        <GrokDialog key="modal" title={button ? uiButtonLabel(at.card, button, scope) : ""} onClose={() => setOpen(false)}>
+      <WindowPresence>{open && (
+        <Dialog key="modal" title={button ? uiButtonLabel(at.card, button, scope) : ""} onClose={() => setOpen(false)}>
           <div data-ui-component={id} className="flex min-w-0 flex-col px-2.5 pb-2 text-[14px] leading-5">
             <UiNode id={String(component.content)} scope={scope} at={inside} />
           </div>
-        </GrokDialog>
-      )}</AnimatePresence>
+        </Dialog>
+      )}</WindowPresence>
     </>
   );
 }

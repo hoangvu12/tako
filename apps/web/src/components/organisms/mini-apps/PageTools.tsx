@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
-import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, Crosshair, Maximize2, X } from "@/icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { addPointedChip } from "@/lib/pointed-chips";
 import type { AppDocument, AppPayload } from "../../../../../../packages/shared/app";
 import { pointMessage, readPointEvent } from "../../../../../../packages/shared/app-frame/point";
+import { Window } from "@/components/molecules/Window";
 import { AppFrame, type AppFrameHandle } from "./AppFrame";
 import { TextButton } from "@/components/atoms/TextButton";
 import { IconButton } from "@/components/atoms/IconButton";
@@ -98,7 +98,7 @@ export function PageToolbar({ version, point, ready, fullScreen, className }: Pa
       </div>
       <div className="ms-auto flex items-center gap-1">
         <Button size="row" look={point.pointing ? "primary" : "secondary"} icon={<Crosshair />} aria-pressed={point.pointing} onClick={point.toggle} disabled={!ready} title={t("chat.preview.pointHint")}>{t("chat.preview.point")}</Button>
-        <IconButton size="row" onClick={fullScreen.toggle} pressed={fullScreen.open}
+        <IconButton size="row" onClick={fullScreen.toggle} pressed={fullScreen.open} data-autofocus=""
           label={fullScreen.open ? t("chat.preview.exitFullScreen") : t("chat.preview.fullScreen")}>
           {fullScreen.open ? <X size={16} /> : <Maximize2 size={14} />}
         </IconButton>
@@ -120,22 +120,9 @@ export function PageFullScreen(props: PageToolsProps & {
   close(): void;
 }) {
   const { point, close } = props;
-  const closer = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      if (point.pointing) point.stop();
-      else close();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [point, close]);
-  useEffect(() => { closer.current?.querySelector<HTMLButtonElement>("[aria-pressed=true]")?.focus(); }, []);
-  return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={props.title} data-page-fullscreen={props.doc.messageId}
-      className="fixed inset-0 z-50 flex flex-col bg-panel">
-      <div ref={closer} className="flex flex-col gap-2 border-b border-transparent px-4 pb-3 pt-[max(0.75rem,var(--caption-top,0px))]">
+  return (
+    <Window size="screen" aria-label={props.title} data-page-fullscreen={props.doc.messageId} onClose={close} onEscape={() => (point.pointing ? point.stop() : close())} className="bg-panel">
+      <div className="flex flex-col gap-2 border-b border-transparent px-4 pb-3 pt-[max(0.75rem,var(--caption-top,0px))]">
         <div className="truncate text-lead font-semibold text-ink" title={props.title}><bdi dir="auto">{props.title}</bdi></div>
         <PageToolbar {...props} />
         <PageNotes point={point} />
@@ -144,7 +131,6 @@ export function PageFullScreen(props: PageToolsProps & {
         <AppFrame doc={props.doc} botId={props.botId} threadId={props.threadId} title={props.title} height={600} handle={props.handle}
           onHeight={() => {}} onProblem={() => {}} onTeardownRequested={close} fill />
       </div>
-    </div>,
-    document.body,
+    </Window>
   );
 }

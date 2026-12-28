@@ -118,7 +118,7 @@ describe("the desktop image viewer", () => {
   it("takes focus back when something behind it grabs it", async () => {
     await open(pictures);
     await act(async () => opener.focus());
-    expect(document.activeElement).toBe(document.querySelector("[data-media-viewer]"));
+    expect(document.querySelector("[data-media-viewer]")!.contains(document.activeElement)).toBe(true);
   });
 
   it("zooms a very wide picture no further out than its fit, and Zoom out there changes nothing", async () => {

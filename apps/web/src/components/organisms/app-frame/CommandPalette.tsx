@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useIsPresent } from "motion/react";
 import { openBot, useStore, visibleMessages, type Bot } from "@/state/store";
 import { cn } from "@/lib/cn";
 import type { SearchHit } from "@/lib/search-hit";
@@ -21,7 +22,7 @@ import { LazyMenuAvatar } from "@/components/molecules/LazyMenuAvatar";
 import { botMatches, botPreview } from "@/components/organisms/sidebar/sidebar-preview";
 import { openBotSettingsPage } from "@/components/organisms/bot-panel/panel-link";
 import { friendlyError } from "@/lib/plain-error";
-import { usePaletteExits } from "./palette-exits";
+import { Window, WindowPresence } from "@/components/molecules/Window";
 import { openSettings } from "@/lib/open-settings";
 import { localizedTaskTitle } from "@/lib/task-title";
 import { botPageCommands, settingsCommands } from "./palette-commands";
@@ -81,14 +82,7 @@ function conversationOf(hit: SearchHit): string {
 }
 
 export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean) => void }) {
-  const { state, dispatch } = useStore();
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const [cursor, setCursor] = useState(0);
-  const selectedRef = useRef<HTMLButtonElement>(null);
-  const openerRef = useRef<HTMLElement | null>(null);
-  const listId = useId();
-  const exits = usePaletteExits(open);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -107,42 +101,30 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
   }, []);
 
   useEffect(() => {
-    if (!open) return;
-    openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    return () => {
-      setQuery("");
-      setCursor(0);
-      if (openerRef.current?.isConnected) openerRef.current.focus();
-    };
-  }, [open]);
-
-  useEffect(() => {
     onOpenChange?.(open);
   }, [onOpenChange, open]);
 
-  const inputRef = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const onTab = (event: KeyboardEvent) => {
-      if (event.key !== "Tab") return;
-      event.preventDefault();
-      inputRef.current?.focus();
-    };
-    window.addEventListener("keydown", onTab, true);
-    return () => window.removeEventListener("keydown", onTab, true);
-  }, [open]);
+  return <WindowPresence>{open && <PaletteWindow key="palette" onClose={() => setOpen(false)} />}</WindowPresence>;
+}
 
+function PaletteWindow({ onClose }: { onClose: () => void }) {
+  const { state, dispatch } = useStore();
+  const [query, setQuery] = useState("");
+  const [cursor, setCursor] = useState(0);
+  const isOpen = useIsPresent(), [wasOpen, setWasOpen] = useState(isOpen);
+  if (isOpen !== wasOpen) {
+    setWasOpen(isOpen);
+    if (isOpen) { setQuery(""); setCursor(0); }
+  }
+  const selectedRef = useRef<HTMLButtonElement>(null);
+  const listId = useId();
   const q = query.trim().toLowerCase();
 
-  const { hits: messageHits, missingDevices: missing, isWaiting, whyFailed, askAgain } = useMessageSearch(open ? q : "", EVERY_CHAT);
-
-  useEffect(() => setCursor(0), [q]);
+  const { hits: messageHits, missingDevices: missing, isWaiting, whyFailed, askAgain } = useMessageSearch(q, EVERY_CHAT);
 
   useEffect(() => {
     selectedRef.current?.scrollIntoView({ block: "nearest" });
   }, [cursor, messageHits]);
-
-  if (!open) return null;
 
   const currentBot = state.bots.find((entry) => entry.id === state.selectedId);
   const places = window.takoDesktop?.workspaces;
@@ -176,7 +158,7 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
   const optionId = (index: number) => `${listId}-row-${index}`;
 
   const activate = async (entry: PaletteEntry) => {
-    setOpen(false);
+    onClose();
     if (entry.kind === "message") {
       try {
         await landOnSearchHit(entry.hit, state, dispatch);
@@ -200,12 +182,8 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (imeComposing(e.nativeEvent)) { e.stopPropagation(); return; }
-    if ((e.metaKey || e.ctrlKey) && /^[1-9]$/.test(e.key)) { setOpen(false); return; }
-    if (e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      setOpen(false);
-    } else if (e.key === "ArrowDown") {
+    if ((e.metaKey || e.ctrlKey) && /^[1-9]$/.test(e.key)) { onClose(); return; }
+    if (e.key === "ArrowDown") {
       e.preventDefault();
       setCursor(entries.length ? (selected + 1) % entries.length : 0);
     } else if (e.key === "ArrowUp") {
@@ -249,84 +227,78 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
   </> : null;
 
   return (
-    <div ref={exits.wrap} className="fixed inset-0 z-50" onKeyDown={onKeyDown}>
-      <div aria-hidden className="palette-scrim absolute inset-0 bg-scrim" onMouseDown={() => setOpen(false)} />
-      <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-      <div
-        data-raw-dialog=""
-        data-gallery-allow-clip=""
-        role="dialog"
-        aria-modal="true"
-        aria-label={t("sidebar.search")}
-        data-command-palette
-        className="pointer-events-auto relative flex h-[455px] max-h-[calc(100vh-2*var(--dialog-edge,16px))] w-[min(560px,calc(100vw-32px))] flex-col overflow-hidden rounded-[18px] border border-transparent bg-menu text-[13px] text-ink"
-      >
-        <div className="flex shrink-0 items-center gap-2.5 border-b-[0.5px] border-transparent py-3.5 pl-4 pr-2.5">
-          <span className="flex h-5 w-6 shrink-0 items-center justify-center text-ink/52"><Icon name="search" size={16} /></span>
-          <BareField
-            ref={inputRef}
-            autoFocus
-            role="combobox"
-            aria-expanded="true"
-            aria-autocomplete="list"
-            aria-controls={listId}
-            aria-activedescendant={entries.length ? optionId(selected) : undefined}
-            value={query}
-            onValueChange={setQuery}
-            aria-label={t("sidebar.search")}
-            placeholder={t("sidebar.search")}
-            className="flex-1 text-body"
-          />
+    <Window
+      size="list"
+      data-command-palette=""
+      data-gallery-allow-clip=""
+      aria-label={t("sidebar.search")}
+      onClose={onClose}
+      className="h-[455px] rounded-[18px] bg-menu"
+    >
+      <div className="flex shrink-0 items-center gap-2.5 border-b-[0.5px] border-transparent py-3.5 pl-4 pr-2.5">
+        <span className="flex h-5 w-6 shrink-0 items-center justify-center text-ink/52"><Icon name="search" size={16} /></span>
+        <BareField
+          autoFocus
+          role="combobox"
+          aria-expanded="true"
+          aria-autocomplete="list"
+          aria-controls={listId}
+          aria-activedescendant={entries.length ? optionId(selected) : undefined}
+          value={query}
+          onValueChange={(next) => { setQuery(next); setCursor(0); }}
+          onKeyDown={onKeyDown}
+          aria-label={t("sidebar.search")}
+          placeholder={t("sidebar.search")}
+          className="flex-1 text-body"
+        />
+      </div>
+      {entries.length > 0 && unavailable && <div role="status" className="flex shrink-0 items-center justify-between gap-2 px-4 pt-2">{unavailable}</div>}
+      {entries.length === 0 && q && missing.length ? <div className="flex min-h-0 flex-1 items-center justify-center px-4"><MissingDevicesLine devices={missing} /></div> : entries.length === 0 ? (
+        <div role="status" className="flex min-h-0 flex-1 items-center justify-center gap-2 px-4 text-center">
+          {unavailable ?? (isWaiting ? null : <span className="text-[13px] leading-[18px] tracking-[-0.08px] text-ink-secondary">{t("chat.find.noResults")}</span>)}
         </div>
-        {entries.length > 0 && unavailable && <div role="status" className="flex shrink-0 items-center justify-between gap-2 px-4 pt-2">{unavailable}</div>}
-        {entries.length === 0 && q && missing.length ? <div className="flex min-h-0 flex-1 items-center justify-center px-4"><MissingDevicesLine devices={missing} /></div> : entries.length === 0 ? (
-          <div role="status" className="flex min-h-0 flex-1 items-center justify-center gap-2 px-4 text-center">
-            {unavailable ?? (isWaiting ? null : <span className="text-[13px] leading-[18px] tracking-[-0.08px] text-ink-secondary">{t("chat.find.noResults")}</span>)}
+      ) : (
+        <div
+          id={listId}
+          role="listbox"
+          aria-label={t("palette.results")}
+          className="scroll-fade-list min-h-0 flex-1 overflow-y-auto"
+        >
+          <div className="flex flex-col gap-0.5 p-2">
+            {entries.map((entry, index) => {
+              if (entry.kind === "bot") {
+                const { bot } = entry;
+                const unread = botShowsUnread(bot);
+                const shortcutNumber = shortcutNumberOf.get(bot.id);
+                return row(`bot:${bot.id}`, index, entry, <LazyMenuAvatar row={index} selected={index === selected} bot={bot} size={24} animated={false} trackPointer={false} />,
+                  <Marked text={bot.name} query={q} />, botPreview(bot, visibleMessages(bot), state.instances).slice(0, DRAWN_PREVIEW_LETTERS), t("botPanel.section.bot"),
+                  <>
+                    {unread && <span role="img" aria-label={t("sidebar.grok.unreadActivity")} className="flex size-2 shrink-0 items-center"><span className="size-2 rounded-full bg-accent-text" /></span>}
+                    {shortcutNumber && <span className="sr-only">{isMacPlatform() ? "Command" : "Ctrl"} {shortcutNumber}</span>}
+                  </>);
+              }
+              if (entry.kind === "archived") {
+                const { bot } = entry;
+                return row(`archived:${bot.id}`, index, entry, <LazyMenuAvatar row={index} selected={index === selected} bot={bot} size={24} animated={false} trackPointer={false} />,
+                  <Marked text={bot.name} query={q} />, t("search.archivedBot"), t("sidebar.archived.restore"),
+                  <span className="shrink-0 rounded-full bg-ink/6 px-2 py-0.5 text-[12px] text-ink-secondary">{t("sidebar.archived.restore")}</span>);
+              }
+              if (entry.kind === "message") {
+                const { hit } = entry;
+                const before = hit.snippet.slice(0, hit.matchStart);
+                const match = hit.snippet.slice(hit.matchStart, hit.matchStart + hit.matchLength);
+                const after = hit.snippet.slice(hit.matchStart + hit.matchLength);
+                return row(`msg:${hit.threadId}:${hit.messageId}`, index, entry, tile("chat-bubbles"),
+                  <>{hit.name}{conversationOf(hit) && <span className="text-ink-secondary"> · {conversationOf(hit)}</span>}</>,
+                  <>{before}<span className="font-semibold text-ink">{match}</span>{after}</>, t("inbox.subject.message"));
+              }
+              const { command } = entry;
+              return row(`cmd:${command.id}`, index, entry, tile(command.icon), command.name, command.detail, t("palette.kind.action"));
+            })}
           </div>
-        ) : (
-          <div
-            id={listId}
-            role="listbox"
-            aria-label={t("palette.results")}
-            className="scroll-fade-list min-h-0 flex-1 overflow-y-auto"
-          >
-            <div ref={exits.list} className="flex flex-col gap-0.5 p-2">
-              {entries.map((entry, index) => {
-                if (entry.kind === "bot") {
-                  const { bot } = entry;
-                  const unread = botShowsUnread(bot);
-                  const shortcutNumber = shortcutNumberOf.get(bot.id);
-                  return row(`bot:${bot.id}`, index, entry, <LazyMenuAvatar row={index} selected={index === selected} bot={bot} size={24} animated={false} trackPointer={false} />,
-                    <Marked text={bot.name} query={q} />, botPreview(bot, visibleMessages(bot), state.instances).slice(0, DRAWN_PREVIEW_LETTERS), t("botPanel.section.bot"),
-                    <>
-                      {unread && <span role="img" aria-label={t("sidebar.grok.unreadActivity")} className="flex size-2 shrink-0 items-center"><span className="size-2 rounded-full bg-accent-text" /></span>}
-                      {shortcutNumber && <span className="sr-only">{isMacPlatform() ? "Command" : "Ctrl"} {shortcutNumber}</span>}
-                    </>);
-                }
-                if (entry.kind === "archived") {
-                  const { bot } = entry;
-                  return row(`archived:${bot.id}`, index, entry, <LazyMenuAvatar row={index} selected={index === selected} bot={bot} size={24} animated={false} trackPointer={false} />,
-                    <Marked text={bot.name} query={q} />, t("search.archivedBot"), t("sidebar.archived.restore"),
-                    <span className="shrink-0 rounded-full bg-ink/6 px-2 py-0.5 text-[12px] text-ink-secondary">{t("sidebar.archived.restore")}</span>);
-                }
-                if (entry.kind === "message") {
-                  const { hit } = entry;
-                  const before = hit.snippet.slice(0, hit.matchStart);
-                  const match = hit.snippet.slice(hit.matchStart, hit.matchStart + hit.matchLength);
-                  const after = hit.snippet.slice(hit.matchStart + hit.matchLength);
-                  return row(`msg:${hit.threadId}:${hit.messageId}`, index, entry, tile("chat-bubbles"),
-                    <>{hit.name}{conversationOf(hit) && <span className="text-ink-secondary"> · {conversationOf(hit)}</span>}</>,
-                    <>{before}<span className="font-semibold text-ink">{match}</span>{after}</>, t("inbox.subject.message"));
-                }
-                const { command } = entry;
-                return row(`cmd:${command.id}`, index, entry, tile(command.icon), command.name, command.detail, t("palette.kind.action"));
-              })}
-            </div>
-          </div>
-        )}
-        {entries.length > 0 && q && <MissingDevicesLine devices={missing} className="px-5 pb-3" />}
-      </div>
-      </div>
-    </div>
+        </div>
+      )}
+      {entries.length > 0 && q && <MissingDevicesLine devices={missing} className="px-5 pb-3" />}
+    </Window>
   );
 }

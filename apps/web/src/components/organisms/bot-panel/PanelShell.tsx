@@ -17,7 +17,7 @@ import { TabBoundary } from "@/components/molecules/TabBoundary";
 import { panelTabs, phoneApp, screenViewAllowed } from "@/lib/store-app";
 import { wakeSystemControls } from "@/lib/system-control";
 import { phoneTabFade, phoneTabSlide } from "@/mobile/motion";
-import { closesOnBack } from "@/mobile/Sheet";
+import { closesOnBack } from "@/mobile/back-layers";
 import { SheetPush } from "@/mobile/SheetPush";
 import { PAGES, resolveTarget, TAB_LABEL, type PanelTab, type PanelTarget, type SimplePageId } from "./page-registry";
 import { lazyScreen } from "@/components/organisms/app-frame/lazy-screen";

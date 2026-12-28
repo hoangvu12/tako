@@ -1,4 +1,4 @@
-import { memo, type RefObject } from "react";
+import { memo } from "react";
 
 import { Pressable } from "@/components/atoms/Pressable";
 import { Icon } from "@/components/atoms/icons/Icon";
@@ -20,7 +20,7 @@ import { useWindowDrag } from "./window-drag";
 
 const MAC_TRAFFIC_LIGHT_CENTER_Y = 23;
 
-export function SearchAndNewBot({ newBotRef }: { newBotRef: RefObject<HTMLButtonElement | null> }) {
+export function SearchAndNewBot() {
   const { dispatch } = useStoreRef();
   const phone = useMediaQuery(PHONE_LAYOUT, false);
   const mayAdd = useOwnerOrAdmin() !== false;
@@ -32,7 +32,7 @@ export function SearchAndNewBot({ newBotRef }: { newBotRef: RefObject<HTMLButton
         </Pressable>
       )}
       {mayAdd && (
-        <Pressable ref={newBotRef} onClick={() => dispatch({ type: "newBot" })} aria-label={t("sidebar.newBotSimple")} title={t("sidebar.newBotSimple")} className={phone ? PHONE_TOP_BUTTON : SIMPLE_TOP_BUTTON}>
+        <Pressable onClick={() => dispatch({ type: "newBot" })} aria-label={t("sidebar.newBotSimple")} title={t("sidebar.newBotSimple")} className={phone ? PHONE_TOP_BUTTON : SIMPLE_TOP_BUTTON}>
           {phone ? <Plus size={20} strokeWidth={2} /> : <Icon name="plus" size={16} />}
         </Pressable>
       )}
@@ -45,7 +45,7 @@ function PinnedTiles({ locale }: { locale: string }) {
   return botIds.length > 0 ? <SidebarTileGrid botIds={botIds} locale={locale} /> : <SidebarNoBots />;
 }
 
-export const SidebarTop = memo(function SidebarTop({ rail, newBotRef, locale }: { rail: boolean; newBotRef: RefObject<HTMLButtonElement | null>; locale: string }) {
+export const SidebarTop = memo(function SidebarTop({ rail, locale }: { rail: boolean; locale: string }) {
   const phone = useMediaQuery(PHONE_LAYOUT, false);
   const { trafficLights, drags, keeps } = useWindowDrag();
   const wide = !rail && !phone;
@@ -67,7 +67,7 @@ export const SidebarTop = memo(function SidebarTop({ rail, newBotRef, locale }: 
         ) : null}
         {!phone && <SidebarToggle style={keeps} />}
         {!rail && <div data-sidebar-top-slot className="flex min-w-0 flex-1 items-center justify-end pe-1.5"><SidebarSyncing /></div>}
-        {!rail && <div data-sidebar-top-buttons className="flex w-fit shrink-0 gap-2" style={keeps}><SearchAndNewBot newBotRef={newBotRef} /></div>}
+        {!rail && <div data-sidebar-top-buttons className="flex w-fit shrink-0 gap-2" style={keeps}><SearchAndNewBot /></div>}
       </div>
       {wide && <PinnedTiles locale={locale} />}
     </GlassBar>

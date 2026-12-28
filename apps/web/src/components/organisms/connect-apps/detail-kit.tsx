@@ -3,7 +3,7 @@ import { useId, useRef, useState, type ReactNode } from "react";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { phoneApp } from "@/lib/store-app";
-import { ConfirmPage } from "@/mobile/sheets/ConfirmPage";
+import { ConfirmDialog } from "@/components/molecules/ConfirmDialog";
 import { NamePage } from "@/mobile/sheets/NamePage";
 import { Button } from "@/components/atoms/Button";
 import { Pressable } from "@/components/atoms/Pressable";
@@ -49,7 +49,7 @@ export function AccountRow({ name, hint, tone, leaving, tip = "", disconnectLabe
   const disconnect = () => {
     setStep("leaving");
     return onDisconnect().then(() => true, (cause: unknown) => {
-      setStep(phone ? "asking" : "rest");
+      setStep("rest");
       setProblem(friendlyError(cause));
       return false;
     });
@@ -73,8 +73,8 @@ export function AccountRow({ name, hint, tone, leaving, tip = "", disconnectLabe
   return (
     <>
       {row}
-      <ConfirmPage open={step !== "rest"} title={t("connectors.disconnect")} heading={disconnectLabel} body={wholeQuestion} action={t("connectors.disconnect")} errorMessage={problem ?? undefined}
-        onConfirm={disconnect} onCancel={stay} />
+      <ConfirmDialog open={step !== "rest"} title={disconnectLabel} body={wholeQuestion} confirmLabel={t("connectors.disconnect")} pending={step === "leaving"}
+        onConfirm={() => void disconnect()} onCancel={stay} />
     </>
   );
 }

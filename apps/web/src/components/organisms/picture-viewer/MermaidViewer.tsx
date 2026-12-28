@@ -1,11 +1,11 @@
 // The full-screen viewer is an idea from Threebot (MIT).
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { Download, RotateCcw, Scan } from "@/icons";
 
 import { activeLocale, t } from "@/lib/i18n";
 import { IconButton } from "@/components/atoms/IconButton";
 import { Icon } from "@/components/atoms/icons/Icon";
+import { Window } from "@/components/molecules/Window";
 
 export interface DiagramView { scale: number; x: number; y: number }
 
@@ -71,8 +71,6 @@ export function MermaidViewer({ svg, onClose }: { svg: string; onClose: () => vo
   const dialogRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
   const markup = useMemo(() => ({ __html: svg }), [svg]);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const [view, setView] = useState<DiagramView>({ scale: 1, x: 0, y: 0 });
@@ -83,15 +81,12 @@ export function MermaidViewer({ svg, onClose }: { svg: string; onClose: () => vo
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const gesture = useRef<{ view: DiagramView; points: Array<{ x: number; y: number }> } | null>(null);
 
-  const stageBox = () => stageRef.current?.getBoundingClientRect() ?? { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
   const fromCentre = (clientX: number, clientY: number) => {
-    const box = stageBox();
-    return { x: clientX - (box.left + box.width / 2), y: clientY - (box.top + box.height / 2) };
+    return { x: clientX - window.innerWidth / 2, y: clientY - window.innerHeight / 2 };
   };
   const fit = (measured = size) => {
     if (!measured) return;
-    const box = stageBox();
-    setView({ scale: fitScale(measured.width, measured.height, box.width, box.height), x: 0, y: 0 });
+    setView({ scale: fitScale(measured.width, measured.height, window.innerWidth, window.innerHeight), x: 0, y: 0 });
   };
   const zoomBy = (factor: number) => setView((current) => zoomAt(current, current.scale * factor, 0, 0));
 
@@ -110,35 +105,14 @@ export function MermaidViewer({ svg, onClose }: { svg: string; onClose: () => vo
     fit(measured);
   }, [svg]);
 
-  useEffect(() => {
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    dialogRef.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.isComposing) return;
-      if (event.key === "Escape") {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        closeRef.current();
-        return;
-      }
-      if (event.key === "+" || event.key === "=") { event.preventDefault(); zoomBy(STEP); return; }
-      if (event.key === "-") { event.preventDefault(); zoomBy(1 / STEP); return; }
-      if (event.key === "0") { event.preventDefault(); setView({ scale: 1, x: 0, y: 0 }); return; }
-      if (event.key !== "Tab") return;
-      const dialog = dialogRef.current;
-      const focusable = [...(dialog?.querySelectorAll<HTMLElement>("button:not([disabled])") ?? [])];
-      if (!dialog || focusable.length === 0) return;
-      const first = focusable[0]!, last = focusable[focusable.length - 1]!;
-      const active = document.activeElement;
-      if (event.shiftKey && (active === first || active === dialog || !dialog.contains(active))) { event.preventDefault(); last.focus(); }
-      else if (!event.shiftKey && (active === last || !dialog.contains(active))) { event.preventDefault(); first.focus(); }
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => {
-      window.removeEventListener("keydown", onKey, true);
-      if (opener?.isConnected) opener.focus();
-    };
-  }, []);
+  const onKeyDown = (event: ReactKeyboardEvent) => {
+    if (event.nativeEvent.isComposing) return;
+    if (event.key === "+" || event.key === "=") zoomBy(STEP);
+    else if (event.key === "-") zoomBy(1 / STEP);
+    else if (event.key === "0") setView({ scale: 1, x: 0, y: 0 });
+    else return;
+    event.preventDefault();
+  };
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -203,41 +177,33 @@ export function MermaidViewer({ svg, onClose }: { svg: string; onClose: () => vo
 
   const percent = new Intl.NumberFormat(activeLocale(), { style: "percent", maximumFractionDigits: 0 }).format(view.scale);
 
-  return createPortal(
-    <div
-      ref={dialogRef}
-      role="dialog"
-      aria-modal="true"
-      aria-label={t("mermaid.viewer")}
-      tabIndex={-1}
-      data-mermaid-viewer
-      className="fixed inset-0 z-[70] bg-app outline-none"
-      {...STOP}
-    >
-      <div
-        ref={stageRef}
-        data-moving={moving ? "" : undefined}
-        className="absolute inset-0 flex cursor-grab touch-none select-none items-center justify-center overflow-hidden data-[moving]:cursor-grabbing"
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerEnd}
-        onPointerCancel={onPointerEnd}
-      >
+  return (
+    <div className="contents" {...STOP}>
+      <Window ref={dialogRef} size="screen" aria-label={t("mermaid.viewer")} data-mermaid-viewer="" onClose={onClose} onKeyDown={onKeyDown}>
         <div
-          className="shrink-0"
-          style={{ width: size?.width, height: size?.height, opacity: size ? 1 : 0, transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}
+          ref={stageRef}
+          data-moving={moving ? "" : undefined}
+          className="absolute inset-0 flex cursor-grab touch-none select-none items-center justify-center overflow-hidden data-[moving]:cursor-grabbing"
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerEnd}
+          onPointerCancel={onPointerEnd}
         >
-          <div ref={contentRef} dir="ltr" className="[&_svg]:block" dangerouslySetInnerHTML={markup} />
+          <div
+            className="shrink-0"
+            style={{ width: size?.width, height: size?.height, opacity: size ? 1 : 0, transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}
+          >
+            <div ref={contentRef} dir="ltr" className="[&_svg]:block" dangerouslySetInnerHTML={markup} />
+          </div>
         </div>
-      </div>
-      <div data-viewer-controls="" className="absolute end-[calc(var(--safe-area-inset-right,env(safe-area-inset-right,0px))+12px)] mr-[calc(max(12px,var(--caption-room,0px))-12px)] top-[calc(var(--safe-area-inset-top,env(safe-area-inset-top,0px))+12px)] z-[1] flex items-center gap-2">
-        <div className={GROUP}>
+        <div data-viewer-controls="" className="absolute end-[calc(var(--safe-area-inset-right,env(safe-area-inset-right,0px))+12px)] mr-[calc(max(12px,var(--caption-room,0px))-12px)] top-[calc(var(--safe-area-inset-top,env(safe-area-inset-top,0px))+12px)] z-[1] flex items-center gap-2">
+          <div className={GROUP}>
           <IconButton onClick={() => zoomBy(1 / STEP)} disabled={view.scale <= MIN_SCALE} label={t("mermaid.zoomOut")}>
-            <Icon name="zoom-out" size={16} />
+              <Icon name="zoom-out" size={16} />
           </IconButton>
           <span className="min-w-10 text-center text-small tabular-nums text-ink-secondary" aria-live="polite">{percent}</span>
           <IconButton onClick={() => zoomBy(STEP)} disabled={view.scale >= MAX_SCALE} label={t("mermaid.zoomIn")}>
-            <Icon name="zoom-in" size={16} />
+              <Icon name="zoom-in" size={16} />
           </IconButton>
           <IconButton onClick={() => setView({ scale: 1, x: 0, y: 0 })} label={t("mermaid.reset")}>
             <RotateCcw size={15} strokeWidth={1.75} />
@@ -245,20 +211,20 @@ export function MermaidViewer({ svg, onClose }: { svg: string; onClose: () => vo
           <IconButton onClick={() => fit()} label={t("mermaid.fit")}>
             <Scan size={15} strokeWidth={1.75} />
           </IconButton>
-        </div>
-        <div className={GROUP}>
+          </div>
+          <div className={GROUP}>
           <IconButton onClick={() => void download()} disabled={!size} label={t("mermaid.downloadPng")}>
             <Download size={15} strokeWidth={1.75} />
           </IconButton>
           <IconButton onClick={onClose} label={t("mermaid.close")}>
-            <Icon name="close" size={16} />
+              <Icon name="close" size={16} />
           </IconButton>
+          </div>
         </div>
-      </div>
-      {saveFailed && (
-        <p role="alert" className="absolute inset-x-0 bottom-5 text-center text-[12px] leading-4 text-danger">{t("mermaid.downloadFailed")}</p>
-      )}
-    </div>,
-    document.body,
+        {saveFailed && (
+          <p role="alert" className="absolute inset-x-0 bottom-5 text-center text-[12px] leading-4 text-danger">{t("mermaid.downloadFailed")}</p>
+        )}
+      </Window>
+    </div>
   );
 }

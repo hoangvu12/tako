@@ -283,7 +283,6 @@
   "apps/web/src/components/organisms/connect-apps/ConnectAppsWindow.dom.test.ts": {"fake": 5},
   "apps/web/src/components/organisms/connect-apps/RemoteAccounts.dom.test.ts": {"fake": 1},
   "apps/web/src/components/organisms/connect-apps/TokenCard.dom.test.ts": {"fake": 2},
-  "apps/web/src/components/molecules/dialog-exit.dom.test.ts": {"fake": 2},
   "apps/web/src/components/dialog-presence.test.ts": {"source": 1},
   "apps/web/src/components/organisms/documents/FilesSection.dom.test.ts": {"fake": 2},
   "apps/web/src/components/organisms/documents/documents.dom.test.ts": {"fake": 4},

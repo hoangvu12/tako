@@ -54,7 +54,7 @@ it("is Create New Bot: a name, the colours, the six bodies, the 33 looks under s
   flushSync(() => button("Create").click());
   expect(fixture.dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "newBot", section: "GOATS", choices: { name: "Rex", color: "blue", look: "mug", body: "tall" } }));
   expect(dialog(), "it stays until the bot exists").not.toBeNull();
-  expect(button("Creating…").disabled).toBe(true);
+  expect(button("Creating…").getAttribute("aria-busy")).toBe("true");
   flushSync(() => fixture.dispatch.mock.calls[0]![0].onCreated({ id: "rex" }));
   expect(dialog(), "it closes once the bot is made").toBeNull();
 });

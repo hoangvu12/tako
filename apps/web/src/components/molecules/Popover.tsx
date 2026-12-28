@@ -2,7 +2,7 @@ import { useLayoutEffect, useState, type ComponentProps, type ReactNode, type Re
 import { Popover as PopoverRoot, PopoverContent } from "@ui-sdk/react/popover";
 import { useCloseWhenOff } from "@/components/atoms/off";
 import { cn } from "@/lib/cn";
-import { keepEscapeInside, POPUP_EDGE, POPUP_GAP, popupHome } from "./popup";
+import { keepEscapeInside, POPUP_EDGE, POPUP_GAP, useClosesOnBack, usePopupHome } from "./popup";
 
 type Kept = Pick<ComponentProps<typeof PopoverContent>, "id" | "className" | "style" | "onKeyDown" | "onMouseDown" | "onPointerMove" | "side" | "align" | "initialFocus" | "role">;
 
@@ -27,6 +27,8 @@ function OpenablePopover({ open, onClose, anchor, alsoInside, label, sheet, side
   const [isBuilt, setBuilt] = useState(false);
   useLayoutEffect(() => setBuilt(true), []);
   useCloseWhenOff(open, onClose);
+  useClosesOnBack(open, () => onClose(true));
+  const home = usePopupHome();
   const isInside = (target: EventTarget | null | undefined) => target instanceof Node && [anchor.current, alsoInside?.current].some((element) => element?.contains(target));
   return (
     <PopoverRoot
@@ -43,7 +45,7 @@ function OpenablePopover({ open, onClose, anchor, alsoInside, label, sheet, side
         render={role && <div role={role} />}
         ref={sheet}
         onKeyDown={(event) => { onKeyDown?.(event); keepEscapeInside(event); }}
-        container={popupHome()}
+        container={home}
         anchor={{ getBoundingClientRect: () => anchor.current?.getBoundingClientRect() ?? new DOMRect() }}
         aria-label={label}
         side={side}

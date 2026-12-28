@@ -1,5 +1,3 @@
-import { markDialogHandoff } from "@/components/molecules/dialog-exit";
-
 const OPEN_TEMPLATES = "tako:open-templates";
 let hosts = 0;
 let handoffAt = 0;
@@ -12,13 +10,11 @@ export function takeTemplatesHandoff(): boolean {
 
 export function markTemplatesHandoff(): void {
   handoffAt = Date.now();
-  markDialogHandoff();
 }
 
 let returnAt = 0;
 export function markConnectAppsReturn(): void {
   returnAt = Date.now();
-  markDialogHandoff();
 }
 
 export function takeConnectAppsReturn(): boolean {

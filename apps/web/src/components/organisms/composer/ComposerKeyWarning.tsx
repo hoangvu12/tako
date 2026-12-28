@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useState, type FormEvent } from "react";
-import { AnimatePresence } from "motion/react";
+import { WindowPresence } from "@/components/molecules/Window";
 import { Button } from "@/components/atoms/Button";
 import { TextField } from "@/components/atoms/TextField";
 import { t } from "@/lib/i18n";
@@ -11,7 +11,8 @@ import { vaultSecretName } from "../../../../../../packages/shared/vault-ref";
 import type { FollowUp } from "../../../../../../packages/shared/follow-up";
 import { CARD_ACTION, ChatErrorCard } from "@/components/organisms/chat/ChatErrorBanner";
 import { FormField } from "@/components/molecules/ListRows";
-import { fieldLabelCls, GrokDialog } from "@/components/molecules/GrokDialog";
+import { Dialog } from "@/components/molecules/Dialog";
+import { fieldLabelCls } from "@/components/molecules/GrokDialog";
 import type { KeyGate } from "./use-key-gate";
 
 function ComposerKeyWarning({ botName, cardLabel, onKeepOut, onSendAnyway, onDismiss }: {
@@ -68,14 +69,13 @@ function VaultKeyDialog({ botName, keyValue, name: suggested, asIsLabel, onStore
     }
   };
   return (
-    <GrokDialog
+    <Dialog
       data-panel-modal="vault-key"
       title={t("composer.vault.title")}
       description={t("composer.vault.body", { name: botName })}
-      width={420}
       onClose={onClose}
-      footer={<div className="flex w-full flex-wrap items-center justify-end gap-2">
-        <span role="alert" data-vault-key-error="" className="basis-full text-end text-small text-danger empty:hidden">{error}</span>
+      footer={<div className="flex w-full flex-wrap items-center justify-end gap-2 drawer:contents">
+        <span role="alert" data-vault-key-error="" className="basis-full text-end drawer:order-last drawer:basis-auto drawer:text-start text-small text-danger empty:hidden">{error}</span>
         <Button data-vault-key-as-is="" disabled={storing} onClick={onAsIs}>{asIsLabel}</Button>
         <Button look="primary" type="submit" form={formId} data-vault-key-store="" disabled={storing}>{t(storing ? "composer.vault.storing" : "composer.vault.store")}</Button>
       </div>}
@@ -91,7 +91,7 @@ function VaultKeyDialog({ botName, keyValue, name: suggested, asIsLabel, onStore
         </FormField>
         {nameWrong && <p id={ruleId} role="alert" className="m-0 px-2.5 text-small text-danger">{t("composer.vault.nameRule")}</p>}
       </form>
-    </GrokDialog>
+    </Dialog>
   );
 }
 
@@ -106,11 +106,11 @@ export function KeyGateWarning({ gate, onSend }: { gate: KeyGate; onSend: (follo
     {held && card && (
       <ComposerKeyWarning botName={botName} cardLabel={card} onKeepOut={() => gate.keepOut(held)} onSendAnyway={() => gate.sendAsIs(onSend, held.followUp)} onDismiss={gate.dismiss} />
     )}
-    <AnimatePresence>
+    <WindowPresence>
       {held && !held.cardId && (
         <VaultKeyDialog key="vault-key" botName={botName} keyValue={held.key} name={held.suggestedName} asIsLabel={t(held.pasted ? "composer.vault.pasteAsIs" : "composer.vault.sendAsIs")}
           onStore={(name) => gate.storeAndSend(held, name)} onAsIs={() => gate.goAsIs(held, onSend)} onClose={gate.dismiss} />
       )}
-    </AnimatePresence>
+    </WindowPresence>
   </>;
 }

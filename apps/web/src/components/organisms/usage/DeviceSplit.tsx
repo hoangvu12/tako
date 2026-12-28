@@ -4,6 +4,7 @@ import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
 import type { DeviceName, MissingDevices } from "../../../../../../packages/shared/device-link";
 import { rowCls } from "@/components/molecules/ListRows";
+import { useRelativeNow } from "@/components/organisms/sidebar/SidebarThreadRow";
 
 type Part = DeviceName & { amount: string };
 
@@ -14,6 +15,7 @@ export const rowsInSplit = (devices: readonly DeviceName[] | undefined, heard: M
 export const likelyRowsInSplit = (bots: readonly Bot[]) => withTotal(new Set(["", ...bots.flatMap(({ device }) => device?.id ?? [])]).size);
 
 export function DeviceSplit({ total, devices = [], heard }: { total: string; devices: readonly Part[] | undefined; heard: MissingDevices }) {
+  useRelativeNow();
   if (!rowsInSplit(devices, heard)) return null;
   const unheard = unheardDevices(heard);
   const [own, ...others] = devices.map((device) => {

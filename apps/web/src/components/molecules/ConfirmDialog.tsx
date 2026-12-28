@@ -1,19 +1,16 @@
-import { memo, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { createPortal } from "react-dom";
+import { memo, useEffect, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { AnimatePresence, useIsPresent, type HTMLMotionProps } from "motion/react";
+import { DialogDescription, DialogTitle } from "@ui-sdk/react/dialog";
 
-import { t } from "@/lib/i18n";
-import { dialogMotion, phoneDialogMotion } from "@/lib/motion-presets";
-import { phoneApp } from "@/lib/store-app";
-import { flushSystemControls, wakeSystemControls } from "@/lib/system-control";
-import { plainDialogText, systemDialogs } from "@/lib/system-dialog";
-import { closesOnBack } from "@/mobile/Sheet";
-import { mdDangerCls, mdPrimaryCls, mdSecondaryCls, rowHintCls } from "./GrokDialog";
-import { ScrimMotion, SheetMotion, useMotionReduced } from "./SheetMotion";
-import type { Bot } from "@/state/store";
+import { Button } from "@/components/atoms/Button";
 import { useOff } from "@/components/atoms/off";
-import { useOffReason } from "@/components/organisms/app-frame/OfflineDevice";
+import { useOffReason } from "./StaysOff";
+import { t } from "@/lib/i18n";
+import { plainDialogText, systemDialogs } from "@/lib/system-dialog";
+import type { Bot } from "@/state/store";
+import { Window, WindowPresence } from "./Window";
+import { DRAWER_ACTIONS } from "./drawer-look";
+import { cn } from "@/lib/cn";
 
 export type ConfirmTone = "danger" | "neutral";
 
@@ -29,8 +26,6 @@ export interface ConfirmDialogProps {
   alternative?: { label: string; onClick: () => void };
   pending?: boolean;
   offWithDeviceOf?: Pick<Bot, "device" | "deviceOffline">;
-  returnFocusRef?: RefObject<HTMLElement | null>;
-  layer?: string;
   art?: ReactNode;
   onClosed?: () => void;
 }
@@ -89,173 +84,35 @@ function NativeConfirmDialog(props: ConfirmDialogProps & { message: string }) {
   return null;
 }
 
-function WebConfirmDialog(props: ConfirmDialogProps) {
-  const [mounted, setMounted] = useState(props.open);
-  if (props.open && !mounted) setMounted(true);
-  if (!mounted && !props.open) return null;
-  return <ConfirmDialogInner {...props} />;
+function WebConfirmDialog({ open, onClosed, ...question }: ConfirmDialogProps) {
+  return <WindowPresence onExitComplete={onClosed}>{open && <Question key="question" {...question} />}</WindowPresence>;
 }
 
-function ConfirmDialogInner(props: ConfirmDialogProps) {
-  const { open, onCancel, returnFocusRef } = props;
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const opensOn = useRef<HTMLButtonElement>(null);
-  const { off } = useOffFor(props.offWithDeviceOf);
-  const opensOnCancel = (props.tone ?? "danger") === "danger";
-  const cancelAction = useRef(onCancel);
-  cancelAction.current = onCancel;
-  const pendingRef = useRef(props.pending);
-  pendingRef.current = props.pending;
-  useEffect(() => {
-    if (!open) return;
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        if (!pendingRef.current) cancelAction.current();
-        return;
-      }
-      if (event.key === "Tab") {
-        const controls = dialogRef.current?.querySelectorAll<HTMLElement>("button:not([disabled])");
-        if (!controls?.length) { event.preventDefault(); dialogRef.current?.focus(); return; }
-        const first = controls[0]!;
-        const last = controls[controls.length - 1]!;
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault();
-          last.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault();
-          first.focus();
-        }
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      const target = opener?.isConnected && opener !== document.body ? opener : returnFocusRef?.current;
-      target?.focus();
-    };
-  }, [open, returnFocusRef]);
-
-  useEffect(() => {
-    if (!open) return;
-    if (props.pending || off) dialogRef.current?.focus();
-    else opensOn.current?.focus();
-  }, [open, props.pending, off]);
-
-  const reduced = useMotionReduced();
-  const phone = phoneApp();
-  const motion = phone ? phoneDialogMotion(reduced) : dialogMotion(reduced);
-  const [opened, setOpened] = useState(open);
-  useEffect(() => { if (open) setOpened(true); }, [open]);
-  useEffect(() => (phone && open ? closesOnBack(() => { if (!pendingRef.current) cancelAction.current(); }) : undefined), [phone, open]);
-  if ((!open && !opened) || typeof document === "undefined" || !document.body) return null;
-  const portalRoot = phone ? (document.querySelector(".tako-mobile") ?? document.body) : document.body;
-  return createPortal(
-    <AnimatePresence onExitComplete={() => { setOpened(false); if (phone) void flushSystemControls(); else wakeSystemControls(); props.onClosed?.(); }}>
-      {open && (
-        <ConfirmLayer key="confirm" phone={phone} layer={props.layer} pending={props.pending} onCancel={onCancel} scrim={motion.scrim}>
-          <ConfirmDialogCard ref={dialogRef} confirmRef={opensOnCancel ? undefined : opensOn} cancelRef={opensOnCancel ? opensOn : undefined} enter={motion.sheet} {...props} />
-        </ConfirmLayer>
-      )}
-    </AnimatePresence>,
-    portalRoot,
-  );
-}
-
-const DESKTOP_LAYER = "z-[90]";
-
-function ConfirmLayer({ phone, layer, pending, onCancel, scrim, children }: { phone: boolean; layer?: string; pending?: boolean; onCancel: () => void; scrim: HTMLMotionProps<"div">; children: ReactNode }) {
-  const leaving = !useIsPresent();
-  useEffect(() => {
-    if (!phone) return;
-    wakeSystemControls();
-    return () => { void flushSystemControls(); };
-  }, [phone]);
-  useEffect(() => {
-    if (phone && leaving) wakeSystemControls();
-  }, [phone, leaving]);
-  return (
-    <div
-      data-phone-modal-layer={phone ? "" : undefined}
-      className={`fixed inset-0 ${layer ?? (phone ? "z-[85]" : DESKTOP_LAYER)} flex items-center justify-center p-6`}
-      inert={leaving || undefined}
-      data-leaving={leaving ? "" : undefined}
-      onMouseDown={(event) => !leaving && !pending && event.target === event.currentTarget && onCancel()}
-      onClick={(event) => phone && !leaving && !pending && event.target === event.currentTarget && onCancel()}
-    >
-      <ScrimMotion aria-hidden="true" data-raw-dialog="" className="ui-dialog-scrim pointer-events-none absolute inset-0" {...scrim} />
-      {children}
-    </div>
-  );
-}
-
-export function ConfirmDialogCard({
-  ref,
-  confirmRef,
-  cancelRef,
-  title,
-  body,
-  confirmLabel,
-  cancelLabel = t("common.cancel"),
-  tone = "danger",
-  onCancel,
-  onConfirm,
-  alternative,
-  pending = false,
-  enter,
-  art,
-  offWithDeviceOf,
-}: ConfirmDialogProps & {
-  ref?: React.Ref<HTMLDivElement>;
-  confirmRef?: React.Ref<HTMLButtonElement>;
-  cancelRef?: React.Ref<HTMLButtonElement>;
-  enter?: HTMLMotionProps<"div">;
-}) {
+function Question({ title, body, confirmLabel, cancelLabel = t("common.cancel"), tone = "danger", onCancel, onConfirm, alternative, pending = false, art, offWithDeviceOf }: Omit<ConfirmDialogProps, "open" | "onClosed">) {
   const { off, reason } = useOffFor(offWithDeviceOf);
+  const safest = useRef<HTMLButtonElement>(null);
+  const [tookAlternative, setTookAlternative] = useState(false);
+  const waits = pending || off;
   const danger = tone === "danger";
-  const played = enter ? { ...enter, "data-raw-dialog": "" } : {};
+  useEffect(() => { if (!waits) safest.current?.focus({ preventScroll: true }); }, [waits]);
   return (
-    <SheetMotion
-      {...played}
-      ref={ref}
-      role="alertdialog"
-      tabIndex={-1}
-      aria-modal="true"
-      aria-busy={pending}
-      aria-labelledby="confirm-dialog-title"
-      aria-describedby={body ? "confirm-dialog-body" : undefined}
-      data-tone={tone}
-      data-settings-look="simple"
-      className="relative flex w-full max-w-[360px] flex-col rounded-[14px] bg-app text-ink outline-none"
-    >
-      <div className="flex flex-col gap-1 px-6 pb-1 pt-5">
-        {art && <div aria-hidden="true" data-confirm-art="" className="mb-2 flex pt-1">{art}</div>}
-        <h2 id="confirm-dialog-title" className="m-0 min-w-0 text-[15px] font-medium leading-[22px] tracking-[-0.006em] text-ink">
-          {title}
-        </h2>
-        {body && (
-          <div id="confirm-dialog-body" className={`${rowHintCls} text-pretty`}>
-            {body}
-          </div>
-        )}
-        {reason && <p role="status" className={`m-0 ${rowHintCls}`}>{reason}</p>}
+    <Window size="question" role="alertdialog" dismissible={!pending} onClose={onCancel} initialFocus={() => (waits ? null : safest.current)} aria-busy={pending} data-tone={tone} data-settings-look="simple">
+      <div className="flex min-h-0 flex-col gap-1 overflow-y-auto px-6 pb-1 pt-5 drawer:px-5 drawer:pb-0 drawer:pt-5.25">
+        {art && <div aria-hidden="true" data-confirm-art="" className="mb-2 flex pt-1 drawer:mb-2.5 drawer:pt-0 drawer:[&>svg]:size-7">{art}</div>}
+        <DialogTitle className="m-0 min-w-0 text-lead font-medium text-ink drawer:text-[20px] drawer:font-semibold drawer:leading-[26px]">{title}</DialogTitle>
+        {body && <DialogDescription render={<div />} className="text-label text-ink-secondary text-pretty drawer:mt-1.5 drawer:text-lead">{body}</DialogDescription>}
+        {reason && <p role="status" className="m-0 text-label text-ink-secondary drawer:text-lead">{reason}</p>}
       </div>
-      <div className="flex flex-wrap justify-end gap-2 px-6 pb-5 pt-3">
-        <button ref={cancelRef} type="button" onClick={onCancel} disabled={pending} className={`${mdSecondaryCls} flex-1`}>
-          {cancelLabel}
-        </button>
-        {alternative && <button type="button" data-confirm-alternative onClick={alternative.onClick} disabled={pending || off}
-          className={`${mdSecondaryCls} flex-1`}>{alternative.label}</button>}
-        <button ref={confirmRef} type="button" onClick={onConfirm} disabled={pending || off} className={`${danger ? mdDangerCls : mdPrimaryCls} flex-1`}>
-          {confirmLabel}
-        </button>
+      <div className={cn("flex shrink-0 flex-wrap justify-end gap-2 px-6 pb-5 pt-3", DRAWER_ACTIONS, "drawer:flex-nowrap drawer:pt-6")}>
+        <Button ref={danger ? safest : undefined} disabled={pending} onClick={onCancel} className="flex-1">{cancelLabel}</Button>
+        {alternative && <Button data-confirm-alternative="" disabled={waits} busy={pending && tookAlternative} onClick={() => { setTookAlternative(true); alternative.onClick(); }} className="flex-1">{alternative.label}</Button>}
+        <Button ref={danger ? undefined : safest} look={danger ? "danger" : "primary"} disabled={waits} busy={pending && !tookAlternative} onClick={() => { setTookAlternative(false); onConfirm(); }} className="flex-1">{confirmLabel}</Button>
       </div>
-    </SheetMotion>
+    </Window>
   );
 }
 
-export type ConfirmRequest = Pick<ConfirmDialogProps, "title" | "body" | "confirmLabel" | "cancelLabel" | "tone" | "art" | "layer">;
+export type ConfirmRequest = Pick<ConfirmDialogProps, "title" | "body" | "confirmLabel" | "cancelLabel" | "tone" | "art">;
 
 export function askConfirm(request: ConfirmRequest): Promise<boolean> {
   const dialogs = systemDialogs();

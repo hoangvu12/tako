@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { ChevronDown, ChevronRight } from "@/icons";
 import { botBytes, filesKey, formatSize, isSized, type BotFiles, type BotFilesChat, type BotFilesRefusal } from "@/lib/bot-files";
@@ -199,7 +199,6 @@ function BotFilesPage() {
   const [open, setOpen] = useState<string | null>(null);
   const [asked, setAsked] = useState<{ target: Target; open: boolean } | null>(null);
   const [freed, setFreed] = useState("");
-  const openedRow = useRef<HTMLButtonElement>(null);
   const reveal = revealBridge();
   const several = state.bots.some((bot) => bot.device);
   const asking = isAsking(report);
@@ -262,7 +261,7 @@ function BotFilesPage() {
               const Chevron = expanded ? ChevronDown : ChevronRight;
               return (
                 <li key={filesKey(one)} data-storage-bot={one.botId}>
-                  <Pressable look="row" ref={expanded ? openedRow : undefined} aria-expanded={expanded} onClick={() => setOpen(expanded ? null : filesKey(one))} className={cn(rowCls, "grid grid-cols-[minmax(0,11rem)_minmax(0,1fr)_auto] gap-3 text-label max-sm:grid-cols-[minmax(0,1fr)_auto]")}>
+                  <Pressable look="row" aria-expanded={expanded} onClick={() => setOpen(expanded ? null : filesKey(one))} className={cn(rowCls, "grid grid-cols-[minmax(0,11rem)_minmax(0,1fr)_auto] gap-3 text-label max-sm:grid-cols-[minmax(0,1fr)_auto]")}>
                     <span className="flex min-w-0 items-center gap-[var(--row-gap,8px)] text-ink">
                       {bot ? <BotAvatar bot={bot} state="idle" size={24} animated={false} /> : <span aria-hidden="true" className="size-6 shrink-0 rounded-full bg-ink/[0.08]" />}
                       <span className="min-w-0">
@@ -302,7 +301,6 @@ function BotFilesPage() {
           title={t("storage.confirm.title", { size: askedSize })}
           body={<WhatGoes target={asked.target} />}
           confirmLabel={t("storage.confirm.delete", { size: askedSize })}
-          returnFocusRef={openedRow}
           onCancel={() => setAsked({ target: asked.target, open: false })}
           onConfirm={() => { setAsked({ target: asked.target, open: false }); void clean(asked.target); }}
         />

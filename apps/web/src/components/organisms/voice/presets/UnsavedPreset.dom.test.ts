@@ -10,6 +10,7 @@ import { setLocale } from "@/lib/i18n";
 import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { StoreProvider, useStore, type Action } from "@/state/store";
 import { SettingsModal } from "@/components/organisms/settings/SettingsModal";
+import { pressBesideWindow, pressEscape } from "@/testing/window-input";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
@@ -190,14 +191,14 @@ describe("a built-in preset that was changed", () => {
 
   it("keeps Settings open on the page when they click outside it", async () => {
     await changeOnThisComputer();
-    await act(async () => { find(".settings-backdrop")!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); });
+    await act(async () => { pressBesideWindow(); });
     await settle();
     expect(heldOnThePage()).toEqual(HELD);
   });
 
   it("keeps Settings open on the page when they press Escape", async () => {
     await changeOnThisComputer();
-    await act(async () => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); });
+    await act(async () => { pressEscape(); });
     await settle();
     expect(heldOnThePage()).toEqual(HELD);
   });

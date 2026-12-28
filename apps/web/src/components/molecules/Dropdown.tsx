@@ -1,12 +1,13 @@
 import { Fragment, useRef, type ReactNode } from "react";
 import { Select, SelectContent, SelectEmpty, SelectInput, SelectItem, SelectList, SelectTrigger } from "@ui-sdk/react/select";
 import { Icon } from "@/components/atoms/icons/Icon";
+import { FIELD_IN_A_DRAWER } from "@/components/atoms/field-look";
 import { useOpenWhileOn } from "@/components/atoms/off";
 import { Spinner } from "@/components/atoms/Spinner";
 import { cn } from "@/lib/cn";
 import { triggerSystemControl, useSystemControl } from "@/lib/system-control";
 import { systemMenu } from "@/lib/system-menu";
-import { keepEscapeInside, POPUP_EDGE, popupHome } from "./popup";
+import { keepEscapeInside, POPUP_EDGE, useClosesOnBack, usePopupHome } from "./popup";
 import { LIST, popupRow } from "./popup-look";
 
 export interface DropdownOption<V extends string = string> {
@@ -27,7 +28,7 @@ const LOOKS = {
 } as const;
 const TOUCH_LOOKS: Record<keyof typeof LOOKS, string> = {
   pill: "touch:h-9 max-sm:text-lead touch:before:absolute touch:before:inset-x-0 touch:before:-inset-y-1 touch:before:content-['']",
-  field: "touch:h-11 max-sm:text-base",
+  field: `touch:h-11 max-sm:text-base drawer:rounded-[12px] ${FIELD_IN_A_DRAWER}`,
   bare: "",
 };
 const FILLED = "relative bg-fill hover:bg-fill-hover aria-expanded:bg-fill-hover not-forced-colors:outline-none disabled:opacity-50";
@@ -107,6 +108,8 @@ interface DropdownProps<V extends string> {
 
 export function Dropdown<V extends string>({ label, value, options, onValueChange, placeholder, look = "pill", disabled, reportsSamePick, unlistedLabel, waitingFor, search, title, className, listClassName, ...rest }: DropdownProps<V>) {
   const [open, setOpen] = useOpenWhileOn();
+  useClosesOnBack(open, () => setOpen(false));
+  const home = usePopupHome();
   const trigger = useRef<HTMLButtonElement>(null);
   const chosen = options.find((option) => option.value === value);
   const plain = !search && canPhoneDrawIt(options);
@@ -174,7 +177,7 @@ export function Dropdown<V extends string>({ label, value, options, onValueChang
         <span className={cn("min-w-0 flex-1 truncate text-start", !chosen && !unlistedLabel && !waitingFor && placeholder && "text-ink-secondary")}>{waitingFor ?? chosen?.label ?? unlistedLabel ?? placeholder ?? value}</span>
         {waitingFor !== undefined ? <span className="flex text-ink-secondary"><Spinner size="note" /></span> : <Icon name="chevron-down" size={drawnByPhone ? 16 : 10} className="shrink-0 text-ink-secondary transition-[rotate] duration-150 ease-out group-aria-expanded:rotate-180 motion-reduce:transition-none" />}
       </SelectTrigger>
-      <SelectContent container={popupHome(trigger.current)} align="end" sideOffset={4} collisionPadding={POPUP_EDGE} data-dropdown-list="" onKeyDown={keepEscapeInside}
+      <SelectContent container={home} align="end" sideOffset={4} collisionPadding={POPUP_EDGE} data-dropdown-list="" onKeyDown={keepEscapeInside}
         className={cn("tako-popup flex w-max min-w-[max(200px,var(--anchor-width))] max-w-[min(320px,calc(100vw-16px))] flex-col max-h-[min(360px,var(--available-height))]", listClassName)}>
         {search && <SearchField {...search} />}
         {search && <SelectEmpty className="not-empty:px-3 not-empty:pb-6 not-empty:pt-4 text-center text-label text-ink">{search.empty}</SelectEmpty>}

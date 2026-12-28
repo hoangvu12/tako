@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
-import { AnimatePresence } from "motion/react";
+import { WindowPresence } from "@/components/molecules/Window";
 import { TabList, TabPanel, Tabs } from "@/components/atoms/Tabs";
 import { Spinner } from "@/components/atoms/Spinner";
 import { PasswordField } from "@/components/atoms/PasswordField";
@@ -24,7 +24,9 @@ import { SavedSecretDialog } from "./SavedSecretsSettings";
 import type { SavedSecretSummary } from "../../../../../../packages/shared/saved-secrets";
 import { ItemRow, LabelAction, NavRow, NoteRow, OpenRow, rowCls, SwitchRow } from "@/components/molecules/ListRows";
 import { Card, SettingsGroup, SettingsRows, SIMPLE_CARD } from "@/components/molecules/SettingsPrimitives";
-import { DialogPane, fieldLabelCls, GrokDialog } from "@/components/molecules/GrokDialog";
+import { Dialog } from "@/components/molecules/Dialog";
+import { fieldLabelCls } from "@/components/molecules/GrokDialog";
+import { DRAWER_STUCK_ACTIONS } from "@/components/molecules/drawer-look";
 import { SearchField } from "@/components/molecules/SearchField";
 import { SteadyLabel } from "@/components/atoms/SteadyLabel";
 import { Dropdown } from "@/components/molecules/Dropdown";
@@ -254,35 +256,33 @@ export function LoginsSettings() {
         </>}</TabPanel>
         </Tabs>
       </section>
-      <AnimatePresence>{openSecret && <SavedSecretDialog key="saved-secret" secret={openSecret} hint={secretHint(openSecret)} removals={secretRemovals} onClose={() => setOpenSecret(null)} />}</AnimatePresence>
-      <AnimatePresence>{adding && <AddLoginDialog bots={bots} onClose={() => setAdding(false)} />}</AnimatePresence>
-      <AnimatePresence>{editingLogin && (
-        <DialogPane.Provider value={false}>
-          <GrokDialog data-panel-modal="login" title={editingLogin.site} description={t("logins.private")} onClose={() => setEditing(null)}>
-            <LoginForm username={false} replacing compact submitLabel={t("settings.logins.saveChange")} autoFocus
-              onCancel={() => setEditing(null)}
-              remove={(
+      <WindowPresence>{openSecret && <SavedSecretDialog key="saved-secret" secret={openSecret} hint={secretHint(openSecret)} removals={secretRemovals} onClose={() => setOpenSecret(null)} />}</WindowPresence>
+      <WindowPresence>{adding && <AddLoginDialog bots={bots} onClose={() => setAdding(false)} />}</WindowPresence>
+      <WindowPresence>{editingLogin && (
+        <Dialog data-panel-modal="login" title={editingLogin.site} description={t("logins.private")} onClose={() => setEditing(null)}>
+          <LoginForm username={false} replacing compact submitLabel={t("settings.logins.saveChange")} autoFocus
+            onCancel={() => setEditing(null)}
+            remove={(
                 <Button look={deleting === editingLogin.id ? "danger" : "secondary"} busy={loginRemovals.busy(editingLogin.id)}
-                  onClick={() => void removeLogin(editingLogin.id)}
-                  aria-label={deleting === editingLogin.id ? t("settings.logins.deleteConfirm") : t("settings.logins.deleteFor", { site: editingLogin.site })}>
-                  {deleting === editingLogin.id ? t("settings.logins.deleteConfirm") : t("settings.logins.delete")}
+                onClick={() => void removeLogin(editingLogin.id)}
+                aria-label={deleting === editingLogin.id ? t("settings.logins.deleteConfirm") : t("settings.logins.deleteFor", { site: editingLogin.site })}>
+                {deleting === editingLogin.id ? t("settings.logins.deleteConfirm") : t("settings.logins.delete")}
                 </Button>
-              )}
-              onSubmit={async (fields) => {
-                await change(editingLogin.id, { password: fields.password, totp: fields.totp, removeTotp, bots: editBots, ...(editExact === editingLogin.exactHost ? {} : { exactHost: editExact }) });
-                setEditing(null);
-              }}>
-              {editingLogin.hasTotp && <div className="-mx-2.5"><SwitchRow title={t("settings.logins.removeTotp")} checked={removeTotp} onChange={() => setRemoveTotp(!removeTotp)} /></div>}
-              <ExactHostChoice checked={editExact} onChange={setEditExact}
-                label={t("settings.logins.exactHostFor", { hosts: editingLogin.hosts.join(", "), site: editingLogin.site })} />
-              <LoginBotPicker key={editingLogin.id} value={editBots} onChange={setEditBots} bots={bots} />
-              {loginRemovals.failed(editingLogin.id) && <p role="alert" className="m-0 px-2.5 text-[12px] leading-4 text-danger">{loginRemovals.failed(editingLogin.id)}</p>}
-            </LoginForm>
-          </GrokDialog>
-        </DialogPane.Provider>
-      )}</AnimatePresence>
+            )}
+            onSubmit={async (fields) => {
+              await change(editingLogin.id, { password: fields.password, totp: fields.totp, removeTotp, bots: editBots, ...(editExact === editingLogin.exactHost ? {} : { exactHost: editExact }) });
+              setEditing(null);
+            }}>
+            {editingLogin.hasTotp && <div className="-mx-2.5 drawer:mx-0"><SwitchRow title={t("settings.logins.removeTotp")} checked={removeTotp} onChange={() => setRemoveTotp(!removeTotp)} /></div>}
+            <ExactHostChoice checked={editExact} onChange={setEditExact}
+              label={t("settings.logins.exactHostFor", { hosts: editingLogin.hosts.join(", "), site: editingLogin.site })} />
+            <LoginBotPicker key={editingLogin.id} value={editBots} onChange={setEditBots} bots={bots} />
+            {loginRemovals.failed(editingLogin.id) && <p role="alert" className="m-0 px-2.5 text-[12px] leading-4 text-danger drawer:px-4 drawer:text-[14px] drawer:leading-5">{loginRemovals.failed(editingLogin.id)}</p>}
+          </LoginForm>
+        </Dialog>
+      )}</WindowPresence>
       <OnePasswordConnection status={onePassword} disabled={!loginList.value} bots={bots} botNames={botNames} openNonce={connectNonce} />
-      <AnimatePresence>{copyOpen && (
+      <WindowPresence>{copyOpen && (
         <VaultCopyDialog
           places={copyPlaces ?? []}
           logins={saved}
@@ -290,7 +290,7 @@ export function LoginsSettings() {
           onePassword={onePassword.connected}
           onClose={() => setCopyOpen(false)}
         />
-      )}</AnimatePresence>
+      )}</WindowPresence>
     </>
   );
 }
@@ -368,48 +368,46 @@ function VaultCopyDialog({
   };
 
   return (
-    <DialogPane.Provider value={false}>
-      <GrokDialog data-panel-modal="vault-copy" title={t("settings.vault.copyTitle")} description={t("settings.vault.copyHint")} onClose={onClose}>
-        <div className="flex flex-col gap-4" data-vault-copy-dialog="">
-          <div className="flex flex-col gap-1.5">
-            <span className={fieldLabelCls}>{t("settings.vault.copyWhere")}</span>
-            <Dropdown look="field" label={t("settings.vault.copyWhere")} value={dest} options={places.map(({ key, label }) => ({ value: key, label }))} onValueChange={setDest} disabled={busy || !!done} data-vault-copy-dest="" />
+    <Dialog data-panel-modal="vault-copy" title={t("settings.vault.copyTitle")} description={t("settings.vault.copyHint")} onClose={onClose}>
+      <div className="flex flex-col gap-4" data-vault-copy-dialog="">
+        <div className="flex flex-col gap-1.5">
+          <span className={fieldLabelCls}>{t("settings.vault.copyWhere")}</span>
+          <Dropdown look="field" label={t("settings.vault.copyWhere")} value={dest} options={places.map(({ key, label }) => ({ value: key, label }))} onValueChange={setDest} disabled={busy || !!done} data-vault-copy-dest="" />
+        </div>
+        <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0" disabled={busy || !!done} data-vault-copy-items="">
+          <legend className={cn(fieldLabelCls, "mb-1")}>{t("settings.vault.copyItems")}</legend>
+          <div className={cn("flex flex-col gap-1.5 touch:gap-0", logins.length + secrets.length > 7 && "max-h-56 overflow-y-auto")}>
+            {logins.map((login) => (
+              <ChoiceLabel key={login.id} className="px-2.5" box={<Checkbox disabled={busy || !!done} checked={pickedLogins.has(login.id)} onCheckedChange={(isPicked) => setPickedLogins(toggle(pickedLogins, login.id, isPicked))} />}>
+                <span className="min-w-0 truncate" dir="ltr">{login.site}</span>
+                <span className="min-w-0 truncate text-ink-secondary" dir="auto">{login.username || t("settings.logins.noUsername")}</span>
+              </ChoiceLabel>
+            ))}
+            {secrets.map((secret) => (
+              <ChoiceLabel key={secret.id} className="px-2.5" box={<Checkbox disabled={busy || !!done} checked={pickedSecrets.has(secret.id)} onCheckedChange={(isPicked) => setPickedSecrets(toggle(pickedSecrets, secret.id, isPicked))} />}>
+                <span className="min-w-0 truncate">{secret.label}</span>
+              </ChoiceLabel>
+            ))}
+            {onePassword && (
+              <ChoiceLabel className="px-2.5" box={<Checkbox disabled={busy || !!done} checked={pickedOnePassword} onCheckedChange={setPickedOnePassword} />}>
+                <span>{t("settings.vault.copyOnePassword")}</span>
+              </ChoiceLabel>
+            )}
           </div>
-          <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0" disabled={busy || !!done} data-vault-copy-items="">
-            <legend className={cn(fieldLabelCls, "mb-1")}>{t("settings.vault.copyItems")}</legend>
-            <div className={cn("flex flex-col gap-1.5 touch:gap-0", logins.length + secrets.length > 7 && "max-h-56 overflow-y-auto")}>
-              {logins.map((login) => (
-                <ChoiceLabel key={login.id} className="px-2.5" box={<Checkbox disabled={busy || !!done} checked={pickedLogins.has(login.id)} onCheckedChange={(isPicked) => setPickedLogins(toggle(pickedLogins, login.id, isPicked))} />}>
-                  <span className="min-w-0 truncate" dir="ltr">{login.site}</span>
-                  <span className="min-w-0 truncate text-ink-secondary" dir="auto">{login.username || t("settings.logins.noUsername")}</span>
-                </ChoiceLabel>
-              ))}
-              {secrets.map((secret) => (
-                <ChoiceLabel key={secret.id} className="px-2.5" box={<Checkbox disabled={busy || !!done} checked={pickedSecrets.has(secret.id)} onCheckedChange={(isPicked) => setPickedSecrets(toggle(pickedSecrets, secret.id, isPicked))} />}>
-                  <span className="min-w-0 truncate">{secret.label}</span>
-                </ChoiceLabel>
-              ))}
-              {onePassword && (
-                <ChoiceLabel className="px-2.5" box={<Checkbox disabled={busy || !!done} checked={pickedOnePassword} onCheckedChange={setPickedOnePassword} />}>
-                  <span>{t("settings.vault.copyOnePassword")}</span>
-                </ChoiceLabel>
-              )}
-            </div>
-          </fieldset>
-          {botsThere.length > 0 && <div className="px-2.5"><LoginBotPicker value={forBots} onChange={setForBots} bots={botsThere} disabled={busy || !!done} /></div>}
-          {error && <p role="alert" className="m-0 px-2.5 text-[12px] leading-4 text-danger">{error}</p>}
-          {done && <p role="status" className="m-0 px-2.5 text-[12px] leading-4 text-ink-secondary" data-vault-copy-done="">{done}</p>}
-          <div className="flex justify-end gap-2">
-            <Button onClick={onClose}>{done ? t("common.done") : t("common.cancel")}</Button>
-            {!done && (
+        </fieldset>
+        {botsThere.length > 0 && <div data-settings-card="" className="px-2.5 drawer:overflow-hidden drawer:rounded-[16px] drawer:px-0"><LoginBotPicker value={forBots} onChange={setForBots} bots={botsThere} disabled={busy || !!done} /></div>}
+        {error && <p role="alert" className="m-0 px-2.5 text-[12px] leading-4 text-danger drawer:px-4 drawer:text-[14px] drawer:leading-5">{error}</p>}
+        {done && <p role="status" className="m-0 px-2.5 text-[12px] leading-4 text-ink-secondary" data-vault-copy-done="">{done}</p>}
+        <div className={cn("flex justify-end gap-2", DRAWER_STUCK_ACTIONS)}>
+            <Button className={cn(!done && "drawer:hidden")} onClick={onClose}>{done ? t("common.done") : t("common.cancel")}</Button>
+          {!done && (
               <Button look="primary" busy={busy} busyLabel={t("settings.vault.copying")} disabled={!picked} data-vault-copy-run="" onClick={() => void run()}>
                 {error ? t("common.tryAgain") : t("settings.vault.copyAction")}
               </Button>
-            )}
-          </div>
+          )}
         </div>
-      </GrokDialog>
-    </DialogPane.Provider>
+      </div>
+    </Dialog>
   );
 }
 
@@ -490,22 +488,20 @@ function OnePasswordConnection({ status, disabled, bots, botNames, openNonce }: 
     event.preventDefault();
     if (token.trim()) void run("connect", () => connect(token));
   };
-  const tokenDialog = <AnimatePresence>{connecting && (
-    <DialogPane.Provider value={false}>
-      <GrokDialog data-panel-modal="onepassword" title={t("settings.logins.onePassword.title")} description={t("settings.w6c.logins.onePasswordGuide")} onClose={() => setConnecting(false)}>
-        <form className="flex flex-col gap-3" onSubmit={submit}>
+  const tokenDialog = <WindowPresence>{connecting && (
+    <Dialog data-panel-modal="onepassword" title={t("settings.logins.onePassword.title")} description={t("settings.w6c.logins.onePasswordGuide")} onClose={() => setConnecting(false)}>
+      <form className="flex flex-col gap-3 drawer:gap-4" onSubmit={submit}>
           <PasswordField name="onePasswordToken" showLabel={t("automations.address.revealSecret")} autoComplete="off" spellCheck={false} maxLength={8192} value={token} data-autofocus
             onValueChange={setToken} disabled={disabled || busy !== null}
             aria-label={t("settings.logins.onePassword.token")} placeholder={t("settings.logins.onePassword.token")} />
-          {error && <p role="alert" className="m-0 px-2.5 text-[12px] leading-4 text-danger">{error}</p>}
-          <div className="flex justify-end gap-2">
-            <Button onClick={() => setConnecting(false)}>{t("common.cancel")}</Button>
+        {error && <p role="alert" className="m-0 px-2.5 text-[12px] leading-4 text-danger drawer:px-4 drawer:text-[14px] drawer:leading-5">{error}</p>}
+        <div className={cn("flex justify-end gap-2", DRAWER_STUCK_ACTIONS)}>
+            <Button className="drawer:hidden" onClick={() => setConnecting(false)}>{t("common.cancel")}</Button>
             <Button look="primary" busy={busy === "connect"} type="submit" disabled={disabled || busy !== null || !token.trim()}>{t("settings.logins.onePassword.connect")}</Button>
-          </div>
-        </form>
-      </GrokDialog>
-    </DialogPane.Provider>
-  )}</AnimatePresence>;
+        </div>
+      </form>
+    </Dialog>
+  )}</WindowPresence>;
   if (!status.connected) return tokenDialog;
   return (
     <SettingsGroup label={t("settings.logins.onePassword.title")} block="onepassword">

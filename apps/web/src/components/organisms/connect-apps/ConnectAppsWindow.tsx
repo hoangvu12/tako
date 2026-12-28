@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type AnimationEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 
 import { useStore, type Action } from "@/state/store";
 import { closeExternalPage } from "@/lib/app-links";
@@ -12,10 +12,9 @@ import { useMediaQuery } from "@/lib/use-media-query";
 import type { TokenAppId } from "../../../../../../packages/shared/app-tokens";
 import { REPLACED_BY_EMAIL } from "../../../../../../packages/shared/connected-apps";
 import { Button } from "@/components/atoms/Button";
-import { AnimatePresence } from "motion/react";
-
 import { SignInTogetherWindow } from "@/components/organisms/message-cards/ConnectorCardWindow";
-import { useDialogExit } from "@/components/molecules/dialog-exit";
+import { PopupsHere } from "@/components/molecules/PopupsHere";
+import { NARROW_WINDOW, Window, WindowPresence } from "@/components/molecules/Window";
 import { EmailCard } from "./EmailCard";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { McpServersPanel } from "./McpServersPanel";
@@ -37,7 +36,6 @@ import { say } from "@/components/molecules/Toasts";
 import { WindowedRows } from "@/components/molecules/WindowedRows";
 import "./connect-apps.css";
 
-const NARROW = "(max-width: 639.98px)";
 const WINDOWED_ROWS_MIN = 40;
 const TOAST = "connect-apps";
 const isServersPage = (page: ConnectAppsPage) => page.kind === "detail" && (page.id === MCP_SERVERS_ID || page.id === CUSTOM_MCP);
@@ -51,18 +49,15 @@ function listTitle(page: AppListPage, device?: string): string {
 
 interface FrozenRowOrder { key: string; mine: string[]; rest: string[]; unknown: ReadonlySet<string> }
 
-function useEscapeWhenFocusIsLost(onEscape: () => void) {
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
-      const at = document.activeElement;
-      if (at && at !== document.body && at !== document.documentElement) return;
-      event.preventDefault();
-      onEscape();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onEscape]);
+const TAB_STOPS = "button:enabled, a[href], input:enabled, textarea:enabled, [tabindex]";
+
+function keepTabInside(event: ReactKeyboardEvent<HTMLElement>) {
+  if (event.key !== "Tab" || event.defaultPrevented) return;
+  const stops = [...event.currentTarget.querySelectorAll<HTMLElement>(TAB_STOPS)].filter((stop) => stop.tabIndex >= 0 && stop.checkVisibility());
+  const [edge, other] = event.shiftKey ? [stops[0], stops.at(-1)] : [stops.at(-1), stops[0]];
+  if (document.activeElement !== edge && !(event.shiftKey && document.activeElement === event.currentTarget)) return;
+  event.preventDefault();
+  other?.focus();
 }
 
 export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates }: {
@@ -75,7 +70,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
   const otherDevice = useOtherDevice()?.name;
   const eachDeviceOwn = useHome() === null;
   const device = eachDeviceOwn ? otherDevice : undefined;
-  const compact = useMediaQuery(NARROW) || phoneApp();
+  const compact = useMediaQuery(NARROW_WINDOW) || phoneApp();
   const { page, trail, view, nav, go, back } = useConnectAppsNav(requested, nonce, compact);
   const openServers = () => go({ kind: "detail", id: MCP_SERVERS_ID });
   const open = (id: string) => go({ kind: "detail", id });
@@ -85,11 +80,12 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
   const [scrolled, setScrolled] = useState(false);
   const dialog = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
-  const scrim = useDialogExit<HTMLDivElement>(".ca-dialog");
   const layout = useRef<FrozenRowOrder | null>(null);
   const scrollOf = useRef(new WeakMap<ConnectAppsPage, number>());
   const [returning] = useState(takeConnectAppsReturn);
   const [slidesOnArrival, setSlidesOnArrival] = useState(returning);
+  const [handsOver, setHandsOver] = useState(false);
+  const toTemplates = () => { setHandsOver(true); onTemplates(); };
 
   const listPage: AppListPage = page.kind !== "detail" ? page : trail.findLast((past): past is AppListPage => past.kind !== "detail") ?? HOME;
   const trimmed = query.trim();
@@ -106,12 +102,6 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
     if (dialog.current && !dialog.current.contains(document.activeElement)) dialog.current.focus({ preventScroll: true });
   }, [page]);
   useEffect(() => { scroller.current?.scrollTo({ top: 0 }); }, [trimmed]);
-  useEffect(() => {
-    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    dialog.current?.focus();
-    return () => previous?.focus();
-  }, []);
-
   const known = useRef(new Map<string, Connection>());
   const justAdded = useRef<{ text: string; company: string } | null>(null);
   useEffect(() => {
@@ -217,24 +207,6 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
     setQuery("");
     searchField()?.focus();
   };
-  useEscapeWhenFocusIsLost(onEscape);
-  const onDialogKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (event.defaultPrevented) return;
-    if (event.key === "Escape") {
-      event.preventDefault();
-      onEscape();
-      return;
-    }
-    if (event.key !== "Tab" || !dialog.current) return;
-    const focusable = [...dialog.current.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input:not([disabled], [tabindex="-1"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
-      .filter((element) => element.getClientRects().length > 0);
-    if (!focusable.length) return;
-    const first = focusable[0]!;
-    const last = focusable[focusable.length - 1]!;
-    const at = document.activeElement;
-    if (event.shiftKey && (at === first || at === dialog.current)) { event.preventDefault(); last.focus(); }
-    else if (!event.shiftKey && at === last) { event.preventDefault(); first.focus(); }
-  };
 
   const unreadCard = unread && (
     <Group tight={page.kind !== "detail"}>
@@ -278,7 +250,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
             {categories.map(({ category, count }) => <LinkRow key={category} label={t(CATEGORY_LABEL[category])} value={total === null ? undefined : formatCount(count)} onOpen={() => pick({ kind: "category", category })} />)}
           </Group>
         )}
-        {home && compact && <Group tight><LinkRow label={t("connectApps.templates")} onOpen={onTemplates} data-bot-templates-link="" /></Group>}
+        {home && compact && <Group tight><LinkRow label={t("connectApps.templates")} onOpen={toTemplates} data-bot-templates-link="" /></Group>}
       </>
     );
   };
@@ -309,55 +281,58 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
   };
 
   const sub = page.kind === "detail" || trail.length > 0;
-  return (
-    <div
-      ref={scrim}
-      className="ca-scrim"
-      data-connect-apps=""
-      data-native-bar={nativeBar ? "" : undefined}
-      data-handoff={returning ? "" : undefined}
-      onMouseDown={(event) => event.target === event.currentTarget && onClose()}
-    >
-      <div ref={dialog} data-tour="apps-panel" role="dialog" aria-modal="true" aria-label={t("connectApps.title")} tabIndex={-1} className="ca-dialog"
-        data-compact={compact ? "" : undefined} data-wipe-in={slidesOnArrival ? "pop" : undefined} onKeyDown={onDialogKey}
-        onAnimationEnd={(event) => { if ((event.target as Element).parentElement?.parentElement === event.currentTarget) setSlidesOnArrival(false); }}>
-        <AnimatePresence>{connections.choosing && <SignInTogetherWindow key="choose" {...connections.choosing} />}</AnimatePresence>
-        <div className="ca-layout">
-          {nativeBar && (
-            <div aria-hidden className={cn("mobile-edge mobile-sheet-edge pointer-events-none absolute inset-x-0 top-0 z-50 h-[calc(var(--m-safe-top)+10px)] transition-opacity duration-150", scrolled ? "opacity-100" : "opacity-0")} />
+  const content = (<>
+    <WindowPresence>{connections.choosing && <SignInTogetherWindow key="choose" {...connections.choosing} />}</WindowPresence>
+    <div className="ca-layout">
+      {nativeBar && (
+        <div aria-hidden className={cn("mobile-edge mobile-sheet-edge pointer-events-none absolute inset-x-0 top-0 z-50 h-[calc(var(--m-safe-top)+10px)] transition-opacity duration-150", scrolled ? "opacity-100" : "opacity-0")} />
+      )}
+      <button type="button" data-tour="apps-close" className="ca-close" aria-label={t("connectApps.close")} onClick={onClose}>
+        <Icon name="close" size={16} />
+      </button>
+      {!compact && (
+        <AppsRail at={searching ? null : listPage} connectedCount={unread || !ready || unchecked.length ? null : mine.length} total={total} categories={total === null ? null : categories} onPick={pick} onTemplates={toTemplates} />
+      )}
+      <div className="ca-panel">
+        <header className="ca-title">
+          {sub && (
+            <button type="button" className="ca-back" aria-label={t("connectApps.back")} onClick={phone ? handleBack : back}>
+              <Icon name="chevron-left" size={16} />
+            </button>
           )}
-          <button type="button" data-tour="apps-close" className="ca-close" aria-label={t("connectApps.close")} onClick={onClose}>
-            <Icon name="close" size={16} />
-          </button>
-          {!compact && (
-            <AppsRail at={searching ? null : listPage} connectedCount={unread || !ready || unchecked.length ? null : mine.length} total={total} categories={total === null ? null : categories} onPick={pick} onTemplates={onTemplates} />
-          )}
-          <div className="ca-panel">
-            <header className="ca-title">
-              {sub && (
-                <button type="button" className="ca-back" aria-label={t("connectApps.back")} onClick={phone ? handleBack : back}>
-                  <Icon name="chevron-left" size={16} />
-                </button>
-              )}
-              <h2>{title}</h2>
-            </header>
-            <div key={pageKey} className="ca-pane" data-nav={nav ?? undefined} onKeyDown={onListKey}>
+          <h2>{title}</h2>
+        </header>
+        <div key={pageKey} className="ca-pane" data-nav={nav ?? undefined} onKeyDown={onListKey}>
               {page.kind !== "detail" && <AppSearch query={query} total={total} onQuery={setQuery} onKeyDown={onSearchKey} />}
-              <div className="ca-body">
-                <div ref={scroller} className="ca-scroll" onScroll={(event) => {
-                  scrollOf.current.set(page, event.currentTarget.scrollTop);
-                  setScrolled(event.currentTarget.scrollTop > 0);
-                }}>
-                  <div className="ca-content">{!ready && !isServersPage(page) ? <p className="ca-loading" aria-busy="true">{t("connectors.loadingCatalog")}</p>
-                    : page.kind === "detail" ? detailPage() : searching ? results() : lists()}</div>
-                </div>
-                <ScrollThumb scroller={scroller} watch={pageKey} className="ca-scrollbar" />
-              </div>
+          <div className="ca-body">
+            <div ref={scroller} className="ca-scroll" onScroll={(event) => {
+              scrollOf.current.set(page, event.currentTarget.scrollTop);
+              setScrolled(event.currentTarget.scrollTop > 0);
+            }}>
+              <div className="ca-content">{!ready && !isServersPage(page) ? <p className="ca-loading" aria-busy="true">{t("connectors.loadingCatalog")}</p>
+                : page.kind === "detail" ? detailPage() : searching ? results() : lists()}</div>
             </div>
+            <ScrollThumb scroller={scroller} watch={pageKey} className="ca-scrollbar" />
           </div>
         </div>
       </div>
     </div>
+  </>);
+  const frame = {
+    ref: dialog,
+    "aria-label": t("connectApps.title"),
+    "data-connect-apps": "",
+    "data-tour": "apps-panel",
+    "data-compact": compact ? "" : undefined,
+    "data-wipe-in": slidesOnArrival ? "pop" : undefined,
+    onAnimationEnd: (event: AnimationEvent<HTMLDivElement>) => { if ((event.target as Element).parentElement?.parentElement === event.currentTarget) setSlidesOnArrival(false); },
+    className: "ca-dialog",
+  };
+  if (phone) return <div role="dialog" aria-modal="true" tabIndex={-1} onKeyDown={keepTabInside} {...frame}><PopupsHere>{content}</PopupsHere></div>;
+  return (
+    <Window size="page" initialFocus={() => dialog.current} onClose={onClose} onEscape={onEscape} entrance={!returning} exit={!handsOver} {...frame}>
+      {content}
+    </Window>
   );
 }
 

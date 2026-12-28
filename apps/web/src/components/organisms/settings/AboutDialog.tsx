@@ -1,6 +1,5 @@
-import { useRef, useState } from "react";
-import { AnimatePresence } from "motion/react";
-import { createPortal } from "react-dom";
+import { useState } from "react";
+import { WindowPresence } from "@/components/molecules/Window";
 
 import {
   LICENSE_URL,
@@ -14,14 +13,12 @@ import { productName } from "@/lib/brand";
 import { t } from "@/lib/i18n";
 import { useOtherServerName } from "@/lib/other-server";
 import { copyText } from "@/lib/copy-text";
-import { Pressable } from "@/components/atoms/Pressable";
-import { useDialogKeys } from "@/components/molecules/GrokDialog";
+import { Dialog } from "@/components/molecules/Dialog";
 import { Button } from "@/components/atoms/Button";
-import { SettingRow, SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
+import { Pressable } from "@/components/atoms/Pressable";
+import { SettingRow, SettingsGroup, SettingsLook, SettingsRows } from "@/components/molecules/SettingsPrimitives";
 import "@/styles/settings.css";
-import { Icon } from "@/components/atoms/icons/Icon";
 import { ChevronRight } from "@/icons";
-import { ScrimMotion, SheetMotion, useDialogMotion } from "@/components/molecules/SheetMotion";
 
 export function aboutVersionLines({ app, bundle, platform, server }: {
   app?: { version: string } | null;
@@ -35,65 +32,39 @@ export function aboutVersionLines({ app, bundle, platform, server }: {
 }
 
 export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  return <AnimatePresence>{open && <AboutSheet key="about" onClose={onClose} />}</AnimatePresence>;
+  return <WindowPresence>{open && <AboutSheet key="about" onClose={onClose} />}</WindowPresence>;
 }
 
 function AboutSheet({ onClose }: { onClose: () => void }) {
-  const sheet = useRef<HTMLDivElement>(null);
-  const close = useDialogKeys(sheet, onClose);
-  const played = useDialogMotion();
   const server = useOtherServerName(true);
   const [copied, setCopied] = useState(false);
   const lines = aboutVersionLines({ app: window.takoDesktop?.app, bundle: appVersion(), platform: platformLabel(window.takoDesktop?.platform), server });
   const [version, connected] = lines;
   const copy = () => void copyText([productName(), ...lines].join("\n")).then((result) => setCopied(result === "copied"));
 
-  return createPortal(
-    <div {...played.layer} data-settings-sheet data-settings-look="simple" className="settings-scrim">
-      <ScrimMotion {...played.scrim} aria-hidden="true" className="settings-backdrop" onMouseDown={() => close.current()} />
-      <SheetMotion
-        {...played.sheet}
-        ref={sheet}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="about-dialog-title"
-        tabIndex={-1}
-        className="settings-dialog"
-        style={{ width: "min(420px, 100vw - 32px)" }}
-      >
-        <section className="settings-panel min-h-0">
-          <button type="button" aria-label={t("common.close")} onClick={() => close.current()} className="settings-close">
-            <Icon name="close" size={14} />
-          </button>
-          <div className="settings-pane-header">
-            <h2 id="about-dialog-title" className="settings-pane-title">{productName()}</h2>
-          </div>
-          <div className="settings-scroll">
-            <div className="settings-pane" style={{ paddingBottom: 20 }}>
-              <SettingsGroup footnote={t("about.license")}>
-                <SettingsRows>
-                  <SettingRow title={version ?? ""} icon={<img src="/app-icon.svg" alt="" width={24} height={24} className="size-6" />}>
-                    <Button size="row" data-autofocus onClick={copy}>{copied ? t("about.copied") : t("about.copyVersion")}</Button>
-                  </SettingRow>
-                  {connected && <SettingRow title={connected}>{null}</SettingRow>}
-                </SettingsRows>
-              </SettingsGroup>
-              <SettingsGroup>
-                <SettingsRows>
-                  <AboutLink href={RELEASES_URL} label={t("about.releases")} />
-                  <AboutLink href={LICENSE_URL} label={t("about.licenseLink")} />
-                  <a href={THIRD_PARTY_NOTICES_URL} target="_blank" rel="license noopener noreferrer" className={aboutRowCls}>
-                    <span>{t("about.notices")}</span>
-                    <ChevronRight size={12} aria-hidden="true" className="text-ink-secondary" />
-                  </a>
-                </SettingsRows>
-              </SettingsGroup>
-            </div>
-          </div>
-        </section>
-      </SheetMotion>
-    </div>,
-    document.body,
+  return (
+    <Dialog data-about="" title={productName()} onClose={onClose}>
+      <SettingsLook>
+        <SettingsGroup footnote={t("about.license")}>
+          <SettingsRows>
+            <SettingRow title={version ?? ""} icon={<img src="/app-icon.svg" alt="" width={24} height={24} className="size-6" />}>
+              <Button size="row" data-autofocus onClick={copy}>{copied ? t("about.copied") : t("about.copyVersion")}</Button>
+            </SettingRow>
+            {connected && <SettingRow title={connected}>{null}</SettingRow>}
+          </SettingsRows>
+        </SettingsGroup>
+        <SettingsGroup>
+          <SettingsRows>
+            <AboutLink href={RELEASES_URL} label={t("about.releases")} />
+            <AboutLink href={LICENSE_URL} label={t("about.licenseLink")} />
+            <a href={THIRD_PARTY_NOTICES_URL} target="_blank" rel="license noopener noreferrer" className={aboutRowCls}>
+              <span>{t("about.notices")}</span>
+              <ChevronRight size={12} aria-hidden="true" className="text-ink-secondary" />
+            </a>
+          </SettingsRows>
+        </SettingsGroup>
+      </SettingsLook>
+    </Dialog>
   );
 }
 

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AnimatePresence } from "motion/react";
+import { WindowPresence } from "@/components/molecules/Window";
 import { useStore } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { useModelCompanies } from "@/state/server-data/model-companies";
@@ -30,9 +30,9 @@ export function OwnServerPage() {
             value={providerStatus(anthropic).text} onClick={() => setConnecting(true)} />
         )}
       </Card>
-      <AnimatePresence>{connecting && anthropic && answer && (
+      <WindowPresence>{connecting && anthropic && answer && (
         <ConnectProviderDialog key="connect-provider-dialog" provider={anthropic} place={answer.place} onClose={() => setConnecting(false)} />
-      )}</AnimatePresence>
+      )}</WindowPresence>
     </>
   );
 }

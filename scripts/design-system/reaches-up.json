@@ -4,10 +4,8 @@
     "apps/web/src/components/atoms/icons/provider-mark-fade.ts",
     "apps/web/src/components/molecules/ConfirmDialog.tsx",
     "apps/web/src/components/molecules/DaySeparator.tsx",
-    "apps/web/src/components/molecules/GrokDialog.tsx",
     "apps/web/src/components/molecules/ListRows.tsx",
     "apps/web/src/components/molecules/NotRefreshed.tsx",
-    "apps/web/src/components/molecules/RichTable.tsx",
     "apps/web/src/components/molecules/SettingsPrimitives.tsx",
     "apps/web/src/components/molecules/Stacks.tsx",
     "apps/web/src/components/molecules/UntilListed.tsx"

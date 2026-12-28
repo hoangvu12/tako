@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
 import type { InstanceInfo } from "@/state/store";
+import { pressBesideWindow, pressEscape } from "@/testing/window-input";
 
 const f = vi.hoisted(() => ({
   instances: [] as InstanceInfo[], dispatch: vi.fn(),
@@ -29,7 +30,7 @@ vi.mock("@/components/organisms/engines/ModelDirectory", async () => {
   const { createElement: h } = await import("react");
   return { ModelDirectory: () => h("div", { "data-model-directory-stub": "" }) };
 });
-const { ConnectAi, ConnectAiDialog, DIALOG_LEAVE_MS } = await import("./ConnectAi");
+const { ConnectAi, ConnectAiDialog } = await import("./ConnectAi");
 const { useWelcomeAi } = await import("./welcome-ai");
 const { useStore } = await import("@/state/store");
 
@@ -256,13 +257,9 @@ describe("connecting an AI on the first screen", () => {
     expect(dialog.querySelector("[data-model-directory-stub]")).not.toBeNull();
     await act(async () => { dialog.querySelector<HTMLButtonElement>("[data-connect-ai-back]")!.click(); });
     expect(dialog.querySelector("h2")?.textContent).toBe("Connect an AI");
-    await act(async () => { dialog.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
-    expect(dialog.classList.contains("animate-pop-out")).toBe(true);
-    expect(dialog.parentElement!.hasAttribute("data-leaving")).toBe(true);
-    expect(onClose).not.toHaveBeenCalled();
-    await act(async () => { await new Promise((done) => setTimeout(done, DIALOG_LEAVE_MS + 10)); });
+    await act(async () => { pressBesideWindow(); });
+    expect(onClose, "a click outside stays").not.toHaveBeenCalled();
+    await act(async () => { pressEscape(); });
     expect(onClose).toHaveBeenCalledOnce();
-    await act(async () => { dialog.parentElement!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); });
-    expect(onClose, "a click outside stays").toHaveBeenCalledOnce();
   });
 });

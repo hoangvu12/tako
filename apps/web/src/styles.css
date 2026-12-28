@@ -2,6 +2,7 @@
 @import "tailwindcss";
 @import "./styles/tokens.css";
 @import "./styles/popups.css";
+@import "./styles/windows.css";
 
 /* the composer's live height (apps/web/src/lib/composer-dock.ts): set on each element that reads it, never inherited, so a change
    restyles those elements alone instead of the whole transcript under the scroller */
@@ -25,6 +26,7 @@
     @slot;
   }
 }
+@custom-variant drawer (&:where([data-presentation="sheet"], [data-presentation="sheet"] *));
 /* Use these instead of Tailwind's `group-has-*`: that selector ends in `*`, and Chrome (159) then restyles the whole page
    whenever a row or the focus changes. */
 @custom-variant group-focus-seen (:where(.group):has(:focus-visible) &);
@@ -624,34 +626,8 @@ body {
   :root:is([data-skin="daylight"], [data-skin="grok"]) .ui-button:enabled:is(:hover, :active):where(:not(html[data-mobile-app] *)) {
     background: color-mix(in srgb, var(--color-ink) 13%, transparent);
   }
-  /* A dialog for the first-run surfaces: the menu tone on a hairline of ink, lifted only in Daylight. */
-  .ui-modal {
-    border: 0.5px solid transparent;
-    border-radius: 14px;
-    background: var(--color-menu);
-  }
-  .ui-modal-divider {
-    height: 0.5px;
-    background: color-mix(in srgb, var(--color-ink) 10%, transparent);
-  }
-  :root:is([data-skin="daylight"], [data-skin="grok"]) .ui-modal {
-    border-color: transparent;
-    box-shadow: 0 20px 32px -5px rgb(28 28 28 / 0.1), 0 8px 12px -6px rgb(28 28 28 / 0.1);
-  }
-  :root:is([data-skin="daylight"], [data-skin="grok"]) .ui-modal-divider {
-    background: color-mix(in srgb, var(--color-ink) 12%, transparent);
-  }
   @container style(--code-color-scheme: dark) {
     body { --color-scrim: rgb(0 0 0 / 0.7); }
-  }
-  .ui-scrim {
-    background: var(--color-scrim);
-    animation: fade-in 200ms ease-out both;
-  }
-  /* A lighter dim, for a dialog about the app behind it, which should still show through as it changes. */
-  .ui-scrim-light { background: rgb(0 0 0 / 0.2); }
-  @container style(--code-color-scheme: dark) {
-    .ui-scrim-light { background: rgb(0 0 0 / 0.4); }
   }
   @media (prefers-reduced-motion: reduce) {
     .ui-button,
@@ -659,11 +635,6 @@ body {
   }
 }
 
-/* Liquid glass: the surface for centred pop-ups (Settings, Apps, Triggers).
-   Every value is derived from the active skin's own tokens, so each of the
-   ten skins gets a glass of its own colour and no skin block changes. The
-   app behind stays visible, blurred, through a light scrim. Unlayered so a
-   leftover `bg-panel` on the same element cannot win. */
 .glass-surface {
   background: color-mix(in srgb, var(--color-menu) 62%, transparent);
   -webkit-backdrop-filter: blur(28px) saturate(170%);
@@ -673,122 +644,30 @@ body {
     0 16px 40px -16px color-mix(in srgb, black 35%, transparent),
     0 2px 8px color-mix(in srgb, black 10%, transparent);
 }
-/* Where a glass pop-up sits: inside the window less a safe area. The top
-   inset clears the macOS traffic lights and the Windows caption buttons
-   (--glass-popup-top, set from lib/glass-popup.ts); 24px elsewhere. The pane
-   is min(1040px, 100% - 48px) wide and min(760px, 100% - top - 24px) tall:
-   the padding takes the insets off, so 100% here is what is left. */
-.glass-popup-frame {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--glass-popup-top, 24px) 24px 24px;
-}
-.glass-popup {
-  width: min(1040px, 100%);
-  height: min(760px, 100%);
-  min-height: 0;
-}
-/* On a phone Settings is a sheet: it fills the width, rises from the bottom and rounds only its top corners. */
-@media (max-width: 767.98px) {
-  .glass-popup-frame[data-settings-sheet] {
-    align-items: flex-end;
-    padding: 44px 0 0;
-  }
-  .glass-popup-frame[data-settings-sheet] > .glass-popup {
-    width: 100%;
-    height: 100%;
-    border-radius: 24px 24px 0 0;
-  }
-}
-/* Cards and rails sitting on the glass: a second, thinner pane. */
-.glass-card {
-  background: color-mix(in srgb, var(--color-card) 60%, transparent);
-  border: 1px solid transparent;
-}
-/* Existing pages dropped onto glass (every Settings page) keep their markup;
-   their solid cards turn into the same thinner pane. */
-.glass-surface .bg-card {
-  background-color: color-mix(in srgb, var(--color-card) 60%, transparent);
-}
-.glass-rail {
-  background: color-mix(in srgb, var(--color-app) 22%, transparent);
-}
-/* Behind a glass pop-up: dim without adding a second, full-window blur pass.
-   The pop-up surface provides the glass blur over the content it covers. */
-.glass-scrim {
-  background: color-mix(in srgb, black 28%, transparent);
-}
 @media (prefers-reduced-transparency: reduce) {
   .glass-surface {
     background: var(--color-menu);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
-  .glass-card,
-  .glass-surface .bg-card { background: var(--color-card); }
-  .glass-rail { background: var(--color-app); }
-  .glass-scrim {
-    background: color-mix(in srgb, black 50%, transparent);
-  }
 }
 @media (forced-colors: active) {
-  .glass-surface,
-  .glass-card {
+  .glass-surface {
     background: Canvas;
     border-color: CanvasText;
   }
 }
 
-/* Settings: cards and fields edge in one faint ink line. In Midnight and Daylight the sheet is opaque, in the page
-   colour, with no shadow; every other skin keeps its glass. */
 [data-settings-look] {
   --settings-edge: color-mix(in srgb, var(--color-ink) 8%, transparent);
 }
 :root:is([data-skin="midnight"], [data-skin="grok-dark"]) [data-settings-look] {
   --settings-edge: color-mix(in srgb, var(--color-ink) 6%, transparent);
 }
-:root:is([data-skin="midnight"], [data-skin="daylight"], [data-skin="grok"], [data-skin="grok-dark"]) [data-settings-look] .glass-surface {
-  background: var(--color-app);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  border: 1px solid transparent;
-  box-shadow: none;
-}
-:root[data-skin="grok-dark"] [data-settings-look] .glass-surface {
-  border-color: transparent;
-}
-:root:is([data-skin="midnight"], [data-skin="daylight"], [data-skin="grok"], [data-skin="grok-dark"]) [data-settings-look] .glass-rail {
-  background: transparent;
-  border-right: 0.5px solid transparent;
-}
-:root:is([data-skin="midnight"], [data-skin="daylight"], [data-skin="grok"], [data-skin="grok-dark"]) [data-settings-look] .glass-surface .bg-card {
-  background-color: var(--color-menu);
-}
 :root:is([data-skin="midnight"], [data-skin="daylight"], [data-skin="grok"], [data-skin="grok-dark"]) [data-settings-look] .bg-inset {
   background-color: transparent;
   border-color: transparent;
 }
-:root:is([data-skin="midnight"], [data-skin="grok-dark"]) [data-settings-look] > .glass-scrim {
-  background: rgb(0 0 0 / 0.7);
-}
-:root:is([data-skin="daylight"], [data-skin="grok"]) [data-settings-look] > .glass-scrim {
-  background: rgb(0 0 0 / 0.5);
-}
-@media (min-width: 768px) {
-  .glass-popup-frame[data-settings-sheet][data-settings-look="simple"] {
-    padding: 48px 16px;
-  }
-  .glass-popup-frame[data-settings-sheet][data-settings-look="simple"] > .glass-popup {
-    width: min(900px, 100%);
-    height: min(700px, 100%);
-    border-radius: 12px;
-  }
-}
-
 /* Glass bars (GlassScrollFrame): the sidebar's head and foot and the chat
    header float over their scroller, which runs on underneath them. The glass
    is a layer behind the bar's own controls: the tint of the surface the bar
@@ -1808,16 +1687,6 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
     border: 3px solid var(--color-ink);
     box-shadow: 6px 6px 0 var(--color-ink);
   }
-  .glass-card {
-    background: var(--color-card);
-    border: 2px solid var(--color-ink);
-  }
-  .glass-surface .bg-card {
-    background-color: var(--color-card);
-  }
-  .glass-rail {
-    background: var(--color-panel);
-  }
   :is([role="progressbar"], [role="meter"]).overflow-hidden {
     height: 0.75rem;
     border: 2px solid var(--color-ink);
@@ -1941,8 +1810,8 @@ button:disabled.bg-danger {
    may overlap a header from a portal later in the DOM (Blink resolves
    regions in DOM order, so a later no-drag cuts into an earlier drag). The
    property inherits, so a select's or input's wrapper is cut out too: its
-   chevron or icon overlay would otherwise drag over the field. A modal's
-   full-window backdrop is cut out with its dialog, so a press on it over a
+   chevron or icon overlay would otherwise drag over the field. A window's
+   backdrop is cut out with it, so a press on it over a
    header still closes the dialog instead of moving the window. The
    full-screen live desktop covers the headers beneath it the same way. A
    full-window screen's WindowDragStrip comes first in it, so every control
@@ -1952,7 +1821,7 @@ button:disabled.bg-danger {
 [data-window-drag-strip] ~ :is(button, a[href], input, select, textarea, label, summary, [role="button"], [role="link"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"], [role="combobox"], [role="slider"], [role="separator"], [contenteditable]:not([contenteditable="false"]), [tabindex]:not([tabindex="-1"])),
 [data-window-drag-strip] ~ * :is(button, a[href], input, select, textarea, label, summary, [role="button"], [role="link"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"], [role="combobox"], [role="slider"], [role="separator"], [contenteditable]:not([contenteditable="false"]), [tabindex]:not([tabindex="-1"])),
 :is(.tako-popup, [role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"]),
-.fixed:has(> :is([role="dialog"], [role="alertdialog"], [aria-modal="true"])),
+.ui-window-scrim,
 [data-live-desktop][data-expanded] {
   -webkit-app-region: no-drag;
 }

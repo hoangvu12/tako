@@ -8,7 +8,7 @@ import type { VoiceSettings } from "../../../../../packages/shared/voice-service
 import { setLocale } from "@/lib/i18n";
 import { StoreProvider, useStore, type Action } from "@/state/store";
 import { PlatformContext, webPlatform, type BackGestureEvent, type MobilePlatform } from "../platform";
-import { closeTopSheet } from "../Sheet";
+import { closeTopLayer } from "../back-layers";
 import { SettingsSheet } from "./SettingsSheet";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -73,7 +73,7 @@ afterEach(async () => { act(() => root.unmount()); await settle(); vi.unstubAllG
 
 describe("a changed built-in preset in the phone's Settings", () => {
   it("stays on the page on the phone's back button, and tells the person to save or discard first", async () => {
-    await act(async () => { closeTopSheet(); });
+    await act(async () => { closeTopLayer(); });
     await settle();
     expect(held()).toEqual(HELD);
     expect(closed).toBe(0);
@@ -90,7 +90,7 @@ describe("a changed built-in preset in the phone's Settings", () => {
 
   it("goes back again once the change is discarded", async () => {
     await press(find("[data-voice-draft-discard]"));
-    await act(async () => { closeTopSheet(); });
+    await act(async () => { closeTopLayer(); });
     await settle();
     expect(find('[data-voice-preset="computer"]')).not.toBeNull();
     expect(find("[data-voice-unsaved]")).toBeNull();

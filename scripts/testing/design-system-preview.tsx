@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
+import { AnimatePresence } from "motion/react";
 import { Badge } from "../../apps/web/src/components/atoms/Badge";
 import { BareField, BareTextArea } from "../../apps/web/src/components/atoms/BareField";
 import { Button, ButtonLink, ButtonMark, MenuArrow, type ButtonLook } from "../../apps/web/src/components/atoms/Button";
@@ -24,8 +25,11 @@ import { TabList, TabPanel, Tabs } from "../../apps/web/src/components/atoms/Tab
 import { TextArea } from "../../apps/web/src/components/atoms/TextArea";
 import { TextButton, TextLink } from "../../apps/web/src/components/atoms/TextButton";
 import { TextField } from "../../apps/web/src/components/atoms/TextField";
+import { ConfirmDialog } from "../../apps/web/src/components/molecules/ConfirmDialog";
+import { Dialog } from "../../apps/web/src/components/molecules/Dialog";
 import { RichTable } from "../../apps/web/src/components/molecules/RichTable";
 import { Dropdown, type DropdownOption } from "../../apps/web/src/components/molecules/Dropdown";
+import { FormDialog } from "../../apps/web/src/components/molecules/ListRows";
 import { FoldingList, FoldingRow } from "../../apps/web/src/components/molecules/FoldingList";
 import { Menu, MenuContextTrigger, menuGroups, MenuTrigger } from "../../apps/web/src/components/molecules/Menu";
 import { Popover } from "../../apps/web/src/components/molecules/Popover";
@@ -499,6 +503,36 @@ function Popups() {
   );
 }
 
+function Windows() {
+  const [shown, setShown] = useState<"form" | "list" | "question" | null>(null);
+  const [name, setName] = useState("Office");
+  const [day, setDay] = useState("Monday");
+  const close = () => setShown(null);
+  return (
+    <Group title="Windows">
+      <Line name="Open one">
+        <Button onClick={() => setShown("form")}>A form</Button>
+        <Button onClick={() => setShown("list")}>A list</Button>
+        <Button onClick={() => setShown("question")}>A question</Button>
+      </Line>
+      <AnimatePresence>
+        {shown === "form" && (
+          <FormDialog key="form" title="Edit place" description="Bots in this place share its files." onSave={close} onClose={close}>
+            <TextField autoFocus aria-label="Name" value={name} onValueChange={setName} />
+            <Dropdown look="field" label="Quiet day" value={day} options={DAYS} onValueChange={setDay} />
+          </FormDialog>
+        )}
+        {shown === "list" && (
+          <Dialog key="list" size="list" title="Archived chats" onClose={close}>
+            {["Refund for order 1042", "Opening hours in July", "New price list"].map((chat) => <div key={chat} className="flex h-11 items-center justify-between px-2.5 text-label">{chat}<Button size="row">Bring back</Button></div>)}
+          </Dialog>
+        )}
+      </AnimatePresence>
+      <ConfirmDialog open={shown === "question"} title="Delete Office?" body="Its 3 bots stop, and their files are gone for good." confirmLabel="Delete Office" onCancel={close} onConfirm={close} />
+    </Group>
+  );
+}
+
 const TEXT = [
   ["text-heading", "Heading", "22"], ["text-title", "Title", "17"], ["text-lead", "Lead", "15"], ["text-body", "Body", "14"],
   ["text-label", "Label", "13"], ["text-small", "Small", "12"], ["text-note", "Note", "11"],
@@ -536,6 +570,7 @@ function Page() {
           <div className="flex min-w-0 flex-col gap-12"><Choices /><Strips /><Fields /><Amounts /></div>
         </div>
         <Popups />
+        <Windows />
         <Tokens />
       </div>
     </main>

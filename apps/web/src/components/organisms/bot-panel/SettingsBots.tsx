@@ -14,7 +14,6 @@ import { rowCls, RowText, SheetInSettings, useSubPage, type SubPage } from "@/co
 import { MESSENGER_LABELS } from "../../../../../../packages/shared/messengers";
 import { ModelPicker } from "@/components/organisms/model-picker/ModelPicker";
 import { SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
-import { DialogPane } from "@/components/molecules/GrokDialog";
 import { LoadFailedRow } from "@/components/molecules/LoadFailedRow";
 
 export function targetPages(target: SettingsBotTarget, bot: Bot): SubPage[] {
@@ -90,11 +89,9 @@ function BotPage({ bot, page, onDone }: { bot: Bot; page: SheetPage; onDone: () 
   const derived = useBotSettingsDerived(bot);
   return (
     <SheetInSettings.Provider value={1}>
-      <DialogPane.Provider value>
-        <div data-bot-page={page} className="contents">
-          <PanelModal page={page} bot={bot} derived={derived} onClose={onDone} />
-        </div>
-      </DialogPane.Provider>
+      <div data-bot-page={page} className="contents">
+        <PanelModal page={page} bot={bot} derived={derived} onClose={onDone} />
+      </div>
     </SheetInSettings.Provider>
   );
 }

@@ -95,7 +95,7 @@ html[data-scheme="dark"] .tako-mobile [data-app-face] {
 .tako-mobile .mobile-panel-sheet [data-dropdown],
 .tako-mobile [data-phone-bot-page] [data-dropdown],
 .tako-mobile [data-panel-row="voice"] [data-voice-open],
-.tako-mobile [data-settings-look="simple"] [data-dropdown] {
+.tako-mobile [data-settings-look="simple"]:not([data-presentation="sheet"]) [data-dropdown] {
   height: auto;
   min-height: 28px;
   margin: 0;

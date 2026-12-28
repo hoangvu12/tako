@@ -201,7 +201,7 @@ describe("a key typed into the composer", () => {
     });
 
     it.each([
-      ["closing the question", () => { flushSync(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }))); }, `deploy with ${VAULT_KEY}`],
+      ["closing the question", () => { flushSync(() => { document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); }); }, `deploy with ${VAULT_KEY}`],
       ["changing the words", () => { fill("never mind"); }, "never mind"],
     ])("%s while the Vault is saving sends nothing and leaves the words", async (_kind, meanwhile, left) => {
       mount([]);

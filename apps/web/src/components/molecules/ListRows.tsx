@@ -13,14 +13,15 @@ import type { MobileChrome } from "@/mobile/platform";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { Button } from "@/components/atoms/Button";
 import { IconButton } from "@/components/atoms/IconButton";
+import { Dialog } from "./Dialog";
 import { Pressable } from "@/components/atoms/Pressable";
 import { RadioRow } from "@/components/atoms/Radio";
-import { DialogPane, fieldLabelCls, GrokDialog } from "./GrokDialog";
+import { fieldLabelCls } from "./GrokDialog";
 import { Switch } from "@/components/atoms/Switch";
 import { TextButton } from "@/components/atoms/TextButton";
 import { Dropdown, type DropdownOption } from "./Dropdown";
 import { EmptyNote, type TakoPictureProps } from "./TakoPicture";
-import { useOffReason } from "@/components/organisms/app-frame/OfflineDevice";
+import { useOffReason } from "./StaysOff";
 import { useSpot } from "@/components/organisms/settings/settings-spot";
 
 export const rowCls = "list-row flex min-h-[var(--row-min,30px)] items-center gap-x-[var(--row-gap,8px)] gap-y-2 rounded-[var(--row-radius,8px)] px-[var(--row-x,8px)] py-[var(--row-y,6px)]";
@@ -577,7 +578,7 @@ function WebOwnSheetPane({ title, footer, children, ...rest }: { title: string; 
 
 type NativeForm = Omit<SystemFormOptions, "title" | "description" | "saveLabel" | "cancelLabel"> & { onSaved?: (values: Record<string, string>) => void };
 
-export function FormDialog({ title, description, saveLabel = t("common.save"), busyLabel, cancelLabel, canSave = true, busy = false, error, width = 400, onSave, onClose, nativeForm, children, ...rest }: {
+export function FormDialog({ title, description, saveLabel = t("common.save"), busyLabel, cancelLabel, canSave = true, busy = false, error, onSave, onClose, nativeForm, children, ...rest }: {
   title: ReactNode;
   description?: ReactNode;
   saveLabel?: string;
@@ -586,12 +587,11 @@ export function FormDialog({ title, description, saveLabel = t("common.save"), b
   canSave?: boolean;
   busy?: boolean;
   error?: ReactNode;
-  width?: number;
   onSave?: () => void | Promise<unknown>;
   onClose: () => void;
   nativeForm?: NativeForm;
   children: ReactNode;
-  "data-panel-modal"?: string;
+  [hook: `data-${string}`]: string | undefined;
 }) {
   const formId = useId();
   const dialogs = systemDialogs();
@@ -619,32 +619,29 @@ export function FormDialog({ title, description, saveLabel = t("common.save"), b
     runSave();
   };
   return (
-    <DialogPane.Provider value={false}>
-      <GrokDialog
-        {...rest}
-        title={title}
-        description={description}
-        width={width}
-        onClose={onClose}
-        nativeAction={{
-          label: onSave ? (busy && busyLabel) || saveLabel : t("common.done"),
-          role: onSave ? "confirm" : "done",
-          disabled: Boolean(onSave) && (!canSave || busy),
-          onPress: runSave,
-        }}
-        alwaysOnFooter={onSave
-          ? <Button onClick={onClose}>{cancelLabel ?? t("common.cancel")}</Button>
-          : <Button look="primary" type="submit" form={formId}>{t("common.done")}</Button>}
-        footer={onSave && (
-          <Button className="min-w-0 shrink" look="primary" type="submit" form={formId} disabled={!canSave} busy={busy} busyLabel={busyLabel}>{saveLabel}</Button>
-        )}
-      >
-        <form id={formId} onSubmit={submit} className="flex flex-col gap-3">
-          {children}
-          {error && <p role="alert" className="m-0 px-2.5 text-[12px] leading-4 text-danger">{error}</p>}
-        </form>
-      </GrokDialog>
-    </DialogPane.Provider>
+    <Dialog
+      {...rest}
+      title={title}
+      description={description}
+      onClose={onClose}
+      nativeAction={{
+        label: onSave ? (busy && busyLabel) || saveLabel : t("common.done"),
+        role: onSave ? "confirm" : "done",
+        disabled: Boolean(onSave) && (!canSave || busy),
+        onPress: runSave,
+      }}
+      alwaysOnFooter={onSave
+        ? <Button className="drawer:hidden" onClick={onClose}>{cancelLabel ?? t("common.cancel")}</Button>
+        : <Button look="primary" type="submit" form={formId}>{t("common.done")}</Button>}
+      footer={onSave && (
+        <Button className="min-w-0 shrink" look="primary" type="submit" form={formId} disabled={!canSave} busy={busy} busyLabel={busyLabel}>{saveLabel}</Button>
+      )}
+    >
+      <form id={formId} onSubmit={submit} className="flex flex-col gap-3 drawer:gap-4">
+        {children}
+        {error && <p role="alert" className="m-0 px-2.5 text-[12px] leading-4 text-danger drawer:px-4 drawer:text-[14px] drawer:leading-5">{error}</p>}
+      </form>
+    </Dialog>
   );
 }
 
@@ -689,7 +686,7 @@ function NativeFormDialog({ title, description, saveLabel, cancelLabel, nativeFo
 
 export function FormField({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <label className="flex flex-col gap-1">
+    <label className="flex flex-col gap-1 drawer:gap-1.5">
       <span className={fieldLabelCls}>{label}</span>
       {children}
     </label>

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, createElement, createRef } from "react";
+import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -13,18 +13,16 @@ vi.mock("@/components/organisms/connect-apps/open", () => ({ openConnectApps: ()
 
 import { TeamLibraryPanel } from "./TeamLibraryPanel";
 import { markTemplatesHandoff, takeConnectAppsReturn } from "./SidebarTemplates";
-import { glassPopupTopInset } from "@/lib/glass-popup";
 
 let root: Root;
 const sheet = () => document.querySelector<HTMLElement>(".templates-sheet")!;
-const scrim = () => document.querySelector<HTMLElement>(".templates-scrim")!;
 const backToConnectApps = () => sheet().querySelector<HTMLButtonElement>('header button[aria-label="Connect apps"]');
 
 async function open(fromConnectApps: boolean) {
   if (fromConnectApps) markTemplatesHandoff();
   const onClose = vi.fn();
   root = createRoot(document.body.appendChild(document.createElement("div")));
-  await act(async () => { root.render(createElement(TeamLibraryPanel, { onClose, onImported: vi.fn(), returnFocusRef: createRef<HTMLButtonElement>() })); });
+  await act(async () => { root.render(createElement(TeamLibraryPanel, { onClose, onImported: vi.fn() })); });
   return onClose;
 }
 
@@ -35,11 +33,8 @@ afterEach(() => {
 });
 
 describe("Templates opened from Connect apps", () => {
-  // the frame's height (Connect apps' 702px against Templates' own 700px) is measured in a real browser: happy-dom drops a
-  // min() height
-  it("is that window's next page: its place, the page sliding in, and an arrow back that slides Connect apps back in", async () => {
+  it("is that window's next page: the page sliding in, and an arrow back that slides Connect apps back in", async () => {
     const onClose = await open(true);
-    expect(scrim().style.paddingTop).toBe("0px");
     expect(sheet().getAttribute("data-wipe-in")).toBe("push");
     await act(async () => backToConnectApps()!.click());
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -55,13 +50,11 @@ describe("Templates opened from Connect apps", () => {
     expect(sheet().getAttribute("data-wipe-in"), "an animation inside a page is not the slide").toBe("push");
     await end(page, "window-page-push-in");
     expect(sheet().hasAttribute("data-wipe-in")).toBe(false);
-    expect(scrim().style.paddingTop, "still in Connect apps' place").toBe("0px");
     expect(backToConnectApps()).not.toBeNull();
   });
 
-  it("opened from anywhere else keeps its own place, has no arrow back and plays no page slide", async () => {
+  it("opened from anywhere else has no arrow back and plays no page slide", async () => {
     await open(false);
-    expect(scrim().style.paddingTop).toBe(`${glassPopupTopInset()}px`);
     expect(sheet().hasAttribute("data-wipe-in")).toBe(false);
     expect(backToConnectApps()).toBeNull();
   });

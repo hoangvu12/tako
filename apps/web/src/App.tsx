@@ -3,7 +3,7 @@ import { useOwnerRecord } from "@/lib/owner-record";
 import { OnBotDevice } from "@/components/organisms/app-frame/OnBotDevice";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 import { ChevronLeft, Menu } from "./icons";
-import { AnimatePresence } from "motion/react";
+import { WindowPresence, WindowStylesAtStart } from "@/components/molecules/Window";
 import { useKeptValuesAhead } from "@/state/server-data/kept-values";
 import { useOpenWaitsAhead } from "@/state/server-data/open-waits";
 import { openBot, StoreProvider, useStore, type Bot } from "@/state/store";
@@ -100,7 +100,7 @@ const Hosts = memo<InLanguage>(function Hosts() {
 });
 
 const DialogsAboveModals = memo(function DialogsAboveModals({ onPaletteOpen }: InLanguage & { onPaletteOpen: (open: boolean) => void }) {
-  return <><CreateBotDialog /><NewDeviceThreadDialog /><CommandPalette onOpenChange={onPaletteOpen} /><TitleTooltips /></>;
+  return <><CreateBotDialog /><NewDeviceThreadDialog /><CommandPalette onOpenChange={onPaletteOpen} /><TitleTooltips /><WindowStylesAtStart /></>;
 });
 
 const CaptionButtons = memo<InLanguage>(function CaptionButtons() {
@@ -298,12 +298,12 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
           <SideTabs locale={locale} bot={bot} loading={loadingBot} chatId={chatId} />
         </SideColumn>
       </div>
-      <AnimatePresence>{macPrompt && macFrom && !noEngines && <MacEmptyMain key="mac-empty-main" from={macFrom} onClose={dismissMacPrompt} />}</AnimatePresence>
+      <WindowPresence>{macPrompt && macFrom && !noEngines && <MacEmptyMain key="mac-empty-main" from={macFrom} onClose={dismissMacPrompt} />}</WindowPresence>
       </div>
-      <AnimatePresence>{state.appSettingsOpen && <Settings key="settings" locale={locale} />}</AnimatePresence>
+      <WindowPresence>{state.appSettingsOpen && <Settings key="settings" locale={locale} />}</WindowPresence>
       <BootCover busy={loading.busy && !bot && !noEngines && !(isPastWelcome && coverGraceOver)} hold={welcomeIncoming} say={wakingLine && t(wakingLine)} />
       <Hosts locale={locale} />
-      <AnimatePresence>
+      <WindowPresence>
         {state.shortcutsOpen && (
           <KeyboardShortcutsModal
             key="shortcuts"
@@ -311,7 +311,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
             onClose={() => dispatch({ type: "toggleShortcuts", open: false })}
           />
         )}
-      </AnimatePresence>
+      </WindowPresence>
       <DialogsAboveModals locale={locale} onPaletteOpen={setPaletteOpen} />
       {/* Blink resolves -webkit-app-region in DOM order, so this no-drag twin after the headers cuts the drawer button back out. */}
       <span

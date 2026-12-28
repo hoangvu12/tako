@@ -242,9 +242,6 @@ html[data-mobile-app="android"] :is(.glass-surface, .m-glass, [data-tour="compos
 html[data-mobile-app="android"] .glass-bar::before { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 html[data-mobile-app="android"] .tako-mobile :is([data-mobile-chat] :is(.m-glass, [data-tour="composer"], .chat-jump), [data-home-bar] .m-glass) { background-color: var(--g-solid); }
 html[data-mobile-app="android"] .glass-surface { background: var(--color-menu); }
-html[data-mobile-app="android"] :is(.glass-card, .glass-surface .bg-card) { background: var(--color-card); }
-html[data-mobile-app="android"] .glass-rail { background: var(--color-app); }
-html[data-mobile-app="android"] .glass-scrim { background: color-mix(in srgb, black 50%, transparent); }
 html[data-mobile-app="android"] .glass-bar:not([data-glass-fade])::before { background: var(--glass-tint, var(--color-panel)); }
 html[data-mobile-app="android"] button.mobile-press.backdrop-blur-md { background-color: rgb(0 0 0 / .45); }
 /* android is Material, not glass: the composer is a tonal surface (M3's surface container) with a hairline and no

@@ -2,8 +2,8 @@ import { useCallback, useState, useSyncExternalStore } from "react";
 import type { ElsewherePlace } from "@/lib/bots-elsewhere";
 import { t } from "@/lib/i18n";
 import { usePlaces } from "@/lib/places";
+import { Dialog } from "@/components/molecules/Dialog";
 import { Button } from "@/components/atoms/Button";
-import { GrokDialog } from "@/components/molecules/GrokDialog";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { deviceWord } from "@/components/organisms/computers/vps-link-parts";
 import { savedHere } from "@/lib/saved";
@@ -50,21 +50,21 @@ export function MacEmptyMain({ from, onClose }: { from: ElsewherePlace; onClose:
     void Promise.resolve(go).then((opened) => { if (opened === false) setError(t("macEmpty.failed", { name })); }, () => setError(t("macEmpty.failed", { name }))).finally(() => setBusy(false));
   };
   return (
-    <GrokDialog
+    <Dialog
       data-mac-empty={from.id}
-      width={560}
+      size="list"
       art={<Icon name="server" size={24} className="text-ink-secondary" />}
       title={<span title={name}>{t("macEmpty.title", { name })}</span>}
       description={t("macEmpty.bodyOpen", { device })}
       onClose={onClose}
       footer={
-        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2 drawer:contents">
           <Button data-mac-empty-later="" onClick={onClose}>{t("macEmpty.notNow")}</Button>
           <Button look="primary" busy={busy} data-mac-empty-open="" data-autofocus="" onClick={switchThere}>{t("macEmpty.open", { name })}</Button>
         </div>
       }
     >
       {error && <p role="alert" className="m-0 text-[13px] leading-[18px] text-danger [overflow-wrap:anywhere]">{error}</p>}
-    </GrokDialog>
+    </Dialog>
   );
 }

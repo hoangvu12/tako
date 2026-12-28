@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from "react";
-import { AnimatePresence } from "motion/react";
+import { WindowPresence } from "@/components/molecules/Window";
 
 import type { Message } from "@/state/store";
 import { ApiError } from "@/state/api";
@@ -300,9 +300,9 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; thr
         </IconButton>}
       </>}
     >
-      <AnimatePresence>{asking && (together
+      <WindowPresence>{asking && (together
         ? <SignInTogetherWindow key="connect" together={together} onContinue={(also) => void signInInBrowser({ ...asking, also })} onClose={() => setAsking(null)} />
-        : <ConnectorCardWindow key="connect" app={{ label: connector.label, ...icon }} onContinue={() => void signInInBrowser(asking)} onClose={() => setAsking(null)} />)}</AnimatePresence>
+        : <ConnectorCardWindow key="connect" app={{ label: connector.label, ...icon }} onContinue={() => void signInInBrowser(asking)} onClose={() => setAsking(null)} />)}</WindowPresence>
       {!form && waitingLine}
       {(isMcp || oneClick) && <div className="px-4 pb-3 empty:hidden"><CardHint id="spot.connector" /></div>}
       {form && (

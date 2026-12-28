@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { AnimatePresence } from "motion/react";
+import { WindowPresence } from "@/components/molecules/Window";
 import { Check, CircleAlert, ExternalLink, TriangleAlert } from "@/icons";
 import { useStore, type InstanceInfo } from "@/state/store";
 import { useDeviceApi } from "@/lib/other-device";
@@ -541,7 +541,7 @@ export function KeyRow({
       >
         {!pointer && <KeptVersions of="key" entry={entry.id} insideRow />}
         {rowMessages && <div className="flex flex-col gap-1.5 ps-[calc(24px+var(--row-gap,8px))] pt-1">{rowMessages}</div>}
-        <AnimatePresence>{dialog && (
+        <WindowPresence>{dialog && (
           <FormDialog key="key"
             data-panel-modal="key"
             title={label}
@@ -591,7 +591,7 @@ export function KeyRow({
               {children}
             </div>
           </FormDialog>
-        )}</AnimatePresence>
+        )}</WindowPresence>
       </KeyPlainRow>
     );
   }

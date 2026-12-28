@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { ConfirmDialog } from "@/components/molecules/ConfirmDialog";
 import { ReplaceMainBot } from "@/components/organisms/settings/ReplaceMainBot";
@@ -18,11 +18,10 @@ export function currentArchivableBot(bots: readonly Bot[], id: string): Bot | un
   return active.find((candidate) => candidate.id === id && !candidate.chiefOfStaff && !candidate.defaultBot);
 }
 
-export function SidebarBotWindows({ rail, drawerOpen, onCloseDrawer, sidebarRef, children }: {
+export function SidebarBotWindows({ rail, drawerOpen, onCloseDrawer, children }: {
   rail: boolean;
   drawerOpen: boolean;
   onCloseDrawer: () => void;
-  sidebarRef: RefObject<HTMLElement | null>;
   children: ReactNode;
 }) {
   const store = useStoreRef();
@@ -71,7 +70,6 @@ export function SidebarBotWindows({ rail, drawerOpen, onCloseDrawer, sidebarRef,
           archiveInstead: (chief) => { setQuestion(null); archive(chief); },
         })}
         onCancel={cancel}
-        returnFocusRef={sidebarRef}
       />
     </>
   );

@@ -46,7 +46,7 @@ describe("bot setup and tools in the real renderer", () => {
       };
       return true;
     })()`);
-    const creatingDisabled = () => evaluate("[...document.querySelectorAll('[data-create-bot-dialog] button')].find(button => button.textContent.trim() === 'Creating…')?.disabled ?? null");
+    const creatingDisabled = () => evaluate("[...document.querySelectorAll('[data-create-bot-dialog] button')].find(button => button.textContent.trim() === 'Creating…')?.matches(':disabled, [aria-disabled=true]') ?? null");
     await press("Control+n");
     await expect.poll(snapshot, { timeout: 10_000 }).toContain('dialog "Create new bot"');
     await ui("type", "--name", "Bot name", "--text", "Fixture helper");
@@ -125,9 +125,9 @@ describe("bot setup and tools in the real renderer", () => {
     await expect.poll(registry, { timeout: 20_000 }).toMatchObject([{ name: "fixture", enabled: true }]);
     rmSync(markerDir, { recursive: true, force: true });
     // Escape leaves Connect Apps, which the link opened in place of the sheet; the switch it turned on let focus go
-    const connectApps = () => evaluate("Boolean(document.querySelector('.ca-scrim'))");
+    const connectApps = () => evaluate("Boolean(document.querySelector('.ca-dialog'))");
     for (let round = 0; round < 3 && await connectApps(); round++) {
-      await evaluate("(document.querySelector('[data-connect-apps] [role=dialog]') ?? document.querySelector('[data-connect-apps] [tabindex]'))?.focus(); true");
+      await evaluate("document.querySelector('.ca-dialog').focus(); true");
       await press("Escape");
       await expect.poll(connectApps, { timeout: 2_000 }).toBe(false).catch(() => {});
     }

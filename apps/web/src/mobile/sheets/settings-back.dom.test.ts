@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { BoxTroubleLine } from "@/components/organisms/composer/BoxTroubleLine";
 import { t } from "@/lib/i18n";
 import { PlatformContext, webPlatform } from "../platform";
-import { closeTopSheet } from "../Sheet";
+import { closeTopLayer } from "../back-layers";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -64,11 +64,11 @@ describe("Android's back in Settings", () => {
     await press(t("mobile.settings.language"));
     expect(pageTitled(t("mobile.settings.language"))).not.toBeNull();
 
-    await act(async () => { expect(closeTopSheet()).toBe(true); });
+    await act(async () => { expect(closeTopLayer()).toBe(true); });
     await settle();
     expect(onClose).not.toHaveBeenCalled();
 
-    await act(async () => { expect(closeTopSheet()).toBe(true); });
+    await act(async () => { expect(closeTopLayer()).toBe(true); });
     expect(onClose).toHaveBeenCalledOnce();
   });
 
@@ -81,16 +81,16 @@ describe("Android's back in Settings", () => {
       name.dispatchEvent(new Event("input", { bubbles: true }));
     });
 
-    await act(async () => { closeTopSheet(); });
+    await act(async () => { closeTopLayer(); });
     await press("Keep editing");
     expect(name.value).toBe("Karol W");
     expect(pageTitled("About you")).not.toBeNull();
 
-    await act(async () => { closeTopSheet(); });
+    await act(async () => { closeTopLayer(); });
     await press("Discard");
     expect(onClose).not.toHaveBeenCalled();
 
-    await act(async () => { closeTopSheet(); });
+    await act(async () => { closeTopLayer(); });
     expect(onClose).toHaveBeenCalledOnce();
   });
 });

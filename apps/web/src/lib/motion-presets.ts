@@ -1,5 +1,5 @@
-import { desktopMotion, DESKTOP_MOTION, type DesktopMotion } from "./desktop-motion";
-import { MOTION, pacedSeconds, pacedSpring } from "./motion-speed";
+import { DESKTOP_MOTION, type DesktopMotion } from "./desktop-motion";
+import { MOTION, pacedSeconds } from "./motion-speed";
 
 export const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 
@@ -29,8 +29,6 @@ export const GROK_DURATION = {
   slower: 0.3,
   drawer: 0.5,
 } as const;
-
-export const SHEET_EXIT = { duration: pacedSeconds(0.12), ease: MOTION.easeOut } as const;
 
 export const WIPE = { duration: 0.2, ease: EASE.out, pushFrom: "100%", popFrom: "-30%" } as const;
 
@@ -69,74 +67,6 @@ export const DRAWER = {
 export const SPRING_SETTLE = { ...BENCHO.spring.settle, mass: 1 } as const;
 
 export const MSG_FADE = { duration: BENCHO.dur.fast, ease: EASE_OUT } as const;
-
-export function dialogMotion(reduced: boolean, picked: DesktopMotion = desktopMotion()) {
-  const ease = MOTION.easeOut;
-  const leave = { duration: pacedSeconds(DURATION.fast), ease };
-  if (picked.pick !== "a" && !reduced) return pickedDialogMotion(picked);
-  return {
-    sheet: {
-      initial: { opacity: 0, transform: reduced ? "none" : "scale(0.96)" },
-      animate: { opacity: 1, transform: reduced ? "none" : "scale(1)", transition: reduced ? REDUCED : { duration: pacedSeconds(DURATION.base), ease } },
-      exit: { opacity: 0, transform: reduced ? "none" : "scale(0.98)", transition: reduced ? REDUCED : leave },
-    },
-    scrim: {
-      initial: { opacity: 0 },
-      animate: { opacity: 1, transition: reduced ? REDUCED : { duration: pacedSeconds(BENCHO.dur.fast), ease } },
-      exit: { opacity: 0, transition: reduced ? REDUCED : leave },
-    },
-  } as const;
-}
-
-export function phoneDialogMotion(reduced: boolean) {
-  const leave = { duration: 0.14, ease: EASE_OUT } as const;
-  return {
-    sheet: {
-      initial: { opacity: 0, transform: reduced ? "none" : "scale(0.92)" },
-      animate: {
-        opacity: 1,
-        transform: reduced ? "none" : "scale(1)",
-        transition: reduced
-          ? REDUCED
-          : {
-              default: { type: "spring" as const, stiffness: 520, damping: 36, mass: 0.85 },
-              opacity: { duration: 0.16, ease: EASE_OUT },
-            },
-      },
-      exit: { opacity: 0, transform: reduced ? "none" : "scale(0.94)", transition: reduced ? REDUCED : leave },
-    },
-    scrim: {
-      initial: { opacity: 0 },
-      animate: { opacity: 1, transition: reduced ? REDUCED : { duration: 0.18, ease: EASE_OUT } },
-      exit: { opacity: 0, transition: reduced ? REDUCED : leave },
-    },
-  } as const;
-}
-
-function pickedDialogMotion({ dialog: { enter, leave: away, scrimMs } }: DesktopMotion) {
-  const ease = MOTION.easeOut;
-  const curve = enter.curve;
-  const arrive = curve && "stiffness" in curve ? { type: "spring" as const, ...pacedSpring({ ...curve, mass: 1 }) } : { duration: pacedSeconds(enter.ms / 1000), ease: curve ?? ease };
-  const leave = { duration: pacedSeconds(away.ms / 1000), ease };
-  return {
-    sheet: {
-      initial: { opacity: 0, transform: `translateY(${enter.y}px) scale(${enter.scale})`, filter: `blur(${enter.blur}px)` },
-      animate: { opacity: 1, transform: "translateY(0px) scale(1)", filter: "blur(0px)", transition: { default: arrive, opacity: { duration: pacedSeconds(enter.ms / 1000), ease } } },
-      exit: { opacity: 0, transform: `translateY(${away.y}px) scale(${away.scale})`, filter: "blur(0px)", transition: leave },
-    },
-    scrim: {
-      initial: { opacity: 0 },
-      animate: { opacity: 1, transition: { duration: pacedSeconds(scrimMs / 1000), ease } },
-      exit: { opacity: 0, transition: leave },
-    },
-  } as const;
-}
-
-export function sheetLeave(picked: DesktopMotion = desktopMotion()) {
-  if (picked.pick === "a") return { opacity: 0, transition: SHEET_EXIT };
-  const away = picked.dialog.leave;
-  return { opacity: 0, transform: `translateY(${away.y}px) scale(${away.scale})`, transition: { duration: pacedSeconds(away.ms / 1000), ease: MOTION.easeOut } };
-}
 
 export const SWAP = swapMotion(DESKTOP_MOTION);
 

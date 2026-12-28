@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AnimatePresence } from "motion/react";
+import { WindowPresence } from "@/components/molecules/Window";
 import { PROVIDER_SECTIONS, type ProviderSection } from "../../../../../../packages/shared/model-providers";
 import { searchTokens, type SearchHit } from "../../../../../../packages/shared/model-search";
 import { t } from "@/lib/i18n";
@@ -81,9 +81,9 @@ export function ModelDirectory({ ownServers = true }: { ownServers?: boolean }) 
             </>
           )}
       </Card>
-      <AnimatePresence>{connecting && (
+      <WindowPresence>{connecting && (
         <ConnectProviderDialog key="connect-provider-dialog" provider={connecting.provider} place={answer.place} model={connecting.model} onClose={() => setConnecting(null)} />
-      )}</AnimatePresence>
+      )}</WindowPresence>
     </>
   );
 }

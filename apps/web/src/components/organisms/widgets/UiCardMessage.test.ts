@@ -7,6 +7,7 @@ import { BotEditorStore, type Message, type useStore } from "@/state/store";
 import { parseShowUi, uiCardFallbackText } from "../../../../../../packages/shared/ui-card";
 import { UI_ICON_NAMES } from "../../../../../../packages/shared/ui-icons";
 import { UiCardMessage } from "./UiCardMessage";
+import { pressBesideWindow } from "@/testing/window-input";
 
 vi.mock("vega-embed", async (importOriginal) => {
   const actual = await importOriginal<typeof import("vega-embed")>();
@@ -497,7 +498,7 @@ describe("UI card layout components", () => {
   it("closes a Modal on a click outside it", async () => {
     mount(stored(MODAL));
     await tap("open");
-    act(() => { document.querySelector("[data-modal-scrim]")!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); });
+    act(() => { pressBesideWindow(); });
     expect(dialog()).toBeNull();
     await vi.waitFor(() => expect(document.activeElement).toBe(part("open")));
   });

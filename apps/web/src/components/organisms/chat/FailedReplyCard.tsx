@@ -1,4 +1,5 @@
 import { createContext, useMemo, useState } from "react";
+import { WindowPresence } from "@/components/molecules/Window";
 import { t } from "@/lib/i18n";
 import { botEngine, claudeUpdateTarget, signedInChatGpt } from "@/lib/failed-turn";
 import { modelSelectionForPick } from "@/lib/model-choices";
@@ -132,7 +133,7 @@ export function FailedReplyCard({ rows, botId: ownBotId, threadId, onRetry, rout
       <div className="mb-2 w-full px-5" data-failed-reply="">
         <ChatErrorCard tone="info" icon={signInNotice ? "key" : undefined} title={noticeText(notice)} onDismiss={close}
           actions={signInNotice && <button type="button" onClick={signIn} className={CARD_ACTION}>{t("chat.notice.signIn")}</button>} />
-        {connecting && <ConnectAiDialog tested={null} onClose={() => setConnecting(false)} />}
+        <WindowPresence>{connecting && <ConnectAiDialog key="connect-ai" tested={null} onClose={() => setConnecting(false)} />}</WindowPresence>
       </div>
     );
   }
@@ -164,7 +165,7 @@ export function FailedReplyCard({ rows, botId: ownBotId, threadId, onRetry, rout
           </>}>
           <p dir="auto" className="text-ink-secondary">{t("failedReply.noAi")}</p>
         </ChatErrorCard>
-        {connecting && <ConnectAiDialog tested={null} onClose={() => setConnecting(false)} />}
+        <WindowPresence>{connecting && <ConnectAiDialog key="connect-ai" tested={null} onClose={() => setConnecting(false)} />}</WindowPresence>
       </div>
     );
   }
@@ -269,7 +270,7 @@ export function FailedReplyCard({ rows, botId: ownBotId, threadId, onRetry, rout
         {routine && (routine.state === "paused" || routine.state === "gone") && <p dir="auto" className="text-ink-secondary" data-routine-retry={routine.state}>{t(`failedReply.routine.${routine.state}`, { name: routine.name })}</p>}
         {update}
       </ChatErrorCard>
-      {connecting && <ConnectAiDialog tested={null} start={typeof connecting === "string" ? connecting : undefined} onClose={() => setConnecting(false)} />}
+      <WindowPresence>{connecting && <ConnectAiDialog key="connect-ai" tested={null} start={typeof connecting === "string" ? connecting : undefined} onClose={() => setConnecting(false)} />}</WindowPresence>
     </div>
   );
 }

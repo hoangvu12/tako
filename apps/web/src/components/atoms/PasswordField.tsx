@@ -26,7 +26,7 @@ export function PasswordField({ value, onValueChange, showLabel, autoComplete, o
       autoComplete={autoComplete}
       name={name}
       disabled={disabled}
-      className={cn("relative flex items-center has-[input:disabled]:opacity-50", fieldBox({ wrong }), fieldSize(size), "pe-8 touch:pe-11", className)}
+      className={cn("relative flex items-center has-[input:disabled]:opacity-50", fieldBox({ wrong }), fieldSize(size), "pe-8 touch:pe-11 drawer:pe-11", className)}
     >
       <PasswordInputControl
         spellCheck={false}

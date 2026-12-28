@@ -1,4 +1,4 @@
-import { useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { cn } from "@/lib/cn";
@@ -10,7 +10,7 @@ import { Button } from "@/components/atoms/Button";
 import type { BotAvatarProps } from "@/components/atoms/Avatar";
 import { useCaptionChrome, useDesktopCapabilities } from "@/components/organisms/app-frame/DesktopCapabilities";
 import { Icon } from "@/components/atoms/icons/Icon";
-import { useDialogKeys } from "@/components/molecules/GrokDialog";
+import { ComputerViewerKeys } from "./ComputerViewerKeys";
 import "./computer-fullscreen.css";
 
 export type ScreenControl =
@@ -195,11 +195,6 @@ function growFromPlace(node: HTMLElement, place: HTMLElement | null, closing: bo
   const from = `inset(${rect.top}px ${Math.max(0, innerWidth - rect.right)}px ${Math.max(0, innerHeight - rect.bottom)}px ${rect.left}px round 12px)`;
   const frames = [{ clipPath: from, opacity: 0.6 }, { clipPath: "inset(0px 0px 0px 0px round 0px)", opacity: 1 }];
   return node.animate(closing ? frames.reverse() : frames, timing);
-}
-
-function ComputerViewerKeys({ box, onExit }: { box: RefObject<HTMLDivElement | null>; onExit: () => void }) {
-  useDialogKeys(box, onExit);
-  return null;
 }
 
 function ControlPill({ control, hint }: { control: ScreenControl; hint: { count: number; shown: boolean } }) {
