@@ -1,12 +1,13 @@
-import { useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
+import { CancelledError } from "@tanstack/react-query";
 
 import { apiOf, readDeviceInstances } from "@/lib/device-api";
-import { noteDeviceFacts, type DeviceFacts } from "@/lib/device-facts";
+import { noteDeviceFacts, THIS_DEVICE, type DeviceFacts } from "@/lib/device-facts";
 import type { EngineListRead } from "@/lib/engine-list-path";
 import { useOtherDevice } from "@/lib/other-device";
 import type { ConfigStatus } from "../config-status";
 import type { InstanceInfo } from "../store";
-import { AI_APPS_THERE } from "./ai-apps";
+import { AI_APPS_HERE, AI_APPS_THERE } from "./ai-apps";
 import { useKeptAnswers } from "./kept-answers";
 import { keyOf, type Kept, type Read } from "./read";
 import { useRead, type Shown } from "./use-read";
@@ -33,6 +34,24 @@ export function FarComputerFacts(): null {
   useNoted(id, useRead(AI_APPS_THERE), (instances) => ({ instances }));
   useNoted(id, useRead(SETTINGS_THERE), (config) => ({ config }));
   return null;
+}
+
+export function useAiAppsOfAnyComputer(): (deviceId: string) => Promise<InstanceInfo[]> {
+  const answers = useKeptAnswers();
+  return useCallback(async (deviceId) => {
+    const read = deviceId === THIS_DEVICE ? AI_APPS_HERE : AI_APPS_THERE;
+    const ask = (): Promise<Kept<InstanceInfo[]>> => answers.fetchQuery<Kept<InstanceInfo[]>>({
+      queryKey: keyOf(deviceId, read),
+      meta: { read },
+      staleTime: read.due.afterMs,
+      queryFn: async () => ({ answer: read.answer({ instances: await readDeviceInstances(deviceId, { cached: true }) }), workedOutFrom: undefined }),
+    }).catch((error: unknown) => {
+      const hasChangedWhileAsked = error instanceof CancelledError;
+      if (hasChangedWhileAsked) return ask();
+      throw error;
+    });
+    return (await ask()).answer;
+  }, [answers]);
 }
 
 export interface FarComputer {

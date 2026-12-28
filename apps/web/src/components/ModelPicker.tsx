@@ -1,10 +1,11 @@
 import { useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, X, Zap } from "../icons";
 import { THIS_DEVICE } from "@/lib/device-facts";
-import { apiOf, readDeviceInstances } from "@/lib/device-api";
+import { apiOf } from "@/lib/device-api";
 import { levelForEveryBot, switchEveryBot, type BotSave, type DeviceModels, type ModelPick, type SaveAnswer } from "@/lib/model-for-all";
 import { useDeviceApi } from "@/lib/other-device";
 import { nudgeModelLists } from "@/lib/model-lists-fresh";
+import { useAiAppsOfAnyComputer } from "@/state/server-data/far-computer";
 import { useStore, type Bot, type InstanceInfo } from "@/state/store";
 import type { EffortLevel } from "../../../../packages/shared/wire";
 import type { ModelVariantOption } from "../../../../packages/shared/runtime-events";
@@ -84,16 +85,10 @@ export function ModelPicker({
   const [scope, setScope] = useState<PickerScope>("bot");
   const request = useDeviceApi();
   const otherDevices = JSON.stringify(onlineDevicesBeside(bot, state.bots));
-  const modelReads = useRef(new Map<string, Promise<DeviceModels>>());
-  const readModels = (device: string): Promise<DeviceModels> => {
-    const reads = modelReads.current;
-    const read = reads.get(device) ?? readDeviceInstances(device, { cached: true }).catch(() => { reads.delete(device); return "unanswered" as const; });
-    reads.set(device, read);
-    return read;
-  };
+  const aiAppsOf = useAiAppsOfAnyComputer();
+  const readModels = (device: string): Promise<DeviceModels> => aiAppsOf(device).catch(() => "unanswered" as const);
   useEffect(() => {
     if (scope !== "all") return;
-    modelReads.current = new Map();
     (JSON.parse(otherDevices) as string[]).forEach(readModels);
   }, [scope, otherDevices]);
   const [waitingStarKey, setWaitingStarKey] = useState<string | null>(null);

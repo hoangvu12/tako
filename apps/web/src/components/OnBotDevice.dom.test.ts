@@ -36,6 +36,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input, init) => {
     asked.push(`${init?.method ?? "GET"} ${String(input)}`);
     if (String(input) === "/api/instances?onDevice=laptop-c") return new Response(JSON.stringify({ instances: now }));
+    if (String(input) === "/api/instances") return new Response(JSON.stringify({ instances: [engine("here", "Desk AI", "desk-model")] }));
     if (String(input) === "/api/computers?onDevice=laptop-c") return new Response('{"computers":[{"id":"0123456789ab","name":"Render box"}]}');
     if (String(input) === "/api/auth/session") return new Response('{"kind":"loopback"}');
     return new Response(String(input) === "/api/devices" ? '{"devices":[]}' : "{}");
@@ -84,6 +85,64 @@ describe("the screens of a bot on another device", () => {
     await act(async () => {
       publishLiveFrame({ kind: "list.changed", list: "settings" });
       await vi.waitFor(() => expect(asksOfFacts()).toHaveLength(4));
+    });
+  });
+
+  const pip: Bot = { ...juniper, id: "pip", threadId: "pip-thread", name: "Pip", device: undefined, modelSelection: { instanceId: "here", model: "desk-model" } };
+  const listAsks = () => asked.filter((one) => one === "GET /api/instances?onDevice=laptop-c");
+  const chooseScope = async (scope: "bot" | "all") => {
+    await act(async () => document.querySelector<HTMLElement>(`[data-scope-pill="${scope}"]`)!.click());
+    await settle();
+  };
+  const chooseAllBots = async (from = pip, beside?: ReactNode) => {
+    const host = await show(from, [createElement(ModelPicker, { key: "picker", bot: from, threadId: from.threadId }), createElement(Fragment, { key: "beside" }, beside)], { bots: [pip, juniper] });
+    await act(async () => host.querySelector<HTMLButtonElement>("[data-tour=model]")!.click());
+    await settle();
+    await chooseScope("all");
+  };
+
+  it("shows the AIs that picking a model for all bots just found there, and asks for them only once", async () => {
+    await chooseAllBots();
+    expect(listAsks()).toHaveLength(1);
+    act(() => root!.unmount());
+    const host = await show(juniper, createElement(ModelPicker, { bot: juniper, threadId: juniper.threadId }));
+    expect(host.textContent).toContain("ledger-model");
+    expect(listAsks()).toHaveLength(1);
+  });
+
+  it("picking a model for all bots uses the AIs that device's own screens just showed", async () => {
+    await show(juniper, createElement(ModelPicker, { bot: juniper, threadId: juniper.threadId }));
+    act(() => root!.unmount());
+    await chooseAllBots();
+    expect(listAsks()).toHaveLength(1);
+  });
+
+  it("asks this device for its AIs again once they changed, when a model for all bots is picked from a bot elsewhere", async () => {
+    const asksHere = () => asked.filter((one) => one === "GET /api/instances").length;
+    await chooseAllBots(juniper);
+    expect(asksHere()).toBe(1);
+    await chooseScope("bot");
+    act(() => publishLiveFrame({ kind: "config" }));
+    await chooseScope("all");
+    expect(asksHere()).toBe(2);
+  });
+
+  it("switches the bots of a device whose settings changed while it was still being asked", async () => {
+    const answering = globalThis.fetch, waiting: Array<() => void> = [];
+    now = [engine("here", "Desk AI", "desk-model")];
+    vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
+      if (input === "/api/instances?onDevice=laptop-c") await new Promise<void>((resolve) => waiting.push(resolve));
+      return answering(input, init);
+    });
+    let dispatched!: ReturnType<typeof vi.fn>;
+    const Listener = () => { dispatched = useStore().dispatch as unknown as ReturnType<typeof vi.fn>; return null; };
+    await chooseAllBots(pip, createElement(Listener));
+    await act(async () => document.querySelector<HTMLElement>("[data-picker-list] [data-menu-row]")!.click());
+    act(() => publishLiveFrame({ kind: "list.changed", list: "settings" }));
+    await act(async () => {
+      await vi.waitFor(() => expect(waiting).toHaveLength(2));
+      for (const answer of waiting) answer();
+      await vi.waitFor(() => expect(dispatched.mock.calls.map(([action]) => action.botId)).toEqual(expect.arrayContaining(["pip", "juniper"])));
     });
   });
 
