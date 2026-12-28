@@ -47,6 +47,28 @@ describe.skipIf(!enabled)("the right side", () => {
     return { all: all.map((one) => one.dataset.sideTab), front: all.find((one) => one.querySelector("[aria-selected=true]"))?.dataset.sideTab };
   })()`);
 
+  const placesOfTabs = (): Promise<string> => app.evaluate(`JSON.stringify([...document.querySelectorAll("[data-side-tab]")].map((one) => one.getBoundingClientRect().x))`);
+  const tabsStandStill = () => expect.poll(async () => {
+    const places = await placesOfTabs(), xs = JSON.parse(places) as number[];
+    await app.evaluate("new Promise((seen) => requestAnimationFrame(() => requestAnimationFrame(seen)))");
+    return places === await placesOfTabs() && xs.every((x, i) => !i || x > xs[i - 1]!);
+  }, { timeout: 15_000 }).toBe(true);
+  const dragInFrontOf = async (first: string, kind: string) => {
+    await tabsStandStill();
+    const { x, y } = await app.box(`[data-side-tab=${kind}]`), goal = (await app.box(`[data-side-tab=${first}]`)).x + 5;
+    const mouse = (type: string, at: number) => app.request("Input.dispatchMouseEvent", { type, x: at, y: y + 18, button: "left", ...(type === "mouseMoved" ? { buttons: 1 } : { clickCount: 1 }) });
+    await mouse("mousePressed", x + 40);
+    for (let step = 1; step < 5; step++) await mouse("mouseMoved", x + 40 + ((goal - x - 40) * step) / 5);
+    let at = goal;
+    await expect.poll(async () => {
+      await mouse("mouseMoved", at--);
+      const { all } = await tabs();
+      return all.indexOf(kind) < all.indexOf(first);
+    }, { timeout: 15_000 }).toBe(true);
+    await mouse("mouseReleased", at);
+    await tabsStandStill();
+  };
+
   const script = mkdtempSync(join(tmpdir(), "tako-right-side-"));
   const calls = join(script, "calls.json");
   const reply = join(script, "reply.txt");
@@ -385,20 +407,17 @@ describe.skipIf(!enabled)("the right side", () => {
   it("keeps the inbox in front over every bot, orders tabs by drag and closes one with the middle button", async () => {
     await load();
     await openAll();
-    const { x, y } = await app.box(`[data-side-tab=helper]`);
-    const first = await app.box(`[data-side-tab=design]`);
-    await app.drag({ x: x + 40, y: y + 18 }, { x: first.x + 5, y: y + 18 });
-    await app.settled();
+    await dragInFrontOf("design", "helper");
     expect(await tabs()).toEqual({ all: ["bot", "helper", "design", "document"], front: "helper" });
     const design = await app.box(`[data-side-tab=design]`);
     for (const type of ["mousePressed", "mouseReleased"]) await app.request("Input.dispatchMouseEvent", { type, x: design.x + 30, y: design.y + 18, button: "middle", clickCount: 1 });
-    await app.settled();
-    expect((await tabs()).all).toEqual(["bot", "helper", "document"]);
+    await expect.poll(async () => (await tabs()).all).toEqual(["bot", "helper", "document"]);
     await app.evaluate(`(() => { const side = JSON.parse(localStorage.getItem("tako.rightSide.v1")); localStorage.setItem("tako.rightSide.v1", JSON.stringify({ ...side, appTabs: [{ kind: "inbox" }], appFront: "inbox" })); })()`);
     await app.reload();
     await app.settled();
     expect((await tabs()).front).toBe("inbox");
     await shot("wide-inbox-1440-light");
+    await tabsStandStill();
     const [inbox, leftmost] = [await app.box("[data-side-tab=inbox]"), await app.box("[data-side-tab=helper]")];
     await app.drag({ x: inbox.x + 40, y: inbox.y + 18 }, { x: leftmost.x + 5, y: inbox.y + 18 });
     expect((await tabs()).all).toEqual(["bot", "helper", "document", "inbox"]);

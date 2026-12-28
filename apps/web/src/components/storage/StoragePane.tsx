@@ -197,8 +197,9 @@ function BotFilesPage() {
   const several = state.bots.some((bot) => bot.device);
   const asking = isAsking(report);
   const sized = report !== null && report.bots.every(isSized);
-  const lastOrder = useLastOrder("tako-storage-order", sized && !asking ? report.bots.map(filesKey) : null);
-  const bots = useKeptOrder(report?.bots ?? [], filesKey, sized ? [] : lastOrder);
+  const biggestFirst = [...report?.bots ?? []].sort((a, b) => botBytes(b) - botBytes(a));
+  const lastOrder = useLastOrder("tako-storage-order", sized && !asking ? biggestFirst.map(filesKey) : null);
+  const bots = useKeptOrder(biggestFirst, filesKey, sized ? [] : lastOrder);
   const { shows, places } = useHeldList("tako-storage-rows", {
     known: report !== null, asking, rows: bots.length, firstGuess: state.bots.filter((bot) => bot.messages.some((message) => message.role === "user")).length,
   });
@@ -233,7 +234,7 @@ function BotFilesPage() {
           {!report ? <p role="status" className="m-0 text-[13px] leading-8 text-ink-secondary">{t("storage.loading")}</p> : (
             <div aria-busy={report.measuring || asking} className="flex items-center gap-2">
               <p className="m-0 flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
-                <span data-storage-total="" className="min-w-20 text-[26px] font-semibold leading-8 tracking-[-0.01em] tabular-nums text-ink">{formatSize(totalBytes)}</span>
+                <span data-storage-total="" className="min-w-30 text-[26px] font-semibold leading-8 tracking-[-0.01em] tabular-nums text-ink">{formatSize(totalBytes)}</span>
                 <span className="text-[13px] leading-[18px] text-ink-secondary">{report.measuring || asking ? t("storage.total.measuring") : t(severalDevices ? "storage.total.everywhere" : "storage.total.where")}</span>
               </p>
               {reveal && report.bots.length > 0 && <button type="button" className="ui-button" onClick={() => reveal(report.folder)}>{t(severalDevices ? "storage.total.openHere" : "storage.total.open")}</button>}

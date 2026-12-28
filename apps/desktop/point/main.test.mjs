@@ -18,7 +18,7 @@ class FakeWindow extends EventEmitter {
     super();
     Object.assign(this, { bounds: { x, y, width, height }, isShown: false, isGone: false, received: [], asked: new Map() });
     const ipc = Object.assign(new EventEmitter(), { handle: (channel, answer) => this.asked.set(channel, answer) });
-    this.webContents = Object.assign(new EventEmitter(), { ipc, setWindowOpenHandler() {}, send: (channel, payload) => this.received.push([channel, payload]) });
+    this.webContents = Object.assign(new EventEmitter(), { ipc, setWindowOpenHandler() {}, sendInputEvent() {}, send: (channel, payload) => this.received.push([channel, payload]) });
     windows.push(this);
   }
   loadURL() { return Promise.resolve(); }

@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 
 import { Reply, TextQuote, X } from "../icons";
 
+import { cn } from "@/lib/cn";
 import { peerLine } from "@/lib/peer-message";
 import { replyAuthor, replySnippet, replyThumbnail } from "@/lib/replies";
 import { splitSelectionQuote } from "@/lib/selection-quote";
@@ -11,16 +12,23 @@ import type { Message } from "@/state/store";
 export function ReplyQuote({
   message,
   fallbackName,
+  isFarBack,
   onJump,
 }: {
-  message: Message;
+  message: Message | "coming";
   fallbackName?: string;
-  onJump: () => void;
+  isFarBack: boolean;
+  onJump: (message: Message) => void;
 }) {
+  const [wasFarBack] = useState(isFarBack);
+  const look = cn("flex min-w-0 items-center gap-2 rounded-2xl bg-ink/[0.06] py-1 ps-2.5 pe-2 text-[13px] leading-5 text-ink-secondary", wasFarBack && "w-64 max-w-full");
+  if (message === "coming") {
+    return <div data-reply-quote="coming" aria-hidden="true" className={look}><Reply size={14} strokeWidth={1.5} className="shrink-0 rtl:-scale-x-100" />{"\u00a0"}</div>;
+  }
   const name = replyAuthor(message, fallbackName);
   return (
-    <div data-reply-quote className="flex min-w-0 items-center gap-2 rounded-2xl bg-ink/[0.06] py-1 ps-2.5 pe-2 text-[13px] leading-5 text-ink-secondary">
-      <button type="button" onClick={onJump} className="flex min-w-0 flex-1 items-center gap-2 rounded-xl text-start hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus" title={t("chat.reply.jump")}>
+    <div data-reply-quote className={look}>
+      <button type="button" onClick={() => onJump(message)} className="flex min-w-0 flex-1 items-center gap-2 rounded-xl text-start hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus" title={t("chat.reply.jump")}>
         <Reply size={14} strokeWidth={1.5} aria-hidden="true" className="shrink-0 rtl:-scale-x-100" />
         <ReplyThumbnail message={message} />
         <span className="sr-only">{t("chat.reply.replyingTo", { name })}: </span>

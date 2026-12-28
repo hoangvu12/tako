@@ -38,15 +38,17 @@ function CommandOutput({ threadId, command }: { threadId: string; command: Comma
   return (
     <div data-command-output={command.id} aria-busy={!output && !failed} className="adv-block mb-1.5 me-2 ms-8">
       <div className="adv-block-head"><pre dir="ltr" className="adv-command"><span aria-hidden="true" className="adv-prompt">$ </span>{command.command}</pre></div>
-      {isCut && <p className="adv-hint px-2.5 pb-1">{t("commands.cut")}</p>}
-      {text
-        ? <pre ref={tail} dir="ltr" tabIndex={0} className={cn("adv-output max-h-38 overflow-y-auto overscroll-contain", (linesAbove || isCut) && "adv-output-tail")}
-            onScroll={({ currentTarget: box }) => {
-              followsEnd.current = box.scrollHeight - box.scrollTop - box.clientHeight < NEAR_END;
-              setLinesAbove(box.scrollTop > 0);
-            }}>{text}</pre>
-        : isGone || output ? <p className="adv-empty">{t(isGone ? "commands.gone" : "commands.noOutput")}</p>
-        : failed && <LoadFailedRow text={t("common.loadFailed")} onRetry={() => void askAgain()} />}
+      <div className="flex h-38 flex-col">
+        {isCut && <p className="adv-hint px-2.5 pb-1">{t("commands.cut")}</p>}
+        {text
+          ? <pre ref={tail} dir="ltr" tabIndex={0} className={cn("adv-output min-h-0 flex-1 overflow-y-auto overscroll-contain", (linesAbove || isCut) && "adv-output-tail")}
+              onScroll={({ currentTarget: box }) => {
+                followsEnd.current = box.scrollHeight - box.scrollTop - box.clientHeight < NEAR_END;
+                setLinesAbove(box.scrollTop > 0);
+              }}>{text}</pre>
+          : isGone || output ? <p className="adv-empty">{t(isGone ? "commands.gone" : "commands.noOutput")}</p>
+          : failed && <LoadFailedRow text={t("common.loadFailed")} onRetry={() => void askAgain()} />}
+      </div>
     </div>
   );
 }
@@ -73,7 +75,7 @@ function CommandRow({ threadId, command, open, onOpen, now }: { threadId: string
           </span>
           <ChevronDown size={10} aria-hidden="true" className={cn("shrink-0 text-ink-tertiary", open && "rotate-180")} />
         </button>
-        {running && <span className={cn(TIME, "text-ink-tertiary")}>{formatElapsed(now - command.startedAt)}</span>}
+        {running && <span className={cn(TIME, "min-w-[8ch] text-end text-ink-tertiary")}>{formatElapsed(now - command.startedAt)}</span>}
         {running && command.canStop
           ? <StopButton label={t("commands.stop", { name: command.label })} disabled={stopping} onStop={stop} />
           : <span aria-hidden="true" className={TRAILING_SLOT} />}

@@ -37,7 +37,7 @@ describe("composer reply strip", () => {
 
 describe("reply quote in a sent message", () => {
   it("names who it answers", () => {
-    const html = renderToStaticMarkup(createElement(ReplyQuote, { message: target, onJump: () => {} }));
+    const html = renderToStaticMarkup(createElement(ReplyQuote, { isFarBack: false, message: target, onJump: () => {} }));
     expect(html).toContain(">Willow<");
   });
 });

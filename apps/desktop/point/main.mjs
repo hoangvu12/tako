@@ -2,6 +2,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 
+import { feedPointer } from "../pointer-feed.mjs";
 import { createShortcut } from "../shortcut.mjs";
 import { isSameBox } from "./boxes.mjs";
 import { createHelper } from "./helper.mjs";
@@ -32,6 +33,7 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
   let openings = 0, opening = 0, isPointing = false, isChatting = false, isClosing = false, wasMinimizedHere = false;
   let display = null, covered = null, reach = null, isPut = false, botId = null, threadId = null, lastUsed = null, held = { adds: false, away: false };
   let nameTimer = null, isOverPainted = false, closeTimer = null, drawnTimer = null, readyTimer = null, cutTimer = null, settledTimer = null, sending = Promise.resolve(), anchor = null;
+  let stopFeeding = null, isPointerTaken = false;
   let untilClosed = new AbortController(), untilScreensChange = new AbortController(), untilPlaceChanges = new AbortController();
 
   const bots = ambient.connectPointSurface((next) => {
@@ -193,7 +195,10 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
     bar.setShape([]);
     if (reach) cutTimer = setTimeout(() => { if (bar && opening) bar.setShape([reach]); }, CUT_AFTER_STILL_MS);
   }
-  const letPointerThrough = () => bar.setIgnoreMouseEvents(true, { forward: opening !== 0 });
+  function takePointer(next) {
+    isPointerTaken = next;
+    bar.setIgnoreMouseEvents(!next);
+  }
   function hideUntilDrawn() {
     bar.setOpacity(0);
     clearTimeout(drawnTimer);
@@ -246,7 +251,8 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
     openWindows();
     untilClosed = new AbortController();
     opening = ++openings;
-    letPointerThrough();
+    takePointer(false);
+    stopFeeding ??= feedPointer({ win: bar, cursor: () => screen.getCursorScreenPoint(), isListening: () => !isPointerTaken });
     isChatting = isClosing = false;
     display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
     const recent = lastUsed && Date.now() - lastUsed.at < SAME_BOT_WITHIN_MS ? lastUsed.botId : null;
@@ -316,8 +322,9 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
     isChatting = isClosing = false;
     bots.receive("ambient:viewing", null);
     askForBots();
+    stopFeeding();
+    stopFeeding = null;
     if (bar && !bar.isDestroyed()) {
-      letPointerThrough();
       bar.blur();
       bar.hide();
       tellBar();
@@ -382,7 +389,7 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
       }
       showBar();
     },
-    "point:pointer": (isOnShape) => { if (isOnShape) bar.setIgnoreMouseEvents(false); else letPointerThrough(); },
+    "point:pointer": takePointer,
     "point:reach": (part) => {
       reach = part;
       cutWhenStill();
