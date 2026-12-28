@@ -94,6 +94,7 @@ async function serve(path: string, init?: RequestInit): Promise<unknown> {
     if (fixture.loginsDown) throw new Error("no answer");
     return { logins: [], onePassword: fixture.onePassword };
   }
+  if (path === "/api/home") return { home: null, reachable: true, devices: [] };
   if (path === "/api/connectors/apps") return APPS;
   if (path === "/api/connectors/accounts") {
     if (home.offline) throw new ApiError("Home is offline", 503, { error: "Home is offline", code: "home_offline" });

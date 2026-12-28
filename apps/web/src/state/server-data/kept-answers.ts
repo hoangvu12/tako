@@ -19,8 +19,19 @@ const isRefused = (error: unknown) => error instanceof ApiError && (error.status
 const beforeTheNextPressOrPaint = queueMicrotask;
 notifyManager.setScheduler(beforeTheNextPressOrPaint);
 
+const mayAnswerNextTime = ({ state }: Query) => state.status === "error" && state.data === undefined && !isRefused(state.error);
+
+function readsThatFailedAreAskedAtTheNextOpening(): QueryCache {
+  const reads = new QueryCache({ onError: (error, query) => { if (isRefused(error)) query.setState({ data: undefined }); } });
+  const afterAnotherPartTookItsPlace = queueMicrotask;
+  reads.subscribe(({ type, query }) => {
+    if (type === "observerRemoved") afterAnotherPartTookItsPlace(() => { if (query.getObserversCount() === 0 && mayAnswerNextTime(query)) reads.remove(query); });
+  });
+  return reads;
+}
+
 const answersOfOneServer = () => new QueryClient({
-  queryCache: new QueryCache({ onError: (error, query) => { if (isRefused(error)) query.setState({ data: undefined }); } }),
+  queryCache: readsThatFailedAreAskedAtTheNextOpening(),
   defaultOptions: {
     queries: { networkMode: "always", retry: false, retryOnMount: false, refetchOnWindowFocus: false, refetchOnReconnect: false, gcTime: Infinity },
     mutations: { networkMode: "always", retry: false },

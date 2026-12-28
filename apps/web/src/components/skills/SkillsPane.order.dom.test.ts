@@ -198,19 +198,16 @@ it("why a save failed is still there after leaving, never shows for another bot,
   await until(() => !onScreen().includes("Travel is in use."));
 });
 
-it("a first read that failed is not asked again by opening the page again, only by Try again or a change", async () => {
+it("a first read that failed is asked again by Try again and by opening the page again, and not while it stays open or closed", async () => {
   show({ bot: nova });
   await reply(`GET ${LIST}`, { error: "no" }, { status: 500 });
   await says("Couldn't load your skills.");
-  close();
-  show({ bot: nova });
   await settled();
-  expect(sent(`GET ${LIST}`)).toHaveLength(1);
-  await says("Couldn't load your skills.");
+  expect(sent(`GET ${LIST}`), "the page stays open").toHaveLength(1);
   await press("Try again");
   await reply(`GET ${LIST}`, { error: "no" }, { nth: 2, status: 500 });
+  await says("Couldn't load your skills.");
   close();
-  skillsChanged();
   await settled();
   expect(sent(`GET ${LIST}`), "nobody looks").toHaveLength(2);
   show({ bot: nova });
