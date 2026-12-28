@@ -14,6 +14,7 @@ import { QueuedBehindError, sendOutbox } from "./send-outbox"; import { inThread
 import { chatSnapshotPath, MESSAGE_PAGE_SIZE } from "./boot-reads";
 import { bootPart, loadSnapshotBoundary, normalizeSnapshotFailure, readFirstChat, type SyncPart, type SyncState } from "./startup-reads";
 export { backgroundSyncing, loadSnapshotBoundary } from "./startup-reads";
+import { keepUnchangedParts } from "./server-data/unchanged-parts";
 import { createContext, startTransition, use, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import type { CardRuleField } from "../../../../packages/shared/permission-rules";
@@ -421,6 +422,8 @@ export interface AppState {
   instances: InstanceInfo[];
   modelVariantSessions: Record<string, ModelVariantSession>;
   config: ConfigStatus | null;
+  instanceListsHeard: number;
+  settingsHeard: number;
   liveCall: LiveCallState | null;
   liveCallVersion: number;
   liveCallLookupSeq: number;
@@ -926,9 +929,9 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
       return { ...state, webhookAttempts: attempts.slice(-2_000) };
     }
     case "instances":
-      return { ...state, instances: action.instances };
+      return { ...state, instances: keepUnchangedParts(state.instances, action.instances), instanceListsHeard: state.instanceListsHeard + 1 };
     case "configStatus":
-      return { ...state, config: action.config };
+      return { ...state, config: keepUnchangedParts(state.config, configStatusFromFrame(action.config)), settingsHeard: state.settingsHeard + 1 };
     case "liveCall":
       return { ...state, liveCall: action.call, liveCallVersion: state.liveCallVersion + 1 };
     case "liveCallLookup":
@@ -1539,6 +1542,8 @@ export const initialState: AppState = {
   sections: [],
   instances: [],
   config: null,
+  instanceListsHeard: 0,
+  settingsHeard: 0,
   liveCall: null,
   liveCallVersion: 0,
   liveCallLookupSeq: 0,
@@ -1678,7 +1683,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [tellReaders]);
   useLayoutEffect(function tellReadersThatDrewWhileThisStateWaited() { tellReaders(state); }, [state, tellReaders]);
   const stateRef = useRef(state), selectionRevision = useRef(0);
-  stateRef.current = state; const hostTts = state.config?.tts; useEffect(() => noteHostVoice(hostTts), [hostTts]); const sharedVoiceInput = state.config?.voiceInput; useEffect(() => noteServerVoiceInput(sharedVoiceInput), [sharedVoiceInput]);
+  stateRef.current = state; const hostTts = state.config?.tts; useEffect(() => noteHostVoice(hostTts), [hostTts]); const sharedVoiceInput = state.config?.voiceInput; useEffect(() => noteServerVoiceInput(sharedVoiceInput), [sharedVoiceInput, state.settingsHeard]);
   const { invalidate: invalidateTranscripts, heldChats } = useSelectedTranscript(state, rawDispatch, MESSAGE_PAGE_SIZE, transcriptCache);
   useTranscriptCache(state, rawDispatch, transcriptCache);
   const clearChatError = useCallback(() => {
@@ -2665,7 +2670,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         case "config":
           rawDispatch({
             type: "configStatus",
-            config: configStatusFromFrame(frame as unknown as ConfigStatusFrame),
+            config: frame as unknown as ConfigStatus,
           });
           {
             const instances = partByKey.get("instances");

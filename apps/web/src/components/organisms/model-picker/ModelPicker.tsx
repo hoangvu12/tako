@@ -112,7 +112,7 @@ export function ModelPicker({
   const menuId = useId();
   const profile = state.bots.find((candidate) => candidate.id === bot.id) ?? bot;
   const selection = threadId ? answeringModel(profile, threadId, ownModel(profile, threadId).selection) : bot.modelSelection;
-  useEffect(() => setRefreshFailedId(null), [state.instances]);
+  useEffect(() => setRefreshFailedId(null), [state.instanceListsHeard]);
   const offered = state.instances.filter((instance) => instance.instanceId === selection.instanceId || !signInRefusedHere(instance));
   const instances = withTypedModels(offered, selection, query);
   const active = instances.find((instance) => instance.instanceId === selection.instanceId);

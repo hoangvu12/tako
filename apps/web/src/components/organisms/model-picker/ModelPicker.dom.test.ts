@@ -8,6 +8,7 @@ import type { Bot, InstanceInfo } from "@/state/store";
 
 const fixture = vi.hoisted(() => ({
   instances: [] as InstanceInfo[],
+  instanceListsHeard: 0,
   bots: [] as Bot[],
   dispatch: vi.fn(),
   refreshModels: vi.fn(() => Promise.resolve()),
@@ -16,7 +17,7 @@ const fixture = vi.hoisted(() => ({
 vi.mock("@/state/store", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/state/store")>()),
   useStore: () => ({
-    state: { instances: fixture.instances, bots: fixture.bots, modelVariantSessions: {}, config: {} },
+    state: { instances: fixture.instances, instanceListsHeard: fixture.instanceListsHeard, bots: fixture.bots, modelVariantSessions: {}, config: {} },
     dispatch: fixture.dispatch,
     refreshInstances: fixture.refreshInstances,
     refreshModels: fixture.refreshModels,
@@ -748,7 +749,7 @@ it("the failed-check note goes once the engines are read again", async () => {
   await settle();
   await settle();
   expect(menu()!.querySelector("[role=alert]")).not.toBeNull();
-  fixture.instances = [{ ...empty }];
+  fixture.instanceListsHeard += 1;
   render();
   await settle();
   expect(menu()!.querySelector("[role=alert]")).toBeNull();
