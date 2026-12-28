@@ -23,7 +23,7 @@ describe("the one tool on programs, on the real desktop", () => {
   let house: ChildProcess | undefined, desktop: DesktopSession, home = "";
   const state = () => JSON.parse(readFileSync(join(home, "state.json"), "utf8").replace(/^\uFEFF/u, "")) as { account: string; played: string[][]; asked: string[]; passwords: string[]; shared: string[] };
   let request = { id: "r1", text: "" };
-  const jobs = createKnownJobs(createJobStore(() => join(home, "bot")));
+  const jobs = createKnownJobs(createJobStore(() => join(home, "bot")), () => undefined);
   const tools = createControlTools<ControlTurn>({
     isOn: () => true, hasBrowser: () => false, jobs, request: () => request, place: () => ({ computerId: "studio", computerName: "Studio PC", system: process.platform }), told() {},
     browser: async () => { throw new Error("there is no browser here"); },
@@ -76,6 +76,7 @@ describe("the one tool on programs, on the real desktop", () => {
       request = { id: "first", text: "Start Star Harbor with the account Marlin 2" };
       const learned = await give({ window: "Game house", steps: [face, press("Switch account"), press("Marlin 2"), press("Star Harbor"), press("Play")], learn: { title: "Start a game", lists: 1, changes: { account: "Marlin 2", game: "Star Harbor" } } });
       expect(learned.said).toContain('Saved as the job "start-a-game"');
+      expect(jobs.view("bot", "start-a-game")!.ways[0]!.steps[1]!.nameless).toEqual({ at: expect.stringMatching(/^top-/), rightOf: expect.anything() });
       house!.kill();
       await expect.poll(() => house!.exitCode ?? house!.signalCode).not.toBeNull();
       rmSync(join(home, "state.json"));
@@ -92,6 +93,13 @@ describe("the one tool on programs, on the real desktop", () => {
     const face = await openHouse("locked"), { said } = await control("Game house", face, press("Switch account"), press("Marlin 2"), press("Star Harbor"), press("Play"));
     expect(said).toContain("Marlin 2 is signed out");
     expect(state()).toMatchObject({ account: "Kestrel", asked: ["Marlin 2"], played: [], passwords: [] });
+    const field = Number(/^(\d+) textfield/mu.exec((await control("Game house", { do: "read" })).said)?.[1]);
+    const typed = await control("Game house", { do: "type", number: field, text: "hunter-2-long" });
+    expect(typed.isError, typed.said).toBe(false);
+    expect(typed.said).not.toContain("hunter-2-long");
+    expect(typed.said).toContain("filled in, not shown");
+    await control("Game house", press("Sign in"));
+    expect(state().passwords).toEqual(["hunter-2-long"]);
   }, 90_000);
 
   run("stops at a question it was not told about", async () => {

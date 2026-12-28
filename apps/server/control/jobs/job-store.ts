@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { z } from "zod";
 
 import { readFileIfPresent, writeFileAtomic } from "../../atomic.ts";
+import { listChanged } from "../../list-changes.ts";
+import { SPOT } from "../screen.ts";
 import { plainName } from "../words.ts";
 
 const TEXT = z.string();
@@ -11,16 +13,17 @@ const SHOWN = z.object({ text: TEXT, words: z.array(TEXT).optional() });
 const SAVED_STEP = z.object({
   do: z.enum(["open", "press", "type", "choose", "key", "scroll", "wait", "read"]),
   name: TEXT.optional(), kind: TEXT.optional(), near: TEXT.optional(), text: TEXT.optional(), url: TEXT.optional(), seconds: z.number().optional(),
-  look: z.object({ drawn: TEXT, isOnly: z.boolean(), beside: TEXT, x: z.number(), y: z.number() }).optional(),
+  look: z.object({ drawn: TEXT, isOnly: z.boolean(), beside: TEXT, spot: SPOT, x: z.number(), y: z.number() }).optional(),
   readAfter: z.object({ words: TEXT, hasSign: z.boolean(), hasCommas: z.boolean() }).optional(),
-  wasOn: z.boolean().optional(), headed: z.literal(true).optional(),
+  wasOn: z.boolean().optional(), headed: z.literal(true).optional(), isSecret: z.literal(true).optional(),
   shown: z.array(SHOWN), question: TEXT.optional(),
 });
-const PLACE = z.object({ computerId: TEXT, computerName: TEXT, wentThrough: z.number(), lastAt: z.number() });
+const PLACE = z.object({ computerId: TEXT, computerName: TEXT, system: TEXT, wentThrough: z.number(), lastAt: z.number() });
 const WAY = z.object({ system: TEXT, blanks: z.array(TEXT), steps: z.array(SAVED_STEP).min(1), places: z.array(PLACE) });
 export const JOB = z.object({
-  id: z.string().regex(/^[a-z0-9-]{1,60}$/u), title: TEXT, window: TEXT.optional(), site: TEXT.optional(), ways: z.array(WAY).min(1),
+  id: z.string().regex(/^[a-z0-9-]{1,60}$/u), title: TEXT, window: TEXT.optional(), site: TEXT.optional(), siteName: TEXT.optional(), ways: z.array(WAY).min(1),
   learnedAt: z.number(), usedAt: z.number().optional(), firstTookMs: z.number(), lastTookMs: z.number().optional(), requests: z.array(TEXT),
+  stoppedLastTime: z.object({ system: TEXT, step: z.number() }).optional(),
 });
 export type Shown = z.infer<typeof SHOWN>;
 export type SavedStep = z.infer<typeof SAVED_STEP>;
@@ -51,16 +54,17 @@ export function createJobStore(botFolder: (botId: string) => string) {
   function save(botId: string, job: Job): void {
     mkdirSync(folder(botId), { recursive: true, mode: 0o700 });
     writeFileAtomic(file(botId, job.id), JSON.stringify(job), { mode: 0o600 });
+    listChanged("known-jobs");
   }
   return {
     list, read, known, freeId, save,
     takeIn(botId: string, jobs: readonly Job[]): void {
       for (const job of jobs) if (!known(botId, job)) save(botId, { ...job, id: freeId(botId, job.title) });
     },
-    remove(botId: string, id: string): boolean {
-      if (!read(botId, id)) return false;
+    remove(botId: string, id: string): void {
+      if (!read(botId, id)) return;
       rmSync(file(botId, id));
-      return true;
+      listChanged("known-jobs");
     },
   };
 }

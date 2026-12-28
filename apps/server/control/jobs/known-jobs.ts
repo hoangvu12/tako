@@ -1,9 +1,11 @@
-import type { KnownJob, KnownJobRow, KnownJobStep } from "../../../../packages/shared/known-jobs.ts";
+import type { KnownJob, KnownJobSpot, KnownJobStep } from "../../../../packages/shared/known-jobs.ts";
+import { systemName } from "../../computers/computer-page.ts";
 import { clean } from "../../records-block.ts";
 import { blankOut, fillIn, named, withoutNumbers, wordsOf, type Filled } from "./blanks.ts";
 import { ANY_SYSTEM, isReadyOn, type Job, type JobStore, type SavedStep, type Way } from "./job-store.ts";
 import type { Recorder, ToLearn } from "./recorder.ts";
 import { stepInWords, type JobRun } from "./run-job.ts";
+import { siteNameOf } from "./site-name.ts";
 
 export interface JobPlace { computerId: string; computerName: string; system: string }
 export interface JobRequest { id: string; text: string }
@@ -12,23 +14,23 @@ export interface JobUse { name: string; fill: Filled; again?: boolean }
 const MOST_REQUESTS = 50, MOST_LISTED = 30, TITLE_CHARS = 120;
 const quoted = (text: string) => JSON.stringify(text);
 
+const spotView = ({ beside, spot: { at, rightOf, leftOf } }: NonNullable<SavedStep["look"]>, blanks: readonly string[]): KnownJobSpot => ({
+  ...(at ? { at } : {}), ...(rightOf ? { rightOf: wordsOf(rightOf, blanks) } : {}), ...(leftOf ? { leftOf: wordsOf(leftOf, blanks) } : {}), ...(beside && !rightOf && !leftOf ? { inRow: wordsOf(beside, blanks) } : {}),
+});
 const stepView = (step: SavedStep, blanks: readonly string[]): KnownJobStep => ({
-  do: step.do, ...(step.kind ? { kind: step.kind } : {}), ...(step.name !== undefined ? { name: wordsOf(step.name, blanks) } : {}), ...(step.look ? { nameless: wordsOf(step.look.beside, blanks) } : {}),
+  do: step.do, ...(step.kind ? { kind: step.kind } : {}), ...(step.name !== undefined ? { name: wordsOf(step.name, blanks) } : {}), ...(step.look ? { nameless: spotView(step.look, blanks) } : {}),
   ...(step.near !== undefined ? { near: wordsOf(step.near, blanks) } : {}), ...(step.text !== undefined ? { text: wordsOf(step.text, blanks) } : {}),
   ...(step.readAfter ? { readAfter: wordsOf(step.readAfter.words, blanks) } : {}), ...(step.url !== undefined ? { address: wordsOf(step.url, blanks) } : {}),
 });
 
-const rowView = (job: Job): KnownJobRow => ({
-  id: job.id, title: job.title, where: job.window ?? job.site ?? "", on: job.window === undefined ? "website" : "program",
-  computers: [...new Set(job.ways.flatMap(({ places }) => places.map(({ computerName }) => computerName)))],
-  isReadyForRoutines: job.ways.some((way) => way.places.some(({ computerId }) => isReadyOn(way, computerId))), learnedAt: job.learnedAt, ...(job.usedAt ? { usedAt: job.usedAt } : {}),
-});
-
 const jobView = (job: Job): KnownJob => ({
-  ...rowView(job), changes: [...new Set(job.ways.flatMap(({ blanks }) => blanks))], firstTookMs: job.firstTookMs, ...(job.lastTookMs === undefined ? {} : { lastTookMs: job.lastTookMs }),
+  id: job.id, title: job.title, where: job.window ?? job.siteName ?? job.site ?? "", on: job.window === undefined ? "website" : "program",
+  computers: [...new Set(job.ways.flatMap(({ places }) => places.map(({ computerName }) => computerName)))],
+  isReadyForRoutines: job.ways.some((way) => way.places.some(({ computerId }) => isReadyOn(way, computerId))), learnedAt: job.learnedAt, ...(job.usedAt ? { usedAt: job.usedAt } : {}), ...(job.stoppedLastTime ? { stoppedLastTime: job.stoppedLastTime } : {}),
+  changes: [...new Set(job.ways.flatMap(({ blanks }) => blanks))], firstTookMs: job.firstTookMs, ...(job.lastTookMs === undefined ? {} : { lastTookMs: job.lastTookMs }),
   ways: job.ways.map((way) => ({
     system: way.system, steps: way.steps.map((step) => stepView(step, way.blanks)),
-    workedOn: way.places.map(({ computerId, computerName, wentThrough, lastAt }) => ({ computerId, computer: computerName, times: wentThrough + 1, lastAt, isReadyForRoutines: isReadyOn(way, computerId) })),
+    workedOn: way.places.toSorted((one, other) => other.lastAt - one.lastAt).map(({ computerId, computerName, system, wentThrough, lastAt }) => ({ computerId, computer: computerName, system, times: wentThrough + 1, lastAt, isReadyForRoutines: isReadyOn(way, computerId) })),
   })),
 });
 
@@ -47,19 +49,26 @@ function onlyWhatShowedTwice(steps: readonly SavedStep[], before: readonly Saved
 
 const withRequest = (job: Job | undefined, { id }: JobRequest) => [...(job?.requests ?? []).filter((one) => one !== id), id].slice(-MOST_REQUESTS);
 
-export function createKnownJobs(store: JobStore) {
+export function createKnownJobs(store: JobStore, nameNow: (computerId: string) => string | undefined) {
+  const withNamesNow = (job: Job): Job => ({
+    ...job, ways: job.ways.map((way) => ({ ...way, places: way.places.map((place) => ({ ...place, computerName: nameNow(place.computerId) ?? place.computerName })) })),
+  });
   const systemOf = (place: JobPlace, window: string | undefined) => window === undefined ? ANY_SYSTEM : place.system;
+  function asItWas(botId: string, job: Job, way: Way): Job | null {
+    const kept = store.read(botId, job.id);
+    return kept?.ways.some((one) => JSON.stringify(one) === JSON.stringify(way)) ? kept : null;
+  }
 
   return {
-    rows: (botId: string): KnownJobRow[] => store.list(botId).map(rowView),
-    view: (botId: string, id: string): KnownJob | null => { const job = store.read(botId, id); return job && jobView(job); },
+    list: (botId: string): KnownJob[] => store.list(botId).map(withNamesNow).map(jobView),
+    view: (botId: string, id: string): KnownJob | null => { const job = store.read(botId, id); return job && jobView(withNamesNow(job)); },
     remove: store.remove,
 
     promptList(botId: string): string {
-      const jobs = store.list(botId);
+      const jobs = store.list(botId).map(withNamesNow);
       if (!jobs.length) return "";
       const lines = jobs.slice(0, MOST_LISTED).map((job) => {
-        const blanks = [...new Set(job.ways.flatMap((way) => way.blanks))], places = [...new Set(job.ways.flatMap((way) => way.places.map(({ computerName }) => computerName)))];
+        const blanks = [...new Set(job.ways.flatMap((way) => way.blanks))], places = [...new Set(job.ways.flatMap((way) => way.places.map(({ computerName, system }) => `${computerName} (${systemName(system)})`)))];
         return `- ${job.id}: ${clean(job.title, TITLE_CHARS)} (${clean(job.window ?? job.site ?? "a website", TITLE_CHARS)}${job.window === undefined ? "" : `; worked on ${clean(places.join(", "), TITLE_CHARS)}`})${blanks.length ? `; fill: ${blanks.map((name) => clean(name, 60)).join(", ")}` : ""}`;
       });
       return `\n\nJobs you have done before and know the steps of. When the request is one of these, do it with control and job (its name, and fill for what changes), before any other step:\n${lines.join("\n")}${jobs.length > MOST_LISTED ? `\nand ${jobs.length - MOST_LISTED} more: list them with the action known-job.list` : ""}\n`;
@@ -68,16 +77,16 @@ export function createKnownJobs(store: JobStore) {
     learn(botId: string, { recorder, request, window, place, ...toLearn }: Omit<ToLearn, "request"> & { recorder: Recorder; request: JobRequest; window?: string; place: JobPlace }): { said: string; learned?: { id: string; title: string } } {
       const system = systemOf(place, window), result = recorder.learn({ ...toLearn, request: request.text }), { title, changes } = toLearn;
       if ("notSaved" in result) return { said: `The job was not saved: ${result.notSaved}.` };
-      const { blanks, steps, startedAt, startsAt } = result, now = Date.now(), site = window === undefined ? URL.parse(startsAt.host)?.host ?? "" : undefined;
+      const { blanks, steps, startedAt, startsAt } = result, now = Date.now(), { scene } = startsAt, site = window === undefined ? URL.parse(scene.address)?.host ?? "" : undefined;
       const first: SavedStep[] = steps[0]!.do === "open" ? [] : [{ do: "open", ...(window === undefined ? { url: startsAt.address } : {}), shown: [] }];
       const generalTitle = clean(named(blankOut(title, blanks, changes), blanks), TITLE_CHARS), known = store.known(botId, { title: generalTitle, site, window }), before = known?.ways.find((way) => way.system === system);
       const way: Way = {
         system, blanks, steps: onlyWhatShowedTwice([...first, ...steps], before && before.blanks.join() === blanks.join() ? before.steps : []),
-        places: [{ computerId: place.computerId, computerName: place.computerName, wentThrough: 0, lastAt: now }],
+        places: [{ ...place, wentThrough: 0, lastAt: now }],
       };
       const job: Job = {
-        learnedAt: now, firstTookMs: now - startedAt, ...known, id: known?.id ?? store.freeId(botId, generalTitle), title: generalTitle,
-        ...(window === undefined ? { site } : { window }), ways: [...(known?.ways ?? []).filter((one) => one !== before), way], requests: withRequest(known, request),
+        learnedAt: now, firstTookMs: now - startedAt, ...known, stoppedLastTime: undefined, id: known?.id ?? store.freeId(botId, generalTitle), title: generalTitle,
+        ...(window === undefined ? { site, siteName: siteNameOf(scene, (text) => blankOut(text, blanks, changes)) } : { window }), ways: [...(known?.ways ?? []).filter((one) => one !== before), way], requests: withRequest(known, request),
       };
       store.save(botId, job);
       return {
@@ -100,11 +109,16 @@ export function createKnownJobs(store: JobStore) {
     },
 
     wentThrough(botId: string, { job, way, place }: { job: Job; way: Way; place: JobPlace }, run: JobRun, tookMs: number): void {
-      const kept = store.read(botId, job.id);
-      if (!kept?.ways.some((one) => JSON.stringify(one) === JSON.stringify(way))) return;
+      const kept = asItWas(botId, job, way);
+      if (!kept) return;
       const now = Date.now(), before = way.places.find(({ computerId }) => computerId === place.computerId);
-      const places = [...way.places.filter((one) => one !== before), { computerId: place.computerId, computerName: place.computerName, wentThrough: (before?.wentThrough ?? 0) + 1, lastAt: now }];
-      store.save(botId, { ...kept, usedAt: now, lastTookMs: tookMs, ways: kept.ways.map((one) => one.system === way.system ? { ...way, steps: run.steps, places } : one) });
+      const places = [...way.places.filter((one) => one !== before), { ...place, wentThrough: (before?.wentThrough ?? 0) + 1, lastAt: now }];
+      store.save(botId, { ...kept, stoppedLastTime: undefined, usedAt: now, lastTookMs: tookMs, ways: kept.ways.map((one) => one.system === way.system ? { ...way, steps: run.steps, places } : one) });
+    },
+
+    stopped(botId: string, { job, way }: { job: Job; way: Way }, step: number): void {
+      const kept = asItWas(botId, job, way);
+      if (kept) store.save(botId, { ...kept, stoppedLastTime: { system: way.system, step } });
     },
   };
 }

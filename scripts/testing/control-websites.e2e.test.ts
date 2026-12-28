@@ -42,6 +42,7 @@ const PAGES: Record<string, string> = {
   "/icons": `<div style="display:flex;gap:40px"><span>Volume</span><button onclick="tell('volume')"><svg width=20 height=20></svg></button><span>Brightness</span><button onclick="tell('brightness')"><svg width=20 height=20></svg></button></div>`,
   "/drawn": `<canvas id=board width=400 height=200 style="position:absolute;left:0;top:0" onclick="tell(event.offsetX>200?'right half':'left half')"></canvas>`,
   "/secret": `<label>Password <input type=password></label>`,
+  "/word": `<label>Name <input></label><label>Geheimwort <input type=password oninput="document.body.innerHTML='<h1>Welcome</h1>'"></label>`,
   "/reused": `<ul id=list></ul><script>let names=['Ada','Bob','Cleo'];list.innerHTML=names.map(()=>'<li><span></span> <button>Remove</button>').join('');const draw=()=>[...list.children].forEach((row,at)=>{row.hidden=!names[at];row.firstChild.textContent=names[at]||'';row.lastChild.onclick=()=>{tell(names[at]);names.splice(at,1);draw()}});draw()</script>`,
   "/grabbed": `<button onpointerdown="tell('sent');cover.hidden=false;setTimeout(()=>cover.hidden=true,150)">Send money</button><div id=cover hidden style="position:fixed;inset:0;background:#fff">Sending</div>`,
   "/extras": `<select id=toppings multiple onchange="tell([...this.selectedOptions].map((one)=>one.text).join())"><option>Olives<option>Ham<option>Basil</select><p id=row oncontextmenu="event.preventDefault();tell('menu')">Pizza</p><button onclick="out.textContent='Order placed'">Order</button><p id=out></p><div id=long></div><script>long.innerHTML=[...Array(500)].map((_,at)=>'<p>Line '+(at+1)+' of the long text</p>').join('')</script>`,
@@ -59,7 +60,7 @@ const PAGES: Record<string, string> = {
   "/upload": `<label><span role=button onclick="tell('asked')">Upload</span><input type=file hidden onclick="tell('went on');event.preventDefault()"></label>`,
   "/many": `<ul id=list></ul><script>list.innerHTML=[...Array(5000)].map((_,at)=>'<li>Mail '+(at+1)+' <button onclick="tell(this.parentElement.firstChild.data.trim())">Delete</button>').join('')</script>`,
   "/dead": `<button>Nothing</button>`,
-  "/house": `<div style="display:flex;gap:40px"><h1>Games</h1><span id=tools style="display:flex;gap:40px"></span><p id=who></p></div><div id=main></div><script>
+  "/house": `<meta property="og:site_name" content="Game house"><div style="display:flex;gap:40px"><h1>Games</h1><span id=tools style="display:flex;gap:40px"></span><p id=who></p></div><div id=main></div><script>
     const show=(html)=>{main.innerHTML=html},add=(name,run,to=main)=>{const one=document.createElement('button');one.innerHTML=name;one.onclick=run;to.append(one)};
     let account=change==='signed-in'?'Marlin 2':'Kestrel';const accounts=['Kestrel','Marlin','Marlin 2','Osprey'],games=['Comet Run','Star Harbor','Star Harbor Demo'];
     const me=()=>{who.textContent='Signed in as '+account},library=()=>{show('<h2>Library</h2>');for(const game of games)add(game,()=>page(game))};
@@ -85,7 +86,7 @@ describe("the one tool on websites, on the real browser", () => {
   let did: string[] = [];
   const session = `tako-ct-${randomBytes(3).toString("hex")}`;
   const ctx: StepContext = { botId: "bot-e2e", botName: "Ava", threadId: "thread-e2e", generation: "g1", turnId: () => null, record: false };
-  const folder = mkdtempSync(join(tmpdir(), "tako-jobs-")), jobs = createKnownJobs(createJobStore(() => folder)), lines: string[] = [];
+  const folder = mkdtempSync(join(tmpdir(), "tako-jobs-")), jobs = createKnownJobs(createJobStore(() => folder), () => undefined), lines: string[] = [];
   let request = { id: "r1", text: "" }, change = "", takenAfter = Infinity;
   const tools = createControlTools<ControlTurn>({
     isOn: () => true, hasBrowser: () => true, computer: async () => { throw new Error("there is no program here"); }, jobs, request: () => request, place: () => ({ computerId: "studio", computerName: "Studio PC", system: "linux" }), told: (_turn, what, { title }) => { lines.push(`${what} ${title}`); },
@@ -234,6 +235,13 @@ describe("the one tool on websites, on the real browser", () => {
     expect(said).toContain("filled in, not shown");
   });
 
+  job("says what it typed, and never what went into a password field, not even into one that is gone right after", async () => {
+    const { said } = await control(open("/word"), { do: "type", name: "Name", text: "ada" }, { do: "type", name: "Geheimwort", text: "hunter-3-long" });
+    expect(said).toContain('typed "ada"');
+    expect(said).toContain("Welcome");
+    expect(said).not.toContain("hunter-3-long");
+  });
+
   job("presses nothing in a row that took the place of the one it listed", async () => {
     const { said } = await control(open("/reused")), number = numberOf(said, /^\d+ .*Bob/);
     const after = await control({ do: "press", name: "Remove", near: "Ada" }, { do: "press", number });
@@ -316,7 +324,7 @@ describe("the one tool on websites, on the real browser", () => {
   const fresh = (text = "") => { did = []; request = { id: randomBytes(4).toString("hex"), text }; };
   const START = "Start a game with an account", start = { name: "start-a-game-with-an-account" };
   async function learnGame(): Promise<void> {
-    for (const { id } of jobs.rows("bot-e2e")) jobs.remove("bot-e2e", id);
+    for (const { id } of jobs.list("bot-e2e")) jobs.remove("bot-e2e", id);
     change = ""; fresh("Start Star Harbor with the account Marlin 2");
     const { said } = await control(open("/house")), face = numberOf(said, /no name/u);
     const done = await give({ steps: [{ do: "press", number: face }, press("Switch account"), press("Marlin 2"), press("Star Harbor"), press("Play")], learn: { title: START, lists: 2, changes: { account: "Marlin 2", game: "Star Harbor" } } });
@@ -332,8 +340,12 @@ describe("the one tool on websites, on the real browser", () => {
       const { said, isError } = await play(account, game);
       expect(isError, said).toBe(false);
       expect(said).not.toContain("The job stopped");
+      expect(said.split("\n")[0]).toBe(`Job: "${START}"`);
       await expect.poll(() => did, { message: said }).toEqual([`${game} as ${account}`]);
-      expect(jobs.rows("bot-e2e")).toMatchObject([{ title: START, isReadyForRoutines: true }]);
+      const [known, ...others] = jobs.list("bot-e2e");
+      expect(others).toEqual([]);
+      expect(known).toMatchObject({ title: START, where: "Game house", isReadyForRoutines: true, ways: [{ workedOn: [{ computer: "Studio PC", system: "linux", times: 2 }] }] });
+      expect(known!.ways[0]!.steps[1]).toMatchObject({ do: "press", kind: "button", nameless: { at: "top-left", rightOf: ["Games"] } });
       expect(lines.slice(-2)).toEqual([`learned ${START}`, `used ${START}`]);
     }, 60_000);
 
@@ -345,7 +357,10 @@ describe("the one tool on websites, on the real browser", () => {
       expect(said).toContain("The job stopped at step ");
       expect(said).toContain(why);
       expect(did, said).toEqual([]);
-      expect(jobs.rows("bot-e2e")).toMatchObject([{ isReadyForRoutines: false }]);
+      expect(jobs.list("bot-e2e")).toMatchObject([{ isReadyForRoutines: false, stoppedLastTime: { system: "website", step: Number(/The job stopped at step (\d+)/u.exec(said)![1]) } }]);
+      change = "";
+      await play();
+      expect(jobs.list("bot-e2e")[0]!.stoppedLastTime).toBeUndefined();
     }, 60_000);
 
   run("starts no saved job twice for one request, and none with something left open", async () => {
@@ -366,6 +381,7 @@ describe("the one tool on websites, on the real browser", () => {
     const { said } = await control(open("/people")), of = numberOf(said, /^\d+ button.*Ada/u);
     const learned = await give({ steps: [{ do: "press", number: of }], learn: { title: "Remove someone from the list", lists: 2, changes: { person: "Ada" } } });
     expect(learned.said).toContain("Saved as the job");
+    expect(jobs.view("bot-e2e", "remove-someone-from-the-list")!.ways[0]!.steps.at(-1)!.nameless).toMatchObject({ inRow: [{ blank: "person" }] });
     did = []; change = "Bob"; fresh();
     expect((await give({ job: { name: "remove-someone-from-the-list", fill: { person: "Ada" } } })).said).toContain("The job stopped at step ");
     expect(did).toEqual([]);
@@ -398,6 +414,10 @@ describe("the one tool on websites, on the real browser", () => {
     await give({ steps: [open("/sign-in"), { do: "type", name: "Name", text: "ada" }, { do: "type", name: "Password", text: "correct horse" }, press("Sign in")], learn: { title: "Sign in", lists: 1, changes: { name: "ada", password: "correct horse" } } });
     const [saved] = readdirSync(join(folder, "jobs")).filter((name) => name.startsWith("sign-in"));
     expect(readFileSync(join(folder, "jobs", saved!), "utf8")).not.toMatch(/correct|horse|ada/u);
+    fresh();
+    const { said } = await give({ job: { name: "sign-in", fill: { name: "ada", password: "battery staple" } } });
+    expect(said).toContain("ada");
+    expect(said).not.toContain("battery staple");
   }, 60_000);
 
   const today = async (name: string, args: Record<string, unknown>) => {

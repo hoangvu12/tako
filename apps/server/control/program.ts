@@ -1,11 +1,12 @@
 import { z } from "zod";
 
 import { NO_PAGE, WENT_AWAY, type Acted } from "../browser/control-step.ts";
-import type { Found, ListedThing, Scene, Thing } from "../browser/page-things.ts";
+import { HIDDEN_VALUE, type Found, type ListedThing, type Scene, type Thing } from "../browser/page-things.ts";
 import { jsonIn, textOf, type ToolResult } from "../computers/code-mode/script-tool.ts";
 import type { DesktopTool } from "../computers/device-control/desktop-tools.ts";
+import { namesASecret } from "../redact.ts";
 import { isAlike, patchesOf } from "./jobs/picture-patch.ts";
-import { StepFailed, type Numbered, type Place, type Screen } from "./screen.ts";
+import { partOf, StepFailed, type Numbered, type Place, type Screen, type Spot } from "./screen.ts";
 import { holdsWords, inOneLine, plainName } from "./words.ts";
 
 export type CallComputer = (name: DesktopTool, args: Record<string, unknown>) => Promise<ToolResult>;
@@ -23,7 +24,7 @@ const REFUSAL = z.object({ code: z.string().optional(), message: z.string(), sug
 const ANSWER = z.object({ data: z.unknown().optional(), error: REFUSAL.optional() });
 
 interface Part { element: Element; parent: Part | null; window: Window; text: string }
-interface Item extends Part { ref: string; number: number; name: string; beside: string; kind: string }
+interface Item extends Part { ref: string; number: number; name: string; beside: string; sides: Pick<Spot, "rightOf" | "leftOf">; kind: string }
 interface Look { id: number; windows: Window[]; main: Window; items: Item[]; lines: string[]; parts: Part[] }
 
 const FIELDS: ReadonlySet<string> = new Set(["textfield", "textarea", "textbox", "combobox", "searchfield", "searchbox", "spinbutton"]);
@@ -36,9 +37,9 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const middle = ({ x, y, width, height }: z.infer<typeof BOX>) => ({ x: Math.round(x + width / 2), y: Math.round(y + height / 2) });
 const covers = (box: z.infer<typeof BOX>, { x, y }: Place) => x >= box.x && x <= box.x + box.width && y >= box.y && y <= box.y + box.height;
 const has = ({ states = [] }: Element, state: string) => states.includes(state);
-const isSecret = ({ role, states = [] }: Element) => [role, ...states].some((one) => /secure|password/iu.test(one));
+const isSecret = ({ role, name = "", states = [] }: Element) => [role, ...states].some((one) => /secure|password/iu.test(one)) || FIELDS.has(role) && namesASecret(name);
 const isOff = (element: Element) => has(element, "disabled");
-const valueOf = (element: Element) => isSecret(element) ? element.value && "filled in, not shown" : element.value;
+const valueOf = (element: Element) => isSecret(element) ? element.value && HIDDEN_VALUE : element.value;
 const combo = (key: string) => key.split("+").map((part) => KEYS[part.trim().toLowerCase()] ?? part.trim().toLowerCase()).join("+");
 
 class NotDelivered extends StepFailed {
@@ -51,15 +52,17 @@ class NotDelivered extends StepFailed {
   }
 }
 
-function besideOf(part: Part, texts: readonly Part[]): string {
-  const { name = "", bounds } = part.element;
-  if (!name && bounds) {
-    const at = middle(bounds);
-    const level = texts.filter((one) => one.window === part.window && one.element.bounds && Math.abs(middle(one.element.bounds).y - at.y) < SAME_ROW)
-      .map((one) => ({ text: one.element.name!.slice(0, NEAR_CHARS / 2), x: middle(one.element.bounds!).x })).sort((one, other) => one.x - other.x);
-    const before = level.findLast(({ x }) => x < at.x), after = level.find(({ x }) => x > at.x), sides = [before && `right of ${before.text}`, after && `left of ${after.text}`].filter(Boolean).join(", ");
-    if (sides) return sides;
-  }
+function sidesOf({ window, element: { name, bounds } }: Part, texts: readonly Part[]): Pick<Spot, "rightOf" | "leftOf"> {
+  if (name || !bounds) return {};
+  const at = middle(bounds), level = texts.filter((one) => one.window === window && one.element.bounds && Math.abs(middle(one.element.bounds).y - at.y) < SAME_ROW)
+    .map((one) => ({ text: one.element.name!.slice(0, NEAR_CHARS / 2), x: middle(one.element.bounds!).x })).sort((one, other) => one.x - other.x);
+  const before = level.findLast(({ x }) => x < at.x), after = level.find(({ x }) => x > at.x);
+  return { ...(before ? { rightOf: before.text } : {}), ...(after ? { leftOf: after.text } : {}) };
+}
+
+function besideOf(part: Part, { rightOf, leftOf }: Pick<Spot, "rightOf" | "leftOf">): string {
+  const { name = "" } = part.element, sides = [rightOf && `right of ${rightOf}`, leftOf && `left of ${leftOf}`].filter(Boolean).join(", ");
+  if (sides) return sides;
   for (let up = part.parent; up?.parent; up = up.parent) if (up.text.length > name.length + 1) return up.text.slice(0, NEAR_CHARS);
   return "";
 }
@@ -139,7 +142,7 @@ export function programScreen(call: CallComputer, title: string): Screen {
     for (const window of windows) walk(await treeOf(window, open), null, window);
     const texts = parts.filter(({ element }) => element.name && !element.ref_id && element.role !== "window");
     const items = parts.filter(({ element }) => element.ref_id && element.role !== "window")
-      .map((part, at): Item => ({ ...part, ref: part.element.ref_id!, number: at + 1, name: inOneLine(part.element.name ?? ""), beside: besideOf(part, texts), kind: part.element.role }));
+      .map((part, at): Item => { const sides = sidesOf(part, texts); return { ...part, ref: part.element.ref_id!, number: at + 1, name: inOneLine(part.element.name ?? ""), beside: besideOf(part, sides), sides, kind: part.element.role }; });
     lookedAt = Date.now();
     return last = { id: ++looks, windows, main, items, parts, lines: texts.map(({ element }) => inOneLine(element.name!)) };
   }
@@ -285,6 +288,7 @@ export function programScreen(call: CallComputer, title: string): Screen {
       else try { await act({ command: "set-value", ref_id: ref, value: text }, false); }
       catch (error) { if (!(error instanceof NotDelivered)) throw error; await byKeyboard(); }
       const { items } = await look(), now = items.find((one) => one.name === name && one.kind === kind && (name || one.beside === beside));
+      if (text && isSecret(item.element)) return { isKnown: true, now: HIDDEN_VALUE };
       return { isKnown: true, ...(now ? { now: valueOf(now.element) ?? "" } : {}) };
     },
     choose: (at, text, { isReal }) => acted(() => act({ command: "select", ref_id: itemOf(at).ref, value: text }, isReal)),
@@ -303,8 +307,8 @@ export function programScreen(call: CallComputer, title: string): Screen {
       return null;
     },
     async drawnAt(at) {
-      const seen = last ?? await look(), nameless = namelessIn(seen), [drawn, ...others] = await patches(seen, ["number" in at ? placeOf(itemOf(at), seen) : at, ...nameless]) ?? [];
-      return drawn === undefined ? null : { drawn, isOnly: others.filter((other) => isAlike(other, drawn)).length === 1 };
+      const seen = last ?? await look(), item = "number" in at ? itemOf(at) : null, place = item ? placeOf(item, seen) : at, nameless = namelessIn(seen), [drawn, ...others] = await patches(seen, [place, ...nameless]) ?? [];
+      return drawn === undefined ? null : { drawn, isOnly: others.filter((other) => isAlike(other, drawn)).length === 1, spot: { ...partOf(place, front(seen).bounds), ...item?.sides } };
     },
     async alike(drawn, at) {
       const seen = await look(), nameless = namelessIn(seen);

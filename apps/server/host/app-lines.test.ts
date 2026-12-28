@@ -68,6 +68,13 @@ describe("the app's own lines", () => {
     expect(JSON.stringify(sent)).toContain("„Digest“ pausiert.");
   });
 
+  it("keeps a line for each job learned and used in one turn", () => {
+    const { lines, thread, rows } = chat();
+    lines.knownJob(thread, "used", { id: "start-a-game", title: "Start a game" });
+    lines.knownJob(thread, "used", { id: "order-a-mug", title: "Order a mug" });
+    expect(rows().map(({ event }) => event)).toEqual([{ kind: "known-job", state: "used", job: "start-a-game", name: "Start a game" }, { kind: "known-job", state: "used", job: "order-a-mug", name: "Order a mug" }]);
+  });
+
   it("says in the chat what happened to the person's computer the bot worked on", () => {
     const { lines, thread, rows } = chat();
     lines.computerTrouble(thread, "Workshop", "lost");

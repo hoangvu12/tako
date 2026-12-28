@@ -256,9 +256,9 @@ const TITLE_SUFFIXES: ReadonlyArray<readonly [host: RegExp, suffix: RegExp]> = [
 
 const LANGUAGES = new Set(["english", "deutsch", "español", "français", "português", "italiano", "nederlands", "polski", "svenska", "türkçe", "русский", "日本語", "中文", "한국어"]);
 
-const lettersOf = (text: string): string => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+export const lettersOf = (text: string): string => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 
-function siteWordOfHost(host: string): string {
+export function siteWordOfHost(host: string): string {
   const labels = host.split(".");
   const beforeEnding = labels.at(-2) ?? host;
   const endingHasTwoParts = labels.length > 2 && beforeEnding.length <= 3;

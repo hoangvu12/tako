@@ -2,7 +2,7 @@ import { isRecord } from "../../../packages/shared/json.ts";
 import { agentBrowserArguments } from "../browser/agent-browser-args.ts";
 import { stepAction } from "../browser/agent-browser-batch.ts";
 import { BATCH_TOOL } from "../browser/tools.ts";
-import { mask, redactSecretsInText, scrubHeldSecrets } from "../redact.ts";
+import { mask, namesASecret, redactSecretsInText, scrubHeldSecrets, withoutLiterals } from "../redact.ts";
 
 const VALUE = /(?:'([^'\n]+)'|"((?:[^"`$\n]|\$(?!\())+)"|([^\s;|&()<>`"'«»]+))/.source;
 const SAME_COMMAND = /(?:'[^'\n]*'|"[^"\n]*"|[^;|&\n'"]){0,2000}?/.source;
@@ -14,11 +14,9 @@ const MYSQL_PASSWORD = new RegExp(`(\\b(?:mysql|mariadb)[a-z-]*\\s(?:${SAME_COMM
 const SECRET_LABEL = /(?:passwor[dt]|passwd|passphrase|passcode|secret|credential|cookie|authorization|token|(?:api|private|session)[_ -]?key|[_.-]key)s?[_ -]?\d*(?:[_ -]?(?:value|hash|again|repeat|confirm|confirmation))?(?:\s+for\s.*)?(?:\s*\([^)]*\))?[\s:*]*$/i;
 const BARE_KEY = /^keys?$/i;
 const KEY_PRESS = /^(?:(?:control|ctrl|shift|alt|option|meta|cmd|command|super)\+)*(?:\S|f\d{1,2}|enter|return|tab|escape|esc|space|backspace|delete|insert|home|end|page ?(?:up|down)|(?:arrow ?)?(?:up|down|left|right))$/i;
-const SECRET_FIELD = /passwor[dt]|passwd|passphrase|passcode|\b(?:pass|pwd|pin|otp|cvv|cvc)\b|secret|token|one.?time|security code|card number|contraseña|senha|mot de passe|mật khẩu|пароль|密码|密碼|パスワード|비밀번호/iu;
 const NAMELESS_FIELD = /^(?:input|textbox|textarea|form|div|nth|child|of|type|first|last|text|e|\d|[\s()*,+~])*$/i;
 const FILLS_A_FIELD = /pass|pwd|\.value\b|setAttribute|execCommand|insertText/i;
 const NAMES_A_PLACE = /(?:querySelector(?:All)?|getElementById|getElementsBy\w+|closest|matches|Event|getAttribute|addEventListener)\(\s*$/;
-const LITERAL = /(["'`])((?:\\[\s\S]|(?!\1)[^\\])*)\1/g;
 const VARIABLE_REFERENCE = /^(?:\$\{?[A-Za-z_][A-Za-z0-9_]*\}?|%[A-Za-z_][A-Za-z0-9_]*%|\$)$/;
 
 const hidden = (value: string): string => VARIABLE_REFERENCE.test(value) ? value : mask(value);
@@ -52,12 +50,10 @@ export function withoutSecrets(value: unknown): unknown {
   });
 }
 
-export const namesASecret = (field: string): boolean => SECRET_FIELD.test(field);
-
 const mayHoldASecret = (field: string | undefined): boolean => field === undefined || namesASecret(field) || NAMELESS_FIELD.test(field);
 
 const withoutTypedText = (script: string): string => FILLS_A_FIELD.test(script)
-  ? script.replace(LITERAL, (whole, quote: string, text: string, at: number) => NAMES_A_PLACE.test(script.slice(0, at)) ? whole : `${quote}${mask(text)}${quote}`)
+  ? withoutLiterals(script, (at) => NAMES_A_PLACE.test(script.slice(0, at)))
   : script;
 
 type Args = Record<string, unknown>;

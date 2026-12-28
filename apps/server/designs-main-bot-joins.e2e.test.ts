@@ -64,7 +64,9 @@ it("gives the Designs and the saved jobs of a main bot that joins the one on Hom
   await expect.poll(() => ownMainBot(serverA), POLL).toBeUndefined();
 
   await expect.poll(async () => (await api(home, "GET", designsPath(main.id))).designs as DesignSummary[], POLL).toMatchObject([{ id: card.designId, name: "Shop app", picture: { file: expect.stringMatching(/-1\.png$/) } }]);
-  expect((await api(home, "GET", `/api/bots/${main.id}/known-jobs`)).jobs).toMatchObject([{ id: "order-a-mug", title: "Order a mug", where: "shop.example" }]);
+  expect((await api(home, "GET", `/api/bots/${main.id}/known-jobs`)).jobs).toMatchObject([{ id: "order-a-mug", title: "Order a mug", where: "shop.example", ways: [{ steps: [{ do: "open", address: ["https://shop.example/"] }] }] }]);
+  for (const time of ["first", "second"]) expect(await api(home, "DELETE", `/api/bots/${main.id}/known-jobs/order-a-mug`), time).toEqual({ ok: true });
+  expect((await api(home, "GET", `/api/bots/${main.id}/known-jobs`)).jobs).toEqual([]);
   const shown = (await cardIn(home, old.threadId))!;
   expect(shown).toEqual({ ...card, botId: main.id });
   expect(await bytesAt(home, designPicturePath(shown.botId, shown.picture!.file))).toEqual(picture);

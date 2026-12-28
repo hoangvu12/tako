@@ -1,7 +1,7 @@
 import { wasCancelled } from "../browser-dialogs.ts";
 import { BROWSER_CONTROL_TOOL, controlAnswer, type ControlAnswer, type ControlStep } from "../browser/control-step.ts";
 import { textOf, type ToolResult } from "../computers/code-mode/script-tool.ts";
-import { StepFailed, type Screen } from "./screen.ts";
+import { partOf, StepFailed, type Screen } from "./screen.ts";
 
 export type CallBrowser = (name: string, args: Record<string, unknown>) => Promise<ToolResult>;
 
@@ -37,7 +37,7 @@ export function websiteScreen(call: CallBrowser): Screen {
     },
     async drawnAt(at) {
       const nameless = "number" in at ? await ask("nameless", { do: "nameless" }) : [], own = nameless.find(({ thing }) => "number" in at && thing.number === at.number);
-      return own ? { drawn: own.drawn, isOnly: nameless.filter(({ drawn }) => drawn === own.drawn).length === 1 } : null;
+      return own ? { drawn: own.drawn, isOnly: nameless.filter(({ drawn }) => drawn === own.drawn).length === 1, spot: { ...partOf(own.thing, own.view), ...own.sides } } : null;
     },
     alike: async (drawn) => (await ask("nameless", { do: "nameless" })).filter((one) => one.drawn === drawn).map(({ thing }) => thing),
     takeNotes() { const taken = [...new Set(notes)]; notes = []; return taken; },

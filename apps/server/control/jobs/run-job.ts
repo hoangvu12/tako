@@ -1,4 +1,4 @@
-import type { Scene, Thing } from "../../browser/page-things.ts";
+import { HIDDEN_VALUE, type Scene, type Thing } from "../../browser/page-things.ts";
 import type { Step } from "../control-tool.ts";
 import { StepFailed, type Place, type Screen } from "../screen.ts";
 import { SHOWS_OTHER_TEXT, type StepRunner } from "../step-list.ts";
@@ -7,7 +7,6 @@ import { fillIn, fillInAddress, hasBlank, pageLine, withoutNumbers, type Filled 
 import type { SavedStep, Shown, Way } from "./job-store.ts";
 import { questionOf, valueAfter } from "./recorder.ts";
 
-const HIDDEN_VALUE = "filled in, not shown";
 const CHECK_MS = 2_500, BUSY_CHECK_MS = 9_000, POLL_MS = 30;
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const quoted = (text: string) => JSON.stringify(text);
@@ -26,7 +25,7 @@ export async function runJob({ way: { blanks, steps }, fill, hasGoneThrough, scr
     ...(step.text !== undefined ? { text: put(step.text) } : {}), ...(step.url !== undefined ? { url: fillInAddress(step.url, blanks, fill) } : {}),
     ...(step.seconds ? { seconds: step.seconds } : {}), ...(step.headed ? { headed: step.headed } : {}),
   });
-  const inWords = (step: SavedStep) => stepInWords(step, put, (url) => fillInAddress(url, blanks, fill));
+  const inWords = (step: SavedStep) => stepInWords(step.isSecret ? { ...step, text: undefined } : step, put, (url) => fillInAddress(url, blanks, fill));
 
   function compare(scene: Scene, shown: readonly Shown[]): { missing: Shown[]; seen: Shown[] } {
     const now = [...scene.lines, ...scene.things.map(({ name }) => name)], blanked = now.map((line) => pageLine(line, blanks, fill)), counted = blanked.map(withoutNumbers);
@@ -82,7 +81,7 @@ export async function runJob({ way: { blanks, steps }, fill, hasGoneThrough, scr
     try {
       const answer = await run(step);
       isDone = true;
-      said.push(`${at + 1} ${inWords(step)}: ${answer}`);
+      said.push(`${at + 1} ${inWords(step.do === "type" ? { ...step, text: undefined } : step)}: ${answer}`);
       if (step.do === "type" && answer.includes(SHOWS_OTHER_TEXT) && !answer.endsWith(quoted(HIDDEN_VALUE))) throw new StepFailed("the field does not show what was typed");
       if (step.do === "type" || step.do === "wait" || step.do === "read") seen.push(step);
       else await checked(step);

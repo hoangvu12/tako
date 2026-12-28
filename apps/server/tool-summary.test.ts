@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { HELD_SECRET_MASK } from "./redact.ts";
+import { HELD_SECRET_MASK, redactSecrets } from "./redact.ts";
 import { askInputSummary, commandSummary, previewIsPartial, toolDetailPreview } from "./tool-summary.ts";
 
 describe("toolDetailPreview", () => {
@@ -101,6 +101,38 @@ describe("askInputSummary", () => {
 
   it("redacts a key in a url", () => {
     expect(askInputSummary({ url: `https://h/?api_key=${"k".repeat(24)}` })).toBe("https://h/?api_key=«redacted 24 chars»");
+  });
+});
+
+describe("what a bot types", () => {
+  const PASSWORD = "hunter-2-long", steps = (...list: unknown[]) => ({ steps: list });
+  const says = (input: unknown) => [toolDetailPreview(input), toolDetailPreview(JSON.stringify(input)), askInputSummary(input), JSON.stringify(redactSecrets({ arguments: JSON.stringify(input) })), JSON.stringify(redactSecrets({ input }))];
+
+  it.each([
+    ["into a field called password", steps({ do: "type", name: "Password", text: PASSWORD })],
+    ["into a field whose name says nothing", steps({ do: "type", name: "Geheimwort", text: PASSWORD })],
+    ["by the field's number", steps({ do: "type", number: 4, near: "Name", text: PASSWORD })],
+    ["at a place", steps({ do: "type", x: 10, y: 20, text: PASSWORD })],
+    ["in a script step", steps({ do: "script", text: `await type("Password", "${PASSWORD}")` })],
+    ["behind a comment with an apostrophe", steps({ do: "script", text: `// don't wait\nawait type("Word", "${PASSWORD}")` })],
+    ["behind a pattern with a quote", steps({ do: "script", text: `const at = /"/u; await type("Word", '${PASSWORD}')` })],
+    ["in an answer to the page", steps({ do: "press", name: "Unlock", dialog: "accept", promptText: PASSWORD })],
+    ["in the script a schedule checks with", { check: { type: "script", code: `await tako("control", { job: { name: "sign-in", fill: { word: "${PASSWORD}" } } })` } }],
+    ["in a script of several tools", { title: "Sign in", script: `await tako("control", { steps: [{ do: "type", name: "Password", text: "${PASSWORD}" }] })` }],
+    ["for a job it knows", { job: { name: "sign-in", fill: { word: PASSWORD } } }],
+    ["for a job it learns", { learn: { title: "Sign in", lists: 1, changes: { word: PASSWORD } } }],
+    ["with the older browser tool", { selector: "Password", text: PASSWORD }],
+  ])("is hidden %s", (_where, input) => {
+    for (const said of says(input)) expect(said).not.toContain(PASSWORD);
+  });
+
+  it("still says where it was typed", () => {
+    for (const said of says(steps({ do: "type", name: "Search", text: "red mugs" }, { do: "script", text: "await type('Colour', 'red')" }))) for (const field of ["Search", "Colour"]) expect(said).toContain(field);
+  });
+
+  it("leaves lists of changes of other tools as they are", () => {
+    const input = { changes: [{ path: "a.ts" }], fill: { colour: "red" } };
+    expect(redactSecrets(input)).toEqual(input);
   });
 });
 

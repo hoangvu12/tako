@@ -73,6 +73,6 @@ export function askInputSummary(input: unknown): string | undefined {
     const written = [fields.content, fields.new_string].find((text) => typeof text === "string");
     return cut(written ? `${fields.file_path}\n${written}` : fields.file_path, LIMIT);
   }
-  const text = JSON.stringify(fields);
+  const text = JSON.stringify(redactSecrets(fields));
   return text === "{}" ? undefined : cut(text, LIMIT);
 }

@@ -1,16 +1,15 @@
 import type { Scene, Thing } from "../../browser/page-things.ts";
 import { sanitizeUrl } from "../../browser-tool-shape.ts";
-import { namesASecret } from "../../permissions/typed-passwords.ts";
-import { redactSecretsInText } from "../../redact.ts";
+import { namesASecret, redactSecretsInText } from "../../redact.ts";
 import type { Step } from "../control-tool.ts";
 import type { Drawing, Place } from "../screen.ts";
 import { inOneLine, plainName } from "../words.ts";
-import { blankOut, blankOutAddress, hasBlank, isOnlyBlanks, MOST_BLANKS, namesABlank, pageLine, standsIn, withoutNames, withoutNumbers, type Filled } from "./blanks.ts";
+import { blankOut, blankOutAddress, hasBlank, isOneBlank, isOnlyBlanks, MOST_BLANKS, namesABlank, pageLine, standsIn, withoutNames, withoutNumbers, type Filled } from "./blanks.ts";
 import type { SavedStep, Shown, Way } from "./job-store.ts";
 
-interface DoneStep { step: Step; thing: Thing | null; place: Place | null; drawing: Drawing | null; before: Scene; after?: Scene; isKnown: boolean; wasOn?: boolean }
+interface DoneStep { step: Step; thing: Thing | null; place: Place | null; drawing: Drawing | null; before: Scene; after?: Scene; isKnown: boolean; isSecret: boolean; wasOn?: boolean }
 export interface ToLearn { title: string; lists: number; changes: Filled; always: readonly string[]; request: string; otherActAt: number }
-export type Learned = Pick<Way, "blanks" | "steps"> & { startedAt: number; startsAt: { host: string; address: string } } | { notSaved: string };
+export type Learned = Pick<Way, "blanks" | "steps"> & { startedAt: number; startsAt: { address: string; scene: Scene } } | { notSaved: string };
 
 const MOST_SHOWN = 14, MOST_SAVED_STEPS = 100, LONGEST_SHOWN = 200, SHORTEST_CODE = 4;
 const LOOKS: ReadonlySet<Step["do"]> = new Set(["wait", "read"]);
@@ -96,6 +95,8 @@ export class Recorder {
     const fieldsOf = (some: readonly DoneStep[]) => quotedList(some.map(({ step, thing }) => thing?.name || step.near || "a field without a name"));
     const untold = steps.filter((done) => ["type", "choose"].includes(done.step.do) && done.step.text && !isOnlyBlanks(out(done.step.text)) && !readFrom(done).length);
     if (untold.length) return { notSaved: `it does not say what was typed or chosen in ${fieldsOf(untold)}. Give learn again, alone, with a name of your own in changes for each of these texts` };
+    const passwords = steps.filter(({ isSecret, step }) => isSecret && step.text && !isOneBlank(out(step.text)));
+    if (passwords.length) return { notSaved: `a password was typed in ${fieldsOf(passwords)}, and a password is never saved. Give learn again, alone, with the whole of it in changes` };
     const unclear = steps.filter((done) => readFrom(done).length > 1);
     if (unclear.length) return { notSaved: `what was typed in ${fieldsOf(unclear)} stood in more than one place, so nobody can tell where to read it the next time` };
     const readFresh = [...steps.flatMap((done) => readFrom(done).length ? [bare(done.step.text!.trim())] : []), ...used.flatMap((list) => list.steps).flatMap(({ step }) => step.do === "read" && step.near ? [bare(step.near)] : [])];
@@ -107,11 +108,12 @@ export class Recorder {
         if (question !== undefined) kept.question = question;
       }
       if (thing?.name) { kept.name = out(thing.name); kept.kind = thing.kind; if (step.near || thing.twins) kept.near = out(step.near ?? thing.beside); }
-      else if ((thing || place) && drawing) { const { x, y } = (thing ?? place)!; kept.look = { ...drawing, beside: out(thing?.beside ?? ""), x, y }; if (thing) kept.kind = thing.kind; }
+      else if ((thing || place) && drawing) { const { x, y } = (thing ?? place)!, { rightOf, leftOf, ...spot } = drawing.spot; kept.look = { ...drawing, spot: { ...spot, ...(rightOf ? { rightOf: out(rightOf) } : {}), ...(leftOf ? { leftOf: out(leftOf) } : {}) }, beside: out(thing?.beside ?? ""), x, y }; if (thing) kept.kind = thing.kind; }
       else if (step.near) kept.near = out(step.near);
       if (step.url !== undefined) kept.url = blankOutAddress(step.url, blanks, changes);
       if (step.seconds !== undefined) kept.seconds = step.seconds;
       if (step.headed) kept.headed = true;
+      if (done.isSecret) kept.isSecret = true;
       if (done.wasOn !== undefined) kept.wasOn = done.wasOn;
       if (step.do === "key" || step.do === "scroll" || step.do === "wait") kept.text = step.do === "wait" ? out(step.text ?? "") : step.text ?? step.name ?? "";
       if (step.do === "type" || step.do === "choose") {
@@ -126,7 +128,7 @@ export class Recorder {
     const blind = steps.filter(({ isKnown }, at) => !isKnown && !saved[at]!.shown.length && saved[at]!.question === undefined && !LOOKS.has(steps[at + 1]?.step.do ?? "open"));
     if (blind.length) return { notSaved: `nothing changed after ${quotedList(blind.map((done) => done.thing?.name || signOf(done) || done.step.do))}, so a later time could not tell whether it worked. When the job comes up again, put a wait for the text that shows it worked right behind it, and give learn then` };
     const [{ step: first, before, after = before }] = steps as [DoneStep, ...DoneStep[]];
-    return { blanks, steps: saved, startedAt: used.find((list) => list.steps.length)!.startedAt, startsAt: { host: (first.do === "open" ? after : before).address, address: startsAt } };
+    return { blanks, steps: saved, startedAt: used.find((list) => list.steps.length)!.startedAt, startsAt: { address: startsAt, scene: first.do === "open" ? after : before } };
   }
 
   #shown(before: Scene, after: Scene, inWords: (line: string) => string): Shown[] {

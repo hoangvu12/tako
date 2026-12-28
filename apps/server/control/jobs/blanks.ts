@@ -15,6 +15,7 @@ const whole = (text: string, flags: string) => new RegExp(`(?<![\\p{L}\\p{N}])${
 export const standsIn = (text: string, words: string): boolean => words !== "" && whole(words, "iu").test(text);
 export const hasBlank = (text: string): boolean => text.search(MARKS) >= 0;
 export const isOnlyBlanks = (text: string): boolean => hasBlank(text) && !/[\p{L}\p{N}]/u.test(text.replace(MARKS, ""));
+export const isOneBlank = (text: string): boolean => text.length === 1 && hasBlank(text);
 export const withoutNumbers = (text: string): string => inOneLine(text).replace(NUMBERS, "#");
 
 const longestFirst = (blanks: readonly string[], filled: Filled) =>

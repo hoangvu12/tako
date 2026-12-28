@@ -1,7 +1,7 @@
 import { hasPlaceholder } from "../secret-placeholders.ts";
 import { recordsText } from "../records-block.ts";
 import { isNewQuestion, isThing, WENT_AWAY, type Acted } from "../browser/control-step.ts";
-import type { Found, ListedThing, Scene, Thing } from "../browser/page-things.ts";
+import { HIDDEN_VALUE, type Found, type ListedThing, type Scene, type Thing } from "../browser/page-things.ts";
 import type { JobRun } from "./jobs/run-job.ts";
 import { runScript, SCRIPT_LIMITS, type ScriptStep, type StepAnswer } from "../computers/code-mode/run-script.ts";
 import type { ToolResult } from "../computers/code-mode/script-tool.ts";
@@ -11,7 +11,7 @@ import { onlyNew, type Recorder } from "./jobs/recorder.ts";
 import { inOneLine } from "./words.ts";
 
 const TRIES = 3, THING_WAIT_MS = 2_500, LONGEST_LOOK_MS = 1_000, WAIT_S = 10, BUSY_WAIT_MS = 60_000;
-const NEW_LINES_CHARS = 3_000, GONE_LINES_CHARS = 800, THINGS_CHARS = 5_000, READ_CHARS = 6_000;
+const NEW_LINES_CHARS = 3_000, GONE_LINES_CHARS = 800, THINGS_CHARS = 5_000, READ_CHARS = 6_000, TYPED_CHARS = 200;
 const TURNS_ON_AND_OFF = /check|switch|toggle/iu;
 const QUESTION = "at a question that was not there before";
 
@@ -83,7 +83,7 @@ export class StepRunner {
     const before = await this.#screen.scene(true), thing = at && isThing(at) ? at : null;
     this.#recorder.close(before);
     const drawing = at && !thing?.name ? await this.#screen.drawnAt(at) : null, answer = await act();
-    this.#recorder.add({ step, thing, place: at && !thing ? at as Place : null, drawing, before, isKnown: answer.isKnown, ...(wasOn === undefined ? {} : { wasOn }) });
+    this.#recorder.add({ step, thing, place: at && !thing ? at as Place : null, drawing, before, isKnown: answer.isKnown, isSecret: answer.now === HIDDEN_VALUE, ...(wasOn === undefined ? {} : { wasOn }) });
     return answer;
   }
 
@@ -186,7 +186,7 @@ export class StepRunner {
     const screen = this.#screen, thing = isThing(at) ? at : null, text = step.text ?? "";
     if (step.do === "type") {
       const acted = await this.#recorded(step, at, () => screen.type(at, text, how)), isAsAsked = acted.now === undefined || inOneLine(acted.now) === inOneLine(text) || hasPlaceholder(text);
-      return this.#said(isAsAsked ? { ...acted, now: undefined } : acted);
+      return isAsAsked ? this.#said({ ...acted, now: undefined }, thing ? `, typed ${quoted(inOneLine(text).slice(0, TYPED_CHARS))}` : "") : this.#said(acted);
     }
     if (step.do === "choose") {
       if (!thing) throw new StepFailed("there is no list at that place");

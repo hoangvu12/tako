@@ -19,7 +19,7 @@ export interface ControlTurn { botId: string; threadId: string; generation: stri
 
 export interface ControlToolsDeps<Turn extends ControlTurn> {
   isOn(): boolean;
-  jobs: Pick<KnownJobs, "prepare" | "learn" | "wentThrough">;
+  jobs: Pick<KnownJobs, "prepare" | "learn" | "wentThrough" | "stopped">;
   request(turn: Turn): JobRequest;
   place(turn: Turn, isWebsite: boolean): JobPlace;
   told(turn: Turn, what: "learned" | "used", job: { id: string; title: string }): void;
@@ -87,17 +87,17 @@ export function createControlTools<Turn extends ControlTurn>(deps: ControlToolsD
     };
     if (ready) {
       const began = Date.now();
-      let through: JobRun | null = null;
+      let ran: JobRun | null = null;
       const { result, listed } = await runOnScreen(run((screen) => doJob(async (runner) => {
         ready.begins();
-        const ran = await runJob({ way: ready.way, fill: use!.fill, hasGoneThrough: ready.hasGoneThrough, screen, runner });
-        if (ran.stoppedAt === null) through = ran;
-        return ran;
+        return ran = await runJob({ way: ready.way, fill: use!.fill, hasGoneThrough: ready.hasGoneThrough, screen, runner });
       })));
       keep(listedIn, key, listed);
-      if (through) { recorders.delete(key); deps.jobs.wentThrough(turn.botId, ready, through, Date.now() - began); }
+      const { stoppedAt } = ran!;
+      if (stoppedAt === null) { recorders.delete(key); deps.jobs.wentThrough(turn.botId, ready, ran!, Date.now() - began); }
+      else deps.jobs.stopped(turn.botId, ready, stoppedAt);
       deps.told(turn, "used", { id: ready.job.id, title: ready.job.title });
-      return result;
+      return { ...result, content: [{ type: "text", text: `Job: ${JSON.stringify(ready.job.title)}` }, ...result.content] };
     }
     if (!steps) return { content: [{ type: "text", text: learned() }] };
     const { result, listed, isThrough } = await runOnScreen(run(() => doSteps(steps)));

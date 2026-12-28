@@ -1,6 +1,9 @@
 import { z } from "zod";
 
+import { SECRET_FIELD } from "../redact.ts";
 import { WATCHED_PAGE } from "./page-watch.ts";
+
+export const HIDDEN_VALUE = "filled in, not shown";
 
 export interface Wanted { name?: string; kind?: string; near?: string; number?: number; x?: number; y?: number }
 
@@ -14,11 +17,11 @@ export const FOUND = z.discriminatedUnion("is", [
   z.object({ is: z.literal("missing"), similar: z.array(TEXT) }),
   z.object({ is: z.literal("outdated") }),
 ]);
-export const NAMELESS = z.array(z.object({ thing: THING, drawn: TEXT }));
+export const NAMELESS = z.array(z.object({ thing: THING, drawn: TEXT, sides: z.object({ rightOf: TEXT.optional(), leftOf: TEXT.optional() }), view: z.object({ width: z.number(), height: z.number() }) }));
 export const LISTED = z.object({ number: z.number(), kind: TEXT, name: TEXT, value: TEXT, state: TEXT, near: TEXT });
-export const SCENE = z.object({ address: TEXT, title: TEXT, page: z.number(), question: TEXT.nullable(), lines: z.array(TEXT), things: z.array(LISTED), leftOut: z.number(), isThin: z.boolean() });
+export const SCENE = z.object({ address: TEXT, title: TEXT, siteName: TEXT.optional(), page: z.number(), question: TEXT.nullable(), lines: z.array(TEXT), things: z.array(LISTED), leftOut: z.number(), isThin: z.boolean() });
 const AIM = z.object({ x: z.number(), y: z.number() }).or(z.object({ covered: TEXT })).or(z.object({ hasScrolled: z.literal(true) })).or(z.object({ refused: TEXT })).nullable();
-const SAID = z.object({ refused: TEXT }).or(z.object({ set: z.boolean() })).nullable();
+const SAID = z.object({ refused: TEXT }).or(z.object({ set: z.boolean(), isSecret: z.boolean().optional() })).nullable();
 
 export type Thing = z.infer<typeof THING>;
 export type Found = z.infer<typeof FOUND>;
@@ -107,7 +110,7 @@ const THINGS = String.raw`(page) => {
     }
     return "";
   };
-  const sideOf = (element, texts) => {
+  const sidesOf = (element, texts) => {
     const at = middle(element), level = [];
     for (const [unit, text] of texts) {
       if (!isShown(unit) || unit.contains(element)) continue;
@@ -116,7 +119,11 @@ const THINGS = String.raw`(page) => {
     }
     level.sort((one, other) => one.x - other.x);
     const before = level.filter((one) => one.x < at.x).pop(), after = level.find((one) => one.x > at.x);
-    return [before && "right of " + before.text, after && "left of " + after.text].filter(Boolean).join(", ") || rowOf(element, "");
+    return { ...(before ? { rightOf: before.text } : {}), ...(after ? { leftOf: after.text } : {}) };
+  };
+  const sideOf = (element, texts) => {
+    const { rightOf, leftOf } = sidesOf(element, texts);
+    return [rightOf && "right of " + rightOf, leftOf && "left of " + leftOf].filter(Boolean).join(", ") || rowOf(element, "");
   };
   const isOnTop = (question) => {
     const box = question.getBoundingClientRect(), within = (from, to, most) => (Math.max(0, from) + Math.min(most, to)) / 2;
@@ -132,10 +139,11 @@ const THINGS = String.raw`(page) => {
     const restyledTicks = [...document.querySelectorAll("input[type=checkbox],input[type=radio]")].filter((element) => !seen.controls.has(element) && isShown(seenPart(element)) && seenPart(element) !== element);
     return [...[...seen.controls.keys()].filter(isShown), ...restyledTicks].filter((element) => !inside || isPartOf(element, inside));
   };
-  const isSecret = (element) => element.type === "password";
+  const SECRET_FIELD = ${SECRET_FIELD}, SECRET_FILL = /(?:^|\s)(?:current-password|new-password|one-time-code)(?:\s|$)/;
+  const isSecret = (element) => element.type === "password" || SECRET_FILL.test(element.autocomplete || "") || (takesText(element) && SECRET_FIELD.test(named(element)));
   const valueOf = (element) => {
     if (element.tagName === "SELECT") return words(element.selectedOptions[0]?.textContent);
-    if (isSecret(element)) return element.value ? "filled in, not shown" : "";
+    if (isSecret(element)) return element.value ? "${HIDDEN_VALUE}" : "";
     const value = stateOf(element)[3];
     return value || (element.isContentEditable ? words(element.innerText) : "");
   };
@@ -281,7 +289,7 @@ const THINGS = String.raw`(page) => {
     if (element.getRootNode().activeElement !== element) return { refused: "the cursor does not go into it" };
     watch(element, wanted);
     if (element.select) element.select(); else element.ownerDocument.getSelection().selectAllChildren(element);
-    return { set: false };
+    return { set: false, isSecret: isSecret(element) };
   };
   const choose = (wanted, text) => {
     const element = same(wanted);
@@ -303,7 +311,7 @@ const THINGS = String.raw`(page) => {
     const drawn = [...document.querySelectorAll("canvas,iframe")].some((element) => isShown(element) && element.clientWidth > 40 && element.clientHeight > 40 && !element.contentDocument);
     const lines = [...seen.texts.values()];
     return {
-      address: location.href, title: document.title, page: performance.timeOrigin, question: question ? words(question.innerText).slice(0, LINE_CHARS) : null,
+      address: location.href, title: document.title, siteName: siteName(), page: performance.timeOrigin, question: question ? words(question.innerText).slice(0, LINE_CHARS) : null,
       lines: lines.slice(0, MOST_LINES).map((line) => line.slice(0, LINE_CHARS)), leftOut: Math.max(0, all.length - MOST_THINGS),
       isThin: drawn || names.some((name) => !name) || (all.length < 2 && lines.length < 4),
       things: all.slice(0, MOST_THINGS).map((element, at) => ({
@@ -312,6 +320,7 @@ const THINGS = String.raw`(page) => {
       })),
     };
   };
+  const siteName = () => words(document.querySelector("meta[property='og:site_name'],meta[name='application-name'],meta[name='apple-mobile-web-app-title']")?.content);
   const drawingOf = (element) => {
     const parts = [];
     for (const part of [element, ...element.querySelectorAll("*")]) {
@@ -328,7 +337,7 @@ const THINGS = String.raw`(page) => {
   };
   const nameless = () => {
     const seen = read(), all = usable(seen);
-    return all.filter((element) => !named(element)).slice(0, MOST_THINGS).map((element) => ({ thing: describe(element, "", seen, false), drawn: shortened(drawingOf(element)) }));
+    return all.filter((element) => !named(element)).slice(0, MOST_THINGS).map((element) => ({ thing: describe(element, "", seen, false), drawn: shortened(drawingOf(element)), sides: sidesOf(element, seen.texts), view: { width: innerWidth, height: innerHeight } }));
   };
   const readNear = (near) => {
     const { texts } = read();

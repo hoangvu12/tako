@@ -727,7 +727,7 @@ function memoryTurn(bot: Pick<BotRecord, "id" | "name">, threadId: string): Memo
   };
 }
 
-const heldMemory = createHeldMemory(), knownJobs = createKnownJobs(createJobStore(botFolder));
+const heldMemory = createHeldMemory(), knownJobs = createKnownJobs(createJobStore(botFolder), (computerId) => deviceLink.devices().find(({ id }) => id === computerId)?.name);
 const knownJobsPrompt = (botId: string, worksScreens: boolean) => oneControlToolEnabled(cfg) && worksScreens ? knownJobs.promptList(botId) : "";
 function memoryParts(bot: BotRecord, threadId: string, shape: { tools: boolean; compacting: boolean }): { about: string } & HeldMemory {
   const turn = memoryTurn(bot, threadId);

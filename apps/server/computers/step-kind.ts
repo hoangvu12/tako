@@ -4,9 +4,8 @@ import { COMPUTER_COMMAND_KINDS } from "../../../packages/shared/kinds-of.ts";
 import { CHECKOUT_PAGE, finishesPurchase, linkFinishesPurchase, namesPurchase } from "../../../packages/shared/purchase.ts";
 import { useOfRole, type Control } from "../browser/page-control.ts";
 import { isEnter, keyCommits } from "../permissions/keys.ts";
-import { namesASecret } from "../permissions/typed-passwords.ts";
 import { TypedWords } from "../permissions/typed-words.ts";
-import { mask } from "../redact.ts";
+import { mask, namesASecret } from "../redact.ts";
 import { programTool } from "./device-control/desktop-tools.ts";
 
 type Args = Record<string, unknown>;

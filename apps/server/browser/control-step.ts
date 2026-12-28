@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { agentBrowserArguments } from "./agent-browser-args.ts";
 import { useOfRole, type Control } from "./page-control.ts";
-import { FOUND, NAMELESS, SCENE, THING, type AskPage, type Scene, type Thing } from "./page-things.ts";
+import { HIDDEN_VALUE, FOUND, NAMELESS, SCENE, THING, type AskPage, type Scene, type Thing } from "./page-things.ts";
 import type { PageAfter, PageBefore } from "./page-watch.ts";
 import { LAST_STEP_DID_NOTHING, NOT_KNOWN, type StepOutcome } from "./step-answer.ts";
 
@@ -160,7 +160,7 @@ async function type(browser: ControlBrowser, at: Thing | z.output<typeof PLACE>,
     const { missed } = await browser.page("landed");
     if (missed !== null) throw new Refused(`not typed, the cursor jumped to ${JSON.stringify(missed)}`);
   }
-  return await browser.page("valueOf", at) ?? undefined;
+  return text && said.isSecret ? HIDDEN_VALUE : await browser.page("valueOf", at) ?? undefined;
 }
 
 const isKnown = (before: PageBefore | null, { after }: StepOutcome) => Boolean(before && after && (after.answered || after.page !== before.page || after.url !== before.url || changed(after)));
