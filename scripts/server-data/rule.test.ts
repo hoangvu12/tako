@@ -36,7 +36,7 @@ function refusedFiles(config: string, cwd: string, folders: string[]): Set<strin
 
 it("a place that has moved leaves the list, and a reviewed file that no longer asks leaves REVIEWED", () => {
   const asking = refusedFiles(asksByItself, ROOT, ["apps/web/src", "apps/mobile/src"]);
-  const listed = [...NOT_MOVED.reads, ...NOT_MOVED.writes, ...Object.values(REVIEWED).flat()];
+  const listed = [...NOT_MOVED.reads, ...Object.values(REVIEWED).flat()];
   expect(listed.filter((file) => !asking.has(file))).toEqual([]);
   expect(listed.filter((file, at) => listed.indexOf(file) !== at), "one line for each file").toEqual([]);
 });

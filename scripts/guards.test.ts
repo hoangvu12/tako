@@ -49,7 +49,7 @@ describe.skipIf(process.platform === "win32")("a push from a worktree without pa
       [`${LOCALES}/en.json`]: '{"server.hi":"Hello","menu.old":"Hello"}',
       [`${LOCALES}/de.json`]: '{"server.hi":"Hallo"}',
       [`${LOCALES}/source-hashes.json`]: `{"version":1,"locales":{"de":{"menu.old":"${HASH_OF_HELLO}"}}}`,
-      "scripts/server-data/not-moved.json": '{"reads":["a.tsx","b.tsx"],"writes":["a.tsx"]}',
+      "scripts/server-data/not-moved.json": '{"reads":["a.tsx","b.tsx"]}',
       "scripts/server-data/rule.ts": 'export const REVIEWED = { "a stream": ["stream.ts"] };',
     });
     git("push", "-q", "server", "HEAD:refs/heads/main");
@@ -69,7 +69,7 @@ describe.skipIf(process.platform === "win32")("a push from a worktree without pa
     ["a server line without German", { [`${LOCALES}/en.json`]: '{"server.hi":"Hello","server.bye":"Bye"}' }, "no German line for server.bye"],
     ["a new file over its size", { "apps/server/big.ts": "\n".repeat(1001) }, "apps/server/big.ts is 1001 lines"],
     ["hashes recorded before a release", { [`${LOCALES}/source-hashes.json`]: `{"version":1,"locales":{"de":{"server.hi":"${HASH_OF_HELLO}"}}}` }, "recorded at a release only"],
-    ["a page put back among those that ask by themselves", { "scripts/server-data/not-moved.json": '{"reads":["a.tsx","b.tsx","moved.tsx"],"writes":["a.tsx"]}' }, "moved.tsx was not on the list of reads"],
+    ["a page put back among those that ask by themselves", { "scripts/server-data/not-moved.json": '{"reads":["a.tsx","b.tsx","moved.tsx"]}' }, "moved.tsx was not on the list of reads"],
   ])("is refused for %s", (_, files, reason) => {
     const pushed = push(files);
     expect(pushed.status).toBe(1);
@@ -77,7 +77,7 @@ describe.skipIf(process.platform === "win32")("a push from a worktree without pa
   });
 
   it("may take a page off the list, and put one on it that was exempt until now", () => {
-    const pushed = push({ "scripts/server-data/not-moved.json": '{"reads":["b.tsx","stream.ts"],"writes":[]}' });
+    const pushed = push({ "scripts/server-data/not-moved.json": '{"reads":["b.tsx","stream.ts"]}' });
     expect(pushed.status, pushed.stderr).toBe(0);
   });
 

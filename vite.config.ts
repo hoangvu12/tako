@@ -10,7 +10,7 @@ const ASK_THE_PHONE = "Only apps/mobile/src/native-platform.ts talks to the phon
 const CLOSED_TO_THE_PAGE = { localStorage: SAVE, sessionStorage: SAVE, cookie: SAVE, cookieStore: SAVE, indexedDB: SAVE_IN_DATABASE, Capacitor: ASK_THE_PHONE };
 const SAVES_ITSELF = ["apps/web/src/lib/saved.ts", "apps/web/src/lib/saved-databases.ts"];
 const TALKS_TO_THE_PHONE = ["apps/mobile/src/native-platform.ts", "apps/mobile/src/splash.ts"];
-const ASKS_THE_SERVER = [DATA_LAYER, "apps/web/src/**/testing/**", ...Object.values(REVIEWED).flat(), ...NOT_MOVED.reads, ...NOT_MOVED.writes];
+const ASKS_THE_SERVER = [DATA_LAYER, "apps/web/src/**/testing/**", ...Object.values(REVIEWED).flat(), ...NOT_MOVED.reads];
 const savedGlobals = Object.entries(CLOSED_TO_THE_PAGE).filter(([name]) => name !== "cookie").map(([name, message]) => ({ name, message }));
 const savedProperties = Object.entries(CLOSED_TO_THE_PAGE).map(([property, message]) => ({ property, message }));
 const phoneImports = { group: ["@capacitor/*", "@aparajita/*"], message: ASK_THE_PHONE };

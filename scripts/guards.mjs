@@ -42,11 +42,11 @@ function earlyHashes(readBase, read) {
 }
 
 function movedBack(readBase, read) {
-  const [before, after] = [readBase, read].map((from) => JSON.parse(from(NOT_MOVED)));
+  const [before, after] = [readBase, read].map((from) => JSON.parse(from(NOT_MOVED)).reads);
   const exempt = readBase(EXEMPT);
-  return Object.entries(after).flatMap(([kind, files]) => files
-    .filter((file) => !before[kind].includes(file) && !exempt.includes(`"${file}"`))
-    .map((file) => `${NOT_MOVED}: ${file} was not on the list of ${kind}; it reads and writes through apps/web/src/state/server-data/`));
+  return after
+    .filter((file) => !before.includes(file) && !exempt.includes(`"${file}"`))
+    .map((file) => `${NOT_MOVED}: ${file} was not on the list of reads; it reads and writes through apps/web/src/state/server-data/`);
 }
 
 function onlyFirstCommit(commit) {
