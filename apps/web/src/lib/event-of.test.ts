@@ -87,6 +87,8 @@ describe("the line a message is drawn as", () => {
       ["Stopped routine Morning summary", "", "quiet"],
       ["Routine Tickets for Friday is done", "", "quiet"],
       ["Routine Price of the kettle couldn't check", "", "quiet"],
+      ["Learned a job: “Start a game with an account”", "", "quiet"],
+      ["Used a job it knows: “Start a game with an account”", "", "quiet"],
       ["Shares a name with Sam", "", "quiet"],
       ["Answered Juno for you", "", "quiet"],
     ]);

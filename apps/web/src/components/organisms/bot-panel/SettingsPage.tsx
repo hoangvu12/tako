@@ -20,6 +20,7 @@ import { Card } from "@/components/molecules/RowGroup";
 import { ChoiceRow } from "@/components/molecules/ControlRows";
 import { ItemRow, NavRow } from "@/components/molecules/Row";
 import { Dropdown } from "@/components/molecules/Dropdown";
+import { useJobsLine } from "@/components/organisms/jobs/use-jobs-line";
 import { useSkillsLine } from "@/components/organisms/skills/use-skills";
 import { memoryCount } from "./MemoryLibrary";
 import { loadedLine } from "./loaded-line";
@@ -48,6 +49,7 @@ export function SettingsPage({ bot, derived, onOpen, more }: {
   const skillsLine = useSkillsLine(bot, derived.engine?.driverKind);
   const { capabilities } = useDesktopCapabilities();
   const memoryLine = useMemoryLine(bot);
+  const jobsLine = useJobsLine(bot);
   const clearThreads = useDeleteAllThreads();
   const open = (page: SheetPage) => () => onOpen?.(page);
 
@@ -62,6 +64,7 @@ export function SettingsPage({ bot, derived, onOpen, more }: {
         <NavRow data-panel-page="instructions" title={t("botPanel.ui.botSettingsSimpleInstructions")} value={(bot.soul ?? "").trim() ? undefined : t("botPanel.none")} onClick={open("instructions")} />
         <NavRow data-panel-page="memory" title={t("botPanel.memoryRow")} value={memoryLine} onClick={open("memory")} />
         <NavRow data-panel-page="skills" title={t("botPanel.ui.botSettingsSimpleSkills")} value={skillsLine} onClick={open("skills")} />
+        <NavRow data-panel-page="jobs" title={t("botPanel.jobs.title")} value={jobsLine} onClick={open("jobs")} />
         <ItemRow data-panel-row="threads-use" data-select-row="" title={t("appSkills.threads.title")}>
           <Dropdown data-panel-select="threads-use" label={t("appSkills.threads.title")} value={bot.threadsUse ?? "engine"}
             options={THREADS_USE.map((value) => ({ value, label: t(THREADS_USE_WORDS[value]) }))} onValueChange={(threadsUse) => derived.patch({ threadsUse })} />

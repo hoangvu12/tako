@@ -66,6 +66,14 @@ describe("named links into a bot's settings", () => {
     expect(seen[1]!.nonce).toBeGreaterThan(seen[0]!.nonce);
   });
 
+  it("lands a job named in the chat on the page of the jobs the bot knows, with that job", () => {
+    const job = { id: "start-game", name: "Start a game with an account" };
+    expect(resolveTarget(linkTarget("overview", link({ section: "overview", page: "jobs", job })))).toEqual({ tab: "advanced" });
+    const request = pendingPanelModal();
+    expect(request).toMatchObject({ page: "jobs", job });
+    takePanelModalRequest(request!);
+  });
+
   it("opens Bot settings, by name or by the sidebar and search, on the Advanced tab", () => {
     expect(linkTarget("overview", link({ section: "overview", page: "settings" }))).toEqual({ tab: "advanced" });
     const dispatch = vi.fn();

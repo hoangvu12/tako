@@ -21,7 +21,7 @@ export function PaneHeader({ title, onBack, backLabel, headingId, children }: { 
     <header className="settings-pane-header">
       <div className="flex min-w-0 items-center max-sm:gap-1.5">
         {onBack && <BackButton onBack={onBack} label={backLabel} />}
-        <h2 id={headingId} className="settings-pane-title truncate outline-none">{title}</h2>
+        <h2 id={headingId} className="settings-pane-title min-w-0 wrap-anywhere outline-none">{title}</h2>
       </div>
       {children}
     </header>

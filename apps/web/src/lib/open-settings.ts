@@ -5,6 +5,7 @@ import type { LocaleKey } from "@/locales";
 import type { Action, AppSettingsSection } from "@/state/store";
 import type { IconName } from "@/components/atoms/icons/Icon";
 import { openBotSettings as openBotPanel } from "@/components/organisms/bot-panel/panel-link";
+import type { JobRef } from "@/state/server-data/known-jobs";
 import type { ServiceId } from "@/components/organisms/voice/choose/services";
 import { ADVANCED_PAGES as PAGES, SETTINGS_PANES as PANES, type AppPlace, type BotSettingsPage } from "../../../../packages/shared/app-places";
 import type { MessengerPlatform } from "../../../../packages/shared/messengers";
@@ -39,7 +40,7 @@ export function modelsPageHere(): boolean {
   return !phoneApp();
 }
 
-export type BotSettingsTarget = { id: string; row: BotSettingsPage } | { id: string; row: "chatApps"; chatApp: MessengerPlatform };
+export type BotSettingsTarget = { id: string; row: BotSettingsPage } | { id: string; row: "chatApps"; chatApp: MessengerPlatform } | { id: string; row: "jobs"; job: JobRef };
 export type SettingsBotTarget = BotSettingsTarget & { nonce: number };
 
 let botTarget: SettingsBotTarget | null = null;

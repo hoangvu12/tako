@@ -146,7 +146,7 @@ function Shell() {
   useEffect(() => {
     if (!panelLink || panelLink.nonce === followedLink.current) return;
     followedLink.current = panelLink.nonce;
-    if (panelLink.section !== "voice" || sheetOpen || !state.selectedId) return;
+    if ((panelLink.section !== "voice" && !panelLink.job) || sheetOpen || !state.selectedId) return;
     setSheet({ kind: "profile", id: state.selectedId });
     setSheetOpen(true);
   }, [panelLink, sheetOpen, state.selectedId]);

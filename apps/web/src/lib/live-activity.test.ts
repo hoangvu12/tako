@@ -27,6 +27,10 @@ describe("liveActivityLabel", () => {
   it("maps common native and MCP tool names when narration is unavailable", () => {
     expect(liveActivityLabel(activity("Bash: pnpm test"))).toBe("Running a command");
     expect(liveActivityLabel(activity("mcp__computer__click"))).toBe("Using the screen");
+    expect(liveActivityLabel(activity("mcp__browser__control"))).toBe("Using the screen");
+    expect(liveActivityLabel(activity("mcp__browser__control", { input: '{"steps":[]}' }))).toBe("Using the browser");
+    expect(liveActivityLabel(activity("mcp__browser__control", { input: '{"job":{"name":"start-game"}}' }))).toBe("Using a job it knows");
+    expect(liveActivityLabel(activity("mcp__browser__control", { input: '{"learn":{"title":"Start a game"}}' }))).toBe("Learning a job");
     expect(liveActivityLabel(activity("mcp__my_server__click"))).toBe("Using the screen");
     expect(liveActivityLabel(activity("web_search"))).toBe("Searching the web");
     expect(liveActivityLabel(activity("delegate_bot"))).toBe("Handing off a task");

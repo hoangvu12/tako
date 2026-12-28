@@ -31,6 +31,7 @@ export const BOT_SETTINGS_LABELS = {
   instructions: "botPanel.ui.botSettingsSimpleInstructions",
   memory: "botPanel.memoryRow",
   skills: "botPanel.ui.botSettingsSimpleSkills",
+  jobs: "botPanel.jobs.title",
   identity: "botPanel.ui.botSettingsSectionsIdentity",
   tools: "botPanel.page.tools",
   permissions: "botPanel.ui.botSettingsSectionsPermissions",

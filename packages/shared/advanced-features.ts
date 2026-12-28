@@ -5,7 +5,7 @@ export const ADVANCED_FEATURE_KEYS = [
   "advancedStopInComposer", "advancedTrace", "advancedTurnTiming",
 ] as const;
 
-export type AdvancedFeatureKey = (typeof ADVANCED_FEATURE_KEYS)[number] | "acpPlanLines" | "threadSteps";
+export type AdvancedFeatureKey = (typeof ADVANCED_FEATURE_KEYS)[number] | "acpPlanLines" | "threadSteps" | "oneControlTool";
 
 export interface AdvancedFeature {
   key: AdvancedFeatureKey;
@@ -25,6 +25,7 @@ export const ADVANCED_FEATURES: readonly AdvancedFeature[] = [
   { key: "advancedTurnUsage", group: "see", normal: false, inSet: true },
   { key: "advancedStopStep", group: "controls", normal: false, inSet: true, needs: "advancedSteps" },
   { key: "advancedStopInComposer", group: "controls", normal: false, inSet: true },
+  { key: "oneControlTool", group: "controls", normal: false, inSet: false },
   { key: "advancedTrace", group: "developer", normal: false, inSet: true, needs: "advancedSteps" },
   { key: "advancedTurnTiming", group: "developer", normal: false, inSet: true },
   // the ACP plan as a step: also counts as a tool call wherever those are counted, so the top switch leaves it alone

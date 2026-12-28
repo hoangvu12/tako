@@ -1,4 +1,5 @@
 import type { LocaleKey } from "@/locales";
+import type { JobRef } from "@/state/server-data/known-jobs";
 import type { BotSettingsSection } from "@/state/store";
 import { isModalPage, requestPanelModal, type SheetPage } from "@/components/organisms/bot-panel/modals/panel-modal";
 
@@ -15,7 +16,7 @@ export const TAB_LABEL: Record<PanelTab, LocaleKey> = {
 export type PageId =
   | "settings"
   | "setup" | "model" | "instructions" | "approvals" | "routines"
-  | "memory"
+  | "memory" | "jobs"
   | "folder" | "android"
   | "voice" | "blurb" | "team" | "mcp" | "tools" | "webhooks"
   | "overview" | "prompt" | "history"
@@ -44,6 +45,7 @@ export const PAGES: Record<PageId, PageMeta> = {
   approvals: { title: "botPanel.page.approvals", home: "details" },
   routines: { title: "botPanel.ui.botSettingsSimpleRoutines", home: "details" },
   memory: { title: "botPanel.memoryRow", home: "advanced", intro: "botPanel.memories.intro" },
+  jobs: { title: "botPanel.jobs.title", home: "advanced", intro: "botPanel.jobs.intro" },
   folder: { title: "botPanel.page.folder", home: "advanced", intro: "botPanel.folder.intro" },
   android: { title: "botPanel.page.android", home: "advanced" },
   voice: { title: "botPanel.page.voice", home: "details" },
@@ -72,6 +74,7 @@ export interface PanelTarget {
   editInstructions?: boolean;
   /** A page of the bot's settings to open in Settings' Bots page. */
   sheet?: SheetPage;
+  job?: JobRef;
 }
 
 const SECTION_TARGET: Record<BotSettingsSection, PanelTarget> = {
@@ -98,7 +101,7 @@ export function sectionTarget(section: BotSettingsSection): PanelTarget {
 /** A target as the panel draws it: the Bot settings page is the Advanced tab now, and a page that opens as a dialog
  * lands on the Advanced tab, which holds its row, with the dialog asked for over it. */
 export function resolveTarget(target: PanelTarget): PanelTarget {
-  if (target.sheet) requestPanelModal(target.sheet);
+  if (target.sheet) requestPanelModal(target.sheet, target.job);
   else if (isModalPage(target.page)) requestPanelModal(target.page);
   else if (target.page !== "settings") return target;
   return { tab: "advanced", ...(target.anchor ? { anchor: target.anchor } : {}) };

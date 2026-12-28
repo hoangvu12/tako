@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 import { t } from "@/lib/i18n";
+import type { JobRef } from "@/state/server-data/known-jobs";
 import type { Bot } from "@/state/store";
 import { BOT_SETTINGS_LABELS, type BotSettingsPage } from "../../../../../../../packages/shared/app-places";
 
@@ -20,6 +21,7 @@ export function isModalPage(page: string | undefined): page is ModalPage {
 
 export interface ModalRequest {
   page: SheetPage;
+  job?: JobRef;
   nonce: number;
 }
 
@@ -30,8 +32,8 @@ const watchers = new Set<() => void>();
 const notify = () => queueMicrotask(() => { for (const watch of Array.from(watchers)) watch(); });
 
 /** Asks the Advanced tab to open `page`'s dialog; a deep link lands there and the tab picks the request up. */
-export function requestPanelModal(page: SheetPage): void {
-  pending = { page, nonce: ++count };
+export function requestPanelModal(page: SheetPage, job?: JobRef): void {
+  pending = { page, ...(job ? { job } : {}), nonce: ++count };
   notify();
 }
 

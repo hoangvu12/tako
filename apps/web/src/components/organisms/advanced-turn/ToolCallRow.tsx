@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type ComponentType } from "react";
 import {
-  Bot, Brain, Camera, ChevronRight, FilePen, FileText, FileUp, Folder, Globe, Lightbulb, Link, ListChecks,
+  AppWindow, Bot, Brain, Camera, ChevronRight, Eye, FilePen, FileText, FileUp, Folder, Globe, Lightbulb, Link, ListChecks,
   MousePointerClick, Search, Square, SquareTerminal, Trash2, Wrench,
 } from "@/icons";
 import { cn } from "@/lib/cn";
@@ -21,7 +21,7 @@ type IconComponent = ComponentType<{ size?: number; className?: string; "aria-hi
 
 const KIND_ICON: Record<CallKind, IconComponent> = {
   command: SquareTerminal, read: FileText, edit: FilePen, write: FileUp, delete: Trash2, search: Search, list: Folder, web: Globe,
-  fetch: Link, browser: MousePointerClick, screen: Camera, plan: ListChecks, agent: Bot, think: Lightbulb, memory: Brain, tool: Wrench,
+  fetch: Link, browser: MousePointerClick, screen: Camera, program: AppWindow, look: Eye, job: ListChecks, plan: ListChecks, agent: Bot, think: Lightbulb, memory: Brain, tool: Wrench,
 };
 
 export function KindIcon({ kind }: { kind: CallKind }) {

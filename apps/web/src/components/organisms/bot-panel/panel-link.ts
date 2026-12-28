@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 
 import { openBotSettings as openInSettings } from "@/lib/open-settings";
 import { phoneApp } from "@/lib/store-app";
+import type { JobRef } from "@/state/server-data/known-jobs";
 import type { Action, BotSettingsSection } from "@/state/store";
 import { isModalPage } from "@/components/organisms/bot-panel/modals/panel-modal";
 import { isSimplePage, PAGES, resolveTarget, sectionTarget, type PageId, type PanelTarget, type SimplePageId } from "./page-registry";
@@ -16,6 +17,7 @@ export interface PanelLink {
   page?: PageId;
   /** A card on the section's tab to scroll to, such as "conversations". */
   anchor?: string;
+  job?: JobRef;
   nonce: number;
 }
 
@@ -30,9 +32,9 @@ const watchers = new Set<() => void>();
 export function openBotSettings(
   dispatch: (action: Action) => void,
   section: BotSettingsSection,
-  options: { botId?: string; page?: PageId; anchor?: string } = {},
+  options: { botId?: string; page?: PageId; anchor?: string; job?: JobRef } = {},
 ): void {
-  latest = { section, ...(options.page ? { page: options.page } : {}), ...(options.anchor ? { anchor: options.anchor } : {}), nonce: (latest?.nonce ?? 0) + 1 };
+  latest = { section, ...(options.page ? { page: options.page } : {}), ...(options.anchor ? { anchor: options.anchor } : {}), ...(options.job ? { job: options.job } : {}), nonce: (latest?.nonce ?? 0) + 1 };
   dispatch({ type: "toggleSettings", open: true, section, ...(options.botId !== undefined ? { botId: options.botId } : {}) });
   for (const watch of Array.from(watchers)) watch();
 }
@@ -56,6 +58,7 @@ export function usePanelLink(): PanelLink | null {
 export function linkTarget(section: BotSettingsSection, link: PanelLink | null): PanelTarget {
   const ours = link?.section === section ? link : null;
   if (ours?.page === "mcp" || ours?.page === "tools") return { tab: "advanced", sheet: "tools" };
+  if (ours?.page === "jobs") return { tab: "advanced", sheet: "jobs", job: ours.job };
   if (ours?.page && isSimplePage(ours.page)) return resolveTarget({ tab: PAGES[ours.page].home, page: ours.page });
   return ours?.anchor ? { ...sectionTarget(section), anchor: ours.anchor } : sectionTarget(section);
 }
@@ -65,4 +68,9 @@ export function linkTarget(section: BotSettingsSection, link: PanelLink | null):
 export function openBotSettingsPage(dispatch: (action: Action) => void, botId: string, page: SimplePageId = "settings"): void {
   if (isModalPage(page) && !phoneApp()) dispatch(openInSettings({ id: botId, row: page }));
   else openBotSettings(dispatch, "overview", { botId, page });
+}
+
+export function openKnownJob(dispatch: (action: Action) => void, botId: string, job: JobRef): void {
+  if (phoneApp()) openBotSettings(dispatch, "overview", { botId, page: "jobs", job });
+  else dispatch(openInSettings({ id: botId, row: "jobs", job }));
 }

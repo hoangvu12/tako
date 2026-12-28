@@ -23,6 +23,7 @@ export type LineOpens =
   | { kind: "thread"; botId: string; threadId: string; name: string; messageId?: string }
   | { kind: "bot"; botId: string }
   | { kind: "settings"; botId: string }
+  | { kind: "job"; job: { id: string; name: string } }
   | { kind: "text"; text: string }
   | { kind: "message" };
 
@@ -118,9 +119,8 @@ const WAITING = { computer: "chat.line.computerWaiting", browser: "chat.line.bro
 const WAITED = { computer: "chat.line.computerWaited", browser: "chat.line.browserWaited" } as const;
 const WAIT_STOPPED = { computer: "chat.line.computerStopped", browser: "chat.line.browserStopped" } as const;
 const APP = { added: "chat.line.appAdded", updated: "chat.line.appUpdated", removed: "chat.line.appRemoved" } as const;
-const ROUTINE = { paused: "chat.line.routinePaused", stopped: "chat.line.routineStopped", done: "chat.line.routineDone", "could-not-check": "chat.line.routineCouldntCheck" } as const;
-
 const KNOWN_JOB = { learned: "chat.line.jobLearned", used: "chat.line.jobUsed" } as const;
+const ROUTINE = { paused: "chat.line.routinePaused", stopped: "chat.line.routineStopped", done: "chat.line.routineDone", "could-not-check": "chat.line.routineCouldntCheck" } as const;
 
 const COMPUTER = {
   offline: "chat.line.deviceOff", lost: "chat.line.deviceLost", locked: "chat.line.deviceLocked", stopped: "chat.line.deviceStopped",
@@ -155,8 +155,8 @@ export function appLine(event: WireEvent): EventLine | null {
       if (!(event.state in ROUTINE)) return null;
       return line(glyph("clock"), t(ROUTINE[event.state], { name: event.name }), why);
     case "computer": return line(glyph("display"), t(COMPUTER[event.state], { name: event.name }), why);
+    case "known-job": return line(glyph("list-checks"), t(KNOWN_JOB[event.state], { name: event.name }), { opens: { kind: "job", job: { id: event.job, name: event.name } } });
     case "same-name": return line(glyph("person"), t("chat.line.sameName", { name: event.name }), why);
-    case "known-job": return line(glyph("check"), t(KNOWN_JOB[event.state], { name: event.name }), why);
     case "answered-for-you": return line(face(event.peer), t("chat.line.answeredForYou", { name: event.peer.name }));
   }
 }

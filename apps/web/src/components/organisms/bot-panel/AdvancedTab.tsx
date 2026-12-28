@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
+import type { JobRef } from "@/state/server-data/known-jobs";
 import { useStore, type Bot } from "@/state/store";
 import type { useBotSettingsDerived } from "./useBotSettingsDerived";
 import { openBotSettings } from "@/lib/open-settings";
@@ -30,9 +31,15 @@ export function AdvancedTab({ bot, derived, onOpen }: {
   const [phonePage, setPhonePage] = useState<SheetPage | null>(null);
   const lastPhonePage = useRef<SheetPage | null>(null);
   if (phonePage) lastPhonePage.current = phonePage;
-  const openOnPhone = (page: SheetPage) => {
+  const [phoneJob, setPhoneJob] = useState<JobRef>();
+  const openOnPhone = (page: SheetPage, job?: JobRef) => {
     wakeSystemControls();
+    setPhoneJob(job);
     setPhonePage(page);
+  };
+  const closeOnPhone = () => {
+    setPhonePage(null);
+    if (phoneJob) dispatch({ type: "toggleSettings", open: false });
   };
   const openPage = (page: SheetPage) => phoneApp() ? openOnPhone(page) : dispatch(openBotSettings({ id: bot.id, row: page }));
 
@@ -42,7 +49,7 @@ export function AdvancedTab({ bot, derived, onOpen }: {
     const linkNonce = link?.nonce ?? 0;
     if (linkNonce !== 0 && linkNonce === linkAlreadyOpened) return;
     linkAlreadyOpened = linkNonce;
-    if (phoneApp()) openOnPhone(request.page);
+    if (phoneApp()) openOnPhone(request.page, request.job);
     else dispatch(openBotSettings({ id: bot.id, row: request.page }));
   }, [request, link, bot.id, dispatch]);
 
@@ -55,8 +62,8 @@ export function AdvancedTab({ bot, derived, onOpen }: {
       <VoiceChatCard bot={bot} patch={derived.patch} />
       <SettingsPage bot={bot} derived={derived} onOpen={openPage} />
       {shownPage && (
-        <PhoneSettingsPage open={Boolean(phonePage)} pageId={shownPage} onClose={() => setPhonePage(null)}>
-          <PanelModal page={shownPage} bot={bot} derived={derived} onClose={() => setPhonePage(null)} />
+        <PhoneSettingsPage open={Boolean(phonePage)} pageId={shownPage} onClose={closeOnPhone}>
+          <PanelModal page={shownPage} bot={bot} derived={derived} job={phoneJob} onClose={closeOnPhone} />
         </PhoneSettingsPage>
       )}
     </PanelSections>

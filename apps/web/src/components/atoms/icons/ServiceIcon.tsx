@@ -11,7 +11,7 @@ export interface AppCard {
   included?: true;
 }
 
-export interface TileArt { label: string; logo?: string | null; domain?: string | null; image?: string; padded?: boolean }
+export interface TileArt { label: string; logo?: string | null; domain?: string | null; image?: string; padded?: boolean; color?: string }
 
 export const tileRadius = (size: number) => Math.round(size * 0.28);
 const MARK_SHARE = 0.625;
@@ -30,7 +30,7 @@ export function ServiceTile({ card, size = 40, className }: { card: TileArt; siz
   const named = SHORT_NAME.test(card.label) && size >= SHORT_NAME_FROM;
   const mark = size * (whole ? WHOLE_TILE_SCALE : MARK_SHARE);
   return (
-    <span aria-hidden="true" style={{ width: size, height: size, borderRadius: tileRadius(size), fontSize: Math.round(size * (named ? 0.28 : 0.42)) }}
+    <span aria-hidden="true" style={{ width: size, height: size, borderRadius: tileRadius(size), fontSize: Math.round(size * (named ? 0.28 : 0.42)), ...(card.color && !source ? { backgroundColor: card.color, color: "#fff" } : {}) }}
       className={cn("inline-flex shrink-0 items-center justify-center overflow-hidden bg-[#fdfdfc] font-semibold leading-none text-[#1c1c1c] shadow-[inset_0_0_0_1px_var(--color-edge)]", className)}>
       {source
         ? <img key={source} src={source} alt="" draggable={false} loading="lazy" decoding="async" width={mark} height={mark} style={{ width: mark, height: mark }} className="max-w-none shrink-0 object-contain"

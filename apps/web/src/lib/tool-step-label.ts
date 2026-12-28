@@ -1,4 +1,5 @@
 import { appToolWords } from "@/lib/app-tools";
+import { controlWork, isControlTool, type ControlWork, type Input } from "@/lib/computer-step";
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import type { Message } from "@/state/store";
@@ -86,11 +87,13 @@ const STEP_KEYS: Record<string, LocaleKey> = {
   mcp: "toolStep.useTool",
 };
 
-function contactAction(input: string | undefined): unknown {
+const CONTROL_KEYS: Record<ControlWork, LocaleKey> = { job: "toolStep.useKnownJob", learn: "toolStep.learnJob", website: "toolStep.useBrowser", program: "toolStep.useComputer" };
+
+export function fieldsOf(input: string | undefined): Input {
   try {
-    return (JSON.parse(input ?? "") as { action?: unknown })?.action;
+    return JSON.parse(input ?? "") as Input;
   } catch {
-    return undefined;
+    return null;
   }
 }
 
@@ -114,10 +117,11 @@ function stepWords(tool: StepTool): string {
   if (tool.summary) return t("toolStep.runCommand");
   // Antigravity titles a call with no summary of its own "Run <tool id>"; a phrase like "Run tests" stays as it is.
   const ran = /^Run ([a-z][a-z0-9_]*)$/.exec(name)?.[1];
-  const id = ran && (ran.includes("_") || STEP_KEYS[ran]) ? ran : name;
+  const id = ran && (ran.includes("_") || STEP_KEYS[ran] || isControlTool(ran)) ? ran : name;
   // Claude names a call mcp__agents__tool; the chat runtime names it agents_tool.
   const bare = id.replace(/^mcp__.+?__(?=.)/, "").replace(/^agents_(?=.)/, "");
-  if (bare.toLowerCase() === "vault_contact") return t(contactAction(tool.input) === "save" ? "toolStep.saveContact" : "toolStep.lookUpContact");
+  if (bare.toLowerCase() === "vault_contact") return t(fieldsOf(tool.input)?.action === "save" ? "toolStep.saveContact" : "toolStep.lookUpContact");
+  if (isControlTool(bare.toLowerCase())) return t(CONTROL_KEYS[controlWork(fieldsOf(tool.input))]);
   const inApp = appToolWords(id, tool.input);
   if (inApp) return inApp;
   const key = STEP_KEYS[bare.toLowerCase()];

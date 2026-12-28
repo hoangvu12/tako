@@ -8,7 +8,7 @@ export type Control<Text extends string = string> = readonly Label<Text>[] | NoC
 interface Choices<Text extends string = string, Choice extends string = string> { choices: Readonly<Record<Choice, Control<Text>>> }
 export type ActionLabels<Text extends string = string> = Readonly<Record<string, Control<Text> | Choices<Text>>>;
 
-type Feature = (typeof ADVANCED_FEATURE_KEYS)[number] | "quickUpdates" | "compactIdleChats" | "skillAuthoring" | "advancedMode" | "acpPlanLines" | "threadSteps";
+type Feature = (typeof ADVANCED_FEATURE_KEYS)[number] | "quickUpdates" | "compactIdleChats" | "skillAuthoring" | "advancedMode" | "acpPlanLines" | "threadSteps" | "oneControlTool";
 
 const UI_SET = {
   "name = tako-skin": ["settings.theme.title"],
@@ -43,6 +43,7 @@ const FEATURES = {
   "features.advancedTurnUsage": ["settings.advancedTab.usage"],
   "features.advancedStopStep": ["settings.advancedTab.stopStep"],
   "features.advancedStopInComposer": ["settings.advancedTab.stopButton"],
+  "features.oneControlTool": ["settings.advancedTab.quicker"],
   "features.advancedTrace": ["settings.advancedTab.trace"],
   "features.advancedTurnTiming": ["settings.advancedTab.timing"],
 } as const satisfies Record<`features.${Feature}`, Control<AppText>>;
@@ -125,7 +126,7 @@ export const ACTION_LABELS = {
   "memory.change": [["botPanel.memoryRow", "botPanel.memories.changeOne"]],
   "memory.keep": [["reviewLearnings.title", "reviewLearnings.approve"]],
   "memory.seen": { noControl: "opening the Review learnings tab marks it; no button does" },
-  "known-job.delete": { noControl: "the list of jobs has no page yet" },
+  "known-job.delete": ["botPanel.jobs.title", "botPanel.jobs.delete"],
   "memory.forget": [["botPanel.memoryRow", "botPanel.memories.forget"], ["reviewLearnings.title", "reviewLearnings.reject"]],
   "memory.forget-many": [["botPanel.memories.selectAll", "botPanel.memories.forget"]],
   "memory.undo": [["botPanel.memories.forgotten", "common.undo"]],

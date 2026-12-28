@@ -54,6 +54,8 @@ const eventsAt = (now: number): WireEvent[] => [
   { kind: "routine", state: "stopped", name: "Morning summary", why: "This run was costing 3 times its usual." },
   { kind: "routine", state: "done", name: "Tickets for Friday" },
   { kind: "routine", state: "could-not-check", name: "Price of the kettle", why: "The page didn't load 3 times in a row." },
+  { kind: "known-job", state: "learned", job: "start-game", name: "Start a game with an account" },
+  { kind: "known-job", state: "used", job: "start-game", name: "Start a game with an account" },
   { kind: "same-name", name: "Sam" },
   { kind: "answered-for-you", peer: JUNO },
 ];

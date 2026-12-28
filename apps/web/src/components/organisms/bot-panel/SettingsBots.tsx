@@ -20,6 +20,7 @@ import { LoadFailed } from "@/components/molecules/LoadFailed";
 
 export function targetPages(target: SettingsBotTarget, bot: Bot): SubPage[] {
   const page = { id: `bot:${target.row}`, title: sheetLabel(target.row, bot) };
+  if ("job" in target) return [page, { id: target.job.id, title: target.job.name }];
   return "chatApp" in target ? [page, { id: target.chatApp, title: MESSENGER_LABELS[target.chatApp] }] : [page];
 }
 

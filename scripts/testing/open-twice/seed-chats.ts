@@ -13,6 +13,8 @@ const { Store } = await import("../../../apps/server/store.ts");
 const { BotDocuments } = await import("../../../apps/server/bot-documents.ts");
 const { keptDesigns } = await import("../kept-designs.ts");
 const { createCallWords } = await import("../../../apps/server/voice/call-words.ts");
+const { botFolder } = await import("../../../apps/server/bot-folder.ts");
+const { createJobStore } = await import("../../../apps/server/control/jobs/job-store.ts");
 
 const store = new Store(() => ({ instanceId: "claude", model: "claude-sonnet-5" }));
 const start = Date.now() - 3 * 3600_000;
@@ -33,6 +35,11 @@ if (!made.ok) throw new Error(made.error);
 const { id, title, kind, bytes, updatedAt, version } = made.document;
 
 for (const [number, name] of ["Weekend trips", "Ferry timetable"].entries()) (await keptDesigns(dataDir, pepper.id)).keep({ number: number + 1, name, updatedAt: start + number });
+
+createJobStore(botFolder).save(pepper.id, {
+  id: "book-a-cabin", title: "Book a cabin", site: "cabins.example", learnedAt: start, firstTookMs: 30_000, requests: [],
+  ways: [{ system: "website", blanks: [], places: [{ computerId: "studio", computerName: "Studio PC", system: "win32", wentThrough: 0, lastAt: start }], steps: [{ do: "open", url: "https://cabins.example/", shown: [] }, { do: "press", name: "Book", shown: [] }] }],
+});
 
 const call: LiveCallRecord = { callId: "call-seeded", botId: pepper.id, client: "web", startedAt: start, endedAt: start + 65_000, seconds: 65, endReason: "hung-up", title: "Packing for the trip" };
 say(pepper.threadId, [

@@ -5,7 +5,7 @@ import type { EventLine, LineIcon, LineOpens } from "@/lib/event-of";
 import { openThread, StoreContext, useStore, type Bot } from "@/state/store";
 import { dmOfThread } from "@/state/bot-dm";
 import { openBot } from "@/state/thread-navigation";
-import { openBotSettingsPage } from "@/components/organisms/bot-panel/panel-link";
+import { openBotSettingsPage, openKnownJob } from "@/components/organisms/bot-panel/panel-link";
 import { appLogo } from "@/components/organisms/connect-apps/logos";
 import { BotAvatar } from "@/components/atoms/Avatar";
 import { Pressable } from "@/components/atoms/Pressable";
@@ -31,7 +31,7 @@ function LineFace({ icon, bots }: { icon: LineIcon; bots: readonly Bot[] }) {
 }
 
 type Leads = Extract<LineOpens, { kind: "dm" | "thread" }>;
-type LeadsToBot = Extract<LineOpens, { kind: "bot" | "settings" }>;
+type LeadsToBot = Extract<LineOpens, { kind: "bot" | "settings" | "job" }>;
 
 function useLineOpener(botId: string, opens: Leads): () => void {
   const { state, dispatch } = useStore();
@@ -62,8 +62,9 @@ function LeadingRow({ opens, ...row }: RowProps & { opens: Leads }) {
 
 function BotLeadingRow({ opens, ...row }: RowProps & { opens: LeadsToBot }) {
   const store = useContext(StoreContext);
-  const bot = store?.state.bots.find((one) => one.id === opens.botId);
+  const bot = store?.state.bots.find((one) => one.id === (opens.kind === "job" ? row.botId : opens.botId));
   const leads = !store || !bot ? undefined
+    : opens.kind === "job" ? () => openKnownJob(store.dispatch, bot.id, opens.job)
     : opens.kind === "settings" ? () => openBotSettingsPage(store.dispatch, bot.id) : () => void openBot(store.dispatch, bot);
   return <Row {...row} leads={leads} />;
 }
@@ -101,6 +102,6 @@ function Row({ line, behind, beside, data, onPress, leads = onPress }: RowProps 
 export function EventRow({ line, botId, behind, beside, onPress, ...data }: Omit<RowProps, "data"> & RowProps["data"]) {
   const opens = line.opens;
   const row = { line, botId, behind, beside, onPress, data };
-  if (opens?.kind === "bot" || opens?.kind === "settings") return <BotLeadingRow {...row} opens={opens} />;
+  if (opens?.kind === "bot" || opens?.kind === "settings" || opens?.kind === "job") return <BotLeadingRow {...row} opens={opens} />;
   return opens?.kind === "dm" || opens?.kind === "thread" ? <LeadingRow {...row} opens={opens} /> : <Row {...row} />;
 }

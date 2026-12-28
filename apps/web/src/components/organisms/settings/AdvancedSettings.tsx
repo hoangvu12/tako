@@ -27,6 +27,7 @@ const ROWS: Record<AdvancedFeatureKey, { icon: IconName; title: LocaleKey; hint:
   advancedTurnTiming: { icon: "clock", title: "settings.advancedTab.timing", hint: "settings.advancedTab.timing.hint" },
   advancedStopStep: { icon: "lightning", title: "settings.advancedTab.stopStep", hint: "settings.advancedTab.stopStep.hint" },
   advancedStopInComposer: { icon: "device-mobile", title: "settings.advancedTab.stopButton", hint: "settings.advancedTab.stopButton.hint" },
+  oneControlTool: { icon: "timer", title: "settings.advancedTab.quicker", hint: "settings.advancedTab.quicker.hint" },
   advancedTrace: { icon: "server", title: "settings.advancedTab.trace", hint: "settings.advancedTab.trace.hint" },
   acpPlanLines: { icon: "chat-bubbles", title: "settings.advancedTab.plans", hint: "settings.advancedTab.plans.hint" },
 };

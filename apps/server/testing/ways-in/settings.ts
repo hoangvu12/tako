@@ -58,7 +58,6 @@ export const SETTING_ANSWERS = answers(
     setting.decisions
     setting.features.agentsToolBridge
     setting.features.llmThreadTitles
-    setting.features.oneControlTool
     setting.features.replySources
     setting.features.routineWakeAgain
     setting.features.showToolCalls

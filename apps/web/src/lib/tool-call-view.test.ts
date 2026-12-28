@@ -65,6 +65,43 @@ describe("callView", () => {
     expect(resultLines("No files found")).toEqual([]);
   });
 
+  it("leaves the steps out that a stopped list never reached", () => {
+    const steps = [{ do: "press", name: "Add to cart" }, { do: "press", name: "Check out" }, { do: "press", name: "Pay" }];
+    expect(callView({ name: "browser_control", ok: true, input: json({ steps }), output: '1 press "Add to cart": done\nStopped at a question that was not there before. Not run: the last 1 step.\nThe page shows: "Sure?"' }).target).toBe("Add to cart · Check out");
+  });
+
+  it("words a list of steps by what was pressed, typed and opened", () => {
+    const control = (input: object, live = false) => callView({ name: "mcp__browser__control", ...(live ? {} : { ok: true }), input: json(input) }, live);
+    expect(control({ steps: [{ do: "open", url: "https://shop.example/" }, { do: "wait", text: "Phones" }, { do: "press", name: "Add to cart" }] }))
+      .toMatchObject({ kind: "browser", verb: "Used the browser", target: "shop.example · Add to cart" });
+    expect(control({ window: "Game house", steps: [{ do: "press", name: "Switch account" }, { do: "press", name: "Play" }] }, true))
+      .toMatchObject({ kind: "program", verb: "Using", target: "Game house · Switch account · Play" });
+    expect(control({ steps: [{ do: "open", url: "back" }] })).toMatchObject({ verb: "Opened", target: "the page" });
+    expect(control({ steps: [{ do: "read" }] })).toMatchObject({ kind: "look", verb: "Looked at", target: "the page" });
+    expect(control({ window: "Game house", steps: [{ do: "open" }] })).toMatchObject({ verb: "Opened", target: "Game house" });
+    expect(control({ steps: [{ do: "constructor" }] })).toMatchObject({ verb: "Used the browser", target: undefined });
+    expect(callView({ name: "mcp__browser__control", ok: true, input: '{"window":"Game ho' })).toMatchObject({ kind: "program", verb: "Use the screen" });
+  });
+
+  it("says what was typed as the answer tells it, else only where", () => {
+    const typing = { name: "mcp__browser__control", input: json({ steps: [{ do: "type", name: "Search", text: "«redacted 7 chars»" }] }) };
+    const answer = '1 type "Search": done, typed "Kestrel"\nThe page shows: "2 results"';
+    for (const output of [answer, JSON.stringify([{ type: "text", text: answer }], null, 2), `${JSON.stringify([{ type: "text", text: answer }], null, 2).slice(0, -12)}\n[… preview shortened]`]) {
+      expect(callView({ ...typing, ok: true, output })).toMatchObject({ verb: "Typed", target: '"Kestrel"' });
+    }
+    expect(callView(typing, true)).toMatchObject({ verb: "Typing in", target: "Search" });
+    expect(callView({ ...typing, ok: true, output: '1 type "Search": done' })).toMatchObject({ verb: "Typed in", target: "Search" });
+  });
+
+  it("names the job a bot used from memory, is learning, or could not save", () => {
+    const control = { name: "mcp__browser__control" }, learn = json({ learn: { title: "Start a game", lists: 1, changes: {} } });
+    expect(callView({ ...control, ok: true, input: json({ job: { name: "start-game-1f3a9c0e", fill: { account: "Kestrel" } } }) })).toMatchObject({ kind: "job", verb: "Used a job it knows", target: "Start game" });
+    expect(callView({ ...control, ok: true, input: json({ job: { name: "start-game-1f3a9c0e" } }), output: JSON.stringify([{ type: "text", text: 'Job: "Start a game with an account"' }, { type: "text", text: "1 open: done" }], null, 2) }).target).toBe("Start a game with an account");
+    expect(callView({ ...control, input: learn }, true)).toMatchObject({ kind: "job", verb: "Learning a job", target: "Start a game" });
+    expect(callView({ ...control, ok: true, input: learn, output: 'Saved as the job "start-game-1f3a9c0e".' })).toMatchObject({ verb: "Learned a job", target: "Start a game" });
+    expect(callView({ ...control, ok: true, input: learn, output: "Not saved: a step did not go through." })).toMatchObject({ verb: "Tried to learn a job", target: "Start a game" });
+  });
+
   it("words browser steps by what they did", () => {
     expect(callView({ name: "mcp__tako-browser__agent_browser_open", ok: true, input: json({ url: "https://www.example.com/desk" }) })).toMatchObject({ kind: "browser", verb: "Went to", target: "example.com/desk" });
     expect(callView({ name: "agent_browser_fill", ok: true, input: json({ element: "ZIP", text: "94110" }) })).toMatchObject({ verb: "Typed", target: '"94110"' });

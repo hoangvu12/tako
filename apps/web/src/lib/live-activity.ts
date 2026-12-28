@@ -1,7 +1,9 @@
 import type { Message } from "@/state/store";
 import type { LiveStatus } from "@/state/turn-status";
+import { controlWork, isControlTool, type ControlWork } from "./computer-step";
 import { appLine } from "./event-of";
 import { activeLocale, t } from "./i18n";
+import { fieldsOf } from "./tool-step-label";
 import type { LocaleKey } from "@/locales";
 import { progressSize, type LiveStep } from "../../../../packages/shared/turn-progress";
 
@@ -173,7 +175,9 @@ function liveStatusPhrases(status: LiveStatus): LiveActivityPhrases | null {
   }
 }
 
-type ActivityTool = { name: string; spoken?: string; step?: LiveStep };
+type ActivityTool = { name: string; spoken?: string; step?: LiveStep; input?: string };
+
+const CONTROL_KEYS: Record<ControlWork, LocaleKey> = { job: "chat.activity.knownJob", learn: "chat.activity.learnJob", website: "chat.activity.browser", program: "chat.activity.computer" };
 
 export function toolActivityPhrases(tool: ActivityTool): LiveActivityPhrases {
   const step = tool.step ? liveStatusPhrases(stepStatus(tool.step)) : null;
@@ -182,6 +186,7 @@ export function toolActivityPhrases(tool: ActivityTool): LiveActivityPhrases {
   if (spoken) return { phase: `spoken:${spoken}`, phrases: [narration(spoken)] };
 
   const toolName = tool.name.replace(/^mcp__.+?__/, "").split(":", 1)[0] ?? "";
+  if (isControlTool(toolName)) return phaseOf(CONTROL_KEYS[controlWork(fieldsOf(tool.input))]);
   for (const [pattern, key] of FALLBACK_LABELS) {
     if (pattern.test(toolName)) return phaseOf(key);
   }

@@ -9,7 +9,7 @@ import { SettingsRow, SettingsSection, SettingsSwitch } from "./SettingsRow";
 
 const ICONS: Partial<Record<AdvancedFeatureKey, ReactNode>> = {
   advancedSteps: <Layers />, threadSteps: <Bot />, advancedModelName: <Sparkles />, advancedTurnUsage: <ChartColumn />, advancedTurnTiming: <Timer />,
-  advancedStopStep: <Square />, advancedStopInComposer: <Hourglass />, advancedTrace: <Bug />, acpPlanLines: <ListChecks />,
+  advancedStopStep: <Square />, advancedStopInComposer: <Hourglass />, advancedTrace: <Bug />, acpPlanLines: <ListChecks />, oneControlTool: <Timer />,
 };
 
 export function AdvancedPage({ onClose }: { onClose: () => void }) {

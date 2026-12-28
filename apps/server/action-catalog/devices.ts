@@ -13,6 +13,7 @@ const EVERYDAY_FEATURES = z.strictObject({
   advancedMode: z.boolean().optional(),
   acpPlanLines: z.boolean().optional(),
   threadSteps: z.boolean().optional(),
+  oneControlTool: z.boolean().optional(),
   ...Object.fromEntries(ADVANCED_FEATURE_KEYS.map((key) => [key, z.boolean().optional()])),
 });
 
@@ -48,7 +49,7 @@ export const DEVICES: readonly Action[] = [
   action("permissions.set-checking-model", "PATCH /api/config", "Choose the model that checks bots' steps in Auto", { permissions: z.strictObject({ checkingModel: z.strictObject({ instanceId: z.string(), model: z.string() }).nullable() }) }, { kind: "permission-choice", personOnly: { place: "permissions" } }),
   action("config.set-talking-style", "PATCH /api/config", "Change the talking style", { talkingStyle: z.string() }, { kind: "small-change" }),
   action("config.set-language", "PATCH /api/config", "Set the language the server writes in", { language: z.string() }, { kind: "small-change" }),
-  action("config.set-features", "PATCH /api/config", "Change quick updates, compact idle chats, learn skills and advanced mode", { features: EVERYDAY_FEATURES }, { kind: "small-change" }),
+  action("config.set-features", "PATCH /api/config", "Change quick updates, compact idle chats, learn skills, quicker on websites and programs, and advanced mode", { features: EVERYDAY_FEATURES }, { kind: "small-change" }),
   action("setup-import.scan", "GET /api/setup-import", "Look for things to bring in from other apps", {}, { kind: "look" }),
   action("setup-import.bots", "GET /api/setup-import/bots", "Look for bots to bring in", {}, { kind: "look" }),
   action("setup-import.grok", "GET /api/setup-import/grok", "Look for a Grok export to bring in", { downloads: z.string().optional() }, { kind: "look" }),

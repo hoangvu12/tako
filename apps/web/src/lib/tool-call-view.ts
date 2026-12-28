@@ -1,14 +1,14 @@
 import type { LocaleKey } from "@/locales";
 import type { Message } from "@/state/store";
 import { t } from "@/lib/i18n";
-import { computerStep } from "@/lib/computer-step";
+import { computerStep, controlKind, isControlTool } from "@/lib/computer-step";
 import { toolStepLabel } from "@/lib/tool-step-label";
 import { isCancelledToolOutput } from "../../../../packages/shared/tool-cancel";
 import { RUN_COMMAND_TOOL } from "../../../../packages/shared/ask-first";
 
 type Tool = NonNullable<Message["tool"]>;
 
-export type CallKind = "command" | "read" | "edit" | "write" | "delete" | "search" | "list" | "web" | "fetch" | "browser" | "screen" | "plan" | "agent" | "think" | "memory" | "tool";
+export type CallKind = "command" | "read" | "edit" | "write" | "delete" | "search" | "list" | "web" | "fetch" | "browser" | "screen" | "program" | "look" | "job" | "plan" | "agent" | "think" | "memory" | "tool";
 export type CallState = "running" | "done" | "failed" | "stopped" | "unknown";
 export type BrowserAction = "navigate" | "click" | "type" | "press" | "screenshot" | "read" | "wait" | "script" | "other";
 
@@ -66,6 +66,7 @@ export function bareToolName(name: string): string {
 function kindOf(tool: Tool, bare: string, fields: Record<string, unknown> | null): CallKind {
   const named = NAMES[bare];
   if (named) return named;
+  if (isControlTool(bare)) return controlKind(fields);
   if (/(?:^|_)browser_/.test(bare)) return "browser";
   if (tool.summary || typeof fields?.command === "string" || Array.isArray(fields?.command)) return "command";
   switch (tool.step?.activity) {
@@ -128,7 +129,7 @@ const clip = (text: string, max: number) => {
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
 };
 
-const VERBS: Record<Exclude<CallKind, "browser" | "screen" | "tool">, [LocaleKey, LocaleKey]> = {
+const VERBS: Record<Exclude<CallKind, "browser" | "screen" | "program" | "look" | "job" | "tool">, [LocaleKey, LocaleKey]> = {
   command: ["advanced.verb.command.running", "advanced.verb.command.done"],
   read: ["advanced.verb.read.running", "advanced.verb.read.done"],
   edit: ["advanced.verb.edit.running", "advanced.verb.edit.done"],
@@ -220,8 +221,11 @@ export function callView(tool: Tool, live = false): CallView {
       return { ...base, verb: tense(VERBS.fetch, state), target: url ? clip(hostOf(url) + pathTail(url), 60) : tool.step?.target, sources: url ? webSources(url) : undefined };
     }
     case "browser":
-    case "screen": {
-      const step = computerStep(bare, fields);
+    case "screen":
+    case "program":
+    case "look":
+    case "job": {
+      const step = computerStep(bare, fields, tool.output);
       if (step) return { ...base, verb: tense(step.verb, state), target: step.target && (step.typed ? `"${clip(step.target, 40)}"` : clip(step.target, 50)) };
       const action = browserAction(bare);
       const url = field(fields, "url", "href");
@@ -233,7 +237,7 @@ export function callView(tool: Tool, live = false): CallView {
         : what ? clip(what, 50)
         : action === "wait" && typeof fields?.ms === "number" ? formatDuration(fields.ms)
         : action === "screenshot" || action === "wait" ? t(kind === "screen" ? "advanced.target.screen" : "advanced.target.page") : undefined;
-      if (kind === "screen" && action === "other") return { ...base, verb: toolStepLabel(tool), target };
+      if (kind !== "browser" && action === "other") return { ...base, verb: toolStepLabel(tool), target };
       return { ...base, verb: tense(BROWSER_VERBS[action], state), target, ...(action === "navigate" && url ? { sources: webSources(url) } : {}) };
     }
     case "plan":
