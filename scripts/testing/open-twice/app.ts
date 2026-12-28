@@ -40,6 +40,7 @@ export async function openApp({ workspace: { url, opens, shorten }, chrome, slow
     await tab.request("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
     await tab.request("Emulation.setDeviceMetricsOverride", WINDOW);
     const measure = await measureWith(tab, { slowMs, shorten });
+    await tab.request("Network.setBlockedURLs", { urls: ["https://*"] });
     const reload = async () => {
       await tab.request("Storage.clearDataForOrigin", { origin: url, storageTypes: "local_storage,indexeddb,cache_storage" });
       await tab.request("Page.navigate", { url });
