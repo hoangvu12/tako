@@ -74,17 +74,18 @@ describe.skipIf(process.platform === "win32")("moving a bot from a device it is 
   }, 240_000);
 });
 
-it("lists a moving bot's reminder on every device between the old device letting go and the new one starting it, though the new one is too slow to be asked", async () => {
+it("lists a moving bot's reminder and routine on every device between the old device letting go and the new one starting it, though the new one is too slow to be asked", async () => {
   const { bot } = await ok(laptopC, "POST", "bots", { name: "Dunlin" });
+  await ok(laptopC, "POST", "routines", { name: "Morning note", prompt: "Say good morning.", botId: bot.id, enabled: true, schedule: { type: "daily", time: "09:00", weekdays: [1], timezone: "UTC" } });
   writeFileSync(laptopC.planPath, JSON.stringify({ [bot.id]: { script: [{ key: "wait", match: ["Remind me"], steps: [{ tool: "wait_until", arguments: { label: "lunch", kind: "time", minutes: 600 } }], reply: "Done." }] } }));
   await ok(laptopC, "POST", `bots/${bot.id}/messages`, { text: "Remind me about lunch." });
-  const everywhere = () => Promise.all(linked.servers.map(async (server) => [server.host, ...await listed(server, "waits", bot.id)]));
-  const once = linked.servers.map(({ host }) => [host, "lunch"]);
+  const everywhere = () => Promise.all(linked.servers.map(async (server) => [server.host, ...await listed(server, "waits", bot.id), ...await listed(server, "routines", bot.id)]));
+  const once = linked.servers.map(({ host }) => [host, "lunch", "Morning note"]);
   await expect.poll(everywhere, POLL).toEqual(once);
   const toDesktop = linked.wires[2]!;
   toDesktop.passed.length = 0;
   const goesLive = toDesktop.hold(({ route }) => route === "bot-move-live");
-  const answersInTime = toDesktop.slowDown(({ path }) => path === "/api/waits", 3_000);
+  const answersInTime = toDesktop.slowDown(({ path }) => ["/api/waits", "/api/routines"].includes(path?.split("?")[0] ?? ""), 3_000);
   try {
     await ok(deskA, "POST", `device-moves/${bot.id}`, { deviceId: desktopF.id });
     await expect.poll(() => toDesktop.passed.some(({ route }) => route === "bot-move-live"), POLL).toBe(true);

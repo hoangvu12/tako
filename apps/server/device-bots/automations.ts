@@ -159,10 +159,9 @@ export function createRemoteAutomations(deps: {
       const rows = rowsOf(deviceId);
       const changed = (kind: RowKind, field: string) => {
         const row = payload[field] as Row;
-        if (kind !== "attempt" && isHere(kind, row.id)) return "drop";
         noteChange(deviceId, kind, row.id);
         keep(rows[kind], row);
-        return payload;
+        return kind !== "attempt" && isHere(kind, row.id) ? "drop" : payload;
       };
       const gone = (kind: AutomationKind, id: unknown) => {
         noteChange(deviceId, kind, String(id));
