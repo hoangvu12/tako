@@ -1,12 +1,10 @@
-import { use, useContext, useLayoutEffect, useReducer, useRef } from "react";
-import { StoreContext, type AppState } from "./store";
+import { useContext, useLayoutEffect, useReducer, useRef } from "react";
+import { useStore, type AppState } from "./store";
 import { liveStoreOf, StoreRefContext } from "./store-ref-context";
 
 export function useStorePart<Part>(partOf: (state: AppState) => Part, isSame: (before: Part, after: Part) => boolean = Object.is): Part {
-  const live = liveStoreOf(useContext(StoreRefContext));
-  const shown = live ? live.shown() : use(StoreContext)?.state;
-  if (!shown) throw new Error("useStorePart outside provider");
-  const asked = partOf(shown);
+  const live = liveStoreOf(useContext(StoreRefContext)), { state } = useStore();
+  const asked = partOf(live ? live.shown() : state);
   const drawn = useRef<{ part: Part; partOf: typeof partOf; isSame: typeof isSame } | null>(null);
   const part = drawn.current && isSame(drawn.current.part, asked) ? drawn.current.part : asked;
   const [, drawAgain] = useReducer((count: number) => count + 1, 0);
