@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { PDFDocumentLoadingTask, PDFDocumentProxy } from "pdfjs-dist";
+import type { PDFDocumentProxy } from "pdfjs-dist";
 import { requestMessageFile, type MessageAttachmentContext } from "./message-file";
 import { previewErrorOf, PreviewLoading, PreviewTrouble, type PreviewError } from "./PreviewState";
 import { t } from "@/lib/i18n";
@@ -8,14 +8,16 @@ export const PDF_PREVIEW_MAX_BYTES = 30 * 1024 * 1024;
 const FIRST_PAGES = 2;
 const LINES = { gone: "attach.gone", size: "pdf.tooLarge", load: "pdf.loadFailed" } as const;
 
-async function openPdf(data: ArrayBuffer): Promise<PDFDocumentLoadingTask> {
-  const [pdfjs, worker] = await Promise.all([import("pdfjs-dist"), import("pdfjs-dist/build/pdf.worker.min.mjs?worker")]);
-  // Capacitor 8 types each file by its extension, so the worker must be a bundled .js file.
-  pdfjs.GlobalWorkerOptions.workerPort ??= new worker.default();
-  return pdfjs.getDocument({ data });
-}
+interface OpenedPdf { loaded: Promise<PDFDocumentProxy>; close: () => void }
 
-const closePdf = (loading: PDFDocumentLoadingTask | null) => { void loading?.destroy().catch(() => {}); };
+async function openPdf(data: ArrayBuffer): Promise<OpenedPdf> {
+  const [pdfjs, { default: PdfWorker }] = await Promise.all([import("pdfjs-dist"), import("pdfjs-dist/build/pdf.worker.min.mjs?worker")]);
+  // Capacitor 8 types each file by its extension, so the worker must be a bundled .js file.
+  const port = new PdfWorker(), worker = pdfjs.PDFWorker.create({ port });
+  const loading = pdfjs.getDocument({ data, worker });
+  const close = () => void loading.destroy().catch(() => {}).then(() => { worker.destroy(); port.terminate(); });
+  return { loaded: loading.promise, close };
+}
 
 function PdfPageCanvas({ doc, number, width, eager }: { doc: PDFDocumentProxy; number: number; width: number; eager: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -59,7 +61,7 @@ export function PdfFileContent({ path, name, message }: { path: string; name: st
   const [width, setWidth] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
-    let loading: PDFDocumentLoadingTask | null = null;
+    let pdf: OpenedPdf | null = null;
     setError(null);
     setDoc(null);
     void (async () => {
@@ -68,15 +70,15 @@ export function PdfFileContent({ path, name, message }: { path: string; name: st
         if (Number(response.headers.get("content-length")) > PDF_PREVIEW_MAX_BYTES) { await response.body?.cancel(); throw new Error("size"); }
         const data = await response.arrayBuffer();
         if (data.byteLength > PDF_PREVIEW_MAX_BYTES) throw new Error("size");
-        loading = await openPdf(data);
-        if (controller.signal.aborted) return closePdf(loading);
-        const opened = await loading.promise;
+        pdf = await openPdf(data);
+        if (controller.signal.aborted) return pdf.close();
+        const opened = await pdf.loaded;
         if (!controller.signal.aborted) setDoc(opened);
       } catch (reason) {
         if (!controller.signal.aborted) setError(previewErrorOf(reason));
       }
     })();
-    return () => { controller.abort(); closePdf(loading); };
+    return () => { controller.abort(); pdf?.close(); };
   }, [path, message.threadId, message.messageId, attempt]);
   useEffect(() => {
     const el = box.current;

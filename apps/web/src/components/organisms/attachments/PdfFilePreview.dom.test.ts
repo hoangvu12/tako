@@ -6,8 +6,8 @@ import { expect, it, vi } from "vite-plus/test";
 const destroy = vi.fn(async () => {});
 // pdfjs-dist 6: a loaded document has no destroy(), only its loading task does
 const doc = { numPages: 1, getPage: () => new Promise(() => {}) };
-vi.mock("pdfjs-dist", () => ({ GlobalWorkerOptions: {}, getDocument: () => ({ promise: Promise.resolve(doc), destroy }) }));
-vi.mock("pdfjs-dist/build/pdf.worker.min.mjs?worker", () => ({ default: class {} }));
+vi.mock("pdfjs-dist", () => ({ PDFWorker: { create: () => ({ destroy() {} }) }, getDocument: () => ({ promise: Promise.resolve(doc), destroy }) }));
+vi.mock("pdfjs-dist/build/pdf.worker.min.mjs?worker", () => ({ default: class { terminate() {} } }));
 const { PdfFileContent } = await import("./PdfFilePreview");
 
 it("closing a loaded PDF preview frees it through its loading task, without throwing in the effect cleanup", async () => {

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/atoms/Button";
 import { askToDiscardProfile, useProfileForm } from "@/components/organisms/settings/ProfileSettings";
 import { useAskBeforeLosing } from "@/components/molecules/ask-unsaved";
+import { Problem } from "@/components/molecules/Problem";
 import { t } from "@/lib/i18n";
 import { closesOnBack } from "../back-layers";
 import { Sheet } from "../Sheet";
@@ -26,7 +27,7 @@ export function AboutYouPage({ onClose, onHold }: { onClose: () => void; onHold:
       <Sheet open onClose={form.leave} back={form.leave} title={form.title}>
         <form className="flex flex-col gap-5 px-6 pt-1" onSubmit={(event) => { event.preventDefault(); if (form.canSubmit) form.submit(); }}>
           {form.body}
-          {form.error && <p role="alert" className="m-0 px-3 text-body text-danger">{form.error}</p>}
+          <Problem>{form.error}</Problem>
           <div className="flex gap-2">
             <Button disabled={form.saving} onClick={form.leave} className="flex-1">{t("common.cancel")}</Button>
             <Button look="primary" busy={form.saving} busyLabel={t("settings.profile.saving")} type="submit" disabled={!form.canSubmit} className="flex-1">{form.submitLabel}</Button>

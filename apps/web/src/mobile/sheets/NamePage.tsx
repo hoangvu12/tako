@@ -9,6 +9,7 @@ import { t } from "@/lib/i18n";
 import { haptic } from "../haptics";
 import { Sheet } from "../Sheet";
 import { PushSettledContext } from "../sheet/push-settled";
+import { Problem } from "@/components/molecules/Problem";
 import { Card } from "@/components/molecules/RowGroup";
 import { rowCls } from "@/components/molecules/Row";
 
@@ -87,7 +88,7 @@ function NameForm({ label, placeholder, value = "", maxLength, action, errorMess
         </div>
       </Card>
       <div className="pt-4" aria-busy={working}>
-        {failed && errorMessage && <p role="alert" className="mb-3 px-1 text-body text-danger">{errorMessage}</p>}
+        {failed && <Problem className="mb-3">{errorMessage}</Problem>}
         <div className="flex gap-2">
           <Button disabled={working} onClick={cancel} className="flex-1">{t("mobile.settings.cancel")}</Button>
           <Button look="primary" busy={working} type="submit" data-name-save="" disabled={!trimmed} className="flex-1">

@@ -14,6 +14,7 @@ import { ExternalLink, Server, Smartphone } from "../../icons";
 import { haptic } from "../haptics";
 import { usePlatform, type MobilePlatform } from "../platform";
 import { Sheet } from "../Sheet";
+import { EmptyNote } from "@/components/molecules/EmptyNote";
 import { LoadFailed } from "@/components/molecules/LoadFailed";
 import { ItemRow, NavRow } from "@/components/molecules/Row";
 import { Card, PanelSections } from "@/components/molecules/RowGroup";
@@ -108,7 +109,7 @@ export function WhatsNewPage({ onClose, notes, updatedTo }: { onClose: () => voi
               <LoadFailed askAgain={askAgain}>{t("whatsNew.loadFailed")}</LoadFailed>
             </Card>
           )}
-          {releases && !version && <p className="px-4 text-lead text-ink-secondary">{t("whatsNew.none")}</p>}
+          {releases && !version && <EmptyNote look="page" title={t("whatsNew.none")} />}
           {(releases || failed) && (
             <Card>
               <NavRow icon={ExternalLink} title={t("whatsNew.allReleases")} onClick={() => void platform.openExternal(RELEASES_URL)} drill={false} />

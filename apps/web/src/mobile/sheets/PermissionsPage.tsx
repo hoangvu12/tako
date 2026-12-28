@@ -33,7 +33,7 @@ function ComputerRow({ device, onPick }: { device: WireDevice; onPick: () => voi
 function ComputerChoices({ device }: { device: WireDevice }) {
   const { value: view, change, notChanged } = useComputerChoice(device);
   return (
-    <PickList label={device.name} picked={view?.may ?? null} choices={computerMayOptions()} footnote={notChanged} onPick={(may) => void change(may)} />
+    <PickList label={device.name} picked={view?.may ?? null} choices={computerMayOptions()} error={notChanged} onPick={(may) => void change(may)} />
   );
 }
 
@@ -50,19 +50,16 @@ export function PermissionsPage({ onClose }: { onClose: () => void }) {
   const devices = useDevices().value?.devices ?? [];
   const computer = typeof picking === "object" ? devices.find(({ id }) => id === picking?.computer) : undefined;
   const title = picking === "mode" ? t("permissionMode.title") : computer?.name ?? t("settings.pane.permissions");
-  const problem = error && <span role="alert" className="block text-danger">{error}</span>;
   return (
     <Sheet open onClose={onClose} back={picking ? back : undefined} title={title}>
       <div data-phone-permissions={computer ? "computer" : typeof picking === "string" ? picking : "page"} className="px-4 pb-6">
         {picking === "mode" && (
-          <PickList label={title} picked={mode} choices={modeOptions()} footnote={problem} onPick={(next) => void save({ permissions: { mode: next } })} />
+          <PickList label={title} picked={mode} choices={modeOptions()} error={error} onPick={(next) => void save({ permissions: { mode: next } })} />
         )}
         {computer && <ComputerChoices device={computer} />}
         {!picking && <PanelSections className="gap-7">
-          <Card label={t("permissionMode.group")} footnote={<>
-            {problem}
-            {mode !== "auto" && <span role="note" data-permission-rules-rest="" className="block text-warning">{t("permissionMode.rules.onlyAuto")}</span>}
-          </>}>
+          <Card label={t("permissionMode.group")} error={error}
+            footnote={mode !== "auto" && <span role="note" data-permission-rules-rest="" className="block text-warning">{t("permissionMode.rules.onlyAuto")}</span>}>
             <NavRow title={t("permissionMode.title")} hint={t(`permissionMode.${mode}.hint`)} value={t(`permissionMode.${mode}`)} onClick={() => setPicking("mode")} />
             <ModelOrAutomatic
               picked={checkingModel}

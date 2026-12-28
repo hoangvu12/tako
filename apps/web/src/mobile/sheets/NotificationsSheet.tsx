@@ -10,6 +10,7 @@ import { haptic } from "../haptics";
 import { Sheet } from "../Sheet";
 import { listTime } from "../time";
 import { rowCls } from "@/components/molecules/Row";
+import { Problem } from "@/components/molecules/Problem";
 import { Card, LabelAction } from "@/components/molecules/RowGroup";
 import { EmptyState } from "../Illustration";
 import type { SheetPageProps } from "./registry";
@@ -76,7 +77,7 @@ export const NotificationsSheet = ({ open, onClose, onOpenChat }: SheetPageProps
 
   return (
     <Sheet open={open} onClose={onClose} title={t("mobile.notifications.title")} full>
-      {error && <p role="alert" className="px-6 py-3 text-lead text-danger">{t(error === "missing" ? "mobile.notifications.chatMissing" : "mobile.notifications.readError")}</p>}
+      {error && <Problem className="mx-4 py-3">{t(error === "missing" ? "mobile.notifications.chatMissing" : "mobile.notifications.readError")}</Problem>}
       {state.notifications.length === 0 ? (
         <EmptyState tako={{ look: "halo", state: "happy" }} title={t("mobile.notifications.emptyTitle")} body={t("mobile.notifications.emptyBody")} className="pt-20" />
       ) : (

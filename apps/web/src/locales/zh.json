@@ -3455,7 +3455,6 @@
   "mobile.notifications.chatMissing": "此对话已不可用。请打开其他通知。",
   "mobile.search.title": "搜索",
   "mobile.search.placeholder": "搜索机器人和消息",
-  "mobile.search.clear": "清除搜索",
   "mobile.search.cancel": "取消",
   "mobile.search.owners": "机器人",
   "mobile.search.messages": "消息",

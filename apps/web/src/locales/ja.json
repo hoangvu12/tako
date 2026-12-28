@@ -2838,7 +2838,6 @@
   "mobile.notifications.chatMissing": "この会話は利用できなくなりました。別の通知を開いてください。",
   "mobile.search.title": "検索",
   "mobile.search.placeholder": "ボットとメッセージを検索",
-  "mobile.search.clear": "検索をクリア",
   "mobile.search.cancel": "キャンセル",
   "mobile.search.owners": "ボット",
   "mobile.search.messages": "メッセージ",

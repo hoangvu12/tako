@@ -2,6 +2,7 @@ import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { Check, ChevronRight, Copy, Download } from "../../icons";
 import { cn } from "@/lib/cn";
 import { Pressable } from "@/components/atoms/Pressable";
+import { EmptyNote } from "@/components/molecules/EmptyNote";
 import { SearchField } from "@/components/molecules/SearchField";
 import type { TableCell, TableColumn } from "@/components/molecules/RichTable";
 import { useCopyFeedback } from "@/lib/copy-text";
@@ -100,7 +101,7 @@ export function TableViewer({ columns, rows, name, direction = "ltr", open, onCl
               </td>;
             })}</tr>)}</tbody>
           </table>
-          {order.length === 0 && <p className="px-6 py-10 text-center text-lead text-ink-secondary">{t(rows.length ? "table.noResults" : "table.empty")}</p>}
+          {order.length === 0 && <EmptyNote look="page" title={t(rows.length ? "table.noResults" : "table.empty")} />}
         </div>
         <div aria-hidden="true" data-table-more={view.more || undefined}
           className={cn("table-viewer-edge pointer-events-none absolute inset-y-0 end-0 w-12", view.more ? "opacity-100" : "opacity-0")} />

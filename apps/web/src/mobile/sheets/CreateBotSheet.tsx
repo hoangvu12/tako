@@ -3,6 +3,8 @@ import { TextField } from "@/components/atoms/TextField";
 import { Button } from "@/components/atoms/Button";
 import { RadioGroup, RadioRow } from "@/components/atoms/Radio";
 import { TakoAvatar } from "@/components/atoms/Avatar";
+import { Problem } from "@/components/molecules/Problem";
+import { Card, PanelSections, RowSection } from "@/components/molecules/RowGroup";
 import { NewBotDevice } from "@/components/organisms/computers/DeviceMenu";
 import { BodyGrid, LookGrid } from "@/components/organisms/bot-panel/LookGrid";
 import { t } from "@/lib/i18n";
@@ -41,42 +43,46 @@ export function CreateBotSheet({ open, onClose, onOpenChat }: SheetPageProps<"cr
   };
   return (
     <Sheet open={open} onClose={onClose} title={t("mobile.create.title")} full bodyClassName="flex flex-col">
-      <form onSubmit={(event) => { event.preventDefault(); create(); }} className="flex flex-1 flex-col gap-4 px-4 pt-1">
+      <form onSubmit={(event) => { event.preventDefault(); create(); }} className="flex flex-1 flex-col px-4 pt-1">
         <div className="self-center pt-9">
           <TakoAvatar look={look} body={body} color={color} size={88} animated={false} label={t("mobile.create.preview")} />
         </div>
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor={nameId} className="px-4 text-body font-medium text-ink-secondary">{t("mobile.create.name")}</label>
-          <TextField size="page" id={nameId} name="botName" value={name} maxLength={80} autoComplete="off" enterKeyHint="done" onValueChange={setName} placeholder={t("mobile.create.placeholder")} />
-        </div>
-        <p className="-mb-2.5 px-4 text-body font-medium text-ink-secondary">{t("botPanel.avatar.colour")}</p>
-        <div className="flex flex-col rounded-[16px] bg-menu px-2 py-3">
-        <RadioGroup label={t("mobile.create.colour")} value={color} onValueChange={(next) => { setColor(next); haptic("pick"); }} className="grid grid-cols-5 justify-items-center">
-          {PICKER_COLORS.map((value) => (
-            <RadioRow key={value} value={value} className="mobile-press flex size-11 items-center justify-center rounded-full">
-              <span className="sr-only">{t(`mobile.create.colour.${value}`)}</span>
-              <span className={cn("size-[30px] rounded-full", value === color && "ring-2 ring-ink ring-offset-[3px] ring-offset-(--color-menu)")} style={{ background: colorSwatch(value) }} />
-            </RadioRow>
-          ))}
-        </RadioGroup>
-        </div>
-        <p className="-mb-2.5 px-4 text-body font-medium text-ink-secondary">{t("botPanel.avatar.body")}</p>
-        <div className="flex flex-col rounded-[16px] bg-menu px-2 py-3">
-          <BodyGrid color={color} selected={body} onPick={(id) => { if (id !== body) { setBody(id); haptic("pick"); } }} />
-        </div>
-        <p className="-mb-2.5 px-4 text-body font-medium text-ink-secondary">{t("botPanel.avatar.item")}</p>
-        <div className="flex flex-col rounded-[16px] bg-menu px-2 py-3">
-          <LookGrid color={color} selected={look} onPick={(id) => { if (id !== look) { setLook(id); haptic("pick"); } }} />
-        </div>
-        <div className="empty:hidden [--color-composer:var(--color-menu)] [&_[data-settings-group-head]]:px-4 [&_[data-settings-heading]]:text-body [&_[data-settings-heading]]:font-medium [&_[data-settings-group-head]+div]:rounded-[16px]">
+        <PanelSections className="pt-4">
+          <RowSection label={t("mobile.create.name")}>
+            <TextField size="page" aria-label={t("mobile.create.name")} name="botName" value={name} maxLength={80} autoComplete="off" enterKeyHint="done" onValueChange={setName} placeholder={t("mobile.create.placeholder")} />
+          </RowSection>
+          <Card label={t("botPanel.avatar.colour")}>
+            <div className="px-2 py-3">
+              <RadioGroup label={t("mobile.create.colour")} value={color} onValueChange={(next) => { setColor(next); haptic("pick"); }} className="grid grid-cols-5 justify-items-center">
+                {PICKER_COLORS.map((value) => (
+                  <RadioRow key={value} value={value} className="mobile-press flex size-11 items-center justify-center rounded-full">
+                    <span className="sr-only">{t(`mobile.create.colour.${value}`)}</span>
+                    <span className={cn("size-[30px] rounded-full", value === color && "ring-2 ring-ink ring-offset-[3px] ring-offset-(--color-menu)")} style={{ background: colorSwatch(value) }} />
+                  </RadioRow>
+                ))}
+              </RadioGroup>
+            </div>
+          </Card>
+          <Card label={t("botPanel.avatar.body")}>
+            <div className="px-2 py-3">
+              <BodyGrid color={color} selected={body} onPick={(id) => { if (id !== body) { setBody(id); haptic("pick"); } }} />
+            </div>
+          </Card>
+          <Card label={t("botPanel.avatar.item")}>
+            <div className="px-2 py-3">
+              <LookGrid color={color} selected={look} onPick={(id) => { if (id !== look) { setLook(id); haptic("pick"); } }} />
+            </div>
+          </Card>
           {open && <NewBotDevice device={device} disabled={pending} onChange={setDevice} />}
-        </div>
-        <div className="mt-auto pt-2">
+        </PanelSections>
+        <div className="mt-auto pt-6">
           <Button look="primary" size="page" busy={pending} busyLabel={t("mobile.create.creating")} type="submit" disabled={!name.trim()} aria-describedby={!name.trim() ? `${nameId}-hint` : undefined} className="w-full">
             {t("mobile.create.submit")}
           </Button>
-          {!name.trim() && !pending && <p id={`${nameId}-hint`} className="mt-2 text-center text-body font-medium text-ink-secondary">{t("mobile.create.needsName")}</p>}
-          {error && <p role="alert" className="mt-3 text-center text-lead text-danger">{t("mobile.create.error")}</p>}
+          <div className="min-h-7 pt-2 text-center">
+            {!name.trim() && !pending && <p id={`${nameId}-hint`} className="text-body font-medium text-ink-secondary">{t("mobile.create.needsName")}</p>}
+            {name.trim() && error && <Problem>{t("mobile.create.error")}</Problem>}
+          </div>
         </div>
       </form>
     </Sheet>

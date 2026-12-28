@@ -23,7 +23,7 @@ export function AdvancedPage({ onClose }: { onClose: () => void }) {
   return (
     <Sheet open onClose={onClose} title={t("settings.pane.advanced")}>
       <PanelSections className="gap-7 px-4 pb-6">
-        <Card footnote={error && <span role="alert" className="text-danger">{error}</span>}>
+        <Card error={error}>
           <SwitchRow wholeRow icon={SlidersHorizontal} title={t("settings.advancedMode.title")} hint={t("settings.advancedMode.subtitle")}
             checked={master} onChange={toggleMaster} data-advanced-switch="advancedMode" />
         </Card>

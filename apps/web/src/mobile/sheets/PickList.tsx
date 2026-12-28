@@ -4,15 +4,15 @@ import { ChoiceRow } from "@/components/molecules/ControlRows";
 import { Card } from "@/components/molecules/RowGroup";
 import { haptic } from "../haptics";
 
-export function PickList<V extends string>({ label, picked, choices, footnote, onPick }: {
+export function PickList<V extends string>({ label, picked, choices, error, onPick }: {
   label: string;
   picked: V | null;
   choices: readonly { value: V; label: ReactNode; hint?: string }[];
-  footnote?: ReactNode;
+  error?: ReactNode;
   onPick: (value: V) => void;
 }) {
   return (
-    <Card footnote={footnote}>
+    <Card error={error}>
       <RadioGroup label={label} value={picked} onValueChange={onPick} className="contents">
         {choices.map((choice) => (
           <ChoiceRow key={choice.value} value={choice.value} title={choice.label} hint={choice.hint}

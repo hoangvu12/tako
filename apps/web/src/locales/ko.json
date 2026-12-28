@@ -3054,7 +3054,6 @@
   "mobile.notifications.chatMissing": "이 대화는 더 이상 사용할 수 없어요. 다른 알림을 여세요.",
   "mobile.search.title": "검색",
   "mobile.search.placeholder": "봇과 메시지 검색",
-  "mobile.search.clear": "검색 지우기",
   "mobile.search.cancel": "취소",
   "mobile.search.owners": "봇",
   "mobile.search.messages": "메시지",

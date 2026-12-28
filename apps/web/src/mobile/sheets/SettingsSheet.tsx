@@ -194,7 +194,7 @@ function SettingsList({ onClose, push, placesState }: { onClose: () => void; pus
         </Pressable>
       </Card>
 
-      <Card label={t("mobile.settings.workspaces")} footnote={error && <span role="alert" className="text-danger">{error}</span>}>
+      <Card label={t("mobile.settings.workspaces")} error={error}>
         {(places === null || places.length > 0) && (
           <PlacesList
             places={places}

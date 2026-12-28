@@ -1695,7 +1695,6 @@
   "mobile.notifications.chatMissing": "Cette conversation n'est plus disponible. Ouvrez une autre notification.",
   "mobile.search.title": "Rechercher",
   "mobile.search.placeholder": "Rechercher des bots et des messages",
-  "mobile.search.clear": "Effacer la recherche",
   "mobile.search.cancel": "Annuler",
   "mobile.search.owners": "Bots",
   "mobile.search.messages": "Messages",

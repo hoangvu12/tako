@@ -1,7 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { Search, X } from "../../icons";
-import { BareField } from "@/components/atoms/BareField";
-import { IconButton } from "@/components/atoms/IconButton";
 import { Button } from "@/components/atoms/Button";
 import { Pressable } from "@/components/atoms/Pressable";
 import { BotAvatar, TakoAvatar } from "@/components/atoms/Avatar";
@@ -19,6 +16,8 @@ import { Sheet } from "../Sheet";
 import { listTime } from "../time";
 import { cn } from "@/lib/cn";
 import { rowCls } from "@/components/molecules/Row";
+import { Problem } from "@/components/molecules/Problem";
+import { SearchField } from "@/components/molecules/SearchField";
 import { LoadFailed } from "@/components/molecules/LoadFailed";
 import { Card } from "@/components/molecules/RowGroup";
 import { EmptyState } from "../Illustration";
@@ -71,7 +70,7 @@ export const SearchSheet = ({ open, onClose, onOpenChat }: SheetPageProps<"searc
   const [query, setQuery] = useState("");
   const [opening, setOpening] = useState(false);
   const [openError, setOpenError] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
   const q = query.trim();
   const normalized = normalizeSearch(q);
   const bots = state.bots.filter((bot) => !bot.hidden && normalizeSearch(bot.name).includes(normalized));
@@ -80,7 +79,7 @@ export const SearchSheet = ({ open, onClose, onOpenChat }: SheetPageProps<"searc
 
   useEffect(() => {
     if (!open) return;
-    const frame = requestAnimationFrame(() => input.current?.focus());
+    const frame = requestAnimationFrame(() => bar.current?.querySelector("input")?.focus());
     return () => cancelAnimationFrame(frame);
   }, [open]);
 
@@ -114,15 +113,10 @@ export const SearchSheet = ({ open, onClose, onOpenChat }: SheetPageProps<"searc
       flush
     >
       <div className="sticky top-0 z-10 flex items-center gap-1 bg-(--m-sheet-page) px-4 pb-3 pt-6">
-        <div className="flex h-11 min-w-0 flex-1 items-center rounded-full bg-menu pl-3">
-          <Search aria-hidden size={19} className="shrink-0 text-ink-secondary" />
-          <label className="sr-only" htmlFor="mobile-search-input">{t("mobile.search.title")}</label>
-          <BareField ref={input} id="mobile-search-input" autoFocus type="search" enterKeyHint="search" autoComplete="off" value={query} onValueChange={setQuery} placeholder={t("mobile.search.placeholder")} className="h-11 min-w-0 flex-1 appearance-none rounded-full bg-transparent px-2 text-[16px] text-ink placeholder:text-ink-tertiary [&::-webkit-search-cancel-button]:appearance-none" />
-          {query && <IconButton className="me-1.5" label={t("mobile.search.clear")} onClick={() => { setQuery(""); input.current?.focus(); }}><X aria-hidden size={18} /></IconButton>}
-        </div>
+        <div ref={bar} className="min-w-0 flex-1"><SearchField size="page" autoFocus enterKeyHint="search" value={query} onChange={setQuery} label={t("mobile.search.title")} placeholder={t("mobile.search.placeholder")} /></div>
         <Button look="quiet" onClick={onClose}>{t("mobile.search.cancel")}</Button>
       </div>
-      {openError && <p role="alert" className="px-6 py-3 text-body text-danger">{t("mobile.search.openError")}</p>}
+      {openError && <Problem className="mx-4 pb-3">{t("mobile.search.openError")}</Problem>}
       {!q ? (
         <div className="px-4">
           <Card label={t("mobile.search.recent")}>
