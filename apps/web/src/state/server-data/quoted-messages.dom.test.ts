@@ -28,7 +28,7 @@ afterEach(async () => {
 });
 function Quote({ id }: { id: string }) {
   const message = useQuotedMessage("t1", id, undefined);
-  return createElement("q", null, message?.text ?? "");
+  return createElement("q", null, message === "coming" ? "" : message?.text);
 }
 const show = (id: string) => act(async () => root.render(createElement(Quote, { id })));
 const later = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });

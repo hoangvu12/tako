@@ -291,8 +291,9 @@ const Bubble = memo(function Bubble({
               <ReplyQuote
                 message={replyTarget}
                 fallbackName={botName}
-                onJump={() =>
-                  dispatch({ type: "focusMessage", threadId, messageId: replyTarget.id })
+                isFarBack={!loadedReplyTarget}
+                onJump={(target) =>
+                  dispatch({ type: "focusMessage", threadId, messageId: target.id })
                 }
               />
             </div>

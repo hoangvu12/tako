@@ -22,7 +22,7 @@ const messageBy = (threadId: string, messageId: string): Read<Found> => ({
   answer: (body) => snapshotArrays(body as { messages: Message[] }, "messages").messages.find(({ id }) => id === messageId) ?? "gone",
 });
 
-export function useMessage(threadId: string, messageId: string | undefined, loaded: Message | undefined): { message: Found | "failed" | undefined; readAgain(): void } {
+export function useMessage(threadId: string, messageId: string | undefined, loaded: Message | undefined): { message: Found | "failed" | undefined; isComing: boolean; readAgain(): void } {
   const read = messageId && !loaded ? messageBy(threadId, messageId) : null;
   const { value, whyFailed, askAgain } = useRead(read);
   const [pathShownAsFailed, setPathShownAsFailed] = useState<string>();
@@ -38,6 +38,7 @@ export function useMessage(threadId: string, messageId: string | undefined, load
   const unread = statusOf(whyFailed) === 404 ? "gone" : read && pathShownAsFailed === read.path ? "failed" : undefined;
   return {
     message: loaded ?? value ?? unread,
+    isComing: read !== null && value === null && (whyFailed === null || mayPass(whyFailed)),
     readAgain: () => {
       void askAgain();
       setPathShownAsFailed(undefined);
@@ -47,7 +48,7 @@ export function useMessage(threadId: string, messageId: string | undefined, load
 
 /** The message a reply quotes: the loaded one, or else read on its own from the server, so a quote shows however far
  * back the quoted message is from the rows a client holds. */
-export function useQuotedMessage(threadId: string, replyToId: string | undefined, loaded: Message | undefined): Message | undefined {
-  const { message } = useMessage(threadId, replyToId, loaded);
-  return typeof message === "string" ? undefined : message;
+export function useQuotedMessage(threadId: string, replyToId: string | undefined, loaded: Message | undefined): Message | "coming" | undefined {
+  const { message, isComing } = useMessage(threadId, replyToId, loaded);
+  return isComing ? "coming" : typeof message === "string" ? undefined : message;
 }

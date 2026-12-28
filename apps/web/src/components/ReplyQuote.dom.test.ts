@@ -17,7 +17,7 @@ const { useQuotedMessage } = await import("@/state/server-data/quoted-messages")
 
 function Quoted({ threadId, replyToId, loaded, onJump }: { threadId: string; replyToId: string; loaded: Message | undefined; onJump: (target: Message) => void }) {
   const target = useQuotedMessage(threadId, replyToId, loaded);
-  return target ? createElement(ReplyQuote, { message: target, onJump: () => onJump(target) }) : null;
+  return target ? createElement(ReplyQuote, { message: target, isFarBack: !loaded, onJump }) : null;
 }
 
 setLocale("en");
@@ -48,6 +48,17 @@ describe("a sent reply whose quoted message is far back", () => {
     expect(host.querySelector("[data-reply-thumbnail]")?.getAttribute("src")).toBe("/api/attachments/123e4567-e89b-42d3-a456-426614174000.png");
     act(() => host.querySelector<HTMLButtonElement>("[data-reply-quote] button")!.click());
     expect(onJump).toHaveBeenCalledWith(old);
+  });
+
+  it("has its place in the message while the quoted one is read, and says who and what once it is there", async () => {
+    let answer: (body: { messages: Message[] }) => void = () => {};
+    fixture.api.mockReturnValue(new Promise((done) => { answer = done; }));
+    const host = await mount({ threadId: "t-slow", replyToId: "old-1", loaded: undefined, onJump: () => {} });
+    const place = host.childElementCount;
+    expect(place).toBe(1);
+    await act(async () => { answer({ messages: [old] }); });
+    expect(host.textContent).toContain("My receipt");
+    expect(host.childElementCount).toBe(place);
   });
 
   it("uses the loaded message without asking the server", async () => {
