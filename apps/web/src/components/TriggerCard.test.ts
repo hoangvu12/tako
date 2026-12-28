@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { Message } from "@/state/store";
 
@@ -20,7 +20,9 @@ vi.mock("@/state/store", async (importOriginal) => ({
 
 const { ApprovalCard } = await import("./ApprovalCard");
 
-const now = Date.now();
+const now = new Date(2026, 10, 18, 12).getTime();
+vi.useFakeTimers({ toFake: ["Date"], now });
+afterAll(() => { vi.useRealTimers(); });
 const bot = { id: "bot-1", name: "Scout", hidden: false };
 const routine = {
   id: "routine-1", name: "Morning brief", prompt: "Summarize the inbox and post the three priorities.", target: "bot", botId: "bot-1", runOn: "here",
