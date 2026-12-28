@@ -10,7 +10,7 @@ import type { DictationFrame } from "../../../packages/shared/voice-dictation.ts
 import type { VoicePresets, WirePreset } from "../../../packages/shared/voice-presets.ts";
 import { removeTempDir, waitForExit } from "../testing/cleanup.ts";
 import { freePortBlock } from "../testing/ports.ts";
-import { STAND_IN_KEYS } from "./stand-in/call.ts";
+import { OPENAI_MODELS_AT_NO_REAL_ADDRESS, STAND_IN_KEYS } from "./stand-in/call.ts";
 import { startDictationStandIn, type DictationStandIn } from "./stand-in/dictation.ts";
 
 const SERVER_DIR = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -57,7 +57,7 @@ describe.skipIf(process.platform === "win32")("what dictation hears through", ()
       tts: { key, deepgramKey: key, geminiKey: key }, openai: { key }, features: { llmThreadTitles: false },
       instances: {
         claude: { driver: "claudeAgent", config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" }, environment: { FAKE_CLAUDE_VERSION: "2.1.257", FAKE_CLAUDE_REPLIES: JSON.stringify(["I am fine."]), FAKE_CLAUDE_MCP_TOOLS_FILE: functions, FAKE_CLAUDE_MCP_REPLY: "1" } },
-        openai: { driver: "openai-compat", config: { url: heard.url } },
+        ...OPENAI_MODELS_AT_NO_REAL_ADDRESS,
       },
     }));
     const port = await freePortBlock([0, 1]);

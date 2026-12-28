@@ -11,7 +11,7 @@ import { removeTempDir, waitForExit } from "../../testing/cleanup.ts";
 import { launchDumps } from "../../testing/launch-dumps.ts";
 import { savedMode } from "../../testing/permission-mode.ts";
 import { freePortBlock } from "../../testing/ports.ts";
-import { STAND_IN_KEYS } from "../stand-in/call.ts";
+import { OPENAI_MODELS_AT_NO_REAL_ADDRESS, STAND_IN_KEYS } from "../stand-in/call.ts";
 import { startDictationStandIn, type DictationStandIn } from "../stand-in/dictation.ts";
 import { joinSound } from "../stand-in/page.ts";
 import { startSpeakingStandIn, type SpeakingStandIn } from "../stand-in/speaking.ts";
@@ -84,6 +84,7 @@ describe.skipIf(process.platform === "win32")("a call through a preset of the pe
       defaultModelSelection: { instanceId: "voice", model: "claude-sonnet-5" }, defaultModelChosen: true,
       voice: { pause: "eager", presets: [...["voice", "timed"].map((id) => ({ id, name: id, parts: thinkingWith(id) })), { id: "codex", name: "codex", parts: thinkingWith("codex", "codex", "gpt-fake-default") }, { id: "openai-speaks", name: "openai-speaks", parts: { ...thinkingWith("voice"), speaks: { from: "openai" } } }, { id: "unpicked", name: "unpicked", parts: { ...thinkingWith("voice"), thinks: { by: "tako" } } }] },
       instances: {
+        ...OPENAI_MODELS_AT_NO_REAL_ADDRESS,
         worker: { ...claude, environment: { FAKE_CLAUDE_REPLIES: JSON.stringify([WEIGHTS]), FAKE_CLAUDE_RELEASE: at("work.done"), FAKE_CLAUDE_TOOL_CALLS: JSON.stringify([{ name: "Bash", input: { command: "compare" }, hold: true }]) } },
         voice: { ...claude, environment: {
           FAKE_CLAUDE_VERSION: "2.1.257",

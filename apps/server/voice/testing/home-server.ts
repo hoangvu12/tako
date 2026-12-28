@@ -11,7 +11,7 @@ import { removeTempDir, waitForExit } from "../../testing/cleanup.ts";
 import { savedMode } from "../../testing/permission-mode.ts";
 import { freePortBlock } from "../../testing/ports.ts";
 import { startDictationStandIn, type DictationStandIn } from "../stand-in/dictation.ts";
-import { STAND_IN_KEYS, type StandIn } from "../stand-in/call.ts";
+import { OPENAI_MODELS_AT_NO_REAL_ADDRESS, STAND_IN_KEYS, type StandIn } from "../stand-in/call.ts";
 import { startDeepgramStandIn } from "../stand-in/deepgram.ts";
 import { startElevenLabsStandIn } from "../stand-in/elevenlabs.ts";
 import { startGeminiStandIn } from "../stand-in/gemini.ts";
@@ -71,7 +71,7 @@ export function onAHomeServer(): void {
     writeFileSync(routes, JSON.stringify({ "User: what is six times seven": "Say what six times seven is.", "User: only the ones that come in silver": "Only laptops that come in silver.", "to do or decide comes first": STEP_FIRST }));
     writeFileSync(join(home, ".tako", "config.json"), JSON.stringify({
       tts: { key }, permissions: savedMode("full"), features: { llmThreadTitles: false },
-      instances: { claude: { driver: "claudeAgent", config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" }, environment: { FAKE_CLAUDE_REPLIES: JSON.stringify(["Six times seven is 42."]), FAKE_CLAUDE_TEXT_ROUTES: routes } },
+      instances: { ...OPENAI_MODELS_AT_NO_REAL_ADDRESS, claude: { driver: "claudeAgent", config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" }, environment: { FAKE_CLAUDE_REPLIES: JSON.stringify(["Six times seven is 42."]), FAKE_CLAUDE_TEXT_ROUTES: routes } },
         works: { driver: "claudeAgent", config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" }, environment: {
           FAKE_CLAUDE_REPLIES: JSON.stringify([COMPARISON]), FAKE_CLAUDE_TEXT_ROUTES: routes, FAKE_CLAUDE_RELEASE: workIsDone, FAKE_CLAUDE_TOOL_CALLS: JSON.stringify([{ name: "Bash", input: { command: "compare" }, hold: true }]),
         } },

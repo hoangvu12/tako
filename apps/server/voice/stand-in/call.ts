@@ -10,6 +10,7 @@ export interface ScriptedTurn { words: string; reaction: Reaction }
 export type Message = Record<string, any>;
 
 export const STAND_IN_KEYS = { good: "stand-in-good-key", empty: "stand-in-empty-key" } as const;
+export const OPENAI_MODELS_AT_NO_REAL_ADDRESS = { openai: { driver: "openai-compat", config: { url: "http://127.0.0.1:9/v1" } } } as const;
 export const SOUND_SENT_BEFORE_CUT = Buffer.alloc(480, 1);
 export const ON_IT = "I'm on it.";
 export const NEWS_TOLD = "Here is what came back.";

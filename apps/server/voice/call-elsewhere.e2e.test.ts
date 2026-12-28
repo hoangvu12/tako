@@ -11,7 +11,7 @@ import { launchLinkedServers, type LinkedServer, type LinkedServers } from "../t
 import { setMode } from "../testing/permission-mode.ts";
 import { openSse } from "../testing/sse.ts";
 import { signInAsPerson } from "../testing/your-computer.ts";
-import { STAND_IN_KEYS, type StandIn } from "./stand-in/call.ts";
+import { OPENAI_MODELS_AT_NO_REAL_ADDRESS, STAND_IN_KEYS, type StandIn } from "./stand-in/call.ts";
 import { startDeepgramStandIn, type DeepgramStandInCall } from "./stand-in/deepgram.ts";
 import { startElevenLabsStandIn } from "./stand-in/elevenlabs.ts";
 import { startOpenAiStandIn } from "./stand-in/openai.ts";
@@ -82,6 +82,7 @@ posixOnly("a call to a bot on another computer", () => {
     linked = await launchLinkedServers(["Studio PC", "Workshop PC"], {
       env: { ...service.env, ...elevenLabs.env, ...openAi.env, TAKO_GEMINI_LIVE_URL: `ws://127.0.0.1:${(neverAnswers.address() as AddressInfo).port}/live`, TAKO_DEEPGRAM_API_KEY: STAND_IN_KEYS.good, TAKO_TTS_KEY: STAND_IN_KEYS.good, TAKO_NO_TEST_BOTS: "1" },
       instances: {
+        ...OPENAI_MODELS_AT_NO_REAL_ADDRESS,
         claude: { driver: "claudeAgent", config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" }, environment: { FAKE_CLAUDE_REPLIES: JSON.stringify(["Six times seven is 42."]) } },
         asks: { driver: "grokAgent", environment: { FAKE_ACP_MODE: "permission" }, config: { cli: FAKE_ACP, fullAuto: false } },
       },
