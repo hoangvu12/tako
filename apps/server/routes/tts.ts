@@ -15,19 +15,25 @@ const LANGUAGE_TAG = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$/;
 
 export interface TtsRouteDeps {
   config(): AppConfig;
+  fetchMissingKeys(): Promise<void>;
 }
 
 export function createTtsRoutes(deps: TtsRouteDeps): RouteHandler {
   return async ({ req, res, url, path, method, json, readBody }) => {
     if (!path.startsWith("/api/tts/")) return PASS;
     const cfg = deps.config();
+    const voiceWithItsKey = async (asked: unknown) => {
+      const voiceId = typeof asked === "string" ? asked : undefined;
+      if (!tts.voiceConfigured(cfg, voiceId)) await deps.fetchMissingKeys();
+      return voiceId;
+    };
     if (method === "POST" && path === "/api/tts/prepare") {
       const body = await readBody(req);
       // Replies speak while they are still being written, from text no stored message has scrubbed yet: held secrets
       // are known only here, so they are masked here. The first block is short so the first sound comes soon.
       const text = redactSecretsInText(String(body.text ?? ""));
       return json(res, 200, {
-        ready: tts.voiceReady(cfg, typeof body.voiceId === "string" ? body.voiceId : undefined),
+        ready: tts.voiceReady(cfg, await voiceWithItsKey(body.voiceId)),
         utterances: toUtterances(text, { firstBlockMaxChars: VOICE_FIRST_BLOCK_MAX_CHARS }),
       });
     }
@@ -62,7 +68,7 @@ export function createTtsRoutes(deps: TtsRouteDeps): RouteHandler {
       // A hard ceiling, so an arbitrary local request cannot turn the hosted voice account into an unbounded billable job.
       if (text.length > 500) return json(res, 413, { error: "voice utterances are limited to 500 characters" });
       try {
-        const audio = await tts.speak(cfg, text, typeof body.voiceId === "string" ? body.voiceId : undefined);
+        const audio = await tts.speak(cfg, text, await voiceWithItsKey(body.voiceId));
         res.writeHead(200, {
           "content-type": audio.mime,
           "content-length": String(audio.bytes.byteLength),

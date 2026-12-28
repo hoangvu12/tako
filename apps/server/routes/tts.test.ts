@@ -9,7 +9,7 @@ import { createTtsRoutes, TRANSCRIBE_MAX_BYTES } from "./tts.ts";
 
 async function call(method: string, path: string, body: unknown = {}, cfg = {} as AppConfig, req = {} as never) {
   const answers: Array<[number, unknown]> = [];
-  const out = await createTtsRoutes({ config: () => cfg })({
+  const out = await createTtsRoutes({ config: () => cfg, fetchMissingKeys: async () => {} })({
     req, res: {} as never, url: new URL(`http://x${path}`), path: new URL(`http://x${path}`).pathname, method,
     auth: { kind: "loopback", scopes: ["admin", "client"] },
     json: ((_res: unknown, status: number, value: unknown) => { answers.push([status, value]); }) as never, readBody: (async () => body) as never,

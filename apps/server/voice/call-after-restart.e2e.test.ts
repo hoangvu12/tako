@@ -6,7 +6,7 @@ import { startDeepgramStandIn } from "./stand-in/deepgram.ts";
 
 const posixOnly = describe.skipIf(process.platform === "win32");
 
-posixOnly("a call to a bot whose computer gets the voice service's key from Home", () => {
+posixOnly("calls and reading aloud on a computer that gets the voice service's key from Home", () => {
   let service: Awaited<ReturnType<typeof startDeepgramStandIn>>;
   let linked: LinkedServers;
   let home: LinkedServer;
@@ -39,12 +39,26 @@ posixOnly("a call to a bot whose computer gets the voice service's key from Home
     await service?.stop();
   }, 60_000);
 
-  it("starts when that computer has only just started and has not caught up with Home yet", async () => {
+  const whenItHasOnlyJustStarted = async (check: () => Promise<void>) => {
     await laptop.stopKeepingTailscaleOnline();
     const catchUp = linked.wires[0]!.answerInstead(({ route }) => route === "home-pull", { status: 503, error: "Not yet." });
-    await laptop.start();
-    await expect.poll(async () => (await api(laptop, "GET", "devices")).body.devices, { timeout: 15_000 }).toEqual([home, laptop].map(() => expect.objectContaining({ online: true })));
+    try {
+      await laptop.start();
+      await expect.poll(async () => (await api(laptop, "GET", "devices")).body.devices, { timeout: 15_000 }).toEqual([home, laptop].map(() => expect.objectContaining({ online: true })));
+      await check();
+    } finally {
+      catchUp();
+    }
+  };
+
+  it("starts a call before that computer has caught up with Home", () => whenItHasOnlyJustStarted(async () => {
     expect(await callsQuill()).toEqual({ status: 201 });
-    catchUp();
+  }), 60_000);
+
+  it("reads aloud before that computer has caught up with Home", async () => {
+    expect((await api(laptop, "PUT", "config", { tts: { provider: "deepgram", voice: "aura-2-thalia-en" } })).status).toBe(200);
+    await whenItHasOnlyJustStarted(async () => {
+      expect((await api(laptop, "POST", "tts/prepare", { text: "Good morning." })).body).toEqual({ ready: true, utterances: ["Good morning."] });
+    });
   }, 60_000);
 });
