@@ -51,7 +51,7 @@ function PdfPageCanvas({ doc, number, width, eager }: { doc: PDFDocumentProxy; n
     className="block w-full rounded-square bg-white shadow-[0_1px_4px_rgb(0_0_0/0.12)]" style={{ aspectRatio: String(1 / ratio) }} />;
 }
 
-export function PdfFileContent({ path, message }: { path: string; message: MessageAttachmentContext }) {
+export function PdfFileContent({ path, name, message }: { path: string; name: string; message: MessageAttachmentContext }) {
   const box = useRef<HTMLDivElement>(null);
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [error, setError] = useState<PreviewError | null>(null);
@@ -90,7 +90,7 @@ export function PdfFileContent({ path, message }: { path: string; message: Messa
   return (
     <div ref={box} data-pdf-preview="" className="flex flex-col gap-3 pb-4">
       {error ? (
-        <PreviewTrouble line={t(LINES[error])} onRetry={error === "load" ? () => setAttempt(attempt + 1) : undefined} />
+        <PreviewTrouble error={error} line={t(LINES[error])} onRetry={() => setAttempt(attempt + 1)} path={path} name={name} message={message} />
       ) : !doc ? (
         <PreviewLoading line={t("filePreview.loading")} />
       ) : (

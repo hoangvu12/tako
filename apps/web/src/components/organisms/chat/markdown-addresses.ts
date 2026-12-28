@@ -32,6 +32,18 @@ export const localFilePath = (href?: string): string | null => {
   return href;
 };
 
+interface MarkdownNode {
+  tagName?: string;
+  properties?: { href?: unknown };
+  children?: MarkdownNode[];
+}
+
+export function linksToLocalFile(node: unknown): boolean {
+  const { tagName, properties, children } = node as MarkdownNode;
+  if (tagName === "a") return localFilePath(String(properties?.href ?? "")) !== null;
+  return Boolean(children?.some(linksToLocalFile));
+}
+
 export function chatUrlTransform(value: string, key = "href"): string {
   if (looksLikeThreadRefUrl(value) || isPlaceUrl(value)) return value;
   const url = restorePercentEncodedBackslashes(value);

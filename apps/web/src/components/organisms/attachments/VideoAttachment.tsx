@@ -85,7 +85,7 @@ export function VideoAttachment({ file, message }: { file: GalleryFile; message:
         )}
         {!preview && !loading && <Film size={13} className="pointer-events-none absolute start-2 top-2 text-ink-secondary/50" />}
       </div>
-      {error && <p role="alert" className="px-3 py-2 text-note leading-[inherit] text-danger">{error}</p>}
+      {error && <div role="alert" className="px-3 py-2 text-note leading-[inherit] text-danger">{error}</div>}
       <AttachedFileChip file={file} linked={file.linked} message={message} className="max-w-none rounded-none border-0 border-t border-transparent bg-transparent" />
     </div>
   );

@@ -55,7 +55,7 @@ export function AudioAttachment({ file, message }: { file: GalleryFile; message:
         {src && <IconLink href={src} download={file.name} size="row" label={t("attach.saveAria", { name: file.name })}><Download size={14} /></IconLink>}
       </div>
       {src && !error && <audio ref={playerRef} src={src} controls autoPlay preload="metadata" aria-label={t("attach.previewAudio", { name: file.name })} onError={() => { setSrc(null); setError(t("attach.audioUnavailable")); }} className="h-9 w-full" />}
-      {error && <p role="alert" className="text-note leading-[inherit] text-danger">{error}</p>}
+      {error && <div role="alert" className="text-note leading-[inherit] text-danger">{error}</div>}
     </div>
   );
 }

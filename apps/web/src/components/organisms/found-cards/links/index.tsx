@@ -110,7 +110,7 @@ function Rows({ links, unfolded, unfold }: { links: Link[]; unfolded: boolean; u
           <span className="flex shrink-0 [&>*+*]:-ms-1.5">
             {hidden.slice(0, 3).map((link) => <span key={link.id} className="relative flex size-4 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--color-ink)_12%,var(--color-card))] ring-2 ring-card"><SiteIcon site={siteOf(link.url)} size={16} missingSize={10} className="rounded-full" /></span>)}
           </span>
-          <span className="min-w-0 flex-1 truncate">{t("cards.links.more", { count: new Intl.NumberFormat(activeLocale()).format(hidden.length) })}</span>
+          <span className="min-w-0 flex-1 truncate">{t(hidden.length === 1 ? "cards.links.more.one" : "cards.links.more", { count: new Intl.NumberFormat(activeLocale()).format(hidden.length) })}</span>
           <ChevronDown size={14} aria-hidden="true" className="shrink-0" />
         </Pressable>
       )}

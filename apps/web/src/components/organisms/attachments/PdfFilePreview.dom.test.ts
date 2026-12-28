@@ -14,7 +14,7 @@ it("closing a loaded PDF preview frees it through its loading task, without thro
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.stubGlobal("fetch", async () => new Response(new Uint8Array([37, 80, 68, 70])));
   const root = createRoot(document.body.appendChild(document.createElement("div")));
-  await act(async () => { root.render(createElement(PdfFileContent, { path: "report.pdf", message: { threadId: "t", messageId: "m" } as never })); });
+  await act(async () => { root.render(createElement(PdfFileContent, { path: "report.pdf", name: "report.pdf", message: { threadId: "t", messageId: "m" } as never })); });
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); });
   expect(document.querySelector("canvas[role=img]")).not.toBeNull();
   expect(() => act(() => root.unmount())).not.toThrow();

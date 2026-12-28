@@ -62,7 +62,7 @@ export function TableFileContent({ path, name, message, delimiter }: {
     return () => { controller.abort(); worker?.terminate(); };
   }, [path, message.threadId, message.messageId, delimiter, attempt]);
   const data = useMemo(() => table && ({ columns: table.headers.map((text) => ({ text })), rows: table.rows.map((row) => row.map((text) => ({ text }))) }), [table]);
-  if (error) return <PreviewTrouble line={t(LINES[error] ?? "table.loadFailed")} onRetry={error === "gone" ? undefined : () => setAttempt(attempt + 1)} />;
+  if (error) return <PreviewTrouble error={error} line={t(LINES[error] ?? "table.loadFailed")} onRetry={() => setAttempt(attempt + 1)} path={path} name={name} message={message} />;
   if (!data) return <PreviewLoading line={t("table.loading")} />;
   return <div data-selectable=""><RichTable {...data} name={name} expanded /></div>;
 }

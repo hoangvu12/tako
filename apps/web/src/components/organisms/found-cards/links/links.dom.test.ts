@@ -60,6 +60,11 @@ it("shows the first four of seven, and the rest in place once asked", async () =
   expect(document.activeElement).toBe(link("Page 4"));
 });
 
+it("says one more link when a single one is left", async () => {
+  await show(read(5));
+  expect([...document.querySelectorAll("button")].some((one) => one.textContent!.endsWith("1 more link"))).toBe(true);
+});
+
 it("shows four links whole, with nothing more to ask for", async () => {
   await show(read(4));
   expect(document.body.textContent).toContain("Page 3");

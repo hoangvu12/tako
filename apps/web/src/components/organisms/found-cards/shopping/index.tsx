@@ -40,6 +40,7 @@ function Badge({ children }: { children: string }) {
 function ProductTile({ product, photoHeight, priceLines, onOpen, children }: { product: Product; photoHeight?: number; priceLines: 1 | 2; onOpen: () => void; children?: ReactNode }) {
   const { title, photo, note, badge, rating } = product;
   const price = priceText(product);
+  const dot = price && "·\u00a0";
   return (
     <Tile className="w-full">
       <TileOpener onOpen={onOpen}>
@@ -50,7 +51,7 @@ function ProductTile({ product, photoHeight, priceLines, onOpen, children }: { p
         <span style={{ height: BODY + (priceLines - 1) * LINE }} className="flex w-full min-w-0 flex-col pb-2.5 pe-4 ps-3 pt-2.5">
           <span dir="auto" title={title} className="truncate text-body font-medium">{title}</span>
           <span dir="auto" className={cn("mt-1 text-body text-ink-secondary", priceLines === 2 ? "line-clamp-2" : "truncate")}>
-            {price}<OldPrice product={product} />{price && (note || rating) && " · "}{note ?? (rating && <Score rating={rating} />)}
+            {price}<OldPrice product={product} />{note ? <> {dot}{note}</> : rating && <> <span className="whitespace-nowrap">{dot}<Score rating={rating} /></span></>}
           </span>
           <SiteLine name={storeOf(product)} url={product.url} className="mt-auto" />
         </span>

@@ -4,6 +4,7 @@ import { parseFenceInfo } from "@/lib/code-block";
 import { CodeBlock } from "./CodeBlock";
 import { MarkdownImage, MarkdownImageRun } from "./MarkdownImage";
 import { MarkdownLink } from "./MarkdownLink";
+import { linksToLocalFile } from "./markdown-addresses";
 import { IMAGE_RUN } from "./markdown-plugins";
 import { MarkdownTable } from "./MarkdownTable";
 import { MentionChip } from "./MentionText";
@@ -12,6 +13,7 @@ import { MessageScopeContext } from "./message-scope";
 import { Spoiler } from "./Spoiler";
 import { blockDirection } from "./text-direction";
 import { ThreadLink, threadLinkFromProps } from "./ThreadRefs";
+import { WithRoomUnder } from "./UnderSentence";
 
 interface BlockProps {
   node?: unknown;
@@ -71,7 +73,11 @@ export const STABLE_MARKDOWN_COMPONENTS: Components = {
     return <td className="border-b border-hairline/20 px-2 py-1.5 align-top">{children}</td>;
   },
   p({ node, children }: BlockProps) {
-    return <p dir={blockDirection(node)}>{children}</p>;
+    const paragraph = <p dir={blockDirection(node)}>{children}</p>;
+    return linksToLocalFile(node) ? <WithRoomUnder>{paragraph}</WithRoomUnder> : paragraph;
+  },
+  li({ node, children, ...item }) {
+    return <li {...item}>{linksToLocalFile(node) ? <WithRoomUnder>{children}</WithRoomUnder> : children}</li>;
   },
   ul({ node, children }: BlockProps) {
     return <ul dir={blockDirection(node)} className="list-disc space-y-1 ps-5">{children}</ul>;

@@ -3,7 +3,7 @@ import { Check, Code2, Download, ExternalLink, Eye, RotateCcw } from "@/icons";
 import { requestMessageFile, type MessageAttachmentContext } from "./message-file";
 import { previewErrorOf, PreviewLoading, PreviewTrouble, type PreviewError } from "./PreviewState";
 import { useLocalFileSave } from "./use-file-save";
-import { IconButton } from "@/components/atoms/IconButton";
+import { IconButton, type IconButtonSize } from "@/components/atoms/IconButton";
 import { TableDialog } from "@/components/molecules/RichTable";
 import { PdfFileContent } from "./PdfFilePreview";
 import { readTableResponse, TableFileContent } from "./TableFilePreview";
@@ -53,7 +53,7 @@ const previewKind = (path: string, name: string) => filePreviewKind(name) ?? fil
 export function FilePreviewContent({ path, name, message }: { path: string; name: string; message: MessageAttachmentContext }) {
   switch (previewKind(path, name)) {
     case "html": return <HtmlFileContent path={path} name={name} message={message} />;
-    case "pdf": return <PdfFileContent path={path} message={message} />;
+    case "pdf": return <PdfFileContent path={path} name={name} message={message} />;
     case "table": return <TableFileContent path={path} name={name} message={message} delimiter={tableDelimiter(name) ?? tableDelimiter(path) ?? ","} />;
     case "markdown": return <TextFileContent path={path} name={name} message={message} markdown />;
     default: return <TextFileContent path={path} name={name} message={message} markdown={false} />;
@@ -65,9 +65,9 @@ export function chipNameAction(preview: ReturnType<typeof useFilePreview>, save:
   return { onClick: () => void save.save(), disabled: save.state === "saving", "aria-label": retryable ? t("attach.retrySaveAria", { name }) : t("attach.saveAria", { name }) };
 }
 
-export function SaveIconButton({ name, save, retryable }: { name: string; save: ReturnType<typeof useLocalFileSave>; retryable: boolean }) {
+export function SaveIconButton({ name, save, retryable, size, className }: { name: string; save: ReturnType<typeof useLocalFileSave>; retryable: boolean; size?: IconButtonSize; className?: string }) {
   return (
-    <IconButton label={retryable ? t("attach.retrySaveAria", { name }) : t("attach.saveAria", { name })} busy={save.state === "saving"} onClick={() => void save.save()}>
+    <IconButton size={size} className={className} label={retryable ? t("attach.retrySaveAria", { name }) : t("attach.saveAria", { name })} busy={save.state === "saving"} onClick={() => void save.save()}>
       {save.state === "saved" ? <Check size={14} className="text-success" />
         : retryable ? <RotateCcw size={14} className="text-danger" />
           : <Download size={14} />}
@@ -116,7 +116,7 @@ function HtmlFileContent({ path, name, message }: { path: string; name: string; 
   const [showSource, setShowSource] = useState(false);
   const [openFailed, setOpenFailed] = useState("");
   const save = useLocalFileSave(path, name, message);
-  if (error) return <PreviewTrouble line={t(PAGE_LINES[error])} onRetry={error === "gone" ? undefined : reload} />;
+  if (error) return <PreviewTrouble error={error} line={t(PAGE_LINES[error])} onRetry={reload} path={path} name={name} message={message} />;
   if (source === null) return <PreviewLoading line={t("html.loading")} />;
   return <div className="flex flex-col gap-2">
     <div className="flex items-center justify-end gap-1">
@@ -137,10 +137,7 @@ export function TextFileContent({ path, name, message, markdown }: { path: strin
   const { source, error, reload } = useFileText(path, message);
   const [showSource, setShowSource] = useState(false);
   const save = useLocalFileSave(path, name, message);
-  if (error) return <div className="flex flex-col gap-2">
-    <PreviewTrouble line={t(TEXT_LINES[error])} onRetry={error === "gone" ? undefined : reload} />
-    {error === "size" && <div className="flex justify-center"><SaveIconButton name={name} save={save} retryable={save.state === "failed" && !save.outsideWorkspace} /></div>}
-  </div>;
+  if (error) return <PreviewTrouble error={error} line={t(TEXT_LINES[error])} onRetry={reload} path={path} name={name} message={message} />;
   if (source === null) return <PreviewLoading line={t("filePreview.loading")} />;
   const formatted = markdown && !showSource;
   return <div className="flex flex-col gap-2">

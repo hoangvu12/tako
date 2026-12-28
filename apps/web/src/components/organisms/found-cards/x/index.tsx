@@ -1,5 +1,5 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
-import { Calendar, ChartNoAxesColumn, Check, ChevronRight, CircleCheck, Copy, Ellipsis, ExternalLink, Heart, ImageOff, MapPin, MessageSquare, Repeat, type GlyphIcon } from "@/icons";
+import { Calendar, ChartNoAxesColumn, Check, ChevronRight, CircleCheck, Copy, Ellipsis, ExternalLink, Heart, Image as ImageIcon, MapPin, MessageSquare, Repeat, type GlyphIcon } from "@/icons";
 import { openExternalLink } from "@/lib/app-links";
 import { cn } from "@/lib/cn";
 import { copyText, useCopyFeedback } from "@/lib/copy-text";
@@ -70,18 +70,15 @@ function More({ url, className, iconSize }: { url: string; className: string; ic
   );
 }
 
-function FailedPhoto({ alt }: { alt?: string }) {
-  return (
-    <span className="flex min-h-0 min-w-0 items-start gap-1.5 overflow-hidden text-label text-ink-secondary">
-      <ImageOff size={16} role="img" aria-label={t("cards.x.photoFailed")} className="mt-px shrink-0 text-ink-tertiary" />
-      {alt && <span dir="auto" className="line-clamp-4 min-w-0">{alt}</span>}
-    </span>
-  );
-}
-
 function PostPhoto({ photo: { url, alt } }: { photo: XPhoto }) {
-  const [failed, setFailed] = useState(false);
-  return failed ? <FailedPhoto alt={alt} /> : <img {...PICTURE} src={url} alt={alt ?? ""} onError={() => setFailed(true)} className="size-full min-h-0 min-w-0 object-cover" />;
+  return (
+    <Photo src={url} alt={alt} fit="cover" className="size-full min-h-0 min-w-0" fallback={(
+      <span className="flex min-w-0 flex-col items-center gap-1.5 px-3 text-center text-label text-ink-secondary">
+        <ImageIcon size={18} role="img" aria-label={t("cards.x.photoFailed")} className="shrink-0 text-ink-tertiary" />
+        {alt && <span dir="auto" className="line-clamp-2 min-w-0">{alt}</span>}
+      </span>
+    )} />
+  );
 }
 
 function Photos({ photos, height }: { photos: XPhoto[]; height: number }) {

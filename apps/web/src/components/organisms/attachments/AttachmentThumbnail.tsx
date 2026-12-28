@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button } from "@/components/atoms/Button";
+import { IconButton } from "@/components/atoms/IconButton";
 import { ImageLoading } from "@/components/atoms/ImageLoading";
 import { Pressable } from "@/components/atoms/Pressable";
 import { ImageOff, RotateCcw } from "@/icons";
@@ -78,14 +79,17 @@ export function AttachmentThumbnail({
     >
       {state === "loading" && <ImageLoading name={image.name} className="absolute inset-0 bg-raised/65" />}
       {state === "failed" ? (
-        <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-3 text-center text-ink-secondary" role="alert">
+        <span className="@container absolute inset-0 flex flex-col items-center justify-center gap-2 px-3 text-center text-ink-secondary" role="alert">
           <ImageOff size={22} />
           {outsideWorkspace ? (
             <span className="max-w-full text-small leading-[inherit]">{t("attach.imageOutsideWorkspace")}</span>
           ) : (
-            <span className="max-w-full truncate text-small leading-[inherit]">{t("attach.imageUnavailable")}</span>
+            <span className="max-w-full truncate text-small leading-[inherit] @max-[136px]:sr-only">{t("attach.imageUnavailable")}</span>
           )}
-          {!outsideWorkspace && <Button size="row" icon={<RotateCcw />} onClick={retry} aria-label={t("attach.retryAria", { name: image.name })}>{t("chat.retry")}</Button>}
+          {!outsideWorkspace && <>
+            <Button size="row" icon={<RotateCcw />} onClick={retry} aria-label={t("attach.retryAria", { name: image.name })} className="@max-[136px]:hidden">{t("chat.retry")}</Button>
+            <IconButton look="filled" size="row" label={t("attach.retryAria", { name: image.name })} onClick={retry} className="hidden @max-[136px]:inline-flex"><RotateCcw size={14} /></IconButton>
+          </>}
         </span>
       ) : (
         <Pressable

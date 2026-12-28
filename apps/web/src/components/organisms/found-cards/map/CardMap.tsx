@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { Info, Maximize2, Minus, Plus, Shrink, X, type GlyphIcon } from "@/icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -118,6 +119,7 @@ export function CardMap({ inChatSize, pins, countLabel, tint, clear, activeId, o
   const [dark, setDark] = useState(true);
   const root = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
+  const fullScreenButton = useRef<HTMLButtonElement>(null);
   const ground = useRef<Ground>(undefined);
   const start = useRef(fit);
   start.current = camera;
@@ -154,6 +156,10 @@ export function CardMap({ inChatSize, pins, countLabel, tint, clear, activeId, o
     const zoom = Math.min(MOST_ZOOM, Math.max(leastZoom(size.width), next.zoom));
     if (ground.current) ground.current.glideTo({ ...next, zoom });
     else setMoved({ ...next, zoom });
+  };
+  const leaveFullScreen = () => {
+    flushSync(() => setFull(false));
+    fullScreenButton.current?.focus({ preventScroll: true });
   };
   const openId = hovered ?? activeId;
   const lower = size.height - clear.bottom;
@@ -208,7 +214,7 @@ export function CardMap({ inChatSize, pins, countLabel, tint, clear, activeId, o
           );
         })}
       </div>
-      <div className="pointer-events-none absolute inset-x-3 top-3 flex items-start justify-between gap-2">
+      <div className={cn("pointer-events-none absolute start-3 top-3 flex items-start justify-between gap-2", full ? "end-[max(0.75rem,var(--caption-room,0px))]" : "end-3")}>
         {hasMoved
           ? <Pressable onClick={() => goTo(fit)} className={cn(PILL, "shrink-0 whitespace-nowrap px-3 transition-colors duration-fast hover:bg-card-fill")}>{countLabel}</Pressable>
           : <span className={cn(PILL, "shrink-0 whitespace-nowrap px-3")}>{countLabel}</span>}
@@ -227,13 +233,13 @@ export function CardMap({ inChatSize, pins, countLabel, tint, clear, activeId, o
             )}
           </div>
           <span className={PILL}>
-            <IconButton label={t(full ? "cards.map.leaveFullScreen" : "cards.map.fullScreen")} onClick={() => { setMoved(undefined); setFull(!full); }}>
+            <IconButton ref={fullScreenButton} label={t(full ? "cards.map.leaveFullScreen" : "cards.map.fullScreen")} onClick={() => { setMoved(undefined); if (full) leaveFullScreen(); else setFull(true); }}>
               {full ? <Shrink size={16} /> : <Maximize2 size={16} />}
             </IconButton>
           </span>
         </div>
       </div>
-      <div role="group" aria-label={t("cards.map.zoom")} style={{ top: ZOOM_TOP }} className={cn(PILL, "absolute end-3 h-auto flex-col overflow-hidden")}>
+      <div role="group" aria-label={t("cards.map.zoom")} style={{ top: full ? `max(${ZOOM_TOP}px, var(--caption-top, 0px))` : ZOOM_TOP }} className={cn(PILL, "absolute end-3 h-auto flex-col overflow-hidden")}>
         {zoomButton(Plus, t("cards.map.zoomIn"), 1, atMost)}
         <Separator />
         {zoomButton(Minus, t("cards.map.zoomOut"), -1, atLeast)}
@@ -244,7 +250,7 @@ export function CardMap({ inChatSize, pins, countLabel, tint, clear, activeId, o
   if (!full) return map;
   return (
     <>
-      <Window size="screen" entrance={false} className="border-0! [font-weight:inherit]" aria-label={countLabel} onClose={() => setFull(false)}>{map}</Window>
+      <Window size="screen" entrance={false} className="border-0! [font-weight:inherit]" aria-label={countLabel} onClose={leaveFullScreen}>{map}</Window>
       <div style={inChatSize} />
     </>
   );

@@ -5097,6 +5097,7 @@
   "messageReview.post": "Posten",
   "cards.links.label": "Links",
   "cards.links.more": "{count} weitere Links",
+  "cards.links.more.one": "{count} weiterer Link",
   "cards.shopping.label": "Produkte",
   "cards.shopping.oldPrice": "Vorher {price}",
   "cards.shopping.buy": "Jetzt kaufen",

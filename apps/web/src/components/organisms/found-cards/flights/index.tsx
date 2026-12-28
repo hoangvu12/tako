@@ -163,7 +163,7 @@ function Results({ card, sendAsPerson, layout, unfold }: Pick<CardProps<"flights
           </Tabs>
         ) : <><div style={{ height: NO_TABS }} />{flights}</>}
         <div style={{ height: layout.narrow ? FOOTER.narrowHeight : FOOTER.height }} className={cn("mt-4 flex min-w-0", layout.narrow ? "flex-col-reverse justify-end gap-2 px-4 pt-2.5 touch:gap-1 touch:pt-0" : "items-start justify-between gap-3 px-8 pt-1.5")}>
-          <span className={cn(TWO_LINES, "items-center gap-3", !layout.narrow && "min-h-9")}>
+          <span className={cn(TWO_LINES, "items-center gap-3 [&>button]:self-center", !layout.narrow && "min-h-9 touch:min-h-11")}>
             {!layout.narrow && steps}
             <SourceLine source={chosen.total.source} />
           </span>

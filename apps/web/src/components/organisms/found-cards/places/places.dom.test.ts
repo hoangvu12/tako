@@ -23,6 +23,7 @@ let opened: CardItem[];
 const cardOf = (found: unknown[], more: object = {}) => places.parse({ source: GUIDE, time_zone: "Europe/Lisbon", places: found, ...more }, FRIDAY_EVENING);
 const button = (words: string) => [...document.querySelectorAll("button")].find((one) => one.textContent!.includes(words))!;
 const text = () => document.body.textContent!;
+const named = (label: string) => document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
 
 function show(card: ReturnType<typeof cardOf>, room = 712) {
   const layout = size(card, room);
@@ -132,6 +133,16 @@ it("keeps the map credit on the card and the full credit behind its button", () 
   expect(text()).not.toContain("OpenMapTiles");
   act(() => document.querySelector<HTMLButtonElement>('button[aria-label="Map credits"]')!.click());
   expect(text()).toContain("OpenFreeMap© OpenMapTilesData from OpenStreetMap");
+});
+
+it.each([["its button", () => named("Leave full screen").click()], ["Escape", () => { document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); }]])("puts the keyboard back on the full screen button when the map is closed with %s", async (_way, close) => {
+  show(cardOf([CASTLE, MUSEUM]));
+  act(() => { named("Full screen").focus(); named("Full screen").click(); });
+  expect(document.querySelector("[role=dialog]")).not.toBeNull();
+  act(close);
+  await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+  expect(document.querySelector("[role=dialog]")).toBeNull();
+  expect(document.activeElement).toBe(named("Full screen"));
 });
 
 it("shows a place's week, address, phone and where its facts were read on its page", () => {

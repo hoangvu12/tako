@@ -6135,6 +6135,7 @@
   "draft.publicPost": "Public post",
   "cards.links.label": "Links",
   "cards.links.more": "{count} more links",
+  "cards.links.more.one": "{count} more link",
   "cards.shopping.label": "Products",
   "cards.shopping.oldPrice": "{price} before",
   "cards.shopping.buy": "Buy now",
