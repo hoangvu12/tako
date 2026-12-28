@@ -1,10 +1,10 @@
 import { useEffect, useState, type RefObject } from "react";
 
-export function ScrollThumb({ scroller, watch, className }: { scroller: RefObject<HTMLDivElement | null>; watch: string; className: string }) {
+export function ScrollThumb({ scroller, watch }: { scroller: RefObject<HTMLDivElement | null>; watch: string }) {
   const thumb = useScrollThumb(scroller, watch);
   if (!thumb) return null;
   return (
-    <div role="presentation" className={className} data-scrolling={thumb.scrolling ? "" : undefined}>
+    <div role="presentation" className="settings-scrollbar" data-scrolling={thumb.scrolling ? "" : undefined}>
       <div style={{ top: thumb.top, height: thumb.height }} />
     </div>
   );

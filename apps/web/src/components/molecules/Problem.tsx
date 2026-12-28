@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 const PLACE = {
-  fields: "px-2.5 drawer:px-4 in-[.tako-mobile]:px-4",
+  fields: "px-2.5 drawer:px-(--field-x,16px) in-[.tako-mobile]:px-(--field-x,16px)",
   words: "px-2.5 drawer:px-1 in-[.tako-mobile]:px-1",
   row: "px-(--row-x,8px) pb-1.5",
   inline: "",

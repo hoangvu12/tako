@@ -81,36 +81,15 @@
 .settings-look { @apply rows-in-settings; }
 @layer components { [data-rows="page"] { @apply rows-on-page rows-wrap-hints; --row-arrow-out: 0px; } }
 @media (min-width: 640px) { [data-settings-sheet] .settings-look > .settings-pane { --row-x: 6px; --group-words-x: 10px; } }
-.tako-mobile, .tako-mobile :is(.settings-look, .ca-servers, [data-rows="page"]) { @apply rows-on-phone rows-wrap-hints; --row-arrow: 18px; --row-arrow-out: 0px; --row-arrow-pull: 10px; }
+.tako-mobile, .tako-mobile :is(.settings-look, [data-rows="page"]) { @apply rows-on-phone rows-wrap-hints; --row-arrow: 18px; --row-arrow-out: 0px; --row-arrow-pull: 10px; }
 .tako-mobile { --row-icon: 20px; }
 @media (max-width: 767.98px) { .side-panel { @apply rows-on-phone rows-wrap-hints; } }
 @media (max-width: 639.98px) { .settings-look { @apply rows-on-phone; --group-head-gap: 6px; } }
 
-.ca-servers {
-  @apply rows-on-page rows-wrap-hints;
-  --row-y: 7px;
-  --row-min: var(--ca-row);
-  --row-gap: 12px;
-  --group-fill: var(--ca-card);
-  --group-words-x: 14px;
-  --group-head-gap: 8px;
-  --group-head-size: 12px;
-  --group-head-line: 16px;
-  --group-head-color: var(--color-ink-tertiary);
-}
-.ca-dialog[data-compact] .ca-servers {
-  --row-x: 16px;
-  --row-title-size: 16px;
-  --row-title-line: 22px;
-  --row-hint-size: 14px;
-  --row-hint-line: 20px;
-  --group-radius: 16px;
-  --group-words-x: 16px;
-  --group-head-size: 14px;
-  --group-head-line: 20px;
-  --group-note-size: 14px;
-  --group-note-line: 20px;
-}
+.ca-embed { @apply rows-in-settings rows-wrap-hints; padding-bottom: 6px; }
+.tako-mobile .ca-embed { @apply rows-on-phone rows-wrap-hints; }
+@media (max-width: 639.98px) { .ca-embed { @apply rows-on-phone; } }
+.ca-embed.ca-embed { --row-x: 16px; --row-radius: 0px; --row-fill: transparent; }
 
 [data-rows] > :is(ol, ul, div):not(.contents, .list-row):has(> .list-row, > li > .list-row) { display: flex; flex-direction: column; gap: var(--group-gap, 0px); }
 [data-rows] > :not(.contents, .list-row, :has(.list-row)) { background-color: var(--row-fill, transparent); }

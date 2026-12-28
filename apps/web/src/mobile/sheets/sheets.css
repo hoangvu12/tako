@@ -114,8 +114,7 @@ html[data-scheme="dark"] .tako-mobile [data-app-face] {
   line-height: 22px;
   padding: 14px 16px 8px;
 }
-.tako-mobile [data-rows] :is(button, a, [role="button"], [role="radio"], [role="checkbox"], [role="option"]):not(:disabled, [aria-disabled="true"]):active,
-.tako-mobile .ca-row-open:not(:disabled, [aria-disabled="true"]):active {
+.tako-mobile [data-rows] :is(button, a, [role="button"], [role="radio"], [role="checkbox"], [role="option"]):not(:disabled, [aria-disabled="true"]):active {
   opacity: 1;
 }
 

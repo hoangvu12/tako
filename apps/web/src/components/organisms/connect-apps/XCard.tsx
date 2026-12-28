@@ -9,8 +9,9 @@ import { PasswordField } from "@/components/atoms/PasswordField";
 import { TextLink } from "@/components/atoms/TextButton";
 import { keyEntry } from "@/components/organisms/keys/key-catalog";
 import { looksLikeKey, tregVerdict } from "@/components/organisms/keys/key-save";
-import { AccountRow, FormField, SubmitRow } from "./detail-kit";
-import { Group } from "./window-parts";
+import { Card } from "@/components/molecules/RowGroup";
+import { AccountRow } from "./AccountRow";
+import { Fields, FormField, RowForm, SubmitRow } from "./form-parts";
 import { friendlyError } from "@/lib/plain-error";
 
 const TREG = keyEntry("treg").target!;
@@ -70,28 +71,28 @@ export function XCard() {
   });
 
   return (
-    <div data-app-tile="x" data-x-state={ownConfigured ? "own" : "none"}>
+    <div data-app-tile="x" data-x-state={ownConfigured ? "own" : "none"} className="contents">
       {ownConfigured ? (
-        <Group title={t("connectApps.accounts")}>
+        <Card label={t("connectApps.accounts")}>
           <AccountRow name={t("apps.x.own")} hint={verdict ?? t("connectApps.x.billed")} busy={busy !== null} leaving={t("connectApps.x.leaving")} disconnectLabel={t("apps.x.remove")} onDisconnect={remove}>
             <Button size="row" busy={busy === "test"} busyLabel={t("common.checking")} disabled={busy !== null} onClick={() => void test()}>{t("keys.test")}</Button>
           </AccountRow>
-        </Group>
+        </Card>
       ) : (
-        <Group>
-          <form data-x-key-form="" onSubmit={(event) => { event.preventDefault(); void save(); }}>
-            <div className="ca-form">
+        <Card>
+          <RowForm data-x-key-form="" onSubmit={() => void save()}>
+            <Fields>
               <FormField label={t("keys.treg.label")} help={t("apps.x.addKeyHelp")}>
                 {(control) => (
                   <PasswordField {...control} autoComplete="off" showLabel={t("keys.row.show")} placeholder={t("keys.treg.placeholder")} value={key} disabled={busy === "save"}
                     onValueChange={(next) => { setError(null); setKey(next); }} onPaste={() => { saveAfterPaste.current = true; }} />
                 )}
               </FormField>
-              <div><TextLink href={TREG.href} target="_blank" rel="noopener noreferrer">{t("keys.treg.link")}</TextLink></div>
-            </div>
+              <div className="px-2.5 drawer:px-(--field-x,16px)"><TextLink look="accent" size="label" opensOutside href={TREG.href} target="_blank" rel="noopener noreferrer">{t("keys.treg.link")}</TextLink></div>
+            </Fields>
             <SubmitRow problem={error} busy={busy === "save"} busyHint={t("tokenApps.checking")} label={t("connectors.action.connect")} />
-          </form>
-        </Group>
+          </RowForm>
+        </Card>
       )}
     </div>
   );

@@ -46,8 +46,8 @@ export function WindowedRows<T extends { id: string }>({ items, pitch, scroller,
 
   const drawn = useMemo(() => new Map<string, ReactElement>(), [items, render]);
   return (
-    <div ref={box} className="ca-window" style={{ height: count * pitch }}>
-      <div style={{ transform: `translateY(${view.first * pitch}px)` }}>
+    <div ref={box} className="relative [overflow-anchor:none]" style={{ height: `calc(${count * pitch}px - var(--group-gap, 0px))` }}>
+      <div className="absolute inset-x-0 top-0 flex flex-col gap-(--group-gap,0px) will-change-transform" style={{ transform: `translateY(${view.first * pitch}px)` }}>
         {items.slice(view.first, view.last).map((item) => {
           let row = drawn.get(item.id);
           if (!row) {

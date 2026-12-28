@@ -92,7 +92,7 @@ describe("Your MCP servers inside the Apps pop-up", () => {
       expect(host.querySelector("#mcp-callback-whop")).not.toBeNull();
       const openly = "your browser shows a page that can't load. Copy that page's full address and paste it here.";
       expect(host.textContent!.includes(openly)).toBe(pasteBack);
-      expect(host.querySelector("summary")?.textContent).toBe(pasteBack ? undefined : "Signing in from another computer?");
+      expect([...host.querySelectorAll("button[aria-expanded=false]")].map((one) => one.textContent?.trim())).toEqual(pasteBack ? [] : ["Signing in from another computer?"]);
     }
   });
 });

@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 
 import { t } from "@/lib/i18n";
 import type { AppField } from "../../../../../../packages/shared/connected-apps";
@@ -7,8 +7,8 @@ import { TextArea } from "@/components/atoms/TextArea";
 import { TextLink } from "@/components/atoms/TextButton";
 import { TextField } from "@/components/atoms/TextField";
 import { Dropdown } from "@/components/molecules/Dropdown";
-import { Switch } from "@/components/atoms/Switch";
-import { ActionRow, FormField, SubmitRow } from "./detail-kit";
+import { SwitchRow } from "@/components/molecules/ControlRows";
+import { Fields, FormField, RowForm, SubmitRow, type FormFieldControl } from "./form-parts";
 
 export type FieldValues = Record<string, unknown>;
 
@@ -50,13 +50,20 @@ export function HelpText({ text }: { text: string }) {
   );
 }
 
-function inOrder(fields: readonly AppField[]): AppField[] {
+function linesOf(fields: readonly AppField[]): [AppField, AppField?][] {
   const port = fields.some((field) => field.name === "host") ? fields.find((field) => field.name === "port") : undefined;
-  const typed = fields.filter((field) => field.kind !== "yes-no" && field !== port).flatMap((field) => field.name === "host" && port ? [field, port] : [field]);
-  return [...typed, ...fields.filter((field) => field.kind === "yes-no")];
+  return fields.filter((field) => field !== port).map((field) => field.name === "host" && port ? [field, port] : [field]);
 }
 
-export function AppFieldsForm({ fields: asked, start, top, busyLabel, busy, problem, onSubmit, onCancel }: {
+function FieldInput({ field, value, onChange, control: { wrong, ...given } }: { field: AppField; value: string; onChange: (value: string) => void; control: FormFieldControl }) {
+  const common = { ...given, name: field.name, required: field.required, value, onValueChange: onChange };
+  if (field.kind === "choice") return <Dropdown {...common} aria-invalid={wrong || undefined} look="field" options={[{ value: "", label: t("connectApps.field.choose") }, ...(field.choices ?? [])]} />;
+  if (field.kind === "long-text") return <TextArea {...common} wrong={wrong} rows={4} spellCheck={false} />;
+  if (field.kind === "secret") return <PasswordField {...common} wrong={wrong} autoComplete="off" showLabel={t("automations.address.revealSecret")} />;
+  return <TextField {...common} wrong={wrong} autoComplete="off" autoCapitalize="none" spellCheck={false} inputMode={field.kind === "number" ? "decimal" : undefined} />;
+}
+
+export function AppFieldsForm({ fields, start, top, busyLabel, busy, problem, onSubmit, onCancel }: {
   fields: readonly AppField[];
   start?: FieldValues;
   top?: ReactNode;
@@ -67,56 +74,39 @@ export function AppFieldsForm({ fields: asked, start, top, busyLabel, busy, prob
   onCancel?: () => void;
 }) {
   const id = useId();
-  const form = useRef<HTMLFormElement>(null);
   const [typed, setTyped] = useState<FieldValues>(start ?? {});
   const [checked, setChecked] = useState(false);
-  const fields = inOrder(asked);
+  const lines = linesOf(fields.filter((field) => field.kind !== "yes-no"));
   const problems = checked ? fieldProblems(fields, typed) : {};
   const set = (name: string, value: string | boolean) => setTyped((now) => ({ ...now, [name]: value }));
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
+  const submit = (event: FormEvent<HTMLFormElement>) => {
     if (busy) return;
     const found = fieldProblems(fields, typed);
     setChecked(true);
-    const first = fields.find((field) => found[field.name]);
-    if (first) { form.current?.querySelector<HTMLElement>(`[name="${CSS.escape(first.name)}"]`)?.focus(); return; }
+    const first = lines.flat().find((field) => field && found[field.name]);
+    if (first) { event.currentTarget.querySelector<HTMLElement>(`[name="${CSS.escape(first.name)}"]`)?.focus(); return; }
     onSubmit(fieldValues(fields, typed));
   };
 
+  const typedField = (field: AppField, required = field.required) => (
+    <FormField key={field.name} id={`${id}-${field.name}`} label={required ? field.label : t("connectApps.field.optional", { field: field.label })} help={field.help && <HelpText text={field.help} />} problem={problems[field.name]}>
+      {(control) => <FieldInput field={field} value={String(typed[field.name] ?? "")} onChange={(value) => set(field.name, value)} control={control} />}
+    </FormField>
+  );
+
   return (
-    <form ref={form} noValidate data-app-fields="" onSubmit={submit}>
+    <RowForm noValidate data-app-fields="" onSubmit={submit}>
       {top}
-      <div className="ca-form">
-        {fields.filter((field) => field.kind !== "yes-no").map((field, index, all) => {
-          const text = String(typed[field.name] ?? "");
-          const change = (value: string) => set(field.name, value);
-          const narrow = field.name === "port" && all[index - 1]?.name === "host";
-          return (
-            <FormField key={field.name} id={`${id}-${field.name}`} narrow={narrow} label={field.required || narrow ? field.label : t("connectApps.field.optional", { field: field.label })}
-              help={field.help && <HelpText text={field.help} />} problem={problems[field.name]}>
-              {({ wrong, ...given }) => {
-                const common = { ...given, name: field.name, required: field.required };
-                if (field.kind === "choice") {
-                  return (
-                    <Dropdown {...common} aria-invalid={wrong || undefined} look="field" value={text} onValueChange={change}
-                      options={[{ value: "", label: t("connectApps.field.choose") }, ...(field.choices ?? [])]} />
-                  );
-                }
-                if (field.kind === "long-text") return <TextArea {...common} wrong={wrong} rows={4} spellCheck={false} value={text} onValueChange={change} />;
-                if (field.kind === "secret") return <PasswordField {...common} wrong={wrong} autoComplete="off" showLabel={t("automations.address.revealSecret")} value={text} onValueChange={change} />;
-                return <TextField {...common} wrong={wrong} autoComplete="off" autoCapitalize="none" spellCheck={false} inputMode={field.kind === "number" ? "decimal" : undefined} value={text} onValueChange={change} />;
-              }}
-            </FormField>
-          );
-        })}
-      </div>
+      <Fields>
+        {lines.map(([field, port]) => port
+          ? <div key={field.name} className="grid grid-cols-[minmax(0,1fr)_120px] gap-2.5">{typedField(field)}{typedField(port, true)}</div>
+          : typedField(field))}
+      </Fields>
       {fields.filter((field) => field.kind === "yes-no").map((field) => (
-        <ActionRow key={field.name} name={field.label} hint={field.help && <span id={`${id}-${field.name}-help`}><HelpText text={field.help} /></span>}>
-          <Switch checked={typed[field.name] === true} aria-label={field.label} aria-describedby={field.help ? `${id}-${field.name}-help` : undefined} onCheckedChange={(on) => set(field.name, on)} />
-        </ActionRow>
+        <SwitchRow key={field.name} title={field.label} hint={field.help && <HelpText text={field.help} />} checked={typed[field.name] === true} onChange={(on) => set(field.name, on)} />
       ))}
       <SubmitRow problem={problem} busy={busy} busyHint={busyLabel} label={t("connectors.action.connect")} onCancel={onCancel} />
-    </form>
+    </RowForm>
   );
 }

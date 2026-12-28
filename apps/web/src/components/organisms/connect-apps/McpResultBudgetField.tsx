@@ -48,7 +48,7 @@ export function McpResultBudgetField({ value, onChange }: { value: string; onCha
     <label className="block">
       <span className={cn(FIELD_LABEL, "block")}>{t("mcp.field.resultBudget")}</span>
       <TextField value={value} onValueChange={onChange} inputMode="numeric" placeholder="8000" className="mt-1" />
-      <span className="mt-1 block px-2.5 drawer:px-4 text-small text-ink-secondary">{t("mcp.resultBudgetHint")}</span>
+      <span className="mt-1 block px-2.5 drawer:px-(--field-x,16px) text-small text-ink-secondary">{t("mcp.resultBudgetHint")}</span>
     </label>
   );
 }

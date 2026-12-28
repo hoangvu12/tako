@@ -4,12 +4,11 @@ import { friendlyError } from "@/lib/plain-error";
 import { useStore } from "@/state/store";
 import { Button } from "@/components/atoms/Button";
 import { openBotSettings } from "@/components/organisms/bot-panel/panel-link";
-import { LinkRow } from "./AppRow";
-import { ActionRow, Note } from "./detail-kit";
+import { ColRow, ItemRow, NavRow, NoteRow } from "@/components/molecules/Row";
+import { Card } from "@/components/molecules/RowGroup";
 import { closeConnectApps } from "./open";
 import { ServerSignIn } from "./ServerSignIn";
 import { hostedOf, type ToolServersPanel } from "./use-tool-servers-panel";
-import { Group } from "./window-parts";
 
 export function HostedAppCard({ app, panel }: { app: HostedApp; panel: ToolServersPanel }) {
   const { state, dispatch } = useStore();
@@ -23,22 +22,22 @@ export function HostedAppCard({ app, panel }: { app: HostedApp; panel: ToolServe
   const mine = busy === `hosted:${app.id}` || signing || (server !== undefined && busy === `signout:${server.name}`);
   const act = () => void (servers === null ? panel.ask() : connected && server ? panel.signOut(server, app) : panel.connectHosted(app));
   return (
-    <div data-app-tile={app.id}>
-      <Group title={connected ? t("connectApps.accounts") : undefined}>
-        <ActionRow name={connected ? t("apps.connected") : t("connectors.card.signInTo", { label: app.label })} hint={t(app.notice)}>
+    <div data-app-tile={app.id} className="contents">
+      <Card label={connected ? t("connectApps.accounts") : undefined}>
+        <ItemRow title={connected ? t("apps.connected") : t("connectors.card.signInTo", { label: app.label })} hint={t(app.notice)}>
           {signing ? <Button size="row" className="min-w-[124px]" onClick={panel.cancelSignIn}>{t("mcp.auth.cancel")}</Button>
             : <Button look={connected ? "quiet" : "primary"} size="row" className="min-w-[124px]" busy={pending && (mine || loading)} disabled={pending}
               aria-label={t(connected ? "hostedMcp.disconnect" : "hostedMcp.connect", { service: app.label })} onClick={act}>{t(servers === null && !loading ? "connectApps.retry" : connected ? "connectors.disconnect" : "connectors.action.connect")}</Button>}
-        </ActionRow>
-        {failed && <Note tone="danger">{typeof failed === "string" ? failed : t(failed.key, failed.params)}</Note>}
-        {server && <ServerSignIn server={server} panel={panel} />}
-      </Group>
-      <Group title={t("hostedMcp.access")} data-hosted-access="">
-        <Note>{t("hostedMcp.accessHint")}</Note>
+        </ItemRow>
+        {failed && <NoteRow tone="danger">{typeof failed === "string" ? failed : t(failed.key, failed.params)}</NoteRow>}
+        {signing && <ColRow><ServerSignIn server={server} panel={panel} /></ColRow>}
+      </Card>
+      <Card label={t("hostedMcp.access")} data-hosted-access="">
+        <NoteRow>{t("hostedMcp.accessHint")}</NoteRow>
         {(state.bots ?? []).filter((bot) => !bot.hidden).map((bot) => (
-          <LinkRow key={bot.id} label={t("hostedMcp.botSettings", { name: bot.name })} onOpen={() => { closeConnectApps(); openBotSettings(dispatch, "access", { botId: bot.id, page: "mcp" }); }} />
+          <NavRow key={bot.id} title={t("hostedMcp.botSettings", { name: bot.name })} onClick={() => { closeConnectApps(); openBotSettings(dispatch, "access", { botId: bot.id, page: "mcp" }); }} />
         ))}
-      </Group>
+      </Card>
     </div>
   );
 }

@@ -1,11 +1,8 @@
-import { useId, type ReactNode } from "react";
-
-import { t } from "@/lib/i18n";
-import { Button, type ButtonLook, type ButtonProps } from "@/components/atoms/Button";
-import { Pressable } from "@/components/atoms/Pressable";
+import { Button } from "@/components/atoms/Button";
 import { SteadyLabel } from "@/components/atoms/SteadyLabel";
 import { Icon, type IconName } from "@/components/atoms/icons/Icon";
 import { ServiceTile, tileRadius } from "@/components/atoms/icons/ServiceIcon";
+import { OpenRow } from "@/components/molecules/Row";
 import type { AppEntry } from "./catalog";
 
 export function AppTile({ entry, size }: { entry: Pick<AppEntry, "label" | "icon">; size: number }) {
@@ -15,7 +12,7 @@ export function AppTile({ entry, size }: { entry: Pick<AppEntry, "label" | "icon
 
 function GlyphTile({ name, paint, size }: { name: IconName; paint: string; size: number }) {
   return (
-    <span aria-hidden="true" className="ca-glyph-tile" style={{ width: size, height: size, borderRadius: tileRadius(size), background: paint }}>
+    <span aria-hidden="true" className="inline-flex shrink-0 items-center justify-center text-white" style={{ width: size, height: size, borderRadius: tileRadius(size), background: paint }}>
       <Icon name={name} size={Math.round(size * 0.55)} />
     </span>
   );
@@ -30,20 +27,11 @@ export interface RowAction {
   onClick: () => void;
 }
 
-interface PillAction extends Pick<ButtonProps, "type" | "disabled" | "onClick" | "aria-label"> {
-  label: string;
-  widthReservedFor?: readonly string[];
-  tone?: ButtonLook;
-  "data-wide"?: string;
-}
+export type HintTone = "warn" | "danger";
 
-export function Pill({ label, widthReservedFor, tone = "secondary", "data-wide": wide, ...button }: PillAction) {
-  return (
-    <Button size="row" look={tone} className={wide === undefined ? undefined : "min-w-[124px]"} {...button}>
-      {widthReservedFor ? <SteadyLabel words={widthReservedFor}>{label}</SteadyLabel> : label}
-    </Button>
-  );
-}
+export interface RowState { hint?: string; tone?: HintTone; value?: string; action?: RowAction }
+
+const TONE = { warn: "text-warning", danger: "text-danger" } as const;
 
 function RowActionButton({ label, widthReservedFor, ...button }: RowAction) {
   return (
@@ -53,42 +41,11 @@ function RowActionButton({ label, widthReservedFor, ...button }: RowAction) {
   );
 }
 
-export type HintTone = "warn" | "danger";
-
-export interface RowState { hint?: string; tone?: HintTone; value?: string; action?: RowAction }
-
-export function RowWords({ name, hint, tone, hintId }: { name: ReactNode; hint?: ReactNode; tone?: HintTone; hintId?: string }) {
+export function AppRow({ entry, state: { hint, tone, value, action }, tile, dimmed = false, onOpen }: { entry: AppEntry; state: RowState; tile: number; dimmed?: boolean; onOpen: () => void }) {
   return (
-    <span className="ca-row-main">
-      <span className="ca-row-name">{name}</span>
-      {hint && <span id={hintId} className="ca-row-hint" data-tone={tone}>{hint}</span>}
-    </span>
-  );
-}
-
-const RowArrow = () => <Icon name="chevron-right" size={16} className="ca-row-arrow" />;
-
-export function AppRow({ entry, state, tile, dimmed = false, onOpen }: { entry: AppEntry; state: RowState; tile: number; dimmed?: boolean; onOpen: () => void }) {
-  const id = useId();
-  return (
-    <div className="ca-row" data-app-row={entry.id} data-dimmed={dimmed ? "" : undefined}>
-      <Pressable className="ca-row-open" aria-label={t("connectApps.open", { name: entry.label })} aria-describedby={`${id}-hint ${id}-value`} onClick={onOpen}>
-        <AppTile entry={entry} size={tile} />
-        <RowWords name={entry.label} hint={state.hint} tone={state.tone} hintId={`${id}-hint`} />
-      </Pressable>
-      {state.value && <span id={`${id}-value`} className="ca-row-value">{state.value}</span>}
-      {state.action && <RowActionButton {...state.action} />}
-      <RowArrow />
-    </div>
-  );
-}
-
-export function LinkRow({ label, value, onOpen, ...rest }: { label: string; value?: string; onOpen: () => void } & Record<`data-${string}`, string | undefined>) {
-  return (
-    <Pressable className="ca-row ca-row-link" data-one="" onClick={onOpen} {...rest}>
-      <RowWords name={label} />
-      {value && <span className="ca-row-value">{value}</span>}
-      <RowArrow />
-    </Pressable>
+    <OpenRow data-app-row={entry.id} data-dimmed={dimmed ? "" : undefined} leading={<AppTile entry={entry} size={tile} />} title={<span className="block truncate">{entry.label}</span>}
+      hint={hint && tone ? <span className={TONE[tone]}>{hint}</span> : hint} value={value} onOpen={onOpen}>
+      {action && <RowActionButton {...action} />}
+    </OpenRow>
   );
 }

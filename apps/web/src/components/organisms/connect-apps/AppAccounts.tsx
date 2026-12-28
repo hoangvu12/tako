@@ -7,13 +7,15 @@ import { accountForBotWithoutPick, REPLACED_BY_EMAIL, workingAccountsOldestFirst
 import { Button } from "@/components/atoms/Button";
 import { BotAvatar } from "@/components/atoms/Avatar";
 import { Icon } from "@/components/atoms/icons/Icon";
-import { MissingDevicesLine } from "@/components/molecules/MissingDevicesLine";
+import { MissingDevicesRow } from "@/components/molecules/MissingDevicesLine";
 import { Dropdown } from "@/components/molecules/Dropdown";
 import { ConnectWay, type ConnectTarget } from "./AppConnect";
-import { AccountMark, AccountRow, ActionRow, AddRow, Note } from "./detail-kit";
+import { ItemRow, NoteRow } from "@/components/molecules/Row";
+import { Card } from "@/components/molecules/RowGroup";
+import { AccountMark, AccountRow, AddRow } from "./AccountRow";
 import { connectsInOneClick, connectsOnlyOnComputer, type AppConnections } from "./use-app-connections";
 import type { RemoteAccount, RemoteSignIn } from "./use-remote-apps";
-import { formatCount, Group } from "./window-parts";
+import { formatCount } from "./window-parts";
 import { phoneApp } from "@/lib/store-app";
 
 interface Choice { id: string; name: string }
@@ -55,31 +57,30 @@ function BotAccountRows({ service, accounts, bots, use }: { service: string; acc
   if (!use.usual || !bots.length || (accounts.length < 2 && !use.anyLost)) return null;
   const options = accounts.map((account) => ({ value: account.id, label: account.name }));
   return (
-    <Group title={t("connectApps.botsUse")} data-account-bots="">
+    <Card label={t("connectApps.botsUse")} data-account-bots="">
       {bots.map((bot) => {
         const lost = use.lost(bot);
         const unheard = use.unheard(bot);
         return (
-          <ActionRow key={bot.id} data-account-bot={bot.id} mark={<span className="ca-face"><BotAvatar bot={bot} size={24} animated={false} /></span>} name={bot.name}
-            hint={lost ? t("connectApps.botsUse.gone") : undefined} tone={lost ? "danger" : undefined}>
-            <Dropdown value={lost || unheard ? "" : use.usedBy(bot) ?? ""} placeholder={t(unheard ? "settings.devices.offline" : "connectApps.botsUse.pick")} options={options} disabled={bot.deviceOffline} label={t("connectApps.botsUse.aria", { bot: bot.name, service })} onValueChange={(id) => use.pick(bot, id)} />
-          </ActionRow>
+          <ItemRow key={bot.id} data-account-bot={bot.id} leading={<BotAvatar bot={bot} size={24} animated={false} />} title={bot.name} error={lost && t("connectApps.botsUse.gone")}>
+            <Dropdown className="w-52 max-sm:w-40" value={lost || unheard ? "" : use.usedBy(bot) ?? ""} placeholder={t(unheard ? "settings.devices.offline" : "connectApps.botsUse.pick")} options={options} disabled={bot.deviceOffline} label={t("connectApps.botsUse.aria", { bot: bot.name, service })} onValueChange={(id) => use.pick(bot, id)} />
+          </ItemRow>
         );
       })}
-      <ActionRow data-account-new-bots="" mark={<span className="ca-face" data-new="" aria-hidden="true"><Icon name="plus" size={12} /></span>} name={t("connectApps.botsUse.new")}>
-        <Dropdown value={use.usual} options={options} label={t("connectApps.botsUse.newAria", { service })} onValueChange={use.setForNewBots} />
-      </ActionRow>
-      <MissingDevicesLine devices={use.missingDevices} />
-    </Group>
+      <ItemRow data-account-new-bots="" leading={<span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-dashed border-hairline text-ink-secondary"><Icon name="plus" size={12} /></span>} title={t("connectApps.botsUse.new")}>
+        <Dropdown className="w-52 max-sm:w-40" value={use.usual} options={options} label={t("connectApps.botsUse.newAria", { service })} onValueChange={use.setForNewBots} />
+      </ItemRow>
+      {use.missingDevices?.length ? <MissingDevicesRow devices={use.missingDevices} /> : null}
+    </Card>
   );
 }
 
 function AccountsCard({ children, use }: { children: ReactNode; use: BotAccounts }) {
   return (
-    <Group title={t("connectApps.accounts")} data-accounts="">
+    <Card label={t("connectApps.accounts")} data-accounts="">
       {children}
-      {use.failed && <Note tone="danger">{use.failed}</Note>}
-    </Group>
+      {use.failed && <NoteRow tone="danger">{use.failed}</NoteRow>}
+    </Card>
   );
 }
 
@@ -108,10 +109,10 @@ export function ListAccounts({ listing, accounts, bots, connections, onGone }: {
     <>
       <AccountsCard use={use}>
         {accounts.map((account) => running?.replaces?.id === account.id
-          ? <div key={account.id} data-account={account.id}>{connecting(<AccountMark />)}</div>
+          ? <div key={account.id} data-account={account.id} className="contents">{connecting(<AccountMark />)}</div>
           : (
             <AccountRow key={account.id} data-account={account.id} name={account.label} busy={flow?.step === "opening"}
-              hint={account.needsReconnect ? t("connectApps.account.ranOut") : account.identity !== account.label ? account.identity : undefined} tone={account.needsReconnect ? "warn" : undefined}
+              hint={account.needsReconnect ? t("connectApps.account.ranOut") : account.identity !== account.label ? account.identity : undefined} warns={account.needsReconnect}
               leaving={account.needsReconnect ? "" : use.leaving(account.id)} tip={tipOf(account)}
               disconnectLabel={t("connectors.disconnectAria", { account: account.label, service })}
               onDisconnect={() => disconnect(account.id).then(() => { onGone(tipOf(account)); return use.afterDisconnect(account.id); })}>
@@ -128,9 +129,9 @@ export function ListAccounts({ listing, accounts, bots, connections, onGone }: {
 
 export function WaitingRow({ name, mark, onCancel, ...rest }: { name: string; mark?: ReactNode; onCancel: () => void } & Record<`data-${string}`, string | undefined>) {
   return (
-    <ActionRow data-sign-in-row="" mark={mark} name={t("connectApps.signIn.waitingFor", { name })} hint={<span role="status">{t("connectApps.signIn.finishHere")}</span>} {...rest}>
+    <ItemRow data-sign-in-row="" leading={mark} title={t("connectApps.signIn.waitingFor", { name })} hint={<span role="status">{t("connectApps.signIn.finishHere")}</span>} {...rest}>
       <Button size="row" className="min-w-[124px]" onClick={onCancel}>{t("common.cancel")}</Button>
-    </ActionRow>
+    </ItemRow>
   );
 }
 
@@ -159,7 +160,7 @@ export function RemoteAccounts({ appId, name, accounts, bots, signIn, onReconnec
       <AccountsCard use={use}>
         {shown.map((account) => account.name === redoing ? <WaitingRow key={account.name} name={name} mark={<AccountMark />} onCancel={onCancel} data-remote-account={account.name} /> : (
           <AccountRow key={account.name} data-remote-account={account.name} name={account.title} busy={busy}
-            hint={account.stale ? t("connectApps.account.ranOut") : undefined} tone={account.stale ? "warn" : undefined}
+            hint={account.stale ? t("connectApps.account.ranOut") : undefined} warns={account.stale}
             leaving={account.stale ? "" : use.leaving(account.name)} tip={tip} disconnectLabel={t("connectors.disconnectAria", { account: account.title, service: name })}
             onDisconnect={() => onDisconnect(account.name).then(() => { onGone(tip); return use.afterDisconnect(account.name); })}>
             {account.stale && <Button size="row" data-again="" disabled={busy} aria-label={t("connectApps.signInAgain.account", { service: name, account: account.title })} onClick={() => onReconnect(account.name)}>{t("connectApps.signInAgain")}</Button>}

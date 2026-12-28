@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 
 import { t } from "@/lib/i18n";
 import { gmailBoxes, type Mailboxes } from "@/state/server-data/mailboxes";
@@ -9,13 +9,15 @@ import { phoneApp } from "@/lib/store-app";
 import { tokenApp, type TokenAccountView, type TokenAppId, type TokenField } from "../../../../../../packages/shared/app-tokens";
 import { EmailCard } from "./EmailCard";
 import { OnComputer } from "./AppConnect";
-import { AccountRow, AddRow, Note } from "./detail-kit";
+import { AccountRow, AddRow } from "./AccountRow";
 import { Button } from "@/components/atoms/Button";
 import { PasswordField } from "@/components/atoms/PasswordField";
 import { TextField } from "@/components/atoms/TextField";
+import { NoteRow, rowCls } from "@/components/molecules/Row";
+import { Card } from "@/components/molecules/RowGroup";
 import { StepGuide, type GuideStep } from "./StepGuide";
 import type { TokenApps } from "./use-token-apps";
-import { Group } from "./window-parts";
+import { UnderTheCard } from "./window-parts";
 
 const FIELD_LABEL: Record<TokenField["key"], LocaleKey> = {
   token: "tokenApps.field.token", key: "tokenApps.field.key", email: "tokenApps.field.email", site: "tokenApps.field.site", shop: "tokenApps.field.shop",
@@ -49,8 +51,7 @@ export function TokenCard({ app, tokens, replacing: startReplacing, preferToken 
   const byToken = spec.fields.length > 0 && (!nativeReady || preferToken);
   const onComputer = byToken && phoneApp();
 
-  const submit = async (event?: FormEvent<HTMLFormElement>) => {
-    event?.preventDefault();
+  const submit = async () => {
     if (busy) return;
     setBusy(true);
     setError(null);
@@ -82,7 +83,7 @@ export function TokenCard({ app, tokens, replacing: startReplacing, preferToken 
     { key: "make", text: t(`tokenApps.how.${app}` as LocaleKey), done: filled },
     { key: "paste", text: t("tokenApps.line.paste"), done: false,
       action: (
-        <form data-token-form="" className="inline-flex flex-wrap items-center gap-2" onSubmit={(event) => void submit(event)}>
+        <form data-token-form="" className="inline-flex flex-wrap items-center gap-2" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
           {spec.fields.map((field) => {
             const label = t(FIELD_LABEL[field.key]);
             const common = {
@@ -103,7 +104,7 @@ export function TokenCard({ app, tokens, replacing: startReplacing, preferToken 
       ? { key: "code", text: t("tokenApps.line.code", { name: spec.label }), done: false,
         action: (
           <>
-            <span className="ca-token-code" data-device-code="">{flow.start.userCode}</span>
+            <span className="rounded-field bg-fill px-3 py-1.5 font-mono text-title tracking-[0.08em] select-all" data-device-code="">{flow.start.userCode}</span>
             <Button look="primary" size="row" onClick={() => void openExternalLink(flow.start.verificationUrl)}>{t("tokenApps.device.open", { name: spec.label })}</Button>
             <Button size="row" onClick={() => void copyText(flow.start.userCode!)}>{t("tokenApps.device.copy")}</Button>
           </>
@@ -121,12 +122,12 @@ export function TokenCard({ app, tokens, replacing: startReplacing, preferToken 
   };
   const tip = t("connectApps.account.leaving.key", { name: spec.label });
   return (
-    <div data-token-app={app}>
+    <div data-token-app={app} className="contents">
       {accounts.length > 0 && (
-        <Group title={t("connectApps.accounts")}>
+        <Card label={t("connectApps.accounts")}>
           {accounts.map((account) => (
             <AccountRow key={account.id} name={account.label} data-needs-sign-in={account.needsReconnect ? "" : undefined}
-              hint={account.needsReconnect ? t("connectApps.account.ranOut") : t(account.via === "device" ? "tokenApps.viaDevice" : "tokenApps.viaToken")} tone={account.needsReconnect ? "warn" : undefined}
+              hint={account.needsReconnect ? t("connectApps.account.ranOut") : t(account.via === "device" ? "tokenApps.viaDevice" : "tokenApps.viaToken")} warns={account.needsReconnect}
               leaving={leaving(account)} tip={tip} disconnectLabel={t("tokenApps.disconnect", { name: account.label })} onDisconnect={() => { if (replacing === account.id) stop(); return tokens.remove(account.id).then(() => say(tip)); }}>
               {account.needsReconnect && replacing !== account.id && (
                 <Button size="row" data-again="" aria-label={t("connectApps.signInAgain.account", { service: spec.label, account: account.label })} onClick={() => reconnect(account.id)}>{t("connectApps.signInAgain")}</Button>
@@ -134,20 +135,20 @@ export function TokenCard({ app, tokens, replacing: startReplacing, preferToken 
             </AccountRow>
           ))}
           {!guiding && !onComputer && <AddRow name={t("tokenApps.addAnother")} hint={t("connectApps.addAccount.hint")} onAdd={() => { setAdding(true); setError(null); setJustConnected(false); }} />}
-        </Group>
+        </Card>
       )}
       {guiding && (
-        <Group>
+        <Card>
           {onComputer ? <OnComputer name={spec.label} onCancel={cancel} /> : <StepGuide label={t("tokenApps.guide", { name: spec.label })} steps={byToken ? tokenSteps : nativeSteps} />}
-          {error && <Note tone="danger">{error}</Note>}
-          {flow?.state === "waiting" && <Note>{t("tokenApps.device.waiting")}</Note>}
-          {flow?.state === "failed" && <Note tone="danger">{flow.message ?? t("tokenApps.device.expired")}</Note>}
-          {spec.native && !nativeReady && !byToken && <Note>{t("tokenApps.device.notReady")}</Note>}
-          {cancel && !onComputer && <div className="ca-row" data-one=""><Button size="row" onClick={cancel}>{t("common.cancel")}</Button></div>}
-        </Group>
+          {error && <NoteRow tone="danger">{error}</NoteRow>}
+          {flow?.state === "waiting" && <NoteRow>{t("tokenApps.device.waiting")}</NoteRow>}
+          {flow?.state === "failed" && <NoteRow tone="danger">{flow.message ?? t("tokenApps.device.expired")}</NoteRow>}
+          {spec.native && !nativeReady && !byToken && <NoteRow>{t("tokenApps.device.notReady")}</NoteRow>}
+          {cancel && !onComputer && <div className={rowCls}><Button size="row" onClick={cancel}>{t("common.cancel")}</Button></div>}
+        </Card>
       )}
-      {justConnected && accounts.length > 0 && !guiding && <p className="ca-foot" role="status" data-guide-finished="">{t("tokenApps.done", { name: spec.label })}</p>}
-      <p className="ca-foot">{t("tokenApps.free")}</p>
+      {justConnected && accounts.length > 0 && !guiding && <UnderTheCard role="status" data-guide-finished="">{t("tokenApps.done", { name: spec.label })}</UnderTheCard>}
+      <UnderTheCard>{t("tokenApps.free")}</UnderTheCard>
     </div>
   );
 }
@@ -158,17 +159,17 @@ export function GmailPassword({ mailboxes, say }: { mailboxes: Mailboxes; say: (
   return (
     <>
       {!connected && (
-        <Group data-gmail-password="">
+        <Card data-gmail-password="">
           <StepGuide label={t("tokenApps.guide", { name: "Gmail" })} steps={[
             { key: "open", text: t("tokenApps.gmail.step1"), done: opened,
               action: <Button size="row" onClick={() => { setOpened(true); void openExternalLink("https://myaccount.google.com/apppasswords"); }}>{t("tokenApps.gmail.make")}</Button> },
             { key: "copy", text: t("tokenApps.gmail.step2") },
             { key: "paste", text: t("tokenApps.gmail.step3") },
           ]} />
-        </Group>
+        </Card>
       )}
       <EmailCard mailboxes={mailboxes} say={say} gmailOnly />
-      {!connected && <p className="ca-foot">{t("tokenApps.gmail.work")}</p>}
+      {!connected && <UnderTheCard>{t("tokenApps.gmail.work")}</UnderTheCard>}
     </>
   );
 }

@@ -12,14 +12,14 @@ import { Button } from "@/components/atoms/Button";
 import { PasswordField } from "@/components/atoms/PasswordField";
 import { useAskOnBotDevice } from "@/components/organisms/app-frame/AskConfirm";
 import { Card } from "@/components/molecules/RowGroup";
-import { CopyRow, ItemRow, NavRow, NoteRow, fieldRowCls } from "@/components/molecules/Row";
+import { CopyRow, HintOrError, ItemRow, NavRow, NoteRow, fieldRowCls } from "@/components/molecules/Row";
 import { FormDialog } from "@/components/molecules/FormDialog";
 import { SheetPane } from "@/components/molecules/SheetPane";
 import { useSubPage } from "@/components/molecules/sub-page";
 import { FIELD_LABEL } from "@/components/atoms/field-look";
 import { SteadyLabel } from "@/components/atoms/SteadyLabel";
 import { stateLine } from "@/components/organisms/bot-panel/chat-app-state";
-import { NotRefreshed } from "@/components/molecules/LoadFailed";
+import { LoadFailed, NotRefreshed } from "@/components/molecules/LoadFailed";
 
 const MAKE_A_BOT: Record<MessengerPlatform, string> = {
   telegram: "https://t.me/BotFather",
@@ -47,7 +47,7 @@ function ChatApps({ bot, only }: { bot: Bot; only?: MessengerPlatform }) {
   const notLoaded = !value && failed;
   return (
     <Card data-sheet-group="chat-apps" footnote={notRefreshed || t("chatApps.about", { name: bot.name })}>
-      {notLoaded && <><NoteRow tone="danger">{t("chatApps.loadFailed")}</NoteRow><NavRow drill={false} title={t("common.tryAgain")} onClick={() => void askAgain()} /></>}
+      {notLoaded && <LoadFailed askAgain={askAgain}>{t("chatApps.loadFailed")}</LoadFailed>}
       {!notLoaded && (wanted ? <NoteRow>{t("botPanel.ui.commonChecking")}</NoteRow> : MESSENGER_PLATFORMS.map((platform) => {
         const app = value?.platforms.find((one) => one.platform === platform);
         return <NavRow key={platform} data-sheet-row={platform} title={MESSENGER_LABELS[platform]} value={app && stateLine(app)} disabled={!app} onClick={() => open(platform, MESSENGER_LABELS[platform])} />;
@@ -134,9 +134,8 @@ function Groups({ bot, app, notRefreshed }: AppProps) {
       {listed.map(({ id, name }) => {
         const inside = app.groups.some((one) => one.id === id), waiting = !inside && app.waiting.some((one) => one.id === id);
         const label = inside ? t("chatApps.remove") : waiting ? t("chatApps.letIn") : t("chatApps.removed");
-        const failed = saves.failed(id);
         return (
-          <ItemRow key={id} data-sheet-row={`group:${id}`} title={name} hint={failed && <span role="alert" className="text-danger">{failed}</span>} value={waiting ? t("chatApps.waiting") : undefined}>
+          <ItemRow key={id} data-sheet-row={`group:${id}`} title={name} error={saves.failed(id)} value={waiting ? t("chatApps.waiting") : undefined}>
             <Button size="row" aria-label={`${label}: ${name}`} busy={saves.busy(id)} disabled={!(inside || waiting)}
               onClick={() => void (inside ? saves.removeGroup(id) : saves.letIn(id))}><SteadyLabel words={labels}>{label}</SteadyLabel></Button>
           </ItemRow>
@@ -159,7 +158,7 @@ function Rare({ bot, app }: Pick<AppProps, "bot" | "app">) {
   return (
     <Card data-sheet-group="rare">
       <NavRow drill={false} data-sheet-row="new-key" title={t("chatApps.newKey")} disabled={busy} onClick={() => setTyping(true)} />
-      <NavRow drill={false} data-sheet-row="disconnect" title={t("chatApps.disconnect")} hint={error && <span role="alert" className="text-danger">{error}</span>} disabled={busy} onClick={() => void disconnect()} />
+      <NavRow drill={false} data-sheet-row="disconnect" title={t("chatApps.disconnect")} hint={error && <HintOrError error={error} />} disabled={busy} onClick={() => void disconnect()} />
       <WindowPresence>{typing && <NewKeyDialog key="new-key" bot={bot} app={app.platform} onClose={() => setTyping(false)} />}</WindowPresence>
     </Card>
   );

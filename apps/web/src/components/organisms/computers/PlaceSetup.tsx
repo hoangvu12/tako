@@ -68,7 +68,7 @@ export function OwnServerSetup({ inline, onClose }: { inline?: boolean; onClose:
           placeholder="https://my-server.tailnet.ts.net" autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false}
           wrong={error?.field === "address"} aria-describedby={error?.field === "address" ? "setup-error setup-address-hint" : "setup-address-hint"} />
       </label>
-      <span id="setup-address-hint" className="px-2.5 text-small text-ink-secondary drawer:px-4">{t("placeSetup.addressHint")}</span>
+      <span id="setup-address-hint" className="px-2.5 text-small text-ink-secondary drawer:px-(--field-x,16px)">{t("placeSetup.addressHint")}</span>
     </div>
     {!linked && <div className="flex flex-col gap-1">
       <label className="flex flex-col gap-1"><span className={FIELD_LABEL}>{t("placeSetup.codeLabel")}</span>
@@ -76,9 +76,9 @@ export function OwnServerSetup({ inline, onClose }: { inline?: boolean; onClose:
           placeholder="ABCD-2345-EFGH" autoCapitalize="characters" autoCorrect="off" autoComplete="off" spellCheck={false}
           wrong={error?.field === "code"} aria-describedby={error?.field === "code" ? "setup-error setup-code-hint" : "setup-code-hint"} />
       </label>
-      <span id="setup-code-hint" className="px-2.5 text-small text-ink-secondary drawer:px-4">{t("placeSetup.codeHint")}</span>
+      <span id="setup-code-hint" className="px-2.5 text-small text-ink-secondary drawer:px-(--field-x,16px)">{t("placeSetup.codeHint")}</span>
     </div>}
-    {error && <p id="setup-error" role="alert" className="m-0 px-2.5 text-small text-danger [overflow-wrap:anywhere] drawer:px-4 drawer:text-body">{error.text}</p>}
+    {error && <p id="setup-error" role="alert" className="m-0 px-2.5 text-small text-danger [overflow-wrap:anywhere] drawer:px-(--field-x,16px) drawer:text-body">{error.text}</p>}
     <div className={DRAWER_STUCK_ACTIONS}><Button type="submit" look="primary" busy={busy} busyLabel={t("placeSetup.connecting")} disabled={!address.trim()}>{t("placeSetup.connect")}</Button></div>
   </>;
   if (inline) return <form data-place-setup-way="address" noValidate onSubmit={(event) => void submit(event)} className={FORM}>

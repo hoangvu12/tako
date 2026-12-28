@@ -24,4 +24,4 @@ export function fieldBox({ wrong }: Pick<FieldLook, "wrong">): string {
 
 export const fieldSize = (size: FieldSize): string => SIZES[size];
 
-export const FIELD_LABEL = "px-2.5 text-label tracking-[0.015em] text-ink-secondary drawer:px-4 drawer:text-body drawer:font-medium drawer:tracking-normal";
+export const FIELD_LABEL = "px-2.5 text-label tracking-[0.015em] text-ink-secondary drawer:px-(--field-x,16px) drawer:text-body drawer:font-medium drawer:tracking-normal";

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 
 import { useStore } from "@/state/store";
 import { t } from "@/lib/i18n";
@@ -13,11 +13,14 @@ import { ConnectWay } from "./AppConnect";
 import { AppTile } from "./AppRow";
 import type { AppEntry } from "./catalog";
 import { botsUsingService } from "./connector-helpers";
-import { AccountRow, ActionRow } from "./detail-kit";
+import { AccountRow } from "./AccountRow";
 import { EMAIL, GMAIL } from "./native-entries";
 import { connectsInOneClick } from "./use-app-connections";
 import type { Apps, WayKey } from "./use-apps";
-import { Fold, Group } from "./window-parts";
+import { UnderTheCard } from "./window-parts";
+import { FoldRow } from "@/components/molecules/Fold";
+import { ItemRow } from "@/components/molecules/Row";
+import { Card, PanelSections } from "@/components/molecules/RowGroup";
 import { Button } from "@/components/atoms/Button";
 import { SteadyLabel } from "@/components/atoms/SteadyLabel";
 
@@ -38,9 +41,9 @@ function RemoteConnect({ entry, apps }: { entry: AppEntry; apps: Apps }) {
   const [connect, retry] = [t("connectors.action.connect"), t("connectApps.retry")];
   if (remote.busy[id]) return <WaitingRow data-way="remote" name={name} onCancel={() => remote.cancel(id)} />;
   return (
-    <ActionRow data-sign-in-row="" data-way="remote" name={auth === "none" ? t("connectApps.connectApp", { name }) : t("connectApps.way.server", { name })} hint={t(auth === "none" ? "connectApps.remote.open" : "connectApps.remote.note", { name })}>
+    <ItemRow data-sign-in-row="" data-way="remote" title={auth === "none" ? t("connectApps.connectApp", { name }) : t("connectApps.way.server", { name })} hint={t(auth === "none" ? "connectApps.remote.open" : "connectApps.remote.note", { name })}>
       <Button look="primary" size="row" className="min-w-[124px]" disabled={remote.connection(id) === "unknown"} aria-label={t("connectApps.connectAria", { name })} onClick={() => void remote.connect(vendor)}><SteadyLabel words={[connect, retry]}>{remote.stalled[id] ? retry : connect}</SteadyLabel></Button>
-    </ActionRow>
+    </ItemRow>
   );
 }
 
@@ -58,6 +61,7 @@ export function AppPage({ entry, apps, compact, unreadCard, ownBotsOnly, ownCard
   const { state } = useStore();
   const { connections, remote, tokens } = apps;
   const [picked, setPicked] = useState<WayKey | null>(null);
+  const [unfolded, setUnfolded] = useState(false);
   const [tokenFirst, setTokenFirst] = useState(false);
   const [result, setResult] = useState<string | null>(null);
   const listing = apps.listingOf(entry);
@@ -84,6 +88,7 @@ export function AppPage({ entry, apps, compact, unreadCard, ownBotsOnly, ownCard
   const twoOwnWays = !unread && !phoneApp() && spec !== undefined && spec.fields.length > 0 && !listing && apps.signsInItself(entry);
 
   const signingIn = !listWay && flow !== null;
+  const waysShown = unfolded || signingIn;
   const signInLabel = t("tokenApps.signIn", { name: entry.label });
   const labelOf = (key: WayKey): string => {
     if (key === "sign-in") return signInLabel;
@@ -95,13 +100,13 @@ export function AppPage({ entry, apps, compact, unreadCard, ownBotsOnly, ownCard
   };
   const other = (key: WayKey) => {
     if (key === "remote") return <RemoteConnect key={key} entry={entry} apps={apps} />;
-    if (listing && key === "sign-in" && connectsInOneClick(listing)) return <div key={key} data-way={key}><ConnectWay listing={listing} way={key} connections={connections} /></div>;
+    if (listing && key === "sign-in" && connectsInOneClick(listing)) return <div key={key} data-way={key} className="contents"><ConnectWay listing={listing} way={key} connections={connections} /></div>;
     const open = picked === key;
     return (
-      <div key={key} data-way={key}>
-        <ActionRow name={labelOf(key)}>
+      <div key={key} data-way={key} className="contents">
+        <ItemRow title={labelOf(key)}>
           {!open && <Button size="row" aria-label={`${t("connectors.action.connect")}, ${labelOf(key)}`} onClick={() => setPicked(key)}>{t("connectors.action.connect")}</Button>}
-        </ActionRow>
+        </ItemRow>
         {open && listing && isListWay(key) && <ConnectWay listing={listing} way={key} connections={connections} onDone={() => setPicked(null)} />}
       </div>
     );
@@ -113,69 +118,68 @@ export function AppPage({ entry, apps, compact, unreadCard, ownBotsOnly, ownCard
   const usedBy = listing && connections.isConnected(listing.id) ? bots(listing.id).map((bot) => bot.name) : [];
 
   return (
-    <div data-app-page={entry.id}>
-      <header className="ca-hero">
+    <PanelSections data-app-page={entry.id} className="gap-6 px-6 pt-[18px] pb-6 max-sm:px-4 max-sm:pt-2">
+      <header className="flex items-center gap-3.5 px-(--group-words-x,14px)">
         <AppTile entry={entry} size={compact ? 40 : 44} />
-        <div>
-          <h2>{entry.label}</h2>
-          <p>{aboutOf(entry, accounts.length)}</p>
+        <div className="min-w-0">
+          <h2 className="m-0 truncate text-title font-semibold leading-6 text-ink">{entry.label}</h2>
+          <p className="m-0 text-pretty wrap-anywhere text-label text-ink-secondary max-sm:text-body">{aboutOf(entry, accounts.length)}</p>
         </div>
       </header>
       {unread && unreadCard}
       {REPLACED_BY_EMAIL.has(entry.id) && (
-        <Group>
-          <ActionRow name={<span className="whitespace-normal">{t("connectApps.replaced")}</span>} hint={t(ranOut ? "connectApps.replaced.hint.ranOut" : "connectApps.replaced.hint")}>
+        <Card>
+          <ItemRow title={t("connectApps.replaced")} hint={t(ranOut ? "connectApps.replaced.hint.ranOut" : "connectApps.replaced.hint")}>
             <Button look="primary" size="row" onClick={() => onOpen(EMAIL)}>{t("connectApps.replaced.open")}</Button>
-          </ActionRow>
-        </Group>
+          </ItemRow>
+        </Card>
       )}
       {main.map((key) => {
-        if (key === "own") return <div key={key}>{ownCard(entry, how)}</div>;
+        if (key === "own") return <Fragment key={key}>{ownCard(entry, how)}</Fragment>;
         if (key === "remote") {
           return vendor && vendorAccounts.length > 0 && vendor.auth !== "none"
             ? <RemoteAccounts key={key} appId={vendor.id} name={entry.label} accounts={vendorAccounts} bots={nearBots.filter((bot) => !bot.hidden)} signIn={remote.busy[vendor.id]}
               onReconnect={(server) => void remote.connect(vendor, { server })} onAdd={(account) => void remote.connect(vendor, { account })}
               onCancel={() => remote.cancel(vendor.id)} onDisconnect={remote.disconnect} onGone={setResult} />
             : vendorAccounts.length > 0 ? (
-              <Group key={key} title={t("connectApps.accounts")}>
+              <Card key={key} label={t("connectApps.accounts")}>
                 {vendorAccounts.map(({ name: server }) => (
                   <AccountRow key={server} data-remote-account={server} name={t("apps.connected")} leaving={t("connectApps.account.leaving.last")}
                     disconnectLabel={t("tokenApps.disconnect", { name: entry.label })} onDisconnect={() => remote.disconnect(server)} />
                 ))}
-              </Group>
+              </Card>
             )
-              : <Group key={key}><RemoteConnect entry={entry} apps={apps} /></Group>;
+              : <Card key={key}><RemoteConnect entry={entry} apps={apps} /></Card>;
         }
         if (key !== listWay || !listing) return null;
         return accounts.length > 0 ? <ListAccounts key={key} listing={listing} accounts={accounts} bots={bots(listing.id)} connections={connections} onGone={setResult} />
-          : <Group key={key} data-connect=""><ConnectWay listing={listing} way={key} connections={connections} /></Group>;
+          : <Card key={key} data-connect=""><ConnectWay listing={listing} way={key} connections={connections} /></Card>;
       })}
-      {result && <p className="ca-foot" role="status" data-result="">{result}</p>}
+      {result && <UnderTheCard role="status" data-result="">{result}</UnderTheCard>}
       {(listing || entry.id === EMAIL) && <AppAbilities app={listing?.id ?? entry.id} name={entry.label} count={listing?.actions} />}
       {(others.length > 0 || twoOwnWays) && (
-        <Fold label={t("connectApps.otherWays")} forced={signingIn} data-other-ways="">
+        <Card data-other-ways="" className="-mt-3"><FoldRow title={t("connectApps.otherWays")} open={waysShown} onToggle={() => setUnfolded(!waysShown)}>
           {others.map(other)}
           {twoOwnWays && (
-            <div data-way="token">
-              <ActionRow name={tokenFirst ? signInLabel : t("connectApps.way.token")}>
+            <div data-way="token" className="contents">
+              <ItemRow title={tokenFirst ? signInLabel : t("connectApps.way.token")}>
                 <Button size="row" aria-label={`${t("connectors.action.connect")}, ${tokenFirst ? signInLabel : t("connectApps.way.token")}`} disabled={tokens.device?.app === spec?.id} onClick={() => setTokenFirst(!tokenFirst)}>{t("connectors.action.connect")}</Button>
-              </ActionRow>
+              </ItemRow>
             </div>
           )}
-        </Fold>
+        </FoldRow></Card>
       )}
       {picked === "own" && others.includes("own") && ownCard(entry, how)}
-      <Foot website={entry.website} usedBy={usedBy} />
-    </div>
+      <Facts website={entry.website} usedBy={usedBy} />
+    </PanelSections>
   );
 }
 
-function Foot({ website, usedBy }: { website?: string; usedBy: string[] }) {
+function Facts({ website, usedBy }: { website?: string; usedBy: string[] }) {
   if (!website && !usedBy.length) return null;
   return (
-    <p className="ca-foot" data-app-facts="">
-      {website && <span>{t("connectApps.info.website")} {website}</span>}
-      {usedBy.length > 0 && <span>{t("connectApps.info.usedBy")} {usedBy.join(", ")}</span>}
-    </p>
+    <UnderTheCard data-app-facts="">
+      {[website && `${t("connectApps.info.website")} ${website}`, usedBy.length > 0 && `${t("connectApps.info.usedBy")} ${usedBy.join(", ")}`].filter(Boolean).join(" \u00b7 ")}
+    </UnderTheCard>
   );
 }

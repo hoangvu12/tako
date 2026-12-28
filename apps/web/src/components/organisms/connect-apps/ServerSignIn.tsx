@@ -1,3 +1,6 @@
+import { useId, useState } from "react";
+
+import { ChevronDown, ChevronRight } from "@/icons";
 import { openExternalLink } from "@/lib/app-links";
 import { t } from "@/lib/i18n";
 import { mcpSignInLink } from "@/lib/mcp-sign-in";
@@ -5,6 +8,8 @@ import { Button } from "@/components/atoms/Button";
 import { Spinner } from "@/components/atoms/Spinner";
 import { TextButton } from "@/components/atoms/TextButton";
 import { TextField } from "@/components/atoms/TextField";
+import { Fold } from "@/components/molecules/Fold";
+import { Problem } from "@/components/molecules/Problem";
 import { hostedOf, type ListedServer, type ToolServersPanel } from "./use-tool-servers-panel";
 
 function PasteBack({ name, panel }: { name: string; panel: ToolServersPanel }) {
@@ -18,6 +23,22 @@ function PasteBack({ name, panel }: { name: string; panel: ToolServersPanel }) {
         {t("mcp.auth.complete")}
       </Button>
     </>
+  );
+}
+
+function FromAnotherComputer({ name, panel }: { name: string; panel: ToolServersPanel }) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  return (
+    <div>
+      <TextButton size="small" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} className="-ms-1.5">
+        <span className="inline-flex items-center gap-1">{open ? <ChevronDown size={14} /> : <ChevronRight size={14} className="rtl:-scale-x-100" />} {t("mcp.auth.otherComputer")}</span>
+      </TextButton>
+      <Fold id={id} open={open} keepMounted>
+        <p className="m-0 pt-2 leading-relaxed">{t("mcp.auth.otherComputerHint")}</p>
+        <PasteBack name={name} panel={panel} />
+      </Fold>
+    </div>
   );
 }
 
@@ -43,12 +64,8 @@ export function ServerSignIn({ server, panel }: { server: ListedServer; panel: T
             <p className="leading-relaxed text-ink">{t("mcp.auth.pasteBackHint")}</p>
             <PasteBack name={server.name} panel={panel} />
           </div>
-        : <details>
-            <summary className="cursor-pointer font-medium text-ink">{t("mcp.auth.otherComputer")}</summary>
-            <p className="mt-2 leading-relaxed">{t("mcp.auth.otherComputerHint")}</p>
-            <PasteBack name={server.name} panel={panel} />
-          </details>)}
-      {callbackError && <p role="alert" className="text-danger">{callbackError}</p>}
+        : <FromAnotherComputer name={server.name} panel={panel} />)}
+      <Problem at="inline">{callbackError}</Problem>
     </div>
   );
 }

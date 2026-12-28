@@ -2,7 +2,8 @@ import { useState } from "react";
 import { t } from "@/lib/i18n";
 import { useToolServerSaves } from "@/state/server-data/tool-servers";
 import { Spinner } from "@/components/atoms/Spinner";
-import { Switch } from "@/components/atoms/Switch";
+import { SwitchRow } from "@/components/molecules/ControlRows";
+import { HintOrError } from "@/components/molecules/Row";
 import { friendlyError } from "@/lib/plain-error";
 
 export function McpAppsSwitch({ server, disabled }: {
@@ -23,13 +24,7 @@ export function McpAppsSwitch({ server, disabled }: {
       .finally(() => setBusy(false));
   };
   return (
-    <div data-mcp-apps={server.name} className="mt-3 flex items-center gap-3 border-t border-transparent pt-3">
-      <div className="min-w-0 flex-1">
-        <div className="text-label font-medium text-ink">{t("mcp.apps.title")}</div>
-        <div role={error ? "alert" : undefined} className={error ? "mt-0.5 text-small text-danger" : "mt-0.5 text-small text-ink-secondary"}>{error ?? t("mcp.apps.desc")}</div>
-      </div>
-      {busy && <span className="flex text-ink-secondary"><Spinner /></span>}
-      <Switch checked={on} disabled={disabled} onCheckedChange={toggle} aria-label={t("mcp.apps.toggleAria", { name: server.name })} />
-    </div>
+    <SwitchRow data-mcp-apps={server.name} title={t("mcp.apps.title")} hint={error ? <HintOrError hint={t("mcp.apps.desc")} error={error} /> : t("mcp.apps.desc")}
+      extra={busy && <span className="flex text-ink-secondary"><Spinner /></span>} checked={on} disabled={disabled} onChange={toggle} label={t("mcp.apps.toggleAria", { name: server.name })} />
   );
 }

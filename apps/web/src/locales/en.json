@@ -4910,7 +4910,6 @@
   "connectApps.way.builtIn": "Built in",
   "connectApps.way.server": "{name}'s own server",
   "connectApps.otherWays": "Other ways to connect",
-  "connectApps.open": "Open {name}",
   "connectApps.connectAria": "Connect {name}",
   "connectApps.noResults": "No results match \"{query}\"",
   "connectApps.back": "Back",

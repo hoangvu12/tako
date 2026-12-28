@@ -4296,7 +4296,6 @@
   "connectApps.way.builtIn": "Integriert",
   "connectApps.way.server": "Eigener Server von {name}",
   "connectApps.otherWays": "Weitere Verbindungsmöglichkeiten",
-  "connectApps.open": "{name} öffnen",
   "connectApps.connectAria": "{name} verbinden",
   "connectApps.noResults": "Keine Ergebnisse für „{query}“",
   "connectApps.back": "Zurück",

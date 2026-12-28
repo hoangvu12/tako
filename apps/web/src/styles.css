@@ -592,7 +592,7 @@ body {
 }
 @property --fade-top { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @property --fade-bottom { syntax: "<length>"; inherits: false; initial-value: 0px; }
-:is(.scroll-fade-list, .settings-scroll, .settings-nav, .ca-scroll) {
+:is(.scroll-fade-list, .settings-scroll, .settings-nav) {
   mask-image:
     linear-gradient(to bottom, transparent, rgb(0 0 0 / 0.35) calc(var(--fade-top) * 0.4), rgb(0 0 0 / 0.8) calc(var(--fade-top) * 0.75), #000 var(--fade-top),
       #000 calc(100% - var(--fade-bottom)), rgb(0 0 0 / 0.8) calc(100% - var(--fade-bottom) * 0.75), rgb(0 0 0 / 0.35) calc(100% - var(--fade-bottom) * 0.4), transparent);
@@ -601,12 +601,12 @@ body {
 :is([data-scroll-fade="start"], [data-scroll-fade="both"]) > .scroll-fade-list { --fade-top: 16px; }
 :is([data-scroll-fade="end"], [data-scroll-fade="both"]) > .scroll-fade-list { --fade-bottom: 24px; }
 @media (prefers-reduced-motion: reduce) {
-  :is(.scroll-fade-list, .settings-scroll, .settings-nav, .ca-scroll) { transition: none; }
+  :is(.scroll-fade-list, .settings-scroll, .settings-nav) { transition: none; }
 }
 @keyframes scroll-fade-top { from { --fade-top: 0px; } to { --fade-top: 16px; } }
 @keyframes scroll-fade-bottom { from { --fade-bottom: 24px; } to { --fade-bottom: 0px; } }
 @supports (animation-timeline: scroll()) {
-  :is(.scroll-fade-list, .settings-scroll, .settings-nav, .ca-scroll) {
+  :is(.scroll-fade-list, .settings-scroll, .settings-nav) {
     transition: none;
     animation: scroll-fade-top linear both, scroll-fade-bottom linear both;
     animation-timeline: scroll(self), scroll(self);

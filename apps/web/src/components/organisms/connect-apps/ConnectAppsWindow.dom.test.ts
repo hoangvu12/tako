@@ -135,6 +135,7 @@ const button = (name: string, within: ParentNode = dialog()) => [...within.query
 const titles = () => [...dialog().querySelectorAll("section h3")].map((heading) => heading.textContent);
 const headings = () => [...dialog().querySelectorAll("h1, h2")].map((heading) => heading.textContent);
 const appRow = (id: string) => dialog().querySelector<HTMLElement>(`[data-app-row="${id}"]`)!;
+const openApp = (id: string) => appRow(id).querySelector<HTMLButtonElement>("button")!;
 const listedApps = () => [...dialog().querySelectorAll<HTMLElement>("[data-app-row]")].map((row) => row.dataset.appRow);
 const sideItem = (name: string) => [...dialog().querySelectorAll<HTMLButtonElement>("nav button")].find((item) => item.querySelector("span")?.textContent === name)!;
 const goTo = async (name: string) => { await act(async () => { sideItem(name).click(); }); };
@@ -262,8 +263,8 @@ describe("the Connect Apps window", () => {
     markConnectAppsReturn();
     await act(async () => { root.render(createElement(ConnectAppsWindow, { page: { kind: "home" }, nonce: 2, onClose, onTemplates: vi.fn() })); });
     expect(dialog().getAttribute("data-wipe-in")).toBe("pop");
-    const inside = dialog().querySelector(".ca-layout > :not(.ca-close) *")!;
-    const page = inside.closest(".ca-layout > *")!;
+    const inside = dialog().querySelector(".settings-layout > :not(.settings-close) *")!;
+    const page = inside.closest(".settings-layout > *")!;
     const end = (target: Element) => act(async () => { target.dispatchEvent(new AnimationEvent("animationend", { bubbles: true, animationName: "window-page-pop-in" })); });
     await end(inside);
     expect(dialog().getAttribute("data-wipe-in"), "an animation inside a page is not the slide").toBe("pop");
@@ -403,7 +404,7 @@ describe("the Connect Apps window", () => {
 
     await open({ kind: "home" });
     expect(button("Connect Outlook")).toBeUndefined();
-    expect(button("Open Outlook")).toBeDefined();
+    expect(openApp("outlook").textContent).toContain("Outlook");
   });
 
   it("filters the apps in place as you type, and opens the first one on Enter", async () => {
@@ -420,7 +421,7 @@ describe("the Connect Apps window", () => {
     await type(searchField(), "lin");
     searchField().focus();
     await key(searchField(), "ArrowDown");
-    expect(document.activeElement).toBe(button("Open Linear"));
+    expect(document.activeElement).toBe(openApp("linear"));
     await key(document.activeElement!, "ArrowUp");
     expect(document.activeElement).toBe(searchField());
     await key(searchField(), "ArrowUp");
@@ -481,7 +482,8 @@ describe("the Connect Apps window", () => {
     await press("Back");
     await type(searchField(), "broken");
     expect(appRow("mcp:broken").textContent, "a server that failed its test is still found, as off").toContain("Off");
-    await press("Open broken");
+    await act(async () => { openApp("mcp:broken").click(); });
+    await flush();
     expect(serversPage()).not.toBeNull();
   });
 
@@ -498,7 +500,8 @@ describe("the Connect Apps window", () => {
     fixture.api.mockImplementation((path: string, init?: RequestInit) => path === "/api/mcp/servers/stripe/sign-in" ? new Promise(() => {}) : serve(path, init));
     await open({ kind: "home" });
     await press("Sign in again to Stripe");
-    await press("Open Stripe");
+    await act(async () => { openApp("stripe").click(); });
+    await flush();
     const row = (name: string) => dialog().querySelector(`[data-remote-account='${name}']`)?.textContent;
     expect(row("stripe")).toContain("Waiting for Stripe");
     expect(row("stripe-2")).toContain("Sign-in ran out");
@@ -512,7 +515,7 @@ describe("the Connect Apps window", () => {
     expect(searchField().value).toBe("");
     expect(onClose).not.toHaveBeenCalled();
     await type(searchField(), "lin");
-    button("Open Linear")!.focus();
+    openApp("linear").focus();
     await key(document.activeElement!, "Escape");
     expect(searchField().value, "from a row too").toBe("");
     expect(document.activeElement).toBe(searchField());
@@ -718,7 +721,8 @@ describe("IMAP, which Tako's own Email took the place of", () => {
     connectedImap();
     await open({ kind: "home" });
     expect(appRow("imap").textContent).toContain("Shop mail");
-    await press("Open IMAP");
+    await act(async () => { openApp("imap").click(); });
+    await flush();
     expect(dialog().textContent).toContain("This connection keeps working until you disconnect it.");
     expect(dialog().textContent).not.toContain("Add another account");
     await press("Disconnect Shop mail from IMAP");

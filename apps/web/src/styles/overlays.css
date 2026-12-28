@@ -54,15 +54,15 @@
 @keyframes window-page-push-in { from { --wipe-x: calc(100% * var(--tako-inline-sign, 1)); } }
 @keyframes window-page-pop-in { from { opacity: 0; --wipe-x: calc(-30% * var(--tako-inline-sign, 1)); } }
 .templates-sheet[data-wipe-in="push"] > :not(.settings-close),
-.ca-dialog[data-wipe-in="pop"] > .ca-layout > :not(.ca-close) {
+.ca-dialog[data-wipe-in="pop"] > .settings-layout > :not(.settings-close) {
   translate: round(nearest, var(--wipe-x), 1px) 0;
   animation: window-page-push-in calc(200ms * var(--motion-scale, 1)) var(--tako-ease-out) backwards;
 }
-.ca-dialog[data-wipe-in="pop"] > .ca-layout > :not(.ca-close) { animation-name: window-page-pop-in; }
+.ca-dialog[data-wipe-in="pop"] > .settings-layout > :not(.settings-close) { animation-name: window-page-pop-in; }
 @media (prefers-reduced-motion: reduce) {
-  :is(.templates-sheet[data-wipe-in] > :not(.settings-close), .ca-dialog[data-wipe-in] > .ca-layout > :not(.ca-close)) { translate: none; animation: overlay-fade-in 160ms ease-out both; }
+  :is(.templates-sheet[data-wipe-in] > :not(.settings-close), .ca-dialog[data-wipe-in] > .settings-layout > :not(.settings-close)) { translate: none; animation: overlay-fade-in 160ms ease-out both; }
 }
-:root[data-reduced-motion="true"] :is(.templates-sheet[data-wipe-in] > :not(.settings-close), .ca-dialog[data-wipe-in] > .ca-layout > :not(.ca-close)) { translate: none; animation: overlay-fade-in 160ms ease-out both; }
+:root[data-reduced-motion="true"] :is(.templates-sheet[data-wipe-in] > :not(.settings-close), .ca-dialog[data-wipe-in] > .settings-layout > :not(.settings-close)) { translate: none; animation: overlay-fade-in 160ms ease-out both; }
 @media (min-width: 640px) {
   :is(.ca-dialog, .templates-sheet):not([data-presentation="sheet"]) {
     right: mod(100vw - min(900px, 100vw - 32px), 2px);
