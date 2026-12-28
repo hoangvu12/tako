@@ -136,7 +136,7 @@ export function createRemoteAutomations(deps: {
     async holderOf(kind: AutomationKind, id: string): Promise<string | { notAsked: WireDevice[] }> {
       if (isHere(kind, id)) return deps.selfId;
       const found = holder(kind, id);
-      if (found) return found;
+      if (found && kind !== "wait") return found;
       const asked = await Promise.all(onlineOrHolding().map(async (device) => ({ device, answer: await deps.reads.now<Lists>(device, LIST_OF[kind], learnFrom(device.id)) })));
       return holder(kind, id) ?? { notAsked: asked.filter(({ answer }) => !answer).map(({ device }) => device) };
     },

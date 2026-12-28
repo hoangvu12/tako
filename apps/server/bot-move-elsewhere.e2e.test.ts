@@ -95,6 +95,20 @@ it("lists a moving bot's reminder on every device between the old device letting
   expect(await everywhere()).toEqual(once);
 }, 180_000);
 
+it("cancels a bot's reminder from Home right after the bot moved between two other devices", async () => {
+  const { bot } = await ok(laptopC, "POST", "bots", { name: "Plover" });
+  writeFileSync(laptopC.planPath, JSON.stringify({ [bot.id]: { script: [{ key: "wait", match: ["Remind me"], steps: [{ tool: "wait_until", arguments: { label: "lunch", kind: "time", minutes: 600 } }], reply: "Done." }] } }));
+  await ok(laptopC, "POST", `bots/${bot.id}/messages`, { text: "Remind me about lunch." });
+  const onHome = async () => ((await ok(deskA, "GET", "waits")).waits as any[]).filter((wait) => wait.botId === bot.id);
+  await expect.poll(async () => (await onHome()).length, POLL).toBe(1);
+  const [{ id }] = await onHome();
+  await expect.poll(async () => ((await ok(laptopC, "GET", "bots?messages=0")).bots as any[]).find((one) => one.id === bot.id).busy, POLL).toBeFalsy();
+  await ok(deskA, "POST", `device-moves/${bot.id}`, { deviceId: desktopF.id });
+  await expect.poll(async () => (await ok(deskA, "GET", `device-moves/${bot.id}`)).move?.state, POLL).toBe("moved");
+  expect(await api(deskA, "POST", `waits/${id}/cancel`)).toEqual({ status: 200, body: { ok: true } });
+  expect(await Promise.all(linked.servers.map((server) => listed(server, "waits", bot.id)))).toEqual([[], [], []]);
+}, 180_000);
+
 it("keeps a moving bot in every list, its chat readable and open, however late either device tells Home", async () => {
   const { bot } = await ok(laptopC, "POST", "bots", { name: "Wren" });
   const ids = async (server: LinkedServer) => ((await ok(server, "GET", "bots?messages=0")).bots as any[]).map((one) => one.id);
