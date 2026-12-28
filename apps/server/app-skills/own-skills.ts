@@ -298,17 +298,43 @@ export function ownSkillChanges(botId: string, name: string): SkillChange[] | nu
 }
 
 export const skillTextSchema = z.object({ skillMd: z.string(), files: z.array(z.object({ path: z.string().refine(validRelative), content: z.string(), executable: z.boolean() })) });
-export const carriedSkillSchema = ownSkillSchema.extend({ text: skillTextSchema });
+const earlierSkillSchema = z.object({ skill: ownSkillSchema, at: z.number(), text: skillTextSchema });
+export const carriedSkillSchema = ownSkillSchema.extend({ text: skillTextSchema, earlier: z.array(earlierSkillSchema) });
 export type CarriedSkill = z.infer<typeof carriedSkillSchema>;
 
-export const carriedSkills = (botId: string): CarriedSkill[] => ownSkills(botId).flatMap((skill) => {
+function carriedText(skill: { name: string; revision: string }): z.infer<typeof skillTextSchema> | null {
   const text = readKeptText(skill);
-  return text ? [{ ...skill, text: { skillMd: text.skillMd, files: [...text.files] } }] : [];
-});
+  return text && { skillMd: text.skillMd, files: [...text.files] };
+}
+
+function versionsBeforeChanges(skill: OwnSkill, earlier: List["earlier"]): CarriedSkill["earlier"] {
+  const revisions = new Set(keptChanges(skill).flatMap((one) => (one.did === "wrote" ? [] : [one.before])));
+  const versions = new Map(earlier.filter((one) => one.skill.name === skill.name && revisions.has(one.skill.revision)).map((one) => [one.skill.revision, one]));
+  return [...versions.values()].flatMap((one) => {
+    const text = carriedText(one.skill);
+    return text ? [{ ...one, text }] : [];
+  });
+}
+
+export function carriedSkills(botId: string): CarriedSkill[] {
+  const { skills, earlier } = loadOrNone(botId);
+  return skills.flatMap((skill) => {
+    const text = carriedText(skill);
+    return text ? [{ ...skill, text, earlier: versionsBeforeChanges(skill, earlier) }] : [];
+  });
+}
 
 export function takeInSkills(botId: string, carried: readonly CarriedSkill[]): void {
   const taken = change(botId, (list) => {
-    for (const { text, ...skill } of carried) keepSkillFiles(place(list, { ...skill, changes: [] }).skill, text);
+    for (const { text, earlier, ...skill } of carried) {
+      const { skill: placed, added } = place(list, skill);
+      keepSkillFiles(placed, text);
+      for (const { text: earlierText, ...before } of earlier) {
+        const version = { ...before, skill: { ...before.skill, name: placed.name } };
+        keepSkillFiles(version.skill, earlierText);
+        if (added) list.earlier.push(version);
+      }
+    }
   });
   if (isRefused(taken)) throw new Error(taken.error);
 }

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { DATA_DIR } from "../config.ts";
 import { botsWithSkills, giveSkill, skillMd, switchedOn } from "../testing/app-skills.ts";
+import { dropFilesExcept } from "./files.ts";
 import { addOwnSkill, carriedSkills, editOwnSkillFile, forgetEarlierSkills, markSkillRead, ownSkill, ownSkillChanges, ownSkills, ownSkillText, putBackOwnSkill, removeOwnSkill, replaceOwnSkill, returnOwnSkillTo, rollBackOwnSkill, switchOwnSkill, takeInSkills, waitsFor } from "./own-skills.ts";
 
 const { skills, newBot } = botsWithSkills();
@@ -162,6 +163,26 @@ describe("the changes of a skill", () => {
 
   it("refuse a file the skill does not have", () => {
     expect(editOwnSkillFile(newBot({}, ["travel"]).id, "travel", "../else.md", "x", "person")).toMatchObject({ error: expect.stringContaining("no file") });
+  });
+
+  it("arrive with a bot, and an earlier text can be put back there", () => {
+    const from = newBot(), to = newBot({}, ["travel"]), other = skillMd("travel", "Another way.");
+    giveSkill(from, "travel", { skillMd: other, files: { "a.md": "one\n" } });
+    edited(from, "travel", "a.md", "two\n");
+    edited(from, "travel", "a.md", "three\n");
+    const carried = structuredClone(carriedSkills(from.id));
+    removeOwnSkill(from.id, "travel");
+    dropFilesExcept(ownSkills(to.id));
+
+    takeInSkills(to.id, carried);
+    expect(listed(to, "travel-2")).toMatchObject([
+      { did: "edited", canRollBack: true, files: [{ path: "a.md", before: "two\n", after: "three\n" }] },
+      { did: "edited", canRollBack: true, files: [{ path: "a.md", before: "one\n", after: "two\n" }] },
+    ]);
+    const first = listed(to, "travel-2").at(-1)!;
+    expect(rollBackOwnSkill(to.id, "travel-2", first.id, "person")).toMatchObject({ name: "travel-2" });
+    expect(contents(to, "travel-2")).toEqual({ "a.md": "one\n" });
+    expect(listed(to, "travel")).toEqual([]);
   });
 });
 

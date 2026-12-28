@@ -137,7 +137,10 @@ it("carries a bot with something in every field of its record, its chats and its
     compactIdle: false, setupRequest: { at: AT },
   };
   const digging = "---\nname: digging\ndescription: How to dig.\n---\n\n# Digging\n\nDig.\n";
-  await ok(laptopC, "POST", `bots/${bot.id}/skill-template`, { text: digging });
+  await ok(laptopC, "POST", `bots/${bot.id}/skill-template`, { text: digging.replace("Dig.", "Scratch.") });
+  await ok(laptopC, "PUT", `bots/${bot.id}/skills/digging/file`, { file: "SKILL.md", text: digging });
+  const { changes } = await ok(laptopC, "GET", `bots/${bot.id}/skills/digging/changes`);
+  expect(changes).toMatchObject([{ did: "edited", canRollBack: true, files: [{ path: "SKILL.md" }] }]);
   const record: EveryBotField = {
     name: "Kestrel", title: "Gardener", description: "Looks after the beds.", soul: "Always talk about tomatoes.", notifications: false, color: "teal", mascotExpression: "happy", mascotBody: null,
     look: "hat", takoBody: "tall", mascotFaceColor: "white", avatarUrl: `/api/attachments/${basename(avatar.path)}`, avatarCrop: "circle", avatarZoom: 1.5, avatarFocusX: 0.25, avatarFocusY: 0.75,
@@ -179,6 +182,7 @@ it("carries a bot with something in every field of its record, its chats and its
   expect(await botOn(laptopC, bot.id)).toBeUndefined();
   expect((await ok(desktopF, "GET", `bots/${bot.id}/skills`)).skills).toMatchObject([{ name: "digging", enabled: true }]);
   expect((await ok(desktopF, "GET", `bots/${bot.id}/skills/digging`)).text).toBe(digging);
+  expect((await ok(desktopF, "GET", `bots/${bot.id}/skills/digging/changes`)).changes).toEqual(changes);
 
   await moved(bot.id, desktopF, laptopC);
   await expect.poll(() => whole(laptopC, bot.id), { timeout: 5_000 }).toEqual(before);
