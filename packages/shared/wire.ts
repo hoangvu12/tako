@@ -386,6 +386,8 @@ export interface WireBot extends DefaultBotFields, SkillSwitches {
   recordBrowserSteps?: boolean;
   /** Something this bot wants to remember landed in Review learnings since the person last opened that tab, and something still waits there. */
   learningsUnseen?: true;
+  /** How many things wait in Review learnings for the person's yes. Absent when none do. */
+  learningsWaiting?: number;
   /** session_search may read other bots' one-on-one chats, read-only, on the person's own message. On unless false. */
   readsOtherChats?: boolean;
   /** Prompt-cache keep-warm for this bot's Claude threads. Off unless true. */

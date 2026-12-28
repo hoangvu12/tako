@@ -281,6 +281,7 @@ export interface Bot extends DefaultBotFields, Pick<WireBot, "approvals" | "masc
   voiceNotes?: boolean; xResearch?: boolean;
   memoryEnabled?: boolean;
   learningsUnseen?: true;
+  learningsWaiting?: number;
   pinned?: boolean;
   hidden?: boolean;
   section?: string;

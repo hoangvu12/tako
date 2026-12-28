@@ -53,6 +53,7 @@ export const BOT_FIELD_ANSWERS = answers(
   [person({ place: "bot-approvals" }, "how much a bot may do without asking is the person's to choose"), fields("approvals")],
   [no("the server writes it down as it works"), fields("activity busy createdAt defaultBot id lastProfileRequestId lastTeamSetupReceipt mainThreadId modelChosen movedTo resumeCursors rewound soulDrift soulHash threadId waitingForTeammates welcomed")],
   [no("the server sets it when a bot holds something back for review; opening Review learnings clears it"), fields("learningsUnseen")],
+  [no("the server counts what a bot holds back for review; Approve and Reject on Review learnings change it"), fields("learningsWaiting")],
   [no("the list the thread Actions change"), fields("tasks")],
   [no("the list the folder Actions change"), fields("projects")],
   [no("comes with an installed team or bot package"), fields("installedPackage playbooks")],

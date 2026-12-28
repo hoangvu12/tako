@@ -67,7 +67,7 @@ const OWN_SETTINGS: Record<keyof BotRecord, OwnSetting> = {
   look: "unset at first", takoBody: "unset at first", mascotExpression: "unset at first", mascotBody: "unset at first", mascotFaceColor: "unset at first",
   name: "there from the start", color: "there from the start", modelSelection: "there from the start", cloudBackend: "there from the start",
   createdAt: "there from the start",
-  learningsUnseen: "not a setting",
+  learningsUnseen: "not a setting", learningsWaiting: "not a setting",
   soul: "named by itself", engineSkills: "on unless turned off", skillsOff: "not a setting", playbooks: "named by itself", cwd: "named by itself",
   browserProfile: "named by itself",
   avatarCrop: "not a setting", avatarFocusX: "not a setting", avatarFocusY: "not a setting", avatarZoom: "not a setting", vpsAlias: "not a setting",

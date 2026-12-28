@@ -18,6 +18,10 @@ const memoryOf = (botId: string): Read<LibraryView> => ({
 
 export const useBotMemory = (botId: string, isWanted = true): Shown<LibraryView> => useRead(isWanted ? memoryOf(botId) : null);
 
+export function useBotMemoryAhead(botId: string, isWanted: boolean): void {
+  useBotMemory(botId, isWanted);
+}
+
 export interface MemorySaves {
   add(place: MemoryPlace, fact: string): Promise<void>;
   change(id: string, text: string): Promise<void>;

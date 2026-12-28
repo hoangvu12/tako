@@ -415,10 +415,12 @@ export function keepQuarantined(scopes: readonly Scope[], id: string): LibraryFa
   if (!fact) return null;
   inLibraryTransaction(() => {
     const known = db().prepare("SELECT live.id FROM library_facts live JOIN library_facts held ON held.file_id = live.file_id AND held.ident = live.ident WHERE held.id = ? AND live.state = 'live'").get(id) as { id: string } | undefined;
+    if (known) approveInPlaceOf(id, known.id);
+    else {
+      db().prepare("UPDATE library_facts SET state = 'live' WHERE id = ?").run(id);
+      markApproved(id);
+    }
     bump(fact.scope);
-    if (known) return approveInPlaceOf(id, known.id);
-    db().prepare("UPDATE library_facts SET state = 'live' WHERE id = ?").run(id);
-    markApproved(id);
   });
   return { ...fact, state: "live" };
 }

@@ -78,7 +78,7 @@ const sectionSaying = (heading: string) => [...document.querySelectorAll("sectio
 
 async function show(selectedId: string, scout: object = {}) {
   root = createRoot(document.body.appendChild(document.createElement("div")));
-  const start: AppState = { ...initialState, hydrated: true, connected: true, bots: [bot("scout", "Scout", scout), bot("ledger", "Ledger")], selectedId, rightSide: emptyRightSide };
+  const start: AppState = { ...initialState, hydrated: true, connected: true, bots: [bot("scout", "Scout", { learningsWaiting: 2, ...scout }), bot("ledger", "Ledger")], selectedId, rightSide: emptyRightSide };
   await act(async () => root.render(createElement(App, { start })));
   await settle();
 }
@@ -92,15 +92,14 @@ describe("the Review learnings row on a bot's first tab", () => {
     expect(text()).toContain("Scout picked these up from things it read, not from you. It doesn't use them until you approve them.");
   });
 
-  it("keeps its place from the start for a bot with something new, and opens with what it had", async () => {
+  it("is there with its number before the memories are in, and the page opens with what they brought", async () => {
     let release = () => {};
     const answers = globalThis.fetch, held = new Promise<void>((done) => { release = done; });
     vi.stubGlobal("fetch", async (...sent: Parameters<typeof fetch>) => { await held; return answers(...sent); });
-    await show("scout", { learningsUnseen: true });
-    expect(said(named("Review learnings"))).toBe("Review learnings");
+    await show("scout");
+    expect(said(named("Review learnings"))).toBe("Review learnings, 2 waiting");
     release();
     await settle();
-    expect(said(named("Review learnings"))).toBe("Review learnings, 2 waiting");
     await press("Review learnings");
     expect(sectionSaying("To review")).toContain("To review2");
     expect(asked, "the row and the page share one answer").toBe(1);
