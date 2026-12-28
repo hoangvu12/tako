@@ -2,9 +2,11 @@ import { t } from "@/lib/i18n";
 import { apiOf } from "@/lib/device-api";
 import type { DocumentMeta, DocumentWithContent } from "../../../../../packages/shared/documents";
 import { ApiError, snapshotArrays } from "../api";
+import type { Bot } from "../store";
 import { sendTo, useChanges, type Changes } from "./changes";
 import { makeDueOn, useKeptAnswers } from "./kept-answers";
 import { keyOf, type Due, type Kept, type Read } from "./read";
+import { useReadAhead } from "./read-ahead";
 import { useAskedDevice, useRead, type Shown } from "./use-read";
 
 const DUE: Due = { on: ["files"] };
@@ -25,8 +27,8 @@ const documentOf = (botId: string, id: string): Read<DocumentWithContent> => ({
 
 export const useBotDocuments = (botId: string): Shown<DocumentMeta[]> => useRead(listOf(botId));
 
-export function useBotDocumentsAhead(botId: string): void {
-  useRead(listOf(botId));
+export function useBotDocumentsAhead(bot: Pick<Bot, "id" | "device">): void {
+  useReadAhead(bot, listOf(bot.id));
 }
 
 export function useDocument(botId: string, id: string | null): Shown<DocumentWithContent> & { isGone: boolean } {

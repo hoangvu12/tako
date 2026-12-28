@@ -1,9 +1,11 @@
 import type { MemoryPlace } from "@/lib/memory-library";
 import type { LibraryView } from "../../../../../packages/shared/memory-library";
 import { snapshotArrays } from "../api";
+import type { Bot } from "../store";
 import { sendTo } from "./changes";
 import { makeDueOn, useKeptAnswers } from "./kept-answers";
 import type { Read } from "./read";
+import { useReadAhead } from "./read-ahead";
 import { useAskedDevice, useRead, type Shown } from "./use-read";
 
 const TYPED_BY_HAND = { own: "behavior", shared: "user_profile" } as const satisfies Record<MemoryPlace, string>;
@@ -18,8 +20,8 @@ const memoryOf = (botId: string): Read<LibraryView> => ({
 
 export const useBotMemory = (botId: string, isWanted = true): Shown<LibraryView> => useRead(isWanted ? memoryOf(botId) : null);
 
-export function useBotMemoryAhead(botId: string, isWanted: boolean): void {
-  useBotMemory(botId, isWanted);
+export function useBotMemoryAhead(bot: Pick<Bot, "id" | "device">, isWanted: boolean): void {
+  useReadAhead(bot, isWanted ? memoryOf(bot.id) : null);
 }
 
 export interface MemorySaves {

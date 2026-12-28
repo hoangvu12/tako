@@ -4,9 +4,11 @@ import type { Design, DesignSummary } from "../../../../../packages/shared/desig
 import { designAfter, type DesignFrame } from "../../../../../packages/shared/design/live";
 import { designPath, designsPath } from "../../../../../packages/shared/design/routes";
 import { ApiError, snapshotArrays } from "../api";
+import type { Bot } from "../store";
 import { sendTo } from "./changes";
 import { takeFrame, useKeptAnswers } from "./kept-answers";
 import type { Read } from "./read";
+import { useReadAhead } from "./read-ahead";
 import { useRead, type Shown } from "./use-read";
 
 const isDesignFrame = (frame: PageFrame): frame is DesignFrame => frame.kind === "design.changed" || frame.kind === "design.deleted";
@@ -31,8 +33,8 @@ const listOf = (botId: string): Read<DesignSummary[]> => ({
 
 export const useDesigns = (botId: string): Shown<DesignSummary[]> => useRead(listOf(botId));
 
-export function useDesignsAhead(botId: string): void {
-  useDesigns(botId);
+export function useDesignsAhead(bot: Pick<Bot, "id" | "device">): void {
+  useReadAhead(bot, listOf(bot.id));
 }
 
 interface KeptDesign { design: Design; isDeleted: boolean }

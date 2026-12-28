@@ -13,7 +13,7 @@ export function ReviewLearningsRow({ bot }: { bot: Bot }) {
 function WaitingRow({ bot }: { bot: Bot }) {
   const { dispatch } = useStore();
   const waiting = bot.learningsWaiting;
-  useBotMemoryAhead(bot.id, waiting !== undefined);
+  useBotMemoryAhead(bot, waiting !== undefined);
   if (!waiting) return null;
   return (
     <Card anchor="review-learnings">

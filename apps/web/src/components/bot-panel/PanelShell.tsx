@@ -50,8 +50,8 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
   computerRequest?: number;
   onClose: () => void;
 }) {
-  useBotDocumentsAhead(bot.id);
-  useDesignsAhead(bot.id);
+  useBotDocumentsAhead(bot);
+  useDesignsAhead(bot);
   const link = usePanelLink();
   const [left] = useState(() => {
     const at = phoneApp() ? undefined : panelLeftAt.get(bot.id);

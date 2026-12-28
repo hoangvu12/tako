@@ -5,6 +5,7 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 import type { Bot, BotSettingsSection } from "@/state/store";
 
 const fixture = vi.hoisted(() => ({ dispatch: vi.fn(), settingsOpen: false }));
@@ -126,6 +127,27 @@ afterEach(() => {
   host.remove();
   // A link without a page lands where its section does, so no test sees another's page.
   openBotSettings(vi.fn(), "overview");
+});
+
+describe("what the panel asks for before its tabs are opened", () => {
+  const LISTS = ["/api/bots/scout/documents", "/api/bots/scout/designs"];
+  const askedBy = async (shown: Bot) => {
+    forgetAnswers();
+    const paths: string[] = [];
+    vi.stubGlobal("fetch", async (path: RequestInfo | URL) => { paths.push(new URL(String(path), "http://app").pathname); return new Response("{}"); });
+    flushSync(() => root.render(createElement(BotPanel, { bot: shown, derived, linkedSection: null, onClose })));
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    vi.unstubAllGlobals();
+    return LISTS.filter((path) => paths.includes(path));
+  };
+
+  it("asks for the documents and designs of a bot on this server", async () => {
+    expect(await askedBy(bot)).toEqual(LISTS);
+  });
+
+  it("sends nothing to another computer", async () => {
+    expect(await askedBy({ ...bot, device: { id: "studio", name: "Studio" }, deviceOffline: false })).toEqual([]);
+  });
 });
 
 describe("named links into the bot panel", () => {

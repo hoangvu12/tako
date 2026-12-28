@@ -105,6 +105,13 @@ describe("the Review learnings row on a bot's first tab", () => {
     expect(asked, "the row and the page share one answer").toBe(1);
   });
 
+  it("asks a bot's other computer for the memories only when the page opens", async () => {
+    await show("scout", { device: { id: "studio", name: "Studio" }, deviceOffline: false });
+    expect(asked).toBe(0);
+    await press("Review learnings");
+    expect(asked).toBe(1);
+  });
+
   it("is not there for a bot with nothing waiting", async () => {
     await show("ledger");
     expect(text()).not.toContain("Review learnings");
