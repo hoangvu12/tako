@@ -1,4 +1,3 @@
-import { trailHeaders } from "@/lib/trail";
 import { cloudEngineOf } from "@/lib/remote-desktop";
 import { canWorkOnCloud } from "../../../../packages/shared/cloud-computer";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -6,7 +5,8 @@ import { useLiveDesktop } from "./live-desktop-module";
 import { lastScreen, rememberScreen, SteadyImage } from "./bot-panel/last-screen";
 import { phoneApp } from "@/lib/store-app";
 import { z } from "zod";
-import { api, ApiError, currentTaskBot, useStore, type Bot } from "@/state/store";
+import { ApiError, currentTaskBot, useStore, type Bot } from "@/state/store";
+import { pictureOfBotComputer, removeBotComputer, startsNow, useBotComputer, wakeBotComputer, type BotComputer } from "@/state/server-data/bot-computer";
 import { AsleepMascot, COMPUTER_FRAME_CLASS, COMPUTER_SCREEN_ASPECT, COMPUTER_WAKE_BUTTON_CLASS, ComputerWaking } from "./bot-panel/ComputerScreenMascot";
 import { takeQueuedComputerWake } from "./bot-panel/computer-wake-queue";
 import { startComputerWake, useComputerWake } from "./bot-panel/computer-wake";
@@ -17,7 +17,7 @@ import { listenLiveFrames } from "@/lib/live-events";
 import { isRemoteScreenshotContention } from "@/lib/remote-desktop";
 import { useDesktopCapabilities } from "./DesktopCapabilities";
 import { parseComputerHelp, type ComputerControlAction } from "@/lib/computer-control";
-import { useComputerTakeover } from "./computer-takeover";
+import { askForComputerControl, readComputerControl, useComputerTakeover } from "./computer-takeover";
 import { placeBlocked, placeFacts, placeViewFor, usePlaceSeat } from "@/lib/place-view";
 import { t } from "@/lib/i18n";
 import { LocalizedPanelError, panelErrorText } from "@/lib/computer-messages";
@@ -25,22 +25,6 @@ import { computerProblem, type ComputerFix } from "@/lib/computer-problem";
 import type { LocaleKey } from "@/locales";
 import { rowButtonCls } from "./ui/GrokDialog";
 import { friendlyError } from "@/lib/plain-error";
-
-interface VpsComputerStatus {
-  configured: boolean;
-  daemonUp?: boolean;
-  imageMatches: boolean;
-  managed: boolean;
-  container: "running" | "stopped" | "missing";
-  ready: boolean;
-  problem: string | null;
-  resourceKey?: string;
-  viewerKey?: string;
-  state?: "starting" | "ready" | "stopped";
-  sharedComputer?: { id: string; name: string; section?: string; scope?: "workspace" };
-  outdated?: boolean;
-  updating?: boolean;
-}
 
 type Phase =
   | "checking"
@@ -55,8 +39,29 @@ type Phase =
   | "off"
   | "error";
 
-const STARTING_POLLS = 33;
+const STARTS_WITHIN_MS = 31_000;
 const LIVE_RETRY_MS = [1500, 4000, 10_000, 30_000];
+
+interface Look { phase: Phase; error: Error | string | null }
+
+function lookOf(place: Place | "off" | undefined, computer: BotComputer | null, { whyUnread, isDrawn, tookTooLong }: { whyUnread: Error | null; isDrawn: boolean; tookTooLong: boolean }): Look {
+  if (place === "off" || place === "browser" || place === "local") return { phase: place, error: null };
+  if (!computer) return whyUnread ? { phase: "error", error: whyUnread } : { phase: "checking", error: null };
+  if (place === undefined) return { phase: "auto-unavailable", error: null };
+  if (!computer.configured) return { phase: "vps-unconfigured", error: null };
+  if (computer.ready) return { phase: "ready", error: null };
+  if (computer.updating) return { phase: "starting", error: null };
+  if (computer.outdated && computer.container !== "running") return { phase: "vps-stopped", error: null };
+  if (computer.managed && computer.container !== "missing" && !computer.imageMatches && !computer.outdated) return { phase: "vps-incompatible", error: computer.problem };
+  if (computer.state === "stopped") return { phase: "vps-stopped", error: null };
+  if (isDrawn && computer.container === "running") return { phase: "ready", error: null };
+  if (startsNow(computer) && !tookTooLong) return { phase: "starting", error: null };
+  const canWake = computer.daemonUp && computer.container !== "running";
+  return {
+    phase: computer.container === "stopped" ? "vps-stopped" : "vps-unconfigured",
+    error: canWake ? null : new LocalizedPanelError("computer.err.vpsProblem", computer.problem, "computer.err.vpsNoContainer"),
+  };
+}
 
 const computerControlSnapshotSchema = z.object({
   held: z.boolean().optional().default(false),
@@ -80,63 +85,38 @@ export function ComputerPanel({
   const livePlace = effectivePlace(livePin ? liveTask : null);
   const threadBot = currentTaskBot(profileBot);
   const connectionKey = `${profileBot.id}:${profileBot.threadId}:${livePlace}:vps:${threadBot.modelSelection.instanceId}:${profileBot.vpsAlias ?? ""}:${profileBot.section ?? ""}:${state.config?.vps?.sshAlias ?? ""}:${state.config?.vps?.mode ?? "shared"}:${state.config?.vps?.independentScreens ?? true}`;
-  const [autoSurface, setAutoSurface] = useState<{ key: string; surface: Place | "off" | undefined; revision: number; status?: VpsComputerStatus } | null>(null);
-  const autoSurfaceCurrent = autoSurface?.key === connectionKey;
-  const surfaceReady = livePlace !== "auto" || autoSurfaceCurrent;
   const bot = threadBot;
-  const place = livePlace === "auto" ? autoSurfaceCurrent ? autoSurface.surface : undefined : livePlace;
-  const threadPath = useCallback((suffix: string) =>
-    `/api/bots/${profileBot.id}/${suffix}?threadId=${encodeURIComponent(profileBot.threadId)}`,
-  [profileBot.id, profileBot.threadId]);
+  const selectedInstance = state.instances.find(
+    (instance) => instance.instanceId === bot.modelSelection.instanceId,
+  );
+  const enginesUnknown = state.instances.length === 0;
+  const cloudSupported = enginesUnknown || canWorkOnCloud(cloudEngineOf(selectedInstance));
+  const engineKnown = selectedInstance !== undefined || state.hydrated === true;
+  const [savedEdits, setSavedEdits] = useState(0);
+  const { computer: answered, isAsking, whyFailed, askAgain } = useBotComputer(livePlace === "auto" || (livePlace === "cloud" && cloudSupported && engineKnown)
+    ? { botId: profileBot.id, threadId: profileBot.threadId, savedEdits } : null, connectionKey);
+  const [woken, setWoken] = useState<{ insteadOf: BotComputer | null; computer: BotComputer } | null>(null);
+  const newestAnswer = useRef(answered);
+  newestAnswer.current = answered;
+  const vpsStatus = woken && woken.insteadOf === answered ? woken.computer : answered;
+  const place = livePlace === "auto" ? vpsStatus?.surface : livePlace;
   const { capabilities } = useDesktopCapabilities();
   const placeSeat = usePlaceSeat(capabilities.host.platform);
   const canManageCloud = placeSeat.role === "admin" && (livePlace === "cloud" || livePlace === "auto");
-  const [phase, setPhase] = useState<Phase>("checking");
-  const [persistedComputerSelection, setPersistedComputerSelection] = useState<{
-    botId: string;
-    section: string;
-  } | null>(null);
-  const [resolvedComputerSelection, setResolvedComputerSelection] = useState<{
-    botId: string;
-    threadId: string;
-    place: typeof place;
-  } | null>(null);
-  const computerSelectionPersisted = Boolean(
-    persistedComputerSelection
-      && persistedComputerSelection.botId === bot.id
-      && persistedComputerSelection.section === (bot.section?.trim() ?? ""),
-  );
-  const computerStatusCurrent = Boolean(
-    resolvedComputerSelection
-      && resolvedComputerSelection.botId === bot.id
-      && resolvedComputerSelection.threadId === bot.threadId
-      && resolvedComputerSelection.place === place,
-  );
-  const cloudPreviewReady = computerStatusCurrent && place === "cloud" && phase === "ready";
+  const computerStatusCurrent = place === "local" || (place === "cloud" && vpsStatus !== null);
   useEffect(() => {
     let alive = true;
-    setPersistedComputerSelection(null);
-    void flushBotPatches(bot.id).then((persistedBot) => {
-      if (!alive) return;
-      if (persistedBot && (persistedBot.section?.trim() ?? "") !== (bot.section?.trim() ?? "")) return;
-      setPersistedComputerSelection({
-        botId: bot.id,
-        section: bot.section?.trim() ?? "",
-      });
-    });
-    return () => {
-      alive = false;
-    };
-  }, [bot.id, bot.section, flushBotPatches]);
-  const [polledFrame, setPolledFrame] = useState<{ png: string; mime: string } | null>(null);
+    void flushBotPatches(bot.id).then((saved) => { if (alive && saved) setSavedEdits((times) => times + 1); });
+    return () => { alive = false; };
+  }, [bot.id, bot.section, bot.vpsAlias, flushBotPatches]);
+  const [polledFrame, setPolledFrame] = useState<{ of: string; png: string; mime: string } | null>(null);
   const [previewError, setPreviewError] = useState(false);
-  const [vpsStatus, setVpsStatus] = useState<VpsComputerStatus | null>(null);
   const viewerConnectionKey = `${bot.id}:${bot.threadId}:${place}:vps:${vpsStatus?.resourceKey ?? ""}:${vpsStatus?.viewerKey ?? ""}`;
   const [pending, setPending] = useState<"provision" | "replace" | null>(null);
   const [controlPending, setControlPending] = useState(false);
   const [wakeViewer, setWakeViewer] = useState<string | null>(null);
   const [error, setError] = useState<Error | string | null>(null);
-  const errorText = panelErrorText(error);
+  const [failedWake, setFailedWake] = useState<{ after: BotComputer | null; error: Error | string } | null>(null);
   const wakeKey = `${profileBot.id}:${profileBot.threadId}`;
   const [queuedWake, setQueuedWake] = useState<string | null>(() => takeQueuedComputerWake(profileBot.id) ? wakeKey : null);
   const refocusWake = useRef(false);
@@ -145,15 +125,27 @@ export function ComputerPanel({
     refocusWake.current = false;
     if (!document.activeElement || document.activeElement === document.body) node.focus({ preventScroll: true });
   }, []);
-  const [retry, setRetry] = useState(0);
   const [livePreviewFailed, setLivePreviewFailed] = useState<string | null>(null);
   const [decodedDesktop, setDecodedDesktop] = useState<{ key: string; ready: boolean } | null>(null);
   const [screenAspect, setScreenAspect] = useState(COMPUTER_SCREEN_ASPECT);
   const desktopDecoded = decodedDesktop?.key === viewerConnectionKey && decodedDesktop.ready;
-  const liveDesktopShown = useRef(desktopDecoded);
-  liveDesktopShown.current = desktopDecoded;
+  const starts = vpsStatus !== null && startsNow(vpsStatus) && !vpsStatus.updating;
+  const [tookTooLong, setTookTooLong] = useState(false);
+  useEffect(() => {
+    if (!starts) return setTookTooLong(false);
+    const timer = setTimeout(() => setTookTooLong(true), STARTS_WITHIN_MS);
+    return () => clearTimeout(timer);
+  }, [starts]);
+  const mayBeCloud = place === "cloud" || place === undefined;
+  const look: Look = mayBeCloud && pending === "provision" ? { phase: "starting", error: null }
+    : mayBeCloud && failedWake && failedWake.after === answered ? { phase: "error", error: failedWake.error }
+    : place === "cloud" && !cloudSupported ? { phase: "error", error: null }
+    : lookOf(place, vpsStatus, { whyUnread: whyFailed, isDrawn: desktopDecoded, tookTooLong });
+  const { phase } = look;
+  const errorText = panelErrorText(error ?? look.error ?? whyFailed);
+  const cloudPreviewReady = computerStatusCurrent && place === "cloud" && phase === "ready";
   const liveRetries = useRef(0);
-  useEffect(() => { if (desktopDecoded) liveRetries.current = 0; }, [desktopDecoded]);
+  useEffect(() => { if (desktopDecoded) { liveRetries.current = 0; setError(null); } }, [desktopDecoded]);
   useEffect(() => {
     if (livePreviewFailed === null || livePreviewFailed !== viewerConnectionKey) return;
     const wait = LIVE_RETRY_MS[Math.min(liveRetries.current, LIVE_RETRY_MS.length - 1)];
@@ -161,173 +153,14 @@ export function ComputerPanel({
     const timer = setTimeout(() => setLivePreviewFailed(null), wait);
     return () => clearTimeout(timer);
   }, [livePreviewFailed, viewerConnectionKey]);
-  const lastStatusTarget = useRef<string | null>(null);
-  const vpsReadinessAttempts = useRef(0);
   const computerAction = useRef<AbortController | null>(null);
-  useEffect(() => () => computerAction.current?.abort(), [connectionKey, profileBot.vpsAlias, profileBot.section]);
-  useEffect(() => {
-    if (livePlace !== "auto" || !computerSelectionPersisted) return;
-    const controller = new AbortController();
-    void api(threadPath("computer"), { signal: controller.signal }).then((status) => {
-      if (controller.signal.aborted) return;
-      const surface = status.surface;
-      setAutoSurface({ key: connectionKey, revision: retry, surface:
-        surface === "cloud" || surface === "local" || surface === "browser" || surface === "off"
-          ? surface : undefined, ...(surface === "cloud" && typeof status.ready === "boolean" ? { status } : {}) });
-    }).catch((cause) => {
-      if (controller.signal.aborted) return;
-      setError(cause instanceof Error ? cause : String(cause));
-      setPhase("error");
-    });
-    return () => controller.abort();
-  }, [connectionKey, livePlace, computerSelectionPersisted, threadPath, retry]);
-  const selectedInstance = state.instances.find(
-    (instance) => instance.instanceId === bot.modelSelection.instanceId,
-  );
+  useEffect(() => () => computerAction.current?.abort(), [connectionKey]);
+  useEffect(() => { setError(null); setFailedWake(null); }, [connectionKey]);
   const requestedSignIn = state.signInFocus?.botId === bot.id ? state.signInFocus : undefined;
   useEffect(() => {
     if (!requestedSignIn || requestedSignIn.consumed || requestedSignIn.place === "browser") return;
     dispatch({ type: "signInFocusConsumed", requestId: requestedSignIn.requestId });
   }, [dispatch, requestedSignIn]);
-
-  const enginesUnknown = state.instances.length === 0;
-  const cloudSupported = enginesUnknown || canWorkOnCloud(cloudEngineOf(selectedInstance));
-  useEffect(() => {
-    let alive = true;
-    if (lastStatusTarget.current !== connectionKey) {
-      lastStatusTarget.current = connectionKey;
-      vpsReadinessAttempts.current = 0;
-      setResolvedComputerSelection(null);
-      setPhase("checking");
-      setPolledFrame(null);
-      setPreviewError(false);
-      setVpsStatus(null);
-      setError(null);
-    }
-    if (!computerSelectionPersisted || !surfaceReady) return;
-    if (livePlace === "auto" && autoSurfaceCurrent && autoSurface.revision !== retry) return;
-    if (place === undefined) {
-      setPhase("auto-unavailable");
-      return;
-    }
-
-    if (place === "off") {
-      setPhase("off");
-      return;
-    }
-    if (place === "browser") {
-      setPhase("browser");
-      return;
-    }
-    if (place === "local") {
-      setPhase("local");
-      setResolvedComputerSelection({ botId: bot.id, threadId: bot.threadId, place });
-      return;
-    }
-    if (!selectedInstance && !state.hydrated) { setPhase("checking"); return; }
-    if (place === "cloud" && !cloudSupported) {
-      setPhase("error");
-      return;
-    }
-    let readinessTimer: number | undefined;
-    const status = livePlace === "auto" && autoSurfaceCurrent && autoSurface.status
-      ? Promise.resolve(autoSurface.status) : api(threadPath("computer"));
-    status.then((rawStatus) => {
-        if (!alive) return;
-        const status: VpsComputerStatus = rawStatus;
-        setVpsStatus(status);
-        setResolvedComputerSelection({
-          botId: bot.id,
-          threadId: bot.threadId,
-          place,
-        });
-        if (!status.configured) {
-          setError(null);
-          setPhase("vps-unconfigured");
-          return;
-        }
-        if (status.ready) {
-          vpsReadinessAttempts.current = 0;
-          setError(null);
-          setPhase("ready");
-          return;
-        }
-        if (status.updating) {
-          setError(null);
-          setPhase("starting");
-          readinessTimer = window.setTimeout(() => setRetry(value => value + 1), 3000);
-          return;
-        }
-        if (status.outdated && status.container !== "running") {
-          setError(null);
-          setPhase("vps-stopped");
-          return;
-        }
-        if (status.managed && status.container !== "missing" && !status.imageMatches && !status.outdated) {
-          setError(status.problem);
-          setPhase("vps-incompatible");
-          return;
-        }
-        if (computerAction.current) return;
-        if (status.state === "stopped") {
-          vpsReadinessAttempts.current = 0;
-          setError(null);
-          setPhase("vps-stopped");
-          return;
-        }
-        if (liveDesktopShown.current && status.container === "running") return;
-        if ((status.state === "starting" || (status.container === "running" && status.managed && (status.imageMatches || status.outdated))) && vpsReadinessAttempts.current < STARTING_POLLS) {
-          vpsReadinessAttempts.current++;
-          setError(null);
-          setPhase("starting");
-          readinessTimer = window.setTimeout(() => setRetry(value => value + 1), vpsReadinessAttempts.current <= 20 ? 250 : 2000);
-          return;
-        }
-        const wakeable = status.daemonUp && (status.container === "missing" || status.container === "stopped");
-        setError(wakeable ? null : new LocalizedPanelError("computer.err.vpsProblem", status.problem, "computer.err.vpsNoContainer"));
-        setPhase(status.container === "stopped" ? "vps-stopped" : "vps-unconfigured");
-      })
-      .catch((e) => {
-        if (!alive) return;
-        setError(e.message);
-        setPhase("error");
-      });
-    return () => {
-      alive = false;
-      if (readinessTimer !== undefined) window.clearTimeout(readinessTimer);
-    };
-  }, [
-    bot.id,
-    bot.threadId,
-    place,
-    bot.section,
-    bot.vpsAlias,
-    retry,
-    selectedInstance?.driverKind,
-    state.hydrated,
-    cloudSupported,
-    state.config?.vps?.sshAlias,
-    computerSelectionPersisted,
-    surfaceReady,
-    livePlace,
-    threadPath,
-    connectionKey,
-    autoSurfaceCurrent,
-    autoSurface,
-  ]);
-
-  useEffect(() => listenLiveFrames({
-    onFrame: (frame) => {
-      if (frame.kind === "computer-state" && frame.botId === profileBot.id) {
-        setRetry(value => value + 1);
-        if (vpsStatus?.resourceKey && frame.resourceKey !== vpsStatus.resourceKey) return;
-        if (frame.state === "starting") setPhase("starting");
-        if (frame.state === "stopped") { setPhase("vps-stopped"); setDecodedDesktop(null); }
-        if (frame.state === "failed") { setPhase("error"); setError(frame.problem ?? null); }
-      }
-    },
-    onMissedFrames: () => setRetry(value => value + 1),
-  }), [profileBot.id, vpsStatus?.resourceKey]);
 
   const control = state.computerControl[bot.id] ?? { held: false, helpReason: null };
   const showControl = useCallback((raw: unknown) => {
@@ -336,11 +169,7 @@ export function ComputerPanel({
     return snap;
   }, [bot.id, dispatch]);
   const requestControl = useCallback(async (action: ComputerControlAction, controlLeaseId?: string, cid?: string) => {
-    return showControl(await api(`/api/bots/${bot.id}/computer/control`, {
-      method: "POST",
-      headers: { "content-type": "application/json", ...trailHeaders(cid) },
-      body: JSON.stringify({ action, ...(controlLeaseId ? { controlLeaseId } : {}) }),
-    }));
+    return showControl(await askForComputerControl(bot.id, action, controlLeaseId, cid));
   }, [bot.id, showControl]);
   const wakingHere = wakeViewer === viewerConnectionKey && pending === "provision" && place === "cloud" && !vpsStatus?.sharedComputer;
   const liveTarget = !computerStatusCurrent ? null
@@ -365,11 +194,11 @@ export function ComputerPanel({
       onFrame: (frame) => {
         if (frame.kind !== "screen" || frame.botId !== bot.id || frame.threadId !== bot.threadId) return;
         lastLiveAt.current = Date.now();
-        setPolledFrame({ png: frame.png, mime: frame.mime ?? "image/png" });
+        setPolledFrame({ of: connectionKey, png: frame.png, mime: frame.mime ?? "image/png" });
         setPreviewError(false);
       },
     });
-  }, [cloudPreviewReady, bot.id, bot.threadId]);
+  }, [cloudPreviewReady, bot.id, bot.threadId, connectionKey]);
 
   useEffect(() => {
     if (!cloudPreviewReady || liveHere || livePreview || !pageVisible || pending || controlPending) return;
@@ -387,13 +216,10 @@ export function ComputerPanel({
       retryDelay = null;
       const startedAt = Date.now();
       try {
-        const { png, format } = await api(threadPath("computer/screenshot"), {
-          method: "POST",
-          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(90_000)]),
-        });
+        const { png, format } = await pictureOfBotComputer(bot.id, bot.threadId, controller.signal);
         if (!controller.signal.aborted && lastLiveAt.current <= startedAt) {
           if (typeof png !== "string" || !png.trim()) throw new LocalizedPanelError("computer.err.emptyFrame");
-          setPolledFrame({ png, mime: format === "jpeg" ? "image/jpeg" : "image/png" });
+          setPolledFrame({ of: connectionKey, png, mime: format === "jpeg" ? "image/jpeg" : "image/png" });
           setPreviewError(false);
           contentionSince = null;
         }
@@ -419,10 +245,10 @@ export function ComputerPanel({
       controller.abort();
       clearInterval(timer);
     };
-  }, [cloudPreviewReady, threadPath, liveHere, livePreview, pageVisible, pending, controlPending]);
+  }, [cloudPreviewReady, bot.id, bot.threadId, connectionKey, liveHere, livePreview, pageVisible, pending, controlPending]);
 
   const frameSrc = computerStatusCurrent && (cloudPreviewReady || (place === "cloud" && phase === "starting"))
-    ? polledFrame && `data:${polledFrame.mime};base64,${polledFrame.png}`
+    ? polledFrame?.of === connectionKey && `data:${polledFrame.mime};base64,${polledFrame.png}` || null
     : null;
   const phone = phoneApp();
   useEffect(() => { if (phone) rememberScreen(bot.id, bot.threadId, frameSrc); }, [phone, bot.id, bot.threadId, frameSrc]);
@@ -430,7 +256,7 @@ export function ComputerPanel({
 
   useEffect(() => {
     let alive = true;
-    api(`/api/bots/${bot.id}/computer/control`)
+    readComputerControl(bot.id)
       .then((raw) => { if (alive) showControl(raw); })
       .catch(() => {});
     return () => {
@@ -458,7 +284,7 @@ export function ComputerPanel({
   const desktopUnreachable = () => {
     setDecodedDesktop(null);
     setLivePreviewFailed(viewerConnectionKey);
-    setRetry(value => value + 1);
+    void askAgain();
     if (takeover.here) {
       takeover.leave();
       setError(new LocalizedPanelError("computer.err.openDesktop"));
@@ -472,32 +298,25 @@ export function ComputerPanel({
 
   const wakeCloudComputer = () => {
     if (computerAction.current) return;
-    void follow(startComputerWake(wakeKey, viewerConnectionKey, () => api(threadPath("computer/provision"), { method: "POST" })), new AbortController(), viewerConnectionKey);
+    void follow(startComputerWake(wakeKey, viewerConnectionKey, () => wakeBotComputer(bot.id, bot.threadId)), new AbortController(), viewerConnectionKey);
   };
 
-  const follow = (request: Promise<VpsComputerStatus>, controller: AbortController, viewer: string) => {
+  const follow = (request: Promise<BotComputer>, controller: AbortController, viewer: string) => {
     computerAction.current = controller;
-    setPhase("starting");
     setWakeViewer(viewer);
+    setFailedWake(null);
     setLivePreviewFailed(null);
     setPending("provision");
     setError(null);
     return request
       .then((result) => {
         if (controller.signal.aborted) return;
-        setVpsStatus(result);
-        if (result.ready) {
-          if (place === "cloud") {
-            setResolvedComputerSelection({ botId: bot.id, threadId: bot.threadId, place });
-          }
-          setPhase("ready");
-        } else {
-          setError(result.problem ?? new LocalizedPanelError("computer.err.vpsNotReady"));
-          setPhase("error");
-        }
+        setWoken({ insteadOf: newestAnswer.current, computer: result });
+        if (result.ready) return;
+        setFailedWake({ after: newestAnswer.current, error: result.problem ?? new LocalizedPanelError("computer.err.vpsNotReady") });
       })
       .catch((e) => {
-        if (!controller.signal.aborted) { setError(e.message); setPhase("error"); }
+        if (!controller.signal.aborted) setFailedWake({ after: newestAnswer.current, error: e.message });
       })
       .finally(() => {
         if (computerAction.current === controller) { computerAction.current = null; setPending(null); }
@@ -511,9 +330,9 @@ export function ComputerPanel({
     setPending("replace");
     setError(null);
     try {
-      await api(threadPath("computer/remove"), { method: "POST", signal: controller.signal });
+      await removeBotComputer(bot.id, bot.threadId);
     } catch (e) {
-      if (!controller.signal.aborted) { setError(friendlyError(e)); setPhase("error"); }
+      if (!controller.signal.aborted) setFailedWake({ after: newestAnswer.current, error: friendlyError(e) });
       return;
     } finally {
       if (computerAction.current === controller) { computerAction.current = null; setPending(null); }
@@ -542,14 +361,14 @@ export function ComputerPanel({
   useEffect(() => {
     if (!wakeOnWay || wakeOnWay.settled) return;
     if (computerAction.current && !computerAction.current.signal.aborted) return;
-    void follow(wakeOnWay.promise as Promise<VpsComputerStatus>, new AbortController(), wakeOnWay.viewer);
+    void follow(wakeOnWay.promise as Promise<BotComputer>, new AbortController(), wakeOnWay.viewer);
   }, [wakeOnWay, pending]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const wakeCloud = canManageCloud && vpsStatus?.configured && (phase === "vps-stopped" || phase === "vps-unconfigured" || phase === "error");
   useEffect(() => {
     if (queuedWake === null) return;
     if (queuedWake !== wakeKey) return setQueuedWake(null);
-    if (phase === "checking" || pending !== null) return;
+    if (phase === "checking" || isAsking || pending !== null) return;
     setQueuedWake(null);
     if (wakeCloud) wakeCloudComputer();
   });
@@ -571,6 +390,7 @@ export function ComputerPanel({
         />
   ) : null;
 
+  const lookAgain = () => { setError(null); setFailedWake(null); void askAgain(); };
   const wakeQueued = queuedWake === wakeKey;
   const checking = phase === "checking" && pending === null;
   const waking = pending === "provision" || pending === "replace" || phase === "starting" || wakeQueued;
@@ -581,7 +401,7 @@ export function ComputerPanel({
     if (kind === "replace") void replaceComputer();
     else if (kind === "settings") openConnectionSettings();
     else if (wakeCloud) wakeCloudComputer();
-    else { setError(null); setRetry(value => value + 1); }
+    else lookAgain();
   };
   const noComputer = phase === "browser" || phase === "local" || phase === "auto-unavailable" || phase === "off";
   if (noComputer && !remoteFrame) {
@@ -593,7 +413,7 @@ export function ComputerPanel({
     else if (wakeCloud) wakeCloudComputer();
     else if (phase === "vps-incompatible" && problem) fix(problem.fix);
     else if (phase === "vps-unconfigured") openConnectionSettings();
-    else setRetry(value => value + 1);
+    else lookAgain();
   };
   const frameActionLabel = waking ? t("computer.wakingUp") : checking || wakeCloud ? t("botPanel.screen.wake")
     : needsAdmin ? t("place.askAdmin")

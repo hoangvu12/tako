@@ -61,6 +61,8 @@ vi.mock("@/state/store", async (importOriginal) => ({
 }));
 
 const { ComputerPanel } = await import("./ComputerPanel");
+const { forgetAnswers } = await import("@/state/server-data/kept-answers");
+const { publishLiveFrame } = await import("@/lib/live-events");
 const { forgetComputerWakes } = await import("./bot-panel/computer-wake");
 const { BotEditorStore, initialState } = await import("@/state/store");
 
@@ -111,6 +113,7 @@ afterEach(() => {
   fixture.daemonUp = false;
   fixture.screenshotGate = null;
   fixture.unreachable = false;
+  forgetAnswers();
   forgetComputerWakes();
   vi.useRealTimers();
 });
@@ -375,6 +378,73 @@ describe("VPS computer preparation", () => {
     await expect.poll(() => document.querySelector("[data-inline-computer]")?.getAttribute("data-stage")).toBe("screen");
   });
 
+  const close = () => { root!.unmount(); root = null; document.body.innerHTML = ""; };
+  const openAtOnce = (bot: Bot) => {
+    root = createRoot(document.body.appendChild(document.createElement("div")));
+    flushSync(() => root!.render(createElement(BotEditorStore, { value: value(), children: createElement(ComputerPanel, { bot }) })));
+  };
+  const stage = () => document.querySelector("[data-inline-computer]")?.getAttribute("data-stage");
+
+  it("opened again, shows an awake computer as awake from its first moment and asks nothing", async () => {
+    fixture.container = "running";
+    await open(makeBot({ tasks: PINNED_TO_CLOUD }));
+    await expect.poll(() => document.querySelector("[data-live-screen]")).not.toBeNull();
+    close();
+    openAtOnce(makeBot({ tasks: PINNED_TO_CLOUD }));
+    expect(document.querySelector("[data-live-screen]")).not.toBeNull();
+    expect(document.querySelector("[data-asleep-mascot]")).toBeNull();
+    await settle();
+    expect(fixture.looks).toBe(1);
+  });
+
+  it("asks again when the computer fell asleep while its view was closed", async () => {
+    fixture.container = "running";
+    await open(makeBot({ tasks: PINNED_TO_CLOUD }));
+    close();
+    fixture.container = "stopped";
+    publishLiveFrame({ kind: "computer-state", botId: "scout", resourceKey: "computer:vps:main:scout", state: "stopped" });
+    openAtOnce(makeBot({ tasks: PINNED_TO_CLOUD }));
+    await expect.poll(stage).toBe("asleep");
+    expect(fixture.looks).toBe(2);
+  });
+
+  it("never shows the computer of another section after the bot moved, then shows its own, also when both answers are the same", async () => {
+    fixture.container = "running";
+    await open(makeBot({ tasks: PINNED_TO_CLOUD, section: "Home" }));
+    await expect.poll(() => document.querySelector("[data-live-screen]")).not.toBeNull();
+    flushSync(() => root!.render(createElement(BotEditorStore, { value: value(), children: createElement(ComputerPanel, { bot: makeBot({ tasks: PINNED_TO_CLOUD, section: "Work" }) }) })));
+    expect(document.querySelector("[data-live-screen]")).toBeNull();
+    await expect.poll(() => document.querySelector("[data-live-screen]")).not.toBeNull();
+    expect(fixture.looks).toBe(2);
+  });
+
+  it("drops the words of a failed wake once the computer is awake", async () => {
+    fixture.container = "stopped";
+    let fail!: () => void;
+    fixture.provisionGate = new Promise((_, reject) => { fail = () => reject(new Error("The computer did not start.")); });
+    let report: { detail: string | null } | null = null;
+    await open(makeBot({ tasks: PINNED_TO_CLOUD }), (next) => { report = next; });
+    flushSync(() => document.querySelector<HTMLButtonElement>("[data-panel-screen] button")!.click());
+    fail();
+    await settle();
+    expect(report!.detail).toBe("The computer did not start.");
+    fixture.container = "running";
+    publishLiveFrame({ kind: "computer-state", botId: "scout", resourceKey: "computer:vps:main:scout", state: "ready" });
+    await expect.poll(() => report!.detail).toBeNull();
+  });
+
+  it("asks again once an edit of the bot is saved, since the computer depends on it", async () => {
+    let saved!: () => void;
+    const saving = new Promise<Bot>((resolve) => { saved = () => resolve(makeBot()); });
+    root = createRoot(document.body.appendChild(document.createElement("div")));
+    fixture.container = "running";
+    flushSync(() => root!.render(createElement(BotEditorStore, { value: { ...value(), flushBotPatches: () => saving }, children: createElement(ComputerPanel, { bot: makeBot({ tasks: PINNED_TO_CLOUD }) }) })));
+    await expect.poll(() => document.querySelector("[data-live-screen]")).not.toBeNull();
+    fixture.container = "stopped";
+    saved();
+    await expect.poll(stage).toBe("asleep");
+  });
+
   it("on the phone, a computer view that comes back starts on its last picture while the next one is on its way", async () => {
     document.documentElement.dataset.mobileApp = "ios";
     try {
@@ -393,5 +463,17 @@ describe("VPS computer preparation", () => {
     } finally {
       delete document.documentElement.dataset.mobileApp;
     }
+  });
+
+  it("a wake asked for on opening still wakes a computer that fell asleep while its view was closed", async () => {
+    const { queueComputerWake } = await import("./bot-panel/computer-wake-queue");
+    fixture.container = "running";
+    await open(makeBot({ tasks: PINNED_TO_CLOUD }));
+    close();
+    fixture.container = "stopped";
+    publishLiveFrame({ kind: "computer-state", botId: "scout", resourceKey: "computer:vps:main:scout", state: "stopped" });
+    queueComputerWake("scout");
+    openAtOnce(makeBot({ tasks: PINNED_TO_CLOUD }));
+    await expect.poll(() => fixture.posts).toContain("/api/bots/scout/computer/provision");
   });
 });

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { productName } from "@/lib/brand";
-import { lastScreen, newTrailId, trail, trailError } from "@/lib/trail";
+import type { ComputerControlAction } from "@/lib/computer-control";
+import { lastScreen, newTrailId, trail, trailError, trailHeaders } from "@/lib/trail";
+import { api } from "@/state/store";
 import { COMPUTER_CONTROL_HEARTBEAT_MS } from "../../../../packages/shared/wire";
 
 export interface TakeoverSnapshot {
@@ -22,6 +24,15 @@ function post(path: string, body: unknown, cid?: string): void {
   void fetch(path, { method: "POST", headers: { "content-type": "application/json", ...(cid ? { "x-tako-trail": cid } : {}) }, body: JSON.stringify(body), keepalive: true })
     .catch(() => {});
 }
+
+export const readComputerControl = (botId: string): Promise<unknown> => api(`/api/bots/${botId}/computer/control`);
+
+export const askForComputerControl = (botId: string, action: ComputerControlAction, controlLeaseId?: string, cid?: string): Promise<unknown> =>
+  api(`/api/bots/${botId}/computer/control`, {
+    method: "POST",
+    headers: { "content-type": "application/json", ...trailHeaders(cid) },
+    body: JSON.stringify({ action, ...(controlLeaseId ? { controlLeaseId } : {}) }),
+  });
 
 /**
  * Taking control where the person watches: the panel's own picture becomes the live, drivable desktop at once, and the

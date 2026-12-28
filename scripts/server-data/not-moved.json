@@ -2,7 +2,6 @@
   "reads": [
     "apps/web/src/components/AttachmentStorageSettings.tsx",
     "apps/web/src/components/BringBots.tsx",
-    "apps/web/src/components/ComputerPanel.tsx",
     "apps/web/src/components/ConnectorCard.tsx",
     "apps/web/src/components/OnBotDevice.tsx",
     "apps/web/src/components/SidebarProfileMenu.tsx",

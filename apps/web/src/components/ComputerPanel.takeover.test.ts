@@ -68,6 +68,7 @@ vi.mock("@/state/store", async (importOriginal) => ({
 }));
 
 const { ComputerPanel } = await import("./ComputerPanel");
+const { forgetAnswers } = await import("@/state/server-data/kept-answers");
 const { BotEditorStore, initialState } = await import("@/state/store");
 
 let root: Root | null = null;
@@ -118,6 +119,7 @@ const heldElsewhere = (held: boolean) => {
 const releases = () => fixture.beacons.filter((beacon) => beacon.url === "/api/bots/scout/computer/control" && beacon.body.action === "release");
 
 beforeEach(() => {
+  forgetAnswers();
   fixture.held = false;
   fixture.owned = true;
   fixture.controls = [];
