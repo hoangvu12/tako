@@ -112,6 +112,7 @@ async function serve(path: string, init?: RequestInit): Promise<unknown> {
     else home.choices = { ...home.choices, defaults: picked };
     return home.choices;
   }
+  if (path === "/api/email") return { state: "signed-out", accounts: [] };
   if (path === "/api/app-tokens") return { accounts: [], native: { github: false, notion: false, linear: false, googledrive: false, dropbox: false } };
   if (path === "/api/connectors/directory") return { apps: [STRIPE_SERVER] };
   if (path === "/api/mcp/servers") return fixture.mcpServers ? { servers: fixture.mcpServers, own: [] } : new Promise(() => {});
@@ -874,10 +875,14 @@ describe("connected apps whose answer takes long", () => {
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => { vi.useRealTimers(); });
 
-  it.each(["/api/connectors/accounts", "/api/connectors/apps", "/api/connectors/directory", "/api/mcp/servers", "/api/logins", "/api/app-tokens", "/api/email"])("says nothing about what is connected until %s has answered, and then lists it", async (held) => {
+  it.each([
+    ["/api/connectors/accounts", LONG_MS], ["/api/connectors/apps", LONG_MS], ["/api/connectors/directory", LONG_MS],
+    ["/api/mcp/servers", 4_000], ["/api/logins", 4_000], ["/api/app-tokens", 4_000], ["/api/email", 4_000],
+  ])("says nothing about what is connected while %s is on its way for %i ms, and then lists it", async (held, ms) => {
     const release = hold(held);
     await open({ kind: "home" });
-    await wait(LONG_MS);
+    expect(searchField().placeholder).toBe("Search apps");
+    await wait(ms);
     expect(dialog().textContent).not.toContain(NOTHING_YET);
     expect(sideItem("Your apps").textContent).toBe("Your apps");
     expect(sideItem("All apps").textContent).toBe("All apps");
@@ -886,6 +891,85 @@ describe("connected apps whose answer takes long", () => {
     await flush();
     expect(sideItem("Your apps").textContent).toBe("Your apps1");
     expect(listedApps()[0]).toBe("slack");
+    expect(searchField().placeholder).toMatch(/^Search \d+ apps$/);
+  });
+
+  const SIDE_CHECKS = [["/api/email", "Email"], ["/api/logins", "1Password"], ["/api/app-tokens", "apps with your own token"], ["/api/mcp/servers", "MCP servers"]] as const;
+  const refuse = (...failing: string[]) => fixture.api.mockImplementation(async (path: string, init?: RequestInit) => {
+    if (failing.includes(path)) throw new ApiError("no", 500, {});
+    return serve(path, init);
+  });
+
+  it.each(SIDE_CHECKS)("names what could not be checked when %s fails and nothing else is connected, until Try again answers", async (failing, name) => {
+    fixture.accounts = [];
+    refuse(failing);
+    await open({ kind: "home" });
+    expect(dialog().textContent).toContain(`Couldn't check ${name}`);
+    expect(dialog().textContent).not.toContain(NOTHING_YET);
+    expect(sideItem("Your apps").textContent).toBe("Your apps");
+    const release = hold(failing);
+    await press("Try again");
+    expect(button("Checking…")!.disabled).toBe(true);
+    expect(dialog().textContent).toContain(`Couldn't check ${name}`);
+    release();
+    await flush();
+    expect(dialog().textContent).toContain(NOTHING_YET);
+    expect(dialog().textContent).not.toContain("Couldn't check");
+    expect(sideItem("Your apps").textContent).toBe("Your apps0");
+  });
+
+  it.each(SIDE_CHECKS)("shows the window without %s when that takes too long, and says so beside what is connected", async (held, name) => {
+    const release = hold(held);
+    await open({ kind: "home" });
+    await wait(LONG_MS);
+    expect(listedApps()[0]).toBe("slack");
+    expect(dialog().textContent).toContain(`Couldn't check ${name}`);
+    expect(sideItem("Your apps").textContent).toBe("Your apps");
+    const order = listedApps();
+    release();
+    await flush();
+    expect(dialog().textContent).not.toContain("Couldn't check");
+    expect(listedApps()).toEqual(order);
+    expect(sideItem("Your apps").textContent).toBe("Your apps1");
+  });
+
+  it("names everything that could not be checked, and what Try again then finds connected", async () => {
+    fixture.accounts = [];
+    refuse("/api/email", "/api/logins");
+    await open({ kind: "home" });
+    expect(dialog().textContent).toContain("Couldn't check Email and 1Password");
+    fixture.onePassword = { connected: true };
+    refuse();
+    await press("Try again");
+    expect(dialog().textContent).not.toContain(NOTHING_YET);
+    expect(dialog().textContent).toContain("Connected1Password");
+    expect(titles()).toEqual(["Popular"]);
+    expect(sideItem("Your apps").textContent).toBe("Your apps1");
+  });
+
+  it("says beside the connected apps what a late answer found, and moves no row for it", async () => {
+    const release = hold("/api/logins");
+    fixture.onePassword = { connected: true };
+    await open({ kind: "home" });
+    await wait(LONG_MS);
+    const order = listedApps();
+    release();
+    await flush();
+    expect(listedApps()).toEqual(order);
+    expect(dialog().textContent).toContain("Also connected: 1Password");
+    expect(sideItem("Your apps").textContent).toBe("Your apps2");
+  });
+
+  it("names the MCP servers and counts no apps when the list of the makers' own servers fails", async () => {
+    fixture.accounts = [];
+    refuse("/api/connectors/directory");
+    await open({ kind: "home" });
+    expect(dialog().textContent).toContain("Couldn't check MCP servers");
+    expect(searchField().placeholder).toBe("Search apps");
+    refuse();
+    await press("Try again");
+    expect(dialog().textContent).toContain(NOTHING_YET);
+    expect(searchField().placeholder).toMatch(/^Search \d+ apps$/);
   });
 
   it("offers no way to connect an app, on its page or in a search, before it is known whether it is connected", async () => {

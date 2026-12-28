@@ -16,6 +16,7 @@ export interface DeviceFlow {
 export interface TokenApps {
   status: TokenAppsStatus | null;
   failed: boolean;
+  askAgain: () => Promise<void>;
   accounts: (app: string) => TokenAccountView[];
   /** `replaces`: the refused account this one takes over, keeping its server so every bot keeps its access. */
   connect: (app: TokenAppId, fields: Record<string, string>, replaces?: string) => Promise<string | null>;
@@ -81,5 +82,5 @@ export function useTokenApps(): TokenApps {
     return null;
   };
 
-  return { status, failed, accounts, connect, remove: sends.remove, device: device && notListed ? { ...device, message: notListed } : device, startDevice, stopDevice };
+  return { status, failed, askAgain, accounts, connect, remove: sends.remove, device: device && notListed ? { ...device, message: notListed } : device, startDevice, stopDevice };
 }

@@ -3,16 +3,18 @@ import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "rea
 import { activeLocale, t } from "@/lib/i18n";
 import { Icon, type IconName } from "../Icon";
 import { RowWords } from "./AppRow";
+import type { SideCheck } from "./use-apps";
 import { CATEGORIES, CATEGORY_LABEL, type Category } from "./catalog";
 import type { AppListPage } from "./open";
 
 export const formatCount = (count: number) => new Intl.NumberFormat(activeLocale()).format(count);
 
-export function Group({ title, tight = false, children, ...rest }: { title?: string; tight?: boolean; children: ReactNode } & Record<`data-${string}`, string | undefined>) {
+export function Group({ title, beside, tight = false, children, ...rest }: { title?: string; beside?: ReactNode; tight?: boolean; children: ReactNode } & Record<`data-${string}`, string | undefined>) {
   const id = useId();
   return (
     <section className="ca-group" data-tight={tight ? "" : undefined} aria-labelledby={title ? id : undefined} {...rest}>
       {title && <h3 id={id} className="ca-group-title">{title}</h3>}
+      {beside}
       <div className="ca-card">{children}</div>
     </section>
   );
@@ -54,12 +56,12 @@ export function AppsRail({ at, connectedCount, total, categories, onPick, onTemp
 
 export function SearchField({ query, total, onQuery, onKeyDown }: {
   query: string;
-  total: number;
+  total: number | null;
   onQuery: (query: string) => void;
   onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
-  const label = t("connectApps.searchApps", { count: formatCount(total) });
+  const label = total === null ? t("connectApps.searchAll") : t("connectApps.searchApps", { count: formatCount(total) });
   return (
     <div className="ca-field">
       <Icon name="search" size={16} />
@@ -74,14 +76,42 @@ export function SearchField({ query, total, onQuery, onKeyDown }: {
   );
 }
 
-export function EmptyList({ icon, title, hint }: { icon?: IconName; title: string; hint: string }) {
+export function EmptyList({ icon, title, hint, oneLineEach = false }: { icon?: IconName; title: string; hint: ReactNode; oneLineEach?: boolean }) {
   return (
-    <div className="ca-empty">
+    <div className="ca-empty" data-one-line-each={oneLineEach ? "" : undefined}>
       {icon && <span className="ca-empty-mark" aria-hidden="true"><Icon name={icon} size={16} /></span>}
       <strong>{title}</strong>
       <span>{hint}</span>
     </div>
   );
+}
+
+export const listedNames = (names: string[]) => new Intl.ListFormat(activeLocale(), { type: "conjunction" }).format(names);
+const uncheckedWords = (checks: readonly SideCheck[]) => t("connectApps.unchecked.some", { what: listedNames(checks.map(({ name }) => name)) });
+
+function CheckAgain({ checks }: { checks: readonly SideCheck[] }) {
+  const [busy, setBusy] = useState(false);
+  const askAgain = async () => {
+    setBusy(true);
+    await Promise.all(checks.map((check) => check.askAgain()));
+    setBusy(false);
+  };
+  return (
+    <button type="button" className="ca-link ca-again" disabled={busy} onClick={() => void askAgain()}>
+      <span aria-hidden={busy || undefined}>{t("connectApps.retry")}</span>
+      <span aria-hidden={!busy || undefined}>{t("common.checking")}</span>
+    </button>
+  );
+}
+
+export function UncheckedList({ checks }: { checks: readonly SideCheck[] }) {
+  return <EmptyList oneLineEach icon="exclamation-circle" title={uncheckedWords(checks)} hint={<CheckAgain checks={checks} />} />;
+}
+
+export function BesideConnected({ unchecked, foundLate }: { unchecked: readonly SideCheck[]; foundLate: string[] }) {
+  if (!unchecked.length && !foundLate.length) return null;
+  const words = unchecked.length ? uncheckedWords(unchecked) : t("connectApps.alsoConnected", { what: listedNames(foundLate) });
+  return <p className="ca-group-beside"><span title={words}>{words}</span>{unchecked.length > 0 && <CheckAgain checks={unchecked} />}</p>;
 }
 
 export function Fold({ label, value, forced = false, children, ...rest }: { label: string; value?: string; forced?: boolean; children: ReactNode } & Record<`data-${string}`, string | undefined>) {

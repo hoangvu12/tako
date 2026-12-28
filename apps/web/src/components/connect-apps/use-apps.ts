@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useLogins } from "@/state/server-data/logins";
 import { useStore } from "@/state/store";
@@ -23,6 +23,8 @@ import { formatCount } from "./window-parts";
 
 export type WayKey = "own" | "remote" | "sign-in" | "key" | "none";
 
+const SIDE_CHECKS_MAX_WAIT_MS = 5_000;
+
 const sessionRowOrder = new Map<string, number>();
 
 function stableOrder(entries: readonly AppEntry[]): AppEntry[] {
@@ -32,10 +34,13 @@ function stableOrder(entries: readonly AppEntry[]): AppEntry[] {
 
 export const accountCount = (count: number): string => t(count === 1 ? "connectApps.accountCount.one" : "connectApps.accountCount.many", { count: formatCount(count) });
 
+export interface SideCheck { name: string; askAgain: () => Promise<void> }
+
 export interface Apps {
   entries: AppEntry[];
   byId: ReadonlyMap<string, AppEntry>;
   ready: boolean;
+  unchecked: SideCheck[];
   connections: AppConnections;
   remote: RemoteApps;
   tokens: TokenApps;
@@ -64,16 +69,32 @@ export function useApps({ forBot, open }: { forBot: boolean; open: (id: string) 
   const tokens = useTokenApps();
   const mailboxes = useMailboxes();
   const remote = useRemoteApps();
-  const mcpServers = useToolServers().value?.servers ?? null;
+  const toolServers = useToolServers();
+  const mcpServers = toolServers.value?.servers ?? null;
   const hosted = useMemo(() => mcpServers && hostedConnections(mcpServers), [mcpServers]);
   const logins = useLogins();
   const onePassword = logins.value?.onePassword ?? null;
   const [replacing, setReplacing] = useState<{ app: string; id: string } | null>(null);
   const knewWhatIsConnected = useRef(false);
+  const [waitedLongEnough, setWaitedLongEnough] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setWaitedLongEnough(true), SIDE_CHECKS_MAX_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, []);
 
   const listings = useMemo(() => new Map((connections.listings ?? []).map((listing) => [listing.id, listing])), [connections.listings]);
-  if (connections.ready && remote.settled && (onePassword !== null || logins.failed) && (tokens.status !== null || tokens.failed) && (mailboxes.status !== null || mailboxes.failed)) knewWhatIsConnected.current = true;
+  const unanswered = [
+    { ...mailboxes, value: mailboxes.status, name: t("email.title") },
+    { ...logins, name: "1Password" },
+    { ...tokens, value: tokens.status, name: t("connectApps.unchecked.ownTokens") },
+    {
+      name: t("connectApps.mcp"), value: remote.directory.value && toolServers.value, failed: remote.directory.failed || toolServers.failed,
+      askAgain: async () => { await Promise.all([remote.directory, toolServers].filter(({ value }) => value === null).map((read) => read.askAgain())); },
+    },
+  ].filter(({ value }) => value === null);
+  if (connections.ready && (remote.directory.value !== null || remote.directory.failed) && (waitedLongEnough || unanswered.every(({ failed }) => failed))) knewWhatIsConnected.current = true;
   const ready = knewWhatIsConnected.current;
+  const unchecked = ready ? unanswered : [];
   const ownServers = useMemo(() => (mcpServers ?? [])
     .filter((server) => !server.bot && !remote.appServerNames.has(server.name) && !HOSTED_MCP_APPS.some((app) => server.name === app.id || server.name.startsWith(`${app.id}-`)))
     .map((server) => server.name), [mcpServers, remote.appServerNames]);
@@ -244,7 +265,7 @@ export function useApps({ forBot, open }: { forBot: boolean; open: (id: string) 
     && (connection(entry) === "connected" || againOf(entry) !== null || vendorAccounts(entry).length > 0);
 
   return {
-    entries, byId, ready, connections, remote, tokens, mailboxes, onePassword, onePasswordFailed: onePassword === null && logins.failed, retryOnePassword: () => void logins.askAgain(), replacing,
+    entries, byId, ready, unchecked, connections, remote, tokens, mailboxes, onePassword, onePasswordFailed: onePassword === null && logins.failed, retryOnePassword: () => void logins.askAgain(), replacing,
     ownServerCount: ownServers.length, connection, ownConnected, isMine, listingOf, vendorOf, signsInItself, waysOf, wayInUse, rowOf,
   };
 }

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { openExternalLink } from "@/lib/app-links";
 import { useMakersOwnServers } from "@/state/server-data/app-catalog";
 import { useToolServers, useToolServerSaves, useToolServerSignIn } from "@/state/server-data/tool-servers";
+import type { Shown } from "@/state/server-data/use-read";
 import { t } from "@/lib/i18n";
 import { appServerWorks, type DirectoryApp } from "../../../../../packages/shared/connector-directory";
 import { isRemoteMcpListing, type McpServerListing, type RemoteMcpListing } from "../mcp-draft";
@@ -10,7 +11,6 @@ import type { Connection } from "./catalog";
 import { SIGN_IN_DEADLINE_MS, OFFER_RETRY_AFTER_MS, watchReturn } from "./sign-in-return";
 import { friendlyError } from "@/lib/plain-error";
 
-const NO_SERVERS: McpServerListing[] = [];
 const NO_APPS: DirectoryApp[] = [];
 
 export function sameEndpoint(a: string, b: string): boolean {
@@ -51,7 +51,7 @@ export interface RemoteSignIn { againTo?: string }
 
 export interface RemoteApps {
   apps: DirectoryApp[];
-  settled: boolean;
+  directory: Shown<DirectoryApp[]>;
   busy: Record<string, RemoteSignIn>;
   stalled: Record<string, true>;
   error: string | null;
@@ -66,8 +66,7 @@ export interface RemoteApps {
 }
 
 export function useRemoteApps(): RemoteApps {
-  const { value, failed: listFailed } = useToolServers();
-  const servers = value?.servers ?? (listFailed ? NO_SERVERS : null);
+  const servers = useToolServers().value?.servers ?? null;
   const saves = useToolServerSaves(), toolSignIns = useToolServerSignIn();
   const directory = useMakersOwnServers();
   const apps = directory.value ?? NO_APPS;
@@ -168,7 +167,7 @@ export function useRemoteApps(): RemoteApps {
   return {
     apps, error, stalled,
     busy: Object.keys(stalled).length ? Object.fromEntries(Object.entries(busy).filter(([id]) => !stalled[id])) : busy,
-    settled: (directory.value !== null || directory.failed) && servers !== null,
+    directory,
     clearError: () => setError(null),
     connection: (id) => { const app = byId.get(id); return app && servers ? remoteConnection(app, serverOf(app)) : "unknown"; },
     accounts,

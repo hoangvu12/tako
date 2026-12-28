@@ -27,7 +27,7 @@ import { GmailPassword, TokenCard } from "./TokenCard";
 import { useApps } from "./use-apps";
 import { useConnectAppsNav } from "./use-nav";
 import { useConnectAppsPhoneBar } from "./use-phone-bar";
-import { AppsRail, EmptyList, formatCount, Group, SearchField } from "./window-parts";
+import { AppsRail, BesideConnected, EmptyList, formatCount, Group, SearchField, listedNames, UncheckedList } from "./window-parts";
 import { ScrollThumb } from "../ScrollThumb";
 import { WindowedRows } from "./WindowedRows";
 import "./connect-apps.css";
@@ -44,7 +44,7 @@ function listTitle(page: AppListPage, device?: string): string {
   return page.kind === "all" ? t("connectApps.allApps") : t(CATEGORY_LABEL[page.category]);
 }
 
-interface FrozenRowOrder { key: string; mine: string[]; rest: string[] }
+interface FrozenRowOrder { key: string; mine: string[]; rest: string[]; unknown: ReadonlySet<string> }
 interface Toast { kind: "success" | "error"; text: string }
 
 function useEscapeWhenFocusIsLost(onEscape: () => void) {
@@ -76,7 +76,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
   const openServers = () => go({ kind: "detail", id: MCP_SERVERS_ID });
   const open = (id: string) => go({ kind: "detail", id });
   const apps = useApps({ forBot: page.kind === "detail" && page.forBot === true, open });
-  const { entries, byId, ready, connections, remote } = apps;
+  const { entries, byId, ready, unchecked, connections, remote } = apps;
   const [query, setQuery] = useState("");
   const [toast, setToast] = useState<Toast | null>(null);
   const [scrolled, setScrolled] = useState(false);
@@ -152,6 +152,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
   const listed = useMemo(() => entries.filter(isListed), [entries]);
   const categories = useMemo(() => categoryCounts(listed), [listed]);
   const mine = listed.filter(apps.isMine);
+  const total = ready && connections.listings && remote.directory.value ? listed.length : null;
   const layoutKey = `${view}:${ready}:${connections.listings !== null}:${connections.state}`;
   if (ready && page.kind !== "detail" && layout.current?.key !== layoutKey) {
     const isMine = new Set(mine);
@@ -162,11 +163,12 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
       key: layoutKey,
       mine: offline ? [] : ids(page.kind === "home" ? mine : shown.filter((entry) => isMine.has(entry))),
       rest: ids(shown.filter((entry) => !isMine.has(entry) || offline)),
+      unknown: new Set(ids(listed.filter((entry) => apps.connection(entry) === "unknown"))),
     };
   }
   if (page.kind === "home" && layout.current && !offline) {
-    const { mine: there, rest } = layout.current;
-    there.push(...mine.map((entry) => entry.id).filter((id) => !there.includes(id) && !rest.includes(id)));
+    const { mine: there, rest, unknown } = layout.current;
+    there.push(...mine.map((entry) => entry.id).filter((id) => !there.includes(id) && !rest.includes(id) && !unknown.has(id)));
   }
   const drawn = (ids: string[] | undefined) => (ids ?? []).flatMap((id) => byId.get(id) ?? []);
   const hits = useMemo(() => (searching ? searchApps(entries, trimmed) : []), [entries, searching, trimmed]);
@@ -254,14 +256,16 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
     return (
       <>
         {unreadCard}
-        {home && !connected.length && !unread && <EmptyList icon="plug" title={t("connectApps.nothingYet")} hint={t("connectApps.nothingYet.hint")} />}
-        {connected.length > 0 && <Group title={t("apps.connected")} data-list="connected">{rows(connected)}</Group>}
+        {home && !connected.length && !unread && (unchecked.length > 0 ? <UncheckedList checks={unchecked} />
+          : mine.length > 0 ? <EmptyList icon="plug" title={t("apps.connected")} oneLineEach hint={listedNames(mine.map(({ label }) => label))} />
+          : <EmptyList icon="plug" title={t("connectApps.nothingYet")} hint={t("connectApps.nothingYet.hint")} />)}
+        {connected.length > 0 && <Group title={t("apps.connected")} beside={home && <BesideConnected unchecked={unchecked} foundLate={mine.filter((entry) => !connected.includes(entry) && !rest.includes(entry)).map(({ label }) => label)} />} data-list="connected">{rows(connected)}</Group>}
         {home && <Group tight={connected.length > 0}><LinkRow label={t("connectApps.ownServers")} value={apps.ownServerCount ? formatCount(apps.ownServerCount) : undefined} onOpen={openServers} data-own-servers="" /></Group>}
         {rest.length > 0 && <Group title={home ? t("connectApps.popular") : appCount(rest.length)} data-list="apps">{rows(rest)}</Group>}
         {home && compact && (
           <Group title={t("connectApps.categories")}>
-            <LinkRow label={t("connectApps.allApps")} value={formatCount(listed.length)} onOpen={() => pick({ kind: "all" })} />
-            {categories.map(({ category, count }) => <LinkRow key={category} label={t(CATEGORY_LABEL[category])} value={formatCount(count)} onOpen={() => pick({ kind: "category", category })} />)}
+            <LinkRow label={t("connectApps.allApps")} value={total === null ? undefined : formatCount(total)} onOpen={() => pick({ kind: "all" })} />
+            {categories.map(({ category, count }) => <LinkRow key={category} label={t(CATEGORY_LABEL[category])} value={total === null ? undefined : formatCount(count)} onOpen={() => pick({ kind: "category", category })} />)}
           </Group>
         )}
         {home && compact && <Group tight><LinkRow label={t("connectApps.templates")} onOpen={onTemplates} data-bot-templates-link="" /></Group>}
@@ -315,7 +319,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
             <Icon name="close" size={16} />
           </button>
           {!compact && (
-            <AppsRail at={searching ? null : listPage} connectedCount={unread || !ready ? null : mine.length} total={ready ? listed.length : null} categories={ready ? categories : null} onPick={pick} onTemplates={onTemplates} />
+            <AppsRail at={searching ? null : listPage} connectedCount={unread || !ready || unchecked.length ? null : mine.length} total={total} categories={total === null ? null : categories} onPick={pick} onTemplates={onTemplates} />
           )}
           <div className="ca-panel">
             <header className="ca-title">
@@ -327,7 +331,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
               <h2>{title}</h2>
             </header>
             <div key={pageKey} className="ca-pane" data-nav={nav ?? undefined} onKeyDown={onListKey}>
-              {page.kind !== "detail" && <SearchField query={query} total={listed.length} onQuery={setQuery} onKeyDown={onSearchKey} />}
+              {page.kind !== "detail" && <SearchField query={query} total={total} onQuery={setQuery} onKeyDown={onSearchKey} />}
               <div className="ca-body">
                 <div ref={scroller} className="ca-scroll" onScroll={(event) => {
                   scrollOf.current.set(page, event.currentTarget.scrollTop);
