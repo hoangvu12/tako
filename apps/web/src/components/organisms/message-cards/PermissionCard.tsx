@@ -30,7 +30,7 @@ export function PausedByRule({ rule }: { rule: string }) {
 
 export function WhyStopped({ why, className }: { why: string; className?: string }) {
   return (
-    <p data-permission-why="" className={cn("flex items-start gap-2 text-[14px] leading-5 text-ink", className)}>
+    <p data-permission-why="" className={cn("flex items-start gap-2 text-body text-ink", className)}>
       <TriangleAlert size={14} fill="currentColor" aria-hidden="true" className="mt-[3px] shrink-0 text-warning" />
       <span dir="auto" className="max-h-[100px] min-w-0 overflow-y-auto break-words">{why}</span>
     </p>
@@ -39,7 +39,7 @@ export function WhyStopped({ why, className }: { why: string; className?: string
 
 export function WaitsUntil({ at }: { at: number }) {
   return (
-    <span data-waits-until="" className="flex items-center gap-1.5 text-[13px] leading-[18px] text-ink-secondary">
+    <span data-waits-until="" className="flex items-center gap-1.5 text-label text-ink-secondary">
       <Clock size={14} aria-hidden="true" className="shrink-0" />
       {t("permCard.waitsUntil", { time: formatTime(at) })}
     </span>
@@ -49,11 +49,11 @@ export function WaitsUntil({ at }: { at: number }) {
 export function RuleToBeSaved({ rule, className }: { rule: string; className?: string }) {
   return (
     <div data-rule-to-save="" className={className}>
-      <p className="flex items-center gap-1.5 text-[13px] leading-[18px] text-ink-tertiary">
+      <p className="flex items-center gap-1.5 text-label text-ink-tertiary">
         <ShieldCheck size={14} aria-hidden="true" className="shrink-0" />
         {t("permCard.always.adding")}
       </p>
-      <p dir="auto" className="break-words text-[14px] leading-5 text-ink">{rule}</p>
+      <p dir="auto" className="break-words text-body text-ink">{rule}</p>
     </div>
   );
 }
@@ -84,9 +84,9 @@ export function PermissionCardPanel({ pending, name, pager, actions }: { pending
     <div role="region" aria-label={title} data-ask-card="approval" data-permission-card={card.stoppedBy ?? ""}>
       <CardTitlebar icon={bar.icon} label={bar.label} trailing={card.waitsUntil ? <WaitsUntil at={card.waitsUntil} /> : undefined} />
       <div key={pending.requestId} data-approval-body="" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3" aria-live="polite">
-        <p dir="auto" className="break-words text-[15px] font-semibold leading-[22px] text-ink">{title}</p>
+        <p dir="auto" className="break-words text-lead font-semibold text-ink">{title}</p>
         {(!command || ownRule) && (
-          <p dir="auto" className="break-words text-[14px] leading-5 text-ink-secondary">
+          <p dir="auto" className="break-words text-body text-ink-secondary">
             {command ? null : ownRule && !/[.!?…。]$/u.test(bar.what) ? `${bar.what}.` : bar.what}{ownRule && <PausedByRule rule={ownRule} />}
           </p>
         )}
@@ -99,7 +99,7 @@ export function PermissionCardPanel({ pending, name, pager, actions }: { pending
             </TextButton>
           </div>
         )}
-        {bar.detail && !command && <div id={detailsId} hidden={!open} className="break-words text-[14px] leading-5 text-ink-secondary">{bar.detail}</div>}
+        {bar.detail && !command && <div id={detailsId} hidden={!open} className="break-words text-body text-ink-secondary">{bar.detail}</div>}
         {always && <RuleToBeSaved rule={card.ruleOffer!} className="mt-2.5" />}
       </div>
       <div className="flex flex-wrap items-center justify-end gap-2 px-4 pb-4">{pager}{actions}</div>

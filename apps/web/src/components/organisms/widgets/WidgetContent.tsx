@@ -66,7 +66,7 @@ export function WidgetBadge({ node }: { node: WidgetNode }) {
   const variant = widgetString(node, "variant") ?? "soft";
   if (variant === "dot") {
     return (
-      <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[13px] leading-[18px] text-ink-secondary">
+      <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-label text-ink-secondary">
         <span aria-hidden="true" className={cn("size-[7px] shrink-0 rounded-full", BADGE_DOT[color] ?? BADGE_DOT.secondary)} />
         <span dir="auto">{label}</span>
       </span>

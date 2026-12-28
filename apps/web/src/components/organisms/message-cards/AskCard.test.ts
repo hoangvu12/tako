@@ -60,13 +60,11 @@ describe("grok's card anatomy", () => {
     expect(html.indexOf('aria-label="not now"')).toBeLessThan(html.indexOf("API key"));
   });
 
-  it("folds a settled card to one 52px row in the same frame, rounded 18, which opens to its detail", () => {
+  it("folds a settled card to one row, which opens to its detail", () => {
     const html = renderToStaticMarkup(createElement(CardSettledRow, { icon: "K", label: "Secrets", summary: "saved · Stripe key", title: "Stripe key", detail: "saved securely." }));
     expect(html).toContain('data-ask-card="settled"');
-    expect(html).toContain("rounded-[18px]");
-    expect(html).toContain("ring-transparent");
     expect(html).toContain('aria-expanded="false"');
-    expect(html).toMatch(/text-ink-tertiary">saved · Stripe key</);
+    expect(html).toContain(">saved · Stripe key<");
     expect(html).not.toContain("saved securely.");
   });
 });

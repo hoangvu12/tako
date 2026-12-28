@@ -14,7 +14,7 @@ import {
   type WidgetSettled, type WidgetValues,
 } from "../../../../../../packages/shared/widget";
 import { TextButton } from "@/components/atoms/TextButton";
-import { ASK_CARD_LIFT, ASK_CARD_RING, AskSettledLine, choiceLetter, returnFocusToComposer } from "@/components/organisms/message-cards/AskCard";
+import { ASK_CARD, AskSettledLine, choiceLetter, returnFocusToComposer } from "@/components/organisms/message-cards/AskCard";
 import { AnsweredQuestion } from "@/components/organisms/message-cards/QuestionCard";
 import { plainBotBubble } from "@/components/organisms/chat/chat-bubble";
 import { WidgetBody } from "./WidgetBody";
@@ -24,7 +24,7 @@ import { forgetUnsent, keepUnsent, unsentAnswers, type Answers } from "./unsent-
 import { sendWidgetAction, type WidgetSendResult } from "./widget-send";
 
 const WIDTH: Record<string, string> = { sm: "max-w-[360px]", md: "max-w-[440px]", lg: "max-w-[560px]", full: "max-w-[560px]" };
-const SURFACE = `w-full overflow-hidden rounded-[24px] transition-opacity ${ASK_CARD_RING} ${ASK_CARD_LIFT}`;
+const SURFACE = `w-full overflow-hidden transition-opacity ${ASK_CARD}`;
 const SENT_MS = 1600;
 
 function labelledFields(node: WidgetNode, into = new Set<string>()): Set<string> {
@@ -224,20 +224,20 @@ function WidgetCard({ botId, threadId, messageId, payload }: { botId: string; th
             <div className={cn("flex items-start gap-3 px-4 pt-3.5", kids(root).length ? "pb-3" : "pb-3.5")}>
               <div className="min-w-0 flex-1">
                 {statusText && (
-                  <p className={cn("flex items-center gap-1.5 text-[13px] font-semibold leading-[18px] text-ink-secondary", (title || caption) && "mb-1")}>
+                  <p className={cn("flex items-center gap-1.5 text-label font-semibold text-ink-secondary", (title || caption) && "mb-1")}>
                     {typeof status.icon === "string" && <WidgetGlyph name={status.icon} size={14} />}
                     <bdi dir="auto" className="min-w-0 truncate">{statusText}</bdi>
                   </p>
                 )}
-                {title && <div title={title} className="truncate text-[15px] font-semibold leading-[22px] text-ink"><bdi dir="auto">{title}</bdi></div>}
-                {caption && <div dir="auto" className="text-[14px] leading-5 text-ink-secondary">{caption}</div>}
+                {title && <div title={title} className="truncate text-lead font-semibold text-ink"><bdi dir="auto">{title}</bdi></div>}
+                {caption && <div dir="auto" className="text-body text-ink-secondary">{caption}</div>}
               </div>
-              {meta && <span dir="auto" className="mt-1 shrink-0 whitespace-nowrap text-[12px] leading-4 tabular-nums text-ink-tertiary">{meta}</span>}
+              {meta && <span dir="auto" className="mt-1 shrink-0 whitespace-nowrap text-small tabular-nums text-ink-tertiary">{meta}</span>}
             </div>
           )}
           <WidgetBody root={root} headed={headed} />
           {problem && (
-            <div id={errorId} role="alert" className="mx-4 flex items-start gap-2 border-t border-transparent pb-3.5 pt-3 text-[13px] leading-[18px] text-danger">
+            <div id={errorId} role="alert" className="mx-4 flex items-start gap-2 border-t border-transparent pb-3.5 pt-3 text-label text-danger">
               <CircleAlert aria-hidden="true" size={14} className="mt-0.5 shrink-0" />
               <span dir="auto" className="min-w-0 break-words">{problem.text}</span>
             </div>

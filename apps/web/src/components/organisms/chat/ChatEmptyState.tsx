@@ -6,7 +6,7 @@ export function EmptyChat({ bot }: { bot: Bot }) {
   if (phoneApp()) {
     return (
       <div className="flex min-h-[60dvh] flex-1 items-center justify-center px-8" data-empty-chat={bot.id}>
-        <p role="status" className="text-pretty text-center text-lead leading-[22px] text-ink/[0.56]">{t("chat.empty.status")}</p>
+        <p role="status" className="text-pretty text-center text-lead text-ink/[0.56]">{t("chat.empty.status")}</p>
       </div>
     );
   }

@@ -30,7 +30,6 @@ describe("a connected app's approval", () => {
     expect(html).toContain("Create a page in Notion: Launch checklist");
     expect(html).not.toContain("notion-create-pages");
     expect(html).toContain("<img");
-    // the raw input waits behind the Details toggle
     expect(html).not.toContain("page_id");
     expect(html).toContain('aria-expanded="false"');
   });

@@ -63,7 +63,7 @@ describe("words an app sent as the person", () => {
         message("m3", "typed words"),
       ]),
     }));
-    expect(markup.match(/sent from Coffee counter/g)).toHaveLength(2); // the line and its tooltip
+    expect(markup.match(/sent from Coffee counter/g)).toHaveLength(2);
     expect(markup).toContain('data-sent-from-app="a1"');
     expect(markup.indexOf("sent from Coffee counter")).toBeGreaterThan(markup.indexOf("I have had 3 cups"));
     expect(markup.indexOf("sent from Coffee counter")).toBeLessThan(markup.indexOf("typed words"));

@@ -141,7 +141,7 @@ function UpdateButton({ spot, act, round, className }: { spot: Shown; act: () =>
       aria-busy={spot.kind === "downloading" || spot.kind === "retrying" || spot.kind === "checking" || restarting || undefined}
       disabled={restarting}
       onClick={act}
-      className={cn(SIMPLE_TOP_BUTTON, "relative disabled:cursor-progress", !round && "h-9 w-full gap-2 overflow-hidden px-4 text-[13px] font-medium leading-5 tracking-[0.01em]", color, className)}
+      className={cn(SIMPLE_TOP_BUTTON, "relative disabled:cursor-progress", !round && "h-9 w-full gap-2 overflow-hidden px-4 text-label font-medium leading-5 tracking-[0.01em]", color, className)}
     >
       <Glyph size={16} aria-hidden="true" className="shrink-0" />
       {!round && <span className="min-w-0 truncate">{title}</span>}

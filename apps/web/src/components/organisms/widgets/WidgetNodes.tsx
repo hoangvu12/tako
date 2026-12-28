@@ -13,12 +13,13 @@ import { CARD_CAPTION } from "./CardFields";
 import { WIDGET_FIELD_TYPES, WidgetFieldView } from "./WidgetFields";
 import { WidgetTable } from "./WidgetTable";
 import {
-  ALIGN, BACKGROUND, boxStyle, CAPTION_SIZE, ICON_SIZE, INK, JUSTIFY, kids, TEXT_ALIGN, TEXT_SIZE, TITLE_SIZE, WEIGHT, widthStyle,
+  ALIGN, BACKGROUND, boxStyle, CAPTION_SIZE, ICON_SIZE, INK, JUSTIFY, kids, MARKDOWN, TEXT_ALIGN, TEXT_SIZE, TITLE_SIZE, WEIGHT, widthStyle,
 } from "./widget-style";
 
 export interface WidgetWhere {
   axis: "row" | "col";
   gap: number;
+  wraps?: boolean;
   item?: boolean;
   lead?: boolean;
   card?: { top: number; left: number; right: number };
@@ -56,7 +57,7 @@ export function WidgetNodeView({ node, where }: { node: WidgetNode; where: Widge
     case "Label":
       return <LabelNode node={node} where={where} />;
     case "Markdown":
-      return <div className="min-w-0 text-[14px] text-ink [&_.chat-md]:leading-[21px]!"><ChatMarkdown text={widgetString(node, "value") ?? ""} /></div>;
+      return <div className={MARKDOWN}><ChatMarkdown text={widgetString(node, "value") ?? ""} /></div>;
     case "Image":
       return <WidgetImage node={node} where={where} />;
     case "Icon": {
@@ -64,7 +65,7 @@ export function WidgetNodeView({ node, where }: { node: WidgetNode; where: Widge
       const ink = INK[widgetString(node, "color") ?? ""];
       if (!(where.item && where.lead)) return <WidgetGlyph name={node.name} size={size} className={ink} />;
       return (
-        <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-inset group-hover/row:bg-composer group-data-chosen/row:bg-composer", ink ?? "text-ink-secondary")}>
+        <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-field bg-inset group-hover/row:bg-composer group-data-chosen/row:bg-composer", ink ?? "text-ink-secondary")}>
           <WidgetGlyph name={node.name} size={size} />
         </span>
       );
@@ -124,18 +125,19 @@ function Layout({ node, where }: { node: WidgetNode; where: WidgetWhere }) {
   const pieces = widgetPieces(shown, form);
   if (pieces.length === 1 && pieces[0]!.run?.length === shown.length) return <WidgetChoices run={pieces[0]!.run} />;
   const gap = stacked ? 6 : widgetNumber(node, "gap") ?? (axis === "row" ? 8 : isForm ? 12 : flows(shown) ? 8 : 0);
+  const wraps = axis === "row" && (node.wrap === true || flows(shown));
   const className = cn(
     "flex min-w-0",
     axis === "row" ? "flex-row" : "flex-col",
     stacked ? ALIGN.stretch : ALIGN[widgetString(node, "align") ?? (axis === "row" ? "center" : "stretch")],
     JUSTIFY[widgetString(node, "justify") ?? ""],
-    axis === "row" && (node.wrap === true || flows(shown)) && "flex-wrap",
+    wraps && "flex-wrap",
     BACKGROUND[widgetString(node, "background") ?? ""],
     widgetNumber(node, "border") ? "border-solid border-transparent" : null,
     where.card && node.type === "Row" && (stacked ? "py-2.5" : cn("min-h-[44px]", pairsField(node) && "py-1.5")),
   );
   const style: CSSProperties = { gap, ...boxStyle(node) };
-  const children = <WidgetChildren nodes={shown} where={{ axis, gap, item: where.item, form: where.form || isForm, room: gap > 0 ? [0, 0] : [8, 8] }} />;
+  const children = <WidgetChildren nodes={shown} where={{ axis, gap, wraps, item: where.item, form: where.form || isForm, room: gap > 0 ? [0, 0] : [8, 8] }} />;
   if (!isForm || where.form) return <div className={className} style={style}>{children}</div>;
   const onKeyDown = (event: KeyboardEvent<HTMLFormElement>) => {
     const target = event.target;
@@ -253,7 +255,7 @@ function LabelNode({ node, where }: { node: WidgetNode; where: WidgetWhere }) {
       htmlFor={field && field.type !== "RadioGroup" && field.type !== "DayPicker" ? widgetFieldId(form, field.name) : undefined}
       dir="auto"
       className={cn(
-        "min-w-0", above ? CARD_CAPTION : "shrink-0 text-[14px] leading-5 text-ink-secondary",
+        "min-w-0", above ? CARD_CAPTION : "shrink-0 text-body text-ink-secondary",
         TEXT_SIZE[widgetString(node, "size") ?? ""]?.[0], WEIGHT[widgetString(node, "weight") ?? ""], INK[widgetString(node, "color") ?? ""],
         TEXT_ALIGN[widgetString(node, "textAlign") ?? ""],
       )}

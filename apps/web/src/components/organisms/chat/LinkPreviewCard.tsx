@@ -101,7 +101,7 @@ export function LinkPreviewCard({ href, github, preview }: { href: string; githu
           <div className="mt-3">
             <AddressLine host={host} path={path} github={Boolean(github)} />
             {via && (
-              <div data-link-preview-via="" dir="ltr" className="mt-0.5 truncate ps-[22px] text-small leading-4 text-ink-tertiary [unicode-bidi:isolate]">
+              <div data-link-preview-via="" dir="ltr" className="mt-0.5 truncate ps-[22px] text-small text-ink-tertiary [unicode-bidi:isolate]">
                 {t("links.card.via", { host: via })}
               </div>
             )}

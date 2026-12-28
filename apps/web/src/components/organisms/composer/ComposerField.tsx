@@ -106,7 +106,7 @@ export function ComposerField({ field, bot, builtIn, lists, take, sendKey, isPho
       style={fieldHeightStyle(height)}
       className={cn(
         "block max-h-[9rem] w-full resize-none overflow-y-auto bg-transparent focus:outline-none placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap",
-        isPhoneLayout ? "min-h-6 px-1 py-1 text-[15px] leading-6 placeholder:text-ink-tertiary"
+        isPhoneLayout ? "min-h-6 px-1 py-1 text-lead leading-6 placeholder:text-ink-tertiary"
           : cn("text-body tracking-[0.01em] placeholder:text-ink/40", isOwnRow ? "min-h-6 px-1 pt-1 pb-0" : "min-h-5 p-0 mt-[3px] mb-px"),
       )}
       onWrite={(input, inputType) => {

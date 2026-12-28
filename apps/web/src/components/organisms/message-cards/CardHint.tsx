@@ -29,5 +29,5 @@ export function CardHint({ id }: { id: keyof typeof COPY }) {
     void save(patch).catch(() => {});
   }, [show, id, record, save]);
   if (!show) return null;
-  return <p data-card-hint={id} className="text-[12px] leading-4 text-ink-secondary">{t(COPY[id])}</p>;
+  return <p data-card-hint={id} className="text-small text-ink-secondary">{t(COPY[id])}</p>;
 }

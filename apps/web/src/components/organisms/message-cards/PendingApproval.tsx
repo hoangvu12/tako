@@ -202,12 +202,12 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
       <div key={pending.requestId} data-approval-body="" className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
       <div className={cn("px-4 py-1", !titled && "pt-3.5")} aria-live="polite">
         {settings ? <SettingsTitle change={settings} /> : pending.message.card?.appAction && !outbound ? (
-          <p dir="auto" className="flex items-start gap-2 break-words text-[15px] font-semibold leading-[22px] text-ink">
+          <p dir="auto" className="flex items-start gap-2 break-words text-lead font-semibold text-ink">
             <span className="mt-px flex shrink-0"><AppActionLogo card={pending.message.card} /></span>
             <span className="min-w-0">{line}</span>
           </p>
-        ) : <p dir="auto" className="break-words text-[15px] font-semibold leading-[22px] text-ink">{line}</p>}
-        {summary && <p dir="auto" className="break-words text-[14px] leading-5 text-ink-secondary">{summary}</p>}
+        ) : <p dir="auto" className="break-words text-lead font-semibold text-ink">{line}</p>}
+        {summary && <p dir="auto" className="break-words text-body text-ink-secondary">{summary}</p>}
       </div>
       {settings && <div className="px-4 pb-1.5 pt-2"><SettingRows change={settings} /></div>}
       {purchase && <div className="px-4 pt-2"><PurchaseSummaryView purchase={purchase} /></div>}
@@ -216,7 +216,7 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
         <div className="space-y-2 p-4">
           {inline && <AskDetail text={inline} mono={readsAsCode(pending.tool, inline)} label={t("approval.aria.reviewDetails")} />}
           {heldNote && (outbound && !outbound.opaque && pending.heldCode === "approval.held.outbound" ? (
-            <p className="flex items-center gap-1.5 text-[13px] leading-[18px] text-warning">
+            <p className="flex items-center gap-1.5 text-label text-warning">
               <Send size={13} aria-hidden="true" className="shrink-0" />
               <span title={heldNote}>{t("approval.compact.maySend")}</span>
             </p>
@@ -224,7 +224,7 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
           <div id={detailsId} hidden={!open} className="space-y-2">
             {hidden && (
               <pre tabIndex={0} aria-label={t("approval.aria.reviewDetails")}
-                className="max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-[12px] border border-transparent bg-(--card-code-fill) px-3 py-2 font-mono text-[13px] leading-[18px] text-ink">
+                className="max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-[12px] border border-transparent bg-(--card-code-fill) px-3 py-2 font-mono text-label text-ink">
                 <RevealedText text={hidden} />
               </pre>
             )}

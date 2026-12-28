@@ -6,7 +6,6 @@ import type { Message } from "@/state/store";
 import type { AskQuestion, QuestionRequestCardData } from "../../../../../../packages/shared/ask-question";
 import { formatQuestionAnswers } from "../../../../../../packages/shared/ask-question";
 
-// environment.
 const fixture = vi.hoisted(() => {
   vi.stubGlobal("window", {});
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });

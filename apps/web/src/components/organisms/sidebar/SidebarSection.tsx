@@ -40,7 +40,7 @@ export function RailSectionMark({ name, line, folded }: { name: string; line: bo
   return (
     <div data-sidebar-rail-mark="" title={name} className="flex h-[30px] shrink-0 items-center justify-center">
       {folded !== undefined
-        ? <span className="text-[12px] tabular-nums leading-4 tracking-[0.015em] text-ink-secondary">{folded}</span>
+        ? <span className="text-small tabular-nums tracking-[0.015em] text-ink-secondary">{folded}</span>
         : line && <span aria-hidden="true" data-sidebar-rail-separator="" className="h-px w-8 bg-hairline/70" />}
     </div>
   );
@@ -57,7 +57,7 @@ function QueuedInside({ id, queued, rail, onOpen }: { id: string; queued: readon
   const list = `${t("task.queued")} · ${queued.join(", ")}`;
   return (
     <Pressable onClick={() => onOpen(id)} title={list} aria-label={`${t("sidebar.section.expand", { name: sectionLabel(id) })} · ${list}`}
-      className={cn("mb-1 inline-flex h-7 items-center rounded-full bg-raised/50 text-[13px] font-medium leading-4 text-ink-secondary hover:text-ink", rail ? "self-center px-2.5" : "mx-3 self-start px-3")}>
+      className={cn("mb-1 inline-flex h-7 items-center rounded-full bg-raised/50 text-label font-medium leading-4 text-ink-secondary hover:text-ink", rail ? "self-center px-2.5" : "mx-3 self-start px-3")}>
       {rail ? queued.length : `${t("task.queued")} · ${queued.length}`}
     </Pressable>
   );

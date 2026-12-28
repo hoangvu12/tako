@@ -34,6 +34,10 @@ const all = <T extends Element = HTMLElement>(selector: string) => Array.from(ho
 const field = <T extends HTMLElement>(name: string) => find<T>(`[data-widget-field="${name}"]`)!;
 const button = (label: string) => all<HTMLButtonElement>("button").find((element) => element.textContent?.trim() === label);
 const key = (element: Element, name: string) => act(() => { element.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true })); });
+const typeInto = (input: HTMLInputElement, value: string) => act(() => {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+});
 const sent = () => JSON.parse(String(fetchMock.mock.calls.at(-1)![1]!.body)).widgetAction.values;
 
 beforeEach(() => {
@@ -51,6 +55,26 @@ afterEach(() => {
   host.remove();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+});
+
+describe("a field with an answer that can't be right", () => {
+  it("says why under the field, for the eyes and for a screen reader", () => {
+    mount(parse({ type: "Card", children: [{ type: "Input", name: "email", label: "Email", inputType: "email", defaultValue: "ana" }] }));
+    const email = field<HTMLInputElement>("email");
+    expect(find('[role="alert"]')).toBeNull();
+    act(() => { email.focus(); email.blur(); });
+    const why = find('[role="alert"]')!;
+    expect(why.textContent).toBe(t("settings.profile.emailShape"));
+    expect(document.getElementById(email.getAttribute("aria-describedby")!)).toBe(why);
+  });
+
+  it("takes the words back as soon as the answer is right", () => {
+    mount(parse({ type: "Card", children: [{ type: "Input", name: "email", label: "Email", inputType: "email", defaultValue: "ana" }] }));
+    const email = field<HTMLInputElement>("email");
+    act(() => { email.focus(); email.blur(); email.focus(); });
+    typeInto(email, "ana@example.com");
+    expect(find('[role="alert"]')).toBeNull();
+  });
 });
 
 describe("a field's own label", () => {
@@ -185,19 +209,18 @@ describe("DayPicker", () => {
     for (const day of ["mon", "tue", "wed", "thu", "fri"]) tap(day);
     expect(caption()).toBe(t("widget.days.everyDay"));
     for (const day of ["tue", "wed", "fri", "sat", "sun"]) tap(day);
-    expect(caption()).toBe("mon, thu");
+    expect(caption()).toBe("Mon, Thu");
     expect(widgetDaysCaption("")).toBe(t("widget.days.none"));
-    for (const value of ["mon,tue,wed,thu,fri,sat,sun", "mon,tue,wed,thu,fri", "sat,sun"]) expect(widgetDaysCaption(value)).toBe(dayList(value));
-    for (const value of ["mon,thu", "tue,sun"]) expect(widgetDaysCaption(value)).toBe(dayList(value).toLowerCase());
+    for (const value of ["mon,tue,wed,thu,fri,sat,sun", "mon,tue,wed,thu,fri", "sat,sun", "mon,thu", "tue,sun"]) expect(widgetDaysCaption(value)).toBe(dayList(value));
     await act(async () => { button("Save")!.click(); });
     expect(sent()).toEqual({ days: "mon,thu" });
   });
 
   it("names the days in the app's language, also after it changes", () => {
-    expect(widgetDaysCaption("mon,thu")).toBe("mon, thu");
+    expect(widgetDaysCaption("mon,thu")).toBe("Mon, Thu");
     setLocale("de");
     try {
-      expect(widgetDaysCaption("mon,thu")).toBe("mo, do");
+      expect(widgetDaysCaption("mon,thu")).toBe("Mo, Do");
       expect(widgetWeekdays()[0]!.name).toBe("Montag");
     } finally {
       setLocale("en");
@@ -279,10 +302,6 @@ describe("a radio group or a dropdown the person may answer in their own words",
     { type: "Select", name: "length", label: "Length", options: ["15 min", "30 min"], ...more },
   ] });
   const other = (name: string) => find<HTMLInputElement>(`input[data-widget-other="${name}"]`);
-  const typeInto = (input: HTMLInputElement, value: string) => act(() => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
   const save = () => act(async () => { button("Save")!.click(); });
   const pressed = () => JSON.parse(String(fetchMock.mock.calls.at(-1)![1]!.body)).widgetAction;
 

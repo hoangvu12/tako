@@ -1,5 +1,5 @@
 import { widgetString, type WidgetNode } from "../../../../../../packages/shared/widget";
-import { CARD_FIELD_SHARE, CardCaption } from "./CardFields";
+import { CARD_FIELD_SHARE, CardCaption, ROOM_FOR_A_TIME } from "./CardFields";
 import {
   useWidgetForm, widgetFieldId, WidgetCheckbox, WidgetDatePicker, WidgetDayPicker, WidgetInput, WidgetRadioGroup, WidgetSelect, WidgetTextarea, WidgetTimePicker,
 } from "./WidgetControls";
@@ -28,9 +28,10 @@ export function WidgetFieldView({ node, where }: { node: WidgetNode; where: Widg
               : <WidgetTextarea node={node} />;
   if (besideWords) return BOXES.has(node.type) ? <div className="w-52 max-w-[60%]">{control}</div> : control;
   const shares = inRow && (captioned || BOXES.has(node.type));
+  const isDateOrTime = node.type === "DatePicker" || node.type === "TimePicker";
   if (!captioned && !shares) return control;
   return (
-    <div className="flex min-w-0 flex-col gap-1.5" style={shares ? { flex: CARD_FIELD_SHARE } : undefined}>
+    <div className="flex min-w-0 flex-col gap-1.5" style={shares ? { flex: CARD_FIELD_SHARE, minWidth: isDateOrTime && where.wraps ? ROOM_FOR_A_TIME : undefined } : undefined}>
       {captioned && <CardCaption id={captionId} htmlFor={group ? undefined : widgetFieldId(form, name)}>{label}</CardCaption>}
       {control}
     </div>

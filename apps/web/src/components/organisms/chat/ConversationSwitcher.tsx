@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { Check, RotateCcw, Shrink, SquarePen } from "@/icons";
 
 import { botConversations, CONVERSATION_SEARCH_FROM, filterConversations, setMainConversation } from "@/lib/bot-conversations";
@@ -17,7 +17,21 @@ import { useNewDeviceThread } from "@/components/organisms/computers/DeviceMenu"
 import { Popover } from "@/components/molecules/Popover";
 import { HEADING } from "@/components/molecules/popup-look";
 
-const NEW_ITEM = "flex min-h-[34px] w-full items-center gap-2 rounded-field px-2 py-1 text-start text-label leading-[18px] text-ink hover:bg-fill touch:min-h-11";
+function SwitcherRow({ icon, isOn, label, onClick, ...hook }: {
+  icon?: ReactNode;
+  isOn?: boolean;
+  label: string;
+  onClick: () => void;
+  [hook: `data-${string}`]: string;
+}) {
+  return (
+    <Pressable {...hook} role={isOn === undefined ? "menuitem" : "menuitemcheckbox"} aria-checked={isOn} onClick={onClick}
+      className="flex min-h-[34px] w-full items-center gap-2 rounded-field px-2 py-1 text-start text-label text-ink hover:bg-fill touch:min-h-11">
+      <span aria-hidden="true" className="flex size-3.5 shrink-0 items-center justify-center text-ink-secondary">{isOn ? <Check size={14} /> : icon}</span>
+      <span className="truncate">{label}</span>
+    </Pressable>
+  );
+}
 
 const typesWithoutOnScreenKeyboard = () => window.matchMedia?.("(pointer: fine)").matches;
 
@@ -105,7 +119,7 @@ function Conversations({ bot, onClose }: { bot: Bot; onClose: (refocus: boolean)
         />
       )}
       {needle && conversations.length === 0 && (
-        <p className="px-2 py-2 text-label leading-[18px] text-ink-secondary">{t("botPanel.ui.taskNoMatch", { query: needle })}</p>
+        <p className="px-2 py-2 text-label text-ink-secondary">{t("botPanel.ui.taskNoMatch", { query: needle })}</p>
       )}
       <ConversationRows
         kind="menu"
@@ -126,39 +140,14 @@ function Conversations({ bot, onClose }: { bot: Bot; onClose: (refocus: boolean)
       <div role="separator" className="mx-2 my-1 h-[0.5px] shrink-0 bg-ink/[0.12]" />
       {compactableTask && (
         <>
-          <Pressable role="menuitem" data-conversation-compact="" onClick={() => { onClose(false); compactThread(bot.id, bot.threadId, "", dispatch); }} className={NEW_ITEM}>
-            <Shrink size={14} aria-hidden="true" className="shrink-0 text-ink-secondary" />
-            <span className="truncate">{t("chat.compact.menu")}</span>
-          </Pressable>
-          <Pressable role="menuitemcheckbox" aria-checked={compactsWhenIdle(compactableTask, state.config)} data-conversation-compact-idle=""
-            onClick={() => dispatch({ type: "setTaskCompactIdle", botId: bot.id, threadId: bot.threadId, compactIdle: ownCompactIdleAfterToggle(compactableTask, state.config) })} className={NEW_ITEM}>
-            <span aria-hidden="true" className="flex size-3.5 shrink-0 items-center justify-center text-ink-secondary">{compactsWhenIdle(compactableTask, state.config) && <Check size={14} />}</span>
-            <span className="truncate">{t("chat.compactIdle.menu")}</span>
-          </Pressable>
+          <SwitcherRow data-conversation-compact="" icon={<Shrink size={14} />} label={t("chat.compact.menu")} onClick={() => { onClose(false); compactThread(bot.id, bot.threadId, "", dispatch); }} />
+          <SwitcherRow data-conversation-compact-idle="" isOn={compactsWhenIdle(compactableTask, state.config)} label={t("chat.compactIdle.menu")}
+            onClick={() => dispatch({ type: "setTaskCompactIdle", botId: bot.id, threadId: bot.threadId, compactIdle: ownCompactIdleAfterToggle(compactableTask, state.config) })} />
         </>
       )}
-      <Pressable role="menuitem" data-conversation-reset="" onClick={() => { onClose(false); void resetConversation(askConfirm, bot.id, bot.threadId, dispatch); }} className={NEW_ITEM}>
-        <RotateCcw size={14} aria-hidden="true" className="shrink-0 text-ink-secondary" />
-        <span className="truncate">{t("chat.reset.menu")}</span>
-      </Pressable>
-      <Pressable
-        role="menuitem"
-        data-conversation-new=""
-        onClick={() => {
-          dispatch({ type: "newTask", botId: bot.id });
-          onClose(false);
-        }}
-        className={NEW_ITEM}
-      >
-        <SquarePen size={14} aria-hidden="true" className="shrink-0 text-ink-secondary" />
-        <span className="truncate">{t("botPanel.conversations.new")}</span>
-      </Pressable>
-      {newOnDevice && (
-        <Pressable role="menuitem" data-conversation-new-on-device="" onClick={() => { onClose(false); newOnDevice(bot.id); }} className={NEW_ITEM}>
-          <SquarePen size={14} aria-hidden="true" className="shrink-0 text-ink-secondary" />
-          <span className="truncate">{t("deviceMenu.newThread")}</span>
-        </Pressable>
-      )}
+      <SwitcherRow data-conversation-reset="" icon={<RotateCcw size={14} />} label={t("chat.reset.menu")} onClick={() => { onClose(false); void resetConversation(askConfirm, bot.id, bot.threadId, dispatch); }} />
+      <SwitcherRow data-conversation-new="" icon={<SquarePen size={14} />} label={t("botPanel.conversations.new")} onClick={() => { dispatch({ type: "newTask", botId: bot.id }); onClose(false); }} />
+      {newOnDevice && <SwitcherRow data-conversation-new-on-device="" icon={<SquarePen size={14} />} label={t("deviceMenu.newThread")} onClick={() => { onClose(false); newOnDevice(bot.id); }} />}
     </>
   );
 }

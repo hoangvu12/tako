@@ -11,6 +11,7 @@ import type { FollowUp } from "../../../../../../packages/shared/follow-up";
 import { Notice } from "@/components/molecules/Notice";
 import { FormField } from "@/components/molecules/FormDialog";
 import { Dialog } from "@/components/molecules/Dialog";
+import { Problem } from "@/components/molecules/Problem";
 import { fieldLabelCls } from "@/components/molecules/GrokDialog";
 import type { KeyGate } from "./use-key-gate";
 
@@ -87,7 +88,7 @@ function VaultKeyDialog({ botName, keyValue, name: suggested, asIsLabel, onStore
           <TextField data-autofocus="" data-vault-key-name="" value={name} maxLength={80} spellCheck={false} autoComplete="off" disabled={storing}
             wrong={nameWrong} aria-describedby={nameWrong ? ruleId : undefined} onValueChange={(next) => { setName(next); setNameWrong(false); }} />
         </FormField>
-        {nameWrong && <p id={ruleId} role="alert" className="m-0 px-2.5 text-small text-danger">{t("composer.vault.nameRule")}</p>}
+        {nameWrong && <Problem at="inline" id={ruleId} className="px-2.5">{t("composer.vault.nameRule")}</Problem>}
       </form>
     </Dialog>
   );

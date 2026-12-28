@@ -120,14 +120,14 @@ function ConversationRow({ conversation, menu, now, hasActions, isRenaming, onOp
         data-conversation-open=""
         onClick={() => onOpen(conversation.threadId)}
         className={cn(
-          "flex min-h-[34px] min-w-0 flex-1 items-center gap-2 rounded-field py-1 pl-2 pr-1 text-left text-label leading-[18px] text-ink focus-visible:bg-transparent! focus-visible:bg-none! touch:min-h-11",
+          "flex min-h-[34px] min-w-0 flex-1 items-center gap-2 rounded-field py-1 pl-2 pr-1 text-left text-label text-ink focus-visible:bg-transparent! focus-visible:bg-none! touch:min-h-11",
           conversation.current && "font-medium",
         )}
       >
         <span dir="auto" className="min-w-0 flex-1 truncate">{label}</span>
         {conversation.unread && <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-accent" />}
         {conversation.unread && <span className="sr-only">{t("sidebar.unread")}</span>}
-        {ago && <time className="shrink-0 text-small font-normal leading-4 text-ink-tertiary">{ago}</time>}
+        {ago && <time className="shrink-0 text-small font-normal text-ink-tertiary">{ago}</time>}
       </Pressable>}
       {conversation.main ? (
         <span className="flex size-7 shrink-0 items-center justify-center text-ink-secondary touch:size-11" title={t("chat.conversations.main")}>

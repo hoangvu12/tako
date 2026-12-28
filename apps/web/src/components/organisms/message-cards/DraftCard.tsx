@@ -11,7 +11,7 @@ import { formatAppBytes } from "@/components/organisms/mini-apps/AppChrome";
 import { AppLogo, RuleLine, RuleOnOpenCard, Unasked, unaskedWords, useCardRule } from "./AnsweredBar";
 import { PausedByRule, useRuleOffer, WaitsUntil } from "./PermissionCard";
 import { AllowButton, DenyButton, WaysToAllow } from "./AnswerButtons";
-import { ASK_CARD_LIFT, ASK_CARD_RING, CardSettledRow, CardTitlebar } from "./AskCard";
+import { ASK_CARD, CardSettledRow, CardTitlebar } from "./AskCard";
 import { Button } from "@/components/atoms/Button";
 import { TextArea } from "@/components/atoms/TextArea";
 import { TextButton } from "@/components/atoms/TextButton";
@@ -46,7 +46,7 @@ function AppMark({ card }: { card: DraftCardData }) {
 
 function Note({ label, children }: { label?: string; children: ReactNode }) {
   return (
-    <p dir="auto" className="mt-0.5 break-words text-[14px] leading-5 text-ink-secondary">
+    <p dir="auto" className="mt-0.5 break-words text-body text-ink-secondary">
       {label && <span className="text-ink-tertiary">{label} </span>}{children}
     </p>
   );
@@ -73,13 +73,13 @@ function notesOf({ email, messageReview }: DraftCardData, place: "waiting" | "re
   );
 }
 
-const TEXT = "whitespace-pre-wrap break-words text-[15px] leading-[22px] text-ink";
+const TEXT = "whitespace-pre-wrap break-words text-lead text-ink";
 
 function DraftText({ card }: { card: DraftCardData }) {
   const subject = card.email?.subject ?? card.messageReview?.subject;
   return (
     <>
-      {subject && <p dir="auto" className="break-words text-[15px] font-semibold leading-[22px] text-ink">{subject}</p>}
+      {subject && <p dir="auto" className="break-words text-lead font-semibold text-ink">{subject}</p>}
       <p dir="auto" tabIndex={0} aria-label={t(card.email ? "emailReview.body" : "messageReview.text")} className={cn(TEXT, "max-h-96 overflow-auto")}>
         {card.email?.body ?? card.messageReview?.text}
       </p>
@@ -91,7 +91,7 @@ function WhatGoesWithIt({ card }: { card: DraftCardData }) {
   const files = card.email?.files, attachments = card.messageReview?.attachments;
   if (files?.length) {
     return (
-      <div className="flex min-w-0 gap-3 pt-2 text-[13px] leading-5">
+      <div className="flex min-w-0 gap-3 pt-2 text-label leading-5">
         <span className="shrink-0 text-ink-tertiary">{t("emailReview.files")}</span>
         <ul className="min-w-0 flex-1 text-ink-secondary">
           {files.map((file, index) => (
@@ -101,12 +101,12 @@ function WhatGoesWithIt({ card }: { card: DraftCardData }) {
       </div>
     );
   }
-  return attachments ? <p className="pt-2 text-[13px] leading-5 text-ink-secondary">{t(attachments === 1 ? "messageReview.attachments.one" : "messageReview.attachments", { count: attachments })}</p> : null;
+  return attachments ? <p className="pt-2 text-label leading-5 text-ink-secondary">{t(attachments === 1 ? "messageReview.attachments.one" : "messageReview.attachments", { count: attachments })}</p> : null;
 }
 
 function EditRow({ label, dir, value, onChange }: { label: string; dir: "ltr" | "auto"; value: string; onChange: (value: string) => void }) {
   return (
-    <label className="flex min-w-0 items-center gap-3 text-[13px] leading-5">
+    <label className="flex min-w-0 items-center gap-3 text-label leading-5">
       <span className="w-16 shrink-0 text-ink-tertiary">{label}</span>
       <TextField size="card" aria-label={label} dir={dir} value={value} onValueChange={onChange} />
     </label>
@@ -149,12 +149,12 @@ export function DraftCard({ pending, threadId, bot, tag, pager }: { pending: Pen
   };
   const title = t(email ? "emailReview.title" : messageReview!.post ? "messageReview.postTitle" : "messageReview.title");
   return (
-    <div role="group" aria-label={title} data-ask-card="draft" className={cn("w-full max-w-[560px] rounded-[24px] text-start", ASK_CARD_RING, ASK_CARD_LIFT)}>
+    <div role="group" aria-label={title} data-ask-card="draft" className={cn("w-full max-w-[560px] text-start", ASK_CARD)}>
       <CardTitlebar icon={<AppMark card={card} />} label={appName(card)} trailing={card.waitsUntil ? <WaitsUntil at={card.waitsUntil} /> : undefined} />
       <div className="px-4 pt-2">
-        {!(draft && email && !email.reply) && <p dir="auto" className="break-words text-[15px] font-semibold leading-[22px] text-ink">{placeOf(card)}</p>}
+        {!(draft && email && !email.reply) && <p dir="auto" className="break-words text-lead font-semibold text-ink">{placeOf(card)}</p>}
         {notesOf(card, "waiting")}
-        {card.askFirstRule && <p dir="auto" className="break-words text-[14px] leading-5 text-ink-secondary"><PausedByRule rule={card.askFirstRule} /></p>}
+        {card.askFirstRule && <p dir="auto" className="break-words text-body text-ink-secondary"><PausedByRule rule={card.askFirstRule} /></p>}
         {draft && email && <EmailAddressFields email={email} draft={draft} setDraft={setDraft} />}
       </div>
       <div className="px-4 pt-3">

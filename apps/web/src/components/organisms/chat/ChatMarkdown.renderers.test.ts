@@ -7,7 +7,6 @@ vi.mock("react-markdown", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react-markdown")>();
   return { ...actual, default: (props: Record<string, unknown>) => { captured.push(props); return null; } };
 });
-// react-markdown is stubbed above, so every parse counted here is one of ChatMarkdown's own passes.
 vi.mock("mdast-util-from-markdown", async (importOriginal) => {
   const actual = await importOriginal<typeof import("mdast-util-from-markdown")>();
   return { ...actual, fromMarkdown: vi.fn(actual.fromMarkdown) };
@@ -93,7 +92,6 @@ describe("ChatMarkdown rendered once per message", () => {
     const plain = "No names in this one.";
     const named = "Ask @Atlas about it.";
     expect(parses(() => { draw(plain, { mentionPeers: [{ name: "Atlas" }] }); draw(named, { mentionPeers: [{ name: "Atlas" }] }); })).toBe(2);
-    // A new peer list with the same names is the same rendering; a renamed or recoloured peer is not.
     expect(parses(() => { draw(plain, { mentionPeers: [{ name: "Juno" }] }); draw(named, { mentionPeers: [{ name: "Atlas" }] }); })).toBe(0);
     expect(parses(() => draw(named, { mentionPeers: [{ name: "Atlas", color: "red" }] }))).toBe(1);
   });

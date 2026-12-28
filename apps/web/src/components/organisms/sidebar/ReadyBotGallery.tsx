@@ -49,7 +49,7 @@ export function ReadyBotGallery({ search, onAdded }: {
   if (search.trim() && visible.length === 0) return null;
   return <section className="mb-8" aria-labelledby="ready-bots-title">
     <div className="flex flex-wrap items-baseline justify-between gap-2 pb-1.5 pl-2.5 pr-1">
-      <h3 id="ready-bots-title" className="m-0 text-[12px] font-normal leading-4 text-ink/56">{t("readyBots.title")}</h3>
+      <h3 id="ready-bots-title" className="m-0 text-small font-normal text-ink/56">{t("readyBots.title")}</h3>
     </div>
     <div className="mb-2 mt-1 flex flex-wrap gap-2" role="group" aria-label={t("readyBots.categories")}>
       {[null, ...READY_BOT_CATEGORIES].map((value) => <Button key={value ?? "all"} size="row" look={category === value ? "primary" : "secondary"} aria-pressed={category === value} onClick={() => setCategory(value)}>
@@ -60,10 +60,10 @@ export function ReadyBotGallery({ search, onAdded }: {
       {visible.map((bot) => <article key={bot.id} data-ready-bot={bot.id} title={bot.description} className="flex min-w-0 items-center gap-3 rounded-[16px] p-3 hover:bg-ink/[0.035]">
         <TakoAvatar color={bot.look.color} size={32} animated={false} label={bot.name} />
         <div className="flex min-w-0 flex-1 flex-col gap-px">
-          <h4 className="m-0 truncate text-[13px] font-medium leading-[18px] text-ink">{bot.name}</h4>
+          <h4 className="m-0 truncate text-label font-medium text-ink">{bot.name}</h4>
           {failure?.id === bot.id
-            ? <p role="alert" className="m-0 break-words text-[13px] leading-[18px] text-danger">{failure.reason}</p>
-            : <p className="m-0 truncate text-[13px] leading-[18px] text-ink/68">{bot.title} · {t(CATEGORY_KEYS[bot.category])}</p>}
+            ? <p role="alert" className="m-0 break-words text-label text-danger">{failure.reason}</p>
+            : <p className="m-0 truncate text-label text-ink/68">{bot.title} · {t(CATEGORY_KEYS[bot.category])}</p>}
         </div>
         <Button size="row" busy={making === bot.id} disabled={making !== null} aria-label={t("readyBots.addAria", { name: bot.name, title: bot.title })} onClick={() => void add(bot.id)}>{t("readyBots.add")}</Button>
       </article>)}

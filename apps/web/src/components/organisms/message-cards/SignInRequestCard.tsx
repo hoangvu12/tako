@@ -145,7 +145,7 @@ export function SignInRequestCard({ botId, botName, threadId, message }: CardPro
       action: retry,
       detail: <>
         <span>{what} · {after}</span>
-        {error && <span role="alert" className="mt-1 block text-[13px] leading-[18px] text-danger">{error}</span>}
+        {error && <span role="alert" className="mt-1 block text-label text-danger">{error}</span>}
       </>,
     }));
   }
@@ -171,7 +171,7 @@ export function SignInRequestCard({ botId, botName, threadId, message }: CardPro
         <span dir="ltr" className="break-all" data-testid="sign-in-site">{instruction}</span>
         {card.reason && <span className="block"><bdi dir="auto">{card.reason}</bdi></span>}
         {whichBrowser && <span className="block"><bdi dir="auto">{whichBrowser}</bdi></span>}
-        {shownError && <span role="alert" className="mt-1 block text-[13px] leading-[18px] text-danger">{shownError}</span>}
+        {shownError && <span role="alert" className="mt-1 block text-label text-danger">{shownError}</span>}
       </>}
       footer={saving ? undefined : inControl ? <>
         <Button size="card" onClick={() => void answer("cancel")} busy={pending === "cancel"} disabled={pending !== null || control.finishing} title={t("signIn.skipHint", { name: botName })}>
@@ -206,7 +206,7 @@ export function SignInRequestCard({ botId, botName, threadId, message }: CardPro
     >
       {saving && (
         <div data-testid="sign-in-save">
-          <p className="mb-2 text-[13px] leading-snug text-ink-secondary">{t("signIn.save.note", { name: botName, site: target?.site ?? pageHost })}</p>
+          <p className="mb-2 text-label leading-snug text-ink-secondary">{t("signIn.save.note", { name: botName, site: target?.site ?? pageHost })}</p>
           <LoginForm submitLabel={t("signIn.save.submit")} autoFocus onCancel={() => setWantsToSave(false)}
             onSubmit={async (fields) => {
               try {
@@ -265,7 +265,7 @@ export function SignInBanner({
   };
   return (
     <div className="mt-3 text-start" data-testid="sign-in-banner">
-      <div className="text-[13px] leading-relaxed text-warning">
+      <div className="text-label leading-relaxed text-warning">
         <b>{askerName}</b> {t(help.check ? "signIn.bannerCheck" : "signIn.banner", { site: help.site })}
       </div>
       <div className="mt-2 flex gap-2">

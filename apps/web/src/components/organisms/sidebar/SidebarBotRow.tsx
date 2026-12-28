@@ -143,14 +143,14 @@ function ShownRow({ row, rail, main = false, skippedByTab = false, drag, stepsBy
         <SidebarRowFace row={row} rail={rail} main={main} mark={mark} onCall={onCall} />
         {!rail && <div data-row-words className="flex min-w-0 flex-1 flex-col gap-px">
           <div className={cn("flex items-baseline justify-between gap-2", slot ? "pr-11" : "group-focus-seen:pr-7 group-has-[[data-bot-actions][aria-expanded=true]]:pr-7 touch:pr-7 max-md:pr-7")}>
-            <span className={cn("flex min-w-0 grow items-center gap-1.5 truncate text-[14px] leading-5 tracking-[0.01em] text-ink", bold ? "font-semibold" : "font-medium")}>
+            <span className={cn("flex min-w-0 grow items-center gap-1.5 truncate text-body tracking-[0.01em] text-ink", bold ? "font-semibold" : "font-medium")}>
               {renaming ? <RenameField
                 value={bot.name}
                 onEnd={(name) => {
                   setRenaming(false);
                   if (name) dispatch({ type: "updateBot", botId: bot.id, patch: { name } });
                 }}
-                className="h-5 w-full p-0 text-[14px] font-medium leading-5 tracking-[0.01em] touch:text-[14px]"
+                className="h-5 w-full p-0 text-body font-medium leading-5 tracking-[0.01em] touch:text-[14px]"
               /> : <span dir="auto" data-tip-clipped={bot.name} className="self-baseline truncate">{bot.name}</span>}
             </span>
             {renaming ? null
@@ -161,12 +161,12 @@ function ShownRow({ row, rail, main = false, skippedByTab = false, drag, stepsBy
           </div>
           <div className={cn("flex items-center justify-between gap-2", slot && "pr-11")}>
             {deleting ? (
-              <span role="status" className="flex min-w-0 items-center gap-1.5 truncate text-[13px] leading-[18px] text-ink-secondary">
+              <span role="status" className="flex min-w-0 items-center gap-1.5 truncate text-label text-ink-secondary">
                 <Loader2 size={12} className="shrink-0 animate-spin" />
                 {t("sidebar.bot.deletingRow")}
               </span>
             ) : (
-              <span className={cn("flex min-w-0 items-center gap-1.5 truncate text-[13px] leading-[18px] tracking-[0.015em]", waiting ? "text-waiting-ink" : bold && !working && !teammateWait && !queued ? "text-ink" : "text-ink-secondary")}>
+              <span className={cn("flex min-w-0 items-center gap-1.5 truncate text-label tracking-[0.015em]", waiting ? "text-waiting-ink" : bold && !working && !teammateWait && !queued ? "text-ink" : "text-ink-secondary")}>
                 {working && !queued ? <SidebarWorkingWord bot={bot} last={last} />
                   : <span dir="auto" className="truncate">{bot.deviceOffline ? t("otherDevice.offline.row", { device: bot.device?.name ?? "" }) : preview}</span>}
               </span>

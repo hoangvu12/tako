@@ -57,11 +57,11 @@ export function ChatHeadPill({ bot, avatar }: ChatHeadPillProps) {
       className={CHAT_HEAD_PILL}
     >
       <PillFace bot={bot} {...avatar} />
-      <span dir="auto" className="min-w-0 truncate text-body font-medium leading-5">{bot.name}</span>
+      <span dir="auto" className="min-w-0 truncate text-body font-medium">{bot.name}</span>
       {conversation && (
         <>
           <Icon name="chevron-right" size={12} className="shrink-0 text-ink/[0.56]" />
-          <span data-chathead-conversation dir="auto" className="min-w-0 max-w-[180px] truncate text-body font-medium leading-5 text-ink-secondary">{conversation}</span>
+          <span data-chathead-conversation dir="auto" className="min-w-0 max-w-[180px] truncate text-body font-medium text-ink-secondary">{conversation}</span>
         </>
       )}
     </Pressable>
@@ -110,7 +110,7 @@ function ChatHeadPathPill({ bot, avatar, open, label, crumb, ancestors, onToggle
           className={cn(HALF, "shrink-0 pl-[7.5px] pr-2")}
         >
           <PillFace bot={bot} {...avatar} />
-          <span dir="auto" className="min-w-0 max-w-[160px] truncate text-body font-medium leading-5">{bot.name}</span>
+          <span dir="auto" className="min-w-0 max-w-[160px] truncate text-body font-medium">{bot.name}</span>
         </Pressable>
         {folded.length > 0 && (
           <>
@@ -142,7 +142,7 @@ function ChatHeadPathPill({ bot, avatar, open, label, crumb, ancestors, onToggle
               aria-label={t("chat.openThread", { title: levelName(level) })}
               className={cn(HALF, "px-2")}
             >
-              <span dir="auto" className="min-w-0 max-w-[160px] truncate text-body leading-5 text-ink-secondary">{levelName(level)}</span>
+              <span dir="auto" className="min-w-0 max-w-[160px] truncate text-body text-ink-secondary">{levelName(level)}</span>
             </Pressable>
           </Fragment>
         ))}
@@ -163,7 +163,7 @@ function ChatHeadPathPill({ bot, avatar, open, label, crumb, ancestors, onToggle
               {SEPARATOR}
             </>
           )}
-          <span data-chathead-conversation dir="auto" className={cn("min-w-0 max-w-[240px] truncate text-body font-medium leading-5", ancestors.length > 0 ? "text-ink" : "text-ink-secondary")}>{crumb}</span>
+          <span data-chathead-conversation dir="auto" className={cn("min-w-0 max-w-[240px] truncate text-body font-medium", ancestors.length > 0 ? "text-ink" : "text-ink-secondary")}>{crumb}</span>
         </Pressable>
       </div>
       <ConversationSwitcher bot={bot} open={switching} onClose={closeSwitcher} anchor={group} />

@@ -137,7 +137,7 @@ export function ComposerAttachmentStrip({ items, onRemove, onRetry, onDisplayInC
   };
   return (
     <div ref={ref} data-composer-strip className="mt-0.5 mb-0.5 flex min-w-0 flex-col gap-1">
-      {edges.overflows && <p data-composer-attachment-count className="px-0.5 text-[11px] leading-[14px] text-ink/56">{t("composer.attach.count", { count: items.length })}</p>}
+      {edges.overflows && <p data-composer-attachment-count className="px-0.5 text-note leading-[14px] text-ink/56">{t("composer.attach.count", { count: items.length })}</p>}
       <span role="status" className="sr-only">{added ? t("composer.attach.added", { name: attachmentLabel(added), count: items.length }) : ""}</span>
       <div ref={row} data-composer-attachments data-edge-start={edges.start ? "" : undefined} data-edge-end={edges.end ? "" : undefined} style={edgeFade(edges)} role="list" aria-label={t("attach.gallery")} className="pointer-events-none -mx-[9px] -mt-1.5 -mb-[18px] flex min-w-0 flex-nowrap gap-2 overflow-x-auto px-[9px] pt-1.5 pb-[18px] [scrollbar-width:none] *:pointer-events-auto">
         {items.map((a) => a.kind === "image" ? (
@@ -184,7 +184,7 @@ export function ComposerAttachmentStrip({ items, onRemove, onRetry, onDisplayInC
             </span>
             {a.kind === "file" && (
               <UploadRing id={a.id} name={a.name} uploading={Boolean(a.uploading)} failed={Boolean(a.failed)} radius={10}
-                percentClassName="end-2.5 bottom-1.5 text-[11px] leading-[14px] font-medium text-ink/56" />
+                percentClassName="end-2.5 bottom-1.5 text-note leading-[14px] font-medium text-ink/56" />
             )}
             <span className={cn("flex shrink-0 items-center", !(a.kind === "file" && a.failed) && TILE_REMOVE)}>
               {a.kind === "file" && a.failed && (

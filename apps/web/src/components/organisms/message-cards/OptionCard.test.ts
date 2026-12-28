@@ -93,7 +93,6 @@ describe("OptionCard", () => {
 
   it("offers a closed set of choices with no free-text box", () => {
     const offer = { title: "Claude is out of quota", subtitle: "Continue this conversation with another AI?", options: ["Codex", "not now"], requestId: "r1" };
-    // an open question keeps its box; the same card marked fixedOptions drops it
     expect(render(offer)).toContain("<textarea");
     const markup = render({ ...offer, fixedOptions: true });
     expect(markup).toContain('data-ask-card="pending"');

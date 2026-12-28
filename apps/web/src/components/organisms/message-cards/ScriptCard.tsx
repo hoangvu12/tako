@@ -91,12 +91,12 @@ function ListRow({ row, open, onToggle, faces, columns }: { row: Row; open: bool
     <li>
       <Pressable disabled={!opens} aria-expanded={opens ? open : undefined} onClick={onToggle} className={cn(ROW, columns, faces ? "gap-2.5" : "gap-3")}>
         {faces && <span className="flex size-6 shrink-0">{row.bot && face(row.bot, 24)}</span>}
-        <span dir="auto" className="min-w-0 truncate font-medium">{row.name}{row.aside && <span className="ms-2 text-[13px] font-normal leading-[18px] text-ink-tertiary">{row.aside}</span>}</span>
+        <span dir="auto" className="min-w-0 truncate font-medium">{row.name}{row.aside && <span className="ms-2 text-label font-normal text-ink-tertiary">{row.aside}</span>}</span>
         <span dir="auto" className="min-w-0 truncate tabular-nums text-ink-secondary">{facts ? counted("server.scriptList.facts", facts.length) : row.middle}</span>
         {opens && <ChevronRight size={14} aria-hidden="true" className={cn("text-ink-tertiary", open ? "rotate-90" : "rtl:-scale-x-100")} />}
       </Pressable>
       {open && (
-        <div dir="auto" className={cn("break-words pb-2 pe-[30px] text-[13px] leading-[22px] text-ink-secondary", faces ? "ps-[42px]" : "ps-2")}>
+        <div dir="auto" className={cn("break-words pb-2 pe-[30px] text-label leading-[22px] text-ink-secondary", faces ? "ps-[42px]" : "ps-2")}>
           {shown?.map((fact, index) => <p key={index}>{fact}</p>)}
           {left > 0 && <TextButton onClick={() => setEvery(true)} className="-ms-1.5">{t("scriptCard.more", { count: left })}</TextButton>}
           {detail && <p className="whitespace-pre-wrap">{detail}</p>}
@@ -122,14 +122,14 @@ function WhatItDoes({ items }: { items: readonly ScriptListItem[] }) {
 
 function BotSays({ title, steps, name }: Pick<ScriptWords, "title" | "steps"> & { name: string }) {
   return (
-    <div className="mx-4 mt-3.5 text-[14px] leading-5 text-ink">
-      <p className="text-[13px] leading-[18px] text-ink-tertiary">{t("scriptCard.says", { name })}</p>
+    <div className="mx-4 mt-3.5 text-body text-ink">
+      <p className="text-label text-ink-tertiary">{t("scriptCard.says", { name })}</p>
       <p dir="auto" className="mt-1 break-words font-medium">{title}</p>
       {steps && (
         <ol className="mt-1">
           {steps.map((step, index) => (
             <li key={index} className="flex min-h-7 items-center gap-2.5">
-              <span aria-hidden="true" className="flex size-5 shrink-0 items-center justify-center rounded-full bg-(--card-fill) text-[12px] leading-4 tabular-nums text-ink-secondary">{index + 1}</span>
+              <span aria-hidden="true" className="flex size-5 shrink-0 items-center justify-center rounded-full bg-(--card-fill) text-small tabular-nums text-ink-secondary">{index + 1}</span>
               <span dir="auto" className="min-w-0 break-words">{step}</span>
             </li>
           ))}
@@ -144,7 +144,7 @@ function ScriptCode({ code }: { code: string }) {
   const lines = code.split("\n"), left = whole ? 0 : lines.length - CODE_LINES_SHOWN;
   const shown = left > 0 ? lines.slice(0, CODE_LINES_SHOWN).join("\n") : code;
   const markup = useHighlightedCode(shown, "js");
-  const text = "overflow-x-auto font-mono text-[13px] leading-5 text-ink [&_pre]:m-0 [&_pre]:!bg-transparent [&_pre]:p-0";
+  const text = "overflow-x-auto font-mono text-label leading-5 text-ink [&_pre]:m-0 [&_pre]:!bg-transparent [&_pre]:p-0";
   return (
     <div dir="ltr" className="rounded-[12px] bg-(--card-code-fill) px-3.5 pb-1.5 pt-2.5">
       {markup ? <div className={text} dangerouslySetInnerHTML={markup} /> : <pre className={text}>{shown}</pre>}
@@ -172,7 +172,7 @@ function ViewScript({ script, inRecord = false }: { script: ScriptWords; inRecor
       {open && (
         <div className={inRecord ? "mt-1" : "mx-4"}>
           <ScriptCode code={script.code} />
-          {script.first && <div className="mt-3 text-[13px] leading-[18px] text-ink-tertiary">{t("scriptCard.startsWith")}<AskDetail text={script.first} mono /></div>}
+          {script.first && <div className="mt-3 text-label text-ink-tertiary">{t("scriptCard.startsWith")}<AskDetail text={script.first} mono /></div>}
         </div>
       )}
     </>
@@ -195,7 +195,7 @@ export function ScriptCard({ card, script, asker, name, pager, actions }: { card
           <Faces items={items} asker={asker} />
           <h3 dir="auto" aria-live="polite" className="mt-3 break-words text-[20px] font-semibold leading-[26px] text-ink">{scriptQuestion(card, name)}</h3>
           {card.held && (
-            <p className="mt-1.5 flex items-start gap-1.5 text-[13px] leading-[18px] text-warning">
+            <p className="mt-1.5 flex items-start gap-1.5 text-label text-warning">
               <TriangleAlert size={13} aria-hidden="true" className="mt-0.5 shrink-0" />
               <span>{card.held}</span>
             </p>
@@ -205,7 +205,7 @@ export function ScriptCard({ card, script, asker, name, pager, actions }: { card
         <BotSays title={script.title} steps={script.steps} name={name} />
         <ViewScript script={script} />
       </div>
-      <div className="flex flex-wrap items-center justify-end gap-2 p-4">{pager}{note && <p className="me-auto text-[13px] leading-[18px] text-ink-tertiary">{note}</p>}{actions}</div>
+      <div className="flex flex-wrap items-center justify-end gap-2 p-4">{pager}{note && <p className="me-auto text-label text-ink-tertiary">{note}</p>}{actions}</div>
     </div>
   );
 }
@@ -220,13 +220,13 @@ const MARK: Record<NonNullable<Row["state"]>, ReactNode> = {
 function RecordRow({ row }: { row: Row }) {
   const why = row.state === "unknown" ? t("scriptList.unknown") : row.error;
   return (
-    <li className="py-1.5 text-[14px] leading-5 text-ink">
+    <li className="py-1.5 text-body text-ink">
       <span className="flex items-center gap-2">
         {row.state && MARK[row.state]}
         <span dir="auto" className="min-w-0 truncate">{row.name}</span>
         <span dir="auto" className="min-w-0 truncate text-ink-tertiary">{row.facts ? counted("server.scriptList.facts", row.facts.length) : row.aside ?? row.middle}</span>
       </span>
-      {why && <span dir="auto" className="block break-words ps-[21px] text-[13px] leading-[18px] text-ink-secondary">{why}</span>}
+      {why && <span dir="auto" className="block break-words ps-[21px] text-label text-ink-secondary">{why}</span>}
     </li>
   );
 }

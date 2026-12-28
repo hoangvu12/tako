@@ -45,7 +45,7 @@ function folderOf(path: string): string {
 function Exact({ text }: { text: string }) {
   return (
     <pre tabIndex={0} aria-label={t("approval.aria.details")}
-      className="mt-2 max-h-40 w-full overflow-auto whitespace-pre-wrap break-words rounded-[12px] border border-transparent bg-(--card-code-fill) px-3 py-2 text-start font-mono text-[13px] leading-[18px] text-ink">
+      className="mt-2 max-h-40 w-full overflow-auto whitespace-pre-wrap break-words rounded-[12px] border border-transparent bg-(--card-code-fill) px-3 py-2 text-start font-mono text-label text-ink">
       <RevealedText text={text} />
     </pre>
   );
@@ -97,7 +97,7 @@ function Asked({ text, alreadyNamed }: { text: string; alreadyNamed?: string }) 
   return (
     <dl tabIndex={0} aria-label={t("approval.aria.details")} className="mt-2 max-h-60 overflow-y-auto overscroll-contain rounded-[12px] bg-(--card-code-fill) px-3.5 py-1.5">
       {fields.map(([name, value]) => (
-        <div key={name} className="grid min-h-[34px] grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start gap-3 py-1.5 text-[14px] leading-5 sm:grid-cols-[176px_minmax(0,1fr)]">
+        <div key={name} className="grid min-h-[34px] grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start gap-3 py-1.5 text-body sm:grid-cols-[176px_minmax(0,1fr)]">
           <dt className="break-words text-ink">{name}</dt>
           <dd dir="auto" className="min-w-0 whitespace-pre-wrap font-medium text-ink [overflow-wrap:anywhere]"><RevealedText text={value} /></dd>
         </div>
@@ -116,7 +116,7 @@ export const unaskedWords = (did: keyof typeof UNASKED, because: OptionCardData[
 
 export function Unasked({ words }: { words: string }) {
   return (
-    <p className="mt-3 flex items-center gap-1.5 text-[13px] leading-[18px]">
+    <p className="mt-3 flex items-center gap-1.5 text-label">
       <Check size={14} aria-hidden="true" className="shrink-0 text-success" />
       <span className="min-w-0 break-words">{words}</span>
     </p>
@@ -134,11 +134,11 @@ export function RuleLine({ title, rule, removed = false, undo }: { title: string
   return (
     <div data-under-rule="" className={cn("mt-3 flex items-end gap-3", undo && "max-sm:flex-col max-sm:items-stretch max-sm:gap-2")}>
       <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-1.5 text-[13px] leading-[18px] text-ink-tertiary">
+        <p className="flex items-center gap-1.5 text-label text-ink-tertiary">
           <ShieldCheck size={14} aria-hidden="true" className="shrink-0" />
           <span className="min-w-0 break-words">{title}</span>
         </p>
-        <p dir="auto" className="break-words text-[14px] leading-5 text-ink">{rule}</p>
+        <p dir="auto" className="break-words text-body text-ink">{rule}</p>
       </div>
       {!removed && <span className="flex shrink-0 items-center justify-end gap-1">{undo}<EditRule rule={rule} /></span>}
     </div>
@@ -240,7 +240,7 @@ function stepBar(card: OptionCardData, kind: ToolKind, botName: string, here: st
 
 function proposalBar(card: OptionCardData): Bar {
   const text = card.subtitle ?? "", held = tFromServer(card.heldCode, card.held);
-  const detail = text.trim() || held ? <>{text.trim() && <Exact text={text} />}{held && <p className="mt-2 text-[13px] leading-[18px] text-warning">{held}</p>}</> : undefined;
+  const detail = text.trim() || held ? <>{text.trim() && <Exact text={text} />}{held && <p className="mt-2 text-label text-warning">{held}</p>}</> : undefined;
   const routine = card.routineRequest?.operation, deleted = card.teamSetupRequest?.deletion;
   const [icon, label, name] = routine ? [<Icon name="clock" size={13} />, t("side.tab.routine"), routine.action === "create" ? routine.routine.name : ""]
     : card.skillRequest ? [<ShieldCheck size={13} />, t("composer.command.skillTag"), card.skillRequest.name]
@@ -287,7 +287,7 @@ export function useCardRule(card: OptionCardData, threadId: string | undefined, 
   const nextTime = (className?: string) => offer && !showsRule
     ? <Button size="card" onClick={() => setShowsRule(true)} className={className}>{t("permCard.alwaysNextTime")}</Button> : undefined;
   const undo = mayChange && ruleSaved && !ruleSaved.wasThere
-    ? <UndoSlot undone={ruleSaved.undone === true} undoing={busy} onUndo={() => change(false)} takesBack="rule" className="text-[13px] leading-[18px]" /> : undefined;
+    ? <UndoSlot undone={ruleSaved.undone === true} undoing={busy} onUndo={() => change(false)} takesBack="rule" className="text-label" /> : undefined;
   if (ruleStandsBelow) return { below: ruleSaved && <RuleLine title={t(saved ? "permCard.ruleSaved" : "permCard.ruleRemoved")} rule={ruleSaved.rule} removed={!saved} undo={undo} /> };
   const onPhone = saved ? <EditRule rule={saved} /> : nextTime();
   return {

@@ -9,7 +9,7 @@ export function OpenApproval({ message, threadId, bot, name, askerNamedAbove, ta
   if (!pending) return null;
   if (isDraftCard(message.card)) return <DraftCard pending={pending} threadId={threadId} bot={bot} tag={tag} />;
   return (
-    <div className={cn("w-full rounded-[24px]", ASK_CARD_RING)}>
+    <div className={cn("w-full", ASK_CARD_RING)}>
       <PendingApprovalPanel pending={pending} botName={name} asker={bot} askerNamedAbove={askerNamedAbove} bot={bot}
         actions={<PendingApprovalActions part="primary" tag={tag} pending={pending} threadId={threadId} bot={bot} />} />
     </div>

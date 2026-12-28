@@ -77,7 +77,7 @@ function ShownTile({ row, drag, dragging, drop, prevId, nextId }: TileProps & { 
       onPointerCancel={() => setPointerOn(false)}
       onDragStartCapture={() => setPointerOn(false)}
       className={cn(
-        "flex h-[100px] w-[80px] shrink-0 cursor-default flex-col items-center rounded-[10px] bg-[var(--tile)] px-1 pt-2 transition-colors duration-150 not-forced-colors:outline-none",
+        "flex h-[100px] w-[80px] shrink-0 cursor-default flex-col items-center rounded-field bg-[var(--tile)] px-1 pt-2 transition-colors duration-150 not-forced-colors:outline-none",
         selected ? "[--tile:var(--color-raised)]" : "[--tile:var(--color-panel)] hover:[--tile:color-mix(in_srgb,var(--color-raised)_50%,var(--color-panel))]",
         tileDragClass({ drag, dragging, drop }),
       )}
@@ -100,7 +100,7 @@ function ShownTile({ row, drag, dragging, drop, prevId, nextId }: TileProps & { 
             <OnCallMark size="tile" />
           </span>
         ) : waiting ? (
-          <span data-testid="waiting-dot" aria-hidden="true" className={cn("absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-warning text-[11px] font-black leading-none text-panel", RING)}>!</span>
+          <span data-testid="waiting-dot" aria-hidden="true" className={cn("absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-warning text-note font-black leading-none text-panel", RING)}>!</span>
         ) : working ? dot("working-dot", "bg-success")
           : teammateWait ? dot("teammate-wait-dot", "bg-accent")
           : queued ? dot("queued-dot", "bg-ink-tertiary")
@@ -118,8 +118,8 @@ function ShownTile({ row, drag, dragging, drop, prevId, nextId }: TileProps & { 
           editRequest={renamesAsked}
           onCommit={rename}
           onEditingChange={setRenaming}
-          className="min-w-0 truncate text-center text-[13px] font-medium leading-4 text-ink"
-          inputClassName="w-full rounded bg-inset px-1 text-center text-[13px] font-medium leading-4 touch:text-[13px]"
+          className="min-w-0 truncate text-center text-label font-medium leading-4 text-ink"
+          inputClassName="w-full rounded bg-inset px-1 text-center text-label font-medium leading-4 touch:text-[13px]"
         />
       </span>
     </MenuContextTrigger>
@@ -130,7 +130,7 @@ export function SidebarNoBots() {
   const chiefStep = useChiefStepOpen();
   const hasOwnBots = useStorePart((state) => state.bots.some((bot) => !bot.hidden && !bot.defaultBot));
   if (!chiefStep || hasOwnBots) return null;
-  return <p data-sidebar-empty="" className="px-5 pt-4 text-[13px] leading-[18px] text-ink-tertiary">{t("onboarding.shell.noBots")}</p>;
+  return <p data-sidebar-empty="" className="px-5 pt-4 text-label text-ink-tertiary">{t("onboarding.shell.noBots")}</p>;
 }
 
 export function SidebarTileGrid({ botIds, locale }: { botIds: readonly string[]; locale: string }) {

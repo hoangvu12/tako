@@ -56,7 +56,7 @@ export const messageDraftEdits = (draft: EmailDraft): MessageEdits | null => dra
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex min-w-0 gap-3 text-[13px] leading-5">
+    <div className="flex min-w-0 gap-3 text-label leading-5">
       <span className="w-16 shrink-0 text-ink-tertiary">{label}</span>
       <span dir="auto" className="min-w-0 flex-1 break-words text-ink">{children}</span>
     </div>
@@ -65,7 +65,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 
 export function EmailProblemLine({ problem }: { problem: NonNullable<OptionCardData["emailProblem"]> }) {
   return (
-    <p role="alert" className="flex items-start gap-1.5 text-[13px] leading-[18px] text-warning">
+    <p role="alert" className="flex items-start gap-1.5 text-label text-warning">
       <TriangleAlert size={13} aria-hidden="true" className="mt-0.5 shrink-0" />
       <span className="min-w-0 break-words">{problem.kind === "failed" ? t("emailReview.refused", { reason: problem.reason }) : t(problem.kind === "gone" ? "emailReview.fileGone" : "emailReview.changed", { what: problem.what })}</span>
     </p>
@@ -74,14 +74,14 @@ export function EmailProblemLine({ problem }: { problem: NonNullable<OptionCardD
 
 export function PurchaseSummaryView({ purchase }: { purchase: PurchaseSummary }) {
   return (
-    <div data-purchase-summary="" className="space-y-2.5 rounded-[14px] bg-(--card-code-fill) px-3.5 py-3">
+    <div data-purchase-summary="" className="space-y-2.5 rounded-window bg-(--card-code-fill) px-3.5 py-3">
       <p dir="auto" className="flex items-center gap-1.5 text-[13px] text-ink-secondary">
         <Store size={13} aria-hidden="true" className="shrink-0" />
         <span className="min-w-0 truncate">{purchase.merchant}</span>
       </p>
       <ul data-purchase-items="" tabIndex={0} aria-label={t("purchase.recordTitle", { merchant: purchase.merchant })} className="max-h-40 space-y-1 overflow-y-auto overscroll-contain">
         {purchase.items.map((item, index) => (
-          <li key={index} className="flex min-w-0 items-baseline gap-2 text-[14px] leading-5 text-ink">
+          <li key={index} className="flex min-w-0 items-baseline gap-2 text-body text-ink">
             <span className="shrink-0 tabular-nums text-ink-secondary">{item.quantity} ×</span>
             <span dir="auto" className="min-w-0 flex-1 break-words">{item.name}</span>
             {item.price && <span className="shrink-0 tabular-nums">{item.price}</span>}
@@ -89,8 +89,13 @@ export function PurchaseSummaryView({ purchase }: { purchase: PurchaseSummary })
         ))}
       </ul>
       <div className="space-y-1">
-        {purchase.shipping && <Row label={t("purchase.shipping")}>{purchase.shipping}</Row>}
-        <div className="flex items-baseline justify-between gap-3 text-[15px] font-semibold leading-[22px] text-ink">
+        {purchase.shipping && (
+          <div className="flex items-baseline justify-between gap-3 text-body text-ink-secondary">
+            <span>{t("purchase.shipping")}</span>
+            <span className="tabular-nums">{purchase.shipping}</span>
+          </div>
+        )}
+        <div className="flex items-baseline justify-between gap-3 text-lead font-semibold text-ink">
           <span>{t("purchase.total")}</span>
           <span className="tabular-nums">{purchase.total}</span>
         </div>
@@ -147,7 +152,7 @@ export function ReviewRecord({ card, threadId }: { card: OptionCardData; threadI
 }
 
 const ORDER_ROW = "flex min-h-[34px] items-center justify-between gap-3 py-1.5";
-const ORDER_FACT = "flex items-start gap-2 text-[13px] leading-[18px]";
+const ORDER_FACT = "flex items-start gap-2 text-label";
 
 export function PurchaseRecord({ card, threadId }: { card: OptionCardData; threadId?: string }) {
   const purchase = card.purchase!;
@@ -161,7 +166,7 @@ export function PurchaseRecord({ card, threadId }: { card: OptionCardData; threa
       summary={saved ?? (agreed ? `${t("purchase.confirmedBar")} · ${purchase.total}` : notBought)} summaryWraps={Boolean(saved)} title={title} action={action} below={below}
       detail={(
         <div data-purchase-summary="" className="space-y-3 pt-2">
-          <div className="rounded-[14px] bg-(--card-code-fill) px-3.5 py-1.5 text-[14px] leading-5 text-ink">
+          <div className="rounded-window bg-(--card-code-fill) px-3.5 py-1.5 text-body text-ink">
             <ul tabIndex={0} aria-label={title} className="max-h-40 overflow-y-auto overscroll-contain">
               {purchase.items.map((item, index) => (
                 <li key={index} className={ORDER_ROW}>
@@ -181,7 +186,7 @@ export function PurchaseRecord({ card, threadId }: { card: OptionCardData; threa
             </div>
           )}
           {card.underRule ? <RuleLine title={t("permCard.underRule")} rule={card.underRule} /> : (
-            <p className="flex items-center gap-1.5 pt-[3px] text-[13px] leading-[18px]">
+            <p className="flex items-center gap-1.5 pt-[3px] text-label">
               {OUTCOME_MARK[agreed ? "done" : "not-done"]}
               <span className="min-w-0 break-words">{agreed ? t(card.autoApplied ? "purchase.notAsked" : "purchase.confirmed") : notBought}</span>
             </p>

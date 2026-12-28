@@ -11,7 +11,7 @@ import { createMenuController, MenuRows, MenuTrigger, SharedMenu, type MenuContr
 export const ACTION_ICON = { size: 16, strokeWidth: 1.6 } as const;
 
 export const MESSAGE_ACTION_TOUCH = "pointer-coarse:size-9";
-const MENU_ACTION = "tako-press inline-flex size-6 items-center justify-center rounded-square text-ink-secondary hover:bg-fill hover:text-ink aria-expanded:bg-fill aria-expanded:text-ink pointer-coarse:size-9";
+const MENU_ACTION = "tako-press inline-flex size-6 items-center justify-center rounded-square text-ink-secondary hover:bg-fill hover:text-ink keyboard:text-ink aria-expanded:bg-fill aria-expanded:text-ink pointer-coarse:size-9";
 
 export type MessageMenuItem = MenuRow & { idleOnly?: boolean };
 

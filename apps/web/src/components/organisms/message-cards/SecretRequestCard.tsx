@@ -9,7 +9,7 @@ import { t } from "@/lib/i18n";
 import { useAnswerFailed } from "@/lib/use-answer-failed";
 import { api, ApiError, useStore, type Message } from "@/state/store";
 import { friendlyError, plainErrorLine } from "@/lib/plain-error";
-import { AskCard, CardSettledRow, returnFocusToComposer } from "./AskCard";
+import { AskCard, AskError, CardSettledRow, returnFocusToComposer } from "./AskCard";
 import { PasswordField } from "@/components/atoms/PasswordField";
 import { TextField } from "@/components/atoms/TextField";
 import { TextButton } from "@/components/atoms/TextButton";
@@ -238,7 +238,7 @@ function SecretRequestCardBody({
         title={description}
         status={status}
         action={retry}
-        detail={error && <span role="alert" className="mt-1 block text-[13px] leading-[18px] text-danger">{declined ? error : `${t("secretCard.resumeFailed")}: ${error}`}</span>}
+        detail={error && <span role="alert" className="mt-1 block text-label text-danger">{declined ? error : `${t("secretCard.resumeFailed")}: ${error}`}</span>}
       />
     );
   }
@@ -301,14 +301,14 @@ function SecretRequestCardBody({
             )}
           </div>
         )}
-        {error && <p role="alert" className="mt-2 text-[13px] leading-[18px] text-danger">{error}</p>}
+        {error && <AskError>{error}</AskError>}
         <div className="mt-4 flex items-center gap-3">
-          <span className="flex min-w-0 flex-1 items-center gap-1.5 text-[12px] leading-4 text-ink-tertiary">
+          <span className="flex min-w-0 flex-1 items-center gap-1.5 text-small text-ink-tertiary">
             <LockKeyhole size={12} aria-hidden="true" className="shrink-0" />
             {passwordsDiffer ? <span role="alert" className="min-w-0 text-danger">{t("secretCard.backup.differ")}</span> : <span className="min-w-0">{note}</span>}
           </span>
           <Button type="submit" size="card" look="primary" busy={saving} disabled={(!value.trim() && !savedLocally) || (email && !address.trim()) || (backup && (value.length < 12 || again !== value))}>
-            {savedLocally ? "Continue task" : backup ? t("secretCard.backup.make") : custom ? t("secretCard.submit") : "Save securely"}
+            {t(savedLocally ? "connectors.card.continueTask" : backup ? "secretCard.backup.make" : custom ? "secretCard.submit" : "secretCard.saveSecurely")}
           </Button>
         </div>
       </form>

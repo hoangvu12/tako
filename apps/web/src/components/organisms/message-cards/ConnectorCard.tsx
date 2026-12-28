@@ -20,7 +20,7 @@ import { signInTogether } from "@/components/organisms/connect-apps/sign-in-toge
 import { connectsInOneClick, connectsOnlyOnComputer, refusalOf, signInWay } from "@/components/organisms/connect-apps/use-app-connections";
 import { mcpSignInLink } from "@/lib/mcp-sign-in";
 import { cn } from "@/lib/cn";
-import { ASK_CARD_LIFT, ASK_CARD_RING } from "./AskCard";
+import { ASK_CARD } from "./AskCard";
 import { CardHint } from "./CardHint";
 import { EventRow } from "@/components/organisms/chat/EventRow";
 import { ServiceTile, type TileArt } from "@/components/atoms/icons/ServiceIcon";
@@ -209,9 +209,9 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; thr
 
   const icon = listingIcon({ id: connector.slug, label: connector.label, logo: listing?.logo });
   const tile = <ServiceTile size={44} card={{ label: connector.label, ...icon }} />;
-  const errorLine = error && <p role="alert" className="m-0 px-4 pb-4 text-[13px] leading-[18px] text-danger">{typeof error === "string" ? error : t(error.key)}</p>;
+  const errorLine = error && <p role="alert" className="m-0 px-4 pb-4 text-label text-danger">{typeof error === "string" ? error : t(error.key)}</p>;
   const waitingLine = authorizing && (
-    <p role="status" className="m-0 flex items-center gap-2 px-4 pb-4 text-[14px] leading-5 tracking-[0.01em] text-ink/[0.68]">
+    <p role="status" className="m-0 flex items-center gap-2 px-4 pb-4 text-body tracking-[0.01em] text-ink/[0.68]">
       <Spinner size="icon" />
       {t("connectors.card.waitingFor", { name: connector.label })}
     </p>
@@ -311,8 +311,8 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; thr
             connections={{ state, flow, notAllowed, signIn: (request) => { if (together) setAsking(request); else void startAppSignIn(request, device); }, cancel: cancelAppSignIn }} onDone={() => setFilling(false)} />
         </div>
       )}
-      {onComputer && <p className="px-4 pb-3 text-[13px] leading-[18px] text-ink/[0.68]">{t("connectApps.key.onComputer", { name: connector.label })}</p>}
-      {refusal && <p role="status" className="px-4 pb-3 text-[13px] leading-[18px] text-ink/[0.68]">{refusal}</p>}
+      {onComputer && <p className="px-4 pb-3 text-label text-ink/[0.68]">{t("connectApps.key.onComputer", { name: connector.label })}</p>}
+      {refusal && <p role="status" className="px-4 pb-3 text-label text-ink/[0.68]">{refusal}</p>}
       {!form && errorLine}
       {flow?.askAddress && (
         <TextButton onClick={openApp} className="mx-2.5 mb-3 self-start">{t("connectApps.address.open")}</TextButton>
@@ -323,7 +323,7 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; thr
             event.preventDefault();
             void connect();
           }
-        }} className="mx-4 mb-3 inline-block self-start text-[12px] leading-4 tracking-[0.015em] text-ink/[0.68] underline">
+        }} className="mx-4 mb-3 inline-block self-start text-small tracking-[0.015em] text-ink/[0.68] underline">
           {t("connectors.openAuthorizationPage")}
         </a>
       )}
@@ -338,8 +338,8 @@ function LeftOutApp({ art, company, flow, onTryAgain }: { art: TileArt; company:
     <div data-left-out="" className="mx-4 flex items-center gap-2.5 border-t border-edge pb-3.5 pt-3">
       <ServiceTile size={32} card={art} />
       <div className="min-w-0 flex-1">
-        <p className="m-0 truncate text-[13px] font-medium leading-[18px] text-ink">{art.label}</p>
-        <p role="status" className={cn("m-0 text-[12px] leading-4 [overflow-wrap:anywhere]", waiting ? "text-ink/[0.68]" : "text-warning")}>{said}</p>
+        <p className="m-0 truncate text-label font-medium text-ink">{art.label}</p>
+        <p role="status" className={cn("m-0 text-small [overflow-wrap:anywhere]", waiting ? "text-ink/[0.68]" : "text-warning")}>{said}</p>
       </div>
       <Button size="row" disabled={flow?.step === "opening" || flow?.step === "finishing"} onClick={waiting ? reopenAppSignIn : onTryAgain}>{t(waiting ? "connectors.card.reopen" : "connectors.card.tryAgain")}</Button>
     </div>
@@ -361,18 +361,18 @@ function ConnectorFrame({ state, label, tile, name, title, description, actions,
 }) {
   return (
     <div role="group" aria-label={label} data-tour={state === "pending" ? "connector" : undefined} data-ask-card={state} className="flex w-full max-w-[560px] flex-col gap-2 text-start">
-      <section className={cn("flex flex-col rounded-[24px]", ASK_CARD_RING, ASK_CARD_LIFT)}>
+      <section className={cn("flex flex-col", ASK_CARD)}>
         <div className="flex flex-wrap items-center gap-2.5 p-4">
           {tile}
           <div className="min-w-0 grow basis-28 py-0.5" title={title}>
-            <p className={cn("m-0 text-[14px] font-medium leading-5 tracking-[0.01em] text-ink", state === "settled" ? "line-clamp-2" : "truncate")}><bdi dir="auto">{name ?? label}</bdi></p>
-            <div className="text-[14px] [overflow-wrap:anywhere] leading-5 tracking-[0.01em] text-ink/[0.68]">{breakingAfterAt(description)}</div>
+            <p className={cn("m-0 text-body font-medium tracking-[0.01em] text-ink", state === "settled" ? "line-clamp-2" : "truncate")}><bdi dir="auto">{name ?? label}</bdi></p>
+            <div className="text-body [overflow-wrap:anywhere] tracking-[0.01em] text-ink/[0.68]">{breakingAfterAt(description)}</div>
           </div>
           {actions && <div className="ms-auto flex shrink-0 items-center gap-2">{actions}</div>}
         </div>
         {children}
       </section>
-      {note && <p className="m-0 px-4 text-[12px] leading-4 tracking-[0.01em] text-ink/[0.56]">{note}</p>}
+      {note && <p className="m-0 px-4 text-small tracking-[0.01em] text-ink/[0.56]">{note}</p>}
     </div>
   );
 }

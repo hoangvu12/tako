@@ -10,6 +10,7 @@ import { quietText } from "@/lib/quiet-text";
 import { t } from "@/lib/i18n";
 import type { StepQuiet } from "../../../../../../packages/shared/turn-progress";
 import { PLAIN_THINKING_PHASE, useStatusLabel, WORD_SWAP } from "./use-status-label";
+import "./turn-presence.css";
 
 export const STATUS_EXIT_MS = pacedMs(200);
 

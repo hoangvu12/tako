@@ -7,7 +7,7 @@ export function SkillFiles({ request }: { request: Pick<SkillRequestCardData, "n
       <pre
         tabIndex={0}
         aria-label={`Full SKILL.md for ${request.name}`}
-        className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words font-mono text-[12px] leading-relaxed text-ink"
+        className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words font-mono text-small leading-relaxed text-ink"
       >
         {request.preview}
       </pre>
@@ -17,7 +17,7 @@ export function SkillFiles({ request }: { request: Pick<SkillRequestCardData, "n
           <pre
             tabIndex={0}
             aria-label={`Full ${file.path} for ${request.name}`}
-            className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap break-words font-mono text-[12px] leading-relaxed text-ink"
+            className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap break-words font-mono text-small leading-relaxed text-ink"
           >
             {file.content}
           </pre>

@@ -50,7 +50,7 @@ const dropLists = (sections: readonly OrderedSection[]) => new Map([
 
 function SharedListNote() {
   const shared = useStorePart((state) => state.sharedList);
-  return shared && <p data-sidebar-shared-list={shared} role="status" className="m-0 px-3 py-1 text-[12px] leading-4 text-ink-secondary">{t(`sidebar.sharedList.${shared}`)}</p>;
+  return shared && <p data-sidebar-shared-list={shared} role="status" className="m-0 px-3 py-1 text-small text-ink-secondary">{t(`sidebar.sharedList.${shared}`)}</p>;
 }
 
 function NeedsYou({ botIds, line, rows: { rail, mainBot, onlyTabStop, locale } }: { botIds: readonly string[]; line: boolean; rows: RowsPlace }) {

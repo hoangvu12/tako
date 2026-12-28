@@ -29,7 +29,7 @@ function linesSummary(lines: readonly ChangedLine[]): string {
 export function ChangedText({ lines }: { lines: readonly ChangedLine[] }) {
   const near = (index: number) => lines.slice(Math.max(0, index - 1), index + 2).some(({ is }) => is !== "same");
   return (
-    <div dir="auto" className="mb-2 max-h-60 overflow-y-auto rounded-[8px] bg-(--card-code-fill) py-2 text-[13px] leading-5">
+    <div dir="auto" className="mb-2 max-h-60 overflow-y-auto rounded-[8px] bg-(--card-code-fill) py-2 text-label leading-5">
       {lines.map(({ line, is }, index) => near(index) ? (
         <div key={index} className={cn("grid grid-cols-[12px_minmax(0,1fr)] gap-2 px-3", is === "added" ? "bg-success/10 text-ink" : is === "removed" ? "bg-danger/10 text-ink-secondary" : "text-ink-tertiary")}>
           <span className={cn("select-none", is === "added" ? "text-ink" : "text-ink-tertiary")}>{is === "added" ? "+" : is === "removed" ? "−" : ""}</span>
@@ -55,7 +55,7 @@ function FromTo({ row, words }: { row: SettingChange; words: SettingWords }) {
   );
 }
 
-const ROW_GRID = "grid min-h-[34px] grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-3 py-1.5 text-[14px] leading-5 sm:grid-cols-[176px_minmax(0,1fr)]";
+const ROW_GRID = "grid min-h-[34px] grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-3 py-1.5 text-body sm:grid-cols-[176px_minmax(0,1fr)]";
 
 function SettingRow({ row, words }: { row: SettingChange; words: SettingWords }) {
   const [open, setOpen] = useState(false);
@@ -86,11 +86,11 @@ export function SettingRows({ change, named = false }: { change: SettingsChange;
     <div className="rounded-[12px] bg-(--card-code-fill) px-3.5 py-1.5">
       {rows.map((row, index) => (
         <div key={`${row.setting} ${row.owner?.id ?? ""} ${row.otherDevice?.id ?? ""}`}>
-          {headed && groups[index] !== groups[index - 1] && <p className="pb-0.5 pt-1.5 text-[13px] leading-[18px] text-ink-tertiary">{groups[index]}</p>}
+          {headed && groups[index] !== groups[index - 1] && <p className="pb-0.5 pt-1.5 text-label text-ink-tertiary">{groups[index]}</p>}
           <SettingRow row={row} words={words} />
         </div>
       ))}
-      {leavesBehind && <p className="whitespace-pre-line break-words py-1.5 text-[13px] leading-[18px] text-warning">{leavesBehind}</p>}
+      {leavesBehind && <p className="whitespace-pre-line break-words py-1.5 text-label text-warning">{leavesBehind}</p>}
     </div>
   );
 }
@@ -98,7 +98,7 @@ export function SettingRows({ change, named = false }: { change: SettingsChange;
 export function SettingsTitle({ change }: { change: SettingsChange }) {
   const words = useSettingWords();
   return (
-    <p dir="auto" className="flex items-start gap-2 break-words text-[15px] font-semibold leading-[22px] text-ink">
+    <p dir="auto" className="flex items-start gap-2 break-words text-lead font-semibold text-ink">
       <SlidersHorizontal size={16} aria-hidden="true" className="mt-[3px] shrink-0 text-ink-secondary" />
       <span className="min-w-0">{settingsTitle(change, words)}</span>
     </p>
@@ -144,7 +144,7 @@ export function SettingsChangedLine({ change, threadId, requestId, undone }: Set
     <div data-settings-change="" className="flex w-full flex-col items-center gap-1">
       <EventRow line={line} botId="" behind={<div className="w-full max-w-[560px] text-start"><ChangedSettings change={change} label={said} /></div>}
         beside={<UndoSlot undone={undone} undoing={undoing} onUndo={threadId && canUndoSettings(change) ? undo : undefined} />} />
-      {error && <div role="alert" className="text-center text-[12px] leading-4 text-warning">{error}</div>}
+      {error && <div role="alert" className="text-center text-small text-warning">{error}</div>}
     </div>
   );
 }
@@ -159,8 +159,8 @@ export function SettingsAnsweredBar({ change, threadId, requestId, undone, answe
       <CardSettledRow icon={<SlidersHorizontal size={13} />} label={t("settings.title")} tone={allowed ? "done" : answer === "expired" ? "expired" : "closed"}
         summary={`${t(allowed ? "approval.status.allowed" : answer === "expired" ? "chat.bar.expired" : "approval.status.denied")} · ${said}`} ariaLabel={said}
         title={said} detail={<div className="pt-2"><ChangedSettings change={change} label={said} /></div>}
-        action={allowed ? <UndoSlot undone={undone} undoing={undoing} onUndo={threadId && canUndoSettings(change) ? undo : undefined} at="end" className="text-[13px] leading-[18px]" /> : undefined} below={below} />
-      {error && <div role="alert" className="px-4 text-[12px] leading-4 text-warning">{error}</div>}
+        action={allowed ? <UndoSlot undone={undone} undoing={undoing} onUndo={threadId && canUndoSettings(change) ? undo : undefined} at="end" className="text-label" /> : undefined} below={below} />
+      {error && <div role="alert" className="px-4 text-small text-warning">{error}</div>}
     </div>
   );
 }

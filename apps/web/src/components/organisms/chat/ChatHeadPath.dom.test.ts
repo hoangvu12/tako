@@ -56,7 +56,7 @@ const path = () => [...host.querySelectorAll("[data-chathead-group] > button, [d
   .map((button) => button.textContent || button.getAttribute("aria-label"));
 const switchedTo = () => fixture.dispatch.mock.calls.map(([action]) => action).filter((action) => action.type === "switchTask").map((action) => `${action.botId}/${action.threadId}`);
 const panelToggles = () => fixture.dispatch.mock.calls.filter(([action]) => action.type === "showSide" || action.type === "toggleSettings").length;
-const treeRows = () => [...document.querySelectorAll("[data-conversation-switcher] [role=menuitem]")].map((row) => row.querySelector("span")!.textContent);
+const treeRows = () => [...document.querySelectorAll("[data-conversation-switcher] [role=menuitem]")].map((row) => row.querySelector("span:not([aria-hidden])")!.textContent);
 
 beforeEach(async () => {
   fixture.dispatch.mockReset();

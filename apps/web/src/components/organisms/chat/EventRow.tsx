@@ -14,10 +14,10 @@ import { ServiceTile } from "@/components/atoms/icons/ServiceIcon";
 import { TileStack } from "@/components/molecules/TileStack";
 import { useOpenHelper } from "@/components/organisms/right-side/use-open-helper";
 
-const ROW = "flex min-h-6 w-full min-w-0 flex-col items-center gap-1 text-[12px] leading-4 tracking-[0.01em]";
+const ROW = "flex min-h-6 w-full min-w-0 flex-col items-center gap-1 text-small tracking-[0.01em]";
 const LINE = "flex min-h-6 max-w-full min-w-0 items-center gap-1.5 rounded-full px-2";
 const PRESSABLE = "cursor-pointer transition-[background-color,color] duration-[120ms] ease-out hover:bg-menu-hover active:bg-menu-active focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-focus motion-reduce:transition-none";
-export const LINE_ACTION = cn("inline-flex min-h-6 shrink-0 items-center gap-1 rounded-full px-2 text-ink-secondary hover:text-ink disabled:opacity-60", PRESSABLE);
+export const LINE_ACTION = cn("inline-flex min-h-6 shrink-0 items-center gap-1 rounded-full px-2 text-ink-secondary hover:text-ink disabled:opacity-60 touch:relative touch:before:absolute touch:before:inset-x-0 touch:before:-inset-y-2.5 touch:before:content-['']", PRESSABLE);
 
 function LineFace({ icon, bots }: { icon: LineIcon; bots: readonly Bot[] }) {
   if (icon.kind === "app") {

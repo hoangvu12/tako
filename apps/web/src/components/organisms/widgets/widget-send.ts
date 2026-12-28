@@ -13,10 +13,9 @@ export interface WidgetPress {
   sendId: string;
 }
 
-export type WidgetSendResult =
-  | { ok: true }
-  /** `refused`: the server said no, in `error`. Otherwise no answer came, and the same sendId may be sent again. */
-  | { ok: false; refused: boolean; error?: string };
+type ServerSaidNo = { ok: false; refused: true; error?: string };
+type NoAnswerCame = { ok: false; refused: false; error?: undefined };
+export type WidgetSendResult = { ok: true } | ServerSaidNo | NoAnswerCame;
 
 export async function sendWidgetAction(press: WidgetPress): Promise<WidgetSendResult> {
   try {
@@ -30,7 +29,7 @@ export async function sendWidgetAction(press: WidgetPress): Promise<WidgetSendRe
     });
     return { ok: true };
   } catch (error) {
-    const refused = typeof (error as { status?: unknown } | null)?.status === "number";
-    return { ok: false, refused, ...(refused && error instanceof Error && error.message ? { error: friendlyError(error) } : {}) };
+    if (typeof (error as { status?: unknown } | null)?.status !== "number") return { ok: false, refused: false };
+    return { ok: false, refused: true, ...(error instanceof Error && error.message ? { error: friendlyError(error) } : {}) };
   }
 }

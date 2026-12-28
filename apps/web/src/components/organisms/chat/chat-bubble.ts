@@ -32,7 +32,7 @@ export function emojiOnly(text: string | undefined): boolean {
   return [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(bare)].length <= EMOJI_MAX;
 }
 
-export const EMOJI_ONLY_TEXT = "text-ink text-[40px] leading-[48px]";
+export const EMOJI_ONLY_TEXT = "text-ink text-[40px] leading-12";
 
 export const SIMPLE_BUBBLE_MAX = "max-w-[min(var(--chat-bubble-max),var(--chat-bubble-pct),calc(100%-82px))] pointer-coarse:max-w-[min(var(--chat-bubble-max),var(--chat-bubble-pct),calc(100%-118px))]";
 
@@ -48,7 +48,7 @@ export interface BubbleJoin {
 }
 
 export function joinedCorners(join: BubbleJoin): string {
-  return !join.below ? "rounded-es-[6px]" : "";
+  return !join.below ? "rounded-es-square" : "";
 }
 
 export function bubbleGroup(message: Message, botId: string): "bot" | "user" | null {

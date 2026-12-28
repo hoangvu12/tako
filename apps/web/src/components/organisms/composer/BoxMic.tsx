@@ -63,7 +63,7 @@ export function BoxMic({ phase, startedAt, levels, onCall, isPhoneLayout, button
       title={phase === "idle" ? `${name}${keys ? ` ${keys}` : ""} · ${t("dictation.how")}` : name}
     >
       {listening ? (
-        <span className="dictation-pill absolute right-0 top-0 flex h-full items-center gap-2 whitespace-nowrap rounded-full bg-[color-mix(in_srgb,var(--color-ink)_12%,var(--color-composer))] pl-[9px] pr-[10px] text-[15px] leading-[22px] text-ink hover:bg-[color-mix(in_srgb,var(--color-ink)_16%,var(--color-composer))]">
+        <span className="dictation-pill absolute right-0 top-0 flex h-full items-center gap-2 whitespace-nowrap rounded-full bg-[color-mix(in_srgb,var(--color-ink)_12%,var(--color-composer))] pl-[9px] pr-[10px] text-lead text-ink hover:bg-[color-mix(in_srgb,var(--color-ink)_16%,var(--color-composer))]">
           <span className="block size-[10px] rounded-[2.5px] bg-ink" />
           <TakeClock startedAt={startedAt} />
           <LevelMeter levels={levels} />

@@ -8,11 +8,11 @@ import { FileGlyph } from "@/components/organisms/attachments/FileGlyph";
 export function BackupFileCard({ threadId, backup }: { threadId: string; backup: NonNullable<WireMessage["backup"]> }) {
   const words = (
     <span className="flex min-w-0 flex-1 flex-col">
-      <span className="truncate text-[14px] font-medium leading-5 text-ink">{backup.name}</span>
-      <span className="truncate text-[13px] leading-[18px] text-ink-secondary">{backup.gone ? t("attach.unavailable") : formatBytes(backup.bytes)}</span>
+      <span className="truncate text-body font-medium text-ink">{backup.name}</span>
+      <span className="truncate text-label text-ink-secondary">{backup.gone ? t("attach.unavailable") : formatBytes(backup.bytes)}</span>
     </span>
   );
-  const look = "chat-file-card mt-2 flex h-[72px] w-[354px] max-w-full items-center gap-[14px] rounded-[22px] bg-composer px-5";
+  const look = "chat-file-card mt-2 flex h-[72px] w-[354px] max-w-full items-center gap-[14px] rounded-tile bg-composer px-5";
   if (backup.gone) return <div className={cn(look, "opacity-60")}><FileGlyph name={backup.name} />{words}</div>;
   return (
     <a href={`/api/chat-backup/${encodeURIComponent(backup.id)}?threadId=${encodeURIComponent(threadId)}`} download={backup.name} title={t("attach.downloadAria", { name: backup.name })}

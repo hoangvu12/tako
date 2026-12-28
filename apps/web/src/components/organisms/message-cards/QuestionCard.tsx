@@ -17,8 +17,7 @@ import {
   AskError,
   AskReply,
   AskSettledLine,
-  ASK_CARD_LIFT,
-  ASK_CARD_RING,
+  ASK_CARD,
   ChoiceLetter,
   choiceLetter,
   returnFocusToComposer,
@@ -157,7 +156,7 @@ export function QuestionCard({
 
   const ask = (
     <>
-      {!title && <ExpandableText text={current.question} className="mb-3 text-[15px] leading-[22px] text-ink" />}
+      {!title && <ExpandableText text={current.question} className="mb-3 text-lead text-ink" />}
       {multi && <p className="-mt-1 mb-2 text-[12px] text-ink-tertiary">{t("question.multiHint")}</p>}
       {current.options.length > 0 && (
         <div data-quiet={typedPast || undefined}>
@@ -254,7 +253,7 @@ function DecidedQuestion({ threadId, messageId, asker, card, questions }: { thre
       </AskSettledLine>
       {open && (
         <div className="mt-2">
-          <p dir="auto" className="mb-2 text-[13px] leading-[18px] text-ink-secondary">{question}</p>
+          <p dir="auto" className="mb-2 text-label text-ink-secondary">{question}</p>
           <AskReply label={question} placeholder={t("question.answerPlaceholder")} value={draft} onChange={setDraft}
             onSend={send} sending={state === "sending"} maxLength={MAX_CUSTOM_ANSWER} />
           {state === "failed" && <AskError>{t("ask.error")}</AskError>}
@@ -267,13 +266,13 @@ function DecidedQuestion({ threadId, messageId, asker, card, questions }: { thre
 export function AnsweredQuestion({ question, answer, letter, color, own, byVoice = false }: { question: string; answer: string; letter: string | null; color?: TakoColor; own: boolean; byVoice?: boolean }) {
   const fill = color ? GROK_BOT_FILLS[color].button : undefined;
   return (
-    <div role="group" aria-label={t("question.aria.card")} data-ask-card="answered" className={cn("w-full max-w-[560px] rounded-[24px] px-4 pb-2 pt-3.5 text-start", ASK_CARD_RING, ASK_CARD_LIFT)}>
-      <div className="min-w-0 break-words text-[15px] font-semibold leading-[22px] text-ink/[0.56]"><bdi dir="auto">{question}</bdi></div>
+    <div role="group" aria-label={t("question.aria.card")} data-ask-card="answered" className={cn("w-full max-w-[560px] px-4 pb-2 pt-3.5 text-start", ASK_CARD)}>
+      <div className="min-w-0 break-words text-lead font-semibold text-ink/[0.56]"><bdi dir="auto">{question}</bdi></div>
       <div className="-mx-2 mt-3 flex min-h-10 items-center gap-2.5 p-2">
         <ChoiceLetter letter={letter} fill={fill ?? "var(--color-ink)"} />
         <span className="sr-only">{t(own ? "ask.settled.answered" : "ask.settled.chose")} </span>
-        <span dir="auto" className="min-w-0 flex-1 break-words text-[14px] leading-5 text-ink [unicode-bidi:plaintext]">{answer}</span>
-        {byVoice && <span data-answered-by-voice="" className="relative top-px flex shrink-0 items-center gap-[5px] text-[12px] leading-4 text-ink-secondary"><Mic size={12} aria-hidden="true" />{t("call.answeredByVoice")}</span>}
+        <span dir="auto" className="min-w-0 flex-1 break-words text-body text-ink [unicode-bidi:plaintext]">{answer}</span>
+        {byVoice && <span data-answered-by-voice="" className="relative top-px flex shrink-0 items-center gap-[5px] text-small text-ink-secondary"><Mic size={12} aria-hidden="true" />{t("call.answeredByVoice")}</span>}
       </div>
     </div>
   );
@@ -307,7 +306,7 @@ function SettledQuestion({ card, questions, asker }: { card: NonNullable<Message
         </TextButton>
       ) : undefined}
       detail={open && full && (
-        <div dir="auto" className="ms-[22px] mt-1.5 whitespace-pre-wrap break-words rounded-xl bg-ink/[0.045] px-3 py-2 text-[13px] leading-5 text-ink-secondary">
+        <div dir="auto" className="ms-[22px] mt-1.5 whitespace-pre-wrap break-words rounded-xl bg-ink/[0.045] px-3 py-2 text-label leading-5 text-ink-secondary">
           {full}
         </div>
       )}

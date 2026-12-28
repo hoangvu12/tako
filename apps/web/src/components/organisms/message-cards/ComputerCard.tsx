@@ -9,7 +9,7 @@ import { useIsThisPc } from "@/lib/devices";
 import { motionReduced } from "@/lib/ghost-exit";
 import { usePageVisible } from "@/lib/page-visible";
 import { Monitor } from "@/icons";
-import { ASK_CARD_LIFT, ASK_CARD_RING, CardSourceIcon } from "./AskCard";
+import { ASK_CARD, CardSourceIcon } from "./AskCard";
 import { Pressable } from "@/components/atoms/Pressable";
 import { IconButton } from "@/components/atoms/IconButton";
 import { Button } from "@/components/atoms/Button";
@@ -81,14 +81,14 @@ export function ComputerWorkCard({ work }: { work: ComputerAtWork }) {
   return (
     <div className="@container/computer w-full max-w-[560px]">
       <div ref={card} data-computer-card={state} role="group" aria-label={`${bot.name}: ${title}`}
-        className={cn("flex h-[115px] w-full items-center gap-3 rounded-[24px] p-2 ps-4 text-start", ASK_CARD_RING, ASK_CARD_LIFT)}>
+        className={cn("flex h-[115px] w-full items-center gap-3 p-2 ps-4 text-start", ASK_CARD)}>
         <div className="min-w-0 flex-1">
           <div className="mb-1 flex h-5 items-center gap-2">
             <CardSourceIcon><BotAvatar bot={bot} state="happy" size={14} animated={false} motion="none" motionKey={0} label="" /></CardSourceIcon>
-            <span dir="auto" className="min-w-0 truncate text-[13px] font-medium leading-[18px] text-ink">{bot.name}</span>
+            <span dir="auto" className="min-w-0 truncate text-label font-medium text-ink">{bot.name}</span>
           </div>
-          <p dir="auto" title={title} className="truncate ps-1 text-[15px] font-semibold leading-[22px] text-ink">{title}</p>
-          <p dir="auto" title={line.words} data-computer-step="" className={cn("h-5 truncate ps-1 text-[14px] leading-5", line.tone)}>{line.words}</p>
+          <p dir="auto" title={title} className="truncate ps-1 text-lead font-semibold text-ink">{title}</p>
+          <p dir="auto" title={line.words} data-computer-step="" className={cn("h-5 truncate ps-1 text-body", line.tone)}>{line.words}</p>
         </div>
         <span className="@max-[440px]/computer:hidden"><Button size="card" data-computer-stop="" icon={<StopSquare />} busy={state === "stopping"} onClick={work.stop}>{t("chat.stop")}</Button></span>
         <span className="hidden @max-[440px]/computer:inline-flex"><IconButton look="filled" size="card" label={t("chat.stop")} busy={state === "stopping"} onClick={work.stop}><StopSquare /></IconButton></span>

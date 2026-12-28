@@ -11,6 +11,7 @@ import { ChatMarkdown } from "@/components/organisms/chat/ChatMarkdown";
 import { CodeBlock } from "@/components/organisms/chat/CodeBlock";
 import { WidgetBadge, WidgetImage, WidgetProgress } from "./WidgetContent";
 import { useWidgetForm, WidgetFormProvider } from "./WidgetControls";
+import { MARKDOWN } from "./widget-style";
 import { clock, decorativeBars, Waveform } from "@/components/organisms/voice/VoiceNoteBubble";
 
 const text = (component: UiComponent, field: string): string | undefined =>
@@ -51,7 +52,7 @@ export function UiProgress({ component, style }: { component: UiComponent; style
 
 export function UiMarkdown({ component, style }: { component: UiComponent; style?: CSSProperties }) {
   return (
-    <div data-ui-component={component.id} style={style} className="min-w-0 text-[14px] text-ink [&_.chat-md]:leading-[21px]!">
+    <div data-ui-component={component.id} style={style} className={MARKDOWN}>
       <ChatMarkdown text={text(component, "text") ?? ""} />
     </div>
   );
@@ -68,11 +69,11 @@ export function UiCodeBlock({ component, style }: { component: UiComponent; styl
 const IMAGE_SIZE: Record<string, string> = {
   icon: "size-6 rounded-md",
   avatar: "size-10 rounded-full",
-  smallFeature: "w-24 rounded-[10px]",
+  smallFeature: "w-24 rounded-field",
 };
 const FIT: Record<string, CSSProperties["objectFit"]> = { contain: "contain", cover: "cover", fill: "fill", none: "none", scaleDown: "scale-down" };
 
-const FAILED = "flex w-full flex-col items-center justify-center gap-1 rounded-xl bg-inset p-3 text-center text-[12px] leading-4 text-danger";
+const FAILED = "flex w-full flex-col items-center justify-center gap-1 rounded-xl bg-inset p-3 text-center text-small text-danger";
 
 /** Security: a remote image waits for a click; mounting it would request whatever address the bot wrote. */
 export function UiImage({ component, style, allowed, allow }: { component: UiComponent; style?: CSSProperties; allowed: boolean; allow(): void }) {
@@ -175,7 +176,7 @@ export function UiVideo({ component, style, imagesAllowed }: { component: UiComp
         <Pressable aria-label={label} onClick={play} className={MEDIA_KEY}>
           {media.playing ? <Pause aria-hidden="true" size={14} fill="currentColor" /> : <Play aria-hidden="true" size={14} fill="currentColor" />}
         </Pressable>
-        <span className="shrink-0 text-[13px] leading-[18px] tabular-nums text-white/68">{clock(media.time)} / {clock(media.duration)}</span>
+        <span className="shrink-0 text-label tabular-nums text-white/68">{clock(media.time)} / {clock(media.duration)}</span>
         <span aria-hidden="true" className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-white/18">
           <span className="block h-full bg-white" style={{ width: `${media.duration ? Math.min(100, (media.time / media.duration) * 100) : 0}%` }} />
         </span>
@@ -206,7 +207,7 @@ export function UiAudioPlayer({ component, style }: { component: UiComponent; st
       </IconButton>
       <span aria-hidden="true" className="me-2.5 h-8 w-[0.5px] shrink-0 bg-ink/[0.06]" />
       {media.failed ? (
-        <span className="min-w-0 flex-1 truncate text-[13px] leading-[18px] text-danger">{t("uiCard.audio.failed")}</span>
+        <span className="min-w-0 flex-1 truncate text-label text-danger">{t("uiCard.audio.failed")}</span>
       ) : (
         <BareSlider
           label={t("uiCard.media.seek")}
@@ -221,7 +222,7 @@ export function UiAudioPlayer({ component, style }: { component: UiComponent; st
           <span className="block h-8 w-full"><Waveform bars={bars} progress={progress} className="overflow-hidden" /></span>
         </BareSlider>
       )}
-      <span className="shrink-0 text-[13px] leading-[18px] tabular-nums text-ink-secondary">{clock(media.playing || media.time > 0 ? media.time : media.duration)}</span>
+      <span className="shrink-0 text-label tabular-nums text-ink-secondary">{clock(media.playing || media.time > 0 ? media.time : media.duration)}</span>
     </div>
   );
 }

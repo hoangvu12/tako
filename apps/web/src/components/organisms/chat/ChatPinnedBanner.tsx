@@ -36,7 +36,7 @@ function Banner({ botName, pinned, onJump, onUnpin }: BannerProps) {
           className="flex min-w-0 flex-1 items-baseline gap-2 rounded-md text-left"
           title={t("chat.pinnedJump")}
         >
-          <span className="shrink-0 text-small font-medium leading-4 text-ink">{sender}</span>
+          <span className="shrink-0 text-small font-medium text-ink">{sender}</span>
           <span dir="auto" className="truncate text-label text-ink-secondary">{text}</span>
         </Pressable>
         {onUnpin && <Pressable aria-label={t("chat.unpinMessage")} title={t("chat.unpin")} onClick={onUnpin}

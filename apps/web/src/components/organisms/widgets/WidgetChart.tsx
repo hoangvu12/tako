@@ -8,6 +8,10 @@ import { WIDGET_CHART_WIDTH, widgetChartHeight, widgetChartSpec } from "../../..
 import { boxStyle } from "./widget-style";
 import { friendlyError } from "@/lib/plain-error";
 
+export function ChartFailed({ reason }: { reason: string }) {
+  return <p role="alert" className="mt-1 text-[12px] text-danger">{t("data.chart.failed", { reason })}</p>;
+}
+
 export function WidgetChart({ node }: { node: WidgetNode }) {
   const theme = useColorScheme();
   const host = useRef<HTMLDivElement>(null);
@@ -69,7 +73,7 @@ export function WidgetChart({ node }: { node: WidgetNode }) {
         aria-label={t("widget.chart.label", { series: series.join(", "), count: (node.data as unknown[]).length })}
         style={{ height }}
       />
-      {failed && <p role="alert" className="mt-1 text-[12px] text-danger">{t("data.chart.failed", { reason: failed })}</p>}
+      {failed && <ChartFailed reason={failed} />}
     </div>
   );
 }

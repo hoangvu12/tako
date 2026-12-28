@@ -79,7 +79,7 @@ export function ComposerContextRing({ threadId, usage, hiddenUnderDictation = fa
         label={t("composer.context.title")}
         initialFocus="none"
         side="top"
-        className="w-64 text-[13px] leading-5 text-ink"
+        className="w-64 text-label leading-5 text-ink"
       >
         <div
           className="flex flex-col p-3"

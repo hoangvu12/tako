@@ -5,6 +5,7 @@ import { Clock, CornerDownRight, Pencil, Trash2 } from "@/icons";
 
 import type { SteerQueueReason } from "../../../../../../packages/shared/wire";
 import { t } from "@/lib/i18n";
+import { usePhoneLayout } from "@/lib/use-media-query";
 import { replySnippet } from "@/lib/replies";
 
 const ATTACHMENT_TAG = /<attached-(?:image|file)\s/;
@@ -56,6 +57,7 @@ export function QueuedComposerMessages({
   onCancel: (queueId: string) => void;
   onEdit?: (queueId: string) => void;
 }) {
+  const isPhone = usePhoneLayout();
   if (!items.length) return null;
 
   const reason = items.find((item) => item.reason)?.reason;
@@ -68,21 +70,32 @@ export function QueuedComposerMessages({
     : multiple
       ? t("composer.queued.steerAllHint", { count: steerable.length })
       : t("composer.queued.steerHint");
+  const count = items.length === 1
+    ? t("composer.queued.regionOne")
+    : t("composer.queued.regionMany", { count: items.length });
+  const send = steerable.length > 0 && onSteer && (
+    <TextButton busy={steering} busyLabel={t("composer.queued.steeringAria")} aria-label={steerDescription} title={steerDescription} onClick={onSteer}>
+      <span className="flex items-center gap-1"><CornerDownRight size={13} aria-hidden="true" />{t(multiple ? "composer.queued.steerAll" : "composer.queued.steer")}</span>
+    </TextButton>
+  );
+  const hasOwnLine = isPhone && send;
 
   return (
     <div
       className="relative z-[1] mx-3 -mb-3 max-h-36 overflow-y-auto rounded-t-2xl border-[0.5px] border-b-0 border-ink/10 bg-composer pb-3"
-      aria-label={
-        items.length === 1
-          ? t("composer.queued.regionOne")
-          : t("composer.queued.regionMany", { count: items.length })
-      }
+      aria-label={count}
       aria-live="polite"
     >
       {reason && (
         <p className="px-3 pt-2 text-[12px] text-ink-secondary">
           {t(reason === "home-offline" ? "server.queued.homeOffline" : "composer.queued.capacity")}
         </p>
+      )}
+      {hasOwnLine && (
+        <div className="flex min-h-10 items-center justify-between gap-2 px-2.5">
+          <span aria-hidden="true" className="min-w-0 truncate text-small text-ink-secondary">{count}</span>
+          {send}
+        </div>
       )}
       <ul className="divide-y divide-hairline/25" aria-label={t("composer.queued.list")}>
         {items.map((item, index) => {
@@ -95,11 +108,7 @@ export function QueuedComposerMessages({
               aria-hidden="true"
             />
             <QueuedLabel label={label} />
-            {item === steerable[0] && onSteer && (
-              <TextButton busy={steering} busyLabel={t("composer.queued.steeringAria")} aria-label={steerDescription} title={steerDescription} onClick={onSteer}>
-                <span className="flex items-center gap-1"><CornerDownRight size={13} aria-hidden="true" />{t(multiple ? "composer.queued.steerAll" : "composer.queued.steer")}</span>
-              </TextButton>
-            )}
+            {!hasOwnLine && item === steerable[0] && send}
             {onEdit && (
               <IconButton size="row" square label={t("composer.queued.editAria", { index: index + 1, count: items.length })} title={t("composer.queued.editTitle")} onClick={() => onEdit(item.queueId)}>
                 <Pencil size={14} />

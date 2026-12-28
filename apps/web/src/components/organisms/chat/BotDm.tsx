@@ -66,7 +66,7 @@ function SpeakerName({ speaker }: { speaker: Speaker }) {
   const { state } = useStore();
   const face = speaker.kind === "bot" ? state.bots.find((bot) => bot.id === speaker.botId) ?? { name: speaker.name, color: "blue" as const } : null;
   return (
-    <div className="flex min-w-0 max-w-full items-center gap-1.5 ps-1 text-small leading-4 text-ink-secondary">
+    <div className="flex min-w-0 max-w-full items-center gap-1.5 ps-1 text-small text-ink-secondary">
       {face && <BotAvatar bot={face} state="idle" size={16} animated={false} />}
       <span dir="auto" className="min-w-0 truncate">{speaker.kind === "bot" ? speaker.name : t("chat.you")}</span>
     </div>
@@ -238,12 +238,12 @@ export function BotDm({ botId, withBotId, at, openRequestId = 0, onMessage }: Bo
           {loading && view.nextThreadToLoad && <p role="status" className="flex justify-center py-2 text-ink-secondary"><Loader2 size={14} aria-label={t("chat.loadingEarlier")} className="animate-spin" /></p>}
           <Rows rows={view.rows} flashed={flashed} />
           {awayBots.map((bot) => (
-            <p key={bot.id} role="status" data-dm-away={bot.id} className="py-1 text-center text-small leading-4 text-ink-secondary">
+            <p key={bot.id} role="status" data-dm-away={bot.id} className="py-1 text-center text-small text-ink-secondary">
               {t("dm.halfAway", { name: bot.name, device: bot.device?.name ?? "" })}
             </p>
           ))}
           {loadFailed && (
-            <div role="status" data-dm-load-failed="" className="flex flex-wrap items-center justify-center gap-0.5 py-1 text-small leading-4 text-ink-secondary">
+            <div role="status" data-dm-load-failed="" className="flex flex-wrap items-center justify-center gap-0.5 py-1 text-small text-ink-secondary">
               <span>{t("dm.loadFailed")}</span>
               <Pressable onClick={retry} className={LINE_ACTION}>{t("chat.retry")}</Pressable>
             </div>

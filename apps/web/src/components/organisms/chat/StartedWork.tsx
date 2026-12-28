@@ -109,7 +109,7 @@ function Card({ panel, threadId, botId }: { panel: ReturnType<typeof usePanel>; 
   );
 }
 
-const JOINED = "rounded-t-[22px] border-ink/[0.12] dock-pill-active:border-ink/[0.24]";
+const JOINED = "rounded-t-tile border-ink/[0.12] dock-pill-active:border-ink/[0.24]";
 const TUCKED = "-mb-3 rounded-t-2xl border-ink/10 pb-3";
 const SKIRT = "after:pointer-events-none after:absolute after:-inset-x-[0.5px] after:top-full after:h-[50dvh] after:border-x-[0.5px] after:border-inherit after:bg-composer";
 

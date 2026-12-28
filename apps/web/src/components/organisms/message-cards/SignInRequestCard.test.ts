@@ -60,7 +60,7 @@ beforeEach(() => {
 describe("SignInRequestCard while it waits", () => {
   it("is grok's action card: the place in the titlebar, Action needed, the step and the bot's reason, Skip, I'm done and Take over", () => {
     const html = view();
-    expect(html).toMatch(/text-\[13px\] font-medium[^"]*">Browser</);
+    expect(html).toContain(">Browser<");
     expect(html).toContain("Action needed");
     expect(html).toMatch(/data-testid="sign-in-site"[^>]*>Sign in to example\.com</);
     expect(html).toContain("The report is behind a login.");

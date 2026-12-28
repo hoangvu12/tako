@@ -16,7 +16,7 @@ import { WORK_STATE } from "./strip-rows";
 
 const LIST_NAMES_AT = 8;
 const TREE_ROW = "flex min-h-[30px] min-w-0 items-center rounded-field hover:bg-ink/[0.06] has-[:focus-visible]:bg-ink/[0.06] touch:min-h-11";
-const TREE_NAME = "flex min-h-[30px] min-w-0 flex-1 items-center gap-2 rounded-field ps-2 pe-1 text-left text-label leading-[18px] touch:min-h-11";
+const TREE_NAME = "flex min-h-[30px] min-w-0 flex-1 items-center gap-2 rounded-field ps-2 pe-1 text-left text-label touch:min-h-11";
 const TREE_END = "flex size-7 shrink-0 items-center justify-center touch:size-11";
 
 export interface SwitcherMenu {

@@ -5,7 +5,7 @@ import { Sparkles, X } from "@/icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { api, useStore, type Bot, type Message } from "@/state/store";
-import { ASK_CARD_LIFT, ASK_CARD_RING, ASK_CHOICE, ChoiceLetter, choiceLetter, moveChoiceFocus, returnFocusToComposer } from "./AskCard";
+import { ASK_CARD, ASK_CHOICE, ChoiceLetter, choiceLetter, moveChoiceFocus, returnFocusToComposer } from "./AskCard";
 import { Pressable } from "@/components/atoms/Pressable";
 import { IconButton } from "@/components/atoms/IconButton";
 import { ELEVATED_FLOAT } from "@/components/atoms/elevated";
@@ -95,9 +95,9 @@ export function SetupOffer({ botId, threadId, message, transcript }: { botId: st
   return (
     <section data-setup-card={message.id} data-ask-card={settled ? "settled" : "pending"} aria-label={title} aria-busy={busy || pending || updating || undefined}
       onKeyDown={quiet || pending ? undefined : byLetter}
-      className={cn("w-full max-w-[min(560px,var(--chat-bubble-pct))] rounded-[24px] px-4 pb-2 pt-3.5 text-start", ASK_CARD_RING, ASK_CARD_LIFT)}>
+      className={cn("w-full max-w-[min(560px,var(--chat-bubble-pct))] px-4 pb-2 pt-3.5 text-start", ASK_CARD)}>
       <div className="flex min-w-0 items-start gap-2">
-        <h3 dir="auto" className={cn("min-w-0 flex-1 break-words text-[15px] font-semibold leading-[22px]", settled ? "text-ink/[0.56]" : "text-ink")}>{title}</h3>
+        <h3 dir="auto" className={cn("min-w-0 flex-1 break-words text-lead font-semibold", settled ? "text-ink/[0.56]" : "text-ink")}>{title}</h3>
         {!settled && <IconButton size="row" onClick={close} label={t("chat.setupCard.close")} className="-mb-1 -me-1.5 -mt-0.5">
           <X size={16} />
         </IconButton>}
@@ -120,11 +120,11 @@ export function SetupOffer({ botId, threadId, message, transcript }: { botId: st
       </div>}
       {settled && answer && (
         <div data-setup-answer="" className="mx-1 mb-1.5 mt-1 border-t border-transparent pt-2.5">
-          <div className="text-[12px] leading-4 text-ink-secondary">{t("chat.setupCard.answer")}</div>
-          <div dir="auto" className="mt-0.5 break-words text-[14px] leading-5 text-ink">{answer.text}</div>
+          <div className="text-small text-ink-secondary">{t("chat.setupCard.answer")}</div>
+          <div dir="auto" className="mt-0.5 break-words text-body text-ink">{answer.text}</div>
         </div>
       )}
-      {error && <p role="alert" dir="auto" className="mx-1 mb-1.5 mt-1 text-[12px] leading-4 text-danger">{error}</p>}
+      {error && <p role="alert" dir="auto" className="mx-1 mb-1.5 mt-1 text-small text-danger">{error}</p>}
     </section>
   );
 }

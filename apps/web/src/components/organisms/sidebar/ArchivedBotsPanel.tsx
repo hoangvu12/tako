@@ -212,7 +212,7 @@ export function ArchivedBotsPanel({
             />
           ))}
         </Card>
-        {error && <p role="alert" className="m-0 px-2.5 text-[13px] leading-[18px] text-danger drawer:px-1">{error}</p>}
+        {error && <p role="alert" className="m-0 px-2.5 text-label text-danger drawer:px-1">{error}</p>}
       </SettingsLook>
       <ConfirmDialog
         open={pendingDelete !== null}

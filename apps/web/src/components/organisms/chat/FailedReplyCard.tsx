@@ -63,7 +63,6 @@ export function foldedNoticeIds(rows: TrailingRows | null): ReadonlySet<string> 
 const noticeText = (m: Message) => statusActivity(m)?.text ?? "";
 const openEngines = { type: "toggleAppSettings", open: true, section: "engines" } as const;
 const ANTIGRAVITY_HOME = "https://antigravity.google";
-/** Google's page from the server's row, or Antigravity's own site; any other address is never opened. */
 export const verifyPage = (url: string | undefined): string => url?.startsWith("https://accounts.google.com/") ? url : ANTIGRAVITY_HOME;
 const openKeys = { type: "toggleAppSettings", open: true, section: "connections" } as const;
 

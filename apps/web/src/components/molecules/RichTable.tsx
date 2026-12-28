@@ -107,7 +107,7 @@ export function RichTable({ columns, rows, name = t("table.title"), expanded = f
         {phone && (
           <div className="flex h-10 items-center justify-between border-t border-(--table-line) ps-3.5 text-ink-tertiary">
             <span className="text-[13px] tabular-nums">{t(rows.length === 1 ? "mobile.table.rows.one" : "mobile.table.rows", { count: rows.length.toLocaleString() })}</span>
-            <div className="flex items-center">{tools}</div>
+            <div className="flex items-center gap-1">{tools}</div>
           </div>
         )}
       </div>
@@ -132,14 +132,14 @@ export function RichTable({ columns, rows, name = t("table.title"), expanded = f
     return (
     <div className={cn("rich-table max-w-full overflow-hidden rounded-2xl bg-(--chat-card) text-ink", open ? "min-h-0 min-w-full" : "w-fit min-w-[min(100%,var(--chat-prose-max))]", large && "flex flex-col *:shrink-0")}
       style={open ? { width: Math.max(NARROWEST_IN_A_WINDOW, unwrappedWidth(columns.map((column) => column.text), values, SORT_BUTTON_PX)) } : undefined} dir="ltr">
-      {!small && <div className={cn("flex flex-wrap items-center gap-1 border-b border-(--table-line) px-2 py-1.5", open && "ps-2.5 drawer:gap-2 drawer:ps-4 drawer:pe-1.5")}>
+      {!small && <div className={cn("flex flex-wrap items-center gap-1 border-b border-(--table-line) px-2 py-1.5", open ? "ps-2.5 drawer:gap-2 drawer:ps-4 drawer:pe-1.5" : "touch:gap-x-4")}>
         {search(cn("flex min-w-24 flex-1 items-center gap-2 text-ink-secondary", !open && "px-1"))}
         {actions}
       </div>}
       <TableViewport columns={columns} rows={rows} order={order} name={name} wrap={wrap} large={large} inItsWindow={open} sort={sort} direction={direction} headless={headless}
         look="quiet" onSort={sortBy} />
       <footer className={small
-        ? "flex items-center justify-end gap-0.5 border-t border-(--table-line) px-1.5 py-1 text-[11px] text-ink-tertiary"
+        ? "flex items-center justify-end gap-0.5 border-t border-(--table-line) px-1.5 py-1 touch:gap-4 touch:px-2 text-[11px] text-ink-tertiary"
         : cn("flex flex-wrap items-center justify-between gap-2 border-t border-(--table-line) px-3 py-2 text-[11px] text-ink-secondary", open && "px-2.5 drawer:px-4")}>
         {!small && <span role="status">{t("table.count", { shown: order.length.toLocaleString(), total: rows.length.toLocaleString(), columns: columns.length })}</span>}
         {copyState !== "idle" && <span role={copyState === "failed" ? "alert" : "status"} className={small ? "me-auto ps-1.5" : undefined}>{t(copyState === "failed" ? "table.copyFailed" : "table.copied")}</span>}

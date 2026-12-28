@@ -179,7 +179,7 @@ function Chips({ threadId, message, bots = [], align = "start", canReact = true,
       {shown.map(({ emoji, people, botsOnly, fresh }) => {
         const label = t("chat.reaction.chip", { reaction: labelOf(emoji), people: people.join(", ") });
         const chip = float
-          ? cn("chat-reaction-pill flex h-[30px] items-center rounded-full bg-composer px-[7px] text-small leading-4 text-ink/[0.68]", fresh && "chat-reaction-pop")
+          ? cn("chat-reaction-pill flex h-[30px] items-center rounded-full bg-composer px-[7px] text-small text-ink/[0.68]", fresh && "chat-reaction-pop")
           : cn(
             "flex items-center gap-1 rounded-full border border-transparent px-2 py-0.5 text-label leading-5",
             fresh && "animate-pop-in",

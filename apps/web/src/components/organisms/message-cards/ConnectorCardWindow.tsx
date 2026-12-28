@@ -49,9 +49,9 @@ function ConnectWindow({ title, about, mark, action, onContinue, onClose, childr
       )}
       footer={<Button look="primary" data-autofocus onClick={onContinue} className="flex-1">{action}</Button>}
     >
-      <p className="m-0 px-2.5 text-center text-[14px] leading-5 tracking-[0.01em] text-ink/[0.68] text-pretty">{about}</p>
+      <p className="m-0 px-2.5 text-center text-body tracking-[0.01em] text-ink/[0.68] text-pretty">{about}</p>
       {children}
-      <p className="m-0 mt-4 text-center text-[12px] leading-4 tracking-[0.01em] text-ink/[0.56] text-pretty">{whereToManage}</p>
+      <p className="m-0 mt-4 text-center text-small tracking-[0.01em] text-ink/[0.56] text-pretty">{whereToManage}</p>
     </Dialog>
   );
 }
@@ -60,9 +60,9 @@ export function ConnectorCardWindow({ app, onContinue, onClose }: { app: TileArt
   const name = app.label;
   return (
     <ConnectWindow title={t("connectors.window.title", { name })} about={t("connectors.window.about")} mark={<ServiceTile size={ART_SIZE} card={app} />} action={t("connectors.action.continue")} onContinue={onContinue} onClose={onClose}>
-      <ul className="m-0 mt-5 flex list-none flex-col gap-3 rounded-[14px] p-3.5 ring-[0.5px] ring-ink/15 drawer:rounded-[16px] drawer:bg-menu drawer:px-4 drawer:ring-0">
+      <ul className="m-0 mt-5 flex list-none flex-col gap-3 rounded-window p-3.5 ring-[0.5px] ring-ink/15 drawer:rounded-[16px] drawer:bg-menu drawer:px-4 drawer:ring-0">
         {PROMISES.map(([icon, key]) => (
-          <li key={key} className="flex items-center gap-3 text-[14px] leading-5 tracking-[0.01em] text-ink">
+          <li key={key} className="flex items-center gap-3 text-body tracking-[0.01em] text-ink">
             <Icon name={icon} size={16} className="shrink-0 text-ink/[0.68]" />
             <span className="min-w-0 [overflow-wrap:anywhere]">{t(key, { name })}</span>
           </li>
@@ -72,7 +72,7 @@ export function ConnectorCardWindow({ app, onContinue, onClose }: { app: TileArt
   );
 }
 
-const TICK_ROW = "flex min-h-11 w-full items-center gap-3 px-3.5 py-1.5 text-start text-[13px] font-medium leading-[18px] text-ink drawer:min-h-13 drawer:px-4 drawer:text-base has-[:enabled]:cursor-pointer has-[:enabled]:hover:bg-quiet";
+const TICK_ROW = "flex min-h-11 w-full items-center gap-3 px-3.5 py-1.5 text-start text-label font-medium leading-[18px] text-ink drawer:min-h-13 drawer:px-4 drawer:text-base has-[:enabled]:cursor-pointer has-[:enabled]:hover:bg-quiet";
 
 export function SignInTogetherWindow({ together, onContinue, onClose }: { together: SignInTogether; onContinue: (also: string[]) => void; onClose: () => void }) {
   const { company, app, others } = together;
@@ -85,7 +85,7 @@ export function SignInTogetherWindow({ together, onContinue, onClose }: { togeth
       mark={<TileStack size={ART_SIZE} under="var(--surface)" tiles={chosen.map((one) => ({ label: one.label, ...listingIcon(one) }))} />}
       action={chosen.length > 1 ? t("connectors.window.together.connect", { count: chosen.length }) : t("connectApps.connectApp", { name: app.label })}
       onContinue={() => onContinue(also.map(({ id }) => id))} onClose={onClose}>
-      <div role="group" aria-label={t("connectors.window.together.title", { company })} className="mt-5 shrink-0 overflow-hidden rounded-[14px] py-1 inset-ring-[0.5px] inset-ring-ink/15 drawer:rounded-[16px] drawer:bg-menu drawer:py-0 drawer:inset-ring-0">
+      <div role="group" aria-label={t("connectors.window.together.title", { company })} className="mt-5 shrink-0 overflow-hidden rounded-window py-1 inset-ring-[0.5px] inset-ring-ink/15 drawer:rounded-[16px] drawer:bg-menu drawer:py-0 drawer:inset-ring-0">
         {[app, ...others].map((one) => {
           const fixed = one === app;
           return (

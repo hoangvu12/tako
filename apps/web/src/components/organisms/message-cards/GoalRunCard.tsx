@@ -79,7 +79,7 @@ export function GoalRunCard({ message, onStop }: { message: Message; onStop?: ()
               {label}
             </span>
           </div>
-          {detail && <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-ink-secondary">{detail}</p>}
+          {detail && <p className="mt-1 line-clamp-2 text-label leading-relaxed text-ink-secondary">{detail}</p>}
           <p className="mt-1 text-[12px] text-ink-tertiary">
             {run.coordinatorName} · {turns}
           </p>

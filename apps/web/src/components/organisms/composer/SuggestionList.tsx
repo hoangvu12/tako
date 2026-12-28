@@ -21,8 +21,8 @@ export interface SuggestionKeys {
 }
 
 const LOOKS = {
-  commands: { size: "max-h-80 w-80", heldSize: "min-h-80", fold: "line-clamp-2 break-words" },
-  mentions: { size: "max-h-72 w-72", heldSize: "min-h-72", fold: "block truncate" },
+  commands: { width: "w-80", rowsHeight: "max-h-80", heldHeight: "min-h-80", fold: "line-clamp-2 break-words" },
+  mentions: { width: "w-72", rowsHeight: "max-h-72", heldHeight: "min-h-72", fold: "block truncate" },
 } as const;
 
 const always = () => true;
@@ -81,36 +81,41 @@ export function SuggestionList<Row extends SuggestionRow>({ keys, look, label, t
   };
 
   if (!motion.shown) return null;
-  const { size, heldSize, fold } = LOOKS[look];
+  const { width, rowsHeight, heldHeight, fold } = LOOKS[look];
+  const retryAt = rows.findIndex((row) => row.isRetry);
+  const drawRow = (row: Row, index: number) => (
+    <Fragment key={row.id}>
+      {row.heading && <div role="presentation" className={HEADING}>{row.heading}</div>}
+      <Pressable
+        role="option"
+        aria-selected={isMarked(row, index)}
+        data-highlighted={isMarked(row, index) ? "" : undefined}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => onPick(row)}
+        onPointerMove={markWhenPointerReallyMoved(index)}
+        className={popupRow(false)}
+      >
+        <span className="shrink-0">{row.icon(isMarked(row, index))}</span>
+        <span className="min-w-0 flex-1">
+          <span className="flex min-w-0 items-center gap-2">
+            <span className="truncate text-body tracking-[0.01em] text-ink">{row.name}</span>
+            {row.tag && <span className="shrink-0 rounded-full bg-fill px-1.5 text-note font-medium text-ink-secondary">{row.tag}</span>}
+          </span>
+          {row.description && <span dir="auto" className={cn("text-small text-ink-tertiary", fold)}>{row.description}</span>}
+        </span>
+        {row.kind && <span className="shrink-0 text-end text-small text-ink-tertiary">{row.kind}</span>}
+      </Pressable>
+    </Fragment>
+  );
   return (
     <div className="absolute bottom-full start-2 z-20 mb-2 max-w-[calc(100%-1rem)]">
       <div ref={list} role="listbox" aria-label={label} data-suggestions={look} data-open={motion.closing ? undefined : ""} data-ending-style={motion.closing ? "" : undefined} {...motion.exitProps}
-        className={cn("tako-popup origin-bottom-left! max-w-full overflow-x-hidden", LIST, size, holdsRoom && heldSize)}>
-        {title && <div className={HEADING}>{title}</div>}
-        {rows.map((row, index) => (
-          <Fragment key={row.id}>
-            {row.heading && <div role="presentation" className={HEADING}>{row.heading}</div>}
-            <Pressable
-              role="option"
-              aria-selected={isMarked(row, index)}
-              data-highlighted={isMarked(row, index) ? "" : undefined}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => onPick(row)}
-              onPointerMove={markWhenPointerReallyMoved(index)}
-              className={popupRow(false)}
-            >
-              <span className="shrink-0">{row.icon(isMarked(row, index))}</span>
-              <span className="min-w-0 flex-1">
-                <span className="flex min-w-0 items-center gap-2">
-                  <span className="truncate text-body tracking-[0.01em] text-ink">{row.name}</span>
-                  {row.tag && <span className="shrink-0 rounded-full bg-fill px-1.5 text-note font-medium text-ink-secondary">{row.tag}</span>}
-                </span>
-                {row.description && <span dir="auto" className={cn("text-small text-ink-tertiary", fold)}>{row.description}</span>}
-              </span>
-              {row.kind && <span className="shrink-0 text-end text-small text-ink-tertiary">{row.kind}</span>}
-            </Pressable>
-          </Fragment>
-        ))}
+        className={cn("tako-popup flex max-w-full origin-bottom-left! flex-col overflow-hidden", width, holdsRoom && heldHeight)}>
+        <div role="presentation" className={cn(LIST, "overflow-x-hidden", rowsHeight, retryAt >= 0 && "pb-0 empty:pt-1")}>
+          {title && <div className={HEADING}>{title}</div>}
+          {rows.map((row, index) => index !== retryAt && drawRow(row, index))}
+        </div>
+        {retryAt >= 0 && <div role="presentation" className="flex shrink-0 flex-col px-1.5 pb-1.5 pt-0.5">{drawRow(rows[retryAt]!, retryAt)}</div>}
       </div>
     </div>
   );

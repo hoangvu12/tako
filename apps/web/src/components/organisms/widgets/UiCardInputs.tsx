@@ -12,7 +12,7 @@ import { Slider } from "@/components/atoms/Slider";
 import { TextArea } from "@/components/atoms/TextArea";
 import { Dropdown } from "@/components/molecules/Dropdown";
 import { TimePicker } from "@/components/molecules/TimePicker";
-import { CARD_FIELD_SHARE, CardCaption, CardCheckbox, CardTextField } from "./CardFields";
+import { CARD_FIELD_SHARE, CardCaption, CardCheckbox, CardTextField, ROOM_FOR_A_TIME } from "./CardFields";
 
 export interface UiInputPlace {
   uid: string;
@@ -32,6 +32,7 @@ const CHIP = cn(
   "data-checked:[--focus-tint:var(--color-focus-on-primary)] data-checked:bg-primary data-checked:text-primary-ink data-checked:ready:hover:bg-primary-hover data-checked:ready:hover:text-primary-ink",
   "touch:h-9 touch:px-3.5 max-sm:text-lead touch:before:absolute touch:before:inset-x-0 touch:before:-inset-y-1 touch:before:content-['']",
 );
+const DATE_OR_TIME = { flex: CARD_FIELD_SHARE, minWidth: ROOM_FOR_A_TIME };
 const amount = (value: number) => value.toLocaleString(undefined, { maximumFractionDigits: 2 });
 
 export function UiCardInput({ component, scope, at, style }: { component: UiComponent; scope: UiScope; at: UiInputPlace; style?: CSSProperties }): ReactNode {
@@ -46,8 +47,8 @@ export function UiCardInput({ component, scope, at, style }: { component: UiComp
   const current = uiInputValue(at.card, component, scope);
   const text = typeof current === "string" ? current : "";
   const enter = (value: JsonValue) => at.enter(id, scope, value);
-  const wrap = (children: ReactNode, className = "flex min-w-0 flex-col gap-1.5") => (
-    <div data-ui-component={id} style={style} className={className}>{children}</div>
+  const wrap = (children: ReactNode, className = "flex min-w-0 flex-col gap-1.5", place = style) => (
+    <div data-ui-component={id} style={place} className={className}>{children}</div>
   );
   const caption = <CardCaption id={captionId}>{label}</CardCaption>;
   const captionOf = (htmlFor: string) => <CardCaption htmlFor={htmlFor}>{label}</CardCaption>;
@@ -142,17 +143,19 @@ export function UiCardInput({ component, scope, at, style }: { component: UiComp
           {both ? caption : captionOf(uid)}
           <div role={both ? "group" : undefined} aria-labelledby={both ? captionId : undefined} className="flex min-w-0 flex-wrap gap-2">
             {component.enableDate === true && (
-              <div className="min-w-0" style={{ flex: CARD_FIELD_SHARE }}>
+              <div style={DATE_OR_TIME}>
                 <DateField id={both ? undefined : uid} aria-label={both ? t("uiCard.date", { label }) : label} value={date} min={dateIn(min)} max={dateIn(max)} disabled={disabled} onValueChange={(next) => join(next, time)} />
               </div>
             )}
             {component.enableTime === true && (
-              <div className="min-w-0" style={{ flex: CARD_FIELD_SHARE }}>
+              <div style={DATE_OR_TIME}>
                 <TimePicker id={both ? undefined : uid} label={both ? t("uiCard.time", { label }) : label} value={time} min={min} max={max} disabled={disabled} onValueChange={(next) => join(date, next)} />
               </div>
             )}
           </div>
         </>,
+        undefined,
+        style && { ...style, minWidth: ROOM_FOR_A_TIME },
       );
     }
     default:

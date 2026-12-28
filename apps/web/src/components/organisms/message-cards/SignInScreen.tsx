@@ -82,7 +82,7 @@ export function SignInScreen({ path, name, onOpen, onFrame, disabled, busy, waki
           : <span className="flex items-center gap-1.5"><Spinner size="icon" />{t("computer.preview.connecting")}</span>}
       {frame && <span aria-hidden="true" className="absolute inset-0 bg-[rgb(0_0_0/0.2)]" />}
       <span aria-hidden="true" className="absolute inset-0 flex flex-col items-center justify-center gap-2">
-        <span className="flex items-center gap-1.5 rounded-full bg-[rgb(0_0_0/0.9)] px-3 py-1.5 text-[12px] font-medium leading-4 text-[#fff]">
+        <span className="flex items-center gap-1.5 rounded-full bg-[rgb(0_0_0/0.9)] px-3 py-1.5 text-small font-medium text-[#fff]">
           {busy && <Spinner size="note" />}
           {waking ? t("computer.wakingUp") : t("signIn.takeOver")}
         </span>

@@ -3,6 +3,7 @@ import { Archive, ArchiveRestore, Clock3, FolderInput, Link2, Link2Off, Loader2,
 import type { Action, BotProject, Task } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { BareField } from "@/components/atoms/BareField";
+import { Pressable } from "@/components/atoms/Pressable";
 import { Spinner } from "@/components/atoms/Spinner";
 import { Menu, MenuContextTrigger, menuGroups, MenuTrigger, type MenuRow } from "@/components/molecules/Menu";
 import type { LocaleKey } from "@/locales";
@@ -220,15 +221,15 @@ export const SidebarThreadRow = memo(function SidebarThreadRow({ task, ownerId, 
   </span>;
   return <>
     <Menu label={t("task.actions", { title: displayTitle })} rows={rows} align="start">
-    <div className={cn("group/thread relative flex min-w-0 items-center rounded-md", current ? "bg-raised" : "hover:bg-raised/50", panel && cn("items-start rounded-[10px]", current ? "bg-ink/[0.07]" : "hover:bg-ink/[0.04]"))}>
+    <div className={cn("group/thread relative flex min-w-0 items-center rounded-md", current ? "bg-raised" : "hover:bg-raised/50", panel && cn("items-start rounded-field", current ? "bg-ink/[0.07]" : "hover:bg-ink/[0.04]"))}>
       {renaming ? <BareField autoFocus value={draft} maxLength={80} aria-label={t("task.renameAria")}
         onFocus={(event) => event.currentTarget.select()} onValueChange={setDraft} onBlur={() => finishRename(true)}
         onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); finishRename(true); } else if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); finishRename(false); } }}
         dir="auto" className="m-1 flex-1 rounded border border-accent/50 bg-inset px-2 py-1 text-[13px] touch:text-[13px]" /> : <MenuContextTrigger
-        render={<button type="button" />} data-sidebar-thread-row={task.threadId} aria-current={current ? "page" : undefined}
+        render={<Pressable />} data-sidebar-thread-row={task.threadId} aria-current={current ? "page" : undefined}
         title={[displayTitle, updatedStamp, status, closed ? t("task.closed") : null, archived ? t("task.archived") : null, snoozed ? t("task.snoozed") : null, task.unread ? t("task.unread") : null].filter(Boolean).join(" · ")}
         onClick={() => onSelect(task)} onDoubleClick={startRename}
-        className={cn("flex min-w-0 flex-1 items-center gap-2 rounded-md pl-6 pr-1 text-left text-[13px] font-medium not-forced-colors:outline-none", "min-h-8 py-1.5", current ? "font-semibold text-ink" : "text-ink-secondary hover:text-ink", panel && "rounded-[10px] py-2 pl-3 text-[14px]")}>
+        className={cn("flex min-w-0 flex-1 items-center gap-2 rounded-md pl-6 pr-1 text-left text-[13px] font-medium", "min-h-8 py-1.5", current ? "font-semibold text-ink" : "text-ink-secondary hover:text-ink", panel && "rounded-field py-2 pl-3 text-[14px]")}>
         {panel ? <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           {heading}
           {preview && <span dir="auto" className="truncate text-[13px] font-normal text-ink-secondary">{preview}</span>}

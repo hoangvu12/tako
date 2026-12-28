@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { useLiveDesktop } from "@/components/organisms/computers/live-desktop-module";
 import { parseComputerHelp } from "@/lib/computer-control";
 import { trailHeaders } from "@/lib/trail";
@@ -122,7 +122,8 @@ export function useSignInTakeover({ botId, threadId, name, place, poster, onDone
     setError(friendlyError(new Error(t("computer.err.openDesktop"))));
   };
   const viewerFailed = viewerCode.kind === "failed" && shown && Boolean(target);
-  useEffect(() => { if (viewerFailed) unreachable(); }, [viewerFailed]); // eslint-disable-line react-hooks/exhaustive-deps
+  const giveUp = useEffectEvent(unreachable);
+  useEffect(() => { if (viewerFailed) giveUp(); }, [viewerFailed]);
   const bot = state.bots?.find((one) => one.id === botId);
   const media: ReactNode = shown && target ? (
     <div data-sign-in-live="" data-in-control={takeover.here ? "true" : undefined} className="relative aspect-[16/10] w-full overflow-hidden bg-[#000]">

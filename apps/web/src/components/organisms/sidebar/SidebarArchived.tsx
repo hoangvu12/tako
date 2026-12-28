@@ -84,12 +84,12 @@ function ShownArchivedRow({ row: { bot, engine, selected } }: { row: BotRow }) {
         <span className="flex shrink-0 opacity-60 transition-opacity duration-150 group-hover:opacity-100 group-focus-seen:opacity-100">
           <BotAvatar bot={bot} size={40} animated={false} />
         </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-px pr-7 opacity-60 transition-opacity duration-150 group-hover:opacity-100 group-focus-seen:opacity-100">
-          <span className="flex items-baseline justify-between gap-2">
-            <span className="truncate text-[14px] font-medium leading-5 tracking-[0.01em] text-ink">{bot.name}</span>
+        <div className="flex min-w-0 flex-1 flex-col gap-px opacity-60 transition-opacity duration-150 group-hover:opacity-100 group-focus-seen:opacity-100">
+          <span className="flex items-baseline justify-between gap-2 group-hover:pr-7 group-focus-seen:pr-7 touch:pr-7 max-md:pr-7">
+            <span className="truncate text-body font-medium tracking-[0.01em] text-ink">{bot.name}</span>
             {ago && <span data-row-ago="" className="shrink-0 text-[12px] tabular-nums text-ink-secondary">{ago}</span>}
           </span>
-          {preview && <span dir="auto" className="truncate text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary">{preview}</span>}
+          {preview && <span dir="auto" className="truncate pr-7 text-label tracking-[0.015em] text-ink-secondary">{preview}</span>}
         </div>
       </MenuContextTrigger>
       <span className="pointer-events-none absolute right-2 top-1/2 flex -translate-y-1/2 opacity-0 transition-opacity duration-[180ms] ease-out group-hover:pointer-events-auto group-hover:opacity-100 group-focus-seen:pointer-events-auto focus-within:opacity-100 group-focus-seen:opacity-100 touch:pointer-events-auto touch:opacity-70">

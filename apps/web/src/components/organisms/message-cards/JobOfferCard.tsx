@@ -7,7 +7,7 @@ import { t } from "@/lib/i18n";
 import { listingDomain, siteIconUrl } from "@/lib/site-icon";
 import { useAnswerFailed } from "@/lib/use-answer-failed";
 import { api, type Message } from "@/state/store";
-import { ASK_CARD_LIFT, ASK_CARD_RING } from "./AskCard";
+import { ASK_CARD } from "./AskCard";
 import { Badge } from "@/components/atoms/Badge";
 import { IconButton } from "@/components/atoms/IconButton";
 import { Button } from "@/components/atoms/Button";
@@ -24,7 +24,7 @@ function OfferIcon({ offer }: { offer: JobOffer }) {
   const site = broken ? null : siteIconUrl(listingDomain(offer.siteUrl));
   const Drawn = (offer.icon && ICONS[offer.icon]) ?? Lightbulb;
   return (
-    <span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-[6px] bg-(--card-fill) text-ink-secondary">
+    <span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-square bg-(--card-fill) text-ink-secondary">
       {site ? <img src={site} alt="" className="size-4 rounded-[3px]" onError={() => setBroken(true)} /> : <Drawn size={14} />}
     </span>
   );
@@ -59,11 +59,11 @@ export function JobOfferCard({ threadId, botName, message }: { threadId: string;
 
   return (
     <div role="group" aria-label={t("jobOffer.label", { title: saved.title })} data-job-offer={state}
-      className={cn("w-full max-w-[560px] rounded-[24px] px-4 pb-3 pt-3.5 text-start", ASK_CARD_RING, ASK_CARD_LIFT)}>
+      className={cn("w-full max-w-[560px] px-4 pb-3 pt-3.5 text-start", ASK_CARD)}>
       <OfferIcon key={saved.id} offer={saved} />
-      <p className={cn("mt-3 break-words text-[15px] font-semibold leading-[22px]", state === "skipped" ? "text-ink-tertiary" : "text-ink")}><bdi dir="auto">{saved.title}</bdi></p>
-      <p dir="auto" className={cn("break-words text-[14px] leading-5", state === "skipped" ? "text-ink-tertiary" : "text-ink-secondary")}>{saved.reason}</p>
-      {problem && <p role="alert" className="mt-3 text-[13px] leading-[18px] text-danger">{problem}</p>}
+      <p className={cn("mt-3 break-words text-lead font-semibold", state === "skipped" ? "text-ink-tertiary" : "text-ink")}><bdi dir="auto">{saved.title}</bdi></p>
+      <p dir="auto" className={cn("break-words text-body", state === "skipped" ? "text-ink-tertiary" : "text-ink-secondary")}>{saved.reason}</p>
+      {problem && <p role="alert" className="mt-3 text-label text-danger">{problem}</p>}
       <div className="mt-3 flex min-h-8 flex-wrap items-center justify-end gap-1.5">
         {offers.length > 1 && (
           <div className="-ms-1.5 me-auto flex items-center gap-0.5 text-label text-ink-secondary">

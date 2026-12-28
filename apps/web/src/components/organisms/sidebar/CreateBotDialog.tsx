@@ -113,7 +113,7 @@ function CreateBotForm({ section, onClose }: { section?: string; onClose: () => 
           onValueChange={rename}
           onEnter={create}
         />
-        {sameName && <p role="status" data-create-bot-same-name className="-mt-3 mb-0 px-2.5 text-[12px] leading-4 text-ink-secondary drawer:px-4">{t("createBot.sameName", { name: sameName, next: takeImportName(name, new Set(state.bots.map((bot) => bot.name.toLowerCase())), 80) })}</p>}
+        {sameName && <p role="status" data-create-bot-same-name className="-mt-3 mb-0 px-2.5 text-small text-ink-secondary drawer:px-4">{t("createBot.sameName", { name: sameName, next: takeImportName(name, new Set(state.bots.map((bot) => bot.name.toLowerCase())), 80) })}</p>}
         <Card label={t("botPanel.avatar.colour")}>
           <div role="group" aria-label={t("botPanel.avatar.colors")} className="flex max-w-[232px] flex-wrap items-center justify-center gap-2 self-center py-2" onPointerLeave={rest} onBlur={rest}>
             {PICKER_COLORS.map((swatch) => (
@@ -140,7 +140,7 @@ function CreateBotForm({ section, onClose }: { section?: string; onClose: () => 
           <LookGrid color={color} selected={lookId} onPick={pickLook} onPointerLeave={rest} onBlur={rest} {...watch} />
         </Card>
         <NewBotDevice device={device} disabled={creating} onChange={setDevice} />
-        {error && <p role="alert" data-create-bot-error="" className="sticky -bottom-2 z-1 m-0 -mb-2 bg-app px-2.5 pb-2 pt-1 text-[13px] leading-[18px] text-danger drawer:bg-(--window-page) drawer:px-4">{error}</p>}
+        {error && <p role="alert" data-create-bot-error="" className="sticky -bottom-2 z-1 m-0 -mb-2 bg-app px-2.5 pb-2 pt-1 text-label text-danger drawer:bg-(--window-page) drawer:px-4">{error}</p>}
       </SettingsLook>
     </Dialog>
   );

@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Icon, type IconName } from "@/components/atoms/icons/Icon";
 import { Spinner } from "@/components/atoms/Spinner";
 import { createMenuController, menuGroups, MenuRows, SharedMenu, type MenuRow } from "@/components/molecules/Menu";
+import { Problem } from "@/components/molecules/Problem";
 import { useAskDialog, type Ask } from "@/components/organisms/app-frame/AskConfirm";
 import { OfflineInMenu } from "@/components/organisms/app-frame/OfflineDevice";
 import { openBotSettingsPage } from "@/components/organisms/bot-panel/panel-link";
@@ -128,7 +129,7 @@ function ShownBotRows({ bot, ask, onRename, ...actions }: BotMenuActions & { bot
     <>
       {bot.deviceOffline && <OfflineInMenu of={bot} />}
       <MenuRows rows={menuGroups(groups)} />
-      {readFailed && <p role="alert" className="px-2 py-1.5 text-small text-danger">{t("sidebar.bot.markAllReadFailed")}</p>}
+      {readFailed && <Problem at="inline" className="px-2 py-1.5">{t("sidebar.bot.markAllReadFailed")}</Problem>}
     </>
   );
 }

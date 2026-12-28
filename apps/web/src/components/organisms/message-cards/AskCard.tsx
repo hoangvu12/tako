@@ -46,15 +46,15 @@ export function AskCard({
       <X size={source ? 14 : 16} />
     </IconButton>
   ) : null;
-  const frame = cn("w-full max-w-[560px] rounded-[24px] text-start", ASK_CARD_RING, ASK_CARD_LIFT);
+  const frame = cn("w-full max-w-[560px] text-start", ASK_CARD);
   const aside = quiet && typeof explanation === "string" ? explanation : undefined;
   if (source) {
     return (
       <div role="group" aria-label={ariaLabel} data-ask-card="pending" className={cn(frame, media && "overflow-hidden")}>
         <CardTitlebar icon={source.icon} label={source.label} trailing={dismiss} />
         <div className="px-5 py-1">
-          <p className="break-words text-[15px] font-semibold leading-[22px] text-ink"><bdi dir="auto">{title}</bdi></p>
-          {explanation && <div title={aside} className={cn("break-words", quiet ? "mt-0.5 line-clamp-2 text-[13px] leading-[18px] text-ink-tertiary" : "text-[14px] leading-5 text-ink-secondary")}>{explanation}</div>}
+          <p className="break-words text-lead font-semibold text-ink"><bdi dir="auto">{title}</bdi></p>
+          {explanation && <div title={aside} className={cn("break-words", quiet ? "mt-0.5 line-clamp-2 text-label text-ink-tertiary" : "text-body text-ink-secondary")}>{explanation}</div>}
         </div>
         {media && <div className="mt-4">{media}</div>}
         {children ? <div className="p-4">{children}</div> : !footer && <div className="pb-4" />}
@@ -70,13 +70,13 @@ export function AskCard({
       className={cn(frame, "px-4 pt-3.5", footer ? "pb-3" : "pb-2")}
     >
       <div className="flex min-w-0 items-start gap-2">
-        <div className="min-w-0 flex-1 break-words text-[15px] font-semibold leading-[22px] text-ink">
+        <div className="min-w-0 flex-1 break-words text-lead font-semibold text-ink">
           <bdi dir="auto">{title}</bdi>
         </div>
         {meta && <span className="mt-0.5 shrink-0 text-[12px] tabular-nums text-ink-tertiary">{meta}</span>}
         {dismiss}
       </div>
-      {explanation && <div title={aside} className={cn("mt-1", quiet ? "line-clamp-2 text-[13px] leading-[18px] text-ink-tertiary" : "text-[14px] leading-5 text-ink-secondary")}>{explanation}</div>}
+      {explanation && <div title={aside} className={cn("mt-1", quiet ? "line-clamp-2 text-label text-ink-tertiary" : "text-body text-ink-secondary")}>{explanation}</div>}
       {children && <div className="mt-3">{children}</div>}
       {footer && <div className="mt-3 flex flex-wrap items-center justify-end gap-2">{footer}</div>}
     </div>
@@ -87,7 +87,7 @@ export function CardTitlebar({ icon, label, trailing }: { icon: ReactNode; label
   return (
     <div className="flex min-h-[52px] min-w-0 items-center gap-2 px-4 py-3.5">
       {icon && <CardSourceIcon>{icon}</CardSourceIcon>}
-      <span dir="auto" className="min-w-0 truncate text-[13px] font-medium leading-[18px] text-ink">{label}</span>
+      <span dir="auto" className="min-w-0 truncate text-label font-medium text-ink">{label}</span>
       {trailing && <span className="ms-auto flex shrink-0 items-center">{trailing}</span>}
     </div>
   );
@@ -95,7 +95,7 @@ export function CardTitlebar({ icon, label, trailing }: { icon: ReactNode; label
 
 export function CardSourceIcon({ children }: { children: ReactNode }) {
   return (
-    <span aria-hidden="true" className="flex size-5 shrink-0 items-center justify-center overflow-hidden rounded-[6px] border border-transparent bg-(--card-fill) text-ink-secondary">
+    <span aria-hidden="true" className="flex size-5 shrink-0 items-center justify-center overflow-hidden rounded-square border border-transparent bg-(--card-fill) text-ink-secondary">
       {children}
     </span>
   );
@@ -124,18 +124,18 @@ export function CardSettledRow({ icon, label, summary, summaryWraps = false, ton
       </span>
     </>
   );
-  const rowClass = "flex min-h-[52px] min-w-0 flex-1 items-center gap-2 px-4 py-3.5 text-start text-[13px] leading-[18px]";
+  const rowClass = "flex min-h-[52px] min-w-0 flex-1 items-center gap-2 px-4 py-3.5 text-start text-label";
   return (
     <div
       role="group"
       aria-label={ariaLabel}
       data-ask-card="settled"
       data-tone={tone}
-      className={cn("w-fit min-w-[min(100%,560px)] max-w-full", ASK_CARD_RING, ASK_CARD_LIFT, open ? "rounded-[24px]" : "rounded-[18px]")}
+      className={cn("w-fit min-w-[min(100%,560px)] max-w-full", ASK_CARD, !open && "rounded-card")}
     >
       <div className="flex min-w-0 items-center">
         {opens ? (
-          <Pressable aria-expanded={open} onClick={() => setOpen((value) => !value)} className={cn(rowClass, "rounded-[18px]")}>
+          <Pressable aria-expanded={open} onClick={() => setOpen((value) => !value)} className={cn(rowClass, "rounded-card")}>
             {row}
           </Pressable>
         ) : <div className={rowClass}>{row}</div>}
@@ -143,8 +143,8 @@ export function CardSettledRow({ icon, label, summary, summaryWraps = false, ton
       </div>
       {open && opens && (
         <div className="w-0 min-w-full px-5 pb-4 pt-1">
-          {title && <p className="break-words text-[15px] font-semibold leading-[22px] text-ink">{title}</p>}
-          {detail && <div className="break-words text-[14px] leading-5 text-ink-secondary">{detail}</div>}
+          {title && <p className="break-words text-lead font-semibold text-ink">{title}</p>}
+          {detail && <div className="break-words text-body text-ink-secondary">{detail}</div>}
         </div>
       )}
       {below && <div className="w-0 min-w-full px-5 pb-4">{below}</div>}
@@ -162,7 +162,7 @@ export function AskDetail({ text, mono = false, label }: { text: string; mono?: 
           dir="auto"
           aria-label={label}
           className={cn("whitespace-pre-wrap [overflow-wrap:anywhere]",
-            mono ? "font-mono text-[13px] leading-[18px] text-ink" : "text-[13px] leading-5 text-ink-secondary",
+            mono ? "font-mono text-label text-ink" : "text-label leading-5 text-ink-secondary",
             long && !open && "line-clamp-3")}
         >
           {mono ? <RevealedText text={text} /> : text}
@@ -180,15 +180,15 @@ export function AskDetail({ text, mono = false, label }: { text: string; mono?: 
 
 export type AskChoice = { label: string; description?: string };
 
-export const ASK_CARD_LIFT = "shadow-[0_2px_8px_var(--card-lift)]";
-export const ASK_CARD_RING = "bg-(--chat-card) ring-[0.5px] ring-transparent";
+export const ASK_CARD_RING = "rounded-open-card bg-(--chat-card) ring-[0.5px] ring-transparent";
+export const ASK_CARD = `${ASK_CARD_RING} shadow-[0_2px_8px_var(--card-lift)]`;
 
 export const choiceLetter = (index: number): string | null => index < 26 ? String.fromCharCode(65 + index) : null;
 
 export function ChoiceLetter({ letter, quiet = false, fill }: { letter: string | null; quiet?: boolean; fill?: string }) {
   if (!letter) return null;
   return (
-    <kbd aria-hidden="true" data-letter={letter} style={fill ? { backgroundColor: fill } : undefined} className={cn("flex size-6 shrink-0 items-center justify-center rounded-[8px] border border-transparent font-sans text-[12px] font-medium leading-4 before:content-[attr(data-letter)]",
+    <kbd aria-hidden="true" data-letter={letter} style={fill ? { backgroundColor: fill } : undefined} className={cn("flex size-6 shrink-0 items-center justify-center rounded-[8px] border border-transparent font-sans text-small font-medium before:content-[attr(data-letter)]",
       fill ? "text-white" : quiet ? "bg-ink/[0.04] text-ink-tertiary" : "bg-ink/[0.06] text-ink-secondary")} />
   );
 }
@@ -221,7 +221,7 @@ export function AskChoices({ choices, label, onPick, sending = null, picked = []
             <ChoiceLetter letter={choiceLetter(index)} quiet={quiet && !on} />
             <span className="min-w-0 flex-1">
               <span dir="auto" className="block break-words [unicode-bidi:plaintext]">{choice.label}</span>
-              {choice.description && <span dir="auto" className="mt-0.5 block break-words text-[13px] leading-[18px] text-ink-secondary [unicode-bidi:plaintext]">{choice.description}</span>}
+              {choice.description && <span dir="auto" className="mt-0.5 block break-words text-label text-ink-secondary [unicode-bidi:plaintext]">{choice.description}</span>}
             </span>
             {sending === choice.label
               ? <Spinner size="icon" />
@@ -279,7 +279,7 @@ export function AskReply({ label, placeholder, onSend, sending = false, value, o
 }
 
 export function AskError({ children }: { children: ReactNode }) {
-  return <p role="alert" className="mt-2 text-[13px] leading-[18px] text-danger">{children}</p>;
+  return <p role="alert" className="mt-2 text-label text-danger">{children}</p>;
 }
 
 export type AskSettledTone = "done" | "closed" | "stopped" | "expired";
@@ -312,7 +312,7 @@ export function AskSettledLine({
       aria-label={ariaLabel}
       data-ask-card="settled"
       data-tone={tone}
-      className="w-full max-w-[560px] text-start text-[13px] leading-[18px] text-ink-tertiary"
+      className="w-full max-w-[560px] text-start text-label text-ink-tertiary"
     >
       <div className="flex min-w-0 items-center gap-1.5">
         <span aria-hidden="true" className="flex size-4 shrink-0 items-center justify-center">
@@ -332,7 +332,7 @@ export function settledAnswer(answer: string, choices: readonly string[]): React
 }
 
 export const ASK_BUTTON_SHAPE =
-  "tako-press inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-center text-[14px] font-medium leading-5 [&>svg]:shrink-0 disabled:cursor-not-allowed pointer-coarse:min-h-11";
+  "tako-press inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-center text-body font-medium [&>svg]:shrink-0 disabled:cursor-not-allowed pointer-coarse:min-h-11";
 const ASK_LOOK = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-40";
 
 export const ASK_SECONDARY_BUTTON = `${ASK_BUTTON_SHAPE} ${ASK_LOOK} bg-ink/[0.07] text-ink enabled:hover:bg-ink/[0.11] enabled:active:bg-ink/[0.15]`;

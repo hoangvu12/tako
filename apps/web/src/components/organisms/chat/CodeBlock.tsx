@@ -221,7 +221,7 @@ export function CodeBlock({ code, lang, initialWrap = false }: CodeBlockProps) {
   return (
     <div dir="ltr" data-lang={lang.trim() || undefined} className="chat-code-block group/code relative my-2.5 overflow-hidden rounded-lg bg-ink/[0.04]"
       onClick={open && ((event) => { if (!(event.target as Element).closest("button, a")) open(); })}>
-      {phone && label && <span data-code-label className="pointer-events-none absolute start-3 top-2.5 text-small leading-4 font-medium text-ink-tertiary">{label}</span>}
+      {phone && label && <span data-code-label className="pointer-events-none absolute start-3 top-2.5 text-small font-medium text-ink-tertiary">{label}</span>}
       <CodePlate copied={copied} onCopy={copy} copyLabel={t("code.copyTitle")} small={Boolean(lang.trim())} items={[]}
         expand={open && { label: t("code.open"), onClick: open }} />
       {shikiEscapedMarkup ? (

@@ -89,7 +89,7 @@ export function useShortcutSlot(rowId: string, enabled = true): number | null {
 export function ShortcutBadge({ n }: { n: number }) {
   return (
     <span aria-hidden="true" data-shortcut-badge="" className="pointer-events-none absolute inset-y-0 right-2 flex items-center max-md:hidden touch:hidden">
-      <span className="flex h-5 min-w-5 items-center justify-center rounded-[5px] bg-ink/[0.07] px-1 text-[11px] font-medium leading-4 tabular-nums text-ink-secondary">
+      <span className="flex h-5 min-w-5 items-center justify-center rounded-[5px] bg-ink/[0.07] px-1 text-note font-medium tabular-nums text-ink-secondary">
         {shortcutBadgeText(shortcutModifier(), n)}
       </span>
     </span>

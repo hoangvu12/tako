@@ -88,7 +88,7 @@ export function ApprovalDock({ approval: { shown, running, arrowSpace, allowAll,
   }
   const actions = { pending: shown, threadId, bot, onCancelTurn };
   return (
-    <div data-approval-dock="" className={cn("mb-2 overflow-hidden rounded-[24px] shadow-[0_10px_32px_-14px_rgb(24_24_32/0.28),0_1px_3px_rgb(24_24_32/0.06)]", ELEVATED_CARD)}>
+    <div data-approval-dock="" className={cn("mb-2 overflow-hidden rounded-open-card shadow-[0_10px_32px_-14px_rgb(24_24_32/0.28),0_1px_3px_rgb(24_24_32/0.06)]", ELEVATED_CARD)}>
       <PendingApprovalPanel
         pending={shown}
         botName={bot?.name}

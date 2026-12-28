@@ -40,11 +40,11 @@ export function SearchResults({ query, onLanded }: { query: string; onLanded: ()
 
   return (
     <div className="mt-2 border-t border-transparent pt-2">
-      <div className="px-3 pb-1 text-[12px] font-medium leading-4 text-ink-secondary">
+      <div className="px-3 pb-1 text-small font-medium text-ink-secondary">
         {t("search.messages")}{isWaiting || whyFailed ? "" : ` · ${hits.length}${hits.length === EVERY_CHAT.limit ? "+" : ""}`}
       </div>
-      {whyFailed && <div role="alert" className="px-3 py-2 text-[13px] leading-[18px] text-danger">{t("search.unavailable")}</div>}
-      {!isWaiting && !whyFailed && hits.length === 0 && !missingDevices.length && <div role="status" data-search-empty="" className="px-3 py-3 text-[13px] leading-[18px] tracking-[0.015em] text-ink/[0.56]">{t("search.none", { query: q })}</div>}
+      {whyFailed && <div role="alert" className="px-3 py-2 text-label text-danger">{t("search.unavailable")}</div>}
+      {!isWaiting && !whyFailed && hits.length === 0 && !missingDevices.length && <div role="status" data-search-empty="" className="px-3 py-3 text-label tracking-[0.015em] text-ink/[0.56]">{t("search.none", { query: q })}</div>}
       {hits.map((hit) => {
         const before = hit.snippet.slice(0, hit.matchStart);
         const match = hit.snippet.slice(hit.matchStart, hit.matchStart + hit.matchLength);
@@ -61,7 +61,7 @@ export function SearchResults({ query, onLanded }: { query: string; onLanded: ()
                 <span className="truncate font-medium text-ink">{hit.from ?? hit.name}</span>
                 <span className="ml-auto shrink-0 tabular-nums">{formatTime(hit.at)}</span>
               </span>
-              <span dir="auto" className={cn("mt-0.5 line-clamp-2 text-[13px] leading-snug", hit.role === "user" ? "text-ink" : "text-ink-secondary")}>
+              <span dir="auto" className={cn("mt-0.5 line-clamp-2 text-label leading-snug", hit.role === "user" ? "text-ink" : "text-ink-secondary")}>
                 {hit.kind === "activity" && <Wrench size={11} className="mr-1 inline text-ink-secondary" />}
                 {before}
                 <mark className="rounded-sm bg-accent/25 px-0.5 text-ink">{match}</mark>

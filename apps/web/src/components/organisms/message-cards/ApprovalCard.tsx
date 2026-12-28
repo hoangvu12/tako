@@ -18,7 +18,7 @@ import { cardAutomation } from "@/lib/automations";
 import { yourComputerAsk } from "@/lib/your-computer";
 import { askFirstLine } from "@/lib/ask-first";
 import { TriggerCard } from "@/components/organisms/routines/TriggerCard";
-import { ASK_CARD_LIFT, ASK_CARD_RING } from "./AskCard";
+import { ASK_CARD } from "./AskCard";
 import { EventRow } from "@/components/organisms/chat/EventRow";
 import { listOf, type EventLine, type LineIcon, type LineOpens } from "@/lib/event-of";
 import type { IconName } from "@/components/atoms/icons/Icon";
@@ -52,8 +52,7 @@ const SKILL_SETTLED_LABEL = {
   update: "approval.status.skillUpdated",
 } as const;
 
-/** A routine card no one answered is from before Triggers v2 applied changes on their own: nothing can confirm it now. */
-const staleRoutineCard = (card: OptionCardData) => Boolean(card.routineRequest && !card.answered);
+const isRoutineNobodyCanConfirm = (card: OptionCardData) => Boolean(card.routineRequest && !card.answered);
 
 export const titledCard = (card: OptionCardData | undefined) => Boolean(card?.teamSetupRequest || card?.mcpRequest);
 
@@ -65,7 +64,7 @@ export function allowLabel(card: OptionCardData | undefined): LocaleKey {
 
 export function approvalCardOutcome(card: OptionCardData): string | undefined {
   const isProposal = Boolean(card.routineRequest || card.skillRequest || card.profileRequest || card.modelRequest || titledCard(card));
-  if (card.expired === true || staleRoutineCard(card)) return t(isProposal || !card.tool ? "approval.status.expired" : "approval.status.timedOut");
+  if (card.expired === true || isRoutineNobodyCanConfirm(card)) return t(isProposal || !card.tool ? "approval.status.expired" : "approval.status.timedOut");
   if (!card.answered) return undefined;
   if (card.undone === true) return t("approval.status.undone");
   if (card.answered !== "allow") return isProposal ? t("approval.status.cancelled") : t("approval.status.denied");
@@ -222,7 +221,7 @@ function AppliedChangeLine({
             : <div className="rounded-[12px] bg-(--card-code-fill) px-3 pb-2"><SkillFiles request={skill} /></div>}
         </div>
       ) : undefined} beside={index === last && <UndoSlot undone={undone && !card.waitRequest} undoing={undoing} onUndo={canUndo ? undo : undefined} />} />)}
-      {error && <div role="alert" className="text-center text-[12px] leading-4 text-warning">{error}</div>}
+      {error && <div role="alert" className="text-center text-small text-warning">{error}</div>}
     </div>
   );
 }
@@ -286,7 +285,7 @@ export function ApprovalCard({
   if (card.deletedBot) return <DeletedBotBar name={card.deletedBot.name} />;
   if (showsSettledChange(card) && (card.autoApplied === true || card.settingsChange)) return <SettledChangeEvent message={message} threadId={threadId} />;
   const settled = card.answered;
-  const expired = card.expired === true || staleRoutineCard(card);
+  const expired = card.expired === true || isRoutineNobodyCanConfirm(card);
   if (settled || expired) {
     return card.settingsChange
       ? <SettingsAnswer card={card} change={card.settingsChange} threadId={threadId} answer={expired ? "expired" : settled === "allow" ? "allowed" : "denied"} />
@@ -321,7 +320,7 @@ export function ApprovalCard({
   return (
     <div
       data-tour="approval"
-      className={cn("w-full max-w-[560px] rounded-[24px] px-4 pb-4 pt-3.5", ASK_CARD_RING, ASK_CARD_LIFT)}
+      className={cn("w-full max-w-[560px] px-4 pb-4 pt-3.5", ASK_CARD)}
     >
       <div className="flex items-baseline justify-between gap-3">
         <div className="text-[15px] font-semibold text-ink">
@@ -343,7 +342,7 @@ export function ApprovalCard({
             ? t("approval.aria.profileChange")
             : t("approval.aria.details")
         }
-        className="mt-3 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-[12px] border border-transparent bg-(--card-code-fill) px-3 py-2 font-mono text-[13px] leading-[18px] text-ink"
+        className="mt-3 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-[12px] border border-transparent bg-(--card-code-fill) px-3 py-2 font-mono text-label text-ink"
       >
         <RevealedText text={card.subtitle} />
       </pre>

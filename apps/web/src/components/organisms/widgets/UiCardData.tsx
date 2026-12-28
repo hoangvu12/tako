@@ -8,7 +8,7 @@ import type { JsonValue } from "../../../../../../packages/shared/json";
 import { vegaConfig } from "../../../../../../packages/shared/vega-config";
 import { uiString, uiValue, type UiComponent, type UiScope } from "../../../../../../packages/shared/ui-card";
 import { RichTable, type TableAlign } from "@/components/molecules/RichTable";
-import { WidgetChart } from "./WidgetChart";
+import { ChartFailed, WidgetChart } from "./WidgetChart";
 
 const PIE_HEIGHT = 184;
 
@@ -31,14 +31,14 @@ export function UiTable({ component, scope, data, name, style }: { component: Ui
     const emptyText = uiString(component.emptyText, scope, data);
     return (
       <div data-ui-component={component.id} style={style} role="region" aria-label={title} className="overflow-hidden rounded-2xl bg-(--chat-card) text-ink">
-        <table aria-label={title} className="w-full border-separate border-spacing-0 text-[14px] leading-5">
+        <table aria-label={title} className="w-full border-separate border-spacing-0 text-body">
           <thead><tr>{columns.map((column, index) => (
             <th key={index} scope="col" className="bg-(--table-head) px-3.5 py-2 text-start text-[13px] font-medium text-ink-secondary">{column.header}</th>
           ))}</tr></thead>
           <tbody><tr><td colSpan={columns.length} className="border-t border-(--table-line) px-4 py-7 text-center">
-            <span className="mx-auto flex size-10 items-center justify-center rounded-[10px] bg-inset text-ink-secondary"><Inbox aria-hidden="true" size={20} /></span>
+            <span className="mx-auto flex size-10 items-center justify-center rounded-field bg-inset text-ink-secondary"><Inbox aria-hidden="true" size={20} /></span>
             <span dir="auto" className="mt-2 block font-medium">{emptyTitle || t("table.empty")}</span>
-            {emptyText && <span dir="auto" className="block text-[13px] leading-[18px] text-ink-secondary">{emptyText}</span>}
+            {emptyText && <span dir="auto" className="block text-label text-ink-secondary">{emptyText}</span>}
           </td></tr></tbody>
         </table>
       </div>
@@ -62,7 +62,7 @@ export function UiChart({ component, scope, data, style }: { component: UiCompon
   const title = uiString(component.title, scope, data);
   return (
     <figure data-ui-component={component.id} style={style} className="m-0 flex min-w-0 flex-col gap-2 not-first:mt-1 not-last:mb-1">
-      {title && <figcaption dir="auto" className="text-[13px] leading-[18px] text-ink-secondary">{title}</figcaption>}
+      {title && <figcaption dir="auto" className="text-label text-ink-secondary">{title}</figcaption>}
       {component.type === "pie"
         ? <PieChart rows={rows} xField={xField} series={series[0]!} />
         : <WidgetChart node={{
@@ -140,7 +140,7 @@ function PieChart({ rows, xField, series }: { rows: Row[]; xField: string; serie
   return (
     <div className="min-w-0">
       <div ref={host} role="img" aria-label={t("widget.chart.label", { series: series.label ?? series.field, count: rows.length })} style={{ height: PIE_HEIGHT }} />
-      {failed && <p role="alert" className="mt-1 text-[12px] text-danger">{t("data.chart.failed", { reason: failed })}</p>}
+      {failed && <ChartFailed reason={failed} />}
     </div>
   );
 }
