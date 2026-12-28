@@ -15,8 +15,9 @@ export function Fold({ open, animate = true, keepMounted, id, className, childre
   );
 }
 
-export function FoldRow({ title, hint, value, leading, open: held, onToggle, keepMounted, className, holds, children, ...rest }: {
+export function FoldRow({ title, tone, hint, value, leading, open: held, onToggle, keepMounted, className, holds, children, ...rest }: {
   title: string;
+  tone?: "quiet";
   hint?: ReactNode;
   value?: ReactNode;
   leading?: ReactNode;
@@ -35,7 +36,7 @@ export function FoldRow({ title, hint, value, leading, open: held, onToggle, kee
     <>
       <Pressable {...rest} look="row" aria-expanded={open} aria-controls={open || keepMounted ? id : undefined} onClick={onToggle ?? (() => setOwn(!own))} className={cn(rowCls, className)}>
         {leading}
-        <RowText title={title} hint={hint} />
+        <RowText title={title} tone={tone} hint={hint} />
         <RowValue value={value} />
         <ChevronRight size={14} aria-hidden="true" className={cn(rowArrowCls, "transition-[rotate] duration-240 ease-(--tako-ease-out) motion-reduce:transition-none rtl:-scale-x-100", open && "rotate-90")} />
       </Pressable>

@@ -1537,7 +1537,7 @@
   "toDo.none": "Nothing on the list right now.",
   "toDo.unread": "Couldn't read the list",
   "toDo.remove": "Remove {name}",
-  "toDo.removeFailed": "Couldn't remove this",
+  "toDo.removeFailed": "Couldn't take it off. Try again.",
   "checkIn.messages": "Messages a day",
   "checkIn.messages.hint": "The second only after you answer the first",
   "checkIn.messages.atMost": "At most {count}",

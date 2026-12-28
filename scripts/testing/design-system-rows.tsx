@@ -4,6 +4,7 @@ import { RadioGroup } from "../../apps/web/src/components/atoms/Radio";
 import { Switch } from "../../apps/web/src/components/atoms/Switch";
 import { CheckRow, ChoiceRow, SelectRow, SwitchRow } from "../../apps/web/src/components/molecules/ControlRows";
 import { FoldRow, FoldSection } from "../../apps/web/src/components/molecules/Fold";
+import { HistoryRow } from "../../apps/web/src/components/molecules/HistoryRow";
 import { LoadFailed, NotRefreshed, PageNotLoaded, Waiting } from "../../apps/web/src/components/molecules/LoadFailed";
 import { SidePageHead } from "../../apps/web/src/components/molecules/PageHead";
 import { Problem } from "../../apps/web/src/components/molecules/Problem";
@@ -15,6 +16,30 @@ import { FINGER, Group, Line } from "./design-system-page";
 
 const nothing = () => undefined;
 const DAYS = [{ value: "monday", label: "Monday" }, { value: "friday", label: "Friday" }] as const;
+
+const LOOKS = [
+  { when: "Today 1:00 PM", title: "Told you: Lisbon is $80 cheaper", details: [
+    { name: "Asked", text: "What changed since 8 AM? Does it save you time or money?" },
+    { name: "Read", text: "Two airlines, your calendar" },
+    { name: "Found", text: "The Friday flight fell from $420 to $340." },
+    { name: "Did", text: "Wrote down the price, asked you about Friday" },
+  ] },
+  { when: "Today 8:00 AM", title: "Looked, nothing worth telling you", quiet: true, details: [{ name: "Read", text: "Two airlines" }] },
+  { when: "Sun 5:00 PM", title: "Compared the hotels near the river", quiet: true, details: [{ name: "Read", text: "Four hotels" }] },
+];
+
+function Looks({ className }: { className: string }) {
+  const [opened, setOpened] = useState<string | null>(LOOKS[0]!.when);
+  return (
+    <div className={`@container w-full ${className}`}>
+      <Rows look="page">
+        <ul className="contents">
+          {LOOKS.map((look) => <HistoryRow key={look.when} {...look} open={look.when === opened} onToggle={() => setOpened(look.when === opened ? null : look.when)} />)}
+        </ul>
+      </Rows>
+    </div>
+  );
+}
 
 function AllRows() {
   const [notify, setNotify] = useState(true);
@@ -59,6 +84,8 @@ export function RowsAndCards() {
           <NavRow title="Last run" value="Today" onClick={nothing} />
         </Rows>
       </Line>
+      <Line name="What happened" nameAtTop><Looks className="max-w-[560px]" /></Line>
+      <Line name="What happened, narrow" nameAtTop><Looks className="max-w-[330px]" /></Line>
       <Line name="Top of a page beside a chat" nameAtTop>
         <div className="grid w-full max-w-[330px] gap-6">
           <SidePageHead title="Trips" about="Pepper looks for a better price every morning." error={null}><Switch aria-label="Trips" checked onCheckedChange={nothing} /></SidePageHead>

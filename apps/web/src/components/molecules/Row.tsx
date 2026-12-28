@@ -18,11 +18,11 @@ export const rowHintLineCls = cn(rowHintCls, oneLineWhereItIsTight);
 export const rowValueCls = "min-w-0 max-w-[50%] shrink-0 truncate has-[[role=img]]:overflow-visible text-(length:--row-value-size,13px)/(--row-value-line,18px) tracking-(--row-tracking,0.015em) text-(--row-quiet,var(--color-ink-secondary))";
 export const rowArrowCls = "size-(--row-arrow,14px) -me-(--row-arrow-out,2px) shrink-0 text-ink-tertiary [:is([data-panel-value],[data-panel-value]+:empty)+&]:-ms-(--row-arrow-pull,0px)";
 
-export function RowText({ title, hint, tone, titleId, hintId }: { title: ReactNode; hint?: ReactNode; tone?: "danger" | "warn"; titleId?: string; hintId?: string }) {
+export function RowText({ title, hint, tone, titleId, hintId }: { title: ReactNode; hint?: ReactNode; tone?: "danger" | "warn" | "quiet"; titleId?: string; hintId?: string }) {
   const spot = useSpot(title);
   return (
     <div className="min-w-0 flex-1 max-sm:basis-36 max-sm:has-[+.ms-auto]:max-w-max">
-      <div id={titleId} {...spot} data-row-title="" className={cn(rowTitleCls, tone === "danger" && "text-danger", tone === "warn" && "text-warning")}>{title}</div>
+      <div id={titleId} {...spot} data-row-title="" className={cn(rowTitleCls, tone === "danger" && "text-danger", tone === "warn" && "text-warning", tone === "quiet" && "text-ink-secondary")}>{title}</div>
       {hint && <div id={hintId} data-row-hint="" className={rowHintLineCls}>{hint}</div>}
     </div>
   );
@@ -98,7 +98,7 @@ export function NavRow({ title, hint, value, icon, leading, onClick, drill = tru
   );
 }
 
-function HintOrError({ hint, error }: { hint?: ReactNode; error: ReactNode }) {
+export function HintOrError({ hint, error }: { hint?: ReactNode; error: ReactNode }) {
   return (
     <span className="grid *:col-start-1 *:row-start-1">
       {hint && <span className="invisible">{hint}</span>}

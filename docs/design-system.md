@@ -97,6 +97,7 @@ In `molecules/`. A row and a group take their size from where they stand: in Set
 | `SwitchRow`, `SelectRow`, `CheckRow`, `ChoiceRow` | On or off, one from a list, ticked, one of these. `SwitchRow` with `wholeRow` turns when it is pressed anywhere, as on the phone |
 | `CopyRow`, `NoteRow`, `ColRow` | Text to copy, a sentence, anything as high as it needs |
 | `FoldRow`, `FoldSection`, `Fold` | A row that opens more rows, a whole section that does, the moving part alone |
+| `HistoryRow` | Something that happened, in a `ul className="contents"`: when, what, and lines with a short name each once it is open; `quiet` when it needs no attention. On a narrow page the time stands under the words |
 | `PaneHeader`, `PageIntro`, `BackButton` | A page's title with the way back, and the sentence under it |
 | `SidePageHead` | The top of a page beside the chat: its title, one sentence `about` it that the `error` takes the place of, and a switch as its child |
 
