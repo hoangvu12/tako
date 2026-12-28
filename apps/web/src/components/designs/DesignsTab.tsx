@@ -5,6 +5,8 @@ import { cn } from "@/lib/cn";
 import { leaveCaretInComposer } from "@/lib/composer-focus";
 import { t } from "@/lib/i18n";
 import { DURATION, EASE_OUT, SPRING } from "@/lib/motion-presets";
+import { friendlyError } from "@/lib/plain-error";
+import { useDesigns } from "@/state/server-data/designs";
 import { useStore, type Bot } from "@/state/store";
 import type { DesignSummary } from "../../../../../packages/shared/design/design";
 import { Ellipsis, Pencil, Trash2 } from "../../icons";
@@ -16,7 +18,6 @@ import { threadUpdatedLabel, useRelativeNow } from "../SidebarThreadRow";
 import { useMotionReduced } from "../ui/SheetMotion";
 import { CardPicture } from "./CardPicture";
 import { DeleteDesign, RenameDesign } from "./design-dialogs";
-import { readDesigns, useDesigns } from "./design-list";
 import { whyUnread } from "./why-unread";
 
 const GRID = "grid grid-cols-[repeat(auto-fill,minmax(min(130px,calc(50%-6px)),1fr))] gap-x-3 gap-y-4";
@@ -30,14 +31,14 @@ const FADE = {
 
 export function DesignsTab({ bot }: { bot: Bot }) {
   const { dispatch } = useStore();
-  const read = useDesigns(bot.id);
+  const { value: designs, failed, whyFailed, askAgain } = useDesigns(bot.id);
   const [renaming, setRenaming] = useState<DesignSummary | null>(null);
   const [deleting, setDeleting] = useState<DesignSummary | null>(null);
   const open = useCallback(({ id, name, revision }: DesignSummary, event: MouseEvent<HTMLElement>) => {
     dispatch({ type: "openTab", tab: { kind: "design", botId: bot.id, designId: id, name, look: { revision, screens: [], takesFocus: event.detail === 0 } } });
   }, [bot.id, dispatch]);
-  const shows = read === null ? "reading" : "failedBecause" in read ? "failed" : read.length ? "designs" : "empty";
-  const why = read && "failedBecause" in read ? whyUnread(bot, read.failedBecause) : "";
+  const shows = designs ? (designs.length ? "designs" : "empty") : failed ? "failed" : "reading";
+  const why = shows === "failed" && whyUnread(bot, friendlyError(whyFailed, ""));
 
   return (
     <div className="relative">
@@ -48,12 +49,12 @@ export function DesignsTab({ bot }: { bot: Bot }) {
             <Card>
               <NoteRow tone="danger">{t("design.list.failed")}</NoteRow>
               {why && <NoteRow data-selectable="">{why}</NoteRow>}
-              <button type="button" onClick={() => readDesigns(bot.id)} className={cn(buttonCls, "mx-2 mb-1 self-start")}>{t("common.tryAgain")}</button>
+              <button type="button" onClick={() => void askAgain()} className={cn(buttonCls, "mx-2 mb-1 self-start")}>{t("common.tryAgain")}</button>
             </Card>
           )}
           {shows === "empty" && <PanelEmpty data-panel-empty="designs" tako={{ look: "glasses" }} title={t("design.list.empty")}>{t("design.list.emptyHint", { name: bot.name })}</PanelEmpty>}
-          {Array.isArray(read) && read.length > 0 && (
-            <Designs botId={bot.id} designs={read} onOpen={open} onRename={setRenaming} onDelete={setDeleting} />
+          {designs && designs.length > 0 && (
+            <Designs botId={bot.id} designs={designs} onOpen={open} onRename={setRenaming} onDelete={setDeleting} />
           )}
         </motion.div>
       </AnimatePresence>

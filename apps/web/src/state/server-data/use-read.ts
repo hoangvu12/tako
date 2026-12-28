@@ -7,7 +7,7 @@ import { THIS_DEVICE } from "@/lib/device-facts";
 import { readPath } from "@/lib/device-parts";
 import { useOtherDevice } from "@/lib/other-device";
 import type { Change } from "./changes";
-import { forgetChangeWhileAsked, hasChangedWhileAsked, useKeptAnswers } from "./kept-answers";
+import { forgetChangeWhileAsked, hasChangedWhileAsked, useKeptAnswers, withFramesMeanwhile } from "./kept-answers";
 import { keyOf, type Kept, type Read } from "./read";
 import { isStillAsking, isWithoutSomeDevice, withNobodyLeftToAsk } from "./several-devices";
 
@@ -58,6 +58,7 @@ export function useRead<Answer>(read: Read<Answer> | null): Shown<Answer> {
     queryKey,
     ...(read ? { meta: { read } } : {}),
     ...(read?.neverRemembered ? { staleTime: Infinity, refetchOnMount: "always", gcTime: 0 } : { staleTime: dueAfterMs }),
+    retryOnMount: read?.follows !== undefined,
     refetchInterval: askEveryMs,
     queryFn: read ? async ({ signal }) => {
       const isRefresh = answers.getQueryData(queryKey) !== undefined;
@@ -73,7 +74,7 @@ export function useRead<Answer>(read: Read<Answer> | null): Shown<Answer> {
         forgetChangeWhileAsked(queryNow());
         return ask(readPath(read.path, "now"));
       };
-      if (!read.fromSeveralDevices) return ask(read.path);
+      if (!read.fromSeveralDevices) return withFramesMeanwhile(queryNow(), read, () => ask(read.path), (soFar) => answers.setQueryData(queryKey, soFar));
       if (!isRefresh && read.fromSeveralDevices === "known first") {
         const known = await ask(readPath(read.path, "known"));
         if (!isStillAsking(known.answer) && !read.whileRunning?.isRunning(known.answer)) return known;

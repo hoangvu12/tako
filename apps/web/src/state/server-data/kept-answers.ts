@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { notifyManager, QueryCache, QueryClient, type Query } from "@tanstack/react-query";
 
-import { listenLiveFrames } from "@/lib/live-events";
+import { listenLiveFrames, type PageFrame } from "@/lib/live-events";
 import { onSessionEnded } from "@/lib/session-ended";
 import { onAnotherServer } from "@/lib/signed-in-server";
 import { LIST_CHANGED_FRAME } from "../../../../../packages/shared/list-changes";
 import { ApiError } from "../api";
-import type { Read } from "./read";
+import type { Kept, Read } from "./read";
 
 declare module "@tanstack/react-query" {
   interface Register {
@@ -60,8 +60,8 @@ export const hasChangedWhileAsked = (query: Query | undefined) => query !== unde
 export const forgetChangeWhileAsked = (query: Query | undefined) => { if (query) changedWhileAsked.delete(query); };
 const waitsForASlowDevice = ({ meta, state }: Query) => meta?.read.fromSeveralDevices !== undefined && state.fetchStatus === "fetching";
 
-function makeDue(answers: QueryClient, isChanged: (read: Read<unknown>) => boolean, { letsSlowDevicesAnswer = false } = {}): Promise<void> {
-  const changed = answers.getQueryCache().findAll({ predicate: ({ meta }) => meta !== undefined && isChanged(meta.read) });
+function makeDue(answers: QueryClient, isChanged: (read: Read<unknown>, query: Query) => boolean, { letsSlowDevicesAnswer = false } = {}): Promise<void> {
+  const changed = answers.getQueryCache().findAll({ predicate: (query) => query.meta !== undefined && isChanged(query.meta.read, query) });
   for (const query of changed) {
     if (letsSlowDevicesAnswer && waitsForASlowDevice(query)) {
       changedWhileAsked.add(query);
@@ -74,12 +74,55 @@ function makeDue(answers: QueryClient, isChanged: (read: Read<unknown>) => boole
   return changed.length ? askOnceFor(answers, changed) : Promise.resolve();
 }
 
-export const makeDueOn = (answers: QueryClient, change: string) => makeDue(answers, ({ due }) => due.on?.some((one) => one === change) === true, { letsSlowDevicesAnswer: true });
+const isDueOn = ({ due }: Read<unknown>, change: string) => due.on?.some((one) => one === change) === true;
+export const makeDueOn = (answers: QueryClient, change: string) => makeDue(answers, (read) => isDueOn(read, change), { letsSlowDevicesAnswer: true });
 export const makeOnlyDue = (answers: QueryClient, read: Pick<Read<never>, "path">) => makeDue(answers, (one) => one.path === read.path);
+
+const framesWhileAsked = new WeakMap<Query, PageFrame[]>();
+export async function withFramesMeanwhile<Answer>(query: Query | undefined, read: Read<Answer>, ask: () => Promise<Kept<Answer>>, showSoFar: (kept: Kept<Answer>) => void): Promise<Kept<Answer>> {
+  const { follows } = read;
+  if (!query || !follows) return ask();
+  const frames: PageFrame[] = [];
+  let workedIn = 0;
+  framesWhileAsked.set(query, frames);
+  try {
+    for (;;) {
+      const heard = await ask();
+      let answer: Answer = heard.answer, isBehind = false;
+      for (const frame of frames.slice(workedIn)) {
+        const next = follows.after(answer, frame);
+        if (next === null) isBehind = true;
+        else answer = next;
+      }
+      workedIn = frames.length;
+      if (!isBehind) return { ...heard, answer };
+      showSoFar({ ...heard, answer });
+    }
+  } catch (error) {
+    if (frames.length) query.invalidate();
+    throw error;
+  } finally {
+    if (framesWhileAsked.get(query) === frames) framesWhileAsked.delete(query);
+  }
+}
+
+function takesIn(answers: QueryClient, query: Query, { follows }: Read<unknown>, frame: PageFrame): boolean {
+  if (!follows) return false;
+  if (!follows.isAbout(frame)) return true;
+  const kept = query.state.data as Kept<unknown> | undefined, whileAsked = framesWhileAsked.get(query);
+  whileAsked?.push(frame);
+  const answer = kept && !query.state.isInvalidated ? follows.after(kept.answer, frame) : null;
+  if (answer === null) return whileAsked !== undefined;
+  if (answer !== kept!.answer) answers.setQueryData<Kept<unknown>>(query.queryKey, { ...kept!, answer }, { updatedAt: query.state.dataUpdatedAt });
+  return true;
+}
+
+export const takeFrame = (answers: QueryClient, frame: PageFrame) =>
+  makeDue(answers, (read, query) => isDueOn(read, frame.kind) && !takesIn(answers, query, read, frame), { letsSlowDevicesAnswer: true });
 const makeEverythingDue = () => makeDue(ofThisServer, () => true);
 
 listenLiveFrames({
-  onFrame: (frame) => void (frame.kind === "lists.stale" ? makeEverythingDue() : makeDueOn(ofThisServer, frame.kind === LIST_CHANGED_FRAME ? frame.list : frame.kind)),
+  onFrame: (frame) => void (frame.kind === "lists.stale" ? makeEverythingDue() : frame.kind === LIST_CHANGED_FRAME ? makeDueOn(ofThisServer, frame.list) : takeFrame(ofThisServer, frame)),
   onMissedFrames: () => void makeEverythingDue(),
 });
 onSessionEnded(forgetAnswers);

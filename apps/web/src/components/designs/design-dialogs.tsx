@@ -2,15 +2,16 @@ import { useState } from "react";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { nextRename } from "@/lib/rename";
+import { useDesignSaves } from "@/state/server-data/designs";
 import type { DesignSummary } from "../../../../../packages/shared/design/design";
 import { FormDialog, FormField } from "../ListRows";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { textFieldCls } from "../ui/GrokDialog";
-import { deleteDesign, renameDesign } from "./design-list";
 
 const IDLE = { busy: false, error: "" };
 
 export function RenameDesign({ botId, design, onClose }: { botId: string; design: DesignSummary; onClose: () => void }) {
+  const saves = useDesignSaves(botId);
   const [name, setName] = useState(design.name);
   const [{ busy, error }, setAsked] = useState(IDLE);
   const save = async () => {
@@ -18,7 +19,7 @@ export function RenameDesign({ botId, design, onClose }: { botId: string; design
     if (!next) return onClose();
     setAsked({ busy: true, error: "" });
     try {
-      await renameDesign(botId, design.id, next);
+      await saves.rename(design.id, next);
       onClose();
     } catch (reason) {
       setAsked({ busy: false, error: friendlyError(reason, t("design.rename.failed")) });
@@ -34,6 +35,7 @@ export function RenameDesign({ botId, design, onClose }: { botId: string; design
 }
 
 export function DeleteDesign({ botId, design, onClose }: { botId: string; design: DesignSummary | null; onClose: () => void }) {
+  const saves = useDesignSaves(botId);
   const [{ busy, error }, setAsked] = useState(IDLE);
   const close = () => {
     setAsked(IDLE);
@@ -42,7 +44,7 @@ export function DeleteDesign({ botId, design, onClose }: { botId: string; design
   const remove = async ({ id }: DesignSummary) => {
     setAsked({ busy: true, error: "" });
     try {
-      await deleteDesign(botId, id);
+      await saves.remove(id);
       close();
     } catch (reason) {
       setAsked({ busy: false, error: friendlyError(reason, t("design.delete.failed")) });

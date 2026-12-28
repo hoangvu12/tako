@@ -7,14 +7,13 @@ import { menuKeyDown } from "../ConversationSwitcher";
 import { ELEVATED_FLOAT, ELEVATED_HOVER } from "../elevated";
 import { MENU_ROW, MENU_SHEET } from "../menu-recipe";
 import { useMenuMotion } from "../MenuMotion";
+import { useDesigns } from "@/state/server-data/designs";
 import { useStore } from "@/state/store";
 import type { TabOf } from "../right-side/tab-kinds";
-import { useDesigns } from "./design-list";
 
 export function DesignSwitcher({ tab, name }: { tab: TabOf<"design">; name: string }) {
   const { dispatch } = useStore();
-  const read = useDesigns(tab.botId);
-  const designs = Array.isArray(read) ? read : [];
+  const designs = useDesigns(tab.botId).value ?? [];
   const shown = designs.find(({ id }) => id === tab.designId)?.name ?? name;
   const canSwitch = designs.some(({ id }) => id !== tab.designId);
   const [open, setOpen] = useState(false);
