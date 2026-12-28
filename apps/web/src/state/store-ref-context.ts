@@ -11,4 +11,6 @@ export interface LiveStore extends StoreRef, Omit<Store, "state"> {
   onChange(listener: (next: AppState) => void): () => void;
 }
 
+export const liveStoreOf = (ref: StoreRef | LiveStore | null): LiveStore | null => ref && "onChange" in ref ? ref : null;
+
 export const StoreRefContext = createContext<StoreRef | LiveStore | null>(null);

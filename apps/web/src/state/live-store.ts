@@ -1,6 +1,6 @@
 import { useContext, useLayoutEffect, useState } from "react";
 import type { AppState, Store } from "./store";
-import { StoreRefContext, type LiveStore } from "./store-ref-context";
+import { liveStoreOf, StoreRefContext, type LiveStore } from "./store-ref-context";
 
 interface View {
   live: LiveStore;
@@ -30,8 +30,7 @@ function openView(live: LiveStore): View {
 }
 
 export function useLiveStore(): Store | null {
-  const ref = useContext(StoreRefContext);
-  const live = ref && "onChange" in ref ? ref : null;
+  const live = liveStoreOf(useContext(StoreRefContext));
   const [held, hold] = useState(() => live && openView(live));
   const view = held?.live === live ? held : live && openView(live);
   if (view !== held) hold(view);

@@ -5,6 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { FixtureEventSource } from "@/testing/fixture-event-source";
 import { BotEditorStore, StoreProvider, useStore } from "./store";
+import { useStorePart } from "./store-part";
 import { useStoreRef } from "./store-ref";
 import type { StoreRef } from "./store-ref-context";
 
@@ -66,6 +67,17 @@ describe("store ref", () => {
     expect(isOpen).toBe(false);
     flushSync(() => store.dispatch({ type: "toggleShortcuts", open: true }));
     expect(isOpen).toBe(true);
+  });
+
+  it("draws a reader of a worked-out part again only when that part comes out different", () => {
+    const shown: string[] = [];
+    const Length = () => { shown.push(useStorePart((state) => (state.error ? "long" : "none"))); return null; };
+    mount(createElement(Length));
+    const drawn = shown.length;
+    flushSync(() => store.dispatch({ type: "error", message: "Something broke" }));
+    expect(shown.slice(drawn)).toEqual(["long"]);
+    flushSync(() => store.dispatch({ type: "error", message: "Something else broke" }));
+    expect(shown.slice(drawn)).toEqual(["long"]);
   });
 
   it("follows a bot editor's own store inside it", () => {
