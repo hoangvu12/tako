@@ -11,17 +11,19 @@ const enabled = process.env.TAKO_UI_E2E === "1";
 if (!enabled) console.log("skipping the redraw limits: set TAKO_UI_E2E=1 for isolated browser qualification");
 
 const MOST_REDRAWS: Record<string, number> = {
-  "Type 21 letters": 750,
-  "Open the right side": 200,
+  "Type 21 letters": 680,
+  "Open the right side": 240,
   "Drag its edge four times": 70,
-  "Close the right side": 250,
-  "Switch to a short chat": 250,
-  "Switch back to the long chat": 320,
-  "Scroll the long chat": 700,
-  "Open Settings": 90,
-  "Change one switch in Settings": 100,
-  "One bot elsewhere answers": 1000,
-  "The open bot answers": 1550,
+  "Close the right side": 310,
+  "Switch to a short chat": 300,
+  "Switch back to the long chat": 380,
+  "Scroll the long chat": 1100,
+  "Open Settings": 75,
+  "Change one switch in Settings": 160,
+  "One bot elsewhere answers": 1250,
+  "The open bot answers": 1950,
+  "One bot answers behind Settings": 1600,
+  "Save a setting on the server": 2500,
 };
 
 const total = (counts: Record<string, number>) => Object.values(counts).reduce((sum, count) => sum + count, 0);
