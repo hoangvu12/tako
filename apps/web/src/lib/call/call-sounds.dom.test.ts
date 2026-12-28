@@ -1,9 +1,16 @@
 // @vitest-environment happy-dom
+import { createElement } from "react";
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { CallFrame } from "../../../../../packages/shared/voice-call";
 import { setNotificationSounds } from "../notification-preferences";
+import type { LiveCallState } from "../../../../../packages/shared/wire";
+import { usePublishChatToCall } from "./chat";
 import { currentLink, openCall, type CallLink } from "./link";
+
+const { initialState } = await import("@/state/store");
 
 const ADA = { botId: "ada", threadId: "thread-ada" };
 const BEA = { botId: "bea", threadId: "thread-bea" };
@@ -190,6 +197,63 @@ it("starts no call when the person hangs up while Try again still asks whether t
   answer(Response.json({ call: { callId: "c1" } }));
   await new Promise((resolve) => setTimeout(resolve, 20));
   expect({ starts, ringing: isRinging(), lines: lines.length }).toEqual({ starts: 0, ringing: false, lines: 1 });
+});
+
+describe("a call on hold, when the server tells of it", () => {
+  const HELD: LiveCallState = { callId: "c1", botId: "ada", threadId: "thread-ada", client: "web", service: "deepgram", startedAt: 1, status: "live", paused: true };
+  const root = createRoot(document.createElement("div")), store = { liveCall: null as LiveCallState | null };
+  const Page = ({ liveCall }: typeof store) => {
+    store.liveCall = liveCall;
+    usePublishChatToCall(ref, { ...initialState, liveCall });
+    return null;
+  };
+  const ref = { dispatch: () => {}, state: () => ({ ...initialState, ...store }) };
+  const serverSays = (liveCall: LiveCallState | null) => flushSync(() => root.render(createElement(Page, { liveCall })));
+  const onHold = { "after its line was lost": () => line().onclose!(), "paused by the person": (link: CallLink) => link.pause() };
+  afterEach(() => flushSync(() => root.render(null)));
+
+  it.each(Object.entries(onHold).flatMap(([how, hold]) => [
+    [how, "says that it ended", hold, { ...HELD, status: "ended", endReason: "idle" } as LiveCallState],
+    [how, "knows of no call any more", hold, null],
+  ] as const))("%s, it goes away once the server %s", async (_how, _says, hold, then) => {
+    const link = await connectedCall();
+    hold(link);
+    serverSays(null);
+    serverSays(HELD);
+    expect(currentLink()).toBe(link);
+    serverSays(then);
+    await vi.waitFor(() => expect(currentLink()).toBeNull());
+  });
+
+  it("stays when the server tells of a call on another computer", async () => {
+    const link = await connectedCall();
+    link.pause();
+    serverSays(HELD);
+    serverSays({ ...HELD, callId: "c2", botId: "bea", paused: undefined });
+    serverSays({ ...HELD, callId: "c2", botId: "bea", status: "ended", endReason: "hung-up" });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(currentLink()).toBe(link);
+  });
+
+  it("goes on saying why a running call failed", async () => {
+    const link = await connectedCall();
+    serverSays({ ...HELD, paused: undefined });
+    line().tell({ type: "ended", trouble: "service" });
+    serverSays({ ...HELD, status: "ended", endReason: "error", trouble: "service" });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(currentLink()?.view().trouble).toBe("service");
+    expect(currentLink()).toBe(link);
+  });
+
+  it("stays when only the computer it runs on is out of reach", async () => {
+    const link = await connectedCall();
+    line().tell({ type: "ended", trouble: "bot-away", device: "Workshop PC" });
+    serverSays(HELD);
+    serverSays({ ...HELD, status: "ended", endReason: "connection-lost", trouble: "bot-away" });
+    serverSays(null);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(currentLink()).toBe(link);
+  });
 });
 
 it("starts the next call only once the server has let go of the one hung up while it rang", async () => {

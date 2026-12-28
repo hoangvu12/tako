@@ -7,6 +7,7 @@ import type { LiveCallState, LiveClient, VoiceListId } from "../../../../../pack
 import type { Bot } from "@/state/store";
 import { api, ApiError } from "@/state/api";
 import { endCall, startCall } from "../call";
+import { callChat, watchCallChat } from "./chat";
 import { playEnded, playMuted, startRinging, stopRinging } from "./call-sounds";
 import { SOUND_PATHS } from "./sound-paths";
 
@@ -156,6 +157,7 @@ export function openCall(target: CallTarget): CallLink {
   let started: CallStart | null = null;
   let asking: Promise<unknown> | null = null;
   let attempt = 0;
+  let seenRunning: string | undefined;
 
   const set = (patch: Partial<CallView>) => {
     view = { ...view, ...patch };
@@ -182,7 +184,15 @@ export function openCall(target: CallTarget): CallLink {
   };
   const backOnline = () => { if (view.trouble === "network" && view.callId !== undefined) void reconnect(); };
   const leftByThePage = () => { if (view.callId) void endOnServer(view.callId); };
+  const stopWatching = watchCallChat(() => {
+    const call = callChat()?.state().liveCall;
+    if (call && call.callId !== view.callId) return;
+    if (call && call.status !== "ended") seenRunning = call.callId;
+    else if (call?.trouble === "bot-away") seenRunning = undefined;
+    else if (seenRunning !== undefined && seenRunning === view.callId && (view.phase === "paused" || isHeld(view))) leave();
+  });
   const leave = () => {
+    stopWatching();
     window.removeEventListener("online", backOnline);
     window.removeEventListener("pagehide", leftByThePage);
     if (asking) ringingOut = asking;
