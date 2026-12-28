@@ -124,9 +124,9 @@ async function ownAppUpdater(): Promise<AppUpdateBridge | null> {
 
 const UP_TO_DATE_SHOWN_MS = 3_000;
 
-export function useServerUpdateItem(): UpdateEntry {
+export function useServerUpdateItem({ isOwnPage = false } = {}): UpdateEntry {
   const [ownCheck, setOwnCheck] = useState<{ phase: ServerUpdatePhase; error?: unknown }>({ phase: "idle" });
-  const [usesServerCheck, setUsesServerCheck] = useState(false);
+  const [usesServerCheck, setUsesServerCheck] = useState(isOwnPage);
   const [isAsking, setIsAsking] = useState(false);
   const [isUpToDateOld, setIsUpToDateOld] = useState(false);
   const otherServer = useOtherServerName();
@@ -134,7 +134,7 @@ export function useServerUpdateItem(): UpdateEntry {
 
   const serverPhase = failed ? "error" : check ? serverCheckPhase(check) : "checking";
   const phaseNow = isAsking ? "checking" : usesServerCheck ? serverPhase : ownCheck.phase;
-  const phase = phaseNow === "up-to-date" && isUpToDateOld ? "idle" : phaseNow;
+  const phase = phaseNow === "up-to-date" && isUpToDateOld && !isOwnPage ? "idle" : phaseNow;
   useEffect(() => {
     if (phase !== "up-to-date") return;
     const timer = setTimeout(() => setIsUpToDateOld(true), UP_TO_DATE_SHOWN_MS);

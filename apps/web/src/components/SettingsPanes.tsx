@@ -228,11 +228,10 @@ export function VaultPane() {
 const versionTitle = () => `${productName()} ${appVersion()}`;
 
 function ServerUpdatesRow() {
-  const entry = useServerUpdateItem();
+  const entry = useServerUpdateItem({ isOwnPage: true });
   const status = entry.phase === "idle" ? undefined : [entry.label, entry.item.subtitle].filter(Boolean).join(" ");
   const action = entry.phase === "available" ? t("settings.simple.updates.seeRelease")
-    : entry.phase === "reload" ? t("settings.simple.updates.reload")
-      : entry.phase === "checking" ? t("common.checking") : t("settings.updates.check");
+    : entry.phase === "reload" ? t("settings.simple.updates.reload") : t("settings.updates.check");
   const other = showsOtherServer();
   const title = entry.check && other ? t("settings.updates.serverVersion", { version: entry.check.current })
     : other ? t("settings.updates.server") : versionTitle();

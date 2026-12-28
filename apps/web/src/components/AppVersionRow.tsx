@@ -23,19 +23,27 @@ export function showsOtherServer(): boolean {
   return window.takoDesktop?.app?.ownPage === false;
 }
 
+function ownVersionTitle(other: boolean): string {
+  const version = window.takoDesktop?.app?.version ?? appVersion();
+  return other ? t("settings.updates.appVersion", { app: productName(), version }) : `${productName()} ${version}`;
+}
+
+let lastKnown: AppUpdateState | null = null;
+
 export function AppVersionRow({ fallback }: { fallback: ReactNode }) {
   const bridge = window.takoDesktop?.appUpdate;
   const other = showsOtherServer();
-  const [update, setUpdate] = useState<AppUpdateState | null>(bridge ? null : { ready: null, mode: "notice" });
+  const [update, setUpdate] = useState<AppUpdateState | null>(bridge ? lastKnown : { ready: null, mode: "notice" });
   useEffect(() => {
     if (!bridge) return;
     let active = true;
     let heard = false;
-    const unsubscribe = bridge.onState(state => { if (active) { heard = true; setUpdate(state); } });
-    void bridge.state().then(state => { if (active && !heard) setUpdate(state); }, () => { if (active && !heard) setUpdate({ ready: null, mode: "notice" }); });
+    const show = (state: AppUpdateState) => { lastKnown = state; setUpdate(state); };
+    const unsubscribe = bridge.onState(state => { if (active) { heard = true; show(state); } });
+    void bridge.state().then(state => { if (active && !heard) show(state); }, () => { if (active && !heard) show({ ready: null, mode: "notice" }); });
     return () => { active = false; unsubscribe(); };
   }, [bridge]);
-  if (!update) return null;
+  if (!update) return <><UpdateRow data-settings-open="app-update" title={ownVersionTitle(other)} action={t("settings.updates.check")} disabled onClick={() => {}} />{other && fallback}</>;
   if (update.mode === "dev") {
     return <ItemRow data-settings-row="app-version" title={t("appUpdate.devTitle", { app: productName() })} hint={t("appUpdate.devHint")} />;
   }
@@ -46,8 +54,7 @@ export function AppVersionRow({ fallback }: { fallback: ReactNode }) {
 function OwnAppRow({ bridge, update, other }: { bridge: AppUpdateBridge; update: AppUpdateState; other: boolean }) {
   const [asked, setAsked] = useState<"checking" | "done" | null>(null);
   const [restarting, setRestarting] = useState(false);
-  const version = window.takoDesktop?.app?.version ?? appVersion();
-  const title = other ? t("settings.updates.appVersion", { app: productName(), version }) : `${productName()} ${version}`;
+  const title = ownVersionTitle(other);
   const ready = update.ready;
   if (ready) {
     const restart = () => {

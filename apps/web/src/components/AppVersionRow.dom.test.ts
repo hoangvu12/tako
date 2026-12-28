@@ -37,6 +37,19 @@ const button = () => row()?.querySelector("button");
 const mount = async () => { await act(async () => { root.render(createElement(AppVersionRow, { fallback: createElement("p", { "data-fallback": "" }) })); }); };
 const hear = async (state: AppUpdateState) => { await act(async () => { tell(state); }); };
 
+it("has its row in place before the updater answers, and shows what it last knew at once when opened again", async () => {
+  let answer: (state: AppUpdateState) => void = () => {};
+  bridge.state.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+  await mount();
+  expect(row()).not.toBeNull();
+  await act(async () => answer({ ready: "0.2.28", mode: "self" }));
+  expect(row()?.textContent).toContain("Restart to update");
+  await act(async () => root.render(null));
+  bridge.state.mockImplementationOnce(() => new Promise(() => {}));
+  await mount();
+  expect(row()?.textContent).toContain("Restart to update");
+});
+
 it("a check always answers: checking, then the latest", async () => {
   await mount();
   expect(row()?.textContent).toContain("Check for updates");

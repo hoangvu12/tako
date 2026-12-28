@@ -14,15 +14,15 @@ const npmServer: ServerUpdateCheck = {
 let answer: ServerUpdateCheck | "unreachable", timesAsked: number, root: Root;
 let entry: ReturnType<typeof useServerUpdateItem>;
 
-function UpdateRow() {
-  entry = useServerUpdateItem();
+function UpdateRow({ isOwnPage }: { isOwnPage?: boolean }) {
+  entry = useServerUpdateItem({ isOwnPage });
   return null;
 }
 const later = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
-async function open(page: object = {}) {
+async function open(page: object = {}, isOwnPage = false) {
   root = createRoot(document.createElement("div"));
   Object.assign(window, { takoDesktop: undefined, ...page });
-  await act(async () => root.render(createElement(UpdateRow)));
+  await act(async () => root.render(createElement(UpdateRow, { isOwnPage })));
   await later(0);
 }
 const close = () => act(async () => root.unmount());
@@ -145,5 +145,18 @@ it("asks nothing before the person checks", async () => {
   await open();
   await later(5 * MINUTE_MS);
   expect(timesAsked).toBe(0);
+  await close();
+});
+
+it("on its own page says at once what is out, keeps saying it is up to date, and asks nothing when opened again", async () => {
+  answer = { current: "0.1.127", install: "npm", latest: "0.1.127", available: false };
+  await open({}, true);
+  expect(row().label).toBe("You're up to date");
+  await later(MINUTE_MS);
+  expect(row().label).toBe("You're up to date");
+  await close();
+  await open({}, true);
+  expect(row().label).toBe("You're up to date");
+  expect(timesAsked).toBe(1);
   await close();
 });
