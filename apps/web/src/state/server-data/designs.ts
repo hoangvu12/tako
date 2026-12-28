@@ -1,7 +1,7 @@
 import { THIS_DEVICE } from "@/lib/device-facts";
 import type { PageFrame } from "@/lib/live-events";
-import type { DesignSummary } from "../../../../../packages/shared/design/design";
-import type { DesignFrame } from "../../../../../packages/shared/design/live";
+import type { Design, DesignSummary } from "../../../../../packages/shared/design/design";
+import { designAfter, type DesignFrame } from "../../../../../packages/shared/design/live";
 import { designPath, designsPath } from "../../../../../packages/shared/design/routes";
 import { ApiError, snapshotArrays } from "../api";
 import { sendTo } from "./changes";
@@ -33,6 +33,35 @@ export const useDesigns = (botId: string): Shown<DesignSummary[]> => useRead(lis
 
 export function useDesignsAhead(botId: string): void {
   useDesigns(botId);
+}
+
+interface KeptDesign { design: Design; isDeleted: boolean }
+
+function designIn(body: unknown): Design {
+  const design = snapshotArrays(body as Design, "screens");
+  if (typeof design.nodes !== "object" || design.nodes === null) throw new Error("Invalid snapshot: nodes is missing");
+  return design;
+}
+
+const designOf = (botId: string, designId: string): Read<KeptDesign> => ({
+  path: designPath(botId, designId),
+  due: { on: ["design.changed", "design.deleted"] },
+  answer: (body) => ({ design: designIn(body), isDeleted: false }),
+  follows: {
+    isAbout: (frame) => isDesignFrame(frame) && (frame.kind === "design.deleted" ? frame.designId : frame.design.id) === designId,
+    after: (kept, frame) => {
+      if (frame.kind === "design.deleted") return { ...kept, isDeleted: true };
+      if (frame.kind !== "design.changed") return kept;
+      const design = designAfter(kept.design, frame);
+      return design && (design === kept.design ? kept : { ...kept, design });
+    },
+  },
+  alwaysOfThisServer: true,
+});
+
+export function useDesign(botId: string, designId: string): Omit<Shown<Design>, "isNewest"> & { isGone: boolean } {
+  const { value, failed, whyFailed, askAgain } = useRead(designOf(botId, designId));
+  return { value: value && value.design, failed, whyFailed, askAgain, isGone: value?.isDeleted === true || (whyFailed instanceof ApiError && whyFailed.status === 404) };
 }
 
 export interface DesignSaves {

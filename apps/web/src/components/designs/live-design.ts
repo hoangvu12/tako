@@ -1,52 +1,50 @@
-import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useReducer } from "react";
 import { motionReduced } from "@/lib/ghost-exit";
 import { listenLiveFrames } from "@/lib/live-events";
 import { friendlyError } from "@/lib/plain-error";
-import { api, ApiError } from "@/state/store";
+import { useDesign } from "@/state/server-data/designs";
 import type { Design } from "../../../../../packages/shared/design/design";
-import { designAfter, type DesignChangedFrame } from "../../../../../packages/shared/design/live";
+import type { DesignChangedFrame } from "../../../../../packages/shared/design/live";
 import { plainDesign } from "../../../../../packages/shared/design/plain";
-import { designPath } from "../../../../../packages/shared/design/routes";
 import type { RuntimeEvent } from "../../../../../packages/shared/runtime-events";
 import { designWithout, nodesToPlay, playIn, type Play } from "./playback";
 
 export type DesignProblem = "gone" | "unread";
 
-export interface LiveDesign {
+interface Playing {
   play: Play | null;
   name: string | null;
-  problem: DesignProblem | null;
-  reason: string;
   workers: readonly string[];
   isAtWork: boolean;
   isChecking: boolean;
 }
 
+export interface LiveDesign extends Playing {
+  problem: DesignProblem | null;
+  reason: string;
+}
+
 interface Followed {
-  botId: string;
-  designId: string;
-  now: LiveDesign;
+  now: Playing;
   stored: Design | null;
   followers: Set<() => void>;
-  isReading: boolean;
-  unapplied: DesignChangedFrame[];
   checks: Set<string>;
 }
 
 const LATE_MS = 500;
 const RECENT_MS = 15_000;
-const NOT_READ_YET: LiveDesign = { play: null, name: null, problem: null, reason: "", workers: [], isAtWork: false, isChecking: false };
+const NOT_READ_YET: Playing = { play: null, name: null, workers: [], isAtWork: false, isChecking: false };
 
 const followed = new Map<string, Followed>();
 let recent: Array<{ frame: DesignChangedFrame; at: number }> = [];
 
-function update(one: Followed, changes: Partial<LiveDesign>): void {
+function update(one: Followed, changes: Partial<Playing>): void {
   one.now = { ...one.now, ...changes };
   for (const follower of one.followers) follower();
 }
 
-function withWorker({ workers }: LiveDesign, frame: DesignChangedFrame | undefined): Partial<LiveDesign> {
-  const worker = frame?.by?.threadId;
+function withWorker({ workers }: Playing, { by }: DesignChangedFrame): Partial<Playing> {
+  const worker = by?.threadId;
   return worker ? { isAtWork: true, workers: workers.includes(worker) ? workers : [...workers, worker] } : {};
 }
 
@@ -57,37 +55,16 @@ function playOn(play: Play, stored: Design, frame: DesignChangedFrame | undefine
   return playIn(play, design, [{ worker: workerOf(frame), nodes: nodesToPlay(play.design, design, drawn) }], performance.now(), motionReduced());
 }
 
-function take(one: Followed, frame: DesignChangedFrame): void {
+function playTo(designId: string, design: Design): void {
+  const one = followed.get(designId);
+  if (!one) return;
   const { stored, now: { play } } = one;
-  const after = stored && !one.isReading ? designAfter(stored, frame) : null;
-  if (!after) {
-    one.unapplied.push(frame);
-    void read(one);
-  } else if (after !== stored) {
-    one.stored = after;
-    update(one, { play: playOn(play!, after, frame, Object.keys(frame.change!.nodes)), ...withWorker(one.now, frame) });
-  }
-}
-
-async function read(one: Followed): Promise<void> {
-  if (one.isReading) return;
-  one.isReading = true;
-  const answer = await api<Design>(designPath(one.botId, one.designId)).catch((error: unknown) => error);
-  one.isReading = false;
-  if (followed.get(one.designId) !== one) return;
-  if (answer instanceof ApiError && answer.status === 404) return update(one, { problem: "gone" });
-  if (answer instanceof Error) return update(one, { problem: "unread", reason: friendlyError(answer, "") });
-  readAs(one, answer as Design);
-  for (const frame of one.unapplied.splice(0)) take(one, frame);
-}
-
-function readAs(one: Followed, design: Design): void {
-  if (one.now.name === null) update(one, { name: design.name });
-  const { play } = one.now, last = one.unapplied.findLast((frame) => frame.design.revision <= design.revision);
-  if (play && design.revision <= play.design.revision) return update(one, { problem: null });
+  if (stored && design.revision <= stored.revision) return;
   one.stored = design;
-  if (!play) return update(one, { play: { design: plainDesign(design), parts: [], since: performance.now() }, problem: null, ...withWorker(one.now, last) });
-  update(one, { play: playOn(play, design, last, []), problem: null, ...withWorker(one.now, last) });
+  if (!stored || !play) return update(one, { name: design.name, play: { design: plainDesign(design), parts: [], since: performance.now() } });
+  const frame = recent.findLast(({ frame }) => frame.design.id === designId && frame.design.revision === design.revision && frame.change)?.frame;
+  const drawn = frame && design.revision === stored.revision + 1 ? Object.keys(frame.change!.nodes) : [];
+  update(one, { name: design.name, play: playOn(play, design, frame, drawn) });
 }
 
 function noteCheck(event: RuntimeEvent): void {
@@ -100,11 +77,10 @@ function noteCheck(event: RuntimeEvent): void {
   }
 }
 
-function readAllAgain(): void {
+function forgetChecks(): void {
   for (const one of followed.values()) {
     one.checks.clear();
     update(one, { isChecking: false });
-    void read(one);
   }
 }
 
@@ -114,28 +90,20 @@ listenLiveFrames({
       const now = performance.now();
       recent = [...recent.filter(({ at }) => now - at < RECENT_MS), { frame, at: now }];
       const one = followed.get(frame.design.id);
-      if (!one) return;
-      if (one.now.name !== frame.design.name) update(one, { name: frame.design.name });
-      take(one, frame);
-    } else if (frame.kind === "design.deleted") {
-      const one = followed.get(frame.designId);
-      if (one) update(one, { problem: "gone" });
+      if (one && frame.design.revision > (one.stored?.revision ?? 0)) update(one, { name: frame.design.name, ...withWorker(one.now, frame) });
     } else if (frame.kind === "message" || frame.kind === "message.patch") {
       const card = frame.message.design, one = card && card.state !== "working" ? followed.get(card.designId) : undefined;
       if (one?.now.isAtWork) update(one, { isAtWork: false });
     } else if (frame.kind === "runtime") noteCheck(frame.event);
-    else if (frame.kind === "lists.stale") readAllAgain();
+    else if (frame.kind === "lists.stale") forgetChecks();
   },
-  onMissedFrames: readAllAgain,
+  onMissedFrames: forgetChecks,
 });
 
-function follow(botId: string, designId: string, follower: () => void): () => void {
-  const one = followed.get(designId) ?? { botId, designId, now: NOT_READ_YET, stored: null, followers: new Set(), isReading: false, unapplied: [], checks: new Set() };
+function follow(designId: string, follower: () => void): () => void {
+  const one = followed.get(designId) ?? { now: NOT_READ_YET, stored: null, followers: new Set(), checks: new Set() };
   one.followers.add(follower);
-  if (!followed.has(designId)) {
-    followed.set(designId, one);
-    void read(one);
-  }
+  followed.set(designId, one);
   return () => {
     one.followers.delete(follower);
     if (!one.followers.size) followed.delete(designId);
@@ -156,24 +124,21 @@ function playSince(designId: string, since: number): void {
 }
 
 export function useLiveDesign(botId: string, designId: string, revision: number): LiveDesign & { retry(): void; playSince(since: number): void } {
-  const live = useSyncExternalStore(
-    useCallback((changed: () => void) => follow(botId, designId, changed), [botId, designId]),
-    () => followed.get(designId)?.now ?? NOT_READ_YET,
-  );
-  const held = live.play?.design.revision;
+  const { value: stored, failed, isGone, whyFailed, askAgain } = useDesign(botId, designId);
+  const [, drawAgain] = useReducer((times: number) => times + 1, 0);
+  useLayoutEffect(() => follow(designId, drawAgain), [designId]);
+  useLayoutEffect(() => { if (stored) playTo(designId, stored); }, [designId, stored]);
+  const held = stored?.revision;
   useEffect(() => {
     if (held === undefined || held >= revision) return;
-    const late = setTimeout(() => { const one = followed.get(designId); if (one) void read(one); }, LATE_MS);
+    const late = setTimeout(() => void askAgain(), LATE_MS);
     return () => clearTimeout(late);
   }, [designId, held, revision]);
-  const actions = useMemo(() => ({
-    retry() {
-      const one = followed.get(designId);
-      if (!one) return;
-      update(one, { problem: null });
-      void read(one);
-    },
-    playSince: (since: number) => playSince(designId, since),
-  }), [designId]);
-  return { ...live, ...actions };
+  return {
+    ...followed.get(designId)?.now ?? NOT_READ_YET,
+    problem: isGone ? "gone" : failed ? "unread" : null,
+    reason: failed ? friendlyError(whyFailed, "") : "",
+    retry: () => void askAgain(),
+    playSince: useCallback((since: number) => playSince(designId, since), [designId]),
+  };
 }
