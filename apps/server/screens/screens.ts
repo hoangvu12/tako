@@ -49,10 +49,11 @@ export function startScreens(deps: { link: DeviceLink; app: Pick<DesktopApp, "as
 
   return async ({ req, res, path: asked, method, auth, json, readBody }) => {
     const [, deviceId, action] = /^\/api\/screens\/([\w-]+)\/(open|still|watch|stop|sharing)$/.exec(asked) ?? [];
-    if (!deviceId || method !== "POST") return PASS;
+    const isRead = method === "GET" && action === "sharing";
+    if (!deviceId || (method !== "POST" && !isRead)) return PASS;
     if (!deps.person(auth)) return json(res, 403, { error: "Only a person can open another device's screen." });
     const route = ROUTES[action as ScreenAction];
-    const input = route.input.safeParse(await readBody(req, SESSION_DESCRIPTION_LIMIT * 2));
+    const input = route.input.safeParse(isRead ? {} : await readBody(req, SESSION_DESCRIPTION_LIMIT * 2));
     if (!input.success) return json(res, 400, { error: z.prettifyError(input.error) });
     try {
       if (deviceId === link.id && action === "sharing") return json(res, 200, await askApp(action, input.data));

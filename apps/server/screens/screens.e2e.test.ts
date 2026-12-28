@@ -13,6 +13,10 @@ async function post(path: string, body: unknown, headers: Record<string, string>
   return { status: response.status, body: await response.json() as any };
 }
 const screens = (action: string, body: unknown, headers?: Record<string, string>) => post(`screens/${watched.id}/${action}`, body, headers);
+async function isShared(headers: Record<string, string> = {}) {
+  const response = await fetch(`${asking.url}/api/screens/${watched.id}/sharing`, { headers });
+  return { status: response.status, body: await response.json() as any };
+}
 
 async function signIn(): Promise<Record<string, string>> {
   const { code } = (await post("auth/pairing", { label: "The person", scopes: ["admin"] })).body;
@@ -43,7 +47,14 @@ describe("another device's screen", () => {
     }
   });
 
+  it("tells a bot nothing about whether it is shared", async () => {
+    expect(await isShared(await botToken())).toEqual(REFUSED);
+    expect(await isShared()).toEqual(REFUSED);
+  });
+
   it("is asked of that device's own app for a signed-in person", async () => {
-    expect(await screens("open", {}, await signIn())).toEqual({ status: 503, body: { error: "the app on server-a isn't running" } });
+    const person = await signIn(), notRunning = { status: 503, body: { error: "the app on server-a isn't running" } };
+    expect(await screens("open", {}, person)).toEqual(notRunning);
+    expect(await isShared(person)).toEqual(notRunning);
   });
 });

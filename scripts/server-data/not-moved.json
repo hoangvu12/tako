@@ -18,7 +18,6 @@
     "apps/web/src/components/ChatRows.tsx",
     "apps/web/src/components/ChatView.tsx",
     "apps/web/src/components/ClaudeUpdatePrompt.tsx",
-    "apps/web/src/components/DevicesSettings.tsx",
     "apps/web/src/components/EngineAccounts.tsx",
     "apps/web/src/components/EngineSetup.tsx",
     "apps/web/src/components/EngineUsage.tsx",

@@ -36,7 +36,7 @@ export interface ScreenWatching {
 /** `POST /api/screens/:device/stop`: ends the watch with this id, also one that has yet to arrive. */
 export type ScreenStop = Pick<ScreenWatch, "id">;
 
-/** `POST /api/screens/:device/sharing`: without `on` it only reads the switch. */
+/** `GET /api/screens/:device/sharing` reads the switch, `POST` with `on` turns it. */
 export interface ScreenSharing {
   on: boolean;
   /** False when the switch holds only until the app there restarts, because it couldn't be written down. */

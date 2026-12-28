@@ -20,12 +20,13 @@ let studio: WireDevice;
 let screenShared: boolean, sharingSaved: boolean, refused: boolean;
 let sent: { path: string; body: unknown }[];
 let opened: string[];
+let sharingIsSilent: boolean;
 beforeEach(() => {
   setLocale("en");
   forgetAnswers();
   studio = { id: "studio", name: "Studio", self: false, online: true, alwaysOn: false, platform: "win32" };
   [screenShared, sharingSaved, refused] = [true, true, false];
-  [sent, opened] = [[], []];
+  [sent, opened, sharingIsSilent] = [[], [], false];
   vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
     const body = init?.body ? JSON.parse(String(init.body)) : {};
     if (path === "/api/devices") return Response.json({ tailnet: true, devices: [studio] });
@@ -34,6 +35,7 @@ beforeEach(() => {
       sent.push({ path, body });
     }
     if (path === "/api/screens/studio/sharing") {
+      if (sharingIsSilent) return new Promise<Response>(() => {});
       screenShared = body.on ?? screenShared;
       return Response.json({ on: screenShared, saved: "on" in body ? sharingSaved : true });
     }
@@ -80,5 +82,23 @@ describe("a device's own settings", () => {
     expect(screenShared).toBe(false);
     expect(shareSwitch().getAttribute("aria-checked")).toBe("false");
     expect(document.querySelector("[role=alert]")?.textContent).toBe("Off for now. Studio couldn't save this, so it turns on again when Tako restarts there.");
+  });
+
+  it("shows whether its screen is shared at once when the page is opened again", async () => {
+    await showPage();
+    expect(shareSwitch().getAttribute("aria-checked")).toBe("true");
+    act(() => root.unmount());
+    root = createRoot(document.body.appendChild(document.createElement("div")));
+    sharingIsSilent = true;
+    await showPage();
+    expect(shareSwitch().getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("says why its screen could not be hidden, and the switch goes back", async () => {
+    await showPage();
+    refused = true;
+    await press(shareSwitch());
+    expect(shareSwitch().getAttribute("aria-checked")).toBe("true");
+    expect(document.querySelector("[role=alert]")?.textContent).toContain("Studio didn't answer");
   });
 });

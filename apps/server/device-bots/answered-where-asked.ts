@@ -173,7 +173,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
   {
     because: "names the device it is for, and is sent on by its own module",
     routes: [
-      "POST /api/screens/([\\w-]+)/(open|still|watch|stop|sharing)",
+      "POST /api/screens/([\\w-]+)/(open|still|watch|stop|sharing)", "GET /api/screens/([\\w-]+)/(open|still|watch|stop|sharing)",
     ],
   },
   {

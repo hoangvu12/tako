@@ -1,12 +1,10 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { AnimatePresence } from "motion/react";
 
 import { t } from "@/lib/i18n";
-import { friendlyError } from "@/lib/plain-error";
 import { useDevices, useDeviceSaves, type DeviceSaves } from "@/state/server-data/devices";
-import { api } from "@/state/store";
+import { useScreenShared } from "@/state/server-data/screen-sharing";
 import type { WireDevice } from "../../../../packages/shared/device-link";
-import type { ScreenSharing } from "../../../../packages/shared/screens";
 import { BrowserGroup } from "./BrowserSettingsRows";
 import { FormDialog, FormField, NavRow, NoteRow, SwitchRow, useSubPage } from "./ListRows";
 import { OnBotDevice } from "./OnBotDevice";
@@ -63,7 +61,6 @@ function DeviceSettings({ device, saves, onRenamed }: {
   onRenamed: (name: string) => void;
 }) {
   const [naming, setNaming] = useState(false);
-  const [sharingError, setSharingError] = useState<string>();
   const { alwaysOnFailed } = saves;
   return (
     <SettingsGroup block="device">
@@ -71,8 +68,7 @@ function DeviceSettings({ device, saves, onRenamed }: {
         <NavRow data-panel-row="device-name" title={t("settings.devices.name")} value={device.name} onClick={() => setNaming(true)} />
         <SwitchRow data-panel-row="device-always-on" title={t("settings.devices.alwaysOn")} hint={alwaysOnFailed ? <span role="alert" className="text-danger">{saveError(alwaysOnFailed)}</span> : t("settings.devices.alwaysOnHint")}
           checked={device.alwaysOn} onChange={() => void saves.setAlwaysOn(!device.alwaysOn)} />
-        {device.platform === "win32" && <ShareScreenRow device={device} onError={setSharingError} />}
-        {sharingError && <NoteRow tone="danger">{sharingError}</NoteRow>}
+        {device.platform === "win32" && <ShareScreenRow device={device} />}
       </SettingsRows>
       <AnimatePresence>{naming && (
         <NameDialog key="name" name={device.name} failed={saves.notRenamed} onClose={() => setNaming(false)}
@@ -82,31 +78,22 @@ function DeviceSettings({ device, saves, onRenamed }: {
   );
 }
 
-const POLL_MS = 3_000;
-const askSharing = (deviceId: string, change: Partial<ScreenSharing>) => api<ScreenSharing>(`/api/screens/${deviceId}/sharing`, { method: "POST", body: JSON.stringify(change) });
-
-function ShareScreenRow({ device, onError }: { device: WireDevice; onError: (error?: string) => void }) {
-  const [shared, setShared] = useState<boolean>();
-  useEffect(() => {
-    let live = true;
-    const read = () => void askSharing(device.id, {}).then(({ on }) => { if (live) setShared(on); }, () => {});
-    read();
-    const timer = setInterval(read, POLL_MS);
-    return () => { live = false; clearInterval(timer); };
-  }, [device.id]);
-  async function share() {
-    onError(undefined);
-    try {
-      const { on, saved } = await askSharing(device.id, { on: !shared });
-      setShared(on);
-      if (!saved) onError(t(on ? "settings.devices.screenSharedForNow" : "settings.devices.screenHiddenForNow", { name: device.name }));
-    } catch (failure) {
-      onError(saveError(friendlyError(failure)));
-    }
-  }
+function ShareScreenRow({ device }: { device: WireDevice }) {
+  const { isShared, notSwitched, setShared } = useScreenShared(device.id);
+  const [holdsUntilRestart, setHoldsUntilRestart] = useState<"on" | "off">();
+  const press = async () => {
+    setHoldsUntilRestart(undefined);
+    const now = await setShared(!isShared).catch(() => null);
+    if (now?.saved === false) setHoldsUntilRestart(now.on ? "on" : "off");
+  };
+  const problem = notSwitched ? saveError(notSwitched)
+    : holdsUntilRestart && t(holdsUntilRestart === "on" ? "settings.devices.screenSharedForNow" : "settings.devices.screenHiddenForNow", { name: device.name });
   return (
-    <SwitchRow data-panel-row="device-share" title={t("settings.devices.screenShared")} hint={t("settings.devices.screenSharedHint")}
-      checked={shared ?? false} disabled={shared === undefined} onChange={() => void share()} />
+    <>
+      <SwitchRow data-panel-row="device-share" title={t("settings.devices.screenShared")} hint={t("settings.devices.screenSharedHint")}
+        checked={isShared ?? false} disabled={isShared === undefined} onChange={() => void press()} />
+      {problem && <NoteRow tone="danger">{problem}</NoteRow>}
+    </>
   );
 }
 
