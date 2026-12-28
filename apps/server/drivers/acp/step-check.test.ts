@@ -1,10 +1,11 @@
-import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, expect, it } from "vite-plus/test";
 
-import type { ProviderInstance } from "../../contracts.ts";
+import { DATA_DIR } from "../../config.ts";
+import type { ModelCatalog, ProviderInstance } from "../../contracts.ts";
 import { removeTempDir } from "../../testing/cleanup.ts";
 import { createAcpDriver } from "./core.ts";
 
@@ -26,11 +27,11 @@ afterEach(async () => {
   await removeTempDir(scratch);
 });
 
-async function engine(environment: Record<string, string> = {}): Promise<ProviderInstance> {
+async function engine(environment: Record<string, string> = {}, resolveModels?: () => Promise<ModelCatalog>): Promise<ProviderInstance> {
   const driver = createAcpDriver({
     driverKind: "stepCheckTest", displayName: "Step Check Test", models: { default: "m-one", options: [{ id: "m-one", label: "One" }] },
     defaultCli: FAKE_CLI, nativeSource: "step-check-test.acp", loginNote: "sign in", spawnArgs: () => [], shareProcess: true,
-    pickAuthMethod: () => null, authFailure: "continue", isAuthenticated: () => true,
+    pickAuthMethod: () => null, authFailure: "continue", isAuthenticated: () => true, resolveModels,
   });
   instance = await driver.create({
     instanceId: "step-check-test", displayName: "Step Check Test", enabled: true, config: { cli: FAKE_CLI, fullAuto: true },
@@ -117,4 +118,17 @@ it("gets the program ready ahead of the first check without asking the AI anythi
   expect(programs()).toHaveLength(1);
   expect(count("session/new")).toBe(2);
   expect(count("session/prompt")).toBe(1);
+});
+
+it("answers a check while the model list is still being read after a start", async () => {
+  mkdirSync(DATA_DIR, { recursive: true });
+  writeFileSync(join(DATA_DIR, "bots.json"), JSON.stringify([{ id: "saved-bot" }]));
+  let listed!: (catalog: ModelCatalog) => void;
+  try {
+    const on = await engine({}, () => new Promise((resolve) => { listed = resolve; }));
+    await expect(check(on, STEPS[0]!, { timeoutMs: 10_000 })).resolves.toBe(`verdict on ${STEPS[0]}`);
+  } finally {
+    listed?.({ default: "m-one", options: [{ id: "m-one", label: "One" }] });
+    rmSync(join(DATA_DIR, "bots.json"), { force: true });
+  }
 });

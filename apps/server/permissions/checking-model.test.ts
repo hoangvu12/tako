@@ -13,6 +13,7 @@ it.each([
   ["Gemini", "gemini-3-pro", ["gemini-3-pro", "gemini-3-flash-lite", "gemini-2.5-flash", "gemini-3-flash"], "gemini-3-flash"],
   ["a router, on the bot's own vendor", "openai/gpt-5.6-sol", ["anthropic/claude-sonnet-5.6", "openai/gpt-5.6-sol", "openai/gpt-5.6-terra"], "openai/gpt-5.6-terra"],
   ["an account that lists effort levels as models", "openai/gpt-5.6-sol", ["openai/gpt-5.6-sol", "openai/gpt-5.6-sol-medium", "openai/gpt-5.6-terra-high", "openai/gpt-5.6-terra"], "openai/gpt-5.6-terra"],
+  ["a Codex that goes through the person's own proxy", "cliproxy::gpt-6-sol", ["cliproxy::gpt-6.3-astra", "cliproxy::gpt-6-sol", "cliproxy::gpt-6.1-terra"], "cliproxy::gpt-6.3-astra"],
   ["Mistral", "mistral-large-3", ["mistral-large-3", "mistral-medium-3", "mistral-small-4"], "mistral-medium-3"],
   ["an account without a mid-size model", "grok-5", ["grok-5", "grok-5-mini"], "grok-5"],
   ["a free model", "north/flash-free", ["north/flash-free", "north/flash-2"], "north/flash-free"],

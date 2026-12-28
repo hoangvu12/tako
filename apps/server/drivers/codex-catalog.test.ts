@@ -177,6 +177,53 @@ base_url = "http://127.0.0.1:8317/v1"
     expect(catalog.options.map((option) => option.id)).toContain("gpt-5.6-sol");
   });
 
+  it.each([
+    ["a bearer token", 'experimental_bearer_token = "test-sign-in" # mine', {}, "authorization", "Bearer test-sign-in"],
+    ["a header", 'http_headers = { "X-Team" = "a, b", X-Api-Key = "test#sign-in" }', {}, "x-api-key", "test#sign-in"],
+    ["a header from the environment", 'env_http_headers = { "X-Api-Key" = "PROXY_KEY" }', {}, "x-api-key", "from-env"],
+    ["Codex's own API key", "requires_openai_auth = true", { "auth.json": JSON.stringify({ auth_mode: "apikey", OPENAI_API_KEY: "test-sign-in" }) }, "authorization", "Bearer test-sign-in"],
+  ])("lists the Codex models of a proxy that wants %s, and none of its other models", async (_signIn, setting, files, header, expected) => {
+    const home = scratchHome({ ...files, "config.toml": `
+model_provider = "cpa"
+model = "gpt-5.5"
+
+[model_providers.cpa]
+base_url = "http://127.0.0.1:8317/v1"
+${setting}
+` });
+    const catalog = await readCodexModelCatalog({ HOME: home, PROXY_KEY: "from-env" }, async (_url, init) =>
+      new Headers(init?.headers).get(header) === expected
+        ? Response.json({ data: [{ id: "gpt-5.5" }, { id: "gpt-5.4" }, { id: "someone-elses-model" }] })
+        : new Response("{}", { status: 401 }));
+    expect(catalog.default).toBe("cpa::gpt-5.5");
+    expect(catalog.options.filter((option) => option.custom).map((option) => option.id)).toEqual(["cpa::gpt-5.5", "cpa::gpt-5.4"]);
+  });
+
+  it("starts on the proxy's row of Codex's default when the settings name a proxy and no model", async () => {
+    const home = scratchHome({ "config.toml": `
+model_provider = "cpa"
+
+[model_providers.cpa]
+base_url = "http://127.0.0.1:8317/v1"
+` });
+    const catalog = await readCodexModelCatalog({ HOME: home }, async () => Response.json({ data: [{ id: STATIC_CODEX_MODELS.default }] }));
+    expect(catalog.default).toBe(`cpa::${STATIC_CODEX_MODELS.default}`);
+    expect(catalog.options.map((option) => option.id)).toContain(catalog.default);
+  });
+
+  it("keeps every model of a proxy that shows its list without the sign-in from the settings", async () => {
+    const home = scratchHome({ "config.toml": `
+model_provider = "cpa"
+model = "gpt-5.5"
+
+[model_providers.cpa]
+base_url = "http://127.0.0.1:8317/v1"
+experimental_bearer_token = "test-sign-in"
+` });
+    const catalog = await readCodexModelCatalog({ HOME: home }, async () => Response.json({ data: [{ id: "someone-elses-model" }] }));
+    expect(catalog.options.map((option) => option.id)).toContain("cpa::someone-elses-model");
+  });
+
   it("reads a model and an address that have a comment behind them", async () => {
     const home = scratchHome({ "config.toml": `
 model_provider = "omlx" # at home

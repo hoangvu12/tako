@@ -32,6 +32,15 @@ export function isChatGptLogin(stored: string | null): boolean {
   } catch { return false; }
 }
 
+export function storedCodexApiKey(env: Env): string | null {
+  const stored = storedCodexLogin(env);
+  if (stored === null || isChatGptLogin(stored)) return null;
+  try {
+    const key = (JSON.parse(stored) as { OPENAI_API_KEY?: unknown }).OPENAI_API_KEY;
+    return typeof key === "string" && key ? key : null;
+  } catch { return null; }
+}
+
 const readable = (stored: string | null): boolean => {
   if (stored === null) return false;
   try { JSON.parse(stored); return true; } catch { return false; }

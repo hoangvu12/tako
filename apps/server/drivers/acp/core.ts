@@ -1728,7 +1728,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
       const stepCheckers = new ReadyAcpTextProcesses(sessionIdle);
       const oneShotText = async (prompt: string | null, options: TextGenerationOptions, rung?: FreeRung, checksSteps = false): Promise<string> => {
         const staysReady = checksSteps && support.shareProcess === true;
-        if (startupModelRefresh) await startupModelRefresh;
+        if (startupModelRefresh && !staysReady) await startupModelRefresh;
         const turnConfig: AcpConfig = { ...config, fullAuto: false };
         const env = childEnv(turnConfig);
         if (support.requireAuthenticationBeforeSpawn && !(await support.isAuthenticated(env, turnConfig, instanceId))) {

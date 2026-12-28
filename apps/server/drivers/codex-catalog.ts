@@ -8,7 +8,7 @@ import type { ModelCatalog } from "../contracts.ts";
 import { qualifiedModelLabel } from "../contracts.ts";
 import { killCliTree, spawnCli } from "../procs.ts";
 import { codexHome } from "./codex-identity.ts";
-import { isChatGptLogin, storedCodexLogin } from "./codex-login.ts";
+import { isChatGptLogin, storedCodexApiKey, storedCodexLogin } from "./codex-login.ts";
 import { unconfirmedModelCatalog } from "../startup-model-catalog.ts";
 import { mergeLocalInject } from "./local-inject.ts";
 
@@ -229,6 +229,10 @@ interface CodexProvider {
   name?: string;
   baseUrl?: string;
   envKey?: string;
+  bearerToken?: string;
+  headers?: Record<string, string>;
+  headersFromEnv?: Record<string, string>;
+  usesCodexLogin?: boolean;
   tomlEntries: Array<[key: string, tomlValue: string]>;
 }
 
@@ -236,6 +240,11 @@ interface CodexToml {
   model?: string;
   modelProvider?: string;
   providers: CodexProvider[];
+}
+
+function inlineTomlTable(raw: string): Record<string, string> {
+  const entries = raw.matchAll(/("[^"]*"|'[^']*'|[\w-]+)\s*=\s*("(?:\\.|[^"\\])*"|'[^']*')/g);
+  return Object.fromEntries([...entries].map(([, key, value]) => [unquote(key!), unquote(value!)]));
 }
 
 function parseCodexToml(text: string): CodexToml {
@@ -283,6 +292,10 @@ function parseCodexToml(text: string): CodexToml {
     if (key === "name") section.name = value;
     if (key === "base_url") section.baseUrl = value;
     if (key === "env_key") section.envKey = value;
+    if (key === "experimental_bearer_token") section.bearerToken = value;
+    if (key === "http_headers") section.headers = inlineTomlTable(stripped.slice(eq + 1));
+    if (key === "env_http_headers") section.headersFromEnv = inlineTomlTable(stripped.slice(eq + 1));
+    if (key === "requires_openai_auth") section.usesCodexLogin = value === "true";
   }
   return result;
 }
@@ -368,10 +381,34 @@ function idsFromModelsPayload(payload: unknown): string[] {
   });
 }
 
+async function askForModels(url: string, headers: Record<string, string>, fetchImpl: typeof fetch): Promise<{ refused: boolean; ids: string[] }> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 1000);
+  timer.unref?.();
+  try {
+    const response = await fetchImpl(url, { signal: controller.signal, headers });
+    if (!response.ok) return { refused: response.status === 401 || response.status === 403, ids: [] };
+    return { refused: false, ids: idsFromModelsPayload(await response.json()) };
+  } catch {
+    return { refused: false, ids: [] };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function codexSignInHeaders(provider: CodexProvider, env: Record<string, string | undefined>): Record<string, string> {
+  const fromEnv = Object.entries(provider.headersFromEnv ?? {}).map(([name, variable]) => [name, env[variable]]);
+  const token = provider.envKey ? env[provider.envKey]
+    : provider.bearerToken ?? (provider.usesCodexLogin ? storedCodexApiKey(env) : null);
+  return Object.fromEntries([...Object.entries(provider.headers ?? {}), ...fromEnv, ["authorization", token && `Bearer ${token}`]]
+    .flatMap(([name, value]) => value ? [[name!.toLowerCase(), value]] : []));
+}
+
 async function probeProviderModels(
   provider: CodexProvider,
   env: Record<string, string | undefined>,
   fetchImpl: typeof fetch,
+  codexModels: ReadonlySet<string>,
 ): Promise<string[]> {
   if (!provider.baseUrl) return [];
   const url = `${provider.baseUrl.replace(/\/$/, "")}/models`;
@@ -379,18 +416,10 @@ async function probeProviderModels(
   if (provider.envKey && env[provider.envKey]) {
     headers.Authorization = `Bearer ${env[provider.envKey]}`;
   }
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 1000);
-  timer.unref?.();
-  try {
-    const response = await fetchImpl(url, { signal: controller.signal, headers });
-    if (!response.ok) return [];
-    return idsFromModelsPayload(await response.json());
-  } catch {
-    return [];
-  } finally {
-    clearTimeout(timer);
-  }
+  const { refused, ids } = await askForModels(url, headers, fetchImpl);
+  if (!refused) return ids;
+  const signedIn = await askForModels(url, codexSignInHeaders(provider, env), fetchImpl);
+  return signedIn.ids.filter((id) => codexModels.has(id));
 }
 
 const PROVIDER_SETTINGS_KEPT_OFF_ARGV = new Set(["experimental_bearer_token", "http_headers"]);
@@ -458,9 +487,10 @@ async function catalogAround(
     remember(decoded.modelProvider, decoded.model);
   }
 
+  const codexModels = new Set(official.options.map((option) => option.id));
   const live = await Promise.all(
     [...known.values()].map(async (provider) => {
-      const ids = await probeProviderModels(provider, env, fetchImpl);
+      const ids = await probeProviderModels(provider, env, fetchImpl, codexModels);
       return ids.map((model) => ({ provider: provider.id, model }));
     }),
   );
@@ -494,7 +524,9 @@ async function catalogAround(
 
   return mergeLocalInject(
     {
-      default: configured && seen.has(configured) ? configured : official.default,
+      default: configured && seen.has(configured) ? configured
+        : main.modelProvider && routed.has(official.default) ? encodeCodexSelection(main.modelProvider, official.default)
+        : official.default,
       options,
     },
     env,
