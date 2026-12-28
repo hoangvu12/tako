@@ -1,4 +1,5 @@
 export const PLAYBACK_LAG_MS = 300;
+export const RESULT_START_GRACE_MS = 5_000;
 
 export interface VoiceTurn {
   id: string;

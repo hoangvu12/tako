@@ -233,10 +233,10 @@ export const callsThrough = (service: CallWay) => describe.each([[service, kits[
     await sees(talk).toContain("voice: I am here.");
   });
 
-  it.runIf(id !== "openai" && id !== "separate parts")("asks once for a result that a slow voice is about to tell, whatever hand-over is answered in silence meanwhile", async () => {
+  it.runIf(id !== "openai" && id !== "separate parts").each([1_500, 4_000])("asks once for a result that a voice is about to tell %i ms later, whatever hand-over is answered in silence meanwhile", async (thinksForMs) => {
     const { standIn, service } = await kit();
     const { line, remote, of, sees } = await call({ standIn, service });
-    remote.thinksForMs = 1_500;
+    remote.thinksForMs = thinksForMs;
     line.note(landedOf("The Falcon is the lightest."), "result");
     void remote.handsOver("Is it back?");
     await sees(() => of("job").length).toBe(1);

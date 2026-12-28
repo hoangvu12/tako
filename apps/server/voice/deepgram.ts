@@ -10,6 +10,7 @@ import { baseLanguage, codeForCall, FLUX_LANGUAGES, publishedCode, publishedCode
 import { modelToUse } from "./models.ts";
 import { askWithKey, closeSocket, jsonIn, openSocket, traceSince, withoutSecrets } from "./service-socket.ts";
 import { typedOf, type TypedInChat } from "./typed-in-chat.ts";
+import { RESULT_START_GRACE_MS } from "./voice-turn.ts";
 import { wishesNow, type Wishes } from "./wishes.ts";
 import { wordsIn, wordsWithin } from "./words.ts";
 
@@ -181,7 +182,7 @@ class DeepgramLine implements CallLine {
   answerCalled(id: string, text: string, then: "speak" | "stay-silent"): void {
     const owed = this.called.get(id)?.owed ?? [];
     this.settle(id, text);
-    if (then === "stay-silent" && owed.length) setTimeout(() => this.leaveUntold(owed, { isInterrupted: false }), Math.max(0, this.resultAskedAt + REPLY_START_GRACE_MS - Date.now())).unref();
+    if (then === "stay-silent" && owed.length) setTimeout(() => this.leaveUntold(owed, { isInterrupted: false }), Math.max(0, this.resultAskedAt + RESULT_START_GRACE_MS - Date.now())).unref();
   }
 
   private leaveUntold(ids: readonly string[], { isInterrupted }: { isInterrupted: boolean }): void {

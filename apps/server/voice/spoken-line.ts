@@ -1,4 +1,4 @@
-import { PLAYBACK_LAG_MS } from "./voice-turn.ts";
+import { PLAYBACK_LAG_MS, RESULT_START_GRACE_MS } from "./voice-turn.ts";
 import { randomUUID } from "node:crypto";
 
 import type { CallLine, SayUpdate, ServiceEvent, Speed } from "./contract.ts";
@@ -35,6 +35,7 @@ export abstract class SpokenLine implements CallLine {
   private replyDue = 0;
   private wishes: Wishes | null = null;
   protected lineSentAt = 0;
+  private resultsAskedAt = 0;
   private readonly called = new Map<string, CalledTool>();
   private readonly answeredEarly = new Map<string, CalledTool>();
   protected passedOverTurn: string | undefined;
@@ -136,7 +137,9 @@ export abstract class SpokenLine implements CallLine {
     const wantsReply = !endsCall && !isSilent && !(isReceipt && (tool.announced || this.isQuietWhileWorking));
     if (wantsReply) this.replyIsDue();
     this.sendToolAnswer({ id, name: tool.name, text, wantsReply, isSilent, endsCall });
-    if (isSilent && tool.owed.length) this.atAPause(() => this.askAgainFor({ isInterrupted: false }, tool.owed));
+    if (!isSilent || !tool.owed.some((id) => this.toTell.includes(id))) return;
+    this.replyDue = Math.max(this.replyDue, this.resultsAskedAt + RESULT_START_GRACE_MS);
+    this.atAPause(() => this.askAgainFor({ isInterrupted: false }, tool.owed));
   }
 
   protected answerOpenCalls(): void {
@@ -160,6 +163,7 @@ export abstract class SpokenLine implements CallLine {
 
   private askToSpeak(text: string, { tell = (words) => this.tellVoice(words), results = [] }: { tell?: TellVoice; results?: readonly string[] } = {}): void {
     this.replyIsDue();
+    if (results.length) this.resultsAskedAt = Date.now();
     this.askFor(results);
     tell(text);
   }
