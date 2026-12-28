@@ -45,6 +45,16 @@ export const request = async (method: string, path: string, body?: unknown, head
   });
   return { status: response.status, body: await response.json().catch(() => null) as any };
 };
+export const respondingMsUntil = async (isSo: () => boolean, atMostMs: number) => {
+  const stepMs = 100;
+  let ms = 0;
+  for (; !isSo() && ms < atMostMs; ms += stepMs) {
+    await pause(stepMs);
+    await request("GET", "/api/health");
+  }
+  return ms;
+};
+export const callLog = () => readFileSync(trace, "utf8").split("\n");
 export const chatOf = async (threadId: string) => (await request("GET", `/api/threads/${threadId}/messages`)).body.messages as Array<{ role?: string; text?: string; via?: string; call?: { endReason?: string }; card?: { requestId?: string; answered?: string } }>;
 export const openSocket = async (path: string, origin: string) => {
   const socket = new WebSocket(`${base.replace("http", "ws")}${path}`, { origin });

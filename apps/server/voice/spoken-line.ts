@@ -35,7 +35,6 @@ export abstract class SpokenLine implements CallLine {
   private replyDue = 0;
   private wishes: Wishes | null = null;
   protected lineSentAt = 0;
-  private resultsAskedAt = 0;
   private ignoredWhen: ReturnType<typeof setTimeout> | null = null;
   private readonly called = new Map<string, CalledTool>();
   private readonly answeredEarly = new Map<string, CalledTool>();
@@ -169,14 +168,16 @@ export abstract class SpokenLine implements CallLine {
   }
 
   private watchForAReply(): void {
-    this.resultsAskedAt = Date.now();
     if (this.ignoredWhen) clearTimeout(this.ignoredWhen);
-    this.ignoredWhen = setTimeout(() => this.askAgainWhenIgnored(), RESULT_START_GRACE_MS);
+    this.ignoredWhen = setTimeout(() => {
+      this.ignoredWhen = null;
+      this.askAgainWhenIgnored();
+    }, RESULT_START_GRACE_MS);
     this.ignoredWhen.unref();
   }
 
   private askAgainWhenIgnored(): void {
-    if (this.over || !this.toTell.length || this.hasUnansweredTools || Date.now() < this.resultsAskedAt + RESULT_START_GRACE_MS) return;
+    if (this.over || this.ignoredWhen || !this.toTell.length || this.hasUnansweredTools) return;
     this.atAPause(() => this.askAgainFor({ isInterrupted: false }));
   }
 

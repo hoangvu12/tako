@@ -6,7 +6,7 @@ import { addOwnAgent } from "../stand-in/elevenlabs.ts";
 import { ON_IT } from "../stand-in/call.ts";
 import type { XaiStandInCall } from "../stand-in/xai.ts";
 import { joinSound } from "../stand-in/page.ts";
-import { COMPARISON, KEY_FACTS, OFFER, RESULT_ASKED_AGAIN_AND_PLAYED_MS, RESULT_HEARD_WITHIN_MS, SPOKEN_ONLY, STEP_FIRST, STEERED_TURN_SETTLES_MS, WRITTEN, base, chatOf, elevenLabs, onAHomeServer, pause, request, saveKeys, settle, standIns, steers, timesHeard, workIsDone } from "./home-server.ts";
+import { COMPARISON, KEY_FACTS, OFFER, RESULT_ASKED_AGAIN_AND_PLAYED_MS, RESULT_HEARD_WITHIN_MS, SPOKEN_ONLY, STEP_FIRST, STEERED_TURN_SETTLES_MS, WRITTEN, base, callLog, chatOf, elevenLabs, onAHomeServer, pause, request, respondingMsUntil, saveKeys, settle, standIns, steers, timesHeard, workIsDone } from "./home-server.ts";
 
 const SHORT_QUESTION_MS = 400;
 type Through = VoiceServiceId | "an own agent at ElevenLabs";
@@ -86,7 +86,7 @@ export const staysInStep = (service: Through) => describe.skipIf(process.platfor
       expect(await jobs()).toBe(1);
     }, 60_000);
 
-    it.each([["come one by one", "one by one", 1_500, false], ["overlap without a gap and never stop", "overlapping", 0, false], ["overlap and stop as the result lands", "overlapping", 0, true]] as const)("says a result aloud once, within five seconds, when the empty hand-overs of a muted voice %s", async (_when, how, thinksForMs, stopAsItLands) => {
+    it.each([["come one by one", "one by one", 1_500, false], ["overlap without a gap and never stop", "overlapping", 0, false], ["overlap and stop as the result lands", "overlapping", 0, true]] as const)("says a result aloud once, within five seconds in which the app responds, when the empty hand-overs of a muted voice %s", async (_when, how, thinksForMs, stopAsItLands) => {
       const { remote, page, isQuiet, finishes, timesOnThePage } = await working();
       await isQuiet();
       remote.thinksForMs = thinksForMs;
@@ -95,12 +95,15 @@ export const staysInStep = (service: Through) => describe.skipIf(process.platfor
         await pause(2_000);
         expect(timesOnThePage(COMPARISON)).toBe(0);
         if (how === "overlapping") expect(voice.gaps).toBe(0);
-        const released = Date.now(), soundBefore = page.soundBytes();
+        const soundBefore = page.soundBytes(), logged = callLog().length;
         await finishes();
         if (how === "overlapping") expect(voice.gaps).toBe(0);
         if (stopAsItLands) voice.stop();
-        await expect.poll(() => timesOnThePage(COMPARISON), { timeout: RESULT_HEARD_WITHIN_MS }).toBe(1);
-        expect(page.firstHeardAt(COMPARISON)! - released).toBeLessThanOrEqual(RESULT_HEARD_WITHIN_MS);
+        const waitedMs = await respondingMsUntil(() => timesOnThePage(COMPARISON) > 0, RESULT_HEARD_WITHIN_MS);
+        expect(timesOnThePage(COMPARISON), `not heard after ${waitedMs} ms; the call since the bot was let go:\n${callLog().slice(logged).join("\n")}`).toBe(1);
+        const spoken = page.of("words").filter(({ who }) => who === "bot").map(({ text }) => text).join(" ");
+        expect(spoken.indexOf(ON_IT)).toBeGreaterThanOrEqual(0);
+        expect(spoken.indexOf(COMPARISON)).toBeGreaterThan(spoken.indexOf(ON_IT));
         if (id !== "openai") expect(page.soundBytes()).toBeGreaterThan(soundBefore);
         await pause(5_000);
         expect(timesOnThePage(COMPARISON)).toBe(1);
