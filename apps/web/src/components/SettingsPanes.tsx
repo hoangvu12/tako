@@ -1,6 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
-import { useSettledReveal } from "./settled-reveal";
-import { cn } from "@/lib/cn";
+import { useState, type ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
 import { importFirst, previousOpenAt } from "@/lib/import-first";
 import { ChevronRight } from "../icons";
@@ -189,14 +187,7 @@ function ImportRow() {
 
 export function TextingPane({ remoteAccess }: { remoteAccess: RemoteAccessCards }) {
   const { at } = useSubPage();
-  const advanced = at === PHONE_ADVANCED_PAGE;
-  return <PhonePaneBody advanced={advanced}>{remoteAccess.phones}</PhonePaneBody>;
-}
-
-function PhonePaneBody({ advanced, children }: { advanced: boolean; children: ReactNode }) {
-  const block = useRef<HTMLDivElement>(null);
-  const shown = useSettledReveal(block);
-  return <div ref={block} data-settings-block={advanced ? "companion-advanced" : "companion"} data-settled={shown ? "" : undefined} className={cn("flex flex-col gap-5", !shown && "invisible")}>{children}</div>;
+  return <div data-settings-block={at === PHONE_ADVANCED_PAGE ? "companion-advanced" : "companion"} className="flex flex-col gap-5">{remoteAccess.phones}</div>;
 }
 
 export function ComputerPane({ remoteAccess }: { remoteAccess: RemoteAccessCards }) {

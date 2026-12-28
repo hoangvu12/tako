@@ -4,8 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
 
-const api = vi.hoisted(() => vi.fn());
-vi.mock("@/state/store", () => ({ api, ApiError: class ApiError extends Error { status = 0; } }));
+const api = vi.fn();
 vi.mock("@/lib/user-presence", () => ({ requireUserPresence: vi.fn(async () => true) }));
 vi.mock("@/lib/companion-bridge", () => ({ companionBridge: () => null }));
 vi.mock("motion/react", async (original) => {
@@ -15,14 +14,27 @@ vi.mock("motion/react", async (original) => {
   return { ...actual, motion, AnimatePresence: ({ children }: { children: ReactNode }) => createElement(Fragment, null, children), useReducedMotion: () => true };
 });
 
+import { publishLiveFrame } from "@/lib/live-events";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { AUTO_RENEWALS, MINT_RETRY_MS, MobilePairingCard, RENEW_BEFORE_MS } from "./MobilePairingCard";
 import { requireUserPresence } from "@/lib/user-presence";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let host: HTMLDivElement, root: Root, minted: number;
 
+const answerOf = async (path: string, init?: RequestInit) => {
+  try {
+    return Response.json(await api(path, init));
+  } catch (error) {
+    const { message, status = 503, body = {} } = error as Error & { status?: number; body?: object };
+    return Response.json({ error: message, ...body }, { status });
+  }
+};
+
 beforeEach(() => {
   setLocale("en");
+  forgetAnswers();
+  vi.stubGlobal("fetch", answerOf);
   const saved = new Map<string, string>();
   vi.stubGlobal("localStorage", { getItem: (key: string) => saved.get(key) ?? null, setItem: (key: string, value: string) => saved.set(key, value), clear: () => saved.clear() });
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
@@ -39,7 +51,9 @@ beforeEach(() => {
 });
 afterEach(async () => { await act(async () => root?.unmount()); host.remove(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
-const flush = () => act(async () => { await vi.advanceTimersByTimeAsync(0); });
+const settled = async () => { for (let turn = 0; turn < 10; turn++) { await new Promise((done) => setImmediate(done)); await vi.advanceTimersByTimeAsync(0); } };
+const flush = () => act(settled);
+const phonesChanged = () => act(async () => { publishLiveFrame({ kind: "list.changed", list: "phones" }); await vi.advanceTimersByTimeAsync(100); await settled(); });
 
 const click = (selector: string) => act(async () => { host.querySelector<HTMLElement>(selector)!.click(); });
 const mount = async (props: Parameters<typeof MobilePairingCard>[0]) => {
@@ -81,7 +95,7 @@ it("says when the phone links, then folds into the linked phones with a way to l
   await mount({});
   await flush();
   phones = [{ id: "p1", name: "Ada's iPhone", platform: "ios", lastSeenAt: Date.now() }];
-  await act(async () => { await vi.advanceTimersByTimeAsync(2_100); });
+  await phonesChanged();
   expect(host.querySelector("[data-phone-linked]")?.textContent).toContain("Ada's iPhone linked");
   await click("[data-phone-linked] [data-primary]");
   expect(host.querySelector("[data-phone-flow]")).toBeNull();
@@ -102,7 +116,7 @@ it("swaps the code for a new one a minute before it ends, so the screen never sh
   expect(host.textContent).toContain("A new code appears in 9 min");
   await act(async () => { await vi.advanceTimersByTimeAsync(10 * 60_000 - RENEW_BEFORE_MS - 1_000); });
   expect(minted).toBe(1);
-  await act(async () => { await vi.advanceTimersByTimeAsync(2_000); });
+  await act(async () => { await vi.advanceTimersByTimeAsync(2_000); await settled(); });
   expect(minted).toBe(2);
   expect(host.querySelector("[data-phone-qr]")?.getAttribute("data-phone-qr")).toBe("tako://pair?m=offer2");
   expect(host.textContent).not.toContain("This code expired");
@@ -111,7 +125,7 @@ it("swaps the code for a new one a minute before it ends, so the screen never sh
 it("stops renewing after an hour or so and then says the code ended, with a new code one press away", async () => {
   await mount({});
   await flush();
-  for (let i = 0; i < AUTO_RENEWALS + 1; i++) await act(async () => { await vi.advanceTimersByTimeAsync(10 * 60_000); });
+  for (let i = 0; i < AUTO_RENEWALS + 1; i++) await act(async () => { await vi.advanceTimersByTimeAsync(10 * 60_000); await settled(); });
   expect(minted).toBe(1 + AUTO_RENEWALS);
   expect(host.querySelector("[data-phone-expired]")?.textContent).toContain("This code expired");
   expect(host.querySelector("[data-phone-qr]"), "the ended code fills the card in place of the qr").toBeNull();
@@ -121,7 +135,59 @@ it("stops renewing after an hour or so and then says the code ended, with a new 
   expect(host.querySelector("[data-phone-qr]")).not.toBeNull();
 });
 
-const retries = () => act(async () => { await vi.advanceTimersByTimeAsync(MINT_RETRY_MS.reduce((sum, ms) => sum + ms, 0) + 100); });
+const ADA = { id: "p1", name: "Ada's phone", platform: "android", lastSeenAt: 1 };
+const asks = (path: string) => api.mock.calls.filter(([asked]) => asked === path).length;
+async function withAdasPhone(remove: () => object = () => ({})) {
+  const base = api.getMockImplementation()!;
+  api.mockImplementation(async (path: string, init?: RequestInit) => init?.method === "DELETE" ? remove() : path === "/api/mobile/devices" ? { devices: [ADA] } : base(path, init));
+  await mount({});
+}
+const close = () => act(async () => root.unmount());
+
+it("opened again, shows the linked phones at once and asks nothing", async () => {
+  await withAdasPhone();
+  await close();
+  await act(async () => { root = createRoot(host); root.render(createElement(MobilePairingCard, {})); });
+  expect(host.textContent).toContain("Ada's phone");
+  await flush();
+  expect(asks("/api/mobile/devices")).toBe(1);
+});
+
+it("asks again once a phone was linked or removed while it was closed", async () => {
+  await withAdasPhone();
+  await close();
+  await phonesChanged();
+  expect(asks("/api/mobile/devices"), "nobody looks at it").toBe(1);
+  await mount({});
+  expect(asks("/api/mobile/devices")).toBe(2);
+});
+
+it("never keeps a code: opened again it makes a new one, with no sign of the old", async () => {
+  await mount({});
+  expect(host.querySelector("[data-phone-qr]")?.getAttribute("data-phone-qr")).toBe("tako://pair?m=offer1");
+  await close();
+  root = createRoot(host);
+  await act(async () => root.render(createElement(MobilePairingCard, {})));
+  expect(host.innerHTML).not.toContain("offer1");
+  await flush();
+  expect(host.querySelector("[data-phone-qr]")?.getAttribute("data-phone-qr")).toBe("tako://pair?m=offer2");
+});
+
+it("does not ask about phones over and over while a code waits", async () => {
+  await mount({});
+  await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+  expect(asks("/api/mobile/devices")).toBe(1);
+});
+
+it("a phone that could not be removed stays, with the reason", async () => {
+  await withAdasPhone(() => { throw new Error("The phone list could not be saved"); });
+  await act(async () => { [...host.querySelectorAll("button")].find((one) => one.textContent === "Remove")!.click(); });
+  await act(async () => { await vi.advanceTimersByTimeAsync(100); await settled(); });
+  expect(host.textContent).toContain("Ada's phone");
+  expect(host.querySelector("[role=alert]")?.textContent).toContain("The phone list could not be saved");
+});
+
+const retries = () => act(async () => { await vi.advanceTimersByTimeAsync(MINT_RETRY_MS.reduce((sum, ms) => sum + ms, 0) + 100); await settled(); });
 
 it("when no code can be made, says why with one way to try again, and shows no empty code to copy", async () => {
   const base = api.getMockImplementation()!;
@@ -159,10 +225,9 @@ it("Try again reads the phones again after the first read failed, and then makes
 
 describe("no way for a phone to reach this workspace", () => {
   const refuseUnreachable = async () => {
-    const { ApiError } = await import("@/state/store");
     const base = api.getMockImplementation()!;
     api.mockImplementation(async (path: string, init?: unknown) => {
-      if (path === "/api/mobile/pairing") throw Object.assign(new (ApiError as unknown as new (message: string) => Error)("A phone cannot reach this workspace yet: turn on phone access or give it a public address first."), { status: 409, body: { code: "unreachable" } });
+      if (path === "/api/mobile/pairing") throw Object.assign(new Error("A phone cannot reach this workspace yet: turn on phone access or give it a public address first."), { status: 409, body: { code: "unreachable" } });
       return base(path, init);
     });
   };
@@ -219,7 +284,7 @@ describe("the Connect your phone dialog", () => {
     expect(host.textContent).not.toMatch(/iphone|app store/i);
     api.mockImplementation(async (path: string) => path === "/api/mobile/devices"
       ? { devices: [{ id: "p1", name: "Sam's iPhone", platform: "ios", createdAt: 1, lastSeenAt: 1 }], current: null } : { sessions: [], current: null });
-    await act(async () => { await vi.advanceTimersByTimeAsync(2_500); });
+    await phonesChanged();
     await click("[data-phone-linked] [data-primary]");
     expect(onDone).toHaveBeenCalledOnce();
   });

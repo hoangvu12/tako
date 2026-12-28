@@ -9,7 +9,7 @@ import { publishLiveFrame, publishMissedFrames } from "@/lib/live-events";
 import { resetSessionEnded } from "@/lib/session-ended";
 import { forgetAnswers } from "@/state/server-data/kept-answers";
 import type { ChangedList } from "../../../../packages/shared/list-changes";
-import { ComputerPageAhead } from "./ComputerPageAhead";
+import { SettingsAhead } from "./SettingsAhead";
 import { ComputersGroup } from "./ComputersSettings";
 import { HomeGroup } from "./HomeSettings";
 
@@ -86,11 +86,11 @@ it("the Computer page, opened a second time, shows everything at once and asks n
 });
 
 it("opened for the first time from open Settings, the Computer page is complete at once", async () => {
-  show(createElement(Fragment, null, createElement(ComputerPageAhead), createElement(HomeGroup)));
+  show(createElement(Fragment, null, createElement(SettingsAhead), createElement(HomeGroup)));
   await until(() => onScreen().includes("studio.example.ts.net"));
   await settled();
   const before = asked.length;
-  show(createElement(Fragment, null, createElement(ComputerPageAhead), PAGE()));
+  show(createElement(Fragment, null, createElement(SettingsAhead), PAGE()));
   expect(showsEverything()).toBe(true);
   await settled();
   expect(asked.slice(before)).toEqual([]);

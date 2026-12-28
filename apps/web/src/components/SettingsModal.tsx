@@ -7,7 +7,7 @@ import { cn } from "@/lib/cn";
 import { scrollWithin } from "@/lib/scroll-within";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { REDUCED, SHEET_EXIT, sheetLeave, WIPE } from "@/lib/motion-presets";
-import { ComputerPageAhead } from "./ComputerPageAhead";
+import { SettingsAhead } from "./SettingsAhead";
 import { MotionDiv, useMotionReduced } from "./ui/SheetMotion";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { phoneAppEnabled } from "@/lib/feature-flags";
@@ -366,7 +366,7 @@ export function SettingsModal() {
         initial={false}
         exit={sheetLeave()}
       >
-        <ComputerPageAhead />
+        <SettingsAhead />
         <div className="settings-layout">
           {phone ? (
             <AnimatePresence initial={false} custom={listShown ? -1 : 1}>

@@ -79,7 +79,7 @@ export const PLACES: readonly Place[] = [
     reach: [...SETTINGS, rail("computer")], open: { on: "[data-device-row]", says: "laptop" }, leave: ["[data-settings-back]"], area: '#settings-panel-computer:has([data-panel-row="device-name"])' },
   { id: "settings-sign-ins", name: "Settings, Computer: browsers signed in from elsewhere", ownAddressesStartWith: ["/api/auth/"],
     ...settingsSubPage("computer", '[data-panel-page="elsewhere"]', "remote", ["#settings-panel-computer [data-settings-fold]"]) },
-  { id: "settings-phone", name: "Settings, Phone: paired phones", ownAddressesStartWith: ["/api/mobile/"], ...settingsPage("texting") },
+  { id: "settings-phone", name: "Settings, Phone: paired phones, beside a code that is made new each time", ownAddressesStartWith: ["/api/mobile/devices"], ...settingsPage("texting") },
   { id: "settings-vault", name: "Settings, Vault: logins, saved secrets and contacts", ownAddressesStartWith: ["/api/logins", "/api/saved-secrets", "/api/vault/"], ...settingsPage("vault") },
   { id: "settings-models", name: "Settings, Models: AI connections, hidden ones and a new bot's model",
     ownAddressesStartWith: ["/api/bot-defaults", "/api/instances", "/api/cli-candidates", "/api/model-providers"], ...settingsPage("models") },

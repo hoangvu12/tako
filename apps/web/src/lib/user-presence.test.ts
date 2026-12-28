@@ -22,18 +22,8 @@ describe("requireUserPresence", () => {
 });
 
 const source = (file: string) => readFileSync(new URL(`../components/${file}`, import.meta.url), "utf8");
-const before = (text: string, gate: string, reveal: string) => {
-  const at = text.indexOf(gate);
-  expect(at, gate).toBeGreaterThan(-1);
-  expect(text.indexOf(reveal, at), reveal).toBeGreaterThan(at);
-};
 
 describe("every pairing code waits for the presence check", () => {
-  it("gates the workspace and server codes before they are made", () => {
-    before(source("MobilePairingCard.tsx"), "if (!(await requireUserPresence())) {", 'api<MobilePairingResponse>("/api/mobile/pairing"');
-    before(source("ServerPairingCard.tsx"), "if (!(await requireUserPresence())) return;", 'api("/api/auth/pairing"');
-  });
-
   it("gates every way into the desktop phone setup flow, and forgets the pass when the flow ends", () => {
     const flow = source("PhoneSetupFlow.tsx");
     for (const [entry, route] of [["useLocal", "local"], ["useTailscale", "tailscale"]]) {

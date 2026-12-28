@@ -1,69 +1,29 @@
 import { useEffect, useState } from "react";
-import { useRereadOn } from "@/lib/list-changes";
 import { requireUserPresence } from "@/lib/user-presence";
 import { Globe, Shield } from "../icons";
 
 import { t } from "@/lib/i18n";
 import { copyText, type CopyFeedback } from "@/lib/copy-text";
-import { api, ApiError } from "@/state/store";
-import { isOwnerOrAdmin, readSessionState, type SessionState } from "../lib/session";
+import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
+import { createSignInCode, usePublicAddress, useSignedInBrowsers, useSignOut, type SignedInBrowser, type SignInCode } from "@/state/server-data/signed-in-browsers";
 import { lastSeen, minutesLeft } from "../lib/pairing-time";
 import { PageIntro } from "./SettingsPrimitives";
 import { SettingsSelect } from "./SettingsSelect";
-import { Card as RowsCard, ItemRow, NoteRow } from "./ListRows";
+import { Card as RowsCard, ItemRow } from "./ListRows";
+import { ListNotRefreshed, UntilListed } from "./UntilListed";
 import { friendlyError } from "@/lib/plain-error";
 import { isLoopbackHost } from "../../../../packages/shared/logins";
 
-interface PairingOffer {
-  id: string;
-  code: string;
-  expiresAt: number;
-}
-
-interface PairedDevice {
-  id: string;
-  label: string;
-  scopes: string[];
-  lastSeenAt: number;
-}
-
 export function ServerPairingCard() {
-  const [session, setSession] = useState<SessionState | null>(null);
-  const [address, setAddress] = useState<string | null>(null);
+  const mayPair = useOwnerOrAdmin();
+  const listed = useSignedInBrowsers(mayPair === true), address = usePublicAddress(mayPair === true);
+  const { signOut, isSigningOut, notSignedOut } = useSignOut();
   const [scope, setScope] = useState<"admin" | "client">("admin");
-  const [offer, setOffer] = useState<PairingOffer | null>(null);
-  const [devices, setDevices] = useState<PairedDevice[]>([]);
-  const [current, setCurrent] = useState<string | null>(null);
+  const [offer, setOffer] = useState<SignInCode | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState<CopyFeedback>("idle");
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
-  const [signingOut, setSigningOut] = useState<string | null>(null);
-  const [sessionError, setSessionError] = useState<string | null>(null);
-
-  async function loadDevices() {
-    try {
-      const body = await api("/api/auth/sessions");
-      setDevices(Array.isArray(body?.sessions) ? body.sessions : []);
-      setCurrent(typeof body?.current === "string" ? body.current : null);
-      setSessionError(null);
-    } catch (e) {
-      setSessionError(t("remote.serverPairing.error", { error: friendlyError(e) }));
-    }
-  }
-
-  useEffect(() => {
-    void readSessionState().then(async (state) => {
-      if (isOwnerOrAdmin(state)) {
-        void loadDevices();
-        const pairing = await api("/api/auth/pairing").catch(() => null);
-        if (typeof pairing?.publicUrl === "string") setAddress(pairing.publicUrl);
-      }
-      setSession(state);
-    });
-  }, []);
-
-  useRereadOn(["sign-ins"], () => { if (isOwnerOrAdmin(session)) void loadDevices(); });
 
   useEffect(() => {
     if (!offer) return;
@@ -71,12 +31,12 @@ export function ServerPairingCard() {
     return () => clearInterval(timer);
   }, [offer]);
 
-  if (!session) return null;
-  const base = address ?? location.origin;
+  if (mayPair === null || (mayPair && !address.value && !address.failed)) return null;
+  const base = address.value?.publicUrl ?? location.origin;
   const onlyHere = isLoopbackHost(new URL(base).hostname);
   const intro = <PageIntro>{t(onlyHere ? "settings.elsewhere.introHere" : "settings.elsewhere.intro")}</PageIntro>;
   // Security: only the owner on its own machine or an admin session may pair; a chat-only session must not even see the offer.
-  if (!isOwnerOrAdmin(session)) {
+  if (!mayPair) {
     return (
       <div data-settings-elsewhere="" className="flex flex-col gap-5">
         {intro}
@@ -91,8 +51,7 @@ export function ServerPairingCard() {
     setCopied("idle");
     try {
       if (!(await requireUserPresence())) return;
-      const body: PairingOffer = await api("/api/auth/pairing", { method: "POST", body: JSON.stringify({ scopes: scope === "admin" ? ["admin", "client"] : ["client"] }) });
-      setOffer(body);
+      setOffer(await createSignInCode(scope === "admin" ? ["admin", "client"] : ["client"]));
       setNow(Date.now());
     } catch (e) {
       setError(t("remote.serverPairing.error", { error: friendlyError(e) }));
@@ -101,29 +60,9 @@ export function ServerPairingCard() {
     }
   }
 
-  async function signOut(id: string) {
-    if (signingOut !== null) return;
-    setSigningOut(id);
-    setSessionError(null);
-    let failed: unknown = null;
-    try {
-      await api(`/api/auth/sessions/${encodeURIComponent(id)}`, { method: "DELETE" });
-    } catch (e) {
-      if (!(e instanceof ApiError && e.status === 404)) failed = e;
-    }
-    try {
-      if (failed) {
-        setSessionError(t("remote.serverPairing.error", { error: friendlyError(failed) }));
-      } else {
-        setDevices((currentDevices) => currentDevices.filter((device) => device.id !== id));
-        await loadDevices();
-      }
-    } finally {
-      setSigningOut(null);
-    }
-  }
-
-  const scopeName = (device: PairedDevice) => t(device.scopes.includes("admin") ? "remote.serverPairing.scope.admin" : "remote.serverPairing.scope.client");
+  const devices = listed.value?.sessions ?? [], current = listed.value?.current;
+  const isLocked = devices.some(({ id }) => isSigningOut(id));
+  const scopeName = (device: SignedInBrowser) => t(device.scopes.includes("admin") ? "remote.serverPairing.scope.admin" : "remote.serverPairing.scope.client");
 
   const live = offer && !expired ? offer : null;
   const copyCode = async () => {
@@ -159,17 +98,17 @@ export function ServerPairingCard() {
             onChange={(event) => setScope(event.target.value === "client" ? "client" : "admin")} />
         </ItemRow>
       </RowsCard>
-      {(devices.length > 0 || sessionError) && (
-        <RowsCard label={t("remote.serverPairing.signedInDevices")} data-settings-block="paired-sessions">
+      {(devices.length > 0 || listed.failed) && (
+        <RowsCard label={t("remote.serverPairing.signedInDevices")} data-settings-block="paired-sessions" action={<ListNotRefreshed of={listed} />}>
+          {!listed.value && <UntilListed of={listed} />}
           {devices.map((device) => (
             <ItemRow key={device.id} icon={Globe} title={device.label}
-              hint={`${scopeName(device)} · ${t("remote.serverPairing.seen", { when: lastSeen(device.lastSeenAt, now) })}${device.id === current ? ` · ${t("remote.serverPairing.thisBrowser")}` : ""}`}>
+              hint={notSignedOut(device.id) ? <span role="alert" className="text-danger">{t("remote.serverPairing.error", { error: notSignedOut(device.id)! })}</span> : `${scopeName(device)} · ${t("remote.serverPairing.seen", { when: lastSeen(device.lastSeenAt, now) })}${device.id === current ? ` · ${t("remote.serverPairing.thisBrowser")}` : ""}`}>
               {device.id === current ? null : (
-                <button type="button" disabled={signingOut !== null} onClick={() => void signOut(device.id)} className="ui-button">{t("remote.serverPairing.signOut")}</button>
+                <button type="button" disabled={isLocked} onClick={() => void signOut(device.id)} className="ui-button">{t("remote.serverPairing.signOut")}</button>
               )}
             </ItemRow>
           ))}
-          {sessionError ? <NoteRow tone="danger">{sessionError}</NoteRow> : null}
         </RowsCard>
       )}
     </div>

@@ -1,16 +1,16 @@
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, CircleAlert, Clock, Globe, Laptop, Link, Smartphone } from "../icons";
 import { PairingQr } from "./PairingQr";
 
-import { pairingQrLink, type MobileDevice, type MobilePairingRequest, type MobilePairingResponse } from "../../../../packages/shared/mobile-link";
-import { useRereadOn } from "@/lib/list-changes";
+import { pairingQrLink, type MobileDevice, type MobilePairingRequest } from "../../../../packages/shared/mobile-link";
 import { companionBridge } from "@/lib/companion-bridge";
 import { desktopShowsOtherServer } from "@/lib/other-server";
 import { copyText, useCopyFeedback } from "@/lib/copy-text";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { requireUserPresence } from "@/lib/user-presence";
-import { api, ApiError } from "@/state/store";
+import { ApiError } from "@/state/api";
+import { createPhoneLink, usePhoneRemoval, usePhones } from "@/state/server-data/phones";
 import { lastSeen, minutesLeft } from "../lib/pairing-time";
 import { haptic } from "../mobile/haptics";
 import { joinPhones, type LinkedPhone } from "../lib/linked-phones";
@@ -35,7 +35,7 @@ export function newDeviceSince(before: readonly string[], after: readonly Mobile
 const pill = "rounded-full bg-ink/5 px-2 py-0.5 text-[12px] leading-4 text-ink-secondary";
 const quietButton = cn(QUIET, "font-medium hover:bg-ink/5 disabled:opacity-50");
 
-type Flow = "loading" | "home" | "link";
+type Flow = "home" | "link";
 
 /** a live code is swapped for a new one this long before it ends, so the screen never shows a dead code */
 export const RENEW_BEFORE_MS = 60_000;
@@ -60,16 +60,22 @@ export function MobilePairingCard({ direct, thisComputer }: {
   thisComputer?: Pick<PhoneSetupController, "state" | "busy" | "act">;
   direct?: { onDone(): void };
 }) {
-  const [devices, setDevices] = useState<MobileDevice[] | null>(null);
+  const known = usePhones(), devices = known.value?.devices ?? null;
+  const { remove: removeLinked, notRemoved } = usePhoneRemoval();
   const [offer, setOffer] = useState<Offer | null>(null);
-  const [hidden, setHidden] = useState(false);
   const [busy, setBusy] = useState(false);
   const [removing, setRemoving] = useState(false);
-  const [flow, setFlow] = useState<Flow>("loading");
+  const firstFlow = (): Flow | null => (devices ? (devices.length && !direct ? "home" : "link") : known.failed ? "link" : null);
+  const [flow, setFlow] = useState(firstFlow);
+  if (flow === null && firstFlow() !== null) setFlow(firstFlow);
   const linking = useRef(false);
   linking.current = flow === "link";
   const [pairedName, setPairedName] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [ownError, setError] = useState<string | null>(null);
+  const [notRemovedId, setNotRemovedId] = useState<string | null>(null);
+  const hidden = known.whyFailed instanceof ApiError && known.whyFailed.status === 403;
+  const error = ownError ?? (known.failed && !devices ? friendlyError(known.whyFailed, t("settings.mobile.error")) : null)
+    ?? (notRemovedId && devices?.some(({ id }) => id === notRemovedId) ? notRemoved(notRemovedId) ?? null : null);
   const [unreachable, setUnreachable] = useState<NoRoute | null>(null);
   const [commandCopied, setCommandCopied] = useState(false);
   const link = useCopyFeedback(offer?.qr ?? "");
@@ -81,52 +87,22 @@ export function MobilePairingCard({ direct, thisComputer }: {
   const stepHeading = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
 
-  const loadDevices = useCallback(async (epoch: number) => {
-    try {
-      const body = await api<{ devices: MobileDevice[]; current: string | null }>("/api/mobile/devices");
-      if (generation.current !== epoch) return;
-      setDevices(body.devices);
-      setFlow((at) => at === "loading" ? (body.devices.length && !direct ? "home" : "link") : at);
-      if (baseline.current) {
-        const added = newDeviceSince(baseline.current, body.devices);
-        if (added) {
-          baseline.current = null;
-          setOffer(null);
-          setPairedName(added.name);
-          haptic("success");
-        }
-      }
-    } catch (cause) {
-      if (generation.current !== epoch) return;
-      if (cause instanceof ApiError && cause.status === 403) {
-        baseline.current = null;
-        setOffer(null);
-        setHidden(true);
-      } else {
-        setError(friendlyError(cause, t("settings.mobile.error")));
-        setFlow((at) => at === "loading" ? "link" : at);
-        haptic("error");
-      }
-    }
+  useEffect(() => {
+    generation.current += 1;
+    return () => { generation.current += 1; };
   }, []);
 
-  useEffect(() => {
-    const epoch = ++generation.current;
-    baseline.current = null;
-    setDevices(null);
-    setOffer(null);
-    setHidden(false);
-    setBusy(false);
-    setRemoving(false);
-    setPairedName(null);
-    setFlow("loading");
-    setError(null);
-    moved.current = false;
-    void loadDevices(epoch);
-    return () => { generation.current += 1; };
-  }, [loadDevices]);
+  useEffect(() => { if (known.failed && !hidden) haptic("error"); }, [known.failed, hidden]);
 
-  useRereadOn(["phones"], () => void loadDevices(generation.current));
+  useEffect(() => {
+    if (!baseline.current || !devices) return;
+    const added = newDeviceSince(baseline.current, devices);
+    if (!added) return;
+    baseline.current = null;
+    setOffer(null);
+    setPairedName(added.name);
+    haptic("success");
+  }, [devices]);
 
   // the link screen makes its code as soon as it is up, the first time included
   useEffect(() => {
@@ -135,17 +111,9 @@ export function MobilePairingCard({ direct, thisComputer }: {
 
   useEffect(() => {
     if (!offer) return;
-    const epoch = generation.current;
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout>;
     const clock = setInterval(() => setNow(Date.now()), 1_000);
-    const poll = async () => {
-      await loadDevices(epoch);
-      if (!cancelled) timer = setTimeout(() => void poll(), 2_000);
-    };
-    timer = setTimeout(() => void poll(), 2_000);
-    return () => { cancelled = true; clearTimeout(timer); clearInterval(clock); };
-  }, [loadDevices, offer]);
+    return () => clearInterval(clock);
+  }, [offer]);
 
   // while the screen is up, a code is replaced before it ends; the old one keeps working until its own end
   useEffect(() => {
@@ -164,8 +132,7 @@ export function MobilePairingCard({ direct, thisComputer }: {
     if (busy) return;
     if (!devices) {
       setError(null);
-      setFlow("loading");
-      await loadDevices(generation.current);
+      await known.askAgain();
       return;
     }
     if (!fresh && offer && offer.expiresAt > Date.now() && pairedName === null) return;
@@ -219,7 +186,7 @@ export function MobilePairingCard({ direct, thisComputer }: {
         request.companion = (await companion.start()).endpoints;
       } catch {}
     }
-    const body = await api<MobilePairingResponse>("/api/mobile/pairing", { method: "POST", body: JSON.stringify(request) });
+    const body = await createPhoneLink(request);
     return { qr: pairingQrLink(body.link), expiresAt: body.expiresAt };
   }
 
@@ -235,19 +202,17 @@ export function MobilePairingCard({ direct, thisComputer }: {
     const epoch = generation.current;
     setRemoving(true);
     setError(null);
+    setNotRemovedId(null);
     try {
       if (phone.pairedHere) await thisComputer?.act((companion) => companion.revoke(phone.pairedHere!.id));
-      if (phone.linked) await api(`/api/mobile/devices/${encodeURIComponent(phone.linked.id)}`, { method: "DELETE" });
+      if (phone.linked && !await removeLinked(phone.linked.id)) setNotRemovedId(phone.linked.id);
     } catch (cause) {
-      if (generation.current === epoch && !(cause instanceof ApiError && cause.status === 404)) {
+      if (generation.current === epoch) {
         setError(friendlyError(cause, t("settings.mobile.error")));
         haptic("error");
       }
     } finally {
-      if (generation.current === epoch) {
-        await loadDevices(epoch);
-        setRemoving(false);
-      }
+      if (generation.current === epoch) setRemoving(false);
     }
   }
 
@@ -255,7 +220,7 @@ export function MobilePairingCard({ direct, thisComputer }: {
   const expired = offer !== null && offer.expiresAt <= now;
   const linked = pairedName !== null;
   const hasPhones = (devices?.length ?? 0) > 0;
-  const view = flow === "link" && linked ? "done" : flow;
+  const view = flow === null ? "loading" : flow === "link" && linked ? "done" : flow;
   const failed = error !== null && offer === null && !busy;
 
   const heading = (live: boolean, title: ReactNode, sub?: ReactNode, linked = false) => (
@@ -315,11 +280,11 @@ export function MobilePairingCard({ direct, thisComputer }: {
   // lands, renews, ends or fails changes what is in them and never the card's size
   const card = (tile: ReactNode, actions: ReactNode, status: ReactNode) => (
     <div data-phone-card="" className="flex min-h-[408px] w-full flex-col items-center rounded-[24px] bg-ink/[0.035] p-6">
-      {failed ? failedBlock : expired ? expiredBlock : <>
+      {failed ? failedBlock : expired ? expiredBlock : <Fragment key="code">
         {tile}
         <div className="mt-4 flex min-h-11 items-center justify-center">{actions}</div>
         <div className="mt-2 w-full">{status}</div>
-      </>}
+      </Fragment>}
     </div>
   );
 
