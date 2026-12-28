@@ -16,7 +16,7 @@ const SHOWN_STEP_CHARS = 1_000;
 export type ScriptOutcome =
   | { outcome: "returned"; output: string; onlySave?: string }
   | { outcome: "would-change"; step: string }
-  | { outcome: "needs-yes"; step: string; said: string }
+  | { outcome: "needs-yes" | "blocked"; step: string; said: string }
   | { outcome: "computer-off"; said: string }
   | { outcome: "failed"; said: string };
 
@@ -49,6 +49,7 @@ export async function runSavedScript({ bot, code, title, scheduleInstructions, o
       },
     });
     if (run.stop?.why === "would-change") return { outcome: "would-change", step: stoppedAt };
+    if (run.stop?.why === "blocked") return { outcome: "blocked", step: stoppedAt, said: run.stop.says };
     if (run.stop) return { outcome: "needs-yes", step: stoppedAt, said: [run.stop.because, text].filter(Boolean).join("\n") };
     if (!ok) return run.computerOff ? { outcome: "computer-off", said: run.computerOff } : { outcome: "failed", said: text };
     const output = returned?.trim() ?? "", onlySave = onlySaveIn(output);

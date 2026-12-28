@@ -92,7 +92,7 @@ it("asks about several settings on one card, changes them all, and Undo puts eve
   await answer(refused, "deny");
   expect(await refusal).toContain("did not allow this");
   expect(await now()).toEqual(before);
-  expect(await act({ changes })).toContain("did not allow this");
+  expect(await act({ changes })).toContain("already said no");
   expect(await openCard()).toBeUndefined();
   await personWritesAgain();
 

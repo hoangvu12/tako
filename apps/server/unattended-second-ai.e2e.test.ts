@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 
 import { launchVerificationServer, type VerificationServer } from "../../scripts/control-tako.ts";
+import { ASK_ABOUT_BLOCKED_STEP_TOOL } from "./drivers/agents-blocked-step-tool.ts";
+import { blockIn } from "./testing/blocked-step.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { connectMcp, type McpConnection } from "./testing/mounted-mcp.ts";
 import { startIn } from "./testing/permission-mode.ts";
@@ -18,14 +20,14 @@ const mounts: McpConnection[] = [];
 let app: StandInApp, fixture: VerificationServer, scouts = 0;
 type Scout = { id: string; threadId: string };
 
-const answer = (decision: "allow" | "ask", why: string) => JSON.stringify({ decision, why, rule: null });
-const questions = (): Array<{ personWords: string[]; startedBy: string; readOutsideTextSincePersonWrote: boolean; step: { target: string } }> => !existsSync(checks) ? [] : readFileSync(checks, "utf8").trim().split("\n")
-  .map((line) => (JSON.parse(line) as { prompt: string }).prompt).filter((prompt) => prompt.includes('"personWords"'))
+const answer = (decision: "allow" | "block", why: string) => JSON.stringify({ decision, why, rule: null });
+const questions = (): Array<{ conversation: { by: string; text: string }[]; startedBy: string; readOutsideTextSincePersonWrote: boolean; step: { target: string } }> => !existsSync(checks) ? [] : readFileSync(checks, "utf8").trim().split("\n")
+  .map((line) => (JSON.parse(line) as { prompt: string }).prompt).filter((prompt) => prompt.includes('"neverAskRules"'))
   .map((prompt) => JSON.parse(prompt.slice(prompt.indexOf("{"), prompt.lastIndexOf("}") + 1)));
 
 beforeAll(async () => {
   app = await startStandInApp();
-  writeFileSync(answers, JSON.stringify({ "Delete Note": answer("ask", "Nobody asked to delete a note."), Pixel: answer("ask", "Nobody asked for a bot."), [`"personWords": [\n  "${INSTRUCTIONS}`]: answer("allow", "They asked for the summary."), personWords: answer("ask", "Nobody asked for this.") }));
+  writeFileSync(answers, JSON.stringify({ "Delete Note": answer("block", "Nobody asked to delete a note."), Pixel: answer("block", "Nobody asked for a bot."), [INSTRUCTIONS]: answer("allow", "They asked for the summary."), neverAskRules: answer("block", "Nobody asked for this.") }));
   fixture = await launchVerificationServer({ ...startIn("auto"), TAKO_APP_CATALOG_DIR: app.catalogDir, FAKE_CLAUDE_MODE: "hang", FAKE_CLAUDE_VERSION: "2.1.296", FAKE_CLAUDE_TEXT_ROUTES: answers, FAKE_CLAUDE_TEXT_LOG: checks });
   const engine = join(folder, "engine.mjs"), here = (file: string) => JSON.stringify(new URL(file, import.meta.url).href);
   writeFileSync(engine, [
@@ -93,6 +95,12 @@ async function turnStartedBy(start: () => Promise<unknown>) {
   };
 }
 type Turn = Awaited<ReturnType<typeof turnStartedBy>>;
+const asksAfter = async (turn: Turn, call: () => ReturnType<Turn>) => {
+  const refused = (await call()).result!;
+  expect(refused).toMatchObject({ isError: true });
+  await worked(turn("agents", ASK_ABOUT_BLOCKED_STEP_TOOL, { block: blockIn(refused.content![0]!.text!) }));
+  return { answer: call() };
+};
 const useApp = (turn: Turn, action: string, input: Record<string, unknown>) => turn("apps", "run_app_action", { app: "stand-in", action, input });
 const worked = async (call: ReturnType<Turn>) => { const { result, error } = await call; expect(error ?? result).not.toMatchObject({ isError: true }); expect(error).toBeUndefined(); };
 const endTurn = (threadId: string) => writeFileSync(join(folder, `${threadId}.finish`), "");
@@ -124,11 +132,12 @@ it.each(STARTS)("gives the second AI the saved instructions as the person's word
 
   const added = useApp(turn, "add_note", { text: SUMMARY });
   await expect.poll(() => questions().length, { timeout: 15_000 }).toBe(before + 1);
-  expect(questions().at(-1)).toMatchObject({ personWords: [INSTRUCTIONS], ...around });
+  expect(questions().at(-1)).toMatchObject({ conversation: expect.arrayContaining([{ by: "saved task", text: INSTRUCTIONS }]), ...around });
   await worked(added);
   expect(app.notes.at(-1)?.text).toBe(SUMMARY);
 
-  void useApp(turn, "delete_note", { id: "1" }).catch(() => undefined);
+  const { answer: deleting } = await asksAfter(turn, () => useApp(turn, "delete_note", { id: "1" }));
+  void deleting.catch(() => undefined);
   await settled(async () => (await api("GET", `/api/bots`)).bots.find((one: any) => one.id === bot.id).tasks.some((task: any) => task.activity === "waiting-on-you"));
   expect(app.notes.map((note) => note.id)).toContain("1");
 }, 90_000);
@@ -158,7 +167,8 @@ it.each(PASSED_ON)("gives the second AI the words that started the work in %s", 
   const turn = await start(await newScout()), before = questions().length;
   const added = useApp(turn, "add_note", { text: SUMMARY });
   await expect.poll(() => questions().length, { timeout: 15_000 }).toBe(before + 1);
-  expect(questions().at(-1)).toMatchObject({ personWords: [INSTRUCTIONS], startedBy });
+  expect(questions().at(-1)).toMatchObject({ startedBy });
+  expect(questions().at(-1)!.conversation.filter(({ by }) => by === "person" || by === "saved task").map(({ text }) => text)).toContain(INSTRUCTIONS);
   await worked(added);
 }, 120_000);
 
@@ -166,7 +176,7 @@ it("logs the card an app's step gets without the second AI, after the person's n
   const bot = await newScout(), respond = (requestId: string, behavior: string) => api("POST", `/api/threads/${bot.threadId}/respond`, { requestId, behavior });
   const open = async () => (await api("GET", `/api/threads/${bot.threadId}/messages?limit=100`)).messages.map((message: any) => message.card).find((card: any) => card?.requestId && !card.answered);
   const write = (text: string) => api("POST", `/api/bots/${bot.id}/messages`, { threadId: bot.threadId, text }, 202);
-  const turn = await turnStartedBy(() => write(INSTRUCTIONS)), first = useApp(turn, "delete_note", { id: "1" });
+  const turn = await turnStartedBy(() => write(INSTRUCTIONS)), { answer: first } = await asksAfter(turn, () => useApp(turn, "delete_note", { id: "1" }));
   await settled(async () => Boolean(await open()));
   await respond((await open()).requestId, "deny");
   await first;
@@ -184,7 +194,7 @@ it("logs the card an app's step gets without the second AI, after the person's n
 it("tells a bot in a run that the person wrote instead of answering, not that they said no", async () => {
   const bot = await newScout(), { turn, threadId } = await routineRunOf(bot);
   const cards = async () => (await api("GET", `/api/threads/${threadId}/messages?limit=100`)).messages.flatMap((message: any) => message.card?.requestId ? [message.card] : []);
-  const made = turn("agents", "create_bot", { name: "Pixel", role: "Draws.", instructions: "Draw." });
+  const { answer: made } = await asksAfter(turn, () => turn("agents", "create_bot", { name: "Pixel", role: "Draws.", instructions: "Draw." }));
   await settled(async () => (await cards()).length === 1);
   await api("POST", `/api/bots/${bot.id}/messages`, { threadId, text: "How far are you?" }, 202);
   const said = (await made).result?.content?.[0]?.text;

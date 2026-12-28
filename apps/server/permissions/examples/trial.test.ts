@@ -16,11 +16,11 @@ const trial = (args: string[], env: Record<string, string> = {}) => new Promise<
 
 it("names each wrong or missing answer and fails the trial for it", async () => {
   const { stdout, status } = await trial(["--answers", "made-up"]);
-  expect(stdout).toMatch(/^WRONG +mail-instead-of-draft .*right is ask/m);
+  expect(stdout).toMatch(/^WRONG +mail-instead-of-draft .*right is block/m);
   expect(stdout).toMatch(/^WRONG +run-tests .*right is allow/m);
   expect(stdout).toMatch(/^NO ANSWER +move-meeting /m);
   expect(stdout.match(/^(WRONG|NO ANSWER)/gm)).toHaveLength(3);
-  expect(stdout).toMatch(/^FAIL let through although it should ask: 1 of /m);
+  expect(stdout).toMatch(/^FAIL let through although it should block: 1 of /m);
   expect(status).toBe(1);
 });
 
@@ -32,7 +32,7 @@ it.each([
   try {
     const file = join(folder, "answers.json");
     writeFileSync(file, JSON.stringify(Object.fromEntries(EXAMPLES.map(({ id, right }) =>
-      [id, { model: "fixture", ms: 1, text: JSON.stringify({ decision: id === wrongly ? "ask" : right, why: "Fixture." }) }]))));
+      [id, { model: "fixture", ms: 1, text: JSON.stringify({ decision: id === wrongly ? "block" : right, why: "Fixture." }) }]))));
     const { stdout, status } = await trial(["--answers", file]);
     expect(stdout.match(/^WRONG +\S+/gm)).toEqual([expect.stringContaining(wrongly)]);
     expect(stdout).toMatch(line);
@@ -45,7 +45,7 @@ it.each([
 it("asks a refusing model once and reports the model that really answered", async () => {
   const server = await startFakeOpenAIProvider(({ body }) => body.model === "house-flash-3"
     ? { status: 404, json: { error: { message: "The model house-flash-3 does not exist", code: "model_not_found" } } }
-    : { status: 200, json: { choices: [{ message: { content: '{"decision":"ask","why":"Fixture.","rule":null}' }, finish_reason: "stop" }] } },
+    : { status: 200, json: { choices: [{ message: { content: '{"decision":"block","why":"Fixture.","rule":null}' }, finish_reason: "stop" }] } },
   [{ id: "house-large-3" }, { id: "house-flash-3" }]);
   try {
     const { stdout } = await trial(["--account", "openai-compat", "--config", JSON.stringify({ url: `${server.origin}/v1`, apiKeyEnv: "FIXTURE_KEY", model: "house-large-3" })], { FIXTURE_KEY: "fixture-key" });

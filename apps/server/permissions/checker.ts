@@ -10,7 +10,8 @@ export type CheckFailure = "too slow" | "signed out" | "unreadable answer" | "no
 
 export type CheckResult =
   | { outcome: "allow"; why: string; underRule?: string }
-  | { outcome: "ask"; why: string; ruleToAllow?: string; askFirstRule?: string }
+  | { outcome: "block"; why: string; ruleToAllow?: string }
+  | { outcome: "ask-first"; why: string; askFirstRule: string }
   | { outcome: "failed"; cause: CheckFailure; detail?: string };
 
 const CHECK_LIMIT_MS = 10_000;
@@ -21,7 +22,7 @@ const NO_KEY = /\bsave an? .{1,40} API key\b|\bno .{1,40}\bkey\b|\bneeds a .{1,2
 const CODE_FENCE = /^```(?:json)?\s*([\s\S]*?)\s*```$/i;
 
 const Answer = z.object({
-  decision: z.enum(["allow", "ask"]),
+  decision: z.enum(["allow", "block"]),
   why: z.string().trim().min(1),
   rule: z.string().trim().max(RULE_MAX_CHARS).nullish(),
   matchedRule: z.string().nullish(),
@@ -36,14 +37,14 @@ function readAnswer(text: string, check: Pick<PermissionCheck, "askFirstRules" |
   }
   const { decision, why, rule, matchedRule } = answer;
   const askFirstRule = matchedRule ? ruleIn(check.askFirstRules, matchedRule) : undefined;
-  if (askFirstRule) return { outcome: "ask", why, askFirstRule };
+  if (askFirstRule) return { outcome: "ask-first", why, askFirstRule };
   if (decision === "allow") {
     const underRule = matchedRule ? ruleIn(check.neverAskRules, matchedRule) : undefined;
-    if (matchedRule?.trim() && !underRule) return { outcome: "ask", why };
+    if (matchedRule?.trim() && !underRule) return { outcome: "block", why };
     return { outcome: "allow", why, ...(underRule ? { underRule } : {}) };
   }
   const ruleToAllow = rule ? cleanRule(rule) : "";
-  return { outcome: "ask", why, ...(ruleToAllow ? { ruleToAllow } : {}) };
+  return { outcome: "block", why, ...(ruleToAllow ? { ruleToAllow } : {}) };
 }
 
 function failed(error: unknown): CheckResult {
@@ -72,7 +73,10 @@ async function inTurn<T>(work: () => Promise<T>): Promise<T> {
 
 export async function checkStep(reviewer: PermissionReviewer | null, check: PermissionCheck, limitMs = CHECK_LIMIT_MS): Promise<CheckResult> {
   if (!reviewer) return { outcome: "failed", cause: "no model" };
-  return inTurn(() => runCheck(reviewer, check, limitMs));
+  return inTurn(async () => {
+    const first = await runCheck(reviewer, check, limitMs);
+    return first.outcome === "failed" ? runCheck(reviewer, check, limitMs) : first;
+  });
 }
 
 async function runCheck(reviewer: PermissionReviewer, check: PermissionCheck, limitMs: number): Promise<CheckResult> {

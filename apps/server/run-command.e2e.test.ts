@@ -154,15 +154,11 @@ describe("run_command on another Device", () => {
     await expect.poll(() => alive(child), { timeout: 10_000 }).toBe(false);
   }, 120_000);
 
-  it("runs nothing on Auto when the second AI can't check it and the person says no", async () => {
+  it("runs nothing on Auto when the second AI can't check it, and tells the bot so", async () => {
     const bot = await newBot("Checked", "auto"), marker = join(scratch, "unchecked.txt");
-    const result = await runCommand(bot, { device: "server-a", command: windows ? `Set-Content -LiteralPath '${marker}' yes` : `echo yes > '${marker}'` }, async () => {
-      await expect.poll(async () => (await openCards(bot.threadId)).length, { timeout: 60_000 }).toBe(1);
-      const [card] = await openCards(bot.threadId);
-      expect(card!.held).toBe("The second AI couldn't check this, so it asks you.");
-      await api(desktopD, "POST", `/api/threads/${bot.threadId}/respond`, { requestId: card!.requestId, behavior: "deny" });
-    });
-    expect(result.ok).toBe(false);
+    const result = await runCommand(bot, { device: "server-a", command: windows ? `Set-Content -LiteralPath '${marker}' yes` : `echo yes > '${marker}'` });
+    expect(result).toEqual({ ok: false, text: expect.stringContaining("could not check this step") });
+    expect(await openCards(bot.threadId)).toEqual([]);
     expect(existsSync(marker)).toBe(false);
   }, 180_000);
 

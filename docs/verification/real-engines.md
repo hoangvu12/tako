@@ -26,9 +26,9 @@ One HTTP server on 127.0.0.1 that streams a tool call for the first request of a
 turn and plain text once the last message is a tool result. OpenCode and Pi use
 `POST /v1/chat/completions`; Codex uses `POST /v1/responses`.
 
-- On Auto the second AI asks the same server. Its request has `personWords` in
+- On Auto the second AI asks the same server. Its request has `neverAskRules` in
   it; answer with the text `{"decision":"allow","why":"...","rule":null}`, or
-  `"ask"` to get a card.
+  `"block"` to have the step refused.
 - Give Codex a model name it knows, such as `gpt-5.6-sol`. With any other name
   it leaves out its patch tool, and file changes can't be tested.
 - An OpenCode 2 helper is a second conversation on the same server. Put a word in

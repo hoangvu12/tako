@@ -19,8 +19,8 @@ export function createStepGate(deps: { decide: Decide; showCard(turn: DecidingTu
   return async (turn, { step, card, insteadOfCard }, { signal, script }) => {
     const deciding = deps.decide(turn, step);
     const decided = await (script ? script.decided(deciding) : deciding);
+    if (insteadOfCard && (decided.outcome === "card" || (decided.outcome === "refused" && decided.blocked))) return insteadOfCard;
     if (decided.outcome === "refused") return decided.text;
-    if (insteadOfCard && decided.outcome !== "go") return insteadOfCard;
     if (decided.outcome !== "card") return null;
     const ask = () => deps.showCard(turn, { ...card, kind: step.kind, held: decided.held, send: decided.send, rule: decided.rule }, signal);
     const answer = await (script ? script.askOnce(undefined, ask, (said) => said === "deny") : ask()).catch(whyNotAnswered);

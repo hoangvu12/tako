@@ -15,7 +15,7 @@ import type { Attachment } from "./email/attachments.ts";
 import type { EmailCards } from "./email/cards.ts";
 import type { TurnMode } from "../../packages/shared/permissions.ts";
 import { READ_ONLY_STEP } from "./ask-first.ts";
-import type { StepDecision } from "./permissions/decide.ts";
+import { botAskedFor, type StepDecision } from "./permissions/decide.ts";
 import { buildNotification } from "./notify.ts";
 import { serverLine } from "./server-lines.ts";
 import type { HeldCall } from "./script-lists.ts";
@@ -198,7 +198,7 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
         }
         return { ok: false, waits: true, text: deps.emailCards.ask({ bot: currentSender, threadId, call: outboundCalls[0]!, review: sized, files, ownMailbox, inReplyToId, ...(stopped?.rule?.askFirstRule ? { askFirstRule: stopped.rule.askFirstRule } : {}), ...(stopped?.rule?.ruleOffer ? { ruleOffer: stopped.rule.ruleOffer } : {}) }) };
       }
-      if (holdForScriptEnd) {
+      if (holdForScriptEnd && !(stopped && botAskedFor(stopped))) {
         const [title, text] = ask.kind === "message" ? [`${ask.message.post ? "Post" : "Send a message"} with ${app ?? outboundTool}`, messageText(ask.message)] : [`Use ${[app, calls[0]!.label].filter(Boolean).join(": ")}`, outboundCard(outboundCalls, Infinity).summary];
         holdForScriptEnd({ kind: "send", what: ask.kind === "message" ? "messages" : "changes", ...(app ? { app } : {}), ...(ask.kind === "message" && ask.message.to ? { name: ask.message.to } : {}), title, text, call: outboundCalls[0]!, files: attachments });
         return QUEUED_SEND;

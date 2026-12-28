@@ -47,6 +47,7 @@ export function engineStep({ tool, summary, command, input, requiresExplicitAppr
     kind: kind === "by what it calls" ? "added-tool" : kind,
     tool,
     input: { ...said, ...(input === undefined ? {} : { arguments: input }), ...(command ? { folder: command.cwd } : {}) },
+    ...(command && !requiresExplicitApproval ? { sameAs: { command: command.command, folder: command.cwd } } : {}),
     ...(server ? { app: server } : {}),
   };
 }

@@ -14,6 +14,7 @@ import { DEVICE_TOOL_DEFINITIONS } from "./agents-device-tools.ts";
 import { ASSIGNMENT_CONTROL_DEFINITION } from "./agents-assignments.ts"; import { SUBMIT_OUTPUT_DEFINITION } from "./agents-submit-output.ts";
 import { USAGE_LIMITS_TOOL_DEFINITION } from "./agents-usage-tool.ts";
 import { CHECKLIST_TOOL_DEFINITION } from "./agents-checklist-tool.ts";
+import { ASK_ABOUT_BLOCKED_STEP_TOOL_DEFINITION } from "./agents-blocked-step-tool.ts";
 import { REACT_TOOL_DEFINITION } from "./agents-react-tool.ts";
 import { CARDS_TOOL_DEFINITION } from "./agents-cards-tool.ts";
 import { PURCHASE_TOOL_DEFINITIONS } from "./agents-purchase-tools.ts";
@@ -267,6 +268,7 @@ const TOOL_DEFINITIONS = [
   TAKO_SCRIPT_DEFINITION,
   CHECKLIST_TOOL_DEFINITION,
   REACT_TOOL_DEFINITION,
+  ASK_ABOUT_BLOCKED_STEP_TOOL_DEFINITION,
   ...DOCUMENT_TOOL_DEFINITIONS,
   ...DESIGN_TOOL_DEFINITIONS,
   {

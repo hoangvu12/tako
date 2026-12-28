@@ -8,6 +8,7 @@ import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { resolveAgentBrowserBinary } from "../../apps/server/browser-engine.ts";
+import { blockedThenAsked } from "../../apps/server/testing/blocked-step.ts";
 import { removeTempDir } from "../../apps/server/testing/cleanup.ts";
 import { startIn } from "../../apps/server/testing/permission-mode.ts";
 import { signInAsPerson } from "../../apps/server/testing/your-computer.ts";
@@ -73,7 +74,7 @@ describe.skipIf(!enabled)("a bot on Auto in its own browser", { timeout: 240_000
 
   const secondAiSays = (answer: object) => writeFileSync(file("second-ai"), JSON.stringify(answer));
   const checks = () => (existsSync(file("asked")) ? readFileSync(file("asked"), "utf8").trim().split("\n") : [])
-    .map((line) => JSON.parse(line).prompt as string).filter((prompt) => prompt.includes('"personWords"'))
+    .map((line) => JSON.parse(line).prompt as string).filter((prompt) => prompt.includes('"neverAskRules"'))
     .map((prompt) => JSON.parse(prompt.slice(prompt.indexOf("{"))).step as { click: { page: string; button: string }; target: string; details: string });
 
   async function start(name: string, text: string, steps: object[]) {
@@ -120,17 +121,18 @@ describe.skipIf(!enabled)("a bot on Auto in its own browser", { timeout: 240_000
 
   it("asks about a payment the second AI stops, and lets the next one go under the rule Always allow saved", async () => {
     const RULE = "Ordering from Shop up to $50", before = orders.length;
-    const buying = [browser("open", { url: `${origin}/checkout` }), { server: "agents", tool: "confirm_purchase", arguments: { summary: SUMMARY }, anyOutcome: true }, browser("click", { selector: "#pay" })];
-    secondAiSays({ decision: "ask", why: "You did not name a price.", rule: RULE });
-    const first = await start("Careful", "Buy the kettle again", buying);
+    const confirm = { server: "agents", tool: "confirm_purchase", arguments: { summary: SUMMARY }, anyOutcome: true };
+    const buying = (confirming: object[]) => [browser("open", { url: `${origin}/checkout` }), ...confirming, browser("click", { selector: "#pay" })];
+    secondAiSays({ decision: "block", why: "You did not name a price.", rule: RULE });
+    const first = await start("Careful", "Buy the kettle again", buying(blockedThenAsked(confirm)));
     await expect.poll(first.openCard, { timeout: 120_000 }).toMatchObject({ purchase: { total: "$45.00" }, ruleOffer: RULE });
     expect(orders).toHaveLength(before);
     await first.answer("allow", { saveRule: true });
-    expect((await first.answers()).map(({ failed }) => failed)).toEqual([false, false, false]);
+    expect((await first.answers()).map(({ failed }) => failed)).toEqual([false, true, false, false]);
     expect(orders).toHaveLength(before + 1);
 
     secondAiSays({ decision: "allow", why: "Your rule covers it.", matchedRule: RULE });
-    const second = await start("Regular", "One more kettle", buying);
+    const second = await start("Regular", "One more kettle", buying([confirm]));
     expect((await second.answers()).map(({ failed }) => failed)).toEqual([false, false, false]);
     expect(orders).toHaveLength(before + 2);
     expect(await second.orderLines()).toMatchObject([{ answered: "allow", autoApplied: true, underRule: RULE }]);
@@ -185,15 +187,15 @@ describe.skipIf(!enabled)("a bot on Auto in its own browser", { timeout: 240_000
     expect(checks().slice(before)).toEqual([]);
   });
 
-  it("shows a card when the second AI stops a message, and sends nothing after a no", async () => {
+  it("shows a card once the bot asks about a message the second AI blocked, and sends nothing after a no", async () => {
     const before = checks().length;
-    secondAiSays({ decision: "ask", why: "You asked to write it, not to send it." });
+    secondAiSays({ decision: "block", why: "You asked to write it, not to send it." });
     const run = await start("Writer", "Write a message to the shop", [
-      browser("open", { url: `${origin}/chat` }), browser("fill", { selector: "#message", text: "Is the kettle in stock?" }), browser("click", { selector: "#send" }),
+      browser("open", { url: `${origin}/chat` }), browser("fill", { selector: "#message", text: "Is the kettle in stock?" }), ...blockedThenAsked(browser("click", { selector: "#send" })),
     ]);
     await expect.poll(run.openCard, { timeout: 120_000 }).toMatchObject({ actionKind: "browser-commit", title: expect.stringContaining("Send"), held: expect.stringContaining("not to send it") });
     await run.answer("deny");
-    expect((await run.answers()).map(({ failed }) => failed)).toEqual([false, false, true]);
+    expect((await run.answers()).map(({ failed }) => failed)).toEqual([false, false, true, true]);
     const [check, ...more] = checks().slice(before);
     expect([check!.click, more]).toEqual([{ page: `${origin}/chat`, button: "Send" }, []]);
     expect(check!.details).toContain("Is the kettle in stock?");

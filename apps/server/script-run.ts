@@ -16,7 +16,7 @@ export const scriptRunOf = (headers: IncomingHttpHeaders): ScriptRun | undefined
 
 export const mayRepeat = (name: string, language?: string): string => serverLine(language, "server.approval.forScript", { name });
 
-export type ScriptStop = { why: "needs-yes"; says: string; because?: string } | { why: "would-change"; says: string };
+export type ScriptStop = { why: "needs-yes"; says: string; because?: string } | { why: "would-change"; says: string } | { why: "blocked"; says: string };
 
 const NEEDS_YES = "The script stopped here: this step needs the person's yes, and nobody is asked while a schedule runs a script by itself.";
 const WOULD_CHANGE = "The script stopped here: a try-out changes and sends nothing.";
@@ -70,9 +70,13 @@ export class ScriptRun {
     return WOULD_CHANGE;
   }
 
-  async decided(deciding: Promise<StepDecision>): Promise<StepDecision> {
+  async decided(deciding: Promise<StepDecision>, oneAnswerFor?: string): Promise<StepDecision> {
     const decision = await this.whileCardIsOpen(deciding);
-    return this.alone && decision.outcome === "card" ? { outcome: "refused", text: this.needsYes(decision.held) } : decision;
+    if (this.alone && decision.outcome === "card") return { outcome: "refused", text: this.needsYes(decision.held) };
+    if (decision.outcome !== "refused" || !decision.blocked) return decision;
+    if (this.hasAnswerFor(oneAnswerFor)) return decision.blocked;
+    this.stop ??= { why: "blocked", says: decision.text };
+    return decision;
   }
 
   readonly clockWithoutWaits = (): number => (this.openCards ? this.waitingSince : Date.now()) - this.waitedMs;

@@ -179,9 +179,14 @@ export function createRoutineProbes(deps: RoutineProbesDeps) {
       "The routine's script runs without you and wakes you only for something new. This time it failed, so its work isn't done; steps listed as done are done. What went wrong:", stopped.said,
       `If the script is at fault, save a mended one: ${save}.`,
     ];
+    const forLaterRuns = `A command the script runs every time is allowed for later runs too when you save the script again as it is: ${save}.`;
+    if (stopped.outcome === "blocked") return [
+      "The routine's script runs without you. This time it stopped at a step that was blocked; steps listed as done are done. The step:", stopped.step, stopped.said,
+      `If you ask, make that call yourself. ${forLaterRuns}`,
+    ];
     return [
       "The routine's script runs without you. This time it stopped before a step that needs the person's yes; steps listed as done are done. The step:", stopped.step, stopped.said,
-      `Make that call yourself and the person gets the card for it. A command the script runs every time is allowed for later runs too when you save the script again as it is: ${save}.`,
+      `Make that call yourself and the person gets the card for it. ${forLaterRuns}`,
     ];
   }
 

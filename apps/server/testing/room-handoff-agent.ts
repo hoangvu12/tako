@@ -96,7 +96,7 @@ async function serverToolCall(server: AgentsIntegration, name: string, args: unk
   }
 }
 
-/** Plan fields: `launch` replaces Claude's argv files; `progress`/`progressAfterGate` stream around the
+/** Plan fields: `captureFromPrompt` { name: regex } fills `{{name}}` from what the turn was sent; `launch` replaces Claude's argv files; `progress`/`progressAfterGate` stream around the
  * gate; `approve` asks through Claude's permission-prompt tool (`replyIfDenied` otherwise);
  * `echoSteered` reads what was sent into the turn while it ran and ends the scripted reply with it (after a turn that did not fail, Claude runs a message nobody read as its next turn); `streamTools` reports each scripted step to `toolCall`, so the engine
  * stream shows the calls a real turn would (the host's claim check reads them). */
@@ -208,6 +208,7 @@ export async function runRoomHandoffAgent(argv: string[], planPath: string, prom
       // keeps the first group of the result for later steps' `{{name}}`; `delayMs` waits that long before the step; `anyOutcome`
       // records a step that may fail or not without ending the turn.
       const captured: Record<string, string> = {};
+      for (const [name, pattern] of Object.entries((plan.captureFromPrompt ?? {}) as Record<string, string>)) captured[name] = new RegExp(pattern).exec(ownTurnText(prompt))?.[1] ?? "";
       for (const step of steps) {
         if (typeof step.delayMs === "number") await new Promise((resolve) => setTimeout(resolve, step.delayMs));
         const server = step.server ? (launch ? undefined : JSON.parse(readAtLaunch(arg("--mcp-config"))).mcpServers?.[step.server] as AgentsIntegration | undefined) : undefined;

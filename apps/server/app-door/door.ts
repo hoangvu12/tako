@@ -18,7 +18,7 @@ import { DRY_RUN_REFUSAL } from "../host/routine-guard.ts";
 import { QUEUED, type EmailCardDetails, type OutboundHold, type OutboundHoldBot } from "../outbound-hold.ts";
 import { READ_AND_DRAFT_REFUSAL } from "../read-and-draft.ts";
 import type { SendDecline } from "../../../packages/shared/declined-sends.ts";
-import type { SavedScript, Step, StepDecision } from "../permissions/decide.ts";
+import { botAskedFor, type SavedScript, type Step, type StepDecision } from "../permissions/decide.ts";
 import { redactSecretsInText } from "../redact.ts";
 import { needsNoAccount, pickAccount } from "./account.ts";
 import type { AskForChange, RecordUnasked } from "./change-card.ts";
@@ -37,7 +37,7 @@ export interface DoorTurn {
   active(): boolean;
   drafts: Set<string>;
   onlyReads?: true;
-  script?: Pick<ScriptRun, "alone" | "askOnce" | "computerOff" | "decided" | "hasAnswerFor" | "holdForTheEnd" | "needsYes" | "onlyLooks" | "saved" | "words" | "wouldChange">;
+  script?: Pick<ScriptRun, "alone" | "askOnce" | "computerOff" | "decided" | "hasAnswerFor" | "holdForTheEnd" | "needsYes" | "onlyLooks" | "saved" | "whileCardIsOpen" | "words" | "wouldChange">;
 }
 
 export interface AppRequest {
@@ -214,13 +214,16 @@ export function createAppDoor(deps: AppDoorDeps) {
     const mode = deps.mode(turn.botId, turn.threadId);
     const step: Step = { kind: appActionKind(call), tool: call.slug, input: call.arguments ?? {}, app: app.label, target: call.app.label, ...(call.app.account ? { account: call.app.account } : {}) };
     const { script } = turn, holdForTheEnd = script?.holdForTheEnd;
+    const repeats = !call.app.raw;
+    const onceForScript = repeats ? `${call.slug} ${call.app.account}` : undefined;
     const decide = () => {
       const deciding = deps.decideStep(bot, turn.threadId, step, script?.saved);
-      return script ? script.decided(deciding) : deciding;
+      return script ? script.decided(deciding, onceForScript) : deciding;
     };
     if (script?.alone && buysWithApp(call) && (mode === "auto" || mode === "supervised")) return { text: script.needsYes() };
     if (sendsWithApp(call)) {
-      const answer = await deps.hold.hold({ bot, threadId: turn.threadId, tool: call.slug, calls: [call], mode, active: turn.active, attachments, step: { declined: deps.declinedStep(bot, turn.threadId, step), decide }, ...(holdForTheEnd ? { holdForScriptEnd: holdForTheEnd } : {}), appAction: async () => { const named = await thingNamed(turn.botId, call, runRead); return named.share ? appAction(call, app, named) : undefined; }, emailDetails: async () => sayingWhichAccount(await appMailDetails({ runRead }, turn.botId, call, attachments), (await accounts.list()).filter((one) => one.app === app.id).length > 1) });
+      const holding = deps.hold.hold({ bot, threadId: turn.threadId, tool: call.slug, calls: [call], mode, active: turn.active, attachments, step: { declined: deps.declinedStep(bot, turn.threadId, step), decide }, ...(holdForTheEnd ? { holdForScriptEnd: holdForTheEnd } : {}), appAction: async () => { const named = await thingNamed(turn.botId, call, runRead); return named.share ? appAction(call, app, named) : undefined; }, emailDetails: async () => sayingWhichAccount(await appMailDetails({ runRead }, turn.botId, call, attachments), (await accounts.list()).filter((one) => one.app === app.id).length > 1) });
+      const answer = await (script ? script.whileCardIsOpen(holding) : holding);
       if (!answer.ok) return { text: answer.text, ...(answer.waits ? { waits: answer.waits } : {}) };
       return answer.approvedCardId ? { card: answer.approvedCardId, asked: true } : answer.underRule ? { underRule: answer.underRule } : answer.notAskedBecause ? { notAskedBecause: answer.notAskedBecause } : {};
     }
@@ -228,22 +231,20 @@ export function createAppDoor(deps: AppDoorDeps) {
     if (answeredByFence || !changesApp(call)) return {};
     if (mode === "full") return { notAskedBecause: "full-access" };
     const checked = await decide();
-    if (holdForTheEnd && call.app.effect === "delete" && checked.outcome === "card") {
+    if (checked.outcome === "refused") return { text: checked.text };
+    const deletes = call.app.effect === "delete", botAsked = checked.outcome === "card" && botAskedFor(checked);
+    if (holdForTheEnd && deletes && checked.outcome === "card" && !botAsked) {
       holdForTheEnd({ kind: "change", what: "changes", app: app.label, title: `${call.app.label} in ${app.label}`, text: redactSecretsInText(JSON.stringify(call.arguments ?? {}, null, 1)), call, files: attachments });
       return { text: QUEUED, waits: true };
     }
-    const repeats = !call.app.raw;
-    const onceForScript = repeats ? `${call.slug} ${call.app.account}` : undefined;
     const alreadyAnswered = script?.hasAnswerFor(onceForScript) === true;
-    const ownRule = checked.outcome === "card" && checked.rule?.stoppedBy === "your-rule";
-    const refusedReadOnly = checked.outcome === "refused" && checked.readOnly === true;
-    const decided = alreadyAnswered && !ownRule && !refusedReadOnly ? undefined : checked;
-    if (decided?.outcome === "refused") return { text: decided.text };
+    const ownRule = checked.outcome === "card" && checked.rule?.stoppedBy === "your-rule", onItsOwn = ownRule || (deletes && botAsked);
+    const decided = alreadyAnswered && !ownRule ? undefined : checked;
     if (decided?.outcome === "go") return decided.underRule ? { underRule: decided.underRule } : decided.secondAiAllowed ? { notAskedBecause: "second-ai" } : {};
     const stopped = decided;
     let changeCard: string | undefined;
-    const askOnCard = () => deps.askForChange({ bot, threadId: turn.threadId, call, app, active: turn.active, stopped, shown: (cardId) => { changeCard = cardId; }, ...(script && repeats && !ownRule ? { script: script.words } : {}) });
-    const refused = await (script ? script.askOnce(ownRule ? undefined : onceForScript, askOnCard, (answer) => answer !== null) : askOnCard());
+    const askOnCard = () => deps.askForChange({ bot, threadId: turn.threadId, call, app, active: turn.active, stopped, shown: (cardId) => { changeCard = cardId; }, ...(script && repeats && !onItsOwn ? { script: script.words } : {}) });
+    const refused = await (script ? script.askOnce(onItsOwn ? undefined : onceForScript, askOnCard, (answer) => answer !== null) : askOnCard());
     if (!refused) stopped?.allowed();
     return refused ? { text: refused } : { asked: true, ...(changeCard ? { card: changeCard } : {}) };
   }

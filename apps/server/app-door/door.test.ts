@@ -15,7 +15,9 @@ import { HomeOffline } from "../home/vault.ts";
 import { APP_PURCHASE_REFUSAL, createOutboundHold, type OutboundHoldDeps } from "../outbound-hold.ts";
 import { PurchaseGate } from "../purchase-gate.ts";
 import { OutboundRequestService } from "../outbound-requests.ts";
+import { createBlockedSteps } from "../permissions/blocked-steps.ts";
 import { createDecide } from "../permissions/decide.ts";
+import { blockIn } from "../testing/blocked-step.ts";
 import { createReadAndDraft } from "../read-and-draft.ts";
 import type { RoutineRun } from "../routines.ts";
 import { account, accountsForTests, appsForTests } from "../testing/fake-app-door.ts";
@@ -46,7 +48,7 @@ interface Setup {
   answer?: (run: AppRun) => AppRunResult | Promise<AppRunResult>;
   person?: (card: Card) => "allow" | "deny" | { text: string } | null;
   level?: "auto" | "read-only";
-  secondAi?: () => { decision: "allow" | "ask"; why: string } | Promise<never>;
+  secondAi?: () => { decision: "allow" | "block"; why: string } | Promise<never>;
 }
 
 const EVERY = ["gmail", "googlecalendar", "googledrive", "slack", "notes", "shop", "till", "phone"].map((app) => account(`${app}-1`, app, app === "gmail" ? { identity: "me@example.com" } : {}));
@@ -80,10 +82,11 @@ function world({ bot: given, accounts: connected = EVERY, choices = { defaults: 
     runFor: () => unattended ? run : null, adapter: () => undefined, stale: () => false, decide, release: () => {},
     mayDraft: (_key, thread, to) => unattended?.mayDraft(thread, to) ?? false, drafted: (_key, thread) => unattended?.drafted?.(thread),
   });
+  const blocks = createBlockedSteps();
   const permissions = createDecide({
     reviewer: () => ({ model: "fake", review: async () => { checks.push(1); return JSON.stringify(await secondAi?.()); } }),
-    around: () => ({ personWordsOldestFirst: ["Tidy my notes."], startedBy: "person", readOutsideTextSincePersonWrote: false }),
-    rows: () => rows as never, rules: () => ({ askFirst: [], neverAsk: [] }), modeNow: () => mode, language: () => language, log: decide, limitMs: 200, scriptYeses: createScriptYeses(join(dataDir, "script-yeses.json")),
+    around: () => ({ conversation: [{ by: "person", text: "Tidy my notes." }], startedBy: "person", readOutsideTextSincePersonWrote: false }),
+    rows: () => rows as never, rules: () => ({ askFirst: [], neverAsk: [] }), modeNow: () => mode, language: () => language, log: decide, limitMs: 200, scriptYeses: createScriptYeses(join(dataDir, "script-yeses.json")), blocks, folder: () => dataDir,
   });
   const door = createAppDoor({
     decideStep: (bot, threadId, step) => permissions.decide({ bot, threadId, mode }, step),
@@ -94,14 +97,19 @@ function world({ bot: given, accounts: connected = EVERY, choices = { defaults: 
     files: { read: (_bot, _thread, paths) => ({ files: paths.map((ref) => ({ ref, name: ref, bytes: new Uint8Array([1]) })), attachments: paths.map((path) => ({ filename: path, path, size: 1, sha256: "" })) }) },
   });
   const turn = { botId: "b1", threadId: "t1", active: () => state.active, drafts: new Set<string>() };
+  const callAsked = async (app: string, action: string, input: Record<string, unknown> = {}) => {
+    const blocked = await door.run(turn, { app, action, input });
+    expect(blocks.askThePerson(turn, blockIn(text(blocked)))).toBe(true);
+    return door.run(turn, { app, action, input });
+  };
   return {
-    door, turn, state, apps, checks, rows, home, cards, waiting, decisions, hold,
+    callAsked, blocks, door, turn, state, apps, checks, rows, home, cards, waiting, decisions, hold,
     ran: () => apps.ran.map((one) => `${one.app}/${one.action}`),
     call: (app: string, action: string, input: Record<string, unknown> = {}, extra: Partial<AppRequest> = {}) => door.run(turn, { app, action, input, ...extra }),
   };
 }
 
-const says = (decision: "allow" | "ask", why: string) => () => ({ decision, why });
+const says = (decision: "allow" | "block", why: string) => () => ({ decision, why });
 const CHECKED = { level: "auto" as const, secondAi: says("allow", "Fine.") };
 const text = (answer: DoorAnswer) => answer.ok ? "" : answer.text;
 const questions = (cards: Card[]) => cards.filter((card) => !card.autoApplied);
@@ -182,7 +190,7 @@ describe("a bot on Auto", () => {
 
   it("reads without asking the second AI, and lets it decide whether an email goes out or waits as a draft", async () => {
     const mail = { receiver: ["a@example.com"], subject: "Hi", body: "Hello" };
-    const drafted = world({ level: "auto", secondAi: says("ask", "You gave no words for it.") });
+    const drafted = world({ level: "auto", secondAi: says("block", "You gave no words for it.") });
     await drafted.call("notes", "find_note");
     expect([drafted.cards, drafted.checks]).toEqual([[], []]);
     expect(await drafted.call("gmail", "gmail_send_email", mail)).toMatchObject({ ok: false, waits: true });
@@ -194,27 +202,29 @@ describe("a bot on Auto", () => {
     expect([sent.waiting, questions(sent.cards), sent.ran()]).toEqual([[], [], ["gmail/gmail_send_email"]]);
   });
 
-  it("shows a stopped change or call to someone on a card with the reason, and does it on Allow", async () => {
+  it("tells the bot why a change or call to someone is blocked, shows its card once the bot asks, and does it on Allow", async () => {
     for (const [app, action] of [["notes", "delete_note"], ["phone", "makePhoneCall"]] as const) {
-      const { call, cards, ran } = world({ level: "auto", secondAi: says("ask", "Nobody asked for this.") });
-      expect(await call(app, action, { id: "n1" })).toMatchObject({ ok: true });
+      const { call, callAsked, cards, ran } = world({ level: "auto", secondAi: says("block", "Nobody asked for this.") });
+      expect(text(await call(app, action, { id: "n1" }))).toContain("Nobody asked for this.");
+      expect([cards, ran()]).toEqual([[], []]);
+      expect(await callAsked(app, action, { id: "n1" })).toMatchObject({ ok: true });
       expect(cards.map((card) => card.held)).toEqual(["The second AI stopped this: Nobody asked for this."]);
       expect(ran()).toEqual([`${app}/${action}`]);
     }
   });
 
-  it("asks the person when the second AI is slow or breaks", async () => {
+  it("does nothing when the second AI is slow or breaks, and lets the bot ask the person", async () => {
     for (const secondAi of [() => new Promise<never>(() => {}), () => Promise.reject(new Error("overloaded"))]) {
-      const { call, cards, ran } = world({ level: "auto", secondAi, person: () => "deny" });
-      expect(text(await call("notes", "delete_note"))).toContain("said no");
+      const { callAsked, cards, ran } = world({ level: "auto", secondAi, person: () => "deny" });
+      expect(text(await callAsked("notes", "delete_note"))).toContain("said no");
       expect(cards.map((card) => card.held)).toEqual(["The second AI couldn't check this, so it asks you."]);
       expect(ran()).toEqual([]);
     }
   });
 
   it("keeps the person's no to a call when the bot tries it again in a script", async () => {
-    const { door, turn, call, cards, ran } = world({ level: "auto", secondAi: says("ask", "Not asked for."), person: () => "deny" }), wanted = { app: "phone", action: "makePhoneCall", input: { to: "+1 555 0100" } };
-    await call(wanted.app, wanted.action, wanted.input);
+    const { door, turn, callAsked, cards, ran } = world({ level: "auto", secondAi: says("block", "Not asked for."), person: () => "deny" }), wanted = { app: "phone", action: "makePhoneCall", input: { to: "+1 555 0100" } };
+    await callAsked(wanted.app, wanted.action, wanted.input);
     const script = new ScriptRun("Scout", { title: "Calls", code: "" });
     expect(text(await door.run({ ...turn, script }, wanted))).toContain("already said no");
     expect(script.heldForTheEnd).toEqual([]);
@@ -222,10 +232,21 @@ describe("a bot on Auto", () => {
     expect(ran()).toEqual([]);
   });
 
+  it("keeps the person's no to a call in a script where they allowed another call of the same kind", async () => {
+    const no = { app: "notes", action: "addNote", input: { title: "Secret" } }, yes = { ...no, input: { title: "Plan" } };
+    const { door, turn, callAsked, blocks, ran } = world({ level: "auto", secondAi: says("block", "Not asked for."), person: (card) => JSON.stringify(card).includes("Secret") ? "deny" : "allow" });
+    await callAsked(no.app, no.action, no.input);
+    blocks.askThePerson(turn, blockIn(text(await door.run(turn, yes))));
+    const inScript = { ...turn, script: new ScriptRun("Scout", { title: "Notes", code: "" }) };
+    expect(await door.run(inScript, yes)).toMatchObject({ ok: true });
+    expect(text(await door.run(inScript, no))).toContain("already said no");
+    expect(ran()).toEqual(["notes/addNote"]);
+  });
+
   it("keeps a no until the person writes again, then asks on a new card", async () => {
     const answers = ["deny", "allow"] as const;
-    const { call, cards, ran, rows } = world({ level: "auto", secondAi: says("ask", "Not asked for."), person: () => answers[cards.length - 1]! });
-    await call("notes", "delete_note", { id: "n1" });
+    const { call, callAsked, cards, ran, rows } = world({ level: "auto", secondAi: says("block", "Not asked for."), person: () => answers[cards.length - 1]! });
+    await callAsked("notes", "delete_note", { id: "n1" });
     expect(text(await call("notes", "delete_note", { id: "n1" }))).toContain("already said no");
     expect(cards).toHaveLength(1);
     rows.push({ id: "said", role: "user", kind: "text", text: "Go on then." } as never);

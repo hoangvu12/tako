@@ -16,7 +16,7 @@ import { findAction } from "../action-catalog/index.ts";
 import type { Action } from "../action-catalog/action.ts";
 import type { RouteAnswer, RouteCall } from "../answer-as.ts";
 import { doneInWords, findPlaces } from "../app-places.ts";
-import { refusalOf, type AskFirstOutcome, type AskFirstRequest } from "../ask-first.ts";
+import { isRefusal, refusalOf, type AskFirstGo, type AskFirstOutcome, type AskFirstRequest } from "../ask-first.ts";
 import { oneLine } from "./text-clip.ts";
 import { TAKO_ACTION_PATH } from "../drivers/agents-manage-tool.ts";
 import { DeviceLinkError } from "../device-link/route.ts";
@@ -69,7 +69,7 @@ type Prepared = PreparedCall | { status: number; error: string };
 
 export interface GoneForGood { kind: ActionKind; title: string; change: string }
 
-export interface ActionDecision { threadId: string; botId: string; botName: string; tool: string; summary: string; asked?: Exclude<AskFirstOutcome, "deny" | "refused-read-only">; gone?: GoneForGood }
+export interface ActionDecision { threadId: string; botId: string; botName: string; tool: string; summary: string; asked?: AskFirstGo; gone?: GoneForGood }
 
 export interface TakoActionsDeps {
   actingAs(): RequestAuth;
@@ -284,7 +284,7 @@ export function createTakoActions(deps: TakoActionsDeps) {
     const asksFirst = action.asksFirst(input) || (ctx.mode === "read-only" && action.method !== "GET"), gone = goneAfter(call, conversationLanguage(ctx.threadId));
     const asked = asksFirst ? await ctx.ask(request, action.answerNeeded ? undefined : () => [held(call, { title: action.title, text: request.change })]) : undefined;
     if (asked === "queued") return ctx.json(ctx.res, 200, { text: HELD_FOR_THE_END, data: { queued: true } });
-    if (asked === "deny" || asked === "refused-read-only") return ctx.json(ctx.res, 403, { error: refusalOf(asked) });
+    if (isRefusal(asked)) return ctx.json(ctx.res, 403, { error: refusalOf(asked) });
     const keptOff = asksFirst ? await keptOffNow(ctx, [call]) : null;
     if (keptOff) return ctx.json(ctx.res, 403, { error: keptOff });
     const addsAllowedRule = action.id === "permissions.propose-rule" && (asked === "allow" || asked === "allowed-by-full-access");
@@ -321,7 +321,7 @@ export function createTakoActions(deps: TakoActionsDeps) {
     };
     const asked = mustAsk ? await ctx.ask(request, goesOnAfterwards ? undefined : () => calls.map((call, index) => heldSetting(ctx, call, perCall[index]!))) : undefined;
     if (asked === "queued") return ctx.json(ctx.res, 200, { text: HELD_FOR_THE_END, data: { queued: true } });
-    if (asked === "deny" || asked === "refused-read-only") return ctx.json(ctx.res, 403, { error: refusalOf(asked) });
+    if (isRefusal(asked)) return ctx.json(ctx.res, 403, { error: refusalOf(asked) });
     const keptOff = mustAsk ? await keptOffNow(ctx, calls) : null;
     if (keptOff) return ctx.json(ctx.res, 403, { error: keptOff });
     const afterTheirAnswer = asked === "allow" ? await deps.settings.rowsOf(calls, auth) : perCall;

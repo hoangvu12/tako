@@ -65,7 +65,7 @@ export function describeAction(action: Action, reader: PlaceReader = { language:
     const options = choices(field);
     return `${name}${required.has(name) ? "" : "?"}${options ? ` = ${options.join("|")}` : ""}`;
   });
-  const whoDecides = action.personOnly ? `the person's to do, in ${doneInWords(action.personOnly.doneIn, reader)}` : ACTION_KINDS[action.kind].asks === "never" || mode === "full" ? "applies at once" : mode === "read-only" ? "not for a Read-only bot" : mode === "auto" && ACTION_KINDS[action.kind].asks === "checked" ? "a second AI checks it, and the person is asked when it goes beyond what they wanted" : `asks the person first${action.asksFirst({}) ? "" : " when it widens access"}`;
+  const whoDecides = action.personOnly ? `the person's to do, in ${doneInWords(action.personOnly.doneIn, reader)}` : ACTION_KINDS[action.kind].asks === "never" || mode === "full" ? "applies at once" : mode === "read-only" ? "not for a Read-only bot" : mode === "auto" && ACTION_KINDS[action.kind].asks === "checked" ? "a second AI checks it, and blocks it when it goes beyond what the person wanted" : `asks the person first${action.asksFirst({}) ? "" : " when it widens access"}`;
   return `${action.id}: ${action.title} (${whoDecides}; input: ${fields.join(", ") || "none"})${chosen.length ? `. For what you searched: ${chosen.join(", ")}` : ""}`;
 }
 

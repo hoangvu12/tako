@@ -10,6 +10,9 @@ import { serverLine } from "../server-lines.ts";
 import type { PermissionReviewer } from "../side-jobs.ts";
 import type { PermissionCheck } from "./check-question.ts";
 import { checkStep } from "./checker.ts";
+import { blockNote, NOT_ANSWERED_STEP } from "./block-note.ts";
+import type { BlockedSteps } from "./blocked-steps.ts";
+import { filesNamedIn } from "./named-files.ts";
 import type { ScriptYeses, Yeses } from "./script-yeses.ts";
 
 export interface SavedScript {
@@ -37,6 +40,7 @@ export interface Step {
   target?: string;
   account?: string;
   identity?: unknown;
+  sameAs?: { command: string; folder: string };
   asked?: { requestId: string; summary: string };
   click?: { page: string; button: string };
   belongsToBot?: string;
@@ -53,11 +57,12 @@ export interface StepCard {
 }
 
 export type StoppedRule = Pick<CardRuleField, "stoppedBy" | "askFirstRule" | "ruleOffer" | "waitsUntil">;
-export type StepDecision = { outcome: "go"; underRule?: string; secondAiAllowed?: true } | { outcome: "refused"; text: string; readOnly?: true } | StepCard;
+export const botAskedFor = ({ rule }: StepCard): boolean => rule?.stoppedBy === "second-ai" || rule?.stoppedBy === "unchecked";
+export type StepDecision = { outcome: "go"; underRule?: string; secondAiAllowed?: true } | { outcome: "refused"; text: string; readOnly?: true; blocked?: StepCard } | StepCard;
 export type Decide = (turn: DecidingTurn, step: Step) => Promise<StepDecision>;
-export type AroundTheStep = Pick<PermissionCheck, "personWordsOldestFirst" | "botQuestionTheyConfirmed" | "startedBy" | "readOutsideTextSincePersonWrote">;
+export type AroundTheStep = Pick<PermissionCheck, "conversation" | "startedBy" | "readOutsideTextSincePersonWrote">;
 
-type AnsweredRow = SendRow & { card?: { answered?: string } };
+type AnsweredRow = SendRow & { card?: { answered?: string; expired?: boolean } };
 
 export interface DecideDeps {
   reviewer(botId: string): PermissionReviewer | null;
@@ -69,6 +74,8 @@ export interface DecideDeps {
   language(threadId: string): string | undefined;
   log(row: Omit<DecisionRow, "at">): void;
   scriptYeses: ScriptYeses;
+  blocks: BlockedSteps;
+  folder(turn: Pick<DecidingTurn, "bot" | "threadId">): string;
   limitMs?: number;
 }
 
@@ -79,12 +86,16 @@ export const UNATTENDED_CARD_WAIT_MS = 30 * 60_000;
 const CHECKED_EVERY_TIME: ReadonlySet<ActionKind> = new Set<ActionKind>(["browser-commit", "computer-commit", "message", "buy"]);
 
 const placeOf = ({ target, account, identity, click }: Step) => ({ target, account, identity, click });
-const keyOf = (step: Step) => sendKey([{ slug: step.tool, arguments: { input: step.input, ...placeOf(step) } }]);
+const inputOf = ({ sameAs, input }: Step) => sameAs ?? input;
+const keyOf = (step: Step) => sendKey([{ slug: step.tool, arguments: { input: inputOf(step), ...placeOf(step) } }]);
 
 function declinedSince(rows: readonly AnsweredRow[], key: string) {
   const lastYes = rows.findLastIndex(({ card }) => card?.send?.key === key && !card.send.declined && card.answered === "allow");
   return sendDecline(rows.slice(lastYes + 1), key);
 }
+
+const unansweredSince = (rows: readonly AnsweredRow[], key: string): boolean =>
+  sendDecline(rows.map((row) => (row.card?.expired && row.card.send ? { ...row, card: { send: { ...row.card.send, declined: true as const } } } : row)), key) === "refused-until-person-writes";
 
 export function createDecide(deps: DecideDeps) {
   const allowedInTurn = new Map<string, Set<string>>();
@@ -109,7 +120,7 @@ export function createDecide(deps: DecideDeps) {
     }
 
     const { input, target, account, click } = step, key = keyOf(step);
-    const sameStep = createHash("sha256").update(JSON.stringify([step.tool, input, placeOf(step)])).digest("hex");
+    const sameStep = createHash("sha256").update(JSON.stringify([step.tool, inputOf(step), placeOf(step)])).digest("hex");
     const allowedBySecondAi = (underRule = "") => JSON.stringify(["second-ai", underRule, sameStep]);
     const rules = deps.rules(), allowed = yesesFor(turn, step.kind, rules.askFirst);
     const allowedByAnEarlierYes = () => turn.script !== undefined && step.yesCovers !== undefined && allowed.has(step.yesCovers);
@@ -127,46 +138,54 @@ export function createDecide(deps: DecideDeps) {
       return { outcome: "refused", text };
     };
 
+    const block = (why: string | undefined, held: string, rule: StoppedRule): StepDecision =>
+      ({ outcome: "refused", text: blockNote(deps.blocks.add(bot.id, { step: sameStep, held, rule }), why), blocked: { ...card(held, rule), logged: true } });
+
     const decline = () => declinedSince(deps.rows(threadId), key);
+    const notAnswered = () => mode === "auto" && unansweredSince(deps.rows(threadId), key);
     const before = decline();
     if (before === "refused-until-person-writes") return refuse("declined-before", DECLINED_STEP);
+    if (notAnswered()) return refuse("not-answered", NOT_ANSWERED_STEP);
     if (before === "needs-new-card") return card(serverLine(deps.language(threadId), "server.approval.saidNo"));
     if (turn.script && allowed.has(sameStep)) return { outcome: "go" };
     const drafted = step.kind === "message", orderToConfirm = step.kind === "buy" && !step.click;
     if ((asks !== "checked" && !drafted && !orderToConfirm) || mode !== "auto") return allowedByAnEarlierYes() ? { outcome: "go" } : card();
     if (allowed.has(sameStep) || ["", ...rules.neverAsk].some((rule) => allowed.has(allowedBySecondAi(rule)))) return { outcome: "go" };
 
-    const spoken = deps.language(threadId);
+    const spoken = deps.language(threadId), asked = deps.blocks.takeAsked({ botId: bot.id, threadId }, sameStep);
+    if (asked) {
+      log("card-shown", "bot-asked");
+      return { ...card(asked.held, asked.rule), logged: true };
+    }
+    const files = step.kind === "remote-command" ? [] : await filesNamedIn(input, step.sameAs?.folder ?? deps.folder(turn));
     const result = await checkStep(deps.reviewer(bot.id), {
       ...around,
       askFirstRules: rules.askFirst,
       neverAskRules: rules.neverAsk,
-      step: { kind: what, target: target ?? step.tool, details: account ? { account, input } : input, ...(step.app ? { app: step.app } : {}), ...(click ? { click } : {}), ...(step.belongsToBot ? { belongsToBot: step.belongsToBot } : {}), ...(drafted ? { goesOutAsWritten: true as const } : {}) },
+      step: { kind: what, target: target ?? step.tool, details: account ? { account, input } : input, ...(step.app ? { app: step.app } : {}), ...(click ? { click } : {}), ...(step.belongsToBot ? { belongsToBot: step.belongsToBot } : {}), ...(drafted ? { goesOutAsWritten: true as const } : {}), ...(files.length ? { files } : {}) },
     }, deps.limitMs);
     if (!live()) return refuse("stopped", STOPPED_STEP);
     const now = deps.modeNow(turn);
     if (now !== mode && stricterMode(now, mode) === now) return decide({ ...turn, mode: now, live, cardWaitMs }, step);
     if (decline() === "refused-until-person-writes") return refuse("declined-before", DECLINED_STEP);
+    if (notAnswered()) return refuse("not-answered", NOT_ANSWERED_STEP);
     if (result.outcome === "allow") {
       if (!CHECKED_EVERY_TIME.has(step.kind)) allowed.add(allowedBySecondAi(result.underRule));
       log("auto-approved", result.underRule ? "never-ask-rule" : "allowed", result.underRule ?? result.why);
       return { outcome: "go", ...(result.underRule ? { underRule: result.underRule } : { secondAiAllowed: true }) };
     }
-    if (result.outcome === "ask" && result.askFirstRule) {
+    if (result.outcome === "ask-first") {
       log("card-shown", "ask-first-rule", result.askFirstRule);
       return { ...card(serverLine(spoken, "server.approval.yourRule", { rule: result.askFirstRule }), { stoppedBy: "your-rule", askFirstRule: result.askFirstRule }), logged: true };
     }
     if (allowedByAnEarlierYes()) return { outcome: "go" };
-    if (drafted) {
-      log("card-shown", result.outcome === "ask" ? "draft" : result.cause, result.outcome === "ask" ? result.why : result.detail);
-      return card(undefined, result.outcome === "ask" && result.ruleToAllow ? { ruleOffer: result.ruleToAllow } : undefined);
-    }
-    if (result.outcome === "ask") {
-      log("card-shown", "stopped", result.why);
-      return { ...card(serverLine(spoken, "server.approval.stopped", { why: result.why }), { stoppedBy: "second-ai", ...(result.ruleToAllow ? { ruleOffer: result.ruleToAllow } : {}) }), logged: true };
-    }
-    log("card-shown", result.cause, result.detail);
-    return { ...card(serverLine(spoken, "server.approval.unchecked"), { stoppedBy: "unchecked" }), logged: true };
+    const ruleOffer = result.outcome === "block" && result.ruleToAllow ? { ruleOffer: result.ruleToAllow } : undefined;
+    const [reason, why] = result.outcome === "block" ? ["blocked", result.why] : [result.cause, result.detail];
+    log(drafted ? "card-shown" : "auto-denied", drafted && result.outcome === "block" ? "draft" : reason, why);
+    if (drafted) return card(undefined, ruleOffer);
+    return result.outcome === "block"
+      ? block(result.why, serverLine(spoken, "server.approval.stopped", { why: result.why }), { stoppedBy: "second-ai", ...ruleOffer })
+      : block(undefined, serverLine(spoken, "server.approval.unchecked"), { stoppedBy: "unchecked" });
   };
 
   const declined = ({ mode, threadId }: Pick<DecidingTurn, "mode" | "threadId">, step: Step): SendDecline | undefined =>

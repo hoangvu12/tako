@@ -5,6 +5,7 @@ import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 
 import type { PermissionMode } from "../../packages/shared/permissions.ts";
 import type { OptionCardData } from "../../packages/shared/wire.ts";
+import { blockedThenAsked } from "./testing/blocked-step.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { setMode } from "./testing/permission-mode.ts";
 import { launchScriptedBots, soon, type ScriptedBot, type ScriptedBots } from "./testing/scripted-bots.ts";
@@ -14,8 +15,8 @@ const folder = mkdtempSync(join(tmpdir(), "tako-others-words-")), answers = join
 const WHY = "Nobody asked for this.", SKILL = "---\nname: file-expense\ndescription: Files an expense.\n---\n\n# File expense\n\nOpen the portal.\n";
 let bots: ScriptedBots, count = 0;
 
-const secondAi = (decision: "allow" | "ask") => {
-  writeFileSync(answers, JSON.stringify({ personWords: JSON.stringify({ decision, why: WHY, rule: null }) }));
+const secondAi = (decision: "allow" | "block") => {
+  writeFileSync(answers, JSON.stringify({ neverAskRules: JSON.stringify({ decision, why: WHY, rule: null }) }));
   writeFileSync(asked, "");
 };
 const secondAiHeard = () => readFileSync(asked, "utf8");
@@ -56,9 +57,9 @@ async function answerCard(bot: ScriptedBot, behavior: "allow" | "deny"): Promise
 type Call = { tool: string; arguments: Record<string, unknown> };
 type Starter = "a webhook" | "another bot";
 
-async function start(starter: Starter, worker: ScriptedBot, call: Call, asker: ScriptedBot): Promise<string> {
+async function start(starter: Starter, worker: ScriptedBot, call: Call, asker: ScriptedBot, steps: object[] = [{ ...call, anyOutcome: true }]): Promise<string> {
   const key = `WORK-${count += 1}`;
-  bots.script(worker, { key, match: [key], timeoutMs: 60_000, steps: [{ ...call, anyOutcome: true }], reply: "Finished." });
+  bots.script(worker, { key, match: [key], timeoutMs: 60_000, steps, reply: "Finished." });
   if (starter === "a webhook") await bots.fireWebhook(worker, `${key}: do it.`);
   else {
     bots.script(asker, { key: `ASK-${key}`, match: [`GO-${key}`], steps: [{ tool: "coordinate_bots", arguments: { title: "A job", bot_ids: [worker.id], message: `${key}: please do it.`, reply: "none" } }], reply: "Handed on." });
@@ -107,8 +108,8 @@ it.each(STARTERS)("on Auto, deleting another bot's chats that %s led to is the s
   expect(await barsOf(worker)).toEqual([`Deleted 2 of ${ownerName}'s conversations`]);
   expect(secondAiHeard()).toContain(ownerName);
 
-  secondAi("ask");
-  const second = await twoOldChats(owner), key = await start(starter, worker, second.call, owner);
+  secondAi("block");
+  const second = await twoOldChats(owner), key = await start(starter, worker, second.call, owner, blockedThenAsked(second.call));
   await soon(async () => (await openCards(worker)).map(({ card }) => card.held)).toEqual([`The second AI stopped this: ${WHY}`]);
   expect(await second.left()).toBe(2);
   await answerCard(worker, "deny");
@@ -220,12 +221,12 @@ const OWN_TOOLS: Array<[what: string, call: (other: ScriptedBot) => Call, made: 
 ];
 
 it.each(OWN_TOOLS)("%s that a webhook led to waits for the person on Supervised, and on Auto when the second AI stops it", async (_what, call, made, ofAnother) => {
-  secondAi("ask");
+  secondAi("block");
   for (const [mode, held] of [["supervised", "An app or an outside event started this, not you."], ["auto", `The second AI stopped this: ${WHY}`]] as const) {
     await modeIs(mode);
     const worker = await newBot("Quill"), other = await newBot("Nova");
     for (const [answer, after] of [["deny", 0], ["allow", 1]] as const) {
-      const key = await start("a webhook", worker, call(other), other);
+      const wanted = call(other), key = await start("a webhook", worker, wanted, other, mode === "auto" ? blockedThenAsked(wanted) : undefined);
       await soon(async () => (await openCards(worker)).map(({ card }) => card.held)).toEqual([held]);
       expect(await made(worker, other)).toBe(0);
       await answerCard(worker, answer);

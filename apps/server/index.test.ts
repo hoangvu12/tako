@@ -30,7 +30,9 @@ import { IMAGE_MAX_BYTES } from "./attachments.ts";
 import { computerPrompt, SIGN_IN_PROMPT } from "./system-prompt.ts";
 import { workerPort } from "./testing/worker-port.ts";
 import { createTeamVpsFixture } from "../../scripts/testing/team-vps-fixture.ts";
-import { agentsEnv } from "./testing/mounted-mcp.ts";
+import { agentsEnv, connectMcp, type McpMount } from "./testing/mounted-mcp.ts";
+import { ASK_ABOUT_BLOCKED_STEP_TOOL } from "./drivers/agents-blocked-step-tool.ts";
+import { blockIn } from "./testing/blocked-step.ts";
 import { askMountedComputer, LOOK } from "./testing/mounted-computer.ts";
 import { OWN_MCP_HTTP_PATH } from "./routes/own-mcp-http-path.ts";
 
@@ -4968,7 +4970,7 @@ describe("harness HTTP API", () => {
     }
   });
 
-  it("on Auto cards what the second AI couldn't check", async () => {
+  it("on Auto blocks what the second AI couldn't check, and cards it once the bot asks", async () => {
     const bot = (await api("POST", "/api/bots", { name: "Quill" })).body.bot;
     const conns: Socket[] = [];
     try {
@@ -4984,7 +4986,7 @@ describe("harness HTTP API", () => {
       })).status).toBe(200);
       rmSync(fakeClaudeDump, { force: true });
       expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "count my notes" })).status).toBe(202);
-      const dump = z.object({ askSocket: z.string() }).parse(await readJsonFileWhenReady(fakeClaudeDump));
+      const dump = z.object({ askSocket: z.string(), mcpConfig: z.object({ mcpServers: z.object({ agents: z.custom<McpMount>() }) }) }).parse(await readJsonFileWhenReady(fakeClaudeDump));
       const socketPath = dump.askSocket;
       const raise = async (
         id: string,
@@ -4994,7 +4996,7 @@ describe("harness HTTP API", () => {
       ) => {
         const conn = connect(socketPath);
         conns.push(conn);
-        const answered = new Promise<{ behavior: string; always?: boolean }>((resolve) => {
+        const answered = new Promise<{ behavior: string; message?: string; always?: boolean }>((resolve) => {
           let buf = "";
           conn.on("data", (chunk) => {
             buf += chunk;
@@ -5014,7 +5016,14 @@ describe("harness HTTP API", () => {
       const messages = async (): Promise<Msg[]> =>
         (await api("GET", "/api/bots?messages=40")).body.bots.find((candidate: { id: string }) => candidate.id === bot.id).messages;
 
-      const first = raise("ask-sort", "sort -o notes.md notes.md");
+      const agents = connectMcp(dump.mcpConfig.mcpServers.agents);
+      const raiseAsked = async (id: string, ...asked: [command: string, extra?: Record<string, unknown>, tool?: string]) => {
+        const blocked = await raise(`${id}-blocked`, ...asked);
+        expect(blocked).toMatchObject({ behavior: "deny", message: expect.stringContaining("could not check this step") });
+        await agents.request("tools/call", { name: ASK_ABOUT_BLOCKED_STEP_TOOL, arguments: { block: blockIn(blocked.message!) } });
+        return { answer: raise(id, ...asked) };
+      };
+      const { answer: first } = await raiseAsked("ask-sort", "sort -o notes.md notes.md");
       const card = await expect.poll(async () => (await messages()).find((m) => m.card?.subtitle === "sort -o notes.md notes.md")?.card).toBeTruthy()
         .then(async () => (await messages()).find((m) => m.card?.subtitle === "sort -o notes.md notes.md")!.card!);
       expect(card.title).toBe("Approval needed");
@@ -5025,7 +5034,7 @@ describe("harness HTTP API", () => {
       await expect(first).resolves.toMatchObject({ behavior: "allow" });
       await expect(first).resolves.not.toMatchObject({ always: true });
 
-      const second = raise("ask-mkdir", "mkdir memory");
+      const { answer: second } = await raiseAsked("ask-mkdir", "mkdir memory");
       await expect.poll(async () => (await messages()).find((m) => m.card?.subtitle === "mkdir memory")?.card?.title).toBe("Approval needed");
       const secondCard = (await messages()).find((m) => m.card?.subtitle === "mkdir memory")!.card!;
       expect((await api("POST", `/api/bots/${bot.id}/respond`, { requestId: secondCard.requestId, behavior: "allow" })).status).toBe(200);
@@ -5033,7 +5042,7 @@ describe("harness HTTP API", () => {
       expect(plain).toMatchObject({ behavior: "allow" });
       expect(plain).not.toHaveProperty("always");
 
-      const firstLinear = raise("ask-linear-list-1", "list KAT issues", { team: "KAT" }, "mcp__linear__list_issues");
+      const { answer: firstLinear } = await raiseAsked("ask-linear-list-1", "list KAT issues", { team: "KAT" }, "mcp__linear__list_issues");
       const linearCard = await expect.poll(async () => (await messages()).find((m) => m.card?.subtitle === "list KAT issues")?.card).toBeTruthy()
         .then(async () => (await messages()).find((m) => m.card?.subtitle === "list KAT issues")!.card!);
       expect((await api("POST", `/api/bots/${bot.id}/respond`, {
@@ -5042,13 +5051,13 @@ describe("harness HTTP API", () => {
       })).status).toBe(200);
       await expect(firstLinear).resolves.toMatchObject({ behavior: "allow" });
 
-      const linearWrite = raise("ask-linear-create", "create KAT issue", { team: "KAT" }, "mcp__linear__create_issue");
+      const { answer: linearWrite } = await raiseAsked("ask-linear-create", "create KAT issue", { team: "KAT" }, "mcp__linear__create_issue");
       await expect.poll(async () => (await messages()).find((m) => m.card?.subtitle === "create KAT issue")?.card?.title).toBe("Approval needed");
       const writeCard = (await messages()).find((m) => m.card?.subtitle === "create KAT issue")!.card!;
       expect((await api("POST", `/api/bots/${bot.id}/respond`, { requestId: writeCard.requestId, behavior: "deny" })).status).toBe(200);
       await expect(linearWrite).resolves.toMatchObject({ behavior: "deny" });
 
-      const widen = raise("ask-widen", "npm publish", { dangerouslyDisableSandbox: true });
+      const { answer: widen } = await raiseAsked("ask-widen", "npm publish", { dangerouslyDisableSandbox: true });
       await expect.poll(async () => (await messages()).find((m) => m.card?.subtitle === "npm publish")?.card?.title).toBe("Approval needed");
       const widenCard = (await messages()).find((m) => m.card?.subtitle === "npm publish")!.card!;
       expect(widenCard.allowSession).toBeUndefined();

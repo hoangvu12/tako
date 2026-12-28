@@ -25,6 +25,7 @@ export const BOT_TOOL_KINDS: Readonly<Record<string, ToolKind>> = {
   run_tako_script: "by what it calls",
   checklist: "bot-card",
   react: "words",
+  ask_about_blocked_step: "words",
   create_document: "file",
   update_document: "file",
   list_documents: "look",

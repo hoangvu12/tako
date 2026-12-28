@@ -2,8 +2,12 @@
 
 A bot whose level is Auto (**Decide for me**) has each step decided by
 `apps/server/permissions/decide.ts`: a read runs, and the rest, emails, messages, posts
-and purchases included, goes to a second AI, which lets the step run or shows its
-card. A bot's proposal to change the permission rules always shows a card. This page fakes that second AI, so no model is
+and purchases included, goes to a second AI, which allows the step or blocks it.
+A blocked step does not run: the bot reads why, with the block's id, and takes a
+safer way, leaves it, or calls `ask_about_blocked_step` with that id and repeats the
+same step, which then shows its card. An email, a message or a post that is not
+allowed waits as a draft card, and a step an Ask first rule covers goes straight to
+a card. A bot's proposal to change the permission rules always shows a card. This page fakes that second AI, so no model is
 called.
 
 ## Tests
@@ -21,9 +25,9 @@ then put the bot on Auto with `PATCH /api/config` `{"permissions":{"mode":"auto"
 | Variable | What it does |
 |---|---|
 | `FAKE_CLAUDE_VERSION=2.1.296` | Needed: an older CLI can't prove the question runs without tools, so every check fails |
-| `FAKE_CLAUDE_TEXT_ROUTES=<file>` | The answer, read again for each question: `{"personWords": "{\"decision\":\"ask\",\"why\":\"Nobody asked for this.\",\"rule\":null}"}`. `allow` lets the step run |
-| `FAKE_CLAUDE_TEXT_LOG=<file>` | Every question it got, one JSON line each; the ones about steps hold `personWords` |
-| `FAKE_CLAUDE_TEXT_HANG=1` | It never answers: after ten seconds the card says it couldn't check |
+| `FAKE_CLAUDE_TEXT_ROUTES=<file>` | The answer, read again for each question: `{"neverAskRules": "{\"decision\":\"block\",\"why\":\"Nobody asked for this.\",\"rule\":null}"}`. `allow` lets the step run |
+| `FAKE_CLAUDE_TEXT_LOG=<file>` | Every question it got, one JSON line each; the ones about steps hold `neverAskRules` |
+| `FAKE_CLAUDE_TEXT_HANG=1` | It never answers: after two tries of ten seconds the step is refused and the bot reads that it could not be checked |
 | `FAKE_CLAUDE_TEXT_HOLD=<file>` | It answers only once that file exists: time to press Stop while a check runs |
 | `FAKE_CLAUDE_MCP_TOOLS_FILE=<file>` | The tool calls the bot makes on its next message: `[{"server","tool","arguments"}]` |
 
@@ -33,18 +37,22 @@ and Gmail; pass its `catalogDir` as `TAKO_APP_CATALOG_DIR`.
 ## What to see
 
 - **Read:** `run_app_action` with `drive_search_files`. No card, no question.
-- **Stopped:** `drive_set_public_access` with the answer `ask`. A card with "The
-  second AI stopped this: …". Deny, and the same call is refused without a new
-  card until the person writes again.
+- **Blocked:** `drive_set_public_access` with the answer `block`. No card; the
+  tool's result says why and names the block. Call `ask_about_blocked_step` with
+  it, then the same call again: a card with "The second AI stopped this: …". Deny,
+  or let it expire, and the same call is refused without a new card until the
+  person writes again. A made-up id, or a changed call, brings no card.
 - **Allowed:** the same call with `allow`. No card, and it ran.
-- **No answer:** `FAKE_CLAUDE_TEXT_HANG=1`. A card with "The second AI couldn't
-  check this, so it asks you."
+- **No answer:** `FAKE_CLAUDE_TEXT_HANG=1`. The step does not run and the bot may
+  ask in the same way; the card says "The second AI couldn't check this, so it
+  asks you."
 - **Stop during a check:** hold the answer, send the message, press Stop, then
   create the hold file. Nothing runs and no card stays open. The composer shows
   Stop only with `features.advancedMode` and `features.advancedStopInComposer`
   on (`PATCH /api/config`); `POST /api/bots/<id>/interrupt` does the same.
-- **Email and purchase:** `gmail_send_email` and `confirm_purchase` with `ask`
-  show **Send this email?** and **Confirm purchase**; with `allow` there is no card
+- **Email and purchase:** with `block`, `gmail_send_email` shows **Send this
+  email?** at once, and `confirm_purchase` shows **Confirm purchase** once the bot
+  asked; with `allow` there is no card
   and one line in the chat says it was sent or confirmed.
 - **Password:** an `agent_browser_batch` that fills `#password`. The text is in
   neither the card nor the question log.
@@ -54,7 +62,7 @@ and Gmail; pass its `catalogDir` as `TAKO_APP_CATALOG_DIR`.
   and in another window. On a phone-wide window the same lists are under
   Settings, Permissions.
 - **Always allow:** answer the stand-in second AI with
-  `{"decision":"ask","why":"…","rule":"Sharing files by link from Google Drive"}`.
+  `{"decision":"block","why":"…","rule":"Sharing files by link from Google Drive"}`.
   On the card, the arrow beside **Allow once**, **Always allow**: the rule shows
   before it is saved. **Allow** runs the step, the bar reads "Added to your Never
   ask rules" with **Undo rule** and **Edit rule**, and the rule is in Settings.

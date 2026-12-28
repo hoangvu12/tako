@@ -10,6 +10,7 @@ import { READ_ONLY_STEP } from "../ask-first.ts";
 import { gatedAgentRpc } from "../browser/gated-calls.ts";
 import type { RunOnComputer } from "../computers/virtual/page-uploads.ts";
 import { createVirtualComputers } from "../computers/virtual/virtual-computers.ts";
+import { createBlockedSteps } from "../permissions/blocked-steps.ts";
 import { createDecide } from "../permissions/decide.ts";
 import { createStepGate } from "../permissions/step-gate.ts";
 import { browserStep } from "../permissions/steps.ts";
@@ -147,8 +148,8 @@ describe("a press in the browser", () => {
 
   it("is refused to a Read-only bot, as is typing, ticking, picking and any other step that doesn't only look", async () => {
     const { decide } = createDecide({
-      reviewer: () => null, around: () => ({ personWordsOldestFirst: [], startedBy: "person", readOutsideTextSincePersonWrote: false }), rows: () => [],
-      rules: () => ({ askFirst: [], neverAsk: [] }), modeNow: () => "read-only", language: () => undefined, log() {}, scriptYeses: { of: () => new Set<string>(), keepOnly: () => {} },
+      reviewer: () => null, around: () => ({ conversation: [], startedBy: "person", readOutsideTextSincePersonWrote: false }), rows: () => [],
+      rules: () => ({ askFirst: [], neverAsk: [] }), modeNow: () => "read-only", language: () => undefined, log() {}, scriptYeses: { of: () => new Set<string>(), keepOnly: () => {} }, blocks: createBlockedSteps(), folder: () => "/work",
     });
     const gate = createStepGate({ decide, showCard: async () => "allow" });
     const { session, use, reached } = pageAt("https://shop.example/office", YES, {

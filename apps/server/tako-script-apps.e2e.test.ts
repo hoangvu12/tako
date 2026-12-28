@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vite-plus/test";
 
 import { runControlTako } from "../../scripts/control-tako.ts";
+import { ASK_ABOUT_BLOCKED_STEP_TOOL } from "./drivers/agents-blocked-step-tool.ts";
+import { blockIn } from "./testing/blocked-step.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { fakeAgentBrowser } from "./testing/fake-agent-browser.ts";
 import { startFakeApps, type FakeApps } from "./testing/fake-apps.ts";
@@ -57,13 +59,13 @@ async function create(name: string, settings: Record<string, unknown> = {}): Pro
   return { id: bot.id, threadId: bot.threadId };
 }
 
-async function script(bot: Bot, code: string): Promise<{ ok: boolean; text: string }> {
-  writeFileSync(calls, JSON.stringify([{ server: "agents", name: "run_tako_script", input: { title: "Look around", script: code } }]));
+async function script(bot: Bot, code: string, first: object[] = []): Promise<{ ok: boolean; text: string }> {
+  writeFileSync(calls, JSON.stringify([...first, { server: "agents", name: "run_tako_script", input: { title: "Look around", script: code } }]));
   rmSync(results, { force: true });
   await runControlTako(["send", "--bot", bot.id, "--task", bot.threadId, "--text", "Run it.", "--url", server.url]);
-  await expect.poll(() => existsSync(results) && readFileSync(results, "utf8").endsWith("\n"), { timeout: 40_000 }).toBe(true);
+  await expect.poll(() => existsSync(results) && readFileSync(results, "utf8").split("\n").length > first.length + 1, { timeout: 40_000 }).toBe(true);
   writeFileSync(calls, "[]");
-  const { ok, content } = JSON.parse(readFileSync(results, "utf8")) as { ok: boolean; content: Array<{ text: string }> | string };
+  const { ok, content } = JSON.parse(readFileSync(results, "utf8").trim().split("\n").at(-1)!) as { ok: boolean; content: Array<{ text: string }> | string };
   return { ok, text: typeof content === "string" ? content : content.map((part) => part.text).join("\n") };
 }
 
@@ -124,26 +126,26 @@ it("sends messages at once where the bot has full access", async () => {
   expect(await cards(fay)).toEqual([]);
 }, 90_000);
 
-it("on Auto, sends and deletes at once what the second AI allows, and lists at the end only what it stops", async () => {
-  const verdict = (decision: "allow" | "ask") => JSON.stringify({ decision, why: decision === "ask" ? "Nobody asked for this." : "They asked for it.", rule: null });
-  writeFileSync(secondAi, JSON.stringify({ "stranger@example.test": verdict("ask"), "pinned-note": verdict("ask"), personWords: verdict("allow") }));
+it("on Auto, sends and deletes at once what the second AI allows, and lists at the end only the letters it wants seen", async () => {
+  const verdict = (decision: "allow" | "block") => JSON.stringify({ decision, why: decision === "block" ? "Nobody asked for this." : "They asked for it.", rule: null });
+  writeFileSync(secondAi, JSON.stringify({ "stranger@example.test": verdict("block"), "pinned-note": verdict("block"), neverAskRules: verdict("allow") }));
   writeFileSync(checks, "");
   await setMode(server.url, "auto");
   const dee = await create("Dee");
   const { ok, text } = await script(dee, `
     const sent = [];
-    for (const to of ["bo", "stranger", "cy"]) sent.push(await tako("run_app_action", { app: "gmail", action: "gmail_send_email", input: { receiver: [to + "@example.test"], subject: "Friday", body: "Hi", body_type: "plain_text" } }));
-    for (const ts of ["17", "pinned-note"]) sent.push(await tako("run_app_action", { app: "slack", action: "slack_delete_message", input: { ts } }));
+    for (const to of ["bo", "stranger", "cy", "other-stranger"]) sent.push(await tako("run_app_action", { app: "gmail", action: "gmail_send_email", input: { receiver: [to + "@example.test"], subject: "Friday", body: "Hi", body_type: "plain_text" } }));
+    sent.push(await tako("run_app_action", { app: "slack", action: "slack_delete_message", input: { ts: "17" } }));
     return sent.map((one) => one.queued === true);`);
   expect(ok, text).toBe(true);
-  expect(text).toContain("Returned: [false,true,false,false,true]");
-  expect(readFileSync(checks, "utf8").split("\n").filter((line) => line.includes("personWords"))).toHaveLength(5);
+  expect(text).toContain("Returned: [false,true,false,true,false]");
+  expect(readFileSync(checks, "utf8").split("\n").filter((line) => line.includes("neverAskRules"))).toHaveLength(5);
   const target = ({ input }: { input: unknown }) => { const { receiver, ts } = input as { receiver?: string[]; ts?: string }; return receiver?.[0] ?? ts; };
   expect(apps.calls.map(target)).toEqual(["bo@example.test", "cy@example.test", "17"]);
 
   const shown = await cards(dee), list = shown.find((card) => card.scriptList);
   expect(shown.filter((card) => card !== list)).toMatchObject(Array(3).fill({ autoApplied: true, notAskedBecause: "second-ai" }));
-  expect(list!.scriptList!.items).toMatchObject([{ email: { to: "stranger@example.test" } }, { title: "Delete Message in Slack", text: expect.stringContaining('"ts": "pinned-note"') }]);
+  expect(list!.scriptList!.items).toMatchObject([{ email: { to: "stranger@example.test" } }, { email: { to: "other-stranger@example.test" } }]);
   apps.calls.length = 0;
   const callInTheNewsTurn = [{ server: "agents", name: "list_bots", input: {} }];
   writeFileSync(calls, JSON.stringify(callInTheNewsTurn));
@@ -151,7 +153,27 @@ it("on Auto, sends and deletes at once what the second AI allows, and lists at t
   await answer(dee, list!, "allow");
   await expect.poll(() => existsSync(results) && readFileSync(results, "utf8").endsWith("\n"), { timeout: 40_000 }).toBe(true);
   writeFileSync(calls, "[]");
-  expect(apps.calls.map(target)).toEqual(["stranger@example.test", "pinned-note"]);
+  expect(apps.calls.map(target)).toEqual(["stranger@example.test", "other-stranger@example.test"]);
+}, 120_000);
+
+it("on Auto, ends a script at a step the second AI blocks, and shows the card of that step alone once the bot asks about it", async () => {
+  const blocked = JSON.stringify({ decision: "block", why: "Nobody asked for this.", rule: null });
+  writeFileSync(secondAi, JSON.stringify({ neverAskRules: blocked }));
+  await setMode(server.url, "auto");
+  const hal = await create("Hal"), clean = `for (const ts of ["18", "19"]) await tako("run_app_action", { app: "slack", action: "slack_delete_message", input: { ts } });`;
+  const { ok, text } = await script(hal, `try { ${clean} } catch { return "went on"; }`);
+  expect(ok).toBe(false);
+  expect(text).toContain("Nobody asked for this.");
+  expect([ran(), await cards(hal)]).toEqual([[], []]);
+
+  const again = script(hal, clean, [{ server: "agents", name: ASK_ABOUT_BLOCKED_STEP_TOOL, input: { block: blockIn(text) } }]);
+  await expect.poll(async () => (await cards(hal)).length, { timeout: 40_000 }).toBe(1);
+  const [card] = await cards(hal);
+  expect(card).toMatchObject({ subtitle: expect.stringContaining('"ts": "18"'), stoppedBy: "second-ai" });
+  await answer(hal, card!, "allow");
+  expect(await again).toMatchObject({ ok: false, text: expect.stringContaining("Nobody asked for this.") });
+  expect(ran()).toEqual([["slack", "slack_delete_message", { ts: "18" }]]);
+  expect(await cards(hal)).toHaveLength(1);
 }, 120_000);
 
 it("changes nothing in an app the bot may only read", async () => {

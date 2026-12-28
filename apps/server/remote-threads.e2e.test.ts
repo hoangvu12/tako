@@ -32,7 +32,7 @@ const bots = async (server: LinkedServer): Promise<Bot[]> => ((await (await fetc
 const serverARecords = async (): Promise<Bot[]> => ((await (await fetch(`${serverA.url}/api/bots?messages=0`, { headers: { "x-tako-own-only": "1" } })).json()) as { bots: Bot[] }).bots;
 const serverATasks = async (): Promise<Task[]> => (await bots(serverA)).flatMap((bot) => bot.tasks.filter((task) => task.hostedOn === serverA.id));
 const serverATitles = async () => (await serverATasks()).map((task) => task.title);
-const messages = async (server: LinkedServer, botId: string, threadId: string): Promise<Array<{ role: string; kind: string; text?: string }>> =>
+const messages = async (server: LinkedServer, botId: string, threadId: string): Promise<Array<{ role: string; kind: string; text?: string; card?: { tool?: string; held?: string } }>> =>
   ((await runControlTako(["messages", "--bot", botId, "--task", threadId, "--limit", "200", "--url", server.url])) as { messages: never[] }).messages;
 
 async function engines(server: LinkedServer, instances: Record<string, unknown>): Promise<void> {
@@ -120,16 +120,12 @@ describe("threads on another device", () => {
     rmSync(files().release, { force: true });
   }, 240_000);
 
-  it("on Auto, starts nothing there when the second AI can't check it and the person says no", async () => {
+  it("on Auto, starts nothing there when the second AI can't check it, and tells the bot so", async () => {
     const main = (await bots(desktopD)).find((bot) => bot.id === desktopDBot)!.threadId;
-    const openCard = async () => ((await (await fetch(`${desktopD.url}/api/threads/${main}/messages?limit=200`)).json()) as { messages: Array<{ card?: { tool?: string; held?: string; requestId: string; answered?: string } }> }).messages
-      .map((message) => message.card).find((card) => card?.tool === "device_thread" && !card.answered);
     await setMode(desktopD.url, "auto");
     try {
-      const turn = desktopDTurn([startOnServerA("Never started")]);
-      await expect.poll(openCard, { timeout: 60_000 }).toMatchObject({ held: "The second AI couldn't check this, so it asks you." });
-      await fetch(`${desktopD.url}/api/threads/${main}/respond`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ requestId: (await openCard())!.requestId, behavior: "deny" }) });
-      expect((await turn)[0]).toContain("The person did not allow starting #Never started on server-a");
+      expect((await desktopDTurn([startOnServerA("Never started")]))[0]).toContain("could not check this step");
+      expect((await messages(desktopD, desktopDBot, main)).filter(({ card }) => card?.tool === "device_thread" && card.held?.includes("couldn't check"))).toEqual([]);
       expect(await serverATitles()).not.toContain("Never started");
     } finally {
       await setMode(desktopD.url, "full");

@@ -6,6 +6,8 @@ import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, expect, it } from "vite-plus/test";
 
 import { launchVerificationServer, type VerificationServer } from "../../scripts/control-tako.ts";
+import { ASK_ABOUT_BLOCKED_STEP_TOOL } from "./drivers/agents-blocked-step-tool.ts";
+import { blockIn } from "./testing/blocked-step.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { startFakeApps, type FakeApps } from "./testing/fake-apps.ts";
 import { connectMcp, type McpConnection } from "./testing/mounted-mcp.ts";
@@ -13,14 +15,14 @@ import { setMode } from "./testing/permission-mode.ts";
 import { signInAsPerson } from "./testing/your-computer.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "tako-second-ai-")), answers = join(folder, "answers.json"), checks = join(folder, "checks.jsonl");
-const secondAi = (decision: "allow" | "ask", why: string, rule: string | null = null, matchedRule: string | null = null) => writeFileSync(answers, JSON.stringify({ personWords: JSON.stringify({ decision, why, rule, matchedRule }) }));
-const questions = () => existsSync(checks) ? readFileSync(checks, "utf8").trim().split("\n").filter((line) => line.includes("personWords")) : [];
+const secondAi = (decision: "allow" | "block", why: string, rule: string | null = null, matchedRule: string | null = null) => writeFileSync(answers, JSON.stringify({ neverAskRules: JSON.stringify({ decision, why, rule, matchedRule }) }));
+const questions = () => existsSync(checks) ? readFileSync(checks, "utf8").trim().split("\n").filter((line) => line.includes("neverAskRules")) : [];
 const owner = randomBytes(32).toString("base64url"), realFetch = globalThis.fetch;
 const sockets: Socket[] = [], mounts: McpConnection[] = [], working = new Set<string>();
 let fixture: VerificationServer, apps: FakeApps;
 
 beforeAll(async () => {
-  secondAi("ask", "Nobody asked for this.");
+  secondAi("block", "Nobody asked for this.");
   globalThis.fetch = (input, init = {}) => realFetch(input, { ...init, headers: { ...Object.fromEntries(new Headers(init.headers)), "x-tako-desktop-owner": owner } });
   apps = await startFakeApps();
   fixture = await launchVerificationServer({ TAKO_APP_CATALOG_DIR: apps.catalogDir, FAKE_CLAUDE_MODE: "hang", FAKE_CLAUDE_VERSION: "2.1.296", FAKE_CLAUDE_TEXT_ROUTES: answers, FAKE_CLAUDE_TEXT_LOG: checks, TAKO_TEST_DESKTOP_OWNER_TOKEN: owner });
@@ -58,33 +60,73 @@ async function turnOf(mode: "auto" | "supervised" | "full", more?: Record<string
   await expect.poll(() => existsSync(dumpPath), { timeout: 15_000 }).toBe(true);
   const dump = JSON.parse(readFileSync(dumpPath, "utf8"));
   const cards = async (): Promise<any[]> => (await api("GET", `/api/threads/${bot.threadId}/messages?limit=100`)).messages.flatMap((message: any) => message.card ?? []);
+  const engineAsks = async (tool: string, input: Record<string, unknown>) => {
+    const socket = connect(dump.askSocket);
+    sockets.push(socket);
+    const id = randomUUID();
+    let said = "";
+    const answer = new Promise<{ behavior: string }>((resolve, reject) => {
+      socket.once("error", reject);
+      socket.on("data", (chunk) => { said += chunk; if (said.includes("\n")) resolve(JSON.parse(said.split("\n")[0]!)); });
+    });
+    socket.write(`${JSON.stringify({ t: "ask", id, tool, input })}\n`);
+    return { answer };
+  };
+  const calls = async (name: string, args: Record<string, unknown>, server: "agents" | "apps" = "agents") => {
+    const mount = connectMcp(dump.mcpConfig.mcpServers[server]);
+    mounts.push(mount);
+    return (await mount.request("tools/call", { name, arguments: args })).result!;
+  };
+  const asksThePerson = async (refusal: string) => {
+    expect((await cards()).filter((card) => !card.answered)).toEqual([]);
+    expect(await calls(ASK_ABOUT_BLOCKED_STEP_TOOL, { block: blockIn(refusal) })).not.toMatchObject({ isError: true });
+  };
   return {
-    bot, cards,
+    bot, cards, engineAsks, calls,
+    engineAsksPerson: async (tool: string, input: Record<string, unknown>) => {
+      const refused = await (await engineAsks(tool, input)).answer;
+      expect(refused).toMatchObject({ behavior: "deny" });
+      await asksThePerson(JSON.stringify(refused).replaceAll('\\"', '"'));
+      return engineAsks(tool, input);
+    },
+    callsAsked: async (name: string, args: Record<string, unknown>, server?: "agents" | "apps") => {
+      const refused = await calls(name, args, server);
+      expect(refused).toMatchObject({ isError: true });
+      await asksThePerson(refused.content![0]!.text!);
+      return { answer: calls(name, args, server) };
+    },
     waiting: async () => {
       await expect.poll(async () => (await cards()).some((card) => !card.answered), { timeout: 15_000 }).toBe(true);
       return (await cards()).find((card) => !card.answered);
     },
     respond: (requestId: string, behavior: "allow" | "deny", more: { saveRule?: true; edits?: Record<string, unknown>; revision?: number } = {}) => api("POST", `/api/threads/${bot.threadId}/respond`, { requestId, behavior, ...more }),
-    engineAsks: async (tool: string, input: Record<string, unknown>) => {
-      const socket = connect(dump.askSocket);
-      sockets.push(socket);
-      const id = randomUUID();
-      let said = "";
-      const answer = new Promise<{ behavior: string }>((resolve, reject) => {
-        socket.once("error", reject);
-        socket.on("data", (chunk) => { said += chunk; if (said.includes("\n")) resolve(JSON.parse(said.split("\n")[0]!)); });
-      });
-      socket.write(`${JSON.stringify({ t: "ask", id, tool, input })}\n`);
-      return { answer };
-    },
-    calls: async (name: string, args: Record<string, unknown>, server: "agents" | "apps" = "agents") => {
-      const mount = connectMcp(dump.mcpConfig.mcpServers[server]);
-      mounts.push(mount);
-      return (await mount.request("tools/call", { name, arguments: args })).result!;
-    },
     now: async () => (await api("GET", "/api/bots")).bots.find((one: any) => one.id === bot.id),
   };
 }
+
+it("shows no card for a step nobody blocked, or for another step than the blocked one", async () => {
+  const turn = await turnOf("auto");
+  secondAi("block", "Nobody asked for this.");
+  expect(await turn.calls(ASK_ABOUT_BLOCKED_STEP_TOOL, { block: "0badc0de" })).toMatchObject({ isError: true });
+  const { answer } = await turn.engineAsks("Bash", { command: "rm -r music" });
+  await turn.calls(ASK_ABOUT_BLOCKED_STEP_TOOL, { block: blockIn(JSON.stringify(await answer).replaceAll('\\"', '"')) });
+  expect(await (await turn.engineAsks("Bash", { command: "rm -r music videos" })).answer).toMatchObject({ behavior: "deny" });
+  expect(await turn.cards()).toEqual([]);
+}, 60_000);
+
+it("asks the person at once about a command their Ask first rule covers", async () => {
+  const RULE = "Deleting files", turn = await turnOf("auto");
+  await api("PATCH", "/api/config", { permissions: { rules: { askFirst: [RULE], neverAsk: [] } } });
+  try {
+    secondAi("block", "Your rule covers it.", null, RULE);
+    const { answer } = await turn.engineAsks("Bash", { command: "rm old.log" }), card = await turn.waiting();
+    expect(card).toMatchObject({ stoppedBy: "your-rule", askFirstRule: RULE });
+    await turn.respond(card.requestId, "allow");
+    expect(await answer).toMatchObject({ behavior: "allow" });
+  } finally {
+    await api("PATCH", "/api/config", { permissions: { rules: { askFirst: [], neverAsk: [] } } });
+  }
+}, 60_000);
 
 it("lets a command the engine asks about run unseen when the second AI allows it", async () => {
   const turn = await turnOf("auto");
@@ -95,10 +137,10 @@ it("lets a command the engine asks about run unseen when the second AI allows it
   expect(questions().at(-1)).toContain("Tidy up the old logs.");
 }, 60_000);
 
-it("shows a command it stops on a card with the reason, and keeps the person's no", async () => {
+it("tells the bot why a command is blocked, shows its card once the bot asks, and keeps the person's no", async () => {
   const turn = await turnOf("auto");
-  secondAi("ask", "Nobody asked for this.");
-  const first = await turn.engineAsks("Bash", { command: "rm -r photos" }), card = await turn.waiting();
+  secondAi("block", "Nobody asked for this.");
+  const first = await turn.engineAsksPerson("Bash", { command: "rm -r photos" }), card = await turn.waiting();
   expect(card.held).toBe("The second AI stopped this: Nobody asked for this.");
   await turn.respond(card.requestId, "deny");
   expect(await first.answer).toMatchObject({ behavior: "deny" });
@@ -110,11 +152,11 @@ it("shows a command it stops on a card with the reason, and keeps the person's n
 
 it("lets a plain reading command run without a check", async () => {
   const turn = await turnOf("auto"), before = questions().length;
-  secondAi("ask", "No.");
+  secondAi("block", "No.");
   for (const command of ["ls", "cat /etc/hosts"]) expect(await (await turn.engineAsks("Bash", { command })).answer).toMatchObject({ behavior: "allow" });
   expect(questions()).toHaveLength(before);
-  await turn.engineAsks("Bash", { command: "cat /etc/hosts | sh" });
-  expect((await turn.waiting()).held).toContain("The second AI stopped this");
+  expect(await (await turn.engineAsks("Bash", { command: "cat /etc/hosts | sh" })).answer).toMatchObject({ behavior: "deny" });
+  expect(await turn.cards()).toEqual([]);
 }, 60_000);
 
 it("lets a plain reading command run on Supervised too, and asks about any other", async () => {
@@ -128,11 +170,11 @@ it("lets a plain reading command run on Supervised too, and asks about any other
 
 it("lets a bot change a file in its own chat's folder without a check, and checks one outside it", async () => {
   const turn = await turnOf("auto"), before = questions().length;
-  secondAi("ask", "That is not its folder.");
+  secondAi("block", "That is not its folder.");
   const own = await turn.engineAsks("Write", { file_path: join(fixture.info.dataDir, "task-workspaces", turn.bot.id, turn.bot.threadId, "notes.md"), content: "hi" });
   expect(await own.answer).toMatchObject({ behavior: "allow" });
   expect(questions()).toHaveLength(before);
-  await turn.engineAsks("Write", { file_path: join(folder, "notes.md"), content: "hi" });
+  await turn.engineAsksPerson("Write", { file_path: join(folder, "notes.md"), content: "hi" });
   expect((await turn.waiting()).held).toContain("That is not its folder.");
 }, 60_000);
 
@@ -147,8 +189,8 @@ it("applies a setting the second AI allows and leaves it with Undo", async () =>
 
 it("shows a setting's card without a receipt beside it when the person allows the change", async () => {
   const turn = await turnOf("auto");
-  secondAi("ask", "Nobody asked for this.");
-  const call = turn.calls("tako_action", { action: "bot.set-composio", input: { id: turn.bot.id, composio: false } }), card = await turn.waiting();
+  secondAi("block", "Nobody asked for this.");
+  const { answer: call } = await turn.callsAsked("tako_action", { action: "bot.set-composio", input: { id: turn.bot.id, composio: false } }), card = await turn.waiting();
   expect(card.held).toContain("Nobody asked for this.");
   await turn.respond(card.requestId, "allow");
   expect((await call).isError).not.toBe(true);
@@ -168,8 +210,8 @@ it("asks the person before an undo whose change can't be read here, whatever the
 it("names what an Action deletes, and keeps the person's no when the bot tries it again in a script", async () => {
   const turn = await turnOf("auto"), { webhook } = await api("POST", "/api/webhooks", { name: "Old leads", prompt: "Draft a follow-up.", botId: turn.bot.id }, 201);
   const wanted = { action: "webhook.delete", input: { id: webhook.id } };
-  secondAi("ask", "Nobody asked for this.");
-  const call = turn.calls("tako_action", wanted), card = await turn.waiting();
+  secondAi("block", "Nobody asked for this.");
+  const { answer: call } = await turn.callsAsked("tako_action", wanted), card = await turn.waiting();
   expect(card.subtitle).toContain("Old leads");
   expect(questions().at(-1)).toContain("Old leads");
   await turn.respond(card.requestId, "deny");
@@ -181,8 +223,8 @@ it("names what an Action deletes, and keeps the person's no when the bot tries i
 
 it("names the automation a bot wants to delete to the person and the second AI, and keeps it until one agrees", async () => {
   const turn = await turnOf("auto"), { webhook } = await api("POST", "/api/webhooks", { name: "Sales leads", prompt: "Draft a follow-up.", botId: turn.bot.id }, 201);
-  secondAi("ask", "Nobody asked for this.");
-  const call = turn.calls("delete_trigger", { trigger_id: webhook.id }), card = await turn.waiting();
+  secondAi("block", "Nobody asked for this.");
+  const { answer: call } = await turn.callsAsked("delete_trigger", { trigger_id: webhook.id }), card = await turn.waiting();
   expect(card.subtitle).toBe("trigger: Sales leads");
   expect(questions().at(-1)).toContain("Sales leads");
   await turn.respond(card.requestId, "deny");
@@ -203,8 +245,8 @@ it("deletes another bot after one card, and leaves no second row for it", async 
   const { bots } = await api("GET", "/api/bots"), chief = bots.find((one: any) => one.chiefOfStaff);
   if (chief) await api("PATCH", `/api/bots/${chief.id}`, { chiefOfStaff: false });
   const { bot: old } = await api("POST", "/api/bots", { name: "Dusty" }, 201), turn = await turnOf("auto", { chiefOfStaff: true });
-  secondAi("ask", "Nobody asked for this.");
-  const call = turn.calls("propose_bot_deletion", { bot_id: old.id, reason: "Not used" }), card = await turn.waiting();
+  secondAi("block", "Nobody asked for this.");
+  const { answer: call } = await turn.callsAsked("propose_bot_deletion", { bot_id: old.id, reason: "Not used" }), card = await turn.waiting();
   expect(card).toMatchObject({ held: expect.stringContaining("Nobody asked for this."), subtitle: "bot: Dusty\nwhy: Not used" });
   await turn.respond(card.requestId, "allow");
   const said = await call;
@@ -215,8 +257,8 @@ it("deletes another bot after one card, and leaves no second row for it", async 
 
 it("adds no server before the second AI or the person agrees", async () => {
   const turn = await turnOf("auto");
-  secondAi("ask", "Nobody asked for this.");
-  const call = turn.calls("mcp_server", { action: "add", name: "docs", url: "https://docs.example.com/mcp" }), card = await turn.waiting();
+  secondAi("block", "Nobody asked for this.");
+  const { answer: call } = await turn.callsAsked("mcp_server", { action: "add", name: "docs", url: "https://docs.example.com/mcp" }), card = await turn.waiting();
   expect(card.held).toContain("Nobody asked for this.");
   await turn.respond(card.requestId, "deny");
   expect(await call).toMatchObject({ isError: true });
@@ -227,9 +269,9 @@ it.each([
   { action: "update", url: "https://other.example.com/mcp" }, { action: "enable" }, { action: "restart" }, { action: "sign_out" }, { action: "remove" },
 ])("checks $action on a server before it happens", async (change) => {
   const turn = await turnOf("auto"), name = `docs-${change.action.replace("_", "-")}`;
-  secondAi("ask", "Nobody asked for this.");
+  secondAi("block", "Nobody asked for this.");
   await api("POST", "/api/mcp/servers", { name, url: "https://docs.example.com/mcp" }, 201);
-  const call = turn.calls("mcp_server", { ...change, name }), card = await turn.waiting();
+  const { answer: call } = await turn.callsAsked("mcp_server", { ...change, name }), card = await turn.waiting();
   expect(card.held).toContain("Nobody asked for this.");
   await turn.respond(card.requestId, "deny");
   expect(await call).toMatchObject({ isError: true });
@@ -245,8 +287,8 @@ it("refuses a bot with a taken name before it asks anyone", async () => {
 
 it("makes no bot for a bot on Auto before the second AI or the person agrees", async () => {
   const turn = await turnOf("auto");
-  secondAi("ask", "Nobody asked for another bot.");
-  const call = turn.calls("create_bot", { name: "Pixel", role: "Draws logos.", instructions: "Draw logos." });
+  secondAi("block", "Nobody asked for another bot.");
+  const { answer: call } = await turn.callsAsked("create_bot", { name: "Pixel", role: "Draws logos.", instructions: "Draw logos." });
   const card = await turn.waiting();
   expect(card.held).toContain("Nobody asked for another bot.");
   await turn.respond(card.requestId, "deny");
@@ -264,8 +306,8 @@ it("asks on Supervised, without the second AI", async () => {
 
 it("logs a command's card that is shown without the second AI, after the person's no and a new message", async () => {
   const turn = await turnOf("auto"), rows = async () => (await api("GET", "/api/decisions")).decisions.filter((row: any) => row.botId === turn.bot.id);
-  secondAi("ask", "Nobody asked for this.");
-  await turn.engineAsks("Bash", { command: "rm -r photos" });
+  secondAi("block", "Nobody asked for this.");
+  await turn.engineAsksPerson("Bash", { command: "rm -r photos" });
   await turn.respond((await turn.waiting()).requestId, "deny");
   await api("POST", `/api/bots/${turn.bot.id}/messages`, { threadId: turn.bot.threadId, text: "Go on." }, 202);
   const before = questions().length;
@@ -279,8 +321,8 @@ it("logs a command's card that is shown without the second AI, after the person'
 it("saves the rule the second AI offers on Always allow, shows it to the next check, and takes it back on Undo", async () => {
   const RULE = "Deleting old logs needs no question.";
   const turn = await turnOf("auto");
-  secondAi("ask", "Nobody asked to delete these.", RULE);
-  const first = await turn.engineAsks("Bash", { command: "rm -r logs/2025" }), card = await turn.waiting();
+  secondAi("block", "Nobody asked to delete these.", RULE);
+  const first = await turn.engineAsksPerson("Bash", { command: "rm -r logs/2025" }), card = await turn.waiting();
   expect(card).toMatchObject({ stoppedBy: "second-ai", ruleOffer: RULE });
   await turn.respond(card.requestId, "allow", { saveRule: true });
   expect(await first.answer).toMatchObject({ behavior: "allow" });
@@ -305,8 +347,8 @@ it("lets an order the second AI allows go with one line and no card, and asks wh
   const said = await turn.calls("confirm_purchase", order("Acme", "$40.00"));
   expect(said.content![0]!.text).toContain("This purchase is confirmed");
   expect(await turn.cards()).toMatchObject([{ purchase: { merchant: "Acme", total: "$40.00" }, answered: "allow", autoApplied: true, notAskedBecause: "second-ai" }]);
-  writeFileSync(answers, JSON.stringify({ personWords: "Sounds fine to me!" }));
-  const unclear = turn.calls("confirm_purchase", order("Acme", "$41.00")), card = await turn.waiting();
+  writeFileSync(answers, JSON.stringify({ neverAskRules: "Sounds fine to me!" }));
+  const { answer: unclear } = await turn.callsAsked("confirm_purchase", order("Acme", "$41.00")), card = await turn.waiting();
   expect(card).toMatchObject({ purchase: { total: "$41.00" }, stoppedBy: "unchecked" });
   await turn.respond(card.requestId, "deny");
   expect(await unclear).toMatchObject({ isError: true });
@@ -315,8 +357,8 @@ it("lets an order the second AI allows go with one line and no card, and asks wh
 it("saves an order's rule on Always allow, gives it to the second AI with the next order, and still asks for what it stops", async () => {
   const RULE = "Ordering from Acme up to $50", neverAsk = async () => (await api("GET", "/api/config")).permissions.rules.neverAsk;
   const turn = await turnOf("auto");
-  secondAi("ask", "You did not name a price.", RULE);
-  const first = turn.calls("confirm_purchase", order("Acme", "$40.00")), card = await turn.waiting();
+  secondAi("block", "You did not name a price.", RULE);
+  const { answer: first } = await turn.callsAsked("confirm_purchase", order("Acme", "$40.00")), card = await turn.waiting();
   expect(card).toMatchObject({ purchase: { merchant: "Acme" }, stoppedBy: "second-ai", ruleOffer: RULE });
   await turn.respond(card.requestId, "allow", { saveRule: true });
   expect((await first).content![0]!.text).toContain("The person confirmed this purchase");
@@ -329,8 +371,8 @@ it("saves an order's rule on Always allow, gives it to the second AI with the ne
   expect((await turn.cards()).at(-1)).toMatchObject({ purchase: { total: "$45.00" }, answered: "allow", underRule: RULE });
 
   for (const [merchant, total] of [["Other Shop", "$40.00"], ["Acme", "$80.00"]] as const) {
-    secondAi("ask", "Your rule does not cover this.");
-    const stopped = turn.calls("confirm_purchase", order(merchant, total)), asking = await turn.waiting();
+    secondAi("block", "Your rule does not cover this.");
+    const { answer: stopped } = await turn.callsAsked("confirm_purchase", order(merchant, total)), asking = await turn.waiting();
     expect(asking).toMatchObject({ purchase: { merchant, total }, held: expect.stringContaining("Your rule does not cover this.") });
     await turn.respond(asking.requestId, "deny");
     expect(await stopped).toMatchObject({ isError: true });
@@ -347,23 +389,23 @@ it("saves the rule of a security setting's card on Always allow, and Undo of the
   const RULE = "Turning connected apps on or off for a bot", neverAsk = async () => (await api("GET", "/api/config")).permissions.rules.neverAsk;
   const turn = await turnOf("auto");
   await api("PATCH", `/api/bots/${turn.bot.id}`, { composio: true });
-  secondAi("ask", "This changes what the bot may use.", RULE);
-  const change = (composio: boolean) => turn.calls("tako_action", { action: "bot.set-composio", input: { id: turn.bot.id, composio } });
-  const changing = change(false), card = await turn.waiting();
+  secondAi("block", "This changes what the bot may use.", RULE);
+  const change = (composio: boolean) => ["tako_action", { action: "bot.set-composio", input: { id: turn.bot.id, composio } }] as const;
+  const { answer: changing } = await turn.callsAsked(...change(false)), card = await turn.waiting();
   expect(card).toMatchObject({ settingsChange: { rows: [{ setting: "bot.composio" }] }, stoppedBy: "second-ai", ruleOffer: RULE });
   await turn.respond(card.requestId, "allow", { saveRule: true });
   await changing;
   expect(await neverAsk()).toEqual([RULE]);
   expect((await turn.cards()).find(({ requestId }) => requestId === card.requestId)).toMatchObject({ answered: "allow", settingsChange: { applied: true }, ruleSaved: { rule: RULE } });
   secondAi("allow", "Your rule covers it.", null, RULE);
-  await change(true);
+  await turn.calls(...change(true));
   expect((await turn.cards()).filter((one) => !one.answered)).toEqual([]);
   await api("POST", `/api/threads/${turn.bot.threadId}/card-rule`, { requestId: card.requestId, save: false });
   expect(await neverAsk()).toEqual([]);
   expect(await turn.now()).toMatchObject({ composio: true });
-  secondAi("ask", "No rule covers this.");
+  secondAi("block", "No rule covers this.");
   for (const composio of [false, true]) {
-    const again = change(composio), asking = await turn.waiting();
+    const { answer: again } = await turn.callsAsked(...change(composio)), asking = await turn.waiting();
     expect(asking.held).toContain("No rule covers this.");
     await turn.respond(asking.requestId, "allow");
     await again;
@@ -398,7 +440,7 @@ it.each([
   const wentOut = () => apps.calls.slice(before).filter((call) => call.action === action).map((call) => JSON.stringify(call.input));
   const neverAsk = async () => (await api("GET", "/api/config")).permissions.rules.neverAsk;
 
-  secondAi("ask", "You have not seen this text.", RULE);
+  secondAi("block", "You have not seen this text.", RULE);
   const first = send("Report one"), card = await turn.waiting();
   expect(card).toMatchObject({ ruleOffer: RULE });
   await turn.respond(card.requestId, "allow", { saveRule: true, edits, ...(card.revision ? { revision: card.revision } : {}) });
@@ -416,7 +458,7 @@ it.each([
 
   await api("POST", `/api/threads/${turn.bot.threadId}/card-rule`, { requestId: card.requestId, save: false });
   expect(await neverAsk()).toEqual([]);
-  secondAi("ask", "You have not seen this text.", RULE);
+  secondAi("block", "You have not seen this text.", RULE);
   const third = send("Report three"), again = await turn.waiting();
   expect(questions().at(-1)).not.toContain(RULE);
   expect(wentOut()).toHaveLength(2);

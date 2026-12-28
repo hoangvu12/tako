@@ -438,6 +438,23 @@
       }
     },
     {
+      "name": "ask_about_blocked_step",
+      "description": "Only after Tako blocked a step of yours: lets the person decide about that step. Then do the same step again, unchanged, and they get its approval card.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "block": {
+            "type": "string",
+            "description": "The block's id, from Tako's message."
+          }
+        },
+        "required": [
+          "block"
+        ]
+      }
+    },
+    {
       "name": "create_document",
       "description": "Save a long structured result (plan, report, draft, a table over ~15 rows) as a document the person can open, edit and download: a file card here, kept in your panel under Files. Short answers and small tables stay in your message.",
       "inputSchema": {

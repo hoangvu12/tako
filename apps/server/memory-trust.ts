@@ -107,7 +107,7 @@ export function personsOwnWords(path: readonly PersonLine[]): string[] {
   return confirmed ? [...lines, confirmed] : lines;
 }
 
-export function questionTheyConfirmed(path: readonly PersonLine[]): string | null {
+function questionTheyConfirmed(path: readonly PersonLine[]): string | null {
   const at = path.findLastIndex((message) => message.role === "user" && message.kind === "text");
   const asked = path[at];
   return asked && typedByPerson(asked) && isYes(asked.text!) ? questionBefore(path, at) : null;

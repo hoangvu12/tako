@@ -56,7 +56,7 @@ beforeAll(async () => {
   await waitForExit(fixture.child, { signal: "SIGTERM" });
   const log = openSync(fixture.info.logPath, "a", 0o600);
   const answers = join(fixture.info.dataDir, "second-ai.json");
-  writeFileSync(answers, JSON.stringify({ personWords: JSON.stringify({ decision: "allow", why: "Part of the team they asked for.", rule: null }) }));
+  writeFileSync(answers, JSON.stringify({ neverAskRules: JSON.stringify({ decision: "allow", why: "Part of the team they asked for.", rule: null }) }));
   child = spawn(process.execPath, ["--experimental-strip-types", fileURLToPath(new URL("./index.ts", import.meta.url))], {
     cwd: fileURLToPath(new URL("../..", import.meta.url)),
     env: { ...verificationServerEnvironment({ FAKE_CLAUDE_VERSION: "2.1.296", FAKE_CLAUDE_TEXT_ROUTES: answers }, fixture.info.dataDir, port), TAKO_TEST_INTERNAL_CAPABILITY_KEY: key },

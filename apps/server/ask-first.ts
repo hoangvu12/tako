@@ -11,12 +11,15 @@ import { APPROVAL_NOT_ANSWERED } from "./routine-waits.ts";
 import { turnWaitedOnPerson } from "./waiting-on-person.ts";
 
 export type AskFirstAnswer = "allow" | "deny";
-export type AskFirstOutcome = AskFirstAnswer | "allowed-by-full-access" | "allowed-by-second-ai" | "refused-read-only";
+export type AskFirstRefusal = "deny" | { refused: string };
+export type AskFirstGo = "allow" | "allowed-by-full-access" | "allowed-by-second-ai";
+export type AskFirstOutcome = AskFirstGo | AskFirstRefusal;
 export const NOT_ALLOWED = "The person did not allow this, so nothing changed. Do not ask again in chat unless they bring it up.";
 export const READ_ONLY_STEP = "Tako did not do this: this bot is set to Read-only, so it can look but not change anything. Do not try it another way; tell the person in plain words what you would have done, and that they can change this in the bot's settings under Advanced, Access, Approvals.";
 
+export const isRefusal = (asked: AskFirstOutcome | undefined): asked is AskFirstRefusal => asked === "deny" || typeof asked === "object";
 export const refusalOf = (asked: AskFirstOutcome | undefined, notAllowed = NOT_ALLOWED): string | null =>
-  asked === "deny" ? notAllowed : asked === "refused-read-only" ? READ_ONLY_STEP : null;
+  typeof asked === "object" ? asked.refused : asked === "deny" ? notAllowed : null;
 
 export class CardNotAnswered extends Error {
   readonly status = 403;

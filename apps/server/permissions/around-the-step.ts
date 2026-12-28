@@ -1,7 +1,8 @@
 import type { WireMessage } from "../../../packages/shared/wire.ts";
-import { questionTheyConfirmed, readOutsideContent, typedHere } from "../memory-trust.ts";
+import { readOutsideContent, typedInThisChat } from "../memory-trust.ts";
 import type { RoutineRun } from "../routines.ts";
 import { TAKO_SCRIPT_TOOL } from "../drivers/agents-script-tool.ts";
+import { conversationIn, type Said } from "./conversation.ts";
 import type { AroundTheStep, DecidingTurn } from "./decide.ts";
 
 const isScript = (name = "") => name.endsWith(TAKO_SCRIPT_TOOL);
@@ -13,32 +14,33 @@ export interface AroundDeps {
   activeRun(threadId: string): RunAround | null;
   handedOnByRun(turn: DecidingTurn): RunAround | null;
   savedInstructions(automationId: string): string | undefined;
-  wordsPassedOn(turn: DecidingTurn): readonly { text: string }[];
+  wordsPassedOn(turn: DecidingTurn): readonly { id: string }[];
   outsideDriven(threadId: string): boolean;
 }
 
 export function createAroundTheStep(deps: AroundDeps): (turn: DecidingTurn) => AroundTheStep {
-  const wordsBehind = ({ personWords, routineId, eventSource, resultsThreadId }: RunAround): readonly string[] => {
-    if (eventSource === "wait" && resultsThreadId) return typedHere(deps.path(resultsThreadId)).words;
+  const savedTask = (text: string): Said => ({ by: "saved task", text });
+  const saidBehind = ({ personWords, routineId, eventSource, resultsThreadId }: RunAround): Said[] => {
+    if (eventSource === "wait" && resultsThreadId) return conversationIn(deps.path(resultsThreadId));
+    if (eventSource === "job") return (personWords ?? []).map((text) => ({ by: "person", text }));
     const task = deps.savedInstructions(routineId);
-    return personWords ?? (task ? [task] : []);
+    return (personWords ?? (task ? [task] : [])).map(savedTask);
   };
+  const thisTurn = (path: readonly WireMessage[]) => conversationIn(path.slice(Math.max(0, path.findLastIndex(({ role, kind }) => role === "user" && kind === "text"))));
   const whoAsked = (turn: DecidingTurn): Omit<AroundTheStep, "readOutsideTextSincePersonWrote"> => {
-    if (turn.script?.scheduleInstructions !== undefined) return { startedBy: "routine", personWordsOldestFirst: [turn.script.scheduleInstructions] };
-    const run = deps.activeRun(turn.threadId);
+    if (turn.script?.scheduleInstructions !== undefined) return { startedBy: "routine", conversation: [savedTask(turn.script.scheduleInstructions)] };
+    const path = deps.path(turn.threadId), run = deps.activeRun(turn.threadId);
     if (run) {
-      return { startedBy: run.eventSource === "routine" ? "another bot" : run.triggerSource === "webhook" ? "outside event" : "routine", personWordsOldestFirst: wordsBehind(run) };
+      const startedBy = run.eventSource === "routine" ? "another bot" : run.triggerSource === "webhook" ? "outside event" : "routine";
+      return { startedBy, conversation: [...saidBehind(run), ...(run.eventSource === "wait" && run.resultsThreadId === turn.threadId ? [] : thisTurn(path))] };
     }
-    const path = deps.path(turn.threadId), { words, newestIsTheirs } = typedHere(path);
-    if (newestIsTheirs) {
-      const question = questionTheyConfirmed(path);
-      return { startedBy: "person", personWordsOldestFirst: words, ...(question ? { botQuestionTheyConfirmed: question } : {}) };
-    }
-    if (path.findLast((message) => message.role === "user" && message.kind === "text")?.fromApp) return { startedBy: "outside event", personWordsOldestFirst: words };
-    const passedOn = deps.wordsPassedOn(turn).map(({ text }) => text);
-    if (passedOn.length) return { startedBy: "another bot", personWordsOldestFirst: passedOn };
+    const newest = path.findLast((message) => message.role === "user" && message.kind === "text");
+    if (newest && typedInThisChat(newest)) return { startedBy: "person", conversation: conversationIn(path) };
+    if (newest?.fromApp) return { startedBy: "outside event", conversation: conversationIn(path) };
+    const passedOn = deps.wordsPassedOn(turn);
+    if (passedOn.length) return { startedBy: "another bot", conversation: conversationIn(path, passedOn) };
     const handedOnBy = deps.handedOnByRun(turn);
-    return handedOnBy ? { startedBy: "another bot", personWordsOldestFirst: wordsBehind(handedOnBy) } : { startedBy: "outside event", personWordsOldestFirst: words };
+    return handedOnBy ? { startedBy: "another bot", conversation: [...saidBehind(handedOnBy), ...thisTurn(path)] } : { startedBy: "outside event", conversation: conversationIn(path) };
   };
   return (turn) => ({
     ...whoAsked(turn),

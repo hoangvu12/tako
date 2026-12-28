@@ -92,7 +92,7 @@ beforeAll(async () => {
     return { id: input.draft_id, message: { payload: { mimeType: "text/plain", headers: [{ name: "To", value: String(draft.receiver) }, { name: "Subject", value: draft.subject }], body: { data: Buffer.from(String(draft.body)).toString("base64url") } } } };
   };
   const secondAiSaysYes = join(secondAiFolder, "answers.json");
-  writeFileSync(secondAiSaysYes, JSON.stringify({ personWords: JSON.stringify({ decision: "allow", why: "The person asked for it.", rule: null }) }));
+  writeFileSync(secondAiSaysYes, JSON.stringify({ neverAskRules: JSON.stringify({ decision: "allow", why: "The person asked for it.", rule: null }) }));
   fixture = await launchVerificationServer();
   const created = await fetch(fixture.info.url + "/api/bots", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Existing Full grant" }) });
   expect(created.status).toBe(201);

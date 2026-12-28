@@ -467,7 +467,7 @@ describe("independent bot tasks through the isolated control surface", () => {
     evidence.push({ parallelThreadsInOneProjectFolder: true, botId, taskA, taskB });
   }, 45_000);
 
-  it("runs an unattended task on Auto, still carding what the provider asks, while a sibling runs attended", async () => {
+  it("runs an unattended task on Auto, blocking what nobody could check, while a sibling runs attended", async () => {
     const created = await tool("create_bot", { name: "Unattended fixture", instance_id: "claude", model: models[0] });
     const botId = created.bot.id;
     await setMode(session.info.url, "auto");
@@ -491,14 +491,11 @@ describe("independent bot tasks through the isolated control surface", () => {
     expect(attendedLaunch.argv[attendedLaunch.argv.indexOf("--permission-mode") + 1]).toBe("default");
 
     const unattendedAnswers = await permission(models[0], "unattended-permission", { command: "rm -r ./dist" });
-    expect((await control(["wait", "--bot", botId, "--task", unattendedTask, "--timeout", "5"])).status).toBe("needs-user");
-    const card = (await api("GET", `/api/threads/${unattendedTask}/messages`)).body.messages
-      .find((message: any) => message.card?.requestId === "unattended-permission");
-    expect(card.card.held).toContain("second AI couldn't check this");
-    expect(unattendedAnswers).toEqual([]);
+    await expect.poll(() => unattendedAnswers, { timeout: 10_000 }).toMatchObject([{ behavior: "deny", message: expect.stringContaining("could not check this step") }]);
+    expect((await api("GET", `/api/threads/${unattendedTask}/messages`)).body.messages.filter((message: any) => message.card)).toEqual([]);
     expect((await botState(botId)).tasks.find((task: any) => task.taskId === attendedTask)?.activity).toBe("working");
     await control(["interrupt", "--bot", botId, "--task", attendedTask]);
-    expect((await botState(botId)).tasks.find((task: any) => task.taskId === unattendedTask)?.activity).toBe("waiting-on-you");
+    expect((await botState(botId)).tasks.find((task: any) => task.taskId === unattendedTask)?.activity).toBe("working");
     await control(["messages", "--bot", botId, "--task", unattendedTask]);
     await control(["interrupt", "--bot", botId, "--task", unattendedTask]);
   }, 45_000);

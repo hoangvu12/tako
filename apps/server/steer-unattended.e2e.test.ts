@@ -44,20 +44,20 @@ async function connectAsks(prompt: string): Promise<Socket> {
   });
 }
 
-function ask(conn: Socket, id: string, command: string): { answered: () => boolean } {
-  let answered = false;
+function ask(conn: Socket, id: string, command: string): { answer: () => string | undefined } {
+  let answer: string | undefined;
   conn.on("data", (chunk: Buffer) => {
     for (const line of chunk.toString().split("\n")) {
       if (!line) continue;
       try {
         const msg = JSON.parse(line);
-        if (msg.t === "answer" && msg.id === id) answered = true;
+        if (msg.t === "answer" && msg.id === id) answer = msg.behavior;
       } catch {
       }
     }
   });
   conn.write(JSON.stringify({ t: "ask", id, kind: "permission", tool: "Bash", input: { command } }) + "\n");
-  return { answered: () => answered };
+  return { answer: () => answer };
 }
 
 posixOnly("a steered message does not lift the unattended mark on its own", () => {
@@ -71,7 +71,7 @@ posixOnly("a steered message does not lift the unattended mark on its own", () =
     mkdirSync(launches);
     checks = join(home, "checks.jsonl");
     const answers = join(home, "answers.json");
-    writeFileSync(answers, JSON.stringify({ personWords: JSON.stringify({ decision: "ask", why: "Nobody asked for this.", rule: null }) }));
+    writeFileSync(answers, JSON.stringify({ neverAskRules: JSON.stringify({ decision: "block", why: "Nobody asked for this.", rule: null }) }));
     writeFileSync(join(data, "config.json"), JSON.stringify({
       instances: {
         claude: {
@@ -115,7 +115,7 @@ posixOnly("a steered message does not lift the unattended mark on its own", () =
     await removeTempDir(home);
   });
 
-  it("keeps asking after the turn POSTs into itself with no session", async () => {
+  it("still blocks after the turn POSTs into itself with no session", async () => {
     const bot = (await api("GET", "/api/bots?messages=0")).body.bots[0];
     expect((await api("PATCH", `/api/bots/${bot.id}`, {
       modelSelection: { instanceId: "claude", model: "claude-fake" },
@@ -153,16 +153,11 @@ posixOnly("a steered message does not lift the unattended mark on its own", () =
       expect(steer.body.queued).toBe(true);
 
       const second = ask(conn, "ask-after-steer", "rm -r ./dist");
-      await expect.poll(
-        async () => (await threadMessages(runThreadId)).some((m) => m.kind === "options" && m.card?.requestId === "ask-after-steer"),
-        { timeout: 20_000 },
-      ).toBe(true);
-      const card = (await threadMessages(runThreadId)).find((m) => m.card?.requestId === "ask-after-steer");
-      expect(card?.card?.answered, "the steered turn ran a changing step nobody allowed").toBeUndefined();
-      expect(second.answered()).toBe(false);
+      await expect.poll(second.answer, { timeout: 20_000 }).toBe("deny");
+      expect((await threadMessages(runThreadId)).filter(({ card }) => card)).toEqual([]);
       expect(readFileSync(checks, "utf8")).toContain(JSON.stringify('"startedBy": "outside event"').slice(1, -1));
       await expect.poll(async () => (await api("GET", "/api/decisions")).body.decisions.find((row: { requestId?: string }) => row.requestId === "ask-after-steer"), { timeout: 10_000 })
-        .toMatchObject({ decision: "card-shown", source: "second-ai", unattended: true });
+        .toMatchObject({ decision: "auto-denied", source: "second-ai", unattended: true });
     } finally {
       conn.destroy();
       writeFileSync(finishGate, "finish");

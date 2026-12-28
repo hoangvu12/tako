@@ -210,7 +210,7 @@ describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_0
   beforeAll(async () => {
     scratch = mkdtempSync("/tmp/tako-open-browser-");
     await answerSite();
-    writeFileSync(join(scratch, "second-ai.json"), JSON.stringify({ personWords: JSON.stringify({ decision: "allow", why: "The person asked for it.", rule: null }) }));
+    writeFileSync(join(scratch, "second-ai.json"), JSON.stringify({ neverAskRules: JSON.stringify({ decision: "allow", why: "The person asked for it.", rule: null }) }));
     linked = await launchLinkedServers(["home", "desk"], {
       env: { ...checkerSaysYes(scratch), XDG_RUNTIME_DIR: scratch, TAKO_TEST_DESKTOP_COMPUTER_USE: "1", TAKO_AGENT_DESKTOP_PATH: join(TESTING, "fake-agent-desktop.ts"), ...(engine.kind === "ready" ? { TAKO_AGENT_BROWSER_PATH: engine.binaryPath } : {}) },
       instances: { claude: {

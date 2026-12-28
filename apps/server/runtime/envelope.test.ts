@@ -30,7 +30,7 @@ describe("composeEnvelope: assignment with person lineage", () => {
   });
 
   it("states the mode the job runs in", () => {
-    expect(envelope).toContain("Auto is on: a second AI checks each step and asks the person only when one goes past their request.");
+    expect(envelope).toContain("Auto is on: a second AI checks each step and blocks one that goes past their request.");
     expect(composeEnvelope(assignment({ level: "supervised" }), names)).toContain("Approvals are on Supervised here: the person is asked before every change.");
     expect(composeEnvelope(assignment({ level: "full" }), names)).toContain("Approvals are on Full access here: nothing needs confirmation.");
     expect(composeEnvelope(assignment({ level: "read-only" }), names)).toContain("You are Read-only here: you can look, but not change anything.");

@@ -6,6 +6,7 @@ import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 import type { PermissionMode } from "../../packages/shared/permissions.ts";
 import type { Routine, RoutineRun } from "../../packages/shared/routines.ts";
 import type { OptionCardData } from "../../packages/shared/wire.ts";
+import { asksAndRepeats, BLOCK_ID, blockedThenAsked } from "./testing/blocked-step.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { startFakeApps, type FakeApps } from "./testing/fake-apps.ts";
 import { setMode } from "./testing/permission-mode.ts";
@@ -16,11 +17,11 @@ const RULE = "Putting old supplier files in the bin", WHY = "Nobody asked for th
 const folder = mkdtempSync(join(tmpdir(), "tako-schedule-script-")), answers = join(folder, "answers.json"), asked = join(folder, "asked.jsonl");
 let bots: ScriptedBots, apps: FakeApps, mails: string[] = [], count = 0;
 
-function secondAi(decision: "allow" | "ask"): void {
+function secondAi(decision: "allow" | "block"): void {
   const underRule = JSON.stringify({ decision: "allow", why: SHARED_WHY, rule: null, matchedRule: RULE });
-  writeFileSync(answers, JSON.stringify({ [RULE]: underRule, personWords: JSON.stringify({ decision, why: WHY, rule: decision === "ask" ? RULE : null }) }));
+  writeFileSync(answers, JSON.stringify({ [RULE]: underRule, neverAskRules: JSON.stringify({ decision, why: WHY, rule: decision === "block" ? RULE : null }) }));
 }
-const checks = () => readFileSync(asked, "utf8").split("\n").filter((line) => line.includes("personWords")).length;
+const checks = () => readFileSync(asked, "utf8").split("\n").filter((line) => line.includes("neverAskRules")).length;
 
 beforeAll(async () => {
   writeFileSync(asked, "");
@@ -55,12 +56,12 @@ interface Scheduled {
   routine: Routine | undefined;
 }
 
-async function schedule(code: string, whenItWakes: object[] = [], { asksWhenSaved = false } = {}): Promise<Scheduled> {
+async function schedule(code: string, whenItWakes: object[] = [], { asksWhenSaved = false, more = {} }: { asksWhenSaved?: boolean; more?: object } = {}): Promise<Scheduled> {
   const number = count += 1, name = `Watch ${number}`, instructions = `Tell me what is new, job ${number}.`;
   const bot = await bots.bot(desk(), `Scout ${number}`);
   bots.script(bot,
     { key: `SAVE-${number}`, match: [`SAVE-${number}-NOW`], timeoutMs: 60_000, reply: "Saved.", steps: [{ anyOutcome: true, tool: "trigger", arguments: { action: "create", when: "schedule", name, instructions, schedule: { type: "interval", every_minutes: 1440 }, check: { kind: "script", code } } }] },
-    { key: `WOKEN-${number}`, match: [instructions], repeat: true, timeoutMs: 60_000, reply: "Here is what is new.", steps: whenItWakes });
+    { key: `WOKEN-${number}`, match: [instructions], repeat: true, timeoutMs: 60_000, reply: "Here is what is new.", steps: whenItWakes, ...more });
   await bots.say(bot, `SAVE-${number}-NOW`);
   if (asksWhenSaved) await answer(await openCard(bot));
   await soon(() => bots.ran(`SAVE-${number}`)).toEqual(1);
@@ -183,7 +184,7 @@ it("on Auto, asks the second AI once about a command it repeats, and every time 
 it("wakes the bot with a step the second AI stops, and shares Always allow between scripts and chats both ways", async () => {
   await modeIs("auto");
   secondAi("allow");
-  const inScript = `await tako("run_app_action", ${JSON.stringify(BIN)});`, inChat = { server: "apps", tool: "run_app_action", arguments: BIN, anyOutcome: true };
+  const inScript = `await tako("run_app_action", ${JSON.stringify(BIN)});`, inChat = { server: "apps", tool: "run_app_action", arguments: BIN, anyOutcome: true }, asksInChat = blockedThenAsked(inChat);
   const forgetRules = () => api("PATCH", "config", { permissions: { rules: { askFirst: [], neverAsk: [] } } });
   const alwaysAllow = async (bot: ScriptedBot) => {
     const open = await openCard(bot);
@@ -191,20 +192,21 @@ it("wakes the bot with a step the second AI stops, and shares Always allow betwe
     await answer(open, { saveRule: true });
     await bots.settled(bot);
   };
-  const askInChat = async (bot: ScriptedBot) => {
+  const askInChat = async (bot: ScriptedBot, steps: object[] = [inChat]) => {
     const key = `CHAT-${count += 1}`;
-    bots.script(bot, { key, match: [key], timeoutMs: 60_000, steps: [inChat], reply: "Done." });
+    bots.script(bot, { key, match: [key], timeoutMs: 60_000, steps, reply: "Done." });
     await bots.say(bot, `${key}: put the old supplier file in the bin.`);
     return key;
   };
 
-  const first = await schedule(inScript, [inChat]);
+  const first = await schedule(inScript, asksAndRepeats(inChat), { more: { captureFromPrompt: { block: BLOCK_ID } } });
   expect(first.routine, first.told).toBeDefined();
-  secondAi("ask");
+  secondAi("block");
   const { run } = await api("POST", `routines/${first.routine!.id}/run`);
   await alwaysAllow(first.bot);
   await soon(async () => (await api("GET", "routines")).runs.find((one: RoutineRun) => one.id === run.id).status).toEqual("completed");
   expect(wakes(first)).toEqual([expect.stringContaining("drive_trash_file")]);
+  expect(wakes(first)[0]).toContain(WHY);
   expect(calls("drive_trash_file")).toBe(1);
   const other = await bots.bot(desk(), "Nova");
   const said = await askInChat(other);
@@ -216,8 +218,8 @@ it("wakes the bot with a step the second AI stops, and shares Always allow betwe
   await forgetRules();
   secondAi("allow");
   const second = await schedule(inScript, [inChat]);
-  secondAi("ask");
-  await askInChat(other);
+  secondAi("block");
+  await askInChat(other, asksInChat);
   await alwaysAllow(other);
   expect(calls("drive_trash_file")).toBe(4);
   expect(await runNow(second)).toMatchObject(quiet);
