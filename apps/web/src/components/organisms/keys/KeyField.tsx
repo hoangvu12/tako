@@ -1,7 +1,8 @@
-import { ExternalLink, TriangleAlert } from "@/icons";
+import { TriangleAlert } from "@/icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { Button } from "@/components/atoms/Button";
+import { TextLink } from "@/components/atoms/TextButton";
 import type { KeyId } from "./key-catalog";
 import { KeyEngineMissing, useKeyEngine } from "./KeyEngineMissing";
 import { KeyInput } from "./KeyInput";
@@ -40,13 +41,8 @@ export function KeyField({ id, rejected, className }: { id: KeyId; rejected?: bo
         )}
         <KeyEngineMissing of={engine} />
         {target.noteKey && isFieldShown && <p className="m-0 text-ink-secondary">{t(target.noteKey)}</p>}
+        {isFieldShown && target.href && <TextLink look="accent" opensOutside href={target.href} target="_blank" rel="noopener noreferrer" className="self-start">{t("keys.row.getKey")}</TextLink>}
       </KeyMessages>
-      {isFieldShown && target.href && (
-        <a href={target.href} target="_blank" rel="noopener noreferrer" className="mx-2.5 inline-flex items-center gap-1 self-start text-small font-medium text-accent-text hover:underline">
-          {t("keys.row.getKey")}
-          <ExternalLink size={11} aria-hidden="true" />
-        </a>
-      )}
       {!isFieldShown && target.test && <CheckAgain editing={editing} className="ms-1 self-start" />}
     </div>
   );

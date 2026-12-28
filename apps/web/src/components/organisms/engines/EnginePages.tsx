@@ -9,6 +9,7 @@ import { HiddenEngines, NONE } from "./HiddenEngines";
 import { enginePageOf } from "./engine-pages";
 import { TextButton } from "@/components/atoms/TextButton";
 import { NavRow } from "@/components/molecules/Row";
+import { Problem } from "@/components/molecules/Problem";
 import { Card } from "@/components/molecules/RowGroup";
 import { useSubPage } from "@/components/molecules/sub-page";
 import { InstanceProviderMark } from "@/components/atoms/icons/ProviderIcons";
@@ -61,7 +62,7 @@ function RefreshModels({ engines }: { engines: InstanceInfo[] }) {
           {refresh.added === 0 ? t("models.refresh.upToDate") : refresh.added === 1 ? t("models.refresh.newOne") : t("models.refresh.newMany", { count: refresh.added })}
         </span>
       )}
-      {refresh?.state === "failed" && <span role="alert" className="truncate text-small text-danger" title={refresh.reason}>{refresh.reason}</span>}
+      {refresh?.state === "failed" && <div className="min-w-0" title={refresh.reason}><Problem at="inline" className="truncate">{refresh.reason}</Problem></div>}
       <TextButton data-panel-action="refresh-models" busy={running} busyLabel={t("models.refresh.running")} disabled={!engines.length} onClick={() => void run()} className="-my-1 -me-1.5 max-w-none">
         <span className="flex items-center gap-1.5"><RefreshCw size={13} aria-hidden="true" />{t("models.refresh")}</span>
       </TextButton>

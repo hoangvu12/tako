@@ -4,6 +4,7 @@ import { useStore, type InstanceInfo } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { Button } from "@/components/atoms/Button";
+import { Problem } from "@/components/molecules/Problem";
 
 export function engineReady(instance: InstanceInfo): boolean {
   if (instance.driverKind === "clineAgent") {
@@ -33,7 +34,7 @@ export function RefreshEngines({ onChecked }: { onChecked?: () => void } = {}) {
     }}>
       {t("engines.library.refresh")}
     </Button>
-    {error && <p role="alert" className="mt-1 text-small text-danger">{t("engineSetup.checkFailed", { reason: error })}</p>}
+    <Problem at="inline" className="mt-1">{error && t("engineSetup.checkFailed", { reason: error })}</Problem>
     {checked && <p role="status" className="mt-1 text-note text-ink-secondary">{t("engineSetup.checked")}</p>}
   </div>;
 }

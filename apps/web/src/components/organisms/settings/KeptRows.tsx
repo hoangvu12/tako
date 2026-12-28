@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useKeptAnswer, useKeptChoices, useKeptValues, useKeptVersions } from "@/state/server-data/kept-values";
 import { LoadFailed } from "@/components/molecules/LoadFailed";
-import { rowCls, rowEndCls, RowMark } from "@/components/molecules/Row";
+import { HintOrError, rowCls, rowEndCls, RowMark } from "@/components/molecules/Row";
 import { Rows } from "@/components/molecules/RowGroup";
 import { Button } from "@/components/atoms/Button";
 
@@ -21,11 +21,12 @@ function keptWords({ from: device, at, value, ownKey }: Kept): string {
 function KeptRow({ label, underMark, insideRow, ...kept }: Kept & { label?: string; underMark?: boolean; insideRow?: boolean }) {
   const id = useId();
   const { busy, problem, answer } = useKeptAnswer(kept.ids);
+  const words = <span className="line-clamp-2 wrap-break-word">{[label, keptWords(kept)].filter(Boolean).join(" · ")}</span>;
   return (
     <div data-kept-value="" className={cn(rowCls, "flex-wrap", insideRow && "min-h-0! px-0! pt-1! pb-0!")}>
       {underMark && <RowMark>{null}</RowMark>}
-      <span id={id} role={problem ? "alert" : undefined} className={cn("line-clamp-2 min-w-0 flex-1 text-label tracking-[0.015em] wrap-break-word max-sm:basis-36", problem ? "text-danger" : "text-ink-secondary")}>
-        {problem ?? [label, keptWords(kept)].filter(Boolean).join(" · ")}
+      <span id={id} className="min-w-0 flex-1 text-label tracking-[0.015em] text-ink-secondary max-sm:basis-36">
+        {problem ? <HintOrError hint={words} error={problem} /> : words}
       </span>
       <div className={rowEndCls}>
         <Button size="row" disabled={busy} aria-describedby={id} onClick={() => void answer(true)}>{t("kept.use")}</Button>

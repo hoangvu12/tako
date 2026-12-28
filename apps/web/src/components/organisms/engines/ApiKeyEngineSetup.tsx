@@ -4,6 +4,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { SetupFrame, SetupHead } from "./EngineSetupFrame";
 import { Button } from "@/components/atoms/Button";
+import { Problem } from "@/components/molecules/Problem";
 import { keyEntry, keyForInstance, type KeyId } from "@/components/organisms/keys/key-catalog";
 import { openKeySettings } from "@/components/organisms/keys/key-focus";
 import { ConnectionKey } from "@/components/organisms/keys/ConnectionKey";
@@ -39,7 +40,7 @@ export function ApiKeyEngineSetup({ instance, className, rows, configured = fals
     <SetupFrame data-engine-setup-api-key={configured ? "configured" : ""} rows={rows} className={className}>
       <SetupHead rows={rows} icon={KeyRound} title={t(copy.title, { name: instance.displayName })} description={copy.description && t(copy.description)} />
       {!inline && isApiKeyEngine(instance) && needsSignIn(instance) && (
-        <p role="alert" className="mt-2 text-small leading-relaxed text-danger">{t("engineSetup.apiKey.rejected")}</p>
+        <Problem at="inline" className="mt-2">{t("engineSetup.apiKey.rejected")}</Problem>
       )}
       {inline === "openaiCompat" && <div className={cn("mt-3", rows && "-ms-2.5")}><OpenAiCompatUrl /></div>}
       {inline && <KeyField id={inline} rejected={isApiKeyEngine(instance) && needsSignIn(instance)} className={cn("mt-2 px-0 pb-0", rows && "-ms-2.5")} />}

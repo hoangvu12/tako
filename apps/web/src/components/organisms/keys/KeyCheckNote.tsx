@@ -1,10 +1,8 @@
-import { Check, CircleAlert, ExternalLink, TriangleAlert } from "@/icons";
+import { Check, CircleAlert, TriangleAlert } from "@/icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { KeyCheckView } from "./key-check-view";
-import { TextButton } from "@/components/atoms/TextButton";
-
-const LINK = "inline-flex items-center gap-1 px-1.5 py-px text-small text-ink-secondary not-forced-colors:outline-none hover:text-ink hover:underline";
+import { TextButton, TextLink } from "@/components/atoms/TextButton";
 
 export function KeyCheckNote({ view, keyHref, creditHref, onSaveAnyway, onUseModel, saveAnywayLabel, busy = false }: {
   view: KeyCheckView;
@@ -17,7 +15,7 @@ export function KeyCheckNote({ view, keyHref, creditHref, onSaveAnyway, onUseMod
 }) {
   const Icon = view.tone === "ok" ? Check : view.tone === "warn" ? TriangleAlert : CircleAlert;
   const link = (href: string, label: string) => (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={LINK}>{label}<ExternalLink size={11} aria-hidden="true" /></a>
+    <TextLink look="accent" opensOutside href={href} target="_blank" rel="noopener noreferrer" className="mx-1.5">{label}</TextLink>
   );
   const actions = [
     view.outcome === "wrong_key" && keyHref && link(keyHref, t("keys.check.getKey")),

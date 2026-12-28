@@ -38,7 +38,7 @@ export function AmbientRows() {
   const builtInScreen = state.displays.some((display) => display.internal);
   return (
     <>
-      {island && <ItemRow icon="laptop" title={t("settings.ambient.island.title")} hint={t("settings.ambient.island.subtitle")} message={problem && <span role="alert" className="text-danger">{problem}</span>}>
+      {island && <ItemRow icon="laptop" title={t("settings.ambient.island.title")} hint={t("settings.ambient.island.subtitle")} error={problem}>
         <Switch checked={state.island} aria-label={t("settings.ambient.island.title")} onCheckedChange={(on) => change({ island: on })} />
       </ItemRow>}
       {island && state.island && (
@@ -55,7 +55,7 @@ export function AmbientRows() {
           <IslandPreviews size={state.size} />
         </>
       )}
-      <ItemRow icon="sparkle" title={t("settings.ambient.dock.title")} hint={t("settings.ambient.dock.subtitle")} message={!island && problem && <span role="alert" className="text-danger">{problem}</span>}>
+      <ItemRow icon="sparkle" title={t("settings.ambient.dock.title")} hint={t("settings.ambient.dock.subtitle")} error={!island && problem}>
         <Switch checked={state.dock} aria-label={t("settings.ambient.dock.title")} onCheckedChange={(on) => change({ dock: on })} />
       </ItemRow>
       {(state.island || state.dock) && state.displays.length > 1 && (

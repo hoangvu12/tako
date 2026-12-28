@@ -10,7 +10,7 @@ import { PasswordField } from "@/components/atoms/PasswordField";
 import { Button } from "@/components/atoms/Button";
 import { KeptVersions } from "@/components/organisms/settings/KeptRows";
 import { KeyCheckNote } from "./KeyCheckNote";
-import { KeyProblem } from "./KeyMessages";
+import { Problem } from "@/components/molecules/Problem";
 import { KeyStatusChip, MaskedKey } from "./parts";
 import { keyCheckView, type KeyCheckAnswer, type KeyCheckView } from "./key-check-view";
 import { changeConnectionKey, cleanKey, looksLikeKey } from "./key-save";
@@ -109,7 +109,7 @@ export function ConnectionKey({ instance, className }: { instance: InstanceInfo;
           </span>
         </div>
       )}
-      {problem && <KeyProblem className="px-2.5">{problem}</KeyProblem>}
+      <Problem>{problem}</Problem>
       {check && (
         <div className="px-2.5">
           <KeyCheckNote view={check} keyHref={providerOfInstance(instance)?.keyUrl} busy={busy} onSaveAnyway={() => void save(draft, { saveKeyAnyway: true })} />

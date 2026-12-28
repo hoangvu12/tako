@@ -1,10 +1,11 @@
 import { useId, useState, type ReactNode } from "react";
 import { WindowPresence } from "@/components/molecules/Window";
-import { CircleAlert, ExternalLink } from "@/icons";
+import { CircleAlert } from "@/icons";
 import { useStore } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { Spinner } from "@/components/atoms/Spinner";
 import { Button } from "@/components/atoms/Button";
+import { TextLink } from "@/components/atoms/TextButton";
 import { KeptVersions } from "@/components/organisms/settings/KeptRows";
 import { FormDialog } from "@/components/molecules/FormDialog";
 import { FIELD_LABEL } from "@/components/atoms/field-look";
@@ -43,7 +44,7 @@ function KeyWindow({ editing, onClose, children }: { editing: KeyEditing; onClos
     >
       <div data-key-dialog={row.id} className="flex flex-col gap-3">
         {saved.configured && (
-          <div className="flex min-w-0 items-center gap-2 px-2.5 text-label text-ink-secondary">
+          <div className="flex min-w-0 items-center gap-2 px-2.5 text-label text-ink-secondary drawer:px-4">
             <span className="shrink-0">{t("keys.row.current")}</span>
             <span className="min-w-0 truncate font-mono text-small" aria-hidden="true">{maskOf(saved)}</span>
             {target.test && <CheckAgain editing={editing} className="-my-1 -me-1.5 ms-auto" />}
@@ -53,12 +54,10 @@ function KeyWindow({ editing, onClose, children }: { editing: KeyEditing; onClos
           <label htmlFor={fieldId} className={FIELD_LABEL}>{replacing ? t("keys.row.newKey") : label}</label>
           <KeyInput editing={editing} inWindowAs={fieldId} />
         </div>
-        <KeyMessages editing={editing} className="px-2.5">
+        <KeyMessages editing={editing} className="px-2.5 drawer:px-4">
           {other && <p className="m-0 text-ink-secondary">{t("keys.row.looksLike", { label: t(other.labelKey) })}</p>}
           {target.href && (
-            <a href={target.href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 self-start rounded-sm text-ink-secondary transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus">
-              {t("keys.row.getKey")}<ExternalLink size={11} aria-hidden="true" />
-            </a>
+            <TextLink look="accent" opensOutside href={target.href} target="_blank" rel="noopener noreferrer" className="self-start">{t("keys.row.getKey")}</TextLink>
           )}
         </KeyMessages>
         {children}

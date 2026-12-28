@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { cn } from "@/lib/cn";
 import { WindowPresence } from "@/components/molecules/Window";
 
 import {
@@ -16,10 +15,8 @@ import { useOtherServerName } from "@/lib/other-server";
 import { copyText } from "@/lib/copy-text";
 import { Dialog } from "@/components/molecules/Dialog";
 import { Button } from "@/components/atoms/Button";
-import { Pressable } from "@/components/atoms/Pressable";
-import { ItemRow, rowCls } from "@/components/molecules/Row";
+import { ItemRow, NavRow } from "@/components/molecules/Row";
 import "@/styles/settings.css";
-import { ChevronRight } from "@/icons";
 import { Card, SettingsLook } from "@/components/molecules/RowGroup";
 
 export function aboutVersionLines({ app, bundle, platform, server }: {
@@ -54,26 +51,11 @@ function AboutSheet({ onClose }: { onClose: () => void }) {
           {connected && <ItemRow title={connected}>{null}</ItemRow>}
         </Card>
         <Card>
-          <AboutLink href={RELEASES_URL} label={t("about.releases")} />
-          <AboutLink href={LICENSE_URL} label={t("about.licenseLink")} />
-          <a href={THIRD_PARTY_NOTICES_URL} target="_blank" rel="license noopener noreferrer" className={aboutRowCls}>
-            <span>{t("about.notices")}</span>
-            <ChevronRight size={12} aria-hidden="true" className="text-ink-secondary" />
-          </a>
+          <NavRow external title={t("about.releases")} onClick={() => void openExternalLink(RELEASES_URL)} />
+          <NavRow external title={t("about.licenseLink")} onClick={() => void openExternalLink(LICENSE_URL)} />
+          <NavRow external title={t("about.notices")} onClick={() => window.open(THIRD_PARTY_NOTICES_URL, "_blank", "noopener,noreferrer")} />
         </Card>
       </SettingsLook>
     </Dialog>
-  );
-}
-
-const aboutRowCls = cn(rowCls, "justify-between text-label text-ink");
-
-function AboutLink({ href, label }: { href: string; label: string }) {
-  return (
-    <Pressable look="row"
-      onClick={() => void openExternalLink(href)} className={aboutRowCls}>
-      <span>{label}</span>
-      <ChevronRight size={12} aria-hidden="true" className="text-ink-secondary" />
-    </Pressable>
   );
 }

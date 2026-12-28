@@ -15,7 +15,7 @@ import { AddLoginDialog, ExactHostChoice } from "./AddLoginDialog";
 import { LoginBotPicker, LoginForm } from "./LoginForm";
 import { SavedSecretDialog } from "./SavedSecretsSettings";
 import type { SavedSecretSummary } from "../../../../../../packages/shared/saved-secrets";
-import { NoteRow, OpenRow } from "@/components/molecules/Row";
+import { HintOrError, NoteRow, OpenRow } from "@/components/molecules/Row";
 import { Card, groupNoteCls, Rows } from "@/components/molecules/RowGroup";
 import { SwitchRow } from "@/components/molecules/ControlRows";
 import { Dialog } from "@/components/molecules/Dialog";
@@ -85,7 +85,7 @@ const checkTag = (marked: number | undefined) => marked === undefined ? null : <
 
 function RemovalFailureOr({ removals, id, children }: { removals: Removals; id: string; children: ReactNode }) {
   const failed = removals.failed(id);
-  return failed ? <span role="alert" className="text-danger">{failed}</span> : children;
+  return failed ? <HintOrError hint={children} error={failed} /> : children;
 }
 
 function KeyTile() {

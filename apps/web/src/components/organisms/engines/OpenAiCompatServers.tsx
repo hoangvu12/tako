@@ -17,6 +17,7 @@ import { useServerKeyCheck } from "@/components/organisms/keys/key-save";
 import { askConfirm } from "@/components/molecules/ConfirmDialog";
 import { fieldRowCls, ItemRow, rowCls, rowHintCls } from "@/components/molecules/Row";
 import { Dropdown } from "@/components/molecules/Dropdown";
+import { Problem } from "@/components/molecules/Problem";
 import { FIELD_LABEL } from "@/components/atoms/field-look";
 import { friendlyError } from "@/lib/plain-error";
 
@@ -73,7 +74,7 @@ export function BuiltInReplyWait() {
     <div className="flex flex-col gap-1">
       <ReplyWaitSelect server={server} disabled={busy !== null} onPick={(minutes) => run("other", () => setReplyWait(server.instanceId, minutes))} />
       <p className="m-0 px-2.5 text-small text-ink-secondary">{t("apiInstances.replyWaitHint")}</p>
-      {error && <div role="alert" className="px-2.5 text-small text-danger">{error}</div>}
+      <Problem>{error}</Problem>
     </div>
   );
 }
@@ -170,7 +171,7 @@ export function OtherOpenAiCompatServers() {
           disabled={busy !== null || !ready} className="self-start">
           {t("apiInstances.add")}
         </Button>
-        {error && <div role="alert" className="px-2.5 text-small text-danger">{error}</div>}
+        <Problem>{error}</Problem>
       </div>
     </div>
   );
@@ -231,7 +232,7 @@ export function LmStudioServer() {
         </Button>
         {present && <p className="m-0 px-2.5 text-small text-ink-secondary">{t("lmStudio.added")}</p>}
       </div>
-      {error && <div role="alert" className="mt-1 px-2.5 text-small text-danger">{error}</div>}
+      <Problem className="mt-1">{error}</Problem>
     </div>
   );
 }

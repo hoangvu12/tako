@@ -7,7 +7,7 @@ import { friendlyError } from "@/lib/plain-error";
 import { useProviderActions, type ProviderFields, type ProviderInfo } from "@/state/server-data/model-companies";
 import { placeLine } from "./place-line";
 import { TextField } from "@/components/atoms/TextField";
-import { TextButton } from "@/components/atoms/TextButton";
+import { TextButton, TextLink } from "@/components/atoms/TextButton";
 import { PasswordField } from "@/components/atoms/PasswordField";
 import { Button } from "@/components/atoms/Button";
 import { keyCheckView, type KeyCheckView } from "@/components/organisms/keys/key-check-view";
@@ -180,11 +180,9 @@ export function ConnectProviderDialog({ provider, place, model, onClose }: {
             placeholder={provider.keyPlaceholder ?? "…"} spellCheck={false} autoComplete="off" />
         </div>
       )}
-      <div className="flex min-h-5 flex-wrap items-center gap-x-3 gap-y-1.5 text-small">
+      <div className="flex min-h-5 flex-wrap items-center gap-x-3 gap-y-1.5 px-2.5 text-small drawer:px-4">
         {provider.keyUrl && needsKey && (
-          <a href={provider.keyUrl} target="_blank" rel="noreferrer" className="whitespace-nowrap text-ink-secondary underline-offset-2 hover:text-ink hover:underline">
-            {t("models.connect.getKey")}
-          </a>
+          <TextLink look="accent" opensOutside href={provider.keyUrl} target="_blank" rel="noopener noreferrer">{t("models.connect.getKey")}</TextLink>
         )}
         <TextButton size="small" busy={check === "checking"} busyLabel={t("models.connect.checking")} data-connect-check disabled={!ready} onClick={() => void verify()} className="-ms-1.5">
           {t("models.connect.check")}

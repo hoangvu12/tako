@@ -40,7 +40,10 @@ describe("about", () => {
     expect(text).toContain("Source-available. Free for personal use.");
     expect(text).not.toMatch(/open.?source|apache|github/i);
     expect(names("button, a")).toEqual(expect.arrayContaining(["Releases", "License", "Third-party notices"]));
-    expect(dialog()!.querySelector("a")?.getAttribute("href")).toBe("/third-party-notices.txt");
+    const opened: unknown[] = [];
+    vi.stubGlobal("open", (url: string) => { opened.push(url); return null; });
+    act(() => [...dialog()!.querySelectorAll("button")].find((row) => row.textContent === "Third-party notices")!.click());
+    expect(opened).toEqual(["/third-party-notices.txt"]);
   });
 
   it("draws nothing while closed", async () => {

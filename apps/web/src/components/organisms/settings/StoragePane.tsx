@@ -21,7 +21,7 @@ import { ConfirmDialog } from "@/components/molecules/ConfirmDialog";
 import { DevicesHeard } from "@/components/organisms/computers/DevicesHeard";
 import { HeldPlaces, RoomBelow } from "@/components/molecules/HeldPlaces";
 import { Card as RowsCard, Rows, RowSection } from "@/components/molecules/RowGroup";
-import { NoteRow, rowCls, rowHintCls, RowText, rowTitleCls } from "@/components/molecules/Row";
+import { HintOrError, NoteRow, rowCls, rowHintCls, RowText, rowTitleCls } from "@/components/molecules/Row";
 import { MissingDevicesRow } from "@/components/molecules/MissingDevicesLine";
 import { OffWhen } from "@/components/organisms/app-frame/OfflineDevice";
 import { useRelativeNow } from "@/components/organisms/sidebar/SidebarThreadRow";
@@ -106,11 +106,11 @@ function WhatGoes({ target }: { target: Target }) {
 
 function ChatRow({ chat, justMeasured, cleaning, error, onClean }: { chat: BotFilesChat; justMeasured: boolean; cleaning: boolean; error: string | undefined; onClean: () => void }) {
   const when = localizedRelativeTime(chat.lastUsedAt, activeLocale(), useRelativeNow());
-  const title = chat.title ?? t("storage.chat.deleted");
+  const title = chat.title ?? t("storage.chat.deleted"), lastTouched = chat.title ? t("storage.chat.lastUsed", { when }) : t("storage.chat.lastChanged", { when });
   return (
     <li data-storage-chat={chat.chatId}>
-      <div className={nestedRowCls}>
-        <RowText title={title} hint={chat.title ? t("storage.chat.lastUsed", { when }) : t("storage.chat.lastChanged", { when })} />
+      <div className={cn(nestedRowCls, error && "max-sm:flex-wrap max-sm:justify-end max-sm:[&>:first-child]:basis-full")}>
+        <RowText title={title} hint={error ? <HintOrError hint={lastTouched} error={error} /> : lastTouched} />
         <span className={trailingCls}>
           <Size bytes={chat.contents?.bytes} />
           <span className={actionSlotCls}>
@@ -121,7 +121,6 @@ function ChatRow({ chat, justMeasured, cleaning, error, onClean }: { chat: BotFi
           </span>
         </span>
       </div>
-      {error && <p role="alert" className="m-0 pb-1.5 pe-[var(--row-x,8px)] ps-[calc(var(--row-x,8px)+24px+var(--row-gap,8px))] text-small text-danger">{error}</p>}
     </li>
   );
 }

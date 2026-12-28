@@ -8,8 +8,8 @@ import type { LocaleKey } from "@/locales";
 import { ADVANCED_FEATURES, advancedModePatch, type AdvancedFeatureKey, type AdvancedGroup } from "../../../../../../packages/shared/advanced-features";
 import { Button } from "@/components/atoms/Button";
 import { Switch } from "@/components/atoms/Switch";
-import { ItemRow } from "@/components/molecules/Row";
-import { FoldSection } from "@/components/molecules/Fold";
+import { ItemRow, RowMark } from "@/components/molecules/Row";
+import { FoldRow, FoldSection } from "@/components/molecules/Fold";
 import { Card, RowSection, Rows } from "@/components/molecules/RowGroup";
 import type { IconName } from "@/components/atoms/icons/Icon";
 
@@ -69,24 +69,30 @@ export function useAdvancedSwitches() {
 function FrameSettings() {
   const enabled = useMeterEnabled();
   const frames = useSlowFrames();
-  return <ItemRow icon="gauge" title={t("settings.frameMeter")} hint={t("settings.frameMeter.hint")} message={enabled && frames.length > 0 && (
-    <details className="text-label text-ink sm:ps-10">
-      <summary className="cursor-pointer py-2">{t("settings.frameMeter.slow")} ({frames.length})</summary>
-      <Button size="row" className="mb-1" data-clear-frames="" onClick={clearFrames}>{t("settings.frameMeter.clear")}</Button>
-      <ol className="m-0 max-h-48 list-none overflow-y-auto p-0 tabular-nums">
-        {frames.map((frame, i) => <li key={`${frame.at}-${i}`} className="flex flex-wrap items-baseline gap-x-3 py-1.5">
-          <time className="text-ink-secondary">{new Date(frame.at).toLocaleTimeString()}</time>
-          <span className="font-medium">{frame.ms} ms</span>
-          <span>{t(screenLabels[frame.screen])}</span>
-          <span>{frame.trigger}</span>
-          <span className="basis-full text-ink-secondary">{t("settings.frameMeter.split", { script: frame.script, layout: frame.layout })}</span>
-          {frame.source && <span className="break-all text-ink-secondary">{frame.source}</span>}
-        </li>)}
-      </ol>
-    </details>
-  )}>
-    <Switch checked={enabled} aria-label={t("settings.frameMeter")} data-frame-switch="" onCheckedChange={toggleMeter} />
-  </ItemRow>;
+  return (
+    <>
+      <ItemRow icon="gauge" title={t("settings.frameMeter")} hint={t("settings.frameMeter.hint")}>
+        <Switch checked={enabled} aria-label={t("settings.frameMeter")} data-frame-switch="" onCheckedChange={toggleMeter} />
+      </ItemRow>
+      {enabled && frames.length > 0 && (
+        <FoldRow title={t("settings.frameMeter.slow")} value={String(frames.length)} leading={<RowMark>{null}</RowMark>}>
+          <div className="flex flex-col items-start gap-1 pe-(--row-x) pb-(--row-y) ps-[calc(var(--row-x)+24px+var(--row-gap))] text-label text-ink">
+            <Button size="row" data-clear-frames="" onClick={clearFrames}>{t("settings.frameMeter.clear")}</Button>
+            <ol className="m-0 max-h-48 w-full list-none overflow-y-auto p-0 tabular-nums">
+              {frames.map((frame, i) => <li key={`${frame.at}-${i}`} className="flex flex-wrap items-baseline gap-x-3 py-1.5">
+                <time className="text-ink-secondary">{new Date(frame.at).toLocaleTimeString()}</time>
+                <span className="font-medium">{frame.ms} ms</span>
+                <span>{t(screenLabels[frame.screen])}</span>
+                <span>{frame.trigger}</span>
+                <span className="basis-full text-ink-secondary">{t("settings.frameMeter.split", { script: frame.script, layout: frame.layout })}</span>
+                {frame.source && <span className="break-all text-ink-secondary">{frame.source}</span>}
+              </li>)}
+            </ol>
+          </div>
+        </FoldRow>
+      )}
+    </>
+  );
 }
 
 export function AdvancedSwitches() {
@@ -95,7 +101,7 @@ export function AdvancedSwitches() {
   return (
     <>
       <Card data-settings-block="advanced">
-        <ItemRow icon="sliders" title={t("settings.advancedMode.title")} hint={t("settings.advancedMode.subtitle")} message={error && <span role="alert" className="text-danger">{error}</span>}>
+        <ItemRow icon="sliders" title={t("settings.advancedMode.title")} hint={t("settings.advancedMode.subtitle")} error={error}>
           <Switch checked={master} aria-label={t("settings.advancedMode.title")} data-advanced-switch="advancedMode" onCheckedChange={toggleMaster} />
         </ItemRow>
       </Card>

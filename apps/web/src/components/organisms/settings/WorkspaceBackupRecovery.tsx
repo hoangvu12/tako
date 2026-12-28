@@ -4,6 +4,7 @@ import { useOtherDevice } from "@/lib/other-device";
 import { t } from "@/lib/i18n";
 import { applyWorkspaceClientState, WORKSPACE_RESTORE_MARKER } from "@/lib/workspace-backup-client";
 import { Button } from "@/components/atoms/Button";
+import { Problem } from "@/components/molecules/Problem";
 import { friendlyError } from "@/lib/plain-error";
 import { savedHere } from "@/lib/saved";
 
@@ -25,7 +26,7 @@ export function WorkspaceBackupRestartNotice({ onRetry }: { onRetry?: () => void
     <p>{t(relaunch ? "backup.restartDesktop" : "backup.restart")}</p>
     {relaunch && <Button look="primary" className="self-start" busy={restarting} busyLabel={t("settings.updates.restartingShort")} onClick={() => void restart()}>{t("backup.restartAction")}</Button>}
     {!relaunch && onRetry && <Button className="self-start" onClick={onRetry}>{t("connectors.action.retry")}</Button>}
-    {error && <p role="alert" className="text-label text-danger">{t("backup.restartFailed")}</p>}
+    <Problem at="inline">{error && t("backup.restartFailed")}</Problem>
   </div>;
 }
 
@@ -69,7 +70,7 @@ export function WorkspaceBackupRecovery({ children }: { children: ReactNode }) {
   };
   return <main className="flex h-dvh flex-col items-center justify-center gap-4 bg-app p-6 text-ink">
     {restartRequired ? <WorkspaceBackupRestartNotice onRetry={() => { setRestartRequired(false); setAttempt((value) => value + 1); }} /> : <p className="max-w-lg text-body">{t("backup.recovering")}</p>}
-    {error && <p role="alert" className="max-w-lg break-words text-label text-danger">{error}</p>}
+    <Problem at="inline" className="max-w-lg wrap-break-word">{error}</Problem>
     {error && <Button look="primary" onClick={() => { setRestartRequired(false); setAttempt((value) => value + 1); }}>{t("connectors.action.retry")}</Button>}
     {error && <>
       <p className="max-w-lg text-label text-ink-secondary">{t("backup.skipDraftsHint")}</p>

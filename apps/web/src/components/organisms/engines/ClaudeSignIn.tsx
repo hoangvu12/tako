@@ -7,6 +7,7 @@ import { type DeviceSignInStatus } from "./DeviceSignIn";
 import { friendlyError } from "@/lib/plain-error";
 import { TextField } from "@/components/atoms/TextField";
 import { Button, ButtonLink } from "@/components/atoms/Button";
+import { Problem } from "@/components/molecules/Problem";
 
 const SIGN_IN_HOSTS = ["claude.com", "claude.ai", "console.anthropic.com", "platform.claude.com"];
 
@@ -122,12 +123,12 @@ export function ClaudeSignIn({ instanceId, autoStart = false, onDone }: {
   }
 
   if (auth?.phase === "waiting" && !link) {
-    return <p role="alert" data-claude-sign-in className="mt-3 text-small text-danger">{t("engineSetup.claude.invalidChallenge")}</p>;
+    return <Problem at="inline" className="mt-3">{t("engineSetup.claude.invalidChallenge")}</Problem>;
   }
 
   if (auth?.phase === "waiting" && link) {
     return (
-      <form data-claude-sign-in className="mt-3 space-y-3 rounded-xl bg-app p-3" onSubmit={(event) => { event.preventDefault(); void finish(); }}>
+      <form data-claude-sign-in className="mt-3 flex flex-col gap-3 rounded-xl bg-app p-3" onSubmit={(event) => { event.preventDefault(); void finish(); }}>
         <div className="space-y-1.5">
           <p className="text-small font-medium text-ink">{t(opened ? "accounts.claude.step1" : "accounts.claude.step1NotOpened")}</p>
           <ButtonLink size="row" opensOutside href={link} target="_blank" rel="noopener noreferrer" data-claude-open="" onClick={(event) => {
@@ -155,7 +156,7 @@ export function ClaudeSignIn({ instanceId, autoStart = false, onDone }: {
             </Button>
           </div>
         </div>
-        {error && <p role="alert" className="text-small text-danger">{error}</p>}
+        <Problem at="inline">{error}</Problem>
         <div className="flex items-center justify-between gap-3">
           <p className="text-note leading-relaxed text-ink-secondary">{t("accounts.claude.security")}</p>
           <Button look="quiet" busy={busy === "cancel"} disabled={busy !== null} onClick={() => void cancel()}>
@@ -182,7 +183,7 @@ export function ClaudeSignIn({ instanceId, autoStart = false, onDone }: {
           <Button look="quiet" onClick={() => onDone(false)}>{t("common.cancel")}</Button>
         )}
       </div>
-      {error && <p role="alert" className="text-small text-danger">{error}</p>}
+      <Problem at="inline">{error}</Problem>
     </div>
   );
 }

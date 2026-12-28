@@ -25,7 +25,7 @@ export function TalkShortcutRow() {
   return (
     <>
       <ItemRow icon="mic" title={t("settings.talk.title")} hint={t("settings.s2.talk.subtitle", { key: label })}
-        message={problem && <span role="alert" className="text-danger">{problem}</span>}>
+        error={problem}>
         <Switch checked={state.enabled} disabled={busy} aria-label={t("settings.talk.aria")} onCheckedChange={(enabled) => change({ enabled })} />
       </ItemRow>
       <ItemRow icon="keyboard" title={t("settings.s2.talk.key")}>

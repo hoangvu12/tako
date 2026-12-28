@@ -22,7 +22,7 @@ import { EngineUpdateNotice, EngineWarningNotice } from "./ServerEngineInstall";
 import { Menu, menuGroups, MenuTrigger } from "@/components/molecules/Menu";
 import { Card as RowsCard } from "@/components/molecules/RowGroup";
 import { FormDialog, FormField } from "@/components/molecules/FormDialog";
-import { NavRow, rowCls, rowHintLineCls, RowMark, rowTitleCls } from "@/components/molecules/Row";
+import { HintOrError, NavRow, rowCls, rowHintLineCls, RowMark, rowTitleCls } from "@/components/molecules/Row";
 import { friendlyError } from "@/lib/plain-error";
 
 export type AccountGroup = "claude" | "chatgpt";
@@ -61,17 +61,12 @@ export function accountInUse(
   return defaultModel?.instanceId === instance.instanceId ? t("accounts.newBotModel") : null;
 }
 
-function AccountMenu({ group, instance, onRename }: { group: AccountGroup; instance: InstanceInfo; onRename: () => void }) {
+function useLeavingAccount(instance: InstanceInfo) {
   const api = useDeviceApi();
-  const { state, dispatch } = useStore();
-  const [confirm, setConfirm] = useState<"signOut" | "remove" | null>(null);
+  const { dispatch } = useStore();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { signOut: canSignOut, remove: canRemove } = accountActions(group, instance);
-  const inUse = accountInUse(instance, state.bots, state.config?.defaultModelSelection);
-
-  const run = async (action: "signOut" | "remove") => {
-    setConfirm(null);
+  const leave = async (action: "signOut" | "remove") => {
     setBusy(true);
     setError(null);
     try {
@@ -83,6 +78,18 @@ function AccountMenu({ group, instance, onRename }: { group: AccountGroup; insta
     }
     setBusy(false);
   };
+  return { busy, error, leave };
+}
+
+function AccountMenu({ group, instance, leaving: { busy, leave }, onRename }: { group: AccountGroup; instance: InstanceInfo; leaving: ReturnType<typeof useLeavingAccount>; onRename: () => void }) {
+  const { state } = useStore();
+  const [confirm, setConfirm] = useState<"signOut" | "remove" | null>(null);
+  const { signOut: canSignOut, remove: canRemove } = accountActions(group, instance);
+  const inUse = accountInUse(instance, state.bots, state.config?.defaultModelSelection);
+  const run = (action: "signOut" | "remove") => {
+    setConfirm(null);
+    void leave(action);
+  };
 
   const label = t("accounts.menu", { name: instance.displayName });
   const rows = menuGroups([[
@@ -90,7 +97,7 @@ function AccountMenu({ group, instance, onRename }: { group: AccountGroup; insta
     canSignOut ? { key: "sign-out", label: t("accounts.signOut"), onSelect: () => setConfirm("signOut") } : null,
   ]]);
   return (
-    <div className="relative flex items-center gap-1">
+    <div className="flex items-center gap-1">
       {canRemove && <Button size="row" look="quiet" disabled={busy || inUse !== null} onClick={() => setConfirm("remove")}
         title={inUse ?? undefined}>
         {t("accounts.remove")}
@@ -98,7 +105,6 @@ function AccountMenu({ group, instance, onRename }: { group: AccountGroup; insta
       <Menu label={label} rows={rows}>
         <MenuTrigger disabled={busy} render={<IconButton busy={busy} label={label} className="-me-2"><MoreHorizontal size={16} /></IconButton>} />
       </Menu>
-      {error && <p role="alert" className="absolute right-0 top-full z-30 mt-1 w-[260px] rounded-lg bg-card p-2 text-small text-danger shadow-lg">{error}</p>}
       <ConfirmDialog
         open={confirm === "signOut"}
         art={<KeyRound size={24} className="text-ink-secondary" />}
@@ -106,7 +112,7 @@ function AccountMenu({ group, instance, onRename }: { group: AccountGroup; insta
         body={t(instance.snapshot.chatgptPlan === true ? "confirm.signOutStopsWork" : "confirm.signOut")}
         confirmLabel={t("accounts.signOut")}
         onCancel={() => setConfirm(null)}
-        onConfirm={() => void run("signOut")}
+        onConfirm={() => run("signOut")}
       />
       <ConfirmDialog
         open={confirm === "remove"}
@@ -116,7 +122,7 @@ function AccountMenu({ group, instance, onRename }: { group: AccountGroup; insta
         confirmLabel={t("accounts.remove")}
         tone="neutral"
         onCancel={() => setConfirm(null)}
-        onConfirm={() => void run("remove")}
+        onConfirm={() => run("remove")}
       />
     </div>
   );
@@ -161,6 +167,7 @@ function AccountRow({ group, instance, signingIn, onSignIn, onSignInDone }: {
   onSignInDone: () => void;
 }) {
   const [renaming, setRenaming] = useState(false);
+  const leaving = useLeavingAccount(instance);
   const state = accountState(instance);
   const account = instance.snapshot.account;
   const detail = state === "signedIn"
@@ -175,14 +182,14 @@ function AccountRow({ group, instance, signingIn, onSignIn, onSignInDone }: {
         <RowMark><StatusDot tone={state === "signedIn" ? "success" : state === "signedOut" ? "warning" : "off"} /></RowMark>
         <div className="min-w-0 flex-1">
           <div data-row-title="" className={cn(rowTitleCls, "truncate")} title={instance.displayName}>{instance.displayName}</div>
-          <div data-row-hint="" className={rowHintLineCls} title={detail}>{detail}</div>
+          <div data-row-hint="" className={rowHintLineCls} title={leaving.error ? undefined : detail}>{leaving.error ? <HintOrError hint={detail} error={leaving.error} /> : detail}</div>
         </div>
         {state !== "signedIn" && state !== "unavailable" && !signingIn && (
           <Button size="row" look={state === "signedOut" ? "primary" : "secondary"} onClick={onSignIn}>
             {t("accounts.signIn")}
           </Button>
         )}
-        <AccountMenu group={group} instance={instance} onRename={() => setRenaming(true)} />
+        <AccountMenu group={group} instance={instance} leaving={leaving} onRename={() => setRenaming(true)} />
       </div>
       <WindowPresence>{renaming && <RenameForm key="rename-form" instance={instance} onDone={() => setRenaming(false)} />}</WindowPresence>
       {signingIn && (

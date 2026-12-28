@@ -9,6 +9,7 @@ import { AppCopyNotice } from "./EngineAppCopy";
 import { noteAppCopySwitch } from "@/state/engine-install";
 import { Button } from "@/components/atoms/Button";
 import { CopyRow, ItemRow, NoteRow, rowCls } from "@/components/molecules/Row";
+import { Problem } from "@/components/molecules/Problem";
 
 export function ServerEngineInstall({ instance, mode, rows }: { instance: InstanceInfo; mode: "install" | "update"; rows?: { title: string; hint: string } }) {
   const { install } = useAiAppActions();
@@ -68,7 +69,7 @@ export function ServerEngineInstall({ instance, mode, rows }: { instance: Instan
       )}
       {done && !busy && <p role="status" className="text-center text-note text-success">{t("engineSetup.installVerified")}</p>}
       {!busy && <AppCopyNotice instance={instance} />}
-      {error && <p role="alert" className="text-center text-small leading-relaxed text-danger">{error}</p>}
+      <Problem at="inline">{error}</Problem>
     </div>
   );
 }

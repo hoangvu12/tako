@@ -12,7 +12,7 @@ import { BotAvatar } from "@/components/atoms/Avatar";
 import { Button } from "@/components/atoms/Button";
 import { askConfirm } from "@/components/molecules/ConfirmDialog";
 import { Card } from "@/components/molecules/RowGroup";
-import { NoteRow, OpenRow } from "@/components/molecules/Row";
+import { HintOrError, NoteRow, OpenRow } from "@/components/molecules/Row";
 import type { ChangedBy, SkillChange } from "../../../../../../packages/shared/app-skills";
 import { fileLabel, INSTRUCTIONS_FILE } from "./parts";
 import { UntilLoaded } from "@/components/molecules/LoadFailed";
@@ -44,7 +44,7 @@ function ChangeRow({ bot, skill, change, laterChanges, saves }: { bot: Bot; skil
 
   return (
     <div className={cn("rounded-[var(--row-radius,8px)]", isOpen && "bg-ink/[0.04] max-sm:bg-menu")}>
-      <OpenRow leading={<ChangedByFace by={change.by} owner={bot} />} title={titleOf(change, skill)} hint={failed ? <span role="alert" className="text-danger">{failed}</span> : whenOf(change.at)}
+      <OpenRow leading={<ChangedByFace by={change.by} owner={bot} />} title={titleOf(change, skill)} hint={failed ? <HintOrError hint={whenOf(change.at)} error={failed} /> : whenOf(change.at)}
         expanded={isOpen} onOpen={() => setOpen(!isOpen)}>
         {change.canRollBack && <Button size="row" busy={saves.busy(change.id)} onClick={() => void rollBack()}>{t("appSkills.rollBack")}</Button>}
       </OpenRow>

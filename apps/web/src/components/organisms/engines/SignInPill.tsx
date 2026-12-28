@@ -17,6 +17,7 @@ import { Pressable } from "@/components/atoms/Pressable";
 import { Button } from "@/components/atoms/Button";
 import { StageSwap } from "@/components/molecules/ConnectMotion";
 import { CopyButton } from "@/components/molecules/CopyButton";
+import { Problem } from "@/components/molecules/Problem";
 import { ConnectFlow } from "@/components/organisms/onboarding/connect-flow";
 import { measured, type ConnectInstance, type ConnectState, type ConnectTarget, type InstallProgress } from "@/components/organisms/onboarding/connect-stages";
 
@@ -92,7 +93,7 @@ export function PasteSlot({ name, onSubmit, problem = null, guide = "" }: { name
     <form data-sign-in="paste" className="flex w-[360px] max-w-full flex-col items-center gap-2" onSubmit={(event) => { event.preventDefault(); onSubmit(code); }}>
       {guide && <p id={guideId} data-connect-guide="" className="m-0 mb-1 text-center text-body text-ink">{guide}</p>}
       <TextField size="card" className="w-[288px] max-w-full" autoFocus value={code} onValueChange={setCode} aria-label={label} aria-describedby={guide ? guideId : undefined} placeholder={label} wrong={Boolean(problem)} spellCheck={false} autoCorrect="off" autoCapitalize="off" />
-      {problem && <p role="alert" data-paste-problem="" className="m-0 max-w-[400px] text-center text-label text-danger">{problem}</p>}
+      <Problem at="inline" className="max-w-[400px] text-center">{problem}</Problem>
       <Button type="submit" disabled={!code.trim()}>{t("onboarding.meet.pasteSubmit")}</Button>
     </form>
   );
@@ -270,7 +271,7 @@ export function ConnectPanel({ flow, name, driverKind, onTrouble }: {
           : installing ? (state.installReason && state.installReason !== "other" ? installFailedText(state.installReason, name) : t("connect.installFailed", { name }))
             : state.message ?? (state.reason === "unavailable" ? t("connect.unavailable", { name }) : t("connect.failed", { name }));
       body = <>
-        <p role="alert" className="m-0 max-w-[400px] text-center text-label text-danger">{plain}</p>
+        <Problem at="inline" className="max-w-[400px] text-center">{plain}</Problem>
         <div className="flex items-center gap-1.5">
           <Button onClick={flow.retry}>{t("common.tryAgain")}</Button>
           {state.at === "waiting" && state.link && <Button look="quiet" onClick={() => void flow.openAgain()} data-connect-reopen="">{t("connect.openAgain")}</Button>}

@@ -8,6 +8,7 @@ import { installFailedText, installReasonOf } from "@/lib/install-failure";
 import { TextField } from "@/components/atoms/TextField";
 import { Button } from "@/components/atoms/Button";
 import { CopyButton } from "@/components/molecules/CopyButton";
+import { Problem } from "@/components/molecules/Problem";
 import { openExternalLink } from "@/lib/app-links";
 import { friendlyError } from "@/lib/plain-error";
 
@@ -107,7 +108,7 @@ export function ManagedEngineSetup({ instance, signInOnly, autoStart = false, on
         <p className="mt-1.5 text-center text-note text-ink-tertiary">
           {t("engineSetup.downloadNote", { mb: downloadMegabytes(managed.downloadBytes) })}
         </p>
-        {error?.from === "install" && <p className="mt-2 min-w-0 text-small text-danger [overflow-wrap:anywhere]">{error.text}</p>}
+        <Problem at="inline" className="mt-2 wrap-anywhere">{error?.from === "install" && error.text}</Problem>
       </div>
     );
   }
@@ -164,7 +165,7 @@ export function ManagedEngineSetup({ instance, signInOnly, autoStart = false, on
           </div>
         </form>
       )}
-      {error && <p className="min-w-0 text-small text-danger [overflow-wrap:anywhere]">{error.text}</p>}
+      <Problem at="inline" className="wrap-anywhere">{error?.text}</Problem>
     </div>
   );
 }

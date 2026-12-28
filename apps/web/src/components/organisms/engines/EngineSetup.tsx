@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Download, ExternalLink, LogIn } from "@/icons";
+import { Download, LogIn } from "@/icons";
 import { type InstanceInfo } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { useOtherDevice } from "@/lib/other-device";
@@ -13,6 +13,8 @@ import { RefreshEngines } from "./EngineLibrary";
 import { AppCopySetup } from "./EngineAppCopy";
 import { SetupFrame, SetupHead } from "./EngineSetupFrame";
 import { rowHintCls, rowTitleCls } from "@/components/molecules/Row";
+import { Problem } from "@/components/molecules/Problem";
+import { TextLink } from "@/components/atoms/TextButton";
 import { EngineSetupRows } from "./EngineSetupRows";
 import { ManagedEngineSetup } from "./ManagedEngineSetup";
 import { ServerEngineInstall } from "./ServerEngineInstall";
@@ -113,11 +115,7 @@ export function EngineSetup({
     <SetupFrame rows={rows} className={className}>
       <SetupHead rows={rows} icon={signInOnly ? LogIn : Download} title={title} description={description} />
 
-      {reason && (
-        <p role="alert" className="mt-2 min-w-0 text-small leading-relaxed [overflow-wrap:anywhere] text-danger">
-          {reason}
-        </p>
-      )}
+      <Problem at="inline" className="mt-2 wrap-anywhere">{reason}</Problem>
 
       {deviceSignIn || browserSignIn ? (
         <DeviceSignIn key={instance.instanceId} instanceId={instance.instanceId} browserPkce={browserSignIn} provider={provider} />
@@ -138,14 +136,9 @@ export function EngineSetup({
       )}
 
       {signInOnly && install.docsUrl && (
-        <a
-          href={install.docsUrl}
-          target="_blank"
-          rel="noreferrer"
-          className="mt-2.5 inline-flex items-center gap-1.5 text-small font-medium text-accent hover:underline"
-        >
-          {t("engineSetup.viewGuide")}<ExternalLink size={12} aria-hidden="true" />
-        </a>
+        <div className="mt-2.5 text-small">
+          <TextLink look="accent" opensOutside href={install.docsUrl} target="_blank" rel="noopener noreferrer">{t("engineSetup.viewGuide")}</TextLink>
+        </div>
       )}
     </SetupFrame>
   );

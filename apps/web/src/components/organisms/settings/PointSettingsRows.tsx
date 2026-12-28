@@ -24,7 +24,7 @@ export function PointSettingsRows() {
   return (
     <>
       <ItemRow icon="window-pointer-arrow" title={t("settings.point.title")} hint={t("settings.point.subtitle", { key })}
-        message={failed && <span role="alert" className="text-danger">{t("settings.talk.failed")}</span>}>
+        error={failed && t("settings.talk.failed")}>
         <Switch checked={state.enabled} disabled={busy} aria-label={t("settings.point.title")} onCheckedChange={(enabled) => change({ enabled })} />
       </ItemRow>
       <ItemRow icon="keyboard" title={t("settings.s2.talk.key")} hint={state.enabled && state.taken ? t("settings.point.taken") : undefined}>

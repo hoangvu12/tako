@@ -9,6 +9,7 @@ import { Spinner } from "@/components/atoms/Spinner";
 import { Button, ButtonLink } from "@/components/atoms/Button";
 import { CodexMark } from "@/components/atoms/icons/ProviderIcons";
 import { CopyIconButton } from "@/components/molecules/CopyButton";
+import { Problem } from "@/components/molecules/Problem";
 import { chatgptPlanLink, loopbackOf } from "@/components/organisms/onboarding/sign-in-links";
 import { friendlyError } from "@/lib/plain-error";
 
@@ -128,7 +129,7 @@ export function DeviceSignInProgress({ auth, browserPkce = false, provider = "co
   }
 
   if (!link || (!browserPkce && !viaBrowser && !isDeviceSignInCode(provider, auth.userCode))) {
-    return <p role="alert" className="text-small text-danger">{t(browserPkce ? "engineSetup.chatgpt.invalidChallenge" : copy.invalidChallenge)}</p>;
+    return <Problem at="inline">{t(browserPkce ? "engineSetup.chatgpt.invalidChallenge" : copy.invalidChallenge)}</Problem>;
   }
 
   return (
@@ -249,7 +250,7 @@ export function DeviceSignIn({ instanceId, browserPkce = false, provider = "code
   }, [autoStart]);
 
   return (
-    <div className="mt-3 space-y-2" data-device-sign-in={provider} data-chatgpt-plan-sign-in={browserPkce || undefined}>
+    <div className="mt-3 flex flex-col gap-2" data-device-sign-in={provider} data-chatgpt-plan-sign-in={browserPkce || undefined}>
       {auth && <DeviceSignInProgress auth={auth} browserPkce={browserPkce} provider={provider} opened={opened} onOpen={() => setOpened(true)} />}
       {auth?.phase === "waiting" ? (
         <Button busy={busy} busyLabel={t("engineSetup.device.cancelling")} onClick={() => void cancel()} className="w-full">
@@ -260,7 +261,7 @@ export function DeviceSignIn({ instanceId, browserPkce = false, provider = "code
           {auth || error ? t("engineSetup.device.tryAgain") : t(browserPkce ? "engineSetup.chatgpt.start" : copy.start)}
         </Button>
       )}
-      {error && <p role="alert" className="text-small text-danger">{error}</p>}
+      <Problem at="inline">{error}</Problem>
       {!browserPkce && provider === "codex" && <p className="text-note leading-relaxed text-ink-secondary">{t("engineSetup.device.enableHint")}</p>}
     </div>
   );

@@ -85,12 +85,12 @@ export function ConnectAppsButton({ circle, faces }: { circle: boolean; faces: A
       onFocus={preloadConnectApps}
       onClick={() => openConnectApps()}
       className={circle ? SIMPLE_TOP_BUTTON
-        : cn("flex h-9 max-w-[calc(100%-46px)] shrink-0 grow items-center justify-center rounded-full border border-ink/[0.08] bg-composer ps-3.5 text-label font-medium leading-5 tracking-[0.01em] text-ink", faces.length ? "pe-3" : "pe-4", GROK_HOVER_TINT)}
+        : cn("flex h-9 w-min max-w-[calc(100%-46px)] shrink-0 grow flex-wrap content-start items-center justify-center overflow-hidden rounded-full border border-ink/[0.08] bg-composer ps-3.5 text-label font-medium leading-5 tracking-[0.01em] text-ink before:h-full", faces.length ? "pe-3" : "pe-4", GROK_HOVER_TINT)}
     >
       {circle ? <span aria-hidden="true" className="flex size-5 items-center justify-center"><Icon name="grid-plus" size={16} /></span> : <>
-        <span className="min-w-0 truncate">{label}</span>
-        {faces.length > 0 && <span aria-hidden="true" className="flex h-[22px] w-0 max-w-15 grow flex-wrap overflow-hidden before:h-full before:w-1.5">
-          {faces.map((face, index) => <AppFaceIcon key={face.slug} face={face} className={cn(index > 0 && "-ms-[6px]")} />)}
+        <span className="max-w-full truncate">{label}</span>
+        {faces.length > 0 && <span aria-hidden="true" className="contents">
+          {faces.map((face, index) => <AppFaceIcon key={face.slug} face={face} className={index > 0 ? "-ms-1.5" : "ms-1.5"} />)}
         </span>}
       </>}
     </Pressable>

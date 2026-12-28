@@ -31,7 +31,7 @@ export function KeyInput({ editing, inWindowAs }: { editing: KeyEditing; inWindo
       }}
       showLabel={t("keys.row.show")}
       autoComplete="off"
-      className="min-w-[min(100%,10rem)] flex-1"
+      className={inWindowAs ? undefined : "min-w-[min(100%,10rem)] flex-1"}
       disabled={busy === "saving"}
       placeholder={replacing ? t("keys.row.newKey") : target.placeholderKey ? t(isTight ? "settings.voice.keyPlaceholder" : target.placeholderKey) : target.placeholder}
       aria-label={label}

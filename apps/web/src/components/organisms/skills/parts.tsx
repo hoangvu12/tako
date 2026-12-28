@@ -1,9 +1,8 @@
 import type { ReactNode } from "react";
 
-import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { BotSkill, SkillSaves } from "@/state/server-data/bot-skills";
-import { NoteRow } from "@/components/molecules/Row";
+import { HintOrError, NoteRow } from "@/components/molecules/Row";
 import { skillWarning } from "./use-skills";
 
 export const INSTRUCTIONS_FILE = "SKILL.md";
@@ -11,11 +10,11 @@ export const fileLabel = (path: string) => (path === INSTRUCTIONS_FILE ? t("appS
 
 export const Warnings = ({ of: { warnings } }: { of: BotSkill }) => warnings.map((warning) => <NoteRow key={warning} tone="warn">{skillWarning(warning)}</NoteRow>);
 
-const OneLine = ({ children, className }: { children: string; className?: string }) => <span data-tip-clipped={children} className={cn("block truncate", className)}>{children}</span>;
+const OneLine = ({ children }: { children: string }) => <span data-tip-clipped={children} className="block w-0 min-w-full truncate">{children}</span>;
 
 export function FailureOr({ of, saves, children }: { of: BotSkill; saves: SkillSaves; children: ReactNode }) {
   const failed = saves.failed(of.name);
-  return failed ? <span role="alert"><OneLine className="text-danger">{failed}</OneLine></span> : children;
+  return failed ? <HintOrError hint={children} error={failed} /> : children;
 }
 
 export function SkillHint({ of: skill }: { of: BotSkill }) {
