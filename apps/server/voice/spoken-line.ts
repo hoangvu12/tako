@@ -14,7 +14,7 @@ const OWN_LINE_CUTS_WITHIN_MS = 1_000;
 
 export type TellVoice = (text: string) => void;
 export interface ToolAnswer { id: string; name: string; text: string; wantsReply: boolean; isSilent: boolean; endsCall: boolean }
-interface CalledTool { name: string; announced: boolean; owed: readonly string[] }
+interface CalledTool { name: string; announced: boolean }
 interface VoiceTurn { readonly id: string; text: string }
 export interface PersonTurn { readonly id: string; text: string; answered: boolean }
 
@@ -36,6 +36,7 @@ export abstract class SpokenLine implements CallLine {
   private wishes: Wishes | null = null;
   protected lineSentAt = 0;
   private resultsAskedAt = 0;
+  private ignoredWhen: ReturnType<typeof setTimeout> | null = null;
   private readonly called = new Map<string, CalledTool>();
   private readonly answeredEarly = new Map<string, CalledTool>();
   protected passedOverTurn: string | undefined;
@@ -113,7 +114,7 @@ export abstract class SpokenLine implements CallLine {
     const event = calledFor(id, name, args);
     this.log(`in tool ${event.type}`);
     this.settlePerson();
-    this.called.set(id, { name, announced, owed: [...this.toTell] });
+    this.called.set(id, { name, announced });
     if (event.type === "hang-up-asked") this.answerTool(id, ENDING, { endsCall: true });
     if (event.type !== "silence") return this.on(event);
     this.passedOverTurn = this.personTurn?.id;
@@ -137,9 +138,8 @@ export abstract class SpokenLine implements CallLine {
     const wantsReply = !endsCall && !isSilent && !(isReceipt && (tool.announced || this.isQuietWhileWorking));
     if (wantsReply) this.replyIsDue();
     this.sendToolAnswer({ id, name: tool.name, text, wantsReply, isSilent, endsCall });
-    if (!isSilent || !tool.owed.some((id) => this.toTell.includes(id))) return;
-    this.replyDue = Math.max(this.replyDue, this.resultsAskedAt + RESULT_START_GRACE_MS);
-    this.atAPause(() => this.askAgainFor({ isInterrupted: false }, tool.owed));
+    if (isSilent) this.askAgainWhenIgnored();
+    else if (wantsReply && this.toTell.length) this.watchForAReply();
   }
 
   protected answerOpenCalls(): void {
@@ -163,9 +163,21 @@ export abstract class SpokenLine implements CallLine {
 
   private askToSpeak(text: string, { tell = (words) => this.tellVoice(words), results = [] }: { tell?: TellVoice; results?: readonly string[] } = {}): void {
     this.replyIsDue();
-    if (results.length) this.resultsAskedAt = Date.now();
     this.askFor(results);
     tell(text);
+    if (results.length) this.watchForAReply();
+  }
+
+  private watchForAReply(): void {
+    this.resultsAskedAt = Date.now();
+    if (this.ignoredWhen) clearTimeout(this.ignoredWhen);
+    this.ignoredWhen = setTimeout(() => this.askAgainWhenIgnored(), RESULT_START_GRACE_MS);
+    this.ignoredWhen.unref();
+  }
+
+  private askAgainWhenIgnored(): void {
+    if (this.over || !this.toTell.length || this.hasUnansweredTools || Date.now() < this.resultsAskedAt + RESULT_START_GRACE_MS) return;
+    this.atAPause(() => this.askAgainFor({ isInterrupted: false }));
   }
 
   protected withWishes(text: string): string {
@@ -185,10 +197,8 @@ export abstract class SpokenLine implements CallLine {
     return this.toTell.length > 0;
   }
 
-  protected askAgainFor(why: { isInterrupted: boolean }, asked: readonly string[] = this.toTell): void {
-    const resultIds = this.toTell.filter((id) => asked.includes(id));
-    this.toTell = this.toTell.filter((id) => !resultIds.includes(id));
-    this.leaveUntold(resultIds, why);
+  protected askAgainFor(why: { isInterrupted: boolean }): void {
+    this.leaveUntold(this.toTell.splice(0), why);
   }
 
   protected leaveUntold(resultIds: readonly string[], { isInterrupted }: { isInterrupted: boolean }): void {

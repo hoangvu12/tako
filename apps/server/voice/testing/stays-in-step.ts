@@ -213,6 +213,20 @@ export const staysInStep = (service: Through) => describe.skipIf(process.platfor
       expect(remote.askedToSay.length).toBeLessThanOrEqual(2);
     }, 60_000);
 
+    it.runIf(id !== "openai")("brings a result to the person that the voice ignored before it said something else by itself", async () => {
+      const { remote, isQuiet, transcript, hangUp: end } = await working("speaks");
+      await isQuiet();
+      remote.ignoresTheNextTimeItIsAskedToSpeak();
+      writeFileSync(workIsDone, "");
+      await remote.learns(SPOKEN_ONLY);
+      await pause(RESULT_ASKED_AGAIN_AND_PLAYED_MS);
+      await isQuiet();
+      remote.say("Are you still there?");
+      await isQuiet();
+      await end();
+      expect({ heard: timesHeard(remote, SPOKEN_ONLY), notHeard: (await transcript()).filter(({ notHeard }) => notHeard).map(({ text }) => text) }).toEqual({ heard: 1, notHeard: [] });
+    }, 60_000);
+
     it("keeps a result that nobody heard readable in the words of the call", async () => {
       const { remote, isQuiet, transcript, hangUp: end } = await working("speaks");
       await isQuiet();

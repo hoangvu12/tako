@@ -59,6 +59,7 @@ export abstract class StandInCall {
   private quietMs = 0;
   private jobsAsked = 0;
   private isQuietNext = false;
+  private ignoresNext = false;
   private looksUpNext = false;
   private saysAfterLookUp: string | undefined;
   private thinking: ReturnType<typeof setTimeout> | undefined;
@@ -189,6 +190,10 @@ export abstract class StandInCall {
     this.isQuietNext = true;
   }
 
+  ignoresTheNextTimeItIsAskedToSpeak(): void {
+    this.ignoresNext = true;
+  }
+
   protected beginsToSay(text: string): void {
     this.saidAloud.push(text);
   }
@@ -198,6 +203,10 @@ export abstract class StandInCall {
   }
 
   protected tellsNews(news = this.newsAskedFor()): void {
+    if (this.ignoresNext) {
+      this.ignoresNext = false;
+      return;
+    }
     if (!this.isQuietNext && news) {
       const text = RECEIPT_TO_SAY.test(this.lastAsked) ? ON_IT : [NEWS_TOLD, ...news].join(" "), say = () => { if (!this.closed) this.say(text, NEWS_TOLD_IN_S); };
       if (this.looksUpNext) {
