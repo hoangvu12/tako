@@ -552,7 +552,7 @@ jobs:
           node src/scripts/guide-links.mjs "$VERSION" dist/report.md $files
 
   publish:
-    needs: [prepare, static, vitest, windows, linux-server, linux-desktop, android]
+    needs: [prepare, static, vitest, mail, windows, linux-server, linux-desktop, android]
     if: github.ref == 'refs/heads/main' && inputs.publish
     runs-on: ubuntu-24.04
     timeout-minutes: 15
