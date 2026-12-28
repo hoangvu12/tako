@@ -8,7 +8,7 @@ import { OtherDeviceNotice, SwitchNotice, TroubleNotice } from "@/components/org
 import { CallShape } from "@/components/organisms/voice/call/morph";
 import { useCallClock, useShownCall, type ShownCall } from "@/components/organisms/voice/call/shown-call";
 import { serviceName } from "@/components/organisms/voice/choose/services";
-import { currentLink, type CallTarget } from "@/lib/call/link";
+import { currentLink, isOver, type CallTarget } from "@/lib/call/link";
 import { useCallAwaitingSwitch } from "@/lib/call/press";
 import { t } from "@/lib/i18n";
 import { phoneVoice } from "@/lib/voice-input/device";
@@ -66,7 +66,7 @@ function CallBackPill({ shown: { call, foldingAway }, onOpenChat }: { shown: Sho
   const { state } = useStore();
   const clock = useCallClock(call.startedAt);
   const onCall = state.bots.find((bot) => bot.id === call.botId);
-  if (!onCall) return null;
+  if (!onCall || isOver(call)) return null;
   const label = t("call.backTo", { name: onCall.name });
   return (
     <CallShape seat="pill" foldingAway={foldingAway} className="mx-auto w-fit max-w-full">

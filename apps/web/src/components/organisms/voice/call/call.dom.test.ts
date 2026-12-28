@@ -9,6 +9,7 @@ import type { Bot } from "@/state/store";
 import type { LiveCallState } from "../../../../../../../packages/shared/wire";
 
 const { CallElsewhere, CallInName, CallOnMessageBox } = await import("./places");
+const { PhoneCallOnHome } = await import("@/mobile/call/PhoneCall");
 const { BoxCallButton } = await import("@/components/organisms/composer/BoxCallButton");
 const { OnBotDevice } = await import("@/components/organisms/app-frame/OnBotDevice");
 const { useOnCall } = await import("@/lib/call");
@@ -54,16 +55,19 @@ function CallButtonOfTheMessageBox({ bot }: { bot: Bot }) {
   return createElement(BoxCallButton, { bot, fill: "#000000", ink: "#ffffff", plain: false, onCall: useOnCall() === bot.id });
 }
 
+const storeOf = (open: Bot, liveCall: LiveCallState | null = null, sideOpen = false) => ({ state: { ...initialState, bots: [ada, bea], selectedId: open.id, liveCall, rightSide: sideOpen ? reduceRightSide(emptyRightSide, { type: "showSide" }, open.id) : emptyRightSide }, dispatch, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} });
+
 function chat(open: Bot, { liveCall = null as LiveCallState | null, sideOpen = false } = {}) {
-  const value = { state: { ...initialState, bots: [ada, bea], selectedId: open.id, liveCall, rightSide: sideOpen ? reduceRightSide(emptyRightSide, { type: "showSide" }, open.id) : emptyRightSide }, dispatch, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
   const children: ReactNode = [
     createElement(CallInName, { key: "name", bot: open, children: createElement("button", { "data-chathead-pill": "" }, open.name) }),
     createElement(CallElsewhere, { key: "elsewhere", bot: open }),
     createElement(CallOnMessageBox, { key: "box", bot: open, messages: [] }),
     createElement(CallButtonOfTheMessageBox, { key: "call", bot: open }),
   ];
-  flushSync(() => root.render(createElement(BotEditorStore, { value, children: createElement(OnBotDevice, { of: open, children }) })));
+  flushSync(() => root.render(createElement(BotEditorStore, { value: storeOf(open, liveCall, sideOpen), children: createElement(OnBotDevice, { of: open, children }) })));
 }
+
+const phoneHome = () => flushSync(() => root.render(createElement(BotEditorStore, { value: storeOf(ada), children: createElement(PhoneCallOnHome, { top: "0", onOpenChat: dispatch }) })));
 
 beforeEach(() => {
   forgetAnswers();
@@ -305,6 +309,17 @@ describe("a call that cannot go on", () => {
     } finally {
       delete document.documentElement.dataset.mobileApp;
     }
+  });
+
+  it.each([["another chat", () => chat(bea)], ["the phone's home screen", phoneHome]])("offers no way back to it from %s once it is over, only while it is on hold", (_where, look) => {
+    const call = openStandInCall({ botId: "ada", threadId: "thread-ada" });
+    look();
+    flushSync(() => call.show({ callId: "c1", phase: "trouble", trouble: "network", startedAt: Date.now() }));
+    expect(named("Back to the call with Ada")).toBeDefined();
+    flushSync(() => call.show({ trouble: "service" }));
+    expect(named("Back to the call with Ada")).toBeUndefined();
+    flushSync(() => call.show({ callId: undefined, trouble: "network" }));
+    expect(named("Back to the call with Ada")).toBeUndefined();
   });
 
   it("closes by its own button and frees the line", async () => {

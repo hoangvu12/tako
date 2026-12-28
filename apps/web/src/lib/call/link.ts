@@ -90,6 +90,8 @@ export class CallFailed extends Error {
 }
 
 const COMES_BACK: ReadonlySet<CallTrouble> = new Set(["network", "bot-away", "not-ready"]);
+const isHeld = ({ trouble, callId }: Pick<CallView, "trouble" | "callId">): boolean => trouble !== undefined && COMES_BACK.has(trouble) && callId !== undefined;
+export const isOver = (call: CallView): boolean => call.phase === "trouble" && !isHeld(call);
 const START_MS = 35_000;
 const RING_FADES_FROM_ROOM_MS = 200;
 const QUIET = { person: 0, bot: 0 };
@@ -171,7 +173,7 @@ export function openCall(target: CallTarget): CallLink {
     heldAt ||= Date.now();
   };
   const trouble = (why: CallTrouble, details: TroubleDetails) => {
-    const held = COMES_BACK.has(why) && view.callId !== undefined;
+    const held = isHeld({ trouble: why, callId: view.callId });
     if (held) hold();
     else closeSound();
     playEnded();

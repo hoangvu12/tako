@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, 
 import { createPortal } from "react-dom";
 
 import { FOLLOW } from "@/hooks/use-arrival-flow";
-import { useCall, type CallView } from "@/lib/call/link";
+import { isOver, useCall, type CallView } from "@/lib/call/link";
 import { useCallAwaitingSwitch } from "@/lib/call/press";
 import { cn } from "@/lib/cn";
 import { registerDockRider, setDockRiderTiming } from "@/lib/composer-dock";
@@ -127,7 +127,7 @@ export function CallElsewhere({ bot }: { bot: Bot }) {
   const place = useCallPlace(bot, shown?.call);
   const clock = useCallClock(place === "elsewhere" ? shown?.call.startedAt : undefined);
   const onCall = shown && state.bots.find((other) => other.id === shown.call.botId);
-  if (!shown || !onCall || place !== "elsewhere") return null;
+  if (!shown || !onCall || place !== "elsewhere" || isOver(shown.call)) return null;
   const label = t("call.backTo", { name: onCall.name });
   return (
     <CallShape seat="pill" foldingAway={shown.foldingAway} className="relative flex shrink-0" shapeClassName="h-10" data-flat="">
