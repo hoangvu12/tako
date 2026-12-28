@@ -151,8 +151,15 @@ await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-cl
     expect(readFileSync(read.attachments[0].savedTo).subarray(0, 4).toString()).toBe("%PDF");
     expect((await mail.call("EMAIL_READ_MESSAGE", { uid: 999_999 })).isError).toBe(true);
     const invoice = async () => (JSON.parse((await mail.call("EMAIL_SEARCH_MESSAGES", { subject: "Rechnung März" })).text).messages as Array<{ uid: number; unread: boolean; flagged: boolean }>).find((one) => one.uid === withPdf.uid);
-    expect((await mail.call("EMAIL_MARK_MESSAGES", { uids: [withPdf.uid], read: true, flagged: true })).isError).toBe(false);
-    expect(await invoice(), "marked without asking the person").toMatchObject({ unread: false, flagged: true });
+    const marking = mail.call("EMAIL_MARK_MESSAGES", { uids: [withPdf.uid], read: true, flagged: true });
+    const markCard = async () => (await api("GET", `/api/threads/${task.threadId}/messages`)).body.messages.find((message: { card?: { title?: string } }) => message.card?.title === "Mark emails")?.card;
+    await expect.poll(markCard, { timeout: 20_000, interval: 200 }).toBeDefined();
+    expect(await invoice(), "nothing is marked before the person says yes").toMatchObject({ unread: true, flagged: false });
+    const { requestId, revision } = await markCard();
+    expect((await api("POST", `/api/threads/${task.threadId}/respond`, { requestId, behavior: "allow", revision })).status).toBeLessThan(300);
+    const marked = await marking;
+    expect(marked.isError, marked.text).toBe(false);
+    expect(await invoice(), "marked after the yes").toMatchObject({ unread: false, flagged: true });
     const asked = await mail.call("EMAIL_SEND_MESSAGE", { to: [ADDRESS], subject: "From the bot ✓", text: "Grüße", reply_to_uid: withPdf.uid });
     expect(asked.isError, asked.text).toBe(false);
     const emailCard = async () => (await api("GET", `/api/threads/${task.threadId}/messages`)).body.messages.find((message: { card?: { email?: unknown } }) => message.card?.email).card;
