@@ -114,6 +114,7 @@ it("the phone's search shows what it found at once when it is opened again, and 
   await type("fer");
   await says(FERN);
   await show(phone(false));
+  await wait(20);
   said = [FERRY];
   const release = hold();
   await show(phone(true));
