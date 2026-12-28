@@ -205,7 +205,7 @@ describe("while the other devices are still asked", () => {
     const files = (bot: Bot, device: typeof DESK, bytes: number, { partFrom, measuring }: { partFrom?: number; measuring?: true } = {}) => ({ botId: bot.id, name: bot.name, device, partFrom, ownFolder: null, chats: [{ ...chat(`${bot.name} chat`, bytes), measuring }] });
     const report = { folder: "/here", measuring: false, missingDevices: [] };
     const partFrom = Date.now() - 2 * HOUR;
-    knownFirst("/api/storage/bot-files", { ...report, bots: [files(atlas, DESK, 4096, { measuring: true }), files(juniper, LAPTOP, 8192, { partFrom })], notAskedYet: [{ ...LAPTOP, partFrom }] });
+    knownFirst("/api/storage/bot-files", { ...report, bots: [files(atlas, DESK, 8192, { measuring: true }), files(juniper, LAPTOP, 4096, { partFrom })], notAskedYet: [{ ...LAPTOP, partFrom }] });
     const text = await show(createElement(StoragePane));
     expect(text()).toContain("12 KBso far");
     expect(text()).toContain("2 hours ago · laptop-c");

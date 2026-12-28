@@ -73,6 +73,14 @@ function file(path: string, bytes: number): void {
         : real(input, init);
       return true;
     })()`;
+    const watchPlaces = `(() => {
+      window.storagePlaces = [];
+      new MutationObserver(() => {
+        const places = [...document.querySelectorAll('[data-storage-bot]')].map((row) => row.dataset.storageBot).filter((id) => ['${pepper}', '${basilId}'].includes(id));
+        if (places.length === 2 && window.storagePlaces.at(-1)?.join() !== places.join()) window.storagePlaces.push(places);
+      }).observe(document.body, { childList: true, subtree: true });
+      return true;
+    })()`;
     const page = () => evaluate(`(() => {
       const words = (node) => node.innerText.replace(/\\s+/g, ' ').trim();
       return {
@@ -89,6 +97,12 @@ function file(path: string, bytes: number): void {
       await expect.poll(async () => { const now = await page(); return now.total !== null && !now.measuring; }, { timeout: 60_000 }).toBe(true);
       await settled(ui);
       return page();
+    };
+    const openAgain = async () => {
+      await ui("press", "--keys", "Escape");
+      await expect.poll(() => evaluate("Boolean(document.querySelector('[data-settings-sheet]'))"), { timeout: 10_000 }).toBe(false);
+      await openSettings(ui, "Storage");
+      return measured();
     };
     const shot = (name: string) => ui("screenshot", "--out", join(OUT, `${name}.png`));
     const openBot = (botId: string) => evaluate(`document.querySelector('[data-storage-bot="${botId}"] > button[aria-expanded=false]')?.click(); true`);
@@ -109,6 +123,7 @@ function file(path: string, bytes: number): void {
       await expect.poll(() => evaluate("window.leavingForSkin !== true && Boolean(document.querySelector('[data-sidebar]'))").catch(() => false), { timeout: 60_000 }).toBe(true);
 
       await evaluate(holdListing);
+      await evaluate(watchPlaces);
       await openSettings(ui, "Storage");
       await expect.poll(() => evaluate("[...document.querySelectorAll('[data-settings-sheet] [data-settings-block=storage] div')].some((row) => row.textContent === 'Measuring your bots’ files…' || row.textContent === \"Measuring your bots' files…\")"), { timeout: 15_000 }).toBe(true);
       await settled(ui);
@@ -116,6 +131,8 @@ function file(path: string, bytes: number): void {
       await evaluate("window.releaseStorageListing(); true");
 
       await measured();
+      expect(await evaluate("window.storagePlaces"), "rows keep their places while the sizes arrive").toHaveLength(1);
+      await openAgain();
       await openBot(pepper);
       const opened = await measured();
       await shot(`storage-${tag}-2-bot-opened`);
@@ -155,10 +172,7 @@ function file(path: string, bytes: number): void {
       await shot(`storage-${tag}-5-refused-while-working`);
       expect(existsSync(join(chats, pepper, pepperMain, "scratchpad.bin"))).toBe(true);
 
-      await ui("press", "--keys", "Escape");
-      await expect.poll(() => evaluate("Boolean(document.querySelector('[data-settings-sheet]'))"), { timeout: 10_000 }).toBe(false);
-      await openSettings(ui, "Storage");
-      expect((await measured()).bots.slice(0, 2), "biggest first on the next visit").toEqual(skin === "grok" ? [pepperRow, basilRow] : [basilRow, pepperRow]);
+      expect((await openAgain()).bots.slice(0, 2), "biggest first on the next visit").toEqual(skin === "grok" ? [pepperRow, basilRow] : [basilRow, pepperRow]);
     }
 
     const listing = (await request("GET", "/api/storage/bot-files")).body;

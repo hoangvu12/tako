@@ -100,6 +100,25 @@ it("the chats of an opened bot stay in their places when their sizes arrive", as
   expect(inOrder("work", "trip")).toEqual(["trip", "work"]);
 });
 
+it("starts with the biggest bot when the bots are on several devices", async () => {
+  const [nova] = files([chat("trip", 1 * MB)]).bots;
+  await open();
+  await reply(KNOWN, { ...files([]), bots: [nova, { ...nova!, botId: "quill", name: "Quill", device: { id: "desk-a", name: "desk-a" }, chats: [chat("work", 5 * MB)] }] });
+  expect(inOrder("Nova", "Quill")).toEqual(["Quill", "Nova"]);
+});
+
+it("starts with the biggest bot when opened again right after a clean-up", async () => {
+  const [nova] = files([chat("trip", 5 * MB), chat("notes", 1 * MB)]).bots;
+  await open();
+  await reply(KNOWN, { ...files([]), bots: [nova, { ...nova!, botId: "quill", name: "Quill", chats: [chat("work", 2 * MB)] }] });
+  await cleanTrip();
+  await reply(CLEAN, { freedBytes: 5 * MB });
+  expect(inOrder("Quill", "Nova")).toEqual(["Nova", "Quill"]);
+  await leave();
+  await open();
+  expect(inOrder("Nova", "Quill")).toEqual(["Quill", "Nova"]);
+});
+
 it("asks for the folders again when opened after a bot was deleted", async () => {
   await openMeasured(chat("trip", 5 * MB));
   await leave();
