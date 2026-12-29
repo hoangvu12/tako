@@ -47,6 +47,8 @@
   `main.yml` and a green browser pass, each on a commit after which the app did not change. Otherwise it stops and says which one is missing, the commit of its last green one and what to do.
   Like `main.yml`, it runs a few linked-device suites on the server as people install it (`TAKO_TEST_SERVER_ENTRY` names
   the file to start), because every other test starts the server from its source and can't see a fault that only the built one has.
+- Every job restores the packages `main` saved at GitHub, and only `main`'s own runs save them: a branch and `check.yml` save nothing, because GitHub
+  keeps 10 GB for the whole repository. With a changed lockfile a job starts from `main`'s newest packages and downloads what is missing.
 
 ## Checking main locally: `pnpm test:main`
 
