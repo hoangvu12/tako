@@ -94,6 +94,8 @@ export interface RoutineProbe {
   /** script only, with `saveTo`: add each output to the end of the file (it keeps the newest 1 MB) instead of replacing it. */
   saveMode?: "append";
   code?: string;
+  /** script only: what it looks for, in the person's words, as the routine's page shows it. */
+  says?: string;
   event?: RoutineAppEvent;
 }
 
@@ -111,6 +113,23 @@ export interface RoutineAppEvent {
 }
 
 export const appsInCode = (code: string): string[] => [...new Set([...code.matchAll(/\bapp(?:\(\s*|["']?\s*:\s*)(["'`])([\w-]+)\1/g)].map((match) => match[2]!))];
+
+export function computersInCode(code: string): { named: string[]; own: boolean } {
+  const named = new Set<string>();
+  let own = false;
+  for (const call of code.split(/\brun_command\b/).slice(1)) {
+    const device = /[{,]\s*["']?device["']?\s*(?::\s*(?:(["'`])([^"'`$]+)\1|([\w$]+))|(?=[,}]))/.exec(call);
+    if (!device) {
+      own ||= /^["'`]\s*,\s*\{/.test(call);
+      continue;
+    }
+    const variable = (device[3] ?? "device").replaceAll("$", "\\$");
+    const assigned = [...code.matchAll(new RegExp(`(?<![\\w$.])${variable}\\s*=(?![=>])\\s*(?:(["'\`])([^"'\`$]+)\\1)?`, "g"))].map((match) => match[2]);
+    const name = device[2] ?? (new Set(assigned).size === 1 ? assigned[0] : undefined);
+    if (name) named.add(name);
+  }
+  return { named: [...named], own };
+}
 
 /** The most routines a routine reads from or runs after. */
 export const MAX_CHAIN_LINKS = 5;

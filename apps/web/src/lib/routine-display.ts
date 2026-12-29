@@ -2,6 +2,7 @@ import type { Routine, RoutineRun } from "./routines";
 import { appsInCode } from "../../../../packages/shared/routines";
 import { appLabel } from "./app-tools";
 import { activeLocale, t } from "./i18n";
+import { lowerFirst } from "./lower-first";
 import { deviceHourCycle, onOneLine } from "@/lib/format-time";
 
 export function partlyDone(run: RoutineRun): boolean {
@@ -45,10 +46,10 @@ export const clockText = (time: string) => {
   return new Date(2026, 0, 1, hour ?? 0, minute ?? 0).toLocaleTimeString(activeLocale(), { hour: "numeric", minute: "2-digit", hourCycle: deviceHourCycle() });
 };
 
-export function probeLine(probe: NonNullable<Routine["probe"]>): string {
+export function probeLine(probe: NonNullable<Routine["probe"]>, computers: readonly string[] = []): string {
   if (probe.kind === "script") {
-    if (probe.post) return t("routines.probe.scriptPost");
-    const apps = appsInCode(probe.code ?? "").map(appLabel).join(", ");
+    if (probe.post) return computers.length ? `${computers.join(", ")}, ${lowerFirst(t("routines.probe.scriptPost"))}` : t("routines.probe.scriptPost");
+    const apps = [...computers, ...appsInCode(probe.code ?? "").map(appLabel)].join(", ");
     return apps ? t("routines.probe.apps", { apps }) : t("routines.probe.appsUnnamed");
   }
   if (probe.event) return probe.event.says;

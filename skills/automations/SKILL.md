@@ -21,8 +21,9 @@ posted. When the gap depends on what a run finds, make one `once` schedule whose
 - A follow-up days later is a `wait_until kind=time` for each item, or one daily check that covers them all.
 
 ## Watches
-- Something you can poll (a page, a price, a feed, an app, a computer) is a schedule with `check`: no AI runs until
-  the check finds something new.
+- Something you can poll (a page, a price, a feed, an app, a file or database on any of their computers) is a schedule
+  with `check`: no AI runs until the check finds something new. Never build that from a cron line or service of your own
+  that posts to an automation's address: the person can't see it, and pausing or deleting the automation leaves it running.
 - A live source that pushes (a Telegram or Discord bot, a websocket, a stream), or checks more often than every 5 minutes, is
   `background_job`; for Telegram use the ready `telegram_watch` template.
 - A watch for something that happens once ("tell me when the new model ships") ends after it reports, and Tako
@@ -40,7 +41,7 @@ posted. When the gap depends on what a run finds, make one `once` schedule whose
   isn't there, say so in plain words and give them the link.
 
 ## A script that runs without you
-`check` with kind `script` and `code` runs before the AI wakes: nothing new, no run. It is the same kind of script as
+`check` with kind `script`, `code` and `says` runs before the AI wakes: nothing new, no run. It is the same kind of script as
 `run_tako_script`: JavaScript that calls Tako's tools with `await tako(tool, args)`, so it can run a command on any of
 the person's computers, read and change their apps and mail, and use your other tools. Secrets are for you alone,
 and so are the browser and a computer's screen, except for a job you know that is ready for routines. Pages, feeds, prices, mail and calendar also have ready-made checks.
@@ -56,6 +57,8 @@ return files.filter((file) => !done.includes(file));
 - You wake with what it returns when that differs from last time, and get both. Nothing, `""`, `null` or `[]` is
   nothing new, so a time or a counter in it would wake you every run. With `post` it goes out as your reply, no AI.
   `{ onlySave: text }` goes in the `save_to` file and wakes nobody.
+- `says` is what the person reads on the routine's page: what it looks for, not how ("New messages from Rosa about the
+  menu"). The page adds the computer by itself, from `device` in the script.
 - `run_command` returns its text; leave out `device` for the computer you run on. `run_app_action` returns the app's
   answer as data.
 - Saving tries it once: its commands really run, and it stops before the first other step that changes or sends

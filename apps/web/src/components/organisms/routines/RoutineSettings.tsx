@@ -11,9 +11,11 @@ import { clockText, probeLine } from "@/lib/routine-display";
 import { scheduleFromDraft, whenDraftFor, type WhenDraft, type WhenPreset } from "@/lib/routine-when";
 import type { Routine, RoutineIntervalWindow, RoutineProbe } from "@/lib/routines";
 import { phoneApp } from "@/lib/store-app";
+import { useOtherDevice } from "@/lib/other-device";
+import { useDevices } from "@/state/server-data/devices";
 import { useRoutineCost, useWeeklyCap } from "@/state/server-data/routine-cost";
 import type { Bot } from "@/state/store";
-import { appsInCode } from "../../../../../../packages/shared/routines";
+import { appsInCode, computersInCode } from "../../../../../../packages/shared/routines";
 import { useOptimisticPick, type RowSaves, type ShownRoutine } from "./routine-saves";
 import { Button } from "@/components/atoms/Button";
 import { SteadyLabel } from "@/components/atoms/SteadyLabel";
@@ -133,16 +135,24 @@ function OnlyBetween({ routine, saves }: { routine: Routine; saves: RowSaves }) 
   );
 }
 
+function useComputersIn(code: string): string[] {
+  const devices = useDevices().value?.devices ?? [], botDevice = useOtherDevice();
+  const { named, own } = computersInCode(code);
+  const ownName = botDevice?.name ?? devices.find((device) => device.self)?.name;
+  return [...new Set([...(own && ownName ? [ownName] : []), ...named.map((name) => devices.find(({ id }) => id === name)?.name ?? name)])];
+}
+
 function RoutineScript({ routine, code, saves }: { routine: Routine; code: string; saves: RowSaves }) {
   useAppListings();
+  const computers = useComputersIn(code);
   return (
-    <FoldRow data-routine-row="checks" title={t("routines.probe.first")} value={(
+    <FoldRow data-routine-row="checks" title={t("routines.probe.first")} hint={routine.probe?.says} value={(
       <span className="inline-flex max-w-full items-center gap-2 align-top">
         {appsInCode(code).map((app) => {
           const logo = appLogo(app);
           return <ServiceTile key={app} size={18} card={{ label: appLabel(app), image: logo?.src, padded: logo?.padded }} />;
         })}
-        <span className="truncate">{probeLine({ ...routine.probe, kind: "script", url: "", code })}</span>
+        <span className="truncate">{probeLine({ ...routine.probe, kind: "script", url: "", code }, computers)}</span>
       </span>
     )}>
       <div data-routine-script="" className="px-3.5 pb-2">

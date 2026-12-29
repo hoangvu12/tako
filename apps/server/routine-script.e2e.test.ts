@@ -61,7 +61,7 @@ async function schedule(code: string, whenItWakes: object[] = [], { asksWhenSave
   const number = count += 1, name = `Watch ${number}`, instructions = `Tell me what is new, job ${number}.`;
   const bot = await bots.bot(desk(), `Scout ${number}`);
   bots.script(bot,
-    { key: `SAVE-${number}`, match: [`SAVE-${number}-NOW`], timeoutMs: 60_000, reply: "Saved.", steps: [{ anyOutcome: true, tool: "trigger", arguments: { action: "create", when: "schedule", name, instructions, schedule: { type: "interval", every_minutes: 1440 }, check: { kind: "script", code } } }] },
+    { key: `SAVE-${number}`, match: [`SAVE-${number}-NOW`], timeoutMs: 60_000, reply: "Saved.", steps: [{ anyOutcome: true, tool: "trigger", arguments: { action: "create", when: "schedule", name, instructions, schedule: { type: "interval", every_minutes: 1440 }, check: { kind: "script", says: `What is new for job ${number}`, code } } }] },
     { key: `WOKEN-${number}`, match: [instructions], repeat: true, timeoutMs: 60_000, reply: "Here is what is new.", steps: whenItWakes, ...more });
   await bots.say(bot, `SAVE-${number}-NOW`);
   if (asksWhenSaved) await answer(await openCard(bot));
@@ -120,6 +120,9 @@ it("saves nothing when the first try fails, and wakes the bot with the error whe
   const broken = await schedule("return missing.value;");
   expect(broken.routine).toBeUndefined();
   expect(broken.told).toContain("'missing' is not defined");
+  const overSsh = await schedule(`return await tako("run_command", { command: "ssh -o ConnectTimeout=2 laptop.invalid ls" });`);
+  expect(overSsh.routine).toBeUndefined();
+  expect(overSsh.told).toContain("run_command's device");
 
   mails = [];
   const watch = await schedule(`const { mails } = await tako("run_app_action", { app: "gmail", action: "gmail_search_email", input: {} });
@@ -129,6 +132,25 @@ it("saves nothing when the first try fails, and wakes the bot with the error whe
   await runNow(watch);
   expect(wakes(watch)).toEqual([expect.stringContaining("That mail has no order number")]);
 }, 180_000);
+
+it("needs to say what a new script looks for, and keeps that when the bot mends the script", async () => {
+  await modeIs("full");
+  const bot = await bots.bot(desk(), "Ledger"), name = "New bills";
+  const step = async (key: string, args: object) => {
+    bots.script(bot, { key, match: [key], timeoutMs: 60_000, reply: "Done.", steps: [{ anyOutcome: true, tool: "trigger", arguments: args }] });
+    await bots.say(bot, key);
+    await soon(() => bots.ran(key)).toEqual(1);
+    await bots.settled(bot);
+    return bots.told(key).join("\n");
+  };
+  const saved = async () => ((await api("GET", "routines")).routines as Routine[]).find((one) => one.name === name);
+  const create = { action: "create", when: "schedule", name, instructions: "Tell me about new bills.", schedule: { type: "interval", every_minutes: 1440 } };
+  expect(await step("BILLS-ONE", { ...create, check: { kind: "script", code: "return 1;" } })).toContain("needs says");
+  expect(await saved()).toBeUndefined();
+  await step("BILLS-TWO", { ...create, check: { kind: "script", says: "New bills", code: "return 1;" } });
+  await step("BILLS-THREE", { action: "update", trigger_id: (await saved())!.id, check: { kind: "script", code: "return 2;" } });
+  expect((await saved())!.probe).toMatchObject({ says: "New bills", code: "return 2;" });
+}, 120_000);
 
 it("writes what a script only saves to the bot's file and wakes nobody", async () => {
   await modeIs("full");

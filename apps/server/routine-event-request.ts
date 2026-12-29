@@ -8,6 +8,7 @@ import type { AppActions } from "./app-actions/contract.ts";
 import type { InstantEvents } from "../../packages/shared/instant-events.ts";
 import type { EventBaseline, RoutineEvents } from "./routine-events.ts";
 import { cleanProbe } from "./routine-quiet.ts";
+import { scriptInWords } from "./routine-script.ts";
 
 const SCHEDULE = { type: "interval", everyMinutes: 5 };
 
@@ -49,6 +50,10 @@ export async function prepareEvent<P extends Proposal>(deps: EventRequestDeps, {
   if (before && fields.schedule !== undefined && probe !== null) return { error: "This automation starts on an app event, not at a time. To put it on a time instead, send clear_check with the schedule." };
   if (before && probe === null && fields.schedule === undefined) return { error: "Without its app event this automation needs a schedule: send one along." };
   if (before && probe?.kind === "script") return { proposal: { ...proposal, [key]: { ...fields, probe: { ...before, code: probe.code } } } };
+  if (probe?.kind === "script") {
+    const script = scriptInWords(probe, existing?.probe);
+    return "error" in script ? script : { proposal: { ...proposal, [key]: { ...fields, probe: script } } };
+  }
   if (probe?.kind !== "event") return { proposal };
   if (outside) return { error: "Work that came from outside can't make an automation start on an app event." };
   try {

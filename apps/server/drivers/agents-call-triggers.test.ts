@@ -191,8 +191,8 @@ describe("a schedule's plain check in the trigger tool", () => {
   it("sends check as the routine's probe, with continuity on by default", async () => {
     const { calls, context: ctx } = context();
     await callTool("trigger", { action: "create", when: "schedule", name: "Group watch", instructions: "Tell me what is new.",
-      schedule: { type: "interval", every_minutes: 30 }, check: { kind: "script", code: " return 1; " } }, ctx);
-    expect((calls[0]!.body as { routine: unknown }).routine).toMatchObject({ continuity: true, probe: { kind: "script", url: "", code: "return 1;" } });
+      schedule: { type: "interval", every_minutes: 30 }, check: { kind: "script", says: "New orders", code: " return 1; " } }, ctx);
+    expect((calls[0]!.body as { routine: unknown }).routine).toMatchObject({ continuity: true, probe: { kind: "script", url: "", says: "New orders", code: "return 1;" } });
     await callTool("trigger", { action: "create", when: "schedule", name: "Status", instructions: "Tell me.", continuity: false,
       schedule: { type: "interval", every_minutes: 30 }, check: { kind: "page", url: "https://status.example/", selector: "#state" } }, ctx);
     expect((calls.filter((call) => call.body)[1]!.body as { routine: unknown }).routine).toMatchObject({ continuity: false, probe: { kind: "page", url: "https://status.example/", selector: "#state" } });
@@ -201,7 +201,7 @@ describe("a schedule's plain check in the trigger tool", () => {
   it("keeps a script's post", async () => {
     const { calls, context: ctx } = context();
     await callTool("trigger", { action: "create", when: "schedule", name: "Prices", instructions: "Post the prices.",
-      schedule: { type: "interval", every_minutes: 60 }, check: { kind: "script", code: "return 1;", post: true } }, ctx);
+      schedule: { type: "interval", every_minutes: 60 }, check: { kind: "script", says: "New orders", code: "return 1;", post: true } }, ctx);
     expect((calls[0]!.body as { routine: unknown }).routine).toMatchObject({ probe: { kind: "script", url: "", code: "return 1;", post: true } });
   });
 
@@ -222,7 +222,7 @@ describe("a schedule's plain check in the trigger tool", () => {
     expect(routine.chain).toEqual({ readFrom: ["r-2"], after: ["r-1"], handTo: { botId: "b-1" } });
     expect(routine.schedule).toMatchObject({ type: "interval", everyMinutes: 1440 });
     await callTool("trigger", { action: "create", when: "schedule", name: "Prices", instructions: "Save the prices.",
-      schedule: { type: "interval", every_minutes: 60 }, check: { kind: "script", code: "return 1;", save_to: "reports/p.md", save_mode: "append" } }, ctx);
+      schedule: { type: "interval", every_minutes: 60 }, check: { kind: "script", says: "New orders", code: "return 1;", save_to: "reports/p.md", save_mode: "append" } }, ctx);
     expect((calls.filter((call) => call.body)[1]!.body as { routine: unknown }).routine).toMatchObject({ probe: { saveTo: "reports/p.md", saveMode: "append" } });
     await callTool("trigger", { action: "update", trigger_id: "r-3", clear_chain: true }, ctx);
     expect((calls.filter((call) => call.body)[2]!.body as { changes: unknown }).changes).toEqual({ chain: null });
@@ -271,7 +271,7 @@ describe("an automation that is the bot's own idea", () => {
   it("cannot be offered for a webhook, for another bot, with a script check, or as a change to one that exists", async () => {
     const { calls, context: ctx } = context();
     const { schedule: _schedule, ...untimed } = asked;
-    for (const args of [{ ...untimed, when: "webhook" }, { ...asked, for_bot_id: "other" }, { ...asked, check: { kind: "script", code: "return 1;" } }, { action: "update", trigger_id: "t-1", name: "A" }]) {
+    for (const args of [{ ...untimed, when: "webhook" }, { ...asked, for_bot_id: "other" }, { ...asked, check: { kind: "script", says: "New orders", code: "return 1;" } }, { action: "update", trigger_id: "t-1", name: "A" }]) {
       expect((await callTool("trigger", { ...args, suggest: true }, ctx)).isError, JSON.stringify(args)).toBe(true);
     }
     expect(calls).toEqual([]);

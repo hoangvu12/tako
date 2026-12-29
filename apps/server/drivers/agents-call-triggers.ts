@@ -326,12 +326,13 @@ function routineCheck(raw: unknown, clear: unknown): { probe?: Json | null; erro
   if (raw == null) return {};
   let value = raw;
   if (typeof value === "string") { try { value = JSON.parse(value); } catch { return { error: "check must be an object." }; } }
-  if (!isRecord(value)) return { error: 'check must be an object such as {"kind":"page","url":"https://example.com/status"} or {"kind":"script","code":"..."}.' };
+  if (!isRecord(value)) return { error: 'check must be an object such as {"kind":"page","url":"https://example.com/status"} or {"kind":"script","says":"New messages from Rosa","code":"..."}.' };
   const kind = value.kind;
   if (kind === "script") {
     if (typeof value.code !== "string" || !value.code.trim()) return { error: "A script check needs code: JavaScript that calls tako(...). The automations skill shows one." };
+    const says = typeof value.says === "string" ? value.says.trim() : "";
     if (value.save_to !== undefined && (typeof value.save_to !== "string" || !value.save_to.trim())) return { error: "save_to must be a file path inside your own folder, such as reports/prices.md." };
-    return { probe: { kind, url: "", code: value.code.trim(), ...(value.post !== undefined ? { post: value.post } : {}),
+    return { probe: { kind, url: "", code: value.code.trim(), ...(says ? { says } : {}), ...(value.post !== undefined ? { post: value.post } : {}),
       ...(typeof value.save_to === "string" ? { saveTo: value.save_to.trim() } : {}), ...(value.save_mode !== undefined ? { saveMode: value.save_mode } : {}) } };
   }
   if (kind !== "page" && kind !== "feed" && kind !== "price") return { error: "check.kind must be page, feed, price or script." };
@@ -357,7 +358,7 @@ const SECRET_REFUSED = "Not saved: the name, instructions or script hold a secre
 function triggerFields(args: Json): { fields: Json; error?: string } {
   const { fields, error } = routineFields(args);
   if (error) return { fields, error };
-  if ([fields.name, fields.instructions, isRecord(fields.probe) ? fields.probe.code : undefined].some((text) => typeof text === "string" && secretInInstructions(text))) return { fields, error: SECRET_REFUSED };
+  if ([fields.name, fields.instructions, ...(isRecord(fields.probe) ? [fields.probe.code, fields.probe.says] : [])].some((text) => typeof text === "string" && secretInInstructions(text))) return { fields, error: SECRET_REFUSED };
   const eventTypes = args.webhook_event_types;
   if (eventTypes !== undefined && eventTypes !== null) {
     if (!Array.isArray(eventTypes) || eventTypes.some((value) => typeof value !== "string")) {

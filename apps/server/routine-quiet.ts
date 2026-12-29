@@ -13,6 +13,7 @@ let limitSkip: (runId: string) => boolean = () => false;
 export function useFreeReruns(isFree: (runId: string) => boolean, isSkipped: (runId: string) => boolean = () => false): void { freeRerun = isFree; limitSkip = isSkipped; }
 
 export const MAX_CODE = 20_000;
+export const MAX_SAYS = 160;
 const SELECTOR = /^[a-z][a-z0-9-]*$|^[a-z][a-z0-9-]*[#.][\w-]+$|^[#.][\w-]+$/i;
 
 const MAX_EVENT_INPUT = 10_000;
@@ -25,7 +26,7 @@ const wordsWithin = (value: unknown, most: number): string => {
 function cleanEvent(value: unknown): RoutineAppEvent {
   const { app, name, account, input, filter, says, shown } = (value ?? {}) as Partial<RoutineAppEvent>;
   if (!APP_NAME.test(String(app)) || !APP_NAME.test(String(name))) throw new Error("Give the event its app and name, as find_app_actions shows them");
-  const line = wordsWithin(says, 160);
+  const line = wordsWithin(says, MAX_SAYS);
   if (!line) throw new Error('Give the event says: a few words such as "When a pull request opens"');
   if (input !== undefined && (!input || typeof input !== "object" || Array.isArray(input) || JSON.stringify(input).length > MAX_EVENT_INPUT)) throw new Error("The event's input is an object with its settings");
   const rows = Array.isArray(shown) ? shown.flatMap((row) => typeof row?.label === "string" && typeof row.value === "string" ? [{ label: row.label.slice(0, 80), value: row.value.slice(0, 200), ...(typeof row.field === "string" ? { field: row.field.slice(0, 120) } : {}) }] : []) : [];
@@ -35,7 +36,7 @@ function cleanEvent(value: unknown): RoutineAppEvent {
 
 export function cleanProbe(value: unknown): RoutineProbe | undefined {
   if (value == null) return undefined;
-  const { kind, url, selector, post, saveTo, saveMode, code, event } = value as Partial<RoutineProbe>;
+  const { kind, url, selector, post, saveTo, saveMode, code, event, says } = value as Partial<RoutineProbe>;
   if (kind !== "script" && (post !== undefined || saveTo !== undefined || saveMode !== undefined)) throw new Error("A page, feed or price check cannot post what it reads or save it to a file; only a script can");
   const script = typeof code === "string" ? code.trim() : "";
   if (script.length > MAX_CODE) throw new Error(`A script has at most ${MAX_CODE} characters`);
@@ -45,7 +46,9 @@ export function cleanProbe(value: unknown): RoutineProbe | undefined {
     if (post !== undefined && post !== true) throw new Error("A script's post can only be true");
     const file = saveTo === undefined ? undefined : workspaceRelative(saveTo);
     if (saveMode !== undefined && (saveMode !== "append" || !file)) throw new Error("save_mode can only be append, and only with save_to");
-    return { kind, url: "", code: script, ...(post ? { post } : {}), ...(file ? { saveTo: file } : {}), ...(saveMode ? { saveMode } : {}) };
+    const line = wordsWithin(says, MAX_SAYS);
+    if (says !== undefined && !line) throw new Error(`Say what the script looks for in 1 to ${MAX_SAYS} characters`);
+    return { kind, url: "", code: script, ...(line ? { says: line } : {}), ...(post ? { post } : {}), ...(file ? { saveTo: file } : {}), ...(saveMode ? { saveMode } : {}) };
   }
   if (kind !== "page" && kind !== "feed" && kind !== "price") throw new Error("Choose a page, a feed, a price or a script to check");
   const text = typeof url === "string" ? url.trim() : "";

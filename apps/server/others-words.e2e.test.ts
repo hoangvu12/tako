@@ -216,7 +216,7 @@ const skillsOf = async (bot: ScriptedBot) => ((await api("GET", `bots/${bot.id}/
 
 const OWN_TOOLS: Array<[what: string, call: (other: ScriptedBot) => Call, made: (worker: ScriptedBot, other: ScriptedBot) => Promise<number>, ofAnother: boolean]> = [
   ["a routine for another bot", (other) => ({ tool: "trigger", arguments: { ...daily, for_bot_id: other.id } }), (_worker, other) => routinesOf(other), true],
-  ["a routine with a script check", () => ({ tool: "trigger", arguments: { ...daily, check: { kind: "script", code: "return 1;" } } }), (worker) => routinesOf(worker), false],
+  ["a routine with a script check", () => ({ tool: "trigger", arguments: { ...daily, check: { kind: "script", says: "New orders", code: "return 1;" } } }), (worker) => routinesOf(worker), false],
   ["a skill for another bot", (other) => ({ tool: "manage_bot_skills", arguments: { action: "add", skill_md: SKILL, bots: [other.id] } }), (_worker, other) => skillsOf(other), true],
 ];
 

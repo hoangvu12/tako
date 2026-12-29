@@ -9,6 +9,7 @@ import type { EarlierAnswer } from "./permissions/decide.ts";
 import { redactSecretsInText } from "./redact.ts";
 import type { Routine } from "./routines.ts";
 import { ScriptRun } from "./script-run.ts";
+import { NEXT_STEP_LEAD } from "./tool-next-step.ts";
 
 export const SCRIPT_OUTPUT_MAX = 64 * 1024;
 const NOTHING: ReadonlySet<string> = new Set(["", "[]", "null"]);
@@ -81,6 +82,14 @@ function onlySaveIn(output: string): string | undefined {
     return undefined;
   }
 }
+
+export function scriptInWords(asked: RoutineProbe, before: RoutineProbe | undefined): RoutineProbe | { error: string } {
+  const says = asked.says ?? before?.says;
+  return says ? { ...asked, says } : { error: "A script check needs says: what it looks for, in the person's language, such as \"New messages from Rosa about the menu\". They read it on the routine's page." };
+}
+
+export const triedAndFailed = (code: string, said: string): string =>
+  `The script was tried once and failed, so nothing was saved. ${said}${/\bssh\b/.test(code) ? `\n\n${NEXT_STEP_LEAD}reach their other computers with run_command's device, a name from list_devices, not over SSH.` : ""}`;
 
 export const scriptProbe = (code: string): RoutineProbe => ({ kind: "script", url: "", code });
 

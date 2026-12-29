@@ -299,6 +299,25 @@ describe("a routine's tab", () => {
     expect(named("What to do").value).toBe(typed);
   });
 
+  it.each([
+    ["the computer it names", 'await tako("run_command", { device: "d2", command: "ls" })', "Shop PC, with a script"],
+    ["the bot's own computer when it names none", 'await tako("run_command", { command: "ls" })', "Studio, with a script"],
+    ["a computer kept in a variable", 'const pc = "Shop PC"; await tako("run_command", { device: pc, command: "ls" })', "Shop PC, with a script"],
+    ["both computers", 'await tako("run_command", { command: "ls" }); const device = "Shop PC"; await tako("run_command", { command: "ls", device })', "Studio, Shop PC, with a script"],
+    ["none when the variable changes on the way", 'let pc = "Shop PC"; pc = "Studio"; await tako("run_command", { device: pc, command: "ls" })', "With a script"],
+    ["none it can't be sure of", 'for (const device of all) await tako("run_command", { device, command: "ls" })', "With a script"],
+  ])("says what a script looks for and on which computer: %s", async (_what, code, where) => {
+    answers["GET /api/devices"] = () => ({ devices: [{ id: "d1", name: "Studio", self: true }, { id: "d2", name: "Shop PC", self: false }] });
+    await open({ routines: [{ ...hourly, probe: { kind: "script", url: "", says: "New messages from Rosa", code } }] });
+    expect(text()).toContain("New messages from Rosa");
+    expect(text()).toContain(where);
+  });
+
+  it("also names the computer of a script that posts what it finds", async () => {
+    await open({ routines: [{ ...hourly, probe: { kind: "script", url: "", says: "Prices", post: true, code: 'await tako("run_command", { device: "Shop PC", command: "ls" })' } }] });
+    expect(text()).toContain("Shop PC, posts what a script returns");
+  });
+
   it("asks once what an event's setting can be, and has the choices at once when the tab opens again", async () => {
     const event = { app: "github", name: "pull_request", says: "When a pull request opens", input: { repo: "tako" }, shown: [{ label: "Repository", value: "tako", field: "repo" }] };
     const asksForChoices = "GET /api/routines/r1/event-choices?field=repo";
