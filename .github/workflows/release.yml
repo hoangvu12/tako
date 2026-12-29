@@ -39,6 +39,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: src
+          fetch-depth: ${{ github.ref == 'refs/heads/main' && inputs.publish && '0' || '1' }}
+          filter: ${{ github.ref == 'refs/heads/main' && inputs.publish && 'blob:none' || '' }}
+      - name: every check and the browser pass are green on this app
+        if: github.ref == 'refs/heads/main' && inputs.publish
+        working-directory: src
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/testing/browser-pass.mjs may-release
       - name: version
         id: version
         working-directory: src

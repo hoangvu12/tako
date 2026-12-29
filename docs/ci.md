@@ -16,19 +16,32 @@
   runs those tests (`pnpm test:electron`); what they load beyond that is covered by the run on `main`. When anything in that job is red, the tests are not
   started and the `ready` job says so. `main.yml` covers the rest and runs its tests either way. To run every check and every test on another
   branch, without a build and without the desktop app's own tests: `gh workflow run ready.yml --ref <branch>`.
-- `main.yml` runs the same checks and every test, in six parts, on every push to `main`. Pushes that arrive during a
+- `main.yml` runs the same checks and every test on every push to `main`. Pushes that arrive during a
   run wait, and only the newest of them is checked next. When the app changed since the last green commit, it also runs
-  the mail check (`pnpm test:mail`) with the desktop app's own tests in the same job, the linked-device suites on the
-  installed server, and the browser suites.
-  GitHub's free plan runs 20 jobs at once for the whole account. `main.yml` never holds more than 15 of them, so five
-  stay free for the checks of branches. The six test parts start at once, without waiting for `static and rules`: `main.yml`
-  calls `ready.yml` once for each. Eight browser jobs start as soon as it is known that the app changed. The place that
-  `static and rules` leaves then goes to the mail check, the linked devices and `browser (4/4)`, one after the other, also
-  when the one before is red. A job added to `main.yml` has to wait for another one in the same way.
+  the mail check (`pnpm test:mail`) with the desktop app's own tests in the same job, and the linked-device suites on the
+  installed server. It holds no browser job.
+  GitHub's free plan runs 20 jobs at once for the whole account; main's run leaves five of them for the checks of branches.
+  `main.yml` takes the other 15 when no browser pass is running or waiting as it starts: 14 test parts, and one place for
+  `static and rules`, the mail check and the linked devices, one after the other, also when the one before is red. While a pass runs
+  or waits it takes ten: nine test parts and that one place. Its first job, `last green commit`, works out the number; both numbers are
+  `TEST_PARTS` in `scripts/testing/browser-pass.mjs`. A job added to `main.yml` has to wait for another one in the same way.
+- `browser.yml` is the browser pass: nine jobs that open the real app in a browser ([below](#app-in-a-browser-suites)). Nothing in it decides to skip, so a
+  green pass means that all nine jobs were green. A second pass on `main` waits for the first, a third one takes the place of the waiting one, and a merge never stops one. It starts in three ways:
+  - `main.yml` asks in its last small job, once its test parts are done, and starts a pass on `main` when the app changed since the
+    last green pass and no pass was started in the last 6 hours, whatever became of that one. The jobs then run five at a time.
+  - `browser-clock.yml` asks the same every hour, for a quiet `main`. It starts nothing while a run of `main.yml` is running or waiting, because that run asks by itself.
+  - By hand, all nine at once: `gh workflow run browser.yml --ref main -R hoangvu12/tako`. Nine beside main's ten leave one place for branches for about 18 minutes, and beside a run of 14 parts none; `-f at-once=5` leaves five beside main's ten. After a red pass and its repair, start one this way; none starts by itself for 6 hours.
+
+  A red browser test is seen up to about seven and a half hours and some 40 merges later: 6 hours between passes, up to an hour until the clock asks on a quiet `main`,
+  and the pass's own half hour. When GitHub's clock is late, it takes longer. Rules whose enforcer is a browser test are held on `main` by the pass. `ready.yml` runs no browser test, so whoever
+  changes what such a test guards runs that test on the branch, [as described below](#app-in-a-browser-suites).
+- What counts as the app, with what its tests read, is one list, `APP` in `scripts/testing/browser-pass.mjs`. `main.yml`, the start of a pass and the release check read it.
 - The languages step of `ready.yml` (`pnpm i18n:check --since <base>`) also fails on a translation whose English line
   changed in a later commit since the base, on a branch and on `main` ([localization.md](localization.md)).
 - `check.yml` runs one command on one branch or commit, started by hand.
 - `release.yml` runs every check and the desktop app's own tests, builds every package and, when asked to, publishes the release.
+  It does not run the browser suites. When it publishes from `main`, its first step (`node scripts/testing/browser-pass.mjs may-release`) needs a green run of
+  `main.yml` and a green browser pass, each on a commit after which the app did not change. Otherwise it stops and says which one is missing, the commit of its last green one and what to do.
   Like `main.yml`, it runs a few linked-device suites on the server as people install it (`TAKO_TEST_SERVER_ENTRY` names
   the file to start), because every other test starts the server from its source and can't see a fault that only the built one has.
 
@@ -73,15 +86,16 @@ still runs exactly once, and each shard job logs a `duration-sequencer:` line
 with its share.
 
 A refresh is due when test files were added, cut, split or became slower or faster by more than a few seconds per part, or
-when what a browser job holds changed. Take the three newest green runs of `main.yml` that came after that change and also ran the browser
-suites, and compare what branches pick before it goes in, as described below:
+when what a browser job holds changed. Take the three newest green runs of `main.yml` for the test parts and the three newest green
+browser passes for the browser jobs, all from after that change; either kind can be refreshed alone. Compare what branches pick before it goes in, as described below:
 
 ```sh
 gh run list --workflow main.yml --status success --limit 10
-node scripts/testing/update-shard-weights.mjs --run <run id> --run <run id> --run <run id>
+gh run list --workflow browser.yml --status success --limit 10
+node scripts/testing/update-shard-weights.mjs --run <run id> --run <run id> --run <run id> --pass <run id> --pass <run id> --pass <run id>
 ```
 
-It also writes `scripts/testing/browser-suite-weights.json` and `scripts/testing/browser-job-seconds.json`, the times of the
+The passes write `scripts/testing/browser-suite-weights.json` and `scripts/testing/browser-job-seconds.json`, the times of the
 browser jobs below. They stay apart from the test parts' times, because a browser suite is skipped there and takes minutes in its browser job.
 
 New times in `vitest-shard-weights.json` also change what `ready.yml` tests: beside the changed tests it takes up to 1,400
@@ -126,12 +140,10 @@ the throwaway profiles.
 ## App-in-a-browser suites
 
 The suites that read `TAKO_UI_E2E`, such as `scripts/testing/right-side.e2e.test.ts`, open the real app in a browser.
-`main.yml` runs them after a push to `main` that changes the app, beside the other tests and also when one of those is red, one suite at a time on
-each machine.
+`browser.yml`, the browser pass, runs them on `main`, one suite at a time on each machine.
 `scripts/testing/browser-suites.ts` finds them by following each test's imports to the file that reads the switch, and
 divides them over all nine browser jobs by their times in `scripts/testing/browser-suite-weights.json`; one that is not in it
-counts the median. `scripts/testing/browser-job-seconds.json` says what each job holds beside them, counted from the start of the
-first browser job: setting up, a big test, a late start.
+counts the median. `scripts/testing/browser-job-seconds.json` says what each job holds beside them, counted from its own start: setting up, and a big test in some.
 Five of the nine run a big test first. `dead-clicks.e2e.test.ts`, which presses every button, has three jobs, one for the app and two for the chat cards, and
 `chat-gallery.e2e.test.ts`, which draws every chat card, has two: `TAKO_GALLERY_PART=2/2` takes every second chat to
 press or picture to draw, from the second on.

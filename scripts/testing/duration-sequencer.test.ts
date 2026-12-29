@@ -140,7 +140,7 @@ describe("update-shard-weights", () => {
     });
   });
 
-  it("counts what a browser job holds beside its dealt files, a late start included", () => {
+  it("counts what a browser job holds beside its dealt files from the job's own start, so waiting for a place does not count", () => {
     const jobs = [
       { name: "browser (1/4)", startedAt: "2026-10-06T10:00:00Z", completedAt: "2026-10-06T10:10:00Z" },
       { name: "browser (4/4)", startedAt: "2026-10-06T10:05:00Z", completedAt: "2026-10-06T10:12:00Z" },
@@ -153,7 +153,7 @@ describe("update-shard-weights", () => {
       "browser (chat cards 1/2)\tUNKNOWN STEP\t2026-10-06T10:09:21.1Z  ✓ scripts/testing/chat-gallery.e2e.test.ts (3 tests) 500000ms",
       "browser (chat cards 1/2)\tUNKNOWN STEP\t2026-10-06T10:10:21.1Z  ✓ scripts/testing/call-bar.e2e.test.ts (3 tests) 60000ms",
     ].join("\n");
-    expect(Object.fromEntries(secondsHeldByBrowserJobs(jobs, log))).toEqual({ "1/4": 30, "4/4": 320, "chat cards 1/2": 600 });
+    expect(Object.fromEntries(secondsHeldByBrowserJobs(jobs, log))).toEqual({ "1/4": 30, "4/4": 20, "chat cards 1/2": 600 });
   });
 
   it("keeps each slow or e2e file's median, and drops light and deleted files", () => {

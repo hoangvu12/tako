@@ -1,0 +1,96 @@
+name: browser
+
+on:
+  workflow_dispatch:
+    inputs:
+      at-once:
+        description: Browser jobs at a time
+        type: number
+        default: 9
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-${{ github.ref }}
+
+jobs:
+  browser:
+    name: browser (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJSON(inputs.at-once) }}
+      matrix:
+        include:
+          - name: every button of the app
+            press: app
+          - name: 1/4
+          - name: 2/4
+          - name: 3/4
+          - name: 4/4
+          - name: chat cards 1/2
+            cards: 1/2
+          - name: chat cards 2/2
+            cards: 2/2
+          - name: every button of the chat cards 1/2
+            press: gallery
+            cards: 1/2
+          - name: every button of the chat cards 2/2
+            press: gallery
+            cards: 2/2
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: src
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./src/.github/actions/install
+      - name: let the Chrome the suites download use its sandbox
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: the app in a browser, one suite at a time
+        id: suites
+        working-directory: src
+        env:
+          TAKO_UI_E2E: "1"
+          TAKO_CDP_CHROME: /usr/bin/google-chrome
+          TAKO_VITEST_E2E: all
+          TAKO_VITEST_WORKERS: "1"
+          TAKO_DEAD_CLICKS_ONLY: ${{ matrix.press }}
+          TAKO_GALLERY_PART: ${{ matrix.cards }}
+        run: |
+          result=0
+          if [ -n "$TAKO_DEAD_CLICKS_ONLY" ]; then
+            vp test run scripts/testing/dead-clicks.e2e.test.ts --reporter=default --reporter=github-actions || result=$?
+          elif [ -n "$TAKO_GALLERY_PART" ]; then
+            vp test run scripts/testing/chat-gallery.e2e.test.ts --reporter=default --reporter=github-actions || result=$?
+          fi
+          suites=$(node scripts/testing/browser-suites.ts "${{ matrix.name }}")
+          echo "$suites"
+          [ -z "$suites" ] || vp test run $suites --reporter=default --reporter=github-actions || result=$?
+          exit $result
+      - name: the built app in a browser
+        if: ${{ !cancelled() && matrix.press == 'gallery' && matrix.cards == '2/2' }}
+        working-directory: src
+        env:
+          TAKO_UI_E2E: "1"
+          TAKO_VITEST_E2E: all
+        run: |
+          pnpm build
+          vp test run scripts/testing/web-app-ui.e2e.test.ts --reporter=default --reporter=github-actions
+      - name: once more, what was red (the job stays red)
+        if: ${{ failure() && steps.suites.outcome == 'failure' }}
+        continue-on-error: true
+        timeout-minutes: 18
+        working-directory: src
+        env:
+          TAKO_UI_E2E: "1"
+          TAKO_CDP_CHROME: /usr/bin/google-chrome
+          TAKO_VITEST_E2E: all
+          TAKO_VITEST_WORKERS: "1"
+          TAKO_DEAD_CLICKS_ONLY: ${{ matrix.press }}
+          TAKO_GALLERY_PART: ${{ matrix.cards }}
+        run: |
+          node scripts/testing/repeat-red.mjs
+          echo "### SHAKY: what was red in this part is green the second time" >> "$GITHUB_STEP_SUMMARY"

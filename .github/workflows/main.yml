@@ -18,6 +18,8 @@ jobs:
     timeout-minutes: 5
     outputs:
       base: ${{ steps.base.outputs.base }}
+      app: ${{ steps.app.outputs.app }}
+      parts: ${{ steps.parts.outputs.parts }}
     steps:
       - id: base
         env:
@@ -30,6 +32,20 @@ jobs:
             case "$on_this_line" in ahead|identical) ;; *) green="$GITHUB_SHA^1" ;; esac
           fi
           echo "base=${green:-$introduced^1}" | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - name: whether the app changed
+        id: app
+        env:
+          BASE: ${{ steps.base.outputs.base }}
+        run: node scripts/testing/browser-pass.mjs app-changed "$BASE" >> "$GITHUB_OUTPUT"
+      - name: how many test parts
+        id: parts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/testing/browser-pass.mjs test-parts >> "$GITHUB_OUTPUT"
 
   rules:
     name: checks
@@ -42,38 +58,35 @@ jobs:
 
   tests:
     name: checks
+    needs: since
     uses: ./.github/workflows/ready.yml
     with:
       only: tests
       every-test: true
+      parts: ${{ needs.since.outputs.parts }}
 
-  app-changed:
-    name: whether the app changed
-    needs: since
+  browser-pass:
+    name: start a browser pass when one is due
+    needs: tests
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    outputs:
-      app: ${{ steps.changed.outputs.app }}
+    permissions:
+      actions: write
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: src
+          ref: main
           fetch-depth: 0
           filter: blob:none
-      - id: changed
-        working-directory: src
-        env:
-          BASE: ${{ needs.since.outputs.base }}
-        run: |
-          if git diff --quiet "$BASE...HEAD" -- apps packages scripts build/electron-builder.yml package.json pnpm-lock.yaml vitest.config.ts .github/workflows/main.yml; then
-            echo "Nothing the app is built from has changed."
-          else
-            echo "app=true" >> "$GITHUB_OUTPUT"
-          fi
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/testing/browser-pass.mjs start-if-due
 
   mail:
-    needs: [app-changed, rules]
-    if: ${{ !cancelled() && needs.app-changed.outputs.app }}
+    needs: [since, rules]
+    if: ${{ !cancelled() && needs.since.outputs.app }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -90,8 +103,8 @@ jobs:
 
   linked-devices:
     name: linked devices on the installed server
-    needs: [app-changed, mail]
-    if: ${{ !cancelled() && needs.app-changed.outputs.app }}
+    needs: [since, mail]
+    if: ${{ !cancelled() && needs.since.outputs.app }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -134,95 +147,3 @@ jobs:
         env:
           TAKO_VITEST_RETRY_LOG: ${{ runner.temp }}/vitest-retries.jsonl
         run: node scripts/testing/ci-retry-summary.mjs
-
-  browser:
-    name: browser (${{ matrix.name }})
-    needs: app-changed
-    if: ${{ !cancelled() && needs.app-changed.outputs.app }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: 1/4
-          - name: 2/4
-          - name: 3/4
-          - name: chat cards 1/2
-            cards: 1/2
-          - name: chat cards 2/2
-            cards: 2/2
-          - name: every button of the app
-            press: app
-          - name: every button of the chat cards 1/2
-            press: gallery
-            cards: 1/2
-          - name: every button of the chat cards 2/2
-            press: gallery
-            cards: 2/2
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    steps: &browser-steps
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          path: src
-          fetch-depth: 0
-          filter: blob:none
-      - uses: ./src/.github/actions/install
-      - name: let the Chrome the suites download use its sandbox
-        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      - name: the app in a browser, one suite at a time
-        id: suites
-        working-directory: src
-        env:
-          TAKO_UI_E2E: "1"
-          TAKO_CDP_CHROME: /usr/bin/google-chrome
-          TAKO_VITEST_E2E: all
-          TAKO_VITEST_WORKERS: "1"
-          TAKO_DEAD_CLICKS_ONLY: ${{ matrix.press }}
-          TAKO_GALLERY_PART: ${{ matrix.cards }}
-        run: |
-          result=0
-          if [ -n "$TAKO_DEAD_CLICKS_ONLY" ]; then
-            vp test run scripts/testing/dead-clicks.e2e.test.ts --reporter=default --reporter=github-actions || result=$?
-          elif [ -n "$TAKO_GALLERY_PART" ]; then
-            vp test run scripts/testing/chat-gallery.e2e.test.ts --reporter=default --reporter=github-actions || result=$?
-          fi
-          suites=$(node scripts/testing/browser-suites.ts "${{ matrix.name }}")
-          echo "$suites"
-          [ -z "$suites" ] || vp test run $suites --reporter=default --reporter=github-actions || result=$?
-          exit $result
-      - name: the built app in a browser
-        if: ${{ !cancelled() && matrix.press == 'gallery' && matrix.cards == '2/2' }}
-        working-directory: src
-        env:
-          TAKO_UI_E2E: "1"
-          TAKO_VITEST_E2E: all
-        run: |
-          pnpm build
-          vp test run scripts/testing/web-app-ui.e2e.test.ts --reporter=default --reporter=github-actions
-      - name: once more, what was red (the job stays red)
-        if: ${{ failure() && steps.suites.outcome == 'failure' }}
-        continue-on-error: true
-        timeout-minutes: 18
-        working-directory: src
-        env:
-          TAKO_UI_E2E: "1"
-          TAKO_CDP_CHROME: /usr/bin/google-chrome
-          TAKO_VITEST_E2E: all
-          TAKO_VITEST_WORKERS: "1"
-          TAKO_DEAD_CLICKS_ONLY: ${{ matrix.press }}
-          TAKO_GALLERY_PART: ${{ matrix.cards }}
-        run: |
-          node scripts/testing/repeat-red.mjs
-          echo "### SHAKY: what was red in this part is green the second time" >> "$GITHUB_STEP_SUMMARY"
-
-  browser-last:
-    name: browser (${{ matrix.name }})
-    needs: [app-changed, linked-devices]
-    if: ${{ !cancelled() && needs.app-changed.outputs.app }}
-    strategy:
-      matrix:
-        include:
-          - name: 4/4
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    steps: *browser-steps

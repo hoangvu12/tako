@@ -6,9 +6,10 @@ import { parseArgs } from "node:util";
 import { RUN_BY_THEMSELVES } from "./browser-suites.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
+const TEST_WEIGHTS_FILE = "scripts/testing/vitest-shard-weights.json";
 const BROWSER_WEIGHTS_FILE = "scripts/testing/browser-suite-weights.json";
 const JOBS_MEASURED_FOR = {
-  "scripts/testing/vitest-shard-weights.json": /^checks \/ tests \(\d+\/\d+\)$/,
+  [TEST_WEIGHTS_FILE]: /^checks \/ tests \(\d+\/\d+\)$/,
   [BROWSER_WEIGHTS_FILE]: /^browser \(.+\)$/,
 };
 const JOB_SECONDS_FILE = "scripts/testing/browser-job-seconds.json";
@@ -39,8 +40,7 @@ export function secondsPerWeightsFile(runLog) {
 
 export function secondsHeldByBrowserJobs(jobs, runLog) {
   const browserJobs = jobs.filter(({ name }) => JOBS_MEASURED_FOR[BROWSER_WEIGHTS_FILE].test(name));
-  const firstStart = Math.min(...browserJobs.map(({ startedAt }) => Date.parse(startedAt)));
-  const held = new Map(browserJobs.map(({ name, completedAt }) => [name, (Date.parse(completedAt) - firstStart) / 1000]));
+  const held = new Map(browserJobs.map(({ name, startedAt, completedAt }) => [name, (Date.parse(completedAt) - Date.parse(startedAt)) / 1000]));
   for (const { job, seconds } of testFilesIn(runLog)) if (held.has(job)) held.set(job, held.get(job) - seconds);
   return new Map([...held].map(([name, seconds]) => [name.slice("browser (".length, -1), seconds]));
 }
@@ -65,32 +65,38 @@ export function buildWeights(samples, exists) {
   return weights;
 }
 
-function measuredIn(id) {
+function measuredIn(id, weightsFile) {
   const gh = (...args) => execFileSync("gh", ["run", "view", id, ...args], { cwd: ROOT, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
   const { conclusion, jobs } = JSON.parse(gh("--json", "conclusion,jobs"));
   if (conclusion !== "success") throw new Error(`run ${id} is not green`);
   const log = gh("--log");
-  const seconds = secondsPerWeightsFile(log);
-  for (const [weightsFile, files] of Object.entries(seconds)) {
-    if (files.size === 0) throw new Error(`run ${id} measured nothing for ${weightsFile}: no job matches ${JOBS_MEASURED_FOR[weightsFile]}`);
-  }
-  return { seconds, held: secondsHeldByBrowserJobs(jobs, log) };
+  const seconds = secondsPerWeightsFile(log)[weightsFile];
+  if (seconds.size === 0) throw new Error(`run ${id} measured nothing for ${weightsFile}: no job matches ${JOBS_MEASURED_FOR[weightsFile]}`);
+  return { seconds, jobs, log };
+}
+
+function write(file, entries, what, runs) {
+  writeFileSync(resolve(ROOT, file), `${JSON.stringify(entries, null, 2)}\n`);
+  console.log(`${file}: ${Object.keys(entries).length} ${what} from ${runs.length} runs`);
+}
+
+function refresh(ids, weightsFile) {
+  const runs = ids.map((id) => measuredIn(id, weightsFile));
+  write(weightsFile, buildWeights(runs.map(({ seconds }) => seconds), (file) => existsSync(resolve(ROOT, file))), "files", runs);
+  return runs;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const { run: ids = [] } = parseArgs({ options: { run: { type: "string", multiple: true } } }).values;
-  if (ids.length === 0) {
-    console.error("usage: update-shard-weights.mjs --run <id of a green main.yml run that ran the browser suites> ...\n" +
+  const { run = [], pass = [] } = parseArgs({ options: { run: { type: "string", multiple: true }, pass: { type: "string", multiple: true } } }).values;
+  if (run.length + pass.length === 0) {
+    console.error("usage: update-shard-weights.mjs [--run <id of a green main.yml run>]... [--pass <id of a green browser.yml run>]...\n" +
       "New times in vitest-shard-weights.json also change which tests ready.yml picks for a branch (docs/ci.md, Balance).");
     process.exit(2);
   }
-  const runs = ids.map(measuredIn);
-  for (const weightsFile of Object.keys(JOBS_MEASURED_FOR)) {
-    const weights = buildWeights(runs.map(({ seconds }) => seconds[weightsFile]), (file) => existsSync(resolve(ROOT, file)));
-    writeFileSync(resolve(ROOT, weightsFile), `${JSON.stringify(weights, null, 2)}\n`);
-    console.log(`${weightsFile}: ${Object.keys(weights).length} files from ${runs.length} runs`);
+  if (run.length > 0) refresh(run, TEST_WEIGHTS_FILE);
+  if (pass.length > 0) {
+    const passes = refresh(pass, BROWSER_WEIGHTS_FILE);
+    const held = mediansOf(passes.map(({ jobs, log }) => secondsHeldByBrowserJobs(jobs, log))).map(([job, seconds]) => [job, Math.round(seconds)]);
+    write(JOB_SECONDS_FILE, Object.fromEntries(held), "browser jobs", passes);
   }
-  const held = Object.fromEntries(mediansOf(runs.map((run) => run.held)).map(([job, seconds]) => [job, Math.round(seconds)]));
-  writeFileSync(resolve(ROOT, JOB_SECONDS_FILE), `${JSON.stringify(held, null, 2)}\n`);
-  console.log(`${JOB_SECONDS_FILE}: ${Object.keys(held).length} browser jobs from ${runs.length} runs`);
 }
