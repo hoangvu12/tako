@@ -4,7 +4,7 @@ import { nothingStarted } from "./job-tools.ts";
 import { startXaiStandIn, type XaiStandInCall } from "./stand-in/xai.ts";
 import { call, pause, serviceAt, timesIn, using } from "./testing/service-calls.ts";
 
-describe("what one service does on its own", () => {
+describe.concurrent("what one service does on its own", () => {
   describe("Grok, when it does not take a request to speak,", () => {
     const RESULT = { resultId: "r1", kind: "result", full: "The Falcon is the lightest.", gist: "", when: "at-a-pause" } as const;
     const SECOND = { ...RESULT, resultId: "r2", full: "The Heron is sold out." } as const;

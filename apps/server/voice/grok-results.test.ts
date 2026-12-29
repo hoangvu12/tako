@@ -6,7 +6,7 @@ import { NEWS_TOLD, ON_IT } from "./stand-in/call.ts";
 import { startXaiStandIn, type XaiStandInCall } from "./stand-in/xai.ts";
 import { call, pause, serviceAt, timesIn, using } from "./testing/service-calls.ts";
 
-describe("what one service does on its own", () => {
+describe.concurrent("what one service does on its own", () => {
   it("Grok forgets what the person did not hear, and takes a new voice and speed in the call", async () => {
     const standIn = await using(startXaiStandIn());
     const { line, remote, of, sees } = await call({ standIn, service: serviceAt("xai", standIn) }, { voice: "leo", speed: 1.2 });
@@ -37,7 +37,7 @@ describe("what one service does on its own", () => {
     void remote.looksUp();
     await sees(() => of("look-up").length).toBe(1);
     line.say({ resultId: "r1", kind: "result", full: "The Falcon is the lightest.", gist: "", when: "at-a-pause" });
-    await expect.poll(() => remote.saidAloud, { timeout: 3_000 }).toEqual([`${NEWS_TOLD} The Falcon is the lightest.`]);
+    await sees(() => remote.saidAloud, 3_000).toEqual([`${NEWS_TOLD} The Falcon is the lightest.`]);
     line.answerCalled(of("look-up")[0]!.lookUpId, "One page is still open.", "speak");
     await sees(() => remote.saidAloud).toEqual([`${NEWS_TOLD} The Falcon is the lightest.`, `${NEWS_TOLD} One page is still open.`]);
   }, 20_000);

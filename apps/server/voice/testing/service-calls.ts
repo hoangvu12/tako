@@ -1,4 +1,5 @@
-import { afterEach, expect } from "vite-plus/test";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { aroundEach, vi, type ExpectStatic } from "vite-plus/test";
 
 import type { VoiceServiceId } from "../../../../packages/shared/voice-services.ts";
 import { CallResults } from "../call-results.ts";
@@ -24,12 +25,19 @@ const SPOKEN = new Set<ServiceEvent["type"]>(["person-words", "voice-words"]);
 
 export const timesIn = (saidAloud: readonly string[], text: string): number => saidAloud.join(" ").split(text).length - 1;
 
-const stops: Array<() => Promise<unknown> | void> = [];
-afterEach(async () => { for (const stop of stops.splice(0).reverse()) await stop(); });
+const CALLS_AT_ONCE = 20;
+vi.setConfig({ maxConcurrency: CALLS_AT_ONCE });
+
+const runningTest = new AsyncLocalStorage<{ expect: ExpectStatic; stops: Array<() => Promise<unknown> | void> }>();
+aroundEach(async (runTest, { expect }) => {
+  const stops: Array<() => Promise<unknown> | void> = [];
+  await runningTest.run({ expect, stops }, runTest);
+  for (const stop of stops.reverse()) await stop();
+});
 
 export const using = async <One extends StandIn>(starting: Promise<One>): Promise<One> => {
   const standIn = await starting;
-  stops.push(() => standIn.stop());
+  runningTest.getStore()!.stops.push(() => standIn.stop());
   return standIn;
 };
 export const serviceAt = (id: VoiceServiceId, standIn: StandIn, agent: AgentInUse | null = null, trace?: string, toolsMade: (agentId: string, toolIds: readonly string[]) => Promise<unknown> = async () => {}): CallService =>
@@ -82,6 +90,7 @@ export const asked = (service: CallService, more: Partial<OpenCall> = {}): OpenC
 });
 
 export async function call<Call extends StandIn["calls"][number]>({ standIn, service }: { standIn: StandIn<Call>; service: CallService }, more: Partial<OpenCall> = {}) {
+  const { expect, stops } = runningTest.getStore()!;
   const events: ServiceEvent[] = [];
   let follows: (event: ServiceEvent) => void = () => {};
   const opening = standIn.nextCall();
@@ -92,7 +101,7 @@ export async function call<Call extends StandIn["calls"][number]>({ standIn, ser
   stops.push(() => line.close());
   const remote = await opening;
   const of = <T extends ServiceEvent["type"]>(type: T) => events.filter((event): event is Extract<ServiceEvent, { type: T }> => event.type === type);
-  const sees = <T>(look: () => T) => expect.poll(look, { timeout: 15_000, interval: 20 });
+  const sees = <T>(look: () => T, timeout = 15_000) => expect.poll(look, { timeout, interval: 20 });
   const asksAgainLikeTheCall = (...given: Array<SayUpdate & { resultId: string }>) => {
     const results = new CallResults();
     for (const { resultId: id, full } of given) results.add({ id, text: full, full, gist: full, at: 0, isInChat: true });

@@ -13,7 +13,7 @@ import { startOpenAiStandIn } from "./stand-in/openai.ts";
 import { SETTINGS_SENT } from "./stand-in/settings-sent.ts";
 import { LANGUAGE_SENT, asked, call, elevenLabsWithItsAgent, kits, pause, serviceAt, timesIn, typed, using } from "./testing/service-calls.ts";
 
-describe("the language of a call", () => {
+describe.concurrent("the language of a call", () => {
   it.each(VOICE_SERVICE_IDS)("goes to %s as its own list writes it, or is refused where it has no voice, for every language Tako offers", async (id) => {
     const { standIn, service } = await kits[id](), { published, refused, in: sentIn } = LANGUAGE_SENT[id];
     const wrong: string[] = [];
@@ -117,7 +117,7 @@ describe("the language of a call", () => {
   });
 });
 
-describe("a call on Automatic", () => {
+describe.concurrent("a call on Automatic", () => {
   const VOICE_OF = (message: Message) => message.speak.provider.model as string;
 
   async function onDeepgram(likely: readonly string[]) {
@@ -170,7 +170,7 @@ describe("a call on Automatic", () => {
 
 const WORDS = ["Nguyễn", "Tako"];
 
-describe("the settings of a call", () => {
+describe.concurrent("the settings of a call", () => {
   it.each<[VoiceServiceId, Record<"asBefore" | "patient" | "eager", Record<string, unknown>>, string, string]>([
     ["deepgram", { asBefore: { model: "claude-haiku-5-5" }, patient: { pause: [0.9, 8_000], words: WORDS }, eager: { pause: [0.65, 3_000] } }, "nvidia/nemotron-3.5-lightning-30b-a3b", "nvidia/nemotron-3.5-lightning-30b-a3b"],
     ["gemini", { asBefore: { model: "models/gemini-live-1" }, patient: { pause: ["END_SENSITIVITY_LOW", 1_200], words: WORDS }, eager: { pause: ["END_SENSITIVITY_HIGH", 500] } }, "gemini-4-live", "models/gemini-4-live"],
@@ -265,7 +265,7 @@ describe("the settings of a call", () => {
   });
 });
 
-describe("what one service does on its own", () => {
+describe.concurrent("what one service does on its own", () => {
   it.each([
     ["Grok", "xai", (remote: { received: Message[] }) => remote.received[0]!.session.voice, "eve"],
     ["ElevenLabs", "elevenlabs", (remote: { received: Message[] }) => remote.received[0]!.conversation_config_override.tts?.voice_id, undefined],
@@ -366,7 +366,7 @@ describe("what one service does on its own", () => {
     await sees(() => of("voice-words").length).toBeGreaterThan(0);
     line.note("The bot is reading the reviews now.");
     line.say({ resultId: "r1", kind: "result", full: "The Falcon is the lightest.", gist: "", when: "at-a-pause" });
-    await expect.poll(() => remote.saidAloud.at(-1), { timeout: 8_000 }).toBe(`${NEWS_TOLD} The Falcon is the lightest.`);
+    await sees(() => remote.saidAloud.at(-1), 8_000).toBe(`${NEWS_TOLD} The Falcon is the lightest.`);
     expect(of("person-started")).toEqual([]);
   }, 20_000);
 

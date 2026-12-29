@@ -8,7 +8,7 @@ import { CHATTER, asked, call, kits, pause, timesIn, typed, type CallWay } from 
 
 const newsOf = ({ saysResults }: CallService, full = "The Falcon is the lightest."): string => saysResults === "exact" ? "The Falcon is the lightest." : `${NEWS_TOLD} ${full}`;
 
-export const callsThrough = (service: CallWay) => describe.each([[service, kits[service]]] as const)("a call through %s", (id, kit) => {
+export const callsThrough = (service: CallWay) => describe.concurrent.each([[service, kits[service]]] as const)("a call through %s", (id, kit) => {
   it("knows the bot and the chat so far, and carries both sides' words and sound", async () => {
     const { standIn, service } = await kit();
     const { line, remote, of, sees, talk } = await call({ standIn, service });
@@ -147,7 +147,7 @@ export const callsThrough = (service: CallWay) => describe.each([[service, kits[
     remote.startTalking();
     remote.personTalking = false;
     line.say({ kind: "result", full: "The Falcon is the lightest.", gist: "", when: "at-a-pause" });
-    await expect.poll(() => remote.askedToSay.length, { timeout: 16_000 }).toBe(1);
+    await sees(() => remote.askedToSay.length, 16_000).toBe(1);
     await sees(() => remote.talking).toBe(true);
   }, 25_000);
 
@@ -261,7 +261,7 @@ export const callsThrough = (service: CallWay) => describe.each([[service, kits[
     void remote.handsOverNothing();
     await sees(() => of("job").length).toBe(2);
     for (const { jobId } of of("job")) line.answerCalled(jobId, nothingStarted("No work is going on."), "stay-silent");
-    await expect.poll(timesSaid, { timeout: 5_000 }).toBe(1);
+    await sees(timesSaid, 5_000).toBe(1);
     await pause(4_000);
     expect(timesSaid()).toBe(1);
     expect(of("untold")).toEqual([]);
