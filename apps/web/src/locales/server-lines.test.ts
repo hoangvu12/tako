@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vite-plus/test";
 
+import { maySay } from "../../../../scripts/testing/may-say.ts";
 import de from "./de.json";
 import en from "./en.json";
 
@@ -47,6 +48,8 @@ interface Source {
 const nameOf = (node: ts.PropertyName | ts.Identifier) => node.getText().replace(/^["']|["']$/g, "");
 const isFunction = (node: ts.Node | undefined): node is FunctionLike => Boolean(node)
   && (ts.isFunctionDeclaration(node!) || ts.isArrowFunction(node!) || ts.isFunctionExpression(node!) || ts.isMethodDeclaration(node!));
+
+const makesALine = (text: string) => /\brole\b|patchMessage|notice|appLine/.test(text) || ["botId", "title", "body"].every((name) => text.includes(name));
 
 /** The English lines that reach a person in `paths`. `read` gives a file's text, or null when there is none. */
 export function findServerLines(paths: readonly string[], read: (path: string) => string | null, root: string): Finding[] {
@@ -271,6 +274,8 @@ export function findServerLines(paths: readonly string[], read: (path: string) =
   const valueOf = (one: ts.PropertyAssignment | ts.ShorthandPropertyAssignment) => (ts.isPropertyAssignment(one) ? one.initializer : one.name);
 
   for (const path of paths) {
+    const text = read(path);
+    if (text === null || !maySay(text, makesALine)) continue;
     const source = load(path);
     if (!source) continue;
     const at = (node: ts.Node, what: string) =>

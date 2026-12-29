@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, type TestContext } from "vite-plus/test";
 import { findRetryEntry, loadRetryList, retriesInCi, testIdentity } from "./ci-retry-list.mjs";
 import { retrySummary } from "./ci-retry-summary.mjs";
 
@@ -12,10 +12,12 @@ const RUNNER = fileURLToPath(new URL("./ci-retry-runner.ts", import.meta.url));
 const VP = join(ROOT, "node_modules", "vite-plus", "bin", "vp");
 const list = loadRetryList({});
 
-const scratch: string[] = [];
-afterEach(() => {
-  for (const directory of scratch.splice(0)) rmSync(directory, { recursive: true, force: true });
-});
+type WhenFinished = TestContext["onTestFinished"];
+function scratchFolder(prefix: string, whenFinished: WhenFinished) {
+  const directory = mkdtempSync(prefix);
+  whenFinished(() => rmSync(directory, { recursive: true, force: true }));
+  return directory;
+}
 
 describe("the known-flaky list", () => {
   it("names an existing test, an owner and a reason for every entry, once", () => {
@@ -96,11 +98,10 @@ describe("the job summary", () => {
   });
 });
 
-describe("the runner", () => {
+describe.concurrent("the runner", () => {
   /** A one-file vitest project: a listed test that fails its first attempt. */
-  function project() {
-    const directory = mkdtempSync(join(tmpdir(), "tako-ci-retry-"));
-    scratch.push(directory);
+  function project(whenFinished: WhenFinished) {
+    const directory = scratchFolder(join(tmpdir(), "tako-ci-retry-"), whenFinished);
     writeFileSync(join(directory, "flaky.test.mjs"), [
       'import { existsSync, writeFileSync } from "node:fs";',
       'const marker = new URL("./attempted", import.meta.url);',
@@ -129,27 +130,26 @@ describe("the runner", () => {
     return Object.fromEntries(report.testResults[0].assertionResults.map((test: { title: string; status: string }) => [test.title, test.status]));
   };
 
-  it("retries a listed test in CI, records it, and leaves other tests alone", async () => {
-    const directory = project();
+  it("retries a listed test in CI, records it, and leaves other tests alone", async ({ onTestFinished }) => {
+    const directory = project(onTestFinished);
     await vitest(directory, { CI: "true" });
     expect(results(directory)).toEqual({ "fails once": "passed", "fails always": "failed" });
     const lines = readFileSync(join(directory, "retries.jsonl"), "utf8").trim().split("\n").map((line) => JSON.parse(line));
     expect(lines).toEqual([{ file: "flaky.test.mjs", test: "group > fails once", retries: 1, state: "pass", error: "first attempt", platform: process.platform }]);
   }, 60_000);
 
-  it("gives a listed test no retry once its entry has expired", async () => {
-    const directory = project();
+  it("gives a listed test no retry once its entry has expired", async ({ onTestFinished }) => {
+    const directory = project(onTestFinished);
     const list = join(directory, "list.json");
     writeFileSync(list, readFileSync(list, "utf8").replace("9999-12-31", "2026-10-09"));
     await vitest(directory, { CI: "true" });
     expect(results(directory)).toEqual({ "fails once": "failed", "fails always": "failed" });
   }, 60_000);
 
-  it("stops retrying a file's listed tests once one of them fails every attempt", async () => {
+  it("stops retrying a file's listed tests once one of them fails every attempt", async ({ onTestFinished }) => {
     // A broken fixture, not a flake: three attempts of every listed test
     // would multiply the shard's time past its job cap.
-    const directory = mkdtempSync(join(tmpdir(), "tako-ci-retry-"));
-    scratch.push(directory);
+    const directory = scratchFolder(join(tmpdir(), "tako-ci-retry-"), onTestFinished);
     writeFileSync(join(directory, "broken.test.mjs"), [
       'import { appendFileSync } from "node:fs";',
       'const attempt = (name) => appendFileSync(new URL("./attempts", import.meta.url), `${name}\\n`);',
@@ -164,13 +164,12 @@ describe("the runner", () => {
     expect(readFileSync(join(directory, "attempts"), "utf8").trim().split("\n")).toEqual(["first", "first", "first", "second"]);
   }, 60_000);
 
-  it("reads its own list in a happy-dom test file, where the global URL is the DOM's", async () => {
+  it("reads its own list in a happy-dom test file, where the global URL is the DOM's", async ({ onTestFinished }) => {
     // A jsdom/happy-dom file must still load the default list. Beside
     // node_modules so happy-dom resolves, outside Vitest's excluded dependency tree.
     const ignoredByGit = join(ROOT, ".tako-scratch");
     mkdirSync(ignoredByGit, { recursive: true });
-    const directory = mkdtempSync(join(ignoredByGit, "ci-retry-"));
-    scratch.push(directory);
+    const directory = scratchFolder(join(ignoredByGit, "ci-retry-"), onTestFinished);
     writeFileSync(join(directory, "dom.test.mjs"), 'it("runs in a DOM", () => { expect(typeof document).toBe("object"); });\n');
     writeFileSync(join(directory, "vitest.config.mjs"), `export default { test: { globals: true, environment: "happy-dom", include: ["dom.test.mjs"], runner: ${JSON.stringify(RUNNER)} } };\n`);
     const { code, output } = await vitest(directory, { CI: "true", TAKO_VITEST_RETRY_LIST: undefined });
@@ -181,8 +180,8 @@ describe("the runner", () => {
     expect(existsSync(join(directory, "retries.jsonl"))).toBe(false);
   }, 60_000);
 
-  it("runs every test without retries when the list cannot be read", async () => {
-    const directory = project();
+  it("runs every test without retries when the list cannot be read", async ({ onTestFinished }) => {
+    const directory = project(onTestFinished);
     const { output } = await vitest(directory, { CI: "true", TAKO_VITEST_RETRY_LIST: join(directory, "missing.json") });
     expect(output).not.toContain("Unhandled");
     expect(results(directory)).toEqual({ "fails once": "failed", "fails always": "failed" });
@@ -190,8 +189,8 @@ describe("the runner", () => {
     expect(logged).toEqual([{ listError: expect.stringContaining("the flaky-test list could not be read") }]);
   }, 60_000);
 
-  it("never retries outside CI", async () => {
-    const directory = project();
+  it("never retries outside CI", async ({ onTestFinished }) => {
+    const directory = project(onTestFinished);
     await vitest(directory, { CI: undefined });
     expect(results(directory)).toEqual({ "fails once": "failed", "fails always": "failed" });
     expect(existsSync(join(directory, "retries.jsonl"))).toBe(false);

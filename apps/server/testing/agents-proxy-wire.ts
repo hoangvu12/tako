@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
 import { waitForExit } from "./cleanup.ts";
 
 export type RpcRequest = { method: string; params?: unknown };
@@ -10,7 +11,7 @@ export type WireTool = { name: string; description: string; inputSchema: Record<
 export async function proxyLines(entry: string, env: Record<string, string>, requests: RpcRequest[]): Promise<string[]> {
   const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("TAKO_")));
   const child = spawn(process.execPath, [entry], {
-    env: { ...inherited, TAKO_HARNESS_URL: "http://127.0.0.1:9", TAKO_BOT_ID: "bot-golden", TAKO_THREAD_ID: "thread-golden", TAKO_COMMS_TOKEN: "unused", ...env },
+    env: { ...inherited, NODE_COMPILE_CACHE: join(homedir(), "compiled"), TAKO_HARNESS_URL: "http://127.0.0.1:9", TAKO_BOT_ID: "bot-golden", TAKO_THREAD_ID: "thread-golden", TAKO_COMMS_TOKEN: "unused", ...env },
     stdio: ["pipe", "pipe", "inherit"],
   });
   try {
@@ -34,7 +35,8 @@ export async function proxyLines(entry: string, env: Record<string, string>, req
       for (const [index, request] of requests.entries()) child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id: index + 1, ...request })}\n`);
     });
   } finally {
-    await waitForExit(child, { signal: "SIGTERM" });
+    child.stdin.end();
+    await waitForExit(child);
   }
 }
 
@@ -47,7 +49,9 @@ export async function toolsListWire(entry: string, env: Record<string, string>):
 }
 
 export async function wireForEveryProfile(entry: string, profiles: Record<string, Record<string, string>>): Promise<Record<string, string>> {
-  return Object.fromEntries(await Promise.all(Object.entries(profiles).map(async ([name, env]) => [name, await toolsListWire(entry, env)] as const)));
+  const wireOf = async ([name, env]: [string, Record<string, string>]) => [name, await toolsListWire(entry, env)] as const;
+  const [compilesForAll, ...others] = Object.entries(profiles);
+  return Object.fromEntries([await wireOf(compilesForAll!), ...await Promise.all(others.map(wireOf))]);
 }
 
 export const bytes = (text: string) => Buffer.byteLength(text, "utf8");

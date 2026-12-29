@@ -1,5 +1,6 @@
 import ts from "typescript";
 
+import { maySay } from "../../../../scripts/testing/may-say.ts";
 import { eachNode, sourcesUnder, unique, type Source } from "./read-source.ts";
 import { kindsIn } from "./read-types.ts";
 
@@ -8,6 +9,7 @@ const OPENS = new Set(["WebSocket", "EventSource", "RTCPeerConnection", "WebTran
 export function liveIn(sources: readonly Source[]): string[] {
   const ways: string[] = [];
   for (const source of sources) {
+    if (![...OPENS].some((name) => source.text.includes(name))) continue;
     eachNode(source, (node) => {
       if (ts.isNewExpression(node) && OPENS.has(node.expression.getText().replace(/^(?:window|globalThis|self)\./, ""))) {
         ways.push(`${node.expression.getText().replace(/^(?:window|globalThis|self)\./, "")} opened in ${source.file}`);
@@ -20,6 +22,7 @@ export function liveIn(sources: readonly Source[]): string[] {
 export function takenIn(sources: readonly Source[]): string[] {
   const ways: string[] = [];
   for (const source of sources) {
+    if (!maySay(source.text, (text) => text.includes("upgrade"))) continue;
     eachNode(source, (node) => {
       if (!ts.isCallExpression(node)) return;
       const [event] = node.arguments;

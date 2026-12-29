@@ -20,9 +20,20 @@ export function sourcesUnder(folder: string): Source[] {
 
 export const sourceOf = (file: string): Source => ({ file, text: readFileSync(join(ROOT, file), "utf8") });
 
-export function eachNode({ file, text }: Source, visit: (node: ts.Node, source: ts.SourceFile) => void): void {
+const parsed = new WeakMap<Source, ts.SourceFile>();
+
+function parse(source: Source): ts.SourceFile {
+  const known = parsed.get(source);
+  if (known) return known;
+  const { file, text } = source;
   const kind = file.endsWith(".tsx") ? ts.ScriptKind.TSX : /\.[mc]?js$/.test(file) ? ts.ScriptKind.JS : ts.ScriptKind.TS;
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
+  const made = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
+  parsed.set(source, made);
+  return made;
+}
+
+export function eachNode(given: Source, visit: (node: ts.Node, source: ts.SourceFile) => void): void {
+  const source = parse(given);
   const walk = (node: ts.Node) => { visit(node, source); ts.forEachChild(node, walk); };
   walk(source);
 }

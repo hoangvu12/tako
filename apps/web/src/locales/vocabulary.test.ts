@@ -6,6 +6,7 @@ import ts from "typescript";
 import { describe, expect, it } from "vite-plus/test";
 
 import { PROVIDER_NAME as RETIRED_PROVIDER, PROVIDER_WORD } from "../../../../scripts/provider-names.ts";
+import { maySay } from "../../../../scripts/testing/may-say.ts";
 import en from "./en.json";
 import { locales } from "./index";
 
@@ -42,9 +43,11 @@ function* sources(dir: string): Generator<string> {
   }
 }
 
-function literals(path: string): Array<{ line: number; text: string }> {
+const saysRetired = (text: string) => RETIRED.some(([, pattern]) => pattern.test(text));
+
+function literals(path: string, source: string): Array<{ line: number; text: string }> {
   const kind = path.endsWith(".tsx") ? ts.ScriptKind.TSX : /\.(?:mjs|cjs|js)$/.test(path) ? ts.ScriptKind.JS : ts.ScriptKind.TS;
-  const file = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest, false, kind);
+  const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, false, kind);
   const found: Array<{ line: number; text: string }> = [];
   const visit = (node: ts.Node) => {
     if (ts.isStringLiteralLike(node) || ts.isJsxText(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) {
@@ -60,8 +63,10 @@ function hardcodedFindings(): Array<{ file: string; line: number; text: string; 
   const found: Array<{ file: string; line: number; text: string; what: string[] }> = [];
   for (const top of SCANNED) {
     for (const path of sources(join(ROOT, top))) {
+      const source = readFileSync(path, "utf8");
+      if (!maySay(source, saysRetired)) continue;
       const file = relative(ROOT, path).split("\\").join("/");
-      for (const { line, text } of literals(path)) {
+      for (const { line, text } of literals(path, source)) {
         const what = retiredIn(text);
         if (what.length > 0) found.push({ file, line, text, what });
       }
