@@ -1,3 +1,3 @@
 import { staysInStep } from "./testing/stays-in-step.ts";
 
-staysInStep("deepgram");
+staysInStep("deepgram", "result-said-once");

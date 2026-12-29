@@ -1,3 +1,3 @@
 import { staysInStep } from "./testing/stays-in-step.ts";
 
-staysInStep("openai");
+staysInStep("openai", "result-said-once");

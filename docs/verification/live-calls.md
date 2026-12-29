@@ -17,8 +17,9 @@ pnpm exec vp test run apps/server/voice/controller.test.ts apps/server/voice/ope
 `apps/server/voice/testing/calls-through.ts` is one list of cases that every service passes:
 talk, interrupt, a job, a result at a pause, a quiet note, a refused key, a used-up
 allowance and a dropped line. `apps/server/voice/testing/stays-in-step.ts` is the list for a
-call on the real server. Each service runs them in a file of its own, such as
-`apps/server/voice/calls-through-xai.test.ts` and `apps/server/voice/stays-in-step-xai.e2e.test.ts`,
+call on the real server. Each service runs the first list in a file of its own, such as
+`apps/server/voice/calls-through-xai.test.ts`, and the second in three or four, such as
+`apps/server/voice/stays-in-step-xai.e2e.test.ts` and `apps/server/voice/stays-in-step-xai-hand-overs.e2e.test.ts`, each with its own server,
 so that they run beside each other. What only Grok does is in
 `apps/server/voice/grok-requests.test.ts` and `apps/server/voice/grok-results.test.ts`.
 

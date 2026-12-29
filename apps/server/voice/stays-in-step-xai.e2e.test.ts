@@ -1,3 +1,3 @@
 import { staysInStep } from "./testing/stays-in-step.ts";
 
-staysInStep("xai");
+staysInStep("xai", "result-said-once");

@@ -65,7 +65,7 @@ apps/web/src/lib/call/                 apps/server/voice/
   adapter with its models, list it in `registry.ts`, and add its name and key to
   `packages/shared/voice-services.ts` and `settings.ts`. Then write its stand-in, add
   both to `testing/service-calls.ts` and give the service its own `calls-through-<service>.test.ts`
-  and `stays-in-step-<service>.e2e.test.ts`: every service passes the same cases.
+  and `stays-in-step-<service>.e2e.test.ts` with the files of its other parts beside it: every service passes the same cases.
 - **A mix** is one more service to everything outside it: `mixed/service.ts` builds a
   `CallService` out of a hearing, a thinking and a speaking part, and `mixed/mixed-call.ts`
   holds the call: it decides when the person has finished, has the answer thought, and has it
