@@ -1,4 +1,4 @@
-import type { ProjectLookAnswer, WireProject } from "../../../../../packages/shared/projects";
+import type { ProjectChange, ProjectLookAnswer, WireProject } from "../../../../../packages/shared/projects";
 import { snapshotArrays } from "../api";
 import { useChanges } from "./changes";
 import type { Read } from "./read";
@@ -35,6 +35,7 @@ export interface ProjectSaves {
   busy(of: string): boolean;
   add(what: ProjectToAdd, deviceId: string): Promise<AddedProject>;
   setFolder(id: string, folder: { deviceId: string; path: string }): Promise<unknown>;
+  change(id: string, change: Omit<ProjectChange, "name">): Promise<unknown>;
   remove(id: string): Promise<unknown>;
 }
 
@@ -46,6 +47,16 @@ export function useProjectSaves(): ProjectSaves {
     busy,
     add: (what, deviceId) => saveForReply<AddedProject>({ of: "path" in what ? what.path : what.address, path: PATH, method: "POST", body: { ...what, ...("path" in what ? { instead: true } : {}), deviceId }, replied: newList }),
     setFolder: (id, folder) => saveForReply<ProjectList>({ of: id, path: one(id), method: "PATCH", body: { folder }, replied: newList }),
+    change: (id, { setupCommand, clearing, clearingRules }) => saveForReply({
+      of: id, path: one(id), method: "PATCH", body: { setupCommand, clearing, clearingRules },
+      undoable: true,
+      applied: ({ projects }) => ({ projects: projects.map((project) => (project.id !== id ? project : {
+        ...project,
+        ...(setupCommand === undefined ? {} : { setupCommand: setupCommand ?? undefined }),
+        ...(clearing === undefined ? {} : { clearing: clearing ?? undefined }),
+        ...(clearingRules ? { clearingRules: { ...project.clearingRules, ...clearingRules } } : {}),
+      })) }),
+    }),
     remove: (id) => saveForReply<ProjectList>({ of: id, path: one(id), method: "DELETE", replied: newList }),
   };
 }

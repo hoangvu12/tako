@@ -159,6 +159,40 @@ it.concurrent("lets a thread that began in the project's folder move into a work
   expect((await bots.api(server, "POST", `bots/${desk.id}/tasks/${desk.threadId}/worktree`)).status).toBe(409);
 }, 120_000);
 
+it.concurrent("stops a setup command with its thread, and runs it again when somebody writes", async () => {
+  const desk = await bots.bot(server, "Stopper"), mill = repository("mill");
+  const { project } = (await bots.api(server, "POST", "projects", { path: mill })).body as { project: WireProject };
+  const runs = () => (existsSync(bots.gate("mill-runs")) ? readFileSync(bots.gate("mill-runs"), "utf8").trim().split("\n") : []);
+  const setupCommand = `echo $$ >> "${bots.gate("mill-runs")}"; while [ ! -e "${bots.gate("mill-may-end")}" ]; do read -t 1 line < /dev/zero || :; done`;
+  expect((await bots.api(server, "PATCH", `projects/${project.id}`, { setupCommand })).status).toBe(200);
+  bots.script(desk,
+    { key: "stop-go", match: ["STOP-GO"], steps: [start("Wheel", mill, "worktree")], reply: "Started." },
+    { key: "stop-again", match: ["ONCE-MORE"], reply: "Wheel done." },
+    { key: "stop-end", ...finished });
+  await bots.say(desk, "STOP-GO");
+  await soon(() => runs().length).toEqual(1);
+  const { threadId } = await thread(desk, "Wheel");
+  expect((await bots.api(server, "POST", `bots/${desk.id}/interrupt`, { threadId })).status).toBe(200);
+  await bots.settledThread(desk, threadId);
+  await soon(() => { try { process.kill(Number(runs()[0]), 0); return "runs"; } catch { return "gone"; } }).toEqual("gone");
+  bots.open("mill-may-end");
+  expect((await bots.api(server, "POST", `bots/${desk.id}/messages`, { threadId, text: "ONCE-MORE" })).status).toBe(202);
+  await soon(() => bots.ran("stop-again")).toEqual(1);
+  expect(runs()).toHaveLength(2);
+  expect(bots.prompt("stop-again")).toContain("setup command ran in it");
+}, 120_000);
+
+it.concurrent("lets a bot turn a clearing rule on, and Undo turns it off again", async () => {
+  const desk = await bots.bot(server, "Tidier"), rules = async () => (await bots.api(server, "GET", "config")).body.worktrees;
+  bots.script(desk, { key: "tidy-go", match: ["TIDY-GO"], steps: [{ tool: "tako_action", arguments: { action: "config.set-worktree-clearing", input: { worktrees: { archivedDays: 9 } } } }], reply: "Done." });
+  await bots.say(desk, "TIDY-GO");
+  await soon(async () => (await rules()).archivedDays).toEqual(9);
+  await bots.settled(desk);
+  const card = (await bots.messages(server, desk.threadId)).find((message) => message.card?.settingsChange)?.card;
+  expect((await bots.api(server, "POST", `threads/${desk.threadId}/undo`, { requestId: card?.requestId })).status).toBe(200);
+  expect((await rules()).archivedDays).toBe(null);
+}, 120_000);
+
 it.concurrent("makes new worktrees in the folder chosen for the computer and refuses one inside a project", async () => {
   const well = repository("well"), chosen = bots.gate("fast-disk");
   mkdirSync(join(well, "inside"));

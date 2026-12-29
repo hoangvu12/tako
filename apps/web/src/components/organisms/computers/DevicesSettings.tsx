@@ -10,18 +10,21 @@ import { BrowserGroup } from "@/components/organisms/settings/BrowserSettingsRow
 import { FormDialog, FormField } from "@/components/molecules/FormDialog";
 import { NavRow, NoteRow } from "@/components/molecules/Row";
 import { SwitchRow } from "@/components/molecules/ControlRows";
-import { useSubPage } from "@/components/molecules/sub-page";
+import { useSubPage, type SubPageNav } from "@/components/molecules/sub-page";
 import { OnBotDevice } from "@/components/organisms/app-frame/OnBotDevice";
-import { WorktreesGroup, WorktreesPage, type WorktreePage } from "./WorktreeSettings";
+import { levelOnPage, levelPage } from "@/components/organisms/projects/add-levels";
+import { WorktreeFolderPages, WorktreesGroup, WorktreesPage, type WorktreePage } from "./WorktreeSettings";
 import { Card, RowSection, Rows } from "@/components/molecules/RowGroup";
 import { Laptop } from "@/icons";
 import { NotRefreshed, UntilLoaded } from "@/components/molecules/LoadFailed";
 
 const PAGE = "device:";
-export function deviceOnPage(page: string | undefined): { id: string; worktrees?: WorktreePage } | undefined {
+interface PageOfDevice { id: string; worktrees?: WorktreePage | "other-folder" }
+export function deviceOnPage({ at, stack = [] }: Pick<SubPageNav, "at" | "stack">): PageOfDevice | undefined {
+  const page = levelOnPage(at) ? stack.findLast(({ id }) => id.startsWith(PAGE))?.id : at;
   if (!page?.startsWith(PAGE)) return undefined;
   const [id, worktrees] = page.slice(PAGE.length).split("/") as [string, WorktreePage?];
-  return { id, worktrees };
+  return { id, worktrees: levelOnPage(at) ? "other-folder" : worktrees };
 }
 
 const unreachable = ({ unreachablePort }: WireDevice) => (unreachablePort === undefined ? undefined : t("settings.devices.unreachable", { port: unreachablePort }));
@@ -43,7 +46,7 @@ export function DevicesGroup() {
   );
 }
 
-export function DevicePage({ deviceId, worktrees }: { deviceId: string; worktrees?: WorktreePage }) {
+export function DevicePage({ deviceId, worktrees }: { deviceId: string; worktrees?: PageOfDevice["worktrees"] }) {
   const { open } = useSubPage();
   const listed = useDevices(), saves = useDeviceSaves(deviceId);
   const device = listed.value?.devices.find(({ id }) => id === deviceId);
@@ -51,7 +54,11 @@ export function DevicePage({ deviceId, worktrees }: { deviceId: string; worktree
   if (!device) return null;
   if (!device.online) return <Card data-settings-block="device"><NoteRow>{statusOf(device)}</NoteRow></Card>;
 
-  const settings = worktrees ? <WorktreesPage page={worktrees} /> : (
+  const chooseFolder = () => {
+    const page = levelPage({ at: "device", id: deviceId, name: device.name }, true);
+    open(page.id, page.title);
+  };
+  const settings = worktrees === "other-folder" ? <WorktreeFolderPages /> : worktrees ? <WorktreesPage page={worktrees} onOtherFolder={chooseFolder} /> : (
     <>
       <WorktreesGroup onOpen={(page, title) => open(`${PAGE}${deviceId}/${page}`, title)} />
       {!device.self && <BrowserGroup />}

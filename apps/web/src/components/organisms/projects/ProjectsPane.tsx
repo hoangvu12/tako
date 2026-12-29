@@ -5,10 +5,13 @@ import { TextField } from "@/components/atoms/TextField";
 import { FormDialog, FormField } from "@/components/molecules/FormDialog";
 import { NotRefreshed, UntilLoaded } from "@/components/molecules/LoadFailed";
 import { PageIntro } from "@/components/molecules/PageHead";
-import { ItemRow, NavRow } from "@/components/molecules/Row";
+import { SelectRow } from "@/components/molecules/ControlRows";
+import { ColRow, HintOrError, ItemRow, NavRow, RowText } from "@/components/molecules/Row";
+import { SavedField } from "@/components/molecules/SavedFields";
 import { Card } from "@/components/molecules/RowGroup";
 import { useSubPage, type SubPageNav } from "@/components/molecules/sub-page";
 import { WindowPresence } from "@/components/molecules/Window";
+import { ClearingRulesRows } from "@/components/organisms/computers/WorktreeSettings";
 import { AdminOnly } from "@/components/organisms/settings/AdminOnly";
 import { Folder, Plus } from "@/icons";
 import { t } from "@/lib/i18n";
@@ -17,6 +20,7 @@ import { briefPath } from "@/lib/brief-path";
 import { useDevices } from "@/state/server-data/devices";
 import { useProjectRename, useProjects, useProjectSaves } from "@/state/server-data/projects";
 import { PROJECT_NAME_MAX, type WireProject } from "../../../../../../packages/shared/projects";
+import { NO_CLEARING, SETUP_COMMAND_MAX } from "../../../../../../packages/shared/worktree-clearing";
 import { FolderPages } from "./FolderPages";
 import { addPage, levelOnPage, levelPage, projectOnPage, projectPage } from "./add-levels";
 
@@ -71,6 +75,7 @@ function ProjectPage({ id }: { id: string }) {
     <>
       <Card data-settings-block="project">
         <NavRow data-panel-row="project-name" title={t("projects.name")} value={project.name} onClick={() => setNaming(true)} />
+        <SetupCommandRow project={project} />
       </Card>
       {folders.length > 0 && (
         <Card label={t("projects.folder")}>
@@ -79,12 +84,49 @@ function ProjectPage({ id }: { id: string }) {
           ))}
         </Card>
       )}
+      <ProjectWorktrees project={project} />
       <Card>
         <ItemRow title={t("projects.remove")} hint={t("projects.removeHint")} error={problem}>
           <Button size="row" data-project-remove="" busy={saves.busy(id)} onClick={() => { saves.remove(id).then(back, (error) => setProblem(friendlyError(error))); }}>{t("projects.removeButton")}</Button>
         </ItemRow>
       </Card>
       <WindowPresence>{naming && <NameDialog key="name" project={project} onClose={() => setNaming(false)} onRenamed={(name) => open(projectPage(id, name).id, name)} />}</WindowPresence>
+    </>
+  );
+}
+
+function useProjectChange(id: string) {
+  const { change } = useProjectSaves();
+  const [problem, setProblem] = useState("");
+  const save = (next: Parameters<typeof change>[1]) => {
+    setProblem("");
+    change(id, next).catch((error) => setProblem(friendlyError(error)));
+  };
+  return { save, problem };
+}
+
+function SetupCommandRow({ project: { id, setupCommand = "" } }: { project: WireProject }) {
+  const { save, problem } = useProjectChange(id);
+  const title = t("settings.project.setupCommand");
+  return (
+    <ColRow data-panel-row="project-setup">
+      <div>
+        <RowText title={title} hint={problem ? <HintOrError hint={t("settings.project.setupHint")} error={problem} /> : t("settings.project.setupHint")} />
+      </div>
+      <SavedField aria-label={title} value={setupCommand} maxLength={SETUP_COMMAND_MAX} spellCheck={false} autoCapitalize="off" autoCorrect="off" onSave={(command) => save({ setupCommand: command || null })} className="w-full font-mono" />
+    </ColRow>
+  );
+}
+
+function ProjectWorktrees({ project: { id, clearing, clearingRules } }: { project: WireProject }) {
+  const { save, problem } = useProjectChange(id);
+  return (
+    <>
+      <Card>
+        <SelectRow wholeValue data-panel-row="project-clearing" title={t("settings.worktrees.clear")} error={clearing === "own" ? undefined : problem} value={clearing ?? "computer"} onChange={(next) => save({ clearing: next === "computer" ? null : next })}
+          options={[{ value: "computer", label: t("settings.project.sameAsComputer") }, { value: "off", label: t("botPanel.sheet.off") }, { value: "own", label: t("settings.project.ownRules") }]} />
+      </Card>
+      {clearing === "own" && <ClearingRulesRows rules={{ ...NO_CLEARING, ...clearingRules }} error={problem} onChange={(change) => save({ clearingRules: change })} />}
     </>
   );
 }

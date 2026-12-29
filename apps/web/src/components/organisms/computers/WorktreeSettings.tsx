@@ -3,16 +3,13 @@ import { useState } from "react";
 import { SavedField } from "@/components/molecules/SavedFields";
 import { RadioGroup } from "@/components/atoms/Radio";
 import { Switch } from "@/components/atoms/Switch";
-import { TextField } from "@/components/atoms/TextField";
 import { ChoiceRow, SelectRow, SwitchRow } from "@/components/molecules/ControlRows";
 import { FoldRow } from "@/components/molecules/Fold";
-import { FormDialog, FormField } from "@/components/molecules/FormDialog";
 import { ItemRow, NavRow } from "@/components/molecules/Row";
 import { Card, CardLabel } from "@/components/molecules/RowGroup";
-import { WindowPresence } from "@/components/molecules/Window";
+import { FolderPages } from "@/components/organisms/projects/FolderPages";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { useThisComputerFolderPicker } from "@/lib/other-device";
 import { useWorktreeSettings } from "@/state/server-data/worktrees";
 import { CLEARING_DAYS, clears, KEEP_WITH, type ClearingRules, type WorktreeSettings } from "../../../../../../packages/shared/worktree-clearing";
 
@@ -29,43 +26,27 @@ export function WorktreesGroup({ onOpen }: { onOpen: (page: WorktreePage, title:
   );
 }
 
-export function WorktreesPage({ page }: { page: WorktreePage }) {
+export function WorktreesPage({ page, onOtherFolder }: { page: WorktreePage; onOtherFolder: () => void }) {
   const { saved, save, error } = useWorktreeSettings();
   if (!saved) return null;
-  if (page === "folder") return <FolderChoice folder={saved.folder} error={error} onChoose={(folder) => save({ folder })} />;
+  if (page === "folder") return <FolderChoice folder={saved.folder} error={error} onOwn={() => void save({ folder: null })} onOther={onOtherFolder} />;
   return <ClearingRulesRows rules={saved} error={error} onChange={(change) => void save(change)} />;
 }
 
-function FolderChoice({ folder, error, onChoose }: { folder: WorktreeSettings["folder"]; error: string; onChoose: (folder: string | null) => Promise<void> }) {
-  const [typing, setTyping] = useState(false);
-  const pickFolder = useThisComputerFolderPicker();
-  const choose = async () => {
-    if (!pickFolder) return setTyping(true);
-    const chosen = await pickFolder(folder ?? undefined);
-    if (chosen) void onChoose(chosen);
-  };
+function FolderChoice({ folder, error, onOwn, onOther }: { folder: WorktreeSettings["folder"]; error: string; onOwn: () => void; onOther: () => void }) {
   return (
-    <>
-      <RadioGroup label={t("settings.worktrees.folderTitle")} chooses="on-press" value={folder === null ? "own" : "other"} onValueChange={(choice) => { if (choice === "own") void onChoose(null); }}>
-        <Card footnote={t("settings.worktrees.folderNote")} error={error} data-settings-block="worktree-folder">
-          <ChoiceRow value="own" title={t("settings.worktrees.own")} hint={t("settings.worktrees.ownHint")} />
-          <ChoiceRow value="other" title={t("settings.worktrees.other")} hint={folder ?? t("settings.worktrees.otherHint")} onClick={() => void choose()} />
-        </Card>
-      </RadioGroup>
-      <WindowPresence>{typing && <TypedFolder key="folder" folder={folder ?? ""} onSave={onChoose} onClose={() => setTyping(false)} />}</WindowPresence>
-    </>
+    <RadioGroup label={t("settings.worktrees.folderTitle")} chooses="on-press" value={folder === null ? "own" : "other"} onValueChange={(choice) => { if (choice === "own") onOwn(); }}>
+      <Card footnote={t("settings.worktrees.folderNote")} error={error} data-settings-block="worktree-folder">
+        <ChoiceRow value="own" title={t("settings.worktrees.own")} hint={t("settings.worktrees.ownHint")} />
+        <ChoiceRow value="other" title={t("settings.worktrees.other")} hint={folder ?? t("settings.worktrees.otherHint")} onClick={onOther} />
+      </Card>
+    </RadioGroup>
   );
 }
 
-function TypedFolder({ folder, onSave, onClose }: { folder: string; onSave: (folder: string) => Promise<void>; onClose: () => void }) {
-  const [path, setPath] = useState(folder);
-  return (
-    <FormDialog title={t("settings.worktrees.folderTitle")} canSave={Boolean(path.trim())} onSave={() => { void onSave(path.trim()); onClose(); }} onClose={onClose}>
-      <FormField label={t("settings.worktrees.folder")}>
-        <TextField autoFocus value={path} onValueChange={setPath} />
-      </FormField>
-    </FormDialog>
-  );
+export function WorktreeFolderPages() {
+  const { saveOrThrow } = useWorktreeSettings();
+  return <FolderPages choose={({ path }) => saveOrThrow({ folder: path })} />;
 }
 
 export function ClearingRulesRows({ rules, error, onChange }: { rules: ClearingRules; error: string; onChange: (change: Partial<ClearingRules>) => void }) {

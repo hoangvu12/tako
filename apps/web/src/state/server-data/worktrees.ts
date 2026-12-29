@@ -8,17 +8,21 @@ import type { WorktreeSettings } from "../../../../../packages/shared/worktree-c
 import { useStore, type ConfigStatus } from "../store";
 import { sendTo } from "./changes";
 
-export function useWorktreeSettings(): { saved: WorktreeSettings | undefined; error: string; save(change: Partial<WorktreeSettings>): Promise<void> } {
+export function useWorktreeSettings(): { saved: WorktreeSettings | undefined; error: string; save(change: Partial<WorktreeSettings>): Promise<void>; saveOrThrow(change: Partial<WorktreeSettings>): Promise<void> } {
   const { state, dispatch } = useStore();
   const device = useOtherDevice()?.id ?? THIS_DEVICE;
   const [error, setError] = useState("");
+  const saveOrThrow = async (change: Partial<WorktreeSettings>) => {
+    const config = await sendTo<ConfigStatus>(device, { path: "/api/config", method: "PATCH", body: { worktrees: change } });
+    dispatch({ type: "configStatus", config });
+  };
   return {
     saved: state.config?.worktrees,
     error,
+    saveOrThrow,
     async save(change) {
       setError("");
-      await sendTo<ConfigStatus>(device, { path: "/api/config", method: "PATCH", body: { worktrees: change } })
-        .then((config) => dispatch({ type: "configStatus", config }), (cause: unknown) => setError(friendlyError(cause, t("settings.worktrees.error"))));
+      await saveOrThrow(change).catch((cause: unknown) => setError(friendlyError(cause, t("settings.worktrees.error"))));
     },
   };
 }

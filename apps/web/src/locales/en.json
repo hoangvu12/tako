@@ -4010,6 +4010,7 @@
   "settings.worktrees.error": "Couldn't save the worktree settings.",
   "settings.project.name": "Project name",
   "settings.project.setupCommand": "Setup command",
+  "settings.project.setupHint": "Runs once in every new worktree: a separate copy of the project that a subagent works in.",
   "settings.project.ownRules": "Own rules",
   "settings.project.sameAsComputer": "Same as the computer",
   "settings.home.title": "Home",
