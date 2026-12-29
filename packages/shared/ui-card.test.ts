@@ -4,7 +4,7 @@ import { parseShowUi, parseUiUpdate, uiCardAction, type UiCard } from "./ui-card
 
 const BASIC = "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json";
 const TAKO = "https://github.com/hoangvu12/tako/a2ui/v1_0/catalog.json";
-const CAN_USE = "This card can use Text, Image, Icon, Video, AudioPlayer, Row, Column, List, Card, Tabs, Divider, Modal, Button, TextField, CheckBox, ChoicePicker, Slider, DateTimeInput, and from Tako's catalog Badge, Progress, Markdown, CodeBlock, Table, Chart, Carousel and NumberStepper.";
+const CAN_USE = "This card can use Text, Image, Icon, Video, AudioPlayer, Row, Column, List, Card, Tabs, Divider, Modal, Button, TextField, CheckBox, ChoicePicker, Slider, DateTimeInput, and from Tako's catalog Badge, Progress, Markdown, CodeBlock, Table, Chart, Carousel, NumberStepper and DayPicker.";
 
 function card(components: unknown[]): unknown[] {
   return [

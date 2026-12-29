@@ -1,23 +1,88 @@
-import type { CSSProperties, ReactNode } from "react";
+import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { JsonValue } from "../../../../../../packages/shared/json";
-import { uiAccessibleLabel, uiInputValue, uiString, type UiComponent, type UiScope } from "../../../../../../packages/shared/ui-card";
-import { WIDGET_LIMITS } from "../../../../../../packages/shared/widget";
+import { uiAccessibleLabel, uiInputValue, uiString, uiTakesOwnWords, type UiComponent, type UiScope } from "../../../../../../packages/shared/ui-card";
+import { WIDGET_LIMITS, WIDGET_WEEKDAYS } from "../../../../../../packages/shared/widget";
 import { CheckboxRow } from "@/components/atoms/Checkbox";
 import { NumberField } from "@/components/molecules/NumberField";
 import { RadioGroup, RadioRow } from "@/components/atoms/Radio";
 import { Slider } from "@/components/atoms/Slider";
 import { TextArea } from "@/components/atoms/TextArea";
+import { TextField } from "@/components/atoms/TextField";
 import { DateField } from "@/components/molecules/DateField";
 import { Dropdown } from "@/components/molecules/Dropdown";
 import { TimePicker } from "@/components/molecules/TimePicker";
+import { WeekdayPicker } from "@/components/molecules/WeekdayPicker";
+import { AskChoices, AskReply, choiceLetter } from "@/components/organisms/message-cards/AskCard";
 import { CARD_FIELD_SHARE, CardCaption, CardCheckbox, CardTextField, ROOM_FOR_A_TIME } from "./CardFields";
+import { widgetDaysCaption, widgetWeekdays } from "./widget-days";
 
 export interface UiInputPlace {
   uid: string;
   card: { components: UiComponent[]; dataModel?: JsonValue; done?: true };
   enter(componentId: string, scope: UiScope, value: JsonValue): void;
+  pickOne?: { id: string; isSending: boolean; pick(value: string): void };
+}
+
+interface Choice {
+  value: string;
+  label: string;
+  description?: string;
+}
+
+const OWN_WORDS = " own words";
+
+function PickOneRows({ label, isTitle, options, picked, takesOwnWords, isLocked, at }: {
+  label: string; isTitle: boolean; options: readonly Choice[]; picked?: string; takesOwnWords: boolean; isLocked: boolean; at: NonNullable<UiInputPlace["pickOne"]>;
+}) {
+  const [ownWords, setOwnWords] = useState("");
+  const chosen = options.find((option) => option.value === picked);
+  const pickLabelled = (words: string) => at.pick(options.find((option) => option.label === words)?.value ?? words);
+  return (
+    <>
+      <div dir="auto" className={isTitle ? "min-w-0 break-words text-lead font-semibold text-ink" : "min-w-0 break-words text-body text-ink-secondary"}>{label}</div>
+      <div className="-mb-2 mt-1 min-w-0">
+        <AskChoices choices={options} label={label} picked={chosen ? [chosen.label] : []} sending={at.isSending ? chosen?.label ?? null : null} disabled={isLocked || (at.isSending && !chosen)} onPick={pickLabelled} />
+        {takesOwnWords && !isLocked && (
+          <div className="mt-px">
+            <AskReply letter={choiceLetter(options.length)} label={t("question.somethingElse")} placeholder={t("question.somethingElse")} value={ownWords} onChange={setOwnWords} onSend={pickLabelled} sending={at.isSending} maxLength={WIDGET_LIMITS.fieldValue} />
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+function ChoiceList({ id, label, options, picked, takesOwnWords, disabled, enter }: {
+  id: string; label: string; options: readonly Choice[]; picked?: string; takesOwnWords: boolean; disabled: boolean; enter(value: string[]): void;
+}) {
+  const ownField = useRef<HTMLInputElement>(null);
+  const isOffered = picked === undefined || options.some((option) => option.value === picked);
+  const [isOwn, setOwn] = useState(!isOffered);
+  const [ownWords, setOwnWords] = useState(isOffered ? "" : picked);
+  const [hasChosen, setChosen] = useState(false);
+  const listed = options.map(({ value, label: name, description }) => ({ value, label: name, ...(description ? { hint: description } : {}) }));
+  return (
+    <>
+      <Dropdown look="card" id={id} label={label} value={isOwn ? OWN_WORDS : picked ?? ""} placeholder={t("widget.choose")}
+        options={takesOwnWords ? [...listed, { value: OWN_WORDS, label: t("question.other") }] : listed} disabled={disabled}
+        onValueChange={(value) => {
+          setChosen(true);
+          setOwn(value === OWN_WORDS);
+          enter(value !== OWN_WORDS ? [value] : ownWords.trim() ? [ownWords.trim()] : []);
+        }}
+        focusAfterPick={() => ownField.current} />
+      {isOwn && (
+        <TextField ref={ownField} size="card" dir="auto" autoFocus={hasChosen && !disabled} value={ownWords} disabled={disabled} maxLength={WIDGET_LIMITS.fieldValue}
+          placeholder={t("question.otherPlaceholder")} aria-label={t("question.otherPlaceholder")}
+          onValueChange={(words) => {
+            setOwnWords(words);
+            enter(words.trim() ? [words.trim()] : []);
+          }} />
+      )}
+    </>
+  );
 }
 
 const fieldName = (id: string, scope: UiScope) => `${id}${scope.path}`.replace(/[^\w-]/gu, (letter) => `-${letter.codePointAt(0)!.toString(36)}-`);
@@ -71,7 +136,7 @@ export function UiCardInput({ component, scope, at, style }: { component: UiComp
       const many = component.variant === "multipleSelection";
       const options = (Array.isArray(component.options) ? component.options : []).flatMap((option) =>
         option && typeof option === "object" && !Array.isArray(option) && typeof option.value === "string"
-          ? [{ value: option.value, label: uiString(option.label, scope, data) || option.value }] : []);
+          ? [{ value: option.value, label: uiString(option.label, scope, data) || option.value, description: uiString(option.description, scope, data) || undefined }] : []);
       const picked = Array.isArray(current) ? current.filter((one): one is string => typeof one === "string") : [];
       const tick = (value: string, on: boolean) => enter(options.map((option) => option.value).filter((one) => (one === value ? on : picked.includes(one))));
       const chips = component.displayStyle === "chips";
@@ -91,20 +156,36 @@ export function UiCardInput({ component, scope, at, style }: { component: UiComp
           chips ? undefined : "flex min-w-0 flex-col",
         );
       }
+      const pickOne = at.pickOne?.id === id ? at.pickOne : undefined;
       if (chips) {
         return wrap(
           <>
             {caption}
-            <RadioGroup aria-labelledby={captionId} value={picked[0] ?? null} disabled={disabled} onValueChange={(value) => enter([value])} className="flex flex-wrap gap-1.5">
+            <RadioGroup aria-labelledby={captionId} value={picked[0] ?? null} disabled={disabled || pickOne?.isSending} onValueChange={(value) => (pickOne ? pickOne.pick(value) : enter([value]))} className="flex flex-wrap gap-1.5">
               {options.map((option) => <RadioRow key={option.value} value={option.value} className={CHIP}><bdi className="block truncate">{option.label}</bdi></RadioRow>)}
             </RadioGroup>
           </>,
         );
       }
+      const takesOwnWords = uiTakesOwnWords(at.card, component);
+      if (pickOne) {
+        const isTitle = !at.card.components.some((one) => one.component === "Text");
+        return wrap(<PickOneRows label={label} isTitle={isTitle} options={options} picked={picked[0]} takesOwnWords={takesOwnWords} isLocked={disabled} at={pickOne} />);
+      }
       return wrap(
         <>
           {captionOf(uid)}
-          <Dropdown look="card" id={uid} label={label} value={picked[0] ?? ""} placeholder={t("widget.choose")} options={options} disabled={disabled} onValueChange={(value) => enter([value])} />
+          <ChoiceList id={uid} label={label} options={options} picked={picked[0]} takesOwnWords={takesOwnWords} disabled={disabled} enter={enter} />
+        </>,
+      );
+    }
+    case "DayPicker": {
+      const picked = Array.isArray(current) ? WIDGET_WEEKDAYS.filter((day) => current.includes(day)) : [];
+      return wrap(
+        <>
+          {caption}
+          <WeekdayPicker aria-labelledby={captionId} days={widgetWeekdays()} picked={picked} disabled={disabled} onPick={(days) => enter(WIDGET_WEEKDAYS.filter((day) => days.includes(day)))} />
+          <span aria-live="polite" className={cn("text-small", picked.length ? "text-ink-secondary" : "text-ink-tertiary")}>{widgetDaysCaption(picked.join(","))}</span>
         </>,
       );
     }

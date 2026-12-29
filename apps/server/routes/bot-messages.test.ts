@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { WIDGET_SAMPLES } from "../../../packages/shared/widget-samples.ts";
 import { createAgentCard } from "../chat-widgets.ts";
-import { showUiCard, writeUiCardInput } from "../ui-cards.ts";
+import { reopenCancelledPress } from "../chat-widgets.ts";
+import { prepareUiCardTap, showUiCard, writeUiCardInput } from "../ui-cards.ts";
 import { DATA_DIR } from "../config.ts";
 import type { ModelSelection } from "../contracts.ts";
 import { json, readBody } from "../harness/http.ts";
@@ -515,7 +516,7 @@ describe("POST /api/bots/:id/messages with uiAction", () => {
   };
 
   it("lets only one tap on a card through while the first is still on its way, and both when they are one tap", async () => {
-    const { threadId, state, post, sent, tap } = await cardFixture();
+    const { store, threadId, cardId, state, post, sent, tap } = await cardFixture();
     let release = () => {};
     state.hold = new Promise<void>((done) => { release = done; });
     const first = post({ threadId, sendId: SEND, uiAction: tap });
@@ -529,7 +530,64 @@ describe("POST /api/bots/:id/messages with uiAction", () => {
     expect([one.status, two.status]).toEqual([202, 202]);
     expect(two.body.message.id).toBe(one.body.message.id);
     expect(sent().map((message) => message.text)).toEqual(["Send it\nNote: Send it"]);
-    expect((await post({ threadId, sendId: OTHER_SEND, uiAction: tap })).status).toBe(202);
+    expect(await post({ threadId, sendId: OTHER_SEND, uiAction: tap })).toMatchObject({ status: 409, body: { error: "This was already answered." } });
+    expect(store.messagesFor(threadId).find((message) => message.id === cardId)?.ui).toMatchObject({ version: 1, settled: { componentId: "send", label: "Send it", sendId: SEND } });
+    expect(writeUiCardInput(store, threadId, { messageId: cardId, componentId: "note", version: 1, value: "Too late" })).toMatchObject({ ok: false, status: 409 });
+  });
+
+  it("opens an answered card again when the bot changes it, and keeps the answer when the bot only finishes it", async () => {
+    const { store, threadId, cardId, post, tap } = await cardFixture();
+    const card = () => store.messagesFor(threadId).find((message) => message.id === cardId)!.ui!;
+    const change = (input: Record<string, unknown>) => showUiCard({ store, threadId, input: { card_id: cardId, ...input } });
+    await post({ threadId, sendId: SEND, uiAction: tap });
+    expect(change({ components: [{ id: "note", component: "TextField", label: "Another note" }] })).toMatchObject({ ok: true, version: 2 });
+    expect(card().settled).toBeUndefined();
+    expect((await post({ threadId, sendId: OTHER_SEND, uiAction: { ...tap, version: 2 } })).status).toBe(202);
+    expect(change({ done: true })).toMatchObject({ ok: true, version: 3 });
+    expect(card()).toMatchObject({ done: true, settled: { sendId: OTHER_SEND } });
+  });
+
+  it("takes a tapped option, or the person's own words, as the whole answer to a card with one choice", async () => {
+    const setup = await cardFixture();
+    const ask = () => {
+      const shown = showUiCard({ store: setup.store, threadId: setup.threadId, input: { components: [{ id: "day", component: "ChoicePicker", label: "Which day?", options: ["Friday", "Saturday"] }] } });
+      if (!shown.ok) throw new Error(shown.error);
+      return shown.messageId;
+    };
+    const answer = (messageId: string, words: string, sendId: string) =>
+      setup.post({ threadId: setup.threadId, sendId, uiAction: { messageId, componentId: "day", version: 1, value: [words] } });
+    const long = `Any day after the twentieth, ${"really ".repeat(20)}any`;
+    expect((await answer(ask(), "Saturday", SEND)).status).toBe(202);
+    expect((await answer(ask(), long, OTHER_SEND)).status).toBe(202);
+    expect(setup.sent().map((message) => message.text)).toEqual(["Saturday", long]);
+  });
+
+  it("reads as what the person entered, wherever the card stands as plain words", async () => {
+    const { store, threadId, cardId } = await cardFixture();
+    writeUiCardInput(store, threadId, { messageId: cardId, componentId: "note", version: 1, value: "Send it later" });
+    expect(store.messagesFor(threadId).find((message) => message.id === cardId)?.text).toContain("Note: Send it later");
+  });
+
+  it("opens a card again when the answer waiting behind a running turn is cancelled", async () => {
+    const { store, threadId, cardId, tap } = await cardFixture();
+    const settled = () => store.messagesFor(threadId).find((message) => message.id === cardId)!.ui!.settled;
+    const waiting = prepareUiCardTap(store, threadId, tap, SEND);
+    if (!waiting.ok) throw new Error(waiting.error);
+    waiting.settle("queued-1");
+    expect(settled()).toMatchObject({ componentId: "send", queueId: "queued-1" });
+    reopenCancelledPress(store, threadId, "another");
+    expect(settled()).toBeDefined();
+    reopenCancelledPress(store, threadId, "queued-1");
+    expect(settled()).toBeUndefined();
+  });
+
+  it("keeps a card open for a button that says so", async () => {
+    const { store, threadId, post } = await cardFixture();
+    const shown = showUiCard({ store, threadId, input: { components: [{ id: "more", component: "Button", text: "Show more", keepsOpen: true }] } });
+    if (!shown.ok) throw new Error(shown.error);
+    const more = { messageId: shown.messageId, componentId: "more", version: 1 };
+    expect((await post({ threadId, sendId: SEND, uiAction: more })).status).toBe(202);
+    expect((await post({ threadId, sendId: OTHER_SEND, uiAction: more })).status).toBe(202);
   });
 
   it("refuses a tap whose label grew past what the button shows from what the person entered, and sends nothing", async () => {

@@ -233,7 +233,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const sendId = parseSendId(body.sendId);
       const press = pressed && !tapped ? prepareWidgetPress(store, threadId, body.widgetAction, sendId) : null;
       if (press && !press.ok) return json(res, press.status, { error: press.error });
-      const tap = tapped ? prepareUiCardTap(store, threadId, body.uiAction) : null;
+      const tap = tapped ? prepareUiCardTap(store, threadId, body.uiAction, sendId) : null;
       if (tap && !tap.ok) return json(res, tap.status, { error: tap.error, ...(tap.latest ? { message: tap.latest } : {}) });
       const onCard = press ?? tap;
       // acceptDirectSend checks these again; nothing awaits between.
@@ -282,7 +282,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
           personPresent, ...(followUp ? { followUp } : {}),
           ...(mentions?.length && !onCard && !appSent ? { mentions } : {}), ...(referred?.ok ? { refs: referred.refs } : {}),
         });
-        press?.settle("queueId" in receipt ? receipt.queueId : undefined);
+        onCard?.settle("queueId" in receipt ? receipt.queueId : undefined);
         appContext?.deliver();
         return json(res, 202, receipt);
       } catch (error) {
