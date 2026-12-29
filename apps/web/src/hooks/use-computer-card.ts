@@ -80,7 +80,7 @@ export function useComputerCard(bot: Bot, messages: Message[], openerOf: (surfac
 
   const lastUsed = useRef<{ threadId: string; startedAt: number; device: DeviceAtWork | null; name: string }>(undefined);
   if (inUse) lastUsed.current = { threadId: bot.threadId, startedAt, device: using ?? null, name: inUse.name };
-  const last = lastUsed.current?.threadId === bot.threadId && lastUsed.current.startedAt >= startedAt ? lastUsed.current : undefined;
+  const used = lastUsed.current, last = used && used.threadId === bot.threadId && used.startedAt >= startedAt ? used : undefined;
   const usedHere = last?.device;
   const hadLogin = !bot.busy || startedAt !== bot.turnStartedAt;
   const isOnRented = inUse?.deviceId === null;
