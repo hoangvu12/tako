@@ -53,12 +53,12 @@ on another computer or ask the person. A bot's own commands on the computer it
 lives on don't follow this choice.
 
 ```sh
-pnpm exec vp test run apps/server/computers/your-devices.e2e.test.ts
+pnpm exec vp test run apps/server/computers/your-devices
 ```
 
-The test runs two linked fixture servers with a stand-in desktop app. It sets
+Each of the three test files runs two linked fixture servers with a stand-in desktop app. They set
 the choice as the person does, with `PUT /api/computer-use/DEVICE_ID` and
-`{"may":"always"}`, `ask` or `never`, and reads what the bot's tools answered,
+`{"may":"always"}`, `ask` or `never`, and read what the bot's tools answered,
 the cards in the chat and what ran on each computer. The same request from a
 bot's shell is refused with 403.
 

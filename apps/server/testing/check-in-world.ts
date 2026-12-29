@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect } from "vite-plus/test";
+import { expect, vi } from "vite-plus/test";
 
 import type { CheckInLook, CheckInView, LooksPerDay } from "../../../packages/shared/check-in.ts";
 import { startFakeApps } from "./fake-apps.ts";
@@ -69,18 +69,18 @@ export async function startCheckInWorld({ hour = 10, env = {} }: { hour?: number
   async function nextLook(change?: (state: any) => void): Promise<CheckInLook> {
     const before = (await view()).looks[0]?.id;
     await restart(change);
-    await expect.poll(async () => (await view()).looks[0]?.id, { timeout: 30_000 }).not.toBe(before);
+    await vi.waitFor(async () => { expect((await view()).looks[0]?.id).not.toBe(before); }, { timeout: 30_000 });
     return (await view()).looks[0]!;
   }
   async function write(bot: { id: string; threadId: string }, text: string): Promise<void> {
     const replies = async () => (await messages(bot.threadId)).filter((message) => message.role === "bot" && message.kind === "text").length;
     const before = await replies();
     await api("POST", `/api/bots/${bot.id}/messages`, { threadId: bot.threadId, text }, 202);
-    await expect.poll(replies, { timeout: 30_000 }).toBeGreaterThan(before);
+    await vi.waitFor(async () => { expect(await replies()).toBeGreaterThan(before); }, { timeout: 30_000 });
   }
   async function switchOn(looksPerDay: LooksPerDay = 3): Promise<void> {
     expect(await api("PATCH", "/api/check-in", { enabled: true, looksPerDay })).toEqual({ enabled: true, looksPerDay });
-    await expect.poll(() => saved().startingPointsKnown, { timeout: 10_000 }).toBe(true);
+    await vi.waitFor(() => { expect(saved().startingPointsKnown).toBe(true); }, { timeout: 10_000 });
   }
   function inALook({ helper = [], report, mainBot = [] }: { helper?: Call[]; report?: string; mainBot?: Call[] } = {}): void {
     const end = handIn(report ? { report } : { quietBecause: "Nothing new" });
