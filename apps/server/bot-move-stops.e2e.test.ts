@@ -109,8 +109,10 @@ it("only a lost answer does not stop the move", async () => {
   const bot = await botWithItsThings("Siskin");
   const answers = wireTo(desktopF).replaceAnswer(({ route }) => route === "bot-move-done", { status: 504, error: "Too slow." });
   lettingThrough.push(answers);
+  const handOvers = () => wireTo(desktopF).passed.filter(({ route }) => route === "bot-move-done").length;
+  const earlier = handOvers();
   await startMove(bot);
-  await expect.poll(() => wireTo(desktopF).passed.filter(({ route }) => route === "bot-move-done").length, POLL).toBeGreaterThan(1);
+  await expect.poll(handOvers, POLL).toBeGreaterThan(earlier + 1);
   answers();
   await expect.poll(() => moveState(bot.id), POLL).toBe("moved");
   expect(await livesOn(bot.id)).toEqual(["desktop-f"]);

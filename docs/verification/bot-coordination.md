@@ -59,7 +59,7 @@ All of them start servers of their own with a fake AI.
 
 ```sh
 # jobs on one computer, on two linked ones, and with subagents
-pnpm exec vp test run apps/server/bot-jobs.e2e.test.ts apps/server/bot-jobs-elsewhere.e2e.test.ts apps/server/job-subagents.e2e.test.ts
+pnpm exec vp test run apps/server/bot-jobs.e2e.test.ts apps/server/bot-jobs-elsewhere.e2e.test.ts apps/server/bot-jobs-device-off.e2e.test.ts apps/server/job-subagents.e2e.test.ts
 # a chief of staff's long job: step caps, approvals, restarts, two jobs for one bot
 pnpm exec vp test run apps/server/long-running-chief.e2e.test.ts
 # who may reach whom, approvals, stop, routines, other engines
