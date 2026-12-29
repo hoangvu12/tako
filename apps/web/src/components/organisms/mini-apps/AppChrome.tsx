@@ -8,7 +8,7 @@ import { TextButton } from "@/components/atoms/TextButton";
 import { IconButton } from "@/components/atoms/IconButton";
 import { Button } from "@/components/atoms/Button";
 
-export const APP_SURFACE = "w-full overflow-hidden rounded-2xl bg-composer ring-1 ring-transparent";
+export const APP_SURFACE = "w-full overflow-hidden rounded-2xl bg-(--chat-card) ring-1 ring-transparent";
 
 export function formatAppBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes < 0) return "";
