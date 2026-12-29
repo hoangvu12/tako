@@ -80,6 +80,22 @@ jobs:
             exit
           fi
           pnpm --filter @tako/mobile build
+      - name: the desktop app's own tests
+        if: ${{ !cancelled() }}
+        working-directory: src
+        env:
+          BASE: ${{ inputs.base || 'origin/main' }}
+          EVERY_TEST: ${{ inputs.every-test || github.event_name == 'workflow_dispatch' }}
+        run: |
+          if [ "$EVERY_TEST" = true ]; then
+            echo "main.yml runs these beside its mail check."
+            exit
+          fi
+          if git diff --quiet "$BASE...HEAD" -- apps/desktop; then
+            echo "Nothing in the desktop app has changed."
+            exit
+          fi
+          pnpm test:electron
       - name: which tests, in how many parts
         id: selection
         if: ${{ success() || (!cancelled() && (inputs.every-test || github.event_name == 'workflow_dispatch')) }}

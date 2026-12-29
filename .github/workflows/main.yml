@@ -74,6 +74,10 @@ jobs:
       - uses: ./src/.github/actions/install
       - working-directory: src
         run: pnpm test:mail
+      - name: the desktop app's own tests
+        if: ${{ !cancelled() }}
+        working-directory: src
+        run: pnpm test:electron
 
   linked-devices:
     name: linked devices on the installed server
