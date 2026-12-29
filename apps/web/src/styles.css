@@ -121,7 +121,6 @@ button.place-chip:is(:hover, :focus-visible) {
 }
 .bot-name {
   font-weight: 500;
-  white-space: nowrap;
 }
 .name-face {
   display: inline-flex;
