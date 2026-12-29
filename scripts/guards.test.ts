@@ -74,6 +74,9 @@ describe.skipIf(process.platform === "win32")("a push from a worktree without pa
     ["hashes recorded before a release", { [`${LOCALES}/source-hashes.json`]: `{"version":1,"locales":{"de":{"server.hi":"${HASH_OF_HELLO}"}}}` }, "recorded at a release only"],
     ["a page put back among those that ask by themselves", { "scripts/server-data/not-moved.json": '{"reads":["a.tsx","b.tsx","moved.tsx"]}' }, "moved.tsx was not on the list of reads"],
     ["one more hand-written button", { "scripts/testing/hand-written-controls.json": '{"a.tsx":{"control":2},"b.tsx":{"popup":1},"c.tsx":{"control":1}}' }, "hand-written controls only gets shorter"],
+    ["a class that asks what its group contains", { "apps/web/src/A.tsx": 'export const a = "group-has-aria-expanded:opacity-0";\n' }, "apps/web/src/A.tsx:1: group-has-aria-expanded:opacity-0 makes Chrome recheck the whole page"],
+    ["a class for any element after any other", { "apps/web/src/A.tsx": 'export const a = "[&>*+*]:-ms-1";\n' }, "put the class on the items themselves"],
+    ["a style for the first child of what contains something", { "apps/web/src/a.css": ".a:has(> .b) > :first-child { height: 48px; }\n" }, "give the child an attribute"],
   ])("is refused for %s", (_, files, reason) => {
     const pushed = push(files);
     expect(pushed.status).toBe(1);

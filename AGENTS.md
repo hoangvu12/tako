@@ -42,6 +42,7 @@ rule that guards correctness; fix the code.
 | `@ui-sdk/*` is imported only in `apps/web/src/components/atoms/` and `molecules/` | `no-restricted-imports` in `vite.config.ts`; `scripts/design-system/rule.test.ts` |
 | An atom or molecule imports no organism and nothing from `state/` | `no-restricted-imports` in `vite.config.ts`; `scripts/design-system/rule.test.ts` |
 | No hand-written button, field, popup, tab or switch: the list of those left, `scripts/testing/hand-written-controls.json`, only gets shorter, and a screen places an atom but never restyles it | `scripts/testing/hand-written-controls.test.ts`; `apps/web/src/components/atoms.guard.test.ts`; `scripts/guards.mjs` against the merge base |
+| No page style is written as `group-has-*`, `peer-has-*`, `* + *` or `:has(…) > :first-child`, because each applies to any element at all: Chrome then rechecks the whole page on every new chat row | `scripts/guards.mjs`, on every page file a change touches |
 | A name the app had before Tako stands only where `ALLOWED` in `scripts/old-names.mjs` says why (a licence, history, another project's address) | `scripts/testing/old-names.test.ts` |
 
 Need a control? [`docs/design-system.md`](docs/design-system.md) lists them. Missing? Build it on

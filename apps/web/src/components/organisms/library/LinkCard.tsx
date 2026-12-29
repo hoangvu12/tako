@@ -27,7 +27,7 @@ export function LinkCard({ thing, shelf }: { thing: SentThing & { kind: "link" }
           <span className="mt-auto flex min-w-0 items-center gap-1.5 text-label text-ink-secondary">
             <SiteIcon site={siteOf(thing.url)} size={14} className="rounded-sm" />
             <span className="min-w-0 flex-1 truncate">{secondLine(shown, bot.name)}</span>
-            <span className="shrink-0 tabular-nums text-ink-tertiary group-hover:opacity-0 group-has-aria-expanded:opacity-0 touch:opacity-100!">{shortAge(thing.at, now)}</span>
+            <span className="shrink-0 tabular-nums text-ink-tertiary group-hover:opacity-0 group-menu-open:opacity-0 touch:opacity-100!">{shortAge(thing.at, now)}</span>
           </span>
         </span>
       </ThingMenu>

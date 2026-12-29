@@ -34,7 +34,7 @@ export function ThingRow({ thing, shelf }: { thing: SentThing; shelf: Shelf }) {
             <span className="min-w-0 truncate">{secondLine(shown, bot.name)}</span>
           </span>
         </span>
-        <span className="shrink-0 group-hover:opacity-0 group-has-aria-expanded:opacity-0 touch:opacity-100!">
+        <span className="shrink-0 group-hover:opacity-0 group-menu-open:opacity-0 touch:opacity-100!">
           <span className="text-label tabular-nums text-ink-tertiary">{shortAge(thing.at, now)}</span>
         </span>
       </ThingMenu>

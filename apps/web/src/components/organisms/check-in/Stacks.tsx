@@ -11,11 +11,11 @@ import { ServiceTile } from "@/components/atoms/icons/ServiceIcon";
 const SHOWN = 6;
 const RING = { "--stack-ring": "color-mix(in srgb, var(--color-ink) 4%, var(--color-app))" } as CSSProperties;
 
-function Stack({ names, overlap, children }: { names: string[]; overlap: string; children: ReactNode }) {
+function Stack({ names, children }: { names: string[]; children: ReactNode }) {
   const more = names.length - SHOWN;
   return (
     <span role="img" aria-label={names.join(", ")} style={RING} className="flex shrink-0 items-center gap-1.5">
-      <span className={`flex items-center ${overlap}`}>{children}</span>
+      <span className="flex items-center">{children}</span>
       {more > 0 && <span className="tabular-nums">{t("checkIn.reads.more", { count: more })}</span>}
     </span>
   );
@@ -28,10 +28,10 @@ export function ConnectedAppsStack() {
   const apps = connectedAppIds(accounts).map((id) => ({ id, label: cards.get(id)?.label ?? id, card: cards.get(id) }));
   if (apps.length === 0) return <>{t("checkIn.reads.noApps")}</>;
   return (
-    <Stack names={apps.map(({ label }) => label)} overlap="[&>*+*]:-ms-[5px]">
+    <Stack names={apps.map(({ label }) => label)}>
       {apps.slice(0, SHOWN).map(({ id, label, card }) => {
         const art = appLogo(id, label);
-        return <ServiceTile key={id} size={22} card={{ label, image: art?.src, padded: art?.padded, logo: card?.logo, domain: card?.domain }} className="relative shadow-[0_0_0_2px_var(--stack-ring)]" />;
+        return <ServiceTile key={id} size={22} card={{ label, image: art?.src, padded: art?.padded, logo: card?.logo, domain: card?.domain }} className="relative not-first:-ms-[5px] shadow-[0_0_0_2px_var(--stack-ring)]" />;
       })}
     </Stack>
   );
@@ -41,9 +41,9 @@ export function BotsStack() {
   const { state } = useStore();
   const bots = state.bots.filter((bot) => !bot.hidden);
   return (
-    <Stack names={bots.map(({ name }) => name)} overlap="[&>*+*]:-ms-[7px]">
+    <Stack names={bots.map(({ name }) => name)}>
       {bots.slice(0, SHOWN).map((bot) => (
-        <span key={bot.id} className="relative flex [filter:drop-shadow(-1.5px_0_0_var(--stack-ring))_drop-shadow(0_-1px_0_var(--stack-ring))]"><BotAvatar bot={bot} size={22} label="" animated={false} /></span>
+        <span key={bot.id} className="relative flex not-first:-ms-[7px] [filter:drop-shadow(-1.5px_0_0_var(--stack-ring))_drop-shadow(0_-1px_0_var(--stack-ring))]"><BotAvatar bot={bot} size={22} label="" animated={false} /></span>
       ))}
     </Stack>
   );

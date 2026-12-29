@@ -142,7 +142,7 @@ function ShownRow({ row, rail, main = false, skippedByTab = false, drag, stepsBy
       >
         <SidebarRowFace row={row} rail={rail} main={main} mark={mark} onCall={onCall} />
         {!rail && <div data-row-words className="flex min-w-0 flex-1 flex-col gap-px">
-          <div className={cn("flex items-baseline justify-between gap-2", slot ? "pr-11" : "group-focus-seen:pr-7 group-has-[[data-bot-actions][aria-expanded=true]]:pr-7 touch:pr-7 max-md:pr-7")}>
+          <div className={cn("flex items-baseline justify-between gap-2", slot ? "pr-11" : "group-focus-seen:pr-7 group-bot-menu-open:pr-7 touch:pr-7 max-md:pr-7")}>
             <span className={cn("flex min-w-0 grow items-center gap-1.5 truncate text-body tracking-[0.01em] text-ink", bold ? "font-semibold" : "font-medium")}>
               {renaming ? <RenameField
                 value={bot.name}

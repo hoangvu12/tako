@@ -70,6 +70,19 @@ function moreHandWritten(readBase, read) {
     .map((kind) => `${HAND_WRITTEN}: the list of hand-written ${kind}s only gets shorter; use a part from docs/design-system.md`);
 }
 
+const PAGE_STYLES = /^apps\/web\/src\/.*\.(tsx?|css)$/;
+const RECHECKS_THE_PAGE = [
+  [/\b(?:group|peer)-(?:not-)?has-[\w[(][^\s"'`]*/, "a named variant in apps/web/src/styles.css keeps the condition on the element itself, like group-menu-open"],
+  [/\*[\s_]*\+[\s_]*\*(?:\s*[\]{,):]|$)/, "put the class on the items themselves, like not-first:-ms-1"],
+  [/:has\((?:[^{}()]|\([^{}()]*\))*\)[\s_]*>[\s_]*:first-child(?:\s*[\]{,]|$)/, "give the child an attribute and select that"],
+];
+
+function recheckedPages(file, text) {
+  return text.split("\n").flatMap((line, index) => RECHECKS_THE_PAGE
+    .filter(([shape]) => shape.test(line))
+    .map(([shape, instead]) => `${file}:${index + 1}: ${line.match(shape)[0]} makes Chrome recheck the whole page on every change; ${instead}`));
+}
+
 function onlyFirstCommit(commit) {
   const first = git("rev-list", "--max-parents=0", commit).trim().split("\n");
   return first.length === 1 ? first[0] : undefined;
@@ -87,6 +100,7 @@ export function problemsOf(main, commit) {
   if (problems.length > 0) return problems;
   return [
     ...changed.filter(isCounted).map((file) => sizeProblem(file, read(file))).filter(Boolean),
+    ...changed.filter((file) => PAGE_STYLES.test(file)).flatMap((file) => recheckedPages(file, read(file))),
     ...changed.filter((file) => SERVER_CODE.test(file)).flatMap((file) => castLines(file, read(file))),
     ...(changed.some((file) => file === `${LOCALES}/en.json` || file === `${LOCALES}/de.json`) ? missingGerman(read) : []),
     ...(changed.includes(NOT_MOVED) ? movedBack(reader(base), read, oldNames(base, commit)) : []),

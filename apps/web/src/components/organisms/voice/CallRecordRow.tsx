@@ -67,7 +67,7 @@ export function CallRecordRow({ message, botName, threadId, bubbleStyle, isArriv
   return (
     <div role="group" data-testid="call-record" data-chat-bubble="simple" aria-label={t("chat.callRecord.label", { title, duration })}
       className="chat-bubble-bot mx-auto w-[min(96%,720px)] shrink-0 rounded-[12px] text-ink">
-      <div className="relative flex h-10 items-center justify-center gap-2 px-[42px] text-label text-ink-secondary">
+      <div data-call-head="" className="relative flex h-10 items-center justify-center gap-2 px-[42px] text-label text-ink-secondary">
         {head}
         <IconButton label={t("call.trouble.close")} look="filled" size={phoneApp() ? "window" : "tight"} onClick={close} className="absolute right-2 top-2"><X size={12} /></IconButton>
       </div>

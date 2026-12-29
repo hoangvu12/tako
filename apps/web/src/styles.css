@@ -24,6 +24,8 @@
 @custom-variant over-keyboard (:where([data-slot="dialog-viewport"][data-keyboard], .tako-mobile[data-keyboard="open"] [data-presentation="sheet"]) &);
 /* Chrome (159) restyles the whole page for Tailwind's `group-has-*`, which ends in `*`, whenever a row or the focus changes. */
 @custom-variant group-focus-seen (:where(.group):has(:focus-visible) &);
+@custom-variant group-menu-open (:where(.group):has([aria-expanded="true"]) &);
+@custom-variant group-bot-menu-open (:where(.group):has([data-bot-actions][aria-expanded="true"]) &);
 @custom-variant section-focus-seen (:where(.group\/section):has(:focus-visible) &);
 @custom-variant job-focus-seen (:where(.group\/job):has(:focus-visible) &);
 @custom-variant icon-tab (:where([data-tabs-named="none"], [data-tabs-named="front"] [data-side-tab]:not([data-front])) &);

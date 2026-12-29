@@ -105,8 +105,8 @@ function Rows({ links, layout, unfolded, unfold }: { links: Link[]; layout: Link
       </ul>
       {!unfolded && hidden.length > 0 && (
         <Pressable aria-expanded={false} onClick={() => { setIsPressed(true); unfold(); }} style={{ height: ROWS.more }} className={cn("relative flex w-full items-center gap-3 rounded-open-card touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-[3px] pe-[18px] ps-3.5 text-start text-label text-ink-secondary", HOVER, BOX_SURFACE)}>
-          <span className="flex shrink-0 [&>*+*]:-ms-1.5">
-            {hidden.slice(0, 3).map((link) => <span key={link.id} className="relative flex size-4 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--color-ink)_12%,var(--color-card))] ring-2 ring-card"><SiteIcon site={siteOf(link.url)} size={16} missingSize={10} className="rounded-full" /></span>)}
+          <span className="flex shrink-0">
+            {hidden.slice(0, 3).map((link) => <span key={link.id} className="relative flex size-4 not-first:-ms-1.5 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--color-ink)_12%,var(--color-card))] ring-2 ring-card"><SiteIcon site={siteOf(link.url)} size={16} missingSize={10} className="rounded-full" /></span>)}
           </span>
           <span className="min-w-0 flex-1 truncate">{t(hidden.length === 1 ? "cards.links.more.one" : "cards.links.more", { count: new Intl.NumberFormat(activeLocale()).format(hidden.length) })}</span>
           <ChevronDown size={14} aria-hidden="true" className="shrink-0" />
