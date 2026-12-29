@@ -208,7 +208,7 @@ export interface RoutineManagerOptions {
     runId: string,
     onDispatchError: (message: string) => void,
   ) => Promise<void>;
-  interruptTurn?: (botId: string, threadId: string) => Promise<void>;
+  interruptTurn?: (botId: string, threadId: string, runId: string) => Promise<void>;
   interruptGoal?: (
     threadId: string,
     outcome?: { status: "stopped" | "limit-reached"; detail: string },
@@ -219,15 +219,15 @@ export interface RoutineManagerOptions {
   /** A run a restart cut off, before it starts again or fails: its old turn's work must not resume as well. */
   onRunCut?: (run: RoutineRun) => void;
   workDoneByCutTurn?: (threadId: string, startedAt: number) => { outward: string[]; progress: string[] };
-  hasPendingDelegations?: (threadId: string) => boolean; /** Why a run that ended well in this thread must say a hand-off was refused, once; null when none was. */ refusedHandoff?: (threadId: string) => string | null;
+  hasPendingDelegations?: (threadId: string, runId: string) => boolean; /** Why a run that ended well in this thread must say a hand-off was refused, once; null when none was. */ refusedHandoff?: (threadId: string) => string | null;
   /** The turn in this thread is a routine's own, not one a person started there while its run waits on teammates. */
-  routineTurn?: (threadId: string) => boolean;
+  routineTurn?: (threadId: string) => boolean; turnRun?: (threadId: string) => string | undefined;
   /** When an engine's usage limit resets (epoch ms), or null while that is not known. */
   limitResetAt?: (engine: string) => number | null;
   /** The bot has a backup engine to continue on when its own engine's usage limit refuses a run, or it is signed out. */
   limitBackup?: (botId: string, scope?: "engine" | "model" | "credits" | "signed-out", threadId?: string) => boolean;
   /** Work this thread handed to another bot is still open, so its wait is not only on the person. */
-  handedOffWorkLive?: (threadId: string) => boolean;
+  handedOffWorkLive?: (threadId: string, runId: string) => boolean;
   launchId?: string;
   checks?: RoutineChecks;
   /** Where a routine's report goes on to (RoutineChain.handTo). */
@@ -308,7 +308,7 @@ export class RoutineManager {
     }
     for (const run of this.runs.filter((candidate) => candidate.status === "running" || candidate.status === "waiting")) {
       settleAsk(run, undefined, this.now());
-      if (run.threadId && run.target === "bot" && this.options.hasPendingDelegations?.(run.threadId) === true) {
+      if (run.threadId && run.target === "bot" && this.options.hasPendingDelegations?.(run.threadId, run.id) === true) {
         this.wait(run, "Waiting for work it handed on to finish");
         continue;
       }
@@ -552,7 +552,7 @@ export class RoutineManager {
     clean.schedule = this.timedSchedule(clean.schedule, routine.id);
     if (editNeedsTarget(routine, clean) && this.targetState(clean) === "missing") throw new Error(missingTargetMessage(clean.target));
     const scheduleChanged = JSON.stringify(clean.schedule) !== JSON.stringify(routine.schedule);
-    const enabledChanged = clean.enabled !== routine.enabled;
+    const enabledChanged = clean.enabled !== routine.enabled, onceMoved = scheduleChanged && routine.schedule.type === "once";
     const movingSince = this.options.movingSince?.(routine.botId);
     if (enabledChanged && clean.enabled && clean.schedule.type === "once" && clean.schedule.at <= now) throw new RoutineScheduleError("Its time has passed. Edit it to pick a new time.");
     const nextRunAt = !clean.enabled ? null : scheduleChanged || enabledChanged
@@ -584,13 +584,13 @@ export class RoutineManager {
       if (!clean.checks) for (const key of ["checks", "checkedAt", "checkTrouble", "wakeAt"] as const) delete routine[key];
       if (Object.hasOwn(patch, "timeoutMinutes") && patch.timeoutMinutes == null) delete routine.timeoutMinutes;
       if (clean.catchUpMinutes === undefined) delete routine.catchUpMinutes; dropOwnModels(routine, clean);
-      if (patch.enabled === false && movingSince === undefined) {
+      if ((patch.enabled === false && movingSince === undefined) || onceMoved) {
         for (const run of this.runs) {
-          if (run.routineId !== routine.id || run.status !== "queued") continue;
+          if (run.routineId !== routine.id || run.status !== "queued" || (patch.enabled !== false && run.triggerSource !== "schedule")) continue;
           run.status = "cancelled";
           run.attention = undefined;
           run.finishedAt = this.now();
-          run.error = "The routine was paused before this run started";
+          run.error = patch.enabled === false ? "The routine was paused before this run started" : "The routine was moved to another time before this run started";
           changedRuns.push(run);
         }
       } else if (scheduleChanged) {
@@ -650,7 +650,7 @@ export class RoutineManager {
       run.error = "The assigned bot was deleted";
       this.emitRun(run);
       if (run.threadId && run.target === "room-goal") void this.options.interruptGoal?.(run.threadId).catch(() => {});
-      else if (run.threadId) void this.options.interruptTurn?.(run.botId, run.threadId).catch(() => {});
+      else if (run.threadId) void this.options.interruptTurn?.(run.botId, run.threadId, run.id).catch(() => {});
     }
     const kept = this.runs.filter((run) => run.botId !== botId);
     if (kept.length !== this.runs.length) this.commitMutation(() => { this.runs = kept; });
@@ -787,7 +787,7 @@ export class RoutineManager {
       if (run.target === "room-goal") {
         await this.options.interruptGoal?.(run.threadId).catch(() => {});
       } else {
-        await this.options.interruptTurn?.(run.botId, run.threadId).catch(() => {});
+        await this.options.interruptTurn?.(run.botId, run.threadId, run.id).catch(() => {});
       }
     }
     queueMicrotask(() => this.tickInBackground());
@@ -1028,7 +1028,7 @@ export class RoutineManager {
         const triggerSource = run.triggerSource ?? (run.manual ? "manual" : "schedule");
         const definition = triggerSource === "schedule"
           ? this.routines.find((routine) => routine.id === run.routineId)
-          : undefined;
+          : undefined, blockedBy = definition?.schedule.type === "once" ? ["running"] : ["running", "waiting"];
         if (definition?.schedule.type === "interval" && !run.againOf) {
           const decision = intervalDispatch(definition.schedule, now);
           let changed = false;
@@ -1044,7 +1044,7 @@ export class RoutineManager {
           continue;
         }
         const sameRoutineWorking = triggerSource === "schedule" && this.runs.some(other =>
-          other.id !== run.id && other.routineId === run.routineId && ["running", "waiting"].includes(other.status));
+          other.id !== run.id && other.routineId === run.routineId && blockedBy.includes(other.status));
         const joined = run.threadId || (run.target === "room-goal" ? null : this.options.joinConversation?.(run)) || null;
         const waitsForChat = joined !== null && joinedChatTaken(this.runs, run, joined, this.options.chatBusy) && waitForChat(run, joined);
         const state = sameRoutineWorking || waitsForChat ? "busy" : this.targetState(run);
@@ -1166,8 +1166,8 @@ export class RoutineManager {
   }
 
   handleRuntimeEvent(event: RuntimeEvent): RoutineRun | null {
-    const run = this.runs.find((r) => r.threadId === event.threadId && r.status === "running") ?? this.runs.find((r) => r.threadId === event.threadId && r.status === "waiting");
-    if (!run || (run.target === "bot" && run.status === "waiting" && !run.asked && this.options.routineTurn?.(event.threadId) === false)) return null;
+    const run = this.runOfTurn(event.threadId);
+    if (!run) return null;
     if (event.type === "turn.started" || event.type === "turn.completed") settleAsk(run, undefined, this.now());
     // A goal's run owns its result (finishGoalRun); one turn's completion is intermediate.
     if (
@@ -1208,7 +1208,7 @@ export class RoutineManager {
       }
       this.failureFacts.delete(run.id); this.toolSucceeded.delete(run.id);
       if (failReason) { this.failRun(run, failReason, "failed", undefined, "bot_failed"); queueMicrotask(() => this.tickInBackground()); return cloneRun(run); }
-      const waitsOnTeammates = this.options.hasPendingDelegations?.(event.threadId) === true, handoffRefused = waitsOnTeammates ? null : this.options.refusedHandoff?.(event.threadId);
+      const waitsOnTeammates = this.options.hasPendingDelegations?.(event.threadId, run.id) === true, handoffRefused = waitsOnTeammates ? null : this.options.refusedHandoff?.(event.threadId);
       if (handoffRefused) { this.failRun(Object.assign(run, { partial: Boolean(run.output) || undefined }), handoffRefused); queueMicrotask(() => this.tickInBackground()); return cloneRun(run); }
       if (waitsOnTeammates) this.wait(run, "Waiting for work it handed on to finish");
       else { Object.assign(run, { status: "completed", attention: undefined, finishedAt: this.now() } satisfies Partial<RoutineRun>); this.ownerNotices = this.ownerNotices.filter((notice) => notice.botId !== run.botId); }
@@ -1246,8 +1246,15 @@ export class RoutineManager {
     this.emitRun(run);
   }
 
-  failThread(threadId: string, message: string, facts: RoutineFailureFacts = {}) {
-    const run = this.runs.find((r) => r.threadId === threadId && r.status === "running") ?? this.runs.find((r) => r.threadId === threadId && r.status === "waiting");
+  private runOfTurn(threadId: string, runId = this.options.turnRun?.(threadId)): RoutineRun | undefined {
+    const open = this.runs.filter((run) => run.threadId === threadId && (run.status === "running" || run.status === "waiting"));
+    if (runId !== undefined) return open.find(({ id }) => id === runId);
+    const run = open.find(({ status }) => status === "running") ?? open[0];
+    return run?.target === "bot" && run.status === "waiting" && !run.asked && this.options.routineTurn?.(threadId) === false ? undefined : run;
+  }
+
+  failThread(threadId: string, message: string, facts: RoutineFailureFacts = {}, runId?: string) {
+    const run = this.runOfTurn(threadId, runId);
     if (run) this.settleFailure(run, message, facts);
   }
   private failStarted(id: string, message: string, facts: RoutineFailureFacts = {}) { const run = this.runs.find((r) => r.id === id && ["running", "waiting"].includes(r.status)); if (run) this.settleFailure(run, message, facts); }
@@ -1316,7 +1323,7 @@ export class RoutineManager {
     this.failRun(run, detail, "failed", undefined, status === "limit-reached" ? "run_limit" : "unanswered");
     if (!run.threadId) return;
     if (run.target === "room-goal") await this.options.interruptGoal?.(run.threadId, { status, detail }).catch(() => {});
-    else await this.options.interruptTurn?.(run.botId, run.threadId).catch(() => {});
+    else await this.options.interruptTurn?.(run.botId, run.threadId, run.id).catch(() => {});
   }
 
   private failRun(run: RoutineRun, message: string, status: "failed" | "missed" = "failed", alert?: RoutineAlert | null, failedFor?: RoutineFailedFor) {

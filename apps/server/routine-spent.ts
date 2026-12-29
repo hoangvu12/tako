@@ -1,5 +1,6 @@
 import { isRoutineProblemRun, isSpentOnceRoutine } from "../../packages/shared/routines.ts";
-import type { Routine, RoutineRun } from "./routines.ts";
+import type { RoutineRequestOperation } from "../../packages/shared/routine-request.ts";
+import type { Routine, RoutineManager, RoutineRun } from "./routines.ts";
 
 interface SpentOnceRemoval {
   drop(ids: readonly string[], markSeen: () => void): void;
@@ -25,4 +26,10 @@ export function removeSpentOnce(routines: readonly Routine[], runs: readonly Rou
       removal.deleted(id);
     } catch (error) { console.error(`routines: could not finish removing the one-time routine ${id}`, error); }
   }
+}
+
+export function turnsOnAgain(operation: RoutineRequestOperation, current: Routine | null, manager: RoutineManager): boolean {
+  if (operation.action !== "update" || operation.changes.schedule?.type !== "once" || !current || current.enabled || current.schedule.type !== "once") return false;
+  const { at } = current.schedule;
+  return manager.listRuns(at, at).some((run) => run.routineId === current.id && run.triggerSource === "schedule");
 }

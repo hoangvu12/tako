@@ -403,7 +403,7 @@ describe("the stall handler", () => {
       turnResourceOwners: new Map(), directTurnGenerationByThread: new Map([["t1", "gen-1"]]), directRequestOwners: new Map(),
       liveTurnByThread: new Map([["t1", "turn-1"]]), turnUsage: new Map(), threadContexts: { saveReported() {} },
       cancelDirectTurnDispatch() {}, revokeInternalCapabilitiesForThread() {}, repeats: { settle() {} },
-      botForThread: () => ({ id: "eli" }), activeRoutineRunForThread: () => undefined,
+      botForThread: () => ({ id: "eli" }), runBehindTurn: () => undefined,
       runningTurnInstance: () => ({ adapter: { interruptTurn: async () => {}, forceStop: (threadId: string) => { killed.push(threadId); } } }),
       failedTurnRow: (name: string) => ({ name, ok: false }), reportIncident: (incident: unknown) => { incidents.push(incident); },
       settleDirectFollowup: (generation: string | undefined, outcome: { text: string }) => settled.push({ generation, text: outcome.text }),

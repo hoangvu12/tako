@@ -20,6 +20,7 @@ import { runsOnce } from "../../packages/shared/limit-reset.ts";
 import { asSchedule, inputFromDefinition } from "./routine-request-input.ts";
 import { closeSuggestion, suggestionRefusal } from "./routine-suggestion.ts";
 import { limitResetOccurrence } from "./routine-schedules.ts";
+import { turnsOnAgain } from "./routine-spent.ts";
 import {
   intervalHasRestrictions,
   nextOccurrence,
@@ -508,7 +509,7 @@ function nextForOperation(operation: RoutineRequestOperation, manager: RoutineMa
   if (operation.action === "run_now") return now;
   if (operation.action === "resume") return nextOccurrence(current.schedule, now);
   if (!("changes" in operation)) return null;
-  if (!current.enabled) return null;
+  if (!current.enabled && !turnsOnAgain(operation, current, manager)) return null;
   const definition = effectiveDefinition(operation, manager);
   if (!definition) return null;
   if (definition.schedule.type === "interval" && definition.schedule.anchorAt === undefined) return null;
@@ -617,7 +618,8 @@ function cardCopy(
   const current = operation.action === "create"
     ? null
     : manager.listRoutines().find((routine) => routine.id === operation.routineId) ?? null;
-  const remainsPaused = operation.action === "update" && current?.enabled === false;
+  const onAgain = turnsOnAgain(operation, current, manager);
+  const remainsPaused = operation.action === "update" && current?.enabled === false && !onAgain;
   const deferredInterval = definition.schedule.type === "interval" && definition.schedule.anchorAt === undefined;
   const deferredRestrictedInterval = deferredInterval &&
     definition.schedule.type === "interval" &&
@@ -635,7 +637,7 @@ function cardCopy(
           : operation.action === "delete"
             ? "None: this routine will be deleted"
             : definition.schedule.type === "limit_reset" ? "When that limit resets (the time is not known yet)" : "None";
-  const status = remainsPaused ? " · Remains paused" : "";
+  const status = remainsPaused ? " · Remains paused" : onAgain ? " · On again" : "";
   // Credential-shaped values never travel back through the bot's MCP response or into the transcript.
   const visibleInstructions = redactSecretsInText(definition.instructions);
   const runLimit = definition.timeoutMinutes === undefined
@@ -1099,7 +1101,7 @@ export class RoutineRequestService {
           const current = ownedRoutine(this.routines, routineId, owner);
           if (!current || current.updatedAt !== undo.appliedUpdatedAt) return stale;
           const patch = operation.action === "update"
-            ? restorePatch(undo.before!, now)
+            ? { ...restorePatch(undo.before!, now), ...(current.enabled && !undo.before!.enabled ? { enabled: false } : {}) }
             : { enabled: operation.action === "pause" };
           if (!this.routines.update(routineId, patch)) return stale;
           break;
@@ -1376,7 +1378,7 @@ export class RoutineRequestService {
         const current = verifyManageSnapshot(operation, this.routines, operation.forBot?.botId ?? payload.botId);
         const updated = this.routines.update(
           operation.routineId,
-          updateFromChanges(operation.changes, confirmationAt, current.schedule),
+          { ...updateFromChanges(operation.changes, confirmationAt, current.schedule), ...(turnsOnAgain(operation, current, this.routines) ? { enabled: true } : {}) },
           {
             requestId: payload.requestId,
             messageId,

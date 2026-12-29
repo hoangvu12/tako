@@ -184,7 +184,7 @@ export interface Coordinator {
   /** Nothing can answer what this parked work waits on any more: it ends, and whoever waits on it hears why. */
   releaseParked(id: string, reason: string): void;
   prune(before: number): number;
-  cancelDirect(threadId: string, reason?: string): void;
+  cancelDirect(threadId: string, reason?: string, runId?: string): void;
   cancelAssignment(id: string, reason: string, by: StoppedBy, byItsRequester: boolean): void;
   restartAssignment(id: string, note: string): boolean;
   activeDirect(threadId: string): boolean;

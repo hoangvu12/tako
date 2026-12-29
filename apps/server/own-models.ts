@@ -91,9 +91,8 @@ export interface TurnModelsDeps<T extends ModelHolder> {
 export function createTurnModels<T extends ModelHolder>(deps: TurnModelsDeps<T>) {
   /** The bot as a turn in this conversation runs it: the conversation's own AI and backups, and while a routine run works
    * here, the routine's. routineModel false keeps the conversation's AI, once a backup carries the run on. */
-  const turnBot = (botId: string, threadId: string, routineModel = true): T | null => {
+  const turnBot = (botId: string, threadId: string, routineModel = true, run = deps.routineRun(threadId)): T | null => {
     const thread = deps.thread(botId, threadId);
-    const run = thread ? deps.routineRun(threadId) : null;
     const own = run?.botId === botId ? ownModelsOf(deps.routine(run.routineId)) : null;
     if (!thread || !own) return thread;
     return withOwnModels(thread, routineModel ? own : { fallback: own.fallback }, deps.here);

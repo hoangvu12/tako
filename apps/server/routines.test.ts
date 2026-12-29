@@ -486,7 +486,7 @@ describe("a run left waiting for the person", () => {
   /** The bot asked the person to sign in and ended its turn: its conversation stays parked on them. */
   const parkOnPerson = (h: ReturnType<typeof harness>, threadId: string) => {
     const parked = h.options.hasPendingDelegations;
-    h.options.hasPendingDelegations = (candidate) => candidate === threadId || parked?.(candidate) === true;
+    h.options.hasPendingDelegations = (candidate, runId) => candidate === threadId || parked?.(candidate, runId) === true;
     h.manager.handleRuntimeEvent({ ...event(threadId), type: "turn.completed", ok: true });
   };
   const ask = (h: ReturnType<typeof harness>, threadId: string) => h.manager.handleRuntimeEvent({
@@ -4270,6 +4270,42 @@ describe("runs that report into a chat", () => {
     routineTurn = true;
     h.manager.handleRuntimeEvent(event("thread-1", "turn.started"));
     expect(h.manager.handleRuntimeEvent(event("thread-1", "turn.completed"))).toMatchObject({ id: run.id, status: "completed" });
+  });
+
+  it("does not run a queued one-time reminder at its old time once it is moved", async () => {
+    const h = harness(), { manager } = h, now = h.options.now!();
+    h.setBot("busy");
+    const routine = h.manager.create({ ...input(), enabled: true, schedule: { type: "once", at: now + 1_000 } });
+    h.setNow(now + 2_000);
+    await manager.tick();
+    expect(manager.listRuns()).toMatchObject([{ status: "queued" }]);
+    manager.update(routine.id, { enabled: true, schedule: { type: "once", at: now + 60_000 } });
+    expect(manager.listRuns()).toMatchObject([{ status: "cancelled" }]);
+    expect(manager.routineById(routine.id)).toMatchObject({ enabled: true, nextRunAt: now + 60_000 });
+  });
+
+  it("finishes the run whose turn ended while an older run waits in the same conversation", async () => {
+    const h = harness(), waitingRuns = new Set<string>();
+    let turnRun = "";
+    h.options.joinConversation = () => "chat";
+    h.options.hasPendingDelegations = (_threadId, runId) => waitingRuns.has(runId);
+    h.options.routineTurn = () => true;
+    h.options.turnRun = () => turnRun;
+    const start = async (name: string) => {
+      turnRun = h.manager.runNow(h.manager.create({ ...input(), name }).id)!.id;
+      await h.manager.tick();
+      return turnRun;
+    };
+    const older = await start("Older");
+    waitingRuns.add(older);
+    h.manager.handleRuntimeEvent(event("chat", "turn.completed"));
+    const newer = await start("Newer");
+    h.manager.handleRuntimeEvent({ eventId: "asks", provider: "fake", threadId: "chat", createdAt: new Date(0).toISOString(), type: "request.opened", requestId: "q1", requestType: "question", tool: "ask", summary: "Which one?" });
+    h.manager.handleRuntimeEvent(event("chat", "turn.completed"));
+    const statusOf = (id: string) => h.manager.listRuns().find((run) => run.id === id)?.status;
+    expect([statusOf(older), statusOf(newer)]).toEqual(["waiting", "completed"]);
+    h.manager.handleRuntimeEvent(event("chat", "turn.completed"));
+    expect(statusOf(older)).toBe("waiting");
   });
 });
 

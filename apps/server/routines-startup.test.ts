@@ -93,7 +93,7 @@ it("recovers queued/due work and a waiting routine's saved hand-off after restar
     });
     writeFileSync(file, JSON.stringify(disk));
     const savedAt = Date.now();
-    const waitingRoot = (id: string, bot: { id: string; threadId: string }) => ({ id, rootId: id, requester: { kind: "bot_turn" as const, botId: bot.id, threadId: bot.threadId },
+    const waitingRoot = (id: string, bot: { id: string; threadId: string }, by: { kind: "bot_turn" } | { kind: "routine_run"; runId: string }) => ({ id, rootId: id, requester: { ...by, botId: bot.id, threadId: bot.threadId },
       assignee: { botId: bot.id, destination: { kind: "standing_thread" as const, threadId: bot.threadId } },
       brief: "", status: "waiting" as const, executions: 1, createdAt: savedAt, startedAt: savedAt });
     const queuedChild = (id: string, rootId: string, from: { id: string; threadId: string }, to: { id: string; threadId: string }, brief: string) => ({
@@ -101,9 +101,9 @@ it("recovers queued/due work and a waiting routine's saved hand-off after restar
       assignee: { botId: to.id, destination: { kind: "standing_thread" as const, threadId: to.threadId } },
       brief, status: "queued" as const, executions: 0, createdAt: savedAt });
     saveHandoffs(dataDir, [
-      waitingRoot("waiting-root", interruptedBot),
+      waitingRoot("waiting-root", interruptedBot, { kind: "routine_run", runId: "interrupted-run" }),
       queuedChild("orphan-handoff", "waiting-root", interruptedBot, orphanPeer, "This waiting routine's hand-off survives the restart"),
-      waitingRoot("later-root", reusedBot),
+      waitingRoot("later-root", reusedBot, { kind: "bot_turn" }),
       queuedChild("later-user-handoff", "later-root", reusedBot, reusedPeer, "This later user request must survive the restart"),
     ]);
 

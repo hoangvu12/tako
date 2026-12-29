@@ -408,9 +408,12 @@ export class RuntimeCoordinator implements Coordinator {
     return this.runtime.prune(before);
   }
 
-  cancelDirect(threadId: string, reason = "Stopped by user"): void {
+  cancelDirect(threadId: string, reason = "Stopped by user", runId?: string): void {
     this.ready();
-    for (const n of this.live()) if (n.assignee.destination.threadId === threadId) this.runtime.cancel(n.id, reason);
+    for (const n of this.live()) {
+      if (n.assignee.destination.threadId !== threadId) continue;
+      if (runId === undefined || (n.requester.kind === "routine_run" && n.requester.runId === runId)) this.runtime.cancel(n.id, reason);
+    }
   }
 
   cancelAssignment(id: string, reason: string, by: StoppedBy, byItsRequester: boolean): void {

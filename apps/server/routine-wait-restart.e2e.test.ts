@@ -8,7 +8,7 @@ import { request } from "../../scripts/mcp-server.ts";
 import { waitForExit } from "./testing/cleanup.ts";
 import { readHandoffs, saveHandoffs } from "./testing/handoff-rows.ts";
 
-it("keeps a routine waiting through a restart, reruns its cut teammate once, and completes it", async () => {
+it("keeps a routine waiting through a restart, reruns its cut teammate once, and completes it, also when another routine in that chat was cut", async () => {
   const fixture = await launchVerificationServer();
   const { url, dataDir, logPath } = fixture.info;
   let restarted: ChildProcess | undefined;
@@ -22,9 +22,12 @@ it("keeps a routine waiting through a restart, reruns its cut teammate once, and
     writeFileSync(join(dataDir, "routines.json"), JSON.stringify({ version: 1, routines: [], runs: [{
       id: "cut-run", routineId: "cut-routine", routineName: "Weekly export", botId: chief.id, target: "bot", runOn: "here",
       threadId: chief.activeTaskId, status: "running", prompt: "Have Engineering build the export", createdAt: at, scheduledFor: at, startedAt: at,
+    }, {
+      id: "other-cut-run", routineId: "other-routine", routineName: "Water the plants", botId: chief.id, target: "bot", runOn: "here",
+      threadId: chief.activeTaskId, status: "running", prompt: "Remind me to water the plants", createdAt: at, scheduledFor: at, startedAt: at + 3, retried: "restarted",
     }] }));
     saveHandoffs(dataDir, [
-      { id: "cut-root", rootId: "cut-root", requester: { kind: "person", threadId: chief.activeTaskId, botId: chief.id },
+      { id: "cut-root", rootId: "cut-root", requester: { kind: "routine_run", runId: "cut-run", threadId: chief.activeTaskId, botId: chief.id },
         assignee: { botId: chief.id, destination: { kind: "standing_thread", threadId: chief.activeTaskId } },
         brief: "Have Engineering build the export", status: "running", executions: 1, createdAt: at },
       { id: "cut-work", rootId: "cut-root", parentId: "cut-root", requester: { kind: "bot_turn", botId: chief.id, threadId: chief.activeTaskId },
