@@ -2590,6 +2590,7 @@
   "server.call.goodbye": "À bientôt.",
   "server.call.granted": "Merci, je m'en occupe.",
   "server.call.denied": "D'accord, je ne le fais pas.",
+  "server.call.stopped": "J'ai arrêté.",
   "server.call.noAnswer": "J'ai terminé. Le résultat est dans le chat.",
   "server.call.cannotAnswer": "Désolé, je n'ai pas pu répondre à l'instant.",
   "server.call.saveFailed": "Je n'ai pas pu enregistrer ta réponse. Répète-la, s'il te plaît.",

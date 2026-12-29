@@ -2817,6 +2817,7 @@
   "server.call.goodbye": "Görüşürüz.",
   "server.call.granted": "Teşekkürler, başlıyorum.",
   "server.call.denied": "Tamam, yapmıyorum.",
+  "server.call.stopped": "Durdum.",
   "server.call.noAnswer": "Bitirdim. Sonuç sohbette.",
   "server.call.cannotAnswer": "Üzgünüm, şu an yanıt veremedim.",
   "server.call.saveFailed": "Yanıtını kaydedemedim. Lütfen tekrar söyle.",

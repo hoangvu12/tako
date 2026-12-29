@@ -3166,6 +3166,7 @@
   "server.call.goodbye": "ではまた。",
   "server.call.granted": "ありがとうございます。進めます。",
   "server.call.denied": "わかりました。やめておきます。",
+  "server.call.stopped": "止めました。",
   "server.call.noAnswer": "終わりました。結果はチャットにあります。",
   "server.call.cannotAnswer": "すみません、今は答えられませんでした。",
   "server.call.saveFailed": "答えを保存できませんでした。もう一度言ってください。",

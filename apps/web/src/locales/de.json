@@ -5887,6 +5887,7 @@
   "server.call.goodbye": "Bis bald.",
   "server.call.granted": "Danke, ich lege los.",
   "server.call.denied": "Okay, ich lasse es.",
+  "server.call.stopped": "Ich habe aufgehört.",
   "server.call.noAnswer": "Ich bin fertig. Das Ergebnis steht im Chat.",
   "server.call.cannotAnswer": "Entschuldige, ich konnte gerade nicht antworten.",
   "server.call.saveFailed": "Ich konnte deine Antwort nicht speichern. Bitte sag sie noch einmal.",

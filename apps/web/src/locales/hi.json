@@ -2589,6 +2589,7 @@
   "server.call.goodbye": "फिर मिलेंगे.",
   "server.call.granted": "धन्यवाद, मैं आगे बढ़ता हूँ.",
   "server.call.denied": "ठीक है, मैं यह नहीं करूँगा.",
+  "server.call.stopped": "काम रोक दिया है.",
   "server.call.noAnswer": "काम हो गया. नतीजा चैट में है.",
   "server.call.cannotAnswer": "माफ़ कीजिए, मैं अभी जवाब नहीं दे पाया.",
   "server.call.saveFailed": "मैं आपका जवाब सहेज नहीं पाया. कृपया फिर से कहें.",

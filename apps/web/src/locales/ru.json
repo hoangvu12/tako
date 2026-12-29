@@ -3154,6 +3154,7 @@
   "server.call.goodbye": "До связи.",
   "server.call.granted": "Спасибо, приступаю.",
   "server.call.denied": "Хорошо, не буду.",
+  "server.call.stopped": "Работа остановлена.",
   "server.call.noAnswer": "Готово. Результат в чате.",
   "server.call.cannotAnswer": "Извини, сейчас не получилось ответить.",
   "server.call.saveFailed": "Не удалось сохранить твой ответ. Повтори, пожалуйста.",

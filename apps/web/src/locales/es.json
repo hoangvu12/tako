@@ -5485,6 +5485,7 @@
   "server.call.goodbye": "Hasta luego.",
   "server.call.granted": "Gracias, sigo adelante.",
   "server.call.denied": "De acuerdo, no lo haré.",
+  "server.call.stopped": "Me he detenido.",
   "server.call.noAnswer": "He terminado. El resultado está en el chat.",
   "server.call.cannotAnswer": "Perdona, no pude responder ahora mismo.",
   "server.call.saveFailed": "No pude guardar tu respuesta. Repítela, por favor.",

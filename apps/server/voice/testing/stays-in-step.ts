@@ -252,6 +252,9 @@ export const staysInStep = (service: Through) => describe.skipIf(process.platfor
         await expect.poll(async () => (await chat()).filter(({ role }) => role === "user").map(({ text, via }) => [text, via]), { timeout: 5_000 }).toContainEqual(["stop", "call"]);
         await expect.poll(isBusy, { timeout: 15_000 }).toBe(false);
         expect(await card()).toMatchObject({ answered: "unavailable" });
+        await remote.asksToSay("I've stopped.");
+        await isQuiet();
+        expect(remote.askedToSay.join(" ")).not.toMatch(/I'm done|hello from fake acp/);
       } finally {
         await setMode(base, "full");
       }

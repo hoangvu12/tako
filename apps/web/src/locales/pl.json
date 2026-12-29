@@ -3154,6 +3154,7 @@
   "server.call.goodbye": "Do usłyszenia.",
   "server.call.granted": "Dzięki, robię to.",
   "server.call.denied": "Dobrze, nie zrobię tego.",
+  "server.call.stopped": "Praca została przerwana.",
   "server.call.noAnswer": "Gotowe. Wynik jest na czacie.",
   "server.call.cannotAnswer": "Przepraszam, nie udało mi się teraz odpowiedzieć.",
   "server.call.saveFailed": "Nie udało mi się zapisać odpowiedzi. Powiedz ją jeszcze raz.",

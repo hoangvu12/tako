@@ -3111,6 +3111,7 @@
   "server.call.goodbye": "Até logo.",
   "server.call.granted": "Obrigado, vou em frente.",
   "server.call.denied": "Tudo bem, não vou fazer.",
+  "server.call.stopped": "Parei.",
   "server.call.noAnswer": "Terminei. O resultado está no chat.",
   "server.call.cannotAnswer": "Desculpe, não consegui responder agora.",
   "server.call.saveFailed": "Não consegui salvar sua resposta. Diga de novo, por favor.",

@@ -6625,6 +6625,7 @@
   "server.call.goodbye": "Bye for now.",
   "server.call.granted": "Thanks, I'll go ahead.",
   "server.call.denied": "Okay, I won't do it.",
+  "server.call.stopped": "I've stopped.",
   "server.call.noAnswer": "I'm done. The result is in the chat.",
   "server.call.cannotAnswer": "Sorry, I couldn't answer just now.",
   "server.call.saveFailed": "I couldn't save your answer. Please say it again.",

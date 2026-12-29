@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { PERSON_STOPPED_TURN_NAME } from "../../../packages/shared/client-cancel.ts";
 import { LIVE_COPY } from "../../../packages/shared/live-approval.ts";
 import type { CallFrame } from "../../../packages/shared/voice-call.ts";
 import type { LiveCallState, WireTask } from "../../../packages/shared/wire.ts";
@@ -854,6 +855,26 @@ describe("work handed to the bot", () => {
     await t.setActivity("working");
     await t.setActivity("idle");
     expect(t.said()).toEqual([LIVE_COPY.noAnswer]);
+  });
+
+  it("says that it stopped after a stop, and takes the next job as new work", async () => {
+    const t = await onCall({ ownWorkMeant: () => true });
+    t.hear("compare the laptops");
+    await t.ask("j1", "Compare the laptops.");
+    await t.setActivity("working");
+    t.send.mockImplementationOnce(async ({ text }) => {
+      t.message({ id: "m-stop", role: "user", text, via: "call" });
+      t.patch({ id: "b1", text: "The Falcon", turnId: "u1", turnTerminal: true, requestMessageId: "m1" });
+      t.message({ id: "s1", kind: "activity", tool: { name: PERSON_STOPPED_TURN_NAME, ok: true }, turnId: "u1" });
+      await t.setActivity("idle");
+      return { kind: "started", messageId: "m-stop" };
+    });
+    t.hear("stop");
+    await t.ask("j2", "stop");
+    expect(t.said()).toEqual([LIVE_COPY.stopped]);
+    t.hear("what is the weather");
+    await t.ask("j3", "Look up the weather.");
+    expect(t.line().goesTo.at(-1)).toBe("new-work");
   });
 
   it("says nothing when the work ends without an answer because it waits for another bot, and then says that one's result", async () => {

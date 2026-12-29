@@ -4057,6 +4057,7 @@
   "server.call.goodbye": "下次再聊。",
   "server.call.granted": "谢谢，我这就去做。",
   "server.call.denied": "好的，我不做了。",
+  "server.call.stopped": "我已经停下了。",
   "server.call.noAnswer": "做完了。结果在聊天里。",
   "server.call.cannotAnswer": "抱歉，我刚才没能回答。",
   "server.call.saveFailed": "没能保存你的回答。请再说一遍。",

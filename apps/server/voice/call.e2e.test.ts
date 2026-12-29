@@ -550,7 +550,7 @@ posixOnly("a call through a voice service", () => {
     const shown = async () => (await lines(bot.threadId)).find(({ text }) => text === "Spell banana.");
     await expect.poll(shown, { timeout: 20_000 }).toMatchObject({ role: "user", via: "call", callId: call.callId, steered: true });
     await stop(bot.id);
-    await page.hearsToTheEnd("The result is in the chat.");
+    await page.hearsToTheEnd("I've stopped.");
     expect(output).not.toMatch(/banana/i);
     await hangUp();
   }, 60_000);

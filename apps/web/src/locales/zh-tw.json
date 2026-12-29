@@ -3368,6 +3368,7 @@
   "server.call.goodbye": "下次再聊。",
   "server.call.granted": "謝謝，我這就去做。",
   "server.call.denied": "好的，我不做了。",
+  "server.call.stopped": "我已經停下了。",
   "server.call.noAnswer": "做完了。結果在聊天裡。",
   "server.call.cannotAnswer": "抱歉，我剛才沒能回答。",
   "server.call.saveFailed": "沒能儲存你的回答。請再說一次。",

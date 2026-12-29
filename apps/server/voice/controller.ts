@@ -1,4 +1,5 @@
 import { beginsWithStop, isOnlyStop, isOnlyYesOrNo, spokenConsent } from "../../../packages/shared/call-consent.ts";
+import { PERSON_STOPPED_TURN_NAME } from "../../../packages/shared/client-cancel.ts";
 import { LIVE_COPY, liveCardKind, liveStepLabel } from "../../../packages/shared/live-approval.ts";
 import { commentaryChunks } from "../../../packages/shared/live-call.ts";
 import type { CallStart, CallTrouble, CallTurn } from "../../../packages/shared/voice-call.ts";
@@ -7,6 +8,7 @@ import { sameCaller, type RequestAuth } from "../request-auth.ts";
 import { isStopCommand } from "../stop-command.ts";
 import type { Message, StoreChange } from "../store.ts";
 import type { CallDeps, CallRespondResult } from "./call-deps.ts";
+import { follow, stopAwaiting, trackDrain } from "./awaited-work.ts";
 import { fromBackgroundWork, setupIsOwed } from "./chat-on-a-call.ts";
 import type { CallResult } from "./call-results.ts";
 import { CallRefused, LanguageRefused, ModelRefused, type CallLine, type SayUpdate, type ServiceEvent } from "./contract.ts";
@@ -608,7 +610,7 @@ export class CallController {
       const result = await this.deps.send({ auth: call.auth, botId, threadId, text, callId });
       call.saidSinceTask.splice(0, heardBefore);
       if (result.kind === "queued") call.queuedIds.add(result.queueId);
-      else this.follow(call, result.messageId);
+      else if (!call.followedRequests.has(result.messageId)) follow(call, result.messageId);
       if (result.kind === "steered") call.claimNextTerminal = true;
     } catch (error) {
       if (error instanceof CallSignedOutError) return this.endSignedOut(call);
@@ -676,6 +678,7 @@ export class CallController {
     if (takesCallAway(change, call.state)) this.afterStoreWrite(call, () => this.finish(call, "deleted", this.deps.hasMovedAway(call.state.botId) ? "bot-moving" : undefined));
     else if ((change.type === "message" || change.type === "message.patch") && change.threadId === call.state.threadId) {
       const { type, message } = change;
+      if (message.tool?.name === PERSON_STOPPED_TURN_NAME) call.stoppedTurn = message.turnId;
       this.afterStoreWrite(call, () => this.onMessage(call, type, message));
     } else if (change.type === "bot" && change.botId === call.state.botId) this.afterStoreWrite(call, () => this.onBotChange(call));
   }
@@ -720,12 +723,12 @@ export class CallController {
   private onMessage(call: Call, type: "message" | "message.patch", message: Message): void {
     if (call.state.status === "ended") return;
     this.touch(call);
-    if (type === "message") this.trackDrain(call, message);
+    if (type === "message") trackDrain(call, message);
     if (message.role === "user") {
       if (type !== "message" || message.kind !== "text") return;
       if (message.via === "call") {
         if (message.queueId) call.queuedIds.delete(message.queueId);
-        this.follow(call, message.id);
+        follow(call, message.id);
       } else if (message.peerAsk?.botId === call.state.botId) {
         call.followedRequests.add(message.id);
       } else if (!call.goodbye && typedByCaller(call, message)) {
@@ -744,6 +747,7 @@ export class CallController {
     if (message.kind === "connector" || message.kind === "secret" || message.kind === "signin") return this.onSetupCard(call, message);
     if (message.kind === "activity") {
       if (type !== "message" || !message.tool) return;
+      if (message.tool.name === PERSON_STOPPED_TURN_NAME) return this.onStopped(call);
       if (call.workStartedAt !== null) {
         call.workSteps += 1;
         call.lastStep = liveStepLabel(message.tool);
@@ -761,25 +765,17 @@ export class CallController {
       call.toldByBot = this.sayAnswer(call, message, { jobId: call.activeJob }) || call.toldByBot;
       return;
     }
+    if (message.turnTerminal && message.turnId !== undefined && message.turnId === call.stoppedTurn) return;
     if (call.settledAnswers.has(message.id) && !(call.toldByBot && message.turnTerminal)) return;
     if (message.turnTerminal) this.onAnswer(call, message);
     else if (type === "message" && fromBackgroundWork(message)) this.sayAnswer(call, message);
   }
 
-  private follow(call: Call, requestId: string): void {
-    call.pendingCall.add(requestId);
-    call.followedRequests.add(requestId);
-  }
-
-  private trackDrain(call: Call, message: Message): void {
-    if (message.role !== "user" || message.kind !== "text" || !message.queueId) {
-      call.drainBatch = null;
-      return;
-    }
-    call.drainBatch ??= [];
-    call.drainBatch.push(message.id);
-    call.batches.set(message.id, call.drainBatch);
-    if (call.batches.size > 200) call.batches.delete(call.batches.keys().next().value!);
+  private onStopped(call: Call): void {
+    call.toldByBot = false;
+    if (!call.pendingCall.size && !call.claimNextTerminal) return;
+    stopAwaiting(call, undefined);
+    this.say(call, "line", call.say.stopped());
   }
 
   private onAnswer(call: Call, message: Message): void {
@@ -800,7 +796,7 @@ export class CallController {
       call.toldByBot = false;
       call.settledAnswers.add(message.id);
       settle();
-      if (awaited) this.stopAwaiting(call, request);
+      if (awaited) stopAwaiting(call, request);
       return;
     }
     if (!forCall && !this.deps.settings().readTypedReplies) {
@@ -810,12 +806,7 @@ export class CallController {
     }
     if (!this.sayAnswer(call, message, { ...(typed === undefined ? {} : { lead: LIVE_COPY.typedAnswerLead(typed) }), ...(awaited ? { jobId: call.activeJob } : {}) })) return;
     settle();
-    if (awaited) this.stopAwaiting(call, request);
-  }
-
-  private stopAwaiting(call: Call, request: string | undefined): void {
-    if (request === undefined || call.claimNextTerminal) call.pendingCall.clear();
-    call.claimNextTerminal = false;
+    if (awaited) stopAwaiting(call, request);
   }
 
   private sayAnswer(call: Call, message: Message, { lead, jobId }: { lead?: string; jobId?: string } = {}): boolean {

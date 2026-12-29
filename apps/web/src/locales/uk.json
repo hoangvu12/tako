@@ -2706,6 +2706,7 @@
   "server.call.goodbye": "До зв'язку.",
   "server.call.granted": "Дякую, беруся.",
   "server.call.denied": "Добре, не робитиму.",
+  "server.call.stopped": "Роботу зупинено.",
   "server.call.noAnswer": "Готово. Результат у чаті.",
   "server.call.cannotAnswer": "Вибач, зараз не вдалося відповісти.",
   "server.call.saveFailed": "Не вдалося зберегти твою відповідь. Повтори, будь ласка.",

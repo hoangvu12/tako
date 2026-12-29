@@ -71,6 +71,7 @@ export interface Call {
   pendingCall: Set<string>;
   followedRequests: Set<string>;
   claimNextTerminal: boolean;
+  stoppedTurn: string | undefined;
   queuedIds: Set<string>;
   typedTexts: Map<string, string>;
   saidSinceTask: string[];
@@ -147,6 +148,7 @@ export function newCall(input: NewCall, service: CallService, deps: CallDeps, no
     pendingCall: new Set(),
     followedRequests: new Set(),
     claimNextTerminal: false,
+    stoppedTurn: undefined,
     queuedIds: new Set(),
     typedTexts: new Map(),
     saidSinceTask: [],

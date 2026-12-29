@@ -2817,6 +2817,7 @@
   "server.call.goodbye": "Hẹn gặp lại.",
   "server.call.granted": "Cảm ơn, mình làm đây.",
   "server.call.denied": "Được rồi, mình sẽ không làm.",
+  "server.call.stopped": "Mình dừng rồi.",
   "server.call.noAnswer": "Mình làm xong rồi. Kết quả ở trong đoạn chat.",
   "server.call.cannotAnswer": "Xin lỗi, vừa rồi mình chưa trả lời được.",
   "server.call.saveFailed": "Mình chưa lưu được câu trả lời của bạn. Bạn nói lại nhé.",

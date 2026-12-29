@@ -3402,6 +3402,7 @@
   "server.call.goodbye": "다음에 또 얘기해요.",
   "server.call.granted": "고마워요, 진행할게요.",
   "server.call.denied": "알겠어요, 하지 않을게요.",
+  "server.call.stopped": "멈췄어요.",
   "server.call.noAnswer": "다 했어요. 결과는 채팅에 있어요.",
   "server.call.cannotAnswer": "미안해요, 방금은 답하지 못했어요.",
   "server.call.saveFailed": "답을 저장하지 못했어요. 다시 말해 주세요.",
