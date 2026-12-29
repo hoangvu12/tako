@@ -1,7 +1,8 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { closeSync, existsSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
@@ -24,9 +25,9 @@ const terminal = (status: string | undefined) => status === "completed" || statu
 type ModelAnswer = { say: string } | { call: true } | { hold: Promise<void>; after: ModelAnswer };
 type ModelRequest = { lastUser: string; toolsSinceUser: number };
 
-async function chiefJob(test: (f: any) => Promise<void>) {
+async function chiefJob(test: (f: any) => Promise<void>, extraEnv: NodeJS.ProcessEnv = {}) {
   // The approval deadline and the stall window elapse only on marker files, never on their own.
-  const parentEnv = { ...process.env, TAKO_TEST_APPROVAL_CLOCK: "1", TAKO_TEST_STALL_CLOCK: "1" };
+  const parentEnv = { ...process.env, TAKO_TEST_APPROVAL_CLOCK: "1", TAKO_TEST_STALL_CLOCK: "1", ...extraEnv };
   const requests: ModelRequest[] = [];
   let answer: (request: ModelRequest) => ModelAnswer = () => ({ say: "OK" });
   let callSerial = 0;
@@ -61,7 +62,7 @@ async function chiefJob(test: (f: any) => Promise<void>) {
   let server: ChildProcess = session.child;
   let restarted = false;
   let events: SseRecorder | undefined;
-  const notifications: Array<{ kind?: string; title?: string; body?: string }> = [];
+  const notifications: Array<{ kind?: string; threadId?: string; title?: string; body?: string }> = [];
   const listen = async () => {
     events = await openSse(`${url}/api/events`, { origin: url });
     const recorder = events;
@@ -70,7 +71,7 @@ async function chiefJob(test: (f: any) => Promise<void>) {
       for (const frame of recorder.frames) {
         if (seen.has(frame)) continue;
         seen.add(frame);
-        if (frame.kind === "notify") notifications.push({ kind: frame.notification?.kind, title: frame.notification?.title, body: frame.notification?.body });
+        if (frame.kind === "notify") notifications.push({ kind: frame.notification?.kind, threadId: frame.notification?.threadId, title: frame.notification?.title, body: frame.notification?.body });
       }
     }, 50);
     pump.unref();
@@ -165,7 +166,7 @@ async function chiefJob(test: (f: any) => Promise<void>) {
       }, { timeout: 30_000 }).toBe(true);
       await listen();
     };
-    await test({ api, bot, dataDir, clive, mira, eli, compat, script, newJob, say, tree, root, child, eventsOf, turns, turn, prompt,
+    await test({ url, api, bot, dataDir, clive, mira, eli, compat, script, newJob, say, tree, root, child, eventsOf, turns, turn, prompt,
       messages, jobStates, rows, final, cards, openCard, respond, tasks, gate, open, expireApprovals, stallSilentTurns, restart, notifications,
       model: { requests, answer: (next: typeof answer) => { answer = next; } } });
     expect(turns().filter((record) => record.unplanned).map((record) => prompt(record).slice(0, 300))).toEqual([]);
@@ -286,6 +287,84 @@ it("says done once, with the final answer, when two teammates finish while the C
   expect(f.notifications.map((notification: any) => [notification.kind, notification.body])).toEqual([["done", expect.stringContaining("LATE-FINAL")]]);
 }), hostTimeout(90_000));
 
+const dones = (f: any, threadId: string) => f.notifications.filter((notification: any) => notification.threadId === threadId).map((notification: any) => [notification.kind, notification.body]);
+const staysAs = async (read: () => unknown, expected: unknown) => {
+  await expect.poll(read, { timeout: 15_000 }).toEqual(expected);
+  await new Promise((resolve) => setTimeout(resolve, 1_500));
+  expect(read()).toEqual(expected);
+};
+
+it("says done once, with the final answer, when a restart cuts the Chief's remark about the first result", () => chiefJob(async (f) => {
+  f.script(f.clive.id,
+    { key: "C0", match: ["PHASE-CUT-JOB"], steps: [{ arguments: { title: "Work", bot_ids: [f.mira.id], message: "CUT-PART: check the layout." } }], reply: "C0: Mira is checking." },
+    { key: "C1", match: [SETTLED], readyFile: f.gate("answering"), gateFile: f.gate("answer"), reply: "CUT-FINAL: the layout is right." });
+  f.script(f.mira.id, { key: "MC", match: ["CUT-PART"], reply: "CUT-RESULT: right." });
+  const job = await f.newJob("Cut");
+  await f.say(job, "PHASE-CUT-JOB: have the layout checked.");
+  await expect.poll(() => existsSync(f.gate("answering")), { timeout: 30_000 }).toBe(true);
+  await f.restart("SIGKILL");
+  f.open("answer");
+  await staysAs(() => dones(f, job), [["done", "CUT-FINAL: the layout is right."]]);
+}), hostTimeout(90_000));
+
+const UNSEEN = "Noted, nothing to add.";
+it.each([
+  ["says nothing", "", [], "Q0: Mira files the notes; the rest is ready."],
+  ["only notes it where the person can't see it", UNSEEN, [""], "Q0: Mira files the notes; the rest is ready."],
+  ["has to say its answer again so the person sees it", UNSEEN, ["Q-FINAL: the notes are filed."], "Q-FINAL: the notes are filed."],
+] as const)("says done once, with the Chief's last words, when the turn that reads the last result %s", (_name, answer, again, last) => chiefJob(async (f) => {
+  f.script(f.clive.id,
+    { key: "Q0", match: ["PHASE-QUIET-JOB"], steps: [{ arguments: { title: "Work", bot_ids: [f.mira.id], message: "QUIET-PART: file the notes." } }], reply: "Q0: Mira files the notes; the rest is ready." },
+    { key: "Q1", match: [SETTLED], reply: answer },
+    ...again.map((reply) => ({ key: "Q2", match: ["was written outside send_message"], reply })));
+  f.script(f.mira.id, { key: "MQ", match: ["QUIET-PART"], reply: "QUIET-RESULT: filed." });
+  const job = await f.newJob("Quiet");
+  await f.say(job, "PHASE-QUIET-JOB: have the notes filed.");
+  await staysAs(() => dones(f, job), [["done", last]]);
+  expect(f.turns(f.clive.id).map((record: any) => record.planKey)).toEqual(["Q0", "Q1", ...again.map(() => "Q2")]);
+}, { FAKE_CLAUDE_PLAIN_TEXT: UNSEEN }), hostTimeout(60_000));
+
+it("says done with the Chief's last words when the teammate only acknowledges", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "tako-acknowledged-"));
+  const routes = join(folder, "routes.json");
+  writeFileSync(routes, JSON.stringify({ "<teammate_reply>": "ACK" }));
+  try {
+    await chiefJob(async (f) => {
+      f.script(f.clive.id, { key: "K0", match: ["PHASE-ACK-JOB"], steps: [{ arguments: { title: "Work", bot_ids: [f.mira.id], message: "FYI: the mailbox moved." } }], reply: "K0: I told Mira." });
+      f.script(f.mira.id, { key: "MA", match: ["the mailbox moved"], gateFile: f.gate("mira"), reply: "Noted, thanks." });
+      const job = await f.newJob("Tell Mira");
+      await f.say(job, "PHASE-ACK-JOB: tell Mira the mailbox moved.");
+      await expect.poll(() => f.root(job)?.status, { timeout: 30_000 }).toBe("waiting");
+      expect(dones(f, job)).toEqual([]);
+      f.open("mira");
+      await staysAs(() => dones(f, job), [["done", "K0: I told Mira."]]);
+      expect(f.turns(f.clive.id)).toHaveLength(1);
+    }, { FAKE_CLAUDE_TEXT_ROUTES: routes });
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}, hostTimeout(60_000));
+
+it.each([["speaks", "O-FINAL: both are in."], ["says nothing", ""]] as const)("says done once when a bot's own thread ends too late to join the running turn and the next turn %s", (_name, last) => chiefJob(async (f) => {
+  await setMode(f.url, "full");
+  const start = (title: string, message: string) => ({ tool: "start_thread", arguments: { title, message } });
+  f.script(f.clive.id,
+    { key: "O0", match: ["PHASE-OWN-JOB"], steps: [start("One", "OWN-FIRST part."), start("Two", "OWN-SECOND part.")], reply: "O0: two threads run." },
+    { key: "T1", match: ["OWN-FIRST part."], reply: "OWN-RESULT-1." },
+    { key: "T2", match: ["OWN-SECOND part."], gateFile: f.gate("two"), reply: "OWN-RESULT-2." },
+    { key: "O-HEARD", match: ["#One finished"], readyFile: f.gate("hearing"), gateFile: f.gate("heard"), reply: "O-HEARD: one is in." },
+    { key: "O-FINAL", match: ["#Two finished"], reply: last });
+  const job = await f.newJob("Own threads");
+  await f.say(job, "PHASE-OWN-JOB: do both parts.");
+  await expect.poll(() => existsSync(f.gate("hearing")), { timeout: 40_000 }).toBe(true);
+  f.open("two");
+  await expect.poll(async () => (await f.messages(job)).some((message: any) => message.text?.includes("OWN-RESULT-2.")), { timeout: 30_000 }).toBe(true);
+  expect(dones(f, job)).toEqual([]);
+  f.open("heard");
+  await staysAs(() => dones(f, job), [["done", last || "O-HEARD: one is in."]]);
+  expect(f.turn("O-FINAL")).toBeTruthy();
+}, { FAKE_CLAUDE_VERSION: "2.1.296", FAKE_CLAUDE_LATE_STEER_GATE: "unused", FAKE_CLAUDE_LATE_STEER_INIT_GATE: "/never" }), hostTimeout(90_000));
+
 it("tells the Chief what happened to each approval: allowed, denied, or never answered and not run", () => chiefJob(async (f) => {
   f.script(f.clive.id,
     { key: "B0", match: ["PHASE-APPROVALS-JOB"], steps: [{ arguments: { title: "Work", bot_ids: [f.mira.id], message: "CHECK-HISTORY: check the export module's recent history." } }], reply: "B0: Mira is checking." },
@@ -380,7 +459,7 @@ it.each(["SIGTERM", "SIGKILL"] as const)("wakes the Chief after a restart cuts i
     expect(teammateRows.filter((name: string) => name === "Resuming after a restart"), JSON.stringify(teammateRows)).toHaveLength(1);
     expect(teammateRows.filter((name: string) => name.startsWith("error:"))).toEqual([]);
   }
-  expect(f.notifications.slice(before).map((notification: any) => [notification.kind, notification.body])).toEqual([["delegation-settled", "Results in from Mira, Eli"]]);
+  expect(f.notifications.slice(before).map((notification: any) => [notification.kind, notification.body])).toEqual([["done", "RESTART-WOKE: a result is in."]]);
 }), hostTimeout(120_000));
 
 it("keeps a job running through a provider settings save that changes nothing", () => chiefJob(async (f) => {

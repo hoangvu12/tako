@@ -175,7 +175,7 @@ import { promptWithReply, replyTargetIn, transcriptText, type ReplyTarget } from
 import { admit } from "./admission.ts";
 import {
   cancelSteeredMessage, drainSteeredMessages,
-  hasQueuedPersonMessage, hasQueuedSteeredMessages,
+  hasQueuedOwnResult, hasQueuedPersonMessage, hasQueuedSteeredMessages,
   isSteeredMessageQueued,
   onSteeredQueueChange,
   queuedSteerSnapshot,
@@ -2152,7 +2152,7 @@ const { messagePage, olderPage, messageWindow } = messagePages(store); const app
 const { stopThreadForPerson, stopOnTypedCommand, restartForPerson } = createPersonStop({
   store, routines: () => routines, runToStop, handoffs: () => handoffs, interruptDirectThread: interruptChatsOwnWork, clearUnattended,
   stopWorkers: async (_botId, threadId) => { await turnWorkers.stop(threadId); },
-  stopGoal: (threadId) => oneOnOneGoals.stop(threadId), stopRunningJob: (threadId) => { if (!chatBetweenBots(threadId)) return false; botJobs.stopRunningIn(threadId); return true; }, stopGrace: (threadId) => watchdog.stopRequested(threadId, STOP_GRACE_MS), cancelHeld: (threadId) => limitHold.cancel(threadId), markStopped: (threadId, said) => { personStops.stop(threadId, liveTurns.running(threadId), directTurnDispatchClaims.has(threadId)); watchdog.stopRequested(threadId, STOP_GRACE_MS); if (said !== undefined) streamedReplies.saidAtStop(threadId, said); }, working: (botId, threadId) => threadBusy(botId, threadId) || coordinator.activeDirect(threadId) || Boolean(limitHold.held(threadId)), asking: (threadId) => coordinator.awaitingAnswer(threadId) || Boolean(openPersonCard(threadId)), language: threadLanguage,
+  stopGoal: (threadId) => oneOnOneGoals.stop(threadId), stopRunningJob: (threadId) => { if (!chatBetweenBots(threadId)) return false; botJobs.stopRunningIn(threadId); return true; }, stopGrace: (threadId) => watchdog.stopRequested(threadId, STOP_GRACE_MS), cancelHeld: (threadId) => limitHold.cancel(threadId), markStopped: (threadId, said) => { doneNotice.forget(threadId); personStops.stop(threadId, liveTurns.running(threadId), directTurnDispatchClaims.has(threadId)); watchdog.stopRequested(threadId, STOP_GRACE_MS); if (said !== undefined) streamedReplies.saidAtStop(threadId, said); }, working: (botId, threadId) => threadBusy(botId, threadId) || coordinator.activeDirect(threadId) || Boolean(limitHold.held(threadId)), asking: (threadId) => coordinator.awaitingAnswer(threadId) || Boolean(openPersonCard(threadId)), language: threadLanguage,
 }); const placeInbox = createPlaceInbox({ dataDir: DATA_DIR, store, openCards: openCardRows, waiting: () => personWaits.waiting(), send: (notification) => { broadcast({ kind: "notify", notification: logNotification(notification), ...phoneFrame(notification), ...pushedFrame() }); }, mayAnswer: (auth, threadId, requestId) => cardAnswerRefusal(auth, threadId, requestId, "allow") === null, handedBy: (threadId) => { const bot = store.botByThread(threadId), task = bot && store.taskByThread(bot.id, threadId); return task && betweenBots(task) ? task.openedBy!.botId : null; } });
 const botNameClash = createBotNameClash({ store, profileName: () => cfg.profile?.name });
 const refusedHandoffs = createRefusedHandoffs({ bots: () => store.bots, runOf: (threadId) => runBehindTurn(threadId) ?? undefined, language: conversationLanguage });
@@ -2571,6 +2571,7 @@ const handoffTicks = createHandoffTicks(), coordinator: Coordinator = new Runtim
         const followupEnded = followupEndedRoots.has(child.id);
         const followupLine = followupEndedRoots.get(child.id);
         followupEndedRoots.delete(child.id);
+        if (child.status === "completed" && !threadBusy(child.botId, child.threadId) && !coordinator.children(child.id).some((given) => given.stoppedBy?.kind === "person") && doneNotice.endedWithoutTurn(child.botId, child.threadId)) notifyLastSaid(child.botId, child.threadId);
         if (child.status === "completed" || child.outcome === "stopped" || (followupEnded && !followupLine)) return;
         if (child.goalRunId) return;
         if (!store.taskByThread(child.botId, child.threadId)) return;
@@ -3075,10 +3076,15 @@ const settlingTurns = new Set<string>();
 const stepsBeingChecked = new Set<string>(), stoppedSteps = new Map<string, StepCard>();
 
 // Rewritten by every dispatch, so a quiet turn never silences the next one.
-const quietTurnThreads = new Set<string>(); const doneNotice = createDoneNotice({ awaitingTeammates: (threadId) => coordinator.awaitingTeammateThreads().has(threadId) || coordinator.resumesForResult(threadId), queuedFollowUp: hasQueuedPersonMessage, ownWorkRunning: (botId, threadId) => threadWorkUnder(botId, threadId) }); const personWaits = createPersonWaits({ store, notify, threadsWithCards: threadsWithCardsSince, settle: (threadId) => askCards.movedOn(threadId) }); /* work parked on cards the person wrote past waits on nobody, though its cards stay answerable */ const parkedOnPerson = () => coordinator.active().filter((work) => !work.cards?.length || personWaits.open(work.threadId) !== undefined);
+const quietTurnThreads = new Set<string>(); const doneNotice = createDoneNotice({ awaitingTeammates: (threadId) => coordinator.awaitingTeammateThreads().has(threadId) || coordinator.resumesForResult(threadId), queuedFollowUp: hasQueuedPersonMessage, ownWorkRunning: (botId, threadId) => threadWorkUnder(botId, threadId) || hasQueuedOwnResult(botId, threadId), carriesOnByItself: (threadId) => turnSends.owesResume(threadId) || batchContinue.active(threadId) }); const personWaits = createPersonWaits({ store, notify, threadsWithCards: threadsWithCardsSince, settle: (threadId) => askCards.movedOn(threadId) }); /* work parked on cards the person wrote past waits on nobody, though its cards stay answerable */ const parkedOnPerson = () => coordinator.active().filter((work) => !work.cards?.length || personWaits.open(work.threadId) !== undefined);
 const QUIET_TURN_NEWS: ReadonlySet<Notification["kind"]> = new Set(["done", "turn-failed", "incident"]);
 
 let quietNow = (_kind: string) => false;
+function notifyLastSaid(botId: string, threadId: string): void {
+  const bot = store.bot(botId), path = store.activePath(threadId);
+  const said = path.slice(path.findLastIndex((row) => row.role === "user" && !row.peerAsk) + 1).findLast((row) => row.role === "bot" && row.kind === "text" && row.text?.trim());
+  if (bot && said?.text && !personWaits.atTurnEnd(threadId, said.at) && !messengerHost.answersIn(threadId)) notify(buildNotification("done", bot, threadId, said.text, { avatarUrl: bot.avatarUrl }));
+}
 function notify(notification: Notification | null, how?: { routine?: boolean }) {
   if (!notification) return;
   if (QUIET_TURN_NEWS.has(notification.kind) && quietTurnThreads.has(notification.threadId)) return;
@@ -5118,8 +5124,10 @@ bus.subscribe((event: RuntimeEvent) => {
         const routineReportThread = routineRun ? routineSourceThread(routineRun) : null, ranInItsChat = routineRun !== null && routineReportThread === event.threadId, quietInItsChat = routineRun !== null && ranInItsChat && routineRun.status === "completed" && automationReports.quietInItsChat(routineRun, completedTurnId);
         const shows = turnShows(store.activePath(event.threadId), startedAt, reply); if (turnEndsUnread({ shows, routineReportThread, ranInItsChat, quietInItsChat, internal: Boolean(internal), reviewAnswer: Boolean(reviewAnswer)})) store.patchTask(bot.id, event.threadId, { unread: true });
         if (routineRun && !ranInItsChat) automationReports.runSettled(routineRun, completedTurnId);
-        else if ((!routineRun || (routineRun.status === "completed" && !quietInItsChat)) && (!internal || reviewAnswer) && !worksInBotChat(store, event.threadId) && !computerSelectionTurns.get(event.threadId)?.selected && doneNotice.atTurnEnd({ botId: bot.id, threadId: event.threadId, review: reviewAnswer, ok: event.ok, routine: Boolean(routineRun) }) === "notify" && shows && !personWaits.atTurnEnd(event.threadId, startedAt) && !messengerHost.answersIn(event.threadId)) {
-          notify(buildNotification("done", bot, event.threadId, routineRun ? [routineRun.routineName, reply || routineRun.output].filter(Boolean).join(": ") : reply, { avatarUrl: bot.avatarUrl }), routineRun ? { routine: true } : undefined);
+        else if ((!routineRun || (routineRun.status === "completed" && !quietInItsChat)) && (!internal || reviewAnswer) && !worksInBotChat(store, event.threadId) && !computerSelectionTurns.get(event.threadId)?.selected) {
+          const verdict = doneNotice.atTurnEnd({ botId: bot.id, threadId: event.threadId, review: reviewAnswer, ok: event.ok, routine: Boolean(routineRun), shows });
+          if (verdict === "notify-last-said") notifyLastSaid(bot.id, event.threadId);
+          else if (verdict === "notify" && !personWaits.atTurnEnd(event.threadId, startedAt) && !messengerHost.answersIn(event.threadId)) notify(buildNotification("done", bot, event.threadId, routineRun ? [routineRun.routineName, reply || routineRun.output].filter(Boolean).join(": ") : reply, { avatarUrl: bot.avatarUrl }), routineRun ? { routine: true } : undefined);
         }
         if (screenPollers.has(event.threadId)) {
           // Keep the thread busy until the final END-state capture: an accepted follow-up must not take the desktop first.
@@ -6181,7 +6189,7 @@ async function beginTurn(
   const commsDepth = opts?.commsDepth ?? 0;
   const coordinated = opts?.coordination && coordinator.node(opts.coordination.id);
   if (commsDepth > 0 || opts?.compact || proactive.looks.isLookThread(threadId)) markInternalTurn(threadId, commsDepth > 0 && Boolean(coordinated && !coordinated.job));
-  else { clearInternalTurn(threadId); doneNotice.personTurnStarted(threadId); }
+  else { clearInternalTurn(threadId); if (!opts?.peerAsk && !opts?.unattended && !opts?.cardContinuation && !opts?.automationSource) doneNotice.forget(threadId); }
   if (answer.quiet) quietTurnThreads.add(threadId);
   else quietTurnThreads.delete(threadId);
   const openingWords = forwardedAndNote({ ...opts?.app?.forwarded, text: resolvedImages.text });
@@ -7160,7 +7168,7 @@ const runHealth = startRunHealth({ dataDir: DATA_DIR, turns: () => liveTurnByThr
   },
   startTurn: async (botId, threadId, prompt, runOn, triggerSource, onDispatchError) => {
     const prefs = proactive.promptBlock(); if (!companyShutdown) await startTurn(botId, prefs ? `${prompt}\n\n${prefs}` : prompt, { threadId, runOn, automationSource: triggerSource, onDispatchError });
-  }, postReply: (botId, threadId, text, run) => { const bot = store.bot(botId); if (!bot) throw new Error("The bot is gone"); const turnId = randomUUID(), reportThread = routineSourceThread(run); store.appendMessage(threadId, { role: "bot", kind: "text", text, turnId, turnTerminal: true, turnCompletedAt: Date.now(), turnSucceeded: true }); const quiet = reportThread === threadId && automationReports.quietInItsChat(run, turnId); if (!reportThread || (reportThread === threadId && !quiet)) store.patchTask(botId, threadId, { unread: true }); if (reportThread !== threadId) automationReports.runSettled(run, turnId); else if (!quiet && doneNotice.atTurnEnd({ botId, threadId, review: false, ok: true, routine: true }) === "notify" && !personWaits.atTurnEnd(threadId, Date.now())) notify(buildNotification("done", bot, threadId, text, { avatarUrl: bot.avatarUrl }), { routine: true }); },
+  }, postReply: (botId, threadId, text, run) => { const bot = store.bot(botId); if (!bot) throw new Error("The bot is gone"); const turnId = randomUUID(), reportThread = routineSourceThread(run); store.appendMessage(threadId, { role: "bot", kind: "text", text, turnId, turnTerminal: true, turnCompletedAt: Date.now(), turnSucceeded: true }); const quiet = reportThread === threadId && automationReports.quietInItsChat(run, turnId); if (!reportThread || (reportThread === threadId && !quiet)) store.patchTask(botId, threadId, { unread: true }); if (reportThread !== threadId) automationReports.runSettled(run, turnId); else if (!quiet && doneNotice.atTurnEnd({ botId, threadId, review: false, ok: true, routine: true, shows: true }) === "notify" && !personWaits.atTurnEnd(threadId, Date.now())) notify(buildNotification("done", bot, threadId, text, { avatarUrl: bot.avatarUrl }), { routine: true }); },
   startGoal: async (threadId, prompt, botId, runId) => {
     oneOnOneGoals.start(botId, threadId, prompt, { runId });
   },
@@ -7796,7 +7804,10 @@ handoffTicks.start({ pace: () => enginesRead || parkedNodesToReconcile.size > 0 
   try {
     if (Date.now() - runtimePrunedAt >= 24 * 60 * 60_000) {
       // The first tick is the boot: answer roots whose cards were acted on while down, before anything dispatches.
-      if (runtimePrunedAt === 0) reconcileParkedRoots();
+      if (runtimePrunedAt === 0) {
+        reconcileParkedRoots();
+        for (const work of coordinator.active()) if (!work.job && work.requester.kind === "person" && !work.goalRunId && ["waiting", "resume"].includes(work.status) && !work.cards?.length) doneNotice.openAfterRestart(work.threadId);
+      }
       runtimePrunedAt = Date.now();
       coordinator.prune(Date.now() - RUNTIME_KEEP_MS);
     }

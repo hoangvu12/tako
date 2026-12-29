@@ -65,7 +65,7 @@ it.each(["SIGTERM", "SIGKILL"] as const)("runs each teammate turn a restart cut 
       await expect.poll(async () => (await f.messages()).some((m: any) => m.text === "RESTART_REVIEWED"), { timeout: 30_000 }).toBe(true);
       await f.wait();
       expect(stream.frames.filter((frame) => frame.kind === "notify").map((frame) => [frame.notification?.kind, frame.notification?.body]))
-        .toEqual([["delegation-settled", "Results in from Engineering lead, Ops"]]);
+        .toEqual([["done", "RESTART_REVIEWED"]]);
     } finally {
       stream.close();
     }
@@ -148,7 +148,7 @@ it("tells the requester when a teammate's review a restart cut runs again", () =
   expect(f.prompt(f.turns().at(-1))).toContain("Engineering lead (resumed once in place and told to check what it had already done)");
 }), hostTimeout(90_000));
 
-it("runs a Chief's review a restart cut again once, without notifying again", () => fixture(async (f) => {
+it("runs a Chief's review a restart cut again once, and says done once", () => fixture(async (f) => {
   await warmUp(f);
   f.plan[f.lead.id] = { reply: "LEAD_RESULT_FOR_REVIEW" };
   f.plan[f.chief.id] = { turns: [{}, f.delegate("build", [f.lead], "Build the export"), { reply: "REVIEW_RERUN_DONE", readyFile: f.gate("review-ready"), gateFile: f.gate("review") }] };
@@ -163,7 +163,7 @@ it("runs a Chief's review a restart cut again once, without notifying again", ()
     f.open(f.gate("review"));
     await expect.poll(async () => (await f.messages()).filter((m: any) => m.text === "REVIEW_RERUN_DONE").length, { timeout: 30_000 }).toBe(1);
     await new Promise((resolve) => setTimeout(resolve, 500));
-    expect(stream.frames.filter((frame) => frame.kind === "notify")).toEqual([]);
+    expect(stream.frames.filter((frame) => frame.kind === "notify").map((frame) => [frame.notification?.kind, frame.notification?.body])).toEqual([["done", "REVIEW_RERUN_DONE"]]);
   } finally {
     stream.close();
   }
