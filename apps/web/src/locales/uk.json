@@ -1447,7 +1447,7 @@
   "chat.preview.newest": "Остання",
   "chat.preview.pointPart": "Вказати на частину",
   "chat.preview.pointStop": "Припинити вказувати",
-  "chat.preview.pointHint": "Клацніть частину, яку треба змінити. Esc — вихід.",
+  "chat.preview.pointHintMouse": "Клацніть частину, яку треба змінити. Esc — вихід.",
   "chat.preview.pointHintTouch": "Торкніться частини, яку треба змінити",
   "chat.preview.about": "Про цю сторінку",
   "chat.preview.loadsFrom": "Може завантажувати з",

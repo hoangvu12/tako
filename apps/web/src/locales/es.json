@@ -3623,7 +3623,7 @@
   "chat.preview.newest": "Última",
   "chat.preview.pointPart": "Señalar una parte",
   "chat.preview.pointStop": "Dejar de señalar",
-  "chat.preview.pointHint": "Haz clic en la parte que quieres cambiar. Esc para salir.",
+  "chat.preview.pointHintMouse": "Haz clic en la parte que quieres cambiar. Esc para salir.",
   "chat.preview.pointHintTouch": "Toca la parte que quieres cambiar",
   "chat.preview.about": "Acerca de esta página",
   "chat.preview.loadsFrom": "Puede cargar desde",

@@ -2167,7 +2167,7 @@
   "chat.preview.newest": "Mới nhất",
   "chat.preview.pointPart": "Chỉ vào một phần",
   "chat.preview.pointStop": "Ngừng chỉ",
-  "chat.preview.pointHint": "Bấm vào phần bạn muốn đổi. Esc để dừng.",
+  "chat.preview.pointHintMouse": "Bấm vào phần bạn muốn đổi. Esc để dừng.",
   "chat.preview.pointHintTouch": "Chạm vào phần bạn muốn đổi",
   "chat.preview.about": "Về trang này",
   "chat.preview.loadsFrom": "Có thể tải từ",

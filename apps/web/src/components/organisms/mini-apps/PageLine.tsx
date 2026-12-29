@@ -13,7 +13,7 @@ function Opening({ title }: { title: string }) {
   return <div className={isSlow ? undefined : "invisible"}><Notice isWorking>{t("chat.preview.opening", { title })}</Notice></div>;
 }
 
-export function PageLine({ title, state, onOpen }: { title: string } & ({ state: "unavailable"; onOpen?: undefined } | { state: "loading" | "closed" | "offline"; onOpen: () => void })) {
+export function PageLine({ title, state, onOpen }: { title: string } & ({ state: "unavailable"; onOpen?: () => void } | { state: "loading" | "closed" | "offline"; onOpen: () => void })) {
   switch (state) {
     case "loading": return <Opening title={title} />;
     case "closed": return <Notice icon="browser" actions={[{ label: t("computer.open"), onClick: onOpen }]}><span className="text-ink">{title}</span></Notice>;

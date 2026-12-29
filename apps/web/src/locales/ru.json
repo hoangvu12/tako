@@ -2565,7 +2565,7 @@
   "chat.preview.newest": "Последняя",
   "chat.preview.pointPart": "Указать на часть",
   "chat.preview.pointStop": "Перестать указывать",
-  "chat.preview.pointHint": "Нажмите на часть, которую нужно изменить. Esc — выход.",
+  "chat.preview.pointHintMouse": "Нажмите на часть, которую нужно изменить. Esc — выход.",
   "chat.preview.pointHintTouch": "Коснитесь части, которую нужно изменить",
   "chat.preview.about": "Об этой странице",
   "chat.preview.loadsFrom": "Может загружать с",

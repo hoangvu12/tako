@@ -1323,7 +1323,7 @@
   "chat.preview.newest": "Dernière",
   "chat.preview.pointPart": "Montrer une partie",
   "chat.preview.pointStop": "Arrêter de montrer",
-  "chat.preview.pointHint": "Cliquez sur la partie à changer. Échap pour arrêter.",
+  "chat.preview.pointHintMouse": "Cliquez sur la partie à changer. Échap pour arrêter.",
   "chat.preview.pointHintTouch": "Touchez la partie à changer",
   "chat.preview.about": "À propos de cette page",
   "chat.preview.loadsFrom": "Peut charger depuis",

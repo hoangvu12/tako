@@ -2167,7 +2167,7 @@
   "chat.preview.newest": "En yeni",
   "chat.preview.pointPart": "Bir yeri göster",
   "chat.preview.pointStop": "Göstermeyi bırak",
-  "chat.preview.pointHint": "Değiştirmek istediğiniz yere tıklayın. Esc durdurur.",
+  "chat.preview.pointHintMouse": "Değiştirmek istediğiniz yere tıklayın. Esc durdurur.",
   "chat.preview.pointHintTouch": "Değiştirmek istediğiniz yere dokunun",
   "chat.preview.about": "Bu sayfa hakkında",
   "chat.preview.loadsFrom": "Yükleyebildiği yerler",

@@ -3958,7 +3958,7 @@
   "chat.preview.newest": "Neueste",
   "chat.preview.pointPart": "Auf einen Teil zeigen",
   "chat.preview.pointStop": "Zeigen beenden",
-  "chat.preview.pointHint": "Klicke auf den Teil, der sich ändern soll. Esc beendet.",
+  "chat.preview.pointHintMouse": "Klicke auf den Teil, der sich ändern soll. Esc beendet.",
   "chat.preview.pointHintTouch": "Tippe auf den Teil, der sich ändern soll",
   "chat.preview.about": "Über diese Seite",
   "chat.preview.loadsFrom": "Kann laden von",

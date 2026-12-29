@@ -2552,7 +2552,7 @@
   "chat.preview.newest": "Najnowsza",
   "chat.preview.pointPart": "Wskaż część",
   "chat.preview.pointStop": "Przestań wskazywać",
-  "chat.preview.pointHint": "Kliknij część, którą chcesz zmienić. Esc kończy.",
+  "chat.preview.pointHintMouse": "Kliknij część, którą chcesz zmienić. Esc kończy.",
   "chat.preview.pointHintTouch": "Dotknij części, którą chcesz zmienić",
   "chat.preview.about": "O tej stronie",
   "chat.preview.loadsFrom": "Może wczytywać z",

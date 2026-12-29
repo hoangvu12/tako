@@ -91,7 +91,7 @@ export function PageFullScreen({ payload, messageId, maker, botId, threadId, new
         <div className="min-w-0 flex-1">
           <div className="truncate text-lead font-semibold text-ink"><bdi dir="auto">{title}</bdi></div>
           <div role="status" className="flex h-5 min-w-0 items-center text-label text-ink-secondary" style={noDragStyle}>
-            {point.pointing ? <span className="truncate">{t(isPhone ? "chat.preview.pointHintTouch" : "chat.preview.pointHint")}</span>
+            {point.pointing ? <span className="truncate">{t(isPhone ? "chat.preview.pointHintTouch" : "chat.preview.pointHintMouse")}</span>
               : version.latest ? <FromBot maker={maker} />
               : <TextButton look="accent" className="-ms-1.5" onClick={() => version.show(null)}>{t("chat.preview.latest")}</TextButton>}
           </div>

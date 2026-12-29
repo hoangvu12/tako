@@ -2324,7 +2324,7 @@
   "chat.preview.newest": "最新",
   "chat.preview.pointPart": "指出一個部分",
   "chat.preview.pointStop": "停止指出",
-  "chat.preview.pointHint": "點按想改的部分。按 Esc 停止。",
+  "chat.preview.pointHintMouse": "點按想改的部分。按 Esc 停止。",
   "chat.preview.pointHintTouch": "點一下想改的部分",
   "chat.preview.about": "關於此頁面",
   "chat.preview.loadsFrom": "可載入來源",

@@ -2588,7 +2588,7 @@
   "chat.preview.newest": "最新",
   "chat.preview.pointPart": "部分を指す",
   "chat.preview.pointStop": "指すのをやめる",
-  "chat.preview.pointHint": "変えたい部分をクリックしてください。Esc でやめます。",
+  "chat.preview.pointHintMouse": "変えたい部分をクリックしてください。Esc でやめます。",
   "chat.preview.pointHintTouch": "変えたい部分をタップしてください",
   "chat.preview.about": "このページについて",
   "chat.preview.loadsFrom": "読み込み元",

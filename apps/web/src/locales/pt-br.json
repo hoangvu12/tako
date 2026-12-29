@@ -2506,7 +2506,7 @@
   "chat.preview.newest": "Mais recente",
   "chat.preview.pointPart": "Apontar para uma parte",
   "chat.preview.pointStop": "Parar de apontar",
-  "chat.preview.pointHint": "Clique na parte que você quer mudar. Esc para parar.",
+  "chat.preview.pointHintMouse": "Clique na parte que você quer mudar. Esc para parar.",
   "chat.preview.pointHintTouch": "Toque na parte que você quer mudar",
   "chat.preview.about": "Sobre esta página",
   "chat.preview.loadsFrom": "Pode carregar de",

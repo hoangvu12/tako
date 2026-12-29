@@ -2950,7 +2950,7 @@
   "chat.preview.newest": "最新",
   "chat.preview.pointPart": "指出一个部分",
   "chat.preview.pointStop": "停止指出",
-  "chat.preview.pointHint": "点击想改的部分，按 Esc 停止。",
+  "chat.preview.pointHintMouse": "点击想改的部分，按 Esc 停止。",
   "chat.preview.pointHintTouch": "点一下想改的部分",
   "chat.preview.about": "关于此页面",
   "chat.preview.loadsFrom": "可从以下位置加载",

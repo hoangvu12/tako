@@ -2463,7 +2463,7 @@
   "chat.preview.newest": "Più recente",
   "chat.preview.pointPart": "Indica una parte",
   "chat.preview.pointStop": "Smetti di indicare",
-  "chat.preview.pointHint": "Fai clic sulla parte che vuoi cambiare. Esc per smettere.",
+  "chat.preview.pointHintMouse": "Fai clic sulla parte che vuoi cambiare. Esc per smettere.",
   "chat.preview.pointHintTouch": "Tocca la parte che vuoi cambiare",
   "chat.preview.about": "Informazioni su questa pagina",
   "chat.preview.loadsFrom": "Può caricare da",

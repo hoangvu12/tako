@@ -1324,7 +1324,7 @@
   "chat.preview.newest": "नवीनतम",
   "chat.preview.pointPart": "किसी हिस्से की ओर इशारा करें",
   "chat.preview.pointStop": "इशारा करना बंद करें",
-  "chat.preview.pointHint": "जिस हिस्से को बदलना है, उस पर क्लिक करें। Esc से रुकें।",
+  "chat.preview.pointHintMouse": "जिस हिस्से को बदलना है, उस पर क्लिक करें। Esc से रुकें।",
   "chat.preview.pointHintTouch": "जिस हिस्से को बदलना है, उस पर टैप करें",
   "chat.preview.about": "इस पेज के बारे में",
   "chat.preview.loadsFrom": "यहां से लोड कर सकता है",
