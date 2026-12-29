@@ -4,7 +4,6 @@ import { commentaryChunks } from "../../../packages/shared/live-call.ts";
 import type { CallStart, CallTrouble, CallTurn } from "../../../packages/shared/voice-call.ts";
 import type { LiveCallState, LiveClient, LiveEndReason } from "../../../packages/shared/wire.ts";
 import { sameCaller, type RequestAuth } from "../request-auth.ts";
-import { isStopCommand } from "../stop-command.ts";
 import type { Message, StoreChange } from "../store.ts";
 import type { CallDeps, CallRespondResult } from "./call-deps.ts";
 import { fromBackgroundWork, setupIsOwed } from "./chat-on-a-call.ts";
@@ -614,7 +613,7 @@ export class CallController {
     const heardBefore = call.saidSinceTask.length;
     call.stats.sentToBot += 1;
     try {
-      const text = request ?? (isStopCommand(said) ? said : await this.deps.writeTask(botId, withLastWords(call.said, said)) ?? said);
+      const text = request ?? await this.deps.writeTask(botId, withLastWords(call.said, said)) ?? said;
       const result = await this.deps.send({ auth: call.auth, botId, threadId, text, callId });
       call.saidSinceTask.splice(0, heardBefore);
       if (result.kind === "queued") call.queuedIds.add(result.queueId);

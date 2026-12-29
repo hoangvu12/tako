@@ -14,7 +14,7 @@ export const DELEGATE = {
     properties: {
       request: {
         type: "string",
-        description: "The job in your own words, in the user's language, for a reader who did not hear the call: what to do or find out, and what to come back with. Keep every limit and every \"do not\" the user gave. At most 8000 characters. To stop the work, only the word stop. For an answer, only the answer, and an option exactly as it was listed.",
+        description: "The job in your own words, in the user's language, for a reader who did not hear the call: what to do or find out, and what to come back with. Keep every limit and every \"do not\" the user gave. At most 8000 characters. To stop only the work you are doing yourself, just the word stop; to stop another bot or one job, who and what. For an answer, only the answer, and an option exactly as it was listed.",
       },
     },
     required: ["request"],
@@ -55,7 +55,7 @@ const howToKeepQuiet = (by: string | null): string =>
 const HOW_TO_DELEGATE = [
   "The user hears silence until you speak. So before you look something up or delegate, say one short sentence that fits, and call the function right after it, in the same reply: only the call starts anything. To hang up when the user asks for it, call the function end_call.",
   "While you do a job you do not hear the call. All you have then is the request you wrote, so write the job itself, in the user's language: what to do or find out, what to come back with, every name, number and detail it needs, and every limit the user set. Write what the user means, not the sentence as it came in. Use their exact words only where the wording is part of the job: a name, a search phrase, a message to send. No recap of the conversation, and no steps nobody asked for.",
-  "A correction or a new detail for a running job goes through delegate too. It is the same job, changed: never say that something new started. When the user wants the work stopped, the request is only the word stop.",
+  "A correction or a new detail for a running job goes through delegate too. It is the same job, changed: never say that something new started. The request is only the word stop when the user means just the work you are doing yourself.",
   HOW_TO_TAKE_TYPED,
 ].join("\n");
 export const MAX_TASK_CHARS = 8_000;

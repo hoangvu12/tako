@@ -746,6 +746,21 @@ describe("work handed to the bot", () => {
     expect(t.sent()).toEqual(["Compare the weight of the Falcon and the Heron.", "and the cheapest"]);
   });
 
+  it("has a bare stop written out from the call too, so it names who was meant just before, also while the bot itself works", async () => {
+    const writeTask = vi.fn<CallDeps["writeTask"]>(async () => "Stop Rigel's mail sweep.");
+    const t = await onCall({ writeTask });
+    t.hear("is Rigel still on the mail sweep");
+    await t.ask("j0", "Check whether Rigel is still on the mail sweep.");
+    await t.setActivity("working");
+    t.hear("end it");
+    await t.ask("j1");
+    expect(writeTask.mock.lastCall![1].map(({ text }) => text)).toEqual(["is Rigel still on the mail sweep", "end it"]);
+    writeTask.mockResolvedValue(null);
+    t.hear("stop");
+    await t.ask("j2");
+    expect(t.sent().slice(1)).toEqual(["Stop Rigel's mail sweep.", "stop"]);
+  });
+
   it("starts nothing for a hand-over without a task while nothing was heard, and has nobody asked to repeat", async () => {
     const t = await onCall();
     await t.ask("j1");
