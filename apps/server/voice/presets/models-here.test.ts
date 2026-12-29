@@ -21,14 +21,15 @@ const namesFor = (part: "hear" | "speak", ...noBuildOf: readonly string[]) => mo
 
 describe("the models on this computer to pick from", () => {
   it("are listed with the best first, each once", () => {
-    expect(namesFor("hear")).toEqual(["TinyASR", "Moonshine"]);
+    expect(namesFor("hear")).toEqual(["TinyASR", "Moonshine", "Peel"]);
     expect(namesFor("speak")).toEqual(["Phonon", "Kokoro"]);
   });
 
   it("leave out what this computer has no build of", () => {
     expect(namesFor("speak", "phonon")).toEqual(["Kokoro"]);
-    expect(namesFor("hear", "tinyasr")).toEqual(["Moonshine"]);
-    expect(namesFor("hear", "tinyasr", "moonshine")).toEqual([]);
+    expect(namesFor("hear", "tinyasr")).toEqual(["Moonshine", "Peel"]);
+    expect(namesFor("hear", "peel")).toEqual(["TinyASR", "Moonshine"]);
+    expect(namesFor("hear", "tinyasr", "moonshine", "peel")).toEqual([]);
   });
 
   it("are used without a pick once their files are here, the best of those first, and a download changes nothing before it ends", () => {
@@ -39,12 +40,12 @@ describe("the models on this computer to pick from", () => {
     expect(used({ states: { kokoro: { phase: "ready" }, phonon: { phase: "ready" } } })).toBe("phonon");
   });
 
-  it("leave a model that is here aside while calls are in a language it does not know", () => {
+  it.each(["moonshine", "peel"])("leave %s aside while calls are in a language it does not know", (here) => {
     const usedFor = (ofCalls: string) => {
-      const onTheShelf = computerWithout().map((model) => (model.id === "moonshine" ? { ...model, state: { phase: "ready" as const } } : model));
+      const onTheShelf = computerWithout().map((model) => (model.id === here ? { ...model, state: { phase: "ready" as const } } : model));
       return modelUsedHere("hear", undefined, { hear: modelsToPick("hear", onTheShelf, { ofCalls }), speak: [], programBytesLeft: () => 0 })!.id;
     };
-    expect(["en", "auto", "de"].map(usedFor)).toEqual(["moonshine", "moonshine", "tinyasr"]);
+    expect(["en", "auto", "de"].map(usedFor)).toEqual([here, here, "tinyasr"]);
   });
 
   it("download only the file of the language that calls use", () => {

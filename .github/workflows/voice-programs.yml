@@ -107,6 +107,33 @@ jobs:
         if: ${{ !cancelled() }}
         run: vp test run apps/server/voice/dictation/tinyasr.test.ts
 
+  peel:
+    name: Peel, ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {system: win32-x64, os: windows-2025}
+          - {system: darwin-arm64, os: macos-15}
+          - {system: linux-x64, os: ubuntu-24.04}
+          - {system: linux-arm64, os: ubuntu-24.04-arm}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+        working-directory: src
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: src
+      - uses: ./src/.github/actions/install
+      - name: downloaded as a person's Tako does it, then dictation and a call
+        env:
+          TAKO_REAL_HEARING: "1"
+          TAKO_VITEST_E2E: all
+        run: vp test run apps/server/voice/dictation/peel.e2e.test.ts
+
   call:
     name: a call on this computer, ${{ matrix.system }}
     strategy:

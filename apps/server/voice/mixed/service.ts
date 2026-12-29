@@ -1,5 +1,5 @@
 import type { Hears, KeyedService, Mix, Speaks, ThinksPick } from "../../../../packages/shared/voice-presets.ts";
-import { MOONSHINE } from "../../local-voice/shelf.ts";
+import { MOONSHINE, PEEL } from "../../local-voice/shelf.ts";
 import type { ProviderInstance, TextGenerationUsage } from "../../contracts.ts";
 import type { SelectableInstance } from "../../default-model-selection.ts";
 import type { ChosenService } from "../call-deps.ts";
@@ -69,7 +69,7 @@ export function createMixedCalls(deps: MixDeps): (botId: string, mix: Mix) => Ch
 
   return (botId, saved) => {
     const here = deps.bundle(botId), mix = withModelsHere(saved, here), { hears, speaks } = mix, language = deps.language(botId);
-    const knowsEnglishOnly = speaks.from === "local" || (hears.from === "local" && hears.model === MOONSHINE.id);
+    const knowsEnglishOnly = speaks.from === "local" || (hears.from === "local" && (hears.model === MOONSHINE.id || hears.model === PEEL.id));
     if (knowsEnglishOnly && !heardOnThisComputer(language)) return { trouble: "service", language };
     const [need] = needsToHearAndSpeak(mix, { isSetUp: deps.isSetUp, bundle: () => here });
     if (need) return { trouble: need.kind === "key" && deps.keyIsAway(need.service) ? "key-away" : "nothing-set-up", need, ...(need.kind === "key" ? {} : { device: deps.computer() }) };

@@ -24,7 +24,7 @@ afterEach(async () => { for (const stop of stops.splice(0).reverse()) await stop
 async function call(script: Step[][]) {
   const thinker = thinkerStandIn(), here = voiceOnThisComputerStandIn({ makesASentenceInMs: 150 });
   thinker.script = script;
-  const hears = createDictationServices({ ownServer: () => ({ url: "", model: "" }), env: { TAKO_DICTATION_API: hearing.url }, hearing: { engine: { transcribe: async () => "" } } }).find(({ id }) => id === "groq")!;
+  const hears = createDictationServices({ ownServer: () => ({ url: "", model: "" }), env: { TAKO_DICTATION_API: hearing.url }, hearing: { engine: { transcribe: async () => "" }, peel: { transcribe: async () => "" } } }).find(({ id }) => id === "groq")!;
   const speaks = createSpeakingServices({}, { kokoro: here.engine, shelf: here.shelf, usedWithoutPick: () => "kokoro" }).find(({ id }) => id === "local")!;
   const events: ServiceEvent[] = [];
   const line = await openMixedCall(

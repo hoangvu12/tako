@@ -6,7 +6,7 @@ import { resolveProxy } from "../proxy-paths.ts";
 export type VoiceRequest =
   | { op: "warm"; halves: { hear: boolean; speak: boolean } }
   | { op: "speak"; text: string; voice: string; speed: number }
-  | { op: "transcribe"; samples: Float32Array };
+  | { op: "transcribe"; samples: Float32Array; words: readonly string[] };
 
 type Reply = { id: number; ok: true; value: unknown } | { id: number; ok: false; error: string };
 
@@ -14,7 +14,7 @@ export interface VoiceProcess {
   neverCrashedOnThisVersion(): boolean;
   warm(halves: { hear: boolean; speak: boolean }): Promise<void>;
   speak(text: string, voice: string, speed: number, signal?: AbortSignal): Promise<Float32Array>;
-  transcribe(samples: Float32Array): Promise<string>;
+  transcribe(samples: Float32Array, words?: readonly string[]): Promise<string>;
   /** Resolves once the process is gone: Windows keeps the files it loaded locked until then. */
   stop(): Promise<void>;
 }
@@ -33,16 +33,18 @@ function isNativeCrash(code: number | null, signal: NodeJS.Signals | null): bool
 
 /** ONNX Runtime 1.31.1 has taken down the whole harness on Windows and Linux while loading the voice's models, so it
  * runs in a child of its own; a crash there ends only the voice. */
-export function createVoiceProcess({ modelDir, entry = resolveProxy("local-voice/voice-worker"), version = process.env.TAKO_APP_VERSION || "dev", givesWay = false, log = () => {} }: {
+export function createVoiceProcess({ modelDir, entry = resolveProxy("local-voice/voice-worker"), version = process.env.TAKO_APP_VERSION || "dev", givesWay = false, hearsWith = "moonshine", log = () => {} }: {
   modelDir: string;
   entry?: string;
   version?: string;
   givesWay?: boolean;
+  /** Peel brings an ONNX Runtime of its own, and Windows reuses an already loaded library of the same name. */
+  hearsWith?: "moonshine" | "peel";
   log?: (line: string) => void;
 }): VoiceProcess {
   const configuredIdle = Number(process.env.TAKO_VOICE_IDLE_MS);
   const idleTimeoutMs = Number.isFinite(configuredIdle) && configuredIdle >= 1_000 ? configuredIdle : DEFAULT_VOICE_IDLE_MS;
-  const marker = path.join(modelDir, "runtime-crashed.json");
+  const marker = path.join(modelDir, hearsWith === "peel" ? "peel-crashed.json" : "runtime-crashed.json");
   let crashed = (() => {
     try {
       return JSON.parse(readFileSync(marker, "utf8")).version === version;
@@ -93,7 +95,7 @@ export function createVoiceProcess({ modelDir, entry = resolveProxy("local-voice
     const proc = fork(entry, [], {
       execPath: process.execPath,
       execArgv: [],
-      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", TAKO_VOICE_MODELS_DIR: modelDir, ...(givesWay ? { TAKO_VOICE_GIVES_WAY: "1" } : {}) },
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", TAKO_VOICE_MODELS_DIR: modelDir, TAKO_VOICE_HEARS_WITH: hearsWith, ...(givesWay ? { TAKO_VOICE_GIVES_WAY: "1" } : {}) },
       serialization: "advanced",
       stdio: ["ignore", "inherit", "inherit", "ipc"],
     });
@@ -172,7 +174,7 @@ export function createVoiceProcess({ modelDir, entry = resolveProxy("local-voice
     neverCrashedOnThisVersion: () => !crashed,
     warm: (halves) => request({ op: "warm", halves }),
     speak: (text, voice, speed, signal) => request({ op: "speak", text, voice, speed }, { signal }),
-    transcribe: (samples) => request({ op: "transcribe", samples }),
+    transcribe: (samples, words = []) => request({ op: "transcribe", samples, words }),
     stop: stopChild,
   };
 }

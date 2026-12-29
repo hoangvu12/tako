@@ -2,7 +2,7 @@ import { createLocalVoiceRoutes, type ModelHere } from "../routes/local-voice.ts
 import type { RouteHandler } from "../routes/table.ts";
 import { isBuiltInVoice, DEFAULT_VOICE } from "./engine.ts";
 import { ModelStore, RUNTIME_FILES, type DownloadState, type ModelFile } from "./models.ts";
-import { KOKORO, LOCAL_MODELS, LocalShelf, MOONSHINE, PHONON, type LocalModel } from "./shelf.ts";
+import { KOKORO, LOCAL_MODELS, LocalShelf, MOONSHINE, PEEL, PHONON, type LocalModel } from "./shelf.ts";
 import type { SpokenLanguages } from "./tinyasr-languages.ts";
 import { createVoiceProcess, type VoiceProcess } from "./voice-process.ts";
 import { modelsToPick, modelUsedHere, type ModelToPick, type VoiceHere } from "../voice/presets/models-here.ts";
@@ -41,10 +41,10 @@ function voiceFilesHere(models: ModelStore, shelf: LocalShelf, shelved: readonly
   return { modelsHere, stateOfAll, programBytesLeft, programBytesHere: () => arrivedOf(everyProgram) };
 }
 
-export function voiceHere({ models, shelf, shelved = LOCAL_MODELS, spoken, runtimeWorks }: { models: ModelStore; shelf: LocalShelf; shelved?: readonly LocalModel[]; spoken: SpokenLanguages; runtimeWorks: boolean }): VoiceHere {
+export function voiceHere({ models, shelf, shelved = LOCAL_MODELS, spoken, runtimeWorks, peelWorks = true }: { models: ModelStore; shelf: LocalShelf; shelved?: readonly LocalModel[]; spoken: SpokenLanguages; runtimeWorks: boolean; peelWorks?: boolean }): VoiceHere {
   const { modelsHere, programBytesLeft } = voiceFilesHere(models, shelf, shelved);
   const runsOnTheRuntime = new Set(shelved.filter(({ needs }) => needs.includes(RUNTIME_FILES)).map(({ id }) => id));
-  const working = modelsHere().filter(({ id }) => runtimeWorks || !runsOnTheRuntime.has(id));
+  const working = modelsHere().filter(({ id }) => (runtimeWorks || !runsOnTheRuntime.has(id)) && (peelWorks || id !== PEEL.id));
   return { hear: modelsToPick("hear", working, spoken), speak: modelsToPick("speak", working, spoken), programBytesLeft };
 }
 

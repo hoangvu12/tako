@@ -1,9 +1,9 @@
 import type { ModelGroup } from "../../local-voice/models.ts";
-import { KOKORO, LOCAL_MODELS, MOONSHINE, PHONON, TINYASR_ID, type ShelvedModel } from "../../local-voice/shelf.ts";
+import { KOKORO, LOCAL_MODELS, MOONSHINE, PEEL, PHONON, TINYASR_ID, type ShelvedModel } from "../../local-voice/shelf.ts";
 import { fileToHearWith, type SpokenLanguages } from "../../local-voice/tinyasr-languages.ts";
 import { heardOnThisComputer } from "../languages.ts";
 
-const BEST_FIRST: Readonly<Record<ModelGroup, readonly string[]>> = { hear: [TINYASR_ID, MOONSHINE.id], speak: [PHONON.id, KOKORO.id] };
+const BEST_FIRST: Readonly<Record<ModelGroup, readonly string[]>> = { hear: [TINYASR_ID, MOONSHINE.id, PEEL.id], speak: [PHONON.id, KOKORO.id] };
 
 export interface ModelToPick extends Pick<ShelvedModel, "id" | "name" | "languages" | "line" | "bytes" | "bytesLeft" | "state"> {
   downloadedAs: string;

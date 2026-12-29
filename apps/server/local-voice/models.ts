@@ -156,7 +156,8 @@ function realFolderOf(file: string): string {
   return existsSync(folder) || isLink(folder) ? realpathSync(folder) : path.join(realFolderOf(folder), path.basename(folder));
 }
 
-/** Windows' own tar reads zip archives too; a tar from elsewhere on PATH may not. */
+/** Windows' own tar reads zip archives too; a tar from elsewhere on PATH may not. It can't open a path with letters outside the
+ * system's code page (bsdtar on Windows Server 2025). */
 const TAR = process.platform === "win32" ? path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar";
 
 export class ModelStore {
@@ -355,7 +356,7 @@ export class ModelStore {
     }
     if (!file.keepFromArchive) return renameSync(part, target);
     for (const { from, path: kept, bytes } of file.keepFromArchive) {
-      const { stdout } = await run(TAR, ["-xOf", part, from], { encoding: "buffer", maxBuffer: bytes + 1 });
+      const { stdout } = await run(TAR, ["-xOf", path.basename(part), from], { cwd: path.dirname(part), encoding: "buffer", maxBuffer: bytes + 1 });
       const unpacked = `${this.file(kept)}.unpacked`;
       await writeFile(unpacked, stdout);
       renameSync(unpacked, this.file(kept));

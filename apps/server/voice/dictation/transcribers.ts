@@ -107,9 +107,10 @@ export const soniox = (apiUrl: string): Transcribe => async (wav, { key, languag
 
 export interface LocalHearing {
   engine: Pick<VoiceProcess, "transcribe">;
+  peel: Pick<VoiceProcess, "transcribe">;
   shelf?: LocalShelf;
 }
 
-export const local = (engine: Pick<VoiceProcess, "transcribe">): Transcribe => async (wav) => engine.transcribe(decodeWav(wav, RATE));
+export const local = (engine: Pick<VoiceProcess, "transcribe">): Transcribe => async (wav, { vocabulary }) => engine.transcribe(decodeWav(wav, RATE), vocabulary);
 
 export const loadsLocal = (engine: Pick<VoiceProcess, "transcribe">): TryOut => async () => { await engine.transcribe(new Float32Array(RATE)); };

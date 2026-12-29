@@ -64,7 +64,7 @@ describe.skipIf(!process.env.TAKO_REAL_CALL)("a call on the preset of this compu
     thinker.script.push([], [ANSWER], [ANSWER], [ANSWER]);
     const engines: SelectableInstance[] = [{ instanceId: "stand-in", driverKind: "claudeAgent", snapshot: { state: "available", authenticated: true }, models: { default: "stand-in", options: [{ id: "stand-in", label: "Stand-in" }] } }];
     const service = createMixedCalls({
-      dictation: createDictationServices({ ownServer: () => ({ url: "", model: "" }), hearing: { engine, shelf } }), speaking,
+      dictation: createDictationServices({ ownServer: () => ({ url: "", model: "" }), hearing: { engine, peel: engine, shelf } }), speaking,
       key: () => "", keyIsAway: () => false, isSetUp: () => true, language: () => "auto", computer: () => "Workshop PC", bundle,
       engines: async () => engines, modelWithoutPick: async () => ({ instanceId: "stand-in", model: "stand-in" }), thinkers: { on: () => thinker }, usageOf: () => () => () => {},
     });

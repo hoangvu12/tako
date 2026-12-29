@@ -75,7 +75,7 @@ async function take(url: string) {
 function serviceNamed(id: DictationServiceId) {
   return createDictationServices({
     ownServer: () => ({ url: `${standIn.url}/own/`, model: "" }), env: { TAKO_DICTATION_API: standIn.url },
-    hearing: { engine: { transcribe: async () => standIn.script.shift() ?? "" } },
+    hearing: { engine: { transcribe: async () => standIn.script.shift() ?? "" }, peel: { transcribe: async (_samples, words = []) => `Peel heard ${words.join(" and ")}.` } },
   }).find((one) => one.id === id)!;
 }
 
@@ -137,7 +137,7 @@ describe.each(AT_PAUSES)("dictation through %s", (id) => {
 describe("dictation", () => {
   it("sends an own server its own key with its own address, whatever key came with the take", async () => {
     let server = { url: `${standIn.url}/own/`, model: "", key: STAND_IN_KEYS.good as string };
-    const service = createDictationServices({ ownServer: () => server, env: {}, hearing: { engine: { transcribe: async () => "" } } }).find(({ id }) => id === "own-server")!;
+    const service = createDictationServices({ ownServer: () => server, env: {}, hearing: { engine: { transcribe: async () => "" }, peel: { transcribe: async () => "" } } }).find(({ id }) => id === "own-server")!;
     const tried = () => service.tryOut!({ key: STAND_IN_KEYS.good, language: "auto", vocabulary: [], personWroteWords: false }, AbortSignal.timeout(5_000));
     await tried();
     server = { ...server, key: "a-wrong-key" };
@@ -230,6 +230,20 @@ describe("dictation", () => {
     standIn.listedButRefused.add(picked);
     const page = await dictate(id, { listRead: true, picked });
     await page.sees(() => page.frames).toEqual([{ type: "failed", why: "service", refusedModel: { service: id, use: "hearing", id: picked, name } }]);
+  });
+
+  it("hears with Peel when that is picked, with the words to know, which Moonshine does not take", async () => {
+    const heardWith = async (picked: string) => {
+      standIn.script.push("Moonshine heard.");
+      const page = await dictate("local", { picked, vocabulary: ["Nova", "Quill"] });
+      page.speaks();
+      page.finish();
+      await page.sees(() => page.frames.at(-1)?.type).toBe("done");
+      return page.frames.at(-1);
+    };
+    expect(await heardWith("peel")).toEqual({ type: "done", text: "Peel heard Nova and Quill." });
+    expect(await heardWith("moonshine")).toEqual({ type: "done", text: "Moonshine heard." });
+    expect(["peel", "moonshine", "tinyasr", undefined].map((picked) => serviceNamed("local").takesVocabulary(picked))).toEqual([true, false, false, false]);
   });
 
   it("names the picked model when it does not hear the person's language", async () => {

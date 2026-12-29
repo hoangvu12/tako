@@ -1,4 +1,4 @@
-import { LocalShelf, TINYASR_ID } from "../../local-voice/shelf.ts";
+import { LocalShelf, PEEL, TINYASR_ID } from "../../local-voice/shelf.ts";
 import { onThisComputer } from "../registry.ts";
 import { createAssemblyAiDictation } from "./assemblyai.ts";
 import type { DictationService } from "./contract.ts";
@@ -9,10 +9,10 @@ import { createPieceDictation } from "./pieces.ts";
 import { createTinyAsrDictation } from "./tinyasr.ts";
 import { GROQ_HEARING, loadsLocal, local, openAiStyle, openAiStyleKey, SARVAM_HEARING, sarvam, sarvamKey, SONIOX_HEARING, soniox, sonioxKey, type LocalHearing } from "./transcribers.ts";
 
-function onTheComputer({ engine, shelf = new LocalShelf() }: LocalHearing): DictationService {
-  const moonshine = createPieceDictation("local", local(engine), { tryOut: loadsLocal(engine) }), tinyAsr = createTinyAsrDictation({ shelf });
-  const withModel = (picked: string | undefined) => picked === TINYASR_ID ? tinyAsr : moonshine;
-  return { ...moonshine, withModel, open: (input, on, signal) => withModel(input.picked).open(input, on, signal) };
+function onTheComputer({ engine, peel, shelf = new LocalShelf() }: LocalHearing): DictationService {
+  const moonshine = createPieceDictation("local", local(engine), { tryOut: loadsLocal(engine) }), peelListen = createPieceDictation("local", local(peel), { tryOut: loadsLocal(peel), takesVocabulary: true }), tinyAsr = createTinyAsrDictation({ shelf });
+  const withModel = (picked: string | undefined) => picked === TINYASR_ID ? tinyAsr : picked === PEEL.id ? peelListen : moonshine;
+  return { ...moonshine, withModel, takesVocabulary: (picked) => withModel(picked).takesVocabulary(picked), open: (input, on, signal) => withModel(input.picked).open(input, on, signal) };
 }
 
 const OWN_SERVER_MODEL = "whisper-1";

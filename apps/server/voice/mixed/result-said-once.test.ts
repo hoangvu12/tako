@@ -85,7 +85,7 @@ async function onACallWithAJob(scene: Scene) {
   const hearing = await startDictationStandIn();
   stops.push(() => hearing.stop());
   const hears = createDictationServices({
-    ownServer: () => ({ url: "", model: "" }), env: { TAKO_DICTATION_API: hearing.url }, hearing: { engine: { transcribe: async () => "" } },
+    ownServer: () => ({ url: "", model: "" }), env: { TAKO_DICTATION_API: hearing.url }, hearing: { engine: { transcribe: async () => "" }, peel: { transcribe: async () => "" } },
   }).find(({ id }) => id === scene.hears)!;
   const speaker = speakerStandIn({ firstSoundMs: scene.voiceStartsAfterMs ?? 300 });
   const { thinker, toldToTell, heardThePersonSay } = thinkerThatTellsWhatItKnows({

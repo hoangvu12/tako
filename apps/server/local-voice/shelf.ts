@@ -2,6 +2,7 @@ import { statSync } from "node:fs";
 import type { ModelLine } from "../../../packages/shared/voice-presets.ts";
 import type { LocalModelState } from "../../../packages/shared/voice-services.ts";
 import { HEARING_FILES, ModelStore, RUNTIME_FILES, SPEAKING_FILES, type ModelFile, type ModelGroup } from "./models.ts";
+import { PEEL_FILES, PEEL_PROGRAM_FILES } from "./peel-files.ts";
 import { PHONON_FILES, SPEAKING_PROGRAM_FILES } from "./phonon-files.ts";
 import { HEARING_PROGRAM_FILES, LANGUAGE_DETECTOR, LANGUAGE_FILES, SPEECH_DETECTOR } from "./tinyasr-files.ts";
 
@@ -26,6 +27,7 @@ export interface ShelvedModel extends Pick<LocalModel, "id" | "pickedAs" | "name
 }
 
 export const MOONSHINE: LocalModel = { id: "moonshine", pickedAs: "moonshine", name: "Moonshine", part: "hear", languages: ["en"], line: "englishOnly", files: HEARING_FILES, needs: [RUNTIME_FILES] };
+export const PEEL: LocalModel = { id: "peel", pickedAs: "peel", name: "Peel", part: "hear", languages: ["en"], line: "englishOnly", files: PEEL_FILES, needs: [PEEL_PROGRAM_FILES] };
 export const KOKORO: LocalModel = { id: "kokoro", pickedAs: "kokoro", name: "Kokoro", part: "speak", languages: ["en"], line: "englishOnly", files: SPEAKING_FILES, needs: [RUNTIME_FILES] };
 export const PHONON: LocalModel = { id: "phonon", pickedAs: "phonon", name: "Phonon", part: "speak", languages: ["en"], line: "quickEnglishOnly", files: PHONON_FILES, needs: [SPEAKING_PROGRAM_FILES] };
 
@@ -35,7 +37,7 @@ export const TINYASR: readonly LocalModel[] = LANGUAGE_FILES.map(({ languages, f
   files: [file], needs: [HEARING_PROGRAM_FILES, SPEECH_DETECTOR, LANGUAGE_DETECTOR],
 }));
 
-export const LOCAL_MODELS: readonly LocalModel[] = [MOONSHINE, ...TINYASR, KOKORO, PHONON];
+export const LOCAL_MODELS: readonly LocalModel[] = [MOONSHINE, ...TINYASR, PEEL, KOKORO, PHONON];
 
 const hasBuildForThisComputer = (files: Files) => files.length > 0;
 const canRunHere = ({ needs }: LocalModel) => needs.every(hasBuildForThisComputer);

@@ -72,7 +72,7 @@ async function through(parts: PresetParts, { replies = [] as string[], keys = { 
   };
   const engines: SelectableInstance[] = [{ instanceId: "claude", driverKind: "claudeAgent", snapshot: { state: "available", authenticated }, models: MODELS, capabilities: { effortLevels: ["low", "medium", "high"] } }, ...alsoHere];
   const mixed = createMixedCalls({
-    dictation: createDictationServices({ ownServer: () => ({ url: cfg.voice!.ownServerUrl!, model: "", key: serviceKey(cfg, "own-server") }), env: { TAKO_DICTATION_API: hearing.url }, hearing: { engine: { transcribe: async () => "" } } }),
+    dictation: createDictationServices({ ownServer: () => ({ url: cfg.voice!.ownServerUrl!, model: "", key: serviceKey(cfg, "own-server") }), env: { TAKO_DICTATION_API: hearing.url }, hearing: { engine: { transcribe: async () => "" }, peel: { transcribe: async () => "" } } }),
     speaking: createSpeakingServices(speaking.env, { kokoro: onThisComputer.engine, shelf: onThisComputer.shelf, usedWithoutPick: () => "kokoro" }),
     key: (id) => serviceKey(cfg, id), keyIsAway: () => false, isSetUp: (id) => isSetUp(cfg, id), language: () => "auto", computer: () => "Workshop PC",
     bundle: () => here,

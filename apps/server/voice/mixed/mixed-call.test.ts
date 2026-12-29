@@ -33,7 +33,7 @@ async function call(hears: "deepgram" | "groq", script: Step[][], {
 } = {}) {
   thinker.script = script;
   const service = hearsWith ?? createDictationServices({
-    ownServer: () => ({ url: "", model: "" }), env: { TAKO_DICTATION_API: hearing.url }, hearing: { engine: { transcribe: async () => "" } },
+    ownServer: () => ({ url: "", model: "" }), env: { TAKO_DICTATION_API: hearing.url }, hearing: { engine: { transcribe: async () => "" }, peel: { transcribe: async () => "" } },
   }).find(({ id }) => id === hears)!;
   const events: Array<ServiceEvent & { at: number }> = [];
   const line = await openMixedCall(
