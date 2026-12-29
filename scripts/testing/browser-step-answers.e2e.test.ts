@@ -35,6 +35,8 @@ const PAGES: Record<string, string> = {
   "/clock": CLOCK + BUTTONS,
   "/stream": STREAM + BUTTONS,
   "/still": BUTTONS,
+  "/moves": `<div id=news></div><button id=buy onclick="count.textContent='bought '+(window.n=(window.n||0)+1)">Buy</button><br><button id=other onclick="count.textContent='deleted'">Delete</button><p id=count>nothing yet</p>
+    <script>addEventListener('pointermove',()=>{const box=buy.getBoundingClientRect();other.style.cssText='position:absolute;left:'+box.left+'px;top:'+box.top+'px';news.style.height='60px'},{once:true})</script>`,
   "/never": `<button id=hang onclick="fetch('/hang')">Hang</button>`,
   "/list": `<p id=count>0 saved</p><ul>${Array.from({ length: 30 }, (_, i) => `<li>Item ${i} <button id=b${i} onclick="window.k=(window.k||0)+1;count.textContent=window.k+' saved'">Save</button></li>`).join("")}</ul>`,
   "/form": `<form action=/form method=get><label>Name <input id=name name=name></label><label>Password <input id=pass type=password></label><label><input id=ok type=checkbox> Agree</label>
@@ -179,6 +181,11 @@ describe("what a bot hears after a step on a website, on the real engine", () =>
       loops.answer("t", "agent_browser_click", { selector: "#dead" }, await call("click", { selector: "#dead" }));
     }
     expect(stops).toEqual(["the same browser step did nothing 3 times"]);
+  }, 60_000);
+
+  run("presses the button it was given when the page moves another one into its place", async () => {
+    await open("/moves");
+    expect(await click("#buy")).toContain('"nothing yet" is now "bought 1"');
   }, 60_000);
 
   run("never counts a press whose request the site has not answered yet", async () => {

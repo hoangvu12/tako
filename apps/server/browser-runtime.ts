@@ -17,7 +17,7 @@ import { runSteps } from "./browser/batch.ts";
 import { BotDialogs, localDevToolsUrl, stoppedLoad, withoutInlineDialogAnswer } from "./browser-dialogs.ts";
 import { answerMisses, plainWait } from "./browser/agent-browser-misses.ts";
 import { watchScript, type PageBefore, type WatchAsk } from "./browser/page-watch.ts";
-import { finishesStep } from "./browser/taken-tab.ts"; import { pageBeforeStep, tellStep } from "./browser/step-answer.ts";
+import { finishesStep } from "./browser/taken-tab.ts"; import { pressSurely } from "./browser/sure-press.ts"; import { pageBeforeStep, tellStep } from "./browser/step-answer.ts";
 import { BROWSER_CONTROL_TOOL, knownCall, looksOnly } from "./browser/control-step.ts"; import { controlByRelay, toolByRelay, type RelayedBrowser } from "./browser/relayed-steps.ts";
 import { settleNote, settlePage, type PageReader } from "./browser/cdp/settle.ts";
 
@@ -556,6 +556,7 @@ export class BrowserRuntime {
         }
         const pageUrl = () => entry.client.rpc("tools/call", { name: "agent_browser_get_url", arguments: {} }, Math.max(1, Math.min(followUpMs(), 5_000)))
           .then((result) => firstText(result).trim(), (error: unknown) => { if (error instanceof TransportError) throw error; return ""; });
+        const checkpoint = () => { beforeDispatch?.(); if (this.gate(session).owner !== null) throw this.taken(session); };
         const heldNote = this.holds.note(session);
         if (toolName === "agent_browser_eval" && await this.holds.refuses(session, pageUrl)) return { isError: true, content: [{ type: "text", text: heldNote ?? SECRET_ON_PAGE }] };
         if (toolName === "agent_browser_screenshot" && await this.holds.hidesPage(session)) return { isError: true, content: [{ type: "text", text: NO_PICTURE }] };
@@ -596,14 +597,12 @@ export class BrowserRuntime {
         let before: PageBefore | null = null;
         if (method === "tools/call" && toolName !== undefined && PAGE_ACTIONS.has(toolName)) {
           before = pageBeforeStep(await askPage({ do: "before" }));
-          beforeDispatch?.();
-          if (this.gate(session).owner !== null) throw this.taken(session);
+          checkpoint();
         }
         let settled: string | null = null;
         if (method === "tools/call" && toolName !== undefined && SETTLED_READS.has(toolName)) {
           settled = await this.settle(entry.client, gate, deadline, false);
-          beforeDispatch?.();
-          if (this.gate(session).owner !== null) throw this.taken(session);
+          checkpoint();
         }
         const finished = spec.env.AGENT_BROWSER_CDP && method === "tools/call" && this.relayCommand && await finishesStep((command) => this.relayCommand!(spec, session, command, PAGE_READ_MS), toolName, given);
         const engineStarted = performance.now(), actedAt = Date.now();
@@ -619,11 +618,12 @@ export class BrowserRuntime {
           ? toolByRelay(relayed, given, relayedBrowser(), engineTimeoutMs)
           : inLines
             ? runAgentBrowserTypeInLines(inLines, (step) => {
-              beforeDispatch?.();
-              if (this.gate(session).owner !== null) throw this.taken(session);
+              checkpoint();
               return entry.client.rpc("tools/call", { ...request as object, name: step.name, arguments: step.arguments }, Math.max(1, engineEnd - Date.now()));
             }, async () => saysItTakesLines(await entry.client.rpc("tools/call", { name: "agent_browser_eval", arguments: { script: FOCUSED_FIELD_TAKES_LINES, timeoutMs: 3_000 } }, Math.max(1, engineEnd - Date.now()))))
-            : entry.client.rpc(method, request, engineTimeoutMs));
+            : toolName === "agent_browser_click" && this.relayCommand && typeof given.selector === "string"
+              ? pressSurely(given.selector, { command: (asked) => this.relayCommand!(spec, session, asked, Math.max(1, Math.min(PAGE_READ_MS, engineEnd - Date.now()))), beforeRetry: async () => { await askPage({ do: "before" }); checkpoint(); } }, () => entry.client.rpc(method, request, Math.max(1, engineEnd - Date.now())))
+              : entry.client.rpc(method, request, engineTimeoutMs));
         phases.engineMs = performance.now() - engineStarted;
         if (finished) result = await finished(result);
         if (stoppedLoad(result)) result = withNote(result, `The page showing now: ${await pageUrl() || "unknown"}.`);
@@ -633,7 +633,7 @@ export class BrowserRuntime {
             .catch((error: unknown) => { if (error instanceof TransportError) throw error; return null; });
           result = await answerMisses(result, { name: toolName, args: args as Record<string, unknown> | undefined, rpc: engineRpc, batched,
             again: async (ms) => withPickNote(await entry.client.rpc(method, request, ms), picked), remainingMs: () => engineEnd - Date.now(),
-            checkpoint: () => { beforeDispatch?.(); if (this.gate(session).owner !== null) throw this.taken(session); },
+            checkpoint,
             saw: (page) => { if (ctx) this.threadTabs.refs.saw(session, ctx.threadId, "agent_browser_snapshot", { compact: true }, page); } });
         }
         if (toolName && snapshotMissedSelector(toolName, args as Record<string, unknown> | undefined, result)) {
@@ -670,11 +670,9 @@ export class BrowserRuntime {
         if (navigated && result && typeof result === "object" && ((result as { isError?: boolean }).isError !== true || showing)) {
           if (showing) result = { content: [{ type: "text", text: showing }] };
           if (toolName === "agent_browser_tab_new") await newTabNavigated(pageUrl, followUpMs() - 1_000);
-          beforeDispatch?.();
-          if (this.gate(session).owner !== null) throw this.taken(session);
+          checkpoint();
           settled = await this.settle(entry.client, gate, deadline, true);
-          beforeDispatch?.();
-          if (this.gate(session).owner !== null) throw this.taken(session);
+          checkpoint();
           let observation: unknown;
           const observeStarted = performance.now();
           try {
