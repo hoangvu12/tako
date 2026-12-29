@@ -4,6 +4,7 @@ import { Archive, Pencil, Star, Trash2 } from "@/icons";
 import { cn } from "@/lib/cn";
 import { conversationLabel, type BotConversation } from "@/lib/bot-conversations";
 import { t } from "@/lib/i18n";
+import { friendlyError } from "@/lib/plain-error";
 import { nextRename } from "@/lib/rename";
 import { haptic } from "@/mobile/haptics";
 import { BareField } from "@/components/atoms/BareField";
@@ -12,12 +13,17 @@ import type { Ask } from "@/components/organisms/app-frame/AskConfirm";
 import { createMenuController, MenuContextTrigger, menuGroups, MenuRows, SharedMenu } from "@/components/molecules/Menu";
 import { stampClock, threadUpdatedLabel } from "@/lib/thread-times";
 import { useRelativeNow } from "@/lib/use-relative-now";
-import { ChildThreads, type SwitcherMenu } from "./ChildThreads";
+import { useProjectRename } from "@/state/server-data/projects";
+import { useStoreRef } from "@/state/store-ref";
+import type { GroupedConversations } from "@/lib/project-groups";
+import { ChildThreads, ThreadRow, type SwitcherMenu } from "./ChildThreads";
+import { projectKey, ProjectRow } from "./ProjectRows";
 import { IconButton } from "@/components/atoms/IconButton";
 
 interface ConversationRowsProps {
   botId: string;
   conversations: readonly BotConversation[];
+  grouped?: GroupedConversations;
   kind: "menu" | "list";
   onOpen(threadId: string): void;
   onSetMain?: (threadId: string) => void;
@@ -36,13 +42,21 @@ export function confirmConversationDelete(ask: Ask, conversation: Pick<BotConver
   });
 }
 
-export function ConversationRows({ botId, conversations, kind, onOpen, onSetMain, onDelete, onRename, onArchive, childMenu }: ConversationRowsProps) {
+export function ConversationRows({ botId, conversations, grouped, kind, onOpen, onSetMain, onDelete, onRename, onArchive, childMenu }: ConversationRowsProps) {
   const now = useRelativeNow();
   const [controller] = useState(() => createMenuController<string>());
   const [renaming, setRenaming] = useState<string | null>(null);
+  const store = useStoreRef(), renameProject = useProjectRename();
   const conversationOf = (threadId: string) => conversations.find((conversation) => conversation.threadId === threadId);
   const hasActions = ({ main }: BotConversation) => Boolean(onDelete || (!main && (onRename || onArchive)));
+  const isInProject = (threadId: string) => grouped !== undefined && !grouped.startedUnder.has(threadId);
+  const renamedTo = (threadId: string) => (title: string | null) => {
+    setRenaming(null);
+    if (title) onRename?.(threadId, title);
+  };
+  const projectOfKey = (key: string) => grouped?.projects.find(({ project }) => projectKey(project.id) === key)?.project;
   const actionsOf = (conversation: BotConversation) => menuGroups([[
+    onSetMain && isInProject(conversation.threadId) ? { key: "main", label: t("sidebar.bot.simple.setMainThread"), icon: <Star size={16} />, onSelect: () => onSetMain(conversation.threadId) } : null,
     onRename && !conversation.main ? { key: "rename", label: t("chat.conversations.rename"), icon: <Pencil size={16} />, onSelect: () => setRenaming(conversation.threadId) } : null,
     onArchive && !conversation.main ? { key: "archive", label: t("chat.conversations.archive"), icon: <Archive size={16} />, disabled: conversation.busy, onSelect: () => onArchive(conversation.threadId) } : null,
     onDelete ? { key: "delete", label: t("chat.conversations.delete"), icon: <Trash2 size={16} />, danger: true, disabled: conversation.busy, onSelect: () => onDelete(conversation) } : null,
@@ -50,21 +64,40 @@ export function ConversationRows({ botId, conversations, kind, onOpen, onSetMain
   return (
     <SharedMenu
       controller={controller}
-      label={(threadId) => t("task.actions", { title: conversationLabel(conversationOf(threadId) ?? { main: false, title: "" }) })}
+      label={(key) => t("task.actions", { title: projectOfKey(key)?.name ?? conversationLabel(conversationOf(key) ?? { main: false, title: "" }) })}
       onShownFor={(threadId) => { if (threadId) haptic("hold"); }}
-      triggerArea={conversations.map((conversation) => (
+      triggerArea={<>{(grouped?.withoutProject ?? conversations).map((conversation) => (
         <Fragment key={conversation.threadId}>
           <ConversationRow conversation={conversation} menu={kind === "menu"} now={now} hasActions={hasActions(conversation)} isRenaming={renaming === conversation.threadId} onOpen={onOpen} onSetMain={onSetMain}
-            onRenamed={(title) => {
-              setRenaming(null);
-              if (title) onRename?.(conversation.threadId, title);
-            }} />
-          {(kind === "list" || childMenu) && <ChildThreads parents={[conversation.threadId]} level={conversation.threadId} unnamedBotIds={[botId]} menu={childMenu} />}
+            onRenamed={renamedTo(conversation.threadId)} />
+          {grouped && <ChildThreads started={grouped.startedUnder.get(conversation.threadId) ?? []} level={conversation.threadId} unnamedBotIds={[botId]} menu={childMenu} />}
         </Fragment>
       ))}
+      {grouped?.projects.map((group) => {
+        const key = projectKey(group.project.id);
+        const renamed = (name: string | null) => {
+          setRenaming(null);
+          if (name) renameProject(group.project.id, name).catch((error) => store.dispatch({ type: "error", message: friendlyError(error) }));
+        };
+        return (
+          <ProjectRow key={key} group={group} menu={kind === "menu"} renameField={renaming === key && <NameField label={t("sidebar.grok.rename")} title={group.project.name} onDone={renamed} className="rounded-field py-1 pe-2 font-medium" />}>
+            {(node, branch) => {
+              const conversation = conversationOf(node.id), named = node.botId !== botId;
+              if (!conversation) return <ThreadRow node={node} branch={branch} named={named} menu={childMenu} />;
+              if (renaming === node.id) return <RenameField title={conversation.title} onDone={renamedTo(node.id)} />;
+              return (
+                <MenuContextTrigger payload={node.id} disabled={!hasActions(conversation)} data-conversation={node.id} className="rounded-field data-open:bg-ink/[0.05]">
+                  <ThreadRow node={node} branch={branch} named={named} menu={childMenu} own={{ current: conversation.current, unread: conversation.unread, onOpen: () => onOpen(node.id) }} />
+                </MenuContextTrigger>
+              );
+            }}
+          </ProjectRow>
+        );
+      })}</>}
     >
-      {(threadId) => {
-        const conversation = conversationOf(threadId);
+      {(key) => {
+        if (projectOfKey(key)) return <MenuRows rows={[{ key: "rename", label: t("sidebar.grok.rename"), icon: <Pencil size={16} />, onSelect: () => setRenaming(key) }]} />;
+        const conversation = conversationOf(key);
         return conversation && <MenuRows rows={actionsOf(conversation)} />;
       }}
     </SharedMenu>
@@ -72,6 +105,10 @@ export function ConversationRows({ botId, conversations, kind, onOpen, onSetMain
 }
 
 function RenameField({ title, onDone }: { title: string; onDone: (title: string | null) => void }) {
+  return <NameField label={t("chat.conversations.rename")} title={title} onDone={onDone} className="min-h-[34px] rounded-field py-1 pl-2 pr-1 ring-2 ring-focus touch:min-h-11" />;
+}
+
+function NameField({ label, title, onDone, className }: { label: string; title: string; onDone: (title: string | null) => void; className: string }) {
   const [draft, setDraft] = useState(title);
   const commit = () => onDone(nextRename(title, draft));
   return (
@@ -79,7 +116,7 @@ function RenameField({ title, onDone }: { title: string; onDone: (title: string 
       autoFocus
       value={draft}
       maxLength={80}
-      aria-label={t("chat.conversations.rename")}
+      aria-label={label}
       data-conversation-rename=""
       onValueChange={setDraft}
       onBlur={commit}
@@ -88,7 +125,7 @@ function RenameField({ title, onDone }: { title: string; onDone: (title: string 
         if (event.key === "Enter") { event.preventDefault(); commit(); }
         if (event.key === "Escape") { event.preventDefault(); onDone(null); }
       }}
-      className="min-h-[34px] flex-1 rounded-field py-1 pl-2 pr-1 text-label leading-[18px] ring-2 ring-focus touch:min-h-11"
+      className={cn("min-w-0 flex-1 text-label leading-[18px]", className)}
     />
   );
 }

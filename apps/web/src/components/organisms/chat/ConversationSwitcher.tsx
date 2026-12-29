@@ -5,7 +5,9 @@ import { botConversations, CONVERSATION_SEARCH_FROM, filterConversations, setMai
 import { descendantThreadIds } from "@/lib/child-threads";
 import { resetConversation } from "@/lib/composer-chat-commands";
 import { t } from "@/lib/i18n";
+import { groupByProject } from "@/lib/project-groups";
 import { compactsWhenIdle, compactThread, openCompactableChat, ownCompactIdleAfterToggle } from "@/lib/thread-compaction";
+import { useProjects } from "@/state/server-data/projects";
 import { openBotThread } from "@/state/thread-navigation";
 import { useStore, type Bot } from "@/state/store";
 import { Pressable } from "@/components/atoms/Pressable";
@@ -83,6 +85,7 @@ function Conversations({ bot, onClose }: { bot: Bot; onClose: (refocus: boolean)
   const askConfirm = useAskOnBotDevice();
   const newOnDevice = useNewDeviceThread();
   const compactableTask = openCompactableChat(bot);
+  const projects = useProjects().value?.projects ?? [];
   const [query, setQuery] = useState("");
   const all = botConversations(bot);
   const searchable = all.length >= CONVERSATION_SEARCH_FROM;
@@ -124,6 +127,7 @@ function Conversations({ bot, onClose }: { bot: Bot; onClose: (refocus: boolean)
         kind="menu"
         botId={bot.id}
         conversations={conversations}
+        grouped={needle ? undefined : groupByProject(state.bots, bot, conversations, projects)}
         childMenu={needle ? undefined : { bot, onOpened: () => onClose(false) }}
         onOpen={openConversation}
         onSetMain={(threadId) => setMainConversation(dispatch, bot.id, threadId)}

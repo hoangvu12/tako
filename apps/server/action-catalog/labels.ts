@@ -206,7 +206,7 @@ export const ACTION_LABELS = {
   "thread.set-surface": { noControl: "no screen chooses where one conversation works" },
   "device-thread.start": ["deviceMenu.newThread"],
   "project.add": { noControl: "a bot adds a project when it starts work in a folder" },
-  "project.rename": { noControl: "no screen renames a project" },
+  "project.rename": ["sidebar.grok.rename"],
   "project.remove": { noControl: "no screen removes a project" },
   "section.create": ["sidebar.grok.createSection"],
   "section.rename": [["botPanel.page.team", "sidebar.grok.rename"]],

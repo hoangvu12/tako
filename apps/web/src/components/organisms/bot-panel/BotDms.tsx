@@ -1,6 +1,7 @@
 import { Bot as BotGlyph } from "@/icons";
 import { botDms, type BotDm } from "@/lib/bot-dms";
 import { t } from "@/lib/i18n";
+import { workTree } from "@/lib/started-work";
 import { useStore, type Bot } from "@/state/store";
 import { Pressable } from "@/components/atoms/Pressable";
 import { Spinner } from "@/components/atoms/Spinner";
@@ -35,7 +36,7 @@ function BotDmRow({ bot, dm, now, menu }: { bot: Bot; dm: BotDm; now: number; me
           {dm.working && <span className="flex text-success"><Spinner size="note" label={t("ambient.status.working")} /></span>}
         </span>
       </div>
-      <ChildThreads parents={dm.threads.filter((thread) => thread.botId === bot.id).map((thread) => thread.threadId)} level={`dm:${dm.withBot.botId}`} unnamedBotIds={[bot.id]} menu={menu} />
+      <ChildThreads started={workTree(state.bots, dm.threads.filter((thread) => thread.botId === bot.id).map((thread) => thread.threadId))} level={`dm:${dm.withBot.botId}`} unnamedBotIds={[bot.id]} menu={menu} />
     </>
   );
 }

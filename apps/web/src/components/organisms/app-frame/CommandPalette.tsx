@@ -10,6 +10,7 @@ import { shortcutBots, shortcutTargets, shownBotIds } from "@/lib/sidebar-shortc
 import { applySkinChoice, THEME_SKINS } from "@/lib/skins";
 import { restoreBot } from "@/state/server-data/archived-bots";
 import { useMessageSearch } from "@/state/server-data/message-search";
+import { useProjects } from "@/state/server-data/projects";
 import { Badge } from "@/components/atoms/Badge";
 import { Button } from "@/components/atoms/Button";
 import { MissingDevicesLine } from "@/components/molecules/MissingDevicesLine";
@@ -123,6 +124,7 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
 
 function PaletteWindow({ onClose }: { onClose: () => void }) {
   const { state, dispatch } = useStore();
+  const projects = useProjects().value?.projects ?? [];
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<string | null>(null);
   const isOpen = useIsPresent(), [wasOpen, setWasOpen] = useState(isOpen);
@@ -156,7 +158,7 @@ function PaletteWindow({ onClose }: { onClose: () => void }) {
   const shortcutNumberOf = new Map(shortcutTargets(activeBots, shownIds)
     .map((bot, index) => [bot.id, index + 1]));
   const named = ranked(liveBots, (bot) => bot.name, q);
-  const bots = q ? [...named, ...liveBots.filter((bot) => !named.includes(bot) && botMatches(bot, visibleMessages(bot), state.instances, q))] : liveBots;
+  const bots = q ? [...named, ...liveBots.filter((bot) => !named.includes(bot) && botMatches(bot, visibleMessages(bot), state.instances, q, projects))] : liveBots;
   const archived = q ? ranked(state.bots.filter((b) => b.hidden), (bot) => bot.name, q) : [];
   const entries: PaletteEntry[] = [
     ...bots.map((bot): PaletteEntry => ({ key: `bot:${bot.id}`, kind: "bot", bot })),

@@ -17,7 +17,7 @@ vi.mock("@/state/store", async (importOriginal) => {
 import { CommandPalette, openCommandPalette } from "./CommandPalette";
 
 const ada = { id: "ada", threadId: "t-new", name: "Ada", title: "", description: "", color: "blue", notifications: false, unread: false, busy: false, messages: [],
-  section: "", tasks: [{ threadId: "t-tax", title: "Quarterly tax papers", createdAt: 1, updatedAt: 1 }], modelSelection: { instanceId: "claude", model: "fake" } } as unknown as Bot;
+  section: "", tasks: [{ threadId: "t-tax", title: "Quarterly tax papers", createdAt: 1, updatedAt: 1, project: "p1" }], modelSelection: { instanceId: "claude", model: "fake" } } as unknown as Bot;
 const hit = (threadId: string, task: string, snippet = "The Kestrel invoice code is KX-4471."): SearchHit => ({ botId: "ada", name: "Ada", threadId, task, messageId: `m-${threadId}`, role: "user", kind: "text",
   at: 1, snippet, matchStart: snippet.indexOf("KX-4471"), matchLength: 7, onActivePath: true });
 
@@ -27,7 +27,7 @@ beforeEach(() => {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  fixture.api.mockImplementation(async (path: string) => (path.startsWith("/api/search")
+  fixture.api.mockImplementation(async (path: string) => (path === "/api/projects" ? { projects: [{ id: "p1", name: "lighthouse-site", copies: [] }] } : path.startsWith("/api/search")
     ? { hits: [hit("t-invoices", "Invoices for November"), hit("t-kestrel", "Kestrel renewal prep"),
       hit("t-code", "Kestrel code is KX-4471, keep it…", "Kestrel code is KX-4471, keep it handy for the proposal.")] } : {}));
 });
@@ -43,10 +43,11 @@ function search(words: string) {
   typeInto(input, words);
 }
 
-it("finds a bot by one of its thread titles, as the bot list's search does", () => {
+it("finds a bot by one of its thread titles and by a project it works in, as the bot list's search does", async () => {
   flushSync(() => root.render(createElement(CommandPalette)));
   flushSync(() => openCommandPalette());
   const finds = (words: string) => { search(words); return document.querySelector("[data-palette-row='bot:ada']") !== null; };
+  await vi.waitFor(() => expect(finds("lighthouse")).toBe(true));
   expect(["tax papers", "nowhere to be found"].map(finds)).toEqual([true, false]);
 });
 
@@ -62,9 +63,9 @@ it("reads out the key that opens a bot, by its name on this kind of computer", (
 });
 
 it("says messages couldn't be searched though a bot matched, and Try again searches them", async () => {
-  fixture.api.mockRejectedValueOnce(new Error("Server unreachable"));
   flushSync(() => root.render(createElement(CommandPalette)));
   flushSync(() => openCommandPalette());
+  fixture.api.mockRejectedValueOnce(new Error("Server unreachable"));
   search("ada");
   await vi.waitFor(() => expect(document.body.textContent).toContain("Couldn't search your messages."));
   expect(document.querySelector("[data-palette-row='bot:ada']")).not.toBeNull();

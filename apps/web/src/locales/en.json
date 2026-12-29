@@ -483,6 +483,7 @@
   "server.status.editingFiles": "Editing files",
   "server.queued.capacity": "Queued. Starts when this bot has a free thread slot.",
   "server.threadMessages.sent": "Sent a message to {thread} on {device}",
+  "projects.threads": "Threads in {name}",
   "threads.children": "Threads started here",
   "threads.elsewhere": "Another thread",
   "threads.hiddenLevels": "Threads above",

@@ -1,6 +1,6 @@
 import type { Bot, Task } from "@/state/store";
 import type { LocaleKey } from "@/locales";
-import { childThreads, threadParent } from "./child-threads";
+import { childThreads, threadParent, type ChildThread } from "./child-threads";
 import { t } from "./i18n";
 
 export type StartedState = "working" | "waiting" | "needs-you" | "done" | "failed";
@@ -13,6 +13,8 @@ export interface WorkNode {
   kind: "subagent" | "thread";
   state: StartedState;
   since: number;
+  createdAt: number;
+  project?: string;
   runningInBranch: boolean;
   children: WorkNode[];
 }
@@ -26,23 +28,25 @@ function ownState(task: Task): StartedState {
   return task.waitingForTeammates ? "waiting" : "done";
 }
 
-const needsYou = (node: WorkNode): boolean => node.state === "needs-you" || node.children.some(needsYou);
-const needsYouFirst = (nodes: WorkNode[]): WorkNode[] => [...nodes.filter(needsYou), ...nodes.filter((node) => !needsYou(node))];
+export const needsYou = (node: WorkNode): boolean => node.state === "needs-you" || node.children.some(needsYou);
+export const needsYouFirst = (nodes: WorkNode[]): WorkNode[] => [...nodes.filter(needsYou), ...nodes.filter((node) => !needsYou(node))];
+
+export function workNode(bots: readonly Bot[], { bot, task }: ChildThread): WorkNode {
+  const children = workTree(bots, [task.threadId]);
+  const below = children.some((child) => child.runningInBranch);
+  const own = ownState(task);
+  const state = own === "done" && below ? "waiting" : own;
+  return {
+    id: task.threadId, botId: bot.id, botName: bot.name, title: task.title, kind: task.subagent ? "subagent" : "thread", state,
+    since: state === "working" && task.turnStartedAt ? task.turnStartedAt : task.createdAt, createdAt: task.createdAt,
+    ...(task.project ? { project: task.project } : {}),
+    runningInBranch: stillRunning(state) || below, children,
+  };
+}
 
 export function workTree(bots: readonly Bot[], parents: readonly string[]): WorkNode[] {
   const oldestFirst = parents.flatMap((parent) => childThreads(bots, parent)).sort((a, b) => a.task.createdAt - b.task.createdAt);
-  const nodes = oldestFirst.map(({ bot, task }): WorkNode => {
-    const children = workTree(bots, [task.threadId]);
-    const below = children.some((child) => child.runningInBranch);
-    const own = ownState(task);
-    const state = own === "done" && below ? "waiting" : own;
-    return {
-      id: task.threadId, botId: bot.id, botName: bot.name, title: task.title, kind: task.subagent ? "subagent" : "thread", state,
-      since: state === "working" && task.turnStartedAt ? task.turnStartedAt : task.createdAt,
-      runningInBranch: stillRunning(state) || below, children,
-    };
-  });
-  return needsYouFirst(nodes);
+  return needsYouFirst(oldestFirst.map((child) => workNode(bots, child)));
 }
 
 export const runningCount = (nodes: readonly WorkNode[]): number =>

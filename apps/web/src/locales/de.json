@@ -480,6 +480,7 @@
   "server.queued.capacity": "In der Warteschlange. Startet, sobald dieser Bot einen freien Thread-Platz hat.",
   "server.newChat.fallback": "Neuer Anfang. Woran arbeiten wir?",
   "server.threadMessages.sent": "Nachricht an {thread} auf {device} gesendet",
+  "projects.threads": "Threads in {name}",
   "threads.children": "Hier gestartete Threads",
   "threads.elsewhere": "Ein anderer Thread",
   "threads.hiddenLevels": "Übergeordnete Threads",

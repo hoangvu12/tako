@@ -1,4 +1,5 @@
 import { usePinnedCircleOrder, useSidebarBotOrder, useSidebarNeedsYou } from "@/lib/sidebar-preferences";
+import { useProjects } from "@/state/server-data/projects";
 import { useStorePart } from "@/state/store-part";
 import { sameContent } from "./same";
 import { pinnedBotIds, sidebarOrder, type OrderAsked, type SidebarOrder } from "./sidebar-order";
@@ -7,7 +8,8 @@ export function useSidebarOrder(asked: Pick<OrderAsked, "shape" | "query" | "joi
   const byRecent = useSidebarBotOrder() === "recent";
   const needsYouApart = useSidebarNeedsYou();
   const pinnedOrder = usePinnedCircleOrder();
-  return useStorePart((state) => sidebarOrder(state, { ...asked, byRecent, needsYouApart, pinnedOrder }), sameContent);
+  const projects = useProjects().value?.projects ?? [];
+  return useStorePart((state) => sidebarOrder(state, { ...asked, byRecent, needsYouApart, pinnedOrder, projects }), sameContent);
 }
 
 export function usePinnedBots(): readonly string[] {

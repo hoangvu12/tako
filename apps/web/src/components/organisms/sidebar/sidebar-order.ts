@@ -3,6 +3,7 @@ import { rankPinnedCircles } from "@/lib/pinned-circle-order";
 import { activeBotsFirst, BOTS_SECTION_ID, botActivityAt, byRecentActivity, mainBotLeads, partitionSidebarBots, PINNED_SECTION_ID, userSectionId } from "@/lib/sidebar-layout";
 import { visibleMessages, type AppState, type Bot } from "@/state/store";
 import { mainBotOf } from "../../../../../../packages/shared/check-in";
+import type { WireProject } from "../../../../../../packages/shared/projects";
 import { sidebarBotStatus } from "./SidebarBotActivity";
 import { botMatches } from "./sidebar-preview";
 
@@ -14,6 +15,7 @@ interface Asked {
   query: string;
   byRecent: boolean;
   pinnedOrder: readonly string[];
+  projects?: readonly WireProject[];
 }
 
 export interface OrderAsked extends Asked {
@@ -44,8 +46,8 @@ type OrderedFrom = Pick<AppState, "bots" | "sections" | "config" | "instances" |
 
 const idsOf = (bots: readonly Bot[]) => bots.map((bot) => bot.id);
 
-function matchingBots(state: OrderedFrom, query: string): Bot[] {
-  return state.bots.filter((bot) => !bot.hidden && (!query || botMatches(bot, visibleMessages(bot), state.instances, query)));
+function matchingBots(state: OrderedFrom, query: string, projects: readonly WireProject[] = []): Bot[] {
+  return state.bots.filter((bot) => !bot.hidden && (!query || botMatches(bot, visibleMessages(bot), state.instances, query, projects)));
 }
 
 const isWaiting = (state: OrderedFrom) => (bot: Bot) => sidebarBotStatus(bot, state.pendingQueued).waiting;
@@ -53,7 +55,7 @@ const wantsPerson = (state: OrderedFrom) => (bot: Bot) => botShowsUnread(bot) ||
 const isActive = (state: OrderedFrom) => (bot: Bot) => isWaiting(state)(bot) || sidebarBotStatus(bot, state.pendingQueued).working;
 
 export function pinnedBotIds(state: OrderedFrom, asked: Asked): string[] {
-  const { pinnedBots } = partitionSidebarBots(matchingBots(state, asked.query.trim().toLowerCase()));
+  const { pinnedBots } = partitionSidebarBots(matchingBots(state, asked.query.trim().toLowerCase(), asked.projects));
   const ordered = asked.byRecent
     ? byRecentActivity(pinnedBots, wantsPerson(state), botActivityAt)
     : activeBotsFirst({ pinnedBots, sectionedBots: [], unsectionedBots: [] }, isActive(state)).pinnedBots;
@@ -65,7 +67,7 @@ export function sidebarOrder(state: OrderedFrom, asked: OrderAsked): SidebarOrde
   const query = asked.query.trim().toLowerCase();
   const recentFirst = (bots: Bot[]) => (byRecent ? byRecentActivity(bots, wantsPerson(state), botActivityAt) : bots);
 
-  const matching = matchingBots(state, query).map((bot) => (bot.id === joiningNewSection ? { ...bot, section: NEW_DEPARTMENT } : bot));
+  const matching = matchingBots(state, query, asked.projects).map((bot) => (bot.id === joiningNewSection ? { ...bot, section: NEW_DEPARTMENT } : bot));
   const { pinnedBots, unsectionedChief, unsectionedBots, sectionChiefs, sectionedBots } = partitionSidebarBots(matching);
   const hero = shape === "phone" ? unsectionedChief : null;
   const unsectioned = unsectionedChief && !hero ? [unsectionedChief, ...unsectionedBots] : unsectionedBots;

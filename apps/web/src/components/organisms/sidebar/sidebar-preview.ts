@@ -10,6 +10,8 @@ import { isReceipt } from "@/lib/receipts";
 import { hiddenChatLine } from "@/lib/hidden-chat-line";
 import { activityPreview, botEngine, failedTurnCause, STATUS_MARKER } from "@/lib/failed-turn";
 import { t } from "@/lib/i18n";
+import { projectOf } from "@/lib/project-groups";
+import type { WireProject } from "../../../../../../packages/shared/projects";
 import { waitLabel } from "@/lib/started-work";
 import { appActionLine } from "@/lib/app-action";
 import { lowerFirst } from "@/lib/lower-first";
@@ -58,10 +60,10 @@ export function withNewerPreview(messages: Message[], previewMessages: Message[]
   return withUnknownInOrder(messages, previewMessages.filter((message) => message.at > edge));
 }
 
-export function botMatches(bot: Bot, visible: Message[], instances: InstanceInfo[], query: string): boolean {
+export function botMatches(bot: Bot, visible: Message[], instances: InstanceInfo[], query: string, projects: readonly WireProject[]): boolean {
   const found = (text: string | undefined) => text?.toLowerCase().includes(query) === true;
   return found(bot.name) || found(bot.title) || found(botPreview(bot, visible, instances))
-    || bot.tasks?.some((task) => !apartThread(task) && found(task.title)) === true;
+    || bot.tasks?.some((task) => (!apartThread(task) && found(task.title)) || (task.archivedAt === undefined && !task.routineRunId && found(projectOf(projects, task)?.name))) === true;
 }
 
 export function botPreview(bot: Bot, visible: Message[], instances: InstanceInfo[]): string {

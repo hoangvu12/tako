@@ -2,7 +2,7 @@ import { ChevronDown, CircleAlert, Eye, Loader2 } from "@/icons";
 import { threadParent } from "@/lib/child-threads";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { stillRunning, workTree, type WorkNode } from "@/lib/started-work";
+import { stillRunning, type WorkNode } from "@/lib/started-work";
 import { localizedTaskTitle } from "@/lib/task-title";
 import { useEffect } from "react";
 import { isEditable } from "@/lib/composer-focus";
@@ -14,35 +14,44 @@ import { FoldTree, type TreeBranch } from "@/components/molecules/FoldTree";
 import { useOpenHelper } from "@/components/organisms/right-side/use-open-helper";
 import { WORK_STATE } from "./strip-rows";
 
-const LIST_NAMES_AT = 8;
+export const LIST_NAMES_AT = 8;
 const TREE_ROW = "flex min-h-[30px] min-w-0 items-center rounded-field hover:bg-ink/[0.06] has-[:focus-visible]:bg-ink/[0.06] touch:min-h-11";
 const TREE_NAME = "flex min-h-[30px] min-w-0 flex-1 items-center gap-2 rounded-field ps-2 pe-1 text-left text-label touch:min-h-11";
-const TREE_END = "flex size-7 shrink-0 items-center justify-center touch:size-11";
+export const TREE_END = "flex size-7 shrink-0 items-center justify-center touch:size-11";
 
 export interface SwitcherMenu {
   bot: Bot;
   onOpened(): void;
 }
 
-function ThreadRow({ node, branch, named, menu }: { node: WorkNode; branch: TreeBranch | undefined; named: boolean; menu?: SwitcherMenu }) {
+export interface OwnConversation {
+  current: boolean;
+  unread: boolean;
+  onOpen(): void;
+}
+
+export function ThreadRow({ node, branch, named, menu, own }: { node: WorkNode; branch: TreeBranch | undefined; named: boolean; menu?: SwitcherMenu; own?: OwnConversation }) {
   const { state, dispatch } = useStore();
   const openHelper = useOpenHelper();
   const title = localizedTaskTitle(node.title);
-  const current = menu?.bot.id === node.botId && menu.bot.threadId === node.id;
+  const current = own?.current ?? (menu?.bot.id === node.botId && menu.bot.threadId === node.id);
   const shownState = node.state === "working" || node.state === "needs-you" ? WORK_STATE[node.state] : undefined;
   const mark = shownState && <shownState.Icon size={12} aria-label={shownState.label()} className={cn("shrink-0", shownState.iconClass)} />;
   return (
     <div data-state={node.state} className={cn(TREE_ROW, current && "bg-ink/[0.05]")}>
       <Pressable data-child-thread={node.id} role={menu ? "menuitem" : undefined} aria-current={current ? "true" : undefined} title={t("chat.openThread", { title })}
         onClick={() => {
+          if (own) return own.onOpen();
           if (!menu) return openHelper({ botId: node.botId, threadId: node.id, name: title });
           openThread(dispatch, { botId: node.botId, threadId: node.id }, state);
           menu.onOpened();
         }}
-        className={cn(TREE_NAME, stillRunning(node.state) ? "text-ink" : "text-ink-tertiary", current && "font-medium")}>
+        className={cn(TREE_NAME, stillRunning(node.state) || own?.unread ? "text-ink" : "text-ink-tertiary", current && "font-medium")}>
         <span dir="auto" className="min-w-0 truncate">{title}</span>
         {named && <span className="max-w-[40%] shrink-0 truncate font-normal text-ink-tertiary">{node.botName}</span>}
         {branch && <span className="shrink-0 font-normal text-ink-tertiary">{branch.count}</span>}
+        {own?.unread && <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-accent" />}
+        {own?.unread && <span className="sr-only">{t("sidebar.unread")}</span>}
         {branch && mark}
       </Pressable>
       {branch
@@ -55,10 +64,9 @@ function ThreadRow({ node, branch, named, menu }: { node: WorkNode; branch: Tree
   );
 }
 
-export function ChildThreads({ parents, level, unnamedBotIds, menu }: { parents: readonly string[]; level: string; unnamedBotIds: readonly string[]; menu?: SwitcherMenu }) {
-  const { state } = useStore();
+export function ChildThreads({ started, level, unnamedBotIds, menu }: { started: readonly WorkNode[]; level: string; unnamedBotIds: readonly string[]; menu?: SwitcherMenu }) {
   return (
-    <FoldTree roots={workTree(state.bots, parents)} level={level} depth={1} nameInsetPx={LIST_NAMES_AT} label={t("threads.children")}>
+    <FoldTree roots={started} level={level} depth={1} nameInsetPx={LIST_NAMES_AT} label={t("threads.children")}>
       {(node, branch) => <ThreadRow node={node} branch={branch} named={!unnamedBotIds.includes(node.botId)} menu={menu} />}
     </FoldTree>
   );
