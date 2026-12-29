@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import { createReadStream, existsSync } from "node:fs";
 import { open } from "node:fs/promises";
@@ -355,13 +355,18 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
   const sendStream = (deviceId: string, method: string, path: string, headers: IncomingMessage["headers"], body?: Readable, person = false) =>
     link.rawRequest(deviceId, APP_STREAM, { headers: appStreamRequest(method, path, headers, person), body });
 
-  async function handOver(deviceId: string, local: string, name: string): Promise<string> {
+  function sameUploadEachSend(sendId: string, local: string): string {
+    const hex = createHash("sha256").update(`${sendId}\n${local}`).digest("hex");
+    return [hex.slice(0, 8), hex.slice(8, 12), `8${hex.slice(13, 16)}`, `8${hex.slice(17, 20)}`, hex.slice(20, 32)].join("-");
+  }
+
+  async function handOver(deviceId: string, local: string, name: string, sendId: unknown): Promise<string> {
     if (dirname(local) !== ATTACHMENTS_DIR || !/^[\w-]+\.\w+$/.test(basename(local)) || !existsSync(local)) return local;
     const file = await open(local);
     const [{ size }, { buffer, bytesRead }] = await Promise.all([file.stat(), file.read(Buffer.alloc(12), 0, 12, 0)]).finally(() => file.close());
     const image = imageMimeOf(buffer.subarray(0, bytesRead));
     const mime = image ?? Object.keys(FILE_MIMES).find((one) => FILE_MIMES[one] === extname(local)) ?? "text/plain";
-    const uploadId = randomUUID();
+    const uploadId = typeof sendId === "string" ? sameUploadEachSend(sendId, local) : randomUUID();
     const path = image ? `/api/attachments?uploadId=${uploadId}` : `/api/files?name=${encodeURIComponent(name)}&uploadId=${uploadId}`;
     const content = createReadStream(local);
     const answer = await sendStream(deviceId, "POST", path, { "content-type": mime, "content-length": String(size) }, content).finally(() => content.destroy());
@@ -371,11 +376,11 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
   }
 
   async function withAttachmentsThere(deviceId: string, body: Buffer): Promise<Buffer> {
-    const message = JSON.parse(body.toString("utf8")) as { text?: unknown };
+    const message = JSON.parse(body.toString("utf8")) as { text?: unknown; sendId?: unknown };
     if (typeof message.text !== "string") return body;
     let text = message.text;
     for (const [tag, local, name] of message.text.matchAll(ATTACHED)) {
-      const there = await handOver(deviceId, local!, decodeAttachmentAttribute(name!));
+      const there = await handOver(deviceId, local!, decodeAttachmentAttribute(name!), message.sendId);
       text = text.replace(tag, () => tag.replace(local!, () => there));
     }
     return text === message.text ? body : Buffer.from(JSON.stringify({ ...message, text }));
