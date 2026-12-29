@@ -14,6 +14,7 @@ import { SidebarSpot } from "../../apps/web/src/components/organisms/sidebar/Sid
 import { useSidebarFooterSlot } from "../../apps/web/src/lib/sidebar-footer-slot";
 import { auditLayout } from "./chat-gallery/layout-audit";
 import { setLocalBrowserFixture } from "../../apps/web/src/lib/local-browser";
+import "../../apps/web/src/font-faces.css";
 import "../../apps/web/src/styles.css";
 import "../../apps/web/src/styles/overlays.css";
 import "../../apps/web/src/styles/motion.css";
