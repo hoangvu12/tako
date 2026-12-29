@@ -163,6 +163,24 @@ describe.skipIf(process.platform === "win32")("what a bot keeps when it moves", 
     expect(await isOn(laptopC, "webhooks", webhook.id)).toBe(true);
   }, 300_000);
 
+  it("a reminder due while its bot was archived arrives once and late, on the device the bot moved to meanwhile", async () => {
+    const bot = await made("Dunnock");
+    await says(laptopC, bot, "Remind me.", [{ tool: "wait_until", arguments: { label: "Water the ferns", kind: "time", minutes: 1 } }]);
+    await expect.poll(async () => (await waitsOn(laptopC, bot)).length, POLL).toBe(1);
+    await idle(laptopC, bot);
+    await ok(desktopF, "PATCH", `/api/bots/${bot.id}`, { hidden: true });
+    const { confirm } = await ok(laptopC, "GET", `/api/device-moves/${bot.id}/plan?deviceId=${desktopF.id}`);
+    await moved(bot, laptopC, desktopF, confirm);
+    await expect.poll(async () => (await recordOn(desktopF, bot))?.movedTo, POLL).toBeUndefined();
+    const heard = async () => ((await ok(desktopF, "GET", `/api/threads/${bot.threadId}/messages?limit=100`, undefined, OWN_ONLY)).messages as any[]).filter((message) => message.wait || message.tool?.name.startsWith("notice:")).map((message) => message.text ?? message.tool.name);
+    await new Promise((resolve) => setTimeout(resolve, 65_000));
+    expect(await heard()).toEqual([]);
+    expect(await waitsOn(desktopF, bot)).toHaveLength(1);
+    await ok(laptopC, "PATCH", `/api/bots/${bot.id}`, { hidden: false });
+    await expect.poll(heard, POLL).toEqual(["notice: “Water the ferns” is late because the bot was archived.", "Reminder: Water the ferns."]);
+    expect(await waitsOn(desktopF, bot)).toEqual([]);
+  }, 240_000);
+
   it("keeps every wait on the device it was leaving when the move stops halfway, they still fire there, and the person hears why it did not move", async () => {
     const bot = await made("Osprey");
     const report = join(scratch, "report.txt");

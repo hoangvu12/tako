@@ -149,7 +149,7 @@ describe("the order of the sections", () => {
   });
 });
 
-const PAUSES = "Its routines and webhooks pause while it's archived.";
+const PAUSES = "Its routines, webhooks, reminders and follow-ups pause while it's archived.";
 const automation = (botId: string, enabled: boolean) => ({ id: `${botId}-${enabled}`, botId, enabled }) as never;
 
 describe("archiving a bot", () => {
@@ -163,6 +163,14 @@ describe("archiving a bot", () => {
     await page.choose("Archive");
     expect(page.question()!.textContent!.includes(PAUSES)).toBe(says);
   });
+});
+
+it("the archive question says that a bot's reminder pauses, also when the bot has nothing else", async () => {
+  const answer = ({ path }: { path: string }) => (path === "/api/waits" ? { waits: [{ id: "w1", botId: "bea", threadId: "t1", label: "Call the dentist", waitsFor: { kind: "time", at: 1 }, until: 2 }] } : {});
+  const page = await sidebarPage({ bots: [bot("bea"), bot("cleo"), bot("main")], config: { ...initialState.config!, mainBotId: "main" } }, { answer });
+  await page.menuOf(page.row("bea"));
+  await page.choose("Archive");
+  await vi.waitFor(() => expect(page.question()!.textContent).toContain(PAUSES));
 });
 
 describe("deleting a Chief of Staff", () => {

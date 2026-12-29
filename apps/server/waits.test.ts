@@ -251,7 +251,7 @@ describe("WaitManager", () => {
     await h.manager.tick();
     expect(h.manager.all()).toHaveLength(1);
     await h.manager.tick();
-    expect(h.post).toHaveBeenLastCalledWith(expect.objectContaining({ label: "call the plumber" }), expect.objectContaining({ status: "fired" }), true);
+    expect(h.post).toHaveBeenLastCalledWith(expect.objectContaining({ label: "call the plumber" }), expect.objectContaining({ status: "fired" }), "full_disk");
     expect(h.manager.all()).toEqual([]);
   });
 

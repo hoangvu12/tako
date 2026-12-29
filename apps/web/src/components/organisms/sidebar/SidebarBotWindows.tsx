@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { ConfirmDialog } from "@/components/molecules/ConfirmDialog";
 import { ReplaceMainBot } from "@/components/organisms/settings/ReplaceMainBot";
+import { useOpenWaits } from "@/state/server-data/open-waits";
 import type { Bot } from "@/state/store";
 import { useStorePart } from "@/state/store-part";
 import { useStoreRef } from "@/state/store-ref";
@@ -29,7 +30,9 @@ export function SidebarBotWindows({ rail, drawerOpen, onCloseDrawer, children }:
   const [replacingMain, setReplacingMain] = useState(false);
   const isAsking = question !== null;
   const bots = useStorePart((state) => (isAsking ? state.bots : NO_BOTS));
-  const pauses = useStorePart((state) => isAsking && [...state.routines, ...state.webhooks].some((one) => one.enabled && one.botId === question.bot.id));
+  const { value: open } = useOpenWaits();
+  const automated = useStorePart((state) => isAsking && [...state.routines, ...state.webhooks].some((one) => one.enabled && one.botId === question.bot.id));
+  const pauses = automated || (isAsking && Boolean(open?.waits.some((wait) => wait.botId === question.bot.id)));
   const cancel = useCallback(() => setQuestion(null), []);
 
   useEffect(() => {

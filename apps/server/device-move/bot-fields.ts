@@ -3,7 +3,7 @@ import type { BotRecord } from "../store.ts";
 type Where = "parcel" | "cloud-send part" | "own step" | "named beforehand" | "this device only" | "worked out again";
 
 export const BOT_FIELDS: Record<keyof BotRecord, Where> = {
-  autoStartVps: "parcel", cloudBackend: "parcel", createdAt: "parcel", limitMode: "parcel", mainThreadChoice: "parcel", mascotFaceColor: "parcel",
+  archivedAt: "parcel", autoStartVps: "parcel", cloudBackend: "parcel", createdAt: "parcel", limitMode: "parcel", mainThreadChoice: "parcel", mascotFaceColor: "parcel",
   modelChosen: "parcel", pausedByArchive: "parcel", peers: "parcel", readsOtherChats: "parcel",
   avatarCrop: "parcel", avatarFocusX: "parcel", avatarFocusY: "parcel", avatarUrl: "cloud-send part", avatarZoom: "parcel",
   browser: "parcel", cacheKeepWarm: "parcel", chiefOfStaff: "cloud-send part", color: "parcel", composio: "parcel", connectorScopes: "parcel", connectorTools: "parcel", defaultBot: "cloud-send part", description: "parcel",

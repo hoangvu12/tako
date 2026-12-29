@@ -53,6 +53,28 @@ describe.skipIf(process.platform === "win32")("background job supervisor", () =>
     expect(supervisor.stop(job.id, "bot-b")).toBeNull();
   });
 
+  it("ends the program of an archived bot, does not start it with the next server, and starts it again after unarchiving", async () => {
+    const archived = new Set<string>();
+    const first = harness({ archived: (botId) => archived.has(botId) });
+    await first.supervisor.restore();
+    const { job } = await first.supervisor.start(spec("sleep 30"));
+    const { job: other } = await first.supervisor.start(spec("sleep 30", { botId: "bot-b" }));
+    archived.add("bot-a");
+    first.supervisor.pauseForArchive("bot-a");
+    await expect.poll(() => alive(job.pid)).toBe(false);
+    expect(alive(other.pid)).toBe(true);
+    first.supervisor.shutdown();
+
+    const next = harness(first.options, first.root);
+    await next.supervisor.restore();
+    expect(next.supervisor.get(job.id, "bot-a")!.pid).toBeUndefined();
+    expect(next.supervisor.running()).toBe(1);
+    archived.delete("bot-a");
+    next.supervisor.resumeAfterArchive("bot-a");
+    await expect.poll(() => alive(next.supervisor.get(job.id, "bot-a")!.pid)).toBe(true);
+    expect(next.supervisor.running()).toBe(2);
+  });
+
   it("restarts a crashing job with a doubling pause and reports the streak once", async () => {
     const { supervisor, crashing } = harness();
     const { job } = await supervisor.start(spec("echo boom >&2; exit 3"));

@@ -1,7 +1,7 @@
 import type { Notification } from "../../packages/shared/notification.ts";
 import { buildNotification } from "./notify.ts";
 import type { RoutineManager } from "./routines.ts";
-import { conversationLanguage, serverLine } from "./server-lines.ts";
+import { lateRow } from "./late-line.ts";
 import type { BotRecord, Store } from "./store.ts";
 import type { WaitManager, WaitManagerOptions } from "./waits.ts";
 
@@ -36,30 +36,31 @@ export function cancelWaitFromCard(
   return false;
 }
 
-export function createWaitHost(deps: WaitHostDeps): Pick<WaitManagerOptions, "sourceAlive" | "onItsWayElsewhere" | "botBusy" | "post" | "followUp" | "showCard" | "settleCard"> {
+export function createWaitHost(deps: WaitHostDeps): Pick<WaitManagerOptions, "sourceAlive" | "onItsWayElsewhere" | "archivedSince" | "botBusy" | "post" | "followUp" | "showCard" | "settleCard"> {
   const { store } = deps;
   const now = deps.now ?? Date.now;
   return {
     sourceAlive: (botId, threadId) => store.bot(botId) !== null && deps.directChat(botId, threadId),
     onItsWayElsewhere: (botId) => store.bot(botId)?.movedTo !== undefined,
+    archivedSince: (botId) => store.bot(botId)?.archivedAt,
     botBusy: (botId) => {
       const bot = store.bot(botId);
       return bot ? bot.busy === true : deps.busyElsewhere(botId);
     },
-    post(wait, notice, lateFromFullDisk) {
+    post(wait, notice, because) {
       const bot = store.bot(wait.botId);
       if (!bot) return true;
       if (deps.threadBusy(wait.botId, wait.threadId)) return false;
       const posted = store.messagesFor(wait.threadId).some((m) => m.wait?.id === wait.id && m.wait.status === notice.status);
       if (posted) return true;
-      const late = lateFromFullDisk ? `${serverLine(conversationLanguage(wait.threadId), "server.runs.lateFullDisk", { name: wait.label })} ` : "";
-      store.appendMessage(wait.threadId, { role: "bot", kind: "text", text: `${late}${notice.text}`, wait: { id: wait.id, status: notice.status } });
+      if (because) store.appendMessage(wait.threadId, lateRow(wait.threadId, because, wait.label));
+      store.appendMessage(wait.threadId, { role: "bot", kind: "text", text: notice.text, wait: { id: wait.id, status: notice.status } });
       store.patchTask(wait.botId, wait.threadId, { unread: true });
       deps.wrote(bot, wait.threadId);
       if (notice.status === "fired") deps.notify(buildNotification("wait", bot, wait.threadId, notice.text, { avatarUrl: bot.avatarUrl }));
       return true;
     },
-    followUp(wait, lateFromFullDisk) {
+    followUp(wait, late) {
       deps.enqueue({
         webhookId: `wait:${wait.id}`,
         webhookName: wait.label,
@@ -70,7 +71,7 @@ export function createWaitHost(deps: WaitHostDeps): Pick<WaitManagerOptions, "so
         receivedAt: now(),
         eventSource: "wait",
         resultsThreadId: wait.threadId,
-        ...(lateFromFullDisk ? { lateFromFullDisk: true } : {}),
+        ...(late ? { late } : {}),
       });
     },
     showCard(wait) {

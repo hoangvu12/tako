@@ -156,8 +156,8 @@ syncBuiltinESMExports();
     await started(refused);
     await removeTempDir(full);
     const lines = async () => (await call("GET", `threads/${bot.threadId}/messages?limit=100`)).messages.map((message: any) => message.tool?.name ?? message.text)
-      .filter((line: string) => line === SAID || line === "“Plumber” is late because the disk was full.");
-    await expect.poll(lines, POLL).toEqual(["“Plumber” is late because the disk was full.", SAID]);
+      .filter((line: string) => line === SAID || line === "notice: “Plumber” is late because the disk was full.");
+    await expect.poll(lines, POLL).toEqual(["notice: “Plumber” is late because the disk was full.", SAID]);
   } finally {
     await server.close();
   }

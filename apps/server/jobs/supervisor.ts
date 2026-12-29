@@ -81,6 +81,7 @@ export interface SupervisorOptions {
   limits?: Partial<JobLimits>;
   log?: (line: string) => void;
   changed?(): void;
+  archived?(botId: string): boolean;
 }
 
 export interface JobLimits {
@@ -141,10 +142,12 @@ export class JobSupervisor {
   private jobs: JobRecord[] = [];
   private readonly live = new Map<string, Live>();
   private readonly timers = new Map<string, NodeJS.Timeout>();
+  private readonly launching = new Set<string>();
   private readonly tokens = new Map<string, string>();
   private readonly notes = new Map<string, number[]>();
   private sampler: NodeJS.Timeout | null = null;
   private closed = false;
+  private restored = false;
 
   constructor(options: SupervisorOptions) {
     this.options = options;
@@ -166,8 +169,9 @@ export class JobSupervisor {
       if (job.pid && job.pidStamp && this.options.stamp?.(job.pid) === job.pidStamp) this.killGroup(job.pid, "SIGKILL");
       delete job.pid;
       delete job.pidStamp;
-      starting.push(this.spawn(job));
+      if (!this.isArchived(job)) starting.push(this.spawn(job));
     }
+    this.restored = true;
     this.save();
     this.startSampler();
     await Promise.all(starting);
@@ -185,7 +189,7 @@ export class JobSupervisor {
 
   /** Jobs that should be running now (including one waiting to restart): what keeps a sleeping Cloud awake. */
   running(): number {
-    return this.jobs.filter((job) => job.state === "running").length;
+    return this.jobs.filter((job) => job.state === "running" && !this.isArchived(job)).length;
   }
 
   async start(spec: JobSpec): Promise<{ job: JobRecord; replaced: boolean }> {
@@ -217,6 +221,23 @@ export class JobSupervisor {
     this.halt(job, reason);
     this.save();
     return { ...job };
+  }
+
+  private isArchived(job: JobRecord): boolean {
+    return this.options.archived?.(job.botId) === true;
+  }
+
+  pauseForArchive(botId: string): void {
+    const paused = this.jobs.filter((job) => job.botId === botId && (this.live.has(job.id) || this.timers.has(job.id)));
+    for (const job of paused) this.endProcess(job);
+    if (paused.length) this.save();
+  }
+
+  resumeAfterArchive(botId: string): void {
+    if (!this.restored) return;
+    for (const job of this.jobs) {
+      if (job.botId === botId && job.state === "running" && !this.live.has(job.id) && !this.launching.has(job.id) && !this.timers.has(job.id)) void this.spawn(job).then(() => this.save());
+    }
   }
 
   /** Every job of a bot, ended and forgotten (the bot was deleted). */
@@ -332,9 +353,12 @@ export class JobSupervisor {
 
   private async launchNow(job: JobRecord): Promise<void> {
     const token = JOB_TOKEN_PREFIX + randomBytes(24).toString("base64url");
-    const launched = await this.options.launch(job, token), child = launched.process;
+    this.launching.add(job.id);
+    let launched: Launched;
+    try { launched = await this.options.launch(job, token); } finally { this.launching.delete(job.id); }
+    const child = launched.process;
     if (!child.pid) throw await new Promise<Error>((failed) => { child.once("error", failed); });
-    if (this.closed || job.state !== "running" || !this.jobs.includes(job)) {
+    if (this.closed || job.state !== "running" || !this.jobs.includes(job) || this.isArchived(job)) {
       this.killGroup(child.pid, "SIGKILL");
       return;
     }
@@ -409,6 +433,10 @@ export class JobSupervisor {
   private halt(job: JobRecord, reason: string): void {
     job.state = "stopped";
     job.stopReason = reason;
+    this.endProcess(job);
+  }
+
+  private endProcess(job: JobRecord): void {
     const timer = this.timers.get(job.id);
     if (timer) clearTimeout(timer);
     this.timers.delete(job.id);

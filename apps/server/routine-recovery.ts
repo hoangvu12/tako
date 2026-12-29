@@ -204,7 +204,7 @@ export function recoverRun(run: RoutineRun, failure: string, facts: RoutineFailu
   }
   if (verdict.kind === "full_disk") {
     if (!requeueOnce(run, "failed", failure, now, now + NOT_READY_RETRY_MS)) return { queued: false, error: again };
-    run.lateFromFullDisk = true;
+    run.late = "full_disk";
     return { queued: true };
   }
   if (verdict.kind === "retry" && verdict.cause === "failed" && !run.output && !facts.worked && run.retried === undefined) return { queued: false, error: `${failure} (not retried: it failed before doing anything)` };

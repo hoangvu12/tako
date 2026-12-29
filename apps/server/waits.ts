@@ -8,6 +8,7 @@ import { WAIT_HOURS, type BotWaitView, type WaitKind, type WaitsFor } from "../.
 import { writeFileAtomic } from "./atomic.ts";
 import { DATA_DIR } from "./config.ts";
 import { startDueTimer, type DueTimer } from "./due-timer.ts";
+import type { LateBecause } from "./late-line.ts";
 import { localIso } from "./local-time.ts";
 import { mayExist, setAsideOrRefuse } from "./registry-file.ts";
 import { isDiskFull } from "./sqlite-rollback.ts";
@@ -43,6 +44,7 @@ export interface WaitRecord {
   createdAt: number; expiresAt: number; nextCheckAt: number; errors: number; cardMessageId?: string;
   /** Decided and saved first; posted once its chat is free. */
   ending?: WaitNotice;
+  late?: "archived";
 }
 export interface NewWait { botId: string; threadId: string; label: string; condition: WaitsFor; followUp?: string; hours?: number }
 export type CreateWaitResult =
@@ -54,11 +56,12 @@ export interface WaitManagerOptions {
   file?: string; now?: () => number; probes?: Partial<WaitProbes>;
   sourceAlive(botId: string, threadId: string): boolean;
   onItsWayElsewhere?(botId: string): boolean;
+  archivedSince?(botId: string): number | undefined;
   /** Undefined once that bot no longer exists. */
   botBusy(botId: string): boolean | "not known" | undefined;
   /** False while a turn runs in the chat: try again next tick. */
-  post(wait: WaitRecord, notice: WaitNotice, lateFromFullDisk?: boolean): boolean;
-  followUp(wait: WaitRecord & { followUp: string }, lateFromFullDisk?: boolean): void;
+  post(wait: WaitRecord, notice: WaitNotice, late?: LateBecause): boolean;
+  followUp(wait: WaitRecord & { followUp: string }, late?: LateBecause): void;
   showCard(wait: WaitRecord & { followUp: string }): string | undefined;
   settleCard(wait: WaitRecord, how: "fired" | "expired" | "cancelled"): void;
   /** The open waits changed: one was set, ended or cancelled. */
@@ -88,6 +91,7 @@ export const waitRecordSchema = z.object({
   errors: z.number(),
   cardMessageId: z.string().optional(),
   ending: z.object({ status: z.enum(["fired", "expired", "stopped"]), text: z.string() }).optional(),
+  late: z.literal("archived").optional(),
 });
 const fileSchema = z.object({ version: z.literal(1), waits: z.array(z.unknown()) });
 
@@ -294,7 +298,23 @@ export class WaitManager {
   }
 
   private get awake(): WaitRecord[] {
-    return this.waits.filter((w) => !this.options.onItsWayElsewhere?.(w.botId));
+    return this.unarchived.filter((w) => !this.options.onItsWayElsewhere?.(w.botId));
+  }
+
+  private get unarchived(): WaitRecord[] {
+    return this.waits.filter((w) => this.options.archivedSince?.(w.botId) === undefined);
+  }
+
+  resumeAfterArchive(botId: string, since: number): void {
+    const paused = this.waits.filter((w) => w.botId === botId);
+    if (!paused.length) return;
+    const now = this.now();
+    this.commit(() => {
+      for (const wait of paused) {
+        if (wait.ending ? wait.ending.status === "fired" : wait.condition.kind === "time" && wait.condition.at <= now) wait.late = "archived";
+        if (!wait.ending) wait.expiresAt += now - Math.max(since, wait.createdAt);
+      }
+    });
   }
 
   owners(): string[] {
@@ -324,12 +344,14 @@ export class WaitManager {
     if (this.timer) return;
     this.timer = startDueTimer({
       run: () => this.tick(),
-      next: () => this.waits.reduce<number | null>((at, w) => Math.min(at ?? Infinity, w.ending ? this.now() : Math.min(w.nextCheckAt, w.expiresAt)), null),
+      next: () => this.unarchived.reduce<number | null>((at, w) => Math.min(at ?? Infinity, w.ending ? this.now() : Math.min(w.nextCheckAt, w.expiresAt)), null),
       now: this.now,
       retryMs: WAIT_TICK_MS,
       onError: (error) => console.error("wait tick failed", error),
     });
   }
+
+  lookAgain(): void { this.timer?.poke(); }
 
   stop(): void {
     this.stopped = true;
@@ -400,9 +422,9 @@ export class WaitManager {
 
       for (const wait of this.awake) {
         if (!wait.ending) continue;
-        const followsUp = wait.ending.status === "fired" && Boolean(wait.followUp), late = this.heldByFullDisk.has(wait.id);
+        const followsUp = wait.ending.status === "fired" && Boolean(wait.followUp), late = wait.late ?? (this.heldByFullDisk.has(wait.id) ? "full_disk" : undefined);
         let posted = followsUp && wait.condition.kind === "time";
-        if (!posted) try { posted = this.options.post(wait, wait.ending, late && !followsUp); } catch (error) { this.noteFullDisk(wait, error); console.error(`wait ${wait.id}: could not post`, error); }
+        if (!posted) try { posted = this.options.post(wait, wait.ending, followsUp ? undefined : late); } catch (error) { this.noteFullDisk(wait, error); console.error(`wait ${wait.id}: could not post`, error); }
         if (!posted) continue;
         const status = wait.ending.status;
         if (followsUp) {

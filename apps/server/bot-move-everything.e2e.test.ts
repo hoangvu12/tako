@@ -24,7 +24,7 @@ type BotMayDiffer =
   | "cwd" | "browserProfile" | "computer" | "vpsAlias"
   | "resumeCursors" | "lastProfileRequestId" | "lastTeamSetupReceipt" | "busy" | "activity" | "soulHash" | "soulDrift" | "learningsUnseen" | "learningsWaiting"
   | "waitingForTeammates" | "mainThreadId"
-  | "defaultBot";
+  | "archivedAt" | "defaultBot";
 type ChatMayDiffer =
   | "resumeCursors" | "lastInstanceId" | "handedMessages" | "fastModeSent" | "appliedCompactionId" | "contextFloor" | "lastContextModel" | "cacheExpiresAt" | "cacheKeepWarm"
   | "busy" | "activity" | "turnStartedAt" | "commands" | "hostedOn"

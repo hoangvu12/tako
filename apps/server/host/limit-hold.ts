@@ -70,6 +70,7 @@ export interface LimitHoldDeps {
   release?(engine: string): void;
   threadEngine(botId: string, threadId: string): string | undefined;
   busy(botId: string, threadId: string): boolean;
+  archived?(botId: string): boolean;
   checklist?(botId: string, threadId: string): Checklist | null;
   resume(turn: Readonly<HeldTurn>, note: string): Promise<unknown>;
   line(threadId: string, line: AppLine): void;
@@ -197,6 +198,7 @@ export function createLimitHold(deps: LimitHoldDeps) {
   const pausedLine = (turn: HeldTurn) => deps.paused(turn.threadId, turn.resetsAt !== null ? { resetsAt: turn.resetsAt } : {});
 
   const wake = async (turn: HeldTurn): Promise<void> => {
+    if (deps.archived?.(turn.botId)) return;
     const at = now();
     if (deps.threadEngine(turn.botId, turn.threadId) !== turn.engine) { drop(turn.threadId); return; }
     if (at - turn.since > MAX_HOLD_MS || turn.resumes >= maxResumes(turn)) {
@@ -239,6 +241,7 @@ export function createLimitHold(deps: LimitHoldDeps) {
       arm(turn);
       return;
     }
+    if (deps.archived?.(turn.botId)) return;
     turn.resuming = true;
     deps.waitEnded?.(turn.threadId);
     turn.resumes += 1;
@@ -260,7 +263,7 @@ export function createLimitHold(deps: LimitHoldDeps) {
     try { saved = JSON.parse(readFileSync(deps.file, "utf8")); } catch { saved = []; }
     for (const row of Array.isArray(saved) ? saved : []) {
       const turn = savedTurn(row);
-      if (turn && !turns.has(turn.threadId) && now() - turn.since <= MAX_HOLD_MS) turns.set(turn.threadId, turn);
+      if (turn && !turns.has(turn.threadId) && (now() - turn.since <= MAX_HOLD_MS || deps.archived?.(turn.botId))) turns.set(turn.threadId, turn);
     }
   };
 
@@ -309,7 +312,7 @@ export function createLimitHold(deps: LimitHoldDeps) {
     },
 
     soonestWake(): number | undefined {
-      const due = [...turns.values()].filter((turn) => !turn.resuming).map((turn) => turn.wakeAt);
+      const due = [...turns.values()].filter((turn) => !turn.resuming && !deps.archived?.(turn.botId)).map((turn) => turn.wakeAt);
       return due.length ? Math.min(...due) : undefined;
     },
 
@@ -348,6 +351,16 @@ export function createLimitHold(deps: LimitHoldDeps) {
         if (!turn) continue;
         turn.wakeAt = Math.max(turn.wakeAt, now() + AFTER_START_MS);
         turns.set(turn.threadId, turn);
+        arm(turn);
+      }
+      save();
+    },
+
+    resumeAfterArchive(botId: string): void {
+      load();
+      for (const turn of turns.values()) {
+        if (turn.botId !== botId || turn.resuming) continue;
+        turn.since = now();
         arm(turn);
       }
       save();

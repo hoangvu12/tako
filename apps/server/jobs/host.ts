@@ -127,7 +127,7 @@ export function createJobsHost(deps: JobsHostDeps) {
   const post = (job: JobRecord, text: string): boolean => {
     const bot = deps.store.bot(job.botId), threadId = chatOf(job);
     if (!bot || !threadId) return true;
-    if (deps.threadBusy(job.botId, threadId)) return false;
+    if (bot.archivedAt !== undefined || deps.threadBusy(job.botId, threadId)) return false;
     deps.store.appendMessage(threadId, { role: "bot", kind: "text", text });
     deps.store.patchTask(job.botId, threadId, { unread: true });
     deps.wrote(bot, threadId);
@@ -191,6 +191,7 @@ export function createJobsHost(deps: JobsHostDeps) {
     now,
     log,
     changed: deps.changed,
+    archived: (botId) => deps.store.bot(botId)?.archivedAt !== undefined,
   });
 
   async function start(ctx: JobRouteContext, body: z.infer<typeof startSchema>): Promise<{ status: number; body: Record<string, unknown> }> {
