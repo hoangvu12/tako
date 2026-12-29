@@ -98,6 +98,17 @@ describe("FxTwitter's mirror", () => {
     }
   });
 
+  it("reads an account's own posts newest first, tells a watch what is new, and leaves replies to other routes", async () => {
+    const older = { ...status, id: "2136000000000000004", text: "Fog until noon." };
+    const repost = { ...status, id: "2136000000000000006", author: { screen_name: "slowrail" } };
+    const reading = mirror("2/profile/quietcove/statuses", 200, { results: [status, repost, older], cursor: { bottom: "next" } });
+    const input = { handle: "quietcove", limit: 20, includeReplies: false };
+    expect(await reading.userPosts!(input, call)).toMatchObject({ newestId: status.id, more: true, note: expect.stringContaining("mirror"), posts: [{ text: "Harbour lights are on.", reposts: 5 }, { text: "Fog until noon." }] });
+    expect(await reading.userPosts!({ ...input, sinceId: older.id }, call)).toMatchObject({ more: false, posts: [{ id: status.id }] });
+    await expect(reading.userPosts!({ ...input, includeReplies: true }, call)).rejects.toBeInstanceOf(XSkip);
+    await expect(mirror("2/profile/quietcove/statuses", 200, { results: [] }).userPosts!(input, call)).rejects.toMatchObject({ code: "unavailable" });
+  });
+
   it("reads an account", async () => {
     expect(await mirror("quietcove", 200, { user: COVE }).profile!("quietcove", call)).toMatchObject({ handle: "@QuietCove", name: "Quiet Cove", bio: "A small harbour.", followers: 1204, following: 88, verified: true, website: "https://quietcove.example", createdAt: "2016-05-12T09:00:00.000Z", note: expect.stringContaining("mirror") });
   });

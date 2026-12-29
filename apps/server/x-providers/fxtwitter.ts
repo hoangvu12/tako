@@ -1,12 +1,15 @@
-import { at, firstCount, firstText, isRow, timeOf, toPost, unavailable, X_MESSAGES, XResearchError, type XPost, type XPostRef, type XPostWithReplies, type XProfile } from "../x-research.ts";
+import { at, firstCount, firstText, isRow, timeOf, toPost, unavailable, X_MESSAGES, XResearchError, type XPost, type XPostList, type XPostRef, type XPostWithReplies, type XProfile } from "../x-research.ts";
 import { httpGet, parseJson, type HttpOptions } from "./http.ts";
-import type { PostInput, XProvider } from "./types.ts";
+import { isBy, mirroredPosts } from "./mirror-posts.ts";
+import { XSkip, type PostInput, type UserPostsInput, type XProvider } from "./types.ts";
 
 type Row = Record<string, unknown>;
 
 /** api.fxtwitter.com is FxEmbed's public mirror of X, run by volunteers: {user} for an account, {tweet} for a post,
  * times in seconds, and on its bad days a 404 "User not found" for an account that exists, or a 5xx (seen December 2026). */
 export const MIRROR_URL = "https://api.fxtwitter.com";
+
+const SITE = "fxtwitter.com";
 
 const sameHandle = (a: unknown, b: string) => typeof a === "string" && a.toLowerCase() === b.toLowerCase();
 
@@ -25,6 +28,7 @@ export function mirrorUser(body: unknown, handle: string): Row | undefined {
   return isRow(user) && sameHandle(user.screen_name, handle) ? user : undefined;
 }
 
+const rowsOf = (listed: unknown) => (Array.isArray(listed) ? listed : []).filter(isRow);
 const toMirroredPost = (row: Row): XPost | null => toPost({ ...row, quoted: row.quote, isReply: Boolean(row.replying_to) });
 
 async function ask(url: string, missing: string, options: HttpOptions): Promise<unknown> {
@@ -35,7 +39,7 @@ async function ask(url: string, missing: string, options: HttpOptions): Promise<
 }
 
 export function createFxTwitterProvider(options: HttpOptions = {}): XProvider {
-  const note = X_MESSAGES.fromMirror("fxtwitter.com");
+  const note = X_MESSAGES.fromMirror(SITE);
   return {
     id: "fxtwitter",
     emptyIsAnswer: false,
@@ -46,10 +50,16 @@ export function createFxTwitterProvider(options: HttpOptions = {}): XProvider {
       const post = row && toMirroredPost(row);
       if (!post) throw unavailable();
       if (!input.replies) return { note, post };
-      const listed = at(body, "replies");
-      const replies = (Array.isArray(listed) ? listed : []).filter(isRow).map(toMirroredPost).filter((reply) => reply !== null);
+      const replies = rowsOf(at(body, "replies")).map(toMirroredPost).filter((reply) => reply !== null);
       if (!replies.length && post.replies !== 0) return { note, post };
       return { note, post, replies, moreReplies: firstText(at(body, "cursor", "bottom")) !== undefined };
+    },
+    async userPosts(input: UserPostsInput): Promise<XPostList> {
+      if (input.includeReplies) throw new XSkip("not_for_this");
+      const body = await ask(`${MIRROR_URL}/2/profile/${input.handle}/statuses`, X_MESSAGES.accountNotOnMirror(input.handle), options);
+      const posts = rowsOf(at(body, "results")).map(toMirroredPost).filter((post) => post !== null);
+      if (!posts.length) throw unavailable();
+      return mirroredPosts(SITE, posts, input, isBy(input.handle));
     },
     async profile(handle: string): Promise<XProfile> {
       const user = mirrorUser(await ask(mirrorAccountUrl(handle), X_MESSAGES.accountNotOnMirror(handle), options), handle);

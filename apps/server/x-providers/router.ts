@@ -10,11 +10,10 @@ import { XSkip, type PostInput, type SearchInput, type UserPostsInput, type XAct
 
 export type XAsk = XAction | "postReplies";
 
-/** The routes tried for each ask, first to last. A person who pays for treg gets its complete search first; elsewhere
- * the free mirrors spare them the cost. */
+/** The routes tried for each ask, first to last. */
 export const X_CHAINS: Readonly<Record<XAsk, readonly XProviderId[]>> = {
   search: ["session", "treg", "nitter"],
-  userPosts: ["session", "nitter", "treg"],
+  userPosts: ["session", "fxtwitter", "nitter", "treg"],
   post: ["syndication", "fxtwitter", "oembed", "session", "treg"],
   postReplies: ["session", "fxtwitter", "treg"],
   profile: ["fxtwitter", "session", "treg"],
@@ -22,8 +21,7 @@ export const X_CHAINS: Readonly<Record<XAsk, readonly XProviderId[]>> = {
 
 const TIMEOUT_MS: Readonly<Record<XProviderId, number>> = { session: 60_000, treg: 36_000, nitter: 14_000, fxtwitter: 8_000, syndication: 10_000, oembed: 10_000 };
 const BREAKER = { streak: 5, window: 20, minCalls: 10, rate: 0.5, windowMs: 5 * 60_000, openMs: 5 * 60_000 };
-/** Routes that fail about half the time while they work, so only a streak says they are down. */
-const UNSTEADY: ReadonlySet<XProviderId> = new Set(["nitter"]);
+const JUDGED_BY_STREAK_ONLY: ReadonlySet<XProviderId> = new Set(["nitter"]);
 const CACHE_ENTRIES = 500;
 /** Failures that say a route is unwell; others (a bad query, a missing post, a key to fix) are the ask's. */
 const UNWELL: ReadonlySet<XResearchErrorCode> = new Set(["unavailable", "rate_limited", "in_progress"]);
@@ -258,7 +256,7 @@ export class XRouter {
     }
     const recent = this.#recent(breaker);
     const failed = recent.filter((result) => !result.ok).length;
-    if (wasOpen || breaker.streak >= BREAKER.streak || (!UNSTEADY.has(id) && recent.length >= BREAKER.minCalls && failed / recent.length >= BREAKER.rate)) {
+    if (wasOpen || breaker.streak >= BREAKER.streak || (!JUDGED_BY_STREAK_ONLY.has(id) && recent.length >= BREAKER.minCalls && failed / recent.length >= BREAKER.rate)) {
       breaker.openUntil = this.#now() + BREAKER.openMs;
       trail("x.provider.breaker", { provider: id, action: ask, state: "open", streak: breaker.streak, failed, recent: recent.length });
     }
