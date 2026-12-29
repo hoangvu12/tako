@@ -3,10 +3,12 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, expect, it } from "vite-plus/test";
 
 import type { MessengerStatus } from "../../packages/shared/messengers.ts";
 import type { WireBot, WireMessage } from "../../packages/shared/wire.ts";
+import { CODEX_WORKSPACE_PROFILE } from "./drivers/engine-read-scope.ts";
 import type { BotRecord } from "./store.ts";
 import { skillMd } from "./testing/app-skills.ts";
 import { startFakeDiscord } from "./testing/fake-discord.ts";
@@ -30,10 +32,10 @@ afterEach(async () => { while (cleanups.length) await cleanups.pop()!(); }, 60_0
 const status = async (bots: ScriptedBots, bot: ScriptedBot, app: string) => (await bots.api(bot.server, "GET", `bots/${bot.id}/messengers/${app}`)).body as MessengerStatus;
 const texts = (telegram: FakeTelegram, chatId: number) => telegram.sent().filter((call) => String(call.params.chat_id) === String(chatId)).map((call) => String(call.params.text));
 
-async function scriptedBots(env: NodeJS.ProcessEnv): Promise<ScriptedBots> {
+async function scriptedBots(env: NodeJS.ProcessEnv, instances?: Record<string, unknown>): Promise<ScriptedBots> {
   const keys = mkdtempSync(join(tmpdir(), "tako-chat-apps-key-"));
   cleanups.push(() => rmSync(keys, { recursive: true, force: true }));
-  const bots = await launchScriptedBots(["desktop-d"], { env: { ...env, TAKO_SAVED_SECRETS_KEY_FILE: join(keys, "saved-secrets.key") } });
+  const bots = await launchScriptedBots(["desktop-d"], { env: { ...env, TAKO_SAVED_SECRETS_KEY_FILE: join(keys, "saved-secrets.key") }, ...(instances ? { instances } : {}) });
   cleanups.push(() => bots.close());
   return bots;
 }
@@ -348,3 +350,35 @@ it.each([["Telegram group", letInOnTelegram], ["Discord channel", letInOnDiscord
     }
   }
 }, 180_000);
+
+it.each(["full", "supervised"] as const)("lets a Codex bot search the web for a channel without asking the owner, at %s", async (mode) => {
+  const discord = await startFakeDiscord({ token: DISCORD_TOKEN });
+  cleanups.push(() => discord.close());
+  const cli = fileURLToPath(new URL("./testing/fake-codex-app-server.ts", import.meta.url));
+  const seen = mkdtempSync(join(tmpdir(), "tako-codex-seen-")), dump = join(seen, "dump.json");
+  cleanups.push(() => rmSync(seen, { recursive: true, force: true }));
+  const bots = await scriptedBots({ TAKO_DISCORD_API_URL: discord.origin }, { codex: { driver: "codex", config: { cli }, environment: { FAKE_CODEX_DUMP: dump, FAKE_CODEX_DUMP_TURNS_ONLY: "1" } } });
+  const [server] = bots.servers;
+  const models = async () => ((await bots.api(server!, "GET", "instances")).body.instances as Array<{ instanceId: string; models: { options: Array<{ id: string }> } }>).find((one) => one.instanceId === "codex")?.models.options ?? [];
+  await soon(async () => (await models()).length > 0).toEqual(true);
+  const { bot: made } = (await bots.api(server!, "POST", "bots", { name: "Finder", modelSelection: { instanceId: "codex", model: (await models())[0]!.id } })).body;
+  const bot: ScriptedBot = { id: made.id, threadId: made.threadId, server: server! };
+  await bots.api(server!, "PUT", `bots/${bot.id}/messengers/discord`, { token: DISCORD_TOKEN });
+  await soon(async () => (await status(bots, bot, "discord")).state).toEqual("online");
+  const ask = (text: string) => discord.message({ author: { id: "222222222222222222", username: "robin" }, channelId: "400", guildId: "500", content: `<@900000000000000001> ${text}`, mentionsBot: true });
+  ask("hello");
+  await soon(async () => (await status(bots, bot, "discord")).waiting.map((one) => one.id)).toEqual(["400"]);
+  await bots.api(server!, "POST", `bots/${bot.id}/messengers/discord/allowed`, { id: "400" });
+  await setMode(server!.url, mode);
+
+  ask("when is high tide?");
+  await soon(() => discord.posted().filter((call) => call.path.includes("/400/")).map((call) => String(call.body.content)).at(-1)).toEqual("done from fake codex");
+  const group = (await bots.tasks(bot)).find((task) => task.chatGroup)!;
+  const rows = await bots.messages(server!, group.threadId);
+  expect(rows.flatMap((row) => row.tool?.name ?? [])).toContain("web_search");
+  expect(rows.filter((row) => row.card?.requestId)).toEqual([]);
+  const started = JSON.parse(readFileSync(dump, "utf8")) as { argv: string[]; calls: Array<{ method: string; params: { permissions?: string; sandboxPolicy?: unknown; sandbox?: unknown; approvalPolicy?: string } }> };
+  const asked = started.calls.filter((call) => /^(thread|turn)\/start$/.test(call.method));
+  expect(asked.map(({ method, params: { permissions, approvalPolicy, sandbox, sandboxPolicy } }) => ({ method, permissions, approvalPolicy, sandbox, sandboxPolicy }))).toEqual(["thread/start", "turn/start"].map((method) => ({ method, permissions: CODEX_WORKSPACE_PROFILE, approvalPolicy: "on-request" })));
+  expect(started.argv).toEqual(expect.arrayContaining(['web_search="cached"', "features.shell_tool=false", "features.unified_exec=false"]));
+}, 90_000);

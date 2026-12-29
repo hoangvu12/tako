@@ -3317,7 +3317,7 @@
   "chatApps.discord.addServer": "Thêm vào máy chủ",
   "chatApps.groups": "Nhóm",
   "chatApps.channels": "Kênh",
-  "chatApps.groupsHint": "Mọi người ở đó có thể trò chuyện với {name}. Nếu {name} chạy bằng Claude, họ còn có thể nhờ tìm trên web. Họ không chạm được vào cuộc trò chuyện, mật khẩu, ứng dụng hay máy tính của bạn. {name} vẫn biết những gì nó tự ghi lại.",
+  "chatApps.groupsHint": "Mọi người ở đó có thể trò chuyện với {name}. Nếu {name} chạy bằng Claude hoặc Codex, họ còn có thể nhờ nó tìm kiếm trên web. Họ không thể truy cập cuộc trò chuyện, mật khẩu, ứng dụng hay máy tính của bạn. {name} vẫn biết những gì nó tự ghi lại.",
   "chatApps.telegram.noGroups": "Thêm {handle} vào một nhóm trên Telegram để dùng nó ở đó.",
   "chatApps.discord.noGroups": "Nhắc đến {handle} trong một kênh để dùng nó ở đó. Kênh đó sẽ chờ bạn đồng ý ở đây.",
   "chatApps.letIn": "Cho vào",

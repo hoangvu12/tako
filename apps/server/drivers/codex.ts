@@ -1,7 +1,7 @@
 import { serverVersion } from "../environment.ts";
 import { codexToolSurfaceArgs } from "./codex-tool-surface.ts";
 import { chatgptPlanCodexArgs, managedCodexArgs } from "./codex-launch-args.ts";
-import { CALL_CODEX_ARGS, codexHasOnly, codexShellDisabled, GUEST_CONFINED_CODEX_ARGS } from "./codex-guest.ts";
+import { CALL_CODEX_ARGS, codexHasOnly, codexOpensNoLivePage, codexShellDisabled, GUEST_CONFINED_CODEX_ARGS } from "./codex-guest.ts";
 import { TEAM_TOOLS_FAILED, teamToolsFailed } from "./team-tools.ts";
 import { enabledMcpMounts, mcpStartupTracker, supportsMcpStartup } from "./codex-mcp-startup.ts";
 import { codexMountsOwnMcpOverHttp, codexParallelMcpArgs, type McpApprovalMode, mountMcpServer, OWN_MCP_ENV_FAMILY } from "./codex-mcp-mount.ts";
@@ -1365,6 +1365,9 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         // A Codex that did not take the overrides runs nothing for a guest.
         if (engineToolsOff && !codexShellDisabled(effectiveConfig)) {
           throw new Error(`This Codex could not turn its shell off, so it can't run this turn. Update Codex, or switch this bot to Claude.${turn.confinedWhy ? ` ${turn.confinedWhy}` : ""}`);
+        }
+        if (turn.guestConfined && !codexOpensNoLivePage(effectiveConfig)) {
+          throw new Error(`This Codex could not be kept from opening live web pages, so it can't run this turn. Update Codex, or switch this bot to Claude.${turn.confinedWhy ? ` ${turn.confinedWhy}` : ""}`);
         }
         const stableInstructions = typeof turn.systemStable === "string" && typeof turn.systemVolatile === "string"
           ? turn.systemStable

@@ -30,6 +30,7 @@
 //   FAKE_CODEX_PATCH_BYTES  each turn first writes web/index.html by apply_patch, streamed as two
 //     item/fileChange/patchUpdated notifications (codex-cli 0.160.1's schema) of half and all this many bytes
 //   FAKE_CODEX_IGNORE_FEATURES  "1": config/read reports no `-c features.*` override
+//   FAKE_CODEX_MANAGED_WEB_SEARCH  the search mode a managed config sets above every `-c` (codex-cli 0.179)
 //   FAKE_CODEX_SHELL_ENVIRONMENT_POLICY  JSON config/read reports, every field present and null unless set (codex-cli 0.160)
 //   FAKE_CODEX_APPROVAL_REQUEST  JSON {method, params} override in approval mode
 //   FAKE_CODEX_ACCOUNT_EMAIL  synthetic ChatGPT identity (default ada@example.test)
@@ -251,6 +252,7 @@ const shellEnvironmentPolicy = (): unknown => {
   if (!supplied || typeof supplied !== "object" || Array.isArray(supplied)) return supplied;
   return { ...unset, ...supplied, ...(shellExcludeOverride !== undefined ? { exclude: shellExcludeOverride, filters: null } : {}) };
 };
+const webSearchMode = process.env.FAKE_CODEX_MANAGED_WEB_SEARCH ?? process.argv.flatMap((arg) => /^web_search="(\w+)"$/.exec(arg)?.[1] ?? []).at(-1) ?? null;
 let developerInstructions = "";
 let resumedThread: string | null = null;
 let unarchived = false;
@@ -458,7 +460,7 @@ const finishTurn = () => {
     notify("item/completed", { item: { id: "p1", type: "fileChange", status: "completed", changes: change(patchBytes) } });
   }
   if (process.env.FAKE_CODEX_RUN_COMMAND !== "1") notify("item/completed", { item: { id: "i1", type: "commandExecution", status: "completed", aggregatedOutput: "README.md\nAPI_KEY=codex-output-secret", exitCode: 0 } });
-  notify("item/completed", { item: { id: "w1", type: "webSearch", status: "completed" } });
+  if (webSearchMode !== "disabled") notify("item/completed", { item: { id: "w1", type: "webSearch", status: "completed" } });
   if (mode === "stream") {
     notify("item/agentMessage/delta", { itemId: "m1", delta: "done from " });
     notify("item/agentMessage/delta", { itemId: "m1", delta: "fake codex" });
@@ -699,7 +701,7 @@ process.stdin.on("data", (chunk) => {
                 }),
               developer_instructions: process.env.FAKE_CODEX_INSTRUCTIONS ?? null,
               shell_environment_policy: shellEnvironmentPolicy(),
-              web_search: process.argv.includes('web_search="disabled"') ? "disabled" : null,
+              web_search: webSearchMode,
               agents: process.argv.includes("agents.enabled=false") && process.env.FAKE_CODEX_IGNORE_FEATURES !== "1" ? { enabled: false } : null,
               features: Object.fromEntries(process.argv.flatMap((arg, index) => {
                 const match = process.argv[index - 1] === "-c" ? /^features\.(\w+)=(true|false)$/.exec(arg) : null;
@@ -1108,7 +1110,7 @@ process.stdin.on("data", (chunk) => {
           if (every > 0) setTimeout(print, every * (index + 1));
           else print();
         });
-        if (!process.env.FAKE_CODEX_COMMAND && !process.env.FAKE_CODEX_COMMAND_FILE) notify("item/started", { item: { id: "w1", type: "webSearch", query: "Tako" } });
+        if (webSearchMode !== "disabled" && !process.env.FAKE_CODEX_COMMAND && !process.env.FAKE_CODEX_COMMAND_FILE) notify("item/started", { item: { id: "w1", type: "webSearch", query: "Tako" } });
         const reviewOnce = process.env.FAKE_CODEX_REVIEW_ONCE_FILE;
         if (process.env.FAKE_CODEX_REVIEW_EVENTS && (!reviewOnce || !existsSync(reviewOnce))) {
           if (reviewOnce) writeFileSync(reviewOnce, "1");

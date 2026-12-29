@@ -19,7 +19,7 @@ export function soon<T>(read: () => T | Promise<T>) {
 }
 export type ScriptedBot = { id: string; threadId: string; server: LinkedServer };
 
-export async function launchScriptedBots(hosts: string[], options: { wires?: boolean; env?: NodeJS.ProcessEnv } = {}) {
+export async function launchScriptedBots(hosts: string[], options: { wires?: boolean; env?: NodeJS.ProcessEnv; instances?: Record<string, unknown> } = {}) {
   const scratch = mkdtempSync(join(tmpdir(), "tako-scripted-bots-"));
   const withGit = join(scratch, "bin");
   mkdirSync(withGit);
