@@ -18,6 +18,8 @@
   GitHub's free plan runs 20 jobs at once for the whole account. The six test parts and nine browser jobs hold 15 of
   them, and 16 or 17 for about a minute until the mail and linked-device jobs end; the rest stays free for the checks of
   branches, which wait when more jobs are added here.
+- The languages step of `ready.yml` (`pnpm i18n:check --since <base>`) also fails on a translation whose English line
+  changed in a later commit since the base, on a branch and on `main` ([localization.md](localization.md)).
 - `check.yml` runs one command on one branch or commit, started by hand.
 - `release.yml` runs every check and the desktop app's own tests, builds every package and, when asked to, publishes the release.
   Like `main.yml`, it runs a few linked-device suites on the server as people install it (`TAKO_TEST_SERVER_ENTRY` names

@@ -195,12 +195,13 @@ function catalogFiles(directory) {
     .sort();
 }
 
-export function checkCatalogs(directory = LOCALES_DIR) {
+export function checkCatalogs(directory = LOCALES_DIR, since = undefined) {
   const source = readSourceCatalog(directory);
   const state = readSourceHashes(directory);
   const errors = [];
   const sourceKeys = Object.keys(source);
   const files = catalogFiles(directory);
+  const changes = since === undefined ? [] : catalogChangesSince(directory, since);
 
   for (const file of files) {
     const stem = file.slice(0, -".json".length);
@@ -213,9 +214,11 @@ export function checkCatalogs(directory = LOCALES_DIR) {
     if (file === SOURCE_FILE) continue;
     const catalog = readCatalog(file, directory);
     errors.push(...validateTranslationCatalog(source, catalog).map((problem) => `${file}: ${problem}`));
-    errors.push(...validateTranslationHashes(source, catalog, state.locales[stem] ?? {}).map(
-      (problem) => `${file}: ${problem}`,
-    ));
+    if (isRecord(catalog)) {
+      const hashes = recordedTranslationHashes(source, catalog, state.locales[stem] ?? {},
+        (key) => englishBeforeRewording(changes, file, key) ?? source[key]);
+      errors.push(...validateTranslationHashes(source, catalog, hashes).map((problem) => `${file}: ${problem}`));
+    }
     const translated = isRecord(catalog)
       ? sourceKeys.filter((key) => Object.hasOwn(catalog, key)).length
       : 0;
@@ -237,6 +240,31 @@ function git(directory, args) {
     stdio: ["ignore", "pipe", "ignore"],
     timeout: 60_000,
   });
+}
+
+const CHANGED_CATALOG_LINE = /^([+-]) {2}("(?:[^"\\]|\\.)*"): ("(?:[^"\\]|\\.)*"),?$/;
+
+function catalogChangesSince(directory, base) {
+  const patch = git(directory, [
+    "log", "--reverse", "--first-parent", "--format=commit %H", "--patch", "--unified=0", "--no-renames", "--no-ext-diff", "--no-color",
+    `${base}..HEAD`, "--", "*.json",
+  ]);
+  const commits = [];
+  let lines;
+  for (const line of patch.split("\n")) {
+    if (line.startsWith("commit ")) commits.push({});
+    const file = /^diff --git .*\/([^/]+\.json)$/.exec(line)?.[1];
+    if (file) lines = commits.at(-1)[file] = { "-": {}, "+": {} };
+    const changed = CHANGED_CATALOG_LINE.exec(line);
+    if (changed) lines[changed[1]][JSON.parse(changed[2])] = JSON.parse(changed[3]);
+  }
+  return commits;
+}
+
+function englishBeforeRewording(commits, file, key) {
+  const changes = (catalog) => (commit) => commit[catalog]?.["-"][key] !== commit[catalog]?.["+"][key];
+  const translated = commits.findLastIndex(changes(file));
+  return commits.slice(translated + 1).find(changes(SOURCE_FILE))?.[SOURCE_FILE]["-"][key];
 }
 
 /** The line of each top-level key in a catalog written as JSON.stringify(catalog, null, 2). */
@@ -440,7 +468,7 @@ function runModel(prompt) {
 function usage() {
   return [
     "usage:",
-    "  node scripts/generate-locale.mjs --check",
+    "  node scripts/generate-locale.mjs --check [--since <commit>]",
     "  node scripts/generate-locale.mjs --record-hashes",
     "  node scripts/generate-locale.mjs <locale> --accept",
     "  node scripts/generate-locale.mjs <locale> [label] [--force]",
@@ -483,6 +511,10 @@ function acceptCatalog(code, source) {
 export function main(argv = process.argv.slice(2)) {
   if (argv.length === 1 && argv[0] === "--check") {
     checkCatalogs();
+    return;
+  }
+  if (argv.length === 3 && argv[0] === "--check" && argv[1] === "--since") {
+    checkCatalogs(LOCALES_DIR, argv[2]);
     return;
   }
   if (argv.length === 1 && argv[0] === "--record-hashes") {

@@ -50,7 +50,9 @@ jobs:
       - name: languages
         if: ${{ !cancelled() }}
         working-directory: src
-        run: pnpm i18n:check
+        env:
+          BASE: ${{ inputs.base || 'origin/main' }}
+        run: pnpm i18n:check --since "$BASE"
       - name: lint
         if: ${{ !cancelled() }}
         working-directory: src

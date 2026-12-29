@@ -277,10 +277,10 @@ describe("--record-hashes in a git checkout", () => {
     }
     return lines;
   };
-  const check = (directory) => {
+  const check = (directory, since) => {
     const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
     try {
-      checkCatalogs(directory);
+      checkCatalogs(directory, since);
       return "";
     } catch (error) {
       return error.message;
@@ -327,6 +327,49 @@ describe("--record-hashes in a git checkout", () => {
     expect(hashesOf(directory, "de")).toEqual({ reworded: sourceHash("Old wording"), added: sourceHash("Added") });
     expect(check(directory)).toContain("de.json: reworded: English source changed");
     expect(check(directory)).not.toContain("added");
+  });
+
+  it("--check --since names a translation whose English changed after it, on main or earlier on the branch, and records nothing", () => {
+    const { directory, git, commit } = repository();
+    commit({
+      "en.json": { old: "Old wording", refreshed: "Old wording", kept: "Kept" },
+      "de.json": { old: "Alter Wortlaut", refreshed: "Alter Wortlaut", kept: "Behalten" },
+      "source-hashes.json": { version: 1, locales: {} },
+    }, "main");
+    const main = git("rev-parse", "HEAD");
+    commit({
+      "en.json": { old: "New wording", refreshed: "New wording", kept: "Kept", added: "First wording" },
+      "de.json": { old: "Alter Wortlaut", refreshed: "Neuer Wortlaut", kept: "Behalten", added: "Erster Wortlaut" },
+    }, "reword two, refresh one, add one");
+    expect(check(directory, main)).toBe(
+      "de.json: old: English source changed; refresh the translation or remove it for English fallback",
+    );
+
+    commit({ "en.json": { old: "Old wording", refreshed: "New wording", kept: "Kept", added: "Second wording" } }, "put one back, reword the added one");
+    expect(check(directory, main)).toBe(
+      "de.json: added: English source changed; refresh the translation or remove it for English fallback",
+    );
+    expect(git("status", "--porcelain")).toBe("");
+  });
+
+  it("--check --since names a branch's translation when the English was reworded in the main merged into it", () => {
+    const { directory, git, commit } = repository();
+    commit({
+      "en.json": { reworded: "Old wording" },
+      "de.json": {},
+      "source-hashes.json": { version: 1, locales: {} },
+    }, "start");
+    git("branch", "-M", "main");
+    git("checkout", "--quiet", "-b", "translating");
+    commit({ "de.json": { reworded: "Alter Wortlaut" } }, "translate");
+    git("checkout", "--quiet", "main");
+    commit({ "en.json": { reworded: "New wording" } }, "reword the English");
+    git("checkout", "--quiet", "translating");
+    git("merge", "--quiet", "--no-edit", "main");
+
+    expect(check(directory, "main")).toBe(
+      "de.json: reworded: English source changed; refresh the translation or remove it for English fallback",
+    );
   });
 
   it("falls back to today's English, and says so, when the clone is shallow", () => {

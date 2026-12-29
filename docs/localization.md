@@ -25,9 +25,19 @@ an English fallback.
 `apps/web/src/locales/source-hashes.json` holds, per language, the sha256 of the
 English each translation was made from. A pull request does not edit it:
 
-- a new translated key has no hash yet and counts as current;
+- a new translated key has no hash yet and counts as current, unless its English
+  changed in a later commit than the translation (see below);
 - a removed key's hash is left in place and ignored;
 - a key whose recorded hash no longer matches today's English fails the check.
+
+`ready.yml` runs `pnpm i18n:check --since <base>`, for a branch and for main.
+It reads the commits since the base, with a merge of main counted as one
+commit, and fails on a translation without a hash whose English changed in a
+later commit than the translation did. Refresh the translation, or remove it
+for the English fallback. When a branch changed both and the
+translation already fits, squash those commits into one. It writes nothing and does not look at commits
+before the base. To run it yourself after committing:
+`pnpm i18n:check --since origin/main` (the remote's name may differ).
 
 The release bump (`prepare-release.yml`) runs
 `node scripts/generate-locale.mjs --record-hashes` and commits the file with
