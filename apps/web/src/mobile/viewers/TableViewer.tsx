@@ -88,7 +88,7 @@ export function TableViewer({ columns, rows, name, direction = "ltr", open, onCl
                 <Pressable onClick={() => sortBy(index)}
                   className={cn("block w-full px-3.5 py-2.5 text-label leading-[1.35] font-medium text-balance [text-align:inherit] in-[th:first-child]:ps-4 in-[th:last-child]:pe-4", sorted ? "text-ink" : "text-ink-secondary", !fit && "inline-block w-auto max-w-[16rem] align-bottom")}>
                   <span className="block" style={fit ? { minWidth: minimums[index] } : undefined}>
-                    <span dir="auto" className="break-words [overflow-wrap:anywhere]">{column.content ?? (column.text || t("table.column", { number: index + 1 }))}</span>
+                    <span dir="auto" className="break-words [overflow-wrap:anywhere]">{column.content ?? (column.text || <span className="sr-only">{t("table.column", { number: index + 1 })}</span>)}</span>
                     <span aria-hidden className={cn(!sorted && "opacity-35")}>{SORT_MARK[sorted ? sort.descending ? "descending" : "ascending" : "none"]}</span>
                   </span>
                 </Pressable>

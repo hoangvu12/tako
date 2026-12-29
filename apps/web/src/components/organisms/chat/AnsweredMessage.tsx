@@ -14,7 +14,7 @@ export function AnsweredMessage({ answered, threadId, fallbackName, isFarBack }:
   const { dispatch } = useChatRows();
   if (!answered) return null;
   return (
-    <div className="mb-2">
+    <div className="mb-2 last:mb-0">
       <ReplyQuote message={answered} fallbackName={fallbackName} isFarBack={isFarBack} onJump={(target) => dispatch({ type: "focusMessage", threadId, messageId: target.id })} />
     </div>
   );

@@ -218,6 +218,9 @@
 [data-message-row]:has(> .chat-row-ts) {
   overflow-x: clip;
 }
+[data-message-row]:has([data-card]) {
+  overflow-x: visible;
+}
 [data-rows-glide] [data-message-row] {
   overflow-x: visible;
 }
@@ -239,6 +242,9 @@
 }
 .chat-row-ts:dir(rtl) {
   transform: translate3d(calc((var(--chat-ts-progress, 0) - 1) * 100%), 0, 0);
+}
+[data-message-row]:has([data-card]) > .chat-row-ts {
+  transform: none;
 }
 [data-peeking] [data-own-row] {
   transform: translate3d(calc(-1 * var(--chat-ts-peek, 0px)), 0, 0);

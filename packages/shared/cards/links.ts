@@ -14,6 +14,7 @@ export interface Link {
   id: string;
   url: string;
   note?: string;
+  written?: { title: string; price?: string };
   price?: Sourced<Money>;
   /** Absent while nobody has read the page yet. */
   page?: LinkPage;

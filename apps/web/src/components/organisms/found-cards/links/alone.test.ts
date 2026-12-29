@@ -19,12 +19,13 @@ it.each([
   ["http://shop.example/desk"],
   ["https://[shop"],
   ["https://github.com/someone/project/pull/12"],
+  ["https://shop.example/reset-password?token=abc"],
   [""],
 ])("leaves %j as words", (text) => {
   expect(said(text)).toBeNull();
 });
 
-it("leaves a person's own link, and a link with a picture or a quoted message, as a bubble", () => {
+it("leaves a person's own link to the person's card, and a link with a picture or a quoted message as a bubble", () => {
   const text = "https://shop.example/desk";
   expect(said(text, { role: "user" })).toBeNull();
   expect(said(text, { attachments: [{ kind: "image", path: "/tmp/desk.png" }] })).toBeNull();

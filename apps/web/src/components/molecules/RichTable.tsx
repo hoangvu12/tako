@@ -202,7 +202,7 @@ function TableViewport({ columns, rows, order, name, wrap, large, inItsWindow = 
   const after = virtual && items.length ? Math.max(0, virtualizer.getTotalSize() - items.at(-1)!.end + headingHeight) : 0;
   const alignment = (column: TableColumn, index: number) => column.align ?? (numeric[index] || direction === "rtl" ? "right" : "left");
   const sortLabel = (column: TableColumn, index: number) => t("table.sort", { column: column.text || index + 1 });
-  const header = (column: TableColumn, index: number) => column.content ?? (column.text || t("table.column", { number: index + 1 }));
+  const header = (column: TableColumn, index: number) => column.content ?? (column.text || <span className="sr-only">{t("table.column", { number: index + 1 })}</span>);
   const arrow = (index: number) => sort?.column === index && sort.descending ? <ArrowDown size={12} /> : <ArrowUp size={12} className={sort?.column !== index ? "opacity-35" : undefined} />;
   return <div ref={scroll} tabIndex={0} role="region" aria-label={name}
     className={cn("overflow-auto overscroll-x-contain focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-accent/60", large && "min-h-0 shrink! max-h-[65dvh]", inItsWindow && "drawer:max-h-none", card && !fit && "[mask-image:linear-gradient(90deg,#000_calc(100%-40px),transparent)]")}
