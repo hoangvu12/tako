@@ -7,6 +7,7 @@ import { localizedTaskTitle } from "@/lib/task-title";
 import { useEffect } from "react";
 import { isEditable } from "@/lib/composer-focus";
 import { openThread, useStore, type Bot, type Task } from "@/state/store";
+import { useDevices } from "@/state/server-data/devices";
 import { useStoreRef } from "@/state/store-ref";
 import { Pressable } from "@/components/atoms/Pressable";
 import { COMPOSER_INSTEAD } from "@/components/organisms/composer/ComposerInstead";
@@ -28,6 +29,11 @@ export interface OwnConversation {
   current: boolean;
   unread: boolean;
   onOpen(): void;
+}
+
+function DeviceName({ id }: { id: string }) {
+  const name = useDevices().value?.devices.find((device) => device.id === id)?.name;
+  return name ? <span className="ms-auto max-w-[40%] shrink-0 truncate font-normal text-ink-tertiary"><bdi>{name}</bdi></span> : null;
 }
 
 export function ThreadRow({ node, branch, named, menu, own }: { node: WorkNode; branch: TreeBranch | undefined; named: boolean; menu?: SwitcherMenu; own?: OwnConversation }) {
@@ -53,6 +59,7 @@ export function ThreadRow({ node, branch, named, menu, own }: { node: WorkNode; 
         {own?.unread && <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-accent" />}
         {own?.unread && <span className="sr-only">{t("sidebar.unread")}</span>}
         {branch && mark}
+        {node.hostedOn && <DeviceName id={node.hostedOn} />}
       </Pressable>
       {branch
         ? <Pressable data-branch-toggle={node.id} aria-label={t("threads.children")} aria-expanded={branch.open} onClick={branch.toggle}

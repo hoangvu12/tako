@@ -24,7 +24,7 @@ beforeEach(() => {
   sent = [];
   vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
     if (init?.method === "PATCH") sent.push({ method: init.method, path, body: JSON.parse(String(init.body)) });
-    return Response.json({ projects: [garden, orchard, unused] });
+    return Response.json(path === "/api/devices" ? { devices: [{ id: "shed", name: "Shed PC", self: false, online: true }] } : { projects: [garden, orchard, unused] });
   });
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
@@ -99,4 +99,9 @@ it("shows somebody who only chats the same list as before", async () => {
   await new Promise((resolve) => setTimeout(resolve, 20));
   expect(host.querySelector("[data-project]")).toBeNull();
   expect([...host.querySelectorAll("[data-conversation]")].map((row) => row.getAttribute("data-conversation"))).toEqual(["main", "side"]);
+});
+
+it("shows the computer's name on a thread that runs on another one", async () => {
+  show(bot([task("main", "Hello", 1), task("fix", "Fix the gate", 2, started("main", { project: "p1", busy: true, hostedOn: "shed" })), task("look", "Look at the gate", 3, started("main", { project: "p1", busy: true }))]));
+  await vi.waitFor(() => expect(names("project:p1")).toEqual(["Fix the gateShed PC", "Look at the gate"]));
 });

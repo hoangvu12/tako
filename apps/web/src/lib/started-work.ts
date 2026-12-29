@@ -15,6 +15,7 @@ export interface WorkNode {
   since: number;
   createdAt: number;
   project?: string;
+  hostedOn?: string;
   runningInBranch: boolean;
   children: WorkNode[];
 }
@@ -40,6 +41,7 @@ export function workNode(bots: readonly Bot[], { bot, task }: ChildThread): Work
     id: task.threadId, botId: bot.id, botName: bot.name, title: task.title, kind: task.subagent ? "subagent" : "thread", state,
     since: state === "working" && task.turnStartedAt ? task.turnStartedAt : task.createdAt, createdAt: task.createdAt,
     ...(task.project ? { project: task.project } : {}),
+    ...(task.hostedOn ? { hostedOn: task.hostedOn } : {}),
     runningInBranch: stillRunning(state) || below, children,
   };
 }
