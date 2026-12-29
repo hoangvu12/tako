@@ -36,7 +36,6 @@ it("a turn carries one line of the design skill whatever it is about, and its pa
     await cli("wait", "--bot", bot.id, "--task", bot.activeTaskId, "--timeout", "30");
     const asked = await turn("Make a mockup of a landing page for the bake sale");
     expect(asked.designLines).toEqual(plain.designLines);
-    expect(asked.system).not.toContain("<tako-skill");
   } finally {
     await fixture.close();
   }

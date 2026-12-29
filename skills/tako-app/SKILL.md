@@ -8,7 +8,7 @@ Do it yourself when a tool can. For the rest, find the place with tako_action se
 This page holds what search doesn't. Quoted words are the app's English labels. If a place is in neither, say you can't confirm it.
 
 ## Menus and chat
-- Sidebar: + ("New bot", "Templates"), "Search" (⌘K); at the bottom the avatar menu and "Connect apps" (an app > "Connect").
+- Sidebar: + ("New bot", "Templates"), "Search" (Ctrl+K, on a Mac ⌘K); at the bottom the avatar menu and "Connect apps" (an app > "Connect").
 - Avatar menu: "Connect your phone", "Keyboard shortcuts", "About", "Settings".
 - Bot row (right-click): "Pin", "Move to", "Move to device", "Rename bot", "Bot settings", "Archive", "Delete". Section header: "Move up", "Move down".
 - Bot panel (click the bot's name atop its chat): "Details" ("Conversations", "Model": "Use for" > "All bots" changes every bot), "Computer" ("Take control"), "Advanced" (the bot's settings).
