@@ -1,0 +1,29 @@
+import { SHOWN_HEIGHT, type Look, type PageProblem, type SeenAt } from "./look.ts";
+
+const PROBLEM: Record<PageProblem["kind"], string> = {
+  script: "Script error", console: "console.error", load: "Did not load", blocked: "Blocked by the sandbox", shell: "The page shows this instead of its content",
+};
+
+function sizeLine(place: string, { width, scheme, height, followsWindow, stillLoading, tooWide }: SeenAt): string {
+  return [
+    `${place}: ${width} px wide, ${scheme}, content ${height} px high.`,
+    ...(height < 40 ? ["Almost nothing in it takes up height, so the person sees a thin strip."] : []),
+    ...tooWide.map(({ what, over }) => `${what} is ${over} px too wide.`),
+    ...(followsWindow ? ["Its height follows the window's (vh or 100%), so the chat can't tell how high it is."] : []),
+    ...(stillLoading ? ["It had not finished loading; a script in it may be stuck."] : []),
+  ].join(" ");
+}
+
+export function checkText(pageId: string, look: Look, appId?: string): string {
+  const next = `To show it, call show_html with page_id "${pageId}"${appId ? ` and app_id "${appId}"` : ""}; to repair it, send page_id, edits and check again.`;
+  if (!look.ok) return `Not checked: ${look.why}. The person has not seen the page. ${next}`;
+  const problems = [...new Set(look.seen.flatMap((seen) => seen.problems.map(({ kind, text }) => `${PROBLEM[kind]}: ${text}`)))];
+  return [
+    `Checked; the person has not seen the page. The picture shows it in the chat (left) and on a phone (right).`,
+    sizeLine("Chat", look.seen[0]!),
+    sizeLine("Phone", look.seen[1]!),
+    ...(look.seen.some(({ height }) => height > SHOWN_HEIGHT) ? [`The chat shows ${SHOWN_HEIGHT} px and scrolls the rest.`] : []),
+    ...(problems.length || look.seen.some(({ stillLoading }) => stillLoading) ? problems : ["No errors."]),
+    next,
+  ].join("\n");
+}

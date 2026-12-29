@@ -29,19 +29,19 @@ const RESEARCH_TOOLS = ["web_search_many", "x_search", "research_search", "resea
 const FULL = "skills+voice+x";
 
 const BUDGET_BASELINE: Record<string, number> = {
-  "default": 91030,
-  "voice": 91786,
-  "skills": 93997,
-  "skills+voice": 94753,
-  "non-chief": 85655,
-  "voice+non-chief": 86411,
-  "skills+non-chief": 88622,
-  "skills+voice+non-chief": 89378,
-  "skills+voice+x": 100167,
-  "default+legacy-switches": 91030,
-  "default+tako": 91681,
-  "skills+voice+tako": 95404,
-  "default+opened": 66758,
+  "default": 91910,
+  "voice": 92666,
+  "skills": 94877,
+  "skills+voice": 95633,
+  "non-chief": 86535,
+  "voice+non-chief": 87291,
+  "skills+non-chief": 89502,
+  "skills+voice+non-chief": 90258,
+  "skills+voice+x": 101047,
+  "default+legacy-switches": 91910,
+  "default+tako": 92561,
+  "skills+voice+tako": 96284,
+  "default+opened": 68694,
 };
 
 const goldenPath = join(GOLDENS, "full.tools-list.json");

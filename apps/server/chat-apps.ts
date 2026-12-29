@@ -1,23 +1,27 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import {
-  APP_LIMITS, APP_PAGE_VERSIONS, appBlockedText, htmlFallbackText, oneLine, parseShowHtmlInput, parseUpdateHtmlInput, utf8Bytes,
-  type AppCan, type AppDocument, type AppPayload,
+  APP_LIMITS, APP_PAGE_VERSIONS, appBlockedText, editedSource, htmlFallbackText, oneLine, parseShowHtmlInput, parseUpdateHtmlInput, utf8Bytes,
+  type AppCan, type AppDocument, type AppPayload, type ShowHtmlInput, type UpdateHtmlInput,
 } from "../../packages/shared/app.ts";
 import { BOT_HTML_NETWORK } from "../../packages/shared/app-frame/csp.ts";
 import { botHtmlDocument, mcpAppDocument } from "../../packages/shared/app-frame/document.ts";
 import { isRecord } from "../../packages/shared/json.ts";
-import { AppDocs, type AppDocData, type AppDocPut } from "./app-docs.ts";
+import { AppDocs, type AppDocData } from "./app-docs.ts";
 import type { AgentCardResult, AgentCardStore } from "./agent-cards.ts";
 import { compileJsxPage } from "./jsx-compile.ts";
 import { appDocRefs } from "./message-db.ts";
 import { clip } from "./host/text-clip.ts";
+import { KeptPages, type KeptPage } from "./page-check/kept-pages.ts";
+import { SHOWN_HEIGHT, type Look, type PageLooker } from "./page-check/look.ts";
 import { createPageFiles } from "./page-files.ts";
 import { PageBundleError, readBotPageBundle, type BotFolders, type PageBundle, type PageFile } from "./pages/bundle.ts";
 import { redactSecretsInText } from "./redact.ts";
 import type { Message, StoreChange } from "./store.ts";
 
 const NO_SUCH_PAGE = "No page with that id in this conversation.";
+const NOT_KEPT = "page_id: no checked page with that id is kept for this conversation. Send the page itself.";
+const EDIT_THE_FILES = "edits: this page is a folder. Edit its files, then send path.";
 const NOT_A_PAGE = "That app came from an MCP server, not from show_html; it cannot be replaced. Show a new page instead.";
 
 export interface ChatAppsStore extends AgentCardStore {
@@ -42,6 +46,8 @@ function scrubbed(html: string, title: string): { html: string; title: string; m
 
 type PageText = { html: string; format?: "jsx"; files?: PageFile[]; folder?: string; videos?: AppDocData["videos"] };
 type MadePage = { ok: true; page: PageText; title: string; masked: boolean };
+type Refused = { ok: false; status: 400 | 403 | 404 | 409; error: string };
+type StoredPage = Omit<KeptPage, "threadId">;
 
 function pageText(value: { html?: string; jsx?: string }, title: string): MadePage | { ok: false; error: string } {
   if (value.jsx !== undefined) {
@@ -64,7 +70,7 @@ export function bundlePage(bundle: PageBundle, title: string): MadePage | { ok: 
   return { ok: true, page: { html: page.html, files: bundle.files.filter((file) => file !== index), folder: bundle.source, ...videos }, title: page.title, masked: page.masked };
 }
 
-async function folderPage(path: string, title: string, folders: BotFolders): Promise<MadePage | { ok: false; status: 400 | 403 | 404; error: string }> {
+async function folderPage(path: string, title: string, folders: BotFolders): Promise<MadePage | Refused> {
   try {
     const made = bundlePage(await readBotPageBundle(path, folders), title);
     return made.ok ? made : { ...made, status: 400 };
@@ -75,100 +81,169 @@ async function folderPage(path: string, title: string, folders: BotFolders): Pro
   }
 }
 
-function storePage(docs: AppDocs, page: PageText): AppDocPut {
-  const data = { ...(page.format ? { format: page.format } : {}), ...(page.folder ? { folder: page.folder } : {}), ...(page.videos ? { videos: page.videos } : {}) };
-  return docs.put({ source: "html", html: page.html, ...(Object.keys(data).length ? { data } : {}), ...(page.files ? { files: page.files } : {}) });
-}
-
 const pageBytes = (page: PageText) => Buffer.byteLength(page.html) + (page.files ?? []).reduce((sum, file) => sum + file.data.byteLength, 0) +
   Object.values(page.videos ?? {}).reduce((sum, video) => sum + video.bytes, 0);
 
-const pageFallback = (title: string, page: PageText, given?: string) =>
-  redactSecretsInText(htmlFallbackText(title, page.format === "jsx" ? "" : page.html, given));
+function storePage(docs: AppDocs, { page, title, masked }: MadePage): StoredPage {
+  const data = { ...(page.format ? { format: page.format } : {}), ...(page.folder ? { folder: page.folder } : {}), ...(page.videos ? { videos: page.videos } : {}) };
+  const stored = docs.put({ source: "html", html: page.html, ...(Object.keys(data).length ? { data } : {}), ...(page.files ? { files: page.files } : {}) });
+  return { doc: stored.ok ? stored.doc : "", title, masked, bytes: pageBytes(page), text: htmlFallbackText(title, page.format === "jsx" ? "" : page.html), ...(page.format ? { format: page.format } : {}) };
+}
 
-/** The route has already checked that the conversation is the calling bot's own. A page from a folder (`path`) is read
- * from the bot's own folders only, so it answers asynchronously. */
-export function createAppCard(args: {
+interface PageCall {
   store: AgentCardStore;
   docs: AppDocs;
-  bot: { id: string; name: string };
+  kept?: KeptPages;
+  bot: { id: string };
   threadId: string;
+  folders?: BotFolders;
+}
+
+type PageRow = Message & { app: AppPayload };
+
+function pageToReplace({ store, threadId, bot }: PageCall, appId: string): { ok: true; row: PageRow } | Refused {
+  const row = appRow(store, threadId, appId);
+  if (!row || (row.from && row.from.botId !== bot.id)) return { ok: false, status: 404, error: NO_SUCH_PAGE };
+  return row.app.source === "html" ? { ok: true, row } : { ok: false, status: 409, error: NOT_A_PAGE };
+}
+
+function editedPage(docs: AppDocs, doc: string, edits: NonNullable<ShowHtmlInput["edits"]>): { ok: true; value: { html?: string; jsx?: string } } | { ok: false; error: string } {
+  const stored = docs.read(doc);
+  if (!stored) return { ok: false, error: NOT_KEPT };
+  if (stored.data?.folder) return { ok: false, error: EDIT_THE_FILES };
+  const format = stored.data?.format;
+  const edited = editedSource(stored.html, edits, format);
+  return edited.ok ? { ok: true, value: format === "jsx" ? { jsx: edited.value } : { html: edited.value } } : edited;
+}
+
+function pageOfCall(args: PageCall, value: ShowHtmlInput | UpdateHtmlInput, row?: PageRow): { ok: true; page: StoredPage } | Refused | Promise<{ ok: true; page: StoredPage } | Refused> {
+  const { docs, folders } = args;
+  const kept = value.pageId === undefined ? undefined : args.kept?.read(args.threadId, value.pageId);
+  const store = (made: MadePage) => ({ ok: true as const, page: { ...storePage(docs, made), ...(kept?.frameless !== undefined ? { frameless: kept.frameless } : {}), ...(kept?.fallbackText ? { fallbackText: kept.fallbackText } : {}) } });
+  if (value.pageId !== undefined && !kept) return { ok: false, status: 404, error: NOT_KEPT };
+  const title = value.title ?? kept?.title ?? row?.app.title ?? "Page";
+  if (kept && !value.edits) return { ok: true, page: value.title === undefined ? kept : renamed(docs, kept, value.title) };
+  if (value.path !== undefined) {
+    if (!folders) return { ok: false, status: 400, error: "path: a page from a folder can't be shown here; send html instead." };
+    return folderPage(value.path, title, folders).then((made) => (made.ok ? store(made) : made));
+  }
+  const source = value.edits ? editedPage(docs, kept?.doc ?? row?.app.doc ?? "", value.edits) : { ok: true as const, value };
+  const made = source.ok ? pageText(source.value, title) : source;
+  return made.ok ? store(made) : { ok: false, status: 400, error: made.error };
+}
+
+function renamed(docs: AppDocs, page: StoredPage, title: string): StoredPage {
+  const clean = scrubbed("", title);
+  return { ...page, title: clean.title, masked: page.masked || clean.masked, text: htmlFallbackText(clean.title, page.format === "jsx" ? "" : docs.read(page.doc)?.html ?? "") };
+}
+
+/** The route has already checked that the conversation is the calling bot's own. */
+export function createAppCard(args: PageCall & {
   input: Record<string, unknown>;
   authored?(messageId: string): void;
-  folders?: BotFolders;
 }): AgentCardResult | Promise<AgentCardResult> {
-  const { store, threadId, input } = args;
+  const { input } = args;
   if (input.tool !== "show_html" && input.tool !== "update_html") {
     return { ok: false, status: 400, error: "tool: must be show_html or update_html." };
   }
   const parsed = input.tool === "show_html" ? parseShowHtmlInput(input) : parseUpdateHtmlInput(input);
   if (!parsed.ok) return { ok: false, status: 400, error: parsed.error };
-  const existing = "appId" in parsed.value ? appRow(store, threadId, parsed.value.appId) : undefined;
-  const title = parsed.value.title ?? existing?.app.title ?? "Page";
-  if (parsed.value.path === undefined) {
-    const made = pageText(parsed.value, title);
-    return made.ok ? placePage(args, parsed.value, made) : { ok: false, status: 400, error: made.error };
-  }
-  const folders = args.folders;
-  if (!folders) return { ok: false, status: 400, error: "path: a page from a folder can't be shown here; send html instead." };
-  return folderPage(parsed.value.path, title, folders).then((made) => (made.ok ? placePage(args, parsed.value, made) : made));
+  const existing = "appId" in parsed.value ? pageToReplace(args, parsed.value.appId) : undefined;
+  if (existing && !existing.ok) return existing;
+  const placed = (made: { ok: true; page: StoredPage } | Refused) => (made.ok ? placePage(args, parsed.value, made.page, existing?.row) : made);
+  const made = pageOfCall(args, parsed.value, existing?.row);
+  return made instanceof Promise ? made.then(placed) : placed(made);
 }
 
 function placePage(
-  args: { store: AgentCardStore; docs: AppDocs; bot: { id: string }; threadId: string; authored?(messageId: string): void },
-  value: { appId?: string; height?: number; fallbackText?: string; frameless?: boolean },
-  made: MadePage,
+  args: { store: AgentCardStore; threadId: string; authored?(messageId: string): void },
+  value: { height?: number; fallbackText?: string; frameless?: boolean },
+  page: StoredPage,
+  existing?: PageRow,
 ): AgentCardResult {
-  const { store, docs, bot, threadId } = args;
-  const { page } = made;
-  if (value.appId === undefined) {
-    const stored = storePage(docs, page);
-    const payload: AppPayload = {
-      v: 1, source: "html", title: made.title,
-      doc: stored.ok ? stored.doc : "", rev: 0, bytes: pageBytes(page),
-      ...(page.format ? { format: page.format } : {}),
-      ...(value.height !== undefined ? { height: value.height } : {}),
-      border: value.frameless !== true,
-      network: { connect: [...BOT_HTML_NETWORK.connect], resources: [...BOT_HTML_NETWORK.resources] },
-      ...(stored.ok ? {} : { blocked: "too-large" as const }),
-    };
-    const message = store.appendMessage(threadId, { role: "bot", kind: "app", text: pageFallback(made.title, page, value.fallbackText), app: payload });
-    args.authored?.(message.id);
-    return { ok: true, messageId: message.id, ...(made.masked ? { masked: true as const } : {}) };
+  const { store, threadId } = args;
+  const frameless = value.frameless ?? page.frameless, fallbackText = value.fallbackText ?? page.fallbackText;
+  const masked = page.masked ? { masked: true as const } : {};
+  if (existing) {
+    const patched = replacePage(store, threadId, existing, page, { ...(frameless !== undefined ? { frameless } : {}), ...(fallbackText ? { fallbackText } : {}) });
+    if (!patched) return { ok: false, status: 404, error: NO_SUCH_PAGE };
+    args.authored?.(patched.id);
+    return { ok: true, messageId: patched.id, ...masked };
   }
-  const existing = appRow(store, threadId, value.appId);
-  if (!existing || (existing.from && existing.from.botId !== bot.id)) return { ok: false, status: 404, error: NO_SUCH_PAGE };
-  if (existing.app.source !== "html") return { ok: false, status: 409, error: NOT_A_PAGE };
-  const patched = replacePage(store, docs, threadId, existing, made, value);
-  if (!patched) return { ok: false, status: 404, error: NO_SUCH_PAGE };
-  args.authored?.(patched.id);
-  return { ok: true, messageId: patched.id, ...(made.masked ? { masked: true as const } : {}) };
+  const height = value.height ?? page.height;
+  const payload: AppPayload = {
+    v: 1, source: "html", title: page.title,
+    doc: page.doc, rev: 0, bytes: page.bytes,
+    ...(page.format ? { format: page.format } : {}),
+    ...(height !== undefined ? { height } : {}),
+    border: frameless !== true,
+    network: { connect: [...BOT_HTML_NETWORK.connect], resources: [...BOT_HTML_NETWORK.resources] },
+    ...(page.doc ? {} : { blocked: "too-large" as const }),
+  };
+  const message = store.appendMessage(threadId, { role: "bot", kind: "app", text: fallbackOf(page, fallbackText), app: payload });
+  args.authored?.(message.id);
+  return { ok: true, messageId: message.id, ...masked };
 }
 
+const fallbackOf = (page: StoredPage, given?: string) => redactSecretsInText(given ? htmlFallbackText(page.title, "", given) : page.text);
+
 function replacePage(
-  store: Pick<AgentCardStore, "patchMessage">, docs: AppDocs, threadId: string, existing: Message & { app: AppPayload }, made: MadePage,
+  store: Pick<AgentCardStore, "patchMessage">, threadId: string, existing: PageRow, page: StoredPage,
   { frameless, fallbackText }: { frameless?: boolean; fallbackText?: string },
 ): Message | null {
-  const { page } = made;
-  const stored = storePage(docs, page);
   const border = frameless === undefined ? existing.app.border : !frameless;
-  if (stored.ok && stored.doc === existing.app.doc && made.title === existing.app.title) {
+  if (page.doc && page.doc === existing.app.doc && page.title === existing.app.title) {
     return border === existing.app.border ? existing : store.patchMessage(threadId, existing.id, { app: { ...existing.app, border } });
   }
   const { context: _context, blocked: _blocked, format: _format, history: earlier, ...kept } = existing.app;
   const history = [...(earlier ?? []), ...(existing.app.doc ? [existing.app.doc] : [])].slice(-(APP_PAGE_VERSIONS - 1));
   const payload: AppPayload = {
     ...kept,
-    title: made.title,
-    doc: stored.ok ? stored.doc : "",
+    title: page.title,
+    doc: page.doc,
     rev: existing.app.rev + 1,
-    bytes: pageBytes(page),
+    bytes: page.bytes,
     border,
     ...(history.length ? { history } : {}),
     ...(page.format ? { format: page.format } : {}),
-    ...(stored.ok ? {} : { blocked: "too-large" as const }),
+    ...(page.doc ? {} : { blocked: "too-large" as const }),
   };
-  return store.patchMessage(threadId, existing.id, { text: pageFallback(made.title, page, fallbackText), app: payload });
+  return store.patchMessage(threadId, existing.id, { text: fallbackOf(page, fallbackText), app: payload });
+}
+
+type PageFolder = { origin: string; folder(target: { threadId: string; messageId: string; doc: string }): string };
+
+function pageDocument(docs: AppDocs, page: { threadId: string; messageId: string; rev: number; doc: string; title: string }, files?: PageFolder): AppDocument | null {
+  const stored = docs.read(page.doc);
+  if (!stored || stored.source !== "html") return null;
+  const { threadId, messageId, doc, rev, title } = page;
+  return botHtmlDocument({ messageId, rev, html: stored.html, title,
+    ...(stored.data?.format === "jsx" ? { format: "jsx" as const } : {}),
+    ...(stored.data?.folder && files ? { files: `${files.origin}${files.folder({ threadId, messageId, doc })}` } : {}) });
+}
+
+export type PageCheckResult = { ok: true; pageId: string; look: Look; masked?: true } | Refused;
+
+const lines = (text: string) => text.split("\n").length - 1;
+
+async function checkAppPage(args: PageCall & { kept: KeptPages; look: PageLooker; skin?: string; files: PageFolder; input: Record<string, unknown> }): Promise<PageCheckResult> {
+  const { input, docs, kept, threadId } = args;
+  const parsed = input.tool === "update_html" ? parseUpdateHtmlInput(input) : parseShowHtmlInput(input);
+  if (!parsed.ok) return { ok: false, status: 400, error: parsed.error };
+  const existing = "appId" in parsed.value ? pageToReplace(args, parsed.value.appId) : undefined;
+  if (existing && !existing.ok) return existing;
+  const made = await pageOfCall(args, parsed.value, existing?.row);
+  if (!made.ok) return made;
+  const { page } = made;
+  const document = page.doc ? pageDocument(docs, { threadId, messageId: "check", rev: 0, doc: page.doc, title: page.title }, args.files) : null;
+  if (!document) return { ok: false, status: 400, error: appBlockedText("too-large") };
+  const html = docs.read(page.doc)!.html;
+  const look = await args.look({ document, linesBefore: page.format === "jsx" ? Infinity : lines(document.srcdoc) - lines(html), ...(args.skin ? { skin: args.skin } : {}) });
+  const { frameless = page.frameless, fallbackText = page.fallbackText } = parsed.value;
+  const measured = look.ok ? Math.min(SHOWN_HEIGHT, look.seen[0]!.height) : 0;
+  const height = measured ? Math.max(APP_LIMITS.heightMin, measured) : "height" in parsed.value ? parsed.value.height : undefined;
+  const pageId = kept.keep({ ...page, threadId, height, frameless, fallbackText });
+  return { ok: true, pageId, look, ...(page.masked ? { masked: true as const } : {}) };
 }
 
 export type McpAppAccess = (row: Message & { app: AppPayload }, threadId: string) => { can: AppCan; blocked?: AppDocument["blocked"] };
@@ -193,7 +268,7 @@ export function appDocument(args: {
   messageId: string;
   rev?: number;
   mcpAccess?: McpAppAccess;
-  files?: { origin: string; folder(target: { threadId: string; messageId: string; doc: string }): string };
+  files?: PageFolder;
 }): AppDocument | null {
   const row = appRow(args.store, args.threadId, args.messageId);
   if (!row) return null;
@@ -202,12 +277,7 @@ export function appDocument(args: {
   const stored = args.docs.read(version.doc);
   if (!stored || stored.source !== row.app.source) return null;
   const rev = version.rev;
-  if (stored.source === "html") {
-    const files = stored.data?.folder && args.files
-      ? `${args.files.origin}${args.files.folder({ threadId: args.threadId, messageId: row.id, doc: version.doc })}` : undefined;
-    return botHtmlDocument({ messageId: row.id, rev, html: stored.html, title: row.app.title,
-      ...(stored.data?.format === "jsx" ? { format: "jsx" as const } : {}), ...(files ? { files } : {}) });
-  }
+  if (stored.source === "html") return pageDocument(args.docs, { threadId: args.threadId, messageId: row.id, rev, doc: version.doc, title: row.app.title }, args.files);
   if (!stored.data?.tool) return null;
   const access = (args.mcpAccess ?? MCP_READ_ONLY)(row, args.threadId);
   return mcpAppDocument({
@@ -371,6 +441,7 @@ export interface ChatApps {
   createAppCard(args: {
     bot: { id: string; name: string }; threadId: string; input: Record<string, unknown>; authored?(messageId: string): void; folders?: BotFolders;
   }): AgentCardResult | Promise<AgentCardResult>;
+  checkPage(args: { bot: { id: string }; threadId: string; input: Record<string, unknown>; folders?: BotFolders }): Promise<PageCheckResult>;
   appDocument(threadId: string, messageId: string, rev?: number, origin?: string): AppDocument | null;
   serveFile(req: IncomingMessage, res: ServerResponse, path: string, method: string): boolean;
   setAppContext(args: { threadId: string; messageId: string; content?: unknown; structuredContent?: unknown }): AppRouteResult;
@@ -385,11 +456,13 @@ export function createChatApps(deps: {
   dataDir: string;
   references?(): string[];
   sweeps?: boolean;
+  check?: { look: PageLooker; skin(): string | undefined; origin: string };
 }): ChatApps {
   const docs = new AppDocs(`${deps.dataDir}/app-docs`);
   const references = deps.references ?? appDocRefs;
+  const kept = new KeptPages();
   const sweep = () => {
-    try { return docs.sweep(references()); } catch (error) {
+    try { return docs.sweep([...references(), ...kept.docs()]); } catch (error) {
       console.error("chat apps: document sweep failed", error);
       return 0;
     }
@@ -411,7 +484,9 @@ export function createChatApps(deps: {
   const files = createPageFiles({ docs });
   const apps: ChatApps = {
     docs,
-    createAppCard: (args) => createAppCard({ ...args, store: deps.store, docs }),
+    createAppCard: (args) => createAppCard({ ...args, store: deps.store, docs, kept }),
+    checkPage: (args) => checkAppPage({ ...args, store: deps.store, docs, kept, files: { origin: deps.check?.origin ?? "", folder: files.folder },
+      look: deps.check?.look ?? (async () => ({ ok: false, why: "pages are not checked on this computer" })), skin: deps.check?.skin() }),
     appDocument: (threadId, messageId, rev, origin) => appDocument({ store: deps.store, docs, threadId, messageId, ...(rev !== undefined ? { rev } : {}),
       ...(apps.mcpAccess ? { mcpAccess: apps.mcpAccess } : {}), ...(origin ? { files: { origin, folder: files.folder } } : {}) }),
     serveFile: (req, res, path, method) => files.serve(req, res, path, method),

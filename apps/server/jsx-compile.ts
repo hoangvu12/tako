@@ -12,7 +12,7 @@ export function compileJsxPage(source: string): JsxCompiled {
     const line = (error as { loc?: { line?: number } }).loc?.line;
     const message = String((error as Error)?.message ?? error).replace(/\s*\(\d+:\d+\)$/, "");
     const where = typeof line === "number" ? `line ${line}: ` : "";
-    return { ok: false, error: `jsx: ${where}${message}. Fix it and send the whole file again.` };
+    return { ok: false, error: `jsx: ${where}${message}.` };
   }
   const refused = [...new Set([...code.matchAll(/\brequire\((["'])([^"']+)\1\)/g)].map((match) => match[2]!))]
     .filter((name) => !JSX_PAGE_MODULES.includes(name));

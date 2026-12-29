@@ -162,28 +162,35 @@ export interface AppDocument {
   blocked?: { reason: AppBlockedReason; text: string };
 }
 
-/** Exactly one of `html` (wrapped when it was a fragment), `jsx` and `path` (a folder with index.html, or an .html
- * file, in the bot's own folders), none yet scrubbed of secrets. */
-export interface ShowHtmlInput {
+/** One exact, unique piece of a page's source and what stands there instead. */
+export interface PageEdit {
+  old: string;
+  new: string;
+}
+
+/** Exactly one of `html` (wrapped when it was a fragment), `jsx`, `path` (a folder with index.html, or an .html file, in
+ * the bot's own folders) and `pageId` (a page kept by a check), none yet scrubbed of secrets. `edits` change the page
+ * `pageId` names, or in an update without one the page that is shown. */
+interface PageInput {
   html?: string;
   jsx?: string;
   path?: string;
-  title: string;
-  height?: number;
+  pageId?: string;
+  edits?: PageEdit[];
   fallbackText?: string;
-  /** Show the page without the card frame (still in its sandboxed frame). */
+  /** The page without the card frame, still in its sandboxed frame. An update keeps the page's when omitted. */
   frameless?: boolean;
 }
 
-export interface UpdateHtmlInput {
-  appId: string;
-  html?: string;
-  jsx?: string;
-  path?: string;
+export interface ShowHtmlInput extends PageInput {
+  /** Absent only for a page kept by a check, which has one. */
   title?: string;
-  fallbackText?: string;
-  /** Change whether the page has the card frame; kept as it was when omitted. */
-  frameless?: boolean;
+  height?: number;
+}
+
+export interface UpdateHtmlInput extends PageInput {
+  appId: string;
+  title?: string;
 }
 
 export type AppInputResult<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -237,9 +244,28 @@ function checkJsx(value: unknown): AppInputResult<string> {
   return { ok: true, value: jsx };
 }
 
-function checkPage(input: Record<string, unknown>): AppInputResult<{ html: string } | { jsx: string } | { path: string }> {
+function checkEdits(value: unknown): AppInputResult<PageEdit[]> {
+  const isEdit = (edit: unknown): edit is PageEdit => isRecord(edit) && typeof edit.old === "string" && edit.old !== "" && typeof edit.new === "string";
+  if (!Array.isArray(value) || !value.length || !value.every(isEdit)) return { ok: false, error: "edits: must be a list of {old, new}, with old the exact text to replace." };
+  return { ok: true, value: value.map((edit) => ({ old: edit.old, new: edit.new })) };
+}
+
+type PageSource = Pick<PageInput, "html" | "jsx" | "path" | "pageId" | "edits">;
+
+function checkPage(input: Record<string, unknown>, updating: boolean): AppInputResult<PageSource> {
   const given = (value: unknown) => value !== undefined && value !== null;
-  if ([input.html, input.jsx, input.path].filter(given).length > 1) return { ok: false, error: "Send one of html, jsx or path." };
+  if ([input.html, input.jsx, input.path, input.page_id].filter(given).length > 1) return { ok: false, error: "Send one of html, jsx, path or page_id." };
+  if (given(input.edits)) {
+    if (given(input.html) || given(input.jsx) || given(input.path)) return { ok: false, error: "edits: change a page you already sent; name it with page_id or app_id, without html, jsx or path." };
+    if (!given(input.page_id) && !updating) return { ok: false, error: "edits: need the page_id or app_id of the page to change." };
+  }
+  const edits = given(input.edits) ? checkEdits(input.edits) : undefined;
+  if (edits && !edits.ok) return edits;
+  if (given(input.page_id)) {
+    if (typeof input.page_id !== "string" || !input.page_id.trim()) return { ok: false, error: "page_id: must be the id a check returned." };
+    return { ok: true, value: { pageId: input.page_id.trim(), ...(edits ? { edits: edits.value } : {}) } };
+  }
+  if (edits) return { ok: true, value: { edits: edits.value } };
   if (given(input.path)) {
     const path = typeof input.path === "string" ? input.path.trim() : "";
     if (!path || path.length > 4_096) return { ok: false, error: "path: the folder with index.html, or the .html file, in your working folder." };
@@ -249,8 +275,20 @@ function checkPage(input: Record<string, unknown>): AppInputResult<{ html: strin
     const jsx = checkJsx(input.jsx);
     return jsx.ok ? { ok: true, value: { jsx: jsx.value } } : jsx;
   }
+  if (!given(input.html)) return { ok: false, error: `html: is missing. Send html, jsx, path or page_id${updating ? ", or edits" : ""}.` };
   const html = checkHtml(input.html);
   return html.ok ? { ok: true, value: { html: html.value } } : html;
+}
+
+export function editedSource(source: string, edits: readonly PageEdit[], format?: "jsx"): AppInputResult<string> {
+  let text = source;
+  for (const [index, edit] of edits.entries()) {
+    const at = text.indexOf(edit.old);
+    if (at === -1) return { ok: false, error: `edits[${index}].old: is not in the page. Copy the text exactly.` };
+    if (text.indexOf(edit.old, at + 1) !== -1) return { ok: false, error: `edits[${index}].old: is in the page more than once. Copy more of the text around it.` };
+    text = text.slice(0, at) + edit.new + text.slice(at + edit.old.length);
+  }
+  return format === "jsx" ? checkJsx(text) : checkHtml(text);
 }
 
 function checkTitle(value: unknown): AppInputResult<string> {
@@ -274,16 +312,21 @@ function checkFallback(value: unknown): AppInputResult<string | undefined> {
   return { ok: true, value: fallback || undefined };
 }
 
+export const checksPageOnly = (input: string | undefined): boolean => /"check"\s*:\s*true/.test(input ?? "");
+
 export function parseShowHtmlInput(input: unknown): AppInputResult<ShowHtmlInput> {
-  if (!isRecord(input)) return { ok: false, error: "show_html needs {html, jsx or path, title, height?, fallback_text?}." };
-  const page = checkPage(input);
+  if (!isRecord(input)) return { ok: false, error: "show_html needs {html, jsx, path or page_id, title, height?, fallback_text?}." };
+  const page = checkPage(input, false);
   if (!page.ok) return page;
-  const title = checkTitle(input.title);
-  if (!title.ok) return title;
-  const out: ShowHtmlInput = { ...page.value, title: title.value };
+  const out: ShowHtmlInput = { ...page.value };
+  if (page.value.pageId === undefined || (input.title !== undefined && input.title !== null)) {
+    const title = checkTitle(input.title);
+    if (!title.ok) return title;
+    out.title = title.value;
+  }
   const frameless = checkFrameless(input.frameless);
   if (!frameless.ok) return frameless;
-  if (frameless.value) out.frameless = true;
+  if (frameless.value !== undefined) out.frameless = frameless.value;
   if (input.height !== undefined && input.height !== null) {
     if (typeof input.height !== "number" || !Number.isFinite(input.height)) return { ok: false, error: "height: must be a number of pixels, 80 to 720." };
     out.height = Math.round(Math.min(APP_LIMITS.heightMax, Math.max(APP_LIMITS.heightMin, input.height)));
@@ -295,11 +338,11 @@ export function parseShowHtmlInput(input: unknown): AppInputResult<ShowHtmlInput
 }
 
 export function parseUpdateHtmlInput(input: unknown): AppInputResult<UpdateHtmlInput> {
-  if (!isRecord(input)) return { ok: false, error: "Replacing a page needs {app_id, html, jsx or path, title?, fallback_text?}." };
+  if (!isRecord(input)) return { ok: false, error: "Replacing a page needs {app_id, html, jsx, path, page_id or edits, title?, fallback_text?}." };
   if (typeof input.app_id !== "string" || !/^[\w-]{1,128}$/.test(input.app_id.trim())) {
     return { ok: false, error: "app_id: is required, the id show_html returned." };
   }
-  const page = checkPage(input);
+  const page = checkPage(input, true);
   if (!page.ok) return page;
   const out: UpdateHtmlInput = { appId: input.app_id.trim(), ...page.value };
   const frameless = checkFrameless(input.frameless);

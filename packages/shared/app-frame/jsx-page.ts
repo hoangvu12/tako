@@ -145,7 +145,12 @@ export const JSX_RUNTIME_SOURCE = `(function (env) {
         return function () { if (sized) sized.disconnect(); made.dispose(); chart.current = null; };
       }, [theme]);
       React.useEffect(function () {
-        if (chart.current && props.option) chart.current.setOption(Object.assign({ backgroundColor: "transparent" }, props.option), true);
+        if (!chart.current || !props.option) return;
+        var css = win.getComputedStyle(html), value = function (name) { return css.getPropertyValue(name).trim(); };
+        var colors = [1, 2, 3, 4, 5, 6].map(function (n) { return value("--color-chart-" + n); }).filter(Boolean);
+        var defaults = { backgroundColor: "transparent", textStyle: { fontFamily: value("--font-sans") || "sans-serif" } };
+        if (colors.length) defaults.color = colors;
+        chart.current.setOption(Object.assign(defaults, props.option), true);
       }, [props.option, theme]);
       return React.createElement("div", { ref: box, className: props.className, role: "img", "aria-label": props.label,
         style: Object.assign({ width: "100%", height: props.height || 320 }, props.style) });
@@ -225,7 +230,7 @@ const BASE_STYLE = [
   "body{font-family:var(--font-sans,system-ui,sans-serif);color:var(--color-text-primary,#1d1d1f);",
   "background:var(--color-background-primary,#fff);-webkit-font-smoothing:antialiased}",
   "#tako-root:empty::before{content:\"Loading\\2026\";display:block;padding:24px;font:14px/20px system-ui,sans-serif;opacity:.6}",
-  ".tako-problem{position:fixed;inset:12px;overflow:auto;z-index:2147483646;border-radius:12px;padding:16px 18px;",
+  ".tako-problem{margin:12px;border-radius:12px;padding:16px 18px;",
   "font:14px/1.5 system-ui,sans-serif;background:#fff6f5;color:#5c1712;border:1px solid #f3c2bd;box-shadow:0 8px 24px rgba(0,0,0,.12)}",
   "[data-theme=dark] .tako-problem{background:#2a1513;color:#ffd9d4;border-color:#6b2a24}",
   ".tako-problem strong{display:block;font-size:15px;margin-bottom:6px}.tako-problem p{margin:0 0 8px}",

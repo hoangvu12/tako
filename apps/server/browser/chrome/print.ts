@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
-import { CdpConnection } from "../cdp/connection.ts";
+import { CdpConnection, type CdpSession } from "../cdp/connection.ts";
 import { openGate } from "../egress/gate.ts";
 import { sandboxDisabled } from "./host-setup.ts";
 import { needsNoSandbox } from "./identity.ts";
@@ -19,12 +19,17 @@ export function noBrowser(host: ChromeHost): string {
   return `A PDF is printed with a browser, and the computer this bot runs on has none that Tako can use.${snap} Install Google Chrome there, then export again.`;
 }
 
-async function pdfOf(browser: CdpConnection, url: string): Promise<Buffer> {
+export async function openPage(browser: CdpConnection, url: string, timeoutMs: number): Promise<CdpSession> {
   const { targetId } = await browser.root.send<{ targetId: string }>("Target.createTarget", { url: "about:blank" });
   const { sessionId } = await browser.root.send<{ sessionId: string }>("Target.attachToTarget", { targetId, flatten: true });
   const page = browser.session(sessionId)!;
   await page.send("Page.enable");
-  await Promise.all([page.waitFor("Page.loadEventFired", { timeoutMs: LOADING_MS }), page.send("Page.navigate", { url })]);
+  await Promise.all([page.waitFor("Page.loadEventFired", { timeoutMs }), page.send("Page.navigate", { url })]);
+  return page;
+}
+
+async function pdfOf(browser: CdpConnection, url: string): Promise<Buffer> {
+  const page = await openPage(browser, url, LOADING_MS);
   await page.send("Runtime.evaluate", { expression: "document.fonts.ready.then(() => true)", awaitPromise: true }, { pageWorld: true, timeoutMs: LOADING_MS });
   const { stream } = await page.send<{ stream: string }>("Page.printToPDF", { preferCSSPageSize: true, transferMode: "ReturnAsStream" }, { timeoutMs: PRINTING_MS });
   const parts: Buffer[] = [];
