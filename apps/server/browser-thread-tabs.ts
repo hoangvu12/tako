@@ -117,6 +117,8 @@ export class ThreadTabs {
     if (succeeded(await rpc("agent_browser_tab_new", { label }).catch(() => null))) {
       this.#front.set(session, key);
       this.#last.delete(last);
+      const [startingTab, ...others] = tabs ?? [];
+      if (startingTab?.url === "about:blank" && startingTab.label === null && !others.length) await rpc("agent_browser_tab_close", { tab: startingTab.targetId }).catch(() => null);
     }
   }
 

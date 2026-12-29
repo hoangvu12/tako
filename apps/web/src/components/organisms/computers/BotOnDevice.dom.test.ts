@@ -97,6 +97,8 @@ describe("the Computer tab of a bot that works on one of the person's computers"
     await hears(rented("screen"));
     expect(browser()).toBeNull();
     expect(document.querySelector("[data-panel-screen]")).not.toBeNull();
+    expect(document.body.textContent).toContain("Nova is using Cloudy");
+    expect(document.body.textContent).not.toContain("Nova's screen");
   });
 
   it("opened again, shows the computer at once and asks nothing", async () => {

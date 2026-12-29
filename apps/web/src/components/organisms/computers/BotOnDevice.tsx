@@ -47,12 +47,10 @@ function Followed({ bot, wide, children }: { bot: Bot; wide: boolean; children: 
   if (shown === undefined) return null;
   return (
     <div className="contents" onKeyDownCapture={use} onPointerDownCapture={use} onWheelCapture={use}>
-      {!shown ? children : shown.watch === "tab" ? <OwnTab bot={bot} wide={wide} using={shown} /> : shown.deviceId === null ? <RentedScreen bot={bot} wide={wide} /> : <Screen bot={bot} wide={wide} using={shown} />}
+      {!shown ? children : shown.watch === "tab" ? <OwnTab bot={bot} wide={wide} using={shown} /> : shown.deviceId === null ? <Named bot={bot} wide={wide} using={shown}><OwnComputer bot={bot} wakeOnOpen captioned={false} /></Named> : <Screen bot={bot} wide={wide} using={shown} />}
     </div>
   );
 }
-
-const RentedScreen = ({ bot, wide }: { bot: Bot; wide: boolean }) => <div className={cn("flex min-w-0 flex-1 flex-col", wide && "overflow-y-auto px-3 pb-3")}><OwnComputer bot={bot} wakeOnOpen /></div>;
 
 const Under = ({ children }: { children: ReactNode }) => <div className="flex min-h-9 items-center justify-center"><p className={cn(PICTURE_LINE, "text-center")}>{children}</p></div>;
 
@@ -105,13 +103,19 @@ function Watched({ device, bot }: { device: WireDevice; bot: Bot }) {
   return <DeviceScreenView device={device} bots={[bot]} botAtWork={bot} />;
 }
 
-const Resting = ({ bot, wide, using, children }: { bot: Bot; wide: boolean; using: ComputerInUse; children: ReactNode }) => (
-  <div className={cn("flex min-w-0 flex-1 flex-col gap-1.5", wide && "px-3 pb-3")}>
+const Named = ({ bot, wide, using, children }: { bot: Bot; wide: boolean; using: ComputerInUse; children: ReactNode }) => (
+  <div className={cn("flex min-w-0 flex-1 flex-col gap-1.5", wide && "overflow-y-auto px-3 pb-3")}>
     {!wide && <div className="flex h-8 items-center"><BotLine bot={bot}>{botUsing(bot, using)}</BotLine></div>}
+    {children}
+    {wide && <Under>{botUsing(bot, using)}</Under>}
+  </div>
+);
+
+const Resting = ({ bot, wide, using, children }: { bot: Bot; wide: boolean; using: ComputerInUse; children: ReactNode }) => (
+  <Named bot={bot} wide={wide} using={using}>
     <div data-panel-screen="" className={COMPUTER_FRAME_CLASS} style={{ aspectRatio: String(COMPUTER_SCREEN_ASPECT) }}>
       <BotAvatar bot={bot} size={32} animated={false} />
       <span className="max-w-[80%] text-pretty text-ink-secondary">{children}</span>
     </div>
-    {wide && <Under>{botUsing(bot, using)}</Under>}
-  </div>
+  </Named>
 );
