@@ -6582,6 +6582,7 @@
   "voice.settings.onTheLine": "On the line",
   "voice.settings.changeInSettings": "Change in Settings",
   "call.onCall": "On a call",
+  "call.held": "On hold",
   "call.backTo": "Back to the call with {name}",
   "call.answeredByVoice": "Answered by voice",
   "call.transcript": "What was said",

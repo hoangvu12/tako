@@ -2773,6 +2773,7 @@
   "voice.settings.onTheLine": "Hatta",
   "voice.settings.changeInSettings": "Ayarlarda değiştir",
   "call.onCall": "Aramada",
+  "call.held": "Beklemede",
   "call.backTo": "{name} ile aramaya dön",
   "call.answeredByVoice": "Sesle yanıtlandı",
   "call.transcript": "Konuşulanlar",

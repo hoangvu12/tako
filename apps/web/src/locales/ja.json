@@ -3122,6 +3122,7 @@
   "voice.settings.onTheLine": "使用中の回線",
   "voice.settings.changeInSettings": "設定で変更",
   "call.onCall": "通話中",
+  "call.held": "保留中",
   "call.backTo": "{name} との通話に戻る",
   "call.answeredByVoice": "声で回答",
   "call.transcript": "話した内容",

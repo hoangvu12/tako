@@ -3358,6 +3358,7 @@
   "voice.settings.onTheLine": "연결 중",
   "voice.settings.changeInSettings": "설정에서 변경",
   "call.onCall": "통화 중",
+  "call.held": "대기 중",
   "call.backTo": "{name}와(과)의 통화로 돌아가기",
   "call.answeredByVoice": "음성으로 답함",
   "call.transcript": "나눈 말",

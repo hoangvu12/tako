@@ -141,13 +141,15 @@ export function CallElsewhere({ bot }: { bot: Bot }) {
   );
 }
 
-export function useBotOnCall(botId: string, onServer: LiveCallState | null): boolean {
+export function useBotCallWords(botId: string, onServer: LiveCallState | null): string | null {
   const here = useCall();
-  if (here?.botId === botId && here.phase !== "trouble") return true;
-  return onServer?.botId === botId && onServer.status !== "ended";
+  const isHere = here?.botId === botId && !isOver(here);
+  if (!isHere && (onServer?.botId !== botId || onServer.status === "ended")) return null;
+  const isHeld = isHere ? here.phase === "trouble" || here.phase === "paused" : onServer?.paused;
+  return t(isHeld ? "call.held" : "call.onCall");
 }
 
-type OnCallMarkProps = { size: "tile" } | { size: "icon"; bot: Pick<Bot, "color"> } | { size: "row"; bot: Pick<Bot, "color">; onServer?: LiveCallState | null };
+type OnCallMarkProps = { size: "tile" } | { size: "icon"; bot: Pick<Bot, "color">; words: string } | { size: "row"; bot: Pick<Bot, "color">; words: string; onServer?: LiveCallState | null };
 
 export function OnCallMark(mark: OnCallMarkProps) {
   const here = useCall()?.startedAt;
@@ -155,9 +157,9 @@ export function OnCallMark(mark: OnCallMarkProps) {
   const clock = useCallClock(mark.size !== "row" ? undefined : elsewhere ? elsewhere.startedAt + (elsewhere.heldMs ?? 0) : here, elsewhere?.heldAt);
   if (mark.size === "tile") return <Icon name="waveform" variant="filled" size={9} />;
   const color = botColorOf(mark.bot);
-  if (mark.size === "icon") return <span role="img" aria-label={t("call.onCall")} data-testid="live-call-badge" className="flex" style={{ color }}><Icon name="waveform" variant="filled" size={12} /></span>;
+  if (mark.size === "icon") return <span role="img" aria-label={mark.words} data-testid="live-call-badge" className="flex" style={{ color }}><Icon name="waveform" variant="filled" size={12} /></span>;
   return (
-    <span role="img" aria-label={t("call.onCall")} title={t("call.onCall")} data-testid="live-call-badge" style={{ color, backgroundColor: `color-mix(in srgb, ${color} 18%, transparent)` }}
+    <span role="img" aria-label={mark.words} title={mark.words} data-testid="live-call-badge" style={{ color, backgroundColor: `color-mix(in srgb, ${color} 18%, transparent)` }}
       className="flex h-5 shrink-0 items-center gap-1 rounded-full pl-1.5 pr-[7px] text-small font-medium tabular-nums">
       <Icon name="waveform" variant="filled" size={11} />
       {clock}

@@ -5842,6 +5842,7 @@
   "voice.settings.onTheLine": "In der Leitung",
   "voice.settings.changeInSettings": "In den Einstellungen ändern",
   "call.onCall": "Im Anruf",
+  "call.held": "Wird gehalten",
   "call.backTo": "Zurück zum Anruf mit {name}",
   "call.answeredByVoice": "Per Stimme beantwortet",
   "call.transcript": "Was gesagt wurde",

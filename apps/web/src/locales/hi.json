@@ -2547,6 +2547,7 @@
   "voice.settings.onTheLine": "लाइन पर",
   "voice.settings.changeInSettings": "सेटिंग में बदलें",
   "call.onCall": "कॉल पर",
+  "call.held": "होल्ड पर",
   "call.backTo": "{name} के साथ कॉल पर वापस जाएँ",
   "call.answeredByVoice": "बोलकर जवाब दिया",
   "call.transcript": "क्या कहा गया",

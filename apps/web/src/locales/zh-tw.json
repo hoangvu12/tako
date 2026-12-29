@@ -3324,6 +3324,7 @@
   "voice.settings.onTheLine": "目前線路",
   "voice.settings.changeInSettings": "在設定中變更",
   "call.onCall": "通話中",
+  "call.held": "已暫停",
   "call.backTo": "返回與 {name} 的通話",
   "call.answeredByVoice": "已用語音回答",
   "call.transcript": "通話內容",
