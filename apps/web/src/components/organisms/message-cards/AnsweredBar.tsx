@@ -337,6 +337,6 @@ export function AnsweredBar({ card, botName, allowedWords, threadId }: { card: O
 
 export function DeletedBotBar({ name }: { name: string }) {
   return (
-    <CardSettledRow label={<BotName bot={{ name, color: "blue" }} />} summary={t("chat.bar.deleted")} ariaLabel={t("chat.line.botDeleted", { name })} />
+    <CardSettledRow label={<BotName bot={{ name, color: "blue" }} />} summary={t("chat.bar.deleted")} summaryWraps ariaLabel={t("chat.line.botDeleted", { name })} />
   );
 }

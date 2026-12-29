@@ -95,6 +95,10 @@ const LOOKS: Array<{ id: string; title: string; messages: () => Message[] }> = [
     messages: () => chat("deleted", "Delete the draft helper.", [
       { tool: "set_up_team", answered: "allow", dismissed: true, teamSetupRequest: { version: 1, requestId: "d", botId: NOVA.id, threadId: "t", reason: "", createdAt: 1, requesterRevision: "r", newTeams: [], operations: [],
         deletion: { botId: "old", name: "Draft helper", expectedRevision: "r" }, result: { state: "applied", newTeams: [], bots: [{ id: "old", name: "Draft helper", action: "deleted" }] } } as never },
+      { tool: "set_up_team", answered: "allow", dismissed: true, teamSetupRequest: { version: 1, requestId: "d", botId: NOVA.id, threadId: "t", reason: "", createdAt: 1, requesterRevision: "r", newTeams: [], operations: [],
+        deletion: { botId: "old", name: "Draft helper for the weekend market, the newsletter and all supplier questions", expectedRevision: "r" }, result: { state: "applied", newTeams: [], bots: [{ id: "old", name: "Draft helper for the weekend market, the newsletter and all supplier questions", action: "deleted" }] } } as never },
+      { tool: "set_up_team", answered: "allow", dismissed: true, teamSetupRequest: { version: 1, requestId: "d", botId: NOVA.id, threadId: "t", reason: "", createdAt: 1, requesterRevision: "r", newTeams: [], operations: [],
+        deletion: { botId: "old", name: "draft.helper.for.the.weekend.market.newsletter.and.all.supplier.questions.x", expectedRevision: "r" }, result: { state: "applied", newTeams: [], bots: [{ id: "old", name: "draft.helper.for.the.weekend.market.newsletter.and.all.supplier.questions.x", action: "deleted" }] } } as never },
     ]),
   },
   {
