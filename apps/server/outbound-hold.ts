@@ -242,7 +242,7 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
       const order = { title: PURCHASE_TITLE, subtitle: text, purchase: summary, outboundRequest: { tool: CONFIRM_PURCHASE_TOOL, app: null, purchase: true as const } };
       if (decided.outcome === "go") {
         store.appendMessage(threadId, { role: "bot", kind: "options", card: { ...order, options: [], requestId: randomUUID(), tool: CONFIRM_PURCHASE_TOOL, answered: "allow", autoApplied: true, ...(decided.underRule ? { underRule: decided.underRule } : { notAskedBecause: "second-ai" }) } });
-        purchases.grant(threadId, { mayTryOnce: decided.mayTryOnce });
+        purchases.grant(threadId, decided.mayTryOnce ? { mayTryOnce: true, totalToSee: summary.total } : {});
         return { ok: true };
       }
       const asked = await askOnCard(bot, threadId, CONFIRM_PURCHASE_TOOL, text, active, { ...order, options: PURCHASE_OPTIONS, send: { ...decided.send, ...(appOrder ? { alsoAbout: [appOrder] } : {}) }, ...(decided.held ? { held: decided.held } : {}), ...decided.rule });

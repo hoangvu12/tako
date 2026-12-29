@@ -146,6 +146,8 @@ function sortedWithNobodyWatching(step: BrowserStep): BrowserStep {
   return kind === "browser-move" && button && CHECKOUT_PAGE.test(page) ? { ...step, kind: "browser-commit" } : step;
 }
 
+const LINES_WITH_NUMBERS = String.raw`document.body.innerText.split("\n").filter((line) => /\d/.test(line)).join(" | ")`;
+
 export class BrowserPages {
   readonly #pages = new Map<string, Page>();
   readonly #typed = new Map<string, TypedWords>();
@@ -210,6 +212,10 @@ export class BrowserPages {
       const shown = withoutTypedSecrets(call.name, call.args, (_tool, given) => fieldIn(given, controls)), text = shown.text ?? shown.values;
       if (WRITES.has(call.name) && text !== undefined) typed.typed(knownControl(call, controls)?.name || String(call.args.selector), text);
     }
+  }
+
+  async linesWithNumbers(callBrowserTool: CallBrowserTool): Promise<string> {
+    return resultText(await callBrowserTool("agent_browser_eval", { script: LINES_WITH_NUMBERS, timeoutMs: 3_000 }).catch(() => null));
   }
 
   #page(session: string): Page {

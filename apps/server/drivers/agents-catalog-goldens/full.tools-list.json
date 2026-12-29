@@ -1309,7 +1309,7 @@
               },
               "total": {
                 "type": "string",
-                "description": "Shipping and tax included."
+                "description": "One sum, with shipping and tax."
               },
               "shipping": {
                 "type": "string"

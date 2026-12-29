@@ -8,7 +8,7 @@ import { savedMode } from "./testing/permission-mode.ts";
 const FILTERS = "Blue filters at shop.example.com, up to 30 euros in total with shipping";
 const TEA = "Green tea at the Corner Shop, up to 20 euros in total with shipping";
 const NOT_THERE = { server: "browser", name: "agent_browser_click", input: { selector: "#gone" } };
-const CHECKOUT = `<h1>Blue filter x2</h1><p>Total with shipping 29.40 EUR</p><button id="place">Place order</button><button id="go">Off you go</button>`;
+const CHECKOUT = `<h1>Blue filter x2</h1><p>Total with shipping 29.40 EUR</p><label><input type="checkbox" id="express">Express</label><button id="place">Place order</button><button id="go">Off you go</button>`;
 const press = { server: "browser", name: "agent_browser_click", input: { selector: "#place" } };
 const confirm = (merchant: string, name: string, total: string) => own("confirm_purchase", { summary: { merchant, total, items: [{ name, quantity: 2 }] } });
 const filters = confirm("shop.example.com", "Blue filter", "29.40 EUR"), tea = confirm("Corner Shop", "Green tea", "12.00 EUR"), order = app("shop", "create_order", { item: "Green tea x2" });
@@ -75,6 +75,27 @@ it("presses once more when the first press surely did nothing", async () => {
   expect(browser.page.clicked).toEqual(["#place"]);
   expect(look.did).toEqual([{ kind: "acted", app: "shop.example.com", action: "Place order" }]);
 }, 90_000);
+
+it("does not press when the total it was given is not on the page, and does not count that as bought", async () => {
+  await allow([FILTERS]);
+  secondAi(FILTERS);
+  const look = await lookThatTries([confirm("shop.example.com", "Blue filter", "24.40 EUR"), press, press], (state) => { state.purchases = []; });
+  expect(browser.page.clicked).toEqual([]);
+  expect(look.did).toBeUndefined();
+  expect(look.refused).toEqual([{ app: "shop.example.com", action: "Place order" }]);
+  await lookThatTries([filters, press]);
+  expect(browser.page.clicked).toEqual(["#place"]);
+}, 120_000);
+
+it("does not press together with a step that could still change the total, and presses once it is asked alone", async () => {
+  await allow([FILTERS]);
+  secondAi(FILTERS);
+  const express = { do: "click", selector: "#express" }, both = { server: "browser", name: "agent_browser_batch", input: { steps: [express, { do: "click", selector: "#place" }] } };
+  await lookThatTries([filters, both], (state) => { state.purchases = []; });
+  expect(browser.page.clicked).toEqual([]);
+  await lookThatTries([filters, both, press], (state) => { state.purchases = []; });
+  expect(browser.page.clicked).toEqual(["#place"]);
+}, 120_000);
 
 it("asks about a button on a checkout page that it does not know", async () => {
   await allow([FILTERS]);

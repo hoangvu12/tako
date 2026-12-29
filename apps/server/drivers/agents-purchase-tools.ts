@@ -22,7 +22,7 @@ export const PURCHASE_TOOL_DEFINITIONS = [
           properties: {
             merchant: str,
             items: { type: "array", items: { type: "object", additionalProperties: false, properties: { name: str, quantity: { type: "integer" }, price: str }, required: ["name", "quantity"] } },
-            total: { type: "string", description: "Shipping and tax included." },
+            total: { type: "string", description: "One sum, with shipping and tax." },
             shipping: str,
             payment_method: str,
             address: str,

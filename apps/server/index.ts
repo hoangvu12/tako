@@ -5830,7 +5830,7 @@ const browserCall = createBrowserCall<InternalCapability>({
   withSecrets: (turn, frame) => vaultPlaceholders.swappedOrRefused(turn, frame, TOOL_ARGUMENTS),
   requireActive: requireActiveCapability,
   modeOf: (turn) => decidingTurn(turn).mode,
-  nobodyWatches: ({ threadId }) => proactive.looks.isLookThread(threadId), pressed: ({ threadId }, step, isSure) => proactive.fence.pressed(threadId, step, isSure),
+  nobodyWatches: ({ threadId }) => proactive.looks.isLookThread(threadId), pressed: ({ threadId }, step, isSure) => proactive.fence.pressed(threadId, step, isSure), notPaid: ({ threadId }, step) => { checkIn.purchases.notPaid(); proactive.fence.notPressed(threadId, step); },
   stopped: (turn, sorted, { name, args }, signal) => stepGate(screenTurn(turn), browserStep(sorted, name, args, threadLanguage(turn.threadId)), { signal, script: turn.scriptRun }),
   onVirtualComputer, wakeOrSayWhyNot: (turn, signal) => virtualComputers.wakeOrSayWhyNot(turn, signal),
   computerResource: (turn, bot) => {

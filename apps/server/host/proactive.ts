@@ -83,6 +83,7 @@ export function createProactive(deps: ProactiveDeps) {
     actsUnderRules: (threadId: string): boolean => looks.partOf(threadId) === "main-bot",
     appCallDone: look.appCallDone,
     pressed: look.pressed,
+    notPressed: look.notPressed,
     emailDone: look.emailDone,
     refusedEmail: look.refusedEmail,
     noteAnsweredLookRoute: look.noteAnsweredRoute,

@@ -250,7 +250,7 @@ export function createCheckIn(deps: CheckInDeps) {
 
   const startedPurchases = (): string[] => state.purchases.map(({ at, what, isUnclear }) => `${localTime(at, deps.timeZone())}, ${what}${isUnclear ? " (not clear whether it went through)" : ""}`);
 
-  const purchases: PurchasesBeforehand = {
+  const purchases: PurchasesBeforehand & { notPaid(): void } = {
     started: () => startedPurchases().map((one) => `${one} (now it is ${localTime(now(), deps.timeZone())})`),
     isUsedUp: (rule) => state.purchases.some((one) => one.rule === rule
       && (day(one.at) === day(now()) || (one.isUnclear && now() - one.at <= UNCLEAR_PURCHASE_MS) || deps.toDo.shown().some(({ allowedRules }) => allowedRules?.includes(rule)))),
@@ -258,6 +258,7 @@ export function createCheckIn(deps: CheckInDeps) {
       const at = now();
       save({ purchases: [...state.purchases.filter((one) => at - one.at <= PURCHASES_KEPT_MS), { at, rule, what: orderInWords(step) }] });
     },
+    notPaid: () => save({ purchases: state.purchases.slice(0, -1) }),
   };
 
   const mayAct = (): boolean => state.running?.look.kind !== "review";

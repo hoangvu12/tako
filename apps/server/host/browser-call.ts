@@ -6,6 +6,7 @@ import { BROWSER_UPLOAD_TOOL } from "../browser-runtime.ts";
 import { BrowserUploadRefusal, eachUploadable, uploadableFiles } from "../browser-upload.ts";
 import { BROWSER_GUIDE_TOOL, browserGuide } from "../browser/guide.ts";
 import { ACTION_KINDS } from "../../../packages/shared/action-kinds.ts";
+import { showsTotal } from "../../../packages/shared/amount.ts";
 import { controlAnswer, knownCall, type ToolCall } from "../browser/control-step.ts";
 import { withPasskeyNotice } from "../browser/passkey-notice.ts";
 import type { UploadInDevice } from "../browser/open-browser/device-uploads.ts";
@@ -18,7 +19,7 @@ import { uploadsOnComputer, type RunOnComputer } from "../computers/virtual/page
 import { browserToolsEnabled, DATA_DIR, type AppConfig } from "../config.ts";
 import { controlRefusal, type ControlState } from "../control-client.ts";
 import type { TurnMode } from "../../../packages/shared/permissions.ts";
-import { ONE_PURCHASE_A_CALL, purchaseGate } from "../purchase-gate.ts";
+import { ONE_PURCHASE_A_CALL, PAY_ALONE, purchaseGate, totalNotOnPage } from "../purchase-gate.ts";
 import type { BotRecord, Store } from "../store.ts";
 import { trailError } from "../trail.ts";
 import type { TurnOwner } from "../turn-resources.ts";
@@ -46,6 +47,7 @@ export interface BrowserCallDeps<Turn extends BrowserTurn> extends BrowserHost {
   modeOf(turn: Turn): TurnMode;
   nobodyWatches(turn: Turn): boolean;
   pressed(turn: Turn, step: BrowserStep, isSure: boolean): void;
+  notPaid(turn: Turn, step: BrowserStep): void;
   stopped(turn: Turn, sorted: BrowserStep, call: ToolCall, signal: AbortSignal): Promise<string | null>;
   onVirtualComputer(turn: Turn): boolean;
   wakeOrSayWhyNot(turn: Turn, signal: AbortSignal): Promise<string | null>;
@@ -67,7 +69,7 @@ export interface BrowserCallDeps<Turn extends BrowserTurn> extends BrowserHost {
 
 export function createBrowserCall<Turn extends BrowserTurn>({
   cfg, store, browserToolCall, browserIntegration, currentBrowserSession, uploadPaths, browserSeats, browserChat, browserLoops,
-  withSecrets, requireActive, modeOf, stopped, nobodyWatches, pressed, onVirtualComputer, wakeOrSayWhyNot, computerCallGate, computerResource, botComputerControlSnapshot, claimTurnResource, noteVpsTurnActivity, liveTurn,
+  withSecrets, requireActive, modeOf, stopped, nobodyWatches, pressed, notPaid, onVirtualComputer, wakeOrSayWhyNot, computerCallGate, computerResource, botComputerControlSnapshot, claimTurnResource, noteVpsTurnActivity, liveTurn,
   device, uploadToDevice, computerOfBrowser, whyNoBrowser, messageFileRootsForThread, attachmentNameInThread, lockedThread, factLines,
 }: BrowserCallDeps<Turn>) {
   const refused = (text: string): ToolResult => ({ content: [{ type: "text", text }], isError: true });
@@ -100,6 +102,14 @@ export function createBrowserCall<Turn extends BrowserTurn>({
     if (mode === "read-only") return stopped(turn, sorted, asked, signal);
     if (ACTION_KINDS[sorted.kind].asks === "never") return null;
     if (sorted.purchases > 1) return ONE_PURCHASE_A_CALL;
+    const total = sorted.kind === "buy" ? purchaseGate.totalToSee(turn.threadId) : undefined;
+    if (total !== undefined && Array.isArray(asked.args.steps) && asked.args.steps.length > 1) return PAY_ALONE;
+    if (total !== undefined && !showsTotal(await browserPages.linesWithNumbers(callBrowserTool), total)) {
+      purchaseGate.withdraw(turn.threadId);
+      notPaid(turn, sorted);
+      return totalNotOnPage(total);
+    }
+    requireActive(turn);
     const why = await purchaseGate.askBeyondYes(turn.threadId, sorted, (step) => stopped(turn, step, asked, signal));
     requireActive(turn);
     if (why === null && nobodyWatches(turn)) letThrough(sorted);

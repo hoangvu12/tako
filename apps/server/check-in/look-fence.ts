@@ -141,6 +141,8 @@ export function createLookFence(deps: LookFenceDeps) {
   const pressed = (threadId: string, { page, button }: BrowserStep, isSure: boolean): void =>
     looks.did(threadId, { kind: "acted", app: siteOf(page), action: button ?? "Press", ...(isSure ? {} : { isUnsure: true }) });
 
+  const notPressed = (threadId: string, { page, button }: BrowserStep): void => looks.wasRefused(threadId, { app: siteOf(page), action: button ?? "Press" });
+
   const refusesConnecting = (bot: Pick<Bot, "id" | "name">, threadId: string): boolean => confines(threadId) && refuse(bot, threadId, "connect_apps");
 
   function refusedEmail(bot: Pick<Bot, "id" | "name">, threadId: string, body: Record<string, unknown>): EmailToolResult | null {
@@ -175,5 +177,5 @@ export function createLookFence(deps: LookFenceDeps) {
     if (WEB_STEP.test(title)) looks.didRead(threadId, webRead(input));
   }
 
-  return { confines, answers, refusesRoute, refusesOwnStep, refusesAppCall, claimDraft, appCallDone, pressed, refusesConnecting, refusedEmail, emailDone, noteAnsweredRoute, noteStep };
+  return { confines, answers, refusesRoute, refusesOwnStep, refusesAppCall, claimDraft, appCallDone, pressed, notPressed, refusesConnecting, refusedEmail, emailDone, noteAnsweredRoute, noteStep };
 }

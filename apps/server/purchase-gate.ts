@@ -4,11 +4,16 @@ export const PURCHASE_REFUSAL = "Tako did not click this: it looks like the last
 
 export const COMPUTER_PURCHASE_REFUSAL = "Tako did not do this: the screen or your browser is at the last step of a purchase or payment, which has to be confirmed first. Call confirm_purchase with the order summary on screen (items and quantities, total with shipping, masked payment method, delivery address, expected delivery). It confirms at once when the person already allowed this purchase, else it shows them a card and waits for their tap; once it is confirmed, take this step again. If they cancel, do not buy. If this step has nothing to do with it, open another page in that browser tab first.";
 
+export const totalNotOnPage = (total: string): string => `Tako did not click this: it can't find the total you gave, ${total}, on the page. Do not pay. Leave it prepared, and ask the person in your message, with the total you see now.`;
+
+export const PAY_ALONE = "Tako ran none of these steps: the step that pays has to be a call of its own, so that Tako can compare the total on the page right before it. The purchase is still confirmed. Send the other steps first, look at the total, then send that step alone.";
+
 export const ONE_PURCHASE_A_CALL = "Tako ran none of these steps: more than one of them could finish a purchase, and Tako confirms one purchase at a time. Send the steps before the first of them as one call, then that step as a call of its own.";
 
 interface Pass {
   until: number;
   mayTryOnce: boolean;
+  totalToSee?: string;
 }
 
 interface PurchaseStep {
@@ -23,8 +28,16 @@ export class PurchaseGate {
   readonly #using = new Map<string, Pass>();
 
   /** One purchase was confirmed in this conversation: its first buying step goes ahead, once, whether in an app, on its computer or in its browser. */
-  grant(threadId: string, { mayTryOnce = false } = {}): void {
-    this.#passes.set(threadId, { until: Date.now() + PURCHASE_PASS_MS, mayTryOnce });
+  grant(threadId: string, { mayTryOnce = false, totalToSee }: { mayTryOnce?: boolean; totalToSee?: string } = {}): void {
+    this.#passes.set(threadId, { until: Date.now() + PURCHASE_PASS_MS, mayTryOnce, totalToSee });
+  }
+
+  totalToSee(threadId: string): string | undefined {
+    return this.#passes.get(threadId)?.totalToSee;
+  }
+
+  withdraw(threadId: string): void {
+    this.#passes.delete(threadId);
   }
 
   spend(threadId: string): boolean {
