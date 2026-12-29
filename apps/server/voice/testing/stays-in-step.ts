@@ -250,8 +250,8 @@ export const staysInStep = (service: Through) => describe.skipIf(process.platfor
         await isQuiet();
         remote.person("stop", { delegate: "stop" });
         await expect.poll(async () => (await chat()).filter(({ role }) => role === "user").map(({ text, via }) => [text, via]), { timeout: 5_000 }).toContainEqual(["stop", "call"]);
-        await expect.poll(isBusy, { timeout: 15_000 }).toBe(false);
-        expect(await card()).toMatchObject({ answered: "unavailable" });
+        await expect.poll(isBusy, { timeout: 3_000 }).toBe(false);
+        expect(await card()).toMatchObject({ dismissed: true });
         await remote.asksToSay("I've stopped.");
         await isQuiet();
         expect(remote.askedToSay.join(" ")).not.toMatch(/I'm done|hello from fake acp/);

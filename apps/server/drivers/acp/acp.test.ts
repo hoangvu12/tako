@@ -1577,6 +1577,17 @@ describe("ACP turns (fake CLI)", () => {
     expect(readFileSync(answer, "utf8")).toBe("cancelled");
   });
 
+  it("tells an agent that waits for a permission that the stop cancelled it, so the turn ends at once", async () => {
+    const answer = join(scratch, "permission-stopped.txt");
+    process.env.FAKE_ACP_PERMISSION_ANSWER = answer;
+    await create(GrokAgentDriver, "permission");
+    await instance.adapter.sendTurn({ threadId: "t-permission-stop", text: "go" });
+    await recorder.until((e) => e.type === "request.opened");
+    await instance.adapter.interruptTurn("t-permission-stop");
+    expect(await recorder.until((e) => e.type === "turn.completed", 3_000)).toMatchObject({ stopReason: "cancelled" });
+    expect(readFileSync(answer, "utf8")).toBe("cancelled");
+  });
+
   // Antigravity's shape: options carry their own ids and names, and after "cancelled" it waits for session/cancel.
   it.each([
     { name: "a typed answer", response: { behavior: "answer", message: "The user answered your questions.\n\nQ: Which article?\nA: my own article" }, error: true },
