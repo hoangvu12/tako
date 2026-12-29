@@ -133,6 +133,20 @@ it("a model out of extra-usage credits moves its turns to the backup for a while
   });
 }, 120_000);
 
+it.each(["first", "last"])("a bot with two backups of its own answers on the one that can take over, listed %s, after two models of its AI ran out of credits", async (place) => {
+  await withLimitFixture({ secondClaude: true }, async ({ api, control, refuse }) => {
+    refuse({ status: "rejected", resetsAt: Math.floor(Date.now() / 1000) + 86_400, overageDisabledReason: "out_of_credits", isUsingOverage: false, errorCode: "credits_required" });
+    const { bot } = await control("new-bot", "--name", "Hazel");
+    const sameEngine = { instanceId: "claudeWork", model: "claude-sonnet-5" };
+    await api("PATCH", `/api/bots/${bot.id}`, { fallback: place === "first" ? [codex, sameEngine] : [sameEngine, codex] });
+    await control("send", "--bot", bot.id, "--task", bot.activeTaskId, "--text", "Remind me to commit");
+    expect((await control("wait", "--bot", bot.id, "--task", bot.activeTaskId, "--timeout", "30")).status).toBe("settled");
+    const messages = await messagesOf(api, bot.activeTaskId);
+    expect(messages.findLast((message) => message.role === "bot" && message.kind === "text")).toMatchObject({ text: "done from fake codex" });
+    expect(recoveryLines(messages).at(-1)).toMatch(/, Codex is answering\.$/);
+  });
+}, 120_000);
+
 it("a turn that works on the engine afterwards ends a refusal's hold long before its reset", async () => {
   await withLimitFixture({ codex: false }, async ({ api, control, limit, lift, evidence }) => {
     const resetsAt = Math.floor(Date.now() / 1000) + 11 * 86_400;
