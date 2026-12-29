@@ -124,6 +124,15 @@ it.each([
   expect([card()?.textContent, pill()?.textContent]).toEqual([expect.stringContaining("Using Cloudy"), expect.stringContaining("Using Cloudy")]);
 });
 
+it("names the rented computer the bot went on to from a computer the person allowed", async () => {
+  using = { deviceId: null, name: "Cloudy", watch: "tab" };
+  await draw([step("s1", 10, { ok: true, ms: 100 }), question("chat"), step("s2", 200, {})]);
+  await pass(6_000);
+  expect(card()?.textContent).toContain("Using Cloudy");
+  await draw([step("s1", 10, { ok: true, ms: 100 }), question("chat"), step("s2", 200, { ok: true, ms: 6_000 })]);
+  expect(card()?.textContent).toContain("Using Cloudy");
+});
+
 it("stays when the step it came for fails", async () => {
   await draw([step("s1", 100, {})]);
   await pass(6_000);
@@ -308,7 +317,7 @@ it("keeps standing, with the rented computer's name, while the login form waits,
   const opened = step("s1", 100, { ok: true, ms: 6_000 });
   const form = (state: object): Message => ({ id: "f1", role: "bot", kind: "secret", at: START + 6_200, secret: { target: "customSecret", label: "books.example.test", description: "", placeholder: "", helpUrl: "", requestKey: "k", ...state } });
   await pass(7_000);
-  await draw([opened]);
+  await draw([opened], { turnStartedAt: START + 50 });
   expect(stepLine()).not.toBe("Waiting for you");
   await draw([opened, form({})], { busy: false, activity: "idle", turnStartedAt: undefined });
   await pass(60_000);

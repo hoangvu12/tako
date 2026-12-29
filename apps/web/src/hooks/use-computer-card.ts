@@ -78,18 +78,19 @@ export function useComputerCard(bot: Bot, messages: Message[], openerOf: (surfac
   const longJob = useRef<string>(undefined);
   if (first && workedLong) longJob.current = first.id;
 
-  const lastUsed = useRef<{ startedAt: number; device: DeviceAtWork | null; name: string }>(undefined);
-  if (inUse) lastUsed.current = { startedAt, device: using ?? null, name: inUse.name };
-  const last = lastUsed.current?.startedAt === startedAt ? lastUsed.current : undefined;
+  const lastUsed = useRef<{ threadId: string; startedAt: number; device: DeviceAtWork | null; name: string }>(undefined);
+  if (inUse) lastUsed.current = { threadId: bot.threadId, startedAt, device: using ?? null, name: inUse.name };
+  const last = lastUsed.current?.threadId === bot.threadId && lastUsed.current.startedAt >= startedAt ? lastUsed.current : undefined;
   const usedHere = last?.device;
   const hadLogin = !bot.busy || startedAt !== bot.turnStartedAt;
-  const isOnOwnComputer = (using === null || (using === undefined && hadLogin)) && !askedForDevice && !leftDevice && !usedHere;
+  const isOnRented = inUse?.deviceId === null;
+  const isOnOwnComputer = isOnRented || ((using === null || (using === undefined && hadLogin)) && !askedForDevice && !leftDevice && !usedHere);
 
   const [failedAt, setFailedAt] = useState<string | null>(null);
 
   const change = `${newest?.id}:${newest?.tool?.ok}`;
-  const device: DeviceAtWork | null = using ?? (leftDevice ? null : (hadLogin && usedHere) || (allowed && (stepRuns || hadLogin) ? allowed.card!.computer! : null));
-  const rentedName = last?.device === null && (inUse || hadLogin) ? last.name : undefined;
+  const device: DeviceAtWork | null = using ?? (isOnRented || leftDevice ? null : (hadLogin && usedHere) || (allowed && (stepRuns || hadLogin) ? allowed.card!.computer! : null));
+  const rentedName = last?.device === null ? last.name : undefined;
   const works = goesOn && newest && (device || isOnOwnComputer) && (allowed || longJob.current === first!.id);
   const side = state.rightSide, front = side && sideShown(side, bot.id) ? frontTab(side, bot.id) : undefined;
   const surface = toolSurfaceKind(newest?.tool?.name ?? "") ?? "computer";
