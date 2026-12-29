@@ -1,6 +1,7 @@
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFile, execFileSync, spawnSync } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 
 const APP = [
   "apps", "packages", "scripts", "skills", "deploy", "build", "third_party", "docs", "README.md", "LICENSE",
@@ -8,6 +9,7 @@ const APP = [
   ".github/actions", ".github/workflows/main.yml", ".github/workflows/ready.yml", ".github/workflows/browser.yml", ".github/workflows/browser-clock.yml",
 ];
 const HOURS_BETWEEN_PASSES = 6;
+const MOST_FILES_GITHUB_COMPARES = 300;
 const LONGEST_WAIT_UNTIL_LISTED_MS = 120_000;
 const START_A_PASS = "gh workflow run browser.yml --ref main -R hoangvu12/tako";
 
@@ -18,8 +20,17 @@ const isOpen = ({ status }) => status !== "completed";
 const isOnMain = ({ branch }) => branch === "main";
 const short = (commit) => commit.slice(0, 10);
 
-export function testPartsBeside(passes) {
-  return passes.some(isOpen) ? TEST_PARTS.besideAPass : TEST_PARTS.alone;
+const isInApp = (path) => APP.some((part) => path === part || path.startsWith(`${part}/`));
+
+const isInHistoryOfNewer = ({ status }) => status === "ahead" || status === "identical";
+
+export function whetherComparedAppChanged(compared) {
+  const isWholeDifference = isInHistoryOfNewer(compared) && compared.files.length < MOST_FILES_GITHUB_COMPARES;
+  return !isWholeDifference || compared.files.flat().some(isInApp);
+}
+
+export function testPartsBeside({ passes, isPassDue }) {
+  return isPassDue || passes.some(isOpen) ? TEST_PARTS.besideAPass : TEST_PARTS.alone;
 }
 
 export function whetherPassIsDue({ passes, appChangedSince, now }) {
@@ -34,7 +45,7 @@ export function whetherPassIsDue({ passes, appChangedSince, now }) {
 }
 
 export function whetherClockStartsPass({ mainRuns, ...asked }) {
-  if (mainRuns.some((run) => isOnMain(run) && isOpen(run))) return { isDue: false, why: "a run of main.yml is running or waiting, and asks by itself once its tests are done" };
+  if (mainRuns.some((run) => isOnMain(run) && isOpen(run))) return { isDue: false, why: "a run of main.yml is running or waiting, and asks by itself as it starts" };
   return whetherPassIsDue(asked);
 }
 
@@ -59,45 +70,65 @@ function appChangedSince(commit) {
   return status === 1;
 }
 
+const COMPARED = "{status, files: [.files[]? | [.filename, .previous_filename // empty]]}";
+function compareOnGitHub(older, newer) {
+  const { status, stdout, stderr } = spawnSync("gh", ["api", `repos/{owner}/{repo}/compare/${older}...${newer}?per_page=1`, "--jq", COMPARED], { encoding: "utf8" });
+  if (status === 0) return JSON.parse(stdout);
+  console.error(`GitHub could not compare ${older} with ${newer}, so the app counts as changed: ${stderr}`);
+  return { status: "not compared", files: [] };
+}
+const appChangedOnMainSince = (commit) => whetherComparedAppChanged(compareOnGitHub(commit, "main"));
+
 const FIELDS = "[.workflow_runs[] | {id, commit: .head_sha, branch: .head_branch, status, conclusion, created: .created_at}]";
-const runsOf = (workflow, only = "") =>
-  JSON.parse(execFileSync("gh", ["api", `repos/{owner}/{repo}/actions/workflows/${workflow}/runs?per_page=100${only}`, "--jq", FIELDS], { encoding: "utf8" }));
+async function runsOf(workflow, only = "") {
+  const { stdout } = await promisify(execFile)("gh", ["api", `repos/{owner}/{repo}/actions/workflows/${workflow}/runs?per_page=100${only}`, "--jq", FIELDS], { encoding: "utf8" });
+  return JSON.parse(stdout);
+}
+const greenRunsOnMain = (workflow) => runsOf(workflow, "&branch=main&status=success");
+
+function beforeMainWasChecked(head) {
+  const path = `repos/{owner}/{repo}/commits?path=.github/workflows/main.yml&sha=${head}&per_page=100`;
+  return `${execFileSync("gh", ["api", path, "--jq", ".[-1].sha"], { encoding: "utf8" }).trim()}^1`;
+}
+
+function sinceLastGreen(green, head) {
+  if (green) {
+    const compared = compareOnGitHub(green.commit, head);
+    if (isInHistoryOfNewer(compared)) return { base: green.commit, appChanged: whetherComparedAppChanged(compared) };
+  }
+  const base = green ? `${head}^1` : beforeMainWasChecked(head);
+  return { base, appChanged: whetherComparedAppChanged(compareOnGitHub(base, head)) };
+}
 
 async function startIf({ isDue, why }, passes) {
-  console.log(`${isDue ? "Starting a browser pass" : "No browser pass"}: ${why}.`);
+  console.error(`${isDue ? "Starting a browser pass" : "No browser pass"}: ${why}.`);
   if (!isDue) return;
-  execFileSync("gh", ["workflow", "run", "browser.yml", "--ref", "main", "-f", "at-once=5"], { stdio: "inherit" });
+  execFileSync("gh", ["workflow", "run", "browser.yml", "--ref", "main", "-f", "at-once=5"], { stdio: ["ignore", process.stderr, "inherit"] });
   const known = new Set(passes.map(({ id }) => id));
-  for (const until = Date.now() + LONGEST_WAIT_UNTIL_LISTED_MS; Date.now() < until; await sleep(5_000)) {
-    if (runsOf("browser.yml").some((run) => isOnMain(run) && !known.has(run.id))) return console.log("GitHub lists it.");
+  for (const until = Date.now() + LONGEST_WAIT_UNTIL_LISTED_MS; Date.now() < until; await sleep(2_000)) {
+    if ((await runsOf("browser.yml")).some((run) => isOnMain(run) && !known.has(run.id))) return console.error("GitHub lists it.");
   }
   throw new Error("GitHub took the start of the browser pass but does not list the run.");
 }
 
 const COMMANDS = {
-  "app-changed"(base) {
-    const changed = appChangedSince(base);
-    console.error(changed ? `The app changed since ${base}.` : "Nothing the app is built from has changed.");
-    console.log(`app=${changed ? "true" : ""}`);
+  async "first-job"() {
+    const [[green], passes] = await Promise.all([greenRunsOnMain("main.yml"), runsOf("browser.yml")]);
+    const { base, appChanged } = sinceLastGreen(green, process.env.GITHUB_SHA);
+    const due = whetherPassIsDue({ passes, appChangedSince: appChangedOnMainSince, now: Date.now() });
+    await startIf(due, passes).catch(({ message }) => console.error(`::warning::No browser pass was started: ${message.replaceAll("\n", "%0A")}`));
+    const parts = Array.from({ length: testPartsBeside({ passes, isPassDue: due.isDue }) }, (_, index) => index + 1);
+    const outputs = `base=${base}\napp=${appChanged ? "true" : ""}\nparts=${JSON.stringify(parts)}`;
+    console.error(outputs);
+    console.log(outputs);
   },
-  "test-parts"() {
-    const count = testPartsBeside(runsOf("browser.yml"));
-    console.error(`${count} test parts; ${count === TEST_PARTS.alone ? "no" : "a"} browser pass is running or waiting.`);
-    console.log(`parts=${JSON.stringify(Array.from({ length: count }, (_, index) => index + 1))}`);
+  async "clock"() {
+    const [mainRuns, passes] = await Promise.all([runsOf("main.yml"), runsOf("browser.yml")]);
+    await startIf(whetherClockStartsPass({ mainRuns, passes, appChangedSince: appChangedOnMainSince, now: Date.now() }), passes);
   },
-  "start-if-due"() {
-    const passes = runsOf("browser.yml");
-    return startIf(whetherPassIsDue({ passes, appChangedSince, now: Date.now() }), passes);
-  },
-  "clock"() {
-    const passes = runsOf("browser.yml");
-    return startIf(whetherClockStartsPass({ mainRuns: runsOf("main.yml"), passes, appChangedSince, now: Date.now() }), passes);
-  },
-  "may-release"() {
-    const why = whyNotReleased({
-      commit: git("rev-parse", "HEAD"), mainRuns: runsOf("main.yml", "&branch=main&status=success"), passes: runsOf("browser.yml", "&branch=main&status=success"),
-      isInHistory, appChangedSince,
-    });
+  async "may-release"() {
+    const [mainRuns, passes] = await Promise.all([greenRunsOnMain("main.yml"), greenRunsOnMain("browser.yml")]);
+    const why = whyNotReleased({ commit: git("rev-parse", "HEAD"), mainRuns, passes, isInHistory, appChangedSince });
     if (why) {
       console.error(`::error::${why.replaceAll("\n", "%0A")}`);
       process.exitCode = 1;
@@ -106,10 +137,10 @@ const COMMANDS = {
 };
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const [name, base] = process.argv.slice(2);
-  if (!Object.hasOwn(COMMANDS, name ?? "") || (name === "app-changed") !== Boolean(base)) {
-    console.error("usage: browser-pass.mjs app-changed <commit> | test-parts | start-if-due | clock | may-release");
+  const name = process.argv[2] ?? "";
+  if (!Object.hasOwn(COMMANDS, name)) {
+    console.error("usage: browser-pass.mjs first-job | clock | may-release");
     process.exit(2);
   }
-  await COMMANDS[name](base);
+  await COMMANDS[name]();
 }

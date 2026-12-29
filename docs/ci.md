@@ -23,19 +23,22 @@
   GitHub's free plan runs 20 jobs at once for the whole account; main's run leaves five of them for the checks of branches.
   `main.yml` takes the other 15 when no browser pass is running or waiting as it starts: 14 test parts, and one place for
   `static and rules`, the mail check and the linked devices, one after the other, also when the one before is red. While a pass runs
-  or waits it takes ten: nine test parts and that one place. Its first job, `last green commit`, works out the number; both numbers are
-  `TEST_PARTS` in `scripts/testing/browser-pass.mjs`. A job added to `main.yml` has to wait for another one in the same way.
+  or waits it takes ten: nine test parts and that one place. Its first job, `last green commit`, starts a browser pass when one is due and then works out the number, so
+  the run that starts a pass already takes nine; both numbers are `TEST_PARTS` in `scripts/testing/browser-pass.mjs`. That job holds everything else back, so it checks nothing out: it gets that one script and
+  asks GitHub which files differ. A job added to `main.yml` has to wait for another one in the same way.
 - `browser.yml` is the browser pass: nine jobs that open the real app in a browser ([below](#app-in-a-browser-suites)). Nothing in it decides to skip, so a
   green pass means that all nine jobs were green. A second pass on `main` waits for the first, a third one takes the place of the waiting one, and a merge never stops one. It starts in three ways:
-  - `main.yml` asks in its last small job, once its test parts are done, and starts a pass on `main` when the app changed since the
-    last green pass and no pass was started in the last 6 hours, whatever became of that one. The jobs then run five at a time.
-  - `browser-clock.yml` asks the same every hour, for a quiet `main`. It starts nothing while a run of `main.yml` is running or waiting, because that run asks by itself.
+  - `main.yml` asks in its first job, before its test parts start, and starts a pass on `main` when the app changed since the
+    last green pass and no pass was started in the last 6 hours, whatever became of that one. The jobs then run five at a time. The half hour in which main's runs
+    have nine test parts so begins with the run that starts the pass, not after it. When the start fails, the tests run all the same, the job shows a warning, and the next run or the clock asks again.
+  - `browser-clock.yml` asks the same every hour, for a quiet `main`. It starts nothing while a run of `main.yml` is running or waiting, because a running one asked as it started and a waiting one will.
   - By hand, all nine at once: `gh workflow run browser.yml --ref main -R hoangvu12/tako`. Nine beside main's ten leave one place for branches for about 18 minutes, and beside a run of 14 parts none; `-f at-once=5` leaves five beside main's ten. After a red pass and its repair, start one this way; none starts by itself for 6 hours.
 
   A red browser test is seen up to about seven and a half hours and some 40 merges later: 6 hours between passes, up to an hour until the clock asks on a quiet `main`,
   and the pass's own half hour. When GitHub's clock is late, it takes longer. Rules whose enforcer is a browser test are held on `main` by the pass. `ready.yml` runs no browser test, so whoever
   changes what such a test guards runs that test on the branch, [as described below](#app-in-a-browser-suites).
 - What counts as the app, with what its tests read, is one list, `APP` in `scripts/testing/browser-pass.mjs`. `main.yml`, the start of a pass and the release check read it.
+  The release check compares with git; the other two ask GitHub, whose list ends at 300 files: from there on, or when GitHub can't compare the two commits, the app counts as changed.
 - The languages step of `ready.yml` (`pnpm i18n:check --since <base>`) also fails on a translation whose English line
   changed in a later commit since the base, on a branch and on `main` ([localization.md](localization.md)).
 - `check.yml` runs one command on one branch or commit, started by hand.
