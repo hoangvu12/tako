@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useThreadSkills, type SkillsOwner } from "@/state/server-data/bot-skills";
+import { useThreadSkills, useThreadSkillsAhead, type SkillsOwner } from "@/state/server-data/bot-skills";
 import type { SlashSkill } from "./composer-commands";
 
 const YAML_BLOCK_MARKER = /^[>|][+-]?\d?[+-]?$/;
@@ -21,8 +21,9 @@ export function enabledSlashSkills(body: SkillsResponse | null | undefined): Sla
 
 const NONE: SlashSkill[] = [];
 
-export function useSlashSkills(bot: SkillsOwner | undefined, threadId: string, active: boolean): { skills: SlashSkill[]; isWaiting: boolean; failed: boolean; askAgain(): Promise<void> } {
-  const { value, failed, askAgain } = useThreadSkills(bot, threadId, active);
+export function useSlashSkills(bot: SkillsOwner | undefined, threadId: string, { isWanted, isTyping }: { isWanted: boolean; isTyping: boolean }): { skills: SlashSkill[]; failed: boolean; askAgain(): Promise<void> } {
+  useThreadSkillsAhead(bot, threadId, isTyping);
+  const { value, failed, askAgain } = useThreadSkills(bot, threadId, isWanted);
   const skills = useMemo(() => enabledSlashSkills(value), [value]);
-  return { skills: active ? skills : NONE, isWaiting: active && Boolean(bot) && !value && !failed, failed, askAgain };
+  return { skills: isWanted ? skills : NONE, failed, askAgain };
 }

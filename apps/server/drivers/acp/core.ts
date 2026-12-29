@@ -1195,6 +1195,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
           receiveModelVariants,
           cancelPrompt() {
             session.acp.send({ jsonrpc: "2.0", method: "session/cancel", params: { sessionId: session.sessionId } });
+            for (const finish of asks.values()) finish("cancel", "system");
             // with no prompt open, Antigravity 1.5.13 still stops the timer or task the turn waits on
             if (current.backgroundWait) return void settle(threadId, session, true, "cancelled");
             if (current.interruptTimer) clearTimeout(current.interruptTimer);

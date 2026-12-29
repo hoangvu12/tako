@@ -114,7 +114,7 @@ jobs:
           TAKO_TEST_SERVER_ENTRY: ${{ runner.temp }}/prefix/lib/node_modules/tako/dist-server/index.js
           TAKO_VITEST_WORKERS: "4"
         run: |
-          vp test run --last-failed --reporter=default
+          node scripts/testing/repeat-red.mjs
           echo "### SHAKY: what was red in this part is green the second time" >> "$GITHUB_STEP_SUMMARY"
       - if: ${{ !cancelled() }}
         working-directory: src
@@ -204,5 +204,5 @@ jobs:
           TAKO_DEAD_CLICKS_ONLY: ${{ matrix.press }}
           TAKO_GALLERY_PART: ${{ matrix.cards }}
         run: |
-          vp test run --last-failed --reporter=default
+          node scripts/testing/repeat-red.mjs
           echo "### SHAKY: what was red in this part is green the second time" >> "$GITHUB_STEP_SUMMARY"

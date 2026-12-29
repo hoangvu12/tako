@@ -20,6 +20,7 @@ export function spokenIn(language: string | undefined) {
     goodbye: (): Spoken => ({ full: LIVE_COPY.goodbye, gist: line("server.call.goodbye") }),
     granted: (): Spoken => ({ full: LIVE_COPY.granted, gist: line("server.call.granted") }),
     denied: (): Spoken => ({ full: LIVE_COPY.denied, gist: line("server.call.denied") }),
+    stopped: (): Spoken => ({ full: LIVE_COPY.stopped, gist: line("server.call.stopped") }),
     noAnswer: (): Spoken => ({ full: LIVE_COPY.noAnswer, gist: line("server.call.noAnswer") }),
     saveFailed: (detail: string): Spoken => ({ full: LIVE_COPY.saveFailed(detail), gist: line("server.call.saveFailed") }),
     sendFailed: (detail: string): Spoken => ({ full: `The request could not be sent${detail ? `: ${detail}` : "."}`, gist: line("server.call.sendFailed") }),

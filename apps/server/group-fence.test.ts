@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
 
-import { GROUP_ALLOWED_PARTS, GROUP_ALLOWED_TOOLS, groupRouteRefused } from "./group-fence.ts";
+import { GROUP_ALLOWED_PARTS, GROUP_ALLOWED_TOOLS, groupRouteRefused, groupSearchesTheWeb } from "./group-fence.ts";
 
 const ROOT = fileURLToPath(new URL(".", import.meta.url));
 const sources = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -33,4 +33,10 @@ describe("what a chat-app group's turn may reach", () => {
     expect([...GROUP_ALLOWED_TOOLS]).toEqual(["hooks"]);
     expect([...GROUP_ALLOWED_PARTS].sort()).toEqual(["channel", "coordination", "memory", "memory-changes", "webhook"]);
   });
+});
+
+it("takes only Claude's own search for a web search, not an added tool with its name", () => {
+  expect(groupSearchesTheWeb({ provider: "claudeAgent", tool: "WebSearch" })).toBe(true);
+  expect(groupSearchesTheWeb({ provider: "codex", tool: "WebSearch" })).toBe(false);
+  expect(groupSearchesTheWeb({ provider: "claudeAgent", tool: "mcp__notes__WebSearch" })).toBe(false);
 });

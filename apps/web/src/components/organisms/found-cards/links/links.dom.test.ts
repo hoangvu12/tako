@@ -7,6 +7,7 @@ import { forgetAnswers } from "@/state/server-data/kept-answers";
 import type { LinksCard } from "../../../../../../../packages/shared/cards/links";
 import { ChatCardView } from "@/components/organisms/found-cards";
 import { Card } from ".";
+import { LinkList } from "./LinkList";
 import { size } from "./size";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -49,6 +50,19 @@ it.each([[1, 0], [3, 2], [7, 3]])("opens the page of the link a person clicks, a
   await show(read(count));
   act(() => link(`Page ${index}`).click());
   expect(opened).toEqual([address(index)]);
+});
+
+it("shows every link when the searched words stand in a folded one, and leaves the keyboard where it was", async () => {
+  const links = read(7).links.map(({ id, url }) => ({ id, url, written: { title: `Shop ${id}` } }));
+  const search = (searchedWords?: string) => act(async () => root.render(createElement(LinkList, { links, sentAt: 1, searchedWords })));
+  await search("shop 2");
+  await vi.waitFor(() => expect(document.body.textContent).toContain("Shop 3"));
+  expect(document.body.textContent).not.toContain("Shop 5");
+  await search("SHOP 5");
+  expect(document.body.textContent).toContain("Shop 5");
+  expect(document.activeElement).toBe(document.body);
+  await search();
+  expect(document.body.textContent).toContain("Shop 5");
 });
 
 it("shows the first four of seven, and the rest in place once asked", async () => {

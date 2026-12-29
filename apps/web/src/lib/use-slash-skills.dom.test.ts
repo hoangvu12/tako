@@ -15,7 +15,7 @@ let asked: string[], names: string[], root: Root, screen: HTMLElement;
 
 function Menu({ typed, model = "claude" }: { typed: boolean; model?: string }) {
   const owner = { ...bot, modelSelection: { ...bot.modelSelection, instanceId: model } };
-  return useSlashSkills(owner, "chat", typed).skills.map(({ name }) => name).join(", ");
+  return useSlashSkills(owner, "chat", { isWanted: typed, isTyping: false }).skills.map(({ name }) => name).join(", ");
 }
 const type = (typed: boolean, model?: string) => flushSync(() => root.render(createElement(Menu, { typed, model })));
 

@@ -69,7 +69,7 @@ function Pictures({ things, first, onClose }: { things: SentThing[]; first: stri
   return <AttachmentPreviewDialog image={images[at]!} images={images} initialIndex={at} onClose={onClose} />;
 }
 
-export function LibraryTab({ bot }: { bot: Bot }) {
+function Things({ bot }: { bot: Bot }) {
   const [look, setLook] = useLook(bot.id);
   const { shown, isAnswered, failed, askAgain, pin, pinFailed } = useLibrary(bot.id, look);
   const [openedPicture, showPicture] = useState<string | null>(null);
@@ -101,3 +101,5 @@ export function LibraryTab({ bot }: { bot: Bot }) {
     </div>
   );
 }
+
+export const LibraryTab = ({ bot }: { bot: Bot }) => <div data-panel-tabpanel="library"><Things bot={bot} /></div>;

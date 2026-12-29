@@ -118,7 +118,8 @@ export async function runRoomHandoffAgent(argv: string[], planPath: string, prom
     // `${planPath}.gates.json` [{ promptIncludes, gateFile }] holds a delegated reply until its gate exists.
     const gatesPath = `${planPath}.gates.json`;
     const taskText = String((prompt as any)?.message?.content ?? "");
-    for (const rule of existsSync(gatesPath) ? await readRewritten(gatesPath) as Array<{ promptIncludes: string; gateFile: string }> : []) {
+    for (const rule of existsSync(gatesPath) ? await readRewritten(gatesPath) as Array<{ promptIncludes: string; gateFile: string; approve?: Parameters<AskPermission>[0]; replies: Record<string, string> }> : []) {
+      if (rule.approve && askPermission && taskText.includes(rule.promptIncludes)) return rule.replies[(await askPermission(rule.approve)).behavior]!;
       if (!taskText.includes(rule.promptIncludes) || existsSync(rule.gateFile)) continue;
       await new Promise<void>(resolve => {
         const timer = setInterval(() => {

@@ -4,6 +4,7 @@ import { useStore } from "@/state/store";
 import { useStoreRef } from "@/state/store-ref";
 import type { ChatCard } from "../../../../../../packages/shared/cards";
 import { ChatCardView } from ".";
+import { holdsInFold } from "./links/LinkList";
 import { useSendAsPerson } from "./use-send-as-person";
 import type { CardItem } from "./view";
 
@@ -17,6 +18,8 @@ export function CardsMessage({ botId, threadId, messageId, card }: { botId: stri
     if (url) void openExternalLink(url);
     return url !== undefined;
   }, [store, botId, threadId, messageId]);
-  const botColor = useStore().state.bots.find(({ id }) => id === botId)?.color;
-  return <ChatCardView card={card} openItem={openItem} sendAsPerson={useSendAsPerson(botId, threadId)} botColor={botColor} />;
+  const { bots, focusMessage } = useStore().state;
+  const botColor = bots.find(({ id }) => id === botId)?.color;
+  return <ChatCardView card={card} openItem={openItem} sendAsPerson={useSendAsPerson(botId, threadId)} botColor={botColor}
+    showsAll={card.kind === "links" && focusMessage?.messageId === messageId && holdsInFold(card.links, focusMessage.matchText)} />;
 }

@@ -76,7 +76,10 @@ function wordsAndFileNames(text: string): string {
   return [display, ...[...images, ...files].map(({ name }) => name)].filter(Boolean).join("\n");
 }
 
-const NOT_IN_TRIGRAM_INDEX = "kind = 'design'";
+export const CARD_ROW = "kind IN ('design', 'ui', 'widget', 'app', 'options')";
+const SAID_ON_CARD = `CASE kind WHEN 'app' THEN CASE WHEN json_extract(json, '$.forwarded') IS NULL THEN json_extract(json, '$.app.title') ELSE text END
+  WHEN 'options' THEN CASE json_extract(json, '$.card.requestType') WHEN 'question' THEN COALESCE(text, json_extract(json, '$.card.subtitle')) END
+  ELSE text END`;
 
 export function searchMessagesInDatabase(database: DatabaseSync, query: string, limit = 40, threadId?: string): SearchHit[] {
   const needle = query.trim().toLowerCase();
@@ -84,28 +87,29 @@ export function searchMessagesInDatabase(database: DatabaseSync, query: string, 
   database.function("tako_lower", { deterministic: true }, (value) => (typeof value === "string" ? value.toLowerCase() : null));
   const trigrams = threadId ? null : trigramMatchQuery(needle);
   const scope = threadId ? "thread_id = ? AND " : "";
-  const candidates = trigrams ? `(rowid IN (SELECT rowid FROM messages_search WHERE messages_search MATCH ?) OR ${NOT_IN_TRIGRAM_INDEX}) AND ` : "";
+  const candidates = trigrams ? `(rowid IN (SELECT rowid FROM messages_search WHERE messages_search MATCH ?) OR ${CARD_ROW}) AND ` : "";
   const statement = database.prepare(
-    "SELECT thread_id, id, at, role, kind, text, json_extract(json, '$.tool.name') AS tool_name, json_extract(json, '$.from.name') AS from_name FROM messages m " +
-      `WHERE ${scope}${candidates}${afterLatestReset("m")} AND ((kind IN ('text', 'design') AND text IS NOT NULL AND ${holdsNeedle("text")}) ` +
+    `SELECT thread_id, id, at, role, kind, json_extract(json, '$.tool.name') AS tool_name, ${SAID_ON_CARD} AS said, json_extract(json, '$.from.name') AS from_name FROM messages m ` +
+      `WHERE ${scope}${candidates}${afterLatestReset("m")} AND ((kind = 'text' AND text IS NOT NULL AND ${holdsNeedle("text")}) ` +
+      `   OR (${CARD_ROW} AND ${holdsNeedle("said")}) ` +
       `   OR (kind = 'activity' AND tool_name IS NOT NULL AND tool_name NOT LIKE 'recovery:%' AND ${holdsNeedle("tool_name")})) ` +
       "AND json_extract(json, '$.forModel') IS NULL AND json_extract(json, '$.via') IS NOT 'call' " +
       "ORDER BY at DESC LIMIT ?",
   );
   const pattern = `%${needle.replace(/([\\%_])/g, "\\$1")}%`;
-  const parameters = [...(threadId ? [threadId] : []), ...(trigrams ? [trigrams] : []), pattern, needle, pattern, needle, limit];
+  const parameters = [...(threadId ? [threadId] : []), ...(trigrams ? [trigrams] : []), pattern, needle, pattern, needle, pattern, needle, limit];
   const rows = statement.all(...parameters) as Array<{
     thread_id: string;
     id: string;
     at: number;
     role: string;
     kind: string;
-    text: string | null;
     tool_name: string | null;
+    said: string | null;
     from_name: string | null;
   }>;
   return rows.map((row) => {
-    const text = row.text ?? "";
+    const text = row.said ?? "";
     const raw = row.kind === "activity" ? (row.tool_name ?? "") : row.role === "user" ? wordsAndFileNames(text) : text;
     const plain = row.kind === "activity" ? raw : plainPreviewText(raw);
     const haystack = plain.toLowerCase().includes(needle) ? plain : raw;

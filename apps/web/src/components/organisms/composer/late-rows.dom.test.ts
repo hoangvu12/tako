@@ -14,13 +14,13 @@ const RETRY = row("retry", { isRetry: true });
 function listOnThePage() {
   const root = createRoot(document.createElement("div"));
   let shown: string[] = [];
-  function List({ typed, bots, files }: { typed: string | null; bots: SuggestionRow[]; files: SuggestionRow[] }) {
-    shown = useLateRowsOnTop(typed, bots, files).map((one) => one.isLate ? `late ${one.id}` : one.id);
+  function List({ typed, rows }: { typed: string | null; rows: SuggestionRow[] }) {
+    shown = useLateRowsOnTop(typed, rows).map((one) => one.isLate ? `late ${one.id}` : one.id);
     return null;
   }
   return {
     show: async (typed: string | null, bots: string[], files: SuggestionRow[]) => {
-      await act(async () => root.render(createElement(List, { typed, bots: bots.map((id) => row(id)), files })));
+      await act(async () => root.render(createElement(List, { typed, rows: [...bots.map((id) => row(id)), ...files] })));
       return shown;
     },
     leave: () => act(async () => root.unmount()),
@@ -56,5 +56,12 @@ it("offers to try again on top when the files fail late, and no longer once they
   expect(await list.show("@", ["Quill"], [RETRY])).toEqual(["late retry", "Quill"]);
   expect(await list.show("@q", ["Quill"], [RETRY])).toEqual(["Quill", "retry"]);
   expect(await list.show("@q", ["Quill"], [row("quinces")])).toEqual(["late quinces", "Quill"]);
+  await list.leave();
+});
+
+it("puts what came late next to the rows that are there, and the row that opens more of it above", async () => {
+  const list = listOnThePage();
+  await list.show("/", ["goal"], []);
+  expect(await list.show("/", ["goal"], [row("seeds"), row("soil"), row("more", { opensMore: true })])).toEqual(["late more", "late seeds", "late soil", "goal"]);
   await list.leave();
 });

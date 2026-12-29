@@ -236,8 +236,8 @@ describe("ApprovalCard learned skills", () => {
   it("says what a bot changed in the app's skills in one line, with Undo", () => {
     const line = (change: Omit<SkillsChange, "undo">, undone?: true) => renderToStaticMarkup(createElement(ApprovalCard, { threadId: "thread-1", message: { id: "skills", role: "bot", kind: "options", at: 1,
       card: { title: "", subtitle: "", options: [], answered: "allow", autoApplied: true, requestId: "skills", tool: "manage_bot_skills", undone, skillsChange: { ...change, undo: [] } } } }));
-    expect(line({ did: "add", skills: ["pdf", "travel"], bots: ["Nova"] })).toContain(">Added skills pdf and travel for Nova<");
-    expect(line({ did: "enable", skills: ["travel"], bots: ["Nova", "Quill"] })).toContain(">Switched on skill travel for Nova and Quill<");
+    expect(line({ did: "add", skills: ["pdf", "travel"], bots: ["Nova"] }).replace(/<[^>]*>/g, "")).toContain("Added skills pdf and travel for Nova");
+    expect(line({ did: "enable", skills: ["travel"], bots: ["Nova", "Quill"] }).replace(/<[^>]*>/g, "")).toContain("Switched on skill travel for Nova and Quill");
     expect(line({ did: "disable", skills: ["a", "b", "c", "d"] })).toContain(">Switched off 4 skills<");
     const removed = { did: "remove" as const, skills: ["changelog"] };
     expect(line(removed)).toContain(">Undo<");
@@ -479,7 +479,7 @@ describe("ApprovalCard for a change that applied on its own", () => {
         createdAt: 1, reason: "asked", selection: { instanceId: "codex", model: "gpt-fixture" }, before: { instanceId: "claude", model: "sonnet" },
       },
     }));
-    expect(model).toContain("for Scout");
+    expect(model.replace(/<[^>]*>/g, "")).toContain("for Scout");
     const skill = render(applied({
       tool: "stage_skill",
       skillRequest: {

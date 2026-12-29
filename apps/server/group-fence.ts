@@ -1,7 +1,9 @@
 // Security invariant: a chat-app group's turn acts on the words of anyone in that group, so everything is allow-only, for
 // the turn and for whatever comes after it in that conversation:
 // - the engine runs confined (no shell, no reads outside the thread's own empty folder) and at Ask, whatever the bot's
-//   level, with no saved allowance; an engine that cannot be confined doesn't take the call;
+//   level, with no saved allowance; only Claude's own web search runs without asking, and opening a page is no search
+//   (a Read-only bot is not asked for either: it may look, and is refused the rest);
+//   an engine that cannot be confined doesn't take the call;
 // - of a turn's tools only the engine's hooks are mounted: no computer, browser, phone, connected apps, MCP servers, data
 //   or Tako's own tools, so it can start, schedule, change or remember nothing;
 // - of Tako's own routes it may reach only the engine's hooks and the paging of its own long results;
@@ -19,6 +21,8 @@ const GROUP_ALLOWED_ROUTES: ReadonlySet<string> = new Set([
 
 export const GROUP_REFUSAL = "Everybody in this group can write here, so it can only answer from what this bot already knows and the web.";
 export const GROUP_ENGINE_REFUSAL = "I can't answer in a group with the AI I run on now: it can't be kept away from my owner's things. My owner can pick Claude or Codex for me in Tako.";
+
+export const groupSearchesTheWeb = ({ provider, tool }: { provider: string; tool: string }): boolean => provider === "claudeAgent" && tool === "WebSearch";
 
 export function groupRouteRefused(method: string, path: string): boolean {
   return !GROUP_ALLOWED_ROUTES.has(`${method.toUpperCase()} ${path}`);

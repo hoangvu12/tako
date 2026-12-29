@@ -29,7 +29,7 @@ function boot(engaged = true) {
   };
   const frame: Record<string, unknown> = {
     parent,
-    addEventListener(type: string, listener: Listener) { if (type === "message") listeners.add(listener); },
+    addEventListener(type: string, listener: Listener, capture?: boolean) { if (type === "message") listeners.add(listener); else page.document.addEventListener(type, listener as never, capture); },
     dispatchEvent(event: Event) { seen.events.push(event.type); },
     postMessage(data: unknown) {
       const copy = structuredClone(data);
@@ -86,6 +86,40 @@ describe("the bot-page helper", () => {
     await page.tako().setContext("Looking at March");
     await expect.poll(() => page.seen.contexts.length).toBe(1);
     expect(page.seen.contexts[0]).toEqual({ content: [{ type: "text", text: "Looking at March" }] });
+  });
+
+  const clickedIn = (html: string, handler?: (event: Event) => void) => {
+    const page = boot();
+    page.root.querySelector("body")!.innerHTML = html;
+    const link = page.root.querySelector("a")!;
+    if (handler) link.addEventListener("click", handler as never);
+    const click = new page.root.ownerDocument.defaultView!.MouseEvent("click", { bubbles: true, cancelable: true, composed: true });
+    (link.firstElementChild ?? link).dispatchEvent(click);
+    return { links: page.seen.links, replacesThePage: !click.defaultPrevented && link.getAttribute("target") !== "_blank" };
+  };
+
+  it.each([
+    [`<a href="https://example.com/docs"><b>Docs</b></a>`, "https://example.com/docs", undefined],
+    [`<a target="_self" href="//example.com/self">Self</a>`, "https://example.com/self", undefined],
+    [`<a href="https://example.com/quiet">Quiet</a>`, "https://example.com/quiet", (event: Event) => event.stopPropagation()],
+  ])("opens a clicked web link through the bridge and keeps the page: %s", async (html, address, handler) => {
+    const { links, replacesThePage } = clickedIn(html, handler);
+    expect(replacesThePage).toBe(false);
+    await expect.poll(() => links).toEqual([address]);
+  });
+
+  it.each(["./details.html", ""])("keeps the page when a link names no web address: \"%s\"", async (href) => {
+    const { links, replacesThePage } = clickedIn(`<a href="${href}">Details</a>`);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect({ links, replacesThePage }).toEqual({ links: [], replacesThePage: false });
+  });
+
+  it("leaves the page's own places and clicks to the page", async () => {
+    const place = clickedIn(`<a href="#prices">Prices</a>`);
+    const own = clickedIn(`<a href="https://example.com/own">Own</a>`, (event) => event.preventDefault());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect([place.replacesThePage, own.replacesThePage]).toEqual([true, false]);
+    expect([place.links, own.links]).toEqual([[], []]);
   });
 
   it("rejects when the host refuses, as it does without a click in the page", async () => {

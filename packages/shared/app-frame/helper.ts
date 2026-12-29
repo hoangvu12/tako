@@ -32,7 +32,7 @@ export const APP_THEME_STYLE = [
   "body{margin:0;color:var(--color-text-primary);font:14px/1.5 var(--font-sans);accent-color:var(--color-text-info)}",
   "body>:first-child,body>:first-child>:first-child{margin-top:0}body>:last-child,body>:last-child>:last-child{margin-bottom:0}",
   ":focus-visible{outline-offset:-2px}",
-  "::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{border:2px solid transparent;border-radius:9999px;background-clip:padding-box;background-color:var(--color-border-primary)}::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}",
+  "::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{border:3px solid transparent;border-radius:9999px;background-clip:padding-box;background-color:var(--color-border-primary)}::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}",
   "code,kbd,pre,samp{font-family:var(--font-mono)}",
   "button,input,select,textarea{font:inherit;color:inherit}",
   `${CONTROLS}{border:1px solid var(--color-border-primary);border-radius:var(--border-radius-sm);background:transparent}`,
@@ -48,7 +48,7 @@ export const APP_HELPER_SOURCE = `(function () {
   var root = document.documentElement;
   var seq = 0;
   var pending = {};
-  var post = function (message) { parent.postMessage(message, "*"); };
+  var post = function (message) { parent.postMessage(message, { targetOrigin: "*", includeUserActivation: true }); };
   var request = function (method, params) {
     return new Promise(function (resolve, reject) {
       var id = "tako:" + (++seq);
@@ -218,5 +218,17 @@ export const APP_HELPER_SOURCE = `(function () {
       return request("ui/update-model-context", { content: [{ type: "text", text: String(text) }] });
     }).then(function () {});
   };
+  window.addEventListener("click", function (event) {
+    var link = event.composedPath().find(function (node) { return /^(a|area)$/i.test(node.localName || ""); });
+    var address = link && (link.getAttribute("href") ?? link.getAttribute("xlink:href"))?.trim();
+    if (address == null || address[0] === "#" || /^(?!https?:)[a-z][a-z0-9+.-]*:/i.test(address)) return;
+    var target = link.getAttribute("target");
+    link.setAttribute("target", "_blank");
+    setTimeout(function () {
+      if (target === null) link.removeAttribute("target"); else link.setAttribute("target", target);
+      if (event.defaultPrevented || !/^(https?:)?\\/\\//i.test(address)) return;
+      api.open(new URL(address, "https://page.invalid").href).catch(function () {});
+    }, 0);
+  }, true);
   Object.defineProperty(window, "tako", { value: api, enumerable: true });
 })();`;

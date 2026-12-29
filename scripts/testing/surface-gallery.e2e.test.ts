@@ -18,7 +18,7 @@ const SETTINGS_PANE = new Map([...ADVANCED_PAGES.flatMap(({ sections }) => secti
   ...SETTINGS_PANES.filter(({ id }) => id !== "advanced" && id !== "bots").flatMap(({ id, sections }) => sections.map((section) => [section, id] as const)), ["advanced", "advanced"] as const]);
 const PANEL: Record<string, string> = {
   overview: "[data-panel-tabpanel=details]", model: "[data-panel-tabpanel=details]", history: "[data-panel-tabpanel=details]", usage: "[data-panel-tabpanel=details]",
-  library: "[data-panel-tabpanel=advanced]", access: "[data-panel-tabpanel=advanced]", voice: "[data-panel-tabpanel=advanced]",
+  library: "[data-panel-tabpanel=library]", access: "[data-panel-tabpanel=advanced]", voice: "[data-panel-tabpanel=advanced]",
   identity: "#settings-panel-bots", soul: "#settings-panel-bots", skills: "#settings-panel-bots", memory: "#settings-panel-bots",
   permissions: "#settings-panel-bots", routines: "[data-panel-page-view=routines]",
 };

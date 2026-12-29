@@ -10,7 +10,7 @@ import { HandOvers } from "./hand-overs.ts";
 import { Heard } from "./heard.ts";
 import { JobsOnTheWay } from "./jobs-on-the-way.ts";
 import type { SoundPage } from "./sound-socket.ts";
-import { spokenIn } from "./spoken.ts";
+import { spokenIn, type Spoken } from "./spoken.ts";
 import type { VoiceTurn } from "./voice-turn.ts";
 import { isSmallTalk } from "./small-talk.ts";
 import type { Wishes } from "./wishes.ts";
@@ -19,8 +19,10 @@ export type Timer = ReturnType<typeof setTimeout>;
 
 export interface OpenCard {
   requestId: string;
-  asks: string;
+  asks: Spoken;
+  options: readonly string[];
   submitted: boolean;
+  isToBeAskedAgain: boolean;
 }
 
 export interface Call {
@@ -71,6 +73,7 @@ export interface Call {
   pendingCall: Set<string>;
   followedRequests: Set<string>;
   claimNextTerminal: boolean;
+  stoppedTurn: string | undefined;
   queuedIds: Set<string>;
   typedTexts: Map<string, string>;
   saidSinceTask: string[];
@@ -147,6 +150,7 @@ export function newCall(input: NewCall, service: CallService, deps: CallDeps, no
     pendingCall: new Set(),
     followedRequests: new Set(),
     claimNextTerminal: false,
+    stoppedTurn: undefined,
     queuedIds: new Set(),
     typedTexts: new Map(),
     saidSinceTask: [],
@@ -187,4 +191,8 @@ export function recordOf(call: Call, endReason: LiveEndReason, endedAt: number):
 export function typedByCaller(call: Call, message: Message): boolean {
   if (message.peerAsk || message.aside || message.relayed || !message.sendId) return false;
   return message.sender?.id === call.personKey;
+}
+
+export function cardIsOpen(call: Call, requestId: string): boolean {
+  return call.openCards.has(requestId) && ![call.approval, call.question].some((card) => card?.requestId === requestId && card.submitted);
 }

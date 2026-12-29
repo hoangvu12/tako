@@ -31,7 +31,8 @@ function LineFace({ icon, bots }: { icon: LineIcon; bots: readonly Bot[] }) {
   return <NameFace bot={asDrawn(icon, bots)} />;
 }
 
-function WordsWithFaces({ parts, bots, nameInk }: { parts: readonly LinePart[]; bots: readonly Bot[]; nameInk: string }) {
+export function WordsWithFaces({ parts, nameInk = "text-ink" }: { parts: readonly LinePart[]; nameInk?: string }) {
+  const bots = useContext(StoreContext)?.state.bots ?? [];
   return parts.map((part, index) => {
     if (typeof part === "string") return part;
     const drawn = part.bots.map((bot) => asDrawn(bot, bots));
@@ -89,7 +90,7 @@ function Row({ line, behind, beside, data, onPress, leads = onPress }: RowProps 
   const body = (
     <>
       {line.icon && <span aria-hidden="true" className="flex h-4 min-w-4 shrink-0 items-center justify-center"><LineFace icon={line.icon} bots={bots} /></span>}
-      <span dir="auto" className="-my-1 min-w-0 truncate py-1">{line.parts ? <WordsWithFaces parts={line.parts} bots={bots} nameInk={line.tone === "failed" ? "" : "text-ink"} /> : line.words}</span>
+      <span dir="auto" className="-my-1 min-w-0 truncate py-1">{line.parts ? <WordsWithFaces parts={line.parts} nameInk={line.tone === "failed" ? "" : undefined} /> : line.words}</span>
       {line.ring && <Loader2 size={12} aria-hidden="true" className="shrink-0 animate-spin text-success" />}
       {line.arrow && press && <ChevronRight size={12} aria-hidden="true" className={cn("shrink-0 rtl:-scale-x-100", !leads && unfolded && "rotate-90 rtl:rotate-90")} />}
     </>

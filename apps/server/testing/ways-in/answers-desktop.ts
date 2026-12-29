@@ -91,6 +91,7 @@ export const DESKTOP_ANSWERS = answers(
     ownerResync
     setUnreadCount
     trail.write
+    unexpectedError.take
     workspaces.arrived
     workspaces.handLook
     workspaces.look

@@ -207,6 +207,8 @@ const __APP_VERSION__: string;
       onChatLink?(cb: (link: string) => void): () => void;
       /** Every server's page in the window receives it. */
       onOpenAppSettings?(cb: () => void): () => void;
+      /** `take` is true once, while the window is in front, after an error the desktop app went on from. */
+      unexpectedError?: { take(): Promise<boolean>; onHappened(cb: () => void): () => void };
       setUnreadCount?(count: number): void;
       desktopViewer?: {
         open(url: string, title: string, contextId: string): Promise<boolean>;

@@ -58,20 +58,20 @@ function line(icon: LineIcon | null, words: string, more: Partial<Omit<EventLine
 export const listOf = (names: readonly string[]): string =>
   new Intl.ListFormat(activeLocale(), { style: "long", type: "conjunction" }).format(names);
 
-type MoreOfLine = Omit<Partial<EventLine>, "icon" | "words" | "parts">;
+type MoreOfLine = Omit<Partial<EventLine>, "words" | "parts">;
 const PLACE = "\uFFFC";
 
-function saying(key: LocaleKey, said: readonly LinePart[], more: MoreOfLine = {}): EventLine {
-  const [before = "", after = ""] = t(key, { name: PLACE, names: PLACE, bots: PLACE }).split(PLACE);
+function saying(key: LocaleKey, said: readonly LinePart[], { icon = null, ...more }: MoreOfLine = {}, others: Record<string, string> = {}): EventLine {
+  const [before = "", after = ""] = t(key, { ...others, name: PLACE, names: PLACE, bots: PLACE }).split(PLACE);
   const parts = [before, ...said, after].filter((part) => part !== "");
-  return { ...line(null, parts.map((part) => typeof part === "string" ? part : part.words).join(""), more), parts };
+  return { ...line(icon, parts.map((part) => typeof part === "string" ? part : part.words).join(""), more), parts };
 }
 
-export function namingBots(key: LocaleKey, bots: readonly NamedBot[], more?: MoreOfLine): EventLine {
+export function namingBots(key: LocaleKey, bots: readonly NamedBot[], more?: MoreOfLine, others?: Record<string, string>): EventLine {
   const unnamed = [...bots];
   const said = new Intl.ListFormat(activeLocale(), { style: "long", type: "conjunction" }).formatToParts(bots.map((bot) => bot.name))
     .map(({ type, value }): LinePart => type === "element" ? { bots: [unnamed.shift()!], words: value } : value);
-  return saying(key, said, more);
+  return saying(key, said, more, others);
 }
 
 function duration(ms: number): string {

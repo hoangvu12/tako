@@ -6,6 +6,7 @@ export const APP_FRAME_SANDBOX = "allow-scripts allow-forms";
 
 const TAB_ENTRY_MS = 1_000;
 const POINTER_NEAR_FRAME_PX = 40;
+const ACTIVATION_MS = 5_000;
 
 export interface AppEngagement {
   engaged(): boolean;
@@ -13,7 +14,9 @@ export interface AppEngagement {
 }
 
 /** Security: focus counts only right after the pointer or Tab came to the frame, so a frame cannot focus itself into being engaged.
- * Chrome isolates sandboxed frames and sends the page no pointer events once the pointer is inside one. */
+ * Chrome isolates sandboxed frames and sends the page no pointer events once the pointer is inside one.
+ * A press inside any frame activates the page around it too (HTML, "activation notification"), so activation counts only when no press elsewhere was seen while it lasts.
+ * Chromium also states on a message whether its sender was pressed (`includeUserActivation`), which a frame cannot forge, so that alone is enough. */
 export function trackAppEngagement(iframe: HTMLIFrameElement): AppEngagement {
   const doc = iframe.ownerDocument;
   const win = doc.defaultView;
@@ -37,6 +40,11 @@ export function trackAppEngagement(iframe: HTMLIFrameElement): AppEngagement {
   const checkOnceFocusSettled = () => {
     if (timer === undefined) timer = setTimeout(check, 0);
   };
+  let pressedElsewhereAt = Date.now();
+  const onPressElsewhere = () => { pressedElsewhereAt = Date.now(); };
+  const onPointerDown = (event: PointerEvent) => { if (event.pointerType === "mouse") onPressElsewhere(); };
+  const onFocusOut = (event: FocusEvent) => { if (event.target !== iframe && (event.target as Element).localName === "iframe") onPressElsewhere(); };
+  const pressedInside = () => win?.navigator.userActivation?.isActive === true && Date.now() - pressedElsewhereAt > ACTIVATION_MS;
   const onEnter = () => { over = true; };
   const onLeave = () => { over = false; };
   const onKey = (event: KeyboardEvent) => { if (event.key === "Tab") tabAt = Date.now(); };
@@ -48,6 +56,10 @@ export function trackAppEngagement(iframe: HTMLIFrameElement): AppEngagement {
   iframe.addEventListener("focus", checkOnceFocusSettled);
   iframe.addEventListener("blur", onLeft);
   doc.addEventListener("keydown", onKey, true);
+  doc.addEventListener("keydown", onPressElsewhere, true);
+  doc.addEventListener("pointerdown", onPointerDown, true);
+  doc.addEventListener("pointerup", onPressElsewhere, true);
+  doc.addEventListener("focusout", onFocusOut, true);
   doc.addEventListener("pointermove", onMove, { capture: true, passive: true });
   doc.documentElement.addEventListener("mouseleave", onGone);
   win?.addEventListener("blur", checkOnceFocusSettled);
@@ -55,7 +67,7 @@ export function trackAppEngagement(iframe: HTMLIFrameElement): AppEngagement {
   return {
     engaged: () => {
       if (doc.activeElement !== iframe) entered = false;
-      return entered && doc.activeElement === iframe && doc.hasFocus();
+      return doc.activeElement === iframe && doc.hasFocus() && (entered || pressedInside());
     },
     dispose() {
       if (timer !== undefined) clearTimeout(timer);
@@ -64,6 +76,10 @@ export function trackAppEngagement(iframe: HTMLIFrameElement): AppEngagement {
       iframe.removeEventListener("focus", checkOnceFocusSettled);
       iframe.removeEventListener("blur", onLeft);
       doc.removeEventListener("keydown", onKey, true);
+      doc.removeEventListener("keydown", onPressElsewhere, true);
+      doc.removeEventListener("pointerdown", onPointerDown, true);
+      doc.removeEventListener("pointerup", onPressElsewhere, true);
+      doc.removeEventListener("focusout", onFocusOut, true);
       doc.removeEventListener("pointermove", onMove, { capture: true });
       doc.documentElement.removeEventListener("mouseleave", onGone);
       win?.removeEventListener("blur", checkOnceFocusSettled);
@@ -139,6 +155,7 @@ export function mountAppFrame(options: AppFrameHostOptions): AppFrameHost {
   let leaving = false;
   let isElsewhere = false;
   let height = iframe.style.height;
+  let senderPressed = false;
   const bridge = createAppBridge({
     doc,
     hostContext: options.hostContext,
@@ -154,14 +171,17 @@ export function mountAppFrame(options: AppFrameHostOptions): AppFrameHost {
         height = iframe.style.height = `${next}px`;
         if (!leaving) options.adapter.resize(next);
       },
-      engaged: () => !leaving && engagement.engaged(),
+      engaged: () => !leaving && (senderPressed || engagement.engaged()),
       now: () => Date.now(),
     },
   });
-  const onMessage = (event: MessageEvent) => {
+  const onMessage = (event: MessageEvent & { userActivation?: UserActivation | null }) => {
     const signal = readPageSignal(event, iframe.contentWindow);
     if (signal?.kind === "look") options.adapter.background?.(signal.hasOwnBackground);
-    if (!signal) bridge.handleMessage({ source: event.source, data: event.data });
+    if (signal) return;
+    senderPressed = event.userActivation?.isActive === true;
+    bridge.handleMessage({ source: event.source, data: event.data });
+    senderPressed = false;
   };
   win?.addEventListener("message", onMessage);
   iframe.srcdoc = doc.srcdoc;

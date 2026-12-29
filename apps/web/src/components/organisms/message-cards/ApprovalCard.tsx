@@ -20,7 +20,7 @@ import { askFirstLine } from "@/lib/ask-first";
 import { TriggerCard } from "@/components/organisms/routines/TriggerCard";
 import { ASK_CARD } from "./AskCard";
 import { EventRow } from "@/components/organisms/chat/EventRow";
-import { listOf, namingBots, type EventLine, type LineIcon, type LineOpens } from "@/lib/event-of";
+import { listOf, namingBots, type EventLine, type LineIcon, type LineOpens, type NamedBot } from "@/lib/event-of";
 import type { IconName } from "@/components/atoms/icons/Icon";
 import { CardHint } from "./CardHint";
 import { lowerFirst } from "@/lib/lower-first";
@@ -151,8 +151,8 @@ const quiet = (icon: LineIcon, words: string, behind?: string, ring = false): Ev
   ({ icon, words, ring, arrow: Boolean(behind) && !ring, tone: "quiet", ...(behind ? { opens: { kind: "text" as const, text: behind } } : {}) });
 const glyph = (name: IconName): LineIcon => ({ kind: "glyph", name });
 const leading = (line: EventLine, opens: LineOpens): EventLine => ({ ...line, opens, arrow: true });
-const forBot = (line: EventLine, bot: { name: string } | undefined): EventLine =>
-  bot ? { ...line, words: t("chat.line.forBot", { line: line.words, name: bot.name }) } : line;
+const forBots = ({ words, ...line }: EventLine, bots: readonly NamedBot[]): EventLine =>
+  bots.length ? namingBots("chat.line.forBot", bots, line, { line: words }) : { ...line, words };
 const routineWords = (action: keyof typeof ROUTINE_LINE, name: string) => name ? t(ROUTINE_LINE[action][0], { name }) : t(ROUTINE_LINE[action][1]);
 
 const canBeUndone = ({ did, undo }: SkillsChange) => did in SKILLS_LINE && undo.every((step) => "botId" in step);
@@ -161,7 +161,7 @@ function skillsLine({ did, skills, bots }: SkillsChange): EventLine {
   const counted = skills.length > SKILLS_NAMED;
   const which = counted ? t("chat.line.skillsCounted", { count: skills.length }) : skills.length > 1 ? t("chat.line.skillsNamed", { names: listOf(skills) }) : t("chat.line.skillNamed", { name: skills[0]! });
   const line = quiet(glyph("code"), t(SKILLS_LINE[did], { skills: which }), counted ? listOf(skills) : undefined);
-  return forBot(line, bots?.length ? { name: listOf(bots) } : undefined);
+  return forBots(line, bots?.map((name) => ({ name })) ?? []);
 }
 
 export function appliedLines(card: OptionCardData): EventLine[] {
@@ -171,12 +171,12 @@ export function appliedLines(card: OptionCardData): EventLine[] {
     const name = routine.undo?.name ?? (operation.action === "create" ? operation.routine.name : "");
     const when = routine.undo?.schedule && operation.action !== "pause" && operation.action !== "delete" && operation.action !== "run_now"
       ? (operation.action === "create" && operation.routine.probe?.event?.says) || plainWhen(routine.undo.schedule) : "";
-    return [forBot(quiet(glyph("clock"), routineWords(operation.action, name), when), operation.forBot)];
+    return [forBots(quiet(glyph("clock"), routineWords(operation.action, name), when), operation.forBot ? [operation.forBot] : [])];
   }
   const wait = card.waitRequest;
   if (wait) return [quiet(glyph("hourglass"), t(WAIT_LINE[wait.settled ?? "waiting"], { name: wait.label }), undefined, !wait.settled)];
   const webhook = card.webhookRequest;
-  if (webhook) return [forBot(quiet(glyph("lightning"), routineWords(webhook.operation.action, webhook.undo?.name ?? "")), webhook.operation.forBot)];
+  if (webhook) return [forBots(quiet(glyph("lightning"), routineWords(webhook.operation.action, webhook.undo?.name ?? "")), webhook.operation.forBot ? [webhook.operation.forBot] : [])];
   const skill = card.skillRequest;
   if (skill) {
     const key = skill.action === "create" ? "chat.line.skillAdded" : "chat.line.skillUpdated";

@@ -761,8 +761,11 @@ function readableLines(card: CardData, component: UiComponent, scope: UiScope): 
   }
 }
 
+export const uiCardWords = (card: CardData): string =>
+  [...uiDrawn(card)].flatMap(({ component, scope }) => readableLines(card, component, scope)).filter(Boolean).join("\n");
+
 export function uiCardFallbackText(card: UiCard): string {
-  const text = [...uiDrawn(card)].flatMap(({ component, scope }) => readableLines(card, component, scope)).filter(Boolean).join("\n");
+  const text = uiCardWords(card);
   return text.length <= UI_CARD_LIMITS.fallback ? text : `${text.slice(0, UI_CARD_LIMITS.fallback - 1).trimEnd()}…`;
 }
 

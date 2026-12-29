@@ -1,4 +1,5 @@
 import { forwardedAndNote } from "../../packages/shared/forwarded.ts";
+import { uiCardWords } from "../../packages/shared/ui-card.ts";
 import { randomUUID } from "node:crypto";
 import { chmodSync, mkdirSync, readFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
@@ -15,7 +16,7 @@ import { ensureThreadResultLog } from "./thread-result-log.ts";
 import { ensureStandingRules, ensureLibraryStore, ensureMemoryIndex } from "./message-db-memory-index.ts";
 import { currentMessageDb, messageSearchWorker, preparedStatement } from "./message-db-connection.ts";
 import { readableJson, rowToMessage, threadPreviewRows, threadRowsBefore, type ThreadRows, type ThreadTailRows } from "./message-db-rows.ts";
-import { afterLatestReset, CLEARED_OR_DAMAGED_ROW, searchMessagesInDatabase, type SearchHit } from "./message-search-query.ts";
+import { afterLatestReset, CARD_ROW, CLEARED_OR_DAMAGED_ROW, searchMessagesInDatabase, type SearchHit } from "./message-search-query.ts";
 import { ensureMessageSearchIndex, ensureRecallIndex } from "./message-text-index.ts";
 import { ensureSentThings } from "./sent-things/rows.ts";
 import { rollbackKeeping } from "./sqlite-rollback.ts"; import { closedOnThrow, openAtStart, ownerOnly } from "./message-db-recover.ts"; import { ensureRoom } from "./disk-room.ts";
@@ -58,6 +59,7 @@ function schemaOn(db: DatabaseSync): DatabaseSync {
     CREATE INDEX IF NOT EXISTS messages_start_sweep ON messages(kind) WHERE ${START_SWEEP};
     CREATE INDEX IF NOT EXISTS messages_cards_at ON messages(kind, at) WHERE ${CARD_KINDS};
     CREATE INDEX IF NOT EXISTS messages_design ON messages(kind) WHERE kind = 'design';
+    CREATE INDEX IF NOT EXISTS messages_card ON messages(kind) WHERE ${CARD_ROW};
     CREATE INDEX IF NOT EXISTS messages_failed_at ON messages(at) WHERE ${FAILED_CALL};
     CREATE INDEX IF NOT EXISTS messages_cleared_at ON messages(thread_id, at) WHERE ${CLEARED_OR_DAMAGED_ROW};
     CREATE TABLE IF NOT EXISTS thread_state (
@@ -403,7 +405,17 @@ function importLegacy(threadId: string, legacyFile: string): ThreadRows {
   return { messages, activeLeafId };
 }
 
-const searchedText = (message: Message): string | null => (message.forwarded ? forwardedAndNote(message) : message.text ?? null);
+function searchedText(message: Message): string | null {
+  if (message.forwarded) return forwardedAndNote(message);
+  if (message.ui?.components.length) return uiCardWords(message.ui);
+  if (message.card?.requestType === "question") {
+    const { questionRequest, subtitle, options } = message.card;
+    if (!questionRequest) return [subtitle, ...options].join("\n");
+    const { questions } = questionRequest;
+    return questions.flatMap(({ header, question, options }) => [questions.length > 1 && header, question, ...options.flatMap(({ label, description }) => [label, description])]).filter(Boolean).join("\n");
+  }
+  return message.text ?? null;
+}
 
 export function insertMessage(threadId: string, message: Message): void {
   prepared(UPSERT_MESSAGE).run(threadId, message.id, message.at, message.role, message.kind, searchedText(message), JSON.stringify(message));

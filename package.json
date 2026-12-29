@@ -46,7 +46,7 @@
     "dev:desktop": "electron .",
     "dev:app": "node scripts/dev-app.mjs",
     "build": "node scripts/typecheck.mjs && vp build --config vite.config.ts",
-    "typecheck": "tsrs -b --fast && tsrs --fast -p apps/server/tsconfig.sources.json && tsrs --fast -p apps/server/tsconfig.tests-top.json && tsrs --fast -p apps/server/tsconfig.tests-nested.json",
+    "typecheck": "tsrs -b --fast && tsrs --fast -p apps/server/tsconfig.sources.json && tsrs --fast -p apps/server/tsconfig.tests-top.json && tsrs --fast -p apps/server/tsconfig.tests-nested.json && tsrs --fast -p apps/mobile/tsconfig.json",
     "typecheck:fast": "pnpm typecheck",
     "typecheck:tsc": "node scripts/typecheck.mjs",
     "test": "vp test run && pnpm test:electron && pnpm test:packaged-server",

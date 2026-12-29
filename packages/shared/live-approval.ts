@@ -142,6 +142,7 @@ export const LIVE_COPY = {
   granted: "Thanks, I'll go ahead.",
   denied: "Okay, I won't do it.",
   saveFailed: (detail: string) => `The decision could not be saved${detail ? `: ${detail}` : "."} Ask the user to try again.`,
+  stopped: "I've stopped.",
   noAnswer: "I'm done. The result, or what went wrong, is in the chat.",
   typedAnswerLead: (typed: string) => `About what you typed in the chat ("${brief(typed, 200)}"):`,
   progress: (spoken: string) => `Progress: ${brief(spoken, 200)}`,

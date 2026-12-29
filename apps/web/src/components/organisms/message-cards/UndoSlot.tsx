@@ -26,8 +26,8 @@ const WORDS = {
 
 const PLACE = "col-start-1 row-start-1 inline-flex min-h-6 items-center justify-center px-1.5 whitespace-nowrap";
 
-export function UndoSlot({ undone, undoing, onUndo, at = "start", takesBack = "change", className }: { undone: boolean; undoing: boolean; onUndo?: () => void; at?: "start" | "end"; takesBack?: keyof typeof WORDS; className?: string }) {
-  if (!undone && !onUndo) return null;
+export function UndoSlot({ undone, undoing, onUndo, roomKept = false, at = "start", takesBack = "change", className }: { undone: boolean; undoing: boolean; onUndo?: () => void; roomKept?: boolean; at?: "start" | "end"; takesBack?: keyof typeof WORDS; className?: string }) {
+  if (!undone && !onUndo && !roomKept) return null;
   const words = WORDS[takesBack];
   const side = at === "end" ? "justify-self-end" : "justify-self-start";
   return (
@@ -36,7 +36,7 @@ export function UndoSlot({ undone, undoing, onUndo, at = "start", takesBack = "c
       <span aria-hidden="true" className={cn(PLACE, "invisible")}>{t(words.undone)}</span>
       {undone
         ? <span className={cn(PLACE, side, "text-ink-tertiary")}>{t(words.undone)}</span>
-        : <TextButton size="inline" busy={undoing} onClick={onUndo} className={cn("col-start-1 row-start-1 self-center", side)}>{t(words.undo)}</TextButton>}
+        : onUndo && <TextButton size="inline" busy={undoing} onClick={onUndo} className={cn("col-start-1 row-start-1 self-center", side)}>{t(words.undo)}</TextButton>}
     </span>
   );
 }

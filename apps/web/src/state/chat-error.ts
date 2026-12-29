@@ -22,10 +22,10 @@ export function errorWaitsForFix(error: string): boolean {
   return reason !== undefined && reason !== "no_ai";
 }
 
-export function useChatErrorClear(error: string | null, clear: () => void): void {
+export function useChatErrorClear(error: string | null, timesShown: number, clear: () => void): void {
   useEffect(() => {
     if (!error || errorWaitsForFix(error)) return;
     const timer = setTimeout(clear, CHAT_ERROR_CLEAR_MS);
     return () => clearTimeout(timer);
-  }, [error, clear]);
+  }, [error, timesShown, clear]);
 }

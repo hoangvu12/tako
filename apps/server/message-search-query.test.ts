@@ -38,6 +38,28 @@ it("finds what was said and the tools that ran, never the app's own recovery not
   expect(searchMessagesInDatabase(database(), "session").map((hit) => hit.messageId).sort()).toEqual(["said", "tool"]);
 });
 
+it("finds the words a person saw on a bot's card and the title of its page, with the words around them", () => {
+  const db = database();
+  const row = db.prepare("INSERT INTO messages VALUES ('t', ?, ?, 'bot', ?, ?, ?)");
+  row.run("form", 4, "ui", "Plan the picnic\nWho brings lemonade?\n- Juniper", "{}");
+  row.run("found", 3, "widget", "Lemonade stand kit, $12.00: https://shop.example/kit", "{}");
+  row.run("page", 2, "app", "words only the bot reads", JSON.stringify({ app: { title: "Lemonade prices" } }));
+  expect(searchMessagesInDatabase(db, "lemonade").map(({ messageId, snippet }) => [messageId, snippet])).toEqual([
+    ["form", "Plan the picnic Who brings lemonade? Juniper"],
+    ["found", "Lemonade stand kit, $12.00: https://shop.example/kit"],
+    ["page", "Lemonade prices"],
+  ]);
+  expect(searchMessagesInDatabase(db, "only the bot")).toEqual([]);
+});
+
+it("finds a bot's question, and not a permission card", () => {
+  const db = database();
+  const card = (id: string, value: object) => db.prepare("INSERT INTO messages VALUES ('t', ?, 5, 'bot', 'options', NULL, ?)").run(id, JSON.stringify({ card: value }));
+  card("asked", { requestType: "question", title: "Your bot has a question", subtitle: "Which quokka train?" });
+  card("allow", { requestType: "permission", title: "Approval needed", subtitle: "rm quokka" });
+  expect(searchMessagesInDatabase(db, "quokka").map(({ messageId, snippet }) => [messageId, snippet])).toEqual([["asked", "Which quokka train?"]]);
+});
+
 it("never finds what only the model reads", () => {
   const db = database();
   db.prepare("INSERT INTO messages VALUES ('t', 'hidden', 1, 'bot', 'text', 'a session for the model', ?)").run(JSON.stringify({ forModel: true }));

@@ -119,7 +119,7 @@ export function useFocusMessage(threadId: string, ready: boolean) {
       const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
       target.scrollIntoView({ block: "center", behavior: reducedMotion ? "auto" : "smooth" });
       target.classList.add(...FLASH_CLASSES);
-      const found = target.querySelectorAll<HTMLElement>(".chat-md, .chat-text");
+      const found = target.querySelectorAll<HTMLElement>(".chat-md, .chat-text, [data-card], [data-ask-card]");
       const textRoots: HTMLElement[] = [];
       for (let index = 0; index < found.length; index++) {
         const root = found.item(index);

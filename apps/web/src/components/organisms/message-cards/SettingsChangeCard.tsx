@@ -1,9 +1,8 @@
 import { useContext, useId, useState, type ReactNode } from "react";
 import { ArrowRight, ChevronRight, SlidersHorizontal } from "@/icons";
 import { cn } from "@/lib/cn";
-import { namingBots, type EventLine } from "@/lib/event-of";
 import { t } from "@/lib/i18n";
-import { changedOnManyBots, changedSettingsWords, movedRows, onlyInstructions, settingsTitle, settingWords } from "@/lib/settings-change";
+import { changedOnManyBots, changedSettingsLine, movedRows, settingsTitle, settingWords } from "@/lib/settings-change";
 import { StoreContext } from "@/state/store";
 import {
   canUndoSettings, changedLines, isLongSetting, settingGroup, settingLabel, settingValue, type ChangedLine, type SettingChange, type SettingsChange, type SettingWords,
@@ -12,7 +11,7 @@ import { CardSettledRow } from "./AskCard";
 import { Pressable } from "@/components/atoms/Pressable";
 import { BotAvatar } from "@/components/atoms/Avatar";
 import { Problem } from "@/components/molecules/Problem";
-import { EventRow } from "@/components/organisms/chat/EventRow";
+import { EventRow, WordsWithFaces } from "@/components/organisms/chat/EventRow";
 import { UndoSlot, useUndo } from "./UndoSlot";
 
 const useSettingWords = (): SettingWords => settingWords(useContext(StoreContext)?.state.instances ?? []);
@@ -139,29 +138,42 @@ interface Settled { change: SettingsChange; threadId?: string; requestId: string
 export function SettingsChangedLine({ change, threadId, requestId, undone }: Settled) {
   const words = useSettingWords();
   const { undo, undoing, error } = useUndo(threadId, requestId);
-  const said = changedSettingsWords(change, words), owner = onlyInstructions(change)?.owner;
-  const line: EventLine = owner ? namingBots("chat.line.instructionsUpdated", [{ botId: owner.id, name: owner.name }], { arrow: true })
-    : { icon: { kind: "glyph", name: "sliders" }, words: said, ring: false, arrow: true, tone: "quiet" };
+  const line = changedSettingsLine(change, words);
   return (
     <div data-settings-change="" className="flex w-full flex-col items-center gap-1">
-      <EventRow line={line} botId="" behind={<div className="w-full max-w-[560px] text-start"><ChangedSettings change={change} label={said} /></div>}
+      <EventRow line={line} botId="" behind={<div className="w-full max-w-[560px] text-start"><ChangedSettings change={change} label={line.words} /></div>}
         beside={<UndoSlot undone={undone} undoing={undoing} onUndo={threadId && canUndoSettings(change) ? undo : undefined} />} />
       <Problem at="inline" className="text-center">{error}</Problem>
     </div>
   );
 }
 
+function SameRoomAs({ later, children }: { later: ReactNode; children: ReactNode }) {
+  return (
+    <span className="grid grid-cols-[minmax(0,1fr)] *:col-start-1 *:row-start-1">
+      <span aria-hidden="true" className="invisible">{later}</span>
+      <span>{children}</span>
+    </span>
+  );
+}
+
 export function SettingsAnsweredBar({ change, threadId, requestId, undone, answer, below }: Settled & { answer: "allowed" | "denied" | "expired"; below?: ReactNode }) {
   const words = useSettingWords();
   const { undo, undoing, error } = useUndo(threadId, requestId);
-  const said = changedSettingsWords(change, words);
+  const said = changedSettingsLine(change, words).words;
   const allowed = answer === "allowed";
+  const status = t(allowed ? "approval.status.allowed" : answer === "expired" ? "chat.bar.expired" : "approval.status.denied");
+  const summaryOf = (shown: SettingsChange) => {
+    const { words: line, parts = [line] } = changedSettingsLine(shown, words);
+    return <>{status} · <WordsWithFaces parts={parts} /></>;
+  };
+  const onceApplied = allowed && !change.applied ? { ...change, applied: true as const } : undefined;
   return (
     <div data-settings-change="" className="flex w-full max-w-[560px] flex-col gap-1">
       <CardSettledRow icon={<SlidersHorizontal size={13} />} label={t("settings.title")} tone={allowed ? "done" : answer === "expired" ? "expired" : "closed"}
-        summary={`${t(allowed ? "approval.status.allowed" : answer === "expired" ? "chat.bar.expired" : "approval.status.denied")} · ${said}`} ariaLabel={said}
+        summary={onceApplied ? <SameRoomAs later={summaryOf(onceApplied)}>{summaryOf(change)}</SameRoomAs> : summaryOf(change)} summaryWraps ariaLabel={said}
         title={said} detail={<div className="pt-2"><ChangedSettings change={change} label={said} /></div>}
-        action={allowed ? <UndoSlot undone={undone} undoing={undoing} onUndo={threadId && canUndoSettings(change) ? undo : undefined} at="end" className="text-label" /> : undefined} below={below} />
+        action={allowed ? <UndoSlot undone={undone} undoing={undoing} onUndo={threadId && canUndoSettings(change) ? undo : undefined} roomKept={Boolean(onceApplied && canUndoSettings(onceApplied))} at="end" className="text-label" /> : undefined} below={below} />
       <Problem at="inline" className="px-4">{error}</Problem>
     </div>
   );

@@ -29,6 +29,7 @@ beforeEach(() => {
 afterEach(() => {
   container.remove();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe("the frame element", () => {
@@ -82,6 +83,24 @@ describe("the bridge on the desktop", () => {
     expect(answer).toMatchObject({ jsonrpc: "2.0", id: 1, result: { hostInfo: { name: "tako", version: "9.9.9" }, hostContext: { theme: "dark" } } });
     expect(answer.result.hostCapabilities.serverTools).toBeUndefined();
     expect(answer.result.hostCapabilities.sandbox).toEqual({ permissions: {}, csp: { connectDomains: doc.network.connect, resourceDomains: doc.network.resources } });
+    host.retire();
+  });
+
+  it("opens a link the moment the browser says the page itself was pressed, and not after a press beside it", async () => {
+    const calls = adapter();
+    const host = mountAppFrame({ container, doc, title: "Coffee counter", height: 200, hostContext: {}, hostVersion: "1", adapter: calls });
+    const send = (data: object, isActive: boolean) => window.dispatchEvent(Object.assign(new MessageEvent("message", { data: { jsonrpc: "2.0", ...data }, source: host.iframe.contentWindow as unknown as MessageEventSource }), { userActivation: { isActive } }));
+    const openLink = (id: number, isActive: boolean) => send({ id, method: "ui/open-link", params: { url: `https://example.com/${id}` } }, isActive);
+    send({ id: 1, method: "ui/initialize", params: { protocolVersion: "2026-01-26", appInfo: { name: "x", version: "1" }, appCapabilities: {} } }, false);
+    send({ method: "ui/notifications/initialized" }, false);
+    vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { userActivation: { isActive: true, hasBeenActive: true } }));
+    document.body.dispatchEvent(new Event("pointerup", { bubbles: true }));
+    host.iframe.focus();
+    openLink(2, false);
+    openLink(3, true);
+    openLink(4, false);
+    await tick();
+    expect(vi.mocked(calls.openLink).mock.calls).toEqual([["https://example.com/3"]]);
     host.retire();
   });
 
@@ -249,6 +268,33 @@ describe("engagement", () => {
     iframe.focus();
     iframe.dispatchEvent(new Event("focus"));
     await tick();
+    expect(engagement.engaged()).toBe(false);
+    engagement.dispose();
+  });
+
+  it("counts a tap inside the frame, which the page around it sees only as activation, and no press made elsewhere", async () => {
+    const { iframe, engagement } = setup();
+    let now = Date.now();
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    const activation = { isActive: true, hasBeenActive: true };
+    vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { userActivation: activation }));
+    const other = createAppIframe(document, "Other", 100);
+    container.appendChild(other);
+    iframe.focus();
+    expect(engagement.engaged(), "the press that opened the page").toBe(false);
+    now += 6_000;
+    expect(engagement.engaged()).toBe(true);
+    for (const elsewhere of [
+      () => document.body.dispatchEvent(new Event("pointerup", { bubbles: true })),
+      () => document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "a", bubbles: true })),
+      () => { other.focus(); iframe.focus(); },
+    ]) {
+      elsewhere();
+      expect(engagement.engaged(), String(elsewhere)).toBe(false);
+      now += 6_000;
+      expect(engagement.engaged()).toBe(true);
+    }
+    activation.isActive = false;
     expect(engagement.engaged()).toBe(false);
     engagement.dispose();
   });

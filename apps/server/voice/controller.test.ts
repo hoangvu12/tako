@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { PERSON_STOPPED_TURN_NAME } from "../../../packages/shared/client-cancel.ts";
 import { LIVE_COPY } from "../../../packages/shared/live-approval.ts";
 import type { CallFrame } from "../../../packages/shared/voice-call.ts";
 import type { LiveCallState, WireTask } from "../../../packages/shared/wire.ts";
@@ -854,6 +855,26 @@ describe("work handed to the bot", () => {
     await t.setActivity("working");
     await t.setActivity("idle");
     expect(t.said()).toEqual([LIVE_COPY.noAnswer]);
+  });
+
+  it("says that it stopped after a stop, and takes the next job as new work", async () => {
+    const t = await onCall({ ownWorkMeant: () => true });
+    t.hear("compare the laptops");
+    await t.ask("j1", "Compare the laptops.");
+    await t.setActivity("working");
+    t.send.mockImplementationOnce(async ({ text }) => {
+      t.message({ id: "m-stop", role: "user", text, via: "call" });
+      t.patch({ id: "b1", text: "The Falcon", turnId: "u1", turnTerminal: true, requestMessageId: "m1" });
+      t.message({ id: "s1", kind: "activity", tool: { name: PERSON_STOPPED_TURN_NAME, ok: true }, turnId: "u1" });
+      await t.setActivity("idle");
+      return { kind: "started", messageId: "m-stop" };
+    });
+    t.hear("stop");
+    await t.ask("j2", "stop");
+    expect(t.said()).toEqual([LIVE_COPY.stopped]);
+    t.hear("what is the weather");
+    await t.ask("j3", "Look up the weather.");
+    expect(t.line().goesTo.at(-1)).toBe("new-work");
   });
 
   it("says nothing when the work ends without an answer because it waits for another bot, and then says that one's result", async () => {
@@ -1765,6 +1786,63 @@ describe("the bot's questions", () => {
     expect(t.sent()).toEqual([request]);
   });
 
+  const afterOtherTalk = async (voice: string, words: string) => {
+    const t = await asked(approval());
+    t.hear("how is the weather");
+    t.speak("v1", voice, 1);
+    await vi.advanceTimersByTimeAsync(5_000);
+    t.line().tell({ type: "person-started" });
+    t.hear(words);
+    await t.ask("j1", words);
+    return t;
+  };
+
+  it("stops the bot on a stop, whatever the voice asked in between", async () => {
+    const t = await afterOtherTalk("It is sunny. Do you want the forecast for tomorrow?", "stop");
+    expect(t.sent()).toEqual(["stop"]);
+    expect(t.respond).not.toHaveBeenCalled();
+  });
+
+  it.each([["It is sunny.", "yes"], ["I can also get the forecast if you like.", "no"], ["It is sunny. Do you want the forecast for tomorrow?", "yes"], ["It is sunny. Do you want the forecast for tomorrow?", "no"]])("asks for the permission again when the voice said \"%s\" before a %s, and takes the answer to that", async (voice, words) => {
+    const t = await afterOtherTalk(voice, words);
+    expect(t.respond).not.toHaveBeenCalled();
+    expect(t.said("approval")).toEqual([expect.stringContaining("rm -rf build"), expect.stringContaining("rm -rf build")]);
+    t.speak("v2", "May I delete the build folder?", 1);
+    await vi.advanceTimersByTimeAsync(5_000);
+    t.line().tell({ type: "person-started" });
+    t.hear(words);
+    await t.ask("j2", words);
+    expect(t.respond.mock.calls).toEqual([[expect.objectContaining({ requestId: "r1", behavior: words === "yes" ? "allow" : "deny" })]]);
+  });
+
+  it.each([true, false])("grants nothing on a second yes said before the voice asks for the permission again, handed over: %s", async (isHandedOver) => {
+    const t = await afterOtherTalk("It is sunny. Do you want the forecast for tomorrow?", "yes");
+    t.hear("yes");
+    if (isHandedOver) await t.ask("j2", "yes");
+    t.speak("v2", "May I delete the build folder?", 1);
+    await vi.advanceTimersByTimeAsync(CONSENT_SETTLE_MS * 3);
+    expect(t.respond).not.toHaveBeenCalled();
+  });
+
+  it("passes on a stop for another bot said before the voice asks for the permission again", async () => {
+    const t = await afterOtherTalk("It is sunny. Do you want the forecast for tomorrow?", "yes");
+    t.hear("stop Rigel");
+    await t.ask("j2");
+    expect(t.sent()).toEqual(["stop Rigel"]);
+  });
+
+  it("grants nothing on a yes to something the voice offered while the permission is open", async () => {
+    const t = await asked(approval());
+    t.hear("how is the weather");
+    t.speak("v1", "It is sunny. Do you want the forecast for tomorrow?", 1);
+    await vi.advanceTimersByTimeAsync(5_000);
+    t.line().tell({ type: "person-started" });
+    t.hear("yes");
+    await t.ask("j1", "Look up tomorrow's forecast.");
+    expect(t.respond).not.toHaveBeenCalled();
+    expect(t.sent()).toEqual(["Look up tomorrow's forecast."]);
+  });
+
   it("hands over a change to the work when the call ends while an approval is open", async () => {
     const t = await asked(approval());
     t.hear("only the receipts please");
@@ -1882,6 +1960,30 @@ describe("the bot's questions", () => {
     t.hear("the safe ings one");
     await t.ask("j1", "Savings");
     expect(t.respond.mock.calls).toEqual([[expect.objectContaining({ behavior: "answer", message: "Savings" })]]);
+  });
+
+  it.each([["stop", undefined], ["stop", "stop"], ["stop it now please", "stop"]])("stops the bot on %s said to a question, handed over as %s, and takes nothing said later for its answer", async (words, request) => {
+    const t = await asked(question, { ownWorkMeant: () => true });
+    await t.setActivity("waiting");
+    t.hear(words);
+    await t.ask("j1", request);
+    expect(t.respond).not.toHaveBeenCalled();
+    expect(t.sent()).toEqual([request ?? words]);
+    t.message({ id: "s1", kind: "activity", tool: { name: PERSON_STOPPED_TURN_NAME, ok: true } });
+    await t.setActivity("idle");
+    t.hear("what is the weather");
+    await t.ask("j2", "Look up the weather.");
+    expect(t.respond).not.toHaveBeenCalled();
+    expect(t.sent().at(-1)).toBe("Look up the weather.");
+  });
+
+  it("takes stop for the answer to a question that offers it", async () => {
+    const t = await asked({ ...question, card: { ...question.card, subtitle: "Go on with the sync?", options: ["Go on", "Stop"] } }, { ownWorkMeant: () => true });
+    await t.setActivity("waiting");
+    t.hear("stop");
+    await t.ask("j1");
+    expect(t.respond.mock.calls).toEqual([[expect.objectContaining({ behavior: "answer", message: "stop" })]]);
+    expect(t.send).not.toHaveBeenCalled();
   });
 
   it("keeps an answer said over the voice", async () => {

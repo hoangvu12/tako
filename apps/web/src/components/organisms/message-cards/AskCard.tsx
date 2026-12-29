@@ -103,7 +103,7 @@ export function CardSourceIcon({ children }: { children: ReactNode }) {
 }
 
 export function CardSettledRow({ icon, label, summary, summaryWraps = false, tone = "done", title, detail, error, action, below, ariaLabel }: {
-  icon: ReactNode;
+  icon?: ReactNode;
   label: ReactNode;
   summary: ReactNode;
   summaryWraps?: boolean;
@@ -119,10 +119,10 @@ export function CardSettledRow({ icon, label, summary, summaryWraps = false, ton
   const opens = Boolean(title || detail || error);
   const row = (
     <>
-      <CardSourceIcon>{icon}</CardSourceIcon>
+      {icon && <CardSourceIcon>{icon}</CardSourceIcon>}
       <span className={cn("flex min-w-0 gap-x-2", summaryWraps && "max-sm:flex-col")}>
         <span className={cn("font-medium text-ink", summaryWraps ? "sm:shrink-0" : "shrink-0")}>{label}</span>
-        <span dir="auto" aria-live="polite" data-settled-summary="" className={cn("min-w-0", summaryWraps ? "break-words" : "truncate", tone === "failed" ? "text-danger" : summaryWraps ? "text-ink-secondary" : "text-ink-tertiary")}>{summary}</span>
+        <span dir="auto" aria-live="polite" data-settled-summary="" className={cn("min-w-0", summaryWraps ? "break-words" : "-my-1 truncate py-1", tone === "failed" ? "text-danger" : summaryWraps ? "text-ink-secondary" : "text-ink-tertiary")}>{summary}</span>
       </span>
     </>
   );
@@ -321,7 +321,7 @@ export function AskSettledLine({
         <span aria-hidden="true" className="flex size-4 shrink-0 items-center justify-center">
           {icon ?? SETTLED_ICON[tone]}
         </span>
-        <span dir="auto" aria-live="polite" className="min-w-0 truncate">{children}</span>
+        <span dir="auto" aria-live="polite" className="-my-1 min-w-0 truncate py-1">{children}</span>
         {action}
       </div>
       {detail}

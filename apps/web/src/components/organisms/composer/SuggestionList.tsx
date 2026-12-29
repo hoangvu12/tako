@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref } from "react";
 import { Pressable } from "@/components/atoms/Pressable";
-import { useMenuMotion, useRoomHeldFromFirstWait } from "@/components/molecules/MenuMotion";
+import { useMenuMotion } from "@/components/molecules/MenuMotion";
 import { HEADING, LIST, popupRow } from "@/components/molecules/popup-look";
 import { cn } from "@/lib/cn";
 
@@ -14,6 +14,7 @@ export interface SuggestionRow {
   kind?: string;
   isRetry?: boolean;
   isLate?: boolean;
+  opensMore?: boolean;
 }
 
 export interface SuggestionKeys {
@@ -29,15 +30,13 @@ const LOOKS = {
 const always = () => true;
 const nothing = () => {};
 
-export function SuggestionList<Row extends SuggestionRow>({ keys, look, label, title, trigger, rows, isWaiting = false, isNarrowed = false, onPick, onClose, onMoved = nothing, onTyped, enterTakes = always }: {
+export function SuggestionList<Row extends SuggestionRow>({ keys, look, label, title, trigger, rows, onPick, onClose, onMoved = nothing, onTyped, enterTakes = always }: {
   keys: Ref<SuggestionKeys>;
   look: keyof typeof LOOKS;
   label: string;
   title?: string;
   trigger: string | null;
   rows: readonly Row[];
-  isWaiting?: boolean;
-  isNarrowed?: boolean;
   onPick: (row: Row) => void;
   onClose: () => void;
   onMoved?: () => void;
@@ -46,15 +45,15 @@ export function SuggestionList<Row extends SuggestionRow>({ keys, look, label, t
 }) {
   const open = rows.length > 0;
   const motion = useMenuMotion(open);
-  const holdsRoom = useRoomHeldFromFirstWait(motion.shown, isWaiting) && (isWaiting || !isNarrowed);
   const shownFor = open ? trigger : null;
-  const [marked, setMarked] = useState<{ shownFor: string | null; id?: string; byPerson: boolean }>({ shownFor, byPerson: false });
+  const [marked, setMarked] = useState<{ shownFor: string | null; at?: { id: string; index: number }; byPerson: boolean }>({ shownFor, byPerson: false });
   if (marked.shownFor !== shownFor) setMarked({ shownFor, byPerson: false });
   const lateCount = Math.max(0, rows.findIndex((row) => !row.isLate));
-  const markedAt = marked.shownFor === shownFor ? rows.findIndex((row) => row.id === marked.id) : -1;
-  const highlight = markedAt < 0 ? lateCount : markedAt;
+  const at = marked.shownFor === shownFor ? marked.at : undefined;
+  const markedAt = at ? rows.findIndex((row) => row.id === at.id) : -1;
+  const highlight = markedAt >= 0 ? markedAt : at ? Math.min(at.index, rows.length - 1) : lateCount;
   const isMarked = (row: Row, index: number) => index === highlight && (!row.isRetry || marked.byPerson);
-  const mark = (index: number) => { onMoved(); setMarked({ shownFor, id: rows[index]!.id, byPerson: true }); };
+  const mark = (index: number) => { onMoved(); setMarked({ shownFor, at: { id: rows[index]!.id, index }, byPerson: true }); };
   const list = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const fromTheEnd = useRef(0), placedLate = useRef(0);
@@ -122,7 +121,7 @@ export function SuggestionList<Row extends SuggestionRow>({ keys, look, label, t
   return (
     <div className="absolute bottom-full start-2 z-20 mb-2 max-w-[calc(100%-1rem)]">
       <div ref={list} role="listbox" aria-label={label} data-suggestions={look} data-open={motion.closing ? undefined : ""} data-ending-style={motion.closing ? "" : undefined} {...motion.exitProps}
-        className={cn("tako-popup flex max-w-full origin-bottom-left! flex-col overflow-hidden", width, holdsRoom && "min-h-80")}>
+        className={cn("tako-popup flex max-w-full origin-bottom-left! flex-col overflow-hidden", width)}>
         <div ref={scroller} onScroll={rememberScroll} role="presentation" className={cn(LIST, "scroll-py-1.5 overflow-x-hidden", rowsHeight, retryAt >= 0 && "pb-0 empty:pt-1")}>
           {title && <div className={HEADING}>{title}</div>}
           {rows.map((row, index) => index !== retryAt && drawRow(row, index))}

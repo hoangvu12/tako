@@ -5,6 +5,7 @@ import { snapshotArrays } from "../api";
 import { sendTo, useChanges, type Changes } from "./changes";
 import { makeDueOn, useKeptAnswers } from "./kept-answers";
 import type { Due, Read } from "./read";
+import { useReadAhead } from "./read-ahead";
 import { useAskedDevice, useRead, type Shown } from "./use-read";
 
 export type BotSkill = Pick<SkillListing, "name" | "description" | "enabled" | "warnings" | "waiting" | "personOnly" | "project" | "changes">;
@@ -16,7 +17,7 @@ interface SkillText {
   text: string | null;
   files: { path: string; content: string }[];
 }
-export type SkillsOwner = Pick<Bot, "id" | "skillsOff" | "engineSkills" | "modelSelection" | "cwd">;
+export type SkillsOwner = Pick<Bot, "id" | "device" | "skillsOff" | "engineSkills" | "modelSelection" | "cwd">;
 
 const FOLDERS_ON_DISK_SEND_NO_EVENT_MS = 60_000;
 const DUE: Due = { on: [SKILLS_FRAME], afterMs: FOLDERS_ON_DISK_SEND_NO_EVENT_MS };
@@ -45,6 +46,7 @@ const changesOf = (botId: string, name: string): Read<{ changes: SkillChange[] }
 
 export const useBotSkills = (bot: SkillsOwner): Shown<BotSkills> => useRead(skillsOf(bot));
 export const useThreadSkills = (bot: SkillsOwner | undefined, threadId: string, isWanted: boolean): Shown<BotSkills> => useRead(isWanted && bot ? skillsOf(bot, threadId) : null);
+export const useThreadSkillsAhead = (bot: SkillsOwner | undefined, threadId: string, isTyping: boolean): void => useReadAhead(bot ?? {}, bot && isTyping ? skillsOf(bot, threadId) : null);
 export const useSkillText = (bot: SkillsOwner, name: string): Shown<SkillText> => useRead(textOf(bot.id, name));
 export const useSkillChanges = (bot: SkillsOwner, name: string): Shown<{ changes: SkillChange[] }> => useRead(changesOf(bot.id, name));
 

@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Check, Mic } from "@/icons";
 import { useStore, type Message } from "@/state/store";
 import { cn } from "@/lib/cn";
+import { namingBots } from "@/lib/event-of";
 import { t } from "@/lib/i18n";
 import { useAnswerFailed } from "@/lib/use-answer-failed";
 import {
@@ -27,7 +28,7 @@ import {
 import { TabList, TabPanel, Tabs } from "@/components/atoms/Tabs";
 import { TextButton } from "@/components/atoms/TextButton";
 import { Button } from "@/components/atoms/Button";
-import { EventRow } from "@/components/organisms/chat/EventRow";
+import { EventRow, WordsWithFaces } from "@/components/organisms/chat/EventRow";
 import { ExpandableText } from "@/components/organisms/message-cards/ExpandableText";
 import { GROK_BOT_FILLS } from "@/lib/user-bubble-tone";
 import type { TakoColor } from "@/lib/mascot";
@@ -229,7 +230,7 @@ function DecidedQuestion({ threadId, messageId, asker, card, questions }: { thre
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "failed">("idle");
-  const name = card.answeredBy?.kind === "bot" ? card.answeredBy.name : card.decider ?? "";
+  const decider = { name: card.answeredBy?.kind === "bot" ? card.answeredBy.name : card.decider ?? "" };
   const picked = card.answered ? card.answeredText : undefined;
   const question = questions[0]!.question;
   const send = (text: string) => {
@@ -247,9 +248,8 @@ function DecidedQuestion({ threadId, messageId, asker, card, questions }: { thre
           <TextButton onClick={() => setOpen(true)}>{t(picked === undefined ? "question.decided.answer" : "question.decided.change")}</TextButton>
         ) : undefined}
       >
-        {picked === undefined ? t("question.decided.deciding", { name })
-          : picked ? <><span>{t("question.decided.picked", { name })}</span> <span className="text-ink-secondary">{picked}</span></>
-            : t("question.decided.own", { name })}
+        <WordsWithFaces parts={namingBots(picked === undefined ? "question.decided.deciding" : picked ? "question.decided.picked" : "question.decided.own", [decider]).parts!} />
+        {picked && <> <span className="text-ink-secondary">{picked}</span></>}
       </AskSettledLine>
       {open && (
         <div className="mt-2">
@@ -284,7 +284,8 @@ function SettledQuestion({ card, questions, asker }: { card: NonNullable<Message
   const answer = card.answeredText ?? (card.answered === "answer" ? null : undefined);
   if (card.expired || (card.dismissed && !card.answeredText && questions.some((question) => question.options.length))) {
     const asked = questions.map((question) => [question.question, [...question.options.map((option) => option.label), ...(question.options.length ? [t("question.somethingElse")] : [])].join(" · ")].filter(Boolean).join("\n")).join("\n\n");
-    return <EventRow botId="" data-question-ran-out="" line={{ icon: { kind: "glyph", name: "clock" }, words: t("chat.line.noAnswer", { name: asker?.name ?? t("approval.someone") }), ring: false, arrow: true, tone: "quiet", opens: { kind: "text", text: asked } }} />;
+    const opens = { opens: { kind: "text" as const, text: asked }, arrow: true };
+    return <EventRow botId="" data-question-ran-out="" line={asker ? namingBots("chat.line.noAnswer", [{ name: asker.name }], opens) : { icon: { kind: "glyph", name: "clock" }, words: t("chat.line.noAnswer", { name: t("approval.someone") }), ring: false, tone: "quiet", ...opens }} />;
   }
   if (answer === undefined || card.answered === "unavailable" || card.dismissed && !card.answeredText) {
     return <AskSettledLine tone="closed" ariaLabel={t("question.aria.card")}>{t("question.status.closed")}</AskSettledLine>;
