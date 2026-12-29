@@ -100,13 +100,19 @@ export function placeTranscriptIfWhole(store: ArrivingStore, botId: string, data
   return true;
 }
 
-export function placeChats(store: ArrivingStore, botId: string, dataDir: string, { dataDir: from, selected, chats }: CarriedChats): void {
+function arrivingChats({ dataDir: from, chats }: Pick<CarriedChats, "dataDir" | "chats">, dataDir: string): TaskRecord[] {
   const paths = restorePaths(from, dataDir);
-  const arriving = chats.map((chat) => {
+  return chats.map((chat) => {
     const sent = only(chat, (where) => where === "travels");
     if (from !== dataDir) paths.fields(sent);
     return { ...sent, resumeCursors: {}, activity: "idle", busy: false } as unknown as TaskRecord;
   });
+}
+
+export const movedChat = (carried: CarriedChats, dataDir: string): TaskRecord => arrivingChats(carried, dataDir)[0]!;
+
+export function placeChats(store: ArrivingStore, botId: string, dataDir: string, { dataDir: from, selected, chats }: CarriedChats): void {
+  const arriving = arrivingChats({ dataDir: from, chats }, dataDir);
   const gone = (store.ownBot(botId)!.tasks ?? []).filter((held) => !arriving.some((chat) => chat.threadId === held.threadId));
   const { rewound, pinnedMessageId } = arriving.find((chat) => chat.threadId === selected)!;
   store.patchBot(botId, { tasks: [...arriving, ...gone], threadId: selected, rewound, pinnedMessageId, unread: arriving.some(taskCountsAsBotUnread) });

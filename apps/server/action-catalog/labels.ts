@@ -205,6 +205,7 @@ export const ACTION_LABELS = {
   "thread.set-fallback": ["model.backup.thisChat"],
   "thread.set-surface": { noControl: "no screen chooses where one conversation works" },
   "thread.move-to-worktree": { noControl: "only bots choose where a thread works" },
+  "thread.move-to-device": ["sidebar.grok.moveToDevice"],
   "device-thread.start": ["deviceMenu.newThread"],
   "project.add": ["projects.add"],
   "project.rename": ["sidebar.grok.rename"],

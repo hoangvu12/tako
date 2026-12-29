@@ -1,8 +1,8 @@
 import { Fragment, useState } from "react";
-import { Archive, Pencil, Star, Trash2 } from "@/icons";
+import { Archive, Monitor, Pencil, Star, Trash2 } from "@/icons";
 
 import { cn } from "@/lib/cn";
-import { conversationLabel, type BotConversation } from "@/lib/bot-conversations";
+import { conversationLabel, conversationOfTask, type BotConversation } from "@/lib/bot-conversations";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { nextRename } from "@/lib/rename";
@@ -13,12 +13,16 @@ import type { Ask } from "@/components/organisms/app-frame/AskConfirm";
 import { createMenuController, MenuContextTrigger, menuGroups, MenuRows, SharedMenu } from "@/components/molecules/Menu";
 import { stampClock, threadUpdatedLabel } from "@/lib/thread-times";
 import { useRelativeNow } from "@/lib/use-relative-now";
+import { useMoveTargets } from "@/components/organisms/computers/BotDeviceMove";
+import { moveThreadToDevice } from "@/state/server-data/devices";
 import { useProjectRename } from "@/state/server-data/projects";
+import { useStore } from "@/state/store";
 import { useStoreRef } from "@/state/store-ref";
 import type { GroupedConversations } from "@/lib/project-groups";
 import { ChildThreads, ThreadRow, type SwitcherMenu } from "./ChildThreads";
 import { projectKey, ProjectRow } from "./ProjectRows";
 import { IconButton } from "@/components/atoms/IconButton";
+import type { WireDevice } from "../../../../../../packages/shared/device-link";
 
 interface ConversationRowsProps {
   botId: string;
@@ -47,7 +51,15 @@ export function ConversationRows({ botId, conversations, grouped, kind, onOpen, 
   const [controller] = useState(() => createMenuController<string>());
   const [renaming, setRenaming] = useState<string | null>(null);
   const store = useStoreRef(), renameProject = useProjectRename();
-  const conversationOf = (threadId: string) => conversations.find((conversation) => conversation.threadId === threadId);
+  const bot = useStore().state.bots.find((one) => one.id === botId), devices = useMoveTargets(bot);
+  const moveTo = (threadId: string, { id, name }: WireDevice) => moveThreadToDevice(botId, threadId, id)
+    .then(({ afterReply }) => store.dispatch({ type: "notice", notice: { kind: "note", botName: null, text: t(afterReply ? "chat.conversations.movesAfterReply" : "chat.conversations.moving", { name }) } }))
+    .catch((error: unknown) => store.dispatch({ type: "error", message: friendlyError(error) }));
+  const listed = (threadId: string) => conversations.find((conversation) => conversation.threadId === threadId);
+  const conversationOf = (threadId: string) => {
+    const task = listed(threadId) ? undefined : bot?.tasks?.find((one) => one.threadId === threadId);
+    return bot && task ? conversationOfTask(bot, task) : listed(threadId);
+  };
   const hasActions = ({ main }: BotConversation) => Boolean(onDelete || (!main && (onRename || onArchive)));
   const isInProject = (threadId: string) => grouped !== undefined && !grouped.startedUnder.has(threadId);
   const renamedTo = (threadId: string) => (title: string | null) => {
@@ -56,8 +68,12 @@ export function ConversationRows({ botId, conversations, grouped, kind, onOpen, 
   };
   const projectOfKey = (key: string) => grouped?.projects.find(({ project }) => projectKey(project.id) === key)?.project;
   const actionsOf = (conversation: BotConversation) => menuGroups([[
-    onSetMain && isInProject(conversation.threadId) ? { key: "main", label: t("sidebar.bot.simple.setMainThread"), icon: <Star size={16} />, onSelect: () => onSetMain(conversation.threadId) } : null,
+    onSetMain && listed(conversation.threadId) && isInProject(conversation.threadId) ? { key: "main", label: t("sidebar.bot.simple.setMainThread"), icon: <Star size={16} />, onSelect: () => onSetMain(conversation.threadId) } : null,
     onRename && !conversation.main ? { key: "rename", label: t("chat.conversations.rename"), icon: <Pencil size={16} />, onSelect: () => setRenaming(conversation.threadId) } : null,
+    onRename && devices.length && !conversation.main && !conversation.hostedOn && isInProject(conversation.threadId) ? {
+      key: "device", label: t("sidebar.grok.moveToDevice"), icon: <Monitor size={16} />,
+      submenu: devices.map((device) => ({ key: device.id, label: device.name, onSelect: () => moveTo(conversation.threadId, device) })),
+    } : null,
     onArchive && !conversation.main ? { key: "archive", label: t("chat.conversations.archive"), icon: <Archive size={16} />, disabled: conversation.busy, onSelect: () => onArchive(conversation.threadId) } : null,
     onDelete ? { key: "delete", label: t("chat.conversations.delete"), icon: <Trash2 size={16} />, danger: true, disabled: conversation.busy, onSelect: () => onDelete(conversation) } : null,
   ]]);
@@ -87,7 +103,7 @@ export function ConversationRows({ botId, conversations, grouped, kind, onOpen, 
               if (renaming === node.id) return <RenameField title={conversation.title} onDone={renamedTo(node.id)} />;
               return (
                 <MenuContextTrigger payload={node.id} disabled={!hasActions(conversation)} data-conversation={node.id} className="rounded-field data-open:bg-ink/[0.05]">
-                  <ThreadRow node={node} branch={branch} named={named} menu={childMenu} own={{ current: conversation.current, unread: conversation.unread, onOpen: () => onOpen(node.id) }} />
+                  <ThreadRow node={node} branch={branch} named={named} menu={childMenu} own={listed(node.id) && { current: conversation.current, unread: conversation.unread, onOpen: () => onOpen(node.id) }} />
                 </MenuContextTrigger>
               );
             }}

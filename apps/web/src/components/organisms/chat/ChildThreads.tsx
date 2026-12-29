@@ -33,7 +33,7 @@ export interface OwnConversation {
 
 function DeviceName({ id }: { id: string }) {
   const name = useDevices().value?.devices.find((device) => device.id === id)?.name;
-  return name ? <span className="ms-auto max-w-[40%] shrink-0 truncate font-normal text-ink-tertiary"><bdi>{name}</bdi></span> : null;
+  return name ? <span data-tip-clipped={name} className="ms-auto max-w-[40%] shrink-0 truncate font-normal text-ink-tertiary"><bdi>{name}</bdi></span> : null;
 }
 
 export function ThreadRow({ node, branch, named, menu, own }: { node: WorkNode; branch: TreeBranch | undefined; named: boolean; menu?: SwitcherMenu; own?: OwnConversation }) {

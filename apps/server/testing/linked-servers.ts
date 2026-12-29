@@ -33,7 +33,7 @@ export interface LinkedServer extends RestartableServer {
   address: string;
   /** The Device id other servers list it by. */
   id: string;
-  stopKeepingTailscaleOnline(): Promise<void>;
+  stopKeepingTailscaleOnline(signal?: NodeJS.Signals): Promise<void>;
   startSignedOutOfTailscale(): Promise<void>;
   unlink(): Promise<void>;
   relink(): void;

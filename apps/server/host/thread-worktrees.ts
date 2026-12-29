@@ -36,17 +36,28 @@ export function createThreadWorktrees({ dataDir, settings, projects, threads }: 
   const settingUp = new Map<string, Promise<void>>();
   const holds = (folder: string | null | undefined): folder is string => Boolean(folder && held.holding(folder));
 
-  async function open({ repo, commit, subfolder }: StartPoint, assertWanted: () => void = () => {}): Promise<OpenedWorktree> {
+  const parentFor = (repo: string): string => {
     const named = join(settings().folder ?? worktreesDir(dataDir), basename(repo));
-    const made = await held.make({ repo, commit, into: existsSync(join(named, ".git")) ? `${named}-worktrees` : named, project: (await projectOf(repo))?.id });
+    return existsSync(join(named, ".git")) ? `${named}-worktrees` : named;
+  };
+  const openedAt = (made: MadeWorktree, subfolder: string): OpenedWorktree => {
+    const inside = join(made.root, subfolder);
+    return { cwd: existsSync(inside) ? inside : made.root, made };
+  };
+
+  async function open({ repo, commit, subfolder }: StartPoint, assertWanted: () => void = () => {}): Promise<OpenedWorktree> {
+    const made = await held.make({ repo, commit, into: parentFor(repo), project: (await projectOf(repo))?.id });
     try {
       assertWanted();
     } catch (error) {
       await held.undo(made);
       throw error;
     }
-    const inside = join(made.root, subfolder);
-    return { cwd: existsSync(inside) ? inside : made.root, made };
+    return openedAt(made, subfolder);
+  }
+
+  async function openArrived({ repo, subfolder }: Omit<StartPoint, "commit">, unpack: (into: string) => Promise<MadeWorktree>): Promise<OpenedWorktree> {
+    return openedAt(held.hold(await unpack(parentFor(repo)), (await projectOf(repo))?.id), subfolder);
   }
 
   async function setUp({ repo, root, branch }: ListedWorktree, back: keyof typeof BACK_LINE, signal: AbortSignal): Promise<void> {
@@ -64,6 +75,7 @@ export function createThreadWorktrees({ dataDir, settings, projects, threads }: 
 
   return {
     open,
+    openArrived,
     holds,
     undo: ({ made }: OpenedWorktree): Promise<void> => held.undo(made),
 

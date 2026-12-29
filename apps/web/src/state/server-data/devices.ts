@@ -48,5 +48,8 @@ export function useDeviceSaves(deviceId: string): DeviceSaves {
 export const sendBotToDevice = (botId: string, deviceId: string, confirm: string | undefined): Promise<unknown> =>
   sendTo(THIS_DEVICE, { path: `/api/device-moves/${botId}`, method: "POST", body: { deviceId, confirm } });
 
+export const moveThreadToDevice = (botId: string, threadId: string, device: string): Promise<{ afterReply: boolean }> =>
+  sendTo(THIS_DEVICE, { path: `/api/bots/${botId}/tasks/${threadId}/device`, method: "POST", body: { device } });
+
 export const startOnDevice = (bot: Pick<Bot, "id" | "threadId">, device: string, message: string): Promise<unknown> =>
   sendTo(THIS_DEVICE, { path: `/api/bots/${bot.id}/device-threads`, method: "POST", body: { device, threadId: bot.threadId, message } });

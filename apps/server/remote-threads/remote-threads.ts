@@ -31,6 +31,8 @@ import { conversationLanguage, serverLine } from "../server-lines.ts";
 import { hasQueuedSteeredMessages, queuedThreadPosition } from "../steer-queue.ts";
 import { savedTask, threadTitleFrom, type BotRecord, type Message, type Store, type TaskRecord } from "../store.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
+import type { WorkBroughtHere } from "../runtime/types.ts";
+import type { MovedThread } from "../thread-moves/link-routes.ts";
 import { limitRemoteThreads, livesOnThisDevice, remoteParent, remoteThreadState, remoteThreadStates, registerRemoteThread, reportRemoteThread, startRemoteThread, type RemoteThreadState } from "./link-routes.ts";
 import { appsOf, botApps, botLimits, createPersonas, hostedBot, readOnlyApprovals, readOnlyOf, remoteScope, UNKNOWN_LIMITS, type BotLimits, type HostedBot, type PersonasDeps } from "./persona.ts";
 import { createThreadMessages } from "./thread-messages.ts";
@@ -71,6 +73,7 @@ const hostedSchema = z.object({
   apps: botApps.optional(),
   approvals: readOnlyApprovals.optional(),
   parent: remoteParent,
+  answersNobody: z.boolean().optional(),
   depth: z.number().int().min(1).default(1),
   startedAt: z.number(),
   place: broughtHereSchema.optional(),
@@ -331,7 +334,7 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
   const unsettled = new Set(saved.hosted.map((record) => record.threadId));
   function settle(): void {
     let changed = false;
-    for (const record of saved.hosted) {
+    for (const record of saved.hosted.filter((one) => !one.answersNobody)) {
       if (liveState(record)) unsettled.add(record.threadId);
       if (!unsettled.has(record.threadId) || liveState(record) || deps.workUnder(record.bot.botId, record.threadId)) continue;
       unsettled.delete(record.threadId);
@@ -724,6 +727,37 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     save();
   }
 
+  function hostMoved({ threadId, title, bot, botName, parent, depth, toolScope, apps, approvals, askedByPerson, goesOn }: MovedThread, task: TaskRecord, from: string, place: WorkBroughtHere): void {
+    const record: HostedRemoteThread = {
+      threadId, bot, botName, title, parentDeviceId: from, parent: parent ?? { botId: bot.botId, botName, threadId }, ...(parent ? {} : { answersNobody: true }),
+      depth, toolScope, apps, approvals, startedAt: task.createdAt, place,
+    };
+    const toldBefore = goesOn ? null : lastOutcome(store.activePath(threadId));
+    if (toldBefore) record.reported = { ...toldBefore, delivered: true };
+    saved.hosted = [...saved.hosted.filter((one) => one.threadId !== threadId), record];
+    unsettled.add(threadId);
+    hosted.set(threadId, record);
+    hostedBotRecord(bot, botName, { ...task, ...(parent ? { parent: { botId: parent.botId, threadId: parent.threadId } } : {}) });
+    save();
+    if (askedByPerson && deps.neverHere()) personWentAhead(threadId);
+    store.patchTask(bot.botId, threadId, { unread: task.unread });
+  }
+
+  function movedAway(from: BotRecord, thread: TaskRecord, deviceId: string, project: string, goesOn: boolean): void {
+    const parent = { botId: from.id, botName: from.name, threadId: thread.openedBy?.threadId ?? thread.threadId };
+    const asked = store.activePath(thread.threadId).findLast((row) => row.role === "user");
+    saved.started = [...saved.started.filter((one) => one.threadId !== thread.threadId), {
+      threadId: thread.threadId, deviceId, title: thread.title, parent, origin: workOrigin(asked), project, startedAt: thread.createdAt, state: goesOn ? "running" : "done",
+      toldReadOnly: limitsOf(from, thread.threadId).approvals === "read-only",
+    }];
+    save();
+  }
+
+  function stayedAfterAll(threadId: string): void {
+    saved.started = saved.started.filter((one) => one.threadId !== threadId);
+    save();
+  }
+
   function keepUnder(bot: HostedBot, from: BotRecord, threadIds: string[]): void {
     const moving = (from.tasks ?? []).filter((task) => threadIds.includes(task.threadId));
     if (!moving.length) return;
@@ -742,5 +776,5 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     return record && { title: deps.indexedTitle(threadId) ?? record.title, state: record.state };
   };
   const startedLive = (threadId: string) => ["running", "queued", "waiting-on-you"].includes(startedThread(threadId)?.state ?? "");
-  return { whyNotOn, mayReadOn, whyNotAgainHere, personWentAhead, wentAheadOnNever: (threadId: string) => wentAhead.has(threadId), forgetWhoWentAhead, worksForABotOn, startedThread, startedLive, internalRoutes, personas, readToOpen, queueWaitsForRead, routes, slotOwner, limitsOf, hostedFor, hostedDepth, hosts, hostedBots, keepOpened, keepUnder, settleSoon, families: saved, owesResult, waitsElsewhere, stopThreads: workers.stopThreads };
+  return { whyNotOn, mayReadOn, whyNotAgainHere, personWentAhead, wentAheadOnNever: (threadId: string) => wentAhead.has(threadId), forgetWhoWentAhead, worksForABotOn, startedThread, startedLive, internalRoutes, personas, readToOpen, queueWaitsForRead, routes, slotOwner, limitsOf, hostedFor, hostedDepth, hosts, hostedBots, keepOpened, keepUnder, hostMoved, movedAway, stayedAfterAll, settleSoon, families: saved, owesResult, waitsElsewhere, stopThreads: workers.stopThreads };
 }

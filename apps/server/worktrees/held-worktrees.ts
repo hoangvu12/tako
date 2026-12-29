@@ -83,12 +83,17 @@ export function createHeldWorktrees({ dataDir, threads, rulesFor, folderOf, now 
     return repo;
   }
 
+  function hold(made: MadeWorktree, project: string | undefined): MadeWorktree {
+    const { repo, root, branch, start } = made;
+    list.put({ repo, root, branch, start, madeAt: now(), project, needsSetup: true });
+    return made;
+  }
+
   return {
     async make({ project, ...from }: Parameters<typeof makeWorktree>[0] & { project?: string }): Promise<MadeWorktree> {
-      const made = await makeWorktree(from), { repo, root, branch, start } = made;
-      list.put({ repo, root, branch, start, madeAt: now(), project, needsSetup: true });
-      return made;
+      return hold(await makeWorktree(from), project);
     },
+    hold,
 
     async undo(made: MadeWorktree): Promise<void> {
       await undoWorktree(made);

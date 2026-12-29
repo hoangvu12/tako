@@ -28,6 +28,7 @@ export const ACTION_KINDS = {
   "remote-command": { what: "Run a command on another computer", asks: "checked", stays: "nothing", staysIfAsked: "bar" },
   "start-work": { what: "Start longer work or a helper", asks: "checked", stays: "in full" },
   "other-device": { what: "Put a bot, or a chat's work, on another device", asks: "checked", stays: "grey text", staysIfAsked: "bar" },
+  "move-thread": { what: "Move a chat's work to another device", asks: "card", stays: "grey text", staysIfAsked: "bar" },
   "message-bot": { what: "Message or steer another bot or thread", asks: "never", stays: "grey text" },
   "own-work": { what: "Make or change a routine, a skill or a bot's instructions", asks: "checked", stays: "grey text" },
   "own-memory": { what: "Save or change what a bot remembers", asks: "never", stays: "grey text" },

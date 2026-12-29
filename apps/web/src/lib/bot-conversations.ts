@@ -15,6 +15,7 @@ export interface BotConversation {
   unread: boolean;
   busy: boolean;
   group?: true;
+  hostedOn?: string;
 }
 
 const isListed = (task: Task, bot: Pick<Bot, "threadId">) =>
@@ -22,20 +23,24 @@ const isListed = (task: Task, bot: Pick<Bot, "threadId">) =>
 
 const recency = (task: Pick<Task, "updatedAt" | "createdAt">) => task.updatedAt ?? task.createdAt ?? 0;
 
+export function conversationOfTask(bot: Pick<Bot, "threadId" | "mainThreadId" | "tasks">, task: Task): BotConversation {
+  return {
+    threadId: task.threadId,
+    title: task.title,
+    at: recency(task),
+    main: task.threadId === botOpensTo(bot, false),
+    current: task.threadId === bot.threadId,
+    unread: Boolean(task.unread) && task.threadId !== bot.threadId,
+    busy: Boolean(task.busy),
+    ...(task.chatGroup ? { group: true as const } : {}),
+    ...(task.hostedOn ? { hostedOn: task.hostedOn } : {}),
+  };
+}
+
 export function botConversations(bot: Pick<Bot, "threadId" | "mainThreadId" | "tasks">): BotConversation[] {
-  const main = botOpensTo(bot, false);
   return (bot.tasks ?? [])
     .filter((task) => isListed(task, bot))
-    .map((task) => ({
-      threadId: task.threadId,
-      title: task.title,
-      at: recency(task),
-      main: task.threadId === main,
-      current: task.threadId === bot.threadId,
-      unread: Boolean(task.unread) && task.threadId !== bot.threadId,
-      busy: Boolean(task.busy),
-      ...(task.chatGroup ? { group: true as const } : {}),
-    }))
+    .map((task) => conversationOfTask(bot, task))
     .sort((a, b) => Number(b.main) - Number(a.main) || b.at - a.at);
 }
 

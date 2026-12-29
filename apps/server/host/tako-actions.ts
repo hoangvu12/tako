@@ -242,9 +242,17 @@ export function createTakoActions(deps: TakoActionsDeps) {
     return name ? { count, name } : undefined;
   }
 
-  function subjectOf(call: Pick<PreparedCall, "action" | "input">, language: string | undefined): string {
+  function threadMoveOf({ action, input }: Pick<PreparedCall, "action" | "input">, inChat?: string): { device: string; thread?: string } | undefined {
+    if (action.id !== "thread.move-to-device") return undefined;
+    const device = String(input.device), threadId = String(input.threadId);
+    return { device: deps.device(device)?.name ?? device, ...(threadId === inChat ? {} : { thread: deps.nameOf("conversation", threadId) ?? threadId }) };
+  }
+
+  function subjectOf(call: Pick<PreparedCall, "action" | "input">, language: string | undefined, inChat: string): string {
     const deleted = conversationsDeletedBy(call);
     if (deleted) return serverLine(language, deleted.count === 1 ? "server.approval.deleteConversation" : "server.approval.deleteConversations", deleted);
+    const moves = threadMoveOf(call, inChat);
+    if (moves) return serverLine(language, moves.thread ? "server.approval.moveConversation" : "server.approval.moveThisThread", { device: moves.device, title: moves.thread ?? "" });
     const bot = call.action.id === "bot.delete" ? deps.nameOf("bot", String(call.input.id)) : undefined;
     return bot ? serverLine(language, "server.approval.deleteBotNamed", { name: bot }) : call.action.title;
   }
@@ -276,7 +284,7 @@ export function createTakoActions(deps: TakoActionsDeps) {
     const askEachTime = staysBehind.length > 0 || unseen;
     const deletedName = action.id === "bot.delete" ? deps.nameOf("bot", String(input.id)) : undefined, requestId = randomUUID();
     const request: AskFirstRequest = {
-      tool: TAKO_ACTION_CARD, kind, subject: subjectOf(call, conversationLanguage(ctx.threadId)), change: `${undone ? change : changeInWords(call, true)}${namesIt ? "" : `\nbelongs to: ${belongsToBot}`}`, ...(belongsToBot ? { belongsToBot } : {}), input: { action: action.id, ...input, ...(leftThere ? { doesNotMoveAlong: leftThere } : {}), ...(call.device ? { on: call.device.name } : {}) },
+      tool: TAKO_ACTION_CARD, kind, subject: subjectOf(call, conversationLanguage(ctx.threadId), ctx.threadId), change: threadMoveOf(call) ? serverLine(conversationLanguage(ctx.threadId), "server.approval.moveThreadCarries") : `${undone ? change : changeInWords(call, true)}${namesIt ? "" : `\nbelongs to: ${belongsToBot}`}`, ...(belongsToBot ? { belongsToBot } : {}), input: { action: action.id, ...input, ...(leftThere ? { doesNotMoveAlong: leftThere } : {}), ...(call.device ? { on: call.device.name } : {}) },
       ...(call.device ? { identity: call.device.id } : {}),
       ...(askEachTime ? {} : { oncePerScript: action.id }),
       ...(deletedName ? { requestId } : {}),

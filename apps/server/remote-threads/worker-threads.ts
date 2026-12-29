@@ -239,6 +239,7 @@ export function createWorkerThreads(deps: WorkerThreadsDeps) {
       const openedByAsker = changesNothing(input) && asker.deviceId !== undefined && local.task.openedBy?.botId === asker.botId;
       if (!openedByAsker && !inTree(input.threadId, asker)) throw new DeviceLinkError(403, notYours(input.threadId));
       if (input.outside && !changesNothing(input) && !local.task.outside) throw new DeviceLinkError(403, OUTSIDE_STAYS_HERE);
+      if (input.action === "message" && families.started.some(({ threadId }) => threadId === input.threadId)) throw new DeviceLinkError(409, "That thread is moving to another device right now. Send the message again in a moment.");
       return here(input);
     }
     const found = await elsewhere(input, asker, by);

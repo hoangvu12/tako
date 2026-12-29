@@ -6,6 +6,7 @@ import {
 import { Icon } from "@/components/atoms/icons/Icon";
 import { useOpenWhileOn } from "@/components/atoms/off";
 import { cn } from "@/lib/cn";
+import { usePhoneLayout } from "@/lib/use-media-query";
 import { keepEscapeInside, POPUP_EDGE, POPUP_GAP, usePopupHome, useClosesOnBack } from "./popup";
 import { HEADING, popupRow, SHEET } from "./popup-look";
 import { submenuPatience } from "./submenu-patience";
@@ -59,7 +60,7 @@ function RowFace({ row }: { row: MenuRow }) {
 }
 
 function Submenu({ row, rows, dense }: { row: MenuRow; rows: readonly MenuRow[]; dense: boolean }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(false), phone = usePhoneLayout();
   const sheet = useRef<HTMLDivElement>(null);
   const [patience] = useState(() => submenuPatience(() => sheet.current, () => setOpen(false)));
   useEffect(() => {
@@ -81,7 +82,7 @@ function Submenu({ row, rows, dense }: { row: MenuRow; rows: readonly MenuRow[];
       <MenuSubTrigger data-menu-key={row.key} title={row.title} disabled={row.disabled} className={rowCls(row, dense)} onPointerMove={(event) => patience.startsFrom({ x: event.clientX, y: event.clientY })}>
         <RowFace row={row} />
       </MenuSubTrigger>
-      <MenuSubContent ref={sheet} aria-label={row.label} data-submenu={row.key} sideOffset={10} alignOffset={0} collisionPadding={POPUP_EDGE} onPointerEnter={patience.arrived} onKeyDown={keepEscapeInside} className={cn(SHEET, ROOM, NARROW)}>
+      <MenuSubContent ref={sheet} aria-label={row.label} data-submenu={row.key} side={phone ? "bottom" : undefined} align={phone ? "end" : undefined} sideOffset={phone ? POPUP_GAP : 10} alignOffset={0} collisionPadding={POPUP_EDGE} onPointerEnter={patience.arrived} onKeyDown={keepEscapeInside} className={cn(SHEET, ROOM, NARROW)}>
         <MenuRows rows={rows} dense={dense} />
       </MenuSubContent>
     </MenuSub>

@@ -1,3 +1,4 @@
+import { cardKind } from "../../../../../../packages/shared/kinds-of";
 import { Fragment, memo, useState, type ReactNode } from "react";
 import { lowerFirst, upperFirst } from "@/lib/lower-first";
 import { ChevronDown, Send, ShieldCheck } from "@/icons";
@@ -129,6 +130,7 @@ function approvalWords(pending: Pending, botName?: string): { line: string; summ
   if (ask) return { line: ask.line, summary: ask.detail, detail: "" };
   if (card?.settingsChange) return { line: settingsTitle(card.settingsChange, settingWords([])), detail: "" };
   const askLine = askFirstLine(card, botName ?? t("approval.someone"));
+  if (askLine && card && cardKind(card) === "move-thread") return { line: askLine, summary: detail, detail: "" };
   if (askLine) return { line: askLine, inline: detail, detail };
   const appLine = appActionLine(card);
   if (appLine) return { line: appLine, detail };
@@ -160,8 +162,8 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
   const [openFor, setOpenFor] = useState<string>();
   const { card } = pending.message;
   if (card?.script) return <ScriptCard key={pending.requestId} card={card} script={card.script} asker={bot} name={botName ?? asker?.name ?? t("approval.someone")} pager={pager} actions={actions} />;
-  if (isStepCard(card)) return <PermissionCardPanel key={pending.requestId} pending={pending} name={botName ?? asker?.name ?? t("approval.someone")} pager={pager} actions={actions} />;
-  const open = openFor === pending.requestId;
+  if (isStepCard(card) && cardKind(card) !== "move-thread") return <PermissionCardPanel key={pending.requestId} pending={pending} name={botName ?? asker?.name ?? t("approval.someone")} pager={pager} actions={actions} />;
+  const movesThread = card !== undefined && cardKind(card) === "move-thread", open = openFor === pending.requestId;
   const outbound = pending.message.card ? outboundSummary(pending.message.card) : undefined;
   const purchase = pending.message.card?.purchase;
   const settings = pending.message.card?.settingsChange;
@@ -178,7 +180,7 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
     ? <BotAvatar bot={asker} state="happy" size={14} animated={false} motion="none" motionKey={0} label="" />
     : <ShieldCheck size={12} aria-hidden="true" />;
   const source = asker?.name ?? botName ?? t("approval.someone");
-  const hasMore = Boolean(hidden || more);
+  const hasMore = Boolean(hidden || more) && !movesThread;
   const titled = !askerNamedAbove || hasMore;
   return (
     <div
