@@ -9,9 +9,9 @@
 // from entering standby; closing the lid or pressing the power button still enters standby, which no app can refuse.
 import { spawn as spawnChild } from "node:child_process";
 
-const ES_CONTINUOUS_SYSTEM_REQUIRED = "0x80000001";
+const ES_CONTINUOUS_SYSTEM_REQUIRED = 0x80000001;
 
-export function systemAwakeCommand(platform, parentPid) {
+function systemAwakeCommand(platform, parentPid) {
   if (platform === "darwin") return { file: "/usr/bin/caffeinate", args: ["-s", "-w", String(parentPid)] };
   if (platform === "win32") {
     const script = [
@@ -26,24 +26,25 @@ export function systemAwakeCommand(platform, parentPid) {
 }
 
 export function createSystemAwake({ platform = process.platform, parentPid = process.pid, spawn = spawnChild, log } = {}) {
+  let wanted = false;
   let child = null;
   return {
     start() {
-      if (child) return;
+      if (wanted) return;
+      wanted = true;
       const command = systemAwakeCommand(platform, parentPid);
       if (!command) return;
       try {
-        const started = spawn(command.file, command.args, { stdio: "ignore", windowsHide: true, detached: false });
-        child = started;
-        started.once("error", (error) => { if (child === started) child = null; log?.(`system awake: could not hold (${error.message})`); });
-        started.once("exit", (code) => { if (child === started) { child = null; if (code) log?.(`system awake: the hold ended (exit ${code})`); } });
+        child = spawn(command.file, command.args, { stdio: "ignore", windowsHide: true, detached: false });
+        child.once("error", (error) => log?.(`system awake: could not hold (${error.message})`));
+        child.once("exit", (code) => { if (code) log?.(`system awake: the hold ended (exit ${code})`); });
         log?.(`system awake: holding (${command.file})`);
       } catch (error) {
-        child = null;
         log?.(`system awake: could not hold (${error instanceof Error ? error.message : String(error)})`);
       }
     },
     stop() {
+      wanted = false;
       const running = child;
       child = null;
       if (!running) return;

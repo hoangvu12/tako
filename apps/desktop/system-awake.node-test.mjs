@@ -1,19 +1,30 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import { createRoutineWakeHold } from "./routine-wake.mjs";
-import { createSystemAwake, systemAwakeCommand } from "./system-awake.mjs";
+import { createSystemAwake } from "./system-awake.mjs";
 
-test("macOS holds caffeinate -s tied to the app; Windows holds ES_CONTINUOUS | ES_SYSTEM_REQUIRED in a hidden PowerShell", () => {
-  assert.deepEqual(systemAwakeCommand("darwin", 4242), { file: "/usr/bin/caffeinate", args: ["-s", "-w", "4242"] });
-  const windows = systemAwakeCommand("win32", 4242);
-  assert.equal(windows.file, "powershell.exe");
-  assert.ok(windows.args.includes("Hidden"));
-  const script = windows.args.at(-1);
-  assert.match(script, /SetThreadExecutionState\(\[uint32\]0x80000001\)/);
-  assert.match(script, /Wait-Process -Id 4242/);
-  assert.equal(systemAwakeCommand("linux", 4242), null);
+const heldByWindows = () => execFileSync("powercfg.exe", ["/requests"], { encoding: "utf8" });
+async function until(ready) {
+  for (const end = Date.now() + 30_000; !ready() && Date.now() < end;) await sleep(500);
+  return ready();
+}
+
+test("Windows itself lists the hold while it is on, and no longer once it is released", { skip: process.platform !== "win32" }, async () => {
+  const log = [];
+  const awake = createSystemAwake({ log: (line) => log.push(line) });
+  const listed = () => /SYSTEM:(?:(?!AWAYMODE:)[^])*powershell\.exe/i.test(heldByWindows());
+  assert.equal(listed(), false);
+  awake.start();
+  try {
+    assert.equal(await until(listed), true, log.join("\n"));
+  } finally {
+    awake.stop();
+  }
+  assert.equal(await until(() => !listed()), true);
 });
 
 function fakeSpawn() {
@@ -26,7 +37,7 @@ function fakeSpawn() {
   return { spawn, children };
 }
 
-test("one helper at a time, stopped on release, started again after it exits on its own", () => {
+test("one helper at a time, stopped on release; one that fails is not started again until the next hold", () => {
   const { spawn, children } = fakeSpawn();
   const awake = createSystemAwake({ platform: "darwin", parentPid: 7, spawn });
   awake.start();
@@ -37,6 +48,9 @@ test("one helper at a time, stopped on release, started again after it exits on 
   assert.equal(children[0].killed, true);
   awake.start();
   children[1].emit("exit", 1);
+  awake.start();
+  assert.equal(children.length, 2);
+  awake.stop();
   awake.start();
   assert.equal(children.length, 3);
 });
