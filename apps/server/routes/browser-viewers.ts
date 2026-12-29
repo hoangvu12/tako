@@ -26,12 +26,12 @@ export interface BrowserViewerRouteDeps {
   viewers: Pick<BrowserLive, "open" | "action">;
   /** Who is watching, as a hold of the browser knows them: every view and device of one person shares their hold. */
   person(auth: RequestAuth): string;
-  browser(botId: string): Promise<{ botId: string; session: string; spec: Spec } | Failure>;
+  browser(botId: string, threadId: string | null): Promise<{ botId: string; session: string; spec: Spec } | Failure>;
   /** Whether a view opened for `session` still shows the bot's current browser to a live sign-in. */
-  current(botId: string, session: string, auth: RequestAuth): boolean;
+  current(botId: string, session: string, auth: RequestAuth, threadId: string | null): boolean;
   /** The chat's tab in the browser open on one of the person's own computers, while it works there; only they see it. */
   deviceTab?(botId: string, threadId: string, auth: RequestAuth): DeviceTab | Failure | null;
-  recent?(botId: string): Promise<{ open: boolean; closed: ClosedBrowser | null } | Failure>;
+  recent?(botId: string): Promise<{ open: boolean; unreachable?: boolean; closed: ClosedBrowser | null } | Failure>;
   close?(botId: string): Promise<{ closed: boolean } | Failure>;
 }
 
@@ -46,7 +46,7 @@ async function recentRoute(deps: BrowserViewerRouteDeps, botId: string, index: s
   const state = await deps.recent!(botId);
   if ("error" in state) return json(res, state.status, { error: state.error });
   if (index === undefined) {
-    return json(res, 200, { open: state.open, closed: state.closed && { at: state.closed.at,
+    return json(res, 200, { open: state.open, ...(state.unreachable ? { unreachable: true } : {}), closed: state.closed && { at: state.closed.at,
       tabs: state.closed.tabs.map((tab) => ({ title: tab.title, url: tab.url, image: tab.image !== null })) } });
   }
   const image = state.closed?.tabs[Number(index)]?.image;
@@ -80,8 +80,8 @@ async function deviceRoute(deps: BrowserViewerRouteDeps, tab: DeviceTab, which: 
 
 export function createBrowserViewerRoutes(deps: BrowserViewerRouteDeps): RouteHandler {
   return async ({ req, res, url, path, method, auth, json, readBody }) => {
-    const onDevice = DEVICE_TAB.exec(path), threadId = onDevice && url.searchParams.get("threadId");
-    const tab = threadId ? deps.deviceTab?.(onDevice[1]!, threadId, auth) : null;
+    const onDevice = DEVICE_TAB.exec(path), threadId = url.searchParams.get("threadId");
+    const tab = onDevice && threadId ? deps.deviceTab?.(onDevice[1]!, threadId, auth) : null;
     if (tab) {
       res.setHeader("cache-control", "no-store");
       return "error" in tab ? json(res, tab.status, { error: tab.error }) : deviceRoute(deps, tab, onDevice![2]!, { req, res, url, method, auth, json, readBody });
@@ -94,10 +94,10 @@ export function createBrowserViewerRoutes(deps: BrowserViewerRouteDeps): RouteHa
     if (!live) return PASS;
     const botId = live[1]!, which = live[2]!;
     res.setHeader("cache-control", "no-store");
-    const browser = await deps.browser(botId);
+    const browser = await deps.browser(botId, threadId);
     if ("error" in browser) return json(res, browser.status, { error: browser.error });
     const owner = ownerOf(auth);
-    const isCurrent = () => deps.current(browser.botId, browser.session, auth);
+    const isCurrent = () => deps.current(browser.botId, browser.session, auth, threadId);
 
     if (method === "GET" && which === "live") {
       req.socket.setTimeout(0);

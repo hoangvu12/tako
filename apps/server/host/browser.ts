@@ -62,6 +62,7 @@ export interface BrowserHostDeps {
   /** A shared company workspace: the server's network is the operator's, so the stored local-sites switch and allow-list are ignored. */
   PORT: number;
   boxChrome?(botId: string, turn?: BrowserTurn): Promise<string | false | null>;
+  boxChromeAnswers(url: string): Promise<unknown>;
   onVirtualComputer?(turn: BrowserTurn): boolean;
   /** The bot asked the person to sign in or pass a check in its browser and the card is still open: while they hold
    * that browser, its calls are refused rather than held back, because they may be typing a password. */
@@ -71,6 +72,8 @@ export interface BrowserHostDeps {
   onDevice?(turn: BrowserTurn): boolean;
   broadcast(frame: Extract<ServerFrame, { kind: "computer-pointer" }>): void;
 }
+
+export const BOX_BROWSER_UNREACHABLE = "The computer's browser can't be reached right now. Try again in a moment.";
 
 type Spec = { command: string; args?: readonly string[]; env: Record<string, string> };
 
@@ -227,9 +230,11 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     const next = { cdpUrl, free: (attached?.free ?? Promise.resolve()).catch(() => {}).then(async () => {
       const closed = await closeBrowser(session, spec);
       await browserRuntime.close(session);
-      if (closed) return;
+      if (!closed) throw new Error("The browser is still connected to this bot's earlier computer. Try again in a moment.");
+      await deps.boxChromeAnswers(cdpUrl).catch(() => { throw Object.assign(new Error(BOX_BROWSER_UNREACHABLE), { status: 503 }); });
+    }).catch((error: unknown) => {
       if (attachedTo.get(session) === next) attachedTo.delete(session);
-      throw new Error("The browser is still connected to this bot's earlier computer. Try again in a moment.");
+      throw error;
     }) };
     attachedTo.set(session, next);
     return next.free;

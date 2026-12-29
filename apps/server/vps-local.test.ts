@@ -125,27 +125,32 @@ it("doesn't take the end of a connection for a failure, though docker and ssh th
   } finally { relay.close(); }
 });
 
-it.skipIf(process.platform === "win32").each([[0, 0], [1, 4]])("reopens a closed Chromium through the screen's own controller, which exits with %i", (controllerExit, relayExit) => {
+it.skipIf(process.platform === "win32").each([["at once", 1, 0], ["only on the third try, on a slow computer", 3, 0], ["never", Infinity, 4]])("reopens a closed Chromium through the screen's own controller, which starts it %s", (_when, startsOnTry, relayExit) => {
   const relay = boxChromeExecArgs("a".repeat(64)).at(-1)!;
   const setup = `import atexit, json, socket, subprocess, time
 opened = []
 atexit.register(lambda: print(json.dumps(opened)))
-time.sleep = lambda delay: None
+clock = [0]
+time.monotonic = lambda: clock[0]
+def sleep(delay): clock[0] += max(delay, 1)
+time.sleep = sleep
 class Connection:
     def settimeout(self, value): pass
     def sendall(self, value): pass
     def shutdown(self, value): pass
     def recv(self, count): return b""
 def connect(*args):
-    if not opened: raise OSError("not listening")
+    if len(opened) < ${startsOnTry === Infinity ? 1e9 : startsOnTry}: raise OSError("not listening")
     return Connection()
 socket.create_connection = connect
 def controller(args, **kwargs):
     opened.append(args)
-    if ${controllerExit}: raise subprocess.CalledProcessError(${controllerExit}, args)
+    if len(opened) < ${startsOnTry === Infinity ? 1e9 : startsOnTry}: raise subprocess.CalledProcessError(1, args)
 subprocess.run = controller
 `;
   const { status, stdout } = spawnSync("python3", ["-I", "-c", setup + relay], { input: "", encoding: "utf8" });
   expect(status).toBe(relayExit);
-  expect(JSON.parse(stdout)).toEqual([["/usr/local/bin/tako-screen", "primary-browser-ensure"]]);
+  const asked = JSON.parse(stdout) as string[][];
+  if (relayExit === 0) expect(asked).toHaveLength(startsOnTry);
+  expect(new Set(asked.map(String))).toEqual(new Set(["/usr/local/bin/tako-screen,primary-browser-ensure"]));
 });

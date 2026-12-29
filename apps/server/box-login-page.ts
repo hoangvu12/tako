@@ -5,6 +5,7 @@ import { CdpConnection, type CdpSession } from "./browser/cdp/connection.ts";
 import { webSocketTransport } from "./browser/cdp/transport.ts";
 import { BOTS_SCRIPT_RAN_AT } from "./browser-bots-script.ts";
 import type { FillLoginDeps } from "./login-fill.ts";
+import { BOX_CHROME_START_MS } from "./vps-local.ts";
 
 export type LoginInput = Pick<FillLoginDeps, "engine" | "insertText" | "press" | "click" | "reloadIfBotsScriptRan">;
 
@@ -25,11 +26,12 @@ export interface BoxLoginOptions {
 
 export async function boxChromeSocket(httpUrl: string): Promise<string> {
   const base = new URL(httpUrl);
+  const late = AbortSignal.timeout(BOX_CHROME_START_MS);
   let last = "it did not answer";
-  for (let attempt = 0; attempt < VERSION_ATTEMPTS; attempt++) {
+  for (let attempt = 0; attempt < VERSION_ATTEMPTS && !late.aborted; attempt++) {
     if (attempt) await new Promise<void>((resolve) => setTimeout(resolve, VERSION_RETRY_MS));
     try {
-      const answer = await fetch(new URL("/json/version", base).toString(), { signal: AbortSignal.timeout(8_000) });
+      const answer = await fetch(new URL("/json/version", base).toString(), { signal: late });
       const body = answer.ok ? await answer.json() as { webSocketDebuggerUrl?: unknown } : null;
       const socket = typeof body?.webSocketDebuggerUrl === "string" ? new URL(body.webSocketDebuggerUrl) : null;
       if (socket) {

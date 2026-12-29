@@ -150,7 +150,7 @@ import {
   type SteerOutcome,
   newId,
 } from "./contracts.ts";
-import { automaticBackups, recoveryCapabilityError, startupBackups } from "./automatic-recovery.ts"; import { backupsWithout, createTurnModels } from "./own-models.ts"; import { anyBotGetsHost, awaitsFirstStart, createdOnDesktopStart, withThreadComputer } from "./computer-hosts.ts"; import { createGoneModel } from "./host/gone-model.ts"; import { chatBackups } from "./chat-backups.ts";
+import { automaticBackups, recoveryCapabilityError, startupBackups } from "./automatic-recovery.ts"; import { backupsWithout, createTurnModels } from "./own-models.ts"; import { anyBotGetsHost, awaitsFirstStart, createdOnDesktopStart, hostLabel, withThreadComputer } from "./computer-hosts.ts"; import { createGoneModel } from "./host/gone-model.ts"; import { chatBackups } from "./chat-backups.ts";
 import { createQuotaSwitchHost } from "./host/quota-switch.ts"; import { quotaSwitchEnabled } from "./quota-switch.ts";
 import { decodeGeneratedImage } from "./generated-image.ts";
 import { isDiskFull } from "./sqlite-rollback.ts"; import { configureDiskRoom, guardDiskFullRejections, reserveBytesFromEnv } from "./disk-room.ts"; import { createStorageHost } from "./host/storage-host.ts"; import { createMcpServersHost } from "./host/mcp-servers-host.ts"; import { createLimitTakeover, signedOutStop } from "./host/limit-takeover.ts"; import { createRateLimitWaits } from "./rate-limit-wait.ts";
@@ -327,7 +327,7 @@ import { createHumanCheckWatch, readHumanCheckPage, reloadHumanCheckPage } from 
 import { runSiteBlockLadder } from "./host/site-block-ladder.ts";
 import { pendingCheckCard, withoutCheckAsk } from "./host/check-ask-filter.ts";
 import { staticOwnPorts } from "./browser/egress/registry.ts";
-import { boxBrowserRoute, browserCallComputerResource } from "./box-browser-route.ts";
+import { boxBrowserRoute, browserCallComputerResource } from "./box-browser-route.ts"; import { boxChromeSocket } from "./box-login-page.ts";
 import { BotLogins, cardLoginPlace, cardSignInElsewhere, observeSignInPage, type ObservedPage } from "./bot-logins.ts";
 import { relayFrame } from "./browser-relay.ts";
 import { recentTabs } from "./browser-recent-tabs.ts";
@@ -336,7 +336,7 @@ import { parseLoginFields, parseTotpField, createLoginRoutes } from "./routes/lo
 import { loginSite } from "../../packages/shared/logins.ts";
 import { BUILT_IN_BROWSER_SYSTEM_PROMPT, CONTROL_BROWSER_SYSTEM_PROMPT, browserEngineStatus, browserMissingPrompt, browserMissingWhy, type BrowserMissing, whichBrowserLine } from "./browser-engine.ts";
 import { chromeLauncher } from "./browser/chrome/launcher.ts"; import { chromeHost } from "./browser/chrome/resolve.ts";
-import { botThreadLimitText, maxConcurrentBotThreads } from "./bot-thread-limits.ts"; import { createBrowserSeats } from "./host/browser-seats.ts"; import { createBrowserCall } from "./host/browser-call.ts"; import { createBrowserHost } from "./host/browser.ts";import { createScreenFrameSource, rememberTurnFrame, type ScreenCapture } from "./screen-frame-source.ts";
+import { botThreadLimitText, maxConcurrentBotThreads } from "./bot-thread-limits.ts"; import { createBrowserSeats } from "./host/browser-seats.ts"; import { createBrowserCall } from "./host/browser-call.ts"; import { BOX_BROWSER_UNREACHABLE, createBrowserHost } from "./host/browser.ts";import { createScreenFrameSource, rememberTurnFrame, type ScreenCapture } from "./screen-frame-source.ts";
 import { screenFrameHash, settledFrameIsNews } from "./screen-frame-gate.ts"; import { screenSurfaceForTool, screenTouchingTool } from "../../packages/shared/tool-surface.ts";
 import { RoutineRequestService } from "./routine-requests.ts"; import { routineRunCard, routineRunFallbackText } from "./routine-run-card.ts";
 import { createRefusedHandoffs } from "./host/refused-handoffs.ts"; import { automationContextText, createAutomationReports, newestAutomationLines } from "./automation-reports.ts"; import { hideBotMadeChats } from "./background-threads.ts"; import { createAutomationDestinations } from "./automation-destinations.ts"; import { readableRoutineChat, routineChatNote, type RoutineChatGate } from "./routine-chat-since.ts"; import { chainRefusal, requestedChain } from "./routine-chain.ts"; import { localMinute, routineNewsHeld } from "./host/proactive-prefs.ts"; import { createProactive } from "./host/proactive.ts"; import { READ_AND_DRAFT_REFUSAL } from "./read-and-draft.ts"; import { createPresenceRoutes } from "./routes/presence.ts";
@@ -1704,6 +1704,7 @@ async function botBoxChrome(botId: string, turn?: { threadId: string; generation
     const url = await vps.vpsBoxChrome(mounted.config, mounted.ownerId, mounted.containerId, undefined, mounted.screenLease ? { containerId: mounted.containerId, target: mounted.screenLease.target, live: () => mounted.screenLease!.live() } : undefined);
     return url ?? false;
   }
+  if (turn && onVirtualComputer(turn)) return false;
   if (route === "host") return null;
   if (route === "none") return false;
   const target = shared ? sharedComputerVpsTarget(cfg, shared) : { ownerId: bot.id, config: vpsConfigForBot(cfg, bot) };
@@ -1711,6 +1712,14 @@ async function botBoxChrome(botId: string, turn?: { threadId: string; generation
   if (shared && vpsDefaults().independentScreens && !screen) throw new Error("Wake this bot screen before opening its browser");
   const url = await vps.vpsBoxChrome(target.config, target.ownerId, screen?.containerId, undefined, screen);
   return url ?? false;
+}
+
+async function boxUnreachable(bot: BotRecord): Promise<boolean> {
+  const shared = sharedComputerOf(bot);
+  if (!shared && !browsesInOwnBox(bot)) return false;
+  const target = shared ? sharedComputerVpsTarget(cfg, shared) : { ownerId: bot.id, config: vpsConfigForBot(cfg, bot) };
+  const { daemonUp, container, ready } = await vps.vpsComputerStatus(target.config, target.ownerId);
+  return !daemonUp || (container === "running" && !ready);
 }
 
 async function computerOfBrowser(turn: TurnOwner & { botId: string }): Promise<RunOnComputer | null> {
@@ -1726,7 +1735,7 @@ const {
   browserRuntime, browserToolCall, browserLive, deviceBrowser, usedBrowserSessions, browserSweep, temporaryBrowserSessions,
   currentBrowserSession, forgetTemporaryBrowser, browserIntegration,
   browserReady, hostBrowserUsable, currentBrowserSpec, xSessionTarget, xSessionRead, browserRunning, loginInput, closeBrowser, eraseDeletedBrowser, engineSummary, signedInSitesTarget, uploadPaths, flushBrowsers,
-} = createBrowserHost({ cfg, rememberSecret: (value, kind) => heldSecrets.remember(value, kind), store: () => store, webAddresses: () => deviceLink.webAddresses(), boxChrome: botBoxChrome, onVirtualComputer, turnResources, isAtWork, mintInternalCapability: capability => mintInternalCapability({ ...capability,
+} = createBrowserHost({ cfg, rememberSecret: (value, kind) => heldSecrets.remember(value, kind), store: () => store, webAddresses: () => deviceLink.webAddresses(), boxChrome: botBoxChrome, boxChromeAnswers: boxChromeSocket, onVirtualComputer, turnResources, isAtWork, mintInternalCapability: capability => mintInternalCapability({ ...capability,
   ...(sharedComputerTurns.get(capability.threadId) ? { sharedComputerId: sharedComputerTurns.get(capability.threadId)!.computerId } : {}),
   ...(turnVpsTargets.get(capability.threadId)?.screenLease ? { screenGeneration: turnVpsTargets.get(capability.threadId)!.screenLease!.target.generation } : {}),
 }), DESKTOP_MANAGED, PORT, signingIn: (botId) => computerControl.snapshot(botId).help?.place === "browser",
@@ -4208,7 +4217,7 @@ async function mountSharedVps(computer: SharedComputer, botId: string, owner: Tu
       opts.onClaimed(capture);
     },
   });
-  return virtualComputer(owner, botId, { host: "team", awake: () => awake, wake: async () => awake });
+  return virtualComputer(owner, botId, { host: "team", name: rentedName(botId, owner.threadId, computer.name), awake: () => awake, wake: async () => awake });
 }
 
 function cloudEngine(instance: ReturnType<typeof registry.get>, model?: string): CloudEngine & { name: string } {
@@ -4246,6 +4255,7 @@ async function moveTurn(turn: InternalCapability, place: Surface): Promise<strin
   if (place === "local") {
     const device = chosenDevice(botId, threadId) ?? deviceLink.id;
     if (device !== deviceComputers.deviceOf(turn)) computerTools.endScripts(threadId);
+    virtualComputers.leave(turn);
     deviceComputers.open(turn, device);
   } else {
     const isMounted = isOwnCloudMounted(turn);
@@ -4298,7 +4308,7 @@ async function mountBotVps(
     }
     return (await attach(remote, remote.sshAlias, opts.start)).computer;
   }).catch((error: unknown) => { if (turnVpsTargets.get(owner.threadId)?.generation !== owner.generation) vpsThreadEnded(bot.id, owner.threadId); throw error; });
-  const turn = { host: alias, awake: () => attached?.computer ?? null, wake };
+  const turn = { host: alias, name: rentedName(bot.id, owner.threadId, alias), awake: () => attached?.computer ?? null, wake };
   if (opts.now) return prepareVpsTurn(owner, bot.id, alias, async () => {
     const remote = await provision();
     if (!remote.ready || !remote.sshAlias) return { problem: remote.problem ?? null, reachable: remote.daemonUp, outdated: vpsDesktopOutdated(remote) && !vpsDesktopSelfUpdates(remote) };
@@ -4312,8 +4322,10 @@ async function mountBotVps(
   return { integration: virtualComputer(owner, bot.id, turn), asleep: true as const };
 }
 
-function virtualComputer(owner: TurnOwner, botId: string, turn: Omit<VirtualTurn, "pointed">) {
-  virtualComputers.open(owner, { ...turn, pointed: (pointer) => broadcast({ kind: "computer-pointer", botId, threadId: owner.threadId, ...pointer }) });
+const rentedName = (botId: string, threadId: string, otherwise: string) => computers.threadComputers.cloudName(botId, threadId) ?? hostLabel(otherwise) ?? otherwise;
+
+function virtualComputer(owner: TurnOwner, botId: string, turn: Omit<VirtualTurn, "pointed" | "shows">) {
+  virtualComputers.open(owner, { ...turn, shows: (using) => broadcast({ kind: "computer-use", botId, threadId: owner.threadId, using }), pointed: (pointer) => broadcast({ kind: "computer-pointer", botId, threadId: owner.threadId, ...pointer }) });
   return computerServer(botId, owner);
 }
 
@@ -5847,7 +5859,7 @@ const browserCall = createBrowserCall<InternalCapability>({
   modeOf: (turn) => decidingTurn(turn).mode,
   nobodyWatches: ({ threadId }) => proactive.looks.isLookThread(threadId), pressed: ({ threadId }, step, isSure) => proactive.fence.pressed(threadId, step, isSure), notPaid: ({ threadId }, step) => { checkIn.purchases.notPaid(); proactive.fence.notPressed(threadId, step); },
   stopped: (turn, sorted, { name, args }, signal) => stepGate(screenTurn(turn), browserStep(sorted, name, args, threadLanguage(turn.threadId)), { signal, script: turn.scriptRun }),
-  onVirtualComputer, wakeOrSayWhyNot: (turn, signal) => virtualComputers.wakeOrSayWhyNot(turn, signal),
+  onVirtualComputer, showingOnVirtual: virtualComputers.showing, wakeOrSayWhyNot: (turn, signal) => virtualComputers.wakeOrSayWhyNot(turn, signal),
   computerResource: (turn, bot) => {
     const remote = turnVpsTargets.get(turn.threadId);
     return browserCallComputerResource({ mountedResource: remote?.generation === turn.generation ? mountedVpsResource(remote) : undefined, ownBoxResource: vpsResourceKey(bot.id, vpsSshAliasForBot(cfg, bot) ?? ""),
@@ -5860,12 +5872,28 @@ const browserCall = createBrowserCall<InternalCapability>({
   whyNoBrowser: (turn) => onVirtualComputer(turn) || !toolsOfTurn(turn) ? null : pickFirst(turn), messageFileRootsForThread, attachmentNameInThread, lockedThread, factLines: (memoryId, needle, limit) => factsMentioning(botScope(memoryId), needle, limit),
 });
 
+const RENTED_COMPUTER_ANSWERS_WITHIN_MS = 30_000;
+async function rentedBrowser(botId: string, threadId: string) {
+  const rented = virtualComputers.inUse(threadId);
+  if (!rented) return null;
+  if (await virtualComputers.wakeOrSayWhyNot(rented.owner, AbortSignal.timeout(RENTED_COMPUTER_ANSWERS_WITHIN_MS))) return null;
+  return browserIntegration(botId, store.bot(botId)?.browserProfile, rented.owner);
+}
+
+async function tabPicture(botId: string, threadId: string): Promise<string | null> {
+  const browser = await rentedBrowser(botId, threadId).catch(() => null);
+  if (!browser) return null;
+  const frame = await browserRuntime.previewFrame(browser.session, () => relayFrame(browser.spec, browser.session)).catch(() => null);
+  return frame && `data:image/jpeg;base64,${frame.png}`;
+}
+
 async function pictureForCard(botId: string, threadId: string): Promise<string | null> {
   if (store.botByThread(threadId)?.id !== botId) return null;
   if (deviceComputers.inUse(threadId)) {
     const jpeg = await deviceComputers.picture(threadId);
     return jpeg && `data:image/jpeg;base64,${jpeg}`;
   }
+  if (virtualComputers.inUse(threadId)?.using.watch === "tab") return tabPicture(botId, threadId);
   const entry = screenPollers.get(threadId);
   await entry?.capture();
   return entry?.last ? `data:${entry.last.mime};base64,${entry.last.png}` : null;
@@ -8566,7 +8594,7 @@ const controlTools = createControlTools<InternalCapability>({
 });
 const secretRefusal = (error: Error & { status?: number }): ToolResult => { if (error.status !== 400) throw error; return { content: [{ type: "text", text: error.message }], isError: true }; };
 ROUTES.push(createPermissionRulesRoute({ rules: cardRules, person: (auth, req) => pressedByPerson(auth, req, DESKTOP_MANAGED) }));
-ROUTES.push(createComputerUseRoutes({ view: deviceControl.view, change: deviceControl.change, inUse: deviceComputers.inUse, picture: pictureForCard, person: (auth) => madeByPerson(auth, DESKTOP_MANAGED) }));
+ROUTES.push(createComputerUseRoutes({ view: deviceControl.view, change: deviceControl.change, inUse: (threadId) => deviceComputers.inUse(threadId) ?? virtualComputers.inUse(threadId)?.using ?? null, picture: pictureForCard, person: (auth) => madeByPerson(auth, DESKTOP_MANAGED) }));
 const threadDepthHere = (threadId: string) => threadDepth(threadId, (id) => { const owner = store.botByThread(id); const task = owner && store.taskByThread(owner.id, id); return task?.parent?.threadId ?? task?.openedBy?.threadId; }, remoteThreads.hostedDepth);
 const threadResults = createThreadResults({ store, hostedBots: remoteThreads.hostedBots, lines: openedLines, wentQuiet: handoffTicks.kick, busy: hasTurnToFinish, workUnder: threadWorkUnder, awaitsAnswerOrHandOff: (threadId) => coordinator.awaitingAnswer(threadId) || coordinator.awaitingTeammateThreads().has(threadId), deliver: (bot, task, parentThreadId, { messageId, ok, result }, accepted, origin) => {
   const text = `#${task.title} ${ok ? "finished" : "failed"} [thread id: ${task.threadId}]:\n\n${clippedReport(result)}`;
@@ -8910,12 +8938,13 @@ ROUTES.push(createStatusRoutes({
 
 ROUTES.push(desktopViewer.route);
 ROUTES.push(createBrowserViewerRoutes({ viewers: browserLive, person: (auth) => (auth.kind === "session" ? actorKey(auth) : "local-owner"),
-  browser: async (botId) => {
+  browser: async (botId, threadId) => {
     const bot = store.bot(botId);
     if (!bot) return { status: 404, error: "no such bot" };
     if (!browserToolsEnabled(cfg) || bot.browser === false) return { status: 409, error: "Enable this bot's browser in its profile first." };
-    const browser = await browserIntegration(bot.id, bot.browserProfile);
-    return browser ? { botId: bot.id, session: browser.session, spec: browser.spec } : { status: 503, error: "Install the browser first." };
+    const isRented = threadId !== null && virtualComputers.inUse(threadId) !== null;
+    const browser = isRented ? await rentedBrowser(bot.id, threadId).catch(() => null) : await browserIntegration(bot.id, bot.browserProfile);
+    return browser ? { botId: bot.id, session: browser.session, spec: browser.spec } : { status: 503, error: isRented ? BOX_BROWSER_UNREACHABLE : "Install the browser first." };
   },
   deviceTab: (_botId, threadId, auth) => {
     const using = deviceComputers.inUse(threadId);
@@ -8929,9 +8958,9 @@ ROUTES.push(createBrowserViewerRoutes({ viewers: browserLive, person: (auth) => 
     };
     return { watch: async (view, res) => { await readChoice().catch(() => {}); return tabView.watch(using.deviceId, { ...view, chat: threadId }, res, { allowed, tabGone: () => deviceComputers.tabGone(threadId) }); }, act: (action) => tabView.act(using.deviceId, { ...action, chat: threadId }), close: () => tabView.close(using.deviceId, threadId) };
   },
-  current: (botId, session, auth) => {
+  current: (botId, session, auth, threadId) => {
     const current = store.bot(botId);
-    return !!current && current.browser !== false && browserToolsEnabled(cfg) && currentBrowserSession(current.id, current.browserProfile) === session
+    return (!threadId || virtualComputers.inUse(threadId) !== null) && !!current && current.browser !== false && browserToolsEnabled(cfg) && currentBrowserSession(current.id, current.browserProfile) === session
       && (auth.kind !== "session" || sessions.isLive(auth.session.id));
   },
   recent: async (botId) => {
@@ -8939,7 +8968,7 @@ ROUTES.push(createBrowserViewerRoutes({ viewers: browserLive, person: (auth) => 
     if (!bot) return { status: 404, error: "no such bot" };
     if (!browserToolsEnabled(cfg) || bot.browser === false) return { open: false, closed: null };
     const current = await currentBrowserSpec(bot.id, bot.browserProfile);
-    if (!current) return { open: false, closed: null };
+    if (!current) return { open: false, closed: null, unreachable: await boxUnreachable(bot) };
     return { open: browserRunning(current.session, current.spec), closed: recentTabs.get(current.session) };
   },
   close: async (botId) => {

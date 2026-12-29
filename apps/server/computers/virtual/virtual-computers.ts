@@ -1,3 +1,4 @@
+import type { ComputerInUse } from "../../../../packages/shared/computer-use.ts";
 import { plainComputerFailure } from "../../../../packages/shared/computer-unreachable.ts";
 import { HARNESS_CALL_BUDGET_MS } from "../../harness-budget.ts";
 import { harnessMcpTokenEnv } from "../../harness-mcp-token.ts";
@@ -6,6 +7,7 @@ import { trail, trailError } from "../../trail.ts";
 import type { ComputerTarget } from "../computer-tools.ts";
 import { inWords, openDesktopSession, type DesktopProgram, type DesktopSession } from "../device-control/desktop-session.ts";
 import { programCall, type DesktopTool } from "../device-control/desktop-tools.ts";
+import { createWatching, type Watching } from "../watching.ts";
 import { pointedSteps, pointerOf, type BotPointer } from "./bot-pointer.ts";
 
 const CALL_LIMIT_MS = HARNESS_CALL_BUDGET_MS - 20_000;
@@ -20,14 +22,16 @@ export interface AwakeComputer {
 
 export interface VirtualTurn {
   host: string;
+  name: string;
   awake(): AwakeComputer | null;
   wake(): Promise<AwakeComputer>;
   pointed(pointer: BotPointer): void;
+  shows(using: ComputerInUse | null): void;
 }
 
 export interface TurnOwner { threadId: string; generation: string }
 
-interface OpenTurn { generation: string; turn: VirtualTurn; wake?: Promise<AwakeComputer> }
+interface OpenTurn { generation: string; turn: VirtualTurn; watching: Watching; wake?: Promise<AwakeComputer> }
 
 class StillStarting extends Error {}
 
@@ -138,12 +142,45 @@ export function createVirtualComputers({ budgetMs = HARNESS_CALL_BUDGET_MS }: { 
     }
   }
 
+  async function showing<T>(owner: TurnOwner, tool: string, work: () => Promise<T>): Promise<T> {
+    const open = turnOf(owner);
+    if (!open) return work();
+    const { watching } = open;
+    const isThere = () => turnOf(owner) === open && open.watching === watching;
+    if (!open.turn.awake()) watching.uses(tool);
+    const result = await watching.during(tool, work, isThere);
+    if (isThere() && open.turn.awake()) watching.used(tool);
+    return result;
+  }
+
+  const inUse = ({ turn, watching }: OpenTurn): ComputerInUse | null => {
+    const watch = watching.now();
+    return watch && { deviceId: null, name: turn.name, watch };
+  };
+
+  const watchingOf = (open: () => OpenTurn) => createWatching(() => open().turn.shows(inUse(open())));
+
   return {
     open({ threadId, generation }: TurnOwner, turn: VirtualTurn): void {
-      turns.set(threadId, { generation, turn });
+      const open: OpenTurn = { generation, turn, watching: watchingOf(() => open) };
+      turns.set(threadId, open);
     },
     close(owner: TurnOwner): void {
-      if (turnOf(owner)) turns.delete(owner.threadId);
+      const open = turnOf(owner);
+      if (!open) return;
+      open.watching.nothing();
+      turns.delete(owner.threadId);
+    },
+    showing,
+    leave(owner: TurnOwner): void {
+      const open = turnOf(owner);
+      if (!open) return;
+      open.watching.nothing();
+      open.watching = watchingOf(() => open);
+    },
+    inUse(threadId: string): { using: ComputerInUse; owner: TurnOwner } | null {
+      const open = turns.get(threadId), using = open && inUse(open);
+      return using ? { using, owner: { threadId, generation: open.generation } } : null;
     },
     host: (owner: TurnOwner): string | null => turnOf(owner)?.turn.host ?? null,
     asleep(owner: TurnOwner): boolean {
@@ -162,7 +199,7 @@ export function createVirtualComputers({ budgetMs = HARNESS_CALL_BUDGET_MS }: { 
     },
     target(owner: TurnOwner): ComputerTarget | null {
       const open = turnOf(owner);
-      return open ? { call: (name, args, signal) => call(owner, open, name as DesktopTool, args, signal) } : null;
+      return open ? { call: (name, args, signal) => showing(owner, name, () => call(owner, open, name as DesktopTool, args, signal)) } : null;
     },
   };
 }

@@ -27,7 +27,7 @@ export function LocalBrowserSection({ bot, wide = false, onBrowserClosed, onlyWh
   onBrowserClosed?: () => void;
 }) {
   const { state, dispatch } = useStore();
-  const { open, known } = useLocalBrowser(bot.id, bot.threadId, bot.browser !== false);
+  const { open, unreachable, known } = useLocalBrowser(bot.id, bot.threadId, bot.browser !== false);
   const [override, setOverride] = useState<Override | null>(null);
   const [signIn, setSignIn] = useState<{ url: string; site: string; nonce: number } | null>(null);
   const pill = useRef<HTMLButtonElement | null>(null);
@@ -72,5 +72,6 @@ export function LocalBrowserSection({ bot, wide = false, onBrowserClosed, onlyWh
   const from = override?.kind === "started" ? override.from : null;
   if (onlyWhileOpen && !live) return null;
   return live ? <LocalBrowserLive key={`${bot.id}\n${bot.threadId ?? ""}`} bot={bot} wide={wide} from={from} started={override?.kind === "started" && override.startPage} signIn={signIn} onClosed={ended("closed")} onEnded={ended("ended")} />
+    : unreachable && !override ? <p className={cn("py-4 text-center text-body text-ink-secondary", wide && "m-auto")}>{t("deviceScreen.noAnswer", { name: t("localBrowser.label", { name: bot.name }) })}</p>
     : known || late || override ? <LocalBrowserClosed bot={bot} wide={wide} pill={pill} onStart={start} /> : null;
 }

@@ -2,10 +2,10 @@ import type { ComputerAnswer, ComputerInUse, ComputerMay, ComputerQuestion, Comp
 import type { WireEvent } from "../../../packages/shared/bot-work.ts";
 import { settledWithin } from "../auto-vm-claims.ts";
 import { TAB_ADDRESSES_TOOL } from "../browser/open-browser/tab-addresses.ts";
-import { closesItsTabs, isBrowserTool } from "../browser/tools.ts";
 import { CONTROL_WAIT_MS } from "../control-client.ts";
 import type { ToolResult } from "./code-mode/script-tool.ts";
 import type { ComputerTarget, ComputerTurn } from "./computer-tools.ts";
+import { createWatching, type Watching } from "./watching.ts";
 
 export type ComputerRefusal = "ask" | "never" | ComputerUnavailable | { stopped: ComputerStop };
 export interface DeviceAnswer extends ToolResult { cut?: { stopped: ComputerStop } | "lost" }
@@ -77,8 +77,6 @@ export const whyThreadStopped = (name: string): string =>
 
 const refuse = (text: string): ToolResult => ({ content: [{ type: "text", text }], isError: true, endsScript: true });
 
-const LONG_CALL_MS = 2_000;
-
 export interface ChatOnDevice extends ComputerTurn { deviceId: string; worksThere: boolean }
 
 interface OpenTurn {
@@ -86,7 +84,7 @@ interface OpenTurn {
   computer: ComputerQuestion;
   asking?: Promise<string | null>;
   used: boolean;
-  watch?: ComputerInUse["watch"];
+  watching: Watching;
   troubles: Set<ComputerTrouble>;
   callsRunning: number;
   stopped: boolean;
@@ -100,28 +98,15 @@ export function createDeviceComputers(deps: DeviceComputersDeps) {
     return entry?.turn.generation === turn.generation ? entry : undefined;
   };
 
-  function noteUse(entry: OpenTurn, tool: string): void {
-    if (tool === TAB_ADDRESSES_TOOL || of(entry.turn) !== entry) return;
+  function counts(entry: OpenTurn, tool: string): boolean {
+    if (tool === TAB_ADDRESSES_TOOL || of(entry.turn) !== entry) return false;
     entry.used = true;
-    const watch = isBrowserTool(tool) && entry.watch !== "screen" ? "tab" : "screen";
-    if (entry.watch === watch) return;
-    entry.watch = watch;
-    deps.changed(entry.turn, { ...entry.computer, watch });
-  }
-
-  function nothingToWatch(entry: OpenTurn): void {
-    if (!entry.watch) return;
-    entry.watch = undefined;
-    deps.changed(entry.turn, null);
+    return true;
   }
 
   function noLongerUses(entry: OpenTurn): void {
     entry.used = false;
-    nothingToWatch(entry);
-  }
-
-  function tabGone(entry: OpenTurn): void {
-    if (entry.watch === "tab") nothingToWatch(entry);
+    entry.watching.nothing();
   }
 
   function tellOnce({ turn, computer, troubles }: OpenTurn, trouble: ComputerTrouble): void {
@@ -169,12 +154,9 @@ export function createDeviceComputers(deps: DeviceComputersDeps) {
 
   async function call(entry: OpenTurn, name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<ToolResult> {
     const { turn, computer } = entry;
-    const wasInUse = entry.watch !== undefined;
+    const wasInUse = entry.watching.now() !== null;
     const asked: DeviceCall = { chat: turn.threadId, turn: turn.generation, bot: deps.bot(turn.botId), tool: name, arguments: args };
-    const run = async () => {
-      const longCall = setTimeout(() => noteUse(entry, name), LONG_CALL_MS);
-      try { return await deps.control.call(computer.deviceId, asked, signal); } finally { clearTimeout(longCall); }
-    };
+    const run = () => entry.watching.during(name, () => deps.control.call(computer.deviceId, asked, signal), () => counts(entry, name));
     let answer = await run();
     if ("refused" in answer && answer.refused === "ask") {
       const no = await saidNo(entry, signal);
@@ -185,8 +167,7 @@ export function createDeviceComputers(deps: DeviceComputersDeps) {
     const { cut, ...result } = answer;
     if (cut) tellOnce(entry, cut === "lost" ? cut : STOP_IN_CHAT[cut.stopped]);
     if (typeof cut === "object") noLongerUses(entry);
-    else if (closesItsTabs(name)) tabGone(entry);
-    else noteUse(entry, name);
+    else if (counts(entry, name)) entry.watching.used(name);
     return result;
   }
 
@@ -204,7 +185,9 @@ export function createDeviceComputers(deps: DeviceComputersDeps) {
       if (of(turn)?.computer.deviceId === deviceId) return;
       leave(turn);
       const before = leftInTurn.get(turn.generation)?.find((one) => one.computer.deviceId === deviceId);
-      open.set(turn.threadId, before ?? { turn, computer: { deviceId, name: deps.nameOf(deviceId) }, troubles: new Set(), used: false, callsRunning: 0, stopped: false });
+      const computer = { deviceId, name: deps.nameOf(deviceId) };
+      const watching = createWatching((watch) => deps.changed(turn, watch && { ...computer, watch }));
+      open.set(turn.threadId, before ?? { turn, computer, watching, troubles: new Set(), used: false, callsRunning: 0, stopped: false });
     },
     leave,
     deviceOf: (turn: Pick<ComputerTurn, "threadId" | "generation">): string | null => of(turn)?.computer.deviceId ?? null,
@@ -225,10 +208,10 @@ export function createDeviceComputers(deps: DeviceComputersDeps) {
     tabGone(threadId: string): boolean {
       const entry = open.get(threadId);
       if (entry?.callsRunning) return false;
-      if (entry) tabGone(entry);
+      entry?.watching.tabGone();
       return true;
     },
-    chats: (): ChatOnDevice[] => [...open.values()].map(({ turn, computer, watch, callsRunning }) => ({ ...turn, deviceId: computer.deviceId, worksThere: Boolean(watch || callsRunning) })),
+    chats: (): ChatOnDevice[] => [...open.values()].map(({ turn, computer, watching, callsRunning }) => ({ ...turn, deviceId: computer.deviceId, worksThere: Boolean(watching.now() || callsRunning) })),
     turnCutOff(threadId: string): void {
       const entry = open.get(threadId);
       if (entry) entry.stopped = true;
@@ -237,13 +220,13 @@ export function createDeviceComputers(deps: DeviceComputersDeps) {
       const entry = of(turn);
       return entry ? { call: (name, args, signal) => counted(entry, call(entry, name, args, signal)) } : null;
     },
-    inUse(threadId: string): ComputerInUse | null {
-      const entry = open.get(threadId);
-      return entry?.watch ? { ...entry.computer, watch: entry.watch } : null;
+    inUse(threadId: string): (ComputerInUse & { deviceId: string }) | null {
+      const entry = open.get(threadId), watch = entry?.watching.now();
+      return watch ? { ...entry!.computer, watch } : null;
     },
     async picture(threadId: string): Promise<string | null> {
       const entry = open.get(threadId);
-      if (!entry?.watch || entry.stopped) return null;
+      if (!entry?.watching.now() || entry.stopped) return null;
       const { turn, computer } = entry;
       return deps.control.picture(computer.deviceId, { chat: turn.threadId, turn: turn.generation, bot: deps.bot(turn.botId) });
     },

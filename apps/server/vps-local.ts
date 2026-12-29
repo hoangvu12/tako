@@ -77,6 +77,7 @@ export async function forwardViewer(
 // The bot's browser is the Chromium on its own desktop, so the person watches it on the Screen and takes control of the
 // same window. Its DevTools port stays on the box's loopback (Chromium binds nothing else); each connection runs this as
 // uid 1000 inside the box over `docker exec`, which also reopens Chromium when someone closed it. No port is published.
+export const BOX_CHROME_START_MS = 60_000;
 const BOX_CHROME_RELAY = `import os, socket, subprocess, sys, threading, time
 def dial():
     try:
@@ -85,17 +86,17 @@ def dial():
         return None
 s = dial()
 if s is None:
-    try:
-        subprocess.run(["/usr/local/bin/tako-screen", "primary-browser-ensure"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20, check=True)
-    except (OSError, subprocess.SubprocessError):
-        sys.exit(4)
-    for _ in range(150):
-        time.sleep(0.1)
+    deadline = time.monotonic() + ${BOX_CHROME_START_MS / 1000}
+    while s is None and time.monotonic() < deadline:
+        try:
+            subprocess.run(["/usr/local/bin/tako-screen", "primary-browser-ensure"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20, check=True)
+        except (OSError, subprocess.SubprocessError):
+            pass
         s = dial()
-        if s is not None:
-            break
+        if s is None:
+            time.sleep(0.5)
 if s is None:
-    sys.exit(3)
+    sys.exit(4)
 s.settimeout(None)
 def up():
     while True:

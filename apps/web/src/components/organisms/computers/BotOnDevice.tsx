@@ -13,6 +13,7 @@ import { BotAvatar } from "@/components/atoms/Avatar";
 import { COMPUTER_FRAME_CLASS, COMPUTER_SCREEN_ASPECT } from "./ComputerScreenMascot";
 import { BotLine } from "./browser-strip";
 import { LocalBrowserLive } from "./LocalBrowserLive";
+import { OwnComputer } from "./OwnComputer";
 import { DeviceScreenView, PICTURE_LINE } from "./DeviceScreenView";
 import { deviceScreen } from "./screen-stream";
 
@@ -21,7 +22,7 @@ const LOOK_AGAIN_MS = 500;
 const RECONNECT_MS = 3_000;
 
 const controlsScreen = (using: ComputerInUse | null | undefined) =>
-  using?.watch === "screen" && deviceScreen(using.deviceId).read().control !== "no";
+  using?.watch === "screen" && using.deviceId !== null && deviceScreen(using.deviceId).read().control !== "no";
 
 const botUsing = (bot: Bot, { name }: ComputerInUse) => t("computer.botUsing", { name: bot.name, computer: name });
 
@@ -46,10 +47,12 @@ function Followed({ bot, wide, children }: { bot: Bot; wide: boolean; children: 
   if (shown === undefined) return null;
   return (
     <div className="contents" onKeyDownCapture={use} onPointerDownCapture={use} onWheelCapture={use}>
-      {!shown ? children : shown.watch === "tab" ? <OwnTab bot={bot} wide={wide} using={shown} /> : <Screen bot={bot} wide={wide} using={shown} />}
+      {!shown ? children : shown.watch === "tab" ? <OwnTab bot={bot} wide={wide} using={shown} /> : shown.deviceId === null ? <RentedScreen bot={bot} wide={wide} /> : <Screen bot={bot} wide={wide} using={shown} />}
     </div>
   );
 }
+
+const RentedScreen = ({ bot, wide }: { bot: Bot; wide: boolean }) => <div className={cn("flex min-w-0 flex-1 flex-col", wide && "overflow-y-auto px-3 pb-3")}><OwnComputer bot={bot} wakeOnOpen /></div>;
 
 const Under = ({ children }: { children: ReactNode }) => <div className="flex min-h-9 items-center justify-center"><p className={cn(PICTURE_LINE, "text-center")}>{children}</p></div>;
 
