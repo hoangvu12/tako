@@ -75,6 +75,7 @@ export function view(a: Assignment): HandoffView {
   if (a.title !== undefined) node.title = a.title;
   if (a.redoOf !== undefined) node.redoOf = a.redoOf;
   if (a.folder !== undefined) node.folder = a.folder;
+  if (a.broughtHere !== undefined) node.broughtHere = a.broughtHere;
   if (a.stoppedBy !== undefined) node.stoppedBy = a.stoppedBy;
   if (a.outcome !== undefined) node.outcome = a.outcome;
   if (a.outcomeDetail !== undefined) node.outcomeDetail = a.outcomeDetail;
@@ -184,6 +185,7 @@ export class RuntimeCoordinator implements Coordinator {
       ...(options.title ? { title: options.title } : {}),
       ...(options.redoOf ? { redoOf: options.redoOf } : {}),
       ...(options.folder ? { folder: options.folder } : {}),
+      ...(options.placeElsewhere ? { placeElsewhere: options.placeElsewhere } : {}),
       ...(options.files?.length ? { files: options.files } : {}),
       ...(options.passedOn ? { passedOn: options.passedOn } : {}),
       ...(options.doneWhen ? { doneWhen: options.doneWhen } : {}),

@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { workPlace } from "../carried-work/work-place.ts";
 import { passedOnSchema } from "../passed-on.ts";
 import { workOriginSchema } from "../peer-provenance.ts";
 import { linkRoute } from "../device-link/route.ts";
@@ -19,6 +20,7 @@ export const startRemoteThread = linkRoute("remote-thread-start",
     startId: z.string().optional(),
     title: z.string().trim().min(1).max(80),
     message: z.string().trim().min(1).max(100_000),
+    place: workPlace.extend({ project: z.string().min(1) }).optional(),
     modelSelection,
     engineNamed: z.boolean().default(true),
     origin: workOriginSchema,

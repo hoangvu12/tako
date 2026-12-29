@@ -8,14 +8,14 @@ import type { ThreadWorktrees } from "./thread-worktrees.ts";
 import { newSinceLastHandOver, passOn, passOnToFollowUp, type PersonWords } from "../passed-on.ts";
 import { AWAITED_SENT_NEXT } from "../peer-brief.ts";
 import { peerDeliveryReceipt, type PeerDeliveryReceipt } from "../peer-delivery.ts";
-import type { JobFile, JobFolder } from "../runtime/types.ts";
+import type { JobFile, JobFolder, JobPlaceElsewhere } from "../runtime/types.ts";
 import { personOnly } from "../runtime/questions.ts";
 import type { BotRecord, Store, TaskRecord } from "../store.ts";
 import type { Teammate } from "../teammates/teammates.ts";
 import { jobFile, withNote, type JobFiles } from "./job-files.ts";
 import { jobTitle, type JobLines } from "./job-lines.ts";
 import { OUTSIDE_STAYS_HERE } from "./outside-lineage.ts";
-import type { ProjectPlace } from "./project-place.ts";
+import { worksWithout, type ProjectPlace } from "./project-place.ts";
 import type { createQuestionRouting } from "./question-routing.ts";
 
 export interface JobCall {
@@ -53,6 +53,7 @@ export interface JobAnswer {
 export interface BotJobsDeps {
   store: Pick<Store, "bot" | "pairThread" | "taskByThread" | "activePath">;
   projectFolder: ProjectPlace["named"];
+  projectElsewhere: ProjectPlace["elsewhere"];
   startFor: ThreadWorktrees["startFor"];
   coordinator: Coordinator;
   lines: JobLines;
@@ -70,8 +71,8 @@ export interface BotJobsDeps {
   kickAway(): void;
 }
 
-const ENDED: ReadonlySet<HandoffView["status"]> = new Set(["completed", "failed", "cancelled"]);
-export const ended = (job: Pick<HandoffView, "status">): boolean => ENDED.has(job.status);
+const ENDED: ReadonlySet<string> = new Set(["completed", "failed", "cancelled"]);
+export const ended = (job: { status: string }): boolean => ENDED.has(job.status);
 
 const refuse = (status: number, error: string): JobAnswer => ({ status, body: { error } });
 
@@ -147,10 +148,19 @@ export function createBotJobs(deps: BotJobsDeps) {
     return inTurn ? "read" : "sent";
   }
 
-  async function folderFor(turn: JobTurn, call: JobCall, away: boolean): Promise<{ folder?: JobFolder; told?: string } | { error: string }> {
+  async function folderOn({ owner, device }: Teammate, { bot, threadId }: JobTurn, named: string | undefined, { isolation, consult }: JobCall): Promise<{ placeElsewhere?: JobPlaceElsewhere; note?: string } | { error: string }> {
+    const worktree = isolation === "worktree", own = worktree ? deps.ownFolder(store.taskByThread(bot.id, threadId)?.cwd) : undefined;
+    const asked = named ?? own;
+    const place = consult && !asked ? undefined : await deps.projectElsewhere(threadId, owner, asked);
+    if (!place) return worktree ? { error: 'Isolation "worktree" needs a project: name it in project.' } : {};
+    if ("notThere" in place) return { note: worksWithout(place.notThere, device) };
+    return "error" in place ? place : { placeElsewhere: { project: place.project.id, subfolder: place.subfolder, worktree, checkout: place.checkout } };
+  }
+
+  async function folderFor(turn: JobTurn, call: JobCall, away: Teammate | undefined): Promise<{ folder?: JobFolder; placeElsewhere?: JobPlaceElsewhere; note?: string; told?: string } | { error: string }> {
     const named = call.project && call.project.toLowerCase() !== "none" ? call.project : undefined;
-    if (away) return named || call.isolation === "worktree" ? { error: "That bot works on another computer, where project and isolation can't be used yet: leave them out and send what it needs in the message." } : {};
     if (call.project && !named) return call.isolation === "worktree" ? { error: 'project "none" is the other bot\'s own folder, which has no worktree: leave project or isolation out.' } : {};
+    if (away) return folderOn(away, turn, named, call);
     const place = named ? await deps.projectFolder(turn.threadId, named) : undefined;
     if (place && "error" in place) return place;
     const own = store.taskByThread(turn.bot.id, turn.threadId), cwd = place?.cwd ?? deps.ownFolder(own?.cwd);
@@ -173,9 +183,14 @@ export function createBotJobs(deps: BotJobsDeps) {
     }
     if (!botIds.length) return refuse(400, "Name the bot this goes to in bot_ids, or the job it belongs to in job.");
     if (new Set(botIds).size !== botIds.length) return refuse(400, "bot_ids name the same bot twice: send each bot its job once");
-    const place = await folderFor(turn, call, botIds.some((id) => deps.away(id)));
-    if ("error" in place) return refuse(400, place.error);
-    const { folder, told = "" } = place;
+    const folders = new Map<string, { folder?: JobFolder; placeElsewhere?: JobPlaceElsewhere; note?: string; told?: string }>();
+    const deviceOf = (botId: string) => deps.away(botId)?.owner ?? "here", askedFor = new Map(botIds.map((botId) => [deviceOf(botId), botId]));
+    for (const [device, botId] of askedFor) {
+      const folder = await folderFor(turn, call, deps.away(botId));
+      if ("error" in folder) return refuse(400, folder.error);
+      for (const one of botIds) if (deviceOf(one) === device) folders.set(one, folder);
+    }
+    const told = [...folders.values()].find((folder) => folder.told)?.told ?? "";
     const nameAsAsked = new Map(botIds.map((id) => [id, nameOf(id)]));
     turn.assertActive();
     const generation = turn.external?.begin(call.message) ?? turn.generation;
@@ -190,7 +205,7 @@ export function createBotJobs(deps: BotJobsDeps) {
         if (!away && !half) throw new Error("That bot no longer exists");
         if (half) deps.startedFor(half, threadId);
         const job = coordinator.enqueue(from, generation, turn.handoffId, { botId, threadId: half?.threadId ?? "", ...(away ? { device: away.owner } : {}) }, away ? call.message : withNote(call.message, files.copyToBot(botId, call.title, along)), {
-          title: call.title, mode, reply, ...(redoOf ? { redoOf } : {}), ...(folder ? { folder } : {}),
+          title: call.title, mode, reply, ...(redoOf ? { redoOf } : {}), folder: folders.get(botId)!.folder, placeElsewhere: folders.get(botId)!.placeElsewhere,
           ...(mode === "consult" ? {} : { passedOn: turn.personWords(passOn) }), ...(call.doneWhen ? { doneWhen: call.doneWhen } : {}),
           ...(call.expecting ? { expecting: true } : {}), ...(call.outputSchema ? { outputSchema: call.outputSchema } : {}), ...(away ? { files: along } : {}),
         });
@@ -206,10 +221,10 @@ export function createBotJobs(deps: BotJobsDeps) {
     coordinator.tick();
     deps.kickAway();
     receipts.push(...sent.map((id) => {
-      const job = coordinator.node(id)!, away = deps.away(job.botId);
+      const job = coordinator.node(id)!, away = deps.away(job.botId), note = folders.get(job.botId)!.note;
       const now = away && !away.online ? `${away.device} is off, so ${nameOf(job.botId)} gets it once it is back`
         : away ? `it runs on ${away.device}` : job.status === "queued" ? deps.waitingFor(job) : `${nameOf(job.botId)} started it now`;
-      return receipt(job, job.status === "queued" ? "queued" : "started", `Sent to ${nameOf(job.botId)} as job ${id}: "${call.title}". Now: ${now}.`);
+      return receipt(job, job.status === "queued" ? "queued" : "started", `Sent to ${nameOf(job.botId)} as job ${id}: "${call.title}". Now: ${now}.${note ? ` ${note}` : ""}`);
     }));
     if (turn.external) coordinator.endTurn(generation, { ok: sent.length > 0, text: sent.length ? "" : refused.join("; ") });
     if (!sent.length) return { status: 409, body: { receipts, error: refused.join("; ") } };

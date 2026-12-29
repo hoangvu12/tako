@@ -11,7 +11,7 @@ const PLAIN_PROPERTY = {
   description: "With device: true sends only the message, without your instructions, skills, MCP servers or memory. Use it for many threads at once that need no persona.",
 };
 const LIST_ON_A_DEVICE = { type: "string", description: "Optional: another of your devices, by name, for its own list: what a thread started there accepts." };
-const START_THREAD_ON_A_DEVICE = " With device, the thread runs on another of your devices instead, and its result resumes you the same way.";
+const START_THREAD_ON_A_DEVICE = " With device, the thread runs on another of your devices instead, and its result resumes you the same way; a project missing there is cloned or sent first.";
 
 type CatalogTool = { name: string; description: string; inputSchema: { properties: Record<string, unknown>; required?: readonly string[] } };
 
@@ -36,7 +36,7 @@ export async function callRemoteThread(
   if (body.here === true) return { here: String(body.device) };
   if (body.existing === true) return { text: threadExists(body) };
   const opened = `Started thread #${String(body.title)} on ${String(body.device)} [thread id: ${String(body.threadId)}].`;
-  const added = `${typeof body.taskId === "string" ? ` Task ${body.taskId}.` : ""}${Array.isArray(body.mcp) ? ` Its MCP servers: ${body.mcp.join(" ")}` : ""}${typeof body.warning === "string" ? `\n${body.warning}` : ""}`;
+  const added = `${typeof body.taskId === "string" ? ` Task ${body.taskId}.` : ""}${Array.isArray(body.mcp) ? ` Its MCP servers: ${body.mcp.join(" ")}` : ""}${typeof body.warning === "string" ? `\n${body.warning}` : ""}${Array.isArray(body.notes) ? `\n${body.notes.join("\n")}` : ""}`;
   if (body.state === "failed") return { text: `${opened} It could not start there: ${String(body.error ?? "unknown reason")}.${added}`, isError: true };
   const timing = body.state !== "queued" ? " It is running now."
     : body.position ? ` This bot is running all the threads it may at once on that device, so this one waits in line (number ${Number(body.position)}) and starts by itself when one ends.`

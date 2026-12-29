@@ -96,6 +96,10 @@ export interface JobFolder {
   makeWorktreeOf?: StartPoint;
 }
 
+export interface JobPlaceElsewhere { project: string; subfolder: string; worktree: boolean; checkout?: string }
+
+export interface WorkBroughtHere { path: string; branches: Record<string, string>; uncommitted: string[]; commitsGoBack: boolean }
+
 export interface JobFile { stored: string; name: string; image?: true }
 
 export interface Change {
@@ -161,6 +165,8 @@ export interface Assignment {
   deliveredAt?: number;
   redoOf?: string;
   folder?: JobFolder;
+  placeElsewhere?: JobPlaceElsewhere;
+  broughtHere?: WorkBroughtHere;
   /** Its reply only acknowledged: its requester takes no turn for it (status-reply.ts). */
   statusOnly?: boolean;
   /** While parked: the exact question for the person. */
@@ -232,6 +238,8 @@ export interface EnqueueRequest {
   outputSchema?: OutputSchema;
   redoOf?: string;
   folder?: JobFolder;
+  placeElsewhere?: JobPlaceElsewhere;
+  broughtHere?: WorkBroughtHere;
   level: Level;
 }
 

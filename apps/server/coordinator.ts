@@ -2,7 +2,7 @@ import type { StoppedBy } from "../../packages/shared/bot-work.ts";
 import type { PassedOnMessage } from "../../packages/shared/wire.ts";
 import type { WorkOrigin } from "./peer-provenance.ts";
 import type { OutputSchema } from "./runtime/output.ts";
-import type { Assignment, AwayState, Change, EnvelopeNames, Helper, JobFile, JobFolder, Level, Limits, Mode, Origin, Outcome, Owner, Reply, Requester, StatusView, TurnEvidence } from "./runtime/types.ts";
+import type { Assignment, AwayState, Change, EnvelopeNames, Helper, JobFile, JobFolder, JobPlaceElsewhere, Level, Limits, Mode, Origin, Outcome, Owner, Reply, Requester, StatusView, TurnEvidence, WorkBroughtHere } from "./runtime/types.ts";
 
 
 export type HandoffStatus = "source" | "queued" | "running" | "waiting" | "resume" | "completed" | "failed" | "cancelled";
@@ -41,6 +41,7 @@ export interface HandoffView {
   helpers: { threadId: string; title: string }[];
   unfinishedNewsIds: string[];
   folder?: JobFolder;
+  broughtHere?: WorkBroughtHere;
   question?: string;
   /** Parked at Full access on a question its requester answers, not the person (`Assignment.decide`). */
   decide?: true;
@@ -82,6 +83,7 @@ export interface HandoffOptions {
   reply?: Reply;
   redoOf?: string;
   folder?: JobFolder;
+  placeElsewhere?: JobPlaceElsewhere;
   passedOn?: PassedOnMessage[];
   doneWhen?: string;
   expecting?: boolean;
@@ -95,6 +97,8 @@ export interface JobFromAway extends Pick<HandoffOptions, "title" | "redoOf" | "
   mode: Mode;
   reply: Reply;
   origin: Origin;
+  folder?: JobFolder;
+  broughtHere?: WorkBroughtHere;
   from: { botId: string; threadId: string; device: string; level: Level };
 }
 

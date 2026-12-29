@@ -187,7 +187,7 @@ export class Runtime {
       reply: req.reply ?? (mode === "notify" ? "none" : "resume"), ...(req.title ? { title: req.title } : {}), brief: req.brief, ...(req.files ? { files: req.files } : {}), ...(req.passedOn ? { passedOn: req.passedOn } : {}), ...(req.doneWhen ? { doneWhen: req.doneWhen } : {}), ...(req.expecting ? { expecting: true } : {}),
       ...(req.outputSchema ? { outputSchema: req.outputSchema } : {}),
       status: "queued", level: req.level, executions: 0, restarts: 0, createdAt: now, lastActivityAt: now, result: "",
-      ...(req.redoOf ? { redoOf: req.redoOf } : {}), ...(req.folder ? { folder: req.folder } : {}),
+      ...(req.redoOf ? { redoOf: req.redoOf } : {}), ...(req.folder ? { folder: req.folder } : {}), ...(req.placeElsewhere ? { placeElsewhere: req.placeElsewhere } : {}), ...(req.broughtHere ? { broughtHere: req.broughtHere } : {}),
       version: 1,
     };
     if (!parent) node.rootId = node.id;
@@ -535,6 +535,7 @@ export class Runtime {
     const n = this.store.get(id);
     if (!n?.stopNotTold) return;
     delete n.stopNotTold;
+    if (there?.status === "cancelled") n.result = there.result;
     if (!there || there.status === "cancelled") { this.store.update(n); return; }
     const { status, outcome, outcomeDetail, result, output } = there;
     Object.assign(n, { status, outcome, outcomeDetail, result, output });

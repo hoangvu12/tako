@@ -21,6 +21,8 @@ export const originSchema = z.object({
 export const stoppedBySchema = z.discriminatedUnion("kind", [z.object({ kind: z.literal("person") }), z.object({ kind: z.literal("bot"), botId: z.string(), name: z.string() })]);
 export const jobFilesSchema = z.array(z.object({ stored: z.string().regex(/^[\w-]+\.\w+$/), name: z.string(), image: z.literal(true).optional() }));
 
+export const broughtHereSchema = z.object({ path: z.string(), branches: z.record(z.string(), z.string()), uncommitted: z.array(z.string()), commitsGoBack: z.boolean() });
+
 const assignmentSchema = z.object({
   id: z.string().min(1),
   rootId: z.string().min(1),
@@ -72,6 +74,8 @@ const assignmentSchema = z.object({
   deliveredAt: z.number().optional(),
   redoOf: z.string().optional(),
   folder: z.object({ cwd: z.string(), makeWorktreeOf: z.object({ repo: z.string(), commit: z.string(), subfolder: z.string() }).optional() }).optional(),
+  placeElsewhere: z.object({ project: z.string(), subfolder: z.string(), worktree: z.boolean(), checkout: z.string().optional() }).optional(),
+  broughtHere: broughtHereSchema.optional(),
   question: z.string().optional(),
   decide: z.union([z.literal(true), z.object({}).transform(() => true as const)]).optional(),
   answer: z.string().optional(),

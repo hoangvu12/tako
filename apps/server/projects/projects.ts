@@ -17,7 +17,7 @@ import { cloneInto, type Refused } from "./clone.ts";
 import { folderFacts, isInside, realFolder, samePath, type FolderFacts } from "./folder.ts";
 import { repoAddress } from "./repo-address.ts";
 
-const projectSchema = z.object({
+export const projectSchema = z.object({
   id: z.string().min(1), name: z.string().min(1).max(PROJECT_NAME_MAX), address: z.string().optional(), cloneUrl: z.string().optional(), createdAt: z.number(), at: z.number(),
   setupCommand: z.string().min(1).max(SETUP_COMMAND_MAX).optional(), clearing: z.enum(PROJECT_CLEARING).optional(), clearingRules: clearingRulesSchema.partial().optional(),
 });
@@ -112,7 +112,8 @@ export function createProjects(deps: { dataDir: string; link: Pick<DeviceLink, "
     const facts = await folderFacts(checked.cwd);
     const now = Date.now();
     const known = projectAt(facts) ?? byId(as?.id) ?? movedTo(facts);
-    const project: Project = known ?? as ?? {
+    const changedSince = as && as.id === known?.id && as.at > known.at ? as : undefined;
+    const project: Project = changedSince ?? known ?? as ?? {
       id: facts.address ? digest(`project:${facts.address}`).slice(0, 24) : randomBytes(12).toString("hex"),
       name: basename(facts.root).slice(0, PROJECT_NAME_MAX), createdAt: now, at: now,
     };
@@ -120,7 +121,7 @@ export function createProjects(deps: { dataDir: string; link: Pick<DeviceLink, "
     const next = gotAddress ? { ...project, address: facts.address, cloneUrl: facts.cloneUrl, at: now } : project;
     const copy = here(project.id);
     if (!copy || !existsSync(copy)) put(next, { deviceId: link.id, path: facts.root });
-    else if (gotAddress) put(next);
+    else if (gotAddress || changedSince) put(next);
     return { project: byId(next.id)!, path: facts.root, isNew: !known };
   }
 
