@@ -105,11 +105,10 @@ export function AppStrip({ text, action, className }: {
   );
 }
 
-export function AppPlaceholder({ height, loading, open, label }: {
+export function AppPlaceholder({ height, loading, open }: {
   height: number;
   loading?: boolean;
   open?: () => void;
-  label?: string;
 }) {
   const [slow, setSlow] = useState(false);
   useEffect(() => {
@@ -125,7 +124,7 @@ export function AppPlaceholder({ height, loading, open, label }: {
           {t("app.loading")}
         </span>
       )}
-      {!loading && open && <AppOpenButton label={label ?? t("app.open")} onClick={open} />}
+      {!loading && open && <AppOpenButton label={t("app.open")} onClick={open} />}
     </div>
   );
 }

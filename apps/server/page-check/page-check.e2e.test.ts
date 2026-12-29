@@ -57,6 +57,17 @@ describe.skipIf(!enabled)("a look at a page in the hidden browser", () => {
     expect(tip.seen.map(({ tooWide }) => tooWide.map(({ what }) => what))).toEqual([["something in it"], ["something in it"]]);
   }, 60_000);
 
+  it("names a control that the chat's full-screen button would cover", async () => {
+    const { seen } = await lookAt("<style>main{display:flex;justify-content:space-between}</style><main><button>Back</button><button>Menu</button></main>");
+    expect(seen.map(({ underFullScreen }) => underFullScreen)).toEqual(["<button> “Menu”", "<button> “Menu”"]);
+    expect((await lookAt("<button>Back</button><button style=\"float:right;margin-top:60px\">Menu</button>")).seen.map(({ underFullScreen }) => underFullScreen)).toEqual(["", ""]);
+  }, 60_000);
+
+  it("rounds the corners only of a page with its own background, as the chat does", async () => {
+    expect(colorAt((await lookAt("<style>body{background:#0a7a3c}</style><div style=\"height:200px\"></div>")).picture, 17, 17)).toBe("#121212");
+    expect(colorAt((await lookAt("<div style=\"height:200px\"><div style=\"width:60px;height:60px;background:#0a7a3c\"></div>text</div>")).picture, 17, 17)).toBe("#0a7a3c");
+  }, 60_000);
+
   it("says when a page's height follows the window's", async () => {
     expect((await lookAt("<div style=\"min-height:100vh\">Tall</div>")).seen.map(({ followsWindow }) => followsWindow)).toEqual([true, true]);
     expect((await lookAt("<div style=\"height:900px\">Long</div>")).seen.map(({ followsWindow }) => followsWindow)).toEqual([false, false]);
@@ -105,7 +116,7 @@ describe.skipIf(!enabled)("a bot checking a page", () => {
     await cli("send", "--bot", bot.id, "--task", bot.activeTaskId, "--text", "Make me a site.");
     expect((await cli("wait", "--bot", bot.id, "--task", bot.activeTaskId, "--timeout", "60")).status).toBe("settled");
     const { content } = readFileSync(`${plan}.evidence.jsonl`, "utf8").trim().split("\n").map((line) => JSON.parse(line)).at(-1).evidence.find((entry: any) => entry.step).response.result;
-    expect(content[0].text).toContain("Chat: 560 px wide, dark, content 316 px high.");
+    expect(content[0].text).toContain("Chat: 560 px wide, dark, content 300 px high.");
     expect(content[0].text).toContain("console.error: from app.js");
     expect(content[1]).toMatchObject({ type: "image", mimeType: "image/png" });
     const { messages } = await (await fetch(`${fixture.info.url}/api/threads/${bot.activeTaskId}/messages`)).json() as any;

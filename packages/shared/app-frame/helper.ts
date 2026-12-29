@@ -14,6 +14,7 @@
 import { APP_PROTOCOL_VERSION } from "../app.ts";
 import { VEGA_CATEGORY_RANGE } from "../vega-config.ts";
 import pageTheme from "./page-theme.json" with { type: "json" };
+import { ESCAPE_METHOD, LOOK_METHOD } from "./page-signals.ts";
 import { PAGE_HEIGHT } from "./page-height.ts";
 import { pageVariables, skinTokens } from "./theme.ts";
 
@@ -28,7 +29,10 @@ export const APP_THEME_STYLE = [
   "--color-accent-ink:oklch(from var(--color-accent) clamp(0,(.71 - l)*infinity,1) 0 0);",
   ...VEGA_CATEGORY_RANGE.slice(0, 6).map((color, index) => `--color-chart-${index + 1}:${color};`),
   "}@layer tako{",
-  "body{margin:8px;color:var(--color-text-primary);font:14px/1.5 var(--font-sans);accent-color:var(--color-text-info)}",
+  "body{margin:0;color:var(--color-text-primary);font:14px/1.5 var(--font-sans);accent-color:var(--color-text-info)}",
+  "body>:first-child,body>:first-child>:first-child{margin-top:0}body>:last-child,body>:last-child>:last-child{margin-bottom:0}",
+  ":focus-visible{outline-offset:-2px}",
+  "::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{border:2px solid transparent;border-radius:9999px;background-clip:padding-box;background-color:var(--color-border-primary)}::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}",
   "code,kbd,pre,samp{font-family:var(--font-mono)}",
   "button,input,select,textarea{font:inherit;color:inherit}",
   `${CONTROLS}{border:1px solid var(--color-border-primary);border-radius:var(--border-radius-sm);background:transparent}`,
@@ -109,6 +113,31 @@ export const APP_HELPER_SOURCE = `(function () {
     });
     return height;
   };
+  var paints = function (element) {
+    var style = getComputedStyle(element);
+    return style.backgroundImage !== "none" || !/^(transparent|.*[,/] ?0\\))$/.test(style.backgroundColor) || /^(canvas|img|video|svg)$/i.test(element.tagName);
+  };
+  var fills = function (element) {
+    var box = element.getBoundingClientRect();
+    return box.width >= window.innerWidth - 1 && box.height >= root.getBoundingClientRect().height - 1;
+  };
+  var hasOwnBackground = function () {
+    if (paints(root)) return true;
+    for (var element = document.body; element; ) {
+      if (paints(element)) return true;
+      var seen = Array.prototype.filter.call(element.children, function (child) { return child.getBoundingClientRect().height > 0; });
+      element = seen.length === 1 && fills(seen[0]) ? seen[0] : null;
+    }
+    return false;
+  };
+  var saidOwn;
+  var sayLook = function () {
+    var own = hasOwnBackground();
+    if (own !== saidOwn) { saidOwn = own; notify("${LOOK_METHOD}", { hasOwnBackground: own }); }
+  };
+  window.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && !event.defaultPrevented && !event.isComposing) notify("${ESCAPE_METHOD}", {});
+  });
   var watchSize = function () {
     var said = -1, measured = -1, frameWidth = window.innerWidth, frameHeight = window.innerHeight;
     var chases = 0, turns = 0, pause = 0, isProbing = false, isAtRest = false, isQueued = false;
@@ -125,13 +154,14 @@ export const APP_HELPER_SOURCE = `(function () {
     var look = function () {
       isQueued = false;
       if (isAtRest) return;
+      sayLook();
       var height = measure(), before = measured, frameGrew = window.innerHeight - frameHeight, isResized = window.innerWidth !== frameWidth;
       var grew = height - before;
       measured = height;
       frameWidth = window.innerWidth;
       frameHeight = window.innerHeight;
       if (before < 0) return say(height);
-      if (isResized) { chases = 0; turns = 0; isProbing = false; }
+      if (isResized) { said = -1; chases = 0; turns = 0; isProbing = false; }
       else if (frameGrew) {
         var isChasing = frameGrew > 0 && grew >= frameGrew * 0.98;
         if (isChasing && isProbing) {
@@ -159,7 +189,7 @@ export const APP_HELPER_SOURCE = `(function () {
       if (document.body) observer.observe(document.body);
       else document.addEventListener("DOMContentLoaded", function () { if (document.body) observer.observe(document.body); });
     }
-    window.addEventListener("load", report);
+    window.addEventListener("load", look);
     window.addEventListener("resize", report);
     report();
   };

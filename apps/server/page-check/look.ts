@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 import { APP_PROTOCOL_VERSION, type AppDocument } from "../../../packages/shared/app.ts";
 import { withFirstScript } from "../../../packages/shared/app-frame/document.ts";
 import { APP_FRAME_LIMITS } from "../../../packages/shared/app-frame/bridge.ts";
+import { LOOK_METHOD } from "../../../packages/shared/app-frame/page-signals.ts";
 import { PAGE_HEIGHT } from "../../../packages/shared/app-frame/page-height.ts";
 import { pageVariables, phoneSkin, skinScheme, skinTokens } from "../../../packages/shared/app-frame/theme.ts";
 import { sandboxDisabled } from "../browser/chrome/host-setup.ts";
@@ -23,7 +24,7 @@ const LOADING_MS = 8_000, ANSWER_MS = 4_000, WHOLE_CHECK_MS = 20_000;
 const REFUSED = "The page may not load from there.";
 
 interface RawFact { kind: string; text?: string; line?: number; file?: string; url?: string; rule?: string }
-interface RawSeen { height: number; facts: RawFact[]; state: { done: boolean; problem: string; tooWide: SeenAt["tooWide"] } | null; followsWindow: boolean }
+interface RawSeen { height: number; facts: RawFact[]; state: { done: boolean; problem: string; tooWide: SeenAt["tooWide"]; underFullScreen: string } | null; followsWindow: boolean }
 
 const HOLDER_SOURCE = `(function (spec) {
   "use strict";
@@ -32,7 +33,7 @@ const HOLDER_SOURCE = `(function (spec) {
     var frame = document.createElement("iframe");
     frame.setAttribute("sandbox", "allow-scripts allow-forms");
     frame.setAttribute("referrerpolicy", "no-referrer");
-    frame.style.cssText = "display:block;border:0;border-radius:16px;width:" + given.width + "px;height:" + spec.start + "px;color-scheme:" + given.scheme;
+    frame.style.cssText = "display:block;border:0;width:" + given.width + "px;height:" + spec.start + "px;color-scheme:" + given.scheme;
     var chat = document.createElement("div");
     chat.style.cssText = "background:" + given.background;
     chat.appendChild(frame);
@@ -46,7 +47,8 @@ const HOLDER_SOURCE = `(function (spec) {
     if (data.takoCheck) {
       if (data.takoCheck.kind === "state") view.state = data.takoCheck;
       else if (view.facts.length < 30) view.facts.push(data.takoCheck);
-    } else if (data.method === "ui/initialize") {
+    } else if (data.method === spec.lookMethod) view.frame.style.borderRadius = data.params.hasOwnBackground ? "18px" : "0";
+    else if (data.method === "ui/initialize") {
       event.source.postMessage({ jsonrpc: "2.0", id: data.id, result: { protocolVersion: spec.protocol, hostInfo: { name: "tako", version: "check" }, hostCapabilities: {}, hostContext: view.given.context } }, "*");
     } else if (data.method === "ui/notifications/size-changed" && typeof data.params.height === "number") {
       view.height = Math.round(data.params.height);
@@ -80,7 +82,7 @@ const HOLDER_SOURCE = `(function (spec) {
 })`;
 
 function holder(frames: Array<{ width: number; scheme: string; background: string; srcdoc: string; context: object }>): string {
-  const spec = { frames, protocol: APP_PROTOCOL_VERSION, start: PAGE_HEIGHT.start, most: PAGE_HEIGHT.most, tallest: PICTURE_HEIGHT, least: APP_FRAME_LIMITS.minHeight, loadingMs: LOADING_MS, settleMs: 1_100 };
+  const spec = { frames, lookMethod: LOOK_METHOD, protocol: APP_PROTOCOL_VERSION, start: PAGE_HEIGHT.start, most: PAGE_HEIGHT.most, tallest: PICTURE_HEIGHT, least: APP_FRAME_LIMITS.minHeight, loadingMs: LOADING_MS, settleMs: 1_100 };
   return `<!doctype html><meta charset="utf-8"><style>body{margin:0;padding:${GAP}px;display:flex;gap:${GAP}px;align-items:flex-start;background:#808080}</style>` +
     `<body><script>${HOLDER_SOURCE}(${JSON.stringify(spec).replace(/</g, "\\u003c")});</script>`;
 }
@@ -139,7 +141,7 @@ async function lookWith(executablePath: string, folder: string, { document, line
   const { data } = await page.send<{ data: string }>("Page.captureScreenshot", { format: "png", clip: { x: 0, y: 0, width, height: height + 2 * GAP, scale: 1 } }, { timeoutMs: ANSWER_MS });
   return { ok: true, picture: data, seen: seen.map((one, index) => ({
     width: WIDTHS[index]!, scheme: skinScheme(skins[index]!), height: one.height, problems: problemsOf(one, linesBefore + watcherLines),
-    tooWide: one.state?.tooWide ?? [], followsWindow: one.followsWindow, stillLoading: !one.state?.done,
+    tooWide: one.state?.tooWide ?? [], underFullScreen: one.state?.underFullScreen ?? "", followsWindow: one.followsWindow, stillLoading: !one.state?.done,
   })) };
 }
 

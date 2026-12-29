@@ -13,7 +13,7 @@ import { createAppPool, type AppPool } from "./app-pool";
 import { __resetImageCacheForTests } from "@/lib/image-cache";
 import { AppMessage } from "./AppMessage";
 import { forgetAnswers } from "@/state/server-data/kept-answers";
-import { PAGE_HEIGHT } from "../../../../../../packages/shared/app-frame/page-height";
+import { ESCAPE_METHOD } from "../../../../../../packages/shared/app-frame/page-signals";
 import { pressEscape } from "@/testing/window-input";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -30,6 +30,7 @@ const store = { state: {}, dispatch: vi.fn(), flushBotPatches: vi.fn(async () =>
 let host: HTMLDivElement;
 let root: Root;
 let pool: AppPool;
+let newestRev = 0;
 
 function Chips() {
   const chips = usePointedChips("t1");
@@ -38,7 +39,7 @@ function Chips() {
 const render = async (message: Message) => {
   await act(async () => {
     root.render(createElement(BotEditorStore, { value: store, children: [
-      createElement(AppMessage, { key: "row", botId: "pepper", botName: "Pepper", threadId: "t1", message, pool }),
+      createElement(AppMessage, { key: "row", botId: "pepper", maker: { botId: "pepper", name: "Pepper" }, threadId: "t1", message, pool }),
       createElement(Chips, { key: "chips" }),
     ] }));
   });
@@ -58,17 +59,40 @@ const fromFrame = (data: unknown, source: unknown) => act(async () => {
   window.dispatchEvent(new MessageEvent("message", { data, source: source as MessageEventSource }));
   await new Promise((resolve) => setTimeout(resolve, 0));
 });
+const draw = async (frame: HTMLIFrameElement, height = 300) => {
+  await fromFrame({ jsonrpc: "2.0", id: "init", method: "ui/initialize", params: {} }, frame.contentWindow);
+  await fromFrame({ jsonrpc: "2.0", method: "ui/notifications/initialized", params: {} }, frame.contentWindow);
+  await fromFrame({ jsonrpc: "2.0", method: "ui/notifications/size-changed", params: { height } }, frame.contentWindow);
+  await settle();
+};
+const show = async (message: Message) => {
+  newestRev = message.app!.rev;
+  await render(message);
+  await draw(Array.from(card().querySelectorAll("iframe")).at(-1)!);
+};
+const pick = async (name: string) => {
+  const trigger = overlay()!.querySelector<HTMLElement>("[data-page-version]")!;
+  await act(async () => { trigger.focus(); trigger.click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+  const option = Array.from(document.querySelectorAll<HTMLElement>("[role=option]")).find((one) => one.textContent?.startsWith(name))!;
+  await act(async () => { option.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); option.click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+  await settle();
+};
 const PICK = { jsonrpc: "2.0", method: POINTED_METHOD, params: { tag: "button", role: "button", text: "Choose Pro", selector: "main > section:nth-of-type(2) > button", html: "<button>Choose Pro</button>" } };
 
 beforeEach(() => {
+  newestRev = 0;
   fetchMock.mockReset();
   fetchMock.mockImplementation(async (path) => {
     const url = new URL(path, "http://tako.test");
     const rev = url.searchParams.get("rev");
-    return json(200, botHtmlDocument({ messageId: "a1", rev: rev === null ? 0 : Number(rev), html: `<p>${rev === null ? "newest" : `version ${Number(rev) + 1}`}</p>` }));
+    return json(200, botHtmlDocument({ messageId: "a1", rev: rev === null ? newestRev : Number(rev), html: `<p>${rev === null ? "newest" : `version ${Number(rev) + 1}`}</p>` }));
   });
   vi.stubGlobal("fetch", fetchMock);
-  vi.stubGlobal("IntersectionObserver", undefined);
+  vi.stubGlobal("IntersectionObserver", class {
+    constructor(private readonly report: (entries: Array<{ isIntersecting: boolean }>) => void) {}
+    observe() { this.report([{ isIntersecting: true }]); }
+    disconnect() {}
+  });
   pool = createAppPool({ limit: 3 });
   localStorage.clear();
   __resetImageCacheForTests();
@@ -87,36 +111,50 @@ afterEach(() => {
 });
 
 describe("a bot's page in the chat", () => {
-  it("stands in the chat at the page height with Full screen as its only button", async () => {
+  it("stands in the chat with Full screen as its only button, once it is drawn", async () => {
     await render(row(payload()));
     expect(inlineFrame().getAttribute("sandbox")).toBe("allow-scripts allow-forms");
-    expect(card().querySelector<HTMLElement>("[data-app-box]")!.style.height).toBe(`${PAGE_HEIGHT.start}px`);
+    expect(card().querySelectorAll("button")).toHaveLength(0);
+    await draw(inlineFrame());
+    expect(card().querySelector<HTMLElement>("[data-app-box]")!.style.height).toBe("300px");
     expect(Array.from(card().querySelectorAll("button"), (element) => element.getAttribute("aria-label"))).toEqual(["Full screen"]);
     expect(documents()[0]!.searchParams.get("origin")).toBe(window.location.origin);
   });
 
   it("changes in its place, and full screen steps back to the versions it keeps while the chat stays on the latest", async () => {
-    await render(row(payload()));
-    await render(row(payload({ doc: "d1", rev: 1, history: ["d0"] })));
+    await show(row(payload()));
+    await show(row(payload({ doc: "d1", rev: 1, history: ["d0"] })));
     expect(host.querySelectorAll("[data-app]")).toHaveLength(1);
     expect(card().querySelector("[data-page-updated]")?.textContent).toBe("Updated");
     await click("Full screen", card());
-    expect(overlay()!.textContent).toContain("Page made by Pepper");
-    expect(overlay()!.querySelector("[data-page-version]")?.textContent).toBe("V2");
-    await click("Earlier version", overlay()!);
-    await settle();
-    expect(overlay()!.querySelector("[data-page-version]")?.textContent).toBe("V1 of 2");
+    expect(overlay()!.textContent).toContain("From Pepper");
+    expect(wideFrame().srcdoc).toContain("<p>newest</p>");
+    await pick("Version 1");
     expect(documents().at(-1)!.searchParams.get("rev")).toBe("0");
-    expect(wideFrame().srcdoc).toContain("<p>version 1</p>");
-    expect(button("Earlier version", overlay()!).disabled).toBe(true);
+    expect(Array.from(overlay()!.querySelectorAll("iframe")).at(-1)!.srcdoc).toContain("<p>version 1</p>");
+    await click("Back to the latest", overlay()!);
+    expect(overlay()!.querySelectorAll("iframe")).toHaveLength(1);
     await click("Close full screen", overlay()!);
     expect(inlineFrame().srcdoc).toContain("<p>newest</p>");
+  });
+
+  it("has no list of versions while there is only one", async () => {
+    await show(row(payload()));
     await click("Full screen", card());
-    expect(overlay()!.querySelector("[data-page-version]")?.textContent).toBe("V2");
+    expect(overlay()!.querySelector("[data-page-version]")).toBeNull();
+  });
+
+  it("closes when the page passes on an Escape it had no use for, but not for another frame's", async () => {
+    await show(row(payload()));
+    await click("Full screen", card());
+    await fromFrame({ jsonrpc: "2.0", method: ESCAPE_METHOD, params: {} }, window);
+    expect(overlay()).not.toBeNull();
+    await fromFrame({ jsonrpc: "2.0", method: ESCAPE_METHOD, params: {} }, wideFrame().contentWindow);
+    expect(overlay()).toBeNull();
   });
 
   it("points in full screen: only the page's own frame, only while Point is on, and the pick becomes a chip and closes it", async () => {
-    await render(row(payload()));
+    await show(row(payload()));
     await click("Full screen", card());
     expect(overlay()?.getAttribute("role")).toBe("dialog");
     expect(wideFrame().style.height).toBe("100%");

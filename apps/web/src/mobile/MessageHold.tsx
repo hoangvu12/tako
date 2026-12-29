@@ -6,7 +6,6 @@ import { phoneBridge } from "@/lib/phone-bridge";
 import { inAppLink } from "./viewers/ViewerHost";
 import { ContextMenu, HOLD_MS, holdSink, MOVE_CANCEL, type ContextAction, type ContextReaction } from "./ContextMenu";
 import { haptic } from "./haptics";
-import { PAGE_HELD } from "@/components/organisms/mini-apps/PageMessage";
 import { menuOfBar } from "@/components/organisms/chat/MessageActions";
 import { reactionChoices } from "@/components/organisms/chat/Reactions";
 
@@ -133,34 +132,28 @@ export function MessageHold({ rootRef }: { rootRef: RefObject<HTMLElement | null
     let fired = false;
     let sink: ((on: boolean | null) => void) | null = null;
     const cancel = () => { window.clearTimeout(timer); timer = 0; start = null; sink?.(false); sink = null; };
-    const open = ({ bubble, row }: { bubble: HTMLElement; row: HTMLElement }, link?: string | null) => {
-      row.dispatchEvent(new PointerEvent("pointercancel", { bubbles: true, pointerType: "touch" }));
-      haptic("hold");
-      const rect = bubble.getBoundingClientRect();
-      const { actions, reactions } = link ? { actions: linkActions(link), reactions: [] } : readMessageActions(row);
-      if (!actions.length && !reactions.length) return;
-      setHeld({ bubble, rect, radius: getComputedStyle(bubble).borderRadius, end: row.classList.contains("items-end"), actions, reactions });
-      setOpen(true);
-    };
-    const onPageHeld = (event: Event) => {
-      const page = event.target as HTMLElement, row = page.closest<HTMLElement>(`${CARD}, [data-message-row]`);
-      if (row) open({ bubble: page, row });
-    };
     const onTouchStart = (event: TouchEvent) => {
       fired = false;
       if (event.touches.length !== 1) { cancel(); return; }
       const found = heldBubble(event.target);
       if (!found) return;
+      const { bubble, row } = found;
       const link = inAppLink(event.target);
       start = { x: event.touches[0].clientX, y: event.touches[0].clientY };
-      sink = holdSink(found.bubble);
+      sink = holdSink(bubble);
       sink(true);
       timer = window.setTimeout(() => {
         timer = 0;
         fired = true;
         sink?.(null);
         sink = null;
-        open(found, link);
+        row.dispatchEvent(new PointerEvent("pointercancel", { bubbles: true, pointerType: "touch" }));
+        haptic("hold");
+        const rect = bubble.getBoundingClientRect();
+        const { actions, reactions } = link ? { actions: linkActions(link), reactions: [] } : readMessageActions(row);
+        if (!actions.length && !reactions.length) return;
+        setHeld({ bubble, rect, radius: getComputedStyle(bubble).borderRadius, end: row.classList.contains("items-end"), actions, reactions });
+        setOpen(true);
       }, HOLD_MS);
     };
     const onTouchMove = (event: TouchEvent) => {
@@ -176,14 +169,12 @@ export function MessageHold({ rootRef }: { rootRef: RefObject<HTMLElement | null
     root.addEventListener("touchmove", onTouchMove, { passive: true });
     root.addEventListener("touchend", onTouchEnd);
     root.addEventListener("touchcancel", cancel);
-    root.addEventListener(PAGE_HELD, onPageHeld);
     return () => {
       cancel();
       root.removeEventListener("touchstart", onTouchStart);
       root.removeEventListener("touchmove", onTouchMove);
       root.removeEventListener("touchend", onTouchEnd);
       root.removeEventListener("touchcancel", cancel);
-      root.removeEventListener(PAGE_HELD, onPageHeld);
     };
   }, [rootRef]);
 

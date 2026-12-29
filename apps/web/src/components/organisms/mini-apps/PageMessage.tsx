@@ -1,70 +1,97 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { Maximize2 } from "@/icons";
-import { IconButton } from "@/components/atoms/IconButton";
 import { Badge } from "@/components/atoms/Badge";
+import { IconButton } from "@/components/atoms/IconButton";
+import { plainBotBubble } from "@/components/organisms/chat/chat-bubble";
+import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { phoneBridge } from "@/lib/phone-bridge";
 import type { Message } from "@/state/store";
 import type { AppPayload } from "../../../../../../packages/shared/app";
 import { PAGE_HEIGHT } from "../../../../../../packages/shared/app-frame/page-height";
 import type { AppPool } from "./app-pool";
-import { AppPlaceholder, AppStrip } from "./AppChrome";
 import { AppFrame } from "./AppFrame";
-import { PageFullScreen, usePageUpdated } from "./PageTools";
+import { PageFullScreen, type PageMaker } from "./PageFullScreen";
+import { PageLine } from "./PageLine";
 import { offerPageReload } from "./page-reloads";
 import { useMountedApp } from "./use-mounted-app";
+import { useKeyboardInside, useUpdatedOnScreen } from "./use-page-corner";
 
-export const PAGE_HELD = "tako:page-held";
+export type { PageMaker };
 
-export function PageMessage({ botId, botName, threadId, message, payload, pool }: {
+const FADE = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { duration: 0.15 } } as const;
+
+const wordsWithoutTitle = (text: string) => text.replace(/^\[App\][^\n]*\n?/, "").trim();
+
+export function PageMessage({ botId, maker, threadId, message, payload, pool, onForward }: {
   botId: string;
-  botName: string;
+  maker: PageMaker;
   threadId: string;
   message: Message;
   payload: AppPayload;
   pool?: AppPool;
+  onForward?: () => void;
 }) {
   const { id } = message;
-  const isUpdated = usePageUpdated(payload.rev ?? 0);
-  const page = useMountedApp({ botId, threadId, messageId: id, payload, start: PAGE_HEIGHT.start, pool });
-  const { current, state, height, reload } = page;
+  const { title } = payload;
+  const page = useMountedApp({ botId, threadId, messageId: id, payload, start: undefined, keepsOldUntilDrawn: true, pool });
+  const { row, current, state, height, reload } = page;
+  const [lastDrawn, setDrawn] = useState<typeof current>(null);
+  const drawn = current && lastDrawn;
+  const [backgrounds, setBackgrounds] = useState<Readonly<Record<number, boolean>>>({});
+  const hasOwnBackground = Boolean(drawn && backgrounds[drawn.key]);
   const [isFullScreen, setFullScreen] = useState(false);
+  const isUpdated = useUpdatedOnScreen(drawn?.doc.rev, row);
+  const isKeyboardInside = useKeyboardInside(row);
+  const fullScreenButton = useRef<HTMLButtonElement>(null);
   useEffect(() => offerPageReload(id, reload), [id, reload]);
-  const onHold = phoneBridge() ? () => page.row.current?.dispatchEvent(new CustomEvent(PAGE_HELD, { bubbles: true })) : undefined;
+  useEffect(() => { if (!current) setDrawn(null); }, [current]);
 
+  const words = wordsWithoutTitle(message.text ?? "");
+  const frames = [...(drawn && drawn.key !== current?.key ? [drawn] : []), ...(current ? [current] : [])];
   return (
     <div
-      ref={page.row}
+      ref={row}
       role="group"
-      aria-label={t("app.aria.row", { title: payload.title })}
+      aria-label={t("app.aria.row", { title })}
       data-app={id}
       data-app-state={state}
       data-app-source="html"
-      data-app-rev={payload.rev ?? 0}
+      data-app-rev={payload.rev}
       className="w-full max-w-[560px] text-start"
     >
       {state === "unavailable" ? (
-        message.text && <div dir="auto" className="line-clamp-6 whitespace-pre-wrap text-label text-ink-secondary">{message.text}</div>
+        <>
+          <PageLine title={title} state="unavailable" />
+          {words && <div dir="auto" data-chat-bubble="simple" className={cn(plainBotBubble(), "mt-1")}>{words}</div>}
+        </>
       ) : (
-        <div data-app-box className="group/page relative w-full overflow-hidden rounded-2xl" style={{ height }}>
-          {current && !isFullScreen ? (
-            <>
-              <AppFrame key={current.key} doc={current.doc} botId={botId} threadId={threadId} title={payload.title} height={height} maxHeight={PAGE_HEIGHT.most} handle={page.frame}
-                onHeight={page.onHeight} onProblem={page.onProblem} onTeardownRequested={page.onTeardownRequested} onHold={onHold} />
-              {isUpdated && <span role="status" data-page-updated className="absolute start-2 top-2 flex"><Badge tone="accent">{t("chat.preview.updated")}</Badge></span>}
-              <IconButton look="floating" size="row" label={t("chat.preview.fullScreen")} onClick={() => setFullScreen(true)}
-                className="absolute end-2 top-2 opacity-0 transition-opacity duration-150 group-hover/page:opacity-100 group-focus-within/page:opacity-100 pointer-coarse:opacity-100">
+        <div data-app-box className={cn("group/page relative w-full", (!drawn || hasOwnBackground) && "overflow-hidden", hasOwnBackground && "rounded-card")} style={{ height }}>
+          {!drawn && <PageLine title={title} state={page.failure ? "offline" : state === "live" || state === "loading" ? "loading" : "closed"} onOpen={reload} />}
+          {drawn && (
+            <div className="absolute end-2 top-2 z-[1] flex items-center gap-1.5">
+              <AnimatePresence>
+                {isUpdated && <motion.span key="updated" {...FADE} role="status" data-page-updated className="flex rounded-square bg-composer"><Badge tone="accent">{t("chat.preview.updated")}</Badge></motion.span>}
+              </AnimatePresence>
+              <IconButton ref={fullScreenButton} look="floating" size="row" label={t("chat.preview.fullScreen")} onClick={() => setFullScreen(true)}
+                className={cn("transition-opacity duration-base group-hover/page:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100", isUpdated || isKeyboardInside ? "opacity-100" : "opacity-0")}>
                 <Maximize2 size={14} />
               </IconButton>
-            </>
-          ) : (
-            <AppPlaceholder height={height} loading={state === "loading"} label={state === "collapsed" ? t("app.openAgain") : undefined} open={state === "idle" || state === "collapsed" ? reload : undefined} />
+            </div>
           )}
+          {frames.map(({ key, doc }) => (
+            <div key={key} aria-hidden={key !== drawn?.key || undefined} className={key === drawn?.key ? "w-full" : "pointer-events-none absolute inset-x-0 top-0 opacity-0"}>
+              <AppFrame doc={doc} botId={botId} threadId={threadId} title={title} height={height ?? PAGE_HEIGHT.start} maxHeight={PAGE_HEIGHT.most} handle={page.frame}
+                onHeight={(next) => { page.onHeight(next); if (key === current?.key) setDrawn(current); }}
+                onBackground={(isOwn) => setBackgrounds((known) => ({ ...known, [key]: isOwn }))}
+                onProblem={page.onProblem} onTeardownRequested={page.onTeardownRequested} />
+            </div>
+          ))}
         </div>
       )}
-      {page.trouble && <AppStrip {...page.trouble} className="mt-1" />}
-      {isFullScreen && current && (
-        <PageFullScreen payload={payload} madeBy={t("app.origin.page", { bot: botName })} newest={current.doc} botId={botId} threadId={threadId} close={() => setFullScreen(false)} />
+      {isFullScreen && drawn && (
+        <PageFullScreen payload={payload} messageId={id} maker={maker} botId={botId} threadId={threadId} newest={page.frame} newestKey={drawn.key} newestHasBackground={hasOwnBackground}
+          onForward={onForward} onReload={reload} onClose={() => setFullScreen(false)} />
       )}
     </div>
   );

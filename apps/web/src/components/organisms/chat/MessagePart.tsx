@@ -58,7 +58,7 @@ function MessageCard({ message }: { message: Message }) {
       return <ScreenFrame threadId={threadId} message={message} />;
     default: {
       if (!message.document) {
-        const row = <RichMessageRow botId={botId} botName={botName} threadId={threadId} message={message} isArriving={isArriving} />;
+        const row = <RichMessageRow botId={botId} botName={botName} threadId={threadId} message={message} isArriving={isArriving} onForward={forward} />;
         return message.app?.source === "html" ? <PageRow message={message} onForward={forward}>{row}</PageRow> : row;
       }
       const card = <DocumentCard message={message} threadId={threadId} onForward={isHeld ? undefined : forward} />;

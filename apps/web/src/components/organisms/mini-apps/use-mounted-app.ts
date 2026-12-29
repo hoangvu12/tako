@@ -19,18 +19,19 @@ function useAutoMount(botId: string, threadId: string, messageId: string): boole
   return !newest || newest.has(messageId) || !messages?.some((message) => message.id === messageId);
 }
 
-export function useMountedApp({ botId, threadId, messageId, payload, start, pool }: {
+export function useMountedApp<Start extends number | undefined>({ botId, threadId, messageId, payload, start, keepsOldUntilDrawn = false, pool }: {
   botId: string;
   threadId: string;
   messageId: string;
   payload: AppPayload;
-  start: number;
+  start: Start;
+  keepsOldUntilDrawn?: boolean;
   pool?: AppPool;
 }) {
   const { dispatch } = useStore();
   const row = useRef<HTMLDivElement | null>(null);
   const frame = useRef<AppFrameHandle | null>(null);
-  const [height, onHeight] = useAppHeight(messageId, row, payload.height ?? start);
+  const [height, onHeight] = useAppHeight(messageId, row, payload, start);
   const [isClosed, setClosed] = useState(false);
   const [mounted, setMounted] = useState<{ key: number; doc: AppDocument } | null>(null);
   const [isReloading, setReloading] = useState(false);
@@ -55,7 +56,7 @@ export function useMountedApp({ botId, threadId, messageId, payload, start, pool
     if (!slot.live || !newest || isReloading) return;
     let isWanted = true;
     void (async () => {
-      if (frame.current) await evict();
+      if (frame.current && !keepsOldUntilDrawn) await evict();
       if (!isWanted) return;
       onProblem(null);
       setMounted((last) => ({ key: (last?.key ?? 0) + 1, doc: newest }));
@@ -96,5 +97,5 @@ export function useMountedApp({ botId, threadId, messageId, payload, start, pool
   const isUnavailable = !payload.doc || Boolean(!current && failure && !failure.offline);
   const state = isClosed ? "collapsed" : current ? "live" : isUnavailable ? "unavailable" : live ? "loading" : "idle";
 
-  return { row, frame, height, onHeight, onProblem, onTeardownRequested, current, state, isReloading, reload, trouble } as const;
+  return { row, frame, height, onHeight, onProblem, onTeardownRequested, current, state, failure, isReloading, reload, trouble } as const;
 }

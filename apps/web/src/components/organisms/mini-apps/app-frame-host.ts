@@ -1,5 +1,5 @@
 import type { AppDocument } from "../../../../../../packages/shared/app";
-import { isHeld } from "../../../../../../packages/shared/app-frame/hold";
+import { readPageSignal } from "../../../../../../packages/shared/app-frame/page-signals";
 import { APP_FRAME_LIMITS, createAppBridge, type AppBridgeAdapter, type AppHostContext } from "../../../../../../packages/shared/app-frame/bridge";
 
 export const APP_FRAME_SANDBOX = "allow-scripts allow-forms";
@@ -72,7 +72,7 @@ export function trackAppEngagement(iframe: HTMLIFrameElement): AppEngagement {
   };
 }
 
-export type AppFrameAdapter = Omit<AppBridgeAdapter, "post" | "engaged" | "now"> & { held?(): void };
+export type AppFrameAdapter = Omit<AppBridgeAdapter, "post" | "engaged" | "now"> & { background?(isOwn: boolean): void };
 
 export interface AppFrameHostOptions {
   container: HTMLElement;
@@ -92,6 +92,7 @@ export interface AppFrameHost {
   contextChanged(partial: AppHostContext): void;
   teardown(): Promise<void>;
   retire(): void;
+  moveTo(place: HTMLElement | null): void;
 }
 
 const PARKED_ID = "tako-app-frames-leaving";
@@ -114,7 +115,7 @@ export function createAppIframe(doc: Document, title: string, height: number, th
   const iframe = doc.createElement("iframe");
   iframe.setAttribute("sandbox", APP_FRAME_SANDBOX);
   iframe.setAttribute("referrerpolicy", "no-referrer");
-  iframe.setAttribute("title", title);
+  iframe.setAttribute("aria-label", title);
   iframe.setAttribute("data-app-frame", "");
   const style = iframe.style;
   style.display = "block";
@@ -136,6 +137,8 @@ export function mountAppFrame(options: AppFrameHostOptions): AppFrameHost {
   const engagement = trackAppEngagement(iframe);
   let gone = false;
   let leaving = false;
+  let isElsewhere = false;
+  let height = iframe.style.height;
   const bridge = createAppBridge({
     doc,
     hostContext: options.hostContext,
@@ -146,18 +149,19 @@ export function mountAppFrame(options: AppFrameHostOptions): AppFrameHost {
       ...options.adapter,
       // A sandboxed frame has an opaque origin, which only "*" reaches.
       post: (message) => iframe.contentWindow?.postMessage(message, "*"),
-      resize: (height) => {
-        if (options.fill) return;
-        iframe.style.height = `${height}px`;
-        if (!leaving) options.adapter.resize(height);
+      resize: (next) => {
+        if (options.fill || isElsewhere) return;
+        height = iframe.style.height = `${next}px`;
+        if (!leaving) options.adapter.resize(next);
       },
       engaged: () => !leaving && engagement.engaged(),
       now: () => Date.now(),
     },
   });
   const onMessage = (event: MessageEvent) => {
-    if (isHeld(event, iframe.contentWindow)) options.adapter.held?.();
-    else bridge.handleMessage({ source: event.source, data: event.data });
+    const signal = readPageSignal(event, iframe.contentWindow);
+    if (signal?.kind === "look") options.adapter.background?.(signal.hasOwnBackground);
+    if (!signal) bridge.handleMessage({ source: event.source, data: event.data });
   };
   win?.addEventListener("message", onMessage);
   iframe.srcdoc = doc.srcdoc;
@@ -178,6 +182,15 @@ export function mountAppFrame(options: AppFrameHostOptions): AppFrameHost {
       if (gone) return;
       if (partial.theme) iframe.style.colorScheme = partial.theme;
       bridge.contextChanged(partial);
+    },
+    moveTo(place) {
+      const to = (place ?? container) as MovableParent;
+      if (gone || leaving || !to.isConnected) return;
+      // Element.moveBefore (Chromium 133) keeps the page running; elsewhere a moved frame loads again.
+      if (to.moveBefore) to.moveBefore(iframe, null);
+      else to.appendChild(iframe);
+      isElsewhere = place !== null;
+      iframe.style.height = isElsewhere ? "100%" : height;
     },
     async teardown() {
       if (gone) return;

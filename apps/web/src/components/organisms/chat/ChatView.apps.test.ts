@@ -39,12 +39,11 @@ const appRow = message("a1", "[App] Coffee counter\nCups of coffee today", {
 });
 
 describe("app rows", () => {
-  it("hold a page's place in the chat, with no title and no maker around it", () => {
+  it("hold a page's place in the chat, with its name until it is drawn", () => {
     const markup = renderToStaticMarkup(createElement(ChatView, { bot: bot([message("m1", "count my coffees"), appRow]) }));
     expect(markup).toContain('data-app="a1"');
     expect(markup).toContain('data-app-source="html"');
-    expect(markup).not.toContain(">Coffee counter");
-    expect(markup).not.toContain("Page made by Pepper");
+    expect(markup).toContain("Coffee counter");
     expect(markup).not.toContain("Cups of coffee today");
   });
 

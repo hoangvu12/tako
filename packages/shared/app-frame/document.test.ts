@@ -3,7 +3,6 @@ import { describe, expect, it } from "vite-plus/test";
 import { BOT_HTML_CSP, mcpAppCsp } from "./csp.ts";
 import { APP_RTC_GUARD_LABEL, botHtmlDocument, buildSrcdoc, CSP_META_PREFIX, mcpAppDocument, stripDocumentPreamble } from "./document.ts";
 import { APP_HELPER_SOURCE, APP_THEME_STYLE } from "./helper.ts";
-import { APP_HOLD_SOURCE } from "./hold.ts";
 import { APP_POINT_SOURCE } from "./point.ts";
 import { rtcGuardMain, rtcGuardScript } from "./rtc-guard.ts";
 
@@ -41,14 +40,13 @@ describe("buildSrcdoc", () => {
 
   it("puts the theme style and the helper after the meta, before the content, only for bot HTML", () => {
     const bot = buildSrcdoc({ html: "<p>x</p>", csp: CSP, botHelper: true });
-    expect(bot).toBe(`${head}<style>${APP_THEME_STYLE}</style><script>${APP_HELPER_SOURCE}</script><script>${APP_POINT_SOURCE}</script><script>${APP_HOLD_SOURCE}</script><p>x</p>`);
+    expect(bot).toBe(`${head}<style>${APP_THEME_STYLE}</style><script>${APP_HELPER_SOURCE}</script><script>${APP_POINT_SOURCE}</script><p>x</p>`);
     expect(buildSrcdoc({ html: "<p>x</p>", csp: CSP })).not.toContain("tako");
   });
 
   it("keeps the helper free of anything that would end its script element", () => {
     expect(APP_HELPER_SOURCE).not.toMatch(/<\/script/i);
     expect(APP_POINT_SOURCE).not.toMatch(/<\/script|<!--/i);
-    expect(APP_HOLD_SOURCE).not.toMatch(/<\/script|<!--/i);
     expect(APP_THEME_STYLE).not.toMatch(/<\/style/i);
   });
 
@@ -84,7 +82,7 @@ describe("documents", () => {
     const guard = rtcGuardScript(APP_RTC_GUARD_LABEL);
     const dsd = "<div><template shadowrootmode=\"closed\"><iframe></iframe></template></div>";
     const bot = botHtmlDocument({ messageId: "m3", rev: 0, html: dsd });
-    expect(bot.srcdoc).toBe(`${CSP_META_PREFIX}${BOT_HTML_CSP}">${guard}<style>${APP_THEME_STYLE}</style><script>${APP_HELPER_SOURCE}</script><script>${APP_POINT_SOURCE}</script><script>${APP_HOLD_SOURCE}</script><div><template data-blocked-shadowrootmode="closed"><iframe></iframe></template></div>`);
+    expect(bot.srcdoc).toBe(`${CSP_META_PREFIX}${BOT_HTML_CSP}">${guard}<style>${APP_THEME_STYLE}</style><script>${APP_HELPER_SOURCE}</script><script>${APP_POINT_SOURCE}</script><div><template data-blocked-shadowrootmode="closed"><iframe></iframe></template></div>`);
     const folder = botHtmlDocument({ messageId: "m3", rev: 0, html: "<p>x</p>", files: "https://tako.test/v1/pages/t/" });
     expect(folder.srcdoc.indexOf(guard)).toBeGreaterThan(folder.srcdoc.indexOf("<base"));
     expect(folder.srcdoc.indexOf(guard)).toBeLessThan(folder.srcdoc.indexOf("<style>"));

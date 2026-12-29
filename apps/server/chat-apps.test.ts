@@ -93,7 +93,7 @@ describe("a page kept by a check", () => {
     const { pageId } = await check({ html: PAGE, title: "Sales", height: 300, fallback_text: "Up 12%." });
     show({ page_id: (await check({ page_id: pageId, edits: [{ old: "12%", new: "14%" }] })).pageId });
     show({ page_id: pageId, title: "Orders", fallback_text: "Orders are up." });
-    expect(rows(THREAD)).toMatchObject([{ text: "Up 12%.", app: { title: "Sales", height: 300 } }, { text: "Orders are up.", app: { title: "Orders", height: 300 } }]);
+    expect(rows(THREAD)).toMatchObject([{ text: "Up 12%.", app: { title: "Sales" } }, { text: "Orders are up.", app: { title: "Orders", height: 300 } }]);
     const plain = await check({ html: PAGE, title: "Sales" });
     show({ page_id: plain.pageId, title: "Orders" });
     expect(rows(THREAD)[2]!.text).toBe("[App] Orders\nSales Up 12%");

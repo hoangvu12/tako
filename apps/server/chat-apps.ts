@@ -177,6 +177,7 @@ function placePage(
     doc: page.doc, rev: 0, bytes: page.bytes,
     ...(page.format ? { format: page.format } : {}),
     ...(height !== undefined ? { height } : {}),
+    ...(page.phoneHeight !== undefined ? { phoneHeight: page.phoneHeight } : {}),
     network: { connect: [...BOT_HTML_NETWORK.connect], resources: [...BOT_HTML_NETWORK.resources] },
     ...(page.doc ? {} : { blocked: "too-large" as const }),
   };
@@ -236,9 +237,8 @@ async function checkAppPage(args: PageCall & { kept: KeptPages; look: PageLooker
   const html = docs.read(page.doc)!.html;
   const look = await args.look({ document, linesBefore: page.format === "jsx" ? Infinity : lines(document.srcdoc) - lines(html), ...(args.skin ? { skin: args.skin } : {}) });
   const { fallbackText = page.fallbackText } = parsed.value;
-  const measured = look.ok ? look.seen[0]!.height : 0;
-  const height = measured ? Math.max(APP_LIMITS.heightMin, measured) : "height" in parsed.value ? parsed.value.height : undefined;
-  const pageId = kept.keep({ ...page, threadId, height, fallbackText });
+  const [height = "height" in parsed.value ? parsed.value.height : undefined, phoneHeight] = look.ok ? look.seen.map((seen) => seen.height || undefined) : [];
+  const pageId = kept.keep({ ...page, threadId, height, phoneHeight, fallbackText });
   return { ok: true, pageId, look, ...(page.masked ? { masked: true as const } : {}) };
 }
 

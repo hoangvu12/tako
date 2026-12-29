@@ -82,8 +82,10 @@ export interface AppPayload {
   /** UTF-8 bytes of the HTML, for the info popover. */
   bytes: number;
   /** Initial height in px before the frame reports its own (show_html
-   * `height`, clamped 80..720). */
+   * `height`, clamped 80..720), or the page's whole height when a check measured it. */
   height?: number;
+  /** The same on a phone's width, when a check measured it. */
+  phoneHeight?: number;
   /** MCP only: draw the host's border and background (prefersBorder). */
   border?: boolean;
   /** Origins the frame may reach, after the host's filter, for the info popover. */

@@ -4,7 +4,6 @@
 import type { AppCan, AppDocument, AppToolDefinition, AppToolResult } from "../app.ts";
 import { BOT_HTML_CSP, BOT_HTML_NETWORK, folderPageCsp, folderPageNetwork, mcpAppCsp } from "./csp.ts";
 import { APP_HELPER_SOURCE, APP_THEME_STYLE } from "./helper.ts";
-import { APP_HOLD_SOURCE } from "./hold.ts";
 import { jsxPageHtml } from "./jsx-page.ts";
 import { APP_POINT_SOURCE } from "./point.ts";
 import { rtcGuardScript } from "./rtc-guard.ts";
@@ -42,7 +41,7 @@ export function stripDocumentPreamble(html: string): string {
 export function buildSrcdoc(input: { html: string; csp: string; botHelper?: boolean; base?: string; rtcGuard?: string }): string {
   const head = `${CSP_META_PREFIX}${escapeAttribute(input.csp)}">`;
   const guard = input.rtcGuard ? rtcGuardScript(input.rtcGuard) : "";
-  const helper = input.botHelper ? `<style>${APP_THEME_STYLE}</style><script>${APP_HELPER_SOURCE}</script><script>${APP_POINT_SOURCE}</script><script>${APP_HOLD_SOURCE}</script>` : "";
+  const helper = input.botHelper ? `<style>${APP_THEME_STYLE}</style><script>${APP_HELPER_SOURCE}</script><script>${APP_POINT_SOURCE}</script>` : "";
   const base = input.base ? `<base href="${escapeAttribute(input.base)}">` : "";
   return `${head}${base}${guard}${helper}${stripDocumentPreamble(input.html)}`;
 }

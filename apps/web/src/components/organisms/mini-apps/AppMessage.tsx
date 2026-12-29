@@ -7,7 +7,7 @@ import { APP_FRAME_LIMITS } from "../../../../../../packages/shared/app-frame/br
 import type { AppPool } from "./app-pool";
 import { AppHeader, AppInfo, AppOpenButton, AppPlaceholder, AppStrip, APP_SURFACE } from "./AppChrome";
 import { AppFrame } from "./AppFrame";
-import { PageMessage } from "./PageMessage";
+import { PageMessage, type PageMaker } from "./PageMessage";
 import { useMountedApp } from "./use-mounted-app";
 
 interface AppMessageProps {
@@ -17,7 +17,7 @@ interface AppMessageProps {
   pool?: AppPool;
 }
 
-export function AppMessage({ botId, botName, threadId, message, pool }: AppMessageProps & { botName: string }) {
+export function AppMessage({ botId, maker, threadId, message, pool, onForward }: AppMessageProps & { maker: PageMaker; onForward?: () => void }) {
   const payload = message.app;
   if (!payload || !threadId) {
     return message.text
@@ -25,7 +25,7 @@ export function AppMessage({ botId, botName, threadId, message, pool }: AppMessa
       : null;
   }
   return payload.source === "html"
-    ? <PageMessage botId={botId} botName={botName} threadId={threadId} message={message} payload={payload} pool={pool} />
+    ? <PageMessage botId={botId} maker={maker} threadId={threadId} message={message} payload={payload} pool={pool} onForward={onForward} />
     : <ServerAppMessage botId={botId} threadId={threadId} message={message} payload={payload} pool={pool} />;
 }
 
