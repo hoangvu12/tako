@@ -73,7 +73,7 @@ describe.skipIf(!process.env.TAKO_REAL_CALL)("a call on the preset of this compu
       store: { onChange: () => () => false }, send: async () => ({ kind: "started", messageId: "m1" }), respond: async () => ({ ok: true }), queued: () => false, hasMovedAway: () => false, waitsForAnotherBot: () => false, signedIn: () => true, personKey: () => undefined,
       activity: () => "idle", broadcast: () => {}, service: (botId) => service(botId, mix), settings: () => ({ readTypedReplies: true, idleMinutes: 5 }),
       voice: (_bot, { id }) => ({ voice: "", speed: 1, language: "auto", ...callSettingsFor(cfg, id, []), pause: "eager" }), opening: () => ({ instructions: "You are Ada.", lookUps: CALL_LOOK_UPS, history: [], likely: ["en"] }), language: () => "en",
-      lookUp: async () => "", speakable: (text) => [text], gist: async (_bot, answer) => answer, writeTask: async () => null, ownWorkMeant: () => false, callEnded: () => {}, words: { put: () => {} }, recordCall: () => {}, log: () => {},
+      lookUp: async () => "", speakable: (text) => [text], gist: async (_bot, answer) => answer, writeTask: async () => null, ownWorkMeant: () => false, otherBots: () => [], stopBot: async () => false, callEnded: () => {}, words: { put: () => {} }, recordCall: () => {}, log: () => {},
     });
     try {
       expect(await controller.start({ auth: owner, botId: "b1", botName: "Ada", threadId: "t1", client: "desktop" })).toMatchObject({ call: { status: "live" } });

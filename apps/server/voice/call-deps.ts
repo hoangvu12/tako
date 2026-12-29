@@ -7,6 +7,7 @@ import type { CallWords } from "./call-words.ts";
 import type { EndedCall } from "./after-call.ts";
 import type { CallService, OpenCall } from "./contract.ts";
 import type { AnswerLookUp } from "./look-ups/look-ups.ts";
+import type { OtherBot } from "./stop-another-bot.ts";
 
 export type CallActivity = "idle" | "working" | "waiting";
 export type CallSendResult = { kind: "started" | "steered"; messageId: string } | { kind: "queued"; queueId: string };
@@ -36,6 +37,8 @@ export interface CallDeps {
   gist(botId: string, answer: string): Promise<string>;
   writeTask(botId: string, said: OpenCall["history"]): Promise<string | null>;
   ownWorkMeant(botId: string, threadId: string, said: OpenCall["history"]): boolean;
+  otherBots(botId: string): readonly OtherBot[];
+  stopBot(auth: RequestAuth, bot: OtherBot): Promise<boolean>;
   callEnded(input: EndedCall): void;
   words: Pick<CallWords, "put">;
   recordCall(input: { threadId: string; botName: string; record: LiveCallRecord }): void;

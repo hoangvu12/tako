@@ -18,7 +18,7 @@ import { withLastWords } from "./call-task.ts";
 import { type CalledJob, landedOf, MAX_TASK_CHARS, NOT_LOOKED_UP, nothingStarted, ONLY_SMALL_TALK, SAY_NOTHING, SAY_YOU_ARE_ON_IT, TOO_LONG } from "./job-tools.ts";
 import { cardIsOpen, isToBeRepeated, kindOfTalk, leaveHold, newCall, recordOf, repeatOf, secondsOf, typedByCaller, voiceBegan, voiceSounded, voiceWasInterrupted, type Call, type OpenCard, type Timer } from "./running-call.ts";
 import { spokenHangUp } from "./opening.ts";
-import { asksToStop } from "./spoken-answer.ts";
+import { asksToStop, botsToStop } from "./spoken-answer.ts";
 import type { SoundCall, SoundPage } from "./sound-socket.ts";
 import { spokenIn, type Spoken } from "./spoken.ts";
 import { callSoFar, standingIn, standingOf } from "./standing.ts";
@@ -573,8 +573,10 @@ export class CallController {
     const asksPermission = call.approval !== null && !call.approval.submitted;
     if (asksPermission && onlyYesOrNo && !isOnlyStop(said) && !isOnlyYesOrNo(withoutEcho) && isOnlyYesOrNo(sinceVoiceAnswered)) return this.askAgain(call, call.approval!, jobId);
     if (asksPermission && (onlyYesOrNo || isOnlyYesOrNo(withoutEcho))) return this.decide(call, isOnlyStop(said) ? said : withoutEcho, job, said);
-    const question = call.question;
-    if (question && !question.submitted && said && !asksToStop(question, [request, said, withoutEcho])) {
+    const question = call.question, words = [request, said, withoutEcho];
+    const named = question && !question.submitted ? botsToStop(question, words, this.deps.otherBots(call.state.botId)) : [];
+    if (named.length && await this.stopAnother(call, named)) return;
+    if (question && !question.submitted && said && !named.length && !asksToStop(question, words)) {
       question.submitted = true;
       call.activeJob = jobId;
       call.stats.answers += 1;
@@ -591,6 +593,13 @@ export class CallController {
     call.line?.note(call.pendingCall.size ? LIVE_COPY.workingOnBoth : LIVE_COPY.working);
     if (asksPermission) call.line?.note(LIVE_COPY.stillAsks);
     await this.handOver(call, job, said);
+  }
+
+  private async stopAnother(call: Call, named: ReturnType<typeof botsToStop>): Promise<boolean> {
+    const [bot, ...namesakes] = named.filter(({ chatsAtWork }) => chatsAtWork.length);
+    if (!bot || namesakes.length || !await this.deps.stopBot(call.auth, bot).catch(() => false)) return false;
+    call.line?.note(LIVE_COPY.stoppedAnother(bot.name));
+    return true;
   }
 
   private async handOverLast(call: Call, job: HandedOver & Pick<CalledJob, "calledAt">): Promise<void> {

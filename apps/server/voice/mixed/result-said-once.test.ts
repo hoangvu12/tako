@@ -108,7 +108,7 @@ async function onACallWithAJob(scene: Scene) {
     lookUp: async () => {
       await wait(scene.looksUpForMs ?? 0);
       return "Work is going on.";
-    }, speakable: (text) => [text], gist: async (_bot, answer) => answer, writeTask: async () => null, ownWorkMeant: () => false,
+    }, speakable: (text) => [text], gist: async (_bot, answer) => answer, writeTask: async () => null, ownWorkMeant: () => false, otherBots: () => [], stopBot: async () => false,
     callEnded: () => {}, words: { put: () => {} }, recordCall: () => {}, log: () => {},
   };
   const controller = new CallController(deps);

@@ -7,6 +7,12 @@ export function isMostlyIn(text: string, words: string): boolean {
   return asked.filter((word) => known.has(word)).length * 3 > asked.length * 2;
 }
 
+export function withoutPhrase(text: string, phrase: string): string | null {
+  const words = wordsIn(text), sought = wordsIn(phrase.toLowerCase());
+  const at = words.findIndex((_, from) => sought.length > 0 && sought.every((word, nth) => words[from + nth]?.toLowerCase() === word));
+  return at < 0 ? null : [...words.slice(0, at), ...words.slice(at + sought.length)].join(" ");
+}
+
 export function eachOnce(words: readonly string[]): string[] {
   const spelled = words.map((word) => word.toLowerCase());
   return words.filter((_, at) => spelled.indexOf(spelled[at]!) === at);

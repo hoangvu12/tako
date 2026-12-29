@@ -104,6 +104,7 @@ function setup(overrides: Partial<CallDeps> = {}, kind: Partial<KeyedCallService
     speakable: (text) => text.split(/(?<=[.!?])\s+/).filter(Boolean),
     gist: async (_bot, answer) => `In short: ${answer.split(". ")[0]}.`,
     writeTask: async () => null, ownWorkMeant: () => false,
+    otherBots: () => [], stopBot: async () => false,
     callEnded,
     words: { put: (_call, turn) => { kept.push({ who: turn.who, text: turn.text, ...(turn.notHeard ? { notHeard: true } : {}) }); } },
     recordCall,
@@ -2052,6 +2053,54 @@ describe("the bot's questions", () => {
     await t.ask("j2", "Look up the weather.");
     expect(t.respond).not.toHaveBeenCalled();
     expect(t.sent().at(-1)).toBe("Look up the weather.");
+  });
+
+  const withJuniper = async (card: object, stopBot: CallDeps["stopBot"], others = [{ id: "bot2", name: "Juniper", chatsAtWork: ["t2"] }]) => {
+    const t = await asked({ ...question, card: { ...question.card, ...card } }, { otherBots: () => others, stopBot });
+    await t.setActivity("waiting");
+    return t;
+  };
+
+  it.each([["stop, Juniper", undefined], ["juniper please stop", "Stop Juniper."], ["can you stop them", "Stop Juniper"]])("stops the other bot on \"%s\" said to a question, and still takes the answer that follows", async (words, request) => {
+    const stopBot = vi.fn<CallDeps["stopBot"]>(async () => true);
+    const t = await withJuniper({}, stopBot);
+    t.hear(words);
+    await t.ask("j1", request);
+    expect(stopBot.mock.calls).toEqual([[owner, { id: "bot2", name: "Juniper", chatsAtWork: ["t2"] }]]);
+    expect([t.respond.mock.calls, t.sent()]).toEqual([[], []]);
+    t.hear("savings");
+    await t.ask("j2", "Savings");
+    expect(t.respond.mock.calls).toEqual([[expect.objectContaining({ requestId: "r7", behavior: "answer", message: "Savings" })]]);
+  });
+
+  it("hands the bot a stop for another one that could not be stopped, and leaves the question open", async () => {
+    const t = await withJuniper({}, async () => false);
+    t.hear("stop, Juniper");
+    await t.ask("j1", "Stop Juniper.");
+    expect(t.respond).not.toHaveBeenCalled();
+    expect(t.sent()).toEqual(["Stop Juniper."]);
+  });
+
+  it("stops only the bot the voice understood, and none on a guess when two at work share the name", async () => {
+    const stopBot = vi.fn<CallDeps["stopBot"]>(async () => true);
+    const bot = (id: string, name: string, chatsAtWork = [id]) => ({ id, name, chatsAtWork });
+    const t = await withJuniper({}, stopBot, [bot("b2", "Juniper"), bot("b3", "Rowan"), bot("b4", "Wren"), bot("b5", "Wren"), bot("b6", "Rowan", [])]);
+    t.hear("stop Juniper");
+    await t.ask("j1", "Stop Rowan.");
+    t.hear("stop Wren");
+    await t.ask("j2", "Stop Wren.");
+    expect(stopBot.mock.calls.map(([, { id }]) => id)).toEqual(["b3"]);
+    expect(t.sent()).toEqual(["Stop Wren."]);
+    expect(t.respond).not.toHaveBeenCalled();
+  });
+
+  it.each([["Which bot should I stop?", ["Juniper", "Rowan"], "stop Juniper"], ["What is next?", [], "ask Juniper to stop the sync and take over"]])("takes what was said for the answer to \"%s\"", async (subtitle, options, words) => {
+    const stopBot = vi.fn<CallDeps["stopBot"]>(async () => true);
+    const t = await withJuniper({ subtitle, options }, stopBot);
+    t.hear(words);
+    await t.ask("j1");
+    expect(stopBot).not.toHaveBeenCalled();
+    expect(t.respond.mock.calls).toEqual([[expect.objectContaining({ behavior: "answer", message: words })]]);
   });
 
   it("takes stop for the answer to a question that offers it", async () => {
