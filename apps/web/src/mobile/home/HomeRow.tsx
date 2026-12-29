@@ -10,7 +10,7 @@ import { stateForBot } from "@/lib/mascot";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { botColorOf } from "@/components/organisms/voice/call/CallBar";
-import { useBotOnCall } from "@/components/organisms/voice/call/places";
+import { useBotCallWords } from "@/components/organisms/voice/call/places";
 import { useShownCall, useCallClock } from "@/components/organisms/voice/call/shown-call";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { useLongPress } from "../ContextMenu";
@@ -46,7 +46,7 @@ export function RowFace({ entry }: { entry: Entry }) {
   const { bot } = entry;
   const { deviceOffline: offline, device } = bot;
   const working = busyOnRow(bot), waiting = bot.activity === "waiting-on-you";
-  const onCall = useBotOnCall(bot.id, null);
+  const onCall = useBotCallWords(bot.id, null);
   const callStartedAt = useShownCall()?.call.startedAt;
   const callClock = useCallClock(onCall ? callStartedAt : undefined);
   return (
@@ -60,7 +60,7 @@ export function RowFace({ entry }: { entry: Entry }) {
         </span>
         <span className="mt-0.5 flex items-center gap-2">
           <span className={cn("min-w-0 flex-1 truncate text-lead leading-5", entry.unread ? "text-ink" : "text-ink-secondary")}>
-            {onCall ? <span data-home-on-call="" className="flex items-center gap-1.5" style={{ color: botColorOf(bot) }}><Icon name="waveform" variant="filled" size={14} />{t("call.onCall")}</span>
+            {onCall ? <span data-home-on-call="" className="flex items-center gap-1.5" style={{ color: botColorOf(bot) }}><Icon name="waveform" variant="filled" size={14} />{onCall}</span>
               : offline ? t("otherDevice.offline.row", { device: device?.name ?? "" }) : working && !bot.waitingForTeammates && !waiting
               ? <SidebarWorkingWord bot={bot} last={lastPreviewable(sidebarPreviewMessages(bot))} />
               : entry.preview || " "}

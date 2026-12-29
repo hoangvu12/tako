@@ -3117,6 +3117,7 @@
   "voice.settings.onTheLine": "На линии",
   "voice.settings.changeInSettings": "Изменить в настройках",
   "call.onCall": "Идёт звонок",
+  "call.held": "На удержании",
   "call.backTo": "Вернуться к звонку: {name}",
   "call.answeredByVoice": "Ответ дан голосом",
   "call.transcript": "Что было сказано",

@@ -3021,6 +3021,7 @@
   "voice.settings.onTheLine": "In linea",
   "voice.settings.changeInSettings": "Cambia in Impostazioni",
   "call.onCall": "In chiamata",
+  "call.held": "In attesa",
   "call.backTo": "Torna alla chiamata con {name}",
   "call.answeredByVoice": "Risposto a voce",
   "call.transcript": "Cosa è stato detto",

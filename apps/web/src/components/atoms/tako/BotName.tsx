@@ -38,15 +38,17 @@ export function NameFace({ bot }: { bot: NamedBot }) {
   );
 }
 
-export function BotName({ bot, className, children }: { bot: NamedBot; className?: string; children?: ReactNode }) {
-  return <span className={cn("bot-name", className)}><NameFace bot={bot} />{children ?? bot.name}</span>;
+function FaceAndWords({ face, words }: { face: ReactNode; words: string }) {
+  const [start = ""] = /^\S{0,8}/u.exec(words) ?? [];
+  return <><span className="whitespace-nowrap">{face}{start}</span>{words.slice(start.length)}</>;
 }
 
-export function BotsCounted({ bots, className, children }: { bots: readonly NamedBot[]; className?: string; children: ReactNode }) {
-  return (
-    <span className={cn("bot-name", className)}>
-      <span className="name-faces">{bots.slice(0, STACKED).map((bot, index) => <NameFace key={bot.id ?? index} bot={bot} />)}</span>
-      {children}
-    </span>
-  );
+export function BotName({ bot, className, children = bot.name }: { bot: NamedBot; className?: string; children?: ReactNode }) {
+  const face = <NameFace bot={bot} />;
+  return <span className={cn("bot-name", className)}>{typeof children === "string" ? <FaceAndWords face={face} words={children} /> : <>{face}{children}</>}</span>;
+}
+
+export function BotsCounted({ bots, className, children }: { bots: readonly NamedBot[]; className?: string; children: string }) {
+  const faces = <span className="name-faces">{bots.slice(0, STACKED).map((bot, index) => <NameFace key={bot.id ?? index} bot={bot} />)}</span>;
+  return <span className={cn("bot-name", className)}><FaceAndWords face={faces} words={children} /></span>;
 }

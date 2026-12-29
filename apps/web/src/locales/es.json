@@ -5448,6 +5448,7 @@
   "voice.settings.onTheLine": "En la línea",
   "voice.settings.changeInSettings": "Cambiar en Ajustes",
   "call.onCall": "En una llamada",
+  "call.held": "En espera",
   "call.backTo": "Volver a la llamada con {name}",
   "call.answeredByVoice": "Respondido por voz",
   "call.transcript": "Lo que se dijo",

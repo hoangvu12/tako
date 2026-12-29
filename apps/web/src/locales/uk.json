@@ -2670,6 +2670,7 @@
   "voice.settings.onTheLine": "На лінії",
   "voice.settings.changeInSettings": "Змінити в налаштуваннях",
   "call.onCall": "Триває дзвінок",
+  "call.held": "На утриманні",
   "call.backTo": "Повернутися до дзвінка: {name}",
   "call.answeredByVoice": "Відповідь дано голосом",
   "call.transcript": "Що було сказано",

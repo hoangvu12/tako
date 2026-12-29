@@ -60,6 +60,16 @@ it("finds a bot's question, and not a permission card", () => {
   expect(searchMessagesInDatabase(db, "quokka").map(({ messageId, snippet }) => [messageId, snippet])).toEqual([["asked", "Which quokka train?"]]);
 });
 
+it("finds the choices of a question and the end of a form saved before their words were", () => {
+  const db = database();
+  const old = db.prepare("INSERT INTO messages VALUES ('t', ?, 5, 'bot', ?, ?, ?)");
+  old.run("asked", "options", null, JSON.stringify({ card: { requestType: "question", title: "Your bot has a question", subtitle: "Which train?", options: ["The numbat express"] } }));
+  const texts = ["filler ".repeat(300), "Bring the wombat"].map((text, i) => ({ id: `t${i}`, component: "Text", text }));
+  old.run("form", "ui", `${"filler ".repeat(210)}…`, JSON.stringify({ ui: { surfaceId: "s", components: [{ id: "root", component: "Column", children: ["t0", "t1"] }, ...texts] } }));
+  expect(searchMessagesInDatabase(db, "numbat").map(({ messageId, snippet }) => [messageId, snippet])).toEqual([["asked", "Which train? The numbat express"]]);
+  expect(searchMessagesInDatabase(db, "wombat").map(({ messageId }) => messageId)).toEqual(["form"]);
+});
+
 it("never finds what only the model reads", () => {
   const db = database();
   db.prepare("INSERT INTO messages VALUES ('t', 'hidden', 1, 'bot', 'text', 'a session for the model', ?)").run(JSON.stringify({ forModel: true }));

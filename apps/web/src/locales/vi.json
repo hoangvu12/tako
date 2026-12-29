@@ -2780,6 +2780,7 @@
   "voice.settings.onTheLine": "Đang kết nối qua",
   "voice.settings.changeInSettings": "Đổi trong cài đặt",
   "call.onCall": "Đang gọi",
+  "call.held": "Đang tạm giữ",
   "call.backTo": "Quay lại cuộc gọi với {name}",
   "call.answeredByVoice": "Đã trả lời bằng giọng nói",
   "call.transcript": "Những gì đã nói",

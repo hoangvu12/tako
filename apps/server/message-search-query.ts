@@ -1,6 +1,8 @@
 import type { DatabaseSync } from "node:sqlite";
 import { splitTranscriptAttachments } from "../web/src/lib/composer-attachments.ts";
 import { plainPreviewText } from "../web/src/lib/plain-preview.ts";
+import { searchedText } from "./searched-text.ts";
+import type { Message } from "./store.ts";
 
 export interface SearchHit {
   threadId: string;
@@ -78,13 +80,15 @@ function wordsAndFileNames(text: string): string {
 
 export const CARD_ROW = "kind IN ('design', 'ui', 'widget', 'app', 'options')";
 const SAID_ON_CARD = `CASE kind WHEN 'app' THEN CASE WHEN json_extract(json, '$.forwarded') IS NULL THEN json_extract(json, '$.app.title') ELSE text END
-  WHEN 'options' THEN CASE json_extract(json, '$.card.requestType') WHEN 'question' THEN COALESCE(text, json_extract(json, '$.card.subtitle')) END
+  WHEN 'options' THEN CASE json_extract(json, '$.card.requestType') WHEN 'question' THEN COALESCE(text, tako_card_words(json)) END
+  WHEN 'ui' THEN CASE WHEN text LIKE '%…' THEN tako_card_words(json) ELSE text END
   ELSE text END`;
 
 export function searchMessagesInDatabase(database: DatabaseSync, query: string, limit = 40, threadId?: string): SearchHit[] {
   const needle = query.trim().toLowerCase();
   if (!needle) return [];
   database.function("tako_lower", { deterministic: true }, (value) => (typeof value === "string" ? value.toLowerCase() : null));
+  database.function("tako_card_words", { deterministic: true }, (json) => searchedText(JSON.parse(String(json)) as Message));
   const trigrams = threadId ? null : trigramMatchQuery(needle);
   const scope = threadId ? "thread_id = ? AND " : "";
   const candidates = trigrams ? `(rowid IN (SELECT rowid FROM messages_search WHERE messages_search MATCH ?) OR ${CARD_ROW}) AND ` : "";

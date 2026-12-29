@@ -3117,6 +3117,7 @@
   "voice.settings.onTheLine": "Na linii",
   "voice.settings.changeInSettings": "Zmień w ustawieniach",
   "call.onCall": "W trakcie rozmowy",
+  "call.held": "Wstrzymana",
   "call.backTo": "Wróć do rozmowy: {name}",
   "call.answeredByVoice": "Odpowiedziano głosem",
   "call.transcript": "Co zostało powiedziane",

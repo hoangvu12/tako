@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useState } from "react";
 
 import { MenuContextTrigger, MenuTrigger } from "@/components/molecules/Menu";
 import { RenameField } from "@/components/organisms/sidebar/RenameTitle";
-import { OnCallMark, useBotOnCall } from "@/components/organisms/voice/call/places";
+import { OnCallMark, useBotCallWords } from "@/components/organisms/voice/call/places";
 import { Loader2, MoreHorizontal } from "@/icons";
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
@@ -46,7 +46,7 @@ function useListedMessages(bot: Bot): Message[] {
   return useMemo(() => listedMessages({ threadId, tasks, messages, activeLeafId, previewMessages, transcriptLoaded, transcriptStale }), [threadId, tasks, messages, activeLeafId, previewMessages, transcriptLoaded, transcriptStale]);
 }
 
-function useRowPreview(row: BotRow, visible: Message[], { rail, onCall }: { rail: boolean; onCall: boolean }): string {
+function useRowPreview(row: BotRow, visible: Message[], { rail, onCall }: { rail: boolean; onCall: string | null }): string {
   const { bot, engine, mainThreadEngine, waiting, working, teammateWait, teammateWaitLabel, queued } = row;
   const engines = engine ? [engine] : [];
   const shown = useMemo(() => withNewerPreview(visible, bot.previewMessages), [visible, bot.previewMessages]);
@@ -56,7 +56,7 @@ function useRowPreview(row: BotRow, visible: Message[], { rail, onCall }: { rail
     const asked = waitingLine(bot, shown, engines).trim();
     return asked ? t("sidebar.grok.waiting", { text: asked }) : t("sidebar.preview.waiting");
   }
-  if (onCall) return t("call.onCall");
+  if (onCall) return onCall;
   if (teammateWait) return teammateWaitLabel;
   if (working) return workingLabel ?? lastLine(bot, shown, engines);
   return queued ? t("task.queued") : botPreview(bot, shown, engines) || mainLine;
@@ -77,14 +77,14 @@ function wideRowName({ bot, waiting, working }: BotRow, { main, unread, ago }: {
   ].filter(Boolean).join(", ");
 }
 
-function railRowName({ bot, deleting, waiting, working, teammateWait, teammateWaitLabel, queued }: BotRow, { main, unread, onCall }: { main: boolean; unread: boolean; onCall: boolean }): string {
+function railRowName({ bot, deleting, waiting, working, teammateWait, teammateWaitLabel, queued }: BotRow, { main, unread, onCall }: { main: boolean; unread: boolean; onCall: string | null }): string {
   if (deleting) return t("sidebar.bot.deletingAria", { name: bot.name });
   return [
     bot.name,
     bot.title?.trim(),
     main ? t("sidebar.grok.mainBot") : "",
     bot.chiefOfStaff ? t("sidebar.bot.chiefOfStaff") : "",
-    onCall ? t("call.onCall") : "",
+    onCall ?? "",
     waiting ? t("sidebar.preview.waiting") : working ? t("chat.activity.working") : teammateWait ? teammateWaitLabel : queued ? t("task.queued") : "",
     unread ? t("task.unread") : "",
   ].filter(Boolean).join(" · ");
@@ -104,7 +104,7 @@ function ShownRow({ row, rail, main = false, skippedByTab = false, drag, stepsBy
   const visible = useListedMessages(bot);
   const last = lastNonReceipt(visible);
   const { unread } = useBotUnread(bot);
-  const onCall = useBotOnCall(bot.id, liveCall);
+  const onCall = useBotCallWords(bot.id, liveCall);
   const ago = useShortAgo(botActivityAt(bot));
   const preview = useRowPreview(row, visible, { rail, onCall });
   const slot = useShortcutSlot(bot.id, !rail && !renaming && !deleting);
@@ -154,7 +154,7 @@ function ShownRow({ row, rail, main = false, skippedByTab = false, drag, stepsBy
               /> : <span dir="auto" data-tip-clipped={bot.name} className="self-baseline truncate">{bot.name}</span>}
             </span>
             {renaming ? null
-              : onCall ? <OnCallMark size="row" bot={bot} onServer={liveCall} />
+              : onCall ? <OnCallMark size="row" bot={bot} words={onCall} onServer={liveCall} />
               : ago ? <span data-row-ago="" className="shrink-0 text-[12px] tabular-nums text-ink-secondary">{ago}</span>
               : last && <span className="hidden shrink-0 text-[12px] tabular-nums text-ink-secondary transition-opacity max-md:inline">{formatTime(last.at)}</span>}
             {slot && <ShortcutBadge n={slot} />}

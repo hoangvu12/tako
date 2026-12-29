@@ -253,9 +253,7 @@
   .adv-turn[data-live] .adv-steps > * { animation: adv-fade-in 160ms ease both; }
 }
 
-.adv-site-icon { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; overflow: hidden; border-radius: 4px; color: var(--color-ink-tertiary); }
-.adv-site-icon > img { display: block; width: 100%; height: 100%; object-fit: contain; }
-.adv-site-icon:has(> img) { padding: 1px; background: #f6f6f4; }
+.adv-site-icon { display: inline-flex; width: 14px; height: 14px; flex-shrink: 0; overflow: hidden; border-radius: 4px; }
 .adv-site-stack { display: inline-flex; flex-shrink: 0; align-items: center; }
 .adv-site-stack > .adv-site-icon { box-shadow: 0 0 0 2px var(--color-app); border-radius: 50%; }
 .adv-site-stack > .adv-site-icon + .adv-site-icon { margin-inline-start: -3px; }

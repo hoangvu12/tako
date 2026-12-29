@@ -94,6 +94,27 @@ it("shows nothing of a bot that never sends, resumes it only once, and leaves th
   }
 }, 90_000);
 
+it("notifies once when the resumed bot sends the answer the chat already shows, and leaves a read chat read", async () => {
+  const c = await chat({
+    FAKE_CLAUDE_MCP_TOOLS: JSON.stringify([{ tool: "send_message", arguments: { text: "The backup is 4.2 GB." } }]),
+    FAKE_CLAUDE_PLAIN_TEXT: "1", FAKE_CLAUDE_REPLIES: JSON.stringify(["The answer is in the chat.", "Nothing more to send."]),
+  });
+  const notified = () => c.stream.frames.filter((frame) => frame.kind === "notify").map((frame) => frame.notification.body);
+  try {
+    await c.api("POST", `/api/bots/${c.bot.id}/messages`, { threadId: c.threadId, text: "How big is the backup?" }, 202);
+    await expect.poll(notified, { timeout: 20_000 }).toEqual(["The backup is 4.2 GB."]);
+    await c.api("PATCH", `/api/bots/${c.bot.id}`, { unread: false });
+    await expect.poll(c.deliveryLog, { timeout: 20_000 }).toHaveLength(2);
+    await expect.poll(async () => Boolean((await c.botRow()).busy), { timeout: 20_000 }).toBe(false);
+    expect(c.turnsRun()).toBe(2);
+    expect(await c.said()).toEqual(["The backup is 4.2 GB."]);
+    expect(notified()).toEqual(["The backup is 4.2 GB."]);
+    expect((await c.botRow()).unread).toBe(false);
+  } finally {
+    await c.close();
+  }
+}, 90_000);
+
 it("ends a turn on a send without text: no bubble, no resume, no failure and no unread mark", async () => {
   const c = await chat({
     FAKE_CLAUDE_MCP_TOOLS: JSON.stringify([{ tool: "send_message", arguments: { end_turn: true } }]),

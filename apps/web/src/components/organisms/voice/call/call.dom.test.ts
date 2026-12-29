@@ -67,7 +67,7 @@ function chat(open: Bot, { liveCall = null as LiveCallState | null, sideOpen = f
   flushSync(() => root.render(createElement(BotEditorStore, { value: storeOf(open, liveCall, sideOpen), children: createElement(OnBotDevice, { of: open, children }) })));
 }
 
-const sidebarRow = () => flushSync(() => root.render(createElement(OnCallMark, { size: "row", bot: ada })));
+const sidebarRow = () => flushSync(() => root.render(createElement(OnCallMark, { size: "row", bot: ada, words: "On a call" })));
 const phoneHome = () => flushSync(() => root.render(createElement(BotEditorStore, { value: storeOf(ada), children: createElement(PhoneCallOnHome, { top: "0", onOpenChat: dispatch }) })));
 
 beforeEach(() => {

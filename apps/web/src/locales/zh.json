@@ -4020,6 +4020,7 @@
   "voice.settings.onTheLine": "当前线路",
   "voice.settings.changeInSettings": "在设置中更改",
   "call.onCall": "通话中",
+  "call.held": "已暂停",
   "call.backTo": "返回与 {name} 的通话",
   "call.answeredByVoice": "已用语音回答",
   "call.transcript": "通话内容",

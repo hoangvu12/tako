@@ -1,16 +1,13 @@
-import { useState } from "react";
-import { ExternalLink, Globe } from "@/icons";
-import { siteIconUrl } from "@/lib/site-icon";
+import { ExternalLink } from "@/icons";
 import type { WebSource } from "@/lib/tool-call-view";
 import { faviconHost } from "@/components/organisms/chat/ChatLinks";
+import { SiteIcon as SitePicture } from "@/components/organisms/found-cards/SiteIcon";
 import "./advanced.css";
 
-export function SiteIcon({ url, size = 14 }: { url: string; size?: number }) {
-  const icon = siteIconUrl(faviconHost(url));
-  const [failed, setFailed] = useState(false);
+export function SiteIcon({ url }: { url: string }) {
   return (
-    <span className="adv-site-icon" style={{ width: size, height: size }} aria-hidden="true">
-      {icon && !failed ? <img src={icon} alt="" width={size} height={size} draggable={false} onError={() => setFailed(true)} /> : <Globe size={size} />}
+    <span className="adv-site-icon" aria-hidden="true">
+      <SitePicture site={faviconHost(url) ?? undefined} size={14} className="object-contain p-px" />
     </span>
   );
 }

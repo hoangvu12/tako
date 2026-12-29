@@ -243,6 +243,7 @@ function DecidedQuestion({ threadId, messageId, asker, card, questions }: { thre
   return (
     <div className="w-full max-w-[560px]">
       <AskSettledLine
+        wraps
         ariaLabel={t("question.aria.card")}
         action={!open ? (
           <TextButton onClick={() => setOpen(true)}>{t(picked === undefined ? "question.decided.answer" : "question.decided.change")}</TextButton>

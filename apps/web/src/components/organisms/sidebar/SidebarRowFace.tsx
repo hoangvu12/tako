@@ -74,7 +74,7 @@ function MainBotStar({ rail }: { rail: boolean }) {
   );
 }
 
-export function SidebarRowFace({ row, rail, main, mark, onCall }: { row: BotRow; rail: boolean; main: boolean; mark: RowMark | null; onCall: boolean }) {
+export function SidebarRowFace({ row, rail, main, mark, onCall }: { row: BotRow; rail: boolean; main: boolean; mark: RowMark | null; onCall: string | null }) {
   const { bot, waiting, working, teammateWait, queued, mascotMotion } = row;
   const markState = useBotMarkState({ ...bot, busy: busyOnRow(bot) });
   const railStatusShown = rail && (waiting || working || teammateWait || queued);
@@ -102,7 +102,7 @@ export function SidebarRowFace({ row, rail, main, mark, onCall }: { row: BotRow;
       )}
       {rail && onCall && (
         <span className="absolute -right-1 -top-1 flex rounded-full bg-panel p-0.5">
-          <OnCallMark size="icon" bot={bot} />
+          <OnCallMark size="icon" bot={bot} words={onCall} />
         </span>
       )}
     </span>

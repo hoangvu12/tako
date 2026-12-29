@@ -64,3 +64,45 @@ it("stops a running thread and a teammate's hand-off with one stop_thread all ca
     await session.close();
   }
 }, 120_000);
+
+it("stops a job that a thread gave away before its own turn ended, and closes the card another thread waits on", async () => {
+  const session = await launchVerificationServer(process.env, undefined, undefined, undefined, { scripted: true });
+  const cli = (...args: string[]) => runControlTako(args, { env: { TAKO_URL: session.info.url } }) as Promise<any>;
+  const api = (path: string) => request(path, {}, session.info.url) as Promise<any>;
+  try {
+    const [post, research] = [(await cli("new-bot", "--name", "Post")).bot, (await cli("new-bot", "--name", "Research")).bot];
+    const planPath = join(session.info.dataDir, "room-plan.json"), asked = join(session.info.dataDir, "research-started");
+    writeFileSync(planPath, JSON.stringify({
+      [post.id]: { script: [
+        { key: "sweep", match: ["SWEEP-JOB"], steps: [{ tool: "coordinate_bots", arguments: { title: "Work", bot_ids: [research.id], message: "HOST-ASK: find the mailbox host" } }], reply: "Asked Research." },
+        { key: "tidy", match: ["TIDY-JOB"], steps: [
+          { tool: "start_thread", arguments: { title: "Mail sweep", message: "SWEEP-JOB: go through the inbox" } },
+          { tool: "start_thread", arguments: { title: "Sign up", message: "KEY-JOB: get the shop's key" } },
+        ], reply: "On it." },
+        { key: "key", match: ["KEY-JOB"], steps: [{ tool: "request_credential", arguments: { label: "Shop key", reason: "To read the orders.", delivery: "ref" } }], reply: "Waiting for the key." },
+        { key: "stop", match: ["STOP-ALL"], steps: [{ tool: "stop_thread", arguments: { all: true } }], reply: "Stopped." },
+      ] },
+      [research.id]: { script: [{ key: "host", match: ["HOST-ASK"], readyFile: asked, gateFile: join(session.info.dataDir, "never"), reply: "The host is imap.example.test." }] },
+    }));
+    const turns = (): any[] => existsSync(`${planPath}.evidence.jsonl`)
+      ? readFileSync(`${planPath}.evidence.jsonl`, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
+    const ended = (key: string) => expect.poll(() => turns().some((turn) => turn.planKey === key), { timeout: 30_000 }).toBe(true);
+    const jobs = () => readHandoffs(session.info.dataDir).filter((node) => node.parentId).map((node) => node.status);
+
+    await cli("send", "--bot", post.id, "--task", post.activeTaskId, "--text", "TIDY-JOB: tidy my mail");
+    await Promise.all([ended("tidy"), ended("sweep"), ended("key"), expect.poll(() => existsSync(asked), { timeout: 30_000 }).toBe(true)]);
+    expect(jobs()).toEqual(["running"]);
+    const signUp = ((await api("/api/bots?messages=0")).bots as any[]).find((bot) => bot.id === post.id).tasks.find((task: any) => task.title === "Sign up").threadId;
+    const keyCard = async () => ((await api(`/api/threads/${signUp}/messages`)).messages as any[]).find((message) => message.secret)?.secret;
+    await expect.poll(keyCard, { timeout: 15_000 }).toBeTruthy();
+    expect((await keyCard()).stopped).toBeFalsy();
+
+    await cli("send", "--bot", post.id, "--task", post.activeTaskId, "--text", "STOP-ALL: stop everything");
+    await ended("stop");
+    expect(turns().find((turn) => turn.planKey === "stop").evidence.find((entry: any) => entry.step?.tool).response.result.content[0].text).toContain('Stopped: the job "Work" for Research');
+    expect(jobs()).toEqual(["cancelled"]);
+    await expect.poll(async () => (await keyCard()).stopped, { timeout: 15_000 }).toBe(true);
+  } finally {
+    await session.close();
+  }
+}, 120_000);

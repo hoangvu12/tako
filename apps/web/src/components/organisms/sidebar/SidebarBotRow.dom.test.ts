@@ -156,8 +156,11 @@ describe("what a row says about its bot", () => {
     const call = { callId: "c1", botId: "atlas", threadId: "atlas-thread", client: "desktop", service: "deepgram", startedAt: now - 95_000, status: "live" } as const;
     const held = await shown({}, { liveCall: { ...call, paused: true, heldAt: now - 60_000 } });
     expect(held.mark("live-call-badge")!.textContent).toBe("0:35");
+    expect(held.words()).toContain("On hold");
+    expect(held.words()).not.toContain("On a call");
     const goesOn = await shown({}, { liveCall: { ...call, heldMs: 30_000 } });
     expect(goesOn.mark("live-call-badge")!.textContent).toBe("1:05");
+    expect(goesOn.words()).toContain("On a call");
   });
 
   it("stays, marked offline, while its computer does not answer, and shows its last reply once it does", async () => {

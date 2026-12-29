@@ -297,6 +297,7 @@ const SETTLED_ICON: Record<AskSettledTone, ReactNode> = {
 export function AskSettledLine({
   icon,
   tone = "done",
+  wraps = false,
   children,
   action,
   detail,
@@ -304,6 +305,7 @@ export function AskSettledLine({
 }: {
   icon?: ReactNode;
   tone?: AskSettledTone;
+  wraps?: boolean;
   children: ReactNode;
   action?: ReactNode;
   detail?: ReactNode;
@@ -321,7 +323,7 @@ export function AskSettledLine({
         <span aria-hidden="true" className="flex size-4 shrink-0 items-center justify-center">
           {icon ?? SETTLED_ICON[tone]}
         </span>
-        <span dir="auto" aria-live="polite" className="-my-1 min-w-0 truncate py-1">{children}</span>
+        <span dir="auto" aria-live="polite" className={cn("min-w-0", wraps ? "break-words" : "-my-1 truncate py-1")}>{children}</span>
         {action}
       </div>
       {detail}
