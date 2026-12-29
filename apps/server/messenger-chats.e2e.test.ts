@@ -289,3 +289,62 @@ it("answers the owner on Discord from their one chat, and a channel once it is l
   await soon(() => posted("400").at(-1)).toEqual(expect.stringContaining("what are you for?"));
   expect(posted("301")).toHaveLength(2);
 }, 90_000);
+
+const letInOnTelegram = async () => {
+  const { telegram, bots, bot, mention } = await onTelegram("Finder");
+  telegram.added({ from: OWNER, chat: TEAM });
+  await soon(() => texts(telegram, TEAM.id).length).toEqual(1);
+  return { bots, bot, ask: mention, heard: () => texts(telegram, TEAM.id).slice(1) };
+};
+
+const letInOnDiscord = async () => {
+  const discord = await startFakeDiscord({ token: DISCORD_TOKEN });
+  cleanups.push(() => discord.close());
+  const bots = await scriptedBots({ FAKE_CLAUDE_VERSION: "2.1.284", TAKO_DISCORD_API_URL: discord.origin });
+  const bot = await bots.bot(bots.servers[0]!, "Finder");
+  await bots.api(bot.server, "PUT", `bots/${bot.id}/messengers/discord`, { token: DISCORD_TOKEN });
+  await soon(async () => (await status(bots, bot, "discord")).state).toEqual("online");
+  const posted = () => discord.posted().filter((call) => call.path.includes("/400/")).map((call) => String(call.body.content));
+  const ask = (text: string) => discord.message({ author: { id: "222222222222222222", username: "robin" }, channelId: "400", guildId: "500", content: `<@900000000000000001> ${text}`, mentionsBot: true });
+  ask("hello");
+  await soon(async () => (await status(bots, bot, "discord")).waiting.map((one) => one.id)).toEqual(["400"]);
+  await bots.api(bot.server, "POST", `bots/${bot.id}/messengers/discord/allowed`, { id: "400" });
+  const before = posted().length;
+  return { bots, bot, ask, heard: () => posted().slice(before) };
+};
+
+it.each([["Telegram group", letInOnTelegram], ["Discord channel", letInOnDiscord]] as const)("searches the web for a %s without asking the owner, and asks for every other step", async (_place, letIn) => {
+  const { bots, bot, ask, heard } = await letIn();
+  const cards = async () => {
+    const group = (await bots.tasks(bot)).find((task) => task.chatGroup);
+    return group ? (await bots.messages(bot.server, group.threadId)).flatMap(({ card }) => card?.requestId ? [{ threadId: group.threadId, requestId: card.requestId, tool: card.tool, answered: card.answered }] : []) : [];
+  };
+  const say = (text: string, approve: object) => {
+    writeFileSync(`${bot.server.planPath}.gates.json`, JSON.stringify([{ promptIncludes: text, approve, replies: { allow: `Did ${text}.`, deny: `Left ${text}.` } }]));
+    ask(text);
+  };
+  const others = [
+    { tool_name: "WebFetch", input: { url: "https://example.test/tides" } },
+    { tool_name: "Bash", input: { command: "ls" } },
+    { tool_name: "Read", input: { file_path: "/etc/hosts" } },
+  ];
+  for (const mode of ["full", "supervised"] as const) {
+    await setMode(bot.server.url, mode);
+    const search = `the search under ${mode}`, said = heard().length, shown = (await cards()).length;
+    say(search, { tool_name: "WebSearch", input: { query: "tides today" } });
+    await soon(() => heard().slice(said)).toEqual([`Did ${search}.`]);
+    expect(await cards()).toHaveLength(shown);
+    await bots.settled(bot);
+
+    for (const other of others) {
+      const step = `the ${other.tool_name} step under ${mode}`, before = heard().length, waits = expect.stringContaining("my owner has to look at something in Tako first");
+      say(step, other);
+      await soon(async () => (await cards()).filter((card) => !card.answered).map((card) => card.tool)).toEqual([other.tool_name]);
+      await soon(() => heard().slice(before)).toEqual([waits]);
+      const { threadId, requestId } = (await cards()).at(-1)!;
+      await bots.api(bot.server, "POST", `threads/${threadId}/respond`, { requestId, behavior: "deny" });
+      await soon(() => heard().slice(before)).toEqual([waits, `Left ${step}.`]);
+      await bots.settled(bot);
+    }
+  }
+}, 180_000);
