@@ -9,7 +9,7 @@ import type { AppConfig } from "../config.ts";
 import type { Store } from "../store.ts";
 import { TurnResources, type TurnOwner } from "../turn-resources.ts";
 import { relayAddressForAgentBrowser } from "../vps-local.ts";
-import { createBrowserHost, type BrowserHostDeps } from "./browser.ts";
+import { BOX_BROWSER_UNREACHABLE, createBrowserHost, type BrowserHostDeps } from "./browser.ts";
 
 vi.mock("../browser-engine.ts", async (original) => {
   const actual = await original<typeof import("../browser-engine.ts")>();
@@ -34,10 +34,10 @@ afterEach(async () => { vi.unstubAllEnvs(); await Promise.all(hosts.splice(0).ma
 
 const turn = { threadId: "thread-1", generation: "gen-1" };
 
-function setup({ server = false, holder, bots: botIds = ["scout"], turnResources, boxChrome, generations }: {
+function setup({ server = false, holder, bots: botIds = ["scout"], turnResources, boxChrome, boxChromeAnswers = async () => {}, generations }: {
   server?: boolean; holder?: (resource: string) => TurnOwner | undefined;
   bots?: string[];
-  turnResources?: BrowserHostDeps["turnResources"]; boxChrome?: BrowserHostDeps["boxChrome"]; generations?: Map<string, string>;
+  turnResources?: BrowserHostDeps["turnResources"]; boxChrome?: BrowserHostDeps["boxChrome"]; boxChromeAnswers?: BrowserHostDeps["boxChromeAnswers"]; generations?: Map<string, string>;
 } = {}) {
   const cfg = {
     features: { browser: true },
@@ -54,7 +54,7 @@ function setup({ server = false, holder, bots: botIds = ["scout"], turnResources
     rememberSecret: () => {}, DESKTOP_MANAGED: !server, broadcast: () => {},
     PORT: 4100,
     webAddresses: () => ({ ports: [], hosts: [] }),
-    boxChrome,
+    boxChrome, boxChromeAnswers,
   });
   hosts.push(host);
   return { cfg, host, minted, bots };
@@ -142,6 +142,22 @@ describe("the browser on an assigned VPS computer", () => {
     vi.mocked(closeBrowserSession).mockResolvedValueOnce(false).mockResolvedValueOnce(false);
     for (let attempt = 0; attempt < 2; attempt++) await expect(host.browserIntegration("scout", undefined, turn)).rejects.toThrow("still connected to this bot's earlier computer");
     expect((await host.browserIntegration("scout", undefined, turn))?.spec.env.AGENT_BROWSER_CDP).toBe(relayAddressForAgentBrowser(endpoint));
+  });
+
+  it("gives the bot a slow computer's browser only once it answers, and says so when it doesn't", async () => {
+    const waits: { answers(): void; fails(): void }[] = [];
+    const { host } = setup({ boxChrome: async () => "http://127.0.0.1:49222",
+      boxChromeAnswers: () => new Promise<void>((resolve, reject) => waits.push({ answers: resolve, fails: () => reject(new Error("no answer")) })) });
+    const refused = expect(host.browserIntegration("scout", undefined, turn)).rejects.toMatchObject({ status: 503, message: BOX_BROWSER_UNREACHABLE });
+    await vi.waitFor(() => expect(waits).toHaveLength(1));
+    waits[0]!.fails();
+    await refused;
+    let isMounted = false;
+    const next = host.browserIntegration("scout", undefined, turn).then((browser) => { isMounted = true; return browser; });
+    await vi.waitFor(() => expect(waits).toHaveLength(2));
+    expect(isMounted).toBe(false);
+    waits[1]!.answers();
+    expect((await next)?.spec.env.AGENT_BROWSER_CDP).toBe(relayAddressForAgentBrowser("http://127.0.0.1:49222"));
   });
 
   it("does not use a browser left from before a restart that will not close", async () => {

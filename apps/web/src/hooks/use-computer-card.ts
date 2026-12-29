@@ -62,7 +62,8 @@ function useLastWorkStart({ threadId, turnStartedAt }: Bot, messages: Message[],
 
 export function useComputerCard(bot: Bot, messages: Message[], openerOf: (surface: "browser" | "computer") => SurfaceOpener | undefined): ComputerCard {
   const { state, dispatch } = useStore();
-  const using = useComputerInUse(bot);
+  const inUse = useComputerInUse(bot);
+  const using = inUse?.deviceId === null ? null : inUse && { ...inUse, deviceId: inUse.deviceId };
   const pressed = Boolean(useStopPress(bot.threadId));
   const wait = openWait(bot, messages);
   const waitsForLogin = !bot.busy && !pressed && (wait?.kind === "password" || wait?.kind === "sign-in");

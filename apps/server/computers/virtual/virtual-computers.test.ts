@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
+import type { ComputerInUse } from "../../../../packages/shared/computer-use.ts";
 import { removeTempDir } from "../../testing/cleanup.ts";
 import { soon } from "../../testing/scripted-bots.ts";
 import type { ToolResult } from "../code-mode/script-tool.ts";
@@ -24,6 +25,7 @@ function cloudComputer(options: { budgetMs?: number } = {}) {
   homes.push(home);
   const computers = createVirtualComputers(options);
   const pointers: BotPointer[] = [];
+  const shown: (ComputerInUse | null)[] = [];
   const wakes: { woken(): void; failed(why: string): void }[] = [];
   let awake: AwakeComputer | null = null;
   const desktop = (entry = FAKE): AwakeComputer => ({ runId: "box started at noon", program: {
@@ -35,7 +37,7 @@ function cloudComputer(options: { budgetMs?: number } = {}) {
   };
   const asked = () => requests().map(({ tool, cancelled }) => tool ?? `cancelled ${cancelled}`);
   const open = (turn: typeof ONE) => computers.open(turn, {
-    host: "box",
+    host: "box", name: "Cloudy", shows: (using) => { shown.push(using); },
     awake: () => awake,
     wake: () => new Promise((resolve, reject) => wakes.push({ woken: () => { awake = desktop(); resolve(awake); }, failed: (why) => reject(new Error(why)) })),
     pointed: (pointer) => { pointers.push(pointer); },
@@ -48,7 +50,7 @@ function cloudComputer(options: { budgetMs?: number } = {}) {
     awake = desktop(entry);
     return { gone: () => rmSync(entry) };
   };
-  return { computers, open, act, requests, asked, wakes, pointers, loggedIn };
+  return { computers, open, act, requests, asked, wakes, pointers, shown, loggedIn };
 }
 const CLICK = { command: "click", ref_id: "@s1:e1" };
 
@@ -172,6 +174,45 @@ describe("a bot's own computer", () => {
     wakes[0]!.woken();
     await call;
     await soon(() => pointers).toEqual([{ x: 120, y: 210, phase: "click" }]);
+  });
+
+  it("shows the bot's own page while it browses there, the whole screen once it uses more, and nothing after its turn", async () => {
+    const { computers, act, wakes, shown } = cloudComputer();
+    const browse = () => computers.showing(ONE, "agent_browser_open", async () => "opened");
+    const first = act(CLICK);
+    await soon(() => wakes.length).toEqual(1);
+    wakes[0]!.woken();
+    await first;
+    computers.leave(ONE);
+    await browse();
+    expect(computers.inUse("chat")).toEqual({ using: { deviceId: null, name: "Cloudy", watch: "tab" }, owner: ONE });
+    await act(CLICK);
+    await browse();
+    expect(computers.inUse("chat")?.using.watch).toBe("screen");
+    computers.close(ONE);
+    expect(computers.inUse("chat")).toBeNull();
+    expect(shown.map((using) => using?.watch ?? null)).toEqual(["screen", null, "tab", "screen", null]);
+  });
+
+  it("shows nothing of a call that ends after the bot went to another computer", async () => {
+    const { computers, act, wakes, shown } = cloudComputer();
+    const first = act(CLICK);
+    await soon(() => wakes.length).toEqual(1);
+    wakes[0]!.woken();
+    await first;
+    let ends!: () => void;
+    const late = computers.showing(ONE, "agent_browser_open", () => new Promise<void>((resolve) => { ends = resolve; }));
+    computers.leave(ONE);
+    ends();
+    await late;
+    expect(computers.inUse("chat")).toBeNull();
+    expect(shown.at(-1)).toBeNull();
+  });
+
+  it("shows the bot's page from its first try on, also while the computer can't be reached", async () => {
+    const { computers } = cloudComputer();
+    await expect(computers.showing(ONE, "agent_browser_open", async () => { throw new Error("no answer"); })).rejects.toThrow("no answer");
+    expect(computers.inUse("chat")?.using.watch).toBe("tab");
   });
 
   it("doesn't wake for a command bots don't have", async () => {

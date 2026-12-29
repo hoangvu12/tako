@@ -6,6 +6,7 @@ export interface ClosedTabView {
 
 export interface LocalBrowserState {
   open: boolean;
+  unreachable?: boolean;
   closed: { at: number; tabs: ClosedTabView[] } | null;
 }
 
@@ -20,7 +21,7 @@ export function recentPath(botId: string, threadId: string | undefined, index?: 
 }
 
 export function parseLocalBrowser(value: unknown, botId: string, threadId: string | undefined): LocalBrowserState {
-  const reply = value as { open?: unknown; closed?: { at?: unknown; tabs?: unknown } | null } | null;
+  const reply = value as { open?: unknown; unreachable?: unknown; closed?: { at?: unknown; tabs?: unknown } | null } | null;
   const at = reply?.closed?.at;
   const tabs = Array.isArray(reply?.closed?.tabs) ? reply.closed.tabs : [];
   const closed = typeof at === "number" && tabs.length > 0 ? {
@@ -29,7 +30,7 @@ export function parseLocalBrowser(value: unknown, botId: string, threadId: strin
       ? [{ title: typeof tab.title === "string" ? tab.title : "", url: tab.url, image: tab.image === true ? `${recentPath(botId, threadId, index)}${threadId ? "&" : "?"}at=${at}` : null }]
       : []),
   } : null;
-  return { open: reply?.open === true, closed };
+  return { open: reply?.open === true, ...(reply?.unreachable === true ? { unreachable: true } : {}), closed };
 }
 
 export interface KeptView {

@@ -21,7 +21,7 @@ afterEach(async () => {
   for (const server of servers.splice(0)) await new Promise<void>((resolve) => { server.close(() => resolve()); server.closeAllConnections(); });
 });
 
-async function serve({ close }: { close?: BrowserViewerRouteDeps["close"] } = {}): Promise<Fixture> {
+async function serve({ close, recent, browser }: Partial<Pick<BrowserViewerRouteDeps, "close" | "recent" | "browser">> = {}): Promise<Fixture> {
   const fixture: Fixture = { origin: "", resumes: [], people: [], sizes: [] };
   const route = createBrowserViewerRoutes({
     person: (auth) => (auth.kind === "session" ? `person-of-${auth.session.id}` : "local-owner"),
@@ -34,9 +34,9 @@ async function serve({ close }: { close?: BrowserViewerRouteDeps["close"] } = {}
       },
       action: async () => ({ ok: true }),
     },
-    browser: async (botId) => (botId === "pepper" ? { botId, session: "bot-pepper", spec: { command: "agent-browser", args: [], env: {} } } : { status: 404, error: "no such bot" }),
+    browser: browser ?? (async (botId) => (botId === "pepper" ? { botId, session: "bot-pepper", spec: { command: "agent-browser", args: [], env: {} } } : { status: 404, error: "no such bot" })),
     current: () => true,
-    ...(close ? { close } : {}),
+    ...(close ? { close } : {}), ...(recent ? { recent } : {}),
   });
   const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
     const url = new URL(req.url ?? "/", "http://localhost");
@@ -63,6 +63,22 @@ describe("the live view", () => {
       expect((await fetch(`http://${fixture.origin}/api/bots/pepper/browser/live${query}`)).status).toBe(204);
     }
     expect(fixture.sizes).toEqual([{ width: 365, height: 686 }, null, null, null]);
+  });
+});
+
+describe("the bot's browser on another computer", () => {
+  it("is asked for the chat that is open, since each chat can work on another computer", async () => {
+    const { origin } = await serve({ browser: async (botId, threadId) => threadId === "t1" ? { status: 503, error: "Its computer doesn't answer." } : { botId, session: "bot-pepper", spec: { command: "agent-browser", args: [], env: {} } } });
+    const status = async (threadId: string) => (await fetch(`http://${origin}/api/bots/pepper/browser/live?threadId=${threadId}`)).status;
+    expect([await status("t1"), await status("t2")]).toEqual([503, 204]);
+  });
+
+  it("tells one that can't be reached from one that is closed", async () => {
+    const recent = async (botId: string) => ({ open: false, closed: null, unreachable: botId === "pepper" });
+    const { origin } = await serve({ recent });
+    const read = async (botId: string) => (await fetch(`http://${origin}/api/bots/${botId}/browser/recent?threadId=t1`)).json();
+    expect(await read("pepper")).toEqual({ open: false, closed: null, unreachable: true });
+    expect(await read("basil")).toEqual({ open: false, closed: null });
   });
 });
 

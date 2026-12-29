@@ -43,7 +43,7 @@ function browserCalls(more: Partial<BrowserCallDeps<BrowserTurn>> = {}) {
     nobodyWatches: () => false,
     device: () => null,
     whyNoBrowser: () => null,
-    onVirtualComputer: (turn) => computers.target(turn) !== null,
+    onVirtualComputer: (turn) => computers.target(turn) !== null, showingOnVirtual: computers.showing,
     wakeOrSayWhyNot: computers.wakeOrSayWhyNot,
     computerCallGate: async () => ({ held: true, helpOpen: false, blockedReason: "This turn could not claim the computer. Do not retry computer work in this turn." }),
     browserSeats: seats,
@@ -72,7 +72,7 @@ describe("a call of the browser's tools", () => {
 
   it("says that the computer still starts, and leaves the turn its next try", async () => {
     const { computers, call } = browserCalls();
-    computers.open(turnIn("chat"), { host: "box", awake: () => null, wake: () => new Promise(() => {}), pointed() {} });
+    computers.open(turnIn("chat"), { host: "box", name: "Cloudy", shows() {}, awake: () => null, wake: () => new Promise(() => {}), pointed() {} });
     expect(await call(turnIn("chat"), OPEN, new AbortController().signal)).toEqual({
       content: [{ type: "text", text: "The computer is still starting. Call the tool again in a moment; nothing ran yet." }], isError: true, endsScript: true,
     });
@@ -260,7 +260,7 @@ describe.skipIf(!hasGnuTools)("files for a web page in the browser of a virtual 
       noteVpsTurnActivity() {},
       liveTurn: () => null,
     });
-    computers.open(turnIn("chat"), { host: "box", awake: () => ({ runId: "computer", program: { command: "", args: [], env: {}, realMouse: "always", sessionName: "", forget() {} } }), wake: () => new Promise(() => {}), pointed() {} });
+    computers.open(turnIn("chat"), { host: "box", name: "Cloudy", shows() {}, awake: () => ({ runId: "computer", program: { command: "", args: [], env: {}, realMouse: "always", sessionName: "", forget() {} } }), wake: () => new Promise(() => {}), pointed() {} });
     return {
       received, computerHome, attachments, save, attach,
       upload: (...files: string[]) => call(turnIn("chat"), { method: "tools/call", params: { name: "agent_browser_upload", arguments: { selector: "#cv", files } } }, new AbortController().signal),

@@ -88,6 +88,17 @@ describe("the Computer tab of a bot that works on one of the person's computers"
     expect(screen()).not.toBeNull();
   });
 
+  it("shows a rented computer the same way: the page, then the whole computer", async () => {
+    const rented = (watch: ComputerInUse["watch"]): ComputerInUse => ({ deviceId: null, name: "Cloudy", watch });
+    now = rented("tab");
+    await showTab();
+    expect(browser()).not.toBeNull();
+    expect(document.body.textContent).toContain("Nova is using Cloudy");
+    await hears(rented("screen"));
+    expect(browser()).toBeNull();
+    expect(document.querySelector("[data-panel-screen]")).not.toBeNull();
+  });
+
   it("opened again, shows the computer at once and asks nothing", async () => {
     await showTab();
     await show(null);

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 const f = vi.hoisted(() => ({
   open: false,
+  unreachable: false,
   sent: [] as unknown[],
   dispatched: [] as unknown[],
   closes: [] as Array<[string, string | undefined]>,
@@ -33,7 +34,7 @@ vi.mock("@/state/store", () => ({
 }));
 vi.mock("@/components/atoms/Avatar", () => ({ BotAvatar: () => null }));
 vi.mock("@/state/server-data/local-browser", () => ({
-  useLocalBrowser: () => ({ open: f.open, known: true }),
+  useLocalBrowser: () => ({ open: f.open, unreachable: f.unreachable, known: true }),
   closeLocalBrowser: async (botId: string, threadId: string | undefined) => { f.closes.push([botId, threadId]); return true; },
 }));
 vi.mock("./StreamSurface", async () => {
@@ -78,7 +79,7 @@ const TABS = [
 
 let host: HTMLDivElement, root: Root;
 beforeEach(() => {
-  f.open = true; f.sent = []; f.dispatched = []; f.closes = []; f.signInFocus = null; f.computerControl = {}; f.takes = 0; f.focusCalls = 0; f.surface = null;
+  f.open = true; f.unreachable = false; f.sent = []; f.dispatched = []; f.closes = []; f.signInFocus = null; f.computerControl = {}; f.takes = 0; f.focusCalls = 0; f.surface = null;
   delete document.documentElement.dataset.mobileApp;
   host = document.createElement("div");
   document.body.append(host);
@@ -103,6 +104,19 @@ describe("the compact browser in the Computer tab", () => {
     f.open = false;
     await render({}, { onlyWhileOpen: true });
     expect(host.textContent).toBe("");
+  });
+
+  it("offers to start a closed browser, but says so while it can't be reached, and shows it once it answers", async () => {
+    f.open = false; f.unreachable = true;
+    await render({}, { wide: true });
+    expect(host.textContent).toContain("didn't answer. Trying again…");
+    expect(q('[data-local-browser-action="start"]')).toBeNull();
+    f.unreachable = false;
+    await render({}, { wide: true });
+    expect(q('[data-local-browser-action="start"]')).not.toBeNull();
+    f.open = true;
+    await render({}, { wide: true });
+    expect(q("[data-local-browser-toolbar]")).not.toBeNull();
   });
 
   it("at the panel's width shows only the address row and the page: no tabs, no new tab, no titles", async () => {

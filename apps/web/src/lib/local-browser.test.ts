@@ -10,6 +10,7 @@ describe("local browser", () => {
         { title: "", url: "https://iana.org/", image: null },
       ] } });
     expect(parseLocalBrowser({ open: true, closed: null }, "b1", undefined)).toEqual({ open: true, closed: null });
+    expect(parseLocalBrowser({ open: false, unreachable: true, closed: null }, "b1", undefined)).toEqual({ open: false, unreachable: true, closed: null });
     expect(parseLocalBrowser(null, "b1", undefined)).toEqual({ open: false, closed: null });
   });
 

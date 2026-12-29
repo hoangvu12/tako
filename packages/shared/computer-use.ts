@@ -25,11 +25,11 @@ export interface ComputerMayChange {
   may: ComputerMay;
 }
 
-/** The device a chat's bot works on, and what the person watches: the bot's own browser tab while it only used web pages
- * there, the whole screen from its first app on. `using` of `GET /api/bots/:id/computer-use?threadId=` and of a
- * `computer-use` event; null while the chat uses no device. */
+/** The computer a chat's bot works on, and what the person watches: the bot's own browser tab while it only used web pages
+ * there, the whole screen from its first app on. `deviceId` is null for a rented computer, which is no device of the person. `using` of `GET /api/bots/:id/computer-use?threadId=` and of a
+ * `computer-use` event; null while the chat uses no computer. */
 export interface ComputerInUse {
-  deviceId: string;
+  deviceId: string | null;
   name: string;
   watch: "tab" | "screen";
 }

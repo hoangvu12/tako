@@ -12,7 +12,7 @@ import { withPasskeyNotice } from "../browser/passkey-notice.ts";
 import type { UploadInDevice } from "../browser/open-browser/device-uploads.ts";
 import { surelyDidNothing } from "../browser/step-answer.ts";
 import { browserPages, type BrowserStep, type CallBrowserTool } from "../browser/step-kind.ts";
-import { BATCH_TOOL } from "../browser/tools.ts";
+import { BATCH_TOOL, isBrowserTool } from "../browser/tools.ts";
 import type { ToolResult } from "../computers/code-mode/script-tool.ts";
 import type { ComputerTarget } from "../computers/computer-tools.ts";
 import { uploadsOnComputer, type RunOnComputer } from "../computers/virtual/page-uploads.ts";
@@ -26,7 +26,7 @@ import type { TurnOwner } from "../turn-resources.ts";
 import type { createBrowserChat } from "./browser-chat.ts";
 import type { createBrowserLoops } from "./browser-loops.ts";
 import type { createBrowserSeats } from "./browser-seats.ts";
-import type { createBrowserHost } from "./browser.ts";
+import { BOX_BROWSER_UNREACHABLE, type createBrowserHost } from "./browser.ts";
 import { maskHeld } from "./vault-placeholders.ts";
 
 export interface BrowserTurn extends TurnOwner { botId: string; depth: number; sharedComputerId?: string; browserSession?: string }
@@ -50,6 +50,7 @@ export interface BrowserCallDeps<Turn extends BrowserTurn> extends BrowserHost {
   notPaid(turn: Turn, step: BrowserStep): void;
   stopped(turn: Turn, sorted: BrowserStep, call: ToolCall, signal: AbortSignal): Promise<string | null>;
   onVirtualComputer(turn: Turn): boolean;
+  showingOnVirtual<T>(turn: Turn, tool: string, work: () => Promise<T>): Promise<T>;
   wakeOrSayWhyNot(turn: Turn, signal: AbortSignal): Promise<string | null>;
   computerCallGate(turn: Turn, signal: AbortSignal): Promise<ControlState>;
   computerResource(turn: Turn, bot: BotRecord): string | undefined;
@@ -69,7 +70,7 @@ export interface BrowserCallDeps<Turn extends BrowserTurn> extends BrowserHost {
 
 export function createBrowserCall<Turn extends BrowserTurn>({
   cfg, store, browserToolCall, browserIntegration, currentBrowserSession, uploadPaths, browserSeats, browserChat, browserLoops,
-  withSecrets, requireActive, modeOf, stopped, nobodyWatches, pressed, notPaid, onVirtualComputer, wakeOrSayWhyNot, computerCallGate, computerResource, botComputerControlSnapshot, claimTurnResource, noteVpsTurnActivity, liveTurn,
+  withSecrets, requireActive, modeOf, stopped, nobodyWatches, pressed, notPaid, onVirtualComputer, showingOnVirtual, wakeOrSayWhyNot, computerCallGate, computerResource, botComputerControlSnapshot, claimTurnResource, noteVpsTurnActivity, liveTurn,
   device, uploadToDevice, computerOfBrowser, whyNoBrowser, messageFileRootsForThread, attachmentNameInThread, lockedThread, factLines,
 }: BrowserCallDeps<Turn>) {
   const refused = (text: string): ToolResult => ({ content: [{ type: "text", text }], isError: true });
@@ -156,7 +157,7 @@ export function createBrowserCall<Turn extends BrowserTurn>({
     const nowhere = own ? null : whyNoBrowser(turn);
     if (nowhere && calls) return { ...refused(nowhere), endsScript: true };
     const browser = nowhere ? await browserIntegration(bot.id, bot.browserProfile, owner, { connect: false, listOnly: true }) : own;
-    if (!browser && onVirtualComputer(turn)) throw Object.assign(new Error("The computer's browser can't be reached right now. Try again in a moment."), { status: 503 });
+    if (!browser && onVirtualComputer(turn)) throw Object.assign(new Error(BOX_BROWSER_UNREACHABLE), { status: 503 });
     if (!browser || browser.session !== turn.browserSession) throw Object.assign(new Error("this browser profile changed; start a new turn"), { status: 409 });
     const requireAccess = () => {
       requireActive(turn);
@@ -195,7 +196,7 @@ export function createBrowserCall<Turn extends BrowserTurn>({
     return result;
   }
 
-  return async function browserCall(internalCapability: Turn, frame: BrowserFrame, signal: AbortSignal): Promise<unknown> {
+  async function answered(internalCapability: Turn, frame: BrowserFrame, signal: AbortSignal): Promise<unknown> {
     const body = await withSecrets(internalCapability, frame);
     const bot = store.bot(internalCapability.botId);
     if (!bot || bot.browser === false || !browserToolsEnabled(cfg)) {
@@ -231,5 +232,10 @@ export function createBrowserCall<Turn extends BrowserTurn>({
       ? siteNotes({ memoryIds: (id) => [id], lines: factLines }, internalCapability.botId, site) : null;
     const landed = withSiteNotes(result, notes);
     return maskHeld(body.method === "tools/call" && landed && typeof landed === "object" ? browserLoops.answer(internalCapability.threadId, asked.name, asked.args, landed) : landed);
+  }
+
+  return (turn: Turn, frame: BrowserFrame, signal: AbortSignal): Promise<unknown> => {
+    const tool = String(frame.params?.name ?? ""), work = () => answered(turn, frame, signal);
+    return frame.method === "tools/call" && isBrowserTool(tool) && !device(turn) ? showingOnVirtual(turn, tool, work) : work();
   };
 }
