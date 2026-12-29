@@ -270,6 +270,19 @@ function pathTail(url: string): string {
 }
 
 const URL_IN_TEXT = /https?:\/\/[^\s<>"'()[\]]+[^\s<>"'()[\].,;:!?]/g;
+const LISTED_PAGE = /"title":("(?:[^"\\]|\\.)*"),"url":("(?:[^"\\]|\\.)*")/g;
+const unquoted = (quoted: string): string => { try { return JSON.parse(quoted); } catch { return quoted.slice(1, -1); } };
+const withoutBullet = (line: string): string => line.replace(/^\s*(?:\d+[.)]|[-*•])\s*/, "");
+
+function pagesOn(line: string, lineAbove: string): Array<{ address: string; title?: string }> {
+  if (line.startsWith('Links: [{"')) return [...line.matchAll(LISTED_PAGE)].map(([, title, address]) => ({ address: unquoted(address!), title: unquoted(title!) }));
+  return [...line.matchAll(URL_IN_TEXT)].map((match) => {
+    const before = withoutBullet(line.slice(0, match.index)).replace(/[\s:|-]+$/, "").trim();
+    const above = withoutBullet(lineAbove).trim();
+    const title = before && !/https?:\/\//.test(before) ? before : above && !/https?:\/\//.test(above) && above.length <= 140 ? above : undefined;
+    return { address: match[0], title };
+  });
+}
 
 export function webSources(text: string | undefined): WebSource[] | undefined {
   if (!text) return undefined;
@@ -277,16 +290,13 @@ export function webSources(text: string | undefined): WebSource[] | undefined {
   const seen = new Set<string>();
   const lines = text.split("\n");
   lines.forEach((line, index) => {
-    for (const match of line.matchAll(URL_IN_TEXT)) {
+    for (const { address, title } of pagesOn(line, lines[index - 1] ?? "")) {
       let url: URL;
-      try { url = new URL(match[0]); } catch { continue; }
+      try { url = new URL(address); } catch { continue; }
       if (url.protocol !== "https:" && url.protocol !== "http:") continue;
       const key = `${url.host}${url.pathname}`.replace(/\/$/, "");
       if (seen.has(key) || sources.length >= 12) continue;
       seen.add(key);
-      const before = line.slice(0, match.index).replace(/^\s*(?:\d+[.)]|[-*•])\s*/, "").replace(/[\s:|-]+$/, "").trim();
-      const above = index > 0 ? lines[index - 1]!.replace(/^\s*(?:\d+[.)]|[-*•])\s*/, "").trim() : "";
-      const title = before && !/https?:\/\//.test(before) ? before : above && !/https?:\/\//.test(above) && above.length <= 140 ? above : undefined;
       sources.push({ url: url.href, host: url.host.replace(/^www\./, ""), ...(title ? { title: title.replace(/\s+-\s+[^-]+$/, (tail) => tail.length < 40 ? "" : tail) || title } : {}) });
     }
   });

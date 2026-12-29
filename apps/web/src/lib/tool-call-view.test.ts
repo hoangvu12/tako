@@ -169,7 +169,23 @@ describe("webSources", () => {
       { url: "https://docs.python.org/3.14/whatsnew/3.14.html", host: "docs.python.org", title: "Python 3.14 release notes" },
       { url: "https://realpython.com/python314/", host: "realpython.com", title: "What's new in Python 3.14" },
     ]);
+    expect(webSources("Links: [Rail times](https://rail.example.com/a)")?.map(({ url }) => url)).toEqual(["https://rail.example.com/a"]);
     expect(webSources("no links here")).toBeUndefined();
+  });
+
+  const answered = (links: object[]) => `Web search results for query: "friday trains"\n\nLinks: ${JSON.stringify(links)}\n\nTwo lines run on Friday.`;
+
+  it("reads each page's own title from the list a search of Claude Code answers with", () => {
+    const titles = ["Rail times", 'The "coast" line [2026]', 'Trains"},{"title":"x] \\ y', "Guide to https://rail.example.com/4"];
+    const links = titles.map((title, index) => ({ title, url: `https://rail.example.com/${index + 1}` }));
+    expect(webSources(answered(links))).toEqual(links.map((link) => ({ ...link, host: "rail.example.com" })));
+  });
+
+  it("keeps the pages before the place where such a list was cut off", () => {
+    const whole = answered([{ title: "Rail times", url: "https://rail.example.com/a" }, { title: "Coast lines", url: "https://coast.example.org/friday" }]);
+    for (const cut of ["https://coast.exa", "Coast li", '{"title":"Coast']) {
+      expect(webSources(`${whole.slice(0, whole.indexOf(cut) + cut.length)}\n[… preview shortened]`), cut).toEqual([{ url: "https://rail.example.com/a", host: "rail.example.com", title: "Rail times" }]);
+    }
   });
 
   it("gives a search its pages and a fetch the page it opened", () => {
