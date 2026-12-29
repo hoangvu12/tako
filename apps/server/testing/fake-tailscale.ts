@@ -23,8 +23,10 @@ function status({ nodes, own }: Tailnet): object | null {
     }
   }
   if (!own || own.signedOut) return { BackendState: "NeedsLogin" };
-  const peers = nodes.filter((node) => node !== own && !node.missing);
-  return { BackendState: "Running", Self: { ...view(own), DNSName: `${own.host}.fake.ts.net.` }, Peer: Object.fromEntries(peers.map((node) => [`nodekey:${node.ip}`, view(node, node.peersReachItAt)])) };
+  const others = nodes.filter((node) => node !== own && !node.missing);
+  const peers = others.map((node) => view(node, node.peersReachItAt));
+  const callersBehindAWire = others.filter((node) => node.peersReachItAt).map((node) => ({ ...view(node), Online: false }));
+  return { BackendState: "Running", Self: { ...view(own), DNSName: `${own.host}.fake.ts.net.` }, Peer: Object.fromEntries([...peers, ...callersBehindAWire].map((peer) => [`nodekey:${peer.TailscaleIPs[0]}`, peer])) };
 }
 
 function whois({ nodes }: Tailnet, ip: string | undefined): object | null {
