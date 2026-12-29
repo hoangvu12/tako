@@ -43,6 +43,7 @@ export interface Call {
   wentLive: boolean;
   heard: Heard;
   personSpokeOverVoice: boolean;
+  talkedOver: readonly VoiceTurn[];
   voiceAnswered: boolean;
   owesWordOnJob: boolean;
   sinceThePersonSpoke: { lookUps: number; tooLongJobs: number };
@@ -120,6 +121,7 @@ export function newCall(input: NewCall, service: CallService, deps: CallDeps, no
     wentLive: false,
     heard: new Heard(),
     personSpokeOverVoice: false,
+    talkedOver: [],
     voiceAnswered: false,
     owesWordOnJob: false,
     sinceThePersonSpoke: { lookUps: 0, tooLongJobs: 0 },

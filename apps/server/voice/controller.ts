@@ -334,6 +334,7 @@ export class CallController {
       }
       case "person-started":
         call.personSpokeOverVoice ||= this.audible(call);
+        if (call.voiceTurns.length) call.talkedOver = call.voiceTurns;
         if (call.voiceAnswered) call.heard.voiceAnswered();
         call.voiceAnswered = false;
         call.sinceThePersonSpoke = { lookUps: 0, tooLongJobs: 0 };
@@ -350,7 +351,7 @@ export class CallController {
           call.personTurns.set(event.turnId, this.now());
           call.sinceThePersonSpoke = { lookUps: 0, tooLongJobs: 0 };
         }
-        call.heard.add(event.turnId, event.text, event.overVoice ?? (this.audible(call) || (at === undefined && call.personSpokeOverVoice)));
+        call.heard.add(event.turnId, event.text, event.overVoice ?? (this.audible(call) || (at === undefined && call.personSpokeOverVoice)), call.talkedOver.map(({ text }) => text).join(" "));
         if (event.final) {
           call.personSpokeOverVoice = false;
           this.keep(call, { id: event.turnId, who: "person", text: event.text, at: at ?? this.now() });

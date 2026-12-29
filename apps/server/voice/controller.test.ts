@@ -1824,6 +1824,39 @@ describe("the bot's questions", () => {
     expect(t.respond).not.toHaveBeenCalled();
   });
 
+  const afterTalkOverTheQuestion = async (words: string, reply = "It is sunny. Do you want the weather for tomorrow?") => {
+    const t = await asked(approval());
+    t.speak("v1", "May I delete the build folder? Yes or no?", 3);
+    await vi.advanceTimersByTimeAsync(500);
+    t.line().tell({ type: "person-started" });
+    t.hear(words);
+    t.speak("v2", reply, 1);
+    await vi.advanceTimersByTimeAsync(5_000);
+    t.line().tell({ type: "person-started" });
+    t.hear("yes");
+    return t;
+  };
+
+  it.each(["how is the weather", "the weather", "what is in the build folder"])("asks for the permission again when a yes follows talk over the question that the voice answered: %s", async (words) => {
+    const t = await afterTalkOverTheQuestion(words);
+    await t.ask("j1", "yes");
+    expect(t.respond).not.toHaveBeenCalled();
+    expect(t.said("approval")).toHaveLength(2);
+  });
+
+  it("grants nothing on a yes to what the voice offered after talk over the question, when it is not handed over", async () => {
+    const t = await afterTalkOverTheQuestion("how is the weather");
+    t.speak("v3", "Tomorrow it rains.", 1);
+    await vi.advanceTimersByTimeAsync(CONSENT_SETTLE_MS * 3);
+    expect(t.respond).not.toHaveBeenCalled();
+  });
+
+  it("takes a yes at once when only the voice's own question was heard back before it", async () => {
+    const t = await afterTalkOverTheQuestion("may I delete a build folder yes or", "So, yes or no?");
+    await t.ask("j1", "yes");
+    expect(t.respond.mock.calls).toEqual([[expect.objectContaining({ behavior: "allow" })]]);
+  });
+
   it("passes on a stop for another bot said before the voice asks for the permission again", async () => {
     const t = await afterOtherTalk("It is sunny. Do you want the forecast for tomorrow?", "yes");
     t.hear("stop Rigel");
