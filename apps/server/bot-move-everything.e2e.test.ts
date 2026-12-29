@@ -301,8 +301,8 @@ function broughtAlong(server: LinkedServer, bot: string, chats: readonly string[
   } finally { db.close(); }
 }
 
-async function asTheBot(server: LinkedServer, bot: { id: string; threadId: string }, may: object): Promise<{ authorization: string }> {
-  const { token } = await ok(server, "POST", "testing/internal-capability", { botId: bot.id, threadId: bot.threadId, ...may }, { "x-tako-test-capability": CAPABILITY_KEY });
+async function asTheBot(server: LinkedServer, bot: { id: string; threadId: string }): Promise<{ authorization: string }> {
+  const { token } = await ok(server, "POST", "testing/internal-capability", { botId: bot.id, threadId: bot.threadId }, { "x-tako-test-capability": CAPABILITY_KEY });
   return { authorization: `Bearer ${token}` };
 }
 it("knows every place that holds something of a bot, and brings along what goes along: documents and pages open after the move, there and back", async () => {
@@ -315,17 +315,17 @@ it("knows every place that holds something of a bot, and brings along what goes 
   await ok(laptopC, "POST", "webhooks", { name: "Sales form", prompt: "Read it.", botId: bot.id });
   await ok(laptopC, "POST", `bots/${bot.id}/library/facts`, { type: "world", fact: "Sam drinks green tea.", meta: { kind: "person", name: "Sam" } });
   write(laptopC, bot.id, "sales.csv", "region,amount\nnorth,1\nsouth,2\n");
+  const watering = "---\nname: watering\ndescription: How to water.\n---\n\nWater at the roots.\n";
   writeFileSync(laptopC.planPath, JSON.stringify({ [bot.id]: { reply: "Done.", steps: [
     { tool: "create_document", arguments: { title: "Garden rules", kind: "markdown", content: "Water at noon." } },
     { tool: "show_html", arguments: { html: "<h1>Beds</h1>", title: "Beds" } },
     { tool: "wait_until", arguments: { label: "lunch", kind: "time", minutes: 600 } },
     { tool: "create_tracked_tasks", arguments: { tasks: [{ title: "Order seeds", body: "Tomatoes" }] } },
+    { tool: "skill_manage", arguments: { action: "create", source: "conversation", skill_md: watering } },
   ] } }));
   await ok(laptopC, "POST", `bots/${bot.id}/messages`, { text: "Set the garden up, and save how to water it as a skill." });
   await expect.poll(async () => (await messagesOn(laptopC, bot.threadId)).filter((message) => message.kind === "app").length, POLL).toBe(1);
   await expect.poll(async () => (await botOn(laptopC, bot.id)).busy, POLL).toBe(false);
-  const watering = "---\nname: watering\ndescription: How to water.\n---\n\nWater at the roots.\n";
-  expect(await ok(laptopC, "POST", "internal/skills/stage", { action: "create", skill_md: watering, source: "conversation" }, await asTheBot(laptopC, bot, { skillAuthoring: true }))).toMatchObject({ state: "applied" });
   for (const soul of ["Water the beds.", "Water the beds at dawn."]) await ok(laptopC, "PATCH", `bots/${bot.id}`, { soul });
   const { documents: [document] } = await ok(laptopC, "GET", `bots/${bot.id}/documents`);
   await ok(laptopC, "PATCH", `bots/${bot.id}/documents/${document.id}`, { content: "Water at dawn." });
@@ -460,8 +460,8 @@ it.skipIf(process.platform === "win32" || process.getuid?.() === 0)("names the o
 it("saves long tool results of a chat that arrives at the second try, and keeps them and the ones it brought through a restart", async () => {
   const { bot } = await ok(laptopC, "POST", "bots", { name: "Dipper" });
   const long = (word: string) => `${word}\n`.repeat(10_000);
-  const save = async (server: LinkedServer, text: string) => (await ok(server, "POST", "internal/tool-output", { text }, await asTheBot(server, bot, {}))).saved?.path as string | undefined;
-  const read = async (path: string) => (await ok(desktopF, "GET", `internal/read-file?whole=1&path=${encodeURIComponent(basename(path))}`, undefined, await asTheBot(desktopF, bot, {}))).text;
+  const save = async (server: LinkedServer, text: string) => (await ok(server, "POST", "internal/tool-output", { text }, await asTheBot(server, bot))).saved?.path as string | undefined;
+  const read = async (path: string) => (await ok(desktopF, "GET", `internal/read-file?whole=1&path=${encodeURIComponent(basename(path))}`, undefined, await asTheBot(desktopF, bot))).text;
   const brought = (await save(laptopC, long("before")))!;
 
   const letThrough = linked.wires[1]!.answerInstead(({ route }) => route === "bot-move-done", { status: 409, error: "Not now." });
