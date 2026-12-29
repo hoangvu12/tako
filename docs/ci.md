@@ -72,8 +72,9 @@ counts one second, or the median e2e time if it is an e2e file. Every file
 still runs exactly once, and each shard job logs a `duration-sequencer:` line
 with its share.
 
-Refresh the times when the parts drift apart, from the three newest green runs of
-`main.yml` that also ran the browser suites:
+A refresh is due when test files were added, cut, split or became slower or faster by more than a few seconds per part, or
+when what a browser job holds changed. Take the three newest green runs of `main.yml` that came after that change and also ran the browser
+suites, and compare what branches pick before it goes in, as described below:
 
 ```sh
 gh run list --workflow main.yml --status success --limit 10
