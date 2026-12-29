@@ -5,7 +5,7 @@ import type { StoppedBy } from "../../../packages/shared/bot-work.ts";
 import { composeEnvelope } from "./envelope.ts";
 import { requesterMayAnswer } from "./questions.ts";
 import type { RuntimeStore } from "./store.ts";
-import { asking, asRead, awaited, childrenSince, endedBefore, givenFrom, hasNews, helping, isJob, newsRead, runsAway, settledSince, clip, continuations, CUT_TWICE, isTerminal, outwardDetail, owed, ownsConversation, path, restartNote,
+import { asking, asRead, awaited, childrenSince, endedBefore, hasNews, helping, isJob, newsRead, openWorkFrom, runsAway, settledSince, clip, continuations, CUT_TWICE, isTerminal, outwardDetail, owed, ownsConversation, path, restartNote,
   takeBackNews, unreadChanges, unreadHelperResults, wakeOwner } from "./tree.ts";
 import { DEFAULT_LIMITS, type Assignment, type Assignee, type AwayState, type Change, type Clock, type EndResult, type EnqueueRequest, type EnqueueResult, type EnvelopeNames,
   type EventKind, type Helper, type HelperResult, type InboxItem, type InboxKind, type Level, type Limits, type LiveEdge, type Origin, type Outcome, type Owner,
@@ -646,7 +646,7 @@ export class Runtime {
   }
 
   stopFromTurn(threadId: string, turnId: string, reason: string): string[] {
-    const given = this.store.all({ nonTerminal: true }).filter(n => givenFrom(n, threadId));
+    const given = this.store.all({ nonTerminal: true }).filter(n => openWorkFrom(this.store, n, threadId));
     this.withBatch(() => {
       for (const job of given) { job.reply = "none"; this.store.update(job); }
       for (const job of given) this.cancelGiven(job);

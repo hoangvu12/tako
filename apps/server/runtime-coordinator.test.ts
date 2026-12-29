@@ -681,6 +681,46 @@ describe("RuntimeCoordinator: stops", () => {
   });
 });
 
+describe("RuntimeCoordinator: a stop of everything after a helper has ended", () => {
+  it("stops a job that helper handed on, and leaves another chat's alone", async () => {
+    const w = world(() => "hold");
+    begun(w, chief, "gen-1");
+    const helper = w.coordinator.enqueue(chief, "gen-1", undefined, builder, "Build it", { reply: "none" });
+    w.coordinator.tick(); await flush();
+    const handedOn = w.coordinator.enqueue(builder, helper.id, helper.id, tester, "Test it", { reply: "none" });
+    begun(w, other, "gen-other");
+    const others = w.coordinator.enqueue(other, "gen-other", undefined, { botId: "tester", threadId: "tester-other" }, "Test mine", { reply: "none" });
+    w.coordinator.tick(); await flush();
+    await w.host.release(helper.id, { ok: true, text: "Built; the test runs on." });
+    w.coordinator.tick();
+    ended(w, "gen-1");
+    expect([helper, handedOn, others].map(({ id }) => w.coordinator.node(id)?.status)).toEqual(["completed", "running", "running"]);
+
+    begun(w, chief, "gen-2", "Stop everything");
+    expect(w.coordinator.stopFromTurn("chief-chat", "gen-2").map(({ id }) => id)).toEqual([handedOn.id]);
+    expect([handedOn, others].map(({ id }) => w.coordinator.node(id)?.status)).toEqual(["cancelled", "running"]);
+  });
+});
+
+describe("RuntimeCoordinator: a stop of everything while the helper above an ended one still works", () => {
+  it("stops the job the ended one handed on as well", async () => {
+    const w = world(() => "hold"), writer: ConversationAddress = { botId: "writer", threadId: "writer-thread" };
+    begun(w, chief, "gen-1");
+    const first = w.coordinator.enqueue(chief, "gen-1", undefined, builder, "Build it", { reply: "none" });
+    w.coordinator.tick(); await flush();
+    const second = w.coordinator.enqueue(builder, first.id, first.id, tester, "Test it", { reply: "none" });
+    w.coordinator.tick(); await flush();
+    const third = w.coordinator.enqueue(tester, second.id, second.id, writer, "Write it down", { reply: "none" });
+    w.coordinator.tick(); await flush();
+    await w.host.release(second.id, { ok: true, text: "Tested; the notes come later." });
+    w.coordinator.tick();
+    ended(w, "gen-1");
+    begun(w, chief, "gen-2", "Stop everything");
+    w.coordinator.stopFromTurn("chief-chat", "gen-2");
+    expect([first, second, third].map(({ id }) => w.coordinator.node(id)?.status)).toEqual(["cancelled", "completed", "cancelled"]);
+  });
+});
+
 describe("RuntimeCoordinator: a stop the person made is remembered", () => {
   const tick = () => sleep(2);
 

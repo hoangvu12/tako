@@ -68,6 +68,13 @@ export const isJob = (a: Pick<Assignment, "parentId" | "requester">): boolean =>
 
 export const givenFrom = (a: Assignment, threadId: string): boolean => a.parentId !== undefined && a.requester.threadId === threadId;
 
+export function openWorkFrom(store: RuntimeStore, a: Assignment, threadId: string): boolean {
+  if (isTerminal(a)) return false;
+  if (givenFrom(a, threadId)) return true;
+  const above = path(store, a).slice(0, -1);
+  return above.some(n => givenFrom(n, threadId)) && isTerminal(above.at(-1)!);
+}
+
 export const runsAway = (a: Pick<Assignment, "assignee">): boolean => a.assignee.device !== undefined;
 
 export function path(store: RuntimeStore, n: Assignment): Assignment[] {

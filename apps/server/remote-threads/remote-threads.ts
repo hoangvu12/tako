@@ -616,7 +616,7 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     from: BotRecord; fromThreadId: string; origin: () => WorkOrigin; personWords: PersonWords;
     ownsThread: (botId: string, threadId: string) => boolean; startRefusal: () => string | null;
     ask: (request: AskFirstRequest) => Promise<AskFirstOutcome>;
-    stopJobs: () => Promise<Pick<Sweep, "stopped" | "finished" | "failed">>;
+    stopJobs: (threadIds: string[]) => Promise<Pick<Sweep, "stopped" | "finished" | "failed">>;
     jobId?: string;
   }): RouteHandler =>
     async ({ req, res, path, method, json, readBody }) => {

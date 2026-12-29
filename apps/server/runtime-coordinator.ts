@@ -12,7 +12,7 @@ import { NOT_ASKED_FOR_OUTPUT, OUTPUT_CORRECTIONS, OWED_OUTPUT_NOTE } from "./ru
 import { openRuntimeStore, type RuntimeStore } from "./runtime/store.ts";
 import { personOnly, requesterDecides } from "./runtime/questions.ts";
 import { isStatusOnly, mayBeStatusOnly, statusReplyPrompt } from "./runtime/status-reply.ts";
-import { awaited, childrenSince, givenFrom, hasNews, helperResults, helping, isJob, isTerminal, path } from "./runtime/tree.ts";
+import { awaited, childrenSince, givenFrom, hasNews, helperResults, helping, isJob, isTerminal, openWorkFrom, path } from "./runtime/tree.ts";
 import type { Assignment, AwayState, Change, EndResult, JobFile, Level, Origin, Owner, Reply, Requester, RunInput, RunResult, StatusView, TurnRunner } from "./runtime/types.ts";
 import { sameRequest } from "./same-request.ts";
 
@@ -436,7 +436,7 @@ export class RuntimeCoordinator implements Coordinator {
 
   stopFromTurn(threadId: string, turnId: string): HandoffView[] {
     this.ready();
-    const stopped = this.rememberingStop(a => a.assignee.destination.threadId === threadId || givenFrom(a, threadId), () => this.runtime.stopFromTurn(threadId, turnId, STOPPED_BY_USER));
+    const stopped = this.rememberingStop(a => a.assignee.destination.threadId === threadId || openWorkFrom(this.store, a, threadId), () => this.runtime.stopFromTurn(threadId, turnId, STOPPED_BY_USER));
     const stillToTell = this.runtime.away().filter(a => a.stopNotTold && path(this.store, a).some(n => givenFrom(n, threadId))).map(a => a.id);
     return [...new Set([...stopped, ...stillToTell])].flatMap(id => this.store.get(id) ?? []).map(a => view(a));
   }

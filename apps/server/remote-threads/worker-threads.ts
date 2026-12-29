@@ -282,7 +282,7 @@ export function createWorkerThreads(deps: WorkerThreadsDeps) {
     }
   }
 
-  async function stopUnder(from: BotRecord, fromThreadId: string, { ownJobs = false, outside = false } = {}): Promise<Sweep> {
+  function threadsHereUnder(from: BotRecord, fromThreadId: string) {
     const under = (threadId: string): boolean => {
       const seen = new Set<string>();
       for (let up = parentOf(threadId); up && up.deviceId === undefined && up.botId === from.id && !seen.has(up.threadId); up = parentOf(up.threadId)) {
@@ -291,7 +291,11 @@ export function createWorkerThreads(deps: WorkerThreadsDeps) {
       }
       return false;
     };
-    const local = (from.tasks ?? []).filter((task) => under(task.threadId));
+    return (from.tasks ?? []).filter((task) => under(task.threadId));
+  }
+
+  async function stopUnder(from: BotRecord, fromThreadId: string, { ownJobs = false, outside = false } = {}): Promise<Sweep> {
+    const local = threadsHereUnder(from, fromThreadId);
     const threads = [
       ...local,
       ...families.started.filter((record) => record.parent.botId === from.id && (record.parent.threadId === fromThreadId || local.some((task) => task.threadId === record.parent.threadId))),
@@ -314,8 +318,10 @@ export function createWorkerThreads(deps: WorkerThreadsDeps) {
     return sweep;
   }
 
-  async function stopAll(from: BotRecord, fromThreadId: string, stopJobs: () => Promise<Pick<Sweep, "stopped" | "finished" | "failed">>): Promise<string> {
-    const [jobs, threads] = await Promise.all([stopJobs(), stopUnder(from, fromThreadId, { outside: deps.outside(fromThreadId) })]);
+  async function stopAll(from: BotRecord, fromThreadId: string, stopJobs: (threadIds: string[]) => Promise<Pick<Sweep, "stopped" | "finished" | "failed">>): Promise<string> {
+    const outside = deps.outside(fromThreadId);
+    const givingJobs = [fromThreadId, ...threadsHereUnder(from, fromThreadId).filter((task) => !outside || task.outside).map((task) => task.threadId)];
+    const [jobs, threads] = await Promise.all([stopJobs(givingJobs), stopUnder(from, fromThreadId, { outside })]);
     const { told } = threads, both = (end: keyof typeof jobs) => [...jobs[end], ...threads[end]];
     const stopped = both("stopped"), finished = both("finished"), failed = both("failed");
     const lines = [
