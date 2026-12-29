@@ -48,7 +48,11 @@ class ScriptedLine implements CallLine {
     this.answered.push([id, text]);
     if (then === "stay-silent") this.silent.push(id);
   }
-  say(update: SayUpdate) { this.said.push(update); }
+  asksAtOnce = true;
+  say(update: SayUpdate) {
+    this.said.push(update);
+    if (this.asksAtOnce) update.whenAsked?.();
+  }
   typedInChat({ text }: TypedInChat) { this.typedIn.push(text); }
   readonly keepsTo: unknown[] = [];
   keepTo(wishes: unknown) { this.keepsTo.push(wishes); }
@@ -1821,6 +1825,46 @@ describe("the bot's questions", () => {
     if (isHandedOver) await t.ask("j2", "yes");
     t.speak("v2", "May I delete the build folder?", 1);
     await vi.advanceTimersByTimeAsync(CONSENT_SETTLE_MS * 3);
+    expect(t.respond).not.toHaveBeenCalled();
+  });
+
+  const yesAgain = async (t: Awaited<ReturnType<typeof afterOtherTalk>>, jobId: string) => {
+    t.line().tell({ type: "person-started" });
+    t.hear("yes");
+    t.speak(`on-it-${jobId}`, "I'm on it.", 0.5);
+    await t.ask(jobId, "yes");
+    await vi.advanceTimersByTimeAsync(CONSENT_SETTLE_MS + 1);
+  };
+
+  it("repeats the permission question that a second yes interrupted, and grants nothing before it was heard", async () => {
+    const t = await afterOtherTalk("It is sunny. Do you want the forecast for tomorrow?", "yes");
+    await yesAgain(t, "j2");
+    await yesAgain(t, "j3");
+    expect(t.respond).not.toHaveBeenCalled();
+    expect(t.said("approval")).toHaveLength(4);
+    expect(t.line().said.filter(({ kind, isStillOpen }) => kind === "approval" && isStillOpen?.())).toEqual([t.line().said[0], t.line().said.at(-1)]);
+    t.speak("v2", "May I delete the build folder?", 1);
+    await vi.advanceTimersByTimeAsync(5_000);
+    await yesAgain(t, "j4");
+    expect(t.respond.mock.calls).toEqual([[expect.objectContaining({ behavior: "allow" })]]);
+  });
+
+  it("grants nothing on a yes between the text of the repeated question and its sound", async () => {
+    const t = await afterOtherTalk("It is sunny. Do you want the forecast for tomorrow?", "yes");
+    t.line().tell({ type: "voice-words", turnId: "v2", text: "May I delete the build folder?", final: false });
+    await yesAgain(t, "j2");
+    expect(t.respond).not.toHaveBeenCalled();
+  });
+
+  it("grants nothing on a yes after the voice said something else while the repeated question still waits for a pause", async () => {
+    const t = await asked(approval());
+    t.line().asksAtOnce = false;
+    t.hear("how is the weather");
+    t.speak("v1", "It is sunny. Do you want the forecast for tomorrow?", 1);
+    await vi.advanceTimersByTimeAsync(5_000);
+    await yesAgain(t, "j1");
+    await vi.advanceTimersByTimeAsync(2_000);
+    await yesAgain(t, "j2");
     expect(t.respond).not.toHaveBeenCalled();
   });
 

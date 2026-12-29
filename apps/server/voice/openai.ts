@@ -169,9 +169,10 @@ class OpenAiLine implements CallLine {
 
   heard(): void {}
 
-  say({ full, jobId, resultId }: SayUpdate): void {
+  say({ full, jobId, resultId, whenAsked }: SayUpdate): void {
     if (resultId) this.asked.push(resultId);
     for (const content of commentaryChunks([full], "is-nowhere-else")) this.append("commentary", content, jobId);
+    whenAsked?.();
   }
 
   typedInChat(typed: TypedInChat): void {
