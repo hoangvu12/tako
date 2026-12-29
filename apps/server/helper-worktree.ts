@@ -1,14 +1,11 @@
-import { execFile, execFileSync } from "node:child_process";
-import { randomBytes } from "node:crypto";
-import { mkdirSync, realpathSync } from "node:fs";
-import { basename, isAbsolute, join, relative, resolve } from "node:path";
-import { promisify } from "node:util";
+import { execFileSync } from "node:child_process";
+import { isAbsolute, join, relative, resolve } from "node:path";
 
 import { augmentedPath } from "./env-path.ts";
+import { git, mainCheckout } from "./worktrees/git.ts";
+import { makeWorktree, worktreeParent, worktreesDir } from "./worktrees/make.ts";
 
-const run = promisify(execFile);
 const gitEnv = () => ({ ...process.env, PATH: augmentedPath() });
-const git = async (cwd: string, args: string[]) => (await run("git", ["-C", cwd, ...args], { windowsHide: true, timeout: 60_000, env: gitEnv() })).stdout.trim();
 
 export type WorktreeBase = { repo: string; commit: string; subfolder: string };
 export type HelperWorktree = { root: string; cwd: string; branch: string };
@@ -26,18 +23,11 @@ export async function worktreeBase(folder: string | undefined): Promise<Worktree
   try { commit = await git(folder, ["rev-parse", "--verify", "HEAD^{commit}"]); } catch {
     return { error: `Isolation "worktree" starts from your folder's current commit, and ${repo} has no commit yet. ${SHARED}` };
   }
-  return { repo, commit, subfolder: relative(repo, realpathSync(folder)) };
+  return { repo, commit, subfolder: (await git(folder, ["rev-parse", "--show-prefix"])).replace(/\/$/, "") };
 }
 
 export async function createHelperWorktree(base: WorktreeBase, dataDir: string): Promise<HelperWorktree> {
-  const token = randomBytes(4).toString("hex");
-  const branch = `tako/${token}`;
-  const parent = join(worktreesDir(dataDir), basename(base.repo));
-  mkdirSync(parent, { recursive: true });
-  const root = join(parent, `tako-${token}`);
-  try { await git(base.repo, ["worktree", "add", "-b", branch, root, base.commit]); } catch (error) {
-    throw new Error(`Unable to create the worktree: ${String((error as { stderr?: string }).stderr || (error as Error).message).trim().slice(0, 400)}`);
-  }
+  const { root, branch } = await makeWorktree({ repo: base.repo, commit: base.commit, into: worktreeParent(await mainCheckout(base.repo), dataDir) });
   return { root, cwd: join(root, base.subfolder), branch };
 }
 
@@ -51,8 +41,4 @@ export function worktreeField(cwd: string | null | undefined, dataDir: string): 
   } catch {
     return { worktree: { path: cwd } };
   }
-}
-
-export function worktreesDir(dataDir: string): string {
-  return join(dataDir, "worktrees");
 }

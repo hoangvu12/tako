@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { canonicalJson } from "../../../packages/shared/package-format.ts";
 import { AppDocs } from "../app-docs.ts";
-import { worktreesDir } from "../helper-worktree.ts";
+import { worktreesDir } from "../worktrees/make.ts";
 import { PAGES_FOLDER } from "./places.ts";
 import { ATTACHMENTS_DIR } from "../attachments.ts";
 import { ATTACHMENT_NAME, attachmentNames } from "../cloud-chat-merge.ts";

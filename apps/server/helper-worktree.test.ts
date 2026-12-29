@@ -15,6 +15,7 @@ beforeEach(() => {
   dataDir = join(root, "data");
   mkdirSync(join(repo, "app"), { recursive: true });
   git(repo, "init", "-q", "-b", "main");
+  git(repo, "config", "core.autocrlf", "false");
   writeFileSync(join(repo, "app", "index.ts"), "committed\n");
   git(repo, "add", ".");
   git(repo, "commit", "-qm", "first");
