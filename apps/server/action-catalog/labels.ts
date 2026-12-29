@@ -186,6 +186,7 @@ export const ACTION_LABELS = {
   "custom-domain.set": { noControl: "no screen has the server's own domain" },
   "custom-domain.remove": { noControl: "no screen has the server's own domain" },
   "thread.undo": ["automations.card.undo"],
+  "msg.forward": ["chat.forward"],
   "msg.react": ["chat.react"],
   "thread.pin-message": ["chat.pinMessage", "chat.unpinMessage"],
   "proactive.stop": ["chat.stopSending"],

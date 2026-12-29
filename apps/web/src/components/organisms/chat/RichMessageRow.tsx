@@ -23,7 +23,7 @@ export function richRowKind(message: Message): Message["kind"] {
   return message.kind;
 }
 
-export function RichMessageRow({ botId, botName, threadId, message, isArriving = false }: { botId: string; botName: string; threadId?: string; message: Message; isArriving?: boolean }) {
+export function RichMessageRow({ botId, botName, threadId, message, isArriving = false, onForward }: { botId: string; botName: string; threadId?: string; message: Message; isArriving?: boolean; onForward?: () => void }) {
   return (
     <MessageBoundary fallbackText={message.text ?? ""}>
       {message.cards
@@ -33,7 +33,7 @@ export function RichMessageRow({ botId, botName, threadId, message, isArriving =
         : message.kind === "goal.run"
           ? <GoalRunRow botId={botId} threadId={threadId} message={message} />
           : message.kind === "app"
-            ? <AppMessage botId={botId} botName={botName} threadId={threadId} message={message} />
+            ? <AppMessage botId={botId} botName={botName} threadId={threadId} message={message} onForward={onForward} />
             : <UiCardMessage botId={botId} threadId={threadId} message={message} />}
     </MessageBoundary>
   );

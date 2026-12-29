@@ -10,6 +10,7 @@ import { ThreadRefsProvider } from "@/components/organisms/chat/ThreadRefs";
 import { FailedAnswerToast } from "@/components/organisms/message-cards/FailedAnswerToast";
 import { say } from "@/components/molecules/Toasts";
 import { DesktopCapabilitiesProvider } from "@/components/organisms/app-frame/DesktopCapabilities";
+import { ForwardHost } from "@/components/organisms/forward/ForwardWindow";
 import { ConnectAppsHost, connectAppsPageFor, openConnectApps } from "@/components/organisms/connect-apps";
 import { closeConnectApps, connectAppsState } from "@/components/organisms/connect-apps/open";
 import { effectiveLanguage, useLanguageChoice, usePageLanguage } from "@/lib/language-preference";
@@ -332,6 +333,7 @@ function Shell() {
       <SheetHost sheet={sheet} open={sheetOpen} onClose={closeSheet} onOwnerGone={sayWhyClosed} onOpenSheet={openSheet} onOpenChat={(id) => { closeSheet(); tapChat(id); }} />
       <FailedAnswerToast onOpen={openTarget} />
       <ConnectAppsHost />
+      <ForwardHost />
       <MessageHold rootRef={rootRef} />
       <ViewerHost rootRef={rootRef} />
       {takeover && <OnBotDevice of={takeover.bot}><PhoneBrowserTakeover bot={takeover.bot} signIn={takeover.signIn} onClose={closeTakeover} /></OnBotDevice>}

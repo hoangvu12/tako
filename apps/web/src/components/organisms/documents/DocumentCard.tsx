@@ -7,7 +7,7 @@ import { friendlyError } from "@/lib/plain-error";
 import { ApiError } from "@/state/api";
 import { useDocumentToSave } from "@/state/server-data/bot-documents";
 import { useStore, type Message } from "@/state/store";
-import { Download, RotateCcw } from "@/icons";
+import { Download, Forward, RotateCcw } from "@/icons";
 import { Pressable } from "@/components/atoms/Pressable";
 import { IconButton } from "@/components/atoms/IconButton";
 import { FileKindIcon } from "@/components/atoms/icons/FileKindIcon";
@@ -75,7 +75,7 @@ function DownloadButton({ card }: { card: ChatDocumentCard }) {
   </>;
 }
 
-export function DocumentCard({ message, threadId }: { message: Message; threadId?: string }) {
+export function DocumentCard({ message, threadId, onForward }: { message: Message; threadId?: string; onForward?: () => void }) {
   const { dispatch, state } = useStore();
   const refsOffered = Boolean(state.config?.references);
   const mentionable = Boolean(threadId) && refsOffered;
@@ -114,11 +114,17 @@ export function DocumentCard({ message, threadId }: { message: Message; threadId
             {t("documents.open")}
           </span>
           <span aria-hidden="true" className="size-8 shrink-0" />
+          {onForward && <span aria-hidden="true" className="size-8 shrink-0" />}
           {mentionable && <span aria-hidden="true" className="size-8 shrink-0" />}
         </span>
         <Peek card={card} />
       </Pressable>
       <DownloadButton card={card} />
+      {onForward && (
+        <IconButton label={t("chat.forward")} onClick={onForward} className={cn("absolute top-3.5", mentionable ? "end-[82px]" : "end-12")}>
+          <Forward size={15} className="rtl:-scale-x-100" />
+        </IconButton>
+      )}
       {mentionable && threadId && <MentionCardButton threadId={threadId} value={{ kind: "document", id: card.id, botId: card.botId, label: card.title }} />}
     </div>
   );

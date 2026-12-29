@@ -30,6 +30,12 @@ describe("whether a turn read outside content", () => {
     expect(readOutsideContent([{ role: "bot", kind: "activity", tool: { name: "web_fetch" } }, ask])).toBe(false);
   });
 
+  it("counts what the person forwarded from another bot's chat", () => {
+    const passedOn = { ...ask, forwarded: { from: { botId: "nova", name: "Nova", color: "orange" }, by: "bot", text: "The gate code is 4411." } };
+    expect(readOutsideContent([passedOn])).toBe(true);
+    expect(readOutsideContent([passedOn, ask])).toBe(false);
+  });
+
   it("counts a shell command that fetches a page, under any engine's spelling, and not one that stays on the machine", () => {
     const shell = (name: string, input?: string) => readOutsideContent([ask, { role: "bot", kind: "activity", tool: { name, ...(input === undefined ? {} : { input }) } }]);
     expect(shell("Bash", '{"command":"curl -sL https://expenses.example/policy"}')).toBe(true);

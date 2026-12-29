@@ -172,10 +172,26 @@ function renderedMarkdownTargets(markdown: string): string[] {
   return links;
 }
 
+export const isLocalTarget = (target: string): boolean =>
+  !target.startsWith("#") && !target.startsWith("//") &&
+  (/^[a-z]:[\\/]/i.test(target) || /^file:/i.test(target) || !/^[a-z][a-z\d+.-]*:/i.test(target));
+
 export function messageFileTargets(text: string): string[] {
-  return [...new Set(renderedMarkdownTargets(text))].filter((target) =>
-    !target.startsWith("#") && !target.startsWith("//") &&
-    (/^[a-z]:[\\/]/i.test(target) || /^file:/i.test(target) || !/^[a-z][a-z\d+.-]*:/i.test(target)));
+  return [...new Set(renderedMarkdownTargets(text))].filter(isLocalTarget);
+}
+
+export function withoutFileLinks(text: string, missing: ReadonlySet<string>): string {
+  const { markdown } = closeUnclosedFileLinks(text);
+  const cuts: Array<{ from: number; to: number; label: string }> = [];
+  walkMarkdown(fromMarkdown(markdown, { mdastExtensions: [windowsPathDestinations] }), (node) => {
+    const from = node.position?.start.offset, to = node.position?.end.offset;
+    if ((node.type !== "link" && node.type !== "image") || !node.url || !isLocalTarget(node.url) || from === undefined || to === undefined) return;
+    const label = node.type === "link" ? markdown.slice(node.children?.[0]?.position?.start.offset ?? to, node.children?.at(-1)?.position?.end.offset ?? to)
+      : missing.has(node.url) ? referencedFileName(node.url) ?? "" : "";
+    cuts.push({ from, to, label });
+  });
+  const cut = cuts.sort((a, b) => b.from - a.from).reduce((rest, { from, to, label }) => `${rest.slice(0, from)}${label}${rest.slice(to)}`, markdown);
+  return cuts.length ? cut.replace(/\n{3,}/g, "\n\n").trim() : text;
 }
 
 /** Definitions are collected first: CommonMark lets them follow the reference. */

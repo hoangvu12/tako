@@ -31,7 +31,7 @@ export interface ChatAppsStore extends AgentCardStore {
 
 export function appRow(store: Pick<AgentCardStore, "messagesFor">, threadId: string, messageId: string): (Message & { app: AppPayload }) | undefined {
   const row = store.messagesFor(threadId).find((message) => message.id === messageId);
-  return row && row.kind === "app" && isRecord(row.app) ? row as Message & { app: AppPayload } : undefined;
+  return row && (row.kind === "app" || row.forwarded) && isRecord(row.app) ? row as Message & { app: AppPayload } : undefined;
 }
 
 export function appOrigin(payload: AppPayload): string {
@@ -104,7 +104,7 @@ type PageRow = Message & { app: AppPayload };
 
 function pageToReplace({ store, threadId, bot }: PageCall, appId: string): { ok: true; row: PageRow } | Refused {
   const row = appRow(store, threadId, appId);
-  if (!row || (row.from && row.from.botId !== bot.id)) return { ok: false, status: 404, error: NO_SUCH_PAGE };
+  if (row?.kind !== "app" || (row.from && row.from.botId !== bot.id)) return { ok: false, status: 404, error: NO_SUCH_PAGE };
   return row.app.source === "html" ? { ok: true, row } : { ok: false, status: 409, error: NOT_A_PAGE };
 }
 
@@ -334,7 +334,7 @@ export function appContextBlock(
   threadId: string,
 ): { block: string; deliver(): void } | null {
   const rows = store.messagesFor(threadId).filter((message): message is Message & { app: AppPayload } =>
-    message.kind === "app" && isRecord(message.app) && Boolean(message.app.context?.text) && message.app.context?.delivered === false);
+    (message.kind === "app" || Boolean(message.forwarded)) && isRecord(message.app) && Boolean(message.app.context?.text) && message.app.context?.delivered === false);
   if (rows.length === 0) return null;
   const taken = rows.map((row) => ({ id: row.id, at: row.app.context!.at }));
   const blocks = rows.map((row) => [

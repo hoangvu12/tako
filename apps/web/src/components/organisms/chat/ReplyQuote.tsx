@@ -11,6 +11,7 @@ import { splitSelectionQuote } from "@/lib/selection-quote";
 import { t } from "@/lib/i18n";
 import type { Quoted } from "@/state/server-data/quoted-messages";
 import type { Message } from "@/state/store";
+import { forwardedAndNote } from "../../../../../../packages/shared/forwarded";
 
 function QuoteStrip({ in: place, mark, isTall = false, clear, children, className, ...group }: Omit<ComponentProps<"div">, "in"> & {
   in: "chat" | "message-box";
@@ -30,7 +31,7 @@ function QuoteStrip({ in: place, mark, isTall = false, clear, children, classNam
 
 const STRIP_ROOM = { chat: "py-1 ps-2.5 pe-2", "message-box": "mb-1 py-1.5 ps-3 pe-1.5" } as const;
 const ReplyMark = ({ size }: { size: number }) => <Reply size={size} strokeWidth={1.5} aria-hidden="true" className="shrink-0 rtl:-scale-x-100" />;
-const excerptOf = (message: Message) => replySnippet(peerLine(message)?.body ?? message.text ?? "");
+const excerptOf = (message: Message) => replySnippet(peerLine(message)?.body ?? forwardedAndNote(message));
 
 export function ReplyQuote({ message, fallbackName, isFarBack, onJump }: {
   message: Quoted;

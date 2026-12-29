@@ -34,7 +34,8 @@ export function conversationIn(path: readonly WireMessage[], passedOn: readonly 
   return rows.flatMap((message): Said[] => {
     const theirs = (message.passedOn ?? []).filter(({ id }) => handedOver.has(id) && !known.has(id));
     for (const { id } of theirs) known.add(id);
-    return [...theirs.map(({ text }) => ({ by: "person" as const, text })), ...lineOf(message, byPerson(message))];
+    const forwarded = message.forwarded?.text ? [{ by: "someone else" as const, text: message.forwarded.text }] : [];
+    return [...theirs.map(({ text }) => ({ by: "person" as const, text })), ...forwarded, ...lineOf(message, byPerson(message))];
   });
 }
 

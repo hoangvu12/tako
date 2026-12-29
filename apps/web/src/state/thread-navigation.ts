@@ -50,6 +50,10 @@ export function markedThread(bot: Pick<NotificationThreadOwner, "threadId" | "ma
   return newestOf(bot, (task) => task.activity === "waiting-on-you");
 }
 
+export function writesTo(bot: Pick<NotificationThreadOwner, "threadId" | "mainThreadId" | "tasks">): string {
+  return markedThread(bot) ?? workingThread(bot) ?? botOpensTo(bot);
+}
+
 function helperThatAsks(bot: Pick<NotificationThreadOwner, "id" | "tasks">): string | null {
   const asking = (bot.tasks ?? []).filter((task) => task.background && task.openedBy?.botId === bot.id && task.activity === "waiting-on-you");
   return asking.sort((a, b) => threadStamp(b) - threadStamp(a))[0]?.threadId ?? null;

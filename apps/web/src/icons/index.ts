@@ -100,6 +100,7 @@ export const Flashlight = glyph("flashlight", drawn.Torch);
 export const FlashlightOff = glyph("flashlight-off", drawn.TorchOff);
 export const FlaskConical = glyph("flask-conical", G.Flask);
 export const Folder = glyph("folder", G.Folder, G.FolderFill);
+export const Forward = glyph("forward", drawn.Forward);
 export const FolderInput = glyph("folder-input", G.FolderArrowRight);
 export const FolderMinus = glyph("folder-minus", drawn.FolderMinus);
 export const FolderOpen = glyph("folder-open", G.FolderOpen, G.FolderOpenFill);

@@ -3,14 +3,14 @@ import { Fragment, memo, useState, type FocusEvent, type KeyboardEvent, type Ref
 import { GlassScroller } from "@/components/molecules/GlassScrollFrame";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { BOTS_SECTION_ID, mainBotLeads, PINNED_SECTION_ID, userSectionName } from "@/lib/sidebar-layout";
+import { BOTS_SECTION_ID, userSectionName } from "@/lib/sidebar-layout";
 import { useOpenRowReveal } from "@/lib/sidebar-reveal";
 import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
 import { useStorePart } from "@/state/store-part";
 import { MIN_QUERY, SearchResults } from "./SearchResults";
 import { createFaceFill, RowFaces } from "./sidebar-face-fill";
 import { useActivityReorder } from "./sidebar-motion";
-import { NEW_DEPARTMENT, type OrderedSection } from "./sidebar-order";
+import { NEW_DEPARTMENT, sectionsInPlace, type OrderedSection } from "./sidebar-order";
 import { SidebarArchivedSection } from "./SidebarArchived";
 import { SidebarBotRow } from "./SidebarBotRow";
 import { SidebarEmpty } from "./SidebarEmpty";
@@ -95,11 +95,7 @@ export const SidebarList = memo(function SidebarList({ query, onLanded, sidebarR
   const notePressedRow = useOpenRowReveal(sidebarRef, openBot, rowCount);
   useActivityReorder(sidebarRef, !typed);
 
-  const shownIds = order.mainBotAlone ? mainBotLeads(sections.sectionIds, { belowPinned: rail }) : sections.sectionIds;
-  const leadingAt = rail && shownIds[0] === PINNED_SECTION_ID ? 1 : 0;
-  const isHeadless = (id: string, index: number) => id === BOTS_SECTION_ID && index === leadingAt;
-  const firstGroup = shownIds.findIndex((id, index) => id !== PINNED_SECTION_ID && !isHeadless(id, index));
-  const needsYouAt = firstGroup < 0 ? shownIds.length : firstGroup;
+  const { shownIds, isHeadless, needsYouAt } = sectionsInPlace(order, sections.sectionIds, rail);
 
   const tabStop = wide ? [focusedRow, openBot].find((id) => id && order.matching.includes(id)) ?? null : null;
   const tabStopIn = (botIds: readonly string[]) => tabStop && (botIds.includes(tabStop) ? tabStop : "");

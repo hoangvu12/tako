@@ -133,7 +133,7 @@ export type SecretRequestCardData = Omit<import("../../../../packages/shared/wir
 
 export type ComputerControlState = { held: boolean; helpReason: string | null; help?: import("../../../../packages/shared/wire").ComputerHelpRef | null };
 
-export interface Message extends Pick<import("../../../../packages/shared/wire").WireMessage, "ui" | "design" | "app" | "fromApp" | "pointed" | "refs" | "quickModel" | "automation" | "routineStart" | "cards" | "document" | "sender" | "helperIntro" | "helperFollowup" | "setupOffer" | "setupChoices" | "setupChoicesPending" | "setupChoicesUpdating" | "setupRequest" | "allowedRequest" | "inbox" | "doneWhen" | "media" | "peerResume" | "autoSummary" | "quickReply" | "compacted" | "botJob" | "jobPart" | "opened" | "event" | "forModel" | "backup"> {
+export interface Message extends Pick<import("../../../../packages/shared/wire").WireMessage, "ui" | "design" | "app" | "fromApp" | "forwarded" | "pointed" | "refs" | "quickModel" | "automation" | "routineStart" | "cards" | "document" | "sender" | "helperIntro" | "helperFollowup" | "setupOffer" | "setupChoices" | "setupChoicesPending" | "setupChoicesUpdating" | "setupRequest" | "allowedRequest" | "inbox" | "doneWhen" | "media" | "peerResume" | "autoSummary" | "quickReply" | "compacted" | "botJob" | "jobPart" | "opened" | "event" | "forModel" | "backup"> {
   id: string;
   role: "bot" | "user";
   kind: "text" | "options" | "activity" | "screen" | "connector" | "secret" | "signin" | "routine.run" | "goal.run" | "digest" | "compaction" | "compacted" | "call" | "widget" | "app" | "ui" | "design";
@@ -1408,6 +1408,7 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
         source.replyToId,
         source.parentId ?? null,
       );
+      if (source.forwarded) message.forwarded = source.forwarded;
       message.optimisticThreadOrderAt = bot.tasks?.find((task) => task.threadId === threadId)?.lastThreadOrderAt;
       return bumpThreadUpdatedAt(updateBot(animated, bot.id, (current) => ({
         ...current,

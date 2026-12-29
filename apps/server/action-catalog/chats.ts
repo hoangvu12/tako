@@ -21,6 +21,7 @@ export const CHATS: readonly Action[] = [
   action("attachment-storage", "GET /api/attachment-storage", "See stored attachments", {}, { kind: "look" }),
   action("attachment-storage.clear", "POST /api/attachment-storage", "Clear stored attachments", {}, { kind: "delete-data", cannotUndo: "Cleared stored attachments" }),
   action("thread.undo", "POST /api/threads/:id/undo", "Undo an applied change", { requestId: z.string() }, { kind: "access-setting", answerNeeded: true }),
+  action("msg.forward", "POST /api/threads/:id/messages/:messageId/forward", "Forward a message to another bot", { part: z.unknown().optional() }, { kind: "your-words", personOnly: { spot: "message-box" } }),
   action("msg.react", "POST /api/threads/:id/messages/:messageId/reactions", "React to a message", { emoji: z.string(), on: z.boolean() }, { kind: "words" }),
   action("thread.pin-message", "PATCH /api/bots/:id/tasks/:threadId", "Pin a message in a bot chat", { pinnedMessageId: z.string() }, { kind: "small-change" }),
   action("proactive.stop", "POST /api/proactive/stop", "Stop an automation's messages", { threadId: z.string(), messageId: z.string() }, { kind: "small-change" }),

@@ -4,9 +4,9 @@ import { cn } from "@/lib/cn";
 import { submitting, type SubmitKeys } from "./submit-keys";
 import { FIELD_WORDS, fieldBox, type FieldLook } from "./field-look";
 
-const SIZES = { window: "px-2.5 py-[7px] text-label drawer:px-(--field-x,16px) drawer:py-[13px]", card: "px-3 py-2.5 text-body" } as const;
+const SIZES = { window: "px-2.5 py-(--field-y) [--field-y:7px] text-label drawer:px-(--field-x,16px) drawer:[--field-y:12px]", card: "px-3 py-(--field-y) [--field-y:10px] text-body" } as const;
 
-const heightOf = (rows: number | undefined) => rows && `calc(${rows}lh + 1.25rem)`;
+const heightOf = (rows: number | undefined) => rows && `calc(${rows}lh + 2 * var(--field-y))`;
 
 export interface TextAreaProps extends Pick<FieldLook, "wrong">, SubmitKeys, Omit<ComponentProps<"textarea">, "className" | "style" | "value" | "defaultValue" | "onChange" | keyof SubmitKeys> {
   value: string;

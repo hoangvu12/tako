@@ -1,6 +1,7 @@
 import { newId } from "./contracts.ts";
 import { chatFollowups, saveChatFollowup, settleChatFollowups } from "./message-db.ts";
 import { drainCoalesceHead } from "./admission.ts";
+import { forwardedAndNote } from "../../packages/shared/forwarded.ts";
 import { answeredNote } from "./host/quick-replies.ts";
 import { lineViaFields } from "./live-call-record.ts";
 import { workOriginSchema, type WorkOrigin } from "./peer-provenance.ts";
@@ -38,6 +39,7 @@ interface QueueEntry {
     callId?: string;
     fromApp?: Message["fromApp"];
     pointed?: Message["pointed"];
+    forwarded?: Pick<Message, "forwarded" | "app">;
     refs?: Message["refs"];
     reaction?: string;
     relayed?: boolean;
@@ -106,7 +108,7 @@ export function queuedSteerSnapshot(ownsThread: (botId: string, threadId: string
   return Object.fromEntries([...queues]
     .filter(([threadId, entry]) => ownsThread(entry.botId, threadId))
     .map(([threadId, entry]) => [threadId, entry.items.filter((item) => !item.rowId && item.via !== "call").map((item) => ({
-      queueId: item.messageId, text: item.text, ...(item.runsAlone ? { runsAlone: true as const } : {}), ...(item.reason ? { reason: item.reason, why: whyHeld(threadId, item.reason) } : {}),
+      queueId: item.messageId, text: item.forwarded ? forwardedAndNote({ ...item.forwarded, text: item.text }) : item.text, ...(item.forwarded ? { forwarded: true as const } : {}), ...(item.runsAlone ? { runsAlone: true as const } : {}), ...(item.reason ? { reason: item.reason, why: whyHeld(threadId, item.reason) } : {}),
     }))]));
 }
 
@@ -123,7 +125,7 @@ export function queueSteeredMessage(
   botId: string,
   threadId: string,
   text: string,
-  options: { prompt?: string; replyToId?: string; sendId?: string; reason?: SteerQueueReason; unattended?: boolean; peerAsk?: Message["peerAsk"]; runsAlone?: true; passedOn?: Message["passedOn"]; origin?: WorkOrigin; sender?: ResolvedSender; trigger?: UsageTrigger; callId?: string; via?: LineVia; reaction?: string; fromApp?: Message["fromApp"]; pointed?: Message["pointed"]; refs?: Message["refs"]; relayed?: boolean; rowId?: string; first?: boolean; queuedAt?: number; mentions?: string[] } = {},
+  options: { prompt?: string; replyToId?: string; sendId?: string; reason?: SteerQueueReason; unattended?: boolean; peerAsk?: Message["peerAsk"]; runsAlone?: true; passedOn?: Message["passedOn"]; origin?: WorkOrigin; sender?: ResolvedSender; trigger?: UsageTrigger; callId?: string; via?: LineVia; reaction?: string; fromApp?: Message["fromApp"]; pointed?: Message["pointed"]; forwarded?: Pick<Message, "forwarded" | "app">; refs?: Message["refs"]; relayed?: boolean; rowId?: string; first?: boolean; queuedAt?: number; mentions?: string[] } = {},
 ): QueuedSteer {
   const id = newId();
   const entry = queues.get(threadId) ?? { botId, items: [] };
@@ -146,6 +148,7 @@ export function queueSteeredMessage(
     ...lineViaFields(options.via, options.callId),
     ...(options.fromApp ? { fromApp: options.fromApp } : {}),
     ...(options.pointed ? { pointed: options.pointed } : {}),
+    ...(options.forwarded ? { forwarded: options.forwarded } : {}),
     ...(options.refs?.length ? { refs: options.refs } : {}),
     ...(options.reaction ? { reaction: options.reaction } : {}),
     ...(options.relayed ? { relayed: true } : {}),
@@ -238,6 +241,7 @@ export function drainSteeredMessages(
           ...lineViaFields(item.via, item.callId),
           ...(item.fromApp ? { fromApp: item.fromApp } : {}),
           ...(item.pointed ? { pointed: item.pointed } : {}),
+          ...item.forwarded,
           ...(item.refs?.length ? { refs: item.refs } : {}),
           ...(item.relayed ? { relayed: true } : {}),
           ...(item.reaction ? { reaction: item.reaction } : {}),

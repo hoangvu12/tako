@@ -25,4 +25,13 @@ describe("a held message", () => {
     expect(heldBubble(link)).toBeNull();
   });
 
+  it("holds a document's card from the part that opens it, not from its download button", () => {
+    document.body.innerHTML = `
+      <div data-mobile-chat>
+        <div data-card-to-hold><button data-document-card="d"><span id="title">Seed list</span></button><button id="download"><svg></svg></button></div>
+      </div>`;
+    expect(heldBubble(document.getElementById("title"))?.bubble).toBe(document.querySelector("[data-card-to-hold]"));
+    expect(heldBubble(document.getElementById("download"))).toBeNull();
+  });
+
 });

@@ -1,3 +1,4 @@
+import { forwardedAndNote } from "../../packages/shared/forwarded.ts";
 import { randomUUID } from "node:crypto";
 import { chmodSync, mkdirSync, readFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
@@ -175,6 +176,7 @@ export interface FollowupPayload {
   via?: Message["via"];
   callId?: string;
   fromApp?: Message["fromApp"];
+  forwarded?: Pick<Message, "forwarded" | "app">;
   sender?: ResolvedSender;
   trigger?: UsageTrigger;
   origin?: WorkOrigin;
@@ -383,7 +385,7 @@ function importLegacy(threadId: string, legacyFile: string): ThreadRows {
   db().exec("BEGIN");
   try {
     for (const message of messages) {
-      insert.run(threadId, message.id, message.at, message.role, message.kind, message.text ?? null, JSON.stringify(message));
+      insert.run(threadId, message.id, message.at, message.role, message.kind, searchedText(message), JSON.stringify(message));
     }
     setActiveLeaf(threadId, activeLeafId);
     db().exec("COMMIT");
@@ -399,8 +401,10 @@ function importLegacy(threadId: string, legacyFile: string): ThreadRows {
   return { messages, activeLeafId };
 }
 
+const searchedText = (message: Message): string | null => (message.forwarded ? forwardedAndNote(message) : message.text ?? null);
+
 export function insertMessage(threadId: string, message: Message): void {
-  prepared(UPSERT_MESSAGE).run(threadId, message.id, message.at, message.role, message.kind, message.text ?? null, JSON.stringify(message));
+  prepared(UPSERT_MESSAGE).run(threadId, message.id, message.at, message.role, message.kind, searchedText(message), JSON.stringify(message));
 }
 
 /** `relinked`: adds `messages` to a conversation that has rows; each row it names changes only its parentId, and an id it already has fails the whole import. */
@@ -412,7 +416,7 @@ export function importThread(threadId: string, messages: Message[], activeLeafId
     }
     const insert = relinked && database.prepare("INSERT INTO messages (thread_id, id, at, role, kind, text, json) VALUES (?, ?, ?, ?, ?, ?, ?)");
     for (const message of messages) {
-      if (insert) insert.run(threadId, message.id, message.at, message.role, message.kind, message.text ?? null, JSON.stringify(message));
+      if (insert) insert.run(threadId, message.id, message.at, message.role, message.kind, searchedText(message), JSON.stringify(message));
       else insertMessage(threadId, message);
     }
     const link = database.prepare("UPDATE messages SET json = json_set(json, '$.parentId', ?) WHERE thread_id = ? AND id = ?");
@@ -437,7 +441,7 @@ export function appendMessage(threadId: string, message: Message): void {
 }
 
 export function updateMessage(threadId: string, message: Message): void {
-  prepared("UPDATE messages SET at = ?, role = ?, kind = ?, text = ?, json = ? WHERE thread_id = ? AND id = ?").run(message.at, message.role, message.kind, message.text ?? null, JSON.stringify(message), threadId, message.id);
+  prepared("UPDATE messages SET at = ?, role = ?, kind = ?, text = ?, json = ? WHERE thread_id = ? AND id = ?").run(message.at, message.role, message.kind, searchedText(message), JSON.stringify(message), threadId, message.id);
 }
 
 export const visitMessagesMissingMediaSizes = (maxBlockMs: number, visit: (threadId: string, message: Message) => void) => visitMissingMediaRows(db, maxBlockMs, visit);
@@ -687,7 +691,7 @@ export function threadsWithSuggestion(kind: string, text: string): string[] {
 }
 
 export function appDocRefs(): string[] {
-  const rows = db().prepare("SELECT json_extract(json, '$.app.doc') AS doc FROM messages WHERE kind = 'app' UNION SELECT h.value FROM messages m, json_each(m.json, '$.app.history') h WHERE m.kind = 'app'").all() as Array<{ doc: unknown }>;
+  const rows = db().prepare("SELECT json_extract(json, '$.app.doc') AS doc FROM messages WHERE kind = 'app' OR json_extract(json, '$.forwarded') IS NOT NULL UNION SELECT h.value FROM messages m, json_each(m.json, '$.app.history') h WHERE m.kind = 'app' UNION SELECT json_extract(payload, '$.forwarded.app.doc') FROM chat_followups WHERE status = 'pending' AND json_valid(payload)").all() as Array<{ doc: unknown }>;
   return rows.flatMap((row) => (typeof row.doc === "string" && row.doc ? [row.doc] : []));
 }
 
@@ -721,6 +725,9 @@ export interface RecallHit {
 function peerAuthor(peerName: string | null, text: string): string | null {
   return peerName ?? peerProvenanceAuthor(text);
 }
+
+const peerColumn = (json: string): string =>
+  `coalesce(json_extract(${json}, '$.peerAsk.name'), CASE json_extract(${json}, '$.forwarded.by') WHEN 'bot' THEN json_extract(${json}, '$.forwarded.from.name') END)`;
 
 const PEER_NOTE_HEAD_CHARS = 160;
 
@@ -778,7 +785,7 @@ export function readMessageText(
   const row = db()
     .prepare(
       "SELECT at, role, text, json_extract(json, '$.from.name') AS from_name, " +
-        "json_extract(json, '$.peerAsk.name') AS peer_name FROM messages " +
+        `${peerColumn("json")} AS peer_name FROM messages ` +
         "WHERE thread_id = ? AND id = ? AND kind IN ('text', 'digest') AND text IS NOT NULL",
     )
     .get(threadId, messageId) as
@@ -824,7 +831,7 @@ export function recallMessages(query: string, threadIds: readonly string[], limi
   const rows = db()
     .prepare(
       "SELECT m.thread_id, m.id, m.at, m.role, m.kind, json_extract(m.json, '$.from.name') AS from_name, " +
-        `json_extract(m.json, '$.peerAsk.name') AS peer_name, substr(m.text, 1, ${PEER_NOTE_HEAD_CHARS}) AS head, ` +
+        `${peerColumn("m.json")} AS peer_name, substr(m.text, 1, ${PEER_NOTE_HEAD_CHARS}) AS head, ` +
         `snippet(messages_fts, 0, '[', ']', '…', ${SNIPPET_TOKENS}) AS snippet ` +
         "FROM messages_fts JOIN messages m ON m.rowid = messages_fts.rowid " +
         `WHERE messages_fts MATCH ? AND m.kind IN ('text', 'digest') AND m.thread_id IN (${placeholders}) AND ${afterLatestReset("m")}${window.sql} ` +
@@ -865,7 +872,7 @@ export function recentMessages(threadIds: readonly string[], range: RecallRange,
   const rows = db()
     .prepare(
       "SELECT m.thread_id, m.id, m.at, m.role, json_extract(m.json, '$.from.name') AS from_name, " +
-        `json_extract(m.json, '$.peerAsk.name') AS peer_name, substr(m.text, 1, ${Math.max(PEER_NOTE_HEAD_CHARS, RECENT_HEAD_CHARS)}) AS head ` +
+        `${peerColumn("m.json")} AS peer_name, substr(m.text, 1, ${Math.max(PEER_NOTE_HEAD_CHARS, RECENT_HEAD_CHARS)}) AS head ` +
         `FROM messages m WHERE m.kind = 'text' AND m.text IS NOT NULL AND m.thread_id IN (${placeholders}) AND ${afterLatestReset("m")}${window.sql} ` +
         "ORDER BY m.at DESC LIMIT ?",
     )

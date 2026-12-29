@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { AppWindow, CircleAlert, Info, RotateCw } from "@/icons";
+import { AppWindow, CircleAlert, Forward, Info, RotateCw } from "@/icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { AppNetwork } from "../../../../../../packages/shared/app";
@@ -24,6 +24,7 @@ export function AppHeader({
   infoOpen,
   onInfo,
   onReload,
+  onForward,
   reloading = false,
   bordered,
 }: {
@@ -33,6 +34,7 @@ export function AppHeader({
   infoOpen: boolean;
   onInfo(): void;
   onReload?: () => void;
+  onForward?: () => void;
   reloading?: boolean;
   bordered: boolean;
 }) {
@@ -58,6 +60,7 @@ export function AppHeader({
         {onReload && (
           <IconButton size="row" label={t("app.reload")} onClick={onReload} busy={reloading}><RotateCw size={14} /></IconButton>
         )}
+        {onForward && <IconButton size="row" label={t("chat.forward")} onClick={onForward}><Forward size={15} className="rtl:-scale-x-100" /></IconButton>}
       </div>
     </div>
   );

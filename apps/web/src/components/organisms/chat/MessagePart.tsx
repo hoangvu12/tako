@@ -6,9 +6,12 @@ import { SecretRequestCard } from "@/components/organisms/message-cards/SecretRe
 import { SignInRequestCard } from "@/components/organisms/message-cards/SignInRequestCard";
 import { RoutineRunRow } from "@/components/organisms/routines/RoutineRunCard";
 import { CallRecordRow } from "@/components/organisms/voice/CallRecordRow";
+import { phoneBridge } from "@/lib/phone-bridge";
 import type { EffectivePlace } from "@/lib/place";
 import type { Message } from "@/state/store";
 import { useChatRows } from "./chat-rows-context";
+import { CardToHold } from "./MessageActions";
+import { forwardItem, useForwarding } from "./message-menu";
 import { RichMessageRow, richRowKind } from "./RichMessageRow";
 import { TextMessage } from "./TextMessage";
 import { ToolStep } from "./WorkSteps";
@@ -37,6 +40,9 @@ export const MessagePart = memo(function MessagePart({ place, ...text }: Compone
 function MessageCard({ message }: { message: Message }) {
   const { botId, botName, botColor, threadId, bubbleStyle, openedAt } = useChatRows();
   const isArriving = message.at > openedAt;
+  const forward = useForwarding(message);
+  const isHeld = Boolean(phoneBridge() && (message.document || message.app));
+  const onForward = isHeld ? undefined : forward;
   switch (message.kind) {
     case "secret":
       return <SecretRequestCard botId={botId} threadId={threadId} message={message} />;
@@ -50,9 +56,11 @@ function MessageCard({ message }: { message: Message }) {
       return <CallRecordRow message={message} botName={botName} threadId={threadId} bubbleStyle={bubbleStyle} isArriving={isArriving} />;
     case "screen":
       return <ScreenFrame threadId={threadId} message={message} />;
-    default:
-      return message.document
-        ? <DocumentCard message={message} threadId={threadId} />
-        : <RichMessageRow botId={botId} botName={botName} threadId={threadId} message={message} isArriving={isArriving} />;
+    default: {
+      const card = message.document
+        ? <DocumentCard message={message} threadId={threadId} onForward={onForward} />
+        : <RichMessageRow botId={botId} botName={botName} threadId={threadId} message={message} isArriving={isArriving} onForward={onForward} />;
+      return isHeld ? <CardToHold menu={forwardItem(forward)}>{card}</CardToHold> : card;
+    }
   }
 }

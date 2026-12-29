@@ -2,6 +2,8 @@ import { Pin, X } from "@/icons";
 import type { Message } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { peerLine } from "@/lib/peer-message";
+import { replySnippet } from "@/lib/replies";
+import { forwardedAndNote } from "../../../../../../packages/shared/forwarded";
 import { IconButton } from "@/components/atoms/IconButton";
 import { Pressable } from "@/components/atoms/Pressable";
 import { ComposerNoticeSlot } from "@/components/molecules/ComposerNoticeSlot";
@@ -26,7 +28,7 @@ function Banner({ botName, pinned, onJump, onUnpin }: BannerProps) {
   const pinnedPeer = peerLine(pinned);
   const sender =
     pinned.role === "user" ? (pinnedPeer?.name ?? t("chat.you")) : (pinned.from?.name ?? botName);
-  const text = (pinnedPeer?.body ?? pinned.text ?? "").replace(/\s+/g, " ").trim();
+  const text = pinnedPeer?.body.replace(/\s+/g, " ").trim() ?? (pinned.forwarded ? replySnippet(forwardedAndNote(pinned)) : (pinned.text ?? "").replace(/\s+/g, " ").trim());
   if (!text) return null;
   return (
     <div className="w-full px-5">

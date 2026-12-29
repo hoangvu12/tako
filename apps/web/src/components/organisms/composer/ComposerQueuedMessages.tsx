@@ -51,7 +51,7 @@ export function QueuedComposerMessages({
   onCancel,
   onEdit,
 }: {
-  items: Array<{ queueId: string; text: string; runsAlone?: true; reason?: SteerQueueReason }>;
+  items: Array<{ queueId: string; text: string; runsAlone?: true; forwarded?: true; reason?: SteerQueueReason }>;
   onSteer?: () => void;
   steering?: boolean;
   steerInterrupts?: boolean;
@@ -110,7 +110,7 @@ export function QueuedComposerMessages({
             />
             <QueuedLabel label={label} />
             {!hasOwnLine && item === steerable[0] && send}
-            {onEdit && (
+            {onEdit && !item.forwarded && (
               <IconButton size="row" square label={t("composer.queued.editAria", { index: index + 1, count: items.length })} title={t("composer.queued.editTitle")} onClick={() => onEdit(item.queueId)}>
                 <Pencil size={14} />
               </IconButton>

@@ -1,5 +1,6 @@
 import type { ReactNode, SVGProps } from "react";
 import type { Svg } from "./glyph";
+import { ArrowShapeTurnUpLeft } from "./gravity";
 
 // gravity ui's cloud outline and handset (MIT), reused under our marks
 const CLOUD = "M4.5 6.25a3.25 3.25 0 0 1 6.398-.811.75.75 0 0 0 .702.563A3 3 0 0 1 11.5 12H3.75a2.25 2.25 0 0 1-.002-4.5h.03a.75.75 0 0 0 .747-.843A3 3 0 0 1 4.5 6.25M7.75 1.5a4.75 4.75 0 0 0-4.747 4.574A3.751 3.751 0 0 0 3.75 13.5h7.75a4.5 4.5 0 0 0 .687-8.948A4.75 4.75 0 0 0 7.75 1.5";
@@ -122,4 +123,10 @@ export const FolderMinus = draw(
 
 export const Atom = draw(
   <><ellipse cx={8} cy={8} rx={6.5} ry={2.5} /><ellipse cx={8} cy={8} rx={6.5} ry={2.5} transform="rotate(60 8 8)" /><ellipse cx={8} cy={8} rx={6.5} ry={2.5} transform="rotate(-60 8 8)" /><circle cx={8} cy={8} r={1} {...ink} /></>,
+);
+
+export const Forward = shape(
+  <g transform="matrix(-1 0 0 1 16 0)">
+    {ArrowShapeTurnUpLeft.paths.map(([d]) => <path key={d} fill="currentColor" fillRule="evenodd" clipRule="evenodd" d={d} />)}
+  </g>,
 );

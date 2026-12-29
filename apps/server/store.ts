@@ -741,6 +741,7 @@ export class Store {
       ...(sendId ? { sendId } : {}),
       ...(sender ? { sender } : {}),
       ...(refs?.length ? { refs } : {}),
+      ...(source.forwarded ? { forwarded: source.forwarded, ...(source.app ? { app: source.app } : {}) } : {}),
     };
     Object.assign(full, withMediaSizes(full));
     mdb.appendMessage(threadId, full);

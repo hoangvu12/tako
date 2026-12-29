@@ -1,6 +1,7 @@
 import { reactionAnswer } from "../../packages/shared/reactions.ts";
 import type { UiCardAction } from "../../packages/shared/ui-card.ts";
 import { contextText, saysText } from "./delta-context.ts";
+import { quotedForward } from "./forwarding/note.ts";
 import { cardRecords } from "./records-block.ts";
 import { quotedAttachmentLines } from "./reply-attachments.ts";
 import type { Message } from "./store.ts";
@@ -59,7 +60,8 @@ const shownAttachment = (message: Message) => message.kind === "text" && Boolean
 export function replyTargetIn(messages: readonly Message[], value: unknown): Message | undefined {
   if (value === undefined || value === null || value === "") return undefined;
   if (typeof value !== "string") throw Object.assign(new Error("replyToId must be a message id"), { status: 400 });
-  const target = messages.find((message) => message.id === value);
+  const found = messages.find((message) => message.id === value);
+  const target = found?.forwarded ? { ...found, text: quotedForward(found) } : found;
   if (!target || !saysText(target) || (!target.text?.trim() && !shownAttachment(target))) {
     throw Object.assign(new Error("the message being replied to is no longer available"), { status: 404 });
   }
@@ -182,7 +184,7 @@ export function transcriptText(stored: Message, messagesById: ReadonlyMap<string
   if (message.serverCard) return cardRecords(message.text);
   if (!message.text || !message.replyToId) return message.text;
   const quoted = messagesById.get(message.replyToId);
-  const target = quoted ? { ...quoted, text: contextText(quoted) } : undefined;
+  const target = quoted ? { ...quoted, text: quoted.forwarded ? quotedForward(quoted) : contextText(quoted) } : undefined;
   if (!target?.text) return message.text;
   const excerpt = replyExcerpt(target.text, TRANSCRIPT_QUOTE);
   if (target.serverCard) return `[answering a card shown in this chat]\n${cardRecords(excerpt)}\n${message.text}`;

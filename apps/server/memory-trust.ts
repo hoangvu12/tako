@@ -50,7 +50,7 @@ const SHELL_TOOL = /^(?:mcp__[\w-]+?__)?(?:bash|shell|exec|exec_command|local_sh
 /** A command that brings back someone else's words: a link, a network client, a remote copy or a mail or forge CLI. */
 const NETWORK_COMMAND = /https?:\/\/|\b(?:curl|wget|xh|aria2c|lynx|w3m|yt-dlp|ncat|socat|telnet|ssh|scp|sftp|rsync|ftp|gh|himalaya|mutt|Invoke-WebRequest|Invoke-RestMethod|iwr|irm|urllib|httpx)\b|\bnc\s|\bgit\s+(?:clone|pull|fetch)\b|\brequests\.(?:get|post)\b|\bfetch\(/i;
 
-type PathMessage = { role: string; kind?: string; sender?: { id?: string; name?: string; member?: true }; peerAsk?: unknown; tool?: { name?: string; input?: unknown } };
+type PathMessage = { role: string; kind?: string; sender?: { id?: string; name?: string; member?: true }; peerAsk?: unknown; tool?: { name?: string; input?: unknown }; forwarded?: unknown };
 
 const TOOL_NAMES_IN_SCRIPT = /EMAIL_[A-Z_]+|(?:gmail|googlecalendar)\.[a-z_]+|[a-z]+(?:_[a-z]+)+/g;
 
@@ -69,8 +69,8 @@ function readsOutside(tool: NonNullable<PathMessage["tool"]>): boolean {
 /** What the current turn has read since the person's last message (`whole`: anywhere in the conversation): outside
  * content taints what it may remember. */
 export function readOutsideContent(path: readonly PathMessage[], opts: { whole?: boolean } = {}): boolean {
-  const asked = opts.whole ? -1 : path.findLastIndex((message) => message.role === "user" && message.kind === "text");
-  return path.slice(asked + 1).some((message) => message.kind === "activity" && message.tool !== undefined && readsOutside(message.tool));
+  const asked = opts.whole ? 0 : Math.max(0, path.findLastIndex((message) => message.role === "user" && message.kind === "text"));
+  return path.slice(asked).some((message) => message.forwarded !== undefined || (message.kind === "activity" && message.tool !== undefined && readsOutside(message.tool)));
 }
 
 export type PersonLine = PathMessage & {

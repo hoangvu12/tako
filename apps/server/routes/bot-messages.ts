@@ -10,6 +10,8 @@ export type CompactOutcome = "native" | "checkpoint" | "busy" | "subagent" | "no
 import type { ResolvedSender } from "../../../packages/shared/wire.ts";
 import { admit } from "../admission.ts";
 import { dismissQuestionCard } from "../card-dismissal.ts";
+import type { AppDocs } from "../app-docs.ts";
+import { arrivedForward } from "../forwarding/arrive.ts";
 import { AppMessageRate, appContextBlock, prepareAppMessage } from "../chat-apps.ts";
 import { reopenCancelledPress } from "../agent-cards.ts";
 import { prepareUiCardTap, writeUiCardInput } from "../ui-cards.ts";
@@ -64,6 +66,7 @@ export interface BotMessageRouteDeps {
   liveTurn(threadId: string): string | undefined;
   phoneSecretSubmissions: Pick<PhoneSecretSubmissionRegistry, "hasThread">;
   personWrote?(threadId: string, inPerson: boolean): void;
+  chatPages(): AppDocs;
   directTurnDispatchClaims: { get(threadId: string): { threadId: string } | undefined };
   desktopManaged: boolean;
   DirectSendRefused: abstract new (...args: never[]) => { readonly status: number; readonly body: Record<string, unknown> };
@@ -194,8 +197,13 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       if (followUp && (tapped || fromAnApp)) return json(res, 400, { error: "only a typed message can choose how it meets the running turn" });
       const textRefused = tapped || fromAnApp ? null : messageTextRefusal(body.text);
       if (textRefused) return json(res, 400, { error: textRefused });
-      const typed = tapped || fromAnApp ? "" : String(body.text ?? "").trim();
-      if (!tapped && !fromAnApp && !typed) return json(res, 400, { error: "text required" });
+      const forwarding = body.forwarded !== undefined && body.forwarded !== null;
+      if (forwarding && (tapped || fromAnApp || pointing || referring || body.mode === "goal")) return json(res, 400, { error: "only a plain message can carry what the person forwarded" });
+      const sent = tapped || fromAnApp ? "" : String(body.text ?? "").trim();
+      const arrived = forwarding ? await arrivedForward(deps.chatPages(), body.forwarded, sent) : null;
+      if (arrived && !arrived.ok) return json(res, 400, { error: arrived.error });
+      const typed = arrived ? arrived.text : sent;
+      if (!tapped && !fromAnApp && !typed && !arrived) return json(res, 400, { error: "text required" });
       const bot = store.bot(m[1]);
       if (!bot) return json(res, 404, { error: "no such bot" });
       requirePinnedClientThread(bot.id, body.threadId);
@@ -205,7 +213,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const threadId = body.threadId ?? bot.threadId;
       if (store.taskByThread(bot.id, threadId)?.subagent) return json(res, 403, { error: "This is a subagent's work, shown read-only: write in the conversation that started it." });
       if (body.mode !== undefined && body.mode !== "chat" && body.mode !== "goal") return json(res, 400, { error: "mode must be chat or goal" });
-      const command = !tapped && !fromAnApp && !pointing && !referring && body.mode !== "goal" ? parseChatCommand(typed) : null;
+      const command = !arrived && !tapped && !fromAnApp && !pointing && !referring && body.mode !== "goal" ? parseChatCommand(typed) : null;
       if (command) return json(res, 409, { error: "A reset is confirmed in the app first, then sent to /api/bots/:id/clear.", code: "confirm_reset" });
       if (body.mode === "goal") {
         if (tapped || fromAnApp || pointing || referring) return json(res, 400, { error: "a goal is a plain typed message" });
@@ -241,7 +249,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const text = tap ? tap.text : appSent ? appSent.text : typed;
       const target = resolveReplyTarget(threadId, tap ? tap.messageId : appSent ? appSent.messageId : body.replyToId);
       const namesAnotherBot = resolveMentions(text, store.bots.filter((one) => one.id !== bot.id), mentions).bots.length > 0;
-      const answeredBack = tap || appSent || pointed || referred || namesAnotherBot ? null
+      const answeredBack = tap || appSent || pointed || referred || arrived || namesAnotherBot ? null
         : await deps.typedCardAnswer?.(auth, threadId, text, target, { sendId, sender: messageSender(auth) });
       if (answeredBack) return json(res, answeredBack.status, answeredBack.message ? { ok: true, threadId, message: answeredBack.message } : { error: answeredBack.error });
       const personPresent = madeByPerson(auth, DESKTOP_MANAGED);
@@ -258,11 +266,12 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       if (appSent && !slot) return json(res, 429, { error: "This app has sent too many messages. Wait a while, or type your message." });
       const appContext = retried ? null : appContextBlock(store, threadId);
       const context = `${appContext?.block ?? ""}${pointed?.note ?? ""}`;
-      const app = context || appSent || pointed
+      const app = context || appSent || pointed || arrived
         ? {
             ...(context ? { context } : {}),
             ...(appSent ? { fromApp: { messageId: appSent.messageId, title: appSent.title } } : {}),
             ...(pointed ? { pointed: pointed.refs } : {}),
+            ...(arrived ? { forwarded: { forwarded: arrived.forwarded, ...(arrived.page ? { app: arrived.page } : {}) } } : {}),
           }
         : undefined;
       const sender = messageSender(auth);
@@ -358,6 +367,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
           ...(item.relayed ? { relayed: true } : {}),
           ...(item.fromApp ? { fromApp: item.fromApp } : {}),
           ...(item.pointed ? { pointed: item.pointed } : {}),
+          ...item.forwarded,
           ...(item.refs?.length ? { refs: item.refs } : {}),
           ...(item.reaction ? { reaction: item.reaction } : {}),
         }));
@@ -473,9 +483,9 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const textRefused = messageTextRefusal(body.text);
       if (textRefused) return json(res, 400, { error: textRefused });
       const text = String(body.text ?? "").trim();
-      if (!text) return json(res, 400, { error: "text required" });
       const threadMessages = store.messagesFor(bot.threadId);
       const source = threadMessages.find((msg) => msg.id === messageId);
+      if (!text && !source?.forwarded) return json(res, 400, { error: "text required" });
       if (!source || source.role !== "user" || source.kind !== "text") {
         return json(res, 404, { error: "only user messages can be edited" });
       }

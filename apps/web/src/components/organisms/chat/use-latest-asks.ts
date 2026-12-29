@@ -20,7 +20,7 @@ export function useLatestAsks(bot: Bot, messages: readonly Message[]) {
     const said = messages.filter((m) => m.role === "user" && m.kind === "text" && !peerLine(m));
     return [said.at(-1), said.findLast((m) => !m.reaction && !saidOnACall(m))];
   }, [messages]);
-  const isPlain = useMemo(() => Boolean(lastTyped && !carriesAttachments(lastTyped)), [lastTyped]);
+  const isPlain = useMemo(() => Boolean(lastTyped && !lastTyped.forwarded && !carriesAttachments(lastTyped)), [lastTyped]);
   const editableId = lastTyped && isPlain && !bot.busy && !isOnItsWay(lastTyped) ? lastTyped.id : null;
   const { retry, known: routine, canRetry } = useRoutineRetry(lastAsked, state.routines, bot.deviceOffline ? undefined : state.routinesLoadState);
   const askAgain = useSteadyHandler(() => {
@@ -30,7 +30,7 @@ export function useLatestAsks(bot: Bot, messages: readonly Message[]) {
       if (routineId) dispatch({ type: "runRoutine", routineId });
       return;
     }
-    if (lastAsked?.text && !isOnItsWay(lastAsked)) dispatch({ type: "editMessage", botId: bot.id, threadId: bot.threadId, messageId: lastAsked.id, text: lastAsked.text });
+    if (lastAsked && (lastAsked.text || lastAsked.forwarded) && !isOnItsWay(lastAsked)) dispatch({ type: "editMessage", botId: bot.id, threadId: bot.threadId, messageId: lastAsked.id, text: lastAsked.text ?? "" });
   });
   return { lastTyped, editableId, askAgain, canAskAgain: canRetry && !bot.deviceOffline, routine: routine ?? undefined };
 }

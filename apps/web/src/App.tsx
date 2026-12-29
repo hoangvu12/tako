@@ -27,6 +27,7 @@ import { ChatView } from "@/components/organisms/chat/ChatView";
 import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
 import { useEdgeSwipeOpen } from "@/components/organisms/sidebar/SidebarDrawer";
 import { usePhoneViewport } from "@/lib/phone-viewport";
+import { ForwardHost } from "@/components/organisms/forward/ForwardWindow";
 import { ConnectAppsHost, connectAppsPageFor, openConnectApps } from "@/components/organisms/connect-apps";
 import { KeyboardShortcutsModal, preloadScreens, SettingsModal } from "@/components/organisms/app-frame/desktop-screens";
 import { WorkspaceBackupRecovery } from "@/components/organisms/settings/WorkspaceBackupRecovery";
@@ -97,7 +98,7 @@ const Settings = memo<InLanguage>(function Settings() {
 });
 
 const Hosts = memo<InLanguage>(function Hosts() {
-  return <><FailedAnswerToast /><ConnectAppsHost /><PlaceSetupHost /><ComputerLingerHost /></>;
+  return <><FailedAnswerToast /><ConnectAppsHost /><PlaceSetupHost /><ComputerLingerHost /><ForwardHost /></>;
 });
 
 const DialogsAboveModals = memo(function DialogsAboveModals({ onPaletteOpen }: InLanguage & { onPaletteOpen: (open: boolean) => void }) {

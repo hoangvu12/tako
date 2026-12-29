@@ -1,11 +1,12 @@
-import { BellOff, Copy, Pencil, Pin, PinOff, RefreshCw, Square, Trash2, Volume2 } from "@/icons";
+import { BellOff, Copy, Forward, Pencil, Pin, PinOff, RefreshCw, Square, Trash2, Volume2 } from "@/icons";
 import { t } from "@/lib/i18n";
 import { copyMessage } from "@/lib/message-copy";
-import type { ConfigStatus } from "@/state/store";
+import type { ConfigStatus, Message } from "@/state/store";
 import { useOtherDevice } from "@/lib/other-device";
 import { useChatRows } from "./chat-rows-context";
 import { ACTION_ICON, type MessageMenuItem } from "./MessageActions";
 import { useSpeakAction } from "./SpeakButton";
+import { forwarding } from "@/components/organisms/forward/forward-message";
 import { useAskOnBotDevice } from "@/components/organisms/app-frame/AskConfirm";
 
 export type PinAction = { pinned: boolean; onToggle: () => void };
@@ -18,6 +19,16 @@ export function usePin(messageId: string, pinned: boolean): PinAction | undefine
 
 export function copyItem(text: string): MessageMenuItem[] {
   return text.trim() ? [{ key: "copy", icon: <Copy {...ACTION_ICON} />, label: t("chat.copyMessage"), onSelect: () => { void copyMessage(text); } }] : [];
+}
+
+export function useForwarding(message: Message): (() => void) | undefined {
+  const { botId, botName, threadId, bots } = useChatRows();
+  const isOffline = Boolean(useOtherDevice()?.offline);
+  return forwarding(message, { botId, botName, threadId, bots, isOffline });
+}
+
+export function forwardItem(onForward: (() => void) | undefined): MessageMenuItem[] {
+  return onForward ? [{ key: "forward", icon: <Forward {...ACTION_ICON} className="rtl:-scale-x-100" />, label: t("chat.forward"), onSelect: onForward }] : [];
 }
 
 function pinItem(pin: PinAction | undefined): MessageMenuItem[] {

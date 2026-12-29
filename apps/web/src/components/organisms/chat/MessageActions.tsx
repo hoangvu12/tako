@@ -18,6 +18,14 @@ export type MessageMenuItem = MenuRow & { idleOnly?: boolean };
 const menusOfBars = new WeakMap<Element, () => readonly MessageMenuItem[]>();
 export const menuOfBar = (bar: Element): readonly MessageMenuItem[] => menusOfBars.get(bar)?.() ?? [];
 
+export function CardToHold({ menu, children }: { menu: readonly MessageMenuItem[]; children: ReactNode }) {
+  const card = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (card.current) menusOfBars.set(card.current, () => menu);
+  }, [menu]);
+  return <div ref={card} data-card-to-hold={menu.length ? "" : undefined} className="w-full rounded-card">{children}</div>;
+}
+
 export const ChatBusyContext = createContext(false);
 const IsChatBusyNow = createContext<() => boolean>(() => false);
 

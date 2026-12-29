@@ -1,3 +1,4 @@
+import { forwardedAndNote } from "../../../../packages/shared/forwarded";
 import type { Message } from "@/state/store";
 import { titledFileName } from "../../../../packages/shared/file-name";
 import { splitTranscriptAttachments } from "./composer-attachments";
@@ -70,6 +71,11 @@ export function formatTranscriptMarkdown(options: ExportTranscriptOptions): stri
 
     const userContent = isUser ? splitTranscriptAttachments(message.text ?? "", false, false) : null;
     const text = userContent?.display ?? message.text;
+    if (message.forwarded) {
+      messageLines.push(`_Forwarded from ${message.forwarded.by === "person" ? "your chat with " : ""}${markdownLabel(message.forwarded.from.name)}_`);
+      const passedOn = forwardedAndNote({ ...message, text: undefined });
+      if (passedOn) messageLines.push(passedOn.replace(/^/gm, "> "));
+    }
     if (text?.trim()) {
       messageLines.push(text);
     }

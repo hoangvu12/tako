@@ -1,4 +1,5 @@
 import type { RuntimeEvent } from "./contracts.ts";
+import { forwardedLead } from "./forwarding/note.ts";
 import type { Message } from "./store.ts";
 
 export interface ContextMessage {
@@ -15,7 +16,8 @@ export function voiceNoteTexts(m: Pick<Message, "attachments">): string[] {
     attachment.kind === "audio" && attachment.text?.trim() ? [attachment.text.trim()] : []);
 }
 
-export function contextText(m: Pick<Message, "text" | "attachments" | "webhookPost">): string {
+export function contextText(m: Pick<Message, "text" | "attachments" | "webhookPost" | "forwarded" | "app">): string {
+  if (m.forwarded) return `${forwardedLead(m)}${m.text ?? ""}`.trimEnd();
   const spoken = m.webhookPost ? [] : voiceNoteTexts(m);
   return spoken.length ? [m.text?.trim(), ...spoken].filter(Boolean).join("\n\n") : m.text ?? "";
 }
@@ -24,7 +26,7 @@ const KINDS_WITH_WORDS: ReadonlySet<Message["kind"]> = new Set(["text", "widget"
 
 export const saysText = (m: Pick<Message, "kind">): boolean => KINDS_WITH_WORDS.has(m.kind);
 
-export function isContextMessage(m: Pick<Message, "kind" | "text" | "digest" | "botJob" | "forModel" | "attachments" | "webhookPost">): boolean {
+export function isContextMessage(m: Pick<Message, "kind" | "text" | "digest" | "botJob" | "forModel" | "attachments" | "webhookPost" | "forwarded" | "app">): boolean {
   return Boolean(((saysText(m) || m.forModel) && contextText(m)) || (m.kind === "digest" && m.digest) || m.kind === "compaction" || m.botJob?.side === "received");
 }
 

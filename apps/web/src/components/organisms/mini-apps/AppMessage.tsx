@@ -24,18 +24,19 @@ function useAutoMount(botId: string, threadId: string | undefined, messageId: st
   const messages = bot && (!threadId || bot.threadId === threadId) ? bot.messages : undefined;
   const newest = useMemo(() => {
     if (!messages) return null;
-    const ids = messages.filter((message) => message.kind === "app").map((message) => message.id);
+    const ids = messages.filter((message) => message.app).map((message) => message.id);
     return new Set(ids.slice(-APP_POOL_LIMITS.autoMountNewest));
   }, [messages]);
   return !newest || newest.has(messageId) || !messages?.some((message) => message.id === messageId);
 }
 
-export function AppMessage({ botId, botName, threadId, message, pool }: {
+export function AppMessage({ botId, botName, threadId, message, pool, onForward }: {
   botId: string;
   botName: string;
   threadId?: string;
   message: Message;
   pool?: AppPool;
+  onForward?: () => void;
 }) {
   const payload = message.app;
   if (!payload || !threadId) {
@@ -43,16 +44,17 @@ export function AppMessage({ botId, botName, threadId, message, pool }: {
       ? <div className="chat-text w-fit max-w-[min(42rem,78%)] rounded-2xl bg-card px-4 py-2.5 text-lead leading-relaxed whitespace-pre-wrap text-ink">{message.text}</div>
       : null;
   }
-  return <AppRow botId={botId} botName={botName} threadId={threadId} message={message} payload={payload} pool={pool} />;
+  return <AppRow botId={botId} botName={botName} threadId={threadId} message={message} payload={payload} pool={pool} onForward={onForward} />;
 }
 
-function AppRow({ botId, botName, threadId, message, payload, pool }: {
+function AppRow({ botId, botName, threadId, message, payload, pool, onForward }: {
   botId: string;
   botName: string;
   threadId: string;
   message: Message;
   payload: AppPayload;
   pool?: AppPool;
+  onForward?: () => void;
 }) {
   const { dispatch } = useStore();
   const uid = useId();
@@ -201,6 +203,7 @@ function AppRow({ botId, botName, threadId, message, payload, pool }: {
           infoOpen={infoOpen}
           onInfo={() => setInfoOpen((open) => !open)}
           onReload={docKey ? reloadNow : undefined}
+          onForward={onForward}
           reloading={reloading && Boolean(current)}
           bordered={bordered}
         />

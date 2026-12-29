@@ -76,7 +76,7 @@ export function takeSetupRequest(store: SetupRequestStore, turn: SetupTurn): Mes
   if (line.setupRequest) return turn.mounted ? line : null;
   const edited = turn.editedFrom ? store.messagesFor(threadId).find((message) => message.id === turn.editedFrom) : undefined;
   if (edited?.setupRequest) return command(line) ? null : mark(store, threadId, line, turn.mounted);
-  if (!turn.person || line.relayed) return null;
+  if (!turn.person || line.relayed || line.forwarded) return null;
   if (!store.taskByThread(botId, threadId)?.setupRequest) return null;
   store.patchTask(botId, threadId, { setupRequest: undefined });
   const bot = store.bot(botId);

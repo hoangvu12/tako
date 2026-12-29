@@ -511,6 +511,7 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
   fromApp?: AppFromRef;
   /** user rows sent with parts of a bot's page or Design the person pointed at: what each chip said. */
   pointed?: import("./design/pick.ts").PointedRef[]; /** user rows that pointed at chats, documents or files with @: what each one was. */ refs?: import("./references.ts").MessageRef[];
+  forwarded?: import("./forwarded.ts").Forwarded;
   connector?: ConnectorCardData;
   secret?: SecretRequestCardData;
   backup?: { id: string; name: string; bytes: number; gone?: true };
@@ -879,7 +880,7 @@ export type SteerQueueReason = "capacity" | "home-offline";
 
 /** Pending steer-queue chips, as `queuedSteerSnapshot` emits them and the
  * `bot.queued` frame carries them: threadId → queued items. */
-export type BotQueuedMessages = Record<string, Array<{ queueId: string; text: string; /** Never steered: it waits for a turn of its own. */ runsAlone?: true; reason?: SteerQueueReason; /** The reason in plain words, shown as it is. */ why?: string }>>;
+export type BotQueuedMessages = Record<string, Array<{ queueId: string; text: string; /** Never steered: it waits for a turn of its own. */ runsAlone?: true; forwarded?: true; reason?: SteerQueueReason; /** The reason in plain words, shown as it is. */ why?: string }>>;
 
 
 /** What a `bot` frame becomes on a stream opened with `threads=changed` (the app's own page, for a person who sees

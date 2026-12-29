@@ -470,6 +470,10 @@ import { localDate } from "./host/check-plan.ts";
 import { createBrowserLoops } from "./host/browser-loops.ts"; import { createBotMessageRoutes, type CompactOutcome } from "./routes/bot-messages.ts";
 import { clearInternalTurn, isInternalTurn, markInternalTurn, speaksToPerson } from "./internal-turns.ts"; import { createFirstReplyRescue } from "./first-reply-rescue.ts"; import { createTurnBeats, earlierMessages } from "./turn-beats.ts"; import { createQuickReplies, whyNoQuickReply, type QuickReplyRequest } from "./host/quick-replies.ts"; import { derivedLabel } from "./harness/derived-status.ts";
 import { createReactionRoutes } from "./routes/reactions.ts";
+import { createForwardRoutes } from "./routes/forward.ts";
+import { clip } from "./host/text-clip.ts";
+import { FORWARDED_PAGE_CHARS, forwardedLead } from "./forwarding/note.ts";
+import { forwardedAndNote } from "../../packages/shared/forwarded.ts";
 import { createReactions, withReactionNotes } from "./reactions.ts"; import { createBotReactionRoutes } from "./bot-reactions.ts";
 import { createPersonReplies } from "./person-replies.ts";
 import { personKey } from "./person-key.ts";
@@ -5381,7 +5385,7 @@ const batchContinue = createBatchContinue({ botOf: oneOnOne, read: (botId, threa
   carryOn: (botId, threadId, note) => startTurn(botId, note, { threadId, unattended: true, cardContinuation: true }),
   // only a pause gets a line (it explains the wait); carrying on is the bot's next message, not a "Continuing:" row
   line: appLines.batch });
-const checklistRoutes = createChecklistRoutes({ taskDir: (botId, threadId) => checklistDir(TASK_WORKSPACES_DIR, botId, threadId) ?? join(TASK_WORKSPACES_DIR, "invalid"), pause: (threadId, untilMs) => batchContinue.pause(threadId, untilMs) }); const documentRoutes = createDocumentRoutes({ exportDir: (botId) => join(workspaceDir(botId), "files"), printer: () => ({ host: chromeHost({ dataDir: DATA_DIR }), folder: join(DATA_DIR, "tmp", "document-exports") }), documents: new BotDocuments(join(DATA_DIR, "bot-documents")), bot: (id) => store.bot(id), post: (botId, threadId, text, document) => { const source = connectorThread(botId, threadId); return !source ? null : store.appendMessage(threadId, { role: "bot", kind: "text", text, document }).id; } }); ROUTES.push(documentRoutes.routes);
+const checklistRoutes = createChecklistRoutes({ taskDir: (botId, threadId) => checklistDir(TASK_WORKSPACES_DIR, botId, threadId) ?? join(TASK_WORKSPACES_DIR, "invalid"), pause: (threadId, untilMs) => batchContinue.pause(threadId, untilMs) }); const botDocuments = new BotDocuments(join(DATA_DIR, "bot-documents")); const documentRoutes = createDocumentRoutes({ exportDir: (botId) => join(workspaceDir(botId), "files"), printer: () => ({ host: chromeHost({ dataDir: DATA_DIR }), folder: join(DATA_DIR, "tmp", "document-exports") }), documents: botDocuments, bot: (id) => store.bot(id), post: (botId, threadId, text, document) => { const source = connectorThread(botId, threadId); return !source ? null : store.appendMessage(threadId, { role: "bot", kind: "text", text, document }).id; } }); ROUTES.push(documentRoutes.routes);
 
 const toolsFirst = createToolFirst(); const turnWorkers = createTurnWorkers({ generations: (threadId) => directRequestOwners.get(threadId)?.generations, stopThread: async (worker) => { if (worker.queuedId) cancelSteeredMessage(worker.botId, worker.queuedId, worker.threadId); if (threadBusy(worker.botId, worker.threadId)) await stopThreadForPerson(worker.botId, worker.threadId); }, stopJob: (worker) => { jobs.supervisor.stop(worker.jobId, worker.botId, "stopped with the chat that started it"); } }); store.onChange((change) => { if (change.type === "thread.deleted" && change.threadId) turnWorkers.forget(change.threadId); });
 const cutOffContinue = createCutOffContinue({ botOf: (threadId) => (batchContinue.active(threadId) ? null : oneOnOne(threadId)), cannotStartNow: (threadId) => { const botId = oneOnOne(threadId); return !botId || personStops.holds(threadId) || watchdog.waiting(threadId) || threadBusy(botId, threadId) || hasQueuedPersonMessage(botId, threadId) || threadsAwaitingTeammates().has(threadId); }, carryOn: (botId, threadId, note) => startTurn(botId, note, { threadId, unattended: true, cardContinuation: true }), carryOnSettled: () => { drainQueuedSends(); threadResults.settleSoon(); remoteThreads.settleSoon(); } });
@@ -5505,7 +5509,11 @@ function drainQueuedSendsNow() {
   );
 }
 
-async function startOrQueueDirectMessage(botId: string, threadId: string, text: string, replyTo?: ReplyTarget, sendId?: string, sender?: ResolvedSender, trigger?: UsageTrigger, via?: LineVia, callId?: string, app?: { context?: string; fromApp?: Message["fromApp"]; pointed?: Message["pointed"] }, mentions?: string[], relayed?: boolean, recorded?: Message, refs?: Message["refs"]) {
+const forwardPrompt = (line: Pick<Message, "forwarded" | "app" | "text">): string =>
+  forwardedLead(line, line.app && clip(chatApps.docs.read(line.app.doc)?.html ?? "", FORWARDED_PAGE_CHARS));
+const sentWith = (app: DirectSendInput["app"], text: string): string => (app?.context ?? "") + (app?.forwarded ? forwardPrompt({ ...app.forwarded, text }) : "");
+
+async function startOrQueueDirectMessage(botId: string, threadId: string, text: string, replyTo?: ReplyTarget, sendId?: string, sender?: ResolvedSender, trigger?: UsageTrigger, via?: LineVia, callId?: string, app?: DirectSendInput["app"], mentions?: string[], relayed?: boolean, recorded?: Message, refs?: Message["refs"]) {
   const decision = admit("direct", {}, {
     atCapacity: botAtThreadCapacity(botId, threadId),
     keysAway: waitsForHomesKeys(botId, threadId),
@@ -5516,9 +5524,9 @@ async function startOrQueueDirectMessage(botId: string, threadId: string, text: 
     const queued = queueSteeredMessage(botId, threadId, text, {
       replyToId: replyTo?.id, ...(relayed ? { relayed: true, origin: OUTSIDE } : {}), ...(recorded ? { rowId: recorded.id } : {}),
       sendId,
-      fromApp: app?.fromApp, pointed: app?.pointed, mentions, refs,
+      fromApp: app?.fromApp, pointed: app?.pointed, forwarded: app?.forwarded, mentions, refs,
       reason: decision.reason,
-      prompt: (app?.context ?? "") + personPrompt({ sender, via, relayed }, promptWithReply(text, replyTo, userNameFor())),
+      prompt: sentWith(app, text) + personPrompt({ sender, via, relayed }, promptWithReply(text, replyTo, userNameFor())),
       sender,
       trigger,
       via,
@@ -5634,13 +5642,13 @@ async function acceptDirectSend(input: DirectSendInput): Promise<DirectSendRecei
       currentAtStart = owner();
       if (!currentAtStart.busy) turn.done();
       if (currentAtStart.busy) {
-        const personsOwn = personPresent && !fromApp && (trigger.kind === "user" || trigger.kind === "owner"), queuedPrompt = (app?.context ?? "") + personPrompt({ sender, via, relayed }, promptWithReply(text, replyTo, userNameFor()));
+        const personsOwn = personPresent && (!fromApp || Boolean(app?.forwarded)) && (trigger.kind === "user" || trigger.kind === "owner"), queuedPrompt = sentWith(app, text) + personPrompt({ sender, via, relayed }, promptWithReply(text, replyTo, userNameFor()));
         const instance = runningTurnInstance(currentAtStart, threadId);
         let steered: SteerOutcome = "refused";
         const steerInput = extractTurnImages(text);
         const carriesImages = steerInput.images.length > 0;
         if (!fromApp && (trigger.kind === "user" || trigger.kind === "owner") && introTurns.has(threadId) && introAllowed(store.messagesFor(threadId))) { const queued = queueSteeredMessage(currentAtStart.id, threadId, text, { replyToId: replyTo?.id, sendId, mentions, refs, prompt: queuedPrompt, sender, trigger, via, callId, first: true }); await interruptDirectThread(botId, threadId); return { ok: true as const, queued: true as const, queueId: queued.id, threadId }; }
-        const noQuickReply = whyNoQuickReply({ text, personsOwn: personsOwn && !relayed && !via, files: /<attached-(?:file|image|zip)\b/.test(text) || Boolean(refs?.length), command: opensWithCommand(text), followUp,
+        const noQuickReply = whyNoQuickReply({ text, personsOwn: personsOwn && !relayed && !via, files: /<attached-(?:file|image|zip)\b/.test(text) || Boolean(refs?.length || app?.forwarded), command: opensWithCommand(text), followUp,
           oneOnOne: oneOnOne(threadId) === botId, waitingOnPerson: watchdog.waiting(threadId) || Boolean(computerSelectionTurns.get(threadId)?.selected) })
           ?? (quickReplies.available(botId, threadId) ? null : "nothing can write one for this engine");
         if (noQuickReply) console.info(`quick reply: none in ${threadId} (${noQuickReply})`);
@@ -5667,7 +5675,7 @@ async function acceptDirectSend(input: DirectSendInput): Promise<DirectSendRecei
         const chose = busyAdmission.action === "queue" ? busyAdmission.chose : undefined;
         let queueUnread = () => {};
         if (busyAdmission.action === "steer" && instance?.adapter.steer) {
-          const prompt = refBlock + designs.picks.note(botId, [{ pointed: app?.pointed, sendId }]) + (app?.context ?? "") + personPrompt({ sender, via, relayed }, promptWithReply(steerInput.text, replyTo, userNameFor()));
+          const prompt = refBlock + designs.picks.note(botId, [{ pointed: app?.pointed, sendId }]) + sentWith(app, text) + personPrompt({ sender, via, relayed }, promptWithReply(steerInput.text, replyTo, userNameFor()));
           steered = await instance.adapter.steer(threadId, prompt, steerInput.images.length > 0 ? steerInput.images : undefined, undefined, () => queueUnread())
             .catch((): SteerOutcome => "indeterminate");
           if (steered === "steered") turnSends.steered(threadId);
@@ -5694,7 +5702,7 @@ async function acceptDirectSend(input: DirectSendInput): Promise<DirectSendRecei
             text,
             replyToId: replyTo?.id,
             sendId,
-            ...(app?.fromApp ? { fromApp: app.fromApp } : {}), ...(app?.pointed ? { pointed: app.pointed } : {}), ...(refs?.length ? { refs } : {}),
+            ...(app?.fromApp ? { fromApp: app.fromApp } : {}), ...(app?.pointed ? { pointed: app.pointed } : {}), ...app?.forwarded, ...(refs?.length ? { refs } : {}),
             steered: true, ...(relayed ? { relayed: true } : {}),
             sender,
             ...lineViaFields(via, callId),
@@ -5702,7 +5710,7 @@ async function acceptDirectSend(input: DirectSendInput): Promise<DirectSendRecei
           if (!relayed) store.setTaskAskedAt(botId, threadId, message.at);
           askCards.movedOn(threadId);
           handoffs.steered(threadId, steerTarget, instance?.instanceId, message.id);
-          queueUnread = () => void queueSteeredMessage(current.id, threadId, text, { prompt: queuedPrompt, rowId: message.id, first: personsOwn, queuedAt: message.at, replyToId: replyTo?.id, sendId, sender, trigger, via, callId, mentions, refs, relayed, fromApp: app?.fromApp, pointed: app?.pointed, ...(relayed ? { origin: OUTSIDE } : {}) });
+          queueUnread = () => void queueSteeredMessage(current.id, threadId, text, { prompt: queuedPrompt, rowId: message.id, first: personsOwn, queuedAt: message.at, replyToId: replyTo?.id, sendId, sender, trigger, via, callId, mentions, refs, relayed, fromApp: app?.fromApp, pointed: app?.pointed, forwarded: app?.forwarded, ...(relayed ? { origin: OUTSIDE } : {}) });
           if (lineSettlesSignIn(text)) signInSettle.settleForNewTurn(botId, threadId, text);
           return { ok: true as const, steered: true as const, threadId, message };
         }
@@ -5710,12 +5718,12 @@ async function acceptDirectSend(input: DirectSendInput): Promise<DirectSendRecei
           return startOrQueueDirectMessage(botId, threadId, text, replyTo, sendId, sender, trigger, via, callId, app, mentions, relayed, undefined, refs);
         }
         if (personsOwn && !relayed && !chose) {
-          if (personPresent) clearUnattended(threadId); const message = store.appendMessage(threadId, { role: "user", kind: "text", text, replyToId: replyTo?.id, sendId, ...(refs?.length ? { refs } : {}), steered: true, sender, ...lineViaFields(via, callId) });
-          store.setTaskAskedAt(botId, threadId, message.at); askCards.movedOn(threadId); if (lineSettlesSignIn(text)) signInSettle.settleForNewTurn(botId, threadId, text); queueSteeredMessage(current.id, threadId, text, { prompt: queuedPrompt, rowId: message.id, first: true, queuedAt: message.at, replyToId: replyTo?.id, sendId, sender, trigger, via, callId, mentions }); return { ok: true as const, steered: true as const, threadId, message }; }
+          if (personPresent) clearUnattended(threadId); const message = store.appendMessage(threadId, { role: "user", kind: "text", text, replyToId: replyTo?.id, sendId, ...app?.forwarded, ...(refs?.length ? { refs } : {}), steered: true, sender, ...lineViaFields(via, callId) });
+          store.setTaskAskedAt(botId, threadId, message.at); askCards.movedOn(threadId); if (lineSettlesSignIn(text)) signInSettle.settleForNewTurn(botId, threadId, text); queueSteeredMessage(current.id, threadId, text, { prompt: queuedPrompt, rowId: message.id, first: true, queuedAt: message.at, replyToId: replyTo?.id, sendId, sender, trigger, via, callId, mentions, forwarded: app?.forwarded }); return { ok: true as const, steered: true as const, threadId, message }; }
         const queued = queueSteeredMessage(current.id, threadId, text, {
           replyToId: replyTo?.id, ...(relayed ? { relayed: true, origin: OUTSIDE } : {}),
           sendId,
-          fromApp: app?.fromApp, pointed: app?.pointed, mentions, refs,
+          fromApp: app?.fromApp, pointed: app?.pointed, forwarded: app?.forwarded, mentions, refs,
           prompt: queuedPrompt,
           sender,
           trigger,
@@ -6087,7 +6095,7 @@ async function beginTurn(
     sendId?: string;
     via?: LineVia; callId?: string;
     relayed?: boolean; personaRead?: PersonaRead; mentions?: string[];
-    app?: { context?: string; fromApp?: Message["fromApp"]; pointed?: Message["pointed"] }; refs?: Message["refs"];
+    app?: DirectSendInput["app"]; refs?: Message["refs"];
     onDispatchError?: (message: string) => void;
     automaticRecoveryAttempted?: boolean;
     automaticRecoveryIndex?: number;
@@ -6173,11 +6181,12 @@ async function beginTurn(
   else { clearInternalTurn(threadId); doneNotice.personTurnStarted(threadId); }
   if (answer.quiet) quietTurnThreads.add(threadId);
   else quietTurnThreads.delete(threadId);
-  if (resolvedImages.text.trim() && !opts?.cardContinuation && !opts?.replyTo?.reactedWith && opts?.automationSource === undefined && routinePromptName(resolvedImages.text) === null) {
-    const titled = store.titleTaskFromFirstMessage(bot.id, resolvedImages.text, threadId);
+  const openingWords = forwardedAndNote({ ...opts?.app?.forwarded, text: resolvedImages.text });
+  if (openingWords && !opts?.cardContinuation && !opts?.replyTo?.reactedWith && opts?.automationSource === undefined && routinePromptName(resolvedImages.text) === null) {
+    const titled = store.titleTaskFromFirstMessage(bot.id, openingWords, threadId);
     const snippet = titled?.title;
     const titleWriter = titled && snippet && !titled.openedBy?.botId && llmThreadTitlesEnabled(cfg) && instance.generateText ? sideJobs.text("thread-title", bot.id, { instance }) : null; if (titleWriter) {
-      void movingBots.during(bot.id, () => generateThreadTitle(titleWriter, resolvedImages.text)
+      void movingBots.during(bot.id, () => generateThreadTitle(titleWriter, openingWords)
         .then((title) => {
           if (title && snippet) store.retitleTask(bot.id, threadId, snippet, title);
         }))
@@ -6224,7 +6233,7 @@ async function beginTurn(
           replyToId: opts?.replyTo?.id,
           reaction: opts?.replyTo?.reactedWith,
           sendId: opts?.sendId,
-          ...(opts?.app?.fromApp ? { fromApp: opts.app.fromApp } : {}), ...(opts?.app?.pointed ? { pointed: opts.app.pointed } : {}), ...(opts?.refs?.length ? { refs: opts.refs } : {}),
+          ...(opts?.app?.fromApp ? { fromApp: opts.app.fromApp } : {}), ...(opts?.app?.pointed ? { pointed: opts.app.pointed } : {}), ...opts?.app?.forwarded, ...(opts?.refs?.length ? { refs: opts.refs } : {}),
           peerAsk: opts?.peerAsk,
           ...(opts?.passedOn ? { passedOn: opts.passedOn } : {}),
           sender: opts?.sender,
@@ -6378,7 +6387,7 @@ async function beginTurn(
       const skillCommandText = supportsWorkspaceFiles(instance.driverKind) || agentsMounted
         ? skillsHost.expandSkillCommand(bot, threadId, documents.text, instance, personLine ? activeMessages.filter((line) => skipTranscript.has(line.id)) : [], (personLine && !userMessage.relayed && !startedOutside(threadId)) || ["schedule", "manual", "startup"].includes(opts?.automationSource ?? ""), ownEngineSetup)
         : documents.text; const setupText = agentsMounted ? expandSetupTurnText(skillCommandText) : skillCommandText;
-      const { text: userTurnText, images: quotedImages } = withQuotedImages(passedOnLead(passedOnIn([userMessage, ...store.messagesFor(threadId).filter((line) => opts?.excludeMessageIds?.includes(line.id))]), providerText) + refBlock + designs.picks.note(bot.id, store.messagesFor(threadId).filter((line) => line.id === userMessage.id || turnLineIds.has(line.id))) + (opts?.app?.context ?? "") + (opts?.cardContinuation ? "" : routineRunNote(threadId, opts?.automationSource)) + (personLine && routines ? routineChatNote(threadId, bot.id, botMainThread(bot.id), routines.listRoutines(), routines.runForThread(threadId), (routine, chat) => readableRoutineChat(routineChatGate, routine, chat)) : "") + labelledLine(personLine && !opts?.excludeMessageIds ? userMessage : {}, withReactionNotes(promptWithReply(
+      const { text: userTurnText, images: quotedImages } = withQuotedImages(passedOnLead(passedOnIn([userMessage, ...store.messagesFor(threadId).filter((line) => opts?.excludeMessageIds?.includes(line.id))]), providerText) + refBlock + designs.picks.note(bot.id, store.messagesFor(threadId).filter((line) => line.id === userMessage.id || turnLineIds.has(line.id))) + (opts?.app?.context ?? "") + (turnLineIds.size ? "" : forwardPrompt(userMessage)) + (opts?.cardContinuation ? "" : routineRunNote(threadId, opts?.automationSource)) + (personLine && routines ? routineChatNote(threadId, bot.id, botMainThread(bot.id), routines.listRoutines(), routines.runForThread(threadId), (routine, chat) => readableRoutineChat(routineChatGate, routine, chat)) : "") + labelledLine(personLine && !opts?.excludeMessageIds ? userMessage : {}, withReactionNotes(promptWithReply(
         skillAuthoring ? expandLearnTurnText(setupText) : setupText,
         opts?.replyTo,
         userNameFor(),
@@ -8616,7 +8625,7 @@ const awayJobs = createAwayJobs({ link: deviceLink, coordinator, lines: jobLines
 ROUTES.push(createBotJobRoutes({ jobs: botJobs })); awayJobs.kick();
 setInterval(() => retireTakoOffHome({ store, self: deviceLink.id, chosenHome: () => home?.home() ?? null, index: deviceBots.index, moveTo: deviceMoves.moveTakoTo, approval: () => home!.approval(), holdsForHome: () => home?.holdsForHome() ?? true }), 2_000).unref();
 // `routines` is assigned at boot, so it is read per request.
-const deviceCommands = serveDeviceCommands(deviceLink, { commandDir: shellIntegrations.commandDir, url: `http://127.0.0.1:${PORT}` }); const references = createReferences({ store, documentsDir: join(DATA_DIR, "bot-documents"), messageFileRoots: messageFileRootsForThread, attachmentsDir: ATTACHMENTS_DIR, filesAllowed: ownerOrAdmin }); ROUTES.push(createBotMessageRoutes({ clearConversation, compactThread, personWrote: (threadId, inPerson) => { xAccountCards.replied(threadId); runApprovals.typedOver(threadId); routines?.personWrote(threadId); if (inPerson) awayGuard.seen(); },
+const deviceCommands = serveDeviceCommands(deviceLink, { commandDir: shellIntegrations.commandDir, url: `http://127.0.0.1:${PORT}` }); const references = createReferences({ store, documentsDir: join(DATA_DIR, "bot-documents"), messageFileRoots: messageFileRootsForThread, attachmentsDir: ATTACHMENTS_DIR, filesAllowed: ownerOrAdmin }); ROUTES.push(createBotMessageRoutes({ chatPages: () => chatApps.docs, clearConversation, compactThread, personWrote: (threadId, inPerson) => { xAccountCards.replied(threadId); runApprovals.typedOver(threadId); routines?.personWrote(threadId); if (inPerson) awayGuard.seen(); },
   store, registry, introduceBot, handoffs, liveTurn: (threadId) => liveTurns.running(threadId), phoneSecretSubmissions, directTurnDispatchClaims,
   routines: () => routines, automationTurn: automationTurnIn,
   desktopManaged: DESKTOP_MANAGED, DirectSendRefused,
@@ -8645,6 +8654,7 @@ const { react } = createReactions({
   answerCard: (input) => respondToCard({ ...input, via: "reaction" }), withdraw: personReplies.withdraw,
 });
 ROUTES.push(createReactionRoutes({ react }));
+ROUTES.push(createForwardRoutes({ store, docs: chatApps.docs, document: (card) => botDocuments.get(card.botId, card.id), messageFileRootsForThread }));
 // `let` slots are read per request.
 ROUTES.push(createThreadRoutes({
   pullRequest, owesTurn,
@@ -10948,7 +10958,7 @@ for (const row of chatFollowups()) {
   const messages = store.messagesFor(row.threadId);
   const recovered = messages.find((message) => message.queueId === row.id && message.role === "user") ?? store.appendMessage(row.threadId, {
     role: "user", kind: "text", text: row.payload.text, replyToId: row.payload.replyToId,
-    sendId: row.payload.sendId, queueId: row.id, sender: row.payload.sender,
+    sendId: row.payload.sendId, queueId: row.id, sender: row.payload.sender, ...row.payload.forwarded,
     ...(row.kind === "bot" ? lineViaFields(row.payload.via, row.payload.callId) : {}),
   });
   const recoveredTask = row.kind !== "channel" ? store.taskByThread(row.ownerId, row.threadId) : undefined;

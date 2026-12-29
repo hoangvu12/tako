@@ -10,6 +10,8 @@ import { menuOfBar } from "@/components/organisms/chat/MessageActions";
 import { reactionChoices } from "@/components/organisms/chat/Reactions";
 
 const BUBBLE = "[data-mobile-chat] [data-message-row] [data-chat-bubble]";
+const CARD = "[data-mobile-chat] [data-card-to-hold]";
+const CONTROL_ON_CARD = "button:not([data-document-card]), a, input, textarea, [contenteditable='true']";
 
 type Held = { bubble: HTMLElement; rect: DOMRect; radius: string; end: boolean; actions: ContextAction[]; reactions: ContextReaction[] };
 
@@ -30,7 +32,18 @@ function Icon({ node }: { node: Node | null }) {
 const barOf = (row: HTMLElement) => row.querySelector<HTMLElement>("[data-testid='message-actions']");
 const buttonsOf = (bar: HTMLElement) => [...bar.querySelectorAll<HTMLButtonElement>(":scope > button, :scope > div > button")];
 
+function menuActions(bar: Element): ContextAction[] {
+  return menuOfBar(bar).map(({ key, label, note, icon, disabled }) => ({
+    key: `menu:${key}`,
+    label: typeof note === "string" ? `${label} · ${note}` : label,
+    disabled,
+    icon: <span className={ICON_BOX}>{icon}</span>,
+    onSelect: () => menuOfBar(bar).find((now) => now.key === key && !now.disabled)?.onSelect?.(),
+  }));
+}
+
 function readMessageActions(row: HTMLElement): { actions: ContextAction[]; reactions: ContextReaction[] } {
+  if (row.matches(CARD)) return { actions: menuActions(row), reactions: [] };
   const bar = barOf(row);
   if (!bar) return { actions: [], reactions: [] };
   const actions: ContextAction[] = [];
@@ -42,15 +55,7 @@ function readMessageActions(row: HTMLElement): { actions: ContextAction[]; react
     if (choices.length || !label || button.getAttribute("aria-haspopup") === "menu") continue;
     actions.push({ key: `bar:${label}`, label, icon: <Icon node={iconOf(button)} />, onSelect: () => button.click() });
   }
-  for (const { key, label, note, icon, disabled } of menuOfBar(bar)) {
-    actions.push({
-      key: `menu:${key}`,
-      label: typeof note === "string" ? `${label} · ${note}` : label,
-      disabled,
-      icon: <span className={ICON_BOX}>{icon}</span>,
-      onSelect: () => menuOfBar(bar).find((now) => now.key === key && !now.disabled)?.onSelect?.(),
-    });
-  }
+  actions.push(...menuActions(bar));
   const copy = actions.findIndex((action) => action.label === t("chat.copyMessage")) + 1;
   actions.splice(copy || actions.length, 0, ...textActions(row));
   return { actions, reactions };
@@ -89,6 +94,8 @@ function pickReaction(row: HTMLElement, label: string): void {
 
 export function heldBubble(target: EventTarget | null): { bubble: HTMLElement; row: HTMLElement } | null {
   const el = target instanceof Element ? target : null;
+  const card = el?.closest<HTMLElement>(CARD);
+  if (card) return el?.closest(CONTROL_ON_CARD) ? null : { bubble: card, row: card };
   const bubble = el?.closest<HTMLElement>(BUBBLE);
   if (!bubble || el?.closest("button, input, textarea, [contenteditable='true'], [aria-hidden='true'], [data-selectable]")) return null;
   const row = bubble.closest<HTMLElement>("[data-message-row]");

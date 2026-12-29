@@ -1,6 +1,6 @@
 import { botShowsUnread } from "@/lib/bot-unread";
 import { rankPinnedCircles } from "@/lib/pinned-circle-order";
-import { activeBotsFirst, BOTS_SECTION_ID, botActivityAt, byRecentActivity, partitionSidebarBots, PINNED_SECTION_ID, userSectionId } from "@/lib/sidebar-layout";
+import { activeBotsFirst, BOTS_SECTION_ID, botActivityAt, byRecentActivity, mainBotLeads, partitionSidebarBots, PINNED_SECTION_ID, userSectionId } from "@/lib/sidebar-layout";
 import { visibleMessages, type AppState, type Bot } from "@/state/store";
 import { mainBotOf } from "../../../../../../packages/shared/check-in";
 import { sidebarBotStatus } from "./SidebarBotActivity";
@@ -101,4 +101,12 @@ export function sidebarOrder(state: OrderedFrom, asked: OrderAsked): SidebarOrde
     ],
     recency: byRecent ? idsOf(recentFirst([...unsectioned, ...sectionedBots])) : null,
   };
+}
+
+export function sectionsInPlace({ mainBotAlone }: Pick<SidebarOrder, "mainBotAlone">, sectionIds: string[], rail: boolean) {
+  const shownIds = mainBotAlone ? mainBotLeads(sectionIds, { belowPinned: rail }) : sectionIds;
+  const leadingAt = rail && shownIds[0] === PINNED_SECTION_ID ? 1 : 0;
+  const isHeadless = (id: string, index: number) => id === BOTS_SECTION_ID && index === leadingAt;
+  const firstGroup = shownIds.findIndex((id, index) => id !== PINNED_SECTION_ID && !isHeadless(id, index));
+  return { shownIds, isHeadless, needsYouAt: firstGroup < 0 ? shownIds.length : firstGroup };
 }

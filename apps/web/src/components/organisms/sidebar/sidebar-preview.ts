@@ -1,3 +1,4 @@
+import { forwardedAndNote } from "../../../../../../packages/shared/forwarded";
 import { approvalCardOutcome } from "@/components/organisms/message-cards/ApprovalCard";
 import type { Bot, InstanceInfo, Message } from "@/state/store";
 import type { RoutineRunCardData } from "../../../../../../packages/shared/routine-run";
@@ -125,7 +126,8 @@ type Said = { words: string; sent: readonly SentFile[] };
 
 const saidIn = new WeakMap<Message, Said>();
 
-function readSaid({ role, text = "", attachments = [] }: Message): Said {
+function readSaid(message: Message): Said {
+  const { role, attachments = [] } = message, text = forwardedAndNote(message);
   if (role !== "user") return { words: plainPreviewText(text), sent: attachments };
   const { display, images, files } = splitTranscriptAttachments(text);
   const typed = (kind: "image" | "file") => ({ name }: { name: string }): SentFile => ({ kind, mime: "", name });
@@ -181,7 +183,7 @@ function sentKind(attachment: SentFile): SentKind {
   return "file";
 }
 
-function sentPreview(attachments: readonly SentFile[]): string {
+export function sentPreview(attachments: readonly SentFile[]): string {
   if (!attachments.length) return "";
   const kinds = new Set(attachments.map(sentKind));
   const kind = kinds.size === 1 ? [...kinds][0]! : "file";
