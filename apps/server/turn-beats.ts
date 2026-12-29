@@ -4,6 +4,7 @@ import { redactSecretsInText } from "./redact.ts";
 import { DEFAULT_VOICE } from "./character.ts";
 import { BRIDGE_TOOL } from "./drivers/openai-chat-habits.ts";
 import { contextText, saysText } from "./delta-context.ts";
+import { checksPageOnly } from "../../packages/shared/app.ts";
 import { quotedText } from "./replies.ts";
 import type { Message } from "./store.ts";
 import { sideTranscript } from "./host/side-transcript.ts";
@@ -493,7 +494,7 @@ export function createTurnBeats(deps: TurnBeatsDeps) {
           if (event.itemType !== "tool") return;
           watch.tools++;
           watch.streaming = false;
-          if (CARD_TOOL.test(ranTool(event.title ?? "", event.input))) {
+          if (CARD_TOOL.test(ranTool(event.title ?? "", event.input)) && !checksPageOnly(event.input)) {
             watch.delivered = true;
             watch.plan.abort?.abort();
           }

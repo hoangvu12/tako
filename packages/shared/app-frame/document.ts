@@ -46,6 +46,11 @@ export function buildSrcdoc(input: { html: string; csp: string; botHelper?: bool
   return `${head}${base}${guard}${helper}${stripDocumentPreamble(input.html)}`;
 }
 
+export function withFirstScript(srcdoc: string, script: string): string {
+  const end = srcdoc.indexOf("\">", CSP_META_PREFIX.length) + 2;
+  return `${srcdoc.slice(0, end)}<script>${script}</script>${srcdoc.slice(end)}`;
+}
+
 /** What the WebRTC guard calls a chat app (a bot's page or an MCP app). */
 export const APP_RTC_GUARD_LABEL = "an app";
 

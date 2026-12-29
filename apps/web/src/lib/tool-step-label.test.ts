@@ -28,6 +28,8 @@ describe("toolStepLabel", () => {
     [{ name: "browser_control", input: '{"steps":[]}' }, "Use the browser"],
     [{ name: "mcp__claude_ai_Gmail__list_bots" }, "Check the team"],
     [{ name: "mcp__agents__trigger" }, "Manage automations"],
+    [{ name: "mcp__agents__show_html", input: '{"html":"<p>Hi</p>","title":"Hi"}' }, "Show a page"],
+    [{ name: "mcp__agents__show_html", input: '{"check":true,"html":"<p>Hi, this is cut' }, "Check a page before showing it"],
     [{ name: "mcp__agents__trigger_info" }, "Check automations"],
     [{ name: "agent_browser_click" }, "Use the browser"],
     [{ name: "GITHUB_GET_A_COMMIT" }, "Get a commit"],

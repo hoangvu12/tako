@@ -1,3 +1,4 @@
+import { checksPageOnly } from "../../../packages/shared/app.ts";
 import { STATUS_LABEL_MAX, type LiveStep } from "../../../packages/shared/turn-progress.ts";
 import { USE_TOOL } from "../drivers/agents-bridge.ts";
 import { isRecord } from "../../../packages/shared/json.ts";
@@ -129,6 +130,7 @@ export interface Derived {
 export function derivedLabel(call: DerivedCall, language: string | undefined, lastSite?: string, max = STATUS_LABEL_MAX, seen: DerivedSeen = {}): Derived | undefined {
   const { name, args } = unwrap(call);
   if (!name || TOOL_LOOKUP.test(name)) return undefined;
+  if (name === "show_html" && checksPageOnly(call.input)) return { label: serverLine(language, "server.status.checkingPage") };
   const step = call.step;
   if (WEB_SEARCH.test(name) || step?.activity === "web") {
     const query = step?.activity === "web" ? step.detail ?? step.target : field(args, ["query", "q", "queries", "search_query", "searchQuery"]) ?? (typeof args === "string" ? args : undefined);

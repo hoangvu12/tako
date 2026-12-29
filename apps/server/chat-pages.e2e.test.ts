@@ -55,7 +55,7 @@ it("shows a jsx page, takes what the person pointed at to the bot as records, re
   await cli("send", "--bot", bot.id, "--task", threadId, "--text", "Make me a pricing page with three plans.");
   await settled();
   const [refused, shown] = results(evidence().at(-1));
-  expect(refused).toBe("jsx: line 2: Unexpected token. Fix it and send the whole file again.");
+  expect(refused).toBe("jsx: line 2: Unexpected token.");
   const appId = /^Shown as app ([\w-]+)\./.exec(shown!)?.[1];
   expect(appId, shown).toBeTruthy();
   const row = (await transcript()).find((message) => message.id === appId);

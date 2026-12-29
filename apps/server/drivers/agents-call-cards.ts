@@ -4,6 +4,8 @@ import { uiCannotSend } from "../../../packages/shared/ui-card.ts";
 import { readShowUi } from "../../../packages/shared/ui-card-short.ts";
 import { parseWidgetInput, widgetAdvice } from "../../../packages/shared/widget.ts";
 
+import { checkText } from "../page-check/report.ts";
+import type { Look } from "../page-check/look.ts";
 import type { ToolCallContext, ToolCallResult } from "./agents-call.ts";
 import type { Json } from "./agents-client.ts";
 
@@ -17,16 +19,17 @@ async function callAppTool(name: "show_html" | "update_html", args: Json, contex
   const updating = name === "update_html";
   const parsed = updating ? parseUpdateHtmlInput(args) : parseShowHtmlInput(args);
   if (!parsed.ok) return { text: parsed.error, isError: true };
-  const page = parsed.value.jsx !== undefined ? { jsx: args.jsx } : parsed.value.path !== undefined ? { path: args.path } : { html: args.html };
-  const frameless = parsed.value.frameless !== undefined ? { frameless: parsed.value.frameless } : {};
-  const fallback = typeof args.fallback_text === "string" ? { fallback_text: args.fallback_text } : {};
-  const body = updating
-    ? { tool: name, app_id: args.app_id, ...page, ...(typeof args.title === "string" ? { title: args.title } : {}), ...fallback, ...frameless }
-    : { tool: name, ...page, title: args.title, ...(typeof args.height === "number" ? { height: args.height } : {}), ...fallback, ...frameless };
+  const { app_id, html, jsx, path, page_id, edits, title, height, fallback_text, frameless, check } = args;
+  const body = { tool: name, app_id, html, jsx, path, page_id, edits, title, height: updating ? undefined : height, fallback_text, frameless, check };
   const answer = await context.client.apiResponse(CARD_ROUTE, { method: "POST", body: JSON.stringify(body) });
+  const masked = answer.body.masked === true ? MASKED : "";
+  if (check === true) {
+    if (!answer.ok) return { text: String(answer.body.error ?? "Could not check that page."), isError: true };
+    const { pageId, look } = answer.body as unknown as { pageId: string; look: Look };
+    return { text: checkText(pageId, look, updating ? String(app_id) : undefined) + masked, ...(look.ok ? { images: [{ type: "image" as const, mimeType: "image/png", data: look.picture }] } : {}) };
+  }
   if (!answer.ok) return { text: String(answer.body.error ?? (updating ? "Could not update that page." : "Could not show that page.")), isError: true };
   const messageId = String(answer.body.messageId ?? "");
-  const masked = answer.body.masked === true ? MASKED : "";
   return {
     text: (updating
       ? `Updated app ${messageId}.`

@@ -15,6 +15,7 @@ import {
 } from "./chat-apps.ts";
 import { folderPageCsp } from "../../packages/shared/app-frame/csp.ts";
 import { readPageBundle } from "./pages/bundle.ts";
+import { createPageLooker } from "./page-check/look.ts";
 import { createAgentCard, type AgentCardStore } from "./chat-widgets.ts";
 import type { Message, StoreChange } from "./store.ts";
 
@@ -60,6 +61,74 @@ function setup(maxBytes?: number) {
   const row = (id: string, thread = THREAD) => fake.rows(thread).find((message) => message.id === id)!;
   return { ...fake, docs, call, row };
 }
+
+describe("a page kept by a check", () => {
+  function kept() {
+    const fake = fakeStore(), dataDir = mkdtempSync(join(homedir(), "tako-chat-apps-"));
+    const look = createPageLooker({ browser: () => null, folder: join(dataDir, "checks") });
+    const apps = createChatApps({ store: fake.store, dataDir, sweeps: false, check: { look, skin: () => undefined, origin: "http://127.0.0.1:1" } });
+    opened.push(apps);
+    const htmlOf = (id: string) => apps.docs.read(fake.rows(THREAD).find((message) => message.id === id)!.app!.doc)!.html;
+    const check = async (input: Record<string, unknown>) => {
+      const checked = await apps.checkPage({ bot: SCOUT, threadId: THREAD, input: { tool: "show_html", check: true, ...input } });
+      if (!checked.ok) throw new Error(checked.error);
+      return checked;
+    };
+    const show = (input: Record<string, unknown>, threadId = THREAD) => apps.createAppCard({ bot: SCOUT, threadId, input: { tool: "show_html", ...input } });
+    return { ...fake, apps, htmlOf, check, show };
+  }
+
+  it("shows nothing by itself and is shown by its id, even without a browser to check it with", async () => {
+    const { check, show, rows, htmlOf } = kept();
+    const { pageId, look } = await check({ html: PAGE, title: "Sales" });
+    expect(look).toEqual({ ok: false, why: "this computer has no browser that Tako can use" });
+    expect(rows(THREAD)).toEqual([]);
+    expect(show({ page_id: pageId })).toEqual({ ok: true, messageId: "m1" });
+    expect(rows(THREAD)[0]!.app).toMatchObject({ title: "Sales", rev: 0 });
+    expect(htmlOf("m1")).toBe(PAGE);
+  });
+
+  it("keeps how it was asked to be shown, through a repair, until the call that shows it says otherwise", async () => {
+    const { check, show, rows } = kept();
+    const { pageId } = await check({ html: PAGE, title: "Sales", frameless: true, height: 300, fallback_text: "Up 12%." });
+    show({ page_id: (await check({ page_id: pageId, edits: [{ old: "12%", new: "14%" }] })).pageId });
+    show({ page_id: pageId, title: "Orders", frameless: false, fallback_text: "Orders are up." });
+    expect(rows(THREAD)).toMatchObject([{ text: "Up 12%.", app: { border: false } }, { text: "Orders are up.", app: { title: "Orders", border: true, height: 300 } }]);
+    const plain = await check({ html: PAGE, title: "Sales" });
+    show({ page_id: plain.pageId, title: "Orders" });
+    expect(rows(THREAD)[2]!.text).toBe("[App] Orders\nSales Up 12%");
+  });
+
+  it("is repaired with edits, which leave the checked one as it was", async () => {
+    const { check, show, htmlOf } = kept();
+    const { pageId } = await check({ html: PAGE, title: "Sales" });
+    const repaired = await check({ page_id: pageId, edits: [{ old: "12%", new: "14%" }, { old: "Up 14%", new: "Up 14% in May" }] });
+    show({ page_id: repaired.pageId });
+    show({ page_id: pageId });
+    expect(htmlOf("m1")).toBe(PAGE.replace("Up 12%", "Up 14% in May"));
+    expect(htmlOf("m2")).toBe(PAGE);
+  });
+
+  it("replaces a page that is shown, and edits change a shown page without a check", async () => {
+    const { check, show, rows, htmlOf } = kept();
+    show({ html: PAGE, title: "Sales" });
+    const { pageId } = await check({ tool: "update_html", app_id: "m1", edits: [{ old: "Sales", new: "Orders" }] });
+    expect(htmlOf("m1")).toBe(PAGE);
+    show({ tool: "update_html", app_id: "m1", page_id: pageId });
+    show({ tool: "update_html", app_id: "m1", edits: [{ old: "12%", new: "9%" }] });
+    expect(htmlOf("m1")).toBe(PAGE.replace("Sales", "Orders").replace("12%", "9%"));
+    expect(rows(THREAD)[0]!.app).toMatchObject({ title: "Sales", rev: 2 });
+  });
+
+  it("refuses an edit it cannot place, and another conversation's id", async () => {
+    const { check, show } = kept();
+    const { pageId } = await check({ html: PAGE, title: "Sales" });
+    const edit = (old: string) => show({ page_id: pageId, edits: [{ old, new: "x" }] });
+    expect(edit("Profit")).toMatchObject({ ok: false, status: 400, error: expect.stringContaining("is not in the page") });
+    expect(edit("body")).toMatchObject({ ok: false, status: 400, error: expect.stringContaining("more than once") });
+    expect(show({ page_id: pageId }, "thread-other")).toMatchObject({ ok: false, status: 404 });
+  });
+});
 
 describe("show_html", () => {
   it("posts an app row: the page stored by content id, the fallback as its text, and the turn told it authored it", () => {
@@ -198,7 +267,7 @@ describe("a jsx page", () => {
   it("is refused at once, with the line, when it cannot be transpiled or imports what a page can't load", () => {
     const { call, rows } = setup();
     expect(call({ tool: "show_html", jsx: "export default function Page() {\n  const x = ;\n}", title: "Broken" }))
-      .toEqual({ ok: false, status: 400, error: "jsx: line 2: Unexpected token. Fix it and send the whole file again." });
+      .toEqual({ ok: false, status: 400, error: "jsx: line 2: Unexpected token." });
     expect(call({ tool: "show_html", jsx: "import axios from \"axios\";\nexport default () => <p>{String(axios)}</p>;", title: "Fetch" }))
       .toMatchObject({ ok: false, status: 400, error: expect.stringMatching(/^jsx: imports axios; a page can import only react, /) });
     expect(rows(THREAD)).toEqual([]);
@@ -287,7 +356,7 @@ describe("a folder page", () => {
     expect(await show("missing")).toMatchObject({ ok: false, status: 404 });
     expect(await show("dash", {})).toMatchObject({ ok: false, status: 400 });
     expect(await createAppCard({ store, docs, bot: SCOUT, threadId: THREAD, input: { tool: "show_html", path: "dash", html: "<p>x</p>", title: "Dash" }, folders: where.of }))
-      .toEqual({ ok: false, status: 400, error: "Send one of html, jsx or path." });
+      .toEqual({ ok: false, status: 400, error: "Send one of html, jsx, path or page_id." });
     expect(rows(THREAD)).toEqual([]);
   });
 

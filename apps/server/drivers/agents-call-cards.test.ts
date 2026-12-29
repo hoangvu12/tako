@@ -141,6 +141,22 @@ describe("the chat-app tools", () => {
     });
   });
 
+  it("gives the model the picture, the problems and the way on when it checks a page", async () => {
+    const at = { problems: [], tooWide: [], followsWindow: false, stillLoading: false };
+    const look = { ok: true, picture: "cGljdHVyZQ==", seen: [
+      { ...at, width: 560, scheme: "dark", height: 700, problems: [{ kind: "script", text: "x is not defined (line 4)" }] },
+      { ...at, width: 240, scheme: "light", height: 820, tooWide: [{ what: "<table>", over: 90 }] },
+    ] };
+    const { apiResponse, context } = harness({ ok: true, status: 200, body: { pageId: "page_1", look } });
+    const checked = await callTool("show_html", { check: true, html: "<p>hi</p>", title: "Hi" }, context);
+    expect(JSON.parse(apiResponse.mock.lastCall![1]!.body as string)).toMatchObject({ tool: "show_html", check: true, html: "<p>hi</p>" });
+    expect(checked.images).toEqual([{ type: "image", mimeType: "image/png", data: "cGljdHVyZQ==" }]);
+    for (const words of ["has not seen", "content 700 px high", "<table> is 90 px too wide", "Script error: x is not defined (line 4)", 'page_id "page_1"']) expect(checked.text).toContain(words);
+    const without = harness({ ok: true, status: 200, body: { pageId: "page_2", look: { ok: false, why: "this computer has no browser that Tako can use" } } });
+    const unchecked = await callTool("show_html", { check: true, app_id: "m9", edits: [{ old: "a", new: "b" }] }, without.context);
+    expect(unchecked).toEqual({ text: 'Not checked: this computer has no browser that Tako can use. The person has not seen the page. To show it, call show_html with page_id "page_2" and app_id "m9"; to repair it, send page_id, edits and check again.' });
+  });
+
   it("says when something in the page was masked as a secret", async () => {
     const { context } = harness({ ok: true, status: 201, body: { messageId: "m9", masked: true } });
     expect((await callTool("show_html", { html: "<p>hi</p>", title: "Hi" }, context)).text).toContain("masked before it was stored");
@@ -168,8 +184,8 @@ describe("the chat-app tools", () => {
     await callTool("show_html", { path: "site", title: "Site" }, context);
     expect(apiResponse).toHaveBeenLastCalledWith("/api/internal/options-card", { method: "POST", body: JSON.stringify({ tool: "show_html", path: "site", title: "Site" }) });
     expect(apiResponse).toHaveBeenCalledTimes(3);
-    expect(await callTool("show_html", { path: "site", html: "<p>x</p>", title: "Hi" }, context)).toEqual({ text: "Send one of html, jsx or path.", isError: true });
-    expect(await callTool("show_html", { jsx, html: "<p>x</p>", title: "Hi" }, context)).toEqual({ text: "Send one of html, jsx or path.", isError: true });
+    expect(await callTool("show_html", { path: "site", html: "<p>x</p>", title: "Hi" }, context)).toEqual({ text: "Send one of html, jsx, path or page_id.", isError: true });
+    expect(await callTool("show_html", { jsx, html: "<p>x</p>", title: "Hi" }, context)).toEqual({ text: "Send one of html, jsx, path or page_id.", isError: true });
     expect(await callTool("show_html", { jsx: "const x = 1;", title: "Hi" }, context)).toEqual({ text: "jsx: needs `export default` of the page's component.", isError: true });
     expect(apiResponse).toHaveBeenCalledTimes(3);
   });

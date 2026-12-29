@@ -30,12 +30,13 @@ function boot(engaged = true) {
   const frame: Record<string, unknown> = {
     parent,
     addEventListener(type: string, listener: Listener) { if (type === "message") listeners.add(listener); },
+    dispatchEvent(event: Event) { seen.events.push(event.type); },
     postMessage(data: unknown) {
       const copy = structuredClone(data);
       setTimeout(() => { for (const listener of listeners) listener({ source: parent, data: copy }); }, 0);
     },
   };
-  const seen = { messages: [] as string[], links: [] as string[], contexts: [] as unknown[], heights: [] as number[] };
+  const seen = { messages: [] as string[], links: [] as string[], contexts: [] as unknown[], heights: [] as number[], events: [] as string[] };
   bridge = createAppBridge({
     doc: DOC,
     hostContext: { theme: "dark", styles: { variables: { "--color-text-primary": "#fafafa", "not-a-variable": "x" } } },
@@ -73,6 +74,7 @@ describe("the bot-page helper", () => {
     page.bridge.contextChanged({ theme: "light" });
     await expect.poll(() => page.tako().theme).toBe("light");
     expect(page.root.style.colorScheme).toBe("light");
+    expect(page.seen.events).toEqual(["tako:theme", "tako:theme"]);
   });
 
   it("sends, opens and sets context through the bridge", async () => {

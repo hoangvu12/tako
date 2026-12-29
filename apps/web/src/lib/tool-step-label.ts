@@ -3,6 +3,7 @@ import { controlWork, isControlTool, type ControlWork, type Input } from "@/lib/
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import type { Message } from "@/state/store";
+import { checksPageOnly } from "../../../../packages/shared/app";
 
 type StepTool = Pick<NonNullable<Message["tool"]>, "name" | "summary" | "whose" | "label" | "input">;
 
@@ -122,6 +123,7 @@ function stepWords(tool: StepTool): string {
   // Claude names a call mcp__agents__tool; the chat runtime names it agents_tool.
   const bare = id.replace(/^mcp__.+?__(?=.)/, "").replace(/^agents_(?=.)/, "");
   if (bare.toLowerCase() === "vault_contact") return t(fieldsOf(tool.input)?.action === "save" ? "toolStep.saveContact" : "toolStep.lookUpContact");
+  if (bare.toLowerCase() === "show_html") return t(checksPageOnly(tool.input) ? "toolStep.checkPage" : "toolStep.showPage");
   if (isControlTool(bare.toLowerCase())) return t(CONTROL_KEYS[controlWork(fieldsOf(tool.input))]);
   const inApp = appToolWords(id, tool.input);
   if (inApp) return inApp;
