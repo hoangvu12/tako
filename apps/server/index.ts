@@ -4748,7 +4748,7 @@ bus.subscribe((event: RuntimeEvent) => {
     case "turn.started":
       turnStartedAt.set(event.threadId, Date.now()); turnFirstReplyAt.delete(event.threadId);
       // A stop that never saw its turn.completed must not pass for this turn.
-      stoppedTurns.delete(event.threadId); personStops.turnStarted(event.threadId, event.turnId);
+      stoppedTurns.delete(event.threadId); personStops.turnStarted(event.threadId, event.turnId); worktreeMoves.turnStarted(event.threadId);
       break;
     case "session.started":
       if (bot && event.sessionId && event.providerInstanceId) {
@@ -8531,7 +8531,7 @@ const threadWorktrees = createThreadWorktrees({
     ...[...coordinator.active().flatMap(({ folder }) => folder ? [folder.cwd] : []), ...worktreeMoves.folders()].map((cwd) => ({ cwd, lastAt: Date.now(), hasWork: () => true })),
   ],
 });
-const worktreeMoves = createWorktreeMoves({ dataDir: DATA_DIR, store, worktrees: threadWorktrees, mainThread: botMainThread, busy: threadBusy, carryOn: (botId, threadId, note) => startTurn(botId, note, { threadId, unattended: true, cardContinuation: true }), settled: () => { drainQueuedSends(); threadResults.settleSoon(); remoteThreads.settleSoon(); } }); ROUTES.push(worktreeMoves.routes);
+const worktreeMoves = createWorktreeMoves({ dataDir: DATA_DIR, store, worktrees: threadWorktrees, mainThread: botMainThread, busy: threadBusy, stoppedByPerson: (threadId) => personStops.holds(threadId), carryOn: (botId, threadId, note) => startTurn(botId, note, { threadId, unattended: true, cardContinuation: true }), settled: () => { drainQueuedSends(); threadResults.settleSoon(); remoteThreads.settleSoon(); } }); ROUTES.push(worktreeMoves.routes);
 const jobHelpers = createJobHelpers({ coordinator, worktrees: threadWorktrees, betweenBots: chatBetweenBots, stop: async (botId, threadIds) => { const bot = store.bot(botId); if (bot) await remoteThreads.stopThreads(bot, threadIds); }, lastSender: (threadId) => { const mail = store.activePath(threadId).map((row) => threadMail(row)).findLast((one) => one?.kind === "message"); return mail?.kind === "message" ? mail.threadId : undefined; } });
 const resultWakes = createResultWakes({ moreToCome: (botId, threadId) => resultsToCome(botId, threadId), keepForJobs: jobHelpers.keepForJobs, chatToWake: jobHelpers.chatToWake, busy: threadBusy, steer: workerThreadHost.workers.steer, steered: (threadId, { text, peerAsk }) => store.appendMessage(threadId, { role: "user", kind: "text", text, peerAsk, steered: true }).id, queue: (botId, threadId, { text, prompt, peerAsk, origin }, rowId) => void queueSteeredMessage(botId, threadId, text, { prompt, peerAsk, origin, rowId }), startQueuedTurns: drainQueuedSends });
 const rerunsAfterRestart = (threadId: string) => coordinator.active().some((node) => node.threadId === threadId && node.status === "queued" && node.restart === "rerun");

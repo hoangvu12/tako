@@ -99,9 +99,9 @@ function useRowsOf({ at, levels, devices, deviceId, isOnlyDevice, isForFolder, t
     const listed = searchesHome ? lastFound : folders.value?.folders;
     if (!listed || (searchesHome && found.failed)) return result(null);
     const rows = listed.map(({ name, path }): Row => ({ key: path, icon: icon.folder, name, ...(searchesHome ? { path } : {}), opens: deeper(...foldersBetween(inside.path, path)) }));
-    const add: Row = { key: "add", icon: icon.add, name: t(isForFolder ? "projects.useThisFolder" : "projects.addThisFolder"), path: inside.path, adds: { what: { path: inside.path }, deviceId } };
+    const add: Row = { key: "add", ...(isForFolder ? { icon: icon.folder, name: t("projects.useThisFolder") } : { icon: icon.add, name: t("projects.addThisFolder") }), path: inside.path, adds: { what: { path: inside.path }, deviceId } };
     return result([
-      { label: t("projects.group.add"), rows: at.at === "folder" && !typed ? [add] : [] },
+      { label: isForFolder ? undefined : t("projects.group.add"), rows: at.at === "folder" && !typed ? [add] : [] },
       { label: t("projects.group.folders"), counts: true, rows: searchesHome ? rows : matching(rows) },
     ]);
   }

@@ -3,6 +3,7 @@ import * as plainFs from "node:fs";
 import { readdir, readFile, realpath, rename, rmdir } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 
+import { renameWithRetry } from "../atomic.ts";
 import { adminFolder } from "./git.ts";
 
 const { existsSync } = plainFs;
@@ -40,7 +41,7 @@ export async function setAside(root: string): Promise<void> {
 export async function putBack(root: string): Promise<void> {
   if (!existsSync(checkingAt(root))) return;
   await setAside(root);
-  await rename(checkingAt(root), root);
+  renameWithRetry(checkingAt(root), root);
 }
 
 export async function finishStopped(parent: string): Promise<void> {
