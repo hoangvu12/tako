@@ -37,11 +37,11 @@ export function secondsBy(weights: ShardWeights) {
   return (key: string): number => Object.hasOwn(weights, key) ? weights[key]! : E2E.test(key) ? e2eSeconds : UNLISTED_SECONDS;
 }
 
-export function planShards(keys: readonly string[], weights: ShardWeights, count: number) {
+export function planShards(keys: readonly string[], weights: ShardWeights, count: number, held: readonly number[] = []) {
   const seconds = keys.map(secondsBy(weights));
   const order = keys.map((_, i) => i)
     .sort((a, b) => seconds[b] - seconds[a] || (keys[a] < keys[b] ? -1 : keys[a] > keys[b] ? 1 : 0));
-  const loads = Array.from({ length: count }, () => 0);
+  const loads = Array.from({ length: count }, (_, shard) => held[shard] ?? 0);
   const shardOf: number[] = [];
   for (const i of order) {
     let target = 0;

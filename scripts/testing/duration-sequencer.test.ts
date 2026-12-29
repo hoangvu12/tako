@@ -6,7 +6,7 @@ import { BaseSequencer, type TestSequencerConstructor, type TestSpecification, t
 import viteConfig from "../../vitest.config.ts";
 import browserWeights from "./browser-suite-weights.json" with { type: "json" };
 import { DurationSequencer, durationShards, SHARD_WEIGHTS_FILE, loadShardWeights, planShards, weightKey } from "./duration-sequencer.ts";
-import { buildWeights, secondsPerWeightsFile } from "./update-shard-weights.mjs";
+import { buildWeights, secondsHeldByBrowserJobs, secondsPerWeightsFile } from "./update-shard-weights.mjs";
 
 const ROOT = path.resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const WEIGHTS = loadShardWeights(ROOT);
@@ -89,6 +89,11 @@ describe("vitest shard balance", () => {
     expect(loads).toEqual([10 + 20 + 90 + 50 + 20 + 1]);
   });
 
+  it("gives a shard that already holds seconds that much less", () => {
+    const weights = { "apps/server/a.test.ts": 40, "apps/server/b.test.ts": 30, "apps/server/c.test.ts": 20, "apps/server/d.test.ts": 10 };
+    expect(planShards(Object.keys(weights), weights, 2, [60, 0])).toEqual({ shardOf: [1, 1, 0, 1], loads: [80, 80] });
+  });
+
   it("weighs only test files that exist", () => {
     const stale = Object.keys({ ...WEIGHTS, ...browserWeights }).filter((file) => !FILES.includes(file));
     expect(stale, `remove these from ${SHARD_WEIGHTS_FILE} and browser-suite-weights.json or rerun scripts/testing/update-shard-weights.mjs`).toEqual([]);
@@ -133,6 +138,22 @@ describe("update-shard-weights", () => {
     expect(Object.fromEntries(seconds["scripts/testing/browser-suite-weights.json"]!)).toEqual({
       "scripts/testing/right-side.e2e.test.ts": 166.2,
     });
+  });
+
+  it("counts what a browser job holds beside its dealt files, a late start included", () => {
+    const jobs = [
+      { name: "browser (1/4)", startedAt: "2026-10-06T10:00:00Z", completedAt: "2026-10-06T10:10:00Z" },
+      { name: "browser (4/4)", startedAt: "2026-10-06T10:05:00Z", completedAt: "2026-10-06T10:12:00Z" },
+      { name: "browser (chat cards 1/2)", startedAt: "2026-10-06T10:00:00Z", completedAt: "2026-10-06T10:11:00Z" },
+      { name: "checks / static and rules", startedAt: "2026-10-06T09:59:00Z", completedAt: "2026-10-06T10:01:00Z" },
+    ];
+    const log = [
+      "browser (1/4)\tUNKNOWN STEP\t2026-10-06T10:09:21.1Z  ✓ scripts/testing/right-side.e2e.test.ts (9 tests) 570000ms",
+      "browser (4/4)\tUNKNOWN STEP\t2026-10-06T10:11:21.1Z  ✓ scripts/testing/renders.e2e.test.ts (9 tests) 400000ms",
+      "browser (chat cards 1/2)\tUNKNOWN STEP\t2026-10-06T10:09:21.1Z  ✓ scripts/testing/chat-gallery.e2e.test.ts (3 tests) 500000ms",
+      "browser (chat cards 1/2)\tUNKNOWN STEP\t2026-10-06T10:10:21.1Z  ✓ scripts/testing/call-bar.e2e.test.ts (3 tests) 60000ms",
+    ].join("\n");
+    expect(Object.fromEntries(secondsHeldByBrowserJobs(jobs, log))).toEqual({ "1/4": 30, "4/4": 320, "chat cards 1/2": 600 });
   });
 
   it("keeps each slow or e2e file's median, and drops light and deleted files", () => {

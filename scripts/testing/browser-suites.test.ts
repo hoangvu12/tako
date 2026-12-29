@@ -5,6 +5,7 @@ import { promisify } from "node:util";
 import { expect, it } from "vite-plus/test";
 import { parse } from "yaml";
 
+import secondsHeld from "./browser-job-seconds.json" with { type: "json" };
 import { endToEndTests, filesReachedFrom } from "./import-graph.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
@@ -16,15 +17,23 @@ const HAS_ANOTHER_SWITCH: Record<string, string> = {
   "scripts/testing/electron-desktop-commands.e2e.test.ts": "TAKO_ELECTRON_E2E",
 };
 
-interface BrowserJob { strategy: { matrix: { include: { name: string }[] } }; steps: { run?: string }[] }
+interface BrowserJob { name: string; strategy: { matrix: { include: { name: string }[] } }; steps: { run?: string }[] }
+
+const { jobs } = parse(readFileSync(new URL("../../.github/workflows/main.yml", import.meta.url), "utf8")) as { jobs: Record<string, BrowserJob> };
+const browserJobs = Object.values(jobs).filter(({ name }) => name === "browser (${{ matrix.name }})");
+const names = browserJobs.flatMap(({ strategy }) => strategy.matrix.include.map(({ name }) => name));
+const dealt = Promise.all(names.map(async (name) =>
+  (await promisify(execFile)(process.execPath, ["--experimental-strip-types", "scripts/testing/browser-suites.ts", name], { cwd: ROOT })).stdout.split("\n").filter(Boolean)));
+
+it("deals every browser file to exactly one of main's browser jobs", async () => {
+  expect(names.toSorted()).toEqual(Object.keys(secondsHeld).toSorted());
+  const files = (await dealt).flat();
+  expect(files.toSorted()).toEqual([...new Set(files)].toSorted());
+});
 
 it("runs every test that opens a browser in one of main's browser jobs", async () => {
-  const { browser } = (parse(readFileSync(new URL("../../.github/workflows/main.yml", import.meta.url), "utf8")) as { jobs: { browser: BrowserJob } }).jobs;
-  const parts = browser.strategy.matrix.include.map(({ name }) => name).filter((name) => /^\d+\/\d+$/.test(name));
-  const inParts = await Promise.all(parts.map(async (part) =>
-    (await promisify(execFile)(process.execPath, ["--experimental-strip-types", "scripts/testing/browser-suites.ts", part], { cwd: ROOT })).stdout.trim().split("\n")));
-  const byThemselves = browser.steps.flatMap(({ run }) => run?.match(/\S+\.e2e\.test\.ts/g) ?? []);
-  const run = new Set([...inParts.flat(), ...byThemselves]);
+  const byThemselves = browserJobs.flatMap(({ steps }) => steps.flatMap(({ run }) => run?.match(/\S+\.e2e\.test\.ts/g) ?? []));
+  const run = new Set([...(await dealt).flat(), ...byThemselves]);
 
   const inNoJob = endToEndTests().filter((file) => {
     const reached = filesReachedFrom(file, { stopAt: [SERVER_LAUNCHER] });

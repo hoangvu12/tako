@@ -39,7 +39,7 @@ translation already fits, squash those commits into one. It writes nothing and d
 before the base. To run it yourself after committing:
 `pnpm i18n:check --since origin/main` (the remote's name may differ).
 
-The release bump (`prepare-release.yml`) runs
+The person making a release runs
 `node scripts/generate-locale.mjs --record-hashes` and commits the file with
 the bump. For every translated key without a hash it records the hash of the
 English the translation was written against: `git blame` finds the commit that

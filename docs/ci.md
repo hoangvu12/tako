@@ -15,9 +15,11 @@
   run wait, and only the newest of them is checked next. When the app changed since the last green commit, it also runs
   the mail check (`pnpm test:mail`) with the desktop app's own tests in the same job, the linked-device suites on the
   installed server, and the browser suites.
-  GitHub's free plan runs 20 jobs at once for the whole account. The six test parts and nine browser jobs hold 15 of
-  them, and 16 or 17 for about a minute until the mail and linked-device jobs end; the rest stays free for the checks of
-  branches, which wait when more jobs are added here.
+  GitHub's free plan runs 20 jobs at once for the whole account. `main.yml` never holds more than 15 of them, so five
+  stay free for the checks of branches. The six test parts start at once, without waiting for `static and rules`: `main.yml`
+  calls `ready.yml` once for each. Eight browser jobs start as soon as it is known that the app changed. The place that
+  `static and rules` leaves then goes to the mail check, the linked devices and `browser (4/4)`, one after the other, also
+  when the one before is red. A job added to `main.yml` has to wait for another one in the same way.
 - The languages step of `ready.yml` (`pnpm i18n:check --since <base>`) also fails on a translation whose English line
   changed in a later commit since the base, on a branch and on `main` ([localization.md](localization.md)).
 - `check.yml` runs one command on one branch or commit, started by hand.
@@ -73,8 +75,8 @@ gh run list --workflow main.yml --status success --limit 10
 node scripts/testing/update-shard-weights.mjs --run <run id> --run <run id> --run <run id>
 ```
 
-It also writes `scripts/testing/browser-suite-weights.json`, the times of the browser groups below. The two stay
-apart, because a browser suite is skipped in the test parts and takes minutes in its group.
+It also writes `scripts/testing/browser-suite-weights.json` and `scripts/testing/browser-job-seconds.json`, the times of the
+browser jobs below. They stay apart from the test parts' times, because a browser suite is skipped there and takes minutes in its browser job.
 
 New times in `vitest-shard-weights.json` also change what `ready.yml` tests: beside the changed tests it takes up to 1,400
 recorded seconds, so longer times mean fewer files on a branch. When many times change, compare what it picks for a few
@@ -121,9 +123,10 @@ The suites that read `TAKO_UI_E2E`, such as `scripts/testing/right-side.e2e.test
 `main.yml` runs them after a push to `main` that changes the app, beside the other tests and also when one of those is red, one suite at a time on
 each machine.
 `scripts/testing/browser-suites.ts` finds them by following each test's imports to the file that reads the switch, and
-divides them over four machines by their times in `scripts/testing/browser-suite-weights.json`; one that is not in it
-counts the median.
-`dead-clicks.e2e.test.ts`, which presses every button, has three more, one for the app and two for the chat cards, and
+divides them over all nine browser jobs by their times in `scripts/testing/browser-suite-weights.json`; one that is not in it
+counts the median. `scripts/testing/browser-job-seconds.json` says what each job holds beside them, counted from the start of the
+first browser job: setting up, a big test, a late start.
+Five of the nine run a big test first. `dead-clicks.e2e.test.ts`, which presses every button, has three jobs, one for the app and two for the chat cards, and
 `chat-gallery.e2e.test.ts`, which draws every chat card, has two: `TAKO_GALLERY_PART=2/2` takes every second chat to
 press or picture to draw, from the second on.
 `scripts/testing/browser-suites.test.ts` fails when a test that opens a browser is in none of these jobs.
