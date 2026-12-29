@@ -68,6 +68,14 @@ describe.skipIf(!enabled)("a look at a page in the hidden browser", () => {
     expect(colorAt((await lookAt("<div style=\"height:200px\"><div style=\"width:60px;height:60px;background:#0a7a3c\"></div>text</div>")).picture, 17, 17)).toBe("#0a7a3c");
   }, 60_000);
 
+  it("leaves the corners of a see-through drawing alone and rounds one that is painted to its edges", async () => {
+    const svg = (size: number) => `<svg style="display:block;width:100%" viewBox="0 0 100 60"><rect width="${size}" height="${size}" fill="#0a7a3c"/></svg>`;
+    const canvas = (size: number) => `<canvas width=300 height=200 style="display:block;width:100%"></canvas><script>const pen=document.querySelector("canvas").getContext("2d");requestAnimationFrame(()=>{pen.fillStyle="#0a7a3c";pen.fillRect(0,0,${size},${size})})</script>`;
+    const corners = [];
+    for (const page of [svg(30), svg(100), canvas(60), canvas(300)]) corners.push(colorAt((await lookAt(page)).picture, 17, 17));
+    expect(corners).toEqual(["#0a7a3c", "#121212", "#0a7a3c", "#121212"]);
+  }, 60_000);
+
   it("ends where the page's content ends, also with a style before it and a script after it", async () => {
     const { seen } = await lookAt("<style>div{height:100px}</style><h1 style=\"height:50px\">Prices</h1><div></div><p style=\"height:20px\">Net</p><script>1</script>");
     expect(seen.map(({ height }) => height)).toEqual(seen.map(() => seen[0]!.height));

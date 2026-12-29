@@ -33,6 +33,7 @@ export const APP_THEME_STYLE = [
   "}@layer tako{",
   "body{margin:0;color:var(--color-text-primary);font:14px/1.5 var(--font-sans);accent-color:var(--color-text-info)}",
   `body>${FIRST},body>${FIRST}>${FIRST}{margin-top:0}body>${LAST},body>${LAST}>${LAST}{margin-bottom:0}`,
+  "a{color:var(--color-text-info)}",
   ":focus-visible{outline-offset:-2px}",
   "::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{border:3px solid transparent;border-radius:9999px;background-clip:padding-box;background-color:var(--color-border-primary)}::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}",
   "code,kbd,pre,samp{font-family:var(--font-mono)}",
@@ -115,9 +116,32 @@ export const APP_HELPER_SOURCE = `(function () {
     });
     return height;
   };
+  var corners = function (left, top, width, height) {
+    return [[left + 2, top + 2], [left + width - 3, top + 2], [left + 2, top + height - 3], [left + width - 3, top + height - 3]];
+  };
+  var isDrawnToTheCorners = {
+    img: function () { return true; },
+    video: function () { return true; },
+    svg: function (svg) {
+      var box = svg.getBoundingClientRect();
+      return corners(box.left, box.top, box.width, box.height).every(function (at) {
+        var drawn = document.elementFromPoint(at[0], at[1]);
+        return drawn && drawn !== svg && svg.contains(drawn);
+      });
+    },
+    canvas: function (canvas) {
+      if (canvas.width < 5 || canvas.height < 5) return false;
+      var copy = document.createElement("canvas"), pen = copy.getContext("2d");
+      copy.width = 4;
+      copy.height = 1;
+      corners(0, 0, canvas.width, canvas.height).forEach(function (at, index) { pen.drawImage(canvas, at[0], at[1], 1, 1, index, 0, 1, 1); });
+      try { return pen.getImageData(0, 0, 4, 1).data.every(function (value, index) { return index % 4 !== 3 || value > 250; }); }
+      catch (error) { return true; }
+    }
+  };
   var paints = function (element) {
-    var style = getComputedStyle(element);
-    return style.backgroundImage !== "none" || !/^(transparent|.*[,/] ?0\\))$/.test(style.backgroundColor) || /^(canvas|img|video|svg)$/i.test(element.tagName);
+    var style = getComputedStyle(element), isDrawn = isDrawnToTheCorners[element.tagName.toLowerCase()];
+    return style.backgroundImage !== "none" || !/^(transparent|.*[,/] ?0\\))$/.test(style.backgroundColor) || Boolean(isDrawn && isDrawn(element));
   };
   var fills = function (element) {
     var box = element.getBoundingClientRect();
@@ -196,7 +220,10 @@ export const APP_HELPER_SOURCE = `(function () {
       if (document.body) observer.observe(document.body);
       else document.addEventListener("DOMContentLoaded", function () { if (document.body) observer.observe(document.body); });
     }
-    window.addEventListener("load", look);
+    window.addEventListener("load", function () {
+      look();
+      setTimeout(function () { later(sayLook); }, 500);
+    });
     window.addEventListener("resize", report);
     report();
   };

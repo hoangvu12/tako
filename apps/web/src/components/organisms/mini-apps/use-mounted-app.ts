@@ -97,5 +97,5 @@ export function useMountedApp<Start extends number | undefined>({ botId, threadI
   const isUnavailable = !payload.doc || Boolean(!current && failure && !failure.offline);
   const state = isClosed ? "collapsed" : current ? "live" : isUnavailable ? "unavailable" : live ? "loading" : "idle";
 
-  return { row, frame, height, onHeight, onProblem, onTeardownRequested, current, state, failure, isReloading, reload, trouble } as const;
+  return { row, frame, height, onHeight, onProblem, onTeardownRequested, current, state, opensByItself: auto, failure, isReloading, reload, trouble } as const;
 }

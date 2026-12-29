@@ -138,6 +138,18 @@ describe("a bot's page in the chat", () => {
     expect(inlineFrame().srcdoc).toContain("<p>newest</p>");
   });
 
+  it("is as high as it was measured while it opens, and only as high as its line when it doesn't load", async () => {
+    const place = () => card().querySelector<HTMLElement>("[data-app-box]")!.style.height;
+    let refuse: (error: Error) => void = () => {};
+    fetchMock.mockImplementation(() => new Promise((_resolve, reject) => { refuse = reject; }));
+    await render(row(payload({ height: 900 })));
+    expect(place()).toBe("900px");
+    await act(async () => { refuse(new TypeError("Failed to fetch")); });
+    await settle();
+    expect(card().textContent).toContain("didn't load");
+    expect(place()).toBe("");
+  });
+
   it("has no list of versions while there is only one", async () => {
     await show(row(payload()));
     await click("Full screen", card());

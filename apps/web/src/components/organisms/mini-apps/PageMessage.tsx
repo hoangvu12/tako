@@ -51,6 +51,7 @@ export function PageMessage({ botId, maker, threadId, message, payload, pool, on
     setFullScreen(false);
   }, [current]);
 
+  const isOnlyALine = !drawn && Boolean(page.failure || ((state === "idle" || state === "collapsed") && !page.opensByItself));
   const words = wordsWithoutTitle(message.text ?? "");
   const frames = [...(drawn && drawn.key !== current?.key ? [drawn] : []), ...(current ? [current] : [])];
   return (
@@ -70,7 +71,7 @@ export function PageMessage({ botId, maker, threadId, message, payload, pool, on
           {words && <div dir="auto" data-chat-bubble="simple" className={cn(plainBotBubble(), "mt-1 max-w-full pointer-coarse:max-w-full")}>{words}</div>}
         </>
       ) : (
-        <div data-app-box className={cn("group/page relative w-full", (!drawn || hasOwnBackground) && "overflow-hidden", hasOwnBackground && "rounded-card")} style={{ height }}>
+        <div data-app-box className={cn("group/page relative w-full", (!drawn || hasOwnBackground) && "overflow-hidden", hasOwnBackground && "rounded-card")} style={{ height: isOnlyALine ? undefined : height }}>
           {!drawn && <PageLine title={title} state={page.failure ? "offline" : state === "live" || state === "loading" ? "loading" : "closed"} onOpen={reload} />}
           {drawn && (
             <div className="absolute end-2 top-2 z-[1] flex items-center gap-1.5">
