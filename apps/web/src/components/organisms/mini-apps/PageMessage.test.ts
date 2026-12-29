@@ -158,16 +158,19 @@ describe("a bot's page in the chat", () => {
     await click("Full screen", card());
     expect(overlay()?.getAttribute("role")).toBe("dialog");
     expect(wideFrame().style.height).toBe("100%");
-    const posted = vi.spyOn(wideFrame().contentWindow!, "postMessage").mockImplementation(() => {});
+    const heard: unknown[] = [];
+    wideFrame().contentWindow!.addEventListener("message", ({ data }) => { if (data?.method === "tako/point") heard.push(data.params); });
     await fromFrame(PICK, wideFrame().contentWindow);
     expect(chips()).toEqual([]);
     await click("Point", overlay()!);
-    expect(posted).toHaveBeenLastCalledWith({ jsonrpc: "2.0", method: "tako/point", params: { on: true } }, "*");
+    await settle();
+    expect(heard.at(-1)).toEqual({ on: true });
     await fromFrame(PICK, window);
     expect(chips()).toEqual([]);
     await act(async () => { pressEscape(); });
     expect(overlay()).not.toBeNull();
-    expect(posted).toHaveBeenLastCalledWith({ jsonrpc: "2.0", method: "tako/point", params: { on: false } }, "*");
+    await settle();
+    expect(heard.at(-1)).toEqual({ on: false });
     await click("Point", overlay()!);
     await fromFrame(PICK, wideFrame().contentWindow);
     expect(chips()).toEqual([{ appId: "a1", rev: 0, title: "Pricing", tag: "button", role: "button", text: "Choose Pro",
