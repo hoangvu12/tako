@@ -37,9 +37,10 @@ const THINGS = String.raw`(page) => {
   const numbers = new WeakMap(), things = [];
   let guard = null, scrolledFor = null;
 
-  const parentElementOf = Object.getOwnPropertyDescriptor(Node.prototype, "parentElement").get;
+  const getterOf = (type, name) => { const { get } = Object.getOwnPropertyDescriptor(type.prototype, name); return (node) => get.call(node); };
+  const parentElementOf = getterOf(Node, "parentElement"), slotOf = getterOf(Element, "assignedSlot"), childrenOf = getterOf(Element, "children");
   const hostOf = (root) => root.nodeType === Node.DOCUMENT_FRAGMENT_NODE ? root.host : null;
-  const parentOf = (node) => node.assignedSlot || parentElementOf.call(node) || (hostOf(node.getRootNode()) ?? node.ownerDocument.defaultView?.frameElement ?? null);
+  const parentOf = (node) => slotOf(node) || parentElementOf(node) || (hostOf(node.getRootNode()) ?? node.ownerDocument.defaultView?.frameElement ?? null);
   const numberOf = (element) => {
     let number = numbers.get(element);
     if (!number) { things.push(new WeakRef(element)); numbers.set(element, number = things.length); }
@@ -173,7 +174,7 @@ const THINGS = String.raw`(page) => {
   const areNeighbours = (one, other) => one !== other && ((one.matches(ROW) && other.matches(ROW)) || (one.tagName === other.tagName && one.className !== "" && one.className === other.className));
   const waysTo = (near, texts) => {
     const units = [...texts].filter(([, text]) => holds(text, near)).map(([unit]) => unit), ways = new Map();
-    const starts = units.length ? units : [...document.body.querySelectorAll("*")].filter((element) => holds(words(element.textContent), near) && ![...element.children].some((child) => holds(words(child.textContent), near)));
+    const starts = units.length ? units : [...document.body.querySelectorAll("*")].filter((element) => holds(words(element.textContent), near) && ![...childrenOf(element)].some((child) => holds(words(child.textContent), near)));
     for (const start of starts) for (let up = start, from = null; up; from = up, up = parentOf(up)) ways.set(up, (ways.get(up) || new Set()).add(from));
     return ways;
   };

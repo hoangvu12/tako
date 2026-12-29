@@ -40,6 +40,8 @@ const PAGES: Record<string, string> = {
   "/wrapped": `<div aria-label="Account" style="width:300px"><button id=buy style="display:block;width:100%" onclick="count.textContent='bought '+(window.n=(window.n||0)+1)">Buy</button></div><p id=count>nothing yet</p>`,
   "/redrawn": `<div id=shop><button id=buy>Buy</button></div><p id=count>nothing yet</p><script>shop.onclick=()=>{count.textContent='bought '+(window.n=(window.n||0)+1)};
     addEventListener('pointermove',()=>{shop.innerHTML=shop.innerHTML})</script>`,
+  "/booking": `<form onsubmit="return false"><h3>Deluxe</h3> <h3>room</h3> <label>Time <input name=assignedSlot></label><label>Children <input name=children></label>
+    <button id=book type=button onclick="this.after('booked '+(window.n=(window.n||0)+1))">Book</button></form>`,
   "/never": `<button id=hang onclick="fetch('/hang')">Hang</button>`,
   "/list": `<p id=count>0 saved</p><ul>${Array.from({ length: 30 }, (_, i) => `<li>Item ${i} <button id=b${i} onclick="window.k=(window.k||0)+1;count.textContent=window.k+' saved'">Save</button></li>`).join("")}</ul>`,
   "/form": `<form action=/form method=get><label>Name <input id=name name=name></label><label>Password <input id=pass type=password></label><label><input id=ok type=checkbox> Agree</label>
@@ -189,6 +191,12 @@ describe("what a bot hears after a step on a website, on the real engine", () =>
   run.each([["moves another one into its place", "/moves"], ["draws it anew under the pointer", "/redrawn"], ["wraps it in a named box of its size", "/wrapped"]])("presses the button it was given once when the page %s", async (_, path) => {
     await open(path);
     expect(await click("#buy")).toContain('"nothing yet" is now "bought 1"');
+  }, 60_000);
+
+  run("presses and finds a button in a form whose fields are named like parts of a page", async () => {
+    await open("/booking");
+    expect(await click("#book")).toContain("booked 1");
+    expect(said(await call("control", { do: "find", wanted: { name: "Book", near: "Deluxe room" }, waitMs: 0, knownQuestion: null }))).toContain('"is":"thing"');
   }, 60_000);
 
   run("never counts a press whose request the site has not answered yet", async () => {

@@ -35,6 +35,7 @@ const WATCH = String.raw`(ask) => {
     const WAITING = /(?:\.\.\.|…)$|^(?:loading|please wait|saving|sending|adding|working|processing|searching)$/i;
     const now = () => performance.now();
     const parentGetter = Object.getOwnPropertyDescriptor(Node.prototype, "parentElement").get, parentOf = (node) => parentGetter.call(node);
+    const slotGetter = Object.getOwnPropertyDescriptor(Element.prototype, "assignedSlot").get, slotOf = (element) => slotGetter.call(element);
     const hostOf = (node) => node.nodeType === 11 ? node.host : null;
     const words = (text) => String(text || "").replace(/\s+/g, " ").trim();
     const since = now();
@@ -212,7 +213,7 @@ const WATCH = String.raw`(ask) => {
 
     const whyShown = (element) => {
       const passed = new Set();
-      for (let at = element; at && !passed.has(at); at = at.assignedSlot || parentOf(at) || places.get(at) || hostOf(at.getRootNode())) {
+      for (let at = element; at && !passed.has(at); at = slotOf(at) || parentOf(at) || places.get(at) || hostOf(at.getRootNode())) {
         passed.add(at);
         const kinds = marks.get(at) || {}, verdicts = [kinds.moved, kinds.attribute].filter(Boolean);
         if (verdicts.length) return verdicts.sort((a, b) => RANK[b] - RANK[a])[0];
