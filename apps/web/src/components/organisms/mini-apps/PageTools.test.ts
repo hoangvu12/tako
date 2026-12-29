@@ -10,15 +10,16 @@ import type { AppPayload } from "../../../../../../packages/shared/app";
 import { botHtmlDocument } from "../../../../../../packages/shared/app-frame/document";
 import { POINT_LIMITS, POINTED_METHOD } from "../../../../../../packages/shared/app-frame/point";
 import { createAppPool, type AppPool } from "./app-pool";
-import { AppMessage, forgetAppRows } from "./AppMessage";
+import { __resetImageCacheForTests } from "@/lib/image-cache";
+import { AppMessage } from "./AppMessage";
 import { forgetAnswers } from "@/state/server-data/kept-answers";
-import { PAGE_HEIGHT } from "./PageTools";
+import { PAGE_HEIGHT } from "../../../../../../packages/shared/app-frame/page-height";
 import { pressEscape } from "@/testing/window-input";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const payload = (more: Partial<AppPayload> = {}): AppPayload => ({
-  v: 1, source: "html", title: "Pricing", doc: "d0", rev: 0, bytes: 900, border: true, network: { connect: [], resources: [] }, ...more,
+  v: 1, source: "html", title: "Pricing", doc: "d0", rev: 0, bytes: 900, network: { connect: [], resources: [] }, ...more,
 });
 const row = (app: AppPayload): Message => ({ id: "a1", role: "bot", kind: "app", at: 1, text: "[App] Pricing", app });
 
@@ -69,7 +70,8 @@ beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
   vi.stubGlobal("IntersectionObserver", undefined);
   pool = createAppPool({ limit: 3 });
-  forgetAppRows();
+  localStorage.clear();
+  __resetImageCacheForTests();
   forgetAnswers();
   forgetPointedChips();
   host = document.createElement("div");
@@ -85,71 +87,59 @@ afterEach(() => {
 });
 
 describe("a bot's page in the chat", () => {
-  it("draws inline at the page height, with its version, Point and Full screen", async () => {
+  it("stands in the chat at the page height with Full screen as its only button", async () => {
     await render(row(payload()));
-    expect(card().querySelector("[data-page-version]")?.textContent).toBe("V1");
     expect(inlineFrame().getAttribute("sandbox")).toBe("allow-scripts allow-forms");
     expect(card().querySelector<HTMLElement>("[data-app-box]")!.style.height).toBe(`${PAGE_HEIGHT.start}px`);
-    for (const label of ["Point", "Full screen"]) expect(button(label, card()).disabled, label).toBe(false);
+    expect(Array.from(card().querySelectorAll("button"), (element) => element.getAttribute("aria-label"))).toEqual(["Full screen"]);
     expect(documents()[0]!.searchParams.get("origin")).toBe(window.location.origin);
   });
 
-  it("refreshes the same card on update_html with Updated, and steps back to the versions it keeps", async () => {
+  it("changes in its place, and full screen steps back to the versions it keeps while the chat stays on the latest", async () => {
     await render(row(payload()));
     await render(row(payload({ doc: "d1", rev: 1, history: ["d0"] })));
     expect(host.querySelectorAll("[data-app]")).toHaveLength(1);
-    expect(card().querySelector("[data-page-version]")?.textContent).toBe("V2");
     expect(card().querySelector("[data-page-updated]")?.textContent).toBe("Updated");
-    await click("Earlier version", card());
-    expect(card().querySelector("[data-page-version]")?.textContent).toBe("V1 of 2");
+    await click("Full screen", card());
+    expect(overlay()!.textContent).toContain("Page made by Pepper");
+    expect(overlay()!.querySelector("[data-page-version]")?.textContent).toBe("V2");
+    await click("Earlier version", overlay()!);
+    await settle();
+    expect(overlay()!.querySelector("[data-page-version]")?.textContent).toBe("V1 of 2");
     expect(documents().at(-1)!.searchParams.get("rev")).toBe("0");
-    expect(inlineFrame().srcdoc).toContain("<p>version 1</p>");
-    expect(button("Earlier version", card()).disabled).toBe(true);
-    await click("Back to the latest", card());
-    expect(card().querySelector("[data-page-version]")?.textContent).toBe("V2");
+    expect(wideFrame().srcdoc).toContain("<p>version 1</p>");
+    expect(button("Earlier version", overlay()!).disabled).toBe(true);
+    await click("Close full screen", overlay()!);
     expect(inlineFrame().srcdoc).toContain("<p>newest</p>");
+    await click("Full screen", card());
+    expect(overlay()!.querySelector("[data-page-version]")?.textContent).toBe("V2");
   });
 
-  it("points inline: only the page's own frame, only while Point is on, and the pick becomes a chip for the version on screen", async () => {
-    await render(row(payload()));
-    const posted = vi.spyOn(inlineFrame().contentWindow!, "postMessage").mockImplementation(() => {});
-    await fromFrame(PICK, inlineFrame().contentWindow);
-    expect(chips()).toEqual([]);
-    await click("Point", card());
-    expect(posted).toHaveBeenLastCalledWith({ jsonrpc: "2.0", method: "tako/point", params: { on: true } }, "*");
-    expect(card().textContent).toContain("Click the part of the page you want changed.");
-    await fromFrame(PICK, window);
-    expect(chips()).toEqual([]);
-    await fromFrame(PICK, inlineFrame().contentWindow);
-    expect(chips()).toEqual([{ appId: "a1", rev: 0, title: "Pricing", tag: "button", role: "button", text: "Choose Pro",
-      selector: "main > section:nth-of-type(2) > button", html: "<button>Choose Pro</button>", number: 1 }]);
-    expect(button("Point", card()).getAttribute("aria-pressed")).toBe("false");
-    await click("Point", card());
-    await act(async () => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
-    expect(button("Point", card()).getAttribute("aria-pressed")).toBe("false");
-    expect(posted).toHaveBeenLastCalledWith({ jsonrpc: "2.0", method: "tako/point", params: { on: false } }, "*");
-  });
-
-  it("opens Full screen over the chat, points there too, and closes on Escape or after a pick", async () => {
+  it("points in full screen: only the page's own frame, only while Point is on, and the pick becomes a chip and closes it", async () => {
     await render(row(payload()));
     await click("Full screen", card());
     expect(overlay()?.getAttribute("role")).toBe("dialog");
     expect(wideFrame().style.height).toBe("100%");
-    expect(card().querySelector("iframe")).toBeNull();
-    await act(async () => { pressEscape(); });
-    expect(overlay()).toBeNull();
-    await settle();
-    expect(inlineFrame()).toBeTruthy();
-
-    await click("Full screen", card());
-    vi.spyOn(wideFrame().contentWindow!, "postMessage").mockImplementation(() => {});
+    const posted = vi.spyOn(wideFrame().contentWindow!, "postMessage").mockImplementation(() => {});
+    await fromFrame(PICK, wideFrame().contentWindow);
+    expect(chips()).toEqual([]);
     await click("Point", overlay()!);
+    expect(posted).toHaveBeenLastCalledWith({ jsonrpc: "2.0", method: "tako/point", params: { on: true } }, "*");
+    await fromFrame(PICK, window);
+    expect(chips()).toEqual([]);
     await act(async () => { pressEscape(); });
     expect(overlay()).not.toBeNull();
+    expect(posted).toHaveBeenLastCalledWith({ jsonrpc: "2.0", method: "tako/point", params: { on: false } }, "*");
     await click("Point", overlay()!);
     await fromFrame(PICK, wideFrame().contentWindow);
-    expect(chips()).toHaveLength(1);
+    expect(chips()).toEqual([{ appId: "a1", rev: 0, title: "Pricing", tag: "button", role: "button", text: "Choose Pro",
+      selector: "main > section:nth-of-type(2) > button", html: "<button>Choose Pro</button>", number: 1 }]);
     expect(overlay()).toBeNull();
+    await click("Full screen", card());
+    await act(async () => { pressEscape(); });
+    await settle();
+    expect(overlay()).toBeNull();
+    expect(inlineFrame()).toBeTruthy();
   });
 
   it("gives an MCP app none of a page's tools", async () => {

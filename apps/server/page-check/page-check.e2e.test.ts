@@ -34,7 +34,7 @@ describe.skipIf(!enabled)("a look at a page in the hidden browser", () => {
   it("gives a page that sets nothing the chat's colors, dark in the chat and light on the phone, and leaves nothing behind", async () => {
     const { picture, seen } = await lookAt("<p>Hello</p>");
     expect(seen).toMatchObject([{ width: 560, scheme: "dark", problems: [], tooWide: [], stillLoading: false }, { width: 328, scheme: "light", problems: [], tooWide: [], stillLoading: false }]);
-    expect([colorAt(picture, 300, 24), colorAt(picture, 700, 24)]).toEqual(["#1f1f1f", "#ffffff"]);
+    expect([colorAt(picture, 300, 24), colorAt(picture, 700, 24)]).toEqual(["#121212", "#fdfdfd"]);
     expect(readdirSync(folder)).toEqual([]);
     expect(((await listProcesses()) ?? []).filter((one) => userDataDirOf(one)?.startsWith(folder))).toEqual([]);
   }, 60_000);
@@ -60,6 +60,23 @@ describe.skipIf(!enabled)("a look at a page in the hidden browser", () => {
   it("says when a page's height follows the window's", async () => {
     expect((await lookAt("<div style=\"min-height:100vh\">Tall</div>")).seen.map(({ followsWindow }) => followsWindow)).toEqual([true, true]);
     expect((await lookAt("<div style=\"height:900px\">Long</div>")).seen.map(({ followsWindow }) => followsWindow)).toEqual([false, false]);
+  }, 60_000);
+
+  it("comes to rest: a page is as tall as its content, and one that follows its frame stops at one height", async () => {
+    const heights: Array<Array<[number, boolean]>> = [];
+    for (const page of [
+      "<style>body{margin:0}</style><div style=\"height:6000px\">Tall</div>",
+      "<div style=\"height:100vh\">Window</div><p>Below</p>",
+      "<div style=\"height:200vh\">Two windows</div>",
+      "<style>body{margin:0}</style><div style=\"height:50vh\">Half</div><div style=\"height:100px\">Rest</div>",
+      "<style>body{margin:0}div{height:200px;animation:grow .3s linear both}@keyframes grow{to{height:900px}}</style><div>Opens</div>",
+      "<style>body{margin:0}div{height:150px}</style><script>for(let i=0;i<8;i++)setTimeout(()=>document.body.append(document.createElement('div')),i*60)</script>",
+    ]) heights.push((await lookAt(page)).seen.map(({ height, followsWindow }) => [height, followsWindow]));
+    const [tall, below, double, share, slow, gallery] = heights;
+    expect(tall).toEqual([[6_000, false], [6_000, false]]);
+    expect([below, double]).toEqual([[[560, true], [560, true]], [[560, true], [560, true]]]);
+    expect(share!.every(([height]) => Number(height) >= 198 && Number(height) <= 420)).toBe(true);
+    expect([slow, gallery]).toEqual([[[900, false], [900, false]], [[1_200, false], [1_200, false]]]);
   }, 60_000);
 
   it("comes back from a script that never ends", async () => {
@@ -88,7 +105,7 @@ describe.skipIf(!enabled)("a bot checking a page", () => {
     await cli("send", "--bot", bot.id, "--task", bot.activeTaskId, "--text", "Make me a site.");
     expect((await cli("wait", "--bot", bot.id, "--task", bot.activeTaskId, "--timeout", "60")).status).toBe("settled");
     const { content } = readFileSync(`${plan}.evidence.jsonl`, "utf8").trim().split("\n").map((line) => JSON.parse(line)).at(-1).evidence.find((entry: any) => entry.step).response.result;
-    expect(content[0].text).toContain("Chat: 560 px wide, dark, content 332 px high.");
+    expect(content[0].text).toContain("Chat: 560 px wide, dark, content 316 px high.");
     expect(content[0].text).toContain("console.error: from app.js");
     expect(content[1]).toMatchObject({ type: "image", mimeType: "image/png" });
     const { messages } = await (await fetch(`${fixture.info.url}/api/threads/${bot.activeTaskId}/messages`)).json() as any;

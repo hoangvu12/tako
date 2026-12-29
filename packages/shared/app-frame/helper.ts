@@ -14,6 +14,7 @@
 import { APP_PROTOCOL_VERSION } from "../app.ts";
 import { VEGA_CATEGORY_RANGE } from "../vega-config.ts";
 import pageTheme from "./page-theme.json" with { type: "json" };
+import { PAGE_HEIGHT } from "./page-height.ts";
 import { pageVariables, skinTokens } from "./theme.ts";
 
 const LIGHT = pageVariables((token) => skinTokens("grok")[token]), DARK = pageVariables((token) => skinTokens("grok-dark")[token]);
@@ -27,7 +28,7 @@ export const APP_THEME_STYLE = [
   "--color-accent-ink:oklch(from var(--color-accent) clamp(0,(.71 - l)*infinity,1) 0 0);",
   ...VEGA_CATEGORY_RANGE.slice(0, 6).map((color, index) => `--color-chart-${index + 1}:${color};`),
   "}@layer tako{",
-  "body{margin:16px;color:var(--color-text-primary);font:14px/1.5 var(--font-sans);accent-color:var(--color-text-info)}",
+  "body{margin:8px;color:var(--color-text-primary);font:14px/1.5 var(--font-sans);accent-color:var(--color-text-info)}",
   "code,kbd,pre,samp{font-family:var(--font-mono)}",
   "button,input,select,textarea{font:inherit;color:inherit}",
   `${CONTROLS}{border:1px solid var(--color-border-primary);border-radius:var(--border-radius-sm);background:transparent}`,
@@ -109,17 +110,48 @@ export const APP_HELPER_SOURCE = `(function () {
     return height;
   };
   var watchSize = function () {
-    var last = -1;
-    var queued = false;
+    var said = -1, measured = -1, frameWidth = window.innerWidth, frameHeight = window.innerHeight;
+    var chases = 0, turns = 0, pause = 0, isProbing = false, isAtRest = false, isQueued = false;
     var later = typeof requestAnimationFrame === "function" ? requestAnimationFrame : function (fn) { return setTimeout(fn, 16); };
+    var say = function (height) {
+      if (height !== said) { said = height; notify("ui/notifications/size-changed", { height: height }); }
+    };
+    var endPause = function (from) {
+      pause = 0;
+      chases = 0;
+      isProbing = measured === from;
+      say(measured);
+    };
+    var look = function () {
+      isQueued = false;
+      if (isAtRest) return;
+      var height = measure(), before = measured, frameGrew = window.innerHeight - frameHeight, isResized = window.innerWidth !== frameWidth;
+      var grew = height - before;
+      measured = height;
+      frameWidth = window.innerWidth;
+      frameHeight = window.innerHeight;
+      if (before < 0) return say(height);
+      if (isResized) { chases = 0; turns = 0; isProbing = false; }
+      else if (frameGrew) {
+        var isChasing = frameGrew > 0 && grew >= frameGrew * 0.98;
+        if (isChasing && isProbing) {
+          isAtRest = true;
+          return notify("ui/notifications/size-changed", { height: ${PAGE_HEIGHT.followingWindow}, followsWindow: true });
+        }
+        chases = isChasing ? chases + 1 : 0;
+        isProbing = false;
+        turns = grew * frameGrew < 0 ? turns + 1 : grew ? turns : 0;
+        isAtRest = turns === 4;
+        if (isAtRest) return say(Math.max(height, before));
+      }
+      if (pause) return;
+      if (chases >= 2) pause = setTimeout(endPause, 300, height);
+      else say(height);
+    };
     var report = function () {
-      if (queued) return;
-      queued = true;
-      later(function () {
-        queued = false;
-        var height = measure();
-        if (height !== last) { last = height; notify("ui/notifications/size-changed", { height: height }); }
-      });
+      if (isQueued) return;
+      isQueued = true;
+      later(look);
     };
     if (typeof ResizeObserver === "function") {
       var observer = new ResizeObserver(report);
@@ -128,6 +160,7 @@ export const APP_HELPER_SOURCE = `(function () {
       else document.addEventListener("DOMContentLoaded", function () { if (document.body) observer.observe(document.body); });
     }
     window.addEventListener("load", report);
+    window.addEventListener("resize", report);
     report();
   };
   var ready = request("ui/initialize", {

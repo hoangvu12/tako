@@ -53,7 +53,7 @@ it("shows, replaces and serves a bot's page, and carries its context and its mes
     await settledTurn();
 
     const row = (await transcript()).find((message) => message.id === shown.messageId);
-    expect(row).toMatchObject({ role: "bot", kind: "app", text: expect.stringMatching(/^\[App\] Coffee\n/), app: { v: 1, source: "html", title: "Coffee", rev: 1, border: true, height: 200 } });
+    expect(row).toMatchObject({ role: "bot", kind: "app", text: expect.stringMatching(/^\[App\] Coffee\n/), app: { v: 1, source: "html", title: "Coffee", rev: 1, height: 200 } });
     expect(row).not.toHaveProperty("from");
 
     const doc = await api("GET", `/api/threads/${bot.threadId}/messages/${shown.messageId}/app`);

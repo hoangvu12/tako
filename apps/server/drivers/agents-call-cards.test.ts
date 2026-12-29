@@ -28,16 +28,6 @@ describe("the chat-app tools", () => {
     expect(result).toEqual({ text: "Shown as app m9. To change it, call show_html again with app_id \"m9\"." });
   });
 
-  it("passes frameless on to the page, for a new page and an update", async () => {
-    const { apiResponse, context } = harness({ ok: true, status: 201, body: { messageId: "m9" } });
-    await callTool("show_html", { html: "<p>hi</p>", title: "Hi", frameless: true }, context);
-    expect(apiResponse).toHaveBeenLastCalledWith("/api/internal/options-card", {
-      method: "POST", body: JSON.stringify({ tool: "show_html", html: "<p>hi</p>", title: "Hi", frameless: true }),
-    });
-    await callTool("show_html", { app_id: "m9", html: "<p>hi</p>", frameless: false }, context);
-    expect(JSON.parse(apiResponse.mock.lastCall![1]!.body as string)).toMatchObject({ app_id: "m9", frameless: false });
-  });
-
   it("passes fallback_text on when a page is replaced, as when it is shown", async () => {
     const { apiResponse, context } = harness({ ok: true, status: 201, body: { messageId: "m9" } });
     await callTool("show_html", { app_id: "m9", html: "<p>October</p>", fallback_text: "Hours with October added." }, context);

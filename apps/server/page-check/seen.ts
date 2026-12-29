@@ -1,4 +1,4 @@
-export const SHOWN_HEIGHT = 560;
+export const PICTURE_HEIGHT = 1_400;
 
 export interface PageProblem {
   kind: "script" | "console" | "load" | "blocked" | "shell";

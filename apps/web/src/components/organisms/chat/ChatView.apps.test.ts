@@ -35,15 +35,16 @@ const bot = (messages: Message[]): Bot => ({
 
 const appRow = message("a1", "[App] Coffee counter\nCups of coffee today", {
   role: "bot", kind: "app",
-  app: { v: 1, source: "html", title: "Coffee counter", doc: "d0", rev: 0, bytes: 900, height: 200, border: true, network: { connect: [], resources: [] } },
+  app: { v: 1, source: "html", title: "Coffee counter", doc: "d0", rev: 0, bytes: 900, height: 200, network: { connect: [], resources: [] } },
 });
 
 describe("app rows", () => {
-  it("draw as the host's card with the app's title and who made it", () => {
+  it("hold a page's place in the chat, with no title and no maker around it", () => {
     const markup = renderToStaticMarkup(createElement(ChatView, { bot: bot([message("m1", "count my coffees"), appRow]) }));
     expect(markup).toContain('data-app="a1"');
-    expect(markup).toContain("Coffee counter");
-    expect(markup).toContain("Page made by Pepper");
+    expect(markup).toContain('data-app-source="html"');
+    expect(markup).not.toContain(">Coffee counter");
+    expect(markup).not.toContain("Page made by Pepper");
     expect(markup).not.toContain("Cups of coffee today");
   });
 

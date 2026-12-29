@@ -3,6 +3,7 @@ import { appVersion, openExternalLink } from "@/lib/app-links";
 import { useStore } from "@/state/store";
 import type { AppBlockedReason, AppDocument } from "../../../../../../packages/shared/app";
 import { RPC_HOST_REFUSED, type JsonRpcError } from "../../../../../../packages/shared/app-frame/bridge";
+import { HOLD_CONTEXT } from "../../../../../../packages/shared/app-frame/hold";
 import { randomUuid } from "@/lib/random-uuid";
 import { callAppRpc, postAppContext, sendAppMessage } from "@/state/server-data/app-pages";
 import { mountAppFrame } from "./app-frame-host";
@@ -28,6 +29,7 @@ export interface AppFrameProps {
   onHeight(height: number): void;
   onProblem(problem: AppFrameProblem | null): void;
   onTeardownRequested(): void;
+  onHold?: () => void;
   fill?: boolean;
   maxHeight?: number;
 }
@@ -45,14 +47,14 @@ export function AppFrame(props: AppFrameProps) {
     const container = box.current;
     if (!container) return;
     const messageId = doc.messageId;
-    const cap = () => Math.min(appMaxHeight(), latest.current.maxHeight ?? Infinity);
+    const cap = () => latest.current.maxHeight ?? appMaxHeight();
     let maxHeight = cap();
     const host = mountAppFrame({
       container,
       doc,
       title: latest.current.title,
       height: latest.current.height,
-      hostContext: appHostContext({ width: container.clientWidth || 600, maxHeight }),
+      hostContext: { ...appHostContext({ width: container.clientWidth || 600, maxHeight }), ...(latest.current.onHold ? { [HOLD_CONTEXT]: true } : {}) },
       hostVersion: appVersion(),
       ...(import.meta.env?.DEV ? { log: (params: unknown) => console.info("[app]", params) } : {}),
       ...(fill ? { fill: true } : {}),
@@ -76,6 +78,7 @@ export function AppFrame(props: AppFrameProps) {
         setContext: (update) => postAppContext({ botId, threadId, messageId, update }),
         resize: (height) => latest.current.onHeight(height),
         teardownRequested: () => latest.current.onTeardownRequested(),
+        held: () => latest.current.onHold?.(),
       },
     });
     latest.current.handle.current = { teardown: () => host.teardown(), iframe: host.iframe };

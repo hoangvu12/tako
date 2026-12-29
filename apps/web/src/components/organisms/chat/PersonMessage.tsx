@@ -21,7 +21,7 @@ import { useChatRows } from "./chat-rows-context";
 import { ChatMarkdown } from "./ChatMarkdown";
 import { ForwardedFrom } from "./ForwardedFrom";
 import { QuickModelNote } from "./ConversationalReply";
-import { copyItem, forwardItem, useAskedTruncate, useForwarding, usePin, userMessageMenu } from "./message-menu";
+import { copyItem, forwardItem, reloadPageItem, useAskedTruncate, useForwarding, usePin, userMessageMenu } from "./message-menu";
 import { MessageActions, ReplyAction } from "./MessageActions";
 import { landedSince, MessageFrame } from "./MessageFrame";
 import { AnsweredMessage, useAnsweredMessage } from "./AnsweredMessage";
@@ -109,6 +109,7 @@ const PersonActions = memo(function PersonActions({ message, words, pinned, canE
       menu={[
         ...copyItem(forwardedAndNote({ ...message, text: words })),
         ...(messengerSpeaker(message) ? [] : forwardItem(onForward)),
+        ...reloadPageItem(message),
         ...userMessageMenu({ onEdit: canEdit && !offline ? () => onStartEdit(message.id) : undefined, onTruncate: truncate, pin }),
       ]}
     >

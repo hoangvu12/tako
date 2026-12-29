@@ -10,7 +10,9 @@ import type { AppDocument, AppPayload } from "../../../../../../packages/shared/
 import { APP_SAMPLES, MCP_APP_SAMPLES } from "../../../../../../packages/shared/app-samples";
 import { botHtmlDocument, mcpAppDocument } from "../../../../../../packages/shared/app-frame/document";
 import { createAppPool, type AppPool } from "./app-pool";
-import { AppMessage, forgetAppRows } from "./AppMessage";
+import { __resetImageCacheForTests } from "@/lib/image-cache";
+import { reloadPage } from "./page-reloads";
+import { AppMessage } from "./AppMessage";
 import { forgetAnswers } from "@/state/server-data/kept-answers";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -19,7 +21,7 @@ const counter = APP_SAMPLES.counter!;
 const excalidraw = MCP_APP_SAMPLES.excalidraw!;
 
 const htmlPayload = (more: Partial<AppPayload> = {}): AppPayload => ({
-  v: 1, source: "html", title: counter.title, doc: "d0", rev: 0, bytes: 1234, height: 200, border: true,
+  v: 1, source: "html", title: counter.title, doc: "d0", rev: 0, bytes: 1234, height: 200,
   network: { connect: ["https://cdnjs.cloudflare.com"], resources: ["https://cdnjs.cloudflare.com", "https://fonts.googleapis.com"] },
   ...more,
 });
@@ -93,7 +95,8 @@ beforeEach(() => {
   // happy-dom's observer never reports: without one, a row counts as in view
   vi.stubGlobal("IntersectionObserver", undefined);
   pool = createAppPool({ limit: 3 });
-  forgetAppRows();
+  localStorage.clear();
+  __resetImageCacheForTests();
   forgetAnswers();
   host = document.createElement("div");
   document.body.appendChild(host);
@@ -109,19 +112,18 @@ afterEach(() => {
 });
 
 describe("the row before its frame runs", () => {
-  it("draws its chrome to markup: title, who made it, info and Reload, and a box at its height", () => {
+  it("holds a page's place at its height, and says neither its title nor who made it", () => {
     const markup = renderToStaticMarkup(view(row(htmlPayload())));
     expect(markup).toContain('data-app="a1"');
-    expect(markup).toContain("Coffee counter");
-    expect(markup).toContain("Page made by Pepper");
-    expect(markup).toContain('aria-label="About this app"');
-    expect(markup).toContain('aria-label="Reload app"');
+    expect(markup).not.toContain(">Coffee counter");
+    expect(markup).not.toContain("Page made by Pepper");
     expect(markup).toContain("height:200px");
     expect(markup).not.toContain("<iframe");
   });
 
-  it("names the server an MCP app came from", () => {
-    expect(renderToStaticMarkup(view(row(mcpPayload())))).toContain("App from Excalidraw");
+  it("names an MCP app and its server above it, with info and Reload", () => {
+    const markup = renderToStaticMarkup(view(row(mcpPayload())));
+    for (const words of ["Create view", "App from Excalidraw", 'aria-label="About this app"', 'aria-label="Reload app"']) expect(markup).toContain(words);
   });
 
   it("reads as its text when there is no payload", () => {
@@ -154,25 +156,6 @@ describe("a bot's page", () => {
     expect(pool.live()).toEqual(["t1:a1"]);
   });
 
-  it("shows a frameless page as part of the chat: no card around it, still in the sandboxed frame, with its title and tools", async () => {
-    await mount(row(htmlPayload({ border: false })));
-    expect(find("[data-app] > div")!.className).not.toContain("rounded-3xl");
-    expect(find("[data-app-box]")!.className).not.toContain("border-t");
-    expect(frame().getAttribute("sandbox")).toBe("allow-scripts allow-forms");
-    expect(find("[data-app]")!.textContent).toContain("Coffee counter");
-    expect(button("Reload app")).toBeTruthy();
-  });
-
-  it("lists what the frame may reach, its size, and what is always off", async () => {
-    await mount(row(htmlPayload()));
-    await act(async () => button("About this app")!.click());
-    const info = find("[data-app-info]")!;
-    expect(info.textContent).toContain("https://cdnjs.cloudflare.com, https://fonts.googleapis.com");
-    expect(info.textContent).toContain("1.2 KB");
-    expect(info.textContent).toContain("Camera, microphone, location, clipboard, pop-ups and downloads");
-    expect(button("About this app")!.getAttribute("aria-expanded")).toBe("true");
-  });
-
   it("sends tako.send as the person's message from this app, only while they use it", async () => {
     await mount(row(htmlPayload()));
     await handshake();
@@ -197,6 +180,18 @@ describe("a bot's page", () => {
     await fromView({ jsonrpc: "2.0", method: "ui/notifications/size-changed", params: { height: 333 } });
     expect(find<HTMLElement>("[data-app-box]")!.style.height).toBe("333px");
     expect(frame().style.height).toBe("333px");
+  });
+
+  it("opens at the height it had the last time at this width, also when it is as tall as many screens", async () => {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(560);
+    await mount(row(htmlPayload()));
+    await handshake();
+    await fromView({ jsonrpc: "2.0", method: "ui/notifications/size-changed", params: { height: 9_000 } });
+    expect(frame().style.height).toBe("9000px");
+    act(() => root.unmount());
+    root = createRoot(host);
+    act(() => { root.render(view(row(htmlPayload()))); });
+    expect(find<HTMLElement>("[data-app-box]")!.style.height).toBe("9000px");
   });
 
   it("opens a link the person clicked through the desktop's browser", async () => {
@@ -244,13 +239,13 @@ describe("a bot's page", () => {
     await mount(row(htmlPayload()));
     const before = frame();
     fetchMock.mockImplementation(async () => { throw new TypeError("Failed to fetch"); });
-    await act(async () => button("Reload app")!.click());
+    await act(async () => reloadPage("a1"));
     await vi.waitFor(async () => { await settle(); expect(frame()).not.toBe(before); });
     expect(frame().getAttribute("srcdoc")).toContain("Cups of coffee today");
     expect(find("[data-app-strip]")!.textContent).toContain("Reconnect to use this app");
   });
 
-  it("folds to its header when the View asks to be closed, and opens again", async () => {
+  it("folds when the View asks to be closed, and opens again", async () => {
     await mount(row(htmlPayload()));
     await handshake();
     await fromView({ jsonrpc: "2.0", method: "ui/notifications/request-teardown", params: {} });
@@ -285,6 +280,16 @@ describe("a bot's page", () => {
 });
 
 describe("an MCP app", () => {
+  it("lists what the frame may reach, its size, and what is always off", async () => {
+    fetchMock.mockImplementation(async () => json(200, mcpDoc()));
+    await mount(row(mcpPayload()));
+    await act(async () => button("About this app")!.click());
+    const info = find("[data-app-info]")!;
+    expect(info.textContent).toContain("https://esm.sh");
+    expect(info.textContent).toContain("Camera, microphone, location, clipboard, pop-ups and downloads");
+    expect(button("About this app")!.getAttribute("aria-expanded")).toBe("true");
+  });
+
   it("hands a write the bot's level declines straight back to the View, with no card of its own", async () => {
     fetchMock.mockImplementation(async (path) => /\/app(\?|$)/.test(path) ? json(200, mcpDoc())
       : json(403, { error: { code: -32000, message: "this bot asks before it changes anything, so its apps can only look." } }));

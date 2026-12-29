@@ -1,4 +1,5 @@
 import type { AppDocument } from "../../../../../../packages/shared/app";
+import { isHeld } from "../../../../../../packages/shared/app-frame/hold";
 import { APP_FRAME_LIMITS, createAppBridge, type AppBridgeAdapter, type AppHostContext } from "../../../../../../packages/shared/app-frame/bridge";
 
 export const APP_FRAME_SANDBOX = "allow-scripts allow-forms";
@@ -71,7 +72,7 @@ export function trackAppEngagement(iframe: HTMLIFrameElement): AppEngagement {
   };
 }
 
-export type AppFrameAdapter = Omit<AppBridgeAdapter, "post" | "engaged" | "now">;
+export type AppFrameAdapter = Omit<AppBridgeAdapter, "post" | "engaged" | "now"> & { held?(): void };
 
 export interface AppFrameHostOptions {
   container: HTMLElement;
@@ -154,7 +155,10 @@ export function mountAppFrame(options: AppFrameHostOptions): AppFrameHost {
       now: () => Date.now(),
     },
   });
-  const onMessage = (event: MessageEvent) => bridge.handleMessage({ source: event.source, data: event.data });
+  const onMessage = (event: MessageEvent) => {
+    if (isHeld(event, iframe.contentWindow)) options.adapter.held?.();
+    else bridge.handleMessage({ source: event.source, data: event.data });
+  };
   win?.addEventListener("message", onMessage);
   iframe.srcdoc = doc.srcdoc;
   container.appendChild(iframe);

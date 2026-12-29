@@ -73,7 +73,7 @@ async function documentReady(source: ForwardSource, card: ChatDocumentCard, forw
   const document = source.document(card);
   if (!document) throw fail(404, "This document was deleted.");
   if (document.kind === "html") {
-    const packed = await packPage({ title: document.title.slice(0, APP_LIMITS.title), html: document.content, bytes: document.bytes, border: true, files: {} });
+    const packed = await packPage({ title: document.title.slice(0, APP_LIMITS.title), html: document.content, bytes: document.bytes, files: {} });
     return { forwarded, attachments: [lineOf({ kind: "file", ...packed })], hasPage: true };
   }
   const saved = await saveFile(Readable.from([Buffer.from(document.content)]), documentFileName(document.title, document.kind), document.kind === "sheet" ? "text/csv" : "text/markdown");

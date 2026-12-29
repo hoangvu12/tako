@@ -18,8 +18,8 @@ async function callAppTool(name: "show_html" | "update_html", args: Json, contex
   const updating = name === "update_html";
   const parsed = updating ? parseUpdateHtmlInput(args) : parseShowHtmlInput(args);
   if (!parsed.ok) return { text: parsed.error, isError: true };
-  const { app_id, html, jsx, path, page_id, edits, title, height, fallback_text, frameless, check } = args;
-  const body = { tool: name, app_id, html, jsx, path, page_id, edits, title, height: updating ? undefined : height, fallback_text, frameless, check };
+  const { app_id, html, jsx, path, page_id, edits, title, height, fallback_text, check } = args;
+  const body = { tool: name, app_id, html, jsx, path, page_id, edits, title, height: updating ? undefined : height, fallback_text, check };
   const answer = await context.client.apiResponse(CARD_ROUTE, { method: "POST", body: JSON.stringify(body) });
   const masked = answer.body.masked === true ? MASKED : "";
   if (check === true) {
