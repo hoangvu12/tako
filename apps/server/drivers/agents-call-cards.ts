@@ -5,7 +5,7 @@ import { readShowUi } from "../../../packages/shared/ui-card-short.ts";
 import { parseWidgetInput, widgetAdvice } from "../../../packages/shared/widget.ts";
 
 import { checkText } from "../page-check/report.ts";
-import type { Look } from "../page-check/look.ts";
+import type { Look } from "../page-check/seen.ts";
 import type { ToolCallContext, ToolCallResult } from "./agents-call.ts";
 import type { Json } from "./agents-client.ts";
 

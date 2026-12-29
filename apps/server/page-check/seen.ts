@@ -1,0 +1,18 @@
+export const SHOWN_HEIGHT = 560;
+
+export interface PageProblem {
+  kind: "script" | "console" | "load" | "blocked" | "shell";
+  text: string;
+}
+
+export interface SeenAt {
+  width: number;
+  scheme: "light" | "dark";
+  height: number;
+  problems: PageProblem[];
+  tooWide: Array<{ what: string; over: number }>;
+  followsWindow: boolean;
+  stillLoading: boolean;
+}
+
+export type Look = { ok: true; picture: string; seen: SeenAt[] } | { ok: false; why: string };

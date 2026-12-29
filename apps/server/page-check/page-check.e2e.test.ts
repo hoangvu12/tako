@@ -8,7 +8,8 @@ import { launchVerificationServer, runControlTako } from "../../../scripts/contr
 import { CHROME_PATH } from "../../../scripts/testing/headless-chrome.ts";
 import { decodePng } from "../../../scripts/testing/png.ts";
 import { listProcesses, userDataDirOf } from "../testing/chrome-processes.ts";
-import { createPageLooker, type Look } from "./look.ts";
+import { createPageLooker } from "./look.ts";
+import type { Look } from "./seen.ts";
 
 const enabled = process.env.TAKO_UI_E2E === "1" || existsSync(CHROME_PATH);
 if (!enabled) console.info("skipping the page check e2e: no Chrome at TAKO_CDP_CHROME");
