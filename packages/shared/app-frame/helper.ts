@@ -19,7 +19,9 @@ import { PAGE_HEIGHT } from "./page-height.ts";
 import { pageVariables, skinTokens } from "./theme.ts";
 
 const LIGHT = pageVariables((token) => skinTokens("grok")[token]), DARK = pageVariables((token) => skinTokens("grok-dark")[token]);
-const CONTROLS = "button,select,textarea,input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=image])";
+const BUTTONS = ":where(button,input:is([type=button],[type=submit],[type=reset]))";
+const FIELDS = ":where(select,textarea,input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=image],[type=button],[type=submit],[type=reset]))";
+const fill = (percent: number) => `background-color:color-mix(in srgb,currentColor ${percent}%,transparent)`;
 
 const SHOWN = "of :not(script,style,link,template)", FIRST = `:nth-child(1 ${SHOWN})`, LAST = `:nth-last-child(1 ${SHOWN})`;
 
@@ -38,9 +40,18 @@ export const APP_THEME_STYLE = [
   ":focus-visible{outline-offset:-2px}",
   "::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{border:3px solid transparent;border-radius:9999px;background-clip:padding-box;background-color:var(--color-border-primary)}::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}",
   "code,kbd,pre,samp{font-family:var(--font-mono)}",
-  "button,input,select,textarea{font:inherit;color:inherit}",
-  `${CONTROLS}{border:1px solid var(--color-border-primary);border-radius:var(--border-radius-sm);background:transparent}`,
-  "button{padding:4px 10px;background:var(--color-background-tertiary)}",
+  ":where(button,input,select,textarea){font:inherit;color:inherit}",
+  "*,::before,::after{box-sizing:border-box}",
+  "input[type=range]{margin:0}",
+  `${BUTTONS},::file-selector-button{padding:4px 12px;border-radius:9999px;${fill(6)}}`,
+  `${FIELDS}{padding:0 10px;border-radius:10px;${fill(8)}}`,
+  `${BUTTONS},${FIELDS},::file-selector-button{min-height:32px;border:0}`,
+  "::file-selector-button{margin-inline-end:10px;font:inherit;color:inherit}",
+  "textarea{padding-block:7px}",
+  `${BUTTONS}:disabled,${FIELDS}:disabled{opacity:.5}`,
+  `@media (hover:hover){${BUTTONS}:enabled:hover{${fill(10)}}}`,
+  `${BUTTONS}:enabled:active{${fill(14)}}`,
+  `@media (pointer:coarse){${BUTTONS},${FIELDS},::file-selector-button{min-height:44px}${FIELDS}{font-size:16px}textarea{padding-block:10px}}`,
   "}",
 ].join("");
 
