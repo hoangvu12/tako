@@ -116,6 +116,19 @@ describe("link previews", () => {
     expect(await previews.get("not a url")).toBeNull();
   });
 
+  it("follows a short link to an article, and never opens a one-time page, forwarded to or named itself", async () => {
+    const forward = (location: string) => ({ status: 302, location, type: "" });
+    const { previews, asked } = harness({
+      "https://short.example/a": forward(ARTICLE), [ARTICLE]: { body: fixture("article.html") },
+      "https://journal.example/tide": forward("https://idp.journal.example/authorize?response_type=cookie"), "https://idp.journal.example/authorize?response_type=cookie": forward(ARTICLE),
+      "https://short.example/b": forward("https://short.example/c"), "https://short.example/c": forward("https://shop.example/unsubscribe?token=k3"),
+      "https://short.example/d": forward("https://shop.example/magic-link/k3"),
+    });
+    for (const url of ["https://short.example/a", "https://journal.example/tide"]) expect(await previews.get(url)).toMatchObject({ url: ARTICLE, title: "How tide pools survive the winter" });
+    for (const url of ["https://short.example/b", "https://short.example/d", "https://shop.example/unsubscribe?token=k3"]) expect(await previews.get(url)).toEqual({ url, title: null, description: null, siteName: null, image: null, video: false });
+    expect(asked.filter((href) => href.startsWith("https://shop.example/"))).toEqual([]);
+  });
+
   it("serves only images it registered, and only real raster bytes", async () => {
     const { previews, make } = harness({
       [ARTICLE]: { body: fixture("article.html") },

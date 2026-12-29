@@ -5,7 +5,7 @@ import { mkdirSync } from "node:fs";
 import { readdir, readFile, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
-import { LINK_PREVIEW_IMAGE_PATH, type LinkPreview } from "../../../packages/shared/link-preview.ts";
+import { isPersonalLink, LINK_PREVIEW_IMAGE_PATH, type LinkPreview } from "../../../packages/shared/link-preview.ts";
 import { writeFileAtomic } from "../atomic.ts";
 import { MAX_IMAGE_BYTES, sniffImage, type SniffedImage } from "./image.ts";
 import { cleanText, declaredCharset, EMPTY_META, isThin, LIMITS, mergeMeta, parseOembed, parsePageMeta, tidyTitle, type PageMeta } from "./meta.ts";
@@ -22,6 +22,7 @@ const MEMORY_ENTRIES = 500;
 const PAGE_BYTES = 1024 * 1024, JSON_BYTES = 512 * 1024;
 const DEADLINE_MS = 10_000;
 const URL_MAX = 2048;
+const ASKS_FOR_COOKIES_ONLY = /\/authorize$/;
 const IMAGE_ID = /^[a-f0-9]{32}$/;
 
 export interface LinkPreviews {
@@ -169,6 +170,7 @@ export function createLinkPreviews({ dir, net = {}, now = Date.now }: { dir: str
       ? guardedGet(url, {
         limit: PAGE_BYTES, partial: true,
         accept: (type) => isHtml(type) || isImage(type),
+        follows: (next) => ASKS_FOR_COOKIES_ONLY.test(next.pathname) || !isPersonalLink(next),
         headers: { accept: "text/html,application/xhtml+xml;q=0.9,image/*;q=0.5", "accept-language": "en;q=0.9,*;q=0.5", "user-agent": userAgent },
         signal,
       }, net)
@@ -272,7 +274,7 @@ export function createLinkPreviews({ dir, net = {}, now = Date.now }: { dir: str
   function read(raw: unknown): Promise<ReadPreview | null> {
     const url = normalizeLinkUrl(raw);
     if (!url) return Promise.resolve(null);
-    if (!fetchableUrl(url)) return Promise.resolve({ preview: emptyPreview(url), readAt: now() });
+    if (!fetchableUrl(url) || isPersonalLink(url)) return Promise.resolve({ preview: emptyPreview(url), readAt: now() });
     let pending = running.get(url.href);
     if (!pending) {
       pending = gated(() => load(url)).finally(() => running.delete(url.href));

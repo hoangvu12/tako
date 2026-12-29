@@ -24,6 +24,7 @@ export interface RequestOptions {
   /** Keep the first `limit` bytes of a longer body instead of refusing it. */
   partial: boolean;
   accept(type: string): boolean;
+  follows?(url: URL): boolean;
   headers: Record<string, string>;
   signal: AbortSignal;
 }
@@ -33,7 +34,7 @@ export type PinnedRequest = (url: URL, address: LookupAddress, options: RequestO
 
 export type Fetched =
   | { ok: true; url: URL; type: string; body: Buffer }
-  | { ok: false; reason: "address" | "blocked" | "status" | "type" | "size" | "hops" | "network" };
+  | { ok: false; reason: "address" | "personal" | "blocked" | "status" | "type" | "size" | "hops" | "network" };
 
 /** http on 80 or https on 443, with no credentials in the address. */
 export function fetchableUrl(url: URL): boolean {
@@ -130,6 +131,7 @@ export async function guardedGet(start: URL, options: RequestOptions, deps: Guar
       } catch {
         return { ok: false, reason: "status" };
       }
+      if (options.follows && !options.follows(url)) return { ok: false, reason: "personal" };
       continue;
     }
     if (answer.status === 413) return { ok: false, reason: "size" };
