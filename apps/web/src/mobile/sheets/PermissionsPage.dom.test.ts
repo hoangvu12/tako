@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { setLocale } from "@/lib/i18n";
+import { publishLiveFrame } from "@/lib/live-events";
 import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { BotEditorStore, initialState, reducer, type AppState, type InstanceInfo } from "@/state/store";
 import { PlatformContext, webPlatform } from "../platform";
@@ -99,4 +100,19 @@ it.each(["/api/devices", "/api/computer-use/studio"])("says that the computers c
   await press("Try again");
   expect(document.body.textContent).not.toContain("Couldn't load this.");
   expect(button("Studio PC")?.textContent).toContain("Ask every time");
+});
+
+it("says that a computer's choice could not be read anew, and shows the new one with Try again", async () => {
+  await show(initialState);
+  expect(button("Travel laptop")?.textContent).toContain("Always allow");
+  may.laptop = "never";
+  down = ["/api/computer-use/laptop"];
+  await act(async () => publishLiveFrame({ kind: "list.changed", list: "computer-permissions" }));
+  await vi.waitFor(async () => { await settle(); expect(document.body.textContent).toContain("Couldn't load this."); });
+  expect(document.body.textContent).not.toContain("Always allow");
+  expect(button("Studio PC")?.textContent).toContain("Ask every time");
+  down = [];
+  await press("Try again");
+  expect(document.body.textContent).not.toContain("Couldn't load this.");
+  expect(button("Travel laptop")?.textContent).toContain("Never allow");
 });

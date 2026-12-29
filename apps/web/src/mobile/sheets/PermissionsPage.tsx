@@ -31,7 +31,7 @@ type Picking = "mode" | { computer: string };
 function ComputerRow({ device, onPick }: { device: WireDevice; onPick: () => void }) {
   const { value: view, failed, askAgain } = useComputerChoice(device);
   const row = { title: device.name, hint: stateOfComputer(device, view) };
-  if (!view && failed) return <ItemRow title={device.name} hint={t("common.loadFailed")}><Button size="row" onClick={() => void askAgain()}>{t("common.tryAgain")}</Button></ItemRow>;
+  if (failed) return <ItemRow title={device.name} hint={t("common.loadFailed")}><Button size="row" onClick={() => void askAgain()}>{t("common.tryAgain")}</Button></ItemRow>;
   return view?.may ? <NavRow {...row} value={t(`permissionComputers.${view.may}`)} onClick={onPick} /> : <ItemRow {...row} />;
 }
 
