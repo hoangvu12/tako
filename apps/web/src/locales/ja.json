@@ -3673,7 +3673,7 @@
   "chatApps.discord.addServer": "サーバーに追加",
   "chatApps.groups": "グループ",
   "chatApps.channels": "チャンネル",
-  "chatApps.groupsHint": "そこにいる人は {name} と話せます。{name} が Claude で動いている場合は、ウェブを検索させることもできます。あなたのチャット、パスワード、アプリ、コンピューターには触れられません。{name} が自分でメモしたことは、そこでも覚えています。",
+  "chatApps.groupsHint": "そこにいる人は {name} と話せます。{name} が Claude か Codex で動いている場合は、ウェブを検索させることもできます。あなたのチャット、パスワード、アプリ、コンピューターには触れられません。{name} が自分でメモしたことは、そこでも覚えています。",
   "chatApps.telegram.noGroups": "Telegram のグループに {handle} を追加すると、そこで使えます。",
   "chatApps.discord.noGroups": "チャンネルで {handle} をメンションすると、そこで使えます。そのチャンネルがここで許可を待ちます。",
   "chatApps.letIn": "許可",

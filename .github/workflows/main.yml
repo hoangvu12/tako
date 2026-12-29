@@ -124,7 +124,7 @@ jobs:
 
   browser:
     name: browser (${{ matrix.name }})
-    needs: [app-changed, checks]
+    needs: app-changed
     if: ${{ !cancelled() && needs.app-changed.outputs.app }}
     strategy:
       fail-fast: false

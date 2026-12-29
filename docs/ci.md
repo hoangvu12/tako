@@ -102,7 +102,7 @@ the throwaway profiles.
 ## App-in-a-browser suites
 
 The suites that read `TAKO_UI_E2E`, such as `scripts/testing/right-side.e2e.test.ts`, open the real app in a browser.
-`main.yml` runs them after a push to `main` that changes the app, once the other tests have ended, red or green, one suite at a time on
+`main.yml` runs them after a push to `main` that changes the app, beside the other tests and also when one of those is red, one suite at a time on
 each machine.
 `scripts/testing/browser-suites.ts` finds them by following each test's imports to the file that reads the switch, and
 divides them over five machines by their time.

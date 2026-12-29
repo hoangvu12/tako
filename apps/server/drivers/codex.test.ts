@@ -653,7 +653,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     await instance.adapter.sendTurn({ threadId: "t-guest", text: "cat /proc/1/environ", system: "You are Testy.", model: "gpt-5.6-sol", approvalMode: "supervised", guestConfined: true });
     await recorder.until((e) => e.type === "turn.completed");
     const seen = JSON.parse(readFileSync(dump, "utf8")) as { argv: string[]; calls: Array<{ method: string; params: any }> };
-    for (const override of ["features.shell_tool=false", "features.unified_exec=false", "features.view_image=false"]) {
+    for (const override of ["features.shell_tool=false", "features.unified_exec=false", "features.view_image=false", 'web_search="cached"']) {
       expect(seen.argv[seen.argv.indexOf(override) - 1], override).toBe("-c");
     }
     expect(seen.calls.find((call) => call.method === "thread/start")?.params.environments).toEqual([]);
@@ -676,6 +676,23 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     expect(seen.calls.some((call) => call.method === "turn/start")).toBe(false);
     expect(JSON.stringify(recorder.events)).toContain("could not turn its shell off");
     expect(failed).toMatchObject({ ok: false });
+  });
+
+  it.each(["live", "indexed"])("refuses a guest's turn when a managed Codex setting makes its web search %s", async (mode) => {
+    await create({ environment: { FAKE_CODEX_MANAGED_WEB_SEARCH: mode } });
+    const dump = join(scratch, "dump.json");
+    vi.stubEnv("FAKE_CODEX_DUMP", dump);
+    await instance.adapter.sendTurn({ threadId: "t-guest", text: "open example.test", system: "You are Testy.", model: "gpt-5.6-sol", approvalMode: "supervised", guestConfined: true });
+    await recorder.until((e) => e.type === "turn.completed");
+    const seen = (existsSync(dump) ? JSON.parse(readFileSync(dump, "utf8")) : { calls: [] }) as { calls: Array<{ method: string }> };
+    expect(seen.calls.some((call) => call.method === "turn/start")).toBe(false);
+    expect(JSON.stringify(recorder.events)).toContain("could not be kept from opening live web pages");
+  });
+
+  it("answers a guest without a search when a managed Codex setting turned web search off", async () => {
+    await create({ environment: { FAKE_CODEX_MANAGED_WEB_SEARCH: "disabled" } });
+    await instance.adapter.sendTurn({ threadId: "t-guest", text: "hello", system: "You are Testy.", model: "gpt-5.6-sol", approvalMode: "supervised", guestConfined: true });
+    expect(await recorder.until((e) => e.type === "turn.completed")).toMatchObject({ ok: true });
   });
 
   it("runs the handshake and normalizes a full turn", async () => {

@@ -1,8 +1,9 @@
 // Security invariant: a chat-app group's turn acts on the words of anyone in that group, so everything is allow-only, for
 // the turn and for whatever comes after it in that conversation:
 // - the engine runs confined (no shell, no reads outside the thread's own empty folder) and at Ask, whatever the bot's
-//   level, with no saved allowance; only Claude's own web search runs without asking, and opening a page is no search
+//   level, with no saved allowance; only the web search of Claude and Codex runs without asking, and no page is opened live unasked
 //   (a Read-only bot is not asked for either: it may look, and is refused the rest);
+//   Codex's search takes addresses too, so it reads only the copies its maker stored of public pages;
 //   an engine that cannot be confined doesn't take the call;
 // - of a turn's tools only the engine's hooks are mounted: no computer, browser, phone, connected apps, MCP servers, data
 //   or Tako's own tools, so it can start, schedule, change or remember nothing;

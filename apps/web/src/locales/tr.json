@@ -3324,7 +3324,7 @@
   "chatApps.discord.addServer": "Bir sunucuya ekle",
   "chatApps.groups": "Gruplar",
   "chatApps.channels": "Kanallar",
-  "chatApps.groupsHint": "Oradaki kişiler {name} ile konuşabilir. {name} Claude ile çalışıyorsa ona web'de arama da yaptırabilirler. Sohbetlerinize, parolalarınıza, uygulamalarınıza veya bilgisayarınıza ulaşamazlar. {name} kendi not aldıklarını orada da bilir.",
+  "chatApps.groupsHint": "Oradaki kişiler {name} ile konuşabilir. {name} Claude veya Codex ile çalışıyorsa ona web'de arama da yaptırabilirler. Sohbetlerinize, parolalarınıza, uygulamalarınıza veya bilgisayarınıza ulaşamazlar. {name} kendi not aldıklarını orada da bilir.",
   "chatApps.telegram.noGroups": "{handle} botunu orada kullanmak için Telegram'da bir gruba ekleyin.",
   "chatApps.discord.noGroups": "{handle} botunu orada kullanmak için bir kanalda ondan bahsedin. Kanal burada onayınızı bekler.",
   "chatApps.letIn": "İçeri al",
