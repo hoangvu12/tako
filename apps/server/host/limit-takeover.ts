@@ -9,6 +9,7 @@ import { writeFileAtomic } from "../atomic.ts";
 import { recoveryCapabilityError } from "../automatic-recovery.ts";
 import type { InstanceConfigMap, ProviderAdapter, RuntimeEvent } from "../contracts.ts";
 import { readyToRun, type DefaultSelectionContext, type SelectableInstance } from "../default-model-selection.ts";
+import { standInForLimited } from "../drivers/claude-model-discovery.ts";
 import { engineFailureKind } from "../drivers/engine-errors.ts";
 import { PROVIDER_FAILURE_HOLD_MS } from "../drivers/provider-failover.ts";
 import { classifyError } from "../drivers/retry.ts";
@@ -187,7 +188,7 @@ export function createLimitTakeover(deps: LimitTakeoverDeps) {
       if (out.some((known) => known.instanceId === selection.instanceId && known.model === selection.model)) return;
       if (usable(engines, current, selection, scope)) out.push(withOfferedLevel(selection, engines.find((engine) => engine.instanceId === selection.instanceId)?.capabilities));
     };
-    if (scope === "model" || scope === "credits") add({ instanceId: current.instanceId, model: current.models.default });
+    if (scope === "model" || scope === "credits") add({ instanceId: current.instanceId, model: standInForLimited(current.models, from.model) });
     // like a sign-out, a provider's hiccup never reaches the installation backup while Automatic recovery is off
     const startup = scope === "signed-out" || scope === "provider";
     for (const selection of startup ? deps.signedOutChosen?.(botId, threadId) ?? deps.chosen(botId, threadId) : deps.chosen(botId, threadId)) add(selection);

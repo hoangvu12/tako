@@ -40,7 +40,7 @@ describe("readClaudeModelCatalog", () => {
     );
 
     expect(readClaudeModelCatalog({ HOME: home })).toEqual({
-      default: "claude-sonnet-5",
+      default: "claude-opus-5-6",
       options: [
         ...STATIC_CLAUDE_MODELS.options,
         { id: "my-local-opus", label: "Local Opus", custom: true },
@@ -170,7 +170,7 @@ describe("ClaudeDriver catalog", () => {
       const haiku = instance.models.options.filter((option) => option.id === "claude-haiku-5-5");
       expect(haiku).toEqual([{ id: "claude-haiku-5-5", label: "Claude Haiku 5.5", contextWindow: 1_000_000 }]);
       expect(instance.models.options.some((option) => option.id === "claude-haiku-4-5")).toBe(true);
-      expect(instance.models.default).toBe("claude-sonnet-5");
+      expect(instance.models.default).toBe("claude-opus-5-6");
       expect(readStartupModelCache(instanceId)?.options).toContainEqual(haiku[0]);
     } finally {
       await instance.dispose();

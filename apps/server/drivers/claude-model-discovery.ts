@@ -99,6 +99,16 @@ const snapshotBase = (id: string) => /^(.+)-\d{8}$/.exec(id)?.[1];
 const family = (id: string) => id.split("-").find((token) => FAMILIES.includes(token));
 const claudeLabel = (label: string) => /^claude\b/i.test(label) ? label : `Claude ${label}`;
 
+function strongestOf(named: RegExp, options: ModelCatalog["options"]): string | undefined {
+  return options.filter((option) => !option.custom && !option.orgBlocked && named.test(option.id)).map((option) => option.id)
+    .sort((a, b) => b.localeCompare(a, "en", { numeric: true }))[0];
+}
+
+export const strongestOpus = (options: ModelCatalog["options"]) => strongestOf(/^claude-opus-\d+(?:-\d{1,2})?$/, options);
+
+export const standInForLimited = ({ default: usual, options }: ModelCatalog, limited: string): string =>
+  (limited.startsWith("claude-opus-") ? strongestOf(/^claude-sonnet-\d+(?:-\d{1,2})?$/, options) : undefined) ?? usual;
+
 function insertBeforeFamily(options: ModelCatalog["options"], row: ModelCatalog["options"][number]): void {
   const firstOfFamily = family(row.id) ? options.findIndex((option) => family(option.id) === family(row.id)) : -1;
   options.splice(firstOfFamily === -1 ? options.length : firstOfFamily, 0, row);
@@ -124,7 +134,7 @@ function withListedClaudeModels(catalog: ModelCatalog, listed: readonly ClaudeLi
     const label = labelsByConcreteId.get(id) ?? labelsByConcreteId.get(named);
     insertBeforeFamily(options, { id, label: label ? claudeLabel(label) : id });
   }
-  return { ...catalog, options: options.map((option) => fastModeById.get(option.id) ?? (withFastMode && UNLISTED_WITH_FAST_MODE.has(option.id))
+  return { default: strongestOpus(options) ?? catalog.default, options: options.map((option) => fastModeById.get(option.id) ?? (withFastMode && UNLISTED_WITH_FAST_MODE.has(option.id))
     ? { ...option, fastMode: true as const, ...(withFastMode?.fastModeCost ? { fastModeCost: withFastMode.fastModeCost } : {}) } : option) };
 }
 

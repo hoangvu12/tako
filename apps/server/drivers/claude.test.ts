@@ -315,6 +315,30 @@ describe("ClaudeDriver.decodeConfig", () => {
     }
   });
 
+  it("starts new bots on the strongest Opus Claude Code lists, now and after a restart", async () => {
+    const home = mkdtempSync(join(tmpdir(), "tako-claude-strongest-"));
+    const listed = join(home, "models.json");
+    writeFileSync(listed, JSON.stringify([
+      { value: "default", resolvedModel: "claude-sonnet-11", displayName: "Default (recommended)" },
+      { value: "opus", resolvedModel: "claude-opus-10", displayName: "Opus 10" },
+      { value: "claude-opus-9-5", resolvedModel: "claude-opus-9-5", displayName: "Opus 9.5" },
+    ]));
+    const instance = await ClaudeDriver.create({
+      instanceId: "claude-strongest", displayName: "Fixture", enabled: true, config: { cli: FAKE_CLI, permissionMode: "acceptEdits" },
+      environment: { HOME: home, USERPROFILE: home, CLAUDE_CONFIG_DIR: join(home, ".claude"), FAKE_CLAUDE_MODELS_FILE: listed },
+    });
+    try {
+      await instance.startupModelRefresh;
+      expect(instance.models.default).toBe("claude-opus-5-6");
+      await instance.refreshModels?.();
+      expect(instance.models.default).toBe("claude-opus-10");
+      expect(readStartupModelCache("claude-strongest")?.default).toBe("claude-opus-10");
+    } finally {
+      await instance.dispose();
+      await removeTempDir(home);
+    }
+  });
+
   it("starts on the models Claude Code last listed without waiting for it to list them again", async () => {
     const home = mkdtempSync(join(tmpdir(), "tako-claude-model-probe-"));
     const listed = join(home, "models.json");
