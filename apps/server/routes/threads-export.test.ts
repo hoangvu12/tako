@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { contentDispositionFilename } from "../../web/src/lib/download-filename.ts";
 import { WIDGET_SAMPLES } from "../../../packages/shared/widget-samples.ts";
-import { createAgentCard, prepareWidgetPress } from "../chat-widgets.ts";
+import { createAgentCard, prepareWidgetPress } from "../agent-cards.ts";
 import { DATA_DIR } from "../config.ts";
 import type { ModelSelection } from "../contracts.ts";
 import { json, readBody } from "../harness/http.ts";

@@ -15,7 +15,7 @@ import {
 } from "./chat-apps.ts";
 import { folderPageCsp } from "../../packages/shared/app-frame/csp.ts";
 import { readPageBundle } from "./pages/bundle.ts";
-import { createAgentCard, type AgentCardStore } from "./chat-widgets.ts";
+import { createAgentCard, type AgentCardStore } from "./agent-cards.ts";
 import type { Message, StoreChange } from "./store.ts";
 
 const THREAD = "thread-scout";

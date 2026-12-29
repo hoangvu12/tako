@@ -8,7 +8,7 @@ import { BOT_HTML_NETWORK } from "../../packages/shared/app-frame/csp.ts";
 import { botHtmlDocument, mcpAppDocument } from "../../packages/shared/app-frame/document.ts";
 import { isRecord } from "../../packages/shared/json.ts";
 import { AppDocs, type AppDocData, type AppDocPut } from "./app-docs.ts";
-import type { AgentCardResult, AgentCardStore } from "./chat-widgets.ts";
+import type { AgentCardResult, AgentCardStore } from "./agent-cards.ts";
 import { compileJsxPage } from "./jsx-compile.ts";
 import { appDocRefs } from "./message-db.ts";
 import { clip } from "./host/text-clip.ts";

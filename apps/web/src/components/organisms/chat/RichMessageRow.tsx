@@ -12,13 +12,11 @@ import { pickInWords } from "@/components/organisms/designs/picks";
 import { MessageBoundary } from "./MessageBoundary";
 import { CardsMessage } from "@/components/organisms/found-cards/CardsMessage";
 import { UiCardMessage } from "@/components/organisms/widgets/UiCardMessage";
-import { WidgetMessage } from "@/components/organisms/widgets/WidgetMessage";
 
 export function richRowKind(message: Message): Message["kind"] {
   if (message.helperFollowup) return "options";
   if (message.kind === "goal.run" && message.goalRun) return "widget";
-  if (message.kind === "widget" && message.cards) return "widget";
-  if (message.kind === "widget" && !message.widget) return "text";
+  if (message.kind === "widget" && !message.cards) return "text";
   if (message.kind === "app" && !message.app) return "text";
   if (message.kind === "ui" && !message.ui) return "text";
   if (message.kind === "design" && !message.design) return "text";
@@ -36,9 +34,7 @@ export function RichMessageRow({ botId, botName, threadId, message, isArriving =
           ? <GoalRunRow botId={botId} threadId={threadId} message={message} />
           : message.kind === "app"
             ? <AppMessage botId={botId} botName={botName} threadId={threadId} message={message} />
-            : message.kind === "ui"
-              ? <UiCardMessage botId={botId} threadId={threadId} message={message} />
-              : <WidgetMessage botId={botId} threadId={threadId} message={message} />}
+            : <UiCardMessage botId={botId} threadId={threadId} message={message} />}
     </MessageBoundary>
   );
 }

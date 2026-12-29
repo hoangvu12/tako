@@ -1,5 +1,5 @@
 import { expect, it } from "vite-plus/test";
-import { createAgentCard, type AgentCardStore } from "../chat-widgets.ts";
+import { createAgentCard, type AgentCardStore } from "../agent-cards.ts";
 import type { Message } from "../store.ts";
 
 function chat() {

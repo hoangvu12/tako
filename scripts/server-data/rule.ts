@@ -117,7 +117,6 @@ export const REVIEWED: Readonly<Record<string, readonly string[]>> = {
     "apps/web/src/components/organisms/onboarding/AiStep.tsx",
     "apps/web/src/components/organisms/onboarding/WelcomeFlow.tsx",
     "apps/web/src/components/organisms/widgets/UiCardMessage.tsx",
-    "apps/web/src/components/organisms/widgets/widget-send.ts",
     "apps/web/src/lib/composer-chat-commands.ts",
     "apps/web/src/lib/composer-secret.ts",
     "apps/web/src/lib/config-saver.ts",

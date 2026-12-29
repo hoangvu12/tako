@@ -4,7 +4,7 @@ import { numbersOf, POINT_LIMITS, pointedLabel } from "../../packages/shared/app
 import { isDesignPick, type PointedRef } from "../../packages/shared/design/pick.ts";
 import { isScreenPick, SCREEN_PICK_LIMITS, withoutSecretsInAddresses, type ScreenPick } from "../../packages/shared/screen-pick.ts";
 import { appRow } from "./chat-apps.ts";
-import type { AgentCardStore } from "./chat-widgets.ts";
+import type { AgentCardStore } from "./agent-cards.ts";
 import { designPick, pickNumber, SAME_NUMBERS, type DesignPicks } from "./designs/picks.ts";
 import { clean, recordsBlock, recordsText } from "./records-block.ts";
 

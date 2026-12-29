@@ -6,8 +6,8 @@ import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { WIDGET_SAMPLES } from "../../../packages/shared/widget-samples.ts";
-import { createAgentCard } from "../chat-widgets.ts";
-import { reopenCancelledPress } from "../chat-widgets.ts";
+import { createAgentCard } from "../agent-cards.ts";
+import { reopenCancelledPress } from "../agent-cards.ts";
 import { prepareUiCardTap, showUiCard, writeUiCardInput } from "../ui-cards.ts";
 import { DATA_DIR } from "../config.ts";
 import type { ModelSelection } from "../contracts.ts";

@@ -11,7 +11,7 @@ import type { ResolvedSender } from "../../../packages/shared/wire.ts";
 import { admit } from "../admission.ts";
 import { dismissQuestionCard } from "../card-dismissal.ts";
 import { AppMessageRate, appContextBlock, prepareAppMessage } from "../chat-apps.ts";
-import { prepareWidgetPress, reopenCancelledPress } from "../chat-widgets.ts";
+import { prepareWidgetPress, reopenCancelledPress } from "../agent-cards.ts";
 import { prepareUiCardTap, writeUiCardInput } from "../ui-cards.ts";
 import type { ModelSelection, RequestOutcome, SteerOutcome } from "../contracts.ts";
 import { preparePointed } from "../pointed.ts";

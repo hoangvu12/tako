@@ -3,7 +3,7 @@ import { APP_LIMITS, APP_MIME, appBlockedText, mcpAppFallbackText, oneLine, type
 import { mcpAppNetwork } from "../../packages/shared/app-frame/csp.ts";
 import { allowsTool, canUseMcpServer } from "../../packages/shared/tool-scope.ts";
 import { rowRate, type ChatApps } from "./chat-apps.ts";
-import type { AgentCardResult } from "./chat-widgets.ts";
+import type { AgentCardResult } from "./agent-cards.ts";
 import type { McpServerSpec } from "./contracts.ts";
 import { McpAppCatalog, mcpServerConfigHash } from "./mcp-app-catalog.ts";
 import { AppConnections } from "./mcp-app-connections.ts";
