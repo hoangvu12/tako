@@ -1857,7 +1857,7 @@
   "composer.attach.chooseFiles": "Dateien auswählen",
   "composer.attach.damaged": "{name} wurde nicht angehängt: Die Datei ist beschädigt oder nicht das, was ihr Name sagt.",
   "composer.attach.storageFull": "{name} wurde nicht angehängt: Für Anhänge ist kein Platz mehr. Lösche alte in den Einstellungen.",
-  "composer.attach.uploadFailed": "{name} wurde nicht hochgeladen. Prüfe deine Verbindung und versuch es noch einmal, oder entferne die Datei.",
+  "composer.attach.uploadFailed": "{name} wurde nicht hochgeladen. Prüfe deine Verbindung und versuch es dann erneut, oder entferne die Datei.",
   "composer.attach.pickFailedTitle": "Nicht alles konnte hinzugefügt werden",
   "composer.attach.pickFailedBody": "Einige Fotos oder Videos konnten nicht aus deiner Mediathek geladen werden. Prüfe deine Verbindung und versuch es noch einmal.",
   "composer.attach.pickTooLargeTitle": "Zu groß zum Anhängen",
