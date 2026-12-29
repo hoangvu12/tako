@@ -325,7 +325,7 @@ export function parseShowHtmlInput(input: unknown): AppInputResult<ShowHtmlInput
   }
   const frameless = checkFrameless(input.frameless);
   if (!frameless.ok) return frameless;
-  if (frameless.value) out.frameless = true;
+  if (frameless.value !== undefined) out.frameless = frameless.value;
   if (input.height !== undefined && input.height !== null) {
     if (typeof input.height !== "number" || !Number.isFinite(input.height)) return { ok: false, error: "height: must be a number of pixels, 80 to 720." };
     out.height = Math.round(Math.min(APP_LIMITS.heightMax, Math.max(APP_LIMITS.heightMin, input.height)));

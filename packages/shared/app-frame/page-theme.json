@@ -260,6 +260,46 @@
     "--font-mono": "\"Geist Mono Variable\", \"SF Mono\", SFMono-Regular, ui-monospace, Menlo, Consolas, \"Liberation Mono\", monospace",
     "--font-sans": "\"Geist Variable\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", system-ui, sans-serif"
    }
+  },
+  "midnight (phone)": {
+   "scheme": "dark",
+   "tokens": {
+    "--color-accent": "#1084fe",
+    "--color-accent-border": "#459ffe",
+    "--color-accent-text": "#7fc0ff",
+    "--color-app": "#141414",
+    "--color-composer": "#2c2c2e",
+    "--color-danger": "#ff5667",
+    "--color-focus": "#767676",
+    "--color-ink": "#f5f5f5",
+    "--color-ink-secondary": "#f5f5f5a8",
+    "--color-ink-tertiary": "#f5f5f591",
+    "--color-inset": "#1c1c1e",
+    "--color-success": "#38d591",
+    "--color-warning": "#ff9800",
+    "--font-mono": "\"Geist Mono Variable\", \"SF Mono\", SFMono-Regular, ui-monospace, Menlo, Consolas, \"Liberation Mono\", monospace",
+    "--font-sans": "\"Geist Variable\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", system-ui, sans-serif"
+   }
+  },
+  "meadow (phone)": {
+   "scheme": "light",
+   "tokens": {
+    "--color-accent": "#1a7a48",
+    "--color-accent-border": "#1f8a52",
+    "--color-accent-text": "#176b3f",
+    "--color-app": "#f6f8f6",
+    "--color-composer": "#ffffff",
+    "--color-danger": "#c02b3a",
+    "--color-focus": "#7b807d",
+    "--color-ink": "#0f1a13",
+    "--color-ink-secondary": "#3e4a42",
+    "--color-ink-tertiary": "#4f5c54",
+    "--color-inset": "#e9eeea",
+    "--color-success": "#1a7a48",
+    "--color-warning": "#8a5a00",
+    "--font-mono": "\"Geist Mono Variable\", \"SF Mono\", SFMono-Regular, ui-monospace, Menlo, Consolas, \"Liberation Mono\", monospace",
+    "--font-sans": "\"Geist Variable\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", system-ui, sans-serif"
+   }
   }
  }
 }
