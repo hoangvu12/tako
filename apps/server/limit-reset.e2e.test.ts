@@ -104,9 +104,11 @@ it("a model out of extra-usage credits moves its turns to the backup for a while
     refuse({ status: "rejected", resetsAt, overageDisabledReason: "out_of_credits", isUsingOverage: false, errorCode: "credits_required" });
     const { bot } = await control("new-bot", "--name", "Hazel");
     const threadId = bot.activeTaskId;
+    const answerIn = async (id: string) => (await messagesOf(api, id)).findLast((message) => message.role === "bot" && message.kind === "text");
     await control("send", "--bot", bot.id, "--task", threadId, "--text", "Remind me to commit");
     expect((await control("wait", "--bot", bot.id, "--task", threadId, "--timeout", "30")).status).toBe("settled");
-    expect(claudePrompts()).toHaveLength(1);
+    expect(await answerIn(threadId)).toMatchObject({ text: "done from fake codex" });
+    expect(claudePrompts(), "the refused Opus, then the refused Sonnet that stands in for it").toHaveLength(2);
     expect((await api("GET", "/api/limit-resets")).engines).not.toContainEqual(expect.objectContaining({ engine: "claude", blocked: true }));
 
     lift();
@@ -114,7 +116,8 @@ it("a model out of extra-usage credits moves its turns to the backup for a while
     const { task: same } = await api("POST", `/api/bots/${bot.id}/tasks`, { title: "Another thing" });
     await control("send", "--bot", bot.id, "--task", same.threadId, "--text", "And check today's commits");
     expect((await control("wait", "--bot", bot.id, "--task", same.threadId, "--timeout", "30")).status).toBe("settled");
-    expect(claudePrompts()).toHaveLength(1);
+    expect(await answerIn(same.threadId)).toMatchObject({ text: "done from fake codex" });
+    expect(claudePrompts(), "neither refused model is asked again").toHaveLength(2);
 
     const { instances } = await api("GET", "/api/instances") as { instances: any[] };
     const model = instances.find((instance) => instance.instanceId === "claude").models.options.map((option: any) => option.id).find((id: string) => id !== bot.modelSelection.model);
@@ -122,8 +125,8 @@ it("a model out of extra-usage credits moves its turns to the backup for a while
     await api("PATCH", `/api/bots/${bot.id}/tasks/${other.threadId}`, { modelSelection: { instanceId: "claude", model } });
     await control("send", "--bot", bot.id, "--task", other.threadId, "--text", "And list today's commits");
     expect((await control("wait", "--bot", bot.id, "--task", other.threadId, "--timeout", "30")).status).toBe("settled");
-    expect(claudePrompts()).toHaveLength(2);
-    const reply = (await messagesOf(api, other.threadId)).findLast((message) => message.role === "bot" && message.kind === "text");
+    expect(claudePrompts()).toHaveLength(3);
+    const reply = await answerIn(other.threadId);
     expect(reply).toMatchObject({ text: "hello from fake claude" });
     evidence.push({ reply, model });
   });
