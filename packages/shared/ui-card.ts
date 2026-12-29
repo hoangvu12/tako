@@ -422,7 +422,7 @@ function inputProblem(raw: Record<string, unknown>, name: string): Problem {
 function componentProblem(raw: Record<string, unknown>, surfaceCatalog: string | undefined): Problem {
   const name = raw.component;
   if (name === "Surface") return '"Surface" is made by createSurface; start the tree at a component with id "root"';
-  if (typeof name !== "string") return "component must be a component name";
+  if (typeof name !== "string") return 'component must name what it is, like component:"Text"';
   if (!isUiComponentName(name)) return `unknown component "${name}". ${CAN_USE}`;
   if ((TAKO_COMPONENTS as readonly string[]).includes(name) && (raw["@catalogId"] ?? surfaceCatalog) !== UI_TAKO_CATALOG) {
     return `"${name}" is in Tako's catalog; set catalogId on createSurface, or @catalogId on this component, to ${UI_TAKO_CATALOG}`;
@@ -773,7 +773,7 @@ export function uiCardAction(card: UiCardPayload, tap: { cardId: string; compone
 
 const DATE_TIME_FORMS = { date: /^\d{4}-\d{2}-\d{2}$/, time: /^\d{2}:\d{2}$/, both: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/ };
 
-function inputValueProblem(component: UiComponent, value: unknown): Problem {
+export function uiInputValueProblem(component: UiComponent, value: unknown): Problem {
   const inRange = (low: JsonValue | undefined, high: JsonValue | undefined) =>
     typeof value === "number" && Number.isFinite(value) && !(typeof low === "number" && value < low) && !(typeof high === "number" && value > high)
       ? undefined : "must be a number in the input's range";
@@ -784,7 +784,7 @@ function inputValueProblem(component: UiComponent, value: unknown): Problem {
       return typeof value === "boolean" ? undefined : "must be true or false";
     case "ChoicePicker": {
       const offered = Array.isArray(component.options) ? component.options.map((option) => (isRecord(option) ? option.value : undefined)) : [];
-      if (!Array.isArray(value) || !value.every((one) => typeof one === "string" && offered.includes(one))) return "must be a list of the picker's option values";
+      if (!Array.isArray(value) || !value.every((one) => typeof one === "string" && offered.includes(one))) return `must be a list of the picker's option values: ${offered.filter((one) => typeof one === "string").join(", ")}`;
       return component.variant === "multipleSelection" || value.length <= 1 ? undefined : "must hold one value at most";
     }
     case "Slider":
@@ -794,7 +794,7 @@ function inputValueProblem(component: UiComponent, value: unknown): Problem {
     case "DateTimeInput": {
       const forms = [component.enableDate === true && DATE_TIME_FORMS.date, component.enableTime === true && DATE_TIME_FORMS.time,
         component.enableDate === true && component.enableTime === true && DATE_TIME_FORMS.both].filter((form) => form !== false);
-      return typeof value === "string" && (value === "" || forms.some((form) => form.test(value))) ? undefined : "must be an ISO 8601 date or time the input can pick";
+      return typeof value === "string" && (value === "" || forms.some((form) => form.test(value))) ? undefined : "must be a date or time the input can pick, like 2027-01-09, 19:30 or 2027-01-09T19:30";
     }
     default:
       return "is not an input";
@@ -809,7 +809,7 @@ export function uiInputWrite(card: CardData, input: { componentId: string; scope
   const place = [...uiDrawn(card)].find(({ component, scope }) => component.id === input.componentId && UI_INPUTS.has(component.component) && scope.path === (input.scope ?? ""));
   const binding = place && isRecord(place.component.value) ? place.component.value["@path"] : undefined;
   if (!place || typeof binding !== "string") return fail("That input is not on this card.");
-  const problem = inputValueProblem(place.component, input.value);
+  const problem = uiInputValueProblem(place.component, input.value);
   if (problem) return fail(`The value for ${place.component.component} "${place.id}" ${problem}.`);
   return { ok: true, value: writeAt(card.dataModel, keysOf(binding, place.scope), input.value as JsonValue) ?? {} };
 }

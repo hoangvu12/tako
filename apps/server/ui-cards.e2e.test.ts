@@ -199,7 +199,7 @@ it("shows a UI card in a bot's own conversation, and a tap reaches the bot as th
     for (const [id, value] of Object.entries(ENTERED)) expect(await enter(id, value)).toEqual({ ok: true });
     expect(await enter("note", "Late", 409, 2)).toMatchObject({ error: "This card changed. Check it and enter that again.", message: { id: form.messageId, ui: { version: 1 } } });
     expect(await enter("party", 11, 400)).toEqual({ error: 'The value for NumberStepper "party" must be a number in the input\'s range.' });
-    expect(await enter("seating", ["bar"], 400)).toEqual({ error: 'The value for ChoicePicker "seating" must be a list of the picker\'s option values.' });
+    expect(await enter("seating", ["bar"], 400)).toEqual({ error: 'The value for ChoicePicker "seating" must be a list of the picker\'s option values: in, out.' });
     expect(await enter("book", "x", 400)).toEqual({ error: "That input is not on this card." });
 
     expect((await transcript()).find((message) => message.id === form.messageId)).toMatchObject({ ui: { version: 1, dataModel: { form: ENTERED } } });
