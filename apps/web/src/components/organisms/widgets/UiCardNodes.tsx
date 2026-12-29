@@ -18,6 +18,8 @@ const TEXT: Record<string, string> = {
   caption: `${CAPTION_SIZE.sm![0]} text-ink-tertiary`,
 };
 
+const SUBTITLE = "text-body text-ink-secondary";
+
 const HEADING_SIZE: Record<number, string> = { 1: "xl", 2: "lg", 3: "md", 4: "sm", 5: "sm" };
 const headingSize = (level: number) => TITLE_SIZE[HEADING_SIZE[level]!]![0];
 
@@ -49,7 +51,24 @@ const holdsInputs = (component: UiComponent, at: Tap): boolean => uiChildIds(com
 
 export const tapKey = (id: string, scope: UiScope) => `${id}@${scope.path}`;
 
-export function UiNode({ id, scope, at, opens }: Place & { opens?: () => void }): ReactNode {
+const headingLevel = (component: UiComponent | undefined, scope: UiScope, at: Tap) =>
+  component?.component === "Text" ? uiHeading(uiString(component.text, scope, at.card.dataModel)).level : undefined;
+
+function withSubtitles(places: ReturnType<typeof uiChildren>, at: Tap): ReactNode[] {
+  const drawn: ReactNode[] = [];
+  for (let index = 0; index < places.length; index += 1) {
+    const { id, scope } = places[index]!, next = places[index + 1];
+    const node = <UiNode key={`${id}-${scope.path}-${index}`} id={id} scope={scope} at={at} />;
+    const below = next && at.components.get(next.id);
+    if (next && below?.component === "Text" && headingLevel(at.components.get(id), scope, at) && !headingLevel(below, next.scope, at)) {
+      drawn.push(<div key={`${id}-${scope.path}-${index}`} className="min-w-0">{node}<UiNode id={next.id} scope={next.scope} at={at} isSubtitle /></div>);
+      index += 1;
+    } else drawn.push(node);
+  }
+  return drawn;
+}
+
+export function UiNode({ id, scope, at, opens, isSubtitle }: Place & { opens?: () => void; isSubtitle?: boolean }): ReactNode {
   const component = at.components.get(id);
   if (!component) return null;
   const kids = () => uiChildren(component, scope, at.card.dataModel).map((child, index) => <UiNode key={`${child.id}-${child.scope.path}-${index}`} id={child.id} scope={child.scope} at={at} />);
@@ -65,7 +84,7 @@ export function UiNode({ id, scope, at, opens }: Place & { opens?: () => void })
           role={heading.level ? "heading" : undefined}
           aria-level={heading.level}
           style={style}
-          className={cn("min-w-0 whitespace-pre-wrap break-words", heading.level ? `${headingSize(heading.level)} font-semibold text-ink` : TEXT[String(component.variant ?? "body")] ?? TEXT.body)}
+          className={cn("min-w-0 whitespace-pre-wrap break-words", heading.level ? `${headingSize(heading.level)} font-semibold text-ink` : isSubtitle && component.variant === "caption" ? SUBTITLE : TEXT[String(component.variant ?? "body")] ?? TEXT.body)}
         >
           {heading.text}
         </div>
@@ -73,14 +92,14 @@ export function UiNode({ id, scope, at, opens }: Place & { opens?: () => void })
     }
     case "Row":
       return (
-        <div data-ui-component={id} style={style} className={cn("flex min-w-0 flex-wrap", holdsInputs(component, at) ? "gap-3" : "gap-2", justify(component.justify), ALIGN[String(component.align ?? "stretch")])}>
+        <div data-ui-component={id} style={style} className={cn("flex min-w-0 flex-wrap empty:hidden", holdsInputs(component, at) ? "gap-3" : "gap-2", justify(component.justify), ALIGN[String(component.align ?? "stretch")])}>
           {kids()}
         </div>
       );
     case "Column":
       return (
         <div data-ui-component={id} style={style} className={cn("flex min-w-0 flex-col", holdsInputs(component, at) ? "gap-3" : "gap-2", component.align === undefined && "[&>[data-ui-button]]:self-start", justify(component.justify), ALIGN[String(component.align ?? "stretch")])}>
-          {kids()}
+          {withSubtitles(uiChildren(component, scope, at.card.dataModel), at)}
         </div>
       );
     case "Card":
@@ -93,7 +112,7 @@ export function UiNode({ id, scope, at, opens }: Place & { opens?: () => void })
       const label = uiButtonLabel(at.card, component, scope);
       const busy = at.pending === tapKey(id, scope);
       return (
-        <span data-ui-button="" style={style} className="flex max-w-full shrink-0 @max-[400px]/uicard:min-w-0 @max-[400px]/uicard:flex-auto">
+        <span data-ui-button="" style={style} className="flex max-w-full shrink-0">
           <Button
             data-ui-component={id}
             look={BUTTON_LOOKS[String(component.variant ?? "default")]}
