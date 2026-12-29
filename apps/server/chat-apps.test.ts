@@ -88,6 +88,17 @@ describe("a page kept by a check", () => {
     expect(htmlOf("m1")).toBe(PAGE);
   });
 
+  it("keeps how it was asked to be shown, through a repair, until the call that shows it says otherwise", async () => {
+    const { check, show, rows } = kept();
+    const { pageId } = await check({ html: PAGE, title: "Sales", frameless: true, height: 300, fallback_text: "Up 12%." });
+    show({ page_id: (await check({ page_id: pageId, edits: [{ old: "12%", new: "14%" }] })).pageId });
+    show({ page_id: pageId, title: "Orders", frameless: false, fallback_text: "Orders are up." });
+    expect(rows(THREAD)).toMatchObject([{ text: "Up 12%.", app: { border: false } }, { text: "Orders are up.", app: { title: "Orders", border: true, height: 300 } }]);
+    const plain = await check({ html: PAGE, title: "Sales" });
+    show({ page_id: plain.pageId, title: "Orders" });
+    expect(rows(THREAD)[2]!.text).toBe("[App] Orders\nSales Up 12%");
+  });
+
   it("is repaired with edits, which leave the checked one as it was", async () => {
     const { check, show, htmlOf } = kept();
     const { pageId } = await check({ html: PAGE, title: "Sales" });

@@ -89,5 +89,7 @@ export function pageVariables(tokenValue: (token: string) => string | undefined)
 const SKINS: Readonly<Record<string, { scheme: string; tokens: Readonly<Record<string, string>> }>> = pageTheme.skins;
 const skinOf = (id: string) => SKINS[id] ?? SKINS.grok!;
 
+export const phoneSkin = (id: string): string => (SKINS[`${id} (phone)`] ? `${id} (phone)` : id);
+
 export const skinTokens = (id: string): Readonly<Record<string, string>> => skinOf(id).tokens;
 export const skinScheme = (id: string): "light" | "dark" => skinOf(id).scheme === "light" ? "light" : "dark";

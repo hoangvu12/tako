@@ -11,6 +11,8 @@ export interface KeptPage {
   format?: "jsx";
   text: string;
   height?: number;
+  frameless?: boolean;
+  fallbackText?: string;
 }
 
 export class KeptPages {

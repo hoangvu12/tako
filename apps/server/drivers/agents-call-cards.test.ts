@@ -154,7 +154,7 @@ describe("the chat-app tools", () => {
     for (const words of ["has not seen", "content 700 px high", "<table> is 90 px too wide", "Script error: x is not defined (line 4)", 'page_id "page_1"']) expect(checked.text).toContain(words);
     const without = harness({ ok: true, status: 200, body: { pageId: "page_2", look: { ok: false, why: "this computer has no browser that Tako can use" } } });
     const unchecked = await callTool("show_html", { check: true, app_id: "m9", edits: [{ old: "a", new: "b" }] }, without.context);
-    expect(unchecked).toEqual({ text: 'Not checked: this computer has no browser that Tako can use. The person has not seen the page. To show it, call show_html with page_id "page_2" and app_id "m9"; to repair it first, add edits.' });
+    expect(unchecked).toEqual({ text: 'Not checked: this computer has no browser that Tako can use. The person has not seen the page. To show it, call show_html with page_id "page_2" and app_id "m9"; to repair it, send page_id, edits and check again.' });
   });
 
   it("says when something in the page was masked as a secret", async () => {

@@ -14,7 +14,7 @@ function sizeLine(place: string, { width, scheme, height, followsWindow, stillLo
 }
 
 export function checkText(pageId: string, look: Look, appId?: string): string {
-  const next = `To show it, call show_html with page_id "${pageId}"${appId ? ` and app_id "${appId}"` : ""}; to repair it first, add edits.`;
+  const next = `To show it, call show_html with page_id "${pageId}"${appId ? ` and app_id "${appId}"` : ""}; to repair it, send page_id, edits and check again.`;
   if (!look.ok) return `Not checked: ${look.why}. The person has not seen the page. ${next}`;
   const problems = [...new Set(look.seen.flatMap((seen) => seen.problems.map(({ kind, text }) => `${PROBLEM[kind]}: ${text}`)))];
   return [

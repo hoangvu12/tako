@@ -118,11 +118,11 @@ function editedPage(docs: AppDocs, doc: string, edits: NonNullable<ShowHtmlInput
 
 function pageOfCall(args: PageCall, value: ShowHtmlInput | UpdateHtmlInput, row?: PageRow): { ok: true; page: StoredPage } | Refused | Promise<{ ok: true; page: StoredPage } | Refused> {
   const { docs, folders } = args;
-  const store = (made: MadePage) => ({ ok: true as const, page: storePage(docs, made) });
   const kept = value.pageId === undefined ? undefined : args.kept?.read(args.threadId, value.pageId);
+  const store = (made: MadePage) => ({ ok: true as const, page: { ...storePage(docs, made), ...(kept?.frameless !== undefined ? { frameless: kept.frameless } : {}), ...(kept?.fallbackText ? { fallbackText: kept.fallbackText } : {}) } });
   if (value.pageId !== undefined && !kept) return { ok: false, status: 404, error: NOT_KEPT };
   const title = value.title ?? kept?.title ?? row?.app.title ?? "Page";
-  if (kept && !value.edits) return { ok: true, page: value.title === undefined ? kept : { ...kept, title: scrubbed("", value.title).title } };
+  if (kept && !value.edits) return { ok: true, page: value.title === undefined ? kept : renamed(docs, kept, value.title) };
   if (value.path !== undefined) {
     if (!folders) return { ok: false, status: 400, error: "path: a page from a folder can't be shown here; send html instead." };
     return folderPage(value.path, title, folders).then((made) => (made.ok ? store(made) : made));
@@ -130,6 +130,11 @@ function pageOfCall(args: PageCall, value: ShowHtmlInput | UpdateHtmlInput, row?
   const source = value.edits ? editedPage(docs, kept?.doc ?? row?.app.doc ?? "", value.edits) : { ok: true as const, value };
   const made = source.ok ? pageText(source.value, title) : source;
   return made.ok ? store(made) : { ok: false, status: 400, error: made.error };
+}
+
+function renamed(docs: AppDocs, page: StoredPage, title: string): StoredPage {
+  const clean = scrubbed("", title);
+  return { ...page, title: clean.title, masked: page.masked || clean.masked, text: htmlFallbackText(clean.title, page.format === "jsx" ? "" : docs.read(page.doc)?.html ?? "") };
 }
 
 /** The route has already checked that the conversation is the calling bot's own. */
@@ -157,9 +162,10 @@ function placePage(
   existing?: PageRow,
 ): AgentCardResult {
   const { store, threadId } = args;
+  const frameless = value.frameless ?? page.frameless, fallbackText = value.fallbackText ?? page.fallbackText;
   const masked = page.masked ? { masked: true as const } : {};
   if (existing) {
-    const patched = replacePage(store, threadId, existing, page, value);
+    const patched = replacePage(store, threadId, existing, page, { ...(frameless !== undefined ? { frameless } : {}), ...(fallbackText ? { fallbackText } : {}) });
     if (!patched) return { ok: false, status: 404, error: NO_SUCH_PAGE };
     args.authored?.(patched.id);
     return { ok: true, messageId: patched.id, ...masked };
@@ -170,11 +176,11 @@ function placePage(
     doc: page.doc, rev: 0, bytes: page.bytes,
     ...(page.format ? { format: page.format } : {}),
     ...(height !== undefined ? { height } : {}),
-    border: value.frameless !== true,
+    border: frameless !== true,
     network: { connect: [...BOT_HTML_NETWORK.connect], resources: [...BOT_HTML_NETWORK.resources] },
     ...(page.doc ? {} : { blocked: "too-large" as const }),
   };
-  const message = store.appendMessage(threadId, { role: "bot", kind: "app", text: fallbackOf(page, value.fallbackText), app: payload });
+  const message = store.appendMessage(threadId, { role: "bot", kind: "app", text: fallbackOf(page, fallbackText), app: payload });
   args.authored?.(message.id);
   return { ok: true, messageId: message.id, ...masked };
 }
@@ -233,8 +239,10 @@ async function checkAppPage(args: PageCall & { kept: KeptPages; look: PageLooker
   if (!document) return { ok: false, status: 400, error: appBlockedText("too-large") };
   const html = docs.read(page.doc)!.html;
   const look = await args.look({ document, linesBefore: page.format === "jsx" ? Infinity : lines(document.srcdoc) - lines(html), ...(args.skin ? { skin: args.skin } : {}) });
-  const height = look.ok ? Math.min(SHOWN_HEIGHT, look.seen[0]!.height) : undefined;
-  const pageId = kept.keep({ ...page, threadId, ...(height ? { height: Math.max(APP_LIMITS.heightMin, height) } : {}) });
+  const { frameless = page.frameless, fallbackText = page.fallbackText } = parsed.value;
+  const measured = look.ok ? Math.min(SHOWN_HEIGHT, look.seen[0]!.height) : 0;
+  const height = measured ? Math.max(APP_LIMITS.heightMin, measured) : "height" in parsed.value ? parsed.value.height : undefined;
+  const pageId = kept.keep({ ...page, threadId, height, frameless, fallbackText });
   return { ok: true, pageId, look, ...(page.masked ? { masked: true as const } : {}) };
 }
 

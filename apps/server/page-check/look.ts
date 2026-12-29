@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import { APP_PROTOCOL_VERSION, type AppDocument } from "../../../packages/shared/app.ts";
 import { withFirstScript } from "../../../packages/shared/app-frame/document.ts";
 import { APP_FRAME_LIMITS } from "../../../packages/shared/app-frame/bridge.ts";
-import { pageVariables, skinScheme, skinTokens } from "../../../packages/shared/app-frame/theme.ts";
+import { pageVariables, phoneSkin, skinScheme, skinTokens } from "../../../packages/shared/app-frame/theme.ts";
 import { sandboxDisabled } from "../browser/chrome/host-setup.ts";
 import { needsNoSandbox } from "../browser/chrome/identity.ts";
 import { launchChrome } from "../browser/chrome/launch.ts";
@@ -97,7 +97,8 @@ function holder(frames: Array<{ width: number; scheme: string; background: strin
 }
 
 function skinsFor(choice: string | undefined): readonly [string, string] {
-  return !choice || choice === "system" ? ["grok-dark", "grok"] : [choice, choice];
+  const [chat, phone] = !choice || choice === "system" ? ["grok-dark", "grok"] : [choice, choice];
+  return [chat!, phoneSkin(phone!)];
 }
 
 function problemsOf({ facts, state }: RawSeen, linesBefore: number): PageProblem[] {
@@ -160,9 +161,10 @@ export function createPageLooker(deps: { browser(): string | null; folder: strin
   return async (page) => {
     const closers: Array<() => Promise<unknown>> = [];
     const close = () => Promise.allSettled(closers.splice(0).reverse().map((one) => one()));
-    let isOver = false;
+    let isOver = false, isStarted = false;
     const onStarted = (closer: () => Promise<unknown>) => { if (isOver) void closer().catch(() => undefined); else closers.push(closer); };
     const work = last.then(async (): Promise<Look> => {
+      isStarted = true;
       const executable = isOver ? null : deps.browser();
       if (!executable) return { ok: false, why: "this computer has no browser that Tako can use" };
       await mkdir(deps.folder, { recursive: true, mode: 0o700 });
@@ -177,7 +179,7 @@ export function createPageLooker(deps: { browser(): string | null; folder: strin
     last = work;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<Look>((resolve) => {
-      timer = setTimeout(() => resolve({ ok: false, why: `it took longer than ${WHOLE_CHECK_MS / 1_000} seconds; a script in it may never end` }), WHOLE_CHECK_MS);
+      timer = setTimeout(() => resolve({ ok: false, why: isStarted ? `it took longer than ${WHOLE_CHECK_MS / 1_000} seconds; a script in it may never end` : "other pages were being checked" }), WHOLE_CHECK_MS);
     });
     const look = await Promise.race([work, late]);
     clearTimeout(timer);

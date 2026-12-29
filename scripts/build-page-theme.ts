@@ -8,7 +8,7 @@ const read = (path: string) => readFileSync(fileURLToPath(new URL(`../${path}`, 
 export const PAGE_THEME_FILE = "packages/shared/app-frame/page-theme.json";
 
 function skins() {
-  const parsed = [...(parseSkins(read("apps/web/src/styles/tokens.css")) as Map<string, Record<string, string>>)].filter(([id]) => !id.endsWith("(phone)"));
+  const parsed = [...(parseSkins(read("apps/web/src/styles/tokens.css")) as Map<string, Record<string, string>>)];
   return Object.fromEntries(parsed.map(([id, tokens]) => {
     const value = (token: string): string => resolve(tokens[token] ?? "", tokens).replace(/\s+/g, " ").trim();
     return [id, { scheme: value("--code-color-scheme"), tokens: Object.fromEntries(PAGE_TOKENS.map((token) => [token, value(token)])) }];
