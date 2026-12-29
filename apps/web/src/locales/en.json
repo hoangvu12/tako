@@ -625,6 +625,8 @@
   "toolStep.tellMeAbout": "Saving what to tell you about",
   "toolStep.keepTrack": "Keeping track of something for you",
   "toolStep.attachFile": "Attach a file",
+  "toolStep.showPage": "Show a page",
+  "toolStep.checkPage": "Check a page before showing it",
   "toolStep.pickComputer": "Pick a computer",
   "toolStep.usingWhose": "Using {person}'s {app}",
   "toolStep.connectApps": "Connect an app",

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { APP_LIMITS, appBlockedText, htmlFallbackText, htmlVisibleText, mcpAppFallbackText, parseShowHtmlInput, parseUpdateHtmlInput, utf8Bytes, wrapHtmlFragment } from "./app.ts";
+import { APP_LIMITS, appBlockedText, editedSource, htmlFallbackText, htmlVisibleText, mcpAppFallbackText, parseShowHtmlInput, parseUpdateHtmlInput, utf8Bytes, wrapHtmlFragment } from "./app.ts";
 
 describe("parseShowHtmlInput", () => {
   it("keeps a whole document as written, trimmed", () => {
@@ -86,5 +86,14 @@ describe("fallback text", () => {
 describe("utf8Bytes", () => {
   it("counts like the encoder does", () => {
     for (const text of ["", "abc", "é", "€", "😀", "a😀é€", "\ud800 lone"]) expect(utf8Bytes(text), text).toBe(new TextEncoder().encode(text).length);
+  });
+});
+
+describe("editedSource", () => {
+  it("replaces each exact piece in order and refuses one that is missing, repeated or leaves no page", () => {
+    expect(editedSource("<p>one two</p>", [{ old: "one", new: "three" }, { old: "three two", new: "$& done" }])).toEqual({ ok: true, value: wrapHtmlFragment("<p>$& done</p>") });
+    expect(editedSource("<p>aa</p>", [{ old: "b", new: "" }])).toMatchObject({ ok: false, error: expect.stringMatching(/^edits\[0\]/) });
+    expect(editedSource("<p>aa</p>", [{ old: "a", new: "" }])).toMatchObject({ ok: false });
+    expect(editedSource("export default () => null;", [{ old: "export default", new: "const Page =" }], "jsx")).toMatchObject({ ok: false, error: expect.stringMatching(/^jsx:/) });
   });
 });

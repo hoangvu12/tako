@@ -368,6 +368,8 @@
   "toolStep.tellMeAbout": "記下要告訴你的事",
   "toolStep.keepTrack": "替你追蹤一件事",
   "toolStep.attachFile": "附加檔案",
+  "toolStep.showPage": "顯示頁面",
+  "toolStep.checkPage": "顯示前檢查頁面",
   "toolStep.pickComputer": "選擇電腦",
   "toolStep.usingWhose": "使用 {person} 的 {app}",
   "toolStep.connectApps": "連結應用程式",

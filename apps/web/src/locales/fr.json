@@ -242,6 +242,8 @@
   "toolStep.tellMeAbout": "Noter ce qu'il faut vous dire",
   "toolStep.keepTrack": "Suivre quelque chose pour vous",
   "toolStep.attachFile": "Joindre un fichier",
+  "toolStep.showPage": "Afficher une page",
+  "toolStep.checkPage": "Vérifier une page avant de l’afficher",
   "toolStep.pickComputer": "Choisir un ordinateur",
   "toolStep.usingWhose": "Avec {app} de {person}",
   "toolStep.connectApps": "Connecter une application",

@@ -398,6 +398,8 @@
   "toolStep.tellMeAbout": "记下要告诉你的事",
   "toolStep.keepTrack": "替你跟进一件事",
   "toolStep.attachFile": "添加附件",
+  "toolStep.showPage": "显示页面",
+  "toolStep.checkPage": "显示前检查页面",
   "toolStep.pickComputer": "选择电脑",
   "toolStep.usingWhose": "正在使用 {person} 的 {app}",
   "toolStep.connectApps": "连接应用",

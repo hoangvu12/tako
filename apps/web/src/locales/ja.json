@@ -361,6 +361,8 @@
   "toolStep.tellMeAbout": "あなたに伝えることを保存",
   "toolStep.keepTrack": "あなたのために用件を記録",
   "toolStep.attachFile": "ファイルを添付",
+  "toolStep.showPage": "ページを表示",
+  "toolStep.checkPage": "表示する前にページを確認",
   "toolStep.pickComputer": "コンピューターを選択",
   "toolStep.usingWhose": "{person} さんの {app} を使用",
   "toolStep.connectApps": "アプリを接続",

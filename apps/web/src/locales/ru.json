@@ -361,6 +361,8 @@
   "toolStep.tellMeAbout": "Сохранить, что вам рассказать",
   "toolStep.keepTrack": "Следить за чем-то для вас",
   "toolStep.attachFile": "Прикрепить файл",
+  "toolStep.showPage": "Показать страницу",
+  "toolStep.checkPage": "Проверить страницу перед показом",
   "toolStep.pickComputer": "Выбрать компьютер",
   "toolStep.usingWhose": "{app}, аккаунт: {person}",
   "toolStep.connectApps": "Подключить приложение",

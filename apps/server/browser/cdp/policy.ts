@@ -39,6 +39,8 @@ const ALLOWED: Record<SessionKind, ReadonlySet<string>> = {
     "Page.getFrameTree",
     "Page.createIsolatedWorld",
     "Page.printToPDF",
+    "Page.captureScreenshot",
+    "Emulation.setDeviceMetricsOverride",
     "IO.read",
     "Runtime.evaluate",
     "Input.insertText",

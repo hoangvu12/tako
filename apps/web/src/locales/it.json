@@ -358,6 +358,8 @@
   "toolStep.tellMeAbout": "Salva ciò che deve dirti",
   "toolStep.keepTrack": "Tieni d'occhio qualcosa per te",
   "toolStep.attachFile": "Allega un file",
+  "toolStep.showPage": "Mostra una pagina",
+  "toolStep.checkPage": "Controlla una pagina prima di mostrarla",
   "toolStep.pickComputer": "Scegli un computer",
   "toolStep.usingWhose": "Con {app} di {person}",
   "toolStep.connectApps": "Collega un'app",

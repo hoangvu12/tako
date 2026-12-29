@@ -334,7 +334,7 @@ import { recentTabs } from "./browser-recent-tabs.ts";
 import { browserEvidence, stepContext } from "./browser-steps.ts"; import { WakeGate } from "./wake-gate.ts"; import { startRunHealth } from "./run-health.ts";
 import { parseLoginFields, parseTotpField, createLoginRoutes } from "./routes/logins.ts";
 import { loginSite } from "../../packages/shared/logins.ts";
-import { BUILT_IN_BROWSER_SYSTEM_PROMPT, CONTROL_BROWSER_SYSTEM_PROMPT, browserEngineStatus, browserMissingPrompt, browserMissingWhy, type BrowserMissing, whichBrowserLine } from "./browser-engine.ts";
+import { BUILT_IN_BROWSER_SYSTEM_PROMPT, CONTROL_BROWSER_SYSTEM_PROMPT, browserEngineStatus, browserMissingPrompt, browserMissingWhy, browserForOwnPages, type BrowserMissing, whichBrowserLine } from "./browser-engine.ts";
 import { chromeLauncher } from "./browser/chrome/launcher.ts"; import { chromeHost } from "./browser/chrome/resolve.ts";
 import { botThreadLimitText, maxConcurrentBotThreads } from "./bot-thread-limits.ts"; import { createBrowserSeats } from "./host/browser-seats.ts"; import { createBrowserCall } from "./host/browser-call.ts"; import { BOX_BROWSER_UNREACHABLE, createBrowserHost } from "./host/browser.ts";import { createScreenFrameSource, rememberTurnFrame, type ScreenCapture } from "./screen-frame-source.ts";
 import { screenFrameHash, settledFrameIsNews } from "./screen-frame-gate.ts"; import { screenSurfaceForTool, screenTouchingTool } from "../../packages/shared/tool-surface.ts";
@@ -343,7 +343,7 @@ import { createRefusedHandoffs } from "./host/refused-handoffs.ts"; import { aut
 import { toolkitName } from "./activity.ts"; import { aiProductName, engineLabel, LimitResetClock, nearLimitNote } from "./limit-resets.ts"; import { clearPlanUsageCache, loadPlanUsage, planAccountsFromInstances } from "./plan-usage.ts"; import { LimitFailovers, limitBackupAllowed } from "./limit-failover.ts"; import { createLimitResetRoutes } from "./routes/limit-resets.ts"; import { createMobileLink, notifyPhones, phoneFrame, readOnPhones, turnActivityToPhones } from "./mobile/link.ts"; import { phonePushLog } from "./mobile/push-log.ts"; import { turnActivityAttributes } from "./mobile/turn-activity.ts"; import { isThisServerVps } from "./vps-local.ts";
 import { listTriggers, parseTriggerRequest, triggerTarget, type TriggerTarget } from "./trigger-tools.ts"; import { WebhookRequestError, WebhookRequestService } from "./webhook-requests.ts"; import { createTriggerInfoHost } from "./trigger-info-host.ts";
 import { appliesNow, directApply, UNDO_STALE, type DirectApply } from "./direct-apply.ts";
-import { createAgentCard } from "./chat-widgets.ts";
+import { createAgentCard } from "./chat-widgets.ts"; import { createPageLooker } from "./page-check/look.ts";
 import { createChatAppRoutes } from "./routes/chat-apps.ts"; import { createChatApps } from "./chat-apps.ts"; import { createChatAppsMcp } from "./chat-apps-mcp.ts";
 import { buildBotOverview, type BotOverview, connectedAppsFacts } from "./bot-overview.ts";
 import { ProfileRequestService } from "./profile-requests.ts";
@@ -8639,7 +8639,10 @@ const deviceCommands = serveDeviceCommands(deviceLink, { commandDir: shellIntegr
   harnessCardOutcome, answeredIn: (threadId, requestId) => automationReports.answeredIn(threadId, requestId),
   goals: oneOnOneGoals, designPicks: designs.picks, referenceSources: references.forSend, typedCardAnswer: askCards.typed,
 }));
-const chatApps = createChatApps({ store, dataDir: DATA_DIR });
+const chatApps = createChatApps({ store, dataDir: DATA_DIR, check: {
+  look: createPageLooker({ browser: () => browserForOwnPages(chromeHost({ dataDir: DATA_DIR })), folder: join(DATA_DIR, "tmp", "page-checks") }),
+  skin: () => { const skin = sharedSettings.ui()["tako-skin"]?.value; return typeof skin === "string" ? skin : undefined; }, origin: `http://127.0.0.1:${PORT}`,
+} });
 const chatAppsMcp = createChatAppsMcp({ hasAppsChanged: toolServersChanged, store, apps: chatApps, dataDir: DATA_DIR, storedServers: () => cfg.mcpServers ?? {}, mountedServers: engineMcpServers, oauth: mcpOAuth, mode: (botId) => { const bot = store.bot(botId); return bot ? turnMode(bot, bot.threadId) : "supervised"; } });
 const mcpToolHints = new McpToolHints({ list: async (name, server, signal) => {
   const signed = (await signedInMcp({ [name]: server }, mcpOAuth))[name];
@@ -9667,9 +9670,14 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         }
         const body = await readInternalBody();
         requireActiveInternalCapability();
+        const folders = async () => messageFileRootsForThread(internalSender.id, internalCapability.threadId).filter((root) => root !== ATTACHMENTS_DIR);
+        if (body?.check === true) {
+          const checked = await chatApps.checkPage({ bot: internalSender, threadId: internalCapability.threadId, input: body, folders });
+          return checked.ok ? json(res, 200, checked) : json(res, checked.status, { error: checked.error });
+        }
         const result = await createAgentCard({
           store,
-          bot: internalSender, apps: chatApps, folders: async () => messageFileRootsForThread(internalSender.id, internalCapability.threadId).filter((root) => root !== ATTACHMENTS_DIR),
+          bot: internalSender, apps: chatApps, folders,
           threadId: internalCapability.threadId,
           input: body, authored: (id) => handoffs.authored(internalCapability.threadId, internalCapability.generation, id),
         });

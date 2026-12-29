@@ -243,6 +243,8 @@
   "toolStep.tellMeAbout": "Зберегти, що вам розповісти",
   "toolStep.keepTrack": "Стежити за чимось для вас",
   "toolStep.attachFile": "Прикріпити файл",
+  "toolStep.showPage": "Показати сторінку",
+  "toolStep.checkPage": "Перевірити сторінку перед показом",
   "toolStep.pickComputer": "Вибрати комп'ютер",
   "toolStep.usingWhose": "{app}, обліковий запис: {person}",
   "toolStep.connectApps": "Підключити застосунок",

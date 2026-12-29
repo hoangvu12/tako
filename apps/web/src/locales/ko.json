@@ -370,6 +370,8 @@
   "toolStep.tellMeAbout": "알려 줄 내용 저장",
   "toolStep.keepTrack": "대신 챙겨 둘 일 기록하기",
   "toolStep.attachFile": "파일 첨부",
+  "toolStep.showPage": "페이지 표시",
+  "toolStep.checkPage": "표시하기 전에 페이지 확인",
   "toolStep.pickComputer": "컴퓨터 선택",
   "toolStep.usingWhose": "{person} 님의 {app} 사용",
   "toolStep.connectApps": "앱 연결",

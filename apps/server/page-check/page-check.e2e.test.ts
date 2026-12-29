@@ -1,0 +1,92 @@
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import { wrapHtmlFragment } from "../../../packages/shared/app.ts";
+import { botHtmlDocument } from "../../../packages/shared/app-frame/document.ts";
+import { launchVerificationServer, runControlTako } from "../../../scripts/control-tako.ts";
+import { CHROME_PATH } from "../../../scripts/testing/headless-chrome.ts";
+import { decodePng } from "../../../scripts/testing/png.ts";
+import { listProcesses, userDataDirOf } from "../testing/chrome-processes.ts";
+import { createPageLooker, type Look } from "./look.ts";
+
+const enabled = process.env.TAKO_UI_E2E === "1" || existsSync(CHROME_PATH);
+if (!enabled) console.info("skipping the page check e2e: no Chrome at TAKO_CDP_CHROME");
+
+type Seen = Extract<Look, { ok: true }>;
+
+const colorAt = (png: string, x: number, y: number) => `#${decodePng(Buffer.from(png, "base64")).pixel(x, y).map((part) => part.toString(16).padStart(2, "0")).join("")}`;
+
+describe.skipIf(!enabled)("a look at a page in the hidden browser", () => {
+  const folder = mkdtempSync(join(tmpdir(), "tako-page-look-"));
+  const looker = createPageLooker({ browser: () => CHROME_PATH, folder });
+  afterAll(() => rmSync(folder, { recursive: true, force: true, maxRetries: 5 }));
+
+  async function lookAt(page: string, skin?: string): Promise<Seen> {
+    const html = wrapHtmlFragment(page);
+    const document = botHtmlDocument({ messageId: "check", rev: 0, html });
+    const look = await looker({ document, linesBefore: document.srcdoc.split("\n").length - html.split("\n").length, ...(skin ? { skin } : {}) });
+    if (!look.ok) throw new Error(look.why);
+    return look;
+  }
+
+  it("gives a page that sets nothing the chat's colors, dark in the chat and light on the phone, and leaves nothing behind", async () => {
+    const { picture, seen } = await lookAt("<p>Hello</p>");
+    expect(seen).toMatchObject([{ width: 560, scheme: "dark", problems: [], tooWide: [], stillLoading: false }, { width: 240, scheme: "light", problems: [], tooWide: [], stillLoading: false }]);
+    expect([colorAt(picture, 300, 24), colorAt(picture, 700, 24)]).toEqual(["#1f1f1f", "#ffffff"]);
+    expect(readdirSync(folder)).toEqual([]);
+    expect(((await listProcesses()) ?? []).filter((one) => userDataDirOf(one)?.startsWith(folder))).toEqual([]);
+  }, 60_000);
+
+  it("leaves a page's own look alone", async () => {
+    const { picture } = await lookAt("<style>body{margin:0;background:#0a7a3c}</style><canvas height=200></canvas>");
+    expect(colorAt(picture, 300, 100)).toBe("#0a7a3c");
+  }, 60_000);
+
+  it("names the script error with its line, what did not load, what the sandbox blocks and what is too wide", async () => {
+    const { seen } = await lookAt("<p>Prices</p>\n<script>\nnotThere.push(1);\n</script><img src=\"https://example.com/logo.png\"><div style=\"width:400px;height:20px\">Wide</div>");
+    expect(seen[0]!.problems).toEqual(expect.arrayContaining([
+      { kind: "script", text: "Uncaught ReferenceError: notThere is not defined (line 3)" },
+      { kind: "blocked", text: "https://example.com/logo.png (img-src)" },
+    ]));
+    expect(seen.map(({ tooWide }) => tooWide.map(({ what }) => what))).toEqual([[], ["<div> “Wide”"]]);
+  }, 60_000);
+
+  it("says when a page's height follows the window's", async () => {
+    expect((await lookAt("<div style=\"min-height:100vh\">Tall</div>")).seen.map(({ followsWindow }) => followsWindow)).toEqual([true, true]);
+    expect((await lookAt("<div style=\"height:900px\">Long</div>")).seen.map(({ followsWindow }) => followsWindow)).toEqual([false, false]);
+  }, 60_000);
+
+  it("comes back from a script that never ends", async () => {
+    const started = Date.now();
+    expect((await lookAt("<p>Before</p><script>for (;;) {}</script>")).seen[0]).toMatchObject({ stillLoading: true });
+    expect(Date.now() - started).toBeLessThan(20_000);
+  }, 60_000);
+});
+
+describe.skipIf(!enabled)("a bot checking a page", () => {
+  let fixture: Awaited<ReturnType<typeof launchVerificationServer>>;
+  beforeAll(async () => {
+    fixture = await launchVerificationServer({ ...process.env, AGENT_BROWSER_EXECUTABLE_PATH: CHROME_PATH }, undefined, undefined, undefined, { scripted: true });
+  }, 90_000);
+  afterAll(() => fixture?.close());
+
+  it("sees a folder page with its files' work before the person sees any page", async () => {
+    const cli = (...args: string[]) => runControlTako(args, { env: { TAKO_URL: fixture.info.url } }) as Promise<any>;
+    const bot = (await cli("new-bot", "--name", "Analyst")).bot;
+    const site = join(fixture.info.dataDir, "workspaces", bot.id, "site");
+    mkdirSync(site, { recursive: true });
+    writeFileSync(join(site, "index.html"), "<!doctype html><body><script src=\"app.js\"></script></body>");
+    writeFileSync(join(site, "app.js"), "document.body.insertAdjacentHTML('beforeend', '<div style=\"height:300px\"></div>'); console.error('from app.js');");
+    const plan = join(fixture.info.dataDir, "room-plan.json");
+    writeFileSync(plan, JSON.stringify({ [bot.id]: { steps: [{ tool: "show_html", arguments: { check: true, path: "site", title: "Site" } }], reply: "Checked." } }));
+    await cli("send", "--bot", bot.id, "--task", bot.activeTaskId, "--text", "Make me a site.");
+    expect((await cli("wait", "--bot", bot.id, "--task", bot.activeTaskId, "--timeout", "60")).status).toBe("settled");
+    const { content } = readFileSync(`${plan}.evidence.jsonl`, "utf8").trim().split("\n").map((line) => JSON.parse(line)).at(-1).evidence.find((entry: any) => entry.step).response.result;
+    expect(content[0].text).toContain("Chat: 560 px wide, dark, content 332 px high.");
+    expect(content[0].text).toContain("console.error: from app.js");
+    expect(content[1]).toMatchObject({ type: "image", mimeType: "image/png" });
+    const { messages } = await (await fetch(`${fixture.info.url}/api/threads/${bot.activeTaskId}/messages`)).json() as any;
+    expect(messages.filter((message: any) => message.kind === "app")).toEqual([]);
+  }, 120_000);
+});

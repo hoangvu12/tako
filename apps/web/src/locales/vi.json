@@ -308,6 +308,8 @@
   "toolStep.tellMeAbout": "Lưu điều cần kể với bạn",
   "toolStep.keepTrack": "Theo dõi giúp bạn một việc",
   "toolStep.attachFile": "Đính kèm tệp",
+  "toolStep.showPage": "Hiển thị một trang",
+  "toolStep.checkPage": "Kiểm tra trang trước khi hiển thị",
   "toolStep.pickComputer": "Chọn một máy tính",
   "toolStep.usingWhose": "Dùng {app} của {person}",
   "toolStep.connectApps": "Kết nối ứng dụng",

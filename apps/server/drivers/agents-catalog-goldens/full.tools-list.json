@@ -1202,26 +1202,54 @@
     },
     {
       "name": "show_html",
-      "description": "Show a small self-contained web page in this chat, where the person watches it appear and can point at a part to change: a mini app, a game, a chart, a calculator, a report. For forms and choices use show_widget instead, and for plain data a markdown table. Send `html`, one HTML document (a fragment is wrapped) with inline style and script, or `jsx`, one React component file with a default export: it can import react, lucide-react icons, echarts, and <Chart option> and useTheme from \"tako\", and style with Tailwind classes. Or send `path`, a folder in your working folder with index.html and its files (scripts, data, csv or parquet, images; up to 5 MB). It runs in a locked sandbox: no network requests (a folder page may fetch its own files), cookies, storage, popups or form posts. Scripts, styles and fonts load only from cdnjs.cloudflare.com, cdn.jsdelivr.net, unpkg.com and Google Fonts; images must be data: URLs or come from those CDNs. Embed the data you need. Use the CSS variables --color-text-primary, --color-background-primary, --color-border-primary and --font-sans to match the person's theme. In the page, tako.send(text) sends text as the person's next message (only after they click in it), tako.open(url) opens a link, and tako.setContext(text) tells you what they see, with their next message. At most 256 KB. To replace a page you showed, in place, call this again with the app_id it returned and new html, jsx or path; it reloads, so anything the person did in it is lost. Never put secrets in it.",
+      "description": "Show a small self-contained web page in this chat, where the person can point at a part to change: a mini app, a game, a chart, a calculator, a report. For forms and choices use show_widget instead, and for plain data a markdown table. Send `html`, one HTML document or fragment with inline style and script, or `jsx`, one React component file with a default export: it can import react, lucide-react icons, echarts, and <Chart option> and useTheme from \"tako\", and style with Tailwind classes. Or send `path`, a folder in your working folder with index.html and its files (scripts, data, csv or parquet, images; up to 5 MB). Check a new page or a big change first: with check, only you see it, as a picture at chat and phone width with its height, errors and a page_id. Repair it with page_id and edits, then show it with page_id; never write it twice. A small change goes straight to the chat. It runs in a locked sandbox: no network requests (a folder page may fetch its own files), cookies, storage, popups or form posts. Scripts, styles and fonts load only from cdnjs.cloudflare.com, cdn.jsdelivr.net, unpkg.com and Google Fonts; images must be data: URLs or come from those CDNs. It starts in the person's theme, on the chat's card. Use its CSS variables: --color-text-primary, -secondary, -success, -warning, -danger; --color-background-primary, -secondary; --color-border-primary; --color-accent, with --color-accent-ink on it; --color-chart-1 to -6; --border-radius-sm to -lg; --font-sans, --font-mono. A canvas redraws on the window event tako:theme. Add no page background, outer box or big title, unless it wants its own look, like a game or poster. It must fit a phone (240 px) and get its height from its content, not vh. In the page, tako.send(text) sends text as the person's next message (only after they click in it), tako.open(url) opens a link, and tako.setContext(text) tells you what they see, with their next message. At most 256 KB. To replace a page you showed, in place, pass its app_id with edits, page_id or a new page; it reloads, so anything the person did in it is lost. Never put secrets in it.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "check": {
+            "type": "boolean",
+            "description": "True: only you see the page."
+          },
           "html": {
-            "type": "string",
-            "description": "One HTML document, or a fragment to wrap."
+            "type": "string"
           },
           "jsx": {
             "type": "string",
-            "description": "Instead of html: a React component file with a default export."
+            "description": "Instead of html."
           },
           "path": {
             "type": "string",
-            "description": "Instead of html: a folder with index.html, or an .html file."
+            "description": "Instead of html: a folder, or an .html file."
+          },
+          "page_id": {
+            "type": "string",
+            "description": "Instead of html: the page a check returned."
+          },
+          "edits": {
+            "type": "array",
+            "description": "Changes to the page of page_id or app_id; not for a folder.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "old",
+                "new"
+              ],
+              "properties": {
+                "old": {
+                  "type": "string",
+                  "description": "Exact text, in the page once."
+                },
+                "new": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "title": {
             "type": "string",
-            "description": "A one-line title, at most 80 characters; a new page needs one."
+            "description": "One line, at most 80 characters; a new page needs one."
           },
           "height": {
             "type": "number",
@@ -1229,11 +1257,11 @@
           },
           "fallback_text": {
             "type": "string",
-            "description": "Optional plain-text version for clients that cannot show pages. Written for you when omitted."
+            "description": "Optional plain-text version for clients that cannot show pages."
           },
           "frameless": {
             "type": "boolean",
-            "description": "Optional: true shows the page without the card frame. A replacement with app_id keeps the page's frame unless this is given."
+            "description": "Optional: true shows the page without the card frame. A replacement keeps the page's frame unless this is given."
           },
           "app_id": {
             "type": "string",

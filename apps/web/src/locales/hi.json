@@ -242,6 +242,8 @@
   "toolStep.tellMeAbout": "आपको बताने वाली बात सहेजें",
   "toolStep.keepTrack": "आपके लिए किसी बात पर नज़र रखें",
   "toolStep.attachFile": "फ़ाइल जोड़ें",
+  "toolStep.showPage": "पेज दिखाएँ",
+  "toolStep.checkPage": "दिखाने से पहले पेज जाँचें",
   "toolStep.pickComputer": "कंप्यूटर चुनें",
   "toolStep.usingWhose": "{person} का {app} इस्तेमाल करके",
   "toolStep.connectApps": "ऐप कनेक्ट करना",
