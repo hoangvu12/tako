@@ -17,11 +17,13 @@ const listed = devices.map(([id, name, self, online]) => ({ id, name, self, onli
 let root: Root;
 let may: Record<string, string>;
 let sent: unknown[];
+let down: string[];
 beforeEach(() => {
   setLocale("en");
   forgetAnswers();
-  [may, sent] = [{ studio: "ask", laptop: "always" }, []];
+  [may, sent, down] = [{ studio: "ask", laptop: "always" }, [], []];
   vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
+    if (down.includes(path)) return Response.json({ error: "down" }, { status: 500 });
     if (path === "/api/devices") return Response.json({ tailnet: true, devices: listed });
     if (path === "/api/config" && init?.method === "PATCH") {
       const body = JSON.parse(String(init.body));
@@ -87,4 +89,14 @@ it("lists each computer with its choice, saves a new one from the computer's own
   await press("Never allow");
   expect(sent).toEqual([{ path: "/api/computer-use/laptop", body: { may: "never" } }]);
   expect(button("Never allow")!.getAttribute("aria-checked")).toBe("true");
+});
+
+it.each(["/api/devices", "/api/computer-use/studio"])("says that the computers could not be loaded when %s fails, and loads them with Try again", async (path) => {
+  down = [path];
+  await show(initialState);
+  expect(document.body.textContent).toContain("Couldn't load this.");
+  down = [];
+  await press("Try again");
+  expect(document.body.textContent).not.toContain("Couldn't load this.");
+  expect(button("Studio PC")?.textContent).toContain("Ask every time");
 });

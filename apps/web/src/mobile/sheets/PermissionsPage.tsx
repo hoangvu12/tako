@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useConfigSave } from "@/components/organisms/settings/AppSettingsRows";
 import { ModelOrAutomatic, useModelOrAutomatic } from "@/components/organisms/model-picker/ModelOrAutomatic";
 import { InstanceProviderMark } from "@/components/atoms/icons/ProviderIcons";
+import { Button } from "@/components/atoms/Button";
 import { Pressable } from "@/components/atoms/Pressable";
 import { computerMayOptions, stateOfComputer } from "@/lib/computer-use";
 import { useComputerChoice } from "@/state/server-data/computer-use";
@@ -18,6 +19,7 @@ import { closesOnBack } from "../back-layers";
 import { Sheet } from "../Sheet";
 import { SheetPush } from "../SheetPush";
 import { PhoneRuleLists } from "./PermissionRuleLists";
+import { NotRefreshed, UntilLoaded } from "@/components/molecules/LoadFailed";
 import { ItemRow, NavRow, rowArrowCls, rowCls, RowText, RowValue } from "@/components/molecules/Row";
 import { Card, PanelSections } from "@/components/molecules/RowGroup";
 import { ChevronRight } from "../../icons";
@@ -27,8 +29,9 @@ import { PickList } from "./PickList";
 type Picking = "mode" | { computer: string };
 
 function ComputerRow({ device, onPick }: { device: WireDevice; onPick: () => void }) {
-  const view = useComputerChoice(device).value;
+  const { value: view, failed, askAgain } = useComputerChoice(device);
   const row = { title: device.name, hint: stateOfComputer(device, view) };
+  if (!view && failed) return <ItemRow title={device.name} hint={t("common.loadFailed")}><Button size="row" onClick={() => void askAgain()}>{t("common.tryAgain")}</Button></ItemRow>;
   return view?.may ? <NavRow {...row} value={t(`permissionComputers.${view.may}`)} onClick={onPick} /> : <ItemRow {...row} />;
 }
 
@@ -50,8 +53,8 @@ function usePermissionPages(): { title: string; back: (() => void) | undefined; 
   const { status: checkIn } = useCheckIn();
   const checkingModel = saved?.checkingModel ?? null;
   const { instance, name, account } = useModelOrAutomatic(checkingModel);
-  const devices = useDevices().value?.devices ?? [];
-  const computer = typeof picking === "object" ? devices.find(({ id }) => id === picking?.computer) : undefined;
+  const listed = useDevices();
+  const computer = typeof picking === "object" ? listed.value?.devices.find(({ id }) => id === picking?.computer) : undefined;
   const title = picking === "mode" ? t("permissionMode.title") : computer?.name ?? t("settings.pane.permissions");
   return {
     title,
@@ -87,11 +90,9 @@ function usePermissionPages(): { title: string; back: (() => void) | undefined; 
             />
           </Card>
           <PhoneRuleLists resting={rulesAreOff(mode, checkIn.enabled)} />
-          {devices.length > 0 && (
-            <Card label={t("permissionComputers.title")} hint={t("permissionComputers.hint")}>
-              {devices.map((device) => <ComputerRow key={device.id} device={device} onPick={() => setPicking({ computer: device.id })} />)}
-            </Card>
-          )}
+          <Card label={t("permissionComputers.title")} hint={t("permissionComputers.hint")} action={<NotRefreshed of={listed} />}>
+            {listed.value ? listed.value.devices.map((device) => <ComputerRow key={device.id} device={device} onPick={() => setPicking({ computer: device.id })} />) : <UntilLoaded of={listed} lines={2} />}
+          </Card>
         </PanelSections>}
       </div>
     ),
