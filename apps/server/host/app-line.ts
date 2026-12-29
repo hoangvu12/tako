@@ -8,7 +8,7 @@ export interface AppLine {
   event: WireEvent;
 }
 
-type Explained = Exclude<WireEvent, { kind: "answered-for-you" }>;
+type Explained = Exclude<WireEvent, { kind: "answered-for-you" | "project" }>;
 type Params = Readonly<Record<string, string | number>>;
 
 export const appLine = (event: Explained, english: string, localized = english): AppLine =>

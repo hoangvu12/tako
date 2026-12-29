@@ -9,7 +9,6 @@ import type { PhoneSecretSubmissionRegistry } from "../phone-secret.ts";
 import { ownerOrAdmin, type RequestAuth } from "../request-auth.ts";
 import type { RoutineManager } from "../routines.ts";
 import { type BotRecord, type Store, type TaskRecord } from "../store.ts";
-import { isProjectEmoji } from "../project-emoji.ts";
 import { parseSurface } from "../surface.ts";
 import type { ThreadStarters } from "../thread-starters.ts";
 import { titleConversationExcerpt, type ThreadTitleSource } from "../thread-title.ts";
@@ -23,9 +22,9 @@ import { readThreadNotifications } from "./notifications.ts";
 
 export interface TaskRouteDeps {
   store: Pick<Store,
-    | "bot" | "bots" | "ownBot" | "taskByThread" | "project" | "projectBotForTask" | "patchTask" | "patchProject" | "tasks"
-    | "switchTaskModel" | "switchTask" | "retitleTask" | "reorderProjects" | "messagesTail"
-    | "messagesFor" | "deleteTasks" | "deleteProject" | "createTask" | "createProject" | "activePath">;
+    | "bot" | "bots" | "ownBot" | "taskByThread" | "projectBotForTask" | "patchTask" | "tasks"
+    | "switchTaskModel" | "switchTask" | "retitleTask" | "messagesTail"
+    | "messagesFor" | "deleteTasks" | "createTask" | "activePath">;
   /** The desktop app owns this server, so a loopback caller is its owner. */
   desktopManaged: boolean;
   routines(): Pick<RoutineManager, "isActiveThread"> | null;
@@ -116,50 +115,6 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler {
   return async ({ req, res, url, path, method, auth, json, readBody }) => {
     let m: RegExpMatchArray | null = null;
 
-    m = path.match(/^\/api\/bots\/([\w-]+)\/projects\/order$/);
-    if (m && method === "PATCH") {
-      const bot = store.bot(m[1]);
-      if (!bot) return json(res, 404, { error: "no such bot" });
-      const body = await readBody(req);
-      if (!body || typeof body !== "object" || Array.isArray(body) ||
-        Object.keys(body).some((key) => key !== "projectIds") ||
-        !Array.isArray(body.projectIds) || body.projectIds.some((id: unknown) => typeof id !== "string")) {
-        return json(res, 400, { error: "projectIds must be an array of folder IDs" });
-      }
-      const projects = store.reorderProjects(bot.id, body.projectIds);
-      if (!projects) return json(res, 400, { error: "projectIds must include each of this bot's folders exactly once" });
-      return json(res, 200, { projects, bot: publicBot(bot) });
-    }
-    m = path.match(/^\/api\/bots\/([\w-]+)\/projects(?:\/([\w-]+))?$/);
-    if (m && ((method === "POST" && !m[2]) || (method === "PATCH" && m[2]) || (method === "DELETE" && m[2]))) {
-      const bot = store.bot(m[1]);
-      if (!bot) return json(res, 404, { error: "no such bot" });
-      if (m[2] && !store.project(bot.id, m[2])) return json(res, 404, { error: "no such folder" });
-      if (method === "DELETE") {
-        const updated = store.deleteProject(bot.id, m[2]!);
-        return json(res, 200, { bot: publicBot(updated!) });
-      }
-      const body = await readBody(req);
-      if (!body || typeof body !== "object" || Array.isArray(body)) return json(res, 400, { error: "body must be a JSON object" });
-      if (Object.keys(body).some((key) => key !== "name" && key !== "emoji")) {
-        return json(res, 400, { error: "unsupported folder setting" });
-      }
-      if ((method === "POST" || body.name !== undefined) &&
-        (typeof body.name !== "string" || !body.name.trim() || body.name.trim().length > 80)) {
-        return json(res, 400, { error: "folder name must be between 1 and 80 characters" });
-      }
-      if (body.emoji !== undefined && body.emoji !== null && !isProjectEmoji(body.emoji)) {
-        return json(res, 400, { error: "folder emoji must be one emoji, or null to reset it" });
-      }
-      const patch: Parameters<typeof store.patchProject>[2] = {};
-      if (body.name !== undefined) patch.name = body.name.trim();
-      if (body.emoji !== undefined) patch.emoji = body.emoji;
-      const project = method === "POST"
-        ? store.createProject(bot.id, patch.name!, patch.emoji)
-        : store.patchProject(bot.id, m[2]!, patch);
-      return json(res, method === "POST" ? 201 : 200, { project, bot: publicBot(bot) });
-    }
-
     m = path.match(/^\/api\/bots\/([\w-]+)\/tasks$/);
     if (m && method === "POST") {
       const body = await readBody(req);
@@ -181,14 +136,11 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler {
       if (phoneSecretSubmissions.hasBot(bot.id)) {
         return json(res, 409, { error: "this bot is securely saving a credential: try again when it finishes" });
       }
-      if (body.projectId !== undefined && (typeof body.projectId !== "string" || !store.project(bot.id, body.projectId))) {
-        return json(res, 400, { error: "projectId must belong to this bot" });
-      }
       if (body.from !== undefined && (typeof body.from !== "string" || !store.taskByThread(bot.id, body.from))) {
         return json(res, 400, { error: "from must be one of this bot's conversations" });
       }
       // /new from a chat nothing was said in: that chat is already fresh and is kept, as /new sent as a message keeps it
-      if (typeof body.from === "string" && body.projectId === undefined && cwd === undefined && body.select !== false && !threadBusy(bot.id, body.from)
+      if (typeof body.from === "string" && cwd === undefined && body.select !== false && !threadBusy(bot.id, body.from)
         && !store.activePath(body.from).some((message) => message.role === "user")) {
         const kept = store.switchTask(bot.id, body.from);
         const task = kept && store.taskByThread(bot.id, body.from);
@@ -197,7 +149,7 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler {
           return json(res, 200, { bot: publicBot(store.bot(bot.id)!), task: wireTask(task, kept.modelSelection), kept: true });
         }
       }
-      const task = store.createTask(bot.id, typeof body.title === "string" ? body.title : undefined, body.select !== false, body.projectId, undefined, undefined, cwd,
+      const task = store.createTask(bot.id, typeof body.title === "string" ? body.title : undefined, body.select !== false, undefined, undefined, cwd,
         startsSideConversation(store, bot.id));
       if (!task) return json(res, 500, { error: "couldn't create that task" });
       if (auth.kind === "session") threadStarters.set(task.threadId, actorKey(auth));
@@ -254,7 +206,7 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler {
       if (!body || typeof body !== "object" || Array.isArray(body)) return json(res, 400, { error: "body must be a JSON object" });
       const current = store.projectBotForTask(m[1], m[2]);
       if (!current) return json(res, 404, { error: "no such task" });
-      const allowed = new Set(["title", "projectId", "modelSelection", "updateBotDefault", "requireAvailableModel", "pinnedMessageId", "archivedAt", "pinned", "snoozedUntil", "surface", "link", "nextTurn", "fallback", "compactIdle"]);
+      const allowed = new Set(["title", "modelSelection", "updateBotDefault", "requireAvailableModel", "pinnedMessageId", "archivedAt", "pinned", "snoozedUntil", "surface", "link", "nextTurn", "fallback", "compactIdle"]);
       if (Object.keys(body).some((key) => !allowed.has(key))) return json(res, 400, { error: "unsupported thread setting" });
       if (body.updateBotDefault === true && !ownerOrAdmin(auth)) {
         return json(res, 403, { error: "forbidden: this session may change this thread's model, not the bot's default (needs the admin scope)" });
@@ -270,11 +222,6 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler {
       }
       if (body.updateBotDefault === true && body.modelSelection === undefined) return json(res, 400, { error: "updateBotDefault requires modelSelection" });
       const patch: Parameters<typeof store.patchTask>[2] = {};
-      if (body.projectId !== undefined) {
-        if (body.projectId === null) patch.projectId = undefined;
-        else if (typeof body.projectId === "string" && (!store.ownBot(current.id) || store.project(current.id, body.projectId))) patch.projectId = body.projectId;
-        else return json(res, 400, { error: "projectId must belong to this bot, or null to ungroup the thread" });
-      }
       if (body.title !== undefined) {
         if (typeof body.title !== "string") return json(res, 400, { error: "title must be a string" });
         patch.title = body.title;

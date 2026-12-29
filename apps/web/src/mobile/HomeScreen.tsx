@@ -16,7 +16,7 @@ import { UserFace } from "@/components/atoms/UserAvatar";
 import { userSectionId, BOTS_SECTION_ID } from "@/lib/sidebar-layout";
 import { useSidebarBotDrag, botRowDropClass } from "@/components/organisms/sidebar/use-sidebar-bot-drag";
 import { useMayMoveBots, departmentNames, moveBotsToSection } from "@/components/organisms/sidebar/bot-sections";
-import { botUnreadThreadIds, markBotRead } from "@/lib/folder-read";
+import { botUnreadThreadIds, markBotRead } from "@/lib/bot-read";
 import { useWakingLine, useSavedListWaking } from "@/lib/app-loading";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";

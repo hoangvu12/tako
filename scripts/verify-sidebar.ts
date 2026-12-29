@@ -15,9 +15,8 @@ try {
     const api = fixtureApi(fixture.info.url);
     const { bots } = await api("GET", "/api/bots?messages=0");
     const atlas = bots.find((bot: { name: string }) => bot.name === "Sidebar Atlas");
-    const folder = (await api("POST", `/api/bots/${atlas.id}/projects`, { name: "Reports" })).project;
     for (let i = 0; i < 12; i++) {
-      await api("POST", `/api/bots/${atlas.id}/tasks`, { title: `Webhook report ${i + 1}`, ...(i % 2 ? { projectId: folder.id } : {}) });
+      await api("POST", `/api/bots/${atlas.id}/tasks`, { title: `Webhook report ${i + 1}` });
       await api("PATCH", `/api/bots/${atlas.id}`, { unread: true });
     }
     const working = (await api("POST", `/api/bots/${atlas.id}/tasks`, { title: "Working report" })).task;

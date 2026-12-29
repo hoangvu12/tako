@@ -25,7 +25,7 @@ const run = (id: string, status: string, fields: Partial<RoutineRun> = {}): Rout
   scheduledFor: 10, status: status as never, manual: false, createdAt: 10, output: `Wrote ${HERE}/workspaces/b1/out.md`, ...fields });
 
 function deps(dataDir: string, over: Partial<MoveKindsDeps> = {}): MoveKindsDeps & { patched: Array<[string, unknown]>; chief: string[] } {
-  const bots = new Map<string, Record<string, unknown>>([["b1", { id: "b1", projects: [{ id: "p-cloud", name: "Mine" }] }]]);
+  const bots = new Map<string, Record<string, unknown>>([["b1", { id: "b1" }]]);
   const patched: Array<[string, unknown]> = [], chief: string[] = [];
   return {
     dataDir, patched, chief,
@@ -128,13 +128,13 @@ describe("My Cloud takes a webhook", () => {
 });
 
 describe("My Cloud sets a bot's move-only fields", () => {
-  it("as this computer has them: its own projects kept beside, an engine it lacks left out, and absent ones cleared", async () => {
+  it("as this computer has them: an engine it lacks left out, and absent ones cleared", async () => {
     const d = deps("/data");
     const fields = { hidden: null, pinned: true, chiefOfStaff: true, fallback: [{ instanceId: "claude", model: "h" }, { instanceId: "gone", model: "x" }],
-      projects: [{ id: "p1", name: "Launch", emoji: "🚀" }], playbooks: [{ key: "k", name: "Close", summary: "s", triggers: ["t"], instructions: "i" }], installedPackage: null };
+      playbooks: [{ key: "k", name: "Close", summary: "s", triggers: ["t"], instructions: "i" }], installedPackage: null };
     expect((await take(d, "bot:b1", fields)).status).toBe(200);
     expect(d.patched[0]![1]).toEqual({ pinned: true, fallback: [{ instanceId: "claude", model: "h" }],
-      projects: [{ id: "p1", name: "Launch", emoji: "🚀" }, { id: "p-cloud", name: "Mine" }], playbooks: fields.playbooks, installedPackage: undefined });
+      playbooks: fields.playbooks, installedPackage: undefined });
     expect(d.chief).toEqual(["b1"]);
     expect((await take(d, "bot:b1", { hidden: true, chiefOfStaff: false })).status).toBe(200);
     expect(d.patched.at(-1)![1]).toEqual({ hidden: true, chiefOfStaff: false });

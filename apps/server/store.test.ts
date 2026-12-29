@@ -948,7 +948,7 @@ describe("Store", () => {
     const bot = store.createBot();
     const parent = { instanceId: "opencodeGo", model: "provider/model", variant: "low" };
     const handed = structuredClone(parent);
-    const child = store.createTask(bot.id, "Child", false, undefined, undefined, handed)!;
+    const child = store.createTask(bot.id, "Child", false, undefined, handed)!;
     handed.model = "provider/changed-later";
     const fresh = store.createTask(bot.id, "Fresh", false)!;
     const reloaded = new Store(selection);
@@ -1584,7 +1584,7 @@ describe("Store change stream", () => {
     const opener = store.createBot();
     const own = store.createTask(bot.id, "By a person")!;
     expect(own).not.toHaveProperty("openedBy");
-    const opened = store.createTask(bot.id, "By a bot", false, undefined, { botId: opener.id, name: opener.name, at: 7 })!;
+    const opened = store.createTask(bot.id, "By a bot", false, { botId: opener.id, name: opener.name, at: 7 })!;
     expect(opened.openedBy).toEqual({ botId: opener.id, name: opener.name, at: 7 });
     expect(store.bot(bot.id)!.threadId).toBe(own.threadId);
     expect(store.setTaskOpenedBy(bot.id, opened.threadId, { botId: opener.id, name: opener.name, delegationId: "d-1", at: 7 })!.openedBy)
@@ -1600,7 +1600,7 @@ describe("Store change stream", () => {
     const recipient = store.createBot({ name: "Scout" });
     const sender = store.createBot({ name: "Clive" });
     const brief = "Verify the export";
-    const row = store.createTask(recipient.id, undefined, false, undefined, { botId: sender.id, name: sender.name, kind: "work", at: 10 })!;
+    const row = store.createTask(recipient.id, undefined, false, { botId: sender.id, name: sender.name, kind: "work", at: 10 })!;
     store.appendMessage(row.threadId, { role: "bot", kind: "text", text: `@Scout ${brief}`, at: 1_000 });
     const titled = store.titleTaskFromFirstMessage(recipient.id, `@Scout ${brief}`, row.threadId);
     expect(titled?.title).toBe(`@Scout ${brief}`);
@@ -1615,11 +1615,11 @@ describe("Store change stream", () => {
     const sender = store.createBot({ name: "Clive" });
     const own = store.bot(recipient.id)!.threadId;
     const from = (kind?: "pair" | "work") => ({ botId: sender.id, name: "Clive", ...(kind ? { kind } : {}), at: 1_000 });
-    const open = (kind?: "pair" | "work") => store.createTask(recipient.id, "Verify the export", false, undefined, from(kind))!.threadId;
+    const open = (kind?: "pair" | "work") => store.createTask(recipient.id, "Verify the export", false, from(kind))!.threadId;
     const job = open(), half = open("pair"), outsideHalf = open("pair"), secondHalf = open("pair");
     [job, half, outsideHalf, secondHalf].forEach((threadId, index) => { store.taskByThread(recipient.id, threadId)!.createdAt = 1_000 + index; });
     store.patchTask(recipient.id, outsideHalf, { outside: true });
-    const helper = store.createTask(recipient.id, "Its own helper", false, undefined, { botId: recipient.id, name: "Scout", threadId: own, at: 1_000 })!.threadId;
+    const helper = store.createTask(recipient.id, "Its own helper", false, { botId: recipient.id, name: "Scout", threadId: own, at: 1_000 })!.threadId;
     store.appendMessage(job, { role: "bot", kind: "text", text: "the export is fine", at: 1_000 });
     store.setTaskAskedAt(recipient.id, own, 2_000);
     store.patchTask(recipient.id, job, { unread: true });
@@ -1656,7 +1656,7 @@ describe("Store change stream", () => {
   it("leaves the only chat a bot has, or the one the person chose as its main one, alone when another bot opened it", () => {
     const store = new Store(selection);
     const sender = store.createBot({ name: "Clive" });
-    const opened = (botId: string) => store.createTask(botId, "Plan the week", true, undefined, { botId: sender.id, name: "Clive", at: 1_000 })!.threadId;
+    const opened = (botId: string) => store.createTask(botId, "Plan the week", true, { botId: sender.id, name: "Clive", at: 1_000 })!.threadId;
     const single = store.createBot({ name: "Scout" }), chosen = store.createBot({ name: "Juno" });
     const first = store.bot(single.id)!.threadId, only = opened(single.id), main = opened(chosen.id);
     store.deleteTask(single.id, first);
@@ -2019,7 +2019,7 @@ describe("Store task working folder", () => {
   it("persists a new task's explicit folder before its first turn without changing the bot default", () => {
     const store = new Store(selection);
     const bot = store.createBot({ cwd: "/tmp/default-project" });
-    const task = store.createTask(bot.id, "Explicit project", true, undefined, undefined, undefined, "/tmp/chosen-project")!;
+    const task = store.createTask(bot.id, "Explicit project", true, undefined, undefined, "/tmp/chosen-project")!;
     expect(task.cwd).toBe("/tmp/chosen-project");
     expect(bot.cwd).toBe("/tmp/default-project");
     const reloaded = new Store(selection);

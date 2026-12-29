@@ -1,30 +1,15 @@
 import type { Bot, BotAnnouncement } from "@/state/store";
 
-type FolderBot = Pick<Bot, "id" | "threadId" | "unread" | "tasks">;
+type UnreadBot = Pick<Bot, "id" | "threadId" | "unread" | "tasks">;
 
-export function botUnreadThreadIds(bot: FolderBot): string[] {
+export function botUnreadThreadIds(bot: UnreadBot): string[] {
   return (bot.tasks ?? [])
     .filter((task) => !task.chatGroup && task.unread)
     .map((task) => task.threadId);
 }
 
-export function folderUnreadThreadIds(bot: FolderBot, projectId: string): string[] {
-  return (bot.tasks ?? [])
-    .filter((task) => task.projectId === projectId && task.unread)
-    .map((task) => task.threadId);
-}
-
-export async function markFolderRead(
-  bot: FolderBot,
-  projectId: string,
-  request: (path: string, init?: RequestInit) => Promise<{ bot: BotAnnouncement }>,
-  onRead: (bot: BotAnnouncement) => void,
-): Promise<void> {
-  await markThreadsRead(bot.id, folderUnreadThreadIds(bot, projectId), request, onRead);
-}
-
 export async function markBotRead(
-  bot: FolderBot,
+  bot: UnreadBot,
   request: (path: string, init?: RequestInit) => Promise<{ bot: BotAnnouncement }>,
   onRead: (bot: BotAnnouncement) => void,
 ): Promise<void> {

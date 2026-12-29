@@ -315,34 +315,6 @@ describe("independent bot threads", () => {
     expect(cancelled.pendingQueued.second).toBeUndefined();
   });
 
-  it("waits for acknowledged folder writes and keeps them separate from every thread and bot default", () => {
-    const projectBot = { ...bot, projects: [{ id: "work", name: "Work" }, { id: "personal", name: "Personal" }] };
-    const original = { ...start(), bots: [projectBot] };
-    const pending = reducer(original, { type: "updateProject", botId: bot.id, projectId: "work", patch: { name: "Research", emoji: "🧪" } });
-    expect(pending).toBe(original);
-    expect(reducer(original, { type: "reorderProjects", botId: bot.id, projectIds: ["personal", "work"] })).toBe(original);
-    expect(reducer(original, { type: "createProject", botId: bot.id, name: "New", emoji: "📁" })).toBe(original);
-    expect(reducer(original, { type: "deleteProject", botId: bot.id, projectId: "work" })).toBe(original);
-    const projects = [{ id: "personal", name: "Personal" }, { id: "work", name: "Research", emoji: "🧪" }];
-    const state = reducer(pending, { type: "botPatched", bot: { ...projectBot, projects } });
-    expect(state.bots[0]?.projects).toEqual(projects);
-    expect(state.selectedId).toBe(original.selectedId);
-    expect(state.bots[0]?.threadId).toBe(bot.threadId);
-    expect(state.bots[0]?.tasks).toEqual(bot.tasks);
-    expect(state.bots[0]?.messages).toEqual(bot.messages);
-    expect(state.bots[0]?.modelSelection).toEqual(bot.modelSelection);
-  });
-
-  it("moves or ungroups a busy thread without changing its model, state, or selected conversation", () => {
-    const grouped = reducer(start(), { type: "updateTask", botId: bot.id, threadId: "second", patch: { projectId: "work" } });
-    expect(grouped.bots[0]?.tasks?.[1]).toEqual({ ...bot.tasks?.[1], projectId: "work" });
-    expect(grouped.bots[0]?.threadId).toBe("first");
-    expect(grouped.bots[0]?.messages).toEqual(bot.messages);
-    const ungrouped = reducer(grouped, { type: "updateTask", botId: bot.id, threadId: "second", patch: { projectId: null } });
-    expect(ungrouped.bots[0]?.tasks?.[1]).toEqual({ ...bot.tasks?.[1], projectId: undefined });
-    expect(ungrouped.bots[0]?.tasks?.[0]).toEqual(bot.tasks?.[0]);
-  });
-
   it("drops the machine's mark the moment the person pins or unpins a thread's place", () => {
     const autoPinned = { ...start(), bots: [{ ...bot, tasks: bot.tasks?.map((task) =>
       task.threadId === "first" ? { ...task, surface: "browser" as const, surfaceAuto: true as const } : task) }] };

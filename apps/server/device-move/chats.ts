@@ -17,7 +17,7 @@ type Where = "travels" | "this device only" | "worked out again";
 
 const CHAT_FIELDS: Record<keyof TaskRecord, Where> = {
   threadId: "travels", title: "travels", titleFromFirstMessage: "travels", createdAt: "travels", updatedAt: "travels", lastThreadOrderAt: "travels", askedAt: "travels",
-  openedBy: "travels", closedBy: "travels", archivedAt: "travels", pinned: "travels", pinnedMessageId: "travels", snoozedUntil: "travels", projectId: "travels",
+  openedBy: "travels", closedBy: "travels", archivedAt: "travels", pinned: "travels", pinnedMessageId: "travels", snoozedUntil: "travels", project: "travels",
   unread: "travels", lastReadMessageId: "travels", rewound: "travels", link: "travels", linkAuto: "travels",
   parent: "travels", subagent: "travels", side: "travels", background: "travels", routineRunId: "travels", outside: "travels", chatGroup: "travels",
   modelSelection: "travels", modelChosen: "travels", fallback: "travels",
@@ -35,11 +35,11 @@ const isInside = (path: string, folder: string) => `${oneSpelling(path)}/`.start
 export const folderElsewhere = (cwd: string | null | undefined, dataDir: string): boolean => Boolean(cwd) && (!isInside(cwd!, dataDir) || isInside(cwd!, worktreesDir(dataDir)));
 
 function carriedChat(chat: TaskRecord, dataDir: string): Record<string, unknown> {
-  const { surface, surfaceSource, cwd, ...rest } = only(chat, (where) => where === "travels");
+  const { surface, surfaceSource, cwd, project, ...rest } = only(chat, (where) => where === "travels");
   return {
     ...rest,
     ...(surface === "local" ? {} : { surface, surfaceSource }),
-    ...(folderElsewhere(cwd as string | null | undefined, dataDir) ? {} : { cwd }),
+    ...(folderElsewhere(cwd as string | null | undefined, dataDir) ? {} : { cwd, project }),
   };
 }
 

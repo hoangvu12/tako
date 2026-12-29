@@ -9,7 +9,7 @@ import { openBotSettingsPage } from "@/components/organisms/bot-panel/panel-link
 import { moveBotToDevice, useMoveTargets } from "@/components/organisms/computers/BotDeviceMove";
 import { useNewDeviceThread } from "@/components/organisms/computers/DeviceMenu";
 import { copyText } from "@/lib/copy-text";
-import { botUnreadThreadIds, markBotRead } from "@/lib/folder-read";
+import { botUnreadThreadIds, markBotRead } from "@/lib/bot-read";
 import { t } from "@/lib/i18n";
 import { useMainBot } from "@/lib/main-bot";
 import { friendlyError } from "@/lib/plain-error";

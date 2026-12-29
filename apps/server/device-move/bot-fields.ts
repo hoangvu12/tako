@@ -8,7 +8,7 @@ export const BOT_FIELDS: Record<keyof BotRecord, Where> = {
   avatarCrop: "parcel", avatarFocusX: "parcel", avatarFocusY: "parcel", avatarUrl: "cloud-send part", avatarZoom: "parcel",
   browser: "parcel", cacheKeepWarm: "parcel", chiefOfStaff: "cloud-send part", color: "parcel", composio: "parcel", connectorScopes: "parcel", connectorTools: "parcel", defaultBot: "cloud-send part", description: "parcel",
   fallback: "cloud-send part", helperModel: "parcel", hidden: "cloud-send part", installedPackage: "cloud-send part", look: "parcel", mascotBody: "parcel", mascotExpression: "parcel", mcpServers: "cloud-send part", mcpServersOff: "parcel", memoryEnabled: "parcel",
-  modelSelection: "cloud-send part", name: "cloud-send part", notifications: "parcel", approvals: "parcel", engineSkills: "parcel", parkDirectMessages: "parcel", pinned: "parcel", playbooks: "parcel", projects: "parcel",
+  modelSelection: "cloud-send part", name: "cloud-send part", notifications: "parcel", approvals: "parcel", engineSkills: "parcel", parkDirectMessages: "parcel", pinned: "parcel", playbooks: "parcel",
   recordBrowserSteps: "parcel", replyStyle: "parcel", section: "parcel", sidebarHidden: "parcel", skillsOff: "parcel", soul: "cloud-send part", speakReplies: "parcel", takoBody: "parcel", threadsUse: "parcel", title: "parcel",
   toolScope: "parcel", voice: "parcel", voices: "parcel", voiceNotes: "parcel", voiceSpeed: "parcel", voiceLanguage: "parcel", welcomed: "parcel", xResearch: "parcel",
   id: "own step", threadId: "own step", tasks: "own step", pinnedMessageId: "own step", rewound: "own step", unread: "own step", vpsAlias: "own step", movedTo: "own step",

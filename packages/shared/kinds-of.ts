@@ -331,6 +331,7 @@ export const EVENT_KINDS: Readonly<Record<WireEvent["kind"], ActionKind>> = {
   "routine": "app-note",
   "same-name": "app-note",
   "known-job": "app-note",
+  "project": "small-change",
   "computer": "app-note",
   "answered-for-you": "message-bot",
 };

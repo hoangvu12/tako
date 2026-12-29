@@ -29,14 +29,14 @@ function mount(request: typeof fetch) {
   return {
     profile: () => dispatch({ type: "updateBot", botId: "bot", patch: { title: "Updated" } }),
     update: () => dispatch({ type: "updateTask", botId: "bot", threadId: "thread", patch: { modelSelection: { instanceId: "codex", model: "other-model" } } }),
-    move: () => dispatch({ type: "updateTask", botId: "bot", threadId: "thread", patch: { projectId: null } }),
+    pin: () => dispatch({ type: "updateTask", botId: "bot", threadId: "thread", patch: { pinnedMessageId: "m1" } }),
     send: () => dispatch({ type: "send", botId: "bot", threadId: "thread", text: "Continue" }),
   };
 }
 afterEach(() => { initialState.bots = []; vi.clearAllTimers(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe("thread setting save recovery", () => {
-  it("does not let a successful queued folder move mask a failed model save", async () => {
+  it("does not let a successful queued pin mask a failed model save", async () => {
     const firstWrite = deferred();
     const secondWrite = deferred();
     let writes = 0;
@@ -46,7 +46,7 @@ describe("thread setting save recovery", () => {
     });
     const controls = mount(requests);
     controls.update();
-    controls.move();
+    controls.pin();
     controls.send();
     firstWrite.resolve(response({ error: "Model save failed" }, 500));
     await flush();

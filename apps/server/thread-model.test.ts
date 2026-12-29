@@ -79,11 +79,11 @@ describe("threads follow their bot's model", () => {
   it("a thread opened from a thread with its own model starts on that model; one opened from a follower follows", () => {
     const store = open();
     const bot = store.createBot();
-    const child = store.createTask(bot.id, "Child", false, undefined, undefined, codex)!;
+    const child = store.createTask(bot.id, "Child", false, undefined, codex)!;
     const fresh = store.createTask(bot.id, "Fresh", false)!;
     expect(ownModel(store, bot.id, child.threadId)).toEqual(codex);
     expect(ownModel(store, bot.id, fresh.threadId)).toBeUndefined();
-    const same = store.createTask(bot.id, "Same", false, undefined, undefined, sonnet)!;
+    const same = store.createTask(bot.id, "Same", false, undefined, sonnet)!;
     expect(ownModel(store, bot.id, same.threadId)).toBeUndefined();
   });
 

@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 import type { StoppedBy } from "../../../packages/shared/bot-work.ts";
 import type { PassedOnMessage } from "../../../packages/shared/wire.ts";
 import type { BotAttachment } from "../bot-attachment.ts";
-import { inMyFolderCwd } from "../bot-cwd.ts";
 import type { Coordinator, HandoffOptions, HandoffView, JobFromAway } from "../coordinator.ts";
 import { worktreeBase } from "../helper-worktree.ts";
 import { newSinceLastHandOver, passOn, passOnToFollowUp, type PersonWords } from "../passed-on.ts";
@@ -16,6 +15,7 @@ import type { Teammate } from "../teammates/teammates.ts";
 import { jobFile, withNote, type JobFiles } from "./job-files.ts";
 import { jobTitle, type JobLines } from "./job-lines.ts";
 import { OUTSIDE_STAYS_HERE } from "./outside-lineage.ts";
+import type { ProjectPlace } from "./project-place.ts";
 import type { createQuestionRouting } from "./question-routing.ts";
 
 export interface JobCall {
@@ -26,7 +26,7 @@ export interface JobCall {
   files: string[];
   reply: "resume" | "none";
   consult: boolean;
-  inMyFolder?: boolean;
+  project?: string;
   isolation: "shared" | "worktree";
   doneWhen?: string;
   expecting?: boolean;
@@ -52,7 +52,7 @@ export interface JobAnswer {
 
 export interface BotJobsDeps {
   store: Pick<Store, "bot" | "pairThread" | "taskByThread" | "activePath">;
-  dataDir: string;
+  projectFolder: ProjectPlace["named"];
   coordinator: Coordinator;
   lines: JobLines;
   files: Pick<JobFiles, "copyToBot" | "shown">;
@@ -147,12 +147,14 @@ export function createBotJobs(deps: BotJobsDeps) {
   }
 
   async function folderFor(turn: JobTurn, call: JobCall, away: boolean): Promise<{ folder?: JobFolder } | { error: string }> {
-    if (away) return call.inMyFolder || call.isolation === "worktree" ? { error: "Your folder is on this computer and that bot works on another one: send what it needs in the message." } : {};
-    const cwd = store.taskByThread(turn.bot.id, turn.threadId)?.cwd;
-    const mine = inMyFolderCwd(call.inMyFolder, cwd, deps.dataDir);
-    if (mine.error) return { error: mine.error };
-    if (call.isolation !== "worktree") return mine.cwd ? { folder: { cwd: mine.cwd } } : {};
-    const base = await worktreeBase(deps.ownFolder(cwd));
+    const named = call.project && call.project.toLowerCase() !== "none" ? call.project : undefined;
+    if (away) return named || call.isolation === "worktree" ? { error: "That bot works on another computer, where project and isolation can't be used yet: leave them out and send what it needs in the message." } : {};
+    if (call.project && !named) return call.isolation === "worktree" ? { error: 'project "none" is the other bot\'s own folder, which has no worktree: leave project or isolation out.' } : {};
+    const place = named ? await deps.projectFolder(turn.threadId, named) : undefined;
+    if (place && "error" in place) return place;
+    const cwd = place?.cwd ?? deps.ownFolder(store.taskByThread(turn.bot.id, turn.threadId)?.cwd);
+    if (call.isolation !== "worktree") return cwd ? { folder: { cwd } } : {};
+    const base = await worktreeBase(cwd);
     return "error" in base ? base : { folder: { cwd: base.repo, makeWorktreeOf: base } };
   }
 

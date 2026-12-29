@@ -61,8 +61,7 @@ export function withNewerPreview(messages: Message[], previewMessages: Message[]
 export function botMatches(bot: Bot, visible: Message[], instances: InstanceInfo[], query: string): boolean {
   const found = (text: string | undefined) => text?.toLowerCase().includes(query) === true;
   return found(bot.name) || found(bot.title) || found(botPreview(bot, visible, instances))
-    || bot.tasks?.some((task) => !apartThread(task) && found(task.title)) === true
-    || bot.projects?.some((folder) => found(folder.name)) === true;
+    || bot.tasks?.some((task) => !apartThread(task) && found(task.title)) === true;
 }
 
 export function botPreview(bot: Bot, visible: Message[], instances: InstanceInfo[]): string {

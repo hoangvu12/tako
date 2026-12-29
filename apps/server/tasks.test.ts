@@ -369,7 +369,7 @@ describe("tasks", () => {
       vi.setSystemTime(4_000);
       store.setTaskClosedBy(bot.id, store.createTask(bot.id, "Closed")!.threadId, { botId: bot.id, name: bot.name, at: 4_000 });
       vi.setSystemTime(5_000);
-      store.createTask(bot.id, "Opened by a bot", true, undefined, { botId: "other", name: "Other", at: 5_000 });
+      store.createTask(bot.id, "Opened by a bot", true, { botId: "other", name: "Other", at: 5_000 });
       vi.setSystemTime(5_500);
       store.patchTask(bot.id, store.createTask(bot.id, "Snoozed")!.threadId, { snoozedUntil: 0 });
       vi.setSystemTime(6_000);

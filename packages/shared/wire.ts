@@ -161,8 +161,8 @@ export interface WireTask extends TaskCompactionFields {
   /** The first message already drove a title attempt for this thread, so a
    * later one does not rename a thread the person may have retitled. */
   titleFromFirstMessage?: true;
-  /** Organizational grouping only; never a directory or provider context. */
-  projectId?: string;
+  /** The id of the project this conversation works in; an id no project has reads as none. */
+  project?: string;
   /** The commands the bot runs from this conversation, oldest first. */
   commands?: WireCommand[];
   /** The open jobs this conversation asked other bots for, oldest first. */
@@ -238,13 +238,6 @@ export interface CacheKeepWarmStatus {
   stopped?: string;
 }
 
-/** A lightweight organizational label within one bot. */
-export interface BotProject {
-  id: string;
-  name: string;
-  emoji?: string;
-}
-
 /** Public, package-authored playbooks installed for a bot. Process
  * guidance only, never executable code, credentials, or grants. */
 export interface InstalledPlaybook {
@@ -299,7 +292,6 @@ export interface WireBot extends DefaultBotFields, SkillSwitches {
   mainThreadId?: string;
   /** newest first */
   tasks?: WireTask[];
-  projects?: BotProject[];
   name: string;
   title: string;
   description: string;

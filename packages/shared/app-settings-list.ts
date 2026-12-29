@@ -92,7 +92,6 @@ export const BOT_SETTINGS = {
   cacheKeepWarm: NO_ROW,
   helperModel: NO_ROW,
   skillsOff: OWN_ACTIONS,
-  projects: OWN_ACTIONS,
   playbooks: OWN_ACTIONS,
   installedPackage: STATE,
   pinned: SIDEBAR,

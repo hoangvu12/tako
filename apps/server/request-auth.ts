@@ -455,12 +455,12 @@ export function clientBotPatchViolation(body: unknown): string | null {
 }
 
 /** All a paired device may give a bot it makes: who the bot is, how it looks, its
- * own playbooks and projects, and which of this place's models it runs on. Everything else (what it may
+ * own playbooks, and which of this place's models it runs on. Everything else (what it may
  * do and reach, where it runs, its department, whether it is the Tako or a package's
  * bot) only an admin on the host sets. */
 const BOT_PROFILE_SETTINGS: ReadonlySet<string> = new Set([
   ...CLIENT_BOT_PATCH_FIELDS, ...BOT_PROFILE_PATCH_FIELDS, "hidden",
-  "modelSelection", "requireAvailableModel", "fallback", "limitMode", "projects", "playbooks",
+  "modelSelection", "requireAvailableModel", "fallback", "limitMode", "playbooks",
 ]);
 
 /** The first field of `fields` beyond a bot's profile; null when there is none. */

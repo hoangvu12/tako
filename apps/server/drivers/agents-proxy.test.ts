@@ -495,10 +495,10 @@ describe("agents-proxy MCP surface", () => {
       depth: 0,
     });
     threadResponse = { threadId: "thread-two", title: "QA: PR #2", botId: "bot-asker", botName: "Asker", self: true, state: "queued", position: 2, limit: 3 };
-    const queued = await callTool("start_thread", { title: "QA: PR #2", message: "Review the signup fix.", folder: "QA" });
+    const queued = await callTool("start_thread", { title: "QA: PR #2", message: "Review the signup fix.", project: "garden" });
     expect(queued.result.content[0].text).toContain("2nd in line");
     expect(queued.result.content[0].text).toContain("Its result comes back here and resumes you");
-    expect(lastThreadBody.folder).toBe("QA");
+    expect(lastThreadBody.project).toBe("garden");
     expect(lastThreadBody.toBotId).toBeUndefined();
     threadResponse = { threadId: "thread-three", title: "QA: PR #3", botId: "bot-asker", botName: "Asker", self: true, state: "failed", error: "provider unavailable" };
     const failed = await callTool("start_thread", { title: "QA: PR #3", message: "Review the reset fix." });
@@ -1600,7 +1600,7 @@ describe("coordinate_bots arguments", () => {
     });
     expect(res.result.isError).toBe(true);
     const text = res.result.content[0].text;
-    for (const field of ["bot_ids", "message", "title", "job", "reply", "consult", "in_my_folder", "done_when"]) {
+    for (const field of ["bot_ids", "message", "title", "job", "reply", "consult", "project", "done_when"]) {
       expect(text).toContain(field);
     }
     expect(text).toContain("botIds");

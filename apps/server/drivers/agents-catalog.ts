@@ -243,7 +243,7 @@ const TOOL_DEFINITIONS = [
       title: { type: "string", maxLength: 80, description: "Required for a new job. What the job is, in a few words: its name in the person's lists." },
       job: { type: "string", description: "A job id from a receipt or a brief. Open: your message changes it, or answers the question it waits on. Ended: it's done again with your message. A job given to you: your message is your answer." },
       files: { type: "array", items: { type: "string" }, maxItems: 10, description: "Full paths of files to send along (up to 10). The other bot gets its own copy." },
-      in_my_folder: { type: "boolean", description: "Default true." },
+      project: { type: "string", description: "Where it works, as in start_thread; none: its own folder. Default: your folder." },
       isolation: { type: "string", enum: ["shared", "worktree"], description: "shared (default) or worktree: a new git worktree and branch from your commit; uncommitted edits stay out." },
       reply: { type: "string", enum: ["resume", "none"], description: "resume (default): its end wakes you. none: a job that needs no reply; nothing comes back." },
       consult: { type: "boolean", description: "True for a question it answers from what it knows, acting on nothing; not for work." },

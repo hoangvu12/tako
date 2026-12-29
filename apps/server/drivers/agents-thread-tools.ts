@@ -15,7 +15,7 @@ export const THREAD_TOOL_DEFINITIONS = [
         title: { type: "string", description: "One short line, at most 80 characters, specific enough to tell it apart (e.g. \"QA: PR #412 login fix\")." },
         message: { type: "string", description: "Its complete first message: everything the run needs." },
         task_id: { type: "string", description: "The key of the tracked task this thread works on, from create_tracked_tasks. Left out, a task is made from the title." },
-        folder: { type: "string", description: "One of your existing folders to file it under, only when the person named one." },
+        project: { type: "string", description: "Where it works: a project's name, a folder's full path, or a repository's address to clone. A new one is added by itself. Left out: the folder this conversation works in." },
         skills: { type: "array", maxItems: 20, items: { type: "string" }, description: "Skills from read_skill it starts with." },
         mcp_servers: { type: "array", maxItems: 20, items: { type: "string" }, description: "MCP servers it starts with." },
         model_selection: {

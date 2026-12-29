@@ -59,7 +59,7 @@ type OwnSetting = "on unless turned off" | "off or empty at first" | "unset at f
 const OWN_SETTINGS: Record<keyof BotRecord, OwnSetting> = {
   notifications: "on unless turned off", readsOtherChats: "on unless turned off", memoryEnabled: "on unless turned off", voiceNotes: "on unless turned off",
   composio: "on unless turned off", helperModel: "on unless turned off",
-  title: "off or empty at first", description: "off or empty at first", avatarUrl: "off or empty at first", modelChosen: "off or empty at first", projects: "off or empty at first",
+  title: "off or empty at first", description: "off or empty at first", avatarUrl: "off or empty at first", modelChosen: "off or empty at first",
   speakReplies: "off or empty at first", xResearch: "off or empty at first", parkDirectMessages: "off or empty at first", recordBrowserSteps: "off or empty at first", autoStartVps: "off or empty at first",
   section: "off or empty at first", pinned: "off or empty at first", sidebarHidden: "off or empty at first",
   connectorTools: "unset at first", connectorScopes: "unset at first", toolScope: "unset at first", mcpServers: "unset at first", mcpServersOff: "unset at first", fallback: "unset at first", peers: "unset at first",

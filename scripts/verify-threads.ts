@@ -13,12 +13,11 @@ try {
   const { bots } = await api("GET", "/api/bots?messages=0");
   const pepper = bots.find((bot: { name: string }) => bot.name === "Pepper");
   await api("PUT", "/api/config", { profile: { name: "Threads preview" } });
-  const { project: folder } = await api("POST", `/api/bots/${pepper.id}/projects`, { name: "Email" });
   const { instances } = await api("GET", "/api/instances");
   const models = instances.find((instance: { instanceId: string }) => instance.instanceId === "claude").models.options;
   let gmailThread = pepper.threadId;
   for (const [index, title] of ["Website ideas", "Triage Gmail", "Triage iCloud"].entries()) {
-    const threadId = index === 0 ? pepper.threadId : (await api("POST", `/api/bots/${pepper.id}/tasks`, { title, projectId: folder.id })).task.threadId;
+    const threadId = index === 0 ? pepper.threadId : (await api("POST", `/api/bots/${pepper.id}/tasks`, { title })).task.threadId;
     await api("PATCH", `/api/bots/${pepper.id}/tasks/${threadId}`, {
       title, modelSelection: { instanceId: "claude", model: models[index % models.length].id },
     });

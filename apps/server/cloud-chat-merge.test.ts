@@ -73,24 +73,23 @@ describe("one conversation both have", () => {
 });
 
 describe("planning across bots", () => {
-  const bots = [{ id: "ava", threadId: "main", tasks: [task("main")], projects: [{ id: "p1", name: "One" }] }];
+  const bots = [{ id: "ava", threadId: "main", tasks: [task("main")] }];
   const cloudSide = (threads: Record<string, Message[]>, extraTasks: TaskRecord[] = []) =>
     side([{ ...bots[0]!, tasks: [task("main"), ...extraTasks] }], threads);
 
   it("adds a conversation My Cloud never had with only what a conversation is, and skips chats of bots it lacks", () => {
-    const carried = task("new", { title: "Plan", createdAt: 100, projectId: "p1", cwd: "/Users/me/work",
+    const carried = task("new", { title: "Plan", createdAt: 100, cwd: "/Users/me/work",
       modelSelection: { instanceId: "local-llm", model: "m" }, resumeCursors: { claude: "session" }, lastInstanceId: "claude", unread: true, pinned: true,
       surface: { kind: "this-computer" } as never, handedMessages: {}, appliedCompactionId: "x" });
     const desktop = side(
-      [{ ...bots[0]!, tasks: [task("main"), carried, task("in-gone-project", { createdAt: 100, projectId: "gone" })] }, { id: "only-here", threadId: "solo", tasks: [task("solo")] }],
-      { main: chain(["m1", 1]), new: chain(["n1", 100], ["n2", 101]), "in-gone-project": chain(["g1", 100]), solo: chain(["s1", 5]),
+      [{ ...bots[0]!, tasks: [task("main"), carried, task("other", { createdAt: 100 })] }, { id: "only-here", threadId: "solo", tasks: [task("solo")] }],
+      { main: chain(["m1", 1]), new: chain(["n1", 100], ["n2", 101]), other: chain(["g1", 100]), solo: chain(["s1", 5]),
         r9: chain(["h1", 5]), dm: chain(["dm1", 5]) });
     const plan = planChatMerge(desktop, cloudSide({ main: chain(["m1", 1]) }));
     expect(plan).toMatchObject({ conversations: 2, messages: 3, intoExisting: 0, skippedBots: 1, deleted: 0 });
     const added = plan.threads.find((entry) => entry.threadId === "new")!;
-    expect(added.task).toEqual({ threadId: "new", title: "Plan", createdAt: 100, projectId: "p1", pinned: true, updatedAt: 101, lastThreadOrderAt: 101, resumeCursors: {}, unread: false });
-    expect(plan.threads.find((entry) => entry.threadId === "in-gone-project")!.task).not.toHaveProperty("projectId");
-    expect(plan.threads.map((entry) => entry.threadId).sort()).toEqual(["in-gone-project", "new"]);
+    expect(added.task).toEqual({ threadId: "new", title: "Plan", createdAt: 100, pinned: true, updatedAt: 101, lastThreadOrderAt: 101, resumeCursors: {}, unread: false });
+    expect(plan.threads.map((entry) => entry.threadId).sort()).toEqual(["new", "other"]);
   });
 
   it("leaves out a conversation My Cloud deleted: it has a message from before the newest one both share", () => {

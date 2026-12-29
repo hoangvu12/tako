@@ -188,16 +188,12 @@ describe("transcript pages on bot frames", () => {
     for (const bot of imported.bots) expect(paged(bot.id)).toHaveLength(1);
   });
 
-  it("answers thread and folder routes with the newest page, and a switch without ?messages with the whole thread", async () => {
+  it("answers thread routes with the newest page, and a switch without ?messages with the whole thread", async () => {
     const bot = await longBot();
     const renamed = await api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { title: "Again" });
     expect(renamed.status).toBe(200);
     expect(texts(renamed.body.bot.messages)).toEqual(newestPage);
     expect(renamed.body.bot.hasMore).toBe(true);
-
-    const folder = await api("POST", `/api/bots/${bot.id}/projects`, { name: "Folder" });
-    expect(folder.status).toBe(201);
-    expect(texts(folder.body.bot.messages)).toEqual(newestPage);
 
     expect((await api("POST", `/api/bots/${bot.id}/tasks`, {})).status).toBe(201);
     const whole = await api("POST", `/api/bots/${bot.id}/tasks/${bot.threadId}`);

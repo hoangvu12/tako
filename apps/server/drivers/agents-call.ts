@@ -412,9 +412,9 @@ export async function callTool(called: string, typed: Json, given: ToolCallConte
     const message = String(args.message ?? "").trim();
     if (!title || !message) return { text: "start_thread needs title (one short line) and message (the complete first message).", isError: true };
     if (typeof args.bot_id === "string" && args.bot_id.trim()) return { text: "start_thread opens a thread of your own. To give another bot work, use coordinate_bots.", isError: true };
-    const folder = typeof args.folder === "string" ? args.folder.trim() : "";
+    const project = typeof args.project === "string" ? args.project.trim() : "";
     const body: Json & { modelSelection?: { instanceId: string; model: string } } = { fromBotId: BOT_ID, fromThreadId: THREAD_ID, title, message, depth: DEPTH };
-    if (folder) body.folder = folder;
+    if (project) body.project = project;
     if (typeof args.task_id === "string" && args.task_id.trim()) body.taskId = args.task_id.trim();
     const skills = Array.isArray(args.skills) ? args.skills.flatMap((skill) => (typeof skill === "string" && skill.trim() ? [skill.trim()] : [])) : [];
     if (skills.length) body.skills = skills;

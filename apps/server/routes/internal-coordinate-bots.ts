@@ -17,7 +17,7 @@ const call = z.object({
   files: z.array(z.string().trim().min(1)).max(10).default([]),
   reply: z.enum(["resume", "none"]).default("resume"),
   consult: z.boolean().default(false),
-  inMyFolder: z.boolean().optional(),
+  project: z.string().trim().max(4_096).transform((value) => value || undefined).optional(),
   isolation: z.enum(["shared", "worktree"]).default("shared"),
   doneWhen: z.string().trim().max(1_000).transform((value) => value || undefined).optional(),
   expecting: z.boolean().optional(),

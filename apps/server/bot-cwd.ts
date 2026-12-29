@@ -1,10 +1,12 @@
 import { statSync } from "node:fs";
 import { homedir } from "node:os";
-import { isAbsolute, relative, resolve } from "node:path";
+import { isAbsolute, resolve } from "node:path";
 
 import { isOwnThreadFolder } from "../../packages/shared/thread-folder.ts";
 import { DATA_DIR } from "./config.ts";
+import { worktreesDir } from "./worktrees/make.ts";
 import { foreignDataDir, pickedFolderLost } from "./own-folders.ts";
+import { isInside } from "./projects/folder.ts";
 
 const SYSTEM_FOLDERS = new Set([
   "/", "/System", "/Library", "/Applications", "/Users", "/Volumes", "/usr", "/bin", "/sbin", "/etc", "/var", "/opt", "/private",
@@ -49,13 +51,5 @@ export function folderToFollow(bot: { id: string; cwd?: string }, threadId: stri
 export function sharedProjectFolder(cwd: string | null | undefined, dataDir: string): string | undefined {
   const checked = cwd ? validateBotCwd(cwd) : undefined;
   if (!checked?.ok || !checked.cwd) return undefined;
-  const inside = relative(resolve(dataDir), checked.cwd);
-  return inside === "" || (!inside.startsWith("..") && !isAbsolute(inside)) ? undefined : checked.cwd;
-}
-
-export function inMyFolderCwd(wanted: boolean | undefined, senderCwd: string | null | undefined, dataDir: string): { cwd?: string; error?: string } {
-  if (wanted === false) return {};
-  const cwd = sharedProjectFolder(senderCwd, dataDir);
-  if (cwd) return { cwd };
-  return wanted ? { error: "This conversation has no project folder to share (it works in its own private folder), so in_my_folder cannot be used. Leave it out; do not retry it." } : {};
+  return isInside(checked.cwd, resolve(dataDir)) && !isInside(checked.cwd, resolve(worktreesDir(dataDir))) ? undefined : checked.cwd;
 }

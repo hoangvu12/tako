@@ -29,7 +29,7 @@ function watch(store: Store, busy = { now: false }) {
 async function openedThread() {
   const store = new Store(() => sonnet);
   const bot = store.createBot({ name: "Fixer" });
-  const task = store.createTask(bot.id, "Switch fix", false, undefined, { botId: bot.id, name: bot.name, threadId: bot.threadId, at: Date.now() })!;
+  const task = store.createTask(bot.id, "Switch fix", false, { botId: bot.id, name: bot.name, threadId: bot.threadId, at: Date.now() })!;
   const watching = watch(store);
   await watching.watcher.open(bot.id, task.threadId, bot.threadId, { kind: "outside" }, async () => ({ state: "running" }));
   const exchange = async (asked: string, replied: string, stillBusy = false) => {

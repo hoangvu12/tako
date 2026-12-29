@@ -31,7 +31,7 @@ import type { GroupGoalRunCardData } from "../../packages/shared/group-goal-run.
 import type { HandedState } from "./delta-context.ts";
 import type {
   BotActivity, TaskClosedBy, TaskOpenedBy, TaskUsage, WireBot,
-  WireMessage, WireTask, BotProject as BotProjectRecord,
+  WireMessage, WireTask,
 } from "../../packages/shared/wire.ts";
 import { taskCountsAsBotUnread } from "./bot-unread.ts";
 import { mainThread, staysLastAsked } from "./main-thread.ts";
@@ -44,13 +44,10 @@ import { appsFromCreator } from "./inherited-apps.ts";
 import { ThreadCache, type ThreadState } from "./thread-cache.ts";
 import { pageBefore, tailPage, type ThreadPage } from "./thread-pages.ts";
 import { threadPreviewPages } from "./thread-previews.ts";
-import { isProjectEmoji } from "./project-emoji.ts";
-export { isProjectEmoji };
 export type {
   BotActivity, OptionCardData,
   SecretRequestCardData, Surface, TaskClosedBy, TaskOpenedBy, TaskUsage,
 } from "../../packages/shared/wire.ts";
-export type { BotProject as BotProjectRecord } from "../../packages/shared/wire.ts";
 export type { InstalledPlaybook, InstalledPackageMetadata, TakoColor, TakoExpression } from "../../packages/shared/wire.ts";
 
 export type Message = WireMessage;
@@ -83,11 +80,20 @@ export function toWireTask(task: TaskRecord, botModel: ModelSelection): WireTask
 }
 
 const TASK_PATCH_FIELDS = [
-  "title", "projectId", "modelSelection", "fallback",
+  "title", "project", "modelSelection", "fallback",
   "unread", "lastReadMessageId", "rewound", "archivedAt", "pinned", "pinnedMessageId", "resumeCursors", "lastInstanceId", "cwd",
   "routineRunId", "background", "side", "parent", "subagent", "surface", "surfaceSource", "snoozedUntil", "modelChosen", "link", "linkAuto", "appliedCompactionId", "setupRequest", "chatGroup", "outside", "compactIdle", "cacheExpiresAt", "usage", "lastContextModel",
 ] as const satisfies readonly (keyof TaskRecord)[];
 export type TaskPatch = Partial<Pick<TaskRecord, typeof TASK_PATCH_FIELDS[number]>>;
+
+function dropHandMadeFolders(bots: readonly BotRecord[]): boolean {
+  const holders = bots.flatMap((bot) => [bot, ...(bot.tasks ?? [])]).filter((holder) => "projects" in holder || "projectId" in holder);
+  for (const holder of holders as Array<{ projects?: unknown; projectId?: unknown }>) {
+    delete holder.projects;
+    delete holder.projectId;
+  }
+  return holders.length > 0;
+}
 
 function persistedPin<T extends { pinned?: boolean }>(task: T): T {
   if (task.pinned === true) return task;
@@ -186,7 +192,7 @@ export class Store {
     if (botsRead.state === "loaded") this.botsFile.loaded(botsRead.text);
     this.rememberSections(this.bots.map((bot) => bot.section));
     const isBot = (id: string) => this.bots.some((bot) => bot.id === id);
-    let botsMigrated = rebaseStoredFolders(this.bots, DATA_DIR, isBot);
+    let botsMigrated = [rebaseStoredFolders(this.bots, DATA_DIR, isBot), dropHandMadeFolders(this.bots)].some(Boolean);
     let chiefSeen = false;
     for (const b of this.bots) {
       if (b.busy || (b.activity !== undefined && b.activity !== "idle")) botsMigrated = true;
@@ -263,10 +269,6 @@ export class Store {
       botsMigrated = true;
     }
     for (const b of this.bots) {
-      if (b.projects?.some((project) => "modelSelection" in project)) {
-        b.projects = b.projects.map(({ id, name, emoji }) => ({ id, name, ...(isProjectEmoji(emoji) ? { emoji } : {}) }));
-        botsMigrated = true;
-      }
       if (!b.tasks?.length) {
         b.tasks = [{
           threadId: b.threadId,
@@ -1268,46 +1270,6 @@ export class Store {
     return cwd;
   }
 
-  project(botId: string, projectId: string): BotProjectRecord | undefined {
-    return this.bot(botId)?.projects?.find((project) => project.id === projectId);
-  }
-
-  createProject(botId: string, name: string, emoji?: string | null): BotProjectRecord | null {
-    const bot = this.bot(botId);
-    if (!bot || !name.trim() || (emoji != null && !isProjectEmoji(emoji))) return null;
-    const project: BotProjectRecord = {
-      id: newId(), name: name.trim().slice(0, 80),
-      ...(emoji == null ? {} : { emoji }),
-    };
-    bot.projects = [...(bot.projects ?? []), project];
-    this.saveBots();
-    this.emit({ type: "bot", botId });
-    return project;
-  }
-
-  patchProject(botId: string, projectId: string, patch: { name?: string; emoji?: string | null }): BotProjectRecord | null {
-    const project = this.project(botId, projectId);
-    if (!project || (patch.name !== undefined && !patch.name.trim()) || (patch.emoji != null && !isProjectEmoji(patch.emoji))) return null;
-    if (patch.name !== undefined) project.name = patch.name.trim().slice(0, 80);
-    if (patch.emoji === null) delete project.emoji;
-    else if (patch.emoji !== undefined) project.emoji = patch.emoji;
-    this.saveBots();
-    this.emit({ type: "bot", botId });
-    return project;
-  }
-
-  reorderProjects(botId: string, projectIds: string[]): BotProjectRecord[] | null {
-    const bot = this.bot(botId);
-    const projects = bot?.projects ?? [];
-    if (!bot || projectIds.length !== projects.length || new Set(projectIds).size !== projects.length) return null;
-    const byId = new Map(projects.map((project) => [project.id, project]));
-    if (projectIds.some((id) => !byId.has(id))) return null;
-    bot.projects = projectIds.map((id) => byId.get(id)!);
-    this.saveBots();
-    this.emit({ type: "bot", botId });
-    return bot.projects;
-  }
-
   reorderBots(botIds: string[]): BotRecord[] | null {
     if (!botIds.length || new Set(botIds).size !== botIds.length) return null;
     const byId = new Map(this.bots.map((bot) => [bot.id, bot]));
@@ -1317,18 +1279,6 @@ export class Store {
     this.saveBots();
     this.emit({ type: "bots.order" });
     return this.bots;
-  }
-
-  deleteProject(botId: string, projectId: string): BotRecord | null {
-    const bot = this.bot(botId);
-    if (!bot || !this.project(botId, projectId)) return null;
-    bot.projects = bot.projects!.filter((project) => project.id !== projectId);
-    for (const task of bot.tasks ?? []) {
-      if (task.projectId === projectId) delete task.projectId;
-    }
-    this.saveBots();
-    this.emit({ type: "bot", botId });
-    return bot;
   }
 
   private firstUserLine(threadId: string): string | null {
@@ -1373,11 +1323,16 @@ export class Store {
     return bot ? (this.hosted?.limitsOf(bot, threadId) ?? bot).approvals : undefined;
   }
 
+  placeThread(botId: string, threadId: string, place: { cwd: string; project?: string }): TaskRecord | null {
+    const task = this.taskByThread(botId, threadId);
+    if (!task || (task.cwd === place.cwd && task.project === place.project)) return task ?? null;
+    return this.patchTask(botId, threadId, { cwd: place.cwd, project: place.project });
+  }
+
   patchTask(botId: string, threadId: string, patch: TaskPatch): TaskRecord | null {
     const bot = this.bot(botId);
     const task = this.taskByThread(botId, threadId);
     if (!bot || !task) return null;
-    if (patch.projectId !== undefined && this.ownBot(botId) && !this.project(botId, patch.projectId)) return null;
     const alreadyRead = task.unread === false && patch.unread === false && Object.keys(patch).length === 1;
     this.commitBotChange(bot, "the thread change", () => {
       for (const key of TASK_PATCH_FIELDS) {
@@ -1450,12 +1405,11 @@ export class Store {
     bot.pinnedMessageId = task.pinnedMessageId;
   }
 
-  createTask(botId: string, title?: string, activate = true, projectId?: string, openedBy?: TaskOpenedBy,
+  createTask(botId: string, title?: string, activate = true, openedBy?: TaskOpenedBy,
     modelSelection?: ModelSelection, cwd?: string, side = false, background = false): TaskRecord | null {
     const bot = this.bot(botId);
     if (!bot) return null;
-    if (projectId !== undefined && !this.project(botId, projectId)) return null;
-    const task = this.buildTask(bot, title, projectId, openedBy, modelSelection, cwd);
+    const task = this.buildTask(bot, title, openedBy, modelSelection, cwd);
     Object.assign(task, side ? { side: true } : {}, background ? { background: true } : {});
     this.commitBotChange(bot, "the new thread", () => {
       bot.tasks = [task, ...(bot.tasks ?? [])];
@@ -1471,14 +1425,14 @@ export class Store {
     const half = bot.tasks!.find(({ openedBy, outside: fromOutside }) =>
       openedBy?.kind === "pair" && openedBy.botId === withBot.botId && Boolean(fromOutside) === outside);
     if (half) return half;
-    const task = this.buildTask(bot, `@${withBot.name}`, undefined, { ...withBot, kind: "pair", at: Date.now() });
+    const task = this.buildTask(bot, `@${withBot.name}`, { ...withBot, kind: "pair", at: Date.now() });
     if (outside) task.outside = true;
     this.commitBotChange(bot, "the conversation between the two bots", () => { bot.tasks = [task, ...bot.tasks!]; });
     this.emit({ type: "bot", botId });
     return task;
   }
 
-  private buildTask(bot: BotRecord, title?: string, projectId?: string, openedBy?: TaskOpenedBy,
+  private buildTask(bot: BotRecord, title?: string, openedBy?: TaskOpenedBy,
     modelSelection?: ModelSelection, cwd?: string): TaskRecord {
     const createdAt = Date.now();
     return {
@@ -1487,7 +1441,6 @@ export class Store {
       createdAt,
       updatedAt: createdAt,
       ...(cwd !== undefined ? { cwd } : {}),
-      ...(projectId ? { projectId } : {}),
       ...(openedBy ? { openedBy: structuredClone(openedBy) } : {}),
       resumeCursors: {},
       ...(modelSelection && !sameModelSelection(modelSelection, bot.modelSelection) ? { modelSelection: structuredClone(modelSelection) } : {}),

@@ -277,7 +277,7 @@ import { skillExport } from "./skill-export.ts";
 import { pickBotName } from "./names.ts";
 import { botMadeDefaults, newBotDefaultsSchema } from "./new-bot-defaults.ts";
 import { personTypedAWordOf, expandLearnTurnText, learnSource } from "./skill-learn.ts";
-import { skillCurator, skillsReadInTurn } from "./skill-curator.ts"; import { createSkillLearning } from "./host/skill-learning.ts"; import { withThreadMcp } from "./thread-picks.ts"; import { createThreadStart } from "./host/thread-start.ts";
+import { skillCurator, skillsReadInTurn } from "./skill-curator.ts"; import { createSkillLearning } from "./host/skill-learning.ts"; import { withThreadMcp } from "./thread-picks.ts"; import { createThreadStart } from "./host/thread-start.ts"; import { createProjectPlace, type Place } from "./host/project-place.ts"; import { createProjects } from "./projects/projects.ts"; import { createProjectRoutes } from "./routes/projects.ts";
 import { connectedAppsForSetup, expandSetupTurnText, setupModeActive, setupSystemPrompt, type SetupConnectedApps } from "./setup-mode.ts"; import { setupTurnText, takeSetupRequest } from "./setup-request.ts"; import { setupSuggestionsFor } from "./setup-suggestions.ts"; import { createSetupRequestRoutes } from "./routes/setup-request.ts";
 import type { SkillRequestCardData } from "../../packages/shared/skill-request.ts";
 import { botFolder, checkSoulDrift, readSoulDrift, soulFile, writeSoulMirror } from "./bot-folder.ts";
@@ -6368,8 +6368,8 @@ async function beginTurn(
       let contextReset = selection.compacted > 0 && record?.id !== task.appliedCompactionId;
       if (contextReset) store.patchTask(bot.id, threadId, { resumeCursors: {} });
       // Engines keep a session in the folder it started in, so a thread that follows its bot to the bot's working folder starts a new one there.
-      const settledFolder = settleChatFolder({ stored: task.cwd, botCwd: bot.cwd, botId: bot.id, threadId, dataDir: DATA_DIR, isBot: (id) => Boolean(store.bot(id)), worksInFolders: supportsWorkspaceFiles(instance.driverKind) }); if (settledFolder) store.patchTask(bot.id, threadId, { cwd: settledFolder.cwd, resumeCursors: {} });
-      const followed = folderToFollow(bot, threadId, task.cwd, { worksInFolders: supportsWorkspaceFiles(instance.driverKind), keepsPrivateFolder: inChatAppGroup, dataDir: DATA_DIR }); if (followed) store.patchTask(bot.id, threadId, { cwd: followed, resumeCursors: {} });
+      const settledFolder = settleChatFolder({ stored: task.cwd, botCwd: bot.cwd, botId: bot.id, threadId, dataDir: DATA_DIR, isBot: (id) => Boolean(store.bot(id)), worksInFolders: supportsWorkspaceFiles(instance.driverKind) }); if (settledFolder) store.patchTask(bot.id, threadId, { cwd: settledFolder.cwd, project: undefined, resumeCursors: {} });
+      const followed = folderToFollow(bot, threadId, task.cwd, { worksInFolders: supportsWorkspaceFiles(instance.driverKind), keepsPrivateFolder: inChatAppGroup, dataDir: DATA_DIR }); if (followed) store.patchTask(bot.id, threadId, { cwd: followed, project: undefined, resumeCursors: {} });
 
       // After a rewind the native session still holds the abandoned branch; the flag clears only once dispatched, or a failed dispatch loses the next attempt's history.
       const rewound = Boolean(task.rewound);
@@ -6490,6 +6490,7 @@ async function beginTurn(
           ? store.pinTaskCwd(bot.id, threadId, privateWorkspace, { privateOnly: lockedThread(threadId) })
           : null;
       const cwd = pinnedCwd ?? undefined; const checkpointCwd = cwd && cwd !== privateWorkspace ? cwd : undefined;
+      if (checkpointCwd && !projects.byId(store.taskByThread(bot.id, threadId)?.project)) void projectPlace.settle(bot.id, threadId, checkpointCwd).catch((error: unknown) => console.warn(`projects: ${checkpointCwd} was not added: ${(error as Error).message}`));
       const systemMessagesMidConversation = instance.models.options.some((option) => option.id === model && option.systemMessagesMidConversation);
       const ownSkills = carried || privateWorkspace || agentsMounted
         ? skillsHost.turnSkills(store.bot(bot.id) ?? bot, threadId, instance, { ownEngineSetup, inPrivateFolder: cwd === privateWorkspace, systemMessagesMidConversation }, carried) : { list: "", changes: "", linked: [] };
@@ -7144,7 +7145,7 @@ const runHealth = startRunHealth({ dataDir: DATA_DIR, turns: () => liveTurnByThr
   goalState: unattendedDispatchState,
   movingSince: (botId) => { const moved = store.bot(botId)?.movedTo; return moved?.state === "moving" ? moved.at : undefined; }, archivedSince: (botId) => store.bot(botId)?.archivedAt,
   createTask: (botId, title, run) => {
-    const task = store.createTask(botId, title, false, undefined, undefined, undefined, undefined, false, true);
+    const task = store.createTask(botId, title, false, undefined, undefined, undefined, false, true);
     if (task && run?.triggerSource === "webhook") outsideLineage.mark(task.threadId);
     return task;
   },
@@ -7764,7 +7765,7 @@ const webhooks = new WebhookManager({
   },
   resolvePostThread: (trigger) => {
     if (trigger.resultsThreadId && store.taskByThread(trigger.botId, trigger.resultsThreadId)) return trigger.resultsThreadId;
-    return store.createTask(trigger.botId, "Updates", false, undefined, undefined, undefined, undefined, false, true)?.threadId;
+    return store.createTask(trigger.botId, "Updates", false, undefined, undefined, undefined, false, true)?.threadId;
   } }); scriptYeses.keepOnly(routines.listRoutines().flatMap(({ botId, probe }) => probe?.code ? [savedScriptId(botId, probe.code)] : [])); routineGone = (routineId) => { routineHost.events.forget(routineId); const linked = webhooks.forRoutine(routineId); if (linked) webhooks.remove(linked.id); };
 const webhookRequests = new WebhookRequestService({ store, webhooks, botName: (botId) => store.bot(botId)?.name ?? "the bot" });
 const triggerInfo = createTriggerInfoHost({ store, webhooks, webhookBase: () => webhookIngressStatus().baseUrl, bots: () => store.bots, routineUsage: () => spend.routineUsage(), routines: () => routines!, timeZone: routineTimeZone });
@@ -8624,7 +8625,9 @@ const threadResults = createThreadResults({ store, hostedBots: remoteThreads.hos
 } });
 const teammates = createTeammates({ link: deviceLink, rows: deviceBots.botsElsewhere });
 const otherBotChats = createOtherBotChats({ link: deviceLink, bot: (id) => (runsHere(id) ? store.bot(id) ?? undefined : undefined), recallThreads, store, pastChats });
-const botJobs = createBotJobs({ store, dataDir: DATA_DIR, coordinator, lines: jobLines, files: jobFiles, questions: questionRouting, resolver: async (from) => { const resolve = await botDirectory.resolver(from); return (named) => resolve(named); },
+const projects = createProjects({ dataDir: DATA_DIR, link: deviceLink, changed: () => { listChanged("projects"); home?.soon(); } });
+const projectPlace = createProjectPlace({ dataDir: DATA_DIR, store, projects, staysPrivate: lockedThread }); ROUTES.push(createProjectRoutes({ projects, thisDevice: deviceLink.id }));
+const botJobs = createBotJobs({ store, projectFolder: projectPlace.named, coordinator, lines: jobLines, files: jobFiles, questions: questionRouting, resolver: async (from) => { const resolve = await botDirectory.resolver(from); return (named) => resolve(named); },
   away: teammateAway, outside: outsideDrivenThread, inReach: jobInReach, waitingFor: queuedStatus, kickAway: () => awayJobs.kick(),
   refusal: (botId, from) => {
     const away = teammateAway(botId), bot = store.bot(botId), asker = store.bot(from.botId)!;
@@ -8875,7 +8878,7 @@ const sharedSettings = createSharedSettings({ dataDir: DATA_DIR, self: thisDevic
   appAccounts: { defaults: () => accountChoicesOrThrow(DATA_DIR).defaults, set: (slug, accountId) => setAppDefaultAccount({ slug, accountId }) },
   fetchPicture: profilePictures(deviceLink), heldOnHome: () => sidebarOnHome.heldOnHome(), prefsChanged,
   changed: () => { listChanged("settings"); home?.soon(); } });
-const computers = startComputers({ dataDir: DATA_DIR, homeStore: savedSecrets, home: homeVaults, homeSync: () => home, store, devices: { list: deviceLink.devices, use: deviceControl.view, selfHasDesktop: thisComputerHere }, movedAway: (id) => Boolean(movedOut.get(id)), language: appLanguage, botChanged: (bot) => broadcast({ kind: "bot", bot: wireBot(bot) }), hasComputersChanged: () => broadcast({ kind: "config", ...configStatus() }) }); home = startHome({ dataDir: DATA_DIR, link: deviceLink, planFor: homePlan.planFor, synced: () => { apiKeys.synced(); computers.synced(); }, docs: [apiKeys.doc, ...sharedDocs({ dataDir: DATA_DIR, savedSecrets, logins, connectors: connectorSync, tokenApps, appAccounts: appAccounts.store, newBotDefaults: { here: () => cfg, save: (value) => { saveConfig({ newBotDefaults: value }); Object.assign(cfg, loadConfig()); } } }), computers.doc, personZone.shared, sharedSettings.doc, ...personalDocs({ dataDir: DATA_DIR, self: thisDevice, contacts: vaultContacts, mailboxes: emailService.store }), sharedFactsDoc({ scope: userScope(ABOUT_OWNER), databaseWasDamaged: wasDamagedAtStart })] }); homeVaults.serve(deviceLink, home.state); apiKeys.start(); appAccounts.start(deviceLink, home.state); startDeletedBots({ dataDir: DATA_DIR, link: deviceLink, store, movedOut, vault: homeVaults, grants: [logins, savedSecrets], otherDevicesListing: (id) => deviceBots.botsElsewhere().filter((row) => row.id === id).map((row) => row.owner) }); const sidebarOnHome = startSidebarOnHome({ link: deviceLink, home: homeVaults, state: home.state, store, settings: sharedSettings, indexedSections: () => deviceBots.index.lastRead()?.sections ?? null }); ROUTES.push(computers.routes, home.routes, createSidebarSectionRoutes({ store, onHome: sidebarOnHome, maxBots: MAX_WORKSPACE_BOTS, wireBot })); serveIndexOnHome({ dataDir: DATA_DIR, link: deviceLink, isHome: () => indexHome(deviceLink, home!.home()) === deviceLink.id, homeChosenAt: () => home!.chosenAt(), store });
+const computers = startComputers({ dataDir: DATA_DIR, homeStore: savedSecrets, home: homeVaults, homeSync: () => home, store, devices: { list: deviceLink.devices, use: deviceControl.view, selfHasDesktop: thisComputerHere }, movedAway: (id) => Boolean(movedOut.get(id)), language: appLanguage, botChanged: (bot) => broadcast({ kind: "bot", bot: wireBot(bot) }), hasComputersChanged: () => broadcast({ kind: "config", ...configStatus() }) }); home = startHome({ dataDir: DATA_DIR, link: deviceLink, planFor: homePlan.planFor, synced: () => { apiKeys.synced(); computers.synced(); }, docs: [apiKeys.doc, ...sharedDocs({ dataDir: DATA_DIR, savedSecrets, logins, connectors: connectorSync, tokenApps, appAccounts: appAccounts.store, newBotDefaults: { here: () => cfg, save: (value) => { saveConfig({ newBotDefaults: value }); Object.assign(cfg, loadConfig()); } } }), computers.doc, personZone.shared, sharedSettings.doc, projects.doc, ...personalDocs({ dataDir: DATA_DIR, self: thisDevice, contacts: vaultContacts, mailboxes: emailService.store }), sharedFactsDoc({ scope: userScope(ABOUT_OWNER), databaseWasDamaged: wasDamagedAtStart })] }); homeVaults.serve(deviceLink, home.state); apiKeys.start(); appAccounts.start(deviceLink, home.state); startDeletedBots({ dataDir: DATA_DIR, link: deviceLink, store, movedOut, vault: homeVaults, grants: [logins, savedSecrets], otherDevicesListing: (id) => deviceBots.botsElsewhere().filter((row) => row.id === id).map((row) => row.owner) }); const sidebarOnHome = startSidebarOnHome({ link: deviceLink, home: homeVaults, state: home.state, store, settings: sharedSettings, indexedSections: () => deviceBots.index.lastRead()?.sections ?? null }); ROUTES.push(computers.routes, home.routes, createSidebarSectionRoutes({ store, onHome: sidebarOnHome, maxBots: MAX_WORKSPACE_BOTS, wireBot })); serveIndexOnHome({ dataDir: DATA_DIR, link: deviceLink, isHome: () => indexHome(deviceLink, home!.home()) === deviceLink.id, homeChosenAt: () => home!.chosenAt(), store });
 function showChangedSettings(bot: Pick<BotRecord, "id" | "name"> & { color?: BotRecord["color"] }, threadId: string, requestId: string, change: SettingsChange): void {
   const asking = store.messagesFor(threadId).find((message) => message.card?.requestId === requestId);
   const card = settingsChangedCard(change, conversationLanguage(threadId), requestId, Boolean(asking));
@@ -10237,8 +10240,11 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         if ("existing" in fields) return json(res, 200, { ...fields.existing, botId: from.id, botName: from.name, existing: true });
         const startsOn = picked?.ok ? picked.selection : parentThreadModel(from.id, fromThreadId), inheritedModel = startsOn && withoutFastMode(startsOn);
         const jobId = jobHelpers.jobOf(internalCapability.handoffId);
-        const task = store.createTask(from.id, title, false, fields.projectId, { botId: from.id, name: from.name, threadId: fromThreadId, ...(jobId ? { delegationId: jobId } : {}), at: Date.now() }, inheritedModel, fields.projectId ? undefined : jobId && await jobHelpers.ensureFolder(jobId), false, true);
-        if (!task) return json(res, 500, { error: "couldn't create that thread" }); remoteThreads.keepOpened(fromThreadId, task); outsideLineage.carry(fromThreadId, task.threadId);
+        const place: Partial<Place> | { error: string } | undefined = typeof body.project === "string" ? await projectPlace.named(fromThreadId, body.project) : jobId ? { cwd: await jobHelpers.ensureFolder(jobId) } : projectPlace.sameAs(fromThreadId);
+        if (place && "error" in place) return json(res, 400, { error: place.error });
+        requireActiveInternalCapability(); if (res.destroyed) return;
+        const task = store.createTask(from.id, title, false, { botId: from.id, name: from.name, threadId: fromThreadId, ...(jobId ? { delegationId: jobId } : {}), at: Date.now() }, inheritedModel, place?.cwd, false, true);
+        if (!task) return json(res, 500, { error: "couldn't create that thread" }); if (place?.cwd && place.project) store.placeThread(from.id, task.threadId, { cwd: place.cwd, project: place.project }); remoteThreads.keepOpened(fromThreadId, task); outsideLineage.carry(fromThreadId, task.threadId);
         const opened = { id: task.threadId, title: task.title }, mcp = await threadStart.equip(from, fromThreadId, fields, opened);
         threadStarters.set(task.threadId, threadPersonKey(fromThreadId));
         openedLines.opened(fromThreadId, { botId: from.id, threadId: task.threadId, title: task.title });

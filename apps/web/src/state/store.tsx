@@ -189,7 +189,7 @@ export interface Task extends Pick<WireTask, "setupRequest" | "backup" | "fallba
   waitingForTeammates?: boolean; waitingOnStarted?: true;
   threadId: string;
   routineRunId?: string;
-  projectId?: string;
+  project?: string;
   title: string;
   createdAt: number;
   pinned?: boolean;
@@ -247,7 +247,6 @@ export interface Bot extends DefaultBotFields, Pick<WireBot, "approvals" | "paus
   threadId: string;
   mainThreadId?: string;
   tasks?: Task[];
-  projects?: BotProject[];
   name: string;
   title: string;
   description: string; movedTo?: BotMovedTo;
@@ -313,14 +312,6 @@ export interface Bot extends DefaultBotFields, Pick<WireBot, "approvals" | "paus
   activeLeafId?: string | null;
 }
 
-export interface BotProject {
-  id: string;
-  name: string;
-  emoji?: string;
-}
-
-export type ProjectUpdatePatch = { name?: string; emoji?: string | null };
-
 export function currentTaskBot(bot: Bot, threadId = bot.threadId): Bot {
   const task = bot.tasks?.find((candidate) => candidate.threadId === threadId);
   if (!task) return bot;
@@ -340,7 +331,6 @@ export function currentTaskBot(bot: Bot, threadId = bot.threadId): Bot {
 export type TaskUpdatePatch = Partial<Pick<Task, "modelSelection" | "pinnedMessageId">> & {
   updateBotDefault?: boolean;
   nextTurn?: boolean;
-  projectId?: string | null;
   archivedAt?: number | null;
   snoozedUntil?: number | null;
   surface?: Task["surface"] | null;
@@ -349,9 +339,8 @@ export type TaskUpdatePatch = Partial<Pick<Task, "modelSelection" | "pinnedMessa
 };
 
 function taskPatchFields(patch: TaskUpdatePatch): Partial<Task> {
-  const { updateBotDefault: _modelDefault, nextTurn: _nextTurn, projectId, archivedAt, snoozedUntil, surface, pinned, link, fallback, ...fields } = patch;
+  const { updateBotDefault: _modelDefault, nextTurn: _nextTurn, archivedAt, snoozedUntil, surface, pinned, link, fallback, ...fields } = patch;
   return { ...fields,
-    ...(projectId === undefined ? {} : { projectId: projectId ?? undefined }),
     ...(archivedAt === undefined ? {} : { archivedAt: archivedAt ?? undefined }),
     ...(snoozedUntil === undefined ? {} : { snoozedUntil: snoozedUntil ?? undefined }),
     ...(surface === undefined ? {} : { surface: surface ?? undefined, surfaceAuto: undefined }),
@@ -567,7 +556,7 @@ export type Action =
       saveRule?: boolean; revision?: number; edits?: import("../../../../packages/shared/email-review").EmailEdits | import("../../../../packages/shared/message-review").MessageEdits;
       onError?: AnswerNotSent;
     }
-  | { type: "newTask"; botId: string; projectId?: string; cwd?: string; onCreated?: () => void; onError?: (message: string) => void }
+  | { type: "newTask"; botId: string; cwd?: string; onCreated?: () => void; onError?: (message: string) => void }
   | { type: "switchTask"; botId: string; threadId: string; whole?: true; cached?: CachedTranscript }
   | { type: "switchTaskFailed"; botId: string; threadId: string }
   | { type: "taskSwitched"; bot: Bot }
@@ -578,10 +567,6 @@ export type Action =
       choices?: { name: string; color: TakoColor; look: TakoLookId; body: TakoBodyId }; defaults?: import("./server-data/bot-defaults").BotDefaultsAnswer }
   | { type: "botCreationPending"; on: boolean }
   | { type: "updateTask"; botId: string; threadId: string; patch: TaskUpdatePatch }
-  | { type: "createProject"; botId: string; name: string; emoji?: string | null; onCreated?: (project: BotProject) => void; onError?: (message: string) => void }
-  | { type: "updateProject"; botId: string; projectId: string; patch: ProjectUpdatePatch; onSaved?: () => void; onError?: (message: string) => void }
-  | { type: "deleteProject"; botId: string; projectId: string; onDeleted?: () => void; onError?: (message: string) => void }
-  | { type: "reorderProjects"; botId: string; projectIds: string[]; onSaved?: () => void; onError?: (message: string) => void }
   | { type: "botAdded"; bot: Bot; preserveSelection?: boolean }
   | { type: "deleteBot"; frame?: number; botId: string; lost?: LostRow; onSettled?: (answer: SaveAnswer) => void }
   | { type: "botDeletionPending"; botId: string; on: boolean }
@@ -1474,10 +1459,6 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
     case "newBot":
       return action.preserveSelection ? state : { ...state, appSettingsOpen: false, pluginsOpen: false, shortcutsOpen: false };
     case "duplicateBot":
-    case "createProject":
-    case "updateProject":
-    case "deleteProject":
-    case "reorderProjects":
     case "interrupt":
     case "createRoutine":
     case "updateRoutine":
@@ -2152,28 +2133,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         case "updateTask":
           persistTaskPatch(action.botId, action.threadId, action.patch);
           break;
-        case "createProject":
-          api(`/api/bots/${action.botId}/projects`, { method: "POST", body: JSON.stringify({ name: action.name, emoji: action.emoji }) })
-            .then(({ bot, project }) => {
-              dispatch({ type: "botPatched", bot });
-              action.onCreated?.(project);
-            }).catch((error) => { showError(error); action.onError?.(friendlyError(error)); });
-          break;
-        case "updateProject":
-          api(`/api/bots/${action.botId}/projects/${action.projectId}`, { method: "PATCH", body: JSON.stringify(action.patch) })
-            .then(({ bot }) => { dispatch({ type: "botPatched", bot }); action.onSaved?.(); })
-            .catch((error) => { showError(error); action.onError?.(friendlyError(error)); });
-          break;
-        case "deleteProject":
-          api(`/api/bots/${action.botId}/projects/${action.projectId}`, { method: "DELETE" })
-            .then(({ bot }) => { dispatch({ type: "botPatched", bot }); action.onDeleted?.(); })
-            .catch((error) => { showError(error); action.onError?.(friendlyError(error)); });
-          break;
-        case "reorderProjects":
-          api(`/api/bots/${action.botId}/projects/order`, { method: "PATCH", body: JSON.stringify({ projectIds: action.projectIds }) })
-            .then(({ bot }) => { dispatch({ type: "botPatched", bot }); action.onSaved?.(); })
-            .catch((error) => { showError(error); action.onError?.(friendlyError(error)); });
-          break;
         case "interrupt":
           sendStop(api, action, showError);
           break;
@@ -2189,7 +2148,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             : Promise.resolve();
           void ready.then(() => api<{ bot: Bot }>(action.type === "newTask"
             ? `/api/bots/${action.botId}/tasks`
-            : `/api/bots/${action.botId}/tasks/${action.threadId}${action.whole ? "" : `?messages=${MESSAGE_PAGE_SIZE}`}`, { method: "POST", body: JSON.stringify(action.type === "newTask" ? { projectId: action.projectId, cwd: action.cwd, greet: true } : {}) }))
+            : `/api/bots/${action.botId}/tasks/${action.threadId}${action.whole ? "" : `?messages=${MESSAGE_PAGE_SIZE}`}`, { method: "POST", body: JSON.stringify(action.type === "newTask" ? { cwd: action.cwd, greet: true } : {}) }))
             .then((r) => {
               if (action.type === "newTask") { settle(null); action.onCreated?.(); const made = r as { task?: { threadId: string }; kept?: true } | undefined; if (made?.task && !made.kept && action.cwd === undefined) greetingExpected(made.task.threadId); }
               if (!r?.bot || navigation.get(action.botId) !== revision) return;

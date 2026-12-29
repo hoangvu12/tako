@@ -55,7 +55,6 @@ export const BOT_FIELD_ANSWERS = answers(
   [no("the server sets it when a bot holds something back for review; opening Review learnings clears it"), fields("learningsUnseen")],
   [no("the server counts what a bot holds back for review; Approve and Reject on Review learnings change it"), fields("learningsWaiting")],
   [no("the list the thread Actions change"), fields("tasks")],
-  [no("the list the folder Actions change"), fields("projects")],
   [no("comes with an installed team or bot package"), fields("installedPackage playbooks")],
   [no("the older body shape, which no page sets anymore"), fields("mascotBody")],
 );

@@ -215,15 +215,20 @@ describe("start_thread on yourself", () => {
   it("opens quiet threads that run like a person's message, and the ones past the limit wait their turn", async () => {
     const pm = await createBot("Pam", "gated");
     try {
-      const folder = (await api("POST", `/api/bots/${pm.id}/projects`, { name: "QA" })).body.project;
+      const folder = join(home, "code", "qa");
+      mkdirSync(folder, { recursive: true });
       const token = await heldTurn(pm, "Plan the QA round.");
 
       const first = await api("POST", "/api/internal/threads", { title: "QA: PR #1", message: "Review the login fix." }, token);
       expect(first.status).toBe(201);
       expect(first.body).toMatchObject({ title: "QA: PR #1", botId: pm.id, state: "running" });
-      const second = await api("POST", "/api/internal/threads", { title: "QA: PR #2", message: "Review the signup fix.", folder: "qa" }, token);
+      const second = await api("POST", "/api/internal/threads", { title: "QA: PR #2", message: "Review the signup fix.", project: folder }, token);
       expect(second.status).toBe(201);
       expect(second.body).toMatchObject({ state: "queued", position: 1, limit: 2 });
+
+      const { projects } = (await api("GET", "/api/projects")).body;
+      expect(projects).toMatchObject([{ name: "qa", copies: [{ path: folder }] }]);
+      expect((await messages(pm.threadId)).filter((message) => message.event?.kind === "project").map((message) => message.event.name)).toEqual(["qa"]);
 
       const state = await botState(pm.id);
       expect(state.threadId).toBe(pm.threadId);
@@ -231,7 +236,7 @@ describe("start_thread on yourself", () => {
       expect(opened).toMatchObject({ title: "QA: PR #1", openedBy: { botId: pm.id, name: "Pam", threadId: pm.threadId }, background: true, busy: true });
       expect(opened.openedBy.delegationId).toBeUndefined();
       expect(opened.resumeCursors).toBeUndefined();
-      expect(await taskOf(pm.id, second.body.threadId)).toMatchObject({ projectId: folder.id, background: true, busy: false });
+      expect(await taskOf(pm.id, second.body.threadId)).toMatchObject({ project: projects[0].id, cwd: folder, background: true, busy: false });
 
       expect((await messages(pm.threadId)).find((message) => message.opened?.threadId === first.body.threadId)?.opened).toMatchObject({ botId: pm.id, title: "QA: PR #1", state: "running" });
       const opening = (await messages(first.body.threadId)).find((message) => message.role === "user");
@@ -261,7 +266,27 @@ describe("start_thread on yourself", () => {
     }
   }, 60_000);
 
-  it("refuses a title that would not fit a row and a folder the bot does not have", async () => {
+  it("counts the chats of a bot as the project of the folder a person chose for it, and leaves one in its own folder without a project", async () => {
+    const garden = join(home, "code", "garden");
+    mkdirSync(garden, { recursive: true });
+    const [gardener, talker] = [await createBot("Greta", "gated"), await createBot("Tim", "gated")];
+    try {
+      expect((await api("PATCH", `/api/bots/${gardener.id}`, { cwd: garden })).status).toBe(200);
+      await heldTurn(gardener, "Weed the beds.");
+      await heldTurn(talker, "Tell me a joke.");
+      await expect.poll(async () => (await api("GET", "/api/projects")).body.projects.find((project: any) => project.name === "garden")?.id, { timeout: 15_000 }).toBeTruthy();
+      const { projects } = (await api("GET", "/api/projects")).body;
+      const { id } = projects.find((project: any) => project.name === "garden");
+      await expect.poll(async () => (await taskOf(gardener.id, gardener.threadId))?.project, { timeout: 15_000 }).toBe(id);
+      expect(await taskOf(talker.id, talker.threadId)).not.toHaveProperty("project");
+      release(gardener.threadId);
+      release(talker.threadId);
+    } finally {
+      await cleanup([gardener.id, talker.id]);
+    }
+  }, 60_000);
+
+  it("refuses a title that would not fit a row and a project nobody knows", async () => {
     const bot = await createBot("Quin", "gated");
     try {
       const token = await heldTurn(bot, "Open separate checks.");
@@ -272,9 +297,9 @@ describe("start_thread on yourself", () => {
       expect(long.status).toBe(400);
       const untitled = await api("POST", "/api/internal/threads", { title: "  ", message: "x" }, token);
       expect(untitled.status).toBe(400);
-      const noFolder = await api("POST", "/api/internal/threads", { title: "Filed", message: "x", folder: "Nowhere" }, token);
-      expect(noFolder.status).toBe(400);
-      expect(noFolder.body.error).toContain("no folder named \"Nowhere\"");
+      const noProject = await api("POST", "/api/internal/threads", { title: "Filed", message: "x", project: "Nowhere" }, token);
+      expect(noProject.status).toBe(400);
+      expect(noProject.body.error).toContain("No project is called \"Nowhere\"");
       expect((await botState(bot.id)).tasks).toHaveLength(1);
       release(bot.threadId);
       await expect.poll(async () => (await botState(bot.id))?.busy, { timeout: 15_000 }).toBe(false);

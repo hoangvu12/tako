@@ -85,8 +85,8 @@ function sentTask(task: TaskRecord): TaskRecord {
   const { busy: _busy, activity: _activity, turnStartedAt: _started, resumeCursors: _cursors, ...kept } = task as TaskRecord & Record<string, unknown>;
   return kept as unknown as TaskRecord;
 }
-/** A conversation's own settings a move carries: its model, snooze and project. */
-const BOT_SETTINGS = ["modelSelection", "snoozedUntil", "projectId"] as const;
+/** A conversation's own settings a move carries: its model and snooze. */
+const BOT_SETTINGS = ["modelSelection", "snoozedUntil"] as const;
 export function conversationSettings(store: Pick<ChatStore, "bot">, head: Pick<ChatHead, "bot" | "threadId">): Record<string, unknown> {
   const bot = store.bot(head.bot);
   const task = bot ? taskOf(bot, head.threadId) : null;
@@ -109,7 +109,6 @@ const settingsSchema = z.object({
   conversations: z.array(z.object({ threadId: z.string().regex(/^[\w-]{1,200}$/u), settings: z.object({
     modelSelection: z.object({ instanceId: z.string().max(128), model: z.string().max(500) }).passthrough().optional(),
     snoozedUntil: z.number().finite().min(0).optional(),
-    projectId: z.string().max(128).optional(),
   }) })).max(500),
 });
 
@@ -123,7 +122,6 @@ export function adoptConversationSettings(store: CloudSendChatsDeps["store"], co
     const patch: TaskPatch = {};
     if (task.modelSelection === undefined && settings.modelSelection && instanceExists(settings.modelSelection.instanceId)) patch.modelSelection = settings.modelSelection as ModelSelection;
     if (task.snoozedUntil === undefined && settings.snoozedUntil !== undefined) patch.snoozedUntil = settings.snoozedUntil;
-    if (task.projectId === undefined && settings.projectId && bot.projects?.some((project) => project.id === settings.projectId)) patch.projectId = settings.projectId;
     if (Object.keys(patch).length && store.patchTask(bot.id, threadId, patch)) changed++;
   }
   return changed;

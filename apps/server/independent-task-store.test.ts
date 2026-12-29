@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { DATA_DIR } from "./config.ts";
 import type { ModelSelection } from "./contracts.ts";
-import { isProjectEmoji, Store, type BotRecord, type TaskPatch } from "./store.ts";
+import { Store, type BotRecord, type TaskPatch } from "./store.ts";
 import { ensureTaskWorkspace } from "./workspace.ts";
 
 const selection = (): ModelSelection => ({ instanceId: "claude", model: "default" });
@@ -287,120 +287,22 @@ describe("independent bot task state", () => {
     expect(savedBots()[0]!.tasks!.every((task) => task.modelSelection === undefined)).toBe(true);
   });
 
-  it("groups threads in folders without changing models or running state", () => {
+  it("drops the hand-made folders of an older version and keeps every thread that was in them", () => {
     const store = new Store(selection);
     const bot = store.createBot();
-    const legacyThread = bot.threadId;
-    expect(bot.projects ?? []).toEqual([]);
-    const project = store.createProject(bot.id, "  Website  ")!;
-    const other = store.createProject(bot.id, "Research")!;
-    const task = store.createTask(bot.id, "Landing page", true, project.id)!;
-    expect(task).toMatchObject({ projectId: project.id });
-    expect(store.projectBotForTask(bot.id, task.threadId)?.modelSelection).toEqual(selection());
-    store.patchTask(bot.id, task.threadId, { modelSelection: { instanceId: "codex", model: "thread-specific" } });
-    store.setResumeCursor(bot.id, "codex", "project-session", task.threadId);
+    const task = store.createTask(bot.id, "Landing page")!;
     store.appendMessage(task.threadId, { role: "user", kind: "text", text: "Keep this conversation" });
-    store.pinTaskCwd(bot.id, task.threadId, "/task-specific-folder");
-    store.setTaskActivity(bot.id, task.threadId, "working");
-    const running = store.projectBotForTask(bot.id, task.threadId)!;
-    store.patchProject(bot.id, project.id, { name: "Site" });
-    store.patchTask(bot.id, task.threadId, { projectId: other.id });
-    expect(task).toMatchObject({ projectId: other.id, modelSelection: running.modelSelection, busy: true, resumeCursors: { codex: "project-session" }, cwd: null });
-    const next = store.createTask(bot.id, "Next project thread", false, project.id)!;
-    expect(next.modelSelection).toBeUndefined();
-    expect(store.activeTask(bot.id)?.threadId).toBe(task.threadId);
-    store.deleteProject(bot.id, other.id);
-    expect(task.projectId).toBeUndefined();
-    expect(task.busy).toBe(true);
-    expect(store.messagesFor(task.threadId).at(-1)?.text).toBe("Keep this conversation");
-    expect(store.taskByThread(bot.id, legacyThread)).toBeTruthy();
-    const reloaded = new Store(selection);
-    expect(reloaded.bot(bot.id)?.projects).toEqual([{ id: project.id, name: "Site" }]);
-    expect(reloaded.taskByThread(bot.id, next.threadId)?.projectId).toBe(project.id);
-    expect(reloaded.taskByThread(bot.id, task.threadId)?.projectId).toBeUndefined();
-    expect(reloaded.projectBotForTask(bot.id, task.threadId)?.modelSelection).toEqual(running.modelSelection);
-  });
-
-  it("persists folder order and emoji without creating threads or changing their settings", () => {
-    const store = new Store(selection);
-    const bot = store.createBot();
-    const originalThread = bot.threadId;
-    const originalTasks = structuredClone(store.tasks(bot.id));
-    const first = store.createProject(bot.id, "Website", "👩🏽‍💻")!;
-    const second = store.createProject(bot.id, "Research", "🇮🇳")!;
-    const legacy = store.createProject(bot.id, "No emoji")!;
-    expect(bot.threadId).toBe(originalThread);
-    expect(store.tasks(bot.id)).toEqual(originalTasks);
-    expect(legacy).toEqual({ id: legacy.id, name: "No emoji" });
-    const changes: unknown[] = [];
-    store.onChange((change) => changes.push(change));
-    expect(store.reorderProjects(bot.id, [legacy.id, second.id, first.id])).toEqual([legacy, second, first]);
-    expect(changes).toEqual([{ type: "bot", botId: bot.id }]);
-    let reloaded = new Store(selection);
-    expect(reloaded.bot(bot.id)?.projects).toEqual([legacy, second, first]);
-    expect(reloaded.tasks(bot.id)).toEqual(originalTasks);
-    expect(reloaded.patchProject(bot.id, first.id, { name: "Site", emoji: "❤️" })).toMatchObject({ name: "Site", emoji: "❤️" });
-    reloaded = new Store(selection);
-    expect(reloaded.project(bot.id, first.id)?.emoji).toBe("❤️");
-    expect(reloaded.patchProject(bot.id, first.id, { emoji: null })).not.toHaveProperty("emoji");
-    reloaded = new Store(selection);
-    expect(reloaded.project(bot.id, first.id)).toEqual({ id: first.id, name: "Site" });
-    expect(reloaded.bot(bot.id)?.projects?.map((project) => project.id)).toEqual([legacy.id, second.id, first.id]);
-    expect(reloaded.project(bot.id, second.id)?.emoji).toBe("🇮🇳");
-    expect(reloaded.tasks(bot.id)).toEqual(originalTasks);
-  });
-
-  it("rejects invalid folder order and emoji without partially changing saved state", () => {
-    const store = new Store(selection);
-    const bot = store.createBot();
-    const sibling = store.createBot();
-    const first = store.createProject(bot.id, "One", "📁")!;
-    const second = store.createProject(bot.id, "Two", "🔬")!;
-    const foreign = store.createProject(sibling.id, "Sibling")!;
-    for (const ids of [[], [first.id], [first.id, first.id], [first.id, "missing"], [first.id, foreign.id], [first.id, second.id, foreign.id]]) {
-      expect(store.reorderProjects(bot.id, ids)).toBeNull();
-    }
-    expect(store.reorderProjects("missing-bot", [])).toBeNull();
-    expect(store.createProject(bot.id, "Invalid", "two words")).toBeNull();
-    expect(store.patchProject(bot.id, first.id, { name: "Should not change", emoji: "📁📁" })).toBeNull();
-    expect(store.patchProject(sibling.id, first.id, { emoji: "⭐" })).toBeNull();
-    expect(new Store(selection).bot(bot.id)?.projects).toEqual([first, second]);
-    const task = store.createTask(bot.id, "Keep thread", true, first.id)!;
-    store.appendMessage(task.threadId, { role: "user", kind: "text", text: "Keep history" });
-    store.deleteProject(bot.id, first.id);
-    const reloaded = new Store(selection);
-    expect(reloaded.bot(bot.id)?.projects).toEqual([second]);
-    expect(reloaded.taskByThread(bot.id, task.threadId)?.projectId).toBeUndefined();
-    expect(reloaded.messagesFor(task.threadId).at(-1)?.text).toBe("Keep history");
-  });
-
-  it("accepts one Unicode emoji, including composed forms, but not text or incomplete components", () => {
-    for (const emoji of ["📁", "🗂️", "👩🏽‍💻", "👩‍👩‍👦", "🇮🇳", "👍🏽", "❤️", "♥", "1️⃣"]) {
-      expect(isProjectEmoji(emoji), emoji).toBe(true);
-    }
-    for (const emoji of ["", "folder", "📁📁", "📁x", "📁\n", " 📁", "1", "🇮", "🏽", "📁\u200d", "☕🏽", "a".repeat(65), null, 1, {}]) {
-      expect(isProjectEmoji(emoji), JSON.stringify(emoji)).toBe(false);
-    }
-  });
-
-  it("discards unshipped folder model defaults without changing saved thread models", () => {
-    const store = new Store(selection);
-    const bot = store.createBot();
-    const sibling = store.createBot();
-    const project = store.createProject(bot.id, "General", "⭐")!;
-    store.patchTask(bot.id, bot.threadId, { modelSelection: { instanceId: "codex", model: "existing-thread" } });
-    expect(store.createTask(bot.id, undefined, false, project.id)?.modelSelection).toBeUndefined();
-    expect(store.createTask(sibling.id, undefined, false, project.id)).toBeNull();
-    expect(store.patchTask(sibling.id, sibling.threadId, { projectId: project.id })).toBeNull();
-    expect(store.deleteProject(sibling.id, project.id)).toBeNull();
-    expect(store.patchProject(sibling.id, project.id, { name: "Wrong owner" })).toBeNull();
-    const saved = savedBots();
-    Object.assign(saved.find((entry) => entry.id === bot.id)!.projects![0], { modelSelection: { instanceId: "codex", model: "removed-folder-default" } });
+    const saved = savedBots() as Array<{ projects?: unknown; tasks?: Array<{ threadId: string; projectId?: string }> }>;
+    saved[0]!.projects = [{ id: "website", name: "Website", emoji: "\u{1F5A5}" }];
+    saved[0]!.tasks!.find(({ threadId }) => threadId === task.threadId)!.projectId = "website";
     writeFileSync(join(DATA_DIR, "bots.json"), JSON.stringify(saved));
+
     const reloaded = new Store(selection);
-    expect(reloaded.project(bot.id, project.id)).toEqual({ id: project.id, name: "General", emoji: "⭐" });
-    expect(reloaded.taskByThread(bot.id, bot.threadId)?.modelSelection).toEqual({ instanceId: "codex", model: "existing-thread" });
-    expect(reloaded.createTask(bot.id, undefined, false, project.id)?.modelSelection).toBeUndefined();
+    expect(reloaded.bot(bot.id)).not.toHaveProperty("projects");
+    expect(reloaded.taskByThread(bot.id, task.threadId)).toMatchObject({ title: "Landing page" });
+    expect(reloaded.taskByThread(bot.id, task.threadId)).not.toHaveProperty("projectId");
+    expect(reloaded.messagesFor(task.threadId).at(-1)?.text).toBe("Keep this conversation");
+    expect(JSON.stringify(savedBots())).not.toContain("website");
   });
 
   it("pins a thread without storing false, and advances updatedAt from a message without rewriting bots.json", () => {

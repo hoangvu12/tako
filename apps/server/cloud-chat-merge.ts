@@ -6,7 +6,7 @@ import { restorePaths } from "./workspace-backup-paths.ts";
 
 export interface ThreadRows { rows: Message[]; leaf: string | null }
 export interface ChatsSide {
-  bots: ReadonlyArray<Pick<BotRecord, "id" | "threadId" | "tasks" | "projects">>;
+  bots: ReadonlyArray<Pick<BotRecord, "id" | "threadId" | "tasks">>;
   thread(threadId: string): ThreadRows;
 }
 type Link = { id: string; parentId: string | null };
@@ -89,14 +89,13 @@ export function mergeThread(from: ThreadRows, to: ThreadRows, { keepSummaries = 
   return { added: added.map((row) => placed.has(row.id) ? { ...row, parentId: placed.get(row.id)! } : row), relinked, leaf: parent, synced };
 }
 
-function carriedTask(task: TaskRecord, rows: readonly Message[], projects: ReadonlyArray<{ id: string }> | undefined): TaskRecord {
+function carriedTask(task: TaskRecord, rows: readonly Message[]): TaskRecord {
   const source = task as unknown as Record<string, unknown>;
   const kept = Object.fromEntries(BOT_TASK_KEYS
     .filter((key) => source[key] !== undefined).map((key) => [key, structuredClone(source[key])]));
   const order = newest(rows.filter(movesThreadToTop).map((row) => row.turnCompletedAt ?? row.at));
   const stamps = { updatedAt: Math.max(task.createdAt, newest(rows.map((row) => row.at))), ...(Number.isFinite(order) ? { lastThreadOrderAt: order } : {}) };
-  const projectId = "projectId" in task && task.projectId && projects?.some((project) => project.id === task.projectId) ? { projectId: task.projectId } : {};
-  return { ...kept, ...projectId, ...stamps, resumeCursors: {}, unread: false } as unknown as TaskRecord;
+  return { ...kept, ...stamps, resumeCursors: {}, unread: false } as unknown as TaskRecord;
 }
 
 /**
@@ -125,8 +124,7 @@ export function planChatMerge(from: ChatsSide, to: ChatsSide, options: MergeOpti
   }
   for (const { botId, threadId, task, rows } of fresh) {
     if (rows.rows.some((row) => row.at <= synced)) { plan.deleted++; continue; }
-    const projects = to.bots.find((bot) => bot.id === botId)?.projects;
-    plan.threads.push({ botId, threadId, task: carriedTask(task, rows.rows, projects), added: rows.rows, relinked: [], leaf: rows.leaf });
+    plan.threads.push({ botId, threadId, task: carriedTask(task, rows.rows), added: rows.rows, relinked: [], leaf: rows.leaf });
     plan.conversations++;
   }
   plan.messages = plan.threads.reduce((sum, thread) => sum + textLines(thread.added), 0);

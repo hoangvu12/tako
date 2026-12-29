@@ -211,13 +211,13 @@ test("a routine on both sides whose only difference is its runs goes in a move, 
 
 test("a bot's fields only a move carries go over the other computer's move route, absent ones as cleared", async () => {
   const fields = [];
-  const make = () => sides({ here: [bot("ember", { soul: "s", pinned: "p1", projects: "j1" })], there: [bot("ember", { soul: "s", pinned: "-", projects: "-" })], bots: { ember: { soul: "s" } },
+  const make = () => sides({ here: [bot("ember", { soul: "s", pinned: "p1", playbooks: "j1" })], there: [bot("ember", { soul: "s", pinned: "-", playbooks: "-" })], bots: { ember: { soul: "s" } },
     onCall: (method, route, body) => { if (method === "PUT" && route === "/api/cloud-send/kind") { fields.push(body); return reply(200, { v: 1, ok: true }); } return null; } });
   const moving = make();
   moving.deps.local = ((local) => async (route, init) => route.startsWith("/api/cloud-send/kind?key=")
     ? json({ v: 1, dataDir: "/desk", record: { pinned: true, hidden: true } }) : local(route, init))(moving.deps.local);
   await createCloudSend(moving.deps).send();
-  assert.deepEqual(fields.map((body) => [body.key, body.record]), [["bot:ember", { pinned: true, projects: null }]]);
+  assert.deepEqual(fields.map((body) => [body.key, body.record]), [["bot:ember", { pinned: true, playbooks: null }]]);
 });
 
 for (const { name, missingRow, missingAttachment, ok } of [

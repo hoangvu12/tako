@@ -58,6 +58,7 @@ export type WireEvent =
   | { kind: "ai"; state: "switched" | "answered-instead" | "still-limited" | "cannot-continue" | "retrying" | "reconnected"; name?: string; until?: number; pickModel?: true; why?: string }
   | { kind: "batch"; done: number; total: number; until?: number; why?: string }
   | { kind: "app"; state: "added" | "updated" | "removed"; name: string; why?: string }
+  | { kind: "project"; state: "added"; name: string }
   | { kind: "routine"; state: "paused" | "stopped" | "done" | "could-not-check"; name: string; why?: string }
   | { kind: "same-name"; name: string; why?: string }
   | { kind: "known-job"; state: "learned" | "used"; job: string; name: string; why?: string }

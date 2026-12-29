@@ -170,6 +170,7 @@ export function appLine(event: WireEvent): EventLine | null {
     }
     case "batch": return line(glyph("pause"), t("chat.line.batchPaused", { done: event.done, total: event.total }), { ...why, ring: true });
     case "app": return line(glyph("plug"), t(APP[event.state], { name: event.name }), why);
+    case "project": return line(glyph("folder-plus"), t("chat.line.projectAdded", { name: event.name }));
     case "routine":
       if (!(event.state in ROUTINE)) return null;
       return line(glyph("clock"), t(ROUTINE[event.state], { name: event.name }), why);

@@ -3,7 +3,7 @@ import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vite-plus/test";
 
-import { folderToFollow, inMyFolderCwd, isSystemFolder, sharedProjectFolder, validateBotCwd } from "./bot-cwd.ts";
+import { folderToFollow, isSystemFolder, sharedProjectFolder, validateBotCwd } from "./bot-cwd.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "tako-cwd-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -56,29 +56,18 @@ describe("sharedProjectFolder", () => {
     expect(sharedProjectFolder(project, data)).toBe(project);
   });
 
+  it("shares a worktree Tako made, though it is in the data folder", () => {
+    const worktree = join(data, "worktrees", "garden", "roses");
+    mkdirSync(worktree, { recursive: true });
+    expect(sharedProjectFolder(worktree, data)).toBe(worktree);
+  });
+
   it("never shares the data folder, a private workspace in it, a missing folder or no folder", () => {
     expect(sharedProjectFolder(data, data)).toBeUndefined();
     expect(sharedProjectFolder(join(data, "task-workspaces", "bot", "thread"), data)).toBeUndefined();
     expect(sharedProjectFolder(join(dir, "gone"), data)).toBeUndefined();
     expect(sharedProjectFolder(null, data)).toBeUndefined();
     expect(sharedProjectFolder(undefined, data)).toBeUndefined();
-  });
-});
-
-describe("inMyFolderCwd", () => {
-  const data = join(dir, "tako-data");
-  const project = join(dir, "tako-data-site");
-  const privateFolder = join(data, "task-workspaces", "bot", "thread");
-
-  it("shares the sender's project folder unless asked not to", () => {
-    expect(inMyFolderCwd(undefined, project, data)).toEqual({ cwd: project });
-    expect(inMyFolderCwd(true, project, data)).toEqual({ cwd: project });
-    expect(inMyFolderCwd(false, project, data)).toEqual({});
-  });
-
-  it("stays silent when left out, and refuses an explicit true, where there is nothing to share", () => {
-    expect(inMyFolderCwd(undefined, privateFolder, data)).toEqual({});
-    expect(inMyFolderCwd(true, privateFolder, data)).toEqual({ error: expect.stringMatching(/no project folder/) });
   });
 });
 

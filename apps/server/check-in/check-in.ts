@@ -268,7 +268,7 @@ export function createCheckIn(deps: CheckInDeps) {
     .sort((a, b) => b.removedAt! - a.removedAt!).slice(0, REMOVED_SHOWN).map(({ name }) => name);
 
   const openHiddenThread = (bot: BotRecord): string =>
-    store.createTask(bot.id, serverLine(deps.language(mainThreadOf(bot)), "server.checkIn.title"), false, undefined, undefined, undefined, undefined, false, true)!.threadId;
+    store.createTask(bot.id, serverLine(deps.language(mainThreadOf(bot)), "server.checkIn.title"), false, undefined, undefined, undefined, false, true)!.threadId;
 
   async function hiddenTurn(bot: BotRecord, threadId: string, prompt: string): Promise<string | undefined> {
     const language = deps.language(mainThreadOf(bot));

@@ -125,7 +125,6 @@ const botFieldsSchema = z.object({
   pinned: z.boolean().nullable().optional(),
   chiefOfStaff: z.boolean().nullable().optional(),
   fallback: z.array(z.object({ instanceId: z.string().regex(/^[\w.-]{1,128}$/u), model: z.string().min(1).max(500) })).max(5).nullable().optional(),
-  projects: z.array(z.object({ id: z.string().regex(/^[\w-]{1,128}$/u), name: z.string().min(1).max(80), emoji: z.string().max(16).optional() }).passthrough()).max(200).nullable().optional(),
   playbooks: z.array(playbookSchema).max(50).nullable().optional(),
   installedPackage: z.record(z.string(), z.unknown()).nullable().optional(),
   defaultBot: z.object({}).nullable().optional(),
@@ -133,7 +132,7 @@ const botFieldsSchema = z.object({
   welcomed: z.boolean().nullable().optional(),
 }).strict();
 function applyBotFields(deps: MoveKindsDeps, id: string, raw: unknown): void {
-  const bot = deps.store.bot(id) ?? refuse(409, "This bot is not on the other computer yet.");
+  if (!deps.store.bot(id)) refuse(409, "This bot is not on the other computer yet.");
   const parsed = botFieldsSchema.safeParse(raw);
   if (!parsed.success) refuse(400, "send the bot's fields as this computer holds them");
   const fields = parsed.data!;
@@ -144,11 +143,6 @@ function applyBotFields(deps: MoveKindsDeps, id: string, raw: unknown): void {
   set("sidebarHidden", fields.sidebarHidden ?? undefined);
   set("welcomed", fields.welcomed ?? undefined);
   set("fallback", fields.fallback ? fields.fallback.filter((entry) => deps.instanceExists(entry.instanceId)) : undefined);
-  if (fields.projects) {
-    const arriving = new Set(fields.projects.map((project) => project.id));
-    set("projects", [...fields.projects.map((project) => pick(project, ["id", "name", "emoji"]) as { id: string; name: string; emoji?: string }),
-      ...(bot.projects ?? []).filter((project) => !arriving.has(project.id))]);
-  }
   set("playbooks", (fields.playbooks ?? undefined) as InstalledPlaybook[] | undefined);
   set("installedPackage", (fields.installedPackage ?? undefined) as InstalledPackageMetadata | undefined);
   if (Object.hasOwn(fields, "chiefOfStaff") && fields.chiefOfStaff !== true) patch.chiefOfStaff = fields.chiefOfStaff ?? undefined;

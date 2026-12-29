@@ -5,7 +5,6 @@ import { setThreadSkills } from "../thread-picks.ts";
 import type { TrackedTaskLifecycle } from "./tracked-task-lifecycle.ts";
 
 export interface ThreadFields {
-  projectId?: string;
   skills: string[];
   servers: string[];
   tracks: boolean;
@@ -31,9 +30,6 @@ const words = (value: unknown): string => (typeof value === "string" ? value.tri
 export function createThreadStart(deps: ThreadStartDeps) {
   return {
     check(from: BotRecord, fromThreadId: string, body: Record<string, unknown>): Checked {
-      const folder = words(body.folder), projects = from.projects ?? [];
-      const project = folder ? projects.find(({ id, name }) => id === folder || name.trim().toLowerCase() === folder.toLowerCase()) : undefined;
-      if (folder && !project) return { error: `You have no folder named "${folder}"${projects.length ? `, the folders are: ${projects.map(({ name }) => name).join(", ")}` : ": you have no folders; leave folder out"}` };
       const skills = names(body.skills), strayed = deps.skillsNotInPool(from, fromThreadId, skills);
       if (strayed.length) return { error: `no skill named ${strayed.join(", ")} among the ones you can read; find one with read_skill query` };
       const forOtherBot = deps.chatBetweenBots(fromThreadId), tracks = !deps.openedThread(fromThreadId) && !forOtherBot;
@@ -42,7 +38,7 @@ export function createThreadStart(deps: ThreadStartDeps) {
       if (taskKey && !tracked) return { error: `You have no task ${taskKey}: create it with create_tracked_tasks or find it with list_tracked_tasks.` };
       const bound = tracked?.workerThread ? deps.workerThread(from.id, tracked.workerThread) : undefined;
       if (tracked && bound) return { existing: { threadId: tracked.workerThread!, title: bound.title, taskId: tracked.key, state: bound.state } };
-      return { ...(project ? { projectId: project.id } : {}), skills, servers: names(body.mcpServers), tracks, ...(tracked ? { taskKey: tracked.key } : {}) };
+      return { skills, servers: names(body.mcpServers), tracks, ...(tracked ? { taskKey: tracked.key } : {}) };
     },
 
     async equip(from: BotRecord, fromThreadId: string, { skills, servers }: ThreadFields, thread: OpenedThread): Promise<string[]> {

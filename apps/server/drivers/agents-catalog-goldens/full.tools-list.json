@@ -126,9 +126,9 @@
             },
             "description": "Full paths of files to send along (up to 10). The other bot gets its own copy."
           },
-          "in_my_folder": {
-            "type": "boolean",
-            "description": "Default true."
+          "project": {
+            "type": "string",
+            "description": "Where it works, as in start_thread; none: its own folder. Default: your folder."
           },
           "isolation": {
             "type": "string",
@@ -748,9 +748,9 @@
             "type": "string",
             "description": "The key of the tracked task this thread works on, from create_tracked_tasks. Left out, a task is made from the title."
           },
-          "folder": {
+          "project": {
             "type": "string",
-            "description": "One of your existing folders to file it under, only when the person named one."
+            "description": "Where it works: a project's name, a folder's full path, or a repository's address to clone. A new one is added by itself. Left out: the folder this conversation works in."
           },
           "skills": {
             "type": "array",

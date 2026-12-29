@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { initialState, reducer, type AppState, type Bot, type BotAnnouncement, type Message } from "@/state/store";
-import { botUnreadThreadIds, markBotRead } from "./folder-read";
+import { botUnreadThreadIds, markBotRead } from "./bot-read";
 
 const owner: Bot = {
   id: "reviewer", threadId: "selected", name: "Reviewer", title: "", description: "", notifications: true,
   color: "green", unread: true, messages: [], modelSelection: { instanceId: "fake", model: "test" },
   tasks: [
     { threadId: "selected", title: "Selected", createdAt: 1, unread: true },
-    { threadId: "filed", title: "Filed report", projectId: "reports", createdAt: 2, unread: true },
+    { threadId: "filed", title: "Filed report", createdAt: 2, unread: true },
     { threadId: "working", title: "Working report", createdAt: 3, unread: true, busy: true, activity: "working" },
     { threadId: "approval", title: "Approval", createdAt: 4, unread: true, busy: true, activity: "waiting-on-you" },
     { threadId: "archived", title: "Archived", createdAt: 5, unread: true, archivedAt: 10 },

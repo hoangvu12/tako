@@ -47,7 +47,7 @@ function sampleOf(shape: z.ZodObject): Input {
   return Object.fromEntries((required.length ? required : fields.slice(0, 1)).map(([name, field]) => [name, sample(field)]));
 }
 
-interface World { bot: string; thread: string; model: unknown; folder: string; routine: string; webhook: string; message(): Promise<string> }
+interface World { bot: string; thread: string; model: unknown; project: string; folder: string; routine: string; webhook: string; message(): Promise<string> }
 
 const PIXEL = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 const DEVICE = "0a1b2c3d4e5f";
@@ -71,6 +71,7 @@ const INPUT: Readonly<Record<string, Input | ((world: World) => Input | Promise<
   "bot.set-model": ({ model }) => ({ modelSelection: model }), "thread.set-model": ({ model }) => ({ modelSelection: model }),
   "bot.set-cloud-backend": { cloudBackend: "vps" }, "bot.set-helper-model": { helperModel: true }, "bot.set-reply-style": { replyStyle: "default" },
   "bot.set-connector-tools": { connectorTools: {} },
+  "project.add": ({ folder }) => ({ path: folder }), "project.rename": { name: "Garden" },
   "config.set-vps": { vps: {} }, "config.set-profile": { profile: { name: "Sam" } },
   "bot.set-cwd": () => ({ cwd: server.dataDir }),
   "bot.soul-apply-file": async ({ bot }) => ({ expectedRevision: (await read(`/api/bots/${bot}/history`)).revision }),
@@ -162,7 +163,7 @@ function byPath(action: Action, world: World): Input {
     [/\/api\/bots\/:id/, { id: world.bot }], [/\/api\/threads\/:id/, { id: world.thread }], [/\/api\/routines\/:id/, { id: world.routine }],
     [/\/api\/webhooks\/:id/, { id: world.webhook }], [/\/api\/instances\/:id/, { id: "claude" }], [/:bot\/:conversation/, { bot: world.bot, conversation: world.thread }],
   ];
-  const byField: Input = { botId: world.bot, threadId: world.thread, projectId: world.folder, routineId: world.routine, botIds: [world.bot], threadIds: [world.thread], projectIds: [world.folder] };
+  const byField: Input = { botId: world.bot, threadId: world.thread, projectId: world.project, routineId: world.routine, botIds: [world.bot], threadIds: [world.thread], projectIds: [world.project] };
   const required = requiredFields(action.input);
   return Object.assign({}, Object.fromEntries(Object.entries(byField).filter(([name]) => required.has(name))), ...ids.filter(([path]) => path.test(action.path)).map(([, input]) => input));
 }
@@ -170,11 +171,13 @@ function byPath(action: Action, world: World): Input {
 async function newWorld(): Promise<World> {
   const { bot } = await made("/api/bots", { name: "Sample", section: "Desk" });
   const { task } = await made(`/api/bots/${bot.id}/tasks`, { title: "Draft" });
-  const { project } = await made(`/api/bots/${bot.id}/projects`, { name: "Folder" });
+  const folder = join(server.dataDir, "..", "sample-project");
+  mkdirSync(folder, { recursive: true });
+  const { project } = await made("/api/projects", { path: folder });
   const { routine } = await made("/api/routines", { name: "Tidy", prompt: "Tidy up.", botId: bot.id, enabled: false, schedule: { type: "daily", time: "09:00", weekdays: [1] } });
   const { webhook } = await made("/api/webhooks", { name: "Orders", prompt: "Read it.", botId: bot.id });
   return {
-    bot: bot.id, thread: task.threadId, model: bot.modelSelection, folder: project.id, routine: routine.id, webhook: webhook.id,
+    bot: bot.id, thread: task.threadId, model: bot.modelSelection, project: project.id, folder, routine: routine.id, webhook: webhook.id,
     async message() {
       await made(`/api/bots/${bot.id}/messages`, { text: "Hello.", threadId: task.threadId });
       let id: string | undefined;

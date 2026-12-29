@@ -63,7 +63,7 @@ beforeEach(async () => {
   vi.stubGlobal("EventSource", FixtureEventSource);
   vi.stubGlobal("fetch", (path: string, init?: RequestInit) => {
     if (path.startsWith("/api/bots?")) snapshotReads++;
-    return init?.method === "POST" && path.endsWith("/projects")
+    return init?.method === "DELETE" && path.endsWith("/tasks/count")
     ? new Promise<Response>((resolve) => { slowAnswer = (body) => resolve(new Response(JSON.stringify(body))); })
     : Promise.resolve(new Response(JSON.stringify(path.startsWith("/api/bots?") ? { bots } : path.startsWith("/api/transcripts") ? { threads: [] } : path.startsWith("/api/routines") ? { routines: [], runs: [] } : path.startsWith("/api/webhooks") ? { webhooks: [], attempts: [] } : path.startsWith("/api/instances") ? { instances: [] } : {})));
   });
@@ -73,9 +73,9 @@ beforeEach(async () => {
 });
 afterEach(async () => { await act(async () => root.unmount()); vi.unstubAllGlobals(); document.body.innerHTML = ""; });
 
-const askSlowly = () => act(async () => store.dispatch({ type: "createProject", botId: "ada", name: "Numbers" }));
+const askSlowly = () => act(async () => store.dispatch({ type: "deleteTask", botId: "ada", threadId: "count" }));
 const answerWith = async (bot: object) => {
-  slowAnswer({ bot, project: { id: "p1", name: "Numbers" } });
+  slowAnswer({ bot });
   await settle();
 };
 const ada = () => bots.find((bot) => bot.id === "ada")!;

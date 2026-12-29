@@ -115,18 +115,18 @@ test("a move's check finds files kept beside, finished runs and conversations' s
     items: [...manifest().items, { key: "routine:r1", kind: "routine", label: "Morning", id: "r1", bot: "ember", parts: { def: "d" } }],
     files: [{ path: "workspaces/ember/notes.md", size: 4, sha256: "f1" }, { path: "workspaces/juno/x.md", size: 1, sha256: "f2" }],
     runs: [{ id: "run-1", routine: "r1" }, { id: "run-9", routine: "r-starter" }],
-    conversations: manifest().conversations.map((head) => head.threadId === "t-ember" ? { ...head, settings: { snoozedUntil: 5, projectId: "p1" } } : head),
+    conversations: manifest().conversations.map((head) => head.threadId === "t-ember" ? { ...head, settings: { snoozedUntil: 5, pinned: true } } : head),
   });
   const there = {
     ...here,
     files: [{ path: "workspaces/ember/notes.md", size: 5, sha256: "theirs" }, { path: "workspaces/ember/notes (Mac).md", size: 4, sha256: "f1" }],
     runs: [{ id: "run-1", routine: "r1" }],
-    conversations: here.conversations.map((head) => head.threadId === "t-ember" ? { ...head, settings: { snoozedUntil: 1, projectId: "p1" } } : head),
+    conversations: here.conversations.map((head) => head.threadId === "t-ember" ? { ...head, settings: { snoozedUntil: 1, pinned: true } } : head),
   };
   const removed = new Set(["bot:juno", "t-juno"]);
   assert.equal(noGaps(manifestGaps(here, there, { removed })), true, "kept beside, removed there, or of a routine a move never carried: nothing is missing");
   const gaps = manifestGaps(here, { ...there, files: [{ path: "workspaces/ember/notes (Mac).md", size: 4, sha256: "other" }], runs: [],
-    conversations: here.conversations.map((head) => head.threadId === "t-ember" ? { ...head, settings: { projectId: "p1" } } : head) }, { removed });
+    conversations: here.conversations.map((head) => head.threadId === "t-ember" ? { ...head, settings: { pinned: true } } : head) }, { removed });
   assert.deepEqual({ files: gaps.files, runs: gaps.runs, settings: gaps.settings }, {
     files: ["workspaces/ember/notes.md"], runs: ["run-1"], settings: ["t-ember"],
   });

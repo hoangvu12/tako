@@ -104,7 +104,7 @@ it("a thread opened with one of the AI app's skills has that one, and so has a t
   }
   const open = (from: string) => {
     expect(app.skills.notInPool(bot, from, ["polish"])).toEqual([]);
-    const { threadId } = app.store.createTask(bot.id, "A job", false, undefined, { botId: bot.id, name: bot.name, threadId: from, at: 1 })!;
+    const { threadId } = app.store.createTask(bot.id, "A job", false, { botId: bot.id, name: bot.name, threadId: from, at: 1 })!;
     setThreadSkills(bot.id, threadId, ["polish"]);
     return threadId;
   };
