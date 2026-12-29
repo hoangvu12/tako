@@ -218,6 +218,7 @@
   "server.status.searchingWeb": "Buscando na web",
   "server.status.checking": "Verificando {site}",
   "server.status.usingBrowser": "Usando o navegador",
+  "server.status.checkingPage": "Verificando a página",
   "server.status.reading": "Lendo {target}",
   "server.status.writing": "Escrevendo {file}",
   "server.status.editing": "Editando {file}",

@@ -230,6 +230,7 @@
   "server.status.searchingWeb": "正在搜尋網頁",
   "server.status.checking": "正在查看{site}",
   "server.status.usingBrowser": "正在使用瀏覽器",
+  "server.status.checkingPage": "正在檢查頁面",
   "server.status.reading": "正在讀取{target}",
   "server.status.writing": "正在寫入{file}",
   "server.status.editing": "正在編輯{file}",

@@ -226,6 +226,7 @@
   "server.status.searchingWeb": "Ищу в интернете",
   "server.status.checking": "Проверяю {site}",
   "server.status.usingBrowser": "Использую браузер",
+  "server.status.checkingPage": "Проверяю страницу",
   "server.status.reading": "Читаю {target}",
   "server.status.writing": "Пишу {file}",
   "server.status.editing": "Редактирую {file}",

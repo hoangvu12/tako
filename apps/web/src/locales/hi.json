@@ -189,6 +189,7 @@
   "server.status.searchingWeb": "वेब पर खोज रहा हूँ",
   "server.status.checking": "{site} जाँच रहा हूँ",
   "server.status.usingBrowser": "ब्राउज़र इस्तेमाल कर रहा हूँ",
+  "server.status.checkingPage": "पेज जाँच रहा हूँ",
   "server.status.reading": "{target} पढ़ रहा हूँ",
   "server.status.writing": "{file} लिख रहा हूँ",
   "server.status.editing": "{file} बदल रहा हूँ",

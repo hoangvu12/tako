@@ -455,6 +455,7 @@
   "server.status.searchingWeb": "Suche im Web",
   "server.status.checking": "Prüfe {site}",
   "server.status.usingBrowser": "Nutze den Browser",
+  "server.status.checkingPage": "Prüfe die Seite",
   "server.status.reading": "Lese {target}",
   "server.status.writing": "Schreibe {file}",
   "server.status.editing": "Bearbeite {file}",

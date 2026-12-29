@@ -252,6 +252,7 @@
   "server.status.searchingWeb": "正在搜索网页",
   "server.status.checking": "正在查看{site}",
   "server.status.usingBrowser": "正在使用浏览器",
+  "server.status.checkingPage": "正在检查页面",
   "server.status.reading": "正在读取{target}",
   "server.status.writing": "正在写入{file}",
   "server.status.editing": "正在编辑{file}",

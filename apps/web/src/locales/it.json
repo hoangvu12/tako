@@ -226,6 +226,7 @@
   "server.status.searchingWeb": "Cerco sul web",
   "server.status.checking": "Controllo {site}",
   "server.status.usingBrowser": "Uso il browser",
+  "server.status.checkingPage": "Controllo la pagina",
   "server.status.reading": "Leggo {target}",
   "server.status.writing": "Scrivo {file}",
   "server.status.editing": "Modifico {file}",

@@ -24,6 +24,12 @@ describe("derivedLabel", () => {
     expect(derivedLabel(call("WebSearch", {}), undefined)?.label).toBe("Searching the web");
   });
 
+  it("says a page is being checked, and nothing for one that is shown", () => {
+    expect(derivedLabel(call("mcp__agents__show_html", { check: true, html: "<p>Hi</p>" }), undefined)?.label).toBe("Checking the page");
+    expect(derivedLabel(call("mcp__agents__use_tool", { name: "show_html", arguments: { check: true, page_id: "page_1" } }), undefined)?.label).toBe("Checking the page");
+    expect(derivedLabel(call("mcp__agents__show_html", { html: "<p>Hi</p>" }), undefined)).toBeUndefined();
+  });
+
   it("names pages, sites, files and commands", () => {
     expect(derivedLabel(call("WebFetch", { url: "https://www.theverge.com/reviews/keyboards" }), undefined)?.label).toBe("Reading theverge.com");
     const opened = derivedLabel(call("mcp__browser__agent_browser_open", { url: "https://news.ycombinator.com/" }), undefined);

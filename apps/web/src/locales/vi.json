@@ -218,6 +218,7 @@
   "server.status.searchingWeb": "Đang tìm trên web",
   "server.status.checking": "Đang kiểm tra {site}",
   "server.status.usingBrowser": "Đang dùng trình duyệt",
+  "server.status.checkingPage": "Đang kiểm tra trang",
   "server.status.reading": "Đang đọc {target}",
   "server.status.writing": "Đang ghi {file}",
   "server.status.editing": "Đang sửa {file}",

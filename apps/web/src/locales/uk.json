@@ -189,6 +189,7 @@
   "server.status.searchingWeb": "Шукаю в інтернеті",
   "server.status.checking": "Перевіряю {site}",
   "server.status.usingBrowser": "Користуюся браузером",
+  "server.status.checkingPage": "Перевіряю сторінку",
   "server.status.reading": "Читаю {target}",
   "server.status.writing": "Пишу {file}",
   "server.status.editing": "Редагую {file}",

@@ -8,8 +8,6 @@
 //     theme: "light" | "dark",
 //   }
 //
-// The window event "tako:theme" follows every change of the theme, for a page that draws its colours itself.
-//
 // A page pasted from an SDK build runs its own App beside this one: the helper's request ids are strings
 // ("tako:1"), never the SDK's numeric ones, and it answers no host request but teardown, so it never
 // races the SDK's answer.

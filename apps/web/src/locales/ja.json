@@ -226,6 +226,7 @@
   "server.status.searchingWeb": "ウェブを検索中",
   "server.status.checking": "{site}を確認中",
   "server.status.usingBrowser": "ブラウザーを使用中",
+  "server.status.checkingPage": "ページを確認中",
   "server.status.reading": "{target}を読み取り中",
   "server.status.writing": "{file}を書き込み中",
   "server.status.editing": "{file}を編集中",

@@ -218,6 +218,7 @@
   "server.status.searchingWeb": "Web’de aranıyor",
   "server.status.checking": "{site} kontrol ediliyor",
   "server.status.usingBrowser": "Tarayıcı kullanılıyor",
+  "server.status.checkingPage": "Sayfa kontrol ediliyor",
   "server.status.reading": "{target} okunuyor",
   "server.status.writing": "{file} yazılıyor",
   "server.status.editing": "{file} düzenleniyor",
