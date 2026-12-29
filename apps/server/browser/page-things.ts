@@ -37,7 +37,9 @@ const THINGS = String.raw`(page) => {
   const numbers = new WeakMap(), things = [];
   let guard = null, scrolledFor = null;
 
-  const parentOf = (node) => node.assignedSlot || node.parentElement || (node.getRootNode().host ?? node.ownerDocument.defaultView?.frameElement ?? null);
+  const parentElementOf = Object.getOwnPropertyDescriptor(Node.prototype, "parentElement").get;
+  const hostOf = (root) => root.nodeType === Node.DOCUMENT_FRAGMENT_NODE ? root.host : null;
+  const parentOf = (node) => node.assignedSlot || parentElementOf.call(node) || (hostOf(node.getRootNode()) ?? node.ownerDocument.defaultView?.frameElement ?? null);
   const numberOf = (element) => {
     let number = numbers.get(element);
     if (!number) { things.push(new WeakRef(element)); numbers.set(element, number = things.length); }
