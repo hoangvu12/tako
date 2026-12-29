@@ -8,7 +8,7 @@ import { randomUuid } from "@/lib/random-uuid";
 import { openExternalLink } from "@/lib/app-links";
 import { t } from "@/lib/i18n";
 import { useAnswerFailed, type AnswerFailed } from "@/lib/use-answer-failed";
-import { UI_INPUTS, UI_ROOT_SCOPE, uiButtonLink, uiChildIds, uiDeclines, uiFailedCheck, uiInputWrite, uiPickOne, uiRecords, uiString, uiTapAnswers, type UiCardPayload, type UiScope } from "../../../../../../packages/shared/ui-card";
+import { UI_INPUTS, UI_ROOT_SCOPE, uiButtonLink, uiChildIds, uiDeclines, uiFailedCheck, uiInputWrite, uiPickOne, uiRecords, uiString, uiTapAnswers, type UiCardPayload, type UiComponent, type UiScope } from "../../../../../../packages/shared/ui-card";
 import { TextButton } from "@/components/atoms/TextButton";
 import { ASK_CARD, AskSettledLine, choiceLetter, returnFocusToComposer } from "@/components/organisms/message-cards/AskCard";
 import { AnsweredQuestion } from "@/components/organisms/message-cards/QuestionCard";
@@ -25,6 +25,8 @@ export function UiCardMessage({ botId, threadId, message }: { botId: string; thr
 }
 
 const SAVE_AFTER_MS = 400;
+
+const sendsOnTap = (component: UiComponent) => component.component === "Button" && isRecord(component.action) && component.action.event !== undefined;
 
 type Entry = { componentId: string; scope: UiScope; value: JsonValue };
 
@@ -53,10 +55,10 @@ function UiCard({ botId, threadId, messageId, card: stored, name, notice, onStal
   const { state, dispatch } = useStore();
   const bot = state.bots.find((candidate) => candidate.id === botId);
   const botBusy = Boolean(bot && currentTaskBot(bot, threadId).busy);
-  const components = useMemo(() => new Map(stored.components.map((component) => [component.id, component])), [stored.components]);
-  const [dataModel, setDataModel] = useState(stored.dataModel);
+    const [dataModel, setDataModel] = useState(stored.dataModel);
   const { settled } = stored;
   const isSettled = settled !== undefined;
+  const components = useMemo(() => new Map(stored.components.filter((component) => !isSettled || !sendsOnTap(component)).map((component) => [component.id, component])), [stored.components, isSettled]);
   const card = useMemo((): UiCardPayload => (stored.settled ? { ...stored, done: true } : { ...stored, dataModel }), [stored, dataModel]);
   const picker = useMemo(() => uiPickOne(card), [card]);
   const [details, setDetails] = useState(false);
@@ -204,7 +206,7 @@ function UiCard({ botId, threadId, messageId, card: stored, name, notice, onStal
   const root = components.get("root");
   const body = root?.component === "Card" ? uiChildIds(root)[0] ?? "root" : "root";
   const drawn = (
-    <div role="group" aria-label={name || t("widget.aria.card")} aria-busy={pending !== undefined || undefined} data-ui-card={messageId} className="@container/uicard -mt-1 w-full max-w-[560px] text-start">
+    <div role="group" aria-label={name || t("widget.aria.card")} aria-busy={pending !== undefined || undefined} data-ui-card={messageId} className="-mt-1 w-full max-w-[560px] text-start">
       <div className={cn("w-full overflow-hidden", ASK_CARD, card.done && ANSWERED)}>
         <div className="flex min-w-0 flex-col p-4">
           <UiNode id={body} scope={UI_ROOT_SCOPE} at={{ components, card, pending, tap, imagesAllowed, allowImages: () => setImagesAllowed(true), uid, enter, ...(picker ? { pickOne: { id: picker.id, isSending: pending !== undefined, pick } } : {}) }} />
