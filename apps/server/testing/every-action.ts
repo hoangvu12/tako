@@ -1,24 +1,22 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 import { z } from "zod";
 
-import type { Action } from "./action-catalog/action.ts";
-import { requiredFields, routeCall } from "./action-catalog/call.ts";
-import { ACTION_CATALOG } from "./action-catalog/index.ts";
-import { AGENT_BROWSER_VERSION } from "./browser-engine-release.ts";
-import { createJobStore } from "./control/jobs/job-store.ts";
-import { skillMd } from "./testing/app-skills.ts";
-import { removeTempDir } from "./testing/cleanup.ts";
-import { launchRestartableServer, type RestartableServer } from "./testing/restartable-server.ts";
+import type { Action } from "../action-catalog/action.ts";
+import { requiredFields, routeCall } from "../action-catalog/call.ts";
+import { ACTION_CATALOG } from "../action-catalog/index.ts";
+import { AGENT_BROWSER_VERSION } from "../browser-engine-release.ts";
+import { createJobStore } from "../control/jobs/job-store.ts";
+import { skillMd } from "./app-skills.ts";
+import { removeTempDir } from "./cleanup.ts";
+import { launchRestartableServer, type RestartableServer } from "./restartable-server.ts";
 
 type Input = Record<string, unknown>;
 
-let server: RestartableServer;
-const standIns = mkdtempSync(join(tmpdir(), "tako-every-action-"));
-const programs = join(standIns, "programs"), rawGithub = join(standIns, "raw-github");
+let server: RestartableServer, standIns: string;
 
 async function send(method: string, path: string, body?: Uint8Array | string, type = "application/json"): Promise<{ status: number; text: string }> {
   const response = await fetch(`${server.url}${path}`, { method, ...(body === undefined ? {} : { headers: { "content-type": type }, body: body as RequestInit["body"] }), signal: AbortSignal.timeout(20_000) });
@@ -130,7 +128,8 @@ const INPUT: Readonly<Record<string, Input | ((world: World) => Input | Promise<
   "device.engine-models": { id: "claude" },
   "config.set-talking-style": { talkingStyle: "warm" },
   "engine.set-config-dir": { configDir: "~/.claude-sample" },
-  "engine.unhide": { hidden: false }, "engine.set-tools": { tools: true }, "engine.set-icon": { icon: null },
+  "engine.unhide": async () => { await send("PATCH", "/api/instances/claude", JSON.stringify({ hidden: true })); return { hidden: false }; },
+  "engine.set-tools": { tools: true }, "engine.set-icon": { icon: null },
   "engine.remove": async () => ({ id: (await made("/api/instances/claude-accounts", { displayName: "Second" })).instanceId }),
   "config.set-new-bot-defaults": ({ model }) => ({ defaultModelSelection: model }),
   "config.set-automatic-recovery": { automaticRecovery: { enabled: true } },
@@ -174,7 +173,7 @@ function byPath(action: Action, world: World): Input {
 async function newWorld(): Promise<World> {
   const { bot } = await made("/api/bots", { name: "Sample", section: "Desk" });
   const { task } = await made(`/api/bots/${bot.id}/tasks`, { title: "Draft" });
-  const folder = join(server.dataDir, "..", "sample-project");
+  const folder = join(standIns, "sample-project");
   mkdirSync(folder, { recursive: true });
   const { project } = await made("/api/projects", { path: folder });
   const { routine } = await made("/api/routines", { name: "Tidy", prompt: "Tidy up.", botId: bot.id, enabled: false, schedule: { type: "daily", time: "09:00", weekdays: [1] } });
@@ -193,20 +192,10 @@ async function newWorld(): Promise<World> {
 
 const TEAM = { format: "tako.team", version: 2, team: { name: "Sample", members: [{ key: "lead", name: "Lead", title: "Lead", description: "Leads.", appearance: { color: "purple" } }] } };
 function onGithub(url: string, content: unknown): void {
-  const file = join(rawGithub, new URL(url).pathname);
+  const file = join(standIns, "raw-github", new URL(url).pathname);
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, JSON.stringify(content));
 }
-
-beforeAll(async () => {
-  mkdirSync(programs);
-  writeFileSync(join(programs, "agent-browser"), `#!/bin/sh\necho "agent-browser ${AGENT_BROWSER_VERSION}"\n`, { mode: 0o755 });
-  onGithub("https://raw.githubusercontent.com/example/sample/main/team.json", TEAM);
-  server = await launchRestartableServer({ scripted: true, pathFirst: programs, env: {
-    TAKO_TEST_SKILL_SITE: rawGithub, NODE_OPTIONS: `--import ${pathToFileURL(join(import.meta.dirname, "testing", "skill-site.mjs")).href}`,
-  } });
-}, 60_000);
-afterAll(async () => { await server?.close(); await removeTempDir(standIns); }, 60_000);
 
 const REFUSED_HERE: ReadonlyArray<{ because: string; says: RegExp; actions: readonly string[] }> = [
   { because: "the desktop app isn't running there", says: /the app on .* isn't running/, actions: ACTION_CATALOG.map(({ id }) => id).filter((id) => id.startsWith("desktop.")) },
@@ -222,10 +211,15 @@ const REFUSED_HERE: ReadonlyArray<{ because: string; says: RegExp; actions: read
   { because: "takes a choice this server doesn't have", says: /Only your helper|backup model|link|turned off/, actions: "bot.set-sidebar-hidden config.set-automatic-recovery team-library.grok".split(" ") },
 ];
 
-const NOT_CALLED: Readonly<Record<string, string>> = {
+export const NOT_CALLED: Readonly<Record<string, string>> = {
   "engine.install": "downloads an engine from the internet",
   "custom-domain.set": "looks the domain up on the internet",
 };
+
+async function putEngineBack(): Promise<void> {
+  const { status, text } = await send("PATCH", "/api/instances/claude", JSON.stringify({ hidden: false, cli: join(import.meta.dirname, "fake-claude-cli.ts") }));
+  expect(status, text).toBe(200);
+}
 
 async function call(action: Action): Promise<{ status: number; text: string }> {
   const world = await newWorld();
@@ -234,17 +228,38 @@ async function call(action: Action): Promise<{ status: number; text: string }> {
   const request = routeCall(action, action.input.parse(input));
   const answer = await send(request.method, request.path, request.body?.bytes, request.body?.type);
   await send("DELETE", `/api/bots/${world.bot}`);
+  if (action.method === "PATCH" && action.path === "/api/instances/:id") await putEngineBack();
   return answer;
 }
 
-it("does what every Action a bot may call says, or is refused for a reason written down here", async () => {
-  const wrong: string[] = [];
-  for (const action of ACTION_CATALOG.filter((one) => !one.personOnly && !Object.hasOwn(NOT_CALLED, one.id))) {
-    const { status, text } = await call(action);
-    const refused = REFUSED_HERE.find(({ actions }) => actions.includes(action.id));
-    const isDone = status >= 200 && status < 300;
-    const asWritten = refused ? !isDone && !text.includes("no route") && refused.says.test(text) : isDone;
-    if (!asWritten) wrong.push(`${action.id} (${refused ? `refused, as it ${refused.because}` : "done"}) answered ${status}: ${text.slice(0, 240)}`);
-  }
-  expect(wrong, "give the Action the input it needs in INPUT, or list it in REFUSED_HERE with its reason").toEqual([]);
-}, 600_000);
+const PARTS = 5;
+const PART_FILE = /^every-action-(\d+)\.e2e\.test\.ts$/;
+export const isPartFile = (file: string) => PART_FILE.test(file);
+const partOf = (file: string) => Number(PART_FILE.exec(basename(file))![1]);
+export const actionsIn = (file: string) => ACTION_CATALOG.filter((one) => !one.personOnly && !Object.hasOwn(NOT_CALLED, one.id)).filter((_, place) => place % PARTS === partOf(file) - 1);
+
+export function checkActionsIn(file: string): void {
+  beforeAll(async () => {
+    standIns = mkdtempSync(join(tmpdir(), "tako-every-action-"));
+    const programs = join(standIns, "programs");
+    mkdirSync(programs);
+    writeFileSync(join(programs, "agent-browser"), `#!/bin/sh\necho "agent-browser ${AGENT_BROWSER_VERSION}"\n`, { mode: 0o755 });
+    onGithub("https://raw.githubusercontent.com/example/sample/main/team.json", TEAM);
+    server = await launchRestartableServer({ scripted: true, pathFirst: programs, env: {
+      TAKO_TEST_SKILL_SITE: join(standIns, "raw-github"), NODE_OPTIONS: `--import ${pathToFileURL(join(import.meta.dirname, "skill-site.mjs")).href}`,
+    } });
+  }, 60_000);
+  afterAll(async () => { await server?.close(); await removeTempDir(standIns); }, 60_000);
+
+  it(`does what every Action a bot may call says, or is refused for a reason written down here, part ${partOf(file)} of ${PARTS}`, async () => {
+    const wrong: string[] = [];
+    for (const action of actionsIn(file)) {
+      const { status, text } = await call(action);
+      const refused = REFUSED_HERE.find(({ actions }) => actions.includes(action.id));
+      const isDone = status >= 200 && status < 300;
+      const asWritten = refused ? !isDone && !text.includes("no route") && refused.says.test(text) : isDone;
+      if (!asWritten) wrong.push(`${action.id} (${refused ? `refused, as it ${refused.because}` : "done"}) answered ${status}: ${text.slice(0, 240)}`);
+    }
+    expect(wrong, "give the Action the input it needs in INPUT, or list it in REFUSED_HERE with its reason").toEqual([]);
+  }, 600_000);
+}
