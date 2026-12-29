@@ -841,6 +841,12 @@ export function uiCannotSend(card: CardData): boolean {
     && drawn.some(({ component }) => UI_INPUTS.has(component.component) && !isReadElsewhere(card, component));
 }
 
+/** A borderless button beside a primary one is the way out of the card, so what was filled in stays unsent. */
+export function uiDeclines(card: { components: readonly UiComponent[] }, buttonId: string): boolean {
+  const buttons = card.components.filter((component) => component.component === "Button");
+  return buttons.some((button) => button.variant === "primary") && buttons.find((button) => button.id === buttonId)?.variant === "borderless";
+}
+
 /** A button drawn for one item of a list acts on that item, so the card stays open for the others. */
 export function uiTapAnswers(card: CardData, tap: { componentId: string; scope?: string }): boolean {
   return !tap.scope && card.components.find((component) => component.id === tap.componentId)?.keepsOpen !== true;
@@ -861,7 +867,7 @@ export function uiCardAction(card: UiCardPayload, tap: { cardId: string; compone
   return {
     action: sentAction(card, tap.cardId, place.id, event.name, Object.fromEntries(Object.entries(context).map(([key, value]) => [key, uiValue(value as JsonValue, place.scope, card.dataModel) ?? null])), at),
     label,
-    text: [label, ...enteredLines(card)].join("\n"),
+    text: [label, ...(uiDeclines(card, place.id) ? [] : enteredLines(card))].join("\n"),
   };
 }
 

@@ -8,7 +8,7 @@ import { randomUuid } from "@/lib/random-uuid";
 import { openExternalLink } from "@/lib/app-links";
 import { t } from "@/lib/i18n";
 import { useAnswerFailed, type AnswerFailed } from "@/lib/use-answer-failed";
-import { UI_INPUTS, UI_ROOT_SCOPE, uiButtonLink, uiChildIds, uiFailedCheck, uiInputWrite, uiPickOne, uiRecords, uiString, uiTapAnswers, type UiCardPayload, type UiScope } from "../../../../../../packages/shared/ui-card";
+import { UI_INPUTS, UI_ROOT_SCOPE, uiButtonLink, uiChildIds, uiDeclines, uiFailedCheck, uiInputWrite, uiPickOne, uiRecords, uiString, uiTapAnswers, type UiCardPayload, type UiScope } from "../../../../../../packages/shared/ui-card";
 import { TextButton } from "@/components/atoms/TextButton";
 import { ASK_CARD, AskSettledLine, choiceLetter, returnFocusToComposer } from "@/components/organisms/message-cards/AskCard";
 import { AnsweredQuestion } from "@/components/organisms/message-cards/QuestionCard";
@@ -46,11 +46,6 @@ const entered = (card: UiCardPayload, entries: readonly Entry[]): UiCardPayload 
     return written.ok ? written.value : data;
   }, card.dataModel),
 });
-
-const declines = (card: UiCardPayload, buttonId: string) => {
-  const buttons = card.components.filter((component) => component.component === "Button");
-  return buttons.some((button) => button.variant === "primary") && buttons.find((button) => button.id === buttonId)?.variant !== "primary";
-};
 
 function UiCard({ botId, threadId, messageId, card: stored, name, notice, onStale, answerFailed }: {
   botId: string; threadId?: string; messageId: string; card: UiCardPayload; name?: string; notice?: string; onStale(refusal: { version: number; text: string }): void; answerFailed: AnswerFailed;
@@ -148,7 +143,10 @@ function UiCard({ botId, threadId, messageId, card: stored, name, notice, onStal
     }
   }, [botBusy, pending, accepted]);
 
+  const wasSettled = useRef(isSettled);
   useEffect(() => {
+    if (wasSettled.current && !isSettled) setDataModel(stored.dataModel);
+    wasSettled.current = isSettled;
     if (!isSettled) return;
     setPending(undefined);
     setAccepted(false);
@@ -191,6 +189,7 @@ function UiCard({ botId, threadId, messageId, card: stored, name, notice, onStal
       answering.current = false;
       answerFailed({ botId, threadId: owner ?? null, messageId }, () => {
         setPending(undefined);
+        if (value !== undefined) setDataModel(stored.dataModel);
         setProblem(failure);
       });
     });
@@ -225,7 +224,7 @@ function UiCard({ botId, threadId, messageId, card: stored, name, notice, onStal
   return (
     <AskSettledLine
       ariaLabel={name || t("widget.aria.card")}
-      icon={declines(stored, settled.componentId) ? <X size={13} /> : undefined}
+      icon={uiDeclines(stored, settled.componentId) ? <X size={13} /> : undefined}
       action={(
         <TextButton aria-expanded={details} aria-controls={detailsId} onClick={() => setDetails((open) => !open)}>
           {details ? t("question.hideDetails") : t("question.details")}

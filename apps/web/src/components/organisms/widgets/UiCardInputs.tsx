@@ -161,7 +161,7 @@ export function UiCardInput({ component, scope, at, style }: { component: UiComp
         return wrap(
           <>
             {caption}
-            <RadioGroup aria-labelledby={captionId} value={pickOne && !pickOne.isSending && !disabled ? null : picked[0] ?? null} disabled={disabled || pickOne?.isSending} onValueChange={(value) => (pickOne ? pickOne.pick(value) : enter([value]))} className="flex flex-wrap gap-1.5">
+            <RadioGroup aria-labelledby={captionId} value={picked[0] ?? null} disabled={disabled || pickOne?.isSending} onValueChange={(value) => (pickOne ? pickOne.pick(value) : enter([value]))} className="flex flex-wrap gap-1.5">
               {options.map((option) => <RadioRow key={option.value} value={option.value} className={CHIP}><bdi className="block truncate">{option.label}</bdi></RadioRow>)}
             </RadioGroup>
           </>,

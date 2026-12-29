@@ -128,7 +128,7 @@ export function prepareUiCardTap(store: Pick<AgentCardStore, "messagesFor" | "pa
       const current = shownCard(store, threadId, messageId)?.ui;
       if (!current || current.settled || current.version !== card.version || !uiTapAnswers(card, { componentId, scope })) return;
       const settled = { componentId, label: tapped.label, at: Date.now(), ...(sendId ? { sendId } : {}), ...(queueId ? { queueId } : {}) };
-      store.patchMessage(threadId, messageId, { ui: { ...current, ...(picked ? { dataModel: card.dataModel } : {}), settled } });
+      store.patchMessage(threadId, messageId, { ui: { ...current, settled } });
     },
   };
 }
