@@ -18,6 +18,7 @@ export async function openBar(page, { signal, display, onStop, onGone, onPlaced,
   const win = await openPage(page, {
     signal, width: 200, height: HEIGHT, focusable: false, resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false, ...look,
   });
+  const whileOpen = (run) => (...args) => { if (!win.isDestroyed()) run(...args); };
   const bar = { displayId: null, row: 0 };
   let width = 200;
   const place = () => {
@@ -41,12 +42,11 @@ export async function openBar(page, { signal, display, onStop, onGone, onPlaced,
     for (const change of displaysChange) screen.off(change, place);
     onGone();
   });
-  win.webContents.ipc.on("size", (_event, next) => {
+  win.webContents.ipc.on("size", whileOpen((_event, next) => {
     width = next;
     place();
     if (!win.isVisible()) win.showInactive();
-  });
-  const whileOpen = (run) => (...args) => { if (!win.isDestroyed()) run(...args); };
+  }));
   return {
     win,
     show: whileOpen((what) => win.webContents.send("show", what)),
