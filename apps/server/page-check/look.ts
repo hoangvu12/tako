@@ -24,7 +24,7 @@ const LOADING_MS = 8_000, ANSWER_MS = 4_000, WHOLE_CHECK_MS = 20_000;
 const REFUSED = "The page may not load from there.";
 
 interface RawFact { kind: string; text?: string; line?: number; file?: string; url?: string; rule?: string }
-interface RawSeen { height: number; facts: RawFact[]; state: { done: boolean; problem: string; tooWide: SeenAt["tooWide"]; underFullScreen: string } | null; followsWindow: boolean }
+interface RawSeen { height: number; facts: RawFact[]; state: { done: boolean; problem: string; tooWide: SeenAt["tooWide"]; underFullScreen: string; wordsUnderFullScreen: string } | null; followsWindow: boolean }
 
 const HOLDER_SOURCE = `(function (spec) {
   "use strict";
@@ -141,7 +141,7 @@ async function lookWith(executablePath: string, folder: string, { document, line
   const { data } = await page.send<{ data: string }>("Page.captureScreenshot", { format: "png", clip: { x: 0, y: 0, width, height: height + 2 * GAP, scale: 1 } }, { timeoutMs: ANSWER_MS });
   return { ok: true, picture: data, seen: seen.map((one, index) => ({
     width: WIDTHS[index]!, scheme: skinScheme(skins[index]!), height: one.height, problems: problemsOf(one, linesBefore + watcherLines),
-    tooWide: one.state?.tooWide ?? [], underFullScreen: one.state?.underFullScreen ?? "", followsWindow: one.followsWindow, stillLoading: !one.state?.done,
+    tooWide: one.state?.tooWide ?? [], underFullScreen: one.state?.underFullScreen ?? "", wordsUnderFullScreen: one.state?.wordsUnderFullScreen ?? "", followsWindow: one.followsWindow, stillLoading: !one.state?.done,
   })) };
 }
 

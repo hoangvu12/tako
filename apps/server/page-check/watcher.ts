@@ -1,4 +1,4 @@
-import { FULL_SCREEN_CORNER } from "./seen.ts";
+import { FULL_SCREEN_BUTTON, FULL_SCREEN_CORNER } from "./seen.ts";
 
 export const WATCHER_SOURCE = `(function () {
   "use strict";
@@ -50,11 +50,32 @@ export const WATCHER_SOURCE = `(function () {
     });
     return found ? name(found) : "";
   };
+  var wordsUnderFullScreen = function () {
+    if (window.innerWidth >= 400) return "";
+    var radius = ${FULL_SCREEN_BUTTON / 2}, down = ${FULL_SCREEN_CORNER} - radius, across = document.documentElement.clientWidth - down;
+    var away = function (from, to, center) { return from > to ? Infinity : Math.max(from - center, center - to, 0); };
+    var texts = document.createTreeWalker(document.body || document.documentElement, NodeFilter.SHOW_TEXT), range = document.createRange();
+    var visibleEnd = function (element) {
+      for (var end = Infinity; element; element = element.parentElement) if (getComputedStyle(element).overflowX !== "visible") end = Math.min(end, element.getBoundingClientRect().right);
+      return end;
+    };
+    while (texts.nextNode()) {
+      var text = texts.currentNode, holder = text.parentElement;
+      if (!text.data.trim()) continue;
+      range.selectNodeContents(text);
+      var isUnder = Array.prototype.some.call(range.getClientRects(), function (box) {
+        var beside = away(box.left, Math.min(box.right, visibleEnd(holder)), across), above = away(box.top + window.scrollY, box.bottom + window.scrollY, down);
+        return Math.hypot(beside, above) < radius;
+      });
+      if (isUnder && holder.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return clip(text.data).slice(0, 40);
+    }
+    return "";
+  };
   window.addEventListener("message", function (event) {
     if (event.source !== parent || !event.data || event.data.takoAsk !== true) return;
     var root = document.getElementById("tako-root"), problem = document.querySelector("[data-page-problem]");
     say({ kind: "state",
       done: document.readyState === "complete" && document.fonts.status === "loaded" && Boolean(!root || root.childElementCount || problem),
-      problem: problem ? clip(problem.innerText) : "", tooWide: tooWide(), underFullScreen: underFullScreen() });
+      problem: problem ? clip(problem.innerText) : "", tooWide: tooWide(), underFullScreen: underFullScreen(), wordsUnderFullScreen: wordsUnderFullScreen() });
   });
 })();`;
