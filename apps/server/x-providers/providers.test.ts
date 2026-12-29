@@ -122,7 +122,7 @@ describe("FxTwitter's mirror", () => {
 
 describe("Nitter's mirror", () => {
   const FERRY = fixture("nitter-ferry.html");
-  const NOTHING = '<div class="timeline"><h2 class="timeline-none">No items found</h2></div>';
+  const NOTHING = fixture("nitter-nothing.html");
   const nitter = (path: string, status: number, body: string) => createNitterProvider({ busyWaitMs: 0, fetcher: fakeFetch([[`https://xcopy.uk${path}`, status, body]]) });
   const search = { sort: "latest" as const, limit: 20 };
   const posts = { handle: "HarrowBayFerry", limit: 20, includeReplies: false };
@@ -195,7 +195,7 @@ describe("Nitter's mirror", () => {
 
   it("answers empty only when it says it found nothing; a page it cannot read is an outage", async () => {
     expect((await nitter("/search", 200, NOTHING).search!({ ...search, query: "tide" }, call)).posts).toEqual([]);
-    for (const [status, page] of [[200, '<div class="timeline"></div>'], [200, "<html>Checking your browser</html>"], [503, "busy"]] as const) {
+    for (const [status, page] of [[200, NOTHING.replace("No items found", "")], [200, "<html>Checking your browser</html>"], [503, "busy"]] as const) {
       await expect(nitter("/search", status, page).search!({ ...search, query: "tide" }, call)).rejects.toMatchObject({ code: "unavailable" });
     }
     await expect(nitter("/HarrowBayFerry", 404, "").userPosts!(posts, call)).rejects.toMatchObject({ code: "not_found" });
