@@ -843,7 +843,7 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
       return reconcileSnapshotQueues(replaceBotQueues(state, action.queues), state.bots);
     case "openRoutine": {
       const { routineId } = action, known = [...state.routines, ...state.webhooks].find((one) => one.id === routineId), botId = action.botId ?? known?.botId;
-      if (!botId || !state.bots.some((bot) => bot.id === botId && !bot.hidden)) return state;
+      if (!botId || !state.bots.some((bot) => bot.id === botId && !bot.movedTo && (state.rightSide || !bot.hidden))) return state;
       if (state.rightSide) return { ...reducer(state.selectedId === botId ? state : reducer(state, { type: "select", id: botId }), { type: "openTab", tab: { kind: "routine", botId, routineId, name: known?.name ?? "" } }), activeView: "chat", appSettingsOpen: false };
       const focused = { ...state, activeView: "chat" as const, phoneRoutineFocus: { routineId, nonce: state.phoneRoutineFocus.nonce + 1 } };
       return reducer(focused, { type: "toggleSettings", open: true, section: "routines", botId });

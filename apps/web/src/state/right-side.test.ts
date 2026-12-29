@@ -48,6 +48,13 @@ describe("the right side", () => {
     expect(after(start, { type: "openRoutine", routineId: "r1", botId: "deleted" })).toBe(start);
   });
 
+  it("opens an archived bot's routine too, but none of a bot that moved to another device", () => {
+    const archived = (extra: Partial<Bot>) => ({ ...start, bots: [bot("ada"), { ...bot("bo"), hidden: true, ...extra }] });
+    expect(side(after(archived({}), { type: "openRoutine", routineId: "r1", botId: "bo" }))).toEqual({ tabs: ["bot", "routine"], front: "routine", shown: true });
+    const moved = archived({ movedTo: { team: { id: "studio", name: "Studio" }, state: "moved", at: 1 } });
+    expect(after(moved, { type: "openRoutine", routineId: "r1", botId: "bo" })).toBe(moved);
+  });
+
   it("goes back to the tab seen before when the front one closes, and never closes the bot's own", () => {
     const three = after(start, open(design), open(page), open(helper), { type: "frontTab", id: tabId(design) }, { type: "frontTab", id: tabId(helper) });
     expect(side(after(three, close(helper))).front).toBe("design");
