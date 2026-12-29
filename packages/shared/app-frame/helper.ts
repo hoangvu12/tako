@@ -43,7 +43,7 @@ export const APP_HELPER_SOURCE = `(function () {
   var root = document.documentElement;
   var seq = 0;
   var pending = {};
-  var post = function (message) { parent.postMessage(message, "*"); };
+  var post = function (message) { parent.postMessage(message, { targetOrigin: "*", includeUserActivation: true }); };
   var request = function (method, params) {
     return new Promise(function (resolve, reject) {
       var id = "tako:" + (++seq);

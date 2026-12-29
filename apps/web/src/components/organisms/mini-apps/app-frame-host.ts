@@ -14,7 +14,8 @@ export interface AppEngagement {
 
 /** Security: focus counts only right after the pointer or Tab came to the frame, so a frame cannot focus itself into being engaged.
  * Chrome isolates sandboxed frames and sends the page no pointer events once the pointer is inside one.
- * A press inside any frame activates the page around it too (HTML, "activation notification"), so activation counts only when no press elsewhere was seen while it lasts. */
+ * A press inside any frame activates the page around it too (HTML, "activation notification"), so activation counts only when no press elsewhere was seen while it lasts.
+ * Chromium also states on a message whether its sender was pressed (`includeUserActivation`), which a frame cannot forge, so that alone is enough. */
 export function trackAppEngagement(iframe: HTMLIFrameElement): AppEngagement {
   const doc = iframe.ownerDocument;
   const win = doc.defaultView;
@@ -150,6 +151,7 @@ export function mountAppFrame(options: AppFrameHostOptions): AppFrameHost {
   const engagement = trackAppEngagement(iframe);
   let gone = false;
   let leaving = false;
+  let senderPressed = false;
   const bridge = createAppBridge({
     doc,
     hostContext: options.hostContext,
@@ -165,11 +167,15 @@ export function mountAppFrame(options: AppFrameHostOptions): AppFrameHost {
         iframe.style.height = `${height}px`;
         if (!leaving) options.adapter.resize(height);
       },
-      engaged: () => !leaving && engagement.engaged(),
+      engaged: () => !leaving && (senderPressed || engagement.engaged()),
       now: () => Date.now(),
     },
   });
-  const onMessage = (event: MessageEvent) => bridge.handleMessage({ source: event.source, data: event.data });
+  const onMessage = (event: MessageEvent & { userActivation?: UserActivation | null }) => {
+    senderPressed = event.userActivation?.isActive === true;
+    bridge.handleMessage({ source: event.source, data: event.data });
+    senderPressed = false;
+  };
   win?.addEventListener("message", onMessage);
   iframe.srcdoc = doc.srcdoc;
   container.appendChild(iframe);

@@ -86,6 +86,24 @@ describe("the bridge on the desktop", () => {
     host.retire();
   });
 
+  it("opens a link the moment the browser says the page itself was pressed, and not after a press beside it", async () => {
+    const calls = adapter();
+    const host = mountAppFrame({ container, doc, title: "Coffee counter", height: 200, hostContext: {}, hostVersion: "1", adapter: calls });
+    const send = (data: object, isActive: boolean) => window.dispatchEvent(Object.assign(new MessageEvent("message", { data: { jsonrpc: "2.0", ...data }, source: host.iframe.contentWindow as unknown as MessageEventSource }), { userActivation: { isActive } }));
+    const openLink = (id: number, isActive: boolean) => send({ id, method: "ui/open-link", params: { url: `https://example.com/${id}` } }, isActive);
+    send({ id: 1, method: "ui/initialize", params: { protocolVersion: "2026-01-26", appInfo: { name: "x", version: "1" }, appCapabilities: {} } }, false);
+    send({ method: "ui/notifications/initialized" }, false);
+    vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { userActivation: { isActive: true, hasBeenActive: true } }));
+    document.body.dispatchEvent(new Event("pointerup", { bubbles: true }));
+    host.iframe.focus();
+    openLink(2, false);
+    openLink(3, true);
+    openLink(4, false);
+    await tick();
+    expect(vi.mocked(calls.openLink).mock.calls).toEqual([["https://example.com/3"]]);
+    host.retire();
+  });
+
   it("sizes the frame from size-changed, and asks the View before tearing down", async () => {
     const calls = adapter();
     const host = mountAppFrame({ container, doc, title: "Coffee counter", height: 200, hostContext: { containerDimensions: { width: 600, maxHeight: 500 } }, hostVersion: "1", adapter: calls });
