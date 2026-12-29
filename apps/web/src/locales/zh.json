@@ -1786,6 +1786,7 @@
   "notices.allowance.see": "查看用量",
   "notices.serverBehind": "这台服务器运行的是较旧的 Tako，所以这里隐藏了应用的部分功能。更新后即可使用。",
   "notices.serverBehind.copy": "复制更新命令",
+  "notices.unexpectedError": "出了点问题，已记录在日志中。",
   "composer.limit.reached": "已达到每周上限",
   "composer.limit.saver": "省钱模式",
   "composer.limit.saverOn": "省钱模式已开启",

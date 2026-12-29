@@ -1548,6 +1548,7 @@
   "notices.allowance.see": "Посмотреть использование",
   "notices.serverBehind": "На этом сервере старая версия Tako, поэтому часть приложения здесь скрыта. Обновите его, чтобы получить её.",
   "notices.serverBehind.copy": "Скопировать команду обновления",
+  "notices.unexpectedError": "Что-то пошло не так. Подробности записаны в журналах.",
   "composer.limit.reached": "Достигнут недельный лимит",
   "composer.limit.saver": "Экономный режим",
   "composer.limit.saverOn": "Экономный режим включён",

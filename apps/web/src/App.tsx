@@ -61,6 +61,7 @@ import { botShowsUnread, showBrowserUnread } from "@/lib/bot-unread";
 import { phonePairingSettingsAction, takePhonePairingRequest } from "@/lib/phone-pairing"; import { phoneAppEnabled } from "@/lib/feature-flags";
 import { useDesktopNotificationOpens, useExternalChatLinks } from "@/hooks/use-external-chat-links"; import { useNotesFromDownloads, useNotesReminder } from "@/components/organisms/composer/NotesWaiting";import { useReadShownChatOnFocus } from "@/hooks/use-read-shown-chat";
 import { usePresence } from "@/hooks/use-presence";
+import { useUnexpectedErrorNotice } from "@/lib/unexpected-error-notice";
 import { startDesktopPresence } from "@/lib/desktop-presence";
 import { AppEmptyMain } from "@/components/organisms/app-frame/AppEmptyMain";
 import { BootCover } from "@/components/organisms/app-frame/BootCover";
@@ -231,6 +232,8 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   useEffect(() => {
     setDrawerOpen(false);
   }, [state.selectedId, bot?.threadId, state.activeView, state.pluginsOpen, state.settingsOpen]);
+
+  useUnexpectedErrorNotice();
 
   useEffect(() => {
     return window.takoDesktop?.onOpenAppSettings?.(() => {

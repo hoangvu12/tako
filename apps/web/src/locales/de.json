@@ -2559,6 +2559,7 @@
   "notices.allowance.see": "Nutzung ansehen",
   "notices.serverBehind": "Dieser Server nutzt ein älteres Tako, deshalb sind hier einige Teile der App ausgeblendet. Aktualisiere ihn, um sie zu bekommen.",
   "notices.serverBehind.copy": "Update-Befehl kopieren",
+  "notices.unexpectedError": "Etwas ist schiefgegangen. Es steht in den Protokollen.",
   "composer.limit.reached": "Wochenlimit erreicht",
   "composer.limit.saver": "Sparmodus",
   "composer.limit.saverOn": "Sparmodus an",

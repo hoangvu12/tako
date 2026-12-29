@@ -1455,6 +1455,7 @@
   "notices.allowance.see": "Kullanımı gör",
   "notices.serverBehind": "Bu sunucu daha eski bir Tako sürümü çalıştırıyor, bu yüzden uygulamanın bazı bölümleri burada gizli. Onları almak için güncelleyin.",
   "notices.serverBehind.copy": "Güncelleme komutunu kopyala",
+  "notices.unexpectedError": "Bir şeyler ters gitti. Günlüklere kaydedildi.",
   "composer.limit.reached": "Haftalık sınıra ulaşıldı",
   "composer.limit.saver": "Tasarruf modu",
   "composer.limit.saverOn": "Tasarruf modu açık",

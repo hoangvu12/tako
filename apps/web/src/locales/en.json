@@ -2747,6 +2747,7 @@
   "notices.allowance.see": "See usage",
   "notices.serverBehind": "This server runs an older version of Tako, so a few parts of the app are hidden here. Update it to get them.",
   "notices.serverBehind.copy": "Copy update command",
+  "notices.unexpectedError": "Something went wrong. It's in the logs.",
   "composer.limit.reached": "Weekly limit reached",
   "composer.limit.saver": "Saver mode",
   "composer.limit.saverOn": "Saver mode on",

@@ -1688,6 +1688,7 @@
   "notices.allowance.see": "사용량 보기",
   "notices.serverBehind": "이 서버는 이전 버전의 Tako를 사용하므로 앱의 일부가 여기서 숨겨져 있습니다. 업데이트하면 사용할 수 있습니다.",
   "notices.serverBehind.copy": "업데이트 명령 복사",
+  "notices.unexpectedError": "문제가 생겼어요. 로그에 기록되어 있어요.",
   "composer.limit.reached": "주간 한도에 도달했어요",
   "composer.limit.saver": "절약 모드",
   "composer.limit.saverOn": "절약 모드 켜짐",

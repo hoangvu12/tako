@@ -55,7 +55,7 @@ export function installTrailMain({ ipcMain, app, dialog, shell, powerMonitor, lo
     try { powerMonitor?.on?.(name, () => trail(`power.${name}`)); } catch {}
   }
   app.on("will-quit", () => { trail("app.quit"); writer.flushSync(); });
-  // a monitor only: node's own fatal path (uncaught errors and, by default, unhandled rejections) is unchanged
+  // a monitor only: it does not handle the error
   process.on("uncaughtExceptionMonitor", (error, origin) => { trailError(origin === "unhandledRejection" ? "main.unhandled-rejection" : "main.uncaught", error); writer.flushSync(); });
   app.on("render-process-gone", (_event, _contents, details) => trail("renderer.gone", { reason: details?.reason, exitCode: details?.exitCode }));
   app.on("child-process-gone", (_event, details) => trail("child.gone", { type: details?.type, reason: details?.reason, exitCode: details?.exitCode, service: details?.serviceName }));

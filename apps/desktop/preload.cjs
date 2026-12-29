@@ -79,7 +79,7 @@ function railKeepsItsSize() {
 if (typeof window !== "undefined") {
   for (const type of ["resize", "DOMContentLoaded"]) window.addEventListener(type, railKeepsItsSize);
 }
-const REMOTE_SAFE = new Set(["platform", "app", "getCapabilities", "applySkin", "setUnreadCount", "permStatus", "workspaces", "desktopNotifications", "desktopLanguage", "windowControls", "onOpenAppSettings", "ambient", "point", "desktopBots", "requireUserPresence", "trail"]);
+const REMOTE_SAFE = new Set(["platform", "app", "getCapabilities", "applySkin", "setUnreadCount", "permStatus", "workspaces", "desktopNotifications", "desktopLanguage", "windowControls", "onOpenAppSettings", "unexpectedError", "ambient", "point", "desktopBots", "requireUserPresence", "trail"]);
 const PLACE_PAGE = ["appUpdate", "vaultCopy", "callActive", "speechStart", "speechStop", "speechFinish", "onSpeechTranscript", "onSpeechEnd", "onSpeechLevel", "voiceInput", "spellingKnows"];
 function placePage() {
   try { return ipcRenderer.sendSync("place:page") === true; } catch { return false; }
@@ -264,6 +264,10 @@ const bridge = {
   onOpenAppSettings: (cb) => {
     appSettingsListeners.add(cb);
     return () => appSettingsListeners.delete(cb);
+  },
+  unexpectedError: {
+    take: () => ipcRenderer.invoke("unexpected-error:take"),
+    onHappened: subscribe("unexpected-error:happened"),
   },
   /** Electron 32 removed File.path, and only the preload can ask. */
   getPathForFile: (file) => {

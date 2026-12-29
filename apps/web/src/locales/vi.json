@@ -1455,6 +1455,7 @@
   "notices.allowance.see": "Xem mức sử dụng",
   "notices.serverBehind": "Máy chủ này chạy Tako phiên bản cũ, nên một vài phần của ứng dụng bị ẩn ở đây. Hãy cập nhật để dùng chúng.",
   "notices.serverBehind.copy": "Sao chép lệnh cập nhật",
+  "notices.unexpectedError": "Đã có trục trặc. Thông tin nằm trong nhật ký.",
   "composer.limit.reached": "Đã chạm giới hạn tuần",
   "composer.limit.saver": "Chế độ tiết kiệm",
   "composer.limit.saverOn": "Chế độ tiết kiệm đã bật",

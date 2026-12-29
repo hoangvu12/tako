@@ -964,6 +964,7 @@
   "notices.allowance.see": "Voir l’utilisation",
   "notices.serverBehind": "Ce serveur utilise une version plus ancienne de Tako, certaines parties de l'app sont donc masquées ici. Mettez-le à jour pour les obtenir.",
   "notices.serverBehind.copy": "Copier la commande de mise à jour",
+  "notices.unexpectedError": "Un problème est survenu. Il est noté dans les journaux.",
   "composer.limit.reached": "Limite hebdomadaire atteinte",
   "composer.limit.saver": "Mode éco",
   "composer.limit.saverOn": "Mode éco activé",

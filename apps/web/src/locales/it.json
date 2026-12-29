@@ -1501,6 +1501,7 @@
   "notices.allowance.see": "Vedi utilizzo",
   "notices.serverBehind": "Questo server usa una versione precedente di Tako, quindi qui alcune parti dell'app sono nascoste. Aggiornalo per averle.",
   "notices.serverBehind.copy": "Copia il comando di aggiornamento",
+  "notices.unexpectedError": "Qualcosa è andato storto. È annotato nei log.",
   "composer.limit.reached": "Limite settimanale raggiunto",
   "composer.limit.saver": "Modalità risparmio",
   "composer.limit.saverOn": "Modalità risparmio attiva",

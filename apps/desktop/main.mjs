@@ -361,6 +361,7 @@ import { createRoutineWakeHold, rememberRoutineWake, routineWakePatch, routineWa
 import { createCappedLog } from "./capped-log.mjs";
 import { TRAIL_CAP_BYTES, configureTrail, createTrailWriter, trail } from "./trail.mjs";
 import { installTrailMain } from "./trail-main.mjs";
+import { keepGoingAfterErrors } from "./unexpected-errors.mjs";
 import { applyPendingDesktopStartFresh, createStartFresh, markDesktopStartFresh } from "./start-fresh.mjs";
 import { createLoopbackRelay } from "./auth-loopback-relay.mjs";
 
@@ -402,7 +403,7 @@ function slog(line) {
 for (const stream of [process.stdout, process.stderr]) stream?.on?.("error", (error) => { if (error?.code !== "EPIPE") slog(`stdio error: ${error?.message ?? error}`); });
 
 // Synchronous: a fatal exception can end Electron before an async write flushes.
-// uncaughtExceptionMonitor observes Node's fatal path without handling it, so the process still exits.
+// uncaughtExceptionMonitor only observes the error, it does not handle it.
 installDesktopCrashListeners({
   appTarget: app,
   processTarget: process,
@@ -1786,6 +1787,7 @@ app.whenReady().then(async () => {
   ownOriginSettled();
   if (loginItem.settle()) refreshApplicationMenu();
   if (!hiddenStart) createWindow();
+  keepGoingAfterErrors({ app, ipcMain, mainWindow: () => mainWindow });
   refreshApplicationMenu();
   openWindowForLink = () => {
     if (!mainWindow || mainWindow.isDestroyed()) createWindow();

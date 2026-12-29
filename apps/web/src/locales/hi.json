@@ -965,6 +965,7 @@
   "notices.allowance.see": "उपयोग देखें",
   "notices.serverBehind": "यह सर्वर Tako का पुराना संस्करण चलाता है, इसलिए ऐप के कुछ हिस्से यहाँ छिपे हैं। उन्हें पाने के लिए इसे अपडेट करें।",
   "notices.serverBehind.copy": "अपडेट कमांड कॉपी करें",
+  "notices.unexpectedError": "कुछ गड़बड़ हो गई। इसका विवरण लॉग में है।",
   "composer.limit.reached": "साप्ताहिक सीमा पूरी हो गई",
   "composer.limit.saver": "बचत मोड",
   "composer.limit.saverOn": "बचत मोड चालू है",
