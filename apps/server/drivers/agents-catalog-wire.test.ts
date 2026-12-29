@@ -41,7 +41,7 @@ const BUDGET_BASELINE: Record<string, number> = {
   "default+legacy-switches": 91030,
   "default+tako": 91681,
   "skills+voice+tako": 95404,
-  "default+opened": 68694,
+  "default+opened": 66758,
 };
 
 const goldenPath = join(GOLDENS, "full.tools-list.json");

@@ -1,4 +1,4 @@
-// accept and replyTarget stand in for acceptDirectSend and resolveReplyTarget, which live in apps/server/index.ts (a route
+// accept stands in for acceptDirectSend, which lives in apps/server/index.ts (a route
 // module never imports it); accept keeps only the receipt contract and starts no turn.
 import { rmSync } from "node:fs";
 import { createServer, type Server } from "node:http";
@@ -10,7 +10,7 @@ import { prepareUiCardTap, showUiCard, writeUiCardInput } from "../ui-cards.ts";
 import { DATA_DIR } from "../config.ts";
 import type { ModelSelection } from "../contracts.ts";
 import { json, readBody } from "../harness/http.ts";
-import { promptWithReply } from "../replies.ts";
+import { promptWithReply, replyTargetIn } from "../replies.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { acceptedSendMatch, sendFingerprint, SendSequencer } from "../send-idempotency.ts";
 import { _queuedCount, drainSteeredMessages, queuedSteeredMessage, queueSteeredMessage } from "../steer-queue.ts";
@@ -79,15 +79,6 @@ async function fixture(over: Partial<Record<keyof BotMessageRouteDeps, unknown>>
       return { ok: true as const, threadId: input.threadId, message };
     });
   };
-  const replyTarget: BotMessageRouteDeps["resolveReplyTarget"] = (thread, value) => {
-    if (value === undefined || value === null || value === "") return undefined;
-    const target = store.messagesFor(thread).find((message) => message.id === value);
-    if (!target || (target.kind !== "text" && target.kind !== "widget") || !target.text?.trim()) {
-      throw Object.assign(new Error("the message being replied to is no longer available"), { status: 404 });
-    }
-    return target;
-  };
-
   // Only what a send touches; any other dependency is absent, and a route that reached for one would throw.
   const deps = {
     store,
@@ -98,7 +89,7 @@ async function fixture(over: Partial<Record<keyof BotMessageRouteDeps, unknown>>
     directSendRefusal: (botId: string, thread: string) => (store.taskByThread(botId, thread) ? null : { status: 409, body: { error: "the bot switched tasks before it could receive the message" } }),
     usageTriggerFor: () => ({ kind: "user" }),
     messageSender: () => undefined,
-    resolveReplyTarget: replyTarget,
+    resolveReplyTarget: (thread: string, value: unknown) => replyTargetIn(store.messagesFor(thread), value),
     requestedTaskBot: (botId: string, rawThreadId: unknown) => store.projectBotForTask(botId, String(rawThreadId))!,
     startTurn,
     threadBusy: () => false,
@@ -260,7 +251,7 @@ describe("POST /api/bots/:id/messages with uiAction", () => {
     ] } },
   ];
   const cardFixture = async () => {
-    const setup = await fixture({ resolveReplyTarget: (thread: string, id: string): Message | undefined => setup.store.messagesFor(thread).find((message) => message.id === id) });
+    const setup = await fixture();
     const shown = showUiCard({ store: setup.store, threadId: setup.threadId, input: { messages: NOTE_CARD } });
     if (!shown.ok) throw new Error(shown.error);
     const tap = { messageId: shown.messageId, componentId: "send", version: 1 };
