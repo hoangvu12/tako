@@ -232,7 +232,8 @@ const THINGS = String.raw`(page) => {
   const block = (event) => {
     if (!guard || guard.isOver || !event.isTrusted) return;
     const hit = event.composedPath()[0];
-    if (guard.missed === null && pressedBy(hit, guard.element)) { guard.landed = true; guard.isOver = guard.isDecidedAtOnce || event.type === "click"; return; }
+    const isRedrawn = guard.isDecidedAtOnce && !guard.element.isConnected;
+    if (guard.missed === null && (isRedrawn || pressedBy(hit, guard.element))) { guard.landed = true; guard.isOver = guard.isDecidedAtOnce || event.type === "click"; return; }
     guard.missed = whatIs(hit);
     event.preventDefault(); event.stopImmediatePropagation();
   };
@@ -269,8 +270,9 @@ const THINGS = String.raw`(page) => {
       const box = element.getBoundingClientRect(), offset = frameOffset(element);
       return [box.x + offset.x - x, box.y + offset.y - y, box.width - width, box.height - height].every((apart) => Math.abs(apart) < 1);
     };
+    const hit = topAt(across, down);
     let held = null;
-    for (let at = topAt(across, down); at; at = parentOf(at)) if (fills(at)) held = at;
+    for (let at = hit; at; at = parentOf(at)) if (fills(at) && pressedBy(hit, at)) held = at;
     if (!held) return "unknown";
     watch(held);
     guard.isDecidedAtOnce = true;
