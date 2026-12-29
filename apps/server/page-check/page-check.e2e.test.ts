@@ -63,6 +63,19 @@ describe.skipIf(!enabled)("a look at a page in the hidden browser", () => {
     expect((await lookAt("<button>Back</button><button style=\"float:right;margin-top:60px\">Menu</button>")).seen.map(({ underFullScreen }) => underFullScreen)).toEqual(["", ""]);
   }, 60_000);
 
+  it("names words that the full-screen button would cover on the phone, and only when letters are under it", async () => {
+    const covered = async (page: string) => (await lookAt(page)).seen.map(({ wordsUnderFullScreen }) => wordsUnderFullScreen);
+    expect(await covered("<h1 style=\"text-align:right\">Harvest by month</h1>")).toEqual(["", "Harvest by month"]);
+    for (const fine of [
+      "<h1>Harvest</h1><p>A long line of words below the heading that wraps on the phone.</p>",
+      "<h1 style=\"text-align:right;padding-right:48px\">Harvest by month</h1>",
+      "<h1 style=\"width:200px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis\">The harvest of the four garden beds this year</h1>",
+      "<div style=\"height:120px;background:#0a7a3c\"></div><p>Below</p>",
+      "<div style=\"height:120px\"><span style=\"position:absolute;right:40px;top:0;font:9px/9px sans-serif\">1</span></div>",
+      "<p style=\"visibility:hidden\">Words nobody sees, long enough to reach the corner of a phone</p>",
+    ]) expect(await covered(fine)).toEqual(["", ""]);
+  }, 60_000);
+
   it("rounds the corners only of a page with its own background, as the chat does", async () => {
     expect(colorAt((await lookAt("<style>body{background:#0a7a3c}</style><div style=\"height:200px\"></div>")).picture, 17, 17)).toBe("#121212");
     expect(colorAt((await lookAt("<div style=\"height:200px\"><div style=\"width:60px;height:60px;background:#0a7a3c\"></div>text</div>")).picture, 17, 17)).toBe("#0a7a3c");
