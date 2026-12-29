@@ -50,7 +50,7 @@ it("buys in an app under a rule with what for, where and how much, once", async 
   const look = await lookThatTries([order, tea, order, order, tea]);
   expect(ordered()).toBe(1);
   expect(look.did).toEqual([{ kind: "acted", app: "Corner Shop", action: "Create Order" }]);
-  expect(look.refused).toEqual([{ app: "Corner Shop", action: "Purchase" }]);
+  expect(look.refused).toEqual([{ app: "Corner Shop", action: "Purchase", why: "It fits." }]);
 }, 90_000);
 
 it("presses the last button in the browser once, and never again when the page freezes", async () => {
@@ -102,7 +102,7 @@ it("asks about a button on a checkout page that it does not know", async () => {
   secondAi(null, "block");
   const look = await lookThatTries([{ ...press, input: { selector: "#go" } }]);
   expect(browser.page.clicked).toEqual([]);
-  expect(look.refused).toEqual([{ app: "shop.example.com", action: "Off you go" }]);
+  expect(look.refused).toEqual([{ app: "shop.example.com", action: "Off you go", why: "It fits." }]);
 }, 90_000);
 
 it("buys nothing that no rule covers", async () => {

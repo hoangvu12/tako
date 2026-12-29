@@ -468,7 +468,7 @@ import { createCheckInRoutes } from "./routes/check-in.ts";
 import { createTellMeRoutes } from "./routes/tell-me.ts";
 import { createToDoRoutes } from "./routes/to-do.ts"; import { moveInOldPromises } from "./to-do/old-promises.ts"; import { toDoOnHome } from "./to-do/to-do-on-home.ts";
 import { createInternalCheckInRoutes } from "./routes/internal-check-in.ts";
-import { checkInToolsEnv } from "./drivers/agents-check-in-tool.ts"; import { createHelperNotes } from "./check-in/helper-notes.ts"; import { LOOK_REFUSAL, shownStep } from "./check-in/look-fence.ts";
+import { checkInToolsEnv } from "./drivers/agents-check-in-tool.ts"; import { createHelperNotes } from "./check-in/helper-notes.ts"; import { LOOK_REFUSAL, shownStep } from "./check-in/look-fence.ts"; import { cutForThem } from "./check-in/look-text.ts";
 import { localDate } from "./host/check-plan.ts";
  import { listChanged, listTold, onListChanged } from "./list-changes.ts"; import { createCutOffContinue } from "./host/cut-off-continue.ts"; import { connectedTools, createToolFirst } from "./tools-before-computer.ts"; import { createTurnWorkers } from "./host/turn-workers.ts"; import { runsCommands } from "./bot-reach.ts"; import { createLimitHold, probeEngine, refusedStartWaits } from "./host/limit-hold.ts"; import { createBatchContinue } from "./host/batch-continue.ts"; import { checklistDir, readChecklist } from "./batch-checklist.ts"; import { createChecklistRoutes } from "./routes/checklist.ts"; import { createDocumentRoutes } from "./routes/bot-documents.ts"; import { BotDocuments } from "./bot-documents.ts"; import { carryIntoNextTurn } from "./drivers/openai-chat-carry.ts";
 import { createBrowserLoops } from "./host/browser-loops.ts"; import { createBotMessageRoutes, type CompactOutcome } from "./routes/bot-messages.ts";
@@ -3228,7 +3228,7 @@ const blockedSteps = createBlockedSteps(); const permissions = createDecide({
   reviewer: sideJobs.permissionReviewer, rules: savedRules.read, around: aroundTheStep, modeNow: ({ bot, threadId }) => turnMode(bot, threadId),
   allowedBeforehand: ({ bot, threadId }) => proactive.fence.actsUnderRules(threadId) ? {
     mode: checkIn.mayAct() ? ownMode(bot.id, threadId) : "read-only", purchases: checkIn.purchases, done: checkIn.done,
-    refused: (step) => proactive.looks.wasRefused(threadId, shownStep(step)),
+    refused: (step, why) => proactive.looks.wasRefused(threadId, { ...shownStep(step), ...(why ? { why: cutForThem(why) } : {}) }),
   } : undefined,
   rows: (threadId) => store.activePath(threadId), wordsInOtherChats: (botId, threadId, key) => cardsAbout(key).flatMap((row) => row.threadId !== threadId && store.botByThread(row.threadId)?.id === botId ? wordOn(row, row.threadId, key) : []), language: threadLanguage, log: (row) => appendDecision(DATA_DIR, { ...row, unattended: isUnattended(row.botId, row.threadId) || undefined }),
 });

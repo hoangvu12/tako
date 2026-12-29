@@ -5,6 +5,7 @@ import { localTime as localClock } from "./clock.ts";
 import type { HelperNote } from "./helper-notes.ts";
 
 const OUTSIDE_CHARS = 160;
+const SAID_CHARS = 300;
 const TOLD_SHOWN = 12;
 const ACTED_SHOWN = 12;
 
@@ -12,7 +13,7 @@ type Acted = Extract<CheckInDid, { kind: "acted" }>;
 
 export function actedLines(looksNewestFirst: ReadonlyArray<Pick<CheckInLook, "at" | "did">>, timeZone: string, isListed: (did: Acted) => boolean = () => true): string[] {
   return looksNewestFirst.flatMap(({ at, did = [] }) => [...did].reverse().flatMap((one) => (one.kind === "acted" && isListed(one)
-    ? [`${localTime(at, timeZone)}, ${oneLine(`${one.app}: ${one.action}${one.to ? ` to ${one.to}` : ""}`)}${one.isUnsure ? " (not clear whether it worked)" : ""}`] : []))).slice(0, ACTED_SHOWN);
+    ? [`${localTime(at, timeZone)}, ${oneLine(`${one.app}: ${one.action}${one.to ? ` to ${one.to}` : ""}`)}${one.said ? `, "${one.said}"` : ""}${one.isUnsure ? " (not clear whether it worked)" : ""}`] : []))).slice(0, ACTED_SHOWN);
 }
 
 export function orderInWords({ input, target = "" }: Pick<Step, "input" | "target">): string {
@@ -21,6 +22,8 @@ export function orderInWords({ input, target = "" }: Pick<Step, "input" | "targe
 }
 
 export const oneLine = (text: string): string => text.replace(/\s+/g, " ").trim().slice(0, OUTSIDE_CHARS);
+
+export const startOfText = (text: string): string => text.replace(/\s+/g, " ").trim().slice(0, SAID_CHARS);
 
 export function cutForThem(text: string): string {
   const line = text.replace(/\s+/g, " ").trim();

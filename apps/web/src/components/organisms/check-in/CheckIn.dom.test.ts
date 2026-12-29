@@ -232,7 +232,7 @@ describe("the check-in's page", () => {
         ],
       }),
       look("b", { kind: "skipped", why: "nothing-new" }),
-      look("c", { kind: "quiet" }),
+      look("c", { kind: "quiet" }, { refused: [{ app: "Gmail", action: "Send Email", why: "It says yes to 90 euros, and you allowed 80." }, { app: "Slack", action: "Post Message" }] }),
     ]);
     await openPage();
     await pressLook("Told you: the deck is due");
@@ -247,7 +247,7 @@ describe("the check-in's page", () => {
     expect(opened()).toEqual([["Read", ["Nothing, no AI turn ran"]]]);
     await pressLook("Nothing changed, skipped");
     await pressLook("Looked, nothing worth telling you");
-    expect(opened()).toEqual([["Read", ["No apps, chats or memory"]]]);
+    expect(opened()).toEqual([["Read", ["No apps, chats or memory"]], ["Refused", ["Gmail: Send Email. It says yes to 90 euros, and you allowed 80."]]]);
   });
 
   it("names the connected apps it reads, or says there are none yet", async () => {

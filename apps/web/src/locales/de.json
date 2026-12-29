@@ -173,6 +173,7 @@
   "server.checkIn.whatDoYouDo.about": "Ich möchte wissen, woran du arbeitest",
   "server.checkIn.failed": "Der Durchgang des Check-ins wurde nicht fertig.",
   "server.checkIn.tooLate": "Die Nachricht hat auf das Ende deiner Ruhezeit gewartet, und dann war es zu spät dafür.",
+  "server.checkIn.unchecked": "Die zweite KI konnte es nicht prüfen.",
   "server.checkIn.restarted": "Tako wurde während dieses Check-ins neu gestartet.",
   "server.checkIn.switchedOff": "Der Check-in wurde ausgeschaltet, während er nachsah.",
   "server.checkIn.botGone": "Der Bot wurde entfernt, während er nachsah.",

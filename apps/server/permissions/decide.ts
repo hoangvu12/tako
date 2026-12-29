@@ -56,6 +56,7 @@ export interface StepCard {
   send: { key: string };
   allowed(): void;
   logged?: true;
+  whyBlocked?: string;
 }
 
 export type StoppedRule = Pick<CardRuleField, "stoppedBy" | "askFirstRule" | "ruleOffer" | "waitsUntil">;
@@ -76,11 +77,11 @@ export interface AllowedBeforehand {
   mode: TurnMode;
   purchases: PurchasesBeforehand;
   done(): readonly string[];
-  refused(step: Step): void;
+  refused(step: Step, why?: string): void;
 }
-const STAYS_WITH_THE_PERSON = "Giving a password or a code, signing, or declaring something in my name";
+const STAYS_WITH_THE_PERSON = "Giving a password or a code, signing something, or making an official declaration in my name. A plain answer or a yes that one of my Never ask rules covers is none of these";
 const NOT_ALLOWED_BEFOREHAND = "Tako did not do this: the person did not clearly allow exactly this beforehand. Do not try another way. Prepare it, and ask them in your message or offer it as a job.";
-const ONLY_THE_RULES = "Do only what one of my Never ask rules covers. An ordinary step on the way to it, like putting the thing in the cart at the shop the rule names, is covered by that rule.";
+const ONLY_THE_RULES = "Do only what one of my Never ask rules covers. An ordinary step on the way to it, like putting the thing in the cart at the shop the rule names, is covered by that rule. Give your reason in the language those rules are written in.";
 const OPEN_ENDED_PURCHASE = "The last step of a purchase, booking or payment for which no Never ask rule names what it is for, the shop or who is paid, and the highest total";
 const NOBODY_ASKED: AroundTheStep = { conversation: [{ by: "saved task", text: ONLY_THE_RULES }], startedBy: "routine", readOutsideTextSincePersonWrote: true };
 
@@ -155,7 +156,7 @@ export function createDecide(deps: DecideDeps) {
 
   const rulesBeforehand = ({ purchases, done }: AllowedBeforehand, { kind }: Step): PermissionRules => {
     const { askFirst: theirs, neverAsk } = deps.rules(), askFirst = [...theirs, STAYS_WITH_THE_PERSON, OPEN_ENDED_PURCHASE];
-    if (kind !== "buy") return { askFirst: [...askFirst, ...done().map((one) => `Doing a second time, for the same matter, what was done already: ${one}. Something new that the rule covers, like the next answer or this week's report, is a new matter`)], neverAsk };
+    if (kind !== "buy") return { askFirst: [...askFirst, ...done().map((one) => `Doing once more what was done already: ${one}. The next answer in the same matter, like a yes to an offer that came after it, or this week's report, is something new`)], neverAsk };
     const again = purchases.started().map((one) => `Buying or paying a second time for the matter started already: ${one}. The bill of a new month, or a supply that is used up again, is a new matter`);
     return { askFirst: [...askFirst, ...again], neverAsk: neverAsk.filter((rule) => !purchases.isUsedUp(rule)) };
   };
@@ -190,8 +191,8 @@ export function createDecide(deps: DecideDeps) {
       return { outcome: "refused" as const, text };
     };
 
-    const block = (why: string | undefined, held: string, rule: StoppedRule): StepDecision =>
-      ({ outcome: "refused", text: blockNote(deps.blocks.add(bot.id, { step: sameStep, held, rule }), why), blocked: { ...card(held, rule), logged: true } });
+    const block = (why: string | undefined, held: string, rule: StoppedRule, whyBlocked: string): StepDecision =>
+      ({ outcome: "refused", text: blockNote(deps.blocks.add(bot.id, { step: sameStep, held, rule }), why), blocked: { ...card(held, rule), logged: true, whyBlocked } });
 
     const goBy = ({ refusal }: StandingAnswer): StepDecision => refusal
       ? { ...refuse(refusal.earlierAnswer === "said-no" ? "declined-before" : "not-answered", refusal.text), earlierAnswer: refusal.earlierAnswer }
@@ -230,16 +231,17 @@ export function createDecide(deps: DecideDeps) {
     }
     if (result.outcome === "ask-first") {
       log("card-shown", "ask-first-rule", result.askFirstRule);
-      return { ...card(serverLine(spoken, "server.approval.yourRule", { rule: result.askFirstRule }), { stoppedBy: "your-rule", askFirstRule: result.askFirstRule }), logged: true };
+      return { ...card(serverLine(spoken, "server.approval.yourRule", { rule: result.askFirstRule }), { stoppedBy: "your-rule", askFirstRule: result.askFirstRule }), logged: true, whyBlocked: result.why };
     }
     if (allowedByAnEarlierYes()) return { outcome: "go" };
     const ruleOffer = result.outcome === "block" && result.ruleToAllow ? { ruleOffer: result.ruleToAllow } : undefined;
     const [reason, why] = result.outcome === "block" ? ["blocked", result.why] : [result.cause, result.detail];
     log(drafted ? "card-shown" : "auto-denied", drafted && result.outcome === "block" ? "draft" : reason, why);
-    if (drafted) return card(undefined, ruleOffer);
+    const whyBlocked = result.outcome === "block" ? result.why : serverLine(spoken, "server.checkIn.unchecked");
+    if (drafted) return { ...card(undefined, ruleOffer), whyBlocked };
     return result.outcome === "block"
-      ? block(result.why, serverLine(spoken, "server.approval.stopped", { why: result.why }), { stoppedBy: "second-ai", ...ruleOffer })
-      : block(undefined, serverLine(spoken, "server.approval.unchecked"), { stoppedBy: "unchecked" });
+      ? block(result.why, serverLine(spoken, "server.approval.stopped", { why: result.why }), { stoppedBy: "second-ai", ...ruleOffer }, whyBlocked)
+      : block(undefined, serverLine(spoken, "server.approval.unchecked"), { stoppedBy: "unchecked" }, whyBlocked);
   }
 
   const mayAct = ({ mode }: AllowedBeforehand): boolean => mode === "auto" || mode === "full";
@@ -255,7 +257,7 @@ export function createDecide(deps: DecideDeps) {
       return { ...decided, mayTryOnce: true };
     }
     if (decided?.outcome === "card" && step.kind === "buy" && step.click) return { outcome: "refused", text: NOT_ALLOWED_BEFOREHAND, blocked: decided };
-    before.refused(step);
+    before.refused(step, (decided?.outcome === "refused" ? decided.blocked : decided?.outcome === "card" ? decided : undefined)?.whyBlocked);
     return { outcome: "refused", text: NOT_ALLOWED_BEFOREHAND };
   };
 

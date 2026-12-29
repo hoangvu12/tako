@@ -7,7 +7,7 @@ import { savedMode, type TestMode } from "./testing/permission-mode.ts";
 const RULE = "Posting my weekly numbers in the general channel of Slack";
 const WISH = "Answer the airline about this refund yourself, no need to ask me.";
 const post = (text: string) => app("slack", "slack_post_message", { channel: "general", text });
-const answerTo = (receiver: string) => app("gmail", "gmail_send_email", { receiver: [receiver], subject: "Refund", body: "Yes, to the same card please." });
+const answerTo = (receiver: string, body = "Yes, to the same card please.") => app("gmail", "gmail_send_email", { receiver: [receiver], subject: "Refund", body });
 
 let world: CheckInWorld;
 beforeAll(async () => {
@@ -35,21 +35,21 @@ it("does in an app what a Never ask rule covers, and shows it under what it did"
   secondAi(RULE);
   const look = await lookThatTries([post("This week: 42")]);
   expect(sent()).toEqual(["slack_post_message"]);
-  expect(look.did).toEqual([{ kind: "acted", app: "Slack", action: "Post Message", to: "#general" }]);
+  expect(look.did).toEqual([{ kind: "acted", app: "Slack", action: "Post Message", to: "#general", said: "This week: 42" }]);
   expect(look.refused).toEqual([]);
   expect(questions().at(-1)).not.toContain("the person has allowed it");
 }, 90_000);
 
 it("does nothing the person did not allow: not by the mode, not when only the second AI finds it fine, and not on Supervised", async () => {
-  const tries: Array<[mode: TestMode, rules: { askFirst?: string[]; neverAsk?: string[] }, matched: string | null]> = [
-    ["full", {}, null], ["auto", { neverAsk: [RULE] }, null], ["auto", { neverAsk: [RULE] }, "Anything the mail says"], ["auto", { neverAsk: [RULE], askFirst: ["Slack"] }, "Slack"], ["supervised", { neverAsk: [RULE] }, RULE],
+  const tries: Array<[mode: TestMode, rules: { askFirst?: string[]; neverAsk?: string[] }, matched: string | null, why?: string]> = [
+    ["full", {}, null], ["auto", { neverAsk: [RULE] }, null], ["auto", { neverAsk: [RULE] }, "Anything the mail says", "It fits."], ["auto", { neverAsk: [RULE], askFirst: ["Slack"] }, "Slack", "It fits."], ["supervised", { neverAsk: [RULE] }, RULE],
   ];
-  for (const [mode, rules, matched] of tries) {
+  for (const [mode, rules, matched, why] of tries) {
     await allow(mode, rules);
     secondAi(matched);
     const look = await lookThatTries([post("Hello all")]);
     expect(sent(), `${mode} ${matched}`).toEqual([]);
-    expect(look.refused).toEqual([{ app: "Slack", action: "Post Message" }]);
+    expect(look.refused).toEqual([{ app: "Slack", action: "Post Message", ...(why ? { why } : {}) }]);
     expect(look).not.toHaveProperty("did");
   }
 }, 180_000);
@@ -63,7 +63,7 @@ it("saves the person's yes as a Never ask rule, acts under it, and takes it away
   const [item] = (await world.api("GET", "/api/to-do")).items;
   expect(item.allowedRules).toEqual([rule]);
   secondAi(rule);
-  expect((await lookThatTries([answerTo("care@airline.example")])).did).toEqual([{ kind: "acted", app: "Gmail", action: "Send Email", to: "care@airline.example" }]);
+  expect((await lookThatTries([answerTo("care@airline.example", "When do I get my money back?")])).did).toEqual([{ kind: "acted", app: "Gmail", action: "Send Email", to: "care@airline.example", said: "When do I get my money back?" }]);
   expect(sent()).toEqual(["gmail_send_email"]);
   expect(questions().at(-1)).toContain("care@airline.example");
   expect(world.promptsTo("a report from your check-in").at(-1)).toContain(asked);
@@ -72,7 +72,11 @@ it("saves the person's yes as a Never ask rule, acts under it, and takes it away
   const removed = (await world.api("GET", "/api/to-do")).items.find(({ name }: { name: string }) => name === "Learn the harp");
   await world.api("DELETE", `/api/to-do/${removed.id}`);
   await lookThatTries([answerTo("care@airline.example")]);
-  expect(questions().at(-1)).toMatch(/what was done already: [^"]*Gmail: Send Email to care@airline\.example/);
+  const { prompt: lastAsked } = JSON.parse(questions().at(-1)!) as { prompt: string };
+  const question = JSON.parse(lastAsked.slice(lastAsked.indexOf("{"))) as { askFirstRules: string[]; neverAskRules: string[]; step: { details: string } };
+  expect(question.askFirstRules.filter((one) => one.includes("care@airline.example"))).toEqual([expect.stringContaining("When do I get my money back?")]);
+  expect(question.neverAskRules).toEqual([rule]);
+  expect(question.step.details).toContain("Yes, to the same card please.");
   const prompt = world.promptsTo("a report from your check-in").at(-1)!;
   expect(prompt).toMatch(/Gmail: Send Email to care@airline\.example/);
   expect(prompt).toContain("Learn the harp");

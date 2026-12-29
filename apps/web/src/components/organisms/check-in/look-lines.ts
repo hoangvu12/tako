@@ -124,6 +124,7 @@ export function lookDetail(look: CheckInLook): Array<{ name: string; lines: stri
     { name: t("checkIn.detail.read"), lines: [readLine(look)] },
     { name: t("checkIn.detail.found"), lines: look.found ?? [] },
     { name: t("checkIn.detail.did"), lines: didLines(look.did ?? []) },
+    { name: t("checkIn.detail.refused"), lines: look.refused.flatMap(({ app, action, why }) => (why ? [t("checkIn.refused.why", { app, action, why })] : [])) },
   ].filter(({ lines }) => lines.length > 0);
 }
 

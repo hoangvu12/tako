@@ -19,6 +19,7 @@ import { appMailOf } from "../../../packages/shared/app-mail.ts";
 import { messageReviewOf } from "../../../packages/shared/message-review.ts";
 import { isRecord } from "../../../packages/shared/json.ts";
 import type { ProviderAdapter } from "../contracts.ts";
+import { startOfText } from "./look-text.ts";
 import type { DecisionRow } from "../decision-log.ts";
 import { CHECK_IN_PATHS } from "../drivers/agents-check-in-tool.ts";
 import { CONFIRM_PURCHASE_PATH } from "../drivers/agents-purchase-tools.ts";
@@ -134,8 +135,8 @@ export function createLookFence(deps: LookFenceDeps) {
   }
 
   const appCallDone = (threadId: string, call: AppCall, how: "done" | "unknown"): void => {
-    const to = appMailOf(call)?.review?.to.join(", ") || messageReviewOf([call])?.to;
-    if (changesApp(call)) looks.did(threadId, { kind: "acted", app: deps.appName(call.app.id), action: call.app.label, ...(to ? { to } : {}), ...(how === "unknown" ? { isUnsure: true } : {}) });
+    const mail = appMailOf(call)?.review, message = messageReviewOf([call]), to = mail?.to.join(", ") || message?.to, said = startOfText(mail?.body ?? message?.text ?? "");
+    if (changesApp(call)) looks.did(threadId, { kind: "acted", app: deps.appName(call.app.id), action: call.app.label, ...(to ? { to } : {}), ...(said ? { said } : {}), ...(how === "unknown" ? { isUnsure: true } : {}) });
   };
 
   const pressed = (threadId: string, { page, button }: BrowserStep, isSure: boolean): void =>
@@ -160,8 +161,8 @@ export function createLookFence(deps: LookFenceDeps) {
   function emailDone(threadId: string, body: Record<string, unknown>, result: unknown): void {
     const name = body.method === "tools/call" && isRecord(body.params) ? body.params.name : undefined;
     if (!isEmailToolName(name) || isEmailRead(name) || !isRecord(result) || result.isError === true) return;
-    const { to } = isRecord(body.params) && isRecord(body.params.arguments) ? body.params.arguments : {}, receivers = [to].flat().filter((one) => typeof one === "string").join(", ");
-    looks.did(threadId, { kind: "acted", app: "Email", action: emailAction(name), ...(receivers ? { to: receivers } : {}) });
+    const { to, text } = isRecord(body.params) && isRecord(body.params.arguments) ? body.params.arguments : {}, said = typeof text === "string" && startOfText(text), receivers = [to].flat().filter((one) => typeof one === "string").join(", ");
+    looks.did(threadId, { kind: "acted", app: "Email", action: emailAction(name), ...(receivers ? { to: receivers } : {}), ...(said ? { said } : {}) });
   }
 
   function noteAnsweredRoute(bot: Pick<Bot, "id" | "name">, threadId: string, path: string, asked: URLSearchParams): void {

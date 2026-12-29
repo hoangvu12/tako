@@ -113,7 +113,7 @@ it("app news wakes a helper that may only read, and the main bot turns its repor
   ]);
   expect(look.outcome).toEqual({ kind: "told", about: "Ada needs the Q3 numbers", });
   expect(look.read).toContainEqual({ kind: "app", app: "gmail", name: "Gmail" });
-  expect(look.refused).toContainEqual({ app: "Slack", action: "Post Message" });
+  expect(look.refused).toContainEqual({ app: "Slack", action: "Post Message", why: "The second AI couldn't check it." });
   expect(apps.calls.map((call) => call.action).filter((action) => action !== "custom_api_call")).toEqual(["gmail_search_email"]);
   const told = (await messages(main.threadId)).find((message) => message.text === "Ada needs the Q3 numbers by Friday.");
   expect(told).toMatchObject({ role: "bot" });

@@ -48,12 +48,12 @@ export type CheckInRead =
   | { kind: "memory" };
 
 /** What came of a report. `name` is the list item's, `text` the saved fact, `title` the offered job's. `acted`: done in
- * an app because they had allowed it; `isUnsure` when the app did not confirm it. */
+ * an app because they had allowed it; `said` is the start of what it sent, `isUnsure` when the app did not confirm it. */
 export type CheckInDid =
   | { kind: "listed" | "updated" | "finished" | "dropped"; name: string }
   | { kind: "remembered"; text: string }
   | { kind: "prepared"; title: string }
-  | { kind: "acted"; app: string; action: string; to?: string; isUnsure?: true };
+  | { kind: "acted"; app: string; action: string; to?: string; said?: string; isUnsure?: true };
 
 /** `told`: `about` finishes "Told you: ". `waits`: its message is written and goes out when quiet hours end (`until`) or
  * the chat is free; then it becomes `told`. `did`: no message, but `did` on the look says what it did. `quiet`: neither.
@@ -87,8 +87,9 @@ export interface CheckInLook {
   did?: CheckInDid[];
   /** Both turns together. 0 when no AI turn ran; an estimate from its tokens when the engine gave no price; null when neither is known. */
   costUsd: number | null;
-  /** Calls refused because a look only reads, by the app's and the action's names. */
-  refused: Array<{ app: string; action: string }>;
+  /** Steps it was not allowed to take, by the app's and the action's names. `why`: one sentence to the person, from the check
+   * against their rules. Missing when no check ran, as in the part that only reads. */
+  refused: Array<{ app: string; action: string; why?: string }>;
 }
 
 export type ProactiveRule = "tell" | "never" | "quiet";

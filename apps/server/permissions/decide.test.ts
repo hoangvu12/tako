@@ -414,7 +414,7 @@ describe("a message that goes out as written", () => {
   const EMAIL: Step = { kind: "message", tool: "send_email", input: { to: "petra@example.com", body: "See you at nine." } };
 
   it("shows the draft unless the second AI finds the exact words and recipient, or a rule, in what the person said", async () => {
-    expect(await onAuto({ answer: async () => "block" }).step(EMAIL)).toEqual({ outcome: "card", send: expect.anything(), allowed: expect.any(Function) });
+    expect(await onAuto({ answer: async () => "block" }).step(EMAIL)).toEqual({ outcome: "card", send: expect.anything(), allowed: expect.any(Function), whyBlocked: "Nobody asked for it." });
     expect(await onAuto({ answer: async () => "allow" }).step(EMAIL)).toEqual({ outcome: "go", secondAiAllowed: true });
     expect(await onAuto({ answer: () => Promise.reject(new Error("overloaded")) }).step(EMAIL)).toMatchObject({ outcome: "card" });
   });
