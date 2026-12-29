@@ -97,6 +97,7 @@ export const BOT_SETTINGS = {
   installedPackage: STATE,
   pinned: SIDEBAR,
   hidden: SIDEBAR,
+  pausedByArchive: STATE,
   sidebarHidden: SIDEBAR,
   unread: STATE,
   learningsUnseen: STATE,

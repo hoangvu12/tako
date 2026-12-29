@@ -52,7 +52,7 @@ function RoutinePage({ tab, bot, shown }: { tab: TabOf<"routine">; bot: Bot; sho
   return (
     <div data-routine-page={automation.id} className="@container">
       <SidePageHead wide title={title} rename={{ label: t("routines.inline.name"), value: draft.name, maxLength: 80, onChange: (name) => draft.change({ name }) }}
-        about={deleting ? t("routines.delete.ask") : whenNext(automation)} error={deleting ? null : error}>
+        about={deleting ? t("routines.delete.ask") : whenNext(automation, bot)} error={deleting ? null : error}>
         <div className="flex items-center gap-2 @max-[420px]:w-full">
         {deleting ? (
           <>
@@ -62,13 +62,15 @@ function RoutinePage({ tab, bot, shown }: { tab: TabOf<"routine">; bot: Bot; sho
         ) : (
           <>
             <div className="@max-[420px]:order-2">
-              <Menu label={t("mobile.routines.actions")} rows={routineMenu(shown, actions, (routineId) => dispatch({ type: "openRoutine", routineId, botId: bot.id }), () => setDeleting(true))}>
+              <Menu label={t("mobile.routines.actions")} rows={routineMenu(shown, bot, actions, (routineId) => dispatch({ type: "openRoutine", routineId, botId: bot.id }), () => setDeleting(true))}>
                 <MenuTrigger render={<IconButton size="row" label={t("mobile.routines.actions")}><MoreHorizontal size={16} /></IconButton>} />
               </Menu>
             </div>
-            <Button size="row" busy={actions.busy?.startsWith("run:")} busyLabel={t("automations.starting")} data-routine-action="run" disabled={!mayRunNow(automation, actions)} onClick={() => void actions.runNow(automation)} className="@max-[420px]:order-1">
-              {t("automations.runNow")}
-            </Button>
+            {!bot.hidden && (
+              <Button size="row" busy={actions.busy?.startsWith("run:")} busyLabel={t("automations.starting")} data-routine-action="run" disabled={!mayRunNow(automation, actions)} onClick={() => void actions.runNow(automation)} className="@max-[420px]:order-1">
+                {t("automations.runNow")}
+              </Button>
+            )}
             <BotSwitch
               color={bot.color}
               checked={automation.enabled}

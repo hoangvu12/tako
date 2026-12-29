@@ -369,6 +369,7 @@ export interface WireBot extends DefaultBotFields, SkillSwitches {
   rewound?: boolean;
   pinned?: boolean;
   hidden?: boolean;
+  pausedByArchive?: string[];
   /** On My Cloud, a bot its person moved into one of their teams: `moving` while it goes (no turns, its routines off),
    * `moved` once it lives there (archived here, shown as a line that opens the team). */
   movedTo?: BotMovedTo;

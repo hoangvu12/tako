@@ -7,6 +7,7 @@ import { friendlyError } from "@/lib/plain-error";
 import { t } from "@/lib/i18n";
 import { lowerFirst, upperFirst } from "@/lib/lower-first";
 import { phoneApp } from "@/lib/store-app";
+import { pausedLabel } from "@/lib/routine-display";
 import { isPassedOnceRoutine } from "@/lib/routines";
 import { FollowUpPage } from "@/mobile/FollowUpPage";
 import { RoutinePage } from "@/mobile/RoutinePage";
@@ -141,7 +142,7 @@ function AutomationRow({ bot, automation, onOpen }: { bot: Bot; automation: Auto
   const status = automationStatus(automation);
   const done = status.state === "done";
   const when = whenLine(automation);
-  const hint = upperFirst(status.state === "needs-you" ? t("automations.needsYou", { reason: status.reason ?? "" }) : automation.enabled || done ? when : t("automations.status.paused"));
+  const hint = upperFirst(status.state === "needs-you" ? t("automations.needsYou", { reason: status.reason ?? "" }) : automation.enabled || done ? when : pausedLabel(automation.id, bot));
   const name = automation.name.trim() || automationSentence(automation, bot.name);
 
   return (

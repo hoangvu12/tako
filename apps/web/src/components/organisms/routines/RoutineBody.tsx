@@ -4,6 +4,7 @@ import { AUTOMATION_FIX_LABEL, automationStatus, lastWhen, nextWhen, pastRunLine
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
 import { upperFirst } from "@/lib/lower-first";
+import { pausedLabel } from "@/lib/routine-display";
 import { isRoutineProblemRun, type RoutineRun } from "@/lib/routines";
 import { forecastWarning, lessOften, pauseLine } from "@/lib/spend";
 import { formatTokens } from "@/lib/usage";
@@ -31,10 +32,10 @@ import { Heading } from "@/components/molecules/Heading";
 type Actions = ReturnType<typeof useAutomationActions>;
 const RECENT_RUNS = 3;
 
-export function whenNext(automation: Automation): string {
+export function whenNext(automation: Automation, bot: Bot): string {
   const { state } = automationStatus(automation);
   if (state === "done") return t("automations.status.done");
-  if (!automation.enabled) return t("automations.status.paused");
+  if (!automation.enabled) return pausedLabel(automation.id, bot);
   if (automation.runs.some((run) => run.status === "running")) return t("automations.runningNow");
   if (automation.kind === "webhook") return t("automations.newBox.whenApp");
   if (automation.startsWhen) return t("routines.event.waiting");
@@ -44,11 +45,11 @@ export function whenNext(automation: Automation): string {
 
 export const mayRunNow = (automation: Automation, actions: Actions): boolean => !actions.busy && !(automation.kind === "schedule" && runUnderway(automation));
 
-export function routineMenu({ automation, routine }: ShownRoutine, actions: Actions, onCopy: (id: string) => void, onDelete: () => void): MenuRow[] {
+export function routineMenu({ automation, routine }: ShownRoutine, bot: Bot, actions: Actions, onCopy: (id: string) => void, onDelete: () => void): MenuRow[] {
   const disabled = Boolean(actions.busy);
   return [
     ...(routine ? [
-      { key: "test", label: t("automations.test"), title: t("automations.testHint"), icon: <FlaskConical size={16} />, disabled, onSelect: () => void actions.test(automation) },
+      ...(bot.hidden ? [] : [{ key: "test", label: t("automations.test"), title: t("automations.testHint"), icon: <FlaskConical size={16} />, disabled, onSelect: () => void actions.test(automation) }]),
       { key: "duplicate", label: t("automations.duplicate"), icon: <Copy size={16} />, disabled, onSelect: () => void actions.duplicate(routine).then((copy) => { if (copy) onCopy(copy.id); }) },
     ] : []),
     { key: "delete", label: t("common.delete"), icon: <Trash2 size={16} />, startsGroup: Boolean(routine), danger: true, disabled, onSelect: onDelete },

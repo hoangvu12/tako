@@ -240,7 +240,7 @@ export interface TaskUsage {
   context?: { tokens?: number; window?: number };
 }
 
-export interface Bot extends DefaultBotFields, Pick<WireBot, "approvals" | "mascotFaceColor" | "look" | "takoBody" | "engineSkills" | "skillsOff"> {
+export interface Bot extends DefaultBotFields, Pick<WireBot, "approvals" | "pausedByArchive" | "mascotFaceColor" | "look" | "takoBody" | "engineSkills" | "skillsOff"> {
   toolScope?: ToolScope;
   waitingForTeammates?: boolean; waitingOnStarted?: true;
   id: string;

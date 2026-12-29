@@ -31,8 +31,10 @@ const webhook = { id: "hook-1", endpointId: "wh_abc", name: "Sales form leads", 
 
 let root: Root | null = null;
 let container: HTMLElement;
-const render = () => flushSync(() => root!.render(createElement(BotRoutines, { bot: scout })));
-function mount() {
+let shownBot = scout;
+const render = () => flushSync(() => root!.render(createElement(BotRoutines, { bot: shownBot })));
+function mount(bot = scout) {
+  shownBot = bot;
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -78,6 +80,19 @@ describe("a bot's routines in its panel", () => {
     mount();
     const listed = [...container.querySelectorAll<HTMLElement>("[data-panel-routine]")].map((el) => el.dataset.panelRoutine);
     expect(listed).toEqual(["routine-1", "later", "running"]);
+  });
+
+  it("tells what comes back when an archived bot is unarchived from what the person switched off", () => {
+    const off = { enabled: false, nextRunAt: null };
+    fixture.state.routines = [{ ...routine, ...off }, { ...routine, ...off, id: "routine-2" }];
+    fixture.state.webhooks = [{ ...webhook, enabled: false }];
+    const hints = () => ["routine-1", "routine-2", "hook-1"].map((id) => /Paused|Resumes when unarchived/.exec(row(id).textContent!)![0]);
+    const pausedByArchive = ["routine:routine-1", "webhook:hook-1"];
+    mount({ ...scout, hidden: true, pausedByArchive });
+    expect(hints()).toEqual(["Resumes when unarchived", "Paused", "Resumes when unarchived"]);
+    root!.unmount();
+    mount({ ...scout, pausedByArchive });
+    expect(hints()).toEqual(["Paused", "Paused", "Paused"]);
   });
 
   it("says why beside a closed routine when turning it on is refused, and keeps it off", async () => {

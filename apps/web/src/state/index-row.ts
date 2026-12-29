@@ -5,7 +5,7 @@ type OptionalField = { [Key in keyof Bot]-?: undefined extends Bot[Key] ? Key : 
 type ClearedBy = "any row" | "full record" | "own record" | "never";
 
 const CLEARED_BY: Record<OptionalField, ClearedBy> = {
-  section: "any row", movedTo: "any row", hidden: "any row", pinned: "any row", mainThreadId: "any row",
+  section: "any row", movedTo: "any row", hidden: "any row", pausedByArchive: "any row", pinned: "any row", mainThreadId: "any row",
   engineSkills: "any row", skillsOff: "any row", look: "any row", takoBody: "any row", mascotFaceColor: "any row",
   mascotExpression: "any row", mascotBody: "any row", avatarUrl: "any row", avatarCrop: "any row", avatarZoom: "any row",
   avatarFocusX: "any row", avatarFocusY: "any row",

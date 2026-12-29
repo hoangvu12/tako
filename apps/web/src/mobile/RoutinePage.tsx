@@ -58,7 +58,7 @@ function Page({ open, shown, bot, onClose, onOpenCopy, closeSheetForChat }: Page
   };
   const rows: MenuRow[] = [
     ...(closeSheetForChat ? [{ key: "chat", label: t("mobile.routines.results"), icon: <MessageSquare size={16} />, onSelect: openChat }] : []),
-    ...routineMenu(shown, actions, onOpenCopy, () => void askDelete()),
+    ...routineMenu(shown, bot, actions, onOpenCopy, () => void askDelete()),
   ];
   const error = actions.addressError ? undefined : actions.error;
   return (
@@ -80,17 +80,17 @@ function Page({ open, shown, bot, onClose, onOpenCopy, closeSheetForChat }: Page
           <OfflineLine name={bot.name} />
           <Rows look="page" className="mt-1">
             <div className={rowCls}>
-              <span role={error ? "alert" : undefined} className={cn("min-w-0 flex-1 text-[16px] leading-[22px]", error ? "text-danger" : "text-ink")}>{error || whenNext(automation)}</span>
+              <span role={error ? "alert" : undefined} className={cn("min-w-0 flex-1 text-[16px] leading-[22px]", error ? "text-danger" : "text-ink")}>{error || whenNext(automation, bot)}</span>
               <BotSwitch color={bot.color} checked={automation.enabled} aria-label={t("automations.toggle", { name: title })} onClick={() => actions.toggle(automation)} />
             </div>
           </Rows>
           <RoutineBody bot={bot} shown={shown} draft={draft} actions={actions} onMoved={onClose} onOpenRun={closeSheetForChat && (() => closeSheetForChat(bot))} />
         </div>
-        <div className="shrink-0 px-4 pb-3 pt-3">
+        {!bot.hidden && <div className="shrink-0 px-4 pb-3 pt-3">
           <Button look="primary" size="page" busy={actions.busy?.startsWith("run:")} busyLabel={t("automations.starting")} data-routine-action="run" disabled={!mayRunNow(automation, actions)} onClick={() => void actions.runNow(automation)} className="w-full">
             {t("automations.runNow")}
           </Button>
-        </div>
+        </div>}
       </OffWhen>
     </SheetPush>
   );

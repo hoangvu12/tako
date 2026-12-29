@@ -18,17 +18,18 @@ import type { SaveAnswer } from "@/lib/model-for-all";
 export type BotConfirmKind = "archive" | "delete";
 
 export function botConfirmCopy(kind: BotConfirmKind, name: string, { chief = false, pauses = false } = {}) {
+  const pausing = pauses ? [t("confirm.botArchivePauses")] : [];
   return kind === "archive"
     ? {
         title: t("sidebar.confirm.archiveTitle", { name }),
-        body: pauses ? `${t("confirm.botArchive")} ${t("confirm.botArchivePauses")}` : t("confirm.botArchive"),
+        body: [t("confirm.botArchive"), ...pausing].join(" "),
         confirmLabel: t("sidebar.bot.archive"),
         tone: "neutral" as const,
         art: <Box size={24} className="text-ink-secondary" />,
       }
     : {
         title: t("sidebar.confirm.deleteTitle", { name }),
-        body: chief ? `${t("confirm.botDeleteChief")} ${t("confirm.botDelete")}` : t("confirm.botDelete"),
+        body: [t("confirm.botDelete"), ...(chief ? [t("confirm.botDeleteChief"), ...pausing] : [])].join(" "),
         confirmLabel: t("common.delete"),
         tone: "danger" as const,
         art: <TriangleAlert size={24} className="text-danger" />,

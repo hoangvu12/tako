@@ -2243,7 +2243,7 @@ const wireTask = (task: TaskRecord, botModel: ModelSelection, work = readOpenWor
 
 /** Strips provider session ids (resumeCursors) here, not at call sites, so no broadcast or paired phone ever gets them. */
 const wireBotWith = (bot: BotRecord, work: ReturnType<typeof readOpenWork>): WireBot => {
-  const { resumeCursors: _resumeCursors, tasks, lastProfileRequestId: _lastProfileRequestId, lastTeamSetupReceipt: _lastTeamSetupReceipt, mainThreadChoice: _mainThreadChoice, modelChosen: _modelChosen, pausedByArchive: _pausedByArchive, ...visible } = bot;
+  const { resumeCursors: _resumeCursors, tasks, lastProfileRequestId: _lastProfileRequestId, lastTeamSetupReceipt: _lastTeamSetupReceipt, mainThreadChoice: _mainThreadChoice, modelChosen: _modelChosen, ...visible } = bot;
   return { ...visible, waitingForTeammates: work.awaiting.has(bot.threadId) && !threadBusy(bot.id, bot.threadId),
     mainThreadId: botMainThread(bot.id),
     avatarUrl: visible.avatarUrl ?? null, ...(tasks ? { tasks: tasks.map((task) => wireTask(task, bot.modelSelection, work)) } : {}) };

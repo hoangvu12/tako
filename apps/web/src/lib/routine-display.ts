@@ -1,3 +1,4 @@
+import type { WireBot } from "../../../../packages/shared/wire";
 import type { Routine, RoutineRun } from "./routines";
 import { appsInCode } from "../../../../packages/shared/routines";
 import { appLabel } from "./app-tools";
@@ -31,13 +32,15 @@ export function routineFinished(routine: Routine): boolean {
   return routine.schedule.type === "once" && routine.nextRunAt == null && routine.schedule.at <= Date.now();
 }
 
-export function routineScheduleState(routine: Routine): string {
-  if (routineFinished(routine)) return t("routines.finishedSchedule");
-  return routine.enabled ? t("routines.activeSchedule") : t("routines.pausedSchedule");
+type Archivable = Pick<WireBot, "hidden" | "pausedByArchive">;
+
+export function pausedLabel(automationId: string, bot: Archivable | undefined): string {
+  const isPausedByArchive = bot?.hidden && bot.pausedByArchive?.some((key) => key.endsWith(`:${automationId}`));
+  return t(isPausedByArchive ? "automations.status.resumesUnarchived" : "automations.status.paused");
 }
 
-export function routineNextLabel(routine: Routine): string {
-  if (!routine.enabled) return routineScheduleState(routine);
+export function routineNextLabel(routine: Routine, bot: Archivable | undefined): string {
+  if (!routine.enabled) return routineFinished(routine) ? t("routines.finishedSchedule") : pausedLabel(routine.id, bot);
   return routine.nextRunAt == null ? t("routines.noNextRun") : t("routines.nextRun", { time: onOneLine(routineDateTime(routine.nextRunAt)) });
 }
 

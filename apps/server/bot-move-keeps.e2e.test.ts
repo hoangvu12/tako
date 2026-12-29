@@ -133,12 +133,15 @@ describe.skipIf(process.platform === "win32")("what a bot keeps when it moves", 
     const isOn = async (server: LinkedServer, kind: "routines" | "webhooks", id: string) => ((await ok(server, "GET", `/api/${kind}`, undefined, OWN_ONLY))[kind] as any[]).find((one) => one.id === id)?.enabled;
     await ok(desktopF, "PATCH", `/api/bots/${bot.id}`, { hidden: true });
     expect([await isOn(laptopC, "routines", routine.id), await isOn(laptopC, "webhooks", webhook.id)]).toEqual([false, false]);
+    const resumesAsSeenOn = async (server: LinkedServer) => ((await ok(server, "GET", "/api/bots?messages=0")).bots as any[]).find((one) => one.id === bot.id)?.pausedByArchive;
+    await expect.poll(() => resumesAsSeenOn(desktopF), POLL).toEqual([`routine:${routine.id}`, `webhook:${webhook.id}`]);
 
     const { confirm } = await ok(laptopC, "GET", `/api/device-moves/${bot.id}/plan?deviceId=${desktopF.id}`);
     await moved(bot, laptopC, desktopF, confirm);
     await expect.poll(async () => (await recordOn(desktopF, bot))?.movedTo, POLL).toBeUndefined();
     expect(await recordOn(desktopF, bot)).toMatchObject({ hidden: true });
     expect(await isOn(desktopF, "routines", routine.id)).toBe(false);
+    await expect.poll(() => resumesAsSeenOn(laptopC), POLL).toEqual([`routine:${routine.id}`, `webhook:${webhook.id}`]);
 
     await ok(desktopF, "PATCH", `/api/routines/${routine.id}`, { schedule: { type: "interval", everyMinutes: 60, anchorAt: Date.now() + 15_000 } }, OWN_ONLY);
     await ok(laptopC, "PATCH", `/api/bots/${bot.id}`, { hidden: false });

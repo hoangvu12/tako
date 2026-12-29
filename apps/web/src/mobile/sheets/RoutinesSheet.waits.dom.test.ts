@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import { setLocale } from "@/lib/i18n";
+import type { Routine } from "@/lib/routines";
 import { BotEditorStore, initialState, type Bot } from "@/state/store";
 import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { RoutinesSheet } from "./RoutinesSheet";
@@ -63,6 +64,22 @@ it("lists every bot's from the page for all bots", async () => {
   await open();
   expect(document.body.textContent).toContain("Send the summary");
   expect(document.body.textContent).toContain("Check the build");
+});
+
+it("tells on the phone which of an archived bot's routines come back", async () => {
+  setLocale("en");
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>(async () => new Response(JSON.stringify({ waits: [] }))));
+  const off = (id: string): Routine => ({ id, name: id, prompt: "Look.", target: "bot", botId: "scout", runOn: "here", enabled: false, durationMinutes: 30, createdAt: 1, updatedAt: 1, schedule: { type: "interval", everyMinutes: 60, anchorAt: 1 }, nextRunAt: null });
+  root = createRoot(document.body.appendChild(document.createElement("div")));
+  await act(async () => root!.render(createElement(BotEditorStore, {
+    value: { state: { ...initialState, connected: true, bots: [{ ...bot("scout", "Scout"), hidden: true, pausedByArchive: ["routine:Digest"] }], routines: [off("Digest"), off("Report")], routinesLoadState: "ready" }, dispatch: vi.fn(), flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} },
+    children: createElement(RoutinesSheet, { sheet: { kind: "routines" }, open: true, onClose() {}, onOpenChat() {}, onOpenSheet() {} }) })));
+  const row = (name: string) => [...document.querySelectorAll("li")].find((one) => one.textContent!.includes(name))!.textContent!;
+  expect(row("Digest")).toContain("Resumes when unarchived");
+  expect(row("Report")).toContain("Paused");
+  await act(async () => [...document.querySelectorAll("button")].find((one) => one.textContent!.includes("Digest"))!.click());
+  expect(document.querySelector("[data-routine-page]")!.textContent).toContain("Resumes when unarchived");
+  expect([...document.querySelectorAll("button")].map((one) => one.textContent)).not.toContain("Run now");
 });
 
 it("opens one to what it waits for and what happens then", async () => {

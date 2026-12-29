@@ -149,9 +149,10 @@ describe("the order of the sections", () => {
   });
 });
 
+const PAUSES = "Its routines and webhooks pause while it's archived.";
+const automation = (botId: string, enabled: boolean) => ({ id: `${botId}-${enabled}`, botId, enabled }) as never;
+
 describe("archiving a bot", () => {
-  const PAUSES = "Its routines and webhooks pause until then.";
-  const automation = (botId: string, enabled: boolean) => ({ id: `${botId}-${enabled}`, botId, enabled }) as never;
   it.each([
     ["a routine that is on", { routines: [automation("bea", true)] }, true],
     ["a webhook that is on", { webhooks: [automation("bea", true)] }, true],
@@ -166,8 +167,8 @@ describe("archiving a bot", () => {
 
 describe("deleting a Chief of Staff", () => {
   const chief = bot("atlas", { chiefOfStaff: true });
-  const askToDelete = async (id: string) => {
-    const page = await sidebarPage({ bots: [chief, bot("bea"), bot("main")], config: { ...initialState.config!, mainBotId: "main" } }, { answer: ({ body }) => ({ bot: { ...chief, ...body as object } }) });
+  const askToDelete = async (id: string, routines: never[] = []) => {
+    const page = await sidebarPage({ bots: [chief, bot("bea"), bot("main")], routines, config: { ...initialState.config!, mainBotId: "main" } }, { answer: ({ body }) => ({ bot: { ...chief, ...body as object } }) });
     await page.menuOf(page.row(id));
     await page.choose("Delete");
     return page;
@@ -181,8 +182,14 @@ describe("deleting a Chief of Staff", () => {
     await vi.waitFor(() => expect(page.question()).toBeNull());
   });
 
+  it.each([[true], [false]])("says that archiving instead pauses its routines, when one is on: %s", async (isOn) => {
+    const page = await askToDelete("atlas", [automation("atlas", isOn)]);
+    expect(page.question()!.textContent!.includes(PAUSES)).toBe(isOn);
+  });
+
   it("offers nothing else for any other bot", async () => {
-    const page = await askToDelete("bea");
+    const page = await askToDelete("bea", [automation("bea", true)]);
+    expect(page.question()!.textContent).not.toContain(PAUSES);
     expect(page.button("Delete", page.question()!)).toBeDefined();
     expect(page.button("Archive instead", page.question()!)).toBeUndefined();
   });

@@ -126,6 +126,17 @@ describe("a routine's tab", () => {
     expect(alerts()).toEqual([]);
   });
 
+  it("stops offering a run once its bot is archived, and says when it resumes", async () => {
+    await open({ routines: [{ ...routine, enabled: false, nextRunAt: null }] });
+    expect(text()).toContain("Run now");
+    expect(text()).not.toContain("Resumes when unarchived");
+    await act(async () => update({ type: "botPatched", bot: { ...scout, hidden: true, pausedByArchive: ["routine:r1"] } }));
+    expect(text()).toContain("Resumes when unarchived");
+    expect(text()).not.toContain("Run now");
+    await press("Routine actions");
+    expect([...document.querySelectorAll("[role=menuitem]")].map(said)).toEqual(["Duplicate", "Delete"]);
+  });
+
   it("goes back to the saved choice and says why when a change is refused", async () => {
     await open();
     answers["PATCH /api/routines/r1"] = refuse("That schedule isn't allowed");

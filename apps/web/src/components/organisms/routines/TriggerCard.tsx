@@ -4,6 +4,7 @@ import { Undo2, Zap } from "@/icons";
 import { automationFor, automationSentence, automationStatus, cardAutomation, firstRunLine, lastWhen, nextWhen, runLine } from "@/lib/automations";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import { pausedLabel } from "@/lib/routine-display";
 import { api, ApiError, useStore, type OptionCardData } from "@/state/store";
 import { useAutomationActions } from "./actions";
 import { useOtherDevice } from "@/lib/other-device";
@@ -35,14 +36,15 @@ export function TriggerCard({ card, threadId }: { card: OptionCardData; threadId
     );
   }
 
-  const botName = state.bots.find((bot) => bot.id === automation.botId)?.name ?? t("routines.unavailableBot");
+  const bot = state.bots.find((one) => one.id === automation.botId);
+  const botName = bot?.name ?? t("routines.unavailableBot");
   const sentence = automationSentence(automation, botName);
   const status = automationStatus(automation);
   const last = automation.runs.find((run) => run.status !== "queued");
   const next = automation.nextRunAt != null ? nextWhen(automation.nextRunAt) : null;
   const lastRan = last && `${t("automations.card.lastRan", { when: lastWhen(last.startedAt ?? last.scheduledFor) })} ${runLine(last).mark} ${runLine(last).text}`;
   let line: string;
-  if (status.state === "paused") line = t("automations.status.paused");
+  if (status.state === "paused") line = pausedLabel(automation.id, bot);
   else if (status.state === "done") line = [t("automations.status.done"), lastRan].filter(Boolean).join(" · ");
   else if (status.state === "needs-you") line = t("automations.needsYou", { reason: status.reason ?? "" });
   else if (lastRan) line = [lastRan, next && t("automations.next", { when: next })].filter(Boolean).join(" · ");
