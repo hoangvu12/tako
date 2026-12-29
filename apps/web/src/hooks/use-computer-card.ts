@@ -22,6 +22,7 @@ type DeviceAtWork = ComputerQuestion & Partial<Pick<ComputerInUse, "watch">>;
 export interface ComputerAtWork {
   bot: Bot;
   device: DeviceAtWork | null;
+  rentedName: string | undefined;
   surface: "browser" | "computer";
   state: WorkState;
   step: string | undefined;
@@ -77,9 +78,10 @@ export function useComputerCard(bot: Bot, messages: Message[], openerOf: (surfac
   const longJob = useRef<string>(undefined);
   if (first && workedLong) longJob.current = first.id;
 
-  const lastUsed = useRef<{ startedAt: number; device: DeviceAtWork }>(undefined);
-  if (using) lastUsed.current = { startedAt, device: using };
-  const usedHere = lastUsed.current?.startedAt === startedAt ? lastUsed.current.device : undefined;
+  const lastUsed = useRef<{ startedAt: number; device: DeviceAtWork | null; name: string }>(undefined);
+  if (inUse) lastUsed.current = { startedAt, device: using ?? null, name: inUse.name };
+  const last = lastUsed.current?.startedAt === startedAt ? lastUsed.current : undefined;
+  const usedHere = last?.device;
   const hadLogin = !bot.busy || startedAt !== bot.turnStartedAt;
   const isOnOwnComputer = (using === null || (using === undefined && hadLogin)) && !askedForDevice && !leftDevice && !usedHere;
 
@@ -87,13 +89,14 @@ export function useComputerCard(bot: Bot, messages: Message[], openerOf: (surfac
 
   const change = `${newest?.id}:${newest?.tool?.ok}`;
   const device: DeviceAtWork | null = using ?? (leftDevice ? null : (hadLogin && usedHere) || (allowed && (stepRuns || hadLogin) ? allowed.card!.computer! : null));
+  const rentedName = last?.device === null && (inUse || hadLogin) ? last.name : undefined;
   const works = goesOn && newest && (device || isOnOwnComputer) && (allowed || longJob.current === first!.id);
   const side = state.rightSide, front = side && sideShown(side, bot.id) ? frontTab(side, bot.id) : undefined;
   const surface = toolSurfaceKind(newest?.tool?.name ?? "") ?? "computer";
   const words = newest && callView(newest.tool!, stepRuns);
 
   const work: ComputerAtWork | null = works ? {
-      bot, device, surface, change, stepRuns,
+      bot, device, rentedName, surface, change, stepRuns,
       state: pressed ? "stopping" : newest && failedAt === newest.id ? "stop-failed" : wait || bot.activity === "waiting-on-you" ? "waiting" : "working",
       step: words && [words.verb, words.target].filter(Boolean).join(" "),
       liveIsShown: (front?.kind === "browser" || front?.kind === "computer") && front.botId === bot.id,
@@ -109,6 +112,6 @@ export function useComputerCard(bot: Bot, messages: Message[], openerOf: (surfac
   useEffect(() => {
     publish(threadId, shown.current);
     return () => publish(threadId, null);
-  }, [threadId, work?.state, work?.surface, work?.device?.deviceId, work?.change]);
+  }, [threadId, work?.state, work?.surface, work?.device?.deviceId, work?.rentedName, work?.change]);
   return { cardInPlaceOf: allowed?.id, computerCardUnderId: allowed ? undefined : first?.id, cardStands: Boolean(works), work };
 }

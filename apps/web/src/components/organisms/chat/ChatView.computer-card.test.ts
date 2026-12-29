@@ -114,6 +114,16 @@ it("shows a bot's own browser only once the work has taken five seconds", async 
   expect(card()).toBeNull();
 });
 
+it.each([
+  ["web pages", "tab", {}],
+  ["apps", "screen", { name: "mcp__computer__desktop_act" }],
+] as const)("names the rented computer the bot uses for %s", async (_what, watch, tool) => {
+  using = { deviceId: null, name: "Cloudy", watch };
+  await draw([step("s1", 100, tool)]);
+  await pass(6_000);
+  expect([card()?.textContent, pill()?.textContent]).toEqual([expect.stringContaining("Using Cloudy"), expect.stringContaining("Using Cloudy")]);
+});
+
 it("stays when the step it came for fails", async () => {
   await draw([step("s1", 100, {})]);
   await pass(6_000);
@@ -293,7 +303,8 @@ it("says while it stops, and when it could not, until the next step", async () =
   expect(stepLine()).not.toBe("Couldn't stop");
 });
 
-it("keeps standing while the login form waits, through the turn that ends there and the one that goes on", async () => {
+it("keeps standing, with the rented computer's name, while the login form waits, through the turn that ends there and the one that goes on", async () => {
+  using = { deviceId: null, name: "Cloudy", watch: "tab" };
   const opened = step("s1", 100, { ok: true, ms: 6_000 });
   const form = (state: object): Message => ({ id: "f1", role: "bot", kind: "secret", at: START + 6_200, secret: { target: "customSecret", label: "books.example.test", description: "", placeholder: "", helpUrl: "", requestKey: "k", ...state } });
   await pass(7_000);
@@ -301,7 +312,7 @@ it("keeps standing while the login form waits, through the turn that ends there 
   expect(stepLine()).not.toBe("Waiting for you");
   await draw([opened, form({})], { busy: false, activity: "idle", turnStartedAt: undefined });
   await pass(60_000);
-  expect([card() !== null, stepLine()]).toEqual([true, "Waiting for you"]);
+  expect([card()?.textContent, stepLine()]).toEqual([expect.stringContaining("Using Cloudy"), "Waiting for you"]);
   const shown = card();
   await draw([opened, form({ provided: true, resumed: true })], { busy: false, activity: "idle", turnStartedAt: undefined });
   await draw([opened, form({ provided: true, resumed: true })], { turnStartedAt: START + 67_300 });

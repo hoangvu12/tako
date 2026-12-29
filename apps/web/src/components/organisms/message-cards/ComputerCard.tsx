@@ -21,9 +21,11 @@ export const ComputerCardContext = createContext<ComputerAtWork | null>(null);
 
 const CARD_MOTION_MS = 240;
 
-function workTitle({ device, surface }: ComputerAtWork, isThisPc: boolean): string {
-  if (!device) return t(surface === "browser" ? "computerCard.ownBrowser" : "computerCard.ownComputer");
-  return isThisPc ? t("computerCard.thisPc") : t("computerCard.device", { computer: device.name });
+function workTitle({ device, rentedName, surface }: ComputerAtWork, isThisPc: boolean): string {
+  if (isThisPc) return t("computerCard.thisPc");
+  const computer = device?.name ?? rentedName;
+  if (computer) return t("computerCard.device", { computer });
+  return t(surface === "browser" ? "computerCard.ownBrowser" : "computerCard.ownComputer");
 }
 
 export function useWorkInView(work: ComputerAtWork): Pick<ComputerAtWork, "opens" | "liveIsShown"> & { title: string } {
