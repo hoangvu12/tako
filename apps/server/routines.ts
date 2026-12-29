@@ -13,6 +13,7 @@ import type { GroupGoalRunStatus } from "../../packages/shared/group-goal-run.ts
 import { latestIntervalOccurrence } from "./routine-intervals.ts";
 import { initialOccurrence, intervalDispatch, limitResetOccurrence, mergeScheduleUpdate, nextOccurrence, occurrenceAfterZoneMove, RoutineScheduleError, type RoutineSchedule, type RoutineScheduleInput } from "./routine-schedules.ts";
 import { runsOnce } from "../../packages/shared/limit-reset.ts"; import { removeSpentOnce } from "./routine-spent.ts";
+import { DELETED_BEFORE_START, MOVED_BEFORE_START, takeOverWaitingRuns, waitAgain } from "./routine-taken-back.ts";
 import {
   isRoutineProblemRun, type RoutineQuietFields, type RoutineQuietInput, type RoutineAccess, type RoutineChain, type RoutineCheck, type RoutineContextAttachment, type RoutineIntervalWindow, type RoutineRetryCause,
   type RoutinePause, type RoutineRunReport, type RoutineRunStatus, type RoutineRunTrigger, type RoutineStop,
@@ -240,7 +241,6 @@ export interface RoutineManagerOptions {
 }
 
 export const WAKE_HORIZON_MS = 60 * 60_000;
-const MOVED_BEFORE_START = "The routine was moved to another time before this run started";
 export const ROUTINE_RESTARTED = "Tako restarted while this routine was running";
 const MAX_RUNS = 2_000;
 const STOPPED_OUTPUT: Record<RoutineStop, string> = { "said-no": "Stopped at a step the person said no to", "not-answered": "Stopped at a step the person has not answered" };
@@ -506,11 +506,14 @@ export class RoutineManager {
       updatedAt: at,
     };
     const discardResults = this.applyResultsInput(routine, input.resultsThreadId);
+    let waitsAgain: RoutineRun[] = [];
     this.commitMutation(() => {
       this.routines.unshift(routine);
+      if (source?.restores) waitsAgain = takeOverWaitingRuns(this.runs, source.restores, routine.id);
       if (request) this.rememberRoutineRequest(request, routine.id, at);
     }, discardResults);
     this.emitRoutine(routine);
+    for (const run of waitsAgain) this.emitRun(run);
     return this.routineWithHealth(routine);
   }
 
@@ -608,11 +611,7 @@ export class RoutineManager {
       }
       const { schedule } = clean, movedBack = onceMoved && nextRunAt === null && schedule.type === "once"
         ? this.runs.find((run) => run.routineId === routine.id && run.status === "cancelled" && run.error === MOVED_BEFORE_START && run.scheduledFor === schedule.at) : undefined;
-      if (movedBack) {
-        movedBack.status = "queued";
-        delete movedBack.error; delete movedBack.finishedAt; delete movedBack.retryAt;
-        changedRuns.push(movedBack);
-      }
+      if (movedBack) { delete movedBack.retryAt; changedRuns.push(waitAgain(movedBack)); }
       if (request) this.rememberRoutineRequest(request, routine.id, now);
     }, discardResults);
     for (const run of changedRuns) this.emitRun(run);
@@ -636,6 +635,7 @@ export class RoutineManager {
           run.status = "cancelled";
           run.attention = undefined;
           run.finishedAt = this.now();
+          run.error = DELETED_BEFORE_START;
           changedRuns.push(run);
         } else if (!run.seenAt && isRoutineProblemRun(run)) {
           run.seenAt = this.now();

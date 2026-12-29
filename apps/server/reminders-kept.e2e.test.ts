@@ -103,13 +103,13 @@ it("keeps the work the person asked for when they cancel a reminder in the middl
   }
 }, 120_000);
 
-it("says a reminder after its move is undone while it still waited for the chat", async () => {
-  const answering = join(folder, "undo-answering"), answered = join(folder, "undo-answered"), bot = await newBot("Mover");
+it.each(["move", "delete"])("says a reminder after its %s is undone while it still waited for the chat", async (change) => {
+  const answering = join(folder, `${change}-answering`), answered = join(folder, `${change}-answered`), bot = await newBot(`Undo ${change}`);
   const { task } = await api("POST", `bots/${bot.id}/tasks`, { title: "Newest" }), chat = { ...bot, activeTaskId: task.threadId };
   const at = new Date(Date.now() + 3_600_000).toISOString().replace(/\.\d{3}Z$/, "+00:00");
   const script = [
-    { key: "answer-mover", match: ["what is the capital of Peru"], steps: [], readyFile: answering, gateFile: answered, reply: "Lima." },
-    { key: "remind-mover", match: [REMIND], steps: [], reply: SAID },
+    { key: `answer-${change}`, match: ["what is the capital of Peru"], steps: [], readyFile: answering, gateFile: answered, reply: "Lima." },
+    { key: `remind-${change}`, match: [REMIND], steps: [], reply: SAID },
   ];
   plan(bot.id, script);
   try {
@@ -117,12 +117,12 @@ it("says a reminder after its move is undone while it still waited for the chat"
     await started(answering);
     const reminder = await remindIn(bot, 500);
     await expect.poll(() => statusOf(reminder), POLL).toBe("queued");
-    plan(bot.id, [...script, { key: "move-mover", match: ["move the plumber to later"], steps: [{ tool: "trigger", arguments: { action: "update", trigger_id: reminder, schedule: { type: "once", at } } }], reply: "Moved." }]);
-    await send(bot, "move the plumber to later");
+    plan(bot.id, [...script, { key: change, match: [`${change} the plumber reminder`], steps: [change === "move" ? { tool: "trigger", arguments: { action: "update", trigger_id: reminder, schedule: { type: "once", at } } } : { tool: "delete_trigger", arguments: { trigger_id: reminder } }], reply: "Done." }]);
+    await send(bot, `${change} the plumber reminder`);
     await expect.poll(() => statusOf(reminder), POLL).toBe("cancelled");
-    const moved = async () => (await api("GET", `threads/${bot.activeTaskId}/messages?limit=100`)).messages.findLast((message: any) => message.card?.autoApplied)?.card.requestId;
-    await expect.poll(moved, POLL).toBeTruthy();
-    await api("POST", `threads/${bot.activeTaskId}/undo`, { requestId: await moved() });
+    const changed = async () => (await api("GET", `threads/${bot.activeTaskId}/messages?limit=100`)).messages.findLast((message: any) => message.card?.autoApplied)?.card.requestId;
+    await expect.poll(changed, POLL).toBeTruthy();
+    await api("POST", `threads/${bot.activeTaskId}/undo`, { requestId: await changed() });
     writeFileSync(answered, "");
     await expect.poll(() => says(chat, SAID), POLL).toBe(1);
   } finally {
