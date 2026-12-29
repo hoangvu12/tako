@@ -27,7 +27,7 @@ export const APP_THEME_STYLE = [
   "--color-accent-ink:oklch(from var(--color-accent) clamp(0,(.71 - l)*infinity,1) 0 0);",
   ...VEGA_CATEGORY_RANGE.slice(0, 6).map((color, index) => `--color-chart-${index + 1}:${color};`),
   "}@layer tako{",
-  "body{margin:16px;color:var(--color-text-primary);font:14px/1.5 var(--font-sans);accent-color:var(--color-accent)}",
+  "body{margin:16px;color:var(--color-text-primary);font:14px/1.5 var(--font-sans);accent-color:var(--color-text-info)}",
   "code,kbd,pre,samp{font-family:var(--font-mono)}",
   "button,input,select,textarea{font:inherit;color:inherit}",
   `${CONTROLS}{border:1px solid var(--color-border-primary);border-radius:var(--border-radius-sm);background:transparent}`,
