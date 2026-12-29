@@ -4,6 +4,8 @@ import { dirname, join } from "node:path";
 import { expect, it } from "vite-plus/test";
 import { launchVerificationServer } from "../../scripts/control-tako.ts";
 import { createTeamVpsFixture } from "../../scripts/testing/team-vps-fixture.ts";
+import { writeFileAtomic } from "./atomic.ts";
+import type { VpsLifecycleStage } from "./vps-lifecycle.ts";
 
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 async function harness(independent: boolean, initiallyEnabled = true) {
@@ -16,6 +18,7 @@ async function harness(independent: boolean, initiallyEnabled = true) {
     return { status: response.status, body: await response.json() as any };
   };
   expect((await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: independent ? "shared" : "per-bot", independentScreens: independent, lifecycle: initiallyEnabled ? { browserIdleMinutes: 180, screenIdleMinutes: 1440, computerIdleMinutes: 2880 } : { browserIdleMinutes: 0, screenIdleMinutes: 0, computerIdleMinutes: 0 } } })).status).toBe(200);
+  const idleUntil = (stage: VpsLifecycleStage) => writeFileAtomic(join(fixture.info.dataDir, "vps-idle-stage"), stage);
   const state = () => JSON.parse(readFileSync(join(fixture.info.dataDir, "vps-lifecycle.json"), "utf8"));
   const commands = () => readFileSync(vps.calls, "utf8").split("\n").filter(Boolean).map(line => JSON.parse(line) as string[]).map(args => args[0] === "-H" ? args.slice(2) : args);
   const containers = () => readdirSync(vps.records).filter(file => file.endsWith(".json")).map(file => JSON.parse(readFileSync(join(vps.records, file), "utf8")));
@@ -27,7 +30,7 @@ async function harness(independent: boolean, initiallyEnabled = true) {
     return created.body.bot as { id: string };
   };
   const wake = async (id: string) => { const result = await api("POST", `/api/bots/${id}/computer/provision`, {}); expect(result.status, JSON.stringify(result.body)).toBe(200); return result.body; };
-  return { fixture, vps, api, state, commands, containers, screens, bot, wake,
+  return { fixture, vps, api, idleUntil, state, commands, containers, screens, bot, wake,
     async close() {
       const path = `${fixture.info.logPath}.lifecycle.json`;
       try {
@@ -41,11 +44,13 @@ async function harness(independent: boolean, initiallyEnabled = true) {
 it.skipIf(process.platform === "win32")("closes the primary browser at 3h, stops only its owned container at 24h, and records the 48h stage idempotently", async () => {
   const h = await harness(false);
   try {
+    h.idleUntil("browser");
     const bot = await h.bot("Primary lifecycle");
     await h.wake(bot.id);
     const id = h.containers()[0].Id;
     await expect.poll(() => h.commands().some(args => args[0] === "exec" && args.some(arg => arg.includes('"method":"Browser.close"'))), { timeout: 8_000, interval: 25 }).toBe(true);
     expect(h.containers()[0].State.Running).toBe(true);
+    h.idleUntil("computer");
     await expect.poll(() => h.containers()[0].State.Running, { timeout: 8_000, interval: 25 }).toBe(false);
     await expect.poll(() => h.state().entries.find((entry: any) => !entry.target.botId)?.completed.includes("computer"), { timeout: 8_000, interval: 25 }).toBe(true);
     expect(h.commands().filter(args => args[0] === "stop")).toEqual([["stop", "--time", "10", id]]);
@@ -57,6 +62,7 @@ it.skipIf(process.platform === "win32")("closes the primary browser at 3h, stops
 it.skipIf(process.platform === "win32")("retires only an idle bot screen at 24h, ignores passive watch activity, and protects a held sibling through the 48h deadline", async () => {
   const h = await harness(true, false);
   try {
+    h.idleUntil("browser");
     const first = await h.bot("Idle screen");
     const sibling = await h.bot("Held screen");
     const a = await h.wake(first.id);
@@ -75,6 +81,7 @@ it.skipIf(process.platform === "win32")("retires only an idle bot screen at 24h,
       return browserCloses().some(args => args.includes(firstGeneration));
     }, { timeout: 20_000, interval: 50 }).toBe(true);
     expect(browserCloses()).toHaveLength(1);
+    h.idleUntil("computer");
     await expect.poll(() => h.screens().some(screen => screen.generation === firstGeneration), { timeout: 20_000, interval: 50 }).toBe(false);
     expect(h.screens()).toHaveLength(1);
     const beforeJoin = h.commands().length;
