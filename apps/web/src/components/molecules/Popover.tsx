@@ -23,7 +23,7 @@ export function Popover(props: PopoverProps) {
   return isNeeded ? <OpenablePopover {...props} /> : null;
 }
 
-function OpenablePopover({ open, onClose, anchor, alsoInside, label, sheet, side = "bottom", align = "end", role, className, onKeyDown, children, ...rest }: PopoverProps) {
+function OpenablePopover({ open, onClose, anchor, alsoInside, label, sheet, side = "bottom", align = "end", role, className, initialFocus, onKeyDown, children, ...rest }: PopoverProps) {
   const [isBuilt, setBuilt] = useState(false);
   useLayoutEffect(() => setBuilt(true), []);
   useCloseWhenOff(open, onClose);
@@ -44,6 +44,8 @@ function OpenablePopover({ open, onClose, anchor, alsoInside, label, sheet, side
         {...rest}
         render={role && <div role={role} />}
         ref={sheet}
+        initialFocus={initialFocus}
+        finalFocus={initialFocus === "none" ? "none" : undefined}
         onKeyDown={(event) => { onKeyDown?.(event); keepEscapeInside(event); }}
         container={home}
         anchor={{ getBoundingClientRect: () => anchor.current?.getBoundingClientRect() ?? new DOMRect() }}
