@@ -156,6 +156,11 @@ export function UiCardInput({ component, scope, at, style }: { component: UiComp
           chips ? undefined : "flex min-w-0 flex-col",
         );
       }
+      const takesOwnWords = uiTakesOwnWords(at.card, component);
+      if (at.pickOne?.id === id) {
+        const isTitle = !at.card.components.some((one) => one.component === "Text");
+        return wrap(<PickOneRows label={label} isTitle={isTitle} options={options} picked={picked[0]} takesOwnWords={takesOwnWords} isLocked={disabled} at={at.pickOne} />);
+      }
       if (chips) {
         return wrap(
           <>
@@ -165,11 +170,6 @@ export function UiCardInput({ component, scope, at, style }: { component: UiComp
             </RadioGroup>
           </>,
         );
-      }
-      const takesOwnWords = uiTakesOwnWords(at.card, component);
-      if (at.pickOne?.id === id) {
-        const isTitle = !at.card.components.some((one) => one.component === "Text");
-        return wrap(<PickOneRows label={label} isTitle={isTitle} options={options} picked={picked[0]} takesOwnWords={takesOwnWords} isLocked={disabled} at={at.pickOne} />);
       }
       return wrap(
         <>

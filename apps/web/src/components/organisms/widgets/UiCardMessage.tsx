@@ -131,12 +131,10 @@ function UiCard({ botId, threadId, messageId, card: stored, name, notice, onStal
     };
   }, []);
 
+  const showEntered = (entry: Entry) => setDataModel((data) => entered({ ...stored, dataModel: data }, [entry]).dataModel);
   const enter = (componentId: string, scope: UiScope, value: JsonValue) => {
     setProblem(undefined);
-    setDataModel((data) => {
-      const written = uiInputWrite({ components: stored.components, dataModel: data }, { componentId, value, ...(scope.path ? { scope: scope.path } : {}) });
-      return written.ok ? written.value : data;
-    });
+    showEntered({ componentId, scope, value });
     unsaved.current.set(`${componentId}@${scope.path}`, { componentId, scope, value });
     clearTimeout(timer.current);
     timer.current = setTimeout(() => void save(), SAVE_AFTER_MS);
@@ -159,7 +157,7 @@ function UiCard({ botId, threadId, messageId, card: stored, name, notice, onStal
     returnFocusToComposer();
   }, [isSettled]);
 
-  const tap = (componentId: string, scope: UiScope, data = card.dataModel) => {
+  const tap = (componentId: string, scope: UiScope, value?: JsonValue) => {
     if (sending.current) return false;
     const button = components.get(componentId)!;
     const unmet = uiFailedCheck(card, button, scope);
@@ -172,14 +170,14 @@ function UiCard({ botId, threadId, messageId, card: stored, name, notice, onStal
     }
     sending.current = true;
     answering.current = uiTapAnswers(card, { componentId, scope: scope.path });
-    const key = `${tapKey(componentId, scope)}\n${JSON.stringify(data)}`;
+    const key = `${tapKey(componentId, scope)}\n${JSON.stringify(value ?? card.dataModel)}`;
     const sendId = retry.current?.key === key ? retry.current.sendId : randomUuid();
     retry.current = { key, sendId };
     turnSeen.current = false;
     setPending(tapKey(componentId, scope));
     void save().then((saveFailure) => saveFailure ?? api(`/api/bots/${botId}/messages`, {
       method: "POST",
-      body: JSON.stringify({ threadId, sendId, uiAction: { messageId, componentId, version: card.version, ...(scope.path ? { scope: scope.path } : {}) } }),
+      body: JSON.stringify({ threadId, sendId, uiAction: { messageId, componentId, version: card.version, ...(scope.path ? { scope: scope.path } : {}), ...(value !== undefined ? { value } : {}) } }),
     }).then(() => undefined, (error: unknown) => {
       if (error instanceof ApiError) retry.current = undefined;
       return failed(error);
@@ -201,8 +199,8 @@ function UiCard({ botId, threadId, messageId, card: stored, name, notice, onStal
 
   const pick = (value: string) => {
     if (!picker || sending.current) return;
-    enter(picker.id, UI_ROOT_SCOPE, [value]);
-    tap(picker.id, UI_ROOT_SCOPE, value);
+    showEntered({ componentId: picker.id, scope: UI_ROOT_SCOPE, value: [value] });
+    tap(picker.id, UI_ROOT_SCOPE, [value]);
   };
   const root = components.get("root");
   const body = root?.component === "Card" ? uiChildIds(root)[0] ?? "root" : "root";

@@ -452,8 +452,7 @@ describe("a question on a UI card", () => {
     const friday = [...part("day")!.querySelectorAll<HTMLElement>('[role="radio"]')].find((row) => row.textContent!.startsWith("Friday"))!;
     await act(async () => { friday.click(); });
     expect(posts()).toEqual([
-      ["/api/bots/scout/ui-input", { threadId: "t1", uiInput: { messageId: "u1", componentId: "day", version: 1, value: ["fri"] } }],
-      ["/api/bots/scout/messages", { threadId: "t1", sendId: expect.any(String), uiAction: { messageId: "u1", componentId: "day", version: 1 } }],
+      ["/api/bots/scout/messages", { threadId: "t1", sendId: expect.any(String), uiAction: { messageId: "u1", componentId: "day", version: 1, value: ["fri"] } }],
     ]);
   });
 
@@ -461,8 +460,7 @@ describe("a question on a UI card", () => {
     mount(asked(DAY));
     await type(part("day")!.querySelector("textarea")!, "Sunday lunch");
     await act(async () => { part("day")!.querySelector<HTMLButtonElement>('button[type="submit"]')!.click(); });
-    expect(posts()[0]![1].uiInput.value).toEqual(["Sunday lunch"]);
-    expect(posts()[1]![1].uiAction.componentId).toBe("day");
+    expect(posts()[0]![1].uiAction).toMatchObject({ componentId: "day", value: ["Sunday lunch"] });
     mount({ ...asked([{ ...DAY[0], allowOther: false }]), id: "u2" });
     expect(part("day")!.querySelector("textarea")).toBeNull();
   });

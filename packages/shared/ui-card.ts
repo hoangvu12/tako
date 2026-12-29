@@ -127,6 +127,7 @@ const textFieldVariant: Check = (value) =>
 const options: Check = (value, catalog) => {
   if (!Array.isArray(value) || value.length === 0) return "must be a non-empty list of {label, value}";
   const seen = new Set<string>();
+  const labels = new Set<string>();
   for (const option of value) {
     if (!isRecord(option) || Object.keys(option).some((key) => key !== "label" && key !== "value" && key !== "description")) return "must be a list of {label, value, description?}";
     if (typeof option.value !== "string" || !option.value) return "value must be a non-empty string";
@@ -134,6 +135,8 @@ const options: Check = (value, catalog) => {
     seen.add(option.value);
     const problem = dynamicString(option.label, catalog);
     if (problem) return `label ${problem}`;
+    if (typeof option.label === "string" && labels.has(option.label)) return `has the label ${JSON.stringify(option.label)} twice`;
+    if (typeof option.label === "string") labels.add(option.label);
     const about = option.description === undefined ? undefined : dynamicString(option.description, catalog);
     if (about) return `description ${about}`;
   }
@@ -288,8 +291,10 @@ const FIELDS: Record<UiComponentName, { required: string[]; fields: Record<strin
   DayPicker: { required: ["value"], fields: { label: dynamicString, value: inputValue, weight } },
 };
 
+const isSingleChoice = (picker: Record<string, unknown>) => picker.component === "ChoicePicker" && picker.variant !== "multipleSelection";
+
 function isSingleList(picker: Record<string, unknown>): boolean {
-  return picker.component === "ChoicePicker" && picker.variant !== "multipleSelection" && picker.displayStyle !== "chips";
+  return isSingleChoice(picker) && picker.displayStyle !== "chips";
 }
 
 export type UiParse<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -763,7 +768,7 @@ export function uiCardFallbackText(card: UiCard): string {
 
 /** A card action: A2UI v1.0's action message body, plus the card (its message id), the version it was tapped on and,
  * for a card made with sendDataModel, all its card data. The server builds it from the stored card; only the card id,
- * the button id, the template item (`scope`, a JSON Pointer) and the version come from the client. */
+ * the button id, the template item (`scope`, a JSON Pointer), the version and a picked option come from the client. */
 export interface UiCardAction {
   name: string;
   surfaceId: string;
@@ -825,7 +830,7 @@ export function uiPickOne(card: CardData): UiComponent | undefined {
   const drawn = [...uiDrawn(card)];
   const inputs = drawn.filter(({ component }) => UI_INPUTS.has(component.component));
   const only = inputs[0];
-  if (!only || inputs.length !== 1 || only.scope.path || !isSingleList(only.component) || isReadElsewhere(card, only.component)) return undefined;
+  if (!only || inputs.length !== 1 || only.scope.path || !isSingleChoice(only.component) || isReadElsewhere(card, only.component)) return undefined;
   return drawn.some(({ component }) => sendsEvent(component)) ? undefined : only.component;
 }
 

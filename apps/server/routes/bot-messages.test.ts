@@ -554,14 +554,18 @@ describe("POST /api/bots/:id/messages with uiAction", () => {
       if (!shown.ok) throw new Error(shown.error);
       return shown.messageId;
     };
-    const answer = async (messageId: string, words: string, sendId: string) => {
-      expect(writeUiCardInput(setup.store, setup.threadId, { messageId, componentId: "day", version: 1, value: [words] })).toEqual({ ok: true });
-      return setup.post({ threadId: setup.threadId, sendId, uiAction: { messageId, componentId: "day", version: 1 } });
-    };
+    const answer = (messageId: string, words: string, sendId: string) =>
+      setup.post({ threadId: setup.threadId, sendId, uiAction: { messageId, componentId: "day", version: 1, value: [words] } });
     const long = `Any day after the twentieth, ${"really ".repeat(20)}any`;
     expect((await answer(ask(), "Saturday", SEND)).status).toBe(202);
     expect((await answer(ask(), long, OTHER_SEND)).status).toBe(202);
     expect(setup.sent().map((message) => message.text)).toEqual(["Saturday", long]);
+  });
+
+  it("reads as what the person entered, wherever the card stands as plain words", async () => {
+    const { store, threadId, cardId } = await cardFixture();
+    writeUiCardInput(store, threadId, { messageId: cardId, componentId: "note", version: 1, value: "Send it later" });
+    expect(store.messagesFor(threadId).find((message) => message.id === cardId)?.text).toContain("Note: Send it later");
   });
 
   it("opens a card again when the answer waiting behind a running turn is cancelled", async () => {

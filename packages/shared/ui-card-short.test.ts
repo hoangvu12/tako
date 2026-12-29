@@ -84,6 +84,7 @@ describe("readShowUi", () => {
       return read.ok ? "" : read.error;
     };
     expect(refusal({ components: [{ id: "day", component: "ChoicePicker", label: "Day", options: ["Friday"], value: "friday" }] })).toBe('component "day": value must be a list of the picker\'s option values: Friday.');
+    expect(refusal({ components: [{ id: "day", component: "ChoicePicker", label: "Day", options: [{ label: "Friday", value: "am" }, { label: "Friday", value: "pm" }] }] })).toBe('component "day": options has the label "Friday" twice.');
     expect(refusal({ components: [{ component: "List", children: { path: "/tasks", componentId: { id: "tick", component: "CheckBox", label: "Done", value: false } } }] })).toMatch(/^component "tick": value must be a data binding/);
     expect(refusal({ components: [{ component: "Text", text: "Hi" }], messages: [] })).toBe("send components or messages, not both.");
     expect(refusal({})).toMatch(/must be a non-empty list/);
@@ -106,7 +107,7 @@ describe("a choice on a card", () => {
     expect(picksOne(day, { component: "Button", text: "Send" })).toBeUndefined();
     expect(picksOne(day, { component: "CheckBox", label: "Remind me" })).toBeUndefined();
     expect(picksOne({ ...day, variant: "multipleSelection" })).toBeUndefined();
-    expect(picksOne({ ...day, displayStyle: "chips" })).toBeUndefined();
+    expect(picksOne({ ...day, displayStyle: "chips" })).toBe("day");
   });
 
   it("is no question when it filters something on the card", () => {

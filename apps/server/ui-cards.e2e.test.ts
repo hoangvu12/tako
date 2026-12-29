@@ -130,7 +130,7 @@ it("shows a UI card in a bot's own conversation, and a tap reaches the bot as th
     expect(await api("POST", `/api/bots/${bot.id}/messages`, { ...tap, uiAction: { ...tap.uiAction, componentId: "title" } }, 404))
       .toEqual({ error: "That button is not on this card." });
     expect(await api("POST", `/api/bots/${bot.id}/messages`, { ...tap, uiAction: { ...tap.uiAction, name: "cancel_everything" } }, 400))
-      .toEqual({ error: "uiAction must be {messageId, componentId, version, scope?}." });
+      .toEqual({ error: "uiAction must be {messageId, componentId, version, scope?, value?}." });
 
     const first = await api("POST", `/api/bots/${bot.id}/messages`, tap, 202);
     expect(first).toMatchObject({ ok: true, threadId: bot.threadId, message: { role: "user", kind: "text", text: "Book it", replyToId: created.messageId, sendId } });
