@@ -99,7 +99,8 @@ export const APP_HELPER_SOURCE = `(function () {
   var measure = function () {
     var body = document.body;
     var boxes = body ? [root, body] : [root];
-    var saved = boxes.map(function (box) { return [box.style.height, box.style.minHeight, box.style.maxHeight]; });
+    var saved = boxes.map(function (box) { return [box.style.height, box.style.minHeight, box.style.maxHeight]; }), overflow = root.style.overflow;
+    root.style.setProperty("overflow", "hidden", "important");
     boxes.forEach(function (box) {
       box.style.setProperty("height", "max-content", "important");
       box.style.setProperty("min-height", "0", "important");
@@ -114,6 +115,8 @@ export const APP_HELPER_SOURCE = `(function () {
       if (saved[index][1]) box.style.minHeight = saved[index][1];
       if (saved[index][2]) box.style.maxHeight = saved[index][2];
     });
+    root.style.removeProperty("overflow");
+    if (overflow) root.style.overflow = overflow;
     return height;
   };
   var corners = function (left, top, width, height) {
@@ -225,6 +228,12 @@ export const APP_HELPER_SOURCE = `(function () {
       setTimeout(function () { later(sayLook); }, 500);
     });
     window.addEventListener("resize", report);
+    var shownHeight = window.innerHeight;
+    window.addEventListener("resize", function () {
+      var isLower = window.innerHeight < shownHeight, field = document.activeElement;
+      shownHeight = window.innerHeight;
+      if (isLower && root.scrollHeight > shownHeight && field && field.matches("input, textarea, select, [contenteditable]")) field.scrollIntoView({ block: "nearest" });
+    });
     report();
   };
   var ready = request("ui/initialize", {

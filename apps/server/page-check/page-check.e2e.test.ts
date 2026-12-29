@@ -76,6 +76,11 @@ describe.skipIf(!enabled)("a look at a page in the hidden browser", () => {
     expect(corners).toEqual(["#0a7a3c", "#121212", "#0a7a3c", "#121212"]);
   }, 60_000);
 
+  it("measures a page whose height goes with its width without a scroll bar taking some of it", async () => {
+    const { seen } = await lookAt("<svg viewBox=\"0 0 100 200\" style=\"display:block;width:100%\"></svg><p style=\"margin:0;height:20px\">Below</p>");
+    expect(seen.map(({ height }) => height)).toEqual([560 * 2 + 20, 328 * 2 + 20]);
+  }, 60_000);
+
   it("ends where the page's content ends, also with a style before it and a script after it", async () => {
     const { seen } = await lookAt("<style>div{height:100px}</style><h1 style=\"height:50px\">Prices</h1><div></div><p style=\"height:20px\">Net</p><script>1</script>");
     expect(seen.map(({ height }) => height)).toEqual(seen.map(() => seen[0]!.height));

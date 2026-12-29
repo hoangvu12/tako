@@ -86,7 +86,7 @@ export function PageFullScreen({ payload, messageId, maker, botId, threadId, new
   ];
 
   return (
-    <Window size="screen" aria-label={title} data-page-fullscreen={messageId} onClose={onClose} onEscape={() => leave.current()} className="flex flex-col bg-app pt-[var(--safe-area-inset-top,env(safe-area-inset-top,0px))] pb-[max(var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)),var(--keyboard-inset,0px))]">
+    <Window size="screen" aria-label={title} data-page-fullscreen={messageId} onClose={onClose} onEscape={() => leave.current()} className="flex flex-col bg-app pt-[var(--safe-area-inset-top,env(safe-area-inset-top,0px))] pb-[max(var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)),var(--keyboard-inset,0px),var(--m-kb,0px))]">
       <div {...dragProps} className={cn("flex h-[60px] shrink-0 items-center gap-2", isPhone ? "px-4" : "ps-6 pe-[max(24px,var(--caption-room,0px))]")}>
         <div className="min-w-0 flex-1">
           <div className="truncate text-lead font-semibold text-ink"><bdi dir="auto">{title}</bdi></div>
