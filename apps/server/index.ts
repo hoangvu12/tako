@@ -289,7 +289,7 @@ import {
   connectedAppsPrompt,
   CREDENTIAL_PROMPT, ownFilesException,
   LONG_COMMANDS_PROMPT, HOST_SHELL_PROMPT, SANDBOX_ESCALATION_PROMPT,
-  WIDGET_PROMPT, JUST_DO_IT_PROMPT, EXECUTION_PROMPT,
+  CARD_PROMPT, JUST_DO_IT_PROMPT, EXECUTION_PROMPT,
   LEARN_PROMPT,
   PROFILE_PROMPT,
   TRIGGER_PROMPT,
@@ -6652,7 +6652,7 @@ async function beginTurn(
       const coordinationPrompt = chiefLevel(bot)
         ? chiefOfStaffSystemPrompt(bot.id, store.bots, Boolean(integrations.agents))
         : integrations.agents ? peerRosterSystemPrompt(bot) : "";
-      const credentialPrompt = integrations.agents ? CREDENTIAL_PROMPT + WIDGET_PROMPT : "";
+      const credentialPrompt = integrations.agents ? CREDENTIAL_PROMPT + CARD_PROMPT : "";
       const routinePrompt = integrations.agents ? TRIGGER_PROMPT : "";
       const profilePrompt = integrations.agents ? PROFILE_PROMPT + workspacePrompt(chiefLevel(bot)) : "";
       const recallPrompt = integrations.agents && bot.memoryEnabled !== false ? SESSION_SEARCH_SYSTEM_PROMPT : "";

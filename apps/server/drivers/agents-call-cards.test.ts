@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { WIDGET_SAMPLES } from "../../../packages/shared/widget-samples.ts";
 import { callTool, type ToolCallContext } from "./agents-call.ts";
 import { availableTools, type CatalogProfile } from "./agents-catalog.ts";
 import type { HarnessClient } from "./agents-client.ts";
@@ -13,100 +12,6 @@ function harness(answer: { ok: boolean; status: number; body: Record<string, unk
   const context: ToolCallContext = { botId: "bot-scout", threadId: "thread-scout", depth: 0, externalRuntime: false, client: { api, apiResponse } };
   return { api, apiResponse, context };
 }
-
-describe("show_widget", () => {
-  it("posts the tree as the model wrote it, and lets the model finish what does not wait on the answer", async () => {
-    const { api, apiResponse, context } = harness();
-    const result = await callTool("show_widget", { widget: WIDGET_SAMPLES.pullRequests }, context);
-    expect(apiResponse).toHaveBeenCalledTimes(1);
-    expect(apiResponse).toHaveBeenCalledWith("/api/internal/options-card", {
-      method: "POST",
-      body: JSON.stringify({ tool: "show_widget", widget: WIDGET_SAMPLES.pullRequests }),
-    });
-    expect(api).not.toHaveBeenCalled();
-    expect(result).toEqual({
-      text: 'Shown as widget m42. Its answer arrives as the person\'s next message, even while you are still working; a typed reply that clearly picks is their answer, and an unclear one on a consequential choice gets one short question. Do what does not depend on it, then end your turn without asking again in text. To change it later, call show_widget again with widget_id "m42".',
-    });
-  });
-
-  it("says so when the harness masked something that read as a secret", async () => {
-    const { apiResponse, context } = harness();
-    apiResponse.mockResolvedValueOnce({ ok: true, status: 201, body: { messageId: "m42", masked: true } });
-    const result = await callTool("show_widget", { widget: WIDGET_SAMPLES.pullRequests }, context);
-    expect(result.isError).toBeUndefined();
-    expect(result.text).toMatch(/^Shown as widget m42\. .* Something in it read as a secret and was masked before it was stored\. Never put secrets in a widget, and name a payload field key, token or password only when it holds one\.$/);
-  });
-
-  it("warns when a list has a confirm button and no row that can be chosen, and says nothing when one can", async () => {
-    const { context } = harness();
-    const rows = ["Butter chicken", "Veggie bowl", "Pizza"].map((value) => ({ type: "ListViewItem", children: [{ type: "Text", value }] }));
-    const confirm = { label: "Pick this", action: { type: "dinner.pick" } };
-    const stuck = await callTool("show_widget", { widget: { type: "ListView", title: "Dinner", children: rows, confirm } }, context);
-    expect(stuck.isError).toBeUndefined();
-    expect(stuck.text).toMatch(/ For you only; never mention it to the person: No row of this list can be chosen: the person can only confirm or cancel it as a whole\. If they are meant to pick one row, show it again with its widget_id and give the ListView a name \(and each row a value\), so the rows become selectable and confirm sends the pick\.$/);
-    const choice = await callTool("show_widget", { widget: { type: "ListView", name: "dish", title: "Dinner", children: rows, confirm } }, context);
-    expect(choice.text).not.toContain("No row of this list can be chosen");
-    const pressable = await callTool("show_widget", { widget: WIDGET_SAMPLES.pullRequests }, context);
-    expect(pressable.text).not.toContain("No row of this list can be chosen");
-  });
-
-  it("sends fallback_text only when it is a string", async () => {
-    const { apiResponse, context } = harness();
-    await callTool("show_widget", { widget: WIDGET_SAMPLES.spendTable, fallback_text: "Spend by bot, last 7 days." }, context);
-    await callTool("show_widget", { widget: WIDGET_SAMPLES.spendTable, fallback_text: 7 }, context);
-    expect(apiResponse.mock.calls.map(([, init]) => JSON.parse(String(init?.body)))).toEqual([
-      { tool: "show_widget", widget: WIDGET_SAMPLES.spendTable, fallback_text: "Spend by bot, last 7 days." },
-      { tool: "show_widget", widget: WIDGET_SAMPLES.spendTable },
-    ]);
-  });
-
-  it("returns the parser's sentence for a malformed widget without calling the harness", async () => {
-    const { api, apiResponse, context } = harness();
-    expect(await callTool("show_widget", { widget: { type: "Card", children: [{ type: "Select", name: "a", options: [] }] } }, context))
-      .toEqual({ text: "widget.children[0].options: needs 1 to 40 items.", isError: true });
-    expect(await callTool("show_widget", {}, context)).toEqual({ text: "widget: must be an object with a type.", isError: true });
-    expect(await callTool("show_widget", { widget: { type: "Card", children: [{ type: "Input", name: "pw", inputType: "password" }] } }, context))
-      .toEqual({ text: "widget.children[0].inputType: password fields are not allowed in a widget; use request_credential for secrets.", isError: true });
-    expect(apiResponse).not.toHaveBeenCalled();
-    expect(api).not.toHaveBeenCalled();
-  });
-
-  it("hands the harness's refusal to the model as an error", async () => {
-    const refusing = harness({ ok: false, status: 409, body: { error: "This turn has ended." } });
-    expect(await callTool("show_widget", { widget: WIDGET_SAMPLES.pullRequests }, refusing.context))
-      .toEqual({ text: "This turn has ended.", isError: true });
-    const silent = harness({ ok: false, status: 500, body: {} });
-    expect(await callTool("show_widget", { widget: WIDGET_SAMPLES.pullRequests }, silent.context)).toEqual({ text: "Could not show that widget.", isError: true });
-  });
-});
-
-describe("update_widget", () => {
-  it("names the widget it replaces", async () => {
-    const { apiResponse, context } = harness({ ok: true, status: 201, body: { messageId: "m7" } });
-    const result = await callTool("update_widget", { widget_id: "m7", widget: WIDGET_SAMPLES.buildStatus, fallback_text: "ignored" }, context);
-    expect(apiResponse).toHaveBeenCalledWith("/api/internal/options-card", {
-      method: "POST",
-      body: JSON.stringify({ tool: "update_widget", widget_id: "m7", widget: WIDGET_SAMPLES.buildStatus }),
-    });
-    expect(result).toEqual({ text: "Updated widget m7." });
-  });
-
-  it("checks the widget, then the id, before any round trip", async () => {
-    const { apiResponse, context } = harness();
-    expect(await callTool("update_widget", { widget_id: "m7", widget: "not json" }, context)).toEqual({ text: "widget: must be a JSON object, not text.", isError: true });
-    expect(await callTool("update_widget", { widget: WIDGET_SAMPLES.buildStatus }, context)).toEqual({ text: "widget_id: is required, the id show_widget returned.", isError: true });
-    expect(await callTool("update_widget", { widget_id: "  ", widget: WIDGET_SAMPLES.buildStatus }, context)).toMatchObject({ isError: true });
-    expect(apiResponse).not.toHaveBeenCalled();
-  });
-
-  it("hands a settled or unknown widget's refusal to the model", async () => {
-    const settled = harness({ ok: false, status: 409, body: { error: "The person already answered that widget. Show a new one." } });
-    expect(await callTool("update_widget", { widget_id: "m7", widget: WIDGET_SAMPLES.buildStatus }, settled.context))
-      .toEqual({ text: "The person already answered that widget. Show a new one.", isError: true });
-    const silent = harness({ ok: false, status: 500, body: {} });
-    expect(await callTool("update_widget", { widget_id: "m7", widget: WIDGET_SAMPLES.buildStatus }, silent.context)).toEqual({ text: "Could not update that widget.", isError: true });
-  });
-});
 
 describe("the chat-app tools", () => {
   it("keep show_html's definition under 12 KB", () => {
@@ -196,6 +101,11 @@ describe("show_ui", () => {
     expect(apiResponse).toHaveBeenCalledWith("/api/internal/options-card", { method: "POST", body: JSON.stringify({ tool: "show_ui", messages }) });
     expect(result.isError).toBeUndefined();
     expect(result.text).toMatch(/^Shown as UI card m9, version 1\. /);
+  });
+
+  it("says so when something on the card was masked as a secret", async () => {
+    const { context } = harness({ ok: true, status: 201, body: { messageId: "m9", version: 1, masked: true } });
+    expect((await callTool("show_ui", { messages }, context)).text).toContain("masked before it was stored");
   });
 
   it("returns the validator's sentence without calling the harness", async () => {

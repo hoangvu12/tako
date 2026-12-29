@@ -3,22 +3,14 @@ import { compile, type Config, type TopLevelSpec } from "vega-lite";
 import { describe, expect, it } from "vite-plus/test";
 
 import { VEGA_CATEGORY_RANGE, vegaConfig } from "./vega-config.ts";
-import { parseWidgetInput, type WidgetNode } from "./widget.ts";
-import { widgetChartHeight, widgetChartSpec } from "./widget-chart.ts";
-import { WIDGET_SAMPLES } from "./widget-samples.ts";
+import { cardChartHeight, cardChartSpec, type CardChart } from "./card-chart.ts";
 
 const data = [
   { day: "Mon", a: 4, b: 1 }, { day: "Tue", a: 6, b: 2 }, { day: "Wed", a: 9, b: 3 }, { day: "Thu", a: 5, b: 0 }, { day: "Fri", a: 2, b: 4 },
 ];
 
-/** A canonical Chart node, by way of the normaliser a bot's input goes through. */
-function chart(props: Record<string, unknown>, root: Record<string, unknown> = { type: "Card", children: [{ type: "Chart", xAxis: "day", data, ...props }] }): WidgetNode {
-  const parsed = parseWidgetInput(root);
-  if (!parsed.ok) throw new Error(parsed.error);
-  return parsed.value.children![0]!;
-}
-
-const two = (type: string, more: Record<string, unknown> = {}) => chart({ series: [{ type, dataKey: "a", label: "Alpha", ...more }, { type, dataKey: "b", label: "Beta", ...more }] });
+const chart = (given: Partial<CardChart>): CardChart => ({ type: "bar", rows: data, xField: "day", series: [], ...given });
+const two = (type: CardChart["type"]) => chart({ type, series: [{ field: "a", label: "Alpha" }, { field: "b", label: "Beta" }] });
 
 interface Drawn {
   svg: string;
@@ -28,8 +20,8 @@ interface Drawn {
 
 type Scene = { marktype?: string; role?: string; items?: Array<Record<string, unknown> & { items?: Scene[] }> };
 
-async function draw(node: WidgetNode, width = 400): Promise<Drawn> {
-  const spec = { ...widgetChartSpec(node, width)!, width };
+async function draw(given: CardChart, width = 400): Promise<Drawn> {
+  const spec = { ...cardChartSpec(given)!, width };
   const silent = logger(None);
   const { spec: runtime } = compile(spec as unknown as TopLevelSpec, { config: vegaConfig("dark") as Config, logger: silent });
   const view = new View(parse(runtime), { renderer: "none" }).logger(silent);
@@ -53,8 +45,8 @@ async function draw(node: WidgetNode, width = 400): Promise<Drawn> {
 const count = (markup: string, piece: string) => markup.split(piece).length - 1;
 const marks = (markup: string, role: string) => count(markup, `aria-roledescription="${role}"`);
 
-describe("widgetChartSpec", () => {
-  it.each([["bar", 10, 0, 0], ["line", 0, 2, 10], ["area", 0, 2, 10]])("draws one mark per value of every series for %s", async (type, bars, lines, points) => {
+describe("a card's chart", () => {
+  it.each([["bar", 10, 0, 0], ["line", 0, 2, 10], ["area", 0, 2, 10]] as const)("draws one mark per value of every series for %s", async (type, bars, lines, points) => {
     const { svg } = await draw(two(type));
     expect(marks(svg, "bar")).toBe(bars);
     expect(marks(svg, "line mark")).toBe(lines);
@@ -66,62 +58,42 @@ describe("widgetChartSpec", () => {
 
   it("draws a column that stands far to the right in a wide table", async () => {
     const wide = [1, 2].map((day) => ({ day: `Day ${day}`, ...Object.fromEntries(Array.from({ length: 14 }, (_, i) => [`c${i}`, i])), total: day * 10 }));
-    const { bars } = await draw(chart({ data: wide, series: [{ type: "bar", dataKey: "total", label: "Total" }] }));
+    const { bars } = await draw(chart({ rows: wide, series: [{ field: "total", label: "Total" }] }));
     expect(bars.map((bar) => bar.tip)).toEqual(["Day 1 · Total: 10", "Day 2 · Total: 20"]);
   });
 
-  it("puts bars that share a stack in one column, the first series at the foot, and the others side by side", async () => {
-    const mon = (drawn: Drawn) => ["Mon · Alpha: 4", "Mon · Beta: 1"].map((tip) => drawn.bars.find((bar) => bar.tip === tip)!);
-    const [alpha, beta] = mon(await draw(two("bar")));
+  it("puts the bars of one row side by side on one foot", async () => {
+    const drawn = await draw(two("bar"));
+    const [alpha, beta] = ["Mon · Alpha: 4", "Mon · Beta: 1"].map((tip) => drawn.bars.find((bar) => bar.tip === tip)!);
     expect(alpha!.x).toBeLessThan(beta!.x);
     expect(alpha!.bottom).toBeCloseTo(beta!.bottom);
-    const [low, high] = mon(await draw(two("bar", { stack: "all" })));
-    expect(low!.x).toBeCloseTo(high!.x);
-    expect(high!.bottom).toBeCloseTo(low!.top);
   });
 
   it("leaves a gap in a line where a row has no value, instead of a mark at zero", async () => {
-    const { svg } = await draw(chart({ data: [{ day: "Mon", a: 1 }, { day: "Tue", a: null }, { day: "Wed", a: 3 }, { day: "Thu", a: 2 }], series: [{ type: "line", dataKey: "a" }] }));
+    const { svg } = await draw(chart({ type: "line", rows: [{ day: "Mon", a: 1 }, { day: "Tue", a: null }, { day: "Wed", a: 3 }, { day: "Thu", a: 2 }], series: [{ field: "a" }] }));
     expect(marks(svg, "point")).toBe(3);
     const path = /aria-roledescription="line mark" d="([^"]+)"/.exec(svg)![1]!;
     expect(count(path, "M")).toBe(2);
   });
 
-  it("labels the x axis by row, and draws the y axis, the grid and the legend only when they are on", async () => {
-    const plain = (await draw(two("bar"))).svg;
-    for (const row of data) expect(plain).toContain(`>${row.day}</text>`);
-    expect(count(plain, "role-axis-grid")).toBe(1);
-    expect(count(plain, 'aria-roledescription="axis"')).toBe(1);
-    expect(plain).toContain(">Beta</text>");
-
-    const node = chart({ series: [{ type: "bar", dataKey: "a", label: "Alpha" }], showYAxis: true, showGrid: false, showLegend: false, height: 200 });
-    const dressed = (await draw(node)).svg;
-    expect(count(dressed, "role-axis-grid")).toBe(0);
-    expect(count(dressed, 'aria-roledescription="axis"')).toBe(2);
-    expect(dressed).not.toContain('aria-roledescription="legend"');
-    expect(widgetChartSpec(node)!.height).toBe(200);
+  it("labels the x axis by row, and names two series but never one that only repeats its field", async () => {
+    const both = (await draw(two("bar"))).svg;
+    for (const row of data) expect(both).toContain(`>${row.day}</text>`);
+    expect(both).toContain(">Beta</text>");
+    expect((await draw(chart({ series: [{ field: "a" }] }))).svg).not.toContain('aria-roledescription="legend"');
   });
 
   it("keeps two rows named alike as two bands, and two series labelled alike in their own colours", async () => {
-    const node = chart({ data: [{ day: "Mon", a: 1, b: 2 }, { day: "Mon", a: 3, b: 4 }], series: [{ type: "bar", dataKey: "a", label: "Same" }, { type: "bar", dataKey: "b", label: "Same" }] });
-    const { svg, bars } = await draw(node);
+    const alike = chart({ rows: [{ day: "Mon", a: 1, b: 2 }, { day: "Mon", a: 3, b: 4 }], series: [{ field: "a", label: "Same" }, { field: "b", label: "Same" }] });
+    const { svg, bars } = await draw(alike);
     expect(new Set(bars.map((bar) => bar.x)).size).toBe(4);
     expect(svg).toContain(`fill="${VEGA_CATEGORY_RANGE[0]}"`);
     expect(svg).toContain(`fill="${VEGA_CATEGORY_RANGE[1]}"`);
   });
 
-  it("draws the sample's stacked week, sizes by height, then aspect ratio, then 160, and draws nothing with no rows or no series", async () => {
-    const parsed = parseWidgetInput(WIDGET_SAMPLES.tokenChart);
-    if (!parsed.ok) throw new Error(parsed.error);
-    const sample = parsed.value.children![0]!;
-    expect((await draw(sample)).bars).toHaveLength(14);
-    // 160 for the plot, and a line for the legend
-    expect(widgetChartHeight(sample, 560)).toBe(184);
-    const single = { series: [{ type: "line", dataKey: "a" }] };
-    expect(widgetChartHeight(chart(single), 560)).toBe(160);
-    expect(widgetChartHeight(chart({ ...single, aspectRatio: 2 }), 300)).toBe(150);
-    expect(widgetChartHeight(chart({ ...single, aspectRatio: 10 }), 300)).toBe(80);
-    expect(widgetChartSpec({ type: "Chart", id: "n1" })).toBeNull();
-    expect(widgetChartSpec({ type: "Chart", id: "n1", data: [{ day: "Mon", a: 1 }], series: [] })).toBeNull();
+  it("leaves room for the names of its series, and draws nothing with no rows or no series", () => {
+    expect(cardChartHeight(two("bar"))).toBeGreaterThan(cardChartHeight(chart({ series: [{ field: "a" }] })));
+    expect(cardChartSpec(chart({ rows: [], series: [{ field: "a" }] }))).toBeNull();
+    expect(cardChartSpec(chart({}))).toBeNull();
   });
 });

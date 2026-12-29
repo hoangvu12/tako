@@ -11,7 +11,7 @@ import type { ResolvedSender } from "../../../packages/shared/wire.ts";
 import { admit } from "../admission.ts";
 import { dismissQuestionCard } from "../card-dismissal.ts";
 import { AppMessageRate, appContextBlock, prepareAppMessage } from "../chat-apps.ts";
-import { prepareWidgetPress, reopenCancelledPress } from "../agent-cards.ts";
+import { reopenCancelledPress } from "../agent-cards.ts";
 import { prepareUiCardTap, writeUiCardInput } from "../ui-cards.ts";
 import type { ModelSelection, RequestOutcome, SteerOutcome } from "../contracts.ts";
 import { preparePointed } from "../pointed.ts";
@@ -181,24 +181,21 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
         return json(res, 400, { error: "body must be a JSON object" });
       }
       const tapped = body.uiAction !== undefined && body.uiAction !== null;
-      const widgetPressed = body.widgetAction !== undefined && body.widgetAction !== null;
-      const pressed = tapped || widgetPressed;
-      if (tapped && widgetPressed) return json(res, 400, { error: "send widgetAction or uiAction, not both" });
       const fromAnApp = body.appMessage !== undefined && body.appMessage !== null;
-      if (pressed && fromAnApp) return json(res, 400, { error: "send widgetAction or appMessage, not both" });
+      if (tapped && fromAnApp) return json(res, 400, { error: "send uiAction or appMessage, not both" });
       const pointing = body.pointed !== undefined && body.pointed !== null;
-      if (pointing && (pressed || fromAnApp)) return json(res, 400, { error: "only a typed message can carry what the person pointed at" });
+      if (pointing && (tapped || fromAnApp)) return json(res, 400, { error: "only a typed message can carry what the person pointed at" });
       const referring = body.refs !== undefined && body.refs !== null;
-      if (referring && (pressed || fromAnApp)) return json(res, 400, { error: "only a typed message can point at chats, documents or files" });
+      if (referring && (tapped || fromAnApp)) return json(res, 400, { error: "only a typed message can point at chats, documents or files" });
       const followUp = parseFollowUp(body.followUp);
       if (followUp === null) return json(res, 400, { error: "followUp must be steer, queue or restart" });
       const mentions = parseMentionPicks(body.mentions);
       if (mentions === null) return json(res, 400, { error: "mentions must be a list of up to 20 bot ids" });
-      if (followUp && (pressed || fromAnApp)) return json(res, 400, { error: "only a typed message can choose how it meets the running turn" });
-      const textRefused = pressed || fromAnApp ? null : messageTextRefusal(body.text);
+      if (followUp && (tapped || fromAnApp)) return json(res, 400, { error: "only a typed message can choose how it meets the running turn" });
+      const textRefused = tapped || fromAnApp ? null : messageTextRefusal(body.text);
       if (textRefused) return json(res, 400, { error: textRefused });
-      const typed = pressed || fromAnApp ? "" : String(body.text ?? "").trim();
-      if (!pressed && !fromAnApp && !typed) return json(res, 400, { error: "text required" });
+      const typed = tapped || fromAnApp ? "" : String(body.text ?? "").trim();
+      if (!tapped && !fromAnApp && !typed) return json(res, 400, { error: "text required" });
       const bot = store.bot(m[1]);
       if (!bot) return json(res, 404, { error: "no such bot" });
       requirePinnedClientThread(bot.id, body.threadId);
@@ -208,10 +205,10 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const threadId = body.threadId ?? bot.threadId;
       if (store.taskByThread(bot.id, threadId)?.subagent) return json(res, 403, { error: "This is a subagent's work, shown read-only: write in the conversation that started it." });
       if (body.mode !== undefined && body.mode !== "chat" && body.mode !== "goal") return json(res, 400, { error: "mode must be chat or goal" });
-      const command = !pressed && !fromAnApp && !pointing && !referring && body.mode !== "goal" ? parseChatCommand(typed) : null;
+      const command = !tapped && !fromAnApp && !pointing && !referring && body.mode !== "goal" ? parseChatCommand(typed) : null;
       if (command) return json(res, 409, { error: "A reset is confirmed in the app first, then sent to /api/bots/:id/clear.", code: "confirm_reset" });
       if (body.mode === "goal") {
-        if (pressed || fromAnApp || pointing || referring) return json(res, 400, { error: "a goal is a plain typed message" });
+        if (tapped || fromAnApp || pointing || referring) return json(res, 400, { error: "a goal is a plain typed message" });
         if (!store.taskByThread(bot.id, threadId)) return json(res, 404, { error: "no such conversation" });
         const goalRefused = directSendRefusal(bot.id, threadId);
         if (goalRefused) return json(res, goalRefused.status, goalRefused.body);
@@ -228,14 +225,11 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const referred = sources ? await checkRefs(body.refs, sources) : null;
       if (referred && !referred.ok) return json(res, referred.status, { error: referred.error });
       const trigger = usageTriggerFor(auth);
-      // Security invariant: another bot's thread answers like a missing one, before anything reads a widget in it.
-      if (pressed && !store.taskByThread(bot.id, threadId)) return json(res, 409, { error: "the bot switched tasks before it could receive the message" });
+      // Security invariant: another bot's thread answers like a missing one, before anything reads a card in it.
+      if (tapped && !store.taskByThread(bot.id, threadId)) return json(res, 409, { error: "the bot switched tasks before it could receive the message" });
       const sendId = parseSendId(body.sendId);
-      const press = pressed && !tapped ? prepareWidgetPress(store, threadId, body.widgetAction, sendId) : null;
-      if (press && !press.ok) return json(res, press.status, { error: press.error });
       const tap = tapped ? prepareUiCardTap(store, threadId, body.uiAction, sendId) : null;
       if (tap && !tap.ok) return json(res, tap.status, { error: tap.error, ...(tap.latest ? { message: tap.latest } : {}) });
-      const onCard = press ?? tap;
       // acceptDirectSend checks these again; nothing awaits between.
       const refused = directSendRefusal(bot.id, threadId);
       if (refused) return json(res, refused.status, refused.body);
@@ -244,20 +238,18 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const pointed = pointing ? preparePointed(store, deps.designPicks, bot.id, threadId, body.pointed) : null;
       if (pointed && !pointed.ok) return json(res, pointed.status, { error: pointed.error });
       if (body.inView && sendId) deps.designPicks.rememberInView(sendId, body.inView);
-      const text = onCard ? onCard.text : appSent ? appSent.text : typed;
-      const target = resolveReplyTarget(threadId, onCard ? onCard.messageId : appSent ? appSent.messageId : body.replyToId);
+      const text = tap ? tap.text : appSent ? appSent.text : typed;
+      const target = resolveReplyTarget(threadId, tap ? tap.messageId : appSent ? appSent.messageId : body.replyToId);
       const namesAnotherBot = resolveMentions(text, store.bots.filter((one) => one.id !== bot.id), mentions).bots.length > 0;
-      const answeredBack = onCard || appSent || pointed || referred || namesAnotherBot ? null
+      const answeredBack = tap || appSent || pointed || referred || namesAnotherBot ? null
         : await deps.typedCardAnswer?.(auth, threadId, text, target, { sendId, sender: messageSender(auth) });
       if (answeredBack) return json(res, answeredBack.status, answeredBack.message ? { ok: true, threadId, message: answeredBack.message } : { error: answeredBack.error });
       const personPresent = madeByPerson(auth, DESKTOP_MANAGED);
-      if (!onCard && !appSent) deps.personWrote?.(threadId, personPresent);
+      if (!tap && !appSent) deps.personWrote?.(threadId, personPresent);
       // Only a real press or reaction, or an app's own words, marks the reply; a typed reply to the same row never does, whatever its words.
-      const replyTo: ReplyTarget | undefined = press && target ? { ...target, widgetPress: { label: press.label, action: press.action } }
-        : tap && target ? { ...target, cardAction: tap.action }
+      const replyTo: ReplyTarget | undefined = tap && target ? { ...target, cardAction: tap.action }
         : appSent && target ? { ...target, appMessage: { title: appSent.title, origin: appSent.origin } } : target;
-      const answering = press?.settles ? press : tap;
-      const pressKey = answering ? `${threadId}:${answering.messageId}` : undefined;
+      const pressKey = tap ? `${threadId}:${tap.messageId}` : undefined;
       if (pressKey && sendIdOfPressInFlight.has(pressKey) && !(sendId && sendIdOfPressInFlight.get(pressKey) === sendId)) {
         return json(res, 409, { error: "That answer is already on its way." });
       }
@@ -274,15 +266,15 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
           }
         : undefined;
       const sender = messageSender(auth);
-      if (personPresent && sendId && !onCard && !appSent) noteTypedSend(threadId, sendId, text);
+      if (personPresent && sendId && !tap && !appSent) noteTypedSend(threadId, sendId, text);
       if (pressKey) sendIdOfPressInFlight.set(pressKey, sendId);
       try {
         const receipt = await acceptDirectSend({
           botId: bot.id, threadId, text, sendId, replyTo, sender, trigger, ...(app ? { app } : {}),
           personPresent, ...(followUp ? { followUp } : {}),
-          ...(mentions?.length && !onCard && !appSent ? { mentions } : {}), ...(referred?.ok ? { refs: referred.refs } : {}),
+          ...(mentions?.length && !tap && !appSent ? { mentions } : {}), ...(referred?.ok ? { refs: referred.refs } : {}),
         });
-        onCard?.settle("queueId" in receipt ? receipt.queueId : undefined);
+        tap?.settle("queueId" in receipt ? receipt.queueId : undefined);
         appContext?.deliver();
         return json(res, 202, receipt);
       } catch (error) {

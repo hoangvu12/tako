@@ -69,15 +69,15 @@ it("adds nothing to About me on its own and words a routine plainly", async () =
     expect(routine.results[0]).toMatch(/saying the time zone as "India time", never as a zone id; where its results will appear \(here in this chat\); what each run covers; that the first run is .+ at 9:00 AM India time; and that they can change, pause or stop it by saying so here\.$/);
 
     const asking = await turn(bot, "Book a table for 2 tonight at a good Italian place in Bangalore.", [
-      { tool: "show_widget", arguments: { widget: { type: "Card", title: "What time works?", caption: "Or just type a time.", children: [{ type: "Row", children: ["7 PM", "8 PM", "9 PM"].map((label) => ({ type: "Button", label, onClickAction: { type: "time", payload: { time: label } } })) }] } } },
+      { tool: "show_ui", arguments: { components: [{ component: "DateTimeInput", label: "What time works?", enableTime: true, value: "19:30" }, { component: "Button", text: "That time", variant: "primary" }] } },
     ], "Here are three places with prices for two while you pick a time. Nothing gets booked until you pick a slot.");
-    expect(asking.results[0]).toMatch(/^Shown as widget \S+\. Its answer arrives as the person's next message, even while you are still working; a typed reply that clearly picks is their answer, and an unclear one on a consequential choice gets one short question\./);
+    expect(asking.results[0]).toMatch(/^Shown as UI card \S+, version 1\. A tap arrives as the person's next message, their own request; a typed reply that clearly picks is their answer, and an unclear one on a consequential choice gets one short question\./);
     const typed = await turn(bot, "Around 8:30 works.", [], "Checking 8:30 at the first place now.");
     expect(typed.results).toEqual([]);
-    const messages = (await api(`/api/threads/${bot.activeTaskId}/messages?limit=200`)).messages as Array<{ role: string; text?: string; widget?: { settled?: unknown } }>;
+    const messages = (await api(`/api/threads/${bot.activeTaskId}/messages?limit=200`)).messages as Array<{ role: string; text?: string; ui?: { settled?: unknown } }>;
     expect(messages.some((message) => message.role === "bot" && message.text === "Checking 8:30 at the first place now.")).toBe(true);
     // The card stays answerable: a typed reply neither settled nor removed it.
-    expect(messages.find((message) => message.widget)?.widget?.settled).toBeUndefined();
+    expect(messages.find((message) => message.ui)?.ui?.settled).toBeUndefined();
   } finally {
     await fixture.close();
   }

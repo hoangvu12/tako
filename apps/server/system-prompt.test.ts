@@ -20,7 +20,7 @@ import {
   LEARN_PROMPT,
   PROFILE_PROMPT,
   TRIGGER_PROMPT,
-  WIDGET_PROMPT,
+  CARD_PROMPT,
   ROUTINE_EXECUTION_PROMPT,
   WEBHOOK_PROMPT,
   AUTOMATION_REPLY_PROMPT,
@@ -244,7 +244,7 @@ describe("shared sentences", () => {
       expect(sentence.startsWith(" ")).toBe(true);
       expect(sentence.startsWith("  ")).toBe(false);
     }
-    for (const section of [CREDENTIAL_PROMPT, TRIGGER_PROMPT, LEARN_PROMPT, PROFILE_PROMPT, WIDGET_PROMPT]) expect(section).toMatch(/^\n\n[A-Z][a-z ]+: /);
+    for (const section of [CREDENTIAL_PROMPT, TRIGGER_PROMPT, LEARN_PROMPT, PROFILE_PROMPT, CARD_PROMPT]) expect(section).toMatch(/^\n\n[A-Z][a-z ]+: /);
   });
 
   it("customMcpPrompt names the mounted servers and is empty for none", () => {
@@ -355,9 +355,10 @@ describe("how every bot replies", () => {
   });
 
   it("asks one thing with tap-to-answer choices, keeps forms for real edits, and confirms a routine in plain words", () => {
-    expect(WIDGET_PROMPT).toContain("a pick that is theirs to make goes as tap-to-answer buttons (show_widget)");
-    expect(JSON.stringify(availableTools({} as never).find((tool) => tool.name === "show_widget"))).toContain("a Card with a Row of Buttons, one per option (onClickAction sends it in one tap)");
-    expect(WIDGET_PROMPT).toContain("a plan, report or table over about 15 rows in a document (create_document). Before any purchase, booking, subscription or payment, call confirm_purchase with the order.");
+    const line = "a time, days, an amount, fields to fill in or change, things to tick, or something that stays and changes";
+    expect(CARD_PROMPT).toContain(`goes in your question tool. A card (show_ui) is for ${line}`);
+    expect(JSON.stringify(availableTools({} as never).find((tool) => tool.name === "show_ui"))).toContain(line);
+    expect(CARD_PROMPT).toContain("a plan, report or table over about 15 rows in a document (create_document). Before any purchase, booking, subscription or payment, call confirm_purchase with the order.");
     expect(TRIGGER_PROMPT).toContain("in their time zone as people say it (\"weekdays at 9:00 AM India time\")");
     expect(TRIGGER_PROMPT).toContain("where results appear and when the first run is");
   });

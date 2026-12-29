@@ -83,7 +83,6 @@ means what the table lists for it:
 | `delete_trigger` | `manage_trigger` (its delete) |
 | `manage_room` | `create_room` (`action: "create"`), `manage_room` (every other action) |
 | `session_search` | `session_read` (with `thread_id` and `message_id`), `session_search` |
-| `show_widget` | `update_widget` (with `widget_id`), `show_widget` |
 | `show_html` | `update_html` (with `app_id`), `show_html` |
 | `x_search` | `x_user_posts`, `x_post`, `x_profile` (by `action`), `x_search` |
 

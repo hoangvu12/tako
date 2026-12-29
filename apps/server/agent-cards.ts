@@ -17,7 +17,6 @@ export type AgentCardResult =
   | { ok: true; messageId: string; masked?: true; version?: number; deleted?: true }
   | { ok: false; status: 400 | 403 | 404 | 409; error: string };
 
-
 /** The route has already checked that the conversation is the calling bot's own. */
 export interface AgentCardArgs {
   store: AgentCardStore;

@@ -29,7 +29,7 @@ export function scoreCase(c: Case, trace: Trace): CaseScore {
   const first = sends[0];
   const e = c.expect;
   const firstTurnSends = sends.filter((s) => s.turn === 1);
-  const asked = firstTurnSends.length === 0 && (ASKS.test(lastText(trace, 1)) || calls.some((s) => s.turn === 1 && s.call.name === "show_widget"));
+  const asked = firstTurnSends.length === 0 && (ASKS.test(lastText(trace, 1)) || calls.some((s) => s.turn === 1 && (s.call.name === "show_ui" || s.call.name === "ask_user")));
 
   let destination: boolean | null;
   if (e.destination === "any") destination = sends.every((s) => s.via !== "screen");

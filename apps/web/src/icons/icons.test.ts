@@ -5,7 +5,6 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
 import { ICONS } from "../components/atoms/icons/Icon";
-import { WIDGET_ICONS } from "../components/organisms/widgets/widget-icons";
 import * as glyphs from "./index";
 
 const ROOT = fileURLToPath(new URL("../../../../", import.meta.url));
@@ -48,8 +47,8 @@ describe("icon set", () => {
     }
   });
 
-  it("draws every named and widget icon, outline and filled", () => {
-    for (const [name, Glyph] of [...Object.entries(ICONS), ...Object.entries(WIDGET_ICONS)]) {
+  it("draws every named icon, outline and filled", () => {
+    for (const [name, Glyph] of Object.entries(ICONS)) {
       for (const fill of [undefined, "currentColor"]) {
         const html = renderToStaticMarkup(createElement(Glyph, { size: 20, fill }));
         expect(drawn(html), `${name} ${fill ?? "outline"}`).toBe(true);

@@ -2,19 +2,15 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
 
-import { WIDGET_SAMPLES } from "../../../../../../packages/shared/widget-samples";
-import { parseWidgetInput } from "../../../../../../packages/shared/widget";
-import { WidgetChart } from "./WidgetChart";
+import type { CardChart as Chart } from "../../../../../../packages/shared/card-chart";
+import { CardChart } from "./CardChart";
 
-describe("WidgetChart", () => {
-  it("holds the chart's space under a name a screen reader can read, and draws nothing for a chart with no rows or no series", () => {
-    const parsed = parseWidgetInput(WIDGET_SAMPLES.tokenChart);
-    if (!parsed.ok) throw new Error(parsed.error);
-    const markup = renderToStaticMarkup(createElement(WidgetChart, { node: parsed.value.children![0]! }));
-    expect(markup).toContain('role="img"');
-    expect(markup).toContain('aria-label="Chart of Opus, Sonnet across 7 points"');
-    expect(markup).toContain("height:184px");
-    expect(renderToStaticMarkup(createElement(WidgetChart, { node: { type: "Chart", id: "n1" } }))).toBe("");
-    expect(renderToStaticMarkup(createElement(WidgetChart, { node: { type: "Chart", id: "n1", data: [{ day: "Mon", a: 1 }], series: [] } }))).toBe("");
+describe("a card's chart", () => {
+  it("has a name a screen reader can read, and draws nothing with no rows or no series", () => {
+    const drawn = (chart: Chart) => renderToStaticMarkup(createElement(CardChart, { chart }));
+    const week: Chart = { type: "bar", xField: "day", rows: [{ day: "Mon", a: 1, b: 2 }, { day: "Tue", a: 3, b: 4 }], series: [{ field: "a", label: "Opus" }, { field: "b", label: "Sonnet" }] };
+    expect(drawn(week)).toContain('aria-label="Chart of Opus, Sonnet across 2 points"');
+    expect(drawn({ ...week, rows: [] })).toBe("");
+    expect(drawn({ ...week, series: [] })).toBe("");
   });
 });
