@@ -3,11 +3,12 @@ import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 
 import { localTime } from "./check-in/clock.ts";
 import { HOLD, HOUR, own, startCheckInWorld, tell, type CheckInWorld } from "./testing/check-in-world.ts";
+import { lookEveryMinute, lookEverySecond } from "./testing/due-clock.ts";
 import { savedMode } from "./testing/permission-mode.ts";
 
 let world: CheckInWorld;
 beforeAll(async () => {
-  world = await startCheckInWorld({ hour: 4 });
+  world = await startCheckInWorld({ hour: 4, env: { TAKO_TEST_DUE_CLOCK: "1" } });
 }, 120_000);
 afterAll(() => world?.close());
 
@@ -90,28 +91,34 @@ const followUps = async () => (await world.view()).looks.filter(({ kind }) => ki
 
 it("looks once into what a chat left open, when the chat is quiet and the main bot asked for it", async () => {
   askToLookInto("Shed permit", "Whether a shed of 12 square metres needs a permit");
+  lookEverySecond(world.server.dataDir);
   await world.write(world.main, "Remind me: Shed permit.");
   await expect.poll(followUps, { timeout: 60_000 }).toMatchObject([{ about: "Shed permit", outcome: { kind: "quiet" }, wokeBy: [{ kind: "chat", botId: world.main.id }] }]);
   expect(world.promptsTo("the helper's part").at(-1)).toContain("Whether a shed of 12 square metres needs a permit");
   await world.write(world.main, "Once more: Shed permit.");
   await new Promise((resolve) => setTimeout(resolve, 6_000));
   expect(await followUps()).toHaveLength(1);
+  lookEveryMinute(world.server.dataDir);
 }, 120_000);
 
 it("looks into it again after a restart cut that look off", async () => {
   askToLookInto("Garden fence", "How high a fence may be", [HOLD]);
+  lookEverySecond(world.server.dataDir);
   await world.write(world.main, "Remind me: Garden fence.");
   await expect.poll(() => world.saved().running?.look.about, { timeout: 60_000 }).toBe("Garden fence");
   askToLookInto("Garden fence", "How high a fence may be");
+  lookEveryMinute(world.server.dataDir);
   await world.restart((state: Saved) => { state.slotsHandledUntil = Date.now(); });
   await expect.poll(async () => (await followUps()).map(({ about, outcome }) => [about, outcome.kind]), { timeout: 60_000 }).toEqual([["Garden fence", "quiet"], ["Garden fence", "failed"], ["Shed permit", "quiet"]]);
 }, 150_000);
 
 it("tries a look into one matter once more when it failed", async () => {
   askToLookInto("Old boiler", "Whether the old boiler is still allowed", []);
+  lookEverySecond(world.server.dataDir);
   await world.write(world.main, "Remind me: Old boiler.");
   await expect.poll(async () => (await followUps())[0], { timeout: 60_000 }).toMatchObject({ about: "Old boiler", outcome: { kind: "failed" } });
   askToLookInto("Old boiler", "Whether the old boiler is still allowed");
+  lookEveryMinute(world.server.dataDir);
   await world.restart((state: Saved & { passes: Array<{ retryAt?: number }> }) => {
     state.slotsHandledUntil = Date.now();
     for (const pass of state.passes) pass.retryAt = Math.min(pass.retryAt ?? Infinity, Date.now());
