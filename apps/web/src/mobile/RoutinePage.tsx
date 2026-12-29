@@ -81,7 +81,7 @@ function Page({ open, shown, bot, onClose, onOpenCopy, closeSheetForChat }: Page
           <Rows look="page" className="mt-1">
             <div className={rowCls}>
               <span role={error ? "alert" : undefined} className={cn("min-w-0 flex-1 text-[16px] leading-[22px]", error ? "text-danger" : "text-ink")}>{error || whenNext(automation, bot)}</span>
-              <BotSwitch color={bot.color} checked={automation.enabled} aria-label={t("automations.toggle", { name: title })} onClick={() => actions.toggle(automation)} />
+              <BotSwitch color={bot.color} checked={automation.enabled} disabled={bot.hidden} aria-label={t("automations.toggle", { name: title })} onClick={() => actions.toggle(automation)} />
             </div>
           </Rows>
           <RoutineBody bot={bot} shown={shown} draft={draft} actions={actions} onMoved={onClose} onOpenRun={closeSheetForChat && (() => closeSheetForChat(bot))} />

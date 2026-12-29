@@ -90,9 +90,12 @@ describe("a bot's routines in its panel", () => {
     const pausedByArchive = ["routine:routine-1", "webhook:hook-1"];
     mount({ ...scout, hidden: true, pausedByArchive });
     expect(hints()).toEqual(["Resumes when unarchived", "Paused", "Resumes when unarchived"]);
+    const pressable = () => [...container.querySelectorAll<HTMLButtonElement>("[role=switch]")].filter((one) => !one.disabled).length;
+    expect(pressable()).toBe(0);
     root!.unmount();
     mount({ ...scout, pausedByArchive });
     expect(hints()).toEqual(["Paused", "Paused", "Paused"]);
+    expect(pressable()).toBe(3);
   });
 
   it("says why beside a closed routine when turning it on is refused, and keeps it off", async () => {

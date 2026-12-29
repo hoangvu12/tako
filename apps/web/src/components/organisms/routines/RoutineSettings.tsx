@@ -59,7 +59,7 @@ export function RoutineSettings({ bot, shown: { automation, routine }, saves, ac
     setDraft(next);
     const { schedule, error } = scheduleFromDraft(next);
     if (!schedule) return saves.fail("when", error && t(error));
-    void saves.routine("when", routine.id, { schedule, ...(event ? { probe: null } : {}), ...(!routine.enabled && isDone(routine) ? { enabled: true } : {}) })
+    void saves.routine("when", routine.id, { schedule, ...(event ? { probe: null } : {}), ...(!routine.enabled && !bot.hidden && isDone(routine) ? { enabled: true } : {}) })
       .then(() => setDraft((current) => (current === next ? null : current)));
   };
   const onlyOnce = when.preset === "once";
@@ -92,18 +92,18 @@ export function RoutineSettings({ bot, shown: { automation, routine }, saves, ac
       <FoldRow data-routine-row="more" title={t("automations.more")} value={<MoreNames routine={routine} once={onlyOnce} />}>
         <More bot={bot} routine={routine} saves={saves} when={when} />
         <ItemRow data-routine-row="address" title={t("routines.address.term")} hint={t("routines.address.hint")} error={actions.addressError}>
-          <AddressButton actions={actions} offers={t(automation.addressId === undefined ? "routines.address.get" : "automations.address.copy")} onClick={() => void actions.copyRoutineAddress(automation)} />
+          <AddressButton actions={actions} disabled={bot.hidden && automation.addressId === undefined} offers={t(automation.addressId === undefined ? "routines.address.get" : "automations.address.copy")} onClick={() => void actions.copyRoutineAddress(automation)} />
         </ItemRow>
       </FoldRow>
     </Rows>
   );
 }
 
-export function AddressButton({ actions, offers, onClick }: { actions: ReturnType<typeof useAutomationActions>; offers: string; onClick: () => void }) {
+export function AddressButton({ actions, offers, disabled = false, onClick }: { actions: ReturnType<typeof useAutomationActions>; offers: string; disabled?: boolean; onClick: () => void }) {
   const isCopied = actions.copied !== null;
   const copied = t("automations.address.copied");
   return (
-    <Button size="row" icon={isCopied ? <Check /> : <Copy />} data-routine-action="address" disabled={Boolean(actions.busy)} onClick={onClick}>
+    <Button size="row" icon={isCopied ? <Check /> : <Copy />} data-routine-action="address" disabled={disabled || Boolean(actions.busy)} onClick={onClick}>
       <SteadyLabel words={[offers, copied]}>{isCopied ? copied : offers}</SteadyLabel>
     </Button>
   );

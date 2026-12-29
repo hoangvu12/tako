@@ -74,6 +74,7 @@ function RoutinePage({ tab, bot, shown }: { tab: TabOf<"routine">; bot: Bot; sho
             <BotSwitch
               color={bot.color}
               checked={automation.enabled}
+              disabled={bot.hidden}
               aria-label={t("automations.toggle", { name: title })}
               onClick={() => actions.toggle(automation)}
               className="ms-2 @max-[420px]:order-3 @max-[420px]:ms-auto"

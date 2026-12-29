@@ -73,7 +73,7 @@ export function TriggerCard({ card, threadId }: { card: OptionCardData; threadId
       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 pl-[22px] text-small">
         <span className={cn("min-w-0 flex-1 basis-48 truncate", status.state === "needs-you" ? "text-warning" : "text-ink-secondary")} title={line}>{line}</span>
         <span className="flex shrink-0 items-center gap-0.5 text-ink-secondary">
-          {status.state !== "done" && <><TextButton size="small" disabled={Boolean(actions.busy)} onClick={() => void actions.toggle(automation)}>{automation.enabled ? t("automations.pause") : t("automations.resume")}</TextButton><span aria-hidden="true">·</span></>}
+          {status.state !== "done" && <><TextButton size="small" disabled={Boolean(actions.busy) || bot?.hidden} onClick={() => void actions.toggle(automation)}>{automation.enabled ? t("automations.pause") : t("automations.resume")}</TextButton><span aria-hidden="true">·</span></>}
           <TextButton size="small" onClick={open}>{t("automations.edit")}</TextButton>
           {automation.kind === "webhook" && <><span aria-hidden="true">·</span><TextButton size="small" disabled={Boolean(actions.busy)} onClick={() => void actions.copyAddress(automation.id)}>{actions.copied === automation.id ? t("automations.address.copied") : t("automations.address.copy")}</TextButton></>}
           {threadId && card.requestId && <><span aria-hidden="true">·</span><TextButton size="small" look="accent" onClick={undo} busy={undoing}>{t("automations.card.undo")}</TextButton></>}

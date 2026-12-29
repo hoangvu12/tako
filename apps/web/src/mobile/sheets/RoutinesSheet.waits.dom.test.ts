@@ -77,8 +77,11 @@ it("tells on the phone which of an archived bot's routines come back", async () 
   const row = (name: string) => [...document.querySelectorAll("li")].find((one) => one.textContent!.includes(name))!.textContent!;
   expect(row("Digest")).toContain("Resumes when unarchived");
   expect(row("Report")).toContain("Paused");
+  const switches = () => [...document.querySelectorAll<HTMLButtonElement>("[role=switch]")].map((one) => one.disabled);
+  expect(switches()).toEqual([true, true]);
   await act(async () => [...document.querySelectorAll("button")].find((one) => one.textContent!.includes("Digest"))!.click());
   expect(document.querySelector("[data-routine-page]")!.textContent).toContain("Resumes when unarchived");
+  expect(document.querySelector<HTMLButtonElement>("[data-routine-page] [role=switch]")!.disabled).toBe(true);
   expect([...document.querySelectorAll("button")].map((one) => one.textContent)).not.toContain("Run now");
 });
 

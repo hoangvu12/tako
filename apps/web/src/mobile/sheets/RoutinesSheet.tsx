@@ -96,7 +96,7 @@ export function RoutinesSheet({ sheet, open, onClose, onOpenChat }: SheetPagePro
                     {owner && <BotAvatar bot={owner} size={28} animated={false} label="" />}
                     <span className="min-w-0 flex-1"><span className={cn(rowTitleCls, "block truncate")}>{routine.name}</span><span className="block text-body text-ink-secondary">{upperFirst(plainWhen(routine.schedule))}</span><span className="block text-body text-ink-secondary">{routineNextLabel(routine, owner)}</span></span>
                   </Pressable>
-                  <div className="flex w-[68px] shrink-0 justify-center"><OffWhen off={owner?.deviceOffline}><Switch aria-label={t("mobile.routines.enable", { name: routine.name })} checked={routine.enabled} onCheckedChange={() => { if (!pending.current.has(routine.id)) { haptic("toggle"); void work(routine, "toggle"); } }} /></OffWhen></div>
+                  <div className="flex w-[68px] shrink-0 justify-center"><OffWhen off={owner?.deviceOffline}><Switch aria-label={t("mobile.routines.enable", { name: routine.name })} checked={routine.enabled} disabled={owner?.hidden} onCheckedChange={() => { if (!pending.current.has(routine.id)) { haptic("toggle"); void work(routine, "toggle"); } }} /></OffWhen></div>
                 </div>
               </SwipeRow>
               {whyNotSaved(routine.id)}

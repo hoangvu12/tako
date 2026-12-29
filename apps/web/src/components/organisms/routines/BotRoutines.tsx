@@ -153,6 +153,7 @@ function AutomationRow({ bot, automation, onOpen }: { bot: Bot; automation: Auto
           <BotSwitch
             color={bot.color}
             checked={automation.enabled}
+            disabled={bot.hidden}
             aria-label={t(automation.enabled ? "botPanel.routine.pause" : "botPanel.routine.resume", { name, schedule: lowerFirst(when) })}
             onClick={() => actions.toggle(automation)}
             className="relative z-[1]"

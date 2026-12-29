@@ -137,6 +137,25 @@ describe("a routine's tab", () => {
     expect([...document.querySelectorAll("[role=menuitem]")].map(said)).toEqual(["Duplicate", "Delete"]);
   });
 
+  it("offers nothing on an archived bot's routine that is refused until it is unarchived", async () => {
+    await open({ routines: [{ ...routine, enabled: false, nextRunAt: null }] });
+    const turnedOff = () => [document.querySelector<HTMLButtonElement>("[role=switch]")!, named("Get address")].map((one) => (one as HTMLButtonElement).disabled);
+    await click(document.querySelector<HTMLElement>("[data-routine-row=more]")!);
+    expect(turnedOff()).toEqual([false, false]);
+    await act(async () => update({ type: "botPatched", bot: { ...scout, hidden: true } }));
+    expect(turnedOff()).toEqual([true, true]);
+    await act(async () => update({ type: "botPatched", bot: { ...scout, hidden: false } }));
+    expect(turnedOff()).toEqual([false, false]);
+  });
+
+  it("gives an archived bot's finished one-time routine a new time without switching it on", async () => {
+    await open({ routines: [{ ...routine, enabled: false, nextRunAt: null, schedule: { type: "once", at: now + 3_600_000 } }] });
+    await act(async () => update({ type: "botPatched", bot: { ...scout, hidden: true } }));
+    await act(async () => update({ type: "routinePatched", routine: { ...routine, enabled: false, nextRunAt: null, updatedAt: 2, schedule: { type: "once", at: now - 60_000 } } }));
+    await pick("Runs", "Every day");
+    expect(writes.map(([ask, change]) => [ask, Object.keys(change as object)])).toEqual([["PATCH /api/routines/r1", ["schedule"]]]);
+  });
+
   it("goes back to the saved choice and says why when a change is refused", async () => {
     await open();
     answers["PATCH /api/routines/r1"] = refuse("That schedule isn't allowed");
