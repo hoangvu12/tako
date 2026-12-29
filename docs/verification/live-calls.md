@@ -10,7 +10,7 @@ no microphone and no signed-in engine.
 
 ```sh
 pnpm exec vp test run apps/server/voice/calls-through apps/server/voice/grok apps/server/voice/services.test.ts apps/server/voice/elevenlabs-agents.test.ts
-pnpm exec vp test run apps/server/voice/stays-in-step apps/server/voice/services.e2e.test.ts apps/server/voice/call.e2e.test.ts apps/server/voice/call-elsewhere.e2e.test.ts
+pnpm exec vp test run apps/server/voice/stays-in-step apps/server/voice/services.e2e.test.ts apps/server/voice/call.e2e.test.ts apps/server/voice/call-jobs.e2e.test.ts apps/server/voice/call-elsewhere.e2e.test.ts
 pnpm exec vp test run apps/server/voice/controller.test.ts apps/server/voice/opening.test.ts apps/server/live-call-record.test.ts
 ```
 
@@ -22,8 +22,8 @@ call on the real server. Each service runs them in a file of its own, such as
 so that they run beside each other. What only Grok does is in
 `apps/server/voice/grok-requests.test.ts` and `apps/server/voice/grok-results.test.ts`.
 
-`apps/server/voice/call.e2e.test.ts` starts the real server and a page's side of the sound socket that
-plays in real time. It holds calls that:
+`apps/server/voice/call.e2e.test.ts` and `apps/server/voice/call-jobs.e2e.test.ts` each start the real
+server and a page's side of the sound socket that plays in real time. They hold calls that:
 
 - hand over a job, go on talking and hear the result, also from a thread the bot
   worked on in the background;

@@ -28,6 +28,8 @@ const FRAME_MS = 20;
 const LOUD = new Uint8Array(Int16Array.from({ length: FRAME_MS * 16 }, (_, at) => Math.sin(at / 8) * 9_000).buffer), QUIET = new Uint8Array(FRAME_MS * 32);
 const NOISE_MS = 700, SENTENCE_MS = 600;
 const SAID_WITHIN_MS = 10_000;
+const SCENARIOS_AT_ONCE = 27;
+vi.setConfig({ maxConcurrency: SCENARIOS_AT_ONCE });
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const until = (isSo: () => boolean) => vi.waitFor(() => { if (!isSo()) throw new Error(`waited in vain for ${isSo}`); }, { timeout: 15_000, interval: 5 });
 
