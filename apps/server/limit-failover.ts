@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { SUBSCRIPTION_DRIVERS } from "../../packages/shared/ai-ranking.ts";
 import type { ModelSelection } from "../../packages/shared/wire.ts";
 import { writeFileAtomic } from "./atomic.ts";
-import type { InstanceConfig } from "./contracts.ts";
+import type { InstanceConfig, ModelCatalog } from "./contracts.ts";
 import { appLine, type AppLine } from "./host/app-line.ts";
 import { intlLocale } from "./language.ts";
 import { serverLine } from "./server-lines.ts";
@@ -40,6 +40,9 @@ export function resetClock(at: number, timeZone = hostTimeZone(), now = Date.now
     return new Date(at).toISOString().slice(11, 16) + " UTC";
   }
 }
+
+export const pickerName = (models: ModelCatalog | undefined, model: string): string =>
+  models?.options.find(({ id }) => id === model)?.label ?? model;
 
 export function failoverLine(from: string, to: string, resetsAt: number | undefined, language?: string): string {
   return resetsAt ? serverLine(language, "server.limitHold.carriedOn", { engine: from, backup: to, time: resetClock(resetsAt, undefined, undefined, language) })

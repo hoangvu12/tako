@@ -108,7 +108,10 @@ it("a model out of extra-usage credits moves its turns to the backup for a while
     await control("send", "--bot", bot.id, "--task", threadId, "--text", "Remind me to commit");
     expect((await control("wait", "--bot", bot.id, "--task", threadId, "--timeout", "30")).status).toBe("settled");
     expect(await answerIn(threadId)).toMatchObject({ text: "done from fake codex" });
-    expect(recoveryLines(await messagesOf(api, threadId)).at(-1), "the newest line names the AI that answers").toMatch(/^recovery: .*, Codex is answering\.$/);
+    expect(recoveryLines(await messagesOf(api, threadId)), "models by their names in the picker, the AI that answers last").toEqual([
+      expect.stringMatching(/^recovery: Claude Opus [\d.]+ hit its limit, Claude Sonnet [\d.]+ is answering\.$/),
+      expect.stringMatching(/^recovery: Claude Sonnet [\d.]+ hit its limit, Codex is answering\.$/),
+    ]);
     expect(claudePrompts(), "the refused Opus, then the refused Sonnet that stands in for it").toHaveLength(2);
     expect((await api("GET", "/api/limit-resets")).engines).not.toContainEqual(expect.objectContaining({ engine: "claude", blocked: true }));
 

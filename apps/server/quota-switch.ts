@@ -20,7 +20,7 @@ import type { BotRecord, Message, Store, TaskRecord } from "./store.ts";
 import type { TurnStops } from "./turn-outcome.ts";
 import { signedOutStop, type LimitTakeover, type TakeoverScope } from "./host/limit-takeover.ts";
 import { aiProductName } from "./limit-resets.ts";
-import { failoverLine } from "./limit-failover.ts";
+import { failoverLine, pickerName } from "./limit-failover.ts";
 import { appLine, type AppLine } from "./host/app-line.ts";
 import { resumeNote } from "./host/limit-hold.ts";
 import { toolReplayLine } from "./context-rebuild.ts";
@@ -206,8 +206,8 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
       return false;
     }
     deps.takeover?.moved(botId, threadId, before.modelSelection, checked.selection, resetsAt, scope);
-    const name = engine.instanceId === current.instanceId ? `${nameOf(engine)} ${checked.selection.model}` : nameOf(engine);
-    const limitedName = scope === "model" || scope === "credits" ? `${nameOf(current)} ${before.modelSelection.model}` : nameOf(current);
+    const name = engine.instanceId === current.instanceId ? pickerName(engine.models, checked.selection.model) : nameOf(engine);
+    const limitedName = scope === "model" || scope === "credits" ? pickerName(current.models, before.modelSelection.model) : nameOf(current);
     const why = scope === "signed-out" ? `while ${nameOf(current)} is signed out` : `because ${nameOf(current)} did not answer`;
     const switched = (text: string) => appLine({ kind: "ai", state: "switched", name }, text);
     const line = LIMITS.has(scope) ? failedOver(threadId, limitedName, name, resetsAt) : switched(`continuing on ${name} ${why}`);

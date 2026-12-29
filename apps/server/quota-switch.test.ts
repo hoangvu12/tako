@@ -344,13 +344,13 @@ describe("quota switch", () => {
     });
 
     it("for one model's own limit carries on with the same AI's other model", async () => {
-      engines[0] = engine("claude", "claudeAgent", "Claude", { models: { default: "claude-default", options: [{ id: "claude-default", label: "Default" }, { id: "claude-plan", label: "Plan" }] } });
+      engines[0] = engine("claude", "claudeAgent", "Claude", { models: { default: "claude-default", options: [{ id: "claude-default", label: "Claude Default" }, { id: "claude-plan", label: "Claude Plan" }] } });
       flags = { limit: "credits" };
       backups = [{ instanceId: "claude", model: "claude-plan" }];
       await limited({ messageId: said("hi") });
       expect(thread().modelSelection).toEqual({ instanceId: "claude", model: "claude-plan" });
       expect(resend).toHaveBeenCalledTimes(1);
-      expect(notices()).toContainEqual({ name: expect.stringMatching(/^recovery: Claude \S+ hit its limit(?: until [^,]+)?, Claude claude-plan is answering\.$/), ok: true });
+      expect(notices()).toContainEqual({ name: expect.stringMatching(/^recovery: Claude Default hit its limit(?: until [^,]+)?, Claude Plan is answering\.$/), ok: true });
       expect(told[0]!.facts).toEqual({ scope: "credits", backup: { instanceId: "claude", model: "claude-plan" } });
     });
 

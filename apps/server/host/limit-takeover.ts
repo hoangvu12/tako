@@ -13,7 +13,7 @@ import { standInForLimited } from "../drivers/claude-model-discovery.ts";
 import { engineFailureKind } from "../drivers/engine-errors.ts";
 import { PROVIDER_FAILURE_HOLD_MS } from "../drivers/provider-failover.ts";
 import { classifyError } from "../drivers/retry.ts";
-import { failoverLine, limitBackupAllowed, signedOutLine, type LimitFailover } from "../limit-failover.ts";
+import { failoverLine, limitBackupAllowed, pickerName, signedOutLine, type LimitFailover } from "../limit-failover.ts";
 import { LimitNotices, limitNoticeText, signedOutNoticeText } from "../limit-notices.ts";
 import { UNNAMED_LIMIT_MS } from "../limit-resets.ts";
 import { withOfferedLevel } from "../own-models.ts";
@@ -212,11 +212,12 @@ export function createLimitTakeover(deps: LimitTakeoverDeps) {
     return free ? { instanceId: free.instanceId, model: free.models.default } : null;
   }
 
+  const modelName = ({ instanceId, model }: ModelSelection) => pickerName(deps.engines().find((engine) => engine.instanceId === instanceId)?.models, model);
   const label = (selection: ModelSelection, from: ModelSelection) => (selection.instanceId === from.instanceId
-    ? `${deps.engineName(selection.instanceId)} ${selection.model}` : deps.engineName(selection.instanceId));
+    ? modelName(selection) : deps.engineName(selection.instanceId));
   /** What refused, as the person knows it: the AI, or for one model's own limit that AI's model. */
   const refusedName = (from: ModelSelection, scope: TakeoverScope) => (scope === "model" || scope === "credits" || scope === "provider"
-    ? `${deps.engineName(from.instanceId)} ${from.model}` : deps.engineName(from.instanceId));
+    ? modelName(from) : deps.engineName(from.instanceId));
 
   const rateStretchEnd = (from: ModelSelection, scope: TakeoverScope): number | null => scope === "engine" ? deps.rateStretchEnd?.(from.instanceId) ?? null : null;
 

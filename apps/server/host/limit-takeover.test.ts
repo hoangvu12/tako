@@ -224,12 +224,13 @@ describe("what the person hears", () => {
   });
 
   it("names the model for a model's own limit, and the same AI's other model when that carries on", () => {
-    const { instance, told } = takeover();
+    const options = [{ id: "claude-opus-5-5", label: "Claude Opus 5.5" }, { id: "claude-sonnet-5", label: "Claude Sonnet 5" }];
+    const { instance, told } = takeover({ engines: () => [{ ...CLAUDE, models: { default: "claude-opus-5-5", options } }, CODEX] });
     instance.tell(KAI, on("claude", "claude-sonnet-5"), { scope: "credits", backup: on("claude", "claude-opus-5-5") });
     instance.tell(KAI, on("claude", "claude-opus-5-5"), { scope: "model", backup: on("codex", "gpt-6") });
     expect(told.map((entry) => entry.text)).toEqual([
-      "Claude claude-sonnet-5's extra usage credits are used up, so Kai is using Claude claude-opus-5-5 meanwhile.",
-      "Claude claude-opus-5-5 reached its limit, so Kai is using Codex meanwhile.",
+      "Claude Sonnet 5's extra usage credits are used up, so Kai is using Claude Opus 5.5 meanwhile.",
+      "Claude Opus 5.5 reached its limit, so Kai is using Codex meanwhile.",
     ]);
   });
 
