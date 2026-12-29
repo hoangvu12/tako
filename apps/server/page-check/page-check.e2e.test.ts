@@ -68,6 +68,12 @@ describe.skipIf(!enabled)("a look at a page in the hidden browser", () => {
     expect(colorAt((await lookAt("<div style=\"height:200px\"><div style=\"width:60px;height:60px;background:#0a7a3c\"></div>text</div>")).picture, 17, 17)).toBe("#0a7a3c");
   }, 60_000);
 
+  it("ends where the page's content ends, also with a style before it and a script after it", async () => {
+    const { seen } = await lookAt("<style>div{height:100px}</style><h1 style=\"height:50px\">Prices</h1><div></div><p style=\"height:20px\">Net</p><script>1</script>");
+    expect(seen.map(({ height }) => height)).toEqual(seen.map(() => seen[0]!.height));
+    expect(colorAt((await lookAt("<style>h1{height:50px;background:#0a7a3c}</style><h1>.</h1><script>1</script>")).picture, 300, 17)).toBe("#0a7a3c");
+  }, 60_000);
+
   it("says when a page's height follows the window's", async () => {
     expect((await lookAt("<div style=\"min-height:100vh\">Tall</div>")).seen.map(({ followsWindow }) => followsWindow)).toEqual([true, true]);
     expect((await lookAt("<div style=\"height:900px\">Long</div>")).seen.map(({ followsWindow }) => followsWindow)).toEqual([false, false]);

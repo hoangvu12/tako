@@ -183,6 +183,32 @@ describe("a bot's page in the chat", () => {
     expect(inlineFrame()).toBeTruthy();
   });
 
+  it("stops pointing in the page it leaves when another version opens", async () => {
+    await show(row(payload()));
+    await show(row(payload({ doc: "d1", rev: 1, history: ["d0"] })));
+    await click("Full screen", card());
+    const heard: unknown[] = [];
+    wideFrame().contentWindow!.addEventListener("message", ({ data }) => { if (data?.method === "tako/point") heard.push(data.params.on); });
+    await click("Point", overlay()!);
+    await pick("Version 1");
+    expect(heard).toEqual([true, false]);
+  });
+
+  it("keeps the drawn page in full screen until its change is drawn too, and closes when the change can't be kept", async () => {
+    await show(row(payload()));
+    const before = inlineFrame();
+    newestRev = 1;
+    await render(row(payload({ doc: "d1", rev: 1, history: ["d0"] })));
+    await click("Full screen", card());
+    expect(wideFrame()).toBe(before);
+    await draw(inlineFrame());
+    expect(overlay()!.querySelectorAll("iframe")).toHaveLength(1);
+    expect(wideFrame()).not.toBe(before);
+    await render(row(payload({ doc: "", rev: 2, history: ["d0", "d1"], blocked: "too-large" })));
+    expect(overlay()).toBeNull();
+    expect(card().textContent).toContain("can't be shown");
+  });
+
   it("gives an MCP app none of a page's tools", async () => {
     await render(row(payload({ source: "mcp", mcp: { server: "excalidraw", tool: "create_view", resourceUri: "ui://excalidraw/app.html" } })));
     expect(card().querySelector("[data-page-tools]")).toBeNull();

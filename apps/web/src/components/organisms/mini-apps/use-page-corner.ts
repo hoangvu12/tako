@@ -3,14 +3,14 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 const UPDATED_MS = 2_500;
 const TAB_ENTRY_MS = 1_000;
 
-export function useUpdatedOnScreen(rev: number | undefined, row: RefObject<HTMLElement | null>): boolean {
+export function useUpdatedOnScreen(rev: number | undefined, corner: RefObject<HTMLElement | null>): boolean {
   const [isUpdated, setUpdated] = useState(false);
   const seen = useRef(rev);
   useEffect(() => {
     if (rev === undefined) return;
     const isNew = seen.current !== undefined && rev > seen.current;
     seen.current = rev;
-    if (!isNew || !row.current) return;
+    if (!isNew || !corner.current) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const observer = new IntersectionObserver((entries) => {
       if (!entries.some((entry) => entry.isIntersecting)) return;
@@ -18,9 +18,9 @@ export function useUpdatedOnScreen(rev: number | undefined, row: RefObject<HTMLE
       setUpdated(true);
       timer = setTimeout(() => setUpdated(false), UPDATED_MS);
     });
-    observer.observe(row.current);
+    observer.observe(corner.current);
     return () => { observer.disconnect(); clearTimeout(timer); setUpdated(false); };
-  }, [rev, row]);
+  }, [rev, corner]);
   return isUpdated;
 }
 

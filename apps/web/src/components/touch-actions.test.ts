@@ -61,7 +61,7 @@ function missingTouchCounterparts(literal: Literal): string[] {
 }
 
 function revealsOnFocus(text: string): boolean {
-  return /(^|\s)(focus-visible|focus-within|group-focus-(?:visible|within)(?:\/[\w-]+)?):opacity-100(\s|$)/.test(text);
+  return /(^|\s)(focus-visible|focus-within|has-focus-visible|group-focus-(?:visible|within)(?:\/[\w-]+)?):opacity-100(\s|$)/.test(text);
 }
 
 function isNotAction(literal: Literal): boolean {

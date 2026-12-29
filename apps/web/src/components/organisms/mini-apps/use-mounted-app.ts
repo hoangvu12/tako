@@ -81,7 +81,7 @@ export function useMountedApp<Start extends number | undefined>({ botId, threadI
     });
   }, [evict, close]);
 
-  const current = live ? mounted : null;
+  const current = live && payload.doc ? mounted : null;
   const serverName = payload.mcp?.serverTitle || payload.mcp?.server;
   const signIn = { label: t("app.strip.signInAction"), onClick: () => dispatch({ type: "togglePlugins", open: true, surface: "mcp" }) };
   const offline = { text: t("app.strip.offline"), action: { label: t("app.strip.retry"), onClick: reload } };

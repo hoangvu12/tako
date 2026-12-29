@@ -201,6 +201,8 @@ function replacePage(
     doc: page.doc,
     rev: existing.app.rev + 1,
     bytes: page.bytes,
+    ...(page.height !== undefined ? { height: page.height } : {}),
+    ...(page.phoneHeight !== undefined ? { phoneHeight: page.phoneHeight } : {}),
     ...(history.length ? { history } : {}),
     ...(page.format ? { format: page.format } : {}),
     ...(page.doc ? {} : { blocked: "too-large" as const }),

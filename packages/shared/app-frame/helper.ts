@@ -21,6 +21,8 @@ import { pageVariables, skinTokens } from "./theme.ts";
 const LIGHT = pageVariables((token) => skinTokens("grok")[token]), DARK = pageVariables((token) => skinTokens("grok-dark")[token]);
 const CONTROLS = "button,select,textarea,input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=image])";
 
+const SHOWN = "of :not(script,style,link,template)", FIRST = `:nth-child(1 ${SHOWN})`, LAST = `:nth-last-child(1 ${SHOWN})`;
+
 export const APP_THEME_STYLE = [
   pageTheme.fontFaces,
   ":root{color-scheme:light dark;",
@@ -30,7 +32,7 @@ export const APP_THEME_STYLE = [
   ...VEGA_CATEGORY_RANGE.slice(0, 6).map((color, index) => `--color-chart-${index + 1}:${color};`),
   "}@layer tako{",
   "body{margin:0;color:var(--color-text-primary);font:14px/1.5 var(--font-sans);accent-color:var(--color-text-info)}",
-  "body>:first-child,body>:first-child>:first-child{margin-top:0}body>:last-child,body>:last-child>:last-child{margin-bottom:0}",
+  `body>${FIRST},body>${FIRST}>${FIRST}{margin-top:0}body>${LAST},body>${LAST}>${LAST}{margin-bottom:0}`,
   ":focus-visible{outline-offset:-2px}",
   "::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{border:3px solid transparent;border-radius:9999px;background-clip:padding-box;background-color:var(--color-border-primary)}::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}",
   "code,kbd,pre,samp{font-family:var(--font-mono)}",
@@ -136,15 +138,16 @@ export const APP_HELPER_SOURCE = `(function () {
     if (own !== saidOwn) { saidOwn = own; notify("${LOOK_METHOD}", { hasOwnBackground: own }); }
   };
   window.addEventListener("keydown", function (event) {
-    if (event.key === "Escape" && !event.defaultPrevented && !event.isComposing) notify("${ESCAPE_METHOD}", {});
+    if (event.key === "Escape" && !event.isComposing) setTimeout(function () { if (!event.defaultPrevented) notify("${ESCAPE_METHOD}", {}); }, 0);
   });
   var watchSize = function () {
     var said = -1, measured = -1, frameWidth = window.innerWidth, frameHeight = window.innerHeight;
-    var chases = 0, turns = 0, pause = 0, isProbing = false, isAtRest = false, isQueued = false;
+    var chases = 0, turns = 0, pause = 0, isProbing = false, isAtRest = false, isQueued = false, isFollowingAt = {};
     var later = typeof requestAnimationFrame === "function" ? requestAnimationFrame : function (fn) { return setTimeout(fn, 16); };
     var say = function (height) {
       if (height !== said) { said = height; notify("ui/notifications/size-changed", { height: height }); }
     };
+    var sayFollowing = function () { notify("ui/notifications/size-changed", { height: ${PAGE_HEIGHT.followingWindow}, followsWindow: true }); };
     var endPause = function (from) {
       pause = 0;
       chases = 0;
@@ -153,20 +156,24 @@ export const APP_HELPER_SOURCE = `(function () {
     };
     var look = function () {
       isQueued = false;
-      if (isAtRest) return;
       sayLook();
+      if (isAtRest && window.innerWidth === frameWidth) return;
       var height = measure(), before = measured, frameGrew = window.innerHeight - frameHeight, isResized = window.innerWidth !== frameWidth;
       var grew = height - before;
       measured = height;
       frameWidth = window.innerWidth;
       frameHeight = window.innerHeight;
       if (before < 0) return say(height);
-      if (isResized) { said = -1; chases = 0; turns = 0; isProbing = false; }
+      if (isResized) {
+        said = -1; chases = 0; turns = 0; isProbing = false;
+        isAtRest = Boolean(isFollowingAt[frameWidth]);
+        if (isAtRest) return sayFollowing();
+      }
       else if (frameGrew) {
         var isChasing = frameGrew > 0 && grew >= frameGrew * 0.98;
         if (isChasing && isProbing) {
-          isAtRest = true;
-          return notify("ui/notifications/size-changed", { height: ${PAGE_HEIGHT.followingWindow}, followsWindow: true });
+          isAtRest = isFollowingAt[frameWidth] = true;
+          return sayFollowing();
         }
         chases = isChasing ? chases + 1 : 0;
         isProbing = false;

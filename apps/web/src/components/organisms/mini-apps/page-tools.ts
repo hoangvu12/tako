@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { addPointedChip } from "@/lib/pointed-chips";
 import type { AppPayload } from "../../../../../../packages/shared/app";
 import { pointMessage, readPointEvent } from "../../../../../../packages/shared/app-frame/point";
@@ -24,12 +24,14 @@ export function usePagePoint(args: { frame(): HTMLIFrameElement | null | undefin
   on.current = pointing;
   const latest = useRef(args);
   latest.current = args;
-  const say = useCallback((next: boolean) => latest.current.frame()?.contentWindow?.postMessage(pointMessage(next), "*"), []);
+  const armed = useRef<Window | null>(null);
   const set = useCallback((next: boolean) => {
     on.current = next;
     setPointing(next);
-    say(next);
-  }, [say]);
+    if (next) armed.current = latest.current.frame()?.contentWindow ?? null;
+    armed.current?.postMessage(pointMessage(next), "*");
+  }, []);
+  useLayoutEffect(() => () => { if (on.current) set(false); }, [args.rev, set]);
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       const heard = readPointEvent({ source: event.source, data: event.data }, latest.current.frame()?.contentWindow ?? null);

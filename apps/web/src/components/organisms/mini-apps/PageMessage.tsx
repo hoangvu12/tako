@@ -10,7 +10,7 @@ import type { Message } from "@/state/store";
 import type { AppPayload } from "../../../../../../packages/shared/app";
 import { PAGE_HEIGHT } from "../../../../../../packages/shared/app-frame/page-height";
 import type { AppPool } from "./app-pool";
-import { AppFrame } from "./AppFrame";
+import { AppFrame, type AppFrameHandle } from "./AppFrame";
 import { PageFullScreen, type PageMaker } from "./PageFullScreen";
 import { PageLine } from "./PageLine";
 import { offerPageReload } from "./page-reloads";
@@ -36,16 +36,20 @@ export function PageMessage({ botId, maker, threadId, message, payload, pool, on
   const { title } = payload;
   const page = useMountedApp({ botId, threadId, messageId: id, payload, start: undefined, keepsOldUntilDrawn: true, pool });
   const { row, current, state, height, reload } = page;
-  const [lastDrawn, setDrawn] = useState<typeof current>(null);
+  const [lastDrawn, setDrawn] = useState<(NonNullable<typeof current> & { frame: AppFrameHandle }) | null>(null);
   const drawn = current && lastDrawn;
   const [backgrounds, setBackgrounds] = useState<Readonly<Record<number, boolean>>>({});
   const hasOwnBackground = Boolean(drawn && backgrounds[drawn.key]);
   const [isFullScreen, setFullScreen] = useState(false);
-  const isUpdated = useUpdatedOnScreen(drawn?.doc.rev, row);
+  const corner = useRef<HTMLDivElement>(null);
+  const isUpdated = useUpdatedOnScreen(drawn?.doc.rev, corner);
   const isKeyboardInside = useKeyboardInside(row);
-  const fullScreenButton = useRef<HTMLButtonElement>(null);
   useEffect(() => offerPageReload(id, reload), [id, reload]);
-  useEffect(() => { if (!current) setDrawn(null); }, [current]);
+  useEffect(() => {
+    if (current) return;
+    setDrawn(null);
+    setFullScreen(false);
+  }, [current]);
 
   const words = wordsWithoutTitle(message.text ?? "");
   const frames = [...(drawn && drawn.key !== current?.key ? [drawn] : []), ...(current ? [current] : [])];
@@ -63,7 +67,7 @@ export function PageMessage({ botId, maker, threadId, message, payload, pool, on
       {state === "unavailable" ? (
         <>
           <PageLine title={title} state="unavailable" />
-          {words && <div dir="auto" data-chat-bubble="simple" className={cn(plainBotBubble(), "mt-1")}>{words}</div>}
+          {words && <div dir="auto" data-chat-bubble="simple" className={cn(plainBotBubble(), "mt-1 max-w-full")}>{words}</div>}
         </>
       ) : (
         <div data-app-box className={cn("group/page relative w-full", (!drawn || hasOwnBackground) && "overflow-hidden", hasOwnBackground && "rounded-card")} style={{ height }}>
@@ -73,16 +77,19 @@ export function PageMessage({ botId, maker, threadId, message, payload, pool, on
               <AnimatePresence>
                 {isUpdated && <motion.span key="updated" {...FADE} role="status" data-page-updated className="flex rounded-square bg-composer"><Badge tone="accent">{t("chat.preview.updated")}</Badge></motion.span>}
               </AnimatePresence>
-              <IconButton ref={fullScreenButton} look="floating" size="row" label={t("chat.preview.fullScreen")} onClick={() => setFullScreen(true)}
-                className={cn("transition-opacity duration-base group-hover/page:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100", isUpdated || isKeyboardInside ? "opacity-100" : "opacity-0")}>
-                <Maximize2 size={14} />
-              </IconButton>
+              <div ref={corner} className={cn("transition-opacity duration-base group-hover/page:opacity-100 has-focus-visible:opacity-100 touch:opacity-100", isUpdated || isKeyboardInside ? "opacity-100" : "opacity-0")}>
+                <IconButton look="floating" size="row" label={t("chat.preview.fullScreen")} onClick={() => setFullScreen(true)}><Maximize2 size={14} /></IconButton>
+              </div>
             </div>
           )}
           {frames.map(({ key, doc }) => (
             <div key={key} aria-hidden={key !== drawn?.key || undefined} className={key === drawn?.key ? "w-full" : "pointer-events-none absolute inset-x-0 top-0 opacity-0"}>
               <AppFrame doc={doc} botId={botId} threadId={threadId} title={title} height={height ?? PAGE_HEIGHT.start} maxHeight={PAGE_HEIGHT.most} handle={page.frame}
-                onHeight={(next) => { page.onHeight(next); if (key === current?.key) setDrawn(current); }}
+                onHeight={(next) => {
+                  page.onHeight(next);
+                  const frame = page.frame.current;
+                  if (frame && current && key === current.key) setDrawn((last) => last?.key === key ? last : { ...current, frame });
+                }}
                 onBackground={(isOwn) => setBackgrounds((known) => ({ ...known, [key]: isOwn }))}
                 onProblem={page.onProblem} onTeardownRequested={page.onTeardownRequested} />
             </div>
@@ -90,7 +97,7 @@ export function PageMessage({ botId, maker, threadId, message, payload, pool, on
         </div>
       )}
       {isFullScreen && drawn && (
-        <PageFullScreen payload={payload} messageId={id} maker={maker} botId={botId} threadId={threadId} newest={page.frame} newestKey={drawn.key} newestHasBackground={hasOwnBackground}
+        <PageFullScreen payload={payload} messageId={id} maker={maker} botId={botId} threadId={threadId} newest={drawn.frame} newestKey={drawn.key} newestHasBackground={hasOwnBackground}
           onForward={onForward} onReload={reload} onClose={() => setFullScreen(false)} />
       )}
     </div>

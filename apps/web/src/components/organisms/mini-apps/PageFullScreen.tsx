@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Crosshair, Forward, Info, MoreHorizontal, RotateCw, X } from "@/icons";
 import { Button } from "@/components/atoms/Button";
 import { IconButton } from "@/components/atoms/IconButton";
@@ -30,12 +30,11 @@ function FromBot({ maker }: { maker: PageMaker }) {
   return <span className="min-w-0 truncate">{before}{bot ? <BotName bot={bot} /> : maker.name}{after}</span>;
 }
 
-function NewestPage({ frame, isHidden }: { frame: RefObject<AppFrameHandle | null>; isHidden: boolean }) {
+function NewestPage({ frame, isHidden }: { frame: AppFrameHandle; isHidden: boolean }) {
   const stage = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    const held = frame.current;
-    held?.moveTo(stage.current);
-    return () => held?.moveTo(null);
+    frame.moveTo(stage.current);
+    return () => frame.moveTo(null);
   }, [frame]);
   return <div ref={stage} className={cn("h-full w-full", isHidden && "hidden")} />;
 }
@@ -46,7 +45,7 @@ export function PageFullScreen({ payload, messageId, maker, botId, threadId, new
   maker: PageMaker;
   botId: string;
   threadId: string;
-  newest: RefObject<AppFrameHandle | null>;
+  newest: AppFrameHandle;
   newestKey: number;
   newestHasBackground: boolean;
   onForward?: () => void;
@@ -62,14 +61,14 @@ export function PageFullScreen({ payload, messageId, maker, botId, threadId, new
   const [earlier, setEarlier] = useState<{ doc: AppDocument; hasOwnBackground: boolean } | null>(null);
   useEffect(() => setEarlier(asked.page && { doc: asked.page, hasOwnBackground: false }), [asked.page]);
   const earlierFrame = useRef<AppFrameHandle | null>(null);
-  const frame = () => (version.latest ? newest : earlierFrame).current?.iframe;
+  const frame = () => (version.latest ? newest : earlierFrame.current)?.iframe;
   const point = usePagePoint({ frame, threadId, appId: messageId, rev: version.rev, title, picked: onClose });
 
   const leave = useRef(onClose);
   leave.current = () => { if (point.pointing) point.stop(); else onClose(); };
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
-      if ([newest, earlierFrame].some(({ current }) => readPageSignal(event, current?.iframe?.contentWindow)?.kind === "escape")) leave.current();
+      if ([newest, earlierFrame.current].some((one) => readPageSignal(event, one?.iframe?.contentWindow)?.kind === "escape")) leave.current();
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
@@ -81,7 +80,7 @@ export function PageFullScreen({ payload, messageId, maker, botId, threadId, new
     .map((rev) => ({ value: String(rev), label: versionWords(rev), ...(rev === version.last ? { note: t("chat.preview.newest") } : {}) }));
   const rows: MenuRow[] = [
     ...(isPhone ? [{ key: "point", icon: <Crosshair size={16} />, label: t("chat.preview.pointPart"), onSelect: point.toggle }] : []),
-    ...(onForward ? [{ key: "forward", icon: <Forward size={16} className="rtl:-scale-x-100" />, label: t("chat.forward"), onSelect: onForward }] : []),
+    ...(onForward && version.latest ? [{ key: "forward", icon: <Forward size={16} className="rtl:-scale-x-100" />, label: t("chat.forward"), onSelect: onForward }] : []),
     { key: "reload", icon: <RotateCw size={16} />, label: t("html.reload"), onSelect: () => { version.show(null); onReload(); } },
     { key: "about", icon: <Info size={16} />, label: t("chat.preview.about"), startsGroup: true, onSelect: () => setAboutOpen(true) },
   ];
@@ -106,9 +105,9 @@ export function PageFullScreen({ payload, messageId, maker, botId, threadId, new
           <IconButton look="floating" size="card" onClick={onClose} data-autofocus="" label={t("chat.preview.exitFullScreen")}><X size={16} /></IconButton>
         </div>
       </div>
-      <div className={cn("min-h-0 flex-1 pt-2", isPhone ? !hasOwnBackground && "px-4" : "px-6 pb-6")}>
+      <div className={cn("min-h-0 flex-1", isPhone ? !hasOwnBackground && "px-4 pt-2" : "px-6 pb-6 pt-2")}>
         <div className={cn("relative mx-auto h-full w-full min-[1400px]:max-w-[1120px]", hasOwnBackground && !isPhone && "overflow-hidden rounded-card")}>
-          {!version.latest && !earlier && <PageLine title={title} state={asked.failure ? "offline" : "loading"} onOpen={() => void asked.askAgain()} />}
+          {!version.latest && !earlier && <PageLine title={title} state={asked.failure ? asked.failure.offline ? "offline" : "unavailable" : "loading"} onOpen={() => void asked.askAgain()} />}
           <NewestPage key={newestKey} frame={newest} isHidden={!version.latest} />
           {!version.latest && earlier && (
             <AppFrame key={earlier.doc.rev} fill doc={earlier.doc} botId={botId} threadId={threadId} title={title} height={600} handle={earlierFrame}
