@@ -145,7 +145,7 @@ jobs:
           TAKO_VITEST_E2E: all
           TAKO_VITEST_WORKERS: "4"
         run: |
-          vp test run --last-failed --reporter=default
+          node scripts/testing/repeat-red.mjs
           echo "### SHAKY: what was red in this part is green the second time" >> "$GITHUB_STEP_SUMMARY"
       - if: ${{ !cancelled() }}
         working-directory: src

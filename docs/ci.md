@@ -142,8 +142,10 @@ forever: fix the test, or renew the entry with new evidence and new dates.
 New entries get 14 days.
 
 A red test that is not listed keeps its job red. The job runs what was red once
-more (`vp test run --last-failed`) and says SHAKY in its summary when that is
-green: a sign to look for the cause, never a pass. Once a day the `shaky`
+more (`scripts/testing/repeat-red.mjs`) and says SHAKY in its summary when that is
+green: a sign to look for the cause, never a pass. A file with a `beforeAll` is
+repeated whole, because its tests may build on each other; of any other file only
+the red tests are. Once a day the `shaky`
 workflow runs every listed test 20 times on main without retries and writes
 how often each was red.
 
