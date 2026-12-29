@@ -48,7 +48,11 @@ class ScriptedLine implements CallLine {
     this.answered.push([id, text]);
     if (then === "stay-silent") this.silent.push(id);
   }
-  say(update: SayUpdate) { this.said.push(update); }
+  asksAtOnce = true;
+  say(update: SayUpdate) {
+    this.said.push(update);
+    if (this.asksAtOnce) update.whenAsked?.();
+  }
   typedInChat({ text }: TypedInChat) { this.typedIn.push(text); }
   readonly keepsTo: unknown[] = [];
   keepTo(wishes: unknown) { this.keepsTo.push(wishes); }
@@ -100,6 +104,7 @@ function setup(overrides: Partial<CallDeps> = {}, kind: Partial<KeyedCallService
     speakable: (text) => text.split(/(?<=[.!?])\s+/).filter(Boolean),
     gist: async (_bot, answer) => `In short: ${answer.split(". ")[0]}.`,
     writeTask: async () => null, ownWorkMeant: () => false,
+    otherBots: () => [], stopBot: async () => false,
     callEnded,
     words: { put: (_call, turn) => { kept.push({ who: turn.who, text: turn.text, ...(turn.notHeard ? { notHeard: true } : {}) }); } },
     recordCall,
@@ -1824,6 +1829,79 @@ describe("the bot's questions", () => {
     expect(t.respond).not.toHaveBeenCalled();
   });
 
+  const yesAgain = async (t: Awaited<ReturnType<typeof afterOtherTalk>>, jobId: string) => {
+    t.line().tell({ type: "person-started" });
+    t.hear("yes");
+    t.speak(`on-it-${jobId}`, "I'm on it.", 0.5);
+    await t.ask(jobId, "yes");
+    await vi.advanceTimersByTimeAsync(CONSENT_SETTLE_MS + 1);
+  };
+
+  it("repeats the permission question that a second yes interrupted, and grants nothing before it was heard", async () => {
+    const t = await afterOtherTalk("It is sunny. Do you want the forecast for tomorrow?", "yes");
+    await yesAgain(t, "j2");
+    await yesAgain(t, "j3");
+    expect(t.respond).not.toHaveBeenCalled();
+    expect(t.said("approval")).toHaveLength(4);
+    expect(t.line().said.filter(({ kind, isStillOpen }) => kind === "approval" && isStillOpen?.())).toEqual([t.line().said[0], t.line().said.at(-1)]);
+    t.speak("v2", "May I delete the build folder?", 1);
+    await vi.advanceTimersByTimeAsync(5_000);
+    await yesAgain(t, "j4");
+    expect(t.respond.mock.calls).toEqual([[expect.objectContaining({ behavior: "allow" })]]);
+  });
+
+  it("grants nothing on a yes between the text of the repeated question and its sound", async () => {
+    const t = await afterOtherTalk("It is sunny. Do you want the forecast for tomorrow?", "yes");
+    t.line().tell({ type: "voice-words", turnId: "v2", text: "May I delete the build folder?", final: false });
+    await yesAgain(t, "j2");
+    expect(t.respond).not.toHaveBeenCalled();
+  });
+
+  it("grants nothing on a yes after the voice said something else while the repeated question still waits for a pause", async () => {
+    const t = await asked(approval());
+    t.line().asksAtOnce = false;
+    t.hear("how is the weather");
+    t.speak("v1", "It is sunny. Do you want the forecast for tomorrow?", 1);
+    await vi.advanceTimersByTimeAsync(5_000);
+    await yesAgain(t, "j1");
+    await vi.advanceTimersByTimeAsync(2_000);
+    await yesAgain(t, "j2");
+    expect(t.respond).not.toHaveBeenCalled();
+  });
+
+  const afterTalkOverTheQuestion = async (words: string, reply = "It is sunny. Do you want the weather for tomorrow?") => {
+    const t = await asked(approval());
+    t.speak("v1", "May I delete the build folder? Yes or no?", 3);
+    await vi.advanceTimersByTimeAsync(500);
+    t.line().tell({ type: "person-started" });
+    t.hear(words);
+    t.speak("v2", reply, 1);
+    await vi.advanceTimersByTimeAsync(5_000);
+    t.line().tell({ type: "person-started" });
+    t.hear("yes");
+    return t;
+  };
+
+  it.each(["how is the weather", "the weather", "what is in the build folder"])("asks for the permission again when a yes follows talk over the question that the voice answered: %s", async (words) => {
+    const t = await afterTalkOverTheQuestion(words);
+    await t.ask("j1", "yes");
+    expect(t.respond).not.toHaveBeenCalled();
+    expect(t.said("approval")).toHaveLength(2);
+  });
+
+  it("grants nothing on a yes to what the voice offered after talk over the question, when it is not handed over", async () => {
+    const t = await afterTalkOverTheQuestion("how is the weather");
+    t.speak("v3", "Tomorrow it rains.", 1);
+    await vi.advanceTimersByTimeAsync(CONSENT_SETTLE_MS * 3);
+    expect(t.respond).not.toHaveBeenCalled();
+  });
+
+  it("takes a yes at once when only the voice's own question was heard back before it", async () => {
+    const t = await afterTalkOverTheQuestion("may I delete a build folder yes or", "So, yes or no?");
+    await t.ask("j1", "yes");
+    expect(t.respond.mock.calls).toEqual([[expect.objectContaining({ behavior: "allow" })]]);
+  });
+
   it("passes on a stop for another bot said before the voice asks for the permission again", async () => {
     const t = await afterOtherTalk("It is sunny. Do you want the forecast for tomorrow?", "yes");
     t.hear("stop Rigel");
@@ -1975,6 +2053,54 @@ describe("the bot's questions", () => {
     await t.ask("j2", "Look up the weather.");
     expect(t.respond).not.toHaveBeenCalled();
     expect(t.sent().at(-1)).toBe("Look up the weather.");
+  });
+
+  const withJuniper = async (card: object, stopBot: CallDeps["stopBot"], others = [{ id: "bot2", name: "Juniper", chatsAtWork: ["t2"] }]) => {
+    const t = await asked({ ...question, card: { ...question.card, ...card } }, { otherBots: () => others, stopBot });
+    await t.setActivity("waiting");
+    return t;
+  };
+
+  it.each([["stop, Juniper", undefined], ["juniper please stop", "Stop Juniper."], ["can you stop them", "Stop Juniper"]])("stops the other bot on \"%s\" said to a question, and still takes the answer that follows", async (words, request) => {
+    const stopBot = vi.fn<CallDeps["stopBot"]>(async () => true);
+    const t = await withJuniper({}, stopBot);
+    t.hear(words);
+    await t.ask("j1", request);
+    expect(stopBot.mock.calls).toEqual([[owner, { id: "bot2", name: "Juniper", chatsAtWork: ["t2"] }]]);
+    expect([t.respond.mock.calls, t.sent()]).toEqual([[], []]);
+    t.hear("savings");
+    await t.ask("j2", "Savings");
+    expect(t.respond.mock.calls).toEqual([[expect.objectContaining({ requestId: "r7", behavior: "answer", message: "Savings" })]]);
+  });
+
+  it("hands the bot a stop for another one that could not be stopped, and leaves the question open", async () => {
+    const t = await withJuniper({}, async () => false);
+    t.hear("stop, Juniper");
+    await t.ask("j1", "Stop Juniper.");
+    expect(t.respond).not.toHaveBeenCalled();
+    expect(t.sent()).toEqual(["Stop Juniper."]);
+  });
+
+  it("stops only the bot the voice understood, and none on a guess when two at work share the name", async () => {
+    const stopBot = vi.fn<CallDeps["stopBot"]>(async () => true);
+    const bot = (id: string, name: string, chatsAtWork = [id]) => ({ id, name, chatsAtWork });
+    const t = await withJuniper({}, stopBot, [bot("b2", "Juniper"), bot("b3", "Rowan"), bot("b4", "Wren"), bot("b5", "Wren"), bot("b6", "Rowan", [])]);
+    t.hear("stop Juniper");
+    await t.ask("j1", "Stop Rowan.");
+    t.hear("stop Wren");
+    await t.ask("j2", "Stop Wren.");
+    expect(stopBot.mock.calls.map(([, { id }]) => id)).toEqual(["b3"]);
+    expect(t.sent()).toEqual(["Stop Wren."]);
+    expect(t.respond).not.toHaveBeenCalled();
+  });
+
+  it.each([["Which bot should I stop?", ["Juniper", "Rowan"], "stop Juniper"], ["What is next?", [], "ask Juniper to stop the sync and take over"]])("takes what was said for the answer to \"%s\"", async (subtitle, options, words) => {
+    const stopBot = vi.fn<CallDeps["stopBot"]>(async () => true);
+    const t = await withJuniper({ subtitle, options }, stopBot);
+    t.hear(words);
+    await t.ask("j1");
+    expect(stopBot).not.toHaveBeenCalled();
+    expect(t.respond.mock.calls).toEqual([[expect.objectContaining({ behavior: "answer", message: words })]]);
   });
 
   it("takes stop for the answer to a question that offers it", async () => {

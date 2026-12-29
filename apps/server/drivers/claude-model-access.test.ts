@@ -65,7 +65,7 @@ describe("what the organization turned off", () => {
     const marked = withOrgBlocks(catalog, new Set(["claude-sonnet-5"]));
     expect(marked.options.find((option) => option.id === "claude-sonnet-5")?.orgBlocked).toBe(true);
     expect(marked.options.filter((option) => option.orgBlocked)).toHaveLength(1);
-    expect(marked.default).toBe("claude-fable-5-1");
+    expect(marked.default).toBe("claude-opus-5-5");
   });
 
   it("takes a mark back once the organization allows the model again, and never marks a local model", () => {

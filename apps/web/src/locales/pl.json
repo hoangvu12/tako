@@ -960,8 +960,6 @@
   "chat.jumpToLatestAria": "Przejdź do najnowszych wiadomości",
   "chat.newMessages": "Nowe",
   "chat.newMessagesAria": "Nowe wiadomości",
-  "chat.verify.title": "To uruchomienie",
-  "chat.verify.saved": "Zapisano jako umiejętność",
   "chat.usage.turnsOne": "1 tura",
   "chat.usage.turnsMany": "Tury: {count}",
   "chat.usage.uncachedInput": "Wejście spoza pamięci podręcznej: {tokens}",

@@ -14,10 +14,10 @@ it("keeps tests up to four imports away and the one beside a changed file that i
 it("runs every changed test, however slow, and fills the time with the nearest and quickest others", () => {
   expect(pick(
     { "changed.test.ts": 0, "slow.test.ts": 1, "quick.test.ts": 1, "far.test.ts": 2, "farther.test.ts": 3 },
-    { "changed.test.ts": 5000, "slow.test.ts": 760, "quick.test.ts": 50, "far.test.ts": 60, "farther.test.ts": 40 },
+    { "changed.test.ts": 5000, "slow.test.ts": 1360, "quick.test.ts": 50, "far.test.ts": 60, "farther.test.ts": 40 },
   )).toEqual(["changed.test.ts", "far.test.ts", "farther.test.ts", "quick.test.ts"]);
 });
 
 it("takes a test that often changed together with the change before one two imports away", () => {
-  expect(pick({ "two.test.ts": 2 }, { "two.test.ts": 500, "together.e2e.test.ts": 500 }, ["together.e2e.test.ts"])).toEqual(["together.e2e.test.ts"]);
+  expect(pick({ "two.test.ts": 2 }, { "two.test.ts": 800, "together.e2e.test.ts": 800 }, ["together.e2e.test.ts"])).toEqual(["together.e2e.test.ts"]);
 });

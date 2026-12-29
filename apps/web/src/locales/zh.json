@@ -1096,8 +1096,6 @@
   "chat.jumpToLatestAria": "跳到最新消息",
   "chat.newMessages": "新消息",
   "chat.newMessagesAria": "新消息",
-  "chat.verify.title": "这次运行",
-  "chat.verify.saved": "已保存为技能",
   "chat.usage.turnsOne": "1 轮",
   "chat.usage.turnsMany": "{count} 轮",
   "chat.usage.uncachedInput": "{tokens} 未缓存输入",

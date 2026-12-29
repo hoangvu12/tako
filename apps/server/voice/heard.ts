@@ -1,9 +1,11 @@
-import { isOnlyStop } from "../../../packages/shared/call-consent.ts";
+import { isOnlyStop, isOnlyYesOrNo } from "../../../packages/shared/call-consent.ts";
+import { isMostlyIn } from "./words.ts";
 
 interface Turn {
   id: string;
   text: string;
   maybeEchoChars: number;
+  isOwnTalk: boolean;
   taken: number;
   isAnswered: boolean;
 }
@@ -15,12 +17,13 @@ export class Heard {
   private turns: Turn[] = [];
   private readonly dismissed = new Set<string>();
 
-  add(id: string, wholeTurn: string, overVoice: boolean): void {
-    const turn = this.turns.find((one) => one.id === id);
-    if (turn) turn.text = wholeTurn;
-    else this.turns.push({ id, text: wholeTurn, maybeEchoChars: 0, taken: 0, isAnswered: false });
-    if (overVoice) (turn ?? this.turns.at(-1)!).maybeEchoChars = wholeTurn.length;
-    if (this.dismissed.has(id)) (turn ?? this.turns.at(-1)!).taken = wholeTurn.length;
+  add(id: string, wholeTurn: string, overVoice: boolean, voiceSaid: string): void {
+    let turn = this.turns.find((one) => one.id === id);
+    if (!turn) this.turns.push(turn = { id, text: wholeTurn, maybeEchoChars: 0, isOwnTalk: false, taken: 0, isAnswered: false });
+    turn.text = wholeTurn;
+    turn.isOwnTalk = !isOnlyYesOrNo(wholeTurn) && !isMostlyIn(voiceSaid, wholeTurn);
+    if (overVoice) turn.maybeEchoChars = wholeTurn.length;
+    if (this.dismissed.has(id)) turn.taken = wholeTurn.length;
     if (this.turns.length > MAX_TURNS) this.turns.shift();
   }
 
@@ -36,7 +39,7 @@ export class Heard {
   }
 
   pendingWithoutEcho(turns: readonly Turn[] = this.turns): string {
-    return join(turns.map((turn) => turn.text.slice(Math.max(turn.taken, turn.maybeEchoChars))));
+    return join(turns.map((turn) => turn.text.slice(turn.isOwnTalk && turn.isAnswered ? turn.taken : Math.max(turn.taken, turn.maybeEchoChars))));
   }
 
   voiceAnswered(): void {

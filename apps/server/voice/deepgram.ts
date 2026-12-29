@@ -118,7 +118,7 @@ const refusalIn = (code: string | undefined, model: ListedModel): CallRefused =>
 const logged = ({ type, role, code, description }: ServerMessage): string => ["in", type, role, code, description && withoutSecrets(description)].filter(Boolean).join(" ");
 
 type SpokenLater = { type: "InjectAgentMessage"; behavior: "interrupt" | "queue"; message: string } | { type: "InjectUserMessage"; content: string };
-interface Waiting { message: SpokenLater; isStillOpen?(): boolean; results?: { ids: readonly string[]; afterTurns: number; isAgain: boolean } }
+interface Waiting extends Pick<SayUpdate, "isStillOpen" | "whenAsked"> { message: SpokenLater; results?: { ids: readonly string[]; afterTurns: number; isAgain: boolean } }
 interface Asked { id: string; exactly: string | null }
 
 const lettersIn = (text: string): string => text.replace(/[^\p{L}\p{N}]+/gu, "");
@@ -192,10 +192,11 @@ class DeepgramLine implements CallLine {
     this.on({ type: "untold", resultIds, isInterrupted });
   }
 
-  say({ gist, when, resultId, again = false, isStillOpen }: SayUpdate): void {
+  say({ gist, when, resultId, again = false, isStillOpen, whenAsked }: SayUpdate): void {
     this.toSay.push({
       message: { type: "InjectAgentMessage", behavior: when === "now" ? "interrupt" : "queue", message: gist },
       ...(isStillOpen ? { isStillOpen } : {}),
+      ...(whenAsked ? { whenAsked } : {}),
       ...(resultId ? { results: { ids: [resultId], afterTurns: this.turns, isAgain: again } } : {}),
     });
     queueMicrotask(() => this.sayNext());
@@ -381,6 +382,7 @@ class DeepgramLine implements CallLine {
       this.resultAskedAt = Date.now();
     }
     this.send(message);
+    next.whenAsked?.();
     this.sayLater(() => this.wasNotRefused(), REFUSAL_WINDOW_MS);
   }
 

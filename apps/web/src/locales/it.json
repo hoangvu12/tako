@@ -945,8 +945,6 @@
   "chat.jumpToLatestAria": "Vai ai messaggi più recenti",
   "chat.newMessages": "Nuovi",
   "chat.newMessagesAria": "Messaggi nuovi",
-  "chat.verify.title": "Questa esecuzione",
-  "chat.verify.saved": "Salvata come abilità",
   "chat.usage.turnsOne": "1 turno",
   "chat.usage.turnsMany": "{count} turni",
   "chat.usage.uncachedInput": "{tokens} di input non in cache",

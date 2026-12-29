@@ -1,4 +1,3 @@
-import { SAVE_RUN_AS_SKILL_LINE } from "../../packages/shared/learn-request.ts";
 import { ASKED_BODY_MAX_CHARS } from "./skill-draft-check.ts";
 
 export const LEARN_SOURCE_PREFIX = "learn:";
@@ -12,18 +11,12 @@ export function parseLearnCommand(text: string): { request: string } | null {
   return { request: match[1]!.trim() };
 }
 
-export function parseSaveRunRequest(text: string): { request: string } | null {
-  const trimmed = text.trim();
-  if (!trimmed.startsWith(SAVE_RUN_AS_SKILL_LINE)) return null;
-  return { request: trimmed.slice(SAVE_RUN_AS_SKILL_LINE.length).trim() };
-}
-
 const SKILL_ASK = /\b(?:learn|save|make|create|write|turn|add|keep|store|build|prepare)\b(?!\s+sure\b)[^.!?\n]{0,60}\bskills?\b/i;
 const SKILL_REFUSAL = /\b(?:don'?t|do not|never|stop|no need to)\b[^.!?\n]{0,40}\bskills?\b/i;
 
-/** The person asked for a skill: /learn, a run saved from its card, or plain words ("save this as a skill"). */
+/** The person asked for a skill: /learn, or plain words ("save this as a skill"). */
 export function askedForSkill(text: string): boolean {
-  if (parseLearnCommand(text) ?? parseSaveRunRequest(text)) return true;
+  if (parseLearnCommand(text)) return true;
   return SKILL_ASK.test(text) && !SKILL_REFUSAL.test(text);
 }
 
@@ -79,6 +72,6 @@ export function buildLearnPrompt(userRequest: string): string {
 }
 
 export function expandLearnTurnText(userText: string): string {
-  const learn = parseLearnCommand(userText) ?? parseSaveRunRequest(userText);
+  const learn = parseLearnCommand(userText);
   return learn ? buildLearnPrompt(learn.request) : userText;
 }

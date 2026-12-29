@@ -956,8 +956,6 @@
   "chat.loadingEarlier": "正在載入較早的訊息…",
   "chat.showLater": "顯示較新的訊息（還有 {count} 則）",
   "chat.jumpToLatestAria": "跳至最新訊息",
-  "chat.verify.title": "這次執行",
-  "chat.verify.saved": "已儲存為技能",
   "chat.usage.turnsOne": "1 回合",
   "chat.usage.turnsMany": "{count} 回合",
   "chat.usage.uncachedInput": "未快取輸入 {tokens}",

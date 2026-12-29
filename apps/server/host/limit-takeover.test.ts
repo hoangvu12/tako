@@ -145,10 +145,18 @@ describe("which AI carries on while one is limited", () => {
     expect(takeover({ engines, chosen: () => [on("groq", "llama-4")] }).instance.backups("kai", on("or", "deepseek/deepseek-chat"), "engine")).toEqual([on("groq", "llama-4")]);
   });
 
+  it("carries an Opus at its own limit on with the strongest Sonnet, as another Opus shares that limit", () => {
+    const claude = engine("claude", "claudeAgent", ["claude-opus-5-6", "claude-opus-5-5", "claude-sonnet-5", "claude-sonnet-5-6"]);
+    const { instance } = takeover({ engines: () => [claude, CODEX], chosen: () => [on("codex", "gpt-6")] });
+    for (const limited of ["claude-opus-5-6", "claude-opus-5-5"]) {
+      expect(instance.backups("kai", on("claude", limited), "model")).toEqual([on("claude", "claude-sonnet-5-6"), on("codex", "gpt-6")]);
+    }
+  });
+
   it("for one model's own limit tries that AI's default model first, and never the limited model", () => {
     const { instance } = takeover({ chosen: () => [on("codex", "gpt-6")] });
     expect(instance.backups("kai", on("claude", "claude-sonnet-5"), "model")).toEqual([on("claude", "claude-opus-5-5"), on("codex", "gpt-6")]);
-    expect(instance.backups("kai", on("claude", "claude-opus-5-5"), "credits")).toEqual([on("codex", "gpt-6")]);
+    expect(instance.backups("kai", on("codex", "gpt-6"), "credits")).toEqual([]);
     expect(takeover().instance.backups("kai", on("claude", "claude-sonnet-5"), "model"), "the same AI keeps its own session").toEqual([on("claude", "claude-opus-5-5")]);
   });
 

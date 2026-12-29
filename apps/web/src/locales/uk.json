@@ -696,7 +696,6 @@
   "chat.conversationWith": "Розмова з {name}",
   "chat.showLater": "Показати пізніші повідомлення (ще {count})",
   "chat.jumpToLatestAria": "Перейти до найновіших повідомлень",
-  "chat.verify.title": "Цей запуск",
   "chat.usage.turnsOne": "1 запит",
   "chat.usage.turnsMany": "{count} запитів",
   "chat.usage.captionSubscription": "Еквівалент — на вашій підписці, не тарифікується",

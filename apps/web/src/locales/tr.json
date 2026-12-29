@@ -913,8 +913,6 @@
   "chat.jumpToLatestAria": "En son mesajlara git",
   "chat.newMessages": "Yeni",
   "chat.newMessagesAria": "Yeni mesajlar",
-  "chat.verify.title": "Bu çalıştırma",
-  "chat.verify.saved": "Beceri olarak kaydedildi",
   "chat.usage.turnsOne": "1 tur",
   "chat.usage.turnsMany": "{count} tur",
   "chat.usage.uncachedInput": "{tokens} önbelleğe alınmamış girdi",

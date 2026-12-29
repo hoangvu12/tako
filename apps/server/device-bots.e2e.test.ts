@@ -181,6 +181,17 @@ describe("one bot list across Devices", () => {
     expect(readFileSync(here!).equals(notes)).toBe(true);
   }, 60_000);
 
+  it("takes a message with a file sent again after its answer got lost as the one that arrived", async () => {
+    const { path } = await (await fetch(`${desktopD.url}/api/files?name=plan.txt`, { method: "POST", headers: { "content-type": "text/plain" }, body: "Two beds, one path\n" })).json() as { path: string };
+    const message = { text: `Read the garden plan.\n<attached-file path="${path}" name="plan.txt" />`, threadId: scout.threadId, sendId: randomUUID() };
+    const send = () => api(desktopD, "POST", `/api/bots/${scout.id}/messages`, message);
+    expect((await send()).status).toBe(202);
+    const arrived = async () => (await messages(serverA, scout.threadId)).filter((one) => one.role === "user" && String(one.text).startsWith("Read the garden plan."));
+    await expect.poll(async () => (await arrived()).length, POLL).toBe(1);
+    expect(await send()).toMatchObject({ status: 202 });
+    expect(await arrived()).toHaveLength(1);
+  }, 60_000);
+
   it("names a file no Device has any more as the person sees it, with its & as it is", async () => {
     const text = `Read this.\n<attached-file path="/elsewhere/attachments/${randomUUID()}.xlsx" name="Q&amp;A.xlsx" />`;
     expect(await api(desktopD, "POST", `/api/bots/${writer.id}/messages`, { text, threadId: writer.threadId }))

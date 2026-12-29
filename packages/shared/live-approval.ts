@@ -139,6 +139,7 @@ export const LIVE_COPY = {
   working: "You are working on the request now. Nothing is done until the result comes back; do not guess it.",
   workingOnBoth: "The user's words go to the work you are already doing. When they change that work, it is still the same job: nothing new started. Nothing is done until the result comes back; do not guess it.",
   answerPassed: "You are using the user's answer now. Wait for the result.",
+  stoppedAnother: (name: string) => `${name} was stopped, as the user asked. Your own question to the user is still open: they have not answered it.`,
   granted: "Thanks, I'll go ahead.",
   denied: "Okay, I won't do it.",
   saveFailed: (detail: string) => `The decision could not be saved${detail ? `: ${detail}` : "."} Ask the user to try again.`,

@@ -8,6 +8,7 @@ import { userHome } from "../env-path.ts";
 import { translatedLine, type AppLine } from "../host/app-line.ts";
 import { conversationLanguage } from "../server-lines.ts";
 import { topLevelJsonMember } from "../setup-import.ts";
+import { strongestOpus } from "./claude-model-discovery.ts";
 import { OFFICIAL_CLAUDE_ID } from "./claude-model-extras.ts";
 
 /** The account config of a very long project history: too large to scan on the server's thread for this list. */
@@ -54,7 +55,8 @@ export function withOrgBlocks(catalog: ModelCatalog, blocked: ReadonlySet<string
   const options: ModelCatalog["options"] = catalog.options.map(({ orgBlocked: _stale, ...option }) =>
     !option.custom && blocked.has(claudeModelKey(option.id)) ? { ...option, orgBlocked: true as const } : option);
   const usable = (id: string) => options.some((option) => option.id === id && !option.orgBlocked);
-  const fallback = options.find((option) => !option.orgBlocked && !option.custom)?.id;
+  const allowed = options.filter((option) => !option.orgBlocked && !option.custom);
+  const fallback = strongestOpus(allowed) ?? allowed[0]?.id;
   return { ...catalog, default: usable(catalog.default) ? catalog.default : fallback ?? catalog.default, options };
 }
 

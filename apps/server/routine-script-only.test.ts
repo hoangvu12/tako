@@ -63,6 +63,13 @@ describe("a posting script check", () => {
     expect(run).not.toHaveProperty("post");
     expect(run?.prompt).toContain("The shop's page has no prices.");
   });
+
+  it("tells the bot that mends it that it posts by itself, and how to save it so that it still does", async () => {
+    const saving = { ...posting, probe: { ...postingProbe, saveTo: "reports/prices.md" } } as Routine;
+    const { run } = await probesReturning(() => ({ outcome: "failed", said: "No prices." })).check(saving, { manual: false });
+    expect(run?.prompt).toContain("posts what it returns in the chat itself");
+    expect(run?.prompt).toContain('check {"kind":"script","post":true,"save_to":"reports/prices.md","code":"..."}');
+  });
 });
 
 describe("a run with a post", () => {

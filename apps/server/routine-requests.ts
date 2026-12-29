@@ -1126,7 +1126,7 @@ export class RoutineRequestService {
             ...(before.probe ? { probe: before.probe } : {}), ...(before.chain ? { chain: before.chain } : {}),
             ...(before.resultsThreadId ? { resultsThreadId: before.resultsThreadId } : {}),
             checks: before.checks, access: before.access, modelSelection: before.modelSelection, fallback: before.fallback,
-          }, undefined, { fromOutside: before.changedFromOutside === true, sourceThreadId: before.sourceThreadId }).id;
+          }, undefined, { fromOutside: before.changedFromOutside === true, sourceThreadId: before.sourceThreadId, restores: routineId }).id;
           if (before.notes) this.routines.setNotes(restoredId, before.notes);
           break;
         }

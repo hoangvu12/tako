@@ -983,8 +983,6 @@
   "chat.jumpToLatestAria": "最新のメッセージへ移動",
   "chat.newMessages": "新着",
   "chat.newMessagesAria": "新しいメッセージ",
-  "chat.verify.title": "今回の実行",
-  "chat.verify.saved": "スキルとして保存しました",
   "chat.usage.turnsOne": "1 ターン",
   "chat.usage.turnsMany": "{count} ターン",
   "chat.usage.uncachedInput": "{tokens} キャッシュなしの入力",

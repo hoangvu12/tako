@@ -84,6 +84,8 @@ posixOnly("a call to a bot on another computer", () => {
       instances: {
         ...OPENAI_MODELS_AT_NO_REAL_ADDRESS,
         claude: { driver: "claudeAgent", config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" }, environment: { FAKE_CLAUDE_REPLIES: JSON.stringify(["Six times seven is 42."]) } },
+        questions: { driver: "grokAgent", environment: { FAKE_ACP_MODE: "question" }, config: { cli: FAKE_ACP, fullAuto: false } },
+        neverDone: { driver: "claudeAgent", config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" }, environment: { FAKE_CLAUDE_MODE: "hang" } },
         asks: { driver: "grokAgent", environment: { FAKE_ACP_MODE: "permission" }, config: { cli: FAKE_ACP, fullAuto: false } },
       },
     });
@@ -221,6 +223,22 @@ posixOnly("a call to a bot on another computer", () => {
     line.person("yes", { delegate: "Yes" });
     await expect.poll(async () => (await lines(moss.threadId)).find(({ card }) => card?.answered === "allow")?.card, { timeout: 20_000 }).toMatchObject({ answeredBy: { via: "call" } });
   }, 60_000);
+
+  it("stops a bot on the other computer that is named with a stop while the called bot asks a question, and leaves the question open", async () => {
+    const wren = await make(here, "Wren", { instanceId: "questions", model: "fake-model" }), juniper = await make(there, "Juniper", { instanceId: "neverDone", model: "claude-fake" });
+    const isBusy = async () => (await api(here, "GET", "bots?messages=0")).body.bots.find(({ id }: Bot) => id === juniper.id)?.busy ?? false;
+    await expect.poll(async () => (await api(here, "POST", `bots/${juniper.id}/messages`, { text: "sweep the mail" })).status, { timeout: 45_000 }).toBeLessThan(300);
+    await expect.poll(isBusy, { timeout: 20_000 }).toBe(true);
+    const { line, page } = await talk(wren);
+    line.person("paint it", { delegate: "Paint it" });
+    await page.hearsToTheEnd("Which color? Blue, Green?");
+    line.person("stop, Juniper", { delegate: "Stop Juniper." });
+    await expect.poll(isBusy, { timeout: 20_000 }).toBe(false);
+    const card = async () => (await lines(wren.threadId)).find((message) => message.card?.requestId)?.card;
+    expect((await card())!.answered).toBeUndefined();
+    line.person("blue", { delegate: "Blue" });
+    await expect.poll(async () => (await card())?.answered, { timeout: 20_000 }).toBe("answer");
+  }, 120_000);
 
   it("holds one call at a time over both computers, and the next one starts right after a hang-up", async () => {
     const first = await talk(quill);

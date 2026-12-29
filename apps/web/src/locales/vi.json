@@ -913,8 +913,6 @@
   "chat.jumpToLatestAria": "Chuyển đến các tin nhắn mới nhất",
   "chat.newMessages": "Mới",
   "chat.newMessagesAria": "Tin nhắn mới",
-  "chat.verify.title": "Lần chạy này",
-  "chat.verify.saved": "Đã lưu thành kỹ năng",
   "chat.usage.turnsOne": "1 lượt",
   "chat.usage.turnsMany": "{count} lượt",
   "chat.usage.uncachedInput": "{tokens} đầu vào chưa lưu đệm",

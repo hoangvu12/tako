@@ -116,6 +116,7 @@ export interface SayUpdate {
   gist: string;
   when: "at-a-pause" | "now";
   isStillOpen?(): boolean;
+  whenAsked?(): void;
 }
 
 export type CloseReason = "done" | "refused" | "allowance" | "network" | "expired" | "service";

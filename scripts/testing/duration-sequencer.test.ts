@@ -4,8 +4,9 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { BaseSequencer, type TestSequencerConstructor, type TestSpecification, type Vitest } from "vite-plus/test/node";
 import viteConfig from "../../vitest.config.ts";
+import browserWeights from "./browser-suite-weights.json" with { type: "json" };
 import { DurationSequencer, durationShards, SHARD_WEIGHTS_FILE, loadShardWeights, planShards, weightKey } from "./duration-sequencer.ts";
-import { buildWeights, parseVitestLog } from "./update-shard-weights.mjs";
+import { buildWeights, secondsPerWeightsFile } from "./update-shard-weights.mjs";
 
 const ROOT = path.resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const WEIGHTS = loadShardWeights(ROOT);
@@ -89,8 +90,8 @@ describe("vitest shard balance", () => {
   });
 
   it("weighs only test files that exist", () => {
-    const stale = Object.keys(WEIGHTS).filter((file) => !FILES.includes(file));
-    expect(stale, `remove these from ${SHARD_WEIGHTS_FILE} or rerun scripts/testing/update-shard-weights.mjs`).toEqual([]);
+    const stale = Object.keys({ ...WEIGHTS, ...browserWeights }).filter((file) => !FILES.includes(file));
+    expect(stale, `remove these from ${SHARD_WEIGHTS_FILE} and browser-suite-weights.json or rerun scripts/testing/update-shard-weights.mjs`).toEqual([]);
   });
 
   it("logs its split, and annotates a CI run whose weights match no files", async () => {
@@ -113,19 +114,24 @@ describe("vitest shard balance", () => {
 });
 
 describe("update-shard-weights", () => {
-  it("reads each file's time from a CI log, colour codes and skipped files included", () => {
+  it("keeps a run's test parts and browser groups apart, colour codes and skipped files included", () => {
     const log = [
-      "vitest (windows-latest, shard 4/4)\tUNKNOWN STEP\t2026-10-05T22:52:23.1Z  ✓ apps/server/drivers/acp/acp.test.ts (150 tests) 41750ms",
-      "2026-10-06T10:06:39.1Z  ^[[32m✓^[[39m apps/server/a.e2e.test.ts ^[[2m(^[[22m39 tests | ^[[33m1 skipped^[[39m^[[2m)^[[22m^[[33m 316800^[[2mms^[[22m^[[39m",
-      "2026-10-06T10:03:21.1Z  ↓ scripts/testing/cloud-preview.e2e.test.ts (1 test | 1 skipped)",
-      "2026-10-06T10:03:22.1Z    ❯ apps/server/b.test.ts:12:3",
-      "2026-10-06T10:03:23.1Z  × apps/server/c.test.ts (3 tests | 1 failed) 9000ms",
+      "checks / tests (4/8)\tUNKNOWN STEP\t2026-10-05T22:52:23.1Z  ✓ apps/server/drivers/acp/acp.test.ts (150 tests) 41750ms",
+      "checks / tests (5/8)\tUNKNOWN STEP\t2026-10-06T10:06:39.1Z  ^[[32m✓^[[39m apps/server/a.e2e.test.ts ^[[2m(^[[22m39 tests | ^[[33m1 skipped^[[39m^[[2m)^[[22m^[[33m 316800^[[2mms^[[22m^[[39m",
+      "checks / tests (5/8)\tUNKNOWN STEP\t2026-10-06T10:03:21.1Z  ↓ scripts/testing/right-side.e2e.test.ts (9 tests | 9 skipped)",
+      "checks / tests (5/8)\tUNKNOWN STEP\t2026-10-06T10:03:22.1Z    ❯ apps/server/b.test.ts:12:3",
+      "browser (2/5)\tUNKNOWN STEP\t2026-10-06T10:13:21.1Z  ✓ scripts/testing/right-side.e2e.test.ts (9 tests) 166200ms",
+      "browser (every button of the chat cards 2/3)\tUNKNOWN STEP\t2026-10-06T10:13:21.1Z  ✓ scripts/testing/dead-clicks.e2e.test.ts (3 tests) 500000ms",
+      "checks / static and rules\tUNKNOWN STEP\t2026-10-06T10:01:23.1Z  ✓ scripts/testing/old-names.test.ts (3 tests) 9000ms",
     ].join("\n");
-    expect(Object.fromEntries(parseVitestLog(log))).toEqual({
+    const seconds = secondsPerWeightsFile(log);
+    expect(Object.fromEntries(seconds["scripts/testing/vitest-shard-weights.json"]!)).toEqual({
       "apps/server/drivers/acp/acp.test.ts": 41.75,
       "apps/server/a.e2e.test.ts": 316.8,
-      "scripts/testing/cloud-preview.e2e.test.ts": 0,
-      "apps/server/c.test.ts": 9,
+      "scripts/testing/right-side.e2e.test.ts": 0,
+    });
+    expect(Object.fromEntries(seconds["scripts/testing/browser-suite-weights.json"]!)).toEqual({
+      "scripts/testing/right-side.e2e.test.ts": 166.2,
     });
   });
 

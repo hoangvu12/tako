@@ -177,11 +177,12 @@ export function createRoutineProbes(deps: RoutineProbesDeps) {
     return lines.join("\n");
   }
 
-  function whyItStopped(routineId: string, stopped: StoppedScript): string[] {
-    const save = `trigger action=update, trigger_id "${routineId}", check {"kind":"script","code":"..."}`;
+  function whyItStopped({ id, probe }: Routine, stopped: StoppedScript): string[] {
+    const { post, saveTo, saveMode } = probe!;
+    const save = `trigger action=update, trigger_id "${id}", check ${JSON.stringify({ kind: "script", post, save_to: saveTo, save_mode: saveMode, code: "..." })}`;
     if (stopped.outcome === "would-change") return ["This is a test run, so the routine's script was only tried out. It worked up to its first step that changes or sends something, and stopped there:", stopped.step];
     if (stopped.outcome === "failed") return [
-      "The routine's script runs without you and wakes you only for something new. This time it failed, so its work isn't done; steps listed as done are done. What went wrong:", stopped.said,
+      `The routine's script runs without you and ${post ? "posts what it returns in the chat itself" : "wakes you only for something new"}. This time it failed, so its work isn't done; steps listed as done are done. What went wrong:`, stopped.said,
       `If the script is at fault, save a mended one: ${save}.`,
     ];
     const doIt = stopped.step.startsWith(`${CONTROL_TOOL} `) ? "do what is left of the job yourself, with steps, never the whole job again" : "make that call yourself";
@@ -201,7 +202,7 @@ export function createRoutineProbes(deps: RoutineProbesDeps) {
   }
 
   const stoppedPrompt = (routine: Routine, code: string, stopped: StoppedScript) =>
-    [routine.prompt.trim(), "", ...whyItStopped(routine.id, stopped), "The script:", recordsText("the routine's own script", code)].join("\n");
+    [routine.prompt.trim(), "", ...whyItStopped(routine, stopped), "The script:", recordsText("the routine's own script", code)].join("\n");
 
   const checks: RoutineChecks & { keepBaseline(routine: Routine, output: string): void; startOver(routineId: string): void } = {
     startOver(routineId) {

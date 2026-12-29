@@ -8,8 +8,7 @@ import {
     expandLearnTurnText,
     learnSource,
     parseLearnCommand,
-    parseSaveRunRequest, personTypedAWordOf } from "./skill-learn.ts";
-import { SAVE_RUN_AS_SKILL_LINE } from "../../packages/shared/learn-request.ts";
+    personTypedAWordOf } from "./skill-learn.ts";
 
 describe("parseLearnCommand", () => {
     it("recognises /learn with and without a request", () => {
@@ -63,35 +62,9 @@ describe("personTypedAWordOf", () => {
   });
 });
 
-describe("a run saved from the card, in plain words", () => {
-    const request = "Goal: publish the release\nKeep the exact commands and note the failed ones as gotchas. Do not re-run anything.\n\n✓ git push: git push origin main\n";
-    const plain = `${SAVE_RUN_AS_SKILL_LINE}\n${request}`;
-
-    it("expands to the same authoring prompt as /learn with the same request", () => {
-        expect(parseSaveRunRequest(plain)).toEqual({ request: request.trim() });
-        expect(expandLearnTurnText(plain)).toBe(expandLearnTurnText(`/learn ${request}`));
-        expect(expandLearnTurnText(`  ${plain}  `)).toBe(buildLearnPrompt(request));
-        expect(expandLearnTurnText(plain)).toContain("Goal: publish the release");
-    });
-
-    it("is the opening line or nothing: a message that merely quotes it later is ordinary chat", () => {
-        const later = `About the card: ${SAVE_RUN_AS_SKILL_LINE}\n${request}`;
-        expect(parseSaveRunRequest(later)).toBeNull();
-        expect(expandLearnTurnText(later)).toBe(later);
-        expect(expandLearnTurnText("Save the steps below")).toBe("Save the steps below");
-        expect(parseSaveRunRequest("")).toBeNull();
-    });
-
-    it("leaves /learn exactly as it was", () => {
-        expect(parseLearnCommand("/learn x")).toEqual({ request: "x" });
-        expect(expandLearnTurnText("/learn x")).toBe(buildLearnPrompt("x"));
-        expect(parseLearnCommand(plain)).toBeNull();
-    });
-});
-
 describe("a skill the person asked for", () => {
-    it("is /learn, a saved run, or plain words asking for a skill", () => {
-        for (const ask of ["/learn how I file invoices", `${SAVE_RUN_AS_SKILL_LINE}\nthe invoice run`, "save this as a skill", "Can you turn that into a skill?",
+    it("is /learn or plain words asking for a skill", () => {
+        for (const ask of ["/learn how I file invoices", "save this as a skill", "Can you turn that into a skill?",
             "learn this as a skill please", "make a skill for the weekly report"]) {
             expect(askedForSkill(ask), ask).toBe(true);
         }

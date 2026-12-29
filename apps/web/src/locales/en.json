@@ -1651,8 +1651,6 @@
   "chat.jumpToLatestAria": "Jump to latest messages",
   "chat.newMessages": "New",
   "chat.newMessagesAria": "New messages",
-  "chat.verify.title": "This run",
-  "chat.verify.saved": "Saved as a skill",
   "task.folder.new": "New conversation in a working folder…",
   "chat.usage.turnsOne": "1 turn",
   "chat.usage.turnsMany": "{count} turns",

@@ -7,7 +7,7 @@ import { launchVerificationServer, runControlTako, verificationServerEnvironment
 import { waitForExit } from "./testing/cleanup.ts";
 
 const EMPTY = { instanceId: "", model: "" };
-const DEFAULT = { instanceId: "claude", model: "claude-sonnet-5" };
+const DEFAULT = { instanceId: "claude", model: "claude-opus-5-6" };
 const CHOSEN = { instanceId: "claude", model: "claude-opus-5" };
 const FAKE_CLI = fileURLToPath(new URL("./testing/fake-claude-cli.ts", import.meta.url));
 

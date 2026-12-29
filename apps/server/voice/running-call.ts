@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
 
+import { isOnlyStop, isOnlyYesOrNo } from "../../../packages/shared/call-consent.ts";
 import type { LiveCallRecord, LiveCallState, LiveClient, LiveEndReason } from "../../../packages/shared/wire.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import type { Message } from "../store.ts";
 import { CallResults } from "./call-results.ts";
 import type { CallActivity, CallDeps, VoiceChoice } from "./call-deps.ts";
-import type { CallLine, CallService, OpenCall } from "./contract.ts";
+import type { CallLine, CallService, OpenCall, SayUpdate } from "./contract.ts";
 import { HandOvers } from "./hand-overs.ts";
 import { Heard } from "./heard.ts";
 import { JobsOnTheWay } from "./jobs-on-the-way.ts";
@@ -17,12 +18,14 @@ import type { Wishes } from "./wishes.ts";
 
 export type Timer = ReturnType<typeof setTimeout>;
 
+interface Repeat { is: "waiting" | "asked" | "begun" | "heard" }
+
 export interface OpenCard {
   requestId: string;
   asks: Spoken;
   options: readonly string[];
   submitted: boolean;
-  isToBeAskedAgain: boolean;
+  repeat: "none" | Repeat;
 }
 
 export interface Call {
@@ -43,6 +46,7 @@ export interface Call {
   wentLive: boolean;
   heard: Heard;
   personSpokeOverVoice: boolean;
+  talkedOver: readonly VoiceTurn[];
   voiceAnswered: boolean;
   owesWordOnJob: boolean;
   sinceThePersonSpoke: { lookUps: number; tooLongJobs: number };
@@ -120,6 +124,7 @@ export function newCall(input: NewCall, service: CallService, deps: CallDeps, no
     wentLive: false,
     heard: new Heard(),
     personSpokeOverVoice: false,
+    talkedOver: [],
     voiceAnswered: false,
     owesWordOnJob: false,
     sinceThePersonSpoke: { lookUps: 0, tooLongJobs: 0 },
@@ -191,6 +196,29 @@ export function recordOf(call: Call, endReason: LiveEndReason, endedAt: number):
 export function typedByCaller(call: Call, message: Message): boolean {
   if (message.peerAsk || message.aside || message.relayed || !message.sendId) return false;
   return message.sender?.id === call.personKey;
+}
+
+export const isToBeRepeated = ({ repeat }: OpenCard): boolean => repeat !== "none" && repeat.is !== "heard";
+
+export function voiceWasInterrupted({ approval }: Call): void {
+  if (approval && approval.repeat !== "none" && approval.repeat.is !== "heard") approval.repeat.is = "waiting";
+}
+
+export function voiceBegan(call: Call): void {
+  const repeat = call.approval?.repeat ?? "none";
+  if (repeat !== "none" && repeat.is === "asked") repeat.is = "begun";
+  if (call.service.sound === "direct") voiceSounded(call);
+}
+
+export function voiceSounded({ approval, heard }: Call): void {
+  if (!approval || approval.repeat === "none" || approval.repeat.is !== "begun") return;
+  approval.repeat.is = "heard";
+  if (isOnlyYesOrNo(heard.pending) && !isOnlyStop(heard.pending)) heard.consumeAll();
+}
+
+export function repeatOf(call: Call, open: OpenCard): Pick<SayUpdate, "kind" | "isStillOpen" | "whenAsked"> & Spoken {
+  const repeat: Repeat = open.repeat = { is: "waiting" };
+  return { kind: "approval", ...open.asks, isStillOpen: () => open.repeat === repeat && cardIsOpen(call, open.requestId), whenAsked: () => { repeat.is = "asked"; } };
 }
 
 export function cardIsOpen(call: Call, requestId: string): boolean {
