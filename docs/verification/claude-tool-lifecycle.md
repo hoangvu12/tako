@@ -47,7 +47,7 @@ pnpm exec vp test run apps/server/drivers/claude.test.ts apps/server/drivers/cla
 
 The turn boundary itself — a capability whose owning turn has been replaced
 is refused with 401 even when its request body arrives late — is covered by
-`apps/server/index.test.ts` ("binds profile proposals to the capability's bot and
+`apps/server/index-bot-requests.test.ts` ("binds profile proposals to the capability's bot and
 thread and rechecks late bodies"); every internal capability, the browser's
 included, passes through that same gate.
 

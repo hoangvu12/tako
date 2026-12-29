@@ -8,7 +8,7 @@ repository's fake Claude and fake Codex engines:
 pnpm exec vp test run apps/server/team-setup.e2e.test.ts
 pnpm exec vp test run apps/server/bot-deletion-write-failure.e2e.test.ts
 pnpm exec vp test run apps/server/team-setup-requests.test.ts apps/server/store.test.ts
-pnpm exec vp test run apps/server/index.test.ts -t 'delet|Full and Custom bots'
+pnpm exec vp test run apps/server/index.test.ts apps/server/index-teams.test.ts apps/server/index-browser.test.ts -t 'delet|Full and Custom bots'
 pnpm typecheck
 pnpm lint
 ```
