@@ -9,13 +9,13 @@ export const CARDS_TOOL = "show_cards";
 export const CARDS_TOOL_DEFINITION = {
   name: CARDS_TOOL,
   description:
-    "Show what you found as cards in the chat instead of a list in text: links (web pages), x (a post or profile), shopping (products), places (on a map, restaurants too), hotels, flights, cars (rentals), weather, events. Call it with only kind to get that kind's fields, then with fields. Give only what you read: a price, rating or count needs the source page it came from, and what you did not read is left out.",
+    "Show what you found as cards in the chat: x (a post or profile), shopping (with shop and price), places (on a map, restaurants too), hotels, flights, cars (rentals), weather, events, links. Links need no call: a line each in your reply, `- [Name](address), $25.60, note under 70 characters`, shows as cards. Call it with only kind to get that kind's fields, then with fields. Give only what you read: a price, rating or count needs its source page.",
   inputSchema: {
     type: "object",
     additionalProperties: true,
     properties: {
       kind: { type: "string", enum: CARD_KINDS },
-      fields: { type: "object", additionalProperties: true, description: "That kind's fields." },
+      fields: { type: "object", additionalProperties: true },
     },
     required: ["kind"],
   },
