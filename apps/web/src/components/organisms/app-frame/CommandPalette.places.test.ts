@@ -8,13 +8,13 @@ import type { Bot } from "@/state/store";
 import { loadLocale } from "@/lib/i18n";
 import "@/testing/quiet-canceled-animations";
 
-const fixture = vi.hoisted(() => ({ dispatch: vi.fn(), api: vi.fn(), openPage: vi.fn(), selectedId: "ada" as string | null }));
+const fixture = vi.hoisted(() => ({ dispatch: vi.fn(), api: vi.fn(), openPage: vi.fn(), selectedId: "ada" as string | null, bots: (): Bot[] => [ada] }));
 vi.mock("@/state/store", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/state/store")>();
   return {
     ...original,
     api: fixture.api,
-    useStore: () => ({ state: { ...original.initialState, bots: [ada], selectedId: fixture.selectedId }, dispatch: fixture.dispatch }),
+    useStore: () => ({ state: { ...original.initialState, bots: fixture.bots(), selectedId: fixture.selectedId }, dispatch: fixture.dispatch }),
   };
 });
 vi.mock("@/components/organisms/bot-panel/panel-link", async (importOriginal) => ({
@@ -34,6 +34,7 @@ beforeEach(() => {
   root = createRoot(host);
   fixture.api.mockResolvedValue({ hits: [] });
   fixture.selectedId = "ada";
+  fixture.bots = () => [ada];
 });
 afterEach(async () => {
   flushSync(() => root.unmount());
@@ -87,5 +88,17 @@ describe("Command palette and the words people bring from Grok Bot", () => {
     await loadLocale("es");
     expect(named(search("automatizaciones"), "Rutinas")).toBeTruthy();
     expect(named(search("automations"), "Rutinas")).toBeTruthy();
+  });
+});
+
+describe("Command palette while a sidebar section is folded", () => {
+  it("finds every bot, the visible ones first, and numbers only those", () => {
+    fixture.bots = () => ["Quill Folded", "Quill Second", "Quill First"].map((name) => ({ ...ada, id: name, threadId: name, name }));
+    const sidebar = host.appendChild(document.createElement("div"));
+    sidebar.dataset.sidebarRoot = "";
+    for (const name of ["Quill First", "Quill Second"]) sidebar.appendChild(document.createElement("div")).dataset.sidebarBotRow = name;
+    root = createRoot(host.appendChild(document.createElement("div")));
+    const found = search("quill").map((row) => row.textContent);
+    expect(found).toEqual([expect.stringMatching(/^Quill FirstCtrl 1\D*$/), expect.stringMatching(/^Quill SecondCtrl 2\D*$/), expect.stringMatching(/^Quill Folded\D*$/)]);
   });
 });

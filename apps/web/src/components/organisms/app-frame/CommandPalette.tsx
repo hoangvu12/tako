@@ -150,8 +150,10 @@ function PaletteWindow({ onClose }: { onClose: () => void }) {
     ...(currentBot ? botPageCommands(currentBot.name).map(({ page, ...command }): Command => ({ ...command, run: () => openBotSettingsPage(dispatch, currentBot.id, page) })) : []),
   ];
   const shownCommands = q ? ranked(commands, (command) => command.name, q, (command) => command.also) : commands.filter((command) => IDLE_COMMANDS.has(command.id));
-  const liveBots = shortcutBots(state.bots.filter((b) => !b.hidden), shownBotIds(document.querySelector("[data-sidebar-root]")));
-  const shortcutNumberOf = new Map(shortcutTargets(liveBots, shownBotIds(document.querySelector("[data-sidebar-root]")))
+  const activeBots = state.bots.filter((b) => !b.hidden);
+  const shownIds = shownBotIds(document.querySelector("[data-sidebar-root]"));
+  const liveBots = [...new Set([...shortcutBots(activeBots, shownIds), ...activeBots])];
+  const shortcutNumberOf = new Map(shortcutTargets(activeBots, shownIds)
     .map((bot, index) => [bot.id, index + 1]));
   const named = ranked(liveBots, (bot) => bot.name, q);
   const bots = q ? [...named, ...liveBots.filter((bot) => !named.includes(bot) && botMatches(bot, visibleMessages(bot), state.instances, q))] : liveBots;
