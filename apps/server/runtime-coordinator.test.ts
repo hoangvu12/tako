@@ -660,6 +660,25 @@ describe("RuntimeCoordinator: stops", () => {
     expect(w.coordinator.worksForBot("builder-work")).toBe(false);
     expect(w.coordinator.active()).toEqual([]);
   });
+
+  it("a stop of everything from a later turn also ends what a finished request handed out, and keeps that request from handing it out again", async () => {
+    const w = world(hold);
+    begun(w, chief, "gen-1");
+    const early = w.coordinator.enqueue(chief, "gen-1", undefined, builder, "Build it", { reply: "none" });
+    begun(w, other, "gen-other");
+    const others = w.coordinator.enqueue(other, "gen-other", undefined, { botId: "builder", threadId: "builder-other" }, "Paint it", { reply: "none" });
+    w.coordinator.tick();
+    ended(w, "gen-1");
+    expect(w.coordinator.node("gen-1")?.status).toBe("completed");
+    begun(w, chief, "gen-2", "Stop everything");
+    const late = w.coordinator.enqueue(chief, "gen-2", undefined, tester, "Test it");
+
+    expect(w.coordinator.stopFromTurn("chief-chat", "gen-2").map(({ id }) => id)).toEqual([early.id, late.id]);
+    expect([early, late, others].map(({ id }) => w.coordinator.node(id)?.status)).toEqual(["cancelled", "cancelled", "running"]);
+    expect(w.coordinator.node("gen-2")?.status).toBe("source");
+    expect(w.coordinator.stopFromTurn("chief-chat", "gen-2")).toEqual([]);
+    expect(() => send(w, other, "gen-other", undefined, builder, "Build it")).toThrow("The person stopped this bot's work on this request.");
+  });
 });
 
 describe("RuntimeCoordinator: a stop the person made is remembered", () => {

@@ -43,7 +43,7 @@ export const workerThread = linkRoute("worker-thread",
 
 type Request = z.output<typeof workerThread.input>;
 type Done = z.output<typeof workerThread.output>;
-type Sweep = { stopped: string[]; finished: string[]; failed: string[]; told: string[] };
+export type Sweep = { stopped: string[]; finished: string[]; failed: string[]; told: string[] };
 
 export interface WorkerThreadsDeps {
   link: DeviceLink;
@@ -314,10 +314,10 @@ export function createWorkerThreads(deps: WorkerThreadsDeps) {
     return sweep;
   }
 
-  async function stopAll(from: BotRecord, fromThreadId: string, stopJobs: () => string[]): Promise<string> {
-    const jobs = stopJobs().map((name) => `the job for ${name}`);
-    const { stopped: threads, finished, failed, told } = await stopUnder(from, fromThreadId, { outside: deps.outside(fromThreadId) });
-    const stopped = [...jobs, ...threads];
+  async function stopAll(from: BotRecord, fromThreadId: string, stopJobs: () => Promise<Pick<Sweep, "stopped" | "finished" | "failed">>): Promise<string> {
+    const [jobs, threads] = await Promise.all([stopJobs(), stopUnder(from, fromThreadId, { outside: deps.outside(fromThreadId) })]);
+    const { told } = threads, both = (end: keyof typeof jobs) => [...jobs[end], ...threads[end]];
+    const stopped = both("stopped"), finished = both("finished"), failed = both("failed");
     const lines = [
       ...(stopped.length ? [`Stopped: ${stopped.join("; ")}.`] : []),
       ...(finished.length ? [`Already finished: ${finished.join("; ")}.`] : []),

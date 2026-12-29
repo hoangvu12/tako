@@ -66,6 +66,8 @@ export function newsRead(n: Assignment): void {
 
 export const isJob = (a: Pick<Assignment, "parentId" | "requester">): boolean => a.parentId !== undefined || a.requester.device !== undefined;
 
+export const givenFrom = (a: Assignment, threadId: string): boolean => a.parentId !== undefined && a.requester.threadId === threadId;
+
 export const runsAway = (a: Pick<Assignment, "assignee">): boolean => a.assignee.device !== undefined;
 
 export function path(store: RuntimeStore, n: Assignment): Assignment[] {

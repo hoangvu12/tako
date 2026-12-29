@@ -30,7 +30,7 @@ import { PASS, type RouteHandler } from "../routes/table.ts";
 import { limitRemoteThreads, livesOnThisDevice, remoteParent, remoteThreadState, remoteThreadStates, registerRemoteThread, reportRemoteThread, startRemoteThread, type RemoteThreadState } from "./link-routes.ts";
 import { appsOf, botApps, botLimits, createPersonas, hostedBot, readOnlyApprovals, readOnlyOf, remoteScope, UNKNOWN_LIMITS, type BotLimits, type HostedBot, type PersonasDeps } from "./persona.ts";
 import { createThreadMessages } from "./thread-messages.ts";
-import { createWorkerThreads, notYoursToMessage, type WorkerThreadsDeps } from "./worker-threads.ts";
+import { createWorkerThreads, notYoursToMessage, type Sweep, type WorkerThreadsDeps } from "./worker-threads.ts";
 import type { OpenedLines } from "../host/opened-lines.ts";
 import { type ResultWakes, THREAD_RESULT_NOTE } from "../host/result-wakes.ts";
 import type { Coordinator } from "../coordinator.ts";
@@ -616,7 +616,7 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     from: BotRecord; fromThreadId: string; origin: () => WorkOrigin; personWords: PersonWords;
     ownsThread: (botId: string, threadId: string) => boolean; startRefusal: () => string | null;
     ask: (request: AskFirstRequest) => Promise<AskFirstOutcome>;
-    stopJobs: () => string[];
+    stopJobs: () => Promise<Pick<Sweep, "stopped" | "finished" | "failed">>;
     jobId?: string;
   }): RouteHandler =>
     async ({ req, res, path, method, json, readBody }) => {

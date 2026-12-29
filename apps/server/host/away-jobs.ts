@@ -116,6 +116,17 @@ export function createAwayJobs(deps: AwayJobsDeps) {
     if (waiting.length) (timer = setTimeout(round, POLL_MS)).unref?.();
   }
 
+  async function stillToTell(jobs: readonly HandoffView[]): Promise<HandoffView[]> {
+    const untold = () => {
+      const open = new Set(coordinator.away().map((job) => job.id));
+      return jobs.filter((job) => open.has(job.id));
+    };
+    round();
+    const online = (job: HandoffView) => link.devices().some((device) => device.id === job.runsOnDevice && device.online);
+    for (let waited = 0; waited < TIMEOUT_MS && untold().some(online); waited += 100) await new Promise((resolve) => setTimeout(resolve, 100));
+    return untold();
+  }
+
   const given = (id: string, caller: LinkCaller) => {
     const job = coordinator.node(id);
     if (!job || job.requester.device !== caller.id) throw new DeviceLinkError(404, `${link.name} no longer has this job.`);
@@ -149,6 +160,7 @@ export function createAwayJobs(deps: AwayJobsDeps) {
 
   return {
     kick: round,
+    stillToTell,
     standing: (id: string): AwayStanding | undefined => standing.get(id),
   };
 }

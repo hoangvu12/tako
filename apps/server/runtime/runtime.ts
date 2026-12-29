@@ -5,7 +5,7 @@ import type { StoppedBy } from "../../../packages/shared/bot-work.ts";
 import { composeEnvelope } from "./envelope.ts";
 import { requesterMayAnswer } from "./questions.ts";
 import type { RuntimeStore } from "./store.ts";
-import { asking, asRead, awaited, childrenSince, endedBefore, hasNews, helping, isJob, newsRead, runsAway, settledSince, clip, continuations, CUT_TWICE, isTerminal, outwardDetail, owed, ownsConversation, path, restartNote,
+import { asking, asRead, awaited, childrenSince, endedBefore, givenFrom, hasNews, helping, isJob, newsRead, runsAway, settledSince, clip, continuations, CUT_TWICE, isTerminal, outwardDetail, owed, ownsConversation, path, restartNote,
   takeBackNews, unreadChanges, unreadHelperResults, wakeOwner } from "./tree.ts";
 import { DEFAULT_LIMITS, type Assignment, type Assignee, type AwayState, type Change, type Clock, type EndResult, type EnqueueRequest, type EnqueueResult, type EnvelopeNames,
   type EventKind, type Helper, type HelperResult, type InboxItem, type InboxKind, type Level, type Limits, type LiveEdge, type Origin, type Outcome, type Owner,
@@ -638,23 +638,20 @@ export class Runtime {
   stopRequester(owner: Owner, reason = "Stopped by user"): void {
     this.withBatch(() => {
       for (const n of this.requesting(owner)) {
-        this.cancelChildren(n);
+        for (const child of this.store.children(n.id)) if (!isTerminal(child)) this.cancelGiven(child);
         this.settle(n, "cancelled", "stopped", reason);
       }
     });
   }
 
-  stopFromTurn(owner: Owner, turnId: string, reason: string): string[] {
-    const stopped: string[] = [];
+  stopFromTurn(threadId: string, turnId: string, reason: string): string[] {
+    const given = this.store.all({ nonTerminal: true }).filter(n => givenFrom(n, threadId));
     this.withBatch(() => {
-      for (const n of this.requesting(owner)) {
-        const ownTurn = n.id === turnId;
-        if (ownTurn) for (const child of this.store.children(n.id)) if (!isTerminal(child)) { child.reply = "none"; this.store.update(child); }
-        stopped.push(...this.cancelChildren(n));
-        if (!ownTurn) this.settle(n, "cancelled", "stopped", reason);
-      }
+      for (const job of given) { job.reply = "none"; this.store.update(job); }
+      for (const job of given) this.cancelGiven(job);
+      for (const n of this.requesting({ threadId })) if (n.id !== turnId) this.settle(n, "cancelled", "stopped", reason);
     });
-    return stopped;
+    return given.map(job => job.id);
   }
 
   private *requesting(owner: Owner): Generator<Assignment> {
@@ -665,16 +662,10 @@ export class Runtime {
     }
   }
 
-  private cancelChildren(n: Assignment): string[] {
-    const cancelled: string[] = [];
-    for (const child of this.store.children(n.id)) {
-      if (isTerminal(child)) continue;
-      const unstarted = child.status === "queued" && (child.executions === 0 || child.restart === "rerun");
-      this.cancelTree(child, !unstarted ? STOPPED_WITH_REQUEST : child.restart === "rerun" ? "Stopped before it resumed" : "Stopped before it started",
-        "cancelled", "stopped");
-      cancelled.push(child.id);
-    }
-    return cancelled;
+  private cancelGiven(job: Assignment): void {
+    const unstarted = job.status === "queued" && (job.executions === 0 || job.restart === "rerun");
+    this.cancelTree(job, !unstarted ? STOPPED_WITH_REQUEST : job.restart === "rerun" ? "Stopped before it resumed" : "Stopped before it started",
+      "cancelled", "stopped");
   }
 
   status(id: string): StatusView | undefined {

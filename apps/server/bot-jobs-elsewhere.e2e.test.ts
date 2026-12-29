@@ -332,6 +332,23 @@ it("ends a job the same way on both devices when a stop crosses the answer, also
   expect(bots.unplanned(desk, press)).toEqual([]);
 }, 120_000);
 
+it("says a job had already finished when its answer crosses a stop of everything", async () => {
+  const [desk, press] = await pair("Late Cross");
+  bots.script(desk, { key: "seal-go", match: ["SEAL-GO"], steps: [{ arguments: { ...ask(press, "Seal", "SEAL-CUT: cut it").arguments, reply: "none" } }], reply: "It has it." },
+    { key: "seal-stop", match: ["SEAL-STOP"], steps: [{ tool: "stop_thread", arguments: { all: true } }], reply: "Told you." });
+  bots.script(press, { key: "seal-cut", match: ["SEAL-CUT"], readyFile: bots.gate("seal-runs"), gateFile: bots.gate("seal"), reply: "The seal is cut." });
+  await bots.say(desk, "SEAL-GO");
+  await bots.reached("seal-runs");
+  await soon(() => states(desk)).toEqual({ Seal: "working" });
+  await bots.settled(desk);
+  const hear = bots.wires[1]!.replaceAnswer((one) => one.route === "bot-job-state", { status: 504, error: "Too slow." });
+  bots.open("seal");
+  await soon(() => states(press)).toEqual({ Seal: "replied" });
+  await bots.say(desk, "SEAL-STOP");
+  await soon(() => bots.told("seal-stop")).toEqual(['Already finished: the job "Seal" for Late Cross Press.']);
+  hear();
+}, 120_000);
+
 it("stops a stopped job's subagent on another device once that device can be told, also after a restart here", async () => {
   const desk = await bots.bot(here, "Owed Desk"), press = await bots.bot(here, "Owed Press");
   bots.script(desk, { key: "owed-go", match: ["OWED-GO"], steps: [ask(press, "Kite", "OWED-KITE: build it")], reply: "Asked." });
@@ -351,6 +368,78 @@ it("stops a stopped job's subagent on another device once that device can be tol
 
   await soon(sewing).toEqual(false);
   expect(bots.unplanned(desk, press)).toEqual([]);
+}, 120_000);
+
+it("stops with stop_thread all the jobs an earlier, finished request gave, on both devices with their threads, and leaves them to a plain stop and another bot's job alone", async () => {
+  const desk = await bots.bot(here, "Late Desk"), near = await bots.bot(here, "Late Near"), other = await bots.bot(here, "Late Other");
+  const far = await bots.bot(there, "Late Far");
+  await soon(async () => (await bots.api(here, "GET", "bots?messages=0")).body.bots.some((one: { id: string; deviceOffline?: boolean }) => one.id === far.id && one.deviceOffline === false)).toEqual(true);
+  const handOn = (to: ScriptedBot, title: string, message: string) => ({ arguments: { ...ask(to, title, message).arguments, reply: "none" } });
+  const never = bots.gate("late-never");
+  bots.script(desk,
+    { key: "late-go", match: ["LATE-GO"], steps: [handOn(near, "Kiln", "LATE-KILN: fire it"), handOn(far, "Loom", "LATE-LOOM: weave it")], reply: "Both have it." },
+    { key: "late-busy", match: ["LATE-BUSY"], readyFile: bots.gate("late-busy"), gateFile: never, reply: "Never said." },
+    { key: "late-stop", match: ["LATE-STOP"], steps: [{ tool: "stop_thread", arguments: { all: true } }], reply: "Stopped." },
+    { key: "late-again", match: ["LATE-AGAIN"], steps: [{ tool: "stop_thread", arguments: { all: true } }], reply: "Nothing left." });
+  bots.script(other, { key: "late-other", match: ["LATE-OTHER"], steps: [handOn(near, "Oven", "LATE-OVEN: heat it")], reply: "Handed on." });
+  const waitsForThread = (title: string) => [
+    { key: `late-${title}`, match: [`LATE-${title.toUpperCase()}:`], steps: [start(`${title} part`, `LATE-PART-${title}`)], reply: "A thread does it." },
+    { key: `late-part-${title}`, match: [`LATE-PART-${title}`], readyFile: bots.gate(`late-${title}`), gateFile: never, reply: "Never said." },
+  ];
+  bots.script(near, ...waitsForThread("Kiln"), ...waitsForThread("Oven"));
+  bots.script(far, ...waitsForThread("Loom"));
+  const working = async (bot: ScriptedBot) => (await bots.tasks(bot)).filter((task) => task.busy).map((task) => task.title).sort();
+
+  await bots.say(other, "LATE-OTHER");
+  await bots.reached("late-Oven");
+  await bots.say(desk, "LATE-GO");
+  await bots.reached("late-Kiln");
+  await bots.reached("late-Loom");
+  await bots.settled(desk);
+
+  await bots.say(desk, "LATE-BUSY");
+  await bots.reached("late-busy");
+  expect((await bots.api(here, "POST", `bots/${desk.id}/interrupt`, { threadId: desk.threadId })).status).toBe(200);
+  await bots.settled(desk);
+  expect([await working(near), await working(far)]).toEqual([["Kiln part", "Oven part"], ["Loom part"]]);
+
+  await bots.say(desk, "LATE-STOP");
+  await soon(() => bots.told("late-stop")).toEqual(['Stopped: the job "Kiln" for Late Near; the job "Loom" for Late Far.']);
+  await soon(async () => [await working(near), await working(far)]).toEqual([["Oven part"], []]);
+  await soon(() => states(desk)).toEqual({ Kiln: "stopped", Loom: "stopped" });
+  await bots.settled(desk);
+
+  await bots.say(desk, "LATE-AGAIN");
+  await soon(() => bots.told("late-again")).toEqual(["Nothing this chat started was running: no threads and no jobs for other bots."]);
+  expect(await working(near)).toEqual(["Oven part"]);
+  expect(bots.unplanned(desk, near, far, other)).toEqual([]);
+}, 120_000);
+
+it("doesn't call a job stopped while its device is off, says so again when asked again, and stops it once the device is back", async () => {
+  const [desk, press] = await pair("Dark"), mate = await bots.bot(here, "Dark Mate");
+  const stopAll = (key: string) => ({ key, match: [key.toUpperCase()], steps: [{ tool: "stop_thread", arguments: { all: true } }], reply: "Told you." });
+  bots.script(desk, { key: "dark-go", match: ["DARK-GO"], steps: [ask(press, "Lamp", "DARK-LAMP: light it"), ask(mate, "Shade", "DARK-SHADE: sew it")].map((step) => ({ arguments: { ...step.arguments, reply: "none" } })), reply: "They have it." },
+    stopAll("dark-first"), stopAll("dark-second"), stopAll("dark-third"));
+  bots.script(mate, { key: "dark-shade", match: ["DARK-SHADE"], steps: [ask(press, "Cloth", "DARK-CLOTH: weave it")], reply: "Asked." });
+  bots.script(press, ...["lamp", "cloth"].map((name) => ({ key: `dark-${name}`, match: [`DARK-${name.toUpperCase()}`], repeat: true, readyFile: bots.gate(`${name}-runs`), gateFile: bots.gate(`no-${name}`), reply: "Never said." })));
+  await bots.say(desk, "DARK-GO");
+  await bots.reached("lamp-runs");
+  await bots.reached("cloth-runs");
+  await bots.settled(desk);
+  await there.stop();
+
+  const unconfirmed = 'Couldn\'t confirm stopped: the job "Lamp" for Dark Press; the job "Cloth" for Dark Press. Tell the person these may still be running.';
+  for (const [key, told] of [["dark-first", `Stopped: the job "Shade" for Dark Mate.\n${unconfirmed}`], ["dark-second", unconfirmed]] as const) {
+    await bots.say(desk, key.toUpperCase());
+    await soon(() => bots.told(key)).toEqual([told]);
+    await bots.settled(desk);
+  }
+
+  await there.start();
+  await soon(async () => [await states(press), (await bots.tasks(press)).some((task) => task.busy)]).toEqual([{ Lamp: "stopped", Cloth: "stopped" }, false]);
+  await soon(() => states(desk)).toEqual({ Lamp: "stopped", Shade: "stopped" });
+  await bots.say(desk, "DARK-THIRD");
+  await soon(() => bots.told("dark-third")).toEqual(["Nothing this chat started was running: no threads and no jobs for other bots."]);
 }, 120_000);
 
 it("waits for a device that is off, and gets the answer once it is back, also after a restart in the middle", async () => {
