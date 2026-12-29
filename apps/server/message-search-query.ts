@@ -1,4 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
+import { splitTranscriptAttachments } from "../web/src/lib/composer-attachments.ts";
 import { plainPreviewText } from "../web/src/lib/plain-preview.ts";
 
 export interface SearchHit {
@@ -70,6 +71,11 @@ export const CLEARED_OR_DAMAGED_ROW = "kind = 'compaction' AND CASE WHEN json_va
 export const afterLatestReset = (alias: string) =>
   `${alias}.at > COALESCE((SELECT MAX(at) FROM messages WHERE thread_id = ${alias}.thread_id AND ${CLEARED_OR_DAMAGED_ROW}), -1)`;
 
+function wordsAndFileNames(text: string): string {
+  const { display, images, files } = splitTranscriptAttachments(text);
+  return [display, ...[...images, ...files].map(({ name }) => name)].filter(Boolean).join("\n");
+}
+
 const NOT_IN_TRIGRAM_INDEX = "kind = 'design'";
 
 export function searchMessagesInDatabase(database: DatabaseSync, query: string, limit = 40, threadId?: string): SearchHit[] {
@@ -99,7 +105,8 @@ export function searchMessagesInDatabase(database: DatabaseSync, query: string, 
     from_name: string | null;
   }>;
   return rows.map((row) => {
-    const raw = row.kind === "activity" ? (row.tool_name ?? "") : (row.text ?? "");
+    const text = row.text ?? "";
+    const raw = row.kind === "activity" ? (row.tool_name ?? "") : row.role === "user" ? wordsAndFileNames(text) : text;
     const plain = row.kind === "activity" ? raw : plainPreviewText(raw);
     const haystack = plain.toLowerCase().includes(needle) ? plain : raw;
     const hitAt = Math.max(0, haystack.toLowerCase().indexOf(needle));

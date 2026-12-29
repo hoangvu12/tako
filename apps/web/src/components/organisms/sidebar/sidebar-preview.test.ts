@@ -137,6 +137,15 @@ describe("sidebar previews", () => {
     expect(sent([file("application/pdf", "trip.pdf")], "Here is your checklist.")).toBe("Here is your checklist.");
   });
 
+  it("says what the person wrote beside a photo or file, and what they sent when they wrote nothing", () => {
+    const tag = (kind: "image" | "file", name: string) => `<attached-${kind} path="/home/me/files/0d54a996-${name}" name="${name}" />`;
+    const sent = (...lines: string[]) => botPreview(bot, [message({ role: "user", text: lines.join("\n\n") })], []);
+    expect(sent("Where do these go?", tag("image", "tulips.png"))).toBe("Where do these go?");
+    expect(sent(tag("image", "tulips.png"))).toBe("Sent 1 image");
+    expect(sent(tag("image", "tulips.png"), tag("image", "beds.jpg"))).toBe("Sent 2 images");
+    expect(sent(tag("file", "seeds.pdf"))).toBe("Sent 1 PDF");
+  });
+
   it("quotes the reply, not Partly done, when the reply already says what failed", () => {
     const visible = [message({ role: "user", text: "Email Maya" }), message({ text: "I couldn't send it: Gmail isn't connected." })];
     const owned = message({ kind: "activity", tool: { name: "error: Gmail send failed", ok: false, partial: true, owned: true } });

@@ -15,6 +15,7 @@ import { lowerFirst } from "@/lib/lower-first";
 import { scriptToDo } from "@/lib/script-list";
 import { sidebarConnectorPreview } from "@/lib/sidebar-layout";
 import { plainPreviewText } from "@/lib/plain-preview";
+import { splitTranscriptAttachments } from "@/lib/composer-attachments";
 import { isAutoApprovalChip } from "../../../../../../packages/shared/auto-approval";
 import { isClientCancellation, isStoppedTurnName } from "../../../../../../packages/shared/client-cancel";
 import { apartThread } from "../../../../../../packages/shared/wire";
@@ -119,15 +120,22 @@ export function waitingLine(bot: Bot, visible: Message[], instances: InstanceInf
   return appActionLine(card) || (wait && askLine(wait)) || plainPreviewText(jobAsk(visible)?.label ?? "") || lastLine(bot, untilBotsLastLine(visible), instances);
 }
 
-const plainTexts = new WeakMap<Message, string>();
+type SentFile = { kind: string; mime: string; name?: string };
+type Said = { words: string; sent: readonly SentFile[] };
 
-function plainText(message: Message): string {
-  let plain = plainTexts.get(message);
-  if (plain === undefined) {
-    plain = plainPreviewText(message.text ?? "");
-    plainTexts.set(message, plain);
-  }
-  return plain;
+const saidIn = new WeakMap<Message, Said>();
+
+function readSaid({ role, text = "", attachments = [] }: Message): Said {
+  if (role !== "user") return { words: plainPreviewText(text), sent: attachments };
+  const { display, images, files } = splitTranscriptAttachments(text);
+  const typed = (kind: "image" | "file") => ({ name }: { name: string }): SentFile => ({ kind, mime: "", name });
+  return { words: plainPreviewText(display), sent: [...images.map(typed("image")), ...files.map(typed("file")), ...attachments] };
+}
+
+function saidLine(message: Message): string {
+  const said = saidIn.get(message) ?? readSaid(message);
+  saidIn.set(message, said);
+  return said.words || sentPreview(said.sent);
 }
 
 export function lastLine(bot: Bot, visible: Message[], instances: InstanceInfo[]): string {
@@ -145,7 +153,7 @@ export function lastLine(bot: Bot, visible: Message[], instances: InstanceInfo[]
   const peer = peerLine(last);
   if (peer) return `${peer.name}: ${plainPreviewText(peer.body)}`;
   if (last.role !== "user" && isClientCancellation(last.text ?? "")) return t("chat.turnStopped");
-  return plainText(last) || sentPreview(last.attachments);
+  return saidLine(last);
 }
 
 type SentKind = "pdf" | "spreadsheet" | "video" | "image" | "audio" | "document" | "file";
@@ -160,9 +168,9 @@ const SENT = {
   file: ["sidebar.preview.sent.file.one", "sidebar.preview.sent.file.many"],
 } as const satisfies Record<SentKind, readonly [string, string]>;
 
-function sentKind(attachment: NonNullable<Message["attachments"]>[number]): SentKind {
+function sentKind(attachment: SentFile): SentKind {
   const mime = attachment.mime.toLowerCase();
-  const name = ("name" in attachment ? attachment.name ?? "" : "").toLowerCase();
+  const name = (attachment.name ?? "").toLowerCase();
   const ext = name.includes(".") ? name.slice(name.lastIndexOf(".") + 1) : "";
   if (attachment.kind === "image" || mime.startsWith("image/")) return "image";
   if (attachment.kind === "audio" || mime.startsWith("audio/")) return "audio";
@@ -173,8 +181,8 @@ function sentKind(attachment: NonNullable<Message["attachments"]>[number]): Sent
   return "file";
 }
 
-export function sentPreview(attachments: Message["attachments"]): string {
-  if (!attachments?.length) return "";
+function sentPreview(attachments: readonly SentFile[]): string {
+  if (!attachments.length) return "";
   const kinds = new Set(attachments.map(sentKind));
   const kind = kinds.size === 1 ? [...kinds][0]! : "file";
   const count = attachments.length;

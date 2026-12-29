@@ -72,3 +72,9 @@ it("shows a snippet as words, without the markdown around them", () => {
   expect(hit?.snippet).toBe("Mug prices Shop Price Ours 28");
   expect(hit?.snippet.slice(hit.matchStart, hit.matchStart + hit.matchLength)).toBe("Ours");
 });
+
+it("shows a photo the person sent by its name in a snippet, never by where it is stored", () => {
+  insertMessage("d", { id: "m4", at: 4, role: "user", kind: "text", text: 'Where do these go?\n\n<attached-image path="/home/me/files/0d54a996.png" name="tulips.png" />' });
+  expect(searchMessages("these go", 1, "d")[0]?.snippet).toBe("Where do these go? tulips.png");
+  expect(searchMessages("tulips", 1, "d")[0]).toMatchObject({ snippet: "Where do these go? tulips.png", matchStart: 19, matchLength: 6 });
+});
