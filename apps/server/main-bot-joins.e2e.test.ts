@@ -89,8 +89,9 @@ it("hands an old main bot's routines, waits and memory to the main bot on Home o
   write(serverA, old.id, "memory/plants.md", "- 2026-11-02 · Basil likes sun\n");
   write(home, main.id, "MEMORY.md", "# House\n\nBins go out on Monday.\n");
   write(home, main.id, "memory/plants.md", "- 2026-10-01 · Mint spreads\n");
+  const lunch = Date.now() + 60_000;
   writeFileSync(serverA.planPath, JSON.stringify({ [old.id]: { script: [{ key: "wait", match: ["Wait for lunch"], reply: "Done.", steps: [
-    { tool: "wait_until", arguments: { label: "lunch", kind: "time", minutes: 2 } },
+    { tool: "wait_until", arguments: { label: "lunch", kind: "time", at: new Date(lunch).toISOString() } },
     { tool: "wait_until", arguments: { label: "the export", kind: "file_exists", path: join(serverA.dataDir, "never.csv") } },
   ] }] } }));
   await ok(serverA, "POST", `/api/bots/${old.id}/messages`, { text: "Wait for lunch" });
@@ -140,6 +141,7 @@ it("hands an old main bot's routines, waits and memory to the main bot on Home o
   for (const server of [serverA, laptopC]) await expect.poll(() => mainBots(server), POLL).toEqual([]);
   await expect.poll(() => routines(home), POLL).toEqual({ "Seeds on": { bot: main.id, on: true }, "Seeds off": { bot: main.id, on: false } });
 
+  expect(Date.now()).toBeLessThan(lunch);
   expect(await routines(serverA)).toEqual({});
   const { skills } = await ok(home, "GET", `/api/bots/${main.id}/skills`);
   expect((skills as any[]).filter((skill) => skill.enabled).map((skill) => skill.name)).toEqual(["bins", "compost", "prune"]);
