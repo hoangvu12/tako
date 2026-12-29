@@ -46,7 +46,7 @@ async function moves(bot: Bot, from: LinkedServer, to: LinkedServer, staysBehind
 }
 
 beforeAll(async () => {
-  linked = await launchLinkedServers(["laptop-c", "desktop-f"], { instances: { claude: engine("Fixture") } });
+  linked = await launchLinkedServers(["laptop-c", "desktop-f"], { instances: { claude: engine("Fixture") }, env: { TAKO_TEST_LINK_CLOCK: "1" } });
   [laptopC, desktopF] = linked.servers as [LinkedServer, LinkedServer];
   await laptopC.stop();
   const config = join(laptopC.dataDir, "config.json");
@@ -61,7 +61,7 @@ afterAll(async () => {
 }, 60_000);
 
 it("a turn waiting for a usage limit goes on once wherever its bot lives by then, never after it was stopped there, and is named first when it can't", async () => {
-  writeFileSync(limitedFile, JSON.stringify({ status: "rejected", rateLimitType: "five_hour", resetsAt: Math.floor(Date.now() / 1000) + 45 }));
+  writeFileSync(limitedFile, JSON.stringify({ status: "rejected", rateLimitType: "five_hour", resetsAt: Math.floor(Date.now() / 1000) + 20 }));
   const there = await refusedByTheLimit("Kestrel", "Write the garden report");
   const andBack = await refusedByTheLimit("Siskin", "Write the shed report");
   const stays = await refusedByTheLimit("Wren", "Write the pond report", "claudeWork");
