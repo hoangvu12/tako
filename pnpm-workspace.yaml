@@ -9,7 +9,6 @@ supportedArchitectures:
     - arm64
     - x64
 allowBuilds:
-  electron: true # postinstall downloads the Electron dist
   esbuild: true # postinstall validates the platform binary
   electron-winstaller: false # unused — Windows builds ship NSIS
 # Transitive packages whose parents still allow a release with a published advisory: mermaid allows an older dompurify
