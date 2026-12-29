@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { BotDialogs, dialogAnswerOf, dialogNote, PageWatch, localDevToolsUrl, stoppedLoad, withoutInlineDialogAnswer, withoutDialogWarning } from "./browser-dialogs.ts";
 import type { Cdp, CdpListeners } from "./browser-sites.ts";
 
-async function watching(options?: { closesAlerts: boolean }) {
+async function watching(options?: { onAlert: (message: string) => void; closesAlertsAfterMs: number }) {
   let listeners: CdpListeners = {};
   const cdp: Cdp = { send: vi.fn(async () => ({})), close: vi.fn() };
   const changes: unknown[] = [];
@@ -36,11 +36,22 @@ describe("a browser's page dialogs", () => {
     expect(watch.opened).toBe(1);
   });
 
-  it("closes alerts where the engine leaves them open, and no question", async () => {
-    const { cdp, emit } = await watching({ closesAlerts: true });
-    emit("Page.javascriptDialogOpening", { type: "alert", message: "Hi" }, "page-1");
-    emit("Page.javascriptDialogOpening", { type: "confirm", message: "Delete it?" }, "page-2");
-    expect(vi.mocked(cdp.send).mock.calls.filter(([method]) => method === "Page.handleJavaScriptDialog")).toEqual([["Page.handleJavaScriptDialog", { accept: true }, "page-1"]]);
+  it("says what an alert said, and closes only one the engine leaves standing", async () => {
+    vi.useFakeTimers();
+    try {
+      const said: string[] = [];
+      const { cdp, emit } = await watching({ onAlert: (message) => said.push(message), closesAlertsAfterMs: 500 });
+      const closed = () => vi.mocked(cdp.send).mock.calls.filter(([method]) => method === "Page.handleJavaScriptDialog").map(([, , session]) => session);
+      emit("Page.javascriptDialogOpening", { type: "alert", message: "Saved" }, "page-1");
+      emit("Page.javascriptDialogClosed", {}, "page-1");
+      emit("Page.javascriptDialogOpening", { type: "confirm", message: "Delete it?" }, "page-1");
+      emit("Page.javascriptDialogOpening", { type: "alert", message: "Welcome" }, "page-2");
+      vi.advanceTimersByTime(499);
+      expect(closed()).toEqual([]);
+      vi.advanceTimersByTime(1);
+      expect(closed()).toEqual(["page-2"]);
+      expect(said).toEqual(["Saved", "Welcome"]);
+    } finally { vi.useRealTimers(); }
   });
 
   it("answers on the page that asked, and only while it asks", async () => {

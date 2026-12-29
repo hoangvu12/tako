@@ -1,7 +1,9 @@
 // agent-browser 0.45.1 answers a page's alert and beforeunload itself, but a confirm or prompt stays open and unseen in its
 // headless Chrome, which holds every input to that page until it is answered. A second DevTools client sees and answers
-// it; it must enable the Page domain before the dialog opens, since a page blocked by one answers nothing. On Windows
-// alerts stay open too: agent-browser logs each one first, to a pipe nobody reads any more, and that ends its answering.
+// it; it must enable the Page domain before the dialog opens, since a page blocked by one answers nothing. It closes alerts
+// too: on Windows agent-browser logs each one first, to a pipe nobody reads any more, and that ends its answering, and
+// everywhere it leaves one that a new page shows while it loads standing for 16 to 50 s. The others it closes itself, and a
+// second close would answer the question the page asks next.
 // It also has Chrome hold every new page until it has set it up, which it does only between commands, so a click whose
 // window.open is held waits 30 s for itself; a release by any client ends that (Chrome 156).
 import { BROWSER_CONTROL_TOOL, knownCall } from "./browser/control-step.ts";
@@ -36,7 +38,9 @@ type Open = { session: string; dialog: PageDialog } | null;
 
 export class PageWatch {
   readonly #onChange: (dialog: PageDialog | null) => void;
-  readonly #closesAlerts: boolean;
+  readonly #onAlert: ((message: string) => void) | undefined;
+  readonly #closesAlertsAfterMs: number;
+  readonly #standingAlerts = new Map<string | undefined, ReturnType<typeof setTimeout>>();
   readonly #onPage: (() => void) | undefined;
   readonly #releasesNewPages: () => boolean;
   #cdp: Cdp | null = null;
@@ -47,9 +51,10 @@ export class PageWatch {
   readonly #openers = new Map<string, string>();
   readonly #pages = new Map<string, { targetId: unknown; isLoading: boolean; entry?: PageEntry }>();
 
-  constructor(onChange: (dialog: PageDialog | null) => void, { closesAlerts = false, onPage, releasesNewPages = () => false }: { closesAlerts?: boolean; onPage?: () => void; releasesNewPages?: () => boolean } = {}) {
+  constructor(onChange: (dialog: PageDialog | null) => void, { onAlert, closesAlertsAfterMs = 0, onPage, releasesNewPages = () => false }: { onAlert?: (message: string) => void; closesAlertsAfterMs?: number; onPage?: () => void; releasesNewPages?: () => boolean } = {}) {
     this.#onChange = onChange;
-    this.#closesAlerts = closesAlerts;
+    this.#onAlert = onAlert;
+    this.#closesAlertsAfterMs = closesAlertsAfterMs;
     this.#onPage = onPage;
     this.#releasesNewPages = releasesNewPages;
   }
@@ -62,6 +67,7 @@ export class PageWatch {
   async start(url: string, connect: (url: string, timeoutMs: number, listeners: CdpListeners) => Promise<Cdp> = connectCdp): Promise<void> {
     const cdp = await connect(url, 10_000, {
       event: ({ method, params, sessionId }) => {
+        if (method === "Page.javascriptDialogClosed" || method === "Page.javascriptDialogOpening") this.#forgetAlert(sessionId);
         if (method === "Target.attachedToTarget" && (params?.targetInfo as { type?: unknown } | undefined)?.type === "page" && typeof params?.sessionId === "string") {
           const session = params.sessionId, { targetId, openerId } = params.targetInfo as { targetId: string; openerId?: string };
           this.#pages.set(session, { targetId, isLoading: false });
@@ -75,8 +81,12 @@ export class PageWatch {
         } else if (method === "Target.targetInfoChanged") {
           const { targetId } = params!.targetInfo as { targetId: unknown };
           for (const [session, page] of this.#pages) if (page.targetId === targetId) void this.#readEntry(session);
-        } else if (method === "Page.javascriptDialogOpening" && this.#closesAlerts && (params?.type === "alert" || params?.type === "beforeunload")) {
-          void cdp.send("Page.handleJavaScriptDialog", { accept: true }, sessionId).catch(() => undefined);
+        } else if (method === "Page.javascriptDialogOpening" && this.#onAlert && (params?.type === "alert" || params?.type === "beforeunload")) {
+          if (params.type === "alert") this.#onAlert(String(params.message ?? "").slice(0, MESSAGE_LIMIT));
+          this.#standingAlerts.set(sessionId, setTimeout(() => {
+            this.#standingAlerts.delete(sessionId);
+            void cdp.send("Page.handleJavaScriptDialog", { accept: true }, sessionId).catch(() => undefined);
+          }, this.#closesAlertsAfterMs));
         } else if (method === "Page.javascriptDialogOpening" && sessionId && (params?.type === "confirm" || params?.type === "prompt")) {
           this.#set({ session: sessionId, dialog: {
             type: params.type,
@@ -93,6 +103,11 @@ export class PageWatch {
     if (this.#closed) { cdp.close(); return; }
     this.#cdp = cdp;
     await cdp.send("Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: false, flatten: true });
+  }
+
+  #forgetAlert(session: string | undefined): void {
+    clearTimeout(this.#standingAlerts.get(session));
+    this.#standingAlerts.delete(session);
   }
 
   #set(open: Open): void {
@@ -161,6 +176,7 @@ export class PageWatch {
     this.#cdp?.close();
     this.#cdp = null;
     this.#pages.clear();
+    for (const session of this.#standingAlerts.keys()) this.#forgetAlert(session);
     this.#set(null);
   }
 }
@@ -191,6 +207,8 @@ export function dialogNote(dialog: PageDialog, answer: DialogAnswer, again = "ma
   return `${asked} ${CANCELLED}, so it did not get a yes. To answer OK instead, ${again} with "dialog": "accept"${dialog.type === "prompt" ? ' and "promptText": "your answer"' : ""}.`;
 }
 
+const alertNote = (message: string) => `The page showed ${JSON.stringify(message)} (an alert) and Tako closed it.`;
+
 /** agent-browser 0.45.1 warns that a dialog is open and how to answer it, inside a JSON answer and after every answer;
  * once Tako answered the dialog that is no longer so. */
 export function withoutDialogWarning(result: unknown): unknown {
@@ -208,9 +226,10 @@ export function withoutDialogWarning(result: unknown): unknown {
 }
 
 export type DevToolsOf = () => Promise<string | null>;
-type Watched = { watch: PageWatch; call: (DialogAnswer & { asked: PageDialog[] }) | null };
+type Watched = { watch: PageWatch; call: (DialogAnswer & { asked: PageDialog[]; alerts: Set<string> }) | null };
 type Connect = (url: string, timeoutMs: number, listeners: CdpListeners) => Promise<Cdp>;
 const RETRY_MS = 15_000;
+const LEFT_TO_ENGINE_MS = 500;
 const SITE_ANSWER_MS = 30_000;
 /** agent-browser 0.45.1 gives an address 25 s to answer, but leaves Chrome loading it, and until that is stopped the page
  * answers no other call. */
@@ -259,7 +278,7 @@ export class BotDialogs {
       if (!dialog || !call || this.#personHolds(session)) return;
       call.asked.push(dialog);
       void entry.watch.answer(call.accept, call.promptText);
-    }, { closesAlerts: process.platform === "win32", releasesNewPages: () => !this.#pagesAreReleased(session) }), call: null };
+    }, { onAlert: (message) => { entry.call?.alerts.add(message); }, closesAlertsAfterMs: process.platform === "win32" ? 0 : LEFT_TO_ENGINE_MS, releasesNewPages: () => !this.#pagesAreReleased(session) }), call: null };
     this.#watched.set(session, entry);
     await entry.watch.start(url, this.#connect).catch(() => entry.watch.close());
     return entry.watch.closed ? null : entry;
@@ -269,7 +288,7 @@ export class BotDialogs {
     const { name: asked, arguments: args } = (params ?? {}) as { name?: unknown; arguments?: Record<string, unknown> };
     const name = knownCall(String(asked), args ?? {}).name;
     const watched = devTools ? await this.#watch(session, devTools) : null;
-    const call = { ...dialogAnswerOf(params), asked: [] as PageDialog[] };
+    const call = { ...dialogAnswerOf(params), asked: [] as PageDialog[], alerts: new Set<string>() };
     if (watched && name !== BROWSER_DIALOG_TOOL) {
       watched.call = call;
       const open = watched.watch.dialog;
@@ -292,7 +311,8 @@ export class BotDialogs {
       // agent-browser 0.45.1 answers a stopped back or forward as if it had gone there, naming the page it stayed on
       if (stoppedAfter) return { isError: true, content: [{ type: "text", text: siteDidNotAnswer(stoppedAfter) }] };
       if (!watched && (name === "agent_browser_open" || name === "agent_browser_tab_new")) this.#tried.delete(session);
-      return call.asked.length ? withNote(withoutDialogWarning(result), call.asked.map((dialog) => dialogNote(dialog, call, asked === BROWSER_CONTROL_TOOL ? "give only that step again" : undefined)).join("\n")) : result;
+      const notes = [...[...call.alerts].map(alertNote), ...call.asked.map((dialog) => dialogNote(dialog, call, asked === BROWSER_CONTROL_TOOL ? "give only that step again" : undefined))];
+      return notes.length ? withNote(withoutDialogWarning(result), notes.join("\n")) : result;
     } finally {
       over = true;
       if (timer) clearTimeout(timer);

@@ -47,6 +47,8 @@ const PAGES: Record<string, string> = {
   "/form": `<form action=/form method=get><label>Name <input id=name name=name></label><label>Password <input id=pass type=password></label><label><input id=ok type=checkbox> Agree</label>
     <select id=size><option>Small</option><option>Large</option></select><button id=send>Send</button></form><p>Shown <script>document.write(performance.timeOrigin)</script></p><a id=away href="/slowpage">Away</a>`,
   "/slowpage": `<h1>Arrived</h1>`,
+  "/greets": `<button id=go onclick="window.open('/greeting')">Go</button>`,
+  "/greeting": `<h1>Come in</h1><script>alert('Welcome')</script>`,
   "/shadow": `<my-card></my-card><script>customElements.define('my-card',class extends HTMLElement{connectedCallback(){const r=this.attachShadow({mode:'open'});r.innerHTML='<button id=in>Inside</button><p>Closed</p>';
     r.querySelector('button').onclick=()=>${SLOW("r.querySelector('p').textContent='Open'")}}})</script>`,
   "/menu": `<style>#sub{display:none}#top:hover #sub{display:block}</style><div id=top>Menu<div id=sub><button>Settings</button></div></div>`,
@@ -235,6 +237,13 @@ describe("what a bot hears after a step on a website, on the real engine", () =>
     expect(await click("#send")).toMatch(/The page is now .*\/form\?name=/u);
     expect(await click("#send")).toContain("The page loaded again");
     expect(await click("#away")).toMatch(/The page is now .*\/slowpage/u);
+  }, 60_000);
+
+  run("goes on at once in a new tab whose page shows an alert while it loads, and hears what it said", async () => {
+    await open("/greets");
+    const answer = await click("#go");
+    expect(answer).toContain('The page showed "Welcome" (an alert) and Tako closed it.');
+    expect(answer).toMatch(/The page is now .*\/greeting/u);
   }, 60_000);
 
   run("sees into web components, menus that open on hover, and a question asked late", async () => {
