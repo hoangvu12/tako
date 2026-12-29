@@ -29,8 +29,8 @@ export const WATCHER_SOURCE = `(function () {
   var tooWide = function () {
     var room = document.documentElement.clientWidth, found = [];
     var scrolls = function (element) {
-      for (var up = element.parentElement; up; up = up.parentElement) if (getComputedStyle(up).overflowX !== "visible") return true;
-      return false;
+      for (var up = element.parentElement; up && up !== document.documentElement; up = up.parentElement) if (getComputedStyle(up).overflowX !== "visible") return true;
+      return /hidden|clip/.test(getComputedStyle(document.documentElement).overflowX);
     };
     Array.prototype.forEach.call(document.body ? document.body.querySelectorAll("*") : [], function (element) {
       if (found.length >= 3 || found.some(function (one) { return one.element.contains(element); })) return;

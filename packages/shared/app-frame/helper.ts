@@ -34,6 +34,7 @@ export const APP_THEME_STYLE = [
   "body{margin:0;color:var(--color-text-primary);font:14px/1.5 var(--font-sans);accent-color:var(--color-text-info)}",
   `body>${FIRST},body>${FIRST}>${FIRST}{margin-top:0}body>${LAST},body>${LAST}>${LAST}{margin-bottom:0}`,
   "a{color:var(--color-text-info)}",
+  ":root[data-fits]{overflow-y:hidden!important}:root[data-fits],:root[data-fits]>body{min-height:0!important}",
   ":focus-visible{outline-offset:-2px}",
   "::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{border:3px solid transparent;border-radius:9999px;background-clip:padding-box;background-color:var(--color-border-primary)}::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}",
   "code,kbd,pre,samp{font-family:var(--font-mono)}",
@@ -99,25 +100,23 @@ export const APP_HELPER_SOURCE = `(function () {
   var measure = function () {
     var body = document.body;
     var boxes = body ? [root, body] : [root];
-    var saved = boxes.map(function (box) { return [box.style.height, box.style.minHeight, box.style.maxHeight]; }), overflow = root.style.overflow;
-    root.style.setProperty("overflow", "hidden", "important");
+    root.removeAttribute("data-fits");
+    var isCutOff = boxes.some(function (box) { return /^(hidden|clip)$/.test(getComputedStyle(box).overflowY); });
+    var saved = boxes.map(function (box) { return box.getAttribute("style"); });
     boxes.forEach(function (box) {
       box.style.setProperty("height", "max-content", "important");
       box.style.setProperty("min-height", "0", "important");
       box.style.setProperty("max-height", "none", "important");
     });
-    var height = Math.ceil(root.getBoundingClientRect().height);
+    root.style.setProperty("overflow", "hidden", "important");
+    if (body && getComputedStyle(body).position === "static") body.style.setProperty("position", "relative", "important");
+    var top = root.getBoundingClientRect().top, height = root.getBoundingClientRect().height;
+    if (body && !isCutOff) height = Math.max(height, body.getBoundingClientRect().top - top + body.scrollHeight);
     boxes.forEach(function (box, index) {
-      box.style.removeProperty("height");
-      box.style.removeProperty("min-height");
-      box.style.removeProperty("max-height");
-      if (saved[index][0]) box.style.height = saved[index][0];
-      if (saved[index][1]) box.style.minHeight = saved[index][1];
-      if (saved[index][2]) box.style.maxHeight = saved[index][2];
+      if (saved[index] === null) box.removeAttribute("style"); else box.setAttribute("style", saved[index]);
     });
-    root.style.removeProperty("overflow");
-    if (overflow) root.style.overflow = overflow;
-    return height;
+    var sidewaysBar = root.scrollWidth > root.clientWidth ? window.innerHeight - root.clientHeight : 0;
+    return Math.ceil(height + sidewaysBar);
   };
   var corners = function (left, top, width, height) {
     return [[left + 2, top + 2], [left + width - 3, top + 2], [left + 2, top + height - 3], [left + width - 3, top + height - 3]];
@@ -184,6 +183,10 @@ export const APP_HELPER_SOURCE = `(function () {
     var look = function () {
       isQueued = false;
       sayLook();
+      follow();
+      root.toggleAttribute("data-fits", !isAtRest && window.innerHeight === said);
+    };
+    var follow = function () {
       if (isAtRest && window.innerWidth === frameWidth) return;
       var height = measure(), before = measured, frameGrew = window.innerHeight - frameHeight, isResized = window.innerWidth !== frameWidth;
       var grew = height - before;

@@ -77,8 +77,16 @@ describe.skipIf(!enabled)("a look at a page in the hidden browser", () => {
   }, 60_000);
 
   it("measures a page whose height goes with its width without a scroll bar taking some of it", async () => {
-    const { seen } = await lookAt("<svg viewBox=\"0 0 100 200\" style=\"display:block;width:100%\"></svg><p style=\"margin:0;height:20px\">Below</p>");
-    expect(seen.map(({ height }) => height)).toEqual([560 * 2 + 20, 328 * 2 + 20]);
+    const { seen } = await lookAt("<svg viewBox=\"0 0 100 200\" style=\"display:block;width:100%\"></svg><p style=\"margin:0;height:30px\">Below</p>");
+    expect(seen.map(({ height }) => height)).toEqual([560 * 2 + 30, 328 * 2 + 30]);
+  }, 60_000);
+
+  it("counts what hangs out below the page, and not what the page itself cuts off", async () => {
+    const card = "<div style=\"position:relative;height:120px\"><div style=\"position:absolute;top:100px;width:90px;height:60px\">Tag</div></div>";
+    const loose = "<p>First</p><div style=\"position:absolute;top:60px;width:90px;height:140px\">Loose</div>";
+    const heights = [];
+    for (const page of [card, loose, `<style>body{overflow:hidden}</style>${card}`]) heights.push((await lookAt(page)).seen.map(({ height }) => height));
+    expect(heights).toEqual([[160, 160], [200, 200], [120, 120]]);
   }, 60_000);
 
   it("ends where the page's content ends, also with a style before it and a script after it", async () => {
