@@ -135,6 +135,9 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
   const notice = (threadId: string, { english, event }: AppLine, ok = true): void => {
     store.appendMessage(threadId, { role: "bot", kind: "activity", tool: { name: `notice: ${english}`, ok }, event });
   };
+  const carriedOn = (threadId: string, { english, event }: AppLine): void => {
+    store.appendMessage(threadId, { role: "bot", kind: "activity", tool: { name: `recovery: ${english}`, ok: true }, event });
+  };
   const cannotContinue = (threadId: string, why: string) => notice(threadId, appLine({ kind: "ai", state: "cannot-continue" }, why), false);
   const failedOver = (threadId: string, from: string, to: string, resetsAt: number | undefined): AppLine =>
     appLine({ kind: "ai", state: "switched", name: to, ...(resetsAt ? { until: resetsAt } : {}) }, failoverLine(from, to, resetsAt), failoverLine(from, to, resetsAt, deps.language?.(threadId)));
@@ -177,7 +180,7 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
     .sort((a, b) => a.createdAt - b.createdAt).at(-1)?.id;
 
   const carryOnWith = async (botId: string, threadId: string, limited: QuotaSwitchEngine, name: string, line: AppLine, asked: string | undefined, messageId: string | undefined): Promise<void> => {
-    notice(threadId, line);
+    carriedOn(threadId, line);
     try {
       await deps.carryOn!(botId, threadId, resumeNote({ engineName: aiProductName(limited, limited.instanceId), ...(asked ? { request: asked } : {}) }, null, TAKEOVER_CAUSE) + stepsRan(store, threadId, messageId), asked);
     } catch (error) {
@@ -221,7 +224,7 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
       cannotContinue(threadId, `switched to ${name}, but your message could not be found to send again. Send it again.`);
     } else {
       if (scope === "provider") console.log(`quota switch: ${threadId}: ${line.english}`);
-      else notice(threadId, line);
+      else carriedOn(threadId, line);
       try {
         await deps.resend(botId, threadId, original, original.replyToId ? store.messagesFor(threadId).find((message) => message.id === original.replyToId) : undefined, lineViaFields(original.via, original.callId));
       } catch (error) {

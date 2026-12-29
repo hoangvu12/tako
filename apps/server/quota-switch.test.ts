@@ -191,7 +191,7 @@ describe("quota switch", () => {
       expect(message).toMatchObject({ id: messageId, text: "how's the weather" });
       expect(replyTo).toMatchObject({ id: quoted });
       expect(spoken).toEqual({});
-      expect(notices()).toContainEqual({ name: expect.stringMatching(/^notice: Claude hit its limit(?: until [^,]+)?, Codex is answering\.$/), ok: true });
+      expect(notices()).toContainEqual({ name: expect.stringMatching(/^recovery: Claude hit its limit(?: until [^,]+)?, Codex is answering\.$/), ok: true });
       expect(told).toEqual([{ botId: bot.id, from: defaultSelection(), facts: { scope: "engine", backup: CODEX } }]);
       expect(moves, "so it goes back once the limit resets").toEqual([{ threadId: bot.threadId, from: defaultSelection(), to: CODEX }]);
     });
@@ -211,7 +211,7 @@ describe("quota switch", () => {
       expect(note).toContain(TAKEOVER_CAUSE);
       expect(note).toContain('"asked"');
       expect(request).toBe("asked");
-      expect(notices()).toContainEqual({ name: expect.stringMatching(/^notice: Claude hit its limit(?: until [^,]+)?, Codex is answering\.$/), ok: true });
+      expect(notices()).toContainEqual({ name: expect.stringMatching(/^recovery: Claude hit its limit(?: until [^,]+)?, Codex is answering\.$/), ok: true });
     });
 
     it("tells the backup which steps the cut-off turn ran and how each ended, since its own history does not have them", async () => {
@@ -350,7 +350,7 @@ describe("quota switch", () => {
       await limited({ messageId: said("hi") });
       expect(thread().modelSelection).toEqual({ instanceId: "claude", model: "claude-plan" });
       expect(resend).toHaveBeenCalledTimes(1);
-      expect(notices()).toContainEqual({ name: expect.stringMatching(/^notice: Claude \S+ hit its limit(?: until [^,]+)?, Claude claude-plan is answering\.$/), ok: true });
+      expect(notices()).toContainEqual({ name: expect.stringMatching(/^recovery: Claude \S+ hit its limit(?: until [^,]+)?, Claude claude-plan is answering\.$/), ok: true });
       expect(told[0]!.facts).toEqual({ scope: "credits", backup: { instanceId: "claude", model: "claude-plan" } });
     });
 
@@ -606,7 +606,7 @@ describe("quota switch", () => {
         await signedOut({ messageId });
         expect(notices()).toEqual([
           { name: `notice: ${NOTICE}`, ok: true, setup: true },
-          { name: "notice: continuing on Codex while Claude is signed out", ok: true },
+          { name: "recovery: continuing on Codex while Claude is signed out", ok: true },
         ]);
         expect(scopes).toEqual(["signed-out"]);
         expect(thread().modelSelection).toEqual(CODEX);

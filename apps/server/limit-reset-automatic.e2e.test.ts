@@ -1,5 +1,5 @@
 import { expect, it } from "vite-plus/test";
-import { codex, withLimitFixture, messagesOf, recoveryLines, noticeLines } from "./testing/limit-reset-fixture.ts";
+import { codex, withLimitFixture, messagesOf, recoveryLines } from "./testing/limit-reset-fixture.ts";
 
 it("with another AI signed in and no backup chosen, that AI carries the turn on by itself and the conversation goes back after the reset", async () => {
   await withLimitFixture({}, async ({ api, control, limit, lift, claudePrompts, evidence }) => {
@@ -11,7 +11,7 @@ it("with another AI signed in and no backup chosen, that AI carries the turn on 
     await control("send", "--bot", bot.id, "--task", threadId, "--text", "Draft the launch plan");
     expect((await control("wait", "--bot", bot.id, "--task", threadId, "--timeout", "30")).status).toBe("settled");
     const moved = await messagesOf(api, threadId);
-    expect(noticeLines(moved), "Codex carries on by itself").toEqual([expect.stringMatching(/^notice: Verification fixture hit its limit until .+, Codex is answering\.$/)]);
+    expect(recoveryLines(moved), "Codex carries on by itself").toEqual([expect.stringMatching(/^recovery: Verification fixture hit its limit until .+, Codex is answering\.$/)]);
     expect(moved.filter((message) => message.tool?.ok === false).every((message) => message.tool.resolvedAt), "the refused turn shows no card").toBe(true);
     expect(moved.findLast((message) => message.role === "bot" && message.kind === "text")).toMatchObject({ text: "done from fake codex" });
     const task = async (id: string) => (await api("GET", "/api/bots")).bots.find((entry: any) => entry.id === bot.id).tasks.find((entry: any) => entry.threadId === id);
