@@ -35,14 +35,17 @@ beforeAll(async () => {
   const { engine, chrome: program } = await realBrowser(scratch);
   engineBefore = process.env.TAKO_AGENT_BROWSER_PATH;
   process.env.TAKO_AGENT_BROWSER_PATH = engine;
-  site = createServer((_req, res) => { res.writeHead(200, { "content-type": "text/html" }).end(FORM); });
+  site = createServer(({ url, headers }, res) => {
+    const other = `http://pay.localhost:${headers.host!.split(":")[1]}/closes`;
+    res.writeHead(200, { "content-type": "text/html" }).end(url === "/framed" ? `<!doctype html><title>Pay</title><iframe width=600 height=300 src="${other}"></iframe>` : FORM);
+  });
   await new Promise<void>((listening) => site.listen(0, "127.0.0.1", listening));
   origin = `http://127.0.0.1:${(site.address() as AddressInfo).port}`;
 
   const passwordManager = join(scratch, "password-manager"), addresses = join(scratch, "addresses");
   mkdirSync(passwordManager);
   for (const [name, text] of Object.entries({
-    "manifest.json": JSON.stringify({ manifest_version: 3, name: "Passwords", version: "1", content_scripts: [{ matches: ["<all_urls>"], js: ["menu.js"] }], web_accessible_resources: [{ matches: ["<all_urls>"], resources: ["menu.html"] }] }),
+    "manifest.json": JSON.stringify({ manifest_version: 3, name: "Passwords", version: "1", content_scripts: [{ matches: ["<all_urls>"], js: ["menu.js"], all_frames: true }], web_accessible_resources: [{ matches: ["<all_urls>"], resources: ["menu.html"] }] }),
     "menu.html": "<p>Your passwords</p>", "menu.js": MENU,
   })) writeFileSync(join(passwordManager, name), text);
 
@@ -116,4 +119,19 @@ it.skipIf(!enabled)("gets its tab back when Chrome takes it away, and types no t
   expect((await crashing.use("fill", { selector: "#user", text: "ada" })).text).toMatch(/Inspector\.targetCrashed.*what was typed on it before is gone/u);
   expect(await crashing.use("fill", { selector: "#user", text: "ada" })).toMatchObject({ failed: false });
   expect(await crashing.read("[user.value, city.value].join('/')")).toBe("ada/");
+});
+
+it.skipIf(!enabled)("says in plain words that a field in another site's frame was lost during a step", { timeout: 120_000 }, async () => {
+  const { use } = await botOn("/framed");
+  const refusals: string[] = [];
+  for (const tool of ["type", "fill", "fill"]) {
+    const ref = /textbox "City" \[ref=(e\d+)\]/u.exec((await use("snapshot", {})).text)![1];
+    const { failed, text } = await use(tool, { selector: `@${ref}`, text: "Oslo" });
+    if (failed) refusals.push(text);
+  }
+  expect(refusals.length).toBeGreaterThan(0);
+  for (const text of refusals) {
+    expect(text).toContain("Look at the page before doing it again.");
+    expect(text).not.toContain("CDP");
+  }
 });

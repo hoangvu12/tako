@@ -4,6 +4,8 @@ import type { RelayCommand } from "../browser-runtime.ts";
 
 const TAKEN_BACK = "Chrome took your tab away during this step and Tako took it back";
 const PLAIN = /CDP error \([\w.]+\): (?=Chrome took your tab away|The page crashed during|Another extension's menu)/gu;
+const PART_LOST = /CDP error \([\w.]+\): Target closed: CDP session \w+ detached/gu;
+const PART_CLOSED = "The page, or the part of it this step was in, closed during the step, so it is not known whether the step worked. Look at the page before doing it again.";
 
 export const wasTakenBack = (text: string): boolean => text.includes(TAKEN_BACK);
 
@@ -48,7 +50,7 @@ type Ask = (command: Record<string, unknown>) => ReturnType<RelayCommand>;
 type Typed = { text: string; isFill: boolean } | null;
 const textOf = (result: Result) => (result.content ?? []).map(({ text = "" }) => text).join("\n");
 const failed = (text: string): Result => ({ isError: true, content: [{ type: "text", text }] });
-const inPlainWords = (result: Result): Result => ({ ...result, content: result.content?.map((part) => part.text === undefined ? part : { ...part, text: part.text.replace(PLAIN, "") }) });
+const inPlainWords = (result: Result): Result => ({ ...result, content: result.content?.map((part) => part.text === undefined ? part : { ...part, text: part.text.replace(PLAIN, "").replace(PART_LOST, PART_CLOSED) }) });
 
 async function aboutToType(tool: string | undefined, { text, clear, selector }: Record<string, unknown>, ask: Ask): Promise<Typed> {
   if (typeof text !== "string" || (tool !== "agent_browser_fill" && tool !== "agent_browser_type")) return null;
