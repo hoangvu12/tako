@@ -36,7 +36,7 @@ const waitingSchema = z.object({ id: z.string(), token: z.string(), at: z.number
 const viewRoute = linkRoute("instant-events", z.object({}), viewSchema);
 const switchRoute = linkRoute("instant-events-switch", switchSchema, viewSchema);
 const pathRoute = linkRoute("instant-events-path", z.object({ token: z.string().regex(/^[0-9a-f]{64}$/u), open: z.boolean() }), z.object({}));
-const arrivedRoute = linkRoute("instant-events-arrived", z.object({ id: z.string(), token: z.string(), sent: sentSchema }), replySchema);
+export const arrivedRoute = linkRoute("instant-events-arrived", z.object({ id: z.string(), token: z.string(), sent: sentSchema }), replySchema);
 
 type Reached = Omit<InstantEvents, "backAt">;
 const asShown = ({ on, address, allowAt, trouble }: Reached) => JSON.stringify([on, address, allowAt, trouble]);

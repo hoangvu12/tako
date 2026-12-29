@@ -11,7 +11,7 @@ import { createEventWorld } from "../testing/event-world.ts";
 import { linkDevices, type LinkedDevice } from "../testing/linked-devices.ts";
 import { freePortBlock } from "../testing/ports.ts";
 import { startStandInApp, type StandInApp } from "../testing/stand-in-app.ts";
-import { startInstantEvents, type InstantEventsHost } from "./instant-events.ts";
+import { arrivedRoute, startInstantEvents, type InstantEventsHost } from "./instant-events.ts";
 
 const SOON = { timeout: 20_000, interval: 50 };
 const NOTE_ADDED = { app: "stand-in", name: "note_added", input: { list: "Groceries" } };
@@ -344,7 +344,7 @@ describe("instant events", { timeout: 60_000 }, () => {
   ])("keeps an event for a device that answered %i and %s for a moment", async (status, _what, says) => {
     await onLaptop.turn(true);
     await world.save(NOTE_ADDED);
-    laptop.link.handle(linkRoute("instant-events-arrived", z.any(), z.any()), async () => { throw new DeviceLinkError(status, says); });
+    laptop.link.handle(arrivedRoute, async () => { throw new DeviceLinkError(status, says); });
     expect(await statusOf(sends(app.hooks[0]!.url, { text: "During the update" }))).toBe(202);
     onLaptop.stop();
     onLaptop = start(laptop, () => world.events);
