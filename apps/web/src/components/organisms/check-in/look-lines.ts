@@ -47,7 +47,8 @@ const TWO_IN_ONE: Partial<Record<string, LocaleKey>> = {
   "listed prepared": "checkIn.did.listedAndPrepared",
   "updated prepared": "checkIn.did.updatedAndPrepared",
 };
-const SENDS_EMAIL = new Set(["send email", "send draft"]);
+const EMAIL_ACTIONS = new Set(["send email", "send draft"]);
+const sendsEmail = (action: string): boolean => EMAIL_ACTIONS.has(action.toLowerCase());
 
 type Acted = Extract<CheckInDid, { kind: "acted" }>;
 type AboutIt = Extract<CheckInDid, { kind: keyof typeof ABOUT_IT }>;
@@ -57,13 +58,16 @@ const inOne = (one: CheckInDid, next: CheckInDid | undefined): LocaleKey | undef
   next && isAboutIt(one) && isAboutIt(next) && nameOf(one) === nameOf(next) ? TWO_IN_ONE[`${one.kind} ${next.kind}`] : undefined;
 
 function actedLine({ app, action, to, isUnsure }: Acted): string {
-  if (SENDS_EMAIL.has(action.toLowerCase())) {
+  if (sendsEmail(action)) {
     if (to) return t(isUnsure ? "checkIn.did.maybeEmailedTo" : "checkIn.did.emailedTo", { app, to });
     return t(isUnsure ? "checkIn.did.maybeEmailed" : "checkIn.did.emailed", { app });
   }
   const line = to ? t("checkIn.did.actedTo", { app, action, to }) : t("checkIn.did.acted", { app, action });
   return isUnsure ? t("checkIn.did.unsure", { line }) : line;
 }
+
+const refusedLine = ({ app, action, why = "" }: CheckInLook["refused"][number]): string =>
+  t("checkIn.refused.why", { step: sendsEmail(action) ? t("checkIn.did.notEmailed", { app }) : t("checkIn.did.acted", { app, action }), why });
 
 function didLine([first, next]: Run<CheckInDid>): string {
   if (isAboutIt(first)) return t(inOne(first, next) ?? ABOUT_IT[first.kind], { name: nameOf(first) });
@@ -124,7 +128,7 @@ export function lookDetail(look: CheckInLook): Array<{ name: string; lines: stri
     { name: t("checkIn.detail.read"), lines: [readLine(look)] },
     { name: t("checkIn.detail.found"), lines: look.found ?? [] },
     { name: t("checkIn.detail.did"), lines: didLines(look.did ?? []) },
-    { name: t("checkIn.detail.refused"), lines: look.refused.flatMap(({ app, action, why }) => (why ? [t("checkIn.refused.why", { app, action, why })] : [])) },
+    { name: t("checkIn.detail.refused"), lines: look.refused.filter(({ why }) => why).map(refusedLine) },
   ].filter(({ lines }) => lines.length > 0);
 }
 

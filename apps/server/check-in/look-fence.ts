@@ -76,12 +76,12 @@ const siteOf = (page: string): string => {
   return URL.canParse(address) ? new URL(address).host.replace(/^www\./, "") : "Web";
 };
 
+const emailAction = (tool: string): string => tool.replace(/^EMAIL_/, "").replaceAll("_", " ").toLowerCase();
+
 export function shownStep({ kind, app, target, tool, click }: Step): { app: string; action: string } {
   if (click) return { app: siteOf(click.page), action: click.button };
-  return { app: app ?? (kind === "buy" && target ? target : "Email"), action: kind === "buy" ? "Purchase" : target ?? tool };
+  return { app: app ?? (kind === "buy" && target ? target : "Email"), action: kind === "buy" ? "Purchase" : target ?? emailAction(tool) };
 }
-
-const emailAction = (tool: string): string => tool.replace(/^EMAIL_/, "").replaceAll("_", " ").toLowerCase();
 
 function webRead(asked: string): CheckInRead {
   const site = /https?:\/\/(?:www\.)?([^/\s"'?#]+)/i.exec(asked)?.[1];

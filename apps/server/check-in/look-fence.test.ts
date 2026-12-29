@@ -3,7 +3,7 @@ import { expect, it } from "vite-plus/test";
 import type { CheckInPart } from "../../../packages/shared/check-in.ts";
 import type { RuntimeEvent } from "../../../packages/shared/runtime-events.ts";
 import type { ProviderAdapter } from "../contracts.ts";
-import { createLookFence } from "./look-fence.ts";
+import { createLookFence, shownStep } from "./look-fence.ts";
 import { createLookNotes, type LookNotes } from "./look-notes.ts";
 
 const BOT = { id: "tako", name: "Tako", modelSelection: { instanceId: "claude" } };
@@ -39,4 +39,8 @@ it("lets only the main bot's turn change the list and the memory and write a mes
   };
   expect(reached("helper")).toEqual(["/api/internal/check-in/read", "/api/internal/check-in/hand-in"]);
   expect(reached("main-bot")).toEqual(["/api/internal/check-in/read", "/api/internal/check-in/list", "/api/internal/check-in/message", "/api/internal/memory"]);
+});
+
+it("names a refused email from the person's own mailbox in words", () => {
+  expect(shownStep({ kind: "message", tool: "EMAIL_SEND_MESSAGE", input: {} })).toEqual({ app: "Email", action: "send message" });
 });
