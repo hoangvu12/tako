@@ -5,11 +5,11 @@ export function shownBotIds(root: ParentNode | null | undefined): string[] | nul
 }
 
 export function shortcutTargets<T extends { id: string }>(bots: readonly T[], shownIds: readonly string[] | null): T[] {
-  return shownIds?.length === 0 ? [] : shortcutBots(bots, shownIds).slice(0, 9);
+  return shortcutBots(bots, shownIds).slice(0, 9);
 }
 
 export function shortcutBots<T extends { id: string }>(bots: readonly T[], shownIds: readonly string[] | null): T[] {
-  if (!shownIds?.length) return [...bots];
+  if (!shownIds) return [...bots];
   const byId = new Map(bots.map((bot) => [bot.id, bot]));
   return shownIds.flatMap((id) => byId.get(id) ?? []);
 }

@@ -50,6 +50,10 @@ describe("shortcutBots", () => {
     expect(shortcutBots([bot("a")], ["x", "a"]).map((b) => b.id)).toEqual(["a"]);
   });
 
+  it("has no bot while the sidebar shows none, so no key opens one", () => {
+    expect(shortcutBots(bots, [])).toEqual([]);
+  });
+
   it("keeps the bots' own order when no sidebar is on screen", () => {
     expect(shortcutBots(bots, null).map((b) => b.id)).toEqual(["a", "b", "c", "d"]);
   });
