@@ -193,8 +193,6 @@
   "permCard.title.commandOn": "允许 {name} 在 {device} 上运行命令吗？",
   "permCard.title.file": "允许 {name} 更改文件吗？",
   "permCard.title.other": "允许 {name} 这样做吗？",
-  "permCard.once.hint": "下次再询问",
-  "permCard.always.hint": "会添加到你的“从不询问”规则",
   "permCard.always.adding": "正在添加到你的“从不询问”规则",
   "permCard.allow": "允许",
   "permCard.pausedBy": "已因你的{rule}而暂停。",

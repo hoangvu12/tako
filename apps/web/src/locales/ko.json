@@ -176,8 +176,6 @@
   "permCard.title.commandOn": "{name}이(가) {device}에서 명령을 실행하도록 허용할까요?",
   "permCard.title.file": "{name}이(가) 파일을 변경하도록 허용할까요?",
   "permCard.title.other": "{name}이(가) 이 작업을 하도록 허용할까요?",
-  "permCard.once.hint": "다음에 다시 묻기",
-  "permCard.always.hint": "'묻지 않기' 규칙에 추가돼요",
   "permCard.always.adding": "'묻지 않기' 규칙에 추가하는 중",
   "permCard.allow": "허용",
   "permCard.pausedBy": "내 {rule} 때문에 멈췄어요.",

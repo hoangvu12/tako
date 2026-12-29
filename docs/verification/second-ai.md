@@ -66,8 +66,8 @@ and Gmail; pass its `catalogDir` as `TAKO_APP_CATALOG_DIR`.
   Settings, Permissions.
 - **Always allow:** answer the stand-in second AI with
   `{"decision":"block","why":"…","rule":"Sharing files by link from Google Drive"}`.
-  On the card, the arrow beside **Allow once**, **Always allow**: the rule shows
-  before it is saved. **Allow** runs the step, the bar reads "Added to your Never
+  On the card, the arrow beside **Allow once**: the rule stands under **Always
+  allow**, and one click on it saves the rule and runs the step. The bar reads "Added to your Never
   ask rules" with **Undo rule** and **Edit rule**, and the rule is in Settings.
   **Undo rule** takes it out again; a rule that was in the list before has no Undo. The
   same arrow is on the cards for emails, messages, posts, purchases and settings.

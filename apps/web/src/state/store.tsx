@@ -1631,6 +1631,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [tellReaders]);
   useLayoutEffect(function tellReadersThatDrewWhileThisStateWaited() { tellReaders(state); }, [state, tellReaders]);
   const stateRef = useRef(state), selectionRevision = useRef(0);
+  const [beingAnswered] = useState(() => new Set<string>());
   stateRef.current = state; const hostTts = state.config?.tts; useEffect(() => noteHostVoice(hostTts), [hostTts]); const sharedVoiceInput = state.config?.voiceInput; useEffect(() => noteServerVoiceInput(sharedVoiceInput), [sharedVoiceInput]);
   const { invalidate: invalidateTranscripts, heldChats } = useSelectedTranscript(state, rawDispatch, MESSAGE_PAGE_SIZE, transcriptCache);
   useTranscriptCache(state, rawDispatch, transcriptCache);
@@ -2005,6 +2006,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           api(`/api/bots/${action.botId}/messages/${action.messageId}/truncate`, { method: "POST", body: JSON.stringify({ threadId: action.threadId }) }).catch(showError);
           break;
         case "decideRequest": {
+          const settles = action.behavior !== "answer";
+          if (settles && beingAnswered.has(action.requestId)) break;
+          if (settles) beingAnswered.add(action.requestId);
           const respond = () =>
             api(`/api/threads/${action.threadId}/respond`, {
               method: "POST",
@@ -2027,7 +2031,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             .catch((error) => {
               if (action.onError) action.onError(friendlyError(error), () => showError(error));
               else showError(error);
-            });
+            })
+            .finally(() => { if (settles) beingAnswered.delete(action.requestId); });
           break;
         }
         case "answerCard": {

@@ -167,8 +167,6 @@
   "permCard.title.commandOn": "{name}が{device}でコマンドを実行するのを許可しますか?",
   "permCard.title.file": "{name}がファイルを変更するのを許可しますか?",
   "permCard.title.other": "{name}がこれを行うのを許可しますか?",
-  "permCard.once.hint": "次回もまた確認する",
-  "permCard.always.hint": "「確認しない」ルールに追加されます",
   "permCard.always.adding": "「確認しない」ルールに追加します",
   "permCard.allow": "許可",
   "permCard.pausedBy": "あなたの{rule}で一時停止中です。",

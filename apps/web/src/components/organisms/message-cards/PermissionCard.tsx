@@ -4,11 +4,11 @@ import { allowAllNames } from "@/lib/allow-all";
 import { cn } from "@/lib/cn";
 import { formatTime } from "@/lib/format-time";
 import { t, tFromServer } from "@/lib/i18n";
-import { allowTitle, pickAlways, useAlwaysPicked } from "@/lib/permission-card";
+import { allowTitle } from "@/lib/permission-card";
 import { useAnswerFailed } from "@/lib/use-answer-failed";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { useStore, type Bot, type OptionCardData } from "@/state/store";
-import { ChevronDown, Clock, ShieldCheck, TriangleAlert } from "@/icons";
+import { ChevronDown, Clock, TriangleAlert } from "@/icons";
 import type { AllowAll } from "./AllowAllMenu";
 import { barFor } from "./AnsweredBar";
 import { AllowButton, DenyButton, WaysToAllow, type ArrowSpace } from "./AnswerButtons";
@@ -46,34 +46,15 @@ export function WaitsUntil({ at }: { at: number }) {
   );
 }
 
-export function RuleToBeSaved({ rule, className }: { rule: string; className?: string }) {
-  return (
-    <div data-rule-to-save="" className={className}>
-      <p className="flex items-center gap-1.5 text-label text-ink-tertiary">
-        <ShieldCheck size={14} aria-hidden="true" className="shrink-0" />
-        {t("permCard.always.adding")}
-      </p>
-      <p dir="auto" className="break-words text-body text-ink">{rule}</p>
-    </div>
-  );
-}
-
-export function useRuleOffer(card: OptionCardData, requestId: string) {
+export function useAlwaysAllow(card: OptionCardData, allowAndSaveRule: () => void): MenuRow[] {
   const person = useOwnerOrAdmin() !== false;
-  const picked = useAlwaysPicked(requestId);
-  const offer = person && !card.ruleSaved ? card.ruleOffer : undefined;
-  const always = picked && Boolean(offer);
-  const ways: MenuRow[] = offer ? [
-    { key: "once", label: t("approval.action.allowOnce"), note: t("permCard.once.hint"), checked: !always, onSelect: () => pickAlways(requestId, false) },
-    { key: "always", label: t("approval.action.alwaysAllow"), note: t("permCard.always.hint"), checked: always, onSelect: () => pickAlways(requestId, true) },
-  ] : [];
-  return { offer, always, ways };
+  if (!person || card.ruleSaved || !card.ruleOffer) return [];
+  return [{ key: "always", label: t("approval.action.alwaysAllow"), note: card.ruleOffer, onSelect: allowAndSaveRule }];
 }
 
 export function PermissionCardPanel({ pending, name, pager, actions }: { pending: Pending; name: string; pager?: ReactNode; actions?: ReactNode }) {
   const card = pending.message.card!;
   const [open, setOpen] = useState(false);
-  const { always } = useRuleOffer(card, pending.requestId);
   const bar = barFor(card, name, false), kind = cardKind(card);
   const command = kind === "command" || kind === "remote-command" ? (card.exactCommand?.command ?? card.subtitle).trim() : "";
   const ownRule = card.stoppedBy === "your-rule" ? card.askFirstRule : undefined;
@@ -100,7 +81,6 @@ export function PermissionCardPanel({ pending, name, pager, actions }: { pending
           </div>
         )}
         {bar.detail && !command && <div id={detailsId} hidden={!open} className="break-words text-body text-ink-secondary">{bar.detail}</div>}
-        {always && <RuleToBeSaved rule={card.ruleOffer!} className="mt-2.5" />}
       </div>
       <div className="flex flex-wrap items-center justify-end gap-2 px-4 pb-4">{pager}{actions}</div>
     </div>
@@ -118,10 +98,8 @@ export function PermissionCardActions({ pending, threadId, bot, tag, allowAll, a
   const { dispatch } = useStore();
   const answerFailed = useAnswerFailed();
   const card = pending.message.card!;
-  const { offer, always, ways: byRule } = useRuleOffer(card, pending.requestId);
   const ownRule = card.stoppedBy === "your-rule";
   const decide = (behavior: "allow" | "deny", how: { saveRule?: true; always?: true } = {}) => {
-    pickAlways(pending.requestId, false);
     dispatch({
       type: "decideRequest", threadId, requestId: pending.requestId, behavior,
       message: behavior === "deny" ? "Denied by the user." : undefined,
@@ -129,8 +107,9 @@ export function PermissionCardActions({ pending, threadId, bot, tag, allowAll, a
       onError: (_, showBanner) => answerFailed({ botId: bot?.id, threadId, messageId: pending.message.id }, showBanner),
     });
   };
+  const always = useAlwaysAllow(card, () => decide("allow", { saveRule: true }));
   const ways: MenuRow[] = [
-    ...byRule,
+    ...always,
     ...(pending.allowTask && !card.stoppedBy ? [{ key: "task", label: t("approval.action.allowTask"), note: t("approval.action.allowTaskHint"), onSelect: () => decide("allow", { always: true }) }] : []),
     ...(pending.allowSession && !card.stoppedBy ? [{ key: "session", label: t("approval.action.alwaysAllowSession"), note: t("approval.action.alwaysAllowSessionHint"), onSelect: () => decide("allow", { always: true }) }] : []),
     ...(allowAll && !ownRule ? [{ key: "allow-all", label: t("approval.allowAll.action"), note: allowAllNames(allowAll.covers), onSelect: () => allowAll.run(allowAll.covers) }] : []),
@@ -138,8 +117,8 @@ export function PermissionCardActions({ pending, threadId, bot, tag, allowAll, a
   return (
     <span key={pending.requestId} className="flex flex-wrap items-center justify-end gap-2">
       <DenyButton tag={tag} onClick={() => decide("deny")}>{ownRule ? t("notice.notNow") : t("approval.action.deny")}</DenyButton>
-      <AllowButton tag={tag} arrowSpace={arrowSpace} menu={ways.length > 0 && <WaysToAllow rows={ways} />} onClick={() => decide("allow", always ? { saveRule: true } : {})}>
-        {offer && !always ? t("approval.action.allowOnce") : t("permCard.allow")}
+      <AllowButton tag={tag} arrowSpace={arrowSpace} menu={ways.length > 0 && <WaysToAllow rows={ways} />} onClick={() => decide("allow")}>
+        {always.length > 0 ? t("approval.action.allowOnce") : t("permCard.allow")}
       </AllowButton>
     </span>
   );

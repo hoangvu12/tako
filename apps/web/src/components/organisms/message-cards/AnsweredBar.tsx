@@ -19,7 +19,6 @@ import { Button } from "@/components/atoms/Button";
 import { appLogo } from "@/components/organisms/connect-apps/logos";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { RevealedText } from "@/components/organisms/message-cards/RevealedText";
-import { RuleToBeSaved, useRuleOffer } from "./PermissionCard";
 import { sendOutcome } from "./ReviewCards";
 import { ServiceTile } from "@/components/atoms/icons/ServiceIcon";
 import { UndoSlot } from "./UndoSlot";
@@ -263,7 +262,11 @@ export function barFor(card: OptionCardData, botName: string, allowed: boolean, 
 function RuleToSave({ rule, busy, onSave, onCancel }: { rule: string; busy: boolean; onSave: () => void; onCancel: () => void }) {
   return (
     <div>
-      <RuleToBeSaved rule={rule} />
+      <p className="flex items-center gap-1.5 text-label text-ink-tertiary">
+        <ShieldCheck size={14} aria-hidden="true" className="shrink-0" />
+        {t("permCard.always.adding")}
+      </p>
+      <p dir="auto" className="break-words text-body text-ink">{rule}</p>
       <div className="mt-3 flex flex-wrap justify-end gap-2">
         <Button look="quiet" size="card" onClick={onCancel}>{t("approval.action.cancel")}</Button>
         <Button look="primary" size="card" busy={busy} onClick={onSave}>{t("approval.action.alwaysAllow")}</Button>
@@ -298,10 +301,8 @@ export function useCardRule(card: OptionCardData, threadId: string | undefined, 
   };
 }
 
-export function RuleOnOpenCard({ card, requestId, threadId, className }: { card: OptionCardData; requestId: string; threadId: string; className?: string }) {
-  const { offer, always } = useRuleOffer(card, requestId);
+export function RuleOnOpenCard({ card, threadId, className }: { card: OptionCardData; threadId: string; className?: string }) {
   const { below } = useCardRule(card, threadId, true);
-  if (offer && always) return <RuleToBeSaved rule={offer} className={className} />;
   return below ? <div className={className}>{below}</div> : null;
 }
 

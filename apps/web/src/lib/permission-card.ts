@@ -1,4 +1,3 @@
-import { useSyncExternalStore } from "react";
 import { RUN_COMMAND_TOOL } from "../../../../packages/shared/ask-first";
 import { cardKind } from "../../../../packages/shared/kinds-of";
 import type { RuleList } from "../../../../packages/shared/permission-rules";
@@ -26,23 +25,6 @@ export function allowTitle(card: OptionCardData, name: string): string {
   if (kind === "command" || kind === "remote-command") return t("permCard.title.command", { name });
   if (kind === "file-change") return t("permCard.title.file", { name });
   return t("permCard.title.other", { name });
-}
-
-const alwaysPicked = new Set<string>();
-const watchers = new Set<() => void>();
-
-export function pickAlways(requestId: string, picked: boolean): void {
-  if (picked) alwaysPicked.add(requestId);
-  else alwaysPicked.delete(requestId);
-  for (const watch of watchers) watch();
-}
-
-export function useAlwaysPicked(requestId: string): boolean {
-  const picked = () => alwaysPicked.has(requestId);
-  return useSyncExternalStore((watch) => {
-    watchers.add(watch);
-    return () => { watchers.delete(watch); };
-  }, picked, picked);
 }
 
 export const saveCardRule = (threadId: string, requestId: string, save: boolean): Promise<unknown> =>

@@ -81,8 +81,7 @@ export interface BotMessageRouteDeps {
   messageSender(auth: RequestAuth): ResolvedSender | undefined;
   cardAnswerRefusal(auth: RequestAuth, threadId: string, requestId: string, behavior: string): string | null;
   saveRuleRefusal(auth: RequestAuth, req: IncomingMessage, behavior: string): string | null;
-  offersRule(threadId: string, requestId: string): boolean;
-  saveRuleFromCard(threadId: string, requestId: string): void;
+  savingRule(threadId: string, requestId: string, allow: () => Promise<unknown>): Promise<void>;
   requestBehavior(value: unknown): Behavior | null;
   requestedTaskBot(botId: string, rawThreadId: unknown): BotRecord;
   botForThread(botId: string, threadId: string): BotRecord | null;
@@ -133,7 +132,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
     store, registry, handoffs, liveTurn, phoneSecretSubmissions, directTurnDispatchClaims,
     desktopManaged: DESKTOP_MANAGED, DirectSendRefused,
     acceptDirectSend, directSendRefusal, startTurn, usageTriggerFor, introduceBot, messageSender,
-    cardAnswerRefusal, saveRuleRefusal, offersRule, saveRuleFromCard, requestBehavior, requestedTaskBot, botForThread, threadBusy,
+    cardAnswerRefusal, saveRuleRefusal, savingRule, requestBehavior, requestedTaskBot, botForThread, threadBusy,
     runningTurnInstance, engineSteersImages, resolveReplyTarget,
     turnSelection, clearUnattended, drainQueuedSends, answeringCardAs, resolveAndSendTrust, resolveAndSendTeamSetup, resolveAndSendMcp,
     resolveAndSendRoutine, resolveAndSendProfile, resolveAndSendModel, answerRequest,
@@ -573,10 +572,8 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
         const refusal = saveRuleRefusal(auth, req, behavior);
         if (refusal) return json(res, 403, { error: refusal });
       }
-      const savesRule = body.saveRule === true && offersRule(bot.threadId, String(body.requestId));
-      const alwaysAllowed = () => { if (savesRule && res.statusCode === 200) saveRuleFromCard(bot.threadId, String(body.requestId)); };
       if (behavior === "allow" && body.always === true) keepWiderYes(bot.threadId, String(body.requestId));
-      return await answeringCardAs(auth, bot.threadId, String(body.requestId), async () => {
+      const answer = () => answeringCardAs(auth, bot.threadId, String(body.requestId), async () => {
         const access = deps.resolveAccessRequest?.(bot.threadId, String(body.requestId), behavior, body.message);
         if (access) return json(res, access.status, access.body);
         if (resolveAndSendTrust(res, bot.threadId, String(body.requestId), behavior, body.edits, body.revision)) return;
@@ -623,7 +620,8 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
           }
         }
         return json(res, 200, { ok: true, outcome });
-      }).then(alwaysAllowed);
+      });
+      return await (body.saveRule === true ? savingRule(bot.threadId, String(body.requestId), answer) : answer());
     }
     m = path.match(/^\/api\/threads\/([\w-]+)\/respond$/);
     if (m && method === "POST") {
@@ -641,7 +639,6 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
         const refusal = saveRuleRefusal(auth, req, behavior);
         if (refusal) return json(res, 403, { error: refusal });
       }
-      const savesRule = body.saveRule === true && offersRule(threadId, requestId);
       if (behavior === "allow" && body.always === true) keepWiderYes(threadId, requestId);
       const asked = store.messagesFor(m[1]).find((message) => message.card?.requestId === requestId);
       const typedYes = typeof body.typedYes === "string" ? body.typedYes.trim() : undefined;
@@ -650,7 +647,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
         if (!yesSettles(asked?.card)) return json(res, 409, { error: "This request can't be allowed with a typed yes." });
       }
       let allowedHere = false;
-      await answeringCardAs(auth, threadId, requestId, async () => {
+      const answer = () => answeringCardAs(auth, threadId, requestId, async () => {
         const access = deps.resolveAccessRequest?.(threadId, requestId, behavior, body.message);
         if (access) return json(res, access.status, access.body);
         if (resolveAndSendTrust(res, threadId, requestId, behavior, body.edits, body.revision)) {
@@ -742,7 +739,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
         }
         return json(res, 200, { ok: true, outcome });
       });
-      if (savesRule && res.statusCode === 200) saveRuleFromCard(threadId, requestId);
+      await (body.saveRule === true ? savingRule(threadId, requestId, answer) : answer());
       if (typedYes !== undefined && asked && allowedHere) {
         const sender = messageSender(auth);
         store.appendMessage(m[1], { role: "user", kind: "text", text: typedYes, replyToId: asked.id, allowedRequest: true, ...(sender ? { sender } : {}) });

@@ -27,8 +27,8 @@ import { EmailProblemLine, PurchaseSummaryView } from "./ReviewCards";
 import { isDraftCard } from "./DraftCard";
 import { ScriptCard } from "./ScriptCard";
 import { RuleOnOpenCard } from "./AnsweredBar";
-import { PermissionCardActions, PermissionCardPanel, useRuleOffer, WhyStopped } from "./PermissionCard";
-import { isStepCard, pickAlways } from "@/lib/permission-card";
+import { PermissionCardActions, PermissionCardPanel, useAlwaysAllow, WhyStopped } from "./PermissionCard";
+import { isStepCard } from "@/lib/permission-card";
 
 interface ApprovalLabels {
   [tool: string]: LocaleKey;
@@ -267,9 +267,7 @@ export function PendingApprovalActions({
   const purchase = pending.message.card?.purchase ?? pending.message.card?.outboundRequest?.purchase;
   const waits = waitsAsEmail(pending.message.card), list = pending.message.card?.scriptList ? pending.message.card : undefined;
   const computer = pending.message.card?.computer;
-  const byRule = useRuleOffer(pending.message.card!, pending.requestId);
-  const decide = (behavior: "allow" | "deny", always = false) => {
-    pickAlways(pending.requestId, false);
+  const decide = (behavior: "allow" | "deny", { always, saveRule }: { always?: true; saveRule?: true } = {}) => {
     dispatch({
       type: "decideRequest",
       threadId,
@@ -278,17 +276,18 @@ export function PendingApprovalActions({
       message: behavior === "deny" ? "Denied by the user." : undefined,
       always: always && (pending.allowSession || pending.allowTask || computer) ? true : undefined,
       ...(waits ? { revision: pending.message.card?.revision } : {}),
-      ...(behavior === "allow" && byRule.always ? { saveRule: true } : {}),
+      ...(saveRule ? { saveRule } : {}),
       onError: (_, showBanner) => answerFailed({ botId: bot?.id, threadId, messageId: pending.message.id }, showBanner),
     });
   };
 
+  const byRule = useAlwaysAllow(pending.message.card!, () => decide("allow", { saveRule: true }));
   const always = (durableRequest && !(titled && pending.allowTask)) || purchase || (computer && ownerOrAdmin === false) ? null
-    : computer ? { name: t("approval.action.alwaysAllow"), hint: t("approval.computer.alwaysHint"), run: () => decide("allow", true) }
+    : computer ? { name: t("approval.action.alwaysAllow"), hint: t("approval.computer.alwaysHint"), run: () => decide("allow", { always: true }) }
     : pending.allowTask
-      ? { name: t("approval.action.allowTask"), hint: t("approval.action.allowTaskHint"), run: () => decide("allow", true) }
+      ? { name: t("approval.action.allowTask"), hint: t("approval.action.allowTaskHint"), run: () => decide("allow", { always: true }) }
       : pending.allowSession
-        ? { name: t("approval.action.alwaysAllowSession"), hint: t("approval.action.alwaysAllowSessionHint"), run: () => decide("allow", true) }
+        ? { name: t("approval.action.alwaysAllowSession"), hint: t("approval.action.alwaysAllowSessionHint"), run: () => decide("allow", { always: true }) }
         : null;
   if (part === "primary" && isStepCard(pending.message.card)) return <PermissionCardActions pending={pending} threadId={threadId} bot={bot} tag={tag} allowAll={allowAll} arrowSpace={arrowSpace} />;
   if (part === "more") return durableRequest ? null : (
@@ -299,14 +298,14 @@ export function PendingApprovalActions({
   const alwaysButton = always && <Button size="card" title={always.hint} onClick={always.run}>{always.name}</Button>;
   return (
     <Fragment key={pending.requestId}>
-      <RuleOnOpenCard card={pending.message.card!} requestId={pending.requestId} threadId={threadId} className="w-full basis-full" />
+      <RuleOnOpenCard card={pending.message.card!} threadId={threadId} className="w-full basis-full" />
       {!computer && alwaysButton}
       <span data-approval-column={computer ? "" : undefined} className="flex flex-wrap items-center justify-end gap-2">
         <DenyButton tag={tag} stacked={Boolean(computer)} onClick={() => decide("deny")}>
           {list ? list.options[1] : isRoutineRequest || isProfileRequest || titled || purchase ? t("approval.action.cancel") : waits ? t("emailReview.dontSend") : t("approval.action.deny")}
         </DenyButton>
         {computer && alwaysButton}
-        <AllowButton tag={tag} arrowSpace={arrowSpace} menu={byRule.offer ? <WaysToAllow rows={byRule.ways} /> : allowAll && <AllowAllMenu {...allowAll} />} onClick={() => decide("allow")}>
+        <AllowButton tag={tag} arrowSpace={arrowSpace} menu={byRule.length > 0 ? <WaysToAllow rows={byRule} /> : allowAll && <AllowAllMenu {...allowAll} />} onClick={() => decide("allow")}>
           {list ? list.options[0] : titled ? pending.message.card?.options[0] : purchase ? t("purchase.confirm") : waits ? t("emailReview.send") : isRoutineRequest || isProfileRequest
               ? t("approval.action.confirm")
               : t(allowLabel(pending.message.card))}

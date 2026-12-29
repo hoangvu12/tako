@@ -70,16 +70,16 @@ describe("the purchase card", () => {
     for (const part of ["Order at Acme Kitchen", "2 ×", "Electric kettle", "Shipping", "$5.00", "Visa •••• 4242", "1 Main St, Springfield", "Arrives Fri, Nov 21", "Confirmed without asking first: the second AI allowed it"]) expect(container.textContent).toContain(part);
   });
 
-  it("shows the rule before it is saved, saves it with the yes, and keeps it with Undo and Edit rule", async () => {
+  it("shows the rule under Always allow, saves it and buys in one click, and keeps it with Undo and Edit rule", async () => {
     const RULE = "Ordering from Acme Kitchen up to $100";
     const press = (label: string) => act(async () => { [...document.querySelectorAll<HTMLElement>("button, [role^=menuitem]")].find((one) => one.textContent?.startsWith(label) || one.getAttribute("aria-label") === label)!.click(); });
     draw(card({ purchase, ruleOffer: RULE, stoppedBy: "second-ai", held: "The second AI stopped this: You did not name a price." }));
     expect(container.textContent).toContain("The second AI stopped this: You did not name a price.");
     await press("More ways to allow");
+    expect(document.querySelector("[role^=menuitem]")?.textContent).toBe(`Always allow${RULE}`);
+    expect(fixture.dispatch).not.toHaveBeenCalled();
     await press("Always allow");
-    expect(container.textContent).toContain(`Adding to your Never ask rules${RULE}`);
-    await act(async () => { container.querySelector<HTMLElement>("[data-approval-allow]")!.click(); });
-    expect(fixture.dispatch).toHaveBeenLastCalledWith(expect.objectContaining({ type: "decideRequest", behavior: "allow", saveRule: true }));
+    expect(fixture.dispatch).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ type: "decideRequest", behavior: "allow", saveRule: true }));
     const button = draw(card({ purchase, answered: "allow", ruleSaved: { rule: RULE } }));
     expect(container.textContent).toContain(`Added to your Never ask rules${RULE}`);
     for (const label of ["Undo rule", "Edit rule"]) expect(button(label)).toBeDefined();
@@ -341,26 +341,49 @@ describe("Always allow on something a bot wants to send", () => {
     ["an email the card can't show whole", "Send email", waitingEmail],
     ["a message", "Send", { tool: "slack/slack_post_message", outboundRequest: { tool: "slack/slack_post_message", app: "Slack" }, messageReview: slack, ruleOffer: RULE }],
     ["a post", "Post", { tool: "twitter/create-tweet", outboundRequest: { tool: "twitter/create-tweet", app: "X" }, messageReview: { app: "X", to: "", text: "We launched.", post: true as const }, ruleOffer: RULE }],
-  ])("shows the rule for %s before it is saved, and saves it with the send", async (_what, send, sending) => {
+  ])("shows the rule for %s under Always allow, and saves it and sends in one click", async (_what, send, sending) => {
     draw(card(sending));
     expect(container.textContent).not.toContain(RULE);
+    expect(container.querySelector("[data-approval-allow]")?.textContent).toBe(send);
+    await press("More ways to allow");
+    expect([...document.querySelectorAll("[role^=menuitem]")].map((row) => row.textContent)).toEqual([`Always allow${RULE}`]);
+    expect(fixture.dispatch).not.toHaveBeenCalled();
+    await press("Always allow");
+    expect(fixture.dispatch).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ type: "decideRequest", requestId: "r1", behavior: "allow", saveRule: true }));
+  });
+
+  const write = (text: string) => act(async () => {
+    const words = container.querySelector("textarea")!;
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(words, text);
+    words.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+
+  it("sends the draft with the person's edits, and gives them back when the answer fails", async () => {
+    draw(card({ ...waitingEmail, requestId: "edited", email }));
+    await press("Edit");
+    await write("See you at 6.");
     await press("More ways to allow");
     await press("Always allow");
-    expect(container.textContent).toContain("Adding to your Never ask rules");
-    expect(container.textContent).toContain(RULE);
+    expect(fixture.dispatch).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ behavior: "allow", saveRule: true, revision: 1, edits: expect.objectContaining({ body: "See you at 6." }) }));
+    await act(async () => { fixture.dispatch.mock.calls[0]![0].onError(new Error("no disk space"), () => {}); });
+    expect(container.querySelector("textarea")?.value).toBe("See you at 6.");
+  });
+
+  it("sends nothing while the person's edits can't be sent", async () => {
+    draw(card({ ...waitingEmail, requestId: "emptied", email }));
+    await press("Edit");
+    await write("");
+    await press("More ways to allow");
+    await press("Always allow");
     expect(fixture.dispatch).not.toHaveBeenCalled();
-    await act(async () => { container.querySelector<HTMLElement>("[data-approval-allow]")!.click(); });
-    expect(container.querySelector("[data-approval-allow]")?.textContent).toBe(send);
-    expect(fixture.dispatch).toHaveBeenLastCalledWith(expect.objectContaining({ type: "decideRequest", requestId: "r1", behavior: "allow", saveRule: true }));
   });
 
   it("offers the same on a change to a setting, and keeps the rule with Undo and Edit rule under the changed setting", async () => {
     const change = { title: "Change settings", tool: "tako_action_card", outboundRequest: undefined, settingsChange: { rows: [{ setting: "bot.composio", owner: { id: "b1", name: "Pepper" }, from: true, to: false }], byBotId: "b1" }, ruleOffer: RULE } as const;
     draw(card(change as never));
     await press("More ways to allow");
+    expect(document.querySelector("[role^=menuitem]")?.textContent).toBe(`Always allow${RULE}`);
     await press("Always allow");
-    expect(container.textContent).toContain(`Adding to your Never ask rules${RULE}`);
-    await act(async () => { container.querySelector<HTMLElement>("[data-approval-allow]")!.click(); });
     expect(fixture.dispatch).toHaveBeenLastCalledWith(expect.objectContaining({ behavior: "allow", saveRule: true }));
     draw(card({ ...change, answered: "allow", ruleSaved: { rule: RULE } } as never));
     expect(container.textContent).toContain(`Added to your Never ask rules${RULE}`);

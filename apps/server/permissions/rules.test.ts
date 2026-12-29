@@ -33,26 +33,27 @@ function app(start: PermissionRules = { askFirst: [], neverAsk: [] }) {
     { tool: RUN_COMMAND_TOOL, kind: "remote-command", subject: "Run a command on Laptop", change: "rm old.log", requestId, rule: { stoppedBy: "second-ai", ...rule } },
     new AbortController().signal,
   );
-  return { store, bot, saved, rules, card, ask };
+  const alwaysAllow = (requestId: string, answer: "allow" | "deny" | "nothing" = "allow") => rules.savingRule(bot.threadId, requestId, async () => {
+    if (answer !== "nothing") resolveAskFirst(requestId, answer);
+  });
+  return { store, bot, saved, rules, card, ask, alwaysAllow };
 }
 
 describe("a rule saved from a card", () => {
   it("is in the Never ask list and on the card once the person allowed with Always allow", async () => {
-    const { rules, saved, card, ask, bot } = app();
+    const { saved, card, ask, alwaysAllow } = app();
     const answer = ask("r1");
-    resolveAskFirst("r1", "allow");
-    await answer;
-    expect(rules.saveFromCard(bot.threadId, "r1", "a yes")).toEqual({ ok: true, rules: { askFirst: [], neverAsk: [OFFER] } });
-    expect(saved.read().neverAsk).toEqual([OFFER]);
+    await alwaysAllow("r1");
+    expect(await answer).toBe("allow");
+    expect(saved.read()).toEqual({ askFirst: [], neverAsk: [OFFER] });
     expect(card("r1").ruleSaved).toEqual({ rule: OFFER });
   });
 
   it("goes again with Undo, and the card says so", async () => {
-    const { rules, saved, card, ask, bot } = app({ askFirst: [], neverAsk: ["Chat messages to Lena need no question."] });
+    const { rules, saved, card, ask, bot, alwaysAllow } = app({ askFirst: [], neverAsk: ["Chat messages to Lena need no question."] });
     const answer = ask("r1");
-    resolveAskFirst("r1", "allow");
+    await alwaysAllow("r1");
     await answer;
-    rules.saveFromCard(bot.threadId, "r1", "a yes");
     expect(rules.undoFromCard(bot.threadId, "r1")).toMatchObject({ ok: true });
     expect(saved.read().neverAsk).toEqual(["Chat messages to Lena need no question."]);
     expect(card("r1").ruleSaved).toEqual({ rule: OFFER, undone: true });
@@ -60,46 +61,42 @@ describe("a rule saved from a card", () => {
   });
 
   it("leaves a rule that was already in the list where it is: the card has nothing to undo", async () => {
-    const { rules, saved, card, ask, bot } = app({ askFirst: [], neverAsk: [OFFER] });
+    const { rules, saved, card, ask, bot, alwaysAllow } = app({ askFirst: [], neverAsk: [OFFER] });
     const answer = ask("r1");
-    resolveAskFirst("r1", "allow");
+    await alwaysAllow("r1");
     await answer;
-    expect(rules.saveFromCard(bot.threadId, "r1", "a yes")).toMatchObject({ ok: true });
     expect(card("r1").ruleSaved).toEqual({ rule: OFFER, wasThere: true });
     expect(rules.undoFromCard(bot.threadId, "r1")).toMatchObject({ ok: false, status: 409 });
     expect(saved.read().neverAsk).toEqual([OFFER]);
   });
 
-  it("is not saved by a yes that came after the card expired, or twice", async () => {
-    const { rules, saved, ask, bot } = app();
-    expect(rules.offersRule(bot.threadId, "r1")).toBe(false);
-    const expiring = ask("r1", { ruleOffer: OFFER, waitsUntil: Date.now() + 30 });
-    expect(rules.offersRule(bot.threadId, "r1")).toBe(true);
-    await expect(expiring).rejects.toThrow("nobody answered the approval card in time");
-    expect(rules.offersRule(bot.threadId, "r1")).toBe(false);
-    expect(rules.saveFromCard(bot.threadId, "r1", "a yes")).toMatchObject({ ok: false, status: 409 });
-    expect(saved.read().neverAsk).toEqual([]);
-    const answer = ask("r2");
-    resolveAskFirst("r2", "allow");
-    await answer;
-    expect(rules.saveFromCard(bot.threadId, "r2", "it expired")).toMatchObject({ ok: false, status: 409 });
-    expect(rules.saveFromCard(bot.threadId, "r2", "a yes")).toMatchObject({ ok: true });
-    expect(rules.saveFromCard(bot.threadId, "r2", "a yes")).toMatchObject({ ok: false, status: 409 });
+  it("leaves the step waiting when it can't be saved", async () => {
+    const { saved, card, ask, alwaysAllow } = app();
+    const waiting = ask("r1"), { save } = saved;
+    saved.save = () => { throw new Error("The disk is full."); };
+    await expect(alwaysAllow("r1")).rejects.toThrow("The disk is full.");
+    expect(card("r1").answered).toBeUndefined();
+    saved.save = save;
+    await alwaysAllow("r1");
+    expect(await waiting).toBe("allow");
+    expect(card("r1").ruleSaved).toEqual({ rule: OFFER });
   });
 
-  it("is not saved from a card that still waits, was denied, or offers none", async () => {
-    const { rules, saved, ask, bot } = app();
+  it("is not kept when the yes did not reach the step, came too late, or the card offers none", async () => {
+    const { rules, saved, card, ask, bot, alwaysAllow } = app();
     const waiting = ask("r1");
-    expect(rules.saveFromCard(bot.threadId, "r1", "a yes")).toMatchObject({ ok: false, status: 409 });
-    resolveAskFirst("r1", "deny");
+    await alwaysAllow("r1", "nothing");
+    await alwaysAllow("r1", "deny");
     await waiting;
-    expect(rules.saveFromCard(bot.threadId, "r1", "a yes")).toMatchObject({ ok: false, status: 409 });
-    const plain = ask("r2", {});
-    resolveAskFirst("r2", "allow");
-    await plain;
-    expect(rules.saveFromCard(bot.threadId, "r2", "a yes")).toMatchObject({ ok: false, status: 409 });
-    expect(rules.saveFromCard(bot.threadId, "nothing", "a yes")).toMatchObject({ ok: false, status: 404 });
-    expect(rules.undoFromCard(bot.threadId, "r2")).toMatchObject({ ok: false, status: 404 });
+    await expect(ask("r2", { ruleOffer: OFFER, waitsUntil: Date.now() + 30 })).rejects.toThrow("nobody answered the approval card in time");
+    await alwaysAllow("r2");
+    const plain = ask("r3", {});
+    await alwaysAllow("r3");
+    expect(await plain).toBe("allow");
+    for (const id of ["r1", "r2", "r3"]) expect(card(id).ruleSaved).toBeUndefined();
+    expect(rules.saveFromExpiredCard(bot.threadId, "r3")).toMatchObject({ ok: false, status: 409 });
+    expect(rules.saveFromExpiredCard(bot.threadId, "nothing")).toMatchObject({ ok: false, status: 404 });
+    expect(rules.undoFromCard(bot.threadId, "r3")).toMatchObject({ ok: false, status: 404 });
     expect(saved.read().neverAsk).toEqual([]);
   });
 
@@ -107,7 +104,7 @@ describe("a rule saved from a card", () => {
     const { rules, saved, card, ask, bot } = app();
     await expect(ask("r1", { ruleOffer: OFFER, waitsUntil: Date.now() + 30 })).rejects.toThrow("nobody answered");
     expect(card("r1")).toMatchObject({ answered: "deny", expired: true, ruleOffer: OFFER });
-    expect(rules.saveFromCard(bot.threadId, "r1", "it expired")).toMatchObject({ ok: true });
+    expect(rules.saveFromExpiredCard(bot.threadId, "r1")).toMatchObject({ ok: true });
     expect(saved.read().neverAsk).toEqual([OFFER]);
     expect(card("r1").ruleSaved).toEqual({ rule: OFFER });
   });

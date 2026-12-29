@@ -167,8 +167,6 @@
   "permCard.title.commandOn": "Разрешить {name} выполнить команду на {device}?",
   "permCard.title.file": "Разрешить {name} изменить файл?",
   "permCard.title.other": "Разрешить {name} это сделать?",
-  "permCard.once.hint": "В следующий раз спросить снова",
-  "permCard.always.hint": "Добавит в ваши правила «Никогда не спрашивать»",
   "permCard.always.adding": "Добавляется в ваши правила «Никогда не спрашивать»",
   "permCard.allow": "Разрешить",
   "permCard.pausedBy": "Приостановлено: сработало ваше {rule}.",

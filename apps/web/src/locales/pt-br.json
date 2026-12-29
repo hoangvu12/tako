@@ -159,8 +159,6 @@
   "permCard.title.commandOn": "Permitir que {name} execute um comando em {device}?",
   "permCard.title.file": "Permitir que {name} altere um arquivo?",
   "permCard.title.other": "Permitir que {name} faça isto?",
-  "permCard.once.hint": "Perguntar de novo na próxima vez",
-  "permCard.always.hint": "Adiciona às suas regras de “Nunca perguntar”",
   "permCard.always.adding": "Adicionando às suas regras de “Nunca perguntar”",
   "permCard.allow": "Permitir",
   "permCard.pausedBy": "Pausado pela sua {rule}.",

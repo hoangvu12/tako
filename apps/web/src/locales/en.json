@@ -382,8 +382,6 @@
   "permCard.title.commandOn": "Allow {name} to run a command on {device}?",
   "permCard.title.file": "Allow {name} to change a file?",
   "permCard.title.other": "Allow {name} to do this?",
-  "permCard.once.hint": "Ask again next time",
-  "permCard.always.hint": "Adds to your Never ask rules",
   "permCard.always.adding": "Adding to your Never ask rules",
   "permCard.allow": "Allow",
   "permCard.pausedBy": "Paused by your {rule}.",

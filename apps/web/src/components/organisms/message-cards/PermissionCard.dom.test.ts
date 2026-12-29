@@ -54,26 +54,14 @@ describe("the card for a step the second AI stopped", () => {
     expect(sent[0]).not.toHaveProperty("saveRule");
   });
 
-  it("shows the rule before it is saved once Always allow is picked, and saves it with the yes", async () => {
+  it("names the rule under Always allow, which saves it and lets the step run in one click", async () => {
     await showCard(stopped());
     await press("More ways to allow");
-    expect(text()).toContain("Ask again next time");
-    expect(text()).toContain("Adds to your Never ask rules");
+    const rows = [...document.querySelectorAll("[role^=menuitem]")].map((row) => row.textContent);
+    expect(rows).toEqual([`Always allow${RULE}`]);
+    expect(sent).toEqual([]);
     await press("Always allow");
-    expect(text()).toContain("Adding to your Never ask rules");
-    expect(text()).toContain(RULE);
-    expect(answers()).toEqual(["Deny", "Allow"]);
-    await act(async () => { document.querySelector<HTMLElement>("[data-approval-allow]")!.click(); });
-    expect(sent).toEqual([expect.objectContaining({ type: "decideRequest", requestId: "r1", behavior: "allow", saveRule: true })]);
-  });
-
-  it("saves nothing with a no", async () => {
-    await showCard(stopped());
-    await press("More ways to allow");
-    await press("Always allow");
-    await press("Deny");
-    expect(sent).toEqual([expect.objectContaining({ behavior: "deny" })]);
-    expect(sent[0]).not.toHaveProperty("saveRule");
+    expect(sent).toEqual([expect.objectContaining({ type: "decideRequest", threadId: "t1", requestId: "r1", behavior: "allow", saveRule: true })]);
   });
 });
 

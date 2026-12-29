@@ -130,8 +130,6 @@
   "permCard.title.commandOn": "{name} को {device} पर कमांड चलाने दें?",
   "permCard.title.file": "{name} को फ़ाइल बदलने दें?",
   "permCard.title.other": "{name} को यह करने दें?",
-  "permCard.once.hint": "अगली बार फिर पूछें",
-  "permCard.always.hint": "आपके «कभी न पूछें» नियमों में जुड़ता है",
   "permCard.always.adding": "आपके «कभी न पूछें» नियमों में जोड़ा जा रहा है",
   "permCard.allow": "अनुमति दें",
   "permCard.pausedBy": "आपके {rule} ने इसे रोका है।",

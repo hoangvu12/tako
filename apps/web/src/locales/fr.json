@@ -130,8 +130,6 @@
   "permCard.title.commandOn": "Autoriser {name} à exécuter une commande sur {device} ?",
   "permCard.title.file": "Autoriser {name} à modifier un fichier ?",
   "permCard.title.other": "Autoriser {name} à faire ceci ?",
-  "permCard.once.hint": "Redemander la prochaine fois",
-  "permCard.always.hint": "S'ajoute à vos règles « Ne jamais demander »",
   "permCard.always.adding": "Ajout à vos règles « Ne jamais demander »",
   "permCard.allow": "Autoriser",
   "permCard.pausedBy": "Mis en pause par votre {rule}.",

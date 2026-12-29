@@ -218,6 +218,17 @@ describe.each(Object.entries(CHAT_KINDS))("%s that fails in chat", (_, { ask, pa
   });
 });
 
+it("answers a card once when its button is pressed twice, and takes a new answer after that one failed", async () => {
+  await show({ chat: { of: "atlas", ask: { card: approval } as never } });
+  await press("Allow");
+  await press("Allow");
+  await sent(/respond$/);
+  await fails();
+  await press("Allow");
+  await sent(/respond$/);
+  await fails();
+});
+
 describe("words the person wrote", () => {
   it("a reply to news comes back to its box after Next", async () => {
     await inbox({ kind: "message", tab: "info", replies: true });

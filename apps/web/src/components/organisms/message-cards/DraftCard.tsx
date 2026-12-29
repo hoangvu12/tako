@@ -2,14 +2,13 @@ import type { ReactNode } from "react";
 import { Mail, Pencil, Send } from "@/icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { pickAlways } from "@/lib/permission-card";
 import { useAnswerFailed } from "@/lib/use-answer-failed";
 import { useStore, type Bot, type OptionCardData } from "@/state/store";
 import type { EmailEdits, EmailReview } from "../../../../../../packages/shared/email-review";
 import type { MessageEdits, MessageReview } from "../../../../../../packages/shared/message-review";
 import { formatAppBytes } from "@/components/organisms/mini-apps/AppChrome";
 import { AppLogo, RuleLine, RuleOnOpenCard, Unasked, unaskedWords, useCardRule } from "./AnsweredBar";
-import { PausedByRule, useRuleOffer, WaitsUntil } from "./PermissionCard";
+import { PausedByRule, useAlwaysAllow, WaitsUntil } from "./PermissionCard";
 import { AllowButton, DenyButton, WaysToAllow } from "./AnswerButtons";
 import { ASK_CARD, CardSettledRow, CardTitlebar } from "./AskCard";
 import { Button } from "@/components/atoms/Button";
@@ -132,9 +131,7 @@ export function DraftCard({ pending, threadId, bot, tag, pager }: { pending: Pen
   const edits: EmailEdits | MessageEdits | null = draft ? email ? draftEdits(email, draft) : messageDraftEdits(draft) : null;
   const editable = email ? !email.draft : !messageReview!.fixed;
   const waits = card.waits === true;
-  const { offer, always, ways } = useRuleOffer(card, pending.requestId);
-  const decide = (behavior: "allow" | "deny" | "answer") => {
-    if (behavior !== "answer") pickAlways(pending.requestId, false);
+  const decide = (behavior: "allow" | "deny" | "answer", how: { saveRule?: true } = {}) => {
     dispatch({
       type: "decideRequest",
       threadId,
@@ -142,11 +139,16 @@ export function DraftCard({ pending, threadId, bot, tag, pager }: { pending: Pen
       behavior,
       message: behavior === "deny" ? "Denied by the user." : undefined,
       edits: behavior === "deny" ? undefined : edits ?? undefined,
-      ...(behavior === "allow" && always ? { saveRule: true } : {}),
+      ...how,
       ...(waits ? { revision: card.revision } : {}),
-      onError: (_, showBanner) => answerFailed({ botId: bot?.id, threadId, messageId: pending.message.id }, showBanner),
+      onError: (_, showBanner) => {
+        setDraft(draft);
+        answerFailed({ botId: bot?.id, threadId, messageId: pending.message.id }, showBanner);
+      },
     });
   };
+  const cannotSend = Boolean(draft && !edits);
+  const always = useAlwaysAllow(card, () => { decide("allow", { saveRule: true }); setDraft(null); }).map((row) => ({ ...row, disabled: cannotSend }));
   const title = t(email ? "emailReview.title" : messageReview!.post ? "messageReview.postTitle" : "messageReview.title");
   return (
     <div role="group" aria-label={title} data-ask-card="draft" className={cn("w-full max-w-[560px] text-start", ASK_CARD)}>
@@ -163,7 +165,7 @@ export function DraftCard({ pending, threadId, bot, tag, pager }: { pending: Pen
           : <DraftText card={card} />}
         <WhatGoesWithIt card={card} />
         {card.emailProblem && <div className="pt-3"><EmailProblemLine problem={card.emailProblem} /></div>}
-        <RuleOnOpenCard card={card} requestId={pending.requestId} threadId={threadId} className="pt-3" />
+        <RuleOnOpenCard card={card} threadId={threadId} className="pt-3" />
       </div>
       <div className="flex flex-wrap items-center justify-end gap-1.5 px-4 pb-4 pt-5">
         {pager}
@@ -177,7 +179,7 @@ export function DraftCard({ pending, threadId, bot, tag, pager }: { pending: Pen
         </div>
         <div className="flex flex-wrap items-center justify-end gap-1.5">
           <DenyButton tag={tag} onClick={() => { decide("deny"); setDraft(null); }}>{t("emailReview.dontSend")}</DenyButton>
-          <AllowButton tag={tag} menu={offer && <WaysToAllow rows={ways} />} disabled={Boolean(draft && !edits)} onClick={() => { decide("allow"); setDraft(null); }}>
+          <AllowButton tag={tag} menu={always.length > 0 && <WaysToAllow rows={always} />} disabled={cannotSend} onClick={() => { decide("allow"); setDraft(null); }}>
             {t(email ? "emailReview.send" : messageReview!.post ? "messageReview.post" : "chat.send")}
           </AllowButton>
         </div>

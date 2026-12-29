@@ -159,8 +159,6 @@
   "permCard.title.commandOn": "Cho phép {name} chạy một lệnh trên {device}?",
   "permCard.title.file": "Cho phép {name} sửa một tệp?",
   "permCard.title.other": "Cho phép {name} làm việc này?",
-  "permCard.once.hint": "Lần sau hỏi lại",
-  "permCard.always.hint": "Thêm vào quy tắc “Không bao giờ hỏi” của bạn",
   "permCard.always.adding": "Đang thêm vào quy tắc “Không bao giờ hỏi” của bạn",
   "permCard.allow": "Cho phép",
   "permCard.pausedBy": "Tạm dừng vì {rule} của bạn.",

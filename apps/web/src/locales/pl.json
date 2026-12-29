@@ -167,8 +167,6 @@
   "permCard.title.commandOn": "Pozwolić {name} uruchomić polecenie na {device}?",
   "permCard.title.file": "Pozwolić {name} zmienić plik?",
   "permCard.title.other": "Pozwolić {name} to zrobić?",
-  "permCard.once.hint": "Następnym razem zapytaj ponownie",
-  "permCard.always.hint": "Dodaje do reguł „Nigdy nie pytaj”",
   "permCard.always.adding": "Dodawanie do reguł „Nigdy nie pytaj”",
   "permCard.allow": "Zezwól",
   "permCard.pausedBy": "Wstrzymane przez Twoją {rule}.",

@@ -171,8 +171,6 @@
   "permCard.title.commandOn": "允許 {name} 在 {device} 上執行指令嗎？",
   "permCard.title.file": "允許 {name} 變更檔案嗎？",
   "permCard.title.other": "允許 {name} 這麼做嗎？",
-  "permCard.once.hint": "下次再詢問",
-  "permCard.always.hint": "會加入你的「從不詢問」規則",
   "permCard.always.adding": "正在加入你的「從不詢問」規則",
   "permCard.allow": "允許",
   "permCard.pausedBy": "已因你的{rule}而暫停。",

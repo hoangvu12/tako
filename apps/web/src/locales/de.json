@@ -379,8 +379,6 @@
   "permCard.title.commandOn": "Darf {name} einen Befehl auf {device} ausführen?",
   "permCard.title.file": "Darf {name} eine Datei ändern?",
   "permCard.title.other": "Darf {name} das tun?",
-  "permCard.once.hint": "Beim nächsten Mal wieder fragen",
-  "permCard.always.hint": "Kommt zu deinen „Nie fragen“-Regeln",
   "permCard.always.adding": "Kommt zu deinen „Nie fragen“-Regeln",
   "permCard.allow": "Erlauben",
   "permCard.pausedBy": "Angehalten durch deine {rule}.",

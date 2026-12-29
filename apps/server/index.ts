@@ -8634,7 +8634,7 @@ const deviceCommands = serveDeviceCommands(deviceLink, { commandDir: shellIntegr
   routines: () => routines, automationTurn: automationTurnIn,
   desktopManaged: DESKTOP_MANAGED, DirectSendRefused,
   acceptDirectSend, directSendRefusal, startTurn, usageTriggerFor, messageSender, resolveAccessRequest: (threadId, requestId, behavior, message) => xAccountCards.resolve(threadId, requestId, behavior, message) ?? awayGuard.resolve(threadId, requestId, message),
-  moveOffGoneModel: goneModel.move, cardAnswerRefusal, offersRule: cardRules.offersRule, saveRuleFromCard: (threadId, requestId) => { cardRules.saveFromCard(threadId, requestId, "a yes"); },
+  moveOffGoneModel: goneModel.move, cardAnswerRefusal, savingRule: cardRules.savingRule,
   saveRuleRefusal: (auth, req, behavior) => (behavior !== "allow" ? "A rule is saved only with a yes." : pressedByPerson(auth, req, DESKTOP_MANAGED) ? null : "Only the person saves a rule from a card."), requestBehavior, requestedTaskBot, botForThread, threadBusy,
   runningTurnInstance, engineSteersImages, resolveReplyTarget,
   turnSelection, clearUnattended, drainQueuedSends, answeringCardAs, resolveAndSendTrust, resolveAndSendTeamSetup, resolveAndSendMcp,

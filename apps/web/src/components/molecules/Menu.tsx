@@ -48,7 +48,7 @@ function RowFace({ row }: { row: MenuRow }) {
       )}
       <span className={cn("flex min-w-0 flex-1 flex-col", row.disabled && "opacity-45")}>
         <span dir="auto" data-tip-clipped={row.label} className={cn("truncate", row.danger && "text-danger")}>{row.label}</span>
-        {row.note && <span className="text-pretty text-small tracking-normal text-ink-secondary">{row.note}</span>}
+        {row.note && <span dir="auto" className="text-pretty break-words text-small tracking-normal text-ink-secondary">{row.note}</span>}
       </span>
       {row.end && <span className="flex shrink-0 items-center ps-3 text-label tracking-normal tabular-nums text-ink-secondary">{row.end}</span>}
       {row.dot && <span className={cn("size-2 shrink-0 rounded-full", row.dot === "accent" ? "bg-accent" : "bg-danger")} />}

@@ -167,8 +167,6 @@
   "permCard.title.commandOn": "Consentire a {name} di eseguire un comando su {device}?",
   "permCard.title.file": "Consentire a {name} di modificare un file?",
   "permCard.title.other": "Consentire a {name} di farlo?",
-  "permCard.once.hint": "Chiedi di nuovo la prossima volta",
-  "permCard.always.hint": "Si aggiunge alle tue regole «Non chiedere mai»",
   "permCard.always.adding": "Aggiunta alle tue regole «Non chiedere mai»",
   "permCard.allow": "Consenti",
   "permCard.pausedBy": "In pausa per la tua {rule}.",

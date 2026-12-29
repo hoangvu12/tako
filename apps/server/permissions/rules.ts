@@ -16,8 +16,8 @@ export type RuleChange = { ok: true; rules: PermissionRules } | { ok: false; sta
 export interface CardRules {
   add(list: RuleList, rule: string): RuleChange;
   change(list: RuleList, from: string, to: string): RuleChange;
-  offersRule(threadId: string, requestId: string): boolean;
-  saveFromCard(threadId: string, requestId: string, after: "a yes" | "it expired"): RuleChange;
+  savingRule(threadId: string, requestId: string, allow: () => Promise<unknown>): Promise<void>;
+  saveFromExpiredCard(threadId: string, requestId: string): RuleChange;
   undoFromCard(threadId: string, requestId: string): RuleChange;
 }
 
@@ -45,17 +45,31 @@ export function createCardRules({ saved, store, ruleTakenBack }: { saved: SavedR
       ruleTakenBack();
       return done;
     },
-    offersRule(threadId, requestId) {
-      const card = cardOf(threadId, requestId)?.card;
-      return Boolean(card?.ruleOffer && !card.answered && !card.ruleSaved);
+    async savingRule(threadId, requestId, allow) {
+      const offered = cardOf(threadId, requestId)?.card, rule = offered?.ruleOffer;
+      if (!rule || offered.answered || offered.ruleSaved) {
+        await allow();
+        return;
+      }
+      const before = saved.read(), wasThere = Boolean(ruleIn(before.neverAsk, rule));
+      if (!wasThere) change(withRule(before, "neverAsk", rule));
+      try {
+        await allow();
+      } finally {
+        const message = cardOf(threadId, requestId), card = message?.card;
+        if (message && card?.answered === "allow" && !card.expired) patch(threadId, message.id, card, { rule, ...(wasThere ? { wasThere: true as const } : {}) });
+        else if (!wasThere) {
+          change(withoutRule(saved.read(), "neverAsk", rule));
+          ruleTakenBack();
+        }
+      }
     },
-    saveFromCard(threadId, requestId, after) {
+    saveFromExpiredCard(threadId, requestId) {
       const message = cardOf(threadId, requestId), card = message?.card;
       if (!message || !card) return NO_CARD;
       const rule = card.ruleOffer;
       if (!rule || card.ruleSaved) return { ok: false, status: 409, error: "This card offers no rule to save." };
-      const settled = after === "a yes" ? card.answered === "allow" && !card.expired : card.expired === true;
-      if (!settled) return { ok: false, status: 409, error: after === "a yes" ? "The rule is saved only with the yes that allowed this." : "Answer the card first." };
+      if (!card.expired) return { ok: false, status: 409, error: "Answer the card first." };
       const before = saved.read(), wasThere = Boolean(ruleIn(before.neverAsk, rule));
       const done = change(withRule(before, "neverAsk", rule));
       patch(threadId, message.id, card, { rule, ...(wasThere ? { wasThere: true as const } : {}) });
@@ -102,6 +116,6 @@ export function createPermissionRulesRoute(deps: { rules: CardRules; person(auth
     if (!deps.person(auth, req)) return json(res, 403, { error: "Only the person saves or takes back a rule from a card." });
     const body = await bodyOf();
     if (typeof body.requestId !== "string") return json(res, 400, { error: "requestId must name the card" });
-    return answer(body.save === false ? deps.rules.undoFromCard(card[1]!, body.requestId) : deps.rules.saveFromCard(card[1]!, body.requestId, "it expired"));
+    return answer(body.save === false ? deps.rules.undoFromCard(card[1]!, body.requestId) : deps.rules.saveFromExpiredCard(card[1]!, body.requestId));
   };
 }

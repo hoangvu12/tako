@@ -159,8 +159,6 @@
   "permCard.title.commandOn": "{name}, {device} üzerinde bir komut çalıştırsın mı?",
   "permCard.title.file": "{name} bir dosyayı değiştirsin mi?",
   "permCard.title.other": "{name} bunu yapsın mı?",
-  "permCard.once.hint": "Bir dahaki sefere yine sor",
-  "permCard.always.hint": "“Hiç sorma” kurallarına eklenir",
   "permCard.always.adding": "“Hiç sorma” kurallarına ekleniyor",
   "permCard.allow": "İzin ver",
   "permCard.pausedBy": "{rule} nedeniyle duraklatıldı.",
