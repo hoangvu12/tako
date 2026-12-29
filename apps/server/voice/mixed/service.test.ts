@@ -88,7 +88,7 @@ async function through(parts: PresetParts, { replies = [] as string[], keys = { 
     queued: () => false, hasMovedAway: () => false, waitsForAnotherBot: () => false, signedIn: () => true, personKey: () => undefined, activity: () => activity, broadcast: () => {}, service,
     settings: () => ({ readTypedReplies: true, idleMinutes: 5 }), voice: (_bot, { id }) => ({ voice: "", speed: 1, language: "auto", ...callSettingsFor(cfg, id, names), pause: "eager" }),
     opening: () => ({ instructions: "You are Ada.", lookUps: CALL_LOOK_UPS, history: [], likely: ["en"] }), language: () => "en", lookUp: async ({ name }, { soFar }) => `${name}: ${soFar}`, speakable: (text) => [text],
-    gist: async (_bot, answer) => answer, writeTask: async () => null, callEnded: () => {}, words: { put: () => {} }, recordCall: () => {}, log: () => {},
+    gist: async (_bot, answer) => answer, writeTask: async () => null, ownWorkMeant: () => false, callEnded: () => {}, words: { put: () => {} }, recordCall: () => {}, log: () => {},
   });
   calls.push(controller);
   const emit = (change: StoreChange) => { for (const listener of listeners) listener(change); };

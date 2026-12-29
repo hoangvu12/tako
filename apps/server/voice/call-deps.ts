@@ -35,6 +35,7 @@ export interface CallDeps {
   speakable(text: string): string[];
   gist(botId: string, answer: string): Promise<string>;
   writeTask(botId: string, said: OpenCall["history"]): Promise<string | null>;
+  ownWorkMeant(botId: string, threadId: string, said: OpenCall["history"]): boolean;
   callEnded(input: EndedCall): void;
   words: Pick<CallWords, "put">;
   recordCall(input: { threadId: string; botName: string; record: LiveCallRecord }): void;

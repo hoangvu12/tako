@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import type { LiveCallState, LiveClient } from "../../../packages/shared/wire.ts";
+import type { LiveCallRecord, LiveCallState, LiveClient, LiveEndReason } from "../../../packages/shared/wire.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import type { Message } from "../store.ts";
 import { CallResults } from "./call-results.ts";
@@ -17,7 +17,7 @@ import type { Wishes } from "./wishes.ts";
 
 export type Timer = ReturnType<typeof setTimeout>;
 
-interface OpenCard {
+export interface OpenCard {
   requestId: string;
   asks: string;
   submitted: boolean;
@@ -173,4 +173,18 @@ export function leaveHold(state: LiveCallState, now: number): void {
 export function kindOfTalk({ approval, question, botName }: Call, said: string): "work" | "small-talk" | "nothing" {
   if (!said) return "nothing";
   return !approval && !question && isSmallTalk(said, botName) ? "small-talk" : "work";
+}
+
+export function secondsOf({ wentLive, state }: Call, now: number): number {
+  return wentLive ? Math.max(0, Math.round((now - state.startedAt - (state.heldMs ?? 0)) / 1000)) : 0;
+}
+
+export function recordOf(call: Call, endReason: LiveEndReason, endedAt: number): LiveCallRecord {
+  const { callId, botId, client, startedAt } = call.state;
+  return { callId, botId, client, startedAt, endedAt, seconds: secondsOf(call, endedAt), endReason };
+}
+
+export function typedByCaller(call: Call, message: Message): boolean {
+  if (message.peerAsk || message.aside || message.relayed || !message.sendId) return false;
+  return message.sender?.id === call.personKey;
 }

@@ -222,7 +222,7 @@ import {
   toWireTask,
 } from "./store.ts";
 import * as tts from "./tts/index.ts";
-import { CallController } from "./voice/controller.ts"; import { serveCallSound } from "./voice/calls-elsewhere.ts"; import { CallSignedOutError } from "./voice/call-errors.ts"; import { callHistory, callInstructions, TASK_NOTE, TASK_NOTE_WITHOUT_SENDS } from "./voice/opening.ts"; import { writeMissingTask } from "./voice/call-task.ts"; import { createAfterCall } from "./voice/after-call.ts"; import { likelyLanguages } from "./voice/likely-languages.ts";
+import { CallController } from "./voice/controller.ts"; import { serveCallSound } from "./voice/calls-elsewhere.ts"; import { CallSignedOutError } from "./voice/call-errors.ts"; import { callHistory, callInstructions, TASK_NOTE, TASK_NOTE_WITHOUT_SENDS } from "./voice/opening.ts"; import { writeMissingTask } from "./voice/call-task.ts"; import { createOwnWorkMeant } from "./voice/own-work-meant.ts"; import { createAfterCall } from "./voice/after-call.ts"; import { likelyLanguages } from "./voice/likely-languages.ts";
 import { createCallServices, elevenLabsApi, voiceTrace } from "./voice/registry.ts"; import { agentInUse, createElevenLabsAgents } from "./voice/elevenlabs-agents.ts"; import { createElevenLabsAgentRoutes } from "./routes/elevenlabs-agent.ts"; import { callMixOf, callServiceOf, callSettingsFor, dictationHearsOf, isSetUp, lacksAgent, ownAgent, picksWithWhatDictationHears, serviceKey, serviceKeyHint, serviceKeyIsAway, speaksOnCalls, speedFor, voiceSettingsFor, choosing, withoutLocalVoice, withPicks, wordsFor } from "./voice/settings.ts"; import { readPickedLists, shelfOf, type Shelves } from "./voice/models.ts";
 import { createVoicePresetRoutes } from "./routes/voice-presets.ts"; import { createVoiceSampleRoute } from "./routes/voice-samples.ts"; import { saysSamplesHere } from "./voice/samples/on-computer.ts"; import { createCallVoiceRoutes } from "./routes/call-voice.ts"; import { createThinkers } from "./voice/thinking/thinkers.ts"; import { thinksWithoutPick } from "./voice/thinking/without-pick.ts"; import type { VoiceConfig } from "./voice/config.ts"; import { createCallWords } from "./voice/call-words.ts"; import { APPS_SERVER } from "../../packages/shared/own-apps.ts"; import { EMAIL_MCP_SERVER } from "../../packages/shared/email.ts"; import { createBotReads } from "./voice/look-ups/bot-reads.ts"; import { agentsDoor, servedDoor } from "./voice/look-ups/doors.ts"; import { createLookUps, type CallLookingUp } from "./voice/look-ups/look-ups.ts"; import { callUsage } from "./voice/thinking/call-usage.ts"; import { createMixedCalls } from "./voice/mixed/service.ts"; import { createSpeakingServices } from "./voice/speaking/registry.ts"; import { phononOn } from "./voice/speaking/phonon.ts"; import { gistOf } from "./voice/gist.ts"; import { createSoundSocket } from "./voice/sound-socket.ts";
 import { createDictationServices } from "./voice/dictation/registry.ts"; import { createDictationRoute } from "./voice/dictation/route.ts"; import { modelUsedHere } from "./voice/presets/models-here.ts"; import { MODEL_USES } from "../../packages/shared/voice-services.ts";
@@ -9058,6 +9058,15 @@ const calls = new CallController({
   speakable: (text) => toUtterances(text),
   gist: (botId, answer) => gistOf(answer, sideJobs.text("call-gist", botId)?.generateText ?? null),
   writeTask: (botId, said) => writeMissingTask(said, sideJobs.text("call-task", botId)?.generateText ?? null),
+  ownWorkMeant: createOwnWorkMeant({
+    otherBotNames: (botId) => [...store.bots, ...deviceBots.botsElsewhere()].filter(({ id }) => id !== botId).map(({ name }) => name),
+    knowsOtherComputers: () => !deviceBots.listsIncomplete(),
+    chatsAtWork: () => [
+      ...[...store.bots, ...remoteThreads.hostedBots()].flatMap(({ id }) => store.tasks(id).filter(({ threadId }) => turnRuns(id, threadId))),
+      ...deviceBots.tasksElsewhere().filter(({ busy, waitingForTeammates }) => busy || waitingForTeammates),
+      ...coordinator.active(),
+    ].map(({ threadId }) => threadId),
+  }),
   callEnded: (call) => { if (sendsIn(call.botId, call.threadId)) afterCall.ended(call); },
   words: callWords,
   // One "call" row per call: its id, times and length, never anything said on it.

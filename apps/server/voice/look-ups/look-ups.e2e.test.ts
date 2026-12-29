@@ -61,19 +61,26 @@ describe.skipIf(process.platform === "win32")("what the voice looks up on a call
     await settled(bot);
     return bot;
   };
+  const noteAfterCallIsRead = async () => {
+    await soon(async () => (await messages(pepper.threadId)).at(-1)!.kind).toEqual("digest");
+    await settled(pepper);
+  };
   const talk = async (id: Service, threadId = pepper.threadId) => {
     expect((await api("PATCH", "voice/settings", { callService: id })).status).toBe(200);
     const opening = standIns[id].nextCall(), started = await api("POST", "voice/call/start", { botId: pepper.id, threadId, client: "desktop" });
     expect(started.status, JSON.stringify(started.body)).toBe(201);
     const { callId } = started.body.call, page = await joinSound(server.url, callId), remote = await opening;
-    return { remote, page, hangUp: async () => { await api("POST", "voice/call/end", { callId }); page.socket.close(); } };
+    return { remote, page, hangUp: async () => {
+      await api("POST", "voice/call/end", { callId });
+      page.socket.close();
+      if (threadId !== group) await noteAfterCallIsRead();
+    } };
   };
   const mentions = async (threadId: string, words: string) => {
     const { remote, page, hangUp } = await talk("deepgram", threadId);
     remote.person(words, { say: "Noted." });
     await soon(() => page.of("words").some(({ who, final }) => who === "bot" && final)).toEqual(true);
     await hangUp();
-    await settled(pepper);
   };
 
   beforeAll(async () => {

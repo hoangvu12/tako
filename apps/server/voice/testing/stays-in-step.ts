@@ -2,6 +2,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import type { VoiceServiceId } from "../../../../packages/shared/voice-services.ts";
+import { setMode } from "../../testing/permission-mode.ts";
 import { addOwnAgent } from "../stand-in/elevenlabs.ts";
 import { ON_IT } from "../stand-in/call.ts";
 import type { XaiStandInCall } from "../stand-in/xai.ts";
@@ -29,7 +30,7 @@ export const staysInStep = (service: Through) => describe.skipIf(process.platfor
       await hangUp();
     });
 
-    const working = async (engine: "works" | "writes" | "speaks" | "leaves" = "works") => {
+    const working = async (engine: "works" | "writes" | "speaks" | "leaves" | "asks" = "works") => {
       rmSync(workIsDone, { force: true });
       await saveKeys();
       await settle({ callService: id });
@@ -62,7 +63,7 @@ export const staysInStep = (service: Through) => describe.skipIf(process.platfor
       };
       const transcript = async () => (await request("GET", `/api/voice/call/${callId}/words?threadId=${bot.threadId}`, undefined, { origin: base, "sec-fetch-site": "same-origin" })).body.turns as Array<{ who: string; text: string; notHeard?: true }>;
       const timesOnThePage = (result: string) => [...new Map(page.of("words").filter(({ who }) => who === "bot").map(({ id: turn, text }) => [turn, text])).values()].join(" ").split(result).length - 1;
-      return { remote, page, jobs, isQuiet, finishes, goesOn, transcript, timesOnThePage, chat: () => chatOf(bot.threadId), hangUp: () => hangUp() };
+      return { remote, page, isBusy, jobs, isQuiet, finishes, goesOn, transcript, timesOnThePage, chat: () => chatOf(bot.threadId), hangUp: () => hangUp() };
     };
 
     it("knows a result that lands while the person talks, and still has it after it was talked over", async () => {
@@ -238,6 +239,22 @@ export const staysInStep = (service: Through) => describe.skipIf(process.platfor
       await remote.learns(SPOKEN_ONLY);
       await end();
       await expect.poll(async () => (await transcript()).filter(({ notHeard }) => notHeard).map(({ text }) => text), { timeout: 5_000 }).toEqual([SPOKEN_ONLY]);
+    }, 60_000);
+
+    it("stops the bot on a stop said while it asks for permission", async () => {
+      await setMode(base, "supervised");
+      try {
+        const { remote, isBusy, isQuiet, chat } = await working("asks");
+        const card = async () => (await chat()).find((message) => message.card?.requestId)?.card;
+        await expect.poll(card, { timeout: 20_000 }).toBeDefined();
+        await isQuiet();
+        remote.person("stop", { delegate: "stop" });
+        await expect.poll(async () => (await chat()).filter(({ role }) => role === "user").map(({ text, via }) => [text, via]), { timeout: 5_000 }).toContainEqual(["stop", "call"]);
+        await expect.poll(isBusy, { timeout: 15_000 }).toBe(false);
+        expect(await card()).toMatchObject({ answered: "unavailable" });
+      } finally {
+        await setMode(base, "full");
+      }
     }, 60_000);
 
     it("takes a correction into the running job, writes the full result in the chat and says its key facts", async () => {

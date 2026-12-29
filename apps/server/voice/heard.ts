@@ -1,8 +1,11 @@
+import { isOnlyStop } from "../../../packages/shared/call-consent.ts";
+
 interface Turn {
   id: string;
   text: string;
   maybeEchoChars: number;
   taken: number;
+  isAnswered: boolean;
 }
 
 const MAX_TURNS = 200;
@@ -15,7 +18,7 @@ export class Heard {
   add(id: string, wholeTurn: string, overVoice: boolean): void {
     const turn = this.turns.find((one) => one.id === id);
     if (turn) turn.text = wholeTurn;
-    else this.turns.push({ id, text: wholeTurn, maybeEchoChars: 0, taken: 0 });
+    else this.turns.push({ id, text: wholeTurn, maybeEchoChars: 0, taken: 0, isAnswered: false });
     if (overVoice) (turn ?? this.turns.at(-1)!).maybeEchoChars = wholeTurn.length;
     if (this.dismissed.has(id)) (turn ?? this.turns.at(-1)!).taken = wholeTurn.length;
     if (this.turns.length > MAX_TURNS) this.turns.shift();
@@ -28,11 +31,16 @@ export class Heard {
   }
 
   get pending(): string {
-    return join(this.turns.map((turn) => turn.text.slice(turn.taken)));
+    const sinceAnswer = this.untaken(this.turns.filter(({ isAnswered }) => !isAnswered));
+    return isOnlyStop(sinceAnswer) ? sinceAnswer : this.untaken(this.turns);
   }
 
   pendingWithoutEcho(): string {
     return join(this.turns.map((turn) => turn.text.slice(Math.max(turn.taken, turn.maybeEchoChars))));
+  }
+
+  voiceAnswered(): void {
+    for (const turn of this.turns) turn.isAnswered = true;
   }
 
   dismiss(turnId?: string): void {
@@ -43,5 +51,9 @@ export class Heard {
 
   consumeAll(): void {
     for (const turn of this.turns) turn.taken = turn.text.length;
+  }
+
+  private untaken(turns: readonly Turn[]): string {
+    return join(turns.map(({ text, taken }) => text.slice(taken)));
   }
 }

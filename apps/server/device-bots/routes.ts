@@ -29,7 +29,7 @@ import { LIST_CHANGED_FRAME } from "../../../packages/shared/list-changes.ts";
 import type { LiveCallState, ServerFrame } from "../../../packages/shared/wire.ts";
 import { CallsElsewhere } from "../voice/calls-elsewhere.ts";
 import { startHomeIndex, type HomeIndex } from "../home-index/device.ts";
-import { botRow, type BotRow, type KnownView, type ThreadRow, type WrittenRows } from "../home-index/rows.ts";
+import { botRow, type BotRow, type KnownView, type TaskRow, type ThreadRow, type WrittenRows } from "../home-index/rows.ts";
 import type { BotRecord, Store, StoreChange } from "../store.ts";
 import type { NotificationsElsewhere } from "../routes/tako-notifications.ts";
 import { bodyOf, createAnswers, mayHaveGoneThrough } from "./answers.ts";
@@ -82,7 +82,7 @@ export interface HostedHere {
 export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payload: Record<string, unknown>, options?: { adminOnly?: boolean }) => void; here: (botId: string) => boolean;
   store: Pick<Store, "bots" | "botByThread" | "reorderBots" | "onChange">; own: Loopback; home(): string | null; chosenHome(): string | null;
   hostedHere: HostedHere; localBot(id: string): object | null; movedOut: Pick<MovedOutEntries, "get" | "all">; movingRefusal(ids: readonly string[]): string | null; sawBusy(botId: string): void; automations: AutomationsHere; person(auth: RequestAuth): boolean }):
-  { routes: RouteHandler; index: HomeIndex; busyElsewhere(botId: string): boolean | "not known" | undefined; notificationsElsewhere: NotificationsElsewhere; botsElsewhere(): BotRow[]; listsIncomplete(): boolean; copyAttachmentHere(deviceId: string, stored: string): Promise<"stored" | "gone" | "unanswered">; holderOf(subject: "bot" | "thread", id: string): Promise<string | undefined>; hasBot(botId: string): boolean; otherDeviceOf(botId: string, threadId: string | undefined): Promise<WireDevice | "home-away" | "not-ready" | undefined>; calls: CallsElsewhere; botOnItsDevice(botId: string): Promise<BotThere | undefined>; onBotChangedElsewhere(listener: (bot: BotThere) => void): void; shapeFrame(payload: Record<string, unknown>): Record<string, unknown> | null } {
+  { routes: RouteHandler; index: HomeIndex; busyElsewhere(botId: string): boolean | "not known" | undefined; notificationsElsewhere: NotificationsElsewhere; botsElsewhere(): BotRow[]; tasksElsewhere(): TaskRow[]; listsIncomplete(): boolean; copyAttachmentHere(deviceId: string, stored: string): Promise<"stored" | "gone" | "unanswered">; holderOf(subject: "bot" | "thread", id: string): Promise<string | undefined>; hasBot(botId: string): boolean; otherDeviceOf(botId: string, threadId: string | undefined): Promise<WireDevice | "home-away" | "not-ready" | undefined>; calls: CallsElsewhere; botOnItsDevice(botId: string): Promise<BotThere | undefined>; onBotChangedElsewhere(listener: (bot: BotThere) => void): void; shapeFrame(payload: Record<string, unknown>): Record<string, unknown> | null } {
   const { link, broadcast, here, store, hostedHere } = deps;
   const onlineOthers = () => new Set(link.devices().filter((device) => !device.self && device.online).map((device) => device.id));
   const isOnline = (deviceId: string) => onlineOthers().has(deviceId);
@@ -826,9 +826,13 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     if (device === undefined || device === link.id) return undefined;
     return askJson<{ bot: BotThere }>(device, `/api/bots/${encodeURIComponent(botId)}`).then(({ bot }) => bot, () => undefined);
   }
+  function tasksElsewhere(): TaskRow[] {
+    const view = index.lastRead();
+    return [...remoteBots(view).flatMap(({ tasks }) => tasks ?? []), ...(view?.threads ?? []).flatMap(({ owner, hostedTask }) => hostedTask && owner !== link.id ? [hostedTask] : [])];
+  }
   function busyElsewhere(botId: string): boolean | "not known" | undefined {
     const row = remoteBots(index.lastRead()).find((bot) => bot.id === botId);
     return row ? row.busy === true : listsIncomplete() || deps.movedOut.get(botId) ? "not known" : undefined;
   }
-  return { routes, index, calls, shapeFrame, busyElsewhere, otherDeviceOf, botOnItsDevice, notificationsElsewhere, copyAttachmentHere, holderOf: async (subject, id) => (await places.whoHas(subject, id)).device, hasBot: (id) => places.holderNow("bot", id) !== undefined, listsIncomplete, botsElsewhere: () => remoteBots(index.lastRead()), onBotChangedElsewhere: (listener) => { botListeners.add(listener); } };
+  return { routes, index, calls, shapeFrame, busyElsewhere, otherDeviceOf, botOnItsDevice, notificationsElsewhere, copyAttachmentHere, holderOf: async (subject, id) => (await places.whoHas(subject, id)).device, hasBot: (id) => places.holderNow("bot", id) !== undefined, listsIncomplete, botsElsewhere: () => remoteBots(index.lastRead()), tasksElsewhere, onBotChangedElsewhere: (listener) => { botListeners.add(listener); } };
 }

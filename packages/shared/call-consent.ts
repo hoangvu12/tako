@@ -15,6 +15,17 @@ const LIVE_YES = /^(?:yes|yeah|yep|yup|go ahead|do it|allow(?: it)?|approve(?: i
 
 const ONLY_NO = /^(?:no|nope|don'?t|do not|stop|deny(?: it)?|denied|cancel(?: it)?|never|skip it)(?:[\s,]+(?:no|thanks|thank you|please|don'?t|do not|do (?:it|that)|stop(?: it)?|cancel(?: it)?|it|that))*[.!]*$/i;
 
+const ONLY_STOP = /^(?:(?:no|nope)[\s,.!]+)*stop(?:[\s,.!]+(?:it|that|no|now|right now|everything|all|please|thanks|thank you|stop(?: it)?))*[.!]*$/i;
+const STOP_FIRST = /^(?:(?:no|nope)[\s,.!]+)*stop\b/i;
+
+export function isOnlyStop(text: string): boolean {
+  return ONLY_STOP.test(text.trim().replace(LIVE_HEDGES, ""));
+}
+
+export function beginsWithStop(text: string): boolean {
+  return STOP_FIRST.test(text.trim().replace(LIVE_HEDGES, ""));
+}
+
 export function isOnlyYesOrNo(text: string): boolean {
   const said = text.trim().replace(LIVE_HEDGES, "");
   return LIVE_YES.test(said) || ONLY_NO.test(said);

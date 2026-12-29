@@ -330,9 +330,10 @@ export const callsThrough = (service: CallWay) => describe.each([[service, kits[
     const { line, remote, of, sees, talk } = await call({ standIn, service });
     const result = { resultId: "r1", kind: "result", full: "The Falcon is the lightest.", gist: "The Falcon is the lightest.", when: "at-a-pause" } as const;
     remote.isQuietWhenNextAskedToSpeak();
-    remote.person("hello", { say: "Hello." });
+    remote.person("hello");
     await sees(() => of("person-words").length).toBeGreaterThan(0);
     line.say(result);
+    remote.say("Hello.");
     await sees(() => remote.askedToSay.length).toBe(1);
     if (service.tellsSilence) {
       await sees(() => of("silence").length).toBe(1);

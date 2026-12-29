@@ -98,7 +98,7 @@ function setup(overrides: Partial<CallDeps> = {}, kind: Partial<KeyedCallService
     lookUp: createLookUps({ path: () => chat, visibleTasks: () => [], visibleThreads: () => [{ threadId: "t1", busy: activity !== "idle" } as WireTask], isAllHere: () => true, callWords: { read: () => [] }, commandOutput: async () => null, savedOutput: () => ({ text: "", isError: true }), pullRequest: async () => ({ pull: null }), now: Date.now }, createBotReads(() => [])).answer,
     speakable: (text) => text.split(/(?<=[.!?])\s+/).filter(Boolean),
     gist: async (_bot, answer) => `In short: ${answer.split(". ")[0]}.`,
-    writeTask: async () => null,
+    writeTask: async () => null, ownWorkMeant: () => false,
     callEnded,
     words: { put: (_call, turn) => { kept.push({ who: turn.who, text: turn.text, ...(turn.notHeard ? { notHeard: true } : {}) }); } },
     recordCall,
@@ -759,6 +759,43 @@ describe("work handed to the bot", () => {
     t.hear("stop");
     await t.ask("j2");
     expect(t.sent().slice(1)).toEqual(["Stop Rigel's mail sweep.", "stop"]);
+  });
+
+  it("keeps what came before a stop when the voice had not answered it", async () => {
+    const t = await onCall({ writeTask: async () => null, ownWorkMeant: () => true });
+    await t.setActivity("working");
+    t.hear("tell them the deliveries must");
+    t.line().tell({ type: "person-started" });
+    t.hear("stop");
+    await t.ask("j1");
+    expect(t.sent()).toEqual(["tell them the deliveries must stop"]);
+  });
+
+  it("passes a bare stop on without having it written out when only the bot's own work can be meant", async () => {
+    const writeTask = vi.fn<CallDeps["writeTask"]>(() => new Promise(() => {}));
+    const t = await onCall({ writeTask, ownWorkMeant: () => true });
+    await t.setActivity("working");
+    t.hear("stop");
+    await t.ask("j1");
+    expect(t.sent()).toEqual(["stop"]);
+    await t.setActivity("idle");
+    t.hear("stop");
+    await t.ask("j2");
+    expect(t.sent()).toEqual(["stop"]);
+    expect(writeTask).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([["has just finished saying", 5_000], ["was cut off saying", 100]])("goes by what the voice %s too when a bare stop may mean somebody else", async (_what, laterMs) => {
+    const ownWorkMeant = vi.fn<CallDeps["ownWorkMeant"]>(() => false);
+    const t = await onCall({ ownWorkMeant });
+    await t.setActivity("working");
+    t.speak("v1", "Rigel is still on the mail sweep.", 2);
+    t.line().tell({ type: "voice-stopped", turnId: "v1" });
+    await vi.advanceTimersByTimeAsync(laterMs);
+    t.line().tell({ type: "person-started" });
+    t.hear("stop");
+    await t.ask("j1");
+    expect(ownWorkMeant.mock.lastCall![2].map(({ text }) => text)).toContain("Rigel is still on the mail sweep.");
   });
 
   it("starts nothing for a hand-over without a task while nothing was heard, and has nobody asked to repeat", async () => {
@@ -1533,6 +1570,153 @@ describe("the bot's questions", () => {
     await t.ask("j1");
     expect(t.said()).toHaveLength(2);
     expect(t.line().notes.at(-1)).toBe(LIVE_COPY.granted);
+  });
+
+  it.each([["by itself", undefined], ["in words of its own", "stop"]])("stops the bot at once on a stop said to an approval, which the voice hands over %s", async (_how, request) => {
+    const t = await asked(approval(), { ownWorkMeant: () => true });
+    await t.setActivity("waiting");
+    t.hear("stop");
+    await t.ask("j1", request);
+    await vi.advanceTimersByTimeAsync(CONSENT_SETTLE_MS + 1);
+    expect(t.sent()).toEqual(["stop"]);
+    expect(t.respond).not.toHaveBeenCalled();
+    expect(t.said().at(-1)).toBe(LIVE_COPY.denied);
+  });
+
+  it("stops the bot on a stop said to an approval that no service hands over", async () => {
+    const t = await asked(approval(), { ownWorkMeant: () => true });
+    await t.setActivity("waiting");
+    t.hear("no, stop");
+    await vi.advanceTimersByTimeAsync(CONSENT_SETTLE_MS + 1);
+    expect(t.sent()).toEqual(["stop"]);
+    await t.ask("j1");
+    expect(t.sent()).toHaveLength(1);
+  });
+
+  it("takes a stop said over the voice while it still asks", async () => {
+    const t = await asked(approval(), { ownWorkMeant: () => true });
+    await t.setActivity("waiting");
+    t.speak("v1", "I want to run a command. May I?", 4);
+    t.hear("stop");
+    await t.ask("j1");
+    expect(t.sent()).toEqual(["stop"]);
+  });
+
+  it.each(["stop everything", "stop now", "No. Stop."])("stops the bot on %s said to an approval, handed over or not", async (words) => {
+    for (const isHandedOver of [true, false]) {
+      const t = await asked(approval(), { ownWorkMeant: () => true });
+      await t.setActivity("waiting");
+      t.hear(words);
+      if (isHandedOver) await t.ask("j1");
+      await vi.advanceTimersByTimeAsync(CONSENT_SETTLE_MS + 1);
+      expect(t.sent()).toEqual(["stop"]);
+      expect(t.respond).not.toHaveBeenCalled();
+    }
+  });
+
+  it.each([["alone", undefined], ["to an approval", approval()]])("takes a stop said %s for itself when the voice had answered what came before", async (_how, card) => {
+    const t = await onCall({ writeTask: () => new Promise(() => {}), ownWorkMeant: () => true });
+    await t.setActivity("working");
+    if (card) t.message(card);
+    await t.settle();
+    t.hear("what is the weather like");
+    t.speak("v1", "It is sunny.", 1);
+    await vi.advanceTimersByTimeAsync(5_000);
+    t.line().tell({ type: "person-started" });
+    t.hear("stop");
+    await t.ask("j1");
+    expect(t.sent()).toEqual(["stop"]);
+  });
+
+  it("keeps the approval unanswered, so the bot waits, until it is known whom a stop means", async () => {
+    let writes = (_text: string) => {};
+    const t = await asked(approval(), { writeTask: () => new Promise((resolve) => { writes = resolve; }) });
+    await t.setActivity("waiting");
+    t.hear("stop");
+    await t.ask("j1");
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(t.respond).not.toHaveBeenCalled();
+    expect(t.send).not.toHaveBeenCalled();
+    writes("Stop.");
+    await t.settle();
+    expect(t.sent()).toEqual(["stop"]);
+    expect(t.respond).not.toHaveBeenCalled();
+  });
+
+  it("still stops the bot when the call ends right after a stop that was not handed over", async () => {
+    const t = await asked(approval(), { ownWorkMeant: () => true });
+    await t.setActivity("waiting");
+    t.hear("stop");
+    t.controller.end(t.controller.current()!.callId);
+    await vi.advanceTimersByTimeAsync(CONSENT_SETTLE_MS + 1);
+    expect(t.sent()).toEqual(["stop"]);
+  });
+
+  it("stops the bot on a stop in two sentences when nobody could write out who is meant", async () => {
+    const t = await asked(approval());
+    await t.setActivity("waiting");
+    t.hear("No. Stop.");
+    await vi.advanceTimersByTimeAsync(CONSENT_SETTLE_MS + 1);
+    expect(t.sent()).toEqual(["stop"]);
+    expect(t.respond).not.toHaveBeenCalled();
+  });
+
+  it("passes a stop for another bot on when the call ends right after it was said to an approval", async () => {
+    const t = await asked(approval(), { ownWorkMeant: () => true });
+    await t.setActivity("waiting");
+    t.hear("stop Rigel");
+    t.line().tell({ type: "job", jobId: "j1" });
+    t.controller.end(t.controller.current()!.callId);
+    await vi.advanceTimersByTimeAsync(TRAILING_WORDS_MS);
+    expect(t.respond.mock.calls).toEqual([[expect.objectContaining({ behavior: "deny" })]]);
+    expect(t.sent()).toEqual(["stop Rigel"]);
+  });
+
+  it("passes a stop for another bot on when the call ends before it was handed over", async () => {
+    const t = await asked(approval(), { ownWorkMeant: () => true });
+    await t.setActivity("waiting");
+    t.hear("stop Rigel");
+    t.controller.end(t.controller.current()!.callId);
+    await vi.advanceTimersByTimeAsync(CONSENT_SETTLE_MS + 1);
+    expect(t.respond.mock.calls).toEqual([[expect.objectContaining({ behavior: "deny" })]]);
+    expect(t.sent()).toEqual(["stop Rigel"]);
+  });
+
+  it("says so when the refusal that comes with a stop for another bot could not be saved", async () => {
+    const t = await asked(approval(), { respond: async () => ({ ok: false, error: "The bot is not running." }) });
+    await t.setActivity("waiting");
+    t.hear("stop Rigel");
+    await t.ask("j1");
+    expect(t.sent()).toEqual(["stop Rigel"]);
+    expect(t.said().at(-1)).toContain("could not be saved");
+  });
+
+  it("refuses the step and stops who was meant when a stop said to an approval may mean another bot", async () => {
+    const t = await asked(approval(), { writeTask: async () => "Stop Rigel's mail sweep." });
+    await t.setActivity("waiting");
+    t.hear("stop");
+    await t.ask("j1");
+    expect(t.respond.mock.calls).toEqual([[expect.objectContaining({ requestId: "r1", behavior: "deny" })]]);
+    expect(t.sent()).toEqual(["Stop Rigel's mail sweep."]);
+  });
+
+  it.each(["no", "cancel it", "don't stop"])("refuses only the step on %s", async (words) => {
+    const t = await asked(approval(), { ownWorkMeant: () => true });
+    await t.setActivity("waiting");
+    t.hear(words);
+    await t.ask("j1");
+    expect(t.respond.mock.calls).toEqual([[expect.objectContaining({ behavior: "deny" })]]);
+    expect(t.send).not.toHaveBeenCalled();
+  });
+
+  it("still stops the bot when the call ends right after a stop said to an approval", async () => {
+    const t = await asked(approval(), { ownWorkMeant: () => true });
+    await t.setActivity("waiting");
+    t.hear("stop");
+    t.line().tell({ type: "job", jobId: "j1" });
+    t.controller.end(t.controller.current()!.callId);
+    await vi.advanceTimersByTimeAsync(TRAILING_WORDS_MS);
+    expect(t.sent()).toEqual(["stop"]);
   });
 
   it("grants nothing when only the voice says that the person agreed", async () => {

@@ -27,6 +27,7 @@ export const botRow = owned.extend({
 });
 export const threadRow = owned.extend({ botId: z.string().min(1), title: z.string(), hostedTask: taskRow.optional() });
 
+export type TaskRow = z.infer<typeof taskRow>;
 export type BotRow = z.infer<typeof botRow>;
 export type ThreadRow = z.infer<typeof threadRow>;
 
