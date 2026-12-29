@@ -62,6 +62,7 @@
   "server.runs.partlyDoneWhy": "To uruchomienie zostało wykonane częściowo: {detail}",
   "server.runs.handoffNotListed": "{bot} nie może przekazać tego do {target}, bo nie ma ustawionej rozmowy z tym botem. Nic nie wysłano.",
   "server.runs.recovered": "Znowu działa: rutyna „{name}” zakończyła się poprawnie o {time}",
+  "server.runs.lateFullDisk": "„{name}” przychodzi z opóźnieniem, bo dysk był pełny.",
   "server.runs.card.line": "Rutyna „{name}” {state}",
   "server.runs.state.needsInput": "czeka na twoją odpowiedź",
   "server.runs.state.blocked": "została zablokowana",

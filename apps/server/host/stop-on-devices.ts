@@ -4,7 +4,8 @@ import type { RoutineManager } from "../routines.ts";
 export interface StopOnDevicesDeps {
   chats(): Array<Pick<ChatOnDevice, "botId" | "threadId" | "deviceId" | "worksThere">>;
   botName(botId: string): string;
-  routines(): Pick<RoutineManager, "activeBotRunInThread" | "cancelRun"> | null;
+  routines(): Pick<RoutineManager, "cancelRun"> | null;
+  runToStop(threadId: string): { id: string } | null;
   interruptDirectThread(botId: string, threadId: string): Promise<void>;
 }
 
@@ -14,7 +15,7 @@ export function createStopOnDevices(deps: StopOnDevicesDeps): StopOnDevices {
   return async (which, reason) => {
     const chats = deps.chats().filter(which);
     const stops = await Promise.allSettled(chats.map(async ({ botId, threadId }) => {
-      const run = deps.routines()?.activeBotRunInThread(threadId);
+      const run = deps.runToStop(threadId);
       try {
         await deps.interruptDirectThread(botId, threadId);
       } finally {

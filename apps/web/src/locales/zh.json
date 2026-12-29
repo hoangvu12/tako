@@ -67,6 +67,7 @@
   "server.runs.partlyDoneWhy": "这次运行只完成了一部分：{detail}",
   "server.runs.handoffNotListed": "{bot} 无法将这项工作交给 {target}，因为它未设置为可与对方沟通。没有发送任何内容。",
   "server.runs.recovered": "已恢复：{name} 已于 {time} 正常完成",
+  "server.runs.lateFullDisk": "由于磁盘已满，“{name}”延迟了。",
   "server.runs.card.line": "例行任务「{name}」{state}",
   "server.runs.state.needsInput": "需要你回复",
   "server.runs.state.blocked": "被阻止了",

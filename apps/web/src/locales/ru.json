@@ -62,6 +62,7 @@
   "server.runs.partlyDoneWhy": "Этот запуск выполнен частично: {detail}",
   "server.runs.handoffNotListed": "{bot} не смог передать это {target}: он не настроен на общение с ним. Ничего не отправлено.",
   "server.runs.recovered": "Снова в порядке: процедура «{name}» успешно завершилась в {time}",
+  "server.runs.lateFullDisk": "«{name}» приходит с опозданием: диск был заполнен.",
   "server.runs.card.line": "Процедура «{name}» {state}",
   "server.runs.state.needsInput": "ждёт вашего ответа",
   "server.runs.state.blocked": "заблокирована",

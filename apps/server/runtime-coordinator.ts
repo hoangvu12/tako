@@ -427,10 +427,11 @@ export class RuntimeCoordinator implements Coordinator {
     return this.runtime.restart(id, note);
   }
 
-  stopAwaitingDirect(threadId: string, reason = STOPPED_BY_USER): void {
+  stopAwaitingDirect(threadId: string, reason = STOPPED_BY_USER, reaches: (work: HandoffView) => boolean = () => true): void {
     this.ready();
-    if (reason !== STOPPED_BY_USER) return void this.runtime.stopRequester({ threadId }, reason);
-    this.rememberingStop(a => a.assignee.destination.threadId === threadId, () => this.runtime.stopRequester({ threadId }, reason));
+    const reached = (a: Assignment) => reaches(view(a)), stop = () => this.runtime.stopRequester({ threadId }, reason, reached);
+    if (reason !== STOPPED_BY_USER) return stop();
+    this.rememberingStop(a => a.assignee.destination.threadId === threadId && reached(a), stop);
   }
 
   stopFromTurn(threadId: string, turnId: string): HandoffView[] {

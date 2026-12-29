@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 
 import { DATA_DIR } from "./config.ts";
 import type { RuntimeEvent } from "./contracts.ts";
-import { OwnedFile } from "./atomic.ts"; import { saveSoon } from "./save-batch.ts";
+import { OwnedFile } from "./atomic.ts"; import { saveSoon } from "./save-batch.ts"; import { isDiskFull } from "./sqlite-rollback.ts";
 import { redactSecretsInText } from "./redact.ts";
 import { withoutEchoedPrompt } from "../../packages/shared/failed-turn.ts"; import type { RoutineFailedFor } from "../../packages/shared/usage-signals.ts";
 import { activeRunsOf, catchUpMsOf, enabledHereOf, missedError, schedulerDueOf, wakeHoldOf } from "./routine-due.ts"; import { dropQuietFields, dueMovesOnlyTimes, quietPatch, recordCheck, recordTimesOnlyInMemory, stripOf } from "./routine-quiet.ts";
@@ -97,6 +97,7 @@ export interface RoutineRun {
   scheduledFor: number;
   status: RoutineRunStatus;
   manual: boolean; dryRun?: true;
+  lateFromFullDisk?: true;
   deferredAt?: number;
   deferredNoticeAt?: number;
   stoppedByPerson?: true;
@@ -216,6 +217,8 @@ export interface RoutineManagerOptions {
   onRunChanged?: (run: RoutineRun) => void;
   onRunFailed?: (run: RoutineRun, alert?: RoutineAlert | null) => void;
   onRunDeferred?: (run: RoutineRun, alert?: RoutineAlert) => void;
+  onRunLate?: (run: RoutineRun) => void;
+  diskHasRoom?: () => boolean;
   /** A run a restart cut off, before it starts again or fails: its old turn's work must not resume as well. */
   onRunCut?: (run: RoutineRun) => void;
   workDoneByCutTurn?: (threadId: string, startedAt: number) => { outward: string[]; progress: string[] };
@@ -237,6 +240,7 @@ export interface RoutineManagerOptions {
 }
 
 export const WAKE_HORIZON_MS = 60 * 60_000;
+const MOVED_BEFORE_START = "The routine was moved to another time before this run started";
 export const ROUTINE_RESTARTED = "Tako restarted while this routine was running";
 const MAX_RUNS = 2_000;
 const STOPPED_OUTPUT: Record<RoutineStop, string> = { "said-no": "Stopped at a step the person said no to", "not-answered": "Stopped at a step the person has not answered" };
@@ -261,6 +265,7 @@ export class RoutineManager {
   private unreadable = false; private malformedAttachments = false; private lastSaveFailed = false;
   private readonly bootedAt: number;
   private readonly checking = new Set<string>();
+  private readonly heldByFullDisk = new Set<string>();
 
   constructor(options: RoutineManagerOptions) {
     this.options = options;
@@ -590,7 +595,7 @@ export class RoutineManager {
           run.status = "cancelled";
           run.attention = undefined;
           run.finishedAt = this.now();
-          run.error = patch.enabled === false ? "The routine was paused before this run started" : "The routine was moved to another time before this run started";
+          run.error = patch.enabled === false ? "The routine was paused before this run started" : MOVED_BEFORE_START;
           changedRuns.push(run);
         }
       } else if (scheduleChanged) {
@@ -600,6 +605,13 @@ export class RoutineManager {
           delete run.retryAt;
           changedRuns.push(run);
         }
+      }
+      const { schedule } = clean, movedBack = onceMoved && nextRunAt === null && schedule.type === "once"
+        ? this.runs.find((run) => run.routineId === routine.id && run.status === "cancelled" && run.error === MOVED_BEFORE_START && run.scheduledFor === schedule.at) : undefined;
+      if (movedBack) {
+        movedBack.status = "queued";
+        delete movedBack.error; delete movedBack.finishedAt; delete movedBack.retryAt;
+        changedRuns.push(movedBack);
       }
       if (request) this.rememberRoutineRequest(request, routine.id, now);
     }, discardResults);
@@ -698,6 +710,7 @@ export class RoutineManager {
     resultsThreadId?: string;
     chainHops?: number;
     personWords?: string[];
+    lateFromFullDisk?: true;
   }): { id: string } {
     this.assertWritable();
     const existing = this.webhookRunReceipt(input.webhookId, input.deliveryId);
@@ -710,7 +723,7 @@ export class RoutineManager {
       botId: input.botId, runOn: input.runOn, scheduledFor: input.receivedAt, status: "queued", manual: false,
       triggerSource: "webhook", webhookId: input.webhookId, deliveryId: input.deliveryId, attachments: [], createdAt: this.now(),
       resultsThreadId: input.resultsThreadId ?? this.options.eventResultsThread?.(input), ...(input.eventSource ? { eventSource: input.eventSource } : {}),
-      ...(input.chainHops ? { chainHops: input.chainHops } : {}), ...(input.personWords ? { personWords: input.personWords } : {}),
+      ...(input.chainHops ? { chainHops: input.chainHops } : {}), ...(input.personWords ? { personWords: input.personWords } : {}), ...(input.lateFromFullDisk ? { lateFromFullDisk: true } : {}),
     };
     this.commitEvent(run, input.deliveryId, () => { this.runs.push(run); });
     return cloneRun(run);
@@ -986,9 +999,10 @@ export class RoutineManager {
           const scheduledQueued = this.runs.some(run => run.routineId === routine.id && run.status === "queued" && !run.againOf &&
             (run.triggerSource ?? (run.manual ? "manual" : "schedule")) === "schedule");
           if (!overlapping || (routine.overlap === "queue" && !scheduledQueued)) {
-            const run = this.newRun(routine, scheduledFor, false, allocations);
+            const run = this.newRun(routine, scheduledFor, false, allocations), heldByFullDisk = this.heldByFullDisk.has(routine.id);
+            if (heldByFullDisk) run.lateFromFullDisk = true;
             // A reset is a state, not a moment: it still holds however late the computer wakes.
-            if (late > catchUpMs && routine.schedule.type !== "limit_reset") {
+            if (late > catchUpMs && !heldByFullDisk && routine.schedule.type !== "limit_reset") {
               Object.assign(run, { status: "missed", finishedAt: now, error: missedError(routine), failedFor: "missed" } satisfies Partial<RoutineRun>);
             }
             scheduledRuns.push(run);
@@ -1009,7 +1023,14 @@ export class RoutineManager {
         }
       };
       if (!this.lastSaveFailed && dueRoutines.every(dueMovesOnlyTimes)) takeDue();
-      else this.commitMutation(takeDue, () => this.discardResultsThreads(allocations));
+      else {
+        try { this.commitMutation(takeDue, () => this.discardResultsThreads(allocations)); }
+        catch (error) {
+          if (isDiskFull(error)) for (const { id } of dueRoutines) this.heldByFullDisk.add(id);
+          throw error;
+        }
+      }
+      for (const { id } of dueRoutines) this.heldByFullDisk.delete(id);
       // Publish only after new runs are durable: reporting may persist transcript cards.
       for (const routine of dueRoutines) this.emitRoutine(routine);
       for (const run of scheduledRuns) this.emitRun(run);
@@ -1024,7 +1045,7 @@ export class RoutineManager {
         if (this.closing) return;
         if (indexed !== this.runs) [indexed, byId] = [this.runs, new Map(this.runs.map((run) => [run.id, run]))];
         const run = byId.get(id);
-        if (!run || run.status !== "queued" || (run.retryAt ?? 0) > now) continue;
+        if (!run || run.status !== "queued" || (run.retryAt ?? 0) > now || (run.lateFromFullDisk && this.options.diskHasRoom?.() === false)) continue;
         const triggerSource = run.triggerSource ?? (run.manual ? "manual" : "schedule");
         const definition = triggerSource === "schedule"
           ? this.routines.find((routine) => routine.id === run.routineId)
@@ -1076,9 +1097,10 @@ export class RoutineManager {
           continue;
         }
         Object.assign(run, { threadId: task.threadId, startedAt, status: "running", ...(joined && !run.threadId && run.target === "bot" ? { resultsThreadId: joined } : {}) } satisfies Partial<RoutineRun>);
-        try { this.save(); } catch (error) { Object.assign(run, { status: "queued", startedAt: undefined } satisfies Partial<RoutineRun>); throw error; }
+        try { this.save(); } catch (error) { Object.assign(run, { status: "queued", startedAt: undefined, ...(isDiskFull(error) ? { lateFromFullDisk: true as const } : {}) } satisfies Partial<RoutineRun>); throw error; }
         this.emitRun(run);
         try {
+          if (run.lateFromFullDisk) { this.options.onRunLate?.(cloneRun(run)); delete run.lateFromFullDisk; }
           const prompt = run.prompt ?? this.routines.find((r) => r.id === run.routineId)?.prompt;
           if (!prompt) {
             this.failStarted(run.id, "The routine was deleted before it could start", { cause: "refused" });

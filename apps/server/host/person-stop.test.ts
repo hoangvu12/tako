@@ -15,7 +15,7 @@ function world(over: { working?: string[]; asking?: boolean; threads?: string[];
       bot: () => ({ name: "Ada" }), botByThread: () => undefined, taskByThread: () => undefined,
       tasks: () => (over.threads ?? ["t", "other"]).map((threadId) => ({ threadId })),
     } as unknown as PersonStopDeps["store"],
-    routines: () => over.routines ?? null, handoffs: () => ({ stoppedByPerson: () => {} }) as never, interruptDirectThread: async (_botId, threadId) => { stopped.push(threadId); },
+    routines: () => over.routines ?? null, runToStop: (threadId) => over.routines?.activeBotRunInThread(threadId) ?? null, handoffs: () => ({ stoppedByPerson: () => {} }) as never, interruptDirectThread: async (_botId, threadId) => { stopped.push(threadId); },
     clearUnattended: () => {}, markStopped: () => {}, stopGoal: () => {}, stopRunningJob: () => over.jobRuns === true,
     working: (_botId, threadId) => (over.working ?? []).includes(threadId), asking: () => over.asking === true, language: () => undefined,
     stopWorkers: async (_botId, threadId) => { workersStopped.push(threadId); },
@@ -85,7 +85,7 @@ describe("Stop on a turn waiting for its AI's limit to reset", () => {
     const interrupted: string[] = [];
     const stop = createPersonStop({
       store: { appendMessage: (_threadId: string, row: Partial<Message>) => row as Message, bot: () => ({ name: "Ada" }), tasks: () => [{ threadId: "t" }] } as unknown as PersonStopDeps["store"],
-      routines: () => null, handoffs: () => ({ stoppedByPerson: () => {} }) as never, interruptDirectThread: async (_botId, threadId) => { interrupted.push(threadId); },
+      routines: () => null, runToStop: () => null, handoffs: () => ({ stoppedByPerson: () => {} }) as never, interruptDirectThread: async (_botId, threadId) => { interrupted.push(threadId); },
       clearUnattended: () => {}, markStopped: () => {}, stopGoal: () => {}, stopRunningJob: () => false, asking: () => false, language: () => undefined,
       working: (_botId, threadId) => held.has(threadId),
       cancelHeld: (threadId) => held.delete(threadId),
@@ -137,7 +137,7 @@ describe("a Stop on a routine's run", () => {
     const graced: string[] = [], cancelled: string[] = [];
     const stop = createPersonStop({
       store: { appendMessage: () => ({}) as Message, bot: () => ({ name: "Ada" }), botByThread: () => undefined, taskByThread: () => undefined, tasks: () => [] } as unknown as PersonStopDeps["store"],
-      routines: () => ({ activeBotRunInThread: () => ({ id: "run-1", threadId: "t" }), cancelRun: async (id: string) => { cancelled.push(id); } }) as never,
+      runToStop: () => ({ id: "run-1" }), routines: () => ({ cancelRun: async (id: string) => { cancelled.push(id); } }) as never,
       handoffs: () => ({ stoppedByPerson: () => {} }) as never, interruptDirectThread: async () => {}, clearUnattended: () => {}, markStopped: () => {}, stopGoal: () => {}, stopRunningJob: () => false,
       stopGrace: (threadId) => { graced.push(threadId); }, working: () => true, asking: () => false, language: () => undefined,
     });

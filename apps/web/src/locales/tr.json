@@ -54,6 +54,7 @@
   "server.runs.partlyDoneWhy": "Bu çalıştırma kısmen tamamlandı: {detail}",
   "server.runs.handoffNotListed": "{bot} bunu {target} botuna devredemedi, çünkü onunla konuşacak şekilde ayarlanmamış. Hiçbir şey gönderilmedi.",
   "server.runs.recovered": "Düzeldi: {name} sorunsuz tamamlandı (saat {time})",
+  "server.runs.lateFullDisk": "Disk dolu olduğu için “{name}” gecikti.",
   "server.runs.card.line": "“{name}” rutini {state}",
   "server.runs.state.needsInput": "yanıtınızı bekliyor",
   "server.runs.state.blocked": "engellendi",

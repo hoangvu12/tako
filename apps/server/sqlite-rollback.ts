@@ -10,5 +10,5 @@ export function rollbackKeeping(database: DatabaseSync, error: unknown): never {
 /** A write that failed because the disk is full: Node's ENOSPC, SQLite's SQLITE_FULL (13). */
 export function isDiskFull(error: unknown): boolean {
   const { code, errcode, message } = (error ?? {}) as { code?: unknown; errcode?: unknown; message?: unknown };
-  return code === "ENOSPC" || errcode === 13 || (typeof message === "string" && /\bdatabase or disk is full\b|\bENOSPC\b/.test(message));
+  return code === "ENOSPC" || errcode === 13 || (typeof message === "string" && /\bdatabase or disk is full\b|\bENOSPC\b|\bno space left on device\b/i.test(message));
 }

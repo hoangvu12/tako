@@ -5,6 +5,7 @@ import { engineFailureKind, limitResetFromWords } from "./drivers/engine-errors.
 import { classifyError } from "./drivers/retry.ts";
 import { isRateLimitFailure, RATE_LIMIT_FIRST_WAIT_MS, rateLimitWait } from "./rate-limit-wait.ts";
 import type { RoutineRun } from "./routines.ts";
+import { isDiskFull } from "./sqlite-rollback.ts";
 import { cutTurnNote } from "./runtime/tree.ts";
 import { hostTimeZone } from "./turn-clock.ts";
 import { classifyContinuable } from "./turn-continuation.ts";
@@ -27,6 +28,7 @@ export interface RoutineFailureFacts {
 export type RoutineFailureClass =
   | { kind: "retry"; cause: Exclude<RoutineRetryCause, "usage_limit"> }
   | { kind: "busy" }
+  | { kind: "full_disk" }
   | { kind: "owner"; cause: RoutineOwnerCause; resetsAt?: number }
   | { kind: "final" };
 
@@ -76,6 +78,7 @@ export function classifyRoutineFailure(failure: string, facts: RoutineFailureFac
   if (facts.cause === "busy") return { kind: "busy" };
   if (facts.cause === "stalled" || facts.cause === "cap") return { kind: "final" };
   if (facts.stopReason && NOT_RETRIED_STOPS.has(facts.stopReason)) return { kind: "final" };
+  if (isDiskFull({ message: failure })) return { kind: "full_disk" };
   if (classifyContinuable(facts.stopReason, failure) === "cap") return { kind: "final" };
   if (facts.stalled) return { kind: "retry", cause: "stalled" };
   const engine = engineFailureKind(failure);
@@ -197,6 +200,11 @@ export function recoverRun(run: RoutineRun, failure: string, facts: RoutineFailu
     run.retryAt = now + ROUTINE_BUSY_RECHECK_MS;
     run.attention = `${BUSY_WAIT}${failure}`.slice(0, 500);
     delete run.error; delete run.errorCode; delete run.stopReason;
+    return { queued: true };
+  }
+  if (verdict.kind === "full_disk") {
+    if (!requeueOnce(run, "failed", failure, now, now + NOT_READY_RETRY_MS)) return { queued: false, error: again };
+    run.lateFromFullDisk = true;
     return { queued: true };
   }
   if (verdict.kind === "retry" && verdict.cause === "failed" && !run.output && !facts.worked && run.retried === undefined) return { queued: false, error: `${failure} (not retried: it failed before doing anything)` };

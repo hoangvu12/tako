@@ -243,6 +243,18 @@ describe("WaitManager", () => {
     expect(h.followUp).toHaveBeenCalledTimes(1);
   });
 
+  it("says a reminder was late once the full disk that held it back has room", async () => {
+    const h = harness();
+    await h.create({ kind: "time", at: T0 + 60_000 }, { label: "call the plumber" });
+    h.post.mockImplementationOnce(() => { throw new Error("database or disk is full"); });
+    h.advance(60_000);
+    await h.manager.tick();
+    expect(h.manager.all()).toHaveLength(1);
+    await h.manager.tick();
+    expect(h.post).toHaveBeenLastCalledWith(expect.objectContaining({ label: "call the plumber" }), expect.objectContaining({ status: "fired" }), true);
+    expect(h.manager.all()).toEqual([]);
+  });
+
   it("expires after its hours with one last check, quietly and without a follow-up", async () => {
     const h = harness();
     await h.create({ kind: "file_exists", path: "/r" }, { label: "the build", followUp: "Deploy." });

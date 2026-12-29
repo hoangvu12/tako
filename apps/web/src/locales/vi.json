@@ -54,6 +54,7 @@
   "server.runs.partlyDoneWhy": "Lần chạy này chỉ xong một phần: {detail}",
   "server.runs.handoffNotListed": "{bot} không thể chuyển việc này cho {target} vì chưa được thiết lập để nói chuyện với bot đó. Chưa có gì được gửi.",
   "server.runs.recovered": "Đã ổn trở lại: {name} đã chạy xong bình thường lúc {time}",
+  "server.runs.lateFullDisk": "“{name}” đến muộn vì ổ đĩa đã đầy.",
   "server.runs.card.line": "Tác vụ định kỳ “{name}” {state}",
   "server.runs.state.needsInput": "cần bạn trả lời",
   "server.runs.state.blocked": "đã bị chặn",

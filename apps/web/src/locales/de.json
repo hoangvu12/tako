@@ -152,6 +152,7 @@
   "server.runs.partlyDoneWhy": "Diese Ausführung wurde teilweise erledigt: {detail}",
   "server.runs.handoffNotListed": "{bot} konnte das nicht an {target} übergeben, weil dieser Bot nicht mit ihm sprechen darf. Es wurde nichts gesendet.",
   "server.runs.recovered": "Wieder in Ordnung: {name} wurde um {time} erfolgreich beendet",
+  "server.runs.lateFullDisk": "„{name}“ kommt verspätet, weil der Speicher voll war.",
   "server.away.ask": "Sollen deine Routinen weiterlaufen?",
   "server.away.askWhy": "Du warst seit einer Woche nicht hier. Sollen deine Routinen weiterlaufen? Wenn ich in 3 Tagen nichts von dir höre, pausiere ich sie alle.",
   "server.away.keep": "Weiterlaufen lassen",

@@ -25,6 +25,7 @@
   "server.runs.partlyDoneWhy": "यह एक्ज़ीक्यूशन आंशिक रूप से पूरा हुआ: {detail}",
   "server.runs.handoffNotListed": "{bot} इसे {target} को नहीं दे सका, क्योंकि उसे उससे बात करने के लिए सेट नहीं किया गया है। कुछ भी नहीं भेजा गया।",
   "server.runs.recovered": "फिर से ठीक है: {name} {time} पर ठीक से पूरा हुआ",
+  "server.runs.lateFullDisk": "“{name}” देर से आया, क्योंकि डिस्क भर गई थी।",
   "server.runs.card.line": "रूटीन “{name}” {state}",
   "server.runs.state.needsInput": "आपके जवाब का इंतज़ार कर रहा है",
   "server.runs.state.blocked": "रोक दिया गया",

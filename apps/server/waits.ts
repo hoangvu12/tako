@@ -10,6 +10,7 @@ import { DATA_DIR } from "./config.ts";
 import { startDueTimer, type DueTimer } from "./due-timer.ts";
 import { localIso } from "./local-time.ts";
 import { mayExist, setAsideOrRefuse } from "./registry-file.ts";
+import { isDiskFull } from "./sqlite-rollback.ts";
 import {
   expandHome,
   fetchPageText,
@@ -56,8 +57,8 @@ export interface WaitManagerOptions {
   /** Undefined once that bot no longer exists. */
   botBusy(botId: string): boolean | "not known" | undefined;
   /** False while a turn runs in the chat: try again next tick. */
-  post(wait: WaitRecord, notice: WaitNotice): boolean;
-  followUp(wait: WaitRecord & { followUp: string }): void;
+  post(wait: WaitRecord, notice: WaitNotice, lateFromFullDisk?: boolean): boolean;
+  followUp(wait: WaitRecord & { followUp: string }, lateFromFullDisk?: boolean): void;
   showCard(wait: WaitRecord & { followUp: string }): string | undefined;
   settleCard(wait: WaitRecord, how: "fired" | "expired" | "cancelled"): void;
   /** The open waits changed: one was set, ended or cancelled. */
@@ -171,6 +172,7 @@ export class WaitManager {
   private pagesQueued = 0;
   private savedOpen: string;
   private unreadable = false;
+  private readonly heldByFullDisk = new Set<string>();
 
   constructor(options: WaitManagerOptions) {
     this.options = options;
@@ -389,26 +391,38 @@ export class WaitManager {
         }
         decided = true;
       }
-      if (decided) this.save();
+      if (decided) {
+        try { this.save(); } catch (error) {
+          for (const wait of this.awake) if (wait.ending) this.noteFullDisk(wait, error);
+          throw error;
+        }
+      }
 
       for (const wait of this.awake) {
         if (!wait.ending) continue;
-        let posted = wait.ending.status === "fired" && wait.condition.kind === "time" && Boolean(wait.followUp);
-        if (!posted) try { posted = this.options.post(wait, wait.ending); } catch (error) { console.error(`wait ${wait.id}: could not post`, error); }
+        const followsUp = wait.ending.status === "fired" && Boolean(wait.followUp), late = this.heldByFullDisk.has(wait.id);
+        let posted = followsUp && wait.condition.kind === "time";
+        if (!posted) try { posted = this.options.post(wait, wait.ending, late && !followsUp); } catch (error) { this.noteFullDisk(wait, error); console.error(`wait ${wait.id}: could not post`, error); }
         if (!posted) continue;
         const status = wait.ending.status;
-        if (status === "fired" && wait.followUp) {
-          try { this.options.followUp(wait as WaitRecord & { followUp: string }); } catch (error) {
+        if (followsUp) {
+          try { this.options.followUp(wait as WaitRecord & { followUp: string }, late); } catch (error) {
+            this.noteFullDisk(wait, error);
             console.error(`wait ${wait.id}: could not save its follow-up, trying again`, error);
             continue;
           }
         }
         if (wait.cardMessageId) this.safely(() => this.options.settleCard(wait, status === "fired" ? "fired" : "expired"));
         this.commit(() => { this.waits = this.waits.filter((w) => w !== wait); });
+        this.heldByFullDisk.delete(wait.id);
       }
     } finally {
       this.ticking = false;
     }
+  }
+
+  private noteFullDisk(wait: WaitRecord, error: unknown): void {
+    if (isDiskFull(error)) this.heldByFullDisk.add(wait.id);
   }
 
   private expiredNotice(wait: WaitRecord): WaitNotice {

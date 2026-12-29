@@ -635,9 +635,10 @@ export class Runtime {
     if (lost) this.store.update(n, { kind: "progress", at: this.clock.now(), detail: "a thread it waited for ended without a result" });
   }
 
-  stopRequester(owner: Owner, reason = "Stopped by user"): void {
+  stopRequester(owner: Owner, reason = "Stopped by user", reaches: (n: Assignment) => boolean = () => true): void {
     this.withBatch(() => {
       for (const n of this.requesting(owner)) {
+        if (!reaches(n)) continue;
         for (const child of this.store.children(n.id)) if (!isTerminal(child)) this.cancelGiven(child);
         this.settle(n, "cancelled", "stopped", reason);
       }

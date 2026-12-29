@@ -62,6 +62,7 @@
   "server.runs.partlyDoneWhy": "この実行は一部だけ完了しました：{detail}",
   "server.runs.handoffNotListed": "{bot} はこれを {target} に引き継げませんでした。相手と話すよう設定されていないためです。何も送信されていません。",
   "server.runs.recovered": "復旧しました：{name} は {time} に正常に完了しました",
+  "server.runs.lateFullDisk": "ディスクがいっぱいだったため、「{name}」が遅れました。",
   "server.runs.card.line": "ルーティン「{name}」は{state}",
   "server.runs.state.needsInput": "あなたの入力を待っています",
   "server.runs.state.blocked": "ブロックされました",

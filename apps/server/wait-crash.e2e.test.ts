@@ -106,6 +106,7 @@ syncBuiltinESMExports();
     const chat = async (): Promise<any[]> => (await api("GET", `threads/${bot.threadId}/messages?limit=100`)).messages;
     await expect.poll(async () => (await chat()).filter(({ text }) => text === "Stretching.").length, POLL).toBe(1);
     expect((await chat()).filter(({ wait }) => wait)).toHaveLength(1);
+    expect((await chat()).filter(({ tool }) => tool?.name === "“the report” is late because the disk was full.")).toHaveLength(1);
   } finally {
     await server.close();
     await removeTempDir(folder);

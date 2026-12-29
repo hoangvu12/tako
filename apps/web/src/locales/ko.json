@@ -71,6 +71,7 @@
   "server.runs.partlyDoneWhy": "이번 실행은 일부만 끝났어요: {detail}",
   "server.runs.handoffNotListed": "{bot}이(가) 이 일을 {target}에게 넘기지 못했어요. 대화하도록 설정되어 있지 않기 때문이에요. 아무것도 보내지 않았어요.",
   "server.runs.recovered": "복구됨: {name} 실행이 {time}에 정상적으로 끝났어요",
+  "server.runs.lateFullDisk": "디스크가 가득 차서 “{name}” 실행이 늦었어요.",
   "server.runs.card.line": "루틴 “{name}”: {state}",
   "server.runs.state.needsInput": "입력이 필요해요",
   "server.runs.state.blocked": "차단됐어요",

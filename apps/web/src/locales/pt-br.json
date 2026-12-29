@@ -54,6 +54,7 @@
   "server.runs.partlyDoneWhy": "Esta execução foi concluída em parte: {detail}",
   "server.runs.handoffNotListed": "{bot} não conseguiu passar isto para {target}, porque não está configurado para falar com ele. Nada foi enviado.",
   "server.runs.recovered": "Resolvido: {name} terminou bem às {time}",
+  "server.runs.lateFullDisk": "“{name}” está atrasado porque o disco estava cheio.",
   "server.runs.card.line": "A rotina “{name}” {state}",
   "server.runs.state.needsInput": "precisa da sua resposta",
   "server.runs.state.blocked": "foi bloqueada",

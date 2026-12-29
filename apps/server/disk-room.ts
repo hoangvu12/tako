@@ -94,6 +94,11 @@ export function diskIsTight(): boolean {
   return lastFree < r.low && reserveSize(r) === 0;
 }
 
+export function diskHasRoom(): boolean {
+  const disk = room?.space(room.dir);
+  return !room || !disk || disk.freeBytes >= room.low;
+}
+
 let refilling: Promise<number> | null = null;
 /** Fills the reserve back up while the disk has plenty of room; never pushes the disk near full itself, and writes a
  *  piece at a time without holding up the server. */

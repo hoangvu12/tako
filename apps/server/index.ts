@@ -153,7 +153,7 @@ import {
 import { automaticBackups, recoveryCapabilityError, startupBackups } from "./automatic-recovery.ts"; import { backupsWithout, createTurnModels } from "./own-models.ts"; import { anyBotGetsHost, awaitsFirstStart, createdOnDesktopStart, hostLabel, withThreadComputer } from "./computer-hosts.ts"; import { createGoneModel } from "./host/gone-model.ts"; import { chatBackups } from "./chat-backups.ts";
 import { createQuotaSwitchHost } from "./host/quota-switch.ts"; import { quotaSwitchEnabled } from "./quota-switch.ts";
 import { decodeGeneratedImage } from "./generated-image.ts";
-import { isDiskFull } from "./sqlite-rollback.ts"; import { configureDiskRoom, guardDiskFullRejections, reserveBytesFromEnv } from "./disk-room.ts"; import { createStorageHost } from "./host/storage-host.ts"; import { createMcpServersHost } from "./host/mcp-servers-host.ts"; import { createLimitTakeover, signedOutStop } from "./host/limit-takeover.ts"; import { createRateLimitWaits } from "./rate-limit-wait.ts";
+import { isDiskFull } from "./sqlite-rollback.ts"; import { configureDiskRoom, diskHasRoom, guardDiskFullRejections, reserveBytesFromEnv } from "./disk-room.ts"; import { createStorageHost } from "./host/storage-host.ts"; import { createMcpServersHost } from "./host/mcp-servers-host.ts"; import { createLimitTakeover, signedOutStop } from "./host/limit-takeover.ts"; import { createRateLimitWaits } from "./rate-limit-wait.ts";
 import {
   isRemoteMcpServer,
   parseStoredMcpServer,
@@ -1335,8 +1335,8 @@ function releaseCardNode(threadId: string, messageId: string, reason: string): v
 }
 
 /** Call before the Stop cancels the node, while the cards are still its own. */
-function stopParkedCards(threadId: string): void {
-  stopCards(threadId, new Set(coordinator.active().filter((node) => node.threadId === threadId && (node.status === "waiting" || node.status === "queued")).flatMap((node) => node.cards ?? [])));
+function stopParkedCards(threadId: string, reaches: (work: HandoffView) => boolean = () => true): void {
+  stopCards(threadId, new Set(coordinator.active().filter((node) => node.threadId === threadId && reaches(node) && (node.status === "waiting" || node.status === "queued")).flatMap((node) => node.cards ?? [])));
 }
 
 function stopCards(threadId: string, ids: ReadonlySet<string>): void {
@@ -1564,7 +1564,7 @@ function requestedTaskBot(botId: string, rawThreadId: unknown): BotRecord {
   return task;
 }
 
-async function interruptDirectThread(botId: string, threadId: string, cause?: string): Promise<void> {
+async function interruptDirectThread(botId: string, threadId: string, cause?: string, reaches?: (work: HandoffView) => boolean): Promise<void> {
   quickReplies.stop(threadId);
   if (store.taskByThread(botId, threadId)?.activity === "parked.computer") store.setTaskActivity(botId, threadId, "idle");
   const requestOwner = directRequestOwners.get(threadId);
@@ -1572,8 +1572,8 @@ async function interruptDirectThread(botId: string, threadId: string, cause?: st
     requestOwner.stopped = true;
     if (requestOwner.messageId) store.patchMessage(threadId, requestOwner.messageId, { requestCancelled: true });
   }
-  stopParkedCards(threadId);
-  coordinator.stopAwaitingDirect(threadId, cause);
+  stopParkedCards(threadId, reaches);
+  coordinator.stopAwaitingDirect(threadId, cause, reaches);
   const owner = botForThread(botId, threadId);
   const generation = directTurnGenerationByThread.get(threadId);
   checkpointStops.get(threadId)?.abort();
@@ -1605,7 +1605,7 @@ async function interruptAllDirectThreads(botId: string): Promise<void> {
   await Promise.all(threads.map((task) => interruptDirectThread(botId, task.threadId)));
 }
 
-const stopOnDevices = createStopOnDevices({ chats: () => deviceComputers.chats(), botName: (id) => store.bot(id)!.name, routines: () => routines, interruptDirectThread });
+const stopOnDevices = createStopOnDevices({ chats: () => deviceComputers.chats(), botName: (id) => store.bot(id)!.name, routines: () => routines, runToStop, interruptDirectThread: interruptChatsOwnWork });
 const retiredProviderTurns = new RetiredTurnRegistry();
 const pendingCancelledProviderHandshakes = new PendingTurnCancellations();
 
@@ -2150,7 +2150,7 @@ const outsideLineage = createOutsideLineage({
 const { outsideDrivenThread } = outsideLineage; const groupOf = (id: string) => { const owner = store.botByThread(id); return owner && store.taskByThread(owner.id, id)?.chatGroup; }; function lockedThread(id: string): boolean { return groupOf(id) !== undefined; }
 const { messagePage, olderPage, messageWindow } = messagePages(store); const appLines = createAppLines({ store, language: threadLanguage, notify });
 const { stopThreadForPerson, stopOnTypedCommand, restartForPerson } = createPersonStop({
-  store, routines: () => routines, handoffs: () => handoffs, interruptDirectThread, clearUnattended,
+  store, routines: () => routines, runToStop, handoffs: () => handoffs, interruptDirectThread: interruptChatsOwnWork, clearUnattended,
   stopWorkers: async (_botId, threadId) => { await turnWorkers.stop(threadId); },
   stopGoal: (threadId) => oneOnOneGoals.stop(threadId), stopRunningJob: (threadId) => { if (!chatBetweenBots(threadId)) return false; botJobs.stopRunningIn(threadId); return true; }, stopGrace: (threadId) => watchdog.stopRequested(threadId, STOP_GRACE_MS), cancelHeld: (threadId) => limitHold.cancel(threadId), markStopped: (threadId, said) => { personStops.stop(threadId, liveTurns.running(threadId), directTurnDispatchClaims.has(threadId)); watchdog.stopRequested(threadId, STOP_GRACE_MS); if (said !== undefined) streamedReplies.saidAtStop(threadId, said); }, working: (botId, threadId) => threadBusy(botId, threadId) || coordinator.activeDirect(threadId) || Boolean(limitHold.held(threadId)), asking: (threadId) => coordinator.awaitingAnswer(threadId) || Boolean(openPersonCard(threadId)), language: threadLanguage,
 }); const placeInbox = createPlaceInbox({ dataDir: DATA_DIR, store, openCards: openCardRows, waiting: () => personWaits.waiting(), send: (notification) => { broadcast({ kind: "notify", notification: logNotification(notification), ...phoneFrame(notification), ...pushedFrame() }); }, mayAnswer: (auth, threadId, requestId) => cardAnswerRefusal(auth, threadId, requestId, "allow") === null, handedBy: (threadId) => { const bot = store.botByThread(threadId), task = bot && store.taskByThread(bot.id, threadId); return task && betweenBots(task) ? task.openedBy!.botId : null; } });
@@ -5161,6 +5161,15 @@ function runContinuedBy(threadId: string, turn: { goalRunId?: string; coordinati
   return root.requester.kind === "routine_run" && root.requester.runId ? openRun(threadId, root.requester.runId) : null;
 }
 const startedByRun = (root: HandoffView, runId: string): boolean => root.requester.kind === "routine_run" && root.requester.runId === runId;
+const chatsOwnWork = (work: HandoffView): boolean => work.requester.kind !== "routine_run" || !work.requester.runId || openRun(work.threadId, work.requester.runId)?.target !== "bot";
+function interruptChatsOwnWork(botId: string, threadId: string): Promise<void> { return interruptDirectThread(botId, threadId, undefined, chatsOwnWork); }
+function runToStop(threadId: string): RoutineRun | null {
+  const run = routines?.activeBotRunInThread(threadId) ?? null, owner = store.botByThread(threadId);
+  if (run?.status !== "waiting" || !owner) return run;
+  const chatIsAtWork = threadBusy(owner.id, threadId) ? runBehindTurn(threadId)?.id !== run.id
+    : coordinator.active().some((work) => !work.job && work.threadId === threadId && chatsOwnWork(work));
+  return chatIsAtWork ? null : run;
+}
 function routineOfRun(threadId: string, is: (routine: Routine) => boolean): boolean {
   const run = routines?.runForThread(threadId), routine = run && routines!.listRoutines().find((one) => one.id === run.routineId);
   return Boolean(routine && is(routine));
@@ -7168,8 +7177,9 @@ const runHealth = startRunHealth({ dataDir: DATA_DIR, turns: () => liveTurnByThr
     const bot = botForThread(botId, threadId);
     cancelDirectTurnDispatch(botId, threadId);
     revokeInternalCapabilitiesForThread(threadId);
-    stopParkedCards(threadId);
-    coordinator.stopAwaitingDirect(threadId);
+    const ofRun = (work: HandoffView) => startedByRun(work, runId);
+    stopParkedCards(threadId, ofRun);
+    coordinator.stopAwaitingDirect(threadId, undefined, ofRun);
     try {
       await runningTurnInstance(bot, threadId)?.adapter.interruptTurn(threadId);
     } finally {
@@ -7190,7 +7200,8 @@ const runHealth = startRunHealth({ dataDir: DATA_DIR, turns: () => liveTurnByThr
     notify(buildNotification("routine-failed", notificationBot, routineSourceThread(run) ?? run.threadId ?? bot.threadId, detail));
     reportIncident({ kind: "routine-failed", bot, threadId: run.threadId ?? bot.threadId, detail });
   },
-  onRunDeferred: (run, alert) => {
+  onRunLate: (run) => { const threadId = run.resultsThreadId ?? run.threadId!; store.appendMessage(threadId, { role: "bot", kind: "activity", tool: { name: serverLine(threadLanguage(threadId), "server.runs.lateFullDisk", { name: run.routineName }), ok: true } }); },
+  diskHasRoom, onRunDeferred: (run, alert) => {
     const bot = store.bot(run.botId);
     if (!bot) return;
     const minutes = run.deferredAt != null && run.deferredNoticeAt != null ? Math.max(1, Math.round((run.deferredNoticeAt - run.deferredAt) / 60_000)) : null;

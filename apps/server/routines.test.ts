@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -19,6 +19,11 @@ import {
   type RoutineRun,
   type RoutineSchedule,
 } from "./routines.ts";
+
+vi.mock("node:fs", async (original) => {
+  const fs = await original<typeof import("node:fs")>();
+  return { ...fs, renameSync: vi.fn(fs.renameSync) };
+});
 
 const dirs: string[] = [];
 
@@ -4306,6 +4311,43 @@ describe("runs that report into a chat", () => {
     expect([statusOf(older), statusOf(newer)]).toEqual(["waiting", "completed"]);
     h.manager.handleRuntimeEvent(event("chat", "turn.completed"));
     expect(statusOf(older)).toBe("waiting");
+  });
+});
+
+describe("a full disk", () => {
+  const event = (what: object) => ({ eventId: `disk-${Math.random()}`, provider: "fake", threadId: "thread-1", createdAt: new Date(0).toISOString(), ...what }) as never;
+  const remind = (h: ReturnType<typeof harness>) => h.manager.create({ name: "Plumber", prompt: "Say the plumber comes.", botId: "milo-1", schedule: { type: "once", at: h.options.now!() + 1_000 } });
+  function onDisk() {
+    const h = harness(), late: string[] = [], disk = { hasRoom: true };
+    h.options.diskHasRoom = () => disk.hasRoom;
+    h.options.onRunLate = (run) => late.push(run.routineName);
+    return { h, late, disk, start: h.options.now!() };
+  }
+
+  it("starts a reminder again, once and said to be late, when its turn failed on the full disk and there is room", async () => {
+    const { h, late, disk, start } = onDisk(), { id, name } = remind(h);
+    h.setNow(start + 1_000); await h.manager.tick();
+    disk.hasRoom = false;
+    h.manager.handleRuntimeEvent(event({ type: "runtime.error", message: "Error: ENOSPC: no space left on device, write" }));
+    h.manager.handleRuntimeEvent(event({ type: "turn.completed", ok: false }));
+    h.setNow(start + 20 * 60 * 60_000); await h.manager.tick();
+    expect([h.started.length, h.failed.length, h.manager.listRuns()[0]?.status]).toEqual([1, 0, "queued"]);
+    disk.hasRoom = true; await h.manager.tick();
+    expect([h.started.length, late]).toEqual([2, [name]]);
+    h.manager.handleRuntimeEvent(event({ type: "turn.completed", ok: true }));
+    expect(h.manager.listRuns()).toMatchObject([{ routineId: id, status: "completed" }]);
+  });
+
+  it("keeps a reminder that could not be saved for longer than a computer may be off, also when the app starts again meanwhile", async () => {
+    const { h, late, start } = onDisk(), { name } = remind(h), rename = vi.mocked(renameSync), onRoomyDisk = rename.getMockImplementation()!;
+    rename.mockImplementation(() => { throw Object.assign(new Error("ENOSPC: no space left on device, rename"), { code: "ENOSPC" }); });
+    h.setNow(start + 1_000); await expect(h.manager.tick()).rejects.toThrow("ENOSPC");
+    h.setNow(start + 20 * 60 * 60_000);
+    const restarted = new RoutineManager(h.options);
+    await expect(restarted.tick()).rejects.toThrow("ENOSPC");
+    rename.mockImplementation(onRoomyDisk);
+    await restarted.tick();
+    expect([h.started.length, h.failed.length, late]).toEqual([1, 0, [name]]);
   });
 });
 

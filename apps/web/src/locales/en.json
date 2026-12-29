@@ -154,6 +154,7 @@
   "server.runs.partlyDoneWhy": "This run was partly done: {detail}",
   "server.runs.handoffNotListed": "{bot} couldn't hand this to {target}, because it isn't set to talk to it. Nothing was sent.",
   "server.runs.recovered": "Recovered: {name} finished OK at {time}",
+  "server.runs.lateFullDisk": "“{name}” is late because the disk was full.",
   "server.away.ask": "Keep your routines on?",
   "server.away.askWhy": "You haven't been here for a week. Keep your routines on? If I don't hear from you in 3 days, I'll pause them all.",
   "server.away.keep": "Keep them on",
