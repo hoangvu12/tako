@@ -104,16 +104,16 @@ export function createCheckIn(deps: CheckInDeps) {
   const pressedSince = (since: number): PressedOffer[] => state.pressed.filter(({ at }) => at > since);
   const hasStartedAJobSince = (since: number): boolean => pressedSince(since).some(({ press }) => press === "start");
   const unanswered = () => { const answered = answeredAt(); return state.sent.filter((message) => message.at >= answered); };
-  function pauseDueAt(): number {
+  function pauseDueAt(at: number): number {
     const [first] = unanswered();
-    return first ? goesOutAt(Math.max(first.at + CHECK_IN_PAUSE_AFTER_MS, now())) : Infinity;
+    return first ? goesOutAt(Math.max(first.at + CHECK_IN_PAUSE_AFTER_MS, at)) : Infinity;
   }
   function waitingDueAt(): number {
     if (!state.waiting) return Infinity;
     const at = goesOutAt(now());
     return state.waiting.message.urgent || messagesLeft(at) === "free" ? at : Infinity;
   }
-  const dueAt = (bot: BotRecord): number => (readyPass(bot) ? now() : Math.min(lookDueAt(), reviewDueAt(), pauseDueAt(), waitingDueAt()));
+  const dueAt = (bot: BotRecord): number => (readyPass(bot) ? now() : Math.min(lookDueAt(), reviewDueAt(), pauseDueAt(now()), waitingDueAt()));
 
   function write(look: CheckInLook, next: Partial<CheckInState> = {}): void {
     save({ ...next, running: undefined, looks: [look, ...state.looks].filter(({ at }) => now() - at <= LOOKS_KEPT_MS) });
@@ -365,7 +365,7 @@ export function createCheckIn(deps: CheckInDeps) {
     }
     const toCheck = waitingToCheck(bot), waitingLookId = state.waiting?.lookId;
     if (!toCheck) sendWaiting();
-    if (!toCheck && pauseDueAt() <= at) return pause(bot, at);
+    if (!toCheck && pauseDueAt(at) <= at) return pause(bot, at);
     const asked = readyPass(bot);
     if (asked) return followUp(bot, at, asked);
     if (toCheck && lookDueAt() > at) return checkWaiting(bot, at, toCheck);
