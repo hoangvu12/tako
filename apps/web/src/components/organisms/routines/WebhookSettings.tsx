@@ -34,7 +34,7 @@ export function WebhookSettings({ bot, webhook, saves, actions, onMoved }: {
       </ItemRow>
       <ItemRow data-routine-row="bot" title={t("automations.editor.app.who")} error={saves.errors.bot}>
         <Dropdown label={t("automations.editor.app.who")} value={webhook.botId}
-          options={state.bots.filter((one) => !one.hidden).map(({ id, name }) => ({ value: id, label: name }))}
+          options={state.bots.filter((one) => !one.hidden || one.id === webhook.botId).map(({ id, name }) => ({ value: id, label: name }))}
           onValueChange={(botId) => void saves.webhook("bot", webhook.id, { botId }).then((saved) => { if (saved) onMoved(botId); })} />
       </ItemRow>
       {startsRuns && <ItemRow data-routine-row="run-on" title={t("automations.editor.app.runOn")} error={saves.errors["run-on"]}>

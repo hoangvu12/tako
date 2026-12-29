@@ -249,6 +249,15 @@ describe("a routine's tab", () => {
     expect(text()).not.toContain("$6.00");
   });
 
+  it("names the archived bot a webhook belongs to, and offers no other archived bot", async () => {
+    await open({ webhooks: [webhook], bots: [scout, { ...scout, id: "atlas", name: "Atlas", hidden: true }] }, "Sales leads");
+    await act(async () => update({ type: "botPatched", bot: { ...scout, hidden: true } }));
+    const owner = document.querySelector<HTMLElement>("[data-routine-row=bot] button")!;
+    expect(owner.textContent).toBe("Scout");
+    await click(owner);
+    expect([...document.querySelectorAll("[role=option]")].map(said)).toEqual(["Scout"]);
+  });
+
   it("offers where to run and how many runs may wait only for a webhook that starts runs", async () => {
     const settings = () => [...document.querySelectorAll("[data-routine-card=settings] [data-routine-row]")].map((row) => row.getAttribute("data-routine-row"));
     await open({ webhooks: [{ ...webhook, delivery: "post" }] }, "Sales leads");
