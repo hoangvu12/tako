@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { cutCards, type SaidBlock } from "@/lib/formatted-reply";
+import { cutCards, type SaidBlock } from "../../../../../../packages/shared/formatted-reply";
 import { splitConversationalReply } from "../../../../../../packages/shared/reply-style";
 import { joinedCorners, SIMPLE_BOT_BUBBLE, type BubbleJoin } from "./chat-bubble";
 import { cardEdges, cardGap } from "./ReplyBlocks";

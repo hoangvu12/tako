@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { AttachmentGallery } from "@/components/organisms/attachments/AttachmentGallery";
 import { ChatMarkdown } from "./ChatMarkdown";
 import { AttachmentPreviewDialog } from "@/components/organisms/picture-viewer/ImagePreviewDialog";
-import { splitReplyBlocks } from "@/lib/formatted-reply";
+import { splitReplyBlocks } from "../../../../../../packages/shared/formatted-reply";
 import { splitConversationalReply } from "../../../../../../packages/shared/reply-style";
 import { messageImageTargetAt } from "../../../../../server/message-file";
 import { ConversationImageViewer, MessageImageViewer } from "@/components/organisms/attachments/MessageImages";

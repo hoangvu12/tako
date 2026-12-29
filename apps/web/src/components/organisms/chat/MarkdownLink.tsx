@@ -1,6 +1,6 @@
 import { useContext, type ReactNode } from "react";
 import { GithubLink } from "@/components/organisms/message-cards/PullRequestCard";
-import { githubRefFromProps, parsePullRequestUrl } from "@/lib/github-refs";
+import { githubRefFromProps, parsePullRequestUrl } from "../../../../../../packages/shared/github-refs";
 import { looksLikeThreadRefUrl, parseThreadRefUrl, resolveThreadRefAddress } from "@/lib/thread-refs";
 import { isPlaceUrl, parsePlaceUrl } from "../../../../../../packages/shared/app-places";
 import { AppPlaceChip } from "./AppPlaceChip";

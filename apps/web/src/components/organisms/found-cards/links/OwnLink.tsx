@@ -1,28 +1,10 @@
 import { cn } from "@/lib/cn";
-import { linkRanges } from "@/lib/link-ranges";
 import { useLinkPreview } from "@/state/server-data/link-previews";
 import { siteOf } from "../../../../../../../packages/shared/cards/card";
-import { isPersonalLink } from "../../../../../../../packages/shared/link-preview";
 import { Photo } from "@/components/organisms/found-cards/frame/Photo";
 import { CardRoot, TILE_SURFACE } from "@/components/organisms/found-cards/frame/Shell";
 import { SiteIcon } from "@/components/organisms/found-cards/SiteIcon";
 import { Opener } from "./Opener";
-
-const FULL_ADDRESS = /^(?:https?:\/\/|www\.)|\//i;
-
-export interface OwnLink {
-  url: string;
-  wordsBeside: string;
-}
-
-export function ownLinkIn(text: string): OwnLink | null {
-  const [link, second] = linkRanges(text);
-  if (!link || second) return null;
-  if (!URL.canParse(link.href) || isPersonalLink(new URL(link.href))) return null;
-  const isAlone = text.trim() === text.slice(link.start, link.end);
-  const isAddressAtTheEnd = !text.slice(link.end).trim() && FULL_ADDRESS.test(text.slice(link.start, link.end));
-  return { url: link.href, wordsBeside: isAlone || isAddressAtTheEnd ? text.slice(0, link.start).trimEnd() : text };
-}
 
 export function OwnLinkCard({ url }: { url: string }) {
   const page = useLinkPreview(url), site = siteOf(url), title = page?.title ?? site;

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
-import type { ReplyBlock } from "@/lib/formatted-reply";
+import type { ReplyBlock } from "../../../../../../packages/shared/formatted-reply";
 import { joinedCorners, SIMPLE_BOT_BUBBLE, SIMPLE_BUBBLE_MAX, type BubbleJoin } from "./chat-bubble";
 
 const isCard = (block: ReplyBlock): boolean => block.kind === "pull" || block.kind === "links";

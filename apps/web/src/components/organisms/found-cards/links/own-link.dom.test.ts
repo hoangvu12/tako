@@ -4,7 +4,8 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
 import { forgetAnswers } from "@/state/server-data/kept-answers";
-import { OwnLinkCard, ownLinkIn } from "./OwnLink";
+import { ownLinkIn } from "../../../../../../../packages/shared/lone-link";
+import { OwnLinkCard } from "./OwnLink";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const DESK = "https://shop.example/desk";

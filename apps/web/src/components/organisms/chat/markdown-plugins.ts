@@ -1,7 +1,7 @@
 import type { Options as MarkdownOptions } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
-import { remarkGithubRefs } from "@/lib/github-refs";
+import { remarkGithubRefs } from "../../../../../../packages/shared/github-refs";
 import { windowsPathDestinations } from "../../../../../../packages/shared/markdown-windows-paths";
 
 export const SPOILERS_NEED_TWO_TILDES = { singleTilde: false };

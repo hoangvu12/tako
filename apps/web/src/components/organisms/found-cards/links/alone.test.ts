@@ -1,5 +1,5 @@
 import { expect, it } from "vite-plus/test";
-import { linkAlone } from "./alone";
+import { linkAlone } from "../../../../../../../packages/shared/lone-link";
 
 const said = (text: string, more: object = {}) => linkAlone({ role: "bot", kind: "text", text, ...more });
 

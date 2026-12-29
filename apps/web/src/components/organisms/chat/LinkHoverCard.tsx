@@ -1,6 +1,6 @@
 import { useState, type ReactElement, type ReactNode } from "react";
 import { HoverCard, type HoverCardAnchor } from "@/components/molecules/HoverCard";
-import type { GithubRef } from "@/lib/github-refs";
+import type { GithubRef } from "../../../../../../packages/shared/github-refs";
 import { useLinkPreview } from "@/state/server-data/link-previews";
 import { LinkPreviewCard } from "./LinkPreviewCard";
 

@@ -1,4 +1,4 @@
-import { GITHUB_OWNER, GITHUB_REPO, type PullRequestAddress } from "../../../../packages/shared/pull-request";
+import { GITHUB_OWNER, GITHUB_REPO, type PullRequestAddress } from "./pull-request.ts";
 
 export type GithubRefKind = "pull" | "issue" | "commit" | "ref";
 

@@ -1,13 +1,13 @@
 import { useMemo, type ReactNode } from "react";
 import { AttachmentGallery } from "@/components/organisms/attachments/AttachmentGallery";
 import { collectMessageFiles, replyAttachmentGroup, splitMessageAttachments } from "@/components/organisms/attachments/message-files";
-import { LinkAlone, linkAlone, LINK_ALONE_WIDTH } from "@/components/organisms/found-cards/links/alone";
+import { LinkAlone, LINK_ALONE_WIDTH } from "@/components/organisms/found-cards/links/alone";
 import { LinkList } from "@/components/organisms/found-cards/links/LinkList";
 import { BackupFileCard } from "@/components/organisms/message-cards/BackupFileCard";
 import { PullRequestBlock } from "@/components/organisms/message-cards/PullRequestCard";
 import { VoiceNoteBubble, type VoiceNoteAttachment } from "@/components/organisms/voice/VoiceNoteBubble";
 import { cn } from "@/lib/cn";
-import { splitReplyBlocks, type ReplyBlock } from "@/lib/formatted-reply";
+import { splitReplyBlocks, type ReplyBlock } from "../../../../../../packages/shared/formatted-reply";
 import { t } from "@/lib/i18n";
 import { noteMediaSizes } from "@/lib/image-cache";
 import { peerLine, peerRequest } from "@/lib/peer-message";
@@ -26,6 +26,7 @@ import type { MessagePartProps } from "./PersonMessage";
 import { ReactionChips } from "./Reactions";
 import { ReplyBlocks } from "./ReplyBlocks";
 import { useBubbleEntrance } from "./use-bubble-entrance";
+import { linkAlone } from "../../../../../../packages/shared/lone-link";
 
 const withoutSendButtons = (text: string) => text.replace(/(?:\n\[[^\]\n]+\](?: \[[^\]\n]+\])*)+\s*$/, "");
 const choicesAsWords = (text: string) => text.replace(/^\[[^\]\n]+\](?: · \[[^\]\n]+\])+$/gm, (row) => row.replace(/[[\]]/g, ""));

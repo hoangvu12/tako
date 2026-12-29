@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { CircleDot, ExternalLink, GitCommitHorizontal, GitPullRequest, Github, Globe, Hash, Play } from "@/icons";
 import { t } from "@/lib/i18n";
-import { githubRefLabel, type GithubRef, type GithubRefKind } from "@/lib/github-refs";
+import { githubRefLabel, type GithubRef, type GithubRefKind } from "../../../../../../packages/shared/github-refs";
 import { siteIconUrl } from "@/lib/site-icon";
 import type { LoadedPreview } from "@/state/server-data/link-previews";
 

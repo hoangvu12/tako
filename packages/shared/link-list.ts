@@ -1,6 +1,6 @@
-import { isPersonalLink } from "../../../../packages/shared/link-preview";
-import type { Link } from "../../../../packages/shared/cards/links";
-import { parsePullRequestUrl } from "./github-refs";
+import { isPersonalLink } from "./link-preview.ts";
+import type { Link } from "./cards/links.ts";
+import { parsePullRequestUrl } from "./github-refs.ts";
 
 const LIST_OR_QUOTE = /^ {0,3}(?:[-*+][ \t]|\d{1,9}[.)][ \t]|>)/;
 const BULLET = /^ {0,3}[-*+][ \t]/;

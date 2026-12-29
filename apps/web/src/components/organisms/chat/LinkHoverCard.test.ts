@@ -4,7 +4,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
-import { parseGithubUrl } from "@/lib/github-refs";
+import { parseGithubUrl } from "../../../../../../packages/shared/github-refs";
 import { OtherDeviceContext, type OtherDevice } from "@/lib/other-device";
 import { renderToStaticMarkup } from "react-dom/server";
 import { forgetAnswers } from "@/state/server-data/kept-answers";

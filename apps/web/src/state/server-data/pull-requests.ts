@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useState, useSyncExternalStore } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 
-import { cutPullRequests } from "@/lib/formatted-reply";
-import type { GithubRef } from "@/lib/github-refs";
+import { cutPullRequests } from "../../../../../packages/shared/formatted-reply";
+import type { GithubRef } from "../../../../../packages/shared/github-refs";
 import { savedHere } from "@/lib/saved";
 import { pullRequestKey, type PullRequest, type PullRequestAddress } from "../../../../../packages/shared/pull-request";
 import { useKeptAnswers } from "./kept-answers";

@@ -1,5 +1,5 @@
 import { expect, it } from "vite-plus/test";
-import { linkRanges } from "./link-ranges";
+import { linkRanges } from "./link-ranges.ts";
 
 const found = (text: string) => linkRanges(text).map(({ start, end, href }) => [text.slice(start, end), href]);
 

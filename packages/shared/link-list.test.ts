@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
-import { splitConversationalReply } from "../../../../packages/shared/reply-style";
-import { cutCards, splitReplyBlocks } from "./formatted-reply";
+import { splitConversationalReply } from "./reply-style.ts";
+import { cutCards, splitReplyBlocks } from "./formatted-reply.ts";
 
 const DESK = "[Harbor desk](https://shop.example/desk)", LAMP = "[Reading lamp](https://lamps.example/reading)";
 const shown = (text: string) => splitReplyBlocks(text).map((block) => block.kind === "links"

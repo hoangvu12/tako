@@ -1,6 +1,6 @@
 import { Fragment, useContext, type CSSProperties, type ReactNode } from "react";
 import { mentionClassName, mentionRanges, type MentionBot, type MentionPeer } from "@/lib/mentions";
-import { linkRanges } from "@/lib/link-ranges";
+import { linkRanges } from "../../../../../../packages/shared/link-ranges";
 import { Pressable } from "@/components/atoms/Pressable";
 import { WebLink } from "./ChatLinks";
 import { openBot } from "@/state/thread-navigation";

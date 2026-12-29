@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { splitReplyBlocks } from "./formatted-reply";
+import { splitReplyBlocks } from "./formatted-reply.ts";
 
 describe("splitReplyBlocks", () => {
   const table = "| Sender | Emails |\n|---|---:|\n| Acme | 4 |\n| Priya | 2 |";

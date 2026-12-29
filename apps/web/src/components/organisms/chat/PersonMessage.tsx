@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useState } from "react";
 import { Pressable } from "@/components/atoms/Pressable";
 import { AttachmentGallery } from "@/components/organisms/attachments/AttachmentGallery";
-import { OwnLinkCard, ownLinkIn } from "@/components/organisms/found-cards/links/OwnLink";
+import { OwnLinkCard } from "@/components/organisms/found-cards/links/OwnLink";
 import { cn } from "@/lib/cn";
 import { splitTranscriptAttachments } from "@/lib/composer-attachments";
 import { t } from "@/lib/i18n";
@@ -28,6 +28,7 @@ import { UserLineNote } from "./RichMessageRow";
 import { ThreadRefText } from "./ThreadRefs";
 import { useBubbleEntrance } from "./use-bubble-entrance";
 import { WebhookTask } from "./WebhookTask";
+import { ownLinkIn } from "../../../../../../packages/shared/lone-link";
 
 const COLLAPSE_CHARS = 600;
 const COLLAPSE_LINES = 8;

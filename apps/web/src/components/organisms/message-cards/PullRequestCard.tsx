@@ -1,6 +1,6 @@
 import type { MouseEvent, ReactNode } from "react";
 import type { PullRequest } from "../../../../../../packages/shared/pull-request";
-import type { GithubRef } from "@/lib/github-refs";
+import type { GithubRef } from "../../../../../../packages/shared/github-refs";
 import { activeLocale, t } from "@/lib/i18n";
 import { usePullRequest } from "@/state/server-data/pull-requests";
 import { GitBranch, Github } from "@/icons";

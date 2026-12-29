@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
 import { ChatMarkdown } from "@/components/organisms/chat/ChatMarkdown";
-import { githubRefLabel, linkAlone, parseGithubUrl, splitShortRefs } from "./github-refs";
+import { githubRefLabel, linkAlone, parseGithubUrl, splitShortRefs } from "../../../../packages/shared/github-refs";
 
 const render = (text: string) => renderToStaticMarkup(createElement(ChatMarkdown, { text }));
 

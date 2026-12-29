@@ -1,7 +1,7 @@
-import type { Link } from "../../../../packages/shared/cards/links";
-import { pullRequestKey } from "../../../../packages/shared/pull-request";
-import { linkAlone, parsePullRequestUrl, type PullRequestLink } from "./github-refs";
-import { linkListAt } from "./link-list";
+import type { Link } from "./cards/links.ts";
+import { pullRequestKey } from "./pull-request.ts";
+import { linkAlone, parsePullRequestUrl, type PullRequestLink } from "./github-refs.ts";
+import { linkListAt } from "./link-list.ts";
 
 interface TextPart {
   text: string;
