@@ -112,7 +112,7 @@ export function createProjects(deps: { dataDir: string; link: Pick<DeviceLink, "
     const facts = await folderFacts(checked.cwd);
     const now = Date.now();
     const there = projectAt(facts);
-    if (instead && there && there.id !== byId(as?.id)?.id) return other(`That folder belongs to the project ${there.name}.`);
+    if (instead && as && there && there.id !== byId(as.id)?.id) return other(`That folder belongs to the project ${there.name}.`);
     if (instead && as?.address && facts.address && as.address !== facts.address && copies(as.id).some((copy) => copy.deviceId !== link.id)) return other(`That folder is of another repository than ${as.name} on your other computers.`);
     const known = there ?? byId(as?.id) ?? movedTo(facts);
     const changedSince = as && as.id === known?.id && as.at > known.at ? as : undefined;
@@ -123,7 +123,8 @@ export function createProjects(deps: { dataDir: string; link: Pick<DeviceLink, "
     };
     const gotAddress = facts.address !== undefined && project.address !== facts.address;
     const next = gotAddress ? { ...project, address: facts.address, cloneUrl: facts.cloneUrl, at: now } : project;
-    const copy = here(project.id), kept = !instead && copy && existsSync(copy) ? copy : facts.root;
+    const copy = here(project.id), isPartOfCopy = !as && !facts.git && copy !== undefined && isInside(facts.root, copy);
+    const kept = copy && existsSync(copy) && (!instead || isPartOfCopy) ? copy : facts.root;
     if (kept !== copy) put(next, { deviceId: link.id, path: kept });
     else if (gotAddress || changedSince) put(next);
     return { project: byId(next.id)!, path: kept, isNew: !known };
@@ -149,8 +150,10 @@ export function createProjects(deps: { dataDir: string; link: Pick<DeviceLink, "
   async function addOn(deviceId: string, what: ToAdd, as?: Project): Promise<Added> {
     if (deviceId === link.id) return add(what, as);
     const added = await link.call(deviceId, projectAdd, { what, as }, { timeoutMs: ADD_ELSEWHERE_MS });
-    if ("project" in added) put(byId(added.project.id) ?? added.project, { deviceId, path: added.path });
-    return added;
+    if ("error" in added) return added;
+    const known = byId(added.project.id);
+    put(known ?? added.project, { deviceId, path: added.path });
+    return { ...added, isNew: !known };
   }
   link.handle(projectAdd, ({ what, as }) => add(what, as));
 

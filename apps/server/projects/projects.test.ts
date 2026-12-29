@@ -104,6 +104,17 @@ describe("adding a project", () => {
     expect(added(await projects.add({ path: repository("garden-2", address) })).path).toBe(garden);
   });
 
+  it("takes the copy the person picked for a project it knows, but not a part or a worktree of the copy it has", async () => {
+    const projects = on("one"), address = "https://git.example.com/acme/garden.git", garden = repository("garden", address), second = repository("garden-2", address), notes = folder("notes");
+    const { project } = added(await projects.add({ path: garden }));
+    git(garden, "worktree", "add", "-q", "-b", "roses", join(world, "garden-roses"));
+    for (const path of [folder("garden", "beds"), join(world, "garden-roses")]) expect(added(await projects.add({ path, instead: true }))).toMatchObject({ isNew: false, path: garden });
+    expect(added(await projects.add({ path: second, instead: true }))).toMatchObject({ isNew: false, path: second, project: { id: project.id } });
+    expect(projects.shown()).toMatchObject([{ id: project.id, copies: [{ deviceId: "one", path: second }] }]);
+    await projects.add({ path: notes });
+    expect(added(await projects.add({ path: folder("notes", "2026"), instead: true }))).toMatchObject({ isNew: false, path: notes });
+  });
+
   it("knows a folder without an address again after it moved", async () => {
     const projects = on("one"), { project } = added(await projects.add({ path: folder("notes") }));
     folder("papers");

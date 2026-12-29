@@ -1,12 +1,11 @@
 import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, rmdirSync, rmSync } from "node:fs";
-import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { promisify } from "node:util";
 
 import { augmentedPath } from "../env-path.ts";
-import { folderFacts, moveFolder } from "./folder.ts";
+import { folderFacts, fromHome, moveFolder } from "./folder.ts";
 import { cloneUrlOf, repoAddress, repoName } from "./repo-address.ts";
 
 const run = promisify(execFile);
@@ -22,7 +21,7 @@ async function sshThatNeverAsks(): Promise<{ GIT_SSH_COMMAND?: string }> {
 }
 
 export async function cloneInto(url: string, unfinishedIn: string, asked = "~"): Promise<{ path: string } | Refused> {
-  const into = asked === "~" || asked.startsWith("~/") ? homedir() + asked.slice(1) : asked;
+  const into = fromHome(asked);
   if (!isAbsolute(into)) return { error: `Name the full path of the folder to clone into, not "${asked}".`, reason: "other" };
   const path = join(into, repoName(url)), unfinished = join(unfinishedIn, randomBytes(8).toString("hex"));
   if (existsSync(path) && readdirSync(path).length) {

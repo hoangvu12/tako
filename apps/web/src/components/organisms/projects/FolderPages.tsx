@@ -17,7 +17,7 @@ import { useDevices } from "@/state/server-data/devices";
 import { useProjectLook, useProjectSaves, type ProjectToAdd } from "@/state/server-data/projects";
 import type { FolderPlace } from "../../../../../../packages/shared/projects";
 import type { WireDevice } from "../../../../../../packages/shared/device-link";
-import { foldersBetween, joined, levelOnPage, levelPage, type Level } from "./add-levels";
+import { foldersBetween, joined, levelOnPage, levelPage, projectPage, type Level } from "./add-levels";
 
 const INSIDE_A_GITHUB_REPOSITORY = /^((?:https?:\/\/)?(?:www\.)?github\.com\/[^/\s]+\/[^/\s?#]+)\/\S*$/iu;
 const TYPING_PAUSE_MS = 150;
@@ -61,7 +61,7 @@ export function FolderPages({ choose }: { choose?: ChooseFolder }) {
   const goTo = (next: readonly Level[]) => to([...before, ...next.map((level) => levelPage(level, choose !== undefined))]);
   if (!devices || !deviceId) return null;
   return (
-    <Levels key={JSON.stringify(at)} at={at} levels={levels} devices={devices} deviceId={deviceId} isOnlyDevice={isOnlyDevice} choose={choose} goTo={goTo} onDone={() => to(before)} />
+    <Levels key={JSON.stringify(at)} at={at} levels={levels} devices={devices} deviceId={deviceId} isOnlyDevice={isOnlyDevice} choose={choose} goTo={goTo} onDone={(known) => to(known ? [...before, projectPage(known.id, known.name)] : before)} />
   );
 }
 
@@ -136,7 +136,7 @@ function useRowsOf({ at, levels, devices, deviceId, isOnlyDevice, isForFolder, t
 
 function Levels({ at, levels, devices, deviceId, isOnlyDevice, choose, goTo, onDone }: {
   at: Level; levels: readonly Level[]; devices: readonly WireDevice[]; deviceId: string; isOnlyDevice: boolean; choose: ChooseFolder | undefined;
-  goTo(levels: readonly Level[]): void; onDone(): void;
+  goTo(levels: readonly Level[]): void; onDone(known?: { id: string; name: string }): void;
 }) {
   const isPhone = useMediaQuery(NARROW_WINDOW);
   const saves = useProjectSaves();
@@ -163,8 +163,13 @@ function Levels({ at, levels, devices, deviceId, isOnlyDevice, choose, goTo, onD
     setAdding(key);
     setProblem(null);
     try {
-      await (choose && "path" in what ? choose({ deviceId: on, path: what.path }) : saves.add(what, on));
-      if (isOpen.current) onDone();
+      if (choose && "path" in what) {
+        await choose({ deviceId: on, path: what.path });
+        if (isOpen.current) onDone();
+        return;
+      }
+      const { project, isNew } = await saves.add(what, on);
+      if (isOpen.current) onDone(isNew ? undefined : project);
     } catch (error) {
       if (!isOpen.current) return say(friendlyError(error), { tone: "error" });
       setProblem(friendlyError(error));

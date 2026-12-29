@@ -1,9 +1,10 @@
 import { execFile } from "node:child_process";
-import { cpSync, realpathSync, renameSync, rmSync } from "node:fs";
+import { cpSync, realpathSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
 import { promisify } from "node:util";
 
+import { renameWithRetry } from "../atomic.ts";
 import { augmentedPath } from "../env-path.ts";
 import { cloneUrlOf, repoAddress } from "./repo-address.ts";
 
@@ -25,6 +26,8 @@ async function git(cwd: string, args: readonly string[]): Promise<string> {
 export const realFolder = (path: string): string => {
   try { return realpathSync.native(path); } catch { return resolve(path); }
 };
+
+export const fromHome = (path: string): string => path.replace(/^~(?=$|[\\/])/u, () => homedir());
 
 export const samePath = (a: string, b: string): boolean => relative(a, b) === "";
 
@@ -62,7 +65,7 @@ export async function folderFacts(path: string): Promise<FolderFacts> {
 }
 
 export function moveFolder(from: string, to: string): void {
-  try { renameSync(from, to); } catch (error) {
+  try { renameWithRetry(from, to); } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "EXDEV") throw error;
     cpSync(from, to, { recursive: true, verbatimSymlinks: true });
     rmSync(from, { recursive: true, force: true });

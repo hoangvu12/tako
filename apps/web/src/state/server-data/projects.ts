@@ -29,9 +29,11 @@ export function useProjectRename(): (id: string, name: string) => Promise<unknow
 
 export type ProjectToAdd = { path: string } | { address: string; into?: string };
 
+interface AddedProject extends ProjectList { project: Pick<WireProject, "id" | "name">; isNew: boolean }
+
 export interface ProjectSaves {
   busy(of: string): boolean;
-  add(what: ProjectToAdd, deviceId: string): Promise<unknown>;
+  add(what: ProjectToAdd, deviceId: string): Promise<AddedProject>;
   setFolder(id: string, folder: { deviceId: string; path: string }): Promise<unknown>;
   remove(id: string): Promise<unknown>;
 }
@@ -42,7 +44,7 @@ export function useProjectSaves(): ProjectSaves {
   const one = (id: string) => `${PATH}/${encodeURIComponent(id)}`;
   return {
     busy,
-    add: (what, deviceId) => saveForReply<ProjectList>({ of: "path" in what ? what.path : what.address, path: PATH, method: "POST", body: { ...what, deviceId }, replied: newList }),
+    add: (what, deviceId) => saveForReply<AddedProject>({ of: "path" in what ? what.path : what.address, path: PATH, method: "POST", body: { ...what, ...("path" in what ? { instead: true } : {}), deviceId }, replied: newList }),
     setFolder: (id, folder) => saveForReply<ProjectList>({ of: id, path: one(id), method: "PATCH", body: { folder }, replied: newList }),
     remove: (id) => saveForReply<ProjectList>({ of: id, path: one(id), method: "DELETE", replied: newList }),
   };

@@ -11,7 +11,7 @@ import { schemaIssue } from "../schema.ts";
 import { clearingRulesSchema } from "../worktrees/rules.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
-const toAdd = z.strictObject({ path: z.string().trim().min(1).max(4_096).optional(), address: z.string().trim().min(1).max(4_096).optional(), into: z.string().trim().min(1).max(4_096).optional(), deviceId: z.string().min(1).optional() });
+const toAdd = z.strictObject({ path: z.string().trim().min(1).max(4_096).optional(), instead: z.literal(true).optional(), address: z.string().trim().min(1).max(4_096).optional(), into: z.string().trim().min(1).max(4_096).optional(), deviceId: z.string().min(1).optional() });
 const newFolder = z.strictObject({ folder: z.strictObject({ deviceId: z.string().min(1), path: z.string().trim().min(1).max(4_096) }) });
 const change = z.strictObject({
   name: z.string().trim().min(1).max(PROJECT_NAME_MAX).refine(fitsOnOneLine, "is one line").optional(),
@@ -20,9 +20,9 @@ const change = z.strictObject({
   clearingRules: clearingRulesSchema.partial().optional(),
 });
 
-function whatToAdd({ path, address, into }: z.infer<typeof toAdd>): ToAdd | undefined {
-  if (path && !address && !into) return { path };
-  return address && !path ? { address, into } : undefined;
+function whatToAdd({ path, instead, address, into }: z.infer<typeof toAdd>): ToAdd | undefined {
+  if (path && !address && !into) return { path, instead };
+  return address && !path && !instead ? { address, into } : undefined;
 }
 
 export function createProjectRoutes({ projects, look, thisDevice }: { projects: Pick<Projects, "shown" | "addOn" | "change" | "setFolder" | "remove">; look: ProjectLook; thisDevice: string }): RouteHandler {

@@ -1,12 +1,11 @@
 import { statSync } from "node:fs";
-import { homedir } from "node:os";
 import { isAbsolute, resolve } from "node:path";
 
 import { isOwnThreadFolder } from "../../packages/shared/thread-folder.ts";
 import { DATA_DIR } from "./config.ts";
 import { worktreesDir } from "./worktrees/make.ts";
 import { foreignDataDir, pickedFolderLost } from "./own-folders.ts";
-import { isInside } from "./projects/folder.ts";
+import { fromHome, isInside } from "./projects/folder.ts";
 
 const SYSTEM_FOLDERS = new Set([
   "/", "/System", "/Library", "/Applications", "/Users", "/Volumes", "/usr", "/bin", "/sbin", "/etc", "/var", "/opt", "/private",
@@ -27,7 +26,7 @@ export function validateBotCwd(input: unknown): CwdValidation {
   if (typeof input !== "string") return { ok: false, error: "working folder must be a path" };
   const trimmed = input.trim();
   if (!trimmed) return { ok: true, cwd: null };
-  const expanded = trimmed === "~" || trimmed.startsWith("~/") ? homedir() + trimmed.slice(1) : trimmed;
+  const expanded = fromHome(trimmed);
   if (!isAbsolute(expanded)) return { ok: false, error: "working folder must be an absolute path" };
   const cwd = resolve(expanded);
   let stat;
