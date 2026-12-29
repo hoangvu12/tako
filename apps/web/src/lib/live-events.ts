@@ -10,6 +10,8 @@ export const LIVE_EVENTS_PATH = "/api/events";
 export const LIVE_EVENTS_STALE_MS = 40_000;
 export const LIVE_EVENTS_RETRY_MIN_MS = 500;
 export const LIVE_EVENTS_RETRY_MAX_MS = 10_000;
+const LIVE_EVENTS_FRESH_LOSS_MS = 60_000;
+const LIVE_EVENTS_FRESH_LOSS_RETRY_MAX_MS = 2_000;
 export const LIVE_EVENTS_RESUME_SILENT_MS = 15_000;
 /** A WKWebView fetch made just after a resume or a network change can stay pending with no answer and no error. */
 export const LIVE_EVENTS_OPEN_MS = 8_000;
@@ -246,6 +248,7 @@ export function openLiveEvents(
   let sourceScreens = screensWanted();
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
   let retryAttempt = 0;
+  let lostAt: number | null = null;
   let helloTimer: ReturnType<typeof setTimeout> | null = null;
   let unansweredDials = 0;
   let dialedAt = 0;
@@ -310,9 +313,11 @@ export function openLiveEvents(
 
   let connect: () => void;
   const scheduleReconnect = () => {
+    lostAt ??= platform.now();
     if (stopped || retryTimer !== null || !mayReconnectUnprompted()) return;
     const exponent = Math.min(retryAttempt, 20);
-    const delay = Math.round(Math.min(retryMaxMs, retryMinMs * 2 ** exponent) * (0.5 + (platform.random ?? Math.random)() / 2));
+    const longestMs = Math.abs(platform.now() - lostAt) < LIVE_EVENTS_FRESH_LOSS_MS ? Math.min(retryMaxMs, LIVE_EVENTS_FRESH_LOSS_RETRY_MAX_MS) : retryMaxMs;
+    const delay = Math.round(Math.min(longestMs, retryMinMs * 2 ** exponent) * (0.5 + (platform.random ?? Math.random)() / 2));
     retryAttempt += 1;
     retryTimer = setTimeout(() => {
       retryTimer = null;
@@ -373,11 +378,13 @@ export function openLiveEvents(
 
       if (isLivePing(frame)) {
         retryAttempt = 0;
+        lostAt = null;
         return;
       }
 
       if (frame.kind === "hello") {
         retryAttempt = 0;
+        lostAt = null;
         if (frame.resumed && wasLive) replayedUpTo = cursorSeq(frame.cursor);
         wasLive = true;
         if (frame.resumed === false) {

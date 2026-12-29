@@ -331,6 +331,51 @@ describe("live events supervisor", () => {
     stop();
   });
 
+  it("tries at least every two seconds in the first minute of each lost connection, then every ten", () => {
+    const attempts: number[] = [];
+    let reachable: FakeEventSource | null = null;
+    vi.setSystemTime(0);
+    const stop = openLiveEvents({ onFrame: vi.fn(), onSnapshotRequired: async () => true }, {
+      createEventSource: () => {
+        attempts.push(Date.now());
+        if (reachable) return reachable;
+        throw new Error("unreachable");
+      },
+      isOnline: () => true,
+      isVisible: () => true,
+      now: Date.now,
+      random: () => 1,
+    });
+    vi.advanceTimersByTime(90_000);
+
+    const firstMinute = attempts.filter((at) => at <= 60_000);
+    expect(firstMinute.slice(0, 5)).toEqual([0, 500, 1_500, 3_500, 5_500]);
+    expect(Math.max(...firstMinute.slice(1).map((at, index) => at - firstMinute[index]))).toBe(2_000);
+    expect(attempts.filter((at) => at > 60_000)).toEqual([70_000, 80_000, 90_000]);
+
+    const back = new FakeEventSource("");
+    reachable = back;
+    vi.advanceTimersByTime(10_000);
+    back.message({ kind: "hello", cursor: "run00000:1", resumed: true });
+    reachable = null;
+    back.error();
+    vi.advanceTimersByTime(6_000);
+    expect(attempts.filter((at) => at > 90_000)).toEqual([100_000, 100_500, 101_500, 103_500, 105_500]);
+    stop();
+  });
+
+  it("does not stretch the first minute's short pauses when the device's clock is set back", () => {
+    const test = harness({ now: 3_600_000 });
+    const stop = openLiveEvents({ onFrame: vi.fn(), onSnapshotRequired: async () => true, staleMs: 10_000_000 }, test.platform);
+    for (const pause of [500, 1_000, 2_000, 2_000]) { test.sources.at(-1)!.error(); vi.advanceTimersByTime(pause); }
+    expect(test.sources).toHaveLength(5);
+    test.setNow(0);
+    test.sources.at(-1)!.error();
+    vi.advanceTimersByTime(2_000);
+    expect(test.sources).toHaveLength(5);
+    stop();
+  });
+
   it("tries again at once when the person asks, from the shortest wait, and leaves a working stream alone", () => {
     const { sources, platform } = harness();
     const stop = openLiveEvents({ onFrame: vi.fn(), onSnapshotRequired: async () => true, retryMinMs: 1_000, retryMaxMs: 60_000, staleMs: 120_000 }, platform);
