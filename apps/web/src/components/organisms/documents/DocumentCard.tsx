@@ -1,7 +1,6 @@
 import { useState } from "react";
 
 import { cn } from "@/lib/cn";
-import { phoneBridge } from "@/lib/phone-bridge";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { ApiError } from "@/state/api";
@@ -12,8 +11,8 @@ import { Pressable } from "@/components/atoms/Pressable";
 import { IconButton } from "@/components/atoms/IconButton";
 import { FileKindIcon } from "@/components/atoms/icons/FileKindIcon";
 import { MentionCardButton } from "@/components/organisms/attachments/MentionCardButton";
-import { DocumentPage } from "./DocumentPage";
 import { documentShapeLine, downloadDocument, glyphName, type ChatDocumentCard, type DocumentWithContent } from "./document-data";
+import { useShowDocument } from "./use-show-document";
 import { Problem } from "@/components/molecules/Problem";
 
 function Peek({ card }: { card: ChatDocumentCard }) {
@@ -76,29 +75,18 @@ function DownloadButton({ card }: { card: ChatDocumentCard }) {
 }
 
 export function DocumentCard({ message, threadId, onForward }: { message: Message; threadId?: string; onForward?: () => void }) {
-  const { dispatch, state } = useStore();
+  const { state } = useStore();
+  const show = useShowDocument();
   const refsOffered = Boolean(state.config?.references);
   const mentionable = Boolean(threadId) && refsOffered;
   const card = message.document;
   if (!card) return null;
-  const open = () => {
-    const phone = phoneBridge();
-    const bot = phone && state.bots.find((entry) => entry.id === card.botId);
-    if (phone && bot) {
-      phone.haptic("light");
-      const onClose = () => {};
-      const show = (title: string) => phone.view({ kind: "page", title, body: <div className="px-3 pb-6"><DocumentPage titleIsAbove bot={bot} id={card.id} name={card.title} onTitle={(now) => { if (now !== title) show(now); }} /></div> }, onClose);
-      show(card.title);
-      return;
-    }
-    dispatch({ type: "openTab", tab: { kind: "document", botId: card.botId, documentId: card.id, name: card.title } });
-  };
   const shape = documentShapeLine(card);
   return (
     <div className="relative w-full max-w-md">
       <Pressable
         data-document-card={card.id}
-        onClick={open}
+        onClick={() => show(card)}
         aria-label={t("documents.openNamed", { title: card.title })}
         className="tako-press-soft group block w-full max-w-md rounded-card bg-(--chat-card) p-1 text-start transition-[background-color] duration-150 ease-out ready:hover:bg-[color-mix(in_srgb,var(--chat-card),var(--color-ink)_3%)]"
       >

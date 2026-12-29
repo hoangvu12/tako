@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ComponentProps, type ReactElement, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type HTMLAttributes, type ReactElement, type ReactNode, type RefObject } from "react";
 import { Tooltip, TooltipContent } from "@ui-sdk/react/tooltip";
 import { POPUP_EDGE, popupHome } from "./popup";
 
@@ -6,7 +6,7 @@ export const LONG_PRESS_MS = 500;
 const GAP = 8;
 const STRAYED_PX = 10;
 
-export type HoverCardAnchor = ComponentProps<"a">;
+export type HoverCardAnchor<Of extends HTMLElement = HTMLAnchorElement> = HTMLAttributes<Of> & { ref: RefObject<Of | null> };
 
 function useLongPress(onHeld: () => void) {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -46,24 +46,26 @@ function AsFirstShown({ children }: { children: ReactNode }) {
   return first;
 }
 
-export function HoverCard({ openAfterMs, closeAfterMs, isReady = true, readyWithinMs = 0, onComing, card, className, children, ...hooks }: {
+export function HoverCard<Of extends HTMLElement = HTMLAnchorElement>({ openAfterMs, closeAfterMs, isReady = true, readyWithinMs = 0, side = "top", isHeldBack = false, onComing, card, className, children, ...hooks }: {
   openAfterMs: number;
   closeAfterMs: number;
   isReady?: boolean;
   readyWithinMs?: number;
+  side?: "top" | "left";
+  isHeldBack?: boolean;
   onComing?: () => void;
   card: ReactNode;
   className?: string;
-  children: (anchor: HoverCardAnchor) => ReactElement;
+  children: (anchor: HoverCardAnchor<Of>) => ReactElement;
   [hook: `data-${string}`]: string | undefined;
 }) {
   const id = useId();
-  const anchor = useRef<HTMLAnchorElement>(null);
+  const anchor = useRef<Of>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [isOpen, setOpen] = useState(false);
   const [isInPage, setInPage] = useState(false);
   const [isWaitOver, setWaitOver] = useState(false);
-  const isShown = isOpen && (isReady || isWaitOver);
+  const isShown = isOpen && !isHeldBack && (isReady || isWaitOver);
   if (isShown && !isInPage) setInPage(true);
   const stayAsIs = () => clearTimeout(timer.current);
   const later = (open: boolean, ms: number) => {
@@ -140,7 +142,7 @@ export function HoverCard({ openAfterMs, closeAfterMs, isReady = true, readyWith
             id={id}
             container={popupHome()}
             anchor={{ getBoundingClientRect: () => anchor.current?.getClientRects()[0] ?? new DOMRect() }}
-            side="top"
+            side={side}
             sideOffset={GAP}
             collisionPadding={POPUP_EDGE}
             onPointerEnter={stayAsIs}

@@ -1,4 +1,6 @@
+import { canonicalDownloadFilename } from "@/lib/download-filename";
 import { t } from "@/lib/i18n";
+import { saveFile } from "@/lib/save-file";
 
 export interface MessageAttachmentContext { threadId: string; messageId: string }
 
@@ -53,4 +55,11 @@ export async function requestMessageFile(
     throw Object.assign(new Error(body?.error ?? t("attach.downloadFailed")), { code: body?.code });
   }
   return response;
+}
+
+export async function savePicture(src: string, name: string): Promise<void> {
+  const response = await fetch(src);
+  if (!response.ok) throw new Error(t("attach.imageUnavailable"));
+  const picture = await response.blob();
+  await saveFile(new File([picture], canonicalDownloadFilename({ fallback: name, source: src, mime: picture.type }), { type: picture.type }));
 }

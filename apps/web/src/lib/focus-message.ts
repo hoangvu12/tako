@@ -30,7 +30,7 @@ async function loadThroughMessage(
 }
 
 export async function landOnSearchHit(
-  hit: SearchHit,
+  hit: Pick<SearchHit, "botId" | "threadId" | "messageId" | "onActivePath"> & Partial<Pick<SearchHit, "snippet" | "matchStart" | "matchLength">>,
   state: Pick<AppState, "bots" | "transcriptGeneration">,
   dispatch: React.Dispatch<Action>,
   threadsShown = false,
@@ -63,7 +63,7 @@ export async function landOnSearchHit(
     type: "focusMessage",
     threadId: hit.threadId,
     messageId: hit.messageId,
-    matchText: hit.snippet.slice(hit.matchStart, hit.matchStart + hit.matchLength),
+    matchText: hit.snippet?.slice(hit.matchStart, (hit.matchStart ?? 0) + (hit.matchLength ?? 0)),
   });
 }
 

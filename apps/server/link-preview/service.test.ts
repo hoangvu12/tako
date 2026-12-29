@@ -47,6 +47,21 @@ describe("link previews", () => {
     expect(image).toEqual({ type: "image/png", body: PNG });
   });
 
+  it("still knows what a page was called long after, also once the page is gone", async () => {
+    const answers: Record<string, Partial<Answer>> = { [ARTICLE]: { body: fixture("article.html") } };
+    const { previews, make, tick } = harness(answers);
+    await previews.get(ARTICLE);
+    delete answers[ARTICLE];
+    tick(PREVIEW_TTL_MS + 1);
+    const later = make();
+    expect((await later.get(ARTICLE))!.title).toBeNull();
+    for (const service of [later, make()]) {
+      const titleOf = await service.knownTitles();
+      expect(titleOf(`${ARTICLE}#comments`)).toBe("How tide pools survive the winter");
+      expect(titleOf("https://fieldnotes.example/other")).toBeUndefined();
+    }
+  });
+
   it("decodes a page in the charset it declares", async () => {
     const { previews } = harness({ "https://old.example/": { type: "text/html", body: fixture("latin1.html") } });
     expect((await previews.get("https://old.example/"))!.title).toBe("Naïve café “quotes”");

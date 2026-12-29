@@ -8,6 +8,7 @@ import { PINNABLE_TAKO_FACES } from "../../../packages/shared/tako-faces.ts";
 import { TAKO_BODY_IDS, TAKO_LOOK_IDS } from "../../../packages/shared/tako-looks.ts";
 import { BOT_APPROVALS } from "../../../packages/shared/permissions.ts";
 import { LIMIT_MODES, TAKO_COLOR_NAMES, THREADS_USE } from "../../../packages/shared/wire.ts";
+import { SENT_FILTERS } from "../../../packages/shared/sent-things.ts";
 import { action, modelForBots, type Action } from "./action.ts";
 
 export const BOTS: readonly Action[] = [
@@ -90,6 +91,8 @@ export const BOTS: readonly Action[] = [
   action("memory.undo", "POST /api/bots/:id/library/undo/:undoId", "Put back a fact just removed", {}, { kind: "own-memory" }),
   action("memory.notes", "POST /api/bots/:id/library/notes", "Bring notes into a bot's memory", { path: z.string(), text: z.string() }, { kind: "own-memory" }),
   action("memory.held", "POST /api/bots/:id/library/held", "Bring memory in from another app, held for review", { from: z.string(), chunks: z.array(z.string()) }, { kind: "own-memory" }),
+  action("library.list", "GET /api/bots/:id/sent", "See a bot's Library: the pages, photos, videos, links and files the bot and the person sent each other", { filter: z.enum(SENT_FILTERS).optional(), q: z.string().optional(), limit: z.number().optional() }, { kind: "look" }),
+  action("library.pin", "PUT /api/bots/:id/sent/pin", "Pin or unpin something in a bot's Library", { pinned: z.boolean(), documentId: z.string().optional(), threadId: z.string().optional(), messageId: z.string().optional(), part: z.number().optional() }, { kind: "small-change" }),
   action("doc.list", "GET /api/bots/:id/documents", "List a bot's files", {}, { kind: "look" }),
   action("doc.read", "GET /api/bots/:id/documents/:docId", "Open a bot's file", {}, { kind: "look" }),
   action("doc.update", "PATCH /api/bots/:id/documents/:docId", "Edit a bot's file", { title: z.string().optional(), content: z.unknown().optional(), expectedVersion: z.number() }, { kind: "file" }),

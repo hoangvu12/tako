@@ -6,7 +6,7 @@ import type { Bot, BotSettingsSection } from "@/state/store";
 import { openSheetOf, type PanelPage, type PanelTab, type PanelTarget } from "./page-registry";
 import { linkTarget, usePanelLink, type PanelLink } from "./panel-link";
 
-interface LeftAt { tab: PanelTab; stack: PanelPage[]; section: BotSettingsSection | null; link: PanelLink | null; computerRequest: number }
+interface LeftAt { tab: PanelTab; page: PanelPage | null; section: BotSettingsSection | null; link: PanelLink | null; computerRequest: number }
 const panelLeftAt = new Map<string, LeftAt>();
 const scrolledTo = new Map<string, number>();
 
@@ -22,12 +22,11 @@ export function usePanelPlace({ bot, linkedSection, computerRequest }: {
   });
   const [first] = useState<PanelTarget>(() => (left || !linkedSection ? { tab: "details" } : linkTarget(linkedSection, link)));
   const [tab, setTab] = useState<PanelTab>(() => left?.tab ?? (panelTabs().includes(first.tab) ? first.tab : "details"));
-  const [stack, setStack] = useState<PanelPage[]>(() => left?.stack ?? (first.page ? [first.page] : []));
+  const [page, setPage] = useState<PanelPage | null>(() => (left ? left.page : first.page ?? null));
   const [anchor, setAnchor] = useState(first.anchor ?? null);
   const [isTabPicked, setTabPicked] = useState(false);
   const [visit, setVisit] = useState(0);
   const body = useRef<HTMLDivElement>(null);
-  const page = stack.at(-1) ?? null;
 
   const arrive = () => {
     setVisit((count) => count + 1);
@@ -37,7 +36,7 @@ export function usePanelPlace({ bot, linkedSection, computerRequest }: {
     if (!panelTabs().includes(target.tab)) return;
     openSheetOf(target);
     setTab(target.tab);
-    setStack(target.page ? [target.page] : []);
+    setPage(target.page ?? null);
     setAnchor(target.anchor ?? null);
     arrive();
   };
@@ -46,20 +45,12 @@ export function usePanelPlace({ bot, linkedSection, computerRequest }: {
     go({ tab: next });
     setTabPicked(true);
   };
-  const openPage = (next: PanelPage) => {
-    wakeSystemControls();
-    setStack((current) => [...current, next]);
-    arrive();
-  };
-  const backTo = useCallback((depth: number) => {
+  const back = useCallback(() => {
     wakeSystemControls();
     setTabPicked(false);
-    setStack((current) => current.slice(0, depth));
+    setPage(null);
+    if (!phoneApp()) body.current?.scrollTo({ top: 0 });
   }, []);
-  const back = () => {
-    backTo(stack.length - 1);
-    body.current?.scrollTo({ top: 0 });
-  };
 
   const followed = useRef(left);
   useEffect(() => {
@@ -75,8 +66,8 @@ export function usePanelPlace({ bot, linkedSection, computerRequest }: {
   }, [computerRequest]);
 
   useEffect(() => {
-    panelLeftAt.set(bot.id, { tab, stack, section: linkedSection, link, computerRequest });
-  }, [bot.id, tab, stack, linkedSection, link, computerRequest]);
+    panelLeftAt.set(bot.id, { tab, page, section: linkedSection, link, computerRequest });
+  }, [bot.id, tab, page, linkedSection, link, computerRequest]);
 
   useLayoutEffect(() => {
     const onceTheColumnIsSized = requestAnimationFrame(() => { if (left) body.current?.scrollTo({ top: scrolledTo.get(bot.id) ?? 0 }); });
@@ -101,5 +92,5 @@ export function usePanelPlace({ bot, linkedSection, computerRequest }: {
     return () => whileItsTabLoads.disconnect();
   }, [anchor, page, tab]);
 
-  return { tab, stack, page, body, visit, isTabPicked, openTab, openPage, back, backTo };
+  return { tab, page, body, visit, isTabPicked, openTab, back };
 }

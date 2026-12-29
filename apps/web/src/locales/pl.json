@@ -1969,7 +1969,6 @@
   "routines.inline.open": "Otwórz rutynę",
   "routines.repeat.weekdays": "Dni robocze",
   "routines.sidebar.label": "Panel boczny harmonogramu",
-  "computer.files.notSharedHint": "Poproś bota o udostępnienie linku do pliku na tym czacie, aby zapisać kopię.",
   "computer.screenOf": "Ekran bota {name}",
   "computer.botUsing": "{name} używa: {computer}",
   "computerCard.device": "Używa: {computer}",

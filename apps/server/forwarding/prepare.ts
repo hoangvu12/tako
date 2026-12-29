@@ -1,3 +1,4 @@
+import { basename, join } from "node:path";
 import { Readable } from "node:stream";
 
 import type { ChatDocumentCard } from "../../../packages/shared/documents.ts";
@@ -7,10 +8,11 @@ import { APP_LIMITS } from "../../../packages/shared/app.ts";
 import { TAKO_COLOR_NAMES, type TakoColor } from "../../../packages/shared/wire.ts";
 import { escapeAttribute, splitTranscriptAttachments } from "../../web/src/lib/composer-attachments.ts";
 import type { AppDocs } from "../app-docs.ts";
-import { saveFile } from "../attachments.ts";
+import { ATTACHMENTS_DIR, saveFile } from "../attachments.ts";
 import { deliveredCopy, saveBotAttachment } from "../bot-attachment.ts";
-import { messageFileTargets, messageImageTargetAt, referencedFileName, withoutFileLinks } from "../message-file.ts";
+import { messageFileTargets, messageImageTargetAt, referencedFileName, renderedMarkdownTargets, withoutFileLinks } from "../message-file.ts";
 import type { Message } from "../store.ts";
+import { linksIn, PICTURE_IN_REPLY } from "../sent-things/read-message.ts";
 import { packedChatPage, packPage } from "./page-parcel.ts";
 
 export interface ForwardSource {
@@ -78,19 +80,28 @@ async function documentReady(source: ForwardSource, card: ChatDocumentCard, forw
   return { forwarded, attachments: [lineOf({ kind: "file", ...saved })] };
 }
 
+function pictureInReply({ role, text = "" }: Message, address: string | null): Shared | null {
+  if (role !== "bot" || !address?.startsWith(PICTURE_IN_REPLY) || !renderedMarkdownTargets(text).includes(address)) return null;
+  return { kind: "image", path: join(ATTACHMENTS_DIR, basename(address)), name: "picture" };
+}
+
 async function onePart(source: ForwardSource, part: ForwardedPart, forwarded: Forwarded): Promise<ForwardReady> {
   const { message } = source;
+  if ("url" in part) {
+    if (!linksIn(message).some(({ url }) => url === part.url)) throw fail(404, "This link is no longer there.");
+    return { forwarded: { ...forwarded, text: part.url }, attachments: [] };
+  }
   const path = "path" in part ? part.path : messageImageTargetAt(message.text ?? "", part.offset);
   const stored = message.role === "user" ? filesOfPersonsLine(message.text ?? "").files : attachedFiles(message);
   const linked = path !== null && message.role === "bot" && messageFileTargets(message.text ?? "").includes(path);
-  const file = stored.find((one) => one.path === path) ?? (linked ? await linkedFile(source, path) : null);
+  const file = stored.find((one) => one.path === path) ?? pictureInReply(message, path) ?? (linked ? await linkedFile(source, path) : null);
   if (!file) throw fail(404, "This file is no longer there.");
   return { forwarded, attachments: [lineOf(file)] };
 }
 
 export async function readyToForward(source: ForwardSource, part?: ForwardedPart): Promise<ForwardReady> {
   const { message, bot } = source;
-  if (!canForward(message)) throw fail(409, "This message can't be forwarded.");
+  if (!part && !canForward(message)) throw fail(409, "This message can't be forwarded.");
   const { botId, name, color } = message.from ?? { botId: bot.id, name: bot.name, color: bot.color };
   const { text: passedOn, ...first }: Forwarded = message.forwarded
     ?? { from: { botId, name, color: TAKO_COLOR_NAMES.find((known) => known === color) ?? bot.color }, by: message.role === "user" ? "person" : "bot" };

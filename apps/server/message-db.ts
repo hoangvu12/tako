@@ -17,6 +17,7 @@ import { currentMessageDb, messageSearchWorker, preparedStatement } from "./mess
 import { readableJson, rowToMessage, threadPreviewRows, threadRowsBefore, type ThreadRows, type ThreadTailRows } from "./message-db-rows.ts";
 import { afterLatestReset, CLEARED_OR_DAMAGED_ROW, searchMessagesInDatabase, type SearchHit } from "./message-search-query.ts";
 import { ensureMessageSearchIndex, ensureRecallIndex } from "./message-text-index.ts";
+import { ensureSentThings } from "./sent-things/rows.ts";
 import { rollbackKeeping } from "./sqlite-rollback.ts"; import { closedOnThrow, openAtStart, ownerOnly } from "./message-db-recover.ts"; import { ensureRoom } from "./disk-room.ts";
 import type { Notification, NotificationLogEntry } from "../../packages/shared/notification.ts";
 export { closeMessageDb, closeMessageSearch } from "./message-db-connection.ts";
@@ -101,6 +102,7 @@ function schemaOn(db: DatabaseSync): DatabaseSync {
   ensureTrackedTasks(db);
   ensureThreadResultLog(db);
   ensureLibraryStore(db);
+  ensureSentThings(db);
   return db;
 }
 

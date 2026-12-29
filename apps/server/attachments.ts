@@ -760,6 +760,15 @@ export function readAttachment(name: string): { bytes: Buffer; mime: string } | 
   }
 }
 
+const VIDEO_MIMES: Readonly<Record<string, string>> = { ".mp4": "video/mp4", ".m4v": "video/mp4", ".mov": "video/quicktime", ".webm": "video/webm" };
+
+export function storedVideo(name: string): { path: string; bytes: number; mime: string } | null {
+  const mime = VIDEO_MIMES[extname(name)];
+  if (!mime || !/^[A-Za-z0-9-]+\.\w+$/.test(name)) return null;
+  const path = join(ATTACHMENTS_DIR, name), bytes = statSizeIfFile(path);
+  return bytes === null ? null : { path, bytes, mime };
+}
+
 function mimeForExt(ext: string): string {
   switch (ext) {
     case ".png":
@@ -780,13 +789,13 @@ function mimeForExt(ext: string): string {
 }
 
 /** `none`: answer as if no Range header (absent, malformed, non-bytes, multi-range); `unsatisfiable`: a start at or past EOF, answered 416. */
-export type AudioRange =
+export type ByteRange =
   | { kind: "none" }
   | { kind: "unsatisfiable" }
   | { kind: "range"; start: number; end: number };
 
 /** Honours only `a-b`, `a-` and `-n`; anything else gets the whole file, always a correct answer to a GET. */
-export function parseAudioRange(header: string | undefined, size: number): AudioRange {
+export function parseByteRange(header: string | undefined, size: number): ByteRange {
   const raw = header?.trim();
   if (!raw) return { kind: "none" };
   const m = raw.match(/^bytes=(\d*)-(\d*)$/);

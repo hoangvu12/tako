@@ -6,11 +6,11 @@ import { ANY_DIALOG } from "@/lib/dialogs";
 import { t } from "@/lib/i18n";
 import { PANEL_PUSH } from "@/lib/motion-presets";
 import { phoneApp } from "@/lib/store-app";
-import { useBotDocumentsAhead } from "@/state/server-data/bot-documents";
 import { useDesignsAhead } from "@/state/server-data/designs";
+import { useLibraryAhead } from "@/state/server-data/library";
 import type { Bot, BotSettingsSection } from "@/state/store";
 import { TAB_LABEL } from "./page-registry";
-import { PanelPageView, pageTitle, PhonePanelPages } from "./PanelPages";
+import { PanelPageView, PhonePanelPage } from "./PanelPages";
 import { PanelShareMenu } from "./PanelShareMenu";
 import { PanelTabsView } from "./PanelTabsView";
 import { PhonePanelBar } from "./PhonePanelBar";
@@ -26,7 +26,7 @@ const WIPE_VARIANTS = {
 };
 
 function PanelAhead({ bot }: { bot: Bot }) {
-  useBotDocumentsAhead(bot);
+  useLibraryAhead(bot);
   useDesignsAhead(bot);
   return null;
 }
@@ -45,13 +45,13 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
   onClose: () => void;
 }) {
   const place = usePanelPlace({ bot, linkedSection, computerRequest });
-  const { tab, stack, page, body, back, backTo, openPage } = place;
-  const direction = usePushDirection(stack.length);
+  const { tab, page, body, back } = place;
+  const direction = usePushDirection(page === null ? 0 : 1);
   const isReduced = useMotionReduced();
   const setBody = (element: HTMLDivElement | null) => { if (element) body.current = element; };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== "Escape" || event.defaultPrevented || stack.length === 0) return;
+    if (event.key !== "Escape" || event.defaultPrevented || page === null) return;
     const dialog = (event.target as Element).closest(ANY_DIALOG);
     if (dialog && !dialog.contains(event.currentTarget)) return;
     back();
@@ -61,10 +61,9 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
 
   const tabsView = <PanelTabsView bot={bot} derived={derived} place={place} />;
   const desktopView = (): ReactNode => {
-    const under = stack.at(-2);
     const content = page === null ? tabsView
-      : <PanelPageView page={page} bot={bot} backLabel={under ? pageTitle(under, bot) : t(TAB_LABEL[tab])} onBack={back} onOpen={openPage} />;
-    const key = page === null ? "tabs" : `${stack.length}:${page}`;
+      : <PanelPageView page={page} bot={bot} backLabel={t(TAB_LABEL[tab])} onBack={back} />;
+    const key = page ?? "tabs";
     if (isReduced) return <div key={key} ref={setBody} className={VIEW}>{content}</div>;
     return (
       <AnimatePresence initial={false} custom={direction}>
@@ -94,7 +93,7 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
         {phoneApp() ? (
           <>
             <div ref={setBody} className={VIEW}>{tabsView}</div>
-            <PhonePanelPages stack={stack} bot={bot} onOpen={openPage} onBackTo={backTo} />
+            <PhonePanelPage page={page} bot={bot} onBack={back} />
           </>
         ) : desktopView()}
       </div>

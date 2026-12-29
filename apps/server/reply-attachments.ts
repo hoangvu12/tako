@@ -21,7 +21,7 @@ function goneNote(item: Quoted): string {
   return `[The quoted message's ${item.kind === "image" ? "image" : "file"} "${item.name}" is no longer stored, so it can't be shown.]`;
 }
 
-export function quotedAttachments(target: Pick<Message, "role" | "text" | "attachments">, dir = ATTACHMENTS_DIR): Quoted[] {
+export function storedAttachments(target: Pick<Message, "role" | "text" | "attachments">, dir = ATTACHMENTS_DIR): Quoted[] {
   const store = resolve(dir);
   const found = new Map<string, Quoted>();
   for (const attachment of target.attachments ?? []) {
@@ -35,8 +35,10 @@ export function quotedAttachments(target: Pick<Message, "role" | "text" | "attac
       found.set(resolve(path), { kind: match[1] as Quoted["kind"], path, name: match[3] ? decodeAttachmentAttribute(match[3]) : basename(path) });
     }
   }
-  return [...found.values()].slice(0, QUOTED_MAX);
+  return [...found.values()];
 }
+
+export const quotedAttachments = (target: Parameters<typeof storedAttachments>[0], dir = ATTACHMENTS_DIR): Quoted[] => storedAttachments(target, dir).slice(0, QUOTED_MAX);
 
 function stored(path: string): boolean {
   try { return statSync(path).isFile(); } catch { return false; }

@@ -1720,7 +1720,6 @@
   "routines.inline.deleteConfirm": "Xóa “{name}”",
   "routines.inline.open": "Mở thói quen",
   "routines.repeat.weekdays": "Các ngày trong tuần",
-  "computer.files.notSharedHint": "Yêu cầu bot chia sẻ liên kết tệp trong cuộc trò chuyện này để lưu một bản sao.",
   "computer.screenOf": "Màn hình của {name}",
   "computer.botUsing": "{name} đang dùng {computer}",
   "computerCard.device": "Đang dùng {computer}",

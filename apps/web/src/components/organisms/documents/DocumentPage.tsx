@@ -13,7 +13,7 @@ import { fieldBox } from "@/components/atoms/field-look";
 import { Button } from "@/components/atoms/Button";
 import { IconButton } from "@/components/atoms/IconButton";
 import { FileKindIcon } from "@/components/atoms/icons/FileKindIcon";
-import { shortAge } from "@/components/organisms/bot-panel/LibraryTab";
+import { shortAge } from "@/lib/short-age";
 import { htmlPreviewDocument } from "@/components/organisms/attachments/HtmlFilePreview";
 import { Menu, menuGroups, MenuTrigger } from "@/components/molecules/Menu";
 import { parseSheet, sheetCsv } from "../../../../../../packages/shared/documents";

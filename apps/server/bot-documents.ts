@@ -38,7 +38,7 @@ function view(stored: StoredDocument): DocumentWithContent {
   };
 }
 
-export const MANUAL_REFUSAL = "This is the person's manual: you read it and follow it, and only they change it. Tell them what you would change and why; they edit it in your Files.";
+export const MANUAL_REFUSAL = "This is the person's manual: you read it and follow it, and only they change it. Tell them what you would change and why; they edit it in your Library.";
 
 export class BotDocuments {
   private readonly dir: string;
@@ -145,6 +145,14 @@ export class BotDocuments {
     };
     this.write(next);
     return { ok: true, document: view(next) };
+  }
+
+  pin(botId: string, id: string, pinned: boolean): boolean {
+    const stored = this.read(botId, id);
+    if (!stored) return false;
+    const { pinned: _pinned, ...rest } = stored;
+    this.write(pinned ? { ...rest, pinned: true } : rest);
+    return true;
   }
 
   /** Brings an earlier version back as a new version, so the one it replaces can be brought back too. */

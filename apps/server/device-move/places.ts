@@ -52,6 +52,7 @@ export const BOT_PLACES: Readonly<Record<string, Where>> = {
   "routines.json": "goes along by cloud send",
 
   "messages.db memory_files": "worked out again",
+  "messages.db sent_things": "worked out again",
 
   "webhooks.json": "named beforehand",
   "jobs.json": "named beforehand",

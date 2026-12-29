@@ -1,8 +1,8 @@
-import { useCallback, useRef } from "react";
+import { useRef } from "react";
 
 import { IconButton } from "@/components/atoms/IconButton";
 import { Icon } from "@/components/atoms/icons/Icon";
-import { OfflineLine, OffWhen } from "@/components/organisms/app-frame/OfflineDevice";
+import { OfflineLine } from "@/components/organisms/app-frame/OfflineDevice";
 import { botAccentScope } from "@/lib/bot-accent";
 import { t } from "@/lib/i18n";
 import { SheetPush } from "@/mobile/SheetPush";
@@ -10,27 +10,18 @@ import type { Bot } from "@/state/store";
 import { PAGES, type PanelPage } from "./page-registry";
 import { PanelPageBody } from "./panel-screens";
 
-const READ_OFFLINE: ReadonlySet<PanelPage> = new Set(["routines"]);
-
 export const pageTitle = (page: PanelPage, bot: Bot) => t(PAGES[page].title, { name: bot.name });
 
-interface PageProps {
-  bot: Bot;
-  onOpen: (next: PanelPage) => void;
-}
-
-function PageContent({ page, bot, onOpen }: PageProps & { page: PanelPage }) {
+function PageContent({ page, bot }: { page: PanelPage; bot: Bot }) {
   return (
     <>
       <OfflineLine name={bot.name} />
-      <OffWhen off={bot.deviceOffline && !READ_OFFLINE.has(page)}>
-        <div className="flex flex-col gap-3"><PanelPageBody page={page} bot={bot} onOpen={onOpen} /></div>
-      </OffWhen>
+      <div className="flex flex-col gap-3"><PanelPageBody page={page} bot={bot} /></div>
     </>
   );
 }
 
-export function PanelPageView({ page, bot, backLabel, onBack, onOpen }: PageProps & { page: PanelPage; backLabel: string; onBack: () => void }) {
+export function PanelPageView({ page, bot, backLabel, onBack }: { page: PanelPage; bot: Bot; backLabel: string; onBack: () => void }) {
   return (
     <div data-panel-page-view={page}>
       <div className="sticky top-0 z-1 -mx-4 flex h-11 items-center bg-app px-3">
@@ -46,28 +37,21 @@ export function PanelPageView({ page, bot, backLabel, onBack, onOpen }: PageProp
           {pageTitle(page, bot)}
         </span>
       </div>
-      <PageContent page={page} bot={bot} onOpen={onOpen} />
+      <PageContent page={page} bot={bot} />
     </div>
   );
 }
 
-export function PhonePanelPages({ stack, index = 0, bot, onOpen, onBackTo }: PageProps & {
-  stack: readonly PanelPage[];
-  index?: number;
-  onBackTo: (depth: number) => void;
-}) {
-  const current = stack[index] ?? null;
+export function PhonePanelPage({ page: current, bot, onBack }: { page: PanelPage | null; bot: Bot; onBack: () => void }) {
   const last = useRef<PanelPage | null>(null);
   if (current) last.current = current;
   const shown = current ?? last.current;
-  const close = useCallback(() => onBackTo(index), [onBackTo, index]);
   if (!shown) return null;
   return (
-    <SheetPush open={current !== null} onClose={close} title={pageTitle(shown, bot)} pageId={`panel:${shown}`}>
+    <SheetPush open={current !== null} onClose={onBack} title={pageTitle(shown, bot)} pageId={`panel:${shown}`}>
       <div {...botAccentScope(bot.color)} className="contents">
-        <div data-panel-page-view={shown} className="px-4 pb-8 pt-2"><PageContent page={shown} bot={bot} onOpen={onOpen} /></div>
+        <div data-panel-page-view={shown} className="px-4 pb-8 pt-2"><PageContent page={shown} bot={bot} /></div>
       </div>
-      <PhonePanelPages stack={stack} index={index + 1} bot={bot} onOpen={onOpen} onBackTo={onBackTo} />
     </SheetPush>
   );
 }

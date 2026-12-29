@@ -1998,7 +1998,6 @@
   "routines.inline.open": "ルーティンを開く",
   "routines.repeat.weekdays": "平日",
   "routines.sidebar.label": "スケジュールのサイドバー",
-  "computer.files.notSharedHint": "コピーを保存するには、このチャットでファイルのリンクを共有するようボットに頼んでください。",
   "computer.screenOf": "{name} の画面",
   "computer.botUsing": "{name} が {computer} を使っています",
   "computerCard.device": "{computer} を使用中",

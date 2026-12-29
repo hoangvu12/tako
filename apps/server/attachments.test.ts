@@ -56,7 +56,7 @@ const {
   extensionForFileMime,
   extensionForMime,
   imageMimeOf,
-  parseAudioRange,
+  parseByteRange,
   readAttachment,
   sanitizeSharedFileName,
   saveAudio,
@@ -546,40 +546,40 @@ describe("aggregate attachment storage", () => {
   });
 });
 
-describe("parseAudioRange", () => {
+describe("parseByteRange", () => {
   const SIZE = 1000;
 
   it("parses bounded, open-ended, and suffix ranges", () => {
-    expect(parseAudioRange("bytes=0-499", SIZE)).toEqual({ kind: "range", start: 0, end: 499 });
-    expect(parseAudioRange("bytes=500-999", SIZE)).toEqual({ kind: "range", start: 500, end: 999 });
-    expect(parseAudioRange("bytes=400-", SIZE)).toEqual({ kind: "range", start: 400, end: 999 });
-    expect(parseAudioRange("bytes=-100", SIZE)).toEqual({ kind: "range", start: 900, end: 999 });
+    expect(parseByteRange("bytes=0-499", SIZE)).toEqual({ kind: "range", start: 0, end: 499 });
+    expect(parseByteRange("bytes=500-999", SIZE)).toEqual({ kind: "range", start: 500, end: 999 });
+    expect(parseByteRange("bytes=400-", SIZE)).toEqual({ kind: "range", start: 400, end: 999 });
+    expect(parseByteRange("bytes=-100", SIZE)).toEqual({ kind: "range", start: 900, end: 999 });
     // a suffix longer than the file is the whole file
-    expect(parseAudioRange("bytes=-9999", SIZE)).toEqual({ kind: "range", start: 0, end: 999 });
+    expect(parseByteRange("bytes=-9999", SIZE)).toEqual({ kind: "range", start: 0, end: 999 });
   });
 
   it("clamps an end past EOF to the last byte", () => {
-    expect(parseAudioRange("bytes=990-5000", SIZE)).toEqual({ kind: "range", start: 990, end: 999 });
+    expect(parseByteRange("bytes=990-5000", SIZE)).toEqual({ kind: "range", start: 990, end: 999 });
   });
 
   it("answers unsatisfiable for a start at or past EOF and a zero suffix", () => {
-    expect(parseAudioRange("bytes=1000-", SIZE)).toEqual({ kind: "unsatisfiable" });
-    expect(parseAudioRange("bytes=1000-1200", SIZE)).toEqual({ kind: "unsatisfiable" });
-    expect(parseAudioRange("bytes=-0", SIZE)).toEqual({ kind: "unsatisfiable" });
-    expect(parseAudioRange("bytes=0-", 0)).toEqual({ kind: "unsatisfiable" });
+    expect(parseByteRange("bytes=1000-", SIZE)).toEqual({ kind: "unsatisfiable" });
+    expect(parseByteRange("bytes=1000-1200", SIZE)).toEqual({ kind: "unsatisfiable" });
+    expect(parseByteRange("bytes=-0", SIZE)).toEqual({ kind: "unsatisfiable" });
+    expect(parseByteRange("bytes=0-", 0)).toEqual({ kind: "unsatisfiable" });
   });
 
   it("ignores absent, malformed, multi-range, and non-bytes headers", () => {
-    expect(parseAudioRange(undefined, SIZE)).toEqual({ kind: "none" });
-    expect(parseAudioRange("", SIZE)).toEqual({ kind: "none" });
-    expect(parseAudioRange("bytes=-", SIZE)).toEqual({ kind: "none" });
-    expect(parseAudioRange("bytes=0-99,200-299", SIZE)).toEqual({ kind: "none" });
-    expect(parseAudioRange("bytes=a-b", SIZE)).toEqual({ kind: "none" });
-    expect(parseAudioRange("bytes=99-0", SIZE)).toEqual({ kind: "none" });
-    expect(parseAudioRange("bytes=0 - 99", SIZE)).toEqual({ kind: "none" });
-    expect(parseAudioRange("chunks=0-99", SIZE)).toEqual({ kind: "none" });
+    expect(parseByteRange(undefined, SIZE)).toEqual({ kind: "none" });
+    expect(parseByteRange("", SIZE)).toEqual({ kind: "none" });
+    expect(parseByteRange("bytes=-", SIZE)).toEqual({ kind: "none" });
+    expect(parseByteRange("bytes=0-99,200-299", SIZE)).toEqual({ kind: "none" });
+    expect(parseByteRange("bytes=a-b", SIZE)).toEqual({ kind: "none" });
+    expect(parseByteRange("bytes=99-0", SIZE)).toEqual({ kind: "none" });
+    expect(parseByteRange("bytes=0 - 99", SIZE)).toEqual({ kind: "none" });
+    expect(parseByteRange("chunks=0-99", SIZE)).toEqual({ kind: "none" });
     // surrounding OWS is legal per RFC 9110 and common from proxies
-    expect(parseAudioRange("  bytes=0-99  ", SIZE)).toEqual({ kind: "range", start: 0, end: 99 });
+    expect(parseByteRange("  bytes=0-99  ", SIZE)).toEqual({ kind: "range", start: 0, end: 99 });
   });
 });
 

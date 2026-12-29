@@ -97,7 +97,7 @@ export function createDocumentRoutes(deps: DocumentRouteDeps) {
     const document = result.document;
     const card = documentCard(document, document.content, body.action === "create" ? "created" : "updated");
     const messageId = ctx.threadId ? deps.post(ctx.botId, ctx.threadId, cardText(card), card) : null;
-    const shown = messageId ? " It shows in the chat as a file card the person can open, edit and download, and it stays in your panel under Files." : "";
+    const shown = messageId ? " It shows in the chat as a file card the person can open, edit and download, and it stays in your panel under Library." : "";
     const note = title.masked || content.masked ? MASKED_NOTE : "";
     const verb = body.action === "create" ? "Saved" : "Updated";
     return void ctx.json(ctx.res, 200, {

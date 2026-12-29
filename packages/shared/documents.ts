@@ -1,5 +1,5 @@
 // Documents a bot makes with create_document: Markdown, sheets (CSV text, first row the headers) and simple web pages,
-// kept per bot with their last versions, shown in chat as a file card and in the bot's panel under Files.
+// kept per bot with their last versions, shown in chat as a file card and in the bot's Library.
 import Papa from "papaparse";
 
 import { titledFileName } from "./file-name.ts";
@@ -36,6 +36,8 @@ export interface DocumentMeta {
   by: DocumentAuthor;
   /** The person's manual for a bot or workflow: bots read it and never change it; only the person edits it. */
   manual?: true;
+  /** The person pinned it in the Library. */
+  pinned?: true;
 }
 
 export interface DocumentVersionMeta {

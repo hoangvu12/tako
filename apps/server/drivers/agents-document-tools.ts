@@ -24,7 +24,7 @@ export const DOCUMENT_TOOL_DEFINITIONS = [
   {
     name: "create_document",
     description:
-      "Save a long structured result (plan, report, draft, a table over ~15 rows) as a document the person can open, edit and download: a file card here, kept in your panel under Files. Short answers and small tables stay in your message.",
+      "Save a long structured result (plan, report, draft, a table over ~15 rows) as a document the person can open, edit and download: a file card here, kept in your panel under Library. Short answers and small tables stay in your message.",
     inputSchema: {
       type: "object",
       additionalProperties: false,

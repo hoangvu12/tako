@@ -1,11 +1,8 @@
-import { useSyncExternalStore } from "react";
-
 import {
   documentFileName, parseSheet, sheetExportCsv, type ChatDocumentCard, type DocumentKind, type DocumentMeta, type DocumentWithContent,
 } from "../../../../../../packages/shared/documents";
 import { t } from "@/lib/i18n";
 import { saveFile } from "@/lib/save-file";
-import { visibleMessages, type Bot } from "@/state/store";
 
 export type { ChatDocumentCard, DocumentKind, DocumentMeta, DocumentWithContent };
 
@@ -33,24 +30,4 @@ export async function downloadDocument(doc: Pick<DocumentWithContent, "title" | 
   const body = doc.kind === "sheet" ? ["﻿", sheetExportCsv(parseSheet(doc.content))] : [doc.content];
   const type = doc.kind === "sheet" ? "text/csv;charset=utf-8" : doc.kind === "html" ? "text/html;charset=utf-8" : "text/markdown;charset=utf-8";
   await saveFile(new File(body, documentFileName(doc.title, doc.kind), { type }));
-}
-
-export function documentsShownIn(bot: Bot): number {
-  return new Set(visibleMessages(bot).flatMap(({ document }) => (document?.botId === bot.id ? [document.id] : []))).size;
-}
-
-let opened: { botId: string; id: string } | null = null;
-const watchers = new Set<() => void>();
-
-export function setOpenDocument(next: { botId: string; id: string }): void {
-  opened = next;
-  for (const watch of Array.from(watchers)) watch();
-}
-
-export function useOpenDocument(): { botId: string; id: string } | null {
-  return useSyncExternalStore(
-    (watch) => { watchers.add(watch); return () => { watchers.delete(watch); }; },
-    () => opened,
-    () => opened,
-  );
 }

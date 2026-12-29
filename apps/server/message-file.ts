@@ -150,7 +150,7 @@ function walkMarkdown(node: MarkdownNode, visit: (node: MarkdownNode) => void): 
   }
 }
 
-function renderedMarkdownTargets(markdown: string): string[] {
+export function renderedMarkdownTargets(markdown: string): string[] {
   const definitions = new Map<string, string>();
   const links: string[] = [];
   const references: string[] = [];

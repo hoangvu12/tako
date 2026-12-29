@@ -14,7 +14,7 @@ import type { Bot } from "@/state/store";
 import { AvatarPopover } from "./AvatarPopover";
 import { TAB_LABEL, type PanelTab } from "./page-registry";
 import { PanelHero } from "./PanelHero";
-import { PanelAdvancedTab, PanelComputerTab, PanelDesignsTab, PanelDetailsTab } from "./panel-screens";
+import { PanelAdvancedTab, PanelComputerTab, PanelDesignsTab, PanelDetailsTab, PanelLibraryTab } from "./panel-screens";
 import type { useBotSettingsDerived } from "./useBotSettingsDerived";
 import type { usePanelPlace } from "./use-panel-place";
 
@@ -59,7 +59,7 @@ function useTabMove(tab: PanelTab) {
 }
 
 export function PanelTabsView({ bot, derived, place }: TabsViewProps) {
-  const { tab, visit, isTabPicked, openTab, openPage } = place;
+  const { tab, visit, isTabPicked, openTab } = place;
   const isReduced = useMotionReduced();
   const move = useTabMove(tab);
   const content = (
@@ -67,7 +67,8 @@ export function PanelTabsView({ bot, derived, place }: TabsViewProps) {
       {tab === "details" && <PanelDetailsTab bot={bot} />}
       {tab === "computer" && screenViewAllowed() && <TabBoundary name={bot.name}><PanelComputerTab bot={bot} /></TabBoundary>}
       {tab === "designs" && <PanelDesignsTab bot={bot} />}
-      {tab === "advanced" && <PanelAdvancedTab bot={bot} derived={derived} onOpen={openPage} />}
+      {tab === "library" && <PanelLibraryTab key={bot.id} bot={bot} />}
+      {tab === "advanced" && <PanelAdvancedTab bot={bot} derived={derived} />}
     </OffWhen>
   );
   return (

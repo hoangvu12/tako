@@ -6,10 +6,7 @@ import type { useBotSettingsDerived } from "./useBotSettingsDerived";
 import { openBotSettings } from "@/lib/open-settings";
 import { wakeSystemControls } from "@/lib/system-control";
 import { VoiceChatCard } from "./DetailsTab";
-import { LibrarySection } from "./LibraryTab";
-import { FilesSection, useFiles } from "@/components/organisms/documents/FilesSection";
 import { takePanelModalRequest, usePanelModalRequest, type SheetPage } from "@/components/organisms/bot-panel/modals/panel-modal";
-import type { PanelPage } from "./page-registry";
 import { PanelSections } from "@/components/molecules/RowGroup";
 import { SettingsPage } from "./SettingsPage";
 import { PanelModal } from "@/components/organisms/bot-panel/modals/PanelModals";
@@ -19,15 +16,13 @@ import { PhoneSettingsPage } from "./PhoneSettingsPage";
 
 let linkAlreadyOpened = -1;
 
-export function AdvancedTab({ bot, derived, onOpen }: {
+export function AdvancedTab({ bot, derived }: {
   bot: Bot;
   derived: ReturnType<typeof useBotSettingsDerived>;
-  onOpen: (page: PanelPage) => void;
 }) {
   const { dispatch } = useStore();
   const request = usePanelModalRequest();
   const link = usePanelLink();
-  const files = useFiles(bot, onOpen);
   const [phonePage, setPhonePage] = useState<SheetPage | null>(null);
   const lastPhonePage = useRef<SheetPage | null>(null);
   if (phonePage) lastPhonePage.current = phonePage;
@@ -57,8 +52,6 @@ export function AdvancedTab({ bot, derived, onOpen }: {
 
   return (
     <PanelSections data-panel-tabpanel="advanced">
-      <FilesSection bot={bot} files={files} onOpen={onOpen} />
-      <LibrarySection bot={bot} onOpen={onOpen} />
       <VoiceChatCard bot={bot} patch={derived.patch} />
       <SettingsPage bot={bot} derived={derived} onOpen={openPage} />
       {shownPage && (

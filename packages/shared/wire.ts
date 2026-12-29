@@ -649,6 +649,7 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
   /** Only the model reads this row; no client draws it. */
   forModel?: true;
   /** A document the bot made or changed (create_document, update_document): its file card. */ document?: import("./documents.ts").ChatDocumentCard;
+  /** Which of the things this message holds the person pinned in the Library, by SentPlace.part. */ libraryPins?: number[];
   /** user messages waiting in the steer-queue while the bot is mid-turn. */
   queued?: boolean;
   /** steer-queue entry this drained user line came from. */

@@ -21,7 +21,7 @@ describe("named links into a bot's settings", () => {
   });
 
   it("lands the access callers on the page or dialog that holds what they are about, else on the Access card", () => {
-    expect(linkTarget("access", link({ section: "access", page: "library" }))).toEqual({ tab: "advanced", page: "library" });
+    expect(linkTarget("access", link({ section: "access", page: "library" }))).toEqual({ tab: "library" });
     expect(linkTarget("access", link({ section: "access", page: "folder" }))).toEqual({ tab: "advanced", sheet: "folder" });
     expect(linkTarget("access", link({ section: "access", page: "mcp" }))).toEqual({ tab: "advanced", sheet: "tools" });
     expect(linkTarget("access", link({ section: "access", page: "tools" }))).toEqual({ tab: "advanced", sheet: "tools" });

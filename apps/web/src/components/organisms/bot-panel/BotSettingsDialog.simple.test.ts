@@ -85,7 +85,6 @@ const { AvatarEditorCard } = await import("./AvatarEditorCard");
 const { DetailsTab } = await import("./DetailsTab");
 const { AdvancedTab } = await import("./AdvancedTab");
 const { SettingsPage } = await import("./SettingsPage");
-const { LibraryPage, libraryEmptyLine } = await import("./LibraryTab");
 const { ComputerTab } = await import("@/components/organisms/computers/ComputerTab");
 const { OwnComputer } = await import("@/components/organisms/computers/OwnComputer");
 const { LocalBrowserSection } = await import("@/components/organisms/computers/LocalBrowser");
@@ -141,7 +140,6 @@ const connected = (instanceId: string, driverKind: string, model: string) =>
   ({ instanceId, driverKind, displayName: instanceId, snapshot: { state: "available", authenticated: true }, models: { default: model, options: [{ id: model, label: model }] } });
 const settingsPage = (bot: Bot) =>
   capture(() => SettingsPage({ bot, derived: derived(), onOpen }));
-const library = (bot: Bot) => capture(() => LibraryPage({ bot }));
 const computer = (bot: Bot) => capture(() => ComputerTab({ bot }));
 const find = (rendered: { nodes: Node[] }, attr: string, value: unknown = true) => {
   const found = rendered.nodes.find((node) => node.props[attr] === value);
@@ -191,12 +189,11 @@ beforeEach(() => {
 describe("the bot panel in Simple mode", () => {
   it("draws the Advanced tab of a bot that has made nothing yet: Voice chat, This bot, then every other section in the list, no Model and no app-wide link", () => {
     const bot = makeBot();
-    const rendered = capture(() => AdvancedTab({ bot, derived: derived(), onOpen }));
+    const rendered = capture(() => AdvancedTab({ bot, derived: derived() }));
     const order = ['data-panel-card="call"', 'data-panel-card="uses"', 'data-panel-card="access"', 'data-panel-card="actions"'].map((marker) => rendered.html.indexOf(marker));
     expect(order.every((at, index) => at > 0 && (index === 0 || at > order[index - 1]!))).toBe(true);
     expect(rendered.html).not.toContain('data-panel-card="model"');
     for (const label of ["Voice chat", "This bot", "Actions"]) expect(rendered.html).toContain(`>${label}<`);
-    expect(rendered.html).not.toContain("Pages, files, and apps this bot makes");
   });
 
   it("offers what the bot's coding threads use under Skills, its AI apps' skills unless chosen", () => {
@@ -343,7 +340,7 @@ describe("the Details tab", () => {
   });
 
   it("offers the languages of a call on the Advanced tab, kept per bot", () => {
-    const html = capture(() => AdvancedTab({ bot: makeBot(), derived: derived(), onOpen })).html;
+    const html = capture(() => AdvancedTab({ bot: makeBot(), derived: derived() })).html;
     expect(html).toMatch(/data-panel-select="language"[^>]*>.*?>Auto-detect</);
   });
 
@@ -391,21 +388,6 @@ describe("the Bot settings page", () => {
     click(find(rendered, "data-panel-row", "duplicate"));
     expect(fixture.dispatch).toHaveBeenLastCalledWith({ type: "duplicateBot", botId: "scout" });
     expect(find(rendered, "data-panel-row", "delete-all").props.danger).toBe(true);
-  });
-});
-
-describe("the Library", () => {
-  it("says it holds this conversation's things while the bot has made nothing here, and how to find an earlier conversation's", () => {
-    const rendered = library(makeBot());
-    expect(rendered.html).toContain('data-panel-empty="library"');
-    expect(rendered.html).toContain(">Pages, files, and apps this bot makes in this conversation show up here. For one from an earlier conversation, ask Scout or search with Ctrl+K.<");
-    expect(rendered.html).not.toContain("data-empty-picture");
-    for (const gone of ["memory", "skills", "folder"]) expect(has(rendered, "data-panel-page", gone), gone).toBe(false);
-  });
-
-  it("leaves the keyboard shortcut out on a touch screen with no keyboard", () => {
-    expect(libraryEmptyLine(makeBot(), false)).toBe("Pages, files, and apps this bot makes in this conversation show up here. For one from an earlier conversation, ask Scout or search for it.");
-    expect(libraryEmptyLine(makeBot(), true)).toContain("search with Ctrl+K.");
   });
 });
 

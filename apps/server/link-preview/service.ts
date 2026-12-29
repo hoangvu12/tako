@@ -16,6 +16,7 @@ export const PREVIEW_TTL_MS = 12 * 3600e3;
 /** A page that answered with nothing, or did not answer, is asked again sooner. */
 export const EMPTY_TTL_MS = 15 * 60e3;
 export const IMAGE_TTL_MS = 7 * 864e5;
+const TITLE_KEPT_MS = 365 * 864e5;
 const PRUNE_EVERY_MS = 6 * 3600e3;
 const MEMORY_ENTRIES = 500;
 const PAGE_BYTES = 1024 * 1024, JSON_BYTES = 512 * 1024;
@@ -27,6 +28,7 @@ export interface LinkPreviews {
   /** Null only for something that is not an http(s) address; anything else gets a preview, at worst an empty one. */
   get(raw: unknown): Promise<LinkPreview | null>;
   read(raw: unknown): Promise<ReadPreview | null>;
+  knownTitles(): Promise<(url: string) => string | undefined>;
   image(id: string): Promise<{ type: string; body: Buffer } | null>;
 }
 
@@ -98,7 +100,25 @@ export function createLinkPreviews({ dir, net = {}, now = Date.now }: { dir: str
     }
   };
 
+  const titles = new Map<string, string>();
+  let titlesRead: Promise<void> | undefined;
+  const readEntry = (file: string) => readFile(file, "utf8").then((text) => JSON.parse(text) as Entry).catch(() => null);
+  async function readTitles(): Promise<void> {
+    for (const name of await readdir(pagesDir).catch(() => [] as string[])) {
+      const key = name.replace(/\.json$/, ""), title = (await readEntry(join(pagesDir, name)))?.preview?.title;
+      if (title && !titles.has(key)) titles.set(key, title);
+    }
+  }
+  async function knownTitles() {
+    await (titlesRead ??= readTitles());
+    return (raw: string) => {
+      const url = normalizeLinkUrl(raw);
+      return url ? titles.get(hash(url.href)) : undefined;
+    };
+  }
+
   const remember = (key: string, entry: Entry) => {
+    if (entry.preview.title) titles.set(key, entry.preview.title);
     memory.delete(key);
     memory.set(key, entry);
     if (memory.size > MEMORY_ENTRIES) memory.delete(memory.keys().next().value!);
@@ -188,7 +208,7 @@ export function createLinkPreviews({ dir, net = {}, now = Date.now }: { dir: str
   async function prune() {
     if (now() - lastPrune < PRUNE_EVERY_MS) return;
     lastPrune = now();
-    for (const [folder, age] of [[pagesDir, PREVIEW_TTL_MS * 2], [imagesDir, IMAGE_TTL_MS]] as const) {
+    for (const [folder, age] of [[pagesDir, TITLE_KEPT_MS], [imagesDir, IMAGE_TTL_MS]] as const) {
       const names = await readdir(folder).catch(() => [] as string[]);
       for (const name of names) {
         const path = join(folder, name);
@@ -203,14 +223,14 @@ export function createLinkPreviews({ dir, net = {}, now = Date.now }: { dir: str
     const kept = memory.get(key);
     if (kept && fresh(kept)) return kept;
     const file = join(pagesDir, `${key}.json`);
-    const disk = await readFile(file, "utf8").then((text) => JSON.parse(text) as Entry).catch(() => null);
+    const disk = await readEntry(file);
     if (disk && typeof disk.at === "number" && disk.preview && fresh(disk)) {
       remember(key, disk);
       return disk;
     }
     const entry = await build(url).catch(() => ({ at: now(), ok: false, preview: emptyPreview(url) }));
     remember(key, entry);
-    write(file, JSON.stringify(entry));
+    if (entry.ok || !disk?.ok) write(file, JSON.stringify(entry));
     void prune();
     return entry;
   }
@@ -261,5 +281,5 @@ export function createLinkPreviews({ dir, net = {}, now = Date.now }: { dir: str
     return pending.then(({ preview, at }) => ({ preview, readAt: at }));
   }
 
-  return { read, get: async (raw) => (await read(raw))?.preview ?? null, image };
+  return { read, get: async (raw) => (await read(raw))?.preview ?? null, knownTitles, image };
 }

@@ -1,4 +1,6 @@
+import { createReadStream } from "node:fs";
 import { basename, join } from "node:path";
+import { pipeline } from "node:stream/promises";
 
 import { titledFileName } from "../../../packages/shared/file-name.ts";
 import type { WireBot } from "../../../packages/shared/wire.ts";
@@ -12,7 +14,7 @@ import {
   deleteAttachment,
   extensionForMime,
   imageMimeOf,
-  parseAudioRange,
+  parseByteRange,
   readAttachment,
   saveFile,
   saveImageUpload,
@@ -20,6 +22,7 @@ import {
   refuseDamagedDocument,
   validateAttachmentUploadId,
   type SavedAttachment,
+  storedVideo,
 } from "../attachments.ts";
 import { saysText } from "../delta-context.ts";
 import { deliveredCopy } from "../bot-attachment.ts";
@@ -488,33 +491,30 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
       return json(res, 200, { ok: true });
     }
     if (m && method === "GET") {
-      const attachment = readAttachment(m[1]!);
-      if (!attachment) return json(res, 404, { error: "no such attachment" });
-      const size = attachment.bytes.byteLength;
+      const video = storedVideo(m[1]!), attachment = video ? null : readAttachment(m[1]!), found = video ?? attachment;
+      if (!found) return json(res, 404, { error: "no such attachment" });
+      const size = video ? video.bytes : attachment!.bytes.byteLength, { mime } = found;
       // Security: a stored name never changes bytes, so only the browser's private cache may keep a copy, and Vary keeps it
       // from answering for another session or identity; shared caches and CDNs never store one.
-      const headers = attachmentCacheHeaders(m[1]!, attachment.mime, size);
+      const headers = attachmentCacheHeaders(m[1]!, mime, size);
       if (etagMatches(req.headers["if-none-match"], headers.etag)) {
         res.writeHead(304, headers);
         return res.end();
       }
-      if (attachment.mime.startsWith("audio/")) {
-        const range = parseAudioRange(req.headers.range, size);
-        if (range.kind === "unsatisfiable") {
-          res.writeHead(416, { ...headers, "content-range": `bytes */${size}` });
-          return res.end();
-        }
-        if (range.kind === "range") {
-          res.writeHead(206, {
-            ...headers,
-            "content-length": String(range.end - range.start + 1),
-            "content-range": `bytes ${range.start}-${range.end}/${size}`,
-          });
-          return res.end(attachment.bytes.subarray(range.start, range.end + 1));
-        }
+      const range = mime.startsWith("image/") ? { kind: "none" as const } : parseByteRange(req.headers.range, size);
+      if (range.kind === "unsatisfiable") {
+        res.writeHead(416, { ...headers, "content-range": `bytes */${size}` });
+        return res.end();
       }
-      res.writeHead(200, { ...headers, "content-length": String(size) });
-      return res.end(attachment.bytes);
+      const { start, end } = range.kind === "range" ? range : { start: 0, end: size - 1 };
+      res.writeHead(range.kind === "range" ? 206 : 200, {
+        ...headers,
+        "content-length": String(end - start + 1),
+        ...(range.kind === "range" ? { "content-range": `bytes ${start}-${end}/${size}` } : {}),
+        ...(video ? { "accept-ranges": "bytes" } : {}),
+      });
+      if (attachment) return res.end(attachment.bytes.subarray(start, end + 1));
+      return void await pipeline(createReadStream(video!.path, { start, end }), res).catch(() => res.destroy());
     }
 
     if (method === "GET" && path === "/api/search") {

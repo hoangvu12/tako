@@ -1922,7 +1922,6 @@
   "routines.inline.open": "Apri routine",
   "routines.repeat.weekdays": "Giorni feriali",
   "routines.sidebar.label": "Barra laterale della pianificazione",
-  "computer.files.notSharedHint": "Chiedi al bot di condividere un link al file in questa chat per salvarne una copia.",
   "computer.screenOf": "Schermo di {name}",
   "computer.botUsing": "{name} sta usando {computer}",
   "computerCard.device": "Usa {computer}",

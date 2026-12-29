@@ -11,14 +11,14 @@ export interface ForwardRouteDeps {
   messageFileRootsForThread(senderId: string, threadId: string): string[];
 }
 
-const forwardBody = z.object({ part: z.union([z.object({ path: z.string() }), z.object({ offset: z.number().int().min(0) })]).optional() });
+const forwardBody = z.object({ part: z.union([z.object({ path: z.string() }), z.object({ offset: z.number().int().min(0) }), z.object({ url: z.string() })]).optional() });
 
 export function createForwardRoutes({ store, docs, document, messageFileRootsForThread }: ForwardRouteDeps): RouteHandler {
   return async ({ req, res, path, method, json, readBody }) => {
     const [, threadId, messageId] = /^\/api\/threads\/([\w-]+)\/messages\/([\w-]+)\/forward$/.exec(path) ?? [];
     if (!threadId || method !== "POST") return PASS;
     const body = forwardBody.safeParse(await readBody(req));
-    if (!body.success) return json(res, 400, { error: "part must name one file of the message" });
+    if (!body.success) return json(res, 400, { error: "part must name one file or link of the message" });
     const bot = store.botByThread(threadId);
     const messages = bot ? store.messagesFor(threadId) : [];
     const message = messages.find(({ id }) => id === messageId);

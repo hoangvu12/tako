@@ -6,7 +6,7 @@ export interface Forwarded {
   text?: string;
 }
 
-export type ForwardedPart = { path: string } | { offset: number };
+export type ForwardedPart = { path: string } | { offset: number } | { url: string };
 
 export interface ForwardReady {
   forwarded: Forwarded;

@@ -1976,7 +1976,6 @@
   "routines.inline.open": "Открыть рутину",
   "routines.repeat.weekdays": "По будням",
   "routines.sidebar.label": "Боковая панель расписания",
-  "computer.files.notSharedHint": "Попросите бота отправить ссылку на файл в этом чате, чтобы сохранить копию.",
   "computer.screenOf": "Экран {name}",
   "computer.botUsing": "{name} использует {computer}",
   "computerCard.device": "Использует {computer}",
