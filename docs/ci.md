@@ -57,12 +57,21 @@ counts one second, or the median e2e time if it is an e2e file. Every file
 still runs exactly once, and each shard job logs a `duration-sequencer:` line
 with its share.
 
-Refresh the times from a few recent release runs whose vitest shards all
-passed when shards drift apart:
+Refresh the times when the parts drift apart, from the three newest green runs of
+`main.yml` that also ran the browser suites:
 
 ```sh
+gh run list --workflow main.yml --status success --limit 10
 node scripts/testing/update-shard-weights.mjs --run <run id> --run <run id> --run <run id>
 ```
+
+It also writes `scripts/testing/browser-suite-weights.json`, the times of the browser groups below. The two stay
+apart, because a browser suite is skipped in the test parts and takes minutes in its group.
+
+New times in `vitest-shard-weights.json` also change what `ready.yml` tests: beside the changed tests it takes up to 800
+recorded seconds, so longer times mean fewer files on a branch. Settle that limit before committing them. On 29 December
+2026 only the browser groups were refreshed; parts 3 and 6 of main's eight then took about 2,450 seconds of file time
+against 1,800 recorded.
 
 To reproduce a failing Vitest job locally:
 
@@ -105,7 +114,8 @@ The suites that read `TAKO_UI_E2E`, such as `scripts/testing/right-side.e2e.test
 `main.yml` runs them after a push to `main` that changes the app, beside the other tests and also when one of those is red, one suite at a time on
 each machine.
 `scripts/testing/browser-suites.ts` finds them by following each test's imports to the file that reads the switch, and
-divides them over five machines by their time.
+divides them over five machines by their times in `scripts/testing/browser-suite-weights.json`; one that is not in it
+counts the median.
 `dead-clicks.e2e.test.ts`, which presses every button, has four more, one for the app and three for the chat cards, and
 `chat-gallery.e2e.test.ts`, which draws every chat card, has three: `TAKO_GALLERY_PART=2/3` takes every third chat to
 press or picture to draw, from the second on.
