@@ -13,8 +13,8 @@ const pageParcel = z.object({
   title: z.string().max(APP_LIMITS.title),
   html: z.string(),
   bytes: z.number(),
-  border: z.boolean(),
   height: z.number().optional(),
+  phoneHeight: z.number().optional(),
   format: z.literal("jsx").optional(),
   folder: z.string().optional(),
   files: z.record(z.string(), z.string()),
@@ -35,8 +35,9 @@ export function packedChatPage(docs: AppDocs, app: AppPayload): Promise<SavedFil
     return data ? [[path, data.toString("base64")]] : [];
   });
   return packPage({
-    title: app.title, html: stored.html, bytes: app.bytes, border: app.border, files: Object.fromEntries(files),
+    title: app.title, html: stored.html, bytes: app.bytes, files: Object.fromEntries(files),
     ...(app.height !== undefined ? { height: app.height } : {}),
+    ...(app.phoneHeight !== undefined ? { phoneHeight: app.phoneHeight } : {}),
     ...(app.format ? { format: app.format } : {}),
     ...(stored.data?.folder ? { folder: stored.data.folder } : {}),
   });
@@ -52,8 +53,9 @@ export async function unpackPage(docs: AppDocs, path: string): Promise<AppPayloa
   });
   if (!stored.ok) throw fail(413, "There is no room left to keep this page.");
   return {
-    v: 1, source: "html", title: page.title, doc: stored.doc, rev: 0, bytes: page.bytes, border: page.border,
+    v: 1, source: "html", title: page.title, doc: stored.doc, rev: 0, bytes: page.bytes,
     ...(page.height !== undefined ? { height: page.height } : {}),
+    ...(page.phoneHeight !== undefined ? { phoneHeight: page.phoneHeight } : {}),
     ...(page.format ? { format: page.format } : {}),
     network: { connect: [...BOT_HTML_NETWORK.connect], resources: [...BOT_HTML_NETWORK.resources] },
   };

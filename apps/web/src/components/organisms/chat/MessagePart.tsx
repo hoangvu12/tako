@@ -12,6 +12,7 @@ import type { Message } from "@/state/store";
 import { useChatRows } from "./chat-rows-context";
 import { CardToHold } from "./MessageActions";
 import { forwardItem, useForwarding } from "./message-menu";
+import { PageRow } from "./PageRow";
 import { RichMessageRow, richRowKind } from "./RichMessageRow";
 import { TextMessage } from "./TextMessage";
 import { ToolStep } from "./WorkSteps";
@@ -41,8 +42,7 @@ function MessageCard({ message }: { message: Message }) {
   const { botId, botName, botColor, threadId, bubbleStyle, openedAt } = useChatRows();
   const isArriving = message.at > openedAt;
   const forward = useForwarding(message);
-  const isHeld = Boolean(phoneBridge() && (message.document || message.app));
-  const onForward = isHeld ? undefined : forward;
+  const isHeld = Boolean(phoneBridge() && message.document);
   switch (message.kind) {
     case "secret":
       return <SecretRequestCard botId={botId} threadId={threadId} message={message} />;
@@ -57,9 +57,11 @@ function MessageCard({ message }: { message: Message }) {
     case "screen":
       return <ScreenFrame threadId={threadId} message={message} />;
     default: {
-      const card = message.document
-        ? <DocumentCard message={message} threadId={threadId} onForward={onForward} />
-        : <RichMessageRow botId={botId} botName={botName} threadId={threadId} message={message} isArriving={isArriving} onForward={onForward} />;
+      if (!message.document) {
+        const row = <RichMessageRow botId={botId} botName={botName} threadId={threadId} message={message} isArriving={isArriving} onForward={forward} />;
+        return message.app?.source === "html" ? <PageRow message={message} onForward={forward}>{row}</PageRow> : row;
+      }
+      const card = <DocumentCard message={message} threadId={threadId} onForward={isHeld ? undefined : forward} />;
       return isHeld ? <CardToHold menu={forwardItem(forward)}>{card}</CardToHold> : card;
     }
   }

@@ -82,10 +82,12 @@ export interface AppPayload {
   /** UTF-8 bytes of the HTML, for the info popover. */
   bytes: number;
   /** Initial height in px before the frame reports its own (show_html
-   * `height`, clamped 80..720). */
+   * `height`, clamped 80..720), or the page's whole height when a check measured it. */
   height?: number;
-  /** Draw the host's border and background (MCP prefersBorder; bot HTML: true). */
-  border: boolean;
+  /** The same on a phone's width, when a check measured it. */
+  phoneHeight?: number;
+  /** MCP only: draw the host's border and background (prefersBorder). */
+  border?: boolean;
   /** Origins the frame may reach, after the host's filter, for the info popover. */
   network: AppNetwork;
   mcp?: AppMcpRef;
@@ -178,8 +180,6 @@ interface PageInput {
   pageId?: string;
   edits?: PageEdit[];
   fallbackText?: string;
-  /** The page without the card frame, still in its sandboxed frame. An update keeps the page's when omitted. */
-  frameless?: boolean;
 }
 
 export interface ShowHtmlInput extends PageInput {
@@ -298,12 +298,6 @@ function checkTitle(value: unknown): AppInputResult<string> {
   return { ok: true, value: title };
 }
 
-function checkFrameless(value: unknown): AppInputResult<boolean | undefined> {
-  if (value === undefined || value === null) return { ok: true, value: undefined };
-  if (typeof value !== "boolean") return { ok: false, error: "frameless: must be true or false." };
-  return { ok: true, value };
-}
-
 function checkFallback(value: unknown): AppInputResult<string | undefined> {
   if (value === undefined || value === null) return { ok: true, value: undefined };
   if (typeof value !== "string") return { ok: false, error: "fallback_text: must be a string." };
@@ -324,9 +318,6 @@ export function parseShowHtmlInput(input: unknown): AppInputResult<ShowHtmlInput
     if (!title.ok) return title;
     out.title = title.value;
   }
-  const frameless = checkFrameless(input.frameless);
-  if (!frameless.ok) return frameless;
-  if (frameless.value !== undefined) out.frameless = frameless.value;
   if (input.height !== undefined && input.height !== null) {
     if (typeof input.height !== "number" || !Number.isFinite(input.height)) return { ok: false, error: "height: must be a number of pixels, 80 to 720." };
     out.height = Math.round(Math.min(APP_LIMITS.heightMax, Math.max(APP_LIMITS.heightMin, input.height)));
@@ -345,9 +336,6 @@ export function parseUpdateHtmlInput(input: unknown): AppInputResult<UpdateHtmlI
   const page = checkPage(input, true);
   if (!page.ok) return page;
   const out: UpdateHtmlInput = { appId: input.app_id.trim(), ...page.value };
-  const frameless = checkFrameless(input.frameless);
-  if (!frameless.ok) return frameless;
-  if (frameless.value !== undefined) out.frameless = frameless.value;
   const fallback = checkFallback(input.fallback_text);
   if (!fallback.ok) return fallback;
   if (fallback.value) out.fallbackText = fallback.value;

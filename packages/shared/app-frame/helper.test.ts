@@ -55,8 +55,8 @@ function boot(engaged = true) {
     },
   });
   // The helper's free names, bound to this fake frame: it runs exactly as written.
-  const run = new Function("window", "document", "ResizeObserver", "requestAnimationFrame", APP_HELPER_SOURCE);
-  run(frame, page.document, undefined, (callback: () => void) => setTimeout(callback, 0));
+  const run = new Function("window", "document", "ResizeObserver", "requestAnimationFrame", "getComputedStyle", APP_HELPER_SOURCE);
+  run(frame, page.document, undefined, (callback: () => void) => setTimeout(callback, 0), page.getComputedStyle.bind(page));
   return { bridge, seen, frame, root: page.document.documentElement, tako: () => frame.tako as {
     send(text: string): Promise<void>; open(url: string): Promise<void>; setContext(text: string): Promise<void>; theme: string;
   } };

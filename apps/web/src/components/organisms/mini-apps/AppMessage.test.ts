@@ -10,7 +10,9 @@ import type { AppDocument, AppPayload } from "../../../../../../packages/shared/
 import { APP_SAMPLES, MCP_APP_SAMPLES } from "../../../../../../packages/shared/app-samples";
 import { botHtmlDocument, mcpAppDocument } from "../../../../../../packages/shared/app-frame/document";
 import { createAppPool, type AppPool } from "./app-pool";
-import { AppMessage, forgetAppRows } from "./AppMessage";
+import { __resetImageCacheForTests } from "@/lib/image-cache";
+import { reloadPage } from "./page-reloads";
+import { AppMessage } from "./AppMessage";
 import { forgetAnswers } from "@/state/server-data/kept-answers";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -19,7 +21,7 @@ const counter = APP_SAMPLES.counter!;
 const excalidraw = MCP_APP_SAMPLES.excalidraw!;
 
 const htmlPayload = (more: Partial<AppPayload> = {}): AppPayload => ({
-  v: 1, source: "html", title: counter.title, doc: "d0", rev: 0, bytes: 1234, height: 200, border: true,
+  v: 1, source: "html", title: counter.title, doc: "d0", rev: 0, bytes: 1234, height: 200,
   network: { connect: ["https://cdnjs.cloudflare.com"], resources: ["https://cdnjs.cloudflare.com", "https://fonts.googleapis.com"] },
   ...more,
 });
@@ -50,7 +52,7 @@ let pool: AppPool;
 
 const view = (message: Message) => createElement(BotEditorStore, {
   value: store,
-  children: createElement(AppMessage, { botId: "pepper", botName: "Pepper", threadId: "t1", message, pool }),
+  children: createElement(AppMessage, { botId: "pepper", maker: { botId: "pepper", name: "Pepper" }, threadId: "t1", message, pool }),
 });
 const mount = async (message: Message) => {
   await act(async () => { root.render(view(message)); });
@@ -90,10 +92,14 @@ beforeEach(() => {
   flushBotPatches.mockClear();
   vi.stubGlobal("fetch", fetchMock);
   vi.stubGlobal("takoDesktop", { openExternal: vi.fn(async () => true) });
-  // happy-dom's observer never reports: without one, a row counts as in view
-  vi.stubGlobal("IntersectionObserver", undefined);
+  vi.stubGlobal("IntersectionObserver", class {
+    constructor(private readonly report: (entries: Array<{ isIntersecting: boolean }>) => void) {}
+    observe() { this.report([{ isIntersecting: true }]); }
+    disconnect() {}
+  });
   pool = createAppPool({ limit: 3 });
-  forgetAppRows();
+  localStorage.clear();
+  __resetImageCacheForTests();
   forgetAnswers();
   host = document.createElement("div");
   document.body.appendChild(host);
@@ -109,19 +115,17 @@ afterEach(() => {
 });
 
 describe("the row before its frame runs", () => {
-  it("draws its chrome to markup: title, who made it, info and Reload, and a box at its height", () => {
+  it("holds a page's place at its height, with its name and a button to open it", () => {
     const markup = renderToStaticMarkup(view(row(htmlPayload())));
     expect(markup).toContain('data-app="a1"');
     expect(markup).toContain("Coffee counter");
-    expect(markup).toContain("Page made by Pepper");
-    expect(markup).toContain('aria-label="About this app"');
-    expect(markup).toContain('aria-label="Reload app"');
     expect(markup).toContain("height:200px");
     expect(markup).not.toContain("<iframe");
   });
 
-  it("names the server an MCP app came from", () => {
-    expect(renderToStaticMarkup(view(row(mcpPayload())))).toContain("App from Excalidraw");
+  it("names an MCP app and its server above it, with info and Reload", () => {
+    const markup = renderToStaticMarkup(view(row(mcpPayload())));
+    for (const words of ["Create view", "App from Excalidraw", 'aria-label="About this app"', 'aria-label="Reload app"']) expect(markup).toContain(words);
   });
 
   it("reads as its text when there is no payload", () => {
@@ -133,11 +137,13 @@ describe("the row before its frame runs", () => {
   it("shows its text and why when nothing could be stored", () => {
     const markup = renderToStaticMarkup(view(row(htmlPayload({ doc: "", blocked: "too-large" }))));
     expect(markup).toContain('data-app-state="unavailable"');
-    expect(markup).toContain("This app is too large to store");
+    expect(markup).toContain("Coffee counter can&#x27;t be shown");
     expect(markup).toContain("Cups of coffee today");
     expect(markup).not.toContain('aria-label="Reload app"');
   });
 });
+
+const draw = (height = 200) => fromView({ jsonrpc: "2.0", method: "ui/notifications/size-changed", params: { height } });
 
 describe("a bot's page", () => {
   beforeEach(() => {
@@ -152,25 +158,6 @@ describe("a bot's page", () => {
     expect(frame().hasAttribute("allow")).toBe(false);
     expect(frame().getAttribute("srcdoc")).toBe(htmlDoc().srcdoc);
     expect(pool.live()).toEqual(["t1:a1"]);
-  });
-
-  it("shows a frameless page as part of the chat: no card around it, still in the sandboxed frame, with its title and tools", async () => {
-    await mount(row(htmlPayload({ border: false })));
-    expect(find("[data-app] > div")!.className).not.toContain("rounded-3xl");
-    expect(find("[data-app-box]")!.className).not.toContain("border-t");
-    expect(frame().getAttribute("sandbox")).toBe("allow-scripts allow-forms");
-    expect(find("[data-app]")!.textContent).toContain("Coffee counter");
-    expect(button("Reload app")).toBeTruthy();
-  });
-
-  it("lists what the frame may reach, its size, and what is always off", async () => {
-    await mount(row(htmlPayload()));
-    await act(async () => button("About this app")!.click());
-    const info = find("[data-app-info]")!;
-    expect(info.textContent).toContain("https://cdnjs.cloudflare.com, https://fonts.googleapis.com");
-    expect(info.textContent).toContain("1.2 KB");
-    expect(info.textContent).toContain("Camera, microphone, location, clipboard, pop-ups and downloads");
-    expect(button("About this app")!.getAttribute("aria-expanded")).toBe("true");
   });
 
   it("sends tako.send as the person's message from this app, only while they use it", async () => {
@@ -199,6 +186,29 @@ describe("a bot's page", () => {
     expect(frame().style.height).toBe("333px");
   });
 
+  it("starts at the height a check measured for this width", async () => {
+    const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(530);
+    await mount(row(htmlPayload({ height: 700, phoneHeight: 980 })));
+    expect(find<HTMLElement>("[data-app-box]")!.style.height).toBe("700px");
+    act(() => root.unmount());
+    root = createRoot(host);
+    width.mockReturnValue(340);
+    await mount(row(htmlPayload({ height: 700, phoneHeight: 980 })));
+    expect(find<HTMLElement>("[data-app-box]")!.style.height).toBe("980px");
+  });
+
+  it("opens at the height it had the last time at this width, also when it is as tall as many screens", async () => {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(560);
+    await mount(row(htmlPayload()));
+    await handshake();
+    await fromView({ jsonrpc: "2.0", method: "ui/notifications/size-changed", params: { height: 9_000 } });
+    expect(frame().style.height).toBe("9000px");
+    act(() => root.unmount());
+    root = createRoot(host);
+    act(() => { root.render(view(row(htmlPayload()))); });
+    expect(find<HTMLElement>("[data-app-box]")!.style.height).toBe("9000px");
+  });
+
   it("opens a link the person clicked through the desktop's browser", async () => {
     await mount(row(htmlPayload()));
     await handshake();
@@ -207,24 +217,28 @@ describe("a bot's page", () => {
     expect((window as unknown as { takoDesktop: { openExternal: ReturnType<typeof vi.fn> } }).takoDesktop.openExternal).toHaveBeenCalledWith("https://example.com/a");
   });
 
-  it("update_html mounts the new page at the same height, after the old one is asked to go", async () => {
+  it("keeps the page on the screen until the changed one has drawn itself, at the same height", async () => {
     await mount(row(htmlPayload()));
     await handshake();
-    await fromView({ jsonrpc: "2.0", method: "ui/notifications/size-changed", params: { height: 260 } });
+    await draw(260);
     const old = frame();
-    const oldView = toView;
     fetchMock.mockImplementation(async (path) => /\/app(\?|$)/.test(path) ? json(200, htmlDoc(1, counter.html.replace("Cups of coffee today", "Cups today"))) : json(202, {}));
     await act(async () => { root.render(view(row(htmlPayload({ doc: "d1", rev: 1 })))); });
     await settle();
-    const teardown = oldView.find((message) => message.method === "ui/resource-teardown");
-    expect(teardown).toBeTruthy();
-    await act(async () => {
-      window.dispatchEvent(new MessageEvent("message", { data: { jsonrpc: "2.0", id: teardown.id, result: {} }, source: old.contentWindow as unknown as MessageEventSource }));
-    });
-    await settle();
-    expect(frame()).not.toBe(old);
-    expect(frame().getAttribute("srcdoc")).toContain("Cups today");
+    const [kept, coming] = Array.from(host.querySelectorAll("iframe"));
+    expect(kept).toBe(old);
+    expect(coming!.srcdoc).toContain("Cups today");
     expect(find<HTMLElement>("[data-app-box]")!.style.height).toBe("260px");
+    const say = (data: unknown) => act(async () => {
+      window.dispatchEvent(new MessageEvent("message", { data, source: coming!.contentWindow as unknown as MessageEventSource }));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    await say({ jsonrpc: "2.0", id: "init", method: "ui/initialize", params: {} });
+    await say({ jsonrpc: "2.0", method: "ui/notifications/initialized", params: {} });
+    await say({ jsonrpc: "2.0", method: "ui/notifications/size-changed", params: { height: 300 } });
+    await settle();
+    expect(Array.from(host.querySelectorAll("iframe"))).toEqual([coming]);
+    expect(find<HTMLElement>("[data-app-box]")!.style.height).toBe("300px");
   });
 
   it("shows its page at once when the chat is opened again minutes later, and asks nothing", async () => {
@@ -242,15 +256,18 @@ describe("a bot's page", () => {
 
   it("starts its page over once on Reload, and keeps it when the server does not answer", async () => {
     await mount(row(htmlPayload()));
+    await handshake();
+    await draw();
     const before = frame();
     fetchMock.mockImplementation(async () => { throw new TypeError("Failed to fetch"); });
-    await act(async () => button("Reload app")!.click());
-    await vi.waitFor(async () => { await settle(); expect(frame()).not.toBe(before); });
-    expect(frame().getAttribute("srcdoc")).toContain("Cups of coffee today");
-    expect(find("[data-app-strip]")!.textContent).toContain("Reconnect to use this app");
+    await act(async () => reloadPage("a1"));
+    const newest = () => Array.from(host.querySelectorAll("iframe")).at(-1)!;
+    await vi.waitFor(async () => { await settle(); expect(newest()).not.toBe(before); });
+    expect(newest().srcdoc).toContain("Cups of coffee today");
+    expect(find("[data-app]")!.textContent).not.toContain("didn't load");
   });
 
-  it("folds to its header when the View asks to be closed, and opens again", async () => {
+  it("folds when the View asks to be closed, and opens again", async () => {
     await mount(row(htmlPayload()));
     await handshake();
     await fromView({ jsonrpc: "2.0", method: "ui/notifications/request-teardown", params: {} });
@@ -260,7 +277,7 @@ describe("a bot's page", () => {
     expect(find("[data-app]")!.getAttribute("data-app-state")).toBe("collapsed");
     expect(find("iframe")).toBeNull();
     expect(pool.live()).toEqual([]);
-    await act(async () => button("Open again")!.click());
+    await act(async () => button("Open")!.click());
     await settle();
     expect(find("[data-app]")!.getAttribute("data-app-state")).toBe("live");
   });
@@ -269,22 +286,36 @@ describe("a bot's page", () => {
     fetchMock.mockImplementation(async () => json(404, { error: "this app's page is not stored on this computer." }));
     await mount(row(htmlPayload()));
     expect(find("[data-app]")!.getAttribute("data-app-state")).toBe("unavailable");
-    expect(find("[data-app-strip]")!.textContent).toContain("this app's page is not stored on this computer.");
+    expect(find("[role=alert]")!.textContent).toBe("Coffee counter can't be shown");
+    expect(find("[data-app]")!.textContent).toContain("Cups of coffee today");
+    expect(find("[data-app]")!.textContent).not.toContain("[App]");
   });
 
-  it("offers to reconnect when the server did not answer", async () => {
+  it("offers to try again when the server did not answer", async () => {
     fetchMock.mockImplementation(async () => { throw new TypeError("Failed to fetch"); });
     await mount(row(htmlPayload()));
-    expect(find("[data-app-strip]")!.textContent).toContain("Reconnect to use this app");
+    expect(find("[role=status]")!.textContent).toContain("Coffee counter didn't load");
     fetchMock.mockImplementation(async (path) => /\/app(\?|$)/.test(path) ? json(200, htmlDoc()) : json(202, {}));
     await act(async () => button("Try again")!.click());
     await settle();
+    await handshake();
+    await draw();
     expect(find("[data-app]")!.getAttribute("data-app-state")).toBe("live");
-    expect(find("[data-app-strip]")).toBeNull();
+    expect(find("[data-app]")!.textContent).not.toContain("didn't load");
   });
 });
 
 describe("an MCP app", () => {
+  it("lists what the frame may reach, its size, and what is always off", async () => {
+    fetchMock.mockImplementation(async () => json(200, mcpDoc()));
+    await mount(row(mcpPayload()));
+    await act(async () => button("About this app")!.click());
+    const info = find("[data-app-info]")!;
+    expect(info.textContent).toContain("https://esm.sh");
+    expect(info.textContent).toContain("Camera, microphone, location, clipboard, pop-ups and downloads");
+    expect(button("About this app")!.getAttribute("aria-expanded")).toBe("true");
+  });
+
   it("hands a write the bot's level declines straight back to the View, with no card of its own", async () => {
     fetchMock.mockImplementation(async (path) => /\/app(\?|$)/.test(path) ? json(200, mcpDoc())
       : json(403, { error: { code: -32000, message: "this bot asks before it changes anything, so its apps can only look." } }));

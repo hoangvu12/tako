@@ -256,7 +256,6 @@
   "apps/web/src/components/organisms/computers/WorkspacesGroup.dom.test.ts": {"fake": 3},
   "apps/web/src/components/organisms/connect-apps/XCard.test.ts": {"fake": 3},
   "apps/web/src/components/organisms/mini-apps/AppMessage.test.ts": {"markup": 4, "spy": 1},
-  "apps/web/src/components/organisms/mini-apps/PageTools.test.ts": {"spy": 2},
   "apps/web/src/components/organisms/mini-apps/app-frame-host.test.ts": {"spy": 3},
   "apps/web/src/components/organisms/sidebar/bot-archive.test.ts": {"fake": 1},
   "apps/web/src/components/organisms/message-cards/bot-buttons.test.ts": {"markup": 1, "fake": 2},

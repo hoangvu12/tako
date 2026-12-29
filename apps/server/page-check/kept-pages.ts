@@ -11,7 +11,7 @@ export interface KeptPage {
   format?: "jsx";
   text: string;
   height?: number;
-  frameless?: boolean;
+  phoneHeight?: number;
   fallbackText?: string;
 }
 

@@ -14,7 +14,7 @@ import { appDocRefs } from "./message-db.ts";
 import { clip } from "./host/text-clip.ts";
 import { KeptPages, type KeptPage } from "./page-check/kept-pages.ts";
 import type { PageLooker } from "./page-check/look.ts";
-import { SHOWN_HEIGHT, type Look } from "./page-check/seen.ts";
+import type { Look } from "./page-check/seen.ts";
 import { createPageFiles } from "./page-files.ts";
 import { PageBundleError, readBotPageBundle, type BotFolders, type PageBundle, type PageFile } from "./pages/bundle.ts";
 import { redactSecretsInText } from "./redact.ts";
@@ -120,7 +120,7 @@ function editedPage(docs: AppDocs, doc: string, edits: NonNullable<ShowHtmlInput
 function pageOfCall(args: PageCall, value: ShowHtmlInput | UpdateHtmlInput, row?: PageRow): { ok: true; page: StoredPage } | Refused | Promise<{ ok: true; page: StoredPage } | Refused> {
   const { docs, folders } = args;
   const kept = value.pageId === undefined ? undefined : args.kept?.read(args.threadId, value.pageId);
-  const store = (made: MadePage) => ({ ok: true as const, page: { ...storePage(docs, made), ...(kept?.frameless !== undefined ? { frameless: kept.frameless } : {}), ...(kept?.fallbackText ? { fallbackText: kept.fallbackText } : {}) } });
+  const store = (made: MadePage) => ({ ok: true as const, page: { ...storePage(docs, made), ...(kept?.fallbackText ? { fallbackText: kept.fallbackText } : {}) } });
   if (value.pageId !== undefined && !kept) return { ok: false, status: 404, error: NOT_KEPT };
   const title = value.title ?? kept?.title ?? row?.app.title ?? "Page";
   if (kept && !value.edits) return { ok: true, page: value.title === undefined ? kept : renamed(docs, kept, value.title) };
@@ -158,15 +158,15 @@ export function createAppCard(args: PageCall & {
 
 function placePage(
   args: { store: AgentCardStore; threadId: string; authored?(messageId: string): void },
-  value: { height?: number; fallbackText?: string; frameless?: boolean },
+  value: { height?: number; fallbackText?: string },
   page: StoredPage,
   existing?: PageRow,
 ): AgentCardResult {
   const { store, threadId } = args;
-  const frameless = value.frameless ?? page.frameless, fallbackText = value.fallbackText ?? page.fallbackText;
+  const fallbackText = value.fallbackText ?? page.fallbackText;
   const masked = page.masked ? { masked: true as const } : {};
   if (existing) {
-    const patched = replacePage(store, threadId, existing, page, { ...(frameless !== undefined ? { frameless } : {}), ...(fallbackText ? { fallbackText } : {}) });
+    const patched = replacePage(store, threadId, existing, page, fallbackText);
     if (!patched) return { ok: false, status: 404, error: NO_SUCH_PAGE };
     args.authored?.(patched.id);
     return { ok: true, messageId: patched.id, ...masked };
@@ -177,7 +177,7 @@ function placePage(
     doc: page.doc, rev: 0, bytes: page.bytes,
     ...(page.format ? { format: page.format } : {}),
     ...(height !== undefined ? { height } : {}),
-    border: frameless !== true,
+    ...(page.phoneHeight !== undefined ? { phoneHeight: page.phoneHeight } : {}),
     network: { connect: [...BOT_HTML_NETWORK.connect], resources: [...BOT_HTML_NETWORK.resources] },
     ...(page.doc ? {} : { blocked: "too-large" as const }),
   };
@@ -190,12 +190,9 @@ const fallbackOf = (page: StoredPage, given?: string) => redactSecretsInText(giv
 
 function replacePage(
   store: Pick<AgentCardStore, "patchMessage">, threadId: string, existing: PageRow, page: StoredPage,
-  { frameless, fallbackText }: { frameless?: boolean; fallbackText?: string },
+  fallbackText?: string,
 ): Message | null {
-  const border = frameless === undefined ? existing.app.border : !frameless;
-  if (page.doc && page.doc === existing.app.doc && page.title === existing.app.title) {
-    return border === existing.app.border ? existing : store.patchMessage(threadId, existing.id, { app: { ...existing.app, border } });
-  }
+  if (page.doc && page.doc === existing.app.doc && page.title === existing.app.title) return existing;
   const { context: _context, blocked: _blocked, format: _format, history: earlier, ...kept } = existing.app;
   const history = [...(earlier ?? []), ...(existing.app.doc ? [existing.app.doc] : [])].slice(-(APP_PAGE_VERSIONS - 1));
   const payload: AppPayload = {
@@ -204,7 +201,8 @@ function replacePage(
     doc: page.doc,
     rev: existing.app.rev + 1,
     bytes: page.bytes,
-    border,
+    ...(page.height !== undefined ? { height: page.height } : {}),
+    ...(page.phoneHeight !== undefined ? { phoneHeight: page.phoneHeight } : {}),
     ...(history.length ? { history } : {}),
     ...(page.format ? { format: page.format } : {}),
     ...(page.doc ? {} : { blocked: "too-large" as const }),
@@ -240,10 +238,9 @@ async function checkAppPage(args: PageCall & { kept: KeptPages; look: PageLooker
   if (!document) return { ok: false, status: 400, error: appBlockedText("too-large") };
   const html = docs.read(page.doc)!.html;
   const look = await args.look({ document, linesBefore: page.format === "jsx" ? Infinity : lines(document.srcdoc) - lines(html), ...(args.skin ? { skin: args.skin } : {}) });
-  const { frameless = page.frameless, fallbackText = page.fallbackText } = parsed.value;
-  const measured = look.ok ? Math.min(SHOWN_HEIGHT, look.seen[0]!.height) : 0;
-  const height = measured ? Math.max(APP_LIMITS.heightMin, measured) : "height" in parsed.value ? parsed.value.height : undefined;
-  const pageId = kept.keep({ ...page, threadId, height, frameless, fallbackText });
+  const { fallbackText = page.fallbackText } = parsed.value;
+  const [height = "height" in parsed.value ? parsed.value.height : undefined, phoneHeight] = look.ok ? look.seen.map((seen) => seen.height || undefined) : [];
+  const pageId = kept.keep({ ...page, threadId, height, phoneHeight, fallbackText });
   return { ok: true, pageId, look, ...(page.masked ? { masked: true as const } : {}) };
 }
 

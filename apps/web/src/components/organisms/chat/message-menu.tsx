@@ -1,4 +1,4 @@
-import { BellOff, Copy, Forward, Pencil, Pin, PinOff, RefreshCw, Square, Trash2, Volume2 } from "@/icons";
+import { BellOff, Copy, Forward, Pencil, Pin, PinOff, RefreshCw, RotateCw, Square, Trash2, Volume2 } from "@/icons";
 import { t } from "@/lib/i18n";
 import { copyMessage } from "@/lib/message-copy";
 import type { ConfigStatus, Message } from "@/state/store";
@@ -7,6 +7,7 @@ import { useChatRows } from "./chat-rows-context";
 import { ACTION_ICON, type MessageMenuItem } from "./MessageActions";
 import { useSpeakAction } from "./SpeakButton";
 import { forwarding } from "@/components/organisms/forward/forward-message";
+import { reloadPage } from "@/components/organisms/mini-apps/page-reloads";
 import { useAskOnBotDevice } from "@/components/organisms/app-frame/AskConfirm";
 
 export type PinAction = { pinned: boolean; onToggle: () => void };
@@ -29,6 +30,10 @@ export function useForwarding(message: Message): (() => void) | undefined {
 
 export function forwardItem(onForward: (() => void) | undefined): MessageMenuItem[] {
   return onForward ? [{ key: "forward", icon: <Forward {...ACTION_ICON} className="rtl:-scale-x-100" />, label: t("chat.forward"), onSelect: onForward }] : [];
+}
+
+export function reloadPageItem({ id, app }: Message): MessageMenuItem[] {
+  return app?.source === "html" && app.doc ? [{ key: "reload-page", icon: <RotateCw {...ACTION_ICON} />, label: t("html.reload"), onSelect: () => reloadPage(id) }] : [];
 }
 
 function pinItem(pin: PinAction | undefined): MessageMenuItem[] {

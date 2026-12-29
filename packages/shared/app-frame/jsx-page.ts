@@ -228,7 +228,7 @@ export const JSX_RUNTIME_SOURCE = `(function (env) {
 const BASE_STYLE = [
   "html,body{margin:0}",
   "body{font-family:var(--font-sans,system-ui,sans-serif);color:var(--color-text-primary,#1d1d1f);",
-  "background:var(--color-background-primary,#fff);-webkit-font-smoothing:antialiased}",
+  "-webkit-font-smoothing:antialiased}",
   "#tako-root:empty::before{content:\"Loading\\2026\";display:block;padding:24px;font:14px/20px system-ui,sans-serif;opacity:.6}",
   ".tako-problem{margin:12px;border-radius:12px;padding:16px 18px;",
   "font:14px/1.5 system-ui,sans-serif;background:#fff6f5;color:#5c1712;border:1px solid #f3c2bd;box-shadow:0 8px 24px rgba(0,0,0,.12)}",

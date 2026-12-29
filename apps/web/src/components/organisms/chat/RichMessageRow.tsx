@@ -33,7 +33,7 @@ export function RichMessageRow({ botId, botName, threadId, message, isArriving =
         : message.kind === "goal.run"
           ? <GoalRunRow botId={botId} threadId={threadId} message={message} />
           : message.kind === "app"
-            ? <AppMessage botId={botId} botName={botName} threadId={threadId} message={message} onForward={onForward} />
+            ? <AppMessage botId={botId} maker={{ botId, name: botName }} threadId={threadId} message={message} onForward={onForward} />
             : <UiCardMessage botId={botId} threadId={threadId} message={message} />}
     </MessageBoundary>
   );

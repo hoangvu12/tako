@@ -21,7 +21,7 @@ import { useChatRows } from "./chat-rows-context";
 import { ChatMarkdown } from "./ChatMarkdown";
 import { ForwardedFrom } from "./ForwardedFrom";
 import { QuickModelNote } from "./ConversationalReply";
-import { copyItem, forwardItem, useAskedTruncate, useForwarding, usePin, userMessageMenu } from "./message-menu";
+import { copyItem, forwardItem, reloadPageItem, useAskedTruncate, useForwarding, usePin, userMessageMenu } from "./message-menu";
 import { MessageActions, ReplyAction } from "./MessageActions";
 import { landedSince, MessageFrame } from "./MessageFrame";
 import { AnsweredMessage, useAnsweredMessage } from "./AnsweredMessage";
@@ -109,6 +109,7 @@ const PersonActions = memo(function PersonActions({ message, words, pinned, canE
       menu={[
         ...copyItem(forwardedAndNote({ ...message, text: words })),
         ...(messengerSpeaker(message) ? [] : forwardItem(onForward)),
+        ...reloadPageItem(message),
         ...userMessageMenu({ onEdit: canEdit && !offline ? () => onStartEdit(message.id) : undefined, onTruncate: truncate, pin }),
       ]}
     >
@@ -120,6 +121,7 @@ const PersonActions = memo(function PersonActions({ message, words, pinned, canE
 export function PersonMessage({ message, joinAbove = false, pinned, loadsPicturesAtOnce = false, replyTarget, editing = false }: MessagePartProps & { editing?: boolean }) {
   const { botId, threadId, botName, bots, mentionPeers, mentionPerson, bubbleStyle, canReact, openedAt, onCancelEdit, onSubmitEdit } = useChatRows();
   const answered = useAnsweredMessage(threadId, message, replyTarget);
+  const onForward = useForwarding(message);
   const text = message.text ?? "";
   const speaker = messengerSpeaker(message);
   const webhook = webhookMessageView(text);
@@ -158,7 +160,7 @@ export function PersonMessage({ message, joinAbove = false, pinned, loadsPicture
 
   const files = (className?: string) => (
     <>
-      {page && <div className={cn("w-[560px] max-w-full", className)}><AppMessage botId={botId} botName={forwarded.from.name} threadId={threadId} message={message} /></div>}
+      {page && <div className={cn("w-[560px] max-w-full", className)}><AppMessage botId={botId} maker={forwarded.from} threadId={threadId} message={message} onForward={onForward} /></div>}
       {passedCard && <div className={cn(OWN_CARD, filesStandAbove && SIMPLE_BUBBLE_MAX, className)}><OwnLinkCard url={passedCard} /></div>}
       <AttachmentGallery media={message.media} images={attached.images} files={attached.files} message={source} eager={loadsPicturesAtOnce} align="end" className={className} />
     </>

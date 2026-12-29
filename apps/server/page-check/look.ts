@@ -6,6 +6,8 @@ import { pathToFileURL } from "node:url";
 import { APP_PROTOCOL_VERSION, type AppDocument } from "../../../packages/shared/app.ts";
 import { withFirstScript } from "../../../packages/shared/app-frame/document.ts";
 import { APP_FRAME_LIMITS } from "../../../packages/shared/app-frame/bridge.ts";
+import { LOOK_METHOD } from "../../../packages/shared/app-frame/page-signals.ts";
+import { PAGE_HEIGHT } from "../../../packages/shared/app-frame/page-height.ts";
 import { pageVariables, phoneSkin, skinScheme, skinTokens } from "../../../packages/shared/app-frame/theme.ts";
 import { sandboxDisabled } from "../browser/chrome/host-setup.ts";
 import { needsNoSandbox } from "../browser/chrome/identity.ts";
@@ -13,16 +15,16 @@ import { launchChrome } from "../browser/chrome/launch.ts";
 import { openPage } from "../browser/chrome/print.ts";
 import { CdpConnection } from "../browser/cdp/connection.ts";
 import { openGate } from "../browser/egress/gate.ts";
-import { SHOWN_HEIGHT, type Look, type PageProblem, type SeenAt } from "./seen.ts";
+import { PICTURE_HEIGHT, type Look, type PageProblem, type SeenAt } from "./seen.ts";
 import { WATCHER_SOURCE } from "./watcher.ts";
 
 const WIDTHS = [560, 328] as const;
-const PICTURE_HEIGHT = 1_400, GAP = 16;
+const GAP = 16;
 const LOADING_MS = 8_000, ANSWER_MS = 4_000, WHOLE_CHECK_MS = 20_000;
 const REFUSED = "The page may not load from there.";
 
 interface RawFact { kind: string; text?: string; line?: number; file?: string; url?: string; rule?: string }
-interface RawSeen { height: number; facts: RawFact[]; state: { done: boolean; problem: string; tooWide: SeenAt["tooWide"] } | null; followsWindow: boolean }
+interface RawSeen { height: number; facts: RawFact[]; state: { done: boolean; problem: string; tooWide: SeenAt["tooWide"]; underFullScreen: string } | null; followsWindow: boolean }
 
 const HOLDER_SOURCE = `(function (spec) {
   "use strict";
@@ -31,7 +33,11 @@ const HOLDER_SOURCE = `(function (spec) {
     var frame = document.createElement("iframe");
     frame.setAttribute("sandbox", "allow-scripts allow-forms");
     frame.setAttribute("referrerpolicy", "no-referrer");
-    frame.style.cssText = "display:block;border:0;border-radius:16px;width:" + given.width + "px;height:" + spec.shown + "px;color-scheme:" + given.scheme + ";background:" + given.background;
+    frame.style.cssText = "display:block;border:0;width:" + given.width + "px;height:" + spec.start + "px;color-scheme:" + given.scheme;
+    var chat = document.createElement("div");
+    chat.style.cssText = "background:" + given.background;
+    chat.appendChild(frame);
+    document.body.appendChild(chat);
     return { given: given, frame: frame, height: 0, movedAt: Date.now(), facts: [], state: null };
   });
   var isFrozen = false;
@@ -41,32 +47,34 @@ const HOLDER_SOURCE = `(function (spec) {
     if (data.takoCheck) {
       if (data.takoCheck.kind === "state") view.state = data.takoCheck;
       else if (view.facts.length < 30) view.facts.push(data.takoCheck);
-    } else if (data.method === "ui/initialize") {
+    } else if (data.method === spec.lookMethod) view.frame.style.borderRadius = data.params.hasOwnBackground ? "18px" : "0";
+    else if (data.method === "ui/initialize") {
       event.source.postMessage({ jsonrpc: "2.0", id: data.id, result: { protocolVersion: spec.protocol, hostInfo: { name: "tako", version: "check" }, hostCapabilities: {}, hostContext: view.given.context } }, "*");
     } else if (data.method === "ui/notifications/size-changed" && typeof data.params.height === "number") {
       view.height = Math.round(data.params.height);
+      view.followsWindow = data.params.followsWindow === true;
       view.movedAt = Date.now();
-      if (!isFrozen) view.frame.style.height = Math.max(spec.least, Math.min(spec.shown, view.height)) + "px";
+      if (!isFrozen) view.frame.style.height = Math.max(spec.least, Math.min(spec.most, view.height)) + "px";
     } else if (data.method && data.id !== undefined) event.source.postMessage({ jsonrpc: "2.0", id: data.id, result: {} }, "*");
   });
   var ask = function () { views.forEach(function (view) { view.frame.contentWindow.postMessage({ takoAsk: true }, "*"); }); };
   window.look = async function () {
-    views.forEach(function (view) { view.frame.srcdoc = view.given.srcdoc; document.body.appendChild(view.frame); });
+    views.forEach(function (view) { view.frame.srcdoc = view.given.srcdoc; });
     var end = Date.now() + spec.loadingMs, doneAt = 0;
     while (Date.now() < end) {
       ask();
       await wait(100);
       var done = views.every(function (view) { return view.state && view.state.done && view.height; });
       doneAt = done ? doneAt || Date.now() : 0;
-      if (done && Date.now() - doneAt > spec.settleMs && views.every(function (view) { return Date.now() - view.movedAt > 300; })) break;
+      if (done && Date.now() - doneAt > spec.settleMs && views.every(function (view) { return Date.now() - view.movedAt > 400; })) break;
     }
     var seen = views.map(function (view) { return { height: view.height, facts: view.facts, state: view.state }; });
     isFrozen = true;
     views.forEach(function (view) { view.frame.style.height = view.height + 150 + "px"; });
     await wait(250);
     views.forEach(function (view, index) {
-      seen[index].followsWindow = view.height > seen[index].height + 100;
-      view.frame.style.height = Math.max(spec.least, Math.min(seen[index].followsWindow ? spec.shown : spec.tallest, seen[index].height)) + "px";
+      seen[index].followsWindow = view.followsWindow || view.height > seen[index].height + 100;
+      view.frame.style.height = Math.max(spec.least, Math.min(spec.tallest, seen[index].height)) + "px";
     });
     await wait(150);
     return { seen: seen, height: Math.max.apply(null, views.map(function (view) { return view.frame.offsetHeight; })) };
@@ -74,7 +82,7 @@ const HOLDER_SOURCE = `(function (spec) {
 })`;
 
 function holder(frames: Array<{ width: number; scheme: string; background: string; srcdoc: string; context: object }>): string {
-  const spec = { frames, protocol: APP_PROTOCOL_VERSION, shown: SHOWN_HEIGHT, tallest: PICTURE_HEIGHT, least: APP_FRAME_LIMITS.minHeight, loadingMs: LOADING_MS, settleMs: 1_100 };
+  const spec = { frames, lookMethod: LOOK_METHOD, protocol: APP_PROTOCOL_VERSION, start: PAGE_HEIGHT.start, most: PAGE_HEIGHT.most, tallest: PICTURE_HEIGHT, least: APP_FRAME_LIMITS.minHeight, loadingMs: LOADING_MS, settleMs: 1_100 };
   return `<!doctype html><meta charset="utf-8"><style>body{margin:0;padding:${GAP}px;display:flex;gap:${GAP}px;align-items:flex-start;background:#808080}</style>` +
     `<body><script>${HOLDER_SOURCE}(${JSON.stringify(spec).replace(/</g, "\\u003c")});</script>`;
 }
@@ -119,8 +127,8 @@ async function lookWith(executablePath: string, folder: string, { document, line
   const watcherLines = WATCHER_SOURCE.split("\n").length - 1;
   const frames = WIDTHS.map((width, index) => {
     const tokens = skinTokens(skins[index]!), scheme = skinScheme(skins[index]!), variables = pageVariables((token) => tokens[token]);
-    return { width, scheme, srcdoc, background: variables["--color-background-primary"]!,
-      context: { theme: scheme, styles: { variables }, displayMode: "inline", containerDimensions: { width, maxHeight: SHOWN_HEIGHT } } };
+    return { width, scheme, srcdoc, background: tokens["--color-app"]!,
+      context: { theme: scheme, styles: { variables }, displayMode: "inline", containerDimensions: { width, maxHeight: PAGE_HEIGHT.most } } };
   });
   const file = join(folder, "check.html");
   await writeFile(file, holder(frames), { mode: 0o600 });
@@ -133,7 +141,7 @@ async function lookWith(executablePath: string, folder: string, { document, line
   const { data } = await page.send<{ data: string }>("Page.captureScreenshot", { format: "png", clip: { x: 0, y: 0, width, height: height + 2 * GAP, scale: 1 } }, { timeoutMs: ANSWER_MS });
   return { ok: true, picture: data, seen: seen.map((one, index) => ({
     width: WIDTHS[index]!, scheme: skinScheme(skins[index]!), height: one.height, problems: problemsOf(one, linesBefore + watcherLines),
-    tooWide: one.state?.tooWide ?? [], followsWindow: one.followsWindow, stillLoading: !one.state?.done,
+    tooWide: one.state?.tooWide ?? [], underFullScreen: one.state?.underFullScreen ?? "", followsWindow: one.followsWindow, stillLoading: !one.state?.done,
   })) };
 }
 

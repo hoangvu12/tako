@@ -1,226 +1,79 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { useStore, type Message } from "@/state/store";
+import { useId, useState } from "react";
+import type { Message } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
-import type { AppDocument, AppPayload } from "../../../../../../packages/shared/app";
-import { appBlockedText } from "../../../../../../packages/shared/app";
+import type { AppPayload } from "../../../../../../packages/shared/app";
 import { APP_FRAME_LIMITS } from "../../../../../../packages/shared/app-frame/bridge";
-import { useAppPage } from "@/state/server-data/app-pages";
-import { APP_POOL_LIMITS, useAppPoolSlot, type AppPool } from "./app-pool";
+import type { AppPool } from "./app-pool";
 import { AppHeader, AppInfo, AppOpenButton, AppPlaceholder, AppStrip, APP_SURFACE } from "./AppChrome";
-import { AppFrame, type AppFrameHandle, type AppFrameProblem } from "./AppFrame";
-import { PAGE_HEIGHT, PageFullScreen, PageNotes, PageToolbar, usePagePoint, usePageVersion } from "./PageTools";
+import { AppFrame } from "./AppFrame";
+import { PageMessage, type PageMaker } from "./PageMessage";
+import { useMountedApp } from "./use-mounted-app";
 
-
-const heights = new Map<string, number>();
-
-export function forgetAppRows(): void {
-  heights.clear();
-}
-
-function useAutoMount(botId: string, threadId: string | undefined, messageId: string): boolean {
-  const { state } = useStore();
-  const bot = state?.bots?.find((candidate) => candidate.id === botId);
-  const messages = bot && (!threadId || bot.threadId === threadId) ? bot.messages : undefined;
-  const newest = useMemo(() => {
-    if (!messages) return null;
-    const ids = messages.filter((message) => message.app).map((message) => message.id);
-    return new Set(ids.slice(-APP_POOL_LIMITS.autoMountNewest));
-  }, [messages]);
-  return !newest || newest.has(messageId) || !messages?.some((message) => message.id === messageId);
-}
-
-export function AppMessage({ botId, botName, threadId, message, pool, onForward }: {
+interface AppMessageProps {
   botId: string;
-  botName: string;
   threadId?: string;
   message: Message;
   pool?: AppPool;
-  onForward?: () => void;
-}) {
+}
+
+export function AppMessage({ botId, maker, threadId, message, pool, onForward }: AppMessageProps & { maker: PageMaker; onForward?: () => void }) {
   const payload = message.app;
   if (!payload || !threadId) {
     return message.text
       ? <div className="chat-text w-fit max-w-[min(42rem,78%)] rounded-2xl bg-card px-4 py-2.5 text-lead leading-relaxed whitespace-pre-wrap text-ink">{message.text}</div>
       : null;
   }
-  return <AppRow botId={botId} botName={botName} threadId={threadId} message={message} payload={payload} pool={pool} onForward={onForward} />;
+  return payload.source === "html"
+    ? <PageMessage botId={botId} maker={maker} threadId={threadId} message={message} payload={payload} pool={pool} onForward={onForward} />
+    : <ServerAppMessage botId={botId} threadId={threadId} message={message} payload={payload} pool={pool} />;
 }
 
-function AppRow({ botId, botName, threadId, message, payload, pool, onForward }: {
-  botId: string;
-  botName: string;
-  threadId: string;
-  message: Message;
-  payload: AppPayload;
-  pool?: AppPool;
-  onForward?: () => void;
-}) {
-  const { dispatch } = useStore();
-  const uid = useId();
-  const page = payload.source === "html";
-  const version = usePageVersion(payload);
-  const rev = page ? version.rev : payload.rev ?? 0;
-  const bordered = payload.border !== false;
-  const docKey = payload.doc ? `${message.id}:${payload.doc}:${rev}` : "";
-  const [height, setHeight] = useState(() => heights.get(`${message.id}:${rev}`) ?? heights.get(`${message.id}:${rev - 1}`) ?? payload.height
-    ?? (page ? PAGE_HEIGHT.start : APP_FRAME_LIMITS.defaultHeight));
+function ServerAppMessage({ botId, threadId, message, payload, pool }: AppMessageProps & { threadId: string; payload: AppPayload }) {
+  const infoId = `${useId()}-info`;
   const [infoOpen, setInfoOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
-  const [mountedPage, setMountedPage] = useState<{ key: number; doc: AppDocument } | null>(null);
-  const [reloading, setReloading] = useState(false);
-  const [problem, setProblem] = useState<AppFrameProblem | null>(null);
-  const frame = useRef<AppFrameHandle | null>(null);
-  const wide = useRef<AppFrameHandle | null>(null);
-  const [fullScreen, setFullScreen] = useState(false);
-  const row = useRef<HTMLDivElement | null>(null);
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => { mounted.current = false; };
-  }, []);
-
-  const auto = useAutoMount(botId, threadId, message.id) && !collapsed && Boolean(docKey);
-  const evict = useCallback(async () => {
-    await frame.current?.teardown();
-    frame.current = null;
-  }, []);
-  const slot = useAppPoolSlot({ key: `${threadId}:${message.id}`, target: row, auto, evict, ...(pool ? { pool } : {}) });
-
-  const { page: newest, failure, askAgain } = useAppPage(slot.live && docKey
-    ? { threadId, messageId: message.id, source: payload.source, doc: payload.doc, ...(page && !version.latest ? { olderRev: rev } : {}) } : null);
-  useEffect(() => {
-    if (!slot.live) setMountedPage(null);
-    if (!slot.live || !newest || reloading) return;
-    let isWanted = true;
-    void (async () => {
-      if (frame.current) await evict();
-      if (!isWanted) return;
-      setProblem(null);
-      setMountedPage((last) => ({ key: (last?.key ?? 0) + 1, doc: newest }));
-    })();
-    return () => { isWanted = false; };
-  }, [slot.live, newest, reloading, evict]);
-
-  const onHeight = useCallback((next: number) => {
-    heights.set(`${message.id}:${rev}`, next);
-    if (mounted.current) setHeight(next);
-  }, [message.id, rev]);
-
-  const current = slot.live ? mountedPage?.doc : undefined;
-  const point = usePagePoint({
-    frame: () => (fullScreen ? wide.current : frame.current)?.iframe,
-    threadId, appId: message.id, rev, title: payload.title, picked: () => setFullScreen(false),
-  });
-  const tools = { version, point, ready: Boolean(current), fullScreen: { open: fullScreen, toggle: () => { point.stop(); setFullScreen((open) => !open); } } };
-
-  const reloadNow = () => {
-    setProblem(null);
-    setCollapsed(false);
-    if (!slot.live) return slot.open();
-    setReloading(true);
-    void askAgain().finally(() => setReloading(false));
-  };
-
-  const { close } = slot;
-  const onTeardownRequested = useCallback(() => {
-    void evict().then(() => {
-      if (!mounted.current) return;
-      setCollapsed(true);
-      close();
-    });
-  }, [evict, close]);
-
-  const origin = payload.source === "mcp"
-    ? t("app.origin.mcp", { server: payload.mcp?.serverTitle || payload.mcp?.server || payload.title })
-    : t("app.origin.page", { bot: botName });
-  const serverName = payload.mcp?.serverTitle || payload.mcp?.server;
-  const signIn = () => dispatch({ type: "togglePlugins", open: true, surface: "mcp" });
-
-  const strip = (() => {
-    if (problem?.kind === "sign-in") return { text: t("app.strip.signIn", { server: serverName || problem.server }), action: { label: t("app.strip.signInAction"), onClick: signIn } };
-    if (problem?.kind === "offline") return { text: t("app.strip.offline"), action: { label: t("app.strip.retry"), onClick: reloadNow } };
-    if (problem?.kind === "blocked") return { text: problem.text || appBlockedText(problem.reason, serverName) };
-    if (failure) {
-      return failure.offline
-        ? { text: t("app.strip.offline"), action: { label: t("app.strip.retry"), onClick: reloadNow } }
-        : { text: failure.error };
-    }
-    const blocked = current?.blocked;
-    if (blocked) return blocked.reason === "signed-out" ? { text: blocked.text, action: { label: t("app.strip.signInAction"), onClick: signIn } } : { text: blocked.text };
-    if (payload.blocked) return { text: appBlockedText(payload.blocked, serverName) };
-    return null;
-  })();
-
-  const noPage = !docKey || Boolean(!current && failure && !failure.offline);
-  const state = collapsed ? "collapsed" : current ? "live" : noPage ? "unavailable" : slot.live ? "loading" : "idle";
-  const infoId = `${uid}-info`;
-
-  const body = collapsed ? null : fullScreen && current ? (
-    <div data-app-box className={cn("relative w-full", bordered && "border-t border-transparent")} style={{ height }}>
-      <AppPlaceholder height={height} open={() => setFullScreen(false)} label={t("chat.preview.exitFullScreen")} />
-    </div>
-  ) : noPage ? (
-    message.text ? <div dir="auto" className={cn("line-clamp-6 whitespace-pre-wrap text-label text-ink-secondary", bordered ? "px-4 pb-3" : "pb-2")}>{message.text}</div> : null
-  ) : (
-    <div data-app-box className={cn("relative w-full", bordered && "border-t border-transparent", point.pointing && "inset-ring-2 inset-ring-accent/60")} style={{ height }}>
-      {current ? (
-        <AppFrame
-          key={mountedPage!.key}
-          doc={current}
-          botId={botId}
-          threadId={threadId}
-          title={payload.title}
-          height={height}
-          handle={frame}
-          onHeight={onHeight}
-          onProblem={setProblem}
-          onTeardownRequested={onTeardownRequested}
-          {...(page ? { maxHeight: PAGE_HEIGHT.cap } : {})}
-        />
-      ) : (
-        <AppPlaceholder height={height} loading={slot.live} open={slot.live ? undefined : reloadNow} />
-      )}
-    </div>
-  );
+  const app = useMountedApp({ botId, threadId, messageId: message.id, payload, start: APP_FRAME_LIMITS.defaultHeight, pool });
+  const { current, state, height, reload } = app;
+  const bordered = payload.border !== false;
 
   return (
     <div
-      ref={row}
+      ref={app.row}
       role="group"
       aria-label={t("app.aria.row", { title: payload.title })}
       data-app={message.id}
       data-app-state={state}
       data-app-source={payload.source}
-      {...(page ? { "data-app-rev": rev } : {})}
       className="w-full max-w-[560px] text-start"
     >
       <div className={cn(bordered ? APP_SURFACE : "w-full")}>
         <AppHeader
           title={payload.title}
-          origin={origin}
+          origin={t("app.origin.mcp", { server: payload.mcp?.serverTitle || payload.mcp?.server || payload.title })}
           infoId={infoId}
           infoOpen={infoOpen}
           onInfo={() => setInfoOpen((open) => !open)}
-          onReload={docKey ? reloadNow : undefined}
-          onForward={onForward}
-          reloading={reloading && Boolean(current)}
+          onReload={payload.doc ? reload : undefined}
+          reloading={app.isReloading && Boolean(current)}
           bordered={bordered}
         />
-        {page && <PageToolbar {...tools} className={bordered ? "px-4 pb-3" : "pb-2"} />}
-        {page && <PageNotes point={point} className={bordered ? "px-4 pb-3" : "pb-2"} />}
-        {infoOpen && <AppInfo id={infoId} network={payload.network ?? { connect: [], resources: [] }} bytes={payload.bytes ?? 0} bordered={bordered} />}
-        {collapsed && (
+        {infoOpen && <AppInfo id={infoId} network={payload.network} bytes={payload.bytes} className={cn("border-t border-transparent", bordered ? "mx-4" : "mb-2")} />}
+        {state === "collapsed" ? (
           <div className={cn("flex", bordered ? "px-4 pb-3.5" : "pb-2")}>
-            <AppOpenButton label={t("app.openAgain")} onClick={reloadNow} />
+            <AppOpenButton label={t("app.openAgain")} onClick={reload} />
+          </div>
+        ) : state === "unavailable" ? (
+          message.text && <div dir="auto" className={cn("line-clamp-6 whitespace-pre-wrap text-label text-ink-secondary", bordered ? "px-4 pb-3" : "pb-2")}>{message.text}</div>
+        ) : (
+          <div data-app-box className={cn("relative w-full", bordered && "border-t border-transparent")} style={{ height }}>
+            {current
+              ? <AppFrame key={current.key} doc={current.doc} botId={botId} threadId={threadId} title={payload.title} height={height} handle={app.frame}
+                  onHeight={app.onHeight} onProblem={app.onProblem} onTeardownRequested={app.onTeardownRequested} />
+              : <AppPlaceholder height={height} loading={state === "loading"} open={state === "loading" ? undefined : reload} />}
           </div>
         )}
-        {body}
-        {strip && <AppStrip text={strip.text} action={strip.action} bordered={bordered} />}
+        {app.trouble && <AppStrip {...app.trouble} className={bordered ? "mx-4" : "mt-2"} />}
       </div>
-      {page && fullScreen && current && (
-        <PageFullScreen {...tools} title={payload.title} doc={current} botId={botId} threadId={threadId} handle={wide} close={() => setFullScreen(false)} />
-      )}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { AppWindow, CircleAlert, Forward, Info, RotateCw } from "@/icons";
+import { AppWindow, CircleAlert, Info, RotateCw } from "@/icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { AppNetwork } from "../../../../../../packages/shared/app";
@@ -24,7 +24,6 @@ export function AppHeader({
   infoOpen,
   onInfo,
   onReload,
-  onForward,
   reloading = false,
   bordered,
 }: {
@@ -34,7 +33,6 @@ export function AppHeader({
   infoOpen: boolean;
   onInfo(): void;
   onReload?: () => void;
-  onForward?: () => void;
   reloading?: boolean;
   bordered: boolean;
 }) {
@@ -60,7 +58,6 @@ export function AppHeader({
         {onReload && (
           <IconButton size="row" label={t("app.reload")} onClick={onReload} busy={reloading}><RotateCw size={14} /></IconButton>
         )}
-        {onForward && <IconButton size="row" label={t("chat.forward")} onClick={onForward}><Forward size={15} className="rtl:-scale-x-100" /></IconButton>}
       </div>
     </div>
   );
@@ -71,7 +68,7 @@ function OriginList({ origins }: { origins: readonly string[] }) {
   return <span className="[overflow-wrap:anywhere]">{origins.join(", ")}</span>;
 }
 
-export function AppInfo({ id, network, bytes, bordered }: { id: string; network: AppNetwork; bytes: number; bordered: boolean }) {
+export function AppInfo({ id, network, bytes, className }: { id: string; network: AppNetwork; bytes: number; className?: string }) {
   const rows: Array<[string, ReactNode]> = [
     [t("app.info.loads"), <OriginList key="r" origins={network.resources} />],
     [t("app.info.connects"), <OriginList key="c" origins={network.connect} />],
@@ -80,7 +77,7 @@ export function AppInfo({ id, network, bytes, bordered }: { id: string; network:
   if (bytes > 0) rows.push([t("app.info.size"), formatAppBytes(bytes)]);
   rows.push([t("app.info.off"), t("app.info.offList")]);
   return (
-    <div id={id} data-app-info className={cn("border-t border-transparent py-2.5 text-label", bordered ? "mx-4" : "mb-2")}>
+    <div id={id} data-app-info className={cn("py-2.5 text-label", className)}>
       <p className="mb-2 text-ink-secondary">{t("app.info.sandbox")}</p>
       <dl className="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-4 gap-y-1">
         {rows.map(([label, value]) => (
@@ -94,13 +91,13 @@ export function AppInfo({ id, network, bytes, bordered }: { id: string; network:
   );
 }
 
-export function AppStrip({ text, action, bordered }: {
+export function AppStrip({ text, action, className }: {
   text: string;
   action?: { label: string; onClick(): void };
-  bordered: boolean;
+  className?: string;
 }) {
   return (
-    <div role="status" data-app-strip className={cn("flex items-center gap-2 border-t border-transparent py-2.5 text-label text-ink-secondary", bordered ? "mx-4" : "mt-2")}>
+    <div role="status" data-app-strip className={cn("flex items-center gap-2 border-t border-transparent py-2.5 text-label text-ink-secondary", className)}>
       <CircleAlert aria-hidden="true" size={14} className="shrink-0 text-warning" />
       <span dir="auto" className="min-w-0 flex-1 break-words">{text}</span>
       {action && <TextButton look="accent" onClick={action.onClick}>{action.label}</TextButton>}
@@ -108,11 +105,10 @@ export function AppStrip({ text, action, bordered }: {
   );
 }
 
-export function AppPlaceholder({ height, loading, open, label }: {
+export function AppPlaceholder({ height, loading, open }: {
   height: number;
   loading?: boolean;
   open?: () => void;
-  label?: string;
 }) {
   const [slow, setSlow] = useState(false);
   useEffect(() => {
@@ -128,7 +124,7 @@ export function AppPlaceholder({ height, loading, open, label }: {
           {t("app.loading")}
         </span>
       )}
-      {!loading && open && <AppOpenButton label={label ?? t("app.open")} onClick={open} />}
+      {!loading && open && <AppOpenButton label={t("app.open")} onClick={open} />}
     </div>
   );
 }

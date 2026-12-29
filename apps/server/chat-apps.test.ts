@@ -90,10 +90,10 @@ describe("a page kept by a check", () => {
 
   it("keeps how it was asked to be shown, through a repair, until the call that shows it says otherwise", async () => {
     const { check, show, rows } = kept();
-    const { pageId } = await check({ html: PAGE, title: "Sales", frameless: true, height: 300, fallback_text: "Up 12%." });
+    const { pageId } = await check({ html: PAGE, title: "Sales", height: 300, fallback_text: "Up 12%." });
     show({ page_id: (await check({ page_id: pageId, edits: [{ old: "12%", new: "14%" }] })).pageId });
-    show({ page_id: pageId, title: "Orders", frameless: false, fallback_text: "Orders are up." });
-    expect(rows(THREAD)).toMatchObject([{ text: "Up 12%.", app: { border: false } }, { text: "Orders are up.", app: { title: "Orders", border: true, height: 300 } }]);
+    show({ page_id: pageId, title: "Orders", fallback_text: "Orders are up." });
+    expect(rows(THREAD)).toMatchObject([{ text: "Up 12%.", app: { title: "Sales" } }, { text: "Orders are up.", app: { title: "Orders", height: 300 } }]);
     const plain = await check({ html: PAGE, title: "Sales" });
     show({ page_id: plain.pageId, title: "Orders" });
     expect(rows(THREAD)[2]!.text).toBe("[App] Orders\nSales Up 12%");
@@ -142,7 +142,7 @@ describe("show_html", () => {
     expect(message).not.toHaveProperty("from");
     expect(message.app).toEqual({
       v: 1, source: "html", title: "Sales by month", doc: expect.stringMatching(/^[0-9a-f]{64}$/), rev: 0, bytes: Buffer.byteLength(PAGE),
-      height: 300, border: true, network: { connect: BOT_HTML_NETWORK.connect, resources: BOT_HTML_NETWORK.resources },
+      height: 300, network: { connect: BOT_HTML_NETWORK.connect, resources: BOT_HTML_NETWORK.resources },
     });
     expect(docs.read(message.app!.doc)).toMatchObject({ source: "html", html: PAGE });
   });
@@ -181,21 +181,6 @@ describe("show_html", () => {
     expect(call({ tool: "show_html", html: PAGE, title: "Big" })).toEqual({ ok: true, messageId: "m1" });
     expect(row("m1").app).toMatchObject({ doc: "", blocked: "too-large", rev: 0 });
     expect(row("m1").text).toContain("[App] Big");
-  });
-});
-
-describe("a frameless page", () => {
-  it("is drawn without the card frame only when the bot asks, and keeps that look through updates unless changed", () => {
-    const { call, row } = setup();
-    call({ tool: "show_html", html: PAGE, title: "Framed" });
-    expect(row("m1").app).toMatchObject({ border: true });
-    call({ tool: "show_html", html: PAGE, title: "Inline", frameless: true });
-    expect(row("m2").app).toMatchObject({ border: false });
-    call({ tool: "update_html", app_id: "m2", html: "<p>New numbers</p>" });
-    expect(row("m2").app).toMatchObject({ border: false, rev: 1 });
-    call({ tool: "update_html", app_id: "m2", html: "<p>New numbers</p>", frameless: false });
-    expect(row("m2").app).toMatchObject({ border: true, rev: 1 });
-    expect(call({ tool: "show_html", html: PAGE, title: "Bad", frameless: "yes" })).toMatchObject({ ok: false, status: 400, error: expect.stringMatching(/^frameless:/) });
   });
 });
 

@@ -1,4 +1,6 @@
-export const SHOWN_HEIGHT = 560;
+export const PICTURE_HEIGHT = 1_400;
+
+export const FULL_SCREEN_CORNER = 44;
 
 export interface PageProblem {
   kind: "script" | "console" | "load" | "blocked" | "shell";
@@ -11,6 +13,7 @@ export interface SeenAt {
   height: number;
   problems: PageProblem[];
   tooWide: Array<{ what: string; over: number }>;
+  underFullScreen: string;
   followsWindow: boolean;
   stillLoading: boolean;
 }

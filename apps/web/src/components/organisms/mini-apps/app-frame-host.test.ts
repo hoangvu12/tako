@@ -38,7 +38,7 @@ describe("the frame element", () => {
     expect(iframe.getAttribute("sandbox")).toBe("allow-scripts allow-forms");
     expect(iframe.hasAttribute("allow")).toBe(false);
     expect(iframe.getAttribute("referrerpolicy")).toBe("no-referrer");
-    expect(iframe.getAttribute("title")).toBe("Coffee counter");
+    expect(iframe.getAttribute("aria-label")).toBe("Coffee counter");
     expect(iframe.style.height).toBe("200px");
     expect(iframe.style.colorScheme).toBe("dark");
   });
