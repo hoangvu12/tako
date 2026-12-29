@@ -25,9 +25,10 @@ const CARD_FIT = `[...document.querySelectorAll("[data-mobile-chat] [data-ui-car
   const box = card.getBoundingClientRect();
   const controls = [...card.querySelectorAll("button, select, input:not(.sr-only), textarea, [role=tab], input.sr-only + label, input.sr-only ~ label")].filter(visible);
   const reach = (el) => {
-    const r = el.getBoundingClientRect(), after = getComputedStyle(el, "::after");
-    const pad = after.content !== "none" && after.position === "absolute" ? [parseFloat(after.width) || 0, parseFloat(after.height) || 0] : [0, 0];
-    return { name: name(el), w: Math.round(Math.max(r.width, pad[0])), h: Math.round(Math.max(r.height, pad[1])) };
+    const area = el.closest("[data-stop-slider]") ?? el, r = area.getBoundingClientRect();
+    const around = ["::before", "::after"].map((side) => getComputedStyle(area, side)).filter((pad) => pad.content !== "none" && pad.position === "absolute" && pad.pointerEvents !== "none");
+    const most = (side) => Math.round(Math.max(r[side], ...around.map((pad) => parseFloat(pad[side]) || 0)));
+    return { name: name(el), w: most("width"), h: most("height") };
   };
   const small = controls.map(reach).filter((c) => Math.min(c.w, c.h) < ${THUMB});
   const typed = [...card.querySelectorAll("input:not([type=checkbox], [type=radio], [type=range]), textarea, select")]
