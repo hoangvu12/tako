@@ -640,6 +640,8 @@
   "sidebar.bot.archived": "{name} архивирован",
   "sidebar.confirm.archiveTitle": "Архивировать {name}?",
   "sidebar.confirm.deleteTitle": "Удалить {name}?",
+  "confirm.botArchive": "Он переместится к архивным ботам внизу боковой панели. Его чаты сохранятся, и его можно восстановить.",
+  "confirm.botArchivePauses": "До тех пор его процедуры и вебхуки будут приостановлены.",
   "sidebar.archived.title": "Архивные боты",
   "sidebar.archived.subtitle": "Беседы сохраняются, пока вы сами не удалите бота.",
   "sidebar.archived.restoreAll": "Восстановить все",

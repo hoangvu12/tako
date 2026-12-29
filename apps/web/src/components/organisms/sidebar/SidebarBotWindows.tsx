@@ -29,6 +29,7 @@ export function SidebarBotWindows({ rail, drawerOpen, onCloseDrawer, children }:
   const [replacingMain, setReplacingMain] = useState(false);
   const isAsking = question !== null;
   const bots = useStorePart((state) => (isAsking ? state.bots : NO_BOTS));
+  const pauses = useStorePart((state) => isAsking && [...state.routines, ...state.webhooks].some((one) => one.enabled && one.botId === question.bot.id));
   const cancel = useCallback(() => setQuestion(null), []);
 
   useEffect(() => {
@@ -60,7 +61,7 @@ export function SidebarBotWindows({ rail, drawerOpen, onCloseDrawer, children }:
       </BotMenu>
       <ReplaceMainBot open={replacingMain} onClose={() => setReplacingMain(false)} />
       <ConfirmDialog
-        {...botConfirmProps(question, bots, {
+        {...botConfirmProps(question, bots, pauses, {
           archive: ({ id }) => {
             setQuestion(null);
             const bot = currentArchivableBot(store.state().bots, id);

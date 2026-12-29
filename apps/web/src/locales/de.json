@@ -4330,6 +4330,7 @@
   "confirm.botDelete": "Auch seine Chats, sein Gedächtnis, seine Dateien und sein privater Desktop werden gelöscht. Dies kann nicht rückgängig gemacht werden.",
   "confirm.botDeleteChief": "Das ist dein Stabschef. Archiviere ihn stattdessen, um seine Chats zu behalten.",
   "confirm.botArchive": "Er wird zu den archivierten Bots unten in der Seitenleiste verschoben. Seine Chats bleiben erhalten und du kannst die Archivierung aufheben.",
+  "confirm.botArchivePauses": "Bis dahin pausieren seine Routinen und Webhooks.",
   "confirm.archivedDeleteAll": "Auch ihre Chats und Dateien werden gelöscht. Dies kann nicht rückgängig gemacht werden.",
   "confirm.signOut": "Bots, die es nutzen, müssen erneut angemeldet werden. Laufende Aufgaben werden fortgesetzt.",
   "confirm.signOutStopsWork": "Bots, die es nutzen, brauchen eine neue Anmeldung. Alles, was sie gerade damit tun, wird gestoppt.",

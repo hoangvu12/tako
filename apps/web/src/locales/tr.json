@@ -572,6 +572,8 @@
   "sidebar.bot.archived": "{name} arşivlendi",
   "sidebar.confirm.archiveTitle": "{name} arşivlensin mi?",
   "sidebar.confirm.deleteTitle": "{name} silinsin mi?",
+  "confirm.botArchive": "Kenar çubuğunun altındaki arşivlenen botlara taşınır. Sohbetleri saklanır ve onu geri yükleyebilirsin.",
+  "confirm.botArchivePauses": "O zamana kadar rutinleri ve webhook'ları duraklatılır.",
   "sidebar.archived.title": "Arşivlenen botlar",
   "sidebar.archived.subtitle": "Siz bir botu silmeyi seçene kadar sohbetler saklanır.",
   "sidebar.archived.restoreAll": "Tümünü geri yükle",

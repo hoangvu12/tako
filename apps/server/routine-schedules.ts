@@ -182,6 +182,10 @@ export function initialOccurrence(schedule: RoutineSchedule, now: number): numbe
   return nextOccurrence(schedule, now);
 }
 
+export function assertIntervalHasRuns(schedule: RoutineSchedule, nextRunAt: number | null): void {
+  if (schedule.type === "interval" && nextRunAt === null) throw new Error("This interval has no future runs. Choose a later end date or turn it off.");
+}
+
 export function nextOccurrence(schedule: RoutineSchedule, after: number): number | null {
   if (schedule.type === "once") return schedule.at > after ? schedule.at : null;
   if (schedule.type === "limit_reset") return schedule.at !== null && schedule.at > after ? schedule.at : null;

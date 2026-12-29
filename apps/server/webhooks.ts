@@ -64,6 +64,7 @@ export interface WebhookManagerOptions {
   now?: () => number;
   emit?: (event: WebhookManagerEvent) => void;
   botState: (botId: string) => "ready" | "busy" | "missing";
+  mayRun?: (botId: string) => void;
   enqueue: (input: {
     webhookId: string;
     webhookName: string;
@@ -477,6 +478,7 @@ export class WebhookManager {
     this.assertWritable();
     const clean = cleanInput(parseTriggerInput(input));
     if (this.options.botState(clean.botId) === "missing") fail(400, "That bot no longer exists");
+    if (clean.enabled) this.options.mayRun?.(clean.botId);
     if (clean.routineId) {
       if (!this.options.routinePrompt?.(clean.routineId)) fail(404, "No routine with that id");
       if (this.forRoutine(clean.routineId)) fail(409, "That routine already has an address");
@@ -543,6 +545,7 @@ export class WebhookManager {
       routineId: trigger.routineId,
     });
     if (this.options.botState(clean.botId) === "missing") fail(400, "That bot no longer exists");
+    if (clean.enabled) this.options.mayRun?.(clean.botId);
     Object.assign(trigger, clean, { updatedAt: this.now() });
     if (!clean.eventTypes?.length) delete trigger.eventTypes;
     if (clean.maxPendingRuns === undefined) delete trigger.maxPendingRuns;

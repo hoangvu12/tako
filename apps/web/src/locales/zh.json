@@ -736,6 +736,8 @@
   "sidebar.confirm.archiveTitle": "归档 {name}？",
   "sidebar.confirm.deleteTitle": "删除 {name}？",
   "sidebar.confirm.archiveInstead": "改为归档",
+  "confirm.botArchive": "它会移到侧边栏底部的已归档机器人中。聊天会保留，你可以随时恢复它。",
+  "confirm.botArchivePauses": "在此之前，它的例行任务和 webhook 会暂停。",
   "sidebar.archived.title": "已归档的机器人",
   "sidebar.archived.subtitle": "在你选择删除机器人之前，对话都会保留。",
   "sidebar.archived.restoreAll": "全部恢复",

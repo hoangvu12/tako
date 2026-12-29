@@ -132,6 +132,15 @@ it("an idle chat or worker thread over 200k compacts once before its cache expir
   expect(f.prompts().filter((prompt) => prompt.includes('"content":"/compact"'))).toHaveLength(2);
 }), 180_000);
 
+it("an archived bot's chats over 200k are not compacted when idle", () => withWorkerThread({ TAKO_IDLE_COMPACT_AFTER_MS: "15000" }, async (f) => {
+  const compactions = async (threadId: string) => (await f.messages(threadId)).filter((m) => m.kind === "compacted").length;
+  expect(await compactions(f.main)).toBe(0);
+  expect((await f.call("PATCH", `/api/bots/${f.bot.id}`, { hidden: true, chiefOfStaff: false })).status).toBe(200);
+  await new Promise((resolve) => setTimeout(resolve, 20_000));
+  expect([await compactions(f.main), await compactions(f.worker)]).toEqual([0, 0]);
+  expect(f.prompts().filter((prompt) => prompt.includes('"content":"/compact"'))).toEqual([]);
+}), 180_000);
+
 it("a chat says how full it is while its turn runs, drops to unknown after a compaction without a size, and keeps the last number over a restart", async () => {
   const gates = mkdtempSync(join(tmpdir(), "tako-live-context-")), release = join(gates, "release");
   const holds = (tokens: number) => ({ frame: { type: "assistant", message: { id: `call-${tokens}`, content: [{ type: "text", text: `Read ${tokens}.` }], usage: { input_tokens: tokens, output_tokens: 5 } } } });

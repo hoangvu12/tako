@@ -666,6 +666,8 @@
   "sidebar.bot.archived": "已封存 {name}",
   "sidebar.confirm.archiveTitle": "要封存 {name} 嗎？",
   "sidebar.confirm.deleteTitle": "要刪除 {name} 嗎？",
+  "confirm.botArchive": "它會移到側邊欄底部的已封存機器人中。聊天會保留，你可以隨時還原它。",
+  "confirm.botArchivePauses": "在此之前，它的例行工作和 webhook 會暫停。",
   "sidebar.archived.title": "已封存的機器人",
   "sidebar.archived.subtitle": "在你選擇刪除機器人之前，對話都會保留。",
   "sidebar.archived.restoreAll": "全部還原",

@@ -17,11 +17,11 @@ import type { SaveAnswer } from "@/lib/model-for-all";
 
 export type BotConfirmKind = "archive" | "delete";
 
-export function botConfirmCopy(kind: BotConfirmKind, name: string, chief = false) {
+export function botConfirmCopy(kind: BotConfirmKind, name: string, { chief = false, pauses = false } = {}) {
   return kind === "archive"
     ? {
         title: t("sidebar.confirm.archiveTitle", { name }),
-        body: t("confirm.botArchive"),
+        body: pauses ? `${t("confirm.botArchive")} ${t("confirm.botArchivePauses")}` : t("confirm.botArchive"),
         confirmLabel: t("sidebar.bot.archive"),
         tone: "neutral" as const,
         art: <Box size={24} className="text-ink-secondary" />,
@@ -35,7 +35,7 @@ export function botConfirmCopy(kind: BotConfirmKind, name: string, chief = false
       };
 }
 
-export function botConfirmProps(confirm: { kind: BotConfirmKind; bot: Bot } | null, bots: readonly Bot[], act: {
+export function botConfirmProps(confirm: { kind: BotConfirmKind; bot: Bot } | null, bots: readonly Bot[], pauses: boolean, act: {
   archive: (bot: Bot) => void;
   remove: (bot: Bot) => void;
   archiveInstead: (chief: Bot) => void;
@@ -44,7 +44,7 @@ export function botConfirmProps(confirm: { kind: BotConfirmKind; bot: Bot } | nu
   return {
     open: confirm !== null,
     offWithDeviceOf: bots.find((bot) => bot.id === confirm?.bot.id),
-    ...(confirm ? botConfirmCopy(confirm.kind, confirm.bot.name, Boolean(chief)) : botConfirmCopy("archive", "")),
+    ...(confirm ? botConfirmCopy(confirm.kind, confirm.bot.name, { chief: Boolean(chief), pauses }) : botConfirmCopy("archive", "")),
     alternative: chief ? { label: t("sidebar.confirm.archiveInstead"), onClick: () => act.archiveInstead(chief) } : undefined,
     onConfirm: () => {
       if (!confirm) return;

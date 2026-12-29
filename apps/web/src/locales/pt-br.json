@@ -621,6 +621,8 @@
   "sidebar.bot.archived": "{name} arquivado",
   "sidebar.confirm.archiveTitle": "Arquivar {name}?",
   "sidebar.confirm.deleteTitle": "Excluir {name}?",
+  "confirm.botArchive": "Ele vai para os bots arquivados, no fim da barra lateral. As conversas dele são mantidas e você pode restaurá-lo.",
+  "confirm.botArchivePauses": "Até lá, as rotinas e os webhooks dele ficam pausados.",
   "sidebar.archived.title": "Bots arquivados",
   "sidebar.archived.subtitle": "As conversas são mantidas até você decidir excluir um bot.",
   "sidebar.archived.restoreAll": "Restaurar todos",

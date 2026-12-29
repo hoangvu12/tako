@@ -617,6 +617,8 @@
   "sidebar.bot.archived": "Zarchiwizowano: {name}",
   "sidebar.confirm.archiveTitle": "Zarchiwizować bota {name}?",
   "sidebar.confirm.deleteTitle": "Usunąć bota {name}?",
+  "confirm.botArchive": "Trafi do zarchiwizowanych botów na dole paska bocznego. Jego czaty zostaną zachowane i możesz go przywrócić.",
+  "confirm.botArchivePauses": "Do tego czasu jego rutyny i webhooki będą wstrzymane.",
   "sidebar.archived.title": "Zarchiwizowane boty",
   "sidebar.archived.subtitle": "Rozmowy są zachowywane, dopóki nie zdecydujesz się usunąć bota.",
   "sidebar.archived.restoreAll": "Przywróć wszystkie",

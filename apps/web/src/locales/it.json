@@ -618,6 +618,8 @@
   "sidebar.bot.archived": "{name} archiviato",
   "sidebar.confirm.archiveTitle": "Archiviare {name}?",
   "sidebar.confirm.deleteTitle": "Eliminare {name}?",
+  "confirm.botArchive": "Passa ai bot archiviati, in fondo alla barra laterale. Le sue chat restano e puoi ripristinarlo.",
+  "confirm.botArchivePauses": "Fino ad allora le sue routine e i suoi webhook restano in pausa.",
   "sidebar.archived.title": "Bot archiviati",
   "sidebar.archived.subtitle": "Le conversazioni restano finché non scegli di eliminare un bot.",
   "sidebar.archived.restoreAll": "Ripristina tutti",

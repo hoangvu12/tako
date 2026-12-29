@@ -11,7 +11,7 @@ import { activeRunsOf, catchUpMsOf, enabledHereOf, missedError, schedulerDueOf, 
 import { startDueTimer, type DueTimer } from "./due-timer.ts";
 import type { GroupGoalRunStatus } from "../../packages/shared/group-goal-run.ts";
 import { latestIntervalOccurrence } from "./routine-intervals.ts";
-import { initialOccurrence, intervalDispatch, limitResetOccurrence, mergeScheduleUpdate, nextOccurrence, occurrenceAfterZoneMove, RoutineScheduleError, type RoutineSchedule, type RoutineScheduleInput } from "./routine-schedules.ts";
+import { assertIntervalHasRuns, initialOccurrence, intervalDispatch, limitResetOccurrence, mergeScheduleUpdate, nextOccurrence, occurrenceAfterZoneMove, RoutineScheduleError, type RoutineSchedule, type RoutineScheduleInput } from "./routine-schedules.ts";
 import { runsOnce } from "../../packages/shared/limit-reset.ts"; import { removeSpentOnce } from "./routine-spent.ts";
 import { DELETED_BEFORE_START, MOVED_BEFORE_START, takeOverWaitingRuns, waitAgain } from "./routine-taken-back.ts";
 import {
@@ -184,6 +184,7 @@ export interface RoutineManagerOptions {
   /** Every payload must be `{ kind, … }`: the server numbers and replays frames by it. */
   emit?: (payload: Record<string, unknown>) => void;
   botState: (botId: string) => "ready" | "busy" | "missing";
+  mayRun?: (botId: string) => void;
   goalState?: (botId: string) => "ready" | "busy" | "missing";
   movingSince?: (botId: string) => number | undefined;
   createTask: (botId: string, title: string, run?: RoutineRun) => { threadId: string } | null;
@@ -493,10 +494,9 @@ export class RoutineManager {
     const clean = sanitizeInput(input, at);
     clean.schedule = this.timedSchedule(clean.schedule);
     if (this.targetState(clean) === "missing") throw new Error(missingTargetMessage(clean.target));
+    if (clean.enabled) this.options.mayRun?.(clean.botId);
     const nextRunAt = clean.enabled ? initialOccurrence(clean.schedule, at) : null;
-    if (clean.schedule.type === "interval" && clean.enabled && nextRunAt === null) {
-      throw new Error("This interval has no future runs. Choose a later end date or turn it off.");
-    }
+    if (clean.enabled) assertIntervalHasRuns(clean.schedule, nextRunAt);
     const routine: Routine = {
       id: randomUUID(),
       ...clean,
@@ -561,14 +561,13 @@ export class RoutineManager {
     if (editNeedsTarget(routine, clean) && this.targetState(clean) === "missing") throw new Error(missingTargetMessage(clean.target));
     const scheduleChanged = JSON.stringify(clean.schedule) !== JSON.stringify(routine.schedule);
     const enabledChanged = clean.enabled !== routine.enabled, onceMoved = scheduleChanged && routine.schedule.type === "once";
+    if (clean.enabled) this.options.mayRun?.(clean.botId);
     const movingSince = this.options.movingSince?.(routine.botId);
     if (enabledChanged && clean.enabled && clean.schedule.type === "once" && clean.schedule.at <= now) throw new RoutineScheduleError("Its time has passed. Edit it to pick a new time.");
     const nextRunAt = !clean.enabled ? null : scheduleChanged || enabledChanged
       ? initialOccurrence(clean.schedule, movingSince ?? now)
       : routine.nextRunAt;
-    if (clean.schedule.type === "interval" && clean.enabled && nextRunAt === null) {
-      throw new Error("This interval has no future runs. Choose a later end date or turn it off.");
-    }
+    if (clean.enabled) assertIntervalHasRuns(clean.schedule, nextRunAt);
     const destination = { ...routine, ...clean };
     if (destination.botId !== routine.botId) delete destination.resultsThreadId;
     const discardResults = this.applyResultsInput(destination, patch.resultsThreadId);

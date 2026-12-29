@@ -3,10 +3,13 @@ import type { RoutineManager } from "./routines.ts";
 import type { BotRecord } from "./store.ts";
 import type { WebhookManager } from "./webhooks.ts";
 
-export interface BotMovesDeps {
-  store: { bot(id: string): BotRecord | null | undefined; patchBot(id: string, patch: Partial<BotRecord>): BotRecord | null };
+export interface Switches {
   routines(): Pick<RoutineManager, "listRoutines" | "update"> | null;
   webhooks(): Pick<WebhookManager, "list" | "update"> | null;
+}
+
+export interface BotMovesDeps extends Switches {
+  store: { bot(id: string): BotRecord | null | undefined; patchBot(id: string, patch: Partial<BotRecord>): BotRecord | null };
   busy(botId: string): boolean;
   now?: () => number;
 }
@@ -39,17 +42,22 @@ export function switchRoutineOn(routines: Pick<RoutineManager, "listRoutines" | 
   return true;
 }
 
+export const automationsOf = (switches: Switches, botId: string) => [
+  ...(switches.routines()?.listRoutines() ?? []).filter((routine) => routine.botId === botId).map((routine) => ({ key: `routine:${routine.id}`, on: routine.enabled })),
+  ...(switches.webhooks()?.list() ?? []).filter((hook) => hook.botId === botId).map((hook) => ({ key: `webhook:${hook.id}`, on: hook.enabled })),
+];
+
+export function switchAutomation(switches: Switches, key: string, enabled: boolean): void {
+  const [kind, id] = key.split(":") as [string, string];
+  if (kind === "routine") switches.routines()?.update(id, { enabled });
+  else if (kind === "webhook") switches.webhooks()?.update(id, { enabled });
+}
+
 export function createBotMoves(deps: BotMovesDeps) {
   const now = deps.now ?? Date.now;
-  const automations = (botId: string) => [
-    ...(deps.routines()?.listRoutines() ?? []).filter((routine) => routine.botId === botId).map((routine) => ({ key: `routine:${routine.id}`, on: routine.enabled })),
-    ...(deps.webhooks()?.list() ?? []).filter((hook) => hook.botId === botId).map((hook) => ({ key: `webhook:${hook.id}`, on: hook.enabled })),
-  ];
   async function switchTo(key: string, on: boolean): Promise<void> {
-    const [kind, id] = key.split(":") as [string, string];
-    if (kind === "routine" && on) switchRoutineOn(deps.routines(), id);
-    else if (kind === "routine") deps.routines()?.update(id, { enabled: false });
-    else if (kind === "webhook") deps.webhooks()?.update(id, { enabled: on });
+    if (on && key.startsWith("routine:")) switchRoutineOn(deps.routines(), key.slice("routine:".length));
+    else switchAutomation(deps, key, on);
   }
 
   return {
@@ -63,7 +71,7 @@ export function createBotMoves(deps: BotMovesDeps) {
       const off = held?.held ?? [];
       let movedTo: Held = { team, state: "moving", at: held?.at ?? now(), held: off };
       deps.store.patchBot(botId, { movedTo });
-      for (const automation of automations(botId)) {
+      for (const automation of automationsOf(deps, botId)) {
         if (!automation.on) continue;
         if (!off.includes(automation.key)) off.push(automation.key);
         movedTo = { ...movedTo, held: [...off] };

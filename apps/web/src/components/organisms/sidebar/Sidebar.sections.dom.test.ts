@@ -149,6 +149,21 @@ describe("the order of the sections", () => {
   });
 });
 
+describe("archiving a bot", () => {
+  const PAUSES = "Its routines and webhooks pause until then.";
+  const automation = (botId: string, enabled: boolean) => ({ id: `${botId}-${enabled}`, botId, enabled }) as never;
+  it.each([
+    ["a routine that is on", { routines: [automation("bea", true)] }, true],
+    ["a webhook that is on", { webhooks: [automation("bea", true)] }, true],
+    ["only what is off, beside another bot's that is on", { routines: [automation("bea", false), automation("main", true)] }, false],
+  ])("with %s", async (_with, automations, says) => {
+    const page = await sidebarPage({ bots: [bot("bea"), bot("main")], config: { ...initialState.config!, mainBotId: "main" }, ...automations });
+    await page.menuOf(page.row("bea"));
+    await page.choose("Archive");
+    expect(page.question()!.textContent!.includes(PAUSES)).toBe(says);
+  });
+});
+
 describe("deleting a Chief of Staff", () => {
   const chief = bot("atlas", { chiefOfStaff: true });
   const askToDelete = async (id: string) => {

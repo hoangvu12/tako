@@ -168,7 +168,7 @@ describe("what was open in a bot's screen when its device went offline", () => {
 
   it("deleting the bot from the list can't be confirmed", async () => {
     const remove = vi.fn();
-    const question = (bots: Bot[]) => createElement(ConfirmDialog, { ...botConfirmProps({ kind: "delete", bot: juniper }, bots, { archive() {}, remove, archiveInstead() {} }), onCancel() {} });
+    const question = (bots: Bot[]) => createElement(ConfirmDialog, { ...botConfirmProps({ kind: "delete", bot: juniper }, bots, false, { archive() {}, remove, archiveInstead() {} }), onCancel() {} });
     await show(question([atlas, away]));
     expect(text()).toContain("laptop-c is offline");
     const confirm = [...document.querySelectorAll<HTMLButtonElement>("[role=alertdialog] button")].at(-1)!;

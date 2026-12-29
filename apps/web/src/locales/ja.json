@@ -640,6 +640,8 @@
   "sidebar.bot.archived": "{name} をアーカイブしました",
   "sidebar.confirm.archiveTitle": "{name} をアーカイブしますか？",
   "sidebar.confirm.deleteTitle": "{name} を削除しますか？",
+  "confirm.botArchive": "サイドバーの一番下にあるアーカイブ済みのボットに移動します。チャットは残り、いつでも戻せます。",
+  "confirm.botArchivePauses": "それまでルーティンと Webhook は一時停止します。",
   "sidebar.archived.title": "アーカイブ済みのボット",
   "sidebar.archived.subtitle": "ボットを削除するまで、会話は保持されます。",
   "sidebar.archived.restoreAll": "すべて戻す",

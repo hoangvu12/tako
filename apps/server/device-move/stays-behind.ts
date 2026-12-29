@@ -74,7 +74,7 @@ const OWN_SETTINGS: Record<keyof BotRecord, OwnSetting> = {
   id: "not a setting", threadId: "not a setting", tasks: "not a setting", movedTo: "not a setting", busy: "not a setting", activity: "not a setting",
   unread: "not a setting", rewound: "not a setting", pinnedMessageId: "not a setting", resumeCursors: "not a setting", lastProfileRequestId: "not a setting",
   lastTeamSetupReceipt: "not a setting", soulHash: "not a setting", soulDrift: "not a setting", waitingForTeammates: "not a setting", mainThreadChoice: "not a setting", mainThreadId: "not a setting",
-  hidden: "not a setting", welcomed: "not a setting", chiefOfStaff: "not a setting", defaultBot: "not a setting", 
+  hidden: "not a setting", pausedByArchive: "not a setting", welcomed: "not a setting", chiefOfStaff: "not a setting", defaultBot: "not a setting", 
   installedPackage: "not a setting",
 };
 const isFilled = (value: unknown) => (value !== null && typeof value === "object" ? Object.keys(value).length > 0 : Boolean(value));

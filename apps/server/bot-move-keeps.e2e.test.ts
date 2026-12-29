@@ -126,6 +126,40 @@ describe.skipIf(process.platform === "win32")("what a bot keeps when it moves", 
     expect(await hook()).toBe(true);
   }, 240_000);
 
+  it("an archived bot's routine and webhook run again once it is unarchived, each on the device it lives on", async () => {
+    const bot = await made("Wren");
+    const { routine } = await ok(laptopC, "POST", "/api/routines", { name: "Rounds", prompt: "Do the rounds.", target: "bot", botId: bot.id, runOn: "here", durationMinutes: 30, schedule: { type: "interval", everyMinutes: 60, anchorAt: Date.now() } });
+    const { webhook } = await ok(laptopC, "POST", "/api/webhooks", { name: "Feeder", prompt: "Read it.", botId: bot.id });
+    const isOn = async (server: LinkedServer, kind: "routines" | "webhooks", id: string) => ((await ok(server, "GET", `/api/${kind}`, undefined, OWN_ONLY))[kind] as any[]).find((one) => one.id === id)?.enabled;
+    await ok(desktopF, "PATCH", `/api/bots/${bot.id}`, { hidden: true });
+    expect([await isOn(laptopC, "routines", routine.id), await isOn(laptopC, "webhooks", webhook.id)]).toEqual([false, false]);
+
+    const { confirm } = await ok(laptopC, "GET", `/api/device-moves/${bot.id}/plan?deviceId=${desktopF.id}`);
+    await moved(bot, laptopC, desktopF, confirm);
+    await expect.poll(async () => (await recordOn(desktopF, bot))?.movedTo, POLL).toBeUndefined();
+    expect(await recordOn(desktopF, bot)).toMatchObject({ hidden: true });
+    expect(await isOn(desktopF, "routines", routine.id)).toBe(false);
+
+    await ok(desktopF, "PATCH", `/api/routines/${routine.id}`, { schedule: { type: "interval", everyMinutes: 60, anchorAt: Date.now() + 15_000 } }, OWN_ONLY);
+    await ok(laptopC, "PATCH", `/api/bots/${bot.id}`, { hidden: false });
+    expect(await isOn(desktopF, "routines", routine.id)).toBe(true);
+    await expect.poll(async () => ((await ok(desktopF, "GET", "/api/routines", undefined, OWN_ONLY)).runs as any[]).filter((run) => run.routineId === routine.id && run.status === "completed").length, { ...POLL, timeout: 120_000 }).toBeGreaterThan(0);
+    await ok(desktopF, "PATCH", `/api/routines/${routine.id}`, { enabled: false }, OWN_ONLY);
+    await idle(desktopF, bot);
+
+    await moved(bot, desktopF, laptopC);
+    await expect.poll(() => isOn(laptopC, "webhooks", webhook.id), POLL).toBe(true);
+
+    const again = await ok(laptopC, "GET", `/api/device-moves/${bot.id}/plan?deviceId=${desktopF.id}`);
+    await moved(bot, laptopC, desktopF, again.confirm);
+    await ok(desktopF, "PATCH", `/api/bots/${bot.id}`, { hidden: true });
+    await moved(bot, desktopF, laptopC);
+    await expect.poll(async () => (await recordOn(laptopC, bot))?.movedTo, POLL).toBeUndefined();
+    expect(await isOn(laptopC, "webhooks", webhook.id)).toBe(false);
+    await ok(laptopC, "PATCH", `/api/bots/${bot.id}`, { hidden: false });
+    expect(await isOn(laptopC, "webhooks", webhook.id)).toBe(true);
+  }, 300_000);
+
   it("keeps every wait on the device it was leaving when the move stops halfway, they still fire there, and the person hears why it did not move", async () => {
     const bot = await made("Osprey");
     const report = join(scratch, "report.txt");

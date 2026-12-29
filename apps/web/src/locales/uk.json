@@ -440,6 +440,8 @@
   "sidebar.bot.archived": "{name} архівовано",
   "sidebar.confirm.archiveTitle": "Архівувати {name}?",
   "sidebar.confirm.deleteTitle": "Видалити {name}?",
+  "confirm.botArchive": "Він переміститься до архівованих ботів унизу бічної панелі. Його чати збережуться, і його можна відновити.",
+  "confirm.botArchivePauses": "До того часу його рутини й вебхуки буде призупинено.",
   "sidebar.archived.title": "Архівовані боти",
   "sidebar.archived.subtitle": "Розмови зберігаються, доки ви самі не вирішите видалити бота.",
   "sidebar.archived.restoreAll": "Відновити всі",

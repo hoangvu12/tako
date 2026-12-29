@@ -4969,6 +4969,7 @@
   "confirm.botDelete": "Its chats, memory, files and private desktop go too. This can't be undone.",
   "confirm.botDeleteChief": "It's your chief of staff. Archive it instead to keep its chats.",
   "confirm.botArchive": "It moves to the archived bots at the foot of the sidebar. Its chats are kept and you can unarchive it.",
+  "confirm.botArchivePauses": "Its routines and webhooks pause until then.",
   "confirm.archivedDeleteAll": "Their chats and files go too. This can't be undone.",
   "confirm.signOut": "Bots using it need it signed in again. Running tasks keep going.",
   "confirm.signOutStopsWork": "Bots using it need it signed in again. Anything they are doing with it right now stops.",

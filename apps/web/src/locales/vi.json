@@ -572,6 +572,8 @@
   "sidebar.bot.archived": "Đã lưu trữ {name}",
   "sidebar.confirm.archiveTitle": "Lưu trữ {name}?",
   "sidebar.confirm.deleteTitle": "Xóa {name}?",
+  "confirm.botArchive": "Bot sẽ chuyển vào mục bot đã lưu trữ ở cuối thanh bên. Các cuộc trò chuyện được giữ lại và bạn có thể khôi phục bot.",
+  "confirm.botArchivePauses": "Cho đến lúc đó, các tác vụ định kỳ và webhook của bot sẽ tạm dừng.",
   "sidebar.archived.title": "Bot đã lưu trữ",
   "sidebar.archived.subtitle": "Các cuộc trò chuyện được giữ lại cho đến khi bạn chọn xóa bot.",
   "sidebar.archived.restoreAll": "Khôi phục tất cả",
