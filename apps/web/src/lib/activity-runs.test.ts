@@ -320,6 +320,19 @@ describe("advanced mode's turn folds", () => {
       expect(order([step, steer, asked])).toEqual([[step.id, asked.id], steer.id]);
     });
 
+    it.each([
+      ["was stopped", "stopped: You stopped this"],
+      ["failed", "error: API Error: 529 Overloaded"],
+    ])("stands under the end of a turn that %s when the bot starts the next one by itself", (_how, name) => {
+      const old = turn(tool("Read"), "ended"), end = turn(tool(name, false), "ended"), asked = card(), next = turn(tool("Bash"), "own");
+      expect(order([old, end, asked, next])).toEqual([[old.id], end.id, asked.id, [next.id]]);
+    });
+
+    it("stays among the steps when the turn went on after another card ran out of time", () => {
+      const step = turn(tool("Read"), "goes-on"), ranOut = turn(tool("error: Nobody answered in time.", false), "goes-on"), asked = card(), after = turn(tool("Bash"), "goes-on");
+      expect(order([step, ranOut, asked, after])).toEqual([[step.id, asked.id, after.id], ranOut.id]);
+    });
+
     it("stays outside a turn it was not asked in", () => {
       const old = turn(tool("Read"), "stopped"), ask = said("Again, please."), asked = card(), next = turn(tool("Bash"), "second");
       expect(order([old, ask, asked, next])).toEqual([[old.id], ask.id, asked.id, [next.id]]);

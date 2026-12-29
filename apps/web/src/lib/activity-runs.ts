@@ -39,6 +39,9 @@ function foldable(message: Message): boolean {
 export const isAnsweredCard = ({ kind, card, helperIntro }: Message): boolean =>
   Boolean(kind === "options" && card?.requestId && !card.computer && !helperIntro && (card.answered || card.dismissed || card.expired));
 
+const mayEndTurnUnanswered = (message: Message): boolean =>
+  statusActivity(message)?.kind === "stopped" || Boolean(message.tool && !message.tool.partial && failedTurnCause(message.tool.name) !== null);
+
 type TurnFold = Extract<TranscriptItem, { kind: "turn" }>;
 
 function turnStartedAt(messages: readonly Message[], firstIndex: number): number {
@@ -91,14 +94,15 @@ function advancedTurnFolds(messages: Message[]) {
   };
   const lastRow = new Map(messages.map((message, index) => [message.turnId, index]));
   const turnOf = new Map<string, string>();
-  let around: { turnId: string; personWrote: boolean } | undefined;
+  let around: { turnId: string; mayBeOver: boolean } | undefined;
   messages.forEach((message, index) => {
     if (message.turnId && inFold(message, index)) {
-      around = { turnId: message.turnId, personWrote: false };
+      around = { turnId: message.turnId, mayBeOver: false };
       turnOf.set(message.id, message.turnId);
     } else if (around && message.turnTerminal && message.turnId === around.turnId) around = undefined;
-    else if (around && message.role === "user" && message.kind === "text" && !message.reaction && !message.steered) around.personWrote = true;
-    else if (around && isAnsweredCard(message) && (!around.personWrote || lastRow.get(around.turnId)! > index)) turnOf.set(message.id, around.turnId);
+    else if (around && mayEndTurnUnanswered(message)) around.mayBeOver = true;
+    else if (around && message.role === "user" && message.kind === "text" && !message.reaction && !message.steered) around.mayBeOver = true;
+    else if (around && isAnsweredCard(message) && (!around.mayBeOver || lastRow.get(around.turnId)! > index)) turnOf.set(message.id, around.turnId);
   });
   const folds = settledTurnFolds(messages, (message, turnId) => turnOf.get(message.id) === turnId);
   const ended = new Set(messages.filter((one) => one.turnTerminal && one.turnId).map((one) => one.turnId));
