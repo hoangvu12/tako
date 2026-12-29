@@ -15,7 +15,7 @@ import { CONNECT_CARD_SCENARIOS } from "./connect-card-samples";
 import { tripsCard } from "./design-samples";
 import { DRAFT_SCENARIOS } from "./draft-samples";
 import { JOB_OFFER_SCENARIOS } from "./job-offer-samples";
-import { BOOKED, BOOKING_AT_EIGHT, BOOKING_FORM, BOOKING_PICKED, BOOKING_SENT, FROM_THE_RESTAURANT, MENU_BY_EMAIL, PLACE, PLACE_DATA, PREFERENCES, RUNS_BY_ENGINE, RUNS_THIS_WEEK, uiCardRow } from "./ui-card-samples";
+import { BOOKED, BOOKING_AT_EIGHT, BOOKING_FORM, BOOKING_PICKED, BOOKING_SENT, FROM_THE_RESTAURANT, MENU_BY_EMAIL, PLACE, PLACE_DATA, PREFERENCES, RUNS_BY_ENGINE, RUNS_THIS_WEEK, uiCardRow, shortCardRow, WHICH_DAY, MORNING_REPORT, INVITE } from "./ui-card-samples";
 
 export const GALLERY_IMAGE = "gallery-photo.png";
 export const GALLERY_WIDE_IMAGE = "gallery-wide.png";
@@ -292,6 +292,29 @@ const RAW_SCENARIOS: GalleryScenario[] = [
       bot("Booked. Osteria Lume has you down for Friday at 20:00."),
       uiCard(BOOKING_AT_EIGHT.map((one) => (one.id === "title" ? { ...one, text: "#### Booked: table for 2 at Osteria Lume" } : one)), { version: 3, done: true }),
     ],
+  },
+  {
+    id: "ui-card-questions",
+    title: "UI cards that ask: one choice open, picked and answered in own words, days with a time, and a form open, answered and turned down",
+    messages: () => {
+      const at = (componentId: string, label: string) => ({ settled: { componentId, label, at: base } });
+      return [
+        user("Can you plan dinner with Ana?"),
+        row("ui", shortCardRow(WHICH_DAY)),
+        row("ui", shortCardRow(WHICH_DAY, at("day", "Saturday"))),
+        user("Saturday"),
+        row("ui", shortCardRow(WHICH_DAY, at("day", "Any day after the 20th"))),
+        user("Any day after the 20th"),
+        bot("Noted. And the morning report you asked for:"),
+        row("ui", shortCardRow(MORNING_REPORT)),
+        bot("Here is the invite."),
+        row("ui", shortCardRow(INVITE)),
+        row("ui", shortCardRow(INVITE, at("send", "Send invite"))),
+        user("Send invite"),
+        row("ui", shortCardRow(INVITE, at("skip", "Not now"))),
+        user("Not now"),
+      ];
+    },
   },
   {
     id: "ui-card-inputs",

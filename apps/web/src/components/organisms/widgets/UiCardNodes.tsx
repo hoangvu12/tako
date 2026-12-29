@@ -2,7 +2,7 @@ import { useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNod
 import { ChevronLeft, ChevronRight } from "@/icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { UI_INPUTS, uiAccessibleLabel, uiButtonLabel, uiChildren, uiHeading, uiString, type UiCardPayload, type UiComponent, type UiScope } from "../../../../../../packages/shared/ui-card";
+import { UI_INPUTS, uiAccessibleLabel, uiButtonLabel, uiButtonLink, uiChildIds, uiChildren, uiHeading, uiString, type UiCardPayload, type UiComponent, type UiScope } from "../../../../../../packages/shared/ui-card";
 import { Button, type ButtonLook } from "@/components/atoms/Button";
 import { IconButton } from "@/components/atoms/IconButton";
 import { TabList, TabPanel, Tabs } from "@/components/atoms/Tabs";
@@ -43,6 +43,11 @@ type Place = { id: string; scope: UiScope; at: Tap };
 const weighted = (component: UiComponent): CSSProperties | undefined =>
   typeof component.weight === "number" ? { flex: `${component.weight} 1 0%`, minWidth: 0 } : undefined;
 
+const holdsInputs = (component: UiComponent, at: Tap): boolean => uiChildIds(component).some((id) => {
+  const child = at.components.get(id);
+  return child !== undefined && (UI_INPUTS.has(child.component) || (child.component === "Row" && holdsInputs(child, at)));
+});
+
 export const tapKey = (id: string, scope: UiScope) => `${id}@${scope.path}`;
 
 export function UiNode({ id, scope, at, opens }: Place & { opens?: () => void }): ReactNode {
@@ -69,13 +74,13 @@ export function UiNode({ id, scope, at, opens }: Place & { opens?: () => void })
     }
     case "Row":
       return (
-        <div data-ui-component={id} style={style} className={cn("flex min-w-0 flex-wrap gap-2", justify(component.justify), ALIGN[String(component.align ?? "stretch")])}>
+        <div data-ui-component={id} style={style} className={cn("flex min-w-0 flex-wrap", holdsInputs(component, at) ? "gap-3" : "gap-2", justify(component.justify), ALIGN[String(component.align ?? "stretch")])}>
           {kids()}
         </div>
       );
     case "Column":
       return (
-        <div data-ui-component={id} style={style} className={cn("flex min-w-0 flex-col gap-2", justify(component.justify), ALIGN[String(component.align ?? "stretch")])}>
+        <div data-ui-component={id} style={style} className={cn("flex min-w-0 flex-col", holdsInputs(component, at) ? "gap-3" : "gap-2", component.align === undefined && "[&>[data-ui-button]]:self-start", justify(component.justify), ALIGN[String(component.align ?? "stretch")])}>
           {kids()}
         </div>
       );
@@ -89,12 +94,12 @@ export function UiNode({ id, scope, at, opens }: Place & { opens?: () => void })
       const label = uiButtonLabel(at.card, component, scope);
       const busy = at.pending === tapKey(id, scope);
       return (
-        <span style={style} className="flex max-w-full shrink-0 @max-[400px]/uicard:min-w-0 @max-[400px]/uicard:flex-auto">
+        <span data-ui-button="" style={style} className="flex max-w-full shrink-0 @max-[400px]/uicard:min-w-0 @max-[400px]/uicard:flex-auto">
           <Button
             data-ui-component={id}
             look={BUTTON_LOOKS[String(component.variant ?? "default")]}
             size="card"
-            disabled={at.card.done || at.pending !== undefined}
+            disabled={at.pending !== undefined || (at.card.done && !opens && !uiButtonLink(at.card, component, scope))}
             busy={busy}
             aria-label={label}
             onClick={(event) => {

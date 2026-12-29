@@ -102,7 +102,7 @@ it("shows a UI card in a bot's own conversation, and a tap reaches the bot as th
     let token = await turnToken(bot.threadId);
 
     const refused: Array<[unknown, string | RegExp]> = [
-      [surface([{ id: "root", component: "Spinner" }]), `component "root": unknown component "Spinner". This card can use Text, Image, Icon, Video, AudioPlayer, Row, Column, List, Card, Tabs, Divider, Modal, Button, TextField, CheckBox, ChoicePicker, Slider, DateTimeInput, and from Tako's catalog Badge, Progress, Markdown, CodeBlock, Table, Chart, Carousel and NumberStepper.`],
+      [surface([{ id: "root", component: "Spinner" }]), `component "root": unknown component "Spinner". This card can use Text, Image, Icon, Video, AudioPlayer, Row, Column, List, Card, Tabs, Divider, Modal, Button, TextField, CheckBox, ChoicePicker, Slider, DateTimeInput, and from Tako's catalog Badge, Progress, Markdown, CodeBlock, Table, Chart, Carousel, NumberStepper and DayPicker.`],
       [surface([{ id: "root", component: "Column", children: ["title", "ghost"] }, BOOKING[2]]), 'component "root": child "ghost" is not a component in this card.'],
       [surface([{ id: "root", component: "Card", child: "inner" }, { id: "inner", component: "Column", children: ["root"] }]), "components form a cycle: root > inner > root."],
       [surface([{ id: "root", component: "Text", text: "x".repeat(40_000) }]), /^the card is \d+ bytes; the limit is 32000\.$/],
@@ -199,7 +199,7 @@ it("shows a UI card in a bot's own conversation, and a tap reaches the bot as th
     for (const [id, value] of Object.entries(ENTERED)) expect(await enter(id, value)).toEqual({ ok: true });
     expect(await enter("note", "Late", 409, 2)).toMatchObject({ error: "This card changed. Check it and enter that again.", message: { id: form.messageId, ui: { version: 1 } } });
     expect(await enter("party", 11, 400)).toEqual({ error: 'The value for NumberStepper "party" must be a number in the input\'s range.' });
-    expect(await enter("seating", ["bar"], 400)).toEqual({ error: 'The value for ChoicePicker "seating" must be a list of the picker\'s option values: in, out.' });
+    expect(await enter("seating", ["in", "out"], 400)).toEqual({ error: 'The value for ChoicePicker "seating" must hold one value at most.' });
     expect(await enter("book", "x", 400)).toEqual({ error: "That input is not on this card." });
 
     expect((await transcript()).find((message) => message.id === form.messageId)).toMatchObject({ ui: { version: 1, dataModel: { form: ENTERED } } });

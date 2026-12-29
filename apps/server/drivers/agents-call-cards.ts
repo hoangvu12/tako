@@ -1,5 +1,6 @@
 import { agentsCallMember } from "../../../packages/shared/agents-tool-names.ts";
 import { parseShowHtmlInput, parseUpdateHtmlInput } from "../../../packages/shared/app.ts";
+import { uiCannotSend } from "../../../packages/shared/ui-card.ts";
 import { readShowUi } from "../../../packages/shared/ui-card-short.ts";
 import { parseWidgetInput, widgetAdvice } from "../../../packages/shared/widget.ts";
 
@@ -43,9 +44,10 @@ async function callUiTool(args: Json, context: ToolCallContext): Promise<ToolCal
   if (answer.body.deleted === true) return { text: `UI card ${id} is removed from the chat.` };
   const masked = answer.body.masked === true ? " Something in it read as a secret and was masked before it was stored. Never put secrets in a card." : "";
   const version = String(answer.body.version ?? 1);
+  const unsent = parsed && uiCannotSend(parsed.value) ? " Nothing on this card sends what the person enters: if you need it, add a Button with card_id." : "";
   if (args.done === true) return { text: `UI card ${id} is done at version ${version}: read-only now, and it can no longer change.${masked}` };
   return {
-    text: `${updating ? `Updated UI card ${id}` : `Shown as UI card ${id}`}, version ${version}. A tap arrives as the person's next message, their own request; a typed reply that clearly picks is their answer, and an unclear one on a consequential choice gets one short question. Do what does not depend on it, then end your turn.${masked}`,
+    text: `${updating ? `Updated UI card ${id}` : `Shown as UI card ${id}`}, version ${version}. A tap arrives as the person's next message, their own request; a typed reply that clearly picks is their answer, and an unclear one on a consequential choice gets one short question. Do what does not depend on it, then end your turn.${masked}${unsent}`,
   };
 }
 

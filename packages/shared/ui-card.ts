@@ -1,7 +1,7 @@
 import { isRecord, type JsonObject, type JsonValue } from "./json.ts";
 import { UI_CATALOGS, UI_TAKO_CATALOG, uiBoundProblem, uiEvaluate, uiPointerProblem, uiPressCallProblem, uiText, uiTruthy } from "./ui-card-functions.ts";
 import { UI_ICON_NAMES } from "./ui-icons.ts";
-import { WIDGET_LIMITS } from "./widget.ts";
+import { dayList, WIDGET_LIMITS, WIDGET_WEEKDAYS } from "./widget.ts";
 
 export const UI_CARD_LIMITS = {
   bytes: WIDGET_LIMITS.bytes, nodes: WIDGET_LIMITS.nodes, depth: WIDGET_LIMITS.depth, text: WIDGET_LIMITS.text, fallback: WIDGET_LIMITS.fallback, label: WIDGET_LIMITS.label,
@@ -19,12 +19,23 @@ export interface UiCard {
   sendDataModel?: true;
 }
 
+/** The tap that answered the card and folded it, until the bot changes the card. `queueId` is set while that answer waits
+ * behind a running turn: cancelling it opens the card again. */
+export interface UiCardSettled {
+  componentId: string;
+  label: string;
+  at: number;
+  sendId?: string;
+  queueId?: string;
+}
+
 /** A UI card row (kind "ui"): the card a bot built with show_ui. `version` starts at 1 and goes up with every update; a
  * card action names the version it was tapped on. A `done` card is read-only; a `deleted` one is gone from the chat.
  * `text` on the message is the card's readable fallback. */
 export interface UiCardPayload extends UiCard {
   v: 1;
   version: number;
+  settled?: UiCardSettled;
   done?: true;
   deleted?: true;
 }
@@ -33,10 +44,10 @@ const BASIC_COMPONENTS = [
   "Text", "Image", "Icon", "Video", "AudioPlayer", "Row", "Column", "List", "Card", "Tabs", "Divider", "Modal", "Button",
   "TextField", "CheckBox", "ChoicePicker", "Slider", "DateTimeInput",
 ] as const;
-const TAKO_COMPONENTS = ["Badge", "Progress", "Markdown", "CodeBlock", "Table", "Chart", "Carousel", "NumberStepper"] as const;
+const TAKO_COMPONENTS = ["Badge", "Progress", "Markdown", "CodeBlock", "Table", "Chart", "Carousel", "NumberStepper", "DayPicker"] as const;
 type UiComponentName = (typeof BASIC_COMPONENTS)[number] | (typeof TAKO_COMPONENTS)[number];
 const CAN_USE = `This card can use ${BASIC_COMPONENTS.join(", ")}, and from Tako's catalog ${TAKO_COMPONENTS.slice(0, -1).join(", ")} and ${TAKO_COMPONENTS.at(-1)}.`;
-export const UI_INPUTS: ReadonlySet<string> = new Set(["TextField", "CheckBox", "ChoicePicker", "Slider", "DateTimeInput", "NumberStepper"]);
+export const UI_INPUTS: ReadonlySet<string> = new Set(["TextField", "CheckBox", "ChoicePicker", "Slider", "DateTimeInput", "NumberStepper", "DayPicker"]);
 const MESSAGE_KINDS = ["createSurface", "updateComponents", "updateDataModel", "deleteSurface", "callRendererFunction", "agentFunctionResponse"];
 
 export const UI_TEXT_VARIANTS = ["caption", "body"] as const;
@@ -117,12 +128,14 @@ const options: Check = (value, catalog) => {
   if (!Array.isArray(value) || value.length === 0) return "must be a non-empty list of {label, value}";
   const seen = new Set<string>();
   for (const option of value) {
-    if (!isRecord(option) || Object.keys(option).some((key) => key !== "label" && key !== "value")) return "must be a list of {label, value}";
+    if (!isRecord(option) || Object.keys(option).some((key) => key !== "label" && key !== "value" && key !== "description")) return "must be a list of {label, value, description?}";
     if (typeof option.value !== "string" || !option.value) return "value must be a non-empty string";
     if (seen.has(option.value)) return `has the value ${JSON.stringify(option.value)} twice`;
     seen.add(option.value);
     const problem = dynamicString(option.label, catalog);
     if (problem) return `label ${problem}`;
+    const about = option.description === undefined ? undefined : dynamicString(option.description, catalog);
+    if (about) return `description ${about}`;
   }
   return undefined;
 };
@@ -242,7 +255,7 @@ const FIELDS: Record<UiComponentName, { required: string[]; fields: Record<strin
   Row: { required: ["children"], fields: { children, justify: oneOf(UI_ROW_JUSTIFY), align: oneOf(UI_ALIGN), weight } },
   Column: { required: ["children"], fields: { children, justify: oneOf(UI_ROW_JUSTIFY), align: oneOf(UI_ALIGN), weight } },
   Card: { required: ["child"], fields: { child: reference, weight } },
-  Button: { required: ["child", "action"], fields: { child: reference, variant: oneOf(UI_BUTTON_VARIANTS), action, "@checks": checks, weight } },
+  Button: { required: ["child", "action"], fields: { child: reference, variant: oneOf(UI_BUTTON_VARIANTS), action, keepsOpen: flag, "@checks": checks, weight } },
   List: { required: ["children"], fields: { children, direction: oneOf(UI_LIST_DIRECTIONS), align: oneOf(UI_ALIGN), weight } },
   Tabs: { required: ["tabs"], fields: { tabs, weight } },
   Modal: { required: ["trigger", "content"], fields: { trigger: reference, content: reference, weight } },
@@ -266,12 +279,18 @@ const FIELDS: Record<UiComponentName, { required: string[]; fields: Record<strin
   CheckBox: { required: ["label", "value"], fields: { label: dynamicString, value: inputValue, weight } },
   ChoicePicker: {
     required: ["options", "value"],
-    fields: { label: dynamicString, variant: oneOf(UI_CHOICE_VARIANTS), options, value: inputValue, displayStyle: oneOf(UI_CHOICE_STYLES), filterable: () => "is not supported yet", weight },
+    fields: { label: dynamicString, variant: oneOf(UI_CHOICE_VARIANTS), options, value: inputValue, displayStyle: oneOf(UI_CHOICE_STYLES), allowOther: flag, filterable: () => "is not supported yet", weight },
+    whole: (picker) => (picker.allowOther === true && !isSingleList(picker) ? "allowOther is only for a ChoicePicker with one choice that is not drawn as chips" : undefined),
   },
   Slider: { required: ["value", "max"], fields: { label: dynamicString, min: number, max: number, value: inputValue, steps: wholeCount, weight } },
   DateTimeInput: { required: ["value"], fields: { label: dynamicString, value: inputValue, enableDate: flag, enableTime: flag, min: dynamicString, max: dynamicString, weight } },
   NumberStepper: { required: ["value"], fields: { label: dynamicString, value: inputValue, min: number, max: number, step: positive, weight } },
+  DayPicker: { required: ["value"], fields: { label: dynamicString, value: inputValue, weight } },
 };
+
+function isSingleList(picker: Record<string, unknown>): boolean {
+  return picker.component === "ChoicePicker" && picker.variant !== "multipleSelection" && picker.displayStyle !== "chips";
+}
 
 export type UiParse<T> = { ok: true; value: T } | { ok: false; error: string };
 
@@ -702,8 +721,43 @@ export function uiButtonLink(card: CardData, button: UiComponent, scope: UiScope
   return /^https?:\/\/\S+$/i.test(url) ? { opens: url } : { blocked: true };
 }
 
+export const uiRecords = (list: JsonValue | undefined): JsonObject[] => (Array.isArray(list) ? list.flatMap((one) => (isRecord(one) ? [one] : [])) : []);
+
+function readableLines(card: CardData, component: UiComponent, scope: UiScope): string[] {
+  const words = (value: JsonValue | undefined) => uiString(value, scope, card.dataModel).trim();
+  const fields = uiRecords;
+  if (UI_INPUTS.has(component.component)) {
+    const name = words(component.label) || uiAccessibleLabel(component) || "";
+    if (component.component === "ChoicePicker") return [name, ...fields(component.options).map((option) => `- ${words(option.label)}`)];
+    const entered = enteredText(component, uiInputValue(card, component, scope), scope, card.dataModel);
+    return [entered ? `${name}: ${entered}` : name];
+  }
+  switch (component.component) {
+    case "Text": case "Badge": case "Markdown":
+      return [uiHeading(words(component.text)).text];
+    case "CodeBlock":
+      return [words(component.code)];
+    case "Image": case "AudioPlayer":
+      return [words(component.description)];
+    case "Progress":
+      return [[words(component.label), `${Math.round(Number(component.value) * 100)}%`].filter(Boolean).join(" ")];
+    case "Table": {
+      const columns = fields(component.columns);
+      const rows = uiRecords(uiValue(component.rows, scope, card.dataModel)).map((row) => columns.map((column) => uiText(row[String(column.field)])).join(" | "));
+      return [columns.map((column) => uiText(column.header)).join(" | "), ...rows];
+    }
+    case "Chart": {
+      const series = fields(component.series);
+      const value = (row: JsonObject, one: JsonObject) => [series.length > 1 ? uiText(one.label ?? one.field) : "", uiText(row[String(one.field)])].filter(Boolean).join(" ");
+      return [words(component.title), ...uiRecords(uiValue(component.data, scope, card.dataModel)).map((row) => `${uiText(row[String(component.xField)])}: ${series.map((one) => value(row, one)).join(", ")}`)];
+    }
+    default:
+      return [];
+  }
+}
+
 export function uiCardFallbackText(card: UiCard): string {
-  const text = textsDrawn(card).join("\n");
+  const text = [...uiDrawn(card)].flatMap(({ component, scope }) => readableLines(card, component, scope)).filter(Boolean).join("\n");
   return text.length <= UI_CARD_LIMITS.fallback ? text : `${text.slice(0, UI_CARD_LIMITS.fallback - 1).trimEnd()}…`;
 }
 
@@ -731,8 +785,11 @@ function enteredText(component: UiComponent, value: JsonValue | undefined, scope
     case "ChoicePicker": {
       const options = Array.isArray(component.options) ? component.options.flatMap((option) => (isRecord(option) ? [option] : [])) : [];
       const picked = Array.isArray(value) ? options.filter((option) => value.includes(option.value as JsonValue)) : [];
-      return picked.map((option) => uiString(option.label as JsonValue, scope, data)).join(", ");
+      const own = Array.isArray(value) ? value.filter((one): one is string => typeof one === "string" && !options.some((option) => option.value === one)) : [];
+      return [...picked.map((option) => uiString(option.label as JsonValue, scope, data)), ...own].join(", ");
     }
+    case "DayPicker":
+      return Array.isArray(value) ? dayList(WIDGET_WEEKDAYS.filter((day) => value.includes(day)).join(",")) : "";
     case "DateTimeInput":
       return typeof value === "string" ? value.replace("T", " ") : "";
     default:
@@ -749,31 +806,70 @@ function enteredLines(card: CardData): string[] {
   });
 }
 
+function isReadElsewhere(card: CardData, input: UiComponent): boolean {
+  const own = isRecord(input.value) ? input.value["@path"] : undefined;
+  if (typeof own !== "string") return false;
+  return card.components.some((component) => component.id !== input.id && bindingsOf(component).some(({ field, path }) =>
+    path !== undefined && !field.startsWith("action") && !field.startsWith("@checks") && (path === own || own.startsWith(`${path}/`) || path.startsWith(`${own}/`))));
+}
+
+const sendsEvent = (component: UiComponent) => component.component === "Button" && isRecord(component.action) && isRecord(component.action.event);
+
+/** A single choice takes the person's own words too, unless the bot says no or the choice filters something on the card. */
+export function uiTakesOwnWords(card: CardData, input: UiComponent): boolean {
+  return isSingleList(input) && input.allowOther !== false && (input.allowOther === true || !isReadElsewhere(card, input));
+}
+
+/** The one choice a card is about: nothing else on it is entered or sent, so picking an option is the whole answer. */
+export function uiPickOne(card: CardData): UiComponent | undefined {
+  const drawn = [...uiDrawn(card)];
+  const inputs = drawn.filter(({ component }) => UI_INPUTS.has(component.component));
+  const only = inputs[0];
+  if (!only || inputs.length !== 1 || only.scope.path || !isSingleList(only.component) || isReadElsewhere(card, only.component)) return undefined;
+  return drawn.some(({ component }) => sendsEvent(component)) ? undefined : only.component;
+}
+
+/** Whether the person can enter something on the card that no button sends and nothing on it uses. */
+export function uiCannotSend(card: CardData): boolean {
+  const drawn = [...uiDrawn(card)];
+  return !uiPickOne(card) && !drawn.some(({ component }) => sendsEvent(component))
+    && drawn.some(({ component }) => UI_INPUTS.has(component.component) && !isReadElsewhere(card, component));
+}
+
+/** A button drawn for one item of a list acts on that item, so the card stays open for the others. */
+export function uiTapAnswers(card: CardData, tap: { componentId: string; scope?: string }): boolean {
+  return !tap.scope && card.components.find((component) => component.id === tap.componentId)?.keepsOpen !== true;
+}
+
 export function uiCardAction(card: UiCardPayload, tap: { cardId: string; componentId: string; scope?: string }, at: Date): { action: UiCardAction; label: string; text: string } | undefined {
+  const picker = uiPickOne(card);
+  if (picker?.id === tap.componentId && !tap.scope) {
+    const value = uiInputValue(card, picker, UI_ROOT_SCOPE);
+    const label = enteredText(picker, value, UI_ROOT_SCOPE, card.dataModel);
+    return label ? { action: sentAction(card, tap.cardId, picker.id, "pick", { value: value ?? null }, at), label, text: label } : undefined;
+  }
   const place = [...uiDrawn(card)].find(({ component, scope }) => component.id === tap.componentId && component.component === "Button" && scope.path === (tap.scope ?? ""));
   const event = isRecord(place?.component.action) && isRecord(place.component.action.event) ? place.component.action.event : undefined;
   if (!place || !event || typeof event.name !== "string") return undefined;
   const context = isRecord(event.context) ? event.context : {};
   const label = uiButtonLabel(card, place.component, place.scope);
   return {
-    action: {
-      name: event.name,
-      surfaceId: card.surfaceId,
-      sourceComponentId: place.id,
-      timestamp: at.toISOString(),
-      context: Object.fromEntries(Object.entries(context).map(([key, value]) => [key, uiValue(value as JsonValue, place.scope, card.dataModel) ?? null])),
-      cardId: tap.cardId,
-      version: card.version,
-      ...(card.sendDataModel ? { dataModel: card.dataModel ?? {} } : {}),
-    },
+    action: sentAction(card, tap.cardId, place.id, event.name, Object.fromEntries(Object.entries(context).map(([key, value]) => [key, uiValue(value as JsonValue, place.scope, card.dataModel) ?? null])), at),
     label,
     text: [label, ...enteredLines(card)].join("\n"),
   };
 }
 
+function sentAction(card: UiCardPayload, cardId: string, sourceComponentId: string, name: string, context: Record<string, JsonValue>, at: Date): UiCardAction {
+  return {
+    name, surfaceId: card.surfaceId, sourceComponentId, timestamp: at.toISOString(), context, cardId, version: card.version,
+    ...(card.sendDataModel ? { dataModel: card.dataModel ?? {} } : {}),
+  };
+}
+
 const DATE_TIME_FORMS = { date: /^\d{4}-\d{2}-\d{2}$/, time: /^\d{2}:\d{2}$/, both: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/ };
 
-export function uiInputValueProblem(component: UiComponent, value: unknown): Problem {
+export function uiInputValueProblem(component: UiComponent, value: unknown, takesOwnWords = false): Problem {
   const inRange = (low: JsonValue | undefined, high: JsonValue | undefined) =>
     typeof value === "number" && Number.isFinite(value) && !(typeof low === "number" && value < low) && !(typeof high === "number" && value > high)
       ? undefined : "must be a number in the input's range";
@@ -784,9 +880,12 @@ export function uiInputValueProblem(component: UiComponent, value: unknown): Pro
       return typeof value === "boolean" ? undefined : "must be true or false";
     case "ChoicePicker": {
       const offered = Array.isArray(component.options) ? component.options.map((option) => (isRecord(option) ? option.value : undefined)) : [];
-      if (!Array.isArray(value) || !value.every((one) => typeof one === "string" && offered.includes(one))) return `must be a list of the picker's option values: ${offered.filter((one) => typeof one === "string").join(", ")}`;
+      const fits = (one: unknown) => typeof one === "string" && (offered.includes(one) || (takesOwnWords && one.trim() !== "" && one.length <= WIDGET_LIMITS.fieldValue));
+      if (!Array.isArray(value) || !value.every(fits)) return `must be a list of the picker's option values: ${offered.filter((one) => typeof one === "string").join(", ")}`;
       return component.variant === "multipleSelection" || value.length <= 1 ? undefined : "must hold one value at most";
     }
+    case "DayPicker":
+      return Array.isArray(value) && value.every((day) => WIDGET_WEEKDAYS.includes(day)) ? undefined : `must be a list of ${WIDGET_WEEKDAYS.join(", ")}`;
     case "Slider":
       return inRange(component.min ?? 0, component.max);
     case "NumberStepper":
@@ -809,7 +908,7 @@ export function uiInputWrite(card: CardData, input: { componentId: string; scope
   const place = [...uiDrawn(card)].find(({ component, scope }) => component.id === input.componentId && UI_INPUTS.has(component.component) && scope.path === (input.scope ?? ""));
   const binding = place && isRecord(place.component.value) ? place.component.value["@path"] : undefined;
   if (!place || typeof binding !== "string") return fail("That input is not on this card.");
-  const problem = uiInputValueProblem(place.component, input.value);
+  const problem = uiInputValueProblem(place.component, input.value, uiTakesOwnWords(card, place.component));
   if (problem) return fail(`The value for ${place.component.component} "${place.id}" ${problem}.`);
   return { ok: true, value: writeAt(card.dataModel, keysOf(binding, place.scope), input.value as JsonValue) ?? {} };
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { readShowUi, readUiUpdate } from "./ui-card-short.ts";
-import type { UiCard } from "./ui-card.ts";
+import { uiCannotSend, uiCardAction, uiCardFallbackText, uiInputWrite, uiPickOne, uiTakesOwnWords, type UiCard } from "./ui-card.ts";
 
 const BASIC = "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json";
 const TAKO = "https://github.com/hoangvu12/tako/a2ui/v1_0/catalog.json";
@@ -93,6 +93,50 @@ describe("readShowUi", () => {
     expect(refusal({ messages: [{ updateComponents: { components: [{ id: "root", component: "Text", text: "Ready?" }, { component: "Button", text: "Go" }] } }] })).toMatch(/is on no part of the card/);
     expect(refusal({ components: [{ component: "ChoicePicker", label: "Day", options: [{ label: "Mon", value: { toString: null } }], value: "Mon" }] })).toMatch(/^component "root": value must be a list/);
     expect(refusal({ components: [{ component: { toString: null } }] })).toBe('component "root": component must name what it is, like component:"Text".');
+  });
+});
+
+describe("a choice on a card", () => {
+  const day = { id: "day", component: "ChoicePicker", label: "Which day?", options: [{ label: "Friday", description: "Quiet" }, "Saturday"] };
+  const picksOne = (...components: unknown[]) => uiPickOne(shown({ components }))?.id;
+
+  it("is the whole question when nothing else on the card is entered or sent", () => {
+    expect(picksOne(day)).toBe("day");
+    expect(picksOne({ component: "Text", text: "Dinner" }, day, { component: "Button", text: "Menu", action: { functionCall: { "@call": "openUrl", args: { url: "https://example.com" } } } })).toBe("day");
+    expect(picksOne(day, { component: "Button", text: "Send" })).toBeUndefined();
+    expect(picksOne(day, { component: "CheckBox", label: "Remind me" })).toBeUndefined();
+    expect(picksOne({ ...day, variant: "multipleSelection" })).toBeUndefined();
+    expect(picksOne({ ...day, displayStyle: "chips" })).toBeUndefined();
+  });
+
+  it("is no question when it filters something on the card", () => {
+    const card = shown({ components: [{ ...day, value: { "@path": "/day" } }, { component: "Text", text: { "@path": "/day/0" } }] });
+    expect([uiPickOne(card), uiTakesOwnWords(card, byId(card).day!), uiCannotSend(card)]).toEqual([undefined, false, false]);
+  });
+
+  it("takes the person's own words unless the bot says no", () => {
+    const own = (extra: object, value: string[]) => uiInputWrite(shown({ components: [{ ...day, ...extra }] }), { componentId: "day", value });
+    expect(own({}, ["Sunday"])).toEqual({ ok: true, value: { day: ["Sunday"] } });
+    expect(own({}, ["  "]).ok).toBe(false);
+    expect(own({ allowOther: false }, ["Sunday"]).ok).toBe(false);
+    expect(readShowUi({ components: [{ ...day, displayStyle: "chips", allowOther: true }] })).toMatchObject({ ok: false });
+  });
+
+  it("reads well without the card, and says when nothing sends what is entered", () => {
+    const card = shown({ components: [
+      day, { component: "DayPicker", label: "Repeat", value: ["mon", "tue", "wed", "thu", "fri"] }, { component: "DateTimeInput", label: "Time", enableTime: true, value: "08:00" },
+      { component: "Table", columns: [{ header: "Run", field: "run" }, { header: "Cost", field: "cost" }], rows: [{ run: "Mon", cost: 3 }] },
+      { component: "Chart", type: "bar", title: "Cost", data: [{ day: "Mon", cost: 3 }], xField: "day", series: [{ field: "cost" }] },
+      { component: "Progress", label: "Done", value: 0.4 },
+    ] });
+    expect(uiCardFallbackText(card)).toBe("Which day?\n- Friday\n- Saturday\nRepeat: Weekdays\nTime: 08:00\nRun | Cost\nMon | 3\nCost\nMon: 3\nDone 40%");
+    expect(uiCannotSend(card)).toBe(true);
+  });
+
+  it("sends days of the week as a person says them, and only days", () => {
+    const card = shown({ components: [{ id: "days", component: "DayPicker", label: "Days", value: ["sat", "sun"] }, { id: "set", component: "Button", text: "Set" }] });
+    expect(uiCardAction({ v: 1, version: 1, ...card }, { cardId: "m1", componentId: "set" }, new Date(0))?.text).toBe("Set\nDays: Weekends");
+    expect(uiInputWrite(card, { componentId: "days", value: ["someday"] }).ok).toBe(false);
   });
 });
 

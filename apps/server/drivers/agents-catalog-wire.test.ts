@@ -29,18 +29,18 @@ const RESEARCH_TOOLS = ["web_search_many", "x_search", "research_search", "resea
 const FULL = "skills+voice+x";
 
 const BUDGET_BASELINE: Record<string, number> = {
-  "default": 90530,
-  "voice": 91286,
-  "skills": 93497,
-  "skills+voice": 94253,
-  "non-chief": 85155,
-  "voice+non-chief": 85911,
-  "skills+non-chief": 88122,
-  "skills+voice+non-chief": 88878,
-  "skills+voice+x": 99667,
-  "default+legacy-switches": 90530,
-  "default+tako": 91181,
-  "skills+voice+tako": 94904,
+  "default": 91030,
+  "voice": 91786,
+  "skills": 93997,
+  "skills+voice": 94753,
+  "non-chief": 85655,
+  "voice+non-chief": 86411,
+  "skills+non-chief": 88622,
+  "skills+voice+non-chief": 89378,
+  "skills+voice+x": 100167,
+  "default+legacy-switches": 91030,
+  "default+tako": 91681,
+  "skills+voice+tako": 95404,
   "default+opened": 68694,
 };
 

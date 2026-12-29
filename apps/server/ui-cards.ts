@@ -1,6 +1,6 @@
 import { isRecord, type JsonValue } from "../../packages/shared/json.ts";
 import { changesUiCard, readShowUi, readUiUpdate } from "../../packages/shared/ui-card-short.ts";
-import { uiCardAction, uiCardFallbackText, uiInputWrite, UI_CARD_LIMITS, type UiCard, type UiCardAction, type UiCardPayload, type UiComponent } from "../../packages/shared/ui-card.ts";
+import { uiCardAction, uiCardFallbackText, uiInputWrite, uiPickOne, uiTapAnswers, UI_CARD_LIMITS, type UiCard, type UiCardAction, type UiCardPayload, type UiComponent } from "../../packages/shared/ui-card.ts";
 import type { AgentCardStore } from "./chat-widgets.ts";
 import { isSecretName, mask, redactSecretsInText } from "./redact.ts";
 import { conversationLanguage, serverLine } from "./server-lines.ts";
@@ -73,7 +73,8 @@ export function showUiCard(args: {
   }
   const version = existing.version + 1;
   const card = stored(parsed.value, version, done, threadId);
-  store.patchMessage(threadId, input.card_id, { text: card.text, ui: card.ui });
+  const ui = existing.settled && !changesUiCard(input) ? { ...card.ui, settled: existing.settled } : card.ui;
+  store.patchMessage(threadId, input.card_id, { text: card.text, ui });
   args.authored?.(input.card_id);
   return { ok: true, messageId: input.card_id, version, ...(card.masked ? { masked: true as const } : {}) };
 }
@@ -87,7 +88,7 @@ function shownCard(store: Pick<AgentCardStore, "messagesFor">, threadId: string,
   return message?.ui && !message.ui.deleted ? message as CardMessage : undefined;
 }
 
-function liveCardRequest(store: Pick<AgentCardStore, "messagesFor">, threadId: string, request: Record<string, unknown>, malformed: string, changed: string):
+function liveCardRequest(store: Pick<AgentCardStore, "messagesFor">, threadId: string, request: Record<string, unknown>, malformed: string, changed: string, sendId?: string):
   { ok: true; messageId: string; componentId: string; scope?: string; card: UiCardPayload } | UiCardRefusal {
   const { messageId, componentId, version, scope, ...rest } = request;
   if (Object.keys(rest).length || typeof messageId !== "string" || !/^[\w-]+$/.test(messageId) ||
@@ -98,23 +99,32 @@ function liveCardRequest(store: Pick<AgentCardStore, "messagesFor">, threadId: s
   const latest = shownCard(store, threadId, messageId);
   if (!latest) return { ok: false, status: 404, error: "That card is not in this conversation." };
   if (version !== latest.ui.version) return { ok: false, status: 409, error: changed, latest };
+  if (latest.ui.settled && (!sendId || latest.ui.settled.sendId !== sendId)) return { ok: false, status: 409, error: "This was already answered.", latest };
   if (latest.ui.done) return { ok: false, status: 409, error: "This card is done." };
   return { ok: true, messageId, componentId, ...(scope !== undefined ? { scope } : {}), card: latest.ui };
 }
 
-export type UiCardTap = { ok: true; messageId: string; text: string; action: UiCardAction } | UiCardRefusal;
+export type UiCardTap = { ok: true; messageId: string; text: string; action: UiCardAction; settle(queueId?: string): void } | UiCardRefusal;
 
 const BAD_TAP = "uiAction must be {messageId, componentId, version, scope?}.";
 
-export function prepareUiCardTap(store: Pick<AgentCardStore, "messagesFor">, threadId: string, uiAction: unknown): UiCardTap {
+export function prepareUiCardTap(store: Pick<AgentCardStore, "messagesFor" | "patchMessage">, threadId: string, uiAction: unknown, sendId?: string): UiCardTap {
   if (!isRecord(uiAction)) return { ok: false, status: 400, error: BAD_TAP };
-  const live = liveCardRequest(store, threadId, uiAction, BAD_TAP, "This card changed. Check it and tap again.");
+  const live = liveCardRequest(store, threadId, uiAction, BAD_TAP, "This card changed. Check it and tap again.", sendId);
   if (!live.ok) return live;
   const { messageId, componentId, scope, card } = live;
   const tapped = uiCardAction(card, { cardId: messageId, componentId, ...(scope !== undefined ? { scope } : {}) }, new Date());
   if (!tapped) return { ok: false, status: 404, error: "That button is not on this card." };
-  if (tapped.label.length > UI_CARD_LIMITS.label) return { ok: false, status: 400, error: "This button's label is too long to send. Shorten what you entered." };
-  return { ok: true, messageId, text: tapped.text, action: tapped.action };
+  if (tapped.label.length > UI_CARD_LIMITS.label && uiPickOne(card)?.id !== componentId) return { ok: false, status: 400, error: "This button's label is too long to send. Shorten what you entered." };
+  return {
+    ok: true, messageId, text: tapped.text, action: tapped.action,
+    settle: (queueId) => {
+      const current = shownCard(store, threadId, messageId)?.ui;
+      if (!current || current.settled || current.version !== card.version || !uiTapAnswers(card, { componentId, scope })) return;
+      const settled = { componentId, label: tapped.label, at: Date.now(), ...(sendId ? { sendId } : {}), ...(queueId ? { queueId } : {}) };
+      store.patchMessage(threadId, messageId, { ui: { ...current, settled } });
+    },
+  };
 }
 
 const BAD_INPUT = "uiInput must be {messageId, componentId, version, scope?, value}.";

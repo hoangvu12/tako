@@ -1,4 +1,5 @@
 import { parseShowUi, uiCardFallbackText, type UiCardPayload } from "../../../packages/shared/ui-card.ts";
+import { readShowUi } from "../../../packages/shared/ui-card-short.ts";
 import { UI_BASIC_CATALOG } from "../../../packages/shared/ui-card-functions.ts";
 
 export function uiCardRow(components: unknown[], state: Pick<UiCardPayload, "version" | "done" | "deleted">, surface: Record<string, unknown> = {}) {
@@ -9,6 +10,34 @@ export function uiCardRow(components: unknown[], state: Pick<UiCardPayload, "ver
   if (!parsed.ok) throw new Error(parsed.error);
   return { text: state.deleted ? "" : uiCardFallbackText(parsed.value), ui: { v: 1 as const, ...parsed.value, ...state, ...(state.deleted ? { components: [] } : {}) } };
 }
+
+export function shortCardRow(components: unknown[], state: Partial<UiCardPayload> = {}) {
+  const read = readShowUi({ components });
+  if (!read.ok) throw new Error(read.error);
+  return { text: uiCardFallbackText(read.value), ui: { v: 1 as const, version: 1, ...read.value, ...state } };
+}
+
+export const WHICH_DAY = [{ id: "day", component: "ChoicePicker", label: "Which day suits you for dinner?", options: [{ label: "Friday", description: "Table free at 19:30" }, { label: "Saturday", description: "Only 18:00 or 21:30" }, "Sunday"] }];
+
+export const MORNING_REPORT = [
+  { component: "Text", text: "#### When should the morning report come?" },
+  { id: "days", component: "DayPicker", label: "Repeat", value: ["mon", "tue", "wed", "thu", "fri"] },
+  { id: "at", component: "DateTimeInput", label: "Time", enableTime: true, value: "08:00" },
+  { id: "set", component: "Button", text: "Set it", variant: "primary" },
+];
+
+export const INVITE = [
+  { component: "Text", text: "#### Invite for the call" },
+  { component: "Text", text: "I filled this in from your notes. Change anything before I send it.", variant: "caption" },
+  { id: "who", component: "TextField", label: "Name", value: "Ana Lima" },
+  { component: "Row", children: [
+    { id: "date", component: "DateTimeInput", label: "Date", enableDate: true, value: "2027-01-14", weight: 1 },
+    { id: "time", component: "DateTimeInput", label: "Time", enableTime: true, value: "10:30", weight: 1 },
+  ] },
+  { id: "where", component: "ChoicePicker", label: "Where", options: ["Video call", "Phone", "At the office"], value: "Video call" },
+  { id: "remind", component: "CheckBox", label: "Remind both of us an hour before", value: true },
+  { component: "Row", children: [{ id: "send", component: "Button", text: "Send invite", variant: "primary" }, { id: "skip", component: "Button", text: "Not now", variant: "borderless" }] },
+];
 
 export const BOOKING_AT_EIGHT = [
   { id: "root", component: "Card", child: "body" },
