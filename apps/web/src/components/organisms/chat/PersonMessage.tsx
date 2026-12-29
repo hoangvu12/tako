@@ -1,6 +1,7 @@
 import { memo, useEffect, useMemo, useState } from "react";
 import { Pressable } from "@/components/atoms/Pressable";
 import { AttachmentGallery } from "@/components/organisms/attachments/AttachmentGallery";
+import { OwnLinkCard, ownLinkIn } from "@/components/organisms/found-cards/links/OwnLink";
 import { cn } from "@/lib/cn";
 import { splitTranscriptAttachments } from "@/lib/composer-attachments";
 import { t } from "@/lib/i18n";
@@ -30,6 +31,7 @@ import { WebhookTask } from "./WebhookTask";
 
 const COLLAPSE_CHARS = 600;
 const COLLAPSE_LINES = 8;
+const OWN_CARD = "w-full [--chat-bubble-max:420px]";
 const FOLD_TOGGLE = "mt-1 text-[13px] text-ink-secondary hover:text-ink pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center";
 
 export interface MessagePartProps {
@@ -100,6 +102,8 @@ export function PersonMessage({ message, joinAbove = false, pinned, loadsPicture
   const hasFiles = !webhook && attached.images.length + attached.files.length > 0;
   const filesStandAbove = hasFiles && Boolean(words.trim());
   const filesAlone = hasFiles && !words.trim() && !answered;
+  const link = useMemo(() => webhook ? null : ownLinkIn(words), [Boolean(webhook), words]);
+  const linkAlone = link && !link.wordsBeside && !answered && !message.quickModel ? link : null;
   const source = { threadId, messageId: message.id };
 
   const isFresh = landedSince(message, openedAt);
@@ -145,29 +149,30 @@ export function PersonMessage({ message, joinAbove = false, pinned, loadsPicture
             ref={bubble}
             data-chat-bubble="simple"
             className={cn(
-              "w-fit", SIMPLE_BUBBLE_MAX,
+              linkAlone ? OWN_CARD : "w-fit", SIMPLE_BUBBLE_MAX,
               isBigEmoji ? EMOJI_ONLY_TEXT
                 : webhook ? cn("overflow-hidden rounded-card border border-accent/25 bg-card text-ink", SIMPLE_BUBBLE_TEXT)
-                : filesAlone ? cn("text-ink", SIMPLE_BUBBLE_TEXT)
+                : filesAlone || linkAlone ? cn("text-ink", SIMPLE_BUBBLE_TEXT)
                 : cn("whitespace-pre-wrap [overflow-wrap:anywhere] text-ink", SIMPLE_USER_BUBBLE, ownStyle && "user-bubble-colored antialiased"),
             )}
             data-emoji-only={isBigEmoji ? "" : undefined}
-            data-bubble-group={filesAlone ? "" : undefined}
+            data-bubble-group={filesAlone || linkAlone ? "" : undefined}
             data-sending={message.id.startsWith("optimistic-") ? t("chat.sending") : undefined}
-            style={!webhook && !filesAlone && !isBigEmoji ? ownStyle : undefined}
+            style={!webhook && !filesAlone && !linkAlone && !isBigEmoji ? ownStyle : undefined}
             data-reacted={reactionsFloat ? "" : undefined}
           >
             <AnsweredMessage answered={answered} threadId={threadId} fallbackName={botName} isFarBack={!replyTarget} />
-            {webhook ? <WebhookTask view={webhook} /> : (
+            {webhook ? <WebhookTask view={webhook} /> : linkAlone ? <OwnLinkCard url={linkAlone.url} /> : (
               <>
                 {!filesStandAbove && files(words ? undefined : "mb-0")}
-                <FoldedWords message={message} words={words} />
+                <FoldedWords message={message} words={link ? link.wordsBeside : words} />
               </>
             )}
             {reactionsFloat && <ReactionChips float threadId={threadId} message={message} bots={bots} align="end" canReact={canReact} />}
           </div>
         </>
       }
+      below={link && !linkAlone && <div data-chat-bubble="simple" data-bubble-group="" className={cn(OWN_CARD, SIMPLE_BUBBLE_MAX, "mt-1")}><OwnLinkCard url={link.url} /></div>}
       after={
         <>
           {!reactionsFloat && <ReactionChips threadId={threadId} message={message} bots={bots} align="end" canReact={canReact} />}

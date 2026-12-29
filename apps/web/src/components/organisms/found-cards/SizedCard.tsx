@@ -6,13 +6,15 @@ import type { CardLayout, CardProps, CardSize, ChatCardProps } from "./view";
 export function SizedCard<Kind extends CardKind, Layout extends CardLayout>({ props, size, Card }: { props: ChatCardProps<Kind>; size: CardSize<Kind, Layout>; Card: LazyScreen<CardProps<Kind, Layout>> }) {
   const { card } = props;
   const row = useRef<HTMLDivElement>(null);
-  const [placed, setPlaced] = useState<{ room: number; layout: Layout }>();
+  const [layout, setLayout] = useState<Layout>();
   const [unfolded, setUnfolded] = useState(false);
   useLayoutEffect(() => {
     const element = row.current!;
+    let room: number | undefined;
     const place = () => {
-      const room = element.clientWidth;
-      setPlaced((was) => was?.room === room ? was : { room, layout: size(card, room) });
+      if (element.clientWidth === room) return;
+      room = element.clientWidth;
+      setLayout(size(card, room));
     };
     place();
     const resized = new ResizeObserver(place);
@@ -21,9 +23,9 @@ export function SizedCard<Kind extends CardKind, Layout extends CardLayout>({ pr
   }, [card, size]);
   return (
     <div ref={row} className="w-full min-w-0">
-      {placed && (
-        <div style={{ width: placed.layout.width, [unfolded ? "minHeight" : "height"]: placed.layout.height }}>
-          <Card {...props} layout={placed.layout} unfolded={unfolded} unfold={() => setUnfolded(true)} />
+      {layout && (
+        <div style={{ width: layout.width, [unfolded ? "minHeight" : "height"]: layout.height }}>
+          <Card {...props} layout={layout} unfolded={unfolded} unfold={() => setUnfolded(true)} />
         </div>
       )}
     </div>

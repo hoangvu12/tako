@@ -1,5 +1,7 @@
+import type { Link } from "../../../../packages/shared/cards/links";
 import { pullRequestKey } from "../../../../packages/shared/pull-request";
 import { linkAlone, parsePullRequestUrl, type PullRequestLink } from "./github-refs";
+import { linkListAt } from "./link-list";
 
 interface TextPart {
   text: string;
@@ -8,7 +10,9 @@ interface TextPart {
 
 export type ProseBlock = TextPart & { kind: "prose" };
 export type PullBlock = TextPart & { kind: "pull"; pull: PullRequestLink };
-export type ReplyBlock = ProseBlock | PullBlock | (TextPart & { kind: "table" });
+export type LinksBlock = TextPart & { kind: "links"; links: Link[] };
+export type SaidBlock = ProseBlock | PullBlock | LinksBlock;
+export type ReplyBlock = SaidBlock | (TextPart & { kind: "table" });
 
 const PIPE_ROW = /^ {0,3}\|/;
 const DELIMITER_ROW = /^ {0,3}\|?(?: *:?-+:? *\|)+(?: *:?-+:? *)?$/;
@@ -71,10 +75,17 @@ export function cutPullRequests({ text, start }: TextPart, cards: ReadonlySet<st
   });
 }
 
+export function cutCards(part: TextPart, pullRequests: ReadonlySet<string>, wholeText: string): SaidBlock[] {
+  return cutBlocks<LinksBlock>(part.text, part.start, (lines, index) => {
+    const list = linkListAt(lines, index, wholeText.slice(0, part.start));
+    return list && { end: list.end, block: (block) => ({ kind: "links", links: list.links, ...block }) };
+  }).flatMap((block): SaidBlock[] => block.kind === "prose" ? cutPullRequests(block, pullRequests) : [block]);
+}
+
 export function splitReplyBlocks(text: string, cards: ReadonlySet<string> = new Set()): ReplyBlock[] {
   const tables = cutBlocks<TextPart & { kind: "table" }>(text, 0, (lines, index) => {
     const end = tableEndAt(lines, index);
     return end === null ? null : { end, block: (part) => ({ kind: "table", ...part }) };
   });
-  return tables.flatMap((block): ReplyBlock[] => block.kind === "prose" ? cutPullRequests(block, cards) : [block]);
+  return tables.flatMap((block): ReplyBlock[] => block.kind === "prose" ? cutCards(block, cards, text) : [block]);
 }

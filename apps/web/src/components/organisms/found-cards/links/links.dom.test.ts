@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
 import { forgetAnswers } from "@/state/server-data/kept-answers";
 import type { LinksCard } from "../../../../../../../packages/shared/cards/links";
+import { ChatCardView } from "@/components/organisms/found-cards";
 import { Card } from ".";
 import { size } from "./size";
 
@@ -72,6 +73,14 @@ it("shows four links whole, with nothing more to ask for", async () => {
   expect(size(read(4), 712)).toMatchObject({ width: 520, height: 280 });
 });
 
+it("lays the cards out again when the answer they stand in changes", async () => {
+  const showWhole = (card: LinksCard) => act(async () => root.render(createElement(ChatCardView, { card, openItem: () => false })));
+  await showWhole(read(3));
+  await vi.waitFor(() => expect(document.body.textContent).toContain("Page 2"));
+  await showWhole(read(7));
+  expect([...document.querySelectorAll("button")].some((one) => one.textContent!.includes("3 more links"))).toBe(true);
+});
+
 it("takes the whole room on a phone", () => {
   expect(size(read(1), 288).width).toBe(288);
   expect(size(read(3), 288).width).toBe(288);
@@ -82,6 +91,14 @@ it("shows a link's note and price", async () => {
   await show(read(3, (index) => ({ note: `Note ${index}`, price: { amount: 84 + index, currency: "USD", source: { name: "site", url: address(index), readAt: 1 } } })));
   expect(link("Page 1").textContent).toContain("Note 1");
   expect(link("Page 1").textContent).toContain("$85.00");
+});
+
+it.each([1, 3, 4, 7])("shows what the bot wrote in its list of %i, also once the page has been read", async (count) => {
+  preview = (url) => Response.json({ preview: { url, title: "The page's own title", description: null, siteName: null, image: null, video: false } });
+  const card = unread(count);
+  await show({ ...card, links: card.links.map((one, index) => ({ ...one, note: `Note ${index}`, written: { title: `Desk ${index}`, price: `$${index},000/yr` } })) });
+  for (const words of ["Desk 0", "$0,000/yr", "Note 0"]) expect(link("Desk 0").textContent).toContain(words);
+  expect(document.body.textContent).not.toContain("own title");
 });
 
 it.each([1, 3, 4, 7])("shows a page nobody has read by its site and address, then by its title once read, among %i", async (count) => {

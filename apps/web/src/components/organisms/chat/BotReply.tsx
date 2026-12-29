@@ -2,6 +2,7 @@ import { useMemo, type ReactNode } from "react";
 import { AttachmentGallery } from "@/components/organisms/attachments/AttachmentGallery";
 import { collectMessageFiles, replyAttachmentGroup, splitMessageAttachments } from "@/components/organisms/attachments/message-files";
 import { LinkAlone, linkAlone, LINK_ALONE_WIDTH } from "@/components/organisms/found-cards/links/alone";
+import { LinkList } from "@/components/organisms/found-cards/links/LinkList";
 import { BackupFileCard } from "@/components/organisms/message-cards/BackupFileCard";
 import { PullRequestBlock } from "@/components/organisms/message-cards/PullRequestCard";
 import { VoiceNoteBubble, type VoiceNoteAttachment } from "@/components/organisms/voice/VoiceNoteBubble";
@@ -48,8 +49,9 @@ export function BotReply({ message, joinAbove = false, joinBelow = false, pinned
   const voiceNotes = useMemo(() => message.attachments?.filter((attachment): attachment is VoiceNoteAttachment => attachment.kind === "audio") ?? [], [message.attachments]);
   const cards = usePullRequestCards(peer ? "" : text, threadId, message.id);
   const reply = useReplySegments(conversational && !peer && !answered && message.kind === "text", text, cards);
-  const isSplit = reply.segments.length > 1;
-  const blocks = useMemo(() => !peer && !isSplit && text ? splitReplyBlocks(text, cards) : null, [peer, isSplit, text, cards]);
+  const hasLinkCards = reply.segments.some(({ kind }) => kind === "links");
+  const isSplit = reply.segments.length > 1 && !hasLinkCards;
+  const blocks = useMemo(() => hasLinkCards ? reply.segments : !peer && !isSplit && text ? splitReplyBlocks(text, cards) : null, [peer, isSplit, hasLinkCards, reply.segments, text, cards]);
   const isLifted = Boolean(blocks?.some((block) => block.kind !== "prose"));
   const { bubble, entrance } = useBubbleEntrance(() => landedSince(message, openedAt) && message.kind === "text" ? "grow" : null);
   noteMediaSizes(message.media);
@@ -66,15 +68,17 @@ export function BotReply({ message, joinAbove = false, joinBelow = false, pinned
   const reactionsFloat = Boolean(message.reactions?.length && !isSplit && !filesAlone);
   const reactionsOnFiles = reactionsFloat && wordsBesideFiles;
   const reactionsOnBubble = reactionsFloat && !wordsBesideFiles && !isLifted;
-  const floatingChips = <ReactionChips float threadId={threadId} message={message} bots={bots} align="start" canReact={canReact} />;
+  const chips = (float: boolean) => <ReactionChips float={float} threadId={threadId} message={message} bots={bots} align="start" canReact={canReact} />;
 
   const actions = <BotReplyActions message={message} text={text} isPeer={Boolean(peer)} pinned={pinned} onRegenerate={onRegenerate} />;
   const prose = (block?: ReplyBlock) => (
     <ChatMarkdown text={block?.text ?? text} sourceStart={block?.start} mentionPeers={mentionPeers} mentionPerson={mentionPerson} message={source} delivered={group?.delivered} />
   );
-  const drawBlock = (block: ReplyBlock) => block.kind === "pull" ? <PullRequestBlock address={block.pull} message={source} /> : prose(block);
+  const drawBlock = (block: ReplyBlock) => block.kind === "pull" ? <PullRequestBlock address={block.pull} message={source} />
+    : block.kind === "links" ? <LinkList links={block.links} sentAt={message.at} />
+    : prose(block);
   const words = isSplit ? <ConversationalReply join={join} segments={reply.segments} firstNew={reply.firstNew} renderSegment={drawBlock} />
-    : isLifted && blocks ? <ReplyBlocks blocks={blocks} join={join} tray={actions} chips={reactionsFloat && floatingChips} render={drawBlock} />
+    : isLifted && blocks ? <ReplyBlocks blocks={blocks} join={join} tray={actions} chips={reactionsFloat ? chips : undefined} render={drawBlock} />
     : wordsBesideFiles ? <div data-chat-bubble="simple" className={cn("w-fit max-w-full", SIMPLE_BOT_BUBBLE, joinedCorners(join))}>{prose()}</div>
     : link ? <LinkAlone url={link} sentAt={message.at} />
     : text ? prose() : null;
@@ -99,7 +103,7 @@ export function BotReply({ message, joinAbove = false, joinBelow = false, pinned
               link && LINK_ALONE_WIDTH,
               isBigEmoji ? EMOJI_ONLY_TEXT
                 : isOneBubble ? SIMPLE_BOT_BUBBLE
-                : cn("text-ink", SIMPLE_BUBBLE_TEXT, wordsBesideFiles && "flex flex-col items-start gap-1"),
+                : cn("text-ink", SIMPLE_BUBBLE_TEXT, wordsBesideFiles && "flex flex-col items-start gap-1", isLifted && group && "flex flex-col gap-2"),
               isOneBubble && joinedCorners(join),
             )}
             data-emoji-only={isBigEmoji ? "" : undefined}
@@ -115,25 +119,25 @@ export function BotReply({ message, joinAbove = false, joinBelow = false, pinned
                 </div>
               )}
               {!group && (
-                <PicturesAndFiles chips={reactionsOnFiles && hasFiles && floatingChips}>
+                <PicturesAndFiles chips={reactionsOnFiles && hasFiles && chips(true)}>
                   <AttachmentGallery media={message.media} images={attached.pictures} files={linkedFiles} message={source} eager={loadsPicturesAtOnce} />
                 </PicturesAndFiles>
               )}
               {words}
               {group && (
-                <PicturesAndFiles chips={reactionsOnFiles && floatingChips} standsBelowWords>
+                <PicturesAndFiles chips={reactionsOnFiles && chips(true)} standsBelowWords>
                   <AttachmentGallery media={message.media} images={group.pictures} files={group.files} message={source} eager={loadsPicturesAtOnce} />
                 </PicturesAndFiles>
               )}
               {message.backup && <BackupFileCard threadId={threadId} backup={message.backup} />}
             </MessageBoundary>
-            {reactionsOnBubble && floatingChips}
+            {reactionsOnBubble && chips(true)}
           </div>
           {!isLifted && actions}
         </>
       }
       below={delivery && <div data-chat-app-delivery="" className="mt-1 px-1 text-[11px] text-ink-tertiary">{delivery}</div>}
-      after={!reactionsFloat && <ReactionChips threadId={threadId} message={message} bots={bots} align="start" canReact={canReact} />}
+      after={!reactionsFloat && chips(false)}
     />
   );
 }

@@ -33,6 +33,11 @@ describe("rich table rendering", () => {
     expect(long).toContain('aria-label="Search all rows…"');
     expect(long).toContain("9 of 9 rows");
   });
+  it("keeps a heading the bot left empty blank, with a name only for screen readers", () => {
+    const html = renderToStaticMarkup(createElement(ChatMarkdown, { text: "| | Price |\n|---|---|\n| Desk | $40 |" }));
+    const heading = new RegExp("<th[^>]*>(.*?)</th>").exec(html)![1]!;
+    expect(heading).toContain('<span class="sr-only">Column 1</span>');
+  });
   it("bounds the DOM for a large table", () => {
     const html = renderToStaticMarkup(createElement(RichTable, { columns: [{ text: "ID" }], rows: Array.from({ length: 5000 }, (_, i) => [{ text: String(i) }]) }));
     expect(html).toContain('aria-rowcount="5001"');
