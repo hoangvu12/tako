@@ -74,7 +74,7 @@ export async function downloadArchive(
     const file = createWriteStream(destination, { mode: 0o600 });
     file.once("error", () => controller.abort());
     await pipeline(async function* () {
-      for await (const chunk of body) {
+      for await (const chunk of body as unknown as AsyncIterable<Uint8Array>) {
         received += chunk.byteLength;
         if (received > bytes) throw new Error("the Chrome download was larger than its pinned size; nothing was installed");
         hash.update(chunk);
