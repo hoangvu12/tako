@@ -8,6 +8,14 @@
       "reason": "Failed in CI of PR #479 (run 46726301408, ubuntu shard 7/8) on Dec 1 at 53 ms against its 50 ms bound; that PR changes only apps/web/src/lib/live-events.ts.",
       "since": "2026-12-01",
       "expires": "2027-03-01"
+    },
+    {
+      "file": "apps/server/vps-routing.test.ts",
+      "test": "VPS turn routing e2e (fake ACP fleet + fake docker over SSH) > keeps each bot on its own SSH alias: per-bot routing, a merged inventory, and the move guards",
+      "owner": "hoangvu12",
+      "reason": "Red, then green on the same commit in main's runs 52579700540 and 52593363278: one bot's container was missing from the merged inventory. The fake docker remembers one container name per server, and the sweep 60 seconds after the start inspects other bots' containers, which overwrites it on a slow machine.",
+      "since": "2026-12-29",
+      "expires": "2027-01-12"
     }
   ]
 }
