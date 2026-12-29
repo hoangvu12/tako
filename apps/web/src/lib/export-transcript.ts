@@ -85,7 +85,7 @@ export function formatTranscriptMarkdown(options: ExportTranscriptOptions): stri
       messageLines.push(`📎 _Attachment:_ ${inlineCode(attachment.name)}`);
     }
     for (const att of message.attachments ?? []) {
-      messageLines.push(`📎 _Attachment:_ ${inlineCode(att.kind === "file" ? att.name : att.path)}`);
+      messageLines.push(`📎 _Attachment:_ ${inlineCode(att.kind === "audio" ? "Voice note" : att.name ?? "Picture")}`);
     }
 
     if (message.card) {

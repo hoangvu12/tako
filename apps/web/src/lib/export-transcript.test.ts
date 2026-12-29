@@ -97,7 +97,11 @@ describe("export-transcript", () => {
         role: "user",
         kind: "text",
         text: "I selected React.",
-        attachments: [{ kind: "image", path: "/tmp/screenshot.png", mime: "image/png" }],
+        attachments: [
+          { kind: "image", path: "/tmp/3f2a.png", mime: "image/png", name: "Kitchen plan.png" },
+          { kind: "image", path: "/tmp/77bd.png", mime: "image/png" },
+          { kind: "audio", path: "/tmp/9c1e.mp3", mime: "audio/mpeg" },
+        ],
         at: new Date("2026-09-08T12:03:00Z").getTime(),
       },
     ];
@@ -113,7 +117,8 @@ describe("export-transcript", () => {
     expect(markdown).toContain("📋 **Select framework**");
     expect(markdown).toContain("Options: `React`, `Vue`, `Svelte`");
     expect(markdown).toContain("Selected: **React**");
-    expect(markdown).toContain("📎 _Attachment:_ `/tmp/screenshot.png`");
+    expect(markdown.match(/(?<=_Attachment:_ `)[^`]+/g)).toEqual(["Kitchen plan.png", "Picture", "Voice note"]);
+    expect(markdown).not.toContain("/tmp/");
   });
 
   it("writes what the person answered, and nothing for a question that was closed", () => {
