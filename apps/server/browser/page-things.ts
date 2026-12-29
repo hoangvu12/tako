@@ -37,7 +37,9 @@ const THINGS = String.raw`(page) => {
   const numbers = new WeakMap(), things = [];
   let guard = null, scrolledFor = null;
 
-  const parentOf = (node) => node.assignedSlot || node.parentElement || (node.getRootNode().host ?? node.ownerDocument.defaultView?.frameElement ?? null);
+  const parentElementOf = Object.getOwnPropertyDescriptor(Node.prototype, "parentElement").get;
+  const hostOf = (root) => root.nodeType === Node.DOCUMENT_FRAGMENT_NODE ? root.host : null;
+  const parentOf = (node) => node.assignedSlot || parentElementOf.call(node) || (hostOf(node.getRootNode()) ?? node.ownerDocument.defaultView?.frameElement ?? null);
   const numberOf = (element) => {
     let number = numbers.get(element);
     if (!number) { things.push(new WeakRef(element)); numbers.set(element, number = things.length); }
@@ -232,7 +234,8 @@ const THINGS = String.raw`(page) => {
   const block = (event) => {
     if (!guard || guard.isOver || !event.isTrusted) return;
     const hit = event.composedPath()[0];
-    if (pressedBy(hit, guard.element)) { guard.landed = true; guard.isOver = event.type === "click"; return; }
+    const isRedrawn = guard.isDecidedAtOnce && !guard.element.isConnected;
+    if (guard.missed === null && (isRedrawn || pressedBy(hit, guard.element))) { guard.landed = true; guard.isOver = guard.isDecidedAtOnce || event.type === "click"; return; }
     guard.missed = whatIs(hit);
     event.preventDefault(); event.stopImmediatePropagation();
   };
@@ -260,6 +263,22 @@ const THINGS = String.raw`(page) => {
   const watch = (element, wanted) => {
     watchPresses(window); watchPresses(element.ownerDocument.defaultView);
     guard = { element, wanted, missed: null, landed: false };
+  };
+  const hold = ({ x, y, width, height }) => {
+    guard = null;
+    const across = x + width / 2, down = y + height / 2;
+    if (across < 0 || down < 0 || across >= innerWidth || down >= innerHeight) return "outside";
+    const fills = (element) => {
+      const box = element.getBoundingClientRect(), offset = frameOffset(element);
+      return [box.x + offset.x - x, box.y + offset.y - y, box.width - width, box.height - height].every((apart) => Math.abs(apart) < 1);
+    };
+    const hit = topAt(across, down);
+    let held = null;
+    for (let at = hit; at; at = parentOf(at)) if (fills(at) && pressedBy(hit, at)) held = at;
+    if (!held) return "unknown";
+    watch(held);
+    guard.isDecidedAtOnce = true;
+    return "held";
   };
   const inTheWay = ({ x, y }) => {
     if (!guard || same(guard.wanted) !== guard.element) return { gone: true };
@@ -351,18 +370,18 @@ const THINGS = String.raw`(page) => {
     return holds([...seen.texts.values()].join(" "), text) || [...seen.controls.keys()].some((element) => holds(named(element), text));
   };
   return {
-    find, takesTextAt, aim, inTheWay, landed, enter, choose, scene, nameless, readNear, shows,
+    find, takesTextAt, aim, hold, inTheWay, landed, enter, choose, scene, nameless, readNear, shows,
     question: () => { const open = questionOpen(); return open ? words(open.innerText).slice(0, LINE_CHARS) : null; },
     valueOf: (wanted) => { const element = same(wanted); return element ? valueOf(element) : null; },
   };
 }`;
 
 type Ask =
-  | ["find", Wanted & { page?: number; beside?: string }] | ["takesTextAt", { x: number; y: number }] | ["aim", Thing] | ["inTheWay", { x: number; y: number }] | ["landed"] | ["enter", Thing, string] | ["choose", Thing, string]
+  | ["find", Wanted & { page?: number; beside?: string }] | ["takesTextAt", { x: number; y: number }] | ["aim", Thing] | ["hold", { x: number; y: number; width: number; height: number }] | ["inTheWay", { x: number; y: number }] | ["landed"] | ["enter", Thing, string] | ["choose", Thing, string]
   | ["scene"] | ["nameless"] | ["readNear", string | null] | ["shows", string] | ["question"] | ["valueOf", Thing];
 
 const ANSWERS = {
-  find: FOUND, takesTextAt: z.boolean(), aim: AIM, inTheWay: z.object({ gone: z.literal(true) }).or(z.object({ missed: TEXT.nullable() })), landed: z.object({ missed: TEXT.nullable() }), enter: SAID, choose: SAID, scene: SCENE, nameless: NAMELESS, readNear: TEXT.nullable(), shows: z.boolean(),
+  find: FOUND, takesTextAt: z.boolean(), aim: AIM, hold: z.enum(["outside", "unknown", "held"]), inTheWay: z.object({ gone: z.literal(true) }).or(z.object({ missed: TEXT.nullable() })), landed: z.object({ missed: TEXT.nullable() }), enter: SAID, choose: SAID, scene: SCENE, nameless: NAMELESS, readNear: TEXT.nullable(), shows: z.boolean(),
   question: TEXT.nullable(), valueOf: TEXT.nullable(),
 } as const;
 export type AnswerTo<What extends Ask[0]> = z.infer<(typeof ANSWERS)[What]>;

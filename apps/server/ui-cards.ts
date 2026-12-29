@@ -1,5 +1,6 @@
 import { isRecord, type JsonValue } from "../../packages/shared/json.ts";
-import { parseShowUi, parseUiUpdate, uiCardAction, uiCardFallbackText, uiInputWrite, UI_CARD_LIMITS, type UiCard, type UiCardAction, type UiCardPayload, type UiComponent } from "../../packages/shared/ui-card.ts";
+import { changesUiCard, readShowUi, readUiUpdate } from "../../packages/shared/ui-card-short.ts";
+import { uiCardAction, uiCardFallbackText, uiInputWrite, UI_CARD_LIMITS, type UiCard, type UiCardAction, type UiCardPayload, type UiComponent } from "../../packages/shared/ui-card.ts";
 import type { AgentCardStore } from "./chat-widgets.ts";
 import { isSecretName, mask, redactSecretsInText } from "./redact.ts";
 import { conversationLanguage, serverLine } from "./server-lines.ts";
@@ -48,7 +49,7 @@ export function showUiCard(args: {
   if (input.card_id !== undefined && typeof input.card_id !== "string") return { ok: false, status: 400, error: "card_id: must be the card id show_ui returned." };
   const done = input.done === true;
   if (input.card_id === undefined) {
-    const parsed = parseShowUi(input.messages);
+    const parsed = readShowUi(input);
     if (!parsed.ok) return { ok: false, status: 400, error: parsed.error };
     const card = stored(parsed.value, 1, done, threadId);
     const message = store.appendMessage(threadId, { role: "bot", kind: "ui", text: card.text, ui: card.ui });
@@ -57,7 +58,7 @@ export function showUiCard(args: {
   }
   const existing = shownCard(store, threadId, input.card_id)?.ui;
   if (!existing) return { ok: false, status: 404, error: NO_SUCH_CARD };
-  const parsed = parseUiUpdate(existing, input.messages);
+  const parsed = readUiUpdate(existing, input);
   const deleting = parsed.ok && parsed.value === "deleted";
   if (existing.done && !deleting) return { ok: false, status: 409, error: "That card is done and can no longer change. Show a new card with show_ui." };
   if (!parsed.ok) return { ok: false, status: 400, error: parsed.error };
@@ -67,8 +68,8 @@ export function showUiCard(args: {
     store.patchMessage(threadId, input.card_id, { text: "", ui: { v: 1, version, surfaceId: existing.surfaceId, components: [], deleted: true } });
     return { ok: true, messageId: input.card_id, version, deleted: true };
   }
-  if (!done && Array.isArray(input.messages) && input.messages.length === 0) {
-    return { ok: false, status: 400, error: "messages: send updateComponents to change the card, done:true to finish it, or deleteSurface to remove it." };
+  if (!done && !changesUiCard(input)) {
+    return { ok: false, status: 400, error: "send components or messages to change the card, done:true to finish it, or a deleteSurface message to remove it." };
   }
   const version = existing.version + 1;
   const card = stored(parsed.value, version, done, threadId);

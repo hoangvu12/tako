@@ -20,7 +20,7 @@ export interface UiInputPlace {
   enter(componentId: string, scope: UiScope, value: JsonValue): void;
 }
 
-const fieldName = (id: string, scope: UiScope) => `${id}${scope.path}`.replace(/[^\w-]/g, "-");
+const fieldName = (id: string, scope: UiScope) => `${id}${scope.path}`.replace(/[^\w-]/gu, (letter) => `-${letter.codePointAt(0)!.toString(36)}-`);
 
 const DATE = /^\d{4}-\d{2}-\d{2}/;
 const TIME = /(?:^|T)(\d{2}:\d{2})$/;

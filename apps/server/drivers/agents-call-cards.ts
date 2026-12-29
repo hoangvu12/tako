@@ -1,6 +1,6 @@
 import { agentsCallMember } from "../../../packages/shared/agents-tool-names.ts";
 import { parseShowHtmlInput, parseUpdateHtmlInput } from "../../../packages/shared/app.ts";
-import { parseShowUi } from "../../../packages/shared/ui-card.ts";
+import { readShowUi } from "../../../packages/shared/ui-card-short.ts";
 import { parseWidgetInput, widgetAdvice } from "../../../packages/shared/widget.ts";
 
 import { checkText } from "../page-check/report.ts";
@@ -38,9 +38,9 @@ async function callAppTool(name: "show_html" | "update_html", args: Json, contex
 
 async function callUiTool(args: Json, context: ToolCallContext): Promise<ToolCallResult> {
   const updating = args.card_id !== undefined;
-  const parsed = updating ? undefined : parseShowUi(args.messages);
+  const parsed = updating ? undefined : readShowUi(args);
   if (parsed && !parsed.ok) return { text: parsed.error, isError: true };
-  const answer = await context.client.apiResponse(CARD_ROUTE, { method: "POST", body: JSON.stringify({ tool: "show_ui", messages: args.messages, card_id: args.card_id, done: args.done }) });
+  const answer = await context.client.apiResponse(CARD_ROUTE, { method: "POST", body: JSON.stringify({ tool: "show_ui", components: args.components, messages: args.messages, card_id: args.card_id, done: args.done }) });
   if (!answer.ok) return { text: String(answer.body.error ?? "Could not show that card."), isError: true };
   const id = String(answer.body.messageId ?? "");
   if (answer.body.deleted === true) return { text: `UI card ${id} is removed from the chat.` };
