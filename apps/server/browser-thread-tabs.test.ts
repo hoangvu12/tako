@@ -46,6 +46,7 @@ function engine(initial: Tab[] = []) {
 }
 
 const blank = (): Tab => ({ tabId: "t1", targetId: "T1", label: null, url: "about:blank", active: true });
+const personsPage = (): Tab => ({ ...blank(), url: "https://example.org/" });
 
 describe("a conversation's own tabs", () => {
   it("opens a conversation's first page in a new tab of its own and goes back to it on its next turn", async () => {
@@ -55,14 +56,14 @@ describe("a conversation's own tabs", () => {
     expect(browser.tabs.find((tab) => tab.active)?.label).toBe(threadTabLabel("a"));
     await tabs.front("s", { threadId: "a", generation: "g1" }, "agent_browser_click", browser.rpc);
     await tabs.front("s", { threadId: "b", generation: "g2" }, "agent_browser_open", browser.rpc);
-    expect(browser.tabs.map((tab) => tab.label)).toEqual([null, "chat-a", "chat-b"]);
+    expect(browser.tabs.map((tab) => tab.label)).toEqual(["chat-a", "chat-b"]);
     await tabs.front("s", { threadId: "a", generation: "g3" }, "agent_browser_open", browser.rpc);
     expect(browser.tabs.find((tab) => tab.active)?.label).toBe("chat-a");
     expect(browser.calls.filter(([name]) => name === "agent_browser_tab_new")).toHaveLength(2);
   });
 
   it("never switches to a tab already in front, which would clear the engine's refs, and goes back to its own after someone moved the front", async () => {
-    const browser = engine([blank()]);
+    const browser = engine([personsPage()]);
     const tabs = new ThreadTabs(() => undefined);
     await tabs.front("s", { threadId: "a", generation: "g1" }, "agent_browser_open", browser.rpc);
     tabs.refs.saw("s", "a", "agent_browser_snapshot", {}, { content: [{ type: "text", text: '- textbox "Message" [ref=e5]' }] });
@@ -97,7 +98,7 @@ describe("a conversation's own tabs", () => {
   });
 
   it("leaves a tab a person opened alone", async () => {
-    const browser = engine([blank()]), tabs = new ThreadTabs(() => undefined), a = { threadId: "a", generation: "g1" };
+    const browser = engine([personsPage()]), tabs = new ThreadTabs(() => undefined), a = { threadId: "a", generation: "g1" };
     await tabs.front("s", a, "agent_browser_open", browser.rpc);
     await browser.rpc("agent_browser_tab_new", {});
     await tabs.front("s", a, "agent_browser_click", browser.rpc);

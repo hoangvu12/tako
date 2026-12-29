@@ -268,6 +268,7 @@ describe("VPS computer", () => {
     expect(vpsSshTunnelArgs("production-vps", 45678, "172.17.0.5", null, 6921)).toContain("127.0.0.1:45678:172.17.0.5:6921");
     for (const port of [6900, 6922, 6921.5]) expect(() => vpsSshTunnelArgs("production-vps", 45678, "172.17.0.5", null, port)).toThrow(/port/);
     expect(args).toContain("ExitOnForwardFailure=yes");
+    expect(args).toEqual(expect.arrayContaining(["ControlMaster=no", "ControlPath=none"]));
     expect(vpsSshTunnelArgs("production-vps", 45678, "172.17.0.5", "/data/ssh/config").slice(0, 3)).toEqual(["-F", "/data/ssh/config", "-N"]);
     expect(vpsSshTunnelArgs("production-vps", 45678, "172.17.0.5", null)[0]).toBe("-N");
     expect(() => vpsSshTunnelArgs("production-vps", 80, "172.17.0.5")).toThrow(/port/);

@@ -192,6 +192,10 @@ export function vpsSshTunnelArgs(alias: string, localPort: number, privateIp: st
     "-o",
     "ExitOnForwardFailure=yes",
     "-o",
+    "ControlMaster=no",
+    "-o",
+    "ControlPath=none",
+    "-o",
     "PermitLocalCommand=no",
     "-o",
     "ServerAliveInterval=30",
@@ -1023,7 +1027,6 @@ export async function vpsComputerJoin(
     }
     return { joinUrl: existing.joinUrl, state: "running" };
   }
-  stopDesktopTunnel(tunnelKey);
 
   const link = isThisServerVps(alias)
     ? await forwardViewer(connection.privateIp, undefined, screen?.target.viewerPort)
@@ -1036,6 +1039,7 @@ export async function vpsComputerJoin(
       }
     });
   try { requireLiveScreen(botId, screen); } catch (error) { link.stop(); throw error; }
+  stopDesktopTunnel(tunnelKey);
   const joinUrl = `http://127.0.0.1:${link.port}/vnc.html#autoconnect=true&resize=scale&password=${encodeURIComponent(connection.password)}`;
   const expiry = setTimeout(() => stopDesktopTunnel(tunnelKey), remoteViewer ? REMOTE_VIEWER_GRACE_MS : NATIVE_VIEWER_LIFETIME_MS);
   expiry.unref?.();

@@ -48,7 +48,7 @@ export function ComputerPanelLoading({ bot, waking = false }: { bot: Bot; waking
   );
 }
 
-export function OwnComputer({ bot, wakeOnOpen, quiet = false, onHasComputer }: { bot: Bot; wakeOnOpen: boolean; quiet?: boolean; onHasComputer?: (has: boolean) => void }) {
+export function OwnComputer({ bot, wakeOnOpen, quiet = false, captioned = true, onHasComputer }: { bot: Bot; wakeOnOpen: boolean; quiet?: boolean; captioned?: boolean; onHasComputer?: (has: boolean) => void }) {
   const { state } = useStore();
   const [screenBox, setScreenBox] = useState<HTMLElement | null>(null);
   const onScreen = useOnScreen(screenBox, phoneApp() ? PHONE_LEAVE_MS : 0);
@@ -71,7 +71,7 @@ export function OwnComputer({ bot, wakeOnOpen, quiet = false, onHasComputer }: {
         </LingeringScreen>
       </div>
       {!(quiet && noComputer) && (
-        noComputer ? <NoComputerHere bot={bot} /> : <div className="mt-[5px] flex min-h-6 items-center justify-center">
+        noComputer ? <NoComputerHere bot={bot} /> : captioned && <div className="mt-[5px] flex min-h-6 items-center justify-center">
           <span data-panel-screen-of="" className="min-w-0 truncate text-small tracking-normal text-ink/[0.56]">{t("computer.screenOf", { name: bot.name })}</span>
         </div>
       )}
