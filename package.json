@@ -153,6 +153,7 @@
     "@types/react": "^19.1.9",
     "@types/react-dom": "^19.1.7",
     "@types/ws": "8.18.2",
+    "@typescript/lib-dom": "link:packages/typescript-5-browser-types",
     "@vitejs/plugin-react": "^4.7.0",
     "electron": "^45.8.2",
     "electron-builder": "^26.15.3",
