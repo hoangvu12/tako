@@ -834,6 +834,10 @@ export class Runtime {
     return items.some(i => i.kind === "needs_input" && parked.has(i.assignmentId)) ? "asked" : undefined;
   }
 
+  resumesForResult(n: Assignment): boolean {
+    return !isJob(n) && n.status !== "needs_input" && this.resumeReason(n) === "settled" && !this.nothingToAnswer(n);
+  }
+
   private wakes(n: Assignment): boolean {
     const due = this.resumeReason(n);
     return due === "settled" || due === "asked";

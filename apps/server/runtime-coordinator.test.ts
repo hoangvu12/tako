@@ -956,6 +956,31 @@ describe("RuntimeCoordinator: modes and openers", () => {
       expect(asked![0]).toContain("<teammate_reply>\nNoted, thanks.\n</teammate_reply>");
     });
 
+    it.each([["ACK", false], ["NEEDS", true]] as const)("answered %s while the requester still writes, starts another turn there: %s", async (answer, resumes) => {
+      const w = asking(answer);
+      w.host.script = () => ({ ok: true, text: "Noted, thanks." });
+      const { node } = handoff(w, chief, "gen-1", undefined, tester, "FYI: the mailbox moved.", {});
+      w.coordinator.tick(); await flush();
+      expect(w.coordinator.node(node.id)?.status).toBe("completed");
+      expect(w.coordinator.resumesForResult("chief-chat")).toBe(resumes);
+      ended(w, "gen-1");
+      w.coordinator.tick(); await flush();
+      expect(w.host.runs.some(run => run.node.id === "gen-1")).toBe(resumes);
+    });
+
+    it.each([
+      ["was read in the turn itself", (w: World, id: string) => void w.coordinator.takeReport(id)],
+      ["belongs to a turn the person stopped", (w: World) => w.coordinator.stopAwaitingDirect("chief-chat")],
+      ["belongs to work that waits on a card", (w: World) => w.coordinator.endTurn("gen-1", { ok: true, text: "", cards: { question: "Which account?", ids: ["msg-1"] } })],
+    ] as const)("starts no other turn for a result that %s", async (_name, change) => {
+      const w = asking("NEEDS");
+      const { node } = handoff(w, chief, "gen-1", undefined, tester, "Check the mailbox.", {});
+      w.coordinator.tick(); await flush();
+      expect(w.coordinator.resumesForResult("chief-chat")).toBe(true);
+      change(w, node.id);
+      expect(w.coordinator.resumesForResult("chief-chat")).toBe(false);
+    });
+
     it.each([["NEEDS", "NEEDS"], ["no answer", undefined], ["a chatty answer", "ACK, nothing needed"], ["a failed call", new Error("no engine")]])("wakes the requester on %s", async (_name, answer) => {
       const { resumed, asked } = await after(asking(answer as string | undefined | Error), {}, {});
       expect(resumed).toBe(true);

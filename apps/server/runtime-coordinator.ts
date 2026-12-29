@@ -512,6 +512,11 @@ export class RuntimeCoordinator implements Coordinator {
     return threads;
   }
 
+  resumesForResult(threadId: string): boolean {
+    this.ready();
+    return this.live().some(n => n.assignee.destination.threadId === threadId && this.runtime.resumesForResult(n));
+  }
+
   liveEdges(): LiveHandoffEdge[] {
     this.ready();
     return this.runtime.liveEdges().map(edge => ({

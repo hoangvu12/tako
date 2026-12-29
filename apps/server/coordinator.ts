@@ -193,6 +193,7 @@ export interface Coordinator {
   giversTo(threadId: string): string[];
   /** Direct conversations whose turn waits on teammates: an open handoff it made that owes a reply, or a root parked to resume with no question for the person. */
   awaitingTeammateThreads(): Set<string>;
+  resumesForResult(threadId: string): boolean;
   waitForHelper(id: string, thread: { threadId: string; title: string }): boolean;
   helperNotStarted(id: string, threadId: string): void;
   helperResult(threadId: string, result: { id: string; text: string; files?: JobFile[] }): boolean;

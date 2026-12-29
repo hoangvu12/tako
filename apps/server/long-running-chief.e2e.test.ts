@@ -255,6 +255,37 @@ it("carries a consult-and-implement job over several teammate turns, through a s
   expect(mainThreads, "the job the person started is Clive's starred chat; the teammates' stay theirs").toMatchObject({ [f.clive.id]: job, [f.mira.id]: f.mira.activeTaskId, [f.eli.id]: f.eli.activeTaskId });
 }), hostTimeout(120_000));
 
+it("says done once, with the final answer, when two teammates finish while the Chief still writes about the first", () => chiefJob(async (f) => {
+  const noa = await f.bot("Noa", "Engineering");
+  f.script(f.clive.id,
+    { key: "L0", match: ["PHASE-LATE-JOB"], steps: [
+      { arguments: { title: "Work", bot_ids: [f.mira.id], message: "FIRST-PART: check the layout." } },
+      { arguments: { title: "Work", bot_ids: [noa.id], message: "SECOND-PART: check the numbers." } },
+      { arguments: { title: "Work", bot_ids: [f.eli.id], message: "THIRD-PART: check the dates." } },
+    ], reply: "L0: all three are checking." },
+    { key: "L-FINAL", match: [SETTLED, "SECOND-RESULT", "THIRD-RESULT"], reply: "LATE-FINAL: layout, numbers and dates are right." },
+    { key: "L-HEARD", match: [SETTLED, "FIRST-RESULT"], readyFile: f.gate("hearing"), gateFile: f.gate("heard"), reply: "L-HEARD: the layout is right; two checks are still running." });
+  f.script(f.mira.id, { key: "ML", match: ["FIRST-PART"], reply: "FIRST-RESULT: the layout is right." });
+  f.script(noa.id, { key: "NL", match: ["SECOND-PART"], gateFile: f.gate("others"), reply: "SECOND-RESULT: the numbers are right." });
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  f.model.answer(({ lastUser }: ModelRequest) => lastUser.includes("THIRD-PART") ? { hold: held, after: { say: "THIRD-RESULT: the dates are right." } } : { say: "OK" });
+  const job = await f.newJob("Late results");
+  await f.say(job, "PHASE-LATE-JOB: have the layout, the numbers and the dates checked, and tell me the outcome.");
+  await expect.poll(() => existsSync(f.gate("hearing")), { timeout: 30_000 }).toBe(true);
+  f.open("others");
+  release();
+  await expect.poll(() => [f.child(job, noa.id, "SECOND-PART")?.status, f.child(job, f.eli.id, "THIRD-PART")?.status], { timeout: 30_000 }).toEqual(["completed", "completed"]);
+  f.open("heard");
+  await f.final(job, "LATE-FINAL");
+  await expect.poll(() => f.root(job).status, { timeout: 15_000 }).toBe("completed");
+  await expect.poll(() => f.notifications.length, { timeout: 10_000 }).toBeGreaterThan(0);
+  await new Promise((resolve) => setTimeout(resolve, 500));
+
+  expect(f.turns(f.clive.id).map((record: any) => record.planKey)).toEqual(["L0", "L-HEARD", "L-FINAL"]);
+  expect(f.notifications.map((notification: any) => [notification.kind, notification.body])).toEqual([["done", expect.stringContaining("LATE-FINAL")]]);
+}), hostTimeout(90_000));
+
 it("tells the Chief what happened to each approval: allowed, denied, or never answered and not run", () => chiefJob(async (f) => {
   f.script(f.clive.id,
     { key: "B0", match: ["PHASE-APPROVALS-JOB"], steps: [{ arguments: { title: "Work", bot_ids: [f.mira.id], message: "CHECK-HISTORY: check the export module's recent history." } }], reply: "B0: Mira is checking." },
