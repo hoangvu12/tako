@@ -511,7 +511,7 @@ describe("a question on a UI card", () => {
     expect(part("set")).toBeNull();
     const details = [...host.querySelectorAll("button")].find((button) => button.textContent === "Details")!;
     await act(async () => { details.click(); });
-    expect((part("set") as HTMLButtonElement).disabled).toBe(true);
+    expect(part("set")).toBeNull();
     expect(part("to")!.textContent).toContain("Email");
     mount(asked(FORM, { version: 2 }));
     expect((part("set") as HTMLButtonElement).disabled).toBe(false);
