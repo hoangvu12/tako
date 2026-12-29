@@ -67,7 +67,7 @@ export function PageMessage({ botId, maker, threadId, message, payload, pool, on
       {state === "unavailable" ? (
         <>
           <PageLine title={title} state="unavailable" />
-          {words && <div dir="auto" data-chat-bubble="simple" className={cn(plainBotBubble(), "mt-1 max-w-full")}>{words}</div>}
+          {words && <div dir="auto" data-chat-bubble="simple" className={cn(plainBotBubble(), "mt-1 max-w-full pointer-coarse:max-w-full")}>{words}</div>}
         </>
       ) : (
         <div data-app-box className={cn("group/page relative w-full", (!drawn || hasOwnBackground) && "overflow-hidden", hasOwnBackground && "rounded-card")} style={{ height }}>
