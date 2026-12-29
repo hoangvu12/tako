@@ -7,6 +7,7 @@ import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 import type { WireProject } from "../../packages/shared/projects.ts";
 import type { LinkedServer } from "./testing/linked-servers.ts";
 import { launchScriptedBots, type ScriptedBot, type ScriptedBots, soon } from "./testing/scripted-bots.ts";
+import { checkingAt } from "./worktrees/folder.ts";
 
 let bots: ScriptedBots;
 let server: LinkedServer;
@@ -112,7 +113,7 @@ it.concurrent("clears a merged worktree, keeps one that works, one that waits fo
   const branch = git(folders.Merged!, "branch", "--show-current");
   for (const title of titles) git(pond, "merge", "-q", "--no-ff", "-m", title, git(folders[title]!, "branch", "--show-current"));
   git(pond, "push", "-q");
-  const there = () => titles.filter((title) => existsSync(folders[title]!));
+  const there = () => titles.filter((title) => existsSync(folders[title]!) || existsSync(checkingAt(folders[title]!)));
   await new Promise((done) => setTimeout(done, 2_500));
   expect(there()).toEqual(titles);
 

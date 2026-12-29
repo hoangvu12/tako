@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { expect, vi } from "vite-plus/test";
 
 import type { WireBot, WireMessage, WireTask } from "../../../packages/shared/wire.ts";
@@ -19,12 +19,18 @@ export function soon<T>(read: () => T | Promise<T>) {
 }
 export type ScriptedBot = { id: string; threadId: string; server: LinkedServer };
 
+const foldersOnWindows = (...programs: string[]) => programs.map((program) => dirname(execFileSync("where.exe", [program], { encoding: "utf8" }).split(/\r?\n/)[0]!)).join(delimiter);
+
+function folderWithGit(scratch: string): string {
+  const folder = join(scratch, "bin");
+  mkdirSync(folder);
+  symlinkSync(execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim(), join(folder, "git"));
+  return folder;
+}
+
 export async function launchScriptedBots(hosts: string[], options: { wires?: boolean; env?: NodeJS.ProcessEnv; instances?: Record<string, unknown> } = {}) {
-  const scratch = mkdtempSync(join(tmpdir(), "tako-scripted-bots-"));
-  const withGit = join(scratch, "bin");
-  mkdirSync(withGit);
-  symlinkSync(execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim(), join(withGit, "git"));
-  const linked = await launchLinkedServers(hosts, { ...options, scripted: true, pathFirst: withGit });
+  const scratch = realpathSync.native(mkdtempSync(join(tmpdir(), "tako-scripted-bots-")));
+  const linked = await launchLinkedServers(hosts, { ...options, scripted: true, pathFirst: process.platform === "win32" ? foldersOnWindows("git.exe", "powershell.exe") : folderWithGit(scratch) });
   const scripts = new Map<string, ScriptEntry[]>();
 
   const api = async (server: LinkedServer, method: string, path: string, body?: unknown) => {
