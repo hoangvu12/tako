@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { cpSync, existsSync, readdirSync, renameSync, rmdirSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, rmdirSync, rmSync } from "node:fs";
 
+import { moveFolder } from "../projects/folder.ts";
 import { makeWorktree, undoWorktree, type MadeWorktree } from "../worktrees/make.ts";
 import { branchesOf, CannotCarry, WORK_REF, type Branch, type CarriedWork } from "./pack.ts";
 import { GitError, gitLine, runGit } from "./run-git.ts";
@@ -74,14 +75,6 @@ export async function unpackBranches({ repo, file, branches }: { repo: string; f
   const placed: Branch[] = [];
   for (const one of branches) placed.push(await withArrived(repo, file, `refs/heads/${one.branch}`, () => placeBranch(repo, one)));
   return placed;
-}
-
-function moveFolder(from: string, to: string): void {
-  try { renameSync(from, to); } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "EXDEV") throw error;
-    cpSync(from, to, { recursive: true, verbatimSymlinks: true });
-    rmSync(from, { recursive: true, force: true });
-  }
 }
 
 export async function unpackProject({ file, unfinished, folder, branch, cloneUrl }: { file: string; unfinished: string; folder: string; branch: string | null; cloneUrl?: string }): Promise<void> {

@@ -278,7 +278,7 @@ import { skillExport } from "./skill-export.ts";
 import { pickBotName } from "./names.ts";
 import { botMadeDefaults, newBotDefaultsSchema } from "./new-bot-defaults.ts";
 import { personTypedAWordOf, expandLearnTurnText, learnSource } from "./skill-learn.ts";
-import { skillCurator, skillsReadInTurn } from "./skill-curator.ts"; import { createSkillLearning } from "./host/skill-learning.ts"; import { withThreadMcp } from "./thread-picks.ts"; import { createThreadStart } from "./host/thread-start.ts"; import { createLinkFiles } from "./carried-work/link-files.ts"; import { createProjectsElsewhere } from "./carried-work/projects-elsewhere.ts"; import { createProjectPlace, type Place } from "./host/project-place.ts"; import { createProjects } from "./projects/projects.ts"; import { createProjectRoutes } from "./routes/projects.ts";
+import { skillCurator, skillsReadInTurn } from "./skill-curator.ts"; import { createSkillLearning } from "./host/skill-learning.ts"; import { withThreadMcp } from "./thread-picks.ts"; import { createThreadStart } from "./host/thread-start.ts"; import { createLinkFiles } from "./carried-work/link-files.ts"; import { createProjectsElsewhere } from "./carried-work/projects-elsewhere.ts"; import { createProjectPlace, type Place } from "./host/project-place.ts"; import { createProjects } from "./projects/projects.ts"; import { createProjectLook } from "./projects/look.ts"; import { createProjectRoutes } from "./routes/projects.ts";
 import { connectedAppsForSetup, expandSetupTurnText, setupModeActive, setupSystemPrompt, type SetupConnectedApps } from "./setup-mode.ts"; import { setupTurnText, takeSetupRequest } from "./setup-request.ts"; import { setupSuggestionsFor } from "./setup-suggestions.ts"; import { createSetupRequestRoutes } from "./routes/setup-request.ts";
 import type { SkillRequestCardData } from "../../packages/shared/skill-request.ts";
 import { botFolder, checkSoulDrift, readSoulDrift, soulFile, writeSoulMirror } from "./bot-folder.ts";
@@ -8657,7 +8657,7 @@ const threadResults = createThreadResults({ store, hostedBots: remoteThreads.hos
 const teammates = createTeammates({ link: deviceLink, rows: deviceBots.botsElsewhere });
 const otherBotChats = createOtherBotChats({ link: deviceLink, bot: (id) => (runsHere(id) ? store.bot(id) ?? undefined : undefined), recallThreads, store, pastChats });
 const projects = createProjects({ dataDir: DATA_DIR, link: deviceLink, changed: () => { listChanged("projects"); home?.soon(); } });
-const projectPlace = createProjectPlace({ dataDir: DATA_DIR, store, projects, staysPrivate: lockedThread }); ROUTES.push(createProjectRoutes({ projects, thisDevice: deviceLink.id }));
+const projectPlace = createProjectPlace({ dataDir: DATA_DIR, store, projects, staysPrivate: lockedThread }); ROUTES.push(createProjectRoutes({ projects, look: createProjectLook({ projects, link: deviceLink }), thisDevice: deviceLink.id }));
 const projectsElsewhere = createProjectsElsewhere({ dataDir: DATA_DIR, link: deviceLink, projects, files: createLinkFiles(deviceLink), busyIn: (path) => [...store.bots, ...remoteThreads.hostedBots()].some((bot) => store.tasks(bot.id).some((task) => task.cwd && isInside(realFolder(task.cwd), realFolder(path)) && threadBusy(bot.id, task.threadId))), placeOfWorkFor: (id, deviceId) => {
   const job = coordinator.node(id);
   if (job?.requester.device === deviceId && job.broughtHere) return { cwd: job.folder!.makeWorktreeOf ? job.broughtHere.path : job.folder!.cwd, ...job.broughtHere };

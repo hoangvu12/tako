@@ -1,4 +1,4 @@
-import type { WireProject } from "../../../../../packages/shared/projects";
+import type { ProjectLookAnswer, WireProject } from "../../../../../packages/shared/projects";
 import { snapshotArrays } from "../api";
 import { useChanges } from "./changes";
 import type { Read } from "./read";
@@ -26,3 +26,40 @@ export function useProjectRename(): (id: string, name: string) => Promise<unknow
     applied: ({ projects }) => ({ projects: projects.map((project) => (project.id === id ? { ...project, name } : project)) }),
   });
 }
+
+export type ProjectToAdd = { path: string } | { address: string; into?: string };
+
+export interface ProjectSaves {
+  busy(of: string): boolean;
+  add(what: ProjectToAdd, deviceId: string): Promise<unknown>;
+  setFolder(id: string, folder: { deviceId: string; path: string }): Promise<unknown>;
+  remove(id: string): Promise<unknown>;
+}
+
+export function useProjectSaves(): ProjectSaves {
+  const { busy, saveForReply } = useChanges(PROJECTS, CHANGED);
+  const newList = (_: ProjectList, { projects }: ProjectList) => ({ projects });
+  const one = (id: string) => `${PATH}/${encodeURIComponent(id)}`;
+  return {
+    busy,
+    add: (what, deviceId) => saveForReply<ProjectList>({ of: "path" in what ? what.path : what.address, path: PATH, method: "POST", body: { ...what, deviceId }, replied: newList }),
+    setFolder: (id, folder) => saveForReply<ProjectList>({ of: id, path: one(id), method: "PATCH", body: { folder }, replied: newList }),
+    remove: (id) => saveForReply<ProjectList>({ of: id, path: one(id), method: "DELETE", replied: newList }),
+  };
+}
+
+const LOOKED_AT_STAYS_MS = 60_000;
+const FOLDERS_STAY_MS = 5_000;
+
+export type ProjectLook =
+  | { at: "recent" }
+  | { at: "places" | "repositories"; deviceId: string }
+  | { at: "folders"; deviceId: string; path: string }
+  | { at: "search"; deviceId: string; words: string };
+
+export const useProjectLook = (look: ProjectLook | null): Shown<ProjectLookAnswer> => useRead<ProjectLookAnswer>(look && {
+  path: `${PATH}/look?${new URLSearchParams(look)}`,
+  due: { on: [CHANGED], afterMs: look.at === "folders" ? FOLDERS_STAY_MS : LOOKED_AT_STAYS_MS },
+  answer: (body) => body as ProjectLookAnswer,
+  alwaysOfThisServer: true,
+});

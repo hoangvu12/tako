@@ -86,6 +86,7 @@ In `molecules/`. Each opens above everything else on the page, stays inside the 
 | `Notice` | A message that stays where it is about: with a `title` and more to say a card, otherwise a line, all lines of one height. `tone`: `info`; `reached`, for a limit; `danger`, which a screen reader says at once. The last two have a red mark. `icon` or `isWorking` in place of the usual mark, up to two `actions`, `details` to copy, `onDismiss` for a cross |
 | `FoldingList`, `FoldingRow` | A list to pick from whose rows can open to rows of their own; `landsOn` is the row that takes the focus |
 | `SearchList`, `SearchListField`, `SearchListRows`, `SearchListRow` | A field that finds things of several kinds: the arrows move the mark, Enter picks the marked row. The caller finds the rows and holds the mark; `lateRows` are found ones that come in later, after which the marked row is brought back into view |
+| `SearchListBar`, `SearchListGroups`, `SearchListGroup`, `SearchListDenseRow`, `SearchListKeys` | A `SearchList` that is walked through like folders: the bar holds the field and a chip per level, each leading out of it (`steps`); groups have a heading and can show a `count`; a dense row is one line, 40 high, with a path (`where`) that stands under the name on a phone; the last line says what the keys do, only where there is a keyboard |
 | `say`, `sayWithUndo` | A passing message; one of the same `kind` replaces the last. `<Toast>` shows one for as long as a part is on the page |
 | `title=` | Hover text, on any element |
 

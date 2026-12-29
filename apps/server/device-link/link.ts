@@ -404,6 +404,7 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
     onLeftChanged(listener) { leftListeners.add(listener); },
     call,
     handle(route, handler) {
+      if (handlers.has(route.name) && handlers.get(route.name)?.input !== route.input) throw new Error(`two parts of Tako answer other devices under the name ${route.name}`);
       handlers.set(route.name, { input: route.input, handler: handler as Handler });
     },
     rawRequest,

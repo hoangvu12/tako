@@ -59,7 +59,7 @@ const title = (html: string) => html.match(/<h2 id="[^"]*" class="settings-pane-
 describe("Settings, drawn as Grok Bot's", () => {
   it("rails Grok's panes with Models, then Advanced features last, and no Bots pane beside the bot panel", () => {
     const html = open("general");
-    expect(panes(html)).toEqual(["general", "voice", "permissions", "computer", "texting", "vault", "models", "usage", "storage", "updates", "advanced"]);
+    expect(panes(html)).toEqual(["general", "voice", "permissions", "computer", "texting", "vault", "models", "projects", "usage", "storage", "updates", "advanced"]);
     expect(current(html)).toBe("general");
     expect(title(html)).toBe("General");
   });

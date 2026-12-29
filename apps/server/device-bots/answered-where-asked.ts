@@ -9,7 +9,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     because: "read from Home and changed there by its own module",
     routes: [
       "GET /api/sidebar-sections", "PATCH /api/sidebar-sections", "DELETE /api/sidebar-sections",
-      "GET /api/projects", "POST /api/projects", "PATCH /api/projects/([\\w-]+)", "DELETE /api/projects/([\\w-]+)",
+      "GET /api/projects", "GET /api/projects/look", "POST /api/projects", "PATCH /api/projects/([\\w-]+)", "DELETE /api/projects/([\\w-]+)",
     ],
   },
   {

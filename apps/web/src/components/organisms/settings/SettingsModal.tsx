@@ -37,6 +37,7 @@ import type { LocaleKey } from "@/locales";
 import { VaultNewItem } from "@/components/organisms/keys/LoginsSettings";
 import { PermissionsPane } from "@/components/organisms/permissions/PermissionsSettings";
 import { VoiceInputSettings } from "@/components/organisms/voice/VoiceInputSettings";
+import { AddProjectButton, ProjectsPane } from "@/components/organisms/projects/ProjectsPane";
 import { StoragePane } from "./StoragePane";
 import { BotsPane, targetPages } from "@/components/organisms/bot-panel/SettingsBots";
 import { OnSettingsDevice, SettingsDevicePicker } from "./SettingsDevice";
@@ -49,7 +50,7 @@ import { ScrollThumb } from "@/components/molecules/ScrollThumb";
 
 const RAIL_GROUPS: ReadonlyArray<{ id: string; labelKey: LocaleKey; panes: readonly SettingsPane[] }> = [
   { id: "you", labelKey: "settings.rail.you", panes: ["general", "voice"] },
-  { id: "bots", labelKey: "settings.rail.yourBots", panes: ["permissions", "computer", "texting", "vault", "models", "bots"] },
+  { id: "bots", labelKey: "settings.rail.yourBots", panes: ["permissions", "computer", "texting", "vault", "models", "projects", "bots"] },
   { id: "app", labelKey: "settings.rail.thisApp", panes: ["usage", "storage", "updates", "advanced"] },
 ];
 
@@ -180,6 +181,7 @@ export function SettingsModal() {
       case "permissions": return <PermissionsPane />;
       case "vault": return <VaultPane />;
       case "models": return <ModelsPane />;
+      case "projects": return <ProjectsPane />;
       case "bots": return bot && <BotsPane bot={bot} onDone={close} />;
       case "usage": return <UsagePane />;
       case "storage": return <StoragePane />;
@@ -199,6 +201,7 @@ export function SettingsModal() {
       stack: pages,
       open: (id: string, title: string, inPlaceOfThisPage = false) => whenMayLeave(() => setSub({ key: paneKey, stack: [...pages.slice(0, inPlaceOfThisPage ? -1 : undefined).filter((page) => page.id !== id), { id, title }] })),
       back: () => whenMayLeave(() => setSub({ key: paneKey, stack: pages.slice(0, -1) })),
+      to: (stack: readonly SubPage[]) => whenMayLeave(() => setSub({ key: paneKey, stack: [...stack] })),
     };
     const onBack = top && pane === "bots" && pages.length === 1 ? close : top ? nav.back : at ? () => go("advanced") : phone ? () => setPhoneList(true) : undefined;
     return (
@@ -209,6 +212,7 @@ export function SettingsModal() {
           onBack={onBack}
           backLabel={!top && at ? t("settings.advanced.back") : !top && phone ? t("settings.title") : undefined}
         >
+          {pane === "projects" && !top && <div data-settings-header-actions=""><AddProjectButton open={nav.open} /></div>}
           {pane === "vault" && !top && <div data-settings-header-actions=""><VaultNewItem /></div>}
           {ofOneDevice(pane, at ?? undefined, top?.id) && <SettingsDevicePicker picked={device.picked} onPick={(picked) => setDevice({ ...device, picked })} />}
         </PaneHeader>

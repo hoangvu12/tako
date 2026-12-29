@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, isAbsolute, join } from "node:path";
 import { z } from "zod";
@@ -23,7 +23,7 @@ export const projectSchema = z.object({
 });
 const copySchema = z.object({ projectId: z.string(), deviceId: z.string(), path: z.string(), at: z.number() });
 const savedSchema = z.object({ projects: z.array(projectSchema), copies: z.array(copySchema) });
-const whatSchema = z.union([z.strictObject({ path: z.string().min(1) }), z.strictObject({ address: z.string().min(1), into: z.string().min(1).optional() })]);
+const whatSchema = z.union([z.strictObject({ path: z.string().min(1), instead: z.literal(true).optional() }), z.strictObject({ address: z.string().min(1), into: z.string().min(1).optional() })]);
 const refusedSchema = z.object({ error: z.string(), reason: z.enum(["unreachable", "other"]) });
 
 export type Project = z.infer<typeof projectSchema>;
@@ -104,27 +104,33 @@ export function createProjects(deps: { dataDir: string; link: Pick<DeviceLink, "
     return { project: projectAt(facts), root: facts.root, git: facts.git };
   }
 
-  async function addFolder(path: string, as?: Project): Promise<Added> {
+  async function addFolder(path: string, as?: Project, instead?: true): Promise<Added> {
     const checked = validateBotCwd(path);
     if (!checked.ok) return other(checked.error);
     if (!checked.cwd) return other("Name the folder's full path.");
     if (isTakosOwn(checked.cwd)) return other("That is one of Tako's own folders, not a project.");
     const facts = await folderFacts(checked.cwd);
     const now = Date.now();
-    const known = projectAt(facts) ?? byId(as?.id) ?? movedTo(facts);
+    const there = projectAt(facts);
+    if (instead && there && there.id !== byId(as?.id)?.id) return other(`That folder belongs to the project ${there.name}.`);
+    if (instead && as?.address && facts.address && as.address !== facts.address && copies(as.id).some((copy) => copy.deviceId !== link.id)) return other(`That folder is of another repository than ${as.name} on your other computers.`);
+    const known = there ?? byId(as?.id) ?? movedTo(facts);
     const changedSince = as && as.id === known?.id && as.at > known.at ? as : undefined;
+    const idOfAddress = facts.address && digest(`project:${facts.address}`).slice(0, 24);
     const project: Project = changedSince ?? known ?? as ?? {
-      id: facts.address ? digest(`project:${facts.address}`).slice(0, 24) : randomBytes(12).toString("hex"),
+      id: idOfAddress && !byId(idOfAddress) ? idOfAddress : randomBytes(12).toString("hex"),
       name: basename(facts.root).slice(0, PROJECT_NAME_MAX), createdAt: now, at: now,
     };
     const gotAddress = facts.address !== undefined && project.address !== facts.address;
     const next = gotAddress ? { ...project, address: facts.address, cloneUrl: facts.cloneUrl, at: now } : project;
-    const copy = here(project.id);
-    if (!copy || !existsSync(copy)) put(next, { deviceId: link.id, path: facts.root });
+    const copy = here(project.id), kept = !instead && copy && existsSync(copy) ? copy : facts.root;
+    if (kept !== copy) put(next, { deviceId: link.id, path: kept });
     else if (gotAddress || changedSince) put(next);
-    return { project: byId(next.id)!, path: facts.root, isNew: !known };
+    return { project: byId(next.id)!, path: kept, isNew: !known };
   }
 
+  const unfinishedClones = join(deps.dataDir, "tmp", "clones");
+  rmSync(unfinishedClones, { recursive: true, force: true });
   const cloning = new Map<string, Promise<Added>>();
   async function cloneAndAdd(url: string, into: string | undefined, as?: Project): Promise<Added> {
     const address = repoAddress(url);
@@ -133,12 +139,12 @@ export function createProjects(deps: { dataDir: string; link: Pick<DeviceLink, "
     if (copy && existsSync(copy)) return { project: known, path: copy, isNew: false };
     const running = cloning.get(address);
     if (running) return running.then((added) => ("error" in added ? added : { ...added, isNew: false }));
-    const work = cloneInto(url, into).then((cloned) => ("error" in cloned ? cloned : addFolder(cloned.path, as))).finally(() => cloning.delete(address));
+    const work = cloneInto(url, unfinishedClones, into).then((cloned) => ("error" in cloned ? cloned : addFolder(cloned.path, as))).finally(() => cloning.delete(address));
     cloning.set(address, work);
     return work;
   }
 
-  const add = (what: ToAdd, as?: Project): Promise<Added> => ("path" in what ? addFolder(what.path, as) : cloneAndAdd(what.address, what.into, as));
+  const add = (what: ToAdd, as?: Project): Promise<Added> => ("path" in what ? addFolder(what.path, as, what.instead) : cloneAndAdd(what.address, what.into, as));
 
   async function addOn(deviceId: string, what: ToAdd, as?: Project): Promise<Added> {
     if (deviceId === link.id) return add(what, as);
@@ -187,6 +193,11 @@ export function createProjects(deps: { dataDir: string; link: Pick<DeviceLink, "
       };
       put(next);
       return next;
+    },
+
+    async setFolder(id: string, { deviceId, path }: { deviceId: string; path: string }): Promise<Added | undefined> {
+      const project = byId(id);
+      return project && addOn(deviceId, { path, instead: true }, project);
     },
 
     remove(id: string): boolean {

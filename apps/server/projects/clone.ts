@@ -1,12 +1,12 @@
 import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, renameSync, rmdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmdirSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { promisify } from "node:util";
 
 import { augmentedPath } from "../env-path.ts";
-import { folderFacts } from "./folder.ts";
+import { folderFacts, moveFolder } from "./folder.ts";
 import { cloneUrlOf, repoAddress, repoName } from "./repo-address.ts";
 
 const run = promisify(execFile);
@@ -21,10 +21,10 @@ async function sshThatNeverAsks(): Promise<{ GIT_SSH_COMMAND?: string }> {
   return hasOwnCommand ? {} : { GIT_SSH_COMMAND: "ssh -o BatchMode=yes" };
 }
 
-export async function cloneInto(url: string, asked = "~"): Promise<{ path: string } | Refused> {
+export async function cloneInto(url: string, unfinishedIn: string, asked = "~"): Promise<{ path: string } | Refused> {
   const into = asked === "~" || asked.startsWith("~/") ? homedir() + asked.slice(1) : asked;
   if (!isAbsolute(into)) return { error: `Name the full path of the folder to clone into, not "${asked}".`, reason: "other" };
-  const path = join(into, repoName(url)), unfinished = `${path}.cloning-${randomBytes(4).toString("hex")}`;
+  const path = join(into, repoName(url)), unfinished = join(unfinishedIn, randomBytes(8).toString("hex"));
   if (existsSync(path) && readdirSync(path).length) {
     const facts = await folderFacts(path);
     return facts.address === repoAddress(url) ? { path: facts.root }
@@ -32,12 +32,13 @@ export async function cloneInto(url: string, asked = "~"): Promise<{ path: strin
   }
   try {
     mkdirSync(into, { recursive: true });
+    mkdirSync(unfinishedIn, { recursive: true });
     await run("git", ["-c", "credential.https://github.com.helper=!gh auth git-credential", "clone", "--", cloneUrlOf(url), unfinished], {
       windowsHide: true, timeout: CLONE_MS, maxBuffer: 16 * 1024 * 1024,
       env: { ...process.env, PATH: augmentedPath(), LC_ALL: "C", GIT_TERMINAL_PROMPT: "0", GIT_ASKPASS: "", ...await sshThatNeverAsks(), GCM_INTERACTIVE: "never" },
     });
     if (existsSync(path)) rmdirSync(path);
-    renameSync(unfinished, path);
+    moveFolder(unfinished, path);
     return { path };
   } catch (error) {
     rmSync(unfinished, { recursive: true, force: true });

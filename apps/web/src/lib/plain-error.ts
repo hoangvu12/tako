@@ -102,6 +102,9 @@ const SERVER_REFUSALS: Array<[RegExp, LocaleKey]> = [
   [/^no such card(?: in this chat\.)?$/i, "error.plain.cardClosed"],
   [/^this sign-in request was already answered(?: in the chat)?$/i, "error.plain.cardAnswered"],
   [/^this question has already been answered$/i, "error.plain.cardAnswered"],
+  [/^couldn't load your repositories: no connection/i, "projects.repositoriesFailed.offline"],
+  [/^couldn't load your repositories: github is signed out/i, "projects.repositoriesFailed.signedOut"],
+  [/^couldn't load your repositories\.$/i, "projects.repositoriesFailed"],
   [/^(?:this question|the bot that asked this question) is no longer available$/i, "ask.unavailable"],
 ];
 

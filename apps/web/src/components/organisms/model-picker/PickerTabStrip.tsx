@@ -1,4 +1,4 @@
-import { use, useEffect, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
+import { use, useEffect, useRef, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
 
 import { IconButton } from "@/components/atoms/IconButton";
 import { IconTab, IconTabList } from "@/components/atoms/IconTabs";
@@ -6,6 +6,7 @@ import { InstanceProviderMark } from "@/components/atoms/icons/ProviderIcons";
 import { InDrawer } from "@/components/molecules/Window";
 import { Plus, Star } from "@/icons";
 import { cn } from "@/lib/cn";
+import { FADED_WHERE_IT_GOES_ON, useSidewaysFade } from "@/lib/sideways-fade";
 import { dropAi, stepAi } from "@/lib/ai-order";
 import { t } from "@/lib/i18n";
 import { STARRED_TAB, type PickerAiTab } from "@/lib/model-picker-tabs";
@@ -16,9 +17,6 @@ const AI_DRAG_TYPE = "application/x-tako-ai";
 const DROP_LINES = "data-ai-dragging:opacity-40"
   + " before:pointer-events-none before:absolute before:inset-y-1 before:-start-[2px] before:w-0.5 before:rounded-full before:bg-accent before:opacity-0 data-[ai-drop=before]:before:opacity-100"
   + " after:pointer-events-none after:absolute after:inset-y-1 after:-end-[2px] after:w-0.5 after:rounded-full after:bg-accent after:opacity-0 data-[ai-drop=after]:after:opacity-100";
-
-const FADED_WHERE_IT_GOES_ON = "scroll-px-9 [--fade-left:0px] [--fade-right:0px] data-more-left:[--fade-left:24px] data-more-right:[--fade-right:24px]"
-  + " [mask-image:linear-gradient(to_right,transparent,#000_var(--fade-left),#000_calc(100%-var(--fade-right)),transparent)]";
 
 const clearDrag = (from: Element) => {
   for (const element of from.closest("[role=tablist]")?.querySelectorAll<HTMLElement>("[data-ai-drop], [data-ai-dragging]") ?? []) {
@@ -44,19 +42,11 @@ export function PickerTabStrip({ tabs, firstTab, shown, accountOf, onReorder, on
   onPress: () => void;
 }) {
   const iconSize = use(InDrawer) ? 20 : 16;
-  const strip = useRef<HTMLDivElement>(null);
+  const { strip, goesOn } = useSidewaysFade();
   const status = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     strip.current?.querySelector<HTMLElement>("[aria-selected=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [shown]);
-  const [goesOn, setGoesOn] = useState({ left: false, right: false });
-  const measure = () => {
-    const box = strip.current!.getBoundingClientRect();
-    const shownTabs = [...strip.current!.children].map((one) => one.getBoundingClientRect());
-    const left = shownTabs.some((one) => one.left < box.left - 1), right = shownTabs.some((one) => one.right > box.right + 1);
-    setGoesOn((was) => (was.left === left && was.right === right ? was : { left, right }));
-  };
-  useEffect(measure);
   const ids = tabs.map((one) => one.id);
   const canReorder = Boolean(onReorder) && ids.length > 1;
   const move = (moving: string, next: string[]) => {
@@ -105,7 +95,7 @@ export function PickerTabStrip({ tabs, firstTab, shown, accountOf, onReorder, on
     <div className="flex h-10 shrink-0 items-center gap-0.5 px-1.5 pt-1.5 touch:h-[46px] drawer:h-auto drawer:px-4 drawer:pb-2 drawer:pt-0">
       <IconTabList label={t("model.picker.tabs")} className="flex-1">
         {tab(STARRED_TAB, t("model.picker.starred"), <Star size={iconSize} fill={shown === STARRED_TAB ? "currentColor" : "none"} aria-hidden="true" />)}
-        <div ref={strip} role="presentation" data-more-left={goesOn.left || undefined} data-more-right={goesOn.right || undefined} onScroll={measure}
+        <div ref={strip} role="presentation" {...goesOn}
           className={cn("flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [scrollbar-width:none] drawer:gap-1", FADED_WHERE_IT_GOES_ON)}>
           {firstTab && tab(firstTab.id, firstTab.label, firstTab.mark)}
           {tabs.map((one) => {

@@ -74,6 +74,36 @@ describe("adding a project", () => {
     expect((await projects.ofFolder(folder("notes-old")))?.project).toBeUndefined();
   });
 
+  it("takes another folder for a project when the person says so, but not one of another project", async () => {
+    const projects = on("one"), garden = repository("garden"), copy = folder("copy");
+    const { project } = added(await projects.add({ path: garden }));
+    expect(await projects.setFolder(project.id, { deviceId: "one", path: copy })).toMatchObject({ path: copy });
+    expect(projects.shown()).toMatchObject([{ id: project.id, name: "garden", copies: [{ path: copy }] }]);
+    const notes = folder("notes");
+    await projects.add({ path: notes });
+    expect(await projects.setFolder(project.id, { deviceId: "one", path: notes })).toMatchObject({ error: expect.stringContaining("notes") });
+  });
+
+  it("keeps a project's repository while another computer has it, and gives a repository added later a project of its own", async () => {
+    const one = on("one"), two = on("two"), address = "https://git.example.com/acme/garden.git", other = "https://git.example.com/acme/harbor.git";
+    const { project } = added(await one.add({ path: repository("garden", address) }));
+    const harbor = repository("harbor", other);
+    added(await two.add({ path: repository("two/garden", address) }));
+    const alone = one.doc.read();
+    one.doc.write(one.doc.merge(alone, two.doc.read(), {}));
+    expect(await one.setFolder(project.id, { deviceId: "one", path: harbor })).toMatchObject({ error: expect.stringContaining("another repository") });
+    one.doc.write(alone);
+    expect(await one.setFolder(project.id, { deviceId: "one", path: harbor })).toMatchObject({ path: harbor });
+    added(await one.add({ path: repository("garden-again", address) }));
+    expect(one.shown()).toMatchObject([{ id: project.id, address: "git.example.com/acme/harbor" }, { address: "git.example.com/acme/garden" }]);
+  });
+
+  it("answers with the folder a project already has when a second copy is added", async () => {
+    const projects = on("one"), address = "https://git.example.com/acme/garden.git", garden = repository("garden", address);
+    await projects.add({ path: garden });
+    expect(added(await projects.add({ path: repository("garden-2", address) })).path).toBe(garden);
+  });
+
   it("knows a folder without an address again after it moved", async () => {
     const projects = on("one"), { project } = added(await projects.add({ path: folder("notes") }));
     folder("papers");

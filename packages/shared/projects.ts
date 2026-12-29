@@ -24,3 +24,19 @@ export interface ProjectChange {
   clearing?: ProjectClearing | null;
   clearingRules?: Partial<ClearingRules>;
 }
+
+export interface FolderPlace { name: string; path: string }
+
+export interface ProjectPlaces { home: string; drives: string[]; github: boolean }
+
+export interface RecentFolder extends FolderPlace { deviceId: string; at: number }
+
+export interface OwnRepository { name: string; address: string }
+
+/** What a computer shows of its disk and of its owner's repositories, for picking a project. */
+export interface ProjectLookAnswer {
+  places?: ProjectPlaces;
+  folders?: FolderPlace[];
+  repositories?: OwnRepository[];
+  recent?: RecentFolder[];
+}

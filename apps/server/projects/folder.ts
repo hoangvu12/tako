@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { realpathSync } from "node:fs";
+import { cpSync, realpathSync, renameSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
 import { promisify } from "node:util";
@@ -59,4 +59,12 @@ export async function folderFacts(path: string): Promise<FolderFacts> {
   if (!root || onlyInDotfiles) return { root: folder, git: false };
   const url = await remoteUrl(root);
   return { root, git: true, ...(url ? { address: repoAddress(url), cloneUrl: cloneUrlOf(url) } : {}) };
+}
+
+export function moveFolder(from: string, to: string): void {
+  try { renameSync(from, to); } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EXDEV") throw error;
+    cpSync(from, to, { recursive: true, verbatimSymlinks: true });
+    rmSync(from, { recursive: true, force: true });
+  }
 }

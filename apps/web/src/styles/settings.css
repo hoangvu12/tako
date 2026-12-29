@@ -164,6 +164,10 @@
   box-sizing: border-box;
   padding: 18px 24px 40px;
 }
+@media (min-width: 640px) {
+  .settings-scroll:has([data-fills-page]) { overflow: hidden; }
+  .settings-scroll:has([data-fills-page]) .settings-pane { height: 100%; padding-bottom: 24px; }
+}
 .settings-scrollbar {
   position: absolute;
   top: 1px;

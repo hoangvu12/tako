@@ -37,7 +37,7 @@ import { FoldingList, FoldingRow } from "../../apps/web/src/components/molecules
 import { Menu, MenuContextTrigger, menuGroups, MenuTrigger } from "../../apps/web/src/components/molecules/Menu";
 import { Notice } from "../../apps/web/src/components/molecules/Notice";
 import { Popover } from "../../apps/web/src/components/molecules/Popover";
-import { SearchList, SearchListField, SearchListRow, SearchListRows } from "../../apps/web/src/components/molecules/SearchList";
+import { SearchList, SearchListBar, SearchListDenseRow, SearchListField, SearchListGroup, SearchListGroups, SearchListKeys, SearchListRow, SearchListRows } from "../../apps/web/src/components/molecules/SearchList";
 import { TimePicker } from "../../apps/web/src/components/molecules/TimePicker";
 import { TitleTooltips } from "../../apps/web/src/components/molecules/TitleTooltips";
 import { say, sayWithUndo, Toasts } from "../../apps/web/src/components/molecules/Toasts";
@@ -525,6 +525,7 @@ function Popups() {
       </Line>
       <Picks />
       <Finding />
+        <WalkingThroughFolders />
       <Line name="Messages">
         <Button onClick={() => say("Copied the link")}>Say it</Button>
         <Button onClick={() => sayWithUndo({ kind: "deleted", text: "Deleted the chat", failedText: "Couldn’t bring it back", undo: () => Promise.resolve() })}>With Undo</Button>
@@ -550,6 +551,28 @@ function Finding() {
           <SearchListRows label="Found">
             {rows.map(({ name, detail }) => <SearchListRow key={name} value={name} leading={<Search size={14} />} title={name} detail={detail} kind="Example" />)}
           </SearchListRows>
+        </SearchList>
+      </div>
+    </Line>
+  );
+}
+
+const WALKED = ["apps", "docs", "scripts"];
+
+function WalkingThroughFolders() {
+  const [query, setQuery] = useState("");
+  const [marked, setMarked] = useState<string | null>("this");
+  const step = (name: string) => ({ name, label: `${name}, back`, onLeave: noop });
+  return (
+    <Line name="Search list with levels" nameAtTop>
+      <div className="flex h-72 w-full max-w-xl flex-col rounded-card bg-menu">
+        <SearchList query={query} onQueryChange={setQuery} marked={marked} onMark={setMarked} onPick={noop} onEscape={() => setQuery("")}>
+          <SearchListBar label="Search folders" steps={["Laptop", "Home", "garden"].map(step)} />
+          <SearchListGroups label="Folders in garden">
+            <SearchListGroup label="Add"><SearchListDenseRow value="this" icon={<Search size={12} />} title="Add this folder" where={{ short: "~/garden", whole: "/home/sample/garden" }} /></SearchListGroup>
+            <SearchListGroup label="Folders" count={WALKED.length}>{WALKED.map((name) => <SearchListDenseRow key={name} value={name} icon={<Search size={12} />} title={name} opens />)}</SearchListGroup>
+          </SearchListGroups>
+          <SearchListKeys enter="Add" escape="Back" />
         </SearchList>
       </div>
     </Line>

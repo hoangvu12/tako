@@ -73,6 +73,7 @@ const INPUT: Readonly<Record<string, Input | ((world: World) => Input | Promise<
   "bot.set-connector-tools": { connectorTools: {} },
   "thread.move-to-worktree": async ({ bot, folder }) => ({ threadId: (await made(`/api/bots/${bot}/tasks`, { title: "Roof", cwd: folder, select: false })).task.threadId }),
   "project.add": ({ folder }) => ({ path: folder }), "project.rename": { name: "Garden" }, "project.set-setup-command": { setupCommand: "npm ci" }, "project.set-clearing": { clearing: "off" },
+  "project.set-folder": async ({ folder }) => ({ folder: { deviceId: JSON.parse((await send("GET", "/api/devices")).text).devices[0].id, path: folder } }),
   "config.set-vps": { vps: {} }, "config.set-profile": { profile: { name: "Sam" } },
   "bot.set-cwd": () => ({ cwd: server.dataDir }),
   "bot.soul-apply-file": async ({ bot }) => ({ expectedRevision: (await read(`/api/bots/${bot}/history`)).revision }),
