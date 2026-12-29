@@ -2,9 +2,8 @@ import { existsSync } from "node:fs";
 import { lstat, open, readdir, readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 
+import type { KeepWith } from "../../../packages/shared/worktree-clearing.ts";
 import { git } from "./git.ts";
-
-export type KeepWith = "uncommitted" | "any-file" | "tracked";
 
 export interface Checkout { root: string; admin: string; project: string; movedAside: boolean }
 

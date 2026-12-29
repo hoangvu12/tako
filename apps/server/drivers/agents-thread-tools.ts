@@ -16,6 +16,7 @@ export const THREAD_TOOL_DEFINITIONS = [
         message: { type: "string", description: "Its complete first message: everything the run needs." },
         task_id: { type: "string", description: "The key of the tracked task this thread works on, from create_tracked_tasks. Left out, a task is made from the title." },
         project: { type: "string", description: "Where it works: a project's name, a folder's full path, or a repository's address to clone. A new one is added by itself. Left out: the folder this conversation works in." },
+        isolation: { type: "string", enum: ["shared", "worktree"], description: "worktree: its own git worktree and branch, for a task that changes a project's files. shared (default): the folder itself, for reading. To move your own thread: thread.move-to-worktree." },
         skills: { type: "array", maxItems: 20, items: { type: "string" }, description: "Skills from read_skill it starts with." },
         mcp_servers: { type: "array", maxItems: 20, items: { type: "string" }, description: "MCP servers it starts with." },
         model_selection: {

@@ -22,6 +22,7 @@ import {
 import type { InstanceConfigMap, ModelSelection } from "../contracts.ts";
 import { pressedByPerson, type RequestAuth } from "../request-auth.ts";
 import type { CardSealer } from "../card-seal.ts";
+import { worktreeFolder } from "../worktrees/chosen-folder.ts";
 import { unsealConfig } from "../sealed-fields.ts";
 import type { JsonValue } from "../schema.ts";
 import type { ProviderRegistry } from "../harness/registry.ts";
@@ -105,6 +106,11 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
           const parsed = parseSkillMd(skill.text);
           if ("error" in parsed || parsed.name !== skill.name) return json(res, 400, { error: "Skill name does not match its contents" });
         }
+      }
+      if (patch.worktrees?.folder) {
+        const checked = await worktreeFolder(patch.worktrees.folder);
+        if ("error" in checked) return json(res, 400, checked);
+        patch.worktrees.folder = checked.folder;
       }
       if (patch.automaticRecovery?.enabled) {
         const checked = checkedModelSelection(patch.automaticRecovery.backup, undefined, true);

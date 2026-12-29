@@ -38,6 +38,7 @@ export interface ConfigStatus {
   newBots?: { effort?: EffortLevel };
   defaultModelSelection?: ModelSelection;
   threads?: { maxConcurrentPerBot: number; eventLogMaxBytes?: number; eventLogRetentionDays?: number };
+  worktrees?: import("../../../../packages/shared/worktree-clearing").WorktreeSettings;
   automaticRecovery?: { enabled: boolean; backup?: ModelSelection };
   opencodeGo?: SavedKey & { providerKeys?: string[] };
   tts?: {
@@ -100,6 +101,7 @@ export function configStatusFromFrame(frame: ConfigStatus): ConfigStatus {
     vps: frame.vps,
     mcp: frame.mcp,
     threads: frame.threads,
+    worktrees: frame.worktrees,
     automaticRecovery: frame.automaticRecovery,
     opencodeGo: frame.opencodeGo,
     tts: frame.tts,

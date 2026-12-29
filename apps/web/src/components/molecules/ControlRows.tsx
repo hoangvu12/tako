@@ -46,12 +46,13 @@ export function SwitchRow({ title, hint, error, icon, leading, checked, onChange
   );
 }
 
-export function SelectRow<V extends string>({ title, hint, error, leading, value, options, onChange, disabled, label, tooltip, ...rest }: {
+export function SelectRow<V extends string>({ title, hint, error, leading, value, options, onChange, disabled, label, tooltip, wholeValue = false, ...rest }: {
   title: ReactNode;
   hint?: ReactNode;
   error?: ReactNode;
   leading?: ReactNode;
   value: V;
+  wholeValue?: boolean;
   options: readonly DropdownOption<V>[];
   onChange: (value: V) => void;
   disabled?: boolean;
@@ -83,7 +84,7 @@ export function SelectRow<V extends string>({ title, hint, error, leading, value
         options={options}
         disabled={disabled}
         onValueChange={onChange}
-        className="max-w-[50%] text-ink-secondary focus-visible:outline-none after:absolute after:inset-0 after:rounded-lg after:content-['']"
+        className={cn("text-ink-secondary focus-visible:outline-none after:absolute after:inset-0 after:rounded-lg after:content-['']", wholeValue ? "shrink-0" : "max-w-[50%]")}
       />
     </div>
   );

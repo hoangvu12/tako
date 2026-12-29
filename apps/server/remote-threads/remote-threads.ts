@@ -516,6 +516,7 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
 
   function checkFields(from: BotRecord, fromThreadId: string, body: Record<string, unknown>, device: string): ReturnType<ThreadStart["check"]> {
     const named = (["skills", "mcpServers"] as const).filter((field) => (Array.isArray(body[field]) ? (body[field] as unknown[]).length : body[field]));
+    if (body.isolation === "worktree") return { error: `A worktree can't be asked for together with another device yet: leave isolation out and say in the message where to work on ${device}.` };
     if (body.project) return { error: `A project can't be named together with another device yet: leave project out and say in the message where to work on ${device}.` };
     const above = hostedAbove(fromThreadId);
     if (above && named.length) return { error: `Skills and MCP servers can be named only in a thread on ${deviceName(above.bot.ownerDeviceId)}, where you live. Leave them out to start this on ${device}.` };

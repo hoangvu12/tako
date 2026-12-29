@@ -31,6 +31,8 @@ import { isRemoteMcpServer, mcpServerServes, parseStoredMcpServer } from "./mcp-
 import { parseJson, schemaIssue, type JsonObject, type JsonValue } from "./schema.ts";
 import { connectionId, isConnection, withKeys, withoutKeys, type KeyItem } from "./key-items.ts";
 import { voiceConfigSchema, withDictationsOwnPick, type VoiceConfig } from "./voice/config.ts";
+import type { WorktreeSettings } from "../../packages/shared/worktree-clearing.ts";
+import { clearingRulesSchema } from "./worktrees/rules.ts";
 import { browserEngineConfigSchema, type BrowserEngineConfig } from "./browser/config.ts";
 
 const optionalText = z.string().optional();
@@ -160,6 +162,7 @@ const threadsPatchSchema = threadsConfigSchema.extend({
 });
 const ruleListSchema = z.array(z.string().trim().min(1).max(RULE_MAX_CHARS)).max(RULES_PER_LIST);
 const checkingModelChoiceSchema = z.object({ instanceId: z.string().trim().min(1).max(200), model: z.string().trim().min(1).max(200) }).strict();
+const worktreeSettingsSchema = clearingRulesSchema.partial().extend({ folder: z.string().trim().min(1).max(4_096).nullable().optional() }).strict();
 const appConfigSchema = z.object({
   /** Set only by the verified domain endpoint, never by a config patch. */
   customDomain: z.string().optional(),
@@ -229,6 +232,8 @@ const appConfigSchema = z.object({
   threads: threadsConfigSchema.optional(),
   /** Minimum days of decision-log month files kept; TAKO_DECISION_RETENTION_DAYS wins. */
   decisions: z.object({ retentionDays: z.number().int().min(1).max(3650).optional() }).strict().optional(),
+  /** Where this computer makes worktrees (absent: Tako's own folder) and when it clears them; null puts one back. */
+  worktrees: worktreeSettingsSchema.optional(),
   loopGuard: loopGuardConfigSchema.optional(),
   permissions: z.object({ mode: z.enum(PERMISSION_MODES).optional(), checkingModel: z.preprocess((choice) => (choice === "" ? null : choice), checkingModelChoiceSchema.nullable()).optional(), rules: z.object({ askFirst: ruleListSchema, neverAsk: ruleListSchema }).strict().optional() }).strict().optional(),
   features: featureConfigSchema.optional(),
@@ -289,6 +294,7 @@ export interface AppConfig extends HelperConfig {
   openai?: { key?: string };
   openrouter?: { key?: string };
   decisions?: { retentionDays?: number };
+  worktrees?: Partial<WorktreeSettings>;
   loopGuard?: LoopGuardConfig;
   /** mode: how much every bot asks before it acts; checkingModel: the model that checks in Auto; absent is Auto with each bot's own account. rules: what every bot asks about first and never asks about, in the person's own words; they count in Auto. */
   permissions?: { mode?: PermissionMode; checkingModel?: CheckingModelChoice | null; rules?: PermissionRules };
@@ -699,7 +705,7 @@ export function saveConfig(
   const before = configSaveListeners.size ? structuredClone(disk) : disk;
   const storedProfiles = storedBrowserProfilesSchema.safeParse(disk.browserProfiles);
   for (const name of RETIRED_SECTIONS) delete disk[name];
-  for (const key of ["xai", "anthropic", "mistral", "cerebras", "treg", "groq", "greenference", "meta", "deepseek", "openai", "openrouter", "openaiCompat", "opencodeGo", "tts", "voice", "profile", "mcp", "threads", "context", "features", "decisions", "loopGuard", "permissions", "onboarding", "browserEngine", "newBots"] as const) {
+  for (const key of ["xai", "anthropic", "mistral", "cerebras", "treg", "groq", "greenference", "meta", "deepseek", "openai", "openrouter", "openaiCompat", "opencodeGo", "tts", "voice", "profile", "mcp", "threads", "context", "features", "decisions", "loopGuard", "permissions", "onboarding", "browserEngine", "newBots", "worktrees"] as const) {
     const section = checkedPatch[key];
     if (!section) continue;
     const current = jsonObjectSchema.safeParse(disk[key]);

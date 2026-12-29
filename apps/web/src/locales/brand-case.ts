@@ -82,7 +82,7 @@ const FRAGMENT_KEYS = new RegExp(`^(${[
   "call\\.live\\.device\\.\\w+", "mcp\\.state\\.(on|off)",
   "mobile\\.connection\\.your(Cloud|Computer)", "app\\.sentFrom", "botAccess\\.(theAdmins|folder\\.home)",
   "palette\\.also\\.[\\w-]+", "advanced\\.target\\.(screen|page)", "advanced\\.count\\.(files|searches|folders|webSearches|pages)", "botPanel\\.jobs\\.step\\.(readAfter|near|named|rightOf|leftOf|in|at\\.\\w+)", "bring\\.topic\\w+",
-  "call\\.questionOptions", "inbox\\.recommendedInline", "voice\\.provider", "voice\\.presets\\.programInASentence", "voice\\.local\\.bashkir",
+  "call\\.questionOptions", "inbox\\.recommendedInline", "voice\\.provider", "settings\\.worktrees\\.days", "voice\\.presets\\.programInASentence", "voice\\.local\\.bashkir",
   "storage\\.total\\.(where|everywhere|measuring)", "inbox\\.(in|via)", "model\\.variant\\.(unverified|unavailable)", "model\\.picker\\.thinkingDefaultNote", "vpsLink\\.device\\.\\w+",
   "automations\\.(time|source|skip)\\.\\w+",
   "reviewLearnings\\.age\\.now", "checkIn\\.read\\.chat",

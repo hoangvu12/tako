@@ -115,10 +115,12 @@ export function shellInvocation(command: string, platform: NodeJS.Platform, env:
   return { file: shell, args: ["-c", command] };
 }
 
-export type Runner = (file: string, args: string[], options: { cwd: string; env: NodeJS.ProcessEnv; timeoutMs: number }) => Promise<ExecResult>;
+export type Runner = (file: string, args: string[], options: { cwd: string; env: NodeJS.ProcessEnv; timeoutMs: number; signal?: AbortSignal; leavesBackground?: true }) => Promise<ExecResult>;
+
+const LAST_WORDS_MS = 300;
 
 /** Stops the whole process group at the limit, so a command's children do not outlive it. */
-export const runProcess: Runner = (file, args, { cwd, env, timeoutMs }) => new Promise((done) => {
+export const runProcess: Runner = (file, args, { cwd, env, timeoutMs, signal, leavesBackground }) => new Promise((done) => {
   const posix = process.platform !== "win32";
   const child = spawn(file, args, { cwd, env, stdio: ["ignore", "pipe", "pipe"], detached: posix, windowsHide: true });
   let stdout = "", stderr = "", output = "", timedOut = false;
@@ -132,15 +134,18 @@ export const runProcess: Runner = (file, args, { cwd, env, timeoutMs }) => new P
   child.stdout.on("data", take("out"));
   child.stderr.on("data", take("err"));
   const stop = () => {
-    timedOut = true;
+    timedOut = !signal?.aborted;
     try {
       if (posix && child.pid) process.kill(-child.pid, "SIGKILL");
       else if (child.pid) execFile(system32(process.env, "taskkill.exe"), ["/pid", String(child.pid), "/t", "/f"], { windowsHide: true }, () => {});
     } catch { child.kill("SIGKILL"); }
   };
-  const timer = setTimeout(stop, timeoutMs);
-  child.on("error", (error) => { clearTimeout(timer); done({ code: null, stdout, stderr: stderr + error.message, output: output + error.message, timedOut }); });
-  child.on("close", (code, signal) => { clearTimeout(timer); done({ code, stdout, stderr, output, timedOut, ...(signal ? { signal } : {}) }); });
+  const timer = setTimeout(stop, timeoutMs), over = () => { clearTimeout(timer); signal?.removeEventListener("abort", stop); };
+  if (signal?.aborted) stop();
+  signal?.addEventListener("abort", stop);
+  if (leavesBackground) child.on("exit", (code) => { over(); setTimeout(() => done({ code, stdout, stderr, output, timedOut }), LAST_WORDS_MS); });
+  child.on("error", (error) => { over(); done({ code: null, stdout, stderr: stderr + error.message, output: output + error.message, timedOut }); });
+  child.on("close", (code, endedBy) => { over(); done({ code, stdout, stderr, output, timedOut, ...(endedBy ? { signal: endedBy } : {}) }); });
 });
 
 export async function runCommand(

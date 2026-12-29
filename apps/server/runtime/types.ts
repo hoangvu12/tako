@@ -1,7 +1,7 @@
 import type { StoppedBy } from "../../../packages/shared/bot-work.ts";
 import type { TurnMode } from "../../../packages/shared/permissions.ts";
 import type { PassedOnMessage } from "../../../packages/shared/wire.ts";
-import type { WorktreeBase } from "../helper-worktree.ts";
+import type { StartPoint } from "../worktrees/start-point.ts";
 import type { OutputSchema } from "./output.ts";
 
 /** Where the work ultimately started. Immutable down the whole tree. */
@@ -93,7 +93,7 @@ export interface HelperResult { id: string; text: string; inTurn?: true }
 
 export interface JobFolder {
   cwd: string;
-  makeWorktreeOf?: WorktreeBase;
+  makeWorktreeOf?: StartPoint;
 }
 
 export interface JobFile { stored: string; name: string; image?: true }

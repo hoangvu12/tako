@@ -2,11 +2,12 @@ import { existsSync } from "node:fs";
 import { rename } from "node:fs/promises";
 import { basename, join, relative } from "node:path";
 
+import type { KeepWith } from "../../../packages/shared/worktree-clearing.ts";
 import { checkingAt, clearedAt, deleteTree, madeByTako, putBack, withFolder } from "./folder.ts";
 import { git, gitProblem } from "./git.ts";
 import { inUse } from "./in-use.ts";
 import { forgetWorktree, type ClearedWorktree, type Worktree } from "./make.ts";
-import { saveStrayCommits, unsavedRepository, unsavedWork, type KeepWith } from "./unsaved.ts";
+import { saveStrayCommits, unsavedRepository, unsavedWork } from "./unsaved.ts";
 
 export type Clearing = { cleared: ClearedWorktree } | { kept: string };
 export type Leave = (as: ClearedWorktree) => boolean | Promise<boolean>;

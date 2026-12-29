@@ -136,7 +136,7 @@
               "shared",
               "worktree"
             ],
-            "description": "shared (default) or worktree: a new git worktree and branch from your commit; uncommitted edits stay out."
+            "description": "As in start_thread."
           },
           "reply": {
             "type": "string",
@@ -751,6 +751,14 @@
           "project": {
             "type": "string",
             "description": "Where it works: a project's name, a folder's full path, or a repository's address to clone. A new one is added by itself. Left out: the folder this conversation works in."
+          },
+          "isolation": {
+            "type": "string",
+            "enum": [
+              "shared",
+              "worktree"
+            ],
+            "description": "worktree: its own git worktree and branch, for a task that changes a project's files. shared (default): the folder itself, for reading. To move your own thread: thread.move-to-worktree."
           },
           "skills": {
             "type": "array",

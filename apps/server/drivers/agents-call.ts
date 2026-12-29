@@ -415,6 +415,7 @@ export async function callTool(called: string, typed: Json, given: ToolCallConte
     const project = typeof args.project === "string" ? args.project.trim() : "";
     const body: Json & { modelSelection?: { instanceId: string; model: string } } = { fromBotId: BOT_ID, fromThreadId: THREAD_ID, title, message, depth: DEPTH };
     if (project) body.project = project;
+    if (args.isolation === "worktree") body.isolation = "worktree";
     if (typeof args.task_id === "string" && args.task_id.trim()) body.taskId = args.task_id.trim();
     const skills = Array.isArray(args.skills) ? args.skills.flatMap((skill) => (typeof skill === "string" && skill.trim() ? [skill.trim()] : [])) : [];
     if (skills.length) body.skills = skills;
@@ -431,7 +432,8 @@ export async function callTool(called: string, typed: Json, given: ToolCallConte
     if (remote && !("here" in remote)) return remote;
     const r = await api("/api/internal/threads", { method: "POST", body: JSON.stringify(body) });
     const threadTitle = String(r.title), threadId = String(r.threadId);
-    const opened = `Opened thread #${threadTitle} on yourself${remote ? ` here on ${remote.here}, this device` : ""} [thread id: ${threadId}].`;
+    const worktree = isRecord(r.worktree) ? ` It works in its own worktree ${String(r.worktree.path)}, on the branch ${String(r.worktree.branch)}. ${String(r.worktree.told)}` : "";
+    const opened = `Opened thread #${threadTitle} on yourself${remote ? ` here on ${remote.here}, this device` : ""} [thread id: ${threadId}].${worktree}`;
     const tracked = typeof r.taskId === "string" ? ` Task ${r.taskId}.` : "";
     if (r.existing === true) return { text: threadExists(r) };
     const servers = Array.isArray(r.mcp) ? ` Its MCP servers: ${r.mcp.join(" ")}` : "";

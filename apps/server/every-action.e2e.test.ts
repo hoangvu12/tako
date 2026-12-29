@@ -71,7 +71,8 @@ const INPUT: Readonly<Record<string, Input | ((world: World) => Input | Promise<
   "bot.set-model": ({ model }) => ({ modelSelection: model }), "thread.set-model": ({ model }) => ({ modelSelection: model }),
   "bot.set-cloud-backend": { cloudBackend: "vps" }, "bot.set-helper-model": { helperModel: true }, "bot.set-reply-style": { replyStyle: "default" },
   "bot.set-connector-tools": { connectorTools: {} },
-  "project.add": ({ folder }) => ({ path: folder }), "project.rename": { name: "Garden" },
+  "thread.move-to-worktree": async ({ bot, folder }) => ({ threadId: (await made(`/api/bots/${bot}/tasks`, { title: "Roof", cwd: folder, select: false })).task.threadId }),
+  "project.add": ({ folder }) => ({ path: folder }), "project.rename": { name: "Garden" }, "project.set-setup-command": { setupCommand: "npm ci" }, "project.set-clearing": { clearing: "off" },
   "config.set-vps": { vps: {} }, "config.set-profile": { profile: { name: "Sam" } },
   "bot.set-cwd": () => ({ cwd: server.dataDir }),
   "bot.soul-apply-file": async ({ bot }) => ({ expectedRevision: (await read(`/api/bots/${bot}/history`)).revision }),
@@ -115,6 +116,7 @@ const INPUT: Readonly<Record<string, Input | ((world: World) => Input | Promise<
   "to-do.add": { name: "Renew the passport" }, "to-do.change": async () => ({ id: await toDoItem("Call the bank"), line: "They open at nine" }),
   "to-do.finish": async () => ({ id: await toDoItem("Pay the rent"), state: "done" }), "to-do.remove": async () => ({ id: await toDoItem("Buy a lamp") }),
   "computer-host.remove": { computerId: DEVICE },
+  "config.set-worktree-folder": { worktrees: { folder: null } },
   "config.set-browser-engine": { browserEngine: { idleTimeoutMinutes: 30 } },
   "config.set-browser-profiles": { browserProfiles: [], expectedBrowserProfiles: [] },
   "browser.recent-picture": { index: "1" },
@@ -215,6 +217,7 @@ const REFUSED_HERE: ReadonlyArray<{ because: string; says: RegExp; actions: read
   { because: "needs something a bot or a person made while working", says: /[a-z]/, actions: "preset.delete secret.remove bot.soul-apply-file bot.soul-discard-file memory.forget memory.change memory.undo doc.read doc.update doc.restore doc.delete library.pin design.read design.rename design.delete msg.truncate queue.cancel queue.steer command.output card.mark connector-card.status connector-card.dismiss setup-card.pick thread.compact tracked-task.finish msg.tool-output msg.image msg.file msg.file-preview request.status request.interrupt thread.undo proactive.stop waits.cancel routine-run.cancel notification.read storage.clean-chat evidence.step limits.after-reset usage.trace offer.answer kept.use kept.remove inbox.read inbox.done live.end".split(" ") },
   { because: "needs the browser or a voice to be installed", says: /agent-browser is not installed|no longer kept|profile|getting ready/, actions: "bot.set-browser-profile browser.recent-picture browser-sites browser-sites.sign-out voice.local-speak".split(" ") },
   { because: "saves a rule only on the person's yes on its card, or at Full access", says: /Only the person adds a rule/, actions: ["permissions.propose-rule"] },
+  { because: "needs git, which isn't among this server's programs", says: /git was not found/, actions: ["thread.move-to-worktree"] },
   { because: "takes a choice this server doesn't have", says: /Only your helper|backup model|link|turned off/, actions: "bot.set-sidebar-hidden config.set-automatic-recovery team-library.grok".split(" ") },
 ];
 

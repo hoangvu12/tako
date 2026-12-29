@@ -4,12 +4,14 @@ import { homedir } from "node:os";
 import { basename, isAbsolute, join } from "node:path";
 import { z } from "zod";
 
-import { PROJECT_NAME_MAX, type WireProject } from "../../../packages/shared/projects.ts";
+import { PROJECT_NAME_MAX, type ProjectChange, type WireProject } from "../../../packages/shared/projects.ts";
+import { PROJECT_CLEARING, SETUP_COMMAND_MAX } from "../../../packages/shared/worktree-clearing.ts";
 import { readSavedStateOrEmpty, writeFileAtomicIfChanged } from "../atomic.ts";
 import { validateBotCwd } from "../bot-cwd.ts";
 import type { DeviceLink } from "../device-link/link.ts";
 import { linkRoute } from "../device-link/route.ts";
 import { worktreesDir } from "../worktrees/make.ts";
+import { clearingRulesSchema } from "../worktrees/rules.ts";
 import { digest, mergeEntries, seenOf, type Entries, type SharedDoc } from "../home/docs.ts";
 import { cloneInto, type Refused } from "./clone.ts";
 import { folderFacts, isInside, realFolder, samePath, type FolderFacts } from "./folder.ts";
@@ -17,6 +19,7 @@ import { repoAddress } from "./repo-address.ts";
 
 const projectSchema = z.object({
   id: z.string().min(1), name: z.string().min(1).max(PROJECT_NAME_MAX), address: z.string().optional(), cloneUrl: z.string().optional(), createdAt: z.number(), at: z.number(),
+  setupCommand: z.string().min(1).max(SETUP_COMMAND_MAX).optional(), clearing: z.enum(PROJECT_CLEARING).optional(), clearingRules: clearingRulesSchema.partial().optional(),
 });
 const copySchema = z.object({ projectId: z.string(), deviceId: z.string(), path: z.string(), at: z.number() });
 const savedSchema = z.object({ projects: z.array(projectSchema), copies: z.array(copySchema) });
@@ -172,10 +175,15 @@ export function createProjects(deps: { dataDir: string; link: Pick<DeviceLink, "
       return { project: added.project, cwd: asked?.ok && asked.cwd ? asked.cwd : added.path, isNew: added.isNew };
     },
 
-    change(id: string, patch: { name?: string }): Project | undefined {
+    change(id: string, { setupCommand, clearing, clearingRules, ...patch }: ProjectChange): Project | undefined {
       const project = byId(id);
       if (!project) return undefined;
-      const next = { ...project, ...patch, at: Date.now() };
+      const next: Project = {
+        ...project, ...patch, at: Date.now(),
+        ...(setupCommand === undefined ? {} : { setupCommand: setupCommand ?? undefined }),
+        ...(clearing === undefined ? {} : { clearing: clearing ?? undefined }),
+        ...(clearingRules ? { clearingRules: { ...project.clearingRules, ...clearingRules } } : {}),
+      };
       put(next);
       return next;
     },
@@ -189,8 +197,8 @@ export function createProjects(deps: { dataDir: string; link: Pick<DeviceLink, "
     },
 
     shown: (): WireProject[] => list().map((project) => {
-      const { id, name, address } = project, formerIds = together(project).slice(1).map((one) => one.id);
-      return { id, name, ...(address ? { address } : {}), ...(formerIds.length ? { formerIds } : {}), copies: copies(id).map(({ deviceId, path }) => ({ deviceId, path })) };
+      const { id, name, address, setupCommand, clearing, clearingRules } = project, formerIds = together(project).slice(1).map((one) => one.id);
+      return { id, name, ...(address ? { address } : {}), ...(setupCommand ? { setupCommand } : {}), ...(clearing ? { clearing } : {}), ...(clearingRules ? { clearingRules } : {}), ...(formerIds.length ? { formerIds } : {}), copies: copies(id).map(({ deviceId, path }) => ({ deviceId, path })) };
     }),
 
     doc: {

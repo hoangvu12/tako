@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { clearingRulesSchema } from "../worktrees/rules.ts";
 import { action, type Action } from "./action.ts";
 export const COMPUTERS: readonly Action[] = [
   action("storage.report", "GET /api/storage", "See what uses the app's disk and what can be cleaned up", {}, { kind: "look" }),
@@ -28,6 +29,8 @@ export const COMPUTERS: readonly Action[] = [
   action("computer.usage", "GET /api/computers/usage", "Count cloud computers", {}, { kind: "look" }),
   action("config.set-browser-feature", "PATCH /api/config", "Turn the built-in browser on or off for everyone", { features: z.strictObject({ browser: z.boolean() }) }, { kind: "access-setting", asksOnlyWhen: (input) => (input.features as { browser?: boolean } | undefined)?.browser === true }),
   action("config.set-browser-egress", "PATCH /api/config", "Let bots' browsers open sites on this server and the local network", { browserEngine: z.strictObject({ egress: z.strictObject({ localNetwork: z.boolean() }) }) }, { kind: "access-setting" }),
+  action("config.set-worktree-folder", "PATCH /api/config", "Choose the folder where this computer makes new worktrees; null is Tako's own folder", { worktrees: z.strictObject({ folder: z.string().nullable() }) }, { kind: "small-change" }),
+  action("config.set-worktree-clearing", "PATCH /api/config", "Choose when this computer clears the worktrees Tako made: thread deleted, pull request merged, thread quiet or archived for some days (null: off), nothing changed in it; keepWith is what always keeps one. All off at first", { worktrees: clearingRulesSchema.partial() }, { kind: "small-change" }),
   action("browser-engine.install", "POST /api/browser-engine/install", "Install the browser engine", {}, { kind: "app-upkeep" }),
   action("config.set-browser-engine", "PATCH /api/config", "Change browser engine settings", { browserEngine: z.strictObject({ idleTimeoutMinutes: z.number() }) }, { kind: "app-upkeep" }),
   action("browser.live", "GET /api/bots/:id/browser/live", "Watch a bot's live browser", { threadId: z.string().optional() }, { kind: "do-yourself", personOnly: { spot: "browser-panel" } }),

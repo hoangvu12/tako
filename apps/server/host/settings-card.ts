@@ -27,11 +27,12 @@ class SettingUnread extends Error {
 
 export interface SettingsCardsDeps {
   answer(auth: RequestAuth, call: RouteCall): Promise<RouteAnswer>;
-  nameOf(kind: "bot" | "device", id: string): string | undefined;
+  nameOf(kind: "bot" | "device" | "project", id: string): string | undefined;
 }
 
 const BOTS = "/api/bots?messages=0";
-const NOT_A_VALUE = new Set(["id", "botId", "keepThreadModels", "nextTurn", "acknowledgePeerScope"]);
+const NOT_A_VALUE = new Set(["id", "botId", "projectId", "keepThreadModels", "nextTurn", "acknowledgePeerScope"]);
+const KINDS_WITH_A_NAME = ["device", "project"] as const;
 const MOVES = new Set(["home.home", "bot-device.deviceId"]);
 export const finishesAfterItsAnswer = (row: Pick<SettingChange, "setting">) => MOVES.has(row.setting);
 export const finishingAfterTheirAnswerLast = <Item>(items: readonly Item[], rowOf: (item: Item) => SettingChange): Item[] =>
@@ -63,6 +64,7 @@ function settingsOf({ action, input }: SettingStep): Array<Pick<SettingChange, "
   const found = store === "config" ? configRows(values).map(([setting, to]) => ({ setting, to }))
     : store === "screen" ? [{ setting: `screen.${String(input.name)}`, to: input.value }]
     : store === "main-bot" ? [{ setting: "main-bot.botId", to: input.botId }]
+    : store === "project" ? named("project", input.projectId).flatMap((row) => row.setting === "project.clearingRules" ? Object.entries(row.to as object).map(([rule, to]) => ({ ...row, setting: `${row.setting}.${rule}`, to: to as unknown })) : [row])
     : store ? named(store, idField && input[idField])
     : DESKTOP_PATHS.has(action.path) ? named(`desktop.${action.path.slice(DESKTOP.length)}`)
     : [];
@@ -103,6 +105,7 @@ export function createSettingsCards(deps: SettingsCardsDeps) {
       if (store === "bot") return at(await botFromItsOwnDevice(row.owner!.id), path);
       if (store === "bot-device") return at(await botFromItsOwnDevice(row.owner!.id), ["device", "id"]);
       if (store === "device") return at(await rowOf("/api/devices", "devices", row.owner!.id, row.otherDevice?.id), path);
+      if (store === "project") return at(await rowOf("/api/projects", "projects", row.owner!.id, row.otherDevice?.id), path);
       if (store === "home") return at(await read("/api/home", row.otherDevice?.id), path);
       if (store === "main-bot") return at(await read("/api/main-bot", row.otherDevice?.id), path);
       if (store === "instant-events") return at(await read("/api/instant-events", row.otherDevice?.id), path);
@@ -138,7 +141,7 @@ export function createSettingsCards(deps: SettingsCardsDeps) {
     const other = found.find(({ settings }) => !settings);
     if (other) return { notASetting: other.step };
     return Promise.all(found.map(({ step, settings }) => Promise.all(settings!.map(async ({ setting, to, ofId }) => {
-      const owner = ofId === undefined ? undefined : { id: ofId, name: deps.nameOf(setting.startsWith("device.") ? "device" : "bot", ofId) ?? ofId };
+      const owner = ofId === undefined ? undefined : { id: ofId, name: deps.nameOf(KINDS_WITH_A_NAME.find((kind) => setting.startsWith(`${kind}.`)) ?? "bot", ofId) ?? ofId };
       const row = { setting, ...(owner ? { owner } : {}), ...(step.device ? { otherDevice: step.device } : {}) };
       const chatModel = setting === "bot.modelSelection" && step.input.keepThreadModels !== true ? await modelOfItsOpenChat(ofId!) : undefined;
       return named({ ...row, from: await valueOf(row), to, ...(chatModel ? { chatModel } : {}) });

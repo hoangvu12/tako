@@ -2,13 +2,21 @@ import { z } from "zod";
 
 import { fitsOnOneLine } from "../../../packages/shared/bot-profile.ts";
 import { PROJECT_NAME_MAX } from "../../../packages/shared/projects.ts";
+import { PROJECT_CLEARING, SETUP_COMMAND_MAX } from "../../../packages/shared/worktree-clearing.ts";
 import { DeviceLinkError } from "../device-link/route.ts";
 import type { Projects, ToAdd } from "../projects/projects.ts";
 import { ownerOrAdmin } from "../request-auth.ts";
+import { schemaIssue } from "../schema.ts";
+import { clearingRulesSchema } from "../worktrees/rules.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 const toAdd = z.strictObject({ path: z.string().trim().min(1).max(4_096).optional(), address: z.string().trim().min(1).max(4_096).optional(), into: z.string().trim().min(1).max(4_096).optional(), deviceId: z.string().min(1).optional() });
-const change = z.strictObject({ name: z.string().trim().min(1).max(PROJECT_NAME_MAX).refine(fitsOnOneLine) });
+const change = z.strictObject({
+  name: z.string().trim().min(1).max(PROJECT_NAME_MAX).refine(fitsOnOneLine, "is one line").optional(),
+  setupCommand: z.string().trim().min(1).max(SETUP_COMMAND_MAX).nullable().optional(),
+  clearing: z.enum(PROJECT_CLEARING).nullable().optional(),
+  clearingRules: clearingRulesSchema.partial().optional(),
+});
 
 function whatToAdd({ path, address, into }: z.infer<typeof toAdd>): ToAdd | undefined {
   if (path && !address && !into) return { path };
@@ -35,7 +43,7 @@ export function createProjectRoutes({ projects, thisDevice }: { projects: Pick<P
     if (id && method === "DELETE") return projects.remove(id) ? json(res, 200, { projects: projects.shown() }) : json(res, 404, { error: "There is no such project." });
     if (id && method === "PATCH") {
       const sent = change.safeParse(await readBody(req));
-      if (!sent.success) return json(res, 400, { error: `A project's name is one line of 1 to ${PROJECT_NAME_MAX} characters.` });
+      if (!sent.success) return json(res, 400, { error: schemaIssue(sent.error, "That is not a change to a project.") });
       return projects.change(id, sent.data) ? json(res, 200, { projects: projects.shown() }) : json(res, 404, { error: "There is no such project." });
     }
     return json(res, 405, { error: "method not allowed" });

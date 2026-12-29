@@ -186,8 +186,8 @@ export function ComputerPane({ remoteAccess }: { remoteAccess: RemoteAccessCards
   const { at } = sub;
   const [more, setMore] = useState(false);
   if (at === PLACE_SERVER_PAGE) return <AddOwnServerPage />;
-  const deviceId = deviceOnPage(at);
-  if (deviceId) return <DevicePage key={deviceId} deviceId={deviceId} />;
+  const device = deviceOnPage(at);
+  if (device) return <DevicePage key={at} deviceId={device.id} worktrees={device.worktrees} />;
   if (at === "elsewhere") return <div data-settings-block="remote" className="flex flex-col gap-5">{remoteAccess.elsewhere}</div>;
   return (
     <>

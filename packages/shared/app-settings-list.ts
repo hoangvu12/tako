@@ -1,6 +1,8 @@
 import type { SETTINGS_PANES } from "./app-places.ts";
 import type { CheckInChange } from "./check-in.ts";
 import type { SyncedUiPref } from "./synced-prefs.ts";
+import type { ProjectChange } from "./projects.ts";
+import type { ClearingRules } from "./worktree-clearing.ts";
 import type { WireBot } from "./wire.ts";
 
 export type SettingShows<Label extends string = string> = "switch" | "text" | "long" | "model" | "named" | "language" | "capitalized" | Readonly<Record<string, Label>>;
@@ -124,6 +126,23 @@ const EFFORT = {
 } as const;
 const advanced = <const Label extends string>(label: Label) => ({ label, settingsPage: ADVANCED, shows: "switch" }) as const;
 
+const KEEP = { uncommitted: "settings.worktrees.keep.uncommitted", "any-file": "settings.worktrees.keep.any-file", tracked: "settings.worktrees.keep.tracked" } as const;
+const CLEARING = {
+  deleted: { label: "settings.worktrees.card.deleted", shows: "switch", whenUnset: false },
+  merged: { label: "settings.worktrees.card.merged", shows: "switch", whenUnset: false },
+  quietDays: { label: "settings.worktrees.card.quiet", shows: "text", whenUnset: null, emptyLabel: "botPanel.sheet.off" },
+  archivedDays: { label: "settings.worktrees.card.archived", shows: "text", whenUnset: null, emptyLabel: "botPanel.sheet.off" },
+  unchanged: { label: "settings.worktrees.card.unchanged", shows: "switch", whenUnset: false },
+  keepWith: { label: "settings.worktrees.keep", shows: KEEP, whenUnset: "uncommitted" },
+} as const satisfies Record<keyof ClearingRules, AppSetting>;
+
+export const PROJECT_SETTINGS = {
+  name: { label: "settings.project.name", shows: "text" },
+  setupCommand: { label: "settings.project.setupCommand", shows: "text", whenUnset: null, emptyLabel: "botPanel.none" },
+  clearing: { label: "settings.worktrees.clear", shows: { off: "botPanel.sheet.off", own: "settings.project.ownRules" }, whenUnset: null, emptyLabel: "settings.project.sameAsComputer" },
+  clearingRules: CLEARING,
+} as const satisfies Record<keyof ProjectChange, AppSetting | Record<string, AppSetting>>;
+
 export const CONFIG_SETTINGS = {
   mainBotId: { notOnCard: "changed at an address of its own, /api/main-bot" },
   language: { label: "settings.language.title", settingsPage: GENERAL, shows: "language", whenUnset: "", emptyLabel: "settings.language.system" },
@@ -197,6 +216,7 @@ export const CONFIG_SETTINGS = {
   customDomain: NO_ROW,
   cliStartup: NO_ROW,
   decisions: NO_ROW,
+  worktrees: { fields: { folder: { label: "settings.worktrees.folderTitle", settingsPage: COMPUTER, shows: "text", whenUnset: null, emptyLabel: "settings.worktrees.own" }, ...CLEARING } },
   loopGuard: NO_ROW,
   permissions: { fields: { mode: { notOnCard: "only the person changes it" }, checkingModel: { notOnCard: "only the person changes it" }, rules: { notOnCard: "a bot proposes one rule at a time with its own Action; the person edits the lists" } } },
   mcp: NO_ROW,
@@ -278,7 +298,7 @@ type Labels<T> = T extends { label: infer Label extends string; shows: infer Sho
     : T extends object ? { [Key in keyof T]: Labels<T[Key]> }[keyof T] : never;
 
 const EVERY_LIST = {
-  bot: BOT_SETTINGS, config: CONFIG_SETTINGS, screen: SCREEN_SETTINGS, device: DEVICE_SETTINGS, desktop: DESKTOP_SETTINGS, "check-in": CHECK_IN_SETTINGS,
+  bot: BOT_SETTINGS, config: CONFIG_SETTINGS, screen: SCREEN_SETTINGS, device: DEVICE_SETTINGS, desktop: DESKTOP_SETTINGS, "check-in": CHECK_IN_SETTINGS, project: PROJECT_SETTINGS,
   "main-bot": { botId: MAIN_BOT_SETTING }, home: { home: HOME_SETTING }, "instant-events": { on: INSTANT_EVENTS_SETTING }, "bot-device": { deviceId: BOT_DEVICE_SETTING },
 } as const;
 const VALUE_LABELS = ["botPanel.sheet.on", "botPanel.sheet.off", "botPanel.none", "vpsLink.device.computer"] as const;

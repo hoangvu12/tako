@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { PROJECT_CLEARING } from "../../../packages/shared/worktree-clearing.ts";
+import { clearingRulesSchema } from "../worktrees/rules.ts";
 import { action, modelForBots, type Action } from "./action.ts";
 export const CHATS: readonly Action[] = [
   action("thread.open", "POST /api/bots/:id/tasks/:threadId", "Open a chat and make it the bot's current one", { messages: z.number().optional() }, { kind: "small-change", query: ["messages"] }),
@@ -38,10 +40,13 @@ export const CHATS: readonly Action[] = [
   action("thread.follow-model", "POST /api/bots/:id/threads/follow-model", "Put threads back on the bot's model", { threadIds: z.array(z.string()).optional() }, { kind: "small-change" }),
   action("thread.set-fallback", "PATCH /api/bots/:id/tasks/:threadId", "Set a thread's backup models", { fallback: z.unknown() }, { kind: "small-change" }),
   action("thread.set-surface", "PATCH /api/bots/:id/tasks/:threadId", "Change where a thread does computer work", { surface: z.enum(["cloud", "local", "browser"]).nullable() }, { kind: "other-device" }),
+  action("thread.move-to-worktree", "POST /api/bots/:id/tasks/:threadId/worktree", "Move a thread that works in a project's folder into its own git worktree, yours too; uncommitted changes stay behind", {}, { kind: "small-change", answerNeeded: true }),
   action("device-thread.start", "POST /api/bots/:id/device-threads", "Start a thread on another device", { device: z.string(), threadId: z.string(), message: z.string() }, { kind: "other-device", otherDevice: true, answerNeeded: true }),
   action("project.list", "GET /api/projects", "See the projects: folders and repositories bots work in, with their folder on each computer", {}, { kind: "look" }),
   action("project.add", "POST /api/projects", "Add a project from a folder's full path, or clone a repository's address into a folder", { path: z.string().optional(), address: z.string().optional(), into: z.string().optional(), deviceId: z.string().optional() }, { kind: "small-change", answerNeeded: true }),
   action("project.rename", "PATCH /api/projects/:projectId", "Rename a project; its folder keeps its name", { name: z.string() }, { kind: "small-change" }),
+  action("project.set-setup-command", "PATCH /api/projects/:projectId", "Save the one command that gets a new worktree of a project ready: it runs in the worktree and finds the project's folder in $TAKO_PROJECT; null removes it", { setupCommand: z.string().nullable() }, { kind: "small-change" }),
+  action("project.set-clearing", "PATCH /api/projects/:projectId", "Choose when a project's worktrees are cleared: null as each computer does, off never, own by the project's clearingRules", { clearing: z.enum(PROJECT_CLEARING).nullable(), clearingRules: clearingRulesSchema.partial().optional() }, { kind: "small-change" }),
   action("project.remove", "DELETE /api/projects/:projectId", "Remove a project from the list; its folders and chats stay", {}, { kind: "small-change" }),
   action("section.create", "POST /api/sidebar-sections", "Create a sidebar section with bots", { name: z.string(), botIds: z.array(z.string()) }, { kind: "small-change" }),
   action("section.rename", "PATCH /api/sidebar-sections", "Rename a sidebar section", { section: z.string(), name: z.string() }, { kind: "small-change", query: ["section"] }),

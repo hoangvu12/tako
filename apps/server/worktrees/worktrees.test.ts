@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { basename, delimiter, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import type { KeepWith } from "../../../packages/shared/worktree-clearing.ts";
 import { resetPathCache } from "../env-path.ts";
 import { clearWorktree, type Clearing } from "./clear.ts";
 import { finishStopped } from "./folder.ts";
@@ -12,7 +13,6 @@ import { bringBack, makeWorktree, undoWorktree, type MadeWorktree } from "./make
 import { isMerged, nothingChanged } from "./merged.ts";
 import { runSetup } from "./setup.ts";
 import { newestCode } from "./start.ts";
-import type { KeepWith } from "./unsaved.ts";
 
 const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, "-c", "user.name=t", "-c", "user.email=t@t", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 const write = (folder: string, name: string, text: string) => { mkdirSync(join(folder, name, ".."), { recursive: true }); writeFileSync(join(folder, name), text); };
@@ -166,6 +166,14 @@ describe("the setup command", () => {
   it("says what went wrong", async () => {
     const { root } = await make();
     expect(await runSetup("echo no such package; exit 3", { root, project: repo })).toEqual({ ok: false, why: "exit code 3", output: "no such package" });
+  });
+
+  it("does not wait for a server the command leaves running, nor after a stop", async () => {
+    const { root } = await make(), from = Date.now(), stop = new AbortController();
+    expect(await runSetup("sleep 25 & echo hi", { root, project: repo })).toEqual({ ok: true });
+    setTimeout(() => stop.abort(), 300);
+    expect(await runSetup("sleep 25; echo hi", { root, project: repo, signal: stop.signal })).toMatchObject({ ok: false });
+    expect(Date.now() - from).toBeLessThan(15_000);
   });
 });
 

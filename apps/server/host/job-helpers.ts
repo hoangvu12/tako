@@ -1,12 +1,12 @@
 import type { Coordinator } from "../coordinator.ts";
-import { createHelperWorktree } from "../helper-worktree.ts";
 import type { ThreadResult } from "./result-wakes.ts";
+import type { ThreadWorktrees } from "./thread-worktrees.ts";
 
 export type OpenedThread = { state: "running" } | { state: "queued"; position?: number } | { state: "failed"; error: string };
 
 export interface JobHelpersDeps {
   coordinator: Pick<Coordinator, "node" | "waitForHelper" | "helperNotStarted" | "helperResult" | "worksIn">;
-  dataDir: string;
+  worktrees: Pick<ThreadWorktrees, "open">;
   betweenBots(threadId: string): boolean;
   lastSender(threadId: string): string | undefined;
   stop(botId: string, threadIds: readonly string[]): Promise<void>;
@@ -16,6 +16,7 @@ const JOB_OVER = "The job this was for has ended, so it did not start.";
 
 export function createJobHelpers(deps: JobHelpersDeps) {
   const { coordinator } = deps;
+  const opening = new Map<string, Promise<string>>();
   const over = (id: string): boolean => ["completed", "failed", "cancelled"].includes(coordinator.node(id)!.status);
   const jobOf = (assignmentId: string | undefined): string | undefined =>
     assignmentId !== undefined && coordinator.node(assignmentId)?.job ? assignmentId : undefined;
@@ -26,9 +27,12 @@ export function createJobHelpers(deps: JobHelpersDeps) {
     async ensureFolder(jobId: string): Promise<string | undefined> {
       const folder = coordinator.node(jobId)!.folder;
       if (!folder?.makeWorktreeOf) return folder?.cwd;
-      const { cwd } = await createHelperWorktree(folder.makeWorktreeOf, deps.dataDir);
-      coordinator.worksIn(jobId, cwd);
-      return cwd;
+      const made = opening.get(jobId) ?? deps.worktrees.open(folder.makeWorktreeOf).then(({ cwd }) => {
+        coordinator.worksIn(jobId, cwd);
+        return cwd;
+      }).finally(() => opening.delete(jobId));
+      opening.set(jobId, made);
+      return made;
     },
 
     async start(jobId: string, thread: { botId: string; threadId: string }, title: string, start: () => Promise<OpenedThread>): Promise<OpenedThread> {

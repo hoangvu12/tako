@@ -12,12 +12,17 @@ import { NavRow, NoteRow } from "@/components/molecules/Row";
 import { SwitchRow } from "@/components/molecules/ControlRows";
 import { useSubPage } from "@/components/molecules/sub-page";
 import { OnBotDevice } from "@/components/organisms/app-frame/OnBotDevice";
+import { WorktreesGroup, WorktreesPage, type WorktreePage } from "./WorktreeSettings";
 import { Card, RowSection, Rows } from "@/components/molecules/RowGroup";
 import { Laptop } from "@/icons";
 import { NotRefreshed, UntilLoaded } from "@/components/molecules/LoadFailed";
 
 const PAGE = "device:";
-export const deviceOnPage = (page: string | undefined) => (page?.startsWith(PAGE) ? page.slice(PAGE.length) : undefined);
+export function deviceOnPage(page: string | undefined): { id: string; worktrees?: WorktreePage } | undefined {
+  if (!page?.startsWith(PAGE)) return undefined;
+  const [id, worktrees] = page.slice(PAGE.length).split("/") as [string, WorktreePage?];
+  return { id, worktrees };
+}
 
 const unreachable = ({ unreachablePort }: WireDevice) => (unreachablePort === undefined ? undefined : t("settings.devices.unreachable", { port: unreachablePort }));
 const statusOf = (device: WireDevice) => unreachable(device)
@@ -38,7 +43,7 @@ export function DevicesGroup() {
   );
 }
 
-export function DevicePage({ deviceId }: { deviceId: string }) {
+export function DevicePage({ deviceId, worktrees }: { deviceId: string; worktrees?: WorktreePage }) {
   const { open } = useSubPage();
   const listed = useDevices(), saves = useDeviceSaves(deviceId);
   const device = listed.value?.devices.find(({ id }) => id === deviceId);
@@ -46,10 +51,18 @@ export function DevicePage({ deviceId }: { deviceId: string }) {
   if (!device) return null;
   if (!device.online) return <Card data-settings-block="device"><NoteRow>{statusOf(device)}</NoteRow></Card>;
 
+  const settings = worktrees ? <WorktreesPage page={worktrees} /> : (
+    <>
+      <WorktreesGroup onOpen={(page, title) => open(`${PAGE}${deviceId}/${page}`, title)} />
+      {!device.self && <BrowserGroup />}
+    </>
+  );
+  const onIt = device.self ? settings : <OnBotDevice of={{ id: device.id, device }}>{settings}</OnBotDevice>;
+  if (worktrees) return onIt;
   return (
     <>
       <DeviceSettings device={device} saves={saves} onRenamed={(name) => open(`${PAGE}${deviceId}`, name)} />
-      {!device.self && <OnBotDevice of={{ id: device.id, device }}><BrowserGroup /></OnBotDevice>}
+      {onIt}
     </>
   );
 }

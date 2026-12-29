@@ -30,11 +30,11 @@ import { allowedByPerson, type RequestAuth } from "../request-auth.ts";
 const MAX_ANSWER = 12_000;
 const HIDDEN_FIELDS: ReadonlySet<string> = new Set(["secret", "base64", "pairingLink"]);
 
-export type NamedKind = "bot" | "conversation" | "computer" | "device" | "engine account" | "fact" | "automation" | "login" | "saved secret";
+export type NamedKind = "bot" | "conversation" | "computer" | "device" | "engine account" | "fact" | "automation" | "login" | "saved secret" | "project";
 const NAMED_BY_SEGMENT: Readonly<Record<string, NamedKind>> = {
   bots: "bot", "bot-moves": "bot", "device-moves": "bot", threads: "conversation", tasks: "conversation",
   computers: "computer", devices: "device", instances: "engine account", "bot-files": "bot", facts: "fact",
-  webhooks: "automation", routines: "automation", logins: "login", "saved-secrets": "saved secret",
+  webhooks: "automation", routines: "automation", logins: "login", "saved-secrets": "saved secret", projects: "project",
 };
 
 const NAMED_BY_FIELD: Readonly<Record<string, NamedKind>> = { home: "device", deviceId: "device", conversation: "conversation" };
