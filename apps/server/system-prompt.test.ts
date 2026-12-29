@@ -353,8 +353,8 @@ describe("how every bot replies", () => {
   });
 
   it("asks one thing with tap-to-answer choices, keeps forms for real edits, and confirms a routine in plain words", () => {
-    const line = "a time, days, an amount, a form, a checklist or a live status";
-    expect(CARD_PROMPT).toContain(`goes in your question tool; a card (show_ui) is for ${line}`);
+    const line = "a time, days, an amount, a checklist, a live status or a form (several details, or a change to what exists)";
+    expect(CARD_PROMPT).toContain(`ask with your question tool, not in the text; a card (show_ui) is for ${line}`);
     expect(JSON.stringify(availableTools({} as never).find((tool) => tool.name === "show_ui"))).toContain(line);
     expect(CARD_PROMPT).toContain("a plan, report or table over about 15 rows in a document (create_document). Before any purchase, booking, subscription or payment, call confirm_purchase with the order.");
     expect(TRIGGER_PROMPT).toContain("in their time zone as people say it (\"weekdays at 9:00 AM India time\")");

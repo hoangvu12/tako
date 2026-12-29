@@ -178,7 +178,7 @@ export const ASK_USER_TOOL = "ask_user";
 
 /** Shaped for an OpenAI function-calling tool list. The parser enforces the caps
  * again: a model-authored argument is not a guarantee it followed the schema. */
-export const CARD_IS_FOR = "a time, days, an amount, a form, a checklist or a live status";
+export const CARD_IS_FOR = "a time, days, an amount, a checklist, a live status or a form (several details, or a change to what exists)";
 export const CARD_NOT_QUESTION = ` For ${CARD_IS_FOR}, show a card with show_ui instead.`;
 
 export const ASK_USER_TOOL_DEFINITION = {
