@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { isBotTextRow } from "@/components/organisms/chat/chat-bubble";
+import { missedReply } from "@/state/live-reply";
 import type { Message } from "@/state/store";
 
 export const TYPING_MIN_MS = 500;
@@ -28,7 +29,7 @@ export function holdRows(messages: readonly Message[], state: TypingHoldState, {
     return { rows: messages as Message[], typing: false, wakeAt: Infinity };
   };
   for (;;) {
-    const at = messages.findIndex((message) => !state.known.has(message.id) && message.at > state.openedAt - 2_000 && isBotTextRow(message, botId) && Boolean(message.text?.trim()));
+    const at = messages.findIndex((message) => !state.known.has(message.id) && !missedReply(message.id) && message.at > state.openedAt - 2_000 && isBotTextRow(message, botId) && Boolean(message.text?.trim()));
     if (at < 0) return release();
     if (messages.slice(at).some((message) => message.role === "user")) return release();
     for (const message of messages.slice(0, at)) state.known.add(message.id);

@@ -17,6 +17,8 @@ import {
   type LiveEventsPlatform,
 } from "./live-events";
 import { cloudAsleep, markCloudAsleep, markCloudAwake, resetCloudPowerForTests } from "./cloud-power";
+import { holdRows, newTypingHold } from "@/hooks/use-typing-hold";
+import type { Message } from "@/state/store";
 import { resetTurnLive, turnLive } from "@/state/turn-status";
 
 class FakeTarget {
@@ -149,6 +151,44 @@ describe("a stream that starts from a snapshot already drawn", () => {
     const stop = openLiveEvents({ since: "old00000:3", onFrame: vi.fn(), onSnapshotRequired }, test.platform);
     test.sources[0].message({ kind: "hello", cursor: "new00000:1", resumed: false });
     expect(onSnapshotRequired).toHaveBeenCalledTimes(1);
+    stop();
+  });
+});
+
+describe("a chat after its connection came back", () => {
+  it("shows the replies it missed at once and still holds the next live one for its typing beat", () => {
+    const test = harness();
+    const stop = openLiveEvents({ onFrame: vi.fn(), onSnapshotRequired: async () => true, retryMinMs: 100 }, test.platform);
+    const ask: Message = { id: "ask", role: "user", kind: "text", at: 1_000, text: "find me a keyboard" };
+    const reply = (id: string): Message => ({ id, role: "bot", kind: "text", at: 2_000, text: `${id} words` });
+    const [first, second, live] = [reply("missed-first"), reply("missed-second"), reply("live")];
+    const hold = newTypingHold([ask], 1_000);
+    const shown = (...rows: Message[]) => holdRows(rows, hold, { botId: "b", busy: true, now: 3_000 }).rows.map((row) => row.id);
+
+    test.sources[0].message({ kind: "hello", cursor: "run00000:4", resumed: true });
+    test.sources[0].message({ kind: "ping" }, "run00000:4");
+    test.sources[0].error();
+    vi.advanceTimersByTime(100);
+    test.sources[1].message({ kind: "hello", cursor: "run00000:6", resumed: true });
+    test.sources[1].message({ kind: "message", threadId: "t", message: first }, "run00000:5");
+    test.sources[1].message({ kind: "message", threadId: "t", message: second }, "run00000:6");
+    expect(shown(ask, first, second)).toEqual(["ask", "missed-first", "missed-second"]);
+    test.sources[1].message({ kind: "message", threadId: "t", message: live }, "run00000:7");
+    expect(shown(ask, first, second, live)).toEqual(["ask", "missed-first", "missed-second"]);
+    stop();
+  });
+});
+
+describe("a page that has just opened", () => {
+  it("holds a reply that landed before its first connection for the typing beat", () => {
+    const test = harness();
+    const stop = openLiveEvents({ since: "run00000:4", onFrame: vi.fn(), onSnapshotRequired: async () => true }, test.platform);
+    const ask: Message = { id: "ask", role: "user", kind: "text", at: 1_000, text: "find me a keyboard" };
+    const reply: Message = { id: "landed-while-opening", role: "bot", kind: "text", at: 2_000, text: "found one" };
+    const hold = newTypingHold([ask], 1_000);
+    test.sources[0].message({ kind: "hello", cursor: "run00000:5", resumed: true });
+    test.sources[0].message({ kind: "message", threadId: "t", message: reply }, "run00000:5");
+    expect(holdRows([ask, reply], hold, { botId: "b", busy: true, now: 3_000 }).rows).toEqual([ask]);
     stop();
   });
 });

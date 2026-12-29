@@ -3,7 +3,7 @@ import type { BotThreadsFrame, ServerFrame } from "../../../../packages/shared/w
 import { asleepAnswer, BACKGROUND_HEADERS, cloudAsleep, markCloudAsleep, noteCloudAwake, onCloudPower, sleepingFrame } from "./cloud-power";
 import { recordBotTextMessage, recordRuntimeEvent } from "./voice-latency-probe";
 import { noteTurnEvent } from "@/state/turn-status"; import { noteContextEvent } from "@/state/live-context";
-import { noteReplyEvent, noteReplyLanded } from "@/state/live-reply";
+import { noteReplyEvent, noteReplyLanded, noteReplyMissed } from "@/state/live-reply";
 import { saidOnACall } from "@/lib/hidden-chat-line";
 
 export const LIVE_EVENTS_PATH = "/api/events";
@@ -160,7 +160,9 @@ function parseLiveFrame(data: string): LiveFrame | null {
   return candidate as LiveFrame;
 }
 
-function tapLiveFrame(frame: ServerFrame): void {
+const cursorSeq = (cursor = "") => Number(cursor.split(":")[1]);
+
+function tapLiveFrame(frame: ServerFrame, replayed: boolean): void {
   if (frame.kind === "runtime") {
     noteTurnEvent(frame.event);
     noteReplyEvent(frame.event);
@@ -168,6 +170,7 @@ function tapLiveFrame(frame: ServerFrame): void {
     recordRuntimeEvent(frame.event);
   } else if (frame.kind === "message" && frame.message?.role === "bot" && frame.message?.kind === "text" && !saidOnACall(frame.message)) {
     noteReplyLanded(frame.threadId, frame.message.id);
+    if (replayed) noteReplyMissed(frame.message.id);
     recordBotTextMessage(frame.message, frame.threadId);
   }
 }
@@ -247,6 +250,7 @@ export function openLiveEvents(
   let unansweredDials = 0;
   let dialedAt = 0;
   let heardHello = false;
+  let wasLive = false;
   let cursor: string | null = handlers.since ?? null;
   let lastHeardAt = platform.now();
   let hiddenAt: number | null = platform.isVisible() ? null : platform.now();
@@ -339,6 +343,7 @@ export function openLiveEvents(
     source = current;
     lastHeardAt = dialedAt = platform.now();
     heardHello = false;
+    let replayedUpTo = 0;
     helloTimer = setTimeout(() => {
       helloTimer = null;
       unansweredDials += 1;
@@ -373,6 +378,8 @@ export function openLiveEvents(
 
       if (frame.kind === "hello") {
         retryAttempt = 0;
+        if (frame.resumed && wasLive) replayedUpTo = cursorSeq(frame.cursor);
+        wasLive = true;
         if (frame.resumed === false) {
           const generation = ++snapshotGeneration;
           pendingSnapshot = {
@@ -423,7 +430,7 @@ export function openLiveEvents(
       }
 
       if (frame.kind !== "hello") {
-        tapLiveFrame(frame as ServerFrame);
+        tapLiveFrame(frame as ServerFrame, cursorSeq(event.lastEventId) <= replayedUpTo);
         handlers.onFrame(frame);
       }
     };

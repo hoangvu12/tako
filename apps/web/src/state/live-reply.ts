@@ -10,13 +10,14 @@ export interface LiveReply {
 }
 
 const MAX_THREADS = 200;
-const MAX_STREAMED = 200;
+const MAX_REMEMBERED_REPLIES = 200;
 export const LIVE_REPLY_ORPHAN_MS = 1_500;
 
 const replies = new Map<string, LiveReply>();
 const listeners = new Map<string, Set<() => void>>();
 const orphanTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const streamed = new Set<string>();
+const missed = new Set<string>();
 
 const anyListeners = new Set<() => void>();
 
@@ -81,16 +82,31 @@ export function cutLiveReply(threadId: string, now = Date.now()): void {
   notify(threadId);
 }
 
+function remember(ids: Set<string>, id: string): void {
+  ids.add(id);
+  for (const oldest of ids) {
+    if (ids.size <= MAX_REMEMBERED_REPLIES) return;
+    ids.delete(oldest);
+  }
+}
+
 export function noteReplyLanded(threadId: string, messageId: string): void {
   if (replies.get(threadId)?.cut) {
     if (replies.get(threadId)!.text) streamed.add(messageId);
     return;
   }
   if (replies.get(threadId)?.text) {
-    streamed.add(messageId);
-    if (streamed.size > MAX_STREAMED) streamed.delete(streamed.values().next().value!);
+    remember(streamed, messageId);
   }
   clear(threadId);
+}
+
+export function noteReplyMissed(messageId: string): void {
+  remember(missed, messageId);
+}
+
+export function missedReply(messageId: string): boolean {
+  return missed.has(messageId);
 }
 
 export function replacedLiveReply(messageId: string): boolean {
