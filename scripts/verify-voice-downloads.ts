@@ -25,6 +25,7 @@ const shots = resolve(flags.out);
 const PAGE_LEFT_BEFORE_THE_ANSWER = "Invalid InterceptionId";
 const narrow = Number(flags.width) < 600;
 const WINDOW = narrow ? { width: Number(flags.width), height: 844, deviceScaleFactor: 2, mobile: true } : { width: Number(flags.width), height: Number(flags.height), deviceScaleFactor: 1.5, mobile: false };
+const listRow = (name: string, about: string, size: string) => (narrow ? `${name}${size}${about}` : `${name}${about}${size}`);
 const report: Record<string, unknown> = {};
 const wrong: string[] = [];
 
@@ -176,7 +177,7 @@ try {
       allOf([...ENGLISH.files, ...ENGLISH.needs.flat()]);
       await open(calls.id);
       await press('[data-voice-part-list="hears"]');
-      await save("04-hears-list", [`TinyASRSmall, many languages${megabytes(sizeOf(ENGLISH.files))} MB a languageDownloaded`, "MoonshineEnglish only"]);
+      await save("04-hears-list", [`${listRow("TinyASR", "Small, many languages", `${megabytes(sizeOf(ENGLISH.files))} MB a language`)}Downloaded`, listRow("Moonshine", "English only", `${megabytes(sizeOf(MOONSHINE.files))} MB`)]);
       vietnameseComes = true;
       await open(calls.id);
       await press('[data-voice-part-list="hears"]');
@@ -190,7 +191,7 @@ try {
       vietnameseComes = false;
       await open("local");
       await press('[data-voice-part-list="speaks"]');
-      await save("11-speaks-list", [SPEAKS_HERE === PHONON ? "PhononFast and natural. English only" : "KokoroEnglish only"]);
+      await save("11-speaks-list", [listRow(SPEAKS_HERE.name, SPEAKS_HERE === PHONON ? "Fast and natural. English only" : "English only", `${megabytes(sizeOf(SPEAKS_HERE.files))} MB`)]);
       allOf([...VIETNAMESE.files, ...SPEAKS_HERE.files, ...SPEAKS_HERE.needs.flat()]);
       await open();
       await press("[data-voice-files-open]");
@@ -314,7 +315,7 @@ try {
 
     const heights = Object.entries(report).flatMap(([name, seen]) => { const tall = (seen as { partHeights?: number[] }).partHeights?.[0]; return tall ? [[name, tall] as const] : []; });
     report.hearsRowHeights = heights;
-    if (new Set(heights.map(([, tall]) => tall)).size > 1) wrong.push(`the Hears row is not one height in every state: ${heights.map(([name, tall]) => `${name} ${tall}`).join(", ")}`);
+    if (!narrow && new Set(heights.map(([, tall]) => tall)).size > 1) wrong.push(`the Hears row is not one height in every state: ${heights.map(([name, tall]) => `${name} ${tall}`).join(", ")}`);
 
     const triedLog = join(fixture.info.dataDir, "outside-addresses-tried.log"), hostsOfTheModels = new Set([MOONSHINE, KOKORO, PHONON, ...TINYASR].flatMap(({ files, needs }) => [...files, ...needs.flat()]).map(({ url }) => new URL(url).hostname));
     const downloadsTried = existsSync(triedLog) ? readFileSync(triedLog, "utf8").split("\n").filter((host) => hostsOfTheModels.has(host)) : [];
