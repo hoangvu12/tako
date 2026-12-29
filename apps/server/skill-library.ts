@@ -6,9 +6,7 @@ export interface SkillManifest {
   name: string;
   version: string;
   description: string;
-  defaultEnabled: boolean;
   triggerTerms: string[];
-  requiredCapabilities: string[];
   readOnDemand?: boolean;
 }
 
@@ -31,22 +29,17 @@ export function parseSkillManifest(value: unknown, directory: string): SkillMani
   const raw = value as Record<string, unknown>;
   const id = typeof raw.id === "string" ? raw.id : "";
   const triggerTerms = strings(raw.triggerTerms);
-  const requiredCapabilities = strings(raw.requiredCapabilities);
   if (!SAFE_ID.test(id) || id !== basename(directory)) throw new Error(`${directory}/manifest.json has an invalid id`);
   if (typeof raw.name !== "string" || !raw.name.trim()) throw new Error(`${directory}/manifest.json has no name`);
   if (typeof raw.version !== "string" || !/^\d+\.\d+\.\d+$/.test(raw.version)) throw new Error(`${directory}/manifest.json has an invalid version`);
   if (typeof raw.description !== "string" || !raw.description.trim()) throw new Error(`${directory}/manifest.json has no description`);
-  if (typeof raw.defaultEnabled !== "boolean") throw new Error(`${directory}/manifest.json has no defaultEnabled flag`);
   if (!triggerTerms) throw new Error(`${directory}/manifest.json has invalid trigger terms`);
-  if (!requiredCapabilities) throw new Error(`${directory}/manifest.json has invalid capabilities`);
   return {
     id,
     name: raw.name.trim(),
     version: raw.version,
     description: raw.description.trim(),
-    defaultEnabled: raw.defaultEnabled,
     triggerTerms,
-    requiredCapabilities,
     readOnDemand: raw.readOnDemand === true,
   };
 }
@@ -82,16 +75,10 @@ export function skillPages(directory: string): Array<{ path: string; content: st
 
 export function selectBundledSkills(
   text: string,
-  capabilities: Iterable<string>,
   skills: readonly BundledSkill[],
 ): BundledSkill[] {
   const haystack = text.toLowerCase();
-  const available = new Set(capabilities);
-  return skills.filter(({ manifest }) =>
-    manifest.defaultEnabled &&
-    manifest.requiredCapabilities.every((capability) => available.has(capability)) &&
-    manifest.triggerTerms.some((term) => haystack.includes(term.toLowerCase())),
-  );
+  return skills.filter(({ manifest }) => manifest.triggerTerms.some((term) => haystack.includes(term.toLowerCase())));
 }
 
 export function renderSkillInstructions(

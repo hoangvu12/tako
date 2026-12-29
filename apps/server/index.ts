@@ -6447,11 +6447,7 @@ async function beginTurn(
 
       const integrations: NonNullable<Parameters<typeof instance.adapter.sendTurn>[0]["integrations"]> = {};
       let browser: Awaited<ReturnType<typeof browserIntegration>> = null; let browserMissing: BrowserMissing | null = null;
-      const selectedSkills = selectBundledSkills(
-        providerText,
-        skillAuthoring ? ["skillAuthoring"] : [],
-        bundledSkills,
-      );
+      const selectedSkills = selectBundledSkills(providerText, bundledSkills);
       const vaultRead = vaultLines(bot.id);
       const appBot = instance.adapter.capabilities.appsMcp === true ? botWithLimitsHere(bot.id, threadId) : null;
       if (appBot && appBot.composio !== false && appsHost.available()) {

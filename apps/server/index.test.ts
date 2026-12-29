@@ -5072,7 +5072,7 @@ describe("harness HTTP API", () => {
     }
   });
 
-  it("mounts the data-dashboards skill, with the folder that holds its template, when the person asks for a dashboard", async () => {
+  it("mounts the social-posts skill, with the folder that holds its template, when the person asks for a social post", async () => {
     const bot = (await api("POST", "/api/bots", {})).body.bot;
     try {
       expect((await api("PATCH", `/api/bots/${bot.id}`, {
@@ -5080,15 +5080,14 @@ describe("harness HTTP API", () => {
       })).status).toBe(200);
       rmSync(fakeClaudeDump, { force: true });
       expect((await api("POST", `/api/bots/${bot.id}/messages`, {
-        text: "Build me a sales dashboard from orders.csv",
+        text: "Write a LinkedIn post about our launch",
       })).status).toBe(202);
       const seen = await readJsonFileWhenReady<{ systemPrompt?: string }>(fakeClaudeDump, 15_000);
       const system = seen.systemPrompt ?? "";
-      const root = /<tako-skill id="data-dashboards" version="[^"]+" root="([^"]+)">/.exec(system)?.[1];
+      const root = /<tako-skill id="social-posts" version="[^"]+" root="([^"]+)">/.exec(system)?.[1];
       expect(root).toBeTruthy();
-      expect(existsSync(join(root!, "dashboard.html"))).toBe(true);
+      expect(existsSync(join(root!, "posts.html"))).toBe(true);
       expect(system).toContain("show_html");
-      expect(system).not.toContain('<tako-skill id="create-verification-skill"');
     } finally {
       await api("POST", `/api/bots/${bot.id}/interrupt`);
       await api("DELETE", `/api/bots/${bot.id}`);
@@ -5455,7 +5454,7 @@ describe("harness HTTP API", () => {
     }
   });
 
-  it("mounts the verification skill only for the latest request", async () => {
+  it("mounts a skill only for the latest request", async () => {
     const bot = (await api("POST", "/api/bots", { modelSelection: { instanceId: "claude", model: "claude-sonnet-5" }, requireAvailableModel: true })).body.bot;
     const busy = async () => (await api("GET", "/api/bots?messages=0")).body.bots.find((candidate: { id: string }) => candidate.id === bot.id)?.busy;
     const systemFor = async (text: string) => {
@@ -5467,8 +5466,8 @@ describe("harness HTTP API", () => {
       return seen.systemPrompt ?? "";
     };
     try {
-      expect(await systemFor("/create-verification-skill for my mobile app")).toContain('<tako-skill id="create-verification-skill"');
-      expect(await systemFor("now give me a short status update")).not.toContain('<tako-skill id="create-verification-skill"');
+      expect(await systemFor("Write a LinkedIn post about our launch")).toContain('<tako-skill id="social-posts"');
+      expect(await systemFor("now give me a short status update")).not.toContain('<tako-skill id="social-posts"');
     } finally {
       await api("POST", `/api/bots/${bot.id}/interrupt`, {}).catch(() => undefined);
       expect((await api("DELETE", `/api/bots/${bot.id}`)).status).toBe(200);

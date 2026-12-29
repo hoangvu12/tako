@@ -363,7 +363,7 @@ describe("durable attachment completion", () => {
 });
 
 describe("appendComposerDraft", () => {
-  const prompt = "Create a verification skill from the run below.\n\n✓ doctor: pnpm control:Tako doctor\n\n";
+  const prompt = "Pack for the weekend.\n\n✓ tent: in the garage\n\n";
 
   it("puts the text into an empty draft exactly as given", () => {
     const store = memoryStorage();

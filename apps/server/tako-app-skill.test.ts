@@ -18,7 +18,7 @@ describe("the tako-app map", () => {
     expect(read.text).toContain("name: tako-app");
     expect(read.text).toContain("tako_action search");
     for (const ask of ["How do I add a computer in tako?", "where do I change my bot's model in the app", "how do I connect Slack in settings"]) {
-      expect(selectBundledSkills(ask, [], bundled).map(({ manifest }) => manifest.id), ask).not.toContain("tako-app");
+      expect(selectBundledSkills(ask, bundled).map(({ manifest }) => manifest.id), ask).not.toContain("tako-app");
     }
   });
 

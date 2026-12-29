@@ -114,8 +114,6 @@ pnpm control:tako ui type --ui $H --name "Message Pepper" --text hello
 pnpm control:tako ui press --ui $H --keys Enter
 pnpm control:tako ui wait-settle --ui $H --timeout 60
 pnpm control:tako ui snapshot --ui $H
-pnpm control:tako ui click --ui $H --name "Save as skill"
-pnpm control:tako ui eval --ui $H --js "document.querySelector('textarea[aria-label=\"Message Pepper\"]').value"
 ```
 
 `snapshot` returns the accessibility tree with `@eN` refs and a `refs` table
@@ -148,39 +146,12 @@ server log path. The console output must contain no `error` entries.
 
 The permanent form of this recipe is `scripts/testing/control-tako-ui.e2e.test.ts`:
 
-The fixture also hit-tests the rendered empty band beside **This run**. It
-must target the conversation rather than the transparent dock, while points
-inside the card and composer still target those controls. This checks browser
-pointer targeting, not native OS wheel delivery.
-
 ```sh
 TAKO_UI_E2E=1 pnpm exec vp test run scripts/testing/control-tako-ui.e2e.test.ts
 ```
 
-The asserted recipe now also covers the floating **This run** card with a
-successful, failed, and dry-run command. The card records every shell command
-the bot ran in the current ask — the commands after the person's last message —
-and marks the ones that went through the control CLI **verified**; reads
-(`cat`, `git log`, `gh pr view`, a `curl` that only fetches) and computer-use
-are left out, and a run of one unverified command shows no card. Those tool
-outcomes are **simulated provider events**, not executions of the commands
-written in the chips; the card's summary reads `3 steps · 3 verified · 1 failed
-· 1 dry run`. The recipe then presses **Save as skill**, which fills the
-composer in one of two shapes. A run with a verified step opens with the
-trigger phrase (`Create a verification skill from the run below.`), then
-`Goal: hello` (the person's request), the rule not to re-run, and one line per
-step with the verified ones tagged `(verified)`. A run with no verified step
-asks in plain words instead — `Save the steps below as a reusable skill for my
-review.`, then `Goal: <request>`, then "Keep the exact commands and note the
-failed ones as gotchas. Do not re-run anything.", then the step lines; the
-server (`apps/server/skill-learn.ts`) expands a turn that opens with that sentence
-into the same skill-authoring turn as `/learn`, so nobody sees or types a slash
-command. In both shapes the caret is in the composer and no new user message
-was sent — the transcript still holds exactly one `StaticText "hello"`. The person adds any notes and
-sends as usual; the card never sends on its own. Separately, the recipe runs a
-real fixture health check and verifies that clicking a deliberately missing
-control fails. The card remains collapsible; the old execution timeline is no
-longer shown above chat.
+The recipe also runs a real fixture health check and verifies that clicking a
+deliberately missing control fails.
 
 For activity detail, click **More → Inspector → Run Log**. It shows the selected
 conversation's recorded commands, statuses and timestamps; command previews
@@ -394,8 +365,7 @@ UI, not a real Claude installation or a successful provider retry.
 
 Proven: the real composer sends a turn on Enter, the fixture runs the scripted
 fake-engine turn, the transcript renders the sent text, the tool chip and the
-reply, a server-side feature flag reaches the renderer live, and Save as skill
-fills the composer without sending — all in a Chromium page, through
+reply, and a server-side feature flag reaches the renderer live — all in a Chromium page, through
 accessibility names, with no mouse coordinates.
 
 Not proven: the Electron shell (menus, preload bridge, screen capture,

@@ -5,7 +5,7 @@ import { loadBundledSkills, selectBundledSkills } from "./skill-library.ts";
 describe("social-posts skill guide", () => {
   const skills = loadBundledSkills(join(process.cwd(), "skills"));
   const guide = skills.find((skill) => skill.manifest.id === "social-posts")?.instructions ?? "";
-  const ids = (text: string) => selectBundledSkills(text, [], skills).map((skill) => skill.manifest.id);
+  const ids = (text: string) => selectBundledSkills(text, skills).map((skill) => skill.manifest.id);
 
   it("mounts when a bot is asked for a social post, and stays out of other uses of the word post", () => {
     for (const text of ["Plan next week's posts for LinkedIn and X", "Draft three social posts about our launch", "Write a LinkedIn post about hiring", "make me an Instagram carousel",

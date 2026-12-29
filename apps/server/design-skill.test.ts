@@ -27,7 +27,7 @@ const lines = (text: string) => text.split("\n").filter(Boolean);
 function builtIn(id: string, manifest: object, files: Record<string, string>): BundledSkill {
   const root = mkdtempSync(join(tmpdir(), "built-in-skill-"));
   cleanup.push(root);
-  const all = { "manifest.json": JSON.stringify({ id, name: id, version: "1.0.0", description: `Does ${id}.`, defaultEnabled: true, triggerTerms: [], requiredCapabilities: [], ...manifest }),
+  const all = { "manifest.json": JSON.stringify({ id, name: id, version: "1.0.0", description: `Does ${id}.`, triggerTerms: [], ...manifest }),
     "SKILL.md": `---\nname: ${id}\n---\nMain page of ${id}.\n`, ...files };
   for (const [path, text] of Object.entries(all)) {
     mkdirSync(dirname(join(root, id, path)), { recursive: true });

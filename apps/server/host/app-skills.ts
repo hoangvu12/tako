@@ -167,7 +167,7 @@ export function createAppSkillsHost(deps: AppSkillsHostDeps) {
     });
     const fromProject = fromDisk(projectOf(bot, threadId), (name) => !projectOff(bot, name)), fromEngine = fromDisk(engineSkills(bot, threadId), () => true);
     const fromOpener = fromDisk(openersSkills(bot, threadId, named), () => true).map((skill) => ({ ...skill, fromOpener: true }));
-    const bundled = (deps.bundled?.() ?? []).filter(({ manifest }) => manifest.defaultEnabled && !names.has(manifest.id))
+    const bundled = (deps.bundled?.() ?? []).filter(({ manifest }) => !names.has(manifest.id))
       .map(({ manifest, instructions, directory }): ReadableSkill => ({ name: manifest.id, description: manifest.description, on: true, project: false, folder: directory,
         text: () => instructions, pagesReadable: manifest.readOnDemand, readOnDemand: manifest.readOnDemand }));
     return [...own, ...fromProject, ...fromEngine, ...fromOpener, ...bundled];

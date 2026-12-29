@@ -3,7 +3,6 @@
   "name": "Social Post Previews",
   "version": "1.2.0",
   "description": "Show how a social post will look on Instagram, LinkedIn, X, Threads, Facebook, TikTok, Reels and Shorts.",
-  "defaultEnabled": true,
   "triggerTerms": [
     "social post",
     "social media post",
@@ -40,6 +39,5 @@
     "for tiktok",
     "youtube short",
     "post preview"
-  ],
-  "requiredCapabilities": []
+  ]
 }
