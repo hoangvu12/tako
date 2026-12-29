@@ -1,8 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { buildDiagnosticsReport } from "./diagnostics.mjs";
 import { configureTrail } from "./trail.mjs";
 import { exportTrailText, installTrailMain } from "./trail-main.mjs";
@@ -66,5 +68,16 @@ test("the export is scrubbed a second time and starts with what it holds", async
   assert.match(lines[0].about, /No messages, passwords or personal files/);
   assert.equal(lines[1].to, "relay");
   assert.ok(!/my-vps|10\.1\.2\.3|sidd@|\/Users\/sidd/.test(text));
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("an error and a promise nobody caught stand in the log with the place they came from", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tako-uncaught-"));
+  const app = fileURLToPath(new URL("./fixtures/uncaught-app.mjs", import.meta.url));
+  const { status, stderr } = spawnSync(process.execPath, ["--unhandled-rejections=warn", app, dir], { encoding: "utf8" });
+  assert.equal(status, 0, stderr);
+  const logged = fs.readFileSync(path.join(dir, "trail.jsonl"), "utf8").trim().split("\n").map((line) => JSON.parse(line));
+  assert.deepEqual(logged.map(({ code, msg }) => [code, msg]), [["main.uncaught", "window is gone"], ["main.unhandled-rejection", "answer never came"]]);
+  for (const { at } of logged) assert.match(at, /^apps[\\/]desktop[\\/]fixtures[\\/]uncaught-app\.mjs:\d+:\d+$/);
   fs.rmSync(dir, { recursive: true, force: true });
 });

@@ -6,6 +6,8 @@ import { diagnosticsFileName } from "./diagnostics.mjs";
 import { TRAIL_DAYS, TRAIL_EXPORT_PREVIEW, readTrail, scrubForExport, trail, trailError, trailFrom } from "./trail.mjs";
 
 const RENDERER_PER_MINUTE = 3000;
+const OWN_PLACE = /apps[\\/]desktop[\\/][^\s)]+/;
+const ownPlaceOf = (error) => OWN_PLACE.exec(error?.stack ?? "")?.[0];
 
 export async function exportTrailText(dir, { now = Date.now(), home = os.homedir(), salt = randomBytes(8).toString("hex") } = {}) {
   const events = await readTrail(dir, { sinceMs: now - TRAIL_DAYS * 24 * 60 * 60 * 1000 });
@@ -56,7 +58,8 @@ export function installTrailMain({ ipcMain, app, dialog, shell, powerMonitor, lo
   }
   app.on("will-quit", () => { trail("app.quit"); writer.flushSync(); });
   // a monitor only: it does not handle the error
-  process.on("uncaughtExceptionMonitor", (error, origin) => { trailError(origin === "unhandledRejection" ? "main.unhandled-rejection" : "main.uncaught", error); writer.flushSync(); });
+  process.on("uncaughtExceptionMonitor", (error) => { trailError("main.uncaught", error, { at: ownPlaceOf(error) }); writer.flushSync(); });
+  process.on("unhandledRejection", (error) => { trailError("main.unhandled-rejection", error, { at: ownPlaceOf(error) }); console.error(error); });
   app.on("render-process-gone", (_event, _contents, details) => trail("renderer.gone", { reason: details?.reason, exitCode: details?.exitCode }));
   app.on("child-process-gone", (_event, details) => trail("child.gone", { type: details?.type, reason: details?.reason, exitCode: details?.exitCode, service: details?.serviceName }));
 
