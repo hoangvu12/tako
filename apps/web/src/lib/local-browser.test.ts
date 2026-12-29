@@ -38,7 +38,6 @@ describe("local browser", () => {
     expect(browserHeadline({ busy: true, turnStartedAt: 100, actedAt: 50 })).toBe("open");
     expect(browserHeadline({ busy: true, turnStartedAt: 100, actedAt: null })).toBe("open");
     expect(browserHeadline({ busy: false, turnStartedAt: 100, actedAt: 150 })).toBe("open");
-    expect(browserHeadline({ busy: false, turnStartedAt: undefined, actedAt: null, working: true })).toBe("browsing");
   });
 
   it("closes the browser of the conversation shown", () => {

@@ -22,12 +22,12 @@ const KEY_SURFACES = [
   "settings:general", "settings:appearance", "settings:engines", "settings:import", "settings:apps", "settings:usage",
   "panel:overview", "panel:routines", "panel:voice", "panel:model", "picker:model",
   "dialog:connect-apps", "dialog:shortcuts", "dialog:connect-ai-from-chat",
-  "onboarding:welcome", "onboarding:account", "onboarding:ai",
+  "onboarding:welcome", "onboarding:ai", "onboarding:voice",
   "chat:empty", "chat:typing", "chat:error", "chat:notice",
 ];
 const KEY_SMALL = [
-  "bot-actions", "bot-context", "plus-menu", "mention-menu", "slash-menu", "message-actions", "account-menu", "sidebar-search",
-  "panel-share", "panel-computer", "panel-advanced", "panel-rename", "settings-select", "settings-sending",
+  "bot-actions", "bot-context", "mention-menu", "slash-menu", "message-actions", "account-menu", "sidebar-search",
+  "panel-share", "panel-designs", "panel-advanced", "panel-rename", "settings-select", "settings-sending",
   "tooltip-mic", "toast-done", "toast-error",
 ].map((id) => `small:${id}`);
 const KEY_CHATS = ["cards-pending", "cards-settled", "text"];

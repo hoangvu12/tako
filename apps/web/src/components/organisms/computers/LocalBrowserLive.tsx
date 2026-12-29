@@ -217,7 +217,7 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
   const selected = picked ?? active?.tabId ?? null;
   const ready = fixture !== null || (connected && heard);
   const shownNav = fixture ? { url: shown.find((tab) => tab.tabId === selected)?.url ?? "", loading: false, canGoBack: true, canGoForward: false } : nav;
-  const headline = browserHeadline({ busy: bot.busy === true, turnStartedAt: bot.turnStartedAt ?? undefined, actedAt, working: fixture?.working });
+  const headline = browserHeadline({ busy: bot.busy === true, turnStartedAt: bot.turnStartedAt ?? undefined, actedAt });
   const words = computerInUse ? t("computer.botUsing", { name: bot.name, computer: computerInUse.name })
     : headline === "browsing" ? t("localBrowser.browsing", { name: bot.name }) : t("localBrowser.open");
   const noAnswer = lastViewHadNoPicture && !wasLive;
