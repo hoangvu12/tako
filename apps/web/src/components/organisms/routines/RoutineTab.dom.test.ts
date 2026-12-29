@@ -249,7 +249,7 @@ describe("a routine's tab", () => {
     await open({ webhooks: [webhook], webhookAttempts: [refused] }, "Sales leads");
     expect(text()).toContain("Refused: not valid JSON");
     expect(text()).not.toContain("PRIVATE-BODY");
-    await type("Only accept these kinds · optional", "push, release");
+    await type("Only accept these kinds", "push, release");
     await leave();
     expect(writes).toEqual([["PATCH /api/webhooks/h1", { eventTypes: ["push", "release"] }]]);
   });

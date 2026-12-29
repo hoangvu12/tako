@@ -1811,7 +1811,7 @@
   "mcp.headers.duplicate": "“{key}” birden fazla kez listelenmiş.",
   "mcp.err.nameAndUrl": "Bir sunucu adı ve tam bir http:// veya https:// adresi ekleyin.",
   "mcp.headersSaved": "Kayıtlı başlıklar: {keys}",
-  "mcp.oauth.title": "Oturum açma uygulaması · isteğe bağlı",
+  "mcp.oauth.title": "Oturum açma uygulaması",
   "mcp.oauth.hint": "Yalnızca önceden kayıtlı uygulamalarla oturum açan sunucular içindir (örneğin Microsoft Entra ID arkasındaki bir sunucu). {app}'un kendisini kaydetmesine izin vermek için istemci kimliğini boş bırakın. Kaydedilecek yönlendirme URI'sini görmek için kaydedin.",
   "mcp.oauth.hintRedirect": "Yalnızca önceden kayıtlı uygulamalarla oturum açan bir sunucu içindir. Uygulamanın yönlendirme URI'si olarak {uri} kaydedin. {app}'un kendisini kaydetmesine izin vermek için istemci kimliğini boş bırakın.",
   "mcp.oauth.clientId": "İstemci Kimliği",

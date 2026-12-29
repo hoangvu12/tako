@@ -1811,7 +1811,7 @@
   "mcp.headers.duplicate": "“{key}” được liệt kê nhiều hơn một lần.",
   "mcp.err.nameAndUrl": "Thêm tên máy chủ và địa chỉ http:// hoặc https:// đầy đủ.",
   "mcp.headersSaved": "Tiêu đề đã lưu: {keys}",
-  "mcp.oauth.title": "Ứng dụng đăng nhập · tùy chọn",
+  "mcp.oauth.title": "Ứng dụng đăng nhập",
   "mcp.oauth.hint": "Chỉ dành cho máy chủ đăng nhập các ứng dụng đã đăng ký trước với máy chủ đó, chẳng hạn như máy chủ đứng sau Microsoft Entra ID. Để trống client ID để {app} tự đăng ký. Lưu để xem URI chuyển hướng cần đăng ký.",
   "mcp.oauth.hintRedirect": "Chỉ dành cho máy chủ đăng nhập các ứng dụng đã đăng ký trước với máy chủ đó. Đăng ký {uri} làm URI chuyển hướng của ứng dụng. Để trống client ID để {app} tự đăng ký.",
   "mcp.oauth.clientId": "Client ID",
