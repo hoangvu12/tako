@@ -110,7 +110,7 @@ export function worldPrompt(world: World): string {
   const parts: PromptPart[] = [
     { id: "user-profile", label: "About the user", text: userProfileSystemPrompt({ aboutMe: world.about ?? "" }) },
     { id: "shell", label: "Long-running commands", text: LONG_COMMANDS_PROMPT },
-    { id: "computer", label: "Computer", text: computerPrompt(kind) },
+    { id: "computer", label: "Computer", text: computerPrompt(kind, undefined, false, world.browser) },
     { id: "plan", label: "Surface", text: surfacePrompt({ computer: kind, browser: world.browser }, { browserInComputerTab: true }) },
     { id: "apps", label: "Connected apps", text: appsIn(world).length ? connectedAppsPrompt({}, world.browser) : "" },
     { id: "browser", label: "Browser", text: world.browser ? BUILT_IN_BROWSER_SYSTEM_PROMPT : "" },

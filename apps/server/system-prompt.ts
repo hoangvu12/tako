@@ -152,8 +152,8 @@ export function savedSecretsPrompt(labels: readonly string[], logins: ReadonlyAr
   return ` Saved in the person's Vault for you: ${shown.join(", ")}${more}. Use one in a command, typed text or an mcp_server field through use_secret (field for a login): it gives a placeholder, never the value; run a command holding one as ${SECRET_RUN_COMMAND} <command>. If a service refuses it, call request_credential with failed: its error.`;
 }
 
-export function computerPrompt(kind: ComputerPromptKind | null, device?: Parameters<typeof computerPage>[1], hasControl = false): string {
-  return kind ? computerPage(kind, device, hasControl) + SIGN_IN_PROMPT : "";
+export function computerPrompt(kind: ComputerPromptKind | null, device?: Parameters<typeof computerPage>[1], hasControl = false, signInGuideFollows = false): string {
+  return kind ? computerPage(kind, device, hasControl) + (signInGuideFollows ? "" : SIGN_IN_PROMPT) : "";
 }
 
 export const APPS_PROMPT =
