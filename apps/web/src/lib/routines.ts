@@ -9,7 +9,7 @@ export type {
   RoutineRunTrigger,
   RoutineRunStatus,
   Routine,
-  RoutineRun,
+  AppRoutineRun as RoutineRun,
   RoutinesAnswer,
   RoutineInput,
   RoutineProbe,

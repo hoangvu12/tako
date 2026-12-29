@@ -11,6 +11,7 @@ import { removeTempDir } from "./testing/cleanup.ts";
 import { startFakeApps, type FakeApps } from "./testing/fake-apps.ts";
 import { setMode } from "./testing/permission-mode.ts";
 import { launchScriptedBots, soon, type ScriptedBot, type ScriptedBots } from "./testing/scripted-bots.ts";
+import { openSse } from "./testing/sse.ts";
 import { alwaysAllowBotsOn, signInAsPerson } from "./testing/your-computer.ts";
 
 const RULE = "Putting old supplier files in the bin", WHY = "Nobody asked for this.", SHARED_WHY = "The person's rule covers it.";
@@ -113,6 +114,36 @@ it("reads the other computer and an app in one go, and wakes the bot only for so
   expect(wakes(watch)).toEqual([expect.stringMatching(/invoice-2\.pdf.*Order 1042/su)]);
   expect(await runNow(watch)).toMatchObject(quiet);
   expect(wakes(watch)).toHaveLength(1);
+}, 180_000);
+
+it("leaves the instructions and files a run copied out of what the app loads and hears live, and in the whole list", async () => {
+  await modeIs("full");
+  mails = [];
+  const watch = await schedule(`return (await tako("run_app_action", { app: "gmail", action: "gmail_search_email", input: {} })).mails;`);
+  const path = join(folder, "suppliers.txt");
+  writeFileSync(path, "Acme");
+  const attachments = [{ id: "suppliers", kind: "file", name: "suppliers.txt", path, size: 4 }];
+  await api("PATCH", `routines/${watch.routine!.id}`, { attachments });
+  mails = ["Order 2001"];
+  const live = await openSse(`${desk().url}/api/events`, await signInAsPerson(desk().url));
+  try {
+    const { id } = await runNow(watch);
+    await bots.settled(watch.bot);
+    expect(wakes(watch)).toEqual([expect.stringMatching(/Order 2001.*suppliers\.txt/su)]);
+
+    const read = async (address: string): Promise<RoutineRun> => (await api("GET", address)).runs.find((run: RoutineRun) => run.id === id);
+    const { prompt, attachments: files, ...rest } = await read("routines");
+    expect(prompt).toContain("Order 2001");
+    expect(files).toEqual(attachments);
+    expect(rest).toMatchObject({ status: "completed", output: "Here is what is new." });
+    expect(await read("routines?since=0")).toEqual(rest);
+
+    await live.until((frame) => frame.kind === "routine.run" && frame.run.id === id && frame.run.status === "completed");
+    const heard = live.frames.filter((frame) => frame.kind === "routine.run" && frame.run.id === id);
+    expect(heard.flatMap(({ run }) => Object.keys(run)).filter((field) => field === "prompt" || field === "attachments")).toEqual([]);
+  } finally {
+    live.close();
+  }
 }, 180_000);
 
 it("saves nothing when the first try fails, and wakes the bot with the error when it fails later", async () => {

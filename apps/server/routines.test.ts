@@ -1224,7 +1224,7 @@ describe("persistent routine results destinations", () => {
         // A week's tally and the runs strip are derived from the runs on every read, never stored on the routine.
         const { weekRuns: _derived, strip: _strip, ...value } = payload.kind === "routine" ? payload.routine : payload.run;
         const records = payload.kind === "routine" ? saved.routines : saved.runs;
-        expect(records.find((record: any) => record.id === value.id)).toEqual(JSON.parse(JSON.stringify(value)));
+        expect(records.find((record: any) => record.id === value.id)).toMatchObject(JSON.parse(JSON.stringify(value)));
       }
     });
   });

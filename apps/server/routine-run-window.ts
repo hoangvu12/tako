@@ -1,4 +1,5 @@
 import { isRoutineProblemRun } from "../../packages/shared/routines.ts";
+import { runForApp } from "./routine-run-definition.ts";
 import type { RoutineRun } from "./routines.ts";
 
 /** However old they are, each automation keeps at least this many of its newest runs in the app's window. */
@@ -32,5 +33,5 @@ export function routineRunsFor(listRuns: (from?: number, to?: number) => Routine
   };
   const since = time("since"), thread = query.get("thread");
   if (thread) return listRuns().filter((run) => run.threadId === thread);
-  return since === undefined ? listRuns(time("from"), time("to")) : appRunWindow(listRuns(), since);
+  return since === undefined ? listRuns(time("from"), time("to")) : appRunWindow(listRuns(), since).map(runForApp);
 }

@@ -19,6 +19,10 @@ export function cloneRun(run: RoutineRun): RoutineRun {
   };
 }
 
+export function runForApp({ prompt: _prompt, attachments: _attachments, ...run }: RoutineRun): Omit<RoutineRun, "prompt" | "attachments"> {
+  return run;
+}
+
 export function resolveRoutineResultsThread(
   routine: Routine,
   resolve: RoutineManagerOptions["resolveResultsThread"],

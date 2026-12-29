@@ -354,6 +354,9 @@ export interface RoutineRun {
   seenAt?: number;
 }
 
+/** A run as the app gets it, in `GET /api/routines?since=` and in the `routine.run` frame. */
+export type AppRoutineRun = Omit<RoutineRun, "prompt" | "attachments">;
+
 export interface RoutineInput extends RoutineQuietInput {
   name: string;
   prompt: string;
@@ -413,5 +416,5 @@ export function runStrip(runs: readonly RoutineRun[], routine: Pick<Routine, "id
 /** `GET /api/routines`. */
 export interface RoutinesAnswer extends MissingDevices {
   routines: Routine[];
-  runs: RoutineRun[];
+  runs: AppRoutineRun[];
 }

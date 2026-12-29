@@ -30,7 +30,7 @@ import type { AppFromRef, AppPayload } from "./app.ts";
 import type { GroupGoalRunCardData } from "./group-goal-run.ts";
 import type { RuntimeEvent } from "./runtime-events.ts";
 import type { NotificationLogEntry, NotifyPhoneState } from "./notification.ts";
-import type { Routine, RoutineRun } from "./routines.ts";
+import type { AppRoutineRun, Routine } from "./routines.ts";
 import type { WebhookAttempt, WebhookTrigger } from "./webhooks.ts";
 import type { InboxItem } from "./inbox.ts";
 import type { ChangedList, LIST_CHANGED_FRAME } from "./list-changes.ts";
@@ -901,7 +901,7 @@ export type ServerFrame =
   | { kind: "notifications.read"; threadId: string; ids: string[] }
   | { kind: "routine"; routine: Routine }
   | { kind: "routine.deleted"; routineId: string }
-  | { kind: "routine.run"; run: RoutineRun }
+  | { kind: "routine.run"; run: AppRoutineRun }
   | { kind: "webhook"; webhook: WebhookTrigger }
   | { kind: "webhook.attempt"; attempt: WebhookAttempt }
   | { kind: "webhook.deleted"; webhookId: string }
