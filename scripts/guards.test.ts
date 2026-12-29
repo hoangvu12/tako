@@ -69,6 +69,7 @@ describe.skipIf(process.platform === "win32")("a push from a worktree without pa
   it.each([
     ["a conflict marker", { "docs/a.md": "<<<<<<< HEAD\none\n" }, "docs/a.md:1: leftover conflict marker"],
     ["a server line without German", { [`${LOCALES}/en.json`]: '{"server.hi":"Hello","server.bye":"Bye"}' }, "no German line for server.bye"],
+    ["a cast to one of the server's lines", { "apps/server/say.ts": "import type { ServerLineKey } from \"./server-lines.ts\";\nexport const key = \"menu.old\" as ServerLineKey;\n" }, "apps/server/say.ts:2: a cast hides a line"],
     ["a new file over its size", { "apps/server/big.ts": "\n".repeat(1001) }, "apps/server/big.ts is 1001 lines"],
     ["hashes recorded before a release", { [`${LOCALES}/source-hashes.json`]: `{"version":1,"locales":{"de":{"server.hi":"${HASH_OF_HELLO}"}}}` }, "recorded at a release only"],
     ["a page put back among those that ask by themselves", { "scripts/server-data/not-moved.json": '{"reads":["a.tsx","b.tsx","moved.tsx"]}' }, "moved.tsx was not on the list of reads"],

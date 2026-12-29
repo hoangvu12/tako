@@ -17,8 +17,8 @@ interface Score { hits: number; close: number }
 
 const wordsOf = (text: string) => [...new Set(text.toLowerCase().split(/[^\p{L}\p{M}\p{N}-]+/u).filter(Boolean))];
 
-const labelText = (label: Label, language?: string) =>
-  [label].flat().map((key) => serverLine(language, key as ActionLabel).replace(/\{\w+\}/g, " ")).join(" ");
+const labelText = (label: Label<ActionLabel>, language?: string) =>
+  [label].flat().map((key) => serverLine(language, key).replace(/\{\w+\}/g, " ")).join(" ");
 
 function scoreOf(wanted: readonly string[], texts: readonly string[]): Score {
   const all = texts.join("\n").toLowerCase();
@@ -31,11 +31,11 @@ function scoreOf(wanted: readonly string[], texts: readonly string[]): Score {
 
 const byScore = (a: Score, b: Score) => b.hits - a.hits || b.close - a.close;
 
-export function searchActions(words: string, language?: string, labels: ActionLabels = ACTION_LABELS): Found[] {
+export function searchActions(words: string, language?: string, labels: ActionLabels<ActionLabel> = ACTION_LABELS): Found[] {
   const exact = ACTION_CATALOG.find((action) => action.id === words.trim());
   if (exact) return [{ action: exact, choices: [] }];
   const wanted = wordsOf(words);
-  const shown = (control: Control) => ("noControl" in control ? [] : control.flatMap((label) => [labelText(label), labelText(label, language)]));
+  const shown = (control: Control<ActionLabel>) => ("noControl" in control ? [] : control.flatMap((label) => [labelText(label), labelText(label, language)]));
   const found = ACTION_CATALOG.map((action) => {
     const own = `${action.id} ${action.title}`;
     const entry = labels[action.id] ?? [];

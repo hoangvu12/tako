@@ -1,12 +1,9 @@
-import { appendFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { appendFileSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createVitest } from "vite-plus/test/node";
-import { loadShardWeights, planShards, secondsBy, weightKey } from "./duration-sequencer.ts";
-import { stepsFrom } from "./import-graph.ts";
-import { nearestTests } from "./nearest-tests.ts";
-
-const SECONDS_PER_PART = 2100;
-const LOADING_SECONDS_PER_FILE = 1.2;
-const PART_COUNTS = [1, 2, 4, 8];
+import { loadShardWeights, weightKey } from "./duration-sequencer.ts";
+import { partsFor, testsAround } from "./ready-tests.ts";
 
 const names = process.argv.slice(2);
 const changed = names.slice(0, names.indexOf("--"));
@@ -16,12 +13,15 @@ const { root } = vitest.config;
 const tests = (await vitest.globTestSpecifications()).map((spec) => weightKey(root, spec.moduleId) ?? spec.moduleId);
 await vitest.close();
 
-const weights = loadShardWeights(root);
-const files = nearestTests({ tests, steps: stepsFrom(changed), together, secondsOf: secondsBy(weights) });
-const [testSeconds] = planShards(files, weights, 1).loads;
-const seconds = testSeconds + files.length * LOADING_SECONDS_PER_FILE;
-const count = files.length === 0 ? 0 : PART_COUNTS.find((parts) => seconds / parts <= SECONDS_PER_PART) ?? PART_COUNTS.at(-1);
-const parts = JSON.stringify(Array.from({ length: count ?? 0 }, (_, i) => i + 1));
+const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 1 << 28 });
+const before = (file: string) => git("show", `${git("merge-base", process.env.BASE!, "HEAD").trim()}:${file}`);
+const after = (file: string) => readFileSync(join(root, file), "utf8");
 
+const weights = loadShardWeights(root);
+const { files, language } = testsAround({ tests, changed, together, weights, before, after });
+const { seconds, count } = partsFor(files, weights);
+const parts = JSON.stringify(Array.from({ length: count }, (_, i) => i + 1));
+
+console.log(`Languages: ${language}`);
 console.log(`${files.length} test files, ~${Math.round(seconds)}s recorded, parts: ${parts}`);
 appendFileSync(process.env.GITHUB_OUTPUT ?? "/dev/stdout", `parts=${parts}\nfiles=${files.join(" ")}\n`);

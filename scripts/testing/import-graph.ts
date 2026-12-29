@@ -37,13 +37,13 @@ export function filesReachedFrom(start: string, { stopAt = [] }: { stopAt?: read
   return reached;
 }
 
-export function stepsFrom(changed: readonly string[]): Map<string, number> {
+export function stepsFrom(changed: readonly string[], endsBetween: (file: string, importer: string) => boolean = () => false): Map<string, number> {
   const importers = new Map<string, string[]>();
   for (const file of repoFiles) {
     if (!existsSync(join(ROOT, file))) continue;
     for (const name of possibleImportsOf(file).flat()) importers.set(name, [...importers.get(name) ?? [], file]);
   }
   const steps = new Map(changed.map((file) => [file, 0]));
-  for (const [file, away] of steps) for (const importer of importers.get(file) ?? []) if (!steps.has(importer)) steps.set(importer, away + 1);
+  for (const [file, away] of steps) for (const importer of importers.get(file) ?? []) if (!steps.has(importer) && !endsBetween(file, importer)) steps.set(importer, away + 1);
   return steps;
 }

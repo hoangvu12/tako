@@ -1,11 +1,9 @@
 import en from "../web/src/locales/en.json" with { type: "json" };
-import type { SettingLabel } from "../../packages/shared/app-settings-list.ts";
-import type { PlaceLabel } from "../../packages/shared/app-places.ts";
-import type { ActionLabel } from "./action-catalog/labels.ts";
 import { byLanguage } from "./language.ts";
+import type { ServerLineKey } from "./server-line-keys.ts";
 
 export type AppText = keyof typeof en;
-export type ServerLineKey = Extract<AppText, `server.${string}` | PlaceLabel | SettingLabel | ActionLabel>;
+export type { ServerLineKey };
 type Pack = Partial<Record<string, string>>;
 
 const ENGLISH: Pack = en;

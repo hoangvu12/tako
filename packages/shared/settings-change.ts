@@ -1,4 +1,4 @@
-import { appSetting, type AppSetting, type SettingLabel } from "./app-settings-list.ts";
+import { appSetting, type SettingLabel } from "./app-settings-list.ts";
 
 export interface SettingChange {
   setting: string;
@@ -27,16 +27,16 @@ export interface SettingWords {
 }
 
 export const settingLabel = (row: SettingChange, words: SettingWords): string =>
-  words.label(appSetting(row.setting)!.label as SettingLabel, { device: row.otherDevice?.name ?? words.label("vpsLink.device.computer") });
+  words.label(appSetting(row.setting)!.label, { device: row.otherDevice?.name ?? words.label("vpsLink.device.computer") });
 
 export function settingInTitle(row: SettingChange, words: SettingWords): string | undefined {
   const { inTitle } = appSetting(row.setting)!;
-  return inTitle && words.label(inTitle as SettingLabel);
+  return inTitle && words.label(inTitle);
 }
 
 export function settingGroup(row: SettingChange, words: SettingWords): string {
   const settingsPage = appSetting(row.setting)?.settingsPage;
-  return row.owner?.name ?? [settingsPage && words.label(settingsPage as SettingLabel), row.otherDevice?.name].filter(Boolean).join(" · ");
+  return row.owner?.name ?? [settingsPage && words.label(settingsPage), row.otherDevice?.name].filter(Boolean).join(" · ");
 }
 
 const isEmpty = (value: unknown) => value === undefined || value === null || value === ""
@@ -51,10 +51,10 @@ function modelsOf(value: unknown): string[] {
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 export function settingValue(row: SettingChange, side: "from" | "to", words: SettingWords): string {
-  const { shows, whenUnset, emptyLabel } = appSetting(row.setting) as AppSetting;
+  const { shows, whenUnset, emptyLabel } = appSetting(row.setting)!;
   const value = row[side] ?? whenUnset;
   if (shows === "switch") return words.label(value === true ? "botPanel.sheet.on" : "botPanel.sheet.off");
-  if (isEmpty(value)) return words.label((emptyLabel ?? "botPanel.none") as SettingLabel);
+  if (isEmpty(value)) return words.label(emptyLabel ?? "botPanel.none");
   if (Array.isArray(value) && !value.length) return words.label("botPanel.none");
   const name = row[`${side}Name`];
   if (name) return name;
@@ -63,7 +63,7 @@ export function settingValue(row: SettingChange, side: "from" | "to", words: Set
   if (shows === "capitalized") return capital(String(value));
   if (typeof shows !== "object") return typeof value === "string" ? value : JSON.stringify(value);
   const label = shows[String(value)];
-  return label ? words.label(label as SettingLabel) : capital(String(value));
+  return label ? words.label(label) : capital(String(value));
 }
 
 export const isLongSetting = (row: SettingChange): boolean => appSetting(row.setting)?.shows === "long";

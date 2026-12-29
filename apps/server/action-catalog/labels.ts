@@ -414,9 +414,9 @@ type TextsOf<Entry> = Entry extends { choices: infer Choices } ? TextsOf<Choices
   : Entry extends readonly (infer Path)[] ? (Path extends readonly (infer Text)[] ? Text : Path) : never;
 export type ActionLabel = TextsOf<(typeof ACTION_LABELS)[keyof typeof ACTION_LABELS]>;
 
-function textsOf(entry: Control | Choices): string[] {
+function textsOf(entry: Control<ActionLabel> | Choices<ActionLabel>): ActionLabel[] {
   if ("choices" in entry) return Object.values(entry.choices).flatMap(textsOf);
   return "noControl" in entry ? [] : entry.flat();
 }
 
-export const ACTION_LABEL_KEYS: ReadonlySet<string> = new Set(Object.values(ACTION_LABELS).flatMap(textsOf));
+export const ACTION_LABEL_KEYS: readonly ActionLabel[] = Object.values(ACTION_LABELS).flatMap(textsOf);

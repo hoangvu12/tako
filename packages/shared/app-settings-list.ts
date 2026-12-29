@@ -3,22 +3,22 @@ import type { CheckInChange } from "./check-in.ts";
 import type { SyncedUiPref } from "./synced-prefs.ts";
 import type { WireBot } from "./wire.ts";
 
-export type SettingShows = "switch" | "text" | "long" | "model" | "named" | "language" | "capitalized" | Readonly<Record<string, string>>;
+export type SettingShows<Label extends string = string> = "switch" | "text" | "long" | "model" | "named" | "language" | "capitalized" | Readonly<Record<string, Label>>;
 
-export interface AppSetting {
-  label: string;
-  inTitle?: string;
-  settingsPage?: (typeof SETTINGS_PANES)[number]["labelKey"] | "settings.profile.title";
-  shows: SettingShows;
+export interface AppSetting<Label extends string = string> {
+  label: Label;
+  inTitle?: Label;
+  settingsPage?: Label & ((typeof SETTINGS_PANES)[number]["labelKey"] | "settings.profile.title");
+  shows: SettingShows<Label>;
   whenUnset?: unknown;
-  emptyLabel?: string;
+  emptyLabel?: Label;
   alwaysAsks?: true;
   cannotUndoBecause?: string;
 }
 
 export interface NotOnCard { notOnCard: string }
 
-export type ListedSetting = AppSetting | NotOnCard;
+export type ListedSetting<Label extends string = string> = AppSetting<Label> | NotOnCard;
 
 export type ListOf<T> = { readonly [Key in keyof Required<T>]: ListedSetting | { fields: ListOf<NonNullable<T[Key]>> } };
 
@@ -278,33 +278,30 @@ type Labels<T> = T extends { label: infer Label extends string; shows: infer Sho
   : T extends { notOnCard: string } ? never
     : T extends object ? { [Key in keyof T]: Labels<T[Key]> }[keyof T] : never;
 
-type EveryList = typeof BOT_SETTINGS | typeof CONFIG_SETTINGS | typeof SCREEN_SETTINGS | typeof DEVICE_SETTINGS | typeof DESKTOP_SETTINGS
-  | typeof MAIN_BOT_SETTING | typeof CHECK_IN_SETTINGS
-  | typeof HOME_SETTING | typeof INSTANT_EVENTS_SETTING | typeof BOT_DEVICE_SETTING;
-export type SettingLabel = Labels<EveryList> | "botPanel.sheet.on" | "botPanel.sheet.off" | "botPanel.none" | "vpsLink.device.computer";
+const EVERY_LIST = {
+  bot: BOT_SETTINGS, config: CONFIG_SETTINGS, screen: SCREEN_SETTINGS, device: DEVICE_SETTINGS, desktop: DESKTOP_SETTINGS, "check-in": CHECK_IN_SETTINGS,
+  "main-bot": { botId: MAIN_BOT_SETTING }, home: { home: HOME_SETTING }, "instant-events": { on: INSTANT_EVENTS_SETTING }, "bot-device": { deviceId: BOT_DEVICE_SETTING },
+} as const;
+const VALUE_LABELS = ["botPanel.sheet.on", "botPanel.sheet.off", "botPanel.none", "vpsLink.device.computer"] as const;
+export type SettingLabel = Labels<typeof EVERY_LIST> | (typeof VALUE_LABELS)[number];
 
 const isGroup = (entry: object): entry is Record<string, object> => !("label" in entry) && !("notOnCard" in entry);
 
-export function flat(prefix: string, list: object): Array<[string, ListedSetting]> {
+export function flat(prefix: string, list: object): Array<[string, ListedSetting<SettingLabel>]> {
   return Object.entries(list).flatMap(([name, entry]: [string, object]) => {
-    if (!isGroup(entry)) return [[`${prefix}.${name}`, entry as ListedSetting]];
+    if (!isGroup(entry)) return [[`${prefix}.${name}`, entry as ListedSetting<SettingLabel>]];
     return flat(`${prefix}.${name}`, "fields" in entry ? entry.fields! : entry);
   });
 }
 
-const EVERY = new Map<string, ListedSetting>([
-  ...flat("bot", BOT_SETTINGS), ...flat("config", CONFIG_SETTINGS), ...flat("screen", SCREEN_SETTINGS), ...flat("device", DEVICE_SETTINGS), ...flat("desktop", DESKTOP_SETTINGS),
-  ...flat("check-in", CHECK_IN_SETTINGS),
-  ["main-bot.botId", MAIN_BOT_SETTING],
-  ["home.home", HOME_SETTING], ["instant-events.on", INSTANT_EVENTS_SETTING], ["bot-device.deviceId", BOT_DEVICE_SETTING],
-]);
+const EVERY = new Map(Object.entries(EVERY_LIST).flatMap(([name, list]) => flat(name, list)));
 
-export function appSetting(id: string): AppSetting | undefined {
+export function appSetting(id: string): AppSetting<SettingLabel> | undefined {
   const listed = EVERY.get(id);
   return listed && "label" in listed ? listed : undefined;
 }
 
-export const SETTING_LABELS: ReadonlySet<string> = new Set([
-  "botPanel.sheet.on", "botPanel.sheet.off", "botPanel.none", "vpsLink.device.computer",
+export const SETTING_LABELS: readonly SettingLabel[] = [
+  ...VALUE_LABELS,
   ...[...EVERY.values()].flatMap((entry) => ("label" in entry ? [entry.label, ...(entry.inTitle ? [entry.inTitle] : []), ...(entry.emptyLabel ? [entry.emptyLabel] : []), ...(entry.settingsPage ? [entry.settingsPage] : []), ...(typeof entry.shows === "object" ? Object.values(entry.shows) : [])] : [])),
-]);
+];

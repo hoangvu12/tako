@@ -7,6 +7,8 @@ const HASHES = `${LOCALES}/source-hashes.json`;
 const NOT_MOVED = "scripts/server-data/not-moved.json";
 const HAND_WRITTEN = "scripts/testing/hand-written-controls.json";
 const EXEMPT = "scripts/server-data/rule.ts";
+const SERVER_CODE = /^(?:apps\/server|packages\/shared)\/.*\.ts$/;
+const CAST_TO_A_LINE = /\bas (?:AppText|ServerLineKey|PlaceLabel|SettingLabel|ActionLabel)\b/;
 const options = { encoding: "utf8", maxBuffer: 1 << 28 };
 const git = (...args) => execFileSync("git", args, options);
 
@@ -30,6 +32,11 @@ function missingGerman(read) {
   return Object.keys(JSON.parse(read(`${LOCALES}/en.json`)))
     .filter((key) => key.startsWith("server.") && !Object.hasOwn(german, key))
     .map((key) => `${LOCALES}/de.json: no German line for ${key}`);
+}
+
+function castLines(file, text) {
+  return text.split("\n").flatMap((line, index) => CAST_TO_A_LINE.test(line)
+    ? [`${file}:${index + 1}: a cast hides a line that is not on the server's list (apps/server/server-line-keys.ts); type the name instead`] : []);
 }
 
 function earlyHashes(readBase, read) {
@@ -80,6 +87,7 @@ export function problemsOf(main, commit) {
   if (problems.length > 0) return problems;
   return [
     ...changed.filter(isCounted).map((file) => sizeProblem(file, read(file))).filter(Boolean),
+    ...changed.filter((file) => SERVER_CODE.test(file)).flatMap((file) => castLines(file, read(file))),
     ...(changed.some((file) => file === `${LOCALES}/en.json` || file === `${LOCALES}/de.json`) ? missingGerman(read) : []),
     ...(changed.includes(NOT_MOVED) ? movedBack(reader(base), read, oldNames(base, commit)) : []),
     ...(changedSinceMain(HAND_WRITTEN) ? moreHandWritten(reader(base), read) : []),

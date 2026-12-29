@@ -4,17 +4,17 @@ import { z } from "zod";
 import { SAVED_MODEL_USES } from "../../../packages/shared/voice-services.ts";
 import en from "../../web/src/locales/en.json" with { type: "json" };
 import "../server-line-packs.ts";
-import { serverLine, type ServerLineKey } from "../server-lines.ts";
+import { serverLine } from "../server-lines.ts";
 import { createCallServices } from "../voice/registry.ts";
 import { action, type Action } from "./action.ts";
 import { describeAction, searchActions } from "./call.ts";
 import { ACTION_CATALOG, findAction } from "./index.ts";
-import { ACTION_LABELS, type ActionLabels, type Control } from "./labels.ts";
+import { ACTION_LABELS, type ActionLabel, type ActionLabels, type Control } from "./labels.ts";
 
 const LABELS_FILE = "apps/server/action-catalog/labels.ts";
 const FIRST = 5;
 
-const controlsOf = (labels: ActionLabels) => Object.entries(labels).flatMap(([id, entry]): { id: string; choice?: string; control: Control }[] =>
+const controlsOf = <Text extends string>(labels: ActionLabels<Text>) => Object.entries(labels).flatMap(([id, entry]): { id: string; choice?: string; control: Control<Text> }[] =>
   "choices" in entry ? Object.entries(entry.choices).map(([choice, control]) => ({ id, choice, control })) : [{ id, control: entry }]);
 
 function withoutLabelOrReason(catalog: readonly Action[], labels: ActionLabels): string[] {
@@ -32,9 +32,9 @@ function goneLabels(labels: ActionLabels): string[] {
     .map((key) => `${id} names the label ${key}, which the app doesn't have anymore: put the control's key of today in ${LABELS_FILE}`));
 }
 
-function notFoundByLabel(labels: ActionLabels, language?: string): string[] {
+function notFoundByLabel(labels: ActionLabels<ActionLabel>, language?: string): string[] {
   return controlsOf(labels).flatMap(({ id, choice, control }) => "noControl" in control ? [] : control.flatMap((label) => {
-    const words = [label].flat().map((key) => serverLine(language, key as ServerLineKey).replace(/\{\w+\}/g, "")).join(" ");
+    const words = [label].flat().map((key) => serverLine(language, key).replace(/\{\w+\}/g, "")).join(" ");
     const hit = searchActions(words, language, labels).slice(0, FIRST).find((found) => found.action.id === id);
     if (!hit) return [`searching "${words}" doesn't show ${id} in the first ${FIRST}: in ${LABELS_FILE}, put what the screen says around the label in front of it, ["page title", "label"]`];
     return !choice || hit.choices.some((line) => line.endsWith(`: ${choice}`)) ? [] : [`searching "${words}" shows ${id} without ${choice}`];
@@ -97,7 +97,7 @@ describe("the check of the labels", () => {
 
   it("stops a label so common that its Action isn't in the first five", () => {
     const deletes = ["bot.delete", "thread.delete", "section.delete", "login.delete", "webhook.delete", "design.delete"];
-    const problems = notFoundByLabel({ ...ACTION_LABELS, ...Object.fromEntries(deletes.map((id) => [id, ["common.delete"]])) });
+    const problems = notFoundByLabel({ ...ACTION_LABELS, ...Object.fromEntries(deletes.map((id) => [id, ["common.delete"] as const])) });
     expect(problems).toEqual([expect.stringMatching(/^searching "Delete" doesn't show \S+ in the first 5: in \S+, put what the screen says around the label in front of it/)]);
   });
 });

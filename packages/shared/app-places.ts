@@ -128,12 +128,16 @@ type SpotPlace = keyof typeof SETTINGS_SPOTS;
 type PagePlace = Exclude<keyof typeof PAGE_OPENED_BY_SECTION, "desktopWorkspaces">;
 export type PlaceId = PanePlace | (typeof ADVANCED_PAGES)[number]["id"] | PagePlace | SpotPlace | `bot-${BotSettingsRow}` | "connect-apps";
 
-type SpotLabel = (typeof SETTINGS_SPOTS)[SpotPlace]["steps"][number];
-export type PlaceLabel =
-  | typeof SETTINGS | typeof PHONE_SETTINGS | typeof BOT_TAB | (typeof CHANNELS)[number] | typeof CONNECT_APPS
-  | (typeof SETTINGS_PANES)[number]["labelKey"] | (typeof ADVANCED_PAGES)[number]["labelKey"]
-  | (typeof PAGE_OPENED_BY_SECTION)[keyof typeof PAGE_OPENED_BY_SECTION]["title"] | (typeof BOT_SETTINGS_LABELS)[BotSettingsRow]
-  | SpotLabel | (typeof PHONE_STEPS)[keyof typeof PHONE_STEPS][number];
+export const PLACE_LABELS = [
+  SETTINGS, PHONE_SETTINGS, BOT_TAB, ...CHANNELS, CONNECT_APPS,
+  ...SETTINGS_PANES.map(({ labelKey }) => labelKey),
+  ...ADVANCED_PAGES.map(({ labelKey }) => labelKey),
+  ...Object.values(PAGE_OPENED_BY_SECTION).flatMap((page) => ("fold" in page ? [page.fold, page.title] : [page.title])),
+  ...Object.values(BOT_SETTINGS_LABELS),
+  ...Object.values(SETTINGS_SPOTS).flatMap(({ steps }) => steps),
+  ...Object.values(PHONE_STEPS).flatMap((steps) => steps),
+] as const;
+export type PlaceLabel = (typeof PLACE_LABELS)[number];
 
 export type PlaceTarget =
   | { kind: "settings"; section: SettingsSection; labelOnPage?: PlaceLabel }
@@ -174,8 +178,6 @@ export const APP_PLACES: readonly AppPlace[] = [
   ...keys(BOT_SETTINGS_LABELS).map((row): AppPlace => ({ id: `bot-${row}`, target: { kind: "bot", row }, icon: "robot", path: row === "chatApps" ? CHANNELS : [BOT_TAB, BOT_SETTINGS_LABELS[row]], steps: [] })),
   { id: "connect-apps", target: { kind: "apps" }, icon: "plug", path: [CONNECT_APPS], steps: [], phonePath: [PHONE_SETTINGS, ...PHONE_STEPS["connect-apps"]] },
 ];
-
-export const PLACE_LABELS: ReadonlySet<string> = new Set(APP_PLACES.flatMap((place) => [...place.path, ...place.steps, ...(place.phonePath ?? [])]));
 
 const BY_ID = new Map<string, AppPlace>(APP_PLACES.map((place) => [place.id, place]));
 

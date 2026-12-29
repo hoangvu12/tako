@@ -4,8 +4,13 @@
   what the branch changed (`scripts/testing/nearest-tests.ts`): every changed test, then those at most four imports away,
   nearest and quickest first, up to 1,400 recorded seconds, loading not counted. A test that starts the whole server as its own program imports
   nothing, so for each changed server file the five end-to-end tests that most often changed together with it
-  (`scripts/testing/changed-together.mjs`) count as one import away. What this leaves out runs on `main` after the merge. The `static and rules` job picks the tests and cuts them into one, two, four or eight
-  parts by their recorded seconds plus 1.2 seconds for loading each file (`scripts/testing/ready-parts.ts`), so a small
+  (`scripts/testing/changed-together.mjs`) count as one import away. What this leaves out runs on `main` after the merge.
+  A word that only a page shows does not set off the server's tests: when no changed line of the language files is one the server
+  can say (`apps/server/server-line-keys.ts`), a test that reaches the language files only through the two server files that read them stays out. A test that
+  imports or opens a language file itself, or reaches one through the page's code, still runs, and so do the languages step and `apps/web/src/locales/`. When a line of the
+  server changed, or it can't be told (the list itself changed, a file can't be read), the server's tests run. So a server test that
+  depends on a page's word in another way turns red on `main` first, after the merge. The step's log says which case it was. The `static and rules` job picks the tests and cuts them into one, two, four or eight
+  parts by their recorded seconds plus 1.2 seconds for loading each file (`scripts/testing/ready-tests.ts`), so a small
   change takes one machine for its tests and a change with nothing to test takes none. When the branch changed a file in `apps/desktop`, or one of the
   files outside it that the desktop app's own tests read directly (the step in `ready.yml` names them), that job also
   runs those tests (`pnpm test:electron`); what they load beyond that is covered by the run on `main`. When anything in that job is red, the tests are not
