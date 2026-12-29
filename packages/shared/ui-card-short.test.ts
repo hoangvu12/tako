@@ -139,6 +139,13 @@ describe("a choice on a card", () => {
     expect(uiCardAction({ v: 1, version: 1, ...card }, { cardId: "m1", componentId: "set" }, new Date(0))?.text).toBe("Set\nDays: Weekends");
     expect(uiInputWrite(card, { componentId: "days", value: ["someday"] }).ok).toBe(false);
   });
+
+  it("sends only its own words from the way out", () => {
+    const card = shown({ components: [{ component: "CheckBox", label: "Remind me", value: true }, { id: "set", component: "Button", text: "Set", variant: "primary" }, { id: "out", component: "Button", text: "Not now", variant: "borderless" }] });
+    const sent = (componentId: string) => uiCardAction({ v: 1, version: 1, ...card }, { cardId: "m1", componentId }, new Date(0))?.text;
+    expect(sent("set")).toBe("Set\nRemind me: yes");
+    expect(sent("out")).toBe("Not now");
+  });
 });
 
 describe("start values", () => {

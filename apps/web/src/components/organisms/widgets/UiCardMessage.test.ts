@@ -481,6 +481,16 @@ describe("a question on a UI card", () => {
     expect(posts()[1]![1].sendId).toBe(posts()[0]![1].sendId);
   });
 
+  it("asks again with nothing picked when the answer was cancelled", async () => {
+    mount(asked(DAY));
+    const picked = () => part("day")!.querySelectorAll('[role="radio"][aria-checked="true"]').length;
+    await act(async () => { part("day")!.querySelectorAll<HTMLElement>('[role="radio"]')[1]!.click(); });
+    expect(picked()).toBe(1);
+    mount(asked(DAY, settled("day", "Saturday")));
+    mount(asked(DAY));
+    expect(picked()).toBe(0);
+  });
+
   it("shows the question with its answer once answered", () => {
     mount(asked(DAY, settled("day", "Saturday")));
     expect(host.textContent).toContain("Which day suits you?");
