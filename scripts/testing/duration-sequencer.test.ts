@@ -46,8 +46,8 @@ describe("vitest shard balance", () => {
     expect(sequencerFor(Shuffled)).toBe(Shuffled);
   });
 
-  it("gives none of eight shards much more recorded time than the others", () => {
-    const { loads } = planShards(FILES, WEIGHTS, 8);
+  it("gives none of six shards much more recorded time than the others", () => {
+    const { loads } = planShards(FILES, WEIGHTS, 6);
     const mean = loads.reduce((sum, load) => sum + load, 0) / loads.length;
     expect(Math.max(...loads) / mean, `recorded seconds per shard: ${loads.join(", ")}`).toBeLessThan(1.05);
   });

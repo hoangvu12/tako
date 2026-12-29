@@ -9,9 +9,12 @@
   and a change with nothing to test takes none. When a guard, language, lint, type or rule check is red, the tests are not
   started and the `ready` job says so. `main.yml` covers the rest and runs its tests either way. To run every check and every test on another
   branch, without a build: `gh workflow run ready.yml --ref <branch>`.
-- `main.yml` runs the same checks and every test, in eight parts, on every push to `main`. Pushes that arrive during a
+- `main.yml` runs the same checks and every test, in six parts, on every push to `main`. Pushes that arrive during a
   run wait, and only the newest of them is checked next. When the app changed since the last green commit, it also runs
   the mail check (`pnpm test:mail`), the linked-device suites on the installed server and the browser suites.
+  GitHub's free plan runs 20 jobs at once for the whole account. The six test parts and nine browser jobs hold 15 of
+  them, and 16 or 17 for about a minute until the mail and linked-device jobs end; the rest stays free for the checks of
+  branches, which wait when more jobs are added here.
 - `check.yml` runs one command on one branch or commit, started by hand.
 - `release.yml` runs every check, builds every package and, when asked to, publishes the release.
   Like `main.yml`, it runs a few linked-device suites on the server as people install it (`TAKO_TEST_SERVER_ENTRY` names
@@ -83,10 +86,10 @@ To reproduce a failing Vitest job locally:
    contains each shard's output in a `vitest (ubuntu-latest, ...)` lane's
    log group; the lane uses the same matrix values.
 
-For example, shard 3/8:
+For example, shard 3/6:
 
 ```sh
-TAKO_VITEST_SUBSET= TAKO_VITEST_WORKERS=4 pnpm exec vp test run --shard=3/8
+TAKO_VITEST_SUBSET= TAKO_VITEST_WORKERS=4 pnpm exec vp test run --shard=3/6
 ```
 
 A run of a chosen few files sets `TAKO_VITEST_SUBSET`, which suppresses the
@@ -113,10 +116,10 @@ The suites that read `TAKO_UI_E2E`, such as `scripts/testing/right-side.e2e.test
 `main.yml` runs them after a push to `main` that changes the app, beside the other tests and also when one of those is red, one suite at a time on
 each machine.
 `scripts/testing/browser-suites.ts` finds them by following each test's imports to the file that reads the switch, and
-divides them over five machines by their times in `scripts/testing/browser-suite-weights.json`; one that is not in it
+divides them over four machines by their times in `scripts/testing/browser-suite-weights.json`; one that is not in it
 counts the median.
-`dead-clicks.e2e.test.ts`, which presses every button, has four more, one for the app and three for the chat cards, and
-`chat-gallery.e2e.test.ts`, which draws every chat card, has three: `TAKO_GALLERY_PART=2/3` takes every third chat to
+`dead-clicks.e2e.test.ts`, which presses every button, has three more, one for the app and two for the chat cards, and
+`chat-gallery.e2e.test.ts`, which draws every chat card, has two: `TAKO_GALLERY_PART=2/2` takes every second chat to
 press or picture to draw, from the second on.
 `scripts/testing/browser-suites.test.ts` fails when a test that opens a browser is in none of these jobs.
 `ready.yml` skips the suites, so a green one says nothing about them. Run the ones around a change by hand, on GitHub:
@@ -138,7 +141,7 @@ two retries; nothing else is retried, and local runs never retry. Retries
 are bounded per file: once a listed test fails all three attempts, that is a
 real failure, and the file's later listed tests get no retry. Otherwise a
 regression that breaks a fixture several listed tests share would triple their wall time and push the
-Linux shard past its 25-minute cap, and a timed-out job loses the failing
+Linux shard past its time limit, and a timed-out job loses the failing
 tests' annotations and this summary. The cost: a real flake listed after a
 broken test in the same file is not retried in that run. A listed
 test that needed a retry is written to the job's summary as SHAKY with its

@@ -91,7 +91,7 @@ jobs:
           TAKO_VITEST_SUBSET: changed
         run: |
           if [ "$EVERY_TEST" = true ]; then
-            echo "parts=[1, 2, 3, 4, 5, 6, 7, 8]" >> "$GITHUB_OUTPUT"
+            echo "parts=[1, 2, 3, 4, 5, 6]" >> "$GITHUB_OUTPUT"
             exit
           fi
           git config core.quotePath false
@@ -118,7 +118,7 @@ jobs:
       matrix:
         shard: ${{ fromJSON(needs.rules.outputs.parts) }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: ${{ (inputs.every-test || github.event_name == 'workflow_dispatch') && 30 || 25 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
