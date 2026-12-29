@@ -28,7 +28,7 @@ import {
 import { TabList, TabPanel, Tabs } from "@/components/atoms/Tabs";
 import { TextButton } from "@/components/atoms/TextButton";
 import { Button } from "@/components/atoms/Button";
-import { EventRow } from "@/components/organisms/chat/EventRow";
+import { EventRow, WordsWithFaces } from "@/components/organisms/chat/EventRow";
 import { ExpandableText } from "@/components/organisms/message-cards/ExpandableText";
 import { GROK_BOT_FILLS } from "@/lib/user-bubble-tone";
 import type { TakoColor } from "@/lib/mascot";
@@ -230,7 +230,7 @@ function DecidedQuestion({ threadId, messageId, asker, card, questions }: { thre
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "failed">("idle");
-  const name = card.answeredBy?.kind === "bot" ? card.answeredBy.name : card.decider ?? "";
+  const decider = { name: card.answeredBy?.kind === "bot" ? card.answeredBy.name : card.decider ?? "" };
   const picked = card.answered ? card.answeredText : undefined;
   const question = questions[0]!.question;
   const send = (text: string) => {
@@ -248,9 +248,8 @@ function DecidedQuestion({ threadId, messageId, asker, card, questions }: { thre
           <TextButton onClick={() => setOpen(true)}>{t(picked === undefined ? "question.decided.answer" : "question.decided.change")}</TextButton>
         ) : undefined}
       >
-        {picked === undefined ? t("question.decided.deciding", { name })
-          : picked ? <><span>{t("question.decided.picked", { name })}</span> <span className="text-ink-secondary">{picked}</span></>
-            : t("question.decided.own", { name })}
+        <WordsWithFaces parts={namingBots(picked === undefined ? "question.decided.deciding" : picked ? "question.decided.picked" : "question.decided.own", [decider]).parts!} />
+        {picked && <> <span className="text-ink-secondary">{picked}</span></>}
       </AskSettledLine>
       {open && (
         <div className="mt-2">

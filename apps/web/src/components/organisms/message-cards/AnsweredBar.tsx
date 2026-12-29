@@ -1,10 +1,11 @@
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { ASK_FIRST_CARDS, RUN_COMMAND_TOOL, TAKO_ACTION_CARD } from "../../../../../../packages/shared/ask-first";
 import { cardKind, type ToolKind } from "../../../../../../packages/shared/kinds-of";
 import { Check, FileText, Globe, Send, ShieldCheck, SquareTerminal } from "@/icons";
 import { outboundApp, outboundCalls, outboundSummary } from "@/lib/approval-summary";
 import { appToolWords } from "@/lib/app-tools";
 import { useThisDevice } from "@/lib/devices";
+import { namingBots, type LinePart } from "@/lib/event-of";
 import { t, tFromServer } from "@/lib/i18n";
 import { useOtherDevice } from "@/lib/other-device";
 import { cn } from "@/lib/cn";
@@ -16,6 +17,7 @@ import { useStore, type OptionCardData } from "@/state/store";
 import { CardSettledRow, type AskSettledTone } from "./AskCard";
 import { BotName } from "@/components/atoms/tako/BotName";
 import { Button } from "@/components/atoms/Button";
+import { WordsWithFaces } from "@/components/organisms/chat/EventRow";
 import { appLogo } from "@/components/organisms/connect-apps/logos";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { RevealedText } from "@/components/organisms/message-cards/RevealedText";
@@ -27,6 +29,7 @@ export interface Bar {
   icon: ReactNode;
   label: string;
   what: string;
+  whatParts?: readonly LinePart[];
   did?: { words: string; tone: AskSettledTone | "failed" };
   title?: string;
   detail?: ReactNode;
@@ -210,8 +213,9 @@ function stepBar(card: OptionCardData, kind: ToolKind, botName: string, here: st
   if (card.computer) {
     const said = { name: botName, computer: card.computer.name }, used = card.answered === "allow" && !card.expired;
     const whyNot = card.computer.setToNever ? "chat.bar.computerSetToNever" : card.dismissed ? "chat.bar.computerNobodyAnswered" : "chat.bar.computerSaidNo";
+    const line = namingBots(used ? "chat.bar.usesThisComputer" : "chat.bar.askedForThisComputer", [{ name: botName }]);
     return {
-      icon: <Icon name="display" size={13} />, label: card.computer.name, what: t(used ? "chat.bar.usesThisComputer" : "chat.bar.askedForThisComputer", { name: botName }),
+      icon: <Icon name="display" size={13} />, label: card.computer.name, what: line.words, whatParts: line.parts,
       title: t(used ? "chat.bar.usesComputer" : "approval.computer.line", said), detail: t(used ? "chat.bar.usesComputerDetail" : whyNot, { ...said, choice: t("permissionComputers.never") }),
     };
   }
@@ -248,7 +252,8 @@ function proposalBar(card: OptionCardData): Bar {
     : card.mcpRequest ? [<ShieldCheck size={13} />, t("connectApps.mcpServer"), card.title]
     : [<ShieldCheck size={13} />, t("botPanel.section.bot"), deleted?.name ?? card.title];
   const what = name || firstLineOf(text) || card.title;
-  return { icon, label, what, title: what, detail };
+  const bot = card.profileRequest?.targetName ?? card.modelRequest?.targetName ?? deleted?.name;
+  return { icon, label, what, ...(bot ? { whatParts: [{ bots: [{ name: bot }], words: bot }] } : {}), title: what, detail };
 }
 
 export const isProposal = (card: OptionCardData): boolean =>
@@ -321,10 +326,10 @@ export function AnsweredBar({ card, botName, allowedWords, threadId }: { card: O
   const tone = bar.did?.tone ?? (allowed || saved ? "done" : expired ? "expired" : "closed");
   const via = card.answeredBy?.via;
   const how = via ? t(via === "call" ? "approval.status.byVoice" : "approval.status.byReaction") : "";
-  const summary = saved ? [saved] : [answered, bar.what, how];
+  const summary = saved ? [saved] : [answered, bar.whatParts ? <WordsWithFaces parts={bar.whatParts} /> : bar.what, how];
   return (
     <CardSettledRow key={tone} icon={bar.icon} label={saved ? t("permCard.ruleSaved") : bar.label} tone={tone} ariaLabel={`${bar.label}: ${saved ? t("permCard.ruleSaved") : answered}`}
-      summary={summary.filter(Boolean).join(" · ")} summaryWraps={Boolean(saved)} title={bar.title}
+      summary={summary.filter(Boolean).map((one, index) => <Fragment key={index}>{index > 0 && " · "}{one}</Fragment>)} summaryWraps={Boolean(saved || bar.whatParts)} title={bar.title}
       detail={saved ? <>{bar.detail}{onPhone}</> : expired && !card.computer ? <><p>{t("permCard.didnt", { name: botName })}</p>{bar.detail}{onPhone}</> : bar.detail}
       action={action} below={below} />
   );
