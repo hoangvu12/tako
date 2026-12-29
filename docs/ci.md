@@ -2,7 +2,7 @@
 
 - `ready.yml` runs on a push to `ready/<name>`: guards, languages, lint, types, the rule tests and the tests nearest to
   what the branch changed (`scripts/testing/nearest-tests.ts`): every changed test, then those at most four imports away,
-  nearest and quickest first, up to 800 recorded seconds. A test that starts the whole server as its own program imports
+  nearest and quickest first, up to 1,400 recorded seconds. A test that starts the whole server as its own program imports
   nothing, so for each changed server file the five end-to-end tests that most often changed together with it
   (`scripts/testing/changed-together.mjs`) count as one import away. What this leaves out runs on `main` after the merge. The `static and rules` job picks the tests and cuts them into one, two, four or eight
   parts by their recorded seconds (`scripts/testing/ready-parts.ts`), so a small change takes one machine for its tests
@@ -68,10 +68,9 @@ node scripts/testing/update-shard-weights.mjs --run <run id> --run <run id> --ru
 It also writes `scripts/testing/browser-suite-weights.json`, the times of the browser groups below. The two stay
 apart, because a browser suite is skipped in the test parts and takes minutes in its group.
 
-New times in `vitest-shard-weights.json` also change what `ready.yml` tests: beside the changed tests it takes up to 800
-recorded seconds, so longer times mean fewer files on a branch. Settle that limit before committing them. On 29 December
-2026 only the browser groups were refreshed; parts 3 and 6 of main's eight then took about 2,450 seconds of file time
-against 1,800 recorded.
+New times in `vitest-shard-weights.json` also change what `ready.yml` tests: beside the changed tests it takes up to 1,400
+recorded seconds, so longer times mean fewer files on a branch. When many times change, compare what it picks for a few
+recent commits before and after, and move the limit in `scripts/testing/nearest-tests.ts` in the same commit.
 
 To reproduce a failing Vitest job locally:
 

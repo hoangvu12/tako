@@ -57,8 +57,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const { run: ids = [] } = parseArgs({ options: { run: { type: "string", multiple: true } } }).values;
   if (ids.length === 0) {
     console.error("usage: update-shard-weights.mjs --run <id of a green main.yml run that ran the browser suites> ...\n" +
-      "New times in vitest-shard-weights.json also change which tests ready.yml picks for a branch (docs/ci.md, Balance).\n" +
-      "Until that is settled they stay old: parts 3 and 6 of 8 take about 2,450 s of file time against 1,800 recorded.");
+      "New times in vitest-shard-weights.json also change which tests ready.yml picks for a branch (docs/ci.md, Balance).");
     process.exit(2);
   }
   const runs = ids.map(measuredIn);

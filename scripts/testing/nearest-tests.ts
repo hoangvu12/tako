@@ -1,5 +1,5 @@
 const STEPS_AT_MOST = 4;
-const SECONDS_BESIDE_THE_CHANGED_TESTS = 800;
+const SECONDS_BESIDE_THE_CHANGED_TESTS = 1400;
 
 const beside = (file: string) => file.replace(/(?:\.[\w-]+)*\.[cm]?[jt]sx?$/, "");
 

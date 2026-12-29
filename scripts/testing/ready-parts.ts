@@ -4,7 +4,7 @@ import { loadShardWeights, planShards, secondsBy, weightKey } from "./duration-s
 import { stepsFrom } from "./import-graph.ts";
 import { nearestTests } from "./nearest-tests.ts";
 
-const SECONDS_PER_PART = 1100;
+const SECONDS_PER_PART = 1925;
 const PART_COUNTS = [1, 2, 4, 8];
 
 const names = process.argv.slice(2);
