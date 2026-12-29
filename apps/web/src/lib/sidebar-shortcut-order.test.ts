@@ -33,8 +33,9 @@ describe("shownBotIds", () => {
     expect(shownBotIds(root)).toEqual(["p", "a"]);
   });
 
-  it("is empty without a sidebar", () => {
-    expect(shownBotIds(null)).toEqual([]);
+  it("tells a sidebar with every section folded from no sidebar at all", () => {
+    expect(shownBotIds(sidebar(`<div data-sidebar-section-id="builtin:bots"></div>`))).toEqual([]);
+    expect(shownBotIds(null)).toBeNull();
   });
 });
 
@@ -50,7 +51,7 @@ describe("shortcutBots", () => {
   });
 
   it("keeps the bots' own order when no sidebar is on screen", () => {
-    expect(shortcutBots(bots, []).map((b) => b.id)).toEqual(["a", "b", "c", "d"]);
+    expect(shortcutBots(bots, null).map((b) => b.id)).toEqual(["a", "b", "c", "d"]);
   });
 });
 
@@ -78,5 +79,10 @@ describe("shortcutTargets", () => {
   it("numbers nine bots at most", () => {
     const many = Array.from({ length: 12 }, (_, index) => bot(`b${index}`));
     expect(shortcutTargets(many, many.map((each) => each.id))).toHaveLength(9);
+  });
+
+  it("numbers no bot while the sidebar shows none, and the bots' own order without a sidebar", () => {
+    expect(shortcutTargets([bot("a"), bot("b")], [])).toEqual([]);
+    expect(shortcutTargets([bot("a"), bot("b")], null)).toEqual([bot("a"), bot("b")]);
   });
 });

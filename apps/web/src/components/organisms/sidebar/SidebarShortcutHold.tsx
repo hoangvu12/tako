@@ -73,7 +73,7 @@ export function createShortcutHold(modifier: ShortcutModifier, readOrder: () => 
 }
 
 let shared: ReturnType<typeof createShortcutHold> | null = null;
-const hold = () => (shared ??= createShortcutHold(shortcutModifier(), () => shownBotIds(document.querySelector("[data-sidebar-root]"))));
+const hold = () => (shared ??= createShortcutHold(shortcutModifier(), () => shownBotIds(document.querySelector("[data-sidebar-root]")) ?? []));
 
 const noSubscribe = () => () => {};
 

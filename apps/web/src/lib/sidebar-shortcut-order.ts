@@ -1,15 +1,15 @@
-export function shownBotIds(root: ParentNode | null | undefined): string[] {
-  if (!root) return [];
+export function shownBotIds(root: ParentNode | null | undefined): string[] | null {
+  if (!root) return null;
   const ids = [...root.querySelectorAll<HTMLElement>("[data-sidebar-bot-row]")].map((row) => row.dataset.sidebarBotRow ?? "");
   return [...new Set(ids.filter(Boolean))];
 }
 
-export function shortcutTargets<T extends { id: string }>(bots: readonly T[], shownIds: readonly string[]): T[] {
-  return shortcutBots(bots, shownIds).slice(0, 9);
+export function shortcutTargets<T extends { id: string }>(bots: readonly T[], shownIds: readonly string[] | null): T[] {
+  return shownIds?.length === 0 ? [] : shortcutBots(bots, shownIds).slice(0, 9);
 }
 
-export function shortcutBots<T extends { id: string }>(bots: readonly T[], shownIds: readonly string[]): T[] {
-  if (shownIds.length === 0) return [...bots];
+export function shortcutBots<T extends { id: string }>(bots: readonly T[], shownIds: readonly string[] | null): T[] {
+  if (!shownIds?.length) return [...bots];
   const byId = new Map(bots.map((bot) => [bot.id, bot]));
   return shownIds.flatMap((id) => byId.get(id) ?? []);
 }
