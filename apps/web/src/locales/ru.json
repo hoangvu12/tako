@@ -973,8 +973,6 @@
   "chat.jumpToLatestAria": "Перейти к последним сообщениям",
   "chat.newMessages": "Новые",
   "chat.newMessagesAria": "Новые сообщения",
-  "chat.verify.title": "Этот запуск",
-  "chat.verify.saved": "Сохранено как навык",
   "chat.usage.turnsOne": "1 ход",
   "chat.usage.turnsMany": "{count} ходов",
   "chat.usage.uncachedInput": "{tokens} входных токенов без кэша",

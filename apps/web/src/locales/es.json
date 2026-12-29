@@ -1378,8 +1378,6 @@
   "chat.jumpToLatestAria": "Ir a los mensajes más recientes",
   "chat.newMessages": "Nuevos",
   "chat.newMessagesAria": "Mensajes nuevos",
-  "chat.verify.title": "Esta ejecución",
-  "chat.verify.saved": "Guardada como habilidad",
   "chat.usage.turnsOne": "1 turno",
   "chat.usage.turnsMany": "{count} turnos",
   "chat.usage.uncachedInput": "{tokens} de entrada sin caché",

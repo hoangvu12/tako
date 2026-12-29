@@ -1576,8 +1576,6 @@
   "chat.jumpToLatestAria": "Zu den neuesten Nachrichten springen",
   "chat.newMessages": "Neu",
   "chat.newMessagesAria": "Neue Nachrichten",
-  "chat.verify.title": "Diese Ausführung",
-  "chat.verify.saved": "Als Skill gespeichert",
   "chat.usage.turnsOne": "1 Zug",
   "chat.usage.turnsMany": "{count} Züge",
   "chat.usage.uncachedInput": "{tokens} ungecachte Eingabe",

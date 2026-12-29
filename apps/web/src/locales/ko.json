@@ -1052,8 +1052,6 @@
   "chat.jumpToLatestAria": "최신 메시지로 이동",
   "chat.newMessages": "새 메시지",
   "chat.newMessagesAria": "새 메시지",
-  "chat.verify.title": "이번 실행",
-  "chat.verify.saved": "스킬로 저장됨",
   "chat.usage.turnsOne": "1턴",
   "chat.usage.turnsMany": "{count}턴",
   "chat.usage.uncachedInput": "캐시되지 않은 입력 {tokens}",
