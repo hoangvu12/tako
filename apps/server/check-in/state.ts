@@ -27,6 +27,7 @@ export interface RunningLook {
 
 export interface WaitingMessage {
   lookId: string;
+  checkedAt?: number;
   message: CheckInMessageArgs;
 }
 
@@ -97,7 +98,7 @@ const schema: z.ZodType<CheckInState, unknown> = z.object({
     handIn: z.custom<CheckInHandIn>((value) => Boolean(value)).optional(),
     message: z.custom<CheckInMessageArgs>((value) => Boolean(value)).optional(),
   }).optional(),
-  waiting: z.object({ lookId: z.string(), message: z.custom<CheckInMessageArgs>((value) => Boolean(value)) }).optional(),
+  waiting: z.object({ lookId: z.string(), checkedAt: at.optional(), message: z.custom<CheckInMessageArgs>((value) => Boolean(value)) }).optional(),
   looks: z.array(z.custom<CheckInLook>((value) => Boolean(value))),
 });
 

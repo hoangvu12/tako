@@ -109,6 +109,7 @@ const MESSAGE_DEFINITION = {
       about: { type: "string", minLength: 1, description: "A few words in their language that finish \"Told you: \", like \"Asha moved Thursday's call\"." },
       takeBack: { type: "boolean", enum: [true], description: "Takes back your message that still waits to go out." },
       urgent: { type: "boolean", description: "Only when waiting for a later chance costs money, misses a deadline or breaks a plan. It goes out also when today's messages are used up." },
+      goodUntil: { type: "string", description: "When the message hangs on a day or time: the last day or time it is still of use to them, local: 2027-01-05 or 2027-01-05T10:00." },
       offers: {
         type: "array",
         maxItems: MAX_JOB_OFFERS,

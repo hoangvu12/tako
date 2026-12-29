@@ -28,6 +28,62 @@ it("holds a look's message back while the person's quiet hours last, and sends i
   rmSync(release);
 }, 90_000);
 
+async function holdOvernight(message: { text: string; about: string; goodUntil?: string }): Promise<void> {
+  const { planner, api, view, write, inALook, nextLook } = world;
+  await write(planner, `A note about ${message.about}.`);
+  await api("POST", "/api/check-in/tell-me", { rule: "quiet", text: "09:00 to 12:30" });
+  inALook({ report: message.about, mainBot: [own("check_in_message", message)] });
+  expect((await nextLook((state) => { state.sent = []; })).outcome).toMatchObject({ kind: "waits", about: message.about });
+  await expect.poll(async () => (await view()).running, { timeout: 10_000 }).toBeNull();
+  await api("DELETE", "/api/check-in/tell-me", { rule: "quiet" });
+}
+const noOtherLookIsDue = (state: any): void => {
+  state.slotsHandledUntil = Date.now();
+  state.reviewedUntil = Date.now();
+};
+
+it("sends a message held overnight as it was written, without an AI turn, when nothing new came", async () => {
+  const { dump, said, view, restart } = world;
+  await holdOvernight({ text: "The room is still free.", about: "The free room" });
+  const looks = (await view()).looks.length;
+  rmSync(dump, { force: true });
+  await restart(noOtherLookIsDue);
+  await expect.poll(said, { timeout: 15_000 }).toContain("The room is still free.");
+  expect(existsSync(dump)).toBe(false);
+  expect((await view()).looks).toHaveLength(looks);
+}, 90_000);
+
+it("looks into a message held overnight once more when something new came, and the main bot takes it back", async () => {
+  const { planner, prompts, said, view, restart, write, inALook } = world;
+  await holdOvernight({ text: "Ada waits for the room.", about: "Ada and the room" });
+  await write(planner, "I gave Ada the room just now.");
+  writeFileSync(prompts, "");
+  inALook({ report: "Ada has the room.", mainBot: [own("check_in_message", { takeBack: true })] });
+  await restart(noOtherLookIsDue);
+  await expect.poll(async () => (await view()).looks[0], { timeout: 30_000 }).toMatchObject({ kind: "follow-up", about: "Ada and the room", outcome: { kind: "quiet" }, found: ["Ada needs the numbers"] });
+  expect((await view()).looks[1]!.outcome).toEqual({ kind: "quiet" });
+  await new Promise((resolve) => setTimeout(resolve, 3_000));
+  expect(await said()).not.toContain("Ada waits for the room.");
+  expect(world.promptsTo("the helper's part")).toHaveLength(1);
+  expect(world.promptsTo("the helper's part")[0]).toContain("Ada waits for the room.");
+}, 90_000);
+
+it("sends the held message as it was written when the look into it fails, and never once its time has passed", async () => {
+  const { planner, callsFile, said, view, restart, write } = world;
+  await holdOvernight({ text: "The room opens at ten.", about: "The room at ten" });
+  await write(planner, "Something else.");
+  writeFileSync(callsFile, "[]");
+  await restart(noOtherLookIsDue);
+  await expect.poll(said, { timeout: 30_000 }).toContain("The room opens at ten.");
+  expect((await view()).looks[0]).toMatchObject({ kind: "follow-up", outcome: { kind: "failed" } });
+
+  await holdOvernight({ text: "Be there yesterday.", about: "Too late", goodUntil: "2026-01-05T10:00" });
+  world.inALook();
+  await restart(noOtherLookIsDue);
+  await expect.poll(async () => (await view()).looks[1]?.outcome, { timeout: 30_000 }).toEqual({ kind: "failed", error: "The message waited for your quiet hours to end, and by then it was too late for it." });
+  expect(await said()).not.toContain("Be there yesterday.");
+}, 120_000);
+
 it("stops a look at once when it is switched off, and starts no other", async () => {
   const { planner, dump, api, view, said, threadsOfMain, saved, restart, write, inALook } = world;
   inALook({ report: "A room moved.", mainBot: [tell("Too late.", "Too late"), HOLD] });

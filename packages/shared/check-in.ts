@@ -205,6 +205,8 @@ export interface CheckInMessageArgs {
   offers?: JobOfferInput[];
   /** Waiting for the next chance costs money, misses a deadline or breaks a plan. */
   urgent?: boolean;
+  /** The last local day or time at which the message is still of use. */
+  goodUntil?: string;
 }
 /** Takes back the message that still waits to go out. */
 export interface CheckInTakeBack {

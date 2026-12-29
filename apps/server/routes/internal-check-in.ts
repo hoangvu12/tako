@@ -10,7 +10,7 @@ import { cutForThem } from "../check-in/look-text.ts";
 import { readForLook, type Readable } from "../check-in/readable.ts";
 import { CHECK_IN_PATHS } from "../drivers/agents-check-in-tool.ts";
 import { trackByBot, type ListForBot } from "../to-do/to-do-by-bot.ts";
-import { TO_DO_CHANGE } from "../to-do/to-do-fields.ts";
+import { dayOrMinute, TO_DO_CHANGE } from "../to-do/to-do-fields.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 const words = (max: number) => z.string().trim().min(1).max(max);
@@ -35,6 +35,7 @@ const messageSchema = z.union([z.strictObject({ takeBack: z.literal(true) }), z.
   text: words(4000),
   about: forThem,
   urgent: z.boolean().optional(),
+  goodUntil: dayOrMinute.optional(),
   offers: z.array(z.strictObject({
     title: words(120),
     reason: words(240),

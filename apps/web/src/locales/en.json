@@ -174,6 +174,7 @@
   "server.checkIn.whatDoYouDo": "I don't know much about you yet. What are you working on these days, and what should I keep an eye on?",
   "server.checkIn.whatDoYouDo.about": "I'd like to know what you are working on",
   "server.checkIn.failed": "The check-in's turn did not finish.",
+  "server.checkIn.tooLate": "The message waited for your quiet hours to end, and by then it was too late for it.",
   "server.checkIn.restarted": "Tako restarted during this check-in.",
   "server.checkIn.switchedOff": "The check-in was turned off while it was looking.",
   "server.checkIn.botGone": "The bot was removed while it was looking.",

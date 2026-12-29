@@ -4,9 +4,16 @@ import { block, helperNoteText, localTime, newsLine, toldLines } from "./look-te
 
 export type CatchUp = { kind: "everything"; since: number } | { kind: "apps"; names: readonly string[]; since: number };
 
+export interface HeldMessage {
+  text: string;
+  goodUntil: string | undefined;
+  isAllThereIs: boolean;
+}
+
 export interface HelperPrompt {
   kind: CheckInLook["kind"];
   pass: { name: string; lookInto: string; threadId: string } | undefined;
+  waiting: HeldMessage | undefined;
   catchUp: CatchUp | undefined;
   at: number;
   lastLookAt: number;
@@ -34,13 +41,18 @@ One skipped job or one short answer is a weak sign. Say how many signs there are
 const passText = ({ name, lookInto, threadId }: { name: string; lookInto: string; threadId: string }): string =>
   `This time there is one matter only, left open in the chat the main bot just had with them: ${name}. Look into this: ${lookInto}\n\nRead that chat first (session_search with thread_id ${threadId}), then your notes and the list. Look once, and no wider than this matter: no round through the apps and no other news. Report what is new and helps with it. When nothing does, say why and stay quiet.`;
 
+const waitingText = ({ text, goodUntil, isAllThereIs }: HeldMessage): string => [
+  `The main bot wrote this to them a while ago and it goes out now:\n<message>\n${text}\n</message>\n${goodUntil ? `It is of use to them until ${goodUntil}. When that has passed it does not go out: report what they still need to know. ` : ""}${isAllThereIs ? "This time that is the only thing to look into" : "Look into this first"}: see at the source whether each thing in it is still open and still true. When something changed or is settled, report that, so the main bot can change it or take it back. What still holds needs no report.`,
+  ...(isAllThereIs ? ["Look no wider than this message: no round through the apps and no other news. When all of it still holds, stay quiet, and it goes out as it is."] : []),
+].join("\n\n");
+
 function catchUpText(catchUp: CatchUp, timeZone: string): string {
   const since = localTime(catchUp.since, timeZone);
   if (catchUp.kind === "apps") return `Connected since your last look: ${catchUp.names.join(", ")}. Besides the rest, go through what matters there since ${since}, this once.`;
   return `This is your first look at this person, so get the broad picture first: who they are, what they work on, which people and projects count for them, what is open. Go through their chats and every connected app since ${since}, take samples of what is older where it explains something, and read what the memory holds. A long list of small things helps less than the few that matter.`;
 }
 
-export function helperPrompt({ kind, pass, catchUp, at, lastLookAt, timeZone, wokeBy, byTheirHand, lastNote, looksNewestFirst, otherBotNames, wishes, openToDos }: HelperPrompt): string {
+export function helperPrompt({ kind, pass, waiting, catchUp, at, lastLookAt, timeZone, wokeBy, byTheirHand, lastNote, looksNewestFirst, otherBotNames, wishes, openToDos }: HelperPrompt): string {
   const isReview = kind === "review";
   return [
     `[Tako app: ${isReview ? "the check-in's review at night" : "a check-in"}, the helper's part. Nobody wrote to you. It is ${localTime(at, timeZone)}, ${timeZone}.]`,
@@ -53,6 +65,7 @@ export function helperPrompt({ kind, pass, catchUp, at, lastLookAt, timeZone, wo
     openToDos.length ? `The to-do list the main bot keeps for them, open items:\n${openToDos.join("\n")}` : "The to-do list the main bot keeps for them has nothing open.",
     ...(wishes ? [wishes] : []),
     ...(isReview ? [REVIEW] : pass ? [passText(pass)] : []),
+    ...(waiting ? [waitingText(waiting)] : []),
     `${kind ? "How a look by day works, for whatever you still have to look up:" : "How to look:"}
 
 1. Read what was said in their chats since the last look: yours with them${otherBotNames.length ? ` and theirs with ${otherBotNames.join(", ")} (add bot)` : ""}. session_search shows only the newest hits, cut short, so list the chats first (scope chats, since) and read each one on from there (thread_id with after). Go to older chats where they fill a gap. See what they asked, corrected, agreed to and turned down. recall_memory tells what is known about the people and plans you meet; ${CHECK_IN_READ_TOOL} opens your older notes and what left the list.
