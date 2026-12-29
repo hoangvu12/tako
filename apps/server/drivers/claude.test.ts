@@ -1758,7 +1758,6 @@ describe("ClaudeDriver turns (fake CLI)", () => {
 
     const seen = JSON.parse(readFileSync(dump, "utf8"));
     expect(seen.env).not.toHaveProperty("DISABLE_AUTO_COMPACT");
-    expect(seen.argv).not.toContain("--autocompact");
   });
 
   describe("reads outside the bot's own folders", () => {

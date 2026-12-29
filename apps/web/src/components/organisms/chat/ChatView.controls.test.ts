@@ -43,7 +43,6 @@ describe("the header's right side", () => {
   it("leaves the bot's computer, the model and ⋯ to the bot panel, as Grok Bot's header is the pill alone", () => {
     const { markup, controls } = header();
     expect(controls).not.toContain("data-test-model-control");
-    expect(controls).not.toContain('data-tour="computer"');
     expect(markup).not.toContain('data-testid="chat-more"');
     expect(markup).toContain("data-chathead-pill");
   });
@@ -94,7 +93,7 @@ describe("the Simple header", () => {
 describe("header name", () => {
   it("renames only from the bot's settings: no pencil, and the whole pill opens them", () => {
     const markup = renderToStaticMarkup(createElement(ChatView, { bot }));
-    expect(markup).not.toContain('aria-label="rename Pepper"');
+    expect(markup).not.toContain('aria-label="Rename Pepper"');
     const pill = markup.match(/<button[^>]*data-chathead-pill="true"[^>]*>([\s\S]*?)<\/button>/);
     expect(pill?.[0]).toContain('aria-label="Open Pepper&#x27;s profile"');
     expect(pill?.[1]).toContain(">Pepper</span>");
@@ -167,7 +166,6 @@ describe("thread control placement", () => {
     const markup = renderToStaticMarkup(createElement(ChatView, { bot }));
     const header = markup.slice(markup.indexOf("data-chathead-controls"), markup.indexOf("data-composer-row"));
     expect(header).not.toContain("data-call-button");
-    expect(markup).not.toContain('data-call-button="header"');
     const actions = markup.slice(markup.indexOf("data-composer-actions"));
     expect(actions).toContain('data-call-button="composer"');
     expect(markup.match(/data-call-button=/g)).toHaveLength(1);

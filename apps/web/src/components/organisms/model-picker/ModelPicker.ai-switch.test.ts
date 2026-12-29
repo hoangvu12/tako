@@ -95,12 +95,11 @@ describe("a picker that opens before its engine has listed its models", () => {
     act(() => root.render(createElement(ModelPicker, { bot: onClaude, threadId: "thread-1" })));
     openPicker();
     expect(text()).toContain("Loading Claude models");
-    expect(text()).not.toContain("No local models found");
+    expect(text()).not.toContain("No models to show here yet");
     await act(async () => arrive());
     expect(text()).toContain("Sonnet 5");
     expect(text()).not.toContain("Loading Claude models");
-    expect(text()).not.toContain("No local models found");
-    expect(text()).not.toContain("Back to Claude models");
+    expect(text()).not.toContain("No models to show here yet");
   });
 
 });

@@ -115,7 +115,7 @@ describe("the keys page", () => {
     flushSync(() => section("ai").querySelector<HTMLButtonElement>("button[aria-expanded]")!.click());
     expect(row("openrouter")!.textContent).not.toContain("Hundreds of models through one key");
     expect(row("openai")!.textContent).not.toContain("Codex doesn't use this key");
-    expect(host.textContent).not.toContain("Save a key for any provider OpenCode supports");
+    expect(host.textContent).not.toContain("Any other provider OpenCode supports");
   });
 
   it("keeps a section that holds a saved key folded, and counts what is connected", () => {

@@ -122,7 +122,7 @@ it.each([1, 3, 4, 7])("shows a page nobody has read by its site and address, the
   expect(link("site0.example").textContent).toContain(count > 1 && count <= 3 ? "site0.example" : address(0));
   await act(async () => answer(Response.json({ preview: { url: address(0), title: "Read at last", description: null, siteName: null, image: null, video: false } })));
   expect(link("Read at last").textContent).toContain("site0.example");
-  expect(document.body.textContent).toContain("site1.example".slice(0, count > 1 ? 13 : 0));
+  if (count > 1) expect(document.body.textContent).toContain("site1.example");
 });
 
 it("keeps a page that cannot be read as its site and address, and still opens it", async () => {

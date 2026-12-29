@@ -14,7 +14,6 @@ it("lays the open island's mascots out in a wrapping grid: no sideways scroll or
   expect(grid).toContain("gap: var(--amb-strip-gap) 6px");
   expect(grid).toContain("max-height: calc(4 * var(--amb-cell-h) + 3 * var(--amb-strip-gap)");
   expect(grid).toContain("box-sizing: border-box");
-  expect(grid).not.toContain("scroll-snap-type");
   expect(grid).toContain("overflow-x: hidden");
   expect(grid).toContain("overflow-y: auto");
   expect(grid).not.toContain("mask-image");

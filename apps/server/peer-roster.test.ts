@@ -193,7 +193,6 @@ describe("peerRosterSystemPrompt", () => {
     expect(prompt).not.toMatch(/\b(delegate_bot|ask_bot|send_to_bot|check_delegation|wait_delegation)\b/);
     expect(prompt).toContain("Other bots are peers with their own permissions");
     expect(prompt).not.toContain("create_bot");
-    expect(prompt).not.toContain("Chief of Staff for the");
   });
 
   it("names the bot's settings only when the bot carries a peers list", () => {

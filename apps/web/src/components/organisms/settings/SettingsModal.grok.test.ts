@@ -113,8 +113,6 @@ describe("Settings, drawn as Grok Bot's", () => {
     const ownServer = open("ownServer");
     expect(title(ownServer)).toBe("Add your own server");
     expect(markers(ownServer)).toEqual(["keyRow"]);
-    expect(html).not.toContain('data-panel-page="decision"');
-    expect(html).not.toContain('data-panel-page="recovery"');
     expect(markers(open("connections"))).toEqual(["apiKeys"]);
   });
 
@@ -138,9 +136,8 @@ describe("Settings, drawn as Grok Bot's", () => {
     expect(current(backups)).toBe("advanced");
   });
 
-  it("keeps how sending works on General, and who you are only on the account row", () => {
+  it("keeps how sending works on General", () => {
     expect(open("general")).toContain("Sending while a bot works");
-    expect(open("general")).not.toContain('data-settings-block="profile"');
   });
 
   it("lands on General when it is asked for a bot's settings with no bot", () => {

@@ -273,7 +273,6 @@ describe("agents-proxy MCP surface", () => {
     expect(text).not.toContain("End this turn");
     expect(text).not.toContain("card is now visible");
     expect(text).not.toContain("Nothing has been applied");
-    expect(text).not.toContain("staged and inactive");
   });
 
   it.each(proposalCases.filter(({ tool }) => tool !== "skill_manage"))("waits for a pending $tool review", async ({ tool, args }) => {

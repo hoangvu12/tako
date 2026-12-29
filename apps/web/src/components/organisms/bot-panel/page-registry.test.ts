@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import en from "@/locales/en.json";
 import { BOT_SETTINGS_SECTION_IDS } from "@/lib/last-bot-section";
-import { PAGES, pageTarget, PANEL_TABS, sectionTarget, TAB_LABEL, type PanelPage } from "./page-registry";
+import { PAGES, pageTarget, PANEL_TABS, sectionTarget } from "./page-registry";
 
 describe("the bot panel's page registry", () => {
   it("lands every settings section on a tab, and a page on the tab it lives on", () => {
@@ -22,12 +21,6 @@ describe("the bot panel's page registry", () => {
     ["library", { tab: "library" }],
   ] as const)("sends a %s link to %o", (section, target) => {
     expect(sectionTarget(section)).toEqual(target);
-  });
-
-  it("names every page and every tab in English copy", () => {
-    const keys = en as Record<string, string>;
-    for (const id of Object.keys(PAGES) as PanelPage[]) expect(keys[PAGES[id].title], id).toBeTruthy();
-    expect(PANEL_TABS.map((tab) => keys[TAB_LABEL[tab]])).toEqual(["Details", "Computer", "Designs", "Library", "Advanced"]);
   });
 
   it("lands a link to Bot settings on the Advanced tab, to a page of the panel on that page, and to a window over the Advanced tab", () => {

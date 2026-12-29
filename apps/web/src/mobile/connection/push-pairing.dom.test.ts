@@ -74,7 +74,7 @@ describe("push on a phone that only signed in", () => {
     await act(async () => { root.render(createElement(PlatformContext.Provider, { value: platform }, createElement(NotificationSettings))); });
     const card = host.querySelector("[data-push-not-paired]");
     expect(card?.textContent).toContain("Notifications can't reach this phone");
-    expect(host.textContent).not.toContain("Allow notifications");
+    expect(host.textContent).not.toContain("Turn on notifications");
     place();
     await act(async () => { card!.querySelector("button")!.click(); });
     await vi.waitFor(() => expect(registerPush).toHaveBeenCalled());

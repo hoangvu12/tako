@@ -1194,7 +1194,6 @@ describe("RuntimeCoordinator: every turn a root (beginTurn, endTurn, answerNode,
     expect("cards" in run.node).toBe(false);
     expect(run.resumed).toBe(false);
     expect(run.composed).toEqual({ text: CONNECTED, note: CONNECTED, restartNote: "", turn: "answered" });
-    expect(run.text).not.toContain("· assignment ");
     expect(run.text).not.toContain("Brief from");
     await flush();
     expect(w.coordinator.node("gen-1")).toMatchObject({ status: "completed", outcome: "done", result: "chief done", executions: 2, reported: true });
@@ -1219,7 +1218,6 @@ describe("RuntimeCoordinator: every turn a root (beginTurn, endTurn, answerNode,
     expect(first.resumed).toBe(false);
     expect(first.composed).toEqual({ text: "The step cap was reached. Every step so far is listed in /handoffs/1.md; read it before going on.",
       note: "The step cap was reached. Every step so far is listed in /handoffs/1.md; read it before going on.", restartNote: "", turn: "continued" });
-    expect(first.text).not.toContain("· assignment ");
     await flush();
     expect(w.coordinator.node("gen-1")).toMatchObject({ status: "queued", result: "more", executions: 2 });
     expect(w.coordinator.status("gen-1")!.assignment.continuation).toEqual({ note: "The step cap was reached again.", handoffPath: "/handoffs/2.md", count: 2 });
@@ -1258,7 +1256,6 @@ describe("RuntimeCoordinator: every turn a root (beginTurn, endTurn, answerNode,
       expect(run.composed.restartNote).toMatch(/^Tako restarted while your previous turn here was running and cut it off; this turn continues it\./);
       expect(run.text.startsWith(run.composed.restartNote)).toBe(true);
       expect(run.text.endsWith('Continue the request you were working on: "Ship the CSV export".')).toBe(true);
-      expect(run.text).not.toContain("· assignment ");
       expect(run.composed.note).toBe(run.text);
       await flush();
       expect(after.coordinator.node("gen-1")).toMatchObject({ status: "completed", restarts: 1, executions: 2, result: "chief done" });

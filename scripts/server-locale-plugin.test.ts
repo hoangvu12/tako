@@ -17,7 +17,7 @@ describe("the server's bundle of the language packs", () => {
     const code = bundled.outputFiles[0]!.text;
     expect(code).toContain("Wieder verbunden, es geht weiter");
     expect(code).toContain("Reconnected, carrying on");
-    expect(code).not.toContain("notice.openFailed");
+    expect(code).not.toContain("html.openFailed");
     expect(code.length).toBeLessThan(1_000_000);
   });
 });

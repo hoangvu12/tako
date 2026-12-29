@@ -152,7 +152,6 @@ it("shows only the switch while memory is off", async () => {
   expect(host.querySelector("[role=switch]")!.getAttribute("aria-checked")).toBe("false");
   expect(heading()).toBeUndefined();
   expect(host.textContent).not.toContain("Shared with all your bots");
-  expect(host.textContent).not.toContain("Checking");
 });
 
 it("says what shows up here while nothing is remembered, and offers only Add", async () => {

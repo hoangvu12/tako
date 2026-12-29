@@ -70,7 +70,7 @@ describe("a reply's table card", () => {
     const html = card(3);
     expect(html).toContain('aria-label="Copy table"');
     expect(html).toContain('aria-label="Expand table"');
-    expect(html).not.toContain('aria-label="sort by Sender"');
+    expect(html).not.toContain('aria-label="Sort by Sender"');
     expect(html).not.toContain("<footer");
     expect(html).not.toContain(`aria-label="${"Search all rows…"}"`);
     expect(html).toContain('data-fit="true"');

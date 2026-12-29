@@ -209,13 +209,13 @@ describe("surfacePrompt", () => {
   it("has a bot with nothing mounted pick its computer through chat instead of requiring menu nudges", () => {
     const text = surfacePrompt({ computer: null, browser: false }, { canSelect: true });
     expect(text).toContain("select_computer connects them");
-    expect(text).not.toContain("ask the user to choose and connect a computer");
+    expect(text).not.toContain("ask the user which computer this conversation should work on");
   });
 
   it("moves to another computer through select_computer, and through the person's settings where it can't pick", () => {
     const picks = surfacePrompt({ computer: "local", browser: false }, { deviceName: "Studio PC", canSelect: true });
     expect(picks).toContain("A request that names another computer does not move them: pick it with select_computer and go on there; only when the answer is pending, end this turn");
-    expect(picks).not.toContain("ask the user to change where this conversation works");
+    expect(picks).not.toContain("ask the user which computer this conversation should work on");
     expect(surfacePrompt({ computer: "cloud", browser: false }))
       .toContain("does not move them: say so and ask the user which computer this conversation should work on");
   });
@@ -223,10 +223,10 @@ describe("surfacePrompt", () => {
   it("tells a bot in a thread a bot opened to report back, not to wait for a person", () => {
     const mismatch = surfacePrompt({ computer: "cloud", browser: false }, { botOpened: true });
     expect(mismatch).toContain("tell the bot that gave you this job which place you need and end your turn");
-    expect(mismatch).not.toContain("ask the user to change where this conversation works");
+    expect(mismatch).not.toContain("ask the user which computer this conversation should work on");
     const none = surfacePrompt({ computer: null, browser: false }, { botOpened: true });
     expect(none).toContain("tell the bot that gave you this job which place you need and end your turn");
-    expect(none).not.toContain("ask the user to choose where this conversation works");
+    expect(none).not.toContain("ask the user which computer this conversation should work on");
     expect(surfacePrompt({ computer: "cloud", browser: false }, { botOpened: true, canSelect: true }))
       .toBe(surfacePrompt({ computer: "cloud", browser: false }, { canSelect: true }));
   });

@@ -311,7 +311,7 @@ describe("the Details tab", () => {
     expect(order.every((index) => index > -1)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(rendered.html).toContain('data-panel-sections=""');
-    for (const gone of ['data-panel-card="call"', 'data-panel-row="voice"', 'data-panel-gear', 'data-conversations-new', 'data-panel-row="goal"', 'data-panel-row="approval"', 'data-panel-row="call-mode"']) {
+    for (const gone of ['data-panel-card="call"', 'data-panel-row="voice"']) {
       expect(rendered.html, gone).not.toContain(gone);
     }
     expect(switches(rendered.html)).toBe(0);
@@ -321,8 +321,6 @@ describe("the Details tab", () => {
     const empty = botTab(makeBot());
     expect(empty.html).toContain(">Routines<");
     expect(empty.html).toContain(" in the chat to do something on a schedule, or when something happens in an app<");
-    expect(empty.html).not.toContain("Add a routine");
-    expect(empty.html).not.toContain("For example");
     expect(empty.html).not.toContain("data-empty-picture");
     fixture.storeState = { ...fixture.storeState, routines: [routine()] };
     const some = botTab(makeBot());

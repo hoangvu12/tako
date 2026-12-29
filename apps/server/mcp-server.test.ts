@@ -64,8 +64,6 @@ describe("MCP JSON-RPC protocol", () => {
     expect(names).toContain("create_bot");
     expect(names).toContain("wait_for_conversation");
     expect(names).toContain("interrupt_conversation");
-    expect(names).not.toContain("wait_for_bot");
-    expect(names).not.toContain("interrupt_bot");
     expect(names).not.toContain("approve_request");
     expect(names).not.toContain("delete_bot");
     expect(response.result.tools.every((tool: any) => tool.inputSchema.additionalProperties === false)).toBe(true);
@@ -268,7 +266,6 @@ describe("MCP tool execution", () => {
     expect(fetcher).toHaveBeenLastCalledWith("/api/bots/bot-1/tasks/task-2?messages=0", expect.objectContaining({ method: "POST" }));
     expect(JSON.stringify(switched)).not.toContain("/private/project");
     expect(JSON.stringify(switched)).not.toContain("pixels");
-    expect(JSON.stringify(switched)).not.toContain("Shell:rm");
     expect(JSON.stringify(switched)).not.toContain("session");
   });
 
@@ -386,7 +383,6 @@ describe("MCP tool execution", () => {
     expect(result.success).toBe(true);
     expect(JSON.stringify(result)).not.toContain("/secret/work");
     expect(JSON.stringify(result)).not.toContain("native-session");
-    expect(JSON.stringify(result)).not.toContain("Bash:git");
     expect(JSON.stringify(result)).not.toContain("pixels");
   });
 

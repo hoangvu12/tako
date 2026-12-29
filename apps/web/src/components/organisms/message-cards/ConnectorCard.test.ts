@@ -63,7 +63,7 @@ describe("ConnectorCard ask card", () => {
     expect(mcp).toContain(`aria-label="${t("connectors.card.notNow")}"`);
     const app = view({});
     expect(buttonWords(app)).toEqual([t("connectors.card.connect")]);
-    expect(app).not.toContain("sign in to");
+    expect(app).not.toContain("Sign in to");
     expect(app).not.toContain(t("connectors.card.mcpSignInHint"));
   });
 

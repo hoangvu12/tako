@@ -194,6 +194,5 @@ describe("what a bot set to happen later on its own", () => {
   it("lists the bot's routines with no row to add one", () => {
     mount();
     expect([...container.querySelectorAll("button:not([role=switch])")].map((button) => button.textContent)).toEqual(["Morning summaryEvery day at 9\u00a0AM"]);
-    expect(container.textContent).not.toContain("Add a routine");
   });
 });

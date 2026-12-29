@@ -84,9 +84,8 @@ export const callsThrough = (service: CallWay) => describe.each([[service, kits[
     await sees(talk).toContain("voice: Why did the laptop cross the road?");
   });
 
-  it("tells the voice that a job was too long, and never that it is under way", async () => {
+  it.runIf(id !== "openai")("tells the voice that a job was too long, and never that it is under way", async () => {
     const { standIn, service } = await kit();
-    if (service.sound === "direct") return;
     const { line, remote, of, sees } = await call({ standIn, service });
     remote.person("compare the three laptops", { delegate: "Compare three laptops" });
     await sees(() => of("job")).toHaveLength(1);

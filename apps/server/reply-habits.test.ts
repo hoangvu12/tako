@@ -44,7 +44,6 @@ it("acts on what can be undone, asks only before consequential steps, and hands 
 it("leaves the draft of a message to Tako's card, with one ask covering one message, and treats a declined draft as final", () => {
   for (const habits of both) {
     expect(habits).toContain("Tako puts it on a draft card for them whenever their permissions call for one: send it once, as written, without asking in words first");
-    expect(habits).not.toContain("show it as a draft");
     expect(habits).toContain("One ask covers that message, to those people, once");
     expect(habits).toContain("is never an ask to send, and replying is sending");
     expect(habits).toContain("one they declined or that expired is final");

@@ -1104,7 +1104,7 @@ describe("the code block", () => {
   it("offers Copy alone", () => {
     const html = renderToStaticMarkup(createElement(CodeBlock, { code: "const a = 1;", lang: "js" }));
     expect(html).toMatch(/class="chat-code-block group\/code relative my-2\.5 overflow-hidden rounded-lg bg-ink\/\[0\.04\]"/);
-    expect(html).not.toContain('aria-label="Wrap long lines"');
+    expect(html).not.toContain('aria-label="Wrap lines"');
     expect(html).toContain('aria-label="Copy code"');
     expect(html).not.toContain('aria-label="More"');
   });
