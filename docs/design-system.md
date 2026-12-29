@@ -96,6 +96,7 @@ Each takes a `size` in px, except `FileKindIcon`, always 24, and `WorkingTimer`,
 | Part | For |
 |---|---|
 | `BotAvatar` | A bot: its Tako, or its own picture. `animated={false}` in a list. `LazyMenuAvatar` draws it only when its row of a long menu comes into view |
+| `BotName`, `BotsCounted` | A bot named in a line of words: its face right before its name, or a stack of up to four faces before "5 bots". The face keeps the line's height, stands still, and gets a white edge in the person's bubble. Both in `tako/BotName` |
 | `TakoAvatar` | A Tako that is no bot's; `TakoPicture` is one that stands still, for an empty page or a head |
 | `UserFace`, `InitialsAvatar` | A person: their photo or their drawn face; two letters where there is neither |
 | `Icon` | An icon by its `name`, 16 by itself; `variant="filled"`. `Notice`, `EmptyNote` and the rows take the same names as their `icon`; `SwitchRow` and `NoticeCard` take a drawing from `@/icons` itself, `Button` and `Menu` anything drawn |

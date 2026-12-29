@@ -113,6 +113,39 @@ button.place-chip:is(:hover, :focus-visible) {
   overflow: hidden;
   clip-path: inset(50%);
 }
+.bot-name {
+  font-weight: 500;
+  white-space: nowrap;
+}
+.name-face {
+  display: inline-flex;
+  position: relative;
+  top: -0.08em;
+  margin-block: -6px;
+  margin-inline: 2px 5px;
+  vertical-align: middle;
+}
+.name-faces {
+  margin-inline-end: 6px;
+}
+.name-faces .name-face {
+  --face-edge-ink: var(--color-app);
+  margin-inline: 0 -2px;
+}
+.name-faces .name-face:nth-child(1) { z-index: 3; }
+.name-faces .name-face:nth-child(2) { z-index: 2; }
+.name-faces .name-face:nth-child(3) { z-index: 1; }
+.name-faces .name-face:last-child { margin-inline-end: 0; }
+.user-bubble-colored .name-face {
+  --face-edge-ink: #fff;
+  margin-inline: 2px calc(0.3em + 1px);
+}
+:is(.name-faces, .user-bubble-colored) .name-face > svg {
+  filter: var(--face-edge);
+}
+:is(.name-faces, .user-bubble-colored) .name-face > span {
+  box-shadow: 0 0 0 1.5px var(--face-edge-ink);
+}
 .mention-highlight.mention-you {
   color: var(--color-ink);
   font-weight: 600;

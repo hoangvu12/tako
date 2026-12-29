@@ -9,6 +9,7 @@ import { PickerPill } from "../../apps/web/src/components/atoms/PickerPill";
 import { ServiceTile } from "../../apps/web/src/components/atoms/icons/ServiceIcon";
 import { ShortcutHint } from "../../apps/web/src/components/atoms/ShortcutHint";
 import { SteadyLabel } from "../../apps/web/src/components/atoms/SteadyLabel";
+import { BotName, BotsCounted } from "../../apps/web/src/components/atoms/tako/BotName";
 import { WorkingDots } from "../../apps/web/src/components/atoms/tako/WorkingIndicator";
 import { Tabs } from "../../apps/web/src/components/atoms/Tabs";
 import { TextButton } from "../../apps/web/src/components/atoms/TextButton";
@@ -28,6 +29,7 @@ import { FieldCell, FINGER, Group, Line } from "./design-system-page";
 
 const nothing = () => undefined;
 const APPS = ["Mail", "Trains", "Notes", "Photos", "Weather", "Maps"].map((label) => ({ label }));
+const BOTS = [{ name: "Juniper", color: "blue", look: "headphones" }, { name: "Quill", color: "silver", look: "glasses", takoBody: "tall" }, { name: "Ember", color: "coral", takoBody: "squat" }, { name: "Poppy", color: "green", takoBody: "tiny" }] as const;
 const FILES = ["photo.png", "trip.mp4", "song.mp3", "ticket.pdf", "costs.csv", "letter.docx", "talk.pptx", "data.json", "all.zip", "notes.txt", "other"];
 const SERVICES = ["codex", "claudeAgent", "geminiAgent", "grokAgent", "mistral", "deepseekAgent", "aServiceWithNoMark"];
 
@@ -38,6 +40,7 @@ export function PicturesAndIcons() {
         {[22, 32, 44].map((size) => <BotAvatar key={size} bot={{ name: "Pepper", color: "blue" }} size={size} animated={false} />)}
         <BotAvatar bot={{ name: "Basil", color: "green", look: "glasses" }} size={44} animated={false} />
       </Line>
+      <Line name="A bot named in a sentence" className="text-body">{BOTS.map((bot) => <BotName key={bot.name} bot={bot} />)}<BotsCounted bots={BOTS}>4 bots</BotsCounted></Line>
       <Line name="A Tako on a page"><TakoPicture look="mug" /><TakoPicture look="plain" body="tall" /></Line>
       <Line name="A person">
         <UserFace account={{ id: "example-person" }} />
