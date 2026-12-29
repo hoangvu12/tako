@@ -456,6 +456,13 @@ describe("a question on a UI card", () => {
     ]);
   });
 
+  it("sends a chip with one tap when the choice is the whole card", async () => {
+    mount(asked([{ ...DAY[0], displayStyle: "chips" }]));
+    const saturday = [...part("day")!.querySelectorAll<HTMLElement>('[role="radio"]')].find((chip) => chip.textContent === "Saturday")!;
+    await act(async () => { saturday.click(); });
+    expect(posts()).toEqual([["/api/bots/scout/messages", { threadId: "t1", sendId: expect.any(String), uiAction: { messageId: "u1", componentId: "day", version: 1, value: ["Saturday"] } }]]);
+  });
+
   it("sends the person's own words, and offers none when the bot says so", async () => {
     mount(asked(DAY));
     await type(part("day")!.querySelector("textarea")!, "Sunday lunch");

@@ -156,20 +156,21 @@ export function UiCardInput({ component, scope, at, style }: { component: UiComp
           chips ? undefined : "flex min-w-0 flex-col",
         );
       }
-      const takesOwnWords = uiTakesOwnWords(at.card, component);
-      if (at.pickOne?.id === id) {
-        const isTitle = !at.card.components.some((one) => one.component === "Text");
-        return wrap(<PickOneRows label={label} isTitle={isTitle} options={options} picked={picked[0]} takesOwnWords={takesOwnWords} isLocked={disabled} at={at.pickOne} />);
-      }
+      const pickOne = at.pickOne?.id === id ? at.pickOne : undefined;
       if (chips) {
         return wrap(
           <>
             {caption}
-            <RadioGroup aria-labelledby={captionId} value={picked[0] ?? null} disabled={disabled} onValueChange={(value) => enter([value])} className="flex flex-wrap gap-1.5">
+            <RadioGroup aria-labelledby={captionId} value={pickOne && !pickOne.isSending && !disabled ? null : picked[0] ?? null} disabled={disabled || pickOne?.isSending} onValueChange={(value) => (pickOne ? pickOne.pick(value) : enter([value]))} className="flex flex-wrap gap-1.5">
               {options.map((option) => <RadioRow key={option.value} value={option.value} className={CHIP}><bdi className="block truncate">{option.label}</bdi></RadioRow>)}
             </RadioGroup>
           </>,
         );
+      }
+      const takesOwnWords = uiTakesOwnWords(at.card, component);
+      if (pickOne) {
+        const isTitle = !at.card.components.some((one) => one.component === "Text");
+        return wrap(<PickOneRows label={label} isTitle={isTitle} options={options} picked={picked[0]} takesOwnWords={takesOwnWords} isLocked={disabled} at={pickOne} />);
       }
       return wrap(
         <>
