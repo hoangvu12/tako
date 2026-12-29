@@ -89,13 +89,18 @@ function UiCard({ botId, threadId, messageId, card: stored, name, notice, onStal
 
   const save = () => {
     clearTimeout(timer.current);
-    const entries = [...unsaved.current.values()];
-    unsaved.current.clear();
     const write = ({ componentId, scope, value }: Entry, version: number) => api(`/api/bots/${botId}/ui-input`, {
       method: "POST",
       body: JSON.stringify({ threadId, uiInput: { messageId, componentId, version, value, ...(scope.path ? { scope: scope.path } : {}) } }),
     });
     saved.current = saved.current.then(async () => {
+      const taken = [...unsaved.current];
+      const entries = taken.map(([, entry]) => entry);
+      unsaved.current.clear();
+      const failedFrom = (index: number, error: unknown) => {
+        if (!latestCard(error)?.ui) unsaved.current = new Map([...taken.slice(index), ...unsaved.current]);
+        return failed(error);
+      };
       let rebased: { message: Message; ui: UiCardPayload; entries: Entry[] } | undefined;
       for (const [index, entry] of entries.entries()) {
         try {
@@ -103,12 +108,12 @@ function UiCard({ botId, threadId, messageId, card: stored, name, notice, onStal
         } catch (error) {
           const latest = latestCard(error);
           const rest = entries.slice(index);
-          if (rebased || !latest?.ui || !stillBound(stored, latest.ui, rest)) return failed(error);
+          if (rebased || !latest?.ui || !stillBound(stored, latest.ui, rest)) return failedFrom(index, error);
           rebased = { message: latest, ui: latest.ui, entries: rest };
           try {
             await write(entry, latest.ui.version);
           } catch (again) {
-            return failed(again);
+            return failedFrom(index, again);
           }
         }
       }

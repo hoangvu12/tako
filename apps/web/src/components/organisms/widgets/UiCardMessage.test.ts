@@ -347,6 +347,33 @@ describe("inputs on a UI card", () => {
 
   const saveNow = () => act(() => new Promise((resolve) => setTimeout(resolve, 450)));
 
+  const noteSent = (value: string) => ["/api/bots/scout/ui-input", { threadId: "t1", uiInput: { messageId: "u1", componentId: "note", version: 1, value } }];
+  const bookSent = ["/api/bots/scout/messages", { threadId: "t1", sendId: expect.any(String), uiAction: { messageId: "u1", componentId: "book", version: 1 } }];
+
+  it("sends an entry whose save failed again before the next card action", async () => {
+    fetchMock.mockImplementationOnce(async () => { throw new TypeError("Failed to fetch"); });
+    mount(stored(FORM, 1, { form: { party: 2 } }));
+    await type(control("note", "textarea"), "Window seat");
+    await saveNow();
+    expect(host.querySelector('[role="alert"]')).not.toBeNull();
+    await tap("book");
+    expect(posted()).toEqual([noteSent("Window seat"), noteSent("Window seat"), bookSent]);
+  });
+
+  it("sends the newest words when an older save fails while the card action waits for it", async () => {
+    let drop!: () => void;
+    fetchMock.mockImplementationOnce(() => new Promise((_, reject) => { drop = () => reject(new TypeError("Failed to fetch")); }));
+    mount(stored(FORM, 1, { form: { party: 2 } }));
+    await type(control("note", "textarea"), "Window");
+    await act(() => control("party", 'button[aria-label="One more"]').click());
+    await saveNow();
+    await type(control("note", "textarea"), "Window seat");
+    await tap("book");
+    await act(async () => drop());
+    const partySent = ["/api/bots/scout/ui-input", { threadId: "t1", uiInput: { messageId: "u1", componentId: "party", version: 1, value: 3 } }];
+    expect(posted()).toEqual([noteSent("Window"), noteSent("Window seat"), partySent, bookSent]);
+  });
+
   it("saves what the person typed onto the bot's newer card when the input there is bound to the same place, and keeps showing it", async () => {
     const latest = stored(FORM, 2, { form: { party: 5 } });
     fetchMock.mockImplementationOnce(async () => reply(409, { error: "This card changed. Check it and enter that again.", message: latest }));
