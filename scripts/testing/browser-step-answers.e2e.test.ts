@@ -40,9 +40,21 @@ const PAGES: Record<string, string> = {
   "/wrapped": `<div aria-label="Account" style="width:300px"><button id=buy style="display:block;width:100%" onclick="count.textContent='bought '+(window.n=(window.n||0)+1)">Buy</button></div><p id=count>nothing yet</p>`,
   "/redrawn": `<div id=shop><button id=buy>Buy</button></div><p id=count>nothing yet</p><script>shop.onclick=()=>{count.textContent='bought '+(window.n=(window.n||0)+1)};
     addEventListener('pointermove',()=>{shop.innerHTML=shop.innerHTML})</script>`,
+  ...Object.fromEntries(Object.entries({
+    swap: `<img id=pic src="/red.svg"><button id=go onclick="pic.src='/'+(++window.k)+'.svg'">Next</button>`,
+    slide: `<div id=strip style="transform:none"><img src="/red.svg"></div><button id=go onclick="strip.style.transform='translateX(-'+(++window.k)*200+'px)'">Next</button>`,
+    scroll: `<div id=strip style="width:200px;overflow:auto;white-space:nowrap;scroll-behavior:smooth"><div style="width:3000px;height:80px"></div></div><button id=go onclick="strip.scrollBy(200,0)">Next</button>`,
+    tiles: `<div id=map><img src="/red.svg"></div><button id=go onclick="map.innerHTML='<img src=/'+(++window.k)+'.svg>'">Zoom in</button>`,
+    colour: `<div id=shirt style="background:red">&nbsp;</div><button id=go onclick="shirt.style.background=++window.k%2?'blue':'red'">Color</button>`,
+  }).map(([name, page]) => [`/look-${name}`, `<script>window.k=0</script>${page}`])),
+  "/drawn": `<canvas width=300 height=200></canvas><button id=go style="position:absolute;left:20px;top:150px" onclick="document.querySelector('canvas').getContext('2d').fillRect(0,0,40*(window.k=(window.k||0)+1),40)">Zoom in</button>`,
+  "/restless": `<div style="width:300px;overflow:hidden"><div id=strip style="transform:none"><img src="/red.svg"></div></div><div id=turns><img src="/red.svg"></div><canvas id=chart width=300 height=120></canvas><canvas width=300 height=120></canvas>
+    <div class=field id=field><input id=name></div><button id=dead onfocus="field.setAttribute('class','field left');this.parentElement.setAttribute('class','focused')">Dead</button><script>chart.getContext('2d').fillRect(10,10,80,80);
+    let x=0;const move=()=>{strip.style.transform='translateX(-'+(++x%300)+'px)';requestAnimationFrame(move)};move();setInterval(()=>{turns.innerHTML='<img src=/'+x+'.svg>'},900)</script>`,
+  "/ripple": `<button id=dead onpointerdown="this.setAttribute('class','big down')" onclick="const s=document.createElement('span');this.append(s);setTimeout(()=>{s.remove();this.setAttribute('class','big')},400)" class=big>Dead</button>`,
+  "/never": `<div id=box><img src="/red.svg"></div><button id=hang onclick="box.setAttribute('class','busy');fetch('/hang')">Hang</button>`,
   "/booking": `<form onsubmit="return false"><h3>Deluxe</h3> <h3>room</h3> <label>Time <input name=assignedSlot></label><label>Children <input name=children></label>
     <button id=book type=button onclick="this.after('booked '+(window.n=(window.n||0)+1))">Book</button></form>`,
-  "/never": `<button id=hang onclick="fetch('/hang')">Hang</button>`,
   "/list": `<p id=count>0 saved</p><ul>${Array.from({ length: 30 }, (_, i) => `<li>Item ${i} <button id=b${i} onclick="window.k=(window.k||0)+1;count.textContent=window.k+' saved'">Save</button></li>`).join("")}</ul>`,
   "/form": `<form action=/form method=get><label>Name <input id=name name=name></label><label>Password <input id=pass type=password></label><label><input id=ok type=checkbox> Agree</label>
     <select id=size><option>Small</option><option>Large</option></select><button id=send>Send</button></form><p>Shown <script>document.write(performance.timeOrigin)</script></p><a id=away href="/slowpage">Away</a>`,
@@ -178,7 +190,7 @@ describe("what a bot hears after a step on a website, on the real engine", () =>
     expect(await click("#later")).toMatch(/- button "Check out" \[ref=e\d+\]$/u);
   }, 60_000);
 
-  run.each(["/still", "/clock", "/stream"])("ends the run on a button that does nothing on %s", async (path) => {
+  run.each(["/still", "/clock", "/stream", "/ripple", "/restless"])("ends the run on a button that does nothing on %s", async (path) => {
     const stops: string[] = [];
     const loops = createBrowserLoops({ stop: ({ cause }) => stops.push(cause) });
     await open(path);
@@ -193,6 +205,18 @@ describe("what a bot hears after a step on a website, on the real engine", () =>
   run.each([["moves another one into its place", "/moves"], ["draws it anew under the pointer", "/redrawn"], ["wraps it in a named box of its size", "/wrapped"]])("presses the button it was given once when the page %s", async (_, path) => {
     await open(path);
     expect(await click("#buy")).toContain('"nothing yet" is now "bought 1"');
+  }, 60_000);
+
+  run.each(["swap", "slide", "scroll", "tiles", "colour", "drawn"])("goes on pressing a button that only changes what a page looks like: %s", async (name) => {
+    const stops: string[] = [];
+    const loops = createBrowserLoops({ stop: ({ cause }) => stops.push(cause) });
+    await open(name === "drawn" ? "/drawn" : `/look-${name}`);
+    for (let press = 1; press <= 5; press++) {
+      const answer = loops.answer("t", "agent_browser_click", { selector: "#go" }, await call("click", { selector: "#go" })) as Answer;
+      expect(said(answer)).toContain(name === "drawn" ? NOT_KNOWN : "something looks different");
+      expect(said(answer)).not.toContain("did nothing");
+    }
+    expect(stops).toEqual([]);
   }, 60_000);
 
   run("presses and finds a button in a form whose fields are named like parts of a page", async () => {

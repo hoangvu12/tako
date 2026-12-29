@@ -27,11 +27,11 @@ export type PageAfter = z.infer<typeof PAGE_AFTER>;
 const WATCH = String.raw`(ask) => {
   const NAME = "__takoPageWatch";
   const start = () => {
-    const NEAR_MS = 50, ANSWER_MS = 500, WATCHED_MS = 1200, BURST_MS = 250, LINGER_MS = 150, KEPT = 60, CHARS = 500;
+    const NEAR_MS = 50, ANSWER_MS = 500, WATCHED_MS = 1200, BURST_MS = 250, LINGER_MS = 150, SELF_MOVED_MS = 1100, KEPT = 60, CHARS = 500;
     const CONTROL = "a[href],button,input:not([type=hidden]),select,textarea,summary,[contenteditable=''],[contenteditable=true],[role=button],[role=link],[role=checkbox],[role=radio],[role=switch],[role=tab],[role=option],[role=combobox],[role=textbox],[role=searchbox],[role=menuitem],[role=menuitemcheckbox],[role=menuitemradio],[role=treeitem]";
     const INPUTS = { checkbox: "checkbox", radio: "radio", button: "button", submit: "button", reset: "button", image: "button", range: "slider", search: "searchbox", number: "spinbutton" };
     const TAGS = { A: "link", BUTTON: "button", SELECT: "combobox", TEXTAREA: "textbox", SUMMARY: "button" };
-    const ATTRIBUTES = ["class", "style", "hidden", "disabled", "open", "inert", "aria-hidden", "aria-expanded", "aria-selected", "aria-checked", "aria-pressed", "aria-current", "aria-disabled", "aria-busy"];
+    const PICTURES = "img,svg,canvas,video", FIELDS = "input,textarea,select", LOOKS = ["class", "style", "src"], ATTRIBUTES = [...LOOKS, "hidden", "disabled", "open", "inert", "aria-hidden", "aria-expanded", "aria-selected", "aria-checked", "aria-pressed", "aria-current", "aria-disabled", "aria-busy"];
     const WAITING = /(?:\.\.\.|…)$|^(?:loading|please wait|saving|sending|adding|working|processing|searching)$/i;
     const now = () => performance.now();
     const parentGetter = Object.getOwnPropertyDescriptor(Node.prototype, "parentElement").get, parentOf = (node) => parentGetter.call(node);
@@ -39,7 +39,7 @@ const WATCH = String.raw`(ask) => {
     const hostOf = (node) => node.nodeType === 11 ? node.host : null;
     const words = (text) => String(text || "").replace(/\s+/g, " ").trim();
     const since = now();
-    const rhythms = new WeakMap(), places = new WeakMap(), watched = new WeakSet(), restless = new WeakSet();
+    const rhythms = new WeakMap(), places = new WeakMap(), watched = new WeakSet(), restless = new WeakSet(), movers = new WeakSet();
     const paths = new Set(), ended = new Map();
     let log = [], doubts = [], requests = [], marks = new WeakMap(), marked = [];
     let step = null, inputAt = -Infinity, inInput = false, wake = null;
@@ -76,6 +76,7 @@ const WATCH = String.raw`(ask) => {
       if (!step || step.isSeen || !/^(?:pointermove|pointerdown|mousedown|keydown|input|change)$/.test(event.type)) return;
       const target = event.composedPath()[0];
       step.isSeen = true;
+      step.pressed = (target.closest && target.closest(CONTROL)) || target;
       step.at = inputAt;
       step.scroll = scrolled();
       step.isBlind = Boolean(target.closest && target.closest("iframe,canvas,video,embed,object"));
@@ -115,6 +116,7 @@ const WATCH = String.raw`(ask) => {
           : record.type === "characterData" ? [[element, "text", "#text"]]
           : [...record.addedNodes, ...record.removedNodes].flatMap((node) => node.nodeType === 3 ? [[element, "text", "#text"]] : node.nodeType === 1 ? [[node, "moved", shape(node)]] : []);
         if (record.type === "childList") for (const node of record.removedNodes) places.set(node, element);
+        noteLook(entry, element);
         const verdicts = new Map();
         for (const [node, kind, key] of hits) {
           let verdict = verdicts.get(key);
@@ -132,6 +134,35 @@ const WATCH = String.raw`(ask) => {
       }
       settleDoubts();
     };
+    const movesByItself = (element, at) => { if (at - inputAt > SELF_MOVED_MS) movers.add(element); return movers.has(element); };
+    const isFocusMark = (target) => target.contains(step.pressed) || target.matches(FIELDS) || target.querySelector(FIELDS);
+    const noteLook = ({ record, at, isNearInput, isInInput }, element) => {
+      const { type, target, attributeName, oldValue, addedNodes } = record;
+      if (type === "characterData" || (type === "attributes" && !LOOKS.includes(attributeName)) || movesByItself(element, at)) return;
+      if (!step || !step.pressed || at < step.at || !(isInInput || isNearInput || isAfterRequest(at)) || step.pressed.contains(target)) return;
+      if (type === "childList") step.pictures.push(...[...addedNodes].filter((node) => node.nodeType === 1 && (node.matches(PICTURES) || node.querySelector(PICTURES))));
+      else if (!(attributeName === "class" && isFocusMark(target)) && !step.looks.some((look) => look.target === target && look.attributeName === attributeName)) step.looks.push({ target, attributeName, oldValue });
+    };
+    const looksDifferent = () => step.hasScrolledInside || step.pictures.some((node) => node.isConnected && !movers.has(parentOf(node)))
+      || step.looks.some(({ target, attributeName, oldValue }) => target.isConnected && !movers.has(target) && target.getAttribute(attributeName) !== oldValue);
+    const onScroll = ({ target }) => {
+      if (target.nodeType === 9 || movesByItself(target, now())) return;
+      if (step && step.pressed && now() - inputAt <= 2 * NEAR_MS) step.hasScrolledInside = true;
+    };
+    const drawingOf = (canvas) => {
+      try {
+        const small = new OffscreenCanvas(32, 32).getContext("2d");
+        small.drawImage(canvas, 0, 0, 32, 32);
+        const { data } = small.getImageData(0, 0, 32, 32);
+        return data.some(Boolean) ? data.join() : null;
+      } catch { return null; }
+    };
+    const drawings = () => new Map([...document.querySelectorAll("canvas")].filter((canvas) => canvas.clientWidth >= 200 && canvas.clientHeight >= 100 && canvas.checkVisibility()).map((canvas) => [canvas, drawingOf(canvas)]));
+    const liesOver = (element, canvas) => {
+      const [one] = element.getClientRects(), [other] = canvas.getClientRects();
+      return one && one.left < other.right && one.right > other.left && one.top < other.bottom && one.bottom > other.top;
+    };
+    const mayHaveDrawn = () => [...drawings()].some(([canvas, drawn]) => liesOver(step.pressed, canvas) && (drawn === null || drawn !== step.drawn.get(canvas)));
     const settleDoubts = () => {
       doubts = doubts.filter(({ at, verdict, beat, was, nodes }) => {
         if (!isAfterRequest(at)) return true;
@@ -149,7 +180,8 @@ const WATCH = String.raw`(ask) => {
     const watch = (root) => {
       if (watched.has(root)) return;
       watched.add(root);
-      observer.observe(root, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRIBUTES });
+      observer.observe(root, { subtree: true, childList: true, characterData: true, attributes: true, attributeOldValue: true, attributeFilter: ATTRIBUTES });
+      root.addEventListener("scroll", onScroll, { capture: true, passive: true });
       if (root.nodeType !== 9) return;
       for (const type of ["pointermove", "pointerdown", "mousedown", "pointerup", "mouseup", "click", "keydown", "keyup", "input", "change", "submit"]) root.defaultView.addEventListener(type, onInput, { capture: true, passive: true });
     };
@@ -295,9 +327,9 @@ const WATCH = String.raw`(ask) => {
         sort();
         const shown = read();
         let isAsBeforeLastStep = false;
-        if (step && step.isSeen && !step.isBlind && !step.hasChanged && (!step.loads || requests.length) && step.before.url === shown.url) { const { step: mine, maybe } = compare(step.before, shown); isAsBeforeLastStep = isEmpty(mine) && isEmpty(maybe); }
+        if (step && step.isSeen && !step.isBlind && !step.hasChanged && (!step.loads || requests.length) && step.before.url === shown.url && !looksDifferent() && !mayHaveDrawn()) { const { step: mine, maybe } = compare(step.before, shown); isAsBeforeLastStep = isEmpty(mine) && isEmpty(maybe); }
         const armed = now();
-        step = { armed, at: armed, until: Infinity, isSeen: false, isPressed: false, isBlind: false, hasChanged: false, loads: false, scroll: scrolled(), before: shown, paths: new Set(paths) };
+        step = { armed, at: armed, until: Infinity, isSeen: false, isPressed: false, isBlind: false, hasChanged: false, loads: false, scroll: scrolled(), before: shown, paths: new Set(paths), pressed: null, looks: [], pictures: [], drawn: drawings(), hasScrolledInside: false };
         marks = new WeakMap(); marked = []; requests = []; doubts = []; ended.clear();
         return { url: shown.url, page: performance.timeOrigin, text: [...shown.texts.values()].join("\n").slice(0, 200000), isAsBeforeLastStep };
       },
@@ -321,6 +353,7 @@ const WATCH = String.raw`(ask) => {
         if (seen.answered && !isFirst) { await rest(40); seen = see(); }
         step.until = now() + LINGER_MS;
         const { after, out } = seen;
+        if (!loads && isEmpty(out.step) && looksDifferent()) out.step.states.push([null, "something looks different, such as a picture, a color or a position; no text changed"]);
         step.hasChanged = !isEmpty(out.step) || !isEmpty(out.maybe);
         return { url: after.url, title: after.title, page: page.page, answered: seen.answered, isWaiting: seen.isWaiting, loads,
           byStep: told(out.step, after.controls), maybe: told(out.maybe, after.controls),
