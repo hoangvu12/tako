@@ -18,6 +18,7 @@ import { withLastWords } from "./call-task.ts";
 import { type CalledJob, landedOf, MAX_TASK_CHARS, NOT_LOOKED_UP, nothingStarted, ONLY_SMALL_TALK, SAY_NOTHING, SAY_YOU_ARE_ON_IT, TOO_LONG } from "./job-tools.ts";
 import { kindOfTalk, leaveHold, newCall, recordOf, secondsOf, typedByCaller, type Call, type OpenCard, type Timer } from "./running-call.ts";
 import { spokenHangUp } from "./opening.ts";
+import { asksToStop } from "./spoken-answer.ts";
 import type { SoundCall, SoundPage } from "./sound-socket.ts";
 import { spokenIn, type Spoken } from "./spoken.ts";
 import { callSoFar, standingIn, standingOf } from "./standing.ts";
@@ -567,7 +568,7 @@ export class CallController {
     const asksPermission = call.approval !== null && !call.approval.submitted;
     if (asksPermission && (onlyYesOrNo || isOnlyYesOrNo(withoutEcho))) return this.decide(call, isOnlyStop(said) ? said : withoutEcho, job, said);
     const question = call.question;
-    if (question && !question.submitted && said) {
+    if (question && !question.submitted && said && !asksToStop(question, [request, said, withoutEcho])) {
       question.submitted = true;
       call.activeJob = jobId;
       call.stats.answers += 1;
@@ -772,6 +773,8 @@ export class CallController {
   }
 
   private onStopped(call: Call): void {
+    call.question = null;
+    call.waitingCards = [];
     call.toldByBot = false;
     if (!call.pendingCall.size && !call.claimNextTerminal) return;
     stopAwaiting(call, undefined);
@@ -859,7 +862,7 @@ export class CallController {
     call.openCards.add(requestId);
     if (kind === "review") return this.say(call, "line", call.say.review(card), undefined, isStillOpen);
     const asks = call.say[kind](card);
-    call[kind] = { requestId, asks: asks.full, submitted: false };
+    call[kind] = { requestId, asks: asks.full, options: card.options, submitted: false };
     this.forgetHeard(call);
     this.say(call, kind, asks, undefined, isStillOpen);
   }

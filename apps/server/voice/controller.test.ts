@@ -1905,6 +1905,30 @@ describe("the bot's questions", () => {
     expect(t.respond.mock.calls).toEqual([[expect.objectContaining({ behavior: "answer", message: "Savings" })]]);
   });
 
+  it.each([["stop", undefined], ["stop", "stop"], ["stop it now please", "stop"]])("stops the bot on %s said to a question, handed over as %s, and takes nothing said later for its answer", async (words, request) => {
+    const t = await asked(question, { ownWorkMeant: () => true });
+    await t.setActivity("waiting");
+    t.hear(words);
+    await t.ask("j1", request);
+    expect(t.respond).not.toHaveBeenCalled();
+    expect(t.sent()).toEqual([request ?? words]);
+    t.message({ id: "s1", kind: "activity", tool: { name: PERSON_STOPPED_TURN_NAME, ok: true } });
+    await t.setActivity("idle");
+    t.hear("what is the weather");
+    await t.ask("j2", "Look up the weather.");
+    expect(t.respond).not.toHaveBeenCalled();
+    expect(t.sent().at(-1)).toBe("Look up the weather.");
+  });
+
+  it("takes stop for the answer to a question that offers it", async () => {
+    const t = await asked({ ...question, card: { ...question.card, subtitle: "Go on with the sync?", options: ["Go on", "Stop"] } }, { ownWorkMeant: () => true });
+    await t.setActivity("waiting");
+    t.hear("stop");
+    await t.ask("j1");
+    expect(t.respond.mock.calls).toEqual([[expect.objectContaining({ behavior: "answer", message: "stop" })]]);
+    expect(t.send).not.toHaveBeenCalled();
+  });
+
   it("keeps an answer said over the voice", async () => {
     const t = await asked(question);
     t.speak("v1", "Which account? Main or Savings?", 3);

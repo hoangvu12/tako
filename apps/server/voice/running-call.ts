@@ -20,6 +20,7 @@ export type Timer = ReturnType<typeof setTimeout>;
 export interface OpenCard {
   requestId: string;
   asks: string;
+  options: readonly string[];
   submitted: boolean;
 }
 
