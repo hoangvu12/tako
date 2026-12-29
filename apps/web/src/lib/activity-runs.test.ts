@@ -282,4 +282,42 @@ describe("advanced mode's turn folds", () => {
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({ kind: "turn", unended: true });
   });
+
+  describe("a card the person answered", () => {
+    const card = (more: Partial<NonNullable<Message["card"]>> = { answered: "allow" }): Message => ({
+      id: `c${++seq}`, at: seq, role: "bot", kind: "options",
+      card: { title: "Approval needed", subtitle: "pnpm test", options: ["Allow", "Deny"], requestId: `r${seq}`, requestType: "permission", tool: "Bash", ...more },
+    });
+    const said = (body: string): Message => ({ id: `u${++seq}`, at: seq, role: "user", kind: "text", text: body });
+    const order = (messages: Message[]) => groupTranscript(messages, { advanced: true })
+      .map((item) => item.kind === "message" ? item.message.id : item.messages.map((one) => one.id));
+
+    it.each([
+      ["allowed", { answered: "allow" }],
+      ["denied", { answered: "deny" }],
+      ["not answered in time", { answered: "deny", dismissed: true, expired: true }],
+    ])("stays between the steps around it when it was %s, while the turn runs and after it ended", (_how, how) => {
+      const before = turn(tool("Read"), "asks"), asked = card(how), after = turn(tool("Bash"), "asks"), next = turn(running("Bash"), "asks");
+      expect(order([before, asked, after, next])).toEqual([[before.id, asked.id, after.id, next.id]]);
+      const answer: Message = { ...turn(text("Done."), "asks"), turnTerminal: true };
+      expect(order([before, asked, after, answer])).toEqual([[before.id, asked.id, after.id], answer.id]);
+    });
+
+    it("takes its place as soon as it is answered, and waits under the steps until then", () => {
+      const step = turn(tool("Read"), "waits"), waiting = card({});
+      expect(order([step, waiting])).toEqual([[step.id], waiting.id]);
+      const answered = { ...waiting, card: { ...waiting.card!, answered: "allow" } };
+      expect(order([step, answered])).toEqual([[step.id, answered.id]]);
+    });
+
+    it("keeps its place when the person writes while the bot works", () => {
+      const step = turn(tool("Read"), "steered"), steer = said("Use the other folder."), asked = card(), after = turn(tool("Bash"), "steered");
+      expect(order([step, steer, asked, after])).toEqual([[step.id, asked.id, after.id], steer.id]);
+    });
+
+    it("stays outside a turn it was not asked in", () => {
+      const old = turn(tool("Read"), "stopped"), ask = said("Again, please."), asked = card(), next = turn(tool("Bash"), "second");
+      expect(order([old, ask, asked, next])).toEqual([[old.id], ask.id, asked.id, [next.id]]);
+    });
+  });
 });

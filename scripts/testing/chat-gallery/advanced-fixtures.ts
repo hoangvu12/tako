@@ -1,5 +1,5 @@
 import type { GalleryScenario } from "./fixtures.ts";
-import type { Message } from "../../../apps/web/src/state/store";
+import type { Message, OptionCardData } from "../../../apps/web/src/state/store";
 import type { RuntimeEvent } from "../../../packages/shared/runtime-events";
 
 let n = 0;
@@ -162,6 +162,28 @@ function streamRun(): Message[] {
   ];
 }
 
+function askedRun(ended: boolean): Message[] {
+  const clock = { at: Date.UTC(2026, 10, 14, 16, 0, 0) };
+  const turn = nid("turn");
+  const card = (more: Partial<OptionCardData>): Message => ({ id: nid("card"), role: "bot", kind: "options", at: (clock.at += 3_000),
+    card: { title: "Approval needed", subtitle: "", options: ["Allow", "Deny"], requestId: nid("request"), requestType: "permission", tool: "Bash", stoppedBy: "second-ai", answered: "allow", ...more } });
+  const steps = (names: readonly string[]) => names.map((name) => call(clock, turn, { name: "Bash", ok: true, ms: 5_200, input: json({ command: `pnpm test --filter ${name}` }), output: TEST_PASS }));
+  const copying = "Copying the shop's test data to the Laptop needs no question.", starting = "Starting the shop's test server needs no question.";
+  return [
+    user(clock, "Get the shop's tests green on the Laptop and tell me what was wrong."),
+    say(clock, "On it. I'll start with the cart.", turn),
+    ...steps(["cart", "catalog", "search"]),
+    card({ exactCommand: { command: "scp -r fixtures laptop:shop" }, ruleOffer: copying, ruleSaved: { rule: copying } }),
+    ...steps(["checkout", "orders"]),
+    card({ exactCommand: { command: "pnpm start --test" }, ruleOffer: starting, ruleSaved: { rule: starting } }),
+    ...steps(["payments", "refunds", "emails"]),
+    card({ exactCommand: { command: "rm -r old-reports" }, answered: "deny" }),
+    ...steps(["reports", "stock"]),
+    ended ? say(clock, "All green. The cart test read last month's prices.", turn, true)
+      : call(clock, turn, { name: "Bash", input: json({ command: "pnpm test --filter shipping" }) }),
+  ];
+}
+
 export function liveEvents(threadId: string): RuntimeEvent[] {
   const base = { threadId, turnId: "turn-adv-live", at: Date.now(), driver: "claude" } as const;
   return [
@@ -179,4 +201,6 @@ export const ADVANCED_SCENARIOS: AdvancedScenario[] = [
   { id: "advanced-long", title: "Advanced mode: a long run of 33 steps with edits, a new file, a memory note and a long purpose", messages: longRun },
   { id: "advanced-live", title: "Advanced mode: a turn still running, its test suite live", messages: liveRun, busy: true, live: true },
   { id: "advanced-stream", title: "Advanced mode: a turn played in step by step, each landing running, folding at the reply", messages: streamRun, live: true, stream: true },
+  { id: "advanced-asked", title: "Advanced mode: a turn still running, two answered cards that saved a rule and a denied one between its steps", messages: () => askedRun(false), busy: true },
+  { id: "advanced-asked-ended", title: "Advanced mode: the same turn after it ended", messages: () => askedRun(true) },
 ];

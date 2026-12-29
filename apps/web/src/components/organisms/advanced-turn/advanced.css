@@ -139,6 +139,7 @@
 .adv-turn[data-quiet] .adv-collapse[data-animate] { transition: none; }
 .adv-steps,
 .adv-nested { display: flex; flex-direction: column; gap: 1px; }
+.adv-card { padding-block: 6px; }
 .adv-nested { padding-inline-start: var(--adv-indent); }
 .adv-turn[data-live] .adv-steps > * { animation: adv-row-in 220ms var(--adv-ease) both; }
 @keyframes adv-row-in { from { opacity: 0; transform: translateY(4px); } }

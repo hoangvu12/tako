@@ -36,6 +36,9 @@ function foldable(message: Message): boolean {
   return isToolStep(message) && message.tool.ok === true;
 }
 
+export const isAnsweredCard = ({ kind, card, helperIntro }: Message): boolean =>
+  Boolean(kind === "options" && card?.requestId && !card.computer && !helperIntro && (card.answered || card.dismissed || card.expired));
+
 type TurnFold = Extract<TranscriptItem, { kind: "turn" }>;
 
 function turnStartedAt(messages: readonly Message[], firstIndex: number): number {
@@ -86,15 +89,26 @@ function advancedTurnFolds(messages: Message[]) {
     if (!turn || index < turn.first) return false;
     return isToolStep(message) || (message.role === "bot" && message.kind === "text" && !message.turnTerminal && !message.attachments?.length);
   };
-  const folded = new Set(messages.filter(inFold).map((message) => message.id));
-  const folds = settledTurnFolds(messages, (message, turnId) => message.turnId === turnId && folded.has(message.id));
+  const lastRow = new Map(messages.map((message, index) => [message.turnId, index]));
+  const turnOf = new Map<string, string>();
+  let around: { turnId: string; personWrote: boolean } | undefined;
+  messages.forEach((message, index) => {
+    if (message.turnId && inFold(message, index)) {
+      around = { turnId: message.turnId, personWrote: false };
+      turnOf.set(message.id, message.turnId);
+    } else if (around && message.turnTerminal && message.turnId === around.turnId) around = undefined;
+    else if (around && message.role === "user" && message.kind === "text" && !message.reaction) around.personWrote = true;
+    else if (around && isAnsweredCard(message) && (!around.personWrote || lastRow.get(around.turnId)! > index)) turnOf.set(message.id, around.turnId);
+  });
+  const folds = settledTurnFolds(messages, (message, turnId) => turnOf.get(message.id) === turnId);
   const ended = new Set(messages.filter((one) => one.turnTerminal && one.turnId).map((one) => one.turnId));
   const open = new Map<string, Message[]>();
   for (const message of messages) {
-    if (!message.turnId || ended.has(message.turnId) || !folded.has(message.id)) continue;
-    const rows = open.get(message.turnId) ?? [];
+    const turnId = turnOf.get(message.id);
+    if (!turnId || ended.has(turnId)) continue;
+    const rows = open.get(turnId) ?? [];
     rows.push(message);
-    open.set(message.turnId, rows);
+    open.set(turnId, rows);
   }
   for (const [turnId, rows] of open) {
     const firstIndex = messages.findIndex((message) => message.turnId === turnId);
