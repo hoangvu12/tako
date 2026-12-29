@@ -1,3 +1,4 @@
+import { X } from "@/icons";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { api, ApiError, currentTaskBot, useStore, type Message } from "@/state/store";
 import { isRecord, type JsonValue } from "../../../../../../packages/shared/json";
@@ -7,8 +8,10 @@ import { randomUuid } from "@/lib/random-uuid";
 import { openExternalLink } from "@/lib/app-links";
 import { t } from "@/lib/i18n";
 import { useAnswerFailed, type AnswerFailed } from "@/lib/use-answer-failed";
-import { UI_INPUTS, UI_ROOT_SCOPE, uiButtonLink, uiChildIds, uiFailedCheck, uiInputWrite, type UiCardPayload, type UiScope } from "../../../../../../packages/shared/ui-card";
-import { ASK_CARD } from "@/components/organisms/message-cards/AskCard";
+import { UI_INPUTS, UI_ROOT_SCOPE, uiButtonLink, uiChildIds, uiDeclines, uiFailedCheck, uiInputWrite, uiPickOne, uiRecords, uiString, uiTapAnswers, type UiCardPayload, type UiScope } from "../../../../../../packages/shared/ui-card";
+import { TextButton } from "@/components/atoms/TextButton";
+import { ASK_CARD, AskSettledLine, choiceLetter, returnFocusToComposer } from "@/components/organisms/message-cards/AskCard";
+import { AnsweredQuestion } from "@/components/organisms/message-cards/QuestionCard";
 import { ANSWERED } from "./CardFields";
 import { tapKey, UiNode } from "./UiCardNodes";
 import { Problem } from "@/components/molecules/Problem";
@@ -52,7 +55,13 @@ function UiCard({ botId, threadId, messageId, card: stored, name, notice, onStal
   const botBusy = Boolean(bot && currentTaskBot(bot, threadId).busy);
   const components = useMemo(() => new Map(stored.components.map((component) => [component.id, component])), [stored.components]);
   const [dataModel, setDataModel] = useState(stored.dataModel);
-  const card = useMemo(() => ({ ...stored, dataModel }), [stored, dataModel]);
+  const { settled } = stored;
+  const isSettled = settled !== undefined;
+  const card = useMemo((): UiCardPayload => (stored.settled ? { ...stored, done: true } : { ...stored, dataModel }), [stored, dataModel]);
+  const picker = useMemo(() => uiPickOne(card), [card]);
+  const [details, setDetails] = useState(false);
+  const answering = useRef(false);
+  const retry = useRef<{ key: string; sendId: string }>(undefined);
   const uid = useId();
   const [pending, setPending] = useState<string>();
   const [accepted, setAccepted] = useState(false);
@@ -117,12 +126,10 @@ function UiCard({ botId, threadId, messageId, card: stored, name, notice, onStal
     };
   }, []);
 
+  const showEntered = (entry: Entry) => setDataModel((data) => entered({ ...stored, dataModel: data }, [entry]).dataModel);
   const enter = (componentId: string, scope: UiScope, value: JsonValue) => {
     setProblem(undefined);
-    setDataModel((data) => {
-      const written = uiInputWrite({ components: stored.components, dataModel: data }, { componentId, value, ...(scope.path ? { scope: scope.path } : {}) });
-      return written.ok ? written.value : data;
-    });
+    showEntered({ componentId, scope, value });
     unsaved.current.set(`${componentId}@${scope.path}`, { componentId, scope, value });
     clearTimeout(timer.current);
     timer.current = setTimeout(() => void save(), SAVE_AFTER_MS);
@@ -136,7 +143,19 @@ function UiCard({ botId, threadId, messageId, card: stored, name, notice, onStal
     }
   }, [botBusy, pending, accepted]);
 
-  const tap = (componentId: string, scope: UiScope) => {
+  const wasSettled = useRef(isSettled);
+  useEffect(() => {
+    if (wasSettled.current && !isSettled) setDataModel(stored.dataModel);
+    wasSettled.current = isSettled;
+    if (!isSettled) return;
+    setPending(undefined);
+    setAccepted(false);
+    if (!answering.current) return;
+    answering.current = false;
+    returnFocusToComposer();
+  }, [isSettled]);
+
+  const tap = (componentId: string, scope: UiScope, value?: JsonValue) => {
     if (sending.current) return false;
     const button = components.get(componentId)!;
     const unmet = uiFailedCheck(card, button, scope);
@@ -148,36 +167,72 @@ function UiCard({ botId, threadId, messageId, card: stored, name, notice, onStal
       return true;
     }
     sending.current = true;
+    answering.current = uiTapAnswers(card, { componentId, scope: scope.path });
+    const key = `${tapKey(componentId, scope)}\n${JSON.stringify(value ?? card.dataModel)}`;
+    const sendId = retry.current?.key === key ? retry.current.sendId : randomUuid();
+    retry.current = { key, sendId };
     turnSeen.current = false;
     setPending(tapKey(componentId, scope));
     void save().then((saveFailure) => saveFailure ?? api(`/api/bots/${botId}/messages`, {
       method: "POST",
-      body: JSON.stringify({ threadId, sendId: randomUuid(), uiAction: { messageId, componentId, version: card.version, ...(scope.path ? { scope: scope.path } : {}) } }),
-    }).then(() => undefined, failed)).then((failure) => {
+      body: JSON.stringify({ threadId, sendId, uiAction: { messageId, componentId, version: card.version, ...(scope.path ? { scope: scope.path } : {}), ...(value !== undefined ? { value } : {}) } }),
+    }).then(() => undefined, (error: unknown) => {
+      if (error instanceof ApiError) retry.current = undefined;
+      return failed(error);
+    })).then((failure) => {
       sending.current = false;
       if (failure === undefined) {
+        retry.current = undefined;
         setAccepted(true);
         return;
       }
+      answering.current = false;
       answerFailed({ botId, threadId: owner ?? null, messageId }, () => {
         setPending(undefined);
+        if (value !== undefined) setDataModel(stored.dataModel);
         setProblem(failure);
       });
     });
     return true;
   };
 
+  const pick = (value: string) => {
+    if (!picker || sending.current) return;
+    showEntered({ componentId: picker.id, scope: UI_ROOT_SCOPE, value: [value] });
+    tap(picker.id, UI_ROOT_SCOPE, [value]);
+  };
   const root = components.get("root");
   const body = root?.component === "Card" ? uiChildIds(root)[0] ?? "root" : "root";
-  return (
+  const drawn = (
     <div role="group" aria-label={name || t("widget.aria.card")} aria-busy={pending !== undefined || undefined} data-ui-card={messageId} className="@container/uicard -mt-1 w-full max-w-[560px] text-start">
       <div className={cn("w-full overflow-hidden", ASK_CARD, card.done && ANSWERED)}>
         <div className="flex min-w-0 flex-col p-4">
-          <UiNode id={body} scope={UI_ROOT_SCOPE} at={{ components, card, pending, tap, imagesAllowed, allowImages: () => setImagesAllowed(true), uid, enter }} />
+          <UiNode id={body} scope={UI_ROOT_SCOPE} at={{ components, card, pending, tap, imagesAllowed, allowImages: () => setImagesAllowed(true), uid, enter, ...(picker ? { pickOne: { id: picker.id, isSending: pending !== undefined, pick } } : {}) }} />
         </div>
         <Problem at="inline" className="break-words px-4 pb-3.5">{problem}</Problem>
       </div>
       <span role="status" className="sr-only">{pending !== undefined ? t("widget.sending") : ""}</span>
     </div>
+  );
+  if (!settled) return drawn;
+  if (picker?.id === settled.componentId) {
+    const labels = uiRecords(picker.options).map((option) => uiString(option.label, UI_ROOT_SCOPE, stored.dataModel));
+    const at = labels.indexOf(settled.label);
+    return <AnsweredQuestion question={name ?? ""} answer={settled.label} letter={choiceLetter(at < 0 ? labels.length : at)} color={bot?.color} own={at < 0} />;
+  }
+  const detailsId = `${uid}-details`;
+  return (
+    <AskSettledLine
+      ariaLabel={name || t("widget.aria.card")}
+      icon={uiDeclines(stored, settled.componentId) ? <X size={13} /> : undefined}
+      action={(
+        <TextButton aria-expanded={details} aria-controls={detailsId} onClick={() => setDetails((open) => !open)}>
+          {details ? t("question.hideDetails") : t("question.details")}
+        </TextButton>
+      )}
+      detail={details && <div id={detailsId} className="mt-3">{drawn}</div>}
+    >
+      <span dir="auto">{settled.label}</span>
+    </AskSettledLine>
   );
 }

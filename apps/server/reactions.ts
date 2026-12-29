@@ -84,7 +84,7 @@ export function createReactions(deps: ReactionDeps) {
       if (!result.ok) throw Object.assign(new Error(result.error), { status: result.status });
       return "answered";
     }
-    if ((target.kind !== "text" && target.kind !== "widget") || !target.text?.trim() || sent.latest === entry.emoji) return "none";
+    if ((target.kind !== "text" && target.kind !== "widget" && target.kind !== "ui") || !target.text?.trim() || sent.latest === entry.emoji) return "none";
     const receipt = await deps.reply({
       auth, threadId, owner, target: { ...target, reactedWith: entry.emoji }, answer: entry.emoji, sendId: sent.sendId(entry),
     });

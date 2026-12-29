@@ -247,4 +247,9 @@ export function reopenCancelledPress(store: Pick<AgentCardStore, "messagesFor" |
     const { settled: _settled, ...live } = message.widget!;
     store.patchMessage(threadId, message.id, { widget: live });
   }
+  for (const message of store.messagesFor(threadId)) {
+    if (message.ui?.settled?.queueId !== queueId) continue;
+    const { settled: _settled, ...live } = message.ui;
+    store.patchMessage(threadId, message.id, { ui: live });
+  }
 }

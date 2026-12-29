@@ -4,7 +4,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { BotEditorStore, type Message, type useStore } from "@/state/store";
-import { parseShowUi, uiCardFallbackText } from "../../../../../../packages/shared/ui-card";
+import { parseShowUi, uiCardFallbackText, type UiCardPayload } from "../../../../../../packages/shared/ui-card";
+import { readShowUi } from "../../../../../../packages/shared/ui-card-short";
 import { UI_ICON_NAMES } from "../../../../../../packages/shared/ui-icons";
 import { UiCardMessage } from "./UiCardMessage";
 import { pressBesideWindow } from "@/testing/window-input";
@@ -432,6 +433,98 @@ describe("inputs on a UI card", () => {
     expect(control<HTMLButtonElement>("party", 'button[aria-label="One more"]').disabled).toBe(true);
     await press(input, "ArrowDown");
     expect(seen()).toEqual({ party: 9 });
+  });
+});
+
+describe("a question on a UI card", () => {
+  const asked = (components: unknown[], extra: Partial<UiCardPayload> = {}): Message => {
+    const card = readShowUi({ components });
+    if (!card.ok) throw new Error(card.error);
+    return { id: "u1", role: "bot", kind: "ui", at: 1, text: uiCardFallbackText(card.value), ui: { v: 1, version: 1, ...card.value, ...extra } };
+  };
+  const DAY = [{ id: "day", component: "ChoicePicker", label: "Which day suits you?", options: [{ label: "Friday", value: "fri", description: "Quiet evening" }, "Saturday"] }];
+  const posts = () => fetchMock.mock.calls.map(([path, init]) => [path, JSON.parse(String(init?.body))]);
+  const settled = (componentId: string, label: string) => ({ settled: { componentId, label, at: 2 } });
+
+  it("sends an option with one tap", async () => {
+    mount(asked(DAY));
+    expect(part("day")!.textContent).toContain("Quiet evening");
+    const friday = [...part("day")!.querySelectorAll<HTMLElement>('[role="radio"]')].find((row) => row.textContent!.startsWith("Friday"))!;
+    await act(async () => { friday.click(); });
+    expect(posts()).toEqual([
+      ["/api/bots/scout/messages", { threadId: "t1", sendId: expect.any(String), uiAction: { messageId: "u1", componentId: "day", version: 1, value: ["fri"] } }],
+    ]);
+  });
+
+  it("sends a chip with one tap when the choice is the whole card", async () => {
+    mount(asked([{ ...DAY[0], displayStyle: "chips" }]));
+    const saturday = [...part("day")!.querySelectorAll<HTMLElement>('[role="radio"]')].find((chip) => chip.textContent === "Saturday")!;
+    await act(async () => { saturday.click(); });
+    expect(posts()).toEqual([["/api/bots/scout/messages", { threadId: "t1", sendId: expect.any(String), uiAction: { messageId: "u1", componentId: "day", version: 1, value: ["Saturday"] } }]]);
+  });
+
+  it("sends the person's own words, and offers none when the bot says so", async () => {
+    mount(asked(DAY));
+    await type(part("day")!.querySelector("textarea")!, "Sunday lunch");
+    await act(async () => { part("day")!.querySelector<HTMLButtonElement>('button[type="submit"]')!.click(); });
+    expect(posts()[0]![1].uiAction).toMatchObject({ componentId: "day", value: ["Sunday lunch"] });
+    mount({ ...asked([{ ...DAY[0], allowOther: false }]), id: "u2" });
+    expect(part("day")!.querySelector("textarea")).toBeNull();
+  });
+
+  it("sends a tap again under the same id after the connection dropped, so it counts once", async () => {
+    mount(asked([{ id: "go", component: "Button", text: "Go" }]));
+    fetchMock.mockImplementationOnce(async () => { throw new TypeError("offline"); });
+    await tap("go");
+    await tap("go");
+    expect(posts()).toHaveLength(2);
+    expect(posts()[1]![1].sendId).toBe(posts()[0]![1].sendId);
+  });
+
+  it("asks again with nothing picked when the answer was cancelled", async () => {
+    mount(asked(DAY));
+    const picked = () => part("day")!.querySelectorAll('[role="radio"][aria-checked="true"]').length;
+    await act(async () => { part("day")!.querySelectorAll<HTMLElement>('[role="radio"]')[1]!.click(); });
+    expect(picked()).toBe(1);
+    mount(asked(DAY, settled("day", "Saturday")));
+    mount(asked(DAY));
+    expect(picked()).toBe(0);
+  });
+
+  it("shows the question with its answer once answered", () => {
+    mount(asked(DAY, settled("day", "Saturday")));
+    expect(host.textContent).toContain("Which day suits you?");
+    expect(host.textContent).toContain("Saturday");
+    expect(host.textContent).not.toContain("Friday");
+    expect(host.querySelector('[role="radio"]')).toBeNull();
+  });
+
+  const FORM = [
+    { component: "Text", text: "#### Morning report" },
+    { id: "days", component: "DayPicker", label: "Repeat", value: ["mon", "tue"] },
+    { id: "to", component: "ChoicePicker", label: "Send to", options: ["Email", "This chat"], value: "Email" },
+    { id: "set", component: "Button", text: "Set it", variant: "primary" },
+  ];
+
+  it("folds an answered form to one line whose details show what was sent, and opens again when the bot changes the card", async () => {
+    mount(asked(FORM, settled("set", "Set it")));
+    expect(part("set")).toBeNull();
+    const details = [...host.querySelectorAll("button")].find((button) => button.textContent === "Details")!;
+    await act(async () => { details.click(); });
+    expect((part("set") as HTMLButtonElement).disabled).toBe(true);
+    expect(part("to")!.textContent).toContain("Email");
+    mount(asked(FORM, { version: 2 }));
+    expect((part("set") as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("takes days of the week, and own words for a choice in a form", async () => {
+    mount(asked(FORM));
+    await act(async () => { part("days")!.querySelector<HTMLElement>('button[aria-label="Wednesday"]')!.click(); });
+    await pickFromList(part("to")!.querySelector<HTMLElement>('button[role="combobox"]')!, "Other");
+    await type(part("to")!.querySelector("input")!, "The team page");
+    await tap("set");
+    const values = Object.fromEntries(posts().filter(([path]) => String(path).endsWith("ui-input")).map(([, body]) => [body.uiInput.componentId, body.uiInput.value]));
+    expect(values).toEqual({ days: ["mon", "tue", "wed"], to: ["The team page"] });
   });
 });
 
