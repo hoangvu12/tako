@@ -200,6 +200,14 @@
       "reason": "Red once in main run 51815043034 (Dec 25) with 'expected true to be false' at line 1415, green on the same commit in the same run and in run 51815065240; the check after the call has to come within the test's 10 ms idle window.",
       "since": "2026-12-25",
       "expires": "2027-01-08"
+    },
+    {
+      "file": "apps/server/drivers/codex.test.ts",
+      "test": "CodexDriver turns (fake app-server) > gives the model Tako's reason for a refusal in the same turn, where Codex itself takes only yes or no",
+      "owner": "hoangvu12",
+      "reason": "Red once in main run 52475645219 (Dec 29) with 'expected null to match object { action: decline }', green on the same commit in the same run; the test reads the fake's dump as soon as the reason is in it, and the refusal itself arrives as the next message.",
+      "since": "2026-12-29",
+      "expires": "2027-01-12"
     }
   ]
 }
