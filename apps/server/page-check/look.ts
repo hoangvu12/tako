@@ -15,7 +15,7 @@ import { CdpConnection } from "../browser/cdp/connection.ts";
 import { openGate } from "../browser/egress/gate.ts";
 import { WATCHER_SOURCE } from "./watcher.ts";
 
-const WIDTHS = [560, 240] as const;
+const WIDTHS = [560, 328] as const;
 export const SHOWN_HEIGHT = 560;
 const PICTURE_HEIGHT = 1_400, GAP = 16;
 const LOADING_MS = 8_000, ANSWER_MS = 4_000, WHOLE_CHECK_MS = 20_000;

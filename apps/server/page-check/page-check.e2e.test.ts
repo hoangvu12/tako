@@ -32,7 +32,7 @@ describe.skipIf(!enabled)("a look at a page in the hidden browser", () => {
 
   it("gives a page that sets nothing the chat's colors, dark in the chat and light on the phone, and leaves nothing behind", async () => {
     const { picture, seen } = await lookAt("<p>Hello</p>");
-    expect(seen).toMatchObject([{ width: 560, scheme: "dark", problems: [], tooWide: [], stillLoading: false }, { width: 240, scheme: "light", problems: [], tooWide: [], stillLoading: false }]);
+    expect(seen).toMatchObject([{ width: 560, scheme: "dark", problems: [], tooWide: [], stillLoading: false }, { width: 328, scheme: "light", problems: [], tooWide: [], stillLoading: false }]);
     expect([colorAt(picture, 300, 24), colorAt(picture, 700, 24)]).toEqual(["#1f1f1f", "#ffffff"]);
     expect(readdirSync(folder)).toEqual([]);
     expect(((await listProcesses()) ?? []).filter((one) => userDataDirOf(one)?.startsWith(folder))).toEqual([]);
@@ -50,6 +50,10 @@ describe.skipIf(!enabled)("a look at a page in the hidden browser", () => {
       { kind: "blocked", text: "https://example.com/logo.png (img-src)" },
     ]));
     expect(seen.map(({ tooWide }) => tooWide.map(({ what }) => what))).toEqual([[], ["<div> “Wide”"]]);
+    const fine = await lookAt("<style>body{overflow-x:hidden}</style><p>Fine</p><div style=\"position:absolute;left:0;width:900px;height:5px;background:red\"></div>");
+    expect(fine.seen.map(({ tooWide }) => tooWide)).toEqual([[], []]);
+    const tip = await lookAt("<p>Fine</p><div style=\"position:absolute;visibility:hidden;width:900px\">Tip</div>");
+    expect(tip.seen.map(({ tooWide }) => tooWide.map(({ what }) => what))).toEqual([["something in it"], ["something in it"]]);
   }, 60_000);
 
   it("says when a page's height follows the window's", async () => {

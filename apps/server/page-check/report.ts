@@ -7,6 +7,7 @@ const PROBLEM: Record<PageProblem["kind"], string> = {
 function sizeLine(place: string, { width, scheme, height, followsWindow, stillLoading, tooWide }: SeenAt): string {
   return [
     `${place}: ${width} px wide, ${scheme}, content ${height} px high.`,
+    ...(height < 40 ? ["Almost nothing in it takes up height, so the person sees a thin strip."] : []),
     ...tooWide.map(({ what, over }) => `${what} is ${over} px too wide.`),
     ...(followsWindow ? ["Its height follows the window's (vh or 100%), so the chat can't tell how high it is."] : []),
     ...(stillLoading ? ["It had not finished loading; a script in it may be stuck."] : []),

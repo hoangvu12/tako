@@ -10,9 +10,7 @@ import { APP_POOL_LIMITS, useAppPoolSlot, type AppPool } from "./app-pool";
 import { AppHeader, AppInfo, AppOpenButton, AppPlaceholder, AppStrip, APP_SURFACE } from "./AppChrome";
 import { AppFrame, type AppFrameHandle, type AppFrameProblem } from "./AppFrame";
 import { PAGE_HEIGHT, PageFullScreen, PageNotes, PageToolbar, usePagePoint, usePageVersion } from "./PageTools";
-import { SIMPLE_BUBBLE_MAX } from "@/components/organisms/chat/chat-bubble";
 
-const WIDTH = SIMPLE_BUBBLE_MAX;
 
 const heights = new Map<string, number>();
 
@@ -193,7 +191,7 @@ function AppRow({ botId, botName, threadId, message, payload, pool }: {
       data-app-state={state}
       data-app-source={payload.source}
       {...(page ? { "data-app-rev": rev } : {})}
-      className={cn("w-full text-start", WIDTH)}
+      className="w-full max-w-[560px] text-start"
     >
       <div className={cn(bordered ? APP_SURFACE : "w-full")}>
         <AppHeader

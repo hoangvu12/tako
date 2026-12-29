@@ -267,7 +267,7 @@ describe("a jsx page", () => {
   it("is refused at once, with the line, when it cannot be transpiled or imports what a page can't load", () => {
     const { call, rows } = setup();
     expect(call({ tool: "show_html", jsx: "export default function Page() {\n  const x = ;\n}", title: "Broken" }))
-      .toEqual({ ok: false, status: 400, error: "jsx: line 2: Unexpected token. Fix it and send the whole file again." });
+      .toEqual({ ok: false, status: 400, error: "jsx: line 2: Unexpected token." });
     expect(call({ tool: "show_html", jsx: "import axios from \"axios\";\nexport default () => <p>{String(axios)}</p>;", title: "Fetch" }))
       .toMatchObject({ ok: false, status: 400, error: expect.stringMatching(/^jsx: imports axios; a page can import only react, /) });
     expect(rows(THREAD)).toEqual([]);

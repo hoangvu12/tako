@@ -275,6 +275,7 @@ function checkPage(input: Record<string, unknown>, updating: boolean): AppInputR
     const jsx = checkJsx(input.jsx);
     return jsx.ok ? { ok: true, value: { jsx: jsx.value } } : jsx;
   }
+  if (!given(input.html)) return { ok: false, error: `html: is missing. Send html, jsx, path or page_id${updating ? ", or edits" : ""}.` };
   const html = checkHtml(input.html);
   return html.ok ? { ok: true, value: { html: html.value } } : html;
 }

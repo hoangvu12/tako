@@ -31,7 +31,7 @@ export const APP_THEME_STYLE = [
   "code,kbd,pre,samp{font-family:var(--font-mono)}",
   "button,input,select,textarea{font:inherit;color:inherit}",
   `${CONTROLS}{border:1px solid var(--color-border-primary);border-radius:var(--border-radius-sm);background:transparent}`,
-  "button{background:var(--color-background-tertiary)}",
+  "button{padding:4px 10px;background:var(--color-background-tertiary)}",
   "}",
 ].join("");
 
