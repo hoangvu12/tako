@@ -6,8 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { ApiError } from "./api";
 import { CHAT_ERROR_CLEAR_MS, errorWaitsForFix, isNoAiRefusal, refusalConnects, refusalFoundAi, useChatErrorClear } from "./chat-error";
 
-function Harness({ error, clear }: { error: string | null; clear: () => void }) {
-  useChatErrorClear(error, clear);
+function Harness({ error, timesShown = 1, clear }: { error: string | null; timesShown?: number; clear: () => void }) {
+  useChatErrorClear(error, timesShown, clear);
   return null;
 }
 
@@ -43,6 +43,17 @@ describe("useChatErrorClear", () => {
     act(() => { root.render(createElement(Harness, { error: "first", clear })); });
     act(() => { vi.advanceTimersByTime(CHAT_ERROR_CLEAR_MS - 1); });
     act(() => { root.render(createElement(Harness, { error: "second", clear })); });
+    act(() => { vi.advanceTimersByTime(CHAT_ERROR_CLEAR_MS - 1); });
+    expect(clear).not.toHaveBeenCalled();
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(clear).toHaveBeenCalledOnce();
+  });
+
+  it("restarts the delay when the same error comes again", () => {
+    const clear = vi.fn();
+    act(() => { root.render(createElement(Harness, { error: "not received", clear })); });
+    act(() => { vi.advanceTimersByTime(CHAT_ERROR_CLEAR_MS - 1); });
+    act(() => { root.render(createElement(Harness, { error: "not received", timesShown: 2, clear })); });
     act(() => { vi.advanceTimersByTime(CHAT_ERROR_CLEAR_MS - 1); });
     expect(clear).not.toHaveBeenCalled();
     act(() => { vi.advanceTimersByTime(1); });

@@ -97,7 +97,7 @@ function advancedTurnFolds(messages: Message[]) {
       around = { turnId: message.turnId, personWrote: false };
       turnOf.set(message.id, message.turnId);
     } else if (around && message.turnTerminal && message.turnId === around.turnId) around = undefined;
-    else if (around && message.role === "user" && message.kind === "text" && !message.reaction) around.personWrote = true;
+    else if (around && message.role === "user" && message.kind === "text" && !message.reaction && !message.steered) around.personWrote = true;
     else if (around && isAnsweredCard(message) && (!around.personWrote || lastRow.get(around.turnId)! > index)) turnOf.set(message.id, around.turnId);
   });
   const folds = settledTurnFolds(messages, (message, turnId) => turnOf.get(message.id) === turnId);

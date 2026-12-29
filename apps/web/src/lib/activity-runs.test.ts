@@ -315,6 +315,11 @@ describe("advanced mode's turn folds", () => {
       expect(order([step, steer, asked, after])).toEqual([[step.id, asked.id, after.id], steer.id]);
     });
 
+    it("takes its place as soon as it is answered when the person wrote into the running turn, before the bot's next step", () => {
+      const step = turn(tool("Read"), "goes on"), steer: Message = { ...said("Use the other folder."), steered: true }, asked = card();
+      expect(order([step, steer, asked])).toEqual([[step.id, asked.id], steer.id]);
+    });
+
     it("stays outside a turn it was not asked in", () => {
       const old = turn(tool("Read"), "stopped"), ask = said("Again, please."), asked = card(), next = turn(tool("Bash"), "second");
       expect(order([old, ask, asked, next])).toEqual([[old.id], ask.id, asked.id, [next.id]]);

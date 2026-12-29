@@ -459,6 +459,7 @@ export interface AppState {
   sync: Record<SyncPart, SyncState>;
   source: DataSource;
   error: string | null;
+  errorsShown: number;
   errorHelperThreadId?: string;
   notice: { kind: "thread-gone" | "bot-gone" | "steer-images" | "note"; botName: string | null; text?: string; threadId?: string;
     found?: { instanceId: string; name: string }; connect?: true } | null;
@@ -1178,6 +1179,7 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
           ? withMascotMotion(state, aboutSideThread(state, action.threadId) ? state.sideThread!.botId : state.selectedId, "alert")
           : state),
         error: action.message,
+        errorsShown: state.errorsShown + (action.message ? 1 : 0),
         errorHelperThreadId: aboutSideThread(state, action.threadId),
       };
     case "toggleSettings": {
@@ -1539,6 +1541,7 @@ export const initialState: AppState = {
   sync: { peripherals: "syncing", transcripts: "syncing" },
   source: "none",
   error: null,
+  errorsShown: 0,
   notice: null,
   revealThread: null,
   mascotMotion: null,
@@ -1639,7 +1642,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const clearChatError = useCallback(() => {
     rawDispatch({ type: "error", message: null });
   }, []);
-  useChatErrorClear(state.error, clearChatError);
+  useChatErrorClear(state.error, state.errorsShown, clearChatError);
   useEffect(() => { if (state.snapshotRereads) rereadSnapshot?.(true); }, [state.snapshotRereads]);
   useEffect(() => {
     if (state.selectedId) rememberConversation(state.selectedId);
