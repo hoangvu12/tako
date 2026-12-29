@@ -4,7 +4,7 @@ Paste these into a direct chat with a bot. Open the same chat on a phone to use 
 
 ## Ask in your own words
 
-Type these the way you would to a person. None of them asks for a card: the bot should reach for the right thing on its own. A plain question, with a few options or the person's own words, goes in its question tool; a card is for a time, days, an amount, fields to fill in or change, things to tick, or something that stays and changes.
+Type these the way you would to a person. None of them asks for a card: the bot should reach for the right thing on its own. A plain question, with a few options or the person's own words, goes in its question tool; a card is for a time, days, an amount, a form, a checklist or a live status.
 
 ### 1. Book a call
 
