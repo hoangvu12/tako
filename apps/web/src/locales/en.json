@@ -7009,7 +7009,7 @@
   "chatApps.discord.addServer": "Add it to a server",
   "chatApps.groups": "Groups",
   "chatApps.channels": "Channels",
-  "chatApps.groupsHint": "People there can talk to {name} and have it search the web. They can't reach your chats, passwords, apps or computer. {name} still knows what it has noted down itself.",
+  "chatApps.groupsHint": "People there can talk to {name}. If {name} runs on Claude, they can also ask it to search the web. They can't reach your chats, passwords, apps or computer. {name} still knows what it has noted down itself.",
   "chatApps.telegram.noGroups": "Add {handle} to a group in Telegram to use it there.",
   "chatApps.discord.noGroups": "Mention {handle} in a channel to use it there. The channel then waits here for your yes.",
   "chatApps.letIn": "Let in",

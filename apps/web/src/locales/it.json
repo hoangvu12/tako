@@ -3558,7 +3558,7 @@
   "chatApps.discord.addServer": "Aggiungilo a un server",
   "chatApps.groups": "Gruppi",
   "chatApps.channels": "Canali",
-  "chatApps.groupsHint": "Le persone lì possono parlare con {name} e fargli cercare sul web. Non possono raggiungere le tue chat, le password, le app o il computer. {name} sa comunque quello che ha annotato da sé.",
+  "chatApps.groupsHint": "Le persone lì possono parlare con {name}. Se {name} usa Claude, possono anche chiedergli di fare una ricerca sul web. Non possono raggiungere le tue chat, le password, le app o il computer. {name} sa comunque quello che ha annotato da sé.",
   "chatApps.telegram.noGroups": "Aggiungi {handle} a un gruppo di Telegram per usarlo lì.",
   "chatApps.discord.noGroups": "Menziona {handle} in un canale per usarlo lì. Il canale aspetterà qui il tuo sì.",
   "chatApps.letIn": "Fai entrare",
