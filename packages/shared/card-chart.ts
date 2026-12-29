@@ -3,6 +3,7 @@ export interface CardChart {
   rows: ReadonlyArray<Record<string, unknown>>;
   xField: string;
   series: ReadonlyArray<{ field: string; label?: string }>;
+  stacked?: boolean;
 }
 
 export const CARD_CHART_WIDTH = 560;
@@ -35,10 +36,11 @@ export function cardChartSpec(chart: CardChart): Record<string, unknown> | null 
   const layer = type === "bar"
     ? [{
         transform: [{ filter: "datum.value !== null" }],
-        mark: { type: "bar", cornerRadiusEnd: 3 },
+        mark: { type: "bar", ...(chart.stacked ? {} : { cornerRadiusEnd: 3 }) },
         encoding: {
           y: y("zero"),
-          ...(series.length > 1 ? { xOffset: { field: "series", type: "nominal", scale: { domain: series.map((_, index) => index), paddingInner: 0.08 } } } : {}),
+          order: { field: "series", type: "quantitative" },
+          ...(series.length > 1 && !chart.stacked ? { xOffset: { field: "series", type: "nominal", scale: { domain: series.map((_, index) => index), paddingInner: 0.08 } } } : {}),
         },
       }]
     : type === "area" ? [{ mark: { type: "area", opacity: 0.18, line: false }, encoding: { y: y(null) } }, line] : [line];

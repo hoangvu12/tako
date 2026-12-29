@@ -64,7 +64,7 @@ export function UiChart({ component, scope, data, style }: { component: UiCompon
       {title && <figcaption dir="auto" className="text-label text-ink-secondary">{title}</figcaption>}
       {component.type === "pie"
         ? <PieChart rows={rows} xField={xField} series={series[0]!} />
-        : <CardChart chart={{ type: component.type as Chart["type"], rows, xField, series }} />}
+        : <CardChart chart={{ type: component.type as Chart["type"], rows, xField, series, stacked: component.stacked === true }} />}
     </figure>
   );
 }

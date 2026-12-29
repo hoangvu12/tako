@@ -10,7 +10,7 @@ const data = [
 ];
 
 const chart = (given: Partial<CardChart>): CardChart => ({ type: "bar", rows: data, xField: "day", series: [], ...given });
-const two = (type: CardChart["type"]) => chart({ type, series: [{ field: "a", label: "Alpha" }, { field: "b", label: "Beta" }] });
+const two = (type: CardChart["type"], stacked = false) => chart({ type, stacked, series: [{ field: "a", label: "Alpha" }, { field: "b", label: "Beta" }] });
 
 interface Drawn {
   svg: string;
@@ -62,11 +62,14 @@ describe("a card's chart", () => {
     expect(bars.map((bar) => bar.tip)).toEqual(["Day 1 · Total: 10", "Day 2 · Total: 20"]);
   });
 
-  it("puts the bars of one row side by side on one foot", async () => {
-    const drawn = await draw(two("bar"));
-    const [alpha, beta] = ["Mon · Alpha: 4", "Mon · Beta: 1"].map((tip) => drawn.bars.find((bar) => bar.tip === tip)!);
+  it("puts the bars of one row side by side, or stacked in one column with the first series at the foot", async () => {
+    const mon = (drawn: Drawn) => ["Mon · Alpha: 4", "Mon · Beta: 1"].map((tip) => drawn.bars.find((bar) => bar.tip === tip)!);
+    const [alpha, beta] = mon(await draw(two("bar")));
     expect(alpha!.x).toBeLessThan(beta!.x);
     expect(alpha!.bottom).toBeCloseTo(beta!.bottom);
+    const [low, high] = mon(await draw(two("bar", true)));
+    expect(low!.x).toBeCloseTo(high!.x);
+    expect(high!.bottom).toBeCloseTo(low!.top);
   });
 
   it("leaves a gap in a line where a row has no value, instead of a mark at zero", async () => {

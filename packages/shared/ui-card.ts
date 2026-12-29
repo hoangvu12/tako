@@ -275,8 +275,8 @@ const FIELDS: Record<UiComponentName, { required: string[]; fields: Record<strin
   Table: { required: ["columns", "rows"], fields: { columns, rows: rowList, emptyTitle: dynamicString, emptyText: dynamicString, weight } },
   Chart: {
     required: ["type", "data", "xField", "series"],
-    fields: { type: oneOf(UI_CHART_TYPES), data: rowList, xField: (value) => (fieldName(value) ? undefined : "must be the name of a field in each row"), series, title: dynamicString, weight },
-    whole: (chart) => (chart.type === "pie" && Array.isArray(chart.series) && chart.series.length > 1 ? "a pie Chart has one series" : undefined),
+    fields: { type: oneOf(UI_CHART_TYPES), data: rowList, xField: (value) => (fieldName(value) ? undefined : "must be the name of a field in each row"), series, stacked: flag, title: dynamicString, weight },
+    whole: (chart) => (chart.stacked === true && chart.type !== "bar" ? "stacked is only for a bar Chart" : chart.type === "pie" && Array.isArray(chart.series) && chart.series.length > 1 ? "a pie Chart has one series" : undefined),
   },
   TextField: { required: ["label", "value"], fields: { label: dynamicString, value: inputValue, placeholder: dynamicString, variant: textFieldVariant, weight } },
   CheckBox: { required: ["label", "value"], fields: { label: dynamicString, value: inputValue, weight } },
