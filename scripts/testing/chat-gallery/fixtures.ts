@@ -274,6 +274,8 @@ const RAW_SCENARIOS: GalleryScenario[] = [
       row("widget", { text: "**New routine: release check**\nRuns on: Every day\nAt: 09:00\nReport to: Email\n[Create routine] [Discard]" }),
       user("Create routine\nRuns on: Every day\nAt: 09:00\nReport to: Email"),
       bot("It runs every day at 9:00."),
+      row("widget", { text: "**Which day for the dentist?**\n[Friday] · [Saturday] · [Sunday]" }),
+      user("Saturday"),
     ],
   },
   {
