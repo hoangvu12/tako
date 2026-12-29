@@ -6,7 +6,6 @@ export interface SkillManifest {
   name: string;
   version: string;
   description: string;
-  triggerTerms: string[];
   readOnDemand?: boolean;
 }
 
@@ -18,28 +17,19 @@ export interface BundledSkill {
 
 const SAFE_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-function strings(value: unknown): string[] | null {
-  return Array.isArray(value) && value.every((item) => typeof item === "string" && item.trim())
-    ? value.map((item) => item.trim())
-    : null;
-}
-
 export function parseSkillManifest(value: unknown, directory: string): SkillManifest {
   if (!value || typeof value !== "object") throw new Error(`${directory}/manifest.json is invalid`);
   const raw = value as Record<string, unknown>;
   const id = typeof raw.id === "string" ? raw.id : "";
-  const triggerTerms = strings(raw.triggerTerms);
   if (!SAFE_ID.test(id) || id !== basename(directory)) throw new Error(`${directory}/manifest.json has an invalid id`);
   if (typeof raw.name !== "string" || !raw.name.trim()) throw new Error(`${directory}/manifest.json has no name`);
   if (typeof raw.version !== "string" || !/^\d+\.\d+\.\d+$/.test(raw.version)) throw new Error(`${directory}/manifest.json has an invalid version`);
   if (typeof raw.description !== "string" || !raw.description.trim()) throw new Error(`${directory}/manifest.json has no description`);
-  if (!triggerTerms) throw new Error(`${directory}/manifest.json has invalid trigger terms`);
   return {
     id,
     name: raw.name.trim(),
     version: raw.version,
     description: raw.description.trim(),
-    triggerTerms,
     readOnDemand: raw.readOnDemand === true,
   };
 }
@@ -71,22 +61,4 @@ export function skillPages(directory: string): Array<{ path: string; content: st
     .map((entry) => join(entry.parentPath, entry.name))
     .sort()
     .map((file) => ({ path: relative(directory, file).split(sep).join("/"), content: readFileSync(file, "utf8") }));
-}
-
-export function selectBundledSkills(
-  text: string,
-  skills: readonly BundledSkill[],
-): BundledSkill[] {
-  const haystack = text.toLowerCase();
-  return skills.filter(({ manifest }) => manifest.triggerTerms.some((term) => haystack.includes(term.toLowerCase())));
-}
-
-export function renderSkillInstructions(
-  selected: readonly BundledSkill[],
-  { includeRoot = false }: { includeRoot?: boolean } = {},
-): string {
-  if (!selected.length) return "";
-  return selected.map(({ manifest, instructions, directory }) =>
-    `\n\n<tako-skill id=${JSON.stringify(manifest.id)} version=${JSON.stringify(manifest.version)}${includeRoot ? ` root=${JSON.stringify(directory)}` : ""}>\n${instructions}\n</tako-skill>`,
-  ).join("");
 }

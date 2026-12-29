@@ -1,26 +1,25 @@
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import { loadBundledSkills, selectBundledSkills } from "./skill-library.ts";
+import { loadBundledSkills } from "./skill-library.ts";
+import { botsWithSkills } from "./testing/app-skills.ts";
 
 describe("social-posts skill guide", () => {
-  const skills = loadBundledSkills(join(process.cwd(), "skills"));
-  const guide = skills.find((skill) => skill.manifest.id === "social-posts")?.instructions ?? "";
-  const ids = (text: string) => selectBundledSkills(text, skills).map((skill) => skill.manifest.id);
+  const bundled = loadBundledSkills(join(import.meta.dirname, "..", "..", "skills"));
 
-  it("mounts when a bot is asked for a social post, and stays out of other uses of the word post", () => {
-    for (const text of ["Plan next week's posts for LinkedIn and X", "Draft three social posts about our launch", "Write a LinkedIn post about hiring", "make me an Instagram carousel",
-      "tweet this for me", "Plan next week's social posts from memory/social.md", "write a post about our launch", "a caption for an instagram reel", "write a post for x"]) {
-      expect(ids(text), text).toContain("social-posts");
-    }
-    for (const text of ["post the invoice to accounting", "send a POST request to the API", "go to the post office", "write a blog post-mortem", "fix the box post", "the fence post is broken", "freely choose a reel of film", "write a post-mortem"]) {
-      expect(ids(text), text).not.toContain("social-posts");
-    }
+  it("opens through read_skill, which names the folder that holds its template", async () => {
+    const { skills, newBot } = botsWithSkills({ bundled: () => bundled });
+    const bot = newBot();
+    const { text, isError } = await skills.readSkillTool(bot, bot.threadId, { name: "social-posts" });
+    expect(isError).toBeUndefined();
+    expect(text).toContain("show_html");
+    const folder = /Its folder, with any scripts it names: (.+)$/m.exec(text)![1]!;
+    expect(existsSync(join(folder, "posts.html"))).toBe(true);
   });
 
-  it("keeps the guide short, in plain words, and pointing at its template", () => {
+  it("keeps the guide short and in plain words", () => {
+    const guide = bundled.find(({ manifest }) => manifest.id === "social-posts")!.instructions;
     expect(guide.split("\n").length).toBeLessThanOrEqual(95);
     expect(guide).not.toMatch(/\b(engines?|servers?)\b/i);
-    expect(guide).toContain("posts.html");
-    expect(guide).toContain("show_html");
   });
 });

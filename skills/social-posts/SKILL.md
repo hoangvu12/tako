@@ -13,7 +13,7 @@ fits better: open the `design` skill with `read_skill`.
 
 ## Fill the template
 
-`posts.html` sits next to this guide, in the folder named by this skill's `root`. Copy it to your working folder and replace
+`posts.html` sits in this guide's folder, which `read_skill` names at the end. Copy it to your working folder and replace
 only the JSON in the `posts-data` block at the top. Keep the rest, including the licence notice at the top of the file.
 
 ```json
@@ -67,12 +67,10 @@ You can make a carousel with no image tool: write the slides. `layout` slides ta
 ]
 ```
 
-Write a good carousel like this: one idea per slide, a cover that promises something specific, 5 to 10 slides, about 20 words a
-slide, and a last slide that says what to do next. In your own `html` slides size text in `cqw` (a percentage of the slide's width),
-so it fits at every size.
+In your own `html` slides size text in `cqw` (a percentage of the slide's width), so it fits at every size.
 
-These slides show in the preview only. To post them for real, the person needs them as images, or as a PDF for LinkedIn: say so
-plainly. This skill can't export them.
+These slides show in the preview only. To post them, the person needs images, or a PDF for LinkedIn: offer to redraw the
+slides as a Design (the `design` skill), which exports both. Without its tools, say plainly that you can't make the files.
 
 ## What each platform wants
 
