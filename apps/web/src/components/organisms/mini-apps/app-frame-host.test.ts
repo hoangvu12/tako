@@ -29,6 +29,7 @@ beforeEach(() => {
 afterEach(() => {
   container.remove();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe("the frame element", () => {
@@ -249,6 +250,33 @@ describe("engagement", () => {
     iframe.focus();
     iframe.dispatchEvent(new Event("focus"));
     await tick();
+    expect(engagement.engaged()).toBe(false);
+    engagement.dispose();
+  });
+
+  it("counts a tap inside the frame, which the page around it sees only as activation, and no press made elsewhere", async () => {
+    const { iframe, engagement } = setup();
+    let now = Date.now();
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    const activation = { isActive: true, hasBeenActive: true };
+    vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { userActivation: activation }));
+    const other = createAppIframe(document, "Other", 100);
+    container.appendChild(other);
+    iframe.focus();
+    expect(engagement.engaged(), "the press that opened the page").toBe(false);
+    now += 6_000;
+    expect(engagement.engaged()).toBe(true);
+    for (const elsewhere of [
+      () => document.body.dispatchEvent(new Event("pointerup", { bubbles: true })),
+      () => document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "a", bubbles: true })),
+      () => { other.focus(); iframe.focus(); },
+    ]) {
+      elsewhere();
+      expect(engagement.engaged(), String(elsewhere)).toBe(false);
+      now += 6_000;
+      expect(engagement.engaged()).toBe(true);
+    }
+    activation.isActive = false;
     expect(engagement.engaged()).toBe(false);
     engagement.dispose();
   });

@@ -155,5 +155,17 @@ export const APP_HELPER_SOURCE = `(function () {
       return request("ui/update-model-context", { content: [{ type: "text", text: String(text) }] });
     }).then(function () {});
   };
+  window.addEventListener("click", function (event) {
+    var link = event.composedPath().find(function (node) { return /^(a|area)$/i.test(node.localName || ""); });
+    var address = link && (link.getAttribute("href") ?? link.getAttribute("xlink:href"))?.trim();
+    if (address == null || address[0] === "#" || /^(?!https?:)[a-z][a-z0-9+.-]*:/i.test(address)) return;
+    var target = link.getAttribute("target");
+    link.setAttribute("target", "_blank");
+    setTimeout(function () {
+      if (target === null) link.removeAttribute("target"); else link.setAttribute("target", target);
+      if (event.defaultPrevented || !/^(https?:)?\\/\\//i.test(address)) return;
+      api.open(new URL(address, "https://page.invalid").href).catch(function () {});
+    }, 0);
+  }, true);
   Object.defineProperty(window, "tako", { value: api, enumerable: true });
 })();`;
