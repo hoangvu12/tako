@@ -7,6 +7,7 @@ import { failedTurnCause } from "../../../../packages/shared/failed-turn";
 import { statusActivity } from "./activity-runs";
 import { formatTime } from "./format-time";
 import { activeLocale, t } from "./i18n";
+import type { LocaleKey } from "@/locales";
 import { isQuestionCard } from "./question-card";
 import { peerLine, peerRequest, threadMail, type MailPlace } from "./peer-message";
 
@@ -29,16 +30,20 @@ export type LineOpens =
 
 export type LineGroup = "opened-running" | "opened-finished" | "asked-going" | "asked-replied";
 
+export type NamedBot = Omit<BotRef, "botId"> & Partial<Pick<BotRef, "botId">>;
+export type LinePart = string | { bots: readonly NamedBot[]; words: string };
+
 export interface EventLine {
   icon: LineIcon | null;
   words: string;
+  parts?: readonly LinePart[];
   ring: boolean;
   arrow: boolean;
   tone: "quiet" | "failed";
   opens?: LineOpens;
   pickModel?: true;
   signIn?: true;
-  group?: { kind: LineGroup; subject: string; name: string };
+  group?: { kind: LineGroup; subject: string; bot?: NamedBot };
 }
 
 const SUBAGENT: LineIcon = { kind: "glyph", name: "subagent" };
@@ -53,6 +58,22 @@ function line(icon: LineIcon | null, words: string, more: Partial<Omit<EventLine
 export const listOf = (names: readonly string[]): string =>
   new Intl.ListFormat(activeLocale(), { style: "long", type: "conjunction" }).format(names);
 
+type MoreOfLine = Omit<Partial<EventLine>, "icon" | "words" | "parts">;
+const PLACE = "\uFFFC";
+
+function saying(key: LocaleKey, said: readonly LinePart[], more: MoreOfLine = {}): EventLine {
+  const [before = "", after = ""] = t(key, { name: PLACE, names: PLACE, bots: PLACE }).split(PLACE);
+  const parts = [before, ...said, after].filter((part) => part !== "");
+  return { ...line(null, parts.map((part) => typeof part === "string" ? part : part.words).join(""), more), parts };
+}
+
+export function namingBots(key: LocaleKey, bots: readonly NamedBot[], more?: MoreOfLine): EventLine {
+  const unnamed = [...bots];
+  const said = new Intl.ListFormat(activeLocale(), { style: "long", type: "conjunction" }).formatToParts(bots.map((bot) => bot.name))
+    .map(({ type, value }): LinePart => type === "element" ? { bots: [unnamed.shift()!], words: value } : value);
+  return saying(key, said, more);
+}
+
 function duration(ms: number): string {
   const minutes = Math.round(ms / 60_000);
   const [value, unit] = minutes >= 1 ? [minutes, "minute"] : [Math.max(1, Math.round(ms / 1000)), "second"];
@@ -62,40 +83,38 @@ function duration(ms: number): string {
 const GOING: ReadonlySet<WireBotJob["state"]> = new Set(["waiting", "offline", "working", "needs-answer", "needs-ok"]);
 
 function jobLine(job: WireBotJob): EventLine {
-  const { peer } = job, name = peer.name;
+  const { peer } = job;
   const opens: LineOpens = job.at
-    ? { kind: "thread", botId: job.at.botId, threadId: job.at.threadId, messageId: job.at.messageId, name }
+    ? { kind: "thread", botId: job.at.botId, threadId: job.at.threadId, messageId: job.at.messageId, name: peer.name }
     : { kind: "dm", withBotId: peer.botId, at: { jobId: job.id } };
   const by = job.stoppedBy;
   if (job.side === "received") {
     const going = GOING.has(job.state);
-    const words = job.state === "replied" || job.state === "withheld" ? t("chat.line.repliedTo", { name })
-      : job.state !== "stopped" ? t("chat.line.from", { name })
-      : by?.kind === "bot" ? t("chat.line.stoppedThis", { name: by.name }) : t("chat.line.youStoppedThis");
-    return line(face(peer), words, { opens, ring: going });
+    if (job.state === "stopped") return by?.kind === "bot" ? namingBots("chat.line.stoppedThis", [by], { opens }) : line(face(peer), t("chat.line.youStoppedThis"), { opens });
+    return namingBots(job.state === "replied" || job.state === "withheld" ? "chat.line.repliedTo" : "chat.line.from", [peer], { opens, ring: going });
   }
-  const asked = (words: string, more: Partial<EventLine> = {}) => line(face(peer), words, { opens, ...more });
+  const asked = (key: LocaleKey, more: MoreOfLine = {}) => namingBots(key, [peer], { opens, ...more });
   switch (job.state) {
     case "waiting":
     case "working":
-      return asked(job.redoOf ? t("chat.line.messagedAgain", { name }) : t("chat.line.messaged", { names: name }),
-        { ring: true, ...(job.redoOf ? {} : { group: { kind: "asked-going" as const, subject: peer.botId, name } }) });
-    case "offline": return asked(t("chat.line.offline", { name }), { ring: true });
-    case "needs-answer": return asked(t("chat.line.needsAnswer", { name }));
-    case "needs-ok": return asked(t("chat.line.needsOk", { name }));
-    case "replied": return asked(t("chat.line.replied", { names: name }), { group: { kind: "asked-replied", subject: peer.botId, name } });
-    case "failed": return asked(t("chat.line.failed", { name }), { tone: "failed" });
-    case "withheld": return asked(t("chat.line.withheld", { name }), { tone: "failed" });
-    case "stopped": return asked(by?.kind === "bot" ? t("chat.line.stopped", { name }) : t("chat.line.youStopped", { name }));
+      return asked(job.redoOf ? "chat.line.messagedAgain" : "chat.line.messaged",
+        { ring: true, ...(job.redoOf ? {} : { group: { kind: "asked-going" as const, subject: peer.botId, bot: peer } }) });
+    case "offline": return asked("chat.line.offline", { ring: true });
+    case "needs-answer": return asked("chat.line.needsAnswer");
+    case "needs-ok": return asked("chat.line.needsOk");
+    case "replied": return asked("chat.line.replied", { group: { kind: "asked-replied", subject: peer.botId, bot: peer } });
+    case "failed": return asked("chat.line.failed", { tone: "failed" });
+    case "withheld": return asked("chat.line.withheld", { tone: "failed" });
+    case "stopped": return asked(by?.kind === "bot" ? "chat.line.stopped" : "chat.line.youStopped");
   }
 }
 
 export function endedJobLine(job: WireBotJob, worker: BotRef): EventLine | null {
   const failed = { tone: "failed" as const, ...(job.why ? { opens: { kind: "text" as const, text: job.why } } : {}) };
   switch (job.state) {
-    case "failed": return line(face(worker), t("chat.line.failed", { name: worker.name }), failed);
-    case "withheld": return line(face(worker), t("chat.line.withheld", { name: worker.name }), failed);
-    case "stopped": return line(null, job.stoppedBy?.kind === "bot" ? t("chat.line.stoppedThis", { name: job.stoppedBy.name }) : t("chat.line.youStoppedThis"));
+    case "failed": return namingBots("chat.line.failed", [worker], failed);
+    case "withheld": return namingBots("chat.line.withheld", [worker], failed);
+    case "stopped": return job.stoppedBy?.kind === "bot" ? namingBots("chat.line.stoppedThis", [job.stoppedBy]) : line(null, t("chat.line.youStoppedThis"));
     default: return null;
   }
 }
@@ -103,7 +122,7 @@ export function endedJobLine(job: WireBotJob, worker: BotRef): EventLine | null 
 function openedLine(opened: WireOpenedThread): EventLine {
   const name = opened.title;
   const more = { opens: { kind: "thread" as const, botId: opened.botId, threadId: opened.threadId, name } };
-  const group = (kind: LineGroup) => ({ group: { kind, subject: opened.threadId, name } });
+  const group = (kind: LineGroup) => ({ group: { kind, subject: opened.threadId } });
   switch (opened.state) {
     case "running":
       return line(SUBAGENT, opened.device ? t("chat.line.openedOn", { name, device: opened.device }) : t("chat.line.opened", { name }),
@@ -157,7 +176,7 @@ export function appLine(event: WireEvent): EventLine | null {
     case "computer": return line(glyph("display"), t(COMPUTER[event.state], { name: event.name }), why);
     case "known-job": return line(glyph("list-checks"), t(KNOWN_JOB[event.state], { name: event.name }), { opens: { kind: "job", job: { id: event.job, name: event.name } } });
     case "same-name": return line(glyph("person"), t("chat.line.sameName", { name: event.name }), why);
-    case "answered-for-you": return line(face(event.peer), t("chat.line.answeredForYou", { name: event.peer.name }));
+    case "answered-for-you": return namingBots("chat.line.answeredForYou", [event.peer]);
   }
 }
 
@@ -172,11 +191,11 @@ function lineBeforeBotJobs(message: Message, botId: string): EventLine | null {
   const from = message.from;
   if (message.roomRequest?.phase === "result" && from?.name) {
     const peer = { botId: from.botId ?? ref.botId, name: from.name };
-    return tool.ok === false ? line(face(peer), t("chat.line.failed", { name: peer.name }), { opens, tone: "failed" })
-      : line(face(peer), t("chat.line.replied", { names: peer.name }), { opens });
+    return tool.ok === false ? namingBots("chat.line.failed", [peer], { opens, tone: "failed" })
+      : namingBots("chat.line.replied", [peer], { opens });
   }
   const to = message.handoff?.to;
-  if (to && tool.ok !== false) return line(face(to), t("chat.line.messaged", { names: to.name }), { opens });
+  if (to && tool.ok !== false) return namingBots("chat.line.messaged", [to], { opens });
   return line({ kind: "bot", botId: ref.botId, name: ref.title }, tool.name, { opens, ...(tool.ok === false ? { tone: "failed" as const } : {}) });
 }
 
@@ -197,9 +216,7 @@ function mailLine(message: Message, place: MailPlace): EventLine | null {
   if (!mail) return null;
   const opens: LineOpens = { kind: "message" };
   if (mail.kind === "result") return line(SUBAGENT, t(mail.ok ? "chat.line.finished" : "chat.line.failed", { name: mail.title }), { opens, ...(mail.ok ? {} : { tone: "failed" as const }) });
-  const name = mail.name ?? "";
-  const icon: LineIcon = { kind: "bot", botId: mail.botId, name };
-  return line(icon, t(mail.kind === "brief" ? "chat.line.openedBy" : "chat.line.from", { name }), { opens });
+  return namingBots(mail.kind === "brief" ? "chat.line.openedBy" : "chat.line.from", [{ botId: mail.botId, name: mail.name ?? "" }], { opens });
 }
 
 export interface LinePlace extends MailPlace {
@@ -226,14 +243,14 @@ export function eventOf(message: Message, place: LinePlace): EventLine | null {
   }
   if (message.kind === "text") {
     const asked = peerRequest(message, place.botId);
-    if (asked) return line({ kind: "bot", botId: asked.botId, name: asked.name }, t("chat.line.from", { name: asked.name }), { opens: { kind: "message" } });
+    if (asked) return namingBots("chat.line.from", [asked], { opens: { kind: "message" } });
   }
   if (message.role === "user" && message.kind === "text") {
     const mail = mailLine(message, place);
     if (mail) return mail;
     const peer = peerLine(message);
     if (peer && peer.botId !== place.botId && !message.sender) {
-      return line({ kind: "bot", botId: peer.botId, name: peer.name }, t("chat.line.from", { name: peer.name }), { opens: { kind: "message" } });
+      return namingBots("chat.line.from", [peer], { opens: { kind: "message" } });
     }
   }
   return null;
@@ -242,15 +259,15 @@ export function eventOf(message: Message, place: LinePlace): EventLine | null {
 export function settledCardLine(card: OptionCardData, asker: BotRef): EventLine | null {
   const settled = card.answered || card.dismissed || card.expired || card.stopped;
   if (!card.requestId || !settled) return null;
-  const icon = face(asker), name = asker.name;
+  const icon = face(asker);
   const asked = [...new Set([card.title, card.subtitle].map((part) => part?.trim()).filter(Boolean))];
   const said = (answer?: string) => {
     const text = [...asked, ...(answer?.trim() ? [answer.trim()] : [])].join("\n");
     return text ? { opens: { kind: "text" as const, text } } : {};
   };
-  if (card.expired || card.stopped) return line(icon, t("chat.line.noAnswer", { name }), said());
+  if (card.expired || card.stopped) return namingBots("chat.line.noAnswer", [asker], said());
   if (isQuestionCard(card)) {
-    return card.dismissed && !card.answeredText ? line(icon, t("chat.line.youSkipped"), said()) : line(icon, t("chat.line.youAnswered", { name }), said(card.answeredText));
+    return card.dismissed && !card.answeredText ? line(icon, t("chat.line.youSkipped"), said()) : namingBots("chat.line.youAnswered", [asker], said(card.answeredText));
   }
   return line(icon, card.answered === "allow" ? t("chat.line.youAllowed") : t("chat.line.youDenied"), said());
 }
@@ -285,14 +302,14 @@ export function linesInARow<Row>(rows: readonly Row[], lineOf: (row: Row) => Eve
 
 const MANY = {
   "opened-running": "chat.line.openedMany", "opened-finished": "chat.line.finishedMany",
-  "asked-going": "chat.line.messagedMany", "asked-replied": "chat.line.repliedMany",
+  "asked-going": "chat.line.messagedBots", "asked-replied": "chat.line.repliedBots",
 } as const;
 const NAMED = { "asked-going": "chat.line.messaged", "asked-replied": "chat.line.replied" } as const;
 
 function runLine(lines: readonly EventLine[]): EventLine {
-  const first = lines[0]!, kind = first.group!.kind, count = lines.length;
-  const words = (kind === "asked-going" || kind === "asked-replied") && count === 2
-    ? t(NAMED[kind], { names: listOf(lines.map((one) => one.group!.name)) })
-    : t(MANY[kind], { count });
-  return { icon: first.icon, words, ring: first.ring, arrow: !first.ring, tone: "quiet" };
+  const first = lines[0]!, { kind } = first.group!, count = lines.length;
+  const more = { ring: first.ring, arrow: !first.ring };
+  if (kind !== "asked-going" && kind !== "asked-replied") return line(first.icon, t(MANY[kind], { count }), more);
+  const bots = lines.flatMap((one) => one.group!.bot ?? []);
+  return count === 2 ? namingBots(NAMED[kind], bots, more) : saying(MANY[kind], [{ bots, words: t("chat.line.manyBots", { count }) }], more);
 }

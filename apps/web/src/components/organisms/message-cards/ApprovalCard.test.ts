@@ -504,12 +504,11 @@ describe("ApprovalCard for a change that applied on its own", () => {
     const team = render(applied({ tool: "set_up_team", teamSetupRequest: { ...setup, operations: [], resumed: true,
       result: { state: "applied", newTeams: ["hello"], bots: [{ id: "b2", name: "Mira", action: "created" }, { id: "b3", name: "Ada", action: "updated" }] },
       undo: { created: ["b2"], before: [], revisions: {} } } }));
-    expect(team).toMatch(/>Created Mira<.*>Updated Ada<.*>Created section hello</s);
+    expect(team.replace(/<[^>]*>/g, "")).toMatch(/Created Mira.*Updated Ada.*Created section hello/s);
     expect(team).not.toMatch(/team|>Undo</i);
     const deleted = render(applied({ tool: "delete_bot", teamSetupRequest: { ...setup, operations: [], deletion: { botId: "b3", name: "Ada", expectedRevision: "r" },
       result: { state: "applied", newTeams: [], bots: [{ id: "b3", name: "Ada", action: "deleted" }] } } }));
-    expect(deleted).toContain(">Ada<");
-    expect(deleted).toContain(">Deleted<");
+    expect(deleted.replace(/<[^>]*>/g, "")).toMatch(/Ada.*Deleted|Deleted Ada/s);
     expect(deleted).not.toContain(">Undo<");
   });
 

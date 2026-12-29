@@ -12,7 +12,7 @@ it("uses each bot's avatar palette and updates when its color changes", () => {
     }));
     expect(html).toContain(`<span class="mention-highlight bot-identity mention-chip" data-bot-color="${color}">`);
     expect(html).toContain('<span class="mention-chip-at">@</span>Atlas</span>');
-    expect(html).toContain(`data-colour="${TAKO_COLORS[color]}"`);
+    expect(html).toContain(`fill:${TAKO_COLORS[color]}`);
     expect(html).toContain(`data-bot-color="purple"`);
     expect(html).toContain('<span class="mention-chip-at">@</span>Juniper</span>');
   }

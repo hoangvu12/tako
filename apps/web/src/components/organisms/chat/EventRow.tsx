@@ -1,13 +1,13 @@
 import { useContext, useId, useState, type ReactNode } from "react";
 import { ChevronRight, Loader2, Split } from "@/icons";
 import { cn } from "@/lib/cn";
-import type { EventLine, LineIcon, LineOpens } from "@/lib/event-of";
+import type { EventLine, LineIcon, LineOpens, LinePart, NamedBot } from "@/lib/event-of";
 import { openThread, StoreContext, useStore, type Bot } from "@/state/store";
 import { dmOfThread } from "@/state/bot-dm";
 import { openBot } from "@/state/thread-navigation";
 import { openBotSettingsPage, openKnownJob } from "@/components/organisms/bot-panel/panel-link";
 import { appLogo } from "@/components/organisms/connect-apps/logos";
-import { BotAvatar } from "@/components/atoms/Avatar";
+import { BotName, BotsCounted, NameFace } from "@/components/atoms/tako/BotName";
 import { Pressable } from "@/components/atoms/Pressable";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { ServiceTile } from "@/components/atoms/icons/ServiceIcon";
@@ -18,6 +18,9 @@ const ROW = "flex min-h-6 w-full min-w-0 flex-col items-center gap-1 text-small 
 const LINE = "flex min-h-6 max-w-full min-w-0 items-center gap-1.5 rounded-full px-2";
 const PRESSABLE = "cursor-pointer transition-[background-color,color] duration-[120ms] ease-out hover:bg-menu-hover active:bg-menu-active focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-focus motion-reduce:transition-none";
 
+const asDrawn = ({ botId, name }: NamedBot, bots: readonly Bot[]) =>
+  bots.find((one) => botId ? one.id === botId : one.name === name) ?? { name, color: "blue" as const };
+
 function LineFace({ icon, bots }: { icon: LineIcon; bots: readonly Bot[] }) {
   if (icon.kind === "app") {
     const logo = appLogo(icon.art.label);
@@ -25,8 +28,17 @@ function LineFace({ icon, bots }: { icon: LineIcon; bots: readonly Bot[] }) {
   }
   if (icon.kind === "apps") return <TileStack size={16} under="var(--color-app)" tiles={icon.art} />;
   if (icon.kind === "glyph") return icon.name === "subagent" ? <Split size={13} aria-hidden="true" /> : <Icon name={icon.name} size={13} />;
-  const bot = bots.find((one) => one.id === icon.botId) ?? bots.find((one) => one.name === icon.name);
-  return <BotAvatar bot={bot ?? { name: icon.name, color: "blue" }} state="happy" size={16} motion="none" motionKey={0} animated={false} />;
+  return <NameFace bot={asDrawn(icon, bots)} />;
+}
+
+function WordsWithFaces({ parts, bots, nameInk }: { parts: readonly LinePart[]; bots: readonly Bot[]; nameInk: string }) {
+  return parts.map((part, index) => {
+    if (typeof part === "string") return part;
+    const drawn = part.bots.map((bot) => asDrawn(bot, bots));
+    return drawn.length === 1
+      ? <BotName key={index} bot={drawn[0]!} className={nameInk}>{part.words}</BotName>
+      : <BotsCounted key={index} bots={drawn} className={nameInk}>{part.words}</BotsCounted>;
+  });
 }
 
 type Leads = Extract<LineOpens, { kind: "dm" | "thread" }>;
@@ -77,7 +89,7 @@ function Row({ line, behind, beside, data, onPress, leads = onPress }: RowProps 
   const body = (
     <>
       {line.icon && <span aria-hidden="true" className="flex h-4 min-w-4 shrink-0 items-center justify-center"><LineFace icon={line.icon} bots={bots} /></span>}
-      <span dir="auto" className="min-w-0 truncate">{line.words}</span>
+      <span dir="auto" className="-my-1 min-w-0 truncate py-1">{line.parts ? <WordsWithFaces parts={line.parts} bots={bots} nameInk={line.tone === "failed" ? "" : "text-ink"} /> : line.words}</span>
       {line.ring && <Loader2 size={12} aria-hidden="true" className="shrink-0 animate-spin text-success" />}
       {line.arrow && press && <ChevronRight size={12} aria-hidden="true" className={cn("shrink-0 rtl:-scale-x-100", !leads && unfolded && "rotate-90 rtl:rotate-90")} />}
     </>

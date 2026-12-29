@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useImperativeHandle, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref } from "react";
+import { Fragment, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref } from "react";
 import { Pressable } from "@/components/atoms/Pressable";
 import { useMenuMotion, useRoomHeldFromFirstWait } from "@/components/molecules/MenuMotion";
 import { HEADING, LIST, popupRow } from "@/components/molecules/popup-look";
@@ -13,6 +13,7 @@ export interface SuggestionRow {
   description?: string;
   kind?: string;
   isRetry?: boolean;
+  isLate?: boolean;
 }
 
 export interface SuggestionKeys {
@@ -21,22 +22,22 @@ export interface SuggestionKeys {
 }
 
 const LOOKS = {
-  commands: { width: "w-80", rowsHeight: "max-h-80", heldHeight: "min-h-80", fold: "line-clamp-2 break-words" },
-  mentions: { width: "w-72", rowsHeight: "max-h-72", heldHeight: "min-h-72", fold: "block truncate" },
+  commands: { width: "w-80", rowsHeight: "max-h-80", fold: "line-clamp-2 break-words" },
+  mentions: { width: "w-72", rowsHeight: "max-h-72", fold: "block truncate" },
 } as const;
 
 const always = () => true;
 const nothing = () => {};
 
-export function SuggestionList<Row extends SuggestionRow>({ keys, look, label, title, trigger, rows, isWaiting, isNarrowed, onPick, onClose, onMoved = nothing, onTyped, enterTakes = always }: {
+export function SuggestionList<Row extends SuggestionRow>({ keys, look, label, title, trigger, rows, isWaiting = false, isNarrowed = false, onPick, onClose, onMoved = nothing, onTyped, enterTakes = always }: {
   keys: Ref<SuggestionKeys>;
   look: keyof typeof LOOKS;
   label: string;
   title?: string;
   trigger: string | null;
   rows: readonly Row[];
-  isWaiting: boolean;
-  isNarrowed: boolean;
+  isWaiting?: boolean;
+  isNarrowed?: boolean;
   onPick: (row: Row) => void;
   onClose: () => void;
   onMoved?: () => void;
@@ -47,15 +48,26 @@ export function SuggestionList<Row extends SuggestionRow>({ keys, look, label, t
   const motion = useMenuMotion(open);
   const holdsRoom = useRoomHeldFromFirstWait(motion.shown, isWaiting) && (isWaiting || !isNarrowed);
   const shownFor = open ? trigger : null;
-  const [marked, setMarked] = useState({ shownFor, index: 0, byPerson: false });
-  if (marked.shownFor !== shownFor) setMarked({ shownFor, index: 0, byPerson: false });
-  const highlight = marked.shownFor === shownFor ? Math.max(0, Math.min(marked.index, rows.length - 1)) : 0;
+  const [marked, setMarked] = useState<{ shownFor: string | null; id?: string; byPerson: boolean }>({ shownFor, byPerson: false });
+  if (marked.shownFor !== shownFor) setMarked({ shownFor, byPerson: false });
+  const lateCount = Math.max(0, rows.findIndex((row) => !row.isLate));
+  const markedAt = marked.shownFor === shownFor ? rows.findIndex((row) => row.id === marked.id) : -1;
+  const highlight = markedAt < 0 ? lateCount : markedAt;
   const isMarked = (row: Row, index: number) => index === highlight && (!row.isRetry || marked.byPerson);
-  const mark = (index: number) => { onMoved(); setMarked({ shownFor, index, byPerson: true }); };
+  const mark = (index: number) => { onMoved(); setMarked({ shownFor, id: rows[index]!.id, byPerson: true }); };
   const list = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const fromTheEnd = useRef(0), placedLate = useRef(0);
+  const rememberScroll = () => { const box = scroller.current; if (box) fromTheEnd.current = box.scrollHeight - box.scrollTop; };
+  useLayoutEffect(() => {
+    const box = scroller.current;
+    if (box && lateCount > placedLate.current) box.scrollTop = box.scrollHeight - fromTheEnd.current;
+    placedLate.current = lateCount;
+    rememberScroll();
+  });
   useEffect(() => {
     if (open) list.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
-  }, [highlight, open]);
+  }, [rows[highlight]?.id, open, trigger]);
 
   useImperativeHandle(keys, () => ({
     noteTyped: () => onTyped(open),
@@ -81,11 +93,11 @@ export function SuggestionList<Row extends SuggestionRow>({ keys, look, label, t
   };
 
   if (!motion.shown) return null;
-  const { width, rowsHeight, heldHeight, fold } = LOOKS[look];
-  const retryAt = rows.findIndex((row) => row.isRetry);
+  const { width, rowsHeight, fold } = LOOKS[look];
+  const retryAt = rows.findIndex((row) => row.isRetry && !row.isLate);
   const drawRow = (row: Row, index: number) => (
     <Fragment key={row.id}>
-      {row.heading && <div role="presentation" className={HEADING}>{row.heading}</div>}
+      {row.heading && row.heading !== rows[index - 1]?.heading && <div role="presentation" className={HEADING}>{row.heading}</div>}
       <Pressable
         role="option"
         aria-selected={isMarked(row, index)}
@@ -110,8 +122,8 @@ export function SuggestionList<Row extends SuggestionRow>({ keys, look, label, t
   return (
     <div className="absolute bottom-full start-2 z-20 mb-2 max-w-[calc(100%-1rem)]">
       <div ref={list} role="listbox" aria-label={label} data-suggestions={look} data-open={motion.closing ? undefined : ""} data-ending-style={motion.closing ? "" : undefined} {...motion.exitProps}
-        className={cn("tako-popup flex max-w-full origin-bottom-left! flex-col overflow-hidden", width, holdsRoom && heldHeight)}>
-        <div role="presentation" className={cn(LIST, "overflow-x-hidden", rowsHeight, retryAt >= 0 && "pb-0 empty:pt-1")}>
+        className={cn("tako-popup flex max-w-full origin-bottom-left! flex-col overflow-hidden", width, holdsRoom && "min-h-80")}>
+        <div ref={scroller} onScroll={rememberScroll} role="presentation" className={cn(LIST, "scroll-py-1.5 overflow-x-hidden", rowsHeight, retryAt >= 0 && "pb-0 empty:pt-1")}>
           {title && <div className={HEADING}>{title}</div>}
           {rows.map((row, index) => index !== retryAt && drawRow(row, index))}
         </div>

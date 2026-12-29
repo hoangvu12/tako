@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { botWork } from "../../../../scripts/testing/fixtures/bot-work";
 import type { Message, OptionCardData } from "@/state/store";
+import { loadLocale, setLocale } from "./i18n";
 import { eventOf, linesInARow, settledCardLine } from "./event-of";
 
 const NOW = Date.UTC(2026, 11, 23, 12);
@@ -156,5 +157,33 @@ describe("a turn whose reply came back but a step failed", () => {
       event: { kind: "routine", state: "checking-again", name: "Invoice check", at: NOW },
     } as unknown as Message;
     expect(eventOf(saved, { botId: "otto" })).toBeNull();
+  });
+});
+
+describe("the bots a line names", () => {
+  const job = (id: string, name: string, state: "working" | "replied"): Message =>
+    ({ id, role: "bot", kind: "activity", at: NOW, botJob: { id, side: "asked", peer: { botId: name.toLowerCase(), name }, title: "Plan", state } }) as Message;
+  const named = (line: ReturnType<typeof eventOf>) => line?.parts?.map((part) => typeof part === "string" ? part : [part.words, part.bots.map((bot) => bot.name)]);
+  const runOf = (...rows: Message[]) => {
+    const run = linesInARow(rows, (row) => eventOf(row, { botId: "otto" })).get(rows[0]!);
+    return run && run !== "joined" ? run.line : null;
+  };
+  afterEach(() => { setLocale("en"); });
+
+  it("marks the name itself, also when the same letters stand earlier in the sentence", () => {
+    expect(named(eventOf(job("1", "Message", "working"), { botId: "otto" }))).toEqual(["Messaged ", ["Message", ["Message"]]]);
+    expect(named(eventOf(job("1", "replied", "replied"), { botId: "otto" }))).toEqual([["replied", ["replied"]], " replied"]);
+  });
+
+  it("marks both names of two bots, and the count of more with every bot behind it", () => {
+    expect(named(runOf(job("1", "Juno", "working"), job("2", "Ember", "working")))).toEqual(["Messaged ", ["Juno", ["Juno"]], " and ", ["Ember", ["Ember"]]]);
+    expect(named(runOf(job("1", "Juno", "replied"), job("2", "Ember", "replied"), job("3", "Quill", "replied")))).toEqual([["3 bots", ["Juno", "Ember", "Quill"]], " replied"]);
+  });
+
+  it("does so in a language that puts the count last", async () => {
+    await loadLocale("pl");
+    const line = runOf(job("1", "Juno", "replied"), job("2", "Ember", "replied"), job("3", "Quill", "replied"));
+    expect(line?.words).toBe("Boty, które odpowiedziały: 3");
+    expect(named(line)).toEqual(["Boty, które odpowiedziały: ", ["3", ["Juno", "Ember", "Quill"]]]);
   });
 });

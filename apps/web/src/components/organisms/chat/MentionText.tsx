@@ -6,14 +6,12 @@ import { WebLink } from "./ChatLinks";
 import { openBot } from "@/state/thread-navigation";
 import { StoreRefContext } from "@/state/store-ref-context";
 import { BotAvatar } from "@/components/atoms/Avatar";
+import { BotName } from "@/components/atoms/tako/BotName";
 
 export function MentionChip({ bot }: { bot: MentionBot }) {
   const store = useContext(StoreRefContext);
   const className = "mention-highlight bot-identity mention-chip";
-  const body = <>
-    <BotAvatar bot={bot} size={16} animated={false} label="" />
-    <span className="mention-chip-at">@</span>{bot.name}
-  </>;
+  const body = <BotName bot={bot}><span className="mention-chip-at">@</span>{bot.name}</BotName>;
   if (!store || !bot.id) return <span className={className} data-bot-color={bot.color}>{body}</span>;
   const open = () => {
     const found = store.state().bots.find((one) => one.id === bot.id);

@@ -18,6 +18,7 @@ const CHATS_SHOWN = 3;
 const FILES_SHOWN = 4;
 
 const matches = (label: string, query: string) => !query || label.toLowerCase().includes(query);
+const holdsEveryWord = (name: string, query: string) => query.split(/\s+/).every((word) => name.toLowerCase().includes(word));
 
 export function madeInChat(messages: readonly Pick<Message, "document">[]): RefChoice[] {
   const seen = new Set<string>();
@@ -53,7 +54,7 @@ export function refChoices({ query, made, threads, threadId, files }: {
   return [
     ...made.filter((choice) => matches(choice.value.label, wanted)).slice(0, MADE_SHOWN),
     ...chats,
-    ...files.slice(0, FILES_SHOWN).map((file): RefChoice => ({ value: { kind: "file", path: file.path, label: file.name || fileRefLabel(file.path) }, section: "files", detail: file.folder })),
+    ...files.filter((file) => holdsEveryWord(file.name, wanted)).slice(0, FILES_SHOWN).map((file): RefChoice => ({ value: { kind: "file", path: file.path, label: file.name || fileRefLabel(file.path) }, section: "files", detail: file.folder })),
   ];
 }
 
@@ -85,7 +86,7 @@ export function useRefMentions({ draftId, threadId, folder, query, messages, nam
   const labels = picks.labels();
   const made = useMemo(() => madeInChat(messages ?? []), [messages]);
   const searching = offered.refs && query !== null && !queryAfterTag(query, [...names, ...labels, ...made.map((one) => one.value.label)]) ? query : null;
-  const { files, isWaiting, failed, askAgain } = useReferenceFiles(threadId, offered.files ? searching : null, folder);
+  const { files, failed, askAgain } = useReferenceFiles(threadId, offered.files ? searching : null, folder);
   const choices = useMemo(() => searching === null ? [] : refChoices({ query: searching, made, threads, threadId, files })
     .map((ref) => ({ id: `ref:${messageRefKey(ref.value)}`, name: ref.value.label, ref })), [searching, made, threads, threadId, files]);
   const gate = useRef<EnterGate>({ moved: false, rowsWhenTyped: false });
@@ -94,7 +95,7 @@ export function useRefMentions({ draftId, threadId, folder, query, messages, nam
     moved: () => { gate.current = { ...gate.current, moved: true }; },
     takes: (choice: { ref?: RefChoice } | undefined) => enterTakesRow(choice, gate.current),
   }), []);
-  return { picks, labels, choices, enterGate, isWaitingForFiles: isWaiting, filesFailed: failed, askForFiles: askAgain };
+  return { picks, labels, choices, enterGate, filesFailed: failed, askForFiles: askAgain };
 }
 
 type EnterGate = { moved: boolean; rowsWhenTyped: boolean };

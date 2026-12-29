@@ -1,7 +1,7 @@
 import { useContext, useId, useState, type ReactNode } from "react";
 import { ArrowRight, ChevronRight, SlidersHorizontal } from "@/icons";
 import { cn } from "@/lib/cn";
-import type { EventLine } from "@/lib/event-of";
+import { namingBots, type EventLine } from "@/lib/event-of";
 import { t } from "@/lib/i18n";
 import { changedOnManyBots, changedSettingsWords, movedRows, onlyInstructions, settingsTitle, settingWords } from "@/lib/settings-change";
 import { StoreContext } from "@/state/store";
@@ -140,7 +140,8 @@ export function SettingsChangedLine({ change, threadId, requestId, undone }: Set
   const words = useSettingWords();
   const { undo, undoing, error } = useUndo(threadId, requestId);
   const said = changedSettingsWords(change, words), owner = onlyInstructions(change)?.owner;
-  const line: EventLine = { icon: owner ? { kind: "bot", botId: owner.id, name: owner.name } : { kind: "glyph", name: "sliders" }, words: said, ring: false, arrow: true, tone: "quiet" };
+  const line: EventLine = owner ? namingBots("chat.line.instructionsUpdated", [{ botId: owner.id, name: owner.name }], { arrow: true })
+    : { icon: { kind: "glyph", name: "sliders" }, words: said, ring: false, arrow: true, tone: "quiet" };
   return (
     <div data-settings-change="" className="flex w-full flex-col items-center gap-1">
       <EventRow line={line} botId="" behind={<div className="w-full max-w-[560px] text-start"><ChangedSettings change={change} label={said} /></div>}

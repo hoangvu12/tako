@@ -87,9 +87,9 @@ describe("mention highlighting", () => {
     }));
     expect(html).toContain('<span class="mention-highlight bot-identity mention-chip" data-bot-color="blue">');
     expect(html).toContain('<span class="mention-chip-at">@</span>Atlas</span>');
-    expect(html).toContain('data-colour="#286ef9"');
+    expect(html).toContain('fill:#286ef9');
     expect(html).toContain('data-bot-color="red"');
-    expect(html).toContain('data-colour="#ef3a3f"');
+    expect(html).toContain('fill:#ef3a3f');
   });
   it("highlights known mentions in prose, lists and tables", () => {
     const html = renderToStaticMarkup(createElement(ChatMarkdown, {

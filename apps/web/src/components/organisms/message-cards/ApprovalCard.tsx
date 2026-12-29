@@ -20,7 +20,7 @@ import { askFirstLine } from "@/lib/ask-first";
 import { TriggerCard } from "@/components/organisms/routines/TriggerCard";
 import { ASK_CARD } from "./AskCard";
 import { EventRow } from "@/components/organisms/chat/EventRow";
-import { listOf, type EventLine, type LineIcon, type LineOpens } from "@/lib/event-of";
+import { listOf, namingBots, type EventLine, type LineIcon, type LineOpens } from "@/lib/event-of";
 import type { IconName } from "@/components/atoms/icons/Icon";
 import { CardHint } from "./CardHint";
 import { lowerFirst } from "@/lib/lower-first";
@@ -184,11 +184,11 @@ export function appliedLines(card: OptionCardData): EventLine[] {
   }
   if (card.skillsChange) return canBeUndone(card.skillsChange) ? [skillsLine(card.skillsChange)] : [];
   const setup = card.teamSetupRequest;
-  if (setup?.deletion) return [quiet({ kind: "bot", name: setup.deletion.name }, t("chat.line.botDeleted", { name: setup.deletion.name }))];
+  if (setup?.deletion) return [namingBots("chat.line.botDeleted", [{ name: setup.deletion.name }])];
   if (setup?.result) {
     const bots = (action: "created" | "updated") => setup.result!.bots.filter((bot) => bot.action === action);
     const named = (key: "chat.line.botCreated" | "chat.line.botUpdated", made: ReturnType<typeof bots>) =>
-      made.length ? [quiet({ kind: "bot", botId: made[0]!.id, name: made[0]!.name }, t(key, { name: listOf(made.map((bot) => bot.name)) }))] : [];
+      made.length ? [namingBots(key, made.map((bot) => ({ botId: bot.id, name: bot.name })))] : [];
     const created = bots("created");
     return [
       ...named("chat.line.botCreated", created).map((line) => created.length === 1 ? leading(line, { kind: "bot", botId: created[0]!.id }) : line),

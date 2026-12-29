@@ -4,6 +4,8 @@ import { useSettledText } from "@/lib/use-settled-text";
 import type { ReferenceFile } from "../../../../../packages/shared/references";
 import { snapshotArrays } from "../api";
 import type { Read } from "./read";
+import type { Bot } from "../store";
+import { useReadAhead } from "./read-ahead";
 import { useRead } from "./use-read";
 
 const FILES_ON_DISK_SEND_NO_EVENT_MS = 60_000;
@@ -20,9 +22,12 @@ const filesOf = (threadId: string, query: string, folder: string | undefined): R
 
 export interface OfferedFiles {
   files: ReferenceFile[];
-  isWaiting: boolean;
   failed: boolean;
   askAgain(): Promise<void>;
+}
+
+export function useReferenceFilesAhead(bot: Bot | undefined, isTyping: boolean): void {
+  useReadAhead(bot ?? {}, bot && isTyping ? filesOf(bot.threadId, "", bot.cwd ?? undefined) : null);
 }
 
 export function useReferenceFiles(threadId: string, typed: string | null, folder: string | undefined): OfferedFiles {
@@ -32,5 +37,5 @@ export function useReferenceFiles(threadId: string, typed: string | null, folder
   const [last, setLast] = useState<{ threadId: string; files: ReferenceFile[] } | null>(null);
   if (value && (last?.files !== value.files || last.threadId !== threadId)) setLast({ threadId, files: value.files });
   const files = value?.files ?? (last?.threadId === threadId ? last.files : undefined);
-  return { files: (isWanted && files) || NONE, isWaiting: isWanted && !files && !failed, failed, askAgain };
+  return { files: (isWanted && files) || NONE, failed, askAgain };
 }

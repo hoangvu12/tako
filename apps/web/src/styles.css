@@ -58,9 +58,7 @@
   font-weight: 500;
 }
 .mention-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25em;
+  display: inline-block;
   position: relative;
   max-width: 100%;
   margin-inline: -0.25em -0.4em;
@@ -69,10 +67,13 @@
   background-color: transparent;
   font: inherit;
   font-weight: 500;
-  line-height: 1.375;
-  vertical-align: bottom;
+  overflow-x: clip;
   text-align: start;
+  text-overflow: ellipsis;
   white-space: nowrap;
+}
+.mention-chip .bot-name {
+  font-weight: 600;
 }
 button.mention-chip {
   cursor: pointer;
@@ -86,6 +87,11 @@ button.mention-chip:focus-visible {
   outline-offset: 1px;
 }
 button.place-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+  line-height: 1.375;
+  vertical-align: bottom;
   background-color: color-mix(in srgb, currentColor 13%, transparent);
   margin-inline: 0;
   overflow-wrap: anywhere;
@@ -124,6 +130,9 @@ button.place-chip:is(:hover, :focus-visible) {
   margin-block: -6px;
   margin-inline: 2px 5px;
   vertical-align: middle;
+}
+.mention-chip .name-face {
+  margin-inline: 1.5px 0.3em;
 }
 .name-faces {
   margin-inline-end: 6px;
