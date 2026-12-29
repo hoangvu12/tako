@@ -21,6 +21,7 @@ export const X_CHAINS: Readonly<Record<XAsk, readonly XProviderId[]>> = {
 
 const TIMEOUT_MS: Readonly<Record<XProviderId, number>> = { session: 60_000, treg: 36_000, nitter: 14_000, fxtwitter: 8_000, syndication: 10_000, oembed: 10_000 };
 const BREAKER = { streak: 5, window: 20, minCalls: 10, rate: 0.5, windowMs: 5 * 60_000, openMs: 5 * 60_000 };
+const MIRRORS: ReadonlySet<XProviderId> = new Set(["fxtwitter", "nitter"]);
 const JUDGED_BY_STREAK_ONLY: ReadonlySet<XProviderId> = new Set(["nitter"]);
 const CACHE_ENTRIES = 500;
 /** Failures that say a route is unwell; others (a bad query, a missing post, a key to fix) are the ask's. */
@@ -145,7 +146,7 @@ export class XRouter {
   async #chain(action: XAction, input: object, call: XCall, link: string, run: (provider: XProvider, call: XCall) => Promise<Answer> | undefined, personal: boolean): Promise<Walked> {
     const ask: XAsk = action === "post" && (input as { replies?: boolean }).replies ? "postReplies" : action;
     let emptyAnswer: Answer | null = null;
-    let postAlone: XPostWithReplies | null = null;
+    let partial: Answer | null = null;
     let notFound: XResearchError | null = null;
     let refused: XResearchError | null = null;
     let actionable: XResearchError | null = null;
@@ -179,9 +180,11 @@ export class XRouter {
       breaker.trying = false;
       if (answer === undefined) continue;
       const withNote = tell ? { ...answer, note: joined(tell, answer.note) } : answer;
-      if (ask === "postReplies" && !(withNote as XPostWithReplies).replies) {
-        this.#outcome(breaker, id, ask, "empty", started);
-        postAlone ??= withNote as XPostWithReplies;
+      const lacksReplies = ask === "postReplies" && !(withNote as XPostWithReplies).replies;
+      const leavesGap = MIRRORS.has(id) && isList(answer) && answer.more && (input as { sinceId?: string }).sinceId !== undefined;
+      if (lacksReplies || leavesGap) {
+        this.#outcome(breaker, id, ask, lacksReplies ? "empty" : "ok", started);
+        partial ??= withNote;
         continue;
       }
       // An empty list is an answer when the ask was for what is new since a post, or when the route speaks for X.
@@ -193,7 +196,7 @@ export class XRouter {
       this.#outcome(breaker, id, ask, "ok", started);
       return { answer: withNote };
     }
-    if (postAlone) return { answer: withoutReplies(postAlone) };
+    if (partial) return { answer: isList(partial) ? partial : withoutReplies(partial as XPostWithReplies) };
     if (emptyAnswer) return { answer: emptyAnswer };
     if (notFound) return { error: notFound };
     if (refused) return { error: refused };
@@ -243,7 +246,10 @@ export class XRouter {
   #outcome(breaker: Breaker, id: XProviderId, ask: XAsk, outcome: "ok" | "err" | "empty", started: number, code?: string): void {
     const ms = this.#now() - started;
     trail("x.provider", { provider: id, action: ask, outcome, ms, ...(code ? { code } : {}) });
-    if (outcome === "empty") return;
+    if (outcome === "empty") {
+      breaker.streak = 0;
+      return;
+    }
     const ok = outcome === "ok";
     breaker.results.push({ at: this.#now(), ok });
     if (breaker.results.length > BREAKER.window * 2) breaker.results.splice(0, breaker.results.length - BREAKER.window);

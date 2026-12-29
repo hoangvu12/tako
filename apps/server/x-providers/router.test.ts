@@ -112,17 +112,22 @@ describe("x_search router", () => {
     expect(router.health().find((row) => row.id === "syndication")).toMatchObject({ state: "open", streak: 1 });
   });
 
-  it("keeps asking the Nitter mirror while it fails every other time, and stops after five failures in a row", async () => {
-    const time = clock();
-    let n = 0;
-    const search = vi.fn(async () => { if (n++ % 2 === 0) throw down(); return list("1"); });
-    const router = new XRouter({ providers: [provider("nitter", { search })], now: time.now });
-    const ask = (query: string) => router.client(call).search({ query, sort: "latest", limit: 5 }).catch(() => null);
-    for (let i = 0; i < 20; i++) await ask(`q${i}`);
-    expect(search).toHaveBeenCalledTimes(20);
-    search.mockImplementation(async () => { throw down(); });
-    for (let i = 20; i < 30; i++) await ask(`q${i}`);
-    expect(search).toHaveBeenCalledTimes(25);
+  it("keeps asking the Nitter mirror while it fails every other time or finds nothing in between, and stops after five failures in a row", async () => {
+    let turn = 0;
+    const answers = [down, () => list("1"), down, down, down, down, () => list(), down, down, down, down, () => list("1"), down, down, down, down, down];
+    const search = vi.fn(async () => { const got = answers[turn++]!(); if (got instanceof Error) throw got; return got; });
+    const router = new XRouter({ providers: [provider("nitter", { search })] });
+    for (let i = 0; i < 20; i++) await router.client(call).search({ query: `q${i}`, sort: "latest", limit: 5 }).catch(() => null);
+    expect(search).toHaveBeenCalledTimes(answers.length);
+  });
+
+  it("asks treg for a watch the mirror's page leaves a gap in, and keeps the mirror's posts when treg can't", async () => {
+    const treg = vi.fn(async () => list("9", "8", "7"));
+    const router = new XRouter({ providers: [provider("fxtwitter", { userPosts: async () => ({ ...list("9"), more: true }) }), provider("treg", { userPosts: treg })] });
+    const watch = { handle: "a", limit: 5, sinceId: "3", includeReplies: false };
+    expect((await router.client(call).userPosts(watch)).posts).toHaveLength(3);
+    treg.mockImplementation(async () => { throw down(); });
+    expect(await router.client(call).userPosts({ ...watch, sinceId: "4" })).toMatchObject({ more: true, posts: [{ id: "9" }] });
   });
 
   it("gives up on a route that hangs, as a failure", async () => {

@@ -59,7 +59,8 @@ export function createFxTwitterProvider(options: HttpOptions = {}): XProvider {
       const body = await ask(`${MIRROR_URL}/2/profile/${input.handle}/statuses`, X_MESSAGES.accountNotOnMirror(input.handle), options);
       const posts = rowsOf(at(body, "results")).map(toMirroredPost).filter((post) => post !== null);
       if (!posts.length) throw unavailable();
-      return mirroredPosts(SITE, posts, input, isBy(input.handle));
+      const isOwn = isBy(input.handle);
+      return mirroredPosts(SITE, posts, input, (post) => isOwn(post) && !post.isReply);
     },
     async profile(handle: string): Promise<XProfile> {
       const user = mirrorUser(await ask(mirrorAccountUrl(handle), X_MESSAGES.accountNotOnMirror(handle), options), handle);

@@ -101,7 +101,7 @@ describe("FxTwitter's mirror", () => {
   it("reads an account's own posts newest first, tells a watch what is new, and leaves replies to other routes", async () => {
     const older = { ...status, id: "2136000000000000004", text: "Fog until noon." };
     const repost = { ...status, id: "2136000000000000006", author: { screen_name: "slowrail" } };
-    const reading = mirror("2/profile/quietcove/statuses", 200, { results: [status, repost, older], cursor: { bottom: "next" } });
+    const reading = mirror("2/profile/quietcove/statuses", 200, { results: [status, repost, { ...reply, id: "2136000000000000005", author: COVE }, older], cursor: { bottom: "next" } });
     const input = { handle: "quietcove", limit: 20, includeReplies: false };
     expect(await reading.userPosts!(input, call)).toMatchObject({ newestId: status.id, more: true, note: expect.stringContaining("mirror"), posts: [{ text: "Harbour lights are on.", reposts: 5 }, { text: "Fog until noon." }] });
     expect(await reading.userPosts!({ ...input, sinceId: older.id }, call)).toMatchObject({ more: false, posts: [{ id: status.id }] });
