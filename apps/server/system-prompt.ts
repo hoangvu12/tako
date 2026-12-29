@@ -32,7 +32,7 @@ export function userProfileSystemPrompt(profile?: { aboutMe?: string }): string 
 /** Sections that change between turns of one conversation. A driver keys its per-thread CLI process on the rest;
  * otherwise every change relaunches it and the provider re-uploads the conversation at the cache-write rate. */
 const VOLATILE_SECTIONS = new Set(["mentions",
-  "plan", "assignment", "routine-execution", "skill-instructions", "skill-changes", "known-jobs", "playbooks", "device-place", "files", "sandbox", "own-files", "just-do-it", "automation-reply", "memory-changes"]);
+  "plan", "assignment", "routine-execution", "skill-changes", "known-jobs", "playbooks", "device-place", "files", "sandbox", "own-files", "just-do-it", "automation-reply", "memory-changes"]);
 
 /** One standing rule for a bridged turn, so every tool name the prompt, a description or a result gives
  * stays reachable. It names no tools, so it is the same for every turn, and it holds only if the bridge

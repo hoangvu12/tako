@@ -116,11 +116,9 @@ describe("buildSystemPrompt", () => {
   it("keeps a turn's switched-on instructions volatile, and setup and the webhook's untrusted-data rule stable", () => {
     const built = buildSystemPrompt("You are Kiwi.", "", [
       { id: "setup", label: "Setup", text: " Set yourself up." },
-      { id: "skill-instructions", label: "Skill instructions", text: " Use the deploy skill." },
       { id: "routine-execution", label: "Routine execution", text: ROUTINE_EXECUTION_PROMPT },
       { id: "webhook", label: "Webhook provenance", text: WEBHOOK_PROMPT },
     ]);
-    expect(built.volatile).toContain("Use the deploy skill.");
     expect(built.volatile).toContain(ROUTINE_EXECUTION_PROMPT);
     expect(built.stable).toBe(`${head("You are Kiwi. Set yourself up.")}${setup(WEBHOOK_PROMPT)}`);
   });

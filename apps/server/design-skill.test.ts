@@ -11,8 +11,8 @@ import { SPILL_BYTES } from "./tool-output-file.ts";
 const SKILLS = join(import.meta.dirname, "..", "..", "skills");
 const shipped = loadBundledSkills(SKILLS);
 const design = shipped.find(({ manifest }) => manifest.id === "design")!;
-const withoutDesign = shipped.filter((skill) => skill !== design);
-const LINE = `Built-in skill design (open it with read_skill, name design): ${design.manifest.description}`;
+const withoutLines = shipped.filter(({ manifest }) => !manifest.readOnDemand);
+const LINES = ["design", "social-posts"].map((id) => `Built-in skill ${id} (open it with read_skill, name ${id}): ${shipped.find(({ manifest }) => manifest.id === id)!.manifest.description}`);
 const ENGINES = ["cursorAgent", "openai-compat", "claudeAgent", "codex"].map((driverKind) => ({ instanceId: driverKind, driverKind }));
 
 const cleanup: string[] = [];
@@ -27,7 +27,7 @@ const lines = (text: string) => text.split("\n").filter(Boolean);
 function builtIn(id: string, manifest: object, files: Record<string, string>): BundledSkill {
   const root = mkdtempSync(join(tmpdir(), "built-in-skill-"));
   cleanup.push(root);
-  const all = { "manifest.json": JSON.stringify({ id, name: id, version: "1.0.0", description: `Does ${id}.`, triggerTerms: [], ...manifest }),
+  const all = { "manifest.json": JSON.stringify({ id, name: id, version: "1.0.0", description: `Does ${id}.`, ...manifest }),
     "SKILL.md": `---\nname: ${id}\n---\nMain page of ${id}.\n`, ...files };
   for (const [path, text] of Object.entries(all)) {
     mkdirSync(dirname(join(root, id, path)), { recursive: true });
@@ -37,17 +37,17 @@ function builtIn(id: string, manifest: object, files: Record<string, string>): B
 }
 
 describe("the design skill", () => {
-  it("adds one line to a bot's skills index on every engine, whether or not it has skills of its own", () => {
+  it("and the social posts skill each add one line to a bot's skills index on every engine, whether or not it has skills of its own", () => {
     const { skills, newBot } = withBundled();
     const bare = newBot();
     const skilled = newBot({}, ["weekly-report"]);
-    const without = withBundled(withoutDesign).skills;
+    const without = withBundled(withoutLines).skills;
     for (const engine of ENGINES) {
       expect(without.skillsIndex(bare, bare.threadId, engine), engine.driverKind).toBe("");
-      expect(lines(skills.skillsIndex(bare, bare.threadId, engine)), engine.driverKind).toEqual([LINE]);
+      expect(lines(skills.skillsIndex(bare, bare.threadId, engine)), engine.driverKind).toEqual(LINES);
       const own = lines(without.skillsIndex(skilled, skilled.threadId, engine));
       if (["cursorAgent", "openai-compat"].includes(engine.driverKind)) expect(own.join("\n"), engine.driverKind).toContain("weekly-report");
-      expect(lines(skills.skillsIndex(skilled, skilled.threadId, engine)), engine.driverKind).toEqual([LINE, ...own]);
+      expect(lines(skills.skillsIndex(skilled, skilled.threadId, engine)), engine.driverKind).toEqual([...LINES, ...own]);
     }
   });
 
@@ -77,7 +77,7 @@ describe("the design skill", () => {
       const bot = newBot({ toolScope });
       return skills.skillsIndex(bot, bot.threadId, ENGINES[0]);
     };
-    expect(lines(index({ allow: ["native:*", "mcp:agents:read_skill", "mcp:agents:draw_design"] }))).toEqual([LINE]);
+    expect(lines(index({ allow: ["native:*", "mcp:agents:read_skill", "mcp:agents:draw_design"] }))).toEqual(LINES);
     expect(index({ allow: ["native:*"] })).toBe("");
     expect(index({ deny: ["mcp:agents:*"] })).toBe("");
   });

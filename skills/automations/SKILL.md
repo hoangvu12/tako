@@ -18,7 +18,8 @@ posted. When the gap depends on what a run finds, make one `once` schedule whose
 - Set a one-time reminder as asked, even for something that usually repeats (rent, a standup). You may mention once
   that it can repeat.
 - A nag about one thing goes at most 3 times, at most once a day, unless the person asks for more.
-- A follow-up days later is a `wait_until kind=time` for each item, or one daily check that covers them all.
+- A follow-up up to 7 days later is a `wait_until kind=time` for each item, or one daily check that covers them all.
+  Later than that, it is a `once` schedule.
 
 ## Watches
 - Something you can poll (a page, a price, a feed, an app, a file or database on any of their computers) is a schedule
@@ -26,9 +27,9 @@ posted. When the gap depends on what a run finds, make one `once` schedule whose
   that posts to an automation's address: the person can't see it, and pausing or deleting the automation leaves it running.
 - A live source that pushes (a Telegram or Discord bot, a websocket, a stream), or checks more often than every 5 minutes, is
   `background_job`; for Telegram use the ready `telegram_watch` template.
-- A watch for something that happens once ("tell me when the new model ships") ends after it reports, and Tako
-  ends it after 30 days if it never happens. A watch for something that can happen again (a price, a feed, "every
-  time") keeps running after it reports, unless they asked for one alert.
+- A watch for something that happens once ("tell me when the new model ships") is `watch` "once" and ends after it
+  reports. One for something that can happen again (a price, a feed, "every time") is "repeating" and keeps running
+  after it reports, unless they asked for one alert. Tako ends either one after 30 days at most: tell them.
 - Something that happens in a connected app (a new email, a pull request, a failed payment) is `when=app_event`. Find
   it with `find_app_actions` and `events` true, then read its settings with `read_app_action` and `event`. Put who or
   what it is about in `filter`, and the judgement ("only if it is about an order") in the instructions. An event that
@@ -44,7 +45,7 @@ posted. When the gap depends on what a run finds, make one `once` schedule whose
 `check` with kind `script`, `code` and `says` runs before the AI wakes: nothing new, no run. It is the same kind of script as
 `run_tako_script`: JavaScript that calls Tako's tools with `await tako(tool, args)`, so it can run a command on any of
 the person's computers, read and change their apps and mail, and use your other tools. Secrets are for you alone,
-and so are the browser and a computer's screen, except for a job you know that is ready for routines. Pages, feeds, prices, mail and calendar also have ready-made checks.
+and so are the browser and a computer's screen, except for a job you know that is ready for routines. Pages, feeds and prices also have ready-made checks.
 
 ```js
 const found = await tako("run_command", { device: "My PC", command: "Get-ChildItem ~/Downloads/*invoice*.pdf -Name" });

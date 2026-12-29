@@ -5072,28 +5072,6 @@ describe("harness HTTP API", () => {
     }
   });
 
-  it("mounts the social-posts skill, with the folder that holds its template, when the person asks for a social post", async () => {
-    const bot = (await api("POST", "/api/bots", {})).body.bot;
-    try {
-      expect((await api("PATCH", `/api/bots/${bot.id}`, {
-        modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
-      })).status).toBe(200);
-      rmSync(fakeClaudeDump, { force: true });
-      expect((await api("POST", `/api/bots/${bot.id}/messages`, {
-        text: "Write a LinkedIn post about our launch",
-      })).status).toBe(202);
-      const seen = await readJsonFileWhenReady<{ systemPrompt?: string }>(fakeClaudeDump, 15_000);
-      const system = seen.systemPrompt ?? "";
-      const root = /<tako-skill id="social-posts" version="[^"]+" root="([^"]+)">/.exec(system)?.[1];
-      expect(root).toBeTruthy();
-      expect(existsSync(join(root!, "posts.html"))).toBe(true);
-      expect(system).toContain("show_html");
-    } finally {
-      await api("POST", `/api/bots/${bot.id}/interrupt`);
-      await api("DELETE", `/api/bots/${bot.id}`);
-    }
-  });
-
   it("injects the bot's standing instructions (soul) into a real turn, directly after the persona", async () => {
     const bot = (await api("POST", "/api/bots", { name: "Kestrel", title: "Tracker" })).body.bot;
     try {
@@ -5451,26 +5429,6 @@ describe("harness HTTP API", () => {
     } finally {
       await api("POST", `/api/bots/${bot.id}/interrupt`);
       await api("DELETE", `/api/bots/${bot.id}`);
-    }
-  });
-
-  it("mounts a skill only for the latest request", async () => {
-    const bot = (await api("POST", "/api/bots", { modelSelection: { instanceId: "claude", model: "claude-sonnet-5" }, requireAvailableModel: true })).body.bot;
-    const busy = async () => (await api("GET", "/api/bots?messages=0")).body.bots.find((candidate: { id: string }) => candidate.id === bot.id)?.busy;
-    const systemFor = async (text: string) => {
-      rmSync(fakeClaudeDump, { force: true });
-      expect((await api("POST", `/api/bots/${bot.id}/messages`, { text })).status).toBe(202);
-      const seen = await readJsonFileWhenReady<{ systemPrompt?: string }>(fakeClaudeDump);
-      expect((await api("POST", `/api/bots/${bot.id}/interrupt`, {})).status).toBe(200);
-      await expect.poll(busy, { timeout: 5_000 }).toBe(false);
-      return seen.systemPrompt ?? "";
-    };
-    try {
-      expect(await systemFor("Write a LinkedIn post about our launch")).toContain('<tako-skill id="social-posts"');
-      expect(await systemFor("now give me a short status update")).not.toContain('<tako-skill id="social-posts"');
-    } finally {
-      await api("POST", `/api/bots/${bot.id}/interrupt`, {}).catch(() => undefined);
-      expect((await api("DELETE", `/api/bots/${bot.id}`)).status).toBe(200);
     }
   });
 
