@@ -106,3 +106,15 @@ it("looks into it again after a restart cut that look off", async () => {
   await world.restart((state: Saved) => { state.slotsHandledUntil = Date.now(); });
   await expect.poll(async () => (await followUps()).map(({ about, outcome }) => [about, outcome.kind]), { timeout: 60_000 }).toEqual([["Garden fence", "quiet"], ["Garden fence", "failed"], ["Shed permit", "quiet"]]);
 }, 150_000);
+
+it("tries a look into one matter once more when it failed", async () => {
+  askToLookInto("Old boiler", "Whether the old boiler is still allowed", []);
+  await world.write(world.main, "Remind me: Old boiler.");
+  await expect.poll(async () => (await followUps())[0], { timeout: 60_000 }).toMatchObject({ about: "Old boiler", outcome: { kind: "failed" } });
+  askToLookInto("Old boiler", "Whether the old boiler is still allowed");
+  await world.restart((state: Saved & { passes: Array<{ retryAt?: number }> }) => {
+    state.slotsHandledUntil = Date.now();
+    for (const pass of state.passes) pass.retryAt = Math.min(pass.retryAt ?? Infinity, Date.now());
+  });
+  await expect.poll(async () => (await followUps())[0], { timeout: 60_000 }).toMatchObject({ about: "Old boiler", outcome: { kind: "quiet" } });
+}, 150_000);

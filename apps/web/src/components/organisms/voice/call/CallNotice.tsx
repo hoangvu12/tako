@@ -197,7 +197,7 @@ export function OtherDeviceNotice({ remote, ...placed }: Placed & { remote: Live
   const { state, dispatch } = useStore();
   const onPhone = remote.client === "ios" || remote.client === "android";
   return (
-    <Notice {...placed} warns={false} text={t("call.live.onPhone", { name: placed.bot.name, device: !onPhone && remote.calledFrom ? remote.calledFrom.name : t(DEVICE[remote.client]) })}
+    <Notice {...placed} warns={false} text={t(remote.paused ? "call.live.onHold" : "call.live.onPhone", { name: placed.bot.name, device: !onPhone && remote.calledFrom ? remote.calledFrom.name : t(DEVICE[remote.client]) })}
       last={<HangUpButton onClick={() => void hangUpOnOtherDevice(remote.callId, state.liveCallVersion, dispatch)} />} />
   );
 }

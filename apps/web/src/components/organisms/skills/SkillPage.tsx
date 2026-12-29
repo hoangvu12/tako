@@ -86,7 +86,7 @@ function FileCard({ skill, file: { path, content }, saves, isNewest, askAgain }:
           <div className="flex items-center justify-end gap-2 p-1 ps-[var(--row-x,8px)]">
             <Problem at="inline" className="min-w-0 flex-1 wrap-anywhere">{problem}</Problem>
             <Button size="row" disabled={busy} onClick={() => setDraft(null)}>{t("common.cancel")}</Button>
-            <Button look="primary" size="row" busy={busy} disabled={isOutdated || !isNewest || !draft.text.trim() || draft.text === content}
+            <Button look="primary" size="row" busy={busy} disabled={isOutdated || !isNewest || (path === INSTRUCTIONS_FILE && !draft.text.trim()) || draft.text === content}
               onClick={() => void save(draft)}>{t("common.save")}</Button>
           </div>
         )}

@@ -9,7 +9,7 @@ export interface LocalBrowserState {
   closed: { at: number; tabs: ClosedTabView[] } | null;
 }
 
-export type LocalBrowserFixture = LocalBrowserState & { tabs?: ClosedTabView[]; working?: boolean };
+export type LocalBrowserFixture = LocalBrowserState & { tabs?: ClosedTabView[] };
 let fixture: LocalBrowserFixture | null = null;
 export function setLocalBrowserFixture(next: LocalBrowserFixture | null): void { fixture = next; }
 export const localBrowserFixture = (): LocalBrowserFixture | null => fixture;
@@ -69,8 +69,7 @@ export function tabLetter(title: string, url: string): string {
   return (source.match(/[\p{L}\p{N}]/u)?.[0] ?? "·").toUpperCase();
 }
 
-export function browserHeadline({ busy, turnStartedAt, actedAt, working }: { busy: boolean; turnStartedAt: number | undefined; actedAt: number | null; working?: boolean }): "browsing" | "open" {
-  if (working) return "browsing";
+export function browserHeadline({ busy, turnStartedAt, actedAt }: { busy: boolean; turnStartedAt: number | undefined; actedAt: number | null }): "browsing" | "open" {
   return busy && actedAt !== null && actedAt >= (turnStartedAt ?? 0) ? "browsing" : "open";
 }
 

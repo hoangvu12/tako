@@ -2437,6 +2437,7 @@
   "call.live.unmute": "Увімкнути звук",
   "call.live.hangUp": "Завершити дзвінок",
   "call.live.onPhone": "{name} розмовляє через {device}",
+  "call.live.onHold": "Дзвінок із {name} через {device} на утриманні",
   "call.live.device.ios": "iPhone",
   "call.live.device.android": "телефон Android",
   "call.live.device.desktop": "інше вікно",

@@ -2331,6 +2331,7 @@
   "call.live.micMissing": "Nie znaleziono mikrofonu. Podłącz mikrofon, a następnie spróbuj ponownie.",
   "call.live.connecting": "Łączenie…",
   "call.live.onPhone": "{name} prowadzi rozmowę na żywo — {device}",
+  "call.live.onHold": "Rozmowa z {name} jest wstrzymana — {device}",
   "call.live.mute": "Wycisz",
   "call.live.unmute": "Wyłącz wyciszenie",
   "call.live.hangUp": "Rozłącz",

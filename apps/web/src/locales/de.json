@@ -3611,6 +3611,7 @@
   "call.live.micMissing": "Es wurde kein Mikrofon gefunden. Schließe eines an und versuche es dann erneut.",
   "call.live.connecting": "Verbindung wird hergestellt…",
   "call.live.onPhone": "{name} ist in einem Live-Anruf über {device}",
+  "call.live.onHold": "Der Anruf mit {name} über {device} wird gehalten",
   "call.live.mute": "Stummschalten",
   "call.live.unmute": "Stummschaltung aufheben",
   "call.live.hangUp": "Auflegen",

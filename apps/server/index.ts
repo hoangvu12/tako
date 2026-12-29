@@ -3227,8 +3227,7 @@ const blockedSteps = createBlockedSteps(); const permissions = createDecide({
   scriptYeses, blocks: blockedSteps, folder: ({ bot, threadId }) => store.taskByThread(bot.id, threadId)?.cwd ?? store.bot(bot.id)?.cwd ?? workspaceDir(bot.id),
   reviewer: sideJobs.permissionReviewer, rules: savedRules.read, around: aroundTheStep, modeNow: ({ bot, threadId }) => turnMode(bot, threadId),
   allowedBeforehand: ({ bot, threadId }) => proactive.fence.actsUnderRules(threadId) ? {
-    mode: ownMode(bot.id, threadId),
-    purchases: checkIn.purchases,
+    mode: checkIn.mayAct() ? ownMode(bot.id, threadId) : "read-only", purchases: checkIn.purchases, done: checkIn.done,
     refused: (step) => proactive.looks.wasRefused(threadId, shownStep(step)),
   } : undefined,
   rows: (threadId) => store.activePath(threadId), wordsInOtherChats: (botId, threadId, key) => cardsAbout(key).flatMap((row) => row.threadId !== threadId && store.botByThread(row.threadId)?.id === botId ? wordOn(row, row.threadId, key) : []), language: threadLanguage, log: (row) => appendDecision(DATA_DIR, { ...row, unattended: isUnattended(row.botId, row.threadId) || undefined }),

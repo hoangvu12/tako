@@ -3300,6 +3300,7 @@
   "call.live.micMissing": "No se encontró ningún micrófono. Conecta uno e inténtalo de nuevo.",
   "call.live.connecting": "Conectando…",
   "call.live.onPhone": "{name} está en una llamada en vivo desde {device}",
+  "call.live.onHold": "La llamada con {name} desde {device} está en espera",
   "call.live.mute": "Silenciar",
   "call.live.unmute": "Desactivar silencio",
   "call.live.hangUp": "Colgar",

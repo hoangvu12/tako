@@ -7,21 +7,21 @@ import { fixtureApi, mountPreview, NO_HOT_RELOAD_IN_A_PREVIEW, REPO_ROOT, type M
 import { openGalleryTab, type GalleryTab } from "./chat-gallery/cdp.ts";
 import { runLanes, uiLanes } from "./ui-lanes.ts";
 import type { LayoutIssue } from "./chat-gallery/layout-audit.ts";
-import type { AppSettingsSection, BotSettingsSection } from "../../apps/web/src/state/store.tsx";
+import { ADVANCED_PAGES, SETTINGS_PANES } from "../../packages/shared/app-places.ts";
 import { NOTICES } from "../../apps/web/src/lib/notices.ts";
+import { BEAT_ORDER, type BeatId } from "../../apps/web/src/lib/onboarding.ts";
 
 const enabled = process.env.TAKO_UI_E2E === "1";
 if (!enabled) console.log("skipping the surfaces gallery: set TAKO_UI_E2E=1 for isolated browser qualification");
 
-const SETTINGS: AppSettingsSection[] = [
-  "general", "appearance", "looks", "engines", "connections", "apps", "computer", "logins", "usage",
-  "backups", "skills", "import", "updates", "texting", "advanced", "builder", "about",
-  "experimental", "companion", "remote", "desktopWorkspaces",
-];
-const PANEL: BotSettingsSection[] = [
-  "overview", "identity", "soul", "skills", "memory", "library", "routines", "access", "model", "permissions", "voice",
-  "history", "usage", "computer",
-];
+const SETTINGS_PANE = new Map([...ADVANCED_PAGES.flatMap(({ sections }) => sections.map((section) => [section, "advanced"] as const)),
+  ...SETTINGS_PANES.filter(({ id }) => id !== "advanced" && id !== "bots").flatMap(({ id, sections }) => sections.map((section) => [section, id] as const)), ["advanced", "advanced"] as const]);
+const PANEL: Record<string, string> = {
+  overview: "[data-panel-tabpanel=details]", model: "[data-panel-tabpanel=details]", history: "[data-panel-tabpanel=details]", usage: "[data-panel-tabpanel=details]",
+  library: "[data-panel-tabpanel=advanced]", access: "[data-panel-tabpanel=advanced]", voice: "[data-panel-tabpanel=advanced]",
+  identity: "#settings-panel-bots", soul: "#settings-panel-bots", skills: "#settings-panel-bots", memory: "#settings-panel-bots",
+  permissions: "#settings-panel-bots", routines: "[data-panel-page-view=routines]",
+};
 const DIALOGS: Record<string, string> = {
   shortcuts: `{ type: "toggleShortcuts", open: true }`,
   "connect-apps": `{ type: "togglePlugins", open: true, surface: "apps" }`,
@@ -29,7 +29,7 @@ const DIALOGS: Record<string, string> = {
   computer: `{ type: "toggleComputer", open: true }`,
   "welcome-replay": `{ type: "toggleWelcome", open: true }`,
 };
-const ONBOARDING = ["welcome", "account", "ai"];
+const ONBOARDING: readonly BeatId[] = BEAT_ORDER;
 /** Typing into the composer the way a person does, so React sees the change. */
 const TYPE = (text: string) => `(() => { const field = document.querySelector("textarea[aria-label]"); if (!field) return false; field.focus();
   Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field, ${JSON.stringify(text)});
@@ -41,9 +41,9 @@ const PICKER_STARRED = `(async () => { if (!(await ${OPEN_PICKER})) return false
   if (stars.length < 3) return false; stars[1].click(); await new Promise((done) => setTimeout(done, 100)); stars[2].click();
   await new Promise((done) => setTimeout(done, 100)); document.querySelector('[data-picker-tab="starred"]').click();
   return new Promise((done) => setTimeout(() => done(document.querySelectorAll("[data-picker-list] [data-model-row]").length === 2), 300)); })()`;
-const CHAT: Record<string, { open: string | null; run?: string }> = {
+const CHAT: Record<string, Pick<Surface, "open" | "run" | "shows">> = {
   empty: { open: `{ type: "select", id: window.__surfaceGallery.botId }` },
-  typing: { open: `{ type: "select", id: window.__surfaceGallery.botId }`, run: TYPE("Can you sort out the payouts report and book the call for Monday?") },
+  typing: { shows: "[data-composer-send]", open: `{ type: "select", id: window.__surfaceGallery.botId }`, run: TYPE("Can you sort out the payouts report and book the call for Monday?") },
   error: { open: `{ type: "error", message: "Couldn't reach the server. Check your connection and try again." }` },
   notice: { open: `{ type: "notice", notice: { kind: "note", botName: null, text: "Pepper is set up. Say hi to get started." } }` },
 };
@@ -53,11 +53,14 @@ const ALL_VIEWPORTS = [
   { id: "min", width: 768, height: 520, touch: false },
   { id: "phone", width: 390, height: 844, touch: true },
 ] as const;
+type ViewportId = (typeof ALL_VIEWPORTS)[number]["id"];
 const VIEWPORT_IDS = (process.env.TAKO_SURFACES_VIEWPORTS ?? "desktop,phone").split(",");
 // touch emulation sticks once on, so phones run last
 const VIEWPORTS = ALL_VIEWPORTS.filter((one) => VIEWPORT_IDS.includes(one.id));
 const SKINS = (process.env.TAKO_SURFACES_SKINS ?? "grok").split(",");
 const ONLY = process.env.TAKO_SURFACES_ONLY?.split(",");
+type Surface = { id: string; open: string | null; onboarding?: BeatId; scope: string; run?: string; ready?: string; query?: string; hover?: string; shows?: string; on?: readonly ViewportId[]; phoneFirst?: string };
+const COMPUTER: readonly ViewportId[] = ["desktop", "min"];
 const DIALOG_SCOPE = `[role=dialog], [role=alertdialog], [aria-modal=true]`;
 
 const TABS_DRAWN = `[...document.querySelectorAll("[role=tabpanel]")].every((panel) => !panel.getClientRects().length || panel.innerText.trim() !== "" || panel.querySelector("img, svg, input, button") !== null)`;
@@ -89,46 +92,47 @@ const click = (selector: string, nth = 0) => ({ run: CLICK(selector, nth), ready
 const context = (selector: string, nth = 0) => ({ run: CONTEXT(selector, nth), ready: selector });
 const typing = (text: string) => ({ run: TYPE(text), ready: "textarea[aria-label]" });
 const SELECT = `{ type: "select", id: window.__surfaceGallery.botId }`;
+const ON_SCREEN = (selector: string) => `[...document.querySelectorAll(${JSON.stringify(selector)})].filter((one) => [...one.getClientRects()].some((box) => box.width > 0 && box.height > 0 && box.right > 0 && box.left < innerWidth && box.bottom > 0 && box.top < innerHeight)).length`;
 const POPOVER = `[role=menu], [role=listbox], [role=dialog]:not([aria-modal=true]), .popover-surface, .menu-surface, .tako-popup`;
-const SMALL: Record<string, { open: string | null; run?: string; ready?: string; hover?: string; query?: string; scope?: string }> = {
+const BOT_LIST = '[aria-label="Open bot list"]';
+const GENERAL_PAGE = "[data-settings-page=general]";
+const BROWSER_TAB = `{ type: "openTab", tab: { kind: "browser", botId: window.__surfaceGallery.botId } }`;
+const SMALL: Record<string, Omit<Surface, "id" | "onboarding" | "scope"> & { scope?: string }> = {
   "bot-actions": { open: SELECT, ...click("[data-bot-actions]", 1), scope: POPOVER },
-  "bot-context": { open: SELECT, ...context("[data-sidebar-bot-row]", 1), scope: POPOVER },
-  "plus-menu": { open: SELECT, ...click("[data-composer-plus]"), scope: POPOVER },
+  "bot-context": { phoneFirst: BOT_LIST, open: SELECT, ...context("[data-sidebar-bot-row]", 1), scope: POPOVER },
+  "plus-menu": { on: ["phone"], open: SELECT, ...click("[data-composer-plus]"), scope: POPOVER },
   "mention-menu": { open: SELECT, ...typing("@"), scope: POPOVER },
   "slash-menu": { open: SELECT, ...typing("/"), scope: POPOVER },
   "reaction-picker": { open: SELECT, ...click('[aria-label="Add reaction"]'), scope: POPOVER },
   "message-actions": { open: SELECT, ...click('[aria-label="Message actions"]'), scope: POPOVER },
   "context-ring": { open: SELECT, hover: "[data-context-ring]", scope: POPOVER },
-  "account-menu": { open: SELECT, ...click('[data-sidebar-footer] button'), scope: POPOVER },
-  "sidebar-search": { open: SELECT, ...click("[data-sidebar-search-toggle]"), scope: "#root" },
+  "account-menu": { phoneFirst: BOT_LIST, open: SELECT, ...click("[data-sidebar-top-row] [aria-haspopup=menu], [data-sidebar-footer] [aria-haspopup=menu]"), scope: POPOVER },
+  "sidebar-search": { on: COMPUTER, shows: "[data-command-palette]", open: SELECT, ...click("[data-sidebar-search-toggle]") },
   "panel-share": { open: `{ type: "toggleSettings", open: true, section: "overview", botId: window.__surfaceGallery.botId }`, ...click("[data-panel-share]"), scope: POPOVER },
-  "panel-computer": { open: `{ type: "toggleSettings", open: true, section: "overview", botId: window.__surfaceGallery.botId }`, ...click('[data-panel-tabs] [data-tab]', 1), scope: "#root" },
-  "panel-advanced": { open: `{ type: "toggleSettings", open: true, section: "overview", botId: window.__surfaceGallery.botId }`, ...click('[data-panel-tabs] [data-tab]', 2), scope: "#root" },
-  "panel-rename": { open: `{ type: "toggleSettings", open: true, section: "overview", botId: window.__surfaceGallery.botId }`, ...click("[data-panel-rename]"), scope: "#root" },
-  "panel-avatar": { open: `{ type: "toggleSettings", open: true, section: "overview", botId: window.__surfaceGallery.botId }`, ...click("[data-panel-avatar]"), scope: "#root" },
-  "settings-select": { open: `{ type: "toggleAppSettings", open: true, section: "general" }`, ...click('[data-settings-select="theme"]'), scope: POPOVER },
-  "settings-sending": { open: `{ type: "toggleAppSettings", open: true, section: "general" }`, ...click('[aria-label="Sending while a bot works"]'), scope: POPOVER },
+  "panel-designs": { shows: "[data-panel-tabs] [data-tab=designs][aria-selected=true]", open: `{ type: "toggleSettings", open: true, section: "overview", botId: window.__surfaceGallery.botId }`, ...click("[data-panel-tabs] [data-tab=designs]") },
+  "panel-advanced": { shows: "[data-panel-tabpanel=advanced]", open: `{ type: "toggleSettings", open: true, section: "overview", botId: window.__surfaceGallery.botId }`, ...click("[data-panel-tabs] [data-tab=advanced]") },
+  "panel-rename": { shows: "[data-panel-rename-input]", open: `{ type: "toggleSettings", open: true, section: "overview", botId: window.__surfaceGallery.botId }`, ...click("[data-panel-rename]") },
+  "panel-avatar": { shows: "[data-panel-avatar-editor]", open: `{ type: "toggleSettings", open: true, section: "overview", botId: window.__surfaceGallery.botId }`, ...click("[data-panel-avatar]") },
+  "settings-select": { phoneFirst: GENERAL_PAGE, open: `{ type: "toggleAppSettings", open: true, section: "general" }`, ...click('[data-settings-select="theme"]'), scope: POPOVER },
+  "settings-sending": { phoneFirst: GENERAL_PAGE, open: `{ type: "toggleAppSettings", open: true, section: "general" }`, ...click('[aria-label="Sending while a bot works"]'), scope: POPOVER },
   "tooltip-mic": { open: SELECT, hover: "[data-voice-mic]", scope: ".ui-tooltip" },
   "toast-done": { open: SELECT, query: "card=toast-done", scope: ".ui-toast" },
   "toast-error": { open: SELECT, query: "card=toast-error", scope: ".ui-toast" },
 };
 
-type Surface = { id: string; open: string | null; onboarding?: string; scope: string; run?: string; ready?: string; query?: string; hover?: string };
 const SURFACES: Surface[] = [
-  ...SETTINGS.map((section) => ({ id: `settings:${section}`, open: `{ type: "toggleAppSettings", open: true, section: "${section}" }`, scope: DIALOG_SCOPE })),
-  ...PANEL.map((section) => ({ id: `panel:${section}`, open: `{ type: "toggleSettings", open: true, section: "${section}", botId: window.__surfaceGallery.botId }`, scope: DIALOG_SCOPE })),
+  ...[...SETTINGS_PANE].map(([section, pane]) => ({ id: `settings:${section}`, shows: `#settings-panel-${pane}`, ...(section === "general" ? { phoneFirst: GENERAL_PAGE } : {}), open: `{ type: "toggleAppSettings", open: true, section: "${section}" }`, scope: DIALOG_SCOPE })),
+  ...Object.entries(PANEL).map(([section, shows]) => ({ id: `panel:${section}`, shows, open: `{ type: "toggleSettings", open: true, section: "${section}", botId: window.__surfaceGallery.botId }`, scope: DIALOG_SCOPE })),
   ...Object.entries(DIALOGS).map(([id, action]) => ({ id: `dialog:${id}`, open: action, scope: id === "computer" ? "#root" : DIALOG_SCOPE })),
   ...ONBOARDING.map((step) => ({ id: `onboarding:${step}`, open: null, onboarding: step, scope: "[data-welcome]" })),
-  ...Object.entries(CHAT).map(([id, chat]) => ({ id: `chat:${id}`, open: chat.open, run: chat.run, scope: "#root" })),
-  ...Object.entries(SMALL).map(([id, small]) => ({ id: `small:${id}`, open: small.open, run: small.run, ready: small.ready ?? small.hover, hover: small.hover, query: small.query, scope: small.scope ?? "#root" })),
-  ...["available", "downloading", "ready"].map((state) => ({ id: `card:app-update-${state}`, open: null, query: `card=app-update-${state}`, scope: "[data-sidebar-footer]" })),
+  ...Object.entries(CHAT).map(([id, chat]) => ({ ...chat, id: `chat:${id}`, scope: "#root" })),
+  ...Object.entries(SMALL).map(([id, small]) => ({ ...small, id: `small:${id}`, ready: small.ready ?? small.hover, scope: small.scope ?? "#root" })),
+  ...["available", "downloading", "ready"].map((state) => ({ id: `card:app-update-${state}`, on: COMPUTER, shows: "[data-sidebar-spot=update]", open: null, query: `card=app-update-${state}`, scope: "[data-sidebar-footer]" })),
   { id: "dialog:connect-ai-from-chat", open: `{ type: "select", id: window.__surfaceGallery.botId }`, query: "card=connect-ai", scope: "[data-connect-ai]" },
   { id: "picker:model", open: `{ type: "toggleSettings", open: true, section: "overview", botId: window.__surfaceGallery.botId }`, run: OPEN_PICKER, ready: MODEL_TRIGGER, scope: "[data-model-picker-content]" },
   { id: "picker:model-starred", open: `{ type: "toggleSettings", open: true, section: "overview", botId: window.__surfaceGallery.botId }`, run: PICKER_STARRED, ready: MODEL_TRIGGER, hover: "[data-picker-list] [data-model-row]", scope: "[data-model-picker-content]" },
-  { id: "panel:local-browser-working", open: `{ type: "toggleSettings", open: true, section: "computer", botId: window.__surfaceGallery.botId }`, query: "card=local-browser-working", scope: "[data-local-browser]" },
-  { id: "panel:local-browser-open", open: `{ type: "toggleSettings", open: true, section: "computer", botId: window.__surfaceGallery.botId }`, query: "card=local-browser-open", scope: "[data-local-browser]" },
-  { id: "panel:local-browser-confirm", open: `{ type: "toggleSettings", open: true, section: "computer", botId: window.__surfaceGallery.botId }`, query: "card=local-browser-open", run: CLICK("[data-local-browser-action=close]"), scope: "[data-local-browser]" },
-  { id: "panel:local-browser-closed", open: `{ type: "toggleSettings", open: true, section: "computer", botId: window.__surfaceGallery.botId }`, query: "card=local-browser-closed", scope: "[data-local-browser]" },
+  { id: "panel:local-browser-open", open: BROWSER_TAB, query: "card=local-browser-open", scope: "[data-local-browser=live]" },
+  { id: "panel:local-browser-closed", open: BROWSER_TAB, query: "card=local-browser-closed", scope: "[data-local-browser=closed]" },
 ].filter((surface) => !ONLY || ONLY.includes(surface.id));
 
 (enabled ? it : it.skip)("draws every settings page, panel tab, dialog and first-run step without overlap or clipping", async () => {
@@ -141,7 +145,7 @@ const SURFACES: Surface[] = [
   const report: Array<{ shot: string; opened: boolean; issues: LayoutIssue[]; probe?: unknown }> = [];
   const tabs: GalleryTab[] = [];
   const errors: string[] = [];
-  const shots = VIEWPORTS.flatMap((viewport) => SKINS.flatMap((skin) => SURFACES.map((surface) => ({
+  const shots = VIEWPORTS.flatMap((viewport) => SKINS.flatMap((skin) => SURFACES.filter(({ on }) => !on || on.includes(viewport.id)).map((surface) => ({
     shot: `surface-${surface.id.replace(":", "-")}-${viewport.id}${skin === "grok" ? "" : `-${skin}`}`, viewport, skin, surface }))));
   try {
     const tools = await ensureUiBrowser();
@@ -191,23 +195,24 @@ const SURFACES: Surface[] = [
       if (surface.onboarding) opened = await expect.poll(() => evaluate(`document.querySelector("[data-welcome]")?.getAttribute("data-welcome")`), { timeout: 15_000 }).toBe(surface.onboarding).then(() => true, () => false);
       if (surface.open) {
         await evaluate(`window.__surfaceGallery.dispatch(${surface.open}); true`);
+        if (viewport.id === "phone" && surface.phoneFirst) await expect.poll(() => evaluate(CLICK(surface.phoneFirst!)), { timeout: 15_000 }).toBe(true).catch(() => undefined);
         opened = await expect.poll(() => evaluate(`document.querySelectorAll(${JSON.stringify(surface.ready ?? surface.scope)}).length > 0`), { timeout: 15_000 }).toBe(true).then(() => true, () => false);
       }
+      const before = surface.scope === POPOVER ? await evaluate(ON_SCREEN(POPOVER)) as number : 0;
       if (surface.run) {
         await evaluate(`new Promise((done) => setTimeout(done, 300))`);
         opened = Boolean(await evaluate(surface.run));
-        if (opened && surface.scope !== "#root") opened = await expect.poll(() => evaluate(`[...document.querySelectorAll(${JSON.stringify(surface.scope)})].some((one) => one.getClientRects().length)`), { timeout: 5_000 }).toBe(true).then(() => true, () => false);
       }
       if (surface.hover) {
         await evaluate(`new Promise((done) => setTimeout(done, 300))`);
         const spot = await evaluate(`(() => { const el = [...document.querySelectorAll(${JSON.stringify(surface.hover)})].find((one) => one.getClientRects().length); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
-        opened = Boolean(spot);
+        opened &&= Boolean(spot);
         if (spot) {
           for (const step of [40, 20, 8, 0]) await request("Input.dispatchMouseEvent", { type: "mouseMoved", x: spot.x - step, y: spot.y, pointerType: "mouse" });
-          opened = await expect.poll(() => evaluate(`Boolean(document.querySelector(${JSON.stringify(surface.scope)}))`), { timeout: 4_000 }).toBe(true).then(() => true, () => false);
           await evaluate(`new Promise((done) => setTimeout(done, 300))`);
         }
       }
+      if (opened) opened = await expect.poll(() => evaluate(ON_SCREEN(surface.shows ?? surface.scope)), { timeout: 5_000 }).toBeGreaterThan(before).then(() => true, () => false);
       await expect.poll(() => evaluate(TABS_DRAWN), { timeout: 30_000, message: `${shot} kept an empty tab` }).toBe(true);
       await evaluate(`document.fonts.ready.then(() => new Promise((done) => setTimeout(done, 700)))`);
       if (surface.id.startsWith("chat:")) await expect.poll(() => evaluate(`Boolean(document.querySelector("[data-ask-card]"))`), { timeout: 10_000 }).toBe(true).catch(() => undefined);
@@ -232,6 +237,7 @@ const SURFACES: Surface[] = [
     writeFileSync(join(evidence, "surfaces-report.json"), JSON.stringify(report.filter(Boolean), null, 2));
     const hard = report.flatMap(({ shot, issues }) => issues.filter((issue) => issue.hard).map((issue) => `${shot}: ${issue.kind} ${issue.where}: ${issue.detail}`));
     expect(errors).toEqual([]);
+    expect(report.filter(({ opened }) => !opened).map(({ shot }) => shot), "never opened").toEqual([]);
     expect(hard).toEqual([]);
   } finally {
     await Promise.all(tabs.map((tab) => tab.close()));

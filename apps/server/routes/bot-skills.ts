@@ -18,7 +18,7 @@ export interface BotSkillsRouteDeps {
 
 const skillPatchSchema = z.union([z.strictObject({ enabled: z.boolean() }), z.strictObject({ read: z.literal(true) })]);
 const askingBot = { botId: z.string().min(1).optional() };
-const fileSchema = z.strictObject({ file: z.string().min(1), text: z.string().min(1), ...askingBot });
+const fileSchema = z.strictObject({ file: z.string().min(1), text: z.string(), ...askingBot });
 const rollBackSchema = z.strictObject({ change: z.string().min(1), ...askingBot });
 const changedBy = ({ botId }: { botId?: string }): ChangedBy => (botId ? { botId } : "person");
 

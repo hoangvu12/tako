@@ -46,10 +46,11 @@ describe("when the next look runs", () => {
 describe("when the review at night runs", () => {
   const review = (reviewed: string, now: string) => new Date(nextReviewAt(at(reviewed), at(now), HANOI) + 7 * 3_600_000).toISOString().slice(0, 16);
 
-  it("is at 3, once a night, and is dropped when the morning has come", () => {
+  it("is at 3, once a night, and is made up for in the morning when the computer slept, not later", () => {
     expect(review("2026-12-26T03:00", "2026-12-26T20:00")).toBe("2026-12-27T03:00");
     expect(review("2026-12-26T03:00", "2026-12-27T05:30")).toBe("2026-12-27T03:00");
-    expect(review("2026-12-26T03:00", "2026-12-27T08:00")).toBe("2026-12-28T03:00");
+    expect(review("2026-12-26T03:00", "2026-12-27T11:30")).toBe("2026-12-27T03:00");
+    expect(review("2026-12-26T03:00", "2026-12-27T13:00")).toBe("2026-12-28T03:00");
   });
 });
 

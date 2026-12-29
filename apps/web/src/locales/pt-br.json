@@ -2286,6 +2286,7 @@
   "call.live.micMissing": "Nenhum microfone encontrado. Conecte um e tente novamente.",
   "call.live.connecting": "Conectando…",
   "call.live.onPhone": "{name} está em uma chamada ao vivo de {device}",
+  "call.live.onHold": "A chamada com {name} de {device} está em espera",
   "call.live.mute": "Silenciar",
   "call.live.unmute": "Ativar som",
   "call.live.hangUp": "Desligar",

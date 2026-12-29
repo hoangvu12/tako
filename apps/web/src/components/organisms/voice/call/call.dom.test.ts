@@ -481,6 +481,11 @@ describe("a running call", () => {
     expect(text()).toContain("Ada is on a live call from Studio PC");
   });
 
+  it("says that a call made on another computer is on hold", () => {
+    chat(ada, { liveCall: { ...CALL, client: "desktop", calledFrom: { id: "studio", name: "Studio PC" }, paused: true, heldAt: 1 } });
+    expect(text()).toContain("The call with Ada from Studio PC is on hold");
+  });
+
   it.each(["android", "ios"] as const)("tells the server that a call from the phone app runs on that phone: %s", async (phone) => {
     document.documentElement.dataset.mobileApp = phone;
     try {

@@ -2360,6 +2360,7 @@
   "call.live.micMissing": "マイクが見つかりませんでした。接続してから、もう一度お試しください。",
   "call.live.connecting": "接続中…",
   "call.live.onPhone": "{name} は {device} からの Live 通話中です",
+  "call.live.onHold": "{device} からの {name} との通話は保留中です",
   "call.live.mute": "ミュート",
   "call.live.unmute": "ミュート解除",
   "call.live.hangUp": "通話を終了",

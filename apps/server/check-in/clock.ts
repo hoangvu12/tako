@@ -6,7 +6,7 @@ import { nextOccurrence } from "../routine-schedules.ts";
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
-const REVIEW_LATE_MS = 4 * HOUR;
+const REVIEW_LATE_MS = 9 * HOUR;
 
 export interface ClockSettings {
   looksPerDay: LooksPerDay;

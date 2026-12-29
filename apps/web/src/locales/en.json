@@ -4156,6 +4156,7 @@
   "call.live.micMissing": "No microphone was found. Connect one, then try again.",
   "call.live.connecting": "Connecting…",
   "call.live.onPhone": "{name} is on a live call from {device}",
+  "call.live.onHold": "The call with {name} from {device} is on hold",
   "call.live.mute": "Mute",
   "call.live.unmute": "Unmute",
   "call.live.hangUp": "Hang up",

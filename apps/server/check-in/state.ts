@@ -40,6 +40,7 @@ export interface PassAsked {
   itemId: string;
   lookInto: string;
   threadId: string;
+  retryAt?: number;
 }
 
 export interface StartedPurchase {
@@ -85,7 +86,7 @@ const schema: z.ZodType<CheckInState, unknown> = z.object({
   sent: z.array(z.object({ at, threadId: z.string() })),
   answeredAt: at,
   pressed: z.array(z.object({ at, title: z.string(), press: z.enum(["start", "skip"]) })).default([]),
-  passes: z.array(z.object({ itemId: z.string(), lookInto: z.string(), threadId: z.string() })).default([]),
+  passes: z.array(z.object({ itemId: z.string(), lookInto: z.string(), threadId: z.string(), retryAt: at.optional() })).default([]),
   itemsLookedInto: z.array(z.string()).default([]),
   purchases: z.array(z.object({ at, rule: z.string(), what: z.string(), isUnclear: z.literal(true).optional() })).default([]),
   running: z.object({

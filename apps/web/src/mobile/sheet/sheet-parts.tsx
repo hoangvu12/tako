@@ -9,7 +9,7 @@ export function SheetHeader({ title, back, onClose, trailing, className }: Pick<
   return (
     <div className={cn("flex min-h-[52px] shrink-0 items-center gap-3 px-4 pb-2", className)}>
       {back && <RoundButton label={t("mobile.sheet.back")} onClick={back}><BackGlyph /></RoundButton>}
-      <div className={cn("min-w-0 flex-1 truncate text-title font-semibold text-ink", !back && "ps-1")}>{title}</div>
+      <div className={cn("min-w-0 flex-1 text-title font-semibold text-ink", typeof title === "string" ? "line-clamp-2 wrap-anywhere" : "truncate", !back && "ps-1")}>{title}</div>
       {trailing}
       {!back && <RoundButton label={t("mobile.sheet.close")} onClick={onClose}><X size={18} /></RoundButton>}
     </div>

@@ -90,13 +90,13 @@ const headCls = "flex min-w-0 items-start gap-3 px-1";
 const iconCls = "mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl bg-ink/[0.05]";
 const titleCls = "text-pretty break-words text-title font-semibold leading-6 text-ink";
 
-function WaitingDocument({ name }: { name?: string }) {
+function WaitingDocument({ name, titleIsAbove }: Pick<OpenedDocument, "name" | "titleIsAbove">) {
   return (
     <div aria-busy="true" className="flex min-w-0 flex-1 flex-col gap-3">
-      <header className={headCls}>
+      <header className={cn(headCls, titleIsAbove && "items-center")}>
         <span className={iconCls} />
         <div className="min-w-0 flex-1">
-          <h2 dir="auto" className={cn(titleCls, "min-h-6")}>{name}</h2>
+          {!titleIsAbove && <h2 dir="auto" className={cn(titleCls, "min-h-6")}>{name}</h2>}
           <p className="mt-0.5 h-[18px]" />
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
@@ -109,13 +109,13 @@ function WaitingDocument({ name }: { name?: string }) {
   );
 }
 
-interface OpenedDocument { bot: Bot; id: string; name?: string; keepEditsFor?: string; onTitle?: (title: string) => void }
+interface OpenedDocument { bot: Bot; id: string; name?: string; keepEditsFor?: string; titleIsAbove?: boolean; onTitle?: (title: string) => void }
 
 export function DocumentPage({ id, ...opened }: Omit<OpenedDocument, "id"> & { id: string | null }) {
   return id ? <OpenDocument id={id} {...opened} /> : <EmptyNote role="alert" className="py-10">{t("documents.none")}</EmptyNote>;
 }
 
-function OpenDocument({ bot, id, name: knownName, keepEditsFor, onTitle }: OpenedDocument) {
+function OpenDocument({ bot, id, name: knownName, keepEditsFor, titleIsAbove, onTitle }: OpenedDocument) {
   const [deleted, setDeleted] = useState(false);
   const { value, failed, isGone, askAgain } = useDocument(bot.id, deleted ? null : id);
   const saves = useDocumentSaves(bot.id, id);
@@ -139,7 +139,7 @@ function OpenDocument({ bot, id, name: knownName, keepEditsFor, onTitle }: Opene
 
   if (deleted) return <EmptyNote role="alert" className="py-10">{t("documents.deleted")}</EmptyNote>;
   if (isGone && !edit) return <EmptyNote role="alert" className="py-10">{t("documents.gone")}</EmptyNote>;
-  if (!doc) return failed ? <PageNotLoaded className="py-10" askAgain={askAgain}>{t("documents.error.load")}</PageNotLoaded> : <WaitingDocument name={knownName} />;
+  if (!doc) return failed ? <PageNotLoaded className="py-10" askAgain={askAgain}>{t("documents.error.load")}</PageNotLoaded> : <WaitingDocument name={knownName} titleIsAbove={titleIsAbove} />;
 
   const run = async (work: () => Promise<void>) => {
     setBusy(true);
@@ -186,7 +186,7 @@ function OpenDocument({ bot, id, name: knownName, keepEditsFor, onTitle }: Opene
 
   return (
     <div data-document-page={doc.kind} className="flex min-w-0 flex-1 flex-col gap-3">
-      <header className={headCls}>
+      <header className={cn(headCls, titleIsAbove && "items-center")}>
         <span className={iconCls}><FileKindIcon name={glyphName(doc.kind)} /></span>
         <div className="min-w-0 flex-1">
           {mode === "rename" ? (
@@ -204,7 +204,7 @@ function OpenDocument({ bot, id, name: knownName, keepEditsFor, onTitle }: Opene
               onBlur={() => { if (!busy) void rename(); }}
               className={cn(fieldBox({}), "h-8 px-2 text-title font-semibold leading-6 phone-typing:text-title")}
             />
-          ) : (
+          ) : !titleIsAbove && (
             <h2 data-selectable="" dir="auto" className={titleCls}>{doc.title}</h2>
           )}
           <div className="mt-0.5 flex min-w-0 items-center gap-2">
