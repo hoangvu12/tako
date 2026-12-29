@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { APP_LIMITS, APP_MIME, type AppPayload } from "../../packages/shared/app.ts";
 import { createChatApps, type ChatApps } from "./chat-apps.ts";
 import { APP_WRITE_DECLINED, createChatAppsMcp, type ChatAppsMcp, type ChatAppsMcpOAuth, type ChatAppsMcpStore } from "./chat-apps-mcp.ts";
-import { createAgentCard } from "./chat-widgets.ts";
+import { createAgentCard } from "./agent-cards.ts";
 import type { McpServerSpec } from "./contracts.ts";
 import { McpOAuthManager, withMcpSignIn } from "./mcp-oauth.ts";
 import { probeMcpServer, SIGN_IN_CHECK_TOOL } from "./mcp-probe.ts";

@@ -2,8 +2,8 @@ import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { JsonValue } from "../../../../../../packages/shared/json";
-import { uiAccessibleLabel, uiInputValue, uiString, uiTakesOwnWords, type UiComponent, type UiScope } from "../../../../../../packages/shared/ui-card";
-import { WIDGET_LIMITS, WIDGET_WEEKDAYS } from "../../../../../../packages/shared/widget";
+import { UI_CARD_LIMITS, uiAccessibleLabel, uiInputValue, uiString, uiTakesOwnWords, type UiComponent, type UiScope } from "../../../../../../packages/shared/ui-card";
+import { WEEKDAYS } from "../../../../../../packages/shared/weekdays";
 import { CheckboxRow } from "@/components/atoms/Checkbox";
 import { NumberField } from "@/components/molecules/NumberField";
 import { RadioGroup, RadioRow } from "@/components/atoms/Radio";
@@ -16,7 +16,7 @@ import { TimePicker } from "@/components/molecules/TimePicker";
 import { WeekdayPicker } from "@/components/molecules/WeekdayPicker";
 import { AskChoices, AskReply, choiceLetter } from "@/components/organisms/message-cards/AskCard";
 import { CARD_FIELD_SHARE, CardCaption, CardCheckbox, CardTextField, ROOM_FOR_A_TIME } from "./CardFields";
-import { widgetDaysCaption, widgetWeekdays } from "./widget-days";
+import { cardDaysCaption, cardWeekdays } from "./card-days";
 
 export interface UiInputPlace {
   uid: string;
@@ -46,7 +46,7 @@ function PickOneRows({ label, isTitle, options, picked, takesOwnWords, isLocked,
         <AskChoices choices={options} label={label} picked={chosen ? [chosen.label] : []} sending={at.isSending ? chosen?.label ?? null : null} disabled={isLocked || (at.isSending && !chosen)} onPick={pickLabelled} />
         {takesOwnWords && !isLocked && (
           <div className="mt-px">
-            <AskReply letter={choiceLetter(options.length)} label={t("question.somethingElse")} placeholder={t("question.somethingElse")} value={ownWords} onChange={setOwnWords} onSend={pickLabelled} sending={at.isSending} maxLength={WIDGET_LIMITS.fieldValue} />
+            <AskReply letter={choiceLetter(options.length)} label={t("question.somethingElse")} placeholder={t("question.somethingElse")} value={ownWords} onChange={setOwnWords} onSend={pickLabelled} sending={at.isSending} maxLength={UI_CARD_LIMITS.text} />
           </div>
         )}
       </div>
@@ -74,7 +74,7 @@ function ChoiceList({ id, label, options, picked, takesOwnWords, disabled, enter
         }}
         focusAfterPick={() => ownField.current} />
       {isOwn && (
-        <TextField ref={ownField} size="card" dir="auto" autoFocus={hasChosen && !disabled} value={ownWords} disabled={disabled} maxLength={WIDGET_LIMITS.fieldValue}
+        <TextField ref={ownField} size="card" dir="auto" autoFocus={hasChosen && !disabled} value={ownWords} disabled={disabled} maxLength={UI_CARD_LIMITS.text}
           placeholder={t("question.otherPlaceholder")} aria-label={t("question.otherPlaceholder")}
           onValueChange={(words) => {
             setOwnWords(words);
@@ -120,7 +120,7 @@ export function UiCardInput({ component, scope, at, style }: { component: UiComp
 
   switch (component.component) {
     case "TextField": {
-      const field = { id: uid, "aria-label": label, value: text, disabled, maxLength: WIDGET_LIMITS.fieldValue, placeholder: words("placeholder") || undefined, onValueChange: enter };
+      const field = { id: uid, "aria-label": label, value: text, disabled, maxLength: UI_CARD_LIMITS.text, placeholder: words("placeholder") || undefined, onValueChange: enter };
       return wrap(
         <>
           {captionOf(uid)}
@@ -180,12 +180,12 @@ export function UiCardInput({ component, scope, at, style }: { component: UiComp
       );
     }
     case "DayPicker": {
-      const picked = Array.isArray(current) ? WIDGET_WEEKDAYS.filter((day) => current.includes(day)) : [];
+      const picked = Array.isArray(current) ? WEEKDAYS.filter((day) => current.includes(day)) : [];
       return wrap(
         <>
           {caption}
-          <WeekdayPicker aria-labelledby={captionId} days={widgetWeekdays()} picked={picked} disabled={disabled} onPick={(days) => enter(WIDGET_WEEKDAYS.filter((day) => days.includes(day)))} />
-          <span aria-live="polite" className={cn("text-small", picked.length ? "text-ink-secondary" : "text-ink-tertiary")}>{widgetDaysCaption(picked.join(","))}</span>
+          <WeekdayPicker aria-labelledby={captionId} days={cardWeekdays()} picked={picked} disabled={disabled} onPick={(days) => enter(WEEKDAYS.filter((day) => days.includes(day)))} />
+          <span aria-live="polite" className={cn("text-small", picked.length ? "text-ink-secondary" : "text-ink-tertiary")}>{cardDaysCaption(picked)}</span>
         </>,
       );
     }

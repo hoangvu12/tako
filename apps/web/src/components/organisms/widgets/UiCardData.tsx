@@ -7,7 +7,8 @@ import type { JsonValue } from "../../../../../../packages/shared/json";
 import { vegaConfig } from "../../../../../../packages/shared/vega-config";
 import { uiString, uiValue, type UiComponent, type UiScope } from "../../../../../../packages/shared/ui-card";
 import { RichTable, type TableAlign } from "@/components/molecules/RichTable";
-import { ChartFailed, WidgetChart } from "./WidgetChart";
+import { CardChart, ChartFailed } from "./CardChart";
+import type { CardChart as Chart } from "../../../../../../packages/shared/card-chart";
 import { EmptyNote } from "@/components/molecules/EmptyNote";
 
 const PIE_HEIGHT = 184;
@@ -63,14 +64,7 @@ export function UiChart({ component, scope, data, style }: { component: UiCompon
       {title && <figcaption dir="auto" className="text-label text-ink-secondary">{title}</figcaption>}
       {component.type === "pie"
         ? <PieChart rows={rows} xField={xField} series={series[0]!} />
-        : <WidgetChart node={{
-            type: "Chart",
-            id: component.id,
-            data: rows,
-            xAxis: { dataKey: xField },
-            series: series.map((item) => ({ type: component.type, dataKey: item.field, ...(item.label ? { label: item.label } : {}) })),
-            showYAxis: true,
-          }} />}
+        : <CardChart chart={{ type: component.type as Chart["type"], rows, xField, series, stacked: component.stacked === true }} />}
     </figure>
   );
 }

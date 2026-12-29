@@ -288,15 +288,15 @@ describe("Handoffs", () => {
     expect(unseenIds(order, f.records.get("claude")!)).toEqual(["m4"]);
   });
 
-  it("counts a widget the turn showed itself as received, so the resumed session is not offered it at the next turn", () => {
-    // m3: the person's message. m4: the widget the turn showed with show_widget
+  it("counts a card the turn showed itself as received, so the resumed session is not offered it at the next turn", () => {
+    // m3: the person's message. m4: the card the turn showed with show_ui
     // (a context row with no turnId, so not one of the turn's replies). m5: its reply.
     const order = ids(6);
     const shown = (authoredBy?: string) => {
       const f = setup(order, { session: "s", through: "m2", ids: [] });
       f.replies.set("turn", ["m5"]);
       f.start({ resumeCursor: "s", carried: ["m3"], own: ["m3"] });
-      f.event({ type: "item.started", itemType: "tool", title: "show_widget" });
+      f.event({ type: "item.started", itemType: "tool", title: "show_ui" });
       if (authoredBy) f.handoffs.authored("t", authoredBy, "m4");
       f.event(output);
       f.event({ type: "turn.completed", ok: true });

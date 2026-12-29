@@ -289,7 +289,7 @@ import {
   connectedAppsPrompt,
   CREDENTIAL_PROMPT, ownFilesException,
   LONG_COMMANDS_PROMPT, HOST_SHELL_PROMPT, SANDBOX_ESCALATION_PROMPT,
-  WIDGET_PROMPT, JUST_DO_IT_PROMPT, EXECUTION_PROMPT,
+  CARD_PROMPT, JUST_DO_IT_PROMPT, EXECUTION_PROMPT,
   LEARN_PROMPT,
   PROFILE_PROMPT,
   TRIGGER_PROMPT,
@@ -343,7 +343,7 @@ import { createRefusedHandoffs } from "./host/refused-handoffs.ts"; import { aut
 import { toolkitName } from "./activity.ts"; import { aiProductName, engineLabel, LimitResetClock, nearLimitNote } from "./limit-resets.ts"; import { clearPlanUsageCache, loadPlanUsage, planAccountsFromInstances } from "./plan-usage.ts"; import { LimitFailovers, limitBackupAllowed } from "./limit-failover.ts"; import { createLimitResetRoutes } from "./routes/limit-resets.ts"; import { createMobileLink, notifyPhones, phoneFrame, readOnPhones, turnActivityToPhones } from "./mobile/link.ts"; import { phonePushLog } from "./mobile/push-log.ts"; import { turnActivityAttributes } from "./mobile/turn-activity.ts"; import { isThisServerVps } from "./vps-local.ts";
 import { listTriggers, parseTriggerRequest, triggerTarget, type TriggerTarget } from "./trigger-tools.ts"; import { WebhookRequestError, WebhookRequestService } from "./webhook-requests.ts"; import { createTriggerInfoHost } from "./trigger-info-host.ts";
 import { appliesNow, directApply, UNDO_STALE, type DirectApply } from "./direct-apply.ts";
-import { createAgentCard } from "./chat-widgets.ts"; import { createPageLooker } from "./page-check/look.ts";
+import { createAgentCard } from "./agent-cards.ts"; import { createPageLooker } from "./page-check/look.ts";
 import { createChatAppRoutes } from "./routes/chat-apps.ts"; import { createChatApps } from "./chat-apps.ts"; import { createChatAppsMcp } from "./chat-apps-mcp.ts";
 import { buildBotOverview, type BotOverview, connectedAppsFacts } from "./bot-overview.ts";
 import { ProfileRequestService } from "./profile-requests.ts";
@@ -6644,7 +6644,7 @@ async function beginTurn(
       const coordinationPrompt = chiefLevel(bot)
         ? chiefOfStaffSystemPrompt(bot.id, store.bots, Boolean(integrations.agents))
         : integrations.agents ? peerRosterSystemPrompt(bot) : "";
-      const credentialPrompt = integrations.agents ? CREDENTIAL_PROMPT + WIDGET_PROMPT : "";
+      const credentialPrompt = integrations.agents ? CREDENTIAL_PROMPT + CARD_PROMPT : "";
       const routinePrompt = integrations.agents ? TRIGGER_PROMPT : "";
       const profilePrompt = integrations.agents ? PROFILE_PROMPT + workspacePrompt(chiefLevel(bot)) : "";
       const recallPrompt = integrations.agents && bot.memoryEnabled !== false ? SESSION_SEARCH_SYSTEM_PROMPT : "";

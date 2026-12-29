@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { isOutboundTool } from "../../../packages/shared/outbound.ts";
-import { WIDGET_SAMPLES } from "../../../packages/shared/widget-samples.ts";
 import { AGENTS_ACTION_TOOLS, AGENTS_TOOL_ALIASES, agentsCallIdentities, agentsCallMember, resolveAgentsCall } from "../../../packages/shared/agents-tool-names.ts";
 import { allowsTool } from "../../../packages/shared/tool-scope.ts";
 import { isReadOnlyAgentTool } from "../agent-tool-policy.ts";
@@ -22,7 +21,6 @@ const CALLS: Record<string, Json> = {
   create_trigger: { when: "webhook", name: "Leads", instructions: "Draft a reply.", webhook_event_types: ["lead"] },
   manage_trigger: { trigger_id: "t-1", action: "update", changes: { name: "Morning news", continuity: true } },
   session_read: { thread_id: "thread-old", message_id: "message-old" },
-  update_widget: { widget_id: "m7", widget: WIDGET_SAMPLES.buildStatus },
   update_html: { app_id: "m9", html: "<p>v2</p>" },
   x_user_posts: { handle: "@tako", limit: 5 },
   x_post: { post: "https://x.bot/tako/status/123", replies: true },
@@ -70,7 +68,6 @@ describe("the agents tools' aliases", () => {
   });
 
   it("keep refusing what the name refused, rather than doing something else", async () => {
-    expect((await run("update_widget", { widget: WIDGET_SAMPLES.buildStatus })).result).toEqual({ text: "widget_id: is required, the id show_widget returned.", isError: true });
     expect((await run("update_html", { html: "<p>x</p>" })).result).toEqual({ text: "app_id: is required, the id show_html returned.", isError: true });
     expect((await run("session_read", { thread_id: "thread-old" })).result.text).toContain("needs both thread_id and message_id");
     const created = await run("manage_trigger", { trigger_id: "t-1", action: "create", changes: { name: "A", instructions: "B", when: "webhook" } });
@@ -97,7 +94,7 @@ describe("the agents action tools", () => {
   const MEMBER_REACH: Record<string, number> = {
     list_triggers: READ, create_trigger: CHANGE, manage_trigger: DELETE,
     session_search: READ, session_read: READ,
-    show_widget: CHANGE, update_widget: CHANGE, show_html: CHANGE, update_html: CHANGE,
+    show_html: CHANGE, update_html: CHANGE,
     x_search: READ, x_user_posts: READ, x_post: READ, x_profile: READ,
   };
   const CALLS_OF: Record<string, Record<string, number>> = {
@@ -105,7 +102,6 @@ describe("the agents action tools", () => {
     trigger: { create: CHANGE, update: CHANGE, pause: CHANGE, resume: CHANGE, run_now: CHANGE, note: CHANGE, fail: CHANGE, again: CHANGE },
     delete_trigger: { delete: DELETE },
     session_search: { search: READ, read: READ },
-    show_widget: { show: CHANGE, update: CHANGE },
     show_html: { show: CHANGE, update: CHANGE },
     x_search: { search: READ, user_posts: READ, post: READ, profile: READ },
   };
@@ -151,8 +147,8 @@ describe("a tool selection over the agents action tools", () => {
     expect(allowsTool(onlyCreate, tool("trigger"), { action: "create" })).toBe(true);
     expect(allowsTool(onlyCreate, tool("trigger"), { action: "delete" })).toBe(false);
     expect(allowsTool(onlyCreate, tool("trigger_info"))).toBe(false);
-    expect(allowsTool({ allow: ["mcp:agents:update_widget"] }, tool("show_widget"), { widget: {} })).toBe(false);
-    expect(allowsTool({ allow: ["mcp:agents:update_widget"] }, tool("show_widget"), { widget_id: "m1", widget: {} })).toBe(true);
+    expect(allowsTool({ allow: ["mcp:agents:update_html"] }, tool("show_html"), { html: "" })).toBe(false);
+    expect(allowsTool({ allow: ["mcp:agents:update_html"] }, tool("show_html"), { app_id: "m1", html: "" })).toBe(true);
   });
 
   it("reads a delete by the name that deleted before, and by delete_trigger, never by trigger", () => {

@@ -3,9 +3,7 @@ import type { Result } from "vega-embed";
 import { useColorScheme } from "@/lib/color-scheme";
 import { t } from "@/lib/i18n";
 import { vegaConfig } from "../../../../../../packages/shared/vega-config";
-import type { WidgetNode } from "../../../../../../packages/shared/widget";
-import { WIDGET_CHART_WIDTH, widgetChartHeight, widgetChartSpec } from "../../../../../../packages/shared/widget-chart";
-import { boxStyle } from "./widget-style";
+import { CARD_CHART_WIDTH, cardChartHeight, cardChartSpec, type CardChart as Chart } from "../../../../../../packages/shared/card-chart";
 import { friendlyError } from "@/lib/plain-error";
 import { Problem } from "@/components/molecules/Problem";
 
@@ -13,14 +11,14 @@ export function ChartFailed({ reason }: { reason: string }) {
   return <Problem at="inline" className="mt-1">{t("data.chart.failed", { reason })}</Problem>;
 }
 
-export function WidgetChart({ node }: { node: WidgetNode }) {
+export function CardChart({ chart }: { chart: Chart }) {
   const theme = useColorScheme();
   const host = useRef<HTMLDivElement>(null);
   const drawn = useRef<Result | null>(null);
-  const [width, setWidth] = useState(WIDGET_CHART_WIDTH);
+  const [width, setWidth] = useState(CARD_CHART_WIDTH);
   const [failed, setFailed] = useState<string | null>(null);
-  const specText = useMemo(() => JSON.stringify(widgetChartSpec(node)), [node]);
-  const height = widgetChartHeight(node, width);
+  const specText = useMemo(() => JSON.stringify(cardChartSpec(chart)), [chart]);
+  const height = cardChartHeight(chart);
   const size = useRef({ width, height });
   size.current = { width, height };
 
@@ -64,14 +62,13 @@ export function WidgetChart({ node }: { node: WidgetNode }) {
   }, [width, height]);
 
   if (specText === "null") return null;
-  const series = (node.series as Array<{ label?: string; dataKey: string }>).map((item) => item.label ?? item.dataKey);
-  const { height: _height, aspectRatio: _ratio, ...box } = boxStyle(node);
+  const series = chart.series.map((item) => item.label ?? item.field);
   return (
-    <div className="min-w-0" style={box}>
+    <div className="min-w-0">
       <div
         ref={host}
         role="img"
-        aria-label={t("widget.chart.label", { series: series.join(", "), count: (node.data as unknown[]).length })}
+        aria-label={t("widget.chart.label", { series: series.join(", "), count: chart.rows.length })}
         style={{ height }}
       />
       {failed && <ChartFailed reason={failed} />}

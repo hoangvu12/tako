@@ -1,10 +1,10 @@
 import { isRecord, type JsonObject, type JsonValue } from "./json.ts";
 import { UI_CATALOGS, UI_TAKO_CATALOG, uiBoundProblem, uiEvaluate, uiPointerProblem, uiPressCallProblem, uiText, uiTruthy } from "./ui-card-functions.ts";
 import { UI_ICON_NAMES } from "./ui-icons.ts";
-import { dayList, WIDGET_LIMITS, WIDGET_WEEKDAYS } from "./widget.ts";
+import { WEEKDAYS, weekdaysInWords } from "./weekdays.ts";
 
 export const UI_CARD_LIMITS = {
-  bytes: WIDGET_LIMITS.bytes, nodes: WIDGET_LIMITS.nodes, depth: WIDGET_LIMITS.depth, text: WIDGET_LIMITS.text, fallback: WIDGET_LIMITS.fallback, label: WIDGET_LIMITS.label,
+  bytes: 32_000, nodes: 250, depth: 10, text: 2_000, fallback: 1_500, label: 80,
 };
 
 /** One A2UI v1.0 component as the bot wrote it: `id`, `component` and that component's fields. */
@@ -275,8 +275,8 @@ const FIELDS: Record<UiComponentName, { required: string[]; fields: Record<strin
   Table: { required: ["columns", "rows"], fields: { columns, rows: rowList, emptyTitle: dynamicString, emptyText: dynamicString, weight } },
   Chart: {
     required: ["type", "data", "xField", "series"],
-    fields: { type: oneOf(UI_CHART_TYPES), data: rowList, xField: (value) => (fieldName(value) ? undefined : "must be the name of a field in each row"), series, title: dynamicString, weight },
-    whole: (chart) => (chart.type === "pie" && Array.isArray(chart.series) && chart.series.length > 1 ? "a pie Chart has one series" : undefined),
+    fields: { type: oneOf(UI_CHART_TYPES), data: rowList, xField: (value) => (fieldName(value) ? undefined : "must be the name of a field in each row"), series, stacked: flag, title: dynamicString, weight },
+    whole: (chart) => (chart.stacked === true && chart.type !== "bar" ? "stacked is only for a bar Chart" : chart.type === "pie" && Array.isArray(chart.series) && chart.series.length > 1 ? "a pie Chart has one series" : undefined),
   },
   TextField: { required: ["label", "value"], fields: { label: dynamicString, value: inputValue, placeholder: dynamicString, variant: textFieldVariant, weight } },
   CheckBox: { required: ["label", "value"], fields: { label: dynamicString, value: inputValue, weight } },
@@ -794,7 +794,7 @@ function enteredText(component: UiComponent, value: JsonValue | undefined, scope
       return [...picked.map((option) => uiString(option.label as JsonValue, scope, data)), ...own].join(", ");
     }
     case "DayPicker":
-      return Array.isArray(value) ? dayList(WIDGET_WEEKDAYS.filter((day) => value.includes(day)).join(",")) : "";
+      return Array.isArray(value) ? weekdaysInWords(value) : "";
     case "DateTimeInput":
       return typeof value === "string" ? value.replace("T", " ") : "";
     default:
@@ -891,12 +891,12 @@ export function uiInputValueProblem(component: UiComponent, value: unknown, take
       return typeof value === "boolean" ? undefined : "must be true or false";
     case "ChoicePicker": {
       const offered = Array.isArray(component.options) ? component.options.map((option) => (isRecord(option) ? option.value : undefined)) : [];
-      const fits = (one: unknown) => typeof one === "string" && (offered.includes(one) || (takesOwnWords && one.trim() !== "" && one.length <= WIDGET_LIMITS.fieldValue));
+      const fits = (one: unknown) => typeof one === "string" && (offered.includes(one) || (takesOwnWords && one.trim() !== "" && one.length <= UI_CARD_LIMITS.text));
       if (!Array.isArray(value) || !value.every(fits)) return `must be a list of the picker's option values: ${offered.filter((one) => typeof one === "string").join(", ")}`;
       return component.variant === "multipleSelection" || value.length <= 1 ? undefined : "must hold one value at most";
     }
     case "DayPicker":
-      return Array.isArray(value) && value.every((day) => WIDGET_WEEKDAYS.includes(day)) ? undefined : `must be a list of ${WIDGET_WEEKDAYS.join(", ")}`;
+      return Array.isArray(value) && value.every((day) => WEEKDAYS.includes(day)) ? undefined : `must be a list of ${WEEKDAYS.join(", ")}`;
     case "Slider":
       return inRange(component.min ?? 0, component.max);
     case "NumberStepper":

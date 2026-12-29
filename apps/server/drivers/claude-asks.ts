@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { ASK_USER_QUESTION_TOOL, ASK_USER_TOOL, MAX_QUESTIONS, parseAskQuestions, questionAnswersById, questionAnswersByQuestion, type AskQuestion } from "../../../packages/shared/ask-question.ts";
+import { ASK_USER_QUESTION_TOOL, ASK_USER_TOOL, CARD_NOT_QUESTION, MAX_QUESTIONS, parseAskQuestions, questionAnswersById, questionAnswersByQuestion, type AskQuestion } from "../../../packages/shared/ask-question.ts";
 import type { Json } from "./agents-client.ts";
 import { asRecord } from "../plan-usage-types.ts";
 import type { McpAnswer } from "../session-mcp.ts";
@@ -66,7 +66,7 @@ function multiSelectQuestion(args: Record<string, unknown>): AskQuestion[] | nul
 const ASK_USER = {
   name: ASK_USER_TOOL,
   description:
-    "Ask the human who owns this bot a question and wait for their answer. Ask only what you cannot settle yourself: something only the owner knows, or before you delete something for good, spend money or send something to other people. Decide everything else yourself, carry on and say what you chose. Returns their answer as text.",
+    "Ask the human who owns this bot a question and wait for their answer. Ask only what you cannot settle yourself: something only the owner knows, or before you delete something for good, spend money or send something to other people. Decide everything else yourself, carry on and say what you chose. Returns their answer as text." + CARD_NOT_QUESTION,
   inputSchema: {
     type: "object",
     properties: {

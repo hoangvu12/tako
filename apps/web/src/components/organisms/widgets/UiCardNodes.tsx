@@ -8,8 +8,7 @@ import { IconButton } from "@/components/atoms/IconButton";
 import { TabList, TabPanel, Tabs } from "@/components/atoms/Tabs";
 import { Dialog } from "@/components/molecules/Dialog";
 import { WindowPresence } from "@/components/molecules/Window";
-import { WIDGET_ROW } from "./WidgetNodes";
-import { ALIGN, CAPTION_SIZE, JUSTIFY, TEXT_SIZE, TITLE_SIZE } from "./widget-style";
+import { ALIGN, CAPTION_SIZE, JUSTIFY, TEXT_SIZE, TITLE_SIZE } from "./card-style";
 import { UiCardInput, type UiInputPlace } from "./UiCardInputs";
 import { UiAudioPlayer, UiBadge, UiCodeBlock, UiDivider, UiIcon, UiImage, UiMarkdown, UiProgress, UiVideo } from "./UiCardDisplay";
 import { UiChart, UiTable } from "./UiCardData";
@@ -138,7 +137,7 @@ export function UiNode({ id, scope, at, opens, isSubtitle }: Place & { opens?: (
       return (
         <div data-ui-component={id} role="list" style={style} className={cn("flex min-w-0", across ? "gap-2 overflow-x-auto" : "-mx-2 -my-1.5 flex-col", ALIGN[String(component.align ?? "stretch")])}>
           {uiChildren(component, scope, at.card.dataModel).map((child, index) => (
-            <div key={`${child.id}-${child.scope.path}-${index}`} role="listitem" className={cn(WIDGET_ROW, "flex-col justify-center", across && "w-auto shrink-0")}>
+            <div key={`${child.id}-${child.scope.path}-${index}`} role="listitem" className={cn("flex min-h-[60px] w-full min-w-0 flex-col justify-center rounded-2xl px-2 py-2.5 text-start", across && "w-auto shrink-0")}>
               <UiNode id={child.id} scope={child.scope} at={at} />
             </div>
           ))}

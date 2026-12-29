@@ -27,6 +27,9 @@ import { ReactionChips } from "./Reactions";
 import { ReplyBlocks } from "./ReplyBlocks";
 import { useBubbleEntrance } from "./use-bubble-entrance";
 
+const withoutSendButtons = (text: string) => text.replace(/(?:\n\[[^\]\n]+\](?: \[[^\]\n]+\])*)+\s*$/, "");
+const choicesAsWords = (text: string) => text.replace(/^\[[^\]\n]+\](?: · \[[^\]\n]+\])+$/gm, (row) => row.replace(/[[\]]/g, ""));
+
 function PicturesAndFiles({ chips, standsBelowWords = false, children }: { chips: ReactNode; standsBelowWords?: boolean; children: ReactNode }) {
   if (!chips) return children;
   return <div data-media-reactions="" className={cn("relative max-w-full", standsBelowWords && "mt-[26px]")}>{chips}{children}</div>;
@@ -40,7 +43,7 @@ export function BotReply({ message, joinAbove = false, joinBelow = false, pinned
   const { botId, threadId, botName, bots, mentionPeers, mentionPerson, conversational, canReact, openedAt } = useChatRows();
   const answered = useAnsweredMessage(threadId, message, replyTarget);
   const peer = peerLine(message) ?? peerRequest(message, botId);
-  const text = botTextForDisplay(peer ? peer.body : message.text ?? "");
+  const text = botTextForDisplay(peer ? peer.body : message.kind === "widget" ? choicesAsWords(withoutSendButtons(message.text ?? "")) : message.text ?? "");
   const attached = useMemo(() => splitMessageAttachments(message.attachments), [message.attachments]);
   const linkedFiles = useMemo(() => [...attached.files, ...collectMessageFiles(text, [...attached.images, ...attached.files.map((file) => file.path)])], [text, attached]);
   const group = useMemo(() => text.trim() ? replyAttachmentGroup(text, message.attachments) : null, [text, message.attachments]);

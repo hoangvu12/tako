@@ -26,7 +26,7 @@ the reply answers `delivery: "noted"`, starts no turn, and opens the next typed
 turn's prompt with `(User reacted ❤️ to your message “Sent it to Sam.”.)`.
 Changing the question's 👍 to 👎 and back to 👍 starts a turn for each change,
 whose prompts read the 👎 as no and the 👍 as yes. The system prompt tells the
-bot to ask a plain yes or no in one sentence instead of a widget.
+bot to ask a plain yes or no in one sentence instead of a card.
 
 Another test reacts 👍 to a new bot's greeting: the bot answers, and the
 conversation keeps its untitled name instead of being named "👍".

@@ -2,8 +2,6 @@
 // scenario is one conversation, so the layout check sees each card between real bubbles, not alone on a page.
 import type { Message } from "../../../apps/web/src/state/store";
 import { CUSTOM_SECRET_TARGET } from "../../../packages/shared/credential-request";
-import { WIDGET_SAMPLES } from "../../../packages/shared/widget-samples";
-import { parseWidgetInput, widgetToText, type WidgetPayload } from "../../../packages/shared/widget";
 import { uiCardAction, type UiCardPayload } from "../../../packages/shared/ui-card";
 import { UI_TAKO_CATALOG } from "../../../packages/shared/ui-card-functions";
 import { shopping } from "../../../packages/shared/cards/shopping";
@@ -65,12 +63,6 @@ const EMAIL = { app: "Gmail", to: ["sam@example.com"], subject: "Friday works", 
 const SLACK_MESSAGE = { app: "Slack", to: "#launch", text: "Heads up: the kettle shipment lands Friday after 2pm. I'll post the tracking link here once it ships.", reply: true as const };
 const X_POST = { app: "X", to: "", text: "Our new kettle line is live today. Clear water window, 1.7L, boils in under 4 minutes.", post: true as const, attachments: 2 };
 const EMAIL_ARGS = { user_id: "me", recipient_email: "sam@example.com", subject: EMAIL.subject, body: EMAIL.body };
-
-function widget(name: string, settled?: WidgetPayload["settled"]): Message {
-  const parsed = parseWidgetInput(WIDGET_SAMPLES[name]);
-  if (!parsed.ok) throw new Error(`${name}: ${parsed.error}`);
-  return row("widget", { text: widgetToText(parsed.value), widget: { v: 1, root: parsed.value, ...(settled ? { settled } : {}) } });
-}
 
 const uiCard = (...card: Parameters<typeof uiCardRow>): Message => row("ui", uiCardRow(...card));
 
@@ -271,13 +263,19 @@ const RAW_SCENARIOS: GalleryScenario[] = [
     ],
   },
   {
-    id: "widgets",
-    title: "Every bot widget sample, pending and settled",
+    id: "old-cards",
+    title: "Cards from before show_ui, kept as their words with the person's answers",
     messages: () => [
-      user("Show me the options."),
-      ...Object.keys(WIDGET_SAMPLES).flatMap((name) => [bot(`Here is the ${name} widget.`), widget(name)]),
-      bot("And one already answered:"),
-      widget("dinnerChoice", { ref: "n2", label: "Pick", tone: "submit", at: base, values: { dish: "pasta" } }),
+      user("What should I cook tonight?"),
+      bot("Three ideas that fit what you have at home."),
+      row("widget", { text: "**Dinner tonight** · Pick one\n- Pasta al limone · 20 min\n- Butter chicken · 45 min\n- Veggie bowl · 15 min\n[Pick]" }),
+      user("Pick\nDish: Pasta al limone"),
+      bot("Good choice. You need two lemons."),
+      row("widget", { text: "**New routine: release check**\nRuns on: Every day\nAt: 09:00\nReport to: Email\n[Create routine] [Discard]" }),
+      user("Create routine\nRuns on: Every day\nAt: 09:00\nReport to: Email"),
+      bot("It runs every day at 9:00."),
+      row("widget", { text: "**Which day for the dentist?**\n[Friday] · [Saturday] · [Sunday]" }),
+      user("Saturday"),
     ],
   },
   {

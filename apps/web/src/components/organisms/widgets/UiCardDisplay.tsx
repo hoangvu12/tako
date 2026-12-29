@@ -9,9 +9,8 @@ import { IconButton } from "@/components/atoms/IconButton";
 import { BareSlider } from "@/components/atoms/Slider";
 import { ChatMarkdown } from "@/components/organisms/chat/ChatMarkdown";
 import { CodeBlock } from "@/components/organisms/chat/CodeBlock";
-import { WidgetBadge, WidgetImage, WidgetProgress } from "./WidgetContent";
-import { useWidgetForm, WidgetFormProvider } from "./WidgetControls";
-import { MARKDOWN } from "./widget-style";
+import { Progress } from "@/components/atoms/Progress";
+import { BADGE_DOT, BADGE_INK, BADGE_SIZE, BADGE_SOLID, MARKDOWN } from "./card-style";
 import { clock, decorativeBars, Waveform } from "@/components/organisms/voice/VoiceNoteBubble";
 
 const text = (component: UiComponent, field: string): string | undefined =>
@@ -34,18 +33,47 @@ export function UiDivider({ component, style }: { component: UiComponent; style?
     : <div data-ui-component={component.id} role="separator" style={style} className="my-1 h-px shrink-0 bg-ink/[0.12]" />;
 }
 
-export function UiBadge({ component, style }: { component: UiComponent; style?: CSSProperties }) {
+function BadgeFace({ component }: { component: UiComponent }) {
+  const label = text(component, "text");
+  const color = text(component, "color") ?? "secondary";
+  const variant = text(component, "variant") ?? "soft";
+  if (variant === "dot") {
+    return (
+      <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-label text-ink-secondary">
+        <span aria-hidden="true" className={cn("size-[7px] shrink-0 rounded-full", BADGE_DOT[color])} />
+        <span dir="auto">{label}</span>
+      </span>
+    );
+  }
   return (
-    <div data-ui-component={component.id} style={style} className="flex shrink-0">
-      <WidgetBadge node={{ type: "Badge", id: component.id, label: text(component, "text"), color: text(component, "color"), variant: text(component, "variant"), size: text(component, "size") }} />
-    </div>
+    <span
+      dir="auto"
+      className={cn(
+        "inline-flex shrink-0 items-center whitespace-nowrap rounded-full font-medium", BADGE_SIZE[text(component, "size") ?? "md"],
+        variant === "solid" ? BADGE_SOLID[color] : BADGE_INK[color],
+        variant === "outline" && "shadow-[inset_0_0_0_1px_color-mix(in_srgb,currentColor_45%,transparent)]",
+        variant === "soft" && "bg-[color:color-mix(in_srgb,currentColor_13%,transparent)]",
+      )}
+    >
+      {label}
+    </span>
   );
 }
 
+export function UiBadge({ component, style }: { component: UiComponent; style?: CSSProperties }) {
+  return <div data-ui-component={component.id} style={style} className="flex shrink-0"><BadgeFace component={component} /></div>;
+}
+
 export function UiProgress({ component, style }: { component: UiComponent; style?: CSSProperties }) {
+  const percent = Math.round(Number(component.value) * 100);
+  const label = text(component, "label");
   return (
     <div data-ui-component={component.id} style={style} className="min-w-0">
-      <WidgetProgress node={{ type: "Progress", id: component.id, value: component.value, label: text(component, "label") }} />
+      <Progress value={percent} label={t("widget.progress")} valueText={label && `${percent}%, ${label}`} size="list" />
+      <div className="mt-2 flex items-baseline justify-between gap-3 text-label">
+        <span className="tabular-nums text-ink-secondary">{percent}%</span>
+        {label && <span dir="auto" className="min-w-0 truncate text-ink-tertiary">{label}</span>}
+      </div>
     </div>
   );
 }
@@ -78,15 +106,21 @@ const FAILED = "flex w-full flex-col items-center justify-center gap-1 rounded-x
 /** Security: a remote image waits for a click; mounting it would request whatever address the bot wrote. */
 export function UiImage({ component, style, allowed, allow }: { component: UiComponent; style?: CSSProperties; allowed: boolean; allow(): void }) {
   const [failed, setFailed] = useState(false);
-  const form = useWidgetForm();
   const url = String(component.url);
   const description = text(component, "description");
   if (!allowed) {
     return (
       <div data-ui-component={component.id} style={style} className="flex min-w-0">
-        <WidgetFormProvider value={{ ...form, imagesAllowed: false, allowImages: allow }}>
-          <WidgetImage node={{ type: "Image", id: component.id, src: url, alt: description }} where={{ axis: "col", gap: 0 }} />
-        </WidgetFormProvider>
+        <Pressable
+          title={t("attach.externalHidden")}
+          aria-label={description ? `${t("attach.loadImage")}: ${description}` : t("attach.loadImage")}
+          onClick={allow}
+          className="flex min-h-[88px] w-full max-w-full flex-col items-center justify-center gap-1 rounded-xl bg-inset px-3 py-3 text-center text-small text-ink-secondary hover:text-ink"
+        >
+          <ImageOff aria-hidden="true" size={18} className="shrink-0" />
+          <span>{t("attach.externalHidden")}</span>
+          <span className="font-medium text-ink underline decoration-ink/30 underline-offset-2">{t("attach.loadImage")}</span>
+        </Pressable>
       </div>
     );
   }

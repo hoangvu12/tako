@@ -83,7 +83,7 @@
 //     text_delta chunks of `chars` chars every `ms` ms before its assistant message, after FAKE_CLAUDE_TOOL_CALLS_FILE's calls
 //   FAKE_CLAUDE_USES_CLOUD_COMPUTER  1: make one call on the mounted computer before continuing
 //   FAKE_CLAUDE_MCP_TOOLS  JSON [{server?, tool, arguments?}] each turn first calls on its launch's MCP servers (server
-//     default "agents", the card tools), e.g. request_credential or show_widget, so a run draws the real cards those tools post
+//     default "agents", the card tools), e.g. request_credential or show_ui, so a run draws the real cards those tools post
 //   FAKE_CLAUDE_MCP_TOOLS_FILE  path of the same JSON, read again each turn; missing: none
 //   FAKE_CLAUDE_MCP_REPLY  1: a turn that made FAKE_CLAUDE_MCP_TOOLS calls replies with the last one's result text, as a
 //     model passing on what its tool said

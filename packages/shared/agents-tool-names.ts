@@ -22,7 +22,6 @@ export const AGENTS_ACTION_TOOLS: Readonly<Record<string, AgentsActionTool>> = {
   trigger: { members: ["create_trigger", "manage_trigger"], member: (args) => args.action === "create" ? "create_trigger" : "manage_trigger" },
   delete_trigger: { members: ["manage_trigger"], member: () => "manage_trigger" },
   session_search: { members: ["session_search", "session_read"], member: (args) => given(args, "thread_id") || given(args, "message_id") ? "session_read" : "session_search" },
-  show_widget: { members: ["show_widget", "update_widget"], member: (args) => given(args, "widget_id") ? "update_widget" : "show_widget" },
   show_html: { members: ["show_html", "update_html"], member: (args) => given(args, "app_id") ? "update_html" : "show_html" },
   x_search: {
     members: ["x_search", "x_user_posts", "x_post", "x_profile"],
@@ -56,7 +55,6 @@ export const AGENTS_TOOL_ALIASES: Readonly<Record<string, AgentsAlias>> = {
     },
   },
   session_read: { tools: ["session_search"], resolve: (args) => as("session_search", required(required(args, "thread_id"), "message_id")) },
-  update_widget: { tools: ["show_widget"], resolve: (args) => as("show_widget", required(args, "widget_id")) },
   update_html: { tools: ["show_html"], resolve: (args) => as("show_html", required(args, "app_id")) },
   x_user_posts: { tools: ["x_search"], resolve: (args) => as("x_search", { ...args, action: "user_posts" }) },
   x_post: { tools: ["x_search"], resolve: (args) => as("x_search", { ...args, action: "post" }) },

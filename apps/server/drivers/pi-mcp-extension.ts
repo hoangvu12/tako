@@ -6,7 +6,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { request as httpRequest, type ClientRequest } from "node:http";
 import { allowsTool, canUseMcpServer, parseToolScope, type ToolIdentity } from "../../../packages/shared/tool-scope.ts";
-import { ASK_USER_TOOL, formatQuestionAnswers, MAX_OPTIONS, MAX_QUESTIONS, parseAskQuestions } from "../../../packages/shared/ask-question.ts";
+import { ASK_USER_TOOL, CARD_NOT_QUESTION, formatQuestionAnswers, MAX_OPTIONS, MAX_QUESTIONS, parseAskQuestions } from "../../../packages/shared/ask-question.ts";
 import { CALL_TOOL, directoryCallTarget, isDirectoryTool } from "../mcp-directory.ts";
 import { PLAIN_PLACEHOLDER_REFUSAL, plainPlaceholder } from "../placeholder-guard.ts";
 import { REMOTE_MCP_STARTUP_MS } from "../mcp-http.ts";
@@ -619,7 +619,7 @@ function askUserTool(allowed: () => boolean): PiToolDefinition {
     name: ASK_USER_TOOL,
     label: "Ask the person",
     description:
-      "Ask the person only what you cannot settle yourself: something only they know, or before you delete something for good, spend money or send something to other people. Decide everything else yourself and say what you chose. Offer concrete options; they can always answer in their own words. Ask up to six questions in one call rather than one at a time. Each question takes one answer.",
+      "Ask the person only what you cannot settle yourself: something only they know, or before you delete something for good, spend money or send something to other people. Decide everything else yourself and say what you chose. Offer concrete options; they can always answer in their own words. Ask up to six questions in one call rather than one at a time. Each question takes one answer." + CARD_NOT_QUESTION,
     parameters: Type.Object({
       questions: Type.Array(Type.Object({
         question: Type.String({ description: "The question to show the person." }),

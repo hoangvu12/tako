@@ -11,7 +11,7 @@ import { freePortBlock } from "../../apps/server/testing/ports.ts";
 import { connect, evaluateWith } from "./chat-gallery/cdp.ts";
 import { REPO_ROOT } from "./preview-fixture.ts";
 import { auditLayout, type LayoutIssue } from "./chat-gallery/layout-audit.ts";
-import { WIDGET_SAMPLES } from "../../packages/shared/widget-samples.ts";
+import { BOOKING_FORM } from "./chat-gallery/ui-card-samples.ts";
 import { NOTICES } from "../../apps/web/src/lib/notices.ts";
 
 const enabled = process.env.TAKO_ELECTRON_E2E === "1";
@@ -22,7 +22,7 @@ const CARD_TOOLS = [
   { tool: "request_credential", arguments: { credential_id: "login", site: "dashboard.example.com", label: "Example dashboard", reason: "Log in so I can download the payout CSV." } },
   { tool: "request_credential", arguments: { label: "Stripe secret key", reason: "To read this month's payouts.", placeholder: "sk_live_...", delivery: "ref" } },
   { tool: "request_sign_in", arguments: { site: "bank.example.com", reason: "The bank asks for a code only you get." } },
-  { tool: "show_widget", arguments: { widget: WIDGET_SAMPLES.routineForm } },
+  { tool: "show_ui", arguments: { components: BOOKING_FORM } },
 ];
 
 (enabled ? it : it.skip)("draws the real cards in the desktop app without overlap or clipping", async () => {
@@ -79,7 +79,7 @@ const CARD_TOOLS = [
     await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
     // the turn's card tools post their cards, then the reply lands: wait for the reply, so every card is in
     await expect.poll(() => evaluate(`document.querySelector('[data-simple-rows]')?.textContent?.includes("I asked for what I need above.") ?? false`), { timeout: 90_000 }).toBe(true);
-    const cards = await evaluate(`Array.from(document.querySelectorAll('[data-simple-rows] [data-ask-card], [data-simple-rows] [data-widget]')).map((card) => card.getAttribute("aria-label"))`);
+    const cards = await evaluate(`Array.from(document.querySelectorAll('[data-simple-rows] [data-ask-card], [data-simple-rows] [data-ui-card]')).map((card) => card.getAttribute("aria-label"))`);
     writeFileSync(join(evidence, "electron-cards.json"), JSON.stringify(cards, null, 2));
     expect(cards.length).toBeGreaterThanOrEqual(CARD_TOOLS.length);
     await evaluate(`new Promise((done) => setTimeout(done, 2500))`);

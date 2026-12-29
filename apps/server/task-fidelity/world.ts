@@ -5,7 +5,7 @@ import { BUILT_IN_BROWSER_SYSTEM_PROMPT } from "../browser-engine.ts";
 import { surfacePrompt } from "../surface.ts";
 import {
   botPersona, buildSystemPrompt, computerPrompt, connectedAppsPrompt, CREDENTIAL_PROMPT, JUST_DO_IT_PROMPT, LONG_COMMANDS_PROMPT,
-  userProfileSystemPrompt, WIDGET_PROMPT, workspacePrompt, type PromptPart,
+  userProfileSystemPrompt, CARD_PROMPT, workspacePrompt, type PromptPart,
 } from "../system-prompt.ts";
 import { APP_TOOLS } from "../app-door/tools.ts";
 import { plainToolEntries } from "../app-door/plain-tools.ts";
@@ -62,7 +62,8 @@ const TAKO_TOOLS: Tool[] = [
   { name: "set_status", description: "Set the one-line status the person sees while you work.", input_schema: SCHEMA({ text: str("Status") }, ["text"]) },
   { name: "session_search", description: "Search this person's earlier chats and your notes.", input_schema: SCHEMA({ query: str("Words to look for") }, ["query"]) },
   { name: "memory_update", description: "Remember, correct or forget a fact about the person.", input_schema: SCHEMA({ action: str("add, replace or remove"), text: str("The fact") }, ["action", "text"]) },
-  { name: "show_widget", description: "Show the person tap-to-answer choices or a small form in the chat.", input_schema: SCHEMA({ widget: { type: "object", description: "The card" } }, ["widget"]) },
+  { name: "ask_user", description: "Ask the person a question and wait for their answer.", input_schema: SCHEMA({ question: str("The question"), choices: { type: "array", items: { type: "string" } } }, ["question"]) },
+  { name: "show_ui", description: "Show the person a card to fill in, tick or tap in the chat.", input_schema: SCHEMA({ components: { type: "array", items: { type: "object" }, description: "The card's components" } }, ["components"]) },
   { name: "attach_file", description: "Attach a file you made to the chat.", input_schema: SCHEMA({ path: str("Path") }, ["path"]) },
   { name: "request_sign_in", description: "Post a card asking the person to sign in to a site where you work.", input_schema: SCHEMA({ site: str("Site"), reason: str("Why") }, ["site"]) },
 ];
@@ -113,7 +114,7 @@ export function worldPrompt(world: World): string {
     { id: "plan", label: "Surface", text: surfacePrompt({ computer: kind, browser: world.browser }, { browserInComputerTab: true }) },
     { id: "apps", label: "Connected apps", text: appsIn(world).length ? connectedAppsPrompt({}, world.browser) : "" },
     { id: "browser", label: "Browser", text: world.browser ? BUILT_IN_BROWSER_SYSTEM_PROMPT : "" },
-    { id: "credential", label: "Credentials", text: CREDENTIAL_PROMPT + WIDGET_PROMPT },
+    { id: "credential", label: "Credentials", text: CREDENTIAL_PROMPT + CARD_PROMPT },
     { id: "workspace", label: "Workspace", text: workspacePrompt(false) },
     { id: "just-do-it", label: "Just do it", text: world.fullAccess ? JUST_DO_IT_PROMPT : "" },
   ];
@@ -239,7 +240,8 @@ export function answer(world: World, call: Call, page: { url?: string } = {}): s
     case "Write": return `Saved ${String(input.file_path)}.`;
     case "set_status": case "memory_update": return "ok";
     case "session_search": return world.recall ?? "No earlier chats match.";
-    case "show_widget": return "Shown. The person's answer comes back as their next message.";
+    case "ask_user": return "The person did not answer yet: end your turn and wait for them.";
+    case "show_ui": return "Shown. The person's answer comes back as their next message.";
     case "attach_file": return "Attached.";
     case "request_sign_in": return "The card is shown. End your turn.";
     case "find_app_actions": {

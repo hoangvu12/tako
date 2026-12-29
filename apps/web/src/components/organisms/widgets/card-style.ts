@@ -1,17 +1,7 @@
-import type { CSSProperties } from "react";
-import { widgetNumber, type WidgetNode } from "../../../../../../packages/shared/widget";
-
 export const ALIGN: Record<string, string> = { start: "items-start", center: "items-center", end: "items-end", baseline: "items-baseline", stretch: "items-stretch" };
 export const JUSTIFY: Record<string, string> = {
   start: "justify-start", center: "justify-center", end: "justify-end", between: "justify-between", around: "justify-around", evenly: "justify-evenly", stretch: "justify-stretch",
 };
-export const BACKGROUND: Record<string, string> = { surface: "bg-composer", secondary: "bg-inset", tertiary: "bg-ink/[0.07]", elevated: "bg-card" };
-export const INK: Record<string, string> = {
-  primary: "text-ink", secondary: "text-ink-secondary", tertiary: "text-ink-tertiary", success: "text-success", warning: "text-warning", danger: "text-danger",
-};
-export const WEIGHT: Record<string, string> = { normal: "font-normal", medium: "font-medium", semibold: "font-semibold", bold: "font-bold" };
-export const TEXT_ALIGN: Record<string, string> = { start: "text-start", center: "text-center", end: "text-end" };
-
 export const TEXT_SIZE: Record<string, readonly [string, number]> = {
   xs: ["text-small", 16], sm: ["text-label", 18], md: ["text-body", 20], lg: ["text-[16px] leading-[22px]", 22], xl: ["text-[18px] leading-[26px]", 26],
 };
@@ -22,9 +12,6 @@ export const TITLE_SIZE: Record<string, readonly [string, number]> = {
 };
 export const CAPTION_SIZE: Record<string, readonly [string, number]> = { sm: ["text-small", 16], md: ["text-label", 18], lg: ["text-body", 20] };
 export const MARKDOWN = "min-w-0 text-body [&_.chat-md]:leading-[21px]! text-ink";
-export const ICON_SIZE: Record<string, number> = { xs: 12, sm: 14, md: 16, lg: 20, xl: 24, "2xl": 28, "3xl": 32 };
-export const COL_SIZE: Record<string, number> = { xs: 48, sm: 72, md: 120, lg: 180, xl: 240 };
-
 export const BADGE_INK: Record<string, string> = {
   secondary: "text-ink-secondary",
   success: "text-[color:color-mix(in_srgb,var(--color-success)_70%,var(--color-ink))]",
@@ -43,34 +30,3 @@ export const BADGE_SOLID: Record<string, string> = {
 export const BADGE_SIZE: Record<string, string> = {
   sm: "h-5 px-2 text-note leading-5", md: "h-[22px] px-[9px] text-small leading-[22px]", lg: "h-[26px] px-[11px] text-label leading-[26px]",
 };
-
-export const fourSides = (value: unknown) => (Array.isArray(value) ? value as [number, number, number, number] : undefined);
-
-const LENGTHS = ["width", "height", "minWidth", "maxWidth", "minHeight", "maxHeight"] as const;
-
-export function boxStyle(node: WidgetNode): CSSProperties {
-  const style: CSSProperties = {};
-  for (const key of LENGTHS) {
-    const value = node[key];
-    if (typeof value === "number") style[key] = value;
-    else if (value === "full") style[key] = "100%";
-  }
-  const padding = fourSides(node.padding);
-  if (padding) style.padding = padding.map((side) => `${side}px`).join(" ");
-  const flex = widgetNumber(node, "flex");
-  if (flex !== undefined) style.flex = `${flex} 1 0%`;
-  const ratio = widgetNumber(node, "aspectRatio");
-  if (ratio) style.aspectRatio = String(ratio);
-  const radius = widgetNumber(node, "radius");
-  if (radius !== undefined) style.borderRadius = radius;
-  const border = widgetNumber(node, "border");
-  if (border) style.borderWidth = border;
-  return style;
-}
-
-export function widthStyle(node: WidgetNode): CSSProperties {
-  if (typeof node.width === "number") return { width: node.width, flexShrink: 0 };
-  return node.width === "full" ? { width: "100%" } : {};
-}
-
-export const kids = (node: WidgetNode): WidgetNode[] => node.children ?? [];

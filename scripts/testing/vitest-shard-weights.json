@@ -65,7 +65,6 @@
   "apps/server/chat-missing-folder.e2e.test.ts": 4,
   "apps/server/chat-pages.e2e.test.ts": 1,
   "apps/server/chat-vps.e2e.test.ts": 7,
-  "apps/server/chat-widgets.e2e.test.ts": 3,
   "apps/server/checkpoint-compaction.e2e.test.ts": 5,
   "apps/server/chief-answers-for-person.e2e.test.ts": 31,
   "apps/server/child-threads.e2e.test.ts": 9,

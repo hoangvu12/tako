@@ -25,7 +25,6 @@ import type { SkillsChange } from "./skills-change.ts";
 import type { SettingsChange } from "./settings-change.ts";
 import type { QuestionRequestCardData } from "./ask-question.ts";
 import type { AutomationLine, RoutineRunCardData, RoutineStartLine } from "./routine-run.ts";
-import type { WidgetPayload } from "./widget.ts";
 import type { UiCardPayload } from "./ui-card.ts";
 import type { AppFromRef, AppPayload } from "./app.ts";
 import type { GroupGoalRunCardData } from "./group-goal-run.ts";
@@ -496,9 +495,6 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
    * here has no known size yet. */
   media?: Record<string, MediaSize>;
   card?: OptionCardData;
-  /** widget rows (kind "widget"): a bot-authored UI tree. `text` is its
-   * readable fallback for clients that do not know the kind. */
-  widget?: WidgetPayload;
   /** UI card rows (kind "ui"): an A2UI v1.0 card a bot showed with show_ui. `text` is its readable fallback. */
   ui?: UiCardPayload; /** Design card rows (kind "design"). */ design?: import("./design/card.ts").DesignCardPayload;
   /** widget rows the server built from records (mail, calendar, other

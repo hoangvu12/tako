@@ -43,13 +43,13 @@ describe("composeEnvelope: assignment with person lineage", () => {
   it("asks a decision with set answers with the engine's question tool, the choices its own in the person's language, and keeps NEEDS INPUT for the rest", () => {
     const asks = composeEnvelope(base, { ...names, askTool: "ask_user" });
     expect(asks).toContain("If something genuinely needs Milind (a credential, a decision only they can make, a step their request does not cover): "
-      + "when the answer is one of a few set choices (yes or no, or \"only this / also that / no\"), ask it with ask_user, not show_widget, "
+      + "when the answer is one of a few set choices (yes or no, or \"only this / also that / no\"), ask it with ask_user, not with a card, "
       + "and write each choice yourself as a short answer in Milind's language; their pick comes back to you and you carry on. "
       + "For any other question, end your reply with `NEEDS INPUT:` and the exact question.");
     expect(composeEnvelope(assignment({ origin: { kind: "outside", source: "webhook" } }), { ...names, askTool: "request_user_input" }))
       .toContain("a step with consequences nobody authorised): when the answer is one of a few set choices");
     expect(composeEnvelope(assignment({ origin: { kind: "outside", source: "webhook" } }), { ...names, askTool: "request_user_input" }))
-      .toContain("ask it with request_user_input, not show_widget");
+      .toContain("ask it with request_user_input, not with a card");
     expect(composeEnvelope(assignment({ mode: "consult" }), { ...names, askTool: "ask_user" })).not.toContain("ask_user");
   });
 

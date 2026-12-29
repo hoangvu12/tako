@@ -155,7 +155,7 @@ describe("POST /api/bots/:id/messages with appMessage", () => {
       [{ messageId: text, text: "x" }, 404], [{ messageId: "missing", text: "x" }, 404], [{ messageId: elsewhere, text: "x" }, 404],
       [{ messageId: appId, text: "" }, 400], [{ messageId: appId, text: "x".repeat(4_001) }, 400], [{ messageId: appId }, 400], ["words", 400],
     ] as const) expect((await post({ threadId, sendId: sendId(), appMessage })).status, JSON.stringify(appMessage).slice(0, 60)).toBe(status);
-    expect(await post({ threadId, sendId: sendId(), widgetAction: { messageId: appId, ref: "confirm" }, appMessage: { messageId: appId, text: "x" } })).toEqual({ status: 400, body: { error: "send widgetAction or appMessage, not both" } });
+    expect(await post({ threadId, sendId: sendId(), uiAction: { messageId: appId, componentId: "go", version: 1 }, appMessage: { messageId: appId, text: "x" } })).toEqual({ status: 400, body: { error: "send uiAction or appMessage, not both" } });
     expect(sent()).toEqual([]);
   });
 

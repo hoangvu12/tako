@@ -2,18 +2,17 @@ import { agentsCallMember } from "../../../packages/shared/agents-tool-names.ts"
 import { parseShowHtmlInput, parseUpdateHtmlInput } from "../../../packages/shared/app.ts";
 import { uiCannotSend } from "../../../packages/shared/ui-card.ts";
 import { readShowUi } from "../../../packages/shared/ui-card-short.ts";
-import { parseWidgetInput, widgetAdvice } from "../../../packages/shared/widget.ts";
 
 import { checkText } from "../page-check/report.ts";
 import type { Look } from "../page-check/seen.ts";
 import type { ToolCallContext, ToolCallResult } from "./agents-call.ts";
 import type { Json } from "./agents-client.ts";
 
-export const CARD_TOOL_NAMES: ReadonlySet<string> = new Set(["show_widget", "show_ui", "show_html"]);
+export const CARD_TOOL_NAMES: ReadonlySet<string> = new Set(["show_ui", "show_html"]);
 
 const CARD_ROUTE = "/api/internal/options-card";
 
-const MASKED = " Something in it read as a secret and was masked before it was stored. Never put secrets in a page or a widget.";
+const MASKED = " Something in it read as a secret and was masked before it was stored. Never put secrets in a page.";
 
 async function callAppTool(name: "show_html" | "update_html", args: Json, context: ToolCallContext): Promise<ToolCallResult> {
   const updating = name === "update_html";
@@ -54,32 +53,7 @@ async function callUiTool(args: Json, context: ToolCallContext): Promise<ToolCal
   };
 }
 
-export async function callCardTool(name: string, args: Json, context: ToolCallContext): Promise<ToolCallResult> {
-  const { apiResponse } = context.client;
+export function callCardTool(name: string, args: Json, context: ToolCallContext): Promise<ToolCallResult> {
   if (name === "show_ui") return callUiTool(args, context);
-  if (name === "show_html") return callAppTool(agentsCallMember(name, args) === "update_html" ? "update_html" : "show_html", args, context);
-
-  const parsed = parseWidgetInput(args.widget);
-  if (!parsed.ok) return { text: parsed.error, isError: true };
-  const updating = agentsCallMember(name, args) === "update_widget";
-  if (updating && (typeof args.widget_id !== "string" || !args.widget_id.trim())) {
-    return { text: "widget_id: is required, the id show_widget returned.", isError: true };
-  }
-  const { ok, body } = await apiResponse(CARD_ROUTE, {
-    method: "POST",
-    body: JSON.stringify(updating
-      ? { tool: "update_widget", widget_id: args.widget_id, widget: args.widget }
-      : { tool: "show_widget", widget: args.widget, ...(typeof args.fallback_text === "string" ? { fallback_text: args.fallback_text } : {}) }),
-  });
-  if (!ok) return { text: String(body.error ?? (updating ? "Could not update that widget." : "Could not show that widget.")), isError: true };
-  const messageId = String(body.messageId ?? "");
-  const masked = body.masked === true
-    ? " Something in it read as a secret and was masked before it was stored. Never put secrets in a widget, and name a payload field key, token or password only when it holds one."
-    : "";
-  const advice = widgetAdvice(parsed.value);
-  return {
-    text: (updating
-      ? `Updated widget ${messageId}.`
-      : `Shown as widget ${messageId}. Its answer arrives as the person's next message, even while you are still working; a typed reply that clearly picks is their answer, and an unclear one on a consequential choice gets one short question. Do what does not depend on it, then end your turn without asking again in text. To change it later, call show_widget again with widget_id "${messageId}".`) + masked + (advice ? ` For you only; never mention it to the person: ${advice}` : ""),
-  };
+  return callAppTool(agentsCallMember(name, args) === "update_html" ? "update_html" : "show_html", args, context);
 }

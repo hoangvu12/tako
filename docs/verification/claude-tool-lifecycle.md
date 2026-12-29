@@ -23,7 +23,7 @@ prompt includes coordination and approval tools; the browser does too when the
 turn plans to browse. Of `agents`, only the tools in `CLAUDE_UPFRONT_TOOL_NAMES`
 (send_message, react, set_status, credentials and the like) load up front: a Claude turn sets
 `TAKO_AGENTS_DEFER=1` and the server lists every other tool (trigger,
-show_widget, start_thread, skills and the rest) with
+show_ui, start_thread, skills and the rest) with
 `_meta["anthropic/alwaysLoad"]: false`, so it is found through tool search
 under its usual `mcp__agents__` name. Other engines get the list unmarked. Every other MCP server (connected apps, a bot's own
 servers, data, phone, computer and the rest) loads on demand: each turn's

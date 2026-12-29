@@ -4,8 +4,7 @@ import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { contentDispositionFilename } from "../../web/src/lib/download-filename.ts";
-import { WIDGET_SAMPLES } from "../../../packages/shared/widget-samples.ts";
-import { createAgentCard, prepareWidgetPress } from "../chat-widgets.ts";
+import { prepareUiCardTap, showUiCard } from "../ui-cards.ts";
 import { DATA_DIR } from "../config.ts";
 import type { ModelSelection } from "../contracts.ts";
 import { json, readBody } from "../harness/http.ts";
@@ -49,16 +48,20 @@ async function serve(store: Store): Promise<string> {
 }
 
 describe("GET /api/threads/:id/export", () => {
-  it("exports a widget as its text fallback, between the lines around it", async () => {
+  it("exports a card as its plain words, with what the person entered, between the lines around it", async () => {
     const store = new Store(() => sonnet);
     const bot = store.createBot({ name: "Scout" }, { seedMessages: false });
     store.appendMessage(bot.threadId, { role: "user", kind: "text", text: "What is open?" });
-    const shown = createAgentCard({ store, bot, threadId: bot.threadId, input: { tool: "show_widget", widget: WIDGET_SAMPLES.pullRequests } });
+    const shown = showUiCard({ store, threadId: bot.threadId, input: { components: [
+      { component: "Text", text: "#### Pull requests" },
+      { id: "merge", component: "TextField", label: "Merge", value: "750, 739" },
+      { id: "send", component: "Button", text: "Merge them" },
+    ] } });
     if (!shown.ok) throw new Error(shown.error);
-    const press = prepareWidgetPress(store, bot.threadId, { messageId: shown.messageId, ref: "confirm" }, undefined);
-    if (!press.ok) throw new Error(press.error);
-    store.appendMessage(bot.threadId, { role: "user", kind: "text", text: press.text, replyToId: press.messageId });
-    press.settle();
+    const tap = prepareUiCardTap(store, bot.threadId, { messageId: shown.messageId, componentId: "send", version: 1 }, undefined);
+    if (!tap.ok) throw new Error(tap.error);
+    store.appendMessage(bot.threadId, { role: "user", kind: "text", text: tap.text, replyToId: tap.messageId });
+    tap.settle();
     const base = await serve(store);
 
     const markdown = await fetch(`${base}/api/threads/${bot.threadId}/export`);
@@ -67,18 +70,14 @@ describe("GET /api/threads/:id/export", () => {
     expect((await markdown.text()).split("\n").slice(2)).toEqual([
       "**Milind:**", "", "What is open?", "",
       "**Scout:**", "",
-      "**Pull requests** · tako-mobile · 3 open",
-      "- iOS: mid-turn steer · #750 · 4 files · passed 2h ago · Ready",
-      "- Android: thread pin parity · #739 · 2 files · passed 5h ago · Ready",
-      "- iOS: file links, send, attach · #719 · 9 files · 1 test failing · Failing",
-      "[Merge the two ready] [Fix #719 first]",
+      ...store.messagesFor(bot.threadId).find((message) => message.id === shown.messageId)!.text!.split("\n"),
       "",
-      "**Milind:**", "", "Merge the two ready", "",
+      "**Milind:**", "", "Merge them", "Merge: 750, 739", "",
     ]);
 
     const exported = await (await fetch(`${base}/api/threads/${bot.threadId}/export?format=json`)).json() as { messages: Array<Record<string, any>> };
-    expect(exported.messages.map((message) => message.kind)).toEqual(["text", "widget", "text"]);
-    expect(exported.messages[1]).toMatchObject({ id: shown.messageId, widget: { v: 1, root: { type: "ListView", title: "Pull requests" }, settled: { ref: "confirm", label: "Merge the two ready", tone: "confirm" } } });
+    expect(exported.messages.map((message) => message.kind)).toEqual(["text", "ui", "text"]);
+    expect(exported.messages[1]).toMatchObject({ id: shown.messageId, ui: { version: 1, settled: { componentId: "send", label: "Merge them" } } });
     expect(exported.messages[2]).toMatchObject({ replyToId: shown.messageId });
   });
 

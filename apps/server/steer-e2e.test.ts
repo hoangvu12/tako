@@ -345,7 +345,7 @@ posixOnly("mid-turn steering e2e", () => {
       expect(refused.status).toBe(400);
       expect(refused.body.error).toBe("followUp must be steer, queue or restart");
     }
-    const pressed = await api("POST", `/api/bots/${created.id}/messages`, { text: "hi", followUp: "queue", widgetAction: { messageId: "m", action: "a" } });
+    const pressed = await api("POST", `/api/bots/${created.id}/messages`, { text: "hi", followUp: "queue", uiAction: { messageId: "m", componentId: "a", version: 1 } });
     expect(pressed.status).toBe(400);
     expect(pressed.body.error).toBe("only a typed message can choose how it meets the running turn");
   });

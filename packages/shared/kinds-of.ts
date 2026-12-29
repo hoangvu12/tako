@@ -47,7 +47,6 @@ export const BOT_TOOL_KINDS: Readonly<Record<string, ToolKind>> = {
   update_tracked_tasks: "small-change",
   vm_exec: "remote-command",
   attach_file: "file",
-  show_widget: "bot-card",
   show_html: "bot-card",
   show_ui: "bot-card",
   confirm_purchase: "buy",

@@ -256,7 +256,7 @@ describe("find_tool", () => {
 
   it("reads a tool's other name, asked for exactly, as the tool it belongs to", async () => {
     const bridge = bridgeFor(FULL_CHIEF);
-    expect((await found(bridge, "update_widget")).matches[0]!.name).toBe("show_widget");
+    expect((await found(bridge, "update_html")).matches[0]!.name).toBe("show_html");
   });
 
   it("says how to run a match", async () => {
