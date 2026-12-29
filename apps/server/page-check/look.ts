@@ -13,30 +13,13 @@ import { launchChrome } from "../browser/chrome/launch.ts";
 import { openPage } from "../browser/chrome/print.ts";
 import { CdpConnection } from "../browser/cdp/connection.ts";
 import { openGate } from "../browser/egress/gate.ts";
+import { SHOWN_HEIGHT, type Look, type PageProblem, type SeenAt } from "./seen.ts";
 import { WATCHER_SOURCE } from "./watcher.ts";
 
 const WIDTHS = [560, 328] as const;
-export const SHOWN_HEIGHT = 560;
 const PICTURE_HEIGHT = 1_400, GAP = 16;
 const LOADING_MS = 8_000, ANSWER_MS = 4_000, WHOLE_CHECK_MS = 20_000;
 const REFUSED = "The page may not load from there.";
-
-export interface PageProblem {
-  kind: "script" | "console" | "load" | "blocked" | "shell";
-  text: string;
-}
-
-export interface SeenAt {
-  width: number;
-  scheme: "light" | "dark";
-  height: number;
-  problems: PageProblem[];
-  tooWide: Array<{ what: string; over: number }>;
-  followsWindow: boolean;
-  stillLoading: boolean;
-}
-
-export type Look = { ok: true; picture: string; seen: SeenAt[] } | { ok: false; why: string };
 
 interface RawFact { kind: string; text?: string; line?: number; file?: string; url?: string; rule?: string }
 interface RawSeen { height: number; facts: RawFact[]; state: { done: boolean; problem: string; tooWide: SeenAt["tooWide"] } | null; followsWindow: boolean }

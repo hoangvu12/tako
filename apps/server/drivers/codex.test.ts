@@ -2941,11 +2941,13 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     await instance.adapter.sendTurn({ threadId: "t-mcp-refusal", text: "list bots" });
     const opened = await recorder.until((e) => e.type === "request.opened");
     await instance.adapter.respondToRequest("t-mcp-refusal", opened.requestId!, { behavior: "deny", message: "It would send the list out.", byTako: true });
-    await vi.waitFor(() => expect(JSON.parse(readFileSync(dump, "utf8")).calls).toContainEqual({
-      method: "turn/steer",
-      params: expect.objectContaining({ input: [{ type: "text", text: "[Tako app: It would send the list out.]" }] }),
+    await vi.waitFor(() => expect(JSON.parse(readFileSync(dump, "utf8"))).toMatchObject({
+      calls: expect.arrayContaining([{
+        method: "turn/steer",
+        params: expect.objectContaining({ input: [{ type: "text", text: "[Tako app: It would send the list out.]" }] }),
+      }]),
+      decision: { action: "decline" },
     }));
-    expect(JSON.parse(readFileSync(dump, "utf8")).decision).toMatchObject({ action: "decline" });
   });
 
   it("surfaces a schema-backed app-access form and returns its one-time approval", async () => {

@@ -128,8 +128,7 @@ vitest runner (`scripts/testing/ci-retry-runner.ts`) gives each listed test
 two retries; nothing else is retried, and local runs never retry. Retries
 are bounded per file: once a listed test fails all three attempts, that is a
 real failure, and the file's later listed tests get no retry. Otherwise a
-regression that breaks a whole fixture (six listed tests share
-`apps/server/delta-context.e2e.test.ts`) would triple their wall time and push the
+regression that breaks a fixture several listed tests share would triple their wall time and push the
 Linux shard past its 25-minute cap, and a timed-out job loses the failing
 tests' annotations and this summary. The cost: a real flake listed after a
 broken test in the same file is not retried in that run. A listed

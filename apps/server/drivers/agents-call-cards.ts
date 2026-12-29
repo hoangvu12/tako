@@ -4,7 +4,7 @@ import { uiCannotSend } from "../../../packages/shared/ui-card.ts";
 import { readShowUi } from "../../../packages/shared/ui-card-short.ts";
 
 import { checkText } from "../page-check/report.ts";
-import type { Look } from "../page-check/look.ts";
+import type { Look } from "../page-check/seen.ts";
 import type { ToolCallContext, ToolCallResult } from "./agents-call.ts";
 import type { Json } from "./agents-client.ts";
 

@@ -30,6 +30,11 @@ const standingOf = (body: TakoBodyId): Drawn => {
   return drawn;
 };
 
+export function standingBox(body: TakoBodyId): { x: number; y: number; width: number; height: number } {
+  const { low, high } = standingOf(body), x = low[0] + EDGE, y = low[1] + EDGE;
+  return { x, y, width: high[0] - EDGE - x, height: high[1] - EDGE - y };
+}
+
 export function shareBelowMiddle(body: TakoBodyId, growth: number): number {
   const { low, high } = standingOf(body);
   return (((low[1] + high[1]) / 2) * growth - (BOX.low[1] + BOX.high[1]) / 2) / TAKO_VIEW.size;

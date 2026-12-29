@@ -29,7 +29,10 @@ describe("the known-flaky list", () => {
       expect(existsSync(join(ROOT, entry.file)), entry.file).toBe(true);
       // Each part of the name is a describe or test title in that file.
       const source = readFileSync(join(ROOT, entry.file), "utf8");
-      for (const title of entry.test.split(" > ")) expect(source, `${entry.file}: ${title}`).toContain(JSON.stringify(title).slice(1, -1));
+      const parts = entry.test.split(" > ").map((title) => JSON.stringify(title).slice(1, -1));
+      for (const title of parts) expect(source, `${entry.file}: ${title}`).toContain(title);
+      const isWholeTitle = parts.some((_, from) => ['"', "'", "`"].some((quote) => source.includes(quote + parts.slice(from).join(" > ") + quote)));
+      expect(isWholeTitle, `${entry.file}: no test has exactly the listed name, was it renamed? ${entry.test}`).toBe(true);
     }
     const keys = list.map((entry) => `${entry.file} :: ${entry.test}`);
     expect(new Set(keys).size).toBe(keys.length);

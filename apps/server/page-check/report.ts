@@ -1,4 +1,4 @@
-import { SHOWN_HEIGHT, type Look, type PageProblem, type SeenAt } from "./look.ts";
+import { SHOWN_HEIGHT, type Look, type PageProblem, type SeenAt } from "./seen.ts";
 
 const PROBLEM: Record<PageProblem["kind"], string> = {
   script: "Script error", console: "console.error", load: "Did not load", blocked: "Blocked by the sandbox", shell: "The page shows this instead of its content",
