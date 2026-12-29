@@ -56,7 +56,7 @@ jobs:
         env:
           BASE: ${{ needs.since.outputs.base }}
         run: |
-          if git diff --quiet "$BASE...HEAD" -- apps packages scripts package.json pnpm-lock.yaml vitest.config.ts .github/workflows/main.yml; then
+          if git diff --quiet "$BASE...HEAD" -- apps packages scripts build/electron-builder.yml package.json pnpm-lock.yaml vitest.config.ts .github/workflows/main.yml; then
             echo "Nothing the app is built from has changed."
           else
             echo "app=true" >> "$GITHUB_OUTPUT"

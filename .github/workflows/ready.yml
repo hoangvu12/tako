@@ -91,8 +91,9 @@ jobs:
             echo "main.yml runs these beside its mail check."
             exit
           fi
-          if git diff --quiet "$BASE...HEAD" -- apps/desktop; then
-            echo "Nothing in the desktop app has changed."
+          if git diff --quiet "$BASE...HEAD" -- apps/desktop build/electron-builder.yml scripts/desktop-server-entry.mjs \
+            apps/server/release-signing.ts apps/server/routes/updates.ts apps/server/routes/table.ts; then
+            echo "Nothing the desktop app's own tests read directly has changed."
             exit
           fi
           pnpm test:electron

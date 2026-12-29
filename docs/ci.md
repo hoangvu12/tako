@@ -6,8 +6,9 @@
   nothing, so for each changed server file the five end-to-end tests that most often changed together with it
   (`scripts/testing/changed-together.mjs`) count as one import away. What this leaves out runs on `main` after the merge. The `static and rules` job picks the tests and cuts them into one, two, four or eight
   parts by their recorded seconds (`scripts/testing/ready-parts.ts`), so a small change takes one machine for its tests
-  and a change with nothing to test takes none. When the branch changed a file in `apps/desktop`, that job also runs the
-  desktop app's own tests (`pnpm test:electron`). When anything in that job is red, the tests are not
+  and a change with nothing to test takes none. When the branch changed a file in `apps/desktop`, or one of the
+  files outside it that the desktop app's own tests read directly (the step in `ready.yml` names them), that job also
+  runs those tests (`pnpm test:electron`); what they load beyond that is covered by the run on `main`. When anything in that job is red, the tests are not
   started and the `ready` job says so. `main.yml` covers the rest and runs its tests either way. To run every check and every test on another
   branch, without a build and without the desktop app's own tests: `gh workflow run ready.yml --ref <branch>`.
 - `main.yml` runs the same checks and every test, in six parts, on every push to `main`. Pushes that arrive during a
