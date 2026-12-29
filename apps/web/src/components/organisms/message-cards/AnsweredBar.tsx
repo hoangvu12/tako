@@ -14,7 +14,7 @@ import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import type { LocaleKey } from "@/locales";
 import { useStore, type OptionCardData } from "@/state/store";
 import { CardSettledRow, type AskSettledTone } from "./AskCard";
-import { BotAvatar } from "@/components/atoms/Avatar";
+import { BotName } from "@/components/atoms/tako/BotName";
 import { Button } from "@/components/atoms/Button";
 import { appLogo } from "@/components/organisms/connect-apps/logos";
 import { Icon } from "@/components/atoms/icons/Icon";
@@ -332,7 +332,6 @@ export function AnsweredBar({ card, botName, allowedWords, threadId }: { card: O
 
 export function DeletedBotBar({ name }: { name: string }) {
   return (
-    <CardSettledRow icon={<BotAvatar bot={{ name, color: "blue" }} state="happy" size={16} motion="none" motionKey={0} animated={false} />}
-      label={name} summary={t("chat.bar.deleted")} ariaLabel={t("chat.line.botDeleted", { name })} />
+    <CardSettledRow label={<BotName bot={{ name, color: "blue" }} />} summary={t("chat.bar.deleted")} ariaLabel={t("chat.line.botDeleted", { name })} />
   );
 }

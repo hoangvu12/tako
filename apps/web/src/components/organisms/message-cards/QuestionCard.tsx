@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Check, Mic } from "@/icons";
 import { useStore, type Message } from "@/state/store";
 import { cn } from "@/lib/cn";
+import { namingBots } from "@/lib/event-of";
 import { t } from "@/lib/i18n";
 import { useAnswerFailed } from "@/lib/use-answer-failed";
 import {
@@ -284,7 +285,8 @@ function SettledQuestion({ card, questions, asker }: { card: NonNullable<Message
   const answer = card.answeredText ?? (card.answered === "answer" ? null : undefined);
   if (card.expired || (card.dismissed && !card.answeredText && questions.some((question) => question.options.length))) {
     const asked = questions.map((question) => [question.question, [...question.options.map((option) => option.label), ...(question.options.length ? [t("question.somethingElse")] : [])].join(" · ")].filter(Boolean).join("\n")).join("\n\n");
-    return <EventRow botId="" data-question-ran-out="" line={{ icon: { kind: "glyph", name: "clock" }, words: t("chat.line.noAnswer", { name: asker?.name ?? t("approval.someone") }), ring: false, arrow: true, tone: "quiet", opens: { kind: "text", text: asked } }} />;
+    const opens = { opens: { kind: "text" as const, text: asked }, arrow: true };
+    return <EventRow botId="" data-question-ran-out="" line={asker ? namingBots("chat.line.noAnswer", [{ name: asker.name }], opens) : { icon: { kind: "glyph", name: "clock" }, words: t("chat.line.noAnswer", { name: t("approval.someone") }), ring: false, tone: "quiet", ...opens }} />;
   }
   if (answer === undefined || card.answered === "unavailable" || card.dismissed && !card.answeredText) {
     return <AskSettledLine tone="closed" ariaLabel={t("question.aria.card")}>{t("question.status.closed")}</AskSettledLine>;

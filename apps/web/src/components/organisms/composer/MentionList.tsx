@@ -1,4 +1,4 @@
-import { useEffect, useState, type Ref } from "react";
+import { useState, type Ref } from "react";
 import { File, FileText, MessageSquare, RefreshCw } from "@/icons";
 import { LazyMenuAvatar } from "@/components/molecules/LazyMenuAvatar";
 import { useThreadRefs } from "@/components/organisms/chat/ThreadRefs";
@@ -11,6 +11,7 @@ import { useStore, visibleMessages, type Bot } from "@/state/store";
 import { useLateRowsOnTop } from "./late-rows";
 import { SuggestionList, type SuggestionKeys, type SuggestionRow } from "./SuggestionList";
 import type { ComposerField } from "./use-composer-field";
+import { useHasFocus } from "./use-has-focus";
 import { useTrigger } from "./use-trigger";
 
 type MentionRow = SuggestionRow & { bot?: Bot; ref?: RefChoice };
@@ -45,20 +46,6 @@ const retryRow = (): MentionRow => ({
   icon: () => <span className="flex size-6 items-center justify-center text-ink-secondary"><RefreshCw size={14} aria-hidden="true" /></span>,
 });
 
-function useHasFocus({ inputRef }: ComposerField): boolean {
-  const [hasFocus, setHasFocus] = useState(false);
-  useEffect(() => {
-    const input = inputRef.current;
-    if (!input) return;
-    const look = () => setHasFocus(input.ownerDocument.activeElement === input);
-    look();
-    input.addEventListener("focus", look);
-    input.addEventListener("blur", look);
-    return () => { input.removeEventListener("focus", look); input.removeEventListener("blur", look); };
-  }, [inputRef]);
-  return hasFocus;
-}
-
 export function MentionList({ keys, field, bot, threadId }: {
   keys: Ref<SuggestionKeys>;
   field: ComposerField;
@@ -86,11 +73,8 @@ export function MentionList({ keys, field, bot, threadId }: {
   });
 
   const others = state.bots.filter((one) => one.id !== bot?.id && !one.hidden && !one.sidebarHidden);
-  const refRows = refs.choices.map(refRow);
-  const isFile = (row: MentionRow) => row.ref?.section === "files";
   const rows = useLateRowsOnTop(asked === null ? null : mention && mention.key,
-    asked === null ? [] : [...mentionChoicesForQuery(others, asked).map(botRow), ...refRows.filter((row) => !isFile(row))],
-    [...refRows.filter(isFile), ...(refs.filesFailed ? [retryRow()] : [])]);
+    asked === null ? [] : [...mentionChoicesForQuery(others, asked).map(botRow), ...refs.choices.map(refRow), ...(refs.filesFailed ? [retryRow()] : [])]);
 
   const pick = (row: MentionRow) => {
     if (!mention) return;

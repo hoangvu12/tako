@@ -3,6 +3,7 @@ import type { InstanceInfo } from "@/state/store";
 import type { OptionCardData } from "../../../../packages/shared/wire";
 import { isLongSetting, settingInTitle, settingLabel, settingValue, type SettingChange, type SettingsChange, type SettingWords } from "../../../../packages/shared/settings-change";
 import { localeChoices } from "@/locales";
+import { namingBots, type EventLine } from "./event-of";
 import { t } from "./i18n";
 import { lowerFirst } from "./lower-first";
 import { modelName } from "./model-label";
@@ -27,20 +28,24 @@ export const movedRows = ({ rows }: SettingsChange, words: SettingWords): Settin
 export const changedOnManyBots = (rows: readonly SettingChange[]): boolean =>
   rows.length > 1 && rows.every((row) => row.owner && row.setting === rows[0]!.setting);
 
-export function onlyInstructions({ rows, applied }: SettingsChange): SettingChange | undefined {
+function onlyInstructions({ rows, applied }: SettingsChange): SettingChange | undefined {
   return applied && rows.length === 1 && rows[0]!.setting === "bot.soul" && rows[0]!.owner && !rows[0]!.failure ? rows[0] : undefined;
 }
 
-export function changedSettingsWords(change: SettingsChange, words: SettingWords): string {
+const namedOwner = ({ id, name }: NonNullable<SettingChange["owner"]>) => ({ botId: id, name });
+
+export function changedSettingsLine(change: SettingsChange, words: SettingWords): EventLine {
+  const slid = { icon: { kind: "glyph", name: "sliders" }, arrow: true } as const;
+  const plain = (said: string): EventLine => ({ ...slid, words: said, ring: false, tone: "quiet" });
   const moved = movedRows(change, words), worked = moved.filter((row) => !row.failure), applied = change.applied === true;
   const noneWorked = applied && moved.length > 0 && worked.length === 0, rows = noneWorked ? moved : worked, first = rows[0];
   const instructions = onlyInstructions(change);
-  if (instructions) return t("chat.line.instructionsUpdated", { name: instructions.owner!.name });
-  if (!first?.owner || (rows.length > 1 && !changedOnManyBots(rows))) return noneWorked ? t("settingsCard.failed") : settingsTitle(rows.length ? { ...change, rows } : change, words);
+  if (instructions) return namingBots("chat.line.instructionsUpdated", [namedOwner(instructions.owner!)], { arrow: true });
+  if (!first?.owner || (rows.length > 1 && !changedOnManyBots(rows))) return plain(noneWorked ? t("settingsCard.failed") : settingsTitle(rows.length ? { ...change, rows } : change, words));
   const setting = settingLabel(first, words);
-  if (!noneWorked && rows.length === 1 && typeof first.to === "boolean" && settingInTitle(first, words)) return t("chat.line.forBot", { line: settingsTitle({ ...change, rows }, words), name: first.owner.name });
-  if (rows.length === 1) return t(noneWorked ? "chat.line.settingNotChangedFor" : applied ? "chat.line.settingChangedFor" : "chat.line.settingChangeFor", { setting, name: first.owner.name });
-  return t(noneWorked ? "chat.line.settingNotChangedOn" : applied ? "chat.line.settingChangedOn" : "chat.line.settingChangeOn", { setting, count: rows.length });
+  if (!noneWorked && rows.length === 1 && typeof first.to === "boolean" && settingInTitle(first, words)) return namingBots("chat.line.forBot", [namedOwner(first.owner)], slid, { line: settingsTitle({ ...change, rows }, words) });
+  if (rows.length === 1) return namingBots(noneWorked ? "chat.line.settingNotChangedFor" : applied ? "chat.line.settingChangedFor" : "chat.line.settingChangeFor", [namedOwner(first.owner)], slid, { setting });
+  return plain(t(noneWorked ? "chat.line.settingNotChangedOn" : applied ? "chat.line.settingChangedOn" : "chat.line.settingChangeOn", { setting, count: rows.length }));
 }
 
 export function settledSettings(card: Pick<OptionCardData, "settingsChange" | "profileRequest" | "modelRequest" | "autoApplied">): SettingsChange | undefined {

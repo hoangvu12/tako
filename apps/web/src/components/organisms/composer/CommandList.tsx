@@ -7,7 +7,9 @@ import { t } from "@/lib/i18n";
 import { useSlashSkills } from "@/lib/use-slash-skills";
 import { useStore, type Bot } from "@/state/store";
 import { SuggestionList, type SuggestionKeys, type SuggestionRow } from "./SuggestionList";
+import { useLateRowsOnTop } from "./late-rows";
 import type { ComposerField } from "./use-composer-field";
+import { useHasFocus } from "./use-has-focus";
 import { useTrigger } from "./use-trigger";
 
 const COMMAND_ICON: Record<ComposerSlashCommandId, GlyphIcon> = {
@@ -26,6 +28,7 @@ function commandRow(command: ComposerSlashCommand): CommandRow {
     description: command.description,
     tag: command.kind === "skill" ? t("composer.command.skillTag") : undefined,
     isRetry: command.kind === "retry",
+    opensMore: command.kind === "more",
     icon: () => <span className="flex size-4 items-center justify-center text-ink-secondary"><Glyph size={16} aria-hidden="true" /></span>,
   };
 }
@@ -43,16 +46,18 @@ export function CommandList({ keys, field, bot, threadId, builtIn, onPicked }: {
   const slash = useTrigger(field, composerSlashTrigger);
   const [closedAt, setClosedAt] = useState<number | null>(null);
   const [allSkillsAt, setAllSkillsAt] = useState<number | null>(null);
-  const { skills, isWaiting, failed, askAgain } = useSlashSkills(bot, threadId, slash !== null && slash.start !== closedAt);
+  const isOpen = slash !== null && slash.start !== closedAt, showsAll = isOpen && allSkillsAt === slash.start;
+  const { skills, failed, askAgain } = useSlashSkills(bot, threadId, { isWanted: isOpen, isTyping: useHasFocus(field) });
 
-  const rows = () => {
-    if (!slash || slash.start === closedAt) return [];
+  const offered = () => {
+    if (!isOpen) return [];
     const atStart = slash.start === 0 ? builtIn : [];
-    const found = slashMenuRows(atStart, skillSlashCommands(skills), slash.query, allSkillsAt === slash.start,
+    const found = slashMenuRows(atStart, skillSlashCommands(skills), slash.query, showsAll,
       () => ({ label: t("composer.commands.more"), description: t("composer.commands.moreHint") }));
     if (failed) found.push({ kind: "retry", id: "retry", label: t("appSkills.loadFailed"), description: t("common.tryAgain") });
     return found.map(commandRow);
   };
+  const rows = useLateRowsOnTop(isOpen ? `${slash.key} ${showsAll}` : null, offered());
 
   const pick = ({ command }: CommandRow) => {
     if (!slash) return;
@@ -73,7 +78,7 @@ export function CommandList({ keys, field, bot, threadId, builtIn, onPicked }: {
 
   return (
     <SuggestionList keys={keys} look="commands" label={t("composer.commands.aria")} title={t("composer.commands.title")}
-      trigger={slash && slash.key} rows={rows()} isWaiting={isWaiting} isNarrowed={Boolean(slash?.query)}
+      trigger={slash && slash.key} rows={rows}
       onPick={pick} onClose={() => setClosedAt(slash && slash.start)} onTyped={() => setClosedAt(null)} />
   );
 }
