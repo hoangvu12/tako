@@ -6101,7 +6101,7 @@ async function beginTurn(
     app?: DirectSendInput["app"]; refs?: Message["refs"];
     onDispatchError?: (message: string) => void;
     automaticRecoveryAttempted?: boolean;
-    automaticRecoveryIndex?: number;
+    automaticRecoveryFailed?: ModelSelection[];
     onTurnSettled?: () => void;
     /** The turn's outcome, for a caller that runs it outside any coordinated work. */
     onSettled?: (outcome: HostTurnResult) => void;
@@ -6791,7 +6791,7 @@ async function beginTurn(
       handoffs.dispatching(threadId, dispatchClaimId, dispatchContext.handoff);
       const clock = takesTurnClock(userTurnText) && !introTurns.has(threadId) ? personClock(Date.now(), personZone.zone(), previousPersonMessageAt(activeMessages, userMessage.id), askedElsewhereAt(store.bot(bot.id)?.tasks, threadId)) + nearLimitNote(limitClock.limit(instanceId), engineName(instanceId), personZone.zone()) : "";
       const ownBackups = () => turnBot(bot.id, threadId) ?? bot;
-      const startupRecovery = (opts?.automaticRecoveryIndex ?? 0) < startupBackups(ownBackups(), cfg.automaticRecovery).length;
+      const startupRecovery = (opts?.automaticRecoveryFailed?.length ?? 0) < startupBackups(ownBackups(), cfg.automaticRecovery).length;
       if (opts?.automationSource === undefined && !opts?.commsDepth && !opts?.cardContinuation) { rateLimits.release(instanceId); if (limitClock.heldByGuess(instanceId)) limitClock.release(instanceId); } // a person's own message tries an AI out of credit or waiting out a rate limit again: a top-up or the limit's end can come at any moment
       let held = limitTakeover.heldAtStart(bot, { instanceId, model }, startupRecovery, threadId); if (held?.scope === "engine" && rateLimits.until(instanceId) !== null) { if (!await rateLimits.waitOut(instanceId, () => directTurnClaimIsCurrent(bot.id, dispatchClaimId, threadId) && !directRequestOwners.get(threadId)?.stopped)) throw new DirectTurnSetupCancelled("turn stopped while its AI waited out a rate limit"); held = limitTakeover.heldAtStart(bot, { instanceId, model }, startupRecovery, threadId); } // a limit already known: straight to an AI that can carry on, with the reset only when one was named; a turn nobody can hold (a card's continuation, a teammate's ask, an introduction, a routine's run) waits out a rate limit here instead
       if (held) throw new TurnUsageLimitRefusedError(`limit-${randomUUID()}`, rateLimits.until(instanceId) !== null ? `${engineName(instanceId)} hit a rate limit.` : `${engineName(instanceId)} is at its usage limit.`, held.resetsAt, held.scope, true);
@@ -6952,16 +6952,14 @@ async function beginTurn(
       const current = turnBot(bot.id, threadId, !opts?.automaticRecoveryAttempted), takeoverScope = e instanceof TurnUsageLimitRefusedError ? e.scope : e instanceof TurnAuthenticationRefusedError ? "signed-out" as const : undefined;
       const backups = takeoverScope && current && quotaSwitchEnabled() ? limitTakeover.backups(bot.id, current.modelSelection, takeoverScope, threadId)
         : current ? startupBackups(current, cfg.automaticRecovery) : [];
-      const tried = opts?.automaticRecoveryIndex ?? 0, listLeavesOutRefused = e instanceof TurnUsageLimitRefusedError && e.scope !== "provider" && quotaSwitchEnabled();
-      const nextIndex = backups.findIndex((candidate, index) => (listLeavesOutRefused || index >= tried) &&
+      const failed = [...(opts?.automaticRecoveryFailed ?? []), bot.modelSelection];
+      const backup = backups.find((candidate) => !failed.some((one) => one.instanceId === candidate.instanceId && one.model === candidate.model) &&
         registry.get(candidate.instanceId)?.enabled && (e instanceof TurnUsageLimitRefusedError ? (candidate.instanceId === instanceId ? e.scope !== "engine" : limitBackupAllowed(instance, registry.get(candidate.instanceId)!, instanceConfigs(cfg)[candidate.instanceId]))
           : !(e instanceof TurnAuthenticationRefusedError) || candidate.instanceId !== instanceId) &&
         (candidate.instanceId !== instanceId || candidate.model !== model));
-      const backup = backups[nextIndex];
       if (mayRecover && backup && current && (!opts?.cardContinuation || opts.coordination) &&
           !directRequestOwners.get(threadId)?.stopped && !hasQueuedPersonMessage(bot.id, threadId) &&
           JSON.stringify(current.modelSelection) === JSON.stringify(bot.modelSelection) &&
-          (backup.instanceId !== instanceId || backup.model !== model) &&
           store.activePath(threadId).findLast(m => m.role === "user" && m.kind === "text")?.id === recoveryUserMessageId) {
         // No await between releasing the failed attempt and admitting its replacement: a newer send or Stop must never lose to a stale retry.
         store.setTaskActivity(bot.id, threadId, "idle");
@@ -6984,7 +6982,7 @@ async function beginTurn(
               if (opts.goalRunId) coordinator.endTurn(dispatchClaimId, { ok: false, text: message });
             } else settleDirectCoordination(dispatchClaimId, { ok: false, text: message });
             await startTurn(bot.id, text, { ...opts, threadId, userMessage, editedMessageId: undefined,
-              automaticRecoveryAttempted: true, automaticRecoveryIndex: Math.max(nextIndex, tried) + 1 });
+              automaticRecoveryAttempted: true, automaticRecoveryFailed: failed });
             // The backup now owns these callbacks: publish no failed result and release no queued receipt in between.
             directFollowupSettlers.delete(dispatchClaimId);
             return;

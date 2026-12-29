@@ -95,3 +95,18 @@ it("a signed-out Claude with Automatic recovery on: every message asks Claude fi
     evidence.push({ first, next, again, notified, refusedTryAndBackupMs });
   });
 }, 180_000);
+
+it("a bot whose two Claude sign-ins have both expired answers on its last backup", async () => {
+  await withLimitFixture({ secondClaude: true, signedOut: true }, async ({ api, control }) => {
+    const { bot } = await control("new-bot", "--name", "Hazel");
+    await api("PATCH", `/api/bots/${bot.id}`, { fallback: [{ instanceId: "claudeWork", model: "claude-sonnet-5" }, codex] });
+    await control("send", "--bot", bot.id, "--task", bot.activeTaskId, "--text", "Remind me to commit");
+    expect((await control("wait", "--bot", bot.id, "--task", bot.activeTaskId, "--timeout", "30")).status).toBe("settled");
+    const messages = await messagesOf(api, bot.activeTaskId);
+    expect(messages.findLast((message) => message.role === "bot" && message.kind === "text")).toMatchObject({ text: "done from fake codex" });
+    expect(recoveryLines(messages)).toEqual([
+      "recovery: Verification fixture is signed out, so Second Claude sign-in took over.",
+      "recovery: Second Claude sign-in is signed out, so Codex took over.",
+    ]);
+  });
+}, 120_000);
