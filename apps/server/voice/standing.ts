@@ -31,7 +31,7 @@ export const callSoFar = ({ asks, work, aboutToStart, lastResult }: Standing): s
 export function standingIn(call: Call, now: number, mayNarrate: boolean): Standing {
   const { last } = call.results;
   return {
-    asks: [call.approval, call.question].find((open) => open && !open.submitted)?.asks,
+    asks: [call.approval, call.question].find((open) => open && !open.submitted)?.asks.full,
     work: call.workStartedAt !== null && mayNarrate ? { workedMs: now - call.workStartedAt, steps: call.workSteps, lastStep: call.lastStep, lastStepAgoMs: now - call.lastStepAt } : null,
     aboutToStart: call.pendingCall.size > 0 || call.queuedIds.size > 0 || call.onTheWay.size > 0,
     lastResult: last ? { text: last.text, agoMs: now - last.at } : null,

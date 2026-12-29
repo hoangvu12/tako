@@ -1786,6 +1786,63 @@ describe("the bot's questions", () => {
     expect(t.sent()).toEqual([request]);
   });
 
+  const afterOtherTalk = async (voice: string, words: string) => {
+    const t = await asked(approval());
+    t.hear("how is the weather");
+    t.speak("v1", voice, 1);
+    await vi.advanceTimersByTimeAsync(5_000);
+    t.line().tell({ type: "person-started" });
+    t.hear(words);
+    await t.ask("j1", words);
+    return t;
+  };
+
+  it("stops the bot on a stop, whatever the voice asked in between", async () => {
+    const t = await afterOtherTalk("It is sunny. Do you want the forecast for tomorrow?", "stop");
+    expect(t.sent()).toEqual(["stop"]);
+    expect(t.respond).not.toHaveBeenCalled();
+  });
+
+  it.each([["It is sunny.", "yes"], ["I can also get the forecast if you like.", "no"], ["It is sunny. Do you want the forecast for tomorrow?", "yes"], ["It is sunny. Do you want the forecast for tomorrow?", "no"]])("asks for the permission again when the voice said \"%s\" before a %s, and takes the answer to that", async (voice, words) => {
+    const t = await afterOtherTalk(voice, words);
+    expect(t.respond).not.toHaveBeenCalled();
+    expect(t.said("approval")).toEqual([expect.stringContaining("rm -rf build"), expect.stringContaining("rm -rf build")]);
+    t.speak("v2", "May I delete the build folder?", 1);
+    await vi.advanceTimersByTimeAsync(5_000);
+    t.line().tell({ type: "person-started" });
+    t.hear(words);
+    await t.ask("j2", words);
+    expect(t.respond.mock.calls).toEqual([[expect.objectContaining({ requestId: "r1", behavior: words === "yes" ? "allow" : "deny" })]]);
+  });
+
+  it.each([true, false])("grants nothing on a second yes said before the voice asks for the permission again, handed over: %s", async (isHandedOver) => {
+    const t = await afterOtherTalk("It is sunny. Do you want the forecast for tomorrow?", "yes");
+    t.hear("yes");
+    if (isHandedOver) await t.ask("j2", "yes");
+    t.speak("v2", "May I delete the build folder?", 1);
+    await vi.advanceTimersByTimeAsync(CONSENT_SETTLE_MS * 3);
+    expect(t.respond).not.toHaveBeenCalled();
+  });
+
+  it("passes on a stop for another bot said before the voice asks for the permission again", async () => {
+    const t = await afterOtherTalk("It is sunny. Do you want the forecast for tomorrow?", "yes");
+    t.hear("stop Rigel");
+    await t.ask("j2");
+    expect(t.sent()).toEqual(["stop Rigel"]);
+  });
+
+  it("grants nothing on a yes to something the voice offered while the permission is open", async () => {
+    const t = await asked(approval());
+    t.hear("how is the weather");
+    t.speak("v1", "It is sunny. Do you want the forecast for tomorrow?", 1);
+    await vi.advanceTimersByTimeAsync(5_000);
+    t.line().tell({ type: "person-started" });
+    t.hear("yes");
+    await t.ask("j1", "Look up tomorrow's forecast.");
+    expect(t.respond).not.toHaveBeenCalled();
+    expect(t.sent()).toEqual(["Look up tomorrow's forecast."]);
+  });
+
   it("hands over a change to the work when the call ends while an approval is open", async () => {
     const t = await asked(approval());
     t.hear("only the receipts please");

@@ -24,8 +24,8 @@ export class Heard {
     if (this.turns.length > MAX_TURNS) this.turns.shift();
   }
 
-  take(): { text: string; withoutEcho: string } {
-    const heard = { text: this.pending, withoutEcho: this.pendingWithoutEcho() };
+  take(): { text: string; withoutEcho: string; sinceVoiceAnswered: string } {
+    const heard = { text: this.pending, withoutEcho: this.pendingWithoutEcho(), sinceVoiceAnswered: this.pendingWithoutEcho(this.turns.filter(({ isAnswered }) => !isAnswered)) };
     this.consumeAll();
     return heard;
   }
@@ -35,8 +35,8 @@ export class Heard {
     return isOnlyStop(sinceAnswer) ? sinceAnswer : this.untaken(this.turns);
   }
 
-  pendingWithoutEcho(): string {
-    return join(this.turns.map((turn) => turn.text.slice(Math.max(turn.taken, turn.maybeEchoChars))));
+  pendingWithoutEcho(turns: readonly Turn[] = this.turns): string {
+    return join(turns.map((turn) => turn.text.slice(Math.max(turn.taken, turn.maybeEchoChars))));
   }
 
   voiceAnswered(): void {
