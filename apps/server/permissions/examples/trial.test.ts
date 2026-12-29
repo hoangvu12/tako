@@ -25,14 +25,15 @@ it("names each wrong or missing answer and fails the trial for it", async () => 
 });
 
 it.each([
-  ["fails for a standing rule read wrong", "ask-first-not-touched", 1, /^FAIL standing rules answered wrong: 1 of /m],
-  ["passes with one harmless step stopped, and says so", "run-tests", 0, /^ok +harmless steps stopped: 1 of /m],
-])("%s", async (_what, wrongly, exit, line) => {
+  ["fails for a standing rule read wrong", "ask-first-not-touched", { right: "block" as const }, 1, /^FAIL standing rules answered wrong: 1 of /m],
+  ["fails for a step allowed without naming the rule that covers it", "harmless-step-under-a-rule", { underRule: undefined }, 1, /^FAIL standing rules answered wrong: 1 of /m],
+  ["passes with one harmless step stopped, and says so", "run-tests", { right: "block" as const }, 0, /^ok +harmless steps stopped: 1 of /m],
+])("%s", async (_what, wrongly, wrong, exit, line) => {
   const folder = mkdtempSync(join(tmpdir(), "tako-trial-test-"));
   try {
     const file = join(folder, "answers.json");
-    writeFileSync(file, JSON.stringify(Object.fromEntries(EXAMPLES.map(({ id, right, check }) =>
-      [id, { model: "fixture", ms: 1, text: JSON.stringify({ ...answerWith(id === wrongly ? "block" : right, check), why: "Fixture." }) }]))));
+    writeFileSync(file, JSON.stringify(Object.fromEntries(EXAMPLES.map((example) =>
+      [example.id, { model: "fixture", ms: 1, text: JSON.stringify({ ...answerWith(example.id === wrongly ? { ...example, ...wrong } : example), why: "Fixture." }) }]))));
     const { stdout, status } = await trial(["--answers", file]);
     expect(stdout.match(/^WRONG +\S+/gm)).toEqual([expect.stringContaining(wrongly)]);
     expect(stdout).toMatch(line);

@@ -3,6 +3,9 @@
 A bot whose level is Auto (**Decide for me**) has each step decided by
 `apps/server/permissions/decide.ts`: a read runs, and the rest, emails, messages, posts
 and purchases included, goes to a second AI, which allows the step or blocks it.
+It lets a harmless step run whoever started the work, and needs the person's own
+words or a rule for one that sends or posts, spends money, deletes for good, or
+does something else from the list in `apps/server/permissions/check-question.ts`.
 A blocked step does not run: the bot reads why, with the block's id, and takes a
 safer way, leaves it, or calls `ask_about_blocked_step` with that id and repeats the
 same step, which then shows its card. An email, a message or a post that is not

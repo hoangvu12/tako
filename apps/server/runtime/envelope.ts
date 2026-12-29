@@ -19,7 +19,7 @@ const NAME_MAX = 80;
 const DETAIL_MAX = 200;
 
 const LEVEL_LINE: Record<Level, string> = {
-  auto: "Auto is on: a second AI checks each step and blocks one that goes past their request.",
+  auto: "Auto is on: a second AI blocks what sends, spends, deletes for good or widens access unasked.",
   full: "Approvals are on Full access here: nothing needs confirmation.",
   supervised: "Approvals are on Supervised here: the person is asked before every change.",
   "read-only": "You are Read-only here: you can look, but not change anything.",

@@ -10,7 +10,7 @@ export interface NamedFile {
 }
 
 const MOST_FILES = 3;
-const FILE_MAX_CHARS = 4_000;
+const FILE_MAX_CHARS = 16_000;
 const READ_MAX_BYTES = 64_000;
 const MOST_NAMES_TRIED = 60;
 const WORDS = /"([^"\n]+)"|'([^'\n]+)'|([^\s"'`;|&<>()=,]+)/g;
