@@ -8,6 +8,7 @@ export function SizedCard<Kind extends CardKind, Layout extends CardLayout>({ pr
   const row = useRef<HTMLDivElement>(null);
   const [layout, setLayout] = useState<Layout>();
   const [unfolded, setUnfolded] = useState(false);
+  if (props.showsAll && !unfolded) setUnfolded(true);
   useLayoutEffect(() => {
     const element = row.current!;
     let room: number | undefined;

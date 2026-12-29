@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronDown } from "@/icons";
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
@@ -96,14 +96,15 @@ function Row({ link, layout, focused }: { link: Link; layout: LinksLayout; focus
 }
 
 function Rows({ links, layout, unfolded, unfold }: { links: Link[]; layout: LinksLayout; unfolded: boolean; unfold(): void }) {
+  const [isPressed, setIsPressed] = useState(false);
   const hidden = links.slice(ROWS.folded);
   return (
     <div style={{ gap: ROWS.gap }} className="flex flex-col">
       <ul role="list" aria-label={t("cards.links.label")} style={{ gap: ROWS.gap }} className="flex flex-col">
-        {(unfolded ? links : links.slice(0, ROWS.folded)).map((link, index) => <Row key={link.id} link={link} layout={layout} focused={unfolded && index === ROWS.folded} />)}
+        {(unfolded ? links : links.slice(0, ROWS.folded)).map((link, index) => <Row key={link.id} link={link} layout={layout} focused={isPressed && index === ROWS.folded} />)}
       </ul>
       {!unfolded && hidden.length > 0 && (
-        <Pressable aria-expanded={false} onClick={unfold} style={{ height: ROWS.more }} className={cn("relative flex w-full items-center gap-3 rounded-open-card touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-[3px] pe-[18px] ps-3.5 text-start text-label text-ink-secondary", HOVER, BOX_SURFACE)}>
+        <Pressable aria-expanded={false} onClick={() => { setIsPressed(true); unfold(); }} style={{ height: ROWS.more }} className={cn("relative flex w-full items-center gap-3 rounded-open-card touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-[3px] pe-[18px] ps-3.5 text-start text-label text-ink-secondary", HOVER, BOX_SURFACE)}>
           <span className="flex shrink-0 [&>*+*]:-ms-1.5">
             {hidden.slice(0, 3).map((link) => <span key={link.id} className="relative flex size-4 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--color-ink)_12%,var(--color-card))] ring-2 ring-card"><SiteIcon site={siteOf(link.url)} size={16} missingSize={10} className="rounded-full" /></span>)}
           </span>

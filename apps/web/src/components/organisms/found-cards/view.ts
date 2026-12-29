@@ -16,6 +16,7 @@ export interface ChatCardProps<Kind extends CardKind> {
   openItem(item: CardItem): boolean;
   sendAsPerson?(text: string): void;
   botColor?: TakoColor;
+  showsAll?: boolean;
 }
 
 export interface CardLayout {

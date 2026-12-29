@@ -41,7 +41,7 @@ export function BotReply({ message, joinAbove = false, joinBelow = false, pinned
   onRegenerate?: () => void;
   isUnderItsLine?: boolean;
 }) {
-  const { botId, threadId, botName, bots, mentionPeers, mentionPerson, conversational, canReact, openedAt } = useChatRows();
+  const { botId, threadId, botName, bots, mentionPeers, mentionPerson, conversational, canReact, openedAt, focus } = useChatRows();
   const answered = useAnsweredMessage(threadId, message, replyTarget);
   const peer = peerLine(message) ?? peerRequest(message, botId);
   const text = botTextForDisplay(peer ? peer.body : message.kind === "widget" ? choicesAsWords(withoutSendButtons(message.text ?? "")) : message.text ?? "");
@@ -77,7 +77,7 @@ export function BotReply({ message, joinAbove = false, joinBelow = false, pinned
     <ChatMarkdown text={block?.text ?? text} sourceStart={block?.start} mentionPeers={mentionPeers} mentionPerson={mentionPerson} message={source} delivered={group?.delivered} />
   );
   const drawBlock = (block: ReplyBlock) => block.kind === "pull" ? <PullRequestBlock address={block.pull} message={source} />
-    : block.kind === "links" ? <LinkList links={block.links} sentAt={message.at} />
+    : block.kind === "links" ? <LinkList links={block.links} sentAt={message.at} searchedWords={focus?.messageId === message.id ? focus.matchText : undefined} />
     : prose(block);
   const words = isSplit ? <ConversationalReply join={join} segments={reply.segments} firstNew={reply.firstNew} renderSegment={drawBlock} />
     : isLifted && blocks ? <ReplyBlocks blocks={blocks} join={join} tray={actions} chips={reactionsFloat ? chips : undefined} render={drawBlock} />

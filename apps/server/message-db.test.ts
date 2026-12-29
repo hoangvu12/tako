@@ -413,6 +413,19 @@ describe("message-db", () => {
     expect(searchMessages("spoke")[0].from).toBe("Scout");
   });
 
+  it("finds every question and choice on a bot's card, and the end of a form longer than its preview", () => {
+    const asked = (id: string, card: object) => insertMessage("t8", { ...msg(id, ""), text: undefined, role: "bot", kind: "options", card: { title: "Your bot has a question", requestId: id, requestType: "question", ...card } } as Message);
+    asked("trains", { subtitle: "Which train?", options: ["The quokka express", "The slow one"] });
+    asked("seats", { subtitle: "2 questions", options: [], questionRequest: { version: 1, questions: [{ header: "Bilby", question: "Which day?", options: [{ label: "Monday", description: "With the numbat" }] }, { question: "Which seat?", options: [{ label: "Quokka window" }] }] } });
+    const paragraphs = Array.from({ length: 4 }, (_, i) => ({ id: `t${i}`, component: "Text", text: `${"filler ".repeat(100)}${i === 3 ? "wombat" : ""}` }));
+    insertMessage("t8", { ...msg("form", "filler"), role: "bot", kind: "ui", ui: { surfaceId: "s", components: [{ id: "root", component: "Column", children: paragraphs.map(({ id }) => id) }, ...paragraphs] } } as unknown as Message);
+
+    expect(searchMessages("quokka").map(({ messageId }) => messageId).sort()).toEqual(["seats", "trains"]);
+    expect(["bilby", "numbat"].flatMap((words) => searchMessages(words).map(({ messageId }) => messageId))).toEqual(["seats", "seats"]);
+    expect(searchMessages("which seat").map(({ messageId }) => messageId)).toEqual(["seats"]);
+    expect(searchMessages("wombat").map(({ messageId }) => messageId)).toEqual(["form"]);
+  });
+
   it("readThreadTail reads only the newest rows at the SQL boundary, and still imports a legacy file in full", () => {
     for (let i = 0; i < 5; i++) insertMessage("tail", msg(`m${i}`, `text ${i}`));
     setActiveLeaf("tail", "m4");
