@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
-import { act, createElement } from "react";
+import { act, createElement, useReducer, type Dispatch } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { setLocale } from "@/lib/i18n";
 import { editRuleNext } from "@/lib/permission-card";
-import { BotEditorStore, initialState } from "@/state/store";
+import { BotEditorStore, initialState, reducer, type Action, type AppState } from "@/state/store";
 import { typeInto } from "@/testing/type-into";
 import type { PermissionRules } from "../../../../../../packages/shared/permission-rules";
 import { PhoneRuleLists } from "@/mobile/sheets/PermissionRuleLists";
@@ -48,6 +48,27 @@ it.each(lists)("adds a rule typed in place to its own list (%s)", async (_, List
   await type(list("neverAsk"), "Replying to Sam");
   await press(list("neverAsk"), "Save rule");
   expect(saved).toEqual([{ method: "POST", list: "neverAsk", rule: "Replying to Sam" }]);
+});
+
+it.each(lists)("leaves another setting that changed during the save as it now is (%s)", async (_, Lists) => {
+  let answer = () => {};
+  vi.stubGlobal("fetch", () => new Promise<Response>((resolve) => { answer = () => resolve(Response.json({ ok: true, rules: { askFirst: ["Paying"], neverAsk: [] } })); }));
+  const configWith = (askFirst: string[], notifications: string) => ({ ...initialState.config, notifications, permissions: { rules: { askFirst, neverAsk: [] } } }) as unknown as NonNullable<AppState["config"]>;
+  let shown = {} as AppState, change: Dispatch<Action> = () => {};
+  function App() {
+    const [state, dispatch] = useReducer(reducer, { ...initialState, config: configWith([], "before") });
+    shown = state;
+    change = dispatch;
+    return createElement(BotEditorStore, { value: { state, dispatch, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} }, children: createElement(Lists) });
+  }
+  await act(async () => root.render(createElement(App)));
+  await press(list("askFirst"), "Add rule");
+  await type(list("askFirst"), "Paying");
+  await press(list("askFirst"), "Save rule");
+  await act(async () => change({ type: "configStatus", config: configWith(["Paying"], "after") }));
+  await act(async () => answer());
+  expect(shown.config).toEqual(configWith(["Paying"], "after"));
+  expect(list("askFirst").textContent).toContain("Paying");
 });
 
 it.each(lists)("saves nothing when the cross is pressed (%s)", async (_, Lists) => {

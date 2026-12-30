@@ -30,6 +30,7 @@ export function ModelChooser({ bot, current, offers, ownRows, aiHeading, thinkin
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState<string | null>(null);
+  const [refreshFailed, setRefreshFailed] = useState<string | null>(null);
   const phone = phoneApp();
   const { starred, toggle: toggleStarred } = useStarredModels();
   const recent = useRecentModels();
@@ -40,13 +41,15 @@ export function ModelChooser({ bot, current, offers, ownRows, aiHeading, thinkin
     onOpen: () => {
       setQuery("");
       setLoading(true);
+      setRefreshFailed(null);
       void refreshInstances().catch(() => {}).finally(() => setLoading(false));
     },
   });
   const checkAgain = (instance: InstanceInfo) => {
     if (refreshing) return;
     setRefreshing(instance.instanceId);
-    void refreshModels(instance.instanceId).catch(() => {}).finally(() => setRefreshing(null));
+    setRefreshFailed(null);
+    void refreshModels(instance.instanceId).catch(() => setRefreshFailed(instance.instanceId)).finally(() => setRefreshing(null));
   };
   const manage = () => {
     close(false);
@@ -56,7 +59,7 @@ export function ModelChooser({ bot, current, offers, ownRows, aiHeading, thinkin
   const configured = configuredModelInstances(state.instances, current?.instanceId);
   const tabs = modelPickerTabs({
     instances: state.instances, listed: offers ? offers(configured) : configured, selection: current ?? NO_SELECTION,
-    ...(bot ? { bot: { name: bot.name, selection: bot.modelSelection } } : {}), query, probing: NOTHING_PROBED, loading, refreshing,
+    ...(bot ? { bot: { name: bot.name, selection: bot.modelSelection } } : {}), query, probing: NOTHING_PROBED, loading, refreshing, refreshFailed,
     starred, recent, order: aiOrder.order,
   });
 

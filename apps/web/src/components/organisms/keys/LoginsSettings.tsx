@@ -179,6 +179,7 @@ export function LoginsSettings() {
     { id: "secrets", label: t("settings.vault.secrets"), count: secrets.length },
     ...(onePassword.connected || fromVaults.length ? [{ id: "onepassword" as const, label: t("settings.logins.onePassword.title"), count: fromVaults.length }] : []),
   ];
+  if (!tabs.some(({ id }) => id === tab)) setTab("all");
   const words = query.trim().toLowerCase();
   const shown = (tab === "saved" ? saved : tab === "onepassword" ? fromVaults : tab === "secrets" ? [] : logins)
     .filter((login) => !words || `${login.site} ${login.username} ${login.hosts.join(" ")}`.toLowerCase().includes(words));

@@ -109,6 +109,28 @@ describe("signing in to Claude with a code to paste", () => {
     expect(words()).toEqual(["Sign in to Claude"]);
   });
 
+  it("says so when cancelling fails and keeps the sign-in, so it can be cancelled again", async () => {
+    const onDone = vi.fn(), refused = "Tako is restarting. Try again in a moment.";
+    answers = [{ body: { auth: waiting() } }, { body: { error: refused }, status: 500 }, { body: {} }];
+    await show(createElement(ClaudeSignIn, { instanceId: "claude", onDone }));
+    await press("Sign in to Claude");
+    await press("Cancel");
+    expect(alert()).toBe(refused);
+    expect(onDone).not.toHaveBeenCalled();
+    await press("Cancel");
+    expect(onDone).toHaveBeenCalledWith(false);
+    expect(document.querySelector("form")).toBeNull();
+  });
+
+  it("counts a sign-in the server no longer has as cancelled", async () => {
+    answers = [{ body: { auth: waiting() } }, { body: { error: "This sign-in expired." }, status: 404 }];
+    await show(createElement(ClaudeSignIn, { instanceId: "claude" }));
+    await press("Sign in to Claude");
+    await press("Cancel");
+    expect(document.querySelector("form")).toBeNull();
+    expect(alert()).toBeUndefined();
+  });
+
   it("ends the sign-in when the code expires", async () => {
     answers = [{ body: { auth: waiting() } }];
     await show(createElement(ClaudeSignIn, { instanceId: "claude" }));

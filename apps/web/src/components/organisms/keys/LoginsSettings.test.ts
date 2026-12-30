@@ -157,6 +157,38 @@ describe("the vault in Settings", () => {
     await until(() => !row("vault-user") && !onScreen().includes("Connected to Shared"));
   });
 
+  it("goes back to all logins when 1Password is disconnected while its own list is open", async () => {
+    Object.assign(vault, { onePassword: ON, onePasswordLogins: [VAULT_LOGIN], logins: [SHARED_LOGIN] });
+    await open();
+    await startNew("1Password");
+    await until(() => !row("example.org"));
+    vault.onePassword = { connected: false };
+    listChanged("logins");
+    await until(() => row("example.org"));
+  });
+
+  it("counts the token window as closed once 1Password is connected elsewhere: a refusal shows, and it does not come back", async () => {
+    await open(SHARED_LOGIN);
+    await startNew("1Password");
+    await field("onePasswordToken");
+    vault.onePassword = ON;
+    listChanged("logins");
+    await until(() => control("Disconnect"));
+    vault.refused["DELETE /api/logins/1password"] = "1Password could not be disconnected.";
+    const disconnect = async () => {
+      await press("Disconnect");
+      const yes = await until(() => [...document.querySelectorAll<HTMLButtonElement>("[role=alertdialog] button")].find((one) => one.textContent === "Disconnect"));
+      pick(yes);
+      await until(() => !document.querySelector("[role=alertdialog]"));
+    };
+    await disconnect();
+    await says("1Password could not be disconnected.");
+    vault.refused = {};
+    await disconnect();
+    await until(() => !control("Disconnect"));
+    expect(document.querySelector("[name=onePasswordToken]")).toBeNull();
+  });
+
   it("keeps a 1Password vault to the bots chosen for it, on the same screen", async () => {
     Object.assign(vault, { onePassword: ON, onePasswordLogins: [VAULT_LOGIN] });
     await open();

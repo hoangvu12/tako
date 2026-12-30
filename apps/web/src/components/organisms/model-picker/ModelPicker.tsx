@@ -93,7 +93,6 @@ export function ModelPicker({ bot, threadId, label, asRow, forThisOnly = false }
     dispatch({ type: "toggleAppSettings", open: true, section: "engines" });
   };
   const connect = (instance: InstanceInfo) => {
-    if (!mayChangeBot) return;
     const tile = connectCardOf(offered, instance);
     if (tile) {
       close(false);
@@ -191,7 +190,7 @@ export function ModelPicker({ bot, threadId, label, asRow, forThisOnly = false }
             onToggleStar={toggleStarred}
             onReorder={aiOrder.reorder}
             onShowAi={lists.lookForLocalModels}
-            onSetUp={connect}
+            onSetUp={mayChangeBot ? connect : undefined}
             onCheckAgain={(instance) => lists.readAgain(instance.instanceId)}
             onMore={mayChangeBot && canOpenDirectory ? openModelSettings : undefined}
             onDisconnect={mayChangeBot ? ({ instanceId }, provider) => { close(false); setDisconnecting({ instanceId, provider }); } : undefined}

@@ -25,6 +25,7 @@ import { haptic } from "../haptics";
 import type { SheetPageProps } from "./registry";
 
 type VaultEntry = { kind: "login"; value: LoginSummary } | { kind: "secret"; value: SavedSecretSummary };
+const keyOf = (entry: VaultEntry) => `${entry.kind}:${entry.value.id}`;
 const isKeptElsewhere = (entry: VaultEntry) => entry.kind === "login" && entry.value.source === "1password";
 
 function VaultContactsSection({ isListAboveWaiting }: { isListAboveWaiting: boolean }) {
@@ -63,7 +64,8 @@ export function VaultSheet({ open, onClose }: SheetPageProps<"vault">) {
   ] : [];
   const notRefreshed = isWaiting ? [] : [...lists, contactList].filter((list) => list.value && list.failed);
   const askAgain = () => { for (const list of lists) if (list.failed) void list.askAgain(); };
-  const [selected, setSelected] = useState<VaultEntry | null>(null);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const selected = entries.find((entry) => keyOf(entry) === selectedKey) ?? null;
   const lastSelected = useRef<VaultEntry | null>(null);
   if (selected) lastSelected.current = selected;
   const shown = selected ?? lastSelected.current;
@@ -78,7 +80,7 @@ export function VaultSheet({ open, onClose }: SheetPageProps<"vault">) {
   };
   const title = (entry: VaultEntry) => entry.kind === "login" ? entry.value.site : entry.value.label;
   const account = (entry: VaultEntry) => entry.kind === "login" ? entry.value.username || t("mobile.vault.noAccount") : t("mobile.vault.secret");
-  const back = () => { setSelected(null); setConfirming(false); };
+  const back = () => { setSelectedKey(null); setConfirming(false); };
   const remove = async () => {
     if (!selected || removals[selected.kind].busy(selected.value.id) || isKeptElsewhere(selected)) return;
     if (!confirming) { setConfirming(true); return; }
@@ -92,7 +94,7 @@ export function VaultSheet({ open, onClose }: SheetPageProps<"vault">) {
       <div className="px-4">
         {isWaiting ? <LoadingRows label={t("mobile.vault.loading")} />
           : entries.length ? <Rows><ul>
-              {entries.map((entry) => <li key={`${entry.kind}:${entry.value.id}`}><NavRow icon={KeyRound} title={title(entry)} hint={`${account(entry)} · ${who(entry.value.bots)}`} onClick={() => { setSelected(entry); setConfirming(false); }} /></li>)}
+              {entries.map((entry) => <li key={keyOf(entry)}><NavRow icon={KeyRound} title={title(entry)} hint={`${account(entry)} · ${who(entry.value.bots)}`} onClick={() => { setSelectedKey(keyOf(entry)); setConfirming(false); }} /></li>)}
               <li><NavRow icon={Plus} title={t("mobile.vault.addLogin")} drill={false} onClick={() => setAdding(true)} /></li>
             </ul></Rows>
           : loginList.value && secretList.value ? <EmptyState tako={{ look: "shades" }} title={t("mobile.vault.empty")} body={t("mobile.vault.emptyHint")} action={{ label: t("mobile.vault.addLogin"), onClick: () => setAdding(true), icon: <Plus aria-hidden size={18} /> }} className="pt-16" />

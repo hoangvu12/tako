@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { LogIn } from "@/icons";
-import { api, ApiError, useStore } from "@/state/store";
+import { api, useStore } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { openExternalLink, openSignInPage } from "@/lib/app-links";
-import { type DeviceSignInStatus } from "./DeviceSignIn";
+import { deviceFlowUnavailable, type DeviceSignInStatus } from "./DeviceSignIn";
 import { friendlyError } from "@/lib/plain-error";
 import { TextField } from "@/components/atoms/TextField";
 import { Button, ButtonLink } from "@/components/atoms/Button";
@@ -94,7 +94,7 @@ export function ClaudeSignIn({ instanceId, autoStart = false, onDone }: {
       await succeeded();
     } catch (cause) {
       const message = friendlyError(cause, t("engineSetup.device.failed"));
-      if (cause instanceof ApiError && [401, 403, 404, 410].includes(cause.status)) {
+      if (deviceFlowUnavailable(cause)) {
         setAuth(ended("expired"));
         return;
       }
@@ -112,9 +112,14 @@ export function ClaudeSignIn({ instanceId, autoStart = false, onDone }: {
     if (!auth?.flowId) return;
     setBusy("cancel");
     setError(null);
-    await api(`${base}/cancel`, { method: "POST", body: JSON.stringify({ flowId: auth.flowId }) }).catch(() => undefined);
+    try {
+      await api(`${base}/cancel`, { method: "POST", body: JSON.stringify({ flowId: auth.flowId }) });
+    } catch (cause) {
+      if (!deviceFlowUnavailable(cause)) return setError(friendlyError(cause, t("engineSetup.device.failed")));
+    } finally {
+      setBusy(null);
+    }
     setAuth(null);
-    setBusy(null);
     onDone?.(false);
   };
 

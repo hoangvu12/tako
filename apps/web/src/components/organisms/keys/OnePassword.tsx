@@ -68,6 +68,7 @@ export function OnePasswordConnection({ status, disabled, bots, botNames, openNo
   const [error, setError] = useState<string | null>(null);
   const [seenNonce, setSeenNonce] = useState(openNonce);
   if (openNonce !== seenNonce) { setSeenNonce(openNonce); setToken(""); setError(null); setConnecting(true); }
+  if (status.connected && connecting) { setToken(""); setError(null); setConnecting(false); }
   const run = async (kind: NonNullable<typeof busy>, work: () => Promise<void>) => {
     if (busy) return;
     setBusy(kind);
@@ -119,7 +120,7 @@ export function OnePasswordConnection({ status, disabled, bots, botNames, openNo
             value={busy === "refresh" ? <Spinner /> : undefined} onClick={() => void run("refresh", refresh)} />
           <NavRow drill={false} disabled={disabled || busy !== null} title={t("settings.logins.onePassword.disconnect")} onClick={() => void askToDisconnect()} />
         </Rows>
-        {!connecting && <Problem className="mt-2">{error}</Problem>}
+        <Problem className="mt-2">{error}</Problem>
       </section>
     </RowSection>
   );

@@ -10,6 +10,7 @@ import type { Bot, InstanceInfo } from "@/state/store";
 const fixture = vi.hoisted(() => ({
   instances: [] as InstanceInfo[],
   bots: [] as Bot[],
+  mayChangeBot: true,
   dispatch: vi.fn(),
   refreshModels: vi.fn(() => Promise.resolve()),
   refreshInstances: vi.fn(() => Promise.resolve()),
@@ -23,7 +24,7 @@ vi.mock("@/state/store", async (importOriginal) => ({
     refreshModels: fixture.refreshModels,
   }),
 }));
-vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
+vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => fixture.mayChangeBot }));
 const connect = vi.hoisted(() => ({ start: vi.fn(), cancel: vi.fn() }));
 vi.mock("@/components/organisms/engines/SignInPill", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/components/organisms/engines/SignInPill")>()),
@@ -85,6 +86,7 @@ const openWith = async (key: "ArrowDown" | "click") => {
 
 beforeEach(() => {
   fixture.bots = [];
+  fixture.mayChangeBot = true;
   fixture.instances = [claude(three)];
   fixture.dispatch.mockReset();
   connect.start.mockReset();
@@ -513,6 +515,16 @@ describe("an AI whose program reads signed out", () => {
     click(row("Sonnet 5.5"));
     await settle();
     expect(saved()).toMatchObject({ type: "setModel", selection: { instanceId: "claude", model: "claude-sonnet-5-5" } });
+  });
+
+  it("offers no sign-in to somebody who may only chat, as pressing it would do nothing", async () => {
+    fixture.mayChangeBot = false;
+    fixture.instances = [signedOut(), codex()];
+    render();
+    await openWith("click");
+    click(tab("claude")!);
+    expect(menu()!.textContent).toContain("Opus 5.5");
+    expect([...menu()!.querySelectorAll("button")].filter((button) => button.textContent!.startsWith("Sign in"))).toEqual([]);
   });
 
   it("offers a quiet way to sign in beside the search box, only on that AI's tab, which opens Connect an AI on its card", async () => {

@@ -84,6 +84,19 @@ it("deletes a login on the second tap, and says why when that is refused", async
   await until(() => !row("example.org") && row("Shop key"));
 });
 
+it("an open login changes with a change made elsewhere, and closes when it is deleted there", async () => {
+  show(Page);
+  await until(isWhole);
+  await press(/^example.org/);
+  await until(() => control("Delete"));
+  vault.logins = [loginNamed("l1", "example.org", { username: "new-team" })];
+  publishLiveFrame({ kind: "list.changed", list: "logins" });
+  await until(() => [...document.querySelectorAll("*")].some((one) => one.textContent === "new-team"));
+  vault.logins = [];
+  publishLiveFrame({ kind: "list.changed", list: "logins" });
+  await until(() => !control("Delete") && row("Shop key"));
+});
+
 it("puts the line under the contacts only once they are in, so it is not pushed down", async () => {
   const release = hold("/api/vault/contacts");
   show(Page);

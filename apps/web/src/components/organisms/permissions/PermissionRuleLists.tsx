@@ -29,8 +29,7 @@ export interface RuleEditing {
 }
 
 export function useRuleEditing(): RuleEditing {
-  const { state, dispatch } = useStore();
-  const config = state.config;
+  const { state } = useStore();
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState("");
   const send = async (method: "POST" | "PATCH", change: Record<string, string>): Promise<boolean> => {
@@ -38,8 +37,7 @@ export function useRuleEditing(): RuleEditing {
     setSaving(true);
     setFailed("");
     try {
-      const { rules }: { rules: PermissionRules } = await api("/api/permission-rules", { method, body: JSON.stringify(change) });
-      if (config?.permissions) dispatch({ type: "configStatus", config: { ...config, permissions: { ...config.permissions, rules } } });
+      await api("/api/permission-rules", { method, body: JSON.stringify(change) });
       return true;
     } catch (cause) {
       setFailed(friendlyError(cause, t("permRules.error")));
@@ -49,7 +47,7 @@ export function useRuleEditing(): RuleEditing {
     }
   };
   return {
-    rules: rulesOf(config?.permissions?.rules), saving,
+    rules: rulesOf(state.config?.permissions?.rules), saving,
     failed,
     add: (list, rule) => send("POST", { list, rule }),
     change: (list, from, to) => send("PATCH", { list, from, to }),
