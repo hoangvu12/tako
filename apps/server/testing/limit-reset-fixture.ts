@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { expect } from "vite-plus/test";
 import { launchVerificationServer, runControlTako, verificationServerEnvironment } from "../../../scripts/control-tako.ts";
 import { waitForExit } from "./cleanup.ts";
+import { MOVED_CLOCK, movedClock, type MovedClock } from "./moved-clock.ts";
 
 export const codex = { instanceId: "codex", model: "gpt-fake-default" };
 const jsonLines = (path: string): unknown[] => existsSync(path) ? readFileSync(path, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
@@ -19,9 +20,10 @@ interface Fixture {
   dataDir: string;
   evidence: unknown[];
   restart: () => Promise<void>;
+  clock: MovedClock;
 }
 
-export async function withLimitFixture(setup: { recovery?: unknown; secondClaude?: boolean; codex?: false; signedOut?: boolean }, check: (fixture: Fixture) => Promise<void>) {
+export async function withLimitFixture(setup: { recovery?: unknown; secondClaude?: boolean; codex?: false; signedOut?: boolean; isClockMoved?: true }, check: (fixture: Fixture) => Promise<void>) {
   const fixture = await launchVerificationServer({});
   const { dataDir, url, logPath } = fixture.info;
   const limitedFile = join(dataDir, "claude-limited.json");
@@ -60,10 +62,11 @@ export async function withLimitFixture(setup: { recovery?: unknown; secondClaude
     const start = async () => {
       const log = openSync(logPath, "a", 0o600);
       server = spawn(process.execPath, [
-        "--experimental-strip-types", "--import", new URL("./limit-clock-hooks.mjs", import.meta.url).href, fileURLToPath(new URL("../index.ts", import.meta.url)),
+        "--experimental-strip-types", "--import", new URL("./limit-clock-hooks.mjs", import.meta.url).href,
+        ...(setup.isClockMoved ? ["--import", new URL("./moved-clock-hooks.mjs", import.meta.url).href] : []), fileURLToPath(new URL("../index.ts", import.meta.url)),
       ], {
         cwd: fileURLToPath(new URL("../../..", import.meta.url)),
-        env: { ...verificationServerEnvironment({}, dataDir, Number(new URL(url).port)), TAKO_TEST_LIMIT_CLOCK: "1", TAKO_TEST_PLAN_USAGE_FILE: usageFile },
+        env: { ...verificationServerEnvironment({}, dataDir, Number(new URL(url).port)), TAKO_TEST_LIMIT_CLOCK: "1", ...(setup.isClockMoved ? MOVED_CLOCK : {}), TAKO_TEST_PLAN_USAGE_FILE: usageFile },
         stdio: ["ignore", log, log],
       });
       closeSync(log);
@@ -81,7 +84,7 @@ export async function withLimitFixture(setup: { recovery?: unknown; secondClaude
     const starter = bots.find((bot) => bot.chiefOfStaff)!;
     await api("PATCH", `/api/bots/${starter.id}`, { chiefOfStaff: false });
     await check({
-      api, control, dataDir, evidence,
+      api, control, dataDir, evidence, clock: movedClock(dataDir),
       restart: async () => {
         await waitForExit(server, { signal: "SIGTERM" });
         await start();

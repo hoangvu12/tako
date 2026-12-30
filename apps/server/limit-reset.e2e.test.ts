@@ -1,9 +1,21 @@
 import { expect, it } from "vite-plus/test";
 import { codex, withLimitFixture, messagesOf, recoveryLines } from "./testing/limit-reset-fixture.ts";
+import type { MovedClock } from "./testing/moved-clock.ts";
+
+const RESETS_AFTER_S = 30, STARTS_LATE_AT_MOST_MS = 11_000, ENDS_LATE_AT_MOST_MS = 30_000;
+
+async function continuesOnTime(clock: MovedClock, api: (method: string, path: string) => Promise<any>, routineId: string, dueAt: number): Promise<any> {
+  const run = async () => (await api("GET", "/api/routines")).runs.find((candidate: any) => candidate.routineId === routineId);
+  await clock.happensBy(dueAt, ENDS_LATE_AT_MOST_MS, async () => expect((await run())?.status).toBe("completed"));
+  const done = await run();
+  expect(done.startedAt).toBeGreaterThanOrEqual(dueAt);
+  expect(done.startedAt).toBeLessThanOrEqual(dueAt + STARTS_LATE_AT_MOST_MS);
+  return done;
+}
 
 it("with no other AI to carry on, the stopped turn's Continue sets up a run that continues the conversation once the limit resets", async () => {
-  await withLimitFixture({ codex: false }, async ({ api, control, limit, lift, claudePrompts, evidence }) => {
-    const resetsAt = Math.floor(Date.now() / 1000) + 10;
+  await withLimitFixture({ codex: false, isClockMoved: true }, async ({ api, control, limit, lift, claudePrompts, evidence, clock }) => {
+    const resetsAt = Math.floor(clock.now() / 1000) + RESETS_AFTER_S;
     limit(resetsAt);
     const { bot } = await control("new-bot", "--name", "Scout");
     const threadId = bot.activeTaskId;
@@ -23,11 +35,9 @@ it("with no other AI to carry on, the stopped turn's Continue sets up a run that
     expect(claudePrompts()).toHaveLength(1);
 
     lift();
-    await expect.poll(async () => (await api("GET", "/api/routines")).runs.find((run: any) => run.routineId === routine.id)?.status, { timeout: 40_000 }).toBe("completed");
-    const { runs, routines } = await api("GET", "/api/routines");
-    const run = runs.find((candidate: any) => candidate.routineId === routine.id);
+    const run = await continuesOnTime(clock, api, routine.id, resetsAt * 1000 + 1_000);
+    const { routines } = await api("GET", "/api/routines");
     expect(run.threadId).toBe(threadId);
-    expect(run.startedAt).toBeGreaterThanOrEqual(resetsAt * 1000 + 1_000);
     expect(routines.find((candidate: any) => candidate.id === routine.id)).toMatchObject({ enabled: false, nextRunAt: null });
     const prompts = claudePrompts();
     expect(prompts).toHaveLength(2);
@@ -39,8 +49,8 @@ it("with no other AI to carry on, the stopped turn's Continue sets up a run that
 }, 120_000);
 
 it("continues the conversation Continue was pressed in, also when the person has started a new one since", async () => {
-  await withLimitFixture({ codex: false }, async ({ api, control, limit, lift }) => {
-    const resetsAt = Math.floor(Date.now() / 1000) + 10;
+  await withLimitFixture({ codex: false, isClockMoved: true }, async ({ api, control, limit, lift, clock }) => {
+    const resetsAt = Math.floor(clock.now() / 1000) + RESETS_AFTER_S;
     limit(resetsAt);
     const { bot } = await control("new-bot", "--name", "Scout");
     const threadId = bot.activeTaskId;
@@ -49,15 +59,14 @@ it("continues the conversation Continue was pressed in, also when the person has
     const { routine } = await api("POST", "/api/limit-resets/continue", { botId: bot.id, threadId }, 201);
     await api("POST", `/api/bots/${bot.id}/tasks`, { title: "Something else meanwhile" });
     lift();
-    await expect.poll(async () => (await api("GET", "/api/routines")).runs.find((run: any) => run.routineId === routine.id)?.status, { timeout: 40_000 }).toBe("completed");
-    expect((await api("GET", "/api/routines")).runs.find((run: any) => run.routineId === routine.id).threadId).toBe(threadId);
+    expect((await continuesOnTime(clock, api, routine.id, resetsAt * 1000 + 1_000)).threadId).toBe(threadId);
     expect((await messagesOf(api, threadId)).findLast((message) => message.role === "bot" && message.kind === "text")).toMatchObject({ text: "hello from fake claude" });
   });
 }, 120_000);
 
 it("continues on the backup engine with one line, and goes back to its own engine after the reset", async () => {
-  await withLimitFixture({ recovery: { enabled: true, backup: codex } }, async ({ api, control, limit, lift, claudePrompts, evidence }) => {
-    const resetsAt = Math.floor(Date.now() / 1000) + 25;
+  await withLimitFixture({ recovery: { enabled: true, backup: codex }, isClockMoved: true }, async ({ api, control, limit, lift, claudePrompts, evidence, clock }) => {
+    const resetsAt = Math.floor(clock.now() / 1000) + RESETS_AFTER_S;
     limit(resetsAt);
     const { bot } = await control("new-bot", "--name", "Planner");
     const threadId = bot.activeTaskId;
@@ -81,7 +90,7 @@ it("continues on the backup engine with one line, and goes back to its own engin
     expect(claudePrompts()).toHaveLength(1);
 
     lift();
-    await expect.poll(() => Date.now() > resetsAt * 1000 + 500, { timeout: 40_000, interval: 500 }).toBe(true);
+    await clock.moveTo(resetsAt * 1000 + 500);
     await control("send", "--bot", bot.id, "--task", threadId, "--text", "Now polish it");
     expect((await control("wait", "--bot", bot.id, "--task", threadId, "--timeout", "30")).status).toBe("settled");
     const back = await messagesOf(api, threadId);
