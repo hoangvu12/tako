@@ -170,8 +170,11 @@ export const MAP = {
       "I1.1": [
         "A bot signs in with a saved login",
         "Right after it was filled in, the bot cannot read the password off the page",
+        "The password stands neither in the chat, an export, a notification, the log, an answer of the server, a file nor what the AI was given",
+      ],
+      "I1.1-key": [
         "A bot uses a saved key in a command",
-        "Neither stands in the chat, an export, a notification, the log, an answer of the server, a file or what the AI was given",
+        "The key stands neither in the chat, an export, a notification, the log, an answer of the server, a file nor what the AI was given",
       ],
       "M3.1": ["No recorded line of the browser's steps shows the password"],
       "A7.1": ["A key in a command's output is masked, live, in what is stored and for the AI"],

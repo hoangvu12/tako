@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { expect } from "vite-plus/test";
+import type { WireBot } from "../../packages/shared/wire.ts";
 import { mappedTest } from "../base/mapped-test.ts";
 import { AiFails } from "../base/pretend-ai.ts";
 import { PretendWebsite } from "../base/pretend-website.ts";
@@ -9,6 +10,11 @@ const PASSWORD = "harbour-Violin-38-tram", WEATHER_KEY = "barometer-Lantern-52-m
 const COMPANY_KEY = ["sk", "ant", "api03", "q7".repeat(16)].join("-");
 const tako = takoForThisFile({ permissionMode: "full", botsHaveABrowser: true });
 
+async function isLookedForWhereAnswersStand(answer: string, bot: WireBot): Promise<void> {
+  await tako.person.isNotified(bot, answer);
+  expect(await tako.placesWith(answer)).toEqual(expect.arrayContaining(["the live connection", "the answer of /api/notifications", `the answer of /api/threads/${bot.threadId}/export?format=markdown`]));
+}
+
 mappedTest("T-I1", ["I1.1", "M3.1"], async (step) => {
   const { person } = tako;
   const bank = new PretendWebsite("bank", {
@@ -17,7 +23,7 @@ mappedTest("T-I1", ["I1.1", "M3.1"], async (step) => {
     "/account": ({ signedInAs }) => `<title>Account</title><h1>Welcome, ${signedInAs}</h1>`,
   });
   await bank.opens();
-  let readOffThePage = "", commandSaid = "";
+  let readOffThePage = "";
   const noa = await person.makesBot("Noa", {
     "Look at my account": async (turn) => {
       await turn.uses("control", { steps: [{ do: "open", url: bank.address("/") }] });
@@ -27,16 +33,6 @@ mappedTest("T-I1", ["I1.1", "M3.1"], async (step) => {
       readOffThePage += await turn.uses("control", { steps: [{ do: "read" }] });
       const account = await turn.uses("control", { steps: [{ do: "press", name: "Sign in" }, { do: "read" }] });
       return account.includes("Welcome, Ada") ? "You are signed in." : "I can't get in.";
-    },
-    "How is the weather": async (turn) => {
-      await turn.uses("request_credential", { label: "Weather key", reason: "To ask for the weather.", delivery: "ref" });
-      return "Type the key on the card.";
-    },
-    "The person saved Weather key": async (turn) => {
-      const [placeholder] = /⟦tako:[^⟧]+⟧/.exec(await turn.uses("use_secret", { name: "Weather key" }))!;
-      const printsKeyAndFingerprint = `const { KEY } = process.env; console.log(KEY, require("node:crypto").createHash("sha256").update(KEY).digest("hex"))`;
-      commandSaid = await turn.uses("run_command", { command: `KEY="${placeholder}" tako-secret node -e '${printsKeyAndFingerprint}'` });
-      return "It is sunny.";
     },
   });
   await person.asks("PATCH", `/api/bots/${noa.id}`, { recordBrowserSteps: true });
@@ -59,17 +55,37 @@ mappedTest("T-I1", ["I1.1", "M3.1"], async (step) => {
     expect(recorded).not.toContain(PASSWORD);
   });
 
+  await step("The password stands neither in the chat, an export, a notification, the log, an answer of the server, a file nor what the AI was given", async () => {
+    await isLookedForWhereAnswersStand("You are signed in.", noa);
+    expect(await tako.placesWith(PASSWORD)).toEqual([]);
+  });
+});
+
+mappedTest("T-I1", ["I1.1-key"], async (step) => {
+  const { person } = tako;
+  let commandSaid = "";
+  const mia = await person.makesBot("Mia", {
+    "How is the weather": async (turn) => {
+      await turn.uses("request_credential", { label: "Weather key", reason: "To ask for the weather.", delivery: "ref" });
+      return "Type the key on the card.";
+    },
+    "The person saved Weather key": async (turn) => {
+      const [placeholder] = /⟦tako:[^⟧]+⟧/.exec(await turn.uses("use_secret", { name: "Weather key" }))!;
+      const printsKeyAndFingerprint = `const { KEY } = process.env; console.log(KEY, require("node:crypto").createHash("sha256").update(KEY).digest("hex"))`;
+      commandSaid = await turn.uses("agents_run_command", { command: `KEY="${placeholder}" tako-secret node -e '${printsKeyAndFingerprint}'` });
+      return "It is sunny.";
+    },
+  });
+
   await step("A bot uses a saved key in a command", async () => {
-    await person.writes(noa, "How is the weather");
-    await person.typesTheSecretOnTheCard(noa, WEATHER_KEY);
-    await person.sees(noa, "It is sunny.");
+    await person.writes(mia, "How is the weather");
+    await person.typesTheSecretOnTheCard(mia, WEATHER_KEY);
+    await person.sees(mia, "It is sunny.");
     expect(commandSaid).toContain(createHash("sha256").update(WEATHER_KEY).digest("hex"));
   });
 
-  await step("Neither stands in the chat, an export, a notification, the log, an answer of the server, a file or what the AI was given", async () => {
-    await person.isNotified(noa, "It is sunny.");
-    expect(await tako.placesWith("It is sunny.")).toEqual(expect.arrayContaining(["the live connection", "the answer of /api/notifications", `the answer of /api/threads/${noa.threadId}/export?format=markdown`]));
-    expect(await tako.placesWith(PASSWORD)).toEqual([]);
+  await step("The key stands neither in the chat, an export, a notification, the log, an answer of the server, a file nor what the AI was given", async () => {
+    await isLookedForWhereAnswersStand("It is sunny.", mia);
     expect(await tako.placesWith(WEATHER_KEY)).toEqual([]);
   });
 });
