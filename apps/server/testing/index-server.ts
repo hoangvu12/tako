@@ -657,7 +657,6 @@ export function startIndexServer(): void {
         TAKO_DISABLE_MODEL_CATALOG_FETCH: "1", TAKO_DEV_TRUST_LOCAL_BROWSER: "1",
         ...startIn("full"),
         ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
-        NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE,
         ...(process.env.PATHEXT ? { PATHEXT: process.env.PATHEXT } : {}),
         ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
         HOME: home,

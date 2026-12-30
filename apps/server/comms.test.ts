@@ -257,7 +257,6 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
     const env: NodeJS.ProcessEnv = {
       TAKO_DISABLE_MODEL_CATALOG_FETCH: "1", TAKO_DEV_TRUST_LOCAL_BROWSER: "1",
       ...startIn("full"),
-      NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE,
       HOME: home,
       USERPROFILE: home,
       TAKO_PORT: String(PORT),

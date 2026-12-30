@@ -114,7 +114,6 @@ export function onACallServer(): void {
       env: {
         TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
         ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
-        NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE,
         HOME: home, USERPROFILE: home,
         TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(port + 1),
         ...service.env, TAKO_VOICE_TRACE: trace, TAKO_DEV_TRUST_LOCAL_BROWSER: "1",
