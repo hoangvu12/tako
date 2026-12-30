@@ -85,9 +85,9 @@ describe("parseOpenCodeLogLine", () => {
     expect(JSON.stringify(signal)).not.toContain("abcdefghijklmnopqrstuvwxyz123456");
   });
 
-  it("keeps an escaped quote inside the error", () => {
+  it("shows a quotation inside the error as it was written", () => {
     expect(parseOpenCodeLogLine(openCodeRow('session.id=ses_a error.error="Model \\"x\\" is overloaded" next=1'), "ses_a"))
-      .toEqual({ kind: "provider-error", message: 'Model \\"x\\" is overloaded' });
+      .toEqual({ kind: "provider-error", message: 'Model "x" is overloaded' });
   });
 });
 

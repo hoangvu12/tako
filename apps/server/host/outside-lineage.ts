@@ -7,8 +7,6 @@ import type { Store } from "../store.ts";
 
 export const OUTSIDE_STAYS_HERE = "This work came in from outside, so it stays in this conversation and can't reach that one. Finish it here and say plainly what a person would need to do.";
 
-export const ROUTINE_FROM_BEFORE = "This routine was made before this update. Open it and save it once to run it with full access.";
-
 const MAX_HOPS = 32;
 
 export interface OutsideLineageDeps {

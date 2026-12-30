@@ -94,7 +94,8 @@ export function serveWithWindow(origin: string, model: string, fetchImpl: typeof
   const attempt = stillThere
     .then((there) => there ? known! : decide(origin, model, fetchImpl, memoryBytes))
     .then((served) => { decided.set(key, served); checkedAt.set(key, Date.now()); return served; })
-    .catch(() => {
+    .catch((error: unknown) => {
+      console.warn(`ollama: could not prepare ${model} with a longer memory, so it may drop what does not fit: ${error instanceof Error ? error.message : String(error)}`);
       const unchanged = known?.model === model ? known : { model };
       decided.set(key, unchanged);
       checkedAt.set(key, Date.now());

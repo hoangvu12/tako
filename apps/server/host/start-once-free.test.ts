@@ -52,7 +52,7 @@ const chains: Array<[string, (chat: Chat) => Chain]> = [
   }],
   ["a restarted silent step", (chat) => {
     const { held, busy, carryOn } = depsOf(chat);
-    const restart = createSilenceRestart({ carryOnHeld: held, busy, carryOn, oneOnOneBot: () => "b", enginePid: () => undefined, stop: async () => {}, log: () => {} });
+    const restart = createSilenceRestart({ carryOnHeld: held, busy, carryOn, oneOnOneBot: () => "b", enginePid: () => undefined, stop: async () => {}, refused: () => {}, log: () => {} });
     const turn: WatchedTurn = { threadId: "t1", botId: "b", startedAt: 0, lastEventAt: 0, waitingOnHuman: false, waitingOnComputer: false, runningToolTitles: new Map([["one", "Bash"]]), sentToolHeartbeat: true };
     return {
       ended: () => {

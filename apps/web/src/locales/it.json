@@ -45,6 +45,8 @@
   "table.loadFailed": "Non riesco ad aprire questa tabella. Controlla la connessione e riprova.",
   "notice.dismiss": "Non mostrare più",
   "notice.notNow": "Non ora",
+  "server.vault.unreadable": "Al momento non riesco a leggere i tuoi accessi salvati, quindi non so se {label} c’è. Inseriscilo qui o chiedimelo di nuovo più tardi.",
+  "server.restart.couldNotGoOn": "Dopo non è riuscito a continuare. {why}",
   "server.retry.in": "Nuovo tentativo tra {seconds} s (tentativo {attempt} di {max}). {why}",
   "server.retry.now": "Nuovo tentativo in corso (tentativo {attempt} di {max}). {why}",
   "server.retry.why.rateLimited": "L'IA sta ricevendo troppe richieste in questo momento.",

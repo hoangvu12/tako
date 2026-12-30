@@ -325,7 +325,7 @@ describe("the login card", () => {
 
 describe("a Vault secret the service refused", () => {
   const VALUE = "sk-fake-vault-canary";
-  function vaultCards() {
+  function vaultCards({ homeOffline = false } = {}) {
     const dataDir = mkdtempSync(join(tmpdir(), "tako-secret-cards-"));
     const keyHome = mkdtempSync(join(tmpdir(), "tako-secret-key-"));
     dirs.push(dataDir, keyHome);
@@ -344,13 +344,19 @@ describe("a Vault secret the service refused", () => {
       store: store as never, cfg: {} as never, botLogins: { credentialConfig: async (config) => ({ ...config, onePassword: { connected: false } }) },
       phoneSecrets: { provide: async () => {}, open: () => {} } as never, phoneSecretSubmissions: {} as never,
       connectorThread: () => ({ bot, group: undefined }), answerCardNode: () => true, followCard: () => {}, dataDir,
-      layerFolder: () => dataDir, savedSecrets: localVault(vaultOps({ logins: {} as never, onePassword: {} as never, secrets: savedSecrets })),
+      layerFolder: () => dataDir, savedSecrets: { ...localVault(vaultOps({ logins: {} as never, onePassword: {} as never, secrets: savedSecrets })), ...(homeOffline ? { secretFind: async () => { throw new Error("the home device is offline"); } } : {}) },
       logins: { has: async () => false, keepPasted: async () => { throw new Error("no paste here"); }, keep: async () => {} },
     });
     savedSecrets.save({ label: "Stripe key", botId: bot.id, value: VALUE });
     const ask = (extra: Record<string, unknown> = {}) => cards.requestCredential(bot, "t1", { label: "Stripe key", reason: "For Stripe.", delivery: "ref", ...extra });
     return { cards, lines, bot, savedSecrets, ask };
   }
+
+  it("says that the Vault could not be read, not that nothing is saved", async () => {
+    const { lines, ask } = vaultCards({ homeOffline: true });
+    expect((await ask()).status).toBe(201);
+    expect(lines[0]!.secret!.reason).toBe("Your saved logins can't be read right now, so I can't tell if Stripe key is there. Enter it here, or ask me again later.");
+  });
 
   it("removes it on a clear auth failure, and tells the person once on a fresh card", async () => {
     const { lines, savedSecrets, ask } = vaultCards();

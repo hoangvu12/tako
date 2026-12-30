@@ -8,6 +8,8 @@
   "keys.purpose.geminiTts": "Voix Gemini pour les réponses vocales, les notes vocales et les appels",
   "notice.dismiss": "Masquer définitivement",
   "notice.notNow": "Pas maintenant",
+  "server.vault.unreadable": "Tes identifiants enregistrés sont illisibles pour le moment, donc je ne sais pas si {label} s’y trouve. Saisis-le ici ou redemande-moi plus tard.",
+  "server.restart.couldNotGoOn": "Ensuite, ça n’a pas pu continuer. {why}",
   "server.retry.in": "Nouvelle tentative dans {seconds} s (tentative {attempt} sur {max}). {why}",
   "server.retry.now": "Nouvelle tentative maintenant (tentative {attempt} sur {max}). {why}",
   "server.retry.why.rateLimited": "L’IA reçoit trop de demandes en ce moment.",

@@ -45,6 +45,8 @@
   "table.loadFailed": "Nie udało się otworzyć tej tabeli. Sprawdź połączenie i spróbuj ponownie.",
   "notice.dismiss": "Odrzuć na zawsze",
   "notice.notNow": "Nie teraz",
+  "server.vault.unreadable": "Nie można teraz odczytać zapisanych danych logowania, więc nie wiem, czy jest tam {label}. Wpisz tutaj albo poproś mnie ponownie później.",
+  "server.restart.couldNotGoOn": "Potem nie udało się kontynuować. {why}",
   "server.retry.in": "Kolejna próba za {seconds} s (próba {attempt} z {max}). {why}",
   "server.retry.now": "Ponawiam teraz (próba {attempt} z {max}). {why}",
   "server.retry.why.rateLimited": "AI otrzymuje teraz zbyt wiele żądań.",

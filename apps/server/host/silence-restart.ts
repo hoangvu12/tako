@@ -13,6 +13,7 @@ export interface SilenceRestartDeps {
   carryOnHeld(threadId: string): boolean;
   busy(threadId: string): boolean;
   carryOn(botId: string, threadId: string, note: string): Promise<unknown>;
+  refused(threadId: string, why: string): void;
   log(line: string): void;
   now?(): number;
   later?: Later;
@@ -66,7 +67,11 @@ export function createSilenceRestart(deps: SilenceRestartDeps) {
         isBusy: () => deps.busy(threadId),
         start: () => {
           restarting.delete(threadId);
-          void deps.carryOn(next.botId, threadId, next.note).catch(() => {});
+          void deps.carryOn(next.botId, threadId, next.note).catch((error: unknown) => {
+            const why = error instanceof Error ? error.message : String(error);
+            deps.log(`[turn] ${threadId.slice(0, 8)}: could not go on after the restart: ${why}`);
+            deps.refused(threadId, why);
+          });
         },
         dropped: () => { if (isOurs()) restarting.delete(threadId); },
       }, deps.later);

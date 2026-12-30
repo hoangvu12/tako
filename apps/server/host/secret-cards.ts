@@ -697,7 +697,8 @@ export function createSecretCards(deps: SecretCardsDeps) {
     const fromMessage = pasted ? await keepPasted(from, threadId, asked, pasted) : null;
     if (fromMessage) return fromMessage;
     const fromVault = failed ? null : await issueFromVault(from, threadId, asked);
-    if (fromVault) return fromVault;
+    if (fromVault === "unreadable") vaulted = { note: serverLine(deps.threadLanguage?.(threadId), "server.vault.unreadable", { label: asked.label }) };
+    else if (fromVault) return fromVault;
     // what to connect is a question for the chat, never a card: the answer comes back as pasted above
     if (namesLink(asked.label)) return { status: 200, body: { label: asked.label, missing: true, text: missingLinkText(asked.label) } };
     const mismatch = earlier && kept ? earlier.secret!.delivery : undefined;
@@ -793,13 +794,14 @@ export function createSecretCards(deps: SecretCardsDeps) {
   }
 
   /** A secret the person saved to the Vault for this bot: a fresh one-use ref or private file, and no card. */
-  async function issueFromVault(from: BotRecord, threadId: string, asked: { label: string; delivery: SecretDelivery }): Promise<{ status: number; body: Record<string, unknown> } | null> {
+  async function issueFromVault(from: BotRecord, threadId: string, asked: { label: string; delivery: SecretDelivery }): Promise<{ status: number; body: Record<string, unknown> } | "unreadable" | null> {
     if (!savedSecrets) return null;
     let found: Awaited<ReturnType<typeof findSavedOrAlike>>;
     try {
       found = await findSavedOrAlike(from.id, asked.label);
-    } catch {
-      return null;
+    } catch (error) {
+      console.warn(`saved secrets: could not look for a saved secret: ${error instanceof Error ? error.name : "error"}`);
+      return "unreadable";
     }
     if (!found) return null;
     const owner = { botId: from.id, threadId };

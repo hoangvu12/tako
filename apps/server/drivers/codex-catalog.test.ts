@@ -180,6 +180,8 @@ base_url = "http://127.0.0.1:8317/v1"
   it.each([
     ["a bearer token", 'experimental_bearer_token = "test-sign-in" # mine', {}, "authorization", "Bearer test-sign-in"],
     ["a header", 'http_headers = { "X-Team" = "a, b", X-Api-Key = "test#sign-in" }', {}, "x-api-key", "test#sign-in"],
+    ["a header in a section of its own", '[model_providers.cpa.http_headers]\n"X-Team" = "a, b"\nX-Api-Key = "test#sign-in" # mine', {}, "x-api-key", "test#sign-in"],
+    ["a header from the environment in a section of its own", '[model_providers.cpa.env_http_headers]\nX-Api-Key = "PROXY_KEY"', {}, "x-api-key", "from-env"],
     ["a header from the environment", 'env_http_headers = { "X-Api-Key" = "PROXY_KEY" }', {}, "x-api-key", "from-env"],
     ["Codex's own API key", "requires_openai_auth = true", { "auth.json": JSON.stringify({ auth_mode: "apikey", OPENAI_API_KEY: "test-sign-in" }) }, "authorization", "Bearer test-sign-in"],
   ])("lists the Codex models of a proxy that wants %s, and none of its other models", async (_signIn, setting, files, header, expected) => {

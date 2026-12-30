@@ -251,6 +251,7 @@ function parseCodexToml(text: string): CodexToml {
   const result: CodexToml = { providers: [] };
   const byId = new Map<string, CodexProvider>();
   let section: "root" | "other" | CodexProvider = "root";
+  let headerTable: "headers" | "headersFromEnv" | undefined;
 
   const providerFor = (id: string): CodexProvider => {
     let provider = byId.get(id);
@@ -267,9 +268,10 @@ function parseCodexToml(text: string): CodexToml {
     if (!stripped || stripped.startsWith("#")) continue;
     const inner = TABLE_HEADING.exec(stripped)?.[1];
     if (inner !== undefined) {
-      const match = /^model_providers\.(.+)$/.exec(inner);
+      const match = /^model_providers\.(.+?)(?:\.(http_headers|env_http_headers))?$/.exec(inner);
+      headerTable = match?.[2] === "http_headers" ? "headers" : match?.[2] ? "headersFromEnv" : undefined;
       if (match) {
-        let id = match[1];
+        let id = match[1]!;
         if (id.startsWith('"') && id.endsWith('"')) id = id.slice(1, -1);
         section = PROVIDER_ID.test(id) ? providerFor(id) : "other";
       } else {
@@ -288,6 +290,10 @@ function parseCodexToml(text: string): CodexToml {
       continue;
     }
     if (section === "other") continue;
+    if (headerTable) {
+      section[headerTable] = { ...section[headerTable], [unquote(key)]: value };
+      continue;
+    }
     if (BARE_KEY.test(key)) section.tomlEntries.push([key, tomlValueWithoutComment(stripped.slice(eq + 1))]);
     if (key === "name") section.name = value;
     if (key === "base_url") section.baseUrl = value;
@@ -435,9 +441,9 @@ export function codexProviderArgs(env: Record<string, string | undefined>, provi
     env.TAKO_CODEX_PROVIDER_TOKEN = table.bearerToken;
     settings.set("env_key", '"TAKO_CODEX_PROVIDER_TOKEN"');
   }
-  if (table.headers) {
+  if (table.headers || table.headersFromEnv) {
     const variables = new Map(Object.entries(table.headersFromEnv ?? {}).filter(([, variable]) => env[variable]?.trim()));
-    Object.entries(table.headers).filter(([header]) => !variables.has(header)).forEach(([header, value], at) => {
+    Object.entries(table.headers ?? {}).filter(([header]) => !variables.has(header)).forEach(([header, value], at) => {
       env[`TAKO_CODEX_PROVIDER_HEADER_${at}`] = value;
       variables.set(header, `TAKO_CODEX_PROVIDER_HEADER_${at}`);
     });

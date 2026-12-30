@@ -480,7 +480,7 @@ import { forwardedAndNote } from "../../packages/shared/forwarded.ts";
 import { createReactions, withReactionNotes } from "./reactions.ts"; import { createBotReactionRoutes } from "./bot-reactions.ts";
 import { createPersonReplies } from "./person-replies.ts";
 import { personKey } from "./person-key.ts";
-import { createOutsideLineage, ROUTINE_FROM_BEFORE } from "./host/outside-lineage.ts";
+import { createOutsideLineage } from "./host/outside-lineage.ts";
 import { messagePerson } from "./host/message-person.ts"; import { createPlaceInbox } from "./host/place-inbox.ts";
 import { createAppSettings } from "./host/app-settings.ts"; import { createTakoManage } from "./host/tako-manage.ts"; import { createTakoActions, type ActionDecision, type NamedKind } from "./host/tako-actions.ts"; import { createAvatarFile } from "./host/avatar-file.ts"; import { messageImageNames } from "./media-size.ts"; import { createSettingsCards, settingsChangedCard } from "./host/settings-card.ts"; import { canUndoSettings, type SettingsChange } from "../../packages/shared/settings-change.ts"; import { createAnswerAs, OWNER } from "./answer-as.ts"; import { createBotSkillManage } from "./host/bot-skill-manage.ts"; import { createShareAnswer } from "./host/share-answer.ts";
 import { linePersonKey } from "./host/thread-person.ts"; import { MAX_THREAD_DEPTH, THREAD_DEPTH_REFUSAL, threadDepth } from "./host/self-threads.ts"; import { createThreadResults, openedOnItself } from "./host/thread-results.ts"; import { createResultWakes, THREAD_RESULT_NOTE } from "./host/result-wakes.ts"; import { createJobHelpers } from "./host/job-helpers.ts"; import { createWorkerThreadHost } from "./host/worker-thread-host.ts";
@@ -4916,7 +4916,7 @@ bus.subscribe((event: RuntimeEvent) => {
               : undefined,
             exactCommand: permission && event.command && !hasHiddenCharacters(event.command.command) ? event.command : undefined,
             allowSession: permission && event.allowSession && mode !== "auto" && !event.requiresExplicitApproval && !inChatAppGroup && !hasHiddenCharacters(event.command?.command ?? "") ? true : undefined,
-            held: stopped?.held ?? approvalHeldReason(heldContext) ?? (permission && inChatAppGroup && routineRun ? ROUTINE_FROM_BEFORE : undefined),
+            held: stopped?.held ?? approvalHeldReason(heldContext),
             heldCode: approvalHeldNote(heldContext),
             ...(permission && (event.sendKey || stopped) ? { send: { key: event.sendKey ?? stopped!.send.key } } : {}),
             ...stopped?.rule,
@@ -5455,6 +5455,7 @@ function appsToReconnect(botId: string): Array<{ server: string; label: string }
 bus.subscribe((event: RuntimeEvent) => { if (event.type === "turn.started" || event.type === "turn.completed") browserLoops.settle(event.threadId); });
 async function stopTurnForPersonsLine(threadId: string, line: string) { const bot = store.botByThread(threadId); if (!bot) return; store.appendMessage(threadId, { role: "bot", kind: "activity", tool: { name: line, ok: true } }); turnStops.stopping(threadId, liveTurnByThread.get(threadId), line); await interruptDirectThread(bot.id, threadId, line); }
 const silenceRestart = createSilenceRestart({ oneOnOneBot: oneOnOne, carryOnHeld: carryOnHeld, busy: chatMustWait, stop: stopTurnForPersonsLine, log: (line) => console.warn(line), enginePid: (turn) => runningTurnInstance(botForThread(turn.botId, turn.threadId), turn.threadId)?.adapter.enginePid?.(turn.threadId),
+  refused: (threadId, why) => { if (store.botByThread(threadId)) store.appendMessage(threadId, { role: "bot", kind: "activity", tool: { name: serverLine(threadLanguage(threadId), "server.restart.couldNotGoOn", { why }), ok: false } }); },
   carryOn: (botId, threadId, note) => startTurn(botId, note, { threadId, unattended: true, cardContinuation: true }) }); bus.subscribe((event: RuntimeEvent) => { if (!shouldIgnoreProviderEvent(event)) silenceRestart.onEvent(event); });
 // A first reply that never comes gets one notice with a way out (apps/server/first-reply-rescue.ts), on listeners of their own.
 const firstReplyRescue = createFirstReplyRescue({ store, botForThread, runningEngine: (threadId) => runningTurnEngines.get(threadId)?.instanceId,

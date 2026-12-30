@@ -95,14 +95,16 @@ export function parseQwenLogLine(line: string): LogSignal | null {
   return null;
 }
 
+const unquoted = (value: string): string => value.slice(1, -1).replace(/\\(["\\])/g, "$1");
+
 /** OpenCode 1.18's shared log, one logfmt row per failed model call of any session or process, like
  *  `level=ERROR … message="stream error" … session.id=ses_… small=false … error.error="AI_APICallError: Rate limit exceeded."`.
  *  `small=true` is the session's title request, not the turn. */
 export function parseOpenCodeLogLine(line: string, sessionId: string): LogSignal | null {
   const fields = line.split(" ");
   if (!fields.includes("level=ERROR") || !fields.includes(`session.id=${sessionId}`) || fields.includes("small=true")) return null;
-  const error = /\berror\.error="((?:[^"\\]|\\.)*)"/.exec(line)?.[1];
-  return error ? { kind: "provider-error", message: redactSecretsInText(error.replace(/^AI_APICallError:\s*/, "")).slice(0, 200) } : null;
+  const error = /\berror\.error=("(?:[^"\\]|\\.)*")/.exec(line)?.[1];
+  return error ? { kind: "provider-error", message: redactSecretsInText(unquoted(error).replace(/^AI_APICallError:\s*/, "")).slice(0, 200) } : null;
 }
 
 export class LogTail {

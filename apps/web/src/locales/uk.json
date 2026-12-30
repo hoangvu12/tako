@@ -8,6 +8,8 @@
   "keys.purpose.geminiTts": "Голоси Gemini для озвучення відповідей, голосових нотаток і дзвінків",
   "notice.dismiss": "Приховати назавжди",
   "notice.notNow": "Не зараз",
+  "server.vault.unreadable": "Зараз не вдається прочитати збережені дані для входу, тож невідомо, чи є там {label}. Введіть тут або попросіть мене пізніше ще раз.",
+  "server.restart.couldNotGoOn": "Після цього продовжити не вдалося. {why}",
   "server.retry.in": "Спробуємо ще раз через {seconds} с (спроба {attempt} з {max}). {why}",
   "server.retry.now": "Спробуємо ще раз зараз (спроба {attempt} з {max}). {why}",
   "server.retry.why.rateLimited": "ШІ зараз отримує забагато запитів.",

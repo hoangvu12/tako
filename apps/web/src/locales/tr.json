@@ -37,6 +37,8 @@
   "table.loadFailed": "Bu tablo açılamadı. Bağlantınızı kontrol edip tekrar deneyin.",
   "notice.dismiss": "Kalıcı olarak kapat",
   "notice.notNow": "Şimdi değil",
+  "server.vault.unreadable": "Kayıtlı girişlerin şu anda okunamıyor, bu yüzden {label} orada mı bilmiyorum. Buraya gir ya da daha sonra benden tekrar iste.",
+  "server.restart.couldNotGoOn": "Bundan sonra devam edemedi. {why}",
   "server.retry.in": "{seconds} sn sonra tekrar deneniyor (deneme {attempt}/{max}). {why}",
   "server.retry.now": "Şimdi tekrar deneniyor (deneme {attempt}/{max}). {why}",
   "server.retry.why.rateLimited": "Yapay zekaya şu anda çok fazla istek geliyor.",

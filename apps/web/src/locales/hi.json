@@ -8,6 +8,8 @@
   "keys.purpose.geminiTts": "बोलकर दिए गए जवाबों, वॉइस नोट और कॉल के लिए Gemini की आवाज़ें",
   "notice.dismiss": "हमेशा के लिए हटाएँ",
   "notice.notNow": "अभी नहीं",
+  "server.vault.unreadable": "आपके सेव किए गए लॉगिन अभी पढ़े नहीं जा सकते, इसलिए मुझे नहीं पता कि {label} वहाँ है या नहीं। इसे यहाँ डालें या बाद में मुझसे फिर कहें।",
+  "server.restart.couldNotGoOn": "उसके बाद काम आगे नहीं बढ़ सका। {why}",
   "server.retry.in": "{seconds} सेकंड में फिर से कोशिश करेंगे ({max} में से कोशिश {attempt})। {why}",
   "server.retry.now": "अभी फिर से कोशिश कर रहे हैं ({max} में से कोशिश {attempt})। {why}",
   "server.retry.why.rateLimited": "AI को अभी बहुत ज़्यादा अनुरोध मिल रहे हैं।",

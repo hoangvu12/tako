@@ -6,10 +6,11 @@ import { createSilenceRestart } from "./silence-restart.ts";
 
 const SILENT_MS = 5 * 60_000;
 
-function harness(options: { oneOnOne?: boolean; held?: boolean; stopFails?: boolean; later?: (run: () => void) => void } = {}) {
+function harness(options: { oneOnOne?: boolean; held?: boolean; stopFails?: boolean; refusal?: string; later?: (run: () => void) => void } = {}) {
   const stops: Array<{ threadId: string; line: string }> = [];
   const carried: Array<{ botId: string; threadId: string; note: string }> = [];
   const logs: string[] = [];
+  const refusals: Array<{ threadId: string; why: string }> = [];
   const restart = createSilenceRestart({
     oneOnOneBot: () => (options.oneOnOne === false ? null : "bot-1"),
     enginePid: () => process.pid,
@@ -19,7 +20,11 @@ function harness(options: { oneOnOne?: boolean; held?: boolean; stopFails?: bool
     },
     carryOnHeld: () => options.held === true,
     busy: () => false,
-    carryOn: async (botId, threadId, note) => { carried.push({ botId, threadId, note }); },
+    carryOn: async (botId, threadId, note) => {
+      if (options.refusal) throw new Error(options.refusal);
+      carried.push({ botId, threadId, note });
+    },
+    refused: (threadId, why) => refusals.push({ threadId, why }),
     log: (line) => logs.push(line),
     now: () => Date.parse("2026-01-01T00:05:00.000Z"),
     later: options.later ?? ((run) => run()),
@@ -28,7 +33,7 @@ function harness(options: { oneOnOne?: boolean; held?: boolean; stopFails?: bool
     waitingOnComputer: false, runningToolTitles: new Map([["tool-1", "Agent"]]), sentToolHeartbeat: true };
   const ended = (type: "turn.completed" | "session.exited" = "turn.completed") =>
     restart.onEvent({ eventId: "e", provider: "claudeAgent", threadId: "thread-1", createdAt: "", type, ...(type === "turn.completed" ? { ok: false, stopReason: "interrupted" } : {}) } as RuntimeEvent);
-  return { restart, turn, stops, carried, logs, ended };
+  return { restart, turn, stops, carried, logs, refusals, ended };
 }
 
 describe("silence restart", () => {
@@ -42,6 +47,14 @@ describe("silence restart", () => {
     expect(h.carried).toEqual([{ botId: "bot-1", threadId: "thread-1", note: expect.stringContaining('went silent for 5 min while "Agent" ran, so it was restarted') }]);
     h.ended();
     expect(h.carried).toHaveLength(1);
+  });
+
+  it("says in the chat why the task could not go on when its restart is refused", async () => {
+    const h = harness({ refusal: "Claude's account is being updated." });
+    h.restart.restartIfOneOnOne(h.turn, SILENT_MS);
+    h.ended();
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(h.refusals).toEqual([{ threadId: "thread-1", why: "Claude's account is being updated." }]);
   });
 
   it("leaves a thread that is not a one-on-one chat to the usual stall path", () => {
