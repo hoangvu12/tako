@@ -56,12 +56,15 @@ const staging = mkdtempSync(join(tmpdir(), "tako-smoke-"));
 const home = mkdtempSync(join(tmpdir(), "tako-smoke-home-"));
 const [port, webhookPort] = await freePorts(2);
 
+// TAKO_SMOKE_DIST lets the release workflow aim this at a packaged app's
+// Resources/server tree instead of the repo build.
 try {
   // A desktop install can live beneath a user's CommonJS package scope.
   writeFileSync(join(staging, "package.json"), '{"type":"commonjs"}\n');
-  cpSync(join(root, "dist-server"), join(staging, "server"), { recursive: true });
-  const pages = join(root, "dist");
-  assert(existsSync(pages), "The packaged server draws with files of the pages: build them first (vp build --config vite.config.ts)");
+  const built = process.env.TAKO_SMOKE_DIST ?? join(root, "dist-server");
+  cpSync(built, join(staging, "server"), { recursive: true });
+  const pages = ["ui", "dist"].map((folder) => join(built, "..", folder)).find((folder) => existsSync(folder));
+  assert(pages, "The packaged server draws with files of the pages: build them first (vp build --config vite.config.ts)");
   cpSync(pages, join(staging, "ui"), { recursive: true });
   if (browserBundle) cpSync(resolve(browserBundle), join(staging, "browser-engine"), { recursive: true });
 } catch (error) {
@@ -383,7 +386,7 @@ if (!listening) {
 }
 
 const repoVersion = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
-if (versionReport !== repoVersion) {
+if (!process.env.TAKO_SMOKE_DIST && versionReport !== repoVersion) {
   console.error(`The packaged server reports version ${JSON.stringify(versionReport)}, not ${repoVersion}.`);
   process.exit(1);
 }
