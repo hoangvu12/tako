@@ -421,9 +421,10 @@ export const MAP = {
   },
   "T-I5": {
     says: "What the person removes is really gone",
-    code: ["apps/server/host/api-keys.ts", "apps/server/home/keys.ts", "apps/server/key-items.ts", "apps/server/key-hint.ts", "apps/server/keys-away.ts", "apps/server/config.ts", "apps/server/routes/config.ts"],
+    code: ["apps/server/host/api-keys.ts", "apps/server/home/keys.ts", "apps/server/key-items.ts", "apps/server/key-hint.ts", "apps/server/keys-away.ts", "apps/server/config.ts", "apps/server/routes/config.ts", "apps/server/voice/own"],
     cases: {
       "I5.1": ["A bot works with the key that was saved", "The key is shown nowhere in full, only its last four characters", "Removed, it is used no more, also not after a restart"],
+      "K4.2": ["Deleted, a voice leaves neither its recording nor its copy on the disk"],
     },
   },
   "T-I4": {

@@ -37,3 +37,20 @@ mappedTest("T-I5", ["I5.1"], async (step) => {
     expect(await keyInSettings()).toMatchObject({ configured: false });
   });
 });
+
+mappedTest("T-I5", ["K4.2"], async (step) => {
+  const { person } = tako;
+  const voices = async () => (await person.asks<{ voices: { id: string; name: string }[] }>("GET", "/api/voice/own")).voices;
+  const recording = "Grandma reads the letter aloud", copy = "how Grandma sounds";
+  await tako.getsAFinishedVoice({ name: "Grandma", recording, copy });
+  const [grandma] = await voices();
+
+  await step("Deleted, a voice leaves neither its recording nor its copy on the disk", async () => {
+    expect(await tako.placesWith(recording)).toHaveLength(1);
+    expect(await tako.placesWith(copy)).toHaveLength(1);
+    await person.asks("DELETE", `/api/voice/own/${grandma!.id}`);
+    expect(await voices()).toEqual([]);
+    expect(await tako.placesWith(recording)).toEqual([]);
+    expect(await tako.placesWith(copy)).toEqual([]);
+  });
+});
