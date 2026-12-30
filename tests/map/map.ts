@@ -440,6 +440,33 @@ export const MAP = {
       ],
     },
   },
+  "T-S1": {
+    says: "The new version opens what the last released version saved",
+    code: ["apps/server/store.ts", "apps/server/config.ts", "apps/server/message-db.ts", "apps/server/saved-secrets.ts", "apps/server/login-store.ts", "apps/server/home/keys.ts", "apps/server/drivers/claude.ts", "apps/server/permissions"],
+    cases: {
+      "S1.1": [
+        "Every chat, bot and setting is there",
+        "The bots still work with their sign-ins to the AIs",
+        "The permission rules still count",
+        "A bot can still use what is in the Vault",
+      ],
+    },
+  },
+  "T-S3": {
+    says: "A full backup is brought back over a Tako that already has something in it",
+    code: ["apps/server/workspace-backup", "apps/server/host/chat-backup.ts", "packages/shared/workspace-backup-client.ts"],
+    cases: {
+      "S2.1": [
+        "Bots, chats, files and memory are the same",
+        "Of the settings only about me, language, the settings of coding threads, the feature switches and the browser profiles come along",
+        "Routines and web addresses are paused",
+        "The keys that were there stay and still go only to their own service, and none comes out of the backup",
+        "A copy of what was replaced is kept",
+      ],
+      "S2.2": ["A wrong password or a damaged file changes nothing"],
+      "S2.2-power-cut": ["After a power cut in the middle there is one complete version, the old one or the new one"],
+    },
+  },
 } as const satisfies Record<string, MappedTest>;
 
 export type TestNumber = keyof typeof MAP;
