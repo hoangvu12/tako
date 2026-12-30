@@ -7789,12 +7789,12 @@ function ownerDriven(botId: string, threadId: string): boolean {
   return run ? OWNER_RUNS.has(run.triggerSource ?? (run.manual ? "manual" : "schedule")) : request?.origin?.kind === "user" && !request.stopped;
 }
 function directChatOf(botId: string, threadId: string): boolean { return connectorThread(botId, threadId) !== null; }
-function begunByAnotherBot(threadId: string): boolean {
-  const path = store.activePath(threadId), { request } = handedAt(path, turnStart(threadId));
-  return path.find(({ id }) => id === request)?.peerAsk !== undefined;
+function begunByAnotherBot(botId: string, threadId: string): boolean {
+  const path = store.activePath(threadId), { request } = handedAt(path, turnStart(threadId)), asker = path.find(({ id }) => id === request)?.peerAsk;
+  return asker !== undefined && asker.botId !== botId;
 }
 function waitTurnChecks(capability: InternalCapability, sender: BotRecord): Pick<WaitRouteContext, "sourceRefusal" | "hostRefusal" | "peer" | "followUpHere"> { const { threadId } = capability, place = () => { const turn = turnPlaces.get(threadId); return turn?.botId === sender.id ? turn.place : null; };
-  return { sourceRefusal: () => { const source = connectorThread(sender.id, threadId); return waitSourceRefusal({ owned: source !== null, depth: capability.depth, handedOff: Boolean(capability.handoffId) || begunByAnotherBot(threadId), routineRun: Boolean(runBehindTurn(threadId)), outsideDriven: outsideDrivenThread(threadId), personStarted: turnOrigin(capability).kind === "user" }); }, hostRefusal: () => hostWaitRefusal(place()), peer: (name) => findWaitPeer(reachablePeers([...store.bots, ...teammates.elsewhere()], sender), sender.id, name), followUpHere: () => automationDestinations.runChat({ target: "bot", botId: sender.id, routineId: "wait", triggerSource: "webhook", eventSource: "wait", resultsThreadId: threadId }) === threadId }; }
+  return { sourceRefusal: () => { const source = connectorThread(sender.id, threadId); return waitSourceRefusal({ owned: source !== null, depth: capability.depth, handedOff: Boolean(capability.handoffId) || begunByAnotherBot(sender.id, threadId), routineRun: Boolean(runBehindTurn(threadId)), outsideDriven: outsideDrivenThread(threadId), personStarted: turnOrigin(capability).kind === "user" }); }, hostRefusal: () => hostWaitRefusal(place()), peer: (name) => findWaitPeer(reachablePeers([...store.bots, ...teammates.elsewhere()], sender), sender.id, name), followUpHere: () => automationDestinations.runChat({ target: "bot", botId: sender.id, routineId: "wait", triggerSource: "webhook", eventSource: "wait", resultsThreadId: threadId }) === threadId }; }
 
 function ownScheduledRun(threadId: string): boolean {
   const run = runBehindTurn(threadId), routine = run ? routines?.listRoutines().find((one) => one.id === run.routineId) : undefined;
