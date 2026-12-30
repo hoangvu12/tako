@@ -18,10 +18,10 @@ so the bearer and companion routes stay with `apps/companion/test/mobile.test.ts
 
 ## A notification seen on one device
 
-A phone paired and registered for iPhone push against a push relay stub, a desktop that reports where the person is
+A phone paired and registered for push against a push relay stub, a desktop that reports where the person is
 (`PUT /api/mobile/desktop`) and real turns whose "done" is the notification: with nobody at a desktop the phone is pushed
 after the grace; shown on a desktop where the person is, the phone stays quiet until they leave it, and gets it then only
-if still unread; a read sends the iPhone a read for that conversation; the notify frame says `phone: "open"` or
+if still unread; a read sends the phone a read for that conversation; the notify frame says `phone: "open"` or
 `"viewing"` while the phone app is open.
 
 ```sh

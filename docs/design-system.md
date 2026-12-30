@@ -163,10 +163,10 @@ In `molecules/`. While one is open the page behind it takes no press and no focu
 
 | Part | For |
 |---|---|
-| `Dialog` | A window with a title, a close button and an optional `footer`; on an iPhone the system's own sheet. `dismissible={false}` while it must not close |
+| `Dialog` | A window with a title, a close button and an optional `footer`. `dismissible={false}` while it must not close |
 | `WindowClose` | The close button of a window that draws its own head; `Dialog` has it already |
 | `FormDialog` | A `Dialog` with fields, Cancel and Save; `canSave`, `busy` and `error` say where the save stands. `FormField` is a field in it with its `label` |
-| `ConfirmDialog`, `askConfirm` | A question before something that can't be undone. It starts on the safe answer; on an iPhone the system's own alert |
+| `ConfirmDialog`, `askConfirm` | A question before something that can't be undone. It starts on the safe answer |
 | `Window` | The bare frame, for a window that draws its own inside, such as Settings |
 
 One width per kind (`size`): `question` 360, `form` 440, `list` 560, `page` 900, `wide` 1200 for files, `fit` as wide as what it holds up to 1200, `screen` for viewers.

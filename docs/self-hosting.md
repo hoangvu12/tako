@@ -567,7 +567,7 @@ Signed in on a hosted server as an admin (with a pairing code)? Settings → Com
 makes a one-time code and its link right in the browser, and lists every
 signed-in device with a sign-out button. Nobody needs the command line.
 
-The iOS app pairs with a server the same way a laptop does: scan the QR
+The phone app pairs with a server the same way a laptop does: scan the QR
 code that `tako serve` (or `tako pair`) prints, paste the
 whole `https://host/pair#code=…` link into the address field on the pairing
 screen, or type the address and then the code. The phone gets a session of

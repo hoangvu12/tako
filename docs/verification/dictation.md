@@ -102,7 +102,7 @@ and case always ("Tako" to "Tako", "git hub" to "GitHub"), a near miss
 only where this computer's spelling dictionary (`takoDesktop.spellingKnows`)
 says the heard word is not a real word ("JitHub", "Sidharth"). The names also
 go as hints: the OpenAI-style prompt (OpenAI, Groq, OpenAI-compatible), Apple's
-`contextualStrings` (iPhone, and the Mac's older recognizer), Android 13's
+`contextualStrings` (the Mac's older recognizer), Android 13's
 biasing strings. Deepgram's key terms are billed extra and are not sent.
 
 Record (2026-12-06): 16 `say` clips with bot, person and product names, scored

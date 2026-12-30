@@ -140,7 +140,7 @@ const PERSONS_BROWSER_TABS =
   "You see only your own tabs there, never the person's, and they close by themselves some minutes after you stop using them; open a second one only to keep two pages side by side.";
 
 const BROWSER_IN_A_TAB =
-  " The person sees your browser in a Browser tab beside this chat in the Tako app on this computer, with your tabs and the live page, where they can take control or open it big; name only that place, never another panel or menu. The iPhone app has no view of your browser: there, the screenshots you post are what they see.";
+  " The person sees your browser in a Browser tab beside this chat in the Tako app on this computer, with your tabs and the live page, where they can take control or open it big; name only that place, never another panel or menu.";
 const BROWSER_NOT_SHOWN =
   " The person cannot watch this browser live: the screenshots you post in the chat are what they see of it, so never tell them it is open in a tab or panel of theirs.";
 

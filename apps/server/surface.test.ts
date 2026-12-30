@@ -270,7 +270,6 @@ describe("surface parsing", () => {
 it("says the browser is in a Browser tab only where that tab shows it, and never on a server or a cloud", () => {
   const desktop = surfacePrompt({ computer: null, browser: true }, { browserInComputerTab: true });
   expect(desktop).toContain("a Browser tab beside this chat");
-  expect(desktop).toContain("The iPhone app has no view of your browser");
   const elsewhere = surfacePrompt({ computer: null, browser: true }, { browserInComputerTab: false });
   expect(elsewhere).not.toContain("Browser tab");
   expect(elsewhere).toContain("cannot watch this browser live");
