@@ -2530,6 +2530,8 @@
   "newBot.presetNotes": "初始笔记：{names}",
   "newBot.presetPlaybooks": "操作手册：{names}",
   "newBot.failed": "无法新建机器人：{error}",
+  "newBot.skillsStillOff": "无法为{name}开启{skills}。请在{name}的技能中重试。",
+  "newBot.noFirstMessage": "{name}没能写出第一条消息。给它发条消息就能开始。",
   "botAccess.grants.noApps": "还没有已连接的应用。",
   "botAccess.grants.header": "各应用的工具",
   "botAccess.grants.hint": "选择这个机器人在每个已连接应用中可以使用哪些工具。",

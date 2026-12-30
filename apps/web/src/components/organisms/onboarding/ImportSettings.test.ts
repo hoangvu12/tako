@@ -113,6 +113,19 @@ describe("Settings → bring in from other apps", () => {
     expect(host.querySelector("[data-bring-said]")?.textContent).toBe("Done. Your bots now know 30 things about you.");
   });
 
+  it("says at the app that leads when it couldn't come in, and leaves its button to try again", async () => {
+    await show({ detection: { memory: [{ source: "claudeCode", files: 4, notes: 30 }], usage: { claudeCode: 14 } } });
+    f.apply.mockRejectedValueOnce(new Error("offline"));
+    const bringIt = () => act(async () => { host.querySelector<HTMLButtonElement>('[data-bring-import="setup:claudeCode"]')!.click(); });
+    await bringIt();
+    await settle();
+    expect(host.textContent).toContain("Some of it couldn't come in.");
+    await bringIt();
+    await settle();
+    expect(host.textContent).not.toContain("Some of it couldn't come in.");
+    expect(host.textContent).toContain("Done. Your bots now know 2 things about you.");
+  });
+
   it("forgets a bringing in that finished before the page opened", async () => {
     await show();
     await act(async () => { host.querySelector<HTMLButtonElement>('[data-bring-import="setup:claudeCode"]')!.click(); });

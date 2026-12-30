@@ -3546,6 +3546,8 @@
   "newBot.presetNotes": "Startnotizen: {names}",
   "newBot.presetPlaybooks": "Playbooks: {names}",
   "newBot.failed": "Neuer Bot konnte nicht erstellt werden: {error}",
+  "newBot.skillsStillOff": "Nicht eingeschaltet für {name}: {skills}. Versuche es in den Skills von {name} erneut.",
+  "newBot.noFirstMessage": "{name} konnte die erste Nachricht nicht schreiben. Schreib selbst zuerst, um loszulegen.",
   "botAccess.grants.noApps": "Noch keine Apps verbunden.",
   "botAccess.grants.header": "Tools pro App",
   "botAccess.grants.hint": "Wähle genau, welche Tools dieser Bot pro verbundener App nutzen darf.",

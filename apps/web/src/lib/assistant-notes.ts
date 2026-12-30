@@ -258,6 +258,8 @@ async function saveMemories(notes: AssistantNotes, botId: string | null): Promis
   return addNotes(botId, notesMemoryFile(notes), headingsAndFacts(notesMemoryText(notes)));
 }
 
+const routineName = (task: AssistantNotes["recurring"][number]) => (task.name || task.instruction.split(/\s+/).slice(0, 6).join(" ")).slice(0, 80);
+
 async function saveRoutines(notes: AssistantNotes, botId: string | null): Promise<{ made: number; kept: AssistantNotes["recurring"] }> {
   if (!botId || !notes.recurring.length) return { made: 0, kept: notes.recurring };
   const { notesRoutineSchedule } = await import("../../../../packages/shared/grok-import");
@@ -269,7 +271,7 @@ async function saveRoutines(notes: AssistantNotes, botId: string | null): Promis
   for (const task of notes.recurring) {
     const schedule = notesRoutineSchedule(task, timeZone);
     if (!schedule) { kept.push(task); continue; }
-    const name = (task.name || task.instruction.split(/\s+/).slice(0, 6).join(" ")).slice(0, 80);
+    const name = routineName(task);
     if (there.some((one) => one.botId === botId && same(one.name, name) && same(one.prompt, task.instruction))) { made += 1; continue; }
     try {
       await addPausedRoutine({ botId, name, prompt: task.instruction, schedule });
@@ -375,16 +377,20 @@ async function bringNotesIn(parsed: AssistantNotes, context: NotesContext, optio
     const routines = await saveRoutines(notes, context.firstBotId);
     outcome.routines = routines.made;
     general = routines.kept;
-  } catch {}
+  } catch {
+    general = [];
+    outcome.failed.push(...notes.recurring.map(routineName));
+  }
   try {
     const skills = await saveSkills(notes, context.firstBotId);
     outcome.skills = skills.added;
     outcome.failed.push(...skills.notIn);
   } catch { outcome.failed.push(...notes.skills.map((skill) => skill.name)); }
   try { outcome.threads = await saveThreads({ ...notes, recurring: general }, context.firstBotId); } catch { outcome.lost!.push("memory"); }
-  if (notes.bots.length) {
+  const servers = notes.bots.length ? await toolServersNow().catch(() => null) : [];
+  if (!servers) outcome.failed.push(...notes.bots.map((bot) => bot.name));
+  else if (notes.bots.length) {
     const [{ runBotMove }, { previewGrokMove }] = await Promise.all([import("./bot-move"), import("./grok-move")]);
-    const servers = await toolServersNow();
     const preview = previewGrokMove(notes.bots, {
       bots: context.bots, servers: new Set(servers.map((server) => server.name)), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, from: notes.from,
     });

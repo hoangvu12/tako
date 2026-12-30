@@ -714,12 +714,14 @@ export function channelLinks(machine: SetupMachine, ref: string): ChannelLink[] 
     const raw = info?.isFile() && info.size <= CONFIG_MAX ? utf8(machine.fs.read(join(dir, "config.yaml"), CONFIG_MAX, false)) : null;
     const config = raw ? loose(() => parseYaml(raw, { maxAliasCount: 50 })) : null;
     const places = isRecord(config) ? [config, config.platforms, isRecord(config.gateway) ? config.gateway.platforms : undefined].filter(isRecord) : [];
+    const sectionsOf = (name: string) => places.map((place) => place[name]).filter(isRecord);
+    const isSwitchedOn = (name: string) => sectionsOf(name).some((section) => section.enabled === true);
     const entry = (name: string) => {
-      const sections = places.map((place) => place[name]).filter(isRecord);
+      const sections = sectionsOf(name);
       return sections.find((section) => section.enabled !== false) ?? sections[0] ?? {};
     };
-    add("telegram", entry("telegram"), keys.get("TELEGRAM_BOT_TOKEN") || tokenOf(entry("telegram").token), ids(keys.get("TELEGRAM_ALLOWED_USERS") ?? entry("telegram").allowed_users));
-    add("discord", entry("discord"), keys.get("DISCORD_BOT_TOKEN") || tokenOf(entry("discord").token), ids(keys.get("DISCORD_ALLOWED_USERS") ?? entry("discord").allowed_users));
+    add("telegram", entry("telegram"), keys.get("TELEGRAM_BOT_TOKEN") || tokenOf(entry("telegram").token), ids(keys.get("TELEGRAM_ALLOWED_USERS") ?? entry("telegram").allowed_users), isSwitchedOn("telegram"));
+    add("discord", entry("discord"), keys.get("DISCORD_BOT_TOKEN") || tokenOf(entry("discord").token), ids(keys.get("DISCORD_ALLOWED_USERS") ?? entry("discord").allowed_users), isSwitchedOn("discord"));
     return links;
   }
   const configFile = openClawConfigFile(machine, dir);

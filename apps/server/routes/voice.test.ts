@@ -95,5 +95,6 @@ describe("voice clean-up route", () => {
     expect(cleanupPrompt("hi")).toMatch(/<dictation>\nhi\n<\/dictation>$/);
     expect(cleanedText("“Hello, world.”")).toBe("Hello, world.");
     expect(cleanedText("  plain  ")).toBe("plain");
+    for (const spoken of ['"Come here," he said, "now."', "“Come here,” he said, “now.”"]) expect(cleanedText(spoken)).toBe(spoken);
   });
 });

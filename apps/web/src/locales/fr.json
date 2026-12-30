@@ -1417,6 +1417,8 @@
   "mcp.fixKeys.placeholder": "Collez la nouvelle valeur",
   "mcp.auth.loadingTools": "Connecté. Connexion au serveur…",
   "newBot.failed": "Impossible de créer le nouveau bot : {error}",
+  "newBot.skillsStillOff": "Impossible d’activer {skills} pour {name}. Réessayez dans les compétences de {name}.",
+  "newBot.noFirstMessage": "{name} n’a pas pu écrire son premier message. Écrivez-lui pour commencer.",
   "automations.firstRun": "Première exécution {when}",
   "place.view.browserOff.short": "Désactivé",
   "place.view.browserOff.line": "Le navigateur du bot est désactivé : il ne peut pas ouvrir de pages web.",

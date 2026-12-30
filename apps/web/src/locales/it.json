@@ -2131,6 +2131,8 @@
   "newBot.presetNotes": "Note iniziali: {names}",
   "newBot.presetPlaybooks": "Procedure: {names}",
   "newBot.failed": "Impossibile creare il nuovo bot: {error}",
+  "newBot.skillsStillOff": "Impossibile attivare {skills} per {name}. Riprova nelle abilità di {name}.",
+  "newBot.noFirstMessage": "{name} non è riuscito a scrivere il primo messaggio. Scrivigli per iniziare.",
   "botAccess.grants.noApps": "Ancora nessuna app connessa.",
   "botAccess.grants.header": "Strumenti per app",
   "botAccess.grants.hint": "Scegli con precisione quali strumenti questo bot può usare su ogni app connessa.",

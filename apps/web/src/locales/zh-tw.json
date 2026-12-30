@@ -2065,6 +2065,8 @@
   "newBot.presetNotes": "初始筆記：{names}",
   "newBot.presetPlaybooks": "操作手冊：{names}",
   "newBot.failed": "無法建立新的機器人：{error}",
+  "newBot.skillsStillOff": "無法為{name}開啟{skills}。請在{name}的技能中再試一次。",
+  "newBot.noFirstMessage": "{name}無法寫出第一則訊息。傳訊息給它就能開始。",
   "botAccess.grants.noApps": "尚無已連線的應用程式。",
   "botAccess.grants.header": "各應用程式的工具",
   "botAccess.grants.hint": "選擇此機器人在每個已連線應用程式中可以使用哪些工具。",

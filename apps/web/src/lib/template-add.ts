@@ -1,4 +1,5 @@
 import type { Routine } from "@/lib/routines";
+import { activeLocale, t } from "@/lib/i18n";
 import { api, type Action, type Bot } from "@/state/store";
 
 export interface AddedTemplate {
@@ -15,12 +16,21 @@ export interface TemplateOpening {
   startingSkill?: string;
 }
 
-async function openChat(botId: string, opening?: TemplateOpening): Promise<void> {
+const SKILLS_NAMED = 3;
+const listed = (names: readonly string[]) => names.length > SKILLS_NAMED ? `${names.slice(0, SKILLS_NAMED).join(", ")}, …` : new Intl.ListFormat(activeLocale(), { type: "conjunction" }).format(names);
+
+async function openChat({ id, name }: Bot, dispatch: (action: Action) => void, opening?: TemplateOpening): Promise<void> {
+  const stillOff: string[] = [];
   for (const skill of opening?.skills ?? []) {
-    await api(`/api/bots/${botId}/skills/${encodeURIComponent(skill)}`, { method: "PATCH", body: JSON.stringify({ enabled: true }) }).catch(() => {});
+    await api(`/api/bots/${id}/skills/${encodeURIComponent(skill)}`, { method: "PATCH", body: JSON.stringify({ enabled: true }) }).catch(() => stillOff.push(skill));
   }
   const skill = opening?.startingSkill;
-  await api(`/api/bots/${botId}/intro`, { method: "POST", body: JSON.stringify({ origin: "import", ...(skill ? { skill } : {}) }) }).catch(() => {});
+  const isGreeting = await api(`/api/bots/${id}/intro`, { method: "POST", body: JSON.stringify({ origin: "import", ...(skill ? { skill } : {}) }) }).then(() => true, () => false);
+  const missing = [
+    ...(stillOff.length ? [t("newBot.skillsStillOff", { name, skills: listed(stillOff) })] : []),
+    ...(isGreeting ? [] : [t("newBot.noFirstMessage", { name })]),
+  ];
+  if (missing.length) dispatch({ type: "error", message: missing.join("\n") });
 }
 
 export async function addTemplate(manifest: unknown, dispatch: (action: Action) => void, opening?: TemplateOpening): Promise<AddedTemplate> {
@@ -31,7 +41,7 @@ export async function addTemplate(manifest: unknown, dispatch: (action: Action) 
   const first = response.bots.find((bot) => !bot.hidden);
   if (first) {
     dispatch({ type: "select", id: first.id });
-    void openChat(first.id, opening);
+    void openChat(first, dispatch, opening);
   }
   return { ...response, ...(first ? { first } : {}) };
 }

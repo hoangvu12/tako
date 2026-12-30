@@ -1418,6 +1418,8 @@
   "mcp.fixKeys.placeholder": "नया मान पेस्ट करें",
   "mcp.auth.loadingTools": "साइन इन हो गया। कनेक्ट हो रहा है…",
   "newBot.failed": "नया बॉट नहीं बन सका: {error}",
+  "newBot.skillsStillOff": "{name} के लिए {skills} चालू नहीं हो सका। {name} की स्किल्स में फिर से कोशिश करें।",
+  "newBot.noFirstMessage": "{name} अपना पहला मैसेज नहीं लिख सका। शुरू करने के लिए उसे लिखें।",
   "automations.firstRun": "पहली बार {when}",
   "place.view.browserOff.short": "बंद है",
   "place.view.browserOff.line": "बॉट का अपना ब्राउज़र बंद है, इसलिए वह वेब पेज नहीं खोल सकता।",

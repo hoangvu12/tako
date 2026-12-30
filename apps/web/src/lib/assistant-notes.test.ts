@@ -298,6 +298,22 @@ describe("bringing notes in", () => {
     expect(again).toMatchObject({ routines: 1, skills: 0 });
   });
 
+  it("stops at what it could not read there, names it, and adds nothing a second time", async () => {
+    const library = notesLibrary();
+    const added: string[] = [];
+    f.api.mockImplementation(async (path: string, init?: { method?: string; body?: string }) => {
+      if (path === "/api/config") return { profile: JSON.parse(init!.body!).profile };
+      if (path === "/api/routines" && init?.method === "POST") { added.push(path); return { routine: {} }; }
+      if (path === "/api/routines" || path === "/api/mcp/servers") throw new TypeError("Failed to fetch");
+      return library.answer(path, init) ?? { ok: true };
+    });
+    const recurring = [{ name: "Morning brief", instruction: "Summarize my inbox.", schedule_cron: "0 8 * * *" }];
+    const outcome = await importNotes(notes({ version: 2, about_me: { basics: ["Name is Sam."] }, instructions: "", recurring_tasks: recurring }), { bots: [], aboutMe: "", firstBotId: "tako", dispatch: vi.fn() });
+    expect(added).toEqual([]);
+    expect(f.runBotMove).not.toHaveBeenCalled();
+    expect(notesOutcomeLine(outcome)).toBe("Brought in from Claude: 1 thing about you and 1 memory. Couldn't bring in Morning brief and Recipe helper.");
+  });
+
   const onlyASkill = (words: string) => ["---", "format: tako-notes", "version: 3", "from: Gemini", "---", "", "# Skills", "## Tone check", "- When to use: before I send an email", "~~~text", words, "~~~", "", "END OF TAKO NOTES"].join("\n");
 
   it.each([

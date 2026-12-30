@@ -38,8 +38,7 @@ export function cleanedText(answer: string): string {
   let text = answer.trim();
   const wrapped = /^<dictation>\s*([\s\S]*?)\s*<\/dictation>$/.exec(text);
   if (wrapped) text = wrapped[1]!.trim();
-  if (text.length > 1 && /^["“]/.test(text) && /["”]$/.test(text)) text = text.slice(1, -1).trim();
-  return text;
+  return /^["“]([^"“”]*)["”]$/.exec(text)?.[1]!.trim() ?? text;
 }
 
 type CleanupEngine = { instance: VoiceCleanInstance; model?: string };

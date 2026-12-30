@@ -1955,6 +1955,8 @@
   "newBot.presetNotes": "Ghi chú khởi đầu: {names}",
   "newBot.presetPlaybooks": "Playbook: {names}",
   "newBot.failed": "Không tạo được bot mới: {error}",
+  "newBot.skillsStillOff": "Không bật được {skills} cho {name}. Hãy thử lại trong phần kỹ năng của {name}.",
+  "newBot.noFirstMessage": "{name} chưa viết được tin nhắn đầu tiên. Hãy nhắn cho bot để bắt đầu.",
   "botAccess.grants.noApps": "Chưa kết nối ứng dụng nào.",
   "botAccess.grants.header": "Công cụ theo từng ứng dụng",
   "botAccess.grants.hint": "Chọn chính xác những công cụ mà bot này có thể sử dụng trên từng ứng dụng đã kết nối.",

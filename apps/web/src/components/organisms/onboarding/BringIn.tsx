@@ -255,6 +255,7 @@ export function BringIn({ finds, choice, grokWaiting, run, onImport }: {
         <MemorySource find={source} state={rowState(source)} busy={busy} said={said}
           onImport={() => { setSourceLast(true); onImport?.(source); }} />
       )}
+      {source && sourceLast && run.kind === "done" && rowState(source) !== "done" && <RunLine run={run} />}
       {others.length > 0 && (
         <section aria-labelledby="bring-others" className="mt-5 w-full text-start">
           <h2 id="bring-others" className="m-0 mb-1 px-1 in-data-[import-section=bring]:px-3.5 max-sm:in-data-[import-section=bring]:px-4 text-small font-normal text-ink-tertiary">{source ? t("bring.alsoHere") : t("bring.onThis")}</h2>

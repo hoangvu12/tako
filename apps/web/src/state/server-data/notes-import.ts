@@ -9,7 +9,7 @@ interface RoutineThere { botId?: string; name?: string; prompt?: string }
 const WITHIN_MS = 10_000;
 const ofBot = (botId: string, what: string) => `/api/bots/${encodeURIComponent(botId)}/${what}`;
 const listNow = <Item>(path: string, key: string): Promise<Item[]> =>
-  apiOf(THIS_DEVICE)<Record<string, Item[] | undefined>>(path).then((answer) => answer[key] ?? [], () => []);
+  apiOf(THIS_DEVICE)<Record<string, Item[] | undefined>>(path).then((answer) => answer[key] ?? []);
 
 export const notesInDownloadsNow = (since: number): Promise<{ files?: NotesFileFound[] }> => apiOf(THIS_DEVICE)(`/api/setup-import/notes?since=${since}`, { timeoutMs: WITHIN_MS });
 export const routinesNow = (): Promise<RoutineThere[]> => listNow("/api/routines", "routines");

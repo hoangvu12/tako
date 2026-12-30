@@ -2221,6 +2221,8 @@
   "newBot.presetNotes": "Стартовые заметки: {names}",
   "newBot.presetPlaybooks": "Сценарии работы: {names}",
   "newBot.failed": "Не удалось создать нового бота: {error}",
+  "newBot.skillsStillOff": "Не удалось включить {skills} для {name}. Попробуйте ещё раз в навыках {name}.",
+  "newBot.noFirstMessage": "{name} не может написать первое сообщение. Напишите, чтобы начать.",
   "botAccess.grants.noApps": "Пока нет подключённых приложений.",
   "botAccess.grants.header": "Инструменты по приложениям",
   "botAccess.grants.hint": "Выберите, какие именно инструменты этот бот может использовать в каждом подключённом приложении.",

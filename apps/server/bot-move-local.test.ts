@@ -285,6 +285,18 @@ describe("chat apps that move along", () => {
     expect(channelLinks(machineAt(home), `openclaw:${join(home, ".openclaw")}`).map(({ platform, token }) => [platform, token])).toEqual([["telegram", ""], ["discord", DC]]);
   });
 
+  it("keeps a Hermes chat app whose token is somewhere else, without a token, so it can be told as not connected", () => {
+    const home = newHome();
+    putter(home)(".hermes/config.yaml", `telegram:\n  reactions: false\nplatforms:\n  telegram:\n    enabled: true\ndiscord:\n  token: "${DC}"\n`);
+    expect(channelLinks(machineAt(home), `hermes:${join(home, ".hermes")}`).map(({ platform, token }) => [platform, token])).toEqual([["telegram", ""], ["discord", DC]]);
+  });
+
+  it("leaves out a chat app that Hermes only wrote its standard settings for", () => {
+    const home = newHome();
+    putter(home)(".hermes/config.yaml", "telegram:\n  reactions: false\ndiscord:\n  require_mention: true\n");
+    expect(channelLinks(machineAt(home), `hermes:${join(home, ".hermes")}`)).toEqual([]);
+  });
+
   it("reads OpenClaw's settings from the place OPENCLAW_CONFIG_PATH names, as the look does", () => {
     const home = newHome();
     const put = putter(home);

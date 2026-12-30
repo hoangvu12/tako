@@ -4080,6 +4080,8 @@
   "newBot.presetPlaybooks": "Playbooks: {names}",
   "newBot.presetKeeps": "The model, approvals and connected apps stay as set here.",
   "newBot.failed": "Couldn't make a new bot: {error}",
+  "newBot.skillsStillOff": "Couldn't switch on {skills} for {name}. Try again in {name}'s skills.",
+  "newBot.noFirstMessage": "{name} couldn't write its first message. Write to it to get started.",
   "botAccess.grants.noApps": "No apps connected yet.",
   "botAccess.grants.header": "Per-app tools",
   "botAccess.grants.hint": "Choose exactly which tools this bot may use on each connected app.",

@@ -1519,6 +1519,8 @@
   "mcp.fixKeys.placeholder": "Вставте нове значення",
   "mcp.auth.loadingTools": "Вхід виконано. Під’єднання…",
   "newBot.failed": "Не вдалося створити нового бота: {error}",
+  "newBot.skillsStillOff": "Не вдалося ввімкнути {skills} для {name}. Спробуйте ще раз у навичках {name}.",
+  "newBot.noFirstMessage": "{name} не може написати перше повідомлення. Напишіть, щоб почати.",
   "automations.firstRun": "Перший запуск {when}",
   "place.view.browserOff.short": "Вимкнено",
   "place.view.browserOff.line": "Власний браузер бота вимкнено, тож він не може відкривати вебсторінки.",

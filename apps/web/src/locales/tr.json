@@ -1955,6 +1955,8 @@
   "newBot.presetNotes": "Başlangıç notları: {names}",
   "newBot.presetPlaybooks": "Oyun kitapları: {names}",
   "newBot.failed": "Yeni bot oluşturulamadı: {error}",
+  "newBot.skillsStillOff": "{name} için {skills} açılamadı. {name} botunun becerilerinde tekrar deneyin.",
+  "newBot.noFirstMessage": "{name} ilk mesajını yazamadı. Başlamak için ona yazın.",
   "botAccess.grants.noApps": "Henüz bağlı uygulama yok.",
   "botAccess.grants.header": "Uygulama başına araçlar",
   "botAccess.grants.hint": "Bu botun bağlı her uygulamada tam olarak hangi araçları kullanabileceğini seçin.",

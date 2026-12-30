@@ -2220,6 +2220,8 @@
   "newBot.presetNotes": "Notatki na start: {names}",
   "newBot.presetPlaybooks": "Scenariusze: {names}",
   "newBot.failed": "Nie udało się utworzyć nowego bota: {error}",
+  "newBot.skillsStillOff": "Nie udało się włączyć: {skills} ({name}). Spróbuj ponownie w umiejętnościach bota {name}.",
+  "newBot.noFirstMessage": "{name} nie może wysłać pierwszej wiadomości. Napisz, aby zacząć.",
   "botAccess.grants.noApps": "Nie połączono jeszcze żadnych aplikacji.",
   "botAccess.grants.header": "Narzędzia poszczególnych aplikacji",
   "botAccess.grants.hint": "Wybierz dokładnie, których narzędzi ten bot może używać w każdej połączonej aplikacji.",

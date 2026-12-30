@@ -2243,6 +2243,8 @@
   "newBot.presetNotes": "最初のノート: {names}",
   "newBot.presetPlaybooks": "プレイブック: {names}",
   "newBot.failed": "新しいボットを作成できませんでした: {error}",
+  "newBot.skillsStillOff": "{name}の{skills}をオンにできませんでした。{name}のスキルでもう一度お試しください。",
+  "newBot.noFirstMessage": "{name}は最初のメッセージを書けませんでした。話しかけて始めてください。",
   "botAccess.grants.noApps": "接続済みのアプリはまだありません。",
   "botAccess.grants.header": "アプリごとのツール",
   "botAccess.grants.hint": "このボットが接続済みの各アプリで使えるツールを個別に選べます。",
