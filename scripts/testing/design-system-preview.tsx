@@ -563,7 +563,7 @@ function WalkingThroughFolders() {
   const step = (name: string) => ({ name, label: `${name}, back`, onLeave: noop });
   return (
     <Line name="Search list with levels" nameAtTop>
-      <div className="flex h-72 w-full max-w-xl flex-col rounded-card bg-menu">
+      <div className="flex h-72 w-full max-w-xl flex-col rounded-card bg-menu max-sm:overflow-y-auto">
         <SearchList query={query} onQueryChange={setQuery} marked={marked} onMark={setMarked} onPick={noop} onEscape={() => setQuery("")}>
           <SearchListBar label="Search folders" steps={["Laptop", "Home", "garden"].map(step)} />
           <SearchListGroups label="Folders in garden">

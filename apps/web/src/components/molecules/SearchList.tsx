@@ -63,10 +63,10 @@ function SearchSteps({ steps }: { steps: readonly SearchStep[] }) {
     strip.current?.lastElementChild?.scrollIntoView({ block: "nearest", inline: "end" });
   }, [steps.length, strip]);
   return (
-    <div ref={strip} {...goesOn} className={cn("order-2 flex min-w-0 shrink items-center gap-1 overflow-x-auto [scrollbar-width:none] max-sm:gap-1.5 max-sm:py-2", FADED_WHERE_IT_GOES_ON)}>
+    <div ref={strip} {...goesOn} className={cn("order-2 flex min-w-0 shrink items-center gap-1 overflow-x-auto [scrollbar-width:none] max-sm:gap-1.5 sm:touch:py-1 max-sm:py-2", FADED_WHERE_IT_GOES_ON)}>
       {steps.map(({ name, label, onLeave }, at) => (
         <Pressable key={at} title={name} aria-label={label} onClick={onLeave}
-          className="relative flex h-6 max-w-40 shrink-0 items-center gap-1 rounded-square bg-fill px-2 text-label font-medium text-ink hover:bg-fill-hover max-sm:h-9 max-sm:min-w-11 max-sm:gap-1.5 max-sm:rounded-field max-sm:px-3 max-sm:text-lead max-sm:before:absolute max-sm:before:-inset-y-1 max-sm:before:inset-x-0">
+          className="relative flex h-6 max-w-40 shrink-0 items-center gap-1 rounded-square bg-fill px-2 text-label font-medium text-ink hover:bg-fill-hover touch:h-9 max-sm:h-9 max-sm:min-w-11 max-sm:gap-1.5 max-sm:rounded-field max-sm:px-3 max-sm:text-lead touch:before:absolute touch:before:-inset-y-1 touch:before:inset-x-0">
           <ArrowLeft size={10} aria-hidden="true" className="shrink-0 text-ink-secondary rtl:-scale-x-100" />
           <span className="truncate">{name}</span>
         </Pressable>
