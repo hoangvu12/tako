@@ -1,5 +1,5 @@
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { afterEach, beforeEach, describe, it as test, vi, type ExpectStatic, type TestAPI } from "vite-plus/test";
 
 import type { VoiceServiceId } from "../../../../packages/shared/voice-services.ts";
 import { setMode } from "../../testing/permission-mode.ts";
@@ -7,68 +7,82 @@ import { addOwnAgent } from "../stand-in/elevenlabs.ts";
 import { ON_IT } from "../stand-in/call.ts";
 import type { XaiStandInCall } from "../stand-in/xai.ts";
 import { joinSound } from "../stand-in/page.ts";
-import { COMPARISON, KEY_FACTS, OFFER, RESULT_ASKED_AGAIN_AND_PLAYED_MS, RESULT_HEARD_WITHIN_MS, SPOKEN_ONLY, STEP_FIRST, STEERED_TURN_SETTLES_MS, WRITTEN, base, callLog, chatOf, elevenLabs, onAHomeServer, pause, request, respondingMsUntil, saveKeys, settle, standIns, steers, timesHeard, workIsDone } from "./home-server.ts";
+import { COMPARISON, KEY_FACTS, OFFER, RESULT_ASKED_AGAIN_AND_PLAYED_MS, RESULT_HEARD_WITHIN_MS, SPOKEN_ONLY, STEP_FIRST, STEERED_TURN_SETTLES_MS, WRITTEN, pause, startHomeServer, timesHeard } from "./home-server.ts";
 
 const SHORT_QUESTION_MS = 400;
 type Through = VoiceServiceId | "an own agent at ElevenLabs";
 type Part = "result-said-once" | "result-that-waits" | "hand-overs" | "along-a-job";
 
-export const staysInStep = (service: Through, ...parts: [Part, ...Part[]]) => describe.skipIf(process.platform === "win32")("the voice services on the home server", () => {
-  onAHomeServer();
+const serviceOf = (through: Through): VoiceServiceId => through === "an own agent at ElevenLabs" ? "elevenlabs" : through;
+const CASES_AT_ONCE = 10;
+vi.setConfig({ maxConcurrency: CASES_AT_ONCE });
 
-  describe.each([service])("stays in step with the bot on a call through %s", (through) => {
-    const id: VoiceServiceId = through === "an own agent at ElevenLabs" ? "elevenlabs" : through;
-    const canLookUp = id !== "openai" && through !== "an own agent at ElevenLabs";
-    let hangUp = async () => {}, own: string | undefined;
-    beforeAll(() => { if (through === "an own agent at ElevenLabs") own = addOwnAgent(elevenLabs.account, "Night desk"); });
-    afterAll(async () => {
-      if (!own) return;
-      await request("DELETE", "/api/voice/elevenlabs/agent");
-      elevenLabs.account.agents.delete(own);
-    });
-    afterEach(async () => {
-      writeFileSync(workIsDone, "");
-      await hangUp();
-    });
-
-    const working = async (engine: "works" | "writes" | "speaks" | "leaves" | "asks" = "works") => {
-      rmSync(workIsDone, { force: true });
-      await saveKeys();
-      await settle({ callService: id });
-      if (id === "elevenlabs") await request("PUT", "/api/voice/elevenlabs/agent", own ? { whose: "own", id: own } : { whose: "tako" });
-      const { bot } = (await request("POST", "/api/bots", {})).body as { bot: { id: string; threadId: string } };
-      await request("PATCH", `/api/bots/${bot.id}`, { modelSelection: { instanceId: engine, model: "claude-fake" } });
-      const opening = standIns[id].nextCall();
-      const { call: { callId } } = (await request("POST", "/api/voice/call/start", { botId: bot.id, client: "desktop", ...(id === "openai" ? { offer: OFFER } : {}) })).body;
-      const page = await joinSound(base, callId), remote = await opening;
-      hangUp = async () => { await request("POST", "/api/voice/call/end", { callId }); page.socket.close(); };
-      const isBusy = async () => (await request("GET", "/api/bots")).body.bots.find((one: { id: string }) => one.id === bot.id).busy === true;
-      const jobs = async () => (await chatOf(bot.threadId)).filter(({ role }) => role === "user").length;
-      remote.person("compare the laptops", { delegate: "Compare the Falcon and the Heron." });
-      await expect.poll(isBusy, { timeout: 20_000 }).toBe(true);
-      expect(await jobs()).toBe(1);
-      const isQuiet = async () => {
-        await expect.poll(() => remote.talking, { timeout: 10_000 }).toBe(false);
-        await pause(1_500);
-      };
-      const finishes = async () => {
-        writeFileSync(workIsDone, "");
-        await expect.poll(async () => (await chatOf(bot.threadId)).some(({ text }) => text === COMPARISON), { timeout: 20_000 }).toBe(true);
-      };
-      const goesOn = async () => {
-        const next = standIns[id].nextCall();
-        await request("POST", "/api/voice/call/start", { botId: bot.id, client: "desktop", callId, ...(id === "openai" ? { offer: OFFER } : {}) });
-        const again = await joinSound(base, callId);
-        hangUp = async () => { await request("POST", "/api/voice/call/end", { callId }); again.socket.close(); };
-        return next;
-      };
-      const transcript = async () => (await request("GET", `/api/voice/call/${callId}/words?threadId=${bot.threadId}`, undefined, { origin: base, "sec-fetch-site": "same-origin" })).body.turns as Array<{ who: string; text: string; notHeard?: true }>;
-      const timesOnThePage = (result: string) => [...new Map(page.of("words").filter(({ who }) => who === "bot").map(({ id: turn, text }) => [turn, text])).values()].join(" ").split(result).length - 1;
-      return { remote, page, isBusy, jobs, isQuiet, finishes, goesOn, transcript, timesOnThePage, chat: () => chatOf(bot.threadId), hangUp: () => hangUp() };
+async function startCase(through: Through, expect: ExpectStatic) {
+  const server = await startHomeServer();
+  const { base, chatOf, elevenLabs, request, saveKeys, settle, standIns, workIsDone } = server;
+  const id = serviceOf(through), own = through === "an own agent at ElevenLabs" ? addOwnAgent(elevenLabs.account, "Night desk") : undefined;
+  let hangUp = async () => {};
+  const working = async (engine: "works" | "writes" | "speaks" | "leaves" | "asks" = "works") => {
+    await saveKeys();
+    await settle({ callService: id });
+    if (id === "elevenlabs") await request("PUT", "/api/voice/elevenlabs/agent", own ? { whose: "own", id: own } : { whose: "tako" });
+    const { bot } = (await request("POST", "/api/bots", {})).body as { bot: { id: string; threadId: string } };
+    await request("PATCH", `/api/bots/${bot.id}`, { modelSelection: { instanceId: engine, model: "claude-fake" } });
+    const opening = standIns[id].nextCall();
+    const { call: { callId } } = (await request("POST", "/api/voice/call/start", { botId: bot.id, client: "desktop", ...(id === "openai" ? { offer: OFFER } : {}) })).body;
+    const page = await joinSound(base, callId), remote = await opening;
+    hangUp = async () => { await request("POST", "/api/voice/call/end", { callId }); page.socket.close(); };
+    const isBusy = async () => (await request("GET", "/api/bots")).body.bots.find((one: { id: string }) => one.id === bot.id).busy === true;
+    const jobs = async () => (await chatOf(bot.threadId)).filter(({ role }) => role === "user").length;
+    remote.person("compare the laptops", { delegate: "Compare the Falcon and the Heron." });
+    await expect.poll(isBusy, { timeout: 20_000 }).toBe(true);
+    expect(await jobs()).toBe(1);
+    const isQuiet = async () => {
+      await expect.poll(() => remote.talking, { timeout: 10_000 }).toBe(false);
+      await pause(1_500);
     };
+    const finishes = async () => {
+      writeFileSync(workIsDone, "");
+      await expect.poll(async () => (await chatOf(bot.threadId)).some(({ text }) => text === COMPARISON), { timeout: 20_000 }).toBe(true);
+    };
+    const goesOn = async () => {
+      const next = standIns[id].nextCall();
+      await request("POST", "/api/voice/call/start", { botId: bot.id, client: "desktop", callId, ...(id === "openai" ? { offer: OFFER } : {}) });
+      const again = await joinSound(base, callId);
+      hangUp = async () => { await request("POST", "/api/voice/call/end", { callId }); again.socket.close(); };
+      return next;
+    };
+    const transcript = async () => (await request("GET", `/api/voice/call/${callId}/words?threadId=${bot.threadId}`, undefined, { origin: base, "sec-fetch-site": "same-origin" })).body.turns as Array<{ who: string; text: string; notHeard?: true }>;
+    const timesOnThePage = (result: string) => [...new Map(page.of("words").filter(({ who }) => who === "bot").map(({ id: turn, text }) => [turn, text])).values()].join(" ").split(result).length - 1;
+    return { remote, page, isBusy, jobs, isQuiet, finishes, goesOn, transcript, timesOnThePage, chat: () => chatOf(bot.threadId), hangUp: () => hangUp() };
+  };
+  const end = async () => {
+    writeFileSync(workIsDone, "");
+    await hangUp();
+    await server.stop();
+  };
+  return { ...server, working, end };
+}
+type Case = Awaited<ReturnType<typeof startCase>>;
+const it = test as TestAPI<Case>;
+
+let lastStart: Promise<unknown> = Promise.resolve();
+function oneAtATime<Started>(start: () => Promise<Started>): Promise<Started> {
+  const started = lastStart.then(start);
+  lastStart = started.catch(() => {});
+  return started;
+}
+
+export const staysInStep = (service: Through, ...parts: [Part, ...Part[]]) => describe.skipIf(process.platform === "win32")("the voice services on the home server", { concurrent: true }, () => {
+  describe.each([service])("stays in step with the bot on a call through %s", (through) => {
+    const id = serviceOf(through);
+    const canLookUp = id !== "openai" && through !== "an own agent at ElevenLabs";
+    beforeEach<Case>(async (context) => { Object.assign(context, await oneAtATime(() => startCase(through, context.expect))); }, 120_000);
+    afterEach<Case>(({ end }) => end?.(), 60_000);
+
     const testsOf: Record<Part, () => void> = {
       "result-said-once": () => {
-        it("knows a result that lands while the person talks, and still has it after it was talked over", async () => {
+        it("knows a result that lands while the person talks, and still has it after it was talked over", async ({ expect, working }) => {
           const { remote, jobs, isQuiet, finishes } = await working();
           await isQuiet();
           remote.startTalking();
@@ -89,7 +103,7 @@ export const staysInStep = (service: Through, ...parts: [Part, ...Part[]]) => de
           expect(await jobs()).toBe(1);
         }, 60_000);
 
-        it.each([["come one by one", "one by one", 1_500, false], ["overlap without a gap and never stop", "overlapping", 0, false], ["overlap and stop as the result lands", "overlapping", 0, true]] as const)("says a result aloud once, within five seconds in which the app responds, when the empty hand-overs of a muted voice %s", async (_when, how, thinksForMs, stopAsItLands) => {
+        it.for([["come one by one", "one by one", 1_500, false], ["overlap without a gap and never stop", "overlapping", 0, false], ["overlap and stop as the result lands", "overlapping", 0, true]] as const)("says a result aloud once, within five seconds in which the app responds, when the empty hand-overs of a muted voice %s", { timeout: 60_000 }, async ([_when, how, thinksForMs, stopAsItLands], { expect, working, callLog, respondingMsUntil }) => {
           const { remote, page, isQuiet, finishes, timesOnThePage } = await working();
           await isQuiet();
           remote.thinksForMs = thinksForMs;
@@ -115,11 +129,11 @@ export const staysInStep = (service: Through, ...parts: [Part, ...Part[]]) => de
             clearInterval(microphone);
             voice.stop();
           }
-        }, 60_000);
+        });
       },
 
       "result-that-waits": () => {
-        it.runIf(id !== "openai")("says a result that has to wait once, and only when the person who talks for four seconds has finished", async () => {
+        it.runIf(id !== "openai")("says a result that has to wait once, and only when the person who talks for four seconds has finished", async ({ expect, working }) => {
           const { remote, isQuiet, finishes, timesOnThePage } = await working();
           await isQuiet();
           const voice = remote.keepsHandingOverNothing("overlapping");
@@ -141,7 +155,7 @@ export const staysInStep = (service: Through, ...parts: [Part, ...Part[]]) => de
           expect(timesHeard(remote, COMPARISON)).toBe(1);
         }, 60_000);
 
-        it.runIf(id !== "openai")("asks once more for a result the voice stayed silent about, and does not take the next sentence for it", async () => {
+        it.runIf(id !== "openai")("asks once more for a result the voice stayed silent about, and does not take the next sentence for it", async ({ expect, working, workIsDone }) => {
           const { remote, isQuiet, transcript, hangUp: end } = await working("speaks");
           await isQuiet();
           remote.isQuietWhenNextAskedToSpeak();
@@ -160,7 +174,7 @@ export const staysInStep = (service: Through, ...parts: [Part, ...Part[]]) => de
           expect(remote.askedToSay.length).toBeLessThanOrEqual(2);
         }, 60_000);
 
-        it.runIf(id !== "openai")("brings a result to the person that the voice ignored before it said something else by itself", async () => {
+        it.runIf(id !== "openai")("brings a result to the person that the voice ignored before it said something else by itself", async ({ expect, working, workIsDone }) => {
           const { remote, isQuiet, transcript, hangUp: end } = await working("speaks");
           await isQuiet();
           remote.ignoresTheNextTimeItIsAskedToSpeak();
@@ -174,7 +188,7 @@ export const staysInStep = (service: Through, ...parts: [Part, ...Part[]]) => de
           expect({ heard: timesHeard(remote, SPOKEN_ONLY), notHeard: (await transcript()).filter(({ notHeard }) => notHeard).map(({ text }) => text) }).toEqual({ heard: 1, notHeard: [] });
         }, 60_000);
 
-        it("keeps a result that nobody heard readable in the words of the call", async () => {
+        it("keeps a result that nobody heard readable in the words of the call", async ({ expect, working, workIsDone }) => {
           const { remote, isQuiet, transcript, hangUp: end } = await working("speaks");
           await isQuiet();
           remote.startTalking();
@@ -186,7 +200,7 @@ export const staysInStep = (service: Through, ...parts: [Part, ...Part[]]) => de
       },
 
       "hand-overs": () => {
-        it("knows a result at once that lands after three corrections, while the muted voice keeps handing over nothing", async () => {
+        it("knows a result at once that lands after three corrections, while the muted voice keeps handing over nothing", async ({ expect, working }) => {
           const { remote, page, isQuiet, finishes } = await working();
           await isQuiet();
           for (const words of ["only silver ones", "under a kilo", "and with two ports"]) {
@@ -208,7 +222,7 @@ export const staysInStep = (service: Through, ...parts: [Part, ...Part[]]) => de
           }
         }, 60_000);
 
-        it("gives the bot no job for a greeting, whatever the voice hands over with it, and still takes the next request", async () => {
+        it("gives the bot no job for a greeting, whatever the voice hands over with it, and still takes the next request", async ({ expect, working }) => {
           const { remote, jobs, isQuiet } = await working();
           await isQuiet();
           const answered = remote.toolAnswers.size;
@@ -221,7 +235,7 @@ export const staysInStep = (service: Through, ...parts: [Part, ...Part[]]) => de
           await expect.poll(jobs, { timeout: 10_000 }).toBe(2);
         }, 60_000);
 
-        it("gives the bot one job at most, says no more than its result and asks nobody to repeat when the voice hands over eight times while the microphone is muted", async () => {
+        it("gives the bot one job at most, says no more than its result and asks nobody to repeat when the voice hands over eight times while the microphone is muted", async ({ expect, working }) => {
           const { remote, page, jobs, isQuiet, finishes } = await working();
           await isQuiet();
           await finishes();
@@ -246,7 +260,7 @@ export const staysInStep = (service: Through, ...parts: [Part, ...Part[]]) => de
       },
 
       "along-a-job": () => {
-        it.runIf(id === "xai")("asks a few times for a result that is refused each time, and no more", async () => {
+        it.runIf(id === "xai")("asks a few times for a result that is refused each time, and no more", async ({ expect, working }) => {
           const { remote, isQuiet, finishes } = await working();
           await isQuiet();
           const grok = remote as XaiStandInCall, before = grok.said("response.create").length, requests = () => grok.said("response.create").length - before;
@@ -259,7 +273,7 @@ export const staysInStep = (service: Through, ...parts: [Part, ...Part[]]) => de
           await remote.learns("The Falcon weighs less");
         }, 60_000);
 
-        it.runIf(canLookUp)("says where a running job stands when it is asked about, and gives the bot nothing new", async () => {
+        it.runIf(canLookUp)("says where a running job stands when it is asked about, and gives the bot nothing new", async ({ expect, working }) => {
           const { remote, jobs, isQuiet } = await working();
           await isQuiet();
           remote.person("is it done yet");
@@ -269,7 +283,7 @@ export const staysInStep = (service: Through, ...parts: [Part, ...Part[]]) => de
           expect(remote.askedToSay).toEqual([]);
         }, 40_000);
 
-        it("gives a result that waited when the line dropped to the next line, once", async () => {
+        it("gives a result that waited when the line dropped to the next line, once", async ({ expect, working, workIsDone }) => {
           const { remote, isQuiet, goesOn, transcript } = await working("speaks");
           await isQuiet();
           remote.startTalking();
@@ -285,26 +299,22 @@ export const staysInStep = (service: Through, ...parts: [Part, ...Part[]]) => de
           expect((await transcript()).filter(({ notHeard }) => notHeard)).toEqual([]);
         }, 60_000);
 
-        it("stops the bot on a stop said while it asks for permission", async () => {
+        it("stops the bot on a stop said while it asks for permission", async ({ expect, working, base }) => {
           await setMode(base, "supervised");
-          try {
-            const { remote, isBusy, isQuiet, chat } = await working("asks");
-            const card = async () => (await chat()).find((message) => message.card?.requestId)?.card;
-            await expect.poll(card, { timeout: 20_000 }).toBeDefined();
-            await isQuiet();
-            remote.person("stop", { delegate: "stop" });
-            await expect.poll(async () => (await chat()).filter(({ role }) => role === "user").map(({ text, via }) => [text, via]), { timeout: 5_000 }).toContainEqual(["stop", "call"]);
-            await expect.poll(isBusy, { timeout: 3_000 }).toBe(false);
-            expect(await card()).toMatchObject({ dismissed: true });
-            await remote.asksToSay("I've stopped.");
-            await isQuiet();
-            expect(remote.askedToSay.join(" ")).not.toMatch(/I'm done|hello from fake acp/);
-          } finally {
-            await setMode(base, "full");
-          }
+          const { remote, isBusy, isQuiet, chat } = await working("asks");
+          const card = async () => (await chat()).find((message) => message.card?.requestId)?.card;
+          await expect.poll(card, { timeout: 20_000 }).toBeDefined();
+          await isQuiet();
+          remote.person("stop", { delegate: "stop" });
+          await expect.poll(async () => (await chat()).filter(({ role }) => role === "user").map(({ text, via }) => [text, via]), { timeout: 5_000 }).toContainEqual(["stop", "call"]);
+          await expect.poll(isBusy, { timeout: 3_000 }).toBe(false);
+          expect(await card()).toMatchObject({ dismissed: true });
+          await remote.asksToSay("I've stopped.");
+          await isQuiet();
+          expect(remote.askedToSay.join(" ")).not.toMatch(/I'm done|hello from fake acp/);
         }, 60_000);
 
-        it("takes a correction into the running job, writes the full result in the chat and says its key facts", async () => {
+        it("takes a correction into the running job, writes the full result in the chat and says its key facts", async ({ expect, working, steers, workIsDone }) => {
           const { remote, jobs, isQuiet, chat } = await working("writes");
           await isQuiet();
           remote.person("only the ones that come in silver", { delegate: "Only laptops that come in silver." });
@@ -320,10 +330,9 @@ export const staysInStep = (service: Through, ...parts: [Part, ...Part[]]) => de
           expect(remote.knows.join(" ")).not.toContain(WRITTEN);
           expect((await chat()).filter(({ role, text }) => role === "bot" && [WRITTEN, KEY_FACTS].includes(text ?? "")).map(({ text, via }) => [text, via])).toEqual([[WRITTEN, undefined], [KEY_FACTS, "call"]]);
           if (canLookUp) expect(await remote.looksUp("session_search", { since: "today" })).toContain(WRITTEN);
-          rmSync(steers, { force: true });
         }, 60_000);
 
-        it("says first what a long answer in the chat leaves for the person to do", async () => {
+        it("says first what a long answer in the chat leaves for the person to do", async ({ expect, working, workIsDone }) => {
           const { remote, isQuiet } = await working("leaves");
           await isQuiet();
           writeFileSync(workIsDone, "");
@@ -331,7 +340,7 @@ export const staysInStep = (service: Through, ...parts: [Part, ...Part[]]) => de
           if (id !== "deepgram") expect(id === "openai" ? remote.openingInstructions : asked).toContain("to do or decide comes first");
         }, 60_000);
 
-        it.runIf(canLookUp)("keeps a wish for the call at every turn and on the next line, until the person takes it back", async () => {
+        it.runIf(canLookUp)("keeps a wish for the call at every turn and on the next line, until the person takes it back", async ({ expect, working }) => {
           const WISH = "No talk while you work.", { remote, isQuiet, finishes, goesOn } = await working();
           await isQuiet();
           remote.person("no need to talk while you do that");

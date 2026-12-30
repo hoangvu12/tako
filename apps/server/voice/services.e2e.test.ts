@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, truncateSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { WebSocket } from "ws";
-import { afterAll, afterEach, describe, expect, it } from "vite-plus/test";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import type { DictationFrame } from "../../../packages/shared/voice-dictation.ts";
 import type { VoicePresets } from "../../../packages/shared/voice-presets.ts";
@@ -14,10 +14,15 @@ import { leaveCardsOpen } from "../testing/leave-cards-open.ts";
 import { setMode } from "../testing/permission-mode.ts";
 import { CONSENT_SETTLE_MS } from "./controller.ts";
 import { addOwnAgent } from "./stand-in/elevenlabs.ts";
-import { CUT_VOICE_LINGERS_MS, OFFER, SPEEDS, TURN_SETTLES_MS, base, chatOf, dictation, elevenLabs, home, key, onAHomeServer, openAi, openSocket, output, pause, request, saveKeys, settle, standIns, trace } from "./testing/home-server.ts";
+import { CUT_VOICE_LINGERS_MS, OFFER, SPEEDS, TURN_SETTLES_MS, key, pause, startHomeServer, type HomeServer } from "./testing/home-server.ts";
+
+let base: HomeServer["base"], chatOf: HomeServer["chatOf"], dictation: HomeServer["dictation"], elevenLabs: HomeServer["elevenLabs"], home: HomeServer["home"], openAi: HomeServer["openAi"], openSocket: HomeServer["openSocket"], output: HomeServer["output"], request: HomeServer["request"], saveKeys: HomeServer["saveKeys"], settle: HomeServer["settle"], standIns: HomeServer["standIns"], trace: HomeServer["trace"], stop: HomeServer["stop"] | undefined;
 
 describe.skipIf(process.platform === "win32")("the voice services on the home server", () => {
-  onAHomeServer();
+  beforeAll(async () => {
+    ({ base, chatOf, dictation, elevenLabs, home, openAi, openSocket, output, request, saveKeys, settle, standIns, trace, stop } = await startHomeServer());
+  }, 120_000);
+  afterAll(() => stop?.());
 
   it("makes no ElevenLabs agent for a saved key, and holds no call without one", async () => {
     expect((await request("GET", "/api/config")).body.voice.callService).toBeNull();
@@ -358,13 +363,13 @@ describe.skipIf(process.platform === "win32")("the voice services on the home se
     await expect.poll(() => frames.at(-1), { timeout: 10_000 }).toEqual({ type: "words", settled: "Remember the zebra.", loose: "" });
     page.send(JSON.stringify({ type: "finish" }));
     await expect.poll(() => frames.at(-1), { timeout: 10_000 }).toEqual({ type: "done", text: "Remember the zebra." });
-    expect(output).not.toContain(token);
+    expect(output()).not.toContain(token);
   }, 30_000);
 
   it("lets no key and nothing that was said into the log or the list of messages", () => {
     const traced = readFileSync(trace, "utf8");
     expect(traced).toMatch(/in session\.delegation\.created/);
-    for (const text of [output, traced]) {
+    for (const text of [output(), traced]) {
       expect(text).not.toContain(key);
       expect(text).not.toMatch(/times seven|zebra|signed|token=/i);
     }
