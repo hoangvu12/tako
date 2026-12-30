@@ -1158,6 +1158,8 @@ const failOnSteer = () => {
   finishIfDone();
 };
 
+const whenToldToFail = (): void => { if (existsSync(`${process.env.FAKE_CLAUDE_FAILS_ON_STEER}.now`)) failOnSteer(); else setTimeout(whenToldToFail, 10); };
+
 const playTurn = (prompt: JsonValue, late = false) => {
   turnRunning = true;
   lateContinuation = late;
@@ -1723,7 +1725,7 @@ process.stdin.on("data", (c) => {
       }
       if (process.env.FAKE_CLAUDE_STEERS) appendFileSync(process.env.FAKE_CLAUDE_STEERS, `${JSON.stringify(steeredText(prompt))}\n`);
       if (process.env.FAKE_CLAUDE_STEER_RECEIVED) writeFileSync(process.env.FAKE_CLAUDE_STEER_RECEIVED, "received");
-      if (failsOnSteer()) setTimeout(failOnSteer, 50);
+      if (failsOnSteer()) whenToldToFail();
     } else {
       const begin = () => {
         playTurn(prompt);

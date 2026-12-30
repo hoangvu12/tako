@@ -153,6 +153,8 @@ const streamChunkedTurn = () => {
 
 const failsOnSteer = () => Boolean(process.env.FAKE_PI_FAILS_ON_STEER && !existsSync(process.env.FAKE_PI_FAILS_ON_STEER));
 
+const whenToldToFail = (fail: () => void): void => { if (existsSync(`${process.env.FAKE_PI_FAILS_ON_STEER}.now`)) fail(); else setTimeout(whenToldToFail, 10, fail); };
+
 const streamErrorTurn = () => {
   send({ type: "agent_start" });
   send({ type: "turn_start" });
@@ -512,11 +514,11 @@ function handle(cmd: any) {
       steerAck(cmd, !process.env.FAKE_PI_STEER_REFUSE);
       if (failsOnSteer()) {
         writeFileSync(process.env.FAKE_PI_FAILS_ON_STEER!, "failed");
-        setTimeout(() => {
+        whenToldToFail(() => {
           send({ type: "message_end", message: { role: "user", content: [{ type: "text", text: cmd.message }] } });
           send({ type: "message_update", assistantMessageEvent: { type: "thinking_delta", delta: "Reading it." } });
           endWithError();
-        }, 50);
+        });
       }
       return;
     }

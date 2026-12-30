@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
@@ -57,8 +57,12 @@ describe.skipIf(process.platform === "win32")("a message that reaches a reply ju
   ])("is answered after the error on %s", async (name, instanceId, model) => {
     const { bot } = await api("POST", "/api/bots", { name, modelSelection: { instanceId, model } });
     await api("POST", `/api/bots/${bot.id}/messages`, { text: "FIRST" });
-    await vi.waitFor(() => expect(waits(instanceId)).toBe(true), { timeout: 20_000 });
+    await vi.waitFor(async () => {
+      expect(waits(instanceId)).toBe(true);
+      if (instanceId === "onCodex") expect((await chat(bot.id)).messages.map((row) => row.text)).toContain("First half.");
+    }, { timeout: 20_000 });
     expect(await api("POST", `/api/bots/${bot.id}/messages`, { text: "SECOND" })).toMatchObject({ steered: true });
+    writeFileSync(join(scratch, `${instanceId}.now`), "");
     await vi.waitFor(async () => {
       const { busy, messages } = await chat(bot.id), second = messages.find((row) => row.text === "SECOND")!;
       expect(busy).toBe(false);

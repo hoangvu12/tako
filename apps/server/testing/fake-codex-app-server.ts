@@ -449,6 +449,7 @@ const dump = () => {
 
 let stepConfirmed = (_yes: boolean) => {};
 const failsOnSteer = () => Boolean(process.env.FAKE_CODEX_FAILS_ON_STEER && !existsSync(process.env.FAKE_CODEX_FAILS_ON_STEER));
+const whenToldToFail = (fail: () => void): void => { if (existsSync(`${process.env.FAKE_CODEX_FAILS_ON_STEER}.now`)) fail(); else setTimeout(whenToldToFail, 10, fail); };
 let turnsFinished = 0;
 let turnsStopped = 0;
 const finishTurn = () => {
@@ -764,13 +765,13 @@ process.stdin.on("data", (chunk) => {
         out({ jsonrpc: "2.0", id: msg.id, result: { turnId: nativeTurnId } });
         if (failsOnSteer()) {
           writeFileSync(process.env.FAKE_CODEX_FAILS_ON_STEER!, "failed");
-          setTimeout(() => {
+          whenToldToFail(() => {
             notify("item/completed", { item: { type: "userMessage", id: "u2", content: msg.params?.input ?? [] } });
             if (!process.env.FAKE_CODEX_FAILS_WITH) notify("item/completed", { item: { type: "reasoning", id: "r2", summary: ["Reading it."], content: [] } });
             const error = { message: process.env.FAKE_CODEX_FAILS_WITH ?? "stream disconnected before completion", codexErrorInfo: null, additionalDetails: null };
             notify("error", { willRetry: false, error });
             notify("turn/completed", { turn: { status: "failed", error } });
-          }, 50);
+          });
         }
         break;
       }
@@ -1076,7 +1077,10 @@ process.stdin.on("data", (chunk) => {
         }
         if (mode === "early-turn-events") finishTurn();
         out({ jsonrpc: "2.0", id: msg.id, result: { turn: { id: nativeTurnId } } });
-        if (failsOnSteer()) writeFileSync(`${process.env.FAKE_CODEX_FAILS_ON_STEER}.waits`, "");
+        if (failsOnSteer()) {
+          if (!process.env.FAKE_CODEX_FAILS_WITH) notify("item/completed", { item: { type: "agentMessage", id: "a0", text: "First half." } });
+          writeFileSync(`${process.env.FAKE_CODEX_FAILS_ON_STEER}.waits`, "");
+        }
         if (mode === "early-turn-events" || failsOnSteer()) break;
         if (process.env.FAKE_CODEX_ECHO_INPUT === "1") {
           const prompt = { type: "userMessage", id: "u1", content: msg.params?.input ?? [] };

@@ -3672,6 +3672,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
       await vi.waitFor(() => expect(existsSync(`${failed}.waits`)).toBe(true));
       const unread = vi.fn();
       await vi.waitFor(async () => expect(await instance.adapter.steer!("t-steered-refused", "and this", undefined, undefined, unread)).toBe("steered"));
+      writeFileSync(`${failed}.now`, "");
       expect(await turn).toMatchObject({ done: { ok: true }, errors: [] });
       expect(unread).toHaveBeenCalledTimes(1);
     });

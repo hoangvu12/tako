@@ -20,6 +20,7 @@ const send = (frame) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ..
 let asking;
 const askToPush = () => send({ method: "approval/requested", params: { ...asking, ...museAsks(0), toolName: "bash" } });
 const failsOnSteer = () => process.env.FAKE_MUSE_FAILS_ON_STEER && !existsSync(process.env.FAKE_MUSE_FAILS_ON_STEER);
+const whenToldToFail = (fail) => existsSync(`${process.env.FAKE_MUSE_FAILS_ON_STEER}.now`) ? fail() : void setTimeout(whenToldToFail, 10, fail);
 const input = createInterface({ input: process.stdin });
 if (FAKE_MUSE_EXIT_DELAY_MS) input.on("close", () => setTimeout(() => process.exit(0), Number(FAKE_MUSE_EXIT_DELAY_MS)));
 input.on("line", (line) => {
@@ -89,12 +90,12 @@ input.on("line", (line) => {
   }
   if (method === "turn/steer" && failsOnSteer()) {
     writeFileSync(process.env.FAKE_MUSE_FAILS_ON_STEER, "failed");
-    setTimeout(() => {
+    whenToldToFail(() => {
       const turn = { sessionId: params.sessionId, turnId: params.expectedTurnId };
       send({ method: "item/completed", params: { sessionId: params.sessionId, item: { itemId: "u2", kind: "userMessage", status: "completed", turnId: turn.turnId, text: params.input[0].text } } });
       send({ method: "item/completed", params: { sessionId: params.sessionId, item: { itemId: "r2", kind: "reasoning", status: "completed", turnId: turn.turnId, text: "Reading it." } } });
       send({ method: "turn/completed", params: { ...turn, terminal: "failed", error: { message: "The model is overloaded." } } });
-    }, 50);
+    });
     return;
   }
   if (method === "turn/start" && failsOnSteer()) return writeFileSync(`${process.env.FAKE_MUSE_FAILS_ON_STEER}.waits`, "");
