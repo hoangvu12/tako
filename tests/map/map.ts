@@ -287,6 +287,13 @@ export const MAP = {
       ],
     },
   },
+  "T-N2": {
+    says: "A browser linked with a code can chat until it is signed out from another device",
+    code: ["apps/server/sessions.ts", "apps/server/request-auth.ts", "apps/server/index.ts", "apps/server/live"],
+    cases: {
+      "N1.4": ["A browser linked with a code chats and sees the answer live", "Signed out from another device, its live view ends at once and everything it asks for is refused"],
+    },
+  },
   "T-I4": {
     says: "The person takes over a bot's browser, signs in and gives it back",
     code: [
