@@ -298,6 +298,17 @@ export const MAP = {
       "M2.1": ["The person takes over and loses the connection: after a while the bot can go on", "The person takes over and walks away: after a while the bot can go on"],
     },
   },
+  "T-I6": {
+    says: "Only the person's own app copies the Vault to another computer",
+    code: ["apps/server/vault-copy.ts", "apps/server/login-handoff.ts", "apps/server/saved-secrets.ts", "apps/server/login-store.ts", "apps/server/request-auth.ts", "apps/server/own-home.ts", "apps/server/sealed-fields.ts"],
+    cases: {
+      "I6.1": [
+        "The server's own computer, a phone, a chat-only device, a bot and a stranger are refused",
+        "The person's own app, signed in there, gets the chosen login and key",
+        "Saved on the other computer, a bot there can use both",
+      ],
+    },
+  },
 } as const satisfies Record<string, MappedTest>;
 
 export type TestNumber = keyof typeof MAP;
