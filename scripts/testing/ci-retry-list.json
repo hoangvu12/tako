@@ -56,6 +56,14 @@
       "reason": "Red, then green on the same commit in main's run 52747295045: a bot made on one computer was not in the other computer's list within the second the test allows. Three servers share the machine with other test files at that moment. The second stays as it is, because it is what the test promises.",
       "since": "2026-12-30",
       "expires": "2027-01-13"
+    },
+    {
+      "file": "apps/server/voice/mixed/mixed.e2e.test.ts",
+      "test": "a call through a preset of the person's own > is heard soon after the person has finished, ten times in a row",
+      "owner": "hoangvu12",
+      "reason": "Red, then green on the same commit in main's run 52810354217: one of ten waits was 1744 ms, at most 1700; the other nine were 1457 to 1469. The middle wait is the same as in the eleven green runs before it. Sixty more turns, on quiet and on busy machines, took 1452 to 1488 ms, so what held up that one turn is not known. The limit stays as it is, because it is what the test promises.",
+      "since": "2026-12-30",
+      "expires": "2027-01-13"
     }
   ]
 }
