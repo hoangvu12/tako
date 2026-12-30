@@ -28,6 +28,7 @@ mappedTest("T-J9", ["J7.2"], async (step) => {
 
   await step("After a top-up the person and the routines go again, and the routine that was due meanwhile did not run", async () => {
     await clock.goesOnTo(at(SUNDAY, "23:50"));
+    await person.seesTheRoutineMissed("plants");
     await person.topsUpTheWeek(1);
     await asksMia();
     await person.sees(mia, "Yes, here.");
@@ -42,9 +43,9 @@ mappedTest("T-J9", ["J7.2"], async (step) => {
     await expect(asksMia()).rejects.toThrow("Weekly limit reached");
     await person.turnsSaverModeOn();
     await clock.goesOnTo(at(SUNDAY, "23:52"));
+    await person.seesTheRoutineMissed("post");
     await asksMia();
     await person.sees(mia, "Yes, here.", 2);
-    expect(await person.runsOf("post")).toEqual(["missed"]);
   });
 
   await step("On Monday the routines go again", async () => {

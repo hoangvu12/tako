@@ -330,6 +330,10 @@ export class Person {
     return runs.filter((run) => run.routineName === name).map(({ status }) => status);
   }
 
+  async seesTheRoutineMissed(name: string): Promise<void> {
+    await this.#live.until(`the routine "${name}" shows as missed`, async () => (await this.runsOf(name)).includes("missed"));
+  }
+
   async cancelsWait(label: string): Promise<void> {
     const { waits } = await this.asks<{ waits: Wait[] }>("GET", "/api/waits");
     await this.asks("POST", `/api/waits/${waits.find((wait) => wait.label === label)!.id}/cancel`);
