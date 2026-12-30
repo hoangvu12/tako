@@ -55,7 +55,7 @@ export function AskCard({
         <CardTitlebar icon={source.icon} label={source.label} trailing={dismiss} />
         <div className="px-5 py-1">
           <p className="break-words text-lead font-semibold text-ink"><bdi dir="auto">{title}</bdi></p>
-          {explanation && <div title={aside} className={cn("break-words", quiet ? "mt-0.5 line-clamp-2 text-label text-ink-tertiary" : "text-body text-ink-secondary")}>{explanation}</div>}
+          {explanation && <div title={aside} className={cn("break-words", quiet ? "mt-0.5 line-clamp-4 text-label text-ink-tertiary" : "text-body text-ink-secondary")}>{explanation}</div>}
         </div>
         {media && <div className="mt-4">{media}</div>}
         {children ? <div className="p-4">{children}</div> : !footer && <div className="pb-4" />}

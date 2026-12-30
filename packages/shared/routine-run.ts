@@ -51,6 +51,11 @@ export interface AutomationLine {
   copyOf?: string;
 }
 
+const PAUSABLE: Record<AutomationLine["trigger"], boolean> = {
+  schedule: true, manual: true, startup: true, webhook: true, app: true, routine: true, wait: false, job: false, teammate: false, post: false, thread: false,
+};
+export const canBePaused = (line: AutomationLine): boolean => PAUSABLE[line.trigger];
+
 /** A routine run's opening line in its own conversation: what the person sees instead of the prompt the bot was given.
  * `routineId` names the routine that ran; lines written before it was kept carry only the name. */
 export interface RoutineStartLine { name: string; routineId?: string; fromEvent?: true }

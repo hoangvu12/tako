@@ -355,7 +355,7 @@ describe("a Vault secret the service refused", () => {
   it("says that the Vault could not be read, not that nothing is saved", async () => {
     const { lines, ask } = vaultCards({ homeOffline: true });
     expect((await ask()).status).toBe(201);
-    expect(lines[0]!.secret!.reason).toBe("Your saved logins can't be read right now, so I can't tell if Stripe key is there. Enter it here, or ask me again later.");
+    expect(lines[0]!.secret!.reason).toBe("For Stripe. I can't read your saved logins right now. Enter it here, or ask me again later.");
   });
 
   it("removes it on a clear auth failure, and tells the person once on a fresh card", async () => {

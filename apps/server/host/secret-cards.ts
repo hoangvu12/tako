@@ -697,7 +697,7 @@ export function createSecretCards(deps: SecretCardsDeps) {
     const fromMessage = pasted ? await keepPasted(from, threadId, asked, pasted) : null;
     if (fromMessage) return fromMessage;
     const fromVault = failed ? null : await issueFromVault(from, threadId, asked);
-    if (fromVault === "unreadable") vaulted = { note: serverLine(deps.threadLanguage?.(threadId), "server.vault.unreadable", { label: asked.label }) };
+    if (fromVault === "unreadable") vaulted = { note: `${asked.reason} ${serverLine(deps.threadLanguage?.(threadId), "server.vault.unreadable")}` };
     else if (fromVault) return fromVault;
     // what to connect is a question for the chat, never a card: the answer comes back as pasted above
     if (namesLink(asked.label)) return { status: 200, body: { label: asked.label, missing: true, text: missingLinkText(asked.label) } };

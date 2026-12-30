@@ -7,6 +7,7 @@ import { copyItem, forwardItem, useAskedTruncate, useBotMessageMenu, useForwardi
 import { ChatBusyContext, MessageActions, ReplyAction } from "./MessageActions";
 import { ReactAction } from "./Reactions";
 import { StopSpeakingButton, useSpeechOf } from "./SpeakButton";
+import { canBePaused } from "../../../../../../packages/shared/routine-run";
 
 export const BotReplyActions = memo(function BotReplyActions({ message, text, isPeer, pinned, onRegenerate }: { message: Message; text: string; isPeer: boolean; pinned: boolean; onRegenerate?: () => void }) {
   const { botId, threadId, voiceId, tts, localVoice, canReact, dispatch, onReply } = useChatRows();
@@ -23,7 +24,7 @@ export const BotReplyActions = memo(function BotReplyActions({ message, text, is
     onRegenerate: !busy && !offline ? onRegenerate : undefined,
     onTruncate: truncate,
     pin: usePin(message.id, pinned),
-    onStopSending: message.automation && !offline ? () => void api("/api/proactive/stop", { method: "POST", body: JSON.stringify({ threadId, messageId: message.id }) }).catch((error: unknown) => dispatch({ type: "error", message: friendlyError(error), threadId })) : undefined,
+    onStopSending: message.automation && canBePaused(message.automation) && !offline ? () => void api("/api/proactive/stop", { method: "POST", body: JSON.stringify({ threadId, messageId: message.id }) }).catch((error: unknown) => dispatch({ type: "error", message: friendlyError(error), threadId })) : undefined,
   });
   return (
     <MessageActions side="bot" at={message.at} forceOpen={isSpeaking} menu={[...copyItem(text), ...(isPeer ? [] : forwardItem(onForward)), ...menu]}>

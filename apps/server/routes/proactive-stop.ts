@@ -4,8 +4,8 @@ import { PASS, type RouteHandler } from "./table.ts";
 
 export interface ProactiveStopDeps {
   /** The automation that sent this message, or null when a person or a turn they started wrote it. */
-  sender(threadId: string, messageId: string): { routineId: string; name: string; botId: string } | null;
-  pause(routineId: string): void;
+  sender(threadId: string, messageId: string): { id: string; name: string; botId: string } | null;
+  pause(id: string): void;
   rule(rule: ProactiveRule, text: string, actor: "person"): "saved" | "known" | null;
   tell(botId: string, threadId: string, name: string): void;
 }
@@ -22,9 +22,9 @@ export function createProactiveStopRoutes(deps: ProactiveStopDeps): RouteHandler
     if (!ownerOrAdmin(auth)) return json(res, 403, { error: "Only the owner can change this." });
     const sender = deps.sender(threadId, messageId);
     if (!sender) return json(res, 404, { error: "No automation sent this message." });
-    deps.pause(sender.routineId);
+    deps.pause(sender.id);
     const saved = deps.rule("never", sender.name, "person");
     deps.tell(sender.botId, threadId, sender.name);
-    return json(res, 200, { ok: true, paused: sender.routineId, remembered: saved !== null });
+    return json(res, 200, { ok: true, paused: sender.id, remembered: saved !== null });
   };
 }
