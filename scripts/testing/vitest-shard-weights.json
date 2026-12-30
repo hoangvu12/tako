@@ -35,7 +35,7 @@
   "apps/server/bot-move-everything.e2e.test.ts": 73,
   "apps/server/bot-move-files.e2e.test.ts": 23,
   "apps/server/bot-move-keeps.e2e.test.ts": 32,
-  "apps/server/bot-move-later-run.e2e.test.ts": 76,
+  "apps/server/bot-move-later-run.e2e.test.ts": 19,
   "apps/server/bot-move-limit.e2e.test.ts": 74,
   "apps/server/bot-move-refuses-changes.e2e.test.ts": 32,
   "apps/server/bot-move-reminders.e2e.test.ts": 55,

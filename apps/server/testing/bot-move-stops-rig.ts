@@ -47,10 +47,10 @@ export async function botWithItsThings(name: string) {
 }
 export const startMove = (bot: { id: string }) => ok(laptopC, "POST", `device-moves/${bot.id}`, { deviceId: desktopF.id });
 
-export function threeDevicesOneMayDisappear(): void {
+export function threeDevicesOneMayDisappear(env: NodeJS.ProcessEnv = {}): void {
   beforeAll(async () => {
     process.env.TAKO_VERIFY_HOME_OUTSIDE = "1";
-    linked = await launchLinkedServers(["laptop-c", "desktop-f", "desk-a"], { scripted: true, wires: true, env: { TAKO_TEST_MOVE_UNANSWERED_MS: "6000" } });
+    linked = await launchLinkedServers(["laptop-c", "desktop-f", "desk-a"], { scripted: true, wires: true, env: { TAKO_TEST_MOVE_UNANSWERED_MS: "6000", ...env } });
     [laptopC, desktopF, deskA] = linked.servers as [LinkedServer, LinkedServer, LinkedServer];
     await vi.waitFor(() => ok(laptopC, "PUT", "home", { home: laptopC.id }), POLL);
   }, 120_000);

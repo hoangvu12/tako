@@ -15,7 +15,7 @@ export interface MovedClock {
   moveTo(at: number, options?: MoveOptions): Promise<void>;
   moveOn(ms: number, options?: MoveOptions): Promise<void>;
   moveUntilItDies(at: number): Promise<void>;
-  happensBy(dueAt: number, lateMs: number, check: () => unknown): Promise<void>;
+  happensBy(dueAt: number, lateMs: number, check: () => unknown, options?: MoveOptions): Promise<void>;
 }
 
 export function movedClock(dataDir: string): MovedClock {
@@ -52,9 +52,9 @@ export function movedClock(dataDir: string): MovedClock {
     if (answer) throw new Error(`the program outlived the move: ${JSON.stringify(answer)}`);
   }
 
-  async function happensBy(dueAt: number, lateMs: number, check: () => unknown): Promise<void> {
+  async function happensBy(dueAt: number, lateMs: number, check: () => unknown, options: MoveOptions = {}): Promise<void> {
     if (lateMs <= PAST_DUE_MS || lateMs > NO_LATER_THAN_ON_THE_REAL_CLOCK_MS) throw new Error(`${lateMs} ms late is not a limit after a move: more than ${PAST_DUE_MS}, at most ${NO_LATER_THAN_ON_THE_REAL_CLOCK_MS}`);
-    if (now() < dueAt + PAST_DUE_MS) await moveTo(dueAt + PAST_DUE_MS);
+    if (now() < dueAt + PAST_DUE_MS) await moveTo(dueAt + PAST_DUE_MS, options);
     for (let hasHappened = false; !hasHappened;) {
       try {
         await check();

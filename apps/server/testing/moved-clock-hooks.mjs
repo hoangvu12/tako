@@ -7,7 +7,7 @@ import { join } from "node:path";
 import timersPromises from "node:timers/promises";
 
 const dataDir = process.env.TAKO_DATA_DIR;
-if (!dataDir || dataDir !== process.env.HOME || process.env.TAKO_TEST_MOVED_CLOCK !== "1") {
+if (!dataDir || ![dataDir, `${dataDir}-home`].includes(process.env.HOME) || process.env.TAKO_TEST_MOVED_CLOCK !== "1") {
   throw new Error("The moved clock requires an explicitly isolated fixture");
 }
 const TAKEN_SO_CHILDREN_REFUSE_TO_LOAD_IT = "taken";
