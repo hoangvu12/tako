@@ -20,7 +20,8 @@
 - `main.yml` runs the same checks and every test on every push to `main`. Pushes that arrive during a
   run wait, and only the newest of them is checked next. When the app changed since the last green commit, it also runs
   the mail check (`pnpm test:mail`) with the desktop app's own tests in the same job, and the linked-device suites on the
-  installed server. It holds no browser job.
+  installed server. It holds no browser job. Its `static and rules` also checks the types with `tsc`, as the build and the
+  release do (`pnpm typecheck:tsc`): the quicker `tsrs` of `pnpm typecheck` lets some errors through.
   GitHub's free plan runs 20 jobs at once for the whole account; main's run leaves five of them for the checks of branches.
   `main.yml` takes the other 15 when no browser pass is running or waiting as it starts: 14 test parts, and one place for
   `static and rules`, the mail check and the linked devices, one after the other, also when the one before is red. While a pass runs

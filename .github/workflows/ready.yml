@@ -148,6 +148,10 @@ jobs:
             exit
           fi
           pnpm test:electron
+      - name: types as the build and the release check them
+        if: ${{ !cancelled() && inputs.only == 'rules' }}
+        working-directory: src
+        run: pnpm typecheck:tsc
 
   tests:
     name: tests (${{ matrix.shard }}/${{ strategy.job-total }})
