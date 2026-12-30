@@ -11,14 +11,19 @@ export const waters = (asked: string, plant: string): Answers => ({
   },
 });
 
-export const checksIn = (found: string, does: (turn: Turn) => Promise<string>): Answers => ({
+export const checksIn = (found: string, does: (turn: Turn) => Promise<string>, goOn = "Look at it again"): Answers => ({
   "the helper's part": async (turn) => {
-    await turn.uses("check_in_hand_in", { asked: ["Is there something to do?"], found: [found], note: { found, checked: "Everything", goOn: "Look at it again" }, report: `${found}.` });
+    await turn.uses("check_in_hand_in", { asked: ["Is there something to do?"], found: [found], note: { found, checked: "Everything", goOn }, report: `${found}.` });
     return "The report is handed in.";
   },
   "a report from your check-in's review at night": async () => "The list is right.",
   "a report from your check-in": does,
 });
+
+export const tellsThem = (text: string, goOn?: string): Answers => checksIn(text, async (turn) => {
+  await turn.uses("check_in_message", { text, about: text });
+  return "I wrote to them.";
+}, goOn);
 
 export async function willFindTheTeaUsedUp({ person, checkingAi }: Tako, buys: (turn: Turn) => Promise<void>): Promise<void> {
   checkingAi.fromNowOn("goes by the rules and the person's words");

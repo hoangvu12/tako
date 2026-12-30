@@ -15,6 +15,17 @@ const who = (auth) => asks(auth, "/me", {});
 const getConnectionIdentifier = async ({ auth }) => (await who(auth)).email;
 
 const text = { type: "SHORT_TEXT", displayName: "Text", required: false };
+const fieldNamed = (name) => name.endsWith("[]") ? [name.slice(0, -2), { type: "ARRAY", displayName: name.slice(0, -2), required: false }] : [name, { ...text, displayName: name }];
+const somethingNew = {
+  name: "something_new", displayName: "Something New", description: "Something new came.", type: "POLLING", props: {},
+  onEnable: async ({ auth, store }) => { await store.put("seen", (await asks(auth, "/news", {})).length); },
+  onDisable: async () => {},
+  run: async ({ auth, store }) => {
+    const news = await asks(auth, "/news", {}), seen = await store.get("seen");
+    await store.put("seen", news.length);
+    return news.slice(seen);
+  },
+};
 const callByHand = {
   name: "custom_api_call", displayName: "Custom API Call", description: "Calls any page of the app.", audience: "human", classification: "WRITE",
   props: { url: { type: "DYNAMIC", props: async () => ({ url: { ...text, defaultValue: address } }) }, method: text, headers: text, queryParams: text, body_type: text, body: text },
@@ -31,11 +42,11 @@ exports.pretendApp = {
       getConnectionIdentifier,
     },
   ],
-  actions: () => ({ custom_api_call: callByHand, ...Object.fromEntries(Object.entries(tools).map(([name, does]) => [name, {
+  actions: () => ({ custom_api_call: callByHand, ...Object.fromEntries(Object.entries(tools).map(([name, { does, takes }]) => [name, {
     name, displayName: name, description: name, audience: "both", classification: does === "reads" ? "READ" : "WRITE",
-    props: { text },
+    props: Object.fromEntries(takes.map(fieldNamed)),
     run: ({ auth, propsValue }) => asks(auth, `/tools/${name}`, propsValue),
   }])) }),
-  triggers: () => ({}),
+  triggers: () => ({ something_new: somethingNew }),
   getContextInfo: () => ({ version: "2" }),
 };

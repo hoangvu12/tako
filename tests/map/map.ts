@@ -338,6 +338,35 @@ export const MAP = {
       "G4.6": ["After Deny the bot tries the same step again, also in a script: it is refused without a new card", "Once the person has written again, it may ask again"],
     },
   },
+  "T-F6": {
+    says: "A routine that something in an app starts, and one that may only read and draft",
+    code: ["apps/server/routine-events.ts", "apps/server/routine-event-request.ts", "apps/server/app-events.ts", "apps/server/host/routine-checks.ts", "apps/server/connected-reads.ts", "apps/server/read-and-draft.ts"],
+    cases: {
+      "F3.1": [
+        "What was there before starts nothing",
+        "Something new starts it once",
+        "After Tako was killed in the middle, the cut work and what came meanwhile are each done once, and nothing is repeated",
+      ],
+      "F3.3": ["A mail that asks for more gets one draft, to the person who wrote, and nothing is sent"],
+    },
+  },
+  "T-F8": {
+    says: "The check-in keeps quiet when it should",
+    code: ["apps/server/check-in", "apps/server/routes/check-in.ts", "apps/server/routes/tell-me.ts", "apps/server/routes/main-bot.ts", "apps/server/host/proactive-prefs.ts", "apps/server/due-timer.ts", "packages/shared/check-in.ts"],
+    cases: {
+      "D5.1": ["After the main bot is replaced, only the new one writes first"],
+      "F5.1": [
+        "Switched off, as it is at first, the check-in never looks and never writes",
+        "A message that waits for the quiet hours to end is taken back when the person switches it off, and no check-in follows",
+      ],
+      "F5.2-quiet-hours": [
+        "What it writes in the quiet hours does not come while they last, also over a restart",
+        "It comes once when they end",
+        "At the next time nothing is new: no AI is asked, and nothing is spent",
+      ],
+      "F5.2-two-a-day": ["After two messages in a day no third one comes, also over a restart"],
+    },
+  },
   "T-E1": {
     says: "A bot remembers what it was told, for itself, until the person makes it forget",
     code: ["apps/server/memory-", "apps/server/message-db-memory-index.ts", "apps/server/routes/memory-library.ts", "apps/server/system-prompt.ts", "packages/shared/memory-library.ts"],

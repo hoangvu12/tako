@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { onTestFinished } from "vite-plus/test";
 import type { Page } from "playwright-core";
 import type { OptionCardData, WireBot, WireMessage } from "../../packages/shared/wire.ts";
+import type { Clock } from "./clock.ts";
 import { LiveConnection } from "./live-connection.ts";
 import type { PretendApp } from "./pretend-app.ts";
 import { PretendPage } from "./pretend-page.ts";
@@ -9,16 +10,17 @@ import type { PretendService } from "./pretend-service.ts";
 import type { Answers, PretendAi } from "./pretend-ai.ts";
 import { sealsForCard, sealsValues, type SealKey } from "./seals.ts";
 
-const NEWEST_WELCOME = 1_000, LOOKS_AGAIN_AFTER_MS = 50, WHOLE_CHAT = 500;
+const NEWEST_WELCOME = 1_000, LOOKS_AGAIN_AFTER_MS = 50, A_SECOND_MS = 1_000, A_MINUTE_MS = 60_000, WHOLE_CHAT = 500;
 
 export interface Every { day: string; timeZone: string }
-interface Routine { id: string; name: string }
+interface Routine { id: string; name: string; nextRunAt: number; wakeAt?: number }
 interface Run { routineName: string; status: string }
 interface MailEdits { to?: string[]; subject?: string; body?: string }
 interface OfferedJob { messageId: string; offerId: string }
 export interface Form { messageId: string; version: number; holds: unknown }
 export interface AiAccount { id: string }
 type ChosenAi = "web" | "program" | AiAccount;
+interface CheckIn { looks: { outcome: { kind: string } }[]; weekUsd: number }
 interface Wait { id: string; label: string }
 interface Notified { botId: string; kind: string; body: string }
 interface PointedAt { chats?: WireBot[]; files?: string[] }
@@ -98,6 +100,14 @@ export class Person {
 
   async wantsCheckIns(howOften: "every two hours" | "three a day"): Promise<void> {
     await this.asks("PATCH", "/api/check-in", { looksPerDay: howOften === "every two hours" ? 12 : 3 });
+  }
+
+  async checkIn(): Promise<CheckIn> {
+    return await this.asks("GET", "/api/check-in");
+  }
+
+  async wantsQuiet(from: string, to: string): Promise<void> {
+    await this.asks("POST", "/api/check-in/tell-me", { rule: "quiet", text: `${from} to ${to}` });
   }
 
   async isOfferedAJob(bot: WireBot): Promise<OfferedJob> {
@@ -379,6 +389,11 @@ export class Person {
     await this.asks("POST", "/api/routines", { botId: bot.id, name, prompt, schedule: { type: "cron", expression: `${minute} ${hour} * * *`, timeZone } });
   }
 
+  async makesRoutineForNewMail(bot: WireBot, name: string, prompt: string, { day, timeZone }: Every): Promise<void> {
+    const [hour, minute] = day.split(":").map(Number);
+    await this.asks("POST", "/api/routines", { botId: bot.id, name, prompt, checks: ["mail"], access: "read-and-draft", schedule: { type: "cron", expression: `${minute} ${hour} * * *`, timeZone } });
+  }
+
   async makesRoutineEvery(minutes: number, bot: WireBot, name: string, prompt: string): Promise<void> {
     await this.asks("POST", "/api/routines", { botId: bot.id, name, prompt, schedule: { type: "interval", everyMinutes: minutes } });
   }
@@ -433,9 +448,23 @@ export class Person {
     await this.asks("POST", `/api/waits/${waits.find((wait) => wait.label === label)!.id}/cancel`);
   }
 
+  async letsTheRoutineLook(name: string, clock: Clock): Promise<void> {
+    const { nextRunAt, wakeAt = nextRunAt } = await this.#routine(name), dueAt = Math.min(nextRunAt, wakeAt);
+    const isHeldAfterAStart = dueAt <= clock.now();
+    await clock.goesOnTo(isHeldAfterAStart ? clock.now() + A_MINUTE_MS : dueAt + A_SECOND_MS, { mayCallsStayOpen: true });
+    await this.#live.until(`the routine "${name}" is done looking`, async () => {
+      const now = await this.#routine(name), isLooking = now.wakeAt === undefined && now.nextRunAt > clock.now();
+      return !isLooking;
+    }, LOOKS_AGAIN_AFTER_MS);
+  }
+
   async idOfRoutine(name: string): Promise<string> {
+    return (await this.#routine(name)).id;
+  }
+
+  async #routine(name: string): Promise<Routine> {
     const { routines } = await this.asks<{ routines: Routine[] }>("GET", "/api/routines");
-    return routines.find((routine) => routine.name === name)!.id;
+    return routines.find((routine) => routine.name === name)!;
   }
 
   async #addressOfRoutine(name: string): Promise<string> {

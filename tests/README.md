@@ -153,6 +153,14 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
   what. `notes.keyOf("bob")` is a key the app knows, `notes.endsTheSignInOf("ada", { mayRenew: false })` signs her out there,
   and after `notes.losesItsNextAnswer()` it does what it is asked and breaks the line before it answers.
   Every pretend app also has `custom_api_call` with `{ method, path }`, a call that the bot writes by hand.
+  A tool that takes more than `text` names what it takes: `{ add_note: ["changes", "title", "readers[]"] }`, `[]` for a list.
+- **Let something in an app start a routine.** `shop.hasNews("one jug")` is something new there. A bot listens with
+  `turn.uses("create_trigger", { name, instructions, when: "app_event", event: { app: "shop", name: NEWS, says } })`, and Tako
+  looks about once a minute, in a program of its own that the clock does not wait for:
+  `await shop.isLookedInto(() => person.letsTheRoutineLook(name, clock))` goes on until it has looked, which it does only when
+  nothing it found before still waits. `new PretendGmail()` is a pretend app with an inbox: `gmail.receives({ id, at, from, subject, text })`,
+  and `gmail.written` is every draft and mail that a bot wrote. `person.makesRoutineForNewMail(...)` makes a routine that may only
+  read and draft; its bot needs `"program"`, the pretend Claude program.
 - **Connect a mailbox.** `const certificate = certificateForThisFile()`, `takoForThisFile({ permissionMode, trusts: certificate })`,
   then `await tako.connects(new PretendMailbox("ada@example.com", certificate))`. `mailbox.receives({ id, from, subject, text, file })`
   puts a letter in it, `mailbox.sent` is every letter that went out, and it can lose or hold its next answer. A bot uses it
@@ -184,6 +192,8 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
   ask" rule stands in the settings, and uses it with the pretend Claude program: `person.turnsTheCheckInOn(answers, "program")`.
   Two check-ins in one test cost least from 12:00 to 13:00: `person.wantsCheckIns("every two hours")` before the first and
   `person.wantsCheckIns("three a day")` after it. Five hours of clock take over eight seconds.
+  `tellsThem(text)` is such a pair for a check-in that only writes. `person.checkIn()` gives its looks, newest first, and what
+  it cost this week; `person.wantsQuiet("12:30", "13:20")` sets quiet hours.
 - **Knock at every address.** `letsIn(tako.address, headers, addresses)` from `base/addresses.ts` asks each one and gives what was
   not refused. The file lists the server's addresses under who may use them; a new address of the server gets its line there.
 - **Ask as a program.** `person` is signed in. `tako.answersAProgram(…)` is not, like a program that a bot runs.

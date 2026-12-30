@@ -12,14 +12,19 @@ import { afterAll } from "vite-plus/test";
 import { complain, onRedTell } from "./witness.ts";
 
 type Reply = { status: number; body: unknown };
+type Does = "reads" | "changes";
+type Tools = Readonly<Record<string, Does | readonly [Does, ...takes: string[]]>>;
 
-const HOUR_IN_SECONDS = 3_600, VERSION = "1.0.0", CALL_BY_HAND = "custom_api_call", COMES_BACK_TO = "https://secrets.activepieces.com/redirect";
+export const CALL_BY_HAND = "custom_api_call", NEWS = "something_new";
+const HOUR_IN_SECONDS = 3_600, VERSION = "1.0.0", COMES_BACK_TO = "https://secrets.activepieces.com/redirect";
 const NO: Reply = { status: 401, body: { error: { message: "This sign-in is not valid." } } };
 
 export class PretendApp {
   readonly name: string;
   readonly got: { account: string; tool: string; input: unknown }[] = [];
-  readonly #tools: Readonly<Record<string, "reads" | "changes">>;
+  readonly #tools: Readonly<Record<string, { does: Does; takes: string[] }>>;
+  readonly #news: { id: string; text: string }[] = [];
+  #looks = 0;
   readonly #folder = mkdtempSync(join(tmpdir(), "tako-pretend-app-"));
   readonly #accountOf = new Map<string, string>();
   readonly #letsNobodyRenew = new Set<string>();
@@ -27,9 +32,12 @@ export class PretendApp {
   #signIns = 0;
   #losesTheNext = false;
 
-  constructor(name: string, tools: Readonly<Record<string, "reads" | "changes">>) {
+  constructor(name: string, tools: Tools) {
     this.name = name;
-    this.#tools = tools;
+    this.#tools = Object.fromEntries(Object.entries(tools).map(([tool, about]) => {
+      const [does, ...takes] = typeof about === "string" ? [about, "text"] as const : about;
+      return [tool, { does, takes }];
+    }));
     onRedTell(() => `The pretend app "${name}" got: ${JSON.stringify(this.got)}`);
     afterAll(() => {
       this.#server.closeAllConnections();
@@ -62,6 +70,19 @@ export class PretendApp {
     if (!mayRenew) this.#letsNobodyRenew.add(account);
   }
 
+  hasNews(text: string): void {
+    this.#news.push({ id: `news-${this.#news.length + 1}`, text });
+  }
+
+  async isLookedInto(looks: () => Promise<void>): Promise<void> {
+    const before = this.#looks;
+    while (this.#looks === before) await looks();
+  }
+
+  protected answersTo(tool: string, account: string, _input: Record<string, unknown>): unknown {
+    return { done: tool, by: account };
+  }
+
   losesItsNextAnswer(): void {
     this.#losesTheNext = true;
   }
@@ -73,18 +94,18 @@ export class PretendApp {
     writeFileSync(join(content, "package.json"), JSON.stringify({ name: this.name, version: VERSION, main: "index.cjs" }));
     writeFileSync(join(content, "app.json"), JSON.stringify({ address, label: this.name, tools: this.#tools }));
     execFileSync("tar", ["-czf", archive, "-C", this.#folder, "package"]);
-    const actions = Object.entries(this.#tools).map(([name, does]) => ({ name, label: name, about: name, effect: does === "reads" ? "read" : "write" }));
+    const actions = Object.entries(this.#tools).map(([name, { does }]) => ({ name, label: name, about: name, effect: does === "reads" ? "read" : "write" }));
     const callByHand = { name: CALL_BY_HAND, label: "Custom API Call", about: "Calls any page of the app.", effect: "write", raw: true };
     const app = {
       id: this.name, label: this.name, about: "A pretend app.", categories: ["productivity"], actions: actions.length, logo: "",
       ways: [{ kind: "sign-in", fields: [] }, { kind: "key", fields: [{ name: "secret_text", label: "Key", kind: "secret", required: true }] }],
-      package: this.name, version: VERSION, main: "index.cjs", keyAuthType: "SECRET_TEXT",
+      package: this.name, version: VERSION, main: "index.cjs", keyAuthType: "SECRET_TEXT", signInDefaults: { address },
       signIn: { clientId: "tako", authorizeUrl: "https://pretend.example/sign-in", tokenUrl: "https://pretend.example/token", scopes: ["all"], pkce: true },
       files: [{ unpackInto: "", url: `${address}/package.tgz`, integrity: `sha512-${createHash("sha512").update(readFileSync(archive)).digest("base64")}` }],
     };
     writeFileSync(join(this.#folder, "apps.json"), JSON.stringify([app]));
     writeFileSync(join(this.#folder, "actions.json"), JSON.stringify({ [this.name]: [...actions, callByHand] }));
-    writeFileSync(join(this.#folder, "events.json"), JSON.stringify({ [this.name]: [] }));
+    writeFileSync(join(this.#folder, "events.json"), JSON.stringify({ [this.name]: [{ name: NEWS, label: "Something New", about: "Something new came.", way: "check" }] }));
   }
 
   async #serves(request: IncomingMessage, reply: ServerResponse): Promise<void> {
@@ -113,10 +134,14 @@ export class PretendApp {
     const account = this.#accountOf.get(authorization.replace("Bearer ", ""));
     if (!account) return NO;
     if (page === "/me") return { status: 200, body: { email: `${account}@example.com` } };
+    if (page === "/news") {
+      this.#looks += 1;
+      return { status: 200, body: this.#news };
+    }
     const tool = page.replace("/tools/", "");
     if (tool !== CALL_BY_HAND && !Object.hasOwn(this.#tools, tool)) throw new Error(`it does not know ${page}`);
     this.got.push({ account, tool, input: asked });
-    return { status: 200, body: { done: tool, by: account } };
+    return { status: 200, body: this.answersTo(tool, account, asked) };
   }
 
   #letsIn(account: string | undefined): Reply {
