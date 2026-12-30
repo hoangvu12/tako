@@ -23,7 +23,7 @@ const SECRET_PREFIX = "tako.";
 import { keychainSecrets } from "@/mobile/keychain";
 import { guardCleartext } from "@/mobile/cleartext";
 import { friendlyError } from "@/lib/plain-error";
-import { handleBack, pageCamera, type BackGestureEvent, type BarConfig, type CameraPermission, type CameraScanner, type DeliveredNotification, type MobileChrome, type NotificationAvatar, type MobilePlatform, type OrientationBridge, type ScanOverlay, type SystemMenuAction } from "@/mobile/platform";
+import { handleBack, pageCamera, type BackGestureEvent, type CameraPermission, type CameraScanner, type DeliveredNotification, type NotificationAvatar, type MobilePlatform, type OrientationBridge, type ScanOverlay, type SystemMenuAction } from "@/mobile/platform";
 import type { ControlPlace, SystemControl } from "@/lib/system-control";
 import type { SystemAlertOptions, SystemAlertOutcome, SystemDialogs, SystemFormOptions, SystemFormResult } from "@/lib/system-dialog";
 import { shortcutAction, type ShortcutBot, type ShortcutsBridge } from "@/mobile/shortcuts";
@@ -77,58 +77,6 @@ async function shareFileNatively(file: File): Promise<void> {
 
 /** The app's own pull-down menu (ios/App/App/PulldownMenuPlugin.swift): a UIMenu opened over a control in the page. */
 const TakoPulldown = registerPlugin<{ show(options: { x: number; y: number; width: number; height: number; items: SystemMenuAction[]; cancel: string }): Promise<{ key?: string } | undefined> }>("TakoPulldown");
-/** The app's own bar and sheet (ios/App/App/Chrome.swift): the web view's controller in the system's navigation bar and
- * sheet presentation. */
-interface ChromePlugin {
-  info(): Promise<{ native?: boolean; push?: boolean }>;
-  reset(): Promise<void>;
-  setBar(options: Partial<BarConfig> & { hidden: boolean }): Promise<void>;
-  freeze(): Promise<void>;
-  thaw(): Promise<void>;
-  presentSheet(options: { height?: number }): Promise<void>;
-  resizeSheet(options: { height: number }): Promise<void>;
-  dismissSheet(): Promise<void>;
-  beginPush(): Promise<{ ok?: boolean }>;
-  commitPush(options: { token: string }): Promise<{ ok?: boolean }>;
-  cancelPush(): Promise<void>;
-  popPage(options: { token: string; animated?: boolean }): Promise<{ popped?: boolean }>;
-  finishPop(): Promise<void>;
-  resetPushStack(): Promise<void>;
-  addListener(event: "barPress", listener: (event: { id?: string }) => void): Promise<PluginListenerHandle>;
-  addListener(event: "pictureTaken", listener: (event: { key?: string }) => void): Promise<PluginListenerHandle>;
-  addListener(event: "sheetDismissed", listener: () => void): Promise<PluginListenerHandle>;
-  addListener(event: "pagePopped", listener: (event: { tokens?: string[] }) => void): Promise<PluginListenerHandle>;
-  addListener(event: "searchChange", listener: (event: { text?: string }) => void): Promise<PluginListenerHandle>;
-  addListener(event: "searchCancel", listener: () => void): Promise<PluginListenerHandle>;
-}
-const TakoChrome = registerPlugin<ChromePlugin>("TakoChrome");
-
-function nativeChrome(plugin: ChromePlugin, push = false): MobileChrome {
-  const quiet = (work: Promise<unknown>) => work.then(() => {}, () => {});
-  return {
-    setBar: (config) => { void quiet(plugin.setBar(config ? { ...config, hidden: false } : { hidden: true, leading: [], trailing: [] })); },
-    onBarPress: (listener) => unsubscribe([plugin.addListener("barPress", ({ id }) => { if (typeof id === "string") listener(id); })]),
-    onPictureTaken: (listener) => unsubscribe([plugin.addListener("pictureTaken", ({ key }) => { if (typeof key === "string") listener(key); })]),
-    onSearchChange: (listener) => unsubscribe([plugin.addListener("searchChange", ({ text }) => { if (typeof text === "string") listener(text); })]),
-    onSearchCancel: (listener) => unsubscribe([plugin.addListener("searchCancel", listener)]),
-    freeze: () => quiet(plugin.freeze()),
-    thaw: () => quiet(plugin.thaw()),
-    presentSheet: (height) => quiet(plugin.presentSheet(height === null ? {} : { height })),
-    resizeSheet: (height) => { void quiet(plugin.resizeSheet({ height })); },
-    dismissSheet: () => quiet(plugin.dismissSheet()),
-    onSheetDismissed: (listener) => unsubscribe([plugin.addListener("sheetDismissed", listener)]),
-    ...(push ? {
-      beginPush: () => plugin.beginPush().then((result) => result.ok === true, () => false),
-      commitPush: (token) => plugin.commitPush({ token }).then((result) => result.ok === true, () => false),
-      cancelPush: () => quiet(plugin.cancelPush()),
-      popPage: (token, options) => plugin.popPage({ token, ...(options?.animated === false ? { animated: false } : {}) }).then((result) => result.popped === true, () => false),
-      finishPop: () => quiet(plugin.finishPop()),
-      resetPushStack: () => quiet(plugin.resetPushStack()),
-      onPagePopped: (listener) => unsubscribe([plugin.addListener("pagePopped", ({ tokens }) => { if (Array.isArray(tokens) && tokens.length > 0) listener(tokens); })]),
-    } : {}),
-  };
-}
-
 /** The app's own controls (ios/App/App/ControlsPlugin.swift): UISegmentedControl, UISwitch and UIButton pop-ups over the page. */
 const TakoControls = registerPlugin<{
   place(options: { id: string } & SystemControl & ControlPlace): Promise<{ tracked?: boolean }>;
@@ -893,13 +841,12 @@ export async function nativePlatform(): Promise<MobilePlatform> {
     const timer = setTimeout(() => { console.warn(`startup: ${label} did not answer`); resolve(undefined); }, 2000);
     work.then(resolve, () => resolve(undefined)).finally(() => clearTimeout(timer));
   });
-  // only what the first render reads waits (the app's version, the status bar, the system chrome's mode, menu,
+  // only what the first render reads waits (the app's version, the status bar, the system menu,
   // push); the launch link and a scan left running by a reloaded page finish behind it
   const launchRead = bounded(App.getLaunchUrl(), "launch url");
   if (kind === "ios" && Capacitor.isPluginAvailable("QrScanner")) void bounded(QrScanner.stopScan(), "scanner");
-  const [info, chrome, , , menu, pushSetup] = await Promise.all([
+  const [info, , , menu, pushSetup] = await Promise.all([
     bounded(App.getInfo(), "app info"),
-    bounded(kind === "ios" && Capacitor.isPluginAvailable("TakoChrome") ? TakoChrome.reset().then(() => TakoChrome.info()) : Promise.resolve(undefined), "chrome"),
     bounded(kind === "ios" && Capacitor.isPluginAvailable("TakoControls") ? TakoControls.reset() : Promise.resolve(), "controls"),
     bounded(overlayReady ?? Promise.resolve(), "status bar"),
     kind === "ios" && Capacitor.isPluginAvailable("TakoMenu") ? bounded(TakoMenu.supported(), "menu") : undefined,
@@ -1079,8 +1026,7 @@ export async function nativePlatform(): Promise<MobilePlatform> {
     },
     prefs,
     secrets,
-    chrome: chrome?.native ? nativeChrome(TakoChrome, chrome.push === true) : undefined,
-    controls: chrome?.native && Capacitor.isPluginAvailable("TakoControls") ? {
+    controls: kind === "ios" && Capacitor.isPluginAvailable("TakoControls") ? {
       place: async (id, control, place) => { try { return (await TakoControls.place({ id, ...control, ...place })).tracked === true; } catch { return false; } },
       trigger: async (id) => { try { return (await TakoControls.trigger({ id })).triggered === true; } catch { return false; } },
       remove: (id) => { void TakoControls.remove({ id }).catch(() => {}); },

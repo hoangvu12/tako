@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { askConfirm, ConfirmDialog } from "@/components/molecules/ConfirmDialog";
 import { FormDialog } from "@/components/molecules/FormDialog";
 import { confirmWithSystem, installSystemDialogs, plainDialogText, type SystemDialogs } from "@/lib/system-dialog";
-import { PlatformContext, webPlatform, type BarConfig, type MobileChrome } from "@/mobile/platform";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -183,49 +182,5 @@ describe("FormDialog with native SwiftUI form", () => {
     }));
     expect(onSaved).toHaveBeenCalledWith({ name: "Nova", title: "Lead Agent" });
     expect(onClose).toHaveBeenCalledTimes(1);
-  });
-
-  it("upgrades non-native FormDialog into a native sheet bar on iOS when chrome is active", async () => {
-    const presentSheet = vi.fn(async () => {});
-    const dismissSheet = vi.fn(async () => {});
-    const bars: (BarConfig | null)[] = [];
-    const chrome: MobileChrome = {
-      setBar: (config) => { bars.push(config); },
-      onBarPress: () => () => {},
-      onPictureTaken: () => () => {},
-      freeze: async () => {},
-      thaw: async () => {},
-      presentSheet,
-      resizeSheet: () => {},
-      dismissSheet,
-      onSheetDismissed: () => () => {},
-    };
-    const platform = { ...webPlatform(), native: true, kind: "ios" as const, chrome };
-    const onSave = vi.fn();
-    const onClose = vi.fn();
-    document.documentElement.dataset.mobileApp = "ios";
-    try {
-      await act(async () => {
-        root.render(
-          createElement(
-            PlatformContext.Provider,
-            { value: platform },
-            createElement(FormDialog, {
-              title: "Custom Dialog",
-              saveLabel: "Apply",
-              canSave: true,
-              onSave,
-              onClose,
-              children: createElement("input", { "aria-label": "Custom" }),
-            }),
-          ),
-        );
-      });
-      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 100)); });
-      expect(presentSheet).toHaveBeenCalled();
-      expect(bars.some((bar) => bar?.title === "Custom Dialog" && bar.trailing.some((item) => item.label === "Apply" && item.role === "confirm"))).toBe(true);
-    } finally {
-      delete document.documentElement.dataset.mobileApp;
-    }
   });
 });

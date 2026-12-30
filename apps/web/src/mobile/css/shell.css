@@ -87,8 +87,6 @@ html[data-mobile-app] [data-skin="grok-dark"] { --color-menu: #2a2a2d; }
 
 .tako-mobile .mobile-press[data-opening] { scale: .96; }
 
-html[data-native-chrome] .tako-mobile .mobile-screen-top { height: calc(var(--m-safe-top) + 6px); padding-bottom: 0; }
-
 html.mobile-scanning,
 html.mobile-scanning body,
 html.mobile-scanning #root,

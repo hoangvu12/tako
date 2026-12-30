@@ -5,7 +5,7 @@ import type { MobilePlatform } from "./platform";
 export function usePhoneAppearance(platform: MobilePlatform, sheetOpen: boolean) {
   const skin = useSyncExternalStore(subscribeSkin, readSkinChoice, () => "system");
   useEffect(() => {
-    const apply = () => platform.setStatusBar?.((sheetOpen && !platform.chrome) || document.documentElement.dataset.skin === THEME_SKINS.dark ? "light" : "dark");
+    const apply = () => platform.setStatusBar?.(sheetOpen || document.documentElement.dataset.skin === THEME_SKINS.dark ? "light" : "dark");
     apply();
     const system = window.matchMedia?.("(prefers-color-scheme: dark)");
     const later = () => setTimeout(apply, 0);

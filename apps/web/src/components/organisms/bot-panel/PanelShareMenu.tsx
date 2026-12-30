@@ -49,7 +49,7 @@ function PhoneShareButton({ rows, phoneMenu }: { rows: ShareRow[]; phoneMenu: Sy
   const trigger = useRef<HTMLButtonElement>(null);
   const open = async () => {
     const rect = trigger.current!.getBoundingClientRect();
-    const isDrawnByPage = !document.documentElement.hasAttribute("data-native-chrome") && rect.width > 0 && rect.height > 0;
+    const isDrawnByPage = rect.width > 0 && rect.height > 0;
     const anchor = isDrawnByPage ? rect : new DOMRect(Math.max(16, window.innerWidth - 60), 12, 44, 44);
     const picked = await phoneMenu(anchor, rows.map(({ key, label, detail, symbol, disabled, startsGroup }) => ({ key, label, detail, symbol, disabled, separated: startsGroup })));
     rows.find(({ key }) => key === picked)?.onSelect?.();

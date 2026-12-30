@@ -169,7 +169,7 @@ export function ModalSheet({ open, onClose, title, label, children, full = false
         <PopupsHere>
           <div aria-hidden className={cn("mx-auto h-[5px] w-9 shrink-0 rounded-full bg-ink/[0.14]", flush ? "pointer-events-none absolute inset-x-0 top-2 z-50" : "mt-2")} />
           {!flush && <SheetHeader title={title} back={back} onClose={onClose} trailing={trailing} className="pt-1.5" />}
-          <SheetBody underBar={false} className={bodyClassName}>{children}</SheetBody>
+          <SheetBody className={bodyClassName}>{children}</SheetBody>
         </PopupsHere>
       </motion.div>
     </motion.div>

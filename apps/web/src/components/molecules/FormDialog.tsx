@@ -55,12 +55,6 @@ export function FormDialog({ title, description, saveLabel = t("common.save"), b
       title={title}
       description={description}
       onClose={onClose}
-      nativeAction={{
-        label: onSave ? (busy && busyLabel) || saveLabel : t("common.done"),
-        role: onSave ? "confirm" : "done",
-        disabled: Boolean(onSave) && (!canSave || busy),
-        onPress: runSave,
-      }}
       alwaysOnFooter={onSave
         ? <Button className="drawer:hidden" onClick={onClose}>{cancelLabel ?? t("common.cancel")}</Button>
         : <Button look="primary" type="submit" form={formId}>{t("common.done")}</Button>}

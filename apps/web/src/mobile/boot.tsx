@@ -50,7 +50,6 @@ export function mountMobile(platform: MobilePlatform, firstPaint?: () => void | 
   if (!platform.native) { watchStaleChunks(); startBootReads(); }
   else installNativeAbort();
   followSystemTextSize(platform);
-  if (platform.chrome) document.documentElement.dataset.nativeChrome = "";
   installSystemControls(platform.controls ?? null, phoneControlCover);
   installSystemDialogs(platform.dialogs ?? null);
   const showMenu = platform.showMenu;

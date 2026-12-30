@@ -5,7 +5,6 @@ import { OnBotDevice } from "@/components/organisms/app-frame/OnBotDevice";
 import { lazyScreen, TeamLibraryPanel } from "@/components/organisms/app-frame/lazy-screens";
 import { t } from "@/lib/i18n";
 import { phoneApp } from "@/lib/store-app";
-import { sheetsUp } from "@/mobile/chrome";
 import { Sheet } from "@/mobile/Sheet";
 import { SheetPush } from "@/mobile/SheetPush";
 import { markTemplatesHandoff, openTemplates } from "@/components/organisms/onboarding/SidebarTemplates";
@@ -32,7 +31,7 @@ export function ConnectAppsHost() {
   if (open) {
     lastOpen.current = now;
     if (phone && !prevOpen.current) {
-      const sheetVisible = sheetsUp.count > 0 || sheetsUp.system || Boolean(document.querySelector(".mobile-sheet-layer"));
+      const sheetVisible = Boolean(document.querySelector(".mobile-sheet-layer"));
       phoneMode.current = sheetVisible ? "push" : "sheet";
     }
   }

@@ -21,8 +21,6 @@ const PHONE_TELLS: Answer = { notAPersons: "the phone tells the page something h
 export const PHONE_ANSWERS: Readonly<Record<string, Answer>> = {
   ...each("MobilePlatform", DRAWING, "haptic", "hideKeyboard", "keyboardMode", "setStatusBar", "setAppearance", "backAtRoot", "backGesture", "showMenu",
     "orientation.allowLandscape", "orientation.rotate"),
-  ...each("MobilePlatform.chrome", DRAWING, "setBar", "onBarPress", "onPictureTaken", "onSearchChange", "onSearchCancel", "freeze", "thaw", "presentSheet",
-    "resizeSheet", "dismissSheet", "onSheetDismissed", "beginPush", "commitPush", "cancelPush", "popPage", "finishPop", "resetPushStack", "onPagePopped"),
   ...each("MobilePlatform.controls", DRAWING, "place", "trigger", "remove", "onChange"),
   ...each("MobilePlatform.dialogs", DRAWING, "alert", "form", "dismissForm"),
   ...each("MobilePlatform.menu", DRAWING, "arm", "disarm", "resolve", "onEvent"),

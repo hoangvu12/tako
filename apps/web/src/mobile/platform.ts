@@ -62,50 +62,6 @@ export interface CameraScanner {
 /** `symbol` is an SF Symbol. */
 export interface SystemMenuAction { key: string; label: string; detail?: string; symbol?: string; danger?: boolean; disabled?: boolean; checked?: boolean; separated?: boolean }
 
-/** `symbol` is an SF Symbol; `picture` is a part of the page the device keeps a snapshot of under `key`. */
-export interface BarItem {
-  id: string;
-  label: string;
-  symbol?: string;
-  title?: string;
-  role?: "close" | "cancel" | "done" | "confirm";
-  badge?: number;
-  disabled?: boolean;
-  picture?: { key: string; data?: string; url?: string; x?: number; y?: number; width?: number; height?: number };
-}
-
-export interface BarSearchConfig {
-  key: string;
-  placeholder: string;
-  value?: string;
-  autoFocus?: boolean;
-}
-
-export interface BarConfig { title?: string; status?: string; leading: BarItem[]; trailing: BarItem[]; search?: BarSearchConfig }
-
-/** iOS 26 and later. */
-export interface MobileChrome {
-  setBar(config: BarConfig | null): void;
-  onBarPress(listener: (id: string) => void): () => void;
-  onPictureTaken(listener: (key: string) => void): () => void;
-  onSearchChange?(listener: (text: string) => void): () => void;
-  onSearchCancel?(listener: () => void): () => void;
-  freeze(): Promise<void>;
-  thaw(): Promise<void>;
-  /** Css px; null fills the screen. */
-  presentSheet(height: number | null): Promise<void>;
-  resizeSheet(height: number): void;
-  dismissSheet(): Promise<void>;
-  onSheetDismissed(listener: () => void): () => void;
-  beginPush?(): Promise<boolean>;
-  commitPush?(token: string): Promise<boolean>;
-  cancelPush?(): Promise<void>;
-  popPage?(token: string, options?: { animated?: boolean }): Promise<boolean>;
-  finishPop?(): Promise<void>;
-  resetPushStack?(): Promise<void>;
-  onPagePopped?(listener: (tokens: string[]) => void): () => void;
-}
-
 export interface OrientationBridge {
   allowLandscape(on: boolean): void;
   rotate(to: "portrait" | "landscape"): void;
@@ -158,7 +114,6 @@ export interface MobilePlatform {
   };
   /** iOS. `anchor` is a frame in css px; null when closed without a pick. */
   showMenu?(anchor: { x: number; y: number; width: number; height: number }, items: SystemMenuAction[]): Promise<string | null>;
-  chrome?: MobileChrome;
   /** iOS 26 and later. */
   controls?: SystemControls;
   dialogs?: SystemDialogs;

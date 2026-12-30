@@ -17,8 +17,6 @@
   "apps/web/src/mobile/ScreenTrackpad.tsx": {"control":1},
   "apps/web/src/mobile/onboarding/Scanner.tsx": {"popup":1},
   "apps/web/src/mobile/sheet/ModalSheet.tsx": {"popup":1},
-  "apps/web/src/mobile/sheet/NativeSheetPush.tsx": {"popup":1},
-  "apps/web/src/mobile/sheet/SystemSheet.tsx": {"popup":1},
   "apps/web/src/mobile/sheet/WebSheetPush.tsx": {"popup":1},
   "apps/web/src/mobile/takeover/PhoneTakeoverShell.tsx": {"popup":1}
 }

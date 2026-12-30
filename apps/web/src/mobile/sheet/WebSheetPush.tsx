@@ -1,20 +1,18 @@
-import { useState, useRef, useCallback, useLayoutEffect, useEffect } from "react";
+import { createContext, useContext, useState, useRef, useCallback, useLayoutEffect, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useMotionValue, useReducedMotion, motion } from "motion/react";
-import { t } from "@/lib/i18n";
 import { wakeSystemControls } from "@/lib/system-control";
-import { useSheetPushDepth, BAR_RANK, useNativeBar, PushDepthContext } from "../chrome";
 import { useDrag, ownsDrag, canScroll } from "../gesture";
 import { sheetNav, springPath, prefersReducedMotion, settleTo, dur, ease, projectRelease } from "../motion";
 import { closesOnBack } from "../back-layers";
 import { PopupsHere } from "@/components/molecules/PopupsHere";
 import { PushSettledContext } from "./push-settled";
 import type { SheetPushProps } from "../SheetPush";
-import { useScrolledUnderBar, BarEdge, SheetHeader, PushBody } from "./sheet-parts";
+import { SheetHeader, PushBody } from "./sheet-parts";
 import { type SlideRun, playLayers } from "../layer-slide";
-import { barActions, barActionPresses } from "./sheet-bar";
 import { windowHome } from "@/components/molecules/popup";
 
+const PushDepthContext = createContext(0);
 const UNDER_SHIFT = 0.3;
 const NAV = { stiffness: sheetNav.stiffness, damping: sheetNav.damping };
 
@@ -44,19 +42,16 @@ export function WebSheetPush({
   bodyClassName,
   flush = false,
   bare = false,
-  actions,
   webBarActions,
   swipeBack = true,
   onBack,
   contentRef,
 }: SheetPushProps) {
-  const parentDepth = useSheetPushDepth();
-  const nextDepth = parentDepth + 1;
+  const nextDepth = useContext(PushDepthContext) + 1;
   const [mounted, setMounted] = useState(open);
   const [settled, setSettled] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [moving, setMoving] = useState(false);
-  const { scrolled, onScrollCapture, startAtTop } = useScrolledUnderBar();
   const widthRef = useRef(typeof window === "undefined" ? 390 : window.innerWidth);
   const x = useMotionValue(widthRef.current);
   const pageOpacity = useMotionValue(1);
@@ -217,24 +212,12 @@ export function WebSheetPush({
     wakeSystemControls();
   }, [clearBase]);
 
-  useEffect(() => { startAtTop(); }, [startAtTop, open, title]);
-
   useEffect(() => {
     if (!open) return;
     return closesOnBack(() => backRef.current());
   }, [open]);
 
   const handleBack = useCallback(() => backRef.current(), []);
-  const rank = BAR_RANK.sheetPushed + nextDepth * 0.01;
-  const systemBar = useNativeBar(rank, !bare && mounted && open && !leaving ? {
-    title: title || undefined,
-    leading: [{ id: "back", symbol: "chevron.backward", label: t("mobile.sheet.back") }],
-    trailing: barActions(actions),
-  } : null, {
-    back: handleBack,
-    ...barActionPresses(actions),
-  });
-
   useDrag(pageRef, {
     axis: "x",
     enabled: mounted && open && swipeBack && !isReduced(),
@@ -301,7 +284,6 @@ export function WebSheetPush({
           inert={leaving || undefined}
           style={{ x, opacity: pageOpacity, zIndex: zBase, willChange: moving ? "transform" : undefined }}
           onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); handleBack(); } }}
-          onScrollCapture={onScrollCapture}
           className="fixed inset-0 flex flex-col bg-(--m-sheet-page) shadow-[-12px_0_32px_rgb(10_10_12/0.14)] outline-none"
         >
           <PopupsHere>
@@ -309,10 +291,8 @@ export function WebSheetPush({
               children
             ) : (
               <>
-                {systemBar
-                  ? <BarEdge scrolled={scrolled} />
-                  : <SheetHeader title={title} back={handleBack} onClose={onClose} trailing={webBarActions} className="pt-[max(var(--m-safe-top),16px)]" />}
-                <PushBody flush={flush} underBar={systemBar} className={bodyClassName}>{children}</PushBody>
+                <SheetHeader title={title} back={handleBack} onClose={onClose} trailing={webBarActions} className="pt-[max(var(--m-safe-top),16px)]" />
+                <PushBody flush={flush} className={bodyClassName}>{children}</PushBody>
               </>
             )}
           </PopupsHere>

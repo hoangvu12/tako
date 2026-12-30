@@ -1,20 +1,11 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { usePresence } from "motion/react";
+import type { ReactNode } from "react";
 import { DialogDescription, DialogTitle } from "@ui-sdk/react/dialog";
-import { useOff } from "@/components/atoms/off";
 import { OffReason, StaysOff } from "./StaysOff";
 import { cn } from "@/lib/cn";
-import { phoneApp } from "@/lib/store-app";
-import { plainDialogText } from "@/lib/system-dialog";
-import { sheetsUp, useChrome } from "@/mobile/chrome";
-import { Sheet } from "@/mobile/Sheet";
-import { SheetPush } from "@/mobile/SheetPush";
-import { InDrawer, Window, type WindowProps } from "./Window";
+import { Window, type WindowProps } from "./Window";
 import { DRAWER_ACTIONS, RUNNING_WORDS } from "./drawer-look";
 import { WindowClose } from "./WindowClose";
 import "@/styles/settings.css";
-
-const PHONE_SHEET_LEAVES_MS = 420;
 
 interface FrameProps {
   title: ReactNode;
@@ -25,64 +16,13 @@ interface FrameProps {
   actions?: ReactNode;
   alwaysOnFooter?: ReactNode;
   footer?: ReactNode;
-  nativeAction?: { label: string; role: "done" | "confirm"; disabled: boolean; onPress: () => void };
   fills?: boolean;
   children?: ReactNode;
 }
 
 export type DialogProps = FrameProps & Pick<WindowProps, "role" | "dismissible" | "closeOnOutsidePress" | "initialFocus" | "aria-describedby" | "onClose" | `data-${string}`> & { size?: WindowProps["size"] };
 
-export function Dialog(props: DialogProps) {
-  const chrome = useChrome();
-  return phoneApp() && chrome ? <PhoneSheet {...props} /> : <FramedWindow {...props} />;
-}
-
-function PhoneSheet({ title, description, art, banner, leading, actions, alwaysOnFooter, footer, nativeAction, fills, children, dismissible = true, onClose, role: _role, size: _size, closeOnOutsidePress: _closeOnOutsidePress, initialFocus: _initialFocus, ...hooks }: DialogProps) {
-  const [isPresent, leave] = usePresence();
-  const off = useOff();
-  const [pushesOnASheet] = useState(() => sheetsUp.system);
-  const plainTitle = plainDialogText(title)?.trim() || undefined;
-  const action = nativeAction && { ...nativeAction, disabled: nativeAction.disabled || (off && nativeAction.role !== "done") };
-  const close = () => { if (dismissible) onClose(); };
-
-  useEffect(() => {
-    if (isPresent) return;
-    const timer = window.setTimeout(() => leave?.(), PHONE_SHEET_LEAVES_MS);
-    return () => window.clearTimeout(timer);
-  }, [isPresent, leave]);
-
-  const body = fills ? (
-    <div {...hooks} data-presentation="sheet" className="flex min-h-0 flex-1 flex-col pb-[var(--m-kb,0px)] [--window-end:16px] [--window-page:var(--m-sheet-page)]">
-      <InDrawer value>{children}</InDrawer>
-    </div>
-  ) : (
-    <div {...hooks} data-presentation="sheet" className="flex flex-col gap-3 px-4 pb-8 pt-2 [--window-end:0px] [--window-page:var(--m-sheet-page)]">
-      {banner}
-      {art && <div className="flex justify-center pt-2">{art}</div>}
-      {!plainTitle && <h2 className="m-0 text-title font-semibold text-ink">{title}</h2>}
-      {description && <p className="m-0 text-lead text-ink-secondary text-pretty">{description}</p>}
-      {(leading || actions) && <div className="flex flex-wrap items-center gap-2">{leading}{actions}</div>}
-      <OffReason />
-      <div className="flex flex-col gap-3"><InDrawer value><StaysOff>{children}</StaysOff></InDrawer></div>
-      {(alwaysOnFooter || footer) && !action && <div className={cn("mt-2", DRAWER_ACTIONS)}>{alwaysOnFooter}<StaysOff>{footer}</StaysOff></div>}
-    </div>
-  );
-
-  if (pushesOnASheet) {
-    return (
-      <SheetPush open={isPresent} onClose={close} title={plainTitle} pageId={String(hooks["data-panel-modal"] ?? "dialog")} primaryAction={action} flush={fills} childrenHandleOffline>
-        {body}
-      </SheetPush>
-    );
-  }
-  return (
-    <Sheet open={isPresent} onClose={close} title={plainTitle ?? title} actions={action && [{ ...action, key: "primary", title: action.label }]} full bodyClassName={fills ? "flex flex-col overflow-hidden" : undefined}>
-      {body}
-    </Sheet>
-  );
-}
-
-function FramedWindow({ title, description, art, banner, leading, actions, alwaysOnFooter, footer, nativeAction: _nativeAction, fills, children, size = "form", dismissible = true, onClose, ...rest }: DialogProps) {
+export function Dialog({ title, description, art, banner, leading, actions, alwaysOnFooter, footer, fills, children, size = "form", dismissible = true, onClose, ...rest }: DialogProps) {
   const hasFooter = Boolean(alwaysOnFooter || footer);
   return (
     <Window {...rest} size={size} dismissible={dismissible} onClose={onClose} data-settings-sheet="" data-settings-look="simple" className="drawer:[--window-stays-under:var(--caption-top)]">

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { motion, useMotionValue, useTransform } from "motion/react";
 import { TranscriptStaging } from "@/components/organisms/chat/transcript-staging";
 import { wakeSystemControls } from "@/lib/system-control";
@@ -7,12 +7,6 @@ import { playLayers, type SlideRun } from "./layer-slide";
 import { replyRowAt } from "./swipe-reply";
 import { prefersReducedMotion, settleTo, sheetNav, springPath, system } from "./motion";
 import { PlatformContext } from "./platform";
-
-const NavLeavingContext = createContext(false);
-
-export function useNavLeaving(): boolean {
-  return useContext(NavLeavingContext);
-}
 
 function readSafeTop(el: HTMLElement): number {
   const probe = document.createElement("div");
@@ -343,9 +337,7 @@ export function NavStack({ base, page, pageKey, entrance = "slide", onBack, onKe
           data-leaving={leavingPage ? "" : undefined}
           style={{ x, opacity: pageOpacity, willChange: moving ? "transform" : undefined }}
         >
-          <NavLeavingContext.Provider value={leavingPage}>
-            <TranscriptStaging value={staging}>{page ?? lastPage.current}</TranscriptStaging>
-          </NavLeavingContext.Provider>
+          <TranscriptStaging value={staging}>{page ?? lastPage.current}</TranscriptStaging>
         </motion.div>
       )}
     </div>
