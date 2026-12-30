@@ -1,4 +1,4 @@
-import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const marker = (dataDir: string) => join(dataDir, "look-every-second");
@@ -12,4 +12,3 @@ export function isTimeToLook(): boolean {
 }
 
 export const lookEverySecond = (dataDir: string) => writeFileSync(marker(dataDir), "");
-export const lookEveryMinute = (dataDir: string) => rmSync(marker(dataDir), { force: true });

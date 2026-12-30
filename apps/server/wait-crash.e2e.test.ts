@@ -5,9 +5,11 @@ import { pathToFileURL } from "node:url";
 import { expect, it } from "vite-plus/test";
 
 import { removeTempDir } from "./testing/cleanup.ts";
+import { MOVED_CLOCK, movedClock } from "./testing/moved-clock.ts";
 import { launchRestartableServer } from "./testing/restartable-server.ts";
 
-const POLL = { timeout: 45_000, interval: 200 };
+const POLL = { timeout: 45_000, interval: 200 }, SOON = { timeout: 10_000, interval: 100 };
+const CHECK_MS = 5_000, BACKGROUND_WORK_STARTS_WITHIN_MS = 3_000, RETRY_AFTER_A_RESTART_MS = 15_000;
 const FOLLOW_UP = "Stretch along.";
 
 const killsItselfOnceAfterSaving = (file: string, saved: string, killed: string) => `
@@ -32,7 +34,8 @@ it.skipIf(process.platform === "win32").each([
   const folder = mkdtempSync(join(tmpdir(), "tako-wait-crash-"));
   const report = join(folder, "report.txt"), killed = join(folder, "killed"), hook = join(folder, "hook.mjs");
   writeFileSync(hook, killsItselfOnceAfterSaving(file, saved, killed));
-  const server = await launchRestartableServer({ scripted: true, env: { NODE_OPTIONS: `--import=${pathToFileURL(hook).href}` } });
+  const server = await launchRestartableServer({ scripted: true, env: { ...MOVED_CLOCK, NODE_OPTIONS: `--import=${pathToFileURL(hook).href}` } });
+  const clock = movedClock(server.dataDir);
   const api = async (method: string, path: string, body?: unknown): Promise<any> => {
     const response = await fetch(`${server.url}/api/${path}`, { method, headers: { "content-type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });
     const answer = await response.json();
@@ -45,19 +48,35 @@ it.skipIf(process.platform === "win32").each([
       { key: "wait", match: ["Tell me when"], steps: [{ tool: "wait_until", arguments: { label: "the report", kind: "file_exists", path: report, follow_up: FOLLOW_UP } }], reply: "Done." },
       { key: "stretch", match: [FOLLOW_UP], steps: [], reply: "Stretching." },
     ] } }));
+    const askedAt = clock.now();
     await api("POST", `bots/${bot.id}/messages`, { text: "Tell me when the report is there." });
     await expect.poll(async () => (await api("GET", "waits")).waits.length, POLL).toBe(1);
-    await expect.poll(async () => (await api("GET", "bots?messages=0")).bots.find((one: any) => one.id === bot.id).busy, POLL).toBeFalsy();
+    const isBusy = async (): Promise<boolean> => (await api("GET", "bots?messages=0")).bots.find((one: any) => one.id === bot.id).busy;
+    await expect.poll(isBusy, POLL).toBeFalsy();
 
+    const checksAgainAt = (): number => JSON.parse(readFileSync(join(server.dataDir, "waits.json"), "utf8")).waits[0].nextCheckAt;
+    const looksAt = checksAgainAt(), readAt = clock.now();
+    expect(looksAt).toBeGreaterThanOrEqual(askedAt + CHECK_MS);
+    expect(looksAt).toBeLessThanOrEqual(readAt + CHECK_MS);
+    await clock.moveTo(looksAt + 1_000);
+    const looksAgainAt = checksAgainAt();
+    expect(looksAgainAt).toBeGreaterThanOrEqual(looksAt + CHECK_MS);
+    expect(looksAgainAt).toBeLessThanOrEqual(clock.now() + CHECK_MS);
     writeFileSync(report, "done");
-    await expect.poll(() => existsSync(killed), POLL).toBe(true);
+    await clock.moveTo(looksAt + CHECK_MS - 1_000);
+    expect(existsSync(killed), "a second before the reminder looks again").toBe(false);
+    await clock.moveUntilItDies(looksAgainAt + 1_000);
+    expect(existsSync(killed)).toBe(true);
     await server.stop();
     await server.start();
+    await clock.moveOn(BACKGROUND_WORK_STARTS_WITHIN_MS);
 
     const chat = async (): Promise<any[]> => (await api("GET", `threads/${bot.threadId}/messages?limit=100`)).messages;
     const answers = async () => (await chat()).filter(({ text }) => text === "Stretching.").length;
     await expect.poll(answers, POLL).toBe(1);
-    await new Promise((resolve) => setTimeout(resolve, 12_000));
+    await clock.moveOn(12_000);
+    const starts = async () => (await api("GET", "routines")).runs.map((run: any) => run.status);
+    await expect.poll(async () => [await starts(), Boolean(await isBusy())], POLL).toEqual([["completed"], false]);
     expect(await answers()).toBe(1);
     expect((await chat()).filter(({ wait }) => wait)).toHaveLength(1);
     expect((await chat()).find(({ card }) => card?.waitRequest).card.waitRequest.settled).toBe("fired");
@@ -115,7 +134,8 @@ syncBuiltinESMExports();
 
 it("a follow-up cut off half-way goes on once, told what it had already done, and one that already sent something does not run again", async () => {
   const folder = mkdtempSync(join(tmpdir(), "tako-wait-cut-"));
-  const server = await launchRestartableServer({ scripted: true });
+  const server = await launchRestartableServer({ scripted: true, env: MOVED_CLOCK });
+  const clock = movedClock(server.dataDir);
   const api = async (method: string, path: string, body?: unknown): Promise<any> => {
     const response = await fetch(`${server.url}/api/${path}`, { method, headers: { "content-type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });
     const answer = await response.json();
@@ -137,14 +157,26 @@ it("a follow-up cut off half-way goes on once, told what it had already done, an
     for (const bot of [looker, sender]) await api("POST", `bots/${bot.id}/messages`, { text: "Tell me when the report is there." });
     await expect.poll(async () => (await api("GET", "waits")).waits.length, POLL).toBe(2);
     writeFileSync(at("report.txt"), "done");
+    await clock.moveOn(CHECK_MS + 1_000);
+    expect((await api("GET", "waits")).waits, "both reminders have fired").toEqual([]);
     for (const name of ["looker", "sender"]) await expect.poll(() => existsSync(at(`${name}-ready`)), POLL).toBe(true);
     await server.stop("SIGKILL");
+    const startsAfter = clock.now();
     await server.start();
+    const startedBy = clock.now();
 
     const turns = (bot: any) => readFileSync(`${server.planPath}.evidence.jsonl`, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)).filter((turn) => turn.botId === bot.id && turn.planKey !== "wait");
+    const runOf = async (bot: any) => (await api("GET", "routines")).runs.filter((run: any) => run.botId === bot.id);
+    const startsAgainAt = JSON.parse(readFileSync(join(server.dataDir, "routines.json"), "utf8")).runs.find((run: any) => run.botId === looker.id).retryAt;
+    expect(startsAgainAt).toBeGreaterThanOrEqual(startsAfter + RETRY_AFTER_A_RESTART_MS);
+    expect(startsAgainAt).toBeLessThanOrEqual(startedBy + RETRY_AFTER_A_RESTART_MS);
+    await clock.moveTo(startsAfter + RETRY_AFTER_A_RESTART_MS - 1_000);
+    expect(await runOf(looker), "a second before the second try").toMatchObject([{ status: "queued" }]);
+    expect(turns(looker).map((turn) => turn.planKey), "a second before the second try").not.toContain("again");
+    await clock.moveTo(startedBy + RETRY_AFTER_A_RESTART_MS + 1_000);
+    await expect.poll(async () => (await runOf(looker))[0].status, { ...SOON, message: "right after it is due" }).not.toBe("queued");
     await expect.poll(() => turns(looker).map((turn) => turn.planKey), POLL).toContain("again");
     expect(JSON.stringify(turns(looker).find((turn) => turn.planKey === "again").prompt)).toMatch(/had already done this: 1\. .*list_bots.*Never repeat a step that changed something/);
-    const runOf = async (bot: any) => (await api("GET", "routines")).runs.filter((run: any) => run.botId === bot.id);
     await expect.poll(() => runOf(looker), POLL).toMatchObject([{ status: "completed" }]);
     expect(await runOf(sender)).toMatchObject([{ status: "failed", failedFor: "restarted", error: expect.stringContaining("not resumed, so nothing is done twice") }]);
     expect(turns(sender).filter((turn) => turn.planKey === "again")).toEqual([]);

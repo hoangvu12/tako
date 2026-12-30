@@ -6,6 +6,7 @@ import { expect, vi } from "vite-plus/test";
 import type { CheckInLook, CheckInView, LooksPerDay } from "../../../packages/shared/check-in.ts";
 import { startFakeApps } from "./fake-apps.ts";
 import { FakeGoogle } from "./fake-google.ts";
+import { MOVED_CLOCK, movedClock } from "./moved-clock.ts";
 import { launchRestartableServer } from "./restartable-server.ts";
 
 export const HOUR = 3_600_000, DAY = 24 * HOUR;
@@ -25,7 +26,9 @@ const handIn = (more: { report: string } | { quietBecause: string }) => own("che
 });
 const during = (part: string, calls: Call[]): Call[] => calls.map((call) => ({ ...call, for: part }));
 
-export async function startCheckInWorld({ hour = 10, env = {} }: { hour?: number; env?: Record<string, string> } = {}) {
+const BACKGROUND_WORK_STARTS_WITHIN_MS = 3_000, SEES_ITS_TURN_ENDED_EVERY_MS = 2_000, MOVES_PER_LOOK = 5;
+
+export async function startCheckInWorld({ hour = 10, env = {}, isClockMoved = false }: { hour?: number; env?: Record<string, string>; isClockMoved?: boolean } = {}) {
   const zone = zoneWhereItIs(hour);
   const scratch = mkdtempSync(join(tmpdir(), "check-in-"));
   const callsFile = join(scratch, "calls.json"), dump = join(scratch, "dump.json"), release = join(scratch, "release"), prompts = join(scratch, "prompts.jsonl"), reviews = join(scratch, "reviews.json"), reviewed = join(scratch, "reviewed.jsonl");
@@ -35,8 +38,10 @@ export async function startCheckInWorld({ hour = 10, env = {} }: { hour?: number
   const google = new FakeGoogle(), apps = await startFakeApps();
   apps.answer = (call) => (call.action === "custom_api_call" ? google.answer(call) : { ok: true });
   const server = await launchRestartableServer({ env: {
-    TZ: zone, TAKO_QUIET_CHAT_MS: "3000", FAKE_CLAUDE_VERSION: "2.1.296", TAKO_APP_CATALOG_DIR: apps.catalogDir, FAKE_CLAUDE_TOOL_CALLS_FILE: callsFile, FAKE_CLAUDE_DUMP: dump, FAKE_CLAUDE_RELEASE: release, FAKE_CLAUDE_PROMPTS: prompts, FAKE_CLAUDE_TEXT_ROUTES: reviews, FAKE_CLAUDE_TEXT_LOG: reviewed, ...env,
+    TZ: zone, ...(isClockMoved ? MOVED_CLOCK : { TAKO_QUIET_CHAT_MS: "3000" }), FAKE_CLAUDE_VERSION: "2.1.296", TAKO_APP_CATALOG_DIR: apps.catalogDir, FAKE_CLAUDE_TOOL_CALLS_FILE: callsFile, FAKE_CLAUDE_DUMP: dump, FAKE_CLAUDE_RELEASE: release, FAKE_CLAUDE_PROMPTS: prompts, FAKE_CLAUDE_TEXT_ROUTES: reviews, FAKE_CLAUDE_TEXT_LOG: reviewed, ...env,
   } });
+
+  const clock = movedClock(server.dataDir);
 
   async function api(method: string, path: string, body?: unknown, status = 200): Promise<any> {
     const response = await fetch(`${server.url}${path}`, {
@@ -61,15 +66,27 @@ export async function startCheckInWorld({ hour = 10, env = {} }: { hour?: number
   async function restart(change: (state: any) => void = () => {}): Promise<void> {
     await server.stop();
     const state = saved();
-    state.slotsHandledUntil = Date.now() - 4 * HOUR;
+    state.slotsHandledUntil = clock.now() - 4 * HOUR;
     change(state);
     writeFileSync(stateFile(), JSON.stringify(state));
     await server.start();
+    if (isClockMoved) await clock.moveOn(BACKGROUND_WORK_STARTS_WITHIN_MS);
+  }
+  const isAtWork = async (): Promise<boolean> => (await api("GET", "/api/bots?messages=0")).bots.some((bot: any) => bot.busy);
+  async function lookEnds(hasEnded: () => Promise<boolean>): Promise<void> {
+    let movesLeft = isClockMoved ? MOVES_PER_LOOK : 0;
+    await vi.waitFor(async () => {
+      if (movesLeft && !(await hasEnded()) && !(await isAtWork())) {
+        movesLeft -= 1;
+        await clock.moveOn(SEES_ITS_TURN_ENDED_EVERY_MS);
+      }
+      expect(await hasEnded()).toBe(true);
+    }, { timeout: 30_000 });
   }
   async function nextLook(change?: (state: any) => void): Promise<CheckInLook> {
     const before = (await view()).looks[0]?.id;
     await restart(change);
-    await vi.waitFor(async () => { expect((await view()).looks[0]?.id).not.toBe(before); }, { timeout: 30_000 });
+    await lookEnds(async () => (await view()).looks[0]?.id !== before);
     return (await view()).looks[0]!;
   }
   async function write(bot: { id: string; threadId: string }, text: string): Promise<void> {
@@ -77,6 +94,7 @@ export async function startCheckInWorld({ hour = 10, env = {} }: { hour?: number
     const before = await replies();
     await api("POST", `/api/bots/${bot.id}/messages`, { threadId: bot.threadId, text }, 202);
     await vi.waitFor(async () => { expect(await replies()).toBeGreaterThan(before); }, { timeout: 30_000 });
+    if (isClockMoved) await vi.waitFor(async () => { expect(await isAtWork()).toBe(false); }, { timeout: 30_000 });
   }
   async function switchOn(looksPerDay: LooksPerDay = 3): Promise<void> {
     expect(await api("PATCH", "/api/check-in", { enabled: true, looksPerDay })).toEqual({ enabled: true, looksPerDay });
@@ -89,7 +107,7 @@ export async function startCheckInWorld({ hour = 10, env = {} }: { hour?: number
   inALook();
 
   return {
-    zone, server, apps, google, main, planner, callsFile, dump, release, prompts, reviews, reviewed,
+    zone, server, clock, apps, google, main, planner, callsFile, dump, release, prompts, reviews, reviewed,
     api, view, messages, said, threadsOfMain, saved, restart, nextLook, write, switchOn, inALook,
     promptsTo: (part: string): string[] => readFileSync(prompts, "utf8").split("\n").filter((line) => line.includes(part)),
     async close(): Promise<void> {
