@@ -50,7 +50,7 @@ export type SettledTurn = Parameters<TurnStops["failureCause"]>[0];
 export interface QuotaSwitchDeps {
   store: Store;
   coordinator: Pick<Coordinator, "active" | "node">;
-  registry: { instances(): QuotaSwitchEngine[] };
+  registry: { instances(): QuotaSwitchEngine[]; firstReads?(): Promise<void> | null };
   turnStops: Pick<TurnStops, "failureCause"> & Partial<Pick<TurnStops, "read">>;
   takeover?: Pick<LimitTakeover, "backups" | "tell" | "moved"> & Partial<Pick<LimitTakeover, "holdProvider" | "freeSelection">>;
   limitMode?: (botId: string) => LimitMode;
@@ -274,8 +274,14 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
       if (failedOn) failedOn.add(aiKey(from));
       if (scope === "engine") limited.add(from.instanceId);
       if (scope === "provider") deps.takeover?.holdProvider?.(from);
-      const backups = (enabled() ? deps.takeover?.backups(bot.id, from, scope, threadId) ?? [] : [])
+      const usableBackups = () => (enabled() ? deps.takeover?.backups(bot.id, from, scope, threadId) ?? [] : [])
         .filter((backup) => !failedOn?.has(aiKey(backup)));
+      let backups = usableBackups();
+      const firstReads = backups.length ? null : deps.registry.firstReads?.();
+      if (firstReads) {
+        await firstReads;
+        backups = usableBackups();
+      }
       if (failedOn && !backups.length) return null;
       const resetsAt = scope === "signed-out" ? undefined : scope === "provider" ? undefined : flags?.limitResetsAt ?? (RESETS.has(scope) ? limitResetFromWords(cause ?? "") : undefined);
       const told = scope === "signed-out" ? deps.takeover?.tell(thread, from, { scope }) : undefined;

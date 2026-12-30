@@ -12,12 +12,13 @@ const lines = (path: string): unknown[] => existsSync(path)
   ? readFileSync(path, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
 const notice = (message: any) => typeof message.tool?.name === "string" && message.tool.name.includes("isn't available, so it now uses");
 
-type Engines = { spare?: "missing" | "disabled" | "signed-out"; claude?: "signed-out" };
+type Engines = { spare?: "missing" | "disabled" | "signed-out" | "slow"; claude?: "signed-out" };
 type Fixture = {
   api: (method: string, path: string, body?: unknown) => Promise<any>;
   control: (...args: string[]) => Promise<any>;
   restart: (engines: Engines) => Promise<void>;
   prompts: (instance: "claude" | typeof SPARE) => unknown[];
+  letSpareAnswer: () => void;
 };
 
 async function withEngines(check: (fixture: Fixture) => Promise<void>) {
@@ -50,7 +51,7 @@ async function withEngines(check: (fixture: Fixture) => Promise<void>) {
       config.instances[SPARE] = {
         driver: "claudeAgent", displayName: "Spare Claude", config: { cli: FAKE_CLI, configDir },
         ...(engines.spare === "disabled" ? { enabled: false } : {}),
-        environment: { FAKE_CLAUDE_PROMPTS: promptFile(SPARE), ...(engines.spare === "signed-out" ? signedOut : {}) },
+        environment: { FAKE_CLAUDE_PROMPTS: promptFile(SPARE), ...(engines.spare === "signed-out" ? signedOut : {}), ...(engines.spare === "slow" ? { FAKE_CLAUDE_HOLD_VERSION: join(dataDir, "spare-may-answer") } : {}) },
       };
     }
     writeFileSync(configPath, JSON.stringify(config));
@@ -70,7 +71,7 @@ async function withEngines(check: (fixture: Fixture) => Promise<void>) {
     const { bots } = await api("GET", "/api/bots") as { bots: Array<{ id: string; chiefOfStaff?: boolean }> };
     const starter = bots.find((bot) => bot.chiefOfStaff)!;
     await api("PATCH", `/api/bots/${starter.id}`, { chiefOfStaff: false });
-    await check({ api, control, restart, prompts: (instance) => lines(promptFile(instance)) });
+    await check({ api, control, restart, prompts: (instance) => lines(promptFile(instance)), letSpareAnswer: () => writeFileSync(join(dataDir, "spare-may-answer"), "") });
   } finally {
     await waitForExit(server, { signal: "SIGTERM" });
     await fixture.close();
@@ -136,12 +137,25 @@ it("asks a chat's own model on an engine that reads signed out; when that engine
 it("keeps the sign-in failure when the bot's model is on the same signed-out engine", async () => {
   await withEngines(async (fixture) => {
     const { bot, threadId, thread } = await botWithOwnModel(fixture, { instanceId: "claude", model: "claude-opus-5" });
-    await fixture.restart({ claude: "signed-out" });
+    await fixture.restart({ claude: "signed-out", spare: "missing" });
     const messages = await sendAndSettle(fixture, bot.id, threadId, "SAME_ENGINE_SIGN_IN_7N", "failed");
     expect(messages.filter(notice)).toHaveLength(0);
     expect(messages.findLast((message) => message.kind === "activity" && message.tool?.name?.startsWith("error:"))?.tool)
       .toMatchObject({ ok: false, setup: true });
     expect(fixture.prompts("claude")).toHaveLength(1);
     expect(await thread()).toMatchObject({ modelSelection: { instanceId: "claude", model: "claude-opus-5" }, followsBotModel: false });
+  });
+}, 120_000);
+
+it("has another signed-in AI answer when the chat's AI is signed out, also when that other AI was not looked at yet since the start", async () => {
+  await withEngines(async (fixture) => {
+    const { bot, threadId } = await botWithOwnModel(fixture, { instanceId: "claude", model: "claude-opus-5" });
+    await fixture.restart({ claude: "signed-out", spare: "slow" });
+    await sendAndSettle(fixture, bot.id, threadId, "ANSWERED_BY_THE_OTHER_AI_8P", "failed");
+    expect(fixture.prompts(SPARE)).toHaveLength(0);
+    fixture.letSpareAnswer();
+    await expect.poll(() => fixture.prompts(SPARE).length, { timeout: 30_000 }).toBe(1);
+    expect((await fixture.control("wait", "--bot", bot.id, "--task", threadId, "--timeout", "30")).status).toBe("settled");
+    expect(fixture.prompts("claude")).toHaveLength(1);
   });
 }, 120_000);

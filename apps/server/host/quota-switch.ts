@@ -8,7 +8,7 @@ import type { UsageTrigger } from "../usage-ledger.ts";
 import { resolveYourComputerAsk } from "../your-computer-consent.ts";
 
 export interface QuotaSwitchHostDeps extends Pick<QuotaSwitchDeps, "store" | "coordinator" | "turnStops" | "takeover" | "limitMode" | "hold" | "carryOn" | "language"> {
-  registry: Pick<ProviderRegistry, "instances" | "access">;
+  registry: Pick<ProviderRegistry, "instances" | "access" | "engineRead">;
   providerConfigs(): InstanceConfigMap;
   checkedTaskModelSwitch(
     current: BotRecord, raw: unknown, updateBotDefault: boolean, requireAvailableModel?: boolean,
@@ -31,7 +31,7 @@ export function createQuotaSwitchHost(deps: QuotaSwitchHostDeps) {
 
   const quotaSwitch = createQuotaSwitch({
     store, coordinator, turnStops,
-    registry: { instances: () => connectedOnly(registry.instances(), providerConfigs()) }, takeover, limitMode, hold, carryOn, language,
+    registry: { instances: () => connectedOnly(registry.instances(), providerConfigs()), firstReads: () => registry.engineRead(...registry.instances().map(({ instanceId }) => instanceId)) }, takeover, limitMode, hold, carryOn, language,
     access: instanceId => providerConfigs()[instanceId]?.access ?? registry.access(instanceId),
     gate: (thread, selection) => checkedTaskModelSwitch(thread, selection, false, true),
     busy: threadBusy,

@@ -708,8 +708,10 @@ on), by the same rules as a usage limit (another sign-in to the same AI is fine
 here, since nothing is rotated around a limit): the person's message is sent
 again there, every new turn and conversation starts there, and a conversation
 that moved goes back once the AI is signed in again in the app, or a turn on it
-works. No AI is picked for a sign-out by itself, so with no such backup nothing
-moves. A new turn tries the signed-out AI again an hour after its last refusal,
+works. A bot whose backups stand on Automatic uses the other AIs that are
+signed in, in the order its page shows; one not checked yet since the server
+started is checked first. With no other AI that can answer, nothing moves. A
+new turn tries the signed-out AI again an hour after its last refusal,
 unless its status still says signed out.
 
 ### Which engine a new bot uses
