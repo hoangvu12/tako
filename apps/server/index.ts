@@ -279,7 +279,7 @@ import { skillExport } from "./skill-export.ts";
 import { pickBotName } from "./names.ts";
 import { botMadeDefaults, newBotDefaultsSchema } from "./new-bot-defaults.ts";
 import { personTypedAWordOf, expandLearnTurnText, learnSource } from "./skill-learn.ts";
-import { createLeavingThreads } from "./thread-moves/leaving.ts"; import { createArrivingThreads } from "./thread-moves/arriving.ts"; import { threadMoveRoutes } from "./thread-moves/routes.ts";
+import { createLeavingThreads, savedThreadMoves } from "./thread-moves/leaving.ts"; import { createArrivingThreads } from "./thread-moves/arriving.ts"; import { threadMoveRoutes } from "./thread-moves/routes.ts";
 import { skillCurator, skillsReadInTurn } from "./skill-curator.ts"; import { createSkillLearning } from "./host/skill-learning.ts"; import { withThreadMcp } from "./thread-picks.ts"; import { createThreadStart } from "./host/thread-start.ts"; import { createLinkFiles } from "./carried-work/link-files.ts"; import { createProjectsElsewhere } from "./carried-work/projects-elsewhere.ts"; import { createProjectPlace, type Place } from "./host/project-place.ts"; import { createProjects } from "./projects/projects.ts"; import { createProjectLook } from "./projects/look.ts"; import { createProjectRoutes } from "./routes/projects.ts";
 import { connectedAppsForSetup, expandSetupTurnText, setupModeActive, setupSystemPrompt, type SetupConnectedApps } from "./setup-mode.ts"; import { setupTurnText, takeSetupRequest } from "./setup-request.ts"; import { setupSuggestionsFor } from "./setup-suggestions.ts"; import { createSetupRequestRoutes } from "./routes/setup-request.ts";
 import type { SkillRequestCardData } from "../../packages/shared/skill-request.ts";
@@ -1512,7 +1512,7 @@ const { turnBot, backupsHolder } = createTurnModels<BotRecord>({ thread: (botId,
 
 const turnRuns = (botId: string, threadId: string): boolean => store.taskByThread(botId, threadId)?.busy === true || directTurnDispatchClaims.has(threadId);
 function threadBusy(botId: string, threadId: string): boolean {
-  return turnRuns(botId, threadId) || movingBots.holds(botId) || threadMoves.holds(threadId);
+  return turnRuns(botId, threadId) || movingBots.holds(botId) || movingThreads.holds(threadId);
 }
 
 function parksBehindCoordination(botId: string, threadId: string): boolean {
@@ -2159,7 +2159,7 @@ const store = new Store(
   () => appLanguage() ?? Intl.DateTimeFormat().resolvedOptions().locale,
   () => cfg.profile?.name,
 );
-let leavingBots: () => MovingBot[] = () => []; const movingBots = createMovingBots({ bots: () => store.bots, leaving: () => leavingBots(), botOfThread: (threadId) => store.botByThread(threadId)?.id,
+const movingThreads = savedThreadMoves(DATA_DIR); let leavingBots: () => MovingBot[] = () => []; const movingBots = createMovingBots({ bots: () => store.bots, leaving: () => leavingBots(), botOfThread: (threadId) => store.botByThread(threadId)?.id,
   botOfAutomation: (subject, id) => (subject === "routine" ? routines?.listRoutines() : subject === "run" ? routines?.listRuns() : subject === "wait" ? botWaits.all() : webhooks.list())?.find((one) => one.id === id)?.botId });
 const outsideLineage = createOutsideLineage({
   store, activeRun: openRunIn,
@@ -8682,7 +8682,7 @@ const projectsElsewhere = createProjectsElsewhere({ dataDir: DATA_DIR, link: dev
 } });
 const movedLine = (threadId: string, state: "moved" | "stayed", name: string, why?: string) => store.appendMessage(threadId, { role: "bot", kind: "activity", tool: { name: serverLine(conversationLanguage(threadId), state === "moved" ? "server.thread.moved" : "server.thread.stayed", { name, why: why ?? "" }), ok: true }, event: { kind: "moved", state, name, ...(why ? { why } : {}) } });
 const threadMoves = createLeavingThreads({
-  dataDir: DATA_DIR, link: deviceLink, files: linkFiles, store, placeElsewhere: projectPlace.elsewhere, projectsElsewhere, runs: turnRuns, hasQueuedMessages: hasQueuedSteeredMessages, freed: drainQueuedSends,
+  dataDir: DATA_DIR, saved: movingThreads, link: deviceLink, files: linkFiles, store, placeElsewhere: projectPlace.elsewhere, projectsElsewhere, runs: turnRuns, hasQueuedMessages: hasQueuedSteeredMessages, freed: drainQueuedSends,
   whyItStays: (botId, { threadId, cwd, project, routineRunId }) => botMainThread(botId) === threadId ? "The main chat doesn't move this way: move the whole bot instead." : routineRunId || lockedThread(threadId) || chatBetweenBots(threadId) ? "This chat stays with its bot." : cwd && project ? null : "This thread works in no project, so there is nothing to move it to.",
   workUnder: (botId, threadId) => threadWorkUnder(botId, threadId) || coordinator.active().some((node) => node.job && (node.threadId === threadId || node.requester.threadId === threadId)),
   identity: (botId, threadId) => { const bot = store.ownBot(botId)!, parentId = store.taskByThread(botId, threadId)?.openedBy?.threadId; return { bot: { ownerDeviceId: deviceLink.id, botId }, botName: bot.name, ...(parentId ? { parent: { botId, botName: bot.name, threadId: parentId } } : {}), depth: Math.max(1, threadDepthHere(threadId)), ...remoteThreads.limitsOf(bot, threadId) }; },

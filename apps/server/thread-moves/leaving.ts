@@ -24,11 +24,17 @@ const LISTED_MS = 15_000;
 const moveSchema = z.object({ to: z.string(), name: z.string(), botId: z.string(), goesOn: z.boolean(), askedByPerson: z.boolean(), phase: z.enum(["waiting", "copying", "left", "dropping"]), project: z.string().optional() });
 type Move = z.infer<typeof moveSchema>;
 
+export function savedThreadMoves(dataDir: string) {
+  const { entries, save } = savedById(join(dataDir, "thread-moves-out.json"), moveSchema);
+  return { entries, save, holds: (threadId: string): boolean => ["copying", "left"].includes(entries.get(threadId)?.phase ?? "") };
+}
+
 export type Answer = { status: number; body: Record<string, unknown> };
 export type AskedBy = "person" | "bot";
 
 export interface LeavingDeps {
   dataDir: string;
+  saved: ReturnType<typeof savedThreadMoves>;
   link: DeviceLink;
   files: LinkFiles;
   store: Pick<Store, "bot" | "ownBot" | "taskByThread" | "messagesFor" | "activeLeaf" | "deleteTask">;
@@ -59,7 +65,7 @@ export function createLeavingThreads(deps: LeavingDeps) {
   const tmp = join(deps.dataDir, "tmp", "thread-moves");
   rmSync(tmp, { recursive: true, force: true });
   mkdirSync(tmp, { recursive: true, mode: 0o700 });
-  const { entries: moves, save } = savedById(join(deps.dataDir, "thread-moves-out.json"), moveSchema);
+  const { entries: moves, save } = deps.saved;
   const linesWhenAsked = new Map<string, string | undefined>();
 
   function put(threadId: string, move: Move): void {
@@ -214,7 +220,6 @@ export function createLeavingThreads(deps: LeavingDeps) {
       void leave(threadId);
     },
 
-    holds: (threadId: string): boolean => ["copying", "left"].includes(moves.get(threadId)?.phase ?? ""),
     whyNotWritable(threadId: string): string | undefined {
       const move = moves.get(threadId);
       if (move?.phase !== "left") return undefined;
