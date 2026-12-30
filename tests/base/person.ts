@@ -1,8 +1,11 @@
 import type { WireBot, WireMessage } from "../../packages/shared/wire.ts";
 import type { LiveConnection } from "./live-connection.ts";
+import type { PretendService } from "./pretend-service.ts";
 import type { Answers, PretendAi } from "./pretend-ai.ts";
 
+export interface Every { day: string; timeZone: string }
 interface Routine { id: string; name: string }
+interface Run { routineName: string; status: string }
 interface Wait { id: string; label: string }
 
 export class Person {
@@ -23,6 +26,11 @@ export class Person {
     return (await this.asks<{ bot: WireBot }>("POST", "/api/bots", { name, modelSelection })).bot;
   }
 
+  async adds(service: PretendService): Promise<void> {
+    await this.asks("POST", "/api/mcp/servers", { name: service.name, type: "http", url: await service.opens() });
+    await this.asks("PATCH", `/api/mcp/servers/${service.name}`, { enabled: true });
+  }
+
   async writes(bot: WireBot, text: string): Promise<void> {
     await this.asks("POST", `/api/bots/${bot.id}/messages`, { threadId: bot.threadId, text });
   }
@@ -31,18 +39,40 @@ export class Person {
     return (await this.asks<{ messages: WireMessage[] }>("GET", `/api/threads/${bot.threadId}/messages?limit=100`)).messages;
   }
 
-  async sees(bot: WireBot, text: string): Promise<WireMessage> {
-    return await this.#live.until(`${bot.name} says "${text}"`, async () => (await this.chatWith(bot)).find((message) => message.role === "bot" && message.text === text));
+  async hasHeard(bot: WireBot, text: string): Promise<WireMessage[]> {
+    return (await this.chatWith(bot)).filter((message) => message.role === "bot" && message.text === text);
+  }
+
+  async sees(bot: WireBot, text: string, times = 1): Promise<WireMessage> {
+    return await this.#live.until(`${bot.name} says "${text}", ${times} times`, async () => (await this.hasHeard(bot, text))[times - 1]);
+  }
+
+  async makesRoutine(bot: WireBot, name: string, prompt: string, { day, timeZone }: Every): Promise<void> {
+    const [hour, minute] = day.split(":").map(Number);
+    await this.asks("POST", "/api/routines", { botId: bot.id, name, prompt, schedule: { type: "cron", expression: `${minute} ${hour} * * *`, timeZone } });
+  }
+
+  async pausesRoutine(name: string): Promise<void> {
+    await this.asks("PATCH", await this.#addressOfRoutine(name), { enabled: false });
   }
 
   async deletesRoutine(name: string): Promise<void> {
-    const { routines } = await this.asks<{ routines: Routine[] }>("GET", "/api/routines");
-    await this.asks("DELETE", `/api/routines/${routines.find((routine) => routine.name === name)!.id}`);
+    await this.asks("DELETE", await this.#addressOfRoutine(name));
+  }
+
+  async runsOf(name: string): Promise<string[]> {
+    const { runs } = await this.asks<{ runs: Run[] }>("GET", "/api/routines");
+    return runs.filter((run) => run.routineName === name).map(({ status }) => status);
   }
 
   async cancelsWait(label: string): Promise<void> {
     const { waits } = await this.asks<{ waits: Wait[] }>("GET", "/api/waits");
     await this.asks("POST", `/api/waits/${waits.find((wait) => wait.label === label)!.id}/cancel`);
+  }
+
+  async #addressOfRoutine(name: string): Promise<string> {
+    const { routines } = await this.asks<{ routines: Routine[] }>("GET", "/api/routines");
+    return `/api/routines/${routines.find((routine) => routine.name === name)!.id}`;
   }
 
   async asks<Answer>(method: string, address: string, body?: unknown): Promise<Answer> {

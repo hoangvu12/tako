@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
-import { createServer, type AddressInfo } from "node:net";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll } from "vite-plus/test";
@@ -15,19 +15,24 @@ import { serverCommand } from "./server-command.ts";
 import { startTimeLeft, withinTimeLeft } from "./time-left.ts";
 import { onRedTell } from "./witness.ts";
 
-export interface TakoSettings { permissionMode: "auto" | "full" | "supervised" }
+export interface TakoSettings {
+  permissionMode: "auto" | "full" | "supervised";
+  startsAt?: number;
+}
 
 const END_OF_LOG = 3_000;
 
-async function freePorts(count: number): Promise<number[]> {
-  const doors = await Promise.all(Array.from({ length: count }, async () => {
-    const door = createServer().listen(0, "127.0.0.1");
-    await once(door, "listening");
-    return door;
-  }));
-  const ports = doors.map((door) => (door.address() as AddressInfo).port);
-  for (const door of doors) door.close();
-  return ports;
+const PORTS_OF_THIS_PROCESS = 10, FIRST_PORT = 20_000, PROCESSES = 1_200;
+let nextPort = FIRST_PORT + (process.pid % PROCESSES) * PORTS_OF_THIS_PROCESS;
+
+async function freePort(): Promise<number> {
+  for (;;) {
+    const port = nextPort++;
+    const door = createServer().listen(port, "127.0.0.1");
+    const isFree = await once(door, "listening").then(() => true, () => false);
+    door.close();
+    if (isFree) return port;
+  }
 }
 
 export class Tako {
@@ -39,6 +44,10 @@ export class Tako {
   readonly #webAi = new PretendWebAi(this.#ai);
   readonly #programAi = new PretendProgramAi(this.#ai);
   readonly #dataDir = join(this.#folder, "data");
+  readonly #home = `${this.#dataDir}-home`;
+  readonly #temp = join(this.#folder, "tmp");
+  readonly #programs = join(this.#folder, "programs");
+  #ports: number[] = [];
   #server: ChildProcess | undefined;
   #log = "";
   person!: Person;
@@ -51,20 +60,50 @@ export class Tako {
   }
 
   async starts(): Promise<void> {
-    const home = `${this.#dataDir}-home`, temp = join(this.#folder, "tmp"), programs = join(this.#folder, "programs");
-    for (const folder of [this.#dataDir, home, temp, programs]) mkdirSync(folder);
-    symlinkSync(process.execPath, join(programs, "node"));
-    await this.#programAi.movesInto(programs);
-    const [port, webhookPort] = await freePorts(2);
-    const url = `http://127.0.0.1:${port}`;
+    for (const folder of [this.#dataDir, this.#home, this.#temp, this.#programs]) mkdirSync(folder);
+    symlinkSync(process.execPath, join(this.#programs, "node"));
+    await this.#programAi.movesInto(this.#programs);
+    this.#ports = [await freePort(), await freePort()];
+    if (this.#settings.startsAt) this.clock.isSetTo(this.#settings.startsAt);
+    await this.#comesUp();
+    const connection = await new Person(this.#url, this.#live, this.#ai, "").asks<{ instanceId: string }>("POST", "/api/instances/openai-compat", {
+      displayName: "Pretend AI", url: await this.#webAi.opens(), key: "pretend-key", models: this.#ai.models,
+    });
+    this.person = new Person(this.#url, this.#live, this.#ai, connection.instanceId);
+  }
+
+  async isOffUntil(at: number): Promise<void> {
+    await this.#goesDown("SIGTERM");
+    this.clock.isSetTo(at);
+    await this.#comesUp();
+  }
+
+  async isKilledAndStartsAgain(): Promise<void> {
+    await this.#goesDown("SIGKILL");
+    await this.#comesUp();
+  }
+
+  async ends(): Promise<void> {
+    this.#webAi.closes();
+    this.#programAi.closes();
+    if (this.#server) await this.#goesDown("SIGTERM");
+    rmSync(this.#folder, { recursive: true, force: true, maxRetries: 5 });
+  }
+
+  get #url(): string {
+    return `http://127.0.0.1:${this.#ports[0]}`;
+  }
+
+  async #comesUp(): Promise<void> {
+    const [port, webhookPort] = this.#ports;
     const [program, ...words] = serverCommand();
     const server = spawn(program!, words, {
       cwd: this.#folder,
       stdio: ["ignore", "pipe", "pipe"],
       env: {
         TAKO_DATA_DIR: this.#dataDir, TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(webhookPort),
-        HOME: home, TMPDIR: temp, TZ: "UTC",
-        PATH: programs, TAKO_TEST_SEALED_PATH: "1", TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
+        HOME: this.#home, TMPDIR: this.#temp, TZ: "UTC",
+        PATH: this.#programs, TAKO_TEST_SEALED_PATH: "1", TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
         TAKO_DEFAULT_PERMISSION_MODE: this.#settings.permissionMode, TAKO_TEST_MOVED_CLOCK: "1",
         ...(process.env.NODE_COMPILE_CACHE ? { NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE } : {}),
       },
@@ -72,24 +111,18 @@ export class Tako {
     this.#server = server;
     for (const output of [server.stdout, server.stderr]) output.setEncoding("utf8").on("data", (piece: string) => { this.#log += piece; });
     const died = once(server, "exit").then(([code, signal]) => { throw new Error(`the server ended before it was ready: ${signal ?? code}\n${this.#log.slice(-END_OF_LOG)}`); });
-    await withinTimeLeft("the server is ready", Promise.race([this.#ready(url), died]));
-    await this.#live.open(url);
-    const connection = await new Person(url, this.#live, this.#ai, "").asks<{ instanceId: string }>("POST", "/api/instances/openai-compat", {
-      displayName: "Pretend AI", url: await this.#webAi.opens(), key: "pretend-key", models: this.#ai.models,
-    });
-    this.person = new Person(url, this.#live, this.#ai, connection.instanceId);
+    await withinTimeLeft("the server is ready", Promise.race([this.#ready(this.#url), died]));
+    await this.#live.open(this.#url);
   }
 
-  async ends(): Promise<void> {
+  async #goesDown(signal: "SIGTERM" | "SIGKILL"): Promise<void> {
+    const server = this.#server!;
+    this.#server = undefined;
     this.#live.close();
-    this.#webAi.closes();
-    this.#programAi.closes();
-    if (this.#server?.exitCode === null) {
-      const ended = once(this.#server, "exit");
-      this.#server.kill();
-      await ended;
-    }
-    rmSync(this.#folder, { recursive: true, force: true, maxRetries: 5 });
+    const isAlreadyDown = server.exitCode !== null || server.signalCode !== null;
+    if (isAlreadyDown) return;
+    server.kill(signal);
+    await once(server, "exit");
   }
 
   async #ready(url: string): Promise<void> {

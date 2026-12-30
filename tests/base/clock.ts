@@ -1,7 +1,9 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { join } from "node:path";
 import { text } from "node:stream/consumers";
+
+const SAVED_LENGTH = 64;
 
 export class Clock {
   readonly #file: string;
@@ -12,6 +14,11 @@ export class Clock {
 
   now(): number {
     return Date.now() + (existsSync(this.#file) ? this.#saved().ahead : 0);
+  }
+
+  isSetTo(at: number): void {
+    const line = `${JSON.stringify({ port: 0, ahead: at - Date.now() }).padEnd(SAVED_LENGTH)}\n`;
+    writeFileSync(this.#file, line + line);
   }
 
   async goesOnTo(until: number): Promise<void> {

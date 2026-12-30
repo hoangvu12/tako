@@ -22,7 +22,9 @@ looks at the screen or at what a pretend service received. So it keeps passing w
 - **"Must not happen" gets something behind it.** The cancelled reminder was due before the tram's. When the tram's has
   come and the cancelled one has not, it never will.
 - **Time is moved, not waited for** (`clock.goesOnTo(due)`). Everything due on the way happens, in order.
-- **Each test makes its own bots**, so the tests of a file share one server and don't see each other.
+- **Tako is switched off like a computer** (`tako.isOffUntil(…)`) and starts again on the same data, at a later time.
+- **Each test makes its own bots**, so the tests of a file share one server and don't see each other. A test that kills Tako
+  (`integration/routines-killed.integration.test.ts`) gets a file, and so a server, of its own.
 
 ## Writing one
 
