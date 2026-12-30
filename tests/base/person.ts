@@ -19,6 +19,7 @@ interface OfferedJob { messageId: string; offerId: string }
 export interface Form { messageId: string; version: number; holds: unknown }
 export interface AiAccount { id: string }
 interface Wait { id: string; label: string }
+export interface Backup { file: Buffer; password: string }
 export interface AppAccount { id: string; identity: string; needsReconnect?: true }
 export type SignIn = { authorization: string } | { cookie: string };
 
@@ -252,6 +253,35 @@ export class Person {
     const { id: botId, threadId } = bot;
     const sealed = await sealsForCard(await this.#sealKey(), { botId, threadId, messageId, requestKey: card!.requestKey!, remember: fields.remember }, secret);
     await this.asks("POST", `/api/bots/${botId}/secret-cards/${messageId}/save`, { threadId, sealed, ...fields });
+  }
+
+  async makesABackup(password: string): Promise<Backup> {
+    const { id } = await this.asks<{ id: string }>("POST", "/api/workspace-backup/export", { password });
+    const response = await fetch(`${this.#url}/api/workspace-backup/download/${id}`, { headers: this.signIn });
+    return { file: Buffer.from(await response.arrayBuffer()), password };
+  }
+
+  async opensABackup({ file, password }: Backup): Promise<{ id: string; summary: { exclusions: string[] } }> {
+    const sent = await fetch(`${this.#url}/api/workspace-backup/upload`, { method: "POST", headers: { ...this.signIn, "content-type": "application/octet-stream" }, body: new Uint8Array(file) });
+    const { id } = await sent.json() as { id: string };
+    return await this.asks("POST", "/api/workspace-backup/preview", { id, password });
+  }
+
+  async bringsBack(backup: Backup): Promise<void> {
+    const { id } = await this.opensABackup(backup);
+    await this.asks("POST", "/api/workspace-backup/restore", { id, confirmation: "REPLACE" });
+  }
+
+  async sendsAPicture(bot: WireBot, picture: Buffer, words: string): Promise<void> {
+    const saved = await fetch(`${this.#url}/api/attachments`, { method: "POST", headers: { ...this.signIn, "content-type": "image/gif" }, body: new Uint8Array(picture) });
+    const { path } = await saved.json() as { path: string };
+    await this.writes(bot, `${words}\n<attached-image path="${path}" name="picture.gif" />`);
+  }
+
+  async pictureIn(bot: WireBot): Promise<Buffer> {
+    const [, name] = (await this.chatWith(bot)).map(({ text }) => /attachments\/([^"]+)"/.exec(text ?? "")).find(Boolean)!;
+    const response = await fetch(`${this.#url}/api/attachments/${name}`, { headers: this.signIn });
+    return Buffer.from(await response.arrayBuffer());
   }
 
   async #sealKey(): Promise<SealKey> {
