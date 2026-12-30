@@ -9,6 +9,7 @@ import { botsBrowser, startsChromeOnce } from "./bots-browser.ts";
 import { Clock } from "./clock.ts";
 import { filesWith } from "./files-with.ts";
 import type { LastRelease } from "./last-release.ts";
+import { leavesLeftovers } from "./leftovers.ts";
 import { LiveConnection } from "./live-connection.ts";
 import { ManyFiles } from "./many-files.ts";
 import { MessageStore } from "./message-store.ts";
@@ -33,10 +34,12 @@ export interface TakoSettings {
   trusts?: PretendCertificate;
   offers?: PretendApp;
   startsAs?: LastRelease;
+  disk?: "nearly full";
 }
 
 type SignedIn = "with a token" | "in the app's window" | "for chats only";
 
+const MORE_ROOM_THAN_ANY_DISK_HAS_MB = "1000000000", TAKO_LOOKS_AT_THE_DISK_WITHIN_MS = 6_000;
 const END_OF_LOG = 3_000;
 
 const LONGEST_FIRST_START_OF_CHROME_MS = 60_000;
@@ -113,6 +116,11 @@ export class Tako {
 
   async isSwitchedOffAndOn(meanwhile?: () => void): Promise<void> {
     await this.isOffUntil(this.clock.now(), meanwhile);
+  }
+
+  async cleansUpByItself(): Promise<void> {
+    await this.isSwitchedOffAndOn(() => leavesLeftovers(this.#dataDir));
+    await this.clock.goesOnTo(this.clock.now() + TAKO_LOOKS_AT_THE_DISK_WITHIN_MS);
   }
 
   async getsAFinishedVoice(voice: FinishedVoice): Promise<void> {
@@ -206,6 +214,7 @@ export class Tako {
         PATH: this.#programs, TAKO_TEST_SEALED_PATH: "1", TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
         TAKO_DEFAULT_PERMISSION_MODE: this.#settings.permissionMode, TAKO_TEST_MOVED_CLOCK: "1", TAKO_SELF_HOSTED: "1", ...NO_VOICE_SERVICE, ...this.#browser, ...this.#app,
         ...(this.#settings.trusts ? { NODE_EXTRA_CA_CERTS: this.#settings.trusts.file } : {}),
+        ...(this.#settings.disk ? { TAKO_DISK_RESERVE_MB: MORE_ROOM_THAN_ANY_DISK_HAS_MB } : {}),
         ...(pageFolder ? { TAKO_STATIC_DIR: pageFolder } : {}),
         ...(process.env.NODE_COMPILE_CACHE ? { NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE } : {}),
       },
