@@ -5,7 +5,7 @@ import { app, own, startCheckInWorld, tell, type CheckInWorld } from "./testing/
 
 let world: CheckInWorld;
 beforeAll(async () => {
-  world = await startCheckInWorld();
+  world = await startCheckInWorld({ isClockMoved: true });
   await world.write(world.planner, "Plan the week.");
   await world.switchOn();
   expect(await world.nextLook()).toMatchObject({ outcome: { kind: "quiet" } });
@@ -15,7 +15,7 @@ afterAll(() => world?.close());
 it("app news wakes a helper that may only read, and the main bot turns its report into a list item, a saved fact and one message", async () => {
   const { apps, google, main, api, messages, said, nextLook, inALook, promptsTo } = world;
   for (const id of ["gmail", "slack"]) await api("POST", `/api/connectors/apps/${id}/key`, { values: apps.key }, 201);
-  google.mails = [{ id: "m1", threadId: "t1", at: Date.now(), from: "Ada <ada@example.test>", subject: "Q3 numbers", snippet: "By Friday please" }];
+  google.mails = [{ id: "m1", threadId: "t1", at: world.clock.now(), from: "Ada <ada@example.test>", subject: "Q3 numbers", snippet: "By Friday please" }];
   inALook({
     helper: [
       app("gmail", "gmail_search_email", { subject: "Q3" }),

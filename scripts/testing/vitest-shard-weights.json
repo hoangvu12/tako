@@ -90,7 +90,7 @@
   "apps/server/check-in-buying.e2e.test.ts": 214,
   "apps/server/check-in-devices.e2e.test.ts": 10,
   "apps/server/check-in-held.e2e.test.ts": 147,
-  "apps/server/check-in-telling.e2e.test.ts": 76,
+  "apps/server/check-in-telling.e2e.test.ts": 37,
   "apps/server/check-in-when.e2e.test.ts": 97,
   "apps/server/check-in.e2e.test.ts": 85,
   "apps/server/checkpoint-compaction.e2e.test.ts": 4,
