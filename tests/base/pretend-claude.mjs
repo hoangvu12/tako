@@ -1,10 +1,14 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
 import { connect } from "node:net";
+import { join } from "node:path";
 
 const [, program, ...words] = process.argv;
+const folder = process.env.CLAUDE_CONFIG_DIR ?? join(process.env.HOME, ".claude");
 const door = connect({ port: Number(readFileSync(`${program}.port`, "utf8")), host: "127.0.0.1", allowHalfOpen: true });
-door.write(`${JSON.stringify(words)}\n`);
+door.write(`${JSON.stringify({ words, folder })}\n`);
 process.stdin.pipe(door);
 door.pipe(process.stdout);
-door.on("end", () => process.stdout.write("", () => process.exit()));
+let isSignedOut = false;
+if (words[0] === "auth") door.on("data", (said) => { isSignedOut = JSON.parse(said).loggedIn === false; });
+door.on("end", () => process.stdout.write("", () => process.exit(isSignedOut ? 1 : 0)));

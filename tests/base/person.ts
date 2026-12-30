@@ -16,6 +16,7 @@ interface Run { routineName: string; status: string }
 interface MailEdits { to?: string[]; subject?: string; body?: string }
 interface OfferedJob { messageId: string; offerId: string }
 export interface Form { messageId: string; version: number; holds: unknown }
+export interface AiAccount { id: string }
 interface Wait { id: string; label: string }
 export interface AppAccount { id: string; identity: string; needsReconnect?: true }
 export type SignIn = { authorization: string } | { cookie: string };
@@ -35,8 +36,9 @@ export class Person {
     this.webAi = webAi;
   }
 
-  async makesBot(name: string, answers: Answers, ai: "web" | "program" = "web"): Promise<WireBot> {
-    const modelSelection = { instanceId: ai === "web" ? this.webAi : "claude", model: this.#ai.learns(answers) };
+  async makesBot(name: string, answers: Answers, ai: "web" | "program" | AiAccount = "web"): Promise<WireBot> {
+    const instanceId = ai === "web" ? this.webAi : ai === "program" ? "claude" : ai.id;
+    const modelSelection = { instanceId, model: this.#ai.learns(answers) };
     return (await this.asks<{ bot: WireBot }>("POST", "/api/bots", { name, modelSelection })).bot;
   }
 

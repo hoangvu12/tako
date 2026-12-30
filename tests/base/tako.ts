@@ -9,10 +9,11 @@ import { botsBrowser, startsChromeOnce } from "./bots-browser.ts";
 import { Clock } from "./clock.ts";
 import { filesWith } from "./files-with.ts";
 import { LiveConnection } from "./live-connection.ts";
-import { Person, type SignIn } from "./person.ts";
+import { Person, type AiAccount, type SignIn } from "./person.ts";
 import { PretendAi } from "./pretend-ai.ts";
 import type { PretendApp } from "./pretend-app.ts";
 import type { PretendCertificate } from "./pretend-certificate.ts";
+import type { PretendClaudeAccounts } from "./pretend-claude-accounts.ts";
 import type { PretendCheckingAi } from "./pretend-checking-ai.ts";
 import type { PretendMailbox } from "./pretend-mailbox.ts";
 import { PretendProgramAi } from "./pretend-program-ai.ts";
@@ -50,6 +51,7 @@ async function freePort(): Promise<number> {
 export class Tako {
   readonly clock: Clock;
   readonly checkingAi: PretendCheckingAi;
+  readonly claudeAccounts: PretendClaudeAccounts;
   readonly #settings: TakoSettings;
   readonly #folder = mkdtempSync(join(tmpdir(), "tako-from-outside-"));
   readonly #live = new LiveConnection();
@@ -71,6 +73,7 @@ export class Tako {
     this.#settings = settings;
     this.clock = new Clock(this.#dataDir);
     this.checkingAi = this.#ai.checking;
+    this.claudeAccounts = this.#programAi.accounts;
     onRedTell(() => `Last things on the live connection:\n${this.#live.lastSeen.join("\n")}`);
     onRedTell(() => `End of the server's log:\n${this.#log.slice(-END_OF_LOG)}`);
   }
@@ -136,6 +139,12 @@ export class Tako {
 
   async personOnAnotherDevice(signedIn: SignedIn = "with a token"): Promise<Person> {
     return new Person(this.address, this.#live, this.#ai, await this.#signsAPersonIn(signedIn), this.person.webAi);
+  }
+
+  async hasAClaudeAccount(name: string): Promise<AiAccount> {
+    const { instanceId, instances } = await this.person.asks<{ instanceId: string; instances: { instanceId: string; claudeAccount?: { configDir: string } }[] }>("POST", "/api/instances/claude-accounts", { displayName: name });
+    this.claudeAccounts.signsIn(name, instances.find((one) => one.instanceId === instanceId)!.claudeAccount!.configDir);
+    return { id: instanceId };
   }
 
   async connects(mailbox: PretendMailbox): Promise<void> {

@@ -8,6 +8,7 @@ interface Said { role: string; content: string | null; tool_call_id?: string }
 interface Asked { model: string; stream?: boolean; messages: Said[]; tools?: { function: { name: string } }[] }
 
 class TurnOverTheWeb implements Turn {
+  readonly signedInAs = "the web AI";
   static #made = 0;
   readonly #resultOf: Map<string, TurnOverTheWeb>;
   readonly #tools: string[];
