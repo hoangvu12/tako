@@ -51,8 +51,10 @@ describe("a bot on another computer that is asked to copy a voice", { timeout: 9
     expect((await ask(here, "POST", `${place}/make?${onDevice}`, yes, {})).status, "no person pressed").toBe(403);
     expect((await ask(here, "POST", `${place}/make?${onDevice}`, yes, await signedIn(here))).status, "the press counts, and there is no recording yet").toBe(409);
 
+    const before = events.frames.length;
     await ask(here, "DELETE", `${place}?${onDevice}`);
-    await events.until((frame) => frame.kind === "own-voices" && frame.relayedFrom === there.id, 20_000);
+    const isToldToAskAgain = () => events.frames.slice(before).some(({ kind, relayedFrom }) => relayedFrom === there.id && ["own-voices", "lists.stale"].includes(kind));
+    await expect.poll(isToldToAskAgain, POLL).toBe(true);
     await expect.poll(card, POLL).toMatchObject({ ended: { as: "cancelled", name: "Ada" } });
     events.close();
   });

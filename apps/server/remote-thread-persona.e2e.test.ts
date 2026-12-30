@@ -75,7 +75,7 @@ const threadIdOf = (receipt: string | undefined) => /thread id: ([\w-]+)/.exec(r
 const dumpOf = (title: string) => dumpWith(`Do ${title}.`);
 
 async function dumpWith(text: string): Promise<string> {
-  const find = () => readdirSync(files().serverADumps).map((name) => readFileSync(join(files().serverADumps, name), "utf8")).find((dump) => dump.includes(text));
+  const find = () => readdirSync(files().serverADumps).filter((name) => name.endsWith(".json")).map((name) => readFileSync(join(files().serverADumps, name), "utf8")).find((dump) => dump.includes(text));
   await expect.poll(find, { timeout: 30_000 }).toBeDefined();
   return find()!;
 }
