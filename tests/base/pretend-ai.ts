@@ -24,9 +24,24 @@ export class PretendAi {
   everythingGiven = "";
   readonly #answers = new Map<string, Answers>();
   readonly #asked: string[] = [];
+  readonly #waiting = new Set<{ tool: string; since: number }>();
 
   constructor() {
     onRedTell(() => `The pretend AI was asked, newest last:\n${this.#asked.slice(-LAST_ASKED).join("\n")}`);
+    onRedTell(() => {
+      const waiting = [...this.#waiting].map(({ tool, since }) => `${tool}, for ${((performance.now() - since) / 1000).toFixed(1)} s`);
+      return `The bots' commands without an answer yet: ${waiting.join("; ") || "none"}`;
+    });
+  }
+
+  async waitsFor<Result>(tool: string, answer: Promise<Result>): Promise<Result> {
+    const command = { tool, since: performance.now() };
+    this.#waiting.add(command);
+    try {
+      return await answer;
+    } finally {
+      this.#waiting.delete(command);
+    }
   }
 
   learns(answers: Answers): string {

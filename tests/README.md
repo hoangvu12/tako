@@ -38,7 +38,8 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
 ## How to
 
 - **Name the line on the map.** `"T-X1"` and `"X1.1"` stand in `map/map.ts`. Each sentence of a case is one `step`, word for
-  word. A red test says in which step it went red and which sentences are not shown to work. A line without a test is
+  word. A red test says in which step it went red and which sentences are not shown to work. It also names each
+  command of a bot that had no answer yet, and for how long: a hanging command, or only a slow machine. A line without a test is
   refused, and so is a test without a line.
 - **Get a server.** `takoForThisFile({ permissionMode, startsAt })` starts one for the file, in an empty folder, and ends it.
   The tests of a file share it and run one after the other, so each makes its own bots. A test that kills Tako or cannot

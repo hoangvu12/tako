@@ -29,11 +29,11 @@ class TurnInTheProgram implements Turn {
   async uses(tool: string, input: Record<string, unknown>): Promise<string> {
     const id = `toolu-${++TurnInTheProgram.#made}`;
     this.#says({ type: "assistant", message: { content: [{ type: "tool_use", id, name: `mcp__agents__${tool}`, input }] } });
-    const response = await fetch(this.#tools.url, {
+    const response = await this.#ai.waitsFor(tool, fetch(this.#tools.url, {
       method: "POST",
       headers: { "content-type": "application/json", accept: "application/json, text/event-stream", ...this.#tools.headers },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: tool, arguments: input } }),
-    });
+    }));
     const { result } = await response.json() as { result: { isError?: boolean; content: { text: string }[] } };
     this.#ai.everythingGiven += JSON.stringify(result);
     this.#says({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: id, is_error: result.isError === true, content: result.content }] } });

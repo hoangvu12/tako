@@ -11,10 +11,12 @@ class TurnOverTheWeb implements Turn {
   static #made = 0;
   readonly #resultOf: Map<string, TurnOverTheWeb>;
   readonly #tools: string[];
+  readonly #ai: PretendAi;
   #reply: ServerResponse;
   #result = Promise.withResolvers<string>();
 
-  constructor(reply: ServerResponse, tools: string[], resultOf: Map<string, TurnOverTheWeb>) {
+  constructor(reply: ServerResponse, tools: string[], resultOf: Map<string, TurnOverTheWeb>, ai: PretendAi) {
+    this.#ai = ai;
     this.#reply = reply;
     this.#tools = tools;
     this.#resultOf = resultOf;
@@ -23,7 +25,7 @@ class TurnOverTheWeb implements Turn {
   async uses(tool: string, input: Record<string, unknown>): Promise<string> {
     this.#result = Promise.withResolvers();
     this.#resultOf.set(this.#calls(tool, input), this);
-    return (JSON.parse(await this.#result.promise) as { result: string }).result;
+    return (JSON.parse(await this.#ai.waitsFor(tool, this.#result.promise)) as { result: string }).result;
   }
 
   goesOn(result: string, reply: ServerResponse): void {
@@ -103,7 +105,7 @@ export class PretendWebAi {
       return;
     }
     const answer = this.#ai.answerTo(model, newest);
-    const turn = new TurnOverTheWeb(reply, tools.map((tool) => tool.function.name), this.#resultOf);
+    const turn = new TurnOverTheWeb(reply, tools.map((tool) => tool.function.name), this.#resultOf, this.#ai);
     turn.says(await answer(turn));
   }
 }
