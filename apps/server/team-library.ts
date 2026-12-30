@@ -6,15 +6,6 @@ const MAX_MANIFEST_BYTES = 1_000_000;
 
 type Fetcher = typeof fetch;
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  Boolean(value) && typeof value === "object" && !Array.isArray(value);
-
-/** Teams people publish on GitHub can come from another project, whose files say `openmaus.team` and the like. */
-function fromLibraryFormat(value: JsonValue): JsonValue {
-  if (!isRecord(value) || typeof value.format !== "string") return value;
-  return { ...value, format: value.format.replace(/^openmaus\./, "tako.") };
-}
-
 async function fetchJson(url: string, maxBytes: number, fetcher: Fetcher): Promise<JsonValue> {
   const response = await fetcher(url, {
     headers: { accept: "application/json, text/plain;q=0.9" },
@@ -30,7 +21,7 @@ async function fetchJson(url: string, maxBytes: number, fetcher: Fetcher): Promi
   const raw = await response.text();
   if (Buffer.byteLength(raw) > maxBytes) throw new Error("The remote team file is too large");
   try {
-    return fromLibraryFormat(parseJson(raw));
+    return parseJson(raw);
   } catch {
     throw new Error("GitHub did not return valid JSON");
   }
@@ -68,7 +59,7 @@ function safeSegment(value: string): boolean {
   return /^[A-Za-z0-9._-]+$/.test(value) && value !== "." && value !== "..";
 }
 
-/** Public GitHub Markdown playbooks and legacy JSON team files only; other hosts never reach server fetch. */
+/** Public GitHub Markdown playbooks and JSON team files only; other hosts never reach server fetch. */
 export function githubManifestUrls(input: string): string[] {
   let url: URL;
   try {
@@ -88,10 +79,8 @@ export function githubManifestUrls(input: string): string[] {
       return [
         `https://raw.githubusercontent.com/${owner}/${repo}/main/botmrr.md`,
         `https://raw.githubusercontent.com/${owner}/${repo}/main/team.md`,
-        `https://raw.githubusercontent.com/${owner}/${repo}/main/team.mausteam.json`,
         `https://raw.githubusercontent.com/${owner}/${repo}/master/botmrr.md`,
         `https://raw.githubusercontent.com/${owner}/${repo}/master/team.md`,
-        `https://raw.githubusercontent.com/${owner}/${repo}/master/team.mausteam.json`,
       ];
     }
     if (parts.length >= 5 && (parts[2] === "blob" || parts[2] === "raw")) {
@@ -106,7 +95,7 @@ export function githubManifestUrls(input: string): string[] {
     return [`https://raw.githubusercontent.com/${parts.join("/")}`];
   }
 
-  throw new Error("Paste a GitHub repository, Markdown playbook, or legacy JSON team link");
+  throw new Error("Paste a GitHub repository, Markdown playbook, or JSON team file link");
 }
 
 export async function fetchGithubTeam(input: string, fetcher: Fetcher = fetch): Promise<ParsedShareableTeam> {
@@ -118,5 +107,5 @@ export async function fetchGithubTeam(input: string, fetcher: Fetcher = fetch): 
       if (urls.length === 1 || (error as { status?: number }).status !== 404) throw error;
     }
   }
-  throw Object.assign(new Error("No botmrr.md, team.md, or legacy team file was found in that repository"), { status: 404 });
+  throw Object.assign(new Error("No botmrr.md or team.md was found in that repository"), { status: 404 });
 }

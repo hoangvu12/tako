@@ -36,32 +36,41 @@ describe("a team from a GitHub link", () => {
     expect(githubManifestUrls("https://github.com/acme/team")).toEqual([
       "https://raw.githubusercontent.com/acme/team/main/botmrr.md",
       "https://raw.githubusercontent.com/acme/team/main/team.md",
-      "https://raw.githubusercontent.com/acme/team/main/team.mausteam.json",
       "https://raw.githubusercontent.com/acme/team/master/botmrr.md",
       "https://raw.githubusercontent.com/acme/team/master/team.md",
-      "https://raw.githubusercontent.com/acme/team/master/team.mausteam.json",
     ]);
-    expect(githubManifestUrls("https://github.com/acme/team/blob/main/presets/seo.mausteam.json")).toEqual([
-      "https://raw.githubusercontent.com/acme/team/main/presets/seo.mausteam.json",
+    expect(githubManifestUrls("https://github.com/acme/team/blob/main/presets/seo.json")).toEqual([
+      "https://raw.githubusercontent.com/acme/team/main/presets/seo.json",
     ]);
-    expect(githubManifestUrls("https://raw.githubusercontent.com/acme/team/main/team.mausteam.json")).toEqual([
-      "https://raw.githubusercontent.com/acme/team/main/team.mausteam.json",
+    expect(githubManifestUrls("https://raw.githubusercontent.com/acme/team/main/presets/seo.json")).toEqual([
+      "https://raw.githubusercontent.com/acme/team/main/presets/seo.json",
     ]);
     expect(() => githubManifestUrls("http://example.com/team.json")).toThrow("public HTTPS GitHub");
     expect(() => githubManifestUrls("https://github.com/acme/team/blob/main/run.sh")).toThrow("Markdown playbook");
   });
 
   it("falls back from main to master for a repository link", async () => {
+    const playbook = readFileSync(join(import.meta.dirname, "..", "..", "packages", "shared", "package-fixtures", "legacy-botmrr.v1.md"), "utf8");
     const fetcher = vi.fn(async (url: string | URL | Request) =>
-      String(url).endsWith("team.mausteam.json") && String(url).includes("/master/")
-        ? response({ ...manifest, format: "openmaus.team" })
-        : response({}, 404),
+      String(url).endsWith("/master/team.md") ? new Response(playbook) : response({}, 404),
     ) as unknown as typeof fetch;
 
     const loaded = await fetchGithubTeam("https://github.com/acme/team", fetcher);
-    if (loaded.format !== "tako.team") throw new Error("expected a legacy team");
+    if (loaded.format !== "tako.package") throw new Error("expected a playbook");
+    expect(loaded.package.name).toBe("Signal Desk");
+    expect(fetcher).toHaveBeenCalledTimes(4);
+  });
+
+  it.each([1, 2])("loads a plain team file of version %i from its own link", async (version) => {
+    const fetcher = (async () => response({ ...manifest, version })) as unknown as typeof fetch;
+    const loaded = await fetchGithubTeam("https://github.com/acme/team/blob/main/presets/seo.json", fetcher);
+    if (loaded.format !== "tako.team") throw new Error("expected a team file");
     expect(loaded.team.members[0]?.name).toBe("Ada");
-    expect(fetcher).toHaveBeenCalledTimes(6);
+  });
+
+  it("refuses a team file in another app's format", async () => {
+    const fetcher = (async () => response({ ...manifest, format: "other.team" })) as unknown as typeof fetch;
+    await expect(fetchGithubTeam("https://github.com/acme/team/blob/main/presets/seo.json", fetcher)).rejects.toThrow("not a Tako team file");
   });
 
   it("says a repository has no team file, and names GitHub's answer for a link to one file", async () => {
