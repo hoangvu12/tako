@@ -1,5 +1,7 @@
 import { test } from "vite-plus/test";
 import { mapped, type CaseOf, type LineOf, type TestNumber } from "../map/map.ts";
+import { startTimeLeft } from "./time-left.ts";
+import { unlessSomebodyComplains, whatWasSeen } from "./witness.ts";
 
 export type Step<Line> = <Result>(line: Line, act: () => Promise<Result>) => Promise<Result>;
 
@@ -7,17 +9,18 @@ export function mappedTest<T extends TestNumber, C extends CaseOf<T>>(number: T,
   const { says, cases: mappedCases } = mapped[number]!;
   test(`${number} ${cases.join(" ")}: ${says}`, async () => {
     const notReached = new Set<string>(cases.flatMap((one) => mappedCases[one]!));
+    startTimeLeft();
     let underWay = "before the first step";
     try {
-      await story(async (line, act) => {
+      await unlessSomebodyComplains(() => story(async (line, act) => {
         underWay = `in the step "${line}"`;
         const result = await act();
         notReached.delete(line as string);
         underWay = `after the step "${line}"`;
         return result;
-      });
+      }));
     } catch (error) {
-      throw new Error(`${number} went red ${underWay}. Not shown to work: ${[...notReached].join(" | ")}`, { cause: error });
+      throw new Error(`${number} went red ${underWay}. Not shown to work: ${[...notReached].join(" | ")}\n\n${(error as Error).message}\n\n${whatWasSeen()}\n`, { cause: error });
     }
     if (notReached.size > 0) throw new Error(`${number} ended without these steps: ${[...notReached].join(" | ")}`);
   });

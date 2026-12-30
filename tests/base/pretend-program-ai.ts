@@ -1,0 +1,110 @@
+import { chmodSync, copyFileSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer, type AddressInfo, type Socket } from "node:net";
+import { join } from "node:path";
+import { createInterface } from "node:readline";
+import { fileURLToPath } from "node:url";
+import type { PretendAi, Turn } from "./pretend-ai.ts";
+
+interface ToolServer { url: string; headers: Record<string, string> }
+interface Heard { type: string; request_id?: string; request?: { subtype: string }; message?: { content: string | { text?: string }[] } }
+
+const VERSION = "2.1.354 (Claude Code)\n";
+const USAGE = { input_tokens: 10, output_tokens: 5 };
+
+const wordAfter = (words: string[], flag: string) => words.includes(flag) ? words[words.indexOf(flag) + 1] : undefined;
+
+class TurnInTheProgram implements Turn {
+  static #made = 0;
+  readonly #says: (frame: Record<string, unknown>) => void;
+  readonly #tools: ToolServer;
+
+  constructor(says: (frame: Record<string, unknown>) => void, tools: ToolServer) {
+    this.#says = says;
+    this.#tools = tools;
+  }
+
+  async uses(tool: string, input: Record<string, unknown>): Promise<string> {
+    const id = `toolu-${++TurnInTheProgram.#made}`;
+    this.#says({ type: "assistant", message: { content: [{ type: "tool_use", id, name: `mcp__agents__${tool}`, input }] } });
+    const response = await fetch(this.#tools.url, {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json, text/event-stream", ...this.#tools.headers },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: tool, arguments: input } }),
+    });
+    const { result } = await response.json() as { result: { isError?: boolean; content: { text: string }[] } };
+    this.#says({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: id, is_error: result.isError === true, content: result.content }] } });
+    return result.content.map(({ text }) => text).join("\n");
+  }
+}
+
+export class PretendProgramAi {
+  readonly #ai: PretendAi;
+  readonly #door = createServer({ allowHalfOpen: true }, (caller) => void this.#answers(caller).catch((error: Error) => {
+    const theServerEndedTheProgram = error === caller.errored;
+    if (theServerEndedTheProgram) return;
+    this.#ai.refuses(error);
+    caller.end();
+  }));
+
+  constructor(ai: PretendAi) {
+    this.#ai = ai;
+  }
+
+  async movesInto(folder: string): Promise<void> {
+    await new Promise<void>((resolve) => this.#door.listen(0, "127.0.0.1", resolve));
+    const program = join(folder, "claude");
+    writeFileSync(`${program}.port`, String((this.#door.address() as AddressInfo).port));
+    copyFileSync(fileURLToPath(new URL("pretend-claude.mjs", import.meta.url)), program);
+    chmodSync(program, 0o755);
+  }
+
+  closes(): void {
+    this.#door.close();
+  }
+
+  async #answers(caller: Socket): Promise<void> {
+    caller.on("error", () => {});
+    const lines = createInterface({ input: caller })[Symbol.asyncIterator]();
+    const started = await lines.next();
+    const endedAtOnce = started.done;
+    if (endedAtOnce) return void caller.end();
+    const words = JSON.parse(started.value) as string[];
+    if (words[0] === "--version") caller.end(VERSION);
+    else if (words[0] === "auth" && words[1] === "status") caller.end(JSON.stringify({ loggedIn: true, authMethod: "claude.ai", apiProvider: "firstParty" }));
+    else if (wordAfter(words, "--output-format") === "stream-json") await this.#talks(words, lines, caller);
+    else if (wordAfter(words, "--output-format") === "json") await this.#writesOnce(lines, caller);
+    else throw new Error(`it was started in a way it does not know: ${words.join(" ").slice(0, 400)}`);
+  }
+
+  async #writesOnce(lines: AsyncIterable<string>, caller: Socket): Promise<void> {
+    let prompt = "";
+    for await (const line of lines) prompt += `${line}\n`;
+    caller.end(JSON.stringify({ type: "result", is_error: false, result: this.#ai.answerToSideRequest(prompt), usage: USAGE, total_cost_usd: 0 }));
+  }
+
+  async #talks(words: string[], lines: AsyncIterable<string>, caller: Socket): Promise<void> {
+    const model = wordAfter(words, "--model"), config = wordAfter(words, "--mcp-config");
+    const tools = config && (JSON.parse(readFileSync(config, "utf8")) as { mcpServers: { agents: ToolServer } }).mcpServers.agents;
+    const says = (frame: Record<string, unknown>) => { caller.write(`${JSON.stringify({ session_id: "pretend-session", ...frame })}\n`); };
+    for await (const line of lines) {
+      const heard = JSON.parse(line) as Heard;
+      if (heard.type === "control_request") {
+        const response = heard.request!.subtype === "initialize" ? { models: this.#ai.models.map((value) => ({ value, displayName: value })) } : {};
+        says({ type: "control_response", response: { subtype: "success", request_id: heard.request_id, response } });
+      } else if (heard.type === "user" && model && tools) {
+        await this.#takesTurn(model, tools, heard, says);
+      } else throw new Error(`it heard a line it does not know: ${line.slice(0, 400)}`);
+    }
+    caller.end();
+  }
+
+  async #takesTurn(model: string, tools: ToolServer, { message }: Heard, says: (frame: Record<string, unknown>) => void): Promise<void> {
+    const content = message!.content;
+    const said = typeof content === "string" ? content : content.map(({ text = "" }) => text).join("\n");
+    const turn = new TurnInTheProgram(says, tools);
+    says({ type: "system", subtype: "init", model, tools: [] });
+    const text = await this.#ai.answerTo(model, said)(turn);
+    await turn.uses("send_message", { text, end_turn: true });
+    says({ type: "result", subtype: "success", is_error: false, stop_reason: "end_turn", total_cost_usd: 0, usage: USAGE });
+  }
+}

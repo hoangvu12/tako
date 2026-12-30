@@ -89,7 +89,8 @@ sign-ins or data are at stake. Extend an existing one first. A new unit test is 
 
 A test in `tests/` knows Tako only from outside: it starts the server as a program, uses the addresses the page uses and
 looks at what comes back or at the screen. It opens with its line of the map, `tests/map/map.ts`, through `mappedTest()`,
-and waits for what happens, never for a time.
+and waits for what happens, never for a time. [`tests/README.md`](../tests/README.md) shows a good example, and how a new
+test is seen red once.
 
 Older tests stand beside the code they test. Everything runs with `pnpm test`. Two places to start:
 

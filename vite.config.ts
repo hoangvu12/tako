@@ -61,7 +61,7 @@ export default mergeConfig(web, defineConfig({
       },
       {
         files: FROM_OUTSIDE,
-        excludeFiles: ["tests/map/**"],
+        excludeFiles: ["tests/map/**", "tests/base/server-command.ts"],
         jsPlugins: [{ name: "from-outside", specifier: fileURLToPath(new URL("./scripts/testing/from-outside-rule.mjs", import.meta.url)) }],
         rules: { "from-outside/only-from-outside": "error" },
       },

@@ -36,7 +36,7 @@ export default mergeConfig(
       hookTimeout: hostTimeout(30_000),
       projects: [
         { extends: true, test: { name: "app", exclude: [FROM_OUTSIDE] } },
-        { extends: false, root, test: { name: "from-outside", include: [FROM_OUTSIDE], maxWorkers: FILES_AT_ONCE, testTimeout: 20_000 } },
+        { extends: false, root, test: { name: "from-outside", include: [FROM_OUTSIDE], maxWorkers: FILES_AT_ONCE, testTimeout: 20_000, hookTimeout: 20_000 } },
       ],
     },
   }),

@@ -1,0 +1,96 @@
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
+import { json } from "node:stream/consumers";
+import type { PretendAi, Turn } from "./pretend-ai.ts";
+
+interface Said { role: string; content: string | null; tool_call_id?: string }
+interface Asked { model: string; stream?: boolean; messages: Said[]; tools?: { function: { name: string } }[] }
+
+class TurnOverTheWeb implements Turn {
+  static #made = 0;
+  readonly #resultOf: Map<string, TurnOverTheWeb>;
+  readonly #tools: string[];
+  #reply: ServerResponse;
+  #result = Promise.withResolvers<string>();
+
+  constructor(reply: ServerResponse, tools: string[], resultOf: Map<string, TurnOverTheWeb>) {
+    this.#reply = reply;
+    this.#tools = tools;
+    this.#resultOf = resultOf;
+  }
+
+  async uses(tool: string, input: Record<string, unknown>): Promise<string> {
+    this.#result = Promise.withResolvers();
+    this.#resultOf.set(this.#calls(tool, input), this);
+    return await this.#result.promise;
+  }
+
+  goesOn(result: string, reply: ServerResponse): void {
+    this.#reply = reply;
+    this.#result.resolve(result);
+  }
+
+  says(text: string): void {
+    this.#calls("send_message", { text, end_turn: true });
+  }
+
+  #calls(tool: string, input: Record<string, unknown>): string {
+    const id = `call-${++TurnOverTheWeb.#made}`;
+    const offered = this.#tools.find((name) => name.endsWith(`_${tool}`));
+    const asked = offered ? { name: offered, arguments: JSON.stringify(input) } : { name: "agents_use_tool", arguments: JSON.stringify({ name: tool, arguments: input }) };
+    const frame = (delta: Record<string, unknown>, finish_reason: string | null) => `data: ${JSON.stringify({ choices: [{ index: 0, delta, finish_reason }] })}\n\n`;
+    this.#reply.writeHead(200, { "content-type": "text/event-stream" });
+    this.#reply.end(frame({ tool_calls: [{ index: 0, id, type: "function", function: asked }] }, null) + frame({}, "tool_calls") + "data: [DONE]\n\n");
+    return id;
+  }
+}
+
+export class PretendWebAi {
+  readonly #ai: PretendAi;
+  readonly #resultOf = new Map<string, TurnOverTheWeb>();
+  readonly #server: Server;
+
+  constructor(ai: PretendAi) {
+    this.#ai = ai;
+    this.#server = createServer((request, reply) => void this.#answers(request, reply).catch((error: Error) => {
+      ai.refuses(new Error(`${request.method} ${request.url}: ${error.message}`, { cause: error }));
+      reply.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: { message: error.message } }));
+    }));
+  }
+
+  async opens(): Promise<string> {
+    await new Promise<void>((resolve) => this.#server.listen(0, "127.0.0.1", resolve));
+    return `http://127.0.0.1:${(this.#server.address() as AddressInfo).port}/v1`;
+  }
+
+  closes(): void {
+    this.#server.closeAllConnections();
+    this.#server.close();
+  }
+
+  async #answers(request: IncomingMessage, reply: ServerResponse): Promise<void> {
+    if (request.method === "GET") {
+      const isModelList = request.url === "/v1/models";
+      reply.writeHead(isModelList ? 200 : 404, { "content-type": "application/json" }).end(JSON.stringify(isModelList ? { data: this.#ai.models.map((id) => ({ id })) } : {}));
+      return;
+    }
+    const { model, stream, messages, tools = [] } = await json(request) as Asked;
+    const newest = messages.at(-1)!.content!;
+    if (!stream) {
+      const content = this.#ai.answerToSideRequest(messages[0]!.content!);
+      reply.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }] }));
+      return;
+    }
+    const result = messages.findLast(({ tool_call_id }) => tool_call_id !== undefined && this.#resultOf.has(tool_call_id));
+    if (result) {
+      const turn = this.#resultOf.get(result.tool_call_id!)!;
+      this.#resultOf.delete(result.tool_call_id!);
+      this.#ai.hears(`${model} got back`, result.content!.slice(0, 300));
+      turn.goesOn(result.content!, reply);
+      return;
+    }
+    const answer = this.#ai.answerTo(model, newest);
+    const turn = new TurnOverTheWeb(reply, tools.map((tool) => tool.function.name), this.#resultOf);
+    turn.says(await answer(turn));
+  }
+}

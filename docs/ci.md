@@ -5,7 +5,9 @@
   nearest and quickest first, up to 1,400 recorded seconds, loading not counted. A test that starts the whole server as its own program imports
   nothing, so for each changed server file the five end-to-end tests that most often changed together with it
   (`scripts/testing/changed-together.mjs`) count as one import away, and so does a test in `tests/` whose line of the map
-  (`tests/map/map.ts`) names the changed code. What this leaves out runs on `main` after the merge.
+  (`tests/map/map.ts`) names the changed code. A new or changed test in `tests/` also runs on the server of the version before,
+  where the log says whether it is red, and then five times on the branch's own; when `tests/base/` changed, every test in
+  `tests/` runs three times more (`scripts/testing/new-tests.mjs`). What this leaves out runs on `main` after the merge.
   A word that only a page shows does not set off the server's tests: when no changed line of the language files is one the server
   can say (`apps/server/server-line-keys.ts`), a test that reaches the language files only through the two server files that read them stays out. A test that
   imports or opens a language file itself, or reaches one through the page's code, still runs, and so do the languages step and `apps/web/src/locales/`. When a line of the

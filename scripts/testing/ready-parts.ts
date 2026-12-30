@@ -15,11 +15,15 @@ const tests = (await vitest.globTestSpecifications()).map((spec) => weightKey(ro
 await vitest.close();
 
 const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 1 << 28 });
-const before = (file: string) => git("show", `${git("merge-base", process.env.BASE!, "HEAD").trim()}:${file}`);
+const versionBefore = git("merge-base", process.env.BASE!, "HEAD").trim();
+const before = (file: string) => git("show", `${versionBefore}:${file}`);
 const after = (file: string) => readFileSync(join(root, file), "utf8");
 
 const numbers = Object.keys(mapped).filter((number) => mapped[number]!.code.some((start) => changed.some((file) => file.startsWith(start))));
-const fitting = tests.filter((file) => file.startsWith("tests/") && numbers.some((number) => after(file).includes(`"${number}"`)));
+const fromOutside = tests.filter((file) => file.startsWith("tests/"));
+const fitting = fromOutside.filter((file) => numbers.some((number) => after(file).includes(`"${number}"`)));
+const newTests = fromOutside.filter((file) => changed.includes(file));
+const onChangedBase = changed.some((file) => file.startsWith("tests/base/")) ? fromOutside : [];
 
 const weights = loadShardWeights(root);
 const { files, language } = testsAround({ tests, changed, together: [...together, ...fitting], weights, before, after });
@@ -28,4 +32,4 @@ const parts = JSON.stringify(Array.from({ length: count }, (_, i) => i + 1));
 
 console.log(`Languages: ${language}`);
 console.log(`${files.length} test files, ~${Math.round(seconds)}s recorded, parts: ${parts}`);
-appendFileSync(process.env.GITHUB_OUTPUT ?? "/dev/stdout", `parts=${parts}\nfiles=${files.join(" ")}\n`);
+appendFileSync(process.env.GITHUB_OUTPUT ?? "/dev/stdout", `parts=${parts}\nfiles=${files.join(" ")}\nbefore=${versionBefore}\nnew-tests=${newTests.join(" ")}\non-changed-base=${onChangedBase.join(" ")}\n`);
