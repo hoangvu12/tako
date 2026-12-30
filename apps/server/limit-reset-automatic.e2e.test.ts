@@ -2,8 +2,8 @@ import { expect, it } from "vite-plus/test";
 import { codex, withLimitFixture, messagesOf, recoveryLines } from "./testing/limit-reset-fixture.ts";
 
 it("with another AI signed in and no backup chosen, that AI carries the turn on by itself and the conversation goes back after the reset", async () => {
-  await withLimitFixture({}, async ({ api, control, limit, lift, claudePrompts, evidence }) => {
-    const resetsAt = Math.floor(Date.now() / 1000) + 20;
+  await withLimitFixture({ isClockMoved: true }, async ({ api, control, limit, lift, claudePrompts, evidence, clock }) => {
+    const resetsAt = Math.floor(clock.now() / 1000) + 60;
     limit(resetsAt);
     const { bot } = await control("new-bot", "--name", "Kai");
     const threadId = bot.activeTaskId;
@@ -18,7 +18,14 @@ it("with another AI signed in and no backup chosen, that AI carries the turn on 
     expect((await task(threadId)).modelSelection.instanceId).toBe("codex");
 
     lift();
-    await expect.poll(() => Date.now() > resetsAt * 1000 + 500, { timeout: 40_000, interval: 500 }).toBe(true);
+    await clock.moveTo(resetsAt * 1000 - 4_000);
+    await control("send", "--bot", bot.id, "--task", threadId, "--text", "Add a budget");
+    expect((await control("wait", "--bot", bot.id, "--task", threadId, "--timeout", "30")).status).toBe("settled");
+    expect((await task(threadId)).modelSelection.instanceId, "before the reset the conversation stays on Codex").toBe("codex");
+    expect(recoveryLines(await messagesOf(api, threadId))).toEqual(recoveryLines(moved));
+    expect(claudePrompts(), "Claude is not asked before the reset").toHaveLength(1);
+
+    await clock.moveTo(resetsAt * 1000 + 500);
     await control("send", "--bot", bot.id, "--task", threadId, "--text", "Now polish it");
     expect((await control("wait", "--bot", bot.id, "--task", threadId, "--timeout", "30")).status).toBe("settled");
     const back = await messagesOf(api, threadId);
@@ -37,7 +44,7 @@ it("after a restart, a new conversation still starts on the backup that carries 
     const threadId = bot.activeTaskId;
     const reply = async (id: string) => (await messagesOf(api, id)).findLast((message) => message.role === "bot" && message.kind === "text")?.text;
     await control("send", "--bot", bot.id, "--task", threadId, "--text", "Draft the launch plan");
-    await expect.poll(() => reply(threadId), { timeout: 40_000 }).toBe("done from fake codex");
+    await expect.poll(() => reply(threadId), { timeout: 30_000 }).toBe("done from fake codex");
     expect(claudePrompts()).toHaveLength(1);
 
     await restart();
