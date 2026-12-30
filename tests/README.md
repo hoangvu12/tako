@@ -46,7 +46,7 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
 - **Make a bot.** `person.makesBot(name, answers)`. The key is a piece of what the bot hears, the function is what it does:
   `turn.uses(tool, input)` calls one of its tools and gives back what the tool said, the returned text is its answer. When
   several keys fit, the one said last counts. When none fits, the pretend AI refuses and the test goes red at once. A last `"program"` gives the bot the pretend
-  Claude program instead of the pretend web AI. When a tool failed, let the answer say so ("I can't …", "It was blocked"),
+  Claude program instead of the pretend web AI; each of its turns costs one dollar, and a turn of the web AI has no price. When a tool failed, let the answer say so ("I can't …", "It was blocked"),
   or Tako asks the bot again.
 - **Wait until something is seen.** `person.sees(bot, text)`, `person.isAskedOnACard(bot)`, `post.getsOne()`, and in a window
   `shows(…)`. They end the moment it is there. Need another? Add it to the base with `until` of `live-connection.ts`, which

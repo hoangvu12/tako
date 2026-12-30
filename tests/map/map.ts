@@ -222,6 +222,26 @@ export const MAP = {
       "H2.3": ["After Disconnect no bot can use the account, also not after a restart"],
     },
   },
+  "T-J9": {
+    says: "A spending limit stops routines, and leaves the person what is theirs",
+    code: [
+      "apps/server/spend.ts", "apps/server/allowance.ts", "apps/server/model-prices.ts", "apps/server/usage-ledger.ts", "apps/server/routes/spend.ts", "apps/server/host/routine-guard.ts", "apps/server/host/routine-quiet-host.ts",
+      "apps/server/routine", "packages/shared/spend.ts",
+    ],
+    cases: {
+      "J7.1": [
+        "A cap is reached: the chat says so, and the person still gets an answer",
+        "After a restart the routine still doesn't start by itself, and nothing is said a second time",
+        "Started by hand, it runs",
+      ],
+      "J7.2": [
+        "The weekly allowance is used up: the person's new message is refused with the reason",
+        "After a top-up the person and the routines go again, and the routine that was due meanwhile did not run",
+        "Used up again, Saver mode opens the person's own chats and no routine",
+        "On Monday the routines go again",
+      ],
+    },
+  },
 } as const satisfies Record<string, MappedTest>;
 
 export type TestNumber = keyof typeof MAP;

@@ -9,6 +9,7 @@ interface ToolServer { url: string; headers: Record<string, string> }
 interface Heard { type: string; request_id?: string; request?: { subtype: string }; message?: { content: string | { text?: string }[] } }
 
 const VERSION = "2.1.354 (Claude Code)\n";
+const USD_FOR_A_TURN = 1;
 const USAGE = { input_tokens: 10, output_tokens: 5 };
 
 const wordAfter = (words: string[], flag: string) => words.includes(flag) ? words[words.indexOf(flag) + 1] : undefined;
@@ -41,6 +42,7 @@ class TurnInTheProgram implements Turn {
 }
 
 export class PretendProgramAi {
+  readonly #spentIn = new Map<string, number>();
   readonly #ai: PretendAi;
   readonly #door = createServer({ allowHalfOpen: true }, (caller) => void this.#answers(caller).catch((error: Error) => {
     const theServerEndedTheProgram = error === caller.errored;
@@ -89,7 +91,8 @@ export class PretendProgramAi {
   async #talks(words: string[], lines: AsyncIterable<string>, caller: Socket): Promise<void> {
     const model = wordAfter(words, "--model"), config = wordAfter(words, "--mcp-config");
     const tools = config && (JSON.parse(readFileSync(config, "utf8")) as { mcpServers: { agents: ToolServer } }).mcpServers.agents;
-    const says = (frame: Record<string, unknown>) => { caller.write(`${JSON.stringify({ session_id: "pretend-session", ...frame })}\n`); };
+    const session = wordAfter(words, "--session-id") ?? wordAfter(words, "--resume")!;
+    const says = (frame: Record<string, unknown>) => { caller.write(`${JSON.stringify({ session_id: session, ...frame })}\n`); };
     for await (const line of lines) {
       const heard = JSON.parse(line) as Heard;
       if (heard.type === "control_request") {
@@ -97,6 +100,9 @@ export class PretendProgramAi {
         says({ type: "control_response", response: { subtype: "success", request_id: heard.request_id, response } });
       } else if (heard.type === "user" && model && tools) {
         await this.#takesTurn(model, tools, heard, says);
+        const spentInTheSession = (this.#spentIn.get(session) ?? 0) + USD_FOR_A_TURN;
+        this.#spentIn.set(session, spentInTheSession);
+        says({ type: "result", subtype: "success", is_error: false, stop_reason: "end_turn", total_cost_usd: spentInTheSession, usage: USAGE });
       } else throw new Error(`it heard a line it does not know: ${line.slice(0, 400)}`);
     }
     caller.end();
@@ -109,6 +115,5 @@ export class PretendProgramAi {
     says({ type: "system", subtype: "init", model, tools: [] });
     const text = await this.#ai.answerTo(model, said)(turn);
     await turn.uses("send_message", { text, end_turn: true });
-    says({ type: "result", subtype: "success", is_error: false, stop_reason: "end_turn", total_cost_usd: 0, usage: USAGE });
   }
 }

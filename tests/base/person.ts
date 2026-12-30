@@ -185,6 +185,30 @@ export class Person {
     await this.asks("PATCH", await this.#addressOfRoutine(name), { enabled: false });
   }
 
+  async capsTheWeekOf(kind: "bot" | "routine", id: string, usd: number): Promise<void> {
+    await this.asks("PUT", "/api/usage/caps", { kind, id, usd });
+  }
+
+  async setsTheWeeklyAllowance(usd: number): Promise<void> {
+    await this.asks("PUT", "/api/usage/allowance", { usd });
+  }
+
+  async hasUsedUpTheWeek(): Promise<void> {
+    await this.#live.until("the weekly allowance is used up", async () => (await this.asks<{ level: string }>("GET", "/api/usage/allowance")).level === "over");
+  }
+
+  async topsUpTheWeek(usd: number): Promise<void> {
+    await this.asks("POST", "/api/usage/allowance/top-up", { usd });
+  }
+
+  async turnsSaverModeOn(): Promise<void> {
+    await this.asks("POST", "/api/usage/allowance/saver", { on: true });
+  }
+
+  async startsRoutine(name: string): Promise<void> {
+    await this.asks("POST", `${await this.#addressOfRoutine(name)}/run`);
+  }
+
   async deletesRoutine(name: string): Promise<void> {
     await this.asks("DELETE", await this.#addressOfRoutine(name));
   }
@@ -199,9 +223,13 @@ export class Person {
     await this.asks("POST", `/api/waits/${waits.find((wait) => wait.label === label)!.id}/cancel`);
   }
 
-  async #addressOfRoutine(name: string): Promise<string> {
+  async idOfRoutine(name: string): Promise<string> {
     const { routines } = await this.asks<{ routines: Routine[] }>("GET", "/api/routines");
-    return `/api/routines/${routines.find((routine) => routine.name === name)!.id}`;
+    return routines.find((routine) => routine.name === name)!.id;
+  }
+
+  async #addressOfRoutine(name: string): Promise<string> {
+    return `/api/routines/${await this.idOfRoutine(name)}`;
   }
 
   async startsSigningInTo(app: PretendApp, again?: AppAccount): Promise<{ handle: string; url: string }> {
