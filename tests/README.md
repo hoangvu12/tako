@@ -83,6 +83,7 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
   `takoForThisFile({ permissionMode, offers: notes })`. `person.signsInTo(notes, "ada")` connects her account, and a bot uses it
   with `turn.uses("run_app_action", { app: "notes", action: "add_note", input: { text } })`. `notes.got` says which account did
   what. `notes.keyOf("bob")` is a key the app knows, and `notes.endsTheSignInOf("ada", { mayRenew: false })` signs her out there.
+  Every pretend app also has `custom_api_call` with `{ method, path }`, a call that the bot writes by hand.
 - **Connect a mailbox.** `const certificate = certificateForThisFile()`, `takoForThisFile({ permissionMode, trusts: certificate })`,
   then `await tako.connects(new PretendMailbox("ada@example.com", certificate))`. `mailbox.receives({ id, from, subject, text, file })`
   puts a letter in it, `mailbox.sent` is every letter that went out, and it can lose or hold its next answer. A bot uses it

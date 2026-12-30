@@ -13,7 +13,7 @@ import { complain, onRedTell } from "./witness.ts";
 
 type Reply = { status: number; body: unknown };
 
-const HOUR_IN_SECONDS = 3_600, VERSION = "1.0.0", COMES_BACK_TO = "https://secrets.activepieces.com/redirect";
+const HOUR_IN_SECONDS = 3_600, VERSION = "1.0.0", CALL_BY_HAND = "custom_api_call", COMES_BACK_TO = "https://secrets.activepieces.com/redirect";
 const NO: Reply = { status: 401, body: { error: { message: "This sign-in is not valid." } } };
 
 export class PretendApp {
@@ -69,6 +69,7 @@ export class PretendApp {
     writeFileSync(join(content, "app.json"), JSON.stringify({ address, label: this.name, tools: this.#tools }));
     execFileSync("tar", ["-czf", archive, "-C", this.#folder, "package"]);
     const actions = Object.entries(this.#tools).map(([name, does]) => ({ name, label: name, about: name, effect: does === "reads" ? "read" : "write" }));
+    const callByHand = { name: CALL_BY_HAND, label: "Custom API Call", about: "Calls any page of the app.", effect: "write", raw: true };
     const app = {
       id: this.name, label: this.name, about: "A pretend app.", categories: ["productivity"], actions: actions.length, logo: "",
       ways: [{ kind: "sign-in", fields: [] }, { kind: "key", fields: [{ name: "secret_text", label: "Key", kind: "secret", required: true }] }],
@@ -77,7 +78,7 @@ export class PretendApp {
       files: [{ unpackInto: "", url: `${address}/package.tgz`, integrity: `sha512-${createHash("sha512").update(readFileSync(archive)).digest("base64")}` }],
     };
     writeFileSync(join(this.#folder, "apps.json"), JSON.stringify([app]));
-    writeFileSync(join(this.#folder, "actions.json"), JSON.stringify({ [this.name]: actions }));
+    writeFileSync(join(this.#folder, "actions.json"), JSON.stringify({ [this.name]: [...actions, callByHand] }));
     writeFileSync(join(this.#folder, "events.json"), JSON.stringify({ [this.name]: [] }));
   }
 
@@ -104,7 +105,7 @@ export class PretendApp {
     if (!account) return NO;
     if (page === "/me") return { status: 200, body: { email: `${account}@example.com` } };
     const tool = page.replace("/tools/", "");
-    if (!Object.hasOwn(this.#tools, tool)) throw new Error(`it does not know ${page}`);
+    if (tool !== CALL_BY_HAND && !Object.hasOwn(this.#tools, tool)) throw new Error(`it does not know ${page}`);
     this.got.push({ account, tool, input: asked });
     return { status: 200, body: { done: tool, by: account } };
   }
