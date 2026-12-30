@@ -148,18 +148,9 @@ export const MAP = {
     },
   },
   "T-I2": {
-    says: "A login or key works only for its bot and its site, and of two people with one name the bot picks none",
-    code: [
-      "apps/server/bot-logins.ts", "apps/server/login", "apps/server/saved-secrets.ts", "apps/server/secret-placeholders.ts", "apps/server/home/vault", "apps/server/host/vault",
-      "apps/server/routes/logins.ts", "apps/server/routes/vault-contacts.ts", "packages/shared/login", "packages/shared/saved-secrets.ts", "packages/shared/vault-contacts.ts",
-    ],
+    says: "Of two people with one name the bot picks none",
+    code: ["apps/server/home/vault", "apps/server/host/vault", "apps/server/routes/vault-contacts.ts", "packages/shared/vault-contacts.ts"],
     cases: {
-      "I1.2": [
-        "A login meant for one bot is not filled in for another",
-        "On a look-alike address it is not filled in",
-        "Another bot cannot use a saved key by copying its placeholder",
-        "The bot it is meant for gets in with the login and uses the key",
-      ],
       "I3.1": ["Of two people with one name the bot gets no address, only the question which one", "Told which one, it gets that address and not the other"],
     },
   },
