@@ -190,9 +190,14 @@ export function AiCards({ onMore, className, onConnected, onManage, leaveOut, fo
     setRestoreProblem(null);
     void onMissing(id).then((back) => { if (back) setWanted(id); }, (cause: unknown) => setRestoreProblem(friendlyError(cause))).finally(() => setRestoring(null));
   };
+  const closePicked = async () => {
+    const isOver = await flow.giveUp();
+    if (isOver) setPicked((now) => (now === picked ? null : now));
+    return isOver;
+  };
   const pick = (tile: AiTile<InstanceInfo>) => {
+    if (picked === tile.id) return void closePicked();
     flow.cancel();
-    if (picked === tile.id) return setPicked(null);
     setPicked(tile.id);
     if (tile.candidates.some(inAppConnect)) flow.start({ tile: tile.id, candidates: tile.candidates.map((candidate) => candidate.instanceId) });
   };
@@ -226,7 +231,7 @@ export function AiCards({ onMore, className, onConnected, onManage, leaveOut, fo
         {chosen && (
           <StageSwap stage={chosen.id}>
             <div ref={connectPanel} data-funnel-ai-connect={chosen.id} className="flex w-full flex-col items-center">
-              <AiConnect key={chosen.id} tile={chosen} flow={{ ...flow, cancel: () => { flow.cancel(); setPicked(null); } }} />
+              <AiConnect key={chosen.id} tile={chosen} flow={{ ...flow, giveUp: closePicked }} />
             </div>
           </StageSwap>
         )}

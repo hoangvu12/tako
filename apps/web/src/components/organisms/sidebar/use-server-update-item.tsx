@@ -60,10 +60,11 @@ export function useServerUpdateItem({ isOwnPage = false } = {}): UpdateEntry {
     setUsesServerCheck(false);
     await own.download?.();
     const state = await own.state();
-    setOwnCheck({ phase: state.ready || state.available || state.manual ? "idle" : "up-to-date" });
+    setOwnCheck({ phase: state.ready || state.manual ? "idle" : state.failed ? "error" : state.available ? "idle" : "up-to-date" });
   };
   const row = serverUpdateRow(phase, check, appVersion(), otherServer);
-  const error = phase === "error" ? friendlyError(usesServerCheck ? whyFailed : ownCheck.error) : "";
+  const cause = usesServerCheck ? whyFailed : ownCheck.error;
+  const error = phase === "error" && cause ? friendlyError(cause) : "";
   const detail = error || row.subtitle;
   return {
     phase, check, label: row.label, detail,

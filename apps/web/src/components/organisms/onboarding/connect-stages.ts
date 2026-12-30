@@ -11,7 +11,7 @@ export type ConnectState =
   | { stage: "preparing"; since: number }
   | { stage: "installing"; since: number; downloadBytes: number | null; progress?: InstallProgress | null }
   | { stage: "opening"; since: number }
-  | { stage: "waiting"; since: number; kind: WaitKind; flowId: string; link: string | null; code: string | null; opened: boolean; manualOpen?: boolean; problem?: string | null }
+  | { stage: "waiting"; since: number; kind: WaitKind; flowId: string; link: string | null; code: string | null; opened: boolean; manualOpen?: boolean; problem?: string | null; cancelFailed?: string }
   | { stage: "confirming"; since: number }
   | { stage: "connected"; reused: boolean }
   | { stage: "failed"; at: ConnectStageName; reason: FailReason; message: string | null; link: string | null; installReason?: InstallFailReason | null };

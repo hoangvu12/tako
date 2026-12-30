@@ -11,6 +11,7 @@ import { CopyButton } from "@/components/molecules/CopyButton";
 import { Problem } from "@/components/molecules/Problem";
 import { openExternalLink } from "@/lib/app-links";
 import { friendlyError } from "@/lib/plain-error";
+import { signInIsOver } from "@/components/organisms/onboarding/connect-requests";
 
 export function ManagedEngineSetup({ instance, signInOnly, autoStart = false, onAutoStart }: {
   instance: InstanceInfo;
@@ -69,11 +70,10 @@ export function ManagedEngineSetup({ instance, signInOnly, autoStart = false, on
   };
 
   const cancel = () => run("cancel", async () => {
-    const current = flow;
+    if (!flow) return;
+    await actions.cancelSignIn(instance.instanceId, flow.flowId).catch((cause: unknown) => { if (!signInIsOver(cause)) throw cause; });
     setFlow(null);
     setCallbackUrl("");
-    if (!current) return;
-    await actions.cancelSignIn(instance.instanceId, current.flowId).catch(() => {});
   });
 
   useEffect(() => {

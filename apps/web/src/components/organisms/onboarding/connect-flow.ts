@@ -1,12 +1,14 @@
 import { installReasonOf } from "@/lib/install-failure";
+import { friendlyError } from "@/lib/plain-error";
 import { deviceSignInLink, isDeviceSignInCode, type DeviceSignInProvider } from "../../../../../../packages/shared/device-sign-in";
 import { CHECKING, CONNECT_TIMEOUTS, connectsInApp, findIn, LOST_AFTER, POLL_MS, signInProvider, type ConnectDeps, type ConnectInstance, type ConnectStageName, type ConnectState, type ConnectTarget, type ConnectTimeouts, type FailReason, type WaitKind } from "./connect-stages";
-import { droppedRequest, messageOf, sleep, StageEnded, wakingError, watchInstall } from "./connect-requests";
+import { droppedRequest, messageOf, signInIsOver, sleep, StageEnded, wakingError, watchInstall } from "./connect-requests";
 import { SignInRelay } from "./sign-in-relay";
 import { chatgptPlanLink, httpsLink, loopbackOf, type Loopback } from "./sign-in-links";
 
 type StartAnswer = { auth: { phase: string; flowId?: string | null; authorizationUrl?: string | null; userCode?: string; message?: string; loopback?: Loopback }; sameMachine?: boolean };
 
+const CANCEL_ANSWERED_WITHIN_MS = 10_000;
 const INSTALL_RESUMES = 3;
 const INSTALL_RESUME_MS = 2_000;
 
@@ -72,7 +74,26 @@ export class ConnectFlow {
     if (this.target) this.start(this.target);
   }
 
-  cancel(): void {
+  async giveUp(): Promise<boolean> {
+    const state = this.state;
+    if (state.stage === "waiting") {
+      const run = this.run;
+      if (state.cancelFailed) this.set({ ...state, cancelFailed: undefined }, run);
+      try {
+        await this.askToCancel(this.instanceId, { flowId: state.flowId }, AbortSignal.timeout(CANCEL_ANSWERED_WITHIN_MS));
+      } catch (cause) {
+        if (!signInIsOver(cause)) {
+          if (this.state.stage === "waiting") this.set({ ...this.state, cancelFailed: friendlyError(cause) }, run);
+          return false;
+        }
+      }
+      if (run !== this.run) return true;
+    }
+    this.cancel(state.stage === "waiting");
+    return true;
+  }
+
+  cancel(serverKnows = false): void {
     const state = this.state;
     if (!this.running && state.stage !== "failed") return;
     const run = ++this.run;
@@ -80,7 +101,7 @@ export class ConnectFlow {
     this.abort = null;
     this.pasteDone = null;
     this.relay.close();
-    if (state.stage === "waiting" && this.instanceId) this.cancelOnServer(this.instanceId, { flowId: state.flowId });
+    if (state.stage === "waiting" && this.instanceId && !serverKnows) this.cancelOnServer(this.instanceId, { flowId: state.flowId });
     else if (state.stage === "opening" && this.instanceId) this.cancelOnServer(this.instanceId, { flowId: "", pending: true });
     if (this.running) this.deps.trail("connect.cancel", { tile: this.target?.tile, instance: this.instanceId, stage: state.stage });
     this.run = run;
@@ -104,8 +125,12 @@ export class ConnectFlow {
     if (this.state.stage === "waiting" && (this.state.kind === "paste" || this.state.kind === "redirect") && code.trim()) this.pasteDone?.(code.trim());
   }
 
+  private askToCancel(instanceId: string, body: { flowId: string; pending?: true }, signal?: AbortSignal): Promise<unknown> {
+    return this.deps.api(`/api/instances/${encodeURIComponent(instanceId)}/auth/cancel`, { method: "POST", body: JSON.stringify(body), ...(signal ? { signal } : {}) });
+  }
+
   private cancelOnServer(instanceId: string, body: { flowId: string; pending?: true }): Promise<unknown> {
-    return this.deps.api(`/api/instances/${encodeURIComponent(instanceId)}/auth/cancel`, { method: "POST", body: JSON.stringify(body) }).catch(() => {});
+    return this.askToCancel(instanceId, body).catch(() => {});
   }
 
   private within<T>(stage: ConnectStageName, signal: AbortSignal, work: (stageSignal: AbortSignal) => Promise<T>): Promise<T> {

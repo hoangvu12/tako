@@ -178,7 +178,7 @@ export async function runSetup(
     const existingDefault = existing.findIndex(([id]) => id === cfg.defaultModelSelection?.instanceId);
     const providerOptions = [
       ...NATIVE.map((n) => n.label),
-      "API key: OpenAI, OpenRouter, Groq or a compatible service (chat only)",
+      "API key: OpenAI, OpenRouter, Groq or a compatible service (chat and approved MCP tools)",
       ...existing.map(([id, entry]) => `Use existing: ${entry.displayName ?? id}${id === cfg.defaultModelSelection?.instanceId ? " (current)" : ""}`),
     ];
     let pick: number | undefined;

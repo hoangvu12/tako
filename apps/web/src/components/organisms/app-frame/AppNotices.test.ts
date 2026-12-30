@@ -54,6 +54,17 @@ describe("a routine on this computer while it sleeps", () => {
     expect(host.textContent).toBe("");
   });
 
+  it("stays, saying so, when the choice could not be saved", async () => {
+    keepAwakePluggedIn.mockRejectedValueOnce(new Error("EACCES: permission denied"));
+    await open({ bots: chat(50) });
+    const press = () => act(async () => [...host.querySelectorAll("button")].find((button) => button.textContent === "Keep Mac awake while plugged in")!.click());
+    await press();
+    expect(host.textContent).toContain(SLEEPS);
+    expect(host.querySelector("[role=alert]")?.textContent).toBe("Couldn't save this setting. Try again.");
+    await press();
+    expect(host.textContent).toBe("");
+  });
+
   it("stays quiet about routines another device runs", async () => {
     await open({ bots: [...chat(50), { id: "away", device: { id: "laptop-c", name: "laptop-c" }, deviceOffline: false }], routine: { id: "r", botId: "away", enabled: true, runOn: "here" } });
     expect(host.textContent).not.toContain("while this Mac sleeps");

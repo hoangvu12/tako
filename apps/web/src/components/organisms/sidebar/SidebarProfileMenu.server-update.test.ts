@@ -159,3 +159,10 @@ it("on its own page says at once what is out, keeps saying it is up to date, and
   expect(timesAsked).toBe(1);
   await close();
 });
+
+it("in the app on this computer, says that its own check failed instead of calling it up to date", async () => {
+  const idle = { mode: "self", ready: null, available: null, manual: null, failed: false };
+  let state = idle;
+  const appUpdate = { state: async () => state, download: async () => { state = { ...idle, failed: true }; } };
+  expect(await checkedRow({ takoDesktop: { app: { version: "0.1.127", ownPage: true }, appUpdate } })).toEqual({ label: "Couldn't check for updates. Try again.", note: undefined, dot: "danger" });
+});

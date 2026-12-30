@@ -67,6 +67,7 @@ export function useConnectFlow() {
     target: flow.target,
     start: (target: ConnectTarget) => flow.start(target),
     cancel: () => flow.cancel(),
+    giveUp: () => flow.giveUp(),
     retry: () => flow.retry(),
     openAgain: () => flow.openAgain(),
     submit: (code: string) => flow.submit(code),
@@ -202,7 +203,12 @@ export function ConnectPanel({ flow, name, driverKind, onTrouble }: {
   const since = "since" in state ? state.since : null;
   const seconds = useSeconds(since);
   const site = siteName(driverKind) || name;
-  const cancel = <Button onClick={flow.cancel} data-connect-cancel="">{t("common.cancel")}</Button>;
+  const [isCancelling, setIsCancelling] = useState(false);
+  const giveUp = () => {
+    setIsCancelling(true);
+    void flow.giveUp().finally(() => setIsCancelling(false));
+  };
+  const cancel = <Button busy={isCancelling} disabled={isCancelling} onClick={giveUp} data-connect-cancel="">{t("common.cancel")}</Button>;
 
   let body: React.ReactNode;
   switch (state.stage) {
@@ -288,7 +294,10 @@ export function ConnectPanel({ flow, name, driverKind, onTrouble }: {
   }, [stageKey]);
   return (
     <StageSwap stage={stageKey} className="w-full">
-      <div ref={stageRef} data-connect-stage={state.stage} className="flex w-full flex-col items-center gap-2.5">{body}</div>
+      <div ref={stageRef} data-connect-stage={state.stage} className="flex w-full flex-col items-center gap-2.5">
+        {body}
+        {state.stage === "waiting" && <Problem at="inline" className="max-w-[400px] text-center">{state.cancelFailed}</Problem>}
+      </div>
     </StageSwap>
   );
 }

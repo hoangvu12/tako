@@ -26,7 +26,7 @@ The workspace then starts and opens its local address in a browser on this compu
 
 Keep the terminal open while using your bots. This runs a foreground server, not an installed background service. Ctrl-C stops the server without deleting saved work; closing the browser alone does not stop it. Bots keep working only while the computer and server are running.
 
-Codex and Claude Code support agent tools. API-key connections currently support chat only. A ChatGPT or Claude subscription does not include separately billed API usage. Changing the saved default affects **new bots only**; existing bots and conversations keep their settings.
+Codex and Claude Code support agent tools. API-key connections support chat and approved MCP tools when the model supports tool calling; native computer use requires another engine. A ChatGPT or Claude subscription does not include separately billed API usage. Changing the saved default affects **new bots only**; existing bots and conversations keep their settings.
 
 ## Optional phone access
 

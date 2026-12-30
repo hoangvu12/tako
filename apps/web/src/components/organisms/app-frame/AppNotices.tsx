@@ -22,6 +22,7 @@ export function AppNotices({ quiet = false, viewer = null }: { quiet?: boolean; 
   const { state, dispatch } = useStore();
   const local = localDesktopPage();
   const [closed, setClosed] = useState(false);
+  const [keepAwake, setKeepAwake] = useState<"idle" | "saving" | "failed">("idle");
   const digest = useUpdateDigest();
   const allowance = useAllowanceNotice();
   const behind = useServerBehindHint();
@@ -66,8 +67,8 @@ export function AppNotices({ quiet = false, viewer = null }: { quiet?: boolean; 
 
   if (notice === ROUTINE_SLEEP_NOTICE && sleep) {
     const done = () => { close(); save(ROUTINE_SLEEP_NOTICE); };
-    return <RoutineSleepCard sleep={sleep}
-      onKeepAwake={() => { done(); void routinesBridge?.keepAwakePluggedIn(true).catch(() => {}); }}
+    return <RoutineSleepCard sleep={sleep} saving={keepAwake === "saving"} failed={keepAwake === "failed"}
+      onKeepAwake={() => { setKeepAwake("saving"); void routinesBridge?.keepAwakePluggedIn(true).then(done, () => setKeepAwake("failed")); }}
       onDismiss={done} />;
   }
   if (notice === BRING_NOTICE && bring.find) {

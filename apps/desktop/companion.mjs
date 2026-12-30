@@ -292,7 +292,7 @@ export async function companionRevoke(deviceId) {
 export async function companionCloudDesktopAccess(deviceId, allowed) {
   if (!proc) return companionState();
   if (!/^[\w-]{1,64}$/.test(String(deviceId ?? ""))) return companionState();
-  await control(allowed ? "POST" : "DELETE", `/devices/${deviceId}/cloud-desktop`).catch(() => {});
+  await control(allowed ? "POST" : "DELETE", `/devices/${deviceId}/cloud-desktop`);
   return companionState();
 }
 

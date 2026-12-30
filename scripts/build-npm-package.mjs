@@ -129,8 +129,9 @@ starting and pairing.
 
 API services include OpenAI, OpenRouter, Groq, and compatible
 endpoints.
-API connections currently support chat only. Setup asks before a short,
-potentially billable API test; native setup confirms sign-in, with model
+API connections support chat and approved MCP tools when the model
+supports tool calling. Setup asks before a short, potentially billable
+API test; native setup confirms sign-in, with model
 access checked when you send a message. API billing is separate from
 ChatGPT/Claude subscriptions. New API keys in config.json
 are plaintext, not encrypted, with owner-only permissions (0600 on Unix).

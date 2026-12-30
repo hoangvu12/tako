@@ -47,10 +47,7 @@ export function routineWakePatch(patch) {
 
 export function rememberRoutineWake(userData, patch) {
   const { keepAwake, pluggedIn } = { ...routineWakeSettings(userData), ...patch };
-  try {
-    writeFileDurably(settingsFile(userData), JSON.stringify({ keepAwake, keepAwakePluggedIn: pluggedIn }, null, 2));
-  } catch {
-  }
+  writeFileDurably(settingsFile(userData), JSON.stringify({ keepAwake, keepAwakePluggedIn: pluggedIn }, null, 2));
 }
 
 export function createRoutineWakeHold(deps) {

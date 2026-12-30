@@ -13,6 +13,8 @@ export const wakingError = (cause: unknown): boolean => {
   return error?.status === 503 && (error.body?.error === "waking" || error.body?.error === "asleep");
 };
 
+export const signInIsOver = (cause: unknown): boolean => [401, 403, 404, 410].includes((cause as { status?: number }).status ?? 0);
+
 export const messageOf = (cause: unknown): string | null => (cause instanceof Error && cause.message ? friendlyError(cause) : null);
 
 export function sleep(ms: number, signal: AbortSignal): Promise<void> {

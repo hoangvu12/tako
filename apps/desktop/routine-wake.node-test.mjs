@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -55,6 +55,16 @@ test("the toggles survive a reread: keep awake on and keep awake while plugged i
     assert.deepEqual(routineWakeSettings(dir), { keepAwake: false, pluggedIn: true });
     rememberRoutineWake(dir, { keepAwake: true });
     assert.deepEqual(routineWakeSettings(dir), { keepAwake: true, pluggedIn: true });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a choice that could not be saved is told, not swallowed", () => {
+  const dir = mkdtempSync(join(tmpdir(), "tako-routine-wake-"));
+  try {
+    writeFileSync(join(dir, "not-a-folder"), "");
+    assert.throws(() => rememberRoutineWake(join(dir, "not-a-folder"), { pluggedIn: true }));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

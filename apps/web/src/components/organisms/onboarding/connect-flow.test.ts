@@ -369,6 +369,30 @@ describe("what the server is told when a sign-in ends early", () => {
     expect(cancels(person.sent)).toEqual([{ flowId: "f1" }]);
   });
 
+  it("a person's cancel the server never heard keeps the sign-in on screen with the reason, and pressing it again ends it", async () => {
+    let isDown = true;
+    const cancel = () => { if (isDown) throw new TypeError("Failed to fetch"); return { ok: true }; };
+    const { sent, routes } = recording({ "POST /api/instances/codex/auth/start": () => device, "GET /api/instances/codex/auth/status": () => ({ auth: { phase: "waiting" } }), "POST /api/instances/codex/auth/cancel": cancel });
+    const { flow } = harness([[codex({ state: "available", authenticated: false })]], routes);
+    flow.start({ tile: "chatgpt", candidates: ["codex"] });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await flow.giveUp()).toBe(false);
+    expect(flow.state).toMatchObject({ stage: "waiting", code: "ABCD-12345", cancelFailed: expect.stringContaining("Couldn't reach Tako") });
+    isDown = false;
+    expect(await flow.giveUp()).toBe(true);
+    expect(flow.state).toEqual({ stage: "idle" });
+    expect(cancels(sent), "asked once per press").toEqual([{ flowId: "f1" }, { flowId: "f1" }]);
+  });
+
+  it("a person's cancel of a sign-in the server has already dropped just closes it", async () => {
+    const { flow } = harness([[codex({ state: "available", authenticated: false })]], { "POST /api/instances/codex/auth/start": () => device, "GET /api/instances/codex/auth/status": () => ({ auth: { phase: "waiting" } }),
+      "POST /api/instances/codex/auth/cancel": () => { throw Object.assign(new Error("No such sign-in"), { status: 404 }); } });
+    flow.start({ tile: "chatgpt", candidates: ["codex"] });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await flow.giveUp()).toBe(true);
+    expect(flow.state).toEqual({ stage: "idle" });
+  });
+
   it("the browser sign-in this computer can't take back (its port is taken) is stopped as a retry, not a cancel", async () => {
     const loop = { authorizationUrl: "https://auth.openai.com/oauth/authorize?redirect_uri=http%3A%2F%2Flocalhost%3A1455%2Fauth%2Fcallback", port: 1455, path: "/auth/callback" };
     const { sent, routes } = recording({
