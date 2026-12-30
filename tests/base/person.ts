@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { onTestFinished } from "vite-plus/test";
 import type { Page } from "playwright-core";
 import type { OptionCardData, WireBot, WireMessage } from "../../packages/shared/wire.ts";
@@ -12,7 +13,9 @@ const NEWEST_WELCOME = 1_000;
 export interface Every { day: string; timeZone: string }
 interface Routine { id: string; name: string }
 interface Run { routineName: string; status: string }
+interface MailEdits { to?: string[]; subject?: string; body?: string }
 interface OfferedJob { messageId: string; offerId: string }
+export interface Form { messageId: string; version: number; holds: unknown }
 interface Wait { id: string; label: string }
 export interface AppAccount { id: string; identity: string; needsReconnect?: true }
 export type SignIn = { authorization: string } | { cookie: string };
@@ -73,8 +76,16 @@ export class Person {
     onTestFinished(async () => { await this.asks("DELETE", `/api/mcp/servers/${service.name}`); });
   }
 
-  async writes(bot: WireBot, text: string): Promise<void> {
+  async #waitsUntilFree(bot: WireBot): Promise<void> {
     await this.#live.until(`${bot.name} is free`, async () => (await this.asks<{ bots: WireBot[] }>("GET", "/api/bots")).bots.find(({ id, busy }) => id === bot.id && !busy));
+  }
+
+  async writes(bot: WireBot, text: string): Promise<void> {
+    await this.#waitsUntilFree(bot);
+    await this.writesMeanwhile(bot, text);
+  }
+
+  async writesMeanwhile(bot: WireBot, text: string): Promise<void> {
     await this.asks("POST", `/api/bots/${bot.id}/messages`, { threadId: bot.threadId, text });
   }
 
@@ -102,8 +113,8 @@ export class Person {
     await this.#live.until(`the chat with ${bot.name} says "${what}"`, async () => (await this.chatWith(bot)).some(({ tool }) => tool?.name.includes(what)));
   }
 
-  async isAskedOnACard(bot: WireBot): Promise<OptionCardData> {
-    return await this.#live.until(`${bot.name} asks on a card`, async () => (await this.chatWith(bot)).find(({ card }) => card && !card.answered)?.card);
+  async isAskedOnACard(bot: WireBot, after?: OptionCardData): Promise<OptionCardData> {
+    return await this.#live.until(`${bot.name} asks on a card`, async () => (await this.chatWith(bot)).find(({ card }) => card && !card.answered && card.requestId !== after?.requestId)?.card);
   }
 
   async isAskedUntil(bot: WireBot, hasHappened: () => Promise<boolean>): Promise<OptionCardData | undefined> {
@@ -121,8 +132,8 @@ export class Person {
     return asked;
   }
 
-  async saysYes(bot: WireBot, { requestId, revision }: OptionCardData): Promise<void> {
-    await this.asks("POST", `/api/threads/${bot.threadId}/respond`, { requestId, revision, behavior: "allow" });
+  async saysYes(bot: WireBot, { requestId, revision }: OptionCardData, edits?: MailEdits): Promise<void> {
+    await this.asks("POST", `/api/threads/${bot.threadId}/respond`, { requestId, revision, edits, behavior: "allow" });
   }
 
   async typesYes(bot: WireBot, { requestId }: OptionCardData): Promise<void> {
@@ -133,7 +144,7 @@ export class Person {
     await this.asks("POST", `/api/threads/${bot.threadId}/respond`, { requestId, behavior: "deny" });
   }
 
-  async changesTheMail(bot: WireBot, { requestId, revision }: OptionCardData, edits: { to?: string[]; subject?: string; body?: string }): Promise<void> {
+  async changesTheMail(bot: WireBot, { requestId, revision }: OptionCardData, edits: MailEdits): Promise<void> {
     await this.asks("POST", `/api/threads/${bot.threadId}/respond`, { requestId, revision, edits, behavior: "answer" });
   }
 
@@ -142,6 +153,24 @@ export class Person {
       const card = (await this.chatWith(bot)).find((message) => message.card?.requestId === requestId)?.card;
       return card && isShown(card) && card;
     });
+  }
+
+  async answers(bot: WireBot, { requestId }: OptionCardData, message: string): Promise<void> {
+    await this.asks("POST", `/api/threads/${bot.threadId}/respond`, { requestId, behavior: "answer", message });
+  }
+
+  async isShownAForm(bot: WireBot, version = 1): Promise<Form> {
+    const { id, ui } = await this.#live.until(`${bot.name} shows a form, version ${version}`, async () => (await this.chatWith(bot)).findLast((message) => message.ui?.version === version));
+    return { messageId: id, version, holds: ui!.dataModel };
+  }
+
+  async fillsIn(bot: WireBot, { messageId, version }: Form, componentId: string, value: unknown): Promise<void> {
+    await this.asks("POST", `/api/bots/${bot.id}/ui-input`, { threadId: bot.threadId, uiInput: { messageId, version, componentId, value } });
+  }
+
+  async presses(bot: WireBot, { messageId, version }: Form, componentId: string, sendId: string = randomUUID()): Promise<void> {
+    await this.#waitsUntilFree(bot);
+    await this.asks("POST", `/api/bots/${bot.id}/messages`, { threadId: bot.threadId, sendId, uiAction: { messageId, version, componentId } });
   }
 
   async stops(bot: WireBot): Promise<void> {

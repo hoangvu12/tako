@@ -115,6 +115,21 @@ export const MAP = {
       ],
     },
   },
+  "T-G4": {
+    says: "A card runs what it shows, and only the person's own answer counts",
+    code: [
+      "apps/server/permissions", "apps/server/auto-approve.ts", "apps/server/host/ask-cards.ts", "apps/server/drivers/chat-tool-approval.ts", "apps/server/email", "apps/server/routes/bot-messages.ts", "apps/server/waiting-cards.ts",
+      "packages/shared/typed-yes.ts", "packages/shared/live-approval.ts", "packages/shared/email",
+    ],
+    cases: {
+      "G4.1": [
+        "Allow runs exactly what the card shows, and the bot hears what came of it",
+        "Deny runs nothing, and the bot hears that too",
+        "A yes that comes as an ordinary message, as a pasted one does, allows nothing",
+      ],
+      "G5.4": ["The words are changed on the draft and sent with one press: the changed words arrive"],
+    },
+  },
   "T-G6": {
     says: "A mail goes out once, to the people and with the words on its card",
     code: [
@@ -168,6 +183,25 @@ export const MAP = {
     cases: {
       "G7.1-each-once": ["A script's last steps stand on one card, and none has happened before the yes", "After the yes, also pressed twice, each step runs once and in order"],
       "G7.1-killed": ["Killed in the middle of the list, the card says which steps are done, which is not known and which were not done", "None of them runs again"],
+    },
+  },
+  "T-G10": {
+    says: "A question and a form are answered once, and nothing the person entered is lost",
+    code: [
+      "apps/server/ui-cards.ts", "apps/server/agent-cards.ts", "apps/server/drivers/agents-ui-tools.ts", "apps/server/drivers/openai-chat.ts", "apps/server/routes/bot-messages.ts", "apps/server/host/ask-cards.ts", "apps/server/runtime/questions.ts",
+      "packages/shared/ui-card", "packages/shared/ask-question.ts",
+    ],
+    cases: {
+      "G8.1-at-once": [
+        "Answered with one of its options, on two devices at the same moment, the bot gets the answer once and goes on",
+        "Answered with words of the person's own, typed under the question, the bot gets those and goes on",
+      ],
+      "G8.1-killed": ["Tako is killed while a question waits: the bot asks once more on a new card, the old one takes no answer, and with the new answer the bot goes on once"],
+      "G8.2": ["The form's content changed meanwhile: the press on the old one is refused, and the bot hears nothing of it", "Once answered, it takes no second answer"],
+      "L3.1": [
+        "What was filled in is still in the form when the app is opened again, also after Tako was off",
+        "Sent once more because the answer to the first press got lost, the bot gets every field, once",
+      ],
     },
   },
   "T-I1": {

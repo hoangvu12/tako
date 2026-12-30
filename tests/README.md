@@ -102,6 +102,11 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
   second device: `const otherDevice = await tako.personOnAnotherDevice()`, a person who does all of this too. It signs in as
   the phone app does; `"in the app's window"` signs in as the desktop's window does, `"for chats only"` as somebody who may
   only chat. A second computer is a second `takoForThisFile` in the same file.
+- **Answer a question.** A bot asks with `turn.uses("ask_user", { questions: [{ question, options: [{ label }] }] })`:
+  `person.answers(bot, card, "The late one")` picks, and `person.writesMeanwhile(bot, text)` writes while the bot still waits.
+  `person.isAskedOnACard(bot, old)` waits for a card other than the old one.
+- **Fill in a form.** A bot shows it with `turn.uses("show_ui", { components })`. `person.isShownAForm(bot, version)` gives the form
+  with what it `holds`, then `person.fillsIn(bot, form, componentId, value)` and `person.presses(bot, form, componentId)`.
 - **See whether a step asks.** `person.isAskedUntil(bot, hasHappened)` gives the card that is open, or nothing once the step has
   happened without one. A bot that has two tools of one name gets Tako's own with `agents_` in front: `agents_run_command`.
 - **Let a check-in run.** `const mainBot = await person.turnsTheCheckInOn(answers)`, with one answer for `"the helper's part"` (it
