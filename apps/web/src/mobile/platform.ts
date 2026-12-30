@@ -43,22 +43,6 @@ export interface CameraScanner {
   }): Promise<CameraSession>;
 }
 
-export class SecretsLocked extends Error {
-  constructor() {
-    super("the keychain is locked");
-    this.name = "SecretsLocked";
-  }
-}
-
-export function waitForFront(platform: Pick<MobilePlatform, "onResume">, again: () => void, fallbackMs = 3_000): () => void {
-  let done = false;
-  const fire = () => { if (done) return; done = true; stop(); again(); };
-  const stopResume = platform.onResume?.(fire);
-  const timer = setTimeout(fire, fallbackMs);
-  const stop = () => { clearTimeout(timer); stopResume?.(); };
-  return () => { done = true; stop(); };
-}
-
 export interface MobilePlatform {
   kind: "ios" | "android" | "web";
   native: boolean;

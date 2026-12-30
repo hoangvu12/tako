@@ -14,7 +14,7 @@ import { SecureStorage } from "@aparajita/capacitor-secure-storage";
  * loaded wrapper that never answers on Android with Capacitor 8.6, so the phone keeps tokens through these directly. */
 const keystore = SecureStorage as unknown as {
   internalGetItem(options: { prefixedKey: string; sync: boolean }): Promise<{ data: string | null }>;
-  internalSetItem(options: { prefixedKey: string; data: string; sync: boolean; access?: number }): Promise<void>;
+  internalSetItem(options: { prefixedKey: string; data: string; sync: boolean }): Promise<void>;
   internalRemoveItem(options: { prefixedKey: string; sync: boolean }): Promise<{ success: boolean }>;
   internalGetPrefixedKeys(options: { prefix: string; sync: boolean }): Promise<{ keys: string[] }>;
 };
@@ -509,10 +509,10 @@ export async function nativePlatform(): Promise<MobilePlatform> {
   const secrets = keychainSecrets({
     store: {
       get: async (key) => { const { data } = await keystore.internalGetItem({ prefixedKey: key, sync: false }); return typeof data === "string" ? data : null; },
-      set: (key, value, access) => keystore.internalSetItem({ prefixedKey: key, data: value, sync: false, ...(access === undefined ? {} : { access }) }),
+      set: (key, value) => keystore.internalSetItem({ prefixedKey: key, data: value, sync: false }),
       remove: async (key) => { await keystore.internalRemoveItem({ prefixedKey: key, sync: false }); },
     },
-    prefix: SECRET_PREFIX, ios: Capacitor.getPlatform() === "ios", active: async () => (await App.getState()).isActive, prefs,
+    prefix: SECRET_PREFIX,
   });
   const speech = Capacitor.isPluginAvailable("TakoSpeech");
   const voice = Capacitor.isPluginAvailable("TakoVoice");

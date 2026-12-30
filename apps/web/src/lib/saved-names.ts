@@ -100,7 +100,6 @@ export const SAVED_NAMES = {
   "tako.mobile.attempt.<id>": { own: "the id of one pairing try" },
   "tako.mobile.pairAttempt.<id>": { own: "the id of one pairing try" },
   "tako.mobile.push.<id>": { own: "what a place was last told about notifications" },
-  "tako.mobile.secretsAfterFirstUnlock": { own: "which keychain items were rewritten" },
   "token.<id>": { own: "the phone's sign-in to a place, written when it is linked" },
 
   "tako.slowFrames": { own: "slow frames the frame meter recorded" },
