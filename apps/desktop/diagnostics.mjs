@@ -57,7 +57,7 @@ const CREDENTIAL_TOKEN_FORMATS = [
   /\bwhsec_[A-Za-z0-9_-]{20,}/g,
   /\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g,
   /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g,
-  /\btako_(?:sess|pair)_[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g,
+  /\btako_(?:(?:sess|pair)_)?[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g,
   /\btako_tick_[A-Za-z0-9_-]{32}(?![A-Za-z0-9_-])/g,
 ];
 const SECRET_FLAG =

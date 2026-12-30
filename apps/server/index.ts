@@ -8811,6 +8811,7 @@ const taskRoutes = createTaskRoutes({
   store, threadRead: placeInbox.seen, leftForNewChat, greetNewChat, mainThread: botMainThread, backupRefusal,
   starChat: (botId, threadId) => { if (onlyFullAccessHere() && mainThreadTasks(botId).some((task) => task.threadId === threadId && !apartThread(task) && task.archivedAt === undefined)) store.patchBot(botId, { mainThreadChoice: threadId }); },
   desktopManaged: DESKTOP_MANAGED,
+  browserHere: () => builtInBrowserEnabled(cfg),
   routines: () => routines,
   coordinator,
   handoffs,

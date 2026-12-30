@@ -104,7 +104,9 @@ export class SecretHolds {
   }
 
   /** Fails closed: a page whose address cannot be read counts as the page that holds the secret. */
-  async refuses(session: string, pageUrl: () => Promise<string>, tab?: string): Promise<boolean> {
+  async refuses(session: string, pageUrl: () => Promise<string>, frontTab: () => Promise<string | undefined>): Promise<boolean> {
+    if (!this.current(session).length) return false;
+    const tab = await frontTab();
     const holds = this.current(session).filter((hold) => inTab(hold, tab));
     if (!holds.length) return false;
     const url = await pageUrl();

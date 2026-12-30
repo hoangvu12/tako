@@ -8,6 +8,7 @@ import { workspaceRelative } from "./routine-quiet.ts";
 
 /** An appended file keeps its newest bytes up to this. */
 export const SAVED_MAX_BYTES = 1024 * 1024;
+const isInsideCharacter = (byte: number) => (byte & 0xc0) === 0x80;
 const OUTSIDE = "its folder leads outside the bot's own folder";
 
 /** Writes the output, replacing the file or added to its end; null once written (or with nothing to write), else why not. */
@@ -36,7 +37,9 @@ export function saveScriptOutput(workspace: string, relative: string, output: st
     }
     const next = mode === "append" ? `${before}${before && !before.endsWith("\n") ? "\n" : ""}## ${localIso(now)}\n${text}\n` : `${text}\n`;
     const bytes = Buffer.from(next, "utf8");
-    writeFileAtomic(join(folder, path.split("/").at(-1)!), bytes.length > SAVED_MAX_BYTES ? bytes.subarray(bytes.length - SAVED_MAX_BYTES).toString("utf8") : next, { mode: 0o600 });
+    let start = Math.max(0, bytes.length - SAVED_MAX_BYTES);
+    while (isInsideCharacter(bytes[start]!)) start += 1;
+    writeFileAtomic(join(folder, path.split("/").at(-1)!), bytes.subarray(start), { mode: 0o600 });
     return null;
   } catch (error) {
     return error instanceof Error ? error.message : String(error);

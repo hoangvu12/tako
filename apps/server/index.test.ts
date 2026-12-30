@@ -10,7 +10,7 @@ import { hostTimeout } from "./testing/host-timeout.ts";
 import { openSse } from "./testing/sse.ts";
 import { FILE_MAX_BYTES, IMAGE_MAX_BYTES } from "../../packages/shared/upload-limits.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
-import { PORT, BASE, WEBHOOK_BASE, deferredGate, slowConfig, home, staticDir, fakeClaudeDump, fakeClaudeApiError, setupAnswersFile, setupAnswersDump, stderr, api, releaseTurn, asPairedPerson, delayedJsonBody, claudePrompts, NO_DESKTOP, NO_DESKTOP_ROW, uploadAvatar, statusWithHeaders, startIndexServer, nothingStaysHeldAfterEachTest } from "./testing/index-server.ts";
+import { PORT, BASE, WEBHOOK_BASE, deferredGate, slowConfig, home, staticDir, fakeClaudeDump, fakeClaudeApiError, setupAnswersFile, setupAnswersDump, stderr, api, releaseTurn, asPairedPerson, delayedJsonBody, claudePrompts, NO_DESKTOP, NO_DESKTOP_ROW, uploadAvatar, statusWithHeaders, startIndexServer, nothingStaysHeldAfterEachTest, workInBrowserThenSwitchItOff } from "./testing/index-server.ts";
 
 startIndexServer();
 
@@ -1619,7 +1619,7 @@ describe("harness HTTP API", () => {
     });
     expect(created.status).toBe(201);
     const bot = created.body.bot;
-    const pinned = await api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface: "browser" });
+    const pinned = await workInBrowserThenSwitchItOff(bot);
     expect(pinned.status).toBe(200);
     expect(pinned.body.task.surface).toBe("browser");
     const listed = (await api("GET", "/api/bots?messages=0")).body.bots.find((candidate: { id: string }) => candidate.id === bot.id);

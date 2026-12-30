@@ -6,36 +6,45 @@ beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
 
 const at = (url: string) => async () => url;
+const inTab = (tab?: string) => async () => tab;
 
 describe("a secret held on a page", () => {
   it("refuses page scripts on that page until the hold ends, and lets them run once the page moved", async () => {
     const holds = new SecretHolds(async () => true, { hide: () => {} });
     holds.hold("s", { url: "https://example.com/login#step", ms: 60_000 });
-    expect(await holds.refuses("s", at("https://example.com/login"))).toBe(true);
-    expect(await holds.refuses("other", at("https://example.com/login"))).toBe(false);
+    expect(await holds.refuses("s", at("https://example.com/login"), inTab())).toBe(true);
+    expect(await holds.refuses("other", at("https://example.com/login"), inTab())).toBe(false);
     vi.advanceTimersByTime(59_000);
-    expect(await holds.refuses("s", at("https://example.com/login#other"))).toBe(true);
+    expect(await holds.refuses("s", at("https://example.com/login#other"), inTab())).toBe(true);
     vi.advanceTimersByTime(1_000);
-    expect(await holds.refuses("s", at("https://example.com/login"))).toBe(false);
+    expect(await holds.refuses("s", at("https://example.com/login"), inTab())).toBe(false);
     holds.hold("s", { url: "https://example.com/login", ms: 60_000 });
-    expect(await holds.refuses("s", at("https://example.com/dashboard"))).toBe(false);
-    expect(await holds.refuses("s", at("https://example.com/login"))).toBe(false);
+    expect(await holds.refuses("s", at("https://example.com/dashboard"), inTab())).toBe(false);
+    expect(await holds.refuses("s", at("https://example.com/login"), inTab())).toBe(false);
   });
 
   it("belongs to the tab it was typed in: a page in another tab neither meets the hold nor ends it", async () => {
     const holds = new SecretHolds(async () => true, { hide: () => {} });
     holds.hold("s", { url: "https://example.com/login", ms: 60_000, tab: "T1" });
-    expect(await holds.refuses("s", at("https://example.com/other"), "T2")).toBe(false);
-    expect(await holds.refuses("s", at("https://example.com/login"), "T2")).toBe(false);
-    expect(await holds.refuses("s", at("https://example.com/login"), "T1")).toBe(true);
-    expect(await holds.refuses("s", at("https://example.com/next"), "T1")).toBe(false);
-    expect(await holds.refuses("s", at("https://example.com/login"), "T1")).toBe(false);
+    expect(await holds.refuses("s", at("https://example.com/other"), inTab("T2"))).toBe(false);
+    expect(await holds.refuses("s", at("https://example.com/login"), inTab("T2"))).toBe(false);
+    expect(await holds.refuses("s", at("https://example.com/login"), inTab("T1"))).toBe(true);
+    expect(await holds.refuses("s", at("https://example.com/next"), inTab("T1"))).toBe(false);
+    expect(await holds.refuses("s", at("https://example.com/login"), inTab("T1"))).toBe(false);
+  });
+
+  it("keeps a page the person typed on shut after a login was filled in a second tab and a script ran in a third", async () => {
+    const holds = new SecretHolds(async () => true, { hide: () => {} });
+    holds.personTyped("s", "https://example.com/form", "typed", "T1");
+    holds.hold("s", { url: "https://example.com/login", ms: 60_000, tab: "T2" });
+    expect(await holds.refuses("s", at("https://example.com/news"), inTab("T3"))).toBe(false);
+    expect(await holds.refuses("s", at("https://example.com/form"), inTab("T1"))).toBe(true);
   });
 
   it("counts a page whose address cannot be read as the held one", async () => {
     const holds = new SecretHolds(async () => true, { hide: () => {} });
     holds.hold("s", { url: "https://example.com/login", ms: 60_000 });
-    expect(await holds.refuses("s", at(""))).toBe(true);
+    expect(await holds.refuses("s", at(""), inTab())).toBe(true);
   });
 
   it("clears a form left for the bot when the hold ends, and keeps refusing until the clear has run", async () => {
@@ -47,14 +56,14 @@ describe("a secret held on a page", () => {
     await vi.advanceTimersByTimeAsync(60_000);
     expect(runClear).toHaveBeenCalledTimes(1);
     expect(clear).not.toHaveBeenCalled();
-    expect(await holds.refuses("s", at("https://example.com/login"))).toBe(true);
-    expect(await holds.refuses("s", at("https://example.com/next"))).toBe(false);
-    expect(await holds.refuses("s", at("https://example.com/login"))).toBe(true);
+    expect(await holds.refuses("s", at("https://example.com/login"), inTab())).toBe(true);
+    expect(await holds.refuses("s", at("https://example.com/next"), inTab())).toBe(false);
+    expect(await holds.refuses("s", at("https://example.com/login"), inTab())).toBe(true);
     ran = true;
     holds.hold("s", { url: "https://example.com/login", ms: 60_000, clear });
     await vi.advanceTimersByTimeAsync(60_000);
     expect(clear).toHaveBeenCalledTimes(1);
-    expect(await holds.refuses("s", at("https://example.com/login"))).toBe(false);
+    expect(await holds.refuses("s", at("https://example.com/login"), inTab())).toBe(false);
   });
 
   it("hides the page's picture from the first key until what was typed is sent, however long that takes, and again from the next fill", async () => {
@@ -86,11 +95,11 @@ describe("a secret held on a page", () => {
     fill("https://example.com/login");
     await vi.advanceTimersByTimeAsync(10_000);
     fill("https://example.org/login");
-    expect(await holds.refuses("s", at("https://example.com/login"))).toBe(true);
+    expect(await holds.refuses("s", at("https://example.com/login"), inTab())).toBe(true);
     await vi.advanceTimersByTimeAsync(50_000);
     expect(cleared).toEqual(["https://example.com/login"]);
-    expect(await holds.refuses("s", at("https://example.com/login"))).toBe(false);
-    expect([await holds.refuses("s", at("https://example.org/login")), await holds.hidesPage("s")]).toEqual([true, true]);
+    expect(await holds.refuses("s", at("https://example.com/login"), inTab())).toBe(false);
+    expect([await holds.refuses("s", at("https://example.org/login"), inTab()), await holds.hidesPage("s")]).toEqual([true, true]);
     await vi.advanceTimersByTimeAsync(10_000);
     expect([cleared.length, holds.sessions()]).toEqual([2, []]);
   });
@@ -104,6 +113,6 @@ describe("a secret held on a page", () => {
     await vi.advanceTimersByTimeAsync(60_000);
     expect(runClear).not.toHaveBeenCalled();
     expect(holds.sessions()).toEqual([]);
-    expect(await holds.refuses("s", at("https://example.com/login"))).toBe(false);
+    expect(await holds.refuses("s", at("https://example.com/login"), inTab())).toBe(false);
   });
 });

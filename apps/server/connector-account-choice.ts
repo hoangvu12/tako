@@ -56,7 +56,7 @@ export function writeAccountChoices(choices: AccountChoices, dir: string): void 
   writeFileSync(temporary, JSON.stringify(choices, null, 2), { mode: 0o600 });
   renameSync(temporary, file(dir));
   listChanged("connected-apps");
-  for (const listener of listeners) { try { listener(); } catch {} }
+  for (const listener of listeners) { try { listener(); } catch (error) { console.warn(`connected apps: the account choice was saved here, but not shared with the other devices: ${error instanceof Error ? error.message : String(error)}`); } }
 }
 
 /** Sets (or with null clears) the default for an app, or one bot's pick for it. */

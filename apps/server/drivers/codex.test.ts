@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import type { ProviderInstance, RuntimeEvent } from "../contracts.ts";
 import { DATA_DIR, NATIVE_DIR } from "../config.ts";
 import { flushNativeLog } from "./native.ts";
+import { enterCodexRenewal } from "./codex-login.ts";
 import { ChatGptPlanAuthController } from "./chatgpt-plan-auth.ts";
 import { recordEvents, type EventRecorder } from "../testing/events.ts";
 import { CodexDriver } from "./codex.ts";
@@ -2414,6 +2415,26 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     await Promise.all(["t-slot-held-1", "t-slot-held-2", "t-slot-held-3"].map((threadId) => instance.adapter.interruptTurn(threadId)));
     await expect.poll(() => recorder.events.filter((e) => e.type === "turn.completed").length, { timeout: 15_000 }).toBe(4);
   }, 40_000);
+
+  it("stops at once, and takes no second message, while another program renews the same sign-in", async () => {
+    const codexHome = join(scratch, "renewing-home");
+    mkdirSync(codexHome, { recursive: true });
+    writeFileSync(join(codexHome, "auth.json"), JSON.stringify({ auth_mode: "chatgpt", tokens: { access_token: "fixture", refresh_token: "fixture" }, last_refresh: "2020-01-01T00:00:00Z" }));
+    const renewing = await enterCodexRenewal({ CODEX_HOME: codexHome });
+    const dump = join(scratch, "renewing-dump.json");
+    try {
+      await create({ environment: { CODEX_HOME: codexHome, FAKE_CODEX_DUMP: dump } });
+      const { turnId } = await instance.adapter.sendTurn({ threadId: "renewing", text: "go" });
+      await expect(instance.adapter.sendTurn({ threadId: "renewing", text: "again" })).rejects.toThrow("a turn is already running");
+      await instance.adapter.interruptTurn("renewing");
+      expect(await recorder.until((event) => event.type === "turn.completed", 2_000)).toMatchObject({ turnId, ok: false, stopReason: "interrupted" });
+      expect(instance.adapter.hasSession("renewing")).toBe(false);
+    } finally {
+      renewing.release();
+    }
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(existsSync(dump)).toBe(false);
+  });
 
   it("names the missing Company model prerequisites instead of one blanket refusal", async () => {
     await create({ managed: true });

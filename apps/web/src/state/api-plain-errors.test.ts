@@ -23,6 +23,12 @@ describe("api() errors a person reads", () => {
     expect((error as ApiError).status).toBe(500);
   });
 
+  it("says the service is busy when a server in front of the app asks to try later, not that it is waking up", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("<html>", { status: 503, statusText: "Service Unavailable", headers: { "retry-after": "120" } })));
+    await expect(api("/api/bots")).rejects.toMatchObject({ message: t("error.plain.busy"), status: 503 });
+  });
+
   it("never shows a bare status line", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     vi.stubGlobal("fetch", vi.fn(async () => new Response("<html>", { status: 502, statusText: "Bad Gateway" })));

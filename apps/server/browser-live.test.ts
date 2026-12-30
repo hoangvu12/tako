@@ -1340,14 +1340,14 @@ describe("opening a view while the bot holds the browser", () => {
 describe("a view used together with the bot", () => {
   it("drives without taking the browser: input runs at once, typing marks the page, and nothing holds or pauses the bot", async () => {
     const { res, socket, action } = await open({ together: true });
-    socket.receive({ type: "url", url: "https://httpbin.org/forms/post" });
+    socket.receive({ type: "tabs", tabs: [{ tabId: "t1", targetId: "form", title: "Form", url: "https://httpbin.org/forms/post", active: true }] });
     expect(res.events("control").at(-1)).toMatchObject({ held: false, owned: true, controlling: true });
     await expect(action({ type: "input_mouse", eventType: "mousePressed", x: 10, y: 20, button: "left", clickCount: 1, modifiers: 0 })).resolves.toEqual({ ok: true });
     await expect(action({ type: "input_keyboard", eventType: "char", text: "Ada" })).resolves.toEqual({ ok: true });
     expect(runtime.take).not.toHaveBeenCalled();
     expect(runtime.withHumanAction).not.toHaveBeenCalled();
     expect(runtime.withSharedInput).toHaveBeenNthCalledWith(1, "profile-a", true, expect.any(Function));
-    expect(runtime.personTyped).toHaveBeenCalledWith("profile-a", "https://httpbin.org/forms/post");
+    expect(runtime.personTyped).toHaveBeenCalledWith("profile-a", "https://httpbin.org/forms/post", "form");
     expect(held.size).toBe(0);
   });
 

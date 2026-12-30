@@ -758,3 +758,9 @@ export function nothingStaysHeldAfterEachTest(): void {
     if (config.vps?.configured) await api("PUT", "/api/config", { vps: { sshAlias: "", mode: "shared" } }).catch(() => undefined);
   });
 }
+
+export async function workInBrowserThenSwitchItOff(bot: { id: string; threadId: string }) {
+  await api("PATCH", "/api/config", { features: { browser: true } });
+  try { return await api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface: "browser" }); }
+  finally { await api("PATCH", "/api/config", { features: { browser: false } }); }
+}

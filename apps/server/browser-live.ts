@@ -949,7 +949,7 @@ export class BrowserLive {
         }
         if (action.type === "command") await this.command(viewer, action.args, COMMAND_TIMEOUT_MS, true);
       });
-      if (typed && viewer.url) this.runtime.personTyped(viewer.session, viewer.url);
+      if (typed && viewer.url) this.runtime.personTyped(viewer.session, viewer.url, frontTarget(viewer.lastTabsFromEngine));
       return refused ? { ok: true, notice: INPUT_REFUSED } : { ok: true };
     } catch (error) {
       if (error instanceof BrowserInputUnconfirmedError || error instanceof BrowserBusyError) return { ok: true, notice: TOGETHER_BUSY };

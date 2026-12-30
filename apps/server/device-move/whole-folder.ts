@@ -173,7 +173,7 @@ async function extras(to: Destination, folder: WholeFolder): Promise<string[]> {
   for (const path of placed(to, folder).values()) keep(path);
   const found = to.files.filter((path) => existsSync(join(to.dataDir, path))).map((path) => ({ path, folder: false }));
   for (const root of to.folders.values()) {
-    for (const entry of await readdir(join(to.dataDir, root), { recursive: true, withFileTypes: true }).catch(() => [])) {
+    for (const entry of await readdir(join(to.dataDir, root), { recursive: true, withFileTypes: true }).catch((error: NodeJS.ErrnoException) => { if (error.code === "ENOENT") return []; throw error; })) {
       const path = `${root}/${relative(join(to.dataDir, root), join(entry.parentPath, entry.name)).split(sep).join("/")}`;
       if (entry.isSymbolicLink() && MADE_BY_THE_APP.test(path)) keep(path);
       else found.push({ path, folder: entry.isDirectory() });

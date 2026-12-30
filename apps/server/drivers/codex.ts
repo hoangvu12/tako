@@ -399,14 +399,15 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
       }
       const retryScale = Number(process.env.FAKE_CODEX_RETRY_SCALE ?? "1");
       let announced = false;
-      const waitForLaunchSlot = async (attempt: number) => {
+      const untilStopped = <T>(work: Promise<T>) => Promise.race([work, new Promise<null>((resolve) => { stopSignal.signal.addEventListener("abort", () => resolve(null), { once: true }); })]);
+      const waitStoppably = async <T>(attempt: number, wait: () => Promise<T | null>, giveBack: (got: T) => void): Promise<T | null> => {
         const waiting: Turn = { stop: async () => { stopRequested = true; stopSignal.abort(); return true; }, turnId, asks: new Map() };
         active.set(threadId, waiting);
-        if (attempt === 0) emit({ ...base(threadId, turnId), type: "turn.started" });
+        if (attempt === 0 && !announced) emit({ ...base(threadId, turnId), type: "turn.started" });
         announced = true;
-        const slot = await codexLaunchSlot(stopSignal.signal);
-        if (slot && !stopRequested) return slot;
-        slot?.();
+        const got = await wait();
+        if (got && !stopRequested) return got;
+        if (got) giveBack(got);
         if (active.get(threadId) === waiting) {
           active.delete(threadId);
           emit({ ...base(threadId, turnId), type: "turn.completed", ok: false, stopReason: "interrupted", cost: null });
@@ -529,9 +530,15 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         const spawnKey = codexSpawnKey({ cli: config.cli, args: appServerArgs, env, cwd: turn.cwd ?? homedir(), login: launchedLogin });
         const reused = warm && !cold ? appServers.take(spawnKey, typeof turn.resumeCursor === "string" ? turn.resumeCursor : null) : null;
         if (typeof turn.resumeCursor === "string") await appServers.released(turn.resumeCursor);
-        const releaseSlot = reused ? () => {} : tryCodexLaunchSlot() ?? await waitForLaunchSlot(attempt);
+        const releaseSlot = reused ? () => {} : tryCodexLaunchSlot() ?? await waitStoppably(attempt, () => codexLaunchSlot(stopSignal.signal), (slot) => slot());
         if (!releaseSlot) return;
-        const renewal = reused || !chatgptTurn ? null : await enterCodexRenewal(env);
+        const entering = reused || !chatgptTurn ? null : enterCodexRenewal(env);
+        const renewal = entering && await waitStoppably(attempt, () => untilStopped(entering), (hold) => hold.release());
+        if (entering && !renewal) {
+          releaseSlot();
+          void entering.then((hold) => hold.release());
+          return;
+        }
         let server: NonNullable<typeof reused>;
         try {
           server = reused ?? appServers.adopt(spawnKey, spawnHoldingSlot(releaseSlot, () => spawnCli(...codexLaunch(config.cli, appServerArgs), {

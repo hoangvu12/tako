@@ -12,15 +12,18 @@ const send = async (url: string, method: string, path: string, body?: unknown) =
   return { status: response.status, body: await response.json() as any };
 };
 
-it("takes a chat off the built-in browser, which this version doesn't include, when the server starts", async () => {
-  const server = await launchRestartableServer();
+it("takes a chat off the built-in browser, which this version doesn't include, when the server starts, and puts none on it", async () => {
+  const withBrowser: NodeJS.ProcessEnv = { TAKO_AGENT_BROWSER_PATH: process.execPath };
+  const server = await launchRestartableServer({ env: withBrowser });
   try {
     const bot = (await send(server.url, "POST", "/api/bots", { name: "Homebody" })).body.bot as Bot;
     expect((await send(server.url, "PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface: "browser" })).status).toBe(200);
     await server.stop();
+    delete withBrowser.TAKO_AGENT_BROWSER_PATH;
     await server.start();
     const after = ((await send(server.url, "GET", "/api/bots?messages=0")).body.bots as Bot[]).find((one) => one.id === bot.id)!;
     expect(after.tasks.find((task) => task.threadId === bot.threadId)).not.toHaveProperty("surface");
+    expect(await send(server.url, "PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface: "browser" })).toEqual({ status: 409, body: { error: "There is no built-in browser here. Pick another place to work." } });
   } finally {
     await server.close();
   }

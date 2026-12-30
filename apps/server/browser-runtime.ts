@@ -21,7 +21,7 @@ import { finishesStep } from "./browser/taken-tab.ts"; import { pressSurely } fr
 import { BROWSER_CONTROL_TOOL, knownCall, looksOnly } from "./browser/control-step.ts"; import { controlByRelay, toolByRelay, type RelayedBrowser } from "./browser/relayed-steps.ts";
 import { settleNote, settlePage, type PageReader } from "./browser/cdp/settle.ts";
 
-import { ThreadTabs, type ClosedThreadTab } from "./browser-thread-tabs.ts";
+import { listedTabs, ThreadTabs, type ClosedThreadTab } from "./browser-thread-tabs.ts";
 import { agentBrowserTypeInLines, FOCUSED_FIELD_TAKES_LINES, runAgentBrowserTypeInLines, saysItTakesLines } from "./line-break-typing.ts";
 import { asToolResult, firstText, idleClosedNote, PERSON_ACTED, PERSON_RESTARTED, resultChars, type BrowserTiming, lostCallToolError, recoveredResult, stillBusyToolError, stuckBrowserToolError, toolNameOf, type ToolResult } from "./browser-runtime-results.ts";
 import { BATCH_TOOL } from "./browser/tools.ts";
@@ -556,9 +556,10 @@ export class BrowserRuntime {
         }
         const pageUrl = () => entry.client.rpc("tools/call", { name: "agent_browser_get_url", arguments: {} }, Math.max(1, Math.min(followUpMs(), 5_000)))
           .then((result) => firstText(result).trim(), (error: unknown) => { if (error instanceof TransportError) throw error; return ""; });
+        const frontTab = async () => listedTabs(await entry.client.rpc("tools/call", { name: "agent_browser_tab_list", arguments: {} }, Math.max(1, Math.min(followUpMs(), 5_000))).catch(() => null))?.find(({ active }) => active)?.targetId;
         const checkpoint = () => { beforeDispatch?.(); if (this.gate(session).owner !== null) throw this.taken(session); };
         const heldNote = this.holds.note(session);
-        if (toolName === "agent_browser_eval" && await this.holds.refuses(session, pageUrl)) return { isError: true, content: [{ type: "text", text: heldNote ?? SECRET_ON_PAGE }] };
+        if (toolName === "agent_browser_eval" && await this.holds.refuses(session, pageUrl, frontTab)) return { isError: true, content: [{ type: "text", text: heldNote ?? SECRET_ON_PAGE }] };
         if (toolName === "agent_browser_screenshot" && await this.holds.hidesPage(session)) return { isError: true, content: [{ type: "text", text: NO_PICTURE }] };
         // Launch and session parameters Tako owns never reach the engine from a call.
         const stripped = method === "tools/call" ? stripHarnessOwnedArguments(withAgentBrowserArguments(withoutInlineDialogAnswer(params))) : params;
@@ -958,8 +959,8 @@ export class BrowserRuntime {
   }
 
   /** The person typed on `url` beside the bot: page scripts there are refused for a while, as after a saved password. */
-  personTyped(session: string, url: string): void {
-    this.holds.personTyped(session, url, PERSON_TYPED_ON_PAGE);
+  personTyped(session: string, url: string, tab?: string): void {
+    this.holds.personTyped(session, url, PERSON_TYPED_ON_PAGE, tab);
   }
 
   /** A person opened a view, which counts as use; call the returned function when it closes. */

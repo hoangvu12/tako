@@ -8,7 +8,7 @@ import { setMode } from "./testing/permission-mode.ts";
 import { openSse } from "./testing/sse.ts";
 import { computerPrompt, SIGN_IN_PROMPT } from "./system-prompt.ts";
 import { OWN_MCP_HTTP_PATH } from "./routes/own-mcp-http-path.ts";
-import { BASE, child, deferredGate, slowConfig, home, fakeClaudeDump, sharedVps, managedVpsNameForFixture, api, startIndexServer, nothingStaysHeldAfterEachTest } from "./testing/index-server.ts";
+import { BASE, child, deferredGate, slowConfig, home, fakeClaudeDump, sharedVps, managedVpsNameForFixture, api, startIndexServer, nothingStaysHeldAfterEachTest, workInBrowserThenSwitchItOff } from "./testing/index-server.ts";
 
 startIndexServer();
 
@@ -97,7 +97,7 @@ describe("harness HTTP API", () => {
       expect((await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "per-bot" } })).status).toBe(200);
       await api("PATCH", `/api/bots/${bot.id}`, { browser: false, cloudBackend: "vps" });
       type Dump = { argv: string[]; mcpConfig: { mcpServers: Record<string, { url?: string }> }; systemPrompt: string };
-      await api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface: "browser" });
+      await workInBrowserThenSwitchItOff(bot);
       rmSync(fakeClaudeDump, { force: true });
       expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "Open a page in your browser" })).status).toBe(202);
       expect((await readJsonFileWhenReady<Dump>(fakeClaudeDump, 10_000)).mcpConfig.mcpServers.computer).toBeUndefined();

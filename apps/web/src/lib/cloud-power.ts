@@ -109,7 +109,7 @@ export function pageShown(signal?: AbortSignal): Promise<void> {
 }
 
 export function wakingAnswer(response: Pick<Response, "status" | "headers">): boolean {
-  return response.status === 503 && (response.headers.get(CLOUD_POWER_HEADER) === "waking" || response.headers.has("retry-after"));
+  return response.status === 503 && response.headers.get(CLOUD_POWER_HEADER) === "waking";
 }
 
 export function asleepAnswer(response: Pick<Response, "status" | "headers">): boolean {

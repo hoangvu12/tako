@@ -27,6 +27,7 @@ export interface TaskRouteDeps {
     | "messagesFor" | "deleteTasks" | "createTask" | "activePath">;
   /** The desktop app owns this server, so a loopback caller is its owner. */
   desktopManaged: boolean;
+  browserHere(): boolean;
   routines(): Pick<RoutineManager, "isActiveThread"> | null;
   coordinator: Pick<Coordinator, "active" | "cancelDirect">;
   handoffs: Pick<Handoffs, "forget">;
@@ -255,6 +256,8 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler {
         if (body.surface === null) {
           patch.surface = undefined;
           patch.surfaceSource = undefined;
+        } else if (body.surface === "browser" && !deps.browserHere()) {
+          return json(res, 409, { error: "There is no built-in browser here. Pick another place to work." });
         } else if (parseSurface(body.surface)) {
           patch.surface = parseSurface(body.surface);
           patch.surfaceSource = "user";

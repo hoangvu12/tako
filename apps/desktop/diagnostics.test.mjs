@@ -127,6 +127,7 @@ describe("buildDiagnosticsReport", () => {
     ["webhook", `whsec_${"a1".repeat(16)}`],
     ["JWT", `eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.${"s".repeat(43)}`],
     ["device", `omd_${"d".repeat(43)}`],
+    ["paired phone", `tako_${"e".repeat(43)}`],
     ["session", `tako_sess_${"a".repeat(43)}`],
     ["stream ticket", `tako_tick_${"b".repeat(32)}`],
     ["pairing", `tako_pair_${"c".repeat(43)}`],

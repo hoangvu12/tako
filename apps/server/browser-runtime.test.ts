@@ -270,6 +270,8 @@ lines.on('line', line => {
   // BUSY_FILE models agent-browser's one daemon per session, shared by every
   // MCP process: a hung command keeps it busy, and a read waits behind it.
   else if (m.params.name === 'hang') { if (process.env.BUSY_FILE) fs.writeFileSync(process.env.BUSY_FILE, 'busy'); return; }
+  else if (process.env.TAB_FILE && m.params.name === 'agent_browser_tab_list') result = { content:[], structuredContent:{ response:{ success:true, data:{ tabs:[fs.readFileSync(process.env.TAB_FILE,'utf8')].map((tab) => ({ tabId:tab, targetId:tab, active:true })) } } } };
+  else if (process.env.TAB_FILE && m.params.name === 'agent_browser_get_url') result = { content:[{type:'text',text:'http://fixture.test/' + fs.readFileSync(process.env.TAB_FILE,'utf8')}] };
   else if (m.params.name === 'agent_browser_get_url' && process.env.NO_URL === '1') result = { isError:true, content:[] };
   else if (m.params.name === 'agent_browser_get_url') {
     const answer = () => process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result:{content:[{type:'text',text:'http://fixture.test/after'}]}})+'\\n');
@@ -1553,7 +1555,7 @@ describe("a password fill_login left on a page", () => {
       await value.withSecretInput("s", daemon.spec, filled({ url: "http://fixture.test/after#step", ms: 60_000 }));
       const refused = await evaluate(value, daemon);
       expect(refused).toEqual({ isError: true, content: [{ type: "text", text: expect.stringMatching(/^A saved password was just filled on this page, so agent_browser_eval is refused here/u) }] });
-      expect(daemon.calls()).toEqual(["agent_browser_get_url"]);
+      expect(daemon.calls()).not.toContain("agent_browser_eval");
       await expect(value.agentRpc("s", daemon.spec, "tools/call", { name: "agent_browser_snapshot", arguments: {} })).resolves.not.toMatchObject({ isError: true });
       await value.withSecretInput("s", daemon.spec, filled({ url: "http://fixture.test/login", ms: 60_000 }));
       // the snapshot's own settle probe is an eval too; the bot's eval is the one after it
@@ -1674,6 +1676,23 @@ describe("a person using the browser together with the bot", () => {
       expect(told.content[0]!.text).toBe(PERSON_ACTED);
       expect((await snapshot(value, daemon)).content.map((part) => part.text)).not.toContain(PERSON_ACTED);
       expect(await evaluate(value, daemon)).toEqual({ isError: true, content: [{ type: "text", text: PERSON_TYPED_ON_PAGE }] });
+    } finally { daemon.cleanup(); }
+  });
+
+  it("keeps a page they typed on shut after a script ran in another tab", async () => {
+    const value = runtime();
+    const daemon = daemonSpec();
+    const front = daemon.spec.env.TAB_FILE = `${daemon.busy}-tab`;
+    const refused = { isError: true, content: [{ type: "text", text: PERSON_TYPED_ON_PAGE }] };
+    try {
+      writeFileSync(front, "form");
+      await value.agentRpc("s", daemon.spec, "tools/call", { name: "agent_browser_get_url", arguments: {} });
+      value.personTyped("s", "http://fixture.test/form", "form");
+      expect(await evaluate(value, daemon)).toEqual(refused);
+      writeFileSync(front, "news");
+      expect((await evaluate(value, daemon)).isError).not.toBe(true);
+      writeFileSync(front, "form");
+      expect(await evaluate(value, daemon)).toEqual(refused);
     } finally { daemon.cleanup(); }
   });
 

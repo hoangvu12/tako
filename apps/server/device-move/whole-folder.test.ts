@@ -98,3 +98,14 @@ it.skipIf(process.platform === "win32")("leaves exactly the listed files in the 
   put(to, "staged/Files/extra.txt", "not listed");
   expect(await isExactly(there, folder)).toBe(false);
 });
+
+it("never calls both sides the same while what arrived cannot be read as a folder", async () => {
+  const [from, to] = [temp(), temp()];
+  mkdirSync(join(from, "workspaces/old"), { recursive: true });
+  const folder = await wholeFolder(from, ["workspaces/old"]);
+  const there = { dataDir: to, arriving: join(to, "placing"), folders: new Map([["workspaces/old", "staged/Files"]]), files: [], sharedFolder: "app-docs", realNamesIn: "staged" };
+  expect(await isExactly(there, folder)).toBe(true);
+  mkdirSync(join(to, "staged"));
+  writeFileSync(join(to, "staged/Files"), "in the way");
+  await expect(isExactly(there, folder)).rejects.toThrow();
+});

@@ -10,7 +10,7 @@ import { startFakeOAuth } from "./testing/fake-oauth-server.ts";
 import { setMode } from "./testing/permission-mode.ts";
 import { withFreeSignInPort } from "./testing/sign-in-port.ts";
 import { openSse } from "./testing/sse.ts";
-import { FAKE_MCP_SERVER, PORT, BASE, home, fakeClaudeDump, api, releaseTurn, startIndexServer, nothingStaysHeldAfterEachTest } from "./testing/index-server.ts";
+import { FAKE_MCP_SERVER, PORT, BASE, home, fakeClaudeDump, api, releaseTurn, startIndexServer, nothingStaysHeldAfterEachTest, workInBrowserThenSwitchItOff } from "./testing/index-server.ts";
 
 startIndexServer();
 
@@ -26,7 +26,7 @@ describe("harness HTTP API", () => {
       expect((await api("PATCH", `/api/bots/${bot.id}`, {
         modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
       })).status).toBe(200);
-      expect((await api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface: "browser" })).status).toBe(200);
+      expect((await workInBrowserThenSwitchItOff(bot)).status).toBe(200);
       stream = await openSse(`${BASE}/api/events`);
       await stream.until((frame) => frame.kind === "hello");
       const turn = async (text: string) => {
@@ -117,7 +117,7 @@ describe("harness HTTP API", () => {
       expect((await api("PATCH", `/api/bots/${bot.id}`, {
         modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
       })).status).toBe(200);
-      expect((await api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface: "browser" })).status).toBe(200);
+      expect((await workInBrowserThenSwitchItOff(bot)).status).toBe(200);
       const busy = () => api("GET", "/api/bots?messages=0").then(({ body }) => body.bots
         .find((candidate: { id: string }) => candidate.id === bot.id)?.busy);
       const card = async (id: string) => (await api("GET", `/api/threads/${bot.threadId}/messages`)).body.messages
@@ -180,7 +180,7 @@ describe("harness HTTP API", () => {
       expect((await api("PATCH", `/api/bots/${bot.id}`, {
         modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
       })).status).toBe(200);
-      expect((await api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface: "browser" })).status).toBe(200);
+      expect((await workInBrowserThenSwitchItOff(bot)).status).toBe(200);
       rmSync(fakeClaudeDump, { force: true });
       expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "fetch the invoices" })).status).toBe(202);
       await readJsonFileWhenReady(fakeClaudeDump);
@@ -257,7 +257,7 @@ describe("harness HTTP API", () => {
         return await response.json() as { ok: boolean; text: string };
       };
       expect(await fill()).toEqual({ ok: false, text: "fill_login works in the built-in browser, and this conversation has none. Call request_sign_in instead." });
-      expect((await api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface: "browser" })).status).toBe(200);
+      expect((await workInBrowserThenSwitchItOff(bot)).status).toBe(200);
       const inBrowser = await fill();
       expect(inBrowser.ok).toBe(false);
       expect(inBrowser.text).toContain("request_sign_in");

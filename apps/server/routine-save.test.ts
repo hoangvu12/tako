@@ -41,6 +41,16 @@ describe("a script check's save_to", () => {
     expect(kept).not.toContain("one");
   });
 
+  it("starts at a whole letter or emoji after the oldest part is cut off", () => {
+    for (const [letter, bytes] of [["\u{1f331}", 4], ["\u00e9", 2]] as const) for (const before of ["", "x", "xx", "xxx"]) {
+      const workspace = tempDir();
+      saveScriptOutput(workspace, "log.md", letter.repeat(SAVED_MAX_BYTES / bytes) + before);
+      const kept = readFileSync(join(workspace, "log.md"), "utf8");
+      expect(kept.startsWith(letter)).toBe(true);
+      expect(Buffer.byteLength(kept)).toBeGreaterThan(SAVED_MAX_BYTES - 4);
+    }
+  });
+
   it("never follows a link out of the bot's folder", () => {
     const workspace = tempDir(), outside = tempDir();
     mkdirSync(workspace, { recursive: true });
