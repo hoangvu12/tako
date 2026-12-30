@@ -128,6 +128,23 @@ export const MAP = {
       "H1.3": ["A wrong key connects nothing, the right one does", "An answer that belongs to another sign-in connects nothing"],
     },
   },
+  "T-H3": {
+    says: "Which bot may use which app, and with which account",
+    code: [
+      "apps/server/app-accounts", "apps/server/app-actions", "apps/server/app-door", "apps/server/connector-account-choice.ts", "apps/server/connector-tools.ts",
+      "packages/shared/app-calls.ts", "packages/shared/connected-apps.ts", "packages/shared/connector-scopes.ts",
+    ],
+    cases: {
+      "H2.1": [
+        "A bot without the right to an app does nothing there",
+        "A bot that may only read there changes nothing",
+        "A right taken away while the card waits: after the yes nothing changes",
+        "A call written by hand to an app that sells may only read, in every mode",
+      ],
+      "H2.2": ["Of two accounts the one chosen for the bot is used", "When that one is signed out, the other is not used in its place"],
+      "H2.3": ["After Disconnect no bot can use the account, also not after a restart"],
+    },
+  },
 } as const satisfies Record<string, MappedTest>;
 
 export type TestNumber = keyof typeof MAP;
