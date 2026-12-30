@@ -36,14 +36,49 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  selection:
+    name: which tests
+    if: ${{ !inputs.only && !inputs.parts }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      parts: ${{ steps.selection.outputs.parts }}
+      files: ${{ steps.selection.outputs.files }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: src
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./src/.github/actions/install
+      - name: which tests, in how many parts
+        id: selection
+        working-directory: src
+        env:
+          BASE: ${{ inputs.base || 'origin/main' }}
+          TAKO_VITEST_E2E: all
+          TAKO_VITEST_SUBSET: changed
+        run: |
+          git config core.quotePath false
+          git diff --name-only --no-renames "$BASE...HEAD" > "$RUNNER_TEMP/changed"
+          mapfile -t files < <(grep -E '^(apps|packages|scripts)/.*\.([cm]?[jt]sx?|json)$' "$RUNNER_TEMP/changed")
+          if grep -qx apps/server/index.ts "$RUNNER_TEMP/changed"; then
+            files+=(apps/server/turn-watchdog.test.ts apps/server/turn-cleanup.test.ts apps/server/routes/sign-in.test.ts)
+          fi
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "No code changed."
+            echo "parts=[]" >> "$GITHUB_OUTPUT"
+            exit
+          fi
+          mapfile -t together < <(node scripts/testing/changed-together.mjs "$BASE" HEAD)
+          echo "End-to-end tests that often changed together with this: ${together[*]:-none}"
+          node scripts/testing/ready-parts.ts "${files[@]}" -- "${together[@]}"
+
   rules:
     name: static and rules
     if: inputs.only != 'tests'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    outputs:
-      parts: ${{ steps.selection.outputs.parts }}
-      files: ${{ steps.selection.outputs.files }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -113,43 +148,15 @@ jobs:
             exit
           fi
           pnpm test:electron
-      - name: which tests, in how many parts
-        id: selection
-        if: ${{ success() || (!cancelled() && (inputs.every-test || github.event_name == 'workflow_dispatch')) }}
-        working-directory: src
-        env:
-          BASE: ${{ inputs.base || 'origin/main' }}
-          EVERY_TEST: ${{ inputs.every-test || github.event_name == 'workflow_dispatch' }}
-          TAKO_VITEST_E2E: all
-          TAKO_VITEST_SUBSET: changed
-        run: |
-          if [ "$EVERY_TEST" = true ]; then
-            echo "Every test, in the parts this run was started with."
-            exit
-          fi
-          git config core.quotePath false
-          git diff --name-only --no-renames "$BASE...HEAD" > "$RUNNER_TEMP/changed"
-          mapfile -t files < <(grep -E '^(apps|packages|scripts)/.*\.([cm]?[jt]sx?|json)$' "$RUNNER_TEMP/changed")
-          if grep -qx apps/server/index.ts "$RUNNER_TEMP/changed"; then
-            files+=(apps/server/turn-watchdog.test.ts apps/server/turn-cleanup.test.ts apps/server/routes/sign-in.test.ts)
-          fi
-          if [ ${#files[@]} -eq 0 ]; then
-            echo "No code changed."
-            echo "parts=[]" >> "$GITHUB_OUTPUT"
-            exit
-          fi
-          mapfile -t together < <(node scripts/testing/changed-together.mjs "$BASE" HEAD)
-          echo "End-to-end tests that often changed together with this: ${together[*]:-none}"
-          node scripts/testing/ready-parts.ts "${files[@]}" -- "${together[@]}"
 
   tests:
     name: tests (${{ matrix.shard }}/${{ strategy.job-total }})
-    needs: rules
-    if: ${{ !cancelled() && (inputs.only == 'tests' || (!inputs.only && (inputs.parts || (needs.rules.outputs.parts != '' && needs.rules.outputs.parts != '[]')))) }}
+    needs: selection
+    if: ${{ !cancelled() && (inputs.only == 'tests' || (!inputs.only && (inputs.parts || (needs.selection.outputs.parts != '' && needs.selection.outputs.parts != '[]')))) }}
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(inputs.parts || needs.rules.outputs.parts) }}
+        shard: ${{ fromJSON(inputs.parts || needs.selection.outputs.parts) }}
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ (inputs.every-test || github.event_name == 'workflow_dispatch') && 30 || 25 }}
     steps:
@@ -161,7 +168,7 @@ jobs:
         id: tests
         working-directory: src
         env:
-          FILES: ${{ needs.rules.outputs.files }}
+          FILES: ${{ needs.selection.outputs.files }}
           TAKO_VITEST_E2E: all
           TAKO_VITEST_RETRY_LOG: ${{ runner.temp }}/vitest-retries.jsonl
           TAKO_VITEST_SUBSET: ${{ !inputs.every-test && github.event_name != 'workflow_dispatch' && 'changed' || '' }}
@@ -185,26 +192,38 @@ jobs:
         run: node scripts/testing/ci-retry-summary.mjs
 
   ready:
-    needs: [rules, tests]
+    needs: [selection, rules, tests]
     if: ${{ always() && !inputs.only }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      actions: read
     steps:
       - env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          GH_TOKEN: ${{ github.token }}
+          SELECTION: ${{ needs.selection.result }}
           RULES: ${{ needs.rules.result }}
-          PARTS: ${{ inputs.parts || needs.rules.outputs.parts }}
+          TESTS: ${{ needs.tests.result }}
+          PARTS: ${{ inputs.parts || needs.selection.outputs.parts }}
         run: |
-          echo "$RESULTS"
-          if [ "$RESULTS" = "success skipped" ] && [ "$PARTS" = "[]" ]; then
-            reason="No tests to run: no test covers what this branch changed."
-            echo "::notice title=No tests to run::$reason"
-            echo "$reason" >> "$GITHUB_STEP_SUMMARY"
-            exit
+          say() {
+            echo "::$1 title=$2::$3"
+            echo "$3" >> "$GITHUB_STEP_SUMMARY"
+          }
+          if [ "$RULES" = failure ]; then
+            red=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
+              -q '[.jobs[] | select(.name == "static and rules") | .steps[] | select(.conclusion == "failure") | .name] | join(", ")' || true)
+            say error "Red in static and rules" "Red in \"static and rules\": ${red:-its log names the step}."
           fi
-          if [ "$RULES" = failure ] && [ -z "$PARTS" ]; then
-            reason="The tests were not started, because \"static and rules\" is red. Fix the red step there and push again; the tests run once it is green."
-            echo "::error title=Tests not started::$reason"
-            echo "$reason" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$PARTS" = "[]" ]; then
+            say notice "No tests to run" "No tests to run: no test covers what this branch changed."
+          elif [ -z "$PARTS" ]; then
+            say error "Tests not started" "The tests were not started, because \"which tests\" ended as $SELECTION. When it is red, fix the red step there and push again."
+          elif [ "$TESTS" = failure ]; then
+            say error "Red in the tests" "Tests are red; the jobs named \"tests\" say which."
+          elif [ "$RULES" = failure ]; then
+            say notice "The tests ran" "The tests ran all the same: $TESTS."
           fi
-          [ "$RESULTS" = "success success" ]
+          echo "which tests: $SELECTION, static and rules: $RULES, tests: $TESTS"
+          [ "$PARTS" != "[]" ] || TESTS=success
+          [ "$SELECTION" != failure ] && [ "$RULES $TESTS" = "success success" ]
