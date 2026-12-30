@@ -74,6 +74,14 @@ export const MAP = {
       ],
     },
   },
+  "T-A3": {
+    says: "Files and pictures go to the bot, and open again from the chat",
+    code: ["apps/server/routes/threads.ts", "apps/server/attachments.ts", "apps/server/attached-documents.ts", "apps/server/turn-images.ts", "apps/server/message-file.ts", "apps/server/drivers/chat-images.ts"],
+    cases: {
+      "A2.1": ["The bot gets the picture itself and the words of the document", "Both open again from the chat, byte for byte"],
+      "A2.2": ["A damaged picture is refused with words that say so, and nothing of it is kept", "A file that is sent again after a failure lands once"],
+    },
+  },
   "T-A6": {
     says: "Words added while a bot works are read once, in the order typed",
     code: ["apps/server/host/turn-sends.ts", "apps/server/host/quick-replies.ts", "apps/server/steer-queue.ts", "apps/server/routes/bot-messages.ts", "apps/server/drivers/openai-chat.ts", "apps/server/drivers/steered-messages.ts"],

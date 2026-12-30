@@ -113,6 +113,9 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
 - **Make a full backup and bring it back.** `const backup = await person.makesABackup(password)`, then `there.bringsBack(backup)`
   on this or another Tako and `await tako.isSwitchedOffAndOn()`, which finishes it. `person.opensABackup(backup)` only looks into it.
 - **Send a picture.** `person.sendsAPicture(mia, bytes, "Look at my cat")`, and `person.pictureIn(mia)` is the first picture of the chat.
+- **Send files.** `const note = await person.uploads("note.txt", "text/plain", bytes)`, then `note.line` goes into the words that
+  are sent. `person.opensAFileOf(mia, message, note.path)` opens it from the chat, and `turn.knows` holds what the AI was given,
+  pictures too.
 - **Show that a word stands nowhere.** `await tako.placesWith(password)` names each place that holds it: the server's log and
   its files, the live connection, what the pretend AI was given, and what the server answers about the chats, exports,
   notifications, settings and the Vault. Expect a harmless word in the same places first, so you see that it looks there.

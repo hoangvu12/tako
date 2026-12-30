@@ -272,10 +272,21 @@ export class Person {
     await this.asks("POST", "/api/workspace-backup/restore", { id, confirmation: "REPLACE" });
   }
 
+  async uploads(name: string, type: string, bytes: Buffer, uploadId: string = randomUUID()): Promise<{ path: string; line: string }> {
+    const address = type.startsWith("image/") ? `/api/attachments?uploadId=${uploadId}` : `/api/files?name=${name}&uploadId=${uploadId}`;
+    const saved = await fetch(this.#url + address, { method: "POST", headers: { ...this.signIn, "content-type": type }, body: new Uint8Array(bytes) });
+    const { path, error } = await saved.json() as { path: string; error?: string };
+    if (error) throw new Error(error);
+    return { path, line: `<attached-${type.startsWith("image/") ? "image" : "file"} path="${path}" name="${name}" />` };
+  }
+
   async sendsAPicture(bot: WireBot, picture: Buffer, words: string): Promise<void> {
-    const saved = await fetch(`${this.#url}/api/attachments`, { method: "POST", headers: { ...this.signIn, "content-type": "image/gif" }, body: new Uint8Array(picture) });
-    const { path } = await saved.json() as { path: string };
-    await this.writes(bot, `${words}\n<attached-image path="${path}" name="picture.gif" />`);
+    await this.writes(bot, `${words}\n${(await this.uploads("picture.gif", "image/gif", picture)).line}`);
+  }
+
+  async opensAFileOf(bot: WireBot, message: WireMessage, path: string): Promise<Buffer> {
+    const response = await fetch(`${this.#url}/api/threads/${bot.threadId}/messages/${message.id}/file`, { method: "POST", headers: { ...this.signIn, "content-type": "application/json" }, body: JSON.stringify({ path }) });
+    return Buffer.from(await response.arrayBuffer());
   }
 
   async pictureIn(bot: WireBot): Promise<Buffer> {

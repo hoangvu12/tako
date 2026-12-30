@@ -4,10 +4,11 @@ import { text } from "node:stream/consumers";
 import { AiFails, type PretendAi, type Turn } from "./pretend-ai.ts";
 import { SignedOut } from "./pretend-checking-ai.ts";
 
-interface Said { role: string; content: string | null; tool_call_id?: string }
+interface Said { role: string; content: string | { text?: string }[] | null; tool_call_id?: string }
 interface Asked { model: string; stream?: boolean; messages: Said[]; tools?: { function: { name: string } }[] }
 
-const saidSinceTheLastAnswer = (messages: Said[]) => messages.slice(messages.findLastIndex(({ role }) => role !== "user") + 1).map(({ content }) => content).join("\n\n");
+const wordsOf = ({ content }: Said) => Array.isArray(content) ? content.map(({ text }) => text ?? "").join("\n") : content ?? "";
+const saidSinceTheLastAnswer = (messages: Said[]) => messages.slice(messages.findLastIndex(({ role }) => role !== "user") + 1).map(wordsOf).join("\n\n");
 
 class TurnOverTheWeb implements Turn {
   readonly signedInAs = "the web AI";
@@ -115,9 +116,9 @@ export class PretendWebAi {
     this.keysUsed.push(request.headers.authorization?.replace("Bearer ", "") ?? "none");
     this.#ai.everythingGiven += given;
     const { model, stream, messages, tools = [] } = JSON.parse(given) as Asked;
-    const newest = messages.at(-1)!.content!;
+    const newest = wordsOf(messages.at(-1)!);
     if (!stream) {
-      const content = await this.#ai.answerToSideRequest(messages.map(({ content }) => content).join("\n"));
+      const content = await this.#ai.answerToSideRequest(messages.map(wordsOf).join("\n"));
       reply.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }] }));
       return;
     }
@@ -125,8 +126,8 @@ export class PretendWebAi {
     if (result) {
       const turn = this.#resultOf.get(result.tool_call_id!)!;
       this.#resultOf.delete(result.tool_call_id!);
-      this.#ai.hears(`${model} got back`, result.content!.slice(0, 300));
-      turn.goesOn(result.content!, reply, messages);
+      this.#ai.hears(`${model} got back`, wordsOf(result).slice(0, 300));
+      turn.goesOn(wordsOf(result), reply, messages);
       return;
     }
     const answer = this.#ai.answerTo(model, newest);
