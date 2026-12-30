@@ -37,13 +37,13 @@ class TurnOverTheWeb implements Turn {
   }
 
   #offered(tool: string): string | undefined {
-    return this.#tools.find((name) => name.endsWith(`_${tool}`));
+    return this.#tools.find((name) => name === tool || name.endsWith(`_${tool}`));
   }
 
   #calls(tool: string, input: Record<string, unknown>): string {
     const id = `call-${++TurnOverTheWeb.#made}`;
     const offered = this.#offered(tool);
-    const asked = offered ? { name: offered, arguments: JSON.stringify(input) } : { name: "agents_use_tool", arguments: JSON.stringify({ name: tool, arguments: input }) };
+    const asked = offered ? { name: offered, arguments: JSON.stringify(input) } : { name: "agents_use_tool", arguments: JSON.stringify({ name: tool.replace(/^agents_/, ""), arguments: input }) };
     this.#streams({ tool_calls: [{ index: 0, id, type: "function", function: asked }] }, "tool_calls");
     return id;
   }

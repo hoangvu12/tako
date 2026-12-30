@@ -102,6 +102,15 @@ export class Person {
     return await this.#live.until(`${bot.name} asks on a card`, async () => (await this.chatWith(bot)).find(({ card }) => card && !card.answered)?.card);
   }
 
+  async isAskedUntil(bot: WireBot, hasHappened: () => Promise<boolean>): Promise<OptionCardData | undefined> {
+    const { card } = await this.#live.until(`${bot.name} asks on a card, or the step has happened`, async () => {
+      if (await hasHappened()) return { card: undefined };
+      const open = (await this.chatWith(bot)).find(({ card }) => card && !card.answered)?.card;
+      return open && { card: open };
+    });
+    return card;
+  }
+
   async isShownTheMail(bot: WireBot): Promise<OptionCardData> {
     const asked = await this.isAskedOnACard(bot);
     if (asked.email) return asked;

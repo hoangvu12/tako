@@ -74,6 +74,25 @@ export const MAP = {
       "C3.3": ["A thread that was at work goes on, and its result comes back once"],
     },
   },
+  "T-G1": {
+    says: "What can do harm asks where it must, and a bot that may not do something cannot",
+    code: [
+      "apps/server/permissions", "apps/server/auto-approve.ts", "apps/server/ask-first.ts", "apps/server/action-catalog", "apps/server/host/tako-actions.ts", "apps/server/host/browser-call.ts", "apps/server/browser/step-kind.ts",
+      "apps/server/purchase", "apps/server/routes/purchases.ts", "apps/server/routes/device-tools.ts", "apps/server/login", "apps/server/email", "apps/server/runtime-coordinator.ts", "apps/server/drivers/chat-", "apps/server/drivers/agents-",
+      "packages/shared/action-kinds.ts", "packages/shared/kinds-of.ts", "packages/shared/permission", "packages/shared/tool-scope.ts", "packages/shared/outbound.ts",
+    ],
+    cases: {
+      "G1.1": [
+        "In Supervised, and in Auto when the checking AI says no, the person is asked, and nothing has happened before the yes",
+        "In Full access, and in Auto when the checking AI says yes, it happens once and without a card",
+      ],
+      "G3.1": [
+        "A bot that may only read sends, deletes, runs and changes nothing, in every mode, and asks for nothing",
+        "It may write to another bot, and that one does no more for it",
+      ],
+      "H5.1": ["A tool that was taken away from a bot does nothing, not by its exact name and not in a script"],
+    },
+  },
   "T-G3": {
     says: "A rule counts from the next step on, and stops counting when it is removed",
     code: ["apps/server/permissions", "apps/server/config.ts", "packages/shared/permission-rules.ts"],

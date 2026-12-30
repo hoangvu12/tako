@@ -97,6 +97,8 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
   and `person.removesRule` change the two lists.
 - **Answer a card.** `person.saysYes(bot, card)`, `saysNo`, `typesYes` (the typed "yes"), and `person.stops(bot)` is Stop. For a
   second device: `const otherDevice = await tako.personOnAnotherDevice()`, a person who does all of this too.
+- **See whether a step asks.** `person.isAskedUntil(bot, hasHappened)` gives the card that is open, or nothing once the step has
+  happened without one. A bot that has two tools of one name gets Tako's own with `agents_` in front: `agents_run_command`.
 - **Let a check-in run.** `const mainBot = await person.turnsTheCheckInOn(answers)`, with one answer for `"the helper's part"` (it
   hands in with `check_in_hand_in`) and one for `"a report from your check-in"` (it writes with `check_in_message`). It comes at
   8:00, 13:00 and 17:00, so start the server just before and use `clock.goesOnTo`. The person must have written to some bot
