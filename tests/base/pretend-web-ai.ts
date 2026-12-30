@@ -70,6 +70,7 @@ export class PretendWebAi {
   readonly #ai: PretendAi;
   readonly #resultOf = new Map<string, TurnOverTheWeb>();
   readonly #server: Server;
+  readonly keysUsed: string[] = [];
 
   constructor(ai: PretendAi) {
     this.#ai = ai;
@@ -82,6 +83,10 @@ export class PretendWebAi {
 
   async opens(): Promise<string> {
     await new Promise<void>((resolve) => this.#server.listen(0, "127.0.0.1", resolve));
+    return this.address;
+  }
+
+  get address(): string {
     return `http://127.0.0.1:${(this.#server.address() as AddressInfo).port}/v1`;
   }
 
@@ -97,6 +102,7 @@ export class PretendWebAi {
       return;
     }
     const given = await text(request);
+    this.keysUsed.push(request.headers.authorization?.replace("Bearer ", "") ?? "none");
     this.#ai.everythingGiven += given;
     const { model, stream, messages, tools = [] } = JSON.parse(given) as Asked;
     const newest = messages.at(-1)!.content!;

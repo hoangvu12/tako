@@ -88,6 +88,8 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
   and the bot fills it in with `turn.uses("fill_login", {})`. When a bot has asked with `request_credential`,
   `person.typesTheSecretOnTheCard(mia, key)` answers and keeps the key in the Vault. When it asked for a login
   (`credential_id: "login"`), `person.typesTheLoginOnTheCard(mia, "ada", password, { remember: false })` answers without keeping it.
+- **Save the key of an AI.** `const ai = await person.connectsTheirOwnAi(tako.webAi.address, key)` saves it in the settings, and
+  `person.makesBot("Mia", answers, ai)` works with it. `tako.webAi.keysUsed` is the key of each request, oldest first.
 - **Show that a word stands nowhere.** `await tako.placesWith(password)` names each place that holds it: the server's log and
   its files, the live connection, what the pretend AI was given, and what the server answers about the chats, exports,
   notifications, settings and the Vault. Expect a harmless word in the same places first, so you see that it looks there.

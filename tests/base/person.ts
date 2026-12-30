@@ -226,6 +226,13 @@ export class Person {
     await this.asks("POST", "/api/saved-secrets", { label, sealed, bots: bots.map(({ id }) => id) });
   }
 
+  async connectsTheirOwnAi(url: string, key: string): Promise<AiAccount> {
+    const path = "openaiCompat.key";
+    const sealed = await sealsValues(await this.#sealKey(), "config", [path], { [path]: key });
+    await this.asks("PATCH", "/api/config", { openaiCompat: { url }, sealed, sealedPaths: [path] });
+    return { id: "openaiCompat" };
+  }
+
   async typesTheSecretOnTheCard(bot: WireBot, secret: string): Promise<void> {
     await this.#answersTheSecretCard(bot, secret, { remember: true });
   }

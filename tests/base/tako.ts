@@ -56,7 +56,7 @@ export class Tako {
   readonly #folder = mkdtempSync(join(tmpdir(), "tako-from-outside-"));
   readonly #live = new LiveConnection();
   readonly #ai = new PretendAi();
-  readonly #webAi = new PretendWebAi(this.#ai);
+  readonly webAi = new PretendWebAi(this.#ai);
   readonly #programAi = new PretendProgramAi(this.#ai);
   readonly #dataDir = join(this.#folder, "data");
   readonly #home = `${this.#dataDir}-home`;
@@ -89,7 +89,7 @@ export class Tako {
     await this.#comesUp();
     const signIn = await this.#signsAPersonIn("with a token");
     const connection = await new Person(this.address, this.#live, this.#ai, signIn, "").asks<{ instanceId: string }>("POST", "/api/instances/openai-compat", {
-      displayName: "Pretend AI", url: await this.#webAi.opens(), key: "pretend-key", models: this.#ai.models,
+      displayName: "Pretend AI", url: await this.webAi.opens(), key: "pretend-key", models: this.#ai.models,
     });
     this.person = new Person(this.address, this.#live, this.#ai, signIn, connection.instanceId);
     if (this.#settings.botsHaveABrowser) await this.person.asks("PATCH", "/api/config", { browserEngine: { egress: { localNetwork: true } } });
@@ -116,7 +116,7 @@ export class Tako {
   }
 
   async ends(): Promise<void> {
-    this.#webAi.closes();
+    this.webAi.closes();
     this.#programAi.closes();
     if (this.#server) await this.#goesDown("SIGTERM");
     rmSync(this.#folder, { recursive: true, force: true, maxRetries: 5 });
