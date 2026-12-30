@@ -296,7 +296,12 @@ export function createVoicePresets(deps: VoicePresetDeps) {
       const before = id && isBuiltIn(id) ? BUILT_IN_PARTS[id] : mine?.parts, heard = dictationHearsOf(deps.config(), deps.services.map((service) => service.id));
       const hears = before && !("live" in before) ? before.hears : heard ?? { from: "local" as const };
       const { id: added } = await this.add({ name: nameOnComputer("speak", model)!, parts: { hears, thinks: { by: "tako" }, speaks } });
-      await this.use(added);
+      try {
+        await this.use(added);
+      } catch (error) {
+        await this.remove(added);
+        throw error;
+      }
     },
 
     async remove(id: string): Promise<VoicePresets> {

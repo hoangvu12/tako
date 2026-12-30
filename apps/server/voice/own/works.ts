@@ -335,7 +335,7 @@ export function createOwnVoiceWorks({ dir, voices, shelf, copy, bestFirst, dicta
   const received = ({ id, model, voiceId, ...asked }: Pick<SavedWork, "id" | "model" | "voiceId"> & Partial<Pick<SavedWork, "askedBy" | "forBot" | "name" | "recording">>, name: string, read: Read | undefined): OwnVoiceWork => {
     const isRead = read !== undefined, before = asked.recording, isNamedByBot = asked.askedBy && !(before && asked.name === nameFrom(before.name, before.read));
     works.set(id, {
-      ...NOTHING_YET, parts: [], id, model, voiceId, askedBy: asked.askedBy ?? null, forBot: asked.forBot ?? null, name: (isNamedByBot && asked.name) || nameFrom(name, isRead), recording: { name, seconds: 0, bars: [], read: isRead, noisy: false },
+      ...NOTHING_YET, parts: [], id, model, voiceId, askedBy: asked.askedBy ?? null, forBot: asked.forBot ?? null, name: (voiceId && voices.get(voiceId)?.name) || (isNamedByBot && asked.name) || nameFrom(name, isRead), recording: { name, seconds: 0, bars: [], read: isRead, noisy: false },
       sentence: read?.sentence ?? null, language: read?.language ?? UNKNOWN_LANGUAGE,
     });
     save(id, {});
@@ -443,7 +443,10 @@ export function createOwnVoiceWorks({ dir, voices, shelf, copy, bestFirst, dicta
 
     ofVoice: (voiceId: string) => [...works.values()].filter((work) => work.voiceId === voiceId).map(({ id }) => id),
 
-    openFor: ({ id: voiceId, agreedAt }: SavedVoice): string | undefined => [...works.values()].filter((work) => work.voiceId === voiceId).find(({ at, agreedAt: agreed }) => at === "making" || (at === "ready" && agreed === agreedAt))?.id,
+    openFor({ id: voiceId, agreedAt }: SavedVoice): string | undefined {
+      const ofVoice = [...works.values()].filter((work) => work.voiceId === voiceId);
+      return (ofVoice.find(({ at }) => at === "making") ?? ofVoice.find((work) => work.at === "ready" && work.agreedAt === agreedAt))?.id;
+    },
 
     fromVoice(voice: SavedVoice): string {
       const id = `work-${randomUUID()}`;

@@ -44,6 +44,19 @@ const EVERY_MODEL = { hears: ["tinyasr", "moonshine"], speaks: ["phonon", "kokor
 const MIX: PresetParts = { hears: { from: "groq" }, thinks: { by: "tako" }, speaks: { from: "elevenlabs" } };
 const thinkingWith = (pick: { instanceId: string; engine: string; model: string }): PresetParts => ({ ...MIX, thinks: { by: "tako", pick } });
 
+describe("calls that change to a model on this computer", () => {
+  it("are set up with it, and nothing is left behind when the thinking model fails its try", async () => {
+    let fails = true;
+    const presets = presetsWith({ voice: { callPreset: "" }, thinkers: { passedOn: () => [], usedNoFunctions: () => false, tryOut: async () => { if (fails) throw new Error("no function called"); } } });
+    await expect(presets.speakOnThisComputerWith("kokoro")).rejects.toThrow("no function called");
+    expect(await presets.list()).toMatchObject({ inUse: null, own: [] });
+    fails = false;
+    await presets.speakOnThisComputerWith("kokoro");
+    const { inUse, own } = await presets.list();
+    expect(own).toMatchObject([{ id: inUse, parts: { speaks: { from: "local", model: "kokoro" } } }]);
+  });
+});
+
 describe("the names of saved presets", () => {
   it("adds 2, then 3, to a name that exists, and lets a preset keep its own", async () => {
     const presets = presetsWith();

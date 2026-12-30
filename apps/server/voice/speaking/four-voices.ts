@@ -4,7 +4,7 @@ import type { CopyingModelId, VoiceGpuFailed } from "../../../../packages/shared
 import { NEUTTS, POKKA, POKKA_MINI, REVERB, type LocalModel, type LocalShelf } from "../../local-voice/shelf.ts";
 import { fourVoices } from "../four-voices.ts";
 import { neuttsOn } from "./neutts.ts";
-import type { OwnVoiceFiles } from "../own/voices.ts";
+import type { OwnVoices } from "../own/own-voices.ts";
 import type { OwnVoicesFor, PipedVoice } from "./piped-voice.ts";
 import { pokkaMiniOn, pokkaOn } from "./pokka.ts";
 import { reverbOn } from "./reverb.ts";
@@ -14,7 +14,7 @@ type Shelf = Pick<LocalShelf, "file" | "write" | "runsHere" | "bytesLeft">;
 
 export interface FourVoicesParts {
   shelf: Shelf;
-  own: Pick<OwnVoiceFiles, "get" | "forModel">;
+  own: OwnVoices["toSpeakWith"];
   log(line: string): void;
   changed(): void;
   tell(message: VoiceGpuFailed): void;
@@ -36,7 +36,7 @@ function runsOnOf({ shelf, changed, tell }: FourVoicesParts, model: CopyingModel
 }
 
 const ownVoicesFor = ({ own }: FourVoicesParts, model: CopyingModelId): OwnVoicesFor => ({
-  language: (voice) => own.get(voice)?.language,
+  language: own.language,
   find: (voice, copy, signal) => own.forModel(voice, model, copy, signal),
 });
 

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, readdirSync, rmSync } from "node:fs";
-import { copyFile, mkdir, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 
@@ -19,9 +19,11 @@ const REMOVED_WHOLE = { recursive: true, force: true, maxRetries: 5 } as const;
 const COMING = ".coming-", BEFORE = ".before-", SAVED = "voice.json", RECORDING = "recording.wav", OWN = /^own-[\w-]{1,60}$/;
 const fileOf = (model: CopyingModelId, { madeAt }: Pick<SavedVoice, "madeAt">): string => `${model}-${madeAt}.voice`;
 
+export const isOwnVoice = (id: string): boolean => OWN.test(id);
+
 export const recordingSchema = z.strictObject({ name: z.string(), seconds: z.number(), bars: z.array(z.number()), read: z.boolean(), noisy: z.boolean() });
 
-const savedSchema = z.strictObject({
+export const savedVoiceSchema = z.strictObject({
   id: z.string().regex(OWN),
   name: z.string(),
   madeWith: z.enum(COPYING_MODEL_IDS),
@@ -33,7 +35,7 @@ const savedSchema = z.strictObject({
   words: z.string().nullable(),
   recording: recordingSchema.nullable(),
 });
-export type SavedVoice = z.infer<typeof savedSchema>;
+export type SavedVoice = z.infer<typeof savedVoiceSchema>;
 
 export type Copy = (fields: readonly string[]) => Promise<void>;
 export type NewVoice = Omit<SavedVoice, "id" | "agreedAt" | "madeAt" | "part" | "words">;
@@ -64,7 +66,7 @@ export function createOwnVoiceFiles({ dir, neuttsVoiceMaker, writeDown, log }: O
   const place = (id: string, file: string) => path.join(dir, id, file);
   const making = new Map<string, Promise<void>>();
 
-  const read = (id: string): SavedVoice | undefined => OWN.test(id) ? readSavedStateOrEmpty<SavedVoice | undefined>(place(id, SAVED), savedSchema, undefined) : undefined;
+  const read = (id: string): SavedVoice | undefined => isOwnVoice(id) ? readSavedStateOrEmpty<SavedVoice | undefined>(place(id, SAVED), savedVoiceSchema, undefined) : undefined;
   const save = (voice: SavedVoice): SavedVoice => {
     writeFileAtomic(place(voice.id, SAVED), JSON.stringify(voice));
     return voice;
@@ -119,7 +121,7 @@ export function createOwnVoiceFiles({ dir, neuttsVoiceMaker, writeDown, log }: O
           rmSync(path.join(dir, id), REMOVED_WHOLE);
           renameWithRetry(path.join(dir, folder), path.join(dir, id));
         }
-        else if (!OWN.test(folder) || !existsSync(place(folder, SAVED))) rmSync(path.join(dir, folder), REMOVED_WHOLE);
+        else if (!isOwnVoice(folder) || !existsSync(place(folder, SAVED))) rmSync(path.join(dir, folder), REMOVED_WHOLE);
       } catch (error) {
         log(`what was left of a voice could not be put right: ${String(error)}`);
       }
@@ -131,6 +133,19 @@ export function createOwnVoiceFiles({ dir, neuttsVoiceMaker, writeDown, log }: O
     list(): SavedVoice[] {
       if (!existsSync(dir)) return [];
       return readdirSync(dir).flatMap((id) => read(id) ?? []).toSorted((one, two) => one.agreedAt - two.agreedAt);
+    },
+    async toTakeAlong(voice: SavedVoice): Promise<{ voice: SavedVoice; sound: Buffer }> {
+      const { recording, part, madeWith } = voice;
+      if (!recording) return { voice, sound: await readFile(place(voice.id, fileOf(madeWith, voice))) };
+      const seconds = part.to - part.from, sound = encodeWav(await partOf(place(voice.id, RECORDING), part), SPOKEN_RATE);
+      return { voice: { ...voice, part: { from: 0, to: seconds }, otherParts: [], recording: { ...recording, seconds, bars: [] } }, sound: Buffer.from(sound) };
+    },
+    async takeIn(voice: SavedVoice, sound: Uint8Array): Promise<void> {
+      const fresh = path.join(dir, `${COMING}${voice.id}`);
+      await mkdir(fresh, { recursive: true });
+      await writeFile(path.join(fresh, voice.recording ? RECORDING : fileOf(voice.madeWith, voice)), sound);
+      writeFileAtomic(path.join(fresh, SAVED), JSON.stringify(voice));
+      takeThePlaceOf(voice.id, fresh);
     },
     recordingOf: (id: string): string => place(id, RECORDING),
     /** Security: a voice is written only with the `SpeakerAgreed` that a person's press made. */

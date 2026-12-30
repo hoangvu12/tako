@@ -12,8 +12,9 @@ import type { PipedVoice } from "../speaking/piped-voice.ts";
 import { createAskedByBots, type AskedByBotsDeps, type BotInChat } from "./asked-by-bots.ts";
 import { createBestCopy } from "./best-copy.ts";
 import { dictationForCopying, type DictationDeps } from "./dictation.ts";
+import { voicesOfOtherComputers, type OtherComputersParts } from "./other-computers.ts";
 import { toReadIn } from "./sentences.ts";
-import { canCopy, createOwnVoiceFiles, type SavedVoice } from "./voices.ts";
+import { canCopy, createOwnVoiceFiles, type Copy, type OwnVoiceFilesParts, type SavedVoice } from "./voices.ts";
 import { createOwnVoiceWorks, WorkRefused, type OwnVoiceWorks } from "./works.ts";
 import { writeDown } from "./write-down.ts";
 
@@ -26,6 +27,7 @@ export interface OwnVoicesDeps {
   dictation: Omit<DictationDeps, "shelf">;
   onComputer(): readonly PipedVoice[];
   presets(): Pick<VoicePresetsHere, "speaksWith" | "speakOnThisComputerWith" | "voicesInUse">;
+  link: OtherComputersParts["link"];
   bots(): readonly BotThatSpeaks[];
   saveVoices(botId: string, voices: BotVoices): void;
   chats: Omit<AskedByBotsDeps, "voice"> & {
@@ -49,7 +51,7 @@ export function voicesAfter(before: BotVoices | undefined, picked: BotVoices): B
   return own && (picked.own || !COPYING_MODEL_IDS.some((id) => picked[id])) ? { ...rest, own } : rest;
 }
 
-export function createOwnVoices({ dir, shelf, dictation: dictationParts, onComputer, presets, bots, saveVoices, chats, changed, log }: OwnVoicesDeps) {
+export function createOwnVoices({ dir, shelf, dictation: dictationParts, onComputer, presets, link, bots, saveVoices, chats, changed, log }: OwnVoicesDeps) {
   const dictation = dictationForCopying({ ...dictationParts, shelf });
 
   const toDownload = (model: string, whatFor: string) =>
@@ -65,14 +67,16 @@ export function createOwnVoices({ dir, shelf, dictation: dictationParts, onCompu
     return ready;
   }
 
-  const voices = createOwnVoiceFiles({
-    dir: path.join(dir, "voices"), log,
+  const makesFiles: Omit<OwnVoiceFilesParts, "dir"> = {
+    log,
     neuttsVoiceMaker() {
       if (shelf.bytesLeft([NEUTTS_VOICE_MAKER.id])) throw toDownload(NEUTTS_VOICE_MAKER.id, "the part of NeuTTS that copies a voice is not here");
       return shelf.file(NEUTTS_VOICE_MAKER.files[0]!.path);
     },
     writeDown: async (samples, language, signal) => writeDown(samples, dictation.writesDown(heardForAnotherModel(language), language), signal),
-  });
+  };
+  const filesIn = (folder: string) => createOwnVoiceFiles({ ...makesFiles, dir: folder }), voices = filesIn(path.join(dir, "voices"));
+  const elsewhere = voicesOfOtherComputers({ dir: path.join(dir, "from-other-computers"), link, here: voices, filesIn });
 
   const usedBy = (id: string) => bots().filter((bot) => bot.voices?.own === id);
   const onTheWire = (voice: SavedVoice): OwnVoice => ({
@@ -106,7 +110,7 @@ export function createOwnVoices({ dir, shelf, dictation: dictationParts, onCompu
       },
       canSpeakWith(voice) {
         const speaks = presets().speaksWith();
-        return !speaks || voices.worksWith(voice).some((model) => model === speaks.list);
+        return voices.worksWith(voice).some((model) => model === speaks?.list);
       },
       speakWith: (model) => presets().speakOnThisComputerWith(model),
     },
@@ -158,16 +162,30 @@ export function createOwnVoices({ dir, shelf, dictation: dictationParts, onCompu
       const { name } = found(id);
       asked.show(by, { show: "result", voice: id, name, forBot: botHere(forBot ?? by.botId) });
     },
-    files: voices,
+    toSpeakWith: {
+      language: async (id: string) => (await elsewhere.find(id))?.get(id)?.language,
+      async forModel(id: string, model: CopyingModelId, copy: Copy, signal: AbortSignal) {
+        const files = await elsewhere.find(id), voice = files?.get(id);
+        return voice && files!.worksWith(voice).includes(model) ? files!.forModel(id, model, copy, signal) : undefined;
+      },
+    },
+    saidIn: async (id: string): Promise<string | undefined> => (await elsewhere.find(id))?.saidIn(id),
+    async modelsFor(id: string): Promise<readonly CopyingModelId[] | undefined> {
+      const files = await elsewhere.find(id), voice = files?.get(id);
+      return voice && [voice.madeWith, ...files!.worksWith(voice)];
+    },
+    changedOn: elsewhere.changedOn,
     start(keysRead: Promise<void>): void {
       voices.afterARestart();
+      elsewhere.start();
       works.start(keysRead);
     },
     all: (): OwnVoicesAndWorks => ({ voices: list(), works: works.list() }),
     offeredFor: (speaks: VoiceListId): VoicesInUse["own"] => copies(speaks) ? { voices: list().filter(({ worksWith }) => worksWith.includes(speaks)), canSpeak: true } : { voices: list(), canSpeak: false },
     spokenWith(picked: BotVoices | undefined, speaks: VoiceListId): string {
-      const own = copies(speaks) && picked?.own ? voices.get(picked.own) : undefined;
-      return own && copies(speaks) && voices.worksWith(own).includes(speaks) ? own.id : picked?.[speaks] ?? "";
+      const own = picked?.own, files = own && elsewhere.holderOf(own), voice = files && files.get(own);
+      const canSpeak = voice ? files.worksWith(voice).some((model) => model === speaks) : own && copies(speaks) && elsewhere.mayBeThere(own);
+      return own && canSpeak ? own : picked?.[speaks] ?? "";
     },
     workOf(id: string): OwnVoiceWork {
       const voice = found(id), open = works.openFor(voice);

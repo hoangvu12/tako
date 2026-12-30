@@ -47,7 +47,7 @@ type Relay = "passed on" | "handled by relay()" | "stays on its device";
 const RELAY_OF: Record<ServerFrame["kind"], Relay> = {
   message: "passed on", "message.patch": "passed on", thread: "passed on", runtime: "passed on", "bot.deleted": "passed on",
   "notifications.read": "passed on", "design.changed": "passed on", "design.deleted": "passed on",
-  "computer-state": "passed on", "computer-control": "passed on", "computer-use": "passed on", "computer-pointer": "passed on", "browser-part": "passed on", "voice-gpu-failed": "passed on", "own-voices": "stays on its device",
+  "computer-state": "passed on", "computer-control": "passed on", "computer-use": "passed on", "computer-pointer": "passed on", "browser-part": "passed on", "voice-gpu-failed": "passed on", "own-voices": "handled by relay()",
   "mcp.changed": "passed on", [TRACKED_TASKS_FRAME]: "passed on", [SKILLS_FRAME]: "passed on", [LIST_CHANGED_FRAME]: "passed on",
   bot: "handled by relay()", notify: "handled by relay()", config: "handled by relay()", "bot.queued": "handled by relay()", waits: "handled by relay()",
   routine: "handled by relay()", "routine.deleted": "handled by relay()", "routine.run": "handled by relay()",
@@ -82,7 +82,7 @@ export interface HostedHere {
 
 export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payload: Record<string, unknown>, options?: { adminOnly?: boolean }) => void; here: (botId: string) => boolean;
   store: Pick<Store, "bots" | "botByThread" | "reorderBots" | "onChange">; own: Loopback; home(): string | null; chosenHome(): string | null;
-  hostedHere: HostedHere; localBot(id: string): object | null; movedOut: Pick<MovedOutEntries, "get" | "all">; movingRefusal(ids: readonly string[]): string | null; sawBusy(botId: string): void; automations: AutomationsHere; person(auth: RequestAuth): boolean }):
+  hostedHere: HostedHere; localBot(id: string): object | null; movedOut: Pick<MovedOutEntries, "get" | "all">; movingRefusal(ids: readonly string[]): string | null; sawBusy(botId: string): void; ownVoicesChangedOn(deviceId: string): void; automations: AutomationsHere; person(auth: RequestAuth): boolean }):
   { routes: RouteHandler; index: HomeIndex; busyElsewhere(botId: string): boolean | "not known" | undefined; notificationsElsewhere: NotificationsElsewhere; botsElsewhere(): BotRow[]; tasksElsewhere(): TaskRow[]; listsIncomplete(): boolean; copyAttachmentHere(deviceId: string, stored: string): Promise<"stored" | "gone" | "unanswered">; holderOf(subject: "bot" | "thread", id: string): Promise<string | undefined>; hasBot(botId: string): boolean; otherDeviceOf(botId: string, threadId: string | undefined): Promise<WireDevice | "home-away" | "not-ready" | undefined>; calls: CallsElsewhere; botOnItsDevice(botId: string): Promise<BotThere | undefined>; onBotChangedElsewhere(listener: (bot: BotThere) => void): void; shapeFrame(payload: Record<string, unknown>): Record<string, unknown> | null } {
   const { link, broadcast, here, store, hostedHere } = deps;
   const onlineOthers = () => new Set(link.devices().filter((device) => !device.self && device.online).map((device) => device.id));
@@ -272,6 +272,10 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     if (automation === "drop") return;
     if (automation !== "not-an-automation") return broadcast({ ...automation, [RELAYED_FIELD]: deviceId });
     if (kind === "notify") return relayNotify(deviceId, payload);
+    if (kind === "own-voices") {
+      deps.ownVoicesChangedOn(deviceId);
+      return broadcast({ ...payload, [RELAYED_FIELD]: deviceId });
+    }
     if (kind === "live.call") return calls.told(deviceId, payload.call as LiveCallState);
     if (kind === "config") return broadcast({ kind: LIST_CHANGED_FRAME, list: "settings", [RELAYED_FIELD]: deviceId });
     if (kind === "bot") {
@@ -307,6 +311,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
         reads.askSilentAgain(deviceId);
         if (answer.reset) {
           await Promise.all([automations.sync(deviceId), calls.askAgain(deviceId)]);
+          deps.ownVoicesChangedOn(deviceId);
           listsStale(deviceId, { chats: true });
           broadcast({ kind: "bot.queued", queues: automations.queued(), [RELAYED_FIELD]: deviceId });
         }

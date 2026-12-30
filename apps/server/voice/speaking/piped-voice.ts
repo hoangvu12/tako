@@ -31,7 +31,7 @@ export interface PipedVoiceParts {
 }
 
 export interface OwnVoicesFor {
-  language(voice: string): string | undefined;
+  language(voice: string): Promise<string | undefined>;
   find(voice: string, copy: Copy, signal: AbortSignal): Promise<VoiceForModel | undefined>;
 }
 
@@ -71,7 +71,7 @@ export function createPipedVoice({ model, voiceList, voices, start, toSay, own, 
     runsOn.gpuFailed("did-not-start");
   };
 
-  const languageOf = async (voice: string) => own.language(voice) ?? (await voices()).find(({ id }) => id === voice)?.languages?.[0];
+  const languageOf = async (voice: string) => await own.language(voice) ?? (await voices()).find(({ id }) => id === voice)?.languages?.[0];
 
   const refuseWithoutFiles = () => { if (shelf.bytesLeft([model.id])) throw new CallRefused("service", "its files are not all here"); };
 

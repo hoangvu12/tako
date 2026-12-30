@@ -10,9 +10,9 @@ const asked = z.strictObject({ voice: z.string().min(1).max(200) });
 const IN_A_CHAT = /^\/api\/threads\/([\w-]+)\/voice-sample$/;
 
 export function createVoiceSampleRoute({ keptIn, says, saysHere, hasThread }: {
-  keptIn(voice: string): string;
+  keptIn(voice: string): string | Promise<string>;
   says(): SaysSamples | undefined;
-  saysHere(): SaysSamples | undefined;
+  saysHere(voice: string): Promise<SaysSamples | undefined>;
   hasThread(threadId: string): boolean;
 }): RouteHandler {
   const sampleOf = createVoiceSamples(keptIn);
@@ -22,7 +22,7 @@ export function createVoiceSampleRoute({ keptIn, says, saysHere, hasThread }: {
     if (threadId && !hasThread(threadId)) return json(res, 404, { error: "There is no such chat." });
     const body = asked.safeParse(await readBody(req).catch(() => undefined)).data;
     if (!body) return json(res, 400, { error: "Name a voice." });
-    const speaker = threadId ? saysHere() : says();
+    const speaker = threadId ? await saysHere(body.voice) : says();
     if (!speaker && threadId) return json(res, 409, { error: "The voice's files are not on this computer." });
     if (!speaker) return json(res, 409, { error: "No service that can say it is set up.", trouble: "key" });
     if (!canSaySample(speaker.part, body.voice)) return json(res, 404, { error: "That voice can't say a sentence outside a call." });

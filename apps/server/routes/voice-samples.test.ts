@@ -46,7 +46,7 @@ describe("a voice says its sentence", () => {
 
   const serverFor = async (id: SpeakingId, { key = STAND_IN_KEYS.good, model }: { key?: string; model?: string } = {}): Promise<string> => {
     const part = createSpeakingServices(standIn.env).find((one) => one.id === id)!;
-    const route = createVoiceSampleRoute({ keptIn: () => dir, says: () => key ? { part, key, model } : undefined, saysHere: () => undefined, hasThread: () => false });
+    const route = createVoiceSampleRoute({ keptIn: () => dir, says: () => key ? { part, key, model } : undefined, saysHere: async () => undefined, hasThread: () => false });
     const server = createServer((req, res) => void route({ req, res, path: req.url!, method: req.method!, json, readBody } as RouteContext));
     servers.push(server);
     await new Promise<void>((listening) => server.listen(0, "127.0.0.1", listening));

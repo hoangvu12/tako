@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { COPYING_MODEL_IDS, type CopyingModelId, type OwnVoicesAndWorks, type OwnVoiceWork, type WorkState } from "../../../../packages/shared/own-voices.ts";
 import type { WireMessage } from "../../../../packages/shared/wire.ts";
-import type { VoiceParts } from "../../../../packages/shared/voice-presets.ts";
+import type { VoiceParts, VoicePresets } from "../../../../packages/shared/voice-presets.ts";
 import type { LocalModelState } from "../../../../packages/shared/voice-services.ts";
 import { NEUTTS_PROGRAM } from "../../local-voice/neutts-files.ts";
 import { POKKA_PROGRAM } from "../../local-voice/pokka-files.ts";
@@ -307,6 +307,20 @@ describe.skipIf(!process.env.TAKO_REAL_CALL)("the four voices in a running Tako,
     await ask("DELETE", `voice/own/works/${cancelled}`);
     await sleep(2_000);
     expect((await ownVoices()).voices).toHaveLength(5);
+  });
+
+  it("lets a voice be heard while no calls are set up, and making one sets them up", async () => {
+    await ask("PUT", "voice/presets/in-use", { id: null });
+    const { threadId } = await starterBot(), inUse = async () => (await read<VoicePresets>("GET", "voice/presets")).inUse;
+    const sample = Buffer.from(await (await ask("POST", `threads/${threadId}/voice-sample`, { voice: copies.get("pokka-mini") })).arrayBuffer());
+    expect(await wordsIn(sample.subarray(WAV_HEADER))).toContain("how i sound");
+    expect(await inUse()).toBeNull();
+    const id = await bring(said, "pokka-mini", "first.wav");
+    await once(id, "waiting-for-yes");
+    await press(id, "pokka-mini");
+    await once(id, "ready");
+    await expect.poll(inUse, { timeout: 30_000 }).not.toBeNull();
+    expect((await read<{ inUse: { list: string } }>("GET", "voice/presets/in-use/voices")).inUse.list).toBe("pokka-mini");
   });
 
   it("leaves nothing of the voices a person deletes", async () => {

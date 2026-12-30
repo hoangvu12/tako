@@ -1,0 +1,82 @@
+import { existsSync, readdirSync } from "node:fs";
+import path from "node:path";
+import { z } from "zod";
+
+import type { DeviceLink } from "../../device-link/link.ts";
+import { linkRoute } from "../../device-link/route.ts";
+import { isOwnVoice, savedVoiceSchema, type OwnVoiceFiles } from "./voices.ts";
+
+const ANSWERS_WITHIN_MS = 10_000, CHANGES_SETTLE_MS = 2_000;
+
+const voiceThere = linkRoute("own-voice", z.object({ id: z.string(), have: z.number().optional() }), z.discriminatedUnion("state", [
+  z.object({ state: z.literal("none") }), z.object({ state: z.literal("same") }), z.object({ state: z.literal("newer"), voice: savedVoiceSchema, sound: z.base64() }),
+]));
+
+export interface OtherComputersParts {
+  dir: string;
+  link(): Pick<DeviceLink, "devices" | "call" | "handle">;
+  here: OwnVoiceFiles;
+  filesIn(dir: string): OwnVoiceFiles;
+}
+
+export function voicesOfOtherComputers({ dir, link, here, filesIn }: OtherComputersParts) {
+  const brought = new Map<string, OwnVoiceFiles>(), looking = new Map<string, Promise<void>>(), lastAsked = new Map<string, Promise<boolean>>(), onNoComputer = new Set<string>(), checks = new Map<string, NodeJS.Timeout>();
+
+  const from = (deviceId: string): OwnVoiceFiles => {
+    const known = brought.get(deviceId) ?? filesIn(path.join(dir, deviceId));
+    brought.set(deviceId, known);
+    return known;
+  };
+  const holderOf = (id: string): OwnVoiceFiles | undefined => [here, ...brought.values()].find((files) => files.get(id));
+  const othersOnline = () => link().devices().filter(({ self, online }) => !self && online);
+
+  async function ask(id: string, deviceId: string): Promise<boolean> {
+    const files = from(deviceId), answer = await link().call(deviceId, voiceThere, { id, have: files.get(id)?.madeAt }, { timeoutMs: ANSWERS_WITHIN_MS });
+    if (answer.state === "none") files.remove(id);
+    if (answer.state === "newer") await files.takeIn(answer.voice, Buffer.from(answer.sound, "base64"));
+    return answer.state !== "none";
+  }
+
+  function hasIt(id: string, deviceId: string): Promise<boolean> {
+    const key = `${deviceId}/${id}`, before = lastAsked.get(key) ?? Promise.resolve(), asked = before.catch(() => {}).then(() => ask(id, deviceId));
+    lastAsked.set(key, asked);
+    return asked;
+  }
+
+  async function lookFor(id: string): Promise<void> {
+    const answers = othersOnline().map((device) => hasIt(id, device.id));
+    const isBrought = await Promise.any(answers.map(async (answer) => await answer || Promise.reject(new Error("not there")))).catch(() => false);
+    if (!isBrought && (await Promise.allSettled(answers)).every(({ status }) => status === "fulfilled")) onNoComputer.add(id);
+  }
+
+  return {
+    start(): void {
+      link().handle(voiceThere, async ({ id, have }): Promise<z.input<typeof voiceThere.output>> => {
+        const voice = here.get(id);
+        if (!voice) return { state: "none" };
+        if (voice.madeAt === have) return { state: "same" };
+        const taken = await here.toTakeAlong(voice);
+        return { state: "newer", voice: taken.voice, sound: taken.sound.toString("base64") };
+      });
+      if (existsSync(dir)) for (const deviceId of readdirSync(dir)) from(deviceId).afterARestart();
+    },
+    holderOf,
+    mayBeThere: (id: string): boolean => !onNoComputer.has(id) && othersOnline().length > 0,
+    async find(id: string): Promise<OwnVoiceFiles | undefined> {
+      if (isOwnVoice(id) && !holderOf(id) && !onNoComputer.has(id)) {
+        const search = looking.get(id) ?? lookFor(id).finally(() => looking.delete(id));
+        looking.set(id, search);
+        await search;
+      }
+      return holderOf(id);
+    },
+    changedOn(deviceId: string): void {
+      onNoComputer.clear();
+      if (checks.has(deviceId) || !brought.has(deviceId)) return;
+      checks.set(deviceId, setTimeout(() => {
+        checks.delete(deviceId);
+        for (const { id } of from(deviceId).list()) void hasIt(id, deviceId).catch(() => {});
+      }, CHANGES_SETTLE_MS).unref());
+    },
+  };
+}

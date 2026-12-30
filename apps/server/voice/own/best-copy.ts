@@ -33,21 +33,32 @@ export function createBestCopy({ say, prints, toSay, writesDownHere, log }: Best
     return Float32Array.from({ length: Math.floor(pcm.length / 2) }, (_, at) => pcm.readInt16LE(at * 2) / 32_768);
   }
 
+  async function mistakesOf(sounds: readonly Float32Array[], { language, text }: SaidInLanguage, signal: AbortSignal): Promise<number[]> {
+    const writesDown = writesDownHere(language), mistakes: number[] = [];
+    try {
+      if (writesDown) for (const sound of sounds) mistakes.push(mistakesIn(await writesDown(sound, signal), text));
+    } catch (error) {
+      signal.throwIfAborted();
+      log(`the copies of a voice are compared without their words: ${String(error)}`);
+    }
+    return mistakes.length === sounds.length ? mistakes : sounds.map(() => 0);
+  }
+
   async function scoresOf(model: CopyingModelId, copies: readonly MadeCopy[], hears: (copy: number) => void, signal: AbortSignal): Promise<number[]> {
-    const said = toSay(model, copies[0]!.voice.language), writesDown = writesDownHere(said.language), spoken: { copy: number; sound: Float32Array; mistakes: number }[] = [];
+    const said = toSay(model, copies[0]!.voice.language), spoken: { copy: number; sound: Float32Array }[] = [];
     for (const [at, { voice }] of copies.entries()) {
       hears(at);
       try {
-        const sound = await spokenWith(model, voice, said, signal);
-        spoken.push({ copy: at, sound, mistakes: writesDown ? mistakesIn(await writesDown(sound, signal), said.text) : 0 });
+        spoken.push({ copy: at, sound: await spokenWith(model, voice, said, signal) });
       } catch (error) {
         signal.throwIfAborted();
         log(`one copy of a voice could not say the sentence: ${String(error)}`);
       }
     }
+    const mistakes = await mistakesOf(spoken.map(({ sound }) => sound), said, signal);
     const all = (await prints([...copies.map(({ recorded }) => recorded), ...spoken.map(({ sound }) => sound)], SPOKEN_RATE, signal)).map(ofLengthOne), person = together(all.slice(0, copies.length));
     const scores = copies.map(() => SAYS_NOTHING);
-    for (const [at, { copy, mistakes }] of spoken.entries()) scores[copy] = dot(all[copies.length + at]!, person) - MISTAKES_COST * mistakes;
+    for (const [at, { copy }] of spoken.entries()) scores[copy] = dot(all[copies.length + at]!, person) - MISTAKES_COST * mistakes[at]!;
     return scores;
   }
 

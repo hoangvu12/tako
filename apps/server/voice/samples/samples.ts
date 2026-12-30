@@ -31,7 +31,7 @@ async function say({ part, key }: SaysSamples, model: string, voice: string, sto
   return wavOf(pieces);
 }
 
-export function createVoiceSamples(keptIn: (voice: string) => string) {
+export function createVoiceSamples(keptIn: (voice: string) => string | Promise<string>) {
   const beingSaid = new Map<string, BeingSaid>();
 
   function keep(file: string, sound: Uint8Array): void {
@@ -56,7 +56,7 @@ export function createVoiceSamples(keptIn: (voice: string) => string) {
 
   return async function sampleOf(says: SaysSamples, voice: string, left: AbortSignal): Promise<Uint8Array> {
     const model = modelToUse(says.part.models, says.model, says.key).id;
-    const file = join(keptIn(voice), `${createHash("sha256").update(JSON.stringify([says.part.id, model, voice])).digest("hex").slice(0, 32)}.wav`);
+    const file = join(await keptIn(voice), `${createHash("sha256").update(JSON.stringify([says.part.id, model, voice])).digest("hex").slice(0, 32)}.wav`);
     const kept = readFileIfPresent(file);
     if (kept) return kept;
     const one = beingSaid.get(file) ?? start(file, says, model, voice);
