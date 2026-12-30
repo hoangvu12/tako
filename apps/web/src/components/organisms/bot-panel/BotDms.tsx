@@ -36,7 +36,7 @@ function BotDmRow({ bot, dm, now, menu }: { bot: Bot; dm: BotDm; now: number; me
           {dm.working && <span className="flex text-success"><Spinner size="note" label={t("ambient.status.working")} /></span>}
         </span>
       </div>
-      <ChildThreads started={workTree(state.bots, dm.threads.filter((thread) => thread.botId === bot.id).map((thread) => thread.threadId))} level={`dm:${dm.withBot.botId}`} unnamedBotIds={[bot.id]} menu={menu} />
+      <ChildThreads openId={bot.threadId} started={workTree(state.bots, dm.threads.filter((thread) => thread.botId === bot.id).map((thread) => thread.threadId))} level={`dm:${dm.withBot.botId}`} unnamedBotIds={[bot.id]} menu={menu} />
     </>
   );
 }

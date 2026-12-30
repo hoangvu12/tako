@@ -4,6 +4,7 @@ import { afterAll, beforeAll, expect, it, onTestFinished, vi } from "vite-plus/t
 
 import type { LinkedServer } from "./testing/linked-servers.ts";
 import { launchScriptedBots, soon, type ScriptedBot, type ScriptedBots } from "./testing/scripted-bots.ts";
+import { moveAsPerson } from "./testing/moved-threads.ts";
 import { git, home } from "./testing/projects-on-two-computers.ts";
 import { alwaysAllowBotsOn } from "./testing/your-computer.ts";
 
@@ -44,7 +45,7 @@ async function threadOf(name: string): Promise<ScriptedBot> {
 }
 const ids = async () => new Map(((await bots.api(laptop, "GET", "devices")).body.devices as Array<{ id: string; name: string }>).map(({ id, name }) => [name, id]));
 const rowsOf = async (thread: ScriptedBot) => (await bots.tasks(thread)).filter(({ threadId }) => threadId === thread.threadId);
-const ask = (thread: ScriptedBot, device: string, from = laptop) => bots.api(from, "POST", `bots/${thread.id}/tasks/${thread.threadId}/device`, { device });
+const ask = (thread: ScriptedBot, device: string, from = laptop) => moveAsPerson(from, thread, device);
 async function runsOn(thread: ScriptedBot, device: string): Promise<void> {
   const id = device === "laptop-l" ? undefined : (await ids()).get(device);
   await vi.waitFor(async () => expect((await rowsOf(thread)).map(({ hostedOn }) => hostedOn)).toEqual([id]), { timeout: 20_000, interval: 100 });
@@ -204,15 +205,13 @@ it("lets go of a thread that went on elsewhere while the computer it had left wa
   await desk.stopKeepingTailscaleOnline("SIGKILL");
   answers();
   await runsOn(thread, "laptop-l");
-  bots.script(bot, { key: "Raking-on", match: ["This thread runs on attic-a now"], reply: "On attic-a now." });
   await movesTo(thread, "attic-a");
-  await soon(() => heard(bot, "Raking")).toEqual(["Raking is done.", "On attic-a now."]);
   await desk.start();
   await soon(async () => (await bots.api(desk, "GET", "bots?messages=0")).body.bots.some(({ tasks }: { tasks?: Array<{ threadId: string; hostedOn?: string }> }) => tasks?.some((task) => task.threadId === thread.threadId && task.hostedOn === undefined))).toEqual(false);
   await soon(() => recordedOn(desk, thread)).toEqual([false, false]);
   await runsOn(thread, "attic-a");
   await says(thread, attic, "Rake the LAWN");
-  await soon(() => heard(bot, "Raking")).toEqual(["Raking is done.", "On attic-a now.", "Answer to Rake the LAWN"]);
+  await soon(() => heard(bot, "Raking")).toEqual(["Raking is done.", "Answer to Rake the LAWN"]);
 });
 
 it("moves on only once its last answer has reached its bot", async () => {

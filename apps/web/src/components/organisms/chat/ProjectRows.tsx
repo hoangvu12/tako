@@ -14,10 +14,11 @@ export const projectKey = (id: string): string => `project:${id}`;
 
 const FOLDER = "flex size-4 shrink-0 items-center justify-center text-ink-secondary";
 
-export function ProjectRow({ group: { project, threads, current, unread }, menu, renameField, children }: {
+export function ProjectRow({ group: { project, threads, current, unread }, menu, renameField, openId, children }: {
   group: ProjectGroup;
   menu: boolean;
   renameField: ReactNode;
+  openId: string | undefined;
   children: (node: WorkNode, branch: TreeBranch | undefined) => ReactNode;
 }) {
   const state = markOf(threads);
@@ -41,7 +42,7 @@ export function ProjectRow({ group: { project, threads, current, unread }, menu,
               <span className={cn(TREE_END, "ms-auto text-ink-tertiary")}><ChevronDown size={12} aria-hidden="true" className={cn(open && "rotate-180")} /></span>
             </Pressable>}
       </MenuContextTrigger>
-      {open && <FoldTree roots={threads} level={projectKey(project.id)} depth={1} nameInsetPx={LIST_NAMES_AT} label={t("projects.threads", { name: project.name })}>{children}</FoldTree>}
+      {open && <FoldTree roots={threads} level={projectKey(project.id)} depth={1} nameInsetPx={LIST_NAMES_AT} label={t("projects.threads", { name: project.name })} openId={openId}>{children}</FoldTree>}
     </>
   );
 }

@@ -1,5 +1,7 @@
 import { expect, vi } from "vite-plus/test";
 
+import type { LinkedServer } from "./linked-servers.ts";
+import { signInAsPerson } from "./your-computer.ts";
 import { bots, folderThere, here, placeOf, there } from "./projects-on-two-computers.ts";
 import { soon, type ScriptedBot } from "./scripted-bots.ts";
 
@@ -14,7 +16,11 @@ export async function threadIn(bot: ScriptedBot, folder: string, title: string):
   return thread;
 }
 const deviceId = async (name: string) => ((await bots.api(here, "GET", "devices")).body.devices as Array<{ id: string; name: string }>).find((one) => one.name === name)!.id;
-export const move = (thread: ScriptedBot, device = "server-a") => bots.api(here, "POST", `bots/${thread.id}/tasks/${thread.threadId}/device`, { device });
+export async function moveAsPerson(from: LinkedServer, thread: ScriptedBot, device: string): Promise<{ status: number; body: any }> {
+  const response = await fetch(`${from.url}/api/bots/${thread.id}/tasks/${thread.threadId}/device`, { method: "POST", headers: { "content-type": "application/json", ...await signInAsPerson(from.url) }, body: JSON.stringify({ device }) });
+  return { status: response.status, body: await response.json() };
+}
+export const move = (thread: ScriptedBot, device = "server-a") => moveAsPerson(here, thread, device);
 export const runsThere = async (thread: ScriptedBot) => {
   const id = await deviceId("server-a");
   await vi.waitFor(async () => expect((await placeOf(here, thread.threadId))?.hostedOn).toBe(id), { timeout: 20_000, interval: 100 });

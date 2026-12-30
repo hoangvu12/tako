@@ -71,9 +71,9 @@ export function ThreadRow({ node, branch, named, menu, own }: { node: WorkNode; 
   );
 }
 
-export function ChildThreads({ started, level, unnamedBotIds, menu }: { started: readonly WorkNode[]; level: string; unnamedBotIds: readonly string[]; menu?: SwitcherMenu }) {
+export function ChildThreads({ started, level, unnamedBotIds, openId, menu }: { started: readonly WorkNode[]; level: string; unnamedBotIds: readonly string[]; openId: string | undefined; menu?: SwitcherMenu }) {
   return (
-    <FoldTree roots={started} level={level} depth={1} nameInsetPx={LIST_NAMES_AT} label={t("threads.children")}>
+    <FoldTree roots={started} level={level} depth={1} nameInsetPx={LIST_NAMES_AT} label={t("threads.children")} openId={openId}>
       {(node, branch) => <ThreadRow node={node} branch={branch} named={!unnamedBotIds.includes(node.botId)} menu={menu} />}
     </FoldTree>
   );

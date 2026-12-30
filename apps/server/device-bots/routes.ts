@@ -37,7 +37,7 @@ import { createRemoteAutomations, type AutomationsHere } from "./automations.ts"
 import { AT_ONCE_HEADER, createDeviceReads, READ_MS, within } from "./reads.ts";
 import { createPlaces, type Holders } from "./places.ts";
 import { policyFor, type MergedAnswer } from "./policy.ts";
-import { APP_DID_NOT_ANSWER, APP_STREAM, appEvents, appRequest, appStreamRequest, LIVES_ON_HEADER, ownRequest, OWN_ONLY_HEADER, RELAYED_FIELD, relayAnswer, THREAD_ROUTED_HEADER, type Loopback } from "./serve.ts";
+import { APP_DID_NOT_ANSWER, APP_STREAM, appEvents, appRequest, appStreamRequest, LIVES_ON_HEADER, ownRequest, OWN_ONLY_HEADER, RELAYED_FIELD, relayAnswer, THREAD_ROUTED_HEADER, type ThreadRouted, type Loopback } from "./serve.ts";
 
 type Wire = Record<string, unknown> & { id: string };
 type BotThere = Pick<BotRecord, "id"> & Partial<BotRecord>;
@@ -657,7 +657,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
 
   async function answerHere(ctx: RouteContext, botId?: string): Promise<void> {
     const body = ctx.method === "GET" || ctx.method === "HEAD" ? undefined : await peekBody(ctx.req);
-    const answer = await ownRequest(deps.own, { method: ctx.method, path: `${ctx.path}${ctx.url.search}`, ...(ctx.req.headers["content-type"] ? { type: ctx.req.headers["content-type"] } : {}), ...(body?.length ? { body: body.toString("base64") } : {}) }, true, deps.person(ctx.auth));
+    const answer = await ownRequest(deps.own, { method: ctx.method, path: `${ctx.path}${ctx.url.search}`, ...(ctx.req.headers["content-type"] ? { type: ctx.req.headers["content-type"] } : {}), ...(body?.length ? { body: body.toString("base64") } : {}) }, botId ? "to its thread here" : "to its bot", deps.person(ctx.auth));
     let bytes = Buffer.from(answer.body, "base64");
     if (botId && answer.type.startsWith("application/json")) {
       const { bot, ...rest } = JSON.parse(bytes.toString("utf8")) as { bot?: Wire };
@@ -741,7 +741,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     },
     changedThere: reads.changedThere,
     async own(ctx, method, path, body) {
-      const answer = await ownRequest(deps.own, { method, path, ...(body ? { type: "application/json", body: body.toString("base64") } : {}) }, false, deps.person(ctx.auth));
+      const answer = await ownRequest(deps.own, { method, path, ...(body ? { type: "application/json", body: body.toString("base64") } : {}) }, undefined, deps.person(ctx.auth));
       return { status: answer.status, type: answer.type, bytes: Buffer.from(answer.body, "base64") };
     },
     forward,
@@ -801,7 +801,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
   }
 
   function livesElsewhere({ req, res, path, json }: RouteContext): typeof PASS | void {
-    if (req.headers[THREAD_ROUTED_HEADER]) return PASS;
+    if (req.headers[THREAD_ROUTED_HEADER] === ("to its thread here" satisfies ThreadRouted)) return PASS;
     const inPath = /^\/api\/bots\/([^/]+)/.exec(path)?.[1];
     const threadId = /^\/api\/threads\/([^/]+)/.exec(path)?.[1];
     const botId = inPath ? decodeURIComponent(inPath) : threadId && threadBots.get(decodeURIComponent(threadId));

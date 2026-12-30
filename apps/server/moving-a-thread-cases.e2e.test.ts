@@ -53,8 +53,7 @@ it("keeps a bot off a computer bots may never use, and lets the person move the 
   expect(await mayUse("never")).toBe(200);
   await answer(thread, "allow");
   await vi.waitFor(async () => expect(await moves(thread)).toMatchObject([{ state: "stayed" }]), { timeout: 20_000 });
-  const asPerson = await fetch(`${here.url}/api/bots/${thread.id}/tasks/${thread.threadId}/device`, { method: "POST", headers: { "content-type": "application/json", ...await signInAsPerson(here.url) }, body: JSON.stringify({ device: "server-a" }) });
-  expect(asPerson.status).toBe(200);
+  expect(await move(thread)).toMatchObject({ status: 200 });
   await runsThere(thread);
   expect(await mayUse("always")).toBe(200);
 });

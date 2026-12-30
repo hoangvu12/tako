@@ -201,6 +201,21 @@ it("keeps a moving bot in every list, its chat readable and open, however late e
   }
 }, 180_000);
 
+it("takes a message from a device that runs one of its threads and has not read yet that the bot moved", async () => {
+  const { bot } = await ok(laptopC, "POST", "bots", { name: "Avocet" });
+  await ok(laptopC, "POST", `bots/${bot.id}/device-threads`, { device: "desk-a", threadId: bot.threadId, message: "Count the reeds." });
+  await expect.poll(async () => ((await ok(deskA, "GET", "bots?messages=0")).bots as any[]).find((one) => one.id === bot.id)?.tasks?.some((task: any) => task.hostedOn === deskA.id && !task.busy), POLL).toBe(true);
+  const hearsOfTheMove = [linked.wires[0]!.hold(({ route }) => route === "index-write"), ...linked.wires.slice(1).map((wire) => wire.hold(({ route, from }) => route === "app-events" && from === deskA.address))];
+  try {
+    expect(await api(laptopC, "POST", `device-moves/${bot.id}`, { deviceId: desktopF.id })).toMatchObject({ status: 202 });
+    await expect.poll(async () => (await ok(laptopC, "GET", `device-moves/${bot.id}`)).move?.state, POLL).toBe("moved");
+    expect(await api(deskA, "POST", `bots/${bot.id}/messages`, { text: "How many reeds?" })).toMatchObject({ status: 202 });
+    await expect.poll(async () => ((await ok(desktopF, "GET", `threads/${bot.threadId}/messages?limit=20`)).messages as any[]).some(({ text }) => text === "How many reeds?"), POLL).toBe(true);
+  } finally {
+    for (const release of hearsOfTheMove) release();
+  }
+}, 180_000);
+
 it("does not bring back a bot deleted on its new device when the old device tells Home of the move late", async () => {
   const { bot } = await ok(laptopC, "POST", "bots", { name: "Dipper" });
   const atHome = async (id: string) => ((await ok(deskA, "GET", "bots?messages=0")).bots as any[]).find((one) => one.id === id)?.device?.id;

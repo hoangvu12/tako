@@ -68,3 +68,12 @@ export function foldRows<N extends FoldNode<N>>(roots: readonly N[], level: stri
 export function runningIds<N extends FoldNode<N>>(nodes: readonly N[]): string[] {
   return nodes.flatMap((node) => [...(node.runningInBranch ? [node.id] : []), ...runningIds(node.children)]);
 }
+
+export function pathTo<N extends FoldNode<N>>(nodes: readonly N[], id: string | undefined): ReadonlySet<string> {
+  for (const node of nodes) {
+    if (node.id === id) return new Set([id]);
+    const below = pathTo(node.children, id);
+    if (below.size) return new Set([node.id, ...below]);
+  }
+  return new Set();
+}

@@ -3,7 +3,7 @@ import { AnimatePresence, motion, type Transition } from "motion/react";
 import { ChevronDown } from "@/icons";
 import { TextButton } from "@/components/atoms/TextButton";
 import { cn } from "@/lib/cn";
-import { FOLD_PAGE, foldRows, runningIds, type FoldButtonRow, type FoldNode, type FoldRow } from "@/lib/fold-tree";
+import { FOLD_PAGE, foldRows, pathTo, runningIds, type FoldButtonRow, type FoldNode, type FoldRow } from "@/lib/fold-tree";
 import { t } from "@/lib/i18n";
 
 const STEP = 24;
@@ -55,12 +55,13 @@ function FoldButtons({ row, onShow, onHide }: { row: FoldButtonRow; onShow(count
   </>;
 }
 
-export function FoldTree<N extends FoldNode<N>>({ roots, level, depth = 0, nameInsetPx, label, played, children }: {
+export function FoldTree<N extends FoldNode<N>>({ roots, level, depth = 0, nameInsetPx, label, openId, played, children }: {
   roots: readonly N[];
   level: string;
   depth?: number;
   nameInsetPx: number;
   label: string;
+  openId?: string;
   played?: RowMotion;
   children: (node: N, branch: TreeBranch | undefined) => ReactNode;
 }) {
@@ -70,11 +71,20 @@ export function FoldTree<N extends FoldNode<N>>({ roots, level, depth = 0, nameI
   const [pointerInside, setPointerInside] = useState(false);
   const running = runningIds(roots).join("\n");
   const [runningBefore, setRunningBefore] = useState(running);
+  const [openBefore, setOpenBefore] = useState(openId);
+  const heldWithoutPointer = (ids: Iterable<string>) => {
+    const path = pathTo(roots, openId);
+    return new Set([...ids].filter((id) => path.has(id)));
+  };
+  if (openBefore !== openId) {
+    setOpenBefore(openId);
+    if (!pointerInside) setHeld(NONE_HELD);
+  }
   if (runningBefore !== running) {
     setRunningBefore(running);
     const still = new Set(running.split("\n"));
     const ended = runningBefore.split("\n").filter((id) => id && !still.has(id));
-    if (pointerInside && ended.length) setHeld(new Set([...held, ...ended]));
+    if (ended.length) setHeld(new Set([...held, ...(pointerInside ? ended : heldWithoutPointer(ended))]));
   }
 
   const rows = foldRows(roots, level, { openedByHand: branches, finishedShownByLevel: shown, endedInPlace: held }, depth);
@@ -98,7 +108,7 @@ export function FoldTree<N extends FoldNode<N>>({ roots, level, depth = 0, nameI
 
   return (
     <div role="group" data-fold-tree={level} aria-label={label} className="relative flex flex-col"
-      onPointerEnter={() => setPointerInside(true)} onPointerLeave={() => { setPointerInside(false); setHeld(NONE_HELD); }}>
+      onPointerEnter={() => setPointerInside(true)} onPointerLeave={() => { setPointerInside(false); setHeld(heldWithoutPointer(held)); }}>
       {played
         ? <AnimatePresence initial={false} mode="popLayout">
             {rows.map((row) => (

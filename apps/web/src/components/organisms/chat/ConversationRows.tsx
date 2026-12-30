@@ -87,7 +87,7 @@ export function ConversationRows({ botId, conversations, grouped, kind, onOpen, 
         <Fragment key={conversation.threadId}>
           <ConversationRow conversation={conversation} menu={kind === "menu"} now={now} hasActions={hasActions(conversation)} isRenaming={renaming === conversation.threadId} onOpen={onOpen} onSetMain={onSetMain}
             onRenamed={renamedTo(conversation.threadId)} />
-          {grouped && <ChildThreads started={grouped.startedUnder.get(conversation.threadId) ?? []} level={conversation.threadId} unnamedBotIds={[botId]} menu={childMenu} />}
+          {grouped && <ChildThreads started={grouped.startedUnder.get(conversation.threadId) ?? []} level={conversation.threadId} unnamedBotIds={[botId]} openId={bot?.threadId} menu={childMenu} />}
         </Fragment>
       ))}
       {grouped?.projects.map((group) => {
@@ -97,7 +97,7 @@ export function ConversationRows({ botId, conversations, grouped, kind, onOpen, 
           if (name) renameProject(group.project.id, name).catch((error) => store.dispatch({ type: "error", message: friendlyError(error) }));
         };
         return (
-          <ProjectRow key={key} group={group} menu={kind === "menu"} renameField={renaming === key && <NameField label={t("sidebar.grok.rename")} title={group.project.name} onDone={renamed} className="rounded-field py-1 pe-2 font-medium" />}>
+          <ProjectRow key={key} group={group} menu={kind === "menu"} openId={bot?.threadId} renameField={renaming === key && <NameField label={t("sidebar.grok.rename")} title={group.project.name} onDone={renamed} className="rounded-field py-1 pe-2 font-medium" />}>
             {(node, branch) => {
               const conversation = conversationOf(node.id), named = node.botId !== botId;
               if (!conversation) return <ThreadRow node={node} branch={branch} named={named} menu={childMenu} />;

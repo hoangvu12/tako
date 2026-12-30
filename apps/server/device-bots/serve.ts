@@ -12,6 +12,7 @@ import { LINK_PERSON_HEADER } from "../request-auth.ts";
 
 export const OWN_ONLY_HEADER = "x-tako-own-only";
 export const THREAD_ROUTED_HEADER = "x-tako-thread-routed";
+export type ThreadRouted = "to its thread here" | "to its bot";
 export const LIVES_ON_HEADER = "x-tako-lives-on";
 export const RELAYED_FIELD = "relayedFrom";
 
@@ -42,9 +43,9 @@ export interface Loopback {
   personToken: string;
 }
 
-function headersFor(own: Loopback, type?: string, threadRouted = false, person = false): Record<string, string> {
+function headersFor(own: Loopback, type?: string, threadRouted?: ThreadRouted, person = false): Record<string, string> {
   const token = own.ownerToken();
-  return { host: `127.0.0.1:${own.port}`, [OWN_ONLY_HEADER]: "1", ...(threadRouted ? { [THREAD_ROUTED_HEADER]: "1" } : {}), ...(person ? { [LINK_PERSON_HEADER]: own.personToken } : {}), ...(type ? { "content-type": type } : {}), ...(token ? { "x-tako-desktop-owner": token } : {}) };
+  return { host: `127.0.0.1:${own.port}`, [OWN_ONLY_HEADER]: "1", ...(threadRouted ? { [THREAD_ROUTED_HEADER]: threadRouted } : {}), ...(person ? { [LINK_PERSON_HEADER]: own.personToken } : {}), ...(type ? { "content-type": type } : {}), ...(token ? { "x-tako-desktop-owner": token } : {}) };
 }
 
 function passedOn(headers: IncomingHttpHeaders): OutgoingHttpHeaders {
@@ -71,7 +72,7 @@ function ownStream(own: Loopback): RawHandler {
       return res.end(JSON.stringify({ error: "Send the method and an /api/ path." }));
     }
     const type = req.headers["content-type"];
-    const out = request({ host: "127.0.0.1", port: own.port, path, method, headers: { ...headersFor(own, type, false, req.headers[PERSON_HEADER] === "1"), ...passedOn(req.headers) } }, (answer) => relayAnswer(answer, res));
+    const out = request({ host: "127.0.0.1", port: own.port, path, method, headers: { ...headersFor(own, type, undefined, req.headers[PERSON_HEADER] === "1"), ...passedOn(req.headers) } }, (answer) => relayAnswer(answer, res));
     out.on("error", () => {
       if (res.headersSent) return res.destroy();
       res.writeHead(502, { "content-type": "application/json" });
@@ -81,7 +82,7 @@ function ownStream(own: Loopback): RawHandler {
   };
 }
 
-export function ownRequest(own: Loopback, input: z.output<typeof appRequest.input>, threadRouted = false, person = false): Promise<z.input<typeof appRequest.output> & { livesOn?: string }> {
+export function ownRequest(own: Loopback, input: z.output<typeof appRequest.input>, threadRouted?: ThreadRouted, person = false): Promise<z.input<typeof appRequest.output> & { livesOn?: string }> {
   const body = input.body === undefined ? undefined : Buffer.from(input.body, "base64");
   return new Promise((resolve, reject) => {
     const req = request({ host: "127.0.0.1", port: own.port, path: input.path, method: input.method, headers: headersFor(own, input.type, threadRouted, person) }, (res) => {

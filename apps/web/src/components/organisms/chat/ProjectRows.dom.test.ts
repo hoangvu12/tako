@@ -105,3 +105,16 @@ it("shows the computer's name on a thread that runs on another one", async () =>
   show(bot([task("main", "Hello", 1), task("fix", "Fix the gate", 2, started("main", { project: "p1", busy: true, hostedOn: "shed" })), task("look", "Look at the gate", 3, started("main", { project: "p1", busy: true }))]));
   await vi.waitFor(() => expect(names("project:p1")).toEqual(["Fix the gateShed PC", "Look at the gate"]));
 });
+
+it("keeps the row of the open thread in place when it ends, and folds it once another chat is open", async () => {
+  const garden = (openId: string, busy: boolean, others: boolean) => ({ ...bot([
+    task("main", "Hello", 1), task("fix", "Fix the gate", 2, started("main", { project: "p1", busy })), task("look", "Look at the gate", 3, started("fix", { busy })), task("paint", "Paint the fence", 4, started("main", { project: "p1", busy: others })),
+    task("water", "Water the beds", 5, started("main", { project: "p1", busy: true })),
+  ]), threadId: openId });
+  show(garden("look", true, true));
+  await vi.waitFor(() => expect(names("project:p1")).toHaveLength(4));
+  show(garden("look", false, false));
+  expect(names("project:p1")).toEqual(["Fix the gate1", "Look at the gate", "Water the beds"]);
+  show(garden("main", false, false));
+  expect(names("project:p1")).toEqual(["Water the beds"]);
+});
