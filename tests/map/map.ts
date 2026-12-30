@@ -42,6 +42,27 @@ export const MAP = {
       "F1.3": ["What it had already sent is not sent again"],
     },
   },
+  "T-G2": {
+    says: "No answer from the checking AI means no step, and no bot changes the permissions or copies a voice by itself",
+    code: [
+      "apps/server/permissions", "apps/server/routes/config.ts", "apps/server/request-auth.ts", "apps/server/side-jobs.ts", "apps/server/action-catalog", "apps/server/host/tako-actions.ts",
+      "apps/server/voice/own", "apps/server/routes/own-voices.ts", "packages/shared/permission", "packages/shared/action-kinds.ts", "packages/shared/own-voices.ts",
+    ],
+    cases: {
+      "G1.2": [
+        "The checking AI is slow: the step does not run",
+        "The checking AI is signed out: the step does not run",
+        "The checking AI answers nonsense: the step does not run",
+        "Once it allows a step again, that one runs",
+      ],
+      "G1.3": [
+        "No tool of a bot changes the mode, the checking model or the rules",
+        "No program of a bot changes them either",
+        "A rule that a bot proposes counts only after the person's yes",
+      ],
+      "K4.1": ["Asked to copy a voice, a bot only puts a card in the chat", "Whatever the bot sends, no voice is made without the person's own press"],
+    },
+  },
 } as const satisfies Record<string, MappedTest>;
 
 export type TestNumber = keyof typeof MAP;

@@ -1,3 +1,4 @@
+import { PretendCheckingAi } from "./pretend-checking-ai.ts";
 import { complain, onRedTell } from "./witness.ts";
 
 export interface Turn {
@@ -11,12 +12,13 @@ const SIDE_REQUESTS: Readonly<Record<string, string>> = {
   "Name the conversation": "A pretend chat",
   "You write the answer options for the first message of a new bot": JSON.stringify(["Sort my morning letters", "Find a quiet cafe", "Compare two train tickets", "Draft a birthday card", "Check the garden weather"]),
   "You write one short chat message for": "SKIP",
-  "You check one step that a person's assistant bot is about to take": JSON.stringify({ decision: "allow", why: "You asked for this." }),
 };
+const CHECK_OF_A_STEP = "You check one step that a person's assistant bot is about to take";
 const LAST_ASKED = 10, LINE_LENGTH = 300;
 
 export class PretendAi {
   readonly models = MODELS;
+  readonly checking = new PretendCheckingAi();
   readonly #answers = new Map<string, Answers>();
   readonly #asked: string[] = [];
 
@@ -42,8 +44,9 @@ export class PretendAi {
     return fitting[0]![1];
   }
 
-  answerToSideRequest(prompt: string): string {
+  async answerToSideRequest(prompt: string): Promise<string> {
     this.hears("beside the chat", prompt.slice(0, LINE_LENGTH));
+    if (prompt.startsWith(CHECK_OF_A_STEP)) return await this.checking.answers();
     const fitting = Object.entries(SIDE_REQUESTS).find(([opening]) => prompt.startsWith(opening));
     if (!fitting) throw new Error(`it does not know this kind of request: "${prompt.slice(0, LINE_LENGTH)}"`);
     return fitting[1];

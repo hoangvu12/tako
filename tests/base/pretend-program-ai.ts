@@ -79,7 +79,7 @@ export class PretendProgramAi {
   async #writesOnce(lines: AsyncIterable<string>, caller: Socket): Promise<void> {
     let prompt = "";
     for await (const line of lines) prompt += `${line}\n`;
-    caller.end(JSON.stringify({ type: "result", is_error: false, result: this.#ai.answerToSideRequest(prompt), usage: USAGE, total_cost_usd: 0 }));
+    caller.end(JSON.stringify({ type: "result", is_error: false, result: await this.#ai.answerToSideRequest(prompt), usage: USAGE, total_cost_usd: 0 }));
   }
 
   async #talks(words: string[], lines: AsyncIterable<string>, caller: Socket): Promise<void> {

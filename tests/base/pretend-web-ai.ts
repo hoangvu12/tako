@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from "node:net";
 import { json } from "node:stream/consumers";
 import type { PretendAi, Turn } from "./pretend-ai.ts";
+import { SignedOut } from "./pretend-checking-ai.ts";
 
 interface Said { role: string; content: string | null; tool_call_id?: string }
 interface Asked { model: string; stream?: boolean; messages: Said[]; tools?: { function: { name: string } }[] }
@@ -53,8 +54,9 @@ export class PretendWebAi {
   constructor(ai: PretendAi) {
     this.#ai = ai;
     this.#server = createServer((request, reply) => void this.#answers(request, reply).catch((error: Error) => {
-      ai.refuses(new Error(`${request.method} ${request.url}: ${error.message}`, { cause: error }));
-      reply.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: { message: error.message } }));
+      const isSignedOut = error instanceof SignedOut;
+      if (!isSignedOut) ai.refuses(new Error(`${request.method} ${request.url}: ${error.message}`, { cause: error }));
+      reply.writeHead(isSignedOut ? 401 : 400, { "content-type": "application/json" }).end(JSON.stringify({ error: { message: error.message } }));
     }));
   }
 
@@ -77,7 +79,7 @@ export class PretendWebAi {
     const { model, stream, messages, tools = [] } = await json(request) as Asked;
     const newest = messages.at(-1)!.content!;
     if (!stream) {
-      const content = this.#ai.answerToSideRequest(messages[0]!.content!);
+      const content = await this.#ai.answerToSideRequest(messages[0]!.content!);
       reply.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }] }));
       return;
     }

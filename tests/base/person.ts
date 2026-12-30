@@ -1,5 +1,5 @@
 import type { Page } from "playwright-core";
-import type { WireBot, WireMessage } from "../../packages/shared/wire.ts";
+import type { OptionCardData, WireBot, WireMessage } from "../../packages/shared/wire.ts";
 import type { LiveConnection } from "./live-connection.ts";
 import type { PretendService } from "./pretend-service.ts";
 import { openWindow } from "./window.ts";
@@ -11,17 +11,20 @@ export interface Every { day: string; timeZone: string }
 interface Routine { id: string; name: string }
 interface Run { routineName: string; status: string }
 interface Wait { id: string; label: string }
+export interface SignIn { authorization: string }
 
 export class Person {
   readonly #url: string;
   readonly #live: LiveConnection;
   readonly #ai: PretendAi;
+  readonly #signIn: SignIn;
   readonly #webAi: string;
 
-  constructor(url: string, live: LiveConnection, ai: PretendAi, webAi: string) {
+  constructor(url: string, live: LiveConnection, ai: PretendAi, signIn: SignIn, webAi: string) {
     this.#url = url;
     this.#live = live;
     this.#ai = ai;
+    this.#signIn = signIn;
     this.#webAi = webAi;
   }
 
@@ -44,6 +47,7 @@ export class Person {
   }
 
   async writes(bot: WireBot, text: string): Promise<void> {
+    await this.#live.until(`${bot.name} is free`, async () => (await this.asks<{ bots: WireBot[] }>("GET", "/api/bots")).bots.find(({ id, busy }) => id === bot.id && !busy));
     await this.asks("POST", `/api/bots/${bot.id}/messages`, { threadId: bot.threadId, text });
   }
 
@@ -57,6 +61,14 @@ export class Person {
 
   async sees(bot: WireBot, text: string, times = 1): Promise<WireMessage> {
     return await this.#live.until(`${bot.name} says "${text}", ${times} times`, async () => (await this.hasHeard(bot, text))[times - 1]);
+  }
+
+  async isAskedOnACard(bot: WireBot): Promise<OptionCardData> {
+    return await this.#live.until(`${bot.name} asks on a card`, async () => (await this.chatWith(bot)).find(({ card }) => card && !card.answered)?.card);
+  }
+
+  async saysYes(bot: WireBot, { requestId }: OptionCardData): Promise<void> {
+    await this.asks("POST", `/api/threads/${bot.threadId}/respond`, { requestId, behavior: "allow" });
   }
 
   async makesRoutine(bot: WireBot, name: string, prompt: string, { day, timeZone }: Every): Promise<void> {
@@ -90,7 +102,8 @@ export class Person {
   async asks<Answer>(method: string, address: string, body?: unknown): Promise<Answer> {
     const response = await fetch(this.#url + address, {
       method,
-      ...(body === undefined ? {} : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
+      headers: { ...this.#signIn, "content-type": "application/json" },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     const answer = await response.text();
     if (!response.ok) throw new Error(`${method} ${address} was answered with ${response.status}: ${answer}`);

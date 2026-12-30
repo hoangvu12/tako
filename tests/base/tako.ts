@@ -7,8 +7,9 @@ import { join } from "node:path";
 import { afterAll, beforeAll, inject } from "vite-plus/test";
 import { Clock } from "./clock.ts";
 import { LiveConnection } from "./live-connection.ts";
-import { Person } from "./person.ts";
+import { Person, type SignIn } from "./person.ts";
 import { PretendAi } from "./pretend-ai.ts";
+import type { PretendCheckingAi } from "./pretend-checking-ai.ts";
 import { PretendProgramAi } from "./pretend-program-ai.ts";
 import { PretendWebAi } from "./pretend-web-ai.ts";
 import { serverCommand } from "./server-command.ts";
@@ -37,6 +38,7 @@ async function freePort(): Promise<number> {
 
 export class Tako {
   readonly clock: Clock;
+  readonly checkingAi: PretendCheckingAi;
   readonly #settings: TakoSettings;
   readonly #folder = mkdtempSync(join(tmpdir(), "tako-from-outside-"));
   readonly #live = new LiveConnection();
@@ -55,6 +57,7 @@ export class Tako {
   constructor(settings: TakoSettings) {
     this.#settings = settings;
     this.clock = new Clock(this.#dataDir);
+    this.checkingAi = this.#ai.checking;
     onRedTell(() => `Last things on the live connection:\n${this.#live.lastSeen.join("\n")}`);
     onRedTell(() => `End of the server's log:\n${this.#log.slice(-END_OF_LOG)}`);
   }
@@ -66,10 +69,11 @@ export class Tako {
     this.#ports = [await freePort(), await freePort()];
     if (this.#settings.startsAt) this.clock.isSetTo(this.#settings.startsAt);
     await this.#comesUp();
-    const connection = await new Person(this.#url, this.#live, this.#ai, "").asks<{ instanceId: string }>("POST", "/api/instances/openai-compat", {
+    const signIn = await this.#signsAPersonIn();
+    const connection = await new Person(this.#url, this.#live, this.#ai, signIn, "").asks<{ instanceId: string }>("POST", "/api/instances/openai-compat", {
       displayName: "Pretend AI", url: await this.#webAi.opens(), key: "pretend-key", models: this.#ai.models,
     });
-    this.person = new Person(this.#url, this.#live, this.#ai, connection.instanceId);
+    this.person = new Person(this.#url, this.#live, this.#ai, signIn, connection.instanceId);
   }
 
   async isOffUntil(at: number): Promise<void> {
@@ -88,6 +92,18 @@ export class Tako {
     this.#programAi.closes();
     if (this.#server) await this.#goesDown("SIGTERM");
     rmSync(this.#folder, { recursive: true, force: true, maxRetries: 5 });
+  }
+
+  async answersAProgram(method: string, address: string, body: unknown): Promise<{ status: number; said: unknown }> {
+    const response = await fetch(this.#url + address, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    return { status: response.status, said: await response.json() };
+  }
+
+  async #signsAPersonIn(): Promise<SignIn> {
+    const opened = await this.answersAProgram("POST", "/api/auth/pairing", { scopes: ["admin", "client"] });
+    const { code } = opened.said as { code: string };
+    const paired = await this.answersAProgram("POST", "/api/auth/pair", { code, label: "The person" });
+    return { authorization: `Bearer ${(paired.said as { token: string }).token}` };
   }
 
   get #url(): string {

@@ -23,6 +23,9 @@ looks at the screen or at what a pretend service received. So it keeps passing w
   come and the cancelled one has not, it never will.
 - **Time is moved, not waited for** (`clock.goesOnTo(due)`). Everything due on the way happens, in order.
 - **Tako is switched off like a computer** (`tako.isOffUntil(…)`) and starts again on the same data, at a later time.
+- **The AI that checks a bot's steps is a pretend one too** and allows every step until a test says otherwise:
+  `tako.checkingAi.fromNowOn("never answers")` in `integration/permissions.integration.test.ts`.
+- **What a program of a bot could send goes through `tako.answersAProgram(…)`**, which has no sign-in. `person` is signed in.
 - **Each test makes its own bots**, so the tests of a file share one server and don't see each other. A test that kills Tako
   (`integration/routines-killed.integration.test.ts`) gets a file, and so a server, of its own.
 
