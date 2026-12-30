@@ -107,7 +107,7 @@ for (const [what, isSetUp] of Object.entries(harms)) {
     });
 
     await step("In Full access, and in Auto when the checking AI says yes, it happens once and without a card", async () => {
-      for (const mode of what === "a mail" ? ["full"] as const : ["full", "auto"] as const) {
+      for (const mode of ["full", "auto"] as const) {
         checkingAi.fromNowOn("allows every step");
         await person.choosesMode(mode);
         const { before, hasHappened } = await timesBefore();
