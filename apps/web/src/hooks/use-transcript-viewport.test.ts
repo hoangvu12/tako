@@ -97,6 +97,7 @@ class Scroller {
   ids: string[] = [];
   heights: Map<string, number> | null = null;
   extra = 0;
+  slide = 0;
   scrollTop = 0;
   clientHeight = 400;
   clientWidth = 400;
@@ -126,7 +127,7 @@ class Scroller {
       offset = 0;
       for (let i = 0; i < index; i++) offset += this.heightOf(this.ids[i]!);
     }
-    const top = offset - this.scrollTop;
+    const top = offset + this.slide - this.scrollTop;
     return { dataset: { mid: id }, firstElementChild: null, getBoundingClientRect: () => ({ top, bottom: top + height, height, width: 1 }) };
   }
   querySelectorAll() {
@@ -209,6 +210,10 @@ beforeEach(() => {
     addEventListener: (_: string, listener: (event: Partial<KeyboardEvent>) => void) => keyListeners.add(listener),
     removeEventListener: (_: string, listener: (event: Partial<KeyboardEvent>) => void) => keyListeners.delete(listener),
   });
+  vi.stubGlobal("getComputedStyle", () => ({
+    transform: scroller.slide ? `matrix(1, 0, 0, 1, 0, ${scroller.slide})` : "none",
+    getPropertyValue: () => "",
+  }));
   vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) => {
     const id = ++frameId;
     frames.push((time) => { if (!cancelled.has(id)) frame(time); });
@@ -536,6 +541,25 @@ describe("transcript viewport", () => {
     scroller.extra = 600;
     for (const callback of resized) callback();
     expect(scroller.scrollTop).toBe(1_000 + 240);
+  });
+
+  it.each([600, 240])("keeps the line being read in place when a message lands and a row above it grows, after the rows slid in from %i px below", (slide) => {
+    scroller.heights = new Map();
+    const view = mount({ messages: rows(30) });
+    const lineOnScreen = () => scroller.querySelector('[data-mid="m20"]')!.getBoundingClientRect().top;
+    view.act(() => view.current.scrollHandlers.onWheel({ deltaY: -40 } as never));
+    view.act(() => {
+      scroller.slide = slide;
+      scroller.scrollTop = 900;
+      view.current.scrollHandlers.onScroll();
+    });
+    scroller.slide = 0;
+    const reading = lineOnScreen();
+
+    scroller.heights.set("m17", ROW + 30);
+    view.rerender({ messages: rows(31) });
+    for (const callback of resized) callback([{ target: transcript }]);
+    expect(lineOnScreen()).toBe(reading);
   });
 
   it("lets go of the held row once the reader is back at the latest", () => {
@@ -1041,10 +1065,6 @@ describe("a reply growing under a reader at the latest", () => {
     scroller.extra = extra;
     for (const callback of resized) callback([{ target: transcript }]);
   };
-  beforeEach(() => {
-    vi.stubGlobal("getComputedStyle", () => ({ getPropertyValue: () => "" }));
-  });
-
   it("on a computer, parks at the reply's top once it passes the view, while its rows keep growing", () => {
     const view = mount({ messages: rows(10) });
     expect(scroller.scrollTop).toBe(100);

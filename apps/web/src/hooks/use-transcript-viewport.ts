@@ -28,7 +28,7 @@ import {
 } from "@/lib/transcript-window";
 import { motionReduced } from "@/lib/ghost-exit";
 import { MOTION, pacedMs } from "@/lib/motion-speed";
-import { PHONE_SEND_FLOW, sendRowsEase, useArrivalFlow } from "@/hooks/use-arrival-flow";
+import { PHONE_SEND_FLOW, glideOffset, sendRowsEase, useArrivalFlow } from "@/hooks/use-arrival-flow";
 import { useStore } from "@/state/store";
 import { phoneApp } from "@/lib/store-app";
 import { isOptimisticId, optimisticMessageId, sentHereLately } from "@/state/optimistic-id";
@@ -49,38 +49,40 @@ function rowBox(row: Element, depth = 0): DOMRect | null {
 
 type ScrollAnchor = { key: string; height: number; scroll: number; id?: string; at?: number; edge: "top" | "bottom" };
 
-const contentOrigin = (el: HTMLElement, lift: number) => el.getBoundingClientRect().top - el.scrollTop - lift;
+type RowsDrawn = { lift: number; slide: number };
 
-function scrollAnchor(el: HTMLElement, key: string, edge: "top" | "bottom" = "top", lift = 0): ScrollAnchor {
+const contentOrigin = (el: HTMLElement, { lift, slide }: RowsDrawn) => el.getBoundingClientRect().top + slide - el.scrollTop - lift;
+
+function scrollAnchor(el: HTMLElement, key: string, edge: "top" | "bottom", drawn: RowsDrawn): ScrollAnchor {
   const anchor: ScrollAnchor = { key, height: el.scrollHeight, scroll: el.scrollTop, edge };
   const rect = el.getBoundingClientRect();
-  const origin = contentOrigin(el, lift);
+  const origin = contentOrigin(el, drawn);
   const rows = el.querySelectorAll<HTMLElement>("[data-mid]");
   if (edge === "bottom") {
     for (let i = rows.length - 1; i >= 0; i--) {
       const row = rows[i]!;
       const box = rowBox(row);
-      if (!box || box.top >= rect.bottom) continue;
+      if (!box || box.top >= rect.bottom + drawn.slide) continue;
       return { ...anchor, id: row.dataset.mid, at: box.top - origin };
     }
     return anchor;
   }
   for (const row of rows) {
     const box = rowBox(row);
-    if (!box || box.bottom <= rect.top) continue;
+    if (!box || box.bottom <= rect.top + drawn.slide) continue;
     return { ...anchor, id: row.dataset.mid, at: box.top - origin };
   }
   return anchor;
 }
 
-function rowShift(el: HTMLElement, anchor: ScrollAnchor, lift: number): number | null {
+function rowShift(el: HTMLElement, anchor: ScrollAnchor, drawn: RowsDrawn): number | null {
   const row = anchor.id && anchor.at !== undefined ? el.querySelector(`[data-mid=${JSON.stringify(anchor.id)}]`) : null;
   const box = row && rowBox(row);
-  return box ? box.top - contentOrigin(el, lift) - anchor.at! : null;
+  return box ? box.top - contentOrigin(el, drawn) - anchor.at! : null;
 }
 
-function anchorShift(el: HTMLElement, anchor: ScrollAnchor, lift: number): number {
-  return rowShift(el, anchor, lift) ?? (anchor.edge === "bottom" ? 0 : el.scrollHeight - anchor.height);
+function anchorShift(el: HTMLElement, anchor: ScrollAnchor, drawn: RowsDrawn): number {
+  return rowShift(el, anchor, drawn) ?? (anchor.edge === "bottom" ? 0 : el.scrollHeight - anchor.height);
 }
 
 /** WebKit on iOS drops a scrollTop written while a finger or a fling is moving the list. */
@@ -196,6 +198,7 @@ export function useTranscriptViewport<T extends { id: string; role?: string; sen
   const anchorRef = useRef<ScrollAnchor | null>(null);
   const stepPending = useRef(false);
   const lift = useRef(0);
+  const rowsDrawn = (): RowsDrawn => ({ lift: lift.current, slide: transcriptRef.current ? glideOffset(transcriptRef.current) : 0 });
   const fling = useRef<{ touching: boolean; timer: ReturnType<typeof setTimeout> | null }>({ touching: false, timer: null });
   const glide = useRef<number | undefined>(undefined);
   const stopGlide = () => {
@@ -267,7 +270,7 @@ export function useTranscriptViewport<T extends { id: string; role?: string; sen
   // WebKit has no scroll anchoring
   const holdRowOnScreen = () => {
     const el = scrollRef.current;
-    if (el && !anchorRef.current) anchorRef.current = scrollAnchor(el, transcriptKey, "top", lift.current);
+    if (el && !anchorRef.current) anchorRef.current = scrollAnchor(el, transcriptKey, "top", rowsDrawn());
   };
   const holdRef = useRef(holdRowOnScreen);
   holdRef.current = holdRowOnScreen;
@@ -284,10 +287,10 @@ export function useTranscriptViewport<T extends { id: string; role?: string; sen
     const el = scrollRef.current;
     const held = anchorRef.current;
     if (!el || !held || held.key !== transcriptKey) return;
-    const shift = rowShift(el, held, lift.current);
+    const shift = rowShift(el, held, rowsDrawn());
     if (shift === null) return;
     scrollBy(el, shift, held);
-    anchorRef.current = scrollAnchor(el, transcriptKey, held.edge, lift.current);
+    anchorRef.current = scrollAnchor(el, transcriptKey, held.edge, rowsDrawn());
   };
   useLayoutEffect(() => {
     const el = scrollRef.current;
@@ -336,7 +339,7 @@ export function useTranscriptViewport<T extends { id: string; role?: string; sen
   const settleSeqRef = useRef(0);
 
   const holdRowForPrepend = (edge: "top" | "bottom" = "top") => {
-    anchorRef.current = scrollRef.current ? scrollAnchor(scrollRef.current, transcriptKey, edge, lift.current) : null;
+    anchorRef.current = scrollRef.current ? scrollAnchor(scrollRef.current, transcriptKey, edge, rowsDrawn()) : null;
     stepPending.current = true;
     setBottomFollow(false);
   };
@@ -355,9 +358,9 @@ export function useTranscriptViewport<T extends { id: string; role?: string; sen
       suppressEarlierRef.current = false;
       return;
     }
-    scrollBy(el, anchorShift(el, captured, lift.current), captured);
+    scrollBy(el, anchorShift(el, captured, rowsDrawn()), captured);
     previousScrollTop.current = el.scrollTop + lift.current;
-    anchorRef.current = scrollAnchor(el, transcriptKey, "top", lift.current);
+    anchorRef.current = scrollAnchor(el, transcriptKey, "top", rowsDrawn());
     expandingRef.current = false;
     if (captured.edge === "bottom") {
       suppressEarlierRef.current = true;
@@ -496,7 +499,7 @@ export function useTranscriptViewport<T extends { id: string; role?: string; sen
   };
   const toLatest = (clock: "jump" | "send") => {
     const phone = phoneApp();
-    let held = phone && scrollRef.current ? scrollAnchor(scrollRef.current, transcriptKey, "top", lift.current) : null;
+    let held = phone && scrollRef.current ? scrollAnchor(scrollRef.current, transcriptKey, "top", rowsDrawn()) : null;
     suppressEarlierRef.current = false;
     setBottomFollow(true);
     const fromHistory = transcriptWindow.end !== null;
@@ -516,10 +519,10 @@ export function useTranscriptViewport<T extends { id: string; role?: string; sen
         return;
       }
       const keepHeld = () => {
-        const shift = held ? rowShift(el, held, lift.current) : null;
+        const shift = held ? rowShift(el, held, rowsDrawn()) : null;
         if (!shift || Math.abs(shift) < 0.5) return 0;
         el.scrollTop += shift;
-        held = scrollAnchor(el, transcriptKey, "top", lift.current);
+        held = scrollAnchor(el, transcriptKey, "top", rowsDrawn());
         return shift;
       };
       keepHeld();
@@ -605,7 +608,7 @@ export function useTranscriptViewport<T extends { id: string; role?: string; sen
       const previousTop = previousScrollTop.current;
       restLater();
       const held = anchorRef.current;
-      if (!followRef.current) anchorRef.current = scrollAnchor(el, transcriptKey, held && stepPending.current ? held.edge : "top", lift.current);
+      if (!followRef.current) anchorRef.current = scrollAnchor(el, transcriptKey, held && stepPending.current ? held.edge : "top", rowsDrawn());
       const resume = laterCount === 0 && shouldResumeBottomFollow({
         following: followRef.current,
         previousScrollTop: previousScrollTop.current,
