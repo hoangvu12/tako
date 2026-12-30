@@ -17,8 +17,10 @@ class TurnInTheProgram implements Turn {
   static #made = 0;
   readonly #says: (frame: Record<string, unknown>) => void;
   readonly #tools: ToolServer;
+  readonly #ai: PretendAi;
 
-  constructor(says: (frame: Record<string, unknown>) => void, tools: ToolServer) {
+  constructor(says: (frame: Record<string, unknown>) => void, tools: ToolServer, ai: PretendAi) {
+    this.#ai = ai;
     this.#says = says;
     this.#tools = tools;
   }
@@ -32,6 +34,7 @@ class TurnInTheProgram implements Turn {
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: tool, arguments: input } }),
     });
     const { result } = await response.json() as { result: { isError?: boolean; content: { text: string }[] } };
+    this.#ai.everythingGiven += JSON.stringify(result);
     this.#says({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: id, is_error: result.isError === true, content: result.content }] } });
     return result.content.map(({ text }) => text).join("\n");
   }
@@ -64,6 +67,7 @@ export class PretendProgramAi {
 
   async #answers(caller: Socket): Promise<void> {
     caller.on("error", () => {});
+    caller.on("data", (piece: Buffer) => { this.#ai.everythingGiven += piece.toString(); });
     const lines = createInterface({ input: caller })[Symbol.asyncIterator]();
     const started = await lines.next();
     const endedAtOnce = started.done;
@@ -101,7 +105,7 @@ export class PretendProgramAi {
   async #takesTurn(model: string, tools: ToolServer, { message }: Heard, says: (frame: Record<string, unknown>) => void): Promise<void> {
     const content = message!.content;
     const said = typeof content === "string" ? content : content.map(({ text = "" }) => text).join("\n");
-    const turn = new TurnInTheProgram(says, tools);
+    const turn = new TurnInTheProgram(says, tools, this.#ai);
     says({ type: "system", subtype: "init", model, tools: [] });
     const text = await this.#ai.answerTo(model, said)(turn);
     await turn.uses("send_message", { text, end_turn: true });

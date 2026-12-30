@@ -3,6 +3,7 @@ import type { OptionCardData, WireBot, WireMessage } from "../../packages/shared
 import type { LiveConnection } from "./live-connection.ts";
 import type { PretendService } from "./pretend-service.ts";
 import type { Answers, PretendAi } from "./pretend-ai.ts";
+import { sealsForCard, sealsValues, type SealKey } from "./seals.ts";
 
 const NEWEST_WELCOME = 1_000;
 
@@ -75,6 +76,22 @@ export class Person {
     await this.asks("POST", `/api/threads/${bot.threadId}/respond`, { requestId, behavior: "allow" });
   }
 
+  async savesLogin(host: string, username: string, password: string, bots: WireBot[]): Promise<void> {
+    const sealed = await sealsValues(await this.#sealKey(), "login.create", [host, username], { password });
+    await this.asks("POST", "/api/logins", { site: host, username, sealed, bots: bots.map(({ id }) => id) });
+  }
+
+  async typesTheSecretOnTheCard(bot: WireBot, secret: string): Promise<void> {
+    const { id: messageId, secret: card } = await this.#live.until(`${bot.name} asks for a secret`, async () => (await this.chatWith(bot)).find((message) => message.secret && !message.secret.savedAt));
+    const { id: botId, threadId } = bot;
+    const sealed = await sealsForCard(await this.#sealKey(), { botId, threadId, messageId, requestKey: card!.requestKey!, remember: true }, secret);
+    await this.asks("POST", `/api/bots/${botId}/secret-cards/${messageId}/save`, { threadId, sealed, remember: true });
+  }
+
+  async #sealKey(): Promise<SealKey> {
+    return (await this.asks<{ sealKey: SealKey }>("GET", "/api/seal-key")).sealKey;
+  }
+
   async makesRoutine(bot: WireBot, name: string, prompt: string, { day, timeZone }: Every): Promise<void> {
     const [hour, minute] = day.split(":").map(Number);
     await this.asks("POST", "/api/routines", { botId: bot.id, name, prompt, schedule: { type: "cron", expression: `${minute} ${hour} * * *`, timeZone } });
@@ -103,7 +120,20 @@ export class Person {
     return `/api/routines/${routines.find((routine) => routine.name === name)!.id}`;
   }
 
+  async everythingTheServerAnswers(): Promise<Record<string, string>> {
+    const { bots } = await this.asks<{ bots: WireBot[] }>("GET", "/api/bots");
+    const addresses = [
+      "/api/boot", "/api/config", "/api/notifications", "/api/logins", "/api/saved-secrets",
+      ...bots.flatMap(({ threadId }) => ["messages?limit=100", "export?format=markdown", "export?format=json", "evidence"].map((page) => `/api/threads/${threadId}/${page}`)),
+    ];
+    return Object.fromEntries(await Promise.all(addresses.map(async (address) => [`the answer of ${address}`, await this.#reads("GET", address)])));
+  }
+
   async asks<Answer>(method: string, address: string, body?: unknown): Promise<Answer> {
+    return JSON.parse(await this.#reads(method, address, body)) as Answer;
+  }
+
+  async #reads(method: string, address: string, body?: unknown): Promise<string> {
     const response = await fetch(this.#url + address, {
       method,
       headers: { ...this.#signIn, "content-type": "application/json" },
@@ -111,6 +141,6 @@ export class Person {
     });
     const answer = await response.text();
     if (!response.ok) throw new Error(`${method} ${address} was answered with ${response.status}: ${answer}`);
-    return JSON.parse(answer) as Answer;
+    return answer;
   }
 }

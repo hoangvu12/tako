@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import { json } from "node:stream/consumers";
-import type { PretendAi, Turn } from "./pretend-ai.ts";
+import { text } from "node:stream/consumers";
+import { AiFails, type PretendAi, type Turn } from "./pretend-ai.ts";
 import { SignedOut } from "./pretend-checking-ai.ts";
 
 interface Said { role: string; content: string | null; tool_call_id?: string }
@@ -54,9 +54,9 @@ export class PretendWebAi {
   constructor(ai: PretendAi) {
     this.#ai = ai;
     this.#server = createServer((request, reply) => void this.#answers(request, reply).catch((error: Error) => {
-      const isSignedOut = error instanceof SignedOut;
-      if (!isSignedOut) ai.refuses(new Error(`${request.method} ${request.url}: ${error.message}`, { cause: error }));
-      reply.writeHead(isSignedOut ? 401 : 400, { "content-type": "application/json" }).end(JSON.stringify({ error: { message: error.message } }));
+      const failsOnPurpose = error instanceof SignedOut ? 401 : error instanceof AiFails ? 403 : undefined;
+      if (!failsOnPurpose) ai.refuses(new Error(`${request.method} ${request.url}: ${error.message}`, { cause: error }));
+      reply.writeHead(failsOnPurpose ?? 400, { "content-type": "application/json" }).end(JSON.stringify({ error: { message: error.message } }));
     }));
   }
 
@@ -76,7 +76,9 @@ export class PretendWebAi {
       reply.writeHead(isModelList ? 200 : 404, { "content-type": "application/json" }).end(JSON.stringify(isModelList ? { data: this.#ai.models.map((id) => ({ id })) } : {}));
       return;
     }
-    const { model, stream, messages, tools = [] } = await json(request) as Asked;
+    const given = await text(request);
+    this.#ai.everythingGiven += given;
+    const { model, stream, messages, tools = [] } = JSON.parse(given) as Asked;
     const newest = messages.at(-1)!.content!;
     if (!stream) {
       const content = await this.#ai.answerToSideRequest(messages[0]!.content!);

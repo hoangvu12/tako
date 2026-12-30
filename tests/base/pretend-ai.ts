@@ -7,6 +7,8 @@ export interface Turn {
 export type Answer = (turn: Turn) => Promise<string>;
 export type Answers = Readonly<Record<string, Answer>>;
 
+export class AiFails extends Error {}
+
 const MODELS = Array.from({ length: 40 }, (_, index) => `pretend-${index + 1}`);
 const SIDE_REQUESTS: Readonly<Record<string, string>> = {
   "Name the conversation": "A pretend chat",
@@ -19,6 +21,7 @@ const LAST_ASKED = 10, LINE_LENGTH = 300;
 export class PretendAi {
   readonly models = MODELS;
   readonly checking = new PretendCheckingAi();
+  everythingGiven = "";
   readonly #answers = new Map<string, Answers>();
   readonly #asked: string[] = [];
 

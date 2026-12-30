@@ -4,6 +4,7 @@ const LAST_SEEN = 15, LINE_LENGTH = 240;
 
 export class LiveConnection {
   readonly lastSeen: string[] = [];
+  everythingSeen = "";
   #next = Promise.withResolvers<void>();
   #closed = new AbortController();
 
@@ -36,6 +37,7 @@ export class LiveConnection {
       unread = events.pop()!;
       const news = events.flatMap((event) => event.split("\n")).filter((line) => line.startsWith("data: ")).map((line) => line.slice("data: ".length));
       if (news.length === 0) continue;
+      this.everythingSeen += news.join("\n");
       this.lastSeen.push(...news.map((line) => line.slice(0, LINE_LENGTH)));
       this.lastSeen.splice(0, this.lastSeen.length - LAST_SEEN);
       this.#next.resolve();

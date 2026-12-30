@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, inject } from "vite-plus/test";
 import { botsBrowser } from "./bots-browser.ts";
 import { Clock } from "./clock.ts";
+import { filesWith } from "./files-with.ts";
 import { LiveConnection } from "./live-connection.ts";
 import { Person, type SignIn } from "./person.ts";
 import { PretendAi } from "./pretend-ai.ts";
@@ -109,6 +110,16 @@ export class Tako {
     return { status: response.status, said: await response.json() };
   }
 
+  async placesWith(words: string): Promise<string[]> {
+    const said = {
+      "the server's log": this.#log,
+      "the live connection": this.#live.everythingSeen,
+      "what the AI was given": this.#ai.everythingGiven,
+      ...await this.person.everythingTheServerAnswers(),
+    };
+    return [...Object.entries(said).filter(([, text]) => text.includes(words)).map(([place]) => place), ...filesWith(words, this.#folder)];
+  }
+
   async #signsAPersonIn(): Promise<SignIn> {
     const opened = await this.answersAProgram("POST", "/api/auth/pairing", { scopes: ["admin", "client"] });
     const { code } = opened.said as { code: string };
@@ -131,7 +142,7 @@ export class Tako {
         TAKO_DATA_DIR: this.#dataDir, TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(webhookPort),
         HOME: this.#home, TMPDIR: this.#temp, TZ: "UTC",
         PATH: this.#programs, TAKO_TEST_SEALED_PATH: "1", TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
-        TAKO_DEFAULT_PERMISSION_MODE: this.#settings.permissionMode, TAKO_TEST_MOVED_CLOCK: "1", ...this.#browser,
+        TAKO_DEFAULT_PERMISSION_MODE: this.#settings.permissionMode, TAKO_TEST_MOVED_CLOCK: "1", TAKO_SELF_HOSTED: "1", ...this.#browser,
         ...(pageFolder ? { TAKO_STATIC_DIR: pageFolder } : {}),
         ...(process.env.NODE_COMPILE_CACHE ? { NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE } : {}),
       },
