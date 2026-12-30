@@ -36,6 +36,11 @@ const types = async (app: Page, bot: WireBot, pageBefore: string, text: string, 
   await shows(app.getByRole("tab", { name: pageAfter }));
 };
 
+const takesOver = async (app: Page) => {
+  await shows(app.getByRole("log").getByText("Please sign in."));
+  await app.getByRole("button", { name: "Take over" }).click();
+};
+
 mappedTest("T-I4", ["I2.1"], async (step) => {
   const { person } = tako;
   const library = pretendLibrary();
@@ -54,7 +59,7 @@ mappedTest("T-I4", ["I2.1"], async (step) => {
   });
   const app = await person.opensTheApp();
   await person.writes(kai, "What did I borrow");
-  await app.getByRole("button", { name: "Take over" }).click();
+  await takesOver(app);
   const typedTheName = { site: "library", page: "/password", form: { Name: "ada" } };
 
   await step("While the person types, the bot sees nothing of the page and does nothing there", async () => {
@@ -88,7 +93,7 @@ mappedTest("T-I4", ["M2.1"], async (step) => {
   await person.writes(lea, "What did I borrow");
   const takesOverAndTypes = async (pageBefore: string, text: string, pageAfter: string) => {
     const app = await person.opensTheApp();
-    await app.getByRole("button", { name: "Take over" }).click();
+    await takesOver(app);
     await types(app, lea, pageBefore, text, pageAfter);
     return app;
   };
