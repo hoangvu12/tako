@@ -111,15 +111,17 @@ export const MAP = {
       "packages/shared/email", "packages/shared/outbound.ts", "packages/shared/declined-sends.ts", "packages/shared/action-kinds.ts",
     ],
     cases: {
-      "G5.1": [
+      "G5.1-supervised": [
         "Supervised shows a mail on a card, and Send pressed twice sends exactly that, once",
         "Supervised asks nothing to read a mail, and asks before one is archived",
+      ],
+      "G5.1-auto-and-full": [
         "Auto shows it too, and Don't send sends nothing",
         "Auto sends without a card when a Never ask rule covers the mail, or the person gave its words and who gets it",
         "A mail the person refused is shown again, also when they gave its words and who gets it",
         "Full access sends without a card",
-        "Killed after Send, before the mail server answered, Tako does not send it again",
       ],
+      "G5.1-killed": ["Killed after Send, before the mail server answered, Tako does not send it again"],
       "G5.2": [
         "Changed on another device meanwhile, the old version is not sent",
         "The attached file changed after the card was shown: nothing goes out, and the card opens again with the file as it is",
