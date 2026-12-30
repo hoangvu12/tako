@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/atoms/Button";
 import { SegmentedControl } from "@/components/atoms/SegmentedControl";
@@ -53,6 +53,21 @@ function MoreBelow({ onSeen }: { onSeen: () => void }) {
   return <div ref={end} aria-hidden="true" className="h-px" />;
 }
 
+function useRowHeight(showsRows: boolean) {
+  const list = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const first = showsRows && list.current?.querySelector("[data-library-thing]");
+    if (!first) return;
+    const watch = new ResizeObserver(([row]) => {
+      const height = row!.borderBoxSize[0]!.blockSize;
+      if (height) list.current?.style.setProperty("--thing-row", `${height}px`);
+    });
+    watch.observe(first);
+    return () => watch.disconnect();
+  });
+  return list;
+}
+
 function Group({ label, things, filter, shelf }: { label: string; things: SentThing[]; filter: SentFilter; shelf: Shelf }) {
   if (!things.length) return null;
   if (filter === "links") return <RowSection label={label}><div className="flex flex-col gap-2">{things.map((thing) => thing.kind === "link" && <LinkCard key={thing.id} thing={thing} shelf={shelf} />)}</div></RowSection>;
@@ -75,6 +90,7 @@ function Things({ bot }: { bot: Bot }) {
   const [openedPicture, showPicture] = useState<string | null>(null);
   const isOffline = Boolean(useOtherDevice()?.offline), hasBotToForwardTo = useStore().state.bots.some(canReceive(bot.id)) && !isOffline;
   const now = useRelativeNow(), { filter, typed, pieces } = look, words = typed.trim();
+  const list = useRowHeight(filter !== "links" && filter !== "media");
 
   if (!shown) return failed ? <PageNotLoaded askAgain={askAgain} className="py-10">{t("botPanel.library.failed")}</PageNotLoaded> : <div aria-busy="true" className="h-32" />;
   if (shown.isEmpty) return <EmptyNote tako={{ look: "plain" }} title={t("botPanel.library.nothing")}>{t("botPanel.library.nothingHint", { name: bot.name })}</EmptyNote>;
@@ -83,7 +99,7 @@ function Things({ bot }: { bot: Bot }) {
   const shelf: Shelf = { bot, words, now, hasBotToForwardTo, pin, pinFailed, showPicture };
   const ofDays = (days: Days) => things.filter(({ at }) => daysOf(at, now) === days);
   return (
-    <div data-panel-library="" className="flex flex-col">
+    <div ref={list} data-panel-library="" className="flex flex-col">
       <SearchField label={t("sidebar.search")} value={typed} onChange={(next) => setLook({ filter, typed: next, pieces: 1 })} />
       <SegmentedControl
         label={t("botPanel.library.kinds")} width="equal" value={filter} className="mt-2.5"
