@@ -8,7 +8,9 @@ import { afterAll, beforeAll, inject } from "vite-plus/test";
 import { botsBrowser, startsChromeOnce } from "./bots-browser.ts";
 import { Clock } from "./clock.ts";
 import { filesWith } from "./files-with.ts";
+import type { LastRelease } from "./last-release.ts";
 import { LiveConnection } from "./live-connection.ts";
+import { ManyFiles } from "./many-files.ts";
 import { MessageStore } from "./message-store.ts";
 import { Person, type AiAccount, type SignIn } from "./person.ts";
 import { PretendAi } from "./pretend-ai.ts";
@@ -29,6 +31,7 @@ export interface TakoSettings {
   botsHaveABrowser?: true | "one for all";
   trusts?: PretendCertificate;
   offers?: PretendApp;
+  startsAs?: LastRelease;
 }
 
 type SignedIn = "with a token" | "in the app's window" | "for chats only";
@@ -67,6 +70,7 @@ export class Tako {
   #ports: number[] = [];
   #browser: Record<string, string> = {};
   #app: Record<string, string> = {};
+  #isUpdated = false;
   #server: ChildProcess | undefined;
   #log = "";
   person!: Person;
@@ -110,8 +114,23 @@ export class Tako {
     await this.isOffUntil(this.clock.now(), meanwhile);
   }
 
+  async isUpdated(): Promise<void> {
+    this.#isUpdated = true;
+    await this.isSwitchedOffAndOn();
+  }
+
   async isKilledAndStartsAgain(): Promise<void> {
     await this.#goesDown("SIGKILL");
+    await this.#comesUpAgain();
+  }
+
+  async isKilledWhileItBringsTheBackupBack(): Promise<void> {
+    await this.#goesDown("SIGTERM");
+    const files = new ManyFiles(this.#dataDir), begin = files.beginToMove();
+    this.#starts();
+    await begin;
+    await this.#goesDown("SIGKILL");
+    if (!files.areHalfMoved()) throw new Error("Tako was not killed in the middle of bringing the backup back");
     await this.#comesUpAgain();
   }
 
@@ -169,9 +188,9 @@ export class Tako {
     return `http://127.0.0.1:${this.#ports[0]}`;
   }
 
-  async #comesUp(): Promise<void> {
+  #starts(): ChildProcess {
     const [port, webhookPort] = this.#ports;
-    const [program, ...words] = serverCommand();
+    const [program, ...words] = this.#isUpdated ? serverCommand() : this.#settings.startsAs?.command ?? serverCommand();
     const pageFolder = inject("pageFolder");
     const server = spawn(program!, words, {
       cwd: this.#folder,
@@ -188,6 +207,11 @@ export class Tako {
     });
     this.#server = server;
     for (const output of [server.stdout, server.stderr]) output.setEncoding("utf8").on("data", (piece: string) => { this.#log += piece; });
+    return server;
+  }
+
+  async #comesUp(): Promise<void> {
+    const server = this.#starts();
     const died = once(server, "exit").then(([code, signal]) => { throw new Error(`the server ended before it was ready: ${signal ?? code}\n${this.#log.slice(-END_OF_LOG)}`); });
     await withinTimeLeft("the server is ready", Promise.race([this.#ready(this.address), died]));
     await this.#live.open(this.address);

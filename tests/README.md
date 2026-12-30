@@ -55,11 +55,15 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
 - **Show that something must not happen.** Make a second thing happen behind it and wait for that one: the cancelled reminder
   was due before the tram's, so when the tram's has come and the other has not, it never will.
 - **Stop, start and kill.** `tako.isOffUntil(at)` stops Tako properly and starts it on the same data at that time.
-  `tako.isSwitchedOffAndOn()` does the same at once, `tako.isKilledAndStartsAgain()` is a power cut. Each costs two to three
+  `tako.isSwitchedOffAndOn()` does the same at once, `tako.isKilledAndStartsAgain()` is a power cut. `tako.isKilledWhileItBringsTheBackupBack()`
+  is one in the middle of a restore: 4,000 small files make the moving last, and a kill that missed the middle turns the test red. Each costs two to three
   seconds. To hit the middle of a bot's work, let the work stop there the first time (`new GetsStuck("the letter")`, in
   `integration/cut-work.integration.test.ts`), or let the service hold its answer (`post.holdsItsNextAnswer()`).
   A start after a kill uses saved compiled code, so no test shows the start that has to compile everything, which a person
   has once after an installation or an update.
+- **Update from the last released version.** `takoForThisFile({ permissionMode, startsAs: lastReleaseForThisFile() })` starts the
+  newest version on GitHub, which is downloaded once a file, and `tako.isUpdated()` starts today's on the same data.
+  Until then the test talks to the released version, so use only what that version already has.
 - **Cut a page's connection.** `const page = await person.opensAPretendPage()` keeps the chats as the real page does, from
   the live connection alone. `page.isOffline()` cuts it, `await page.isOnline()` takes up what was missed and sends what was
   written meanwhile, `page.shows(bot)` is what the person would see. Two of them are two devices on one chat.
