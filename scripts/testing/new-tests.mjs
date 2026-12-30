@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { serverCommandIn } from "../../tests/base/server-command.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const NOT_COPIED = new Set(["node_modules", ".git"]);
@@ -66,7 +67,7 @@ const kinds = Object.entries(AT_ONCE).map(([start, atOnce]) => ({ files: files.f
 async function seesRed() {
   copyOtherVersion();
   const page = pageOf(otherVersion, "other-page");
-  const server = [process.execPath, "--experimental-strip-types", "--import", join(otherVersion, "apps/server/testing/moved-clock-hooks.mjs"), join(otherVersion, "apps/server/index.ts")];
+  const server = serverCommandIn(otherVersion);
   console.log(before ? `On the version before (${before.slice(0, 10)}):` : `With ${fault}:`);
   for (const { files, atOnce } of kinds) {
     for (const { title, isGreen, why } of await shareOut(files.map((file) => () => run(file, { ...page, TAKO_TEST_SERVER_COMMAND: JSON.stringify(server) })), atOnce)) {

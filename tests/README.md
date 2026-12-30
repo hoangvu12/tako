@@ -9,42 +9,74 @@ looks at the screen or at what a pretend service received. So it keeps passing w
 - `map/map.ts`: one line for each test, with the sentences it shows to be true and the code it belongs to.
 - `base/`: everything a test needs. Only the base may wait.
 
-## A good example
+## A whole test
 
-`integration/reminders.integration.test.ts`. What makes it one:
+```ts
+const tako = takoForThisFile({ permissionMode: "full" });
 
-- **It opens with its line of the map** (`mappedTest("T-F7", ["F4.1"], …)`), and each sentence of the line is a step. A red
-  test says in which step it went red and which sentences are not shown to work.
-- **It writes to a bot and reads the chat**, as a person does. What the bot does stands in the test, by the words it hears:
-  `"Speak of the plumber": async () => "The plumber comes."`. The pretend AI refuses words nobody gave it an answer for, and
-  the test goes red at once.
-- **It waits for what happens** (`person.sees(bot, "The plumber comes.")`) and never for a time.
-- **"Must not happen" gets something behind it.** The cancelled reminder was due before the tram's. When the tram's has
-  come and the cancelled one has not, it never will.
-- **Time is moved, not waited for** (`clock.goesOnTo(due)`). Everything due on the way happens, in order.
-  A walk of half an hour costs a second, so put what is due minutes apart, and pass hours and nights with Tako off.
-  Such a step shows what happens after the start, not that a server runs through the night, so its sentence says that Tako was off.
-- **Tako is switched off like a computer** (`tako.isOffUntil(…)`) and starts again on the same data, at a later time.
-- **The AI that checks a bot's steps is a pretend one too** and allows every step until a test says otherwise:
-  `tako.checkingAi.fromNowOn("never answers")` in `integration/permissions.integration.test.ts`.
-- **What a program of a bot could send goes through `tako.answersAProgram(…)`**, which has no sign-in. `person` is signed in.
-- **Each test makes its own bots**, so the tests of a file share one server and don't see each other. A test that kills Tako
-  (`integration/routines-killed.integration.test.ts`) gets a file, and so a server, of its own.
+mappedTest("T-X1", ["X1.1"], async (step) => {
+  const { person } = tako;
+  const post = new PretendService("post", { send_mail: "changes" });
+  await person.adds(post);
+  const mia = await person.makesBot("Mia", {
+    "Write to Ann": async (turn) => {
+      await turn.uses("send_mail", { to: "ann@example.com", text: "Come on Friday" });
+      return "Ann knows.";
+    },
+  });
+  await step("A bot sends what it is asked to send", async () => {
+    await person.writes(mia, "Write to Ann");
+    await person.sees(mia, "Ann knows.");
+    expect(post.got).toEqual([{ tool: "send_mail", input: { to: "ann@example.com", text: "Come on Friday" } }]);
+  });
+});
+```
 
-A test with a screen: `whole-app/routines.e2e.test.ts`. `person.opensTheApp()` opens a clean window, signed in with a
-pairing code. The test finds things by what a person reads (`getByRole("button", { name: "Run now" })`), never by how the
-page is built. A red test leaves a picture of its window; in the merge check it hangs on the run as `red-windows`.
+Three to copy from: `integration/reminders.integration.test.ts` (time, off and on), `integration/permissions.integration.test.ts`
+(steps that must not run, cards) and `whole-app/routines.e2e.test.ts` (a window).
 
-## Writing one
+## How to
 
-1. Take the line for it into `map/map.ts`. A line without a test that runs is refused, and so is a test without a line.
-2. Write the test and run it: `pnpm exec vp test run tests/integration/<feature>.integration.test.ts`.
-3. See it red once, for the right reason. For a repair, on the version before it:
-   `pnpm exec node scripts/testing/new-tests.mjs --before <commit> <test file>`. For something that already works, break that
-   one thing on purpose, save it as a patch (`git diff > fault.patch`), take it back, and run the same with
-   `--fault fault.patch`. The tool wants the red in a named step, not in the set-up. Then it runs the test five times.
+- **Name the line on the map.** `"T-X1"` and `"X1.1"` stand in `map/map.ts`. Each sentence of a case is one `step`, word for
+  word. A red test says in which step it went red and which sentences are not shown to work. A line without a test is
+  refused, and so is a test without a line.
+- **Get a server.** `takoForThisFile({ permissionMode, startsAt })` starts one for the file, in an empty folder, and ends it.
+  The tests of a file share it and run one after the other, so each makes its own bots. A test that kills Tako or cannot
+  live with what another left gets a file of its own. A start costs one to three seconds.
+- **Make a bot.** `person.makesBot(name, answers)`. The key is a piece of what the bot hears, the function is what it does:
+  `turn.uses(tool, input)` calls one of its tools and gives back what the tool said, the returned text is its answer. Exactly
+  one key must fit, else the pretend AI refuses and the test goes red at once. A last `"program"` gives the bot the pretend
+  Claude program instead of the pretend web AI. When a tool failed, let the answer say so ("I can't …", "It was blocked"),
+  or Tako asks the bot again.
+- **Wait until something is seen.** `person.sees(bot, text)`, `person.isAskedOnACard(bot)`, `post.getsOne()`, and in a window
+  `shows(…)`. They end the moment it is there. Need another? Add it to the base with `until` of `live-connection.ts`, which
+  looks again at each piece of news. Never wait for a time.
+- **Show that something must not happen.** Make a second thing happen behind it and wait for that one: the cancelled reminder
+  was due before the tram's, so when the tram's has come and the other has not, it never will.
+- **Stop, start and kill.** `tako.isOffUntil(at)` stops Tako properly and starts it on the same data at that time.
+  `tako.isKilledAndStartsAgain()` is a power cut. To hit the middle of a step, let the service hold its answer
+  (`post.holdsItsNextAnswer()`), wait for `post.getsOne()`, then kill. Each costs two to three seconds.
+- **Move the clock.** `clock.goesOnTo(at)`: all that is due on the way happens, in order. Half an hour costs a second, so put
+  what is due minutes apart and pass hours and nights with Tako off. That shows what happens after the start, not that a
+  server runs through the night, so the sentence says that Tako was off.
+- **Open a window.** `const app = await person.opensTheApp()` in a test of `whole-app/`: a clean window, signed in. A second
+  call is a second window. Find things by what a person reads (`app.getByRole("button", { name: "Run now" })`), never by how
+  the page is built. A red test leaves a picture of its window; in the merge check it hangs on the run as `red-windows`.
+- **Add a pretend outside service.** `new PretendService(name, { tool: "reads" | "changes" })`, then `person.adds(service)`.
+  `service.got` is everything it received. A service of another kind goes into `base/` the same way: a small server on this
+  computer, on a free port, closed when the test ends.
+- **Choose what the AI that checks steps does.** It allows every step until `tako.checkingAi.fromNowOn("never answers")`.
+- **Ask as a program.** `person` is signed in. `tako.answersAProgram(…)` is not, like a program that a bot runs.
 
-The merge check does the last step with the version before by itself, for each new or changed test.
+## See it red once
 
-`TAKO_TEST_SERVER_COMMAND` replaces the command that starts the server, as a JSON list of the program and its words, so
-the same tests can check another build of it.
+- **For a repair**, on the version before it:
+  `pnpm exec node scripts/testing/new-tests.mjs --before <commit> <test file>`. The merge check does this by itself for each
+  new or changed test.
+- **For something that already works**, plant a fault: break that one thing in the app, `git diff > /tmp/fault.patch`, take it
+  back, and run the same with `--fault /tmp/fault.patch`. One fault for each step. The patches are not committed.
+
+The tool wants the red in the step you meant, not in the set-up. Then it runs the test five times as it is.
+
+One test alone: `pnpm exec vp test run tests/integration/<feature>.integration.test.ts`. `TAKO_TEST_SERVER_COMMAND` replaces
+the command that starts the server, as a JSON list of the program and its words, so the same tests can check another build.

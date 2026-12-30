@@ -2,7 +2,6 @@ import type { Page } from "playwright-core";
 import type { OptionCardData, WireBot, WireMessage } from "../../packages/shared/wire.ts";
 import type { LiveConnection } from "./live-connection.ts";
 import type { PretendService } from "./pretend-service.ts";
-import { openWindow } from "./window.ts";
 import type { Answers, PretendAi } from "./pretend-ai.ts";
 
 const NEWEST_WELCOME = 1_000;
@@ -36,6 +35,7 @@ export class Person {
   async opensTheApp(): Promise<Page> {
     await this.asks("PUT", "/api/config", { onboarding: { completedAt: new Date().toISOString(), version: NEWEST_WELCOME } });
     const { code } = await this.asks<{ code: string }>("POST", "/api/auth/pairing", { scopes: ["admin", "client"] });
+    const { openWindow } = await import("./window.ts");
     const app = await openWindow(`${this.#url}/pair#code=${code}`);
     await app.getByRole("button", { name: "Connect" }).click();
     return app;
