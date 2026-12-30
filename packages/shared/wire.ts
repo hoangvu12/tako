@@ -58,8 +58,8 @@ export interface VoicesInUse {
   usual: string | null;
   /** Why the voices could not be read. */
   trouble?: "key" | "network" | "service";
-  /** The voices the person made. A bot's pick of one is saved in its `voices` under "own". `canSpeak`: the model calls speak with can use them. */
-  own?: { voices: readonly OwnVoice[]; canSpeak: boolean };
+  /** The voices the person made. A bot's pick of one is saved in its `voices` under "own". `canSpeak`: `model`, which calls speak with, can use them. */
+  own?: { voices: readonly OwnVoice[]; canSpeak: boolean; model: string };
 }
 
 /** Reasoning-effort levels, ascending: a union of what any engine accepts;

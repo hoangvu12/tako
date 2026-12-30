@@ -10,6 +10,7 @@ import type { VoiceListId, VoicesInUse } from "../../../../../../../packages/sha
 import { currentLink } from "@/lib/call/link";
 import { openStandInCall, type StandInLink } from "@/lib/call/stand-in";
 import { setLocale } from "@/lib/i18n";
+import { OtherDeviceContext } from "@/lib/other-device";
 import type { ConfigStatus } from "@/state/config-status";
 import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { StoreProvider, useStore, type Bot } from "@/state/store";
@@ -28,6 +29,7 @@ let root: Root;
 let store: ReturnType<typeof useStore>;
 let bot: Bot;
 let voicesAnswer: () => Response | Promise<Response>;
+let voicesThere: () => Response | Promise<Response>;
 
 const settle = () => act(async () => { for (let turn = 0; turn < 6; turn++) await new Promise((resolve) => setTimeout(resolve, 0)); });
 const shownBot = () => store.state.bots.find(({ id }) => id === bot.id);
@@ -50,7 +52,7 @@ const answered = (inUse: VoicesInUse) => () => Response.json({ inUse });
 
 async function show(inUse: VoicesInUse, link?: StandInLink): Promise<void> {
   root = createRoot(document.body.appendChild(document.createElement("div")));
-  await act(async () => root.render(createElement(StoreProvider, null, createElement(Shown, { link }))));
+  await act(async () => root.render(createElement(StoreProvider, null, createElement(OtherDeviceContext, { value: bot.device ? { ...bot.device, offline: false } : null }, createElement(Shown, { link })))));
   await speaksWith(inUse, answered(inUse));
 }
 
@@ -75,9 +77,11 @@ const pick = async (name: string) => {
 beforeEach(() => {
   forgetAnswers();
   setLocale("en");
+  voicesThere = () => new Promise<Response>(() => {});
   bot = { id: "ada", threadId: "thread-ada", name: "Ada", title: "", description: "", color: "green", notifications: true, unread: false, messages: [], modelSelection: { instanceId: "claude", model: "m" } };
   vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input) => {
     if (String(input) === "/api/voice/presets/in-use/voices") return voicesAnswer();
+    if (String(input) === "/api/voice/presets/in-use/voices?onDevice=workshop") return voicesThere();
     if (String(input) === "/api/voice/local") return Response.json({ available: false, size: 0, model: { phase: "missing" }, models: [], program: { bytes: 0 }, speeds: { kind: "words" }, voices: [], defaultVoice: "" });
     return new Promise<Response>(() => {});
   }));
@@ -106,7 +110,7 @@ describe("a bot's voice on its page", () => {
   });
 
   const MINE = { id: "own-1", name: "My voice", madeWith: "pokka-mini", madeAt: 1, worksWith: ["pokka-mini"], recording: null, usedBy: [] } as const;
-  const POKKA: VoicesInUse = { list: "pokka-mini", speeds: NORMAL_ONLY, voices: voices("Maya", "Noah"), usual: "maya", own: { voices: [MINE], canSpeak: true } };
+  const POKKA: VoicesInUse = { list: "pokka-mini", speeds: NORMAL_ONLY, voices: voices("Maya", "Noah"), usual: "maya", own: { voices: [MINE], canSpeak: true, model: "Pokka Mini" } };
   it("can be one the person made, and a ready-made one takes its place again", async () => {
     bot.voices = { "pokka-mini": "noah" };
     await show(POKKA);
@@ -121,19 +125,28 @@ describe("a bot's voice on its page", () => {
   it("is listed with the app's own language first, then by name, and Female before Male in each", async () => {
     const named = (name: string, language: string): Voice => ({ id: name, name, languages: [language] });
     const listed = [named("German, Male", "de"), named("English (US), Male", "en"), named("English (US), Female", "en"), named("French, Female", "fr"), named("English (UK), Male 10", "en"), named("English (UK), Male 2", "en"), named("English (UK), Female", "en"), named("Arabic, Female", "ar")];
-    await show({ ...POKKA, voices: listed, usual: listed[0]!.id, own: { voices: [], canSpeak: true } });
+    await show({ ...POKKA, voices: listed, usual: listed[0]!.id, own: { voices: [], canSpeak: true, model: "Pokka Mini" } });
     await press(opener()!);
     expect(radios().map(({ textContent }) => textContent)).toEqual(["English (US)Female", "English (US)Male", "English (UK)Female", "English (UK)Male 2", "English (UK)Male 10", "Arabic, Female", "French, Female", "German, Male"].map((name) => name.replace(", ", "")));
   });
 
   it("stays the person's own while calls speak with a model that can't use it", async () => {
     bot.voices = { own: "own-1" };
-    const kokoro: VoicesInUse = { list: "kokoro", speeds: NORMAL_ONLY, voices: voices("Bella", "Nicole"), usual: "bella", own: { voices: [MINE], canSpeak: false } };
+    const kokoro: VoicesInUse = { list: "kokoro", speeds: NORMAL_ONLY, voices: voices("Bella", "Nicole"), usual: "bella", own: { voices: [MINE], canSpeak: false, model: "Kokoro" } };
     await show(kokoro);
     expect(opener()!.textContent).toBe("Bella");
     await pick("Nicole");
     await speaksWith(POKKA, answered(POKKA));
     expect(opener()!.textContent).toBe("My voice");
+  });
+
+  it("is one made on the other computer the bot lives on, beside the ones made here", async () => {
+    bot = { ...bot, device: { id: "workshop", name: "Workshop PC" }, voices: { own: "own-there" } };
+    voicesThere = answered({ ...POKKA, own: { ...POKKA.own!, voices: [{ ...MINE, id: "own-there", name: "Holiday" }] } });
+    await show(POKKA);
+    expect(opener()!.textContent).toBe("Holiday");
+    await press(opener()!);
+    expect(radios().filter(({ textContent }) => /^(Holiday|My voice)/.test(textContent!))).toHaveLength(2);
   });
 
   it("is the one just made even when the list doesn't have it yet, and the window that makes it outlives a change of the model", async () => {

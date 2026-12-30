@@ -181,7 +181,7 @@ export function createOwnVoices({ dir, shelf, dictation: dictationParts, onCompu
       works.start(keysRead);
     },
     all: (): OwnVoicesAndWorks => ({ voices: list(), works: works.list() }),
-    offeredFor: (speaks: VoiceListId): VoicesInUse["own"] => copies(speaks) ? { voices: list().filter(({ worksWith }) => worksWith.includes(speaks)), canSpeak: true } : { voices: list(), canSpeak: false },
+    offeredFor: (speaks: VoiceListId): Omit<NonNullable<VoicesInUse["own"]>, "model"> => copies(speaks) ? { voices: list().filter(({ worksWith }) => worksWith.includes(speaks)), canSpeak: true } : { voices: list(), canSpeak: false },
     spokenWith(picked: BotVoices | undefined, speaks: VoiceListId): string {
       const own = picked?.own, files = own && elsewhere.holderOf(own), voice = files && files.get(own);
       const canSpeak = voice ? files.worksWith(voice).some((model) => model === speaks) : own && copies(speaks) && elsewhere.mayBeThere(own);

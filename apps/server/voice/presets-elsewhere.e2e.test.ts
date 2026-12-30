@@ -150,7 +150,7 @@ describe.skipIf(process.platform === "win32")("a preset of the person's own on t
     expect((await api(here, "PUT", "voice/presets/in-use", { id: "computer" })).body.inUse).toBe("computer");
     await eventually(async () => (await presets(there)).inUse).toBe("computer");
     expect(await start(quill)).toMatchObject({ status: 409, body: { trouble: "nothing-set-up", need: { kind: "download", model: "moonshine" }, device: "Workshop PC" } });
-    expect(await callVoice("GET", quill)).toMatchObject({ device: "Workshop PC", phase: "unfinished" });
+    expect(await callVoice("GET", quill)).toMatchObject({ device: "Workshop PC", phase: "missing" });
     await callVoice("POST", quill);
     await eventually(() => callVoice("GET", quill)).toMatchObject({ device: "Workshop PC", phase: "ready" });
     await hearsAnAnswerFrom(quill);

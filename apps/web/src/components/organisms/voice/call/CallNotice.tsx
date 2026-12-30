@@ -139,7 +139,7 @@ function DownloadNotice({ call, need, ...placed }: Placed & { call: CallView; ne
       detail={refusal ?? (voice ? downloadedSoFar(voice.received, voice.bytes) : "")} fix={phoneApp() ? undefined : { label: t("voice.key.cancel"), run: stop }} last={close} />;
   }
   const stopped = !soFar ? "" : phase === "failed" ? t(voice.offline ? "voice.parts.downloadOffline" : "voice.parts.downloadFailed", soFar)
-    : phase === "unfinished" ? t("voice.parts.downloadStopped", soFar) : t("voice.presets.toDownload", { size: soFar.size });
+    : phase === "unfinished" ? t("voice.parts.downloadStopped", soFar) : t("voice.presets.toDownload", { size: downloadSize(voice.bytes - voice.received) });
   const label = phase === "failed" ? "voice.parts.tryAgain" : phase === "unfinished" ? "voice.parts.resume" : "voice.local.download";
   return <Notice {...placed} warns data-call-voice={phase} text={!device ? t("call.trouble.notDownloaded") : t(phoneApp() ? "call.trouble.downloadThere" : "call.trouble.notOnDevice", { device })}
     detail={refusal ?? stopped} fix={phoneApp() ? undefined : { label: t(label), run: download }} last={close} />;

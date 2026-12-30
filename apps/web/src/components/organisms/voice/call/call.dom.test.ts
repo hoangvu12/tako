@@ -286,6 +286,14 @@ describe("a call that cannot go on", () => {
     expect(named("Download")).toBeUndefined();
   });
 
+  it("asks only for what is still missing when a part of the voice is there already", async () => {
+    voiceOnWorkshopPc({ received: 158_000_000 });
+    chat(ada);
+    press("Call Ada");
+    await vi.waitFor(() => expect(said().textContent).toContain("32 MB to download"));
+    expect(named("Download")).toBeDefined();
+  });
+
   it("carries a stopped download on, and says so when that computer had no internet", async () => {
     voiceOnWorkshopPc({ phase: "failed", received: 40_000_000, offline: true });
     chat(ada);

@@ -12,8 +12,8 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useStore, type Bot } from "@/state/store";
 import { useCanSaySamples } from "@/state/server-data/call-voice";
-import { useOfferedParts } from "@/state/server-data/voice";
-import { serviceName, speaks, useCallVoices, useLocalVoice, type CallChoice } from "./services";
+import { useVoicesInUseOnTheBotsComputer } from "@/state/server-data/voice";
+import { serviceName, speaks, useCallVoices, useLocalVoice, type CallChoice, type CallVoices } from "./services";
 import { SpeedSlider } from "./SpeedSlider";
 import { canBeHeard, type HeardVoice, SampleMark, useVoiceSample } from "./voice-sample";
 import { gridHeight, inReadingOrder, isNamedByLanguage, VoiceGrid } from "./VoiceGrid";
@@ -23,7 +23,7 @@ export type VoicesOfThePerson = NonNullable<VoicesInUse["own"]>;
 
 export interface BotVoices {
   offered: readonly HeardVoice[];
-  mine?: VoicesOfThePerson & { model: string; saidInChat?: string; cantUse?: string };
+  mine?: VoicesOfThePerson & { saidInChat?: string; cantUse?: string };
   inUse?: HeardVoice;
   pickIsGone: boolean;
   patchFor(voice: Pick<Voice, "id">): Required<Pick<Bot, "voices">>;
@@ -44,7 +44,7 @@ export interface BotVoice {
 const SWITCHES_TO_A_VOICE_OF_THE_LANGUAGE: VoiceListId = "deepgram";
 const SPEEDS_DIFFER_BY_VOICE: VoiceListId = "deepgram";
 
-function ownVoice(bot: Bot, { voices, list, usual, own: mine }: Pick<VoicesInUse, "list" | "usual" | "own"> & { voices: readonly HeardVoice[] }, model: string, saidInChat: string | undefined): BotVoices {
+function ownVoice(bot: Bot, { voices, list, usual, own: mine }: Pick<VoicesInUse, "list" | "usual" | "own"> & { voices: readonly HeardVoice[] }, saidInChat: string | undefined): BotVoices {
   const saved = bot.voices?.[list], speaksTheLanguage = (voice: Voice) => speaks(voice, bot.voiceLanguage ?? "auto");
   const mayBeInUse = list === SWITCHES_TO_A_VOICE_OF_THE_LANGUAGE ? voices.filter(speaksTheLanguage) : voices;
   const inUse = mayBeInUse.find(({ id }) => id === saved) ?? (usual === null ? undefined : mayBeInUse.find(({ id }) => id === usual) ?? mayBeInUse[0]);
@@ -53,21 +53,27 @@ function ownVoice(bot: Bot, { voices, list, usual, own: mine }: Pick<VoicesInUse
   const patchFor = ({ id }: Pick<Voice, "id">) => ({ voices: mine?.voices.some((one) => one.id === id) ? { own: id } : { [list]: id } });
   return {
     offered, inUse: madeByThePerson && mine?.canSpeak ? { id: madeByThePerson.id, name: madeByThePerson.name, saidInChat } : inUse,
-    ...(mine ? { mine: { ...mine, model, saidInChat, ...(madeByThePerson && !mine.canSpeak ? { cantUse: madeByThePerson.name } : {}) } } : {}),
+    ...(mine ? { mine: { ...mine, saidInChat, ...(madeByThePerson && !mine.canSpeak ? { cantUse: madeByThePerson.name } : {}) } } : {}),
     pickIsGone: Boolean(saved) && !madeByThePerson && !voices.some(({ id }) => id === saved),
     patchFor, picksWith: (voice) => ({ voices: { ...(isACopyingModel(list) ? readyMade : bot.voices), ...patchFor(voice).voices } }),
   };
+}
+
+function withVoicesThere(read: CallVoices["read"] | null, bot: Bot, { value, failed }: ReturnType<typeof useVoicesInUseOnTheBotsComputer>): CallVoices["read"] | null {
+  if (!bot.device || read === null || typeof read === "string" || !read.own) return read;
+  const { own } = read, there = value?.inUse?.own;
+  if (!there) return value || failed || !bot.voices?.own || own.voices.some(({ id }) => id === bot.voices?.own) ? read : "loading";
+  return { ...read, own: { ...there, voices: [...there.voices, ...own.voices.filter(({ id }) => !there.voices.some((one) => one.id === id))] } };
 }
 
 export function useBotVoice(bot: Bot): BotVoice | null {
   const service = useStore().state.config?.voice?.callService ?? null;
   const found = useCallVoices();
   const local = useLocalVoice();
-  const offered = useOfferedParts(typeof found?.read === "object" && found.read.own !== undefined).value?.speaks;
+  const there = useVoicesInUseOnTheBotsComputer(bot.device !== undefined);
   const saysSamplesInItsChat = useCanSaySamples(service === "local" ? bot.threadId : null);
   if (!service) return null;
-  const saidInChat = saysSamplesInItsChat ? bot.threadId : undefined, model = offered?.flatMap(({ models }) => models).find(({ id }) => id === found?.list)?.name ?? "";
-  const read = found?.read ?? null, own = read === null || typeof read === "string" ? read : ownVoice(bot, saidInChat ? { ...read, voices: read.voices.map((voice) => ({ ...voice, saidInChat })) } : read, model, saidInChat);
+  const saidInChat = saysSamplesInItsChat ? bot.threadId : undefined, read = withVoicesThere(found?.read ?? null, bot, there), own = read === null || typeof read === "string" ? read : ownVoice(bot, saidInChat ? { ...read, voices: read.voices.map((voice) => ({ ...voice, saidInChat })) } : read, saidInChat);
   const speedsAwaitTheVoice = own === "loading" && found?.list === SPEEDS_DIFFER_BY_VOICE && (bot.voices?.[found.list] !== undefined || (bot.voiceLanguage ?? "auto") !== "auto");
   return {
     otherComputer: bot.device?.name,

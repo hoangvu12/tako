@@ -53,7 +53,7 @@ export interface VoicePresetDeps extends Shelves {
   config(): AppConfig;
   save(patch: VoiceConfig): Promise<unknown>;
   bundle(): VoiceHere;
-  ownVoices(speaks: VoiceListId): VoicesInUse["own"];
+  ownVoices(speaks: VoiceListId): Omit<NonNullable<VoicesInUse["own"]>, "model"> | undefined;
   engines(): Promise<readonly SelectableInstance[]>;
   modelWithoutPick(engines: readonly SelectableInstance[]): Promise<{ instanceId: string; model: string }>;
   thinkers: Pick<Thinkers, "passedOn" | "usedNoFunctions" | "tryOut">;
@@ -195,12 +195,17 @@ export function createVoicePresets(deps: VoicePresetDeps) {
     };
   }
 
+  function speakerNamed(list: VoiceListId): string {
+    const mix = callMixOf(deps.config()), service = deps.services.find(({ id }) => id === list)?.id;
+    return (mix && (mix.speaks.from === "local" ? nameOnComputer("speak", list) : speakingName(mix.speaks))) ?? (service ? VOICE_COMPANIES[service].name : list);
+  }
+
   async function voicesInUse(): Promise<VoicesInUse | null> {
     const speaks = speaksOnCalls(deps.config(), deps);
     if (!speaks) return null;
     const { list, speeds, usualVoice, hasKey, saysSamples } = speaks, read = await voicesRead(hasKey, speaks.voices), own = deps.ownVoices(list);
     const voices = read.voices.map((voice): Voice => !voice.sampleUrl && saysSamples && canSaySample(saysSamples.part, voice.id) ? { ...voice, canSaySample: true } : voice);
-    return { list, speeds, usual: usualVoice === undefined ? voices[0]?.id ?? null : usualVoice, ...read, voices, ...(own ? { own } : {}) };
+    return { list, speeds, usual: usualVoice === undefined ? voices[0]?.id ?? null : usualVoice, ...read, voices, ...(own ? { own: { ...own, model: speakerNamed(list) } } : {}) };
   }
 
   function refuseWhatCannotWork(parts: PresetParts): void {
@@ -256,10 +261,8 @@ export function createVoicePresets(deps: VoicePresetDeps) {
     list,
     voicesInUse,
     speaksWith(): { list: VoiceListId; name: string } | null {
-      const speaks = speaksOnCalls(deps.config(), deps), mix = callMixOf(deps.config());
-      if (!speaks) return null;
-      const service = deps.services.find(({ id }) => id === speaks.list)?.id;
-      return { list: speaks.list, name: (mix && speakingName(mix.speaks)) ?? (service ? VOICE_COMPANIES[service].name : speaks.list) };
+      const speaks = speaksOnCalls(deps.config(), deps);
+      return speaks && { list: speaks.list, name: speakerNamed(speaks.list) };
     },
     async parts(): Promise<VoiceParts> {
       const engines = await deps.engines();

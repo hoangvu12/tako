@@ -25,7 +25,7 @@ const offered: OfferedModel = { id: "pokka-mini", name: "Pokka Mini", languages:
 const WORK_CARD: OwnVoiceCard = { show: "work", work: "work-1" };
 const RESULT_CARD: OwnVoiceCard = { show: "result", voice: "own-1", name: "My voice", forBot: NOVA };
 
-let root: Root, bot: Bot, voices: OwnVoice[], work: OwnVoiceWork | null, kept: OwnVoiceWork | null, sent: { does: string; body?: unknown }[], toDownload: number, answers: Record<string, () => Response>, asked: string[], computer: string | null;
+let root: Root, bot: Bot, voices: OwnVoice[], work: OwnVoiceWork | null, kept: OwnVoiceWork | null, sent: { does: string; body?: unknown }[], toDownload: number, answers: Record<string, () => Response>, asked: string[], computer: string | null, callsSpeakWith: { list: string; canSpeak: boolean; model: string };
 
 function WithNova(props: Parameters<typeof OwnVoiceMessage>[0]) {
   const { dispatch } = useStore();
@@ -44,6 +44,7 @@ beforeEach(() => {
   setLocale("en");
   forgetAnswers();
   [voices, work, kept, sent, toDownload, answers, asked, computer] = [[], null, null, [], 0, {}, [], null];
+  callsSpeakWith = { list: "pokka-mini", canSpeak: true, model: "Pokka Mini" };
   bot = { id: "nova", name: "Nova", threadId: "thread-1", color: "orange" } as Bot;
   vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input, init) => {
     const { pathname, search } = new URL(String(input), "http://tako.test"), method = init?.method ?? "GET";
@@ -56,6 +57,7 @@ beforeEach(() => {
     }
     if (pathname === "/api/voice/own") return Response.json({ voices, works: work ? [work] : [] });
     if (pathname === "/api/voice/own/own-1/work") return kept ? Response.json(kept) : Response.json({ error: "none" }, { status: 404 });
+    if (pathname === "/api/voice/presets/in-use/voices") return Response.json({ inUse: { list: callsSpeakWith.list, speeds: { kind: "stops", stops: [1] }, voices: [], usual: null, own: { voices, canSpeak: callsSpeakWith.canSpeak, model: callsSpeakWith.model } } });
     if (pathname === "/api/voice/parts") return Response.json({ thinks: [], hears: [], speaks: [{ from: "local", hasKey: true, rest: "listed", recommended: offered, models: [offered] }] });
     return new Promise<Response>(() => {});
   }));
@@ -209,6 +211,18 @@ describe("the card with the finished voice", () => {
     const ofTheVoice = asked.filter((one) => one.startsWith("/api/voice/own"));
     expect(new Set(ofTheVoice.map((one) => one.split("?")[0]))).toEqual(new Set(["/api/voice/own", "/api/voice/own/own-1/work", "/api/voice/own/works/work-1/again"]));
     expect(ofTheVoice.filter((one) => !one.endsWith("?onDevice=studio"))).toEqual([]);
+  });
+
+  it("says so when calls on the computer the bot lives on speak with a model that can't use the voice", async () => {
+    computer = "studio";
+    voices = [VOICE];
+    kept = ready(READ);
+    bot = { ...bot, voices: { own: "own-1" } };
+    callsSpeakWith = { list: "deepgram", canSpeak: false, model: "Deepgram" };
+    await show({ ...RESULT_CARD, used: {} } as OwnVoiceCard);
+    expect(text()).toContain("Deepgram can’t speak with “My voice”.");
+    expect([Boolean(button("Change model")), text().includes("In use")]).toEqual([true, false]);
+    expect(asked.filter((one) => one.startsWith("/api/voice/presets/in-use/voices"))).toEqual(["/api/voice/presets/in-use/voices?onDevice=studio"]);
   });
 
   it("says that the voice was deleted", async () => {

@@ -35,7 +35,7 @@ export function createCallVoice({ mix, shelf, here, device, canSaySamples }: Cal
       : models.every(({ state }) => state.phase === "ready") ? "ready"
       : models.some(({ state }) => state.phase === "downloading") ? "downloading"
       : failed ? "failed"
-      : received > 0 ? "unfinished" : "missing";
+      : models.some(({ state }) => state.phase === "unfinished") ? "unfinished" : "missing";
     return { device: device(), phase, received, bytes, ...(phase === "failed" && failed?.offline ? { offline: true } : {}), ...(canSaySamples() ? { canSaySamples: true } : {}) };
   }
 

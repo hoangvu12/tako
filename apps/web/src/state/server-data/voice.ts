@@ -10,7 +10,7 @@ import { snapshotArrays } from "../api";
 import { useStore } from "../store";
 import { sendTo } from "./changes";
 import type { Due, Read } from "./read";
-import { useRead, type Shown } from "./use-read";
+import { useAskedDevice, useRead, type Shown } from "./use-read";
 
 const WHEN_SETTINGS_ARE_SAVED: Due = { on: ["config"] };
 
@@ -52,8 +52,15 @@ const modelsPath = (service: string, use: ModelUse | "voice") => `/api/voice/ser
 export const useServiceModels = (service: string | null, use: ModelUse): Shown<VoiceModels> => useVoiceRead(service === null ? null : ofThisServer(modelsPath(service, use), (body) => body as VoiceModels));
 export const serviceModelsNow = (service: string, use: ModelUse | "voice"): Promise<VoiceModels> => now(modelsPath(service, use));
 
+const VOICES_IN_USE: Read<{ inUse: VoicesInUse | null }> = {
+  path: "/api/voice/presets/in-use/voices", due: { on: ["config", "settings", "own-voices"] }, answer: (body) => body as { inUse: VoicesInUse | null },
+};
 export const useVoicesOfThePresetInUse = (list: string | null): Shown<{ inUse: VoicesInUse | null }> =>
-  useVoiceRead(list ? { ...ofThisServer("/api/voice/presets/in-use/voices", (body) => body as { inUse: VoicesInUse | null }, { workedOutFrom: list }), due: { on: ["config", "own-voices"] } } : null);
+  useVoiceRead(list ? { ...VOICES_IN_USE, alwaysOfThisServer: true, workedOutFrom: list } : null);
+export function useVoicesInUseOnTheBotsComputer(isWanted: boolean): Shown<{ inUse: VoicesInUse | null }> {
+  const list = useStore().state.config?.voice?.speaks?.list, isHere = useAskedDevice(VOICES_IN_USE) === THIS_DEVICE;
+  return useVoiceRead(isWanted ? { ...VOICES_IN_USE, ...(isHere && list ? { workedOutFrom: list } : {}) } : null);
+}
 
 export interface ModelOnThisComputer {
   id: string;
