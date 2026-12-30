@@ -102,6 +102,14 @@ export const MAP = {
       "C3.3": ["A thread that was at work goes on, and its result comes back once"],
     },
   },
+  "T-B6": {
+    says: "The store of messages is damaged, or the disk refuses to save",
+    code: ["apps/server/message-db", "apps/server/sqlite-rollback.ts", "apps/server/disk-room.ts", "apps/server/routes/bot-messages.ts", "apps/server/store.ts"],
+    cases: {
+      "B5.1": ["The store of messages is damaged on the disk: Tako still starts, and a bot answers", "The damaged file is kept", "The person is told"],
+      "B5.2": ["A message that could not be saved is not shown as sent", "The old chats still open"],
+    },
+  },
   "T-G1": {
     says: "What can do harm asks where it must, and a bot that may not do something cannot",
     code: [

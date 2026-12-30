@@ -63,6 +63,9 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
 - **Cut a page's connection.** `const page = await person.opensAPretendPage()` keeps the chats as the real page does, from
   the live connection alone. `page.isOffline()` cuts it, `await page.isOnline()` takes up what was missed and sends what was
   written meanwhile, `page.shows(bot)` is what the person would see. Two of them are two devices on one chat.
+- **Damage the store of messages, or fill the disk.** `tako.isSwitchedOffAndOn(() => tako.store.isDamagedWhereItSays("the words"))`
+  spoils the place on the disk where these words stand; `tako.store.whileTheDiskIsFull(async () => …)` refuses every new
+  message meanwhile. It fills no real disk, so it says nothing about files other than the messages.
 - **Repeat a red random mix.** `integration/random-mix.integration.test.ts` does random things in a random order, set by its
   starting number, and a red one says the number and everything it did. `TAKO_RANDOM_MIX=17 pnpm exec vp test run
   tests/integration/random-mix.integration.test.ts` repeats number 17. The order repeats exactly, the milliseconds do not,

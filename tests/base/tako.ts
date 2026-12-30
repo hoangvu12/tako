@@ -9,6 +9,7 @@ import { botsBrowser, startsChromeOnce } from "./bots-browser.ts";
 import { Clock } from "./clock.ts";
 import { filesWith } from "./files-with.ts";
 import { LiveConnection } from "./live-connection.ts";
+import { MessageStore } from "./message-store.ts";
 import { Person, type AiAccount, type SignIn } from "./person.ts";
 import { PretendAi } from "./pretend-ai.ts";
 import type { PretendApp } from "./pretend-app.ts";
@@ -50,6 +51,7 @@ async function freePort(): Promise<number> {
 
 export class Tako {
   readonly clock: Clock;
+  readonly store: MessageStore;
   readonly checkingAi: PretendCheckingAi;
   readonly claudeAccounts: PretendClaudeAccounts;
   readonly #settings: TakoSettings;
@@ -72,6 +74,7 @@ export class Tako {
   constructor(settings: TakoSettings) {
     this.#settings = settings;
     this.clock = new Clock(this.#dataDir);
+    this.store = new MessageStore(this.#dataDir);
     this.checkingAi = this.#ai.checking;
     this.claudeAccounts = this.#programAi.accounts;
     onRedTell(() => `Last things on the live connection:\n${this.#live.lastSeen.join("\n")}`);
@@ -96,14 +99,15 @@ export class Tako {
     if (this.#settings.botsHaveABrowser === "one for all") await this.person.sharesOneBrowserWithAllBots();
   }
 
-  async isOffUntil(at: number): Promise<void> {
+  async isOffUntil(at: number, meanwhile = () => {}): Promise<void> {
     await this.#goesDown("SIGTERM");
+    meanwhile();
     this.clock.isSetTo(at);
     await this.#comesUpAgain();
   }
 
-  async isSwitchedOffAndOn(): Promise<void> {
-    await this.isOffUntil(this.clock.now());
+  async isSwitchedOffAndOn(meanwhile?: () => void): Promise<void> {
+    await this.isOffUntil(this.clock.now(), meanwhile);
   }
 
   async isKilledAndStartsAgain(): Promise<void> {
