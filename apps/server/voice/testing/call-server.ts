@@ -86,6 +86,7 @@ export function onACallServer(): void {
     const markers = join(home, "marker-replies.json");
     writeFileSync(markers, JSON.stringify({ "finished [thread id": BACKGROUND_ANSWER, "finished job ": BACKGROUND_ANSWER, "[Tako app: the voice call": "You asked me to look at a page, and I am on it.", "Weigh the laptops": `aloud: ${ALOUD_ANSWER}`, "WEIGH-THEM": "The Falcon is the lightest.", "compare the three laptops": "I have someone on it." }));
     const claude = { driver: "claudeAgent", config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" } };
+    const hands = { FAKE_CLAUDE_MARKER_REPLIES: markers, FAKE_CLAUDE_TOOL_CALLS_FILE: toolCalls, FAKE_CLAUDE_RELEASE: release, FAKE_CLAUDE_REPLIES: JSON.stringify([BACKGROUND_ANSWER]) };
     writeFileSync(join(home, ".tako", "config.json"), JSON.stringify({
       tts: { deepgramKey: STAND_IN_KEYS.good },
       permissions: savedMode("full"),
@@ -96,7 +97,8 @@ export function onACallServer(): void {
           FAKE_CLAUDE_REPLIES: JSON.stringify([LONG_ANSWER]), FAKE_CLAUDE_TEXT_ROUTES: routes, FAKE_CLAUDE_RELEASE: release,
           FAKE_CLAUDE_TOOL_CALLS: JSON.stringify([{ name: "Bash", input: { command: "compare" }, hold: true }]),
         } },
-        hands: { ...claude, environment: { FAKE_CLAUDE_MARKER_REPLIES: markers, FAKE_CLAUDE_TOOL_CALLS_FILE: toolCalls, FAKE_CLAUDE_REPLIES: JSON.stringify([BACKGROUND_ANSWER]) } },
+        hands: { ...claude, environment: hands },
+        handsAndAnswersSteers: { ...claude, environment: { ...hands, FAKE_CLAUDE_VERSION: "2.1.296", FAKE_CLAUDE_LATE_STEER_GATE: "unused" } },
         hangs: { driver: "grokAgent", environment: { FAKE_ACP_MODE: "hang" }, config: { cli: FAKE_ACP, fullAuto: true } },
         parked: { driver: "codex", environment: { FAKE_CODEX_MODE: "question", FAKE_CODEX_ASK_HOLD: "1", FAKE_CODEX_STEER_ERROR_FILE: refuseSteer }, config: { cli: FAKE_CODEX } },
         asks: { driver: "grokAgent", environment: { FAKE_ACP_MODE: "permission" }, config: { cli: FAKE_ACP, fullAuto: false } },

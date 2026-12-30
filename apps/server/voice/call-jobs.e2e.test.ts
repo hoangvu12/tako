@@ -6,6 +6,8 @@ import { setMode } from "../testing/permission-mode.ts";
 import { ALOUD_ANSWER, BACKGROUND_ANSWER, BLOCKED_ANSWER, LONG_ANSWER, SHORT_ANSWER, type Bot, base, blockedResults, createBot, get, isBusy, lines, onACallServer, output, post, refuseSteer, release, startCall, stop, toolCalls } from "./testing/call-server.ts";
 
 const posixOnly = describe.skipIf(process.platform === "win32");
+const START_THREAD = { name: "start_thread", input: { title: "Laptops", message: "WEIGH-THEM" } };
+const heldUntilRelease = (turn: string) => ({ name: "Bash", input: { command: "weigh" }, hold: true, for: turn });
 
 posixOnly("a call through a voice service", () => {
   onACallServer();
@@ -55,14 +57,26 @@ posixOnly("a call through a voice service", () => {
   }, 60_000);
 
   it.each([
-    ["a thread it opened on itself", () => ({ name: "start_thread", input: { title: "Laptops", message: "WEIGH-THEM" } })],
+    ["a thread it opened on itself", () => START_THREAD],
     ["another bot", (other: Bot) => ({ name: "coordinate_bots", input: { title: "Laptops", bot_ids: [other.id], message: "WEIGH-THEM" } })],
   ])("says the result of what the bot handed to %s, after having said that it did", async (_whom, tool) => {
     const bot = await createBot("hands"), other = await createBot("hands");
-    writeFileSync(toolCalls, JSON.stringify([{ server: "agents", ...tool(other), for: "compare the three laptops" }]));
+    writeFileSync(toolCalls, JSON.stringify([{ server: "agents", ...tool(other), for: "compare the three laptops" }, heldUntilRelease("WEIGH-THEM")]));
     const { line, page } = await startCall(bot);
     line.person("compare the three laptops", { delegate: "compare the three laptops" });
     await page.hearsToTheEnd("I have someone on it.");
+    writeFileSync(release, "");
+    await page.hearsToTheEnd(BACKGROUND_ANSWER);
+  }, 60_000);
+
+  it("says the result of a thread the bot opened on itself that comes back before the bot has ended its own turn", async () => {
+    const bot = await createBot("handsAndAnswersSteers");
+    writeFileSync(toolCalls, JSON.stringify([{ server: "agents", ...START_THREAD, for: "compare the three laptops" }, heldUntilRelease("compare the three laptops")]));
+    const { line, page } = await startCall(bot);
+    line.person("compare the three laptops", { delegate: "compare the three laptops" });
+    const cameBack = async () => (await lines(bot.threadId)).find(({ role, text }) => role === "user" && text?.includes("finished"));
+    await expect.poll(cameBack, { timeout: 20_000 }).toMatchObject({ steered: true });
+    writeFileSync(release, "");
     await page.hearsToTheEnd(BACKGROUND_ANSWER);
   }, 60_000);
 
