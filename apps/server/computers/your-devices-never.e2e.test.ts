@@ -353,6 +353,24 @@ describe("the one choice the person made for a computer, the same for every bot"
       await soon(async () => (await api(home, "GET", "devices")).body.devices.find(({ id }: { id: string }) => id === desk.id)?.online).toEqual(true);
     });
 
+    it.each(["read-only", "supervised"])("works with the bot's own rights when the person started it, also after a bot with fewer rights wrote to it (%s)", async (approvals) => {
+      const writer = await scriptedBot(`Has fewer rights ${approvals}`), bot = await scriptedBot(`Is written to ${approvals}`), person = await signInAsPerson(home.url);
+      await setMode(home.url, "full");
+      await setMode(desk.url, "full");
+      expect((await api(home, "PATCH", `bots/${writer.id}`, { approvals }, person)).status).toBe(200);
+      await askToCall(writer, [{ name: "message_bot", server: "agents", input: { bot: bot.id, message: "Look at the list", act: true }, for: PRESS }]);
+      await answered(writer, 1);
+      await soon(async () => (await threadOf(bot)).some(({ role, kind }) => role === "bot" && kind === "text")).toEqual(true);
+      await soon(() => isBusy(bot)).toEqual(false);
+      const written = (await threadOf(bot)).find(({ peerAsk }) => peerAsk);
+      writeFileSync(join(scratch, "calls.json"), JSON.stringify([{ name: "background_job", server: "agents", input: { action: "start", label: "Sort", command: "true" }, for: "Sort my box" }]));
+      rmSync(join(scratch, "results.jsonl"), { force: true });
+      const { threadId } = await startedByPerson(bot, "Sort my box");
+      await soon(() => answers().length).toEqual(1);
+      const [first] = await rowsOnDesk(threadId);
+      expect({ written: written?.peerAsk?.level, thread: first?.peerAsk?.level, answer: answers()[0] }).toEqual({ written: approvals, thread: undefined, answer: { failed: false, text: expect.any(String) } });
+    });
+
     async function startOnFailingEngine(name: string): Promise<{ bot: Bot; threadId: string; failNow(): void }> {
       const { bot } = (await api(home, "POST", "bots", { name, greeting: false })).body;
       expect((await api(home, "PATCH", `bots/${bot.id}`, { modelSelection: { instanceId: "failing", model: "fixture/fails" } })).status).toBe(200);
