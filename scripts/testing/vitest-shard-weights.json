@@ -15,7 +15,7 @@
   "apps/server/app-skill-turns.e2e.test.ts": 8,
   "apps/server/attached-documents.test.ts": 6,
   "apps/server/automatic-recovery.e2e.test.ts": 99,
-  "apps/server/automation-reports.e2e.test.ts": 65,
+  "apps/server/automation-reports.e2e.test.ts": 30,
   "apps/server/automations-elsewhere.e2e.test.ts": 43,
   "apps/server/automations-lifecycle.e2e.test.ts": 53,
   "apps/server/away-guard.e2e.test.ts": 6,
