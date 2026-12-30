@@ -11,7 +11,7 @@ const SERVER_CODE = /^(?:apps\/server|packages\/shared)\/.*\.ts$/;
 const CAST_TO_A_LINE = /\bas (?:AppText|ServerLineKey|PlaceLabel|SettingLabel|ActionLabel)\b/;
 const RULE_LIST = "scripts/testing/rule-tests.ts";
 const TEST_ENDING = /\.(?:(?:integration|e2e)\.test|node-test|test|spec)\.[cm]?[jt]sx?$/;
-const WELCOME = /\.(?:integration|e2e)\.test\.ts$/;
+const WELCOME = /^tests\/(?:integration\/[^/]+\.integration|whole-app\/[^/]+\.e2e)\.test\.ts$/;
 const options = { encoding: "utf8", maxBuffer: 1 << 28 };
 const git = (...args) => execFileSync("git", args, options);
 
@@ -41,7 +41,7 @@ function newTestFiles(base, commit, read) {
   const isRule = (file) => rules.some((rule) => rule.endsWith("/") ? file.startsWith(rule) : file === rule);
   const isMoved = (file) => oldNameOf(file) !== file && endingOf(oldNameOf(file)) === endingOf(file);
   return added.filter((file) => !isRule(file) && !isMoved(file))
-    .map((file) => `${file}: no new unit tests; try your change for real, and only where a person would notice the fault extend or add an *.integration.test.ts or *.e2e.test.ts (docs/development.md, Tests)`);
+    .map((file) => `${file}: no new test here, and no new unit test anywhere; try your change for real, and only where a person would notice the fault extend or add tests/integration/<feature>.integration.test.ts or tests/whole-app/<feature>.e2e.test.ts (docs/development.md, Tests)`);
 }
 
 function missingGerman(read) {

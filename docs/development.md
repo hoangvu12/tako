@@ -83,11 +83,15 @@ Try your change for real, always. That leaves no test behind by itself.
 Add an integration or whole-app test only where a person would really notice the fault, or where chats, money,
 sign-ins or data are at stake. Extend an existing one first. A new unit test is refused (`scripts/guards.mjs`).
 
-- **Integration**, `*.integration.test.ts`: our real server or a real driver with real files, no screen.
-- **Whole app**, `*.e2e.test.ts`: what a person does, from start to end.
+- **Integration**, `tests/integration/<feature>.integration.test.ts`: our real server, no screen.
+- **Whole app**, `tests/whole-app/<feature>.e2e.test.ts`: what a person does on the real page, from start to end.
 - **Rule check**: a test that guards a rule of this repository. It gets a line in `scripts/testing/rule-tests.ts`.
 
-The suite is colocated and runs with `pnpm test`. Two places to start:
+A test in `tests/` knows Tako only from outside: it starts the server as a program, uses the addresses the page uses and
+looks at what comes back or at the screen. It opens with its line of the map, `tests/map/map.ts`, through `mappedTest()`,
+and waits for what happens, never for a time.
+
+Older tests stand beside the code they test. Everything runs with `pnpm test`. Two places to start:
 
 - **Driver contract**: [`claude.test.ts`](../apps/server/drivers/claude.test.ts) and
   [`codex.test.ts`](../apps/server/drivers/codex.test.ts) spawn the scripted fake CLIs in `apps/server/testing/`

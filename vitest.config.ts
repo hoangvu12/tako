@@ -16,6 +16,7 @@ const include = [
   "scripts/**/*.test.mjs",
   "scripts/**/*.test.ts",
 ];
+const FROM_OUTSIDE = "tests/**/*.test.ts";
 
 export default mergeConfig(
   web,
@@ -24,7 +25,7 @@ export default mergeConfig(
     plugins: [durationShards()],
     test: {
       environment: "node",
-      include,
+      include: [...include, FROM_OUTSIDE],
       exclude: [...configDefaults.exclude, ...(process.env.TAKO_VITEST_SUBSET === "changed" ? RULE_TESTS.map((path) => path.endsWith("/") ? `${path}**` : path) : [])],
       globalSetup: "scripts/testing/compile-cache-for-this-run.ts",
       setupFiles: ["apps/server/testing/setup.ts", "apps/web/src/testing/all-locales.ts", "apps/web/src/testing/quiet-canceled-animations.ts", "apps/web/src/testing/clear-exit-ghosts.ts"],
@@ -33,6 +34,10 @@ export default mergeConfig(
       runner: "./scripts/testing/ci-retry-runner.ts",
       testTimeout: hostTimeout(20_000),
       hookTimeout: hostTimeout(30_000),
+      projects: [
+        { extends: true, test: { name: "app", exclude: [FROM_OUTSIDE] } },
+        { extends: false, root, test: { name: "from-outside", include: [FROM_OUTSIDE], maxWorkers: FILES_AT_ONCE, testTimeout: 20_000 } },
+      ],
     },
   }),
 );

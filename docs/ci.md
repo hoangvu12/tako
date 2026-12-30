@@ -4,7 +4,8 @@
   what the branch changed (`scripts/testing/nearest-tests.ts`): every changed test, then those at most four imports away,
   nearest and quickest first, up to 1,400 recorded seconds, loading not counted. A test that starts the whole server as its own program imports
   nothing, so for each changed server file the five end-to-end tests that most often changed together with it
-  (`scripts/testing/changed-together.mjs`) count as one import away. What this leaves out runs on `main` after the merge.
+  (`scripts/testing/changed-together.mjs`) count as one import away, and so does a test in `tests/` whose line of the map
+  (`tests/map/map.ts`) names the changed code. What this leaves out runs on `main` after the merge.
   A word that only a page shows does not set off the server's tests: when no changed line of the language files is one the server
   can say (`apps/server/server-line-keys.ts`), a test that reaches the language files only through the two server files that read them stays out. A test that
   imports or opens a language file itself, or reaches one through the page's code, still runs, and so do the languages step and `apps/web/src/locales/`. When a line of the
@@ -89,7 +90,7 @@ October 2026 that put three of the four slowest e2e files in one shard.
 instead, slowest first, each to the shard with the least time so far. The
 times are `scripts/testing/vitest-shard-weights.json`: each file's median
 seconds on the runners, for every file over five seconds and every e2e file. A file not in it
-counts one second, or the median e2e time if it is an e2e file. Every file
+counts one second, or the median time of the integration and e2e files if it is one of them. Every file
 still runs exactly once, and each shard job logs a `duration-sequencer:` line
 with its share.
 

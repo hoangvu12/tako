@@ -61,7 +61,7 @@ jobs:
         run: |
           git config core.quotePath false
           git diff --name-only --no-renames "$BASE...HEAD" > "$RUNNER_TEMP/changed"
-          mapfile -t files < <(grep -E '^(apps|packages|scripts)/.*\.([cm]?[jt]sx?|json)$' "$RUNNER_TEMP/changed")
+          mapfile -t files < <(grep -E '^(apps|packages|scripts|tests)/.*\.([cm]?[jt]sx?|json)$' "$RUNNER_TEMP/changed")
           if grep -qx apps/server/index.ts "$RUNNER_TEMP/changed"; then
             files+=(apps/server/turn-watchdog.test.ts apps/server/turn-cleanup.test.ts apps/server/routes/sign-in.test.ts)
           fi
@@ -119,6 +119,10 @@ jobs:
         run: |
           files=$(node -p 'require("./scripts/testing/rule-tests.ts").RULE_TESTS.join(" ")')
           vp test run $files
+      - name: every line of the tests' map runs
+        if: ${{ !cancelled() }}
+        working-directory: src
+        run: node scripts/testing/mapped-tests.ts
       - name: the phone app's pages build
         if: ${{ !cancelled() }}
         working-directory: src

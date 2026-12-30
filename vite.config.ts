@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig, mergeConfig } from "vite-plus";
 import web from "./apps/web/vite.config.ts";
 import { PARTS, UI_SDK_IMPORTS, UPWARD_IMPORTS } from "./scripts/design-system/rule.ts";
@@ -12,6 +13,9 @@ const CLOSED_TO_THE_PAGE = { localStorage: SAVE, sessionStorage: SAVE, cookie: S
 const SAVES_ITSELF = ["apps/web/src/lib/saved.ts", "apps/web/src/lib/saved-databases.ts"];
 const TALKS_TO_THE_PHONE = ["apps/mobile/src/native-platform.ts", "apps/mobile/src/splash.ts"];
 const ASKS_THE_SERVER = [DATA_LAYER, "apps/web/src/**/testing/**", ...Object.values(REVIEWED).flat(), ...NOT_MOVED.reads];
+const FROM_OUTSIDE = ["tests/**"];
+const WAITING_BASE = ["tests/base/**"];
+const NO_FIXED_WAITS = "A test waits for what happens, never for a time: use the waits in tests/base/.";
 const savedGlobals = Object.entries(CLOSED_TO_THE_PAGE).filter(([name]) => name !== "cookie").map(([name, message]) => ({ name, message }));
 const savedProperties = Object.entries(CLOSED_TO_THE_PAGE).map(([property, message]) => ({ property, message }));
 const phoneImports = { group: ["@capacitor/*", "@aparajita/*"], message: ASK_THE_PHONE };
@@ -53,6 +57,24 @@ export default mergeConfig(web, defineConfig({
           "no-restricted-globals": ["error", ...savedGlobals, ...RAW_GLOBALS],
           "no-restricted-properties": ["error", ...savedProperties, ...RAW_PROPERTIES],
           "no-restricted-imports": ["error", { patterns: [phoneImports, LAYER_INSIDES, UI_SDK_IMPORTS, ...RAW_IMPORTS] }],
+        },
+      },
+      {
+        files: FROM_OUTSIDE,
+        excludeFiles: ["tests/map/**"],
+        jsPlugins: [{ name: "from-outside", specifier: fileURLToPath(new URL("./scripts/testing/from-outside-rule.mjs", import.meta.url)) }],
+        rules: { "from-outside/only-from-outside": "error" },
+      },
+      {
+        files: FROM_OUTSIDE,
+        excludeFiles: WAITING_BASE,
+        rules: {
+          "no-restricted-globals": ["error", ...["setTimeout", "setInterval"].map((name) => ({ name, message: NO_FIXED_WAITS }))],
+          "no-restricted-properties": ["error", ...["setTimeout", "setInterval", "poll", "waitFor", "waitUntil"].map((property) => ({ property, message: NO_FIXED_WAITS })), { object: "AbortSignal", property: "timeout", message: NO_FIXED_WAITS }],
+          "no-restricted-imports": ["error", {
+            paths: [{ name: "vite-plus/test", allowImportNames: ["expect"], message: "A test is written with mappedTest() from tests/base/, which takes no retries, no skip and no time limit of its own." }],
+            patterns: [{ group: ["node:timers", "node:timers/*", "timers", "timers/*"], message: NO_FIXED_WAITS }],
+          }],
         },
       },
       {

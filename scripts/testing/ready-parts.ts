@@ -3,6 +3,7 @@ import { appendFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createVitest } from "vite-plus/test/node";
 import { loadShardWeights, weightKey } from "./duration-sequencer.ts";
+import { mapped } from "../../tests/map/map.ts";
 import { partsFor, testsAround } from "./ready-tests.ts";
 
 const names = process.argv.slice(2);
@@ -17,8 +18,11 @@ const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encodi
 const before = (file: string) => git("show", `${git("merge-base", process.env.BASE!, "HEAD").trim()}:${file}`);
 const after = (file: string) => readFileSync(join(root, file), "utf8");
 
+const numbers = Object.keys(mapped).filter((number) => mapped[number]!.code.some((start) => changed.some((file) => file.startsWith(start))));
+const fitting = tests.filter((file) => file.startsWith("tests/") && numbers.some((number) => after(file).includes(`"${number}"`)));
+
 const weights = loadShardWeights(root);
-const { files, language } = testsAround({ tests, changed, together, weights, before, after });
+const { files, language } = testsAround({ tests, changed, together: [...together, ...fitting], weights, before, after });
 const { seconds, count } = partsFor(files, weights);
 const parts = JSON.stringify(Array.from({ length: count }, (_, i) => i + 1));
 

@@ -11,7 +11,7 @@ export const HEAP_MB = 4096;
 export const MEMORY_FOR_TWO_MB = 12_000;
 export const SIDE_BY_SIDE = [
   [["-b"], ["-p", "apps/server/tsconfig.sources.json"]],
-  [["-p", "apps/server/tsconfig.tests-top.json"], ["-p", "apps/server/tsconfig.tests-nested.json"]],
+  [["-p", "apps/server/tsconfig.tests-top.json"], ["-p", "apps/server/tsconfig.tests-nested.json"], ["-p", "tests/tsconfig.json"]],
 ];
 
 export function nodeOptionsFor(existing = "") {
